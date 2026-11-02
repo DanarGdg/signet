@@ -1,0 +1,71 @@
+<?php
+declare(strict_types=1);
+
+namespace Core;
+
+class Request {
+    public function getMethod(): string {
+        return strtoupper($_SERVER['REQUEST_METHOD'] ?? 'GET');
+    }
+
+    public function getPath(): string {
+        $path = $_SERVER['REQUEST_URI'] ?? '/';
+        $position = strpos($path, '?');
+        if ($position !== false) {
+            $path = substr($path, 0, $position);
+        }
+
+        // Tangani subdirektori (misal: /signet/public atau /signet)
+        $scriptName = $_SERVER['SCRIPT_NAME'] ?? '';
+        $scriptDir = dirname($scriptName);
+        
+        // Cek jika URI diawali scriptDir
+        if ($scriptDir !== '/' && $scriptDir !== '\\' && strpos($path, $scriptDir) === 0) {
+            $path = substr($path, strlen($scriptDir));
+        }
+
+        // Hapus juga /public jika tersisa
+        if (strpos($path, '/public') === 0) {
+            $path = substr($path, 7);
+        }
+
+        $path = '/' . trim($path, '/');
+        return $path === '' ? '/' : $path;
+    }
+
+    public function isPost(): bool {
+        return $this->getMethod() === 'POST';
+    }
+
+    public function isGet(): bool {
+        return $this->getMethod() === 'GET';
+    }
+
+    public function getBody(): array {
+        $body = [];
+        if ($this->isGet()) {
+            foreach ($_GET as $key => $value) {
+                if (is_string($value)) {
+                    $body[$key] = trim($value);
+                } else {
+                    $body[$key] = $value;
+                }
+            }
+        }
+        if ($this->isPost()) {
+            foreach ($_POST as $key => $value) {
+                if (is_string($value)) {
+                    $body[$key] = trim($value);
+                } else {
+                    $body[$key] = $value;
+                }
+            }
+        }
+        return $body;
+    }
+
+    public function input(string $key, mixed $default = null): mixed {
+        $body = $this->getBody();
+        return $body[$key] ?? $default;
+    }
+}
