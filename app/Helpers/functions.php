@@ -14,7 +14,16 @@ if (!function_exists('base_url')) {
 
 if (!function_exists('asset')) {
     function asset(string $path): string {
-        return base_url('public/' . ltrim($path, '/'));
+        $cleanPath = ltrim($path, '/');
+
+        $docRoot = realpath($_SERVER['DOCUMENT_ROOT'] ?? '');
+        $publicDir = realpath(BASE_PATH . '/public');
+        
+        if ($docRoot && $publicDir && $docRoot === $publicDir) {
+            return base_url($cleanPath);
+        }
+        
+        return base_url('public/' . $cleanPath);
     }
 }
 
