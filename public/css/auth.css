@@ -1,53 +1,236 @@
 /* ===================================================
-   SIGNET — Auth Pages CSS (Login & Register)
+   SIGNET — Auth Pages CSS (Figma Preserved Node #87:2)
    =================================================== */
 
 .auth-wrapper {
     min-height: 100vh;
     display: flex;
+    flex-direction: column;
     align-items: center;
     justify-content: center;
-    background: linear-gradient(135deg, #064559 0%, #0C7D9E 100%);
-    padding: 24px;
+    background-color: var(--bg-content);
+    background-image: radial-gradient(rgba(12, 125, 158, 0.05) 1px, transparent 1px);
+    background-size: 24px 24px;
+    padding: 32px 16px;
 }
 
 .auth-container {
     width: 100%;
-    max-width: 460px;
+    max-width: 420px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
 }
 
 .auth-card {
+    width: 100%;
     background-color: var(--white);
-    border-radius: var(--radius-md);
-    padding: 40px 36px;
-    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+    border-radius: 8px;
+    box-shadow: 0px 4px 24px 0px rgba(0, 0, 0, 0.1);
+    overflow: hidden;
+    border: 1px solid var(--stroke);
 }
 
-.auth-header {
-    text-align: center;
-    margin-bottom: 28px;
+/* 1. Header Logo */
+.auth-logo-header {
+    background-color: var(--white);
+    padding: 32px 32px 24px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
 }
 
-.auth-brand {
-    font-size: 32px;
-    font-weight: 700;
+.auth-logo-img {
+    width: 200px;
+    height: auto;
+    max-height: 70px;
+    object-fit: contain;
+}
+
+.auth-logo-subtitle {
+    font-family: var(--font-family);
+    font-size: 11px;
+    font-weight: 500;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
     color: var(--primary);
-    letter-spacing: -0.5px;
 }
 
-.auth-subtitle {
-    color: var(--text-secondary);
-    font-size: var(--font-size-sm);
-    margin-top: 6px;
-}
-
-.auth-footer {
+/* 2. Teal Instruction Strip */
+.auth-instruction-strip {
+    background-color: var(--primary);
+    padding: 12px 24px;
     text-align: center;
-    margin-top: 24px;
-    font-size: var(--font-size-sm);
-    color: var(--text-secondary);
+    color: var(--white);
+    font-size: 13.5px;
+    font-weight: 500;
+    letter-spacing: 0.01em;
 }
 
-.auth-footer a {
+/* 3. Form Body */
+.auth-body {
+    padding: 24px 28px 28px;
+    background-color: var(--white);
+}
+
+.auth-input-wrapper {
+    position: relative;
+    display: flex;
+    align-items: center;
+}
+
+.auth-input-control {
+    width: 100%;
+    padding: 11px 40px 11px 14px;
+    font-size: 14px;
+    font-family: var(--font-family);
+    color: var(--text-primary);
+    background-color: var(--white);
+    border: 1px solid var(--stroke);
+    border-radius: 4px;
+    outline: none;
+    transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.auth-input-control:focus {
+    border-color: var(--primary);
+    box-shadow: 0 0 0 3px rgba(12, 125, 158, 0.15);
+}
+
+.auth-input-icon {
+    position: absolute;
+    right: 14px;
+    width: 16px;
+    height: 16px;
+    opacity: 0.45;
+    pointer-events: none;
+}
+
+.auth-actions-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-top: 4px;
+    margin-bottom: 8px;
+}
+
+.auth-remember-label {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 13px;
+    color: var(--text-primary);
+    cursor: pointer;
+    user-select: none;
+}
+
+.auth-checkbox {
+    width: 16px;
+    height: 16px;
+    border: 1px solid var(--stroke);
+    border-radius: 3px;
+    accent-color: var(--primary);
+    cursor: pointer;
+}
+
+.auth-btn-primary {
+    background-color: var(--primary);
+    color: var(--white);
+    border: none;
+    border-radius: 4px;
+    padding: 9px 28px;
+    font-size: 14px;
+    font-weight: 700;
+    font-family: var(--font-family);
+    cursor: pointer;
+    box-shadow: 0px 2px 6px 0px rgba(12, 125, 158, 0.25);
+    transition: background-color 0.2s ease, transform 0.1s ease;
+}
+
+.auth-btn-primary:hover {
+    background-color: var(--primary-hover);
+}
+
+.auth-btn-primary:active {
+    transform: translateY(1px);
+}
+
+/* Divider "atau" */
+.auth-divider {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin: 18px 0;
+}
+
+.auth-divider-line {
+    flex: 1;
+    height: 1px;
+    background-color: var(--stroke);
+}
+
+.auth-divider-text {
+    font-size: 12px;
+    color: var(--text-muted);
+}
+
+/* Red SSO Button */
+.auth-btn-sso {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    width: 100%;
+    padding: 11px 16px;
+    background-color: #E53E3E; /* Figma Red */
+    color: var(--white);
+    border-radius: 4px;
+    font-size: 14px;
     font-weight: 600;
+    font-family: var(--font-family);
+    text-decoration: none;
+    box-shadow: 0px 2px 6px 0px rgba(229, 62, 62, 0.2);
+    transition: background-color 0.2s ease;
+}
+
+.auth-btn-sso:hover {
+    background-color: #C53030;
+    color: var(--white);
+}
+
+/* 4. Card Footer */
+.auth-card-footer {
+    background-color: #F8FAFC;
+    border-top: 1px solid var(--stroke);
+    padding: 14px 20px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    font-size: 12.5px;
+}
+
+.auth-card-footer a {
+    color: var(--primary);
+    text-decoration: none;
+    font-weight: 500;
+}
+
+.auth-card-footer a:hover {
+    text-decoration: underline;
+}
+
+.auth-footer-dot {
+    color: var(--text-muted);
+    font-size: 10px;
+}
+
+/* 5. Copyright Below Card */
+.auth-page-copyright {
+    margin-top: 24px;
+    font-size: 12px;
+    color: var(--text-muted);
+    text-align: center;
 }

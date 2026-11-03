@@ -10,20 +10,49 @@ $currentUser = auth_user();
     </div>
 
     <div class="topbar-right">
-        <!-- Notification Bell -->
-        <div style="position: relative; cursor: pointer; padding: 6px;">
-            <span style="font-size: 20px;">🔔</span>
-            <span style="position: absolute; top: 2px; right: 2px; width: 8px; height: 8px; background: var(--danger); border-radius: 50%;"></span>
+        <!-- Notification Bell (Figma Node #52:71) -->
+        <div class="topbar-notification" title="Notifikasi">
+            <div class="topbar-bell-wrapper">
+                <img src="<?= asset('assets/icons/icon_bell.svg') ?>" class="topbar-bell-icon" alt="Notifikasi">
+                <span class="topbar-bell-badge"></span>
+            </div>
         </div>
 
-        <!-- User Brief -->
-        <div style="display: flex; align-items: center; gap: 10px;">
-            <div style="text-align: right; display: none; @media(min-width: 768px){display: block;}">
-                <div style="font-size: 13px; font-weight: 600; color: var(--text-primary);"><?= e($currentUser['name'] ?? 'Mahasiswa') ?></div>
-                <div style="font-size: 11px; color: var(--text-muted);"><?= e($currentUser['nim_nip'] ?? '-') ?></div>
+        <!-- Vertical Divider (Figma Node #52:74) -->
+        <div class="topbar-divider"></div>
+
+        <!-- User Brief & Dropdown Toggle (Figma Node #52:75) -->
+        <div class="topbar-user-dropdown-container">
+            <div class="topbar-user-trigger" onclick="toggleUserDropdown(event)">
+                <div class="topbar-avatar">
+                    <img src="<?= asset('assets/icons/icon_navbar_user.svg') ?>" alt="" style="width: 14px; height: 14px; filter: brightness(0) invert(1);">
+                </div>
+                <div class="topbar-user-details">
+                    <div class="topbar-user-name"><?= e($currentUser['name'] ?? 'Aulia Rahma') ?></div>
+                    <div class="topbar-user-role"><?= e($currentUser['role'] ? ucwords(str_replace('_', ' ', $currentUser['role'])) : 'Mahasiswa') ?></div>
+                </div>
+                <img src="<?= asset('assets/icons/icon_navbar_chevron.svg') ?>" class="topbar-chevron-icon" alt="">
             </div>
-            <div style="width: 36px; height: 36px; border-radius: 50%; background: var(--primary-light); color: var(--primary); font-weight: 700; display: flex; align-items: center; justify-content: center; font-size: 14px;">
-                <?= strtoupper(substr($currentUser['name'] ?? 'M', 0, 1)) ?>
+
+            <!-- Dropdown Menu Keluar -->
+            <div id="user-dropdown-menu" class="topbar-dropdown-menu">
+                <div class="topbar-dropdown-header">
+                    <div style="font-weight: 600; font-size: 14px; color: var(--text-primary);"><?= e($currentUser['name'] ?? 'Aulia Rahma') ?></div>
+                    <div style="font-size: 12px; color: var(--text-secondary);"><?= e($currentUser['email'] ?? 'mahasiswa@politeknik.ac.id') ?></div>
+                    <div style="font-size: 11px; color: var(--text-muted); margin-top: 2px;">NIM: <?= e($currentUser['nim_nip'] ?? '-') ?></div>
+                </div>
+                <div class="topbar-dropdown-divider"></div>
+                <a href="<?= base_url('/settings/signature') ?>" class="topbar-dropdown-item">
+                    <img src="<?= asset('assets/icons/icon_pengaturan.svg') ?>" style="width: 16px; height: 16px; opacity: 0.7;" alt="">
+                    <span>Pengaturan Akun</span>
+                </a>
+                <form action="<?= base_url('/logout') ?>" method="POST" style="margin: 0;">
+                    <?= csrf_field() ?>
+                    <button type="submit" class="topbar-dropdown-item topbar-dropdown-logout">
+                        <img src="<?= asset('assets/icons/icon_logout.svg') ?>" style="width: 16px; height: 16px; opacity: 0.7;" alt="">
+                        <span>Keluar</span>
+                    </button>
+                </form>
             </div>
         </div>
     </div>

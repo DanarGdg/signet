@@ -14,13 +14,13 @@ $router->get('/register', [AuthController::class, 'registerForm'], ['guest']);
 $router->post('/register', [AuthController::class, 'register'], ['guest']);
 $router->post('/logout', [AuthController::class, 'logout'], ['auth']);
 
-// === Mahasiswa (Protected Route) ===
-$router->get('/dashboard', [DashboardController::class, 'index'], ['auth', 'role:mahasiswa']);
+// === Dashboard (Protected Route untuk Semua Pengguna Terautentikasi) ===
+$router->get('/dashboard', [DashboardController::class, 'index'], ['auth']);
 
-// === Route Placeholder untuk Fase Berikutnya ===
-$router->get('/templates', function($req, $res) {
-    (new DashboardController())->render('dashboard.index', ['title' => 'Template Dokumen (Segera Hadir)'], 'app');
-}, ['auth']);
+// === Template Dokumen (Fase 2) ===
+$router->get('/templates', [App\Controllers\TemplateController::class, 'index'], ['auth']);
+$router->get('/templates/{id}', [App\Controllers\TemplateController::class, 'detail'], ['auth']);
+$router->get('/templates/{id}/download', [App\Controllers\TemplateController::class, 'download'], ['auth']);
 
 $router->get('/submissions/create', function($req, $res) {
     (new DashboardController())->render('dashboard.index', ['title' => 'Ajukan Dokumen (Segera Hadir)'], 'app');

@@ -206,3 +206,203 @@ a:hover {
     background-color: var(--danger-light);
     color: var(--danger);
 }
+
+/* ==========================================================================
+   Fase 2: Dashboard & Template Dokumen Styling
+   ========================================================================== */
+
+/* Quick Action Cards (Dashboard, Figma Node #52:92 - #52:106) */
+.quick-action-card {
+    background: #FFFFFF;
+    border: 1px solid #DDE3EC;
+    border-radius: 8px;
+    padding: 24px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    gap: 24px;
+    text-decoration: none;
+    box-shadow: 0px 1px 2px rgba(0, 0, 0, 0.25);
+    transition: all 0.2s ease;
+}
+.quick-action-card.active-card,
+.quick-action-card:hover {
+    border: 2px solid #0C7D9E !important;
+    transform: translateY(-2px);
+    box-shadow: 0 4px 12px rgba(12, 125, 158, 0.1);
+}
+.action-icon-box {
+    width: 64px;
+    height: 64px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+.action-card-text {
+    font-family: 'DM Sans', sans-serif;
+    font-size: 16px;
+    font-weight: 400;
+    line-height: 22px;
+    color: #191C1F;
+    text-align: center;
+}
+
+/* Category Filter Pills */
+.pill-item {
+    padding: 6px 16px;
+    border-radius: 50px;
+    font-size: 13px;
+    font-weight: 600;
+    text-decoration: none;
+    background: #FFFFFF;
+    border: 1px solid #DDE3EC;
+    color: #64748B;
+    transition: all 0.15s ease;
+}
+.pill-item:hover {
+    border-color: #0C7D9E;
+    color: #0C7D9E;
+}
+.pill-item.active {
+    background: #0C7D9E;
+    border-color: #0C7D9E;
+    color: #FFFFFF;
+}
+
+/* Template Card Hover Effects */
+.template-card {
+    transition: all 0.2s ease;
+}
+.template-card:hover {
+    border-color: #0C7D9E !important;
+    box-shadow: 0 6px 16px rgba(12, 125, 158, 0.08) !important;
+    transform: translateY(-2px);
+}
+
+/* Document Paper Sheet Canvas */
+.document-paper-sheet {
+    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
+}
+
+/* Responsive Grid Adapters */
+@media (max-width: 1024px) {
+    .quick-action-grid,
+    .template-grid {
+        grid-template-columns: repeat(2, 1fr) !important;
+    }
+    .detail-split-layout {
+        grid-template-columns: 1fr !important;
+    }
+}
+
+@media (max-width: 640px) {
+    .quick-action-grid,
+    .template-grid {
+        grid-template-columns: 1fr !important;
+    }
+}
+
+/* Detail Template Action Buttons (Figma Node #2:99) */
+.btn-detail-outline {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 16px;
+    font-size: 13px;
+    font-weight: 600;
+    font-family: inherit;
+    border-radius: 4px;
+    border: 1px solid #0C7D9E;
+    color: #0C7D9E;
+    background: #FFFFFF;
+    text-decoration: none;
+    transition: all 0.2s ease;
+}
+.btn-detail-outline:hover {
+    background: #F0F9FF;
+    border-color: #09617B;
+    color: #09617B;
+}
+
+.btn-detail-primary {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 18px;
+    font-size: 13px;
+    font-weight: 600;
+    font-family: inherit;
+    border-radius: 4px;
+    border: 1px solid #0C7D9E;
+    color: #FFFFFF;
+    background: #0C7D9E;
+    text-decoration: none;
+    transition: all 0.2s ease;
+}
+.btn-detail-primary:hover {
+    background: #09617B;
+    border-color: #09617B;
+    color: #FFFFFF;
+}
+
+/* Figma Alur Dokumen Stepper (Node #2:310) */
+.figma-stepper-row {
+    display: flex;
+    gap: 16px;
+    position: relative;
+}
+.figma-stepper-axis {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    width: 28px;
+    flex-shrink: 0;
+}
+.figma-stepper-circle {
+    width: 26px;
+    height: 26px;
+    border-radius: 50%;
+    background: #0C7D9E;
+    color: #FFFFFF;
+    font-size: 12px;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    z-index: 2;
+}
+.figma-stepper-line {
+    width: 2px;
+    flex: 1;
+    min-height: 36px;
+    background: #DDE3EC;
+    margin: 4px 0;
+}
+.figma-stepper-content {
+    flex: 1;
+    padding-bottom: 24px;
+}
+.figma-stepper-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    background: #E6F4F8;
+    color: #0C7D9E;
+    font-size: 11px;
+    font-weight: 600;
+    padding: 4px 10px;
+    border-radius: 4px;
+}
+
+@media (max-width: 900px) {
+    .detail-bottom-grid {
+        flex-direction: column !important;
+    }
+    .detail-bottom-grid > div {
+        width: 100% !important;
+    }
+}

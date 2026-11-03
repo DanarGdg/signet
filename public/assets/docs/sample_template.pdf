@@ -1,0 +1,91 @@
+%PDF-1.4
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [3 0 R] /Count 1 >>
+endobj
+3 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 4 0 R /Resources << /Font << /F1 5 0 R /F2 6 0 R >> >> >>
+endobj
+4 0 obj
+<< /Length 1186 >>
+stream
+BT
+/F1 16 Tf
+180 800 Td
+(KEMENTERIAN PENDIDIKAN DAN KEBUDAYAAN) Tj
+/F1 14 Tf
+-40 -20 Td
+(POLITEKNIK NEGERI BATAM - JURUSAN TEKNIK INFORMATIKA) Tj
+0 0 0 rg
+ET
+50 770 m 545 770 l 2 w S
+50 766 m 545 766 l 0.5 w S
+BT
+/F1 12 Tf
+220 730 Td
+(SURAT PENGANTAR MAGANG INDUSTRI) Tj
+/F2 11 Tf
+-160 -30 Td
+(Nomor: {{nomor_surat}}) Tj
+0 -20 Td
+(Lampiran: 1 Berkas Proposal) Tj
+0 -20 Td
+(Perihal: Permohonan Izin Magang Industri / PKL) Tj
+0 -35 Td
+(Kepada Yth.) Tj
+0 -16 Td
+(Pimpinan HRD / Divisi Rekrutmen Mitra Industri) Tj
+0 -16 Td
+(Di Tempat) Tj
+0 -35 Td
+(Dengan hormat, bersama ini kami mengajukan permohonan magang untuk mahasiswa kami:) Tj
+20 -25 Td
+(Nama            : [Nama Mahasiswa Pemohon]) Tj
+0 -18 Td
+(NIM             : [NIM Mahasiswa]) Tj
+0 -18 Td
+(Program Studi   : [Program Studi]) Tj
+0 -18 Td
+(Periode Magang  : [Periode Magang]) Tj
+-20 -35 Td
+(Demikian permohonan ini kami sampaikan, atas kerja sama yang baik diucapkan terima kasih.) Tj
+0 -80 Td
+(Ketua Program Studi) Tj
+300 0 Td
+(Ketua Jurusan) Tj
+-300 -40 Td
+({{ttd_kaprodi}}) Tj
+150 0 Td
+([{{qr_verifikasi}}]) Tj
+150 0 Td
+({{ttd_kajur}}) Tj
+-300 -40 Td
+(Dr. Anita Hidayati, M.Kom.) Tj
+300 0 Td
+(Dr. Anita Hidayati, M.Kom.) Tj
+ET
+
+endstream
+endobj
+5 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>
+endobj
+6 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>
+endobj
+xref
+0 7
+0000000000 65535 f 
+0000000009 00000 n 
+0000000056 00000 n 
+0000000111 00000 n 
+0000000244 00000 n 
+0000000300 00000 n 
+0000000380 00000 n 
+trailer
+<< /Size 7 /Root 1 0 R >>
+startxref
+1783
+%%EOF

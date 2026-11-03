@@ -23,33 +23,16 @@
 
 .sidebar-logo {
     height: 93px;
-    padding: 8px 32px;
+    padding: 8px 24px;
     display: flex;
     align-items: center;
+    justify-content: center;
     border-bottom: 1px solid rgba(255, 255, 255, 0.2);
-}
-
-.sidebar-logo a {
-    color: var(--white);
-    font-size: var(--font-size-xl);
-    font-weight: 700;
-    letter-spacing: 0.5px;
-    display: flex;
-    align-items: center;
-    gap: 10px;
-}
-
-.sidebar-logo span.tag {
-    font-size: 10px;
-    background: rgba(255, 255, 255, 0.2);
-    padding: 2px 6px;
-    border-radius: var(--radius-sm);
-    text-transform: uppercase;
 }
 
 .sidebar-menu {
     list-style: none;
-    padding: var(--space-lg);
+    padding: var(--space-lg) 12px;
     display: flex;
     flex-direction: column;
     gap: 4px;
@@ -67,6 +50,7 @@
     font-weight: 500;
     border-radius: var(--radius-sm);
     transition: all 0.2s ease;
+    text-decoration: none;
 }
 
 .sidebar-item a:hover {
@@ -74,80 +58,167 @@
     color: var(--white);
 }
 
-.sidebar-item.active a {
+/* State Aktif Persis Figma (Node #52:7) */
+.sidebar-item.active > a {
     background-color: rgba(255, 255, 255, 0.18);
     color: var(--white);
     font-weight: 600;
-    border-left: 4px solid var(--warning); /* Figma Yellow Stroke */
+    border-left: none !important;
+    border-bottom: 3px solid #FFCC00 !important; /* Figma Yellow Stroke #FFCC00 */
+    border-radius: 4px 4px 0 0 !important;
 }
 
 .sidebar-icon {
-    width: 20px;
-    text-align: center;
-    font-size: 16px;
+    width: 18px;
+    height: 18px;
+    object-fit: contain;
     flex-shrink: 0;
+    filter: brightness(0) invert(1);
+    opacity: 0.9;
 }
 
-.sidebar-footer {
-    padding: 16px 20px;
-    background-color: rgba(0, 0, 0, 0.12);
-    border-top: 1px solid rgba(255, 255, 255, 0.1);
+.sidebar-item.active .sidebar-icon {
+    opacity: 1;
+}
+
+/* Accordion Sub-items */
+.sidebar-accordion-trigger {
     display: flex;
     align-items: center;
-    justify-content: space-between;
+    justify-content: space-between !important;
+}
+
+.sidebar-chevron {
+    width: 14px;
+    height: 14px;
+    transition: transform 0.2s ease;
+    filter: brightness(0) invert(1);
+    opacity: 0.7;
+}
+
+.sidebar-accordion.open .sidebar-chevron {
+    transform: rotate(180deg);
+}
+
+.sidebar-submenu {
+    padding: 4px 0 8px 19px;
+}
+
+.sidebar-submenu-line {
+    border-left: 1px solid rgba(255, 255, 255, 0.15);
+    padding-left: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.sidebar-subitem {
+    padding: 8px 10px !important;
+    font-size: 13px !important;
+    color: rgba(255, 255, 255, 0.8) !important;
+    border-radius: var(--radius-sm);
+    font-weight: 400 !important;
+}
+
+.sidebar-subitem:hover {
+    color: var(--white) !important;
+    background-color: rgba(255, 255, 255, 0.1) !important;
+}
+
+.sidebar-subitem.active {
+    color: var(--white) !important;
+    background-color: rgba(255, 255, 255, 0.18) !important;
+    font-weight: 600 !important;
+}
+
+/* Bagian Bawah Sidebar (Footer Figma Node #52:50) */
+.sidebar-footer {
+    padding: 16px 12px;
+    background-color: rgba(0, 0, 0, 0.1);
+    border-top: 1px solid rgba(255, 255, 255, 0.1);
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
 }
 
 .sidebar-user {
     display: flex;
     align-items: center;
-    gap: 10px;
-    min-width: 0;
+    gap: 12px;
+    padding: 0 4px;
 }
 
 .sidebar-avatar {
-    width: 36px;
-    height: 36px;
-    border-radius: 50%;
-    background-color: rgba(255, 255, 255, 0.2);
+    width: 40px;
+    height: 40px;
+    border-radius: 9999px;
+    background-color: #00637E; /* Figma fill_cf1ca23a */
     display: flex;
     align-items: center;
     justify-content: center;
-    font-weight: 600;
-    font-size: 14px;
-    color: #fff;
     flex-shrink: 0;
 }
 
 .sidebar-user-info {
     min-width: 0;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
 }
 
 .sidebar-user-name {
     font-size: 13px;
     font-weight: 600;
-    color: #fff;
+    color: var(--white);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
+    line-height: 1.2;
 }
 
-.sidebar-user-role {
-    font-size: 11px;
+.sidebar-user-nim {
+    font-size: 12px;
+    color: #F6FBFF;
+    line-height: 1.2;
+}
+
+.sidebar-user-prodi {
+    font-size: 10px;
     color: rgba(255, 255, 255, 0.7);
-    text-transform: capitalize;
+    line-height: 1.2;
+}
+
+.sidebar-logout-form {
+    margin: 0;
+    width: 100%;
 }
 
 .sidebar-logout-btn {
-    background: rgba(255, 255, 255, 0.15);
+    width: 100%;
+    background: none;
     border: none;
-    color: #fff;
-    padding: 6px 10px;
-    border-radius: var(--radius-sm);
+    border-top: 1px solid rgba(255, 255, 255, 0.6);
+    padding: 12px 8px 4px 8px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: rgba(255, 255, 255, 0.7);
+    font-size: 13px;
+    font-family: var(--font-family);
     cursor: pointer;
-    font-size: 12px;
-    transition: background 0.2s;
+    transition: color 0.2s ease;
 }
 
 .sidebar-logout-btn:hover {
-    background: rgba(239, 68, 68, 0.8);
+    color: var(--white);
+}
+
+.sidebar-logout-btn img {
+    filter: brightness(0) invert(1);
+    opacity: 0.7;
+}
+
+.sidebar-logout-btn:hover img {
+    opacity: 1;
 }

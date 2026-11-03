@@ -48,12 +48,44 @@ document.addEventListener('DOMContentLoaded', function () {
         }
     };
 
-    // Close modal on click outside dialog
     document.querySelectorAll('.modal-overlay').forEach(function (overlay) {
         overlay.addEventListener('click', function (e) {
             if (e.target === overlay) {
                 overlay.classList.remove('active');
             }
         });
+    });
+
+    // 4. Sidebar Accordion Toggle
+    window.toggleSidebarSubmenu = function (submenuId) {
+        const submenu = document.getElementById(submenuId);
+        if (!submenu) return;
+        const parentItem = submenu.closest('.sidebar-accordion');
+        const isOpen = submenu.style.display === 'block';
+
+        if (isOpen) {
+            submenu.style.display = 'none';
+            if (parentItem) parentItem.classList.remove('open');
+        } else {
+            submenu.style.display = 'block';
+            if (parentItem) parentItem.classList.add('open');
+        }
+    };
+
+    // 5. Navbar User Dropdown Toggle
+    window.toggleUserDropdown = function (event) {
+        if (event) event.stopPropagation();
+        const container = document.querySelector('.topbar-user-dropdown-container');
+        if (container) {
+            container.classList.toggle('open');
+        }
+    };
+
+    // Tutup dropdown jika klik di luar
+    document.addEventListener('click', function (e) {
+        const dropdownContainer = document.querySelector('.topbar-user-dropdown-container');
+        if (dropdownContainer && !dropdownContainer.contains(e.target)) {
+            dropdownContainer.classList.remove('open');
+        }
     });
 });

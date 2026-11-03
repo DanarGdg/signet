@@ -22,10 +22,10 @@ class Middleware {
         }
 
         if (str_starts_with($middlewareName, 'role:')) {
-            $requiredRole = substr($middlewareName, 5);
-            $userRole = Session::get('role');
+            $requiredRoles = array_map('trim', explode(',', substr($middlewareName, 5)));
+            $userRole = (string) Session::get('role');
 
-            if ($userRole !== $requiredRole) {
+            if (!in_array($userRole, $requiredRoles, true)) {
                 http_response_code(403);
                 $viewPath = BASE_PATH . '/app/Views/errors/403.php';
                 if (file_exists($viewPath)) {

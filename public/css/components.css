@@ -22,7 +22,7 @@
     justify-content: space-between;
     position: sticky;
     top: 0;
-    z-index: 90;
+    z-index: 900;
 }
 
 .topbar-left {
@@ -34,33 +34,191 @@
 .topbar-right {
     display: flex;
     align-items: center;
-    gap: 20px;
+    gap: 24px;
 }
 
-/* Breadcrumb */
+/* Breadcrumb Figma: Home (#0C7D9E) / Beranda (#0B1F3A) */
 .breadcrumb {
     display: flex;
     align-items: center;
     gap: 8px;
     font-size: var(--font-size-sm);
-    color: var(--text-secondary);
 }
 
-.breadcrumb a {
-    color: var(--text-secondary);
+.breadcrumb-home {
+    color: var(--primary) !important;
+    font-weight: 500;
 }
 
-.breadcrumb a:hover {
-    color: var(--primary);
+.breadcrumb-home:hover {
+    color: var(--primary-hover) !important;
 }
 
 .breadcrumb-separator {
-    color: var(--text-muted);
+    color: var(--stroke);
+    font-size: 14px;
 }
 
 .breadcrumb-current {
-    color: var(--primary);
+    color: var(--text-primary);
     font-weight: 600;
+}
+
+/* Notification Bell */
+.topbar-notification {
+    cursor: pointer;
+    padding: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.topbar-bell-wrapper {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.topbar-bell-icon {
+    width: 16px;
+    height: 18px;
+    object-fit: contain;
+}
+
+.topbar-bell-badge {
+    position: absolute;
+    top: -2px;
+    right: -2px;
+    width: 8px;
+    height: 8px;
+    background-color: var(--danger);
+    border-radius: 9999px;
+    border: 2px solid var(--white);
+}
+
+/* Vertical Divider */
+.topbar-divider {
+    width: 1px;
+    height: 24px;
+    background-color: var(--stroke);
+}
+
+/* User Profile Trigger & Dropdown */
+.topbar-user-dropdown-container {
+    position: relative;
+}
+
+.topbar-user-trigger {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    cursor: pointer;
+    user-select: none;
+    padding: 4px 6px;
+    border-radius: var(--radius-sm);
+    transition: background-color 0.2s ease;
+}
+
+.topbar-user-trigger:hover {
+    background-color: var(--bg-content);
+}
+
+.topbar-avatar {
+    width: 40px;
+    height: 40px;
+    border-radius: 9999px;
+    background-color: #001E40; /* Figma fill */
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+
+.topbar-user-details {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 80px;
+}
+
+.topbar-user-name {
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--text-primary);
+    line-height: 1.2;
+}
+
+.topbar-user-role {
+    font-size: 12px;
+    color: #003F80; /* Figma text color */
+    line-height: 1.2;
+}
+
+.topbar-chevron-icon {
+    width: 10px;
+    height: 6px;
+    transition: transform 0.2s ease;
+}
+
+.topbar-user-dropdown-container.open .topbar-chevron-icon {
+    transform: rotate(180deg);
+}
+
+.topbar-dropdown-menu {
+    position: absolute;
+    top: calc(100% + 8px);
+    right: 0;
+    width: 220px;
+    background: var(--white);
+    border: 1px solid var(--stroke);
+    border-radius: var(--radius-md);
+    box-shadow: 0 10px 25px rgba(0, 0, 0, 0.1);
+    display: none;
+    flex-direction: column;
+    z-index: 1000;
+    overflow: hidden;
+}
+
+.topbar-user-dropdown-container.open .topbar-dropdown-menu {
+    display: flex;
+}
+
+.topbar-dropdown-header {
+    padding: 14px 16px;
+    background-color: #fafbfc;
+}
+
+.topbar-dropdown-divider {
+    height: 1px;
+    background-color: var(--stroke);
+}
+
+.topbar-dropdown-item {
+    padding: 10px 16px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 13px;
+    color: var(--text-primary);
+    background: none;
+    border: none;
+    width: 100%;
+    text-align: left;
+    cursor: pointer;
+    font-family: var(--font-family);
+    transition: background 0.15s ease;
+    text-decoration: none;
+}
+
+.topbar-dropdown-item:hover {
+    background-color: var(--bg-content);
+    color: var(--primary);
+}
+
+.topbar-dropdown-logout:hover {
+    background-color: #fef2f2;
+    color: var(--danger);
 }
 
 /* Content Area */
