@@ -13,6 +13,11 @@ class App {
         // Daftarkan Autoloader PSR-4 Native
         self::registerAutoloader();
 
+        // Muat Composer autoloader jika ada
+        if (file_exists(BASE_PATH . '/vendor/autoload.php')) {
+            require_once BASE_PATH . '/vendor/autoload.php';
+        }
+
         // Inisialisasi Session jika belum aktif
         if (session_status() === PHP_SESSION_NONE) {
             session_start();

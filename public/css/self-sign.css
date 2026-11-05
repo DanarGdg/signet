@@ -1,0 +1,1050 @@
+/**
+ * SIGNET — Styles for Fase 5 (Self Sign) & Phase 6 Linkage
+ * Strict 1:1 match with Figma AST tokens
+ */
+
+/* === Top Header & Actions === */
+.selfsign-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    margin-bottom: 8px;
+    width: 100%;
+}
+
+.selfsign-title-group {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.selfsign-title {
+    font-size: 28px;
+    font-weight: 600;
+    color: #0B1F3A;
+    letter-spacing: -0.28px;
+    margin: 0;
+    line-height: normal;
+}
+
+.selfsign-subtitle {
+    font-size: 14px;
+    font-weight: 400;
+    color: #5B6B82;
+    margin: 0;
+    line-height: normal;
+}
+
+.selfsign-accent-bar {
+    background-color: #FFCC00;
+    height: 2px;
+    width: 60px;
+    margin-bottom: 24px;
+    border-radius: 1px;
+}
+
+/* Button Ajukan Dokumen (Top Right) */
+.btn-top-ajukan {
+    display: inline-flex;
+    align-items: center;
+    gap: 11px;
+    padding: 12px 24px;
+    border-radius: 4px;
+    font-size: 16px;
+    font-weight: 600;
+    text-decoration: none;
+    border: none;
+    cursor: pointer;
+    transition: background 0.2s ease, transform 0.1s ease;
+    white-space: nowrap;
+}
+
+.btn-top-ajukan.active {
+    background-color: #0C7D9E;
+    color: #FFFFFF;
+}
+
+.btn-top-ajukan.active:hover {
+    background-color: #0A6B88;
+}
+
+.btn-top-ajukan.disabled {
+    background-color: #C7D2E0;
+    color: #8A97AB;
+    cursor: not-allowed;
+    pointer-events: none;
+}
+
+/* === Alert Warning Banner (Unconfigured State) === */
+.selfsign-warning-banner {
+    background: #FFF7ED;
+    border: 1px solid #BF5300;
+    border-left: 4px solid #BF5300;
+    border-radius: 4px;
+    padding: 12px 20px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 24px;
+    width: 100%;
+    box-sizing: border-box;
+}
+
+.banner-left {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.banner-icon {
+    width: 18px;
+    height: 16px;
+    flex-shrink: 0;
+}
+
+.banner-text {
+    font-size: 14px;
+    font-weight: 500;
+    color: #9A3412;
+    margin: 0;
+}
+
+.btn-banner-action {
+    background-color: #0C7D9E;
+    color: #FFFFFF;
+    font-size: 14px;
+    font-weight: 600;
+    padding: 10px 16px;
+    border-radius: 4px;
+    text-decoration: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    border: none;
+    cursor: pointer;
+    transition: background 0.2s ease;
+    white-space: nowrap;
+}
+
+.btn-banner-action:hover {
+    background-color: #0A6B88;
+}
+
+/* === 2-Column Layout Grid === */
+.selfsign-layout-grid {
+    display: flex;
+    gap: 24px;
+    align-items: flex-start;
+    width: 100%;
+}
+
+.selfsign-left-col {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+}
+
+.selfsign-right-col {
+    width: 324px;
+    flex-shrink: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+}
+
+/* === Card Base Style === */
+.selfsign-card {
+    background: #FFFFFF;
+    border: 1px solid #DDE3EC;
+    border-radius: 4px;
+    box-shadow: 0px 1px 1px rgba(0, 0, 0, 0.25);
+    padding: 24px;
+    box-sizing: border-box;
+    width: 100%;
+}
+
+.selfsign-card-title {
+    font-size: 20px;
+    font-weight: 600;
+    color: #064559;
+    margin: 0 0 16px 0;
+    line-height: normal;
+}
+
+/* === Card: Cara Kerja (3-Steps Flow) === */
+.cara-kerja-steps {
+    display: flex;
+    gap: 20px;
+    align-items: flex-start;
+    width: 100%;
+}
+
+.cara-kerja-step {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    align-items: flex-start;
+}
+
+.cara-kerja-step:not(:first-child) {
+    border-left: 1px solid #DDE3EC;
+    padding-left: 20px;
+}
+
+.step-top-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    width: 100%;
+}
+
+.step-icon-img {
+    height: 56px;
+    width: auto;
+    object-fit: contain;
+}
+
+.step-badge-number {
+    background: #F1F5FA;
+    border: 1px solid #DDE3EC;
+    border-radius: 9999px;
+    width: 24px;
+    height: 24px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 12px;
+    font-weight: 700;
+    color: #064559;
+}
+
+.step-text-content {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    width: 100%;
+}
+
+.step-heading {
+    font-size: 16px;
+    font-weight: 600;
+    color: #0B1F3A;
+    margin: 0;
+}
+
+.step-desc {
+    font-size: 14px;
+    font-weight: 400;
+    color: #5B6B82;
+    margin: 0;
+    line-height: 1.45;
+}
+
+.code-marker-tag {
+    font-family: 'IBM Plex Mono', monospace;
+    font-weight: 700;
+    color: #0C7D9E;
+}
+
+/* === Card: Riwayat Terbaru (Empty State) === */
+.recent-history-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding-bottom: 16px;
+    border-bottom: 1px solid #DDE3EC;
+    width: 100%;
+}
+
+.link-see-all {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 14px;
+    font-weight: 700;
+    color: #0C7D9E;
+    text-decoration: none;
+}
+
+.link-see-all:hover {
+    text-decoration: underline;
+}
+
+.recent-empty-state {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 64px 32px;
+    text-align: center;
+    gap: 16px;
+}
+
+.empty-state-icon {
+    width: 75px;
+    height: 96px;
+    opacity: 0.85;
+}
+
+.empty-state-title {
+    font-size: 18px;
+    font-weight: 600;
+    color: #0B1F3A;
+    margin: 0;
+}
+
+.empty-state-desc {
+    font-size: 14px;
+    font-weight: 400;
+    color: #6F787E;
+    margin: 0;
+}
+
+/* Table Style for Configured Recent Self-Signed */
+.selfsign-table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-top: 12px;
+}
+
+.selfsign-table th {
+    background: #F1F5FA;
+    border-bottom: 1px solid #DDE3EC;
+    padding: 10px 16px;
+    font-size: 12px;
+    font-weight: 600;
+    color: #5B6B82;
+    text-transform: uppercase;
+    letter-spacing: 0.6px;
+    text-align: left;
+}
+
+.selfsign-table td {
+    padding: 14px 16px;
+    border-bottom: 1px solid #EDF2F7;
+    font-size: 14px;
+    color: #0B1F3A;
+    vertical-align: middle;
+}
+
+.doc-name-cell {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-weight: 600;
+}
+
+.badge-doc-number {
+    background: #EFF4FF;
+    border: 1px solid rgba(221, 227, 236, 0.5);
+    border-radius: 4px;
+    padding: 2px 8px;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 13px;
+    color: #064559;
+    display: inline-block;
+}
+
+.action-icon-btn {
+    background: transparent;
+    border: none;
+    cursor: pointer;
+    padding: 6px;
+    border-radius: 4px;
+    color: #5B6B82;
+    transition: background 0.15s ease, color 0.15s ease;
+}
+
+.action-icon-btn:hover {
+    background: #F1F5FA;
+    color: #0C7D9E;
+}
+
+/* === Right Column: Card Tanda Tangan Saya === */
+/* Unconfigured State Box */
+.empty-signature-placeholder {
+    background: #EEF8FC;
+    border: 1px dashed #A3BECF;
+    border-radius: 8px;
+    height: 120px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    margin-bottom: 16px;
+}
+
+.placeholder-icon {
+    width: 48px;
+    height: 48px;
+    color: #A3BECF;
+}
+
+.placeholder-text {
+    font-size: 14px;
+    font-weight: 500;
+    color: #5E6D8C;
+    margin: 0;
+}
+
+/* Configured State Signature Box */
+.configured-signature-box {
+    background: #F8FAFC;
+    border: 1px dashed #9DD3E3;
+    border-radius: 8px;
+    height: 124px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+    overflow: hidden;
+    margin-bottom: 16px;
+}
+
+.configured-signature-img {
+    max-height: 80px;
+    max-width: 85%;
+    object-fit: contain;
+}
+
+.signature-validated-badge {
+    position: absolute;
+    top: 10px;
+    right: 10px;
+    background: rgba(255, 255, 255, 0.95);
+    border: 1px solid rgba(221, 227, 236, 0.8);
+    border-radius: 4px;
+    padding: 3px 8px;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 11px;
+    font-weight: 500;
+    color: #5B6B82;
+}
+
+.badge-dot-green {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: #15803D;
+}
+
+/* Status Item Rows */
+.status-items-group {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin-bottom: 16px;
+    width: 100%;
+}
+
+.status-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+}
+
+.status-label-group {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 14px;
+    font-weight: 600;
+    color: #0B1F3A;
+}
+
+.status-badge-orange {
+    background: #FFEDD5;
+    color: #C2410C;
+    font-size: 12px;
+    font-weight: 600;
+    border-radius: 4px;
+    padding: 2px 8px;
+    white-space: nowrap;
+}
+
+.status-updated-text {
+    font-size: 12px;
+    font-weight: 500;
+    color: #5B6B82;
+    margin: 4px 0 16px 0;
+}
+
+/* Right Column Action Buttons */
+.btn-atur-sekarang {
+    background-color: #0C7D9E;
+    color: #FFFFFF;
+    font-size: 14px;
+    font-weight: 700;
+    padding: 10px 20px;
+    border-radius: 4px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    width: 100%;
+    text-decoration: none;
+    border: none;
+    cursor: pointer;
+    box-sizing: border-box;
+    transition: background 0.2s ease;
+}
+
+.btn-atur-sekarang:hover {
+    background-color: #0A6B88;
+}
+
+.btn-ubah-pin {
+    background: transparent;
+    color: #0C7D9E;
+    font-size: 14px;
+    font-weight: 700;
+    padding: 10px 20px;
+    border-radius: 4px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    width: 100%;
+    text-decoration: none;
+    border: 1px solid transparent;
+    cursor: pointer;
+    box-sizing: border-box;
+    transition: background 0.15s ease;
+    margin-top: 8px;
+}
+
+.btn-ubah-pin:hover {
+    background: #F0F9FC;
+}
+
+/* === Card: Ketentuan Pengguna === */
+.ketentuan-list {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    width: 100%;
+}
+
+.ketentuan-item {
+    display: flex;
+    gap: 10px;
+    align-items: flex-start;
+    font-size: 14px;
+    font-weight: 400;
+    color: #0B1F3A;
+    line-height: 20px;
+}
+
+.ketentuan-bullet {
+    width: 15px;
+    height: 17px;
+    color: #0C7D9E;
+    flex-shrink: 0;
+    margin-top: 1px;
+}
+
+/* === Wizard Styles (Nodes 7:1845, 11:2258, 15:2987, 17:3498) === */
+.wizard-container {
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+}
+
+.wizard-stepper-card {
+    background: #FFFFFF;
+    border: 1px solid #DDE3EC;
+    border-radius: 4px;
+    box-shadow: 0px 1px 2px rgba(0, 0, 0, 0.25);
+    padding: 24px 32px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    box-sizing: border-box;
+    position: relative;
+}
+
+.stepper-step {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    position: relative;
+    z-index: 2;
+    text-align: center;
+    flex: 1;
+}
+
+.stepper-circle-wrapper {
+    display: flex;
+    align-items: center;
+    width: 100%;
+    position: relative;
+}
+
+.stepper-circle {
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin: 0 auto;
+    background: #F1F5FA;
+    border: 2px solid #DDE3EC;
+    color: #8A97AB;
+    font-size: 16px;
+    font-weight: 700;
+    transition: all 0.2s ease;
+}
+
+.stepper-step.active .stepper-circle {
+    background: #0C7D9E;
+    border: 2px solid #FFCC00;
+    color: #FFFFFF;
+    box-shadow: 0 0 0 2px #FFFFFF;
+}
+
+.stepper-step.completed .stepper-circle {
+    background: #0C7D9E;
+    border: 2px solid #0C7D9E;
+    color: #FFFFFF;
+}
+
+.stepper-line {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 100%;
+    height: 2px;
+    background: #DDE3EC;
+    transform: translateY(-50%);
+    z-index: 1;
+}
+
+.stepper-step.completed + .stepper-step .stepper-line,
+.stepper-step.completed .stepper-line {
+    background: #0C7D9E;
+}
+
+.stepper-label-title {
+    font-size: 16px;
+    font-weight: 700;
+    color: #8A97AB;
+    margin: 0;
+}
+
+.stepper-step.active .stepper-label-title,
+.stepper-step.completed .stepper-label-title {
+    color: #0B1F3A;
+}
+
+.stepper-label-sub {
+    font-size: 12px;
+    font-weight: 400;
+    color: #5B6B82;
+    margin: 0;
+}
+
+.stepper-step.active .stepper-label-sub {
+    color: #0C7D9E;
+    font-weight: 500;
+}
+
+/* Wizard PDF Dropzone */
+.wizard-dropzone {
+    background: #F5FAFC;
+    border: 2px dashed #9DD3E3;
+    border-radius: 12px;
+    padding: 48px 24px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    width: 100%;
+    box-sizing: border-box;
+}
+
+.wizard-dropzone:hover,
+.wizard-dropzone.dragover {
+    background: #EEF8FC;
+    border-color: #0C7D9E;
+}
+
+/* Document Simulated Preview Sheet (Node 11:2399 / 15:3137) */
+.preview-canvas-wrapper {
+    background: #6F787E;
+    min-height: 520px;
+    padding: 32px;
+    border-radius: 4px;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    overflow-x: auto;
+}
+
+.preview-document-sheet {
+    background: #FFFFFF;
+    border: 1px solid #CBD5E1;
+    box-shadow: 0px 8px 16px rgba(0, 0, 0, 0.16);
+    width: 100%;
+    max-width: 680px;
+    min-height: 720px;
+    padding: 36px 40px;
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    font-family: 'DM Sans', sans-serif;
+}
+
+.doc-letterhead {
+    border-bottom: 2px double #064559;
+    padding-bottom: 12px;
+    margin-bottom: 18px;
+    text-align: center;
+}
+
+.letterhead-title {
+    font-size: 15px;
+    font-weight: 700;
+    color: #1E293B;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    margin: 0;
+}
+
+.letterhead-sub {
+    font-size: 12px;
+    font-weight: 600;
+    color: #334155;
+    margin: 2px 0;
+}
+
+.letterhead-address {
+    font-size: 10px;
+    color: #64748B;
+    margin: 0;
+}
+
+/* Position Selector Options (Radio Tiles) */
+.position-options-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 12px;
+    margin-top: 8px;
+}
+
+.position-tile {
+    border: 1px solid #DDE3EC;
+    border-radius: 4px;
+    padding: 12px;
+    cursor: pointer;
+    transition: all 0.15s ease;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    background: #FFFFFF;
+}
+
+.position-tile.selected {
+    background: #0C7D9E;
+    border-color: #0C7D9E;
+    color: #FFFFFF;
+}
+
+.position-tile-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.position-tile.selected .position-tile-header {
+    color: #FFFFFF;
+}
+
+.mini-doc-preview {
+    width: 38px;
+    height: 42px;
+    border: 1px solid #CBD5E1;
+    border-radius: 3px;
+    background: #FFFFFF;
+    padding: 3px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+}
+
+.mini-line {
+    background: #E2E8F0;
+    height: 3px;
+    border-radius: 2px;
+}
+
+.mini-box-target {
+    width: 12px;
+    height: 10px;
+    border-radius: 2px;
+    background: #0C7D9E;
+}
+
+/* === Signature Pad Component Styles === */
+.signature-pad-component {
+    width: 100%;
+}
+
+.sig-tabs {
+    display: flex;
+    border-bottom: 2px solid #DDE3EC;
+    margin-bottom: 16px;
+}
+
+.sig-tab {
+    flex: 1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 12px 16px;
+    background: transparent;
+    border: none;
+    border-bottom: 2px solid transparent;
+    margin-bottom: -2px;
+    font-size: 15px;
+    font-weight: 600;
+    color: #5B6B82;
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+.sig-tab.active {
+    color: #0C7D9E;
+    border-bottom-color: #0C7D9E;
+}
+
+.signature-canvas-wrapper {
+    background: #FFFFFF;
+    border: 1px solid #DDE3EC;
+    border-radius: 8px;
+    height: 240px;
+    width: 100%;
+    position: relative;
+    overflow: hidden;
+}
+
+.signature-canvas {
+    width: 100%;
+    height: 100%;
+    cursor: crosshair;
+    touch-action: none;
+    display: block;
+}
+
+.signature-baseline-guide {
+    position: absolute;
+    bottom: 36px;
+    left: 24px;
+    right: 24px;
+    border-bottom: 1px dashed #CBD5E1;
+    display: flex;
+    justify-content: center;
+    pointer-events: none;
+    transition: opacity 0.3s ease;
+}
+
+.signature-baseline-guide.faded {
+    opacity: 0.15;
+}
+
+.guide-text {
+    background: #FFFFFF;
+    padding: 0 12px;
+    color: #94A3B8;
+    font-size: 13px;
+    transform: translateY(50%);
+}
+
+.signature-pad-footer {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-top: 10px;
+}
+
+.signature-note {
+    font-size: 13px;
+    color: #5B6B82;
+    margin: 0;
+}
+
+.btn-clear-signature {
+    background: transparent;
+    border: 1px solid #E2E8F0;
+    border-radius: 6px;
+    padding: 6px 14px;
+    color: #DC2626;
+    font-size: 13px;
+    font-weight: 600;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    cursor: pointer;
+    transition: all 0.15s ease;
+}
+
+.btn-clear-signature:hover {
+    background: #FEF2F2;
+    border-color: #F87171;
+}
+
+.signature-upload-dropzone {
+    background: #F8FAFC;
+    border: 2px dashed #9DD3E3;
+    border-radius: 8px;
+    height: 240px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    text-align: center;
+    padding: 24px;
+    box-sizing: border-box;
+    cursor: pointer;
+    position: relative;
+}
+
+.btn-link-upload {
+    background: none;
+    border: none;
+    color: #0C7D9E;
+    font-weight: 700;
+    text-decoration: underline;
+    cursor: pointer;
+    padding: 0;
+    font-size: inherit;
+}
+
+/* === 6-Digit PIN Input Component === */
+.pin-input-group {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    width: 100%;
+}
+
+.pin-input-label {
+    font-size: 13px;
+    font-weight: 600;
+    color: #0B1F3A;
+    text-transform: uppercase;
+    letter-spacing: 0.6px;
+}
+
+.pin-boxes-container {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+}
+
+.pin-digit-box {
+    width: 56px;
+    height: 56px;
+    background: #FFFFFF;
+    border: 1px solid #DDE3EC;
+    border-radius: 8px;
+    box-shadow: 0px 1px 1px rgba(0, 0, 0, 0.05);
+    text-align: center;
+    font-size: 22px;
+    font-weight: 700;
+    color: #0B1F3A;
+    box-sizing: border-box;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.pin-digit-box:focus {
+    border-color: #0C7D9E;
+    outline: none;
+    box-shadow: 0 0 0 3px rgba(12, 125, 158, 0.15);
+}
+
+.pin-requirements-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-top: 8px;
+}
+
+.pin-req-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 13px;
+    color: #15803D;
+    font-weight: 500;
+}
+
+/* === Modal Dialog Enhancements === */
+.modal-overlay {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background: rgba(11, 31, 58, 0.6);
+    backdrop-filter: blur(2px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 9999;
+    opacity: 0;
+    visibility: hidden;
+    transition: opacity 0.2s ease, visibility 0.2s ease;
+    padding: 20px;
+    box-sizing: border-box;
+}
+
+.modal-overlay.active {
+    opacity: 1;
+    visibility: visible;
+}
+
+.modal-dialog-large {
+    background: #FFFFFF;
+    border-radius: 8px;
+    box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.2);
+    width: 100%;
+    max-width: 640px;
+    max-height: 90vh;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+}
+
+.modal-dialog-card {
+    background: #FFFFFF;
+    border-radius: 8px;
+    box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.2);
+    width: 100%;
+    max-width: 440px;
+    padding: 24px;
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
+
