@@ -7,6 +7,7 @@ use App\Controllers\AuthController;
 use App\Controllers\DashboardController;
 use App\Controllers\TemplateController;
 use App\Controllers\Mahasiswa\MyDocumentController;
+use App\Controllers\Mahasiswa\SubmissionController;
 
 // === Halaman Publik & Auth ===
 $router->get('/', [AuthController::class, 'loginForm']);
@@ -33,10 +34,12 @@ $router->get('/my-documents/{id}', [MyDocumentController::class, 'detail'], ['au
 $router->get('/my-documents/{id}/download', [MyDocumentController::class, 'download'], ['auth', 'role:mahasiswa']);
 $router->post('/my-documents/{id}/reupload', [MyDocumentController::class, 'reupload'], ['auth', 'role:mahasiswa']);
 
+// === Pengajuan Dokumen — Role Mahasiswa (Fase 3) ===
+$router->get('/submissions/create', [SubmissionController::class, 'create'], ['auth', 'role:mahasiswa']);
+$router->post('/submissions/store', [SubmissionController::class, 'store'], ['auth', 'role:mahasiswa']);
+$router->get('/submissions/{id}/success', [SubmissionController::class, 'success'], ['auth', 'role:mahasiswa']);
+
 // === Placeholder Rute Mahasiswa Lainnya ===
-$router->get('/submissions/create', function($req, $res) {
-    (new DashboardController())->render('mahasiswa.dashboard.index', ['title' => 'Ajukan Dokumen (Segera Hadir)'], 'app');
-}, ['auth']);
 
 $router->get('/self-sign', function($req, $res) {
     (new DashboardController())->render('mahasiswa.dashboard.index', ['title' => 'Tanda Tangan Mandiri (Segera Hadir)'], 'app');
