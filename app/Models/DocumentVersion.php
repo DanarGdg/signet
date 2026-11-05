@@ -1,0 +1,22 @@
+<?php
+declare(strict_types=1);
+
+namespace App\Models;
+
+use Core\Model;
+
+class DocumentVersion extends Model {
+    protected string $table = 'document_versions';
+
+    public function getByDocumentId(int $documentId): array {
+        $stmt = $this->db->prepare("
+            SELECT dv.*, u.name as uploader_name, u.role as uploader_role
+            FROM {$this->table} dv
+            LEFT JOIN users u ON dv.uploaded_by = u.id
+            WHERE dv.document_id = :doc_id
+            ORDER BY dv.version_number DESC
+        ");
+        $stmt->execute(['doc_id' => $documentId]);
+        return $stmt->fetchAll();
+    }
+}
