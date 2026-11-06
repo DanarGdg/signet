@@ -1,0 +1,137 @@
+<?php
+declare(strict_types=1);
+
+namespace App\Helpers;
+
+/**
+ * FileUpload Helper — Menangani validasi & penyimpanan file PDF yang diunggah mahasiswa.
+ */
+class FileUpload {
+    /** Ukuran maksimum dalam byte (10 MB) */
+    const MAX_SIZE_BYTES = 10 * 1024 * 1024;
+
+    /** Direktori penyimpanan relatif dari BASE_PATH */
+    const UPLOAD_DIR = 'storage/uploads/documents';
+
+    /**
+     * Validasi dan simpan file PDF yang diupload.
+     *
+     * @param array  $file  Entry dari $_FILES (misal: $_FILES['document'])
+     * @return array ['success' => bool, 'path' => string|null, 'size' => int|null, 'error' => string|null]
+     */
+    public static function handlePdfUpload(array $file): array {
+        // 1. Cek upload error PHP
+        if ($file['error'] !== UPLOAD_ERR_OK) {
+            $msg = match($file['error']) {
+                UPLOAD_ERR_INI_SIZE, UPLOAD_ERR_FORM_SIZE => 'Ukuran file melebihi batas maksimum.',
+                UPLOAD_ERR_PARTIAL                        => 'File hanya terunggah sebagian. Coba lagi.',
+                UPLOAD_ERR_NO_FILE                        => 'Tidak ada berkas yang dipilih.',
+                default                                   => 'Terjadi kesalahan saat mengunggah berkas.',
+            };
+            return ['success' => false, 'path' => null, 'size' => null, 'error' => $msg];
+        }
+
+        // 2. Validasi ukuran (maks 10 MB)
+        if ($file['size'] > self::MAX_SIZE_BYTES) {
+            $sizeMb = round($file['size'] / 1024 / 1024, 1);
+            return [
+                'success' => false, 'path' => null, 'size' => null,
+                'error'   => "Ukuran file ({$sizeMb} MB) melebihi batas maksimum 10 MB.",
+            ];
+        }
+
+        // 3. Validasi MIME type (harus PDF)
+        $finfo    = finfo_open(FILEINFO_MIME_TYPE);
+        $mimeType = finfo_file($finfo, $file['tmp_name']);
+        finfo_close($finfo);
+
+        if ($mimeType !== 'application/pdf') {
+            return [
+                'success' => false, 'path' => null, 'size' => null,
+                'error'   => 'Berkas yang diunggah bukan PDF. Pastikan format file adalah .pdf.',
+            ];
+        }
+
+        // 4. Validasi ekstensi
+        $ext = strtolower(pathinfo($file['name'], PATHINFO_EXTENSION));
+        if ($ext !== 'pdf') {
+            return [
+                'success' => false, 'path' => null, 'size' => null,
+                'error'   => 'Ekstensi file harus .pdf.',
+            ];
+        }
+
+        // 5. Buat direktori jika belum ada
+        $uploadDir = rtrim(BASE_PATH, '/') . '/' . self::UPLOAD_DIR;
+        if (!is_dir($uploadDir)) {
+            mkdir($uploadDir, 0755, true);
+        }
+
+        // 6. Generate nama file unik
+        $uniqueName = date('Ymd_His') . '_' . bin2hex(random_bytes(6)) . '.pdf';
+        $destPath   = $uploadDir . '/' . $uniqueName;
+        $relPath    = self::UPLOAD_DIR . '/' . $uniqueName;
+
+        // 7. Pindahkan file
+        if (!move_uploaded_file($file['tmp_name'], $destPath)) {
+            return [
+                'success' => false, 'path' => null, 'size' => null,
+                'error'   => 'Gagal menyimpan berkas. Silakan coba lagi.',
+            ];
+        }
+
+        return [
+            'success' => true,
+            'path'    => $relPath,
+            'size'    => $file['size'],
+            'error'   => null,
+        ];
+    }
+
+    /**
+     * Scan isi PDF apakah mengandung penanda template sistem ({{nomor_surat}}, {{ttd_*}}, dsb.)
+     * Catatan: tanpa library PDF, kita cek raw bytes PDF untuk string placeholder.
+     *
+     * @param string $filePath Path lengkap ke file
+     * @return array ['found' => int, 'total' => int, 'markers' => array]
+     */
+    public static function scanPdfMarkers(string $filePath): array {
+        $markers = [
+            '{{nomor_surat}}',
+            '{{ttd_kaprodi}}',
+            '{{ttd_kajur}}',
+            '{{qr_verifikasi}}',
+        ];
+
+        if (!file_exists($filePath)) {
+            return ['found' => 0, 'total' => count($markers), 'markers' => []];
+        }
+
+        // Baca sebagai teks (PDF bisa mengandung plaintext placeholder)
+        $content = file_get_contents($filePath);
+        $found   = [];
+
+        foreach ($markers as $marker) {
+            if (str_contains($content, $marker)) {
+                $found[] = $marker;
+            }
+        }
+
+        return [
+            'found'   => count($found),
+            'total'   => count($markers),
+            'markers' => $found,
+        ];
+    }
+
+    /**
+     * Format ukuran file ke tampilan human-readable (KB/MB)
+     */
+    public static function formatSize(int $bytes): string {
+        if ($bytes >= 1024 * 1024) {
+            return round($bytes / 1024 / 1024, 1) . ' MB';
+        }
+        return round($bytes / 1024) . ' KB';
+    }
+}
+

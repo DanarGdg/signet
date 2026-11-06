@@ -1,0 +1,144 @@
+<?php
+declare(strict_types=1);
+
+namespace App\Models;
+
+use Core\Model;
+
+/**
+ * Model Submission — Menangani logika pengajuan dokumen baru oleh mahasiswa.
+ * Berbeda dari Document (yang untuk tracking), Submission mengelola proses
+ * pembuatan entri dokumen baru + file versi pertama + assignment staff/dosen.
+ */
+class Submission extends Model {
+    protected string $table = 'documents';
+
+    /**
+     * Membuat dokumen baru (pengajuan).
+     * Menjalankan transaksi: insert dokumen + insert versi file pertama + (opsional) insert notifikasi.
+     *
+     * @param array $data Data dokumen yang akan disimpan
+     * @param string $filePath Path file PDF yang sudah diupload
+     * @param int $fileSize Ukuran file dalam byte
+     * @return int|null ID dokumen yang baru dibuat, atau null jika gagal
+     */
+    public function createSubmission(array $data, string $filePath, int $fileSize): ?int {
+        $this->db->beginTransaction();
+        try {
+            // 1. Generate kode pengajuan unik
+            $submissionCode = $this->generateSubmissionCode($data['route_type'] ?? 'pejabat');
+
+            // 2. Insert record dokumen utama
+            $sqlDoc = "
+                INSERT INTO {$this->table}
+                    (submission_code, title, document_type_id, submitted_by, assigned_staff_id,
+                     target_signer_id, route_type, status, current_step, notes, created_at, updated_at)
+                VALUES
+                    (:code, :title, :doc_type_id, :submitted_by, :assigned_staff_id,
+                     :target_signer_id, :route_type, :status, :current_step, :notes, NOW(), NOW())
+            ";
+            $stmtDoc = $this->db->prepare($sqlDoc);
+            $stmtDoc->execute([
+                'code'              => $submissionCode,
+                'title'             => $data['title'],
+                'doc_type_id'       => $data['document_type_id'],
+                'submitted_by'      => $data['submitted_by'],
+                'assigned_staff_id' => $data['assigned_staff_id'] ?? null,
+                'target_signer_id'  => $data['target_signer_id'] ?? null,
+                'route_type'        => $data['route_type'],
+                'status'            => $data['status'] ?? 'submitted',
+                'current_step'      => $data['current_step'] ?? 1,
+                'notes'             => $data['notes'] ?? null,
+            ]);
+            $documentId = (int) $this->db->lastInsertId();
+
+            // 3. Insert versi file pertama
+            $sqlVer = "
+                INSERT INTO document_versions
+                    (document_id, version_number, file_path, file_size, uploaded_by, change_notes, is_final, created_at)
+                VALUES
+                    (:doc_id, 1, :file_path, :file_size, :user_id, 'Pengajuan pertama', 0, NOW())
+            ";
+            $stmtVer = $this->db->prepare($sqlVer);
+            $stmtVer->execute([
+                'doc_id'    => $documentId,
+                'file_path' => $filePath,
+                'file_size' => $fileSize,
+                'user_id'   => $data['submitted_by'],
+            ]);
+
+            // 4. Insert notifikasi untuk mahasiswa
+            $sqlNotif = "
+                INSERT INTO notifications (user_id, document_id, title, message, is_read, created_at)
+                VALUES (:user_id, :doc_id, :title, :msg, 0, NOW())
+            ";
+            $stmtNotif = $this->db->prepare($sqlNotif);
+            $stmtNotif->execute([
+                'user_id' => $data['submitted_by'],
+                'doc_id'  => $documentId,
+                'title'   => 'Dokumen berhasil diajukan',
+                'msg'     => "Pengajuan \"{$data['title']}\" (kode: {$submissionCode}) telah diterima dan sedang diproses.",
+            ]);
+
+            $this->db->commit();
+            return $documentId;
+        } catch (\Throwable $e) {
+            $this->db->rollBack();
+            error_log('[Submission::create] Error: ' . $e->getMessage());
+            return null;
+        }
+    }
+
+    /**
+     * Mengambil data dokumen yang baru diajukan (untuk halaman sukses).
+     */
+    public function getSubmittedDocument(int $documentId): ?array {
+        $sql = "
+            SELECT d.*,
+                   dt.name  AS document_type_name,
+                   dt.category AS route_category,
+                   staff.name  AS assigned_staff_name,
+                   signer.name AS target_signer_name,
+                   au.name     AS academic_unit_name
+            FROM {$this->table} d
+            JOIN document_types dt ON d.document_type_id = dt.id
+            JOIN academic_units au ON dt.academic_unit_id = au.id
+            LEFT JOIN users staff  ON d.assigned_staff_id = staff.id
+            LEFT JOIN users signer ON d.target_signer_id  = signer.id
+            WHERE d.id = :id
+            LIMIT 1
+        ";
+        $stmt = $this->db->prepare($sql);
+        $stmt->execute(['id' => $documentId]);
+        $res = $stmt->fetch();
+        return $res ?: null;
+    }
+
+    /**
+     * Generate kode pengajuan unik berformat:
+     * - PGJ-{TAHUN}-{4 digit acak}  → untuk jalur pejabat
+     * - LGS-{TAHUN}-{4 digit acak}  → untuk jalur langsung_dosen
+     * - MND-{TAHUN}-{4 digit acak}  → untuk tanda_tangan_mandiri
+     */
+    private function generateSubmissionCode(string $routeType): string {
+        $prefix = match($routeType) {
+            'langsung_dosen'       => 'LGS',
+            'tanda_tangan_mandiri' => 'MND',
+            default                => 'PGJ',
+        };
+        $year   = date('Y');
+        $suffix = str_pad((string) random_int(1, 9999), 4, '0', STR_PAD_LEFT);
+        $code   = "{$prefix}-{$year}-{$suffix}";
+
+        // Pastikan unik
+        $check = $this->db->prepare("SELECT COUNT(*) FROM {$this->table} WHERE submission_code = :code");
+        $check->execute(['code' => $code]);
+        if ((int) $check->fetchColumn() > 0) {
+            // Coba lagi sekali
+            $suffix = str_pad((string) random_int(1, 9999), 4, '0', STR_PAD_LEFT);
+            $code   = "{$prefix}-{$year}-{$suffix}";
+        }
+        return $code;
+    }
+}
+
