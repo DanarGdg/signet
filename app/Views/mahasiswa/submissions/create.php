@@ -81,12 +81,12 @@ $formState = $isDocTypeSelected ? 'with-type' : 'empty';
                                 <option value="<?= $dt['id'] ?>"
                                         data-category="<?= e($dt['category']) ?>"
                                         data-name="<?= e($dt['name']) ?>"
-                                        <?= ($selectedTypeId == $dt['id']) ? 'selected' : '' ?>>
+                                        <?= ((string)$selectedTypeId === (string)$dt['id']) ? 'selected' : '' ?>>
                                     <?= e($dt['name']) ?>
                                 </option>
                             <?php endforeach; ?>
-                            <option value="lainnya" <?= ($oldInput['document_type_id'] === 'lainnya') ? 'selected' : '' ?>>
-                                Lainnya (Langsung ke Dosen)
+                            <option value="lainnya" <?= (($oldInput['document_type_id'] ?? '') === 'lainnya' || (string)$selectedTypeId === 'lainnya') ? 'selected' : '' ?>>
+                                Lainnya
                             </option>
                         </select>
 
@@ -131,15 +131,15 @@ $formState = $isDocTypeSelected ? 'with-type' : 'empty';
                                 Unduh template untuk jenis ini
                             </a>
                         <?php else: ?>
-                            <span style="font-size: 14px; color: var(--primary); font-weight: 500;">
-                                Tidak menemukan jenis dokumen? Pilih Lainnya.
-                            </span>
+                            <a href="<?= base_url('/submissions/create?type=lainnya') ?>" style="font-size: 14px; color: var(--primary); font-weight: 500; text-decoration: none;">
+                                Tidak menemukan jenis dokumen? <span style="font-weight: 600; text-decoration: underline;">Pilih Lainnya.</span>
+                            </a>
                         <?php endif; ?>
                     </div>
                     <?php if ($isDocTypeSelected): ?>
                         <span style="font-size: 12px; color: var(--text-secondary);">
                             Tidak menemukan jenis dokumen?
-                            <a onclick="document.getElementById('documentTypeSelect').value='lainnya'; handleDocTypeChange(document.getElementById('documentTypeSelect'));"
+                            <a href="<?= base_url('/submissions/create?type=lainnya') ?>"
                                style="color: var(--primary); font-weight: 600; text-decoration: underline; cursor: pointer;">
                                 Pilih Lainnya.
                             </a>
@@ -591,12 +591,6 @@ $formState = $isDocTypeSelected ? 'with-type' : 'empty';
 // Redirect ke halaman yang sama dengan query ?type=xxx saat dropdown berubah
 function handleDocTypeChange(select) {
     const val = select.value;
-    if (val === 'lainnya') {
-        // Tampilkan dropdown dosen, sembunyikan jenis dokumen tersebut dari server
-        document.getElementById('dosenTujuanSection').style.display = 'block';
-        document.getElementById('isDirectSignerInput').value = '1';
-        return;
-    }
     if (!val) {
         window.location.href = '<?= base_url('/submissions/create') ?>';
         return;
