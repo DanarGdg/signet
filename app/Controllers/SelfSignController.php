@@ -103,16 +103,16 @@ class SelfSignController extends Controller {
 
         // Ambil riwayat dokumen yang ditandatangani sendiri
         $documentModel = new Document();
-        $recentSelfSigned = [];
+        $allSelfSigned = [];
         try {
-            $recentSelfSigned = $documentModel->getSelfSigned((int)($user['id'] ?? 1));
+            $allSelfSigned = $documentModel->getSelfSigned((int)($user['id'] ?? 1));
         } catch (\Throwable $e) {
-            $recentSelfSigned = [];
+            $allSelfSigned = [];
         }
 
         // Default mockup documents if configured and empty, 1:1 matching Figma Node 7:1486
-        if ($isConfigured && empty($recentSelfSigned)) {
-            $recentSelfSigned = [
+        if ($isConfigured && empty($allSelfSigned)) {
+            $allSelfSigned = [
                 ['id' => 1, 'title' => 'Surat_Pernyataan_Kesanggupan.pdf', 'tracking_number' => 'TS/2026/0412', 'signed_at_label' => '27 Okt 2026'],
                 ['id' => 2, 'title' => 'Formulir_Bimbingan_PKL_Minggu_4.pdf', 'tracking_number' => 'TS/2026/0389', 'signed_at_label' => '24 Okt 2026'],
                 ['id' => 3, 'title' => 'Surat_Permohonan_Cuti_Akademik.pdf', 'tracking_number' => 'TS/2026/0654', 'signed_at_label' => '18 Okt 2026'],
@@ -120,11 +120,20 @@ class SelfSignController extends Controller {
             ];
         }
 
+        $totalSelfSigned = count($allSelfSigned);
+        $perPage = 4;
+        $totalPages = max(1, (int) ceil($totalSelfSigned / $perPage));
+        $currentPage = max(1, min($totalPages, (int) $request->input('page', 1)));
+        $recentSelfSigned = array_slice($allSelfSigned, ($currentPage - 1) * $perPage, $perPage);
+
         $this->render('self-sign.index', [
             'title'            => 'Tanda Tangan Sendiri',
             'user'             => $user,
             'isConfigured'     => $isConfigured,
             'recentSelfSigned' => $recentSelfSigned,
+            'totalSelfSigned'  => $totalSelfSigned,
+            'currentPage'      => $currentPage,
+            'totalPages'       => $totalPages,
         ], 'app');
     }
 
@@ -408,26 +417,6 @@ class SelfSignController extends Controller {
         $docId = 413;
         $trackingCode = $this->generateTrackingCode($docId);
 
-        try {
-            $docModel = new Document();
-            $createdId = $docModel->create([
-                'submission_code'  => $trackingCode,
-                'title'            => $title,
-                'document_type_id' => 3,
-                'submitted_by'     => $userId,
-                'route_type'       => 'tanda_tangan_mandiri',
-                'status'           => 'signed',
-                'current_step'     => 4,
-                'notes'            => json_encode(['page' => $page, 'position' => $position]),
-            ]);
-            if ($createdId) {
-                $docId = (int)$createdId;
-                $trackingCode = $this->generateTrackingCode($docId);
-            }
-        } catch (\Throwable $e) {
-            // DB fallback
-        }
-
         // Cari file PDF sumber: cek file yang baru diunggah di session atau fallback sample
         $sourceFile = '';
         if (!empty($draft['file_url'])) {
@@ -463,9 +452,34 @@ class SelfSignController extends Controller {
             $page
         );
 
-        $finalDownloadUrl = $stamped ? base_url($relativeDownloadUrl) : base_url($draft['file_url'] ?? '/assets/docs/sample_template.pdf');
+        $savedFileRelPath = $stamped ? $relativeDownloadUrl : ($draft['file_url'] ?? '/assets/docs/sample_template.pdf');
+        $finalDownloadUrl = base_url($savedFileRelPath);
         $draft['final_pdf_url'] = $finalDownloadUrl;
         Session::set('self_sign_draft', $draft);
+
+        try {
+            $docModel = new Document();
+            $createdId = $docModel->create([
+                'submission_code'  => $trackingCode,
+                'title'            => $title,
+                'document_type_id' => 3,
+                'submitted_by'     => $userId,
+                'route_type'       => 'tanda_tangan_mandiri',
+                'status'           => 'signed',
+                'current_step'     => 4,
+                'notes'            => json_encode([
+                    'page'      => $page,
+                    'position'  => $position,
+                    'file_path' => $savedFileRelPath,
+                ]),
+            ]);
+            if ($createdId) {
+                $docId = (int)$createdId;
+                $trackingCode = $this->generateTrackingCode($docId);
+            }
+        } catch (\Throwable $e) {
+            // DB fallback
+        }
 
         $this->json([
             'status'          => 'success',

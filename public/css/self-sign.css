@@ -250,7 +250,7 @@
     color: #0C7D9E;
 }
 
-/* === Card: Riwayat Terbaru (Empty State) === */
+/* === Card: Riwayat Terbaru === */
 .recent-history-header {
     display: flex;
     justify-content: space-between;
@@ -258,6 +258,11 @@
     padding-bottom: 16px;
     border-bottom: 1px solid #DDE3EC;
     width: 100%;
+}
+
+.recent-history-header.configured {
+    padding-bottom: 0;
+    border-bottom: none;
 }
 
 .link-see-all {
@@ -304,31 +309,70 @@
     margin: 0;
 }
 
-/* Table Style for Configured Recent Self-Signed */
+/* Table Style for Configured Recent Self-Signed (Figma Node 7:1533) */
 .selfsign-table {
     width: 100%;
+    table-layout: fixed;
     border-collapse: collapse;
-    margin-top: 12px;
+    margin-top: 0;
 }
 
 .selfsign-table th {
     background: #F1F5FA;
     border-bottom: 1px solid #DDE3EC;
-    padding: 10px 16px;
-    font-size: 12px;
+    padding: 10px 8px;
+    font-size: 11px;
     font-weight: 600;
     color: #5B6B82;
     text-transform: uppercase;
-    letter-spacing: 0.6px;
+    letter-spacing: 0.4px;
     text-align: left;
+    white-space: nowrap;
+}
+
+.selfsign-table th:first-child {
+    padding-left: 16px;
+    width: 34%;
+}
+
+.selfsign-table th:nth-child(2) {
+    text-align: center;
+    width: 25%;
+}
+
+.selfsign-table th:nth-child(3) {
+    text-align: center;
+    width: 26%;
+}
+
+.selfsign-table th:last-child {
+    text-align: center;
+    padding-right: 16px;
+    width: 15%;
 }
 
 .selfsign-table td {
-    padding: 14px 16px;
-    border-bottom: 1px solid #EDF2F7;
+    padding: 14px 8px;
+    border-bottom: none;
     font-size: 14px;
     color: #0B1F3A;
     vertical-align: middle;
+}
+
+.selfsign-table td:first-child {
+    padding-left: 16px;
+}
+
+.selfsign-table td:nth-child(2),
+.selfsign-table td:nth-child(3) {
+    text-align: center;
+    white-space: nowrap;
+}
+
+.selfsign-table td:last-child {
+    text-align: center;
+    padding-right: 16px;
+    white-space: nowrap;
 }
 
 .doc-name-cell {
@@ -336,17 +380,31 @@
     align-items: center;
     gap: 8px;
     font-weight: 600;
+    min-width: 0;
+}
+
+.doc-name-text {
+    font-size: 14px;
+    font-weight: 600;
+    color: #0B1F3A;
+    line-height: 1.35;
+    min-width: 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
 }
 
 .badge-doc-number {
     background: #EFF4FF;
     border: 1px solid rgba(221, 227, 236, 0.5);
     border-radius: 4px;
-    padding: 2px 8px;
+    padding: 2px 7px;
     font-family: 'IBM Plex Mono', monospace;
     font-size: 13px;
+    font-weight: 500;
     color: #064559;
     display: inline-block;
+    white-space: nowrap;
 }
 
 .action-icon-btn {

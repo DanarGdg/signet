@@ -2,6 +2,25 @@
 $user = $user ?? auth_user();
 $isConfigured = $isConfigured ?? false;
 $recentSelfSigned = $recentSelfSigned ?? [];
+$totalSelfSigned = $totalSelfSigned ?? count($recentSelfSigned);
+$currentPage = $currentPage ?? 1;
+$totalPages = $totalPages ?? max(1, (int) ceil($totalSelfSigned / 4));
+
+$indoMonths = [
+    1 => 'Jan', 2 => 'Feb', 3 => 'Mar', 4 => 'Apr',
+    5 => 'Mei', 6 => 'Jun', 7 => 'Jul', 8 => 'Agu',
+    9 => 'Sep', 10 => 'Okt', 11 => 'Nov', 12 => 'Des'
+];
+$formatIndoDate = static function (?string $rawDate) use ($indoMonths): string {
+    if (empty($rawDate)) {
+        return '27 Okt 2026';
+    }
+    $ts = strtotime($rawDate);
+    if ($ts === false) {
+        return $rawDate;
+    }
+    return date('j', $ts) . ' ' . ($indoMonths[(int) date('n', $ts)] ?? date('M', $ts)) . ' ' . date('Y', $ts);
+};
 
 $sigImgSrc = asset('assets/icons/figma_sig_aulia.svg?v=2');
 if (!empty($user['signature_image']) && $user['signature_image'] !== 'storage/uploads/signatures/sample-preview.png') {
@@ -100,8 +119,8 @@ if (!empty($user['signature_image']) && $user['signature_image'] !== 'storage/up
             </div>
 
             <!-- Card 2: Riwayat Terbaru (1:1 Figma Node 7:1792 & 7:1526) -->
-            <div class="selfsign-card" style="padding: 24px; display: flex; flex-direction: column; gap: 16px;">
-                <div class="recent-history-header">
+            <div class="selfsign-card" style="padding: 24px; display: flex; flex-direction: column; gap: 12px;">
+                <div class="recent-history-header <?= $isConfigured ? 'configured' : '' ?>">
                     <h2 class="selfsign-card-title" style="margin: 0; font-size: <?= $isConfigured ? '20px' : '24px' ?>;">Riwayat Terbaru</h2>
                     <a href="<?= base_url('/my-documents/self-signed') ?>" class="link-see-all">
                         <span>Lihat semua</span>
@@ -118,41 +137,46 @@ if (!empty($user['signature_image']) && $user['signature_image'] !== 'storage/up
                     </div>
                 </div>
 
-                <!-- Configured State: Table + Pagination (1:1 Figma Node 7:1533 & 7:1596) -->
-                <div id="configuredRecentState" style="<?= $isConfigured ? 'display: flex; flex-direction: column; gap: 16px;' : 'display: none;' ?>">
-                    <div style="border: 1px solid #DDE3EC; border-radius: 4px; overflow: hidden;">
-                        <table class="selfsign-table" style="margin-top: 0;">
+                <!-- Configured State: Table + Pagination (1:1 Figma Node 7:1533 & 7:1601) -->
+                <div id="configuredRecentState" style="<?= $isConfigured ? 'display: flex; flex-direction: column; gap: 12px;' : 'display: none;' ?>">
+                    <div style="border: 1px solid #DDE3EC; border-radius: 4px; overflow: hidden; width: 100%;">
+                        <table class="selfsign-table">
                             <thead>
                                 <tr>
                                     <th>DOKUMEN</th>
                                     <th>DITANDATANGANI</th>
                                     <th>NOMOR DOKUMEN</th>
-                                    <th style="text-align: right; padding-right: 16px;">AKSI</th>
+                                    <th>AKSI</th>
                                 </tr>
                             </thead>
                             <tbody id="recentDocsTableBody">
                                 <?php foreach ($recentSelfSigned as $idx => $item): 
-                                    $dateLabel = $item['signed_at_label'] ?? (isset($item['signed_at']) ? date('j M Y', strtotime($item['signed_at'])) : '27 Okt 2026');
+                                    $rawDate = $item['signed_at'] ?? ($item['updated_at'] ?? ($item['created_at'] ?? null));
+                                    $dateLabel = $item['signed_at_label'] ?? $formatIndoDate($rawDate);
+                                    $docId = (int) ($item['id'] ?? 1);
+                                    $docTitle = (string) ($item['title'] ?? 'Dokumen.pdf');
+                                    $docCode = (string) ($item['tracking_number'] ?? ($item['submission_code'] ?? 'TS/2026/0412'));
+                                    $downloadHref = !empty($item['id']) ? base_url('/my-documents/' . $docId . '/download') : asset('assets/docs/sample_template.pdf');
                                 ?>
                                 <tr>
                                     <td>
-                                        <div class="doc-name-cell" style="gap: 8px;">
+                                        <div class="doc-name-cell">
                                             <img src="<?= asset('assets/icons/figma_table_doc.svg?v=2') ?>" alt="" style="width: 12px; height: 15px; flex-shrink: 0; display: block;">
-                                            <span title="<?= e($item['title'] ?? '') ?>" style="font-size: 14px; font-weight: 600; color: #0B1F3A;"><?= e($item['title'] ?? 'Dokumen.pdf') ?></span>
+                                            <span class="doc-name-text" title="<?= e($docTitle) ?>"><?= e($docTitle) ?></span>
                                         </div>
                                     </td>
-                                    <td style="color: #5B6B82; font-size: 14px; white-space: nowrap;">
+                                    <td style="color: #5B6B82; font-size: 14px;">
                                         <?= e($dateLabel) ?>
                                     </td>
                                     <td>
-                                        <span class="badge-doc-number"><?= e($item['tracking_number'] ?? ($item['submission_code'] ?? 'TS/2026/0412')) ?></span>
+                                        <span class="badge-doc-number"><?= e($docCode) ?></span>
                                     </td>
-                                    <td style="text-align: right; padding-right: 16px;">
-                                        <div style="display: inline-flex; gap: 4px; align-items: center; justify-content: flex-end;">
-                                            <a href="<?= asset('assets/docs/sample_template.pdf') ?>" download="<?= e($item['title'] ?? 'Dokumen.pdf') ?>" class="action-icon-btn" title="Unduh Dokumen" style="width: 30px; height: 30px; display: inline-flex; align-items: center; justify-content: center; border-radius: 6px;">
+                                    <td>
+                                        <div style="display: inline-flex; gap: 12px; align-items: center; justify-content: center;">
+                                            <a href="<?= $downloadHref ?>" class="action-icon-btn" title="Unduh Dokumen" style="width: 24px; height: 24px; padding: 6px; display: inline-flex; align-items: center; justify-content: center; border-radius: 4px;">
                                                 <img src="<?= asset('assets/icons/figma_table_download.svg?v=2') ?>" alt="Unduh" style="width: 12px; height: 12px; display: block;">
                                             </a>
-                                            <a href="<?= base_url('/verification') ?>" class="action-icon-btn" title="Verifikasi Dokumen" style="width: 30px; height: 30px; display: inline-flex; align-items: center; justify-content: center; border-radius: 6px;">
+                                            <a href="<?= base_url('/verification?code=' . urlencode($docCode)) ?>" class="action-icon-btn" title="Verifikasi Dokumen" style="width: 24px; height: 24px; padding: 6px; display: inline-flex; align-items: center; justify-content: center; border-radius: 4px;">
                                                 <img src="<?= asset('assets/icons/figma_table_verify.svg?v=2') ?>" alt="Verifikasi" style="width: 12px; height: 15px; display: block;">
                                             </a>
                                         </div>
@@ -163,21 +187,43 @@ if (!empty($user['signature_image']) && $user['signature_image'] !== 'storage/up
                         </table>
                     </div>
 
-                    <!-- Pagination Footer (1:1 Figma Node 7:1596) -->
-                    <div style="display: flex; align-items: center; justify-content: space-between; padding-top: 4px;">
-                        <p style="font-size: 12px; font-weight: 500; color: #5B6B82; margin: 0;">
-                            Menampilkan <strong style="font-weight: 700; color: #0B1F3A;"><?= count($recentSelfSigned) ?></strong> dari <strong style="font-weight: 700; color: #0B1F3A;">12</strong> dokumen
+                    <!-- Pagination Footer (1:1 Figma Node 7:1601) -->
+                    <div style="display: flex; align-items: center; justify-content: space-between; width: 100%;">
+                        <p style="font-size: 13px; font-weight: 400; color: #5B6B82; margin: 0; line-height: 20px;">
+                            Menampilkan <strong style="font-weight: 600; color: #0B1F3A;"><?= count($recentSelfSigned) ?></strong> dari <strong style="font-weight: 600; color: #0B1F3A;"><?= $totalSelfSigned ?></strong> dokumen
                         </p>
                         <div style="display: flex; align-items: center; gap: 4px;">
-                            <button type="button" style="width: 28px; height: 28px; border: 1px solid #DDE3EC; border-radius: 4px; background: #FFFFFF; opacity: 0.4; display: inline-flex; align-items: center; justify-content: center; cursor: default;">
-                                <img src="<?= asset('assets/icons/figma_page_prev.svg?v=2') ?>" alt="Prev" style="width: 5px; height: 8px; display: block;">
-                            </button>
-                            <button type="button" style="width: 28px; height: 28px; border: none; border-radius: 4px; background: #0C7D9E; color: #FFFFFF; font-size: 12px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; cursor: pointer;">
-                                1
-                            </button>
-                            <button type="button" style="width: 28px; height: 28px; border: 1px solid #DDE3EC; border-radius: 4px; background: #FFFFFF; display: inline-flex; align-items: center; justify-content: center; cursor: pointer;">
-                                <img src="<?= asset('assets/icons/figma_page_next.svg?v=2') ?>" alt="Next" style="width: 5px; height: 8px; display: block;">
-                            </button>
+                            <?php if ($currentPage > 1): ?>
+                                <a href="<?= base_url('/self-sign?page=' . ($currentPage - 1)) ?>" style="padding: 8px; border-radius: 4px; display: inline-flex; align-items: center; justify-content: center; text-decoration: none;" title="Halaman sebelumnya">
+                                    <img src="<?= asset('assets/icons/figma_page_prev.svg?v=2') ?>" alt="Prev" style="width: 5px; height: 8px; display: block;">
+                                </a>
+                            <?php else: ?>
+                                <span style="padding: 8px; border-radius: 4px; opacity: 0.4; display: inline-flex; align-items: center; justify-content: center; cursor: default;">
+                                    <img src="<?= asset('assets/icons/figma_page_prev.svg?v=2') ?>" alt="Prev" style="width: 5px; height: 8px; display: block;">
+                                </span>
+                            <?php endif; ?>
+
+                            <?php for ($p = 1; $p <= $totalPages; $p++): ?>
+                                <?php if ($p === $currentPage): ?>
+                                    <span style="padding: 2px 8px; font-size: 13px; font-weight: 600; color: #0B1F3A; line-height: 20px; display: inline-flex; align-items: center; justify-content: center;">
+                                        <?= $p ?>
+                                    </span>
+                                <?php else: ?>
+                                    <a href="<?= base_url('/self-sign?page=' . $p) ?>" style="padding: 2px 8px; font-size: 13px; font-weight: 400; color: #5B6B82; line-height: 20px; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; border-radius: 4px;">
+                                        <?= $p ?>
+                                    </a>
+                                <?php endif; ?>
+                            <?php endfor; ?>
+
+                            <?php if ($currentPage < $totalPages): ?>
+                                <a href="<?= base_url('/self-sign?page=' . ($currentPage + 1)) ?>" style="padding: 8px; border-radius: 4px; display: inline-flex; align-items: center; justify-content: center; text-decoration: none;" title="Halaman berikutnya">
+                                    <img src="<?= asset('assets/icons/figma_page_next.svg?v=2') ?>" alt="Next" style="width: 5px; height: 8px; display: block;">
+                                </a>
+                            <?php else: ?>
+                                <span style="padding: 8px; border-radius: 4px; opacity: 0.4; display: inline-flex; align-items: center; justify-content: center; cursor: default;">
+                                    <img src="<?= asset('assets/icons/figma_page_next.svg?v=2') ?>" alt="Next" style="width: 5px; height: 8px; display: block;">
+                                </span>
+                            <?php endif; ?>
                         </div>
                     </div>
                 </div>

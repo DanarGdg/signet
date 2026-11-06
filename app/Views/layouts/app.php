@@ -7,7 +7,7 @@
     <link rel="stylesheet" href="<?= asset('css/style.css') ?>">
     <link rel="stylesheet" href="<?= asset('css/sidebar.css') ?>">
     <link rel="stylesheet" href="<?= asset('css/components.css') ?>">
-    <link rel="stylesheet" href="<?= asset('css/self-sign.css?v=2') ?>">
+    <link rel="stylesheet" href="<?= asset('css/self-sign.css?v=4') ?>">
     <link rel="stylesheet" href="<?= asset('css/responsive.css') ?>">
 </head>
 <body class="app-layout">
