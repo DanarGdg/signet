@@ -158,7 +158,7 @@
                             <!-- Aksi (Unduh + Detail) -->
                             <td style="padding: 16px; text-align: center; white-space: nowrap;">
                                 <div style="display: inline-flex; align-items: center; gap: 8px;">
-                                    <a href="<?= base_url('/my-documents/' . $doc['id'] . '/download') ?>" 
+                                    <a href="<?= base_url('/documents/download/' . $doc['id']) ?>" 
                                        class="btn btn-primary" style="display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; font-size: 13px; font-weight: 600; border-radius: 4px;">
                                         <img src="<?= asset('assets/icons/icon_download_white.svg') ?>" alt="" style="width: 14px; height: 14px;" onerror="this.src='<?= asset('assets/icons/icon_download.svg') ?>'">
                                         <span>Unduh</span>

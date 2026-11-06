@@ -152,7 +152,7 @@ class MyDocumentController extends Controller {
      * 6. Download Dokumen (/my-documents/{id}/download)
      */
     public function download(Request $request, Response $response, string $id): void {
-        $userId = (int) Session::get('user_id', 1);
+        $userId = (int) Session::get('user_id');
         $document = $this->documentModel->getDetailById((int) $id, $userId);
 
         if (!$document) {
@@ -161,27 +161,13 @@ class MyDocumentController extends Controller {
             return;
         }
 
-        $targetPath = BASE_PATH . '/public/assets/docs/sample_template.pdf';
-        if (!empty($document['notes'])) {
-            $notesData = json_decode((string) $document['notes'], true);
-            if (is_array($notesData) && !empty($notesData['file_path'])) {
-                $candidate = BASE_PATH . '/public/' . ltrim((string) $notesData['file_path'], '/');
-                if (file_exists($candidate)) {
-                    $targetPath = $candidate;
-                }
-            }
-        }
-
-        $rawTitle = (string) ($document['title'] ?? 'Dokumen');
-        if (str_ends_with(strtolower($rawTitle), '.pdf')) {
-            $rawTitle = substr($rawTitle, 0, -4);
-        }
-        $fileName = preg_replace('/[^a-zA-Z0-9_-]/', '_', $rawTitle) . '.pdf';
+        $fallbackPath = BASE_PATH . '/public/assets/docs/sample_template.pdf';
+        $fileName = preg_replace('/[^a-zA-Z0-9_-]/', '_', $document['title']) . '.pdf';
 
         header('Content-Type: application/pdf');
         header('Content-Disposition: attachment; filename="' . $fileName . '"');
-        header('Content-Length: ' . filesize($targetPath));
-        readfile($targetPath);
+        header('Content-Length: ' . filesize($fallbackPath));
+        readfile($fallbackPath);
         exit;
     }
 

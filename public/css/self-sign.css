@@ -315,52 +315,65 @@
     table-layout: fixed;
     border-collapse: collapse;
     margin-top: 0;
+    background: #FFFFFF;
 }
 
 .selfsign-table th {
     background: #F1F5FA;
     border-bottom: 1px solid #DDE3EC;
-    padding: 10px 8px;
-    font-size: 11px;
+    padding: 10px 12px;
+    font-size: 12px;
     font-weight: 600;
     color: #5B6B82;
     text-transform: uppercase;
-    letter-spacing: 0.4px;
+    letter-spacing: 0.6px;
     text-align: left;
     white-space: nowrap;
 }
 
 .selfsign-table th:first-child {
     padding-left: 16px;
-    width: 34%;
+    width: 44%;
 }
 
 .selfsign-table th:nth-child(2) {
     text-align: center;
-    width: 25%;
+    width: 20%;
 }
 
 .selfsign-table th:nth-child(3) {
     text-align: center;
-    width: 26%;
+    width: 22%;
 }
 
 .selfsign-table th:last-child {
     text-align: center;
     padding-right: 16px;
-    width: 15%;
+    width: 14%;
 }
 
 .selfsign-table td {
-    padding: 14px 8px;
-    border-bottom: none;
+    padding: 14px 12px;
     font-size: 14px;
     color: #0B1F3A;
     vertical-align: middle;
 }
 
+.selfsign-table tbody tr {
+    transition: background-color 0.15s ease;
+}
+
+.selfsign-table tbody tr:not(:last-child) td {
+    border-bottom: 1px solid #EEF2F6;
+}
+
+.selfsign-table tbody tr:hover {
+    background-color: #F8FAFD;
+}
+
 .selfsign-table td:first-child {
     padding-left: 16px;
+    max-width: 0;
 }
 
 .selfsign-table td:nth-child(2),
@@ -381,6 +394,7 @@
     gap: 8px;
     font-weight: 600;
     min-width: 0;
+    width: 100%;
 }
 
 .doc-name-text {
@@ -388,15 +402,17 @@
     font-weight: 600;
     color: #0B1F3A;
     line-height: 1.35;
-    min-width: 0;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
+    display: block;
+    min-width: 0;
+    flex: 1;
 }
 
 .badge-doc-number {
     background: #EFF4FF;
-    border: 1px solid rgba(221, 227, 236, 0.5);
+    border: 1px solid rgba(221, 227, 236, 0.6);
     border-radius: 4px;
     padding: 2px 7px;
     font-family: 'IBM Plex Mono', monospace;
@@ -415,6 +431,9 @@
     border-radius: 4px;
     color: #5B6B82;
     transition: background 0.15s ease, color 0.15s ease;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
 }
 
 .action-icon-btn:hover {

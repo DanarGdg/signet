@@ -9,7 +9,6 @@ use App\Controllers\TemplateController;
 use App\Controllers\Mahasiswa\MyDocumentController;
 use App\Controllers\Mahasiswa\SubmissionController;
 use App\Controllers\SelfSignController;
-use App\Controllers\SettingsController;
 
 // === Halaman Publik & Auth ===
 $router->get('/', [AuthController::class, 'loginForm']);
@@ -47,17 +46,13 @@ $router->get('/submissions/{id}/success', [SubmissionController::class, 'success
 $router->get('/self-sign', [SelfSignController::class, 'index'], ['auth']);
 $router->get('/self-sign/create', [SelfSignController::class, 'create'], ['auth']);
 $router->post('/self-sign/upload', [SelfSignController::class, 'uploadDocument'], ['auth']);
-$router->post('/self-sign/save-signature', [SelfSignController::class, 'saveSignature'], ['auth']);
-$router->post('/self-sign/save-pin', [SelfSignController::class, 'savePin'], ['auth']);
 $router->post('/self-sign/verify-pin', [SelfSignController::class, 'verifyPin'], ['auth']);
 $router->post('/self-sign/sign', [SelfSignController::class, 'signDocument'], ['auth']);
 
-// === Pengaturan Tanda Tangan & PIN (Fase 6 Linkage) ===
-$router->get('/settings/signature', [SettingsController::class, 'signature'], ['auth']);
-$router->post('/settings/signature/save', [SettingsController::class, 'saveSignature'], ['auth']);
-$router->get('/settings/pin', [SettingsController::class, 'pin'], ['auth']);
-$router->post('/settings/pin/save', [SettingsController::class, 'savePin'], ['auth']);
-
 $router->get('/verification', function($req, $res) {
     (new DashboardController())->render('mahasiswa.dashboard.index', ['title' => 'Verifikasi Dokumen (Segera Hadir)'], 'app');
+}, ['auth']);
+
+$router->get('/settings/signature', function($req, $res) {
+    (new DashboardController())->render('mahasiswa.dashboard.index', ['title' => 'Pengaturan Tanda Tangan (Segera Hadir)'], 'app');
 }, ['auth']);

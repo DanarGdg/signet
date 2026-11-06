@@ -139,7 +139,7 @@ if (!empty($user['signature_image']) && $user['signature_image'] !== 'storage/up
 
                 <!-- Configured State: Table + Pagination (1:1 Figma Node 7:1533 & 7:1601) -->
                 <div id="configuredRecentState" style="<?= $isConfigured ? 'display: flex; flex-direction: column; gap: 12px;' : 'display: none;' ?>">
-                    <div style="border: 1px solid #DDE3EC; border-radius: 4px; overflow: hidden; width: 100%;">
+                    <div class="table-responsive" style="border: 1px solid #DDE3EC; border-radius: 4px; overflow-x: auto; width: 100%; background: #FFFFFF;">
                         <table class="selfsign-table">
                             <thead>
                                 <tr>
