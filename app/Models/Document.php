@@ -17,12 +17,16 @@ class Document extends Model {
                    d.submission_code AS tracking_number,
                    dt.name AS document_type_name,
                    staff.name AS assigned_staff_name,
-                   signer.name AS target_signer_name
+                   signer.name AS target_signer_name,
+                   submitter_unit.code AS prodi_code
             FROM {$this->table} d
             JOIN document_types dt ON d.document_type_id = dt.id
             LEFT JOIN users staff ON d.assigned_staff_id = staff.id
             LEFT JOIN users signer ON d.target_signer_id = signer.id
+            JOIN users submitter ON d.submitted_by = submitter.id
+            LEFT JOIN academic_units submitter_unit ON submitter.academic_unit_id = submitter_unit.id
             WHERE d.submitted_by = :user_id
+              AND d.route_type IN ('pejabat', 'langsung_dosen')
             ORDER BY d.created_at DESC
             LIMIT :limit
         ";
