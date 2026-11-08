@@ -12,9 +12,22 @@ use App\Models\Document;
 
 class DashboardController extends Controller {
     public function index(Request $request, Response $response): void {
+        $role = (string) Session::get('role', 'mahasiswa');
         $userId = (int) Session::get('user_id');
         $userModel = new User();
         $user = $userModel->find($userId) ?? Session::get('user');
+
+        // Modular role-based routing
+        if ($role === 'staff_tu') {
+            $this->redirect('/staff/dashboard');
+            return;
+        } elseif ($role === 'verifikator') {
+            $this->redirect('/verifier/dashboard');
+            return;
+        } elseif ($role === 'penandatangan') {
+            $this->redirect('/signer/dashboard');
+            return;
+        }
 
         // State check: apakah mahasiswa sudah mengatur PIN dan Spesimen Tanda Tangan
         $isConfigured = !empty($user['pin_hash']) && !empty($user['signature_image']);
@@ -23,7 +36,7 @@ class DashboardController extends Controller {
         $documentModel = new Document();
         $recentDocuments = $documentModel->getRecentByUser($userId, 5);
 
-        $this->render('dashboard.index', [
+        $this->render('mahasiswa.dashboard.index', [
             'title'           => 'Beranda',
             'user'            => $user,
             'isConfigured'    => $isConfigured,

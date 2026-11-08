@@ -1,0 +1,14 @@
+/vendor/
+/node_modules/
+public/storage/uploads/documents/signed_*
+public/storage/uploads/documents/*.pdf
+storage/uploads/signatures/*.png
+public/storage/uploads/signatures/*.png
+storage/documents/*.pdf
+.env
+.DS_Store
+Thumbs.db
+.agents/
+skills-lock.json
+
+

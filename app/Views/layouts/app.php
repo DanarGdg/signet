@@ -7,6 +7,7 @@
     <link rel="stylesheet" href="<?= asset('css/style.css') ?>">
     <link rel="stylesheet" href="<?= asset('css/sidebar.css') ?>">
     <link rel="stylesheet" href="<?= asset('css/components.css') ?>">
+    <link rel="stylesheet" href="<?= asset('css/self-sign.css?v=4') ?>">
     <link rel="stylesheet" href="<?= asset('css/responsive.css') ?>">
 </head>
 <body class="app-layout">
@@ -26,6 +27,7 @@
     </div>
 
     <script src="<?= asset('js/app.js') ?>"></script>
+    <script src="<?= asset('js/modal.js') ?>"></script>
     <script src="<?= asset('js/signature-pad.js') ?>"></script>
     <script src="<?= asset('js/pin-input.js') ?>"></script>
 </body>

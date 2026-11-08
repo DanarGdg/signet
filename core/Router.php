@@ -14,6 +14,10 @@ class Router {
         $this->addRoute('POST', $path, $callback, $middleware);
     }
 
+    public function getRoutes(): array {
+        return $this->routes;
+    }
+
     protected function addRoute(string $method, string $path, array|callable $callback, array $middleware = []): void {
         $normalizedPath = $this->normalizePath($path);
         $this->routes[$method][$normalizedPath] = [
