@@ -1,40 +1,42 @@
 <?php
 /**
- * Component: 6-Digit PIN Input
- * Sesuai spesifikasi Figma Node 71:5443 (Buat PIN Pertama Kali & Konfirmasi PIN)
+ * Component: 6-Digit PIN Input Component
+ * Sesuai spesifikasi Figma Node 71:5443 dan kompatibel dengan controller modular.
  * 
  * Props:
  * - $id: string (default 'pinInput')
  * - $name: string (default 'pin')
- * - $label: string|null (default 'PIN BARU')
+ * - $label: string|null (default 'PIN Keamanan (6 Digit)')
+ * - $required: bool (default true)
  * - $autoFocus: bool (default false)
  * - $showRequirements: bool (default false)
  */
 $id = $id ?? 'pinInput';
 $name = $name ?? 'pin';
-$label = $label ?? 'PIN BARU';
+$label = $label ?? 'PIN Keamanan (6 Digit)';
+$required = $required ?? true;
 $autoFocus = $autoFocus ?? false;
 $showRequirements = $showRequirements ?? false;
 ?>
-<div class="pin-input-group" data-pin-input-group id="group-<?= e($id) ?>">
+<div class="pin-input-group pin-input-component" data-pin-input-group data-hidden-id="<?= e($id) ?>" id="group-<?= e($id) ?>">
     <?php if ($label): ?>
-    <label class="pin-input-label" for="pin-box-<?= e($id) ?>-0">
-        <?= e($label) ?>
+    <label class="pin-input-label" for="pin-box-<?= e($id) ?>-0" style="display: block; font-size: 13px; font-weight: 600; color: #0B1F3A; margin-bottom: 8px;">
+        <?= e($label) ?> <?= $required ? '<span style="color: #EF4444;">*</span>' : '' ?>
     </label>
     <?php endif; ?>
 
     <!-- Hidden field with final 6 digits -->
-    <input type="hidden" name="<?= e($name) ?>" id="<?= e($id) ?>" value="" class="pin-hidden-value">
+    <input type="hidden" name="<?= e($name) ?>" id="<?= e($id) ?>" value="" class="pin-hidden-value" <?= $required ? 'required' : '' ?>>
 
-    <!-- 6 Input Boxes (56x56px, rounded 8px) -->
-    <div class="pin-boxes-container">
+    <!-- 6 Input Boxes -->
+    <div class="pin-boxes-container pin-boxes-wrapper" style="display: flex; gap: 10px; margin-bottom: 8px;">
         <?php for ($i = 0; $i < 6; $i++): ?>
         <input 
             type="password" 
             inputmode="numeric" 
             pattern="[0-9]*" 
             maxlength="1" 
-            class="pin-digit-box" 
+            class="pin-digit-box pin-digit-cell pin-cell-<?= e($id) ?>" 
             id="pin-box-<?= e($id) ?>-<?= $i ?>"
             data-index="<?= $i ?>"
             autocomplete="off"
@@ -70,4 +72,3 @@ $showRequirements = $showRequirements ?? false;
     </div>
     <?php endif; ?>
 </div>
-

@@ -275,3 +275,44 @@ document.addEventListener('DOMContentLoaded', function () {
     });
 });
 
+/**
+ * Backward compatibility helper functions
+ */
+function initSignaturePad(canvasId, hiddenInputId) {
+    const canvas = typeof canvasId === 'string' ? document.getElementById(canvasId) : canvasId;
+    if (!canvas) return null;
+    if (!canvas._signetPad) {
+        canvas._signetPad = new SignetSignaturePad(canvas, {
+            onUpdate: function(dataUrl) {
+                const hidden = document.getElementById(hiddenInputId);
+                if (hidden) hidden.value = dataUrl || '';
+            }
+        });
+    }
+    return {
+        clear: function() {
+            canvas._signetPad.clear();
+        },
+        hasDrawn: function() {
+            return !canvas._signetPad.isEmpty();
+        },
+        getDataUrl: function() {
+            return canvas._signetPad.toDataURL();
+        }
+    };
+}
+
+function clearSignaturePad(canvasId, hiddenInputId) {
+    const canvas = typeof canvasId === 'string' ? document.getElementById(canvasId) : canvasId;
+    if (canvas && canvas._signetPad) {
+        canvas._signetPad.clear();
+    } else {
+        const hidden = document.getElementById(hiddenInputId);
+        if (hidden) hidden.value = '';
+        if (canvas) {
+            const ctx = canvas.getContext('2d');
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+        }
+    }
+}
+

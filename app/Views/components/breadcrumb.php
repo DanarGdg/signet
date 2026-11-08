@@ -1,13 +1,22 @@
 <?php
+$breadcrumbs = $breadcrumbs ?? [];
 $pageTitle = $title ?? 'Beranda';
 ?>
 <nav class="breadcrumb" aria-label="Breadcrumb">
     <a href="<?= base_url('/dashboard') ?>" class="breadcrumb-home">Home</a>
     <?php if (!empty($breadcrumbs) && is_array($breadcrumbs)): ?>
-        <?php foreach ($breadcrumbs as $bLabel => $bUrl): ?>
+        <?php foreach ($breadcrumbs as $key => $item): 
+            if (is_array($item)) {
+                $bLabel = $item['label'] ?? '';
+                $bUrl   = !empty($item['url']) ? base_url($item['url']) : null;
+            } else {
+                $bLabel = is_string($key) ? $key : (string) $item;
+                $bUrl   = (is_string($key) && !empty($item)) ? $item : null;
+            }
+        ?>
             <span class="breadcrumb-separator">/</span>
             <?php if (!empty($bUrl)): ?>
-                <a href="<?= e($bUrl) ?>" style="color: var(--primary); text-decoration: none;"><?= e($bLabel) ?></a>
+                <a href="<?= e($bUrl) ?>" class="breadcrumb-home" style="text-decoration: none;"><?= e($bLabel) ?></a>
             <?php else: ?>
                 <span class="breadcrumb-current"><?= e($bLabel) ?></span>
             <?php endif; ?>

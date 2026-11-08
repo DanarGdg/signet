@@ -1,10 +1,10 @@
 /**
- * SIGNET — 6-Digit PIN Input Controller
+ * SIGNET — 6-Digit PIN Input Controller & Utilities
  * Supports auto-advance, backspace navigation, paste splitting, and value sync.
  */
 class SignetPinInput {
     constructor(groupElement, options = {}) {
-        this.group = typeof groupElement === 'string' ? document.getElementById(groupElement) : groupElement;
+        this.group = typeof groupElement === 'string' ? (document.getElementById(groupElement) || document.querySelector(groupElement)) : groupElement;
         if (!this.group) return;
 
         this.options = Object.assign({
@@ -12,8 +12,8 @@ class SignetPinInput {
             onChange: null
         }, options);
 
-        this.boxes = Array.from(this.group.querySelectorAll('.pin-digit-box'));
-        this.hiddenInput = this.group.querySelector('.pin-hidden-value');
+        this.boxes = Array.from(this.group.querySelectorAll('.pin-digit-box, .pin-digit-cell'));
+        this.hiddenInput = this.group.querySelector('.pin-hidden-value, input[type="hidden"]');
 
         this.init();
     }
@@ -129,13 +129,26 @@ class SignetPinInput {
     }
 }
 
+/**
+ * Backward compatibility helper function
+ */
+function initPinInput(wrapperSelector, hiddenInputId) {
+    const wrapper = typeof wrapperSelector === 'string' ? document.querySelector(wrapperSelector) : wrapperSelector;
+    if (!wrapper) return null;
+    return new SignetPinInput(wrapper, {
+        onChange: function(val) {
+            const hidden = document.getElementById(hiddenInputId);
+            if (hidden) hidden.value = val;
+        }
+    });
+}
+
 // Auto-initialize pin inputs
 document.addEventListener('DOMContentLoaded', function () {
-    const pinGroups = document.querySelectorAll('[data-pin-input-group]');
+    const pinGroups = document.querySelectorAll('[data-pin-input-group], .pin-input-component');
     pinGroups.forEach(group => {
         if (!group._signetPin) {
             group._signetPin = new SignetPinInput(group);
         }
     });
 });
-

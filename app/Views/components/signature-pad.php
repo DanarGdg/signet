@@ -5,13 +5,17 @@
  * 
  * Props:
  * - $canvasId: string (default 'signatureCanvas')
+ * - $inputName: string (default 'signature_data')
+ * - $hiddenInputId: string (default 'input-' . $canvasId)
  * - $wrapperClass: string (default '')
  * - $showTabs: bool (default true)
- * - $inputName: string (default 'signature_data')
+ * - $height: int (default 220)
  */
 $canvasId = $canvasId ?? 'signatureCanvas';
-$inputName = $inputName ?? 'signature_data';
+$inputName = $inputName ?? ($hiddenInputId ?? 'signature_data');
+$hiddenInputId = $hiddenInputId ?? ('input-' . $canvasId);
 $showTabs = $showTabs ?? true;
+$height = $height ?? 220;
 ?>
 <div class="signature-pad-component <?= e($wrapperClass ?? '') ?>" data-signature-pad>
     <?php if ($showTabs): ?>
@@ -33,12 +37,12 @@ $showTabs = $showTabs ?? true;
     <?php endif; ?>
 
     <!-- Hidden input to store signature data (base64) -->
-    <input type="hidden" name="<?= e($inputName) ?>" id="input-<?= e($canvasId) ?>" value="">
+    <input type="hidden" name="<?= e($inputName) ?>" id="<?= e($hiddenInputId) ?>" value="">
 
     <!-- Tab Content 1: Draw Canvas -->
     <div id="tab-draw-<?= e($canvasId) ?>" class="sig-tab-pane active">
-        <div class="signature-canvas-wrapper">
-            <canvas id="<?= e($canvasId) ?>" class="signature-canvas"></canvas>
+        <div class="signature-canvas-wrapper" style="min-height: <?= (int) $height ?>px;">
+            <canvas id="<?= e($canvasId) ?>" class="signature-canvas" height="<?= (int) $height ?>" style="height: <?= (int) $height ?>px;"></canvas>
             <div class="signature-baseline-guide pointer-events-none">
                 <span class="guide-text">Tanda tangani di sini</span>
             </div>
@@ -48,7 +52,7 @@ $showTabs = $showTabs ?? true;
             <p class="signature-note">
                 Gunakan mouse, layar sentuh, atau pena digital. Hasil disimpan dengan latar transparan.
             </p>
-            <button type="button" class="btn-clear-signature" data-action="clear-canvas" data-target="<?= e($canvasId) ?>">
+            <button type="button" class="btn-clear-signature" data-action="clear-canvas" data-target="<?= e($canvasId) ?>" onclick="if (typeof clearSignaturePad === 'function') clearSignaturePad('<?= e($canvasId) ?>', '<?= e($hiddenInputId) ?>');">
                 <svg width="16" height="16" viewBox="0 0 20 20" fill="none" style="vertical-align: middle;">
                     <path d="M15.8333 5.83333L14.7917 16.25C14.7358 16.8083 14.2667 17.5 13.7083 17.5H6.29167C5.73333 17.5 5.26417 16.8083 5.20833 16.25L4.16667 5.83333M2.5 5.83333H17.5M12.5 5.83333V3.33333C12.5 2.8731 12.1269 2.5 11.6667 2.5H8.33333C7.8731 2.5 7.5 2.8731 7.5 3.33333V5.83333" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
                 </svg>
@@ -77,4 +81,3 @@ $showTabs = $showTabs ?? true;
     </div>
     <?php endif; ?>
 </div>
-

@@ -6,6 +6,8 @@ declare(strict_types=1);
 use App\Controllers\AuthController;
 use App\Controllers\DashboardController;
 use App\Controllers\TemplateController;
+use App\Controllers\SettingsController;
+use App\Controllers\VerificationController;
 use App\Controllers\Mahasiswa\MyDocumentController;
 use App\Controllers\Mahasiswa\SubmissionController;
 use App\Controllers\SelfSignController;
@@ -40,8 +42,6 @@ $router->get('/submissions/create', [SubmissionController::class, 'create'], ['a
 $router->post('/submissions/store', [SubmissionController::class, 'store'], ['auth', 'role:mahasiswa']);
 $router->get('/submissions/{id}/success', [SubmissionController::class, 'success'], ['auth', 'role:mahasiswa']);
 
-// === Placeholder Rute Mahasiswa Lainnya ===
-
 // === Tanda Tangan Sendiri / Mandiri (Fase 5) ===
 $router->get('/self-sign', [SelfSignController::class, 'index'], ['auth']);
 $router->get('/self-sign/create', [SelfSignController::class, 'create'], ['auth']);
@@ -49,10 +49,13 @@ $router->post('/self-sign/upload', [SelfSignController::class, 'uploadDocument']
 $router->post('/self-sign/verify-pin', [SelfSignController::class, 'verifyPin'], ['auth']);
 $router->post('/self-sign/sign', [SelfSignController::class, 'signDocument'], ['auth']);
 
-$router->get('/verification', function($req, $res) {
-    (new DashboardController())->render('mahasiswa.dashboard.index', ['title' => 'Verifikasi Dokumen (Segera Hadir)'], 'app');
-}, ['auth']);
+// === Verifikasi Dokumen (Fase 6) ===
+$router->get('/verification', [VerificationController::class, 'index'], ['auth']);
+$router->post('/verification/check', [VerificationController::class, 'check'], ['auth']);
 
-$router->get('/settings/signature', function($req, $res) {
-    (new DashboardController())->render('mahasiswa.dashboard.index', ['title' => 'Pengaturan Tanda Tangan (Segera Hadir)'], 'app');
-}, ['auth']);
+// === Pengaturan Tanda Tangan & PIN (Fase 6) ===
+$router->get('/settings/signature', [SettingsController::class, 'signature'], ['auth']);
+$router->post('/settings/signature/save', [SettingsController::class, 'saveSignature'], ['auth']);
+$router->post('/settings/signature/delete', [SettingsController::class, 'deleteSignature'], ['auth']);
+$router->get('/settings/pin', [SettingsController::class, 'pin'], ['auth']);
+$router->post('/settings/pin/save', [SettingsController::class, 'savePin'], ['auth']);
