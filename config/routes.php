@@ -8,6 +8,7 @@ use App\Controllers\DashboardController;
 use App\Controllers\TemplateController;
 use App\Controllers\Mahasiswa\MyDocumentController;
 use App\Controllers\Mahasiswa\SubmissionController;
+use App\Controllers\SelfSignController;
 
 // === Halaman Publik & Auth ===
 $router->get('/', [AuthController::class, 'loginForm']);
@@ -41,9 +42,12 @@ $router->get('/submissions/{id}/success', [SubmissionController::class, 'success
 
 // === Placeholder Rute Mahasiswa Lainnya ===
 
-$router->get('/self-sign', function($req, $res) {
-    (new DashboardController())->render('mahasiswa.dashboard.index', ['title' => 'Tanda Tangan Mandiri (Segera Hadir)'], 'app');
-}, ['auth']);
+// === Tanda Tangan Sendiri / Mandiri (Fase 5) ===
+$router->get('/self-sign', [SelfSignController::class, 'index'], ['auth']);
+$router->get('/self-sign/create', [SelfSignController::class, 'create'], ['auth']);
+$router->post('/self-sign/upload', [SelfSignController::class, 'uploadDocument'], ['auth']);
+$router->post('/self-sign/verify-pin', [SelfSignController::class, 'verifyPin'], ['auth']);
+$router->post('/self-sign/sign', [SelfSignController::class, 'signDocument'], ['auth']);
 
 $router->get('/verification', function($req, $res) {
     (new DashboardController())->render('mahasiswa.dashboard.index', ['title' => 'Verifikasi Dokumen (Segera Hadir)'], 'app');

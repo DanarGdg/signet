@@ -53,6 +53,15 @@ class Request {
             }
         }
         if ($this->isPost()) {
+            $rawInput = file_get_contents('php://input');
+            if (!empty($rawInput)) {
+                $jsonData = json_decode($rawInput, true);
+                if (is_array($jsonData)) {
+                    foreach ($jsonData as $key => $value) {
+                        $body[$key] = is_string($value) ? trim($value) : $value;
+                    }
+                }
+            }
             foreach ($_POST as $key => $value) {
                 if (is_string($value)) {
                     $body[$key] = trim($value);
