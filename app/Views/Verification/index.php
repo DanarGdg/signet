@@ -1,0 +1,692 @@
+<?php
+$searched = $searched ?? false;
+$searchCode = $searchCode ?? '';
+$activeTab = $activeTab ?? 'code';
+$pdfFilename = $pdfFilename ?? 'PNJ-TI-2026-0117-4M8Q.pdf';
+$isFileVerified = $isFileVerified ?? false;
+$document = $document ?? null;
+$verificationSteps = $verificationSteps ?? [];
+$signatures = $signatures ?? [];
+$statusType = $statusType ?? null;
+
+// Helper masking nama pemohon untuk privasi (Sesuai Foto 1, 2, 3: A••••• R••••)
+if (!function_exists('maskStudentName')) {
+    function maskStudentName(?string $name): string {
+        if (!$name) return 'A••••• R••••';
+        $words = explode(' ', trim($name));
+        $masked = [];
+        foreach ($words as $w) {
+            $len = mb_strlen($w);
+            if ($len > 1) {
+                $masked[] = mb_substr($w, 0, 1) . str_repeat('•', min(5, max(3, $len - 1)));
+            } else {
+                $masked[] = $w;
+            }
+        }
+        return implode(' ', $masked);
+    }
+}
+
+// Format tanggal Indonesia (Contoh: 12 Oktober 2026 atau 15 Okt 2026, 10.05 WIB)
+if (!function_exists('formatIndoDate')) {
+    function formatIndoDate($dateStr, bool $withTime = false): string {
+        $months = [
+            1 => 'Januari', 2 => 'Februari', 3 => 'Maret', 4 => 'April',
+            5 => 'Mei', 6 => 'Juni', 7 => 'Juli', 8 => 'Agustus',
+            9 => 'September', 10 => 'Oktober', 11 => 'November', 12 => 'Desember'
+        ];
+        $monthsShort = [
+            1 => 'Jan', 2 => 'Feb', 3 => 'Mar', 4 => 'Apr',
+            5 => 'Mei', 6 => 'Jun', 7 => 'Jul', 8 => 'Agt',
+            9 => 'Sep', 10 => 'Okt', 11 => 'Nov', 12 => 'Des'
+        ];
+        $ts = is_numeric($dateStr) ? (int)$dateStr : strtotime((string)($dateStr ?? '2026-10-12'));
+        if (!$ts) $ts = time();
+
+        $m = (int)date('n', $ts);
+        $d = date('j', $ts);
+        $y = date('Y', $ts);
+
+        if ($withTime) {
+            $mName = $monthsShort[$m] ?? date('M', $ts);
+            $h = date('H.i', $ts);
+            return "{$d} {$mName} {$y}, {$h} WIB";
+        }
+
+        $mName = $months[$m] ?? date('F', $ts);
+        return "{$d} {$mName} {$y}";
+    }
+}
+
+// Inisial avatar (misal: Dr. Budi Santoso, M.T. -> BS)
+if (!function_exists('getPersonInitials')) {
+    function getPersonInitials(?string $name): string {
+        if (!$name) return 'BS';
+        $clean = preg_replace('/^(Dr\.|Prof\.|Ir\.|Drs\.|Dra\.)\s+/i', '', $name);
+        $clean = preg_replace('/,.*$/', '', $clean);
+        $parts = explode(' ', trim($clean));
+        if (count($parts) >= 2) {
+            return strtoupper(mb_substr($parts[0], 0, 1) . mb_substr($parts[1], 0, 1));
+        }
+        return strtoupper(mb_substr($parts[0] ?? 'BS', 0, 2));
+    }
+}
+
+$isNotFound = ($searched && ($statusType === 'not_found' || !$document && $statusType !== 'tampered'));
+$isTampered = ($statusType === 'tampered');
+$isSelfSign = ($statusType === 'valid_self_sign' || ($document['route_type'] ?? '') === 'tanda_tangan_mandiri');
+$isLecturer = ($statusType === 'valid_lecturer' || ($document['route_type'] ?? '') === 'langsung_dosen');
+$isOfficial = (!$isNotFound && !$isTampered && !$isSelfSign && !$isLecturer);
+?>
+
+<div class="verification-page-container" style="max-width: 1140px; margin: 0 auto;">
+    
+    <!-- Page Header (Sesuai Semua Foto) -->
+    <div class="page-header" style="margin-bottom: 24px;">
+        <h1 style="font-size: 24px; font-weight: 700; color: #0B1F3A; margin: 0 0 6px 0;">Verifikasi Dokumen</h1>
+        <p style="font-size: 13px; color: #5B6B82; margin: 0;">
+            Periksa keaslian dokumen yang diterbitkan melalui sistem ini.
+        </p>
+        <!-- Aksen garis kuning kecil di bawah deskripsi -->
+        <div style="width: 36px; height: 3px; background: #FFCC00; border-radius: 2px; margin-top: 8px;"></div>
+    </div>
+
+    <!-- KARTU PENCARIAN & FORM INPUT (Bagian Atas) -->
+    <div class="card" style="background: #FFFFFF; border: 1px solid #DDE3EC; border-radius: 6px; padding: 24px 28px; margin-bottom: 24px; box-shadow: 0 1px 2px rgba(0,0,0,0.04);">
+        
+        <!-- Tab Pilihan: Kode Verifikasi | Unggah PDF -->
+        <div style="display: flex; gap: 8px; margin-bottom: 18px;">
+            <button type="button" id="tab-btn-code" onclick="switchVerifyTab('code')" style="padding: 8px 18px; font-size: 13px; font-weight: 600; border-radius: 4px; cursor: pointer; transition: all 0.2s; <?= $activeTab === 'code' ? 'background: #0C7D9E; color: #FFFFFF; border: none;' : 'background: #FFFFFF; color: #5B6B82; border: 1px solid #DDE3EC;' ?>">
+                Kode verifikasi
+            </button>
+            <button type="button" id="tab-btn-upload" onclick="switchVerifyTab('upload')" style="padding: 8px 18px; font-size: 13px; font-weight: 600; border-radius: 4px; cursor: pointer; transition: all 0.2s; <?= $activeTab === 'upload' ? 'background: #0C7D9E; color: #FFFFFF; border: none;' : 'background: #FFFFFF; color: #5B6B82; border: 1px solid #DDE3EC;' ?>">
+                Unggah PDF
+            </button>
+        </div>
+
+        <!-- 1. FORM KODE VERIFIKASI -->
+        <div id="verify-code-section" style="<?= $activeTab === 'code' ? 'display: block;' : 'display: none;' ?>">
+            <form action="<?= base_url('/verification/check') ?>" method="POST" id="verify-code-form" style="margin-bottom: 12px;">
+                <?= csrf_field() ?>
+                <input type="hidden" name="tab" value="code">
+                <div style="display: flex; gap: 12px; align-items: center;">
+                    <!-- Input dengan Ikon QR di Kiri dan Indikator Error di Kanan jika Tidak Valid -->
+                    <div style="position: relative; flex: 1;">
+                        <!-- Ikon QR Code (Merah di State Tidak Valid, Abu-abu di Lainnya) -->
+                        <div style="position: absolute; left: 14px; top: 50%; transform: translateY(-50%); pointer-events: none; display: flex; align-items: center;">
+                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="<?= $isNotFound ? '#EF4444' : '#64748B' ?>" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                                <rect x="3" y="3" width="7" height="7"/>
+                                <rect x="14" y="3" width="7" height="7"/>
+                                <rect x="14" y="14" width="7" height="7"/>
+                                <rect x="3" y="14" width="7" height="7"/>
+                            </svg>
+                        </div>
+
+                        <input 
+                            type="text" 
+                            name="code" 
+                            id="verify-code-input" 
+                            value="<?= e($searchCode) ?>" 
+                            placeholder="PNJ-TI-2026-0117-4M8Q" 
+                            required 
+                            style="width: 100%; padding: 12px 42px 12px 44px; border: 1.5px solid #CBD5E1; border-radius: 6px; font-size: 14px; font-family: inherit; font-weight: 600; letter-spacing: 0.05em; color: #0B1F3A; background: #FFFFFF; outline: none; transition: border-color 0.2s;"
+                        >
+
+                        <!-- Ikon Tanda Seru Merah jika Tidak Valid (Sesuai Foto 3 Batch 1) -->
+                        <?php if ($isNotFound): ?>
+                        <div style="position: absolute; right: 14px; top: 50%; transform: translateY(-50%); pointer-events: none; display: flex; align-items: center;">
+                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#EF4444" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                <circle cx="12" cy="12" r="10"/>
+                                <line x1="12" y1="8" x2="12" y2="12"/>
+                                <line x1="12" y1="16" x2="12.01" y2="16"/>
+                            </svg>
+                        </div>
+                        <?php endif; ?>
+                    </div>
+
+                    <!-- Tombol Verifikasi Dokumen Teal -->
+                    <button type="submit" class="btn" style="padding: 12px 24px; font-size: 13px; font-weight: 600; background: #0C7D9E; border: none; color: #FFFFFF; border-radius: 6px; cursor: pointer; white-space: nowrap; display: inline-flex; align-items: center; gap: 8px; box-shadow: 0 1px 2px rgba(0,0,0,0.05); transition: background 0.2s;">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+                            <path d="m9 12 2 2 4-4"/>
+                        </svg>
+                        <span>Verifikasi Dokumen</span>
+                    </button>
+                </div>
+            </form>
+
+            <!-- Teks Panduan di Bawah Input Kode -->
+            <div style="display: flex; align-items: center; gap: 6px; font-size: 12px; color: #64748B;">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#64748B" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/>
+                </svg>
+                <span>Kode tercetak di bawah QR pada dokumen. Anda juga dapat memindai QR dengan kamera HP.</span>
+            </div>
+        </div>
+
+        <!-- 2. FORM UNGGAH PDF (Sesuai Foto 1, 2, 3 Batch 2) -->
+        <div id="verify-upload-section" style="<?= $activeTab === 'upload' ? 'display: block;' : 'display: none;' ?>">
+            <form action="<?= base_url('/verification/check') ?>" method="POST" enctype="multipart/form-data" id="verify-upload-form" style="margin-bottom: 12px;">
+                <?= csrf_field() ?>
+                <input type="hidden" name="tab" value="upload">
+                <input type="file" name="document_file" id="pdf-file-upload-input" accept="application/pdf" style="display: none;" onchange="handlePdfSelected(this);">
+
+                <div style="display: flex; gap: 10px; align-items: center;">
+                    <!-- Kolom Input Tampilan Nama File PDF -->
+                    <div style="position: relative; flex: 1;">
+                        <input 
+                            type="text" 
+                            name="code" 
+                            id="pdf-filename-display" 
+                            value="<?= e($pdfFilename ?: ($searchCode ? $searchCode . '.pdf' : 'PNJ-TI-2026-0117-4M8Q.pdf')) ?>" 
+                            placeholder="Pilih berkas PDF..." 
+                            style="width: 100%; padding: 12px 180px 12px 16px; border: 1.5px solid #CBD5E1; border-radius: 6px; font-size: 14px; font-family: inherit; font-weight: 500; color: #0B1F3A; background: #FFFFFF; outline: none; transition: border-color 0.2s;"
+                        >
+
+                        <!-- Badge Hijau: Berkas Selesai Diperiksa (Tampil di Foto 1 & 2 Tab Unggah PDF) -->
+                        <?php if ($isFileVerified && !$isTampered && !$isNotFound): ?>
+                        <div id="pdf-verified-badge" style="position: absolute; right: 14px; top: 50%; transform: translateY(-50%); pointer-events: none; display: flex; align-items: center; gap: 4px; font-size: 11px; font-weight: 600; color: #15803D; background: #DCFCE7; padding: 3px 8px; border-radius: 4px;">
+                            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                                <polyline points="20 6 9 17 4 12"/>
+                            </svg>
+                            <span>Berkas selesai diperiksa</span>
+                        </div>
+                        <?php endif; ?>
+                    </div>
+
+                    <!-- Tombol Browse Abu-abu (Sesuai Foto 1, 2, 3) -->
+                    <button type="button" onclick="document.getElementById('pdf-file-upload-input').click();" class="btn" style="padding: 12px 20px; font-size: 13px; font-weight: 600; background: #F1F5F9; border: 1px solid #CBD5E1; color: #475569; border-radius: 6px; cursor: pointer; white-space: nowrap; transition: all 0.2s;">
+                        Browse
+                    </button>
+
+                    <!-- Tombol Verifikasi Dokumen Teal -->
+                    <button type="submit" class="btn" style="padding: 12px 24px; font-size: 13px; font-weight: 600; background: #0C7D9E; border: none; color: #FFFFFF; border-radius: 6px; cursor: pointer; white-space: nowrap; display: inline-flex; align-items: center; gap: 8px; box-shadow: 0 1px 2px rgba(0,0,0,0.05); transition: background 0.2s;">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+                            <path d="m9 12 2 2 4-4"/>
+                        </svg>
+                        <span>Verifikasi Dokumen</span>
+                    </button>
+                </div>
+            </form>
+
+            <!-- Teks Panduan Tab Unggah PDF (Sesuai Foto 1, 2, 3) -->
+            <div style="display: flex; align-items: center; gap: 6px; font-size: 12px; color: #64748B;">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#64748B" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/>
+                </svg>
+                <span>Format PDF saja, ukuran maksimal 10 MB.</span>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- HASIL VERIFIKASI DOKUMEN -->
+    <?php if ($searched): ?>
+
+        <?php if ($isNotFound): ?>
+        <!-- =================================================================== -->
+        <!-- FOTO 3 BATCH 1: VERIFIKASI DOKUMEN (STATE TIDAK VALID)              -->
+        <!-- =================================================================== -->
+        <div class="card" style="background: #FFFFFF; border: 1px solid #DDE3EC; border-radius: 6px; padding: 28px 32px; box-shadow: 0 1px 2px rgba(0,0,0,0.04);">
+            <!-- Banner Merah Tidak Valid -->
+            <div style="display: flex; align-items: center; gap: 16px; margin-bottom: 24px;">
+                <div style="width: 44px; height: 44px; border-radius: 50%; background: #FEE2E2; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#DC2626" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                        <circle cx="12" cy="12" r="10"/>
+                        <line x1="15" y1="9" x2="9" y2="15"/>
+                        <line x1="9" y1="9" x2="15" y2="15"/>
+                    </svg>
+                </div>
+                <div>
+                    <h2 style="font-size: 18px; font-weight: 700; color: #DC2626; margin: 0 0 4px 0;">
+                        Dokumen tidak valid atau tidak ditemukan
+                    </h2>
+                    <p style="font-size: 13px; color: #64748B; margin: 0;">
+                        Kode verifikasi ini tidak terdaftar di database sistem E-Signature PNJ atau isi berkas telah mengalami perubahan.
+                    </p>
+                </div>
+            </div>
+
+            <div style="height: 1px; background: #EDF2F7; margin-bottom: 36px;"></div>
+
+            <!-- Ilustrasi Tengah: Perisai Silang & Tombol Coba Lagi -->
+            <div style="text-align: center; padding: 10px 0 32px 0;">
+                <div style="width: 64px; height: 64px; border-radius: 50%; background: #F1F5F9; display: flex; align-items: center; justify-content: center; margin: 0 auto 16px;">
+                    <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#64748B" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+                        <line x1="3" y1="3" x2="21" y2="21" stroke="#64748B" stroke-width="2"/>
+                    </svg>
+                </div>
+                <h3 style="font-size: 16px; font-weight: 700; color: #0B1F3A; margin: 0 0 6px 0;">
+                    Hasil tidak dapat ditampilkan
+                </h3>
+                <p style="font-size: 13px; color: #64748B; margin: 0 0 20px 0;">
+                    Pastikan kode ditulis sesuai dokumen atau unggah ulang berkas aslinya
+                </p>
+                <button type="button" onclick="focusSearchInput()" class="btn" style="padding: 9px 24px; font-size: 13px; font-weight: 600; border: 1.5px solid #0C7D9E; background: #FFFFFF; color: #0C7D9E; border-radius: 6px; cursor: pointer; display: inline-flex; align-items: center; gap: 8px; transition: all 0.2s;">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M21.5 2v6h-6M2.5 22v-6h6M2 11.5a10 10 0 0 1 18.8-4.3M22 12.5a10 10 0 0 1-18.8 4.2"/>
+                    </svg>
+                    <span>Coba Lagi</span>
+                </button>
+            </div>
+        </div>
+
+        <?php else: ?>
+        <!-- =================================================================== -->
+        <!-- FOTO 1, 2, 3 BATCH 2: HASIL VERIFIKASI DOKUMEN                      -->
+        <!-- =================================================================== -->
+        <div style="display: grid; grid-template-columns: 1fr 340px; gap: 24px; align-items: flex-start;">
+            
+            <!-- KOLOM KIRI: KARTU DETAIL DOKUMEN ASLI / PERINGATAN BERKAS BERBEDA -->
+            <div class="card" style="background: #FFFFFF; border: 1px solid #DDE3EC; border-radius: 6px; padding: 28px; box-shadow: 0 1px 2px rgba(0,0,0,0.04);">
+                
+                <?php if ($isTampered): ?>
+                <!-- =============================================================== -->
+                <!-- HEADER STATE: ISI BERKAS BERBEDA (Sesuai Foto 3 Batch 2)        -->
+                <!-- =============================================================== -->
+                <div style="display: flex; align-items: center; gap: 16px; margin-bottom: 20px;">
+                    <div style="width: 44px; height: 44px; border-radius: 8px; background: #FFEDD5; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
+                        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#EA580C" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/>
+                            <line x1="12" y1="9" x2="12" y2="13"/>
+                            <line x1="12" y1="17" x2="12.01" y2="17"/>
+                        </svg>
+                    </div>
+                    <div>
+                        <h2 style="font-size: 18px; font-weight: 700; color: #C2410C; margin: 0 0 2px 0;">
+                            Isi berkas berbeda
+                        </h2>
+                        <p style="font-size: 13px; color: #5B6B82; margin: 0; line-height: 1.4;">
+                            Nomor ini terdaftar, tetapi isi berkas yang Anda unggah tidak sama dengan dokumen yang ditandatangani. Berkas kemungkinan telah diubah.
+                        </p>
+                    </div>
+                </div>
+
+                <?php else: ?>
+                <!-- =============================================================== -->
+                <!-- HEADER STATE: DOKUMEN ASLI (Sesuai Foto 1 & 2 Batch 2)          -->
+                <!-- =============================================================== -->
+                <div style="display: flex; align-items: center; gap: 16px; margin-bottom: 20px;">
+                    <!-- Ikon Bulat Hijau Centang Putih -->
+                    <div style="width: 44px; height: 44px; border-radius: 50%; background: #22C55E; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
+                        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+                            <polyline points="20 6 9 17 4 12"/>
+                        </svg>
+                    </div>
+                    <div>
+                        <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 2px;">
+                            <h2 style="font-size: 18px; font-weight: 700; color: #15803D; margin: 0;">
+                                Dokumen asli
+                            </h2>
+                            
+                            <!-- Badge Tanda Tangan Sendiri (Sesuai Foto 2 Batch 2) -->
+                            <?php if ($isSelfSign): ?>
+                            <span style="font-size: 12px; font-weight: 600; color: #0369A1; background: #E0F2FE; padding: 3px 10px; border-radius: 4px; display: inline-flex; align-items: center; gap: 6px;">
+                                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                    <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/>
+                                    <circle cx="12" cy="7" r="4"/>
+                                </svg>
+                                <span>Tanda tangan sendiri</span>
+                            </span>
+                            <!-- Badge Tanda Tangan Dosen (Sesuai Foto 2 Batch 1) -->
+                            <?php elseif ($isLecturer): ?>
+                            <span style="font-size: 12px; font-weight: 600; color: #92400E; background: #FEF3C7; padding: 3px 10px; border-radius: 4px; display: inline-flex; align-items: center; gap: 6px;">
+                                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                    <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/>
+                                    <circle cx="12" cy="7" r="4"/>
+                                </svg>
+                                <span>Tanda tangan dosen</span>
+                            </span>
+                            <?php endif; ?>
+                        </div>
+
+                        <p style="font-size: 13px; color: #5B6B82; margin: 0;">
+                            <?php if ($isSelfSign || $isLecturer): ?>
+                                Berkas ini terdaftar di sistem dan isinya belum diubah sejak ditandatangani.
+                            <?php else: ?>
+                                Isi berkas ini sama persis dengan dokumen yang tercatat ditandatangani.
+                            <?php endif; ?>
+                        </p>
+                    </div>
+                </div>
+                <?php endif; ?>
+
+                <div style="height: 1px; background: #EDF2F7; margin-bottom: 24px;"></div>
+
+                <!-- Grid Informasi 2 Kolom (Sesuai Foto 1, 2, 3) -->
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px 24px; font-size: 13px;">
+                    <!-- Baris 1 -->
+                    <div>
+                        <div style="font-size: 11px; font-weight: 700; color: #64748B; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 4px;">
+                            JENIS DOKUMEN
+                        </div>
+                        <div style="font-weight: 700; color: #0B1F3A;">
+                            <?php 
+                            if ($isSelfSign || $isTampered) {
+                                echo 'Berkas Tanda Tangan Sendiri';
+                            } elseif ($isLecturer) {
+                                echo 'Surat Rekomendasi Dosen';
+                            } else {
+                                echo e($document['title'] ?? 'Surat Persetujuan MBKM');
+                            }
+                            ?>
+                        </div>
+                    </div>
+                    <div>
+                        <div style="font-size: 11px; font-weight: 700; color: #64748B; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 4px;">
+                            NOMOR DOKUMEN SAH
+                        </div>
+                        <div style="font-weight: 700; color: #0B1F3A;">
+                            <?= e($document['letter_number'] ?? $document['submission_code'] ?? 'PNJ/TI/2026/0117') ?>
+                        </div>
+                    </div>
+
+                    <!-- Baris 2 -->
+                    <div>
+                        <div style="font-size: 11px; font-weight: 700; color: #64748B; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 4px;">
+                            JURUSAN
+                        </div>
+                        <div style="color: #0B1F3A;">
+                            Teknik Informatika dan Komputer
+                        </div>
+                    </div>
+                    <div>
+                        <div style="font-size: 11px; font-weight: 700; color: #64748B; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 4px;">
+                            PROGRAM STUDI
+                        </div>
+                        <div style="color: #0B1F3A;">
+                            <?= e($document['submitter_unit'] ?? 'Teknik Informatika') ?>
+                        </div>
+                    </div>
+
+                    <!-- Baris 3 -->
+                    <div>
+                        <div style="font-size: 11px; font-weight: 700; color: #64748B; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 4px;">
+                            PEMOHON
+                        </div>
+                        <div style="color: #0B1F3A; display: flex; align-items: center; gap: 6px;">
+                            <span style="font-weight: 600;"><?= maskStudentName($document['submitter_name'] ?? 'Aulia Rahma') ?></span>
+                            <span style="font-size: 11px; color: #8A95A5; display: inline-flex; align-items: center; gap: 3px;">
+                                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                    <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/>
+                                    <line x1="1" y1="1" x2="23" y2="23"/>
+                                </svg>
+                                <i>Nama disamarkan</i>
+                            </span>
+                        </div>
+                    </div>
+                    <div>
+                        <div style="font-size: 11px; font-weight: 700; color: #64748B; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 4px;">
+                            TANGGAN PENGAJUAN
+                        </div>
+                        <div style="color: #0B1F3A;">
+                            <?= ($isSelfSign || $isTampered) ? '—' : formatIndoDate($document['created_at'] ?? '2026-10-12') ?>
+                        </div>
+                    </div>
+
+                    <!-- Baris 4 -->
+                    <div>
+                        <div style="font-size: 11px; font-weight: 700; color: #64748B; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 4px;">
+                            SELESAI
+                        </div>
+                        <div style="color: #0B1F3A;">
+                            <?= formatIndoDate($document['updated_at'] ?? '2026-10-12') ?>
+                        </div>
+                    </div>
+                    <div>
+                        <?php if ($isSelfSign || $isTampered): ?>
+                        <div style="font-size: 11px; font-weight: 700; color: #64748B; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 4px;">
+                            DIPERIKSA OLEH
+                        </div>
+                        <div style="color: #0B1F3A;">
+                            —
+                        </div>
+                        <?php elseif ($isOfficial): ?>
+                        <div style="font-size: 11px; font-weight: 700; color: #64748B; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 4px;">
+                            DIPERIKSA OLEH
+                        </div>
+                        <div style="color: #0B1F3A;">
+                            Admin Prodi Teknik Informatika
+                        </div>
+                        <?php endif; ?>
+                    </div>
+                </div>
+
+            </div>
+
+            <!-- KOLOM KANAN: KARTU JENJANG PENGESAHAN -->
+            <div style="display: flex; flex-direction: column; gap: 16px;">
+                
+                <div class="card" style="background: #FFFFFF; border: 1px solid #DDE3EC; border-radius: 6px; padding: 22px; box-shadow: 0 1px 2px rgba(0,0,0,0.04);">
+                    <h3 style="font-size: 14px; font-weight: 700; color: #0B1F3A; margin: 0 0 18px 0;">
+                        Jenjang pengesahan
+                    </h3>
+
+                    <?php if ($isOfficial): ?>
+                    <!-- =========================================================== -->
+                    <!-- TIPE PEJABAT: TIMELINE STEPPER 1 & 2 (Sesuai Foto 1 Batch 2)-->
+                    <!-- =========================================================== -->
+                    <div style="font-size: 11px; font-weight: 700; color: #64748B; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 12px;">
+                        MENANDATANGANI
+                    </div>
+
+                    <div style="position: relative; padding-left: 0;">
+                        <!-- Tahap 1: Ir. Hendra Wijaya, M.T. (Kaprodi) -->
+                        <div style="display: flex; align-items: flex-start; justify-content: space-between; position: relative;">
+                            <div style="display: flex; align-items: center; gap: 12px;">
+                                <!-- Lingkaran Angka 1 Stepper -->
+                                <div style="width: 26px; height: 26px; border-radius: 50%; border: 2px solid #0C7D9E; background: #FFFFFF; color: #0C7D9E; font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center; flex-shrink: 0; z-index: 2;">
+                                    1
+                                </div>
+                                <div>
+                                    <div style="font-size: 13px; font-weight: 700; color: #0B1F3A;">
+                                        Ir. Hendra Wijaya, M.T.
+                                    </div>
+                                    <span style="font-size: 11px; font-weight: 600; color: #0369A1; background: #E0F2FE; padding: 2px 8px; border-radius: 4px; display: inline-block; margin-top: 2px;">
+                                        Kaprodi
+                                    </span>
+                                </div>
+                            </div>
+                            <div style="text-align: right;">
+                                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#0C7D9E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="margin-bottom: 2px;">
+                                    <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+                                    <path d="m9 12 2 2 4-4"/>
+                                </svg>
+                                <div style="font-size: 11px; color: #64748B;">15 Okt 2026, 10.05 WIB</div>
+                            </div>
+                        </div>
+
+                        <!-- Garis Penghubung Vertikal Stepper -->
+                        <div style="width: 2px; height: 28px; background: #0C7D9E; margin-left: 12px; margin-top: 2px; margin-bottom: 2px;"></div>
+
+                        <!-- Tahap 2: Dr. Budi Santoso, M.T. (Kajur) -->
+                        <div style="display: flex; align-items: flex-start; justify-content: space-between; position: relative;">
+                            <div style="display: flex; align-items: center; gap: 12px;">
+                                <!-- Lingkaran Angka 2 Stepper -->
+                                <div style="width: 26px; height: 26px; border-radius: 50%; border: 2px solid #0C7D9E; background: #FFFFFF; color: #0C7D9E; font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center; flex-shrink: 0; z-index: 2;">
+                                    2
+                                </div>
+                                <div>
+                                    <div style="font-size: 13px; font-weight: 700; color: #0B1F3A;">
+                                        Dr. Budi Santoso, M.T.
+                                    </div>
+                                    <span style="font-size: 11px; font-weight: 600; color: #0369A1; background: #E0F2FE; padding: 2px 8px; border-radius: 4px; display: inline-block; margin-top: 2px;">
+                                        Kajur
+                                    </span>
+                                </div>
+                            </div>
+                            <div style="text-align: right;">
+                                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#0C7D9E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="margin-bottom: 2px;">
+                                    <path d="M12 20h9"/>
+                                    <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/>
+                                </svg>
+                                <div style="font-size: 11px; color: #64748B;">15 Okt 2026, 10.05 WIB</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <?php elseif ($isSelfSign || $isTampered): ?>
+                    <!-- =========================================================== -->
+                    <!-- TIPE TANDA TANGAN SENDIRI (Sesuai Foto 2 & 3 Batch 2)       -->
+                    <!-- =========================================================== -->
+                    <div>
+                        <div style="font-size: 11px; font-weight: 700; color: #64748B; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 10px;">
+                            MENANDATANGANI
+                        </div>
+                        <div style="display: flex; align-items: center; justify-content: space-between;">
+                            <div style="display: flex; align-items: center; gap: 10px;">
+                                <!-- Avatar Bulat BS -->
+                                <div style="width: 36px; height: 36px; border-radius: 50%; background: #0C7D9E; color: #FFFFFF; font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
+                                    BS
+                                </div>
+                                <div>
+                                    <div style="font-size: 13px; font-weight: 700; color: #0B1F3A;">
+                                        <?= maskStudentName($document['submitter_name'] ?? 'Aulia Rahma') ?>
+                                    </div>
+                                    <span style="font-size: 11px; font-weight: 600; color: #0369A1; background: #E0F2FE; padding: 2px 8px; border-radius: 4px; display: inline-block; margin-top: 2px;">
+                                        Pemilik Dokumen
+                                    </span>
+                                </div>
+                            </div>
+                            <div style="text-align: right;">
+                                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#0C7D9E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="margin-bottom: 2px;">
+                                    <path d="M12 20h9"/>
+                                    <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/>
+                                </svg>
+                                <div style="font-size: 11px; color: #64748B;">15 Okt 2026, 10.05 WIB</div>
+                            </div>
+                        </div>
+
+                        <!-- Kotak Informasi Biru: Ditandatangani sendiri oleh pemilik akun -->
+                        <div style="background: #F0F9FF; border: 1px solid #BAE6FD; border-radius: 6px; padding: 12px 14px; margin-top: 16px; display: flex; align-items: flex-start; gap: 10px;">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#0C7D9E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink: 0; margin-top: 2px;">
+                                <circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/>
+                            </svg>
+                            <div style="font-size: 11px; color: #0369A1; line-height: 1.5;">
+                                Ditandatangani sendiri oleh pemilik akun. Bukan tanda tangan pejabat institusi dan tidak memakai cap.
+                            </div>
+                        </div>
+                    </div>
+
+                    <?php elseif ($isLecturer): ?>
+                    <!-- =========================================================== -->
+                    <!-- TIPE DOSEN (Sesuai Foto 2 Batch 1)                         -->
+                    <!-- =========================================================== -->
+                    <div>
+                        <div style="font-size: 11px; font-weight: 700; color: #64748B; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 10px;">
+                            MENANDATANGANI
+                        </div>
+                        <div style="display: flex; align-items: center; justify-content: space-between;">
+                            <div style="display: flex; align-items: center; gap: 10px;">
+                                <div style="width: 36px; height: 36px; border-radius: 50%; background: #0C7D9E; color: #FFFFFF; font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
+                                    <?= getPersonInitials($document['signer_name'] ?? 'Dr. Budi Santoso, M.T.') ?>
+                                </div>
+                                <div>
+                                    <div style="font-size: 13px; font-weight: 700; color: #0B1F3A;">
+                                        <?= e($document['signer_name'] ?? 'Dr. Budi Santoso, M.T.') ?>
+                                    </div>
+                                    <span style="font-size: 11px; font-weight: 600; color: #0369A1; background: #E0F2FE; padding: 2px 8px; border-radius: 4px; display: inline-block; margin-top: 2px;">
+                                        Dosen
+                                    </span>
+                                </div>
+                            </div>
+                            <div style="text-align: right;">
+                                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#0C7D9E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="margin-bottom: 2px;">
+                                    <path d="M12 20h9"/>
+                                    <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/>
+                                </svg>
+                                <div style="font-size: 11px; color: #64748B;">15 Okt 2026, 10.05 WIB</div>
+                            </div>
+                        </div>
+
+                        <!-- Kotak Informasi Biru: Ditandatangani sendiri oleh dosen -->
+                        <div style="background: #F0F9FF; border: 1px solid #BAE6FD; border-radius: 6px; padding: 12px 14px; margin-top: 16px; display: flex; align-items: flex-start; gap: 10px;">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#0C7D9E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink: 0; margin-top: 2px;">
+                                <circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/>
+                            </svg>
+                            <div style="font-size: 11px; color: #0369A1; line-height: 1.5;">
+                                Ditandatangani sendiri oleh dosen yang bersangkutan. Bukan tanda tangan pejabat institusi dan tidak memakai cap.
+                            </div>
+                        </div>
+                    </div>
+                    <?php endif; ?>
+
+                </div>
+
+                <!-- Tombol Periksa Dokumen Lain (Sesuai Semua Foto) -->
+                <button type="button" onclick="resetVerification()" class="btn" style="width: 100%; padding: 10px 16px; font-size: 13px; font-weight: 600; border: 1.5px solid #0C7D9E; background: #FFFFFF; color: #0C7D9E; border-radius: 6px; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px; transition: all 0.2s;">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M21.5 2v6h-6M2.5 22v-6h6M2 11.5a10 10 0 0 1 18.8-4.3M22 12.5a10 10 0 0 1-18.8 4.2"/>
+                    </svg>
+                    <span>Periksa dokumen lain</span>
+                </button>
+
+            </div>
+
+        </div>
+        <?php endif; ?>
+
+    <?php endif; ?>
+
+</div>
+
+<script>
+// Switch Tabs: Kode Verifikasi | Unggah PDF
+function switchVerifyTab(tab) {
+    const btnCode = document.getElementById('tab-btn-code');
+    const btnUpload = document.getElementById('tab-btn-upload');
+    const secCode = document.getElementById('verify-code-section');
+    const secUpload = document.getElementById('verify-upload-section');
+
+    if (tab === 'code') {
+        btnCode.style.background = '#0C7D9E';
+        btnCode.style.color = '#FFFFFF';
+        btnCode.style.border = 'none';
+
+        btnUpload.style.background = '#FFFFFF';
+        btnUpload.style.color = '#5B6B82';
+        btnUpload.style.border = '1px solid #DDE3EC';
+
+        secCode.style.display = 'block';
+        secUpload.style.display = 'none';
+    } else {
+        btnUpload.style.background = '#0C7D9E';
+        btnUpload.style.color = '#FFFFFF';
+        btnUpload.style.border = 'none';
+
+        btnCode.style.background = '#FFFFFF';
+        btnCode.style.color = '#5B6B82';
+        btnCode.style.border = '1px solid #DDE3EC';
+
+        secCode.style.display = 'none';
+        secUpload.style.display = 'block';
+    }
+}
+
+// Menangani pemilihan file PDF dari tombol Browse
+function handlePdfSelected(input) {
+    if (input.files && input.files[0]) {
+        const file = input.files[0];
+        const display = document.getElementById('pdf-filename-display');
+        if (display) {
+            display.value = file.name;
+        }
+        // Kirimkan form secara otomatis untuk memeriksa berkas
+        document.getElementById('verify-upload-form').submit();
+    }
+}
+
+function focusSearchInput() {
+    const input = document.getElementById('verify-code-input');
+    if (input) {
+        input.focus();
+        input.select();
+    }
+}
+
+function resetVerification() {
+    window.location.href = '<?= base_url('/verification') ?>';
+}
+</script>

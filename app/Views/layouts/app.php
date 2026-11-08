@@ -26,5 +26,7 @@
     </div>
 
     <script src="<?= asset('js/app.js') ?>"></script>
+    <script src="<?= asset('js/signature-pad.js') ?>"></script>
+    <script src="<?= asset('js/pin-input.js') ?>"></script>
 </body>
 </html>
