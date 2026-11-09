@@ -36,5 +36,43 @@ class Middleware {
                 exit;
             }
         }
+
+        if ($middlewareName === 'csrf') {
+            $token = $_POST['_csrf_token']
+                ?? $_SERVER['HTTP_X_CSRF_TOKEN']
+                ?? null;
+
+            if (empty($token)) {
+                $raw = @file_get_contents('php://input');
+                if (!empty($raw)) {
+                    $json = json_decode($raw, true);
+                    if (is_array($json) && !empty($json['_csrf_token'])) {
+                        $token = $json['_csrf_token'];
+                    }
+                }
+            }
+
+            $sessionToken = (string) Session::get('_csrf_token');
+
+            if (empty($sessionToken) || empty($token) || !hash_equals($sessionToken, (string) $token)) {
+                $isAjax = (!empty($_SERVER['HTTP_X_REQUESTED_WITH']) && strtolower($_SERVER['HTTP_X_REQUESTED_WITH']) === 'xmlhttprequest')
+                    || str_contains($_SERVER['HTTP_ACCEPT'] ?? '', 'application/json');
+
+                if ($isAjax) {
+                    http_response_code(403);
+                    header('Content-Type: application/json; charset=utf-8');
+                    echo json_encode([
+                        'status'  => 'error',
+                        'message' => 'Token CSRF tidak valid atau sesi Anda telah berakhir. Silakan muat ulang halaman.',
+                    ]);
+                    exit;
+                }
+
+                Flash::set('danger', 'Validasi keamanan formulir gagal (CSRF mismatch). Silakan coba kembali.');
+                $referer = $_SERVER['HTTP_REFERER'] ?? '/dashboard';
+                (new Response())->redirect($referer);
+                exit;
+            }
+        }
     }
 }

@@ -19,4 +19,21 @@ class DocumentVersion extends Model {
         $stmt->execute(['doc_id' => $documentId]);
         return $stmt->fetchAll();
     }
+
+    /**
+     * Mengambil versi berkas paling mutakhir berdasarkan ID dokumen.
+     */
+    public function getLatestByDocumentId(int $documentId): ?array {
+        $stmt = $this->db->prepare("
+            SELECT dv.*, u.name as uploader_name, u.role as uploader_role
+            FROM {$this->table} dv
+            LEFT JOIN users u ON dv.uploaded_by = u.id
+            WHERE dv.document_id = :doc_id
+            ORDER BY dv.version_number DESC
+            LIMIT 1
+        ");
+        $stmt->execute(['doc_id' => $documentId]);
+        $res = $stmt->fetch();
+        return $res ?: null;
+    }
 }

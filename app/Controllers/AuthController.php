@@ -49,12 +49,13 @@ class AuthController extends Controller {
             $this->redirect('/login');
         }
 
-        // Simpan sesi user tanpa password hash
         unset($user['password']);
         Session::set('user', $user);
         Session::set('user_id', (int) $user['id']);
         Session::set('role', $user['role']);
         Session::set('name', $user['name']);
+
+        \App\Helpers\AuditLog::log('auth.login', "Pengguna {$user['name']} berhasil masuk.", null, (int)$user['id']);
 
         Flash::set('success', 'Selamat datang kembali, ' . $user['name'] . '!');
         $this->redirect('/dashboard');
@@ -105,6 +106,7 @@ class AuthController extends Controller {
     }
 
     public function logout(Request $request, Response $response): void {
+        \App\Helpers\AuditLog::log('auth.logout', "Pengguna keluar dari sistem.");
         Session::destroy();
         $this->redirect('/login');
     }

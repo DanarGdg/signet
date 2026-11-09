@@ -93,16 +93,22 @@ $formState = $isDocTypeSelected ? 'with-type' : 'empty';
                         <!-- Badge kategori (muncul saat ada tipe terpilih) -->
                         <?php if ($isDocTypeSelected): ?>
                             <?php
-                            $catLabel = match($selectedType['category']) {
-                                'pejabat'              => 'Pejabat',
-                                'langsung_dosen'       => 'Langsung ke Dosen',
-                                'tanda_tangan_mandiri' => 'Mandiri',
-                                default                => 'Lainnya',
+                            $catLabel = match($selectedType['code'] ?? '') {
+                                'REC-LOMBA' => 'Kegiatan',
+                                'SP-MAGANG' => 'Magang',
+                                'ACC-MBKM'  => 'MBKM',
+                                'SK-AKTIF'  => 'Akademik',
+                                default     => match($selectedType['category'] ?? '') {
+                                    'pejabat'              => 'Pejabat',
+                                    'langsung_dosen'       => 'Langsung ke Dosen',
+                                    'tanda_tangan_mandiri' => 'Mandiri',
+                                    default                => 'Lainnya',
+                                },
                             };
                             ?>
                             <span style="position: absolute; right: 36px; top: 50%; transform: translateY(-50%);
-                                         padding: 2px 10px; background: var(--primary-light); border-radius: 4px;
-                                         font-size: 12px; font-weight: 600; color: var(--primary); letter-spacing: 0.06em;
+                                         padding: 2px 10px; background: #E6F4F8; border-radius: 4px;
+                                         font-size: 12px; font-weight: 600; color: #0C7D9E; letter-spacing: 0.06em;
                                          pointer-events: none;">
                                 <?= e($catLabel) ?>
                             </span>
@@ -293,11 +299,16 @@ $formState = $isDocTypeSelected ? 'with-type' : 'empty';
                     <label for="titleInput" style="display: block; font-size: 14px; font-weight: 700; color: var(--text-primary); margin-bottom: 8px;">
                         Perihal
                     </label>
+                    <?php
+                    $defaultPlaceholder = ($selectedType && ($selectedType['code'] ?? '') === 'REC-LOMBA')
+                        ? 'Contoh: Rekomendasi mengikuti Lomba Keamanan Siber Nasional 2026'
+                        : 'Masukkan perihal pengajuan dokumen...';
+                    ?>
                     <input type="text"
                            id="titleInput"
                            name="title"
                            value="<?= e($oldInput['title'] ?? '') ?>"
-                           placeholder="Masukkan perihal pengajuan dokumen..."
+                           placeholder="<?= e($defaultPlaceholder) ?>"
                            style="width: 100%; padding: 12px 16px; border: 1px solid <?= !empty($errors['title']) ? 'var(--danger)' : 'var(--stroke)' ?>;
                                   border-radius: 4px; font-size: 14px; font-family: var(--font-family);
                                   color: var(--text-primary); background: var(--white); outline: none;">

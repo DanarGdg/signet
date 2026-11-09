@@ -33,15 +33,17 @@ INSERT INTO document_types (id, name, code, category, academic_unit_id, requires
 (2, 'Surat Pengantar Magang', 'SP-MAGANG', 'pejabat', 1, 1, 'Surat pengantar permohonan magang ke instansi luar.', 1),
 (3, 'Surat Persetujuan MBKM', 'ACC-MBKM', 'pejabat', 1, 1, 'Surat persetujuan program MBKM dari program studi.', 1),
 (4, 'Persetujuan Pembimbing Tugas Akhir', 'ACC-TA', 'langsung_dosen', 1, 0, 'Lembar pengesahan & persetujuan dosen pembimbing.', 1),
-(5, 'Surat Bebas Perpustakaan / Mandiri', 'SBM-01', 'tanda_tangan_mandiri', 1, 0, 'Dokumen pernyataan yang ditandatangani mandiri oleh mahasiswa.', 1)
+(5, 'Surat Bebas Perpustakaan / Mandiri', 'SBM-01', 'tanda_tangan_mandiri', 1, 0, 'Dokumen pernyataan yang ditandatangani mandiri oleh mahasiswa.', 1),
+(6, 'Surat Rekomendasi Lomba', 'REC-LOMBA', 'pejabat', 1, 1, 'Surat rekomendasi resmi dari pimpinan fakultas/jurusan untuk partisipasi kompetisi mahasiswa.', 1)
 ON DUPLICATE KEY UPDATE name = VALUES(name);
 
 -- 4. Template Dokumen Realistis
 INSERT INTO document_templates (id, document_type_id, academic_unit_id, name, description, file_path, version, uploaded_by, is_active) VALUES
-(1, 2, 2, 'Surat Pengantar Magang', 'Pengantar resmi untuk permohonan magang ke perusahaan atau instansi mitra industri.', 'storage/templates/template_pengantar_magang.docx', 2, 2, 1),
-(2, 2, 2, 'Surat Rekomendasi Magang', 'Rekomendasi dari pimpinan program studi untuk kebutuhan seleksi magang bersertifikat.', 'storage/templates/template_rekomendasi_magang.docx', 1, 2, 1),
-(3, 1, 2, 'Surat Keterangan Mahasiswa Aktif', 'Bukti status mahasiswa aktif untuk keperluan beasiswa, tunjangan, atau instansi luar.', 'storage/templates/template_surat_aktif.docx', 3, 2, 1)
-ON DUPLICATE KEY UPDATE name=VALUES(name), description=VALUES(description), version=VALUES(version);
+(1, 2, 2, 'Surat Pengantar Magang', 'Pengantar resmi untuk permohonan magang ke perusahaan atau instansi mitra industri.', 'storage/templates/template_pengantar_magang.pdf', 2, 2, 1),
+(2, 2, 2, 'Surat Rekomendasi Magang', 'Rekomendasi dari pimpinan program studi untuk kebutuhan seleksi magang bersertifikat.', 'storage/templates/template_rekomendasi_magang.pdf', 1, 2, 1),
+(3, 1, 2, 'Surat Keterangan Mahasiswa Aktif', 'Bukti status mahasiswa aktif untuk keperluan beasiswa, tunjangan, atau instansi luar.', 'storage/templates/template_surat_aktif.pdf', 3, 2, 1),
+(4, 6, 2, 'Surat Rekomendasi Lomba', 'Template surat delegasi resmi mahasiswa untuk kegiatan perlombaan.', 'storage/templates/template_rekomendasi_lomba.pdf', 1, 2, 1)
+ON DUPLICATE KEY UPDATE file_path=VALUES(file_path), name=VALUES(name), description=VALUES(description), version=VALUES(version);
 
 -- 5. Dokumen Pengajuan Riwayat Mahasiswa (User ID: 1)
 INSERT INTO documents (id, submission_code, document_type_id, title, submitted_by, assigned_staff_id, target_signer_id, route_type, status, current_step, letter_number, rejection_reason, created_at, updated_at) VALUES

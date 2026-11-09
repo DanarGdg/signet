@@ -127,7 +127,7 @@ class MyDocumentController extends Controller {
         }
 
         $versions = $this->versionModel->getByDocumentId((int) $id);
-        $pdfUrl = asset('assets/docs/sample_template.pdf');
+        $pdfUrl = base_url('/my-documents/' . $document['id'] . '/download?inline=1');
 
         $breadcrumbs = ['Dokumen Saya' => base_url('/my-documents/in-progress')];
         if ($document['status'] === 'revision_needed') {
@@ -161,13 +161,48 @@ class MyDocumentController extends Controller {
             return;
         }
 
-        $fallbackPath = BASE_PATH . '/public/assets/docs/sample_template.pdf';
-        $fileName = preg_replace('/[^a-zA-Z0-9_-]/', '_', $document['title']) . '.pdf';
+        // Ambil versi dokumen terbaru dari database
+        $latestVersion = $this->versionModel->getLatestByDocumentId((int) $id);
+        $targetFilePath = null;
+
+        if ($latestVersion && !empty($latestVersion['file_path'])) {
+            $relPath = ltrim($latestVersion['file_path'], '/\\');
+            $candidate1 = BASE_PATH . '/' . $relPath;
+            $candidate2 = BASE_PATH . '/public/' . $relPath;
+
+            if (file_exists($candidate1) && is_readable($candidate1)) {
+                $targetFilePath = $candidate1;
+            } elseif (file_exists($candidate2) && is_readable($candidate2)) {
+                $targetFilePath = $candidate2;
+            }
+        }
+
+        // Fallback aman jika berkas fisik belum ada
+        if (!$targetFilePath || !file_exists($targetFilePath)) {
+            $targetFilePath = BASE_PATH . '/public/assets/docs/sample_template.pdf';
+        }
+
+        $safeTitle = preg_replace('/[^a-zA-Z0-9_\-\.]/', '_', $document['title']);
+        $fileName = (!str_ends_with(strtolower($safeTitle), '.pdf')) ? $safeTitle . '.pdf' : $safeTitle;
+        $fileSize = (int) filesize($targetFilePath);
+
+        $isInline = (string)$request->input('inline') === '1';
+        $disposition = $isInline ? 'inline' : 'attachment';
+
+        // Bersihkan output buffer sebelum streaming binary file
+        if (ob_get_level()) {
+            ob_end_clean();
+        }
 
         header('Content-Type: application/pdf');
-        header('Content-Disposition: attachment; filename="' . $fileName . '"');
-        header('Content-Length: ' . filesize($fallbackPath));
-        readfile($fallbackPath);
+        header('Content-Disposition: ' . $disposition . '; filename="' . $fileName . '"');
+        header('Content-Length: ' . $fileSize);
+        header('Cache-Control: private, max-age=0, must-revalidate');
+        header('Pragma: public');
+
+        \App\Helpers\AuditLog::log('document.downloaded', "Mengunduh berkas dokumen: '{$document['title']}'", (int)$id, $userId);
+
+        readfile($targetFilePath);
         exit;
     }
 
@@ -218,6 +253,7 @@ class MyDocumentController extends Controller {
         );
 
         if ($success) {
+            \App\Helpers\AuditLog::log('document.revision_submitted', "Mengunggah berkas revisi dokumen: '{$document['title']}'", (int)$id, $userId);
             Flash::set('success', 'Dokumen perbaikan berhasil dikirim ke verifikator TU.');
             $this->redirect('/my-documents/in-progress');
         } else {

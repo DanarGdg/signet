@@ -13,32 +13,28 @@ use App\Models\Document;
 class SelfSignController extends Controller {
 
     /**
-     * Ambil data user aktif dengan menggabungkan data DB dan Session
-     * agar perubahan signature_image / pin_hash di session tetap persisten.
+     * Ambil data user aktif langsung dari database berdasarkan session user_id.
+     * Mengembalikan null jika sesi tidak valid.
      */
-    private function getCurrentUser(): array {
-        $userId = (int) Session::get('user_id', 1);
+    private function getCurrentUser(): ?array {
+        $userId = (int) Session::get('user_id');
+        if ($userId <= 0) {
+            return null;
+        }
+
         $userModel = new User();
-        $dbUser = null;
         try {
             $dbUser = $userModel->find($userId);
         } catch (\Throwable $e) {
-            $dbUser = null;
+            return null;
         }
+
+        if (!$dbUser || (int)($dbUser['is_active'] ?? 1) !== 1) {
+            return null;
+        }
+
+        $user = $dbUser;
         $sessUser = Session::get('user');
-
-        $defaultUser = [
-            'id'              => $userId ?: 1,
-            'name'            => 'Danar Mahasiswa',
-            'email'           => 'danar.mahasiswa@mhsw.pnj.ac.id',
-            'nim_nip'         => '4332301001',
-            'role'            => 'mahasiswa',
-            'unit_name'       => 'Teknologi Rekayasa Perangkat Lunak',
-            'signature_image' => 'storage/uploads/signatures/sig_1_1793888155.png',
-            'pin_hash'        => null,
-        ];
-
-        $user = array_merge($defaultUser, is_array($dbUser) ? $dbUser : [], is_array($sessUser) ? $sessUser : []);
         if (is_array($sessUser)) {
             if (array_key_exists('signature_image', $sessUser)) {
                 $user['signature_image'] = $sessUser['signature_image'];
@@ -82,24 +78,22 @@ class SelfSignController extends Controller {
      */
     public function index(Request $request, Response $response): void {
         $user = $this->getCurrentUser();
-
-        // Query param override untuk memudahkan testing:
-        // /self-sign?state=empty atau /self-sign?reset=1  => Unconfigured State (Node #7:1743)
-        // /self-sign?state=configured                     => Configured State (Node #7:1486)
-        $stateParam = $request->input('state');
-        $resetParam = $request->input('reset');
-
-        if ($stateParam === 'empty' || !empty($resetParam)) {
-            $user['signature_image'] = null;
-            $user['pin_hash'] = null;
-            Session::set('user', $user);
-        } elseif ($stateParam === 'configured') {
-            $user['signature_image'] = $user['signature_image'] ?: 'assets/icons/figma_sig_aulia.svg';
-            $user['pin_hash'] = $user['pin_hash'] ?: password_hash('123456', PASSWORD_BCRYPT);
-            Session::set('user', $user);
+        if (!$user) {
+            \App\Helpers\Flash::set('danger', 'Sesi Anda telah berakhir. Silakan masuk kembali.');
+            $this->redirect('/login');
+            return;
         }
 
+        // Evaluasi konfigurasi user sebenarnya
         $isConfigured = $this->isUserConfigured($user);
+
+        // Flag pratinjau khusus pengujian UI (HANYA mengubah variabel lokal view, BUKAN database/session)
+        $stateParam = $request->input('state');
+        if ($stateParam === 'empty') {
+            $isConfigured = false;
+        } elseif ($stateParam === 'configured') {
+            $isConfigured = true;
+        }
 
         // Ambil riwayat dokumen yang ditandatangani sendiri
         $documentModel = new Document();
@@ -126,7 +120,7 @@ class SelfSignController extends Controller {
         $currentPage = max(1, min($totalPages, (int) $request->input('page', 1)));
         $recentSelfSigned = array_slice($allSelfSigned, ($currentPage - 1) * $perPage, $perPage);
 
-        $this->render('self-sign.index', [
+        $this->render('mahasiswa.self-sign.index', [
             'title'            => 'Tanda Tangan Sendiri',
             'user'             => $user,
             'isConfigured'     => $isConfigured,
@@ -143,12 +137,17 @@ class SelfSignController extends Controller {
      */
     public function create(Request $request, Response $response): void {
         $user = $this->getCurrentUser();
+        if (!$user) {
+            \App\Helpers\Flash::set('danger', 'Silakan masuk terlebih dahulu.');
+            $this->redirect('/login');
+            return;
+        }
 
-        // Pastikan di wizard tanda tangan sudah aktif agar mudah dites langsung
+        // Jika tanda tangan & PIN belum diatur, arahkan ke halaman utama dengan peringatan
         if (!$this->isUserConfigured($user)) {
-            $user['signature_image'] = $user['signature_image'] ?: 'storage/uploads/signatures/sig_1_1793888155.png';
-            $user['pin_hash'] = password_hash('123456', PASSWORD_BCRYPT);
-            Session::set('user', $user);
+            \App\Helpers\Flash::set('warning', 'Anda belum mengatur Tanda Tangan atau PIN keamanan. Silakan atur terlebih dahulu.');
+            $this->redirect('/self-sign');
+            return;
         }
 
         $step = (int) ($request->input('step', 1));
@@ -156,7 +155,13 @@ class SelfSignController extends Controller {
             $step = 1;
         }
 
-        if ($request->input('new') === '1' || $request->input('state') === 'empty') {
+        // Bersihkan draf sesi jika diminta reset, dokumen baru, atau state kosong
+        if ($request->input('new') === '1' || $request->input('reset') === '1' || $request->input('state') === 'empty') {
+            Session::remove('self_sign_draft');
+        }
+
+        // Di Tahap 4 (Selesai), bersihkan draf kerja sesi agar kunjungan berikutnya segar
+        if ($step === 4) {
             Session::remove('self_sign_draft');
         }
 
@@ -178,7 +183,7 @@ class SelfSignController extends Controller {
             $docDraft['has_marker'] = false;
         }
 
-        $this->render('self-sign.create', [
+        $this->render('mahasiswa.self-sign.create', [
             'title'    => 'Tandatangani Dokumen',
             'step'     => $step,
             'user'     => $user,
@@ -267,18 +272,22 @@ class SelfSignController extends Controller {
         $body = $request->getBody();
         $pin = (string) ($body['pin'] ?? '');
         $user = $this->getCurrentUser();
-
-        if (empty($user['pin_hash'])) {
-            $this->json(['status' => 'error', 'message' => 'PIN belum diatur.'], 400);
+        if (!$user) {
+            $this->json(['status' => 'error', 'message' => 'Sesi tidak valid. Silakan masuk kembali.'], 401);
             return;
         }
 
-        // Verify PIN hash; allow demo pin 123456 only when user has not configured a custom PIN
-        $isValidPin = !empty($user['pin_hash']) && password_verify($pin, $user['pin_hash']);
-        if (!$isValidPin && empty($user['custom_pin_set']) && $pin === '123456') {
-            $isValidPin = true;
+        if (empty($user['pin_hash'])) {
+            $this->json(['status' => 'error', 'message' => 'Anda belum mengatur PIN keamanan. Silakan atur di Pengaturan.'], 400);
+            return;
         }
 
+        if (!$this->validatePinFormat($pin)) {
+            $this->json(['status' => 'error', 'message' => 'PIN harus berupa 6 digit angka.'], 400);
+            return;
+        }
+
+        $isValidPin = password_verify($pin, $user['pin_hash']);
         if (!$isValidPin) {
             $this->json(['status' => 'error', 'message' => 'PIN yang Anda masukkan salah.'], 401);
             return;
@@ -294,19 +303,24 @@ class SelfSignController extends Controller {
         $body = $request->getBody();
         $pin = (string) ($body['pin'] ?? '');
         $user = $this->getCurrentUser();
+        if (!$user) {
+            $this->json(['status' => 'error', 'message' => 'Sesi tidak valid.'], 401);
+            return;
+        }
+
         $userId = (int) ($user['id'] ?? 1);
+
+        if (empty($user['pin_hash'])) {
+            $this->json(['status' => 'error', 'message' => 'PIN keamanan belum diatur.'], 400);
+            return;
+        }
 
         if (!$this->validatePinFormat($pin)) {
             $this->json(['status' => 'error', 'message' => 'PIN harus berupa 6 digit angka.'], 400);
             return;
         }
 
-        // Verify PIN hash; allow demo pin 123456 only when user has not configured a custom PIN
-        $isValidPin = !empty($user['pin_hash']) && password_verify($pin, $user['pin_hash']);
-        if (!$isValidPin && empty($user['custom_pin_set']) && $pin === '123456') {
-            $isValidPin = true;
-        }
-
+        $isValidPin = password_verify($pin, $user['pin_hash']);
         if (!$isValidPin) {
             $this->json(['status' => 'error', 'message' => 'PIN yang Anda masukkan salah.'], 401);
             return;
@@ -383,6 +397,8 @@ class SelfSignController extends Controller {
         } catch (\Throwable $e) {
             // DB fallback
         }
+
+        \App\Helpers\AuditLog::log('self_sign.signed', "Menandatangani dokumen mandiri '{$title}' ({$trackingCode})", $docId, $userId);
 
         $this->json([
             'status'          => 'success',

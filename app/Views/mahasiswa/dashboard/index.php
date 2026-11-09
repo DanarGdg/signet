@@ -24,16 +24,24 @@ function formatTanggalIndo($date) {
 </div>
 
 <?php if (!$isConfigured): ?>
-<!-- State Belum Atur PIN & TTD (Figma #52:484) -->
-<div class="warning-banner-golden" style="background: #FFFBEB; border: 1px solid #FDE68A; border-radius: 10px; padding: 14px 20px; display: flex; align-items: center; justify-content: space-between; margin-bottom: 24px; box-shadow: 0 1px 3px rgba(0,0,0,0.05);">
-    <div style="display: flex; align-items: center; gap: 12px;">
-        <img src="<?= asset('assets/icons/icon_info.svg') ?>" style="width: 20px; height: 20px;" alt="Peringatan">
-        <span style="font-size: 14px; color: #92400E; font-weight: 500;">
+<!-- State Belum Atur PIN & TTD (Figma Node #52:484 & #52:574) -->
+<div class="unconfigured-alert-banner" style="background: #F0F9FC; border: 1px solid #0C7D9E; border-left: 4px solid #0C7D9E; border-radius: 4px; padding: 12px 16px; display: flex; align-items: center; justify-content: space-between; margin-bottom: 24px; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05); gap: 16px; flex-wrap: wrap;">
+    <div style="display: flex; align-items: center; gap: 11px;">
+        <div style="width: 20px; height: 20px; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
+            <svg width="18" height="18" viewBox="0 0 18 18" fill="none">
+                <circle cx="9" cy="9" r="8" stroke="#0C7D9E" stroke-width="1.5"/>
+                <path d="M9 5V9.5M9 12.5V13" stroke="#0C7D9E" stroke-width="1.8" stroke-linecap="round"/>
+            </svg>
+        </div>
+        <span style="font-size: 16px; line-height: 22px; color: #064559; font-weight: 400; font-family: var(--font-family);">
             Atur tanda tangan dan PIN Anda agar dapat menandatangani dokumen sendiri.
         </span>
     </div>
-    <a href="<?= base_url('/settings/signature') ?>" class="btn-warning-gold" style="background: #FFCC00; color: #001E40; font-size: 13px; font-weight: 700; padding: 8px 16px; border-radius: 6px; text-decoration: none; display: inline-flex; align-items: center; white-space: nowrap;">
+    <a href="<?= base_url('/settings/signature') ?>" style="background: #0C7D9E; color: #FFFFFF; font-size: 16px; font-weight: 600; line-height: 22px; padding: 10px 20px; border-radius: 4px; text-decoration: none; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05); transition: background 0.2s;" onmouseover="this.style.background='#096580'" onmouseout="this.style.background='#0C7D9E'">
         Atur Sekarang
+        <svg width="14" height="14" viewBox="0 0 14 14" fill="none" style="margin-left: 2px;">
+            <path d="M2.5 7H11.5M11.5 7L7.5 3M11.5 7L7.5 11" stroke="white" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
     </a>
 </div>
 <?php endif; ?>

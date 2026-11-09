@@ -21,7 +21,7 @@ class TemplateController extends Controller {
         $templateModel = new DocumentTemplate();
         $templates = $templateModel->getTemplatesForUser($academicUnitId, $search, $category);
 
-        $this->render('templates.index', [
+        $this->render('mahasiswa.templates.index', [
             'title'           => 'Template Dokumen',
             'templates'       => $templates,
             'currentSearch'   => $search,
@@ -38,7 +38,7 @@ class TemplateController extends Controller {
             $this->redirect('/templates');
         }
 
-        $this->render('templates.detail', [
+        $this->render('mahasiswa.templates.detail', [
             'title'    => $template['name'],
             'template' => $template,
         ], 'app');
@@ -75,9 +75,13 @@ class TemplateController extends Controller {
         }
 
         header('Content-Description: File Transfer');
-        header('Content-Type: application/octet-stream');
+        header('Content-Type: application/pdf');
         header('Content-Disposition: attachment; filename="' . basename($filePath) . '"');
+        header('Cache-Control: private, max-age=0, must-revalidate');
         header('Content-Length: ' . filesize($filePath));
+        if (ob_get_level()) {
+            ob_end_clean();
+        }
         readfile($filePath);
         exit;
     }

@@ -116,7 +116,7 @@ class VerificationController extends Controller {
             }
         }
 
-        $this->render('verification.index', [
+        $this->render('mahasiswa.verification.index', [
             'title'             => 'Verifikasi Dokumen',
             'breadcrumbs'       => [
                 ['label' => 'Verifikasi Dokumen']
@@ -191,7 +191,7 @@ class VerificationController extends Controller {
             $statusType = 'tampered';
         }
 
-        $this->render('verification.index', [
+        $this->render('mahasiswa.verification.index', [
             'title'             => 'Verifikasi Dokumen',
             'breadcrumbs'       => [
                 ['label' => 'Verifikasi Dokumen']

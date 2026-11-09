@@ -202,6 +202,8 @@ class SubmissionController extends Controller {
             return;
         }
 
+        \App\Helpers\AuditLog::log('document.submitted', "Mengajukan dokumen: '{$title}'", $documentId, $userId);
+
         // --- 7. Redirect ke halaman sukses ---
         $this->redirect("/submissions/{$documentId}/success");
     }

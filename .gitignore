@@ -11,4 +11,4 @@ Thumbs.db
 .agents/
 skills-lock.json
 
-
+public/uploads/signatures/*.png

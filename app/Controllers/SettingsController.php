@@ -30,7 +30,7 @@ class SettingsController extends Controller {
         $time = strtotime($updatedAt);
         $lastChangedDate = date('j', $time) . ' ' . ($months[(int)date('n', $time)] ?? date('F', $time)) . ' ' . date('Y', $time);
 
-        $this->render('settings.signature', [
+        $this->render('mahasiswa.settings.signature', [
             'title'           => 'Tanda Tangan Saya',
             'breadcrumbs'     => [
                 ['label' => 'Pengaturan', 'url' => '/settings/signature'],
@@ -157,6 +157,8 @@ class SettingsController extends Controller {
             Session::set('user', $sessionUser);
         }
 
+        \App\Helpers\AuditLog::log('settings.signature_updated', "Memperbarui spesimen tanda tangan digital", null, $userId);
+
         Flash::set('success', 'Spesimen tanda tangan digital berhasil disimpan!');
         $this->redirect('/settings/signature');
     }
@@ -225,7 +227,7 @@ class SettingsController extends Controller {
         $time = strtotime($updatedAt);
         $lastChangedDate = date('j', $time) . ' ' . ($months[(int)date('n', $time)] ?? date('F', $time)) . ' ' . date('Y', $time);
 
-        $this->render('settings.pin', [
+        $this->render('mahasiswa.settings.pin', [
             'title'           => 'Keamanan PIN',
             'breadcrumbs'     => [
                 ['label' => 'Pengaturan', 'url' => '/settings/signature'],
@@ -310,6 +312,8 @@ class SettingsController extends Controller {
         // Update data sesi
         $freshUser = $userModel->find($userId);
         Session::set('user', $freshUser);
+
+        \App\Helpers\AuditLog::log('settings.pin_updated', "Memperbarui kode PIN keamanan 6 digit", null, $userId);
 
         $actionText = $hasPin ? 'diperbarui' : 'dibuat';
         Flash::set('success', "PIN keamanan 6-digit Anda berhasil {$actionText}!");

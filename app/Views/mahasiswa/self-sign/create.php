@@ -1017,11 +1017,16 @@ async function processSelectedPdf(file) {
     // Also upload in background to PHP session if within PHP upload limit
     try {
         const fd = new FormData();
+        fd.append('_csrf_token', '<?= csrf_token() ?>');
         fd.append('document_file', file);
         fd.append('has_marker', wizardState.hasMarker ? '1' : '0');
         fetch('<?= base_url('/self-sign/upload') ?>', {
             method: 'POST',
-            headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' },
+            headers: { 
+                'X-Requested-With': 'XMLHttpRequest', 
+                'X-CSRF-TOKEN': '<?= csrf_token() ?>',
+                'Accept': 'application/json' 
+            },
             body: fd
         }).catch(() => {});
     } catch (e) {}
@@ -1274,12 +1279,20 @@ async function handleFinalSign() {
 
     btn.disabled = true;
     if (btnLbl) btnLbl.textContent = 'Memproses...';
+    if (typeof showLoading === 'function') {
+        showLoading('Membubuhkan tanda tangan digital & QR code verifikasi...');
+    }
 
     try {
         const res = await fetch('<?= base_url('/self-sign/sign') ?>', {
             method: 'POST',
-            headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+            headers: { 
+                'Content-Type': 'application/x-www-form-urlencoded',
+                'X-Requested-With': 'XMLHttpRequest',
+                'X-CSRF-TOKEN': '<?= csrf_token() ?>'
+            },
             body: new URLSearchParams({
+                _csrf_token: '<?= csrf_token() ?>',
                 pin: digits,
                 title: wizardState.fileName,
                 page: wizardState.selectedPageOpt,
@@ -1311,6 +1324,9 @@ async function handleFinalSign() {
         errEl.textContent = err.message;
         errEl.style.display = 'block';
     } finally {
+        if (typeof hideLoading === 'function') {
+            hideLoading();
+        }
         btn.disabled = false;
         if (btnLbl) btnLbl.textContent = 'Proses Tanda Tangan';
     }
