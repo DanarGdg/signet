@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 
-namespace App\Controllers;
+namespace App\Controllers\Mahasiswa;
 
 use Core\Controller;
 use Core\Request;
@@ -151,7 +151,7 @@ class SelfSignController extends Controller {
         }
 
         $step = (int) ($request->input('step', 1));
-        if ($step < 1 || $step > 4) {
+        if ($step < 1 || $step > 3) {
             $step = 1;
         }
 
@@ -160,8 +160,8 @@ class SelfSignController extends Controller {
             Session::remove('self_sign_draft');
         }
 
-        // Di Tahap 4 (Selesai), bersihkan draf kerja sesi agar kunjungan berikutnya segar
-        if ($step === 4) {
+        // Di Tahap 3 (Selesai), bersihkan draf kerja sesi agar kunjungan berikutnya segar
+        if ($step === 3) {
             Session::remove('self_sign_draft');
         }
 
@@ -169,19 +169,8 @@ class SelfSignController extends Controller {
             'file_name'  => 'Surat_Pernyataan_Kesanggupan_Magang.pdf',
             'file_size'  => '245 KB',
             'file_url'   => '/assets/docs/sample_template.pdf',
-            'page'       => 1,
-            'position'   => 'bottom_left',
-            'has_marker' => false,
             'uploaded'   => ($request->input('state') === 'configured'),
         ]);
-
-        // Query param override untuk test state penanda {{ttd_saya}} di Tahap 2
-        $markerParam = $request->input('marker');
-        if ($markerParam === 'found' || $markerParam === '1') {
-            $docDraft['has_marker'] = true;
-        } elseif ($markerParam === 'not_found' || $markerParam === '0') {
-            $docDraft['has_marker'] = false;
-        }
 
         $this->render('mahasiswa.self-sign.create', [
             'title'    => 'Tandatangani Dokumen',
@@ -407,7 +396,7 @@ class SelfSignController extends Controller {
             'tracking_number' => $trackingCode,
             'download_url'    => $finalDownloadUrl,
             'signed_at'       => date('d M Y, H.i') . ' WIB',
-            'redirect'        => base_url('/self-sign/create?step=4&code=' . urlencode($trackingCode)),
+            'redirect'        => base_url('/self-sign/create?step=3&code=' . urlencode($trackingCode)),
         ]);
     }
 }

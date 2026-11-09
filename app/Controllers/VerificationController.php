@@ -225,7 +225,7 @@ class VerificationController extends Controller {
             return 'valid_official';
         }
 
-        if (in_array($status, ['submitted', 'checking_staff', 'in_verification', 'waiting_signature'], true)) {
+        if (in_array($status, ['checking_staff', 'in_verification', 'waiting_signature'], true)) {
             return 'in_progress';
         }
 

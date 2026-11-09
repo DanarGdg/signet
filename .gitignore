@@ -1,14 +1,19 @@
 /vendor/
 /node_modules/
-public/storage/uploads/documents/signed_*
-public/storage/uploads/documents/*.pdf
+
+# Local Storage Bucket (Uploads & Generated Documents)
+storage/uploads/documents/*
+!storage/uploads/documents/.gitkeep
+public/storage/uploads/documents/*
+!public/storage/uploads/documents/.gitkeep
+
 storage/uploads/signatures/*.png
 public/storage/uploads/signatures/*.png
+public/uploads/signatures/*.png
 storage/documents/*.pdf
+
 .env
 .DS_Store
 Thumbs.db
 .agents/
 skills-lock.json
-
-public/uploads/signatures/*.png

@@ -420,10 +420,10 @@ $formState = $isDocTypeSelected ? 'with-type' : 'empty';
                         <!-- State Kosong: placeholder steps -->
                         <?php
                         $placeholderSteps = [
-                            ['label' => 'Diajukan',   'sub' => 'Anda',                             'done' => true],
-                            ['label' => 'Pemeriksa 1', 'sub' => 'Menunggu pemilihan jenis dokumen', 'done' => false],
-                            ['label' => 'Pemeriksa 2', 'sub' => 'Menunggu pemilihan jenis dokumen', 'done' => false],
-                            ['label' => 'Selesai',     'sub' => 'Dokumen dapat diunduh resmi',      'done' => false],
+                            ['label' => 'Diperiksa TU', 'sub' => 'Admin Prodi',                      'done' => true],
+                            ['label' => 'Verifikator',  'sub' => 'Menunggu pemilihan jenis dokumen', 'done' => false],
+                            ['label' => 'Penandatangan','sub' => 'Menunggu pemilihan jenis dokumen', 'done' => false],
+                            ['label' => 'Selesai',      'sub' => 'Dokumen dapat diunduh resmi',      'done' => false],
                         ];
                         foreach ($placeholderSteps as $i => $step):
                             $isLast = $i === count($placeholderSteps) - 1;

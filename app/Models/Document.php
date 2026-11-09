@@ -155,21 +155,20 @@ class Document extends Model {
                    signer.name AS target_signer_name,
                    CASE 
                        WHEN d.route_type = 'tanda_tangan_mandiri' THEN 1
-                       WHEN d.route_type = 'langsung_dosen' THEN 3
-                       ELSE 5
+                       WHEN d.route_type = 'langsung_dosen' THEN 2
+                       ELSE 4
                    END AS total_steps
             FROM {$this->table} d
             JOIN document_types dt ON d.document_type_id = dt.id
             LEFT JOIN users staff ON d.assigned_staff_id = staff.id
             LEFT JOIN users signer ON d.target_signer_id = signer.id
             WHERE d.submitted_by = :user_id
-              AND d.status IN ('submitted', 'checking_staff', 'in_verification', 'waiting_signature')
+              AND d.status IN ('checking_staff', 'in_verification', 'waiting_signature')
         ";
         $params = ['user_id' => $userId];
 
         if ($status !== 'all') {
             $statusMap = [
-                'submitted'          => 'submitted',
                 'checking_staff'     => 'checking_staff',
                 'in_verification'   => 'in_verification',
                 'waiting_signature' => 'waiting_signature',
@@ -181,8 +180,9 @@ class Document extends Model {
         }
 
         if (!empty($search)) {
-            $sql .= " AND (d.title LIKE :search OR d.submission_code LIKE :search)";
-            $params['search'] = "%{$search}%";
+            $sql .= " AND (d.title LIKE :search_title OR d.submission_code LIKE :search_code)";
+            $params['search_title'] = "%{$search}%";
+            $params['search_code']  = "%{$search}%";
         }
 
         if (!empty($typeId)) {
@@ -204,7 +204,7 @@ class Document extends Model {
             SELECT status, COUNT(*) as total
             FROM {$this->table}
             WHERE submitted_by = :user_id
-              AND status IN ('submitted', 'checking_staff', 'in_verification', 'waiting_signature')
+              AND status IN ('checking_staff', 'in_verification', 'waiting_signature')
             GROUP BY status
         ";
         $stmt = $this->db->prepare($sql);
@@ -213,7 +213,6 @@ class Document extends Model {
 
         $counts = [
             'all'               => 0,
-            'submitted'         => 0,
             'checking_staff'    => 0,
             'in_verification'   => 0,
             'waiting_signature' => 0,
@@ -263,8 +262,9 @@ class Document extends Model {
         }
 
         if (!empty($search)) {
-            $sql .= " AND (d.title LIKE :search OR d.submission_code LIKE :search)";
-            $params['search'] = "%{$search}%";
+            $sql .= " AND (d.title LIKE :search_title OR d.submission_code LIKE :search_code)";
+            $params['search_title'] = "%{$search}%";
+            $params['search_code']  = "%{$search}%";
         }
 
         $sql .= " ORDER BY d.updated_at DESC";
@@ -337,8 +337,10 @@ class Document extends Model {
         }
 
         if (!empty($search)) {
-            $sql .= " AND (d.title LIKE :search OR d.submission_code LIKE :search OR d.letter_number LIKE :search)";
-            $params['search'] = "%{$search}%";
+            $sql .= " AND (d.title LIKE :search_title OR d.submission_code LIKE :search_code OR d.letter_number LIKE :search_letter)";
+            $params['search_title']  = "%{$search}%";
+            $params['search_code']   = "%{$search}%";
+            $params['search_letter'] = "%{$search}%";
         }
 
         $sql .= " ORDER BY d.updated_at DESC";
@@ -369,8 +371,9 @@ class Document extends Model {
         }
 
         if (!empty($search)) {
-            $sql .= " AND (d.title LIKE :search OR d.submission_code LIKE :search)";
-            $params['search'] = "%{$search}%";
+            $sql .= " AND (d.title LIKE :search_title OR d.submission_code LIKE :search_code)";
+            $params['search_title'] = "%{$search}%";
+            $params['search_code']  = "%{$search}%";
         }
 
         $sql .= " ORDER BY d.created_at DESC";
@@ -400,13 +403,25 @@ class Document extends Model {
                        WHEN d.route_type = 'tanda_tangan_mandiri' THEN 1
                        WHEN d.route_type = 'langsung_dosen' THEN 3
                        ELSE 5
-                   END AS total_steps
+                   END AS total_steps,
+                   latest_ver.file_path,
+                   latest_ver.file_size,
+                   latest_ver.version_number
             FROM {$this->table} d
             JOIN document_types dt ON d.document_type_id = dt.id
             JOIN users u ON d.submitted_by = u.id
             LEFT JOIN academic_units au ON u.academic_unit_id = au.id
             LEFT JOIN users staff ON d.assigned_staff_id = staff.id
             LEFT JOIN users signer ON d.target_signer_id = signer.id
+            LEFT JOIN (
+                SELECT dv1.document_id, dv1.file_path, dv1.file_size, dv1.version_number
+                FROM document_versions dv1
+                JOIN (
+                    SELECT document_id, MAX(version_number) AS max_v
+                    FROM document_versions
+                    GROUP BY document_id
+                ) dv2 ON dv1.document_id = dv2.document_id AND dv1.version_number = dv2.max_v
+            ) latest_ver ON d.id = latest_ver.document_id
             WHERE d.id = :id AND d.submitted_by = :user_id
             LIMIT 1
         ";
@@ -459,4 +474,145 @@ class Document extends Model {
             return false;
         }
     }
+
+    /**
+     * Mengambil antrean dokumen untuk Staff TU berdasarkan unit akademik & tab status
+     */
+    public function getStaffQueue(int $academicUnitId, string $unitType = 'prodi', string $tab = 'needs_review', ?string $search = null, ?int $typeId = null): array {
+        $sql = "
+            SELECT d.*, 
+                   d.submission_code AS tracking_number,
+                   u.name AS student_name, 
+                   u.nim_nip AS student_nim, 
+                   au.name AS student_prodi,
+                   dt.name AS document_type_name,
+                   signer.name AS target_signer_name
+            FROM {$this->table} d
+            JOIN users u ON d.submitted_by = u.id
+            JOIN academic_units au ON u.academic_unit_id = au.id
+            JOIN document_types dt ON d.document_type_id = dt.id
+            LEFT JOIN users signer ON d.target_signer_id = signer.id
+            WHERE 1=1
+        ";
+        $params = [];
+
+        // Filter unit akademik
+        if ($unitType === 'prodi') {
+            $sql .= " AND u.academic_unit_id = :unit_id";
+            $params['unit_id'] = $academicUnitId;
+        } else {
+            // Jurusan: unit itu sendiri atau prodi anaknya
+            $sql .= " AND (au.id = :unit_id1 OR au.parent_id = :unit_id2)";
+            $params['unit_id1'] = $academicUnitId;
+            $params['unit_id2'] = $academicUnitId;
+        }
+
+        // Filter per Tab Status
+        if ($tab === 'needs_review') {
+            $sql .= " AND d.status = 'checking_staff'";
+        } elseif ($tab === 'in_progress') {
+            $sql .= " AND d.status IN ('in_verification', 'waiting_signature')";
+        } elseif ($tab === 'completed') {
+            $sql .= " AND d.status = 'signed'";
+        } elseif ($tab === 'rejected') {
+            $sql .= " AND d.status IN ('rejected', 'revision_needed')";
+        }
+
+        if (!empty($search)) {
+            $sql .= " AND (d.title LIKE :s1 OR d.submission_code LIKE :s2 OR u.name LIKE :s3 OR u.nim_nip LIKE :s4)";
+            $params['s1'] = "%{$search}%";
+            $params['s2'] = "%{$search}%";
+            $params['s3'] = "%{$search}%";
+            $params['s4'] = "%{$search}%";
+        }
+
+        if (!empty($typeId)) {
+            $sql .= " AND d.document_type_id = :type_id";
+            $params['type_id'] = $typeId;
+        }
+
+        $sql .= " ORDER BY d.created_at DESC";
+        $stmt = $this->db->prepare($sql);
+        $stmt->execute($params);
+        return $stmt->fetchAll();
+    }
+
+    /**
+     * Menghitung counter antrean dokumen Staff TU untuk 4 tab dan stat cards
+     */
+    public function getStaffQueueCounts(int $academicUnitId, string $unitType = 'prodi'): array {
+        $sql = "
+            SELECT d.status, COUNT(*) as total
+            FROM {$this->table} d
+            JOIN users u ON d.submitted_by = u.id
+            JOIN academic_units au ON u.academic_unit_id = au.id
+            WHERE 1=1
+        ";
+        $params = [];
+
+        if ($unitType === 'prodi') {
+            $sql .= " AND u.academic_unit_id = :unit_id";
+            $params['unit_id'] = $academicUnitId;
+        } else {
+            $sql .= " AND (au.id = :unit_id1 OR au.parent_id = :unit_id2)";
+            $params['unit_id1'] = $academicUnitId;
+            $params['unit_id2'] = $academicUnitId;
+        }
+
+        $sql .= " GROUP BY d.status";
+        $stmt = $this->db->prepare($sql);
+        $stmt->execute($params);
+        $rows = $stmt->fetchAll();
+
+        $counts = [
+            'needs_review'      => 0,
+            'in_progress'       => 0,
+            'completed'         => 0,
+            'rejected'          => 0,
+            'waiting_signature' => 0,
+            'completed_today'   => 0,
+        ];
+
+        foreach ($rows as $row) {
+            $st = $row['status'];
+            $cnt = (int) $row['total'];
+
+            if ($st === 'checking_staff') {
+                $counts['needs_review'] += $cnt;
+            } elseif (in_array($st, ['in_verification', 'waiting_signature'])) {
+                $counts['in_progress'] += $cnt;
+                if ($st === 'waiting_signature') {
+                    $counts['waiting_signature'] += $cnt;
+                }
+            } elseif ($st === 'signed') {
+                $counts['completed'] += $cnt;
+            } elseif (in_array($st, ['rejected', 'revision_needed'])) {
+                $counts['rejected'] += $cnt;
+            }
+        }
+
+        // Hitung selesai hari ini
+        $sqlToday = "
+            SELECT COUNT(*) FROM {$this->table} d
+            JOIN users u ON d.submitted_by = u.id
+            JOIN academic_units au ON u.academic_unit_id = au.id
+            WHERE d.status = 'signed' AND DATE(d.updated_at) = CURDATE()
+        ";
+        $paramsToday = [];
+        if ($unitType === 'prodi') {
+            $sqlToday .= " AND u.academic_unit_id = :unit_id";
+            $paramsToday['unit_id'] = $academicUnitId;
+        } else {
+            $sqlToday .= " AND (au.id = :unit_id1 OR au.parent_id = :unit_id2)";
+            $paramsToday['unit_id1'] = $academicUnitId;
+            $paramsToday['unit_id2'] = $academicUnitId;
+        }
+        $stmtToday = $this->db->prepare($sqlToday);
+        $stmtToday->execute($paramsToday);
+        $counts['completed_today'] = (int) $stmtToday->fetchColumn();
+
+        return $counts;
+    }
 }
+
+

@@ -36,4 +36,20 @@ class DocumentVersion extends Model {
         $res = $stmt->fetch();
         return $res ?: null;
     }
+
+    /**
+     * Mengambil versi berkas spesifik berdasarkan ID dokumen dan nomor versi.
+     */
+    public function getByDocumentIdAndVersion(int $documentId, int $versionNumber): ?array {
+        $stmt = $this->db->prepare("
+            SELECT dv.*, u.name as uploader_name, u.role as uploader_role
+            FROM {$this->table} dv
+            LEFT JOIN users u ON dv.uploaded_by = u.id
+            WHERE dv.document_id = :doc_id AND dv.version_number = :ver_num
+            LIMIT 1
+        ");
+        $stmt->execute(['doc_id' => $documentId, 'ver_num' => $versionNumber]);
+        $res = $stmt->fetch();
+        return $res ?: null;
+    }
 }

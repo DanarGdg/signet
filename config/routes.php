@@ -5,12 +5,12 @@ declare(strict_types=1);
 
 use App\Controllers\AuthController;
 use App\Controllers\DashboardController;
-use App\Controllers\TemplateController;
 use App\Controllers\SettingsController;
 use App\Controllers\VerificationController;
 use App\Controllers\Mahasiswa\MyDocumentController;
 use App\Controllers\Mahasiswa\SubmissionController;
-use App\Controllers\SelfSignController;
+use App\Controllers\Mahasiswa\TemplateController;
+use App\Controllers\Mahasiswa\SelfSignController;
 
 // === Halaman Publik & Auth ===
 $router->get('/', [AuthController::class, 'loginForm']);
@@ -63,4 +63,35 @@ $router->post('/settings/pin/save', [SettingsController::class, 'savePin'], ['au
 // === API Notifikasi Topbar (Phase C) ===
 $router->get('/api/notifications', [\App\Controllers\NotificationController::class, 'index'], ['auth']);
 $router->post('/api/notifications/read-all', [\App\Controllers\NotificationController::class, 'markAllRead'], ['auth', 'csrf']);
+
+// === Modul Staff TU (Rute Terdaftar untuk 4 Developer) ===
+$router->get('/staff/queue', [\App\Controllers\Staff\DocumentQueueController::class, 'index'], ['auth', 'role:staff_tu']);
+$router->get('/staff/queue/needs-review', [\App\Controllers\Staff\DocumentQueueController::class, 'needsReview'], ['auth', 'role:staff_tu']);
+$router->get('/staff/queue/in-progress', [\App\Controllers\Staff\DocumentQueueController::class, 'inProgress'], ['auth', 'role:staff_tu']);
+$router->get('/staff/queue/completed', [\App\Controllers\Staff\DocumentQueueController::class, 'completed'], ['auth', 'role:staff_tu']);
+$router->get('/staff/queue/rejected', [\App\Controllers\Staff\DocumentQueueController::class, 'rejected'], ['auth', 'role:staff_tu']);
+$router->get('/staff/dashboard', [\App\Controllers\Staff\DocumentQueueController::class, 'index'], ['auth', 'role:staff_tu']);
+
+$router->post('/staff/documents/{id}/forward', [\App\Controllers\Staff\DocumentActionController::class, 'forward'], ['auth', 'role:staff_tu', 'csrf']);
+$router->post('/staff/documents/{id}/reject', [\App\Controllers\Staff\DocumentActionController::class, 'reject'], ['auth', 'role:staff_tu', 'csrf']);
+$router->post('/staff/documents/{id}/change-route', [\App\Controllers\Staff\DocumentActionController::class, 'changeRoute'], ['auth', 'role:staff_tu', 'csrf']);
+$router->get('/staff/batch', [\App\Controllers\Staff\BatchSubmissionController::class, 'index'], ['auth', 'role:staff_tu']);
+$router->post('/staff/batch/upload', [\App\Controllers\Staff\BatchSubmissionController::class, 'upload'], ['auth', 'role:staff_tu', 'csrf']);
+$router->get('/staff/batch/result', [\App\Controllers\Staff\BatchSubmissionController::class, 'result'], ['auth', 'role:staff_tu']);
+
+$router->get('/staff/document-types', [\App\Controllers\Staff\DocumentTypeController::class, 'index'], ['auth', 'role:staff_tu']);
+$router->get('/staff/document-types/create', [\App\Controllers\Staff\DocumentTypeController::class, 'create'], ['auth', 'role:staff_tu']);
+$router->post('/staff/document-types/store', [\App\Controllers\Staff\DocumentTypeController::class, 'store'], ['auth', 'role:staff_tu', 'csrf']);
+$router->get('/staff/document-types/{id}/edit', [\App\Controllers\Staff\DocumentTypeController::class, 'edit'], ['auth', 'role:staff_tu']);
+$router->post('/staff/document-types/{id}/update', [\App\Controllers\Staff\DocumentTypeController::class, 'update'], ['auth', 'role:staff_tu', 'csrf']);
+$router->get('/staff/templates', [\App\Controllers\Staff\TemplateController::class, 'index'], ['auth', 'role:staff_tu']);
+$router->post('/staff/templates/upload', [\App\Controllers\Staff\TemplateController::class, 'upload'], ['auth', 'role:staff_tu', 'csrf']);
+$router->get('/staff/templates/{id}/versions', [\App\Controllers\Staff\TemplateController::class, 'versions'], ['auth', 'role:staff_tu']);
+
+$router->get('/staff/archive', [\App\Controllers\Staff\ArchiveController::class, 'index'], ['auth', 'role:staff_tu']);
+$router->get('/staff/archive/{id}/drawer', [\App\Controllers\Staff\ArchiveController::class, 'drawer'], ['auth', 'role:staff_tu']);
+$router->get('/staff/lecturer-requests', [\App\Controllers\Staff\LecturerRequestController::class, 'index'], ['auth', 'role:staff_tu']);
+$router->get('/staff/lecturer-requests/{id}', [\App\Controllers\Staff\LecturerRequestController::class, 'detail'], ['auth', 'role:staff_tu']);
+$router->post('/staff/lecturer-requests/{id}/send', [\App\Controllers\Staff\LecturerRequestController::class, 'send'], ['auth', 'role:staff_tu', 'csrf']);
+$router->get('/staff/logs', [\App\Controllers\Staff\ActivityLogController::class, 'index'], ['auth', 'role:staff_tu']);
 

@@ -129,9 +129,10 @@ function formatTanggalIndo($date) {
                         <td style="padding: 18px 24px; color: #475569; font-size: 16px; white-space: nowrap; min-width: 120px;">Langkah <?= (int)($doc['current_step'] ?? 1) ?> dari 4</td>
                         <td style="padding: 18px 24px; min-width: 120px;">
                             <?php 
-                                $status = $doc['status'] ?? 'submitted';
+                                $status = $doc['status'] ?? 'checking_staff';
                                 $badgeStyle = match($status) {
                                     'checking_staff'   => 'background: #E0F2FE; color: #0369A1;',
+                                    'in_verification'  => 'background: #FEF3C7; color: #B45309;',
                                     'waiting_signature'=> 'background: #FEF3C7; color: #B45309;',
                                     'revision_needed'  => 'background: #FEE2E2; color: #B91C1C;',
                                     'signed'           => 'background: #DCFCE7; color: #15803D;',
@@ -139,10 +140,11 @@ function formatTanggalIndo($date) {
                                 };
                                 $statusLabel = match($status) {
                                     'checking_staff'   => 'Diperiksa TU',
+                                    'in_verification'  => 'Menunggu Verifikasi',
                                     'waiting_signature'=> 'Menunggu TTD',
                                     'revision_needed'  => 'Perlu Revisi',
                                     'signed'           => 'Selesai',
-                                    default            => 'Diajukan',
+                                    default            => 'Diperiksa TU',
                                 };
                             ?>
                             <span style="display: inline-block; padding: 6px 12px; border-radius: 4px; font-size: 14px; font-weight: 600; <?= $badgeStyle ?>">

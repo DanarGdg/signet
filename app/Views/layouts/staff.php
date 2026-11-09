@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="csrf-token" content="<?= e(csrf_token()) ?>">
+    <title><?= e($title ?? 'Staff TU') ?> — SIGNET</title>
+    <link rel="stylesheet" href="<?= asset('css/style.css') ?>">
+    <link rel="stylesheet" href="<?= asset('css/sidebar.css') ?>">
+    <link rel="stylesheet" href="<?= asset('css/components.css') ?>">
+    <link rel="stylesheet" href="<?= asset('css/staff.css') ?>">
+    <link rel="stylesheet" href="<?= asset('css/responsive.css') ?>">
+</head>
+<body class="app-layout">
+    <!-- Mobile Sidebar Backdrop Overlay -->
+    <div id="sidebarBackdrop" class="sidebar-backdrop" onclick="closeMobileSidebar()"></div>
+
+    <!-- Staff TU Sidebar -->
+    <?php include BASE_PATH . '/app/Views/components/sidebar-staff.php'; ?>
+
+    <!-- Main Wrapper -->
+    <div class="main-wrapper">
+        <!-- Topbar -->
+        <?php include BASE_PATH . '/app/Views/components/topbar.php'; ?>
+
+        <!-- Content Area -->
+        <main class="content-area">
+            <?php include BASE_PATH . '/app/Views/components/alert.php'; ?>
+            <?= $content ?? '' ?>
+        </main>
+    </div>
+
+    <script src="<?= asset('js/app.js') ?>"></script>
+    <script src="<?= asset('js/modal.js') ?>"></script>
+</body>
+</html>

@@ -17,7 +17,7 @@ $defaultSteps = [
 ];
 
 $activeStep = (int) ($currentStep ?? 1);
-$currentStatus = (string) ($status ?? 'submitted');
+$currentStatus = (string) ($status ?? 'checking_staff');
 ?>
 <div class="stepper-timeline-container" style="display: flex; flex-direction: column; gap: 20px; padding: 8px 0;">
     <?php foreach ($defaultSteps as $stepNumber => $stepInfo): ?>

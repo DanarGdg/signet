@@ -111,7 +111,7 @@ CREATE TABLE documents (
     target_signer_id INT NULL,
     route_type ENUM('pejabat','langsung_dosen','tanda_tangan_mandiri') NOT NULL,
     status ENUM(
-        'draft','submitted','checking_staff','in_verification',
+        'draft','checking_staff','in_verification',
         'waiting_signature','signed','rejected','revision_needed'
     ) NOT NULL DEFAULT 'draft',
     current_step INT DEFAULT 0,

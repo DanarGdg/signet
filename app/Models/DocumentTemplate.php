@@ -31,8 +31,9 @@ class DocumentTemplate extends Model {
         $params = ['unit_id' => $academicUnitId];
 
         if (!empty($search)) {
-            $sql .= " AND (dt.name LIKE :search OR dt.description LIKE :search)";
-            $params['search'] = "%{$search}%";
+            $sql .= " AND (dt.name LIKE :search_name OR dt.description LIKE :search_desc)";
+            $params['search_name'] = "%{$search}%";
+            $params['search_desc'] = "%{$search}%";
         }
 
         if (!empty($category) && $category !== 'semua') {

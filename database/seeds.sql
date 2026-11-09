@@ -50,7 +50,7 @@ INSERT INTO documents (id, submission_code, document_type_id, title, submitted_b
 -- Dalam Proses
 (1, 'PGJ-2026-0142', 2, 'Surat Pengantar Magang', 1, 2, 3, 'pejabat', 'checking_staff', 2, NULL, NULL, '2026-10-20 09:30:00', '2026-10-20 09:30:00'),
 (2, 'PGJ-2026-0153', 1, 'Surat Keterangan Mahasiswa Aktif', 1, 2, 4, 'pejabat', 'waiting_signature', 3, NULL, NULL, '2026-10-22 14:15:00', '2026-10-22 14:15:00'),
-(6, 'PGJ-2026-0232', 2, 'Surat Rekomendasi Lomba', 1, 2, 3, 'pejabat', 'submitted', 1, NULL, NULL, '2026-10-27 16:45:00', '2026-10-27 16:45:00'),
+(6, 'PGJ-2026-0232', 2, 'Surat Rekomendasi Lomba', 1, 2, 3, 'pejabat', 'checking_staff', 1, NULL, NULL, '2026-10-27 16:45:00', '2026-10-27 16:45:00'),
 (7, 'PGJ-2026-0188', 3, 'Surat Persetujuan MBKM', 1, 2, 3, 'pejabat', 'in_verification', 3, NULL, NULL, '2026-10-21 11:00:00', '2026-10-21 11:00:00'),
 
 -- Perlu Revisi (Figma #24:2291)

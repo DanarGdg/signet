@@ -52,7 +52,6 @@
         <?php
             $tabs = [
                 'all'               => ['label' => 'Semua', 'count' => $counts['all'] ?? 0],
-                'submitted'         => ['label' => 'Diajukan', 'count' => $counts['submitted'] ?? 0],
                 'checking_staff'    => ['label' => 'Diperiksa TU', 'count' => $counts['checking_staff'] ?? 0],
                 'in_verification'   => ['label' => 'Menunggu Verifikasi', 'count' => $counts['in_verification'] ?? 0],
                 'waiting_signature' => ['label' => 'Menunggu TTD', 'count' => $counts['waiting_signature'] ?? 0],
@@ -133,7 +132,6 @@
                             <td style="padding: 16px; text-align: center;">
                                 <?php
                                     $statusBadge = match($doc['status']) {
-                                        'submitted'         => ['label' => 'Diajukan', 'bg' => '#F1F5F9', 'color' => '#475569'],
                                         'checking_staff'    => ['label' => 'Diperiksa TU', 'bg' => '#DCEFF5', 'color' => '#064559'],
                                         'in_verification'   => ['label' => 'Menunggu Verifikasi', 'bg' => '#FEF3C7', 'color' => '#B45309'],
                                         'waiting_signature' => ['label' => 'Menunggu TTD', 'bg' => '#FEF3C7', 'color' => '#B45309'],

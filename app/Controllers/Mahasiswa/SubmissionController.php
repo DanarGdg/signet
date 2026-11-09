@@ -53,7 +53,6 @@ class SubmissionController extends Controller {
                 'academic_unit_name' => 'Teknik Informatika',
             ];
             $routeSteps = [
-                ['label' => 'Diajukan',     'sub' => 'Anda',                       'type' => 'done',    'badge' => null],
                 ['label' => 'Dosen Tujuan', 'sub' => 'Menunggu pemilihan dosen',   'type' => 'current', 'badge' => 'Tanda Tangan'],
                 ['label' => 'Selesai',      'sub' => 'Dokumen dapat diunduh',      'type' => 'end',     'badge' => null],
             ];
@@ -150,7 +149,7 @@ class SubmissionController extends Controller {
         $unitId          = (int) ($user['academic_unit_id'] ?? 1);
         $assignedStaff   = null;
         $assignedStaffId = null;
-        $status          = 'submitted';
+        $status          = 'checking_staff';
         $currentStep     = 1;
 
         if ($isLainnya) {
@@ -161,18 +160,18 @@ class SubmissionController extends Controller {
         }
 
         if ($routeType === 'pejabat') {
-            // Jalur pejabat: dikirim ke Staff TU unit mahasiswa
+            // Jalur pejabat: langsung dikirim dan diperiksa Staff TU unit mahasiswa
             $assignedStaff   = $this->docTypeModel->getStaffByUnit($unitId);
             $assignedStaffId = $assignedStaff ? (int)$assignedStaff['id'] : null;
-            $status          = 'submitted';
+            $status          = 'checking_staff';
             $currentStep     = 1;
         } elseif ($routeType === 'langsung_dosen') {
-            // Jalur langsung ke dosen
+            // Jalur langsung ke dosen: langsung menunggu tanda tangan dosen
             if (!$targetSignerId) {
                 $signersInUnit  = $this->docTypeModel->getAllSigners();
                 $targetSignerId = !empty($signersInUnit) ? (int)$signersInUnit[0]['id'] : null;
             }
-            $status      = 'submitted';
+            $status      = 'waiting_signature';
             $currentStep = 1;
         } elseif ($routeType === 'tanda_tangan_mandiri') {
             $status      = 'signed';
@@ -242,20 +241,18 @@ class SubmissionController extends Controller {
 
         return match($category) {
             'pejabat' => [
-                ['label' => 'Diajukan',     'sub' => 'Anda',              'type' => 'done',    'badge' => null],
                 ['label' => 'Diperiksa TU', 'sub' => 'Admin Prodi',       'type' => 'current', 'badge' => 'Periksa'],
-                ['label' => 'Kaprodi',      'sub' => $docType['academic_unit_name'] ?? '', 'type' => 'pending', 'badge' => 'Tanda Tangan'],
+                ['label' => 'Kaprodi',      'sub' => $docType['academic_unit_name'] ?? '', 'type' => 'pending', 'badge' => 'Verifikasi'],
                 ['label' => 'Kajur',        'sub' => 'Jurusan TIK',       'type' => 'pending', 'badge' => 'Tanda Tangan'],
                 ['label' => 'Selesai',      'sub' => 'Dokumen dapat diunduh', 'type' => 'end', 'badge' => null],
             ],
             'langsung_dosen' => [
-                ['label' => 'Diajukan',     'sub' => 'Anda',              'type' => 'done',    'badge' => null],
                 ['label' => 'Dosen Tujuan', 'sub' => '—',                 'type' => 'current', 'badge' => 'Tanda Tangan'],
                 ['label' => 'Selesai',      'sub' => 'Dokumen dapat diunduh', 'type' => 'end', 'badge' => null],
             ],
             default => [
-                ['label' => 'Diajukan', 'sub' => 'Anda', 'type' => 'done', 'badge' => null],
-                ['label' => 'Selesai',  'sub' => 'Dokumen dapat diunduh', 'type' => 'end', 'badge' => null],
+                ['label' => 'Diperiksa TU', 'sub' => 'Admin Prodi',       'type' => 'current', 'badge' => 'Periksa'],
+                ['label' => 'Selesai',      'sub' => 'Dokumen dapat diunduh', 'type' => 'end', 'badge' => null],
             ],
         };
     }

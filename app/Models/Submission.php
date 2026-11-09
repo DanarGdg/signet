@@ -46,7 +46,7 @@ class Submission extends Model {
                 'assigned_staff_id' => $data['assigned_staff_id'] ?? null,
                 'target_signer_id'  => $data['target_signer_id'] ?? null,
                 'route_type'        => $data['route_type'],
-                'status'            => $data['status'] ?? 'submitted',
+                'status'            => $data['status'] ?? 'checking_staff',
                 'current_step'      => $data['current_step'] ?? 1,
                 'notes'             => $data['notes'] ?? null,
             ]);

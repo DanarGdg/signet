@@ -127,7 +127,51 @@ class MyDocumentController extends Controller {
         }
 
         $versions = $this->versionModel->getByDocumentId((int) $id);
-        $pdfUrl = base_url('/my-documents/' . $document['id'] . '/download?inline=1');
+
+        // Identifikasi versi mahasiswa dan versi admin / staf TU
+        $adminVersion = null;
+        $studentVersion = null;
+        foreach ($versions as $v) {
+            $isStaffOrAdmin = in_array($v['uploader_role'] ?? '', ['staff_tu', 'admin', 'verifikator', 'penandatangan'], true);
+            $isDiffUser = (int)($v['uploaded_by'] ?? 0) !== (int)($document['submitted_by'] ?? 0);
+
+            if ($isStaffOrAdmin || $isDiffUser) {
+                if ($adminVersion === null || $v['version_number'] > $adminVersion['version_number']) {
+                    $adminVersion = $v;
+                }
+            } else {
+                if ($studentVersion === null || $v['version_number'] > $studentVersion['version_number']) {
+                    $studentVersion = $v;
+                }
+            }
+        }
+
+        $hasAdminRevision = ($adminVersion !== null);
+
+        // Tentukan versi aktif yang sedang dilihat
+        $selectedVerNum = $request->input('v') ? (int) $request->input('v') : null;
+        $activeVersion = null;
+        if ($selectedVerNum !== null) {
+            foreach ($versions as $v) {
+                if ((int)$v['version_number'] === $selectedVerNum) {
+                    $activeVersion = $v;
+                    break;
+                }
+            }
+        }
+
+        if (!$activeVersion) {
+            $activeVersion = !empty($versions) ? $versions[0] : null;
+        }
+
+        // Sinkronisasi data file_path dan file_size dari versi aktif jika belum ada di $document
+        if ($activeVersion) {
+            $document['file_path'] = $activeVersion['file_path'];
+            $document['file_size'] = $activeVersion['file_size'];
+            $document['version_number'] = $activeVersion['version_number'];
+        }
+
+        $pdfUrl = base_url('/my-documents/' . $document['id'] . '/download?inline=1' . ($activeVersion ? '&version=' . $activeVersion['version_number'] : ''));
 
         $breadcrumbs = ['Dokumen Saya' => base_url('/my-documents/in-progress')];
         if ($document['status'] === 'revision_needed') {
@@ -140,11 +184,15 @@ class MyDocumentController extends Controller {
         $breadcrumbs[$document['title']] = null;
 
         $this->render('mahasiswa.my-documents.detail', [
-            'title'       => $document['title'],
-            'doc'         => $document,
-            'versions'    => $versions,
-            'pdfUrl'      => $pdfUrl,
-            'breadcrumbs' => $breadcrumbs,
+            'title'            => $document['title'],
+            'doc'              => $document,
+            'versions'         => $versions,
+            'activeVersion'    => $activeVersion,
+            'adminVersion'     => $adminVersion,
+            'studentVersion'   => $studentVersion,
+            'hasAdminRevision' => $hasAdminRevision,
+            'pdfUrl'           => $pdfUrl,
+            'breadcrumbs'      => $breadcrumbs,
         ], 'app');
     }
 
@@ -161,12 +209,20 @@ class MyDocumentController extends Controller {
             return;
         }
 
-        // Ambil versi dokumen terbaru dari database
-        $latestVersion = $this->versionModel->getLatestByDocumentId((int) $id);
+        // Ambil versi tertentu jika diminta, atau versi terbaru
+        $versionParam = $request->input('version');
+        $targetVersion = null;
+        if (!empty($versionParam) && is_numeric($versionParam)) {
+            $targetVersion = $this->versionModel->getByDocumentIdAndVersion((int)$id, (int)$versionParam);
+        }
+        if (!$targetVersion) {
+            $targetVersion = $this->versionModel->getLatestByDocumentId((int) $id);
+        }
+
         $targetFilePath = null;
 
-        if ($latestVersion && !empty($latestVersion['file_path'])) {
-            $relPath = ltrim($latestVersion['file_path'], '/\\');
+        if ($targetVersion && !empty($targetVersion['file_path'])) {
+            $relPath = ltrim($targetVersion['file_path'], '/\\');
             $candidate1 = BASE_PATH . '/' . $relPath;
             $candidate2 = BASE_PATH . '/public/' . $relPath;
 
