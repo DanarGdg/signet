@@ -77,4 +77,11 @@ class Request {
         $body = $this->getBody();
         return $body[$key] ?? $default;
     }
+
+    public function query(?string $key = null, mixed $default = null): mixed {
+        if ($key === null) {
+            return $_GET;
+        }
+        return $_GET[$key] ?? $default;
+    }
 }
