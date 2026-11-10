@@ -77,4 +77,8 @@ class Request {
         $body = $this->getBody();
         return $body[$key] ?? $default;
     }
+
+    public function get(string $key, mixed $default = null): mixed {
+        return $this->input($key, $default);
+    }
 }
