@@ -379,8 +379,8 @@ a:hover {
     flex-shrink: 0;
 }
 .figma-stepper-circle {
-    width: 26px;
-    height: 26px;
+    width: 32px;
+    height: 32px;
     border-radius: 50%;
     background: #0C7D9E;
     color: #FFFFFF;
@@ -408,11 +408,25 @@ a:hover {
     align-items: center;
     gap: 6px;
     background: #E6F4F8;
-    color: #0C7D9E;
-    font-size: 11px;
+    color: #064559;
+    font-size: 12px;
     font-weight: 600;
     padding: 4px 10px;
     border-radius: 4px;
+}
+.figma-stepper-badge-sign {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    background: #FFEDD5 !important;
+    color: #9A3412 !important;
+    font-size: 12px !important;
+    font-weight: 600;
+    padding: 4px 10px;
+    border-radius: 4px;
+}
+.figma-stepper-badge-sign img {
+    filter: invert(27%) sepia(85%) saturate(1478%) hue-rotate(357deg) brightness(94%) contrast(92%);
 }
 
 @media (max-width: 900px) {
