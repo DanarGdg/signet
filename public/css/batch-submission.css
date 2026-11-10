@@ -1,0 +1,1072 @@
+/* ===================================================
+   SIGNET — Pengajuan Massal (Batch Submission)
+   Figma Mapped Design System (Frames #289:10643 & #293:13600)
+   Colors: Primary #0C7D9E, Secondary #5B6B82, Dark #0B1F3A, Accent #FFCC00
+   Font Family: DM Sans, Roboto Mono, Plus Jakarta Sans
+   =================================================== */
+
+.batch-submission-container {
+    width: 100%;
+    max-width: 1200px;
+    margin: 0 auto;
+    font-family: 'DM Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+    color: #0B1F3A;
+}
+
+/* Page Header */
+.batch-page-header {
+    margin-bottom: 20px;
+}
+
+.batch-page-title {
+    font-size: 28px;
+    font-weight: 600;
+    color: #0B1F3A;
+    margin: 0 0 6px 0;
+    line-height: 1.2;
+}
+
+.batch-page-subtitle {
+    font-size: 14px;
+    color: #5B6B82;
+    margin: 0;
+    line-height: 20px;
+}
+
+/* Notice Banner */
+.batch-notice-banner {
+    min-height: 52px;
+    padding: 12px 16px;
+    background: #E6F4F8;
+    border-radius: 4px;
+    border-left: 3px solid #0C7D9E;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 24px;
+}
+
+.batch-notice-icon {
+    width: 20px;
+    height: 20px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    color: #0C7D9E;
+}
+
+.batch-notice-text {
+    flex: 1;
+    color: #00637E;
+    font-size: 14px;
+    line-height: 20px;
+}
+
+/* Main 2-Column Grid */
+.batch-main-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 380px;
+    gap: 24px;
+    align-items: start;
+}
+
+@media (max-width: 1024px) {
+    .batch-main-grid {
+        grid-template-columns: 1fr;
+    }
+}
+
+/* Card Container */
+.batch-card {
+    background: #FFFFFF;
+    border: 1px solid #DDE3EC;
+    border-radius: 4px;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+}
+
+.batch-step-card {
+    padding: 20px;
+    margin-bottom: 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
+
+.batch-card-header {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.batch-header-space {
+    justify-content: space-between;
+    align-items: center;
+}
+
+.batch-step-badge {
+    width: 32px;
+    height: 32px;
+    background: #0C7D9E;
+    border-radius: 4px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #FFFFFF;
+    font-size: 14px;
+    font-weight: 700;
+    flex-shrink: 0;
+}
+
+.batch-card-title {
+    font-size: 18px;
+    font-weight: 600;
+    color: #0B1F3A;
+    margin: 0;
+}
+
+.batch-card-subtitle {
+    font-size: 12px;
+    color: #5B6B82;
+    margin: 2px 0 0 0;
+}
+
+.batch-file-count-summary {
+    font-size: 12px;
+    color: #5B6B82;
+    margin-top: 2px;
+}
+
+.btn-clear-all {
+    background: none;
+    border: none;
+    color: #0C7D9E;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    padding: 4px 8px;
+    transition: opacity 0.2s;
+}
+
+.btn-clear-all:hover {
+    text-decoration: underline;
+    color: #DC2626;
+}
+
+/* Dropdown & Presets in Step 1 */
+.batch-doctype-selector-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+}
+
+.batch-select-wrapper {
+    position: relative;
+    width: 280px;
+}
+
+.batch-select {
+    width: 100%;
+    height: 42px;
+    padding: 0 36px 0 14px;
+    background: #FFFFFF;
+    border: 1px solid #DDE3EC;
+    border-radius: 4px;
+    font-size: 14px;
+    color: #0B1F3A;
+    font-family: inherit;
+    appearance: none;
+    cursor: pointer;
+    outline: none;
+    transition: border-color 0.2s;
+}
+
+.batch-select:focus {
+    border-color: #0C7D9E;
+}
+
+.batch-select-chevron {
+    position: absolute;
+    right: 12px;
+    top: 50%;
+    transform: translateY(-50%);
+    pointer-events: none;
+    display: flex;
+    align-items: center;
+}
+
+
+/* Step 1 Workflow Items */
+.batch-workflow-steps {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.batch-step-item {
+    padding: 14px;
+    border-radius: 4px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    background: #FFFFFF;
+    border: 1px solid #E2E8F0;
+    transition: all 0.2s;
+}
+
+.batch-step-item.highlighted {
+    outline: 2px solid #FFCC00;
+    outline-offset: -2px;
+}
+
+.batch-step-item.batch-step-auto {
+    background: #F8FAFC;
+    border-color: #E2E8F0;
+}
+
+.batch-step-left {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex: 1;
+}
+
+.batch-grip-icon {
+    width: 16px;
+    height: 16px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    gap: 2px;
+    cursor: grab;
+    opacity: 0.6;
+}
+
+.batch-step-num {
+    width: 28px;
+    height: 28px;
+    background: #0C7D9E;
+    border-radius: 9999px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #FFFFFF;
+    font-size: 13px;
+    font-weight: 700;
+    flex-shrink: 0;
+}
+
+.batch-step-info {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    flex: 1;
+}
+
+.batch-step-role-title {
+    font-size: 15px;
+    font-weight: 500;
+    color: #1E293B;
+    line-height: 20px;
+}
+
+.batch-step-user-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    color: #64748B;
+    font-size: 13px;
+    font-family: 'Plus Jakarta Sans', sans-serif;
+}
+
+.batch-step-user-icon {
+    width: 13px;
+    height: 13px;
+    opacity: 0.8;
+}
+
+.batch-step-right {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.batch-auto-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: #94A3B8;
+    font-size: 13px;
+}
+
+/* Action Dropdown inside Step */
+.batch-step-action-select {
+    height: 34px;
+    padding: 0 10px;
+    background: #FFFFFF;
+    border: 1px solid #DDE3EC;
+    border-radius: 6px;
+    font-size: 13px;
+    font-weight: 500;
+    color: #1E293B;
+    cursor: pointer;
+    outline: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.batch-step-action-select:focus {
+    border-color: #0C7D9E;
+}
+
+.batch-btn-icon {
+    width: 28px;
+    height: 28px;
+    border-radius: 4px;
+    border: 1px solid #CBD5E1;
+    background: #FFFFFF;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    color: #64748B;
+    padding: 0;
+    transition: all 0.15s;
+}
+
+.batch-btn-icon:hover {
+    background: #F1F5F9;
+    color: #0B1F3A;
+}
+
+.batch-btn-icon.danger {
+    color: #DC2626;
+    border-color: #FECACA;
+}
+
+.batch-btn-icon.danger:hover {
+    background: #FEE2E2;
+}
+
+/* Add Step Button */
+.btn-add-step {
+    width: 100%;
+    padding: 10px 16px;
+    background: #FFFFFF;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
+    border-radius: 8px;
+    border: 1px solid #0C7D9E;
+    color: #0C7D9E;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    transition: background 0.2s;
+}
+
+.btn-add-step:hover {
+    background: #F0F9FC;
+}
+
+/* Step Validation Banner */
+.batch-step-validation {
+    padding: 8px 12px;
+    background: #ECFDF5;
+    border-radius: 8px;
+    border: 1px solid #A7F3D0;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: #047857;
+    font-size: 12px;
+    font-weight: 500;
+}
+
+/* Step 2 Dropzone */
+.batch-dropzone {
+    padding: 24px 16px;
+    background: #F8FBFD;
+    border-radius: 4px;
+    border: 2px dashed #8EB8C9;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    cursor: pointer;
+    text-align: center;
+    transition: all 0.2s;
+}
+
+.batch-dropzone:hover,
+.batch-dropzone.dragover {
+    background: #EBF5FA;
+    border-color: #0C7D9E;
+}
+
+.batch-dropzone-icon {
+    width: 36px;
+    height: 36px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #0C7D9E;
+}
+
+.batch-dropzone-prompt {
+    font-size: 14px;
+    color: #0B1F3A;
+}
+
+.batch-dropzone-link {
+    color: #0C7D9E;
+    font-weight: 600;
+    text-decoration: underline;
+}
+
+.batch-dropzone-sub {
+    font-size: 12px;
+    color: #5B6B82;
+}
+
+/* Hint Banner */
+.batch-hint-banner {
+    min-height: 36px;
+    padding: 8px 12px;
+    background: #E6F4F8;
+    border-radius: 4px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: #00637E;
+    font-size: 12px;
+}
+
+/* Step 3: Empty State */
+.batch-empty-state {
+    padding: 36px 20px;
+    background: #F8FBFD;
+    border-radius: 4px;
+    border: 1px solid #DDE3EC;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    text-align: center;
+}
+
+.batch-empty-icon-circle {
+    width: 72px;
+    height: 72px;
+    background: #E6F4F8;
+    border-radius: 36px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #0C7D9E;
+}
+
+.batch-empty-title {
+    color: #0B1F3A;
+    font-size: 18px;
+    font-weight: 600;
+}
+
+.batch-empty-desc {
+    max-width: 420px;
+    color: #5B6B82;
+    font-size: 14px;
+    line-height: 20px;
+}
+
+/* Step 3: Populated Table */
+.batch-table-container {
+    border: 1px solid #DDE3EC;
+    border-radius: 4px;
+    overflow: hidden;
+}
+
+.batch-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 12px;
+}
+
+.batch-table thead tr {
+    height: 44px;
+    background: #F1F5FA;
+    border-bottom: 1px solid #DDE3EC;
+    color: #737780;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.6px;
+    text-align: left;
+}
+
+.batch-table th {
+    padding: 10px 12px;
+}
+
+.batch-table tbody tr {
+    border-bottom: 1px solid #DDE3EC;
+    transition: background 0.15s;
+}
+
+.batch-table tbody tr:last-child {
+    border-bottom: none;
+}
+
+.batch-table tbody tr:hover {
+    background: #F8FAFC;
+}
+
+.batch-table td {
+    padding: 12px 12px;
+    vertical-align: middle;
+}
+
+/* File Column */
+.batch-file-cell {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+}
+
+.batch-pdf-tag {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    flex-shrink: 0;
+    color: #0C7D9E;
+    font-weight: 700;
+    font-size: 8px;
+}
+
+.batch-file-info {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    overflow: hidden;
+}
+
+.batch-file-name {
+    font-family: 'Roboto Mono', monospace;
+    font-size: 11px;
+    color: #0B1F3A;
+    line-height: 15px;
+    word-break: break-all;
+}
+
+.batch-file-size {
+    color: #5B6B82;
+    font-size: 11px;
+}
+
+/* Student Column */
+.batch-student-cell {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+}
+
+.batch-student-name {
+    color: #0B1F3A;
+    font-size: 12px;
+    font-weight: 500;
+    line-height: 16px;
+}
+
+.batch-student-nim {
+    font-family: 'Roboto Mono', monospace;
+    font-size: 10.5px;
+    color: #5B6B82;
+    line-height: 14px;
+}
+
+.batch-student-unit-tag {
+    padding: 2px 6px;
+    background: #F1F5FA;
+    border-radius: 4px;
+    color: #5B6B82;
+    font-size: 10px;
+    font-weight: 500;
+    width: fit-content;
+}
+
+.batch-detected-tag {
+    color: #15803D;
+    font-size: 9px;
+    line-height: 12px;
+}
+
+.btn-select-student {
+    height: 34px;
+    padding: 0 10px;
+    background: #FFFFFF;
+    border: 1px solid #DDE3EC;
+    border-radius: 4px;
+    font-size: 12px;
+    color: #5B6B82;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    width: 100%;
+}
+
+.btn-select-student:hover {
+    border-color: #0C7D9E;
+    color: #0B1F3A;
+}
+
+/* Marker / Penanda Column */
+.batch-badge {
+    padding: 4px 8px;
+    border-radius: 4px;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 11px;
+    font-weight: 500;
+    line-height: 16px;
+    width: fit-content;
+}
+
+.batch-badge.success {
+    background: #DCFCE7;
+    color: #15803D;
+}
+
+.batch-badge.warning {
+    background: #FFF3E0;
+    color: #B45309;
+}
+
+.batch-status-cell {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.batch-status-error-msg {
+    color: #5B6B82;
+    font-size: 10.5px;
+    line-height: 14px;
+}
+
+/* Pagination Bar */
+.batch-pagination-bar {
+    padding: 12px 16px;
+    background: #FFFFFF;
+    border-top: 1px solid #DDE3EC;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 12px;
+}
+
+.batch-pagination-info {
+    color: #5B6B82;
+}
+
+.batch-pagination-controls {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.batch-page-btn {
+    width: 32px;
+    height: 32px;
+    border-radius: 4px;
+    border: 1px solid #DDE3EC;
+    background: #FFFFFF;
+    color: #5B6B82;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 13px;
+    font-weight: 400;
+    cursor: pointer;
+    transition: all 0.15s;
+}
+
+.batch-page-btn:hover {
+    background: #F1F5FA;
+    color: #0B1F3A;
+}
+
+.batch-page-btn.active {
+    background: #0C7D9E;
+    border-color: #0C7D9E;
+    color: #FFFFFF;
+    font-weight: 700;
+}
+
+/* Right Column Cards */
+.batch-side-card {
+    padding: 20px;
+    margin-bottom: 20px;
+}
+
+.batch-side-title {
+    font-size: 17px;
+    font-weight: 600;
+    color: #0B1F3A;
+    margin: 0 0 16px 0;
+}
+
+/* Summary Rows */
+.batch-summary-rows {
+    display: flex;
+    flex-direction: column;
+}
+
+.batch-summary-row {
+    padding: 14px 0;
+    border-bottom: 1px solid #DDE3EC;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    font-size: 12px;
+}
+
+.batch-summary-row:last-child {
+    border-bottom: none;
+    padding-bottom: 0;
+}
+
+.batch-summary-label {
+    color: #5B6B82;
+}
+
+.batch-summary-value {
+    color: #0B1F3A;
+    font-size: 16px;
+    font-weight: 700;
+}
+
+.batch-summary-value.success {
+    color: #15803D;
+}
+
+.batch-summary-value.warning {
+    color: #B45309;
+}
+
+.batch-summary-value.text-sm {
+    font-size: 12px;
+    font-weight: 500;
+}
+
+/* Vertical Timeline Preview */
+.batch-flow-timeline {
+    display: flex;
+    flex-direction: column;
+    margin-bottom: 16px;
+}
+
+.batch-flow-node {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+}
+
+.batch-flow-node-marker {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    width: 30px;
+}
+
+.batch-flow-circle {
+    width: 30px;
+    height: 30px;
+    border-radius: 9999px;
+    border: 1.5px solid #0C7D9E;
+    background: #FFFFFF;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #0C7D9E;
+    font-size: 12px;
+    font-weight: 600;
+    flex-shrink: 0;
+}
+
+.batch-flow-line {
+    width: 1px;
+    background: #DDE3EC;
+    flex: 1;
+    min-height: 48px;
+}
+
+.batch-flow-content {
+    padding-top: 4px;
+    padding-bottom: 20px;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.batch-flow-step-title {
+    font-size: 14px;
+    font-weight: 600;
+    color: #0B1F3A;
+}
+
+.batch-flow-step-sub {
+    font-size: 12px;
+    color: #5B6B82;
+    line-height: 18px;
+}
+
+.batch-flow-action-badge {
+    padding: 3px 8px;
+    background: #E6F4F8;
+    border-radius: 4px;
+    color: #00637E;
+    font-size: 11px;
+    font-weight: 500;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    width: fit-content;
+    margin-top: 4px;
+}
+
+.batch-tu-note {
+    padding: 12px;
+    background: #E6F4F8;
+    border-radius: 4px;
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    color: #00637E;
+    font-size: 12px;
+    line-height: 18px;
+}
+
+/* Action Card */
+.batch-action-card {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 14px;
+    text-align: center;
+}
+
+.btn-batch-submit {
+    width: 100%;
+    height: 46px;
+    background: #0C7D9E;
+    border: none;
+    border-radius: 4px;
+    color: #FFFFFF;
+    font-size: 15px;
+    font-weight: 600;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 9px;
+    transition: background 0.2s;
+}
+
+.btn-batch-submit:hover:not(.disabled) {
+    background: #0A6B88;
+}
+
+.btn-batch-submit.disabled {
+    background: #C7D2E0;
+    color: #5B6B82;
+    cursor: not-allowed;
+}
+
+.batch-action-subtext {
+    font-size: 12px;
+    color: #5B6B82;
+    line-height: 18px;
+}
+
+.btn-batch-cancel {
+    background: none;
+    border: none;
+    color: #0C7D9E;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    padding: 4px 12px;
+}
+
+.btn-batch-cancel:hover {
+    text-decoration: underline;
+}
+
+/* Modal Styling */
+.batch-modal-overlay {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background: rgba(11, 31, 58, 0.45);
+    backdrop-filter: blur(2px);
+    z-index: 1000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+}
+
+.batch-modal-card {
+    background: #FFFFFF;
+    border-radius: 8px;
+    box-shadow: 0 10px 25px rgba(0, 0, 0, 0.15);
+    width: 100%;
+    max-width: 480px;
+    overflow: hidden;
+    animation: batchModalFadeIn 0.2s ease-out;
+}
+
+@keyframes batchModalFadeIn {
+    from {
+        opacity: 0;
+        transform: scale(0.97);
+    }
+    to {
+        opacity: 1;
+        transform: scale(1);
+    }
+}
+
+.batch-modal-header {
+    padding: 16px 20px;
+    border-bottom: 1px solid #DDE3EC;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+
+.batch-modal-title {
+    font-size: 16px;
+    font-weight: 600;
+    color: #0B1F3A;
+    margin: 0;
+}
+
+.batch-modal-close {
+    background: none;
+    border: none;
+    font-size: 20px;
+    color: #5B6B82;
+    cursor: pointer;
+    line-height: 1;
+}
+
+.batch-modal-body {
+    padding: 20px;
+}
+
+.batch-modal-footer {
+    padding: 14px 20px;
+    border-top: 1px solid #DDE3EC;
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 10px;
+    background: #F8FAFC;
+}
+
+.batch-form-group {
+    margin-bottom: 16px;
+}
+
+.batch-form-group:last-child {
+    margin-bottom: 0;
+}
+
+.batch-form-label {
+    display: block;
+    font-size: 13px;
+    font-weight: 500;
+    color: #1E293B;
+    margin-bottom: 6px;
+}
+
+.batch-form-input {
+    width: 100%;
+    height: 40px;
+    padding: 0 12px;
+    border: 1px solid #DDE3EC;
+    border-radius: 4px;
+    font-size: 13px;
+    color: #0B1F3A;
+    font-family: inherit;
+    outline: none;
+    box-sizing: border-box;
+}
+
+.batch-form-input:focus {
+    border-color: #0C7D9E;
+}
+
+/* Upload Progress Modal */
+.batch-progress-wrapper {
+    padding: 24px;
+    text-align: center;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 16px;
+}
+
+.batch-progress-bar-container {
+    width: 100%;
+    height: 8px;
+    background: #E2E8F0;
+    border-radius: 4px;
+    overflow: hidden;
+}
+
+.batch-progress-bar-fill {
+    height: 100%;
+    background: #0C7D9E;
+    width: 0%;
+    transition: width 0.3s ease;
+}
+
+.batch-progress-list {
+    width: 100%;
+    max-height: 180px;
+    overflow-y: auto;
+    text-align: left;
+    font-size: 12px;
+    border: 1px solid #E2E8F0;
+    border-radius: 4px;
+    padding: 8px 12px;
+}
+
+.batch-progress-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 4px 0;
+    border-bottom: 1px solid #F1F5F9;
+}
+
+.batch-progress-item:last-child {
+    border-bottom: none;
+}
