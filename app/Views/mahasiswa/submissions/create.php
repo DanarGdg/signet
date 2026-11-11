@@ -63,7 +63,7 @@ $placeholderSteps = [
     }
     .sf-section { position: relative; }
     .sf-divider { height: 1px; background: var(--stroke); }
-    .sf-field { margin-bottom: 20px; }
+    .sf-field { margin-bottom: 24px; }
     .sf-error { font-size: 12px; color: var(--danger); margin: 6px 0 0; }
 
     /* Judul langkah 1, 2, 3 */
@@ -404,7 +404,7 @@ $placeholderSteps = [
                      class="sf-dosen-section"
                      style="display: <?= $isDirectDosen ? 'block' : 'none' ?>;">
                     <input type="hidden" name="is_direct_to_signer" id="isDirectSignerInput" value="<?= $isDirectDosen ? '1' : '0' ?>">
-                    <label for="targetSignerInput" class="sf-label">Dosen Tujuan</label>
+                    <label for="targetSignerInput" class="sf-label">DOSEN TUJUAN</label>
                     <div class="sf-combo<?= !empty($errors['target_signer_id']) ? ' sf-combo--error' : '' ?>" data-combo>
                         <svg class="sf-combo-search-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
                         <input type="text"
@@ -528,7 +528,7 @@ $placeholderSteps = [
 
                 <!-- Perihal -->
                 <div class="sf-field">
-                    <label for="titleInput" class="sf-label">Perihal</label>
+                    <label for="titleInput" class="sf-label">PERIHAL</label>
                     <input type="text"
                            id="titleInput"
                            name="title"
@@ -543,7 +543,7 @@ $placeholderSteps = [
                 <!-- Catatan -->
                 <div class="sf-field">
                     <label for="notesInput" class="sf-label">
-                        Catatan untuk pemeriksa
+                        CATATAN UNTUK PEMERIKSA
                         <span class="sf-label-note">(opsional)</span>
                     </label>
                     <textarea id="notesInput"
@@ -556,7 +556,7 @@ $placeholderSteps = [
                             <circle cx="6.5" cy="6.5" r="5.5" stroke="#0C7D9E" stroke-width="1.2"/>
                             <path d="M6.5 5.5V9.5M6.5 4V4.5" stroke="#0C7D9E" stroke-width="1.2" stroke-linecap="round"/>
                         </svg>
-                        <span>Pemeriksa dapat memperbaiki format kecil sebelum dokumen diteruskan.</span>
+                        <span style="color: #0C7D9E;">Pemeriksa dapat memperbaiki format kecil sebelum dokumen diteruskan.</span>
                     </div>
                 </div>
 
@@ -565,7 +565,7 @@ $placeholderSteps = [
                     <div class="sf-check-group sf-check-group--tight">
                         <div class="sf-check sf-check--top">
                             <input type="checkbox" name="declaration_no_stamp" id="decNoStamp" checked>
-                            <label for="decNoStamp">Dokumen ini tidak memerlukan tanda tangan pejabat atau cap institusi.</label>
+                            <label for="decNoStamp" style="font-size: 16px;">Dokumen ini tidak memerlukan tanda tangan pejabat atau cap institusi.</label>
                         </div>
                     </div>
                 <?php endif; ?>
@@ -575,7 +575,7 @@ $placeholderSteps = [
                     <div class="sf-check">
                         <input type="checkbox" name="declaration" id="declarationCheck"
                                <?= !empty($oldInput['declaration']) ? 'checked' : '' ?>>
-                        <label for="declarationCheck">Saya menyatakan isi dokumen sudah benar dan sesuai template.</label>
+                        <label for="declarationCheck" style="font-size: 16px; font-size: 500;">Saya menyatakan isi dokumen sudah benar dan sesuai template.</label>
                     </div>
                     <?php if (!empty($errors['declaration'])): ?>
                         <p class="sf-error"><?= e($errors['declaration']) ?></p>
