@@ -1,5 +1,14 @@
 <?php
 $currentUser = auth_user();
+$topUserRole = 'Mahasiswa';
+if (!empty($currentUser['role'])) {
+    if ($currentUser['role'] === 'staff_tu') {
+        $topUnitType = $currentUser['academic_unit_type'] ?? 'prodi';
+        $topUserRole = ($topUnitType === 'jurusan') ? 'Admin Jurusan JTIK' : 'Admin Prodi TI';
+    } else {
+        $topUserRole = ucwords(str_replace('_', ' ', $currentUser['role']));
+    }
+}
 ?>
 <header class="topbar">
     <div class="topbar-left">
@@ -10,11 +19,11 @@ $currentUser = auth_user();
     </div>
 
     <div class="topbar-right">
-        <!-- Notification Bell Popover (Figma Node #52:71) -->
+        <!-- Notification Bell Popover (Figma Node #52:71 / #276:478) -->
         <div class="topbar-notification" style="position: relative;" title="Notifikasi">
             <div class="topbar-bell-wrapper" onclick="toggleNotificationDropdown(event)" style="cursor: pointer;">
                 <img src="<?= asset('assets/icons/icon_bell.svg') ?>" class="topbar-bell-icon" alt="Notifikasi">
-                <span id="notifBadge" class="topbar-bell-badge" style="display: none;"></span>
+                <span id="notifBadge" class="topbar-bell-badge"></span>
             </div>
 
             <!-- Dropdown Popover -->
@@ -43,7 +52,7 @@ $currentUser = auth_user();
                 </div>
                 <div class="topbar-user-details">
                     <div class="topbar-user-name"><?= e($currentUser['name'] ?? 'Aulia Rahma') ?></div>
-                    <div class="topbar-user-role"><?= e($currentUser['role'] ? ucwords(str_replace('_', ' ', $currentUser['role'])) : 'Mahasiswa') ?></div>
+                    <div class="topbar-user-role"><?= e($topUserRole) ?></div>
                 </div>
                 <img src="<?= asset('assets/icons/icon_navbar_chevron.svg') ?>" class="topbar-chevron-icon" alt="">
             </div>

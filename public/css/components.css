@@ -47,7 +47,7 @@
     gap: 24px;
 }
 
-/* Breadcrumb Figma: Home (#0C7D9E) / Beranda (#0B1F3A) */
+/* Breadcrumb Figma: Home (#5B6B82) / Current (#0B1F3A) */
 .breadcrumb {
     display: flex;
     align-items: center;
@@ -56,12 +56,13 @@
 }
 
 .breadcrumb-home {
-    color: #DDE3EC;
-    font-weight: 500;
+    color: #5B6B82 !important;
+    font-weight: 400;
+    text-decoration: none;
 }
 
 .breadcrumb-home:hover {
-    color: var(--primary-hover) !important;
+    color: var(--primary) !important;
 }
 
 .breadcrumb-separator {
@@ -70,7 +71,7 @@
 }
 
 .breadcrumb-current {
-    color: var(--text-primary);
+    color: #0B1F3A;
     font-weight: 600;
 }
 
