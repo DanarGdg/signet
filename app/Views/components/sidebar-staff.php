@@ -34,8 +34,8 @@ $roleTitle = ($unitType === 'jurusan') ? 'Admin Jurusan' : 'Admin Prodi';
         </li>
 
         <!-- 3. Ajukan Dokumen (Figma #301:19250 — Cloud Upload Icon) -->
-        <li class="sidebar-item <?= str_starts_with($currentPath, '/submissions') ? 'active' : '' ?>">
-            <a href="<?= base_url('/submissions/create') ?>">
+        <li class="sidebar-item <?= str_starts_with($currentPath, '/staff/submissions') ? 'active' : '' ?>">
+            <a href="<?= base_url('/staff/submissions/create') ?>">
                 <svg class="sidebar-svg-icon" width="18" height="18" viewBox="0 0 18 18" fill="none" xmlns="http://www.w3.org/2000/svg">
                     <path d="M5.5 14.5H4.5C2.567 14.5 1 12.933 1 11C1 9.216 2.334 7.744 4.06 7.528C4.47 4.966 6.685 3 9.35 3C12.305 3 14.7 5.395 14.7 8.35C16.025 8.698 17 9.903 17 11.35C17 13.09 15.59 14.5 13.85 14.5H12.5M9 15.5V9.5M9 9.5L6.5 12M9 9.5L11.5 12" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
                 </svg>
