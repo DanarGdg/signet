@@ -43,10 +43,9 @@ $placeholderSteps = [
 <style>
     /* ===== Layout halaman ===== */
     .sf-page { display: flex; flex-direction: column; gap: 24px; }
-    .sf-header { display: flex; flex-direction: column; gap: 4px; }
-    .sf-header-title { font-size: 28px; font-weight: 600; color: var(--text-primary); margin: 0; }
-    .sf-header-sub { font-size: 16px; color: #6C7278; margin: 0; }
-    .sf-header-rule { width: 60px; height: 2px; background: var(--warning); }
+    .sf-header { display: flex; flex-direction: column; }
+    .sf-header-title { font-size: 32px; font-weight: 700; color: #0B1F3A; margin: 0 0 8px 0; letter-spacing: -0.01em; line-height: 1.2; }
+    .sf-header-sub { font-size: 17px; color: #5B6B82; margin: 0 0 14px 0; line-height: 1.5; max-width: 640px; }
     .sf-alert-error {
         padding: 14px 16px; background: #FEE2E2; border: 1px solid #FECACA;
         border-radius: 4px; color: #991B1B; font-size: 14px;
@@ -299,7 +298,8 @@ $placeholderSteps = [
     <div class="sf-header">
         <h1 class="sf-header-title">Ajukan Dokumen</h1>
         <p class="sf-header-sub">Pilih jenis dokumen, unggah berkas, lalu pantau alurnya setelah diajukan.</p>
-        <div class="sf-header-rule"></div>
+        <!-- Accent Line Horizontal -->
+        <div style="width: 100px; height: 3px; background: #FFCC00; border-radius: 2px; margin-top: 4px;"></div>
     </div>
 
     <!-- Error global -->

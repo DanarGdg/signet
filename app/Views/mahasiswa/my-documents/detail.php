@@ -128,12 +128,12 @@ $docNumber = $doc['document_number'] ?? null;
 <div class="my-documents-container" style="display: flex; flex-direction: column; gap: 24px; width: 100%; box-sizing: border-box;">
 
     <!-- Header -->
-    <div style="display: flex; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; gap: 16px;">
-        <div>
-            <h1 style="font-size: 30px; font-weight: 600; color: #0B1F3A; margin: 0 0 10px 0; letter-spacing: -0.01em; line-height: 1.25;">
+    <div style="display: flex; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; gap: 20px;">
+        <div style="min-width: 0; flex: 1 1 420px;">
+            <h1 style="font-size: 32px; font-weight: 700; color: #0B1F3A; margin: 0 0 8px 0; letter-spacing: -0.01em; line-height: 1.2;">
                 <?= e($doc['title']) ?>
             </h1>
-            <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+            <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 14px;">
                 <span style="font-family: 'IBM Plex Mono', monospace; font-size: 15px; font-weight: 500; color: #3F484D; background: #EEF2F6; padding: 4px 12px; border-radius: 4px;">
                     <?= e($doc['code']) ?>
                 </span>
@@ -154,6 +154,8 @@ $docNumber = $doc['document_number'] ?? null;
                 <?php if (!empty($doc['route_customized'])): ?><span class="tag-flag">Alur disesuaikan</span><?php endif; ?>
                 <?php if (!empty($doc['batch_id'])): ?><span class="tag-flag">Pengajuan massal</span><?php endif; ?>
             </div>
+            <!-- Accent Line Horizontal -->
+            <div style="width: 100px; height: 3px; background: #FFCC00; border-radius: 2px; margin-top: 4px;"></div>
         </div>
 
         <!-- Tombol aksi -->
@@ -166,36 +168,8 @@ $docNumber = $doc['document_number'] ?? null;
                     default                => base_url('/my-documents/in-progress'),
                 };
             ?>
-            <a href="<?= $backUrl ?>" class="btn-detail" style="background: var(--white); border: 1px solid var(--stroke); color: var(--primary);">
-                <span style="font-size: 18px; line-height: 1;">&larr;</span><span>Kembali</span>
-            </a>
 
             <?php if ($canWithdraw): ?>
-                <form method="post" action="<?= base_url('/my-documents/' . $doc['id'] . '/withdraw') ?>" style="margin: 0;"
-                      onsubmit="return confirm('Tarik pengajuan ini? Dokumen dihentikan dan Anda dapat mengajukan ulang.');">
-                    <?= csrf_field() ?>
-                    <button type="submit" class="btn-detail" style="background: var(--white); border: 1px solid #DC2626; color: #DC2626;">
-                        <span>Tarik Pengajuan</span>
-                    </button>
-                </form>
-            <?php endif; ?>
-
-            <?php if ($isCompleted): ?>
-                <?php if ($docNumber): ?>
-                    <a href="<?= base_url('/verify/' . rawurlencode($docNumber)) ?>" class="btn-detail" style="background: var(--white); border: 1px solid var(--primary); color: var(--primary);">
-                        <img src="<?= asset('assets/icons/icon_btn_action2.svg') ?>" alt="" style="width: 18px; height: 18px;">
-                        <span>Verifikasi</span>
-                    </a>
-                <?php endif; ?>
-                <a href="<?= base_url('/documents/download/' . $doc['id']) ?>" class="btn-detail" style="background: var(--primary); border: 1px solid var(--primary); color: #fff;">
-                    <img src="<?= asset('assets/icons/icon_unduh_btn.svg') ?>" alt="" style="width: 17px; height: 17px; filter: brightness(0) invert(1);">
-                    <span>Unduh Dokumen Sah</span>
-                </a>
-            <?php else: ?>
-                <a href="<?= base_url('/my-documents/' . $doc['id'] . '/download') ?>" class="btn-detail" style="background: var(--primary); border: 1px solid var(--primary); color: #fff;">
-                    <img src="<?= asset('assets/icons/icon_download.svg') ?>" alt="" style="width: 18px; height: 18px; filter: brightness(0) invert(1);">
-                    <span>Unduh Berkas Saya</span>
-                </a>
             <?php endif; ?>
         </div>
     </div>
