@@ -35,7 +35,7 @@
     padding: var(--space-lg) 12px;
     display: flex;
     flex-direction: column;
-    gap: 4px;
+    gap: 8px;
     flex: 1;
     overflow-y: auto;
 }
@@ -44,9 +44,9 @@
     display: flex;
     align-items: center;
     gap: 12px;
-    padding: 12px 14px;
+    padding: 12px 16px;
     color: rgba(255, 255, 255, 0.85);
-    font-size: var(--font-size-sm);
+    font-size: 16px;
     font-weight: 500;
     border-radius: var(--radius-sm);
     transition: all 0.2s ease;
@@ -118,8 +118,8 @@
 }
 
 .sidebar-subitem {
-    padding: 8px 10px !important;
-    font-size: 13px !important;
+    padding: 10px 10px !important;
+    font-size: 14px !important;
     color: rgba(255, 255, 255, 0.8) !important;
     border-radius: var(--radius-sm);
     font-weight: 400 !important;
@@ -169,11 +169,11 @@
     flex: 1;
     display: flex;
     flex-direction: column;
-    gap: 2px;
+    gap: 4px;
 }
 
 .sidebar-user-name {
-    font-size: 13px;
+    font-size: 16px;
     font-weight: 600;
     color: var(--white);
     white-space: nowrap;
@@ -183,13 +183,13 @@
 }
 
 .sidebar-user-nim {
-    font-size: 12px;
+    font-size: 14px;
     color: #F6FBFF;
     line-height: 1.2;
 }
 
 .sidebar-user-prodi {
-    font-size: 10px;
+    font-size: 12px;
     color: rgba(255, 255, 255, 0.7);
     line-height: 1.2;
 }
@@ -209,7 +209,7 @@
     align-items: center;
     gap: 8px;
     color: rgba(255, 255, 255, 0.7);
-    font-size: 13px;
+    font-size: 16px;
     font-family: var(--font-family);
     cursor: pointer;
     transition: color 0.2s ease;
@@ -217,12 +217,7 @@
 
 .sidebar-logout-btn:hover {
     color: var(--white);
-}
-
-.sidebar-logout-btn img {
-    filter: brightness(0) invert(1);
-    opacity: 0.7;
-}
+} 
 
 .sidebar-logout-btn:hover img {
     opacity: 1;

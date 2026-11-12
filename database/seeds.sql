@@ -21,7 +21,7 @@ INSERT INTO users (id, name, email, password, role, nim_nip, academic_unit_id, p
 (4, 'Prof. Ahmad - Kajur JTIK', 'dosen@politeknik.ac.id', '$2y$10$viMBaya3zaXaaCpLBJebPuJusVuZVOUAd8BFaGCd37q0DVfDMcJWa', 'penandatangan', '197002021998031001', 1, '081234567893', 1),
 (5, 'Dr. Budi Santoso, M.T.', 'budi.santoso@politeknik.ac.id', '$2y$10$viMBaya3zaXaaCpLBJebPuJusVuZVOUAd8BFaGCd37q0DVfDMcJWa', 'penandatangan', '197203031997021001', 1, '081234567895', 1),
 (6, 'Ir. Hendra Wijaya, M.T.', 'hendra.wijaya@politeknik.ac.id', '$2y$10$viMBaya3zaXaaCpLBJebPuJusVuZVOUAd8BFaGCd37q0DVfDMcJWa', 'verifikator', '196808121994031002', 1, '081234567896', 1)
-ON DUPLICATE KEY UPDATE 
+ON DUPLICATE KEY UPDATE
     password = VALUES(password),
     name = VALUES(name),
     role = VALUES(role),
@@ -73,7 +73,7 @@ INSERT INTO documents (id, submission_code, document_type_id, title, submitted_b
 (15, 'PNJ/TI/2026/0099', 5, 'Berkas Tanda Tangan Sendiri', 1, NULL, 1, 'tanda_tangan_mandiri', 'signed', 1, 'PNJ/TI/2026/0099', NULL, '2026-10-12 08:30:00', '2026-10-12 14:00:00'),
 (16, 'PNJ-TI-2026-0118-DOSEN', 4, 'Surat Rekomendasi Dosen', 1, NULL, 5, 'langsung_dosen', 'signed', 1, 'PNJ/TI/2026/0118', NULL, '2026-10-12 08:30:00', '2026-10-12 14:00:00'),
 (17, 'PNJ/TI/2026/0101', 1, 'Surat Keterangan Aktif Kuliah (Resmi)', 1, 2, 4, 'pejabat', 'signed', 3, '042/PL27.15/KM/2026', NULL, '2026-10-15 08:00:00', '2026-10-16 14:30:00')
-ON DUPLICATE KEY UPDATE 
+ON DUPLICATE KEY UPDATE
     submission_code=VALUES(submission_code),
     title=VALUES(title),
     status=VALUES(status),

@@ -9,6 +9,8 @@
     <link rel="stylesheet" href="<?= asset('css/sidebar.css') ?>">
     <link rel="stylesheet" href="<?= asset('css/components.css') ?>">
     <link rel="stylesheet" href="<?= asset('css/staff.css') ?>">
+    <link rel="stylesheet" href="<?= asset('css/batch-submission.css') ?>">
+    <link rel="stylesheet" href="<?= asset('css/activity-logs.css') ?>">
     <link rel="stylesheet" href="<?= asset('css/responsive.css') ?>">
 </head>
 <body class="app-layout">

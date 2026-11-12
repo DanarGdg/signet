@@ -66,7 +66,7 @@
 }
 
 .breadcrumb-separator {
-    color: #DDE3EC;
+    color: var(--stroke);
     font-size: 16px;
 }
 

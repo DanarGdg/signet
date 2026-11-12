@@ -84,4 +84,8 @@ class Request {
         }
         return $_GET[$key] ?? $default;
     }
+
+    public function get(string $key, mixed $default = null): mixed {
+        return $this->input($key, $default);
+    }
 }
