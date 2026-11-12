@@ -13,7 +13,7 @@ use App\Helpers\Flash;
 use App\Helpers\FileUpload;
 
 /**
- * SubmissionController — Menangani pengajuan dokumen baru oleh mahasiswa.
+ * SubmissionController - Menangani pengajuan dokumen baru oleh mahasiswa.
  *
  * Routes:
  *   GET  /submissions/create  → create()
@@ -30,7 +30,7 @@ class SubmissionController extends Controller {
     }
 
     // =========================================================================
-    // GET /submissions/create — Tampilkan formulir pengajuan
+    // GET /submissions/create - Tampilkan formulir pengajuan
     // =========================================================================
     public function create(Request $request, Response $response): void {
         $user   = Session::get('user') ?? [];
@@ -87,7 +87,7 @@ class SubmissionController extends Controller {
     }
 
     // =========================================================================
-    // POST /submissions/store — Simpan pengajuan
+    // POST /submissions/store - Simpan pengajuan
     // =========================================================================
     public function store(Request $request, Response $response): void {
         $user   = Session::get('user') ?? [];
@@ -203,39 +203,12 @@ class SubmissionController extends Controller {
 
         \App\Helpers\AuditLog::log('document.submitted', "Mengajukan dokumen: '{$title}'", $documentId, $userId);
 
-        // --- 7. Redirect ke halaman sukses ---
-        $this->redirect("/submissions/{$documentId}/success");
+        // --- 7. Redirect ke halaman daftar dokumen dengan flash success ---
+        // Flash::set() mewajibkan string (strict_types), jadi ID dikirim sebagai string.
+        Flash::set('submission_success', (string) $documentId);
+        $this->redirect('/my-documents/in-progress');
     }
 
-    // =========================================================================
-    // GET /submissions/{id}/success — Halaman sukses setelah pengajuan
-    // =========================================================================
-    public function success(Request $request, Response $response, string $id): void {
-        $documentId = (int) $id;
-        $userId     = (int) Session::get('user_id');
-
-        if (!$documentId) {
-            $this->redirect('/submissions/create');
-            return;
-        }
-
-        $document = $this->submissionModel->getSubmittedDocument($documentId);
-
-        // Pastikan dokumen milik user yang login
-        if (!$document || (int)$document['submitted_by'] !== $userId) {
-            $this->redirect('/my-documents/in-progress');
-            return;
-        }
-
-        $this->render('mahasiswa.submissions.success', [
-            'title'    => 'Dokumen Berhasil Diajukan',
-            'document' => $document,
-        ], 'app');
-    }
-
-    // =========================================================================
-    // Helper: Build route steps untuk panel "Alur dokumen" di sidebar
-    // =========================================================================
     private function buildRouteSteps(array $docType): array {
         $category = $docType['category'] ?? 'pejabat';
 
@@ -247,7 +220,7 @@ class SubmissionController extends Controller {
                 ['label' => 'Selesai',      'sub' => 'Dokumen dapat diunduh', 'type' => 'end', 'badge' => null],
             ],
             'langsung_dosen' => [
-                ['label' => 'Dosen Tujuan', 'sub' => '—',                 'type' => 'current', 'badge' => 'Tanda Tangan'],
+                ['label' => 'Dosen Tujuan', 'sub' => '-',                 'type' => 'current', 'badge' => 'Tanda Tangan'],
                 ['label' => 'Selesai',      'sub' => 'Dokumen dapat diunduh', 'type' => 'end', 'badge' => null],
             ],
             default => [
@@ -257,4 +230,3 @@ class SubmissionController extends Controller {
         };
     }
 }
-
