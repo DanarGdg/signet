@@ -8,6 +8,8 @@ $user = auth_user();
     .btn-detail-primary {
         font-size: 16px !important;
         padding: 10px 20px !important;
+        background-color: #0C7D9E;
+        color: #FFFFFF;
     }
     .rule-title {
         font-size: 14px !important;
@@ -65,14 +67,14 @@ $user = auth_user();
     }
 </style>
 
-<!-- Top Header Section (Figma Node #2:88) -->
-<div class="template-detail-header" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px; flex-wrap: wrap; gap: 16px;">
-    <!-- Title & Metadata Badges -->
-    <div>
-        <h1 style="font-size: 28px; font-weight: 700; color: #0B1F3A; margin: 0 0 8px 0;">
+<!-- Top Header Section -->
+<div class="template-detail-header" style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 24px; flex-wrap: wrap; gap: 20px;">
+    <!-- Title, Metadata Badges & Accent Line -->
+    <div style="min-width: 0; flex: 1 1 420px;">
+        <h1 style="font-size: 32px; font-weight: 700; color: #0B1F3A; margin: 0 0 12px 0; letter-spacing: -0.01em; line-height: 1.2;">
             <?= e($template['name'] ?? 'Detail Template') ?>
         </h1>
-        <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+        <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 14px;">
             <span style="background: #CFF4FC; color: #0C7D9E; font-size: 14px; font-weight: 600; padding: 4px 12px; border-radius: 4px;">
                 <?= e($template['type_category'] ?? 'Magang') ?>
             </span>
@@ -83,36 +85,23 @@ $user = auth_user();
                 Diperbarui <?= date('d M Y', strtotime($template['updated_at'] ?? 'now')) ?>
             </span>
         </div>
+        <!-- Accent Line Horizontal -->
+        <div style="width: 100px; height: 3px; background: #FFCC00; border-radius: 2px; margin-top: 4px;"></div>
     </div>
 
-    <!-- 3 Action Buttons (Figma Node #2:99) -->
-    <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
-        <!-- Button 1: Kembali -->
-        <a href="<?= base_url('/templates') ?>" class="btn-detail-outline">
-            <img src="<?= asset('assets/icons/icon_arrow_left.svg') ?>" style="width: 12px; height: 12px;" alt="">
-            <span>Kembali</span>
-        </a>
-
-        <!-- Button 2: Ajukan dengan Jenis Ini -->
-        <a href="<?= base_url('/submissions/create?template_id=' . ($template['id'] ?? 1)) ?>" class="btn-detail-outline">
-            <span>Ajukan dengan Jenis Ini</span>
-            <img src="<?= asset('assets/icons/icon_arrow_right.svg') ?>" style="width: 12px; height: 12px;" alt="">
-        </a>
-
-        <!-- Button 3: Unduh Template -->
-        <a href="<?= base_url('/templates/' . ($template['id'] ?? 1) . '/download') ?>" class="btn-detail-primary">
-            <img src="<?= asset('assets/icons/icon_download.svg') ?>" style="width: 14px; height: 14px; filter: brightness(0) invert(1);" alt="">
-            <span>Unduh Template</span>
-        </a>
-    </div>
+    <!-- Action Button -->
+    <a href="<?= base_url('/submissions/create?template_id=' . ($template['id'] ?? 1)) ?>" class="btn-detail-outline"
+       style="display: inline-flex; align-items: center; justify-content: center; gap: 10px; height: 50px; box-sizing: border-box; padding: 0 28px !important; font-weight: 600; border-radius: 8px; white-space: nowrap; text-decoration: none; background: #0C7D9E; box-shadow: 0 2px 4px -2px rgba(0, 99, 126, 0.25), 0 4px 8px -2px rgba(0, 99, 126, 0.2); transition: background 0.2s;"
+       onmouseover="this.style.background='#096A86'" onmouseout="this.style.background='#0C7D9E'">
+        <span>Ajukan dengan Jenis Ini</span>
+        <img src="<?= asset('assets/icons/icon_arrow_right.svg') ?>" style="width: 14px; height: 14px;" alt="">
+    </a>
 </div>
 
-<!-- Full-Width Document Preview Card (Figma Node #2:112 - #2:113) -->
-<!-- Menggunakan native browser document viewer melalui iframe sesuai instruksi user -->
 <div class="card" style="background: #FFFFFF; border: 1px solid #DDE3EC; border-radius: 4px; padding: 20px; box-shadow: 0px 2px 4px rgba(0, 0, 0, 0.06); margin-bottom: 24px;">
-    <iframe 
-        src="<?= asset('assets/docs/sample_template.pdf') ?>#toolbar=1&navpanes=0" 
-        style="width: 100%; height: 650px; border: 1px solid #DDE3EC; border-radius: 4px; background: #525659;" 
+    <iframe
+        src="<?= asset('assets/docs/sample_template.pdf') ?>#toolbar=1&navpanes=0"
+        style="width: 100%; height: 650px; border: 1px solid #DDE3EC; border-radius: 4px; background: #525659;"
         type="application/pdf"
     ></iframe>
     <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 10px; font-size: 14px; color: #64748B;">
@@ -125,7 +114,7 @@ $user = auth_user();
 
 <!-- Bottom Row: 2-Column Cards (Figma Node #2:238) -->
 <div class="detail-bottom-grid" style="display: flex; gap: 24px; align-items: flex-start; margin-bottom: 32px;">
-    
+
     <!-- Card Kiri: Aturan Pengeditan (Node #2:239, flex: 1) -->
     <div class="card" style="flex: 1; background: #FFFFFF; border: 1px solid #DDE3EC; border-radius: 4px; padding: 24px; box-shadow: 0px 2px 4px rgba(0, 0, 0, 0.06);">
         <!-- Title -->
@@ -230,8 +219,7 @@ $user = auth_user();
 
         <!-- 5-Step Stepper List (Node #2:310 - #2:371) -->
         <div class="figma-stepper-container" style="display: flex; flex-direction: column; gap: 0;">
-            
-            <!-- Step 1: Diajukan -->
+
             <div class="figma-stepper-row">
                 <div class="figma-stepper-axis">
                     <div class="figma-stepper-circle">1</div>
@@ -243,7 +231,6 @@ $user = auth_user();
                 </div>
             </div>
 
-            <!-- Step 2: Diperiksa TU -->
             <div class="figma-stepper-row">
                 <div class="figma-stepper-axis">
                     <div class="figma-stepper-circle">2</div>
@@ -272,7 +259,7 @@ $user = auth_user();
                         <div style="font-size: 16px; font-weight: 600; color: #191C1F;">Kaprodi</div>
                         <div style="font-size: 14px; color: #64748B;">Teknik Informatika</div>
                     </div>
-                    <div class="figma-stepper-badge">
+                    <div class="figma-stepper-badge-sign">
                         <img src="<?= asset('assets/icons/icon_sign_badge.svg') ?>" style="width: 11px; height: 10px;" alt="">
                         <span>Tanda Tangan</span>
                     </div>
@@ -290,7 +277,7 @@ $user = auth_user();
                         <div style="font-size: 16px; font-weight: 600; color: #191C1F;">Kajur</div>
                         <div style="font-size: 14px; color: #64748B;">JTIK</div>
                     </div>
-                    <div class="figma-stepper-badge">
+                    <div class="figma-stepper-badge-sign">
                         <img src="<?= asset('assets/icons/icon_sign_badge.svg') ?>" style="width: 11px; height: 10px;" alt="">
                         <span>Tanda Tangan</span>
                     </div>

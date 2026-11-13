@@ -118,6 +118,7 @@ INSERT INTO documents (id, submission_code, document_type_id, title, subject, st
 (4, 'PGJ-2026-0098', 1, 'Surat Keterangan Mahasiswa Aktif', 'Pengajuan kartu mahasiswa internasional', 1, 1, 2, 'pejabat', 'rejected', 2, 'assets/docs/sample_template.pdf', NULL, 'Berkas yang diunggah berupa foto dan sulit dibaca. Unggah ulang dalam format PDF yang jelas sesuai template.', 'Diperlukan untuk program exchange', '2026-10-22 08:30:00', '2026-10-22 11:20:00'),
 (5, 'PGJ-2026-0084', 3, 'Surat Persetujuan MBKM', 'Persetujuan magang riset laboratorium', 1, 1, 2, 'pejabat', 'revision_needed', 3, 'assets/docs/sample_template.pdf', NULL, 'Nama mitra kegiatan belum tercantum lengkap pada bagian perihal.', 'Riset semester ganjil', '2026-10-21 13:00:00', '2026-10-25 16:40:00'),
 
+<<<<<<< HEAD
 -- Selesai & Sah
 (8, 'PGJ-2026-0112', 2, 'Surat Pengantar Magang', 'Permohonan magang di PT Telkom Indonesia', 1, 1, 2, 'pejabat', 'signed', 4, 'assets/docs/sample_template.pdf', 'PNJ/TI/2026/0142', NULL, 'Sudah selesai diverifikasi', '2026-10-18 09:00:00', '2026-10-22 16:30:00'),
 (9, 'PGJ-2026-0095', 1, 'Surat Keterangan Mahasiswa Aktif', 'Keperluan pembuatan paspor magang luar negeri', 1, 1, 2, 'pejabat', 'signed', 4, 'assets/docs/sample_template.pdf', 'PNJ/TI/2026/0128', NULL, 'Telah disetujui Kaprodi dan Kajur', '2026-10-15 10:15:00', '2026-10-19 14:00:00'),
@@ -133,7 +134,7 @@ INSERT INTO documents (id, submission_code, document_type_id, title, subject, st
 (15, 'PNJ/TI/2026/0099', 5, 'Berkas Tanda Tangan Sendiri', 'Pernyataan bebas tanggungan', 1, NULL, 1, 'tanda_tangan_mandiri', 'signed', 1, 'assets/docs/sample_template.pdf', 'PNJ/TI/2026/0099', NULL, 'Arsip mandiri', '2026-10-12 08:30:00', '2026-10-12 14:00:00'),
 (16, 'PNJ-TI-2026-0118-DOSEN', 4, 'Surat Rekomendasi Dosen', 'Rekomendasi dosen pembimbing akademik', 1, NULL, 3, 'langsung_dosen', 'signed', 1, 'assets/docs/sample_template.pdf', 'PNJ/TI/2026/0118', NULL, 'Dosen wali', '2026-10-12 08:30:00', '2026-10-12 14:00:00'),
 (17, 'PNJ/TI/2026/0101', 1, 'Surat Keterangan Aktif Kuliah (Resmi)', 'Permohonan tunjangan keluarga PNS', 1, 1, 2, 'pejabat', 'signed', 4, 'assets/docs/sample_template.pdf', '042/PL27.15/KM/2026', NULL, 'Resmi diterbitkan', '2026-10-15 08:00:00', '2026-10-16 14:30:00')
-ON DUPLICATE KEY UPDATE 
+ON DUPLICATE KEY UPDATE
     submission_code=VALUES(submission_code),
     title=VALUES(title),
     subject=VALUES(subject),

@@ -1,0 +1,242 @@
+<?php
+$tplName = $template['name'] ?? 'Surat Pengantar Magang';
+$tplId = (int) ($template['id'] ?? $templateId);
+?>
+
+<div class="staff-queue-container" style="padding-bottom: 48px;">
+    <!-- Page Header (Figma #268:794 — Screenshot 78) -->
+    <div class="staff-page-header" style="align-items: center; margin-bottom: 24px;">
+        <div>
+            <h1 class="staff-page-title">
+                <?= e($tplName) ?>
+            </h1>
+            <p class="staff-page-subtitle" style="margin: 0;">Riwayat Versi Update</p>
+        </div>
+        <div class="staff-header-actions" style="gap: 12px;">
+            <a href="<?= base_url('/staff/templates') ?>" style="background: #FFFFFF; border: none; border-radius: 4px; padding: 12px 24px; color: #0B1C30; font-size: 16px; font-weight: 600; line-height: 22px; text-decoration: none; display: inline-flex; align-items: center; gap: 11px; box-shadow: 0px 1px 1px rgba(0, 0, 0, 0.25);">
+                <svg width="14" height="12" viewBox="0 0 14 12" fill="none" xmlns="http://www.w3.org/2000/svg">
+                    <path d="M13 6H1M1 6L6 1M1 6L6 11" stroke="#0B1C30" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+                <span>Kembali</span>
+            </a>
+            <button type="button" class="btn-staff-primary" id="btn-open-upload-version-page">
+                <svg width="12" height="12" viewBox="0 0 13 13" fill="none" xmlns="http://www.w3.org/2000/svg">
+                    <path d="M6.5 9V1.5M6.5 1.5L3.5 4.5M6.5 1.5L9.5 4.5M1.5 11.5H11.5" stroke="white" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+                <span>Unggah Versi Baru</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- Version Cards Stack (Figma #268:794) -->
+    <div>
+        <?php foreach ($versions as $v): ?>
+            <?php
+            $isActive = (int) ($v['is_active'] ?? 0) === 1;
+            $verString = $v['version_string'] ?? ('v' . ($v['version_number'] ?? '2.1'));
+            $createdDate = $v['created_at_formatted'] ?? ($v['created_at'] ?? '12 Oktober 2026');
+            $uploader = $v['uploader_name'] ?? 'Dewi Lestari';
+            $notes = $v['change_notes'] ?? 'Nomor surat memakai penanda sistem dan blok tanda tangan Kaprodi ditambahkan.';
+            $fileName = $v['file_name'] ?? 'template-surat-pengantar-magang-v2.1.docx';
+            $fileSize = $v['file_size_kb'] ?? 48;
+            $versionId = (int) ($v['id'] ?? 101);
+            ?>
+
+            <div class="<?= $isActive ? 'version-card-active' : 'version-card-inactive' ?>">
+                <div class="version-card-header">
+                    <div class="version-tag-row">
+                        <span class="version-number-title"><?= e($verString) ?></span>
+                        <?php if ($isActive): ?>
+                            <span class="badge-active-version">
+                                <svg width="12" height="12" viewBox="0 0 12 12" fill="none" xmlns="http://www.w3.org/2000/svg">
+                                    <circle cx="6" cy="6" r="5" stroke="#15803D" stroke-width="1.2"/>
+                                    <path d="M3.8 6L5.3 7.5L8.2 4.5" stroke="#15803D" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
+                                </svg>
+                                <span>Versi aktif</span>
+                            </span>
+                        <?php endif; ?>
+                    </div>
+                    <div class="version-uploader-date">
+                        <?= e($createdDate) ?>· oleh <?= e($uploader) ?>
+                    </div>
+                </div>
+
+                <div class="version-change-notes" style="max-width: 540px;">
+                    <?= nl2br(e($notes)) ?>
+                </div>
+
+                <div class="version-file-strip" style="<?= $isActive ? 'justify-content: space-between;' : 'justify-content: flex-start; gap: 20px;' ?>">
+                    <div class="version-file-info">
+                        <?php if ($isActive): ?>
+                            <svg width="14" height="17" viewBox="0 0 14 17" fill="none" xmlns="http://www.w3.org/2000/svg">
+                                <path d="M8.5 1H2.5C1.4 1 0.5 1.9 0.5 3V14.3333C0.5 15.4333 1.4 16.3333 2.5 16.3333H11.1667C12.2667 16.3333 13.1667 15.4333 13.1667 14.3333V5.66667L8.5 1Z" stroke="#0C7D9E" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>
+                                <path d="M8.5 1V5.66667H13.1667" stroke="#0C7D9E" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>
+                                <path d="M3.5 9.5H10M3.5 12H7.5" stroke="#0C7D9E" stroke-width="1.3" stroke-linecap="round"/>
+                            </svg>
+                        <?php else: ?>
+                            <svg width="14" height="17" viewBox="0 0 14 17" fill="none" xmlns="http://www.w3.org/2000/svg">
+                                <path d="M8.5 1H2.5C1.4 1 0.5 1.9 0.5 3V14.3333C0.5 15.4333 1.4 16.3333 2.5 16.3333H11.1667C12.2667 16.3333 13.1667 15.4333 13.1667 14.3333V5.66667L8.5 1Z" stroke="#6F787E" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>
+                                <path d="M8.5 1V5.66667H13.1667" stroke="#6F787E" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>
+                                <path d="M3.5 9.5H10M3.5 12H7.5" stroke="#6F787E" stroke-width="1.3" stroke-linecap="round"/>
+                            </svg>
+                        <?php endif; ?>
+                        <span class="version-filename"><?= e($fileName) ?></span>
+                        <span class="version-filesize">· <?= $fileSize ?> KB</span>
+                    </div>
+
+                    <div style="display: flex; align-items: center; gap: 12px;">
+                        <?php if (!$isActive): ?>
+                            <form method="POST" action="<?= base_url('/staff/templates/' . $tplId . '/versions/' . $versionId . '/activate') ?>" style="margin: 0;">
+                                <?= csrf_field() ?>
+                                <button type="submit" class="btn-activate-version">
+                                    <svg width="13" height="13" viewBox="0 0 13 13" fill="none" xmlns="http://www.w3.org/2000/svg">
+                                        <path d="M1.5 6.5C1.5 3.73858 3.73858 1.5 6.5 1.5C9.26142 1.5 11.5 3.73858 11.5 6.5C11.5 9.26142 9.26142 11.5 6.5 11.5C4.65 11.5 3.04 10.49 2.18 9" stroke="#475569" stroke-width="1.3" stroke-linecap="round"/>
+                                        <path d="M1.5 4V6.5H4" stroke="#475569" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>
+                                    </svg>
+                                    <span>Jadikan versi aktif</span>
+                                </button>
+                            </form>
+                        <?php endif; ?>
+
+                        <a href="<?= base_url('/staff/templates/' . $tplId . '/versions/' . $versionId . '/download') ?>" class="btn-download-version" style="<?= $isActive ? 'color: #0C7D9E;' : 'color: #475569;' ?>">
+                            <svg width="11" height="11" viewBox="0 0 12 12" fill="none" xmlns="http://www.w3.org/2000/svg">
+                                <path d="M6 1.5V8.25M6 8.25L3.375 5.625M6 8.25L8.625 5.625M1.5 10.5H10.5" stroke="<?= $isActive ? '#0C7D9E' : '#475569' ?>" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+                            </svg>
+                            <span>Unduh</span>
+                        </a>
+                    </div>
+                </div>
+            </div>
+        <?php endforeach; ?>
+    </div>
+</div>
+
+<!-- Modal Unggah versi baru (Figma #281:4669 — Screenshot 106) -->
+<div id="modal-upload-version-page" class="modal-signet-overlay" style="display: none;">
+    <div class="modal-signet-dialog" style="max-width: 560px; padding: 28px 32px; border-radius: 8px;">
+        <div class="modal-signet-header" style="margin-bottom: 18px;">
+            <div>
+                <h3 class="modal-signet-title" style="font-size: 20px; font-weight: 700; color: #0B1C30;">Unggah versi baru</h3>
+                <p class="modal-signet-subtitle" style="font-size: 13px; color: #6F787E; margin-top: 4px;">
+                    <?= e($tplName) ?> · versi aktif saat ini v2.1
+                </p>
+            </div>
+            <button type="button" class="modal-signet-close" data-close-modal aria-label="Tutup">&times;</button>
+        </div>
+
+        <form method="POST" action="<?= base_url('/staff/templates/' . $tplId . '/upload-version') ?>" enctype="multipart/form-data">
+            <?= csrf_field() ?>
+            <div style="display: flex; flex-direction: column; gap: 16px;">
+                <!-- File Box -->
+                <div style="border: 1px solid #E2E8F0; border-radius: 8px; padding: 12px 16px; display: flex; align-items: center; justify-content: space-between; gap: 12px; background: #FFFFFF;">
+                    <div style="display: flex; align-items: center; gap: 12px;">
+                        <div class="staff-doc-icon-box" style="width: 36px; height: 36px; background: #E6F4F8; border-radius: 8px;">
+                            <svg width="14" height="17" viewBox="0 0 14 17" fill="none" xmlns="http://www.w3.org/2000/svg">
+                                <path d="M8.5 1H2.5C1.4 1 0.5 1.9 0.5 3V14.3333C0.5 15.4333 1.4 16.3333 2.5 16.3333H11.1667C12.2667 16.3333 13.1667 15.4333 13.1667 14.3333V5.66667L8.5 1Z" stroke="#00637E" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>
+                                <path d="M8.5 1V5.66667H13.1667" stroke="#00637E" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>
+                            </svg>
+                        </div>
+                        <div>
+                            <div id="version-page-file-name" style="font-size: 13px; font-weight: 600; color: #0F172A;">template-surat-pengantar-magang-v2.2.docx</div>
+                            <div style="font-size: 11px; color: #94A3B8; margin-top: 2px;">51 KB</div>
+                        </div>
+                    </div>
+                    <div>
+                        <button type="button" onclick="document.getElementById('input-file-version-page').click()" style="background: none; border: none; color: #0C7D9E; font-size: 12px; font-weight: 600; cursor: pointer; padding: 0;">
+                            Ganti berkas
+                        </button>
+                        <input type="file" id="input-file-version-page" name="template_file" accept=".docx" style="display: none;" onchange="handleFileVersionSelectPage(this)">
+                    </div>
+                </div>
+
+                <!-- Penanda sistem terdeteksi -->
+                <div>
+                    <div style="font-size: 12px; font-weight: 600; color: #334155; margin-bottom: 8px;">Penanda sistem terdeteksi</div>
+                    <div style="display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px;">
+                        <?php foreach (['{{nomor_surat}}', '{{ttd_kaprodi}}', '{{ttd_kajur}}', '{{qr_verifikasi}}'] as $tag): ?>
+                            <span style="display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; background: #F1F5FA; border-radius: 4px; font-family: 'IBM Plex Mono', monospace; font-size: 12px; color: #334155;">
+                                <svg width="10" height="12" viewBox="0 0 10 12" fill="none" xmlns="http://www.w3.org/2000/svg">
+                                    <rect x="1" y="5" width="8" height="6" rx="1" stroke="#475569" stroke-width="1.2"/>
+                                    <path d="M2.8 5V3.4C2.8 2.18 3.78 1.2 5 1.2C6.22 1.2 7.2 2.18 7.2 3.4V5" stroke="#475569" stroke-width="1.2"/>
+                                </svg>
+                                <span><?= $tag ?></span>
+                            </span>
+                        <?php endforeach; ?>
+                    </div>
+                    <div style="background: #ECFDF5; border: 1px solid #A7F3D0; border-radius: 6px; padding: 9px 12px; display: flex; align-items: center; gap: 8px; font-size: 12px; color: #15803D;">
+                        <svg width="14" height="14" viewBox="0 0 14 14" fill="none" xmlns="http://www.w3.org/2000/svg">
+                            <circle cx="7" cy="7" r="6" stroke="#15803D" stroke-width="1.2"/>
+                            <path d="M4.5 7L6.2 8.7L9.5 5.3" stroke="#15803D" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
+                        </svg>
+                        <span>Penanda sama dengan versi sebelumnya (3 dari 3).</span>
+                    </div>
+                </div>
+
+                <!-- Nomor versi -->
+                <div>
+                    <label style="display: block; font-size: 12px; font-weight: 600; color: #334155; margin-bottom: 6px;">Nomor versi</label>
+                    <input type="text" name="version_string" value="v2.2" readonly style="width: 100%; padding: 10px 14px; background: #F1F5F9; border: 1px solid #E2E8F0; border-radius: 6px; font-size: 14px; color: #0F172A; font-family: inherit;">
+                    <div style="font-size: 11px; color: #94A3B8; margin-top: 4px;">Dibuat otomatis.</div>
+                </div>
+
+                <!-- Catatan perubahan * -->
+                <div>
+                    <label style="display: block; font-size: 12px; font-weight: 600; color: #334155; margin-bottom: 6px;">
+                        Catatan perubahan <span style="color: #DC2626;">*</span>
+                    </label>
+                    <textarea name="change_notes" rows="3" required style="width: 100%; padding: 10px 14px; border: 1px solid #DDE3EC; border-radius: 6px; font-size: 13px; color: #0F172A; font-family: inherit; outline: none; resize: vertical;">Format tanggal surat diubah menjadi 'Depok, 5 November 2026'.</textarea>
+                    <div style="font-size: 11px; color: #94A3B8; margin-top: 4px;">Catatan ditampilkan di riwayat dan dikirim ke Staff TU lain.</div>
+                </div>
+
+                <!-- Checkbox Beri Tahu -->
+                <label style="display: flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 500; color: #334155; cursor: pointer;">
+                    <input type="checkbox" name="notify_staff" value="1" checked style="width: 15px; height: 15px; accent-color: #0C7D9E;">
+                    <span>Beri tahu semua Staff TU di jurusan ini.</span>
+                </label>
+            </div>
+
+            <div class="modal-signet-footer" style="border-top: 1px solid #EEF2F6; padding-top: 16px; margin-top: 18px;">
+                <button type="button" data-close-modal style="background: none; border: none; padding: 8px 14px; font-size: 13px; font-weight: 600; color: #334155; cursor: pointer;">
+                    Batal
+                </button>
+                <button type="submit" style="padding: 9px 16px; background: #0C7D9E; border: none; border-radius: 6px; font-size: 13px; font-weight: 600; color: #FFFFFF; cursor: pointer; display: inline-flex; align-items: center; gap: 6px;">
+                    <svg width="12" height="14" viewBox="0 0 12 14" fill="none" xmlns="http://www.w3.org/2000/svg">
+                        <path d="M7 1H2.5C1.67 1 1 1.67 1 2.5V11.5C1 12.33 1.67 13 2.5 13H9.5C10.33 13 11 12.33 11 11.5V5L7 1Z" stroke="white" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>
+                        <path d="M7 1V5H11" stroke="white" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>
+                    </svg>
+                    <span>Unggah Versi Baru</span>
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const btnOpenModal = document.getElementById('btn-open-upload-version-page');
+    const modal = document.getElementById('modal-upload-version-page');
+
+    if (btnOpenModal && modal) {
+        btnOpenModal.addEventListener('click', function() {
+            modal.style.display = 'flex';
+        });
+    }
+
+    document.querySelectorAll('[data-close-modal]').forEach(function(btn) {
+        btn.addEventListener('click', function() {
+            if (modal) modal.style.display = 'none';
+        });
+    });
+
+    window.addEventListener('click', function(e) {
+        if (e.target === modal) modal.style.display = 'none';
+    });
+});
+
+function handleFileVersionSelectPage(input) {
+    if (input.files && input.files[0]) {
+        const nameEl = document.getElementById('version-page-file-name');
+        if (nameEl) nameEl.textContent = input.files[0].name;
+    }
+}
+</script>

@@ -35,10 +35,12 @@ $bulanSingkat = [
 </style>
 
 <div class="page-header" style="margin-bottom: 24px;">
-    <h1 style="font-size: 28px; font-weight: 700; color: #0B1F3A; margin-bottom: 4px;">Template Dokumen</h1>
-    <p style="font-size: 16px; color: #5B6B82; margin: 0;">
+    <h1 style="font-size: 32px; font-weight: 700; color: #0B1F3A; margin: 0 0 8px 0; letter-spacing: -0.01em; line-height: 1.2;">Template Dokumen</h1>
+    <p style="font-size: 17px; color: #5B6B82; margin: 0 0 14px 0; line-height: 1.5; max-width: 640px;">
         Unduh format surat resmi, sesuaikan isinya di Word, lalu unggah saat mengajukan dokumen.
     </p>
+    <!-- Accent Line Horizontal -->
+    <div style="width: 100px; height: 3px; background: #FFCC00; border-radius: 2px; margin-top: 4px;"></div>
 </div>
 
 <!-- Info Alert Strip (Figma #1:3610) -->
@@ -59,7 +61,7 @@ $bulanSingkat = [
     </div>
 
     <!-- Category Pills -->
-    <div class="category-pills" style="display: flex; gap: 8px; flex-wrap: wrap;">
+    <div class="category-pills" style="display: flex; gap: 8px; font-size: 16px; flex-wrap: wrap;">
         <?php
         $categories = [
             'semua'      => 'Semua',
@@ -71,7 +73,7 @@ $bulanSingkat = [
         foreach ($categories as $key => $label):
             $isActive = ($currentCategory === $key);
         ?>
-            <a href="<?= base_url('/templates?category=' . $key . (!empty($currentSearch) ? '&search=' . urlencode($currentSearch) : '')) ?>" 
+            <a href="<?= base_url('/templates?category=' . $key . (!empty($currentSearch) ? '&search=' . urlencode($currentSearch) : '')) ?>"
                class="pill-item <?= $isActive ? 'active' : '' ?>">
                 <?= $label ?>
             </a>
@@ -176,11 +178,11 @@ $bulanSingkat = [
             const title = card.querySelector('h3').textContent.toLowerCase();
             const description = card.querySelector('p').textContent.toLowerCase();
             const category = card.querySelector('span').textContent.toLowerCase();
-            
-            const isMatch = title.includes(searchTerm) || 
-                          description.includes(searchTerm) || 
+
+            const isMatch = title.includes(searchTerm) ||
+                          description.includes(searchTerm) ||
                           category.includes(searchTerm);
-            
+
             if (isMatch) {
                 card.style.display = 'flex';
                 visibleCount++;

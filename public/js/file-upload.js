@@ -140,13 +140,13 @@ function handleFile(file) {
                                 <path d="M1 4L3.5 6.5L9 1" stroke="white" stroke-width="1.5" stroke-linecap="round"/>
                             </svg>
                         </div>
-                        <span style="font-size: 13px; font-weight: 600; color: #15803D;">Penanda sistem ditemukan (4 dari 4)</span>
+                        <span style="font-size: 14px; font-weight: 600; color: #15803D;">Penanda sistem ditemukan (4 dari 4)</span>
                     </div>
                     <div style="display: flex; flex-direction: column; align-items: flex-end; gap: 4px;">
                         <div style="display: flex; gap: 4px; flex-wrap: wrap;">
-                            <span style="padding: 2px 6px; background: rgba(255,255,255,0.8); border: 1px solid rgba(134,239,172,0.6); border-radius: 4px; font-size: 11px; font-family: monospace; color: #15803D; font-weight: 600;">{{nomor_surat}}</span>
-                            <span style="padding: 2px 6px; background: rgba(255,255,255,0.8); border: 1px solid rgba(134,239,172,0.6); border-radius: 4px; font-size: 11px; font-family: monospace; color: #15803D; font-weight: 600;">{{ttd_kaprodi}}</span>
-                            <span style="padding: 2px 6px; background: rgba(255,255,255,0.8); border: 1px solid rgba(134,239,172,0.6); border-radius: 4px; font-size: 11px; font-family: monospace; color: #15803D; font-weight: 600;">{{ttd_kajur}}</span>
+                            <span style="padding: 2px 6px; background: rgba(255,255,255,0.8); border: 1px solid rgba(134,239,172,0.6); border-radius: 4px; font-size: 12px; font-family: monospace; color: #15803D; font-weight: 600;">{{nomor_surat}}</span>
+                            <span style="padding: 2px 6px; background: rgba(255,255,255,0.8); border: 1px solid rgba(134,239,172,0.6); border-radius: 4px; font-size: 12px; font-family: monospace; color: #15803D; font-weight: 600;">{{ttd_kaprodi}}</span>
+                            <span style="padding: 2px 6px; background: rgba(255,255,255,0.8); border: 1px solid rgba(134,239,172,0.6); border-radius: 4px; font-size: 12px; font-family: monospace; color: #15803D; font-weight: 600;">{{ttd_kajur}}</span>
                         </div>
                         <div style="display: flex;">
                             <span style="padding: 2px 6px; background: rgba(255,255,255,0.8); border: 1px solid rgba(134,239,172,0.6); border-radius: 4px; font-size: 11px; font-family: monospace; color: #15803D; font-weight: 600;">{{qr_verifikasi}}</span>

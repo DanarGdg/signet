@@ -4,18 +4,18 @@ $currentUser = auth_user();
 
 // Tentukan apakah user adalah Staff TU Prodi atau Staff TU Jurusan
 $unitType = $currentUser['academic_unit_type'] ?? 'prodi';
-$unitName = $currentUser['unit_name'] ?? 'Teknik Informatika';
+$unitName = $currentUser['unit_name'] ?? (($unitType === 'jurusan') ? 'Teknik Informatika & Komputer' : 'Teknik Informatika');
 $roleTitle = ($unitType === 'jurusan') ? 'Admin Jurusan' : 'Admin Prodi';
 ?>
 <aside class="sidebar">
     <div class="sidebar-logo">
         <a href="<?= base_url('/staff/dashboard') ?>" style="display: flex; align-items: center; justify-content: center; width: 100%;">
-            <img src="<?= asset('assets/images/logo_signet.png') ?>" alt="SIGNET" style="max-height: 48px; width: auto; object-fit: contain; filter: brightness(0) invert(1);">
+            <img src="<?= asset('assets/images/logo_signet_sidebar.png') ?>" alt="SIGNET" style="max-height: 46px; width: auto; object-fit: contain;">
         </a>
     </div>
 
     <ul class="sidebar-menu">
-        <!-- 1. Beranda -->
+        <!-- 1. Beranda (Figma #301:19240) -->
         <li class="sidebar-item <?= ($currentPath === '/staff/dashboard' || $currentPath === '/dashboard') ? 'active' : '' ?>">
             <a href="<?= base_url('/staff/dashboard') ?>">
                 <img src="<?= asset('assets/icons/icon_home.svg') ?>" class="sidebar-icon" alt="">
@@ -23,49 +23,74 @@ $roleTitle = ($unitType === 'jurusan') ? 'Admin Jurusan' : 'Admin Prodi';
             </a>
         </li>
 
-        <!-- 2. Antrean Dokumen (Core Dev 1) -->
+        <!-- 2. Antrean Dokumen (Figma #301:19244 — Clipboard List Icon) -->
         <li class="sidebar-item <?= str_starts_with($currentPath, '/staff/queue') ? 'active' : '' ?>">
             <a href="<?= base_url('/staff/queue/needs-review') ?>">
-                <img src="<?= asset('assets/icons/icon_dokumen_saya.svg') ?>" class="sidebar-icon" alt="">
+                <svg class="sidebar-svg-icon" width="17" height="19" viewBox="0 0 17 19" fill="none" xmlns="http://www.w3.org/2000/svg">
+                    <path d="M5 9.5H12M5 13H10M5.5 2.5H3.5C2.39543 2.5 1.5 3.39543 1.5 4.5V15.5C1.5 16.6046 2.39543 17.5 3.5 17.5H13.5C14.6046 17.5 15.5 16.6046 15.5 15.5V4.5C15.5 3.39543 14.6046 2.5 13.5 2.5H11.5M5.5 2.5C5.5 1.94772 5.94772 1.5 6.5 1.5H10.5C11.0523 1.5 11.5 1.94772 11.5 2.5M5.5 2.5C5.5 3.05228 5.94772 3.5 6.5 3.5H10.5C11.0523 3.5 11.5 3.05228 11.5 2.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
                 <span>Antrean Dokumen</span>
             </a>
         </li>
 
-        <!-- 3. Ajukan Dokumen -->
-        <li class="sidebar-item <?= str_starts_with($currentPath, '/submissions') ? 'active' : '' ?>">
-            <a href="<?= base_url('/submissions/create') ?>">
-                <img src="<?= asset('assets/icons/icon_ajukan.svg') ?>" class="sidebar-icon" alt="">
+        <!-- 3. Ajukan Dokumen (Figma #301:19250 — Cloud Upload Icon) -->
+        <li class="sidebar-item <?= str_starts_with($currentPath, '/staff/submissions') ? 'active' : '' ?>">
+            <a href="<?= base_url('/staff/submissions/create') ?>">
+                <svg class="sidebar-svg-icon" width="18" height="18" viewBox="0 0 18 18" fill="none" xmlns="http://www.w3.org/2000/svg">
+                    <path d="M5.5 14.5H4.5C2.567 14.5 1 12.933 1 11C1 9.216 2.334 7.744 4.06 7.528C4.47 4.966 6.685 3 9.35 3C12.305 3 14.7 5.395 14.7 8.35C16.025 8.698 17 9.903 17 11.35C17 13.09 15.59 14.5 13.85 14.5H12.5M9 15.5V9.5M9 9.5L6.5 12M9 9.5L11.5 12" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
                 <span>Ajukan Dokumen</span>
             </a>
         </li>
 
-        <!-- 4. Pengajuan Saya -->
+        <!-- 4. Pengajuan Saya (Figma #301:19254 — Document Clock Icon) -->
         <li class="sidebar-item <?= str_starts_with($currentPath, '/my-documents') ? 'active' : '' ?>">
             <a href="<?= base_url('/my-documents/in-progress') ?>">
-                <img src="<?= asset('assets/icons/icon_ttd_sendiri.svg') ?>" class="sidebar-icon" alt="">
+                <svg class="sidebar-svg-icon" width="17" height="18" viewBox="0 0 17 18" fill="none" xmlns="http://www.w3.org/2000/svg">
+                    <path d="M9.5 1.5H3.5C2.39543 1.5 1.5 2.39543 1.5 3.5V14.5C1.5 15.6046 2.39543 16.5 3.5 16.5H8M9.5 1.5L13.5 5.5M9.5 1.5V5.5H13.5M13.5 5.5V8.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+                    <circle cx="12.5" cy="13.5" r="3.2" stroke="currentColor" stroke-width="1.5"/>
+                    <path d="M12.5 12V13.5L13.5 14.2" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>
+                </svg>
                 <span>Pengajuan Saya</span>
             </a>
         </li>
 
-        <!-- 5. Pengajuan Masal (Dev 2) -->
+        <!-- 5. Pengajuan Masal (Figma #301:19258 — Stacked Layers Icon) -->
         <li class="sidebar-item <?= str_starts_with($currentPath, '/staff/batch') ? 'active' : '' ?>">
             <a href="<?= base_url('/staff/batch') ?>">
-                <img src="<?= asset('assets/icons/icon_template.svg') ?>" class="sidebar-icon" alt="">
+                <svg class="sidebar-svg-icon" width="17" height="18" viewBox="0 0 17 18" fill="none" xmlns="http://www.w3.org/2000/svg">
+                    <path d="M8.5 2L1.5 5.8L8.5 9.6L15.5 5.8L8.5 2Z" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+                    <path d="M1.5 9.5L8.5 13.3L15.5 9.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+                    <path d="M1.5 13.2L8.5 17L15.5 13.2" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
                 <span>Pengajuan Masal</span>
             </a>
         </li>
 
-        <!-- 6. Master Jenis Dokumen (Dev 3 - Khusus Staff TU Jurusan / Koordinator) -->
-        <?php if ($unitType === 'jurusan'): ?>
-        <li class="sidebar-item <?= str_starts_with($currentPath, '/staff/document-types') ? 'active' : '' ?>">
-            <a href="<?= base_url('/staff/document-types') ?>">
-                <img src="<?= asset('assets/icons/icon_pengaturan.svg') ?>" class="sidebar-icon" alt="">
-                <span>Jenis Dokumen</span>
+        <!-- 6. Arsip Surat (Figma #301:19261 — Archive Box Icon) -->
+        <li class="sidebar-item <?= (str_starts_with($currentPath, '/staff/archive') || str_starts_with($currentPath, '/staff/arsip-surat')) ? 'active' : '' ?>">
+            <a href="<?= base_url('/staff/archive') ?>">
+                <svg class="sidebar-svg-icon" width="17" height="17" viewBox="0 0 17 17" fill="none" xmlns="http://www.w3.org/2000/svg">
+                    <rect x="1.2" y="2" width="14.6" height="3.5" rx="1" stroke="currentColor" stroke-width="1.6"/>
+                    <path d="M2.5 5.5V13.5C2.5 14.3284 3.17157 15 4 15H13C13.8284 15 14.5 14.3284 14.5 13.5V5.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+                    <path d="M6.8 9H10.2" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+                </svg>
+                <span>Arsip Surat</span>
             </a>
         </li>
-        <?php endif; ?>
 
-        <!-- 7. Template Surat (Dev 3) -->
+        <!-- 7. Permintaan Dosen (Figma #301:19265 — Lecturer Raise Hand Icon) -->
+        <li class="sidebar-item <?= (str_starts_with($currentPath, '/staff/permintaan-dosen') || str_starts_with($currentPath, '/staff/lecturer-requests')) ? 'active' : '' ?>">
+            <a href="<?= base_url('/staff/permintaan-dosen') ?>">
+                <svg class="sidebar-svg-icon" width="17" height="19" viewBox="0 0 17 19" fill="none" xmlns="http://www.w3.org/2000/svg">
+                    <circle cx="8.5" cy="4.2" r="2.2" stroke="currentColor" stroke-width="1.6"/>
+                    <path d="M4.5 17.5V12.5L2.5 9.5M12.5 17.5V11.5L15 8M5.5 8.5H11.5V13H5.5V8.5Z" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+                <span>Permintaan Dosen</span>
+            </a>
+        </li>
+
+        <!-- 8. Template Surat (Figma #301:19269 — Document Lines Icon) -->
         <li class="sidebar-item <?= str_starts_with($currentPath, '/staff/templates') ? 'active' : '' ?>">
             <a href="<?= base_url('/staff/templates') ?>">
                 <img src="<?= asset('assets/icons/icon_template.svg') ?>" class="sidebar-icon" alt="">
@@ -73,40 +98,46 @@ $roleTitle = ($unitType === 'jurusan') ? 'Admin Jurusan' : 'Admin Prodi';
             </a>
         </li>
 
-        <!-- 8. Arsip Surat (Dev 4) -->
-        <li class="sidebar-item <?= str_starts_with($currentPath, '/staff/archive') ? 'active' : '' ?>">
-            <a href="<?= base_url('/staff/archive') ?>">
-                <img src="<?= asset('assets/icons/icon_dokumen_saya.svg') ?>" class="sidebar-icon" alt="">
-                <span>Arsip Surat</span>
+        <!-- 9. Jenis Dokumen (Figma #301:19273 — Khusus Staff TU Jurusan / Koordinator) -->
+        <?php if ($unitType === 'jurusan'): ?>
+        <li class="sidebar-item <?= str_starts_with($currentPath, '/staff/document-types') ? 'active' : '' ?>">
+            <a href="<?= base_url('/staff/document-types') ?>">
+                <svg class="sidebar-svg-icon" width="17" height="15" viewBox="0 0 17 15" fill="none" xmlns="http://www.w3.org/2000/svg">
+                    <circle cx="2" cy="2.5" r="1.3" fill="currentColor"/>
+                    <circle cx="2" cy="7.5" r="1.3" fill="currentColor"/>
+                    <circle cx="2" cy="12.5" r="1.3" fill="currentColor"/>
+                    <path d="M6 2.5H15.5M6 7.5H15.5M6 12.5H15.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+                </svg>
+                <span>Jenis Dokumen</span>
             </a>
         </li>
+        <?php endif; ?>
 
-        <!-- 9. Permintaan Dosen (Dev 4) -->
-        <li class="sidebar-item <?= str_starts_with($currentPath, '/staff/lecturer-requests') ? 'active' : '' ?>">
-            <a href="<?= base_url('/staff/lecturer-requests') ?>">
-                <img src="<?= asset('assets/icons/icon_ajukan.svg') ?>" class="sidebar-icon" alt="">
-                <span>Permintaan Dosen</span>
-            </a>
-        </li>
-
-        <!-- 10. Riwayat & Log (Dev 4) -->
+        <!-- 10. Riwayat & Log (Figma #301:19277 — History Clock Counter-Clockwise Icon) -->
         <li class="sidebar-item <?= str_starts_with($currentPath, '/staff/logs') ? 'active' : '' ?>">
             <a href="<?= base_url('/staff/logs') ?>">
-                <img src="<?= asset('assets/icons/icon_verifikasi.svg') ?>" class="sidebar-icon" alt="">
-                <span>Riwayat & Log</span>
+                <svg class="sidebar-svg-icon" width="17" height="17" viewBox="0 0 17 17" fill="none" xmlns="http://www.w3.org/2000/svg">
+                    <path d="M2.2 6.2C3.1 3.5 5.6 1.5 8.6 1.5C12.4 1.5 15.5 4.6 15.5 8.5C15.5 12.4 12.4 15.5 8.6 15.5C5.4 15.5 2.7 13.3 1.9 10.3" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+                    <path d="M1.5 2.8V6.4H5.1" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+                    <path d="M8.6 5.2V8.6L11 10.2" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+                <span>Riwayat &amp; Log</span>
             </a>
         </li>
 
-        <!-- 11. Verifikasi Dokumen -->
+        <!-- 11. Verifikasi Dokumen (Figma #301:19280 — Shield Checkmark Icon) -->
         <li class="sidebar-item <?= str_starts_with($currentPath, '/verification') ? 'active' : '' ?>">
             <a href="<?= base_url('/verification') ?>">
-                <img src="<?= asset('assets/icons/icon_verifikasi.svg') ?>" class="sidebar-icon" alt="">
+                <svg class="sidebar-svg-icon" width="15" height="17" viewBox="0 0 15 17" fill="none" xmlns="http://www.w3.org/2000/svg">
+                    <path d="M7.5 1.5L1.5 3.8V8.2C1.5 11.9 4.05 14.95 7.5 15.8C10.95 14.95 13.5 11.9 13.5 8.2V3.8L7.5 1.5Z" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+                    <path d="M5.2 8.5L6.8 10.1L10 6.8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
                 <span>Verifikasi Dokumen</span>
             </a>
         </li>
     </ul>
 
-    <!-- Footer Sidebar Profil Sesuai Figma #151:54-56 -->
+    <!-- Footer Sidebar Profil Sesuai Figma #276:459 -->
     <div class="sidebar-footer">
         <div class="sidebar-user">
             <div class="sidebar-avatar">

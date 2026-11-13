@@ -25,7 +25,8 @@ class User extends Model {
                    s.class_name,
                    l.position AS lecturer_position,
                    st.service_category AS staff_service_category,
-                   au.name AS unit_name
+                   au.name AS unit_name,
+                   au.type AS academic_unit_type
             FROM {$this->table} u
             LEFT JOIN students s ON u.id = s.user_id
             LEFT JOIN lecturers l ON u.id = l.user_id
