@@ -155,22 +155,49 @@ class SelfSignController extends Controller {
             $step = 1;
         }
 
-        // Bersihkan draf sesi jika diminta reset, dokumen baru, atau state kosong
-        if ($request->input('new') === '1' || $request->input('reset') === '1' || $request->input('state') === 'empty') {
+        // Jika membuka halaman utama /self-sign/create secara langsung (bukan navigasi kembali / wizard aktif),
+        // atau jika diminta reset/baru, bersihkan draf agar upload dokumen bersih dari awal
+        $isFreshStep1 = ($step === 1 && $request->input('step') === null && $request->input('resume') !== '1');
+        if ($isFreshStep1 || $request->input('new') === '1' || $request->input('reset') === '1' || $request->input('state') === 'empty') {
             Session::remove('self_sign_draft');
         }
 
-        // Di Tahap 3 (Selesai), bersihkan draf kerja sesi agar kunjungan berikutnya segar
-        if ($step === 3) {
-            Session::remove('self_sign_draft');
+        $docDraft = Session::get('self_sign_draft');
+
+        // Jika di Tahap 3 dan ada parameter code atau sudah ada signed pdf
+        $trackingCodeParam = $request->input('code');
+        if ($step === 3 && $trackingCodeParam) {
+            try {
+                $docModel = new Document();
+                $dbDoc = $docModel->findBySubmissionCode($trackingCodeParam);
+                if ($dbDoc && !empty($dbDoc['notes'])) {
+                    $notes = json_decode($dbDoc['notes'], true);
+                    if (!empty($notes['file_path'])) {
+                        $docDraft['final_pdf_url'] = base_url($notes['file_path']);
+                        $docDraft['file_url'] = $notes['file_path'];
+                        $docDraft['file_name'] = $dbDoc['title'] ?? ($docDraft['file_name'] ?? 'Dokumen_Bertanda_Tangan.pdf');
+                        $docDraft['uploaded'] = true;
+                    }
+                }
+            } catch (\Throwable $e) {}
         }
 
-        $docDraft = Session::get('self_sign_draft', [
-            'file_name'  => 'Surat_Pernyataan_Kesanggupan_Magang.pdf',
-            'file_size'  => '245 KB',
-            'file_url'   => '/assets/docs/sample_template.pdf',
-            'uploaded'   => ($request->input('state') === 'configured'),
-        ]);
+        if (empty($docDraft)) {
+            $docDraft = [
+                'file_name'        => '',
+                'file_size'        => '',
+                'file_url'         => '',
+                'page'             => 1,
+                'position'         => 'bottom_left',
+                'has_marker'       => false,
+                'has_ttd'          => false,
+                'has_qr'           => false,
+                'markers'          => [],
+                'missing_markers'  => ['{{ttd_saya}}', '{{qr_verifikasi}}'],
+                'uploaded'         => false,
+            ];
+            Session::set('self_sign_draft', $docDraft);
+        }
 
         $this->render('mahasiswa.self-sign.create', [
             'title'    => 'Tandatangani Dokumen',
@@ -185,29 +212,30 @@ class SelfSignController extends Controller {
      */
     public function uploadDocument(Request $request, Response $response): void {
         $file = $_FILES['document_file'] ?? null;
-        $hasMarkerInput = $request->input('has_marker');
 
         if (!$file || empty($file['tmp_name']) || $file['error'] !== UPLOAD_ERR_OK) {
-            $existing = Session::get('self_sign_draft', [
-                'file_name'  => 'Surat_Pernyataan_Kesanggupan_Magang.pdf',
-                'file_size'  => '245 KB',
-                'file_url'   => '/assets/docs/sample_template.pdf',
-                'page'       => 1,
-                'position'   => 'bottom_left',
-                'has_marker' => false,
-                'uploaded'   => true,
-            ]);
-            if ($hasMarkerInput !== null) {
-                $existing['has_marker'] = ($hasMarkerInput === '1' || $hasMarkerInput === 'true');
+            if (!empty($_SERVER['HTTP_X_REQUESTED_WITH']) || str_contains($_SERVER['HTTP_ACCEPT'] ?? '', 'application/json')) {
+                $this->json([
+                    'status'  => 'error',
+                    'valid'   => false,
+                    'message' => 'Berkas PDF tidak terunggah atau terjadi kesalahan saat upload.',
+                ], 400);
+                return;
             }
-            $existing['uploaded'] = true;
-            Session::set('self_sign_draft', $existing);
-            $response->redirect('/self-sign/create?step=2');
+            $response->redirect('/self-sign/create?step=1&error=upload_failed');
             return;
         }
 
         $ext = strtolower(pathinfo($file['name'], PATHINFO_EXTENSION));
         if ($ext !== 'pdf') {
+            if (!empty($_SERVER['HTTP_X_REQUESTED_WITH']) || str_contains($_SERVER['HTTP_ACCEPT'] ?? '', 'application/json')) {
+                $this->json([
+                    'status'  => 'error',
+                    'valid'   => false,
+                    'message' => 'Format berkas tidak didukung. Harap pilih berkas PDF.',
+                ], 400);
+                return;
+            }
             $response->redirect('/self-sign/create?step=1&error=invalid_type');
             return;
         }
@@ -225,28 +253,96 @@ class SelfSignController extends Controller {
         $bytes = @filesize($destPath) ?: 0;
         $sizeKb = max(1, (int) round($bytes / 1024));
 
-        // Deteksi penanda {{ttd_saya}} di dalam isi PDF atau dari input client
-        $rawContent = @file_get_contents($destPath) ?: '';
-        $detectedInFile = (stripos($rawContent, '{{ttd_saya}}') !== false || stripos($file['name'], 'ttd_saya') !== false || stripos($file['name'], 'marker') !== false);
-        $hasMarker = ($hasMarkerInput !== null && $hasMarkerInput !== '')
-            ? ($hasMarkerInput === '1' || $hasMarkerInput === 'true')
-            : $detectedInFile;
+        // Scan variabel {{ttd_saya}} dan {{qr_verifikasi}} langsung dari file PDF
+        $scanResult = \App\Helpers\PdfSigner::scanMarkers($destPath);
+        $hasBothMarkers = !empty($scanResult['has_markers']);
+        $missing = $scanResult['missing'] ?? [];
+
+        $user = $this->getCurrentUser() ?? [];
+        $sigPath = '';
+        if (!empty($user['signature_image'])) {
+            $sigCandidate = BASE_PATH . '/public/' . ltrim($user['signature_image'], '/');
+            if (file_exists($sigCandidate)) {
+                $sigPath = $sigCandidate;
+            }
+        }
+
+        $trackingCode = $this->generateTrackingCode(413);
+        $signedFileName = 'signed_' . time() . '_' . $cleanName;
+        $signedOutputPath = $uploadDir . '/' . $signedFileName;
+        $signedRelativeUrl = '/storage/uploads/documents/' . $signedFileName;
+
+        $signedReady = false;
+        if ($hasBothMarkers) {
+            $signedReady = \App\Helpers\PdfSigner::stamp(
+                $destPath,
+                $signedOutputPath,
+                $sigPath,
+                (string)($user['name'] ?? 'Mahasiswa'),
+                (string)($user['nim_nip'] ?? ''),
+                $trackingCode,
+                'bottom_left',
+                1,
+                $scanResult['markers'] ?? []
+            );
+        }
+
+        $finalRelUrl = $signedReady ? $signedRelativeUrl : ('/storage/uploads/documents/' . $fileName);
+        $finalFullUrl = base_url($finalRelUrl);
 
         $draft = [
-            'file_name'  => $file['name'],
-            'file_size'  => $sizeKb . ' KB',
-            'file_url'   => '/storage/uploads/documents/' . $fileName,
-            'page'       => 1,
-            'position'   => 'bottom_left',
-            'has_marker' => $hasMarker,
-            'uploaded'   => true,
+            'file_name'        => $file['name'],
+            'file_size'        => $sizeKb . ' KB',
+            'file_url'         => '/storage/uploads/documents/' . $fileName,
+            'signed_pdf_url'   => $finalRelUrl,
+            'final_pdf_url'    => $finalFullUrl,
+            'tracking_code'    => $trackingCode,
+            'page'             => 1,
+            'position'         => 'bottom_left',
+            'has_marker'       => $hasBothMarkers,
+            'has_ttd'          => !empty($scanResult['has_ttd']),
+            'has_qr'           => !empty($scanResult['has_qr']),
+            'markers'          => $scanResult['markers'] ?? [],
+            'missing_markers'  => $missing,
+            'total_pages'      => $scanResult['total_pages'] ?? 1,
+            'uploaded'         => $hasBothMarkers,
         ];
-        Session::set('self_sign_draft', $draft);
 
-        if (!empty($_SERVER['HTTP_X_REQUESTED_WITH']) || str_contains($_SERVER['HTTP_ACCEPT'] ?? '', 'application/json')) {
+        if ($hasBothMarkers) {
+            Session::set('self_sign_draft', $draft);
+        }
+
+        $isAjax = (!empty($_SERVER['HTTP_X_REQUESTED_WITH']) || str_contains($_SERVER['HTTP_ACCEPT'] ?? '', 'application/json'));
+
+        if (!$hasBothMarkers) {
+            $missingText = !empty($missing) ? implode(' dan ', $missing) : '{{ttd_saya}} atau {{qr_verifikasi}}';
+            $errMsg = "Dokumen tidak valid. Penanda {$missingText} tidak ditemukan.";
+
+            if ($isAjax) {
+                $this->json([
+                    'status'  => 'error',
+                    'valid'   => false,
+                    'message' => $errMsg,
+                    'missing' => $missing,
+                    'scan'    => $scanResult,
+                    'draft'   => $draft,
+                ], 422);
+                return;
+            }
+
+            $response->redirect('/self-sign/create?step=1&error=invalid_markers');
+            return;
+        }
+
+        if ($isAjax) {
             $this->json([
-                'status' => 'success',
-                'draft'  => $draft,
+                'status'         => 'success',
+                'valid'          => true,
+                'message'        => 'Dokumen valid. Penanda {{ttd_saya}} dan {{qr_verifikasi}} berhasil ditemukan.',
+                'draft'          => $draft,
+                'scan'           => $scanResult,
+                'signed_pdf_url' => $finalFullUrl,
+                'tracking_code'  => $trackingCode,
             ]);
             return;
         }
@@ -335,32 +431,58 @@ class SelfSignController extends Controller {
             $sourceFile = BASE_PATH . '/public/assets/docs/sample_template.pdf';
         }
 
-        $signedFileName = 'signed_' . time() . '_' . preg_replace('/[^a-zA-Z0-9_\-\.]/', '_', $title);
-        $outputFile = BASE_PATH . '/public/storage/uploads/documents/' . $signedFileName;
-        $relativeDownloadUrl = '/storage/uploads/documents/' . $signedFileName;
-
-        $sigPath = '';
-        if (!empty($user['signature_image'])) {
-            $sigCandidate = BASE_PATH . '/public/' . ltrim($user['signature_image'], '/');
-            if (file_exists($sigCandidate)) {
-                $sigPath = $sigCandidate;
+        $relativeDownloadUrl = '';
+        if (!empty($draft['signed_pdf_url'])) {
+            $existingSigned = BASE_PATH . '/public/' . ltrim($draft['signed_pdf_url'], '/');
+            if (file_exists($existingSigned)) {
+                $relativeDownloadUrl = $draft['signed_pdf_url'];
             }
         }
 
-        $stamped = \App\Helpers\PdfSigner::stamp(
-            $sourceFile,
-            $outputFile,
-            $sigPath,
-            (string)($user['name'] ?? 'Aulia Rahma'),
-            (string)($user['nim_nip'] ?? '250741110'),
-            $trackingCode,
-            $position,
-            $page
-        );
+        if (empty($relativeDownloadUrl)) {
+            $signedFileName = 'signed_' . time() . '_' . preg_replace('/[^a-zA-Z0-9_\-\.]/', '_', $title);
+            $outputFile = BASE_PATH . '/public/storage/uploads/documents/' . $signedFileName;
+            $relativeDownloadUrl = '/storage/uploads/documents/' . $signedFileName;
 
-        $savedFileRelPath = $stamped ? $relativeDownloadUrl : ($draft['file_url'] ?? '/assets/docs/sample_template.pdf');
+            $sigPath = '';
+            if (!empty($user['signature_image'])) {
+                $sigCandidate = BASE_PATH . '/public/' . ltrim($user['signature_image'], '/');
+                if (file_exists($sigCandidate)) {
+                    $sigPath = $sigCandidate;
+                }
+            }
+
+            // Ambil penanda variabel jika ada di draft sesi
+            $markers = $draft['markers'] ?? null;
+            if (empty($markers) && file_exists($sourceFile)) {
+                $scan = \App\Helpers\PdfSigner::scanMarkers($sourceFile);
+                if (!empty($scan['markers'])) {
+                    $markers = $scan['markers'];
+                }
+            }
+
+            $stamped = \App\Helpers\PdfSigner::stamp(
+                $sourceFile,
+                $outputFile,
+                $sigPath,
+                (string)($user['name'] ?? 'Aulia Rahma'),
+                (string)($user['nim_nip'] ?? '250741110'),
+                $trackingCode,
+                $position,
+                $page,
+                $markers
+            );
+
+            if (!$stamped) {
+                $relativeDownloadUrl = $draft['file_url'] ?? '/assets/docs/sample_template.pdf';
+            }
+        }
+
+        $savedFileRelPath = $relativeDownloadUrl;
         $finalDownloadUrl = base_url($savedFileRelPath);
         $draft['final_pdf_url'] = $finalDownloadUrl;
+        $draft['signed_pdf_url'] = $savedFileRelPath;
+        $draft['file_url'] = $savedFileRelPath;
         Session::set('self_sign_draft', $draft);
 
         try {

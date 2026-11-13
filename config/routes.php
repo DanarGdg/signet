@@ -84,9 +84,16 @@ $router->get('/staff/document-types/create', [\App\Controllers\Staff\DocumentTyp
 $router->post('/staff/document-types/store', [\App\Controllers\Staff\DocumentTypeController::class, 'store'], ['auth', 'role:staff_tu', 'csrf']);
 $router->get('/staff/document-types/{id}/edit', [\App\Controllers\Staff\DocumentTypeController::class, 'edit'], ['auth', 'role:staff_tu']);
 $router->post('/staff/document-types/{id}/update', [\App\Controllers\Staff\DocumentTypeController::class, 'update'], ['auth', 'role:staff_tu', 'csrf']);
+$router->post('/staff/document-types/{id}/delete', [\App\Controllers\Staff\DocumentTypeController::class, 'destroy'], ['auth', 'role:staff_tu', 'csrf']);
+$router->post('/staff/document-types/{id}/toggle-status', [\App\Controllers\Staff\DocumentTypeController::class, 'toggleStatus'], ['auth', 'role:staff_tu', 'csrf']);
+
 $router->get('/staff/templates', [\App\Controllers\Staff\TemplateController::class, 'index'], ['auth', 'role:staff_tu']);
 $router->post('/staff/templates/upload', [\App\Controllers\Staff\TemplateController::class, 'upload'], ['auth', 'role:staff_tu', 'csrf']);
 $router->get('/staff/templates/{id}/versions', [\App\Controllers\Staff\TemplateController::class, 'versions'], ['auth', 'role:staff_tu']);
+$router->post('/staff/templates/{id}/versions/upload', [\App\Controllers\Staff\TemplateController::class, 'uploadVersion'], ['auth', 'role:staff_tu', 'csrf']);
+$router->post('/staff/templates/{id}/versions/{versionId}/activate', [\App\Controllers\Staff\TemplateController::class, 'activateVersion'], ['auth', 'role:staff_tu', 'csrf']);
+$router->get('/staff/templates/{id}/download', [\App\Controllers\Staff\TemplateController::class, 'download'], ['auth', 'role:staff_tu']);
+$router->get('/staff/templates/{id}/versions/{versionId}/download', [\App\Controllers\Staff\TemplateController::class, 'downloadVersion'], ['auth', 'role:staff_tu']);
 
 // 8. Arsip Surat
 $router->get('/staff/archive', [\App\Controllers\Staff\ArchiveController::class, 'index'], ['auth', 'role:staff_tu']);
@@ -97,5 +104,8 @@ $router->get('/staff/arsip-surat/{id}/drawer', [\App\Controllers\Staff\ArchiveCo
 $router->get('/staff/permintaan-dosen', [\App\Controllers\Staff\PermintaanDosenController::class, 'index'], ['auth', 'role:staff_tu']);
 $router->get('/staff/permintaan-dosen/{id}', [\App\Controllers\Staff\PermintaanDosenController::class, 'detail'], ['auth', 'role:staff_tu']);
 $router->post('/staff/permintaan-dosen/{id}/send', [\App\Controllers\Staff\PermintaanDosenController::class, 'send'], ['auth', 'role:staff_tu', 'csrf']);
+$router->get('/staff/lecturer-requests', [\App\Controllers\Staff\PermintaanDosenController::class, 'index'], ['auth', 'role:staff_tu']);
+$router->get('/staff/lecturer-requests/{id}', [\App\Controllers\Staff\PermintaanDosenController::class, 'detail'], ['auth', 'role:staff_tu']);
+$router->post('/staff/lecturer-requests/{id}/send', [\App\Controllers\Staff\PermintaanDosenController::class, 'send'], ['auth', 'role:staff_tu', 'csrf']);
 $router->get('/staff/logs', [\App\Controllers\Staff\ActivityLogController::class, 'index'], ['auth', 'role:staff_tu']);
 

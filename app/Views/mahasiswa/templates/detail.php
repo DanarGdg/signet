@@ -231,7 +231,6 @@ $user = auth_user();
         <!-- 5-Step Stepper List (Node #2:310 - #2:371) -->
         <div class="figma-stepper-container" style="display: flex; flex-direction: column; gap: 0;">
             
-            <!-- Step 1: Diajukan -->
             <div class="figma-stepper-row">
                 <div class="figma-stepper-axis">
                     <div class="figma-stepper-circle">1</div>
@@ -243,7 +242,6 @@ $user = auth_user();
                 </div>
             </div>
 
-            <!-- Step 2: Diperiksa TU -->
             <div class="figma-stepper-row">
                 <div class="figma-stepper-axis">
                     <div class="figma-stepper-circle">2</div>
@@ -272,7 +270,7 @@ $user = auth_user();
                         <div style="font-size: 16px; font-weight: 600; color: #191C1F;">Kaprodi</div>
                         <div style="font-size: 14px; color: #64748B;">Teknik Informatika</div>
                     </div>
-                    <div class="figma-stepper-badge">
+                    <div class="figma-stepper-badge-sign">
                         <img src="<?= asset('assets/icons/icon_sign_badge.svg') ?>" style="width: 11px; height: 10px;" alt="">
                         <span>Tanda Tangan</span>
                     </div>
@@ -290,7 +288,7 @@ $user = auth_user();
                         <div style="font-size: 16px; font-weight: 600; color: #191C1F;">Kajur</div>
                         <div style="font-size: 14px; color: #64748B;">JTIK</div>
                     </div>
-                    <div class="figma-stepper-badge">
+                    <div class="figma-stepper-badge-sign">
                         <img src="<?= asset('assets/icons/icon_sign_badge.svg') ?>" style="width: 11px; height: 10px;" alt="">
                         <span>Tanda Tangan</span>
                     </div>

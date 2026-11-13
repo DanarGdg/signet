@@ -9,7 +9,7 @@ $isPengaturanActive = str_starts_with($currentPath, '/settings');
 <aside class="sidebar">
     <div class="sidebar-logo">
         <a href="<?= base_url('/dashboard') ?>" style="display: flex; align-items: center; justify-content: center; width: 100%;">
-            <img src="<?= asset('assets/images/logo_signet.png') ?>" alt="SIGNET" style="max-height: 48px; width: auto; object-fit: contain; filter: brightness(0) invert(1);">
+            <img src="<?= asset('assets/images/logo_signet_sidebar.png') ?>" alt="SIGNET" style="max-height: 46px; width: auto; object-fit: contain;">
         </a>
     </div>
 

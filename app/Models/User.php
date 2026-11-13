@@ -18,7 +18,7 @@ class User extends Model {
 
     public function findByNimOrEmail(string $identifier): ?array {
         $stmt = $this->db->prepare("
-            SELECT u.*, a.name AS unit_name 
+            SELECT u.*, a.name AS unit_name, a.type AS academic_unit_type 
             FROM {$this->table} u
             LEFT JOIN academic_units a ON u.academic_unit_id = a.id
             WHERE u.email = :id1 OR u.nim_nip = :id2 
