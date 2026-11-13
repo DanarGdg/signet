@@ -11,6 +11,12 @@ use App\Controllers\Mahasiswa\MyDocumentController;
 use App\Controllers\Mahasiswa\SubmissionController;
 use App\Controllers\Mahasiswa\TemplateController;
 use App\Controllers\Mahasiswa\SelfSignController;
+use App\Controllers\Dosen\DashboardController as DosenDashboardController;
+use App\Controllers\Dosen\ActionController as DosenActionController;
+use App\Controllers\Dosen\RequestController as DosenRequestController;
+use App\Controllers\Dosen\HistoryController as DosenHistoryController;
+use App\Controllers\Dosen\SelfSignController as DosenSelfSignController;
+use App\Controllers\Dosen\SettingsController as DosenSettingsController;
 
 // === Halaman Publik & Auth ===
 $router->get('/', [AuthController::class, 'loginForm']);
@@ -115,4 +121,29 @@ $router->get('/staff/lecturer-requests', [\App\Controllers\Staff\PermintaanDosen
 $router->get('/staff/lecturer-requests/{id}', [\App\Controllers\Staff\PermintaanDosenController::class, 'detail'], ['auth', 'role:staff_tu']);
 $router->post('/staff/lecturer-requests/{id}/send', [\App\Controllers\Staff\PermintaanDosenController::class, 'send'], ['auth', 'role:staff_tu', 'csrf']);
 $router->get('/staff/logs', [\App\Controllers\Staff\ActivityLogController::class, 'index'], ['auth', 'role:staff_tu']);
+
+// === Modul Dosen ===
+// 1. Beranda
+$router->get('/dosen/beranda', [DosenDashboardController::class, 'index'], ['auth', 'role:dosen,verifikator,penandatangan']);
+$router->get('/dosen', [DosenDashboardController::class, 'index'], ['auth', 'role:dosen,verifikator,penandatangan']);
+$router->get('/dosen/dashboard', [DosenDashboardController::class, 'index'], ['auth', 'role:dosen,verifikator,penandatangan']);
+
+// 2. Perlu Tindakan
+$router->get('/dosen/perlu-tindakan/tanda-tangan', [DosenActionController::class, 'signature'], ['auth', 'role:dosen,verifikator,penandatangan']);
+$router->get('/dosen/perlu-tindakan/acc', [DosenActionController::class, 'acc'], ['auth', 'role:dosen,verifikator,penandatangan']);
+$router->get('/dosen/perlu-tindakan/dari-mahasiswa', [DosenActionController::class, 'fromStudent'], ['auth', 'role:dosen,verifikator,penandatangan']);
+
+// 3. Minta Surat
+$router->get('/dosen/minta-surat', [DosenRequestController::class, 'index'], ['auth', 'role:dosen,verifikator,penandatangan']);
+
+// 4. Riwayat
+$router->get('/dosen/riwayat', [DosenHistoryController::class, 'index'], ['auth', 'role:dosen,verifikator,penandatangan']);
+
+// 5. Tanda Tangan Sendiri
+$router->get('/dosen/tanda-tangan-sendiri', [DosenSelfSignController::class, 'index'], ['auth', 'role:dosen,verifikator,penandatangan']);
+
+// 6. Pengaturan
+$router->get('/dosen/pengaturan/tanda-tangan', [DosenSettingsController::class, 'signature'], ['auth', 'role:dosen,verifikator,penandatangan']);
+$router->get('/dosen/pengaturan/keamanan-pin', [DosenSettingsController::class, 'pin'], ['auth', 'role:dosen,verifikator,penandatangan']);
+
 

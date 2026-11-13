@@ -1,9 +1,16 @@
 <?php
 $breadcrumbs = $breadcrumbs ?? [];
 $pageTitle = $title ?? 'Beranda';
+$homeUrl = '/dashboard';
+$userRole = (string) (\App\Helpers\Session::get('role') ?? '');
+if ($userRole === 'dosen') {
+    $homeUrl = '/dosen/beranda';
+} elseif ($userRole === 'staff_tu') {
+    $homeUrl = '/staff/dashboard';
+}
 ?>
 <nav class="breadcrumb" aria-label="Breadcrumb">
-    <a href="<?= base_url('/dashboard') ?>" class="breadcrumb-home">Home</a>
+    <a href="<?= base_url($homeUrl) ?>" class="breadcrumb-home">Home</a>
     <?php if (!empty($breadcrumbs) && is_array($breadcrumbs)): ?>
         <?php foreach ($breadcrumbs as $key => $item): 
             if (is_array($item)) {
