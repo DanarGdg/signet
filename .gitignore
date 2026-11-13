@@ -17,3 +17,7 @@ storage/documents/*.pdf
 Thumbs.db
 .agents/
 skills-lock.json
+
+opencode.json
+app/Controllers/Staff/SubmissionController.php
+app/Views/staff/submissions/

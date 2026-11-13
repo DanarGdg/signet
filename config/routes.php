@@ -70,7 +70,8 @@ $router->get('/staff/queue/needs-review', [\App\Controllers\Staff\DocumentQueueC
 $router->get('/staff/queue/in-progress', [\App\Controllers\Staff\DocumentQueueController::class, 'inProgress'], ['auth', 'role:staff_tu']);
 $router->get('/staff/queue/completed', [\App\Controllers\Staff\DocumentQueueController::class, 'completed'], ['auth', 'role:staff_tu']);
 $router->get('/staff/queue/rejected', [\App\Controllers\Staff\DocumentQueueController::class, 'rejected'], ['auth', 'role:staff_tu']);
-$router->get('/staff/dashboard', [\App\Controllers\Staff\DocumentQueueController::class, 'index'], ['auth', 'role:staff_tu']);
+$router->get('/staff/dashboard', [\App\Controllers\Staff\BerandaController::class, 'index'], ['auth', 'role:staff_tu']);
+$router->get('/staff/submissions/create', [\App\Controllers\Staff\SubmissionController::class, 'create'], ['auth', 'role:staff_tu']);
 
 $router->post('/staff/documents/{id}/forward', [\App\Controllers\Staff\DocumentActionController::class, 'forward'], ['auth', 'role:staff_tu', 'csrf']);
 $router->post('/staff/documents/{id}/reject', [\App\Controllers\Staff\DocumentActionController::class, 'reject'], ['auth', 'role:staff_tu', 'csrf']);
