@@ -74,7 +74,7 @@ $roleTitle = ($unitType === 'jurusan') ? 'Admin Jurusan' : 'Admin Prodi';
         </li>
 
         <!-- 8. Arsip Surat (Dev 4) -->
-        <li class="sidebar-item <?= str_starts_with($currentPath, '/staff/archive') ? 'active' : '' ?>">
+        <li class="sidebar-item <?= (str_starts_with($currentPath, '/staff/archive') || str_starts_with($currentPath, '/staff/arsip-surat')) ? 'active' : '' ?>">
             <a href="<?= base_url('/staff/archive') ?>">
                 <img src="<?= asset('assets/icons/icon_dokumen_saya.svg') ?>" class="sidebar-icon" alt="">
                 <span>Arsip Surat</span>
@@ -82,8 +82,8 @@ $roleTitle = ($unitType === 'jurusan') ? 'Admin Jurusan' : 'Admin Prodi';
         </li>
 
         <!-- 9. Permintaan Dosen (Dev 4) -->
-        <li class="sidebar-item <?= str_starts_with($currentPath, '/staff/lecturer-requests') ? 'active' : '' ?>">
-            <a href="<?= base_url('/staff/lecturer-requests') ?>">
+        <li class="sidebar-item <?= str_starts_with($currentPath, '/staff/permintaan-dosen') ? 'active' : '' ?>">
+            <a href="<?= base_url('/staff/permintaan-dosen') ?>">
                 <img src="<?= asset('assets/icons/icon_ajukan.svg') ?>" class="sidebar-icon" alt="">
                 <span>Permintaan Dosen</span>
             </a>
