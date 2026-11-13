@@ -488,7 +488,7 @@ function openLogDetailModal(log) {
     // Link dokumen jika ada
     const docLink = document.getElementById('modalDocLink');
     if (log.doc_id) {
-        docLink.href = '<?= base_url('/staff/queue/verify/') ?>' + log.doc_id;
+        docLink.href = '<?= base_url('/staff/queue/detail/') ?>' + log.doc_id;
         docLink.style.display = 'inline-flex';
     } else {
         docLink.style.display = 'none';

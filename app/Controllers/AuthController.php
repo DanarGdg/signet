@@ -81,7 +81,7 @@ class AuthController extends Controller {
         $validator = new Validator();
         $rules = [
             'name'             => 'required|min:3|max:100',
-            'nim'              => 'required|min:5|max:30|unique:users,nim_nip',
+            'nim'              => 'required|min:5|max:30|unique:students,nim',
             'email'            => 'required|email|unique:users,email',
             'academic_unit_id' => 'required',
             'password'         => 'required|min:6',
