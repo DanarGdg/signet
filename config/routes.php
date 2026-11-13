@@ -82,6 +82,14 @@ $router->get('/api/staff/queue', [\App\Controllers\Staff\DocumentQueueController
 $router->get('/api/staff/documents/{id}', [\App\Controllers\Staff\DocumentQueueController::class, 'apiDetail'], ['auth', 'role:staff_tu']);
 $router->post('/api/staff/documents/batch', [\App\Controllers\Staff\DocumentActionController::class, 'batchAction'], ['auth', 'role:staff_tu', 'csrf']);
 
+// Modul Pengajuan Saya (Staff TU)
+$router->get('/staff/pengajuan-saya/dalam-proses', [\App\Controllers\Staff\PengajuanSayaController::class, 'inProgress'], ['auth', 'role:staff_tu']);
+$router->get('/staff/pengajuan-saya/perlu-revisi', [\App\Controllers\Staff\PengajuanSayaController::class, 'revision'], ['auth', 'role:staff_tu']);
+$router->get('/staff/pengajuan-saya/selesai', [\App\Controllers\Staff\PengajuanSayaController::class, 'completed'], ['auth', 'role:staff_tu']);
+$router->get('/staff/pengajuan-saya/ditarik', [\App\Controllers\Staff\PengajuanSayaController::class, 'withdrawn'], ['auth', 'role:staff_tu']);
+$router->get('/staff/pengajuan/{id}', [\App\Controllers\Staff\PengajuanSayaController::class, 'detail'], ['auth', 'role:staff_tu']);
+$router->post('/staff/pengajuan/{id}/tarik', [\App\Controllers\Staff\PengajuanSayaController::class, 'withdraw'], ['auth', 'role:staff_tu', 'csrf']);
+
 $router->post('/staff/documents/{id}/forward', [\App\Controllers\Staff\DocumentActionController::class, 'forward'], ['auth', 'role:staff_tu', 'csrf']);
 $router->post('/staff/documents/{id}/reject', [\App\Controllers\Staff\DocumentActionController::class, 'reject'], ['auth', 'role:staff_tu', 'csrf']);
 $router->post('/staff/documents/{id}/change-route', [\App\Controllers\Staff\DocumentActionController::class, 'changeRoute'], ['auth', 'role:staff_tu', 'csrf']);

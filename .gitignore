@@ -25,3 +25,4 @@ skills-lock.json
 opencode.json
 app/Controllers/Staff/SubmissionController.php
 app/Views/staff/submissions/
+public/css/staff-submission.css
