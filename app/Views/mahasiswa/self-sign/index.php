@@ -29,29 +29,30 @@ if (!empty($user['signature_image']) && $user['signature_image'] !== 'storage/up
 ?>
 
 <div class="selfsign-page" data-page="self-sign" data-is-configured="<?= $isConfigured ? '1' : '0' ?>">
-    <!-- Top Header: Title & Action (1:1 Figma Node 7:1744 & 7:1487) -->
-    <div class="selfsign-header">
-        <div class="selfsign-title-group">
-            <h1 class="selfsign-title">Tanda Tangan Sendiri</h1>
-            <p class="selfsign-subtitle">Tandatangani dokumen Anda sendiri tanpa melalui pemeriksaan admin.</p>
+    <!-- Top Header: Title, Accent Line & Action -->
+    <div class="selfsign-header" style="display: flex; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; gap: 20px;">
+        <div class="selfsign-title-group" style="min-width: 0; flex: 1 1 420px;">
+            <h1 class="selfsign-title" style="font-size: 32px; font-weight: 700; color: #0B1F3A; margin: 0 0 8px 0; letter-spacing: -0.01em; line-height: 1.2;">Tanda Tangan Sendiri</h1>
+            <p class="selfsign-subtitle" style="font-size: 17px; color: #5B6B82; margin: 0 0 14px 0; line-height: 1.5; max-width: 640px;">Tandatangani dokumen Anda sendiri tanpa melalui pemeriksaan admin.</p>
+            <!-- Accent Line Horizontal -->
+            <div style="width: 100px; height: 3px; background: #FFCC00; border-radius: 2px; margin-top: 4px;"></div>
         </div>
         <div>
             <?php if ($isConfigured): ?>
-            <!-- Configured State: CTA Enabled (Figma Node 7:1492) -->
-            <a href="<?= base_url('/self-sign/create') ?>" class="btn-top-ajukan active" id="btnOpenWizard">
+            <!-- Configured State: CTA Enabled -->
+            <a href="<?= base_url('/self-sign/create') ?>" class="btn-top-ajukan active" id="btnOpenWizard" style="display: inline-flex; align-items: center; justify-content: center; gap: 10px; height: 50px; box-sizing: border-box; padding: 0 28px; font-size: 16px; font-weight: 600; border-radius: 8px; white-space: nowrap; text-decoration: none; box-shadow: 0 2px 4px -2px rgba(0, 99, 126, 0.25), 0 4px 8px -2px rgba(0, 99, 126, 0.2);">
                 <img src="<?= asset('assets/icons/figma_cta_doc_white.svg?v=2') ?>" alt="" style="width: 21px; height: 15px; display: block;">
                 <span>Ajukan Dokumen</span>
             </a>
             <?php else: ?>
-            <!-- Unconfigured State: CTA Disabled (Figma Node 7:1749) -->
-            <a href="<?= base_url('/settings/signature') ?>" class="btn-top-ajukan disabled" id="btnOpenWizardDisabled" title="Atur tanda tangan dan PIN terlebih dahulu">
+            <!-- Unconfigured State: CTA Disabled -->
+            <a href="<?= base_url('/settings/signature') ?>" class="btn-top-ajukan disabled" id="btnOpenWizardDisabled" title="Atur tanda tangan dan PIN terlebih dahulu" style="display: inline-flex; align-items: center; justify-content: center; gap: 10px; height: 50px; box-sizing: border-box; padding: 0 28px; font-size: 16px; font-weight: 600; border-radius: 8px; white-space: nowrap; text-decoration: none;">
                 <img src="<?= asset('assets/icons/figma_cta_doc.svg?v=2') ?>" alt="" style="width: 21px; height: 15px; display: block;">
                 <span>Ajukan Dokumen</span>
             </a>
             <?php endif; ?>
         </div>
     </div>
-    <div class="selfsign-accent-bar"></div>
 
     <!-- Alert Warning Banner (Unconfigured State Only - 1:1 Figma Node 7:1754) -->
     <div class="selfsign-warning-banner" id="unconfiguredWarningBanner" style="<?= $isConfigured ? 'display: none;' : '' ?>">
@@ -96,7 +97,7 @@ if (!empty($user['signature_image']) && $user['signature_image'] !== 'storage/up
                         <div class="step-text-content">
                             <h3 class="step-heading">Pilih Posisi</h3>
                             <p class="step-desc">
-                                Pilih halaman dan posisi tanda tangan, atau tandai dengan penanda 
+                                Pilih halaman dan posisi tanda tangan, atau tandai dengan penanda
                                 <span class="code-marker-tag">{{ttd_saya}}</span> di dokumen
                             </p>
                         </div>
@@ -150,7 +151,7 @@ if (!empty($user['signature_image']) && $user['signature_image'] !== 'storage/up
                                 </tr>
                             </thead>
                             <tbody id="recentDocsTableBody">
-                                <?php foreach ($recentSelfSigned as $idx => $item): 
+                                <?php foreach ($recentSelfSigned as $idx => $item):
                                     $rawDate = $item['signed_at'] ?? ($item['updated_at'] ?? ($item['created_at'] ?? null));
                                     $dateLabel = $item['signed_at_label'] ?? $formatIndoDate($rawDate);
                                     $docId = (int) ($item['id'] ?? 1);
@@ -231,7 +232,7 @@ if (!empty($user['signature_image']) && $user['signature_image'] !== 'storage/up
         </div>
 
         <!-- RIGHT COLUMN: Card Tanda Tangan Saya & Ketentuan Pengguna (1:1 Figma Node 7:1804 & 7:1612) -->
-        <div class="selfsign-right-col" style="width: 324px; flex-shrink: 0; display: flex; flex-direction: column; gap: 24px;">
+        <div class="selfsign-right-col" style="width: 400px; flex-shrink: 0; display: flex; flex-direction: column; gap: 24px;">
             <!-- Card 1: Tanda Tangan Saya (1:1 Figma Node 7:1805 & 7:1613) -->
             <div class="selfsign-card" id="cardTandaTanganSaya" style="padding: 24px; display: flex; flex-direction: column; gap: 12px;">
                 <h2 class="selfsign-card-title" style="margin: 0;">Tanda Tangan Saya</h2>
@@ -272,9 +273,9 @@ if (!empty($user['signature_image']) && $user['signature_image'] !== 'storage/up
                 <!-- Configured State (1:1 Figma Node 7:1613) -->
                 <div id="configuredSignatureSection" style="<?= $isConfigured ? 'display: flex; flex-direction: column; gap: 12px;' : 'display: none;' ?>">
                     <div class="configured-signature-box" style="background: #F8FAFC; border: 1px dashed #9DD3E3; border-radius: 8px; height: 124px; margin: 0; position: relative; display: flex; align-items: center; justify-content: center;">
-                        <img id="configuredSignatureImg" 
-                             src="<?= $sigImgSrc ?>" 
-                             alt="Spesimen Tanda Tangan" 
+                        <img id="configuredSignatureImg"
+                             src="<?= $sigImgSrc ?>"
+                             alt="Spesimen Tanda Tangan"
                              class="configured-signature-img"
                              style="width: 180px; height: 56px; object-fit: contain; display: block;">
                         <div class="signature-validated-badge" style="position: absolute; top: 9px; right: 9px; background: rgba(255, 255, 255, 0.9); border: 1px solid rgba(221, 227, 236, 0.6); border-radius: 4px; padding: 3px 7px; display: inline-flex; align-items: center; gap: 4px;">
