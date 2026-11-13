@@ -1,0 +1,1143 @@
+<?php
+/**
+ * Halaman Detail / Pemeriksaan Dokumen Staff TU (Prodi & Jurusan)
+ * Slicing Pixel-Perfect Sesuai Desain Figma:
+ * - FULL : ANTEREAN DOKUMEN > PERLU DIPERIKSA (#230:812)
+ * - Header & Tombol Kembali ke Antrean (#230:896 - #230:913)
+ * - Card Pratinjau Dokumen Full-Width (#230:914 - #230:1060)
+ * - 2-Kolom Metadata Bawah (#230:1061)
+ *   - Kolom Kiri: Checklist Verifikasi (#230:1063) & Informasi Pengajuan (#230:1098)
+ *   - Kolom Kanan: Alur Dokumen (#230:1135, Lebar 483px, Tinggi 474px)
+ * - Sticky Bottom Bar Keputusan Pemeriksaan 100% Width (#230:1207 / #230:846)
+ */
+
+$docId = (int) ($document['id'] ?? 0);
+$docTitle = $document['title'] ?? ($documentType['name'] ?? 'Surat Pengantar Magang');
+$trackingCode = $document['submission_code'] ?? ($document['tracking_number'] ?? 'PGJ-2026-0142');
+$createdAt = !empty($document['created_at']) ? date('j M Y', strtotime($document['created_at'])) : date('j M Y');
+$status = $document['status'] ?? 'checking_staff';
+
+// Status labels & badges
+$statusLabels = [
+    'submitted'          => 'Perlu Diperiksa',
+    'checking_staff'     => 'Diperiksa TU',
+    'in_verification'    => 'Menunggu Kaprodi',
+    'verified_by_staff'  => 'Menunggu Kaprodi',
+    'waiting_signature'  => 'Menunggu Kajur',
+    'signed_by_kaprodi'  => 'Menunggu Kajur',
+    'signed'             => 'Selesai & Sah',
+    'completed'          => 'Selesai & Sah',
+    'revision_needed'    => 'Perlu Revisi',
+    'rejected'           => 'Ditolak',
+];
+$currentStatusLabel = $statusLabels[$status] ?? 'Diperiksa TU';
+
+$studentName = $submitter['name'] ?? 'Dimas Prakoso';
+$studentNim = $submitter['nim'] ?? '4332301001';
+$studentProdi = $submitter['academic_unit_name'] ?? 'Teknik Informatika';
+$studentClass = $submitter['class'] ?? ($submitter['class_name'] ?? '5C');
+$studentSubject = $document['subject'] ?? ($document['title'] ?? 'Permohonan magang di PT Nusantara Digital');
+$studentNotes = !empty($document['notes']) ? $document['notes'] : 'Surat dibutuhkan sebelum 5 November';
+$rejectionReason = $document['rejection_reason'] ?? '';
+
+// Format nama file template / dokumen
+$templateDocName = 'template-' . strtolower(preg_replace('/[^a-zA-Z0-9]+/', '-', $docTitle)) . '-v2.1.docx · 48 KB';
+
+$isNeedsReview = in_array($status, ['submitted', 'checking_staff']);
+$isCompleted   = in_array($status, ['completed', 'signed']);
+$isRejected    = in_array($status, ['rejected', 'revision_needed']);
+$isInProgress  = in_array($status, ['in_verification', 'waiting_signature', 'signed_by_kaprodi', 'in_progress', 'verified_by_staff']);
+?>
+
+<div class="staff-detail-page-container <?= $isNeedsReview ? 'has-sticky-bar' : '' ?>">
+    <!-- Header Dokumen & Tombol Kembali Sejajar di Kanan (Figma #230:896 - #230:913) -->
+    <div class="staff-detail-header-row">
+        <div class="staff-detail-header-left">
+            <h1 class="staff-detail-title"><?= e($docTitle) ?></h1>
+            <div class="staff-detail-badges">
+                <span class="badge-tracking-number font-mono"><?= e($trackingCode) ?></span>
+                <span class="dot-separator">•</span>
+                <span class="detail-submission-date">Diajukan <?= e($createdAt) ?></span>
+                <span class="dot-separator">•</span>
+                <span class="badge-status-detail <?= str_replace('_', '-', $status) ?>"><?= e($currentStatusLabel) ?></span>
+            </div>
+        </div>
+        <div class="staff-detail-header-right" style="display: flex; align-items: center; gap: 10px;">
+            <a href="<?= base_url('/staff/queue/' . $backTab) ?>" class="btn-staff-back-antrean">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                    <line x1="19" y1="12" x2="5" y2="12"></line>
+                    <polyline points="12 19 5 12 12 5"></polyline>
+                </svg>
+                <span>Kembali ke Antrean</span>
+            </a>
+
+            <?php if ($isCompleted): ?>
+                <a href="<?= base_url('/verification?code=' . urlencode($trackingCode)) ?>" class="btn-staff-header-verify" title="Verifikasi Keaslian Dokumen">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+                    </svg>
+                    <span>Verifikasi</span>
+                </a>
+                <a href="<?= base_url('/documents/download/' . $docId) ?>" class="btn-staff-header-download" title="Unduh Dokumen Sah">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                        <polyline points="7 10 12 15 17 10"></polyline>
+                        <line x1="12" y1="15" x2="12" y2="3"></line>
+                    </svg>
+                    <span>Unduh Dokumen Sah</span>
+                </a>
+            <?php endif; ?>
+        </div>
+    </div>
+
+    <?php if ($status === 'rejected' || $status === 'revision_needed'): ?>
+        <div class="detail-alert-box danger" style="margin-bottom: 24px;">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#DC2626" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;">
+                <circle cx="12" cy="12" r="10"></circle>
+                <line x1="12" y1="8" x2="12" y2="12"></line>
+                <line x1="12" y1="16" x2="12.01" y2="16"></line>
+            </svg>
+            <div>
+                <strong>Alasan Penolakan / Catatan Revisi:</strong>
+                <p style="margin: 4px 0 0 0;"><?= e($rejectionReason ?: 'Format tanggal dan nomor halaman belum sesuai template terbaru.') ?></p>
+            </div>
+        </div>
+    <?php endif; ?>
+
+    <!-- ============================================================== -->
+    <!-- SECTION 2: CARD PRATINJAU DOKUMEN FULL-WIDTH (Figma #230:914)  -->
+    <!-- ============================================================== -->
+    <div class="doc-preview-card-full">
+        <!-- Baris 1: Label, Nama Berkas & Pill Versi (Figma #230:917 - #230:930) -->
+        <div class="doc-preview-top-row">
+            <div class="doc-preview-info-box">
+                <div class="doc-preview-label-caption">PRATINJAU TEMPLATE</div>
+                <div class="doc-preview-filename font-mono">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#0C7D9E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                        <polyline points="14 2 14 8 20 8"></polyline>
+                    </svg>
+                    <span><?= e($templateDocName) ?></span>
+                </div>
+            </div>
+            <div class="doc-preview-version-pills">
+                <button type="button" class="btn-version-pill inactive" id="tabVersion2" onclick="switchDocVersion(2)">
+                    <span>Perbaikan Anda (v2)</span>
+                    <span class="pill-tag-empty" id="tagVersion2">(Belum ada)</span>
+                </button>
+                <button type="button" class="btn-version-pill active" id="tabVersion1" onclick="switchDocVersion(1)">
+                    Berkas pemohon (v1)
+                </button>
+            </div>
+        </div>
+
+        <!-- Baris 2: Sub-actions Toolbar (Figma #230:931 - #230:942) -->
+        <div class="doc-preview-sub-actions">
+            <div class="doc-preview-action-buttons">
+                <a href="<?= base_url('/documents/download/' . $docId) ?>" class="btn-preview-outline-action" title="Unduh Berkas">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                        <polyline points="7 10 12 15 17 10"></polyline>
+                        <line x1="12" y1="15" x2="12" y2="3"></line>
+                    </svg>
+                    <span>Unduh Dokumen</span>
+                </a>
+                <button type="button" class="btn-preview-outline-action" onclick="openModal('modal-upload-revision')" title="Unggah Perbaikan">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                        <polyline points="17 8 12 3 7 8"></polyline>
+                        <line x1="12" y1="3" x2="12" y2="15"></line>
+                    </svg>
+                    <span>Unggah Perbaikan</span>
+                </button>
+            </div>
+            <div class="doc-preview-disclaimer">
+                <span>Perbaikan disimpan sebagai versi baru. Berkas asli tetap tersimpan.</span>
+            </div>
+        </div>
+
+        <!-- Pratinjau Dokumen 1 Halaman Penuh Memakai Iframe (Figma #230:943) -->
+        <div class="doc-iframe-container-full" id="docIframeContainer">
+            <iframe 
+                src="<?= e($pdfUrl) ?>" 
+                class="doc-preview-iframe-full" 
+                id="docPreviewIframe"
+                title="Pratinjau Dokumen <?= e($docTitle) ?>">
+            </iframe>
+        </div>
+
+        <!-- Zoom & Pagination Controls (Figma #230:1054 - #230:1064) -->
+        <div class="doc-canvas-footer-toolbar">
+            <span class="page-count-text">Halaman 1 dari 1</span>
+            <div class="zoom-btn-group">
+                <button type="button" class="btn-zoom" onclick="zoomDocIframe(-10)" title="Perkecil">−</button>
+                <span class="zoom-level-text" id="zoomLevel">100%</span>
+                <button type="button" class="btn-zoom" onclick="zoomDocIframe(10)" title="Perbesar">+</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ============================================================== -->
+    <!-- SECTION 3: ROW 2-KOLOM METADATA DI BAWAH PRATINJAU (#230:1061) -->
+    <!-- ============================================================== -->
+    <div class="staff-detail-meta-row">
+        <!-- ========================================== -->
+        <!-- KOLOM KIRI: Checklist & Info Pengajuan     -->
+        <!-- ========================================== -->
+        <div class="meta-col-left">
+            <!-- Card 1: Checklist Verifikasi (Figma #230:1063 - #230:1097) -->
+            <div class="detail-sidebar-card">
+                <div class="card-header-flex">
+                    <h3 class="card-title">Checklist verifikasi</h3>
+                    <span class="checklist-badge-figma" id="checklistBadge">3/3 Terpenuhi</span>
+                </div>
+
+                <div class="checklist-clean-list">
+                    <label class="checklist-clean-item" for="chk1">
+                        <input type="checkbox" class="checklist-clean-checkbox" id="chk1" checked onchange="updateChecklistCount()">
+                        <div class="checklist-clean-box">
+                            <svg width="12" height="10" viewBox="0 0 12 10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                <polyline points="1.5 5 4.5 8 10.5 2"></polyline>
+                            </svg>
+                        </div>
+                        <div class="checklist-clean-content">
+                            <div class="checklist-clean-title">Format & isi surat sesuai template institusi</div>
+                            <div class="checklist-clean-desc">Menggunakan kop resmi PNJ dan format baku prodi.</div>
+                        </div>
+                    </label>
+
+                    <label class="checklist-clean-item" for="chk2">
+                        <input type="checkbox" class="checklist-clean-checkbox" id="chk2" checked onchange="updateChecklistCount()">
+                        <div class="checklist-clean-box">
+                            <svg width="12" height="10" viewBox="0 0 12 10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                <polyline points="1.5 5 4.5 8 10.5 2"></polyline>
+                            </svg>
+                        </div>
+                        <div class="checklist-clean-content">
+                            <div class="checklist-clean-title">Data pemohon & perihal surat valid</div>
+                            <div class="checklist-clean-desc">NIM Mahasiswa terdaftar aktif di PDDikti semester ini.</div>
+                        </div>
+                    </label>
+
+                    <label class="checklist-clean-item" for="chk3">
+                        <input type="checkbox" class="checklist-clean-checkbox" id="chk3" checked onchange="updateChecklistCount()">
+                        <div class="checklist-clean-box">
+                            <svg width="12" height="10" viewBox="0 0 12 10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                <polyline points="1.5 5 4.5 8 10.5 2"></polyline>
+                            </svg>
+                        </div>
+                        <div class="checklist-clean-content">
+                            <div class="checklist-clean-title">Penanda sistem terdeteksi lengkap</div>
+                            <div class="checklist-clean-desc">Variable nomor, ttd kajur, kaprodi, dan qr terpetakan.</div>
+                        </div>
+                    </label>
+                </div>
+
+                <div class="inspector-notes-group">
+                    <label for="inspectorNotes" class="inspector-notes-label">Catatan pemeriksa (opsional)</label>
+                    <textarea 
+                        id="inspectorNotes" 
+                        class="inspector-notes-textarea" 
+                        rows="3" 
+                        placeholder="Contoh: format tanggal sudah dirapikan."></textarea>
+                </div>
+            </div>
+
+            <!-- Card 2: Informasi Pengajuan Dinamis (Figma #230:1098 - #230:1134) -->
+            <div class="detail-sidebar-card">
+                <div class="card-header-flex" style="margin-bottom: 12px;">
+                    <h3 class="card-title">Informasi pengajuan</h3>
+                    <svg width="18" height="20" viewBox="0 0 24 24" fill="none" stroke="#0C7D9E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                        <polyline points="14 2 14 8 20 8"></polyline>
+                        <line x1="16" y1="13" x2="8" y2="13"></line>
+                        <line x1="16" y1="17" x2="8" y2="17"></line>
+                    </svg>
+                </div>
+
+                <!-- List Baris Rata Kanan Sesuai Figma #230:1104 - #230:1128 -->
+                <div class="detail-info-list-figma">
+                    <div class="detail-info-row-figma">
+                        <span class="info-row-label">Pemohon</span>
+                        <span class="info-row-value"><?= e($studentName) ?></span>
+                    </div>
+                    <div class="detail-info-row-figma">
+                        <span class="info-row-label">NIM</span>
+                        <span class="info-row-value font-mono"><?= e($studentNim) ?></span>
+                    </div>
+                    <div class="detail-info-row-figma">
+                        <span class="info-row-label">Program studi</span>
+                        <span class="info-row-value"><?= e($studentProdi) ?></span>
+                    </div>
+                    <div class="detail-info-row-figma">
+                        <span class="info-row-label">Kelas</span>
+                        <span class="info-row-value"><?= e($studentClass) ?></span>
+                    </div>
+                    <div class="detail-info-row-figma">
+                        <span class="info-row-label">Jenis dokumen</span>
+                        <span class="info-row-value"><?= e($docTitle) ?></span>
+                    </div>
+                    <div class="detail-info-row-figma">
+                        <span class="info-row-label">Perihal</span>
+                        <span class="info-row-value"><?= e($studentSubject) ?></span>
+                    </div>
+                </div>
+
+                <!-- Box Catatan dari Pemohon (Figma #230:1129 - #230:1134) -->
+                <div class="student-note-callout-figma">
+                    <div class="note-callout-header-figma">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#0C7D9E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
+                        </svg>
+                        <span>Catatan dari pemohon</span>
+                    </div>
+                    <div class="note-callout-body-figma">
+                        "<?= e($studentNotes) ?>"
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ========================================== -->
+        <!-- KOLOM KANAN: Alur Dokumen Dinamis (483px)  -->
+        <!-- ========================================== -->
+        <div class="meta-col-right">
+            <!-- Card 3: Alur Dokumen (Figma #230:1135 - #230:1206) -->
+            <div class="detail-sidebar-card alur-dokumen-card">
+                <div class="card-header-flex">
+                    <div>
+                        <h3 class="card-title">Alur dokumen</h3>
+                        <p class="card-subtitle">Alur verifikasi <?= e($docTitle) ?></p>
+                    </div>
+                    <button type="button" class="btn-ubah-alur-figma" onclick="startForwardFlow(<?= $docId ?>, '<?= e(addslashes($trackingCode)) ?>', '<?= e(addslashes($docTitle)) ?>')">
+                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <polyline points="16 3 21 3 21 8"></polyline>
+                            <line x1="4" y1="20" x2="21" y2="3"></line>
+                            <polyline points="21 16 21 21 16 21"></polyline>
+                        </svg>
+                        <span>Ubah Alur</span>
+                    </button>
+                </div>
+
+                <!-- Timeline Vertikal Dinamis -->
+                <div class="detail-route-timeline-figma">
+                    <!-- Step 1: Diajukan Pemohon -->
+                    <div class="timeline-step-row done">
+                        <div class="timeline-step-indicator">
+                            <div class="step-circle done">
+                                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+                                    <polyline points="20 6 9 17 4 12"></polyline>
+                                </svg>
+                            </div>
+                            <div class="step-line active"></div>
+                        </div>
+                        <div class="timeline-step-info">
+                            <div class="step-title">Diajukan</div>
+                            <div class="step-subtitle"><?= e($studentName) ?> (Pemohon)</div>
+                        </div>
+                        <div class="timeline-step-badge done">
+                            <span>Selesai</span>
+                        </div>
+                    </div>
+
+                    <!-- Step 2: Diperiksa TU -->
+                    <?php 
+                        $isTuActive = ($status === 'checking_staff' || $status === 'submitted');
+                        $isTuDone = !in_array($status, ['submitted', 'checking_staff']);
+                    ?>
+                    <div class="timeline-step-row <?= $isTuDone ? 'done' : ($isTuActive ? 'active' : 'pending') ?>">
+                        <div class="timeline-step-indicator">
+                            <div class="step-circle <?= $isTuDone ? 'done' : ($isTuActive ? 'active' : 'pending') ?>">
+                                <?php if ($isTuDone): ?>
+                                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+                                        <polyline points="20 6 9 17 4 12"></polyline>
+                                    </svg>
+                                <?php elseif ($isTuActive): ?>
+                                    <div class="pulse-inner-dot"></div>
+                                <?php endif; ?>
+                            </div>
+                            <div class="step-line <?= $isTuDone ? 'active' : '' ?>"></div>
+                        </div>
+                        <div class="timeline-step-info">
+                            <div class="step-title">Diperiksa TU</div>
+                            <div class="step-subtitle">Admin Prodi <?= e($academicUnit['name'] ?? 'Teknik Informatika') ?></div>
+                        </div>
+                        <div class="timeline-step-badge <?= $isTuDone ? 'done' : ($isTuActive ? 'active' : 'pending-sign') ?>">
+                            <?php if ($isTuActive): ?>
+                                <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                                    <circle cx="12" cy="12" r="10"></circle>
+                                    <polyline points="12 6 12 12 16 14"></polyline>
+                                </svg>
+                                <span>Sedang Periksa</span>
+                            <?php else: ?>
+                                <span><?= $isTuDone ? 'Selesai' : 'Menunggu' ?></span>
+                            <?php endif; ?>
+                        </div>
+                    </div>
+
+                    <!-- Step 3 & Seterusnya (Dinamis dari $steps) -->
+                    <div id="sidebarTimelineDynamicSteps" style="display: contents;">
+                    <?php if (!empty($steps)): ?>
+                        <?php foreach ($steps as $idx => $s): ?>
+                            <?php 
+                                $isStepDone = ($s['status'] === 'approved');
+                                $isStepActive = ($s['status'] === 'active' || ($status === 'in_verification' && $idx === 0));
+                                $actionLabel = ($s['action_type'] === 'verify') ? 'ACC (Persetujuan)' : 'Tanda Tangan';
+                                $roleTitle = $s['role_label'] ?? ($idx === 0 ? 'Kaprodi' : 'Kajur');
+                                $actorName = $s['verifier_name'] ?? ($idx === 0 ? 'Dr. Siti - Kaprodi TI' : 'Prof. Ahmad - Kajur JTIK');
+                            ?>
+                            <div class="timeline-step-row <?= $isStepDone ? 'done' : ($isStepActive ? 'active' : 'pending') ?>">
+                                <div class="timeline-step-indicator">
+                                    <div class="step-circle <?= $isStepDone ? 'done' : ($isStepActive ? 'active' : 'pending') ?>">
+                                        <?php if ($isStepDone): ?>
+                                            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="3"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                                        <?php elseif ($isStepActive): ?>
+                                            <div class="pulse-inner-dot"></div>
+                                        <?php endif; ?>
+                                    </div>
+                                    <div class="step-line <?= $isStepDone ? 'active' : '' ?>"></div>
+                                </div>
+                                <div class="timeline-step-info">
+                                    <div class="step-title"><?= e($roleTitle) ?></div>
+                                    <div class="step-subtitle"><?= e($actorName) ?></div>
+                                </div>
+                                <div class="timeline-step-badge <?= $isStepDone ? 'done' : 'pending-sign' ?>">
+                                    <?php if ($s['action_type'] === 'sign'): ?>
+                                        <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                            <path d="M12 19l7-7 3 3-7 7-3-3z"></path><path d="M18 13l-1.5-7.5L2 2l3.5 14.5L13 18l5-5z"></path>
+                                        </svg>
+                                    <?php endif; ?>
+                                    <span><?= e($isStepDone ? 'Selesai' : $actionLabel) ?></span>
+                                </div>
+                            </div>
+                        <?php endforeach; ?>
+                    <?php else: ?>
+                        <!-- Fallback jika belum ada steps khusus -->
+                        <div class="timeline-step-row pending">
+                            <div class="timeline-step-indicator">
+                                <div class="step-circle pending"></div>
+                                <div class="step-line"></div>
+                            </div>
+                            <div class="timeline-step-info">
+                                <div class="step-title">Kaprodi</div>
+                                <div class="step-subtitle">Dr. Siti - Kaprodi TI</div>
+                            </div>
+                            <div class="timeline-step-badge pending-sign">
+                                <span>ACC</span>
+                            </div>
+                        </div>
+                        <div class="timeline-step-row pending">
+                            <div class="timeline-step-indicator">
+                                <div class="step-circle pending"></div>
+                                <div class="step-line"></div>
+                            </div>
+                            <div class="timeline-step-info">
+                                <div class="step-title">Kajur</div>
+                                <div class="step-subtitle">Prof. Ahmad - Kajur JTIK</div>
+                            </div>
+                            <div class="timeline-step-badge pending-sign">
+                                <span>Tanda Tangan</span>
+                            </div>
+                        </div>
+                    <?php endif; ?>
+                    </div>
+
+                    <!-- Step Final: Selesai -->
+                    <div class="timeline-step-row final">
+                        <div class="timeline-step-indicator">
+                            <div class="step-circle final">
+                                <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#94A3B8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                    <polyline points="20 6 9 17 4 12"></polyline>
+                                </svg>
+                            </div>
+                        </div>
+                        <div class="timeline-step-info">
+                            <div class="step-title">Selesai</div>
+                            <div class="step-subtitle">Nomor dokumen dibuat otomatis & QR tersemat</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ============================================================== -->
+<!-- SECTION 4: STICKY BOTTOM BAR KEPUTUSAN PEMERIKSAAN (100% WIDTH) -->
+<!-- HANYA DITAMPILKAN PADA DOKUMEN STATUS PERLU DIPERIKSA (Figma #230:1207) -->
+<!-- ============================================================== -->
+<?php if ($isNeedsReview): ?>
+    <div class="staff-decision-bar-sticky">
+        <div class="decision-card-label">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#0C7D9E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="12" r="10"></circle>
+                <line x1="12" y1="16" x2="12" y2="12"></line>
+                <line x1="12" y1="8" x2="12.01" y2="8"></line>
+            </svg>
+            <span>Keputusan pemeriksaan</span>
+        </div>
+        <div class="decision-card-actions">
+            <button type="button" class="btn-decision-reject-figma" onclick="openRejectModal()">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <circle cx="12" cy="12" r="10"></circle>
+                    <line x1="15" y1="9" x2="9" y2="15"></line>
+                    <line x1="9" y1="9" x2="15" y2="15"></line>
+                </svg>
+                <span>Tolak Dokumen</span>
+            </button>
+            <button type="button" class="btn-decision-forward-figma" onclick="startForwardFlow()">
+                <span>Teruskan ke Kaprodi</span>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                    <polyline points="9 18 15 12 9 6"></polyline>
+                </svg>
+            </button>
+        </div>
+    </div>
+
+    <!-- Include Modals Sesuai Alur Figma -->
+    <?php 
+        include __DIR__ . '/modals/forward-modal.php';
+        include __DIR__ . '/modals/reject-modal.php';
+        include __DIR__ . '/modals/change-route-modal.php';
+    ?>
+<?php endif; ?>
+
+<?php include __DIR__ . '/modals/upload-revision-modal.php'; ?>
+
+<!-- Detail Page Script -->
+<script>
+    let currentZoom = 100;
+
+    function zoomDocIframe(delta) {
+        currentZoom = Math.min(150, Math.max(70, currentZoom + delta));
+        const iframe = document.getElementById('docPreviewIframe');
+        if (iframe) {
+            iframe.style.transform = `scale(${currentZoom / 100})`;
+            iframe.style.transformOrigin = 'top center';
+        }
+        const zoomText = document.getElementById('zoomLevel');
+        if (zoomText) {
+            zoomText.textContent = `${currentZoom}%`;
+        }
+    }
+
+    function switchDocVersion(ver) {
+        const btnV1 = document.getElementById('tabVersion1');
+        const btnV2 = document.getElementById('tabVersion2');
+        if (ver === 1) {
+            btnV1?.classList.add('active');
+            btnV1?.classList.remove('inactive');
+            btnV2?.classList.remove('active');
+            btnV2?.classList.add('inactive');
+        } else {
+            btnV2?.classList.add('active');
+            btnV2?.classList.remove('inactive');
+            btnV1?.classList.remove('active');
+            btnV1?.classList.add('inactive');
+        }
+    }
+
+    function updateChecklistCount() {
+        const c1 = document.getElementById('chk1')?.checked;
+        const c2 = document.getElementById('chk2')?.checked;
+        const c3 = document.getElementById('chk3')?.checked;
+        const count = [c1, c2, c3].filter(Boolean).length;
+        const badge = document.getElementById('checklistBadge');
+        if (badge) {
+            badge.textContent = `${count}/3 Terpenuhi`;
+            if (count === 3) {
+                badge.style.background = 'rgba(16, 185, 129, 0.12)';
+                badge.style.color = '#059669';
+            } else {
+                badge.style.background = '#FEF3C7';
+                badge.style.color = '#D97706';
+            }
+        }
+    }
+
+    function handleRevisionFileSelected(input) {
+        if (input.files && input.files[0]) {
+            const fileNameElem = document.getElementById('revisionFileName');
+            if (fileNameElem) {
+                fileNameElem.textContent = input.files[0].name;
+            }
+        }
+    }
+
+    function submitRevisionSimulation() {
+        const fileInput = document.getElementById('revisionFileInput');
+        const fileName = (fileInput && fileInput.files && fileInput.files[0]) ? fileInput.files[0].name : 'dokumen-revisi.pdf';
+        closeModal('modal-upload-revision');
+        const tag = document.getElementById('tagVersion2');
+        if (tag) {
+            tag.textContent = `(${fileName})`;
+            tag.style.color = '#059669';
+        }
+        alert('Perbaikan berkas (v2) berhasil disimpan dan siap diteruskan!');
+        switchDocVersion(2);
+    }
+
+    // Modal Helpers (Mendukung SignetModal global & direct fallback)
+    function openModal(modalId) {
+        if (window.SignetModal && typeof window.SignetModal.open === 'function') {
+            window.SignetModal.open(modalId);
+        } else {
+            const m = document.getElementById(modalId);
+            if (m) {
+                m.style.display = 'flex';
+                m.classList.add('active');
+                document.body.classList.add('modal-open');
+            }
+        }
+    }
+
+    function closeModal(modalId) {
+        if (window.SignetModal && typeof window.SignetModal.close === 'function') {
+            window.SignetModal.close(modalId);
+        } else {
+            const m = document.getElementById(modalId);
+            if (m) {
+                m.style.display = 'none';
+                m.classList.remove('active');
+                document.body.classList.remove('modal-open');
+            }
+        }
+    }
+
+    // ========================================================
+    // SignetFlowBuilder: Dynamic Route Management (Figma Frame 517 & 521)
+    // ========================================================
+    const initialStepsData = <?= json_encode($steps ?? [], JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP) ?>;
+    const defaultStepsData = <?= json_encode($defaultSteps ?? [], JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP) ?>;
+    const lecturersData = <?= json_encode($lecturersList ?? [], JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP) ?>;
+
+    class FlowBuilder {
+        constructor() {
+            this.steps = [];
+            this.defaultSteps = defaultStepsData && defaultStepsData.length > 0 ? JSON.parse(JSON.stringify(defaultStepsData)) : [];
+            this.lecturers = lecturersData || [];
+            this.container = document.getElementById('dynamicStepsContainer');
+            this.serializedInput = document.getElementById('serializedStepsInput');
+            this.statusBanner = document.getElementById('flowStatusBanner');
+            this.statusText = document.getElementById('flowStatusText');
+            this.statusIcon = document.getElementById('flowStatusIcon');
+            this.warningBanner = document.getElementById('flowAlertWarning');
+            this.submitBtn = document.getElementById('btnSubmitChangeRoute');
+
+            // Inisialisasi data langkah awal
+            if (initialStepsData && initialStepsData.length > 0) {
+                this.steps = JSON.parse(JSON.stringify(initialStepsData)).map((s, idx) => ({
+                    role_label: s.role_label || (idx === 0 ? 'Kaprodi' : 'Kajur'),
+                    action_type: s.action_type || (idx === 0 ? 'verify' : 'sign'),
+                    verifier_id: s.verifier_id || (idx === 0 ? 1 : 2),
+                    verifier_name: s.verifier_name || '',
+                    is_modified: false
+                }));
+            } else if (this.defaultSteps.length > 0) {
+                this.steps = JSON.parse(JSON.stringify(this.defaultSteps)).map((s, idx) => ({
+                    role_label: s.role_label || (idx === 0 ? 'Kaprodi' : 'Kajur'),
+                    action_type: s.action_type || (idx === 0 ? 'verify' : 'sign'),
+                    verifier_id: s.verifier_id || (idx === 0 ? 1 : 2),
+                    verifier_name: s.verifier_name || '',
+                    is_modified: false
+                }));
+            } else {
+                this.steps = [
+                    { role_label: 'Kaprodi', action_type: 'verify', verifier_id: 1, verifier_name: 'Dr. Siti - Kaprodi TI', is_modified: false },
+                    { role_label: 'Kajur', action_type: 'sign', verifier_id: 2, verifier_name: 'Prof. Ahmad - Kajur JTIK', is_modified: false }
+                ];
+            }
+        }
+
+        init() {
+            this.render();
+            this.updateValidation();
+        }
+
+        render() {
+            if (!this.container) return;
+            this.container.innerHTML = '';
+
+            this.steps.forEach((step, index) => {
+                const stepNum = index + 2; // Step 1 adalah Staff TU
+                const isSign = step.action_type === 'sign';
+
+                const card = document.createElement('div');
+                card.className = 'flow-step-card-517';
+                card.style.cssText = `
+                    background: #FFFFFF; 
+                    border: 1px solid #DDE3EC; 
+                    ${isSign ? 'border-left: 4px solid #FFCC00;' : ''} 
+                    border-radius: 4px; 
+                    padding: 12px 16px; 
+                    display: flex; 
+                    align-items: center; 
+                    justify-content: space-between; 
+                    gap: 12px;
+                    box-shadow: 0px 1px 2px rgba(0, 0, 0, 0.03);
+                    transition: all 0.2s ease;
+                `;
+
+                // Options untuk Posisi
+                const availableRoles = [
+                    { label: 'Kaprodi', id: 1 },
+                    { label: 'Kajur', id: 2 },
+                    { label: 'Sekjur', id: 4 },
+                    { label: 'Koor Prodi', id: 1 },
+                    { label: 'Dosen Pembimbing', id: 3 },
+                    { label: 'Direktur', id: 2 },
+                    { label: 'Wadir', id: 4 }
+                ];
+
+                let roleOptionsHtml = '';
+                let matchedRole = false;
+                availableRoles.forEach(r => {
+                    const selected = (r.label.toLowerCase() === (step.role_label || '').toLowerCase());
+                    if (selected) matchedRole = true;
+                    roleOptionsHtml += `<option value="${r.label}" data-vid="${r.id}" ${selected ? 'selected' : ''}>${r.label}</option>`;
+                });
+                if (!matchedRole && step.role_label) {
+                    roleOptionsHtml += `<option value="${step.role_label}" data-vid="${step.verifier_id || 1}" selected>${step.role_label}</option>`;
+                }
+
+                card.innerHTML = `
+                    <div style="display: flex; align-items: center; gap: 14px; flex: 1;">
+                        <!-- Drag Handle -->
+                        <div style="color: #94A3B8; cursor: grab; line-height: 1; display: flex; align-items: center;">
+                            <svg width="10" height="15" viewBox="0 0 10 16" fill="currentColor">
+                                <circle cx="3" cy="3" r="1.5"></circle>
+                                <circle cx="7" cy="3" r="1.5"></circle>
+                                <circle cx="3" cy="8" r="1.5"></circle>
+                                <circle cx="7" cy="8" r="1.5"></circle>
+                                <circle cx="3" cy="13" r="1.5"></circle>
+                                <circle cx="7" cy="13" r="1.5"></circle>
+                            </svg>
+                        </div>
+
+                        <!-- Number Badge Circle -->
+                        <div style="width: 28px; height: 28px; border-radius: 9999px; background: #0C7D9E; color: #FFFFFF; font-weight: 700; font-size: 13px; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
+                            ${stepNum}
+                        </div>
+
+                        <!-- Inputs: Posisi & Aksi -->
+                        <div style="display: flex; align-items: center; gap: 12px; flex: 1; flex-wrap: wrap;">
+                            <!-- Posisi -->
+                            <div style="display: flex; flex-direction: column; gap: 4px;">
+                                <label style="font-size: 12px; color: #64748B; margin: 0;">Posisi</label>
+                                <div style="position: relative;">
+                                    <select class="staff-flow-select" onchange="window.signetFlowBuilder.onRoleChange(${index}, this.value, this.options[this.selectedIndex].getAttribute('data-vid'))" style="padding: 6px 30px 6px 12px; background: #FFFFFF; border: 1px solid #CBD5E1; border-radius: 4px; font-size: 14px; color: #1E293B; outline: none; appearance: none; cursor: pointer;">
+                                        ${roleOptionsHtml}
+                                    </select>
+                                    <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#64748B" stroke-width="2" style="position: absolute; right: 10px; top: 50%; transform: translateY(-50%); pointer-events: none;"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                                </div>
+                            </div>
+
+                            <!-- Aksi -->
+                            <div style="display: flex; flex-direction: column; gap: 4px; flex: 1; min-width: 140px;">
+                                <label style="font-size: 12px; color: #64748B; margin: 0;">Aksi</label>
+                                <div style="position: relative;">
+                                    <select class="staff-flow-select" onchange="window.signetFlowBuilder.onActionChange(${index}, this.value)" style="width: 100%; padding: 6px 30px 6px 32px; background: #FFFFFF; border: 1px solid #CBD5E1; border-radius: 4px; font-size: 14px; color: #1E293B; font-weight: 500; outline: none; appearance: none; cursor: pointer;">
+                                        <option value="verify" ${!isSign ? 'selected' : ''}>ACC</option>
+                                        <option value="sign" ${isSign ? 'selected' : ''}>Tanda Tangan</option>
+                                    </select>
+                                    ${!isSign ? `
+                                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#0C7D9E" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="position: absolute; left: 10px; top: 50%; transform: translateY(-50%); pointer-events: none;">
+                                            <circle cx="12" cy="12" r="10"></circle>
+                                            <polyline points="9 12 11 14 15 10"></polyline>
+                                        </svg>
+                                    ` : `
+                                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#0C7D9E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="position: absolute; left: 10px; top: 50%; transform: translateY(-50%); pointer-events: none;">
+                                            <path d="M12 19l7-7 3 3-7 7-3-3z"></path>
+                                            <path d="M18 13l-1.5-7.5L2 2l3.5 14.5L13 18l5-5z"></path>
+                                        </svg>
+                                    `}
+                                    <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#64748B" stroke-width="2" style="position: absolute; right: 10px; top: 50%; transform: translateY(-50%); pointer-events: none;"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                                </div>
+                            </div>
+
+                            <!-- Badge Diubah -->
+                            <div style="padding: 2px 8px; background: #CCFBF1; border: 1px solid #99F6E4; border-radius: 4px; font-size: 12px; color: #0F766E; margin-top: 18px;">
+                                ${step.is_modified ? 'Diubah' : 'Aktif'}
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Right: Action Buttons (Up, Down, Delete) -->
+                    <div style="display: flex; align-items: center; gap: 6px; flex-shrink: 0; margin-top: 18px;">
+                        <button type="button" title="Pindah ke Atas" onclick="window.signetFlowBuilder.moveUp(${index})" ${index === 0 ? 'disabled style="opacity: 0.35; cursor: not-allowed;"' : 'style="cursor: pointer;"'} class="btn-step-move-up" style="width: 28px; height: 28px; background: #FFFFFF; border: 1px solid #CBD5E1; border-radius: 4px; display: inline-flex; align-items: center; justify-content: center; color: #64748B; padding: 0;">
+                            <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="18 15 12 9 6 15"></polyline></svg>
+                        </button>
+                        <button type="button" title="Pindah ke Bawah" onclick="window.signetFlowBuilder.moveDown(${index})" ${index === this.steps.length - 1 ? 'disabled style="opacity: 0.35; cursor: not-allowed;"' : 'style="cursor: pointer;"'} class="btn-step-move-down" style="width: 28px; height: 28px; background: #FFFFFF; border: 1px solid #CBD5E1; border-radius: 4px; display: inline-flex; align-items: center; justify-content: center; color: #64748B; padding: 0;">
+                            <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                        </button>
+                        <button type="button" title="Hapus Langkah" onclick="window.signetFlowBuilder.removeStep(${index})" class="btn-step-delete" style="width: 28px; height: 28px; background: #FFFFFF; border: 1px solid #CBD5E1; border-radius: 4px; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; color: #DC2626; padding: 0;">
+                            <svg width="11" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
+                        </button>
+                    </div>
+                `;
+
+                this.container.appendChild(card);
+
+                // Connector line jika ada langkah berikutnya
+                if (index < this.steps.length - 1) {
+                    const conn = document.createElement('div');
+                    conn.style.cssText = 'padding-left: 60px; height: 16px; display: flex; align-items: center;';
+                    conn.innerHTML = '<div style="width: 1px; height: 100%; background: #CBD5E1;"></div>';
+                    this.container.appendChild(conn);
+                }
+            });
+
+            this.updateSerializedInput();
+        }
+
+        addStep() {
+            const nextRoles = ['Sekjur', 'Koor Prodi', 'Dosen Pembimbing', 'Kajur'];
+            const chosenRole = nextRoles[this.steps.length % nextRoles.length];
+            const hasSigner = this.steps.some(s => s.action_type === 'sign');
+            
+            this.steps.push({
+                role_label: chosenRole,
+                action_type: hasSigner ? 'verify' : 'sign',
+                verifier_id: chosenRole === 'Sekjur' ? 4 : (chosenRole === 'Kajur' ? 2 : 1),
+                verifier_name: '',
+                is_modified: true
+            });
+
+            this.render();
+            this.updateValidation();
+        }
+
+        removeStep(index) {
+            if (this.steps.length <= 1) {
+                alert('Dokumen harus memiliki setidaknya 1 langkah persetujuan/tanda tangan.');
+                return;
+            }
+            this.steps.splice(index, 1);
+            this.render();
+            this.updateValidation();
+        }
+
+        moveUp(index) {
+            if (index <= 0) return;
+            const temp = this.steps[index];
+            this.steps[index] = this.steps[index - 1];
+            this.steps[index - 1] = temp;
+            this.steps[index].is_modified = true;
+            this.steps[index - 1].is_modified = true;
+            this.render();
+            this.updateValidation();
+        }
+
+        moveDown(index) {
+            if (index >= this.steps.length - 1) return;
+            const temp = this.steps[index];
+            this.steps[index] = this.steps[index + 1];
+            this.steps[index + 1] = temp;
+            this.steps[index].is_modified = true;
+            this.steps[index + 1].is_modified = true;
+            this.render();
+            this.updateValidation();
+        }
+
+        onRoleChange(index, newRole, verifierId) {
+            if (this.steps[index]) {
+                this.steps[index].role_label = newRole;
+                if (verifierId) this.steps[index].verifier_id = parseInt(verifierId, 10);
+                this.steps[index].is_modified = true;
+                this.updateSerializedInput();
+                this.updateValidation();
+            }
+        }
+
+        onActionChange(index, newAction) {
+            if (this.steps[index]) {
+                this.steps[index].action_type = newAction;
+                this.steps[index].is_modified = true;
+                this.render();
+                this.updateValidation();
+            }
+        }
+
+        updateValidation() {
+            const signCount = this.steps.filter(s => s.action_type === 'sign').length;
+            const isValid = signCount >= 1;
+
+            if (this.statusBanner) {
+                if (isValid) {
+                    this.statusBanner.style.background = '#DCFCE7';
+                    this.statusBanner.style.border = '1px solid #86EFAC';
+                    this.statusText.textContent = `Alur valid: ada ${signCount} penandatangan.`;
+                    this.statusIcon.innerHTML = `
+                        <circle cx="12" cy="12" r="10"></circle>
+                        <polyline points="8 12 11 15 16 9" fill="none" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></polyline>
+                    `;
+                    this.statusIcon.setAttribute('fill', '#15803D');
+                    if (this.submitBtn) this.submitBtn.disabled = false;
+                } else {
+                    this.statusBanner.style.background = '#FEE2E2';
+                    this.statusBanner.style.border = '1px solid #FCA5A5';
+                    this.statusText.textContent = 'Alur tidak valid: harus ada minimal 1 penandatangan.';
+                    this.statusIcon.innerHTML = `
+                        <circle cx="12" cy="12" r="10"></circle>
+                        <line x1="12" y1="8" x2="12" y2="12" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round"></line>
+                        <line x1="12" y1="16" x2="12.01" y2="16" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round"></line>
+                    `;
+                    this.statusIcon.setAttribute('fill', '#DC2626');
+                    if (this.submitBtn) this.submitBtn.disabled = true;
+                }
+            }
+
+            // Peringatan {{ttd_kaprodi}} jika Kaprodi diset ke ACC atau tidak ada tanda tangan kaprodi
+            if (this.warningBanner) {
+                const kaprodiStep = this.steps.find(s => s.role_label.toLowerCase().includes('kaprodi'));
+                const kaprodiSigns = kaprodiStep && kaprodiStep.action_type === 'sign';
+                this.warningBanner.style.display = (!kaprodiSigns) ? 'flex' : 'none';
+            }
+        }
+
+        updateSerializedInput() {
+            if (this.serializedInput) {
+                this.serializedInput.value = JSON.stringify(this.steps.map((s, i) => ({
+                    step_order: i + 1,
+                    role_label: s.role_label,
+                    verifier_id: s.verifier_id || null,
+                    action_type: s.action_type
+                })));
+            }
+        }
+
+        resetToDefault() {
+            if (this.defaultSteps && this.defaultSteps.length > 0) {
+                this.steps = JSON.parse(JSON.stringify(this.defaultSteps)).map((s, idx) => ({
+                    role_label: s.role_label || (idx === 0 ? 'Kaprodi' : 'Kajur'),
+                    action_type: s.action_type || (idx === 0 ? 'verify' : 'sign'),
+                    verifier_id: s.verifier_id || (idx === 0 ? 1 : 2),
+                    verifier_name: s.verifier_name || '',
+                    is_modified: false
+                }));
+            } else {
+                this.steps = [
+                    { role_label: 'Kaprodi', action_type: 'verify', verifier_id: 1, verifier_name: 'Dr. Siti - Kaprodi TI', is_modified: false },
+                    { role_label: 'Kajur', action_type: 'sign', verifier_id: 2, verifier_name: 'Prof. Ahmad - Kajur JTIK', is_modified: false }
+                ];
+            }
+            const reasonInput = document.getElementById('route_change_reason');
+            if (reasonInput) reasonInput.value = 'Kembali ke alur default standar jurusan.';
+            this.render();
+            this.updateValidation();
+        }
+    }
+
+    // Instansiasi FlowBuilder saat halaman dimuat
+    document.addEventListener('DOMContentLoaded', () => {
+        window.signetFlowBuilder = new FlowBuilder();
+        window.signetFlowBuilder.init();
+    });
+
+    // Helper untuk update live preview di Modal Teruskan (Frame 521)
+    function renderForwardModalPreview(steps, isCustom = true) {
+        const badgesContainer = document.getElementById('forwardModalRouteBadges');
+        const customPill = document.getElementById('forwardModalCustomBadge');
+        if (customPill) customPill.style.display = isCustom ? 'inline-flex' : 'none';
+
+        if (badgesContainer && steps && steps.length > 0) {
+            let html = '';
+            steps.forEach((s, idx) => {
+                const isSign = (s.action_type === 'sign');
+                const actionLabel = isSign ? '' : ' (ACC)';
+                const iconSvg = isSign 
+                    ? `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#8A97AB" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19l7-7 3 3-7 7-3-3z"></path><path d="M18 13l-1.5-7.5L2 2l3.5 14.5L13 18l5-5z"></path></svg>`
+                    : `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#0C7D9E" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><polyline points="9 12 11 14 15 10"></polyline></svg>`;
+
+                html += `
+                    <div style="display: inline-flex; align-items: center; gap: 6px; padding: 8px 12px; background: #FFFFFF; border: 1px solid #CBD5E1; border-radius: 4px; box-shadow: 0px 1px 2px rgba(0, 0, 0, 0.05);">
+                        ${iconSvg}
+                        <span style="font-size: 14px; font-weight: 400; color: #064559;">${escapeHtml(s.role_label)}${actionLabel}</span>
+                    </div>
+                `;
+
+                if (idx < steps.length - 1) {
+                    html += `<span style="color: #8A97AB; font-size: 14px; font-weight: 500;">&rarr;</span>`;
+                }
+            });
+            badgesContainer.innerHTML = html;
+        }
+
+        // Update teks subtitle target teruskan
+        const subtitle = document.querySelector('#modal-forward-doc .staff-modal-subtitle');
+        if (subtitle && steps && steps.length > 0) {
+            subtitle.textContent = `Dokumen akan diteruskan ke ${steps[0].role_label}.`;
+        }
+    }
+
+    // Helper untuk update live timeline di sidebar kanan
+    function updateDetailTimeline(steps) {
+        const container = document.getElementById('sidebarTimelineDynamicSteps');
+        if (!container || !steps || steps.length === 0) return;
+
+        let html = '';
+        steps.forEach((s, idx) => {
+            const isDone = s.status === 'approved';
+            const actionLabel = s.action_type === 'verify' ? 'ACC (Persetujuan)' : 'Tanda Tangan';
+            const roleTitle = s.role_label || (idx === 0 ? 'Kaprodi' : 'Kajur');
+            const actorName = s.verifier_name || (idx === 0 ? 'Dr. Siti - Kaprodi TI' : 'Prof. Ahmad - Kajur JTIK');
+
+            html += `
+                <div class="timeline-step-row ${isDone ? 'done' : 'pending'}">
+                    <div class="timeline-step-indicator">
+                        <div class="step-circle ${isDone ? 'done' : 'pending'}">
+                            ${isDone ? `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="3"><polyline points="20 6 9 17 4 12"></polyline></svg>` : ''}
+                        </div>
+                        <div class="step-line ${isDone ? 'active' : ''}"></div>
+                    </div>
+                    <div class="timeline-step-info">
+                        <div class="step-title">${escapeHtml(roleTitle)}</div>
+                        <div class="step-subtitle">${escapeHtml(actorName)}</div>
+                    </div>
+                    <div class="timeline-step-badge ${isDone ? 'done' : 'pending-sign'}">
+                        ${s.action_type === 'sign' ? `
+                            <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <path d="M12 19l7-7 3 3-7 7-3-3z"></path><path d="M18 13l-1.5-7.5L2 2l3.5 14.5L13 18l5-5z"></path>
+                            </svg>
+                        ` : ''}
+                        <span>${escapeHtml(isDone ? 'Selesai' : actionLabel)}</span>
+                    </div>
+                </div>
+            `;
+        });
+        container.innerHTML = html;
+    }
+
+    function escapeHtml(text) {
+        if (!text) return '';
+        return String(text)
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#039;');
+    }
+
+    // Alur Tombol Teruskan (Multi-Step Flow):
+    // 1. Klik 'Teruskan ke Kaprodi' -> Muncul modal 'Ubah alur dokumen'
+    function startForwardFlow(docId, code, title) {
+        openChangeRouteModal(docId, code, title);
+    }
+
+    // 2. Klik 'Simpan Alur' pada Ubah Alur -> Simpan konfigurasi alur & buka modal 'Teruskan dokumen'
+    async function proceedFromChangeRouteToForward() {
+        const form = document.getElementById('formChangeRoute');
+        const submitBtn = document.getElementById('btnSubmitChangeRoute');
+        const originalText = submitBtn ? submitBtn.textContent : '';
+
+        if (window.signetFlowBuilder) {
+            window.signetFlowBuilder.updateSerializedInput();
+        }
+
+        let savedSteps = null;
+
+        if (form && submitBtn) {
+            submitBtn.disabled = true;
+            submitBtn.textContent = 'Menyimpan...';
+
+            try {
+                const formData = new FormData(form);
+                const resp = await fetch(form.action, {
+                    method: 'POST',
+                    body: formData,
+                    headers: {
+                        'Accept': 'application/json'
+                    }
+                });
+                const resJson = await resp.json();
+                if (resJson && resJson.success) {
+                    savedSteps = resJson.data?.steps || window.signetFlowBuilder?.steps;
+                    if (window.showToastNotification) {
+                        window.showToastNotification(resJson.message || 'Alur verifikasi berhasil diperbarui.', 'success');
+                    }
+                } else {
+                    alert(resJson.message || 'Gagal menyimpan perubahan alur dokumen.');
+                    submitBtn.disabled = false;
+                    submitBtn.textContent = originalText;
+                    return;
+                }
+            } catch (err) {
+                console.warn('Gagal menyimpan alur dokumen:', err);
+            } finally {
+                submitBtn.disabled = false;
+                submitBtn.textContent = originalText;
+            }
+        }
+
+        // Sinkronisasi data ke modal teruskan dan timeline detail
+        const currentSteps = savedSteps || window.signetFlowBuilder?.steps || [];
+        renderForwardModalPreview(currentSteps, true);
+        updateDetailTimeline(currentSteps);
+
+        closeModal('modal-change-route');
+        const docId = document.getElementById('changeRouteDocId')?.value || '<?= $docId ?>';
+        const code = document.getElementById('changeRouteModalDocCode')?.textContent || '<?= e(addslashes($trackingCode)) ?>';
+        const title = document.getElementById('changeRouteModalDocTitle')?.textContent || '<?= e(addslashes($docTitle)) ?>';
+        openForwardModal(docId, code, title);
+    }
+
+    // 3. Pada modal 'Teruskan dokumen', klik 'Ubah alur' -> Kembali ke modal 'Ubah alur dokumen'
+    function switchFromForwardToChangeRoute() {
+        closeModal('modal-forward-doc');
+        const docId = document.getElementById('forwardDocId')?.value || '<?= $docId ?>';
+        const code = document.getElementById('forwardModalDocCode')?.textContent || '<?= e(addslashes($trackingCode)) ?>';
+        const title = document.getElementById('forwardModalDocTitle')?.textContent || '<?= e(addslashes($docTitle)) ?>';
+        openChangeRouteModal(docId, code, title);
+    }
+
+    function openForwardModal(docId, code, title) {
+        const dId = docId || '<?= $docId ?>';
+        const fId = document.getElementById('forwardDocId');
+        if (fId) fId.value = dId;
+        if (code) {
+            const fCode = document.getElementById('forwardModalDocCode');
+            if (fCode) fCode.textContent = code;
+        }
+        if (title) {
+            const fTitle = document.getElementById('forwardModalDocTitle');
+            if (fTitle) fTitle.textContent = title;
+        }
+        const form = document.getElementById('formForwardDoc');
+        if (form) form.action = `<?= base_url('/staff/documents/') ?>` + dId + '/forward';
+        openModal('modal-forward-doc');
+    }
+
+    function openRejectModal(docId, code, title) {
+        const dId = docId || '<?= $docId ?>';
+        const rId = document.getElementById('rejectDocId');
+        if (rId) rId.value = dId;
+        if (code) {
+            const rCode = document.getElementById('rejectModalDocCode');
+            if (rCode) rCode.textContent = code;
+        }
+        if (title) {
+            const rTitle = document.getElementById('rejectModalDocTitle');
+            if (rTitle) rTitle.textContent = title;
+        }
+        const form = document.getElementById('formRejectDoc');
+        if (form) form.action = `<?= base_url('/staff/documents/') ?>` + dId + '/reject';
+        openModal('modal-reject-doc');
+    }
+
+    function openChangeRouteModal(docId, code, title) {
+        const dId = docId || '<?= $docId ?>';
+        const cId = document.getElementById('changeRouteDocId');
+        if (cId) cId.value = dId;
+        if (code) {
+            const cCode = document.getElementById('changeRouteModalDocCode');
+            if (cCode) cCode.textContent = code;
+        }
+        if (title) {
+            const cTitle = document.getElementById('changeRouteModalDocTitle');
+            if (cTitle) cTitle.textContent = title;
+        }
+        const form = document.getElementById('formChangeRoute');
+        if (form) form.action = `<?= base_url('/staff/documents/') ?>` + dId + '/change-route';
+        openModal('modal-change-route');
+    }
+</script>

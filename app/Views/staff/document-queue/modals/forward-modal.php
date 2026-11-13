@@ -1,17 +1,92 @@
-<!-- Modal Teruskan Dokumen (Figma Frame #236:2) - Dev 2 Placeholder -->
-<div id="modal-forward-doc" class="modal-backdrop" style="display: none;">
-    <div class="modal-dialog">
-        <div class="modal-header">
-            <h3>Teruskan Dokumen</h3>
-            <button type="button" class="btn-close" onclick="closeModal('modal-forward-doc')">&times;</button>
+<!-- Modal Teruskan Dokumen (Slicing Presisi Figma Frame 521 / Node #236:405 - #236:452) -->
+<div id="modal-forward-doc" class="staff-modal-backdrop">
+    <div class="staff-modal-dialog" style="max-width: 505px;">
+        <!-- Header -->
+        <div class="staff-modal-header" style="border-bottom: none; padding: 24px 24px 8px;">
+            <div class="staff-modal-header-text">
+                <h3 class="staff-modal-title" style="font-size: 20px; font-weight: 700; color: #064559; margin: 0 0 4px 0;">Teruskan dokumen</h3>
+                <p class="staff-modal-subtitle" style="font-size: 14px; color: #5B6B82; margin: 0;">Dokumen akan diteruskan ke Kaprodi.</p>
+            </div>
+            <button type="button" class="btn-staff-modal-close" onclick="closeModal('modal-forward-doc')" style="font-size: 20px; color: #64748B;">&times;</button>
         </div>
-        <div class="modal-body">
-            <p>Pilih verifikator atau penandatangan berikutnya untuk meneruskan dokumen ini.</p>
-            <!-- Form field untuk Dev 2 -->
-        </div>
-        <div class="modal-footer">
-            <button type="button" class="btn btn-secondary" onclick="closeModal('modal-forward-doc')">Batal</button>
-            <button type="button" class="btn btn-primary">Teruskan</button>
-        </div>
+
+        <form id="formForwardDoc" action="<?= base_url('/staff/documents/' . $docId . '/forward') ?>" method="POST">
+            <?= csrf_field() ?>
+            <input type="hidden" id="forwardDocId" name="document_id" value="<?= $docId ?>">
+            <!-- Hidden helpers for JS compatibility -->
+            <span id="forwardModalDocCode" style="display: none;"><?= e($trackingCode ?? 'PGJ-2026-0142') ?></span>
+            <span id="forwardModalDocTitle" style="display: none;"><?= e($docTitle ?? 'Surat Rekomendasi Lomba') ?></span>
+
+            <div class="staff-modal-body" style="padding: 12px 24px 24px;">
+                <!-- Step Card Visual sesuai Frame 521 (#236:414) -->
+                <div class="modal-route-preview-figma-521" style="background: #F8FAFC; border: 1px solid #CBD5E1; border-radius: 8px; padding: 14px 16px; margin-bottom: 16px;">
+                    <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;">
+                        <div id="forwardModalRouteBadges" style="display: flex; align-items: center; flex-wrap: wrap; gap: 8px;">
+                            <!-- Rendered dynamically by renderForwardModalPreview -->
+                            <div style="display: inline-flex; align-items: center; gap: 6px; padding: 8px 12px; background: #FFFFFF; border: 1px solid #CBD5E1; border-radius: 4px; box-shadow: 0px 1px 2px rgba(0, 0, 0, 0.05);">
+                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#0C7D9E" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                                    <circle cx="12" cy="12" r="10"></circle>
+                                    <polyline points="9 12 11 14 15 10"></polyline>
+                                </svg>
+                                <span style="font-size: 14px; font-weight: 400; color: #064559;">Kaprodi (ACC)</span>
+                            </div>
+                            <span style="color: #8A97AB; font-size: 14px; font-weight: 500;">&rarr;</span>
+                            <div style="display: inline-flex; align-items: center; gap: 6px; padding: 8px 12px; background: #FFFFFF; border: 1px solid #CBD5E1; border-radius: 4px; box-shadow: 0px 1px 2px rgba(0, 0, 0, 0.05);">
+                                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#8A97AB" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                    <path d="M12 19l7-7 3 3-7 7-3-3z"></path>
+                                    <path d="M18 13l-1.5-7.5L2 2l3.5 14.5L13 18l5-5z"></path>
+                                </svg>
+                                <span style="font-size: 14px; font-weight: 400; color: #064559;">Kajur</span>
+                            </div>
+                        </div>
+
+                        <!-- Pill Alur Disesuaikan -->
+                        <div id="forwardModalCustomBadge" style="display: <?= !empty($document['is_route_customized']) ? 'inline-flex' : 'none' ?>; align-items: center; gap: 5px; padding: 3px 10px; background: #E8ECF2; border-radius: 9999px;">
+                            <svg width="10" height="11" viewBox="0 0 24 24" fill="none" stroke="#5B6B82" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                                <circle cx="18" cy="18" r="3"></circle>
+                                <circle cx="6" cy="6" r="3"></circle>
+                                <path d="M13 6h3a2 2 0 0 1 2 2v7"></path>
+                                <line x1="6" y1="9" x2="6" y2="21"></line>
+                            </svg>
+                            <span style="font-size: 10px; color: #5B6B82; font-weight: 500;">Alur disesuaikan</span>
+                        </div>
+                    </div>
+
+                    <!-- Link Ubah Alur (Baris bawah dalam card Frame 521) -->
+                    <div style="margin-top: 12px;">
+                        <a href="javascript:void(0)" onclick="switchFromForwardToChangeRoute()" style="display: inline-flex; align-items: center; gap: 5px; font-size: 13px; font-weight: 500; color: #0C7D9E; text-decoration: none;">
+                            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                <circle cx="18" cy="18" r="3"></circle>
+                                <circle cx="6" cy="6" r="3"></circle>
+                                <path d="M13 6h3a2 2 0 0 1 2 2v7"></path>
+                                <line x1="6" y1="9" x2="6" y2="21"></line>
+                            </svg>
+                            <span>Ubah alur</span>
+                        </a>
+                    </div>
+                </div>
+
+                <!-- Info Alert Banner dengan Icon Lonceng (Frame 521 #236:440) -->
+                <div style="background: #E6F4F8; border: 1px solid rgba(12, 125, 158, 0.3); border-radius: 8px; padding: 12px 14px; display: flex; align-items: center; gap: 10px; color: #064559; font-size: 13px; line-height: 1.4;">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#0C7D9E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink: 0;">
+                        <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path>
+                        <path d="M13.73 21a2 2 0 0 1-3.46 0"></path>
+                    </svg>
+                    <span>Pemohon akan diberi tahu bahwa dokumen sedang diteruskan.</span>
+                </div>
+            </div>
+
+            <!-- Footer Actions (Frame 521 #236:445) -->
+            <div class="staff-modal-footer" style="background: transparent; border-top: 1px solid #E6EBF2; padding: 16px 24px; gap: 14px;">
+                <button type="button" class="btn-staff-text-cancel" onclick="closeModal('modal-forward-doc')" style="background: none; border: none; font-size: 15px; color: #5B6B82; cursor: pointer; padding: 8px 12px; font-weight: 500;">Batal</button>
+                <button type="submit" class="btn-staff-submit-primary" id="btnSubmitForward" style="background: #0C7D9E; border: none; border-radius: 8px; padding: 10px 22px; font-size: 15px; font-weight: 600; color: #FFFFFF; display: inline-flex; align-items: center; gap: 8px; cursor: pointer; box-shadow: 0px 1px 2px rgba(0, 0, 0, 0.05);">
+                    <span>Teruskan</span>
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                        <line x1="5" y1="12" x2="19" y2="12"></line>
+                        <polyline points="12 5 19 12 12 19"></polyline>
+                    </svg>
+                </button>
+            </div>
+        </form>
     </div>
 </div>

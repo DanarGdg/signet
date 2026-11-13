@@ -6,6 +6,7 @@ window.SignetModal = {
         const modal = typeof modalId === 'string' ? document.getElementById(modalId) : modalId;
         if (!modal) return;
 
+        modal.style.display = 'flex';
         modal.classList.add('active');
         document.body.classList.add('modal-open');
 
@@ -23,10 +24,11 @@ window.SignetModal = {
         const modal = typeof modalId === 'string' ? document.getElementById(modalId) : modalId;
         if (!modal) return;
 
+        modal.style.display = 'none';
         modal.classList.remove('active');
 
         // Check if any other modal is active
-        if (!document.querySelector('.modal-overlay.active')) {
+        if (!document.querySelector('.modal-overlay.active, .staff-modal-backdrop.active')) {
             document.body.classList.remove('modal-open');
         }
 
@@ -41,7 +43,7 @@ window.closeModal = window.SignetModal.close;
 document.addEventListener('DOMContentLoaded', function () {
     // Backdrop click
     document.addEventListener('click', function (e) {
-        if (e.target.classList.contains('modal-overlay')) {
+        if (e.target.classList.contains('modal-overlay') || e.target.classList.contains('staff-modal-backdrop')) {
             if (!e.target.hasAttribute('data-backdrop-static')) {
                 window.SignetModal.close(e.target);
             }

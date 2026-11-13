@@ -105,13 +105,15 @@ class Document extends Model {
     public function getVerificationSteps(int $documentId): array {
         $sql = "
             SELECT vs.*,
-                   u.name AS verifier_name,
+                   l.name AS verifier_name,
+                   l.position AS verifier_position,
                    u.role AS verifier_role,
-                   u.nim_nip AS verifier_nip,
+                   l.nip AS verifier_nip,
                    au.name AS verifier_unit
             FROM verification_steps vs
-            JOIN users u ON vs.verifier_id = u.id
-            LEFT JOIN academic_units au ON u.academic_unit_id = au.id
+            LEFT JOIN lecturers l ON vs.verifier_id = l.id
+            LEFT JOIN users u ON l.user_id = u.id
+            LEFT JOIN academic_units au ON l.academic_unit_id = au.id
             WHERE vs.document_id = :doc_id
             ORDER BY vs.step_order ASC
         ";
@@ -126,14 +128,16 @@ class Document extends Model {
     public function getSignatures(int $documentId): array {
         $sql = "
             SELECT s.*,
-                   u.name AS signer_name,
+                   COALESCE(l.name, st.name, 'Penandatangan') AS signer_name,
                    u.role AS signer_role,
-                   u.nim_nip AS signer_nip,
-                   u.signature_image,
+                   COALESCE(l.nip, st.nim, '-') AS signer_nip,
+                   COALESCE(l.signature_image, st.signature_image) AS signature_image,
                    au.name AS signer_unit
             FROM signatures s
-            JOIN users u ON s.signer_id = u.id
-            LEFT JOIN academic_units au ON u.academic_unit_id = au.id
+            JOIN users u ON s.user_id = u.id
+            LEFT JOIN lecturers l ON u.id = l.user_id
+            LEFT JOIN students st ON u.id = st.user_id
+            LEFT JOIN academic_units au ON COALESCE(l.academic_unit_id, st.academic_unit_id) = au.id
             WHERE s.document_id = :doc_id
             ORDER BY s.signed_at ASC
         ";
@@ -482,23 +486,25 @@ class Document extends Model {
         $sql = "
             SELECT d.*, 
                    d.submission_code AS tracking_number,
-                   u.name AS student_name, 
-                   u.nim_nip AS student_nim, 
+                   s.name AS student_name, 
+                   s.nim AS student_nim, 
+                   s.semester AS student_semester,
+                   s.class_name AS student_class,
                    au.name AS student_prodi,
                    dt.name AS document_type_name,
-                   signer.name AS target_signer_name
+                   l.name AS target_signer_name
             FROM {$this->table} d
-            JOIN users u ON d.submitted_by = u.id
-            JOIN academic_units au ON u.academic_unit_id = au.id
+            JOIN students s ON d.student_id = s.id
+            JOIN academic_units au ON s.academic_unit_id = au.id
             JOIN document_types dt ON d.document_type_id = dt.id
-            LEFT JOIN users signer ON d.target_signer_id = signer.id
+            LEFT JOIN lecturers l ON d.signer_id = l.id
             WHERE 1=1
         ";
         $params = [];
 
         // Filter unit akademik
         if ($unitType === 'prodi') {
-            $sql .= " AND u.academic_unit_id = :unit_id";
+            $sql .= " AND s.academic_unit_id = :unit_id";
             $params['unit_id'] = $academicUnitId;
         } else {
             // Jurusan: unit itu sendiri atau prodi anaknya
@@ -519,7 +525,7 @@ class Document extends Model {
         }
 
         if (!empty($search)) {
-            $sql .= " AND (d.title LIKE :s1 OR d.submission_code LIKE :s2 OR u.name LIKE :s3 OR u.nim_nip LIKE :s4)";
+            $sql .= " AND (d.title LIKE :s1 OR d.submission_code LIKE :s2 OR s.name LIKE :s3 OR s.nim LIKE :s4)";
             $params['s1'] = "%{$search}%";
             $params['s2'] = "%{$search}%";
             $params['s3'] = "%{$search}%";
@@ -544,14 +550,14 @@ class Document extends Model {
         $sql = "
             SELECT d.status, COUNT(*) as total
             FROM {$this->table} d
-            JOIN users u ON d.submitted_by = u.id
-            JOIN academic_units au ON u.academic_unit_id = au.id
+            JOIN students s ON d.student_id = s.id
+            JOIN academic_units au ON s.academic_unit_id = au.id
             WHERE 1=1
         ";
         $params = [];
 
         if ($unitType === 'prodi') {
-            $sql .= " AND u.academic_unit_id = :unit_id";
+            $sql .= " AND s.academic_unit_id = :unit_id";
             $params['unit_id'] = $academicUnitId;
         } else {
             $sql .= " AND (au.id = :unit_id1 OR au.parent_id = :unit_id2)";
@@ -594,8 +600,8 @@ class Document extends Model {
         // Hitung selesai hari ini
         $sqlToday = "
             SELECT COUNT(*) FROM {$this->table} d
-            JOIN users u ON d.submitted_by = u.id
-            JOIN academic_units au ON u.academic_unit_id = au.id
+            JOIN students s ON d.student_id = s.id
+            JOIN academic_units au ON s.academic_unit_id = au.id
             WHERE d.status = 'signed' AND DATE(d.updated_at) = CURDATE()
         ";
         $paramsToday = [];

@@ -70,7 +70,16 @@ $router->get('/staff/queue/needs-review', [\App\Controllers\Staff\DocumentQueueC
 $router->get('/staff/queue/in-progress', [\App\Controllers\Staff\DocumentQueueController::class, 'inProgress'], ['auth', 'role:staff_tu']);
 $router->get('/staff/queue/completed', [\App\Controllers\Staff\DocumentQueueController::class, 'completed'], ['auth', 'role:staff_tu']);
 $router->get('/staff/queue/rejected', [\App\Controllers\Staff\DocumentQueueController::class, 'rejected'], ['auth', 'role:staff_tu']);
+$router->get('/staff/queue/detail/{id}', [\App\Controllers\Staff\DocumentQueueController::class, 'detail'], ['auth', 'role:staff_tu']);
+$router->get('/staff/queue/verify/{id}', [\App\Controllers\Staff\DocumentQueueController::class, 'detail'], ['auth', 'role:staff_tu']);
+$router->get('/documents/download/{id}', [\App\Controllers\Staff\DocumentQueueController::class, 'download'], ['auth']);
+$router->get('/documents/preview/{id}', [\App\Controllers\Staff\DocumentQueueController::class, 'preview'], ['auth']);
 $router->get('/staff/dashboard', [\App\Controllers\Staff\DocumentQueueController::class, 'index'], ['auth', 'role:staff_tu']);
+
+// API Endpoints for interactive staff queue
+$router->get('/api/staff/queue', [\App\Controllers\Staff\DocumentQueueController::class, 'apiQueue'], ['auth', 'role:staff_tu']);
+$router->get('/api/staff/documents/{id}', [\App\Controllers\Staff\DocumentQueueController::class, 'apiDetail'], ['auth', 'role:staff_tu']);
+$router->post('/api/staff/documents/batch', [\App\Controllers\Staff\DocumentActionController::class, 'batchAction'], ['auth', 'role:staff_tu', 'csrf']);
 
 $router->post('/staff/documents/{id}/forward', [\App\Controllers\Staff\DocumentActionController::class, 'forward'], ['auth', 'role:staff_tu', 'csrf']);
 $router->post('/staff/documents/{id}/reject', [\App\Controllers\Staff\DocumentActionController::class, 'reject'], ['auth', 'role:staff_tu', 'csrf']);
