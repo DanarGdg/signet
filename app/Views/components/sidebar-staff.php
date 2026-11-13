@@ -68,7 +68,7 @@ $roleTitle = ($unitType === 'jurusan') ? 'Admin Jurusan' : 'Admin Prodi';
         </li>
 
         <!-- 6. Arsip Surat (Figma #301:19261 — Archive Box Icon) -->
-        <li class="sidebar-item <?= str_starts_with($currentPath, '/staff/archive') ? 'active' : '' ?>">
+        <li class="sidebar-item <?= (str_starts_with($currentPath, '/staff/archive') || str_starts_with($currentPath, '/staff/arsip-surat')) ? 'active' : '' ?>">
             <a href="<?= base_url('/staff/archive') ?>">
                 <svg class="sidebar-svg-icon" width="17" height="17" viewBox="0 0 17 17" fill="none" xmlns="http://www.w3.org/2000/svg">
                     <rect x="1.2" y="2" width="14.6" height="3.5" rx="1" stroke="currentColor" stroke-width="1.6"/>
@@ -80,8 +80,8 @@ $roleTitle = ($unitType === 'jurusan') ? 'Admin Jurusan' : 'Admin Prodi';
         </li>
 
         <!-- 7. Permintaan Dosen (Figma #301:19265 — Lecturer Raise Hand Icon) -->
-        <li class="sidebar-item <?= str_starts_with($currentPath, '/staff/lecturer-requests') ? 'active' : '' ?>">
-            <a href="<?= base_url('/staff/lecturer-requests') ?>">
+        <li class="sidebar-item <?= (str_starts_with($currentPath, '/staff/permintaan-dosen') || str_starts_with($currentPath, '/staff/lecturer-requests')) ? 'active' : '' ?>">
+            <a href="<?= base_url('/staff/permintaan-dosen') ?>">
                 <svg class="sidebar-svg-icon" width="17" height="19" viewBox="0 0 17 19" fill="none" xmlns="http://www.w3.org/2000/svg">
                     <circle cx="8.5" cy="4.2" r="2.2" stroke="currentColor" stroke-width="1.6"/>
                     <path d="M4.5 17.5V12.5L2.5 9.5M12.5 17.5V11.5L15 8M5.5 8.5H11.5V13H5.5V8.5Z" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
