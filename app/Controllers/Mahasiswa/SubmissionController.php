@@ -178,13 +178,18 @@ class SubmissionController extends Controller {
             $currentStep = 1;
         }
 
+        $studentId = (int) (Session::get('student_id') ?? ($user['student_id'] ?? 0));
+
         // --- 6. Simpan ke database ---
         $documentId = $this->submissionModel->createSubmission(
             [
                 'title'             => $title,
                 'document_type_id'  => $documentTypeId,
+                'student_id'        => $studentId ?: null,
                 'submitted_by'      => $userId,
+                'staff_id'          => $assignedStaffId,
                 'assigned_staff_id' => $assignedStaffId,
+                'signer_id'         => $targetSignerId,
                 'target_signer_id'  => $targetSignerId,
                 'route_type'        => $routeType,
                 'status'            => $status,

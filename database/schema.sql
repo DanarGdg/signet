@@ -120,18 +120,19 @@ CREATE TABLE document_templates (
     FOREIGN KEY (uploaded_by) REFERENCES users(id) ON DELETE RESTRICT
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- 8. Approval Routes
+-- 8. Approval Routes (Master Alur Verifikasi per Jenis Dokumen)
 DROP TABLE IF EXISTS approval_routes;
 CREATE TABLE approval_routes (
     id INT AUTO_INCREMENT PRIMARY KEY,
     document_type_id INT NOT NULL,
     step_order INT NOT NULL,
     role_type ENUM('staff_tu','verifikator','penandatangan') NOT NULL,
-    assigned_user_id INT NULL,
-    step_label VARCHAR(100) NULL,
+    role_label VARCHAR(100) NOT NULL,
+    action_type ENUM('verify','sign') NOT NULL DEFAULT 'verify',
+    assigned_lecturer_id INT NULL,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     FOREIGN KEY (document_type_id) REFERENCES document_types(id) ON DELETE CASCADE,
-    FOREIGN KEY (assigned_user_id) REFERENCES users(id) ON DELETE SET NULL
+    FOREIGN KEY (assigned_lecturer_id) REFERENCES lecturers(id) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- 9. Penugasan Staff TU (Operational Scope)
@@ -267,6 +268,28 @@ CREATE TABLE notifications (
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
     FOREIGN KEY (document_id) REFERENCES documents(id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 17. Permintaan Surat dari Dosen ke Staff TU
+DROP TABLE IF EXISTS permintaan_dosen;
+CREATE TABLE permintaan_dosen (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    request_code VARCHAR(50) NOT NULL UNIQUE,
+    title VARCHAR(255) NOT NULL,
+    document_type_id INT NOT NULL,
+    requester_id INT NOT NULL,
+    target_recipient VARCHAR(255) NOT NULL,
+    purpose TEXT NOT NULL,
+    activity_date DATE NULL,
+    needed_by DATE NULL,
+    directed_to VARCHAR(150) NULL,
+    signer_role VARCHAR(100) NULL,
+    requester_note TEXT NULL,
+    status ENUM('baru','diproses','selesai','ditolak') NOT NULL DEFAULT 'baru',
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    FOREIGN KEY (document_type_id) REFERENCES document_types(id) ON DELETE RESTRICT,
+    FOREIGN KEY (requester_id) REFERENCES lecturers(id) ON DELETE RESTRICT
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 SET FOREIGN_KEY_CHECKS = 1;

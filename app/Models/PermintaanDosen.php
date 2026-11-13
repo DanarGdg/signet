@@ -280,13 +280,13 @@ class PermintaanDosen extends Model {
 
             $sql = "
                 SELECT lr.*,
-                       u.name AS requester_name,
+                       COALESCE(l.name, 'Dosen Pengaju') AS requester_name,
                        COALESCE(au.name, 'Teknik Informatika') AS requester_unit,
                        (SELECT COUNT(*) FROM {$attTbl} WHERE request_id = lr.id) AS attachments_count,
                        (SELECT file_name FROM {$attTbl} WHERE request_id = lr.id ORDER BY id ASC LIMIT 1) AS first_attachment_name
                 FROM {$tbl} lr
-                LEFT JOIN users u ON lr.requester_id = u.id
-                LEFT JOIN academic_units au ON u.academic_unit_id = au.id
+                LEFT JOIN lecturers l ON (lr.requester_id = l.id OR lr.requester_id = l.user_id)
+                LEFT JOIN academic_units au ON l.academic_unit_id = au.id
                 WHERE 1=1
             ";
             $params = [];
@@ -308,7 +308,7 @@ class PermintaanDosen extends Model {
 
             // Search filter
             if (!empty($search)) {
-                $sql .= " AND (lr.title LIKE :search1 OR lr.request_code LIKE :search2 OR u.name LIKE :search3)";
+                $sql .= " AND (lr.title LIKE :search1 OR lr.request_code LIKE :search2 OR l.name LIKE :search3)";
                 $params['search1'] = "%{$search}%";
                 $params['search2'] = "%{$search}%";
                 $params['search3'] = "%{$search}%";
@@ -399,12 +399,12 @@ class PermintaanDosen extends Model {
 
             $sql = "
                 SELECT lr.*,
-                       u.name AS requester_name,
-                       u.nim_nip AS requester_nip,
+                       COALESCE(l.name, 'Dosen Pengaju') AS requester_name,
+                       COALESCE(l.nip, '-') AS requester_nip,
                        COALESCE(au.name, 'Teknik Informatika') AS requester_unit
                 FROM {$tbl} lr
-                LEFT JOIN users u ON lr.requester_id = u.id
-                LEFT JOIN academic_units au ON u.academic_unit_id = au.id
+                LEFT JOIN lecturers l ON (lr.requester_id = l.id OR lr.requester_id = l.user_id)
+                LEFT JOIN academic_units au ON l.academic_unit_id = au.id
                 WHERE lr.id = :id OR lr.request_code = :code
                 LIMIT 1
             ";

@@ -28,27 +28,38 @@ class Submission extends Model {
             // 1. Generate kode pengajuan unik
             $submissionCode = $this->generateSubmissionCode($data['route_type'] ?? 'pejabat');
 
+            $userId = (int) ($data['submitted_by'] ?? $data['user_id'] ?? 1);
+            $studentId = !empty($data['student_id']) ? (int) $data['student_id'] : null;
+            if (!$studentId) {
+                $stQuery = $this->db->prepare("SELECT id FROM students WHERE user_id = :uid LIMIT 1");
+                $stQuery->execute(['uid' => $userId]);
+                $studentId = (int) $stQuery->fetchColumn() ?: 1;
+            }
+
+            $staffId = !empty($data['staff_id']) ? (int) $data['staff_id'] : (!empty($data['assigned_staff_id']) ? (int) $data['assigned_staff_id'] : null);
+            $signerId = !empty($data['signer_id']) ? (int) $data['signer_id'] : (!empty($data['target_signer_id']) ? (int) $data['target_signer_id'] : null);
+
             // 2. Insert record dokumen utama
             $sqlDoc = "
                 INSERT INTO {$this->table}
-                    (submission_code, title, document_type_id, submitted_by, assigned_staff_id,
-                     target_signer_id, route_type, status, current_step, notes, created_at, updated_at)
+                    (submission_code, title, document_type_id, student_id, staff_id,
+                     signer_id, route_type, status, current_step, notes, created_at, updated_at)
                 VALUES
-                    (:code, :title, :doc_type_id, :submitted_by, :assigned_staff_id,
-                     :target_signer_id, :route_type, :status, :current_step, :notes, NOW(), NOW())
+                    (:code, :title, :doc_type_id, :student_id, :staff_id,
+                     :signer_id, :route_type, :status, :current_step, :notes, NOW(), NOW())
             ";
             $stmtDoc = $this->db->prepare($sqlDoc);
             $stmtDoc->execute([
-                'code'              => $submissionCode,
-                'title'             => $data['title'],
-                'doc_type_id'       => $data['document_type_id'],
-                'submitted_by'      => $data['submitted_by'],
-                'assigned_staff_id' => $data['assigned_staff_id'] ?? null,
-                'target_signer_id'  => $data['target_signer_id'] ?? null,
-                'route_type'        => $data['route_type'],
-                'status'            => $data['status'] ?? 'checking_staff',
-                'current_step'      => $data['current_step'] ?? 1,
-                'notes'             => $data['notes'] ?? null,
+                'code'         => $submissionCode,
+                'title'        => $data['title'],
+                'doc_type_id'  => $data['document_type_id'],
+                'student_id'   => $studentId,
+                'staff_id'     => $staffId,
+                'signer_id'    => $signerId,
+                'route_type'   => $data['route_type'],
+                'status'       => $data['status'] ?? 'checking_staff',
+                'current_step' => $data['current_step'] ?? 1,
+                'notes'        => $data['notes'] ?? null,
             ]);
             $documentId = (int) $this->db->lastInsertId();
 
@@ -64,8 +75,53 @@ class Submission extends Model {
                 'doc_id'    => $documentId,
                 'file_path' => $filePath,
                 'file_size' => $fileSize,
-                'user_id'   => $data['submitted_by'],
+                'user_id'   => $userId,
             ]);
+
+            // 3.5 Otomatisasi generate verification_steps dari approval_routes
+            $routeType = $data['route_type'] ?? 'pejabat';
+            if ($routeType === 'pejabat') {
+                $docTypeId = (int) $data['document_type_id'];
+                $routeStmt = $this->db->prepare("
+                    SELECT step_order, role_type, role_label, action_type, assigned_lecturer_id
+                    FROM approval_routes
+                    WHERE document_type_id = :type_id AND role_type != 'staff_tu'
+                    ORDER BY step_order ASC
+                ");
+                $routeStmt->execute(['type_id' => $docTypeId]);
+                $routes = $routeStmt->fetchAll();
+
+                if (!empty($routes)) {
+                    $insStep = $this->db->prepare("
+                        INSERT INTO verification_steps 
+                            (document_id, step_order, verifier_id, role_label, action_type, status, created_at)
+                        VALUES 
+                            (:doc_id, :step_order, :verifier_id, :role_label, :action_type, 'pending', NOW())
+                    ");
+                    $stepIdx = 1;
+                    foreach ($routes as $r) {
+                        $vId = !empty($r['assigned_lecturer_id']) ? (int) $r['assigned_lecturer_id'] : $signerId;
+                        $insStep->execute([
+                            'doc_id'      => $documentId,
+                            'step_order'  => $stepIdx++,
+                            'verifier_id' => $vId,
+                            'role_label'  => $r['role_label'] ?: 'Verifikator',
+                            'action_type' => $r['action_type'] ?: 'verify',
+                        ]);
+                    }
+                }
+            } elseif ($routeType === 'langsung_dosen' && $signerId) {
+                $insStep = $this->db->prepare("
+                    INSERT INTO verification_steps 
+                        (document_id, step_order, verifier_id, role_label, action_type, status, created_at)
+                    VALUES 
+                        (:doc_id, 1, :verifier_id, 'Dosen Tujuan', 'sign', 'pending', NOW())
+                ");
+                $insStep->execute([
+                    'doc_id'      => $documentId,
+                    'verifier_id' => $signerId,
+                ]);
+            }
 
             // 4. Insert notifikasi untuk mahasiswa
             $sqlNotif = "
@@ -74,7 +130,7 @@ class Submission extends Model {
             ";
             $stmtNotif = $this->db->prepare($sqlNotif);
             $stmtNotif->execute([
-                'user_id' => $data['submitted_by'],
+                'user_id' => $userId,
                 'doc_id'  => $documentId,
                 'title'   => 'Dokumen berhasil diajukan',
                 'msg'     => "Pengajuan \"{$data['title']}\" (kode: {$submissionCode}) telah diterima dan sedang diproses.",
@@ -95,16 +151,20 @@ class Submission extends Model {
     public function getSubmittedDocument(int $documentId): ?array {
         $sql = "
             SELECT d.*,
-                   dt.name  AS document_type_name,
-                   dt.category AS route_category,
-                   staff.name  AS assigned_staff_name,
-                   signer.name AS target_signer_name,
-                   au.name     AS academic_unit_name
+                   d.submission_code AS tracking_number,
+                   s.user_id         AS submitted_by,
+                   s.name            AS submitter_name,
+                   dt.name           AS document_type_name,
+                   dt.category       AS route_category,
+                   staff.name        AS assigned_staff_name,
+                   signer.name       AS target_signer_name,
+                   au.name           AS academic_unit_name
             FROM {$this->table} d
             JOIN document_types dt ON d.document_type_id = dt.id
             JOIN academic_units au ON dt.academic_unit_id = au.id
-            LEFT JOIN users staff  ON d.assigned_staff_id = staff.id
-            LEFT JOIN users signer ON d.target_signer_id  = signer.id
+            JOIN students s ON d.student_id = s.id
+            LEFT JOIN staff staff  ON d.staff_id = staff.id
+            LEFT JOIN lecturers signer ON d.signer_id = signer.id
             WHERE d.id = :id
             LIMIT 1
         ";

@@ -16,16 +16,16 @@ class Document extends Model {
             SELECT d.*, 
                    d.submission_code AS tracking_number,
                    dt.name AS document_type_name,
-                   staff.name AS assigned_staff_name,
+                   st.name AS assigned_staff_name,
                    signer.name AS target_signer_name,
                    submitter_unit.code AS prodi_code
             FROM {$this->table} d
             JOIN document_types dt ON d.document_type_id = dt.id
-            LEFT JOIN users staff ON d.assigned_staff_id = staff.id
-            LEFT JOIN users signer ON d.target_signer_id = signer.id
-            JOIN users submitter ON d.submitted_by = submitter.id
-            LEFT JOIN academic_units submitter_unit ON submitter.academic_unit_id = submitter_unit.id
-            WHERE d.submitted_by = :user_id
+            JOIN students s ON d.student_id = s.id
+            LEFT JOIN staff st ON d.staff_id = st.id
+            LEFT JOIN lecturers signer ON d.signer_id = signer.id
+            LEFT JOIN academic_units submitter_unit ON s.academic_unit_id = submitter_unit.id
+            WHERE s.user_id = :user_id
               AND d.route_type IN ('pejabat', 'langsung_dosen')
             ORDER BY d.created_at DESC
             LIMIT :limit
@@ -56,23 +56,25 @@ class Document extends Model {
             SELECT d.*,
                    dt.name AS document_type_name,
                    dt.category AS document_type_category,
-                   sub.name AS submitter_name,
-                   sub.nim_nip AS submitter_nim,
-                   sub.email AS submitter_email,
+                   s.name AS submitter_name,
+                   s.nim AS submitter_nim,
+                   u_sub.email AS submitter_email,
                    sub_unit.name AS submitter_unit,
                    signer.name AS signer_name,
-                   signer.nim_nip AS signer_nip,
-                   signer.role AS signer_role,
+                   signer.nip AS signer_nip,
+                   u_signer.role AS signer_role,
                    signer.signature_image AS signer_signature,
                    signer_unit.name AS signer_unit,
-                   staff.name AS staff_name
+                   st.name AS staff_name
             FROM {$this->table} d
             LEFT JOIN document_types dt ON d.document_type_id = dt.id
-            LEFT JOIN users sub ON d.submitted_by = sub.id
-            LEFT JOIN academic_units sub_unit ON sub.academic_unit_id = sub_unit.id
-            LEFT JOIN users signer ON d.target_signer_id = signer.id
+            LEFT JOIN students s ON d.student_id = s.id
+            LEFT JOIN users u_sub ON s.user_id = u_sub.id
+            LEFT JOIN academic_units sub_unit ON s.academic_unit_id = sub_unit.id
+            LEFT JOIN lecturers signer ON d.signer_id = signer.id
+            LEFT JOIN users u_signer ON signer.user_id = u_signer.id
             LEFT JOIN academic_units signer_unit ON signer.academic_unit_id = signer_unit.id
-            LEFT JOIN users staff ON d.assigned_staff_id = staff.id
+            LEFT JOIN staff st ON d.staff_id = st.id
             WHERE d.submission_code IN (:c1, :c2, :c3, :c4, :c5)
                OR d.letter_number IN (:c6, :c7, :c8, :c9, :c10)
                OR d.title LIKE :code_like
@@ -155,7 +157,7 @@ class Document extends Model {
                    d.submission_code AS tracking_number,
                    dt.name AS document_type_name,
                    dt.category AS document_category,
-                   staff.name AS assigned_staff_name,
+                   st.name AS assigned_staff_name,
                    signer.name AS target_signer_name,
                    CASE 
                        WHEN d.route_type = 'tanda_tangan_mandiri' THEN 1
@@ -164,9 +166,10 @@ class Document extends Model {
                    END AS total_steps
             FROM {$this->table} d
             JOIN document_types dt ON d.document_type_id = dt.id
-            LEFT JOIN users staff ON d.assigned_staff_id = staff.id
-            LEFT JOIN users signer ON d.target_signer_id = signer.id
-            WHERE d.submitted_by = :user_id
+            JOIN students s ON d.student_id = s.id
+            LEFT JOIN staff st ON d.staff_id = st.id
+            LEFT JOIN lecturers signer ON d.signer_id = signer.id
+            WHERE s.user_id = :user_id
               AND d.status IN ('checking_staff', 'in_verification', 'waiting_signature')
         ";
         $params = ['user_id' => $userId];
@@ -205,11 +208,12 @@ class Document extends Model {
      */
     public function getStatusCounts(int $userId): array {
         $sql = "
-            SELECT status, COUNT(*) as total
-            FROM {$this->table}
-            WHERE submitted_by = :user_id
-              AND status IN ('checking_staff', 'in_verification', 'waiting_signature')
-            GROUP BY status
+            SELECT d.status, COUNT(*) as total
+            FROM {$this->table} d
+            JOIN students s ON d.student_id = s.id
+            WHERE s.user_id = :user_id
+              AND d.status IN ('checking_staff', 'in_verification', 'waiting_signature')
+            GROUP BY d.status
         ";
         $stmt = $this->db->prepare($sql);
         $stmt->execute(['user_id' => $userId]);
@@ -241,9 +245,9 @@ class Document extends Model {
             SELECT d.*, 
                    d.submission_code AS tracking_number,
                    dt.name AS document_type_name,
-                   staff.name AS assigned_staff_name,
+                   st.name AS assigned_staff_name,
                    signer.name AS target_signer_name,
-                   COALESCE(signer.name, staff.name, 'Admin') AS rejected_by_name,
+                   COALESCE(signer.name, st.name, 'Admin') AS rejected_by_name,
                    d.updated_at AS rejected_at,
                    CASE 
                        WHEN d.route_type = 'tanda_tangan_mandiri' THEN 1
@@ -252,9 +256,10 @@ class Document extends Model {
                    END AS total_steps
             FROM {$this->table} d
             JOIN document_types dt ON d.document_type_id = dt.id
-            LEFT JOIN users staff ON d.assigned_staff_id = staff.id
-            LEFT JOIN users signer ON d.target_signer_id = signer.id
-            WHERE d.submitted_by = :user_id
+            JOIN students s ON d.student_id = s.id
+            LEFT JOIN staff st ON d.staff_id = st.id
+            LEFT JOIN lecturers signer ON d.signer_id = signer.id
+            WHERE s.user_id = :user_id
               AND d.status = 'revision_needed'
         ";
         $params = ['user_id' => $userId];
@@ -284,11 +289,12 @@ class Document extends Model {
         $sql = "
             SELECT 
                 COUNT(*) AS total_all,
-                SUM(CASE WHEN current_step <= 2 THEN 1 ELSE 0 END) AS total_pemeriksa,
-                SUM(CASE WHEN current_step > 2 THEN 1 ELSE 0 END) AS total_pejabat
-            FROM {$this->table}
-            WHERE submitted_by = :user_id
-              AND status = 'revision_needed'
+                SUM(CASE WHEN d.current_step <= 2 THEN 1 ELSE 0 END) AS total_pemeriksa,
+                SUM(CASE WHEN d.current_step > 2 THEN 1 ELSE 0 END) AS total_pejabat
+            FROM {$this->table} d
+            JOIN students s ON d.student_id = s.id
+            WHERE s.user_id = :user_id
+              AND d.status = 'revision_needed'
         ";
         $stmt = $this->db->prepare($sql);
         $stmt->execute(['user_id' => $userId]);
@@ -309,13 +315,14 @@ class Document extends Model {
                    d.submission_code AS tracking_number,
                    dt.name AS document_type_name,
                    dt.category AS document_category,
-                   staff.name AS assigned_staff_name,
+                   st.name AS assigned_staff_name,
                    signer.name AS target_signer_name
             FROM {$this->table} d
             JOIN document_types dt ON d.document_type_id = dt.id
-            LEFT JOIN users staff ON d.assigned_staff_id = staff.id
-            LEFT JOIN users signer ON d.target_signer_id = signer.id
-            WHERE d.submitted_by = :user_id
+            JOIN students s ON d.student_id = s.id
+            LEFT JOIN staff st ON d.staff_id = st.id
+            LEFT JOIN lecturers signer ON d.signer_id = signer.id
+            WHERE s.user_id = :user_id
               AND d.status = 'signed'
               AND d.route_type != 'tanda_tangan_mandiri'
         ";
@@ -363,7 +370,8 @@ class Document extends Model {
                    dt.name AS document_type_name
             FROM {$this->table} d
             JOIN document_types dt ON d.document_type_id = dt.id
-            WHERE d.submitted_by = :user_id
+            JOIN students s ON d.student_id = s.id
+            WHERE s.user_id = :user_id
               AND d.route_type = 'tanda_tangan_mandiri'
         ";
         $params = ['user_id' => $userId];
@@ -396,12 +404,13 @@ class Document extends Model {
                    dt.name AS document_type_name,
                    dt.category AS document_category,
                    dt.requires_letter_number,
-                   u.name AS submitter_name,
-                   u.nim_nip AS submitter_nim,
+                   s.name AS submitter_name,
+                   s.nim AS submitter_nim,
+                   s.user_id AS submitted_by,
                    au.name AS unit_name,
-                   staff.name AS assigned_staff_name,
+                   st.name AS assigned_staff_name,
                    signer.name AS target_signer_name,
-                   COALESCE(signer.name, staff.name, 'Kaprodi Teknik Informatika') AS rejected_by_name,
+                   COALESCE(signer.name, st.name, 'Kaprodi Teknik Informatika') AS rejected_by_name,
                    d.updated_at AS rejected_at,
                    CASE 
                        WHEN d.route_type = 'tanda_tangan_mandiri' THEN 1
@@ -413,10 +422,10 @@ class Document extends Model {
                    latest_ver.version_number
             FROM {$this->table} d
             JOIN document_types dt ON d.document_type_id = dt.id
-            JOIN users u ON d.submitted_by = u.id
-            LEFT JOIN academic_units au ON u.academic_unit_id = au.id
-            LEFT JOIN users staff ON d.assigned_staff_id = staff.id
-            LEFT JOIN users signer ON d.target_signer_id = signer.id
+            JOIN students s ON d.student_id = s.id
+            LEFT JOIN academic_units au ON s.academic_unit_id = au.id
+            LEFT JOIN staff st ON d.staff_id = st.id
+            LEFT JOIN lecturers signer ON d.signer_id = signer.id
             LEFT JOIN (
                 SELECT dv1.document_id, dv1.file_path, dv1.file_size, dv1.version_number
                 FROM document_versions dv1
@@ -426,7 +435,7 @@ class Document extends Model {
                     GROUP BY document_id
                 ) dv2 ON dv1.document_id = dv2.document_id AND dv1.version_number = dv2.max_v
             ) latest_ver ON d.id = latest_ver.document_id
-            WHERE d.id = :id AND d.submitted_by = :user_id
+            WHERE d.id = :id AND s.user_id = :user_id
             LIMIT 1
         ";
         $stmt = $this->db->prepare($sql);
@@ -466,7 +475,7 @@ class Document extends Model {
                     current_step = 2, 
                     rejection_reason = NULL,
                     updated_at = NOW()
-                WHERE id = :id AND submitted_by = :user_id
+                WHERE id = :id AND student_id = (SELECT id FROM students WHERE user_id = :user_id LIMIT 1)
             ";
             $stmtUp = $this->db->prepare($sqlUp);
             $stmtUp->execute(['id' => $documentId, 'user_id' => $userId]);
@@ -606,7 +615,7 @@ class Document extends Model {
         ";
         $paramsToday = [];
         if ($unitType === 'prodi') {
-            $sqlToday .= " AND u.academic_unit_id = :unit_id";
+            $sqlToday .= " AND s.academic_unit_id = :unit_id";
             $paramsToday['unit_id'] = $academicUnitId;
         } else {
             $sqlToday .= " AND (au.id = :unit_id1 OR au.parent_id = :unit_id2)";

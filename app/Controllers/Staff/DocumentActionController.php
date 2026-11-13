@@ -49,15 +49,40 @@ class DocumentActionController extends Controller {
         $existingSteps = $stmtSteps->fetchAll();
 
         if (empty($existingSteps)) {
-            // Jika belum ada step, buat step 1 untuk Kaprodi / Verifikator default
-            $kaprodi = $db->query("SELECT id FROM users WHERE role = 'verifikator' AND is_active = 1 LIMIT 1")->fetch();
-            $verifierId = $kaprodi ? (int) $kaprodi['id'] : ((int) ($doc['target_signer_id'] ?? 3));
+            // Jika belum ada step, buat step dari approval_routes jika ada
+            $typeId = (int) ($doc['document_type_id'] ?? 0);
+            $routeStmt = $db->prepare("SELECT * FROM approval_routes WHERE document_type_id = :tid AND role_type != 'staff_tu' ORDER BY step_order ASC");
+            $routeStmt->execute(['tid' => $typeId]);
+            $routes = $routeStmt->fetchAll();
 
-            $insStmt = $db->prepare("INSERT INTO verification_steps (document_id, step_order, verifier_id, status) VALUES (:doc_id, 1, :verifier_id, 'pending')");
-            $insStmt->execute([
-                'doc_id'      => $docId,
-                'verifier_id' => $verifierId,
-            ]);
+            if (!empty($routes)) {
+                $insStmt = $db->prepare("
+                    INSERT INTO verification_steps (document_id, step_order, verifier_id, role_label, action_type, status, created_at)
+                    VALUES (:doc_id, :step_order, :verifier_id, :role_label, :action_type, 'pending', NOW())
+                ");
+                $idx = 1;
+                foreach ($routes as $r) {
+                    $insStmt->execute([
+                        'doc_id'      => $docId,
+                        'step_order'  => $idx++,
+                        'verifier_id' => !empty($r['assigned_lecturer_id']) ? (int) $r['assigned_lecturer_id'] : (int) ($doc['signer_id'] ?? 1),
+                        'role_label'  => $r['role_label'] ?: 'Verifikator',
+                        'action_type' => $r['action_type'] ?: 'verify',
+                    ]);
+                }
+            } else {
+                $kaprodi = $db->query("SELECT l.id FROM lecturers l JOIN users u ON l.user_id = u.id WHERE u.role = 'verifikator' AND u.is_active = 1 LIMIT 1")->fetch();
+                $verifierId = $kaprodi ? (int) $kaprodi['id'] : ((int) ($doc['signer_id'] ?? 1));
+
+                $insStmt = $db->prepare("
+                    INSERT INTO verification_steps (document_id, step_order, verifier_id, role_label, action_type, status, created_at)
+                    VALUES (:doc_id, 1, :verifier_id, 'Kaprodi', 'verify', 'pending', NOW())
+                ");
+                $insStmt->execute([
+                    'doc_id'      => $docId,
+                    'verifier_id' => $verifierId,
+                ]);
+            }
             $currentStep = 1;
         } else {
             $currentStep++;

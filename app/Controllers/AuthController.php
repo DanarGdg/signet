@@ -54,6 +54,15 @@ class AuthController extends Controller {
         Session::set('user_id', (int) $user['id']);
         Session::set('role', $user['role']);
         Session::set('name', $user['name']);
+        if (!empty($user['student_id'])) {
+            Session::set('student_id', (int) $user['student_id']);
+        }
+        if (!empty($user['staff_id'])) {
+            Session::set('staff_id', (int) $user['staff_id']);
+        }
+        if (!empty($user['lecturer_id'])) {
+            Session::set('lecturer_id', (int) $user['lecturer_id']);
+        }
 
         \App\Helpers\AuditLog::log('auth.login', "Pengguna {$user['name']} berhasil masuk.", null, (int)$user['id']);
 

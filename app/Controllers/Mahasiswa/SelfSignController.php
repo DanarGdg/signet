@@ -486,15 +486,23 @@ class SelfSignController extends Controller {
         Session::set('self_sign_draft', $draft);
 
         try {
+            $db = \Core\Database::getInstance()->getConnection();
+            $studentId = (int) (Session::get('student_id') ?? 0);
+            if (!$studentId) {
+                $stStmt = $db->prepare("SELECT id FROM students WHERE user_id = :uid LIMIT 1");
+                $stStmt->execute(['uid' => $userId]);
+                $studentId = (int) $stStmt->fetchColumn() ?: 1;
+            }
+
             $docModel = new Document();
             $createdId = $docModel->create([
                 'submission_code'  => $trackingCode,
                 'title'            => $title,
                 'document_type_id' => 3,
-                'submitted_by'     => $userId,
+                'student_id'       => $studentId,
                 'route_type'       => 'tanda_tangan_mandiri',
                 'status'           => 'signed',
-                'current_step'     => 4,
+                'current_step'     => 1,
                 'notes'            => json_encode([
                     'page'      => $page,
                     'position'  => $position,
@@ -504,6 +512,17 @@ class SelfSignController extends Controller {
             if ($createdId) {
                 $docId = (int)$createdId;
                 $trackingCode = $this->generateTrackingCode($docId);
+
+                // Catat pada tabel signatures untuk verifikasi mandiri
+                $sigStmt = $db->prepare("
+                    INSERT INTO signatures (document_id, user_id, signature_type, signed_at, ip_address)
+                    VALUES (:doc_id, :user_id, 'self_sign', NOW(), :ip)
+                ");
+                $sigStmt->execute([
+                    'doc_id'  => $docId,
+                    'user_id' => $userId,
+                    'ip'      => $_SERVER['REMOTE_ADDR'] ?? '127.0.0.1',
+                ]);
             }
         } catch (\Throwable $e) {
             // DB fallback

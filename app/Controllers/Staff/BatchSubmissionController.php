@@ -98,11 +98,14 @@ class BatchSubmissionController extends Controller {
         $createdDocuments = [];
         $db = Database::getInstance()->getConnection();
 
-        // Tentukan target signer (misal Kajur ID 4 atau dari rute yang dipilih)
+        // Tentukan target signer (misal Kajur ID 2 pada tabel lecturers)
         $rawTargetSignerId = $request->input('target_signer_id');
-        $targetSignerId = (!empty($rawTargetSignerId) && is_numeric($rawTargetSignerId) && (int) $rawTargetSignerId > 0)
-            ? (int) $rawTargetSignerId
-            : 4;
+        $lecQuery = $db->prepare("SELECT id FROM lecturers WHERE id = :id1 OR user_id = :id2 LIMIT 1");
+        $lecQuery->execute([
+            'id1' => !empty($rawTargetSignerId) ? (int)$rawTargetSignerId : 2,
+            'id2' => !empty($rawTargetSignerId) ? (int)$rawTargetSignerId : 4
+        ]);
+        $targetSignerId = (int) $lecQuery->fetchColumn() ?: 2;
 
         try {
             $db->beginTransaction();
@@ -130,23 +133,31 @@ class BatchSubmissionController extends Controller {
                 $randomSuffix = str_pad((string) random_int(100, 9999), 4, '0', STR_PAD_LEFT);
                 $submissionCode = "PGJ-{$year}-{$randomSuffix}";
 
+                $stQuery = $db->prepare("SELECT id FROM students WHERE user_id = :uid OR id = :uid2 LIMIT 1");
+                $stQuery->execute(['uid' => $studentId, 'uid2' => $studentId]);
+                $realStudentId = (int) $stQuery->fetchColumn() ?: 1;
+
+                $staffQuery = $db->prepare("SELECT id FROM staff WHERE user_id = :uid LIMIT 1");
+                $staffQuery->execute(['uid' => $userId ?: 2]);
+                $realStaffId = (int) $staffQuery->fetchColumn() ?: 1;
+
                 // Insert ke tabel documents
                 $stmtDoc = $db->prepare("
                     INSERT INTO documents 
-                        (submission_code, title, document_type_id, submitted_by, assigned_staff_id, 
-                         target_signer_id, route_type, status, current_step, notes, created_at, updated_at)
+                        (submission_code, title, document_type_id, student_id, staff_id, 
+                         signer_id, route_type, status, current_step, notes, created_at, updated_at)
                     VALUES 
-                        (:code, :title, :type_id, :submitted_by, :staff_id, 
+                        (:code, :title, :type_id, :student_id, :staff_id, 
                          :signer_id, 'pejabat', 'waiting_signature', 2, :notes, NOW(), NOW())
                 ");
                 $stmtDoc->execute([
-                    'code'         => $submissionCode,
-                    'title'        => $docTypeName . ' — ' . $studentName,
-                    'type_id'      => $docTypeId,
-                    'submitted_by' => $studentId,
-                    'staff_id'     => $userId ?: 2,
-                    'signer_id'    => $targetSignerId,
-                    'notes'        => 'Pengajuan Massal oleh Staff TU (Pemeriksaan TU dilewati otomatis)',
+                    'code'       => $submissionCode,
+                    'title'      => $docTypeName . ' — ' . $studentName,
+                    'type_id'    => $docTypeId,
+                    'student_id' => $realStudentId,
+                    'staff_id'   => $realStaffId,
+                    'signer_id'  => $targetSignerId,
+                    'notes'      => 'Pengajuan Massal oleh Staff TU (Pemeriksaan TU dilewati otomatis)',
                 ]);
                 $docId = (int) $db->lastInsertId();
 
@@ -161,6 +172,18 @@ class BatchSubmissionController extends Controller {
                     'doc_id'      => $docId,
                     'file_path'   => 'storage/uploads/documents/' . $fileName,
                     'uploaded_by' => $userId ?: 2,
+                ]);
+
+                // Insert verification step langsung ke tahap penandatanganan Kajur
+                $insStep = $db->prepare("
+                    INSERT INTO verification_steps 
+                        (document_id, step_order, verifier_id, role_label, action_type, status, created_at)
+                    VALUES 
+                        (:doc_id, 1, :verifier_id, 'Kajur', 'sign', 'pending', NOW())
+                ");
+                $insStep->execute([
+                    'doc_id'      => $docId,
+                    'verifier_id' => $targetSignerId,
                 ]);
 
                 // Insert notifikasi untuk mahasiswa

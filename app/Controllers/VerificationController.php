@@ -116,6 +116,9 @@ class VerificationController extends Controller {
             }
         }
 
+        $userRole = (string) Session::get('role', 'mahasiswa');
+        $layout = ($userRole === 'staff_tu') ? 'staff' : 'app';
+
         $this->render('mahasiswa.verification.index', [
             'title'             => 'Verifikasi Dokumen',
             'breadcrumbs'       => [
@@ -130,7 +133,7 @@ class VerificationController extends Controller {
             'verificationSteps' => $verificationSteps,
             'signatures'        => $signatures,
             'statusType'        => $statusType,
-        ], 'app');
+        ], $layout);
     }
 
     /**
@@ -191,6 +194,9 @@ class VerificationController extends Controller {
             $statusType = 'tampered';
         }
 
+        $userRole = (string) Session::get('role', 'mahasiswa');
+        $layout = ($userRole === 'staff_tu') ? 'staff' : 'app';
+
         $this->render('mahasiswa.verification.index', [
             'title'             => 'Verifikasi Dokumen',
             'breadcrumbs'       => [
@@ -205,7 +211,7 @@ class VerificationController extends Controller {
             'verificationSteps' => $verificationSteps,
             'signatures'        => $signatures,
             'statusType'        => $statusType,
-        ], 'app');
+        ], $layout);
     }
 
     /**

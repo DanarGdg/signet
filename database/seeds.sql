@@ -118,7 +118,6 @@ INSERT INTO documents (id, submission_code, document_type_id, title, subject, st
 (4, 'PGJ-2026-0098', 1, 'Surat Keterangan Mahasiswa Aktif', 'Pengajuan kartu mahasiswa internasional', 1, 1, 2, 'pejabat', 'rejected', 2, 'assets/docs/sample_template.pdf', NULL, 'Berkas yang diunggah berupa foto dan sulit dibaca. Unggah ulang dalam format PDF yang jelas sesuai template.', 'Diperlukan untuk program exchange', '2026-10-22 08:30:00', '2026-10-22 11:20:00'),
 (5, 'PGJ-2026-0084', 3, 'Surat Persetujuan MBKM', 'Persetujuan magang riset laboratorium', 1, 1, 2, 'pejabat', 'revision_needed', 3, 'assets/docs/sample_template.pdf', NULL, 'Nama mitra kegiatan belum tercantum lengkap pada bagian perihal.', 'Riset semester ganjil', '2026-10-21 13:00:00', '2026-10-25 16:40:00'),
 
-<<<<<<< HEAD
 -- Selesai & Sah
 (8, 'PGJ-2026-0112', 2, 'Surat Pengantar Magang', 'Permohonan magang di PT Telkom Indonesia', 1, 1, 2, 'pejabat', 'signed', 4, 'assets/docs/sample_template.pdf', 'PNJ/TI/2026/0142', NULL, 'Sudah selesai diverifikasi', '2026-10-18 09:00:00', '2026-10-22 16:30:00'),
 (9, 'PGJ-2026-0095', 1, 'Surat Keterangan Mahasiswa Aktif', 'Keperluan pembuatan paspor magang luar negeri', 1, 1, 2, 'pejabat', 'signed', 4, 'assets/docs/sample_template.pdf', 'PNJ/TI/2026/0128', NULL, 'Telah disetujui Kaprodi dan Kajur', '2026-10-15 10:15:00', '2026-10-19 14:00:00'),

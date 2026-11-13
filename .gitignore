@@ -18,6 +18,8 @@ storage/sessions/*
 .DS_Store
 Thumbs.db
 .agents/
+.agents/skills/
+skills/
 skills-lock.json
 
 opencode.json

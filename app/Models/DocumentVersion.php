@@ -10,9 +10,14 @@ class DocumentVersion extends Model {
 
     public function getByDocumentId(int $documentId): array {
         $stmt = $this->db->prepare("
-            SELECT dv.*, u.name as uploader_name, u.role as uploader_role
+            SELECT dv.*, 
+                   COALESCE(st.name, sf.name, lc.name, 'Pengguna') AS uploader_name, 
+                   u.role AS uploader_role
             FROM {$this->table} dv
             LEFT JOIN users u ON dv.uploaded_by = u.id
+            LEFT JOIN students st ON u.id = st.user_id
+            LEFT JOIN staff sf ON u.id = sf.user_id
+            LEFT JOIN lecturers lc ON u.id = lc.user_id
             WHERE dv.document_id = :doc_id
             ORDER BY dv.version_number DESC
         ");
@@ -25,9 +30,14 @@ class DocumentVersion extends Model {
      */
     public function getLatestByDocumentId(int $documentId): ?array {
         $stmt = $this->db->prepare("
-            SELECT dv.*, u.name as uploader_name, u.role as uploader_role
+            SELECT dv.*, 
+                   COALESCE(st.name, sf.name, lc.name, 'Pengguna') AS uploader_name, 
+                   u.role AS uploader_role
             FROM {$this->table} dv
             LEFT JOIN users u ON dv.uploaded_by = u.id
+            LEFT JOIN students st ON u.id = st.user_id
+            LEFT JOIN staff sf ON u.id = sf.user_id
+            LEFT JOIN lecturers lc ON u.id = lc.user_id
             WHERE dv.document_id = :doc_id
             ORDER BY dv.version_number DESC
             LIMIT 1
@@ -42,9 +52,14 @@ class DocumentVersion extends Model {
      */
     public function getByDocumentIdAndVersion(int $documentId, int $versionNumber): ?array {
         $stmt = $this->db->prepare("
-            SELECT dv.*, u.name as uploader_name, u.role as uploader_role
+            SELECT dv.*, 
+                   COALESCE(st.name, sf.name, lc.name, 'Pengguna') AS uploader_name, 
+                   u.role AS uploader_role
             FROM {$this->table} dv
             LEFT JOIN users u ON dv.uploaded_by = u.id
+            LEFT JOIN students st ON u.id = st.user_id
+            LEFT JOIN staff sf ON u.id = sf.user_id
+            LEFT JOIN lecturers lc ON u.id = lc.user_id
             WHERE dv.document_id = :doc_id AND dv.version_number = :ver_num
             LIMIT 1
         ");

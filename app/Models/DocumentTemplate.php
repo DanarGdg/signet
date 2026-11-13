@@ -18,12 +18,14 @@ class DocumentTemplate extends Model {
                    dty.name AS type_name, 
                    dty.category AS type_category,
                    dty.requires_letter_number,
-                   u.name AS uploader_name,
+                   COALESCE(sf.name, lc.name, 'Admin') AS uploader_name,
                    au.name AS unit_name
             FROM {$this->table} dt
             JOIN document_types dty ON dt.document_type_id = dty.id
             JOIN academic_units au ON dt.academic_unit_id = au.id
             JOIN users u ON dt.uploaded_by = u.id
+            LEFT JOIN staff sf ON u.id = sf.user_id
+            LEFT JOIN lecturers lc ON u.id = lc.user_id
             WHERE dt.is_active = 1
               AND (dt.academic_unit_id = :unit_id OR au.parent_id IS NULL)
         ";
@@ -259,12 +261,14 @@ class DocumentTemplate extends Model {
                    dty.category AS type_category,
                    dty.requires_letter_number,
                    dty.description AS type_description,
-                   u.name AS uploader_name,
+                   COALESCE(sf.name, lc.name, 'Admin') AS uploader_name,
                    au.name AS unit_name
             FROM {$this->table} dt
             JOIN document_types dty ON dt.document_type_id = dty.id
             JOIN academic_units au ON dt.academic_unit_id = au.id
             JOIN users u ON dt.uploaded_by = u.id
+            LEFT JOIN staff sf ON u.id = sf.user_id
+            LEFT JOIN lecturers lc ON u.id = lc.user_id
             WHERE dt.id = :id AND dt.is_active = 1
             LIMIT 1
         ";

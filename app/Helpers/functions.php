@@ -46,6 +46,33 @@ if (!function_exists('auth_user')) {
     }
 }
 
+if (!function_exists('auth_student_id')) {
+    function auth_student_id(): ?int {
+        $id = Session::get('student_id');
+        if ($id !== null) return (int) $id;
+        $user = auth_user();
+        return !empty($user['student_id']) ? (int) $user['student_id'] : null;
+    }
+}
+
+if (!function_exists('auth_staff_id')) {
+    function auth_staff_id(): ?int {
+        $id = Session::get('staff_id');
+        if ($id !== null) return (int) $id;
+        $user = auth_user();
+        return !empty($user['staff_id']) ? (int) $user['staff_id'] : null;
+    }
+}
+
+if (!function_exists('auth_lecturer_id')) {
+    function auth_lecturer_id(): ?int {
+        $id = Session::get('lecturer_id');
+        if ($id !== null) return (int) $id;
+        $user = auth_user();
+        return !empty($user['lecturer_id']) ? (int) $user['lecturer_id'] : null;
+    }
+}
+
 if (!function_exists('is_logged_in')) {
     function is_logged_in(): bool {
         return Session::has('user');
