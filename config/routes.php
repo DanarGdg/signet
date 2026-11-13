@@ -72,6 +72,12 @@ $router->get('/staff/queue/completed', [\App\Controllers\Staff\DocumentQueueCont
 $router->get('/staff/queue/rejected', [\App\Controllers\Staff\DocumentQueueController::class, 'rejected'], ['auth', 'role:staff_tu']);
 $router->get('/staff/dashboard', [\App\Controllers\Staff\BerandaController::class, 'index'], ['auth', 'role:staff_tu']);
 $router->get('/staff/submissions/create', [\App\Controllers\Staff\SubmissionController::class, 'create'], ['auth', 'role:staff_tu']);
+$router->get('/staff/pengajuan-saya/dalam-proses', [\App\Controllers\Staff\PengajuanSayaController::class, 'inProgress'], ['auth', 'role:staff_tu']);
+$router->get('/staff/pengajuan-saya/perlu-revisi', [\App\Controllers\Staff\PengajuanSayaController::class, 'revision'], ['auth', 'role:staff_tu']);
+$router->get('/staff/pengajuan-saya/selesai', [\App\Controllers\Staff\PengajuanSayaController::class, 'completed'], ['auth', 'role:staff_tu']);
+$router->get('/staff/pengajuan-saya/ditarik', [\App\Controllers\Staff\PengajuanSayaController::class, 'withdrawn'], ['auth', 'role:staff_tu']);
+$router->get('/staff/pengajuan/{id}', [\App\Controllers\Staff\PengajuanSayaController::class, 'detail'], ['auth', 'role:staff_tu']);
+$router->post('/staff/pengajuan/{id}/tarik', [\App\Controllers\Staff\PengajuanSayaController::class, 'withdraw'], ['auth', 'role:staff_tu', 'csrf']);
 
 $router->post('/staff/documents/{id}/forward', [\App\Controllers\Staff\DocumentActionController::class, 'forward'], ['auth', 'role:staff_tu', 'csrf']);
 $router->post('/staff/documents/{id}/reject', [\App\Controllers\Staff\DocumentActionController::class, 'reject'], ['auth', 'role:staff_tu', 'csrf']);

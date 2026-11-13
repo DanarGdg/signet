@@ -43,16 +43,40 @@ $roleTitle = ($unitType === 'jurusan') ? 'Admin Jurusan' : 'Admin Prodi';
             </a>
         </li>
 
-        <!-- 4. Pengajuan Saya (Figma #301:19254 — Document Clock Icon) -->
-        <li class="sidebar-item <?= str_starts_with($currentPath, '/my-documents') ? 'active' : '' ?>">
-            <a href="<?= base_url('/my-documents/in-progress') ?>">
-                <svg class="sidebar-svg-icon" width="17" height="18" viewBox="0 0 17 18" fill="none" xmlns="http://www.w3.org/2000/svg">
-                    <path d="M9.5 1.5H3.5C2.39543 1.5 1.5 2.39543 1.5 3.5V14.5C1.5 15.6046 2.39543 16.5 3.5 16.5H8M9.5 1.5L13.5 5.5M9.5 1.5V5.5H13.5M13.5 5.5V8.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
-                    <circle cx="12.5" cy="13.5" r="3.2" stroke="currentColor" stroke-width="1.5"/>
-                    <path d="M12.5 12V13.5L13.5 14.2" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>
-                </svg>
-                <span>Pengajuan Saya</span>
+        <!-- 4. Pengajuan Saya (Figma #301:19254 — Document Clock Icon, accordion) -->
+        <?php
+            // Detail pengajuan (/staff/pengajuan/{id}) memakai $sidebarActive dari controller; halaman daftar memakai path-nya
+            $sidebarSub = $sidebarActive ?? trim(str_replace('/staff/pengajuan-saya/', '', $currentPath), '/');
+            $isPengajuanSayaActive = str_starts_with($currentPath, '/staff/pengajuan');
+        ?>
+        <li class="sidebar-item sidebar-accordion <?= $isPengajuanSayaActive ? 'open' : '' ?>">
+            <a href="javascript:void(0)" onclick="toggleSidebarSubmenu('submenu-pengajuan-saya')" class="sidebar-accordion-trigger">
+                <div style="display: flex; align-items: center; gap: 12px;">
+                    <svg class="sidebar-svg-icon" width="17" height="18" viewBox="0 0 17 18" fill="none" xmlns="http://www.w3.org/2000/svg">
+                        <path d="M9.5 1.5H3.5C2.39543 1.5 1.5 2.39543 1.5 3.5V14.5C1.5 15.6046 2.39543 16.5 3.5 16.5H8M9.5 1.5L13.5 5.5M9.5 1.5V5.5H13.5M13.5 5.5V8.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+                        <circle cx="12.5" cy="13.5" r="3.2" stroke="currentColor" stroke-width="1.5"/>
+                        <path d="M12.5 12V13.5L13.5 14.2" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>
+                    </svg>
+                    <span>Pengajuan Saya</span>
+                </div>
+                <img src="<?= asset('assets/icons/icon_chevron_down.svg') ?>" class="sidebar-chevron" alt="">
             </a>
+            <div id="submenu-pengajuan-saya" class="sidebar-submenu" style="<?= $isPengajuanSayaActive ? 'display: block;' : 'display: none;' ?>">
+                <div class="sidebar-submenu-line">
+                    <a href="<?= base_url('/staff/pengajuan-saya/dalam-proses') ?>" class="sidebar-subitem <?= $sidebarSub === 'dalam-proses' ? 'active' : '' ?>">
+                        Dalam Proses
+                    </a>
+                    <a href="<?= base_url('/staff/pengajuan-saya/perlu-revisi') ?>" class="sidebar-subitem <?= $sidebarSub === 'perlu-revisi' ? 'active' : '' ?>">
+                        Perlu Revisi
+                    </a>
+                    <a href="<?= base_url('/staff/pengajuan-saya/selesai') ?>" class="sidebar-subitem <?= $sidebarSub === 'selesai' ? 'active' : '' ?>">
+                        Selesai
+                    </a>
+                    <a href="<?= base_url('/staff/pengajuan-saya/ditarik') ?>" class="sidebar-subitem <?= $sidebarSub === 'ditarik' ? 'active' : '' ?>">
+                        Ditarik
+                    </a>
+                </div>
+            </div>
         </li>
 
         <!-- 5. Pengajuan Masal (Figma #301:19258 — Stacked Layers Icon) -->
