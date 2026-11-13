@@ -30,8 +30,8 @@ class Database {
                 $config['options']
             );
         } catch (PDOException $e) {
-            // Berikan pesan error yang informatif di mode dev
-            die('Koneksi Database Gagal: ' . htmlspecialchars($e->getMessage(), ENT_QUOTES, 'UTF-8'));
+            $this->connection = null;
+            error_log('Koneksi Database Gagal: ' . $e->getMessage());
         }
     }
 
@@ -42,7 +42,7 @@ class Database {
         return self::$instance;
     }
 
-    public function getConnection(): PDO {
+    public function getConnection(): ?PDO {
         return $this->connection;
     }
 

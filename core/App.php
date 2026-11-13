@@ -20,6 +20,14 @@ class App {
 
         // Inisialisasi Session jika belum aktif
         if (session_status() === PHP_SESSION_NONE) {
+            $sessionPath = BASE_PATH . '/storage/sessions';
+            if (!is_dir($sessionPath)) {
+                @mkdir($sessionPath, 0777, true);
+            }
+            // Di Windows, is_writable() pada folder sering menghasilkan false karena NTFS bug di PHP,
+            // sehingga save path harus dipasang langsung ke storage/sessions.
+            @session_save_path($sessionPath);
+            @ini_set('session.save_path', $sessionPath);
             session_start();
         }
 
