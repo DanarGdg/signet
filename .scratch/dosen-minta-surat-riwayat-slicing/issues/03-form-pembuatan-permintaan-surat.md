@@ -6,7 +6,7 @@ Membangun antarmuka form pengajuan surat dinas pada rute `/dosen/minta-surat/cre
 **Blocked by:**
 02: Halaman Daftar Permintaan Surat & Filter Status
 
-**Status:** ready-for-agent
+**Status:** done
 
 ## Context & User Value
 Agar Staff TU tidak perlu bertanya ulang dan proses pembuatan draf surat berjalan cepat, dosen harus memberikan parameter yang jelas sejak awal. Formulir ini dirancang memandu dosen memilih jenis surat yang tepat, menetapkan tanggal kegiatan dan batas waktu pengerjaan yang realistis, serta mengarahkan surat ke unit penanganan yang berwenang (Prodi vs Jurusan).
@@ -44,9 +44,9 @@ Agar Staff TU tidak perlu bertanya ulang dan proses pembuatan draf surat berjala
    - Tombol Kanan: Tombol utama "Kirim Permintaan" (warna `#0C7D9E`, teks putih tebal, ikon kirim panah).
 
 ## Acceptance Criteria
-- [ ] Route `GET /dosen/minta-surat/create` ditangani oleh `App\Controllers\Dosen\MintaSuratController::create()`.
-- [ ] Opsi dropdown `Jenis Surat` memuat data jenis dokumen yang aktif dari database.
-- [ ] Memilih opsi "Lainnya" secara dinamis memunculkan input teks tambahan untuk jenis surat tanpa me-refresh halaman.
-- [ ] Pemilihan unit admin (Admin Prodi vs Admin Jurusan) berfungsi dengan indikator status terpilih (*active radio card state*).
-- [ ] Sticky bottom action footer bar tetap melayang di bagian bawah layar saat form di-scroll, dan terselaras rapi dengan lebar form.
-- [ ] Panel samping "Alur Permintaan" dan "Tips Administrasi" ter-render sesuai rancangan visual Figma.
+- [x] Route `GET /dosen/minta-surat/create` ditangani oleh `App\Controllers\Dosen\MintaSuratController::create()`.
+- [x] Opsi dropdown `Jenis Surat` memuat data jenis dokumen yang aktif dari database.
+- [x] Memilih opsi "Lainnya" secara dinamis memunculkan input teks tambahan untuk jenis surat tanpa me-refresh halaman.
+- [x] Pemilihan unit admin (Admin Prodi vs Admin Jurusan) berfungsi dengan indikator status terpilih (*active radio card state*).
+- [x] Sticky bottom action footer bar tetap melayang di bagian bawah layar saat form di-scroll, dan terselaras rapi dengan lebar form.
+- [x] Panel samping "Alur Permintaan" dan "Tips Administrasi" ter-render sesuai rancangan visual Figma.

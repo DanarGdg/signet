@@ -22,6 +22,9 @@ class Response {
         if (!preg_match('/^https?:\/\//i', $url)) {
             $url = base_url($url);
         }
+        if (session_status() === PHP_SESSION_ACTIVE) {
+            session_write_close();
+        }
         if (!headers_sent()) {
             header('Location: ' . $url);
         } else {

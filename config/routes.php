@@ -134,4 +134,7 @@ $router->get('/dosen/action/acc', [\App\Controllers\Dosen\DashboardController::c
 
 // Modul Minta Surat Dosen
 $router->get('/dosen/minta-surat', [\App\Controllers\Dosen\MintaSuratController::class, 'index'], ['auth', 'role:penandatangan,verifikator']);
+$router->get('/dosen/minta-surat/create', [\App\Controllers\Dosen\MintaSuratController::class, 'create'], ['auth', 'role:penandatangan,verifikator']);
+$router->post('/dosen/minta-surat', [\App\Controllers\Dosen\MintaSuratController::class, 'store'], ['auth', 'role:penandatangan,verifikator', 'csrf']);
+
 
