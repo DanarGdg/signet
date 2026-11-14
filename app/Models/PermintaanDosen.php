@@ -487,10 +487,13 @@ class PermintaanDosen extends Model {
 
             $sql = "
                 SELECT lr.*,
+                       COALESCE(dt.name, lr.title) AS document_type_name,
+                       COALESCE(lr.document_type_category, 'Kegiatan') AS document_type_category,
                        COALESCE(l.name, 'Dosen Pengaju') AS requester_name,
                        COALESCE(l.nip, '-') AS requester_nip,
                        COALESCE(au.name, 'Teknik Informatika') AS requester_unit
                 FROM {$tbl} lr
+                LEFT JOIN document_types dt ON lr.document_type_id = dt.id
                 LEFT JOIN lecturers l ON (lr.requester_id = l.id OR lr.requester_id = l.user_id)
                 LEFT JOIN academic_units au ON l.academic_unit_id = au.id
                 WHERE lr.id = :id OR lr.request_code = :code
@@ -762,6 +765,21 @@ class PermintaanDosen extends Model {
             return (int) $this->db->lastInsertId();
         } catch (\Throwable $e) {
             return 0;
+        }
+    }
+
+    /**
+     * Hapus permintaan surat (Batalkan permintaan dosen jika masih baru)
+     */
+    public function deleteRequest(int $id): bool {
+        try {
+            $tbl = $this->resolveTableName();
+            $attTbl = $this->resolveAttachmentTableName();
+            $this->db->prepare("DELETE FROM {$attTbl} WHERE request_id = :id")->execute(['id' => $id]);
+            $stmt = $this->db->prepare("DELETE FROM {$tbl} WHERE id = :id");
+            return $stmt->execute(['id' => $id]);
+        } catch (\Throwable $e) {
+            return false;
         }
     }
 }

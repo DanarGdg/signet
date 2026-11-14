@@ -26,7 +26,7 @@ class Response {
             session_write_close();
         }
         if (!headers_sent()) {
-            header('Location: ' . $url);
+            header('Location: ' . $url, true, 302);
         } else {
             echo "<script>window.location.href = '" . addslashes($url) . "';</script>";
         }

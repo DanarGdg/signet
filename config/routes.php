@@ -138,6 +138,8 @@ $router->get('/dosen/minta-surat/create', [\App\Controllers\Dosen\MintaSuratCont
 $router->get('/dosen/minta-surat/{id}', [\App\Controllers\Dosen\MintaSuratController::class, 'detail'], ['auth', 'role:penandatangan,verifikator']);
 $router->post('/dosen/minta-surat', [\App\Controllers\Dosen\MintaSuratController::class, 'store'], ['auth', 'role:penandatangan,verifikator', 'csrf']);
 $router->post('/dosen/minta-surat/store', [\App\Controllers\Dosen\MintaSuratController::class, 'store'], ['auth', 'role:penandatangan,verifikator', 'csrf']);
+$router->post('/dosen/minta-surat/{id}/cancel', [\App\Controllers\Dosen\MintaSuratController::class, 'cancel'], ['auth', 'role:penandatangan,verifikator', 'csrf']);
+
 
 
 

@@ -6,7 +6,7 @@ Membangun halaman rincian status permohonan surat dosen pada rute `/dosen/minta-
 **Blocked by:**
 05: Logika Pengiriman Permintaan, Modal Konfirmasi, & Sinkronisasi Antrean Staff TU
 
-**Status:** ready-for-agent
+**Status:** done
 
 ## Context & User Value
 Setelah mengajukan surat, dosen ingin mengetahui apakah suratnya sedang diproses oleh staf tertentu, apakah membutuhkan revisi informasi, atau sudah selesai ditandatangani oleh pimpinan. Jika sudah selesai, dosen harus dapat langsung mengunduh berkas surat resmi tanpa perlu datang secara fisik ke kantor tata usaha.
@@ -38,8 +38,8 @@ Setelah mengajukan surat, dosen ingin mengetahui apakah suratnya sedang diproses
      - Tombol Aksi Tambahan: **Pratinjau Dokumen** (membuka fallback preview / viewer PDF).
 
 ## Acceptance Criteria
-- [ ] Route `GET /dosen/minta-surat/{id}` ditangani oleh `App\Controllers\Dosen\MintaSuratController::detail()`.
-- [ ] Dosen hanya dapat mengakses detail permohonan miliknya sendiri (`requester_id = auth_id()`), jika mencoba mengakses ID milik dosen lain akan menghasilkan HTTP 403 / redirect error.
-- [ ] Komponen vertical stepper mencerminkan status aktual dari tabel `permintaan_dosen` secara akurat.
-- [ ] Berkas lampiran awal yang diunggah saat pembuatan form dapat diunduh kembali dari halaman detail.
-- [ ] Jika status permohonan sudah `selesai`, kartu berkas surat terkirim muncul dengan tombol download yang langsung mengunduh file hasil dari Staff TU.
+- [x] Route `GET /dosen/minta-surat/{id}` ditangani oleh `App\Controllers\Dosen\MintaSuratController::detail()`.
+- [x] Dosen hanya dapat mengakses detail permohonan miliknya sendiri (`requester_id = auth_id()`), jika mencoba mengakses ID milik dosen lain akan menghasilkan HTTP 403 / redirect error.
+- [x] Komponen vertical stepper mencerminkan status aktual dari tabel `permintaan_dosen` secara akurat.
+- [x] Berkas lampiran awal yang diunggah saat pembuatan form dapat diunduh kembali dari halaman detail.
+- [x] Jika status permohonan sudah `selesai`, kartu berkas surat terkirim muncul dengan tombol download yang langsung mengunduh file hasil dari Staff TU.

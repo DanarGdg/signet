@@ -246,7 +246,7 @@ class MintaSuratController extends Controller {
     }
 
     /**
-     * Detail rincian permintaan dosen (Ticket 06)
+     * Detail rincian permohonan surat dosen (Ticket 06 - Figma #528:3209, #533:3941, #534:4342, #535:4851)
      */
     public function detail(Request $request, Response $response, string $id): void {
         $userId = (int) Session::get('user_id');
@@ -254,10 +254,68 @@ class MintaSuratController extends Controller {
         $item = $this->requestModel->getDetail($id);
 
         if (!$item) {
-            $response->redirect('/dosen/minta-surat?tab=aktif');
+            \App\Helpers\Flash::set('danger', 'Permintaan surat tidak ditemukan.');
+            $response->redirect('/dosen/minta-surat');
             return;
         }
 
-        $response->redirect('/dosen/minta-surat?tab=aktif&highlight=' . $id);
+        // Authorization check: Dosen hanya dapat mengakses detail permohonan miliknya sendiri (requester_id = auth_id())
+        $requesterId = (int) ($item['requester_id'] ?? 0);
+        if ($userId && $requesterId !== $userId) {
+            \App\Helpers\Flash::set('danger', 'Akses Ditolak: Anda tidak memiliki hak akses untuk melihat rincian permohonan surat ini.');
+            $response->redirect('/dosen/minta-surat');
+            return;
+        }
+
+        // Hitung selisih hari untuk badge relative days pada needed_by
+        $relativeDaysText = null;
+        if (!empty($item['needed_by'])) {
+            $diff = (int) ceil((strtotime($item['needed_by']) - time()) / 86400);
+            if ($diff < 0) {
+                $relativeDaysText = abs($diff) . ' hari lalu';
+            } elseif ($diff === 0) {
+                $relativeDaysText = 'Hari ini';
+            } else {
+                $relativeDaysText = $diff . ' hari lagi';
+            }
+        }
+
+        $this->render('dosen.minta-surat.detail', [
+            'title'            => $item['title'] ?? 'Rincian Permintaan Surat',
+            'user'             => $user,
+            'request'          => $item,
+            'relativeDaysText' => $relativeDaysText,
+        ], 'dosen');
+    }
+
+    /**
+     * Batalkan permohonan surat dosen jika status masih 'baru' (Ticket 06)
+     */
+    public function cancel(Request $request, Response $response, string $id): void {
+        $userId = (int) Session::get('user_id');
+        $item = $this->requestModel->getDetail($id);
+
+        if (!$item) {
+            \App\Helpers\Flash::set('danger', 'Permintaan surat tidak ditemukan.');
+            $response->redirect('/dosen/minta-surat');
+            return;
+        }
+
+        $requesterId = (int) ($item['requester_id'] ?? 0);
+        if ($userId && $requesterId !== $userId) {
+            \App\Helpers\Flash::set('danger', 'Anda tidak berhak membatalkan permohonan ini.');
+            $response->redirect('/dosen/minta-surat');
+            return;
+        }
+
+        if (($item['status'] ?? '') !== 'baru') {
+            \App\Helpers\Flash::set('warning', 'Hanya permohonan berstatus Baru yang dapat dibatalkan.');
+            $response->redirect('/dosen/minta-surat/' . $id);
+            return;
+        }
+
+        $this->requestModel->deleteRequest((int) $item['id']);
+        \App\Helpers\Flash::set('success', 'Permintaan surat ' . htmlspecialchars($item['request_code']) . ' berhasil dibatalkan.');
+        $response->redirect('/dosen/minta-surat');
     }
 }
