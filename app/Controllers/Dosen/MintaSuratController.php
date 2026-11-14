@@ -31,6 +31,9 @@ class MintaSuratController extends Controller {
 
         // Ambil data spesifik dosen pengaju
         $requests = $this->requestModel->getListByRequester($userId, $tab, $search);
+        if ($request->input('empty') === '1') {
+            $requests = [];
+        }
         $counts = $this->requestModel->getCountsByRequester($userId);
 
         $this->render('dosen.minta-surat.index', [
