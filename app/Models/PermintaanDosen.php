@@ -653,9 +653,7 @@ class PermintaanDosen extends Model {
                     $counts['ditolak'] += $cnt;
                 }
             }
-            if (!empty($rows)) {
-                return $counts;
-            }
+            return $counts;
         } catch (\Throwable $e) {
             // fallback
             $data = $this->getFallbackData();

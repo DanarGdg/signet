@@ -628,6 +628,174 @@ class Document extends Model {
 
         return $counts;
     }
+
+    /**
+     * Mengambil riwayat audit tindakan dokumen dosen (tanda tangan, acc, tolak, dialihkan)
+     * untuk halaman /dosen/riwayat (Figma #537:5111 & #537:6005).
+     *
+     * @param int $userId
+     * @param string|null $keyword
+     * @param string $period '30_days', '3_months', 'this_year', 'all'
+     * @param int $page
+     * @param int $perPage
+     * @return array ['items' => array, 'total' => int, 'page' => int, 'per_page' => int, 'total_pages' => int]
+     */
+    public function getAuditHistoryForLecturer(
+        int $userId,
+        ?string $keyword = null,
+        string $period = '30_days',
+        int $page = 1,
+        int $perPage = 10
+    ): array {
+        // Cari lecturer_id jika ada
+        $stmtL = $this->db->prepare("SELECT id FROM lecturers WHERE user_id = :uid LIMIT 1");
+        $stmtL->execute(['uid' => $userId]);
+        $lecturerId = (int) ($stmtL->fetchColumn() ?: 0);
+
+        $params = [
+            'user_id_1' => $userId,
+            'lecturer_id_1' => $lecturerId,
+            'user_id_2' => $userId,
+        ];
+
+        // Base subquery
+        $subquery = "
+            SELECT 
+                sig.document_id,
+                'signed' AS action_type,
+                'Ditandatangani' AS action_label,
+                COALESCE(vs.role_label, 'Kaprodi TI') AS role_name,
+                sig.signed_at AS action_time,
+                sig.signed_at AS sort_time
+            FROM signatures sig
+            LEFT JOIN verification_steps vs ON (vs.document_id = sig.document_id AND vs.action_type = 'sign')
+            WHERE sig.user_id = :user_id_1
+
+            UNION ALL
+
+            SELECT 
+                vs.document_id,
+                CASE 
+                    WHEN vs.status = 'rejected' THEN 'rejected'
+                    WHEN vs.action_type = 'sign' THEN 'signed'
+                    WHEN vs.rejection_reason LIKE '%alihkan%' OR vs.rejection_reason LIKE '%TU%' THEN 'redirected'
+                    ELSE 'acc'
+                END AS action_type,
+                CASE 
+                    WHEN vs.status = 'rejected' THEN 'Ditolak'
+                    WHEN vs.action_type = 'sign' THEN 'Ditandatangani'
+                    WHEN vs.rejection_reason LIKE '%alihkan%' OR vs.rejection_reason LIKE '%TU%' THEN 'Dialihkan ke TU'
+                    ELSE 'Disetujui (ACC)'
+                END AS action_label,
+                COALESCE(vs.role_label, 'Kaprodi TI') AS role_name,
+                COALESCE(vs.verified_at, vs.updated_at, vs.created_at) AS action_time,
+                COALESCE(vs.verified_at, vs.updated_at, vs.created_at) AS sort_time
+            FROM verification_steps vs
+            WHERE vs.verifier_id = :lecturer_id_1
+              AND vs.status IN ('approved', 'rejected')
+              AND NOT EXISTS (
+                  SELECT 1 FROM signatures sig2 
+                  WHERE sig2.document_id = vs.document_id 
+                    AND sig2.user_id = :user_id_2
+              )
+        ";
+
+        $whereConditions = [];
+
+        // Filter periode
+        if ($period === '30_days') {
+            $whereConditions[] = "t.sort_time >= DATE_SUB(NOW(), INTERVAL 30 DAY)";
+        } elseif ($period === '3_months') {
+            $whereConditions[] = "t.sort_time >= DATE_SUB(NOW(), INTERVAL 3 MONTH)";
+        } elseif ($period === 'this_year') {
+            $whereConditions[] = "YEAR(t.sort_time) = YEAR(NOW())";
+        }
+        // 'all' tidak membatasi rentang tanggal
+
+        // Filter kata kunci
+        if ($keyword !== null && trim($keyword) !== '') {
+            $kw = '%' . trim($keyword) . '%';
+            $whereConditions[] = "(
+                d.submission_code LIKE :kw1 
+                OR d.title LIKE :kw2 
+                OR d.letter_number LIKE :kw3 
+                OR s.name LIKE :kw4 
+                OR s.nim LIKE :kw5
+            )";
+            $params['kw1'] = $kw;
+            $params['kw2'] = $kw;
+            $params['kw3'] = $kw;
+            $params['kw4'] = $kw;
+            $params['kw5'] = $kw;
+        }
+
+        $whereSql = !empty($whereConditions) ? 'WHERE ' . implode(' AND ', $whereConditions) : '';
+
+        // Hitung total
+        $countSql = "
+            SELECT COUNT(*) 
+            FROM ({$subquery}) t
+            JOIN documents d ON t.document_id = d.id
+            LEFT JOIN students s ON d.student_id = s.id
+            LEFT JOIN academic_units au ON s.academic_unit_id = au.id
+            {$whereSql}
+        ";
+        $countStmt = $this->db->prepare($countSql);
+        $countStmt->execute($params);
+        $total = (int) $countStmt->fetchColumn();
+
+        // Pagination
+        $page = max(1, $page);
+        $perPage = max(1, $perPage);
+        $totalPages = max(1, (int) ceil($total / $perPage));
+        if ($page > $totalPages && $total > 0) {
+            $page = $totalPages;
+        }
+        $offset = ($page - 1) * $perPage;
+
+        $itemsSql = "
+            SELECT 
+                d.id AS document_id,
+                d.submission_code,
+                d.title AS document_title,
+                d.letter_number,
+                d.file_path,
+                d.status AS document_status,
+                s.name AS requester_name,
+                s.nim AS requester_nim,
+                COALESCE(au.name, 'Teknik Informatika') AS prodi_name,
+                CONCAT('TI - ', COALESCE(s.class_name, '3C')) AS semester_class,
+                t.action_type,
+                t.action_label,
+                t.role_name,
+                t.action_time,
+                t.sort_time
+            FROM ({$subquery}) t
+            JOIN documents d ON t.document_id = d.id
+            LEFT JOIN students s ON d.student_id = s.id
+            LEFT JOIN academic_units au ON s.academic_unit_id = au.id
+            {$whereSql}
+            ORDER BY t.sort_time DESC
+            LIMIT :offset, :per_page
+        ";
+
+        $itemsStmt = $this->db->prepare($itemsSql);
+        foreach ($params as $k => $v) {
+            $itemsStmt->bindValue(':' . $k, $v);
+        }
+        $itemsStmt->bindValue(':offset', $offset, \PDO::PARAM_INT);
+        $itemsStmt->bindValue(':per_page', $perPage, \PDO::PARAM_INT);
+        $itemsStmt->execute();
+        $items = $itemsStmt->fetchAll(\PDO::FETCH_ASSOC);
+
+        return [
+            'items'       => $items,
+            'total'       => $total,
+            'page'        => $page,
+            'per_page'    => $perPage,
+            'total_pages' => $totalPages,
+        ];
+    }
 }
 
 

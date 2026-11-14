@@ -6,7 +6,7 @@ Membangun halaman arsip audit tindakan dosen pada rute `/dosen/riwayat` sesuai r
 **Blocked by:**
 01: Layout, Navigasi Sidebar Dosen, dan Modular Routing
 
-**Status:** ready-for-agent
+**Status:** done
 
 ## Context & User Value
 Sebagai pejabat struktural, dosen pembimbing, atau verifikator, dosen membutuhkan pembuktian audit atas dokumen sivitas akademika (mahasiswa atau dosen lain) yang telah mereka beri tanda tangan elektronik atau pengesahan. Berbeda dengan daftar permohonan surat pribadi dosen (Ticket 02), halaman ini adalah rekaman pertanggungjawaban otorisasi resmi institusi.
@@ -40,10 +40,10 @@ Sebagai pejabat struktural, dosen pembimbing, atau verifikator, dosen membutuhka
      - Subjudul: "Dokumen yang Anda tandatangani, setujui, tolak, atau alihkan akan tercatat di sini." (`#5B6B82`, 14px).
 
 ## Acceptance Criteria
-- [ ] Route `GET /dosen/riwayat` ditangani oleh `App\Controllers\Dosen\RiwayatController::index()`.
-- [ ] Query mengambil data riwayat tindakan berdasarkan `user_id = auth_id()` dari tabel `signatures` dan relasi dokumennya.
-- [ ] Filter pencarian kata kunci menyaring nama dokumen dan kode pengajuan secara akurat.
-- [ ] Filter dropdown periode membatasi data berdasarkan rentang tanggal yang dipilih.
-- [ ] Tabel 10 kolom menampilkan seluruh informasi atribut yang ditentukan secara presisi dengan styling token warna Figma.
-- [ ] Tombol aksi unduh mengunduh berkas dokumen yang telah dibubuhi tanda tangan sah.
-- [ ] Empty state muncul saat tidak ada dokumen yang cocok dengan filter.
+- [x] Route `GET /dosen/riwayat` ditangani oleh `App\Controllers\Dosen\RiwayatController::index()`.
+- [x] Query mengambil data riwayat tindakan berdasarkan `user_id = auth_id()` dari tabel `signatures` dan relasi dokumennya.
+- [x] Filter pencarian kata kunci menyaring nama dokumen dan kode pengajuan secara akurat.
+- [x] Filter dropdown periode membatasi data berdasarkan rentang tanggal yang dipilih.
+- [x] Tabel 10 kolom menampilkan seluruh informasi atribut yang ditentukan secara presisi dengan styling token warna Figma.
+- [x] Tombol aksi unduh mengunduh berkas dokumen yang telah dibubuhi tanda tangan sah.
+- [x] Empty state muncul saat tidak ada dokumen yang cocok dengan filter.
