@@ -24,6 +24,8 @@
     $authRole = \App\Helpers\Session::get('role');
     if ($authRole === 'staff_tu') {
         include BASE_PATH . '/app/Views/components/sidebar-staff.php';
+    } elseif ($authRole === 'penandatangan' || $authRole === 'verifikator') {
+        include BASE_PATH . '/app/Views/components/sidebar-dosen.php';
     } else {
         include BASE_PATH . '/app/Views/components/sidebar.php';
     }

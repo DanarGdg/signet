@@ -127,3 +127,8 @@ $router->get('/staff/lecturer-requests/{id}', [\App\Controllers\Staff\Permintaan
 $router->post('/staff/lecturer-requests/{id}/send', [\App\Controllers\Staff\PermintaanDosenController::class, 'send'], ['auth', 'role:staff_tu', 'csrf']);
 $router->get('/staff/logs', [\App\Controllers\Staff\ActivityLogController::class, 'index'], ['auth', 'role:staff_tu']);
 
+// === Modul Dosen (Penandatangan & Verifikator) ===
+$router->get('/dosen/dashboard', [\App\Controllers\Dosen\DashboardController::class, 'index'], ['auth', 'role:penandatangan,verifikator']);
+$router->get('/dosen/action/sign', [\App\Controllers\Dosen\DashboardController::class, 'index'], ['auth', 'role:penandatangan,verifikator']);
+$router->get('/dosen/action/acc', [\App\Controllers\Dosen\DashboardController::class, 'index'], ['auth', 'role:penandatangan,verifikator']);
+
