@@ -78,6 +78,8 @@ $router->get('/staff/queue/completed', [\App\Controllers\Staff\DocumentQueueCont
 $router->get('/staff/queue/rejected', [\App\Controllers\Staff\DocumentQueueController::class, 'rejected'], ['auth', 'role:staff_tu']);
 $router->get('/staff/dashboard', [\App\Controllers\Staff\BerandaController::class, 'index'], ['auth', 'role:staff_tu']);
 $router->get('/staff/submissions/create', [\App\Controllers\Staff\SubmissionController::class, 'create'], ['auth', 'role:staff_tu']);
+$router->post('/staff/submissions/store', [\App\Controllers\Staff\SubmissionController::class, 'store'], ['auth', 'role:staff_tu', 'csrf']);
+$router->get('/staff/submissions/applicants', [\App\Controllers\Staff\SubmissionController::class, 'applicants'], ['auth', 'role:staff_tu']);
 $router->get('/staff/pengajuan-saya/dalam-proses', [\App\Controllers\Staff\PengajuanSayaController::class, 'inProgress'], ['auth', 'role:staff_tu']);
 $router->get('/staff/pengajuan-saya/perlu-revisi', [\App\Controllers\Staff\PengajuanSayaController::class, 'revision'], ['auth', 'role:staff_tu']);
 $router->get('/staff/pengajuan-saya/selesai', [\App\Controllers\Staff\PengajuanSayaController::class, 'completed'], ['auth', 'role:staff_tu']);
@@ -131,6 +133,12 @@ $router->get('/dosen/dashboard', [DosenDashboardController::class, 'index'], ['a
 // 2. Perlu Tindakan
 $router->get('/dosen/perlu-tindakan/tanda-tangan', [DosenActionController::class, 'signature'], ['auth', 'role:dosen,verifikator,penandatangan']);
 $router->get('/dosen/perlu-tindakan/acc', [DosenActionController::class, 'acc'], ['auth', 'role:dosen,verifikator,penandatangan']);
+$router->get('/dosen/perlu-tindakan/tanda-tangan/{id}', [DosenActionController::class, 'signatureDetail'], ['auth', 'role:dosen,verifikator,penandatangan']);
+$router->get('/dosen/perlu-tindakan/acc/{id}', [DosenActionController::class, 'accDetail'], ['auth', 'role:dosen,verifikator,penandatangan']);
+$router->get('/dosen/perlu-tindakan/dari-mahasiswa/{id}', [DosenActionController::class, 'studentDetail'], ['auth', 'role:dosen,verifikator,penandatangan']);
+$router->get('/dosen/perlu-tindakan/{mode}/{id}/pdf', [DosenActionController::class, 'detailPdf'], ['auth', 'role:dosen,verifikator,penandatangan']);
+$router->post('/dosen/perlu-tindakan/{mode}/{id}/tindakan', [DosenActionController::class, 'submitDetailAction'], ['auth', 'role:dosen,verifikator,penandatangan', 'csrf']);
+$router->get('/dosen/perlu-tindakan/dokumen/{id}', [DosenActionController::class, 'review'], ['auth', 'role:dosen,verifikator,penandatangan']);
 $router->get('/dosen/perlu-tindakan/dari-mahasiswa', [DosenActionController::class, 'fromStudent'], ['auth', 'role:dosen,verifikator,penandatangan']);
 
 // 3. Minta Surat
