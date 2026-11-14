@@ -5,14 +5,18 @@
  * Perilaku: public/js/staff-submission.js (konfigurasi dibaca dari #ssConfig)
  * Gaya: public/css/staff-submission.css
  */
-$errors            = $errors ?? [];
-$old               = $old ?? [];
-$templates         = $templates ?? [];
-$positions         = $positions ?? [];
-$initialSteps      = $initialSteps ?? [];
-$subjectType       = $subjectType ?? 'mahasiswa';
-$selectedApplicant = $selectedApplicant ?? null;
-$staff             = $staff ?? ['name' => 'Staff TU', 'role_label' => 'Admin Prodi', 'prodi_name' => 'Teknik Informatika'];
+$errors             = $errors ?? [];
+$old                = $old ?? [];
+$templates          = $templates ?? [];
+$templatesByType    = $templatesByType ?? [];
+$defaultStepsByType = $defaultStepsByType ?? [];
+$documentTypes      = $documentTypes ?? [];
+$selectedTypeId     = (int) ($selectedTypeId ?? 0);
+$positions          = $positions ?? [];
+$initialSteps       = $initialSteps ?? [];
+$subjectType        = $subjectType ?? 'mahasiswa';
+$selectedApplicant  = $selectedApplicant ?? null;
+$staff              = $staff ?? ['name' => 'Staff TU', 'role_label' => 'Staff TU', 'prodi_name' => 'Teknik Informatika'];
 
 $isInternal           = $subjectType === 'internal';
 $applicantLabel       = $subjectType === 'dosen' ? 'Dosen' : 'Pemohon';
@@ -20,11 +24,20 @@ $applicantPlaceholder = $subjectType === 'dosen' ? 'Cari nama atau NIP/NIDN dose
 $previewApplicant     = $isInternal ? 'Surat internal jurusan' : ($selectedApplicant['name'] ?? '-');
 $prodiName            = $staff['prodi_name'] ?? 'Teknik Informatika';
 
-$oldTemplateId       = (string) ($old['template_id'] ?? '');
-$selectedTemplate    = '';
+$oldTemplateId    = (string) ($old['template_id'] ?? '');
+$selectedTemplate = '';
+$selectedTemplateVersion = '';
 foreach ($templates as $tpl) {
     if ((string) $tpl['id'] === $oldTemplateId) {
-        $selectedTemplate = $tpl['name'];
+        $selectedTemplate        = $tpl['name'];
+        $selectedTemplateVersion = 'v' . (int) ($tpl['version'] ?? 1);
+    }
+}
+
+$selectedTypeName = '';
+foreach ($documentTypes as $type) {
+    if ((int) $type['id'] === $selectedTypeId) {
+        $selectedTypeName = $type['name'];
     }
 }
 
@@ -34,14 +47,18 @@ $stepsForInput = array_map(
 );
 
 $jsConfig = [
-    'positions'        => $positions,
-    'steps'            => $initialSteps,
-    'subject'          => $subjectType,
-    'applicant'        => $selectedApplicant,
-    'applicants'       => base_url('/staff/submissions/applicants'),
-    'templateDownload' => base_url('/staff/templates'),
-    'maxSteps'         => 8,
-    'maxFileMb'        => 10,
+    'positions'          => $positions,
+    'steps'              => $initialSteps,
+    'subject'            => $subjectType,
+    'applicant'          => $selectedApplicant,
+    'documentTypes'      => $documentTypes,
+    'selectedType'       => $selectedTypeId,
+    'templatesByType'    => $templatesByType,
+    'defaultStepsByType' => $defaultStepsByType,
+    'applicants'         => base_url('/staff/submissions/applicants'),
+    'templateDownload'   => base_url('/staff/templates'),
+    'maxSteps'           => 8,
+    'maxFileMb'          => 10,
 ];
 
 $subjects = [
@@ -104,6 +121,23 @@ foreach (preg_split('/\s+/', trim((string) $staff['name'])) as $part) {
                     </div>
 
                     <div class="ss-field">
+                        <label class="ss-label" for="ssDocumentType">Jenis Dokumen <span class="ss-required">*</span></label>
+                        <div class="ss-select-wrap">
+                            <select name="document_type_id" id="ssDocumentType" class="ss-input ss-select has-overlay" aria-label="Jenis Dokumen">
+                                <option value="">Pilih jenis dokumen</option>
+                                <?php foreach ($documentTypes as $type): ?>
+                                    <option value="<?= (int) $type['id'] ?>" data-category="<?= e($type['category']) ?>"<?= (int) $type['id'] === $selectedTypeId ? ' selected' : '' ?>><?= e($type['name']) ?></option>
+                                <?php endforeach; ?>
+                            </select>
+                            <div class="ss-select-display">
+                                <span class="ss-select-name<?= $selectedTypeName === '' ? ' is-placeholder' : '' ?>" id="ssDocumentTypeName"><?= e($selectedTypeName !== '' ? $selectedTypeName : 'Pilih jenis dokumen') ?></span>
+                            </div>
+                            <span class="ss-select-chevron"><?= $iconChevron ?></span>
+                        </div>
+                        <p class="ss-error" id="ssDocumentTypeError"<?= empty($errors['document_type_id']) ? ' hidden' : '' ?>><?= e($errors['document_type_id'] ?? '') ?></p>
+                    </div>
+
+                    <div class="ss-field">
                         <label class="ss-label" for="ssTitle">Perihal <span class="ss-required">*</span></label>
                         <input type="text" name="title" id="ssTitle" class="ss-input<?= empty($errors['title']) ? '' : ' is-invalid' ?>"
                                maxlength="200" placeholder="Contoh: Surat Permohonan Kunjungan Industri"
@@ -117,19 +151,19 @@ foreach (preg_split('/\s+/', trim((string) $staff['name'])) as $part) {
                             <select name="template_id" id="ssTemplate" class="ss-input ss-select has-overlay" aria-label="Template">
                                 <option value="">Pilih template (opsional)</option>
                                 <?php foreach ($templates as $tpl): ?>
-                                    <option value="<?= (int) $tpl['id'] ?>" data-scope="<?= e($tpl['scope_label'] ?? 'Internal') ?>"<?= (string) $tpl['id'] === $oldTemplateId ? ' selected' : '' ?>><?= e($tpl['name']) ?></option>
+                                    <option value="<?= (int) $tpl['id'] ?>" data-version="v<?= (int) ($tpl['version'] ?? 1) ?>"<?= (string) $tpl['id'] === $oldTemplateId ? ' selected' : '' ?>><?= e($tpl['name']) ?></option>
                                 <?php endforeach; ?>
                             </select>
                             <div class="ss-select-display">
                                 <span class="ss-select-name<?= $selectedTemplate === '' ? ' is-placeholder' : '' ?>" id="ssTemplateName"><?= e($selectedTemplate !== '' ? $selectedTemplate : 'Pilih template (opsional)') ?></span>
-                                <span class="ss-select-tag" id="ssTemplateScope"<?= $selectedTemplate === '' ? ' hidden' : '' ?>>Internal</span>
+                                <span class="ss-select-tag" id="ssTemplateScope"<?= $selectedTemplate === '' ? ' hidden' : '' ?>><?= e($selectedTemplateVersion !== '' ? $selectedTemplateVersion : 'Template') ?></span>
                             </div>
                             <span class="ss-select-chevron"><?= $iconChevron ?></span>
                         </div>
-                        <p class="ss-error"<?= empty($errors['template_id']) ? ' hidden' : '' ?>><?= e($errors['template_id'] ?? '') ?></p>
+                        <p class="ss-error" id="ssTemplateError"<?= empty($errors['template_id']) ? ' hidden' : '' ?>><?= e($errors['template_id'] ?? '') ?></p>
                         <div class="ss-hint-row">
                             <a class="ss-link is-disabled" id="ssTemplateDownload" href="#" aria-disabled="true"><?= $iconDownload ?><span>Unduh template untuk jenis ini</span></a>
-                            <span class="ss-hint-text">Daftar template dari menu Template Surat.</span>
+                            <span class="ss-hint-text">Daftar template mengikuti jenis dokumen.</span>
                         </div>
                     </div>
 

@@ -40,12 +40,14 @@ class DocumentType extends Model {
      */
     public function getSignersByUnit(int $academicUnitId): array {
         $sql = "
-            SELECT id, name, nim_nip
-            FROM users
-            WHERE role = 'penandatangan'
-              AND academic_unit_id = :unit_id
-              AND is_active = 1
-            ORDER BY name ASC
+            SELECT l.id, l.name, l.nip AS nim_nip, au.name AS unit_name
+            FROM lecturers l
+            JOIN users u ON u.id = l.user_id
+            JOIN academic_units au ON au.id = l.academic_unit_id
+            WHERE u.role = 'penandatangan'
+              AND l.academic_unit_id = :unit_id
+              AND u.is_active = 1
+            ORDER BY l.name ASC
         ";
         $stmt = $this->db->prepare($sql);
         $stmt->execute(['unit_id' => $academicUnitId]);
@@ -57,12 +59,13 @@ class DocumentType extends Model {
      */
     public function getAllSigners(): array {
         $sql = "
-            SELECT u.id, u.name, u.nim_nip, au.name AS unit_name
-            FROM users u
-            JOIN academic_units au ON u.academic_unit_id = au.id
+            SELECT l.id, l.name, l.nip AS nim_nip, au.name AS unit_name
+            FROM lecturers l
+            JOIN users u ON u.id = l.user_id
+            JOIN academic_units au ON au.id = l.academic_unit_id
             WHERE u.role = 'penandatangan'
               AND u.is_active = 1
-            ORDER BY u.name ASC
+            ORDER BY l.name ASC
         ";
         $stmt = $this->db->query($sql);
         return $stmt->fetchAll();
@@ -73,12 +76,11 @@ class DocumentType extends Model {
      */
     public function getStaffByUnit(int $academicUnitId): ?array {
         $sql = "
-            SELECT u.id, u.name, u.nim_nip
-            FROM users u
-            JOIN staff_assignments sa ON u.id = sa.user_id
+            SELECT st.id, st.name, st.nip AS nim_nip
+            FROM staff st
+            JOIN users u ON u.id = st.user_id
             WHERE u.role = 'staff_tu'
-              AND sa.academic_unit_id = :unit_id
-              AND sa.is_active = 1
+              AND st.academic_unit_id = :unit_id
               AND u.is_active = 1
             LIMIT 1
         ";

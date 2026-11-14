@@ -130,7 +130,14 @@ class VerificationController extends Controller {
             'verificationSteps' => $verificationSteps,
             'signatures'        => $signatures,
             'statusType'        => $statusType,
-        ], 'app');
+        ], (function() {
+            $userRole = (string) \App\Helpers\Session::get('role', 'mahasiswa');
+            return match ($userRole) {
+                'dosen'    => 'dosen',
+                'staff_tu' => 'staff',
+                default    => 'app',
+            };
+        })());
     }
 
     /**
@@ -205,7 +212,14 @@ class VerificationController extends Controller {
             'verificationSteps' => $verificationSteps,
             'signatures'        => $signatures,
             'statusType'        => $statusType,
-        ], 'app');
+        ], (function() {
+            $userRole = (string) \App\Helpers\Session::get('role', 'mahasiswa');
+            return match ($userRole) {
+                'dosen'    => 'dosen',
+                'staff_tu' => 'staff',
+                default    => 'app',
+            };
+        })());
     }
 
     /**

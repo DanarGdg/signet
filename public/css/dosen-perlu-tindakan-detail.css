@@ -1,0 +1,1338 @@
+/* ==========================================================================
+   SIGNET — Dosen: Halaman Detail Dokumen (Perlu Tindakan)
+   Sesuai Desain Figma: Section "VARIASI" (Node 500-11441)
+   Mencakup mode: Tanda Tangan, ACC, dan Dari Mahasiswa beserta seluruh modal
+   Prefix kelas: dptd-
+   ========================================================================== */
+
+/* --------------------------------------------------------------------------
+   1. HALAMAN & STRUKTUR UTAMA
+   -------------------------------------------------------------------------- */
+.dptd-page {
+    width: 100%;
+    max-width: 1110px;
+    margin: 0 auto;
+    padding-bottom: 120px;
+    box-sizing: border-box;
+    color: var(--text-primary);
+    font-family: var(--font-family);
+}
+
+
+/* Flash Messages */
+.dptd-flash {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 14px 18px;
+    border-radius: 6px;
+    font-size: 14px;
+    font-weight: 500;
+    margin-bottom: 20px;
+    line-height: 1.4;
+}
+
+.dptd-flash svg {
+    flex-shrink: 0;
+}
+
+.dptd-flash.is-success {
+    background: #DCFCE7;
+    border: 1px solid #86EFAC;
+    color: #15803D;
+}
+
+.dptd-flash.is-error {
+    background: #FEE2E2;
+    border: 1px solid #FCA5A5;
+    color: #B91C1C;
+}
+
+/* --------------------------------------------------------------------------
+   2. HEADER HALAMAN (Frame 242)
+   -------------------------------------------------------------------------- */
+.dptd-heading {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 24px;
+    margin-bottom: 24px;
+}
+
+.dptd-heading-main {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.dptd-title {
+    font-size: 28px;
+    font-weight: 600;
+    color: #0B1F3A;
+    letter-spacing: -0.28px;
+    line-height: 1.25;
+    margin: 0 0 10px 0;
+    overflow-wrap: anywhere;
+}
+
+.dptd-meta {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 12px;
+    font-size: 14px;
+    color: var(--text-secondary);
+}
+
+.dptd-meta-dot {
+    color: #94A3B8;
+    font-size: 13px;
+    user-select: none;
+}
+
+.dptd-meta-date {
+    font-weight: 600;
+    color: #5B6B82;
+    white-space: nowrap;
+}
+
+/* Kode Dokumen */
+.dptd-code {
+    display: inline-flex;
+    align-items: center;
+    background: #EEF2F6;
+    color: #064559;
+    font-family: inherit;
+    font-size: 14px;
+    font-weight: 600;
+    padding: 2px 10px;
+    border-radius: 4px;
+    box-shadow: 0 1px 1px rgba(0, 0, 0, 0.05);
+    white-space: nowrap;
+}
+
+/* Status Badge */
+.dptd-status {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 2px 12px;
+    border-radius: 4px;
+    font-size: 14px;
+    font-weight: 600;
+    white-space: nowrap;
+    box-shadow: 0 1px 1px rgba(0, 0, 0, 0.05);
+}
+
+.dptd-status-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 9999px;
+    background: currentColor;
+    flex-shrink: 0;
+}
+
+/* Tone Status */
+.dptd-status--ttd,
+.dptd-status--mhs {
+    background: #FFEDD5;
+    color: #9A3412;
+}
+
+.dptd-status--acc {
+    background: #EFF6FF;
+    color: #1E40AF;
+}
+
+/* Role Badge */
+.dptd-role {
+    display: inline-flex;
+    align-items: center;
+    background: #EEF2F6;
+    color: #064559;
+    font-size: 12px;
+    font-weight: 600;
+    padding: 3px 10px;
+    border-radius: 4px;
+    white-space: nowrap;
+}
+
+/* Tombol Kembali (Header Right) */
+.dptd-heading-actions {
+    display: flex;
+    align-items: center;
+    flex-shrink: 0;
+}
+
+.dptd-back {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    height: 46px;
+    padding: 0 20px;
+    background: var(--white);
+    border: 1px solid #DDE3EC;
+    border-radius: 8px;
+    color: var(--primary);
+    font-size: 16px;
+    font-weight: 600;
+    text-decoration: none;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.dptd-back:hover {
+    background: #F8FAFC;
+    border-color: #CBD5E1;
+    color: var(--primary-hover);
+    text-decoration: none;
+}
+
+.dptd-back:focus-visible {
+    outline: 3px solid rgba(12, 125, 158, 0.35);
+    outline-offset: 2px;
+}
+
+/* --------------------------------------------------------------------------
+   3. KARTU BERKAS & PREVIEW (Frame 168 / Frame 443)
+   -------------------------------------------------------------------------- */
+.dptd-file-card {
+    background: var(--white);
+    border: 1px solid #DDE3EC;
+    border-radius: 4px;
+    box-shadow: 0 1px 1px rgba(0, 0, 0, 0.1);
+    overflow: hidden;
+    margin-bottom: 24px;
+}
+
+.dptd-file-header {
+    padding: 24px 24px 18px 24px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
+
+.dptd-file-info {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.dptd-file-heading {
+    margin: 0;
+    font-size: 20px;
+    font-weight: 700;
+    color: #064559;
+    line-height: 26px;
+}
+
+.dptd-file-name {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-family: 'IBM Plex Mono', monospace, sans-serif;
+    font-size: 14px;
+    font-weight: 500;
+    color: #6F787E;
+    word-break: break-all;
+}
+
+.dptd-file-icon {
+    flex-shrink: 0;
+    color: #6F787E;
+}
+
+.dptd-file-name small {
+    font-family: inherit;
+    font-size: 14px;
+    color: #6F787E;
+}
+
+/* Banner Kondisional Berada di Dalam Kartu Berkas */
+.dptd-banner {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 14px 17px;
+    background: #E6F4F8;
+    border: 1px solid #B2E4FD;
+    border-radius: 8px;
+    color: #064559;
+    font-size: 14px;
+    font-weight: 500;
+    line-height: 1.4;
+}
+
+.dptd-info-icon {
+    flex-shrink: 0;
+    color: var(--primary);
+}
+
+/* Preview Canvas Frame */
+.dptd-preview {
+    width: 100%;
+    min-height: 640px;
+    height: 720px;
+    background: #525659;
+    overflow: hidden;
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.dptd-pdf-frame {
+    width: 100%;
+    height: 100%;
+    border: none;
+    display: block;
+    background: #525659;
+}
+
+/* Preview Footer / Toolbar */
+.dptd-preview-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 16px;
+    padding: 14px 24px;
+    border-top: 1px solid #DDE3EC;
+    background: var(--white);
+    font-size: 12px;
+    color: #34445C;
+}
+
+.dptd-preview-legend {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 16px;
+}
+
+.dptd-legend-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 12px;
+    font-weight: 500;
+    color: #34445C;
+}
+
+.dptd-legend-swatch {
+    width: 12px;
+    height: 12px;
+    background: #DDF4FF;
+    border: 1px solid #0C7D9E;
+    border-radius: 2px;
+    flex-shrink: 0;
+}
+
+.dptd-legend-code {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 2px 6px;
+    background: #F1F5FA;
+    border: 1px solid #CBD5E1;
+    border-radius: 4px;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 11px;
+    font-weight: 600;
+    color: #0C7D9E;
+    line-height: 1;
+}
+
+.dptd-preview-controls {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+}
+
+.dptd-preview-page {
+    font-size: 12px;
+    color: #6F787E;
+    white-space: nowrap;
+}
+
+.dptd-preview-zoom {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.dptd-zoom-btn {
+    width: 28px;
+    height: 28px;
+    padding: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--white);
+    border: 1px solid #DDE3EC;
+    border-radius: 4px;
+    color: #334155;
+    font-size: 14px;
+    font-weight: 700;
+    cursor: not-allowed;
+    user-select: none;
+}
+
+.dptd-zoom-val {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 11px;
+    font-weight: 500;
+    color: #334155;
+    padding: 0 4px;
+    min-width: 38px;
+    text-align: center;
+}
+
+/* --------------------------------------------------------------------------
+   4. GRID 2 KOLOM (Informasi Pengajuan & Alur Dokumen)
+   -------------------------------------------------------------------------- */
+.dptd-columns {
+    display: grid;
+    grid-template-columns: minmax(0, 1.23fr) minmax(0, 1fr);
+    gap: 24px;
+    align-items: start;
+}
+
+.dptd-card {
+    background: var(--white);
+    border: 1px solid #DDE3EC;
+    border-radius: 4px;
+    padding: 24px;
+    box-shadow: 0 1px 1px rgba(0, 0, 0, 0.08);
+    box-sizing: border-box;
+}
+
+.dptd-card-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 20px;
+}
+
+.dptd-card-header h2 {
+    margin: 0;
+    font-size: 20px;
+    font-weight: 700;
+    color: #064559;
+    line-height: 24px;
+}
+
+.dptd-card-header-icon {
+    color: #064559;
+    flex-shrink: 0;
+}
+
+.dptd-card-header--flow {
+    align-items: flex-start;
+}
+
+.dptd-card-header--flow p {
+    margin: 4px 0 0 0;
+    font-size: 14px;
+    font-weight: 400;
+    color: #6F787E;
+    line-height: 18px;
+}
+
+.dptd-text-button {
+    background: transparent;
+    border: none;
+    color: var(--primary);
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    padding: 4px 8px;
+    border-radius: 4px;
+    transition: background-color 0.15s;
+    white-space: nowrap;
+}
+
+.dptd-text-button:hover {
+    background: var(--primary-light);
+}
+
+/* Baris Daftar Informasi Pengajuan */
+.dptd-info-list {
+    margin: 0;
+    display: flex;
+    flex-direction: column;
+}
+
+.dptd-info-list > div {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 16px;
+    padding: 16px;
+    border-bottom: 1px solid #DDE3EC;
+    border-radius: 4px;
+    font-size: 14px;
+    box-sizing: border-box;
+}
+
+.dptd-info-list > div:nth-child(even) {
+    background: rgba(248, 249, 255, 0.5);
+}
+
+.dptd-info-list > div:last-child {
+    border-bottom: none;
+}
+
+.dptd-info-list dt {
+    color: #5B6B82;
+    font-size: 14px;
+    font-weight: 400;
+    line-height: 18px;
+    flex-shrink: 0;
+}
+
+.dptd-info-list dd {
+    margin: 0;
+    color: #1E293B;
+    font-size: 16px;
+    font-weight: 500;
+    text-align: right;
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+}
+
+.dptd-info-list dd strong {
+    font-weight: 600;
+    color: #1E293B;
+}
+
+.dptd-info-list dd.dptd-muted {
+    color: #6F787E;
+    font-size: 14px;
+    font-style: italic;
+    font-weight: 400;
+}
+
+/* --------------------------------------------------------------------------
+   5. ALUR DOKUMEN / TIMELINE (Presisi Sesuai Figma)
+   -------------------------------------------------------------------------- */
+.dptd-timeline {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+}
+
+.dptd-timeline li {
+    position: relative;
+    display: flex;
+    align-items: flex-start;
+    gap: 15px;
+    min-height: 72px;
+}
+
+.dptd-timeline li:last-child {
+    min-height: auto;
+}
+
+/* Rail dan Jalur Garis */
+.dptd-timeline-rail {
+    position: relative;
+    width: 32px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    flex-shrink: 0;
+}
+
+.dptd-step-dot {
+    width: 32px;
+    height: 32px;
+    border-radius: 9999px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: #EBEEF1;
+    border: 2px solid #BEC8CE;
+    color: #5B6B82;
+    font-size: 12px;
+    font-weight: 600;
+    box-sizing: border-box;
+    z-index: 2;
+    flex-shrink: 0;
+}
+
+.dptd-timeline-line {
+    width: 2px;
+    position: absolute;
+    top: 32px;
+    bottom: -8px;
+    left: 15px;
+    background: #BEC8CE;
+    z-index: 1;
+}
+
+/* State: Selesai (is-done) */
+.dptd-timeline .is-done .dptd-step-dot {
+    background: #0C7D9E;
+    border: none;
+    color: var(--white);
+}
+
+.dptd-timeline .is-done .dptd-timeline-line {
+    background: #0C7D9E;
+}
+
+/* State: Aktif (is-active - Lingkaran Primer dengan Border Kuning Tebal 3px) */
+.dptd-timeline .is-active .dptd-step-dot {
+    background: #0C7D9E;
+    border: 3px solid #FFCC00;
+    box-shadow: 0 0 0 1px rgba(12, 125, 158, 0.2);
+}
+
+.dptd-step-inner-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 9999px;
+    background: var(--white);
+    display: block;
+}
+
+/* Konten Teks Langkah */
+.dptd-timeline-body {
+    flex: 1 1 auto;
+    min-width: 0;
+    padding-top: 4px;
+}
+
+.dptd-timeline-header {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-bottom: 2px;
+}
+
+.dptd-timeline-header strong {
+    font-size: 16px;
+    font-weight: 700;
+    color: #0B1F3A;
+    line-height: 1.25;
+}
+
+.dptd-timeline-body small {
+    display: block;
+    font-size: 14px;
+    font-weight: 400;
+    color: #5B6B82;
+    line-height: 1.35;
+}
+
+/* Badge "Anda" */
+.dptd-badge-you {
+    display: inline-flex;
+    align-items: center;
+    background: #E6F4F8;
+    color: #064559;
+    font-size: 12px;
+    font-weight: 500;
+    padding: 2px 8px;
+    border-radius: 4px;
+    line-height: 16px;
+    white-space: nowrap;
+}
+
+/* Chip Tindakan Kanan */
+.dptd-step-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 3px 8px;
+    background: #FFEDD5;
+    color: #9A3412;
+    border-radius: 4px;
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 16px;
+    margin-top: 4px;
+    white-space: nowrap;
+    flex-shrink: 0;
+}
+
+.dptd-step-chip svg {
+    flex-shrink: 0;
+}
+
+/* --------------------------------------------------------------------------
+   6. FIXED STICKY BOTTOM ACTION BAR (Frame Aside)
+   -------------------------------------------------------------------------- */
+.dptd-actionbar {
+    position: fixed;
+    bottom: 0;
+    left: var(--sidebar-width, 266px);
+    right: 0;
+    height: 88px;
+    background: var(--white);
+    border-top: 1px solid #DDE3EC;
+    box-shadow: 0 -4px 8px rgba(4, 48, 62, 0.12);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 32px;
+    box-sizing: border-box;
+    z-index: 950;
+    transition: left 0.3s ease;
+}
+
+.dptd-actionbar-left {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+}
+
+.dptd-actionbar-right {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+}
+
+/* Teks Status Kesiapan */
+.dptd-ready {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    color: #15803D;
+    font-size: 16px;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+.dptd-ready-icon {
+    color: #15803D;
+    flex-shrink: 0;
+}
+
+/* Tombol-Tombol Dasar */
+.dptd-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    height: 48px;
+    box-sizing: border-box;
+    border-radius: 8px;
+    font-family: inherit;
+    font-size: 16px;
+    font-weight: 700;
+    white-space: nowrap;
+    text-decoration: none;
+    cursor: pointer;
+    transition: background-color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.dptd-btn:focus-visible {
+    outline: 3px solid rgba(12, 125, 158, 0.35);
+    outline-offset: 2px;
+}
+
+/* Tombol Primary (Tanda Tangani / Setujui) */
+.dptd-btn--primary,
+.dptd-primary {
+    background: #0C7D9E !important;
+    border: 1px solid #0C7D9E !important;
+    color: var(--white) !important;
+    padding: 0 28px !important;
+    box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -2px rgba(0, 0, 0, 0.1);
+}
+
+.dptd-btn--primary:hover,
+.dptd-primary:hover {
+    background: #0A6B88 !important;
+    border-color: #0A6B88 !important;
+}
+
+/* Tombol Danger (Tolak) */
+.dptd-btn--danger,
+.dptd-danger {
+    background: var(--white) !important;
+    border: 1px solid #EF4444 !important;
+    color: #EF4444 !important;
+    padding: 0 25px !important;
+}
+
+.dptd-btn--danger:hover,
+.dptd-danger:hover {
+    background: #FEF2F2 !important;
+    color: #DC2626 !important;
+}
+
+/* Tombol Danger Solid di Dalam Modal Tolak */
+.dptd-btn--danger-solid {
+    background: #DC2626 !important;
+    border: 1px solid #DC2626 !important;
+    color: var(--white) !important;
+    padding: 0 22px !important;
+}
+
+.dptd-btn--danger-solid:hover {
+    background: #B91C1C !important;
+}
+
+/* Tombol Outline Alihkan (Dari Mahasiswa) */
+.dptd-btn--outline-forward {
+    background: var(--white) !important;
+    border: 1px solid #0C7D9E !important;
+    color: #0C7D9E !important;
+    padding: 0 25px !important;
+}
+
+.dptd-btn--outline-forward:hover {
+    background: #F0F9FB !important;
+}
+
+/* Tombol Secondary / Outline Standar Modal */
+.dptd-btn--outline,
+.dptd-secondary {
+    background: var(--white) !important;
+    border: 1px solid #DDE3EC !important;
+    color: #064559 !important;
+    padding: 0 20px !important;
+}
+
+.dptd-btn--outline:hover,
+.dptd-secondary:hover {
+    background: #F8FAFC !important;
+    border-color: #CBD5E1 !important;
+}
+
+/* --------------------------------------------------------------------------
+   7. MODAL-MODAL (PIN, Sukses, Tolak, Alihkan, Alur)
+   -------------------------------------------------------------------------- */
+body.modal-open {
+    overflow: hidden;
+}
+
+.dptd-modal {
+    position: fixed;
+    inset: 0;
+    background: rgba(4, 48, 62, 0.55);
+    backdrop-filter: blur(2px);
+    -webkit-backdrop-filter: blur(2px);
+    z-index: 2100;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    box-sizing: border-box;
+}
+
+.dptd-modal.is-open {
+    display: flex;
+}
+
+.dptd-dialog {
+    position: relative;
+    background: var(--white);
+    border: 1px solid #DDE3EC;
+    border-radius: 4px;
+    box-shadow: 0 20px 40px -8px rgba(4, 48, 62, 0.35), 0 8px 16px -4px rgba(4, 48, 62, 0.15);
+    width: 100%;
+    max-width: 520px;
+    max-height: 90vh;
+    overflow-y: auto;
+    padding: 32px;
+    box-sizing: border-box;
+}
+
+/* Header Modal */
+.dptd-dialog-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    margin-bottom: 20px;
+}
+
+.dptd-dialog-header h2 {
+    margin: 0;
+    font-size: 20px;
+    font-weight: 700;
+    color: #064559;
+    line-height: 28px;
+}
+
+.dptd-x {
+    width: 32px;
+    height: 32px;
+    border: none;
+    background: transparent;
+    border-radius: 8px;
+    color: #5B6B82;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: background-color 0.15s, color 0.15s;
+}
+
+.dptd-x:hover {
+    background: #F1F5F9;
+    color: var(--text-primary);
+}
+
+.dptd-x:focus-visible {
+    outline: 2px solid var(--primary);
+}
+
+.dptd-modal-subtitle {
+    margin: -12px 0 20px 0;
+    font-size: 14px;
+    color: #6F787E;
+    word-break: break-all;
+}
+
+/* Ringkasan Dokumen dalam Modal PIN */
+.dptd-modal-doc-summary {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    background: #F5F6FA;
+    border: 1px solid #DDE3EC;
+    border-radius: 12px;
+    padding: 13px 16px;
+    margin-bottom: 24px;
+}
+
+.dptd-modal-doc-icon {
+    color: #064559;
+    flex-shrink: 0;
+}
+
+.dptd-modal-doc-text {
+    flex: 1 1 auto;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.dptd-modal-doc-text strong {
+    font-size: 14px;
+    font-weight: 700;
+    color: #0B1F3A;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.dptd-modal-doc-text span {
+    font-size: 12px;
+    color: #5B6B82;
+}
+
+/* Input PIN */
+.dptd-pin-label {
+    display: block;
+    text-align: center;
+    font-size: 14px;
+    font-weight: 500;
+    color: #064559;
+    margin-bottom: 14px;
+}
+
+.dptd-pin-row {
+    display: flex;
+    justify-content: center;
+    gap: 10px;
+    margin-bottom: 12px;
+}
+
+.dptd-pin {
+    width: 40px;
+    height: 48px;
+    background: var(--white);
+    border: 1px solid #DDE3EC;
+    border-radius: 6px;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
+    text-align: center;
+    font-size: 20px;
+    font-weight: 700;
+    color: #064559;
+    box-sizing: border-box;
+    transition: border-color 0.15s, box-shadow 0.15s;
+}
+
+.dptd-pin:focus {
+    outline: none;
+    border-color: #0C7D9E;
+    box-shadow: 0 0 0 3px rgba(12, 125, 158, 0.2);
+}
+
+.dptd-pin.is-invalid {
+    border-color: #EF4444;
+    box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.2);
+}
+
+.dptd-form-error {
+    text-align: center;
+    color: #EF4444;
+    font-size: 13px;
+    font-weight: 500;
+    margin: 8px 0 4px 0;
+}
+
+.dptd-form-error[hidden] {
+    display: none;
+}
+
+.dptd-forgot {
+    display: block;
+    margin: 8px auto 24px auto;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--primary);
+}
+
+/* Modal Actions (Footer) */
+.dptd-modal-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 12px;
+    margin-top: 24px;
+}
+
+.dptd-modal-actions .dptd-btn {
+    height: 44px;
+}
+
+/* Modal Sukses (dptd-success) */
+.dptd-success-dialog {
+    max-width: 480px;
+    padding: 32px 28px;
+    text-align: center;
+}
+
+.dptd-success-mark {
+    width: 64px;
+    height: 64px;
+    background: #DCFCE7;
+    color: #15803D;
+    border-radius: 9999px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin: 0 auto 18px auto;
+}
+
+.dptd-success-dialog h2 {
+    font-size: 20px;
+    font-weight: 700;
+    color: #064559;
+    margin: 0 0 8px 0;
+}
+
+.dptd-success-dialog p {
+    font-size: 14px;
+    color: #5B6B82;
+    margin: 0 0 16px 0;
+}
+
+.dptd-success-meta {
+    display: inline-block;
+    padding: 4px 12px;
+    background: #EEF2F6;
+    border-radius: 4px;
+    font-size: 13px;
+    font-weight: 500;
+    color: #064559;
+    margin-bottom: 24px;
+}
+
+.dptd-success-dialog .dptd-modal-actions {
+    justify-content: center;
+    gap: 12px;
+}
+
+/* Modal Tolak & Modal Alihkan Form Styling */
+.dptd-reject-dialog,
+.dptd-forward-dialog {
+    max-width: 560px;
+    padding: 28px;
+}
+
+.dptd-reject-dialog .dptd-dialog-header,
+.dptd-forward-dialog .dptd-dialog-header {
+    border-bottom: 1px solid #E6EBF2;
+    padding-bottom: 14px;
+    margin-bottom: 14px;
+}
+
+.dptd-reject-dialog .dptd-dialog-header h2,
+.dptd-forward-dialog .dptd-dialog-header h2 {
+    font-size: 24px;
+    font-weight: 600;
+}
+
+.dptd-quick-header {
+    font-size: 12px;
+    font-weight: 600;
+    color: #374151;
+    letter-spacing: 0.6px;
+    text-transform: uppercase;
+    margin-bottom: 10px;
+}
+
+.dptd-quick-options {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 18px;
+}
+
+.dptd-quick-option {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 14px;
+    background: var(--white);
+    border: 1px solid #DDE3EC;
+    border-radius: 4px;
+    color: #374151;
+    font-family: inherit;
+    font-size: 14px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.15s ease;
+}
+
+.dptd-quick-option:hover {
+    border-color: #CBD5E1;
+    background: #F8FAFC;
+}
+
+.dptd-quick-option.is-selected {
+    background: #0C7D9E !important;
+    border-color: #0C7D9E !important;
+    color: var(--white) !important;
+    font-weight: 600;
+}
+
+.dptd-quick-option.is-selected::before {
+    content: "✓";
+    font-size: 13px;
+    font-weight: 700;
+}
+
+.dptd-form-label {
+    display: block;
+    font-size: 14px;
+    font-weight: 500;
+    color: #064559;
+    margin-bottom: 8px;
+}
+
+.dptd-form-label b {
+    color: #DC2626;
+}
+
+.dptd-dialog textarea {
+    display: block;
+    width: 100%;
+    min-height: 96px;
+    padding: 12px 14px;
+    background: var(--white);
+    border: 1px solid #DDE3EC;
+    border-radius: 4px;
+    box-sizing: border-box;
+    font-family: inherit;
+    font-size: 14px;
+    color: #064559;
+    resize: vertical;
+    transition: border-color 0.15s, box-shadow 0.15s;
+}
+
+.dptd-dialog textarea:focus {
+    outline: none;
+    border-color: #0C7D9E;
+    box-shadow: 0 0 0 3px rgba(12, 125, 158, 0.2);
+}
+
+.dptd-form-hint {
+    display: block;
+    font-size: 12px;
+    color: #6B7280;
+    margin-top: 6px;
+    margin-bottom: 16px;
+}
+
+/* Modal Info Banner */
+.dptd-modal-info {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 12px 14px;
+    border-radius: 6px;
+    font-size: 13px;
+    line-height: 1.45;
+}
+
+.dptd-modal-info svg {
+    flex-shrink: 0;
+    margin-top: 2px;
+}
+
+.dptd-modal-info--danger {
+    background: #FEF2F2;
+    border: 1px solid #FECACA;
+    color: #991B1B;
+}
+
+.dptd-modal-info--info {
+    background: #EFF6FF;
+    border: 1px solid #BFDBFE;
+    color: #1E40AF;
+}
+
+/* Modal Alur */
+.dptd-flow-dialog {
+    max-width: 520px;
+}
+
+.dptd-modal-timeline {
+    padding: 8px 0 16px 0;
+}
+
+/* --------------------------------------------------------------------------
+   8. RESPONSIVE
+   -------------------------------------------------------------------------- */
+@media (max-width: 1100px) {
+    .dptd-columns {
+        grid-template-columns: 1fr;
+    }
+}
+
+@media (max-width: 992px) {
+    .dptd-actionbar {
+        left: 0;
+    }
+    
+    .dptd-preview {
+        height: 560px;
+        min-height: 500px;
+    }
+}
+
+@media (max-width: 768px) {
+    .dptd-heading {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 16px;
+    }
+
+    .dptd-heading-actions {
+        justify-content: flex-start;
+    }
+
+    .dptd-title {
+        font-size: 24px;
+    }
+
+    .dptd-meta {
+        gap: 8px 10px;
+        font-size: 13px;
+    }
+
+    .dptd-file-header {
+        padding: 18px 16px;
+    }
+
+    .dptd-file-card {
+        margin-bottom: 20px;
+    }
+
+    .dptd-preview {
+        height: 420px;
+        min-height: 380px;
+    }
+
+    .dptd-preview-footer {
+        flex-direction: column;
+        align-items: flex-start;
+        padding: 12px 16px;
+    }
+
+    .dptd-preview-controls {
+        width: 100%;
+        justify-content: space-between;
+    }
+
+    .dptd-card {
+        padding: 18px 16px;
+    }
+
+    .dptd-info-list > div {
+        padding: 14px 12px;
+    }
+
+    .dptd-info-list dt {
+        font-size: 13px;
+    }
+
+    .dptd-info-list dd {
+        font-size: 14px;
+    }
+
+    .dptd-actionbar {
+        height: auto;
+        padding: 12px 16px;
+        flex-direction: column;
+        gap: 12px;
+        align-items: stretch;
+    }
+
+    .dptd-actionbar-left {
+        width: 100%;
+        justify-content: space-between;
+    }
+
+    .dptd-actionbar-right {
+        width: 100%;
+        display: flex;
+        gap: 10px;
+    }
+
+    .dptd-actionbar-right .dptd-btn {
+        flex: 1 1 0;
+        min-width: 0;
+        padding: 0 12px !important;
+        font-size: 14px;
+    }
+
+    .dptd-page {
+        padding-bottom: 140px;
+    }
+
+    .dptd-dialog {
+        padding: 24px 18px;
+    }
+
+    .dptd-pin-row {
+        gap: 6px;
+    }
+
+    .dptd-pin {
+        width: 36px;
+        height: 44px;
+        font-size: 18px;
+    }
+
+    .dptd-modal-actions {
+        flex-wrap: wrap;
+    }
+
+    .dptd-modal-actions .dptd-btn {
+        flex: 1 1 auto;
+    }
+}

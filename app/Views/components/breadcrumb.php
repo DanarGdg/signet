@@ -4,7 +4,7 @@ $pageTitle = $title ?? 'Beranda';
 
 $homeUrl = '/dashboard';
 $userRole = (string) (\App\Helpers\Session::get('role') ?? '');
-if ($userRole === 'dosen') {
+if (in_array($userRole, ['dosen', 'verifikator', 'penandatangan'], true)) {
     $homeUrl = '/dosen/beranda';
 } elseif ($userRole === 'staff_tu') {
     $homeUrl = '/staff/dashboard';

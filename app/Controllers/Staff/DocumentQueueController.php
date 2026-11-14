@@ -10,19 +10,102 @@ use App\Models\Document;
 use App\Models\DocumentType;
 use App\Models\AcademicUnit;
 use App\Models\User;
+use App\Models\StaffSubmission;
 use App\Helpers\Session;
+use Core\Database;
 
 class DocumentQueueController extends Controller {
     private Document $documentModel;
     private DocumentType $documentTypeModel;
     private AcademicUnit $academicUnitModel;
     private User $userModel;
+    private StaffSubmission $staffSubmissionModel;
 
     public function __construct() {
         $this->documentModel = new Document();
         $this->documentTypeModel = new DocumentType();
         $this->academicUnitModel = new AcademicUnit();
         $this->userModel = new User();
+        $this->staffSubmissionModel = new StaffSubmission();
+    }
+
+    /**
+     * Konteks Staff TU yang sedang login: user, unit kerja, dan tipe unit.
+     *
+     * @return array{0: array<string,mixed>, 1: int, 2: string, 3: array<string,mixed>|null}
+     */
+    private function resolveStaffContext(): array {
+        $userId = (int) Session::get('user_id');
+        $user   = Session::get('user') ?? $this->userModel->find($userId) ?? [];
+        $ctx    = $this->staffSubmissionModel->staffContext($userId);
+
+        $unitId = (int) ($ctx['unit_id'] ?? ($user['academic_unit_id'] ?? 1));
+        $academicUnit = $this->academicUnitModel->find($unitId);
+        if (!$academicUnit && $ctx !== null) {
+            $academicUnit = [
+                'id'   => $unitId,
+                'name' => $ctx['unit_name'],
+                'type' => $ctx['unit_type'],
+            ];
+        }
+        $unitType = (string) ($academicUnit['type'] ?? ($ctx['unit_type'] ?? 'prodi'));
+
+        return [$user, $unitId, $unitType, $academicUnit];
+    }
+
+    /**
+     * Pemohon dokumen: mahasiswa, dosen atas nama, atau internal jurusan.
+     *
+     * @return array<string, mixed>|null
+     */
+    private function resolveSubmitter(array $doc): ?array {
+        $pdo = Database::getInstance()->getConnection();
+
+        if (!empty($doc['student_id'])) {
+            $stmt = $pdo->prepare("
+                SELECT s.*, s.name, s.class_name AS class, u.email,
+                       au.name AS academic_unit_name, au.code AS academic_unit_code,
+                       'student' AS owner_type
+                FROM students s
+                JOIN users u ON s.user_id = u.id
+                LEFT JOIN academic_units au ON s.academic_unit_id = au.id
+                WHERE s.id = :sid
+                LIMIT 1
+            ");
+            $stmt->execute(['sid' => (int) $doc['student_id']]);
+            $row = $stmt->fetch();
+            if ($row) {
+                return $row;
+            }
+        }
+
+        if (!empty($doc['on_behalf_lecturer_id'])) {
+            $stmt = $pdo->prepare("
+                SELECT l.id, l.name, l.nip AS nim, '-' AS class, u.email,
+                       au.name AS academic_unit_name, au.code AS academic_unit_code,
+                       'lecturer' AS owner_type
+                FROM lecturers l
+                LEFT JOIN users u ON l.user_id = u.id
+                LEFT JOIN academic_units au ON l.academic_unit_id = au.id
+                WHERE l.id = :lid
+                LIMIT 1
+            ");
+            $stmt->execute(['lid' => (int) $doc['on_behalf_lecturer_id']]);
+            $row = $stmt->fetch();
+            if ($row) {
+                return $row;
+            }
+        }
+
+        return [
+            'name'               => 'Internal Jurusan',
+            'nim'                => '-',
+            'class'              => '-',
+            'email'              => null,
+            'academic_unit_name' => 'Jurusan Teknik Informatika dan Komputer',
+            'academic_unit_code' => 'JTIK',
+            'owner_type'         => 'internal',
+        ];
     }
 
     /**
@@ -52,12 +135,7 @@ class DocumentQueueController extends Controller {
      * Render antrean dokumen berdasarkan tab aktif
      */
     private function renderQueue(string $tab, Request $request): void {
-        $userId = (int) Session::get('user_id');
-        $user = $this->userModel->find($userId) ?? Session::get('user');
-
-        $unitId = (int) ($user['academic_unit_id'] ?? 1);
-        $academicUnit = $this->academicUnitModel->find($unitId);
-        $unitType = (string) ($academicUnit['type'] ?? 'prodi'); // 'prodi' atau 'jurusan'
+        [$user, $unitId, $unitType, $academicUnit] = $this->resolveStaffContext();
 
         $search = trim((string) $request->input('search', ''));
         $typeId = $request->input('type') ? (int) $request->input('type') : null;
@@ -85,12 +163,7 @@ class DocumentQueueController extends Controller {
      * API JSON: Get queue items with search, filter, and counts
      */
     public function apiQueue(Request $request, Response $response): void {
-        $userId = (int) Session::get('user_id');
-        $user = $this->userModel->find($userId) ?? Session::get('user');
-
-        $unitId = (int) ($user['academic_unit_id'] ?? 1);
-        $academicUnit = $this->academicUnitModel->find($unitId);
-        $unitType = (string) ($academicUnit['type'] ?? 'prodi');
+        [$user, $unitId, $unitType] = $this->resolveStaffContext();
 
         $tab = (string) $request->input('tab', 'needs_review');
         $search = trim((string) $request->input('search', ''));
@@ -125,19 +198,11 @@ class DocumentQueueController extends Controller {
         $steps = $this->documentModel->getVerificationSteps($docId);
         $signatures = $this->documentModel->getSignatures($docId);
         $documentType = $this->documentTypeModel->find((int) ($doc['document_type_id'] ?? 0));
-        $studentId = (int) ($doc['student_id'] ?? ($doc['submitted_by'] ?? 0));
-        $pdo = \Core\Database::getInstance()->getConnection();
-        $submitterStmt = $pdo->prepare("
-            SELECT s.*, s.name, u.email, au.name AS academic_unit_name, au.code AS academic_unit_code
-            FROM students s
-            JOIN users u ON s.user_id = u.id
-            LEFT JOIN academic_units au ON s.academic_unit_id = au.id
-            WHERE s.id = :sid
-            LIMIT 1
-        ");
-        $submitterStmt->execute(['sid' => $studentId]);
-        $submitter = $submitterStmt->fetch() ?: null;
-        $submitterUnit = $submitter ? ['id' => $submitter['academic_unit_id'], 'name' => $submitter['academic_unit_name'] ?? 'Teknik Informatika'] : null;
+        $submitter = $this->resolveSubmitter($doc);
+        $submitterUnit = $submitter ? [
+            'name' => $submitter['academic_unit_name'] ?? 'Teknik Informatika',
+            'code' => $submitter['academic_unit_code'] ?? null,
+        ] : null;
 
         $response->json([
             'success' => true,
@@ -156,12 +221,7 @@ class DocumentQueueController extends Controller {
      * Halaman Detail / Pemeriksaan Dokumen (Figma Frame #230:812)
      */
     public function detail(Request $request, Response $response, string $id): void {
-        $userId = (int) Session::get('user_id');
-        $user = $this->userModel->find($userId) ?? Session::get('user');
-
-        $unitId = (int) ($user['academic_unit_id'] ?? 1);
-        $academicUnit = $this->academicUnitModel->find($unitId);
-        $unitType = (string) ($academicUnit['type'] ?? 'prodi');
+        [$user, $unitId, $unitType, $academicUnit] = $this->resolveStaffContext();
 
         $docId = (int) $id;
         $doc = $this->documentModel->find($docId);
@@ -175,19 +235,9 @@ class DocumentQueueController extends Controller {
         $steps = $this->documentModel->getVerificationSteps($docId);
         $signatures = $this->documentModel->getSignatures($docId);
         $documentType = $this->documentTypeModel->find((int) ($doc['document_type_id'] ?? 0));
-        
-        $studentId = (int) ($doc['student_id'] ?? ($doc['submitted_by'] ?? 0));
-        $pdo = \Core\Database::getInstance()->getConnection();
-        $submitterStmt = $pdo->prepare("
-            SELECT s.*, s.name, s.class_name AS class, u.email, au.name AS academic_unit_name, au.code AS academic_unit_code
-            FROM students s
-            JOIN users u ON s.user_id = u.id
-            LEFT JOIN academic_units au ON s.academic_unit_id = au.id
-            WHERE s.id = :sid
-            LIMIT 1
-        ");
-        $submitterStmt->execute(['sid' => $studentId]);
-        $submitter = $submitterStmt->fetch() ?: null;
+
+        $submitter = $this->resolveSubmitter($doc);
+        $pdo = Database::getInstance()->getConnection();
 
         // Ambil rute default berdasarkan document_type_id untuk keperluan reset di modal
         $defaultRouteStmt = $pdo->prepare("
@@ -218,19 +268,17 @@ class DocumentQueueController extends Controller {
         $lecturersList = $lecturersStmt->fetchAll();
 
         // Tentukan tab asal untuk tombol kembali
-        $backTab = 'needs-review';
-        $docStatus = (string) ($doc['status'] ?? 'submitted');
-        if (in_array($docStatus, ['in_progress', 'verified_by_staff', 'signed_by_kaprodi', 'in_verification', 'waiting_signature'])) {
-            $backTab = 'in-progress';
-        } elseif (in_array($docStatus, ['completed', 'signed'])) {
-            $backTab = 'completed';
-        } elseif (in_array($docStatus, ['rejected', 'revision_needed'])) {
-            $backTab = 'rejected';
-        }
+        $docStatus = (string) ($doc['status'] ?? 'checking_staff');
+        $backTab = match (true) {
+            in_array($docStatus, ['in_verification', 'waiting_signature'], true) => 'in-progress',
+            $docStatus === 'signed'                                          => 'completed',
+            in_array($docStatus, ['rejected', 'revision_needed'], true)      => 'rejected',
+            default                                                          => 'needs-review',
+        };
 
         $pdfUrl = base_url('/documents/preview/' . $docId);
 
-        $isReview = in_array($docStatus, ['submitted', 'checking_staff']);
+        $isReview = $docStatus === 'checking_staff';
         $pageTitle = $isReview ? 'Periksa Dokumen' : 'Detail Dokumen';
 
         $this->render('staff.document-queue.detail', [
@@ -292,16 +340,7 @@ class DocumentQueueController extends Controller {
         }
 
         // Fallback: Render tampilan surat resmi PNJ yang responsif di dalam iframe
-        $studentId = (int) ($doc['student_id'] ?? ($doc['submitted_by'] ?? 0));
-        $pdo = \Core\Database::getInstance()->getConnection();
-        $submitterStmt = $pdo->prepare("
-            SELECT s.*, au.name AS academic_unit_name
-            FROM students s
-            LEFT JOIN academic_units au ON s.academic_unit_id = au.id
-            WHERE s.id = :sid LIMIT 1
-        ");
-        $submitterStmt->execute(['sid' => $studentId]);
-        $submitter = $submitterStmt->fetch() ?: [];
+        $submitter = $this->resolveSubmitter($doc) ?? [];
 
         include BASE_PATH . '/app/Views/documents/fallback-preview.php';
         exit;

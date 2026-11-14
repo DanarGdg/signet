@@ -6,11 +6,13 @@ namespace App\Controllers\Staff;
 use Core\Controller;
 use Core\Request;
 use Core\Response;
+use App\Helpers\FileUpload;
 use App\Helpers\Flash;
 use App\Helpers\Session;
+use App\Models\StaffSubmission;
 
 /**
- * Ajukan Dokumen (Staff TU) - sementara memakai data dummy.
+ * Ajukan Dokumen (Staff TU).
  * Berkas: app/Controllers/Staff/SubmissionController.php
  *
  * Routes:
@@ -18,60 +20,109 @@ use App\Helpers\Session;
  *   POST /staff/submissions/store       -> store()
  *   GET  /staff/submissions/applicants  -> applicants()   (JSON, pencarian pemohon)
  *
- * View: app/Views/staff/submissions/create.php
- * Belum terhubung ke database. Model App\Models\StaffSubmission menyusul.
+ * Skema: database/schema.sql + database/seeds.sql
+ *   documents(staff_id, student_id, signer_id, on_behalf_type, on_behalf_lecturer_id,
+ *             route_type, status, current_step)
+ *   verification_steps(verifier_id -> lecturers.id, role_label, action_type)
+ *
+ * Tiga jenis pemohon: mahasiswa (student), dosen (lecturer), internal (surat jurusan).
  */
 class SubmissionController extends Controller {
     private const REDIRECT_AFTER_STORE = '/staff/pengajuan-saya/dalam-proses';
     private const MAX_STEPS            = 8;
     private const MAX_FILE_BYTES       = 10 * 1024 * 1024;
 
-    private const STAFF_ROLE_LABEL = [
-        'admin_prodi'    => 'Admin Prodi',
-        'admin_jurusan'  => 'Admin Jurusan',
-        'admin_keuangan' => 'Admin Keuangan',
-    ];
+    private StaffSubmission $model;
+
+    public function __construct() {
+        $this->model = new StaffSubmission();
+    }
 
     // =========================================================================
     // GET /staff/submissions/create
     // =========================================================================
     public function create(Request $request, Response $response): void {
-        $user        = Session::get('user') ?? [];
-        $old         = Session::get('old_input', []);
-        $errors      = Session::get('form_errors', []);
-        $subjectType = in_array($old['subject_type'] ?? '', ['internal', 'mahasiswa', 'dosen'], true)
-            ? $old['subject_type']
+        $userId = (int) Session::get('user_id');
+        $user   = Session::get('user') ?? [];
+        $ctx    = $this->model->staffContext($userId);
+
+        if ($ctx === null) {
+            Flash::set('error', 'Data Staff TU tidak ditemukan. Hubungi administrator.');
+            $this->redirect('/staff/dashboard');
+            return;
+        }
+
+        $old    = Session::get('old_input', []);
+        $errors = Session::get('form_errors', []);
+
+        $subjectType = in_array((string) ($old['subject_type'] ?? ''), ['mahasiswa', 'dosen', 'internal'], true)
+            ? (string) $old['subject_type']
             : 'mahasiswa';
+
+        $documentTypes = $this->model->documentTypes($ctx['unit_ids']);
+
+        $selectedTypeId = (int) ($old['document_type_id'] ?? $request->query('type', 0));
+        if ($selectedTypeId <= 0 && !empty($documentTypes)) {
+            $selectedTypeId = (int) $documentTypes[0]['id'];
+        }
+
+        // Data bantu per jenis dokumen agar pergantian jenis di form tidak perlu reload.
+        $templatesByType    = [];
+        $defaultStepsByType = [];
+        foreach ($documentTypes as $type) {
+            $typeId = (int) $type['id'];
+            $templatesByType[$typeId]    = $this->model->templatesFor($typeId, $ctx['unit_ids']);
+            $defaultStepsByType[$typeId] = $this->model->defaultStepsFor($typeId);
+        }
+
+        $positions = $this->model->positionsFor($ctx['unit_ids']);
 
         $selectedApplicant = null;
         if ($subjectType !== 'internal' && !empty($old['applicant_id'])) {
-            $selectedApplicant = $this->findApplicant((int) $old['applicant_id'], $subjectType);
+            $selectedApplicant = $this->model->findApplicant(
+                (int) $old['applicant_id'],
+                $subjectType,
+                $ctx['unit_ids']
+            );
         }
 
-        $positions    = $this->dummyPositions();
-        $validIds     = array_column($positions, 'id');
-        $initialSteps = array_values(array_filter(
-            $this->decodeSteps((string) ($old['route_steps'] ?? '')),
-            static fn(array $s): bool => in_array($s['position_id'], $validIds, true)
-        ));
+        // Langkah alur: pakai isian lama bila valid, jika tidak pakai default approval_routes.
+        $validPositionIds = array_map('intval', array_column($positions, 'id'));
+        $initialSteps     = [];
+        foreach ($this->decodeSteps((string) ($old['route_steps'] ?? '')) as $step) {
+            if (in_array($step['position_id'], $validPositionIds, true)) {
+                $initialSteps[] = $step;
+            }
+        }
+        if (empty($initialSteps)) {
+            $initialSteps = $defaultStepsByType[$selectedTypeId] ?? [];
+        }
+
+        $templates = $templatesByType[$selectedTypeId] ?? [];
+
+        $staff = [
+            'name'       => (string) ($ctx['name'] ?? ($user['name'] ?? 'Staff TU')),
+            'role_label' => 'Staff TU',
+            'unit_name'  => (string) ($ctx['unit_name'] ?? ''),
+            'prodi_name' => (string) ($ctx['unit_name'] ?? 'Teknik Informatika'),
+        ];
 
         $this->render('staff.submissions.create', [
-            'title'             => 'Ajukan Dokumen',
-            'stylesheets'       => ['css/staff-submission.css'],
-            'user'              => $user,
-            'staff'             => [
-                'name'       => $user['name'] ?? 'Staff TU',
-                'role_label' => self::STAFF_ROLE_LABEL['admin_prodi'],
-                'unit_name'  => 'Jurusan Teknik Informatika',
-                'prodi_name' => 'Teknik Informatika',
-            ],
-            'templates'         => $this->dummyTemplates(),
-            'positions'         => $positions,
-            'initialSteps'      => $initialSteps,
-            'subjectType'       => $subjectType,
-            'selectedApplicant' => $selectedApplicant,
-            'old'               => $old,
-            'errors'            => $errors,
+            'title'              => 'Ajukan Dokumen',
+            'stylesheets'        => ['css/staff-submission.css'],
+            'user'               => $user,
+            'staff'              => $staff,
+            'documentTypes'      => $documentTypes,
+            'selectedTypeId'     => $selectedTypeId,
+            'templates'          => $templates,
+            'templatesByType'    => $templatesByType,
+            'defaultStepsByType' => $defaultStepsByType,
+            'positions'          => $positions,
+            'initialSteps'       => $initialSteps,
+            'subjectType'        => $subjectType,
+            'selectedApplicant'  => $selectedApplicant,
+            'old'                => $old,
+            'errors'             => $errors,
         ], 'staff');
 
         Session::remove('form_errors');
@@ -82,81 +133,108 @@ class SubmissionController extends Controller {
     // GET /staff/submissions/applicants?type=mahasiswa|dosen&q=...  (JSON)
     // =========================================================================
     public function applicants(Request $request, Response $response): void {
+        $userId = (int) Session::get('user_id');
+        $ctx    = $this->model->staffContext($userId);
+
         $type = (string) $request->input('type');
-        if (!in_array($type, ['mahasiswa', 'dosen'], true)) {
+        if ($ctx === null || !in_array($type, ['mahasiswa', 'dosen'], true)) {
             $this->json(['items' => []]);
             return;
         }
 
-        $q     = mb_strtolower(trim((string) $request->input('q')));
-        $items = [];
-        foreach ($this->dummyApplicants() as $a) {
-            if ($a['type'] !== $type) {
-                continue;
-            }
-            if ($q !== '' && !str_contains(mb_strtolower($a['name']), $q) && !str_contains(mb_strtolower($a['identity_number']), $q)) {
-                continue;
-            }
-            $items[] = $this->applicantPayload($a);
-        }
+        $q     = trim((string) $request->input('q'));
+        $items = $this->model->searchApplicants($type, $ctx['unit_ids'], $q, 20);
 
         $this->json(['items' => $items]);
     }
 
     // =========================================================================
-    // POST /staff/submissions/store  (dummy: validasi saja, belum disimpan)
+    // POST /staff/submissions/store
     // =========================================================================
     public function store(Request $request, Response $response): void {
+        $userId = (int) Session::get('user_id');
+        $ctx    = $this->model->staffContext($userId);
+
+        if ($ctx === null) {
+            Flash::set('error', 'Data Staff TU tidak ditemukan. Hubungi administrator.');
+            $this->redirect('/staff/dashboard');
+            return;
+        }
+
         $body        = $request->getBody();
         $title       = trim((string) ($body['title'] ?? ''));
         $notes       = trim((string) ($body['notes'] ?? ''));
         $subjectType = (string) ($body['subject_type'] ?? '');
-        $templateId  = (int) ($body['template_id'] ?? 0);
+        $typeId      = (int) ($body['document_type_id'] ?? 0);
         $declaration = !empty($body['declaration']);
         $errors      = [];
 
+        // --- 1. Validasi input teks ---
         if ($title === '') {
             $errors['title'] = 'Perihal wajib diisi.';
-        } elseif (mb_strlen($title) > 200) {
-            $errors['title'] = 'Perihal maksimal 200 karakter.';
+        } elseif (mb_strlen($title) > 255) {
+            $errors['title'] = 'Perihal maksimal 255 karakter.';
         }
         if (mb_strlen($notes) > 500) {
             $errors['notes'] = 'Catatan maksimal 500 karakter.';
         }
-        if (!in_array($subjectType, ['internal', 'mahasiswa', 'dosen'], true)) {
+        if (!in_array($subjectType, ['mahasiswa', 'dosen', 'internal'], true)) {
             $errors['general'] = 'Jenis "Atas Nama" tidak valid.';
         }
         if (!$declaration) {
             $errors['declaration'] = 'Centang pernyataan sebelum mengajukan dokumen.';
         }
 
+        // --- 2. Validasi jenis dokumen ---
+        $documentTypes = $this->model->documentTypes($ctx['unit_ids']);
+        $typeById      = [];
+        foreach ($documentTypes as $type) {
+            $typeById[(int) $type['id']] = $type;
+        }
+        if ($typeId <= 0) {
+            $errors['document_type_id'] = 'Jenis dokumen wajib dipilih.';
+        } elseif (!isset($typeById[$typeId])) {
+            $errors['document_type_id'] = 'Jenis dokumen tidak valid untuk unit Anda.';
+        }
+
+        // --- 3. Validasi pemohon ---
+        $applicantId = (int) ($body['applicant_id'] ?? 0);
         if ($subjectType === 'mahasiswa' || $subjectType === 'dosen') {
-            if ($this->findApplicant((int) ($body['applicant_id'] ?? 0), $subjectType) === null) {
+            if ($applicantId <= 0
+                || $this->model->findApplicant($applicantId, $subjectType, $ctx['unit_ids']) === null) {
                 $errors['applicant_id'] = 'Pemohon wajib dipilih dari daftar.';
             }
-        }
-
-        if ($templateId > 0 && !$this->isDummyTemplate($templateId)) {
-            $errors['template_id'] = 'Template tidak valid.';
-        }
-
-        $positions = [];
-        foreach ($this->dummyPositions() as $p) {
-            $positions[$p['id']] = $p;
-        }
-        $stepError = $this->validateSteps($this->decodeSteps((string) ($body['route_steps'] ?? '')), $positions);
-        if ($stepError !== null) {
-            $errors['route_steps'] = $stepError;
-        }
-
-        $file = $_FILES['document'] ?? null;
-        if ($file === null || empty($file['tmp_name'])) {
-            $errors['document'] = 'Harap unggah dokumen terlebih dahulu.';
         } else {
-            $fileError = $this->checkPdf($file);
-            if ($fileError !== null) {
-                $errors['document'] = $fileError;
+            $applicantId = 0;
+        }
+
+        // --- 4. Validasi alur (verification_steps) ---
+        $positions = [];
+        foreach ($this->model->positionsFor($ctx['unit_ids']) as $position) {
+            $positions[(int) $position['id']] = $position;
+        }
+
+        $routeType    = isset($typeById[$typeId]) ? (string) $typeById[$typeId]['category'] : 'pejabat';
+        $requireSteps = $routeType !== 'tanda_tangan_mandiri';
+        $rawSteps     = $this->decodeSteps((string) ($body['route_steps'] ?? ''));
+
+        if ($requireSteps) {
+            $stepError = $this->validateSteps($rawSteps, $positions);
+            if ($stepError !== null) {
+                $errors['route_steps'] = $stepError;
             }
+        } else {
+            // Dokumen tanda tangan mandiri tidak melewati verifikasi berjenjang.
+            $rawSteps = [];
+        }
+
+        // --- 5. Validasi berkas ---
+        $upload = ['success' => false, 'path' => null, 'size' => null, 'error' => 'Harap unggah dokumen terlebih dahulu.'];
+        if (!empty($_FILES['document']['tmp_name'])) {
+            $upload = FileUpload::handlePdfUpload($_FILES['document']);
+        }
+        if (!$upload['success']) {
+            $errors['document'] = $upload['error'] ?? 'Berkas tidak valid.';
         }
 
         if (!empty($errors)) {
@@ -164,7 +242,76 @@ class SubmissionController extends Controller {
             return;
         }
 
-        Flash::set('success', 'Pengajuan "' . $title . '" diterima (dummy, belum tersimpan ke database).');
+        // --- 6. Susun data dokumen sesuai konvensi controller pengajuan mahasiswa ---
+        $status      = 'checking_staff';
+        $currentStep = 1;
+
+        if ($routeType === 'langsung_dosen') {
+            $status = 'waiting_signature';
+        } elseif ($routeType === 'tanda_tangan_mandiri') {
+            $status = 'signed';
+        }
+
+        $onBehalfType       = match ($subjectType) {
+            'dosen'    => 'lecturer',
+            'internal' => 'internal',
+            default    => 'student',
+        };
+        $studentId          = $onBehalfType === 'student' ? $applicantId : null;
+        $onBehalfLecturerId = $onBehalfType === 'lecturer' ? $applicantId : null;
+
+        // Bangun langkah verifikasi; verifier_id memakai lecturers.id.
+        $steps     = [];
+        $signerId  = null;
+        foreach ($rawSteps as $index => $step) {
+            $position = $positions[$step['position_id']];
+            $action   = $step['action'] === 'sign' ? 'sign' : 'verify';
+
+            $steps[] = [
+                'verifier_id' => (int) $position['id'],
+                'role_label'  => (string) ($position['short_role'] ?? ($position['label'] ?? 'Verifikator')),
+                'action_type' => $action,
+            ];
+
+            if ($action === 'sign' && $signerId === null) {
+                $signerId = (int) $position['id'];
+            }
+        }
+
+        $result = $this->model->createDocument([
+            'title'                  => $title,
+            'subject'                => null,
+            'document_type_id'       => $typeId,
+            'student_id'             => $studentId,
+            'staff_id'               => (int) $ctx['staff_id'],
+            'signer_id'              => $signerId,
+            'on_behalf_type'         => $onBehalfType,
+            'on_behalf_lecturer_id'  => $onBehalfLecturerId,
+            'route_type'             => $routeType,
+            'status'                 => $status,
+            'current_step'           => $currentStep,
+            'notes'                  => $notes !== '' ? $notes : null,
+            'submitter_user_id'      => $userId,
+        ], $steps, [
+            'file_path' => (string) $upload['path'],
+            'file_size' => (int) $upload['size'],
+            'note'      => 'Pengajuan Staff TU',
+        ]);
+
+        if ($result === null) {
+            Flash::set('error', 'Terjadi kesalahan saat menyimpan pengajuan. Silakan coba lagi.');
+            $this->redirect('/staff/submissions/create');
+            return;
+        }
+
+        \App\Helpers\AuditLog::log(
+            'document.submitted',
+            "Staff TU mengajukan dokumen: '{$title}' ({$result['code']})",
+            $result['id'],
+            $userId
+        );
+
+        Flash::set('success', 'Pengajuan "' . $title . '" berhasil disimpan dengan nomor ' . $result['code'] . '.');
         $this->redirect(self::REDIRECT_AFTER_STORE);
     }
 
@@ -178,51 +325,32 @@ class SubmissionController extends Controller {
         $this->redirect('/staff/submissions/create');
     }
 
-    /** @return array{id:int, name:string, type:string, identity_number:string, unit_name:string}|null */
-    private function findApplicant(int $id, string $type): ?array {
-        foreach ($this->dummyApplicants() as $a) {
-            if ($a['id'] === $id && $a['type'] === $type) {
-                return $this->applicantPayload($a);
-            }
-        }
-        return null;
-    }
-
-    private function applicantPayload(array $a): array {
-        return [
-            'id'   => $a['id'],
-            'name' => $a['name'],
-            'meta' => $a['identity_number'] . ' · ' . $a['unit_name'],
-        ];
-    }
-
-    private function isDummyTemplate(int $id): bool {
-        foreach ($this->dummyTemplates() as $t) {
-            if ($t['id'] === $id) {
-                return true;
-            }
-        }
-        return false;
-    }
-
     /** Membaca JSON langkah dari form; hanya menerima position_id dan action yang valid. */
     private function decodeSteps(string $json): array {
         $data = json_decode($json, true);
         if (!is_array($data)) {
             return [];
         }
+
         $steps = [];
         foreach ($data as $row) {
-            if (!is_array($row) || !isset($row['position_id'], $row['action'])
+            if (!is_array($row)
+                || !isset($row['position_id'], $row['action'])
                 || !is_numeric($row['position_id'])
                 || !in_array($row['action'], ['sign', 'approve'], true)) {
                 return [];
             }
-            $steps[] = ['position_id' => (int) $row['position_id'], 'action' => (string) $row['action']];
+
+            $steps[] = [
+                'position_id' => (int) $row['position_id'],
+                'action'      => (string) $row['action'],
+            ];
         }
+
         return $steps;
     }
 
+    /** @param array<int, array<string, mixed>> $positions */
     private function validateSteps(array $steps, array $positions): ?string {
         if (!$steps) {
             return 'Alur harus memiliki minimal 1 langkah.';
@@ -236,65 +364,18 @@ class SubmissionController extends Controller {
         if (count(array_unique(array_column($steps, 'position_id'))) !== count($steps)) {
             return 'Satu jabatan hanya boleh muncul sekali dalam alur.';
         }
-        foreach ($steps as $s) {
-            $pos = $positions[$s['position_id']] ?? null;
-            if ($pos === null) {
+
+        foreach ($steps as $step) {
+            if (!isset($positions[$step['position_id']])) {
                 return 'Ada jabatan yang tidak valid untuk jurusan ini.';
             }
-            if (empty($pos['holder_user_id'])) {
-                return 'Jabatan ' . $pos['label'] . ' belum memiliki pemegang.';
+
+            $position = $positions[$step['position_id']];
+            if (empty($position['holder_name'])) {
+                return 'Jabatan ' . ($position['label'] ?? '') . ' belum memiliki pemegang.';
             }
         }
+
         return null;
-    }
-
-    /** Validasi berkas saja (tidak disimpan). Mengembalikan pesan error, atau null bila valid. */
-    private function checkPdf(array $file): ?string {
-        if (($file['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK) {
-            return 'Terjadi kesalahan saat mengunggah berkas.';
-        }
-        if (($file['size'] ?? 0) > self::MAX_FILE_BYTES) {
-            return 'Ukuran berkas melebihi 10 MB.';
-        }
-        if (strtolower(pathinfo((string) $file['name'], PATHINFO_EXTENSION)) !== 'pdf') {
-            return 'Berkas harus berformat PDF.';
-        }
-        $finfo    = finfo_open(FILEINFO_MIME_TYPE);
-        $mimeType = finfo_file($finfo, $file['tmp_name']);
-        finfo_close($finfo);
-        if ($mimeType !== 'application/pdf') {
-            return 'Berkas harus berformat PDF.';
-        }
-        return null;
-    }
-
-    // =========================================================================
-    // Data dummy
-    // =========================================================================
-
-    private function dummyPositions(): array {
-        return [
-            ['id' => 1, 'label' => 'Kaprodi Teknik Informatika', 'short_role' => 'Kaprodi', 'unit_name' => 'Teknik Informatika', 'holder_name' => 'Dr. Budi Santoso, M.Kom.', 'holder_user_id' => 101, 'marker' => 'ttd_kaprodi'],
-            ['id' => 2, 'label' => 'Sekretaris Jurusan Teknik Informatika', 'short_role' => 'Sekretaris', 'unit_name' => 'Jurusan Teknik Informatika', 'holder_name' => 'Siti Rahayu, S.T., M.T.', 'holder_user_id' => 102, 'marker' => 'ttd_sekjur'],
-            ['id' => 3, 'label' => 'Kajur Teknik Informatika', 'short_role' => 'Kajur', 'unit_name' => 'Jurusan Teknik Informatika', 'holder_name' => 'Ir. Andi Wijaya, M.T.', 'holder_user_id' => 103, 'marker' => 'ttd_kajur'],
-            ['id' => 4, 'label' => 'Kaprodi Sistem Informasi', 'short_role' => 'Kaprodi', 'unit_name' => 'Sistem Informasi', 'holder_name' => null, 'holder_user_id' => null, 'marker' => 'ttd_kaprodi'],
-        ];
-    }
-
-    private function dummyTemplates(): array {
-        return [
-            ['id' => 1, 'name' => 'Surat Permohonan Kunjungan Industri', 'scope_label' => 'Internal'],
-            ['id' => 2, 'name' => 'Surat Peminjaman Laboratorium', 'scope_label' => 'Internal'],
-        ];
-    }
-
-    private function dummyApplicants(): array {
-        return [
-            ['id' => 1, 'name' => 'Ahmad Fauzi', 'type' => 'mahasiswa', 'identity_number' => '2241720001', 'unit_name' => 'Teknik Informatika'],
-            ['id' => 2, 'name' => 'Dewi Lestari', 'type' => 'mahasiswa', 'identity_number' => '2241720002', 'unit_name' => 'Teknik Informatika'],
-            ['id' => 3, 'name' => 'Rizki Pratama', 'type' => 'mahasiswa', 'identity_number' => '2241720003', 'unit_name' => 'Sistem Informasi'],
-            ['id' => 4, 'name' => 'Dr. Budi Santoso, M.Kom.', 'type' => 'dosen', 'identity_number' => '198501012010011001', 'unit_name' => 'Teknik Informatika'],
-            ['id' => 5, 'name' => 'Siti Rahayu, S.T., M.T.', 'type' => 'dosen', 'identity_number' => '198703152012012002', 'unit_name' => 'Teknik Informatika'],
-        ];
     }
 }

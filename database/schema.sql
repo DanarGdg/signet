@@ -155,9 +155,11 @@ CREATE TABLE documents (
     title VARCHAR(255) NOT NULL,
     subject VARCHAR(255) NULL,
     document_type_id INT NOT NULL,
-    student_id INT NOT NULL,
+    student_id INT NULL,
     staff_id INT NULL,
     signer_id INT NULL,
+    on_behalf_type ENUM('student','lecturer','internal') NOT NULL DEFAULT 'student',
+    on_behalf_lecturer_id INT NULL,
     route_type ENUM('pejabat','langsung_dosen','tanda_tangan_mandiri') NOT NULL,
     status ENUM(
         'draft','checking_staff','in_verification',
@@ -174,7 +176,8 @@ CREATE TABLE documents (
     FOREIGN KEY (document_type_id) REFERENCES document_types(id) ON DELETE RESTRICT,
     FOREIGN KEY (student_id) REFERENCES students(id) ON DELETE RESTRICT,
     FOREIGN KEY (staff_id) REFERENCES staff(id) ON DELETE SET NULL,
-    FOREIGN KEY (signer_id) REFERENCES lecturers(id) ON DELETE SET NULL
+    FOREIGN KEY (signer_id) REFERENCES lecturers(id) ON DELETE SET NULL,
+    FOREIGN KEY (on_behalf_lecturer_id) REFERENCES lecturers(id) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- 11. Versi Dokumen (Histori File)

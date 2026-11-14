@@ -26,7 +26,31 @@
         applicant: cfg.applicant || null
     };
 
+    var documentTypes = cfg.documentTypes || [];
+    var templatesByType = cfg.templatesByType || {};
+    var defaultStepsByType = cfg.defaultStepsByType || {};
+    var selectedType = String(cfg.selectedType || '');
+
     function $(id) { return document.getElementById(id); }
+
+    function typeCategory(typeId) {
+        for (var i = 0; i < documentTypes.length; i++) {
+            if (String(documentTypes[i].id) === String(typeId)) return documentTypes[i].category || '';
+        }
+        return '';
+    }
+
+    function requiresSteps() {
+        return typeCategory(selectedType) !== 'tanda_tangan_mandiri';
+    }
+
+    function stepsFromList(list) {
+        return (list || []).filter(function (s) {
+            return positionById[String(s.position_id)];
+        }).map(function (s) {
+            return { position_id: String(s.position_id), action: s.action === 'approve' ? 'approve' : 'sign' };
+        });
+    }
 
     function el(tag, className, text) {
         var node = document.createElement(tag);
@@ -101,7 +125,9 @@
         list.innerHTML = '';
 
         if (!state.steps.length) {
-            list.appendChild(el('div', 'ss-flow-empty', 'Belum ada langkah. Tambahkan jabatan yang perlu memberi ACC atau tanda tangan.'));
+            list.appendChild(el('div', 'ss-flow-empty', requiresSteps()
+                ? 'Belum ada langkah. Tambahkan jabatan yang perlu memberi ACC atau tanda tangan.'
+                : 'Dokumen ini ditandatangani mandiri tanpa verifikasi berjenjang.'));
         }
 
         state.steps.forEach(function (step, index) {
@@ -180,6 +206,7 @@
     }
 
     function stepProblem() {
+        if (!requiresSteps()) return '';
         if (!state.steps.length) return 'Alur harus memiliki minimal 1 langkah.';
         var hasSign = state.steps.some(function (s) { return s.action === 'sign'; });
         if (!hasSign) return 'Tambahkan minimal 1 langkah Tanda Tangan.';
@@ -199,6 +226,9 @@
         if (problem) {
             box.classList.add('is-warn');
             box.textContent = problem;
+        } else if (!requiresSteps()) {
+            withIcon(box, ICON.okCircle);
+            box.appendChild(el('span', null, 'Tanda tangan mandiri: tanpa verifikasi berjenjang.'));
         } else if (missing.length) {
             box.classList.add('is-error');
             box.textContent = 'Jabatan ' + positionById[missing[0].position_id].label + ' belum memiliki pemegang.';
@@ -315,17 +345,65 @@
     });
 
     /* ---------------------------------------------------------------
-       Template (tampilan nama + tag)
+       Jenis dokumen + template (tampilan nama + tag)
        --------------------------------------------------------------- */
-    $('ssTemplate').addEventListener('change', function () {
-        var opt = this.options[this.selectedIndex];
+    function syncTemplateDisplay() {
+        var select = $('ssTemplate');
+        var opt = select.options[select.selectedIndex];
         var name = $('ssTemplateName');
         var tag = $('ssTemplateScope');
-        name.textContent = opt.textContent.trim();
-        name.classList.toggle('is-placeholder', !this.value);
-        tag.hidden = !this.value;
-        tag.textContent = opt.dataset.scope || 'Internal';
-        syncTemplateDownload(this.value);
+        name.textContent = opt ? opt.textContent.trim() : 'Pilih template (opsional)';
+        name.classList.toggle('is-placeholder', !select.value);
+        tag.hidden = !select.value;
+        tag.textContent = opt && opt.dataset.version ? opt.dataset.version : 'Template';
+        syncTemplateDownload(select.value);
+    }
+
+    function rebuildTemplates(typeId, preserve) {
+        var select = $('ssTemplate');
+        var previous = preserve ? select.value : '';
+        var list = templatesByType[String(typeId)] || [];
+        select.innerHTML = '';
+        var empty = el('option', null, 'Pilih template (opsional)');
+        empty.value = '';
+        select.appendChild(empty);
+        list.forEach(function (tpl) {
+            var opt = el('option', null, tpl.name);
+            opt.value = String(tpl.id);
+            opt.dataset.version = 'v' + (tpl.version || 1);
+            select.appendChild(opt);
+        });
+        if (previous && select.querySelector('option[value="' + previous + '"]')) {
+            select.value = previous;
+        }
+        syncTemplateDisplay();
+    }
+
+    function syncDocumentTypeDisplay() {
+        var select = $('ssDocumentType');
+        var opt = select.options[select.selectedIndex];
+        var name = $('ssDocumentTypeName');
+        name.textContent = opt && select.value ? opt.textContent.trim() : 'Pilih jenis dokumen';
+        name.classList.toggle('is-placeholder', !select.value);
+    }
+
+    function applyDocumentType(typeId) {
+        selectedType = String(typeId || '');
+        syncDocumentTypeDisplay();
+        rebuildTemplates(selectedType);
+        state.steps = stepsFromList(defaultStepsByType[selectedType] || []);
+        $('ssDocumentTypeError').hidden = true;
+        $('ssDocumentType').classList.remove('is-invalid');
+        refresh();
+        setFlowError('');
+    }
+
+    $('ssDocumentType').addEventListener('change', function () {
+        applyDocumentType(this.value);
+    });
+
+    $('ssTemplate').addEventListener('change', function () {
+        syncTemplateDisplay();
     });
 
     /* ---------------------------------------------------------------
@@ -568,6 +646,14 @@
         var first = null;
         function fail(node) { ok = false; if (!first) first = node; }
 
+        var typeSelect = $('ssDocumentType');
+        if (!typeSelect.value) {
+            typeSelect.classList.add('is-invalid');
+            $('ssDocumentTypeError').textContent = 'Jenis dokumen wajib dipilih.';
+            $('ssDocumentTypeError').hidden = false;
+            fail(typeSelect);
+        }
+
         var title = $('ssTitle');
         if (!title.value.trim()) {
             title.classList.add('is-invalid');
@@ -652,6 +738,7 @@
        Awal
        --------------------------------------------------------------- */
     setPreviewApplicant();
-    syncTemplateDownload($('ssTemplate').value);
+    syncDocumentTypeDisplay();
+    rebuildTemplates(selectedType, true);
     refresh();
 })();

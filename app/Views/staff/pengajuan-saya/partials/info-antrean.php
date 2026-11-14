@@ -3,9 +3,9 @@
  * Banner info antrean (Pengajuan Saya).
  * Berkas: app/Views/staff/pengajuan-saya/partials/info-antrean.php
  * Gaya  : public/css/pengajuan-saya.css (.queue-banner)
- * Opsional: $queueUrl (default /staff/antrean; samakan dengan tautan lama bila berbeda)
+ * Opsional: $queueUrl (default /staff/queue/needs-review; samakan dengan tautan lama bila berbeda)
  */
-$queueUrl = $queueUrl ?? base_url('/staff/antrean');
+$queueUrl = $queueUrl ?? base_url('/staff/queue/needs-review');
 ?>
 <div class="queue-banner" role="note">
     <div class="queue-banner__body">

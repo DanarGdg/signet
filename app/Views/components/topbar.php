@@ -5,6 +5,8 @@ if (!empty($currentUser['role'])) {
     if ($currentUser['role'] === 'staff_tu') {
         $topUnitType = $currentUser['academic_unit_type'] ?? 'prodi';
         $topUserRole = ($topUnitType === 'jurusan') ? 'Admin Jurusan JTIK' : 'Admin Prodi TI';
+    } elseif ($currentUser['role'] === 'dosen') {
+        $topUserRole = 'Dosen · ' . ($currentUser['unit_name'] ?? 'Kaprodi TI');
     } else {
         $topUserRole = ucwords(str_replace('_', ' ', $currentUser['role']));
     }

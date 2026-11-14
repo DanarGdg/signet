@@ -8,6 +8,14 @@ use Core\Model;
 class User extends Model {
     protected string $table = 'users';
 
+    /**
+     * Override: find() mengembalikan profil gabungan users + students/lecturers/staff,
+     * sehingga view/controller mendapatkan name, nim_nip, pin_hash, signature_image.
+     */
+    public function find(int|string $id): ?array {
+        return $this->findProfile((int) $id);
+    }
+
     public function findByEmail(string $email): ?array {
         return $this->findBy('email', $email);
     }
@@ -41,6 +49,36 @@ class User extends Model {
             'id3' => $identifier,
             'id4' => $identifier
         ]);
+        $row = $stmt->fetch();
+        return $row ?: null;
+    }
+
+    /**
+     * Profil lengkap pengguna (users + students/lecturers/staff).
+     * Dipakai dashboard & pengaturan agar pin_hash/signature_image tersedia.
+     */
+    public function findProfile(int $userId): ?array {        $stmt = $this->db->prepare("
+            SELECT u.id, u.email, u.role, u.is_active, u.created_at,
+                   COALESCE(s.name, l.name, st.name) AS name,
+                   COALESCE(s.nim, l.nip, st.nip) AS nim_nip,
+                   COALESCE(s.academic_unit_id, l.academic_unit_id, st.academic_unit_id) AS academic_unit_id,
+                   COALESCE(s.phone, l.phone, st.phone) AS phone,
+                   COALESCE(s.signature_image, l.signature_image) AS signature_image,
+                   COALESCE(s.pin_hash, l.pin_hash) AS pin_hash,
+                   s.id AS student_id, s.semester, s.class_name,
+                   l.id AS lecturer_id, l.position AS lecturer_position,
+                   st.id AS staff_id, st.service_category AS staff_service_category,
+                   au.name AS unit_name, au.type AS academic_unit_type
+            FROM {$this->table} u
+            LEFT JOIN students s ON u.id = s.user_id
+            LEFT JOIN lecturers l ON u.id = l.user_id
+            LEFT JOIN staff st ON u.id = st.user_id
+            LEFT JOIN academic_units au
+                   ON au.id = COALESCE(s.academic_unit_id, l.academic_unit_id, st.academic_unit_id)
+            WHERE u.id = :uid
+            LIMIT 1
+        ");
+        $stmt->execute(['uid' => $userId]);
         $row = $stmt->fetch();
         return $row ?: null;
     }

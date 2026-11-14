@@ -386,6 +386,11 @@
     padding: 20px;
 }
 
+/* Scroll halaman di belakang modal dikunci saat modal terbuka (kelas dipasang oleh modal.js) */
+body.modal-open {
+    overflow: hidden;
+}
+
 .modal-footer {
     padding: 16px 20px;
     border-top: 1px solid var(--stroke);
