@@ -2501,4 +2501,65 @@
 
 .upload-dropzone-box:hover {
     background: #E0F2FE;
+}/* ===================================================
+   Tombol aksi tabel: ikon kotak 40x40 + tooltip hover
+   =================================================== */
+.staff-icon-action {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 40px;
+    height: 40px;
+    box-sizing: border-box;
+    padding: 0;
+    border: none;
+    border-radius: 4px;
+    background: #0C7D9E;
+    color: #FFFFFF;
+    text-decoration: none;
+    cursor: pointer;
+    transition: background 0.15s, box-shadow 0.15s;
 }
+
+.staff-icon-action:hover { background: #096A86; color: #FFFFFF; }
+.staff-icon-action:focus-visible { outline: none; box-shadow: 0 0 0 3px rgba(12, 125, 158, 0.3); }
+
+/* Tooltip default di kiri tombol agar tidak terpotong area gulir tabel */
+.staff-icon-action::after {
+    content: attr(data-tooltip);
+    position: absolute;
+    top: 50%;
+    right: calc(100% + 8px);
+    transform: translateY(-50%);
+    padding: 6px 10px;
+    border-radius: 4px;
+    background: #0B1F3A;
+    color: #FFFFFF;
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 1;
+    white-space: nowrap;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.15s;
+    z-index: 30;
+}
+
+.staff-icon-action:hover::after,
+.staff-icon-action:focus-visible::after { opacity: 1; }
+
+/* Varian garis tepi (aksi sekunder) */
+.staff-icon-action--outline { background: #FFFFFF; color: #0C7D9E; border: 1px solid #CBD5E1; }
+.staff-icon-action--outline:hover { background: #F0F9FC; color: #096A86; border-color: #0C7D9E; }
+
+/* Tooltip di atas tombol (untuk deretan ikon) */
+.staff-icon-action--tip-top::after {
+    top: auto;
+    right: auto;
+    bottom: calc(100% + 8px);
+    left: 50%;
+    transform: translateX(-50%);
+}
+
+.staff-icon-action-group { display: inline-flex; align-items: center; gap: 8px; }
