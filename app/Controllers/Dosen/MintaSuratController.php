@@ -97,7 +97,7 @@ class MintaSuratController extends Controller {
             }
         }
 
-        $this->requestModel->createRequest([
+        $requestId = $this->requestModel->createRequest([
             'user_id'          => $userId,
             'title'            => $title,
             'document_type_id' => $numericDocTypeId,
@@ -109,6 +109,39 @@ class MintaSuratController extends Controller {
             'signer_role'      => $signerRole,
             'requester_note'   => $requesterNote ?: null,
         ]);
+
+        // Handling multi-attachment upload berkas (Ticket 04)
+        if (!empty($_FILES['attachments']['name']) && is_array($_FILES['attachments']['name'])) {
+            $uploadDir = BASE_PATH . '/public/uploads/permintaan_dosen';
+            if (!is_dir($uploadDir)) {
+                @mkdir($uploadDir, 0777, true);
+            }
+
+            $count = count($_FILES['attachments']['name']);
+            for ($i = 0; $i < $count; $i++) {
+                if ($_FILES['attachments']['error'][$i] === UPLOAD_ERR_OK) {
+                    $originalName = basename($_FILES['attachments']['name'][$i]);
+                    $fileSize = (int) $_FILES['attachments']['size'][$i];
+                    $ext = strtolower(pathinfo($originalName, PATHINFO_EXTENSION));
+
+                    $allowedExts = ['pdf', 'docx', 'doc', 'xlsx', 'xls'];
+                    if (in_array($ext, $allowedExts) && $fileSize <= 10 * 1024 * 1024) {
+                        $safeFileName = time() . '_' . uniqid() . '_' . preg_replace('/[^a-zA-Z0-9_.-]/', '', $originalName);
+                        $targetPath = $uploadDir . '/' . $safeFileName;
+                        $publicRelPath = 'uploads/permintaan_dosen/' . $safeFileName;
+
+                        if (move_uploaded_file($_FILES['attachments']['tmp_name'][$i], $targetPath)) {
+                            $this->requestModel->addAttachment($requestId, [
+                                'file_name' => $originalName,
+                                'file_path' => $publicRelPath,
+                                'file_size' => $fileSize,
+                                'file_type' => $ext,
+                            ]);
+                        }
+                    }
+                }
+            }
+        }
 
         \App\Helpers\Flash::set('success', 'Permintaan surat berhasil dibuat dan dikirim ke ' . $directedTo);
         $response->redirect('/dosen/minta-surat?tab=aktif');

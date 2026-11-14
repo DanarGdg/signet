@@ -714,6 +714,33 @@ class PermintaanDosen extends Model {
             return rand(100, 999);
         }
     }
+
+    /**
+     * Tambahkan lampiran berkas untuk permintaan dosen (Ticket 04)
+     */
+    public function addAttachment(int $requestId, array $fileData): int {
+        try {
+            $attTbl = $this->resolveAttachmentTableName();
+            $sql = "
+                INSERT INTO {$attTbl} (
+                    request_id, file_name, file_path, file_size, file_type, uploaded_at
+                ) VALUES (
+                    :request_id, :file_name, :file_path, :file_size, :file_type, NOW()
+                )
+            ";
+            $stmt = $this->db->prepare($sql);
+            $stmt->execute([
+                'request_id' => $requestId,
+                'file_name'  => $fileData['file_name'] ?? 'lampiran.pdf',
+                'file_path'  => $fileData['file_path'] ?? '',
+                'file_size'  => (int) ($fileData['file_size'] ?? 0),
+                'file_type'  => $fileData['file_type'] ?? 'pdf',
+            ]);
+            return (int) $this->db->lastInsertId();
+        } catch (\Throwable $e) {
+            return 0;
+        }
+    }
 }
 
 

@@ -6,7 +6,7 @@ Membangun komponen area unggah berkas (*Dropzone File Upload*) interaktif di dal
 **Blocked by:**
 03: Form Pembuatan Permintaan Surat (Input Fields, Unit Admin, & Sticky Action Bar)
 
-**Status:** ready-for-agent
+**Status:** done
 
 ## Context & User Value
 Pembuatan surat dinas hampir selalu membutuhkan lampiran acuan dari dosen pemohon (seperti surat undangan dari mitra SMK/industri, kerangka acuan kerja, atau daftar nama mahasiswa/peserta dalam format Excel). Komponen dropzone ini memastikan dosen dapat melampirkan berkas dengan mudah sebelum form dikirimkan, serta memberikan umpan balik visual langsung mengenai ukuran dan tipe berkas yang valid.
@@ -33,8 +33,8 @@ Pembuatan surat dinas hampir selalu membutuhkan lampiran acuan dari dosen pemoho
    - Peringatan jika jumlah berkas melebihi 5.
 
 ## Acceptance Criteria
-- [ ] Area dropzone dapat menerima berkas melalui drag-and-drop maupun klik pada teks "Pilih Berkas".
-- [ ] Daftar berkas yang dipilih muncul seketika di bawah dropzone dengan ikon format file, nama, dan ukuran berkas yang akurat.
-- [ ] Dosen dapat menghapus salah satu berkas dari daftar lampiran sebelum formulir dikirimkan.
-- [ ] Validasi ukuran berkas (maksimal 10MB per berkas) dan jenis MIME berkas berjalan dengan notifikasi kesalahan yang jelas.
-- [ ] Berkas yang dipilih siap dikirimkan melalui multipart form data bersama payload formulir utama.
+- [x] Area dropzone dapat menerima berkas melalui drag-and-drop maupun klik pada teks "Pilih Berkas".
+- [x] Daftar berkas yang dipilih muncul seketika di bawah dropzone dengan ikon format file, nama, dan ukuran berkas yang akurat.
+- [x] Dosen dapat menghapus salah satu berkas dari daftar lampiran sebelum formulir dikirimkan.
+- [x] Validasi ukuran berkas (maksimal 10MB per berkas) dan jenis MIME berkas berjalan dengan notifikasi kesalahan yang jelas.
+- [x] Berkas yang dipilih siap dikirimkan melalui multipart form data bersama payload formulir utama.

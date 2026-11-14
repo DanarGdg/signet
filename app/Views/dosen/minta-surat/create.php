@@ -273,29 +273,43 @@
 
                     <!-- Dropzone (Figma #524:1582) -->
                     <div id="dropzone-box" onclick="document.getElementById('file-input-attachments').click()" 
-                         style="background: #F5FAFC; border: 2px dashed #9DD3E3; border-radius: 12px; padding: 32px 20px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; cursor: pointer; transition: all 0.2s ease;">
+                         style="background: #F5FAFC; border: 2px dashed #9DD3E3; border-radius: 12px; padding: 32px 20px; min-height: 189px; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 20px; cursor: pointer; transition: all 0.2s ease;">
                         
-                        <!-- Cloud Upload Icon (Figma #524:1585) -->
+                        <!-- Authentic Cloud Upload Icon (Figma #524:1585) -->
                         <div style="display: flex; align-items: center; justify-content: center;">
-                            <svg width="68" height="50" viewBox="0 0 24 24" fill="none" stroke="#0C7D9E" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                                <path d="M4 14.899A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 2.5 8.242"></path>
-                                <path d="M12 12v9"></path>
-                                <path d="m16 16-4-4-4 4"></path>
+                            <svg width="77" height="56" viewBox="0 0 77 56" fill="none" xmlns="http://www.w3.org/2000/svg">
+                                <path d="M19.25 56C13.9417 56 9.40625 54.1625 5.64375 50.4875C1.88125 46.8125 0 42.3208 0 37.0125C0 32.4625 1.37083 28.4083 4.1125 24.85C6.85417 21.2917 10.4417 19.0167 14.875 18.025C16.3333 12.6583 19.25 8.3125 23.625 4.9875C28 1.6625 32.9583 0 38.5 0C45.325 0 51.1146 2.37708 55.8687 7.13125C60.6229 11.8854 63 17.675 63 24.5C67.025 24.9667 70.3646 26.7021 73.0188 29.7062C75.6729 32.7104 77 36.225 77 40.25C77 44.625 75.4688 48.3438 72.4062 51.4062C69.3438 54.4688 65.625 56 61.25 56H42C40.075 56 38.4271 55.3146 37.0563 53.9437C35.6854 52.5729 35 50.925 35 49V30.975L29.4 36.4L24.5 31.5L38.5 17.5L52.5 31.5L47.6 36.4L42 30.975V49H61.25C63.7 49 65.7708 48.1542 67.4625 46.4625C69.1542 44.7708 70 42.7 70 40.25C70 37.8 69.1542 35.7292 67.4625 34.0375C65.7708 32.3458 63.7 31.5 61.25 31.5H56V24.5C56 19.6583 54.2938 15.5312 50.8812 12.1188C47.4688 8.70625 43.3417 7 38.5 7C33.6583 7 29.5312 8.70625 26.1187 12.1188C22.7062 15.5312 21 19.6583 21 24.5H19.25C15.8667 24.5 12.9792 25.6958 10.5875 28.0875C8.19583 30.4792 7 33.3667 7 36.75C7 40.1333 8.19583 43.0208 10.5875 45.4125C12.9792 47.8042 15.8667 49 19.25 49H28V56H19.25Z" fill="#0C7D9E"/>
                             </svg>
                         </div>
 
                         <div style="display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center;">
-                            <span style="font-family: 'DM Sans', sans-serif; font-size: 15px; color: #334155;">
-                                Tarik & lepas berkas PDF di sini, atau <strong style="color: #0C7D9E; text-decoration: underline;">Pilih Berkas</strong>
-                            </span>
-                            <span style="font-family: 'DM Sans', sans-serif; font-size: 12px; line-height: 18px; color: #5B6B82;">
+                            <div style="display: flex; align-items: center; justify-content: center; gap: 4px; flex-wrap: wrap;">
+                                <span style="font-family: 'DM Sans', sans-serif; font-size: 16px; font-weight: 500; color: #0B1F3A; line-height: 21px;">
+                                    Tarik & lepas berkas PDF di sini, atau
+                                </span>
+                                <span style="font-family: 'DM Sans', sans-serif; font-size: 16px; font-weight: 700; color: #0C7D9E; line-height: 21px; text-decoration: underline;">
+                                    Pilih Berkas
+                                </span>
+                            </div>
+                            <span style="font-family: 'DM Sans', sans-serif; font-size: 12px; font-weight: 400; color: #5B6B82; line-height: 18px;">
                                 PDF, Word, atau Excel, maksimal 10 MB per berkas, hingga 5 berkas.
                             </span>
                         </div>
                         <input type="file" name="attachments[]" id="file-input-attachments" multiple accept=".pdf,.doc,.docx,.xls,.xlsx" style="display: none;" onchange="handleFileSelect(this)">
                     </div>
 
-                    <!-- Daftar Berkas Terpilih -->
+                    <!-- Notifikasi Peringatan Validasi Klien (Maks 10MB, Format, Maks 5 Berkas) -->
+                    <div id="dropzone-error-container" style="display: none; padding: 12px 16px; background: #FEF2F2; border: 1px solid #FECACA; border-radius: 6px; color: #DC2626; font-family: 'DM Sans', sans-serif; font-size: 13px; align-items: center; gap: 10px;">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#DC2626" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink: 0;">
+                            <circle cx="12" cy="12" r="10"></circle>
+                            <line x1="12" y1="8" x2="12" y2="12"></line>
+                            <line x1="12" y1="16" x2="12.01" y2="16"></line>
+                        </svg>
+                        <span id="dropzone-error-message" style="flex: 1;"></span>
+                        <button type="button" onclick="this.parentElement.style.display='none'" style="background: none; border: none; font-size: 18px; color: #DC2626; cursor: pointer; padding: 0 4px;">&times;</button>
+                    </div>
+
+                    <!-- Daftar Berkas Terpilih (Figma #524:1591 & #524:1603) -->
                     <div id="file-preview-list" style="display: flex; flex-direction: column; gap: 8px;"></div>
                 </div>
 
@@ -523,12 +537,22 @@
 }
 .drag-over {
     border-color: #0C7D9E !important;
-    background: #E6F4F8 !important;
+    border-style: solid !important;
+    background: #EBF5F8 !important;
+}
+.btn-remove-attachment:hover {
+    background-color: #FEE2E2 !important;
+}
+.btn-remove-attachment:hover path {
+    fill: #DC2626 !important;
 }
 </style>
 
-<!-- 4. Interactive JavaScript Logic for Form -->
+<!-- 4. Interactive JavaScript Logic for Form & Multi-Attachment Dropzone -->
 <script>
+// State penyimpan berkas lampiran
+let stagedFiles = [];
+
 document.addEventListener('DOMContentLoaded', function() {
     const selectJenisSurat = document.getElementById('select-jenis-surat');
     const containerNamaKustom = document.getElementById('container-nama-surat-kustom');
@@ -569,8 +593,7 @@ document.addEventListener('DOMContentLoaded', function() {
         dropzone.addEventListener('drop', function(e) {
             const dt = e.dataTransfer;
             if (dt && dt.files && dt.files.length) {
-                fileInput.files = dt.files;
-                handleFileSelect(fileInput);
+                handleIncomingFiles(dt.files);
             }
         });
     }
@@ -629,35 +652,165 @@ function selectUnitHandler(unit) {
     }
 }
 
-// Handler Dropzone File Selection
+// Handler Dropzone File Input
 function handleFileSelect(input) {
-    const previewList = document.getElementById('file-preview-list');
-    previewList.innerHTML = '';
-    
-    if (!input.files || input.files.length === 0) return;
+    if (input.files && input.files.length > 0) {
+        handleIncomingFiles(input.files);
+        // Reset file input agar event change bisa dipicu lagi dengan file yang sama jika dihapus lalu dipilih ulang
+        input.value = '';
+    }
+}
 
-    Array.from(input.files).forEach((file, index) => {
-        const isPdf = file.name.endsWith('.pdf');
-        const iconBg = isPdf ? '#FEE2E2' : '#DCFCE7';
-        const iconColor = isPdf ? '#DC2626' : '#16A34A';
-        const badgeLabel = isPdf ? 'PDF' : (file.name.endsWith('.xlsx') || file.name.endsWith('.xls') ? 'XLS' : 'DOC');
-        const fileSizeFormatted = (file.size / 1024).toFixed(0) + ' KB';
+// Validasi & Sinkronisasi File Masuk (Ticket 04)
+function handleIncomingFiles(fileList) {
+    const errorContainer = document.getElementById('dropzone-error-container');
+    const errorMessage = document.getElementById('dropzone-error-message');
+    const maxFiles = 5;
+    const maxFileSize = 10 * 1024 * 1024; // 10 MB
+    const allowedExtensions = ['pdf', 'doc', 'docx', 'xls', 'xlsx'];
+    let errorText = null;
+
+    Array.from(fileList).forEach(file => {
+        if (stagedFiles.length >= maxFiles) {
+            errorText = `Maksimal ${maxFiles} berkas lampiran yang diperbolehkan.`;
+            return;
+        }
+
+        const ext = file.name.split('.').pop().toLowerCase();
+        if (!allowedExtensions.includes(ext)) {
+            errorText = `Format berkas "${file.name}" tidak didukung. Hanya PDF, Word, atau Excel yang diperbolehkan.`;
+            return;
+        }
+
+        if (file.size > maxFileSize) {
+            const formatted = formatFileSize(file.size);
+            errorText = `Ukuran berkas "${file.name}" (${formatted}) melebihi batas 10 MB.`;
+            return;
+        }
+
+        // Cek duplikasi
+        const isDuplicate = stagedFiles.some(f => f.name === file.name && f.size === file.size);
+        if (!isDuplicate) {
+            stagedFiles.push(file);
+        }
+    });
+
+    if (errorText) {
+        errorMessage.textContent = errorText;
+        errorContainer.style.display = 'flex';
+    } else {
+        errorContainer.style.display = 'none';
+    }
+
+    syncInputAndRender();
+}
+
+// Hapus berkas dari daftar terpilih
+function removeAttachment(index) {
+    stagedFiles.splice(index, 1);
+    const errorContainer = document.getElementById('dropzone-error-container');
+    if (stagedFiles.length < 5 && errorContainer) {
+        errorContainer.style.display = 'none';
+    }
+    syncInputAndRender();
+}
+
+// Sinkronisasi ke input[type=file] via DataTransfer dan render HTML card (Figma #524:1591 & #524:1603)
+function syncInputAndRender() {
+    const fileInput = document.getElementById('file-input-attachments');
+    const previewList = document.getElementById('file-preview-list');
+
+    // Update input files menggunakan DataTransfer
+    try {
+        const dt = new DataTransfer();
+        stagedFiles.forEach(file => dt.items.add(file));
+        fileInput.files = dt.files;
+    } catch (err) {
+        // Fallback for older browsers
+    }
+
+    previewList.innerHTML = '';
+
+    stagedFiles.forEach((file, index) => {
+        const ext = file.name.split('.').pop().toLowerCase();
+        const isPdf = ext === 'pdf';
+        const isExcel = ext === 'xlsx' || ext === 'xls';
+        const isWord = ext === 'docx' || ext === 'doc';
+
+        let badgeBg = '#FEE2E2';
+        let badgeRadius = '8px';
+        let iconSvg = '';
+
+        if (isPdf) {
+            badgeBg = '#FEE2E2';
+            badgeRadius = '8px';
+            iconSvg = `
+                <svg width="20" height="20" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg">
+                    <path d="M7 10.5H8V8.5H9C9.28333 8.5 9.52083 8.40417 9.7125 8.2125C9.90417 8.02083 10 7.78333 10 7.5V6.5C10 6.21667 9.90417 5.97917 9.7125 5.7875C9.52083 5.59583 9.28333 5.5 9 5.5H7V10.5M8 7.5V6.5H9V7.5H8M11 10.5H13C13.2833 10.5 13.5208 10.4042 13.7125 10.2125C13.9042 10.0208 14 9.78333 14 9.5V6.5C14 6.21667 13.9042 5.97917 13.7125 5.7875C13.5208 5.59583 13.2833 5.5 13 5.5H11V10.5M12 9.5V6.5H13V9.5H12M15 10.5H16V8.5H17V7.5H16V6.5H17V5.5H15V10.5M6 16C5.45 16 4.97917 15.8042 4.5875 15.4125C4.19583 15.0208 4 14.55 4 14V2C4 1.45 4.19583 0.979167 4.5875 0.5875C4.97917 0.195833 5.45 0 6 0H18C18.55 0 19.0208 0.195833 19.4125 0.5875C19.8042 0.979167 20 1.45 20 2V14C20 14.55 19.8042 15.0208 19.4125 15.4125C19.0208 15.8042 18.55 16 18 16H6M6 14H18V2H6V14M2 20C1.45 20 0.979167 19.8042 0.5875 19.4125C0.195833 19.0208 0 18.55 0 18V4H2V18H16V20H2" fill="#DC2626"/>
+                </svg>
+            `;
+        } else if (isExcel) {
+            badgeBg = '#ECFDF5';
+            badgeRadius = '4px';
+            iconSvg = `
+                <svg width="20" height="20" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg">
+                    <path d="M0 5.55556V2.22222C0 1.61111 0.217593 1.08796 0.652778 0.652778C1.08796 0.217593 1.61111 0 2.22222 0H17.7778C18.3889 0 18.912 0.217593 19.3472 0.652778C19.7824 1.08796 20 1.61111 20 2.22222V5.55556H0ZM2.22222 20C1.61111 20 1.08796 19.7824 0.652778 19.3472C0.217593 18.912 0 18.3889 0 17.7778V7.77778H5V20H2.22222ZM15 20V7.77778H20V17.7778C20 18.3889 19.7824 18.912 19.3472 19.3472C18.912 19.7824 18.3889 20 17.7778 20H15ZM7.22222 20V7.77778H12.7778V20H7.22222Z" fill="#00692E"/>
+                </svg>
+            `;
+        } else {
+            badgeBg = '#EFF6FF';
+            badgeRadius = '4px';
+            iconSvg = `
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#2563EB" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                    <polyline points="14 2 14 8 20 8"></polyline>
+                    <line x1="16" y1="13" x2="8" y2="13"></line>
+                    <line x1="16" y1="17" x2="8" y2="17"></line>
+                </svg>
+            `;
+        }
 
         const itemEl = document.createElement('div');
-        itemEl.style.cssText = 'background: #FFFFFF; border: 1px solid #DDE3EC; border-radius: 4px; padding: 12px 16px; display: flex; justify-content: space-between; align-items: center;';
+        itemEl.className = 'file-preview-item';
+        itemEl.style.cssText = 'background: #FFFFFF; border: 1px solid #DDE3EC; border-radius: 4px; padding: 12px 16px; display: flex; justify-content: space-between; align-items: center; box-shadow: 0px 1px 2px 0px rgba(0, 0, 0, 0.02); transition: all 0.2s ease;';
+        
         itemEl.innerHTML = `
             <div style="display: flex; align-items: center; gap: 12px;">
-                <div style="width: 32px; height: 32px; border-radius: 4px; background: ${iconBg}; color: ${iconColor}; font-family: 'DM Sans', sans-serif; font-size: 11px; font-weight: 700; display: flex; align-items: center; justify-content: center;">
-                    ${badgeLabel}
+                <div style="width: 40px; height: 40px; border-radius: ${badgeRadius}; background: ${badgeBg}; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
+                    ${iconSvg}
                 </div>
-                <div style="display: flex; flex-direction: column; gap: 2px;">
-                    <span style="font-family: 'DM Sans', sans-serif; font-size: 14px; font-weight: 500; color: #0B1F3A;">${file.name}</span>
-                    <span style="font-family: 'DM Sans', sans-serif; font-size: 12px; color: #64748B;">${fileSizeFormatted}</span>
+                <div style="display: flex; flex-direction: column; gap: 4px;">
+                    <span style="font-family: 'DM Sans', sans-serif; font-size: 14px; font-weight: 700; color: #0B1F3A; word-break: break-all;">
+                        ${escapeHtml(file.name)}
+                    </span>
+                    <span style="font-family: 'DM Sans', sans-serif; font-size: 12px; font-weight: 400; color: #5B6B82;">
+                        ${formatFileSize(file.size)}
+                    </span>
                 </div>
             </div>
-            <button type="button" onclick="this.parentElement.remove()" style="background: transparent; border: none; font-size: 18px; color: #94A3B8; cursor: pointer; padding: 4px 8px;">×</button>
+            <button type="button" class="btn-remove-attachment" onclick="removeAttachment(${index})" title="Hapus berkas" 
+                    style="background: transparent; border: none; padding: 8px; cursor: pointer; display: flex; align-items: center; justify-content: center; border-radius: 4px; transition: all 0.2s ease;">
+                <svg width="11" height="11" viewBox="0 0 11 11" fill="none" xmlns="http://www.w3.org/2000/svg">
+                    <path d="M1.1 11L0 9.9L4.4 5.5L0 1.1L1.1 0L5.5 4.4L9.9 0L11 1.1L6.6 5.5L11 9.9L9.9 11L5.5 6.6L1.1 11V11" fill="#5B6B82"/>
+                </svg>
+            </button>
         `;
         previewList.appendChild(itemEl);
     });
+}
+
+// Format ukuran berkas (KB / MB)
+function formatFileSize(bytes) {
+    if (!bytes || bytes === 0) return '0 KB';
+    if (bytes < 1024 * 1024) {
+        return (bytes / 1024).toFixed(0) + ' KB';
+    }
+    return (bytes / (1024 * 1024)).toFixed(1) + ' MB';
+}
+
+function escapeHtml(text) {
+    const div = document.createElement('div');
+    div.textContent = text;
+    return div.innerHTML;
 }
 </script>
