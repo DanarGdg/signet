@@ -132,3 +132,6 @@ $router->get('/dosen/dashboard', [\App\Controllers\Dosen\DashboardController::cl
 $router->get('/dosen/action/sign', [\App\Controllers\Dosen\DashboardController::class, 'index'], ['auth', 'role:penandatangan,verifikator']);
 $router->get('/dosen/action/acc', [\App\Controllers\Dosen\DashboardController::class, 'index'], ['auth', 'role:penandatangan,verifikator']);
 
+// Modul Minta Surat Dosen
+$router->get('/dosen/minta-surat', [\App\Controllers\Dosen\MintaSuratController::class, 'index'], ['auth', 'role:penandatangan,verifikator']);
+

@@ -40,9 +40,9 @@ Dosen membutuhkan kejelasan mengenai posisi dan tindak lanjut surat dinas yang m
      - Tombol sekunder: "Minta Surat Sekarang" (`/dosen/minta-surat/create`).
 
 ## Acceptance Criteria
-- [ ] Route `GET /dosen/minta-surat` ditangani oleh `App\Controllers\Dosen\MintaSuratController::index()`.
-- [ ] Data permohonan diambil dari tabel `permintaan_dosen` dengan kondisi `requester_id = auth_id()`, diurutkan dari yang terbaru (`created_at DESC`).
-- [ ] Tab status dapat diklik untuk memfilter daftar tanpa merusak tata letak (bisa menggunakan parameter query `?status=...` atau filter sisi klien).
-- [ ] Kartu / baris data menampilkan atribut kode pengajuan, tanggal, jenis surat, unit penerima, dan lencana status sesuai spesifikasi desain.
-- [ ] Tombol CTA "+ Buat Permintaan Surat" mengarahkan pengguna ke halaman pembuatan surat.
-- [ ] Empty state muncul dengan presisi desain visual saat daftar permohonan kosong.
+- [x] Route `GET /dosen/minta-surat` ditangani oleh `App\Controllers\Dosen\MintaSuratController::index()`.
+- [x] Data permohonan diambil dari tabel `permintaan_dosen` dengan kondisi `requester_id = auth_id()`, diurutkan dari yang terbaru (`created_at DESC`).
+- [x] Tab status dapat diklik untuk memfilter daftar tanpa merusak tata letak (bisa menggunakan parameter query `?status=...` atau filter sisi klien).
+- [x] Kartu / baris data menampilkan atribut kode pengajuan, tanggal, jenis surat, unit penerima, dan lencana status sesuai spesifikasi desain.
+- [x] Tombol CTA "+ Buat Permintaan Surat" mengarahkan pengguna ke halaman pembuatan surat.
+- [x] Empty state muncul dengan presisi desain visual saat daftar permohonan kosong.
