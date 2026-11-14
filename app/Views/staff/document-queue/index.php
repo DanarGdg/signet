@@ -4,6 +4,23 @@
  * Sesuai Desain Figma Frame #151:3 & #158:5389 & #230:812
  */
 
+/**
+ * @var string                          $unitType       'prodi' atau 'jurusan'
+ * @var string                          $tab            needs_review|in_progress|completed|rejected
+ * @var string                          $search         kata kunci pencarian
+ * @var int|string|null                 $typeId         id jenis dokumen terpilih
+ * @var array<int, array{id:int,name:string}> $documentTypes
+ * @var array<int, array<string, mixed>> $documents
+ * @var array<string, int>              $counts
+ */
+$unitType      = $unitType ?? 'prodi';
+$tab           = $tab ?? 'needs_review';
+$search        = $search ?? '';
+$typeId        = $typeId ?? null;
+$documentTypes = $documentTypes ?? [];
+$documents     = $documents ?? [];
+$counts        = $counts ?? [];
+
 $unitTitle = ($unitType === 'jurusan') ? 'Jurusan' : 'Teknik Informatika';
 $descText = ($unitType === 'jurusan')
     ? 'Periksa dan teruskan dokumen yang diajukan mahasiswa seluruh program studi di bawah Jurusan.'
@@ -15,8 +32,8 @@ $descText = ($unitType === 'jurusan')
     <div class="staff-page-header">
         <div>
             <h1 class="staff-page-title">Antrean Dokumen</h1>
-            <p class="staff-page-subtitle"><?= e($descText) ?></p>
             <div class="staff-accent-line"></div>
+            <p class="staff-page-subtitle"><?= e($descText) ?></p>
         </div>
         <div class="staff-header-actions">
             <a href="<?= base_url('/staff/batch') ?>" class="btn-staff-secondary">
@@ -43,9 +60,9 @@ $descText = ($unitType === 'jurusan')
     <?php include BASE_PATH . '/app/Views/components/stat-metric-card.php'; ?>
 
     <!-- Status Tabs (Perlu Diperiksa, Sedang Berjalan, Selesai, Ditolak) -->
-    <?php 
+    <?php
         $currentTab = $tab;
-        include BASE_PATH . '/app/Views/components/status-tabs.php'; 
+        include BASE_PATH . '/app/Views/components/status-tabs.php';
     ?>
 
     <!-- Filter Bar (Search Debounce + Dropdown Jenis Dokumen) - Positioned BELOW Status Tabs -->
@@ -62,11 +79,11 @@ $descText = ($unitType === 'jurusan')
         <form id="staffFilterForm" action="<?= $formAction ?>" method="GET" class="staff-filter-form">
             <!-- Search input with Instant Debounce -->
             <div class="staff-search-input-wrapper">
-                <input type="text" 
-                       id="queueSearchInput" 
-                       name="search" 
-                       value="<?= e($search) ?>" 
-                       placeholder="Cari nama dokumen, nomor pengajuan, atau nama mahasiswa..." 
+                <input type="text"
+                       id="queueSearchInput"
+                       name="search"
+                       value="<?= e($search) ?>"
+                       placeholder="Cari nama dokumen, nomor pengajuan, atau nama mahasiswa..."
                        class="staff-search-input"
                        autocomplete="off">
                 <svg class="staff-search-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#5B6B82" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -104,24 +121,24 @@ $descText = ($unitType === 'jurusan')
     <!-- Main Content Container: Table or Empty State (Figma #158:5389) -->
     <div id="queueTableContainer">
         <?php if (empty($documents)): ?>
-            <?php 
+            <?php
                 $title = 'Tidak ada dokumen dalam kategori ini.';
                 $message = 'Saat ini belum ada pengajuan dokumen mahasiswa yang sesuai dengan filter pencarian ini.';
-                $actionUrl = base_url('/submissions/create');
+                $actionUrl = base_url('/staff/submissions/create');
                 $actionText = 'Ajukan Dokumen';
-                include BASE_PATH . '/app/Views/components/empty-state.php'; 
+                include BASE_PATH . '/app/Views/components/empty-state.php';
             ?>
         <?php else: ?>
-            <?php 
+            <?php
                 $currentTab = $tab;
-                include BASE_PATH . '/app/Views/components/data-table.php'; 
+                include BASE_PATH . '/app/Views/components/data-table.php';
             ?>
         <?php endif; ?>
     </div>
 </div>
 
 <!-- Modals Components (Digunakan jika ada aksi modal) -->
-<?php 
+<?php
     include __DIR__ . '/modals/forward-modal.php';
     include __DIR__ . '/modals/reject-modal.php';
     include __DIR__ . '/modals/change-route-modal.php';

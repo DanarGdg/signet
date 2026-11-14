@@ -6,8 +6,8 @@
  * - Frame #151:2368 (Sedang Berjalan: Kolom ALUR dengan pill hijau & Kolom STATUS)
  * - Frame #158:5728 (Selesai: Kolom NO. DOKUMEN SAH, TANGGAL SELESAI, STATUS tanpa ALUR)
  * - Frame #160:12756 (Ditolak: Kolom ALASAN PENOLAKAN & STATUS tanpa ALUR)
- * 
- * @var array $documents
+ *
+ * @var array  $documents
  * @var string $currentTab
  */
 
@@ -28,7 +28,7 @@ $tab = $currentTab ?? 'needs_review';
 
                     <th style="width: 210px;">TANGGAL AJUAN</th>
                     <th style="width: 220px;">PEMOHON</th>
-                    <th style="width: 160px; text-align: center;">SEMESTER & KELAS</th>
+                    <th style="width: 160px; text-align: center;">SEMESTER &amp; KELAS</th>
 
                     <?php if ($tab === 'needs_review'): ?>
                         <th style="width: 220px; text-align: center;">ALUR</th>
@@ -43,7 +43,7 @@ $tab = $currentTab ?? 'needs_review';
                         <th style="width: 160px; text-align: center;">STATUS</th>
                     <?php endif; ?>
 
-                    <th style="width: 180px; text-align: center;">AKSI</th>
+                    <th style="width: <?= $tab === 'completed' ? 170 : 100 ?>px; text-align: center;">AKSI</th>
                 </tr>
             </thead>
             <tbody id="queueTableBody">
@@ -62,12 +62,13 @@ $tab = $currentTab ?? 'needs_review';
                         $docId = (int) $doc['id'];
                         $letterNumber = $doc['letter_number'] ?? '-';
                         $rejectionReason = $doc['rejection_reason'] ?? 'Dokumen perlu diperbaiki.';
+                        $detailUrl = base_url('/staff/queue/detail/' . $docId);
                     ?>
                     <tr id="doc-row-<?= $docId ?>" data-doc-id="<?= $docId ?>">
                         <!-- 1. Dokumen -->
                         <td>
                             <div class="staff-doc-title">
-                                <a href="<?= base_url('/staff/queue/detail/' . $docId) ?>" class="doc-title-link">
+                                <a href="<?= $detailUrl ?>" class="doc-title-link">
                                     <?= e($docTitle) ?>
                                 </a>
                             </div>
@@ -178,47 +179,56 @@ $tab = $currentTab ?? 'needs_review';
                             </td>
                         <?php endif; ?>
 
-                        <!-- 7. Aksi Sesuai Figma -->
+                        <!-- 7. Aksi: ikon kotak 40x40 + tooltip hover -->
                         <td style="text-align: center;">
-                            <div class="table-action-group">
-                                <?php if ($tab === 'completed'): ?>
-                                    <a href="<?= base_url('/documents/download/' . $docId) ?>" class="btn-action-download" title="Unduh Dokumen Sah">
-                                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <?php if ($tab === 'completed'): ?>
+                                <div class="staff-icon-action-group">
+                                    <a href="<?= base_url('/documents/download/' . $docId) ?>"
+                                       class="staff-icon-action staff-icon-action--tip-top"
+                                       data-tooltip="Unduh Dokumen Sah" aria-label="Unduh Dokumen Sah">
+                                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                                             <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
                                             <polyline points="7 10 12 15 17 10"></polyline>
                                             <line x1="12" y1="15" x2="12" y2="3"></line>
                                         </svg>
-                                        <span>Unduh</span>
                                     </a>
-                                    <a href="<?= base_url('/verification?code=' . urlencode($trackingNumber)) ?>" class="btn-action-verifikasi" title="Verifikasi Keaslian Dokumen">
-                                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                    <a href="<?= base_url('/verification?code=' . urlencode($trackingNumber)) ?>"
+                                       class="staff-icon-action staff-icon-action--outline staff-icon-action--tip-top"
+                                       data-tooltip="Verifikasi Keaslian" aria-label="Verifikasi Keaslian Dokumen">
+                                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                                             <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
-                                        </svg>
-                                        <span>Verifikasi</span>
-                                    </a>
-                                    <a href="<?= base_url('/staff/queue/detail/' . $docId) ?>" class="btn-action-detail" title="Lihat Detail">
-                                        <span>Detail</span>
-                                    </a>
-                                <?php elseif ($tab === 'needs_review'): ?>
-                                    <a href="<?= base_url('/staff/queue/detail/' . $docId) ?>" 
-                                       class="btn-action-periksa" 
-                                       title="Periksa Dokumen Lengkap">
-                                        <span>Periksa</span>
-                                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-                                            <polyline points="9 18 15 12 9 6"></polyline>
+                                            <path d="m9 12 2 2 4-4"></path>
                                         </svg>
                                     </a>
-                                <?php else: // in_progress & rejected ?>
-                                    <a href="<?= base_url('/staff/queue/detail/' . $docId) ?>" 
-                                       class="btn-action-periksa" 
-                                       title="Lihat Detail Dokumen">
-                                        <span>Lihat</span>
-                                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-                                            <polyline points="9 18 15 12 9 6"></polyline>
+                                    <a href="<?= $detailUrl ?>"
+                                       class="staff-icon-action staff-icon-action--outline staff-icon-action--tip-top"
+                                       data-tooltip="Lihat Detail" aria-label="Lihat Detail">
+                                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                            <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7z"></path>
+                                            <circle cx="12" cy="12" r="3"></circle>
                                         </svg>
                                     </a>
-                                <?php endif; ?>
-                            </div>
+                                </div>
+                            <?php elseif ($tab === 'needs_review'): ?>
+                                <a href="<?= $detailUrl ?>"
+                                   class="staff-icon-action"
+                                   data-tooltip="Periksa Dokumen" aria-label="Periksa Dokumen">
+                                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                        <path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"></path>
+                                        <rect x="8" y="2" width="8" height="4" rx="1" ry="1"></rect>
+                                        <path d="m9 14 2 2 4-4"></path>
+                                    </svg>
+                                </a>
+                            <?php else: // in_progress & rejected ?>
+                                <a href="<?= $detailUrl ?>"
+                                   class="staff-icon-action"
+                                   data-tooltip="Lihat Detail" aria-label="Lihat Detail Dokumen">
+                                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                        <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7z"></path>
+                                        <circle cx="12" cy="12" r="3"></circle>
+                                    </svg>
+                                </a>
+                            <?php endif; ?>
                         </td>
                     </tr>
                 <?php endforeach; ?>

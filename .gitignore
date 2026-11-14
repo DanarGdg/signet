@@ -21,5 +21,4 @@ Thumbs.db
 skills-lock.json
 
 opencode.json
-app/Controllers/Staff/SubmissionController.php
-app/Views/staff/submissions/
+
