@@ -37,9 +37,9 @@
         
         <!-- KOLOM KIRI: FORM UTAMA (Figma #524:1478, width: 690px) -->
         <div style="flex: 1 1 640px; max-width: 690px; background: #FFFFFF; border: 1px solid #DDE3EC; border-radius: 4px; padding: 24px; box-shadow: 0px 1px 2px 0px rgba(0, 0, 0, 0.05); display: flex; flex-direction: column; gap: 24px;">
-            <form action="<?= base_url('/dosen/minta-surat') ?>" method="POST" enctype="multipart/form-data" id="form-buat-permintaan" style="display: flex; flex-direction: column; gap: 24px; margin: 0;">
+            <form action="<?= base_url('/dosen/minta-surat/store') ?>" method="POST" enctype="multipart/form-data" id="form-buat-permintaan" style="display: flex; flex-direction: column; gap: 24px; margin: 0;">
                 <?= csrf_field() ?>
-                <input type="hidden" name="directed_to" id="input-directed-to" value="Admin Prodi TI">
+                <input type="hidden" name="directed_to" id="input-directed-to" value="Admin Prodi Teknik Informatika">
 
                 <!-- BAGIAN 1: Surat yang Diminta (Figma #524:1480) -->
                 <div style="display: flex; flex-direction: column; gap: 16px;">
@@ -813,4 +813,232 @@ function escapeHtml(text) {
     div.textContent = text;
     return div.innerHTML;
 }
+
+// Handler Submit Form Pembuatan Permintaan Surat (Ticket 05)
+document.addEventListener('DOMContentLoaded', function() {
+    const form = document.getElementById('form-buat-permintaan');
+    const submitBtn = document.getElementById('btn-kirim-permintaan');
+    const modalOverlay = document.getElementById('modal-konfirmasi-berhasil');
+
+    if (!form || !submitBtn) return;
+
+    form.addEventListener('submit', async function(e) {
+        e.preventDefault();
+
+        // 1. Bersihkan error sebelumnya
+        clearFieldErrors();
+
+        // 2. Client-side validity check
+        if (!form.checkValidity()) {
+            form.reportValidity();
+            return;
+        }
+
+        // 3. Set UI ke status loading
+        submitBtn.disabled = true;
+        submitBtn.style.opacity = '0.75';
+        submitBtn.style.cursor = 'not-allowed';
+        const originalBtnContent = submitBtn.innerHTML;
+        submitBtn.innerHTML = `
+            <span>Mengirim...</span>
+            <svg class="animate-spin" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="12" r="10" stroke-opacity="0.25"></circle>
+                <path d="M12 2a10 10 0 0 1 10 10"></path>
+            </svg>
+        `;
+
+        const formData = new FormData(form);
+
+        try {
+            const response = await fetch(form.action, {
+                method: 'POST',
+                body: formData,
+                headers: {
+                    'X-Requested-With': 'XMLHttpRequest',
+                    'Accept': 'application/json'
+                }
+            });
+
+            const data = await response.json();
+
+            if (response.ok && data.success) {
+                // Tampilkan data berhasil di Modal Figma #527:3179
+                document.getElementById('modal-request-code').textContent = data.request_code || 'PMT-2026-0001';
+                const unitName = data.directed_to || 'Admin Prodi Teknik Informatika';
+                document.getElementById('modal-desc-unit').textContent = `${unitName} akan memproses permintaan Anda. Anda mendapat pemberitahuan saat surat selesai.`;
+                document.getElementById('modal-btn-lihat').href = '<?= base_url('/dosen/minta-surat/') ?>' + (data.request_id || '');
+
+                // Tampilkan overlay modal
+                modalOverlay.style.display = 'flex';
+                document.body.style.overflow = 'hidden';
+
+                // Reset tombol
+                submitBtn.disabled = false;
+                submitBtn.style.opacity = '1';
+                submitBtn.style.cursor = 'pointer';
+                submitBtn.innerHTML = originalBtnContent;
+            } else {
+                // Kembalikan tombol
+                submitBtn.disabled = false;
+                submitBtn.style.opacity = '1';
+                submitBtn.style.cursor = 'pointer';
+                submitBtn.innerHTML = originalBtnContent;
+
+                if (data.errors) {
+                    showFieldErrors(data.errors);
+                } else if (data.message) {
+                    showValidationBanner(data.message);
+                }
+            }
+        } catch (error) {
+            // Jika terjadi kesalahan fetch / jaringan, fallback submit standar
+            form.submit();
+        }
+    });
+
+    function clearFieldErrors() {
+        document.querySelectorAll('.is-invalid-input').forEach(el => {
+            el.classList.remove('is-invalid-input');
+            el.style.borderColor = '#DDE3EC';
+        });
+        document.querySelectorAll('.client-error-feedback').forEach(el => el.remove());
+        const banner = document.getElementById('top-error-banner');
+        if (banner) banner.remove();
+    }
+
+    function showFieldErrors(errors) {
+        let firstInvalid = null;
+
+        for (const [field, message] of Object.entries(errors)) {
+            let input = null;
+            if (field === 'document_type_id') input = document.getElementById('select-jenis-surat');
+            else if (field === 'nama_surat_kustom') input = document.getElementById('input-nama-surat-kustom');
+            else if (field === 'target_recipient') input = document.getElementById('input-target-recipient');
+            else if (field === 'purpose') input = document.getElementById('textarea-purpose');
+            else if (field === 'needed_by') input = document.getElementById('input-needed-by');
+            else if (field === 'activity_date') input = document.getElementById('input-activity-date');
+
+            if (input) {
+                input.classList.add('is-invalid-input');
+                input.style.borderColor = '#DC2626';
+
+                const errorMsg = document.createElement('span');
+                errorMsg.className = 'client-error-feedback';
+                errorMsg.style.cssText = 'color: #DC2626; font-size: 12px; font-family: "DM Sans", sans-serif; margin-top: 4px; display: block;';
+                errorMsg.textContent = message;
+
+                input.parentElement.appendChild(errorMsg);
+
+                if (!firstInvalid) firstInvalid = input;
+            }
+        }
+
+        if (firstInvalid) {
+            firstInvalid.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            firstInvalid.focus();
+        }
+    }
+
+    function showValidationBanner(msg) {
+        let banner = document.getElementById('top-error-banner');
+        if (!banner) {
+            banner = document.createElement('div');
+            banner.id = 'top-error-banner';
+            banner.style.cssText = 'background: #FEF2F2; border: 1px solid #F87171; border-radius: 8px; padding: 12px 16px; color: #991B1B; font-family: "DM Sans", sans-serif; font-size: 14px; margin-bottom: 16px;';
+            form.prepend(banner);
+        }
+        banner.textContent = msg;
+        banner.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+});
 </script>
+
+<!-- 5. MODAL KONFIRMASI BERHASIL (Figma #527:2830, #527:3179, #527:3180) -->
+<div id="modal-konfirmasi-berhasil" 
+     style="display: none; position: fixed; inset: 0; background: rgba(4, 48, 62, 0.55); backdrop-filter: blur(2px); -webkit-backdrop-filter: blur(2px); z-index: 1050; align-items: center; justify-content: center; padding: 16px;">
+    
+    <div id="modal-card" 
+         style="width: 480px; max-width: 100%; background: #FFFFFF; border: 1px solid #DDE3EC; border-radius: 4px; box-shadow: 0px 8px 16px -4px rgba(4, 48, 62, 0.15), 0px 20px 40px -8px rgba(4, 48, 62, 0.35); padding: 24px; display: flex; flex-direction: column; align-items: center; text-align: center; box-sizing: border-box; animation: modalFadeIn 0.25s ease-out; position: relative;">
+        
+        <!-- Ikon Sukses Figma #527:3183 & #527:3185 -->
+        <div style="width: 64px; height: 64px; border-radius: 9999px; background: #DCFCE7; display: flex; align-items: center; justify-content: center; margin-bottom: 16px; flex-shrink: 0;">
+            <svg width="27" height="27" viewBox="0 0 27 27" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <path d="M11.6099 19.7098L21.1272 10.1924L19.2373 8.3024L11.6099 15.9298L7.76241 12.0824L5.87243 13.9723L11.6099 19.7098V19.7098M13.4998 26.9997C11.6324 26.9997 9.87738 26.6453 8.2349 25.9366C6.59242 25.2278 5.16369 24.266 3.9487 23.051C2.73372 21.836 1.77185 20.4073 1.06311 18.7648C0.354371 17.1223 0 15.3673 0 13.4998C0 11.6324 0.354371 9.87738 1.06311 8.2349C1.77185 6.59242 2.73372 5.16369 3.9487 3.9487C5.16369 2.73372 6.59242 1.77185 8.2349 1.06311C9.87738 0.354371 11.6324 0 13.4998 0C15.3673 0 17.1223 0.354371 18.7648 1.06311C20.4073 1.77185 21.836 2.73372 23.051 3.9487C24.266 5.16369 25.2278 6.59242 25.9366 8.2349C26.6453 9.87738 26.9997 11.6324 26.9997 13.4998C26.9997 15.3673 26.6453 17.1223 25.9366 18.7648C25.2278 20.4073 24.266 21.836 23.051 23.051C21.836 24.266 20.4073 25.2278 18.7648 25.9366C17.1223 26.6453 15.3673 26.9997 13.4998 26.9997V26.9997M13.4998 24.2997C16.5148 24.2997 19.0685 23.2535 21.161 21.161C23.2535 19.0685 24.2997 16.5148 24.2997 13.4998C24.2997 10.4849 23.2535 7.93115 21.161 5.83868C19.0685 3.7462 16.5148 2.69997 13.4998 2.69997C10.4849 2.69997 7.93115 3.7462 5.83868 5.83868C3.7462 7.93115 2.69997 10.4849 2.69997 13.4998C2.69997 16.5148 3.7462 19.0685 5.83868 21.161C7.93115 23.2535 10.4849 24.2997 13.4998 24.2997V24.2997M13.4998 13.4998V13.4998V13.4998V13.4998V13.4998V13.4998V13.4998V13.4998V13.4998V13.4998" fill="#15803D"/>
+            </svg>
+        </div>
+
+        <!-- Judul Modal Figma #527:3189 -->
+        <h3 style="font-family: 'DM Sans', sans-serif; font-size: 24px; font-weight: 600; color: #064559; margin: 0 0 8px 0; line-height: 1.2;">
+            Permintaan Terkirim
+        </h3>
+
+        <!-- Kode Permintaan Figma #527:3190 & #527:3191 -->
+        <div style="display: inline-flex; align-items: center; justify-content: center; padding: 4px 12px; background: #F1F5F9; border: 1px solid #DDE3EC; border-radius: 4px; margin-bottom: 16px;">
+            <span id="modal-request-code" style="font-family: 'IBM Plex Mono', monospace; font-size: 14px; font-weight: 500; line-height: 19.5px; color: #064559;">
+                PMT-2026-0036
+            </span>
+        </div>
+
+        <!-- Penjelasan Tujuan Unit & Status Figma #527:3193 -->
+        <p id="modal-desc-unit" style="font-family: 'DM Sans', sans-serif; font-size: 14px; font-weight: 400; color: #64748B; margin: 0 0 24px 0; text-align: center; line-height: 1.5; max-width: 380px;">
+            Admin Prodi Teknik Informatika akan memproses permintaan Anda. Anda mendapat pemberitahuan saat surat selesai.
+        </p>
+
+        <!-- Container Tombol Aksi Figma #527:3194 -->
+        <div style="width: 100%; display: flex; flex-direction: column; align-items: stretch; gap: 12px;">
+            <!-- Tombol Primer: Lihat Permintaan Figma #527:3196 -->
+            <a id="modal-btn-lihat" href="<?= base_url('/dosen/minta-surat') ?>" 
+               style="display: flex; align-items: center; justify-content: center; height: 44px; padding: 12px 16px; background-color: #0C7D9E; border-radius: 8px; color: #FFFFFF; font-family: 'DM Sans', sans-serif; font-size: 16px; font-weight: 500; text-decoration: none; box-shadow: 0px 1px 2px 0px rgba(0, 0, 0, 0.05); transition: background-color 0.2s ease; box-sizing: border-box;">
+                Lihat Permintaan
+            </a>
+
+            <!-- Tombol Sekunder / Link: Buat Permintaan Lain Figma #527:3200 -->
+            <a href="<?= base_url('/dosen/minta-surat/create') ?>" 
+               style="display: inline-block; font-family: 'DM Sans', sans-serif; font-size: 16px; font-weight: 400; line-height: 20px; color: #0C7D9E; text-decoration: none; text-align: center; cursor: pointer; transition: color 0.2s ease;">
+                Buat Permintaan Lain
+            </a>
+        </div>
+
+    </div>
+</div>
+
+<style>
+@keyframes modalFadeIn {
+    from {
+        opacity: 0;
+        transform: scale(0.95);
+    }
+    to {
+        opacity: 1;
+        transform: scale(1);
+    }
+}
+.animate-spin {
+    animation: spin 1s linear infinite;
+}
+@keyframes spin {
+    from { transform: rotate(0deg); }
+    to { transform: rotate(360deg); }
+}
+</style>
+
+<?php
+$sessionModal = \App\Helpers\Session::get('success_modal');
+if ($sessionModal):
+    \App\Helpers\Session::remove('success_modal');
+?>
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const code = '<?= htmlspecialchars($sessionModal['request_code'] ?? 'PMT-2026-0001') ?>';
+    const unit = '<?= htmlspecialchars($sessionModal['directed_to'] ?? 'Admin Prodi Teknik Informatika') ?>';
+    const reqId = '<?= htmlspecialchars((string)($sessionModal['id'] ?? '')) ?>';
+    
+    document.getElementById('modal-request-code').textContent = code;
+    document.getElementById('modal-desc-unit').textContent = unit + ' akan memproses permintaan Anda. Anda mendapat pemberitahuan saat surat selesai.';
+    document.getElementById('modal-btn-lihat').href = '<?= base_url('/dosen/minta-surat/') ?>' + reqId;
+    document.getElementById('modal-konfirmasi-berhasil').style.display = 'flex';
+    document.body.style.overflow = 'hidden';
+});
+</script>
+<?php endif; ?>
+

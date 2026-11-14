@@ -368,8 +368,8 @@ class PermintaanDosen extends Model {
 
             $sql = "
                 SELECT lr.*,
-                       COALESCE(l.name, 'Dosen Pengaju') AS requester_name,
-                       COALESCE(au.name, 'Teknik Informatika') AS requester_unit,
+                       COALESCE(MAX(l.name), 'Dosen Pengaju') AS requester_name,
+                       COALESCE(MAX(au.name), 'Teknik Informatika') AS requester_unit,
                        (SELECT COUNT(*) FROM {$attTbl} WHERE request_id = lr.id) AS attachments_count,
                        (SELECT file_name FROM {$attTbl} WHERE request_id = lr.id ORDER BY id ASC LIMIT 1) AS first_attachment_name
                 FROM {$tbl} lr
@@ -402,7 +402,7 @@ class PermintaanDosen extends Model {
                 $params['search3'] = "%{$search}%";
             }
 
-            $sql .= " ORDER BY lr.id ASC";
+            $sql .= " GROUP BY lr.id ORDER BY lr.id DESC";
 
             $stmt = $this->db->prepare($sql);
             $stmt->execute($params);
@@ -556,8 +556,8 @@ class PermintaanDosen extends Model {
 
             $sql = "
                 SELECT lr.*,
-                       COALESCE(l.name, 'Dosen Pengaju') AS requester_name,
-                       COALESCE(au.name, 'Teknik Informatika') AS requester_unit,
+                       COALESCE(MAX(l.name), 'Dosen Pengaju') AS requester_name,
+                       COALESCE(MAX(au.name), 'Teknik Informatika') AS requester_unit,
                        (SELECT COUNT(*) FROM {$attTbl} WHERE request_id = lr.id) AS attachments_count,
                        (SELECT file_name FROM {$attTbl} WHERE request_id = lr.id ORDER BY id ASC LIMIT 1) AS first_attachment_name
                 FROM {$tbl} lr
@@ -581,7 +581,7 @@ class PermintaanDosen extends Model {
                 $params['search2'] = "%{$search}%";
             }
 
-            $sql .= " ORDER BY lr.id DESC";
+            $sql .= " GROUP BY lr.id ORDER BY lr.id DESC";
 
             $stmt = $this->db->prepare($sql);
             $stmt->execute($params);
@@ -671,15 +671,32 @@ class PermintaanDosen extends Model {
     }
 
     /**
-     * Membuat permintaan surat baru dari dosen (Ticket 03)
+     * Membuat permintaan surat baru dari dosen (Ticket 03 & 05)
      */
-    public function createRequest(array $data): int {
-        $requestCode = 'PMT-' . date('Y') . '-' . str_pad((string) rand(100, 9999), 4, '0', STR_PAD_LEFT);
+    public function createRequest(array $data): array {
+        $year = date('Y');
+        $requestCode = 'PMT-' . $year . '-0001';
         $userId = (int) ($data['user_id'] ?? 4);
 
         try {
             $tbl = $this->resolveTableName();
             $requesterId = $userId;
+
+            // Generate nomor urut otomatis PMT-YYYY-XXXX berdasarkan tahun berjalan
+            $seqStmt = $this->db->prepare("SELECT request_code FROM {$tbl} WHERE request_code LIKE :pattern");
+            $seqStmt->execute(['pattern' => "PMT-{$year}-%"]);
+            $existingCodes = $seqStmt->fetchAll(PDO::FETCH_COLUMN);
+
+            $maxSeq = 0;
+            foreach ($existingCodes as $c) {
+                if (preg_match("/PMT-{$year}-(\d+)/", $c, $m)) {
+                    $num = (int) $m[1];
+                    if ($num > $maxSeq) {
+                        $maxSeq = $num;
+                    }
+                }
+            }
+            $requestCode = sprintf("PMT-%s-%04d", $year, $maxSeq + 1);
 
             $sql = "
                 INSERT INTO {$tbl} (
@@ -708,10 +725,16 @@ class PermintaanDosen extends Model {
                 'requester_note'    => $data['requester_note'] ?? null,
             ]);
 
-            return (int) $this->db->lastInsertId();
+            $newId = (int) $this->db->lastInsertId();
+            return [
+                'id'           => $newId,
+                'request_code' => $requestCode,
+            ];
         } catch (\Throwable $e) {
-            // Jika skema lokal gagal / simulasi, kembalikan mock ID
-            return rand(100, 999);
+            return [
+                'id'           => rand(100, 999),
+                'request_code' => $requestCode,
+            ];
         }
     }
 

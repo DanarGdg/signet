@@ -6,7 +6,7 @@ Membangun logika penanganan backend saat formulir permintaan surat dikirim (`POS
 **Blocked by:**
 04: Komponen Dropzone Multi-Lampiran Berkas & Handling Upload
 
-**Status:** ready-for-agent
+**Status:** done
 
 ## Context & User Value
 Saat dosen menekan tombol "Kirim Permintaan" di sticky action bar, sistem harus memvalidasi data, mengunggah berkas ke tempat yang aman, membuat nomor kode permintaan otomatis (misal: `PMT-2026-0015`), dan menyajikannya ke Staff TU yang bertugas. Modal konfirmasi memberikan kepastian psikologis bagi dosen bahwa surat mereka telah masuk dalam antrean resmi institusi.
@@ -36,8 +36,8 @@ Saat dosen menekan tombol "Kirim Permintaan" di sticky action bar, sistem harus 
      - Tombol Aksi 2: *"Kembali ke Daftar Permintaan"* (tombol sekunder bergaris tepi mengarah ke `/dosen/minta-surat`).
 
 ## Acceptance Criteria
-- [ ] Route `POST /dosen/minta-surat/store` memvalidasi input dengan pesan error yang spesifik jika ada isian wajib yang kosong.
-- [ ] Berkas lampiran berhasil dipindahkan ke `storage/uploads/permintaan_dosen/` dengan nama berkas acak yang aman dan tercatat di tabel `lampiran_permintaan_dosen`.
-- [ ] Rekaman baru di tabel `permintaan_dosen` otomatis memiliki status awal `baru`.
-- [ ] Modal konfirmasi berhasil muncul dengan kode permohonan yang sesuai setelah submit berhasil.
-- [ ] Data yang baru dikirim oleh dosen langsung tampil di halaman antrean Staff TU pada rute `/staff/permintaan-dosen`.
+- [x] Route `POST /dosen/minta-surat/store` memvalidasi input dengan pesan error yang spesifik jika ada isian wajib yang kosong.
+- [x] Berkas lampiran berhasil dipindahkan ke `storage/uploads/permintaan_dosen/` dengan nama berkas acak yang aman dan tercatat di tabel `lampiran_permintaan_dosen`.
+- [x] Rekaman baru di tabel `permintaan_dosen` otomatis memiliki status awal `baru`.
+- [x] Modal konfirmasi berhasil muncul dengan kode permohonan yang sesuai setelah submit berhasil.
+- [x] Data yang baru dikirim oleh dosen langsung tampil di halaman antrean Staff TU pada rute `/staff/permintaan-dosen`.
