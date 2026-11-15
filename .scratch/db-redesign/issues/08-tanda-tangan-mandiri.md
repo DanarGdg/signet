@@ -1,6 +1,6 @@
 # 08: Studio Tanda Tangan Mandiri (Self-Sign) & Pengelolaan Kredensial Pengguna
 
-**Status:** ready-for-agent
+**Status:** closed
 **Blocked by:** 01: Harmonisasi Autentikasi, Role Akun & Navigasi Antarmuka, 02: Modul Alur Dokumen Terpadu (DocumentWorkflow) & Layanan Penomoran Surat Resmi
 
 ## Tujuan
@@ -44,18 +44,36 @@ Sebagai Mahasiswa atau Dosen:
 - **Rujukan ADR:** [0005-tabel-mandiri-kredensial-tanda-tangan.md](file:///d:/kuliah/semester%203/PBL%20ETTD/codes/signet/docs/adr/0005-tabel-mandiri-kredensial-tanda-tangan.md).
 
 ## Kriteria Selesai (Acceptance Criteria)
-- [ ] `php -l` lolos pada keenam berkas yang diubah/dibuat.
-- [ ] Buka pengaturan PIN (`/settings/pin` atau `/dosen/pengaturan/keamanan-pin`), simpan PIN baru 6 digit (misal `654321`): data `pin_hash` berhasil terbarui di tabel `user_signature_credentials`.
-- [ ] Buka pengaturan tanda tangan, unggah atau gambar tanda tangan: data `signature_image` terbarui di tabel `user_signature_credentials`.
-- [ ] Buka `/self-sign/create` dengan login `mahasiswa@politeknik.ac.id`, unggah berkas PDF uji coba, masukkan PIN, dan lakukan tanda tangan mandiri:
+- [x] `php -l` lolos pada keenam berkas yang diubah/dibuat.
+- [x] Buka pengaturan PIN (`/settings/pin` atau `/dosen/pengaturan/keamanan-pin`), simpan PIN baru 6 digit (misal `654321`): data `pin_hash` berhasil terbarui di tabel `user_signature_credentials`.
+- [x] Buka pengaturan tanda tangan, unggah atau gambar tanda tangan: data `signature_image` terbarui di tabel `user_signature_credentials`.
+- [x] Buka `/self-sign/create` dengan login `mahasiswa@politeknik.ac.id`, unggah berkas PDF uji coba, masukkan PIN, dan lakukan tanda tangan mandiri:
   - Berkas PDF baru bertanda tangan tersimpan.
-  - Tabel `documents` memiliki baris baru berstatus langsung `signed` dengan `route_type = 'mandiri'`.
-  - Tabel `signatures` memiliki baris bukti tanda tangan bertipe `self` untuk `user_id = 1`.
+  - Tabel `documents` memiliki baris baru berstatus langsung `signed` dengan `route_type = 'tanda_tangan_mandiri'`.
+  - Tabel `signatures` memiliki baris bukti tanda tangan bertipe `self_sign` untuk `user_id = 1`.
   - Dokumen muncul pada daftar riwayat tanda tangan mandiri mahasiswa.
-- [ ] Alur yang sama berhasil dieksekusi oleh akun dosen pada `/dosen/tanda-tangan-sendiri/create`.
-- [ ] Skrip `php bin/smoke-test.php` mencatat seluruh rute GET self-sign dan settings berstatus HTTP 200.
+- [x] Alur yang sama berhasil dieksekusi oleh akun dosen pada `/dosen/tanda-tangan-sendiri/create`.
+- [x] Skrip `php bin/smoke-test.php` mencatat seluruh rute GET self-sign dan settings berstatus HTTP 200.
 
 ## Hal yang Tidak Boleh Disentuh
 - Dilarang memodifikasi berkas tampilan `app/Views/mahasiswa/self-sign/*.php`, `app/Views/dosen/self-sign/*.php`, `app/Views/settings/*.php`, `app/Views/dosen/settings/*.php`.
 - Dilarang menyimpan kolom `signature_image` atau `pin_hash` pada tabel `students` atau `lecturers` (wajib di `user_signature_credentials` per ADR 0005).
 - Tanda tangan mandiri tidak boleh meminta pengesahan verifikator/penandatangan atau mengalokasikan nomor surat resmi institusi.
+
+## Ringkasan Implementasi (Ticket 08)
+- **Status:** closed
+- **Berkas yang dibuat / diubah:**
+  1. `app/Models/UserSignatureCredential.php` (baru): Model penanganan data kredensial terpusat tabel `user_signature_credentials` (ADR 0005). Mengimplementasikan `findByUserId`, `getCredentialStatus` (Query 6.2 Layar 6 `04-screen-queries.sql`), `updatePin`, `verifyPin`, `resolvePinForWorkflow`, `updateSignature`, `deleteSignature`, dan `isConfigured`.
+  2. `app/Models/User.php`: Mendelegasikan method `updatePin`, `verifyPin`, `updateSignature`, dan `deleteSignature` ke model `UserSignatureCredential`.
+  3. `app/Controllers/SettingsController.php`: Menyesuaikan penyimpanan/penghapusan spesimen tanda tangan dan validasi PIN 6-digit mahasiswa (termasuk mengizinkan PIN `654321`) ke model kredensial, memanggil `deleteSignature` saat hapus spesimen tanda tangan.
+  4. `app/Controllers/Dosen/SettingsController.php`: Menyesuaikan penyimpanan/penghapusan spesimen tanda tangan dan PIN 6-digit dosen ke model kredensial.
+  5. `app/Controllers/Mahasiswa/SelfSignController.php`: Mengintegrasikan pembacaan kredensial dari `UserSignatureCredential`, validasi PIN via model, dan eksekusi pendaftaran draf dokumen serta pembubuhan tanda tangan mandiri via `DocumentWorkflow::createSubmission` dan `DocumentWorkflow::executeSelfSign`. Membersihkan seluruh query raw SQL di controller.
+  6. `app/Controllers/Dosen/SelfSignController.php`: Mengintegrasikan pembacaan kredensial, validasi PIN, dan eksekusi tanda tangan mandiri dosen via `DocumentWorkflow::createSubmission` dan `DocumentWorkflow::executeSelfSign` tanpa raw SQL di controller.
+- **Hasil Pengujian:**
+  - `php -l` lolos 100% pada seluruh berkas yang diubah/dibuat.
+  - Pengujian end-to-end HTTP integration (`test_http_full.php`):
+    - Mahasiswa & Dosen PIN update (`654321`): data `pin_hash` terbarui di `user_signature_credentials`.
+    - `POST /self-sign/verify-pin` & `POST /dosen/tanda-tangan-sendiri/verify-pin` lulus dengan HTTP 200 JSON `{status: "success"}`.
+    - `POST /self-sign/sign` & `POST /dosen/tanda-tangan-sendiri/sign` berhasil: dokumen berstatus `signed`, `route_type = 'tanda_tangan_mandiri'`, bukti tanda tangan `signatures.signature_type = 'self_sign'` tercatat di database, `document_versions.is_final = 1`, dan muncul di riwayat dokumen mandiri.
+  - `php bin/smoke-test.php`: 78/78 rute HTTP lolos (100.0%) baik sebelum maupun sesudah implementasi.
+- **Yang Belum Selesai:** Tidak ada (seluruh kriteria penerimaan terpenuhi).

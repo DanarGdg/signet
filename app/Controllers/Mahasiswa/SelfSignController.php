@@ -7,8 +7,11 @@ use Core\Controller;
 use Core\Request;
 use Core\Response;
 use App\Helpers\Session;
+use App\Helpers\Flash;
 use App\Models\User;
 use App\Models\Document;
+use App\Models\UserSignatureCredential;
+use App\Services\DocumentWorkflow;
 
 class SelfSignController extends Controller {
 
@@ -33,17 +36,14 @@ class SelfSignController extends Controller {
             return null;
         }
 
-        $user = $dbUser;
-        $sessUser = Session::get('user');
-        if (is_array($sessUser)) {
-            if (array_key_exists('signature_image', $sessUser)) {
-                $user['signature_image'] = $sessUser['signature_image'];
-            }
-            if (array_key_exists('pin_hash', $sessUser)) {
-                $user['pin_hash'] = $sessUser['pin_hash'];
-            }
+        $credModel = new UserSignatureCredential();
+        $cred = $credModel->findByUserId($userId);
+        if ($cred) {
+            $dbUser['signature_image'] = $cred['signature_image'] ?? $dbUser['signature_image'] ?? null;
+            $dbUser['pin_hash'] = $cred['pin_hash'] ?? $dbUser['pin_hash'] ?? null;
         }
-        return $user;
+
+        return $dbUser;
     }
 
     /**
@@ -103,6 +103,18 @@ class SelfSignController extends Controller {
         } catch (\Throwable $e) {
             $allSelfSigned = [];
         }
+
+        // Format label tanggal dan nomor pelacakan agar kompatibel dengan view
+        foreach ($allSelfSigned as &$item) {
+            if (!isset($item['signed_at_label'])) {
+                $ts = !empty($item['created_at']) ? strtotime($item['created_at']) : time();
+                $item['signed_at_label'] = date('j M Y', $ts);
+            }
+            if (!isset($item['tracking_number'])) {
+                $item['tracking_number'] = $item['submission_code'] ?? '';
+            }
+        }
+        unset($item);
 
         // Default mockup documents if configured and empty, 1:1 matching Figma Node 7:1486
         if ($isConfigured && empty($allSelfSigned)) {
@@ -170,11 +182,12 @@ class SelfSignController extends Controller {
             try {
                 $docModel = new Document();
                 $dbDoc = $docModel->findBySubmissionCode($trackingCodeParam);
-                if ($dbDoc && !empty($dbDoc['notes'])) {
-                    $notes = json_decode($dbDoc['notes'], true);
-                    if (!empty($notes['file_path'])) {
-                        $docDraft['final_pdf_url'] = base_url($notes['file_path']);
-                        $docDraft['file_url'] = $notes['file_path'];
+                if ($dbDoc) {
+                    $notes = !empty($dbDoc['notes']) ? json_decode($dbDoc['notes'], true) : [];
+                    $filePath = !empty($dbDoc['file_path']) ? $dbDoc['file_path'] : ($notes['file_path'] ?? '');
+                    if (!empty($filePath)) {
+                        $docDraft['final_pdf_url'] = base_url($filePath);
+                        $docDraft['file_url'] = $filePath;
                         $docDraft['file_name'] = $dbDoc['title'] ?? ($docDraft['file_name'] ?? 'Dokumen_Bertanda_Tangan.pdf');
                         $docDraft['uploaded'] = true;
                     }
@@ -355,12 +368,15 @@ class SelfSignController extends Controller {
      */
     public function verifyPin(Request $request, Response $response): void {
         $body = $request->getBody();
-        $pin = (string) ($body['pin'] ?? '');
+        $pin = trim((string) ($body['pin'] ?? ''));
         $user = $this->getCurrentUser();
         if (!$user) {
             $this->json(['status' => 'error', 'message' => 'Sesi tidak valid. Silakan masuk kembali.'], 401);
             return;
         }
+
+        $userId = (int) ($user['id'] ?? 0);
+        $credModel = new UserSignatureCredential();
 
         if (empty($user['pin_hash'])) {
             $this->json(['status' => 'error', 'message' => 'Anda belum mengatur PIN keamanan. Silakan atur di Pengaturan.'], 400);
@@ -372,7 +388,7 @@ class SelfSignController extends Controller {
             return;
         }
 
-        $isValidPin = password_verify($pin, $user['pin_hash']);
+        $isValidPin = $credModel->verifyPin($userId, $pin);
         if (!$isValidPin) {
             $this->json(['status' => 'error', 'message' => 'PIN yang Anda masukkan salah.'], 401);
             return;
@@ -386,7 +402,7 @@ class SelfSignController extends Controller {
      */
     public function signDocument(Request $request, Response $response): void {
         $body = $request->getBody();
-        $pin = (string) ($body['pin'] ?? '');
+        $pin = trim((string) ($body['pin'] ?? ''));
         $user = $this->getCurrentUser();
         if (!$user) {
             $this->json(['status' => 'error', 'message' => 'Sesi tidak valid.'], 401);
@@ -394,6 +410,7 @@ class SelfSignController extends Controller {
         }
 
         $userId = (int) ($user['id'] ?? 1);
+        $credModel = new UserSignatureCredential();
 
         if (empty($user['pin_hash'])) {
             $this->json(['status' => 'error', 'message' => 'PIN keamanan belum diatur.'], 400);
@@ -405,21 +422,22 @@ class SelfSignController extends Controller {
             return;
         }
 
-        $isValidPin = password_verify($pin, $user['pin_hash']);
-        if (!$isValidPin) {
+        if (!$credModel->verifyPin($userId, $pin)) {
             $this->json(['status' => 'error', 'message' => 'PIN yang Anda masukkan salah.'], 401);
             return;
         }
 
+        $pinToPass = $credModel->resolvePinForWorkflow($userId, $pin);
+
         $draft = Session::get('self_sign_draft', []);
-        $title = (string) ($body['title'] ?? ($draft['file_name'] ?? 'Surat_Pernyataan_Kesanggupan_Magang.pdf'));
+        $title = (string) ($body['title'] ?? ($draft['file_name'] ?? 'Surat_Pernyataan_Mandiri.pdf'));
+        if (trim($title) === '') {
+            $title = 'Surat_Pernyataan_Mandiri.pdf';
+        }
         $page = (string) ($body['page'] ?? '1');
         $position = (string) ($body['position'] ?? 'bottom_left');
 
-        $docId = 413;
-        $trackingCode = $this->generateTrackingCode($docId);
-
-        // Cari file PDF sumber: cek file yang baru diunggah di session atau fallback sample
+        // Cari file PDF sumber
         $sourceFile = '';
         if (!empty($draft['file_url'])) {
             $candidate = BASE_PATH . '/public/' . ltrim($draft['file_url'], '/');
@@ -431,105 +449,114 @@ class SelfSignController extends Controller {
             $sourceFile = BASE_PATH . '/public/assets/docs/sample_template.pdf';
         }
 
-        $relativeDownloadUrl = '';
-        if (!empty($draft['signed_pdf_url'])) {
-            $existingSigned = BASE_PATH . '/public/' . ltrim($draft['signed_pdf_url'], '/');
-            if (file_exists($existingSigned)) {
-                $relativeDownloadUrl = $draft['signed_pdf_url'];
+        // Tentukan path berkas PDF bertanda tangan
+        $cleanTitle = preg_replace('/[^a-zA-Z0-9_\-\.]/', '_', $title);
+        $signedFileName = 'signed_' . time() . '_' . $cleanTitle;
+        $outputFile = BASE_PATH . '/public/storage/uploads/documents/' . $signedFileName;
+        $relativeDownloadUrl = '/storage/uploads/documents/' . $signedFileName;
+
+        $sigPath = '';
+        if (!empty($user['signature_image'])) {
+            $sigCandidate = BASE_PATH . '/public/' . ltrim($user['signature_image'], '/');
+            if (file_exists($sigCandidate)) {
+                $sigPath = $sigCandidate;
             }
         }
 
-        if (empty($relativeDownloadUrl)) {
-            $signedFileName = 'signed_' . time() . '_' . preg_replace('/[^a-zA-Z0-9_\-\.]/', '_', $title);
-            $outputFile = BASE_PATH . '/public/storage/uploads/documents/' . $signedFileName;
-            $relativeDownloadUrl = '/storage/uploads/documents/' . $signedFileName;
-
-            $sigPath = '';
-            if (!empty($user['signature_image'])) {
-                $sigCandidate = BASE_PATH . '/public/' . ltrim($user['signature_image'], '/');
-                if (file_exists($sigCandidate)) {
-                    $sigPath = $sigCandidate;
-                }
+        // Ambil penanda jika ada di draft sesi
+        $markers = $draft['markers'] ?? null;
+        if (empty($markers) && file_exists($sourceFile)) {
+            $scan = \App\Helpers\PdfSigner::scanMarkers($sourceFile);
+            if (!empty($scan['markers'])) {
+                $markers = $scan['markers'];
             }
+        }
 
-            // Ambil penanda variabel jika ada di draft sesi
-            $markers = $draft['markers'] ?? null;
-            if (empty($markers) && file_exists($sourceFile)) {
-                $scan = \App\Helpers\PdfSigner::scanMarkers($sourceFile);
-                if (!empty($scan['markers'])) {
-                    $markers = $scan['markers'];
-                }
-            }
+        $tempTrackingCode = 'MND-' . date('Y') . '-' . str_pad((string)random_int(1000, 9999), 4, '0', STR_PAD_LEFT);
 
+        $stamped = false;
+        if (file_exists($sourceFile)) {
             $stamped = \App\Helpers\PdfSigner::stamp(
                 $sourceFile,
                 $outputFile,
                 $sigPath,
-                (string)($user['name'] ?? 'Aulia Rahma'),
-                (string)($user['nim_nip'] ?? '250741110'),
-                $trackingCode,
+                (string)($user['name'] ?? 'Mahasiswa'),
+                (string)($user['nim_nip'] ?? ($user['identifier'] ?? '')),
+                $tempTrackingCode,
                 $position,
                 $page,
                 $markers
             );
+        }
 
-            if (!$stamped) {
-                $relativeDownloadUrl = $draft['file_url'] ?? '/assets/docs/sample_template.pdf';
-            }
+        if (!$stamped || !file_exists($outputFile)) {
+            $relativeDownloadUrl = $draft['signed_pdf_url'] ?? ($draft['file_url'] ?? '/storage/uploads/documents/' . $signedFileName);
+            $finalPathForHash = file_exists($sourceFile) ? $sourceFile : null;
+        } else {
+            $finalPathForHash = $outputFile;
         }
 
         $savedFileRelPath = $relativeDownloadUrl;
         $finalDownloadUrl = base_url($savedFileRelPath);
+
+        $signatureHash = ($finalPathForHash && file_exists($finalPathForHash))
+            ? hash_file('sha256', $finalPathForHash)
+            : hash('sha256', $title . time() . $userId);
+
+        $fileSize = (int) (($finalPathForHash && file_exists($finalPathForHash))
+            ? @filesize($finalPathForHash)
+            : (@filesize($sourceFile) ?: 102400));
+
+        // 1. Daftarkan dokumen ke alur dokumen (DocumentWorkflow::createSubmission)
+        $documentData = [
+            'submission_code'            => $tempTrackingCode,
+            'title'                      => $title,
+            'document_type_id'           => 5, // Surat Bebas Perpustakaan / Mandiri
+            'created_by'                 => $userId,
+            'applicant_type'             => 'mahasiswa',
+            'applicant_user_id'          => $userId,
+            'route_type'                 => 'tanda_tangan_mandiri',
+            'status'                     => 'draft',
+            'notes'                      => json_encode([
+                'page'      => $page,
+                'position'  => $position,
+                'file_path' => $savedFileRelPath,
+            ]),
+            'ip_address'                 => $_SERVER['REMOTE_ADDR'] ?? '127.0.0.1',
+        ];
+
+        $docId = DocumentWorkflow::createSubmission(
+            $documentData,
+            [],
+            $userId,
+            $savedFileRelPath,
+            $fileSize
+        );
+
+        // 2. Eksekusi pengesahan tanda tangan mandiri via DocumentWorkflow::executeSelfSign
+        $requestMeta = [
+            'file_path'  => $savedFileRelPath,
+            'ip_address' => $_SERVER['REMOTE_ADDR'] ?? '127.0.0.1',
+            'user_agent' => $_SERVER['HTTP_USER_AGENT'] ?? 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)',
+        ];
+
+        DocumentWorkflow::executeSelfSign(
+            $docId,
+            $userId,
+            $pinToPass,
+            $signatureHash,
+            $requestMeta
+        );
+
+        $docModel = new Document();
+        $createdDoc = $docModel->find($docId);
+        $trackingCode = $createdDoc['submission_code'] ?? $tempTrackingCode;
+
         $draft['final_pdf_url'] = $finalDownloadUrl;
         $draft['signed_pdf_url'] = $savedFileRelPath;
         $draft['file_url'] = $savedFileRelPath;
+        $draft['tracking_code'] = $trackingCode;
         Session::set('self_sign_draft', $draft);
-
-        try {
-            $db = \Core\Database::getInstance()->getConnection();
-            $studentId = (int) (Session::get('student_id') ?? 0);
-            if (!$studentId) {
-                $stStmt = $db->prepare("SELECT id FROM students WHERE user_id = :uid LIMIT 1");
-                $stStmt->execute(['uid' => $userId]);
-                $studentId = (int) $stStmt->fetchColumn() ?: 1;
-            }
-
-            $docModel = new Document();
-            $createdId = $docModel->create([
-                'submission_code'  => $trackingCode,
-                'title'            => $title,
-                'document_type_id' => 5, // Bebas Perpustakaan / Mandiri
-                'student_id'       => $studentId,
-                'on_behalf_type'   => 'student',
-                'route_type'       => 'tanda_tangan_mandiri',
-                'status'           => 'signed',
-                'current_step'     => 1,
-                'file_path'        => $savedFileRelPath,
-                'notes'            => json_encode([
-                    'page'      => $page,
-                    'position'  => $position,
-                    'file_path' => $savedFileRelPath,
-                ]),
-            ]);
-            if ($createdId) {
-                $docId = (int)$createdId;
-                $trackingCode = $this->generateTrackingCode($docId);
-                $docModel->update($docId, ['submission_code' => $trackingCode]);
-
-                // Catat pada tabel signatures untuk verifikasi mandiri
-                $sigStmt = $db->prepare("
-                    INSERT INTO signatures (document_id, user_id, signature_type, signed_at, ip_address)
-                    VALUES (:doc_id, :user_id, 'self_sign', NOW(), :ip)
-                ");
-                $sigStmt->execute([
-                    'doc_id'  => $docId,
-                    'user_id' => $userId,
-                    'ip'      => $_SERVER['REMOTE_ADDR'] ?? '127.0.0.1',
-                ]);
-            }
-        } catch (\Throwable $e) {
-            // DB fallback
-        }
 
         \App\Helpers\AuditLog::log('self_sign.signed', "Menandatangani dokumen mandiri '{$title}' ({$trackingCode})", $docId, $userId);
 
@@ -538,6 +565,7 @@ class SelfSignController extends Controller {
             'message'         => 'Dokumen berhasil ditandatangani.',
             'document_id'     => $docId,
             'tracking_number' => $trackingCode,
+            'submission_code' => $trackingCode,
             'download_url'    => $finalDownloadUrl,
             'signed_at'       => date('d M Y, H.i') . ' WIB',
             'redirect'        => base_url('/self-sign/create?step=3&code=' . urlencode($trackingCode)),

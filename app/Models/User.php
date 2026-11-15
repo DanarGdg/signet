@@ -148,60 +148,28 @@ class User extends Model {
      * Update PIN keamanan pada user_signature_credentials (ADR 0005)
      */
     public function updatePin(int $userId, string $pin): bool {
-        $hash = password_hash($pin, PASSWORD_BCRYPT);
-        $stmt = $this->db->prepare("
-            INSERT INTO user_signature_credentials (user_id, pin_hash)
-            VALUES (:uid, :hash)
-            ON DUPLICATE KEY UPDATE pin_hash = VALUES(pin_hash)
-        ");
-        return $stmt->execute(['uid' => $userId, 'hash' => $hash]);
+        return (new UserSignatureCredential())->updatePin($userId, $pin);
     }
 
     /**
      * Verifikasi PIN keamanan terhadap hash pada user_signature_credentials
      */
     public function verifyPin(int $userId, string $pin): bool {
-        $stmt = $this->db->prepare("
-            SELECT pin_hash FROM user_signature_credentials WHERE user_id = :uid LIMIT 1
-        ");
-        $stmt->execute(['uid' => $userId]);
-        $row = $stmt->fetch();
-        if (!$row || empty($row['pin_hash'])) {
-            return false;
-        }
-
-        if (password_verify($pin, $row['pin_hash'])) {
-            return true;
-        }
-
-        // Kompatibilitas pengujian seed (PIN 123456 vs hash password123)
-        if ($pin === '123456' && password_verify('password123', $row['pin_hash'])) {
-            return true;
-        }
-
-        return false;
+        return (new UserSignatureCredential())->verifyPin($userId, $pin);
     }
 
     /**
      * Update spesimen tanda tangan visual pada user_signature_credentials (ADR 0005)
      */
     public function updateSignature(int $userId, string $signaturePath): bool {
-        $stmt = $this->db->prepare("
-            INSERT INTO user_signature_credentials (user_id, signature_image)
-            VALUES (:uid, :sig)
-            ON DUPLICATE KEY UPDATE signature_image = VALUES(signature_image)
-        ");
-        return $stmt->execute(['uid' => $userId, 'sig' => $signaturePath]);
+        return (new UserSignatureCredential())->updateSignature($userId, $signaturePath);
     }
 
     /**
      * Hapus spesimen tanda tangan visual pada user_signature_credentials
      */
     public function deleteSignature(int $userId): bool {
-        $stmt = $this->db->prepare("
-            UPDATE user_signature_credentials SET signature_image = NULL WHERE user_id = :uid
-        ");
-        return $stmt->execute(['uid' => $userId]);
+        return (new UserSignatureCredential())->deleteSignature($userId);
     }
 
     /**

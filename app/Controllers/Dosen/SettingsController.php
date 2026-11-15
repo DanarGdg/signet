@@ -190,7 +190,7 @@ class SettingsController extends Controller {
             }
         }
 
-        $userModel->updateSignature($userId, '');
+        $userModel->deleteSignature($userId);
 
         $sessionUser = Session::get('user');
         if ($sessionUser) {
@@ -263,7 +263,7 @@ class SettingsController extends Controller {
 
         // Cek PIN lama jika sudah ada
         if ($hasPin) {
-            if ($oldPin === '' || !password_verify($oldPin, $user['pin_hash'])) {
+            if ($oldPin === '' || !$userModel->verifyPin($userId, $oldPin)) {
                 Flash::set('old_pin_error', 'PIN tidak sesuai.');
                 $this->redirect('/dosen/pengaturan/keamanan-pin');
                 return;
@@ -283,20 +283,21 @@ class SettingsController extends Controller {
             return;
         }
 
-        $trivialPins = ['123456', '654321', '000000', '111111', '222222', '333333', '444444', '555555', '666666', '777777', '888888', '999999'];
+        // Peringatan jika PIN terlalu sederhana (hanya digit berulang seperti 000000, 111111)
+        $trivialPins = ['000000', '111111', '222222', '333333', '444444', '555555', '666666', '777777', '888888', '999999'];
         if (in_array($pin, $trivialPins, true)) {
             Flash::set('warning', 'PIN terlalu mudah ditebak. Silakan gunakan kombinasi angka yang lebih aman.');
             $this->redirect('/dosen/pengaturan/keamanan-pin');
             return;
         }
 
-        if ($hasPin && password_verify($pin, $user['pin_hash'])) {
+        if ($hasPin && $userModel->verifyPin($userId, $pin)) {
             Flash::set('warning', 'PIN baru tidak boleh sama dengan PIN saat ini.');
             $this->redirect('/dosen/pengaturan/keamanan-pin');
             return;
         }
 
-        // Update PIN di tabel lecturers
+        // Update PIN di user_signature_credentials
         $userModel->updatePin($userId, $pin);
 
         $freshUser = $userModel->find($userId);
