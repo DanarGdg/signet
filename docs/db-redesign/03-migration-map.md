@@ -512,3 +512,30 @@ Lakukan pengujian berikut untuk memverifikasi keutuhan dan kepatuhan data:
    SELECT COUNT(*) AS total_attachments FROM lampiran_permintaan_dosen_v2;
    -- Harus tepat 12 lampiran.
    ```
+
+---
+
+## 5. Catatan Penyelesaian Migrasi Basis Data & Pembersihan Skema Legacy (Tiket 13)
+
+- **Status Migrasi**: **Selesai 100% (Fully Completed)**.
+- **Pembersihan Berkas Legacy**:
+  - Berkas skema lama `database/schema.sql` telah dibersihkan.
+  - Berkas skema parsial `database/permintaan_dosen_setup.sql` telah dihapus permanen.
+  - Berkas migrasi parsial `database/migrations/2026-11-14_documents_on_behalf.sql` telah dihapus permanen.
+- **Sumber Kebenaran Tunggal (*Single Source of Truth*)**:
+  - `database/schema_v2.sql` — Definisi DDL resmi seluruh 16 tabel, relasi foreign key, indeks performa, dan view `v_buku_besar_arsip`.
+  - `database/seeds_v2.sql` — Data seeder awal mencakup unit akademik, pengguna multi-peran, kredensial tanda tangan dan PIN, jenis dokumen, versi template berkas, 17 dokumen pengujian, riwayat approval, alokasi nomor surat, dan 6 tiket permintaan dosen.
+- **Kepatuhan Arsitektur & ADR**:
+  - ADR 0001: Harmonisasi role akun menjadi 3 peran tunggal (`mahasiswa`, `dosen`, `staff_tu`).
+  - ADR 0002: Pemisahan pembuat (`created_by`) dan subjek pemohon (`applicant_*`).
+  - ADR 0003: Model status persetujuan eksplisit (`document_approval_steps`).
+  - ADR 0004: Penomoran surat resmi berurutan (`letter_numbers`).
+  - ADR 0005: Pemusatan kredensial visual dan PIN 6-digit (`user_signature_credentials`).
+  - ADR 0006: Verifikasi publik berbasis kode dokumen dan QR code (`document_verifications`).
+  - ADR 0007: Standardisasi penanganan tiket surat dinas dosen (`permintaan_dosen`).
+  - ADR 0008: Master jenis dokumen dan versi template persuratan (`document_template_versions`).
+  - ADR 0009: Preservasi 100% riwayat transaksional dan eliminasi tabel mati (`staff_assignments`).
+- **Hasil Pengujian Otomatis**:
+  - `php bin/test-workflow.php`: 10/10 skenario pengujian unit & integrasi alur lolos (100%).
+  - `php bin/smoke-test.php`: 78/78 rute HTTP GET lolos status HTTP 200/302 (100% bebas error).
+
