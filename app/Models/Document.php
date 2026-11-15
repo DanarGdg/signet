@@ -87,41 +87,88 @@ class Document extends Model {
     }
 
     /**
-     * Mencari dokumen lengkap untuk verifikasi keabsahan berdasarkan kode registrasi / nomor surat / nama file.
+     * Memverifikasi keabsahan dokumen persuratan institusi pada antarmuka publik
+     * melalui pencarian submission_code, letter_number, atau signature_hash terhadap basis data signet_v2.
+     *
+     * @param string $code
+     * @return array|null
      */
-    public function findForVerification(string $code): ?array {
+    public function verifyPublicDocument(string $code): ?array {
         $cleanCode = trim($code);
         if ($cleanCode === '') {
             return null;
+        }
+
+        // Jika input berupa URL verifikasi penuh, ekstrak parameter code
+        if (str_contains($cleanCode, 'verification?code=')) {
+            $parsedUrl = parse_url($cleanCode);
+            if (!empty($parsedUrl['query'])) {
+                parse_str($parsedUrl['query'], $queryParams);
+                if (!empty($queryParams['code'])) {
+                    $cleanCode = trim((string) $queryParams['code']);
+                }
+            }
         }
 
         $codeNoSuffix = preg_replace('/-[A-Z0-9]{4}$/i', '', $cleanCode);
         $slashCode = str_replace('-', '/', $cleanCode);
         $slashNoSuffix = str_replace('-', '/', $codeNoSuffix);
         $hyphenCode = str_replace('/', '-', $cleanCode);
+        $cleanLower = strtolower($cleanCode);
 
         $sql = "
-            SELECT d.*,
+            SELECT d.id,
+                   d.submission_code,
                    d.submission_code AS tracking_number,
+                   d.title,
+                   d.subject,
+                   d.document_type_id,
+                   d.applicant_user_id,
+                   d.applicant_type,
+                   d.applicant_academic_unit_id,
+                   d.route_type,
+                   d.status,
+                   d.current_step,
+                   d.file_path,
+                   d.notes,
+                   d.created_at,
+                   d.updated_at,
                    dt.name AS document_type_name,
                    dt.category AS document_type_category,
+                   COALESCE(ln.letter_number, d.letter_number, '-') AS letter_number,
                    COALESCE(s.name, l.name, sf.name, 'Internal Jurusan') AS submitter_name,
                    COALESCE(s.nim, l.nip, sf.nip, '-') AS submitter_nim,
                    COALESCE(su.email, 'info@politeknik.ac.id') AS submitter_email,
-                   COALESCE(au.name, 'Jurusan Teknik Informatika dan Komputer') AS submitter_unit,
-                   signer.name AS signer_name,
-                   signer.nip AS signer_nip,
-                   signer.position AS signer_role,
-                   usc_signer.signature_image AS signer_signature,
-                   signer_au.name AS signer_unit,
-                   COALESCE(st.name, '-') AS staff_name
+                   COALESCE(au_sub.name, 'Teknik Informatika') AS submitter_unit,
+                   COALESCE(signer.name, sig_l.name, s.name, l.name, 'Pejabat Penandatangan') AS signer_name,
+                   COALESCE(signer.nip, sig_l.nip, s.nim, l.nip, '-') AS signer_nip,
+                   COALESCE(signer.position, 'Pejabat Institusi') AS signer_role,
+                   COALESCE(usc_signer.signature_image, usc_sig.signature_image) AS signer_signature,
+                   COALESCE(signer_au.name, au_sub.name) AS signer_unit,
+                   COALESCE(st.name, '-') AS staff_name,
+                   COALESCE(sig_final.signature_hash, sig.signature_hash) AS signature_hash,
+                   COALESCE(sig_final.signed_at, sig.signed_at, d.updated_at) AS signed_at,
+                   COALESCE(sig_final.signature_type, sig.signature_type) AS signature_type
             FROM {$this->table} d
             LEFT JOIN document_types dt ON d.document_type_id = dt.id
             LEFT JOIN users su ON d.applicant_user_id = su.id
             LEFT JOIN students s ON su.id = s.user_id
             LEFT JOIN lecturers l ON su.id = l.user_id
             LEFT JOIN staff sf ON su.id = sf.user_id
-            LEFT JOIN academic_units au ON COALESCE(s.academic_unit_id, l.academic_unit_id, sf.academic_unit_id, d.applicant_academic_unit_id) = au.id
+            LEFT JOIN academic_units au_sub ON COALESCE(d.applicant_academic_unit_id, s.academic_unit_id, l.academic_unit_id, sf.academic_unit_id) = au_sub.id
+            LEFT JOIN letter_numbers ln ON d.id = ln.document_id
+            LEFT JOIN signatures sig ON d.id = sig.document_id
+            LEFT JOIN (
+                SELECT s1.*
+                FROM signatures s1
+                JOIN (
+                    SELECT document_id, MAX(id) AS max_id
+                    FROM signatures
+                    GROUP BY document_id
+                ) s2 ON s1.id = s2.max_id
+            ) sig_final ON d.id = sig_final.document_id
+            LEFT JOIN lecturers sig_l ON COALESCE(sig_final.user_id, sig.user_id) = sig_l.user_id
+            LEFT JOIN user_signature_credentials usc_sig ON COALESCE(sig_final.user_id, sig.user_id) = usc_sig.user_id
             LEFT JOIN document_approval_steps das_sign ON das_sign.document_id = d.id AND das_sign.action_type = 'sign'
             LEFT JOIN lecturers signer ON das_sign.approver_user_id = signer.user_id
             LEFT JOIN academic_units signer_au ON signer.academic_unit_id = signer_au.id
@@ -129,28 +176,43 @@ class Document extends Model {
             LEFT JOIN staff st ON d.created_by = st.user_id
             WHERE d.submission_code IN (:c1, :c2, :c3, :c4, :c5)
                OR d.letter_number IN (:c6, :c7, :c8, :c9, :c10)
-               OR d.title LIKE :code_like
+               OR ln.letter_number IN (:c11, :c12, :c13, :c14, :c15)
+               OR sig.signature_hash = :c_hash
+               OR LOWER(sig.signature_hash) = :c_hash_lower
             ORDER BY d.id DESC
             LIMIT 1
         ";
 
         $stmt = $this->db->prepare($sql);
         $stmt->execute([
-            'c1' => $cleanCode,
-            'c2' => $codeNoSuffix,
-            'c3' => $slashCode,
-            'c4' => $slashNoSuffix,
-            'c5' => $hyphenCode,
-            'c6' => $cleanCode,
-            'c7' => $codeNoSuffix,
-            'c8' => $slashCode,
-            'c9' => $slashNoSuffix,
-            'c10' => $hyphenCode,
-            'code_like' => '%' . $cleanCode . '%'
+            'c1'            => $cleanCode,
+            'c2'            => $codeNoSuffix,
+            'c3'            => $slashCode,
+            'c4'            => $slashNoSuffix,
+            'c5'            => $hyphenCode,
+            'c6'            => $cleanCode,
+            'c7'            => $codeNoSuffix,
+            'c8'            => $slashCode,
+            'c9'            => $slashNoSuffix,
+            'c10'           => $hyphenCode,
+            'c11'           => $cleanCode,
+            'c12'           => $codeNoSuffix,
+            'c13'           => $slashCode,
+            'c14'           => $slashNoSuffix,
+            'c15'           => $hyphenCode,
+            'c_hash'        => $cleanCode,
+            'c_hash_lower'  => $cleanLower,
         ]);
 
-        $doc = $stmt->fetch();
+        $doc = $stmt->fetch(\PDO::FETCH_ASSOC);
         return $doc ?: null;
+    }
+
+    /**
+     * Backward-compatibility wrapper untuk pencarian verifikasi dokumen.
+     */
+    public function findForVerification(string $code): ?array {
+        return $this->verifyPublicDocument($code);
     }
 
     /**

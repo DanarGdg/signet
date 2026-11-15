@@ -57,8 +57,8 @@ $router->post('/self-sign/verify-pin', [SelfSignController::class, 'verifyPin'],
 $router->post('/self-sign/sign', [SelfSignController::class, 'signDocument'], ['auth', 'role:mahasiswa', 'csrf']);
 
 // === Verifikasi Dokumen (Fase 6) ===
-$router->get('/verification', [VerificationController::class, 'index'], ['auth']);
-$router->post('/verification/check', [VerificationController::class, 'check'], ['auth', 'csrf']);
+$router->get('/verification', [VerificationController::class, 'index']);
+$router->post('/verification/check', [VerificationController::class, 'check'], ['csrf']);
 
 // === Pengaturan Tanda Tangan & PIN (Fase 6) ===
 $router->get('/settings/signature', [SettingsController::class, 'signature'], ['auth']);
