@@ -170,7 +170,15 @@ $router->get('/dosen/riwayat', [RiwayatController::class, 'index'], ['auth', 'ro
 
 // 5. Tanda Tangan Sendiri
 $router->get('/dosen/tanda-tangan-sendiri', [DosenSelfSignController::class, 'index'], ['auth', 'role:dosen,verifikator,penandatangan']);
+$router->get('/dosen/tanda-tangan-sendiri/create', [DosenSelfSignController::class, 'create'], ['auth', 'role:dosen,verifikator,penandatangan']);
+$router->post('/dosen/tanda-tangan-sendiri/upload', [DosenSelfSignController::class, 'uploadDocument'], ['auth', 'role:dosen,verifikator,penandatangan', 'csrf']);
+$router->post('/dosen/tanda-tangan-sendiri/verify-pin', [DosenSelfSignController::class, 'verifyPin'], ['auth', 'role:dosen,verifikator,penandatangan', 'csrf']);
+$router->post('/dosen/tanda-tangan-sendiri/sign', [DosenSelfSignController::class, 'signDocument'], ['auth', 'role:dosen,verifikator,penandatangan', 'csrf']);
 
 // 6. Pengaturan
 $router->get('/dosen/pengaturan/tanda-tangan', [DosenSettingsController::class, 'signature'], ['auth', 'role:dosen,verifikator,penandatangan']);
+$router->post('/dosen/pengaturan/tanda-tangan/save', [DosenSettingsController::class, 'saveSignature'], ['auth', 'role:dosen,verifikator,penandatangan', 'csrf']);
+$router->post('/dosen/pengaturan/tanda-tangan/delete', [DosenSettingsController::class, 'deleteSignature'], ['auth', 'role:dosen,verifikator,penandatangan', 'csrf']);
 $router->get('/dosen/pengaturan/keamanan-pin', [DosenSettingsController::class, 'pin'], ['auth', 'role:dosen,verifikator,penandatangan']);
+$router->post('/dosen/pengaturan/keamanan-pin/save', [DosenSettingsController::class, 'savePin'], ['auth', 'role:dosen,verifikator,penandatangan', 'csrf']);
+

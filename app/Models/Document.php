@@ -370,12 +370,16 @@ class Document extends Model {
                    d.submission_code AS tracking_number,
                    dt.name AS document_type_name
             FROM {$this->table} d
-            JOIN students s ON d.student_id = s.id
+            LEFT JOIN students s ON d.student_id = s.id
+            LEFT JOIN lecturers l ON d.on_behalf_lecturer_id = l.id
             JOIN document_types dt ON d.document_type_id = dt.id
-            WHERE s.user_id = :user_id
+            WHERE (s.user_id = :uid1 OR l.user_id = :uid2)
               AND d.route_type = 'tanda_tangan_mandiri'
         ";
-        $params = ['user_id' => $userId];
+        $params = [
+            'uid1' => $userId,
+            'uid2' => $userId,
+        ];
 
         if ($period === '30_days') {
             $sql .= " AND d.created_at >= DATE_SUB(NOW(), INTERVAL 30 DAY)";
