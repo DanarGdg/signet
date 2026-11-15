@@ -1122,57 +1122,65 @@ class Document extends Model {
         int $page = 1,
         int $perPage = 10
     ): array {
-        // Cari lecturer_id jika ada
-        $stmtL = $this->db->prepare("SELECT id FROM lecturers WHERE user_id = :uid LIMIT 1");
-        $stmtL->execute(['uid' => $userId]);
-        $lecturerId = (int) ($stmtL->fetchColumn() ?: 0);
-
         $params = [
             'user_id_1' => $userId,
-            'lecturer_id_1' => $lecturerId,
             'user_id_2' => $userId,
+            'user_id_3' => $userId,
+            'user_id_4' => $userId,
         ];
 
-        // Base subquery
+        // Base subquery: gabungan tanda tangan, persetujuan/penolakan tahapan, dan pengalihan
         $subquery = "
             SELECT 
                 sig.document_id,
                 'signed' AS action_type,
                 'Ditandatangani' AS action_label,
-                COALESCE(vs.role_label, 'Kaprodi TI') AS role_name,
+                COALESCE(das.role_label, 'Pejabat') AS role_name,
                 sig.signed_at AS action_time,
                 sig.signed_at AS sort_time
             FROM signatures sig
-            LEFT JOIN verification_steps vs ON (vs.document_id = sig.document_id AND vs.action_type = 'sign')
+            LEFT JOIN document_approval_steps das ON sig.document_approval_step_id = das.id
             WHERE sig.user_id = :user_id_1
 
             UNION ALL
 
             SELECT 
-                vs.document_id,
+                das.document_id,
                 CASE 
-                    WHEN vs.status = 'rejected' THEN 'rejected'
-                    WHEN vs.action_type = 'sign' THEN 'signed'
-                    WHEN vs.rejection_reason LIKE '%alihkan%' OR vs.rejection_reason LIKE '%TU%' THEN 'redirected'
+                    WHEN das.status = 'rejected' THEN 'rejected'
+                    WHEN das.action_type = 'sign' THEN 'signed'
                     ELSE 'acc'
                 END AS action_type,
                 CASE 
-                    WHEN vs.status = 'rejected' THEN 'Ditolak'
-                    WHEN vs.action_type = 'sign' THEN 'Ditandatangani'
-                    WHEN vs.rejection_reason LIKE '%alihkan%' OR vs.rejection_reason LIKE '%TU%' THEN 'Dialihkan ke TU'
+                    WHEN das.status = 'rejected' THEN 'Ditolak'
+                    WHEN das.action_type = 'sign' THEN 'Ditandatangani'
                     ELSE 'Disetujui (ACC)'
                 END AS action_label,
-                COALESCE(vs.role_label, 'Kaprodi TI') AS role_name,
-                COALESCE(vs.verified_at, vs.updated_at, vs.created_at) AS action_time,
-                COALESCE(vs.verified_at, vs.updated_at, vs.created_at) AS sort_time
-            FROM verification_steps vs
-            WHERE vs.verifier_id = :lecturer_id_1
-              AND vs.status IN ('approved', 'rejected')
+                das.role_label AS role_name,
+                COALESCE(das.action_at, das.updated_at, das.created_at) AS action_time,
+                COALESCE(das.action_at, das.updated_at, das.created_at) AS sort_time
+            FROM document_approval_steps das
+            WHERE das.approver_user_id = :user_id_2
+              AND das.status IN ('approved', 'rejected')
               AND NOT EXISTS (
                   SELECT 1 FROM signatures sig2 
-                  WHERE sig2.document_id = vs.document_id 
-                    AND sig2.user_id = :user_id_2
+                  WHERE sig2.document_approval_step_id = das.id 
+                    AND sig2.user_id = :user_id_3
               )
+
+            UNION ALL
+
+            SELECT 
+                al.document_id,
+                'redirected' AS action_type,
+                'Dialihkan ke TU' AS action_label,
+                'Dosen' AS role_name,
+                al.created_at AS action_time,
+                al.created_at AS sort_time
+            FROM audit_logs al
+            WHERE al.user_id = :user_id_4
+              AND al.action = 'FORWARD_DOCUMENT'
+              AND al.document_id IS NOT NULL
         ";
 
         $whereConditions = [];
@@ -1211,8 +1219,10 @@ class Document extends Model {
             SELECT COUNT(*) 
             FROM ({$subquery}) t
             JOIN documents d ON t.document_id = d.id
-            LEFT JOIN students s ON d.student_id = s.id
-            LEFT JOIN academic_units au ON s.academic_unit_id = au.id
+            LEFT JOIN users u_app ON d.applicant_user_id = u_app.id
+            LEFT JOIN students s ON d.applicant_user_id = s.user_id
+            LEFT JOIN lecturers l ON d.applicant_user_id = l.user_id
+            LEFT JOIN academic_units au ON d.applicant_academic_unit_id = au.id
             {$whereSql}
         ";
         $countStmt = $this->db->prepare($countSql);
@@ -1236,10 +1246,13 @@ class Document extends Model {
                 d.letter_number,
                 d.file_path,
                 d.status AS document_status,
-                s.name AS requester_name,
-                s.nim AS requester_nim,
+                COALESCE(s.name, l.name, u_app.email, 'Pemohon') AS requester_name,
+                COALESCE(s.nim, l.nip, '-') AS requester_nim,
                 COALESCE(au.name, 'Teknik Informatika') AS prodi_name,
-                CONCAT('TI - ', COALESCE(s.class_name, '3C')) AS semester_class,
+                CASE 
+                    WHEN s.class_name IS NOT NULL THEN CONCAT('TI - ', s.class_name)
+                    ELSE 'TI - Umum'
+                END AS semester_class,
                 t.action_type,
                 t.action_label,
                 t.role_name,
@@ -1247,8 +1260,10 @@ class Document extends Model {
                 t.sort_time
             FROM ({$subquery}) t
             JOIN documents d ON t.document_id = d.id
-            LEFT JOIN students s ON d.student_id = s.id
-            LEFT JOIN academic_units au ON s.academic_unit_id = au.id
+            LEFT JOIN users u_app ON d.applicant_user_id = u_app.id
+            LEFT JOIN students s ON d.applicant_user_id = s.user_id
+            LEFT JOIN lecturers l ON d.applicant_user_id = l.user_id
+            LEFT JOIN academic_units au ON d.applicant_academic_unit_id = au.id
             {$whereSql}
             ORDER BY t.sort_time DESC
             LIMIT :offset, :per_page
