@@ -7,7 +7,7 @@ return [
     'driver'    => 'mysql',
     'host'      => '127.0.0.1',
     'port'      => 3306,
-    'database'  => 'signet_db',
+    'database'  => 'signet_v2',
     'username'  => 'root',
     'password'  => '',
     'charset'   => 'utf8mb4',
