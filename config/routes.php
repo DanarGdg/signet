@@ -120,6 +120,7 @@ $router->get('/staff/templates', [\App\Controllers\Staff\TemplateController::cla
 $router->post('/staff/templates/upload', [\App\Controllers\Staff\TemplateController::class, 'upload'], ['auth', 'role:staff_tu', 'csrf']);
 $router->get('/staff/templates/{id}/versions', [\App\Controllers\Staff\TemplateController::class, 'versions'], ['auth', 'role:staff_tu']);
 $router->post('/staff/templates/{id}/versions/upload', [\App\Controllers\Staff\TemplateController::class, 'uploadVersion'], ['auth', 'role:staff_tu', 'csrf']);
+$router->post('/staff/templates/{id}/upload-version', [\App\Controllers\Staff\TemplateController::class, 'uploadVersion'], ['auth', 'role:staff_tu', 'csrf']);
 $router->post('/staff/templates/{id}/versions/{versionId}/activate', [\App\Controllers\Staff\TemplateController::class, 'activateVersion'], ['auth', 'role:staff_tu', 'csrf']);
 $router->get('/staff/templates/{id}/download', [\App\Controllers\Staff\TemplateController::class, 'download'], ['auth', 'role:staff_tu']);
 $router->get('/staff/templates/{id}/versions/{versionId}/download', [\App\Controllers\Staff\TemplateController::class, 'downloadVersion'], ['auth', 'role:staff_tu']);

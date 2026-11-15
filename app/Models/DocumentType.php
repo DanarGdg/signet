@@ -36,13 +36,32 @@ class DocumentType extends Model {
                    au.name AS academic_unit_name
             FROM {$this->table} dt
             LEFT JOIN academic_units au ON dt.academic_unit_id = au.id
-            WHERE dt.id = :id AND dt.is_active = 1
+            WHERE dt.id = :id
             LIMIT 1
         ";
         $stmt = $this->db->prepare($sql);
         $stmt->execute(['id' => $id]);
         $res = $stmt->fetch();
-        return $res ?: null;
+        if (!$res) {
+            return null;
+        }
+
+        $res['id'] = (int) $res['id'];
+        $res['is_active'] = (int) ($res['is_active'] ?? 1);
+        $res['category_badge'] = DocumentTemplate::resolveCategoryBadge((string)$res['name'], (string)$res['category']);
+        $res['flow_type'] = ($res['category'] === 'langsung_dosen' || $res['category'] === 'tanda_tangan_mandiri') ? 'direct_lecturer' : 'steps';
+
+        // Ambil info pemeriksa dari approval_routes
+        $stmtRoute = $this->db->prepare("
+            SELECT * FROM approval_routes 
+            WHERE document_type_id = :dt_id AND role_type = 'staff_tu'
+            ORDER BY step_order ASC LIMIT 1
+        ");
+        $stmtRoute->execute(['dt_id' => $id]);
+        $tuRoute = $stmtRoute->fetch();
+        $res['examiner'] = ($res['flow_type'] === 'direct_lecturer') ? '-' : ($tuRoute['role_label'] ?? 'Admin Prodi');
+
+        return $res;
     }
 
     /**
@@ -105,200 +124,340 @@ class DocumentType extends Model {
     }
 
     /**
-     * Mengambil daftar master jenis dokumen untuk Staff TU Jurusan (Figma #277:1250).
+     * Mengambil daftar master jenis dokumen untuk Staff TU dari database permanen MySQL.
      */
     public function getStaffDocumentTypes(?string $search = null, ?string $category = null, ?string $status = null): array {
-        return $this->getBaselineStaffTypes($search, $category, $status);
+        $sql = "
+            SELECT dt.*,
+                   au.name AS unit_name,
+                   tmpl.id AS template_id,
+                   tmpl.file_path AS template_file_path,
+                   tmpl.version AS template_version_num,
+                   tmpl.updated_at AS template_updated_at,
+                   dtv.version_string AS template_version_string
+            FROM {$this->table} dt
+            LEFT JOIN academic_units au ON dt.academic_unit_id = au.id
+            LEFT JOIN document_templates tmpl ON tmpl.document_type_id = dt.id AND tmpl.is_active = 1
+            LEFT JOIN document_template_versions dtv ON dtv.template_id = tmpl.id AND dtv.is_active = 1
+            WHERE 1=1
+        ";
+
+        $params = [];
+        if (!empty($search)) {
+            $sql .= " AND (dt.name LIKE :search_name OR dt.code LIKE :search_code OR dt.description LIKE :search_desc)";
+            $params['search_name'] = "%{$search}%";
+            $params['search_code'] = "%{$search}%";
+            $params['search_desc'] = "%{$search}%";
+        }
+
+        $sql .= " ORDER BY dt.id ASC";
+
+        $stmt = $this->db->prepare($sql);
+        $stmt->execute($params);
+        $rows = $stmt->fetchAll();
+
+        // Ambil seluruh approval_routes yang relevan sekaligus
+        $routesStmt = $this->db->query("SELECT * FROM approval_routes ORDER BY document_type_id ASC, step_order ASC");
+        $allRoutes = $routesStmt->fetchAll();
+        $routesByDocType = [];
+        foreach ($allRoutes as $r) {
+            $routesByDocType[(int)$r['document_type_id']][] = $r;
+        }
+
+        $items = [];
+        foreach ($rows as $row) {
+            $docId = (int) $row['id'];
+            $name = (string) $row['name'];
+            $catBadge = DocumentTemplate::resolveCategoryBadge($name, (string)$row['category']);
+
+            if (!empty($category) && $category !== 'semua' && $category !== 'Semua') {
+                if (strtolower($catBadge) !== strtolower($category)) {
+                    continue;
+                }
+            }
+
+            $isActive = (int) ($row['is_active'] ?? 1);
+            $st = strtolower((string) $status);
+            if ($st === 'active' || $st === 'aktif') {
+                if ($isActive !== 1) continue;
+            } elseif ($st === 'inactive' || $st === 'nonaktif') {
+                if ($isActive !== 0) continue;
+            }
+
+            // Alur persetujuan
+            $isDirect = ($row['category'] === 'langsung_dosen' || $row['category'] === 'tanda_tangan_mandiri');
+            $flowType = $isDirect ? 'direct_lecturer' : 'steps';
+            $routes = $routesByDocType[$docId] ?? [];
+
+            $examiner = '-';
+            $flowSteps = [];
+            $signaturesCount = 0;
+            $accCount = 0;
+
+            if ($isDirect) {
+                $examiner = '-';
+                $flowSteps = [];
+                $flowSubtext = '';
+                $signaturesCount = 1;
+            } elseif (!empty($routes)) {
+                foreach ($routes as $route) {
+                    $rType = $route['role_type'] ?? '';
+                    $rAction = $route['action_type'] ?? '';
+                    $rLabel = $route['role_label'] ?? 'Pejabat';
+
+                    if ($rType === 'staff_tu') {
+                        $examiner = $rLabel ?: 'Admin Prodi';
+                        $flowSteps[] = ['label' => 'Periksa', 'type' => 'periksa'];
+                    } elseif ($rAction === 'sign') {
+                        $signaturesCount++;
+                        $flowSteps[] = ['label' => $rLabel, 'type' => 'ttd'];
+                    } else {
+                        $accCount++;
+                        $flowSteps[] = ['label' => $rLabel, 'type' => 'acc'];
+                    }
+                }
+
+                if ($signaturesCount > 0 && $accCount > 0) {
+                    $flowSubtext = $signaturesCount . ' tanda tangan • ' . $accCount . ' ACC';
+                } elseif ($signaturesCount > 1) {
+                    $flowSubtext = $signaturesCount . ' tanda tangan';
+                } elseif ($signaturesCount === 1) {
+                    $flowSubtext = '1 tanda tangan';
+                } else {
+                    $flowSubtext = '';
+                }
+            } else {
+                $examiner = 'Admin Prodi';
+                $flowSteps = [
+                    ['label' => 'Periksa', 'type' => 'periksa'],
+                    ['label' => 'Kaprodi', 'type' => 'acc'],
+                    ['label' => 'Kajur', 'type' => 'ttd'],
+                ];
+                $flowSubtext = '1 tanda tangan • 1 ACC';
+                $signaturesCount = 1;
+            }
+
+            // Template info
+            $templateVer = $row['template_version_string'] ?: (!empty($row['template_version_num']) ? 'v' . $row['template_version_num'] . '.0' : 'v2.1');
+            $templateDate = DocumentTemplateVersion::formatIndonesianDate($row['template_updated_at'] ?? $row['created_at']);
+
+            $items[] = [
+                'id'               => $docId,
+                'name'             => $name,
+                'code'             => $row['code'],
+                'category'         => $row['category'],
+                'category_badge'   => $catBadge,
+                'description'      => $row['description'] ?? '',
+                'examiner'         => $examiner,
+                'flow_type'        => $flowType,
+                'flow_steps'       => $flowSteps,
+                'flow_subtext'     => $flowSubtext,
+                'signatures_count' => $signaturesCount,
+                'template_version' => $templateVer,
+                'template_date'    => $templateDate,
+                'is_active'        => $isActive,
+            ];
+        }
+
+        return $items;
     }
 
     /**
-     * Baseline types sesuai persis dengan Figma #277:1250 & #244:2
+     * Menghitung total data jenis dokumen untuk pill status tabs.
      */
-    public function getBaselineStaffTypes(?string $search = null, ?string $category = null, ?string $status = null): array {
-        $items = [
-            [
-                'id' => 1,
-                'name' => 'Surat Pengantar Magang',
-                'category_badge' => 'Magang',
-                'description' => 'Dipakai untuk mengajukan permohonan magang ke perusahaan atau instansi tujuan. Ajukan setelah Anda memperoleh calon tempat magang dan sebelum kegiatan dimulai.',
-                'examiner' => 'Admin Prodi',
-                'flow_type' => 'steps',
-                'flow_steps' => [
-                    ['label' => 'Periksa', 'type' => 'periksa'],
-                    ['label' => 'Kaprodi', 'type' => 'ttd'],
-                    ['label' => 'Kajur', 'type' => 'ttd'],
-                ],
-                'flow_subtext' => '2 tanda tangan',
-                'signatures_count' => 2,
-                'template_version' => 'v2.1',
-                'template_date' => '12 Oktober 2026',
-                'is_active' => 1,
-            ],
-            [
-                'id' => 2,
-                'name' => 'Surat Rekomendaasi Magang',
-                'category_badge' => 'Magang',
-                'description' => 'Surat rekomendasi resmi program studi untuk pendaftaran program magang mahasiswa.',
-                'examiner' => 'Admin Prodi',
-                'flow_type' => 'steps',
-                'flow_steps' => [
-                    ['label' => 'Periksa', 'type' => 'periksa'],
-                    ['label' => 'Kajur', 'type' => 'ttd'],
-                ],
-                'flow_subtext' => '1 tanda tangan',
-                'signatures_count' => 1,
-                'template_version' => 'v2.1',
-                'template_date' => '12 Oktober 2026',
-                'is_active' => 1,
-            ],
-            [
-                'id' => 3,
-                'name' => 'Surat Keterangn Mahasiswa Aktif',
-                'category_badge' => 'Keterangan',
-                'description' => 'Surat keterangan status mahasiswa aktif di jurusan Teknik Informatika dan Komputer.',
-                'examiner' => 'Admin Prodi',
-                'flow_type' => 'steps',
-                'flow_steps' => [
-                    ['label' => 'Periksa', 'type' => 'periksa'],
-                    ['label' => 'Kaprodi', 'type' => 'ttd'],
-                ],
-                'flow_subtext' => '1 tanda tangan',
-                'signatures_count' => 1,
-                'template_version' => 'v2.1',
-                'template_date' => '12 Oktober 2026',
-                'is_active' => 1,
-            ],
-            [
-                'id' => 4,
-                'name' => 'Surat Persetujuan MBKM',
-                'category_badge' => 'Kegiatan',
-                'description' => 'Surat persetujuan keikutsertaan program Merdeka Belajar Kampus Merdeka.',
-                'examiner' => 'Admin Keuangan',
-                'flow_type' => 'steps',
-                'flow_steps' => [
-                    ['label' => 'Periksa', 'type' => 'periksa'],
-                    ['label' => 'Kaprodi', 'type' => 'acc'],
-                    ['label' => 'Kajur', 'type' => 'ttd'],
-                ],
-                'flow_subtext' => '1 tanda tangan • 1 ACC',
-                'signatures_count' => 1,
-                'template_version' => 'v2.1',
-                'template_date' => '12 Oktober 2026',
-                'is_active' => 1,
-            ],
-            [
-                'id' => 5,
-                'name' => 'Surat Rekomendasi Lomba',
-                'category_badge' => 'Kegiatan',
-                'description' => 'Surat rekomendasi resmi untuk mengikuti perlombaan akademik maupun non-akademik.',
-                'examiner' => 'Admin Prodi',
-                'flow_type' => 'steps',
-                'flow_steps' => [
-                    ['label' => 'Periksa', 'type' => 'periksa'],
-                    ['label' => 'Kaprodi', 'type' => 'acc'],
-                    ['label' => 'Kajur', 'type' => 'ttd'],
-                ],
-                'flow_subtext' => '1 tanda tangan • 1 ACC',
-                'signatures_count' => 1,
-                'template_version' => 'v2.1',
-                'template_date' => '12 Oktober 2026',
-                'is_active' => 1,
-            ],
-            [
-                'id' => 6,
-                'name' => 'Loogbok Bimbingan PKL',
-                'category_badge' => 'Akademik',
-                'description' => 'Lembar logbook bimbingan Praktik Kerja Lapangan mahasiswa.',
-                'examiner' => 'Admin Prodi',
-                'flow_type' => 'steps',
-                'flow_steps' => [
-                    ['label' => 'Periksa', 'type' => 'periksa'],
-                    ['label' => 'Kaprodi', 'type' => 'ttd'],
-                ],
-                'flow_subtext' => '1 tanda tangan',
-                'signatures_count' => 1,
-                'template_version' => 'v2.1',
-                'template_date' => '12 Oktober 2026',
-                'is_active' => 1,
-            ],
-            [
-                'id' => 7,
-                'name' => 'Surat Pemohonan Cuti Akademik',
-                'category_badge' => 'Akademik',
-                'description' => 'Surat permohonan cuti akademik semester berjalan.',
-                'examiner' => '-',
-                'flow_type' => 'direct_lecturer',
-                'flow_steps' => [],
-                'flow_subtext' => '',
-                'signatures_count' => 1,
-                'template_version' => 'v2.1',
-                'template_date' => '12 Oktober 2026',
-                'is_active' => 1,
-            ],
-            [
-                'id' => 8,
-                'name' => 'Surat Izin Penelitian Tugas Akhir',
-                'category_badge' => 'Akademik',
-                'description' => 'Surat pengantar izin pengambilan data penelitian tugas akhir.',
-                'examiner' => 'Admin Prodi',
-                'flow_type' => 'steps',
-                'flow_steps' => [
-                    ['label' => 'Periksa', 'type' => 'periksa'],
-                    ['label' => 'Kaprodi', 'type' => 'ttd'],
-                ],
-                'flow_subtext' => '1 tanda tangan',
-                'signatures_count' => 1,
-                'template_version' => 'v1.0',
-                'template_date' => '10 September 2026',
-                'is_active' => 0,
-            ],
-        ];
-
-        if (!empty($_SESSION['staff_custom_doc_types']) && is_array($_SESSION['staff_custom_doc_types'])) {
-            foreach ($_SESSION['staff_custom_doc_types'] as $customId => $customData) {
-                $found = false;
-                foreach ($items as &$item) {
-                    if ($item['id'] === (int)$customId) {
-                        $item = array_merge($item, $customData);
-                        $found = true;
-                        break;
-                    }
-                }
-                unset($item);
-                if (!$found) {
-                    $items[] = $customData;
-                }
+    public function getStaffCounts(?string $search = null, ?string $category = null): array {
+        $all = $this->getStaffDocumentTypes($search, $category, 'all');
+        $total = count($all);
+        $active = 0;
+        $inactive = 0;
+        foreach ($all as $item) {
+            if ((int) $item['is_active'] === 1) {
+                $active++;
+            } else {
+                $inactive++;
             }
         }
+        return [
+            'total'    => $total,
+            'active'   => $active,
+            'inactive' => $inactive,
+        ];
+    }
 
-        if (!empty($_SESSION['staff_deleted_doc_types']) && is_array($_SESSION['staff_deleted_doc_types'])) {
-            $deletedIds = array_keys($_SESSION['staff_deleted_doc_types']);
-            $items = array_filter($items, fn($item) => !in_array((int)$item['id'], $deletedIds, true));
+    /**
+     * Membuat jenis dokumen baru secara permanen di basis data.
+     */
+    public function createType(array $data): int {
+        $name = trim((string) ($data['name'] ?? ''));
+        $description = trim((string) ($data['description'] ?? ''));
+        $flowDest = trim((string) ($data['flow_destination'] ?? 'tu'));
+        $examiner = trim((string) ($data['examiner'] ?? 'Admin Prodi'));
+        $academicUnitId = isset($data['academic_unit_id']) ? (int) $data['academic_unit_id'] : 1;
+
+        // Tentukan kategori DB enum
+        $categoryEnum = ($flowDest === 'direct_lecturer') ? 'langsung_dosen' : 'pejabat';
+        $requiresLetterNumber = ($categoryEnum === 'pejabat') ? 1 : 0;
+
+        // Buat kode alfanumerik unik jika tidak disediakan
+        $code = trim((string) ($data['code'] ?? ''));
+        if (empty($code)) {
+            $prefix = strtoupper((string) preg_replace('/[^A-Za-z0-9]/', '', $name));
+            $prefix = substr($prefix, 0, 8) ?: 'DOC';
+            $code = $prefix . '-' . rand(100, 999);
         }
 
-        if (!empty($search)) {
-            $s = strtolower($search);
-            $items = array_filter($items, function($item) use ($s) {
-                return str_contains(strtolower($item['name']), $s) || str_contains(strtolower($item['category_badge']), $s);
-            });
+        $this->db->beginTransaction();
+        try {
+            $stmt = $this->db->prepare("
+                INSERT INTO {$this->table} (
+                    name, code, category, academic_unit_id, requires_letter_number,
+                    description, is_active, created_at, updated_at
+                ) VALUES (
+                    :name, :code, :category, :academic_unit_id, :requires_letter_number,
+                    :description, 1, NOW(), NOW()
+                )
+            ");
+            $stmt->execute([
+                'name'                   => $name,
+                'code'                   => $code,
+                'category'               => $categoryEnum,
+                'academic_unit_id'       => $academicUnitId,
+                'requires_letter_number' => $requiresLetterNumber,
+                'description'            => $description,
+            ]);
+
+            $newId = (int) $this->db->lastInsertId();
+
+            // Jika alur pejabat / antrean TU, pasang approval_routes standar
+            if ($categoryEnum === 'pejabat') {
+                $routeStmt = $this->db->prepare("
+                    INSERT INTO approval_routes (
+                        document_type_id, step_order, role_type, role_label, action_type, assigned_user_id
+                    ) VALUES (?, ?, ?, ?, ?, ?)
+                ");
+                $routeStmt->execute([$newId, 1, 'staff_tu', $examiner ?: 'Admin Prodi', 'verify', null]);
+                $routeStmt->execute([$newId, 2, 'verifikator', 'Kaprodi', 'verify', 3]);
+                $routeStmt->execute([$newId, 3, 'penandatangan', 'Kajur', 'sign', 4]);
+            }
+
+            $this->db->commit();
+            return $newId;
+        } catch (\Throwable $e) {
+            $this->db->rollBack();
+            throw $e;
+        }
+    }
+
+    /**
+     * Memperbarui informasi jenis dokumen di basis data.
+     */
+    public function updateType(int $id, array $data): bool {
+        $name = trim((string) ($data['name'] ?? ''));
+        $description = trim((string) ($data['description'] ?? ''));
+        $flowDest = trim((string) ($data['flow_destination'] ?? 'tu'));
+        $examiner = trim((string) ($data['examiner'] ?? 'Admin Prodi'));
+
+        $categoryEnum = ($flowDest === 'direct_lecturer') ? 'langsung_dosen' : 'pejabat';
+        $requiresLetterNumber = ($categoryEnum === 'pejabat') ? 1 : 0;
+
+        $this->db->beginTransaction();
+        try {
+            $stmt = $this->db->prepare("
+                UPDATE {$this->table}
+                SET name = :name,
+                    category = :category,
+                    requires_letter_number = :requires_letter_number,
+                    description = :description,
+                    updated_at = NOW()
+                WHERE id = :id
+            ");
+            $stmt->execute([
+                'name'                   => $name,
+                'category'               => $categoryEnum,
+                'requires_letter_number' => $requiresLetterNumber,
+                'description'            => $description,
+                'id'                     => $id,
+            ]);
+
+            // Sesuaikan approval_routes
+            if ($categoryEnum === 'pejabat') {
+                // Periksa apakah sudah ada route
+                $chk = $this->db->prepare("SELECT COUNT(*) FROM approval_routes WHERE document_type_id = :dt_id");
+                $chk->execute(['dt_id' => $id]);
+                if ((int)$chk->fetchColumn() === 0) {
+                    $ins = $this->db->prepare("
+                        INSERT INTO approval_routes (document_type_id, step_order, role_type, role_label, action_type, assigned_user_id)
+                        VALUES (?, ?, ?, ?, ?, ?)
+                    ");
+                    $ins->execute([$id, 1, 'staff_tu', $examiner ?: 'Admin Prodi', 'verify', null]);
+                    $ins->execute([$id, 2, 'verifikator', 'Kaprodi', 'verify', 3]);
+                    $ins->execute([$id, 3, 'penandatangan', 'Kajur', 'sign', 4]);
+                } else {
+                    $updRoute = $this->db->prepare("
+                        UPDATE approval_routes 
+                        SET role_label = :examiner 
+                        WHERE document_type_id = :dt_id AND role_type = 'staff_tu'
+                    ");
+                    $updRoute->execute(['examiner' => $examiner, 'dt_id' => $id]);
+                }
+            } else {
+                // Hapus route jika beralih ke langsung_dosen
+                $delRoute = $this->db->prepare("DELETE FROM approval_routes WHERE document_type_id = :dt_id");
+                $delRoute->execute(['dt_id' => $id]);
+            }
+
+            $this->db->commit();
+            return true;
+        } catch (\Throwable $e) {
+            $this->db->rollBack();
+            throw $e;
+        }
+    }
+
+    /**
+     * Membalik status aktif/nonaktif jenis dokumen.
+     */
+    public function toggleStatus(int $id): bool {
+        $stmt = $this->db->prepare("
+            UPDATE {$this->table} 
+            SET is_active = NOT is_active, 
+                updated_at = NOW() 
+            WHERE id = :id
+        ");
+        return $stmt->execute(['id' => $id]);
+    }
+
+    /**
+     * Memeriksa apakah jenis dokumen telah digunakan pada transaksi dokumen.
+     */
+    public function hasTransactions(int $id): bool {
+        $stmt = $this->db->prepare("SELECT COUNT(*) FROM documents WHERE document_type_id = :id");
+        $stmt->execute(['id' => $id]);
+        return ((int) $stmt->fetchColumn()) > 0;
+    }
+
+    /**
+     * Menghapus jenis dokumen dengan pencegahan hapus (integrity guard)
+     * jika jenis dokumen sedang digunakan di tabel documents.
+     */
+    public function deleteType(int $id): bool {
+        if ($this->hasTransactions($id)) {
+            return false;
         }
 
-        if (!empty($category) && $category !== 'semua' && $category !== 'Semua') {
-            $c = strtolower($category);
-            $items = array_filter($items, function($item) use ($c) {
-                return strtolower($item['category_badge']) === $c;
-            });
-        }
+        $this->db->beginTransaction();
+        try {
+            $delRoutes = $this->db->prepare("DELETE FROM approval_routes WHERE document_type_id = :id");
+            $delRoutes->execute(['id' => $id]);
 
-        $st = strtolower((string) $status);
-        if ($st === 'empty') {
-            return [];
-        } elseif ($st === 'active' || $st === 'aktif') {
-            $items = array_filter($items, fn($i) => (int)$i['is_active'] === 1);
-        } elseif ($st === 'inactive' || $st === 'nonaktif') {
-            $items = array_filter($items, fn($i) => (int)$i['is_active'] === 0);
-        }
+            $delType = $this->db->prepare("DELETE FROM {$this->table} WHERE id = :id");
+            $delType->execute(['id' => $id]);
 
-        return array_values($items);
+            $this->db->commit();
+            return true;
+        } catch (\Throwable $e) {
+            $this->db->rollBack();
+            throw $e;
+        }
     }
 }

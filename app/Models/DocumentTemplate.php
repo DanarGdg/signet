@@ -39,7 +39,7 @@ class DocumentTemplate extends Model {
             $params['search_desc'] = "%{$search}%";
         }
 
-        if (!empty($category) && $category !== 'semua') {
+        if (!empty($category) && $category !== 'semua' && $category !== 'Semua') {
             $sql .= " AND (dty.category = :category OR dt.name LIKE :cat_search)";
             $params['category'] = $category;
             $params['cat_search'] = "%{$category}%";
@@ -53,208 +53,128 @@ class DocumentTemplate extends Model {
     }
 
     /**
-     * Mengambil daftar template surat untuk halaman Staff TU (Figma #276:414).
+     * Memetakan nama/kategori template menjadi kategori badge untuk antarmuka.
+     */
+    public static function resolveCategoryBadge(string $name, ?string $typeCategory = null): string {
+        $n = strtolower($name);
+        if (str_contains($n, 'magang')) {
+            return 'Magang';
+        }
+        if (str_contains($n, 'undangan') || str_contains($n, 'narasumber')) {
+            return 'Undangan';
+        }
+        if (str_contains($n, 'peminjaman') || str_contains($n, 'laboratorium') || str_contains($n, 'ruang')) {
+            return 'Peminjaman';
+        }
+        if (str_contains($n, 'kegiatan') || str_contains($n, 'lomba') || str_contains($n, 'mbkm')) {
+            return 'Kegiatan';
+        }
+        if (str_contains($n, 'nota') || str_contains($n, 'internal')) {
+            return 'Internal';
+        }
+        if (str_contains($n, 'cuti') || str_contains($n, 'aktif') || str_contains($n, 'akademik') || str_contains($n, 'pkl') || str_contains($n, 'ta')) {
+            return 'Akademik';
+        }
+        if (!empty($typeCategory)) {
+            $tc = strtolower($typeCategory);
+            if ($tc === 'pejabat') return 'Akademik';
+            if ($tc === 'langsung_dosen') return 'Akademik';
+            if ($tc === 'tanda_tangan_mandiri') return 'Akademik';
+        }
+        return 'Umum';
+    }
+
+    /**
+     * Mengambil daftar master template surat untuk Staff TU dari database permanen.
      */
     public function getStaffTemplates(?string $search = null, ?string $category = null, ?int $unitId = null): array {
-        return $this->getBaselineTemplates($search, $category);
-    }
+        $sql = "
+            SELECT dt.*,
+                   dty.name AS document_type_name,
+                   dty.category AS document_type_category,
+                   COALESCE(st.name, lt.name, stu.name, u.email, 'Staf TU') AS uploader_name,
+                   COALESCE(au.name, 'Semua Unit') AS unit_name,
+                   dtv.id AS current_version_id,
+                   dtv.version_string,
+                   dtv.file_name AS version_file_name,
+                   dtv.file_size_kb,
+                   dtv.created_at AS version_created_at
+            FROM {$this->table} dt
+            LEFT JOIN document_types dty ON dt.document_type_id = dty.id
+            LEFT JOIN academic_units au ON dt.academic_unit_id = au.id
+            LEFT JOIN users u ON dt.uploaded_by = u.id
+            LEFT JOIN staff st ON st.user_id = u.id
+            LEFT JOIN lecturers lt ON lt.user_id = u.id
+            LEFT JOIN students stu ON stu.user_id = u.id
+            LEFT JOIN document_template_versions dtv ON dtv.template_id = dt.id AND dtv.is_active = 1
+            WHERE dt.is_active = 1
+        ";
 
-    /**
-     * Mengambil riwayat versi template dokumen (Figma #268:794).
-     */
-    public function getVersions(int $templateId): array {
-        $versions = $this->getBaselineVersions($templateId);
-        if (!empty($_SESSION['staff_template_versions'][$templateId]) && is_array($_SESSION['staff_template_versions'][$templateId])) {
-            $versions = $_SESSION['staff_template_versions'][$templateId];
-        }
-        return $versions;
-    }
-
-    /**
-     * Pastikan tabel document_template_versions tersedia.
-     */
-    private function ensureVersionsTable(): void {
-        try {
-            $this->db->exec("
-                CREATE TABLE IF NOT EXISTS document_template_versions (
-                    id INT AUTO_INCREMENT PRIMARY KEY,
-                    template_id INT NOT NULL,
-                    version_string VARCHAR(20) NOT NULL,
-                    version_number INT NOT NULL DEFAULT 1,
-                    file_path VARCHAR(500) NOT NULL,
-                    file_name VARCHAR(255) NULL,
-                    file_size_kb INT DEFAULT 48,
-                    change_notes TEXT NULL,
-                    system_placeholders TEXT NULL,
-                    is_active TINYINT(1) DEFAULT 0,
-                    uploaded_by INT NOT NULL,
-                    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-                    INDEX idx_template (template_id)
-                ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-            ");
-        } catch (\Exception $e) {
-            // Ignore if permissions or DB isolated
-        }
-    }
-
-    /**
-     * Baseline dummy templates sesuai persis dengan Figma #276:414
-     */
-    public function getBaselineTemplates(?string $search = null, ?string $category = null): array {
-        $items = [
-            [
-                'id' => 1,
-                'name' => 'Surat Peminjaman Ruang Laboratorium',
-                'category_badge' => 'Peminjaman',
-                'is_new' => true,
-                'file_name' => 'template-surat-peminjaman-ruangan-v2.1.docx',
-                'version' => 'v2.1',
-                'placeholders_count' => 3,
-                'updated_at_formatted' => '12 Oktober 2026',
-                'uploader_name' => 'Dewi Lestari',
-                'file_path' => 'storage/templates/template-surat-peminjaman-ruangan-v2.1.docx',
-            ],
-            [
-                'id' => 2,
-                'name' => 'Surat Undangan Rapat Jurusan',
-                'category_badge' => 'Undangan',
-                'is_new' => false,
-                'file_name' => 'template-surat-undangan-rapat-v2.1.docx',
-                'version' => 'v2.1',
-                'placeholders_count' => 3,
-                'updated_at_formatted' => '12 Oktober 2026',
-                'uploader_name' => 'Nadia Putri',
-                'file_path' => 'storage/templates/template-surat-undangan-rapat-v2.1.docx',
-            ],
-            [
-                'id' => 3,
-                'name' => 'Surat Pengantar Kegiatan Jurusan',
-                'category_badge' => 'Kegiatan',
-                'is_new' => false,
-                'file_name' => 'template-surat-pengantar-kegiatan-v2.1.docx',
-                'version' => 'v2.1',
-                'placeholders_count' => 3,
-                'updated_at_formatted' => '12 Oktober 2026',
-                'uploader_name' => 'Nadia Putri',
-                'file_path' => 'storage/templates/template-surat-pengantar-kegiatan-v2.1.docx',
-            ],
-            [
-                'id' => 4,
-                'name' => 'Nota Dinas Jurusan',
-                'category_badge' => 'Internal',
-                'is_new' => false,
-                'file_name' => 'template-nota-dinas-jurusan-v2.1.docx',
-                'version' => 'v2.1',
-                'placeholders_count' => 3,
-                'updated_at_formatted' => '12 Oktober 2026',
-                'uploader_name' => 'Dewi Lestari',
-                'file_path' => 'storage/templates/template-nota-dinas-jurusan-v2.1.docx',
-            ],
-            [
-                'id' => 5,
-                'name' => 'Surat Pemohonan Narasumber',
-                'category_badge' => 'Undangan',
-                'is_new' => false,
-                'file_name' => 'template-surat-pemohonan-narasumber-v2.1.docx',
-                'version' => 'v2.1',
-                'placeholders_count' => 3,
-                'updated_at_formatted' => '12 Oktober 2026',
-                'uploader_name' => 'Nadia Putri',
-                'file_path' => 'storage/templates/template-surat-pemohonan-narasumber-v2.1.docx',
-            ],
-            [
-                'id' => 6,
-                'name' => 'Surat Keterangan Kegiatan Mahasiswa',
-                'category_badge' => 'Kegiatan',
-                'is_new' => false,
-                'file_name' => 'template-surat-keterangan-kegiatan-v2.1.docx',
-                'version' => 'v2.1',
-                'placeholders_count' => 3,
-                'updated_at_formatted' => '12 Oktober 2026',
-                'uploader_name' => 'Nadia Putri',
-                'file_path' => 'storage/templates/template-surat-keterangan-kegiatan-v2.1.docx',
-            ],
-            [
-                'id' => 7,
-                'name' => 'Surat Permohononan Cuti Akademik',
-                'category_badge' => 'Akademik',
-                'is_new' => false,
-                'file_name' => 'template-surat-pengantar-magang-v2.1.docx',
-                'version' => 'v2.1',
-                'placeholders_count' => 3,
-                'updated_at_formatted' => '12 Oktober 2026',
-                'uploader_name' => 'Nadia Putri',
-                'file_path' => 'storage/templates/template-surat-pengantar-magang-v2.1.docx',
-            ],
-        ];
-
-        if (!empty($_SESSION['staff_custom_templates']) && is_array($_SESSION['staff_custom_templates'])) {
-            $items = array_merge($_SESSION['staff_custom_templates'], $items);
+        $params = [];
+        if ($unitId !== null && $unitId > 0) {
+            $sql .= " AND (dt.academic_unit_id IS NULL OR dt.academic_unit_id = :unit_id OR dt.academic_unit_id = 1)";
+            $params['unit_id'] = $unitId;
         }
 
         if (!empty($search)) {
-            $s = strtolower($search);
-            $items = array_filter($items, function($item) use ($s) {
-                return str_contains(strtolower($item['name']), $s) || str_contains(strtolower($item['file_name']), $s);
-            });
+            $sql .= " AND (dt.name LIKE :search_name OR dt.description LIKE :search_desc OR dt.file_path LIKE :search_file)";
+            $params['search_name'] = "%{$search}%";
+            $params['search_desc'] = "%{$search}%";
+            $params['search_file'] = "%{$search}%";
         }
 
-        if (!empty($category) && $category !== 'semua' && $category !== 'Semua') {
-            $c = strtolower($category);
-            $items = array_filter($items, function($item) use ($c) {
-                return strtolower($item['category_badge']) === $c;
-            });
+        $sql .= " ORDER BY dt.id ASC";
+
+        $stmt = $this->db->prepare($sql);
+        $stmt->execute($params);
+        $rows = $stmt->fetchAll();
+
+        $items = [];
+        foreach ($rows as $row) {
+            $catBadge = self::resolveCategoryBadge((string)$row['name'], (string)($row['document_type_category'] ?? ''));
+
+            if (!empty($category) && $category !== 'semua' && $category !== 'Semua') {
+                if (strtolower($catBadge) !== strtolower($category)) {
+                    continue;
+                }
+            }
+
+            $fileName = $row['version_file_name'] ?: basename((string)$row['file_path']);
+            $verString = $row['version_string'] ?: ('v' . ($row['version'] ?? 1) . '.0');
+            $updatedDate = DocumentTemplateVersion::formatIndonesianDate($row['version_created_at'] ?? $row['updated_at'] ?? $row['created_at']);
+
+            $items[] = [
+                'id'                   => (int) $row['id'],
+                'document_type_id'     => (int) $row['document_type_id'],
+                'name'                 => $row['name'],
+                'category_badge'       => $catBadge,
+                'is_new'               => false,
+                'file_name'            => $fileName,
+                'file_path'            => $row['file_path'],
+                'version'              => $verString,
+                'version_number'       => (int) ($row['version'] ?? 1),
+                'current_version_id'   => !empty($row['current_version_id']) ? (int) $row['current_version_id'] : null,
+                'placeholders_count'   => 3,
+                'updated_at_formatted' => $updatedDate,
+                'uploader_name'        => $row['uploader_name'],
+                'is_active'            => (int) ($row['is_active'] ?? 1),
+            ];
         }
 
-        return array_values($items);
+        return $items;
     }
 
     /**
-     * Baseline versions matching Figma #268:794
+     * Mengambil riwayat versi template dokumen.
      */
-    public function getBaselineVersions(int $templateId): array {
-        return [
-            [
-                'id' => 101,
-                'template_id' => $templateId,
-                'version_string' => 'v2.1',
-                'version_number' => 21,
-                'is_active' => 1,
-                'created_at_formatted' => '12 Oktober 2026',
-                'uploader_name' => 'Dewi Lestari',
-                'change_notes' => 'Nomor surat memakai penanda sistem dan blok tanda tangan Kaprodi ditambahkan.',
-                'file_name' => 'template-surat-pengantar-magang-v2.1.docx',
-                'file_size_kb' => 48,
-                'file_path' => 'storage/templates/template-surat-pengantar-magang-v2.1.docx',
-            ],
-            [
-                'id' => 100,
-                'template_id' => $templateId,
-                'version_string' => 'v2.0',
-                'version_number' => 20,
-                'is_active' => 0,
-                'created_at_formatted' => '12 Oktober 2026',
-                'uploader_name' => 'Dewi Lestari',
-                'change_notes' => 'Nomor surat memakai penanda sistem dan blok tanda tangan Kaprodi ditambahkan.',
-                'file_name' => 'template-surat-pengantar-magang-v2.1.docx',
-                'file_size_kb' => 48,
-                'file_path' => 'storage/templates/template-surat-pengantar-magang-v2.1.docx',
-            ],
-            [
-                'id' => 99,
-                'template_id' => $templateId,
-                'version_string' => 'v1.4',
-                'version_number' => 14,
-                'is_active' => 0,
-                'created_at_formatted' => '12 Oktober 2026',
-                'uploader_name' => 'Dewi Lestari',
-                'change_notes' => 'Nomor surat memakai penanda sistem dan blok tanda tangan Kaprodi ditambahkan.',
-                'file_name' => 'template-surat-pengantar-magang-v2.1.docx',
-                'file_size_kb' => 48,
-                'file_path' => 'storage/templates/template-surat-pengantar-magang-v2.1.docx',
-            ],
-        ];
+    public function getVersions(int $templateId): array {
+        $verModel = new DocumentTemplateVersion();
+        return $verModel->getVersionsByTemplateId($templateId);
     }
+
+    /**
+     * Mengambil detail template berdasarkan ID.
+     */
     public function getDetailsById(int $id): ?array {
         $sql = "
             SELECT dt.*, 
@@ -262,21 +182,156 @@ class DocumentTemplate extends Model {
                    dty.category AS type_category,
                    dty.requires_letter_number,
                    dty.description AS type_description,
-                   COALESCE(su.name, lu.name, stu.name, 'Admin') AS uploader_name,
-                   COALESCE(au.name, 'Semua Prodi') AS unit_name
+                   COALESCE(st.name, lt.name, stu.name, u.email, 'Admin') AS uploader_name,
+                   COALESCE(au.name, 'Semua Prodi') AS unit_name,
+                   dtv.id AS current_version_id,
+                   dtv.version_string,
+                   dtv.file_name AS version_file_name,
+                   dtv.file_size_kb
             FROM {$this->table} dt
-            JOIN document_types dty ON dt.document_type_id = dty.id
+            LEFT JOIN document_types dty ON dt.document_type_id = dty.id
             LEFT JOIN academic_units au ON dt.academic_unit_id = au.id
             LEFT JOIN users u ON dt.uploaded_by = u.id
-            LEFT JOIN students su ON su.user_id = u.id
-            LEFT JOIN lecturers lu ON lu.user_id = u.id
-            LEFT JOIN staff stu ON stu.user_id = u.id
-            WHERE dt.id = :id AND dt.is_active = 1
+            LEFT JOIN staff st ON st.user_id = u.id
+            LEFT JOIN lecturers lt ON lt.user_id = u.id
+            LEFT JOIN students stu ON stu.user_id = u.id
+            LEFT JOIN document_template_versions dtv ON dtv.template_id = dt.id AND dtv.is_active = 1
+            WHERE dt.id = :id
             LIMIT 1
         ";
         $stmt = $this->db->prepare($sql);
         $stmt->execute(['id' => $id]);
         $result = $stmt->fetch();
-        return $result ?: null;
+        if (!$result) {
+            return null;
+        }
+
+        $result['id'] = (int) $result['id'];
+        $result['version_number'] = (int) ($result['version'] ?? 1);
+        $result['current_version_id'] = !empty($result['current_version_id']) ? (int) $result['current_version_id'] : null;
+        $result['file_name'] = $result['version_file_name'] ?: basename((string)$result['file_path']);
+        $result['version'] = $result['version_string'] ?: ('v' . $result['version_number'] . '.0');
+        $result['category_badge'] = self::resolveCategoryBadge((string)$result['name'], (string)($result['type_category'] ?? ''));
+
+        return $result;
+    }
+
+    /**
+     * Membuat template master baru beserta versi perdananya (v1.0).
+     */
+    public function createTemplate(array $data): int {
+        $this->db->beginTransaction();
+        try {
+            $name = (string) $data['name'];
+            $docTypeId = (int) ($data['document_type_id'] ?? 1);
+            $academicUnitId = isset($data['academic_unit_id']) ? (int) $data['academic_unit_id'] : null;
+            $description = (string) ($data['description'] ?? '');
+            $filePath = (string) ($data['file_path'] ?? 'storage/templates/' . basename($name) . '.docx');
+            $uploadedBy = (int) ($data['uploaded_by'] ?? (auth_user()['id'] ?? 1));
+            $fileName = (string) ($data['file_name'] ?? basename($filePath));
+            $fileSizeKb = (int) ($data['file_size_kb'] ?? 45);
+
+            $stmt = $this->db->prepare("
+                INSERT INTO {$this->table} (
+                    document_type_id, academic_unit_id, name, description, file_path,
+                    version, uploaded_by, is_active, created_at, updated_at
+                ) VALUES (
+                    :doc_type_id, :unit_id, :name, :description, :file_path,
+                    1, :uploaded_by, 1, NOW(), NOW()
+                )
+            ");
+            $stmt->execute([
+                'doc_type_id' => $docTypeId,
+                'unit_id'     => $academicUnitId,
+                'name'        => $name,
+                'description' => $description,
+                'file_path'   => $filePath,
+                'uploaded_by' => $uploadedBy,
+            ]);
+
+            $templateId = (int) $this->db->lastInsertId();
+
+            // Masukkan versi v1.0 aktif perdana
+            $stmtVer = $this->db->prepare("
+                INSERT INTO document_template_versions (
+                    template_id, version_string, version_number, file_path, file_name,
+                    file_size_kb, change_notes, is_active, uploaded_by, created_at
+                ) VALUES (
+                    :template_id, 'v1.0', 1, :file_path, :file_name,
+                    :file_size_kb, :notes, 1, :uploaded_by, NOW()
+                )
+            ");
+            $stmtVer->execute([
+                'template_id'  => $templateId,
+                'file_path'    => $filePath,
+                'file_name'    => $fileName,
+                'file_size_kb' => $fileSizeKb,
+                'notes'        => $data['change_notes'] ?? 'Versi rilis perdana',
+                'uploaded_by'  => $uploadedBy,
+            ]);
+
+            $this->db->commit();
+            return $templateId;
+        } catch (\Throwable $e) {
+            $this->db->rollBack();
+            throw $e;
+        }
+    }
+
+    /**
+     * Mengaktifkan versi tertentu sebagai template aktif berjalan.
+     */
+    public function activateVersion(int $templateId, int $versionId): bool {
+        $this->db->beginTransaction();
+        try {
+            // 1. Ambil detail versi target
+            $stmtFind = $this->db->prepare("
+                SELECT * FROM document_template_versions
+                WHERE id = :vid AND template_id = :tid
+                LIMIT 1
+            ");
+            $stmtFind->execute(['vid' => $versionId, 'tid' => $templateId]);
+            $ver = $stmtFind->fetch();
+            if (!$ver) {
+                $this->db->rollBack();
+                return false;
+            }
+
+            // 2. Nonaktifkan seluruh versi untuk template ini
+            $stmtDeactivate = $this->db->prepare("
+                UPDATE document_template_versions
+                SET is_active = 0
+                WHERE template_id = :tid
+            ");
+            $stmtDeactivate->execute(['tid' => $templateId]);
+
+            // 3. Aktifkan versi yang dipilih
+            $stmtActivate = $this->db->prepare("
+                UPDATE document_template_versions
+                SET is_active = 1
+                WHERE id = :vid AND template_id = :tid
+            ");
+            $stmtActivate->execute(['vid' => $versionId, 'tid' => $templateId]);
+
+            // 4. Perbarui pointer versi aktif pada master document_templates
+            $stmtUpdateMaster = $this->db->prepare("
+                UPDATE {$this->table}
+                SET file_path = :file_path,
+                    version = :version_number,
+                    updated_at = NOW()
+                WHERE id = :tid
+            ");
+            $stmtUpdateMaster->execute([
+                'file_path'      => $ver['file_path'],
+                'version_number' => $ver['version_number'],
+                'tid'            => $templateId,
+            ]);
+
+            $this->db->commit();
+            return true;
+        } catch (\Throwable $e) {
+            $this->db->rollBack();
+            throw $e;
+        }
     }
 }
