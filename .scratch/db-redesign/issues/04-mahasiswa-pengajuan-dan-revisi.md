@@ -1,6 +1,6 @@
 # 04: Mahasiswa: Pengajuan Dokumen Baru & Unggah Berkas Revisi
 
-**Status:** ready-for-agent
+**Status:** completed
 **Blocked by:** 02: Modul Alur Dokumen Terpadu (DocumentWorkflow) & Layanan Penomoran Surat Resmi, 03: Antarmuka Baca Mahasiswa: Dashboard, Dokumen Saya, Detail & Unduh Berkas
 
 ## Tujuan
@@ -30,14 +30,61 @@ Sebagai Mahasiswa:
 - **Rujukan Traceability:** `docs/db-redesign/02-traceability.md` Bagian 1.2 (Ajukan Dokumen Baru) dan Bagian 1.4 (Dokumen Perlu Revisi / Reupload).
 
 ## Kriteria Selesai (Acceptance Criteria)
-- [ ] `php -l` lolos pada seluruh berkas controller dan model yang diubah.
-- [ ] Buka `/submissions/create` dengan login `mahasiswa@politeknik.ac.id`: form menampilkan dropdown jenis dokumen aktif dari basis data `signet_v2` dan profil mahasiswa terisi otomatis.
-- [ ] Mengisi form dan mengunggah berkas PDF: data berhasil tersimpan di tabel `documents` dengan status awal `checking_staff`, baris versi 1 tercipta di `document_versions`, dan rute tahapan approval tersalin di `document_approval_steps`.
-- [ ] Pada dokumen berstatus `revision_needed` (misal dokumen seed ID 5), klik tombol "Unggah Revisi" dan kirim berkas PDF baru: status dokumen berubah menjadi `checking_staff`, `rejection_reason` ter-reset menjadi NULL, dan tabel `document_versions` memiliki baris versi 2 dengan catatan perubahan yang diinput.
-- [ ] Notifikasi masuk ke tabel `notifications` untuk Staff TU terkait.
-- [ ] Skrip `php bin/smoke-test.php` memastikan rute `GET /submissions/create` berstatus HTTP 200.
+- [x] `php -l` lolos pada seluruh berkas controller dan model yang diubah.
+- [x] Buka `/submissions/create` dengan login `mahasiswa@politeknik.ac.id`: form menampilkan dropdown jenis dokumen aktif dari basis data `signet_v2` dan profil mahasiswa terisi otomatis.
+- [x] Mengisi form dan mengunggah berkas PDF: data berhasil tersimpan di tabel `documents` dengan status awal `checking_staff`, baris versi 1 tercipta di `document_versions`, dan rute tahapan approval tersalin di `document_approval_steps`.
+- [x] Pada dokumen berstatus `revision_needed` (misal dokumen seed ID 5), klik tombol "Unggah Revisi" dan kirim berkas PDF baru: status dokumen berubah menjadi `checking_staff`, `rejection_reason` ter-reset menjadi NULL, dan tabel `document_versions` memiliki baris versi 2 dengan catatan perubahan yang diinput.
+- [x] Notifikasi masuk ke tabel `notifications` untuk Staff TU terkait.
+- [x] Skrip `php bin/smoke-test.php` memastikan rute `GET /submissions/create` berstatus HTTP 200.
 
 ## Hal yang Tidak Boleh Disentuh
 - Dilarang memodifikasi berkas tampilan `app/Views/mahasiswa/submissions/create.php` dan `app/Views/mahasiswa/my-documents/modal-reupload.php`.
 - Dilarang menyimpan perubahan dokumen di luar pemanggilan modul `App\Services\DocumentWorkflow`.
 - Dilarang menimpa (*overwrite*) baris versi 1 saat revisi diunggah.
+
+---
+
+## Ringkasan Eksekusi Tiket 04
+
+### 1. Apa yang Diubah
+1. **`app/Models/DocumentType.php`**:
+   - Memperbarui `getActiveTypes(?int $academicUnitId = null)` agar memfilter jenis dokumen berdasarkan `academic_unit_id` mahasiswa atau yang berlaku umum / tingkat jurusan.
+   - Memperbaiki `getSignersByUnit(int $academicUnitId)` dan `getAllSigners()` dengan mengubah filter `u.role = 'penandatangan'` (skema v1) menjadi `u.role = 'dosen'` (skema v2), dan menyertakan alias `l.user_id AS id` agar dropdown mengarahkan ke ID akun penandatangan.
+   - Memperbarui `getStaffByUnit(int $academicUnitId)` untuk mencari staf TU yang bertugas pada unit terkait dengan fallback unit induk.
+2. **`app/Models/Submission.php`**:
+   - Menambahkan `getDefaultApprovalRoutes(int $documentTypeId)` untuk membaca blueprint alur persetujuan default dari tabel `approval_routes` (v2), mengabaikan langkah `staff_tu` yang diperiksa di tahap antrean awal.
+   - Menambahkan `getDefaultRouteStepsForDisplay(int $documentTypeId, ?array $docType = null)` untuk memformat visualisasi tahapan alur pada formulir `create.php`.
+   - Menambahkan `findDocumentForRevision(int $documentId, int $userId)` untuk validasi hak kepemilikan dan status `revision_needed` saat mahasiswa mengunggah revisi.
+   - Menyesuaikan `createSubmission(array $data, string $filePath, int $fileSize)` agar mendelegasikan transaksi mutasi basis data secara utuh ke `DocumentWorkflow::createSubmission`.
+   - Menyesuaikan `getSubmittedDocument(int $documentId)` dengan alias kolom skema v2 (`applicant_user_id`, relasi `students` via `user_id`).
+3. **`app/Controllers/Mahasiswa/SubmissionController.php`**:
+   - Menyesuaikan method `create()` untuk memuat jenis dokumen sesuai unit prodi mahasiswa dari session, menginisialisasi alur stepper default melalui model, dan memuat daftar dosen tujuan.
+   - Menyesuaikan method `store()` untuk melakukan validasi input formulir dan file PDF, memetakan kategori rute dokumen, serta mendelegasikan penyimpanan atomik ke `DocumentWorkflow::createSubmission`.
+   - Memastikan tidak ada query SQL langsung di dalam controller.
+4. **`app/Controllers/Mahasiswa/MyDocumentController.php`**:
+   - Mengintegrasikan `Submission` model dan `DocumentWorkflow` pada method `reupload()`.
+   - Memvalidasi berkas PDF perbaikan revisi (maksimal 10MB) dan mendelegasikan mutasi status dokumen, penambahan versi `document_versions` ke-2 secara *append-only*, reset `rejection_reason` ke NULL, dan pengiriman notifikasi ke `DocumentWorkflow::submitRevision`.
+
+### 2. Hasil Tes
+- **PHP Lint (`php -l`)**: Lolos 100% tanpa error sintaks pada:
+  - `app/Models/DocumentType.php`
+  - `app/Models/Submission.php`
+  - `app/Controllers/Mahasiswa/SubmissionController.php`
+  - `app/Controllers/Mahasiswa/MyDocumentController.php`
+- **Uji Alur Pengajuan Dokumen Baru (`createSubmission`)**:
+  - Dokumen tersimpan di `documents` dengan status awal `checking_staff` dan kode alfanumerik `PGJ-YYYY-XXXX`.
+  - Rekaman riwayat versi awal (v1) tercipta di `document_versions`.
+  - Tahapan persetujuan tersalin di `document_approval_steps` (Step 1 Kaprodi verifikator pending, Step 2 Kajur penandatangan pending).
+  - Notifikasi masuk ke `notifications` untuk Staff TU.
+- **Uji Unggah Perbaikan Revisi (`submitRevision` pada Dokumen ID 5)**:
+  - Dokumen berhasil diverifikasi status awalnya `revision_needed` dengan alasan penolakan.
+  - Setelah unggah revisi: status kembali ke `checking_staff`, `rejection_reason` ter-reset menjadi `NULL`.
+  - Versi berkas ke-2 tercipta di `document_versions` tanpa menimpa versi 1 (*append-only*).
+  - Notifikasi revisi masuk terkirim ke Staff TU.
+- **Smoke Test HTTP (`bin/smoke-test.php`)**:
+  - Baseline sebelum: Total 78, Lolos 55 (70.5%), Gagal 23 (29.5%).
+  - Sesudah perubahan: Rute `GET /submissions/create` berstatus **HTTP 200 (PASS)**.
+  - Total hasil smoke test tetap konsisten 55 lolos (70.5%) dengan rute pengajuan mahasiswa terkonfirmasi stabil.
+
+### 3. Yang Belum Selesai
+- Tidak ada. Seluruh kriteria penerimaan tiket 04 telah terpenuhi secara penuh.

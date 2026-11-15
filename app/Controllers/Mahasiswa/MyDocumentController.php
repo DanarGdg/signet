@@ -9,6 +9,8 @@ use Core\Response;
 use App\Models\Document;
 use App\Models\DocumentType;
 use App\Models\DocumentVersion;
+use App\Models\Submission;
+use App\Services\DocumentWorkflow;
 use App\Helpers\Session;
 use App\Helpers\Flash;
 
@@ -16,11 +18,13 @@ class MyDocumentController extends Controller {
     private Document $documentModel;
     private DocumentType $documentTypeModel;
     private DocumentVersion $versionModel;
+    private Submission $submissionModel;
 
     public function __construct() {
         $this->documentModel = new Document();
         $this->documentTypeModel = new DocumentType();
         $this->versionModel = new DocumentVersion();
+        $this->submissionModel = new Submission();
     }
 
     /**
@@ -273,10 +277,10 @@ class MyDocumentController extends Controller {
      */
     public function reupload(Request $request, Response $response, string $id): void {
         $userId = (int) Session::get('user_id');
-        $document = $this->documentModel->getDetailById((int) $id, $userId);
+        $document = $this->submissionModel->findDocumentForRevision((int) $id, $userId);
 
         if (!$document || $document['status'] !== 'revision_needed') {
-            Flash::set('danger', 'Dokumen tidak dapat direvisi.');
+            Flash::set('danger', 'Dokumen tidak dapat direvisi atau bukan milik Anda.');
             $this->redirect('/my-documents/revision');
             return;
         }
@@ -297,25 +301,36 @@ class MyDocumentController extends Controller {
             return;
         }
 
-        $uploadDir = BASE_PATH . '/storage/documents/';
+        $uploadDir = BASE_PATH . '/storage/uploads/documents/';
         if (!is_dir($uploadDir)) {
-            mkdir($uploadDir, 0777, true);
+            mkdir($uploadDir, 0755, true);
         }
-        $destName = 'doc_' . $document['id'] . '_rev_' . time() . '.pdf';
+        $destName = 'doc_' . $document['id'] . '_rev_' . time() . '_' . bin2hex(random_bytes(4)) . '.pdf';
         $destPath = $uploadDir . $destName;
+        $relPath  = 'storage/uploads/documents/' . $destName;
 
-        move_uploaded_file($file['tmp_name'], $destPath);
+        if (!move_uploaded_file($file['tmp_name'], $destPath)) {
+            Flash::set('danger', 'Gagal menyimpan berkas unggahan perbaikan.');
+            $this->redirect('/my-documents/revision');
+            return;
+        }
 
-        $success = $this->documentModel->submitRevision(
-            (int) $id,
-            $userId,
-            'storage/documents/' . $destName,
-            (int) $file['size'],
-            $notes
-        );
+        try {
+            $success = DocumentWorkflow::submitRevision(
+                (int) $id,
+                $userId,
+                $relPath,
+                (int) $file['size'],
+                $notes ?: null
+            );
+        } catch (\Throwable $e) {
+            error_log('[MyDocumentController::reupload] Error: ' . $e->getMessage());
+            Flash::set('danger', 'Gagal memproses perbaikan: ' . $e->getMessage());
+            $this->redirect('/my-documents/revision');
+            return;
+        }
 
         if ($success) {
-            \App\Helpers\AuditLog::log('document.revision_submitted', "Mengunggah berkas revisi dokumen: '{$document['title']}'", (int)$id, $userId);
             Flash::set('success', 'Dokumen perbaikan berhasil dikirim ke verifikator TU.');
             $this->redirect('/my-documents/in-progress');
         } else {

@@ -10,8 +10,19 @@ class DocumentType extends Model {
 
     /**
      * Mengambil daftar seluruh jenis dokumen yang aktif
+     * Jika $academicUnitId disediakan, memfilter sesuai prodi mahasiswa atau berlaku umum.
      */
-    public function getActiveTypes(): array {
+    public function getActiveTypes(?int $academicUnitId = null): array {
+        if ($academicUnitId !== null && $academicUnitId > 0) {
+            $stmt = $this->db->prepare("
+                SELECT * FROM {$this->table}
+                WHERE is_active = 1
+                  AND (academic_unit_id IS NULL OR academic_unit_id = :unit_id OR academic_unit_id = 1)
+                ORDER BY name ASC
+            ");
+            $stmt->execute(['unit_id' => $academicUnitId]);
+            return $stmt->fetchAll();
+        }
         $stmt = $this->db->query("SELECT * FROM {$this->table} WHERE is_active = 1 ORDER BY name ASC");
         return $stmt->fetchAll();
     }
@@ -24,7 +35,7 @@ class DocumentType extends Model {
             SELECT dt.*,
                    au.name AS academic_unit_name
             FROM {$this->table} dt
-            JOIN academic_units au ON dt.academic_unit_id = au.id
+            LEFT JOIN academic_units au ON dt.academic_unit_id = au.id
             WHERE dt.id = :id AND dt.is_active = 1
             LIMIT 1
         ";
@@ -36,15 +47,16 @@ class DocumentType extends Model {
 
     /**
      * Mengambil daftar dosen/penandatangan yang tersedia per unit akademik
-     * untuk tampilan dropdown "Dosen Tujuan" (jalur langsung_dosen / lainnya)
+     * untuk tampilan dropdown "Dosen Tujuan" (jalur langsung_dosen / lainnya).
+     * Alias l.user_id AS id agar dropdown mengarahkan ke users.id untuk tahapan approval.
      */
     public function getSignersByUnit(int $academicUnitId): array {
         $sql = "
-            SELECT l.id, l.name, l.nip AS nim_nip, au.name AS unit_name
+            SELECT l.user_id AS id, l.id AS lecturer_id, l.user_id, l.name, l.nip AS nim_nip, au.name AS unit_name
             FROM lecturers l
             JOIN users u ON u.id = l.user_id
             JOIN academic_units au ON au.id = l.academic_unit_id
-            WHERE u.role = 'penandatangan'
+            WHERE u.role = 'dosen'
               AND (l.academic_unit_id = :unit_id OR l.academic_unit_id = 1)
               AND u.is_active = 1
             ORDER BY l.name ASC
@@ -59,11 +71,11 @@ class DocumentType extends Model {
      */
     public function getAllSigners(): array {
         $sql = "
-            SELECT l.id, l.name, l.nip AS nim_nip, au.name AS unit_name
+            SELECT l.user_id AS id, l.id AS lecturer_id, l.user_id, l.name, l.nip AS nim_nip, au.name AS unit_name
             FROM lecturers l
             JOIN users u ON u.id = l.user_id
             JOIN academic_units au ON au.id = l.academic_unit_id
-            WHERE u.role = 'penandatangan'
+            WHERE u.role = 'dosen'
               AND u.is_active = 1
             ORDER BY l.name ASC
         ";
@@ -76,16 +88,18 @@ class DocumentType extends Model {
      */
     public function getStaffByUnit(int $academicUnitId): ?array {
         $sql = "
-            SELECT st.id, st.name, st.nip AS nim_nip
+            SELECT st.id, st.user_id, st.name, st.nip AS nim_nip, au.name AS unit_name
             FROM staff st
             JOIN users u ON u.id = st.user_id
+            LEFT JOIN academic_units au ON au.id = st.academic_unit_id
             WHERE u.role = 'staff_tu'
-              AND (st.academic_unit_id = :unit_id OR st.academic_unit_id = 2)
+              AND (st.academic_unit_id = :unit_id OR st.academic_unit_id = 2 OR st.academic_unit_id = 1)
               AND u.is_active = 1
+            ORDER BY (st.academic_unit_id = :exact_unit) DESC
             LIMIT 1
         ";
         $stmt = $this->db->prepare($sql);
-        $stmt->execute(['unit_id' => $academicUnitId]);
+        $stmt->execute(['unit_id' => $academicUnitId, 'exact_unit' => $academicUnitId]);
         $res = $stmt->fetch();
         return $res ?: null;
     }
