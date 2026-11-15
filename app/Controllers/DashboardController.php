@@ -17,17 +17,17 @@ class DashboardController extends Controller {
         $userModel = new User();
         $user = $userModel->find($userId) ?? Session::get('user');
 
-        // Modular role-based routing
+        // Modular role-based routing (3 peran mutlak v2: mahasiswa, dosen, staff_tu)
         if ($role === 'staff_tu') {
             $this->redirect('/staff/dashboard');
             return;
-        } elseif (in_array($role, ['dosen', 'verifikator', 'penandatangan'], true)) {
+        } elseif ($role === 'dosen') {
             $this->redirect('/dosen/beranda');
             return;
         }
 
         // State check: apakah mahasiswa sudah mengatur PIN dan Spesimen Tanda Tangan
-        $isConfigured = !empty($user['pin_hash']) && !empty($user['signature_image']);
+        $isConfigured = (!empty($user['pin_hash']) || !empty($user['has_pin'])) && (!empty($user['signature_image']) || !empty($user['has_signature']));
 
         // Parameter pembantu pengujian UI/UX Figma
         $stateParam = $request->input('state');
@@ -39,7 +39,11 @@ class DashboardController extends Controller {
 
         // Ambil dokumen aktivitas terbaru
         $documentModel = new Document();
-        $recentDocuments = $documentModel->getRecentByUser($userId, 5);
+        try {
+            $recentDocuments = $documentModel->getRecentByUser($userId, 5);
+        } catch (\Throwable $e) {
+            $recentDocuments = [];
+        }
 
         $this->render('mahasiswa.dashboard.index', [
             'title'           => 'Beranda',
