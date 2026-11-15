@@ -9,24 +9,23 @@ class Document extends Model {
     protected string $table = 'documents';
 
     /**
-     * Mengambil daftar dokumen terbaru yang diajukan oleh pengguna tertentu.
+     * Mengambil daftar dokumen terbaru yang diajukan oleh mahasiswa tertentu.
      */
     public function getRecentByUser(int $userId, int $limit = 5): array {
         $sql = "
-            SELECT d.*, 
+            SELECT d.*,
                    d.submission_code AS tracking_number,
                    dt.name AS document_type_name,
-                   st.name AS assigned_staff_name,
-                   signer.name AS target_signer_name,
-                   submitter_unit.code AS prodi_code
+                   COALESCE(st.name, '-') AS assigned_staff_name,
+                   l.name AS target_signer_name,
+                   au.code AS prodi_code
             FROM {$this->table} d
-            JOIN document_types dt ON d.document_type_id = dt.id
             JOIN students s ON d.student_id = s.id
+            JOIN document_types dt ON d.document_type_id = dt.id
             LEFT JOIN staff st ON d.staff_id = st.id
-            LEFT JOIN lecturers signer ON d.signer_id = signer.id
-            LEFT JOIN academic_units submitter_unit ON s.academic_unit_id = submitter_unit.id
+            LEFT JOIN lecturers l ON d.signer_id = l.id
+            LEFT JOIN academic_units au ON au.id = s.academic_unit_id
             WHERE s.user_id = :user_id
-              AND d.route_type IN ('pejabat', 'langsung_dosen')
             ORDER BY d.created_at DESC
             LIMIT :limit
         ";
@@ -56,24 +55,26 @@ class Document extends Model {
             SELECT d.*,
                    dt.name AS document_type_name,
                    dt.category AS document_type_category,
-                   s.name AS submitter_name,
-                   s.nim AS submitter_nim,
-                   u_sub.email AS submitter_email,
-                   sub_unit.name AS submitter_unit,
+                   COALESCE(s.name, ol.name, 'Internal Jurusan') AS submitter_name,
+                   COALESCE(s.nim, ol.nip, '-') AS submitter_nim,
+                   COALESCE(su.email, lu.email) AS submitter_email,
+                   COALESCE(su_au.name, lu_au.name, 'Jurusan Teknik Informatika dan Komputer') AS submitter_unit,
                    signer.name AS signer_name,
                    signer.nip AS signer_nip,
-                   u_signer.role AS signer_role,
+                   signer.position AS signer_role,
                    signer.signature_image AS signer_signature,
-                   signer_unit.name AS signer_unit,
+                   signer_au.name AS signer_unit,
                    st.name AS staff_name
             FROM {$this->table} d
             LEFT JOIN document_types dt ON d.document_type_id = dt.id
             LEFT JOIN students s ON d.student_id = s.id
-            LEFT JOIN users u_sub ON s.user_id = u_sub.id
-            LEFT JOIN academic_units sub_unit ON s.academic_unit_id = sub_unit.id
+            LEFT JOIN users su ON s.user_id = su.id
+            LEFT JOIN academic_units su_au ON s.academic_unit_id = su_au.id
+            LEFT JOIN lecturers ol ON d.on_behalf_lecturer_id = ol.id
+            LEFT JOIN users lu ON ol.user_id = lu.id
+            LEFT JOIN academic_units lu_au ON ol.academic_unit_id = lu_au.id
             LEFT JOIN lecturers signer ON d.signer_id = signer.id
-            LEFT JOIN users u_signer ON signer.user_id = u_signer.id
-            LEFT JOIN academic_units signer_unit ON signer.academic_unit_id = signer_unit.id
+            LEFT JOIN academic_units signer_au ON signer.academic_unit_id = signer_au.id
             LEFT JOIN staff st ON d.staff_id = st.id
             WHERE d.submission_code IN (:c1, :c2, :c3, :c4, :c5)
                OR d.letter_number IN (:c6, :c7, :c8, :c9, :c10)
@@ -157,18 +158,18 @@ class Document extends Model {
                    d.submission_code AS tracking_number,
                    dt.name AS document_type_name,
                    dt.category AS document_category,
-                   st.name AS assigned_staff_name,
-                   signer.name AS target_signer_name,
+                   COALESCE(st.name, '-') AS assigned_staff_name,
+                   l.name AS target_signer_name,
                    CASE 
                        WHEN d.route_type = 'tanda_tangan_mandiri' THEN 1
                        WHEN d.route_type = 'langsung_dosen' THEN 2
                        ELSE 4
                    END AS total_steps
             FROM {$this->table} d
-            JOIN document_types dt ON d.document_type_id = dt.id
             JOIN students s ON d.student_id = s.id
+            JOIN document_types dt ON d.document_type_id = dt.id
             LEFT JOIN staff st ON d.staff_id = st.id
-            LEFT JOIN lecturers signer ON d.signer_id = signer.id
+            LEFT JOIN lecturers l ON d.signer_id = l.id
             WHERE s.user_id = :user_id
               AND d.status IN ('checking_staff', 'in_verification', 'waiting_signature')
         ";
@@ -245,9 +246,9 @@ class Document extends Model {
             SELECT d.*, 
                    d.submission_code AS tracking_number,
                    dt.name AS document_type_name,
-                   st.name AS assigned_staff_name,
-                   signer.name AS target_signer_name,
-                   COALESCE(signer.name, st.name, 'Admin') AS rejected_by_name,
+                   COALESCE(st.name, '-') AS assigned_staff_name,
+                   l.name AS target_signer_name,
+                   COALESCE(l.name, st.name, 'Admin') AS rejected_by_name,
                    d.updated_at AS rejected_at,
                    CASE 
                        WHEN d.route_type = 'tanda_tangan_mandiri' THEN 1
@@ -255,10 +256,10 @@ class Document extends Model {
                        ELSE 5
                    END AS total_steps
             FROM {$this->table} d
-            JOIN document_types dt ON d.document_type_id = dt.id
             JOIN students s ON d.student_id = s.id
+            JOIN document_types dt ON d.document_type_id = dt.id
             LEFT JOIN staff st ON d.staff_id = st.id
-            LEFT JOIN lecturers signer ON d.signer_id = signer.id
+            LEFT JOIN lecturers l ON d.signer_id = l.id
             WHERE s.user_id = :user_id
               AND d.status = 'revision_needed'
         ";
@@ -315,13 +316,13 @@ class Document extends Model {
                    d.submission_code AS tracking_number,
                    dt.name AS document_type_name,
                    dt.category AS document_category,
-                   st.name AS assigned_staff_name,
-                   signer.name AS target_signer_name
+                   COALESCE(st.name, '-') AS assigned_staff_name,
+                   l.name AS target_signer_name
             FROM {$this->table} d
-            JOIN document_types dt ON d.document_type_id = dt.id
             JOIN students s ON d.student_id = s.id
+            JOIN document_types dt ON d.document_type_id = dt.id
             LEFT JOIN staff st ON d.staff_id = st.id
-            LEFT JOIN lecturers signer ON d.signer_id = signer.id
+            LEFT JOIN lecturers l ON d.signer_id = l.id
             WHERE s.user_id = :user_id
               AND d.status = 'signed'
               AND d.route_type != 'tanda_tangan_mandiri'
@@ -369,8 +370,8 @@ class Document extends Model {
                    d.submission_code AS tracking_number,
                    dt.name AS document_type_name
             FROM {$this->table} d
-            JOIN document_types dt ON d.document_type_id = dt.id
             JOIN students s ON d.student_id = s.id
+            JOIN document_types dt ON d.document_type_id = dt.id
             WHERE s.user_id = :user_id
               AND d.route_type = 'tanda_tangan_mandiri'
         ";
@@ -404,13 +405,12 @@ class Document extends Model {
                    dt.name AS document_type_name,
                    dt.category AS document_category,
                    dt.requires_letter_number,
-                   s.name AS submitter_name,
-                   s.nim AS submitter_nim,
-                   s.user_id AS submitted_by,
+                   COALESCE(s.name, ol.name, 'Internal Jurusan') AS submitter_name,
+                   COALESCE(s.nim, ol.nip, '-') AS submitter_nim,
                    au.name AS unit_name,
-                   st.name AS assigned_staff_name,
-                   signer.name AS target_signer_name,
-                   COALESCE(signer.name, st.name, 'Kaprodi Teknik Informatika') AS rejected_by_name,
+                   COALESCE(st.name, '-') AS assigned_staff_name,
+                   l.name AS target_signer_name,
+                   COALESCE(l.name, st.name, 'Kaprodi Teknik Informatika') AS rejected_by_name,
                    d.updated_at AS rejected_at,
                    CASE 
                        WHEN d.route_type = 'tanda_tangan_mandiri' THEN 1
@@ -421,11 +421,12 @@ class Document extends Model {
                    latest_ver.file_size,
                    latest_ver.version_number
             FROM {$this->table} d
-            JOIN document_types dt ON d.document_type_id = dt.id
             JOIN students s ON d.student_id = s.id
-            LEFT JOIN academic_units au ON s.academic_unit_id = au.id
+            JOIN document_types dt ON d.document_type_id = dt.id
+            LEFT JOIN lecturers ol ON d.on_behalf_lecturer_id = ol.id
+            LEFT JOIN academic_units au ON au.id = s.academic_unit_id
             LEFT JOIN staff st ON d.staff_id = st.id
-            LEFT JOIN lecturers signer ON d.signer_id = signer.id
+            LEFT JOIN lecturers l ON d.signer_id = l.id
             LEFT JOIN (
                 SELECT dv1.document_id, dv1.file_path, dv1.file_size, dv1.version_number
                 FROM document_versions dv1
@@ -470,12 +471,13 @@ class Document extends Model {
             ]);
 
             $sqlUp = "
-                UPDATE {$this->table}
-                SET status = 'checking_staff', 
-                    current_step = 2, 
-                    rejection_reason = NULL,
-                    updated_at = NOW()
-                WHERE id = :id AND student_id = (SELECT id FROM students WHERE user_id = :user_id LIMIT 1)
+                UPDATE {$this->table} d
+                JOIN students s ON d.student_id = s.id
+                SET d.status = 'checking_staff', 
+                    d.current_step = 2, 
+                    d.rejection_reason = NULL,
+                    d.updated_at = NOW()
+                WHERE d.id = :id AND s.user_id = :user_id
             ";
             $stmtUp = $this->db->prepare($sqlUp);
             $stmtUp->execute(['id' => $documentId, 'user_id' => $userId]);
@@ -495,29 +497,31 @@ class Document extends Model {
         $sql = "
             SELECT d.*, 
                    d.submission_code AS tracking_number,
-                   s.name AS student_name, 
-                   s.nim AS student_nim, 
+                   COALESCE(s.name, ol.name, 'Internal Jurusan') AS student_name, 
+                   COALESCE(s.nim, ol.nip, '-') AS student_nim, 
                    s.semester AS student_semester,
-                   s.class_name AS student_class,
-                   au.name AS student_prodi,
+                   COALESCE(s.class_name, '-') AS student_class,
+                   eu.name AS student_prodi,
                    dt.name AS document_type_name,
                    l.name AS target_signer_name
             FROM {$this->table} d
-            JOIN students s ON d.student_id = s.id
-            JOIN academic_units au ON s.academic_unit_id = au.id
+            LEFT JOIN students s ON d.student_id = s.id
+            LEFT JOIN lecturers ol ON d.on_behalf_lecturer_id = ol.id
             JOIN document_types dt ON d.document_type_id = dt.id
             LEFT JOIN lecturers l ON d.signer_id = l.id
+            LEFT JOIN staff st ON d.staff_id = st.id
+            LEFT JOIN academic_units eu ON eu.id = COALESCE(s.academic_unit_id, ol.academic_unit_id, st.academic_unit_id)
             WHERE 1=1
         ";
         $params = [];
 
-        // Filter unit akademik
+        // Filter unit akademik (unit efektif: mahasiswa / dosen atas nama / staff pengaju)
         if ($unitType === 'prodi') {
-            $sql .= " AND s.academic_unit_id = :unit_id";
+            $sql .= " AND eu.id = :unit_id";
             $params['unit_id'] = $academicUnitId;
         } else {
             // Jurusan: unit itu sendiri atau prodi anaknya
-            $sql .= " AND (au.id = :unit_id1 OR au.parent_id = :unit_id2)";
+            $sql .= " AND (eu.id = :unit_id1 OR eu.parent_id = :unit_id2)";
             $params['unit_id1'] = $academicUnitId;
             $params['unit_id2'] = $academicUnitId;
         }
@@ -534,7 +538,9 @@ class Document extends Model {
         }
 
         if (!empty($search)) {
-            $sql .= " AND (d.title LIKE :s1 OR d.submission_code LIKE :s2 OR s.name LIKE :s3 OR s.nim LIKE :s4)";
+            $sql .= " AND (d.title LIKE :s1 OR d.submission_code LIKE :s2
+                           OR COALESCE(s.name, ol.name, 'Internal Jurusan') LIKE :s3
+                           OR COALESCE(s.nim, ol.nip, '') LIKE :s4)";
             $params['s1'] = "%{$search}%";
             $params['s2'] = "%{$search}%";
             $params['s3'] = "%{$search}%";
@@ -559,17 +565,19 @@ class Document extends Model {
         $sql = "
             SELECT d.status, COUNT(*) as total
             FROM {$this->table} d
-            JOIN students s ON d.student_id = s.id
-            JOIN academic_units au ON s.academic_unit_id = au.id
+            LEFT JOIN students s ON d.student_id = s.id
+            LEFT JOIN lecturers ol ON d.on_behalf_lecturer_id = ol.id
+            LEFT JOIN staff st ON d.staff_id = st.id
+            LEFT JOIN academic_units eu ON eu.id = COALESCE(s.academic_unit_id, ol.academic_unit_id, st.academic_unit_id)
             WHERE 1=1
         ";
         $params = [];
 
         if ($unitType === 'prodi') {
-            $sql .= " AND s.academic_unit_id = :unit_id";
+            $sql .= " AND eu.id = :unit_id";
             $params['unit_id'] = $academicUnitId;
         } else {
-            $sql .= " AND (au.id = :unit_id1 OR au.parent_id = :unit_id2)";
+            $sql .= " AND (eu.id = :unit_id1 OR eu.parent_id = :unit_id2)";
             $params['unit_id1'] = $academicUnitId;
             $params['unit_id2'] = $academicUnitId;
         }
@@ -609,16 +617,18 @@ class Document extends Model {
         // Hitung selesai hari ini
         $sqlToday = "
             SELECT COUNT(*) FROM {$this->table} d
-            JOIN students s ON d.student_id = s.id
-            JOIN academic_units au ON s.academic_unit_id = au.id
+            LEFT JOIN students s ON d.student_id = s.id
+            LEFT JOIN lecturers ol ON d.on_behalf_lecturer_id = ol.id
+            LEFT JOIN staff st ON d.staff_id = st.id
+            LEFT JOIN academic_units eu ON eu.id = COALESCE(s.academic_unit_id, ol.academic_unit_id, st.academic_unit_id)
             WHERE d.status = 'signed' AND DATE(d.updated_at) = CURDATE()
         ";
         $paramsToday = [];
         if ($unitType === 'prodi') {
-            $sqlToday .= " AND s.academic_unit_id = :unit_id";
+            $sqlToday .= " AND eu.id = :unit_id";
             $paramsToday['unit_id'] = $academicUnitId;
         } else {
-            $sqlToday .= " AND (au.id = :unit_id1 OR au.parent_id = :unit_id2)";
+            $sqlToday .= " AND (eu.id = :unit_id1 OR eu.parent_id = :unit_id2)";
             $paramsToday['unit_id1'] = $academicUnitId;
             $paramsToday['unit_id2'] = $academicUnitId;
         }

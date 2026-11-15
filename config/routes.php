@@ -11,6 +11,14 @@ use App\Controllers\Mahasiswa\MyDocumentController;
 use App\Controllers\Mahasiswa\SubmissionController;
 use App\Controllers\Mahasiswa\TemplateController;
 use App\Controllers\Mahasiswa\SelfSignController;
+use App\Controllers\Dosen\DashboardController as DosenDashboardController;
+use App\Controllers\Dosen\ActionController as DosenActionController;
+use App\Controllers\Dosen\RequestController as DosenRequestController;
+use App\Controllers\Dosen\HistoryController as DosenHistoryController;
+use App\Controllers\Dosen\SelfSignController as DosenSelfSignController;
+use App\Controllers\Dosen\SettingsController as DosenSettingsController;
+use App\Controllers\Dosen\MintaSuratController;
+use App\Controllers\Dosen\RiwayatController;
 
 // === Halaman Publik & Auth ===
 $router->get('/', [AuthController::class, 'loginForm']);
@@ -40,7 +48,6 @@ $router->post('/my-documents/{id}/reupload', [MyDocumentController::class, 'reup
 // === Pengajuan Dokumen — Role Mahasiswa (Fase 3) ===
 $router->get('/submissions/create', [SubmissionController::class, 'create'], ['auth', 'role:mahasiswa']);
 $router->post('/submissions/store', [SubmissionController::class, 'store'], ['auth', 'role:mahasiswa', 'csrf']);
-$router->get('/submissions/{id}/success', [SubmissionController::class, 'success'], ['auth', 'role:mahasiswa']);
 
 // === Tanda Tangan Sendiri / Mandiri (Fase 5) ===
 $router->get('/self-sign', [SelfSignController::class, 'index'], ['auth', 'role:mahasiswa']);
@@ -72,15 +79,14 @@ $router->get('/staff/queue/completed', [\App\Controllers\Staff\DocumentQueueCont
 $router->get('/staff/queue/rejected', [\App\Controllers\Staff\DocumentQueueController::class, 'rejected'], ['auth', 'role:staff_tu']);
 $router->get('/staff/dashboard', [\App\Controllers\Staff\BerandaController::class, 'index'], ['auth', 'role:staff_tu']);
 $router->get('/staff/submissions/create', [\App\Controllers\Staff\SubmissionController::class, 'create'], ['auth', 'role:staff_tu']);
+$router->post('/staff/submissions/store', [\App\Controllers\Staff\SubmissionController::class, 'store'], ['auth', 'role:staff_tu', 'csrf']);
+$router->get('/staff/submissions/applicants', [\App\Controllers\Staff\SubmissionController::class, 'applicants'], ['auth', 'role:staff_tu']);
+
+// Modul Staff TU - Pengajuan Saya & Detail
 $router->get('/staff/queue/detail/{id}', [\App\Controllers\Staff\DocumentQueueController::class, 'detail'], ['auth', 'role:staff_tu']);
 $router->get('/staff/queue/verify/{id}', [\App\Controllers\Staff\DocumentQueueController::class, 'detail'], ['auth', 'role:staff_tu']);
 $router->get('/documents/download/{id}', [\App\Controllers\Staff\DocumentQueueController::class, 'download'], ['auth']);
 $router->get('/documents/preview/{id}', [\App\Controllers\Staff\DocumentQueueController::class, 'preview'], ['auth']);
-
-// API Endpoints for interactive staff queue
-$router->get('/api/staff/queue', [\App\Controllers\Staff\DocumentQueueController::class, 'apiQueue'], ['auth', 'role:staff_tu']);
-$router->get('/api/staff/documents/{id}', [\App\Controllers\Staff\DocumentQueueController::class, 'apiDetail'], ['auth', 'role:staff_tu']);
-$router->post('/api/staff/documents/batch', [\App\Controllers\Staff\DocumentActionController::class, 'batchAction'], ['auth', 'role:staff_tu', 'csrf']);
 
 // Modul Pengajuan Saya (Staff TU)
 $router->get('/staff/pengajuan-saya/dalam-proses', [\App\Controllers\Staff\PengajuanSayaController::class, 'inProgress'], ['auth', 'role:staff_tu']);
@@ -89,6 +95,11 @@ $router->get('/staff/pengajuan-saya/selesai', [\App\Controllers\Staff\PengajuanS
 $router->get('/staff/pengajuan-saya/ditarik', [\App\Controllers\Staff\PengajuanSayaController::class, 'withdrawn'], ['auth', 'role:staff_tu']);
 $router->get('/staff/pengajuan/{id}', [\App\Controllers\Staff\PengajuanSayaController::class, 'detail'], ['auth', 'role:staff_tu']);
 $router->post('/staff/pengajuan/{id}/tarik', [\App\Controllers\Staff\PengajuanSayaController::class, 'withdraw'], ['auth', 'role:staff_tu', 'csrf']);
+
+// API Endpoints for interactive staff queue
+$router->get('/api/staff/queue', [\App\Controllers\Staff\DocumentQueueController::class, 'apiQueue'], ['auth', 'role:staff_tu']);
+$router->get('/api/staff/documents/{id}', [\App\Controllers\Staff\DocumentQueueController::class, 'apiDetail'], ['auth', 'role:staff_tu']);
+$router->post('/api/staff/documents/batch', [\App\Controllers\Staff\DocumentActionController::class, 'batchAction'], ['auth', 'role:staff_tu', 'csrf']);
 
 $router->post('/staff/documents/{id}/forward', [\App\Controllers\Staff\DocumentActionController::class, 'forward'], ['auth', 'role:staff_tu', 'csrf']);
 $router->post('/staff/documents/{id}/reject', [\App\Controllers\Staff\DocumentActionController::class, 'reject'], ['auth', 'role:staff_tu', 'csrf']);
@@ -127,18 +138,39 @@ $router->get('/staff/lecturer-requests/{id}', [\App\Controllers\Staff\Permintaan
 $router->post('/staff/lecturer-requests/{id}/send', [\App\Controllers\Staff\PermintaanDosenController::class, 'send'], ['auth', 'role:staff_tu', 'csrf']);
 $router->get('/staff/logs', [\App\Controllers\Staff\ActivityLogController::class, 'index'], ['auth', 'role:staff_tu']);
 
-// === Modul Dosen (Penandatangan & Verifikator) ===
-$router->get('/dosen/dashboard', [\App\Controllers\Dosen\DashboardController::class, 'index'], ['auth', 'role:penandatangan,verifikator']);
-$router->get('/dosen/action/sign', [\App\Controllers\Dosen\DashboardController::class, 'index'], ['auth', 'role:penandatangan,verifikator']);
-$router->get('/dosen/action/acc', [\App\Controllers\Dosen\DashboardController::class, 'index'], ['auth', 'role:penandatangan,verifikator']);
+// === Modul Dosen ===
+// 1. Beranda
+$router->get('/dosen/beranda', [DosenDashboardController::class, 'index'], ['auth', 'role:dosen,verifikator,penandatangan']);
+$router->get('/dosen', [DosenDashboardController::class, 'index'], ['auth', 'role:dosen,verifikator,penandatangan']);
+$router->get('/dosen/dashboard', [DosenDashboardController::class, 'index'], ['auth', 'role:dosen,verifikator,penandatangan']);
 
-// Modul Minta Surat Dosen
-$router->get('/dosen/minta-surat', [\App\Controllers\Dosen\MintaSuratController::class, 'index'], ['auth', 'role:penandatangan,verifikator']);
-$router->get('/dosen/minta-surat/create', [\App\Controllers\Dosen\MintaSuratController::class, 'create'], ['auth', 'role:penandatangan,verifikator']);
-$router->get('/dosen/minta-surat/{id}', [\App\Controllers\Dosen\MintaSuratController::class, 'detail'], ['auth', 'role:penandatangan,verifikator']);
-$router->post('/dosen/minta-surat', [\App\Controllers\Dosen\MintaSuratController::class, 'store'], ['auth', 'role:penandatangan,verifikator', 'csrf']);
-$router->post('/dosen/minta-surat/store', [\App\Controllers\Dosen\MintaSuratController::class, 'store'], ['auth', 'role:penandatangan,verifikator', 'csrf']);
-$router->post('/dosen/minta-surat/{id}/cancel', [\App\Controllers\Dosen\MintaSuratController::class, 'cancel'], ['auth', 'role:penandatangan,verifikator', 'csrf']);
-// Modul Riwayat Tindakan Dosen (Ticket 07)
-$router->get('/dosen/riwayat', [\App\Controllers\Dosen\RiwayatController::class, 'index'], ['auth', 'role:penandatangan,verifikator']);
+// 2. Perlu Tindakan
+$router->get('/dosen/action/sign', [DosenActionController::class, 'signature'], ['auth', 'role:dosen,verifikator,penandatangan']);
+$router->get('/dosen/action/acc', [DosenActionController::class, 'acc'], ['auth', 'role:dosen,verifikator,penandatangan']);
+$router->get('/dosen/perlu-tindakan/tanda-tangan', [DosenActionController::class, 'signature'], ['auth', 'role:dosen,verifikator,penandatangan']);
+$router->get('/dosen/perlu-tindakan/acc', [DosenActionController::class, 'acc'], ['auth', 'role:dosen,verifikator,penandatangan']);
+$router->get('/dosen/perlu-tindakan/tanda-tangan/{id}', [DosenActionController::class, 'signatureDetail'], ['auth', 'role:dosen,verifikator,penandatangan']);
+$router->get('/dosen/perlu-tindakan/acc/{id}', [DosenActionController::class, 'accDetail'], ['auth', 'role:dosen,verifikator,penandatangan']);
+$router->get('/dosen/perlu-tindakan/dari-mahasiswa/{id}', [DosenActionController::class, 'studentDetail'], ['auth', 'role:dosen,verifikator,penandatangan']);
+$router->get('/dosen/perlu-tindakan/{mode}/{id}/pdf', [DosenActionController::class, 'detailPdf'], ['auth', 'role:dosen,verifikator,penandatangan']);
+$router->post('/dosen/perlu-tindakan/{mode}/{id}/tindakan', [DosenActionController::class, 'submitDetailAction'], ['auth', 'role:dosen,verifikator,penandatangan', 'csrf']);
+$router->get('/dosen/perlu-tindakan/dokumen/{id}', [DosenActionController::class, 'review'], ['auth', 'role:dosen,verifikator,penandatangan']);
+$router->get('/dosen/perlu-tindakan/dari-mahasiswa', [DosenActionController::class, 'fromStudent'], ['auth', 'role:dosen,verifikator,penandatangan']);
 
+// 3. Minta Surat (Tiket 01 - 06)
+$router->get('/dosen/minta-surat', [MintaSuratController::class, 'index'], ['auth', 'role:dosen,verifikator,penandatangan']);
+$router->get('/dosen/minta-surat/create', [MintaSuratController::class, 'create'], ['auth', 'role:dosen,verifikator,penandatangan']);
+$router->get('/dosen/minta-surat/{id}', [MintaSuratController::class, 'detail'], ['auth', 'role:dosen,verifikator,penandatangan']);
+$router->post('/dosen/minta-surat', [MintaSuratController::class, 'store'], ['auth', 'role:dosen,verifikator,penandatangan', 'csrf']);
+$router->post('/dosen/minta-surat/store', [MintaSuratController::class, 'store'], ['auth', 'role:dosen,verifikator,penandatangan', 'csrf']);
+$router->post('/dosen/minta-surat/{id}/cancel', [MintaSuratController::class, 'cancel'], ['auth', 'role:dosen,verifikator,penandatangan', 'csrf']);
+
+// 4. Riwayat Tindakan Dokumen Dosen (Tiket 07)
+$router->get('/dosen/riwayat', [RiwayatController::class, 'index'], ['auth', 'role:dosen,verifikator,penandatangan']);
+
+// 5. Tanda Tangan Sendiri
+$router->get('/dosen/tanda-tangan-sendiri', [DosenSelfSignController::class, 'index'], ['auth', 'role:dosen,verifikator,penandatangan']);
+
+// 6. Pengaturan
+$router->get('/dosen/pengaturan/tanda-tangan', [DosenSettingsController::class, 'signature'], ['auth', 'role:dosen,verifikator,penandatangan']);
+$router->get('/dosen/pengaturan/keamanan-pin', [DosenSettingsController::class, 'pin'], ['auth', 'role:dosen,verifikator,penandatangan']);

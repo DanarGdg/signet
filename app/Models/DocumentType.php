@@ -40,9 +40,10 @@ class DocumentType extends Model {
      */
     public function getSignersByUnit(int $academicUnitId): array {
         $sql = "
-            SELECT l.id, l.name, l.nip AS nim_nip
+            SELECT l.id, l.name, l.nip AS nim_nip, au.name AS unit_name
             FROM lecturers l
-            JOIN users u ON l.user_id = u.id
+            JOIN users u ON u.id = l.user_id
+            JOIN academic_units au ON au.id = l.academic_unit_id
             WHERE u.role = 'penandatangan'
               AND (l.academic_unit_id = :unit_id OR l.academic_unit_id = 1)
               AND u.is_active = 1
@@ -60,8 +61,8 @@ class DocumentType extends Model {
         $sql = "
             SELECT l.id, l.name, l.nip AS nim_nip, au.name AS unit_name
             FROM lecturers l
-            JOIN users u ON l.user_id = u.id
-            JOIN academic_units au ON l.academic_unit_id = au.id
+            JOIN users u ON u.id = l.user_id
+            JOIN academic_units au ON au.id = l.academic_unit_id
             WHERE u.role = 'penandatangan'
               AND u.is_active = 1
             ORDER BY l.name ASC
@@ -77,7 +78,7 @@ class DocumentType extends Model {
         $sql = "
             SELECT st.id, st.name, st.nip AS nim_nip
             FROM staff st
-            JOIN users u ON st.user_id = u.id
+            JOIN users u ON u.id = st.user_id
             WHERE u.role = 'staff_tu'
               AND (st.academic_unit_id = :unit_id OR st.academic_unit_id = 2)
               AND u.is_active = 1

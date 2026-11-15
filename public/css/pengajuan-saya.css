@@ -44,6 +44,93 @@ select.filter-control {
 select.filter-control:hover { border-color: #0C7D9E; }
 .filter-label { font-size: 15px; color: #5B6B82; white-space: nowrap; }
 
+/* Banner info antrean: teks di kiri, tautan di kanan */
+.queue-banner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px 24px;
+    flex-wrap: wrap;
+    padding: 16px 24px;
+    border: 1px solid #BFE0EA;
+    border-left: 4px solid #0C7D9E;
+    border-radius: 4px;
+    background: #F0F9FC;
+}
+.queue-banner__body { display: flex; align-items: flex-start; gap: 12px; flex: 1 1 420px; min-width: 0; }
+.queue-banner__icon { flex-shrink: 0; margin-top: 2px; color: #0C7D9E; }
+.queue-banner__text { margin: 0; font-size: 16px; line-height: 1.5; color: #334155; }
+.queue-banner__text strong { color: #0B1F3A; font-weight: 700; }
+.queue-banner__link {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    flex-shrink: 0;
+    padding: 8px 0;
+    font-size: 16px;
+    font-weight: 700;
+    color: #0C7D9E;
+    text-decoration: none;
+    white-space: nowrap;
+}
+.queue-banner__link:hover { color: #096A86; text-decoration: underline; }
+.queue-banner__link svg { transition: transform 0.15s; }
+.queue-banner__link:hover svg { transform: translateX(3px); }
+
+/* Tombol aksi ikon (kotak 40x40) dengan tooltip saat kursor di atasnya */
+.icon-action {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 40px;
+    height: 40px;
+    box-sizing: border-box;
+    border: none;
+    border-radius: 4px;
+    background: #0C7D9E;
+    color: #FFFFFF;
+    text-decoration: none;
+    cursor: pointer;
+    transition: background 0.15s, box-shadow 0.15s;
+}
+.icon-action:hover { background: #096A86; color: #FFFFFF; }
+.icon-action:focus-visible { outline: none; box-shadow: 0 0 0 3px rgba(12, 125, 158, 0.3); }
+/* Tooltip di sisi kiri tombol agar tidak terpotong oleh area gulir tabel */
+.icon-action::after {
+    content: attr(data-tooltip);
+    position: absolute;
+    top: 50%;
+    right: calc(100% + 8px);
+    transform: translateY(-50%);
+    padding: 6px 10px;
+    border-radius: 4px;
+    background: #0B1F3A;
+    color: #FFFFFF;
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 1;
+    white-space: nowrap;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.15s;
+    z-index: 5;
+}
+.icon-action:hover::after,
+.icon-action:focus-visible::after { opacity: 1; }
+
+/* Varian: garis tepi (aksi sekunder) dan tooltip di atas tombol (untuk deretan ikon) */
+.icon-action--outline { background: #FFFFFF; color: #0C7D9E; border: 1px solid #CBD5E1; }
+.icon-action--outline:hover { background: #F0F9FC; color: #096A86; border-color: #0C7D9E; }
+.icon-action--tip-top::after {
+    top: auto;
+    right: auto;
+    bottom: calc(100% + 8px);
+    left: 50%;
+    transform: translateX(-50%);
+}
+.icon-action-group { display: inline-flex; align-items: center; gap: 8px; }
+
 /* Alur: chip langkah dipisah tanda panah */
 .flow-chain { display: flex; align-items: center; gap: 8px; flex-wrap: nowrap; }
 .flow-chip {

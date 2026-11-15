@@ -118,19 +118,19 @@ $thStyle = 'padding: 12px 24px; font-size: 12px; font-weight: 700; color: #64748
 
                                 <!-- Aksi -->
                                 <td style="padding: 18px 24px; white-space: nowrap; text-align: center;">
-                                    <div style="display: inline-flex; align-items: center; gap: 10px;">
+                                    <div class="icon-action-group">
                                         <!-- TODO: Hubungkan ke fitur unduh dokumen resmi setelah tersedia. -->
-                                        <a href="#" style="display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 36px; box-sizing: border-box; padding: 0 14px; font-size: 15px; font-weight: 600; border-radius: 4px; background: #0C7D9E; color: #FFFFFF; text-decoration: none;">
-                                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-                                            <span>Unduh</span>
+                                        <a href="#" class="icon-action icon-action--tip-top" data-tooltip="Unduh" aria-label="Unduh <?= e($doc['code']) ?>">
+                                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
                                         </a>
-                                        <!-- Ikon verifikasi: menuju halaman Verifikasi Dokumen yang sudah ada -->
-                                        <a href="<?= base_url('/verification') ?>" title="Verifikasi" aria-label="Verifikasi"
-                                           style="display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; box-sizing: border-box; border: 1px solid #CBD5E1; border-radius: 4px; background: #FFFFFF; color: #0C7D9E; text-decoration: none;">
-                                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M8 12.5l2.5 2.5L16 9.5"/></svg>
+                                        <!-- Verifikasi: menuju halaman Verifikasi Dokumen yang sudah ada -->
+                                        <a href="<?= base_url('/verification') ?>" class="icon-action icon-action--outline icon-action--tip-top" data-tooltip="Verifikasi" aria-label="Verifikasi <?= e($doc['code']) ?>">
+                                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M8 12.5l2.5 2.5L16 9.5"/></svg>
                                         </a>
                                         <!-- Detail: satu halaman detail untuk semua status -->
-                                        <a href="<?= base_url('/staff/pengajuan/' . (int) $doc['id']) ?>" style="font-size: 15px; font-weight: 600; color: #0C7D9E; text-decoration: none;">Detail</a>
+                                        <a href="<?= base_url('/staff/pengajuan/' . (int) $doc['id']) ?>" class="icon-action icon-action--outline icon-action--tip-top" data-tooltip="Lihat Detail" aria-label="Lihat detail <?= e($doc['code']) ?>">
+                                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+                                        </a>
                                     </div>
                                 </td>
                             </tr>

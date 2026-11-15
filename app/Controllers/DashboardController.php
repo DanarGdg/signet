@@ -21,8 +21,8 @@ class DashboardController extends Controller {
         if ($role === 'staff_tu') {
             $this->redirect('/staff/dashboard');
             return;
-        } elseif ($role === 'verifikator' || $role === 'penandatangan') {
-            $this->redirect('/dosen/dashboard');
+        } elseif (in_array($role, ['dosen', 'verifikator', 'penandatangan'], true)) {
+            $this->redirect('/dosen/beranda');
             return;
         }
 

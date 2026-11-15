@@ -143,11 +143,11 @@ $thStyle = 'padding: 12px 24px; font-size: 12px; font-weight: 700; color: #64748
                                 <!-- Aksi -->
                                 <td style="padding: 18px 24px; white-space: nowrap; text-align: center;">
                                     <!-- Lihat Detail: satu halaman detail untuk semua status -->
-
-                                    <a href="<?= base_url('/staff/pengajuan/' . (int) $doc['id']) ?>" style="display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 40px; box-sizing: border-box; padding: 0 16px; font-size: 15px; font-weight: 600; border-radius: 4px; background: #0C7D9E; color: #FFFFFF; text-decoration: none;">
-                                        <span>Lihat Detail</span>
-                                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                                            <polyline points="9 18 15 12 9 6"></polyline>
+                                    <a href="<?= base_url('/staff/pengajuan/' . (int) $doc['id']) ?>"
+                                       class="icon-action" data-tooltip="Lihat Detail" aria-label="Lihat detail <?= e($doc['code']) ?>">
+                                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                            <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
+                                            <circle cx="12" cy="12" r="3"/>
                                         </svg>
                                     </a>
                                 </td>

@@ -498,11 +498,13 @@ class SelfSignController extends Controller {
             $createdId = $docModel->create([
                 'submission_code'  => $trackingCode,
                 'title'            => $title,
-                'document_type_id' => 3,
+                'document_type_id' => 5, // Bebas Perpustakaan / Mandiri
                 'student_id'       => $studentId,
+                'on_behalf_type'   => 'student',
                 'route_type'       => 'tanda_tangan_mandiri',
                 'status'           => 'signed',
                 'current_step'     => 1,
+                'file_path'        => $savedFileRelPath,
                 'notes'            => json_encode([
                     'page'      => $page,
                     'position'  => $position,
@@ -512,6 +514,7 @@ class SelfSignController extends Controller {
             if ($createdId) {
                 $docId = (int)$createdId;
                 $trackingCode = $this->generateTrackingCode($docId);
+                $docModel->update($docId, ['submission_code' => $trackingCode]);
 
                 // Catat pada tabel signatures untuk verifikasi mandiri
                 $sigStmt = $db->prepare("

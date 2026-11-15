@@ -24,7 +24,7 @@ INSERT INTO users (id, email, password, role, is_active) VALUES
 (4, 'dosen@politeknik.ac.id', '$2y$10$viMBaya3zaXaaCpLBJebPuJusVuZVOUAd8BFaGCd37q0DVfDMcJWa', 'penandatangan', 1),
 (5, 'budi.santoso@politeknik.ac.id', '$2y$10$viMBaya3zaXaaCpLBJebPuJusVuZVOUAd8BFaGCd37q0DVfDMcJWa', 'penandatangan', 1),
 (6, 'hendra.wijaya@politeknik.ac.id', '$2y$10$viMBaya3zaXaaCpLBJebPuJusVuZVOUAd8BFaGCd37q0DVfDMcJWa', 'verifikator', 1)
-ON DUPLICATE KEY UPDATE 
+ON DUPLICATE KEY UPDATE
     password = VALUES(password),
     role = VALUES(role),
     is_active = VALUES(is_active);
@@ -32,7 +32,7 @@ ON DUPLICATE KEY UPDATE
 -- 3. Master Data Mahasiswa
 INSERT INTO students (id, user_id, nim, name, academic_unit_id, semester, class_name, entry_year, phone) VALUES
 (1, 1, '4332301001', 'Danar Mahasiswa', 2, 5, '5C', 2024, '081234567890')
-ON DUPLICATE KEY UPDATE 
+ON DUPLICATE KEY UPDATE
     name = VALUES(name),
     semester = VALUES(semester),
     class_name = VALUES(class_name),
@@ -41,7 +41,7 @@ ON DUPLICATE KEY UPDATE
 -- 4. Master Data Staff TU
 INSERT INTO staff (id, user_id, nip, name, academic_unit_id, service_category, phone) VALUES
 (1, 2, '198501012010121001', 'Admin Prodi Teknik Informatika', 2, 'Layanan Akademik & Kemahasiswaan TI', '081234567891')
-ON DUPLICATE KEY UPDATE 
+ON DUPLICATE KEY UPDATE
     name = VALUES(name),
     service_category = VALUES(service_category),
     phone = VALUES(phone);
@@ -52,7 +52,7 @@ INSERT INTO lecturers (id, user_id, nip, nidn, name, academic_unit_id, position,
 (2, 4, '197002021998031001', '0002027001', 'Prof. Ahmad - Kajur JTIK', 1, 'Ketua Jurusan TIK', '081234567893'),
 (3, 5, '197203031997021001', '0003037201', 'Dr. Budi Santoso, M.T.', 1, 'Dosen Penguji / Pembimbing', '081234567895'),
 (4, 6, '196808121994031002', '0012086801', 'Ir. Hendra Wijaya, M.T.', 1, 'Sekretaris Jurusan', '081234567896')
-ON DUPLICATE KEY UPDATE 
+ON DUPLICATE KEY UPDATE
     name = VALUES(name),
     position = VALUES(position),
     phone = VALUES(phone);
@@ -118,6 +118,7 @@ INSERT INTO documents (id, submission_code, document_type_id, title, subject, st
 (4, 'PGJ-2026-0098', 1, 'Surat Keterangan Mahasiswa Aktif', 'Pengajuan kartu mahasiswa internasional', 1, 1, 2, 'pejabat', 'rejected', 2, 'assets/docs/sample_template.pdf', NULL, 'Berkas yang diunggah berupa foto dan sulit dibaca. Unggah ulang dalam format PDF yang jelas sesuai template.', 'Diperlukan untuk program exchange', '2026-10-22 08:30:00', '2026-10-22 11:20:00'),
 (5, 'PGJ-2026-0084', 3, 'Surat Persetujuan MBKM', 'Persetujuan magang riset laboratorium', 1, 1, 2, 'pejabat', 'revision_needed', 3, 'assets/docs/sample_template.pdf', NULL, 'Nama mitra kegiatan belum tercantum lengkap pada bagian perihal.', 'Riset semester ganjil', '2026-10-21 13:00:00', '2026-10-25 16:40:00'),
 
+
 -- Selesai & Sah
 (8, 'PGJ-2026-0112', 2, 'Surat Pengantar Magang', 'Permohonan magang di PT Telkom Indonesia', 1, 1, 2, 'pejabat', 'signed', 4, 'assets/docs/sample_template.pdf', 'PNJ/TI/2026/0142', NULL, 'Sudah selesai diverifikasi', '2026-10-18 09:00:00', '2026-10-22 16:30:00'),
 (9, 'PGJ-2026-0095', 1, 'Surat Keterangan Mahasiswa Aktif', 'Keperluan pembuatan paspor magang luar negeri', 1, 1, 2, 'pejabat', 'signed', 4, 'assets/docs/sample_template.pdf', 'PNJ/TI/2026/0128', NULL, 'Telah disetujui Kaprodi dan Kajur', '2026-10-15 10:15:00', '2026-10-19 14:00:00'),
@@ -169,7 +170,7 @@ INSERT INTO verification_steps (id, document_id, step_order, verifier_id, role_l
 (10, 14, 2, 2, 'Kajur', 'sign', 'approved', NULL, '2026-10-15 14:00:00'),
 (11, 17, 1, 1, 'Kaprodi', 'verify', 'approved', NULL, '2026-10-15 11:00:00'),
 (12, 17, 2, 2, 'Kajur', 'sign', 'approved', NULL, '2026-10-16 09:15:00')
-ON DUPLICATE KEY UPDATE 
+ON DUPLICATE KEY UPDATE
     role_label=VALUES(role_label),
     action_type=VALUES(action_type),
     status=VALUES(status);

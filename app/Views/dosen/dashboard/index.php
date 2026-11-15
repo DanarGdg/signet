@@ -1,102 +1,117 @@
-<div style="display: flex; flex-direction: column; gap: 24px;">
-    <!-- Welcome Header Figma #475:2 -->
-    <div style="background: #FFFFFF; border: 1px solid #DDE3EC; border-radius: 8px; padding: 28px 32px; box-shadow: 0 1px 2px rgba(0,0,0,0.04);">
-        <h1 style="font-size: 28px; font-weight: 700; color: #0B1F3A; margin: 0 0 6px 0; letter-spacing: -0.01em;">
-            Selamat datang, <?= e($user['name'] ?? 'Bapak/Ibu Dosen') ?>
-        </h1>
-        <p style="font-size: 14px; color: #5B6B82; margin: 0;">
-            Kelola pengesahan dokumen akademik, ajukan surat kedinasan, dan pantau rekam jejak tanda tangan Anda.
-        </p>
-        <div style="width: 60px; height: 2px; background-color: #FFCC00; margin-top: 14px;"></div>
-    </div>
+<?php
+$user = $user ?? auth_user();
+$fullName = trim((string) ($user['name'] ?? ''));
+$firstName = $fullName !== '' ? explode(' ', $fullName)[0] : 'Aulia';
+$stats = $stats ?? ['signature' => 0, 'approval' => 0, 'students' => 0, 'completed' => 0];
+$documents = $documents ?? [];
+$olderCount = (int) ($olderCount ?? 0);
+$quickActions = [
+    ['url' => '/dosen/perlu-tindakan/tanda-tangan', 'label' => 'Saya ingin menandatangani atau menyetujui dokumen', 'count' => (int) $stats['signature'], 'icon' => 'pen'],
+    ['url' => '/dosen/perlu-tindakan/dari-mahasiswa', 'label' => 'Saya ingin meninjau dokumen dari mahasiswa', 'count' => (int) $stats['students'], 'icon' => 'cap'],
+    ['url' => '/dosen/minta-surat', 'label' => 'Saya ingin meminta dibuatkan surat', 'count' => null, 'icon' => 'file'],
+];
+$statCards = [
+    ['label' => 'Perlu tanda tangan', 'value' => (int) $stats['signature'], 'tone' => 'blue', 'icon' => 'pen'],
+    ['label' => 'Perlu ACC', 'value' => (int) $stats['approval'], 'tone' => 'blue', 'icon' => 'shield'],
+    ['label' => 'Dari mahasiswa', 'value' => (int) $stats['students'], 'tone' => 'blue', 'icon' => 'cap'],
+    ['label' => 'Selesai bulan ini', 'value' => (int) $stats['completed'], 'tone' => 'green', 'icon' => 'check'],
+];
+?>
 
-    <!-- Quick Action Cards (Figma Dosen #475:2) -->
-    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 20px;">
-        <!-- Card 1: Perlu Tindakan -->
-        <div style="background: #FFFFFF; border: 1px solid #DDE3EC; border-radius: 8px; padding: 24px; display: flex; flex-direction: column; justify-content: space-between; gap: 16px; box-shadow: 0 1px 2px rgba(0,0,0,0.04);">
-            <div>
-                <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px;">
-                    <div style="width: 44px; height: 44px; border-radius: 8px; background: #E6F4F8; display: flex; align-items: center; justify-content: center; color: #0C7D9E;">
-                        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                            <circle cx="12" cy="12" r="10"></circle>
-                            <polyline points="12 6 12 12 16 14"></polyline>
-                        </svg>
-                    </div>
-                    <span style="background: #FEF3C7; color: #92400E; font-size: 12px; font-weight: 600; padding: 4px 10px; border-radius: 9999px;">
-                        Tindakan
-                    </span>
-                </div>
-                <h3 style="font-size: 18px; font-weight: 600; color: #0B1F3A; margin: 0 0 6px 0;">Perlu Tindakan</h3>
-                <p style="font-size: 14px; color: #5B6B82; margin: 0; line-height: 1.5;">
-                    Periksa dan tandatangani dokumen mahasiswa atau rekan dosen yang membutuhkan persetujuan Anda.
-                </p>
-            </div>
-            <a href="<?= base_url('/dosen/action/sign') ?>" style="display: inline-flex; align-items: center; gap: 8px; color: #0C7D9E; font-weight: 600; font-size: 14px; text-decoration: none;">
-                <span>Buka Dokumen Menunggu</span>
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                    <line x1="5" y1="12" x2="19" y2="12"></line>
-                    <polyline points="12 5 19 12 12 19"></polyline>
-                </svg>
-            </a>
-        </div>
-
-        <!-- Card 2: Minta Surat -->
-        <div style="background: #FFFFFF; border: 1px solid #DDE3EC; border-radius: 8px; padding: 24px; display: flex; flex-direction: column; justify-content: space-between; gap: 16px; box-shadow: 0 1px 2px rgba(0,0,0,0.04);">
-            <div>
-                <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px;">
-                    <div style="width: 44px; height: 44px; border-radius: 8px; background: #ECFDF5; display: flex; align-items: center; justify-content: center; color: #059669;">
-                        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
-                            <polyline points="14 2 14 8 20 8"></polyline>
-                            <line x1="12" y1="18" x2="12" y2="12"></line>
-                            <line x1="9" y1="15" x2="15" y2="15"></line>
-                        </svg>
-                    </div>
-                    <span style="background: #E0F2FE; color: #0369A1; font-size: 12px; font-weight: 600; padding: 4px 10px; border-radius: 9999px;">
-                        Tata Usaha
-                    </span>
-                </div>
-                <h3 style="font-size: 18px; font-weight: 600; color: #0B1F3A; margin: 0 0 6px 0;">Minta Surat</h3>
-                <p style="font-size: 14px; color: #5B6B82; margin: 0; line-height: 1.5;">
-                    Ajukan permohonan pembuatan surat dinas, pengantar penelitian, atau tugas kepada Staff TU.
-                </p>
-            </div>
-            <a href="<?= base_url('/dosen/minta-surat') ?>" style="display: inline-flex; align-items: center; gap: 8px; color: #0C7D9E; font-weight: 600; font-size: 14px; text-decoration: none;">
-                <span>Kelola Permintaan Surat</span>
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                    <line x1="5" y1="12" x2="19" y2="12"></line>
-                    <polyline points="12 5 19 12 12 19"></polyline>
-                </svg>
-            </a>
-        </div>
-
-        <!-- Card 3: Riwayat -->
-        <div style="background: #FFFFFF; border: 1px solid #DDE3EC; border-radius: 8px; padding: 24px; display: flex; flex-direction: column; justify-content: space-between; gap: 16px; box-shadow: 0 1px 2px rgba(0,0,0,0.04);">
-            <div>
-                <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px;">
-                    <div style="width: 44px; height: 44px; border-radius: 8px; background: #F1F5F9; display: flex; align-items: center; justify-content: center; color: #334155;">
-                        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                            <circle cx="12" cy="12" r="10"></circle>
-                            <polyline points="12 6 12 12 14 14"></polyline>
-                            <path d="M3.05 11a9 9 0 1 1 .5 4m-.5 5v-5h5"></path>
-                        </svg>
-                    </div>
-                    <span style="background: #F1F5F9; color: #475569; font-size: 12px; font-weight: 600; padding: 4px 10px; border-radius: 9999px;">
-                        Arsip
-                    </span>
-                </div>
-                <h3 style="font-size: 18px; font-weight: 600; color: #0B1F3A; margin: 0 0 6px 0;">Riwayat Dokumen</h3>
-                <p style="font-size: 14px; color: #5B6B82; margin: 0; line-height: 1.5;">
-                    Lihat catatan audit lengkap seluruh dokumen yang pernah Anda tandatangani atau setujui.
-                </p>
-            </div>
-            <a href="<?= base_url('/dosen/riwayat') ?>" style="display: inline-flex; align-items: center; gap: 8px; color: #0C7D9E; font-weight: 600; font-size: 14px; text-decoration: none;">
-                <span>Lihat Arsip Riwayat</span>
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                    <line x1="5" y1="12" x2="19" y2="12"></line>
-                    <polyline points="12 5 19 12 12 19"></polyline>
-                </svg>
-            </a>
+<div class="dosen-dashboard">
+    <div class="dosen-page-header dosen-dashboard-header">
+        <div class="dosen-page-header-text">
+            <h1 class="dosen-page-title">Selamat datang, <?= e($firstName) ?></h1>
+            <p class="dosen-page-subtitle">Ringkasan dokumen yang menunggu tindakan Anda.</p>
+            <div class="dosen-accent-line"></div>
         </div>
     </div>
+
+    <section class="dosen-quick-actions" aria-label="Aksi cepat">
+        <?php foreach ($quickActions as $index => $action): ?>
+            <a class="dosen-quick-card<?= $index === 0 && $action['count'] > 0 ? ' is-highlighted' : '' ?>" href="<?= e(base_url($action['url'])) ?>">
+                <span class="dosen-quick-card-top">
+                    <span class="dosen-quick-icon" aria-hidden="true">
+                        <?php if ($action['icon'] === 'pen'): ?>
+                            <svg viewBox="0 0 48 48"><path d="m8 33 23-23 7 7-23 23H8v-7Z"/><path d="m27 14 7 7M8 40h31"/></svg>
+                        <?php elseif ($action['icon'] === 'cap'): ?>
+                            <svg viewBox="0 0 48 48"><path d="m4 17 20-11 20 11-20 11L4 17Z"/><path d="M12 22v11l12 7 12-7V22M44 18v14"/></svg>
+                        <?php else: ?>
+                            <svg viewBox="0 0 48 48"><path d="M11 4h18l10 10v30H11zM29 4v11h10M24 22v14M17 29h14"/></svg>
+                        <?php endif; ?>
+                    </span>
+                    <?php if ($action['count'] !== null): ?><span class="dosen-quick-count"><?= (int) $action['count'] ?></span><?php endif; ?>
+                </span>
+                <span class="dosen-quick-label"><?= e($action['label']) ?></span>
+            </a>
+        <?php endforeach; ?>
+    </section>
+
+    <?php if ($olderCount > 0): ?>
+        <div class="dosen-dashboard-warning" role="status">
+            <span aria-hidden="true">!</span>
+            <span><?= $olderCount ?> dokumen sudah menunggu lebih dari 2 hari.</span>
+            <a href="<?= e(base_url('/dosen/perlu-tindakan/tanda-tangan')) ?>">Lihat dokumen terlama <span aria-hidden="true">→</span></a>
+        </div>
+    <?php endif; ?>
+
+    <section class="dosen-stat-grid" aria-label="Ringkasan permintaan">
+        <?php foreach ($statCards as $stat): ?>
+            <article class="dosen-stat-card">
+                <span class="dosen-stat-icon <?= e($stat['tone']) ?>" aria-hidden="true">
+                    <?php if ($stat['icon'] === 'pen'): ?>
+                        <svg viewBox="0 0 24 24"><path d="m4 16 11-11 4 4L8 20H4v-4Z"/><path d="m13 7 4 4"/></svg>
+                    <?php elseif ($stat['icon'] === 'shield'): ?>
+                        <svg viewBox="0 0 24 24"><path d="M12 3 20 6v5c0 5-3.4 8-8 10-4.6-2-8-5-8-10V6l8-3Z"/><path d="m8.5 12 2.2 2.2 4.8-5"/></svg>
+                    <?php elseif ($stat['icon'] === 'cap'): ?>
+                        <svg viewBox="0 0 24 24"><path d="m2 9 10-5 10 5-10 5L2 9Z"/><path d="M6 11v5l6 3 6-3v-5M22 9v7"/></svg>
+                    <?php else: ?>
+                        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m8 12 2.5 2.5L16 9"/></svg>
+                    <?php endif; ?>
+                </span>
+                <span class="dosen-stat-copy">
+                    <span class="dosen-stat-label"><?= e($stat['label']) ?></span>
+                    <strong class="dosen-stat-value"><?= (int) $stat['value'] ?></strong>
+                </span>
+            </article>
+        <?php endforeach; ?>
+    </section>
+
+    <section class="dosen-waiting-card">
+        <div class="dosen-waiting-header">
+            <h2>Menunggu Anda <span class="dosen-waiting-dot" aria-hidden="true"></span></h2>
+            <a href="<?= e(base_url('/dosen/perlu-tindakan/tanda-tangan')) ?>">Lihat semua</a>
+        </div>
+
+        <?php if ($documents === []): ?>
+            <div class="dosen-waiting-empty">
+                <span class="dosen-empty-check" aria-hidden="true">
+                    <svg viewBox="0 0 48 48"><circle cx="24" cy="24" r="16"/><path d="m16 24 5 5 11-12"/></svg>
+                </span>
+                <h3>Tidak ada dokumen yang menunggu.</h3>
+                <p>Dokumen yang memerlukan tanda tangan atau tinjauan Anda akan muncul di sini.</p>
+            </div>
+        <?php else: ?>
+            <div class="dosen-waiting-table-wrap">
+                <table class="dosen-waiting-table">
+                    <thead><tr>
+                        <th>No. Pengajuan</th><th>Nama dokumen</th><th>Pemohon/asal</th><th>Peran</th><th>Jenis tindakan</th><th>Menunggu</th><th>Aksi</th>
+                    </tr></thead>
+                    <tbody>
+                        <?php foreach ($documents as $document): ?>
+                            <tr>
+                                <td class="dosen-doc-code"><?= e($document['submission_code']) ?></td>
+                                <td class="dosen-doc-title"><?= e($document['title']) ?></td>
+                                <td><?= e($document['applicant']) ?></td>
+                                <td><span class="dosen-doc-role"><?= e($document['role_label']) ?></span></td>
+                                <td><span class="dosen-action-type <?= $document['action_label'] === 'ACC' ? 'is-approval' : 'is-signature' ?>"><?= e($document['action_label']) ?></span></td>
+                                <td class="dosen-waiting-time<?= $document['waiting_days'] >= 2 ? ' is-late' : '' ?>"><span aria-hidden="true">◷</span> <?= (int) $document['waiting_days'] ?> hari</td>
+                                <td><a class="dosen-open-document" href="<?= e(base_url($document['action_url'])) ?>">Buka</a></td>
+                            </tr>
+                        <?php endforeach; ?>
+                    </tbody>
+                </table>
+            </div>
+        <?php endif; ?>
+    </section>
 </div>

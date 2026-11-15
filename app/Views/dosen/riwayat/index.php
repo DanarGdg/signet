@@ -115,10 +115,9 @@ $formatIndoDateTime = function (?string $dateStr): array {
             </p>
         </div>
     <?php else: ?>
-        <!-- Tabel Riwayat 10 Kolom (Figma Frame #537:5265) -->
         <div style="background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 8px; overflow: hidden; box-shadow: 0 1px 3px rgba(0,0,0,0.02);">
             <div style="overflow-x: auto;">
-                <table style="width: 100%; border-collapse: collapse; text-align: left; table-layout: fixed;">
+                <table style="width: 100%; border-collapse: collapse; text-align: left;">
                     <thead>
                         <tr style="background-color: #F8FAFC; border-bottom: 1px solid #E2E8F0; height: 48px;">
                             <th style="padding: 12px 6px 12px 14px; font-family: 'DM Sans', sans-serif; font-size: 11px; font-weight: 700; color: #5B6B82; text-transform: uppercase; letter-spacing: 0.04em; white-space: nowrap; width: 110px;">

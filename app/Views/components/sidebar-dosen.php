@@ -2,98 +2,83 @@
 $currentPath = (new \Core\Request())->getPath();
 $currentUser = auth_user();
 
-// Status active untuk accordion
-$isPerluTindakanActive = str_starts_with($currentPath, '/dosen/action');
-$isPengaturanActive = str_starts_with($currentPath, '/settings');
+$isPerluTindakanActive = str_starts_with($currentPath, '/dosen/perlu-tindakan') || str_starts_with($currentPath, '/dosen/action');
+$isPengaturanActive = str_starts_with($currentPath, '/dosen/pengaturan') || str_starts_with($currentPath, '/settings');
 
-// Role & Unit formatting untuk Dosen
-$nip = $currentUser['nim_nip'] ?? '198204152008122001';
-$unitName = $currentUser['unit_name'] ?? 'Teknik Informatika';
-$userRole = $currentUser['role'] ?? 'penandatangan';
-$roleTitle = ($userRole === 'penandatangan') ? 'Dosen · Penandatangan' : 'Dosen · Verifikator';
+// Resolusi profil Dosen untuk footer
+$userName = $currentUser['name'] ?? 'Ir. Hendra Wijaya, M.T.';
+$unitName = $currentUser['unit_name'] ?? 'Kaprodi TI';
+$roleSubtitle = 'Dosen · ' . $unitName;
 ?>
 <aside class="sidebar">
     <div class="sidebar-logo">
-        <a href="<?= base_url('/dashboard') ?>" style="display: flex; align-items: center; justify-content: center; width: 100%;">
+        <a href="<?= base_url('/dosen/beranda') ?>" style="display: flex; align-items: center; justify-content: center; width: 100%;">
             <img src="<?= asset('assets/images/logo_signet_sidebar.png') ?>" alt="SIGNET" style="max-height: 46px; width: auto; object-fit: contain;">
         </a>
     </div>
 
     <ul class="sidebar-menu">
-        <!-- 1. Beranda (Figma #490:6736) -->
-        <li class="sidebar-item <?= ($currentPath === '/dashboard' || $currentPath === '/dosen/dashboard') ? 'active' : '' ?>">
-            <a href="<?= base_url('/dashboard') ?>">
+        <!-- 1. Beranda (Figma Node #479:966) -->
+        <li class="sidebar-item <?= ($currentPath === '/dosen/beranda' || $currentPath === '/dosen' || $currentPath === '/dosen/dashboard' || $currentPath === '/dashboard') ? 'active' : '' ?>">
+            <a href="<?= base_url('/dosen/beranda') ?>">
                 <img src="<?= asset('assets/icons/icon_home.svg') ?>" class="sidebar-icon" alt="">
                 <span>Beranda</span>
             </a>
         </li>
 
-        <!-- 2. Perlu Tindakan (Accordion: Tanda Tangan & ACC) -->
+        <!-- 2. Perlu Tindakan (Accordion - Figma Node #480:1230) -->
         <li class="sidebar-item sidebar-accordion <?= $isPerluTindakanActive ? 'open' : '' ?>">
-            <a href="javascript:void(0)" onclick="toggleSidebarSubmenu('submenu-tindakan')" class="sidebar-accordion-trigger">
+            <a href="javascript:void(0)" onclick="toggleSidebarSubmenu('submenu-perlu-tindakan')" class="sidebar-accordion-trigger">
                 <div style="display: flex; align-items: center; gap: 12px;">
-                    <svg class="sidebar-svg-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                        <circle cx="12" cy="12" r="10"></circle>
-                        <polyline points="12 6 12 12 16 14"></polyline>
-                    </svg>
+                    <img src="<?= asset('assets/icons/icon_ttd_dokumen.svg') ?>" class="sidebar-icon" alt="">
                     <span>Perlu Tindakan</span>
                 </div>
                 <img src="<?= asset('assets/icons/icon_chevron_down.svg') ?>" class="sidebar-chevron" alt="">
             </a>
-            <div id="submenu-tindakan" class="sidebar-submenu" style="<?= $isPerluTindakanActive ? 'display: block;' : 'display: none;' ?>">
+            <div id="submenu-perlu-tindakan" class="sidebar-submenu" style="<?= $isPerluTindakanActive ? 'display: block;' : 'display: none;' ?>">
                 <div class="sidebar-submenu-line">
-                    <a href="<?= base_url('/dosen/action/sign') ?>" class="sidebar-subitem <?= $currentPath === '/dosen/action/sign' ? 'active' : '' ?>">
+                    <a href="<?= base_url('/dosen/perlu-tindakan/tanda-tangan') ?>" class="sidebar-subitem <?= ($currentPath === '/dosen/perlu-tindakan/tanda-tangan' || $currentPath === '/dosen/action/sign') ? 'active' : '' ?>">
                         Tanda Tangan
                     </a>
-                    <a href="<?= base_url('/dosen/action/acc') ?>" class="sidebar-subitem <?= $currentPath === '/dosen/action/acc' ? 'active' : '' ?>">
+                    <a href="<?= base_url('/dosen/perlu-tindakan/acc') ?>" class="sidebar-subitem <?= ($currentPath === '/dosen/perlu-tindakan/acc' || $currentPath === '/dosen/action/acc') ? 'active' : '' ?>">
                         ACC
+                    </a>
+                    <a href="<?= base_url('/dosen/perlu-tindakan/dari-mahasiswa') ?>" class="sidebar-subitem <?= $currentPath === '/dosen/perlu-tindakan/dari-mahasiswa' ? 'active' : '' ?>">
+                        Dari Mahasiswa
                     </a>
                 </div>
             </div>
         </li>
 
-        <!-- 3. Tanda Tangan Sendiri (Figma #7:729) -->
-        <li class="sidebar-item <?= str_starts_with($currentPath, '/self-sign') ? 'active' : '' ?>">
-            <a href="<?= base_url('/self-sign') ?>">
-                <img src="<?= asset('assets/icons/icon_ttd_sendiri.svg') ?>" class="sidebar-icon" alt="">
-                <span>Tanda Tangan Sendiri</span>
-            </a>
-        </li>
-
-        <!-- 4. Minta Surat (Figma #534:4850) -->
+        <!-- 3. Minta Surat (Figma Node #479:974) -->
         <li class="sidebar-item <?= str_starts_with($currentPath, '/dosen/minta-surat') ? 'active' : '' ?>">
             <a href="<?= base_url('/dosen/minta-surat') ?>">
-                <svg class="sidebar-svg-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
-                    <polyline points="14 2 14 8 20 8"></polyline>
-                    <line x1="12" y1="18" x2="12" y2="12"></line>
-                    <line x1="9" y1="15" x2="15" y2="15"></line>
-                </svg>
+                <img src="<?= asset('assets/icons/icon_ajukan.svg') ?>" class="sidebar-icon" alt="">
                 <span>Minta Surat</span>
             </a>
         </li>
 
-        <!-- 5. Riwayat (Figma #537:6437) -->
+        <!-- 4. Riwayat (Figma Node #479:977) -->
         <li class="sidebar-item <?= str_starts_with($currentPath, '/dosen/riwayat') ? 'active' : '' ?>">
             <a href="<?= base_url('/dosen/riwayat') ?>">
-                <svg class="sidebar-svg-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                    <circle cx="12" cy="12" r="10"></circle>
-                    <polyline points="12 6 12 12 14 14"></polyline>
-                    <path d="M3.05 11a9 9 0 1 1 .5 4m-.5 5v-5h5"></path>
+                <svg class="sidebar-svg-icon" width="17" height="17" viewBox="0 0 17 17" fill="none" xmlns="http://www.w3.org/2000/svg">
+                    <path d="M2.2 6.2C3.1 3.5 5.6 1.5 8.6 1.5C12.4 1.5 15.5 4.6 15.5 8.5C15.5 12.4 12.4 15.5 8.6 15.5C5.4 15.5 2.7 13.3 1.9 10.3" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+                    <path d="M1.5 2.8V6.4H5.1" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+                    <path d="M8.6 5.2V8.6L11 10.2" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
                 </svg>
                 <span>Riwayat</span>
             </a>
         </li>
 
-        <!-- 6. Verifikasi Dokumen -->
-        <li class="sidebar-item <?= str_starts_with($currentPath, '/verification') ? 'active' : '' ?>">
-            <a href="<?= base_url('/verification') ?>">
-                <img src="<?= asset('assets/icons/icon_verifikasi.svg') ?>" class="sidebar-icon" alt="">
-                <span>Verifikasi Dokumen</span>
+        <!-- 5. Tanda Tangan Sendiri (Figma Node #479:980) -->
+        <li class="sidebar-item <?= (str_starts_with($currentPath, '/dosen/tanda-tangan-sendiri') || str_starts_with($currentPath, '/self-sign')) ? 'active' : '' ?>">
+            <a href="<?= base_url('/dosen/tanda-tangan-sendiri') ?>">
+                <img src="<?= asset('assets/icons/icon_ttd_sendiri.svg') ?>" class="sidebar-icon" alt="">
+                <span>Tanda Tangan Sendiri</span>
             </a>
         </li>
 
-        <!-- 7. Pengaturan (Accordion) -->
+        <!-- 6. Pengaturan (Accordion - Figma Node #479:984) -->
         <li class="sidebar-item sidebar-accordion <?= $isPengaturanActive ? 'open' : '' ?>">
             <a href="javascript:void(0)" onclick="toggleSidebarSubmenu('submenu-pengaturan-dosen')" class="sidebar-accordion-trigger">
                 <div style="display: flex; align-items: center; gap: 12px;">
@@ -104,27 +89,34 @@ $roleTitle = ($userRole === 'penandatangan') ? 'Dosen · Penandatangan' : 'Dosen
             </a>
             <div id="submenu-pengaturan-dosen" class="sidebar-submenu" style="<?= $isPengaturanActive ? 'display: block;' : 'display: none;' ?>">
                 <div class="sidebar-submenu-line">
-                    <a href="<?= base_url('/settings/signature') ?>" class="sidebar-subitem <?= $currentPath === '/settings/signature' ? 'active' : '' ?>">
+                    <a href="<?= base_url('/dosen/pengaturan/tanda-tangan') ?>" class="sidebar-subitem <?= ($currentPath === '/dosen/pengaturan/tanda-tangan' || $currentPath === '/settings/signature') ? 'active' : '' ?>">
                         Tanda Tangan Saya
                     </a>
-                    <a href="<?= base_url('/settings/pin') ?>" class="sidebar-subitem <?= $currentPath === '/settings/pin' ? 'active' : '' ?>">
+                    <a href="<?= base_url('/dosen/pengaturan/keamanan-pin') ?>" class="sidebar-subitem <?= ($currentPath === '/dosen/pengaturan/keamanan-pin' || $currentPath === '/settings/pin') ? 'active' : '' ?>">
                         Keamanan PIN
                     </a>
                 </div>
             </div>
         </li>
+
+        <!-- 7. Verifikasi Dokumen (Figma Node #479:998) -->
+        <li class="sidebar-item <?= str_starts_with($currentPath, '/verification') ? 'active' : '' ?>">
+            <a href="<?= base_url('/verification') ?>">
+                <img src="<?= asset('assets/icons/icon_verifikasi.svg') ?>" class="sidebar-icon" alt="">
+                <span>Verifikasi Dokumen</span>
+            </a>
+        </li>
     </ul>
 
-    <!-- Footer Sidebar Profil Dosen Sesuai Figma #475:2 -->
+    <!-- Footer Profil Dosen (Figma Node #479:1001 - #479:1012) -->
     <div class="sidebar-footer">
         <div class="sidebar-user">
             <div class="sidebar-avatar">
                 <img src="<?= asset('assets/icons/icon_sidebar_user.svg') ?>" alt="" style="width: 14px; height: 14px; filter: brightness(0) invert(1);">
             </div>
             <div class="sidebar-user-info">
-                <div class="sidebar-user-name" title="<?= e($currentUser['name'] ?? 'Dosen') ?>"><?= e($currentUser['name'] ?? 'Ir. Hendra Wijaya, M.T') ?></div>
-                <div class="sidebar-user-nim"><?= e($roleTitle) ?></div>
-                <div class="sidebar-user-prodi"><?= e($unitName) ?></div>
+                <div class="sidebar-user-name" title="<?= e($userName) ?>"><?= e($userName) ?></div>
+                <div class="sidebar-user-prodi" style="color: #F6FBFF; font-size: 12px;"><?= e($roleSubtitle) ?></div>
             </div>
         </div>
         <form action="<?= base_url('/logout') ?>" method="POST" class="sidebar-logout-form">

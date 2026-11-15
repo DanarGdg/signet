@@ -117,7 +117,9 @@ class VerificationController extends Controller {
         }
 
         $userRole = (string) Session::get('role', 'mahasiswa');
-        $layout = ($userRole === 'staff_tu') ? 'staff' : 'app';
+        $layout = in_array($userRole, ['dosen', 'verifikator', 'penandatangan'], true)
+            ? 'dosen'
+            : ($userRole === 'staff_tu' ? 'staff' : 'app');
 
         $this->render('mahasiswa.verification.index', [
             'title'             => 'Verifikasi Dokumen',
@@ -195,7 +197,9 @@ class VerificationController extends Controller {
         }
 
         $userRole = (string) Session::get('role', 'mahasiswa');
-        $layout = ($userRole === 'staff_tu') ? 'staff' : 'app';
+        $layout = in_array($userRole, ['dosen', 'verifikator', 'penandatangan'], true)
+            ? 'dosen'
+            : ($userRole === 'staff_tu' ? 'staff' : 'app');
 
         $this->render('mahasiswa.verification.index', [
             'title'             => 'Verifikasi Dokumen',

@@ -6,9 +6,8 @@ namespace App\Models;
 use Core\Model;
 
 /**
- * Model Submission — Menangani logika pengajuan dokumen baru oleh mahasiswa.
- * Berbeda dari Document (yang untuk tracking), Submission mengelola proses
- * pembuatan entri dokumen baru + file versi pertama + assignment staff/dosen.
+ * Model Submission
+ * Bertanggung jawab atas penyimpanan dokumen pengajuan mahasiswa beserta versi berkasnya.
  */
 class Submission extends Model {
     protected string $table = 'documents';
@@ -17,7 +16,7 @@ class Submission extends Model {
      * Membuat dokumen baru (pengajuan).
      * Menjalankan transaksi: insert dokumen + insert versi file pertama + (opsional) insert notifikasi.
      *
-     * @param array $data Data dokumen yang akan disimpan
+     * @param array $data Data dokumen yang akan disimpan (termasuk user_id mahasiswa)
      * @param string $filePath Path file PDF yang sudah diupload
      * @param int $fileSize Ukuran file dalam byte
      * @return int|null ID dokumen yang baru dibuat, atau null jika gagal
@@ -25,28 +24,32 @@ class Submission extends Model {
     public function createSubmission(array $data, string $filePath, int $fileSize): ?int {
         $this->db->beginTransaction();
         try {
-            // 1. Generate kode pengajuan unik
-            $submissionCode = $this->generateSubmissionCode($data['route_type'] ?? 'pejabat');
-
-            $userId = (int) ($data['submitted_by'] ?? $data['user_id'] ?? 1);
+            $userId = (int) ($data['user_id'] ?? ($data['submitted_by'] ?? 1));
             $studentId = !empty($data['student_id']) ? (int) $data['student_id'] : null;
             if (!$studentId) {
-                $stQuery = $this->db->prepare("SELECT id FROM students WHERE user_id = :uid LIMIT 1");
-                $stQuery->execute(['uid' => $userId]);
-                $studentId = (int) $stQuery->fetchColumn() ?: 1;
+                $stmtS = $this->db->prepare("SELECT id FROM students WHERE user_id = ? LIMIT 1");
+                $stmtS->execute([$userId]);
+                $studentId = (int) ($stmtS->fetchColumn() ?: 0);
             }
+
+            if (!$studentId) {
+                throw new \Exception("Data profil mahasiswa tidak ditemukan.");
+            }
+
+            // 2. Generate kode pengajuan unik
+            $submissionCode = $this->generateSubmissionCode($data['route_type'] ?? 'pejabat');
 
             $staffId = !empty($data['staff_id']) ? (int) $data['staff_id'] : (!empty($data['assigned_staff_id']) ? (int) $data['assigned_staff_id'] : null);
             $signerId = !empty($data['signer_id']) ? (int) $data['signer_id'] : (!empty($data['target_signer_id']) ? (int) $data['target_signer_id'] : null);
 
-            // 2. Insert record dokumen utama
+            // 3. Insert record dokumen utama
             $sqlDoc = "
                 INSERT INTO {$this->table}
                     (submission_code, title, document_type_id, student_id, staff_id,
-                     signer_id, route_type, status, current_step, notes, created_at, updated_at)
+                     signer_id, on_behalf_type, route_type, status, current_step, notes, created_at, updated_at)
                 VALUES
                     (:code, :title, :doc_type_id, :student_id, :staff_id,
-                     :signer_id, :route_type, :status, :current_step, :notes, NOW(), NOW())
+                     :signer_id, 'student', :route_type, :status, :current_step, :notes, NOW(), NOW())
             ";
             $stmtDoc = $this->db->prepare($sqlDoc);
             $stmtDoc->execute([
@@ -63,7 +66,7 @@ class Submission extends Model {
             ]);
             $documentId = (int) $this->db->lastInsertId();
 
-            // 3. Insert versi file pertama
+            // 4. Insert versi file pertama
             $sqlVer = "
                 INSERT INTO document_versions
                     (document_id, version_number, file_path, file_size, uploaded_by, change_notes, is_final, created_at)
@@ -78,7 +81,7 @@ class Submission extends Model {
                 'user_id'   => $userId,
             ]);
 
-            // 3.5 Otomatisasi generate verification_steps dari approval_routes
+            // 5. Otomatisasi generate verification_steps dari approval_routes
             $routeType = $data['route_type'] ?? 'pejabat';
             if ($routeType === 'pejabat') {
                 $docTypeId = (int) $data['document_type_id'];
@@ -123,7 +126,7 @@ class Submission extends Model {
                 ]);
             }
 
-            // 4. Insert notifikasi untuk mahasiswa
+            // 6. Insert notifikasi untuk mahasiswa
             $sqlNotif = "
                 INSERT INTO notifications (user_id, document_id, title, message, is_read, created_at)
                 VALUES (:user_id, :doc_id, :title, :msg, 0, NOW())
@@ -139,7 +142,9 @@ class Submission extends Model {
             $this->db->commit();
             return $documentId;
         } catch (\Throwable $e) {
-            $this->db->rollBack();
+            if ($this->db->inTransaction()) {
+                $this->db->rollBack();
+            }
             error_log('[Submission::create] Error: ' . $e->getMessage());
             return null;
         }
@@ -156,22 +161,22 @@ class Submission extends Model {
                    s.name            AS submitter_name,
                    dt.name           AS document_type_name,
                    dt.category       AS route_category,
-                   staff.name        AS assigned_staff_name,
-                   signer.name       AS target_signer_name,
+                   st.name           AS assigned_staff_name,
+                   l.name            AS target_signer_name,
                    au.name           AS academic_unit_name
             FROM {$this->table} d
             JOIN document_types dt ON d.document_type_id = dt.id
-            JOIN academic_units au ON dt.academic_unit_id = au.id
             JOIN students s ON d.student_id = s.id
-            LEFT JOIN staff staff  ON d.staff_id = staff.id
-            LEFT JOIN lecturers signer ON d.signer_id = signer.id
+            JOIN academic_units au ON s.academic_unit_id = au.id
+            LEFT JOIN staff st ON d.staff_id = st.id
+            LEFT JOIN lecturers l ON d.signer_id = l.id
             WHERE d.id = :id
             LIMIT 1
         ";
         $stmt = $this->db->prepare($sql);
         $stmt->execute(['id' => $documentId]);
-        $res = $stmt->fetch();
-        return $res ?: null;
+        $row = $stmt->fetch();
+        return $row ?: null;
     }
 
     /**
@@ -201,4 +206,3 @@ class Submission extends Model {
         return $code;
     }
 }
-

@@ -1,0 +1,40 @@
+.dosen-notif-overlay[hidden] { display: none; }
+#dosenNotifTrigger.topbar-bell-wrapper { padding: 0; border: 0; background: transparent; cursor: pointer; }
+.dosen-notif-overlay { position: fixed; z-index: 3000; inset: 0; display: flex; justify-content: flex-end; background: rgba(4, 34, 48, .38); backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px); }
+.dosen-notif-drawer { width: min(490px, 100vw); height: 100%; display: flex; flex-direction: column; overflow: hidden; background: #fff; color: #0b1f3a; box-shadow: -8px 0 30px rgba(0,0,0,.12); animation: dosen-notif-enter .18s ease-out; }
+@keyframes dosen-notif-enter { from { transform: translateX(24px); opacity: .7; } to { transform: translateX(0); opacity: 1; } }
+.dosen-notif-header { flex: 0 0 120px; box-sizing: border-box; padding: 20px 24px 0; border-bottom: 1px solid #e4e9ef; }
+.dosen-notif-title-row { display: flex; align-items: center; justify-content: space-between; gap: 14px; }
+.dosen-notif-title-row h2 { margin: 0; font-size: 20px; line-height: 1.5; }
+.dosen-notif-mark-all { padding: 0; border: 0; background: none; color: #0c7d9e; cursor: pointer; font-size: 12px; font-weight: 600; }
+.dosen-notif-tabs { display: flex; height: 48px; align-items: flex-end; gap: 12px; }
+.dosen-notif-tabs button { display: inline-flex; height: 34px; align-items: center; gap: 7px; padding: 0 4px 8px; border: 0; border-bottom: 2px solid transparent; background: transparent; color: #5b6b82; cursor: pointer; font-size: 13px; }
+.dosen-notif-tabs button.is-active { border-color: #0c7d9e; color: #0c7d9e; font-weight: 700; }
+.dosen-notif-tabs button span { min-width: 19px; height: 19px; display: inline-flex; align-items: center; justify-content: center; padding: 0 4px; box-sizing: border-box; border-radius: 10px; background: #e5edf2; color: #475569; font-size: 10px; }
+.dosen-notif-tabs button.is-active span { background: #0c7d9e; color: #fff; }
+.dosen-notif-list { flex: 1; overflow-y: auto; overscroll-behavior: contain; }
+.dosen-notif-group-title { height: 32px; box-sizing: border-box; display: flex; align-items: center; padding: 0 17px; background: #f1f4f8; color: #64748b; font-size: 10px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; }
+.dosen-notif-item { padding: 14px 17px 13px; border-bottom: 1px solid #edf1f4; background: #fff; }
+.dosen-notif-item.is-unread { background: #f3fbfd; }
+.dosen-notif-item-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 14px; }
+.dosen-notif-item-title { display: flex; align-items: baseline; gap: 8px; color: #0b1f3a; font-size: 12px; font-weight: 700; line-height: 1.35; }
+.dosen-notif-item.is-read .dosen-notif-item-title { font-weight: 600; }
+.dosen-notif-dot { flex: 0 0 7px; width: 7px; height: 7px; border-radius: 50%; background: #0c7d9e; }
+.dosen-notif-dot.is-danger { background: #ef476f; }
+.dosen-notif-time { flex-shrink: 0; color: #94a3b8; font-size: 10px; white-space: nowrap; }
+.dosen-notif-message { margin: 5px 0 0 15px; color: #5b6b82; font-size: 11px; line-height: 1.45; }
+.dosen-notif-actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 9px 0 0 15px; }
+.dosen-notif-actions a, .dosen-notif-actions button { min-height: 28px; display: inline-flex; align-items: center; justify-content: center; padding: 0 10px; border: 1px solid #cbd5e1; border-radius: 4px; background: #fff; color: #0c7d9e; cursor: pointer; font-size: 10px; font-weight: 600; text-decoration: none; }
+.dosen-notif-actions a:first-child { border-color: #0c7d9e; background: #0c7d9e; color: #fff; }
+.dosen-notif-empty, .dosen-notif-loading, .dosen-notif-error { padding: 32px 20px; color: #64748b; font-size: 13px; text-align: center; }
+.dosen-notif-error { color: #b91c1c; }
+.dosen-notif-footer { flex: 0 0 49px; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 0 24px; border-top: 1px solid #e4e9ef; color: #64748b; font-size: 10px; }
+.dosen-notif-footer a { color: #0c7d9e; font-weight: 700; text-decoration: none; white-space: nowrap; }
+body.dosen-notif-open { overflow: hidden; }
+@media (max-width: 520px) {
+    .dosen-notif-drawer { width: 100vw; }
+    .dosen-notif-header { padding-right: 16px; padding-left: 16px; }
+    .dosen-notif-item { padding-right: 14px; padding-left: 14px; }
+    .dosen-notif-footer { padding: 0 16px; }
+}
+@media (prefers-reduced-motion: reduce) { .dosen-notif-drawer { animation: none; } }

@@ -18,7 +18,6 @@ use App\Helpers\FileUpload;
  * Routes:
  *   GET  /submissions/create  → create()
  *   POST /submissions/store   → store()
- *   GET  /submissions/{id}/success → success()
  */
 class SubmissionController extends Controller {
     private DocumentType $docTypeModel;
@@ -146,11 +145,10 @@ class SubmissionController extends Controller {
         }
 
         // --- 5. Tentukan routing logic berdasarkan kategori jenis dokumen ---
-        $unitId          = (int) ($user['academic_unit_id'] ?? 1);
-        $assignedStaff   = null;
-        $assignedStaffId = null;
-        $status          = 'checking_staff';
-        $currentStep     = 1;
+        $unitId      = (int) ($user['academic_unit_id'] ?? 1);
+        $staffId     = null;
+        $status      = 'checking_staff';
+        $currentStep = 1;
 
         if ($isLainnya) {
             $routeType = 'langsung_dosen';
@@ -160,22 +158,19 @@ class SubmissionController extends Controller {
         }
 
         if ($routeType === 'pejabat') {
-            // Jalur pejabat: langsung dikirim dan diperiksa Staff TU unit mahasiswa
-            $assignedStaff   = $this->docTypeModel->getStaffByUnit($unitId);
-            $assignedStaffId = $assignedStaff ? (int)$assignedStaff['id'] : null;
-            $status          = 'checking_staff';
-            $currentStep     = 1;
+            // Jalur pejabat: diperiksa Staff TU unit mahasiswa
+            $assignedStaff = $this->docTypeModel->getStaffByUnit($unitId);
+            $staffId       = $assignedStaff ? (int)$assignedStaff['id'] : null;
+            $status        = 'checking_staff';
         } elseif ($routeType === 'langsung_dosen') {
-            // Jalur langsung ke dosen: langsung menunggu tanda tangan dosen
+            // Jalur langsung ke dosen
             if (!$targetSignerId) {
                 $signersInUnit  = $this->docTypeModel->getAllSigners();
                 $targetSignerId = !empty($signersInUnit) ? (int)$signersInUnit[0]['id'] : null;
             }
-            $status      = 'waiting_signature';
-            $currentStep = 1;
+            $status = 'waiting_signature';
         } elseif ($routeType === 'tanda_tangan_mandiri') {
-            $status      = 'signed';
-            $currentStep = 1;
+            $status = 'signed';
         }
 
         $studentId = (int) (Session::get('student_id') ?? ($user['student_id'] ?? 0));
@@ -183,18 +178,16 @@ class SubmissionController extends Controller {
         // --- 6. Simpan ke database ---
         $documentId = $this->submissionModel->createSubmission(
             [
-                'title'             => $title,
-                'document_type_id'  => $documentTypeId,
-                'student_id'        => $studentId ?: null,
-                'submitted_by'      => $userId,
-                'staff_id'          => $assignedStaffId,
-                'assigned_staff_id' => $assignedStaffId,
-                'signer_id'         => $targetSignerId,
-                'target_signer_id'  => $targetSignerId,
-                'route_type'        => $routeType,
-                'status'            => $status,
-                'current_step'      => $currentStep,
-                'notes'             => $notes ?: null,
+                'title'            => $title,
+                'document_type_id' => $documentTypeId,
+                'user_id'          => $userId,
+                'student_id'       => $studentId ?: null,
+                'staff_id'         => $staffId,
+                'signer_id'        => $targetSignerId,
+                'route_type'       => $routeType,
+                'status'           => $status,
+                'current_step'     => $currentStep,
+                'notes'            => $notes ?: null,
             ],
             $uploadResult['path'],
             $uploadResult['size']
