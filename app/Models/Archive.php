@@ -1,0 +1,392 @@
+<?php
+declare(strict_types=1);
+
+namespace App\Models;
+
+use Core\Model;
+use PDO;
+
+class Archive extends Model {
+    protected string $table = 'v_buku_besar_arsip';
+
+    /**
+     * Mengambil daftar arsip surat berdasarkan filter yang aktif dari database view v_buku_besar_arsip
+     */
+    public function getArchives(
+        string $tab = 'semua',
+        ?string $search = null,
+        ?string $year = '2026',
+        ?string $docType = 'semua',
+        ?string $prodi = 'semua'
+    ): array {
+        $sql = "SELECT * FROM {$this->table} WHERE 1=1";
+        $params = [];
+
+        // 1. Tab filter
+        if ($tab === 'selesai') {
+            $sql .= " AND document_status = 'signed'";
+        } elseif ($tab === 'dibatalkan') {
+            $sql .= " AND document_status IN ('rejected', 'withdrawn')";
+        } elseif ($tab === 'menunggu_ttd') {
+            $sql .= " AND document_status = 'waiting_signature'";
+        }
+
+        // 2. Year filter
+        if (!empty($year) && $year !== 'semua') {
+            $sql .= " AND letter_year = :year";
+            $params['year'] = (int) $year;
+        }
+
+        // 3. Document Type filter
+        if (!empty($docType) && $docType !== 'semua') {
+            $docLower = strtolower($docType);
+            if ($docLower === 'keterangan') {
+                $sql .= " AND (LOWER(document_title) LIKE '%keterangan%' OR LOWER(document_type_name) LIKE '%keterangan%')";
+            } elseif ($docLower === 'pengantar') {
+                $sql .= " AND (LOWER(document_title) LIKE '%pengantar%' OR LOWER(document_type_name) LIKE '%pengantar%')";
+            } elseif ($docLower === 'rekomendasi') {
+                $sql .= " AND (LOWER(document_title) LIKE '%rekomendasi%' OR LOWER(document_type_name) LIKE '%rekomendasi%')";
+            } elseif ($docLower === 'mbkm') {
+                $sql .= " AND (LOWER(document_title) LIKE '%mbkm%' OR LOWER(document_type_name) LIKE '%mbkm%')";
+            } elseif ($docLower === 'internal') {
+                $sql .= " AND (LOWER(document_title) LIKE '%laboratorium%' OR LOWER(document_title) LIKE '%peminjaman%' OR LOWER(document_type_category) = 'internal')";
+            } elseif ($docLower === 'akademik') {
+                $sql .= " AND (LOWER(document_title) LIKE '%lulus%' OR LOWER(document_type_category) = 'akademik')";
+            } else {
+                $sql .= " AND LOWER(CONCAT_WS(' ', document_title, document_type_name)) LIKE :docType";
+                $params['docType'] = '%' . $docLower . '%';
+            }
+        }
+
+        // 4. Academic Unit / Prodi filter
+        if (!empty($prodi) && $prodi !== 'semua') {
+            $prodiLower = strtolower($prodi);
+            if ($prodiLower === 'ti') {
+                $sql .= " AND (academic_unit_code = 'TI' OR LOWER(academic_unit_name) LIKE '%informatika%')";
+            } elseif ($prodiLower === 'tmd') {
+                $sql .= " AND (academic_unit_code = 'TMD' OR LOWER(academic_unit_name) LIKE '%multimedia%')";
+            } elseif ($prodiLower === 'rks') {
+                $sql .= " AND (academic_unit_code = 'RKS' OR LOWER(academic_unit_name) LIKE '%keamanan%')";
+            } else {
+                $sql .= " AND LOWER(CONCAT_WS(' ', academic_unit_name, academic_unit_code)) LIKE :prodi";
+                $params['prodi'] = '%' . $prodiLower . '%';
+            }
+        }
+
+        // 5. Search keyword filter
+        if (!empty($search)) {
+            $sql .= " AND LOWER(CONCAT_WS(' ', document_title, letter_number, submission_code, applicant_name, applicant_identifier, document_subject)) LIKE :search";
+            $params['search'] = '%' . strtolower($search) . '%';
+        }
+
+        $sql .= " ORDER BY letter_year DESC, sequence_number DESC, finalized_at DESC, document_id DESC";
+
+        $stmt = $this->db->prepare($sql);
+        $stmt->execute($params);
+        $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
+
+        return array_map(fn($row) => $this->formatArchiveRow($row), $rows);
+    }
+
+    /**
+     * Menghitung metrik ringkasan kartu dan tab arsip dari database v2
+     */
+    public function getCounts(
+        ?string $year = '2026',
+        ?string $docType = 'semua',
+        ?string $prodi = 'semua',
+        ?string $search = null
+    ): array {
+        // Tab counts dihitung berdasarkan filter dropdown/search aktif
+        $allForFilters = $this->getArchives('semua', $search, $year, $docType, $prodi);
+        $tabSemua = count($allForFilters);
+        $tabMenunggu = count($this->getArchives('menunggu_ttd', $search, $year, $docType, $prodi));
+        $tabSelesai = count($this->getArchives('selesai', $search, $year, $docType, $prodi));
+        $tabDibatalkan = count($this->getArchives('dibatalkan', $search, $year, $docType, $prodi));
+
+        // Card statistics (berdasarkan filter tahun aktif)
+        $yearFilter = (!empty($year) && $year !== 'semua') ? (int)$year : null;
+
+        $totalSql = "SELECT COUNT(*) FROM {$this->table}";
+        $monthSql = "SELECT COUNT(*) FROM {$this->table} WHERE (MONTH(finalized_at) = MONTH(CURRENT_DATE()) AND YEAR(finalized_at) = YEAR(CURRENT_DATE())) OR (finalized_at IS NULL AND MONTH(submitted_at) = MONTH(CURRENT_DATE()) AND YEAR(submitted_at) = YEAR(CURRENT_DATE()))";
+        $cancelSql = "SELECT COUNT(*) FROM {$this->table} WHERE document_status IN ('rejected', 'withdrawn')";
+
+        $params = [];
+        if ($yearFilter !== null) {
+            $totalSql .= " WHERE letter_year = :year";
+            $monthSql .= " AND letter_year = :year";
+            $cancelSql .= " AND letter_year = :year";
+            $params['year'] = $yearFilter;
+        }
+
+        $stmtTotal = $this->db->prepare($totalSql);
+        $stmtTotal->execute($params);
+        $totalSurat = (int)$stmtTotal->fetchColumn();
+
+        $stmtMonth = $this->db->prepare($monthSql);
+        $stmtMonth->execute($params);
+        $bulanIni = (int)$stmtMonth->fetchColumn();
+
+        $stmtCancel = $this->db->prepare($cancelSql);
+        $stmtCancel->execute($params);
+        $dibatalkan = (int)$stmtCancel->fetchColumn();
+
+        return [
+            'total_surat'      => $totalSurat,
+            'bulan_ini'        => $bulanIni,
+            'menunggu_ttd'     => 0, // Dalam buku besar arsip, seluruh berkas telah disahkan atau dibatalkan
+            'dibatalkan'       => $dibatalkan,
+            'tab_semua'        => $tabSemua,
+            'tab_menunggu_ttd' => $tabMenunggu,
+            'tab_selesai'      => $tabSelesai,
+            'tab_dibatalkan'   => $tabDibatalkan,
+        ];
+    }
+
+    /**
+     * Mengambil rincian arsip surat untuk panel drawer
+     */
+    public function getDetail(int|string $id): ?array {
+        $docId = (int)$id;
+
+        // 1. Ambil proyeksi utama dari v_buku_besar_arsip
+        $stmt = $this->db->prepare("SELECT * FROM {$this->table} WHERE document_id = :id LIMIT 1");
+        $stmt->execute(['id' => $docId]);
+        $row = $stmt->fetch(PDO::FETCH_ASSOC);
+
+        // Jika dokumen belum masuk status final atau query view tidak menemukan, fallback ke tabel documents langsung
+        if (!$row) {
+            $stmtFallback = $this->db->prepare("
+                SELECT 
+                    d.id AS document_id,
+                    d.submission_code,
+                    COALESCE(ln.letter_number, d.letter_number, '-') AS letter_number,
+                    ln.sequence_number,
+                    COALESCE(ln.year, YEAR(d.created_at)) AS letter_year,
+                    d.title AS document_title,
+                    d.subject AS document_subject,
+                    dt.name AS document_type_name,
+                    dt.category AS document_type_category,
+                    d.applicant_type,
+                    d.applicant_user_id,
+                    CASE 
+                        WHEN d.applicant_type = 'mahasiswa' THEN stu.name
+                        WHEN d.applicant_type = 'dosen' THEN lect.name
+                        WHEN d.applicant_type = 'unit_internal' THEN au_doc.name
+                        ELSE COALESCE(stu.name, lect.name, creator.email)
+                    END AS applicant_name,
+                    CASE 
+                        WHEN d.applicant_type = 'mahasiswa' THEN stu.nim
+                        WHEN d.applicant_type = 'dosen' THEN lect.nip
+                        ELSE '-'
+                    END AS applicant_identifier,
+                    au_doc.name AS academic_unit_name,
+                    au_doc.code AS academic_unit_code,
+                    d.route_type,
+                    d.status AS document_status,
+                    d.file_path,
+                    signer_u.name AS final_signer_name,
+                    signer_u.nip AS final_signer_nip,
+                    sig.signed_at AS finalized_at,
+                    ln.allocated_at,
+                    d.rejection_reason,
+                    d.created_at AS submitted_at,
+                    d.updated_at
+                FROM documents d
+                LEFT JOIN document_types dt ON d.document_type_id = dt.id
+                LEFT JOIN academic_units au_doc ON d.applicant_academic_unit_id = au_doc.id
+                LEFT JOIN users creator ON d.created_by = creator.id
+                LEFT JOIN students stu ON d.applicant_user_id = stu.user_id
+                LEFT JOIN lecturers lect ON d.applicant_user_id = lect.user_id
+                LEFT JOIN letter_numbers ln ON ln.document_id = d.id
+                LEFT JOIN (
+                    SELECT s1.document_id, s1.user_id, s1.signed_at, l.name, l.nip
+                    FROM signatures s1
+                    JOIN lecturers l ON s1.user_id = l.user_id
+                    WHERE s1.id = (
+                        SELECT MAX(s2.id) 
+                        FROM signatures s2 
+                        WHERE s2.document_id = s1.document_id
+                    )
+                ) signer_u ON signer_u.document_id = d.id
+                LEFT JOIN signatures sig ON sig.document_id = d.id AND sig.signature_type = 'digital'
+                WHERE d.id = :id
+                LIMIT 1
+            ");
+            $stmtFallback->execute(['id' => $docId]);
+            $row = $stmtFallback->fetch(PDO::FETCH_ASSOC);
+        }
+
+        if (!$row) {
+            return null;
+        }
+
+        $formatted = $this->formatArchiveRow($row);
+
+        // 2. Ambil riwayat kronologis tahapan verifikasi / tanda tangan
+        $stmtSteps = $this->db->prepare("
+            SELECT das.*, 
+                   COALESCE(l.name, s.name, u.email, das.role_label) AS approver_name
+            FROM document_approval_steps das
+            LEFT JOIN users u ON das.approver_user_id = u.id
+            LEFT JOIN lecturers l ON das.approver_user_id = l.user_id
+            LEFT JOIN staff s ON das.approver_user_id = s.user_id
+            WHERE das.document_id = :doc_id
+            ORDER BY das.step_order ASC
+        ");
+        $stmtSteps->execute(['doc_id' => $docId]);
+        $steps = $stmtSteps->fetchAll(PDO::FETCH_ASSOC);
+
+        $timeline = [];
+
+        // Tahap Diajukan
+        $subDate = !empty($row['submitted_at']) ? date('j M Y, H.i', strtotime($row['submitted_at'])) : '-';
+        $timeline[] = [
+            'title'  => 'Diajukan',
+            'desc'   => ($row['applicant_name'] ?? 'Pemohon') . ' · ' . $subDate,
+            'status' => 'done',
+        ];
+
+        // Tahapan Pemeriksaan & Approval
+        if (!empty($steps)) {
+            foreach ($steps as $step) {
+                $actLabel = ($step['action_type'] === 'sign') ? 'Tanda Tangan' : 'Verifikasi/ACC';
+                $timeText = !empty($step['action_at']) ? ' · ' . date('j M Y, H.i', strtotime($step['action_at'])) : '';
+                
+                $stepStatus = match ($step['status']) {
+                    'approved'    => 'done',
+                    'rejected'    => 'rejected',
+                    'in_progress' => 'current',
+                    default       => 'pending',
+                };
+
+                $timeline[] = [
+                    'title'  => $step['role_label'] ?: ucfirst($step['role_type'] ?? 'Pemeriksa'),
+                    'desc'   => ($step['approver_name'] ?? 'Pemeriksa') . ' · ' . $actLabel . $timeText,
+                    'status' => $stepStatus,
+                ];
+            }
+        } else {
+            $timeline[] = [
+                'title'  => 'Diperiksa TU',
+                'desc'   => 'Staff TU · Pemeriksaan berkas',
+                'status' => 'done',
+            ];
+        }
+
+        // Tahap Akhir
+        if ($row['document_status'] === 'signed') {
+            $finDate = !empty($row['finalized_at']) 
+                ? date('j M Y, H.i', strtotime($row['finalized_at'])) 
+                : (!empty($row['updated_at']) ? date('j M Y, H.i', strtotime($row['updated_at'])) : '-');
+            $timeline[] = [
+                'title'  => 'Selesai',
+                'desc'   => $finDate,
+                'status' => 'done',
+            ];
+        } elseif (in_array($row['document_status'], ['rejected', 'withdrawn'], true)) {
+            $timeline[] = [
+                'title'  => 'Dibatalkan',
+                'desc'   => $row['rejection_reason'] ?: 'Pengajuan ditolak/dibatalkan',
+                'status' => 'rejected',
+            ];
+        }
+
+        $formatted['timeline'] = $timeline;
+        $formatted['final_signer_name'] = $row['final_signer_name'] ?? null;
+        $formatted['final_signer_nip'] = $row['final_signer_nip'] ?? null;
+        $formatted['finalized_at'] = $row['finalized_at'] ?? null;
+        $formatted['allocated_at'] = $row['allocated_at'] ?? null;
+        $formatted['sequence_number'] = $row['sequence_number'] ?? null;
+
+        return $formatted;
+    }
+
+    /**
+     * Memetakan baris v_buku_besar_arsip ke bentuk data yang presisi untuk tampilan index & drawer
+     */
+    private function formatArchiveRow(array $row): array {
+        $status = match ($row['document_status']) {
+            'signed'            => 'selesai',
+            'waiting_signature' => 'menunggu_ttd',
+            'rejected',
+            'withdrawn'         => 'dibatalkan',
+            default             => 'selesai',
+        };
+
+        $statusLabel = match ($row['document_status']) {
+            'signed'            => 'Selesai',
+            'waiting_signature' => 'Menunggu TTD',
+            'rejected'          => 'Dibatalkan',
+            'withdrawn'         => 'Ditarik',
+            default             => ucfirst($row['document_status'] ?? ''),
+        };
+
+        $formattedPublishedAt = null;
+        if (!empty($row['finalized_at'])) {
+            $formattedPublishedAt = date('j F Y', strtotime($row['finalized_at']));
+        } elseif (!empty($row['allocated_at'])) {
+            $formattedPublishedAt = date('j F Y', strtotime($row['allocated_at']));
+        }
+
+        $signers = [];
+        if (!empty($row['final_signer_name'])) {
+            $signers[] = $row['final_signer_name'];
+        } else {
+            $signers[] = 'Staff TU';
+        }
+
+        $fileName = !empty($row['file_path']) ? basename($row['file_path']) : 'dokumen.pdf';
+        $fileSize = '240 KB';
+        if (!empty($row['file_path'])) {
+            $fullPath = BASE_PATH . '/public/' . ltrim($row['file_path'], '/');
+            if (file_exists($fullPath)) {
+                $bytes = filesize($fullPath);
+                $fileSize = round($bytes / 1024) . ' KB';
+            }
+        }
+
+        $numberTakenInfo = !empty($row['allocated_at']) 
+            ? date('j F Y', strtotime($row['allocated_at'])) . ' WIB oleh sistem'
+            : ($row['letter_number'] !== '-' ? 'Tercatat di sistem' : '-');
+
+        $cancelledAt = null;
+        if (in_array($row['document_status'], ['rejected', 'withdrawn'], true) && !empty($row['updated_at'])) {
+            $cancelledAt = date('j M Y', strtotime($row['updated_at']));
+        }
+
+        $creatorRole = match ($row['applicant_type']) {
+            'dosen'         => 'Dosen - ' . ($row['academic_unit_code'] ?? 'JTIK'),
+            'unit_internal' => 'Unit Internal - ' . ($row['academic_unit_code'] ?? 'JTIK'),
+            default         => 'Mahasiswa - ' . ($row['academic_unit_code'] ?? 'TI'),
+        };
+
+        return [
+            'id'                => (int)$row['document_id'],
+            'letter_number'     => $row['letter_number'],
+            'year'              => (string)($row['letter_year'] ?? ''),
+            'title'             => $row['document_title'],
+            'category'          => ucwords(str_replace('_', ' ', $row['document_type_category'] ?? $row['document_type_name'] ?? 'Surat')),
+            'subject'           => $row['document_subject'] ?? $row['document_title'],
+            'creator_name'      => $row['applicant_name'] ?? 'Pemohon',
+            'creator_role'      => $creatorRole,
+            'creator_nim'       => $row['applicant_identifier'] ?? '-',
+            'class_smt'         => 'Mahasiswa',
+            'prodi'             => $row['academic_unit_name'] ?? 'Teknik Informatika',
+            'checked_by'        => 'Staff TU',
+            'signers'           => $signers,
+            'published_at'      => $formattedPublishedAt,
+            'status'            => $status,
+            'status_label'      => $statusLabel,
+            'cancel_reason'     => $row['rejection_reason'] ?? null,
+            'cancelled_by'      => in_array($row['document_status'], ['rejected', 'withdrawn'], true) ? 'Staff TU / Pimpinan' : null,
+            'cancelled_at'      => $cancelledAt,
+            'number_taken_info' => $numberTakenInfo,
+            'file_name'         => $fileName,
+            'file_size'         => $fileSize,
+            'file_path'         => $row['file_path'],
+            'download_url'      => base_url('/documents/download/' . $row['document_id']),
+            'has_action_btn'    => false,
+        ];
+    }
+}

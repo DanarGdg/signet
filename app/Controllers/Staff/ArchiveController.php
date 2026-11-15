@@ -6,7 +6,7 @@ namespace App\Controllers\Staff;
 use Core\Controller;
 use Core\Request;
 use Core\Response;
-use App\Models\ArsipSurat;
+use App\Models\Archive;
 use App\Models\User;
 use App\Helpers\Session;
 
@@ -20,11 +20,11 @@ use App\Helpers\Session;
  * - POV: ARSIP SURAT - EMPTY
  */
 class ArchiveController extends Controller {
-    private ArsipSurat $archiveModel;
+    private Archive $archiveModel;
     private User $userModel;
 
     public function __construct() {
-        $this->archiveModel = new ArsipSurat();
+        $this->archiveModel = new Archive();
         $this->userModel = new User();
     }
 
