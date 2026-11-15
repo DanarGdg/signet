@@ -1,0 +1,3 @@
+# Alur Persetujuan Dokumen: Template Default dan Kustomisasi Transaksional
+
+Menetapkan bahwa master jenis dokumen menyediakan blueprint alur persetujuan default (`Rute Persetujuan Default`), yang disalin menjadi instansiasi langkah verifikasi aktual (`Tahapan Persetujuan Dokumen`) ketika suatu dokumen dibuat. Staff TU memiliki wewenang operasional untuk mengkustomisasi urutan dan personil pejabat pada dokumen transaksi berjalan tanpa mengubah konfigurasi blueprint master. Hal ini mengisolasi perubahan alur pada masing-masing dokumen serta mencegah terjadinya mutasi sepihak pada dokumen lain yang sedang berjalan.
