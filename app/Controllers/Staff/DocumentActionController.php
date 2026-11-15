@@ -39,48 +39,165 @@ class DocumentActionController extends Controller {
         $userId = (int) Session::get('user_id');
         $db = Database::getInstance()->getConnection();
 
-        // Tentukan status berikutnya berdasarkan route_type & target_signer_id
-        $nextStatus = 'in_verification';
-        $currentStep = (int) ($doc['current_step'] ?? 1);
-        
-        // Cek apakah ada langkah verifikasi lanjutan di verification_steps
+        // Ambil langkah verifikasi yang sudah ada
         $stmtSteps = $db->prepare("SELECT * FROM verification_steps WHERE document_id = :doc_id ORDER BY step_order ASC");
         $stmtSteps->execute(['doc_id' => $docId]);
         $existingSteps = $stmtSteps->fetchAll();
 
+        // Jika belum ada langkah, susun dari approval_routes (lewati staff_tu)
         if (empty($existingSteps)) {
-            // Jika belum ada step, buat step 1 untuk Kaprodi / Verifikator default
-            $kaprodi = $db->query("SELECT id FROM users WHERE role = 'verifikator' AND is_active = 1 LIMIT 1")->fetch();
-            $verifierId = $kaprodi ? (int) $kaprodi['id'] : ((int) ($doc['target_signer_id'] ?? 3));
+            $stmtRoutes = $db->prepare("
+                SELECT step_order, role_label, action_type, assigned_lecturer_id
+                FROM approval_routes
+                WHERE document_type_id = :type_id AND role_type <> 'staff_tu'
+                ORDER BY step_order ASC
+            ");
+            $stmtRoutes->execute(['type_id' => (int) ($doc['document_type_id'] ?? 0)]);
+            $routes = $stmtRoutes->fetchAll();
 
-            $insStmt = $db->prepare("INSERT INTO verification_steps (document_id, step_order, verifier_id, status) VALUES (:doc_id, 1, :verifier_id, 'pending')");
-            $insStmt->execute([
-                'doc_id'      => $docId,
-                'verifier_id' => $verifierId,
-            ]);
-            $currentStep = 1;
-        } else {
-            $currentStep++;
+            $insStmt = $db->prepare("
+                INSERT INTO verification_steps (document_id, step_order, verifier_id, role_label, action_type, status)
+                VALUES (:doc_id, :step_order, :verifier_id, :role_label, :action_type, 'pending')
+            ");
+
+            $order = 1;
+            foreach ($routes as $route) {
+                $verifierId = !empty($route['assigned_lecturer_id'])
+                    ? (int) $route['assigned_lecturer_id']
+                    : $this->fallbackLecturerId($db);
+                if ($verifierId <= 0) {
+                    continue;
+                }
+
+                $label = trim((string) ($route['role_label'] ?? '')) ?: 'Verifikator';
+                $action = $route['action_type'] === 'sign' ? 'sign' : 'verify';
+
+                $insStmt->execute([
+                    'doc_id'      => $docId,
+                    'step_order'  => $order,
+                    'verifier_id' => $verifierId,
+                    'role_label'  => $label,
+                    'action_type' => $action,
+                ]);
+
+                $existingSteps[] = [
+                    'step_order'  => $order,
+                    'verifier_id' => $verifierId,
+                    'role_label'  => $label,
+                    'action_type' => $action,
+                    'status'      => 'pending',
+                ];
+                $order++;
+            }
         }
 
-        // Update dokumen
-        $this->documentModel->update($docId, [
-            'status'       => $nextStatus,
-            'current_step' => $currentStep,
+        if (empty($existingSteps)) {
+            $this->respond($request, $response, false, 'Alur verifikasi belum tersedia untuk jenis dokumen ini.', 422);
+            return;
+        }
+
+        // Tentukan langkah berikutnya
+        $fromStep = ($doc['status'] ?? '') === 'checking_staff' ? 0 : (int) ($doc['current_step'] ?? 0);
+        $nextStep = null;
+        foreach ($existingSteps as $step) {
+            if ((int) $step['step_order'] > $fromStep) {
+                $nextStep = $step;
+                break;
+            }
+        }
+
+        if ($nextStep === null) {
+            // Semua langkah selesai
+            $this->documentModel->update($docId, [
+                'status'     => 'signed',
+                'updated_at' => date('Y-m-d H:i:s'),
+            ]);
+            $msg = "Dokumen #{$doc['submission_code']} telah selesai.";
+            Flash::set('success', $msg);
+            $this->respond($request, $response, true, $msg, 200, [
+                'document_id' => $docId,
+                'new_status'  => 'signed',
+            ]);
+            return;
+        }
+
+        $nextStatus  = $nextStep['action_type'] === 'sign' ? 'waiting_signature' : 'in_verification';
+        $currentStep = (int) $nextStep['step_order'];
+
+        $updateData = [
+            'status'           => $nextStatus,
+            'current_step'     => $currentStep,
             'rejection_reason' => null,
-            'updated_at'   => date('Y-m-d H:i:s'),
-        ]);
+            'updated_at'       => date('Y-m-d H:i:s'),
+        ];
+
+        // signer_id = dosen pada langkah tanda tangan terakhir
+        if (empty($doc['signer_id'])) {
+            $signerId = null;
+            foreach ($existingSteps as $step) {
+                if (($step['action_type'] ?? '') === 'sign' && !empty($step['verifier_id'])) {
+                    $signerId = (int) $step['verifier_id'];
+                }
+            }
+            if ($signerId !== null) {
+                $updateData['signer_id'] = $signerId;
+            }
+        }
+
+        $this->documentModel->update($docId, $updateData);
+
+        // Notifikasi ke pemegang langkah berikutnya
+        if (!empty($nextStep['verifier_id'])) {
+            try {
+                $stmtUser = $db->prepare("SELECT user_id FROM lecturers WHERE id = :lid LIMIT 1");
+                $stmtUser->execute(['lid' => (int) $nextStep['verifier_id']]);
+                $nextUserId = $stmtUser->fetchColumn();
+
+                if ($nextUserId) {
+                    $db->prepare("
+                        INSERT INTO notifications (user_id, document_id, title, message, is_read)
+                        VALUES (:user_id, :document_id, :title, :message, 0)
+                    ")->execute([
+                        'user_id'     => (int) $nextUserId,
+                        'document_id' => $docId,
+                        'title'       => 'Dokumen menunggu ' . ($nextStep['action_type'] === 'sign' ? 'tanda tangan' : 'verifikasi'),
+                        'message'     => mb_substr('#' . $doc['submission_code'] . ' — ' . $doc['title'], 0, 500),
+                    ]);
+                }
+            } catch (\Throwable $e) {
+                // Notifikasi bersifat pelengkap; jangan gagalkan proses utama.
+            }
+        }
 
         // Catat di audit_logs
-        $this->logAction($userId, $docId, 'FORWARD_DOCUMENT', "Dokumen #{$doc['submission_code']} berhasil diperiksa dan diteruskan ke tahap verifikasi.");
+        $this->logAction(
+            $userId,
+            $docId,
+            'FORWARD_DOCUMENT',
+            "Dokumen #{$doc['submission_code']} diteruskan ke tahap {$nextStep['role_label']}."
+        );
 
-        $msg = "Dokumen #{$doc['submission_code']} berhasil diteruskan ke verifikator.";
+        $msg = "Dokumen #{$doc['submission_code']} berhasil diteruskan ke {$nextStep['role_label']}.";
         Flash::set('success', $msg);
 
         $this->respond($request, $response, true, $msg, 200, [
             'document_id' => $docId,
             'new_status'  => $nextStatus,
+            'current_step' => $currentStep,
         ]);
+    }
+
+    /** Dosen aktif pertama sebagai fallback verifier_id (lecturers.id). */
+    private function fallbackLecturerId(\PDO $db): int {
+        $row = $db->query("
+            SELECT l.id
+            FROM lecturers l
+            JOIN users u ON u.id = l.user_id
+            WHERE u.is_active = 1 AND u.role IN ('verifikator', 'penandatangan')
+            ORDER BY l.id ASC
+            LIMIT 1
+        ")->fetch();
+        return $row ? (int) $row['id'] : 0;
     }
 
     /**

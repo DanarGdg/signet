@@ -1,0 +1,95 @@
+/* ===================================================
+   SIGNET — Dosen Portal Styles (Figma Mapped)
+   =================================================== */
+
+.dosen-page-header {
+    margin-bottom: var(--space-xl);
+}
+
+.dosen-page-header-text {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-xs);
+}
+
+.dosen-page-title {
+    font-size: 28px;
+    font-weight: 600;
+    color: var(--text-primary);
+    line-height: 1.25;
+    letter-spacing: -0.28px;
+}
+
+.dosen-page-subtitle {
+    font-size: 14px;
+    color: var(--text-secondary);
+    line-height: 1.5;
+}
+
+.dosen-accent-line {
+    width: 60px;
+    height: 2px;
+    background-color: var(--warning);
+    margin-top: var(--space-sm);
+    border-radius: 2px;
+}
+
+/* Empty Page Placeholder Container */
+.dosen-empty-container {
+    background-color: var(--white);
+    border: 1px solid var(--stroke);
+    border-radius: var(--radius-md);
+    padding: var(--space-2xl);
+    min-height: 380px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    box-shadow: var(--shadow-light);
+}
+
+.dosen-empty-icon-wrapper {
+    width: 64px;
+    height: 64px;
+    border-radius: var(--radius-full);
+    background-color: var(--primary-light);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-bottom: var(--space-md);
+}
+
+.dosen-empty-icon {
+    width: 32px;
+    height: 32px;
+    object-fit: contain;
+}
+
+.dosen-empty-title {
+    font-size: 18px;
+    font-weight: 600;
+    color: var(--text-primary);
+    margin-bottom: var(--space-xs);
+}
+
+.dosen-empty-desc {
+    font-size: 14px;
+    color: var(--text-secondary);
+    max-width: 480px;
+    line-height: 1.5;
+}
+
+.dosen-badge-todo {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin-top: var(--space-lg);
+    padding: 6px 12px;
+    background-color: var(--info-bg);
+    border: 1px dashed var(--primary);
+    border-radius: var(--radius-sm);
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--primary-dark);
+}

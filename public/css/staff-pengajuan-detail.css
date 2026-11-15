@@ -1,0 +1,213 @@
+/* Halaman Detail Pengajuan (staff): satu view untuk semua status, dikendalikan lewat $submission['status'] */
+
+.spd-page { display: flex; flex-direction: column; gap: 24px; width: 100%; box-sizing: border-box; }
+
+/* Header */
+.spd-header { display: flex; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; gap: 20px; }
+.spd-header-main { min-width: 0; flex: 1 1 420px; }
+.spd-title { font-size: 32px; font-weight: 700; color: #0B1F3A; margin: 0 0 12px 0; letter-spacing: -0.01em; line-height: 1.2; }
+.spd-meta { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.spd-meta-dot { color: #94A3B8; font-size: 14px; }
+.spd-meta-text { color: #5B6B82; font-size: 16px; }
+.spd-code { font-family: 'IBM Plex Mono', monospace; font-size: 15px; font-weight: 500; color: #3F484D; background: #EEF2F6; padding: 4px 12px; border-radius: 4px; }
+
+.spd-actions { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.spd-form { margin: 0; display: inline-flex; }
+
+/* Tombol */
+.spd-btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 10px;
+    height: 46px; box-sizing: border-box; padding: 0 22px; border-radius: 6px;
+    font-family: inherit; font-size: 16px; font-weight: 600; white-space: nowrap;
+    text-decoration: none; cursor: pointer; transition: background 0.2s, border-color 0.2s;
+    border: 1px solid transparent;
+}
+.spd-btn--outline { background: #FFFFFF; border-color: #CBD5E1; color: #334155; }
+.spd-btn--outline:hover { background: #F8FAFC; border-color: #94A3B8; }
+.spd-btn--danger { background: #FFFFFF; border-color: #F87171; color: #DC2626; }
+.spd-btn--danger:hover { background: #FEF2F2; }
+.spd-btn--primary { background: #0C7D9E; color: #FFFFFF; box-shadow: 0 2px 4px -2px rgba(0, 99, 126, 0.25), 0 4px 8px -2px rgba(0, 99, 126, 0.2); }
+.spd-btn--primary:hover { background: #096A86; }
+.spd-btn--outline-teal { background: #FFFFFF; border-color: #0C7D9E; color: #0C7D9E; }
+.spd-btn--outline-teal:hover { background: #F0F9FB; }
+
+/* Kartu */
+.spd-card { background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 4px; padding: 24px; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05); }
+.spd-card-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }
+.spd-card-header--block { display: block; }
+.spd-card-icon { width: 22px; height: 24px; flex-shrink: 0; }
+.spd-card-title { font-size: 22px; font-weight: 700; color: #064559; margin: 0; line-height: 28px; }
+.spd-card-title--sm { font-size: 20px; line-height: 26px; }
+.spd-card-subtitle { font-size: 15px; color: #5B6B82; margin: 4px 0 0 0; }
+
+/* Berkas & preview */
+.spd-file-meta { display: flex; align-items: center; gap: 8px; font-family: 'IBM Plex Mono', monospace; font-size: 14px; color: #5B6B82; margin-bottom: 16px; }
+.spd-preview { width: 100%; height: 720px; border: 1px solid #E2E8F0; border-radius: 4px; overflow: hidden; background: #525659; }
+.spd-preview-frame { width: 100%; height: 100%; border: none; display: block; }
+.spd-placeholder {
+    display: flex; align-items: center; justify-content: center; height: 320px;
+    border: 1px dashed #CBD5E1; border-radius: 4px; background: #F8FAFC; color: #8A95A5; font-size: 15px;
+}
+.spd-toolbar {
+    display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 16px;
+    margin-top: 16px; padding-top: 16px; border-top: 1px solid #E2E8F0;
+    font-size: 14px; color: #5B6B82;
+}
+.spd-legend { display: flex; align-items: center; gap: 8px; }
+.spd-legend-box { width: 14px; height: 14px; border: 1px solid #0C7D9E; background: rgba(12, 125, 158, 0.15); border-radius: 2px; }
+.spd-legend-sys {
+    font-family: 'IBM Plex Mono', monospace; font-size: 13px; font-weight: 700; color: #0C7D9E;
+    background: #E6F4F8; border: 1px solid #BAE6FD; padding: 1px 6px; border-radius: 3px;
+}
+.spd-pager { display: flex; align-items: center; gap: 12px; }
+.spd-zoom { display: flex; align-items: center; gap: 6px; }
+.spd-zoom-btn {
+    width: 28px; height: 28px; box-sizing: border-box; padding: 0;
+    border: 1px solid #CBD5E1; border-radius: 4px; background: #FFFFFF; color: #334155;
+    font-family: inherit; font-size: 14px; cursor: pointer;
+}
+
+/* Grid 2 kolom: Informasi (kiri) dan Alur (kanan) */
+.spd-grid { display: grid; grid-template-columns: 1.2fr 1fr; gap: 24px; align-items: start; }
+@media (max-width: 1100px) { .spd-grid { grid-template-columns: 1fr; } }
+.spd-stack { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
+
+/* Informasi pengajuan */
+.spd-info-list { display: flex; flex-direction: column; }
+.spd-info-row {
+    display: flex; justify-content: space-between; align-items: center; gap: 24px;
+    padding: 18px 16px; min-height: 60px; box-sizing: border-box; border-bottom: 1px solid #E5EAF1;
+}
+.spd-info-row:nth-child(odd) { background: #F8FAFC; }
+.spd-info-row:last-child { border-bottom: none; }
+.spd-info-label { font-size: 16px; color: #5B6B82; flex-shrink: 0; }
+.spd-info-value { font-size: 17px; font-weight: 500; color: #0B1F3A; text-align: right; line-height: 1.4; }
+.spd-info-value--mono { font-family: 'IBM Plex Mono', monospace; font-size: 16px; font-weight: 600; }
+.spd-info-chip {
+    font-family: 'IBM Plex Mono', monospace; font-size: 15px; font-weight: 700; color: #0B1F3A;
+    background: #EEF2F6; padding: 6px 10px; border-radius: 4px; white-space: nowrap;
+}
+.spd-info-placeholder {
+    font-family: 'IBM Plex Mono', monospace; font-style: italic; font-size: 14px; color: #8A95A5;
+    text-align: right; background: #F1F5F9; padding: 6px 10px; border-radius: 4px;
+}
+
+/* Badge status */
+.spd-badge {
+    display: inline-flex; align-items: center; gap: 8px; padding: 4px 12px; border-radius: 4px;
+    font-size: 15px; font-weight: 500; white-space: nowrap;
+}
+.spd-badge--info { padding: 6px 12px; }
+.spd-badge--warn { background: #FEF3C7; color: #B45309; }
+.spd-badge--verify { background: #E0F2FE; color: #0369A1; }
+.spd-badge--success { background: #DCFCE7; color: #15803D; }
+.spd-badge--danger { background: #FEE2E2; color: #DC2626; }
+.spd-badge--muted { background: #F1F5F9; color: #475569; }
+.spd-dot { width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; }
+.spd-dot--warn { background: #F59E0B; }
+.spd-dot--verify { background: #0EA5E9; }
+.spd-dot--success { background: #16A34A; }
+.spd-dot--danger { background: #EF4444; }
+.spd-dot--muted { background: #64748B; }
+
+/* Alur (timeline vertikal) */
+.spd-timeline { position: relative; display: flex; flex-direction: column; gap: 26px; }
+.spd-timeline::before { content: ''; position: absolute; left: 15px; top: 16px; bottom: 16px; width: 2px; background: #CBD5E1; }
+.spd-step { position: relative; z-index: 1; display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.spd-step-main { display: flex; align-items: flex-start; gap: 14px; min-width: 0; }
+.spd-step-body { min-width: 0; }
+.spd-step-title-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.spd-step-title { font-size: 17px; font-weight: 600; color: #0B1F3A; }
+.spd-step-title--pending { font-weight: 500; color: #5B6B82; }
+.spd-step-sub { font-size: 14px; color: #5B6B82; }
+.spd-step-sub--pending { color: #8A95A5; }
+.spd-step-status { font-size: 14px; font-weight: 600; color: #B45309; margin-top: 4px; }
+.spd-step-date { font-size: 14px; font-weight: 600; color: #16A34A; white-space: nowrap; }
+.spd-step-wait { font-size: 14px; color: #94A3B8; white-space: nowrap; }
+
+.spd-circle {
+    width: 32px; height: 32px; border-radius: 50%; box-sizing: border-box; flex-shrink: 0;
+    display: flex; align-items: center; justify-content: center; font-size: 14px; font-weight: 700;
+}
+.spd-circle--done { background: #0C7D9E; color: #FFFFFF; font-size: 15px; }
+.spd-circle--active { background: #FEF3C7; color: #B45309; border: 2px solid #F59E0B; }
+.spd-circle--pending { background: #F1F5F9; color: #94A3B8; border: 1px solid #CBD5E1; font-weight: 500; }
+
+.spd-chip { padding: 4px 10px; border-radius: 4px; font-size: 13px; font-weight: 600; white-space: nowrap; }
+.spd-chip--active { background: #FEF3C7; color: #B45309; }
+.spd-chip--success { background: #DCFCE7; color: #15803D; }
+
+/* Perlu Revisi: alasan penolakan dan langkah yang ditolak */
+.spd-card-footer { display: flex; justify-content: flex-end; margin-top: 16px; padding-top: 16px; border-top: 1px solid #DDE3EC; }
+.spd-reason {
+    display: flex; align-items: flex-start; gap: 14px;
+    background: #FEF2F2; border-left: 3px solid #DC2626; border-radius: 4px;
+    padding: 16px 18px; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
+}
+.spd-reason-icon { width: 22px; height: 22px; flex-shrink: 0; margin-top: 2px; }
+.spd-reason-body { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.spd-reason-title { font-size: 16px; font-weight: 700; color: #991B1B; margin-bottom: 4px; }
+.spd-reason-text { font-size: 15px; color: #7F1D1D; line-height: 1.5; }
+.spd-reason-meta { display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 600; color: rgba(153, 27, 27, 0.85); }
+.spd-reason-meta-icon { width: 14px; height: 14px; }
+
+.spd-circle--rejected { background: #DC2626; color: #FFFFFF; border: none; }
+.spd-circle-icon { width: 14px; height: 14px; }
+.spd-step-title--rejected { font-weight: 600; color: #991B1B; }
+.spd-step-status--danger { color: #DC2626; }
+.spd-step-date--danger { color: #991B1B; }
+.spd-chip--danger { background: #FEE2E2; color: #DC2626; }
+
+/* Ditarik: kotak penarikan, langkah yang dihentikan */
+.spd-withdrawn {
+    display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; flex-wrap: wrap;
+    background: #F1F5F9; border-left: 3px solid #64748B; border-radius: 4px;
+    padding: 16px 18px; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
+}
+.spd-withdrawn-main { display: flex; align-items: flex-start; gap: 14px; min-width: 0; }
+.spd-withdrawn-icon { flex-shrink: 0; margin-top: 2px; }
+.spd-withdrawn-title { font-size: 16px; font-weight: 700; color: #334155; margin-bottom: 4px; }
+.spd-withdrawn-text { font-size: 15px; color: #475569; line-height: 1.5; }
+.spd-withdrawn-meta { margin-top: 6px; font-size: 14px; color: #64748B; }
+.spd-withdrawn-meta strong { color: #334155; }
+.spd-withdrawn-date { font-size: 15px; color: #64748B; white-space: nowrap; }
+
+.spd-circle--stopped { background: #E2E8F0; color: #64748B; border: none; font-size: 13px; }
+.spd-chip--muted { background: #EEF2F6; color: #64748B; }
+
+/* Modal "Tarik pengajuan" (Dalam Proses). Kerangka modal memakai components.css */
+.spd-modal-text { font-size: 15px; color: #475569; line-height: 1.5; margin: 0 0 16px 0; }
+.spd-modal-summary {
+    background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 4px;
+    padding: 12px 14px; margin-bottom: 20px;
+}
+.spd-modal-summary-name { font-size: 15px; font-weight: 700; color: #1E293B; }
+.spd-modal-summary-code { font-family: 'IBM Plex Mono', monospace; font-size: 13px; color: #64748B; margin-top: 2px; }
+.spd-modal-summary-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-top: 10px; font-size: 13px; color: #64748B; }
+.spd-modal-summary-value { font-size: 13px; font-weight: 600; color: #0C7D9E; text-align: right; }
+.spd-required { color: #DC2626; }
+.spd-modal-textarea { resize: vertical; min-height: 96px; }
+.spd-modal-textarea.is-invalid { border-color: #DC2626; box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.12); }
+.spd-modal-hint { font-size: 12px; color: #94A3B8; margin-top: 6px; }
+.spd-modal-info {
+    display: flex; align-items: flex-start; gap: 10px;
+    background: #E6F4F8; border: 1px solid #BAE6FD; border-radius: 4px;
+    padding: 12px 14px; font-size: 14px; color: #064559; line-height: 1.5;
+}
+.spd-modal-info-icon { flex-shrink: 0; margin-top: 1px; }
+.spd-modal-warning {
+    display: flex; align-items: flex-start; gap: 10px;
+    background: #FFFBEB; border: 1px solid #FDE68A; border-left: 3px solid #F59E0B; border-radius: 4px;
+    padding: 12px 14px;
+}
+.spd-modal-warning-icon { flex-shrink: 0; margin-top: 1px; }
+.spd-modal-warning-title { font-size: 15px; font-weight: 600; color: #92400E; line-height: 1.5; }
+.spd-modal-warning-text { font-size: 14px; color: #B45309; margin-top: 2px; }
+.spd-btn-text {
+    height: 44px; padding: 0 16px; background: none; border: none; cursor: pointer;
+    font-family: inherit; font-size: 16px; font-weight: 600; color: #334155;
+}
+.spd-btn-text:hover { color: #0C7D9E; }
+
+/* Kartu kosong untuk status yang belum punya tampilan */
+.spd-empty { text-align: center; color: #5B6B82; font-size: 16px; padding: 40px 24px; }
