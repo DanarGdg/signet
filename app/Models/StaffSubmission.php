@@ -4,20 +4,16 @@ declare(strict_types=1);
 namespace App\Models;
 
 use Core\Model;
+use App\Services\DocumentWorkflow;
 use PDO;
 
 /**
- * StaffSubmission - kueri untuk halaman Ajukan Dokumen (Staff TU).
- * Berkas: app/Models/StaffSubmission.php
+ * StaffSubmission - kueri dan operasi untuk modul Staff TU v2:
+ *   - Form Buat Pengajuan Atas Nama (/staff/submissions/create, store, applicants)
+ *   - Pengajuan Saya (/staff/pengajuan-saya/*, detail, tarik)
+ *   - Pengajuan Massal (/staff/batch/*)
  *
- * Mengikuti database/schema.sql + database/seeds.sql:
- *   staff, academic_units, document_types, document_templates,
- *   documents, document_versions, verification_steps, notifications.
- *
- * Catatan "atas nama":
- *   documents.on_behalf_type = student | lecturer | internal
- *   documents.student_id           -> students.id (atas nama mahasiswa)
- *   documents.on_behalf_lecturer_id -> lecturers.id (atas nama dosen)
+ * Mengikuti skema v2 (3NF, ADR 0001, ADR 0002, ADR 0003, ADR 0004).
  */
 class StaffSubmission extends Model {
 
@@ -65,7 +61,7 @@ class StaffSubmission extends Model {
             return null;
         }
 
-        $jurusanId = $a['unit_type'] === 'jurusan' ? (int) $a['unit_id'] : (int) $a['parent_id'];
+        $jurusanId = $a['unit_type'] === 'jurusan' ? (int) $a['unit_id'] : (int) ($a['parent_id'] ?? $a['unit_id']);
         $unitIds   = [$jurusanId];
         foreach ($this->rows("SELECT id FROM academic_units WHERE parent_id = ?", [$jurusanId]) as $r) {
             $unitIds[] = (int) $r['id'];
@@ -90,7 +86,7 @@ class StaffSubmission extends Model {
         $rows  = $this->rows(
             "SELECT id, name, code, category
                FROM document_types
-              WHERE is_active = 1 AND academic_unit_id IN (" . self::marks($units) . ")
+              WHERE is_active = 1 AND (academic_unit_id IS NULL OR academic_unit_id IN (" . self::marks($units) . "))
               ORDER BY name ASC",
             $units
         );
@@ -113,7 +109,7 @@ class StaffSubmission extends Model {
             "SELECT id, name, document_type_id, version
                FROM document_templates
               WHERE document_type_id = ? AND is_active = 1
-                AND academic_unit_id IN (" . self::marks($units) . ")
+                AND (academic_unit_id IS NULL OR academic_unit_id IN (" . self::marks($units) . "))
               ORDER BY name ASC",
             array_merge([$documentTypeId], $units)
         );
@@ -128,7 +124,6 @@ class StaffSubmission extends Model {
 
     /**
      * Pejabat (dosen) yang boleh dipilih pada alur, dalam cakupan unit.
-     * id yang dikembalikan adalah lecturers.id (sesuai verification_steps.verifier_id).
      */
     public function positionsFor(array $unitIds): array {
         $units = $unitIds ?: [0];
@@ -137,7 +132,7 @@ class StaffSubmission extends Model {
                FROM lecturers l
                JOIN users u ON u.id = l.user_id
                JOIN academic_units au ON au.id = l.academic_unit_id
-              WHERE u.is_active = 1 AND u.role IN ('verifikator', 'penandatangan')
+              WHERE u.is_active = 1
                 AND l.academic_unit_id IN (" . self::marks($units) . ")
               ORDER BY au.type DESC, l.name ASC",
             $units
@@ -146,8 +141,10 @@ class StaffSubmission extends Model {
         return array_map(static function (array $r): array {
             $position = trim((string) ($r['position'] ?? ''));
             if ($position === '') {
-                $position = $r['role'] === 'verifikator' ? 'Verifikator' : 'Penandatangan';
+                $position = 'Dosen';
             }
+
+            $isSigner = (stripos($position, 'kajur') !== false || stripos($position, 'ketua jurusan') !== false);
 
             return [
                 'id'             => (int) $r['id'],
@@ -156,14 +153,14 @@ class StaffSubmission extends Model {
                 'unit_name'      => (string) $r['unit_name'],
                 'holder_name'    => (string) $r['name'],
                 'holder_user_id' => (int) $r['user_id'],
-                'action_hint'    => $r['role'] === 'verifikator' ? 'verify' : 'sign',
+                'action_hint'    => $isSigner ? 'sign' : 'verify',
                 'marker'         => 'ttd_' . preg_replace('/[^a-z0-9]+/', '_', strtolower($position)),
             ];
         }, $rows);
     }
 
     /**
-     * Alur default dari approval_routes untuk jenis dokumen tertentu.
+     * Alur default dari approval_routes untuk jenis dokumen tertentu v2.
      * Langkah staff_tu dilewati; verifier_id diambil dari lecturers.id.
      */
     public function defaultStepsFor(int $documentTypeId): array {
@@ -173,12 +170,11 @@ class StaffSubmission extends Model {
 
         $rows = $this->rows(
             "SELECT ar.step_order, ar.role_type, ar.role_label, ar.action_type,
-                    ar.assigned_lecturer_id,
-                    l.name AS lecturer_name, l.position AS lecturer_position,
-                    au.name AS lecturer_unit, u.role AS lecturer_role
+                    ar.assigned_user_id,
+                    l.id AS lecturer_id, l.name AS lecturer_name, l.position AS lecturer_position,
+                    au.name AS lecturer_unit
                FROM approval_routes ar
-               LEFT JOIN lecturers l ON l.id = ar.assigned_lecturer_id
-               LEFT JOIN users u ON u.id = l.user_id
+               LEFT JOIN lecturers l ON l.user_id = ar.assigned_user_id
                LEFT JOIN academic_units au ON au.id = l.academic_unit_id
               WHERE ar.document_type_id = ? AND ar.role_type <> 'staff_tu'
               ORDER BY ar.step_order ASC",
@@ -187,23 +183,25 @@ class StaffSubmission extends Model {
 
         $steps = [];
         foreach ($rows as $r) {
-            $verifierId = $r['assigned_lecturer_id'] !== null ? (int) $r['assigned_lecturer_id'] : 0;
+            $assignedUserId = $r['assigned_user_id'] !== null ? (int) $r['assigned_user_id'] : 0;
+            $lecturerId     = $r['lecturer_id'] !== null ? (int) $r['lecturer_id'] : 0;
 
-            if ($verifierId <= 0) {
-                // Fallback: ambil dosen aktif pertama dengan role sesuai role_type.
+            if ($lecturerId <= 0) {
+                $posSearch = $r['role_type'] === 'penandatangan' ? '%Kajur%' : '%Kaprodi%';
                 $fallback = $this->one(
-                    "SELECT l.id, l.name, l.position, au.name AS unit_name, u.role
+                    "SELECT l.id, l.user_id, l.name, l.position, au.name AS unit_name
                        FROM lecturers l
                        JOIN users u ON u.id = l.user_id
                        LEFT JOIN academic_units au ON au.id = l.academic_unit_id
-                      WHERE u.is_active = 1 AND u.role = ?
+                      WHERE u.is_active = 1 AND l.position LIKE ?
                       ORDER BY l.id ASC LIMIT 1",
-                    [(string) $r['role_type']]
+                    [$posSearch]
                 );
                 if ($fallback === null) {
                     continue;
                 }
-                $verifierId = (int) $fallback['id'];
+                $lecturerId             = (int) $fallback['id'];
+                $assignedUserId         = (int) $fallback['user_id'];
                 $r['lecturer_name']     = $fallback['name'];
                 $r['lecturer_position'] = $fallback['position'];
                 $r['lecturer_unit']     = $fallback['unit_name'];
@@ -215,13 +213,13 @@ class StaffSubmission extends Model {
             }
 
             $steps[] = [
-                'position_id'    => $verifierId,
-                'verifier_id'    => $verifierId,
+                'position_id'    => $lecturerId,
+                'verifier_id'    => $lecturerId,
                 'label'          => $label . (($r['lecturer_unit'] ?? '') !== '' ? ' ' . $r['lecturer_unit'] : ''),
                 'short_role'     => $label,
                 'unit_name'      => (string) ($r['lecturer_unit'] ?? ''),
                 'holder_name'    => (string) ($r['lecturer_name'] ?? ''),
-                'holder_user_id' => null,
+                'holder_user_id' => $assignedUserId,
                 'action'         => $r['action_type'] === 'sign' ? 'sign' : 'approve',
                 'action_type'    => $r['action_type'] === 'sign' ? 'sign' : 'verify',
                 'role_label'     => $label,
@@ -254,10 +252,12 @@ class StaffSubmission extends Model {
         $rows = $this->rows($sql, $params);
 
         return array_map(static fn(array $r): array => [
-            'id'   => (int) $r['id'],
-            'name' => (string) $r['name'],
-            'meta' => (string) $r['identity'] . (($r['unit_name'] ?? '') !== '' ? ' — ' . $r['unit_name'] : ''),
-            'type' => $type,
+            'id'               => (int) $r['user_id'],
+            'user_id'          => (int) $r['user_id'],
+            'name'             => (string) $r['name'],
+            'meta'             => (string) $r['identity'] . (($r['unit_name'] ?? '') !== '' ? ' — ' . $r['unit_name'] : ''),
+            'type'             => $type,
+            'academic_unit_id' => (int) $r['academic_unit_id'],
         ], $rows);
     }
 
@@ -267,7 +267,8 @@ class StaffSubmission extends Model {
         }
 
         [$sql, $params] = $this->applicantQuery($type, $unitIds);
-        $sql   .= " AND t.id = ? LIMIT 1";
+        $sql   .= " AND (t.user_id = ? OR t.id = ?) LIMIT 1";
+        $params[] = $id;
         $params[] = $id;
 
         $row = $this->one($sql, $params);
@@ -276,10 +277,12 @@ class StaffSubmission extends Model {
         }
 
         return [
-            'id'   => (int) $row['id'],
-            'name' => (string) $row['name'],
-            'meta' => (string) $row['identity'] . (($row['unit_name'] ?? '') !== '' ? ' — ' . $row['unit_name'] : ''),
-            'type' => $type,
+            'id'               => (int) $row['user_id'],
+            'user_id'          => (int) $row['user_id'],
+            'name'             => (string) $row['name'],
+            'meta'             => (string) $row['identity'] . (($row['unit_name'] ?? '') !== '' ? ' — ' . $row['unit_name'] : ''),
+            'type'             => $type,
+            'academic_unit_id' => (int) $row['academic_unit_id'],
         ];
     }
 
@@ -290,9 +293,9 @@ class StaffSubmission extends Model {
 
         if ($type === 'dosen') {
             return [
-                "SELECT t.id, t.name, t.identity, au.name AS unit_name
+                "SELECT t.id, t.user_id, t.name, t.identity, t.academic_unit_id, au.name AS unit_name
                    FROM (
-                        SELECT l.id, l.name, l.nip AS identity, l.academic_unit_id
+                        SELECT l.id, l.user_id, l.name, l.nip AS identity, l.academic_unit_id
                           FROM lecturers l
                           JOIN users u ON u.id = l.user_id
                          WHERE u.is_active = 1
@@ -304,9 +307,9 @@ class StaffSubmission extends Model {
         }
 
         return [
-            "SELECT t.id, t.name, t.identity, au.name AS unit_name
+            "SELECT t.id, t.user_id, t.name, t.identity, t.academic_unit_id, au.name AS unit_name
                FROM (
-                    SELECT s.id, s.name, s.nim AS identity, s.academic_unit_id
+                    SELECT s.id, s.user_id, s.name, s.nim AS identity, s.academic_unit_id
                       FROM students s
                       JOIN users u ON u.id = s.user_id
                      WHERE u.is_active = 1
@@ -318,102 +321,529 @@ class StaffSubmission extends Model {
     }
 
     /**
-     * Simpan pengajuan Staff TU dalam satu transaksi.
-     *
-     * @param array $doc     title, subject, document_type_id, student_id, staff_id,
-     *                       signer_id, on_behalf_type, on_behalf_lecturer_id,
-     *                       route_type, status, current_step, notes, submitter_user_id
-     * @param array $steps   [['verifier_id'=>int,'role_label'=>string,'action_type'=>'verify|sign'], ...]
-     * @param array $version ['file_path'=>string,'file_size'=>int,'note'=>?string]
-     * @return array{id:int, code:string}|null
+     * Simpan pengajuan Staff TU melalui DocumentWorkflow (ADR 0002 & ADR 0004).
      */
     public function createDocument(array $doc, array $steps, array $version): ?array {
-        $pdo = $this->pdo();
-
         try {
-            $pdo->beginTransaction();
+            $uploaderUserId = (int) ($doc['submitter_user_id'] ?? 2);
+            $filePath       = (string) ($version['file_path'] ?? 'assets/docs/sample_template.pdf');
+            $fileSize       = (int) ($version['file_size'] ?? 100000);
 
-            $pdo->prepare(
-                "INSERT INTO documents
-                   (submission_code, title, subject, document_type_id, student_id, staff_id,
-                    signer_id, on_behalf_type, on_behalf_lecturer_id, route_type,
-                    status, current_step, notes)
-                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
-            )->execute([
-                'TMP-' . bin2hex(random_bytes(8)),
-                $doc['title'],
-                $doc['subject'] ?? null,
-                $doc['document_type_id'],
-                $doc['student_id'] ?? null,
-                $doc['staff_id'] ?? null,
-                $doc['signer_id'] ?? null,
-                $doc['on_behalf_type'],
-                $doc['on_behalf_lecturer_id'] ?? null,
-                $doc['route_type'],
-                $doc['status'],
-                $doc['current_step'],
-                $doc['notes'] ?? null,
-            ]);
-
-            $id   = (int) $pdo->lastInsertId();
-            $code = sprintf('PGJ-%s-%04d', date('Y'), $id);
-            $pdo->prepare("UPDATE documents SET submission_code = ? WHERE id = ?")->execute([$code, $id]);
-
-            $pdo->prepare(
-                "INSERT INTO document_versions
-                   (document_id, version_number, file_path, file_size, uploaded_by, change_notes, is_final)
-                 VALUES (?, 1, ?, ?, ?, ?, 0)"
-            )->execute([
-                $id,
-                $version['file_path'],
-                $version['file_size'],
-                $doc['submitter_user_id'],
-                $version['note'] ?? 'Pengajuan Staff TU',
-            ]);
-
-            $insStep = $pdo->prepare(
-                "INSERT INTO verification_steps
-                   (document_id, step_order, verifier_id, role_label, action_type, status)
-                 VALUES (?, ?, ?, ?, ?, 'pending')"
-            );
+            $routeSteps = [];
             foreach (array_values($steps) as $i => $s) {
-                $insStep->execute([
-                    $id,
-                    $i + 1,
-                    $s['verifier_id'],
-                    $s['role_label'],
-                    $s['action_type'],
-                ]);
+                $routeSteps[] = [
+                    'step_order'       => $i + 1,
+                    'approver_user_id' => isset($s['approver_user_id']) ? (int) $s['approver_user_id'] : null,
+                    'role_type'        => $s['role_type'] ?? ($s['action_type'] === 'sign' ? 'penandatangan' : 'verifikator'),
+                    'role_label'       => $s['role_label'] ?? 'Pemeriksa',
+                    'action_type'      => $s['action_type'] ?? 'verify',
+                ];
             }
 
-            // Notifikasi ke verifikator pertama (bila ada).
-            $firstUserId = null;
-            if (!empty($steps)) {
-                $firstUserId = $this->one(
-                    "SELECT user_id FROM lecturers WHERE id = ? LIMIT 1",
-                    [(int) $steps[0]['verifier_id']]
-                )['user_id'] ?? null;
-            }
-            $notifyUserId = $firstUserId !== null ? (int) $firstUserId : (int) $doc['submitter_user_id'];
+            $docData = [
+                'title'                      => $doc['title'],
+                'subject'                    => $doc['subject'] ?? null,
+                'document_type_id'           => (int) $doc['document_type_id'],
+                'created_by'                 => $uploaderUserId,
+                'applicant_type'             => $doc['applicant_type'] ?? 'mahasiswa',
+                'applicant_user_id'          => $doc['applicant_user_id'] ?? null,
+                'applicant_academic_unit_id' => $doc['applicant_academic_unit_id'] ?? null,
+                'route_type'                 => $doc['route_type'] ?? 'pejabat',
+                'status'                     => $doc['status'] ?? 'in_verification',
+                'current_step'               => (int) ($doc['current_step'] ?? 1),
+                'notes'                      => $doc['notes'] ?? null,
+                'change_notes'               => $version['note'] ?? 'Pengajuan Staff TU',
+            ];
 
-            $pdo->prepare(
-                "INSERT INTO notifications (user_id, document_id, title, message, is_read)
-                 VALUES (?, ?, ?, ?, 0)"
-            )->execute([
-                $notifyUserId,
-                $id,
-                'Pengajuan dokumen baru',
-                mb_substr($code . ' — ' . $doc['title'], 0, 500),
-            ]);
+            $docId = DocumentWorkflow::createSubmission(
+                $docData,
+                $routeSteps,
+                $uploaderUserId,
+                $filePath,
+                $fileSize
+            );
 
-            $pdo->commit();
-            return ['id' => $id, 'code' => $code];
+            $created = $this->one("SELECT id, submission_code FROM documents WHERE id = ?", [$docId]);
+            return [
+                'id'   => $docId,
+                'code' => $created ? $created['submission_code'] : sprintf('PGJ-%s-%04d', date('Y'), $docId),
+            ];
         } catch (\Throwable $e) {
-            if ($pdo->inTransaction()) {
-                $pdo->rollBack();
-            }
             error_log('[StaffSubmission::createDocument] ' . $e->getMessage());
             return null;
         }
+    }
+
+    /**
+     * Mengambil daftar dokumen yang dibuat oleh staff tertentu untuk tab Pengajuan Saya.
+     *
+     * @param int $staffUserId Akun staff (users.id)
+     * @param string $tab 'dalam_proses'|'perlu_revisi'|'selesai'|'ditarik'
+     * @param string $search Keyword pencarian
+     * @param string $ownerKey Filter atas_nama ('all'|'student'|'lecturer'|'internal')
+     */
+    public function getSubmissionsByStaff(int $staffUserId, string $tab, string $search = '', string $ownerKey = 'all'): array {
+        $where = "d.created_by = ?";
+        $params = [$staffUserId];
+
+        switch ($tab) {
+            case 'dalam_proses':
+                $where .= " AND d.status IN ('in_verification', 'waiting_signature', 'checking_staff', 'draft')";
+                break;
+            case 'perlu_revisi':
+                $where .= " AND d.status = 'revision_needed'";
+                break;
+            case 'selesai':
+                $where .= " AND d.status = 'signed'";
+                break;
+            case 'ditarik':
+                $where .= " AND d.status = 'withdrawn'";
+                break;
+        }
+
+        if ($search !== '') {
+            $like = '%' . addcslashes($search, '%_\\') . '%';
+            $where .= " AND (d.title LIKE ? OR d.submission_code LIKE ?)";
+            $params[] = $like;
+            $params[] = $like;
+        }
+
+        if ($ownerKey === 'student') {
+            $where .= " AND d.applicant_type = 'mahasiswa'";
+        } elseif ($ownerKey === 'lecturer') {
+            $where .= " AND d.applicant_type = 'dosen'";
+        } elseif ($ownerKey === 'internal') {
+            $where .= " AND d.applicant_type = 'unit_internal'";
+        }
+
+        $sql = "
+            SELECT 
+                d.id,
+                d.submission_code AS code,
+                d.title,
+                d.subject,
+                d.document_type_id,
+                dt.name AS document_type_name,
+                d.created_by,
+                d.applicant_type,
+                d.applicant_user_id,
+                d.applicant_academic_unit_id,
+                d.route_type,
+                d.status,
+                d.current_step,
+                d.letter_number AS official_no,
+                d.rejection_reason,
+                d.notes,
+                d.created_at,
+                d.updated_at,
+                DATE(d.created_at) AS date,
+                COALESCE(s.name, l.name) AS applicant_name,
+                s.nim AS student_nim,
+                l.nip AS lecturer_nip
+            FROM documents d
+            JOIN document_types dt ON dt.id = d.document_type_id
+            LEFT JOIN students s ON s.user_id = d.applicant_user_id AND d.applicant_type = 'mahasiswa'
+            LEFT JOIN lecturers l ON l.user_id = d.applicant_user_id AND d.applicant_type = 'dosen'
+            WHERE {$where}
+            ORDER BY d.id DESC
+        ";
+
+        $docs = $this->rows($sql, $params);
+        if (empty($docs)) {
+            return [];
+        }
+
+        $docIds = array_column($docs, 'id');
+        $stepsByDoc = $this->getApprovalStepsForDocs($docIds);
+
+        $result = [];
+        foreach ($docs as $d) {
+            $id = (int) $d['id'];
+            $docSteps = $stepsByDoc[$id] ?? [];
+
+            $owner = match ($d['applicant_type']) {
+                'unit_internal' => 'internal',
+                'dosen'         => 'lecturer',
+                default         => 'student',
+            };
+
+            $isMass = (stripos((string)($d['notes'] ?? ''), 'massal') !== false
+                    || stripos((string)($d['title'] ?? ''), ' — ') !== false);
+
+            // Susun steps alur
+            $stepsFormatted = [];
+            $activeAction = 'verify';
+            $signers = [];
+            $rejectedStep = null;
+
+            foreach ($docSteps as $st) {
+                $stOrder  = (int) $st['step_order'];
+                $stStatus = (string) $st['status'];
+                $stAction = (string) $st['action_type'];
+
+                $state = 'pending';
+                if ($stStatus === 'approved') {
+                    $state = 'done';
+                } elseif ($stStatus === 'rejected') {
+                    $state = 'rejected';
+                    $rejectedStep = $st;
+                } elseif ($stOrder === (int) $d['current_step'] && in_array($d['status'], ['in_verification', 'waiting_signature', 'checking_staff'], true)) {
+                    $state = 'active';
+                    $activeAction = $stAction === 'sign' ? 'sign' : 'verify';
+                }
+
+                $stepsFormatted[] = [
+                    'label'  => $st['role_label'],
+                    'state'  => $state,
+                    'action' => $stAction === 'sign' ? 'sign' : 'verify',
+                ];
+
+                if ($stAction === 'sign' && $stStatus === 'approved') {
+                    $signers[] = $st['role_label'];
+                }
+            }
+
+            if (empty($signers)) {
+                foreach ($docSteps as $st) {
+                    if ($st['action_type'] === 'sign') {
+                        $signers[] = $st['role_label'];
+                    }
+                }
+            }
+
+            // Tentukan status badge
+            $statusKey = $d['status'];
+            if ($tab === 'dalam_proses') {
+                $statusKey = ($activeAction === 'sign') ? 'waiting_signature' : 'waiting_verification';
+            }
+
+            $item = [
+                'id'                 => $id,
+                'title'              => $d['title'],
+                'code'               => $d['code'],
+                'date'               => $d['date'] ?: date('Y-m-d', strtotime($d['created_at'])),
+                'mass'               => $isMass,
+                'owner'              => $owner,
+                'owner_name'         => $d['applicant_name'],
+                'owner_nim'          => $d['student_nim'],
+                'steps'              => $stepsFormatted,
+                'status'             => $statusKey,
+                'official_no'        => $d['official_no'] ?? '-',
+                'signers'            => array_values(array_unique($signers)),
+                'completed_at'       => $d['updated_at'],
+                'withdrawn_at'       => $d['updated_at'],
+                'reason'             => $d['rejection_reason'] ?? '',
+                'rejected_by'        => $rejectedStep['role_label'] ?? 'Pemeriksa',
+                'rejected_at'        => $rejectedStep['action_at'] ?? $d['updated_at'],
+            ];
+
+            $result[] = $item;
+        }
+
+        return $result;
+    }
+
+    /**
+     * Hitung total dokumen per tab tanpa filter pencarian untuk empty state.
+     */
+    public function countSubmissionsByStaff(int $staffUserId, string $tab): int {
+        $where = "created_by = ?";
+        switch ($tab) {
+            case 'dalam_proses':
+                $where .= " AND status IN ('in_verification', 'waiting_signature', 'checking_staff', 'draft')";
+                break;
+            case 'perlu_revisi':
+                $where .= " AND status = 'revision_needed'";
+                break;
+            case 'selesai':
+                $where .= " AND status = 'signed'";
+                break;
+            case 'ditarik':
+                $where .= " AND status = 'withdrawn'";
+                break;
+        }
+
+        $row = $this->one("SELECT COUNT(*) AS total FROM documents WHERE {$where}", [$staffUserId]);
+        return (int) ($row['total'] ?? 0);
+    }
+
+    /**
+     * Ambil data lengkap satu pengajuan untuk halaman detail (/staff/pengajuan/{id}).
+     */
+    public function findSubmissionDetail(int $id, int $staffUserId): ?array {
+        $d = $this->one(
+            "SELECT 
+                d.id,
+                d.submission_code AS code,
+                d.title,
+                d.subject,
+                d.document_type_id,
+                dt.name AS document_type_name,
+                d.created_by,
+                d.applicant_type,
+                d.applicant_user_id,
+                d.applicant_academic_unit_id,
+                d.route_type,
+                d.status,
+                d.current_step,
+                d.file_path,
+                d.letter_number AS official_no,
+                d.rejection_reason,
+                d.notes,
+                d.created_at,
+                d.updated_at,
+                COALESCE(s.name, l.name) AS applicant_name,
+                s.nim AS student_nim,
+                l.nip AS lecturer_nip,
+                stf.name AS staff_name
+            FROM documents d
+            JOIN document_types dt ON dt.id = d.document_type_id
+            LEFT JOIN students s ON s.user_id = d.applicant_user_id AND d.applicant_type = 'mahasiswa'
+            LEFT JOIN lecturers l ON l.user_id = d.applicant_user_id AND d.applicant_type = 'dosen'
+            LEFT JOIN staff stf ON stf.user_id = d.created_by
+            WHERE d.id = ? AND d.created_by = ?
+            LIMIT 1",
+            [$id, $staffUserId]
+        );
+
+        if (!$d) {
+            return null;
+        }
+
+        // Ambil versi berkas terbaru
+        $ver = $this->one(
+            "SELECT file_path, file_size FROM document_versions WHERE document_id = ? ORDER BY version_number DESC LIMIT 1",
+            [$id]
+        );
+        $filePath = $ver['file_path'] ?? ($d['file_path'] ?: 'assets/docs/sample_template.pdf');
+        $fileSize = (int) ($ver['file_size'] ?? 48000);
+
+        // Ambil langkah-langkah approval
+        $steps = $this->rows(
+            "SELECT das.*, l.name AS approver_name, au.name AS unit_name
+               FROM document_approval_steps das
+               LEFT JOIN lecturers l ON l.user_id = das.approver_user_id
+               LEFT JOIN academic_units au ON au.id = l.academic_unit_id
+              WHERE das.document_id = ?
+              ORDER BY das.step_order ASC",
+            [$id]
+        );
+
+        // Petakan status view
+        $viewStatus = match ($d['status']) {
+            'revision_needed' => 'perlu_revisi',
+            'signed'          => 'selesai',
+            'withdrawn'       => 'ditarik',
+            default           => 'dalam_proses',
+        };
+
+        $ownerType = match ($d['applicant_type']) {
+            'unit_internal' => 'internal',
+            'dosen'         => 'lecturer',
+            default         => 'student',
+        };
+
+        $atasNama = match ($ownerType) {
+            'internal' => 'Surat Internal Jurusan',
+            'lecturer' => 'Dosen: ' . ($d['applicant_name'] ?? '-'),
+            default    => 'Mahasiswa: ' . ($d['applicant_name'] ?? '-') . (!empty($d['student_nim']) ? ' (' . $d['student_nim'] . ')' : ''),
+        };
+
+        $jenis = match ($ownerType) {
+            'internal' => 'Surat Internal',
+            'lecturer' => 'Surat Dosen',
+            default    => 'Surat Mahasiswa',
+        };
+
+        // Bangun timeline steps
+        $staffName = $d['staff_name'] ?? 'Staff TU';
+        $timelineSteps = [[
+            'label' => 'Diajukan',
+            'state' => 'done',
+            'sub'   => $staffName . ' (Staff TU)',
+            'chip'  => null,
+            'date'  => date('d F Y', strtotime($d['created_at'])),
+        ]];
+
+        $activeApproverName = 'Pejabat Terkait';
+        $activeAction = 'verify';
+        $signedBy = null;
+        $rejectedData = null;
+
+        foreach ($steps as $st) {
+            $stOrder  = (int) $st['step_order'];
+            $stStatus = (string) $st['status'];
+            $stAction = (string) $st['action_type'];
+            $isSign   = $stAction === 'sign';
+
+            $state = 'pending';
+            if ($stStatus === 'approved') {
+                $state = 'done';
+                if ($isSign && $signedBy === null) {
+                    $signedBy = $st['role_label'];
+                }
+            } elseif ($stStatus === 'rejected') {
+                $state = 'rejected';
+                $rejectedData = [
+                    'by'     => $st['role_label'] . ($st['unit_name'] ? ' ' . $st['unit_name'] : ''),
+                    'date'   => $st['action_at'] ? date('d M Y, H:i', strtotime($st['action_at'])) : date('d M Y', strtotime($d['updated_at'])),
+                    'reason' => $st['rejection_reason'] ?: ($d['rejection_reason'] ?: 'Berkas perlu diperbaiki.'),
+                ];
+            } elseif ($stOrder === (int) $d['current_step'] && $viewStatus === 'dalam_proses') {
+                $state = 'active';
+                $activeApproverName = $st['role_label'];
+                $activeAction       = $isSign ? 'sign' : 'verify';
+            }
+
+            $timelineSteps[] = [
+                'label' => $st['role_label'],
+                'state' => $state,
+                'sub'   => $st['unit_name'] ? 'Jurusan ' . $st['unit_name'] : $st['role_label'],
+                'chip'  => $isSign ? 'Tanda Tangan' : 'Verifikasi',
+                'date'  => $st['action_at'] ? date('d F Y', strtotime($st['action_at'])) : null,
+            ];
+        }
+
+        if ($rejectedData === null && $viewStatus === 'perlu_revisi') {
+            $rejectedData = [
+                'by'     => 'Pemeriksa Dokumen',
+                'date'   => date('d M Y, H:i', strtotime($d['updated_at'])),
+                'reason' => $d['rejection_reason'] ?: 'Berkas perlu diperbaiki.',
+            ];
+        }
+
+        $withdrawnData = null;
+        if ($viewStatus === 'ditarik') {
+            $withdrawnData = [
+                'by'     => $staffName . ' (Pemohon)',
+                'date'   => date('d F Y', strtotime($d['updated_at'])),
+                'reason' => $d['rejection_reason'] ?: 'Ditarik oleh pengaju.',
+            ];
+        }
+
+        $isMass = (stripos((string)($d['notes'] ?? ''), 'massal') !== false
+                || stripos((string)($d['title'] ?? ''), ' — ') !== false);
+
+        $slug = match ($viewStatus) {
+            'perlu_revisi' => 'perlu-revisi',
+            'selesai'      => 'selesai',
+            'ditarik'      => 'ditarik',
+            default        => 'dalam-proses',
+        };
+
+        return [
+            'id'              => (int) $d['id'],
+            'status'          => $viewStatus,
+            'title'           => $d['title'],
+            'code'            => $d['code'],
+            'mass'            => $isMass,
+            'submitted_label' => date('d F Y', strtotime($d['created_at'])),
+            'file'            => [
+                'name' => basename($filePath),
+                'size' => round($fileSize / 1024) . ' KB',
+                'path' => $filePath,
+            ],
+            'template'        => $d['document_type_name'],
+            'jenis'           => $jenis,
+            'atas_nama'       => $atasNama,
+            'diajukan_oleh'   => $staffName,
+            'nomor_sah'       => $d['official_no'],
+            'active'          => [
+                'name'   => $activeApproverName,
+                'action' => $activeAction,
+            ],
+            'steps'           => $timelineSteps,
+            'final'           => [
+                'label' => 'Selesai & Terbit',
+                'sub'   => 'Dokumen resmi siap untuk diunduh',
+                'state' => $viewStatus === 'selesai' ? 'done' : 'pending',
+                'date'  => $viewStatus === 'selesai' ? date('d M Y, H.i', strtotime($d['updated_at'])) : null,
+            ],
+            'signed_by'       => $signedBy,
+            'rejected'        => $rejectedData,
+            'withdrawn'       => $withdrawnData,
+            'sidebar'         => $slug,
+            'list_url'        => '/staff/pengajuan-saya/' . $slug,
+        ];
+    }
+
+    /**
+     * Resolusi akun dosen / penandatangan target (berdasarkan users.id atau lecturers.id).
+     */
+    public function resolveSignerUser(int $targetSignerId): array {
+        $row = $this->one(
+            "SELECT l.id AS lecturer_id, l.user_id, l.name, l.position, au.name AS unit_name
+               FROM lecturers l
+               JOIN users u ON u.id = l.user_id
+               LEFT JOIN academic_units au ON au.id = l.academic_unit_id
+              WHERE (l.id = ? OR l.user_id = ?) AND u.is_active = 1
+              LIMIT 1",
+            [$targetSignerId, $targetSignerId]
+        );
+
+        if ($row) {
+            return [
+                'user_id'    => (int) $row['user_id'],
+                'role_label' => (string) ($row['position'] ?: 'Kajur'),
+                'name'       => (string) $row['name'],
+            ];
+        }
+
+        // Fallback default Kajur
+        $fallback = $this->one(
+            "SELECT l.id AS lecturer_id, l.user_id, l.name, l.position
+               FROM lecturers l
+               JOIN users u ON u.id = l.user_id
+              WHERE u.is_active = 1 AND l.position LIKE '%Kajur%'
+              LIMIT 1"
+        );
+
+        return [
+            'user_id'    => (int) ($fallback['user_id'] ?? 4),
+            'role_label' => (string) ($fallback['position'] ?? 'Kajur'),
+            'name'       => (string) ($fallback['name'] ?? 'Ketua Jurusan'),
+        ];
+    }
+
+    /**
+     * Helper untuk pencarian mahasiswa berdasarkan NIM (batch submission).
+     */
+    public function findStudentByNim(string $nim): ?array {
+        return $this->one(
+            "SELECT s.id AS student_id, s.user_id, s.name, s.nim, s.academic_unit_id
+               FROM students s
+               JOIN users u ON u.id = s.user_id
+              WHERE s.nim = ? AND u.is_active = 1
+              LIMIT 1",
+            [trim($nim)]
+        );
+    }
+
+    /**
+     * Helper: Ambil approval steps untuk sekumpulan dokumen.
+     * @param int[] $docIds
+     * @return array<int, array<int, array<string, mixed>>>
+     */
+    private function getApprovalStepsForDocs(array $docIds): array {
+        if (empty($docIds)) {
+            return [];
+        }
+
+        $in = self::marks($docIds);
+        $rows = $this->rows(
+            "SELECT das.*, l.name AS approver_name
+               FROM document_approval_steps das
+               LEFT JOIN lecturers l ON l.user_id = das.approver_user_id
+              WHERE das.document_id IN ($in)
+              ORDER BY das.document_id ASC, das.step_order ASC",
+            $docIds
+        );
+
+        $grouped = [];
+        foreach ($rows as $r) {
+            $grouped[(int) $r['document_id']][] = $r;
+        }
+
+        return $grouped;
     }
 }

@@ -242,60 +242,64 @@ class SubmissionController extends Controller {
             return;
         }
 
-        // --- 6. Susun data dokumen sesuai konvensi controller pengajuan mahasiswa ---
-        $status      = 'checking_staff';
-        $currentStep = 1;
+        // --- 6. Susun data dokumen polimorfik v2 (ADR 0002) ---
+        $applicantType = match ($subjectType) {
+            'dosen'    => 'dosen',
+            'internal' => 'unit_internal',
+            default    => 'mahasiswa',
+        };
 
-        if ($routeType === 'langsung_dosen') {
+        $applicantUserId = null;
+        $applicantUnitId = null;
+
+        if ($applicantType === 'unit_internal') {
+            $applicantUnitId = (int) $ctx['unit_id'];
+        } else {
+            $applicant = $this->model->findApplicant($applicantId, $subjectType, $ctx['unit_ids']);
+            if ($applicant) {
+                $applicantUserId = (int) $applicant['user_id'];
+                $applicantUnitId = (int) ($applicant['academic_unit_id'] ?? $ctx['unit_id']);
+            }
+        }
+
+        // Bangun langkah persetujuan
+        $steps = [];
+        foreach ($rawSteps as $step) {
+            $position = $positions[$step['position_id']];
+            $action   = $step['action'] === 'sign' ? 'sign' : 'verify';
+
+            $steps[] = [
+                'approver_user_id' => (int) $position['holder_user_id'],
+                'role_label'       => (string) ($position['short_role'] ?? ($position['label'] ?? 'Verifikator')),
+                'role_type'        => $action === 'sign' ? 'penandatangan' : 'verifikator',
+                'action_type'      => $action,
+            ];
+        }
+
+        // Status awal: langsung ke verifikator/penandatangan pertama karena pemeriksaan TU dilewati
+        $status = 'in_verification';
+        if (!empty($steps) && ($steps[0]['action_type'] ?? '') === 'sign') {
             $status = 'waiting_signature';
         } elseif ($routeType === 'tanda_tangan_mandiri') {
             $status = 'signed';
         }
 
-        $onBehalfType       = match ($subjectType) {
-            'dosen'    => 'lecturer',
-            'internal' => 'internal',
-            default    => 'student',
-        };
-        $studentId          = $onBehalfType === 'student' ? $applicantId : null;
-        $onBehalfLecturerId = $onBehalfType === 'lecturer' ? $applicantId : null;
-
-        // Bangun langkah verifikasi; verifier_id memakai lecturers.id.
-        $steps     = [];
-        $signerId  = null;
-        foreach ($rawSteps as $index => $step) {
-            $position = $positions[$step['position_id']];
-            $action   = $step['action'] === 'sign' ? 'sign' : 'verify';
-
-            $steps[] = [
-                'verifier_id' => (int) $position['id'],
-                'role_label'  => (string) ($position['short_role'] ?? ($position['label'] ?? 'Verifikator')),
-                'action_type' => $action,
-            ];
-
-            if ($action === 'sign' && $signerId === null) {
-                $signerId = (int) $position['id'];
-            }
-        }
-
         $result = $this->model->createDocument([
-            'title'                  => $title,
-            'subject'                => null,
-            'document_type_id'       => $typeId,
-            'student_id'             => $studentId,
-            'staff_id'               => (int) $ctx['staff_id'],
-            'signer_id'              => $signerId,
-            'on_behalf_type'         => $onBehalfType,
-            'on_behalf_lecturer_id'  => $onBehalfLecturerId,
-            'route_type'             => $routeType,
-            'status'                 => $status,
-            'current_step'           => $currentStep,
-            'notes'                  => $notes !== '' ? $notes : null,
-            'submitter_user_id'      => $userId,
+            'title'                      => $title,
+            'subject'                    => null,
+            'document_type_id'           => $typeId,
+            'applicant_type'             => $applicantType,
+            'applicant_user_id'          => $applicantUserId,
+            'applicant_academic_unit_id' => $applicantUnitId,
+            'route_type'                 => $routeType,
+            'status'                     => $status,
+            'current_step'               => 1,
+            'notes'                      => $notes !== '' ? $notes : null,
+            'submitter_user_id'          => $userId,
         ], $steps, [
             'file_path' => (string) $upload['path'],
             'file_size' => (int) $upload['size'],
-            'note'      => 'Pengajuan Staff TU',
+            'note'      => 'Pengajuan Staff TU atas nama ' . ($subjectType === 'internal' ? 'Unit Internal' : ucfirst($subjectType)),
         ]);
 
         if ($result === null) {

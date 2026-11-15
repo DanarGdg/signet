@@ -6,29 +6,30 @@ namespace App\Controllers\Staff;
 use Core\Controller;
 use Core\Request;
 use Core\Response;
-use Core\Database;
 use App\Models\DocumentType;
 use App\Models\AcademicUnit;
 use App\Models\User;
+use App\Models\StaffSubmission;
+use App\Services\DocumentWorkflow;
 use App\Helpers\Session;
 use App\Helpers\Flash;
-use App\Helpers\AuditLog;
-use App\Helpers\FileUpload;
 
 /**
- * Controller Pengajuan Masal (Batch Submission).
- * Sesuai Desain Figma Wrapper #289:10643 & #293:13600.
+ * Controller Pengajuan Massal (Batch Submission).
+ * Sesuai Desain Figma Wrapper #289:10643 & #293:13600 dan ADR 0002.
  */
 class BatchSubmissionController extends Controller {
 
     private DocumentType $documentTypeModel;
     private AcademicUnit $academicUnitModel;
     private User $userModel;
+    private StaffSubmission $staffSubmissionModel;
 
     public function __construct() {
-        $this->documentTypeModel = new DocumentType();
-        $this->academicUnitModel = new AcademicUnit();
-        $this->userModel = new User();
+        $this->documentTypeModel    = new DocumentType();
+        $this->academicUnitModel    = new AcademicUnit();
+        $this->userModel            = new User();
+        $this->staffSubmissionModel = new StaffSubmission();
     }
 
     /**
@@ -62,11 +63,10 @@ class BatchSubmissionController extends Controller {
     }
 
     /**
-     * Proses batch upload berkas & penerbitan dokumen
+     * Proses batch upload berkas & penerbitan dokumen melalui DocumentWorkflow (ADR 0002, 0004)
      */
     public function upload(Request $request, Response $response): void {
         $userId = (int) Session::get('user_id');
-        $currentUser = $this->userModel->find($userId) ?? Session::get('user');
 
         $rawDocTypeId = $request->input('document_type_id');
         $docTypeId = (!empty($rawDocTypeId) && is_numeric($rawDocTypeId) && (int) $rawDocTypeId > 0)
@@ -85,7 +85,6 @@ class BatchSubmissionController extends Controller {
 
         // Jika tidak ada data JSON, siapkan batch default dari file atau mock
         if (empty($documents)) {
-            // Ambil nama file dummy jika tidak ada file fisik
             $documents = [
                 ['fileName' => '2507411087_Rani_Maharani.pdf', 'fileSize' => '236 KB', 'studentName' => 'Rani Maharani', 'nim' => '2507411087', 'status' => 'ready'],
                 ['fileName' => '2507411112_Dimas_Prakoso.pdf', 'fileSize' => '236 KB', 'studentName' => 'Dimas Prakoso', 'nim' => '2507411112', 'status' => 'ready'],
@@ -95,23 +94,13 @@ class BatchSubmissionController extends Controller {
             ];
         }
 
-        $createdDocuments = [];
-        $db = Database::getInstance()->getConnection();
+        $rawTargetSignerId = (int) ($request->input('target_signer_id') ?: 4);
+        $signerInfo = $this->staffSubmissionModel->resolveSignerUser($rawTargetSignerId);
 
-        // Tentukan target signer (misal Kajur ID 2 pada tabel lecturers)
-        $rawTargetSignerId = $request->input('target_signer_id');
-        $lecQuery = $db->prepare("SELECT id FROM lecturers WHERE id = :id1 OR user_id = :id2 LIMIT 1");
-        $lecQuery->execute([
-            'id1' => !empty($rawTargetSignerId) ? (int)$rawTargetSignerId : 2,
-            'id2' => !empty($rawTargetSignerId) ? (int)$rawTargetSignerId : 4
-        ]);
-        $targetSignerId = (int) $lecQuery->fetchColumn() ?: 2;
+        $createdDocuments = [];
 
         try {
-            $db->beginTransaction();
-
             foreach ($documents as $doc) {
-                // Filter hanya dokumen yang siap
                 if (($doc['status'] ?? 'ready') !== 'ready') {
                     continue;
                 }
@@ -120,101 +109,56 @@ class BatchSubmissionController extends Controller {
                 $studentName = trim((string) ($doc['studentName'] ?? 'Mahasiswa'));
                 $fileName = trim((string) ($doc['fileName'] ?? 'dokumen.pdf'));
 
-                // Cari ID mahasiswa jika ada, fallback ke mahasiswa pertama atau buat
-                $studentUser = null;
-                if (!empty($nim)) {
-                    $studentUser = $this->userModel->findByNim($nim);
-                }
+                // Cari ID mahasiswa dari NIM jika ada, fallback ke profil mahasiswa default
+                $student = !empty($nim) ? $this->staffSubmissionModel->findStudentByNim($nim) : null;
+                $studentUserId = $student ? (int) $student['user_id'] : 1;
+                $studentUnitId = $student ? (int) ($student['academic_unit_id'] ?? 2) : 2;
 
-                $studentId = $studentUser ? (int) $studentUser['id'] : 1; // Default Danar/Student ID
+                $routeSteps = [
+                    [
+                        'step_order'       => 1,
+                        'approver_user_id' => $signerInfo['user_id'],
+                        'role_type'        => 'penandatangan',
+                        'role_label'       => $signerInfo['role_label'],
+                        'action_type'      => 'sign',
+                    ]
+                ];
 
-                // Generate kode pengajuan
-                $year = date('Y');
-                $randomSuffix = str_pad((string) random_int(100, 9999), 4, '0', STR_PAD_LEFT);
-                $submissionCode = "PGJ-{$year}-{$randomSuffix}";
+                $docData = [
+                    'title'                      => $docTypeName . ' — ' . $studentName,
+                    'subject'                    => 'Penerbitan Pengajuan Massal',
+                    'document_type_id'           => $docTypeId,
+                    'created_by'                 => $userId,
+                    'applicant_type'             => 'mahasiswa',
+                    'applicant_user_id'          => $studentUserId,
+                    'applicant_academic_unit_id' => $studentUnitId,
+                    'route_type'                 => 'pejabat',
+                    'status'                     => 'waiting_signature',
+                    'current_step'               => 1,
+                    'notes'                      => 'Pengajuan Massal oleh Staff TU (Pemeriksaan TU dilewati otomatis)',
+                    'change_notes'               => 'Pengajuan massal berkas PDF',
+                ];
 
-                $stQuery = $db->prepare("SELECT id FROM students WHERE user_id = :uid OR id = :uid2 LIMIT 1");
-                $stQuery->execute(['uid' => $studentId, 'uid2' => $studentId]);
-                $realStudentId = (int) $stQuery->fetchColumn() ?: 1;
-
-                $staffQuery = $db->prepare("SELECT id FROM staff WHERE user_id = :uid LIMIT 1");
-                $staffQuery->execute(['uid' => $userId ?: 2]);
-                $realStaffId = (int) $staffQuery->fetchColumn() ?: 1;
-
-                // Insert ke tabel documents
-                $stmtDoc = $db->prepare("
-                    INSERT INTO documents 
-                        (submission_code, title, document_type_id, student_id, staff_id, 
-                         signer_id, route_type, status, current_step, notes, created_at, updated_at)
-                    VALUES 
-                        (:code, :title, :type_id, :student_id, :staff_id, 
-                         :signer_id, 'pejabat', 'waiting_signature', 2, :notes, NOW(), NOW())
-                ");
-                $stmtDoc->execute([
-                    'code'       => $submissionCode,
-                    'title'      => $docTypeName . ' — ' . $studentName,
-                    'type_id'    => $docTypeId,
-                    'student_id' => $realStudentId,
-                    'staff_id'   => $realStaffId,
-                    'signer_id'  => $targetSignerId,
-                    'notes'      => 'Pengajuan Massal oleh Staff TU (Pemeriksaan TU dilewati otomatis)',
-                ]);
-                $docId = (int) $db->lastInsertId();
-
-                // Insert ke document_versions
-                $stmtVer = $db->prepare("
-                    INSERT INTO document_versions
-                        (document_id, version_number, file_path, file_size, uploaded_by, change_notes, is_final, created_at)
-                    VALUES
-                        (:doc_id, 1, :file_path, 241664, :uploaded_by, 'Pengajuan massal berkas PDF', 0, NOW())
-                ");
-                $stmtVer->execute([
-                    'doc_id'      => $docId,
-                    'file_path'   => 'storage/uploads/documents/' . $fileName,
-                    'uploaded_by' => $userId ?: 2,
-                ]);
-
-                // Insert verification step langsung ke tahap penandatanganan Kajur
-                $insStep = $db->prepare("
-                    INSERT INTO verification_steps 
-                        (document_id, step_order, verifier_id, role_label, action_type, status, created_at)
-                    VALUES 
-                        (:doc_id, 1, :verifier_id, 'Kajur', 'sign', 'pending', NOW())
-                ");
-                $insStep->execute([
-                    'doc_id'      => $docId,
-                    'verifier_id' => $targetSignerId,
-                ]);
-
-                // Insert notifikasi untuk mahasiswa
-                $stmtNotif = $db->prepare("
-                    INSERT INTO notifications (user_id, document_id, title, message, is_read, created_at)
-                    VALUES (:user_id, :doc_id, :title, :msg, 0, NOW())
-                ");
-                $stmtNotif->execute([
-                    'user_id' => $studentId,
-                    'doc_id'  => $docId,
-                    'title'   => 'Pengajuan massal telah diterbitkan',
-                    'msg'     => "Dokumen \"{$docTypeName}\" diajukan oleh Staff TU dengan kode: {$submissionCode}",
-                ]);
-
-                // Audit Log
-                AuditLog::log('batch_submit_document', "Pengajuan massal diterbitkan: {$submissionCode}", $docId, $userId);
+                $docId = DocumentWorkflow::createSubmission(
+                    $docData,
+                    $routeSteps,
+                    $userId,
+                    'storage/uploads/documents/' . $fileName,
+                    241664
+                );
 
                 $createdDocuments[] = [
                     'id'              => $docId,
-                    'submission_code' => $submissionCode,
+                    'submission_code' => sprintf('PGJ-%s-%04d', date('Y'), $docId),
                     'title'           => $docTypeName,
                     'fileName'        => $fileName,
                     'studentName'     => $studentName,
                     'nim'             => $nim,
                     'status'          => 'waiting_signature',
-                    'targetSigner'    => 'Kajur JTIK',
+                    'targetSigner'    => $signerInfo['name'] . ' (' . $signerInfo['role_label'] . ')',
                     'createdAt'       => date('d M Y, H:i') . ' WIB',
                 ];
             }
-
-            $db->commit();
 
             // Simpan ringkasan hasil batch ke Session
             Session::set('batch_result', [
@@ -230,9 +174,6 @@ class BatchSubmissionController extends Controller {
             $this->redirect('/staff/batch/result');
 
         } catch (\Throwable $e) {
-            if ($db->inTransaction()) {
-                $db->rollBack();
-            }
             error_log('[BatchSubmissionController::upload] Error: ' . $e->getMessage());
             Flash::set('danger', 'Terjadi kesalahan saat memproses pengajuan massal: ' . $e->getMessage());
             $this->redirect('/staff/batch');
