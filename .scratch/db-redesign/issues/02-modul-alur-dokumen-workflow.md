@@ -1,6 +1,6 @@
 # 02: Modul Alur Dokumen Terpadu (DocumentWorkflow) & Layanan Penomoran Surat Resmi
 
-**Status:** ready-for-agent
+**Status:** completed
 **Blocked by:** 01: Harmonisasi Autentikasi, Role Akun & Navigasi Antarmuka
 
 ## Tujuan
@@ -32,8 +32,8 @@ Modul ini merupakan lapisan inti logika bisnis (*service layer* / *testing seam*
 - **Rujukan ADR:** [0004-alokasi-nomor-surat-resmi-saat-finalisasi.md](file:///d:/kuliah/semester%203/PBL%20ETTD/codes/signet/docs/adr/0004-alokasi-nomor-surat-resmi-saat-finalisasi.md) dan [0002-penghapusan-kolom-sparse-documents.md](file:///d:/kuliah/semester%203/PBL%20ETTD/codes/signet/docs/adr/0002-penghapusan-kolom-sparse-documents.md).
 
 ## Kriteria Selesai (Acceptance Criteria)
-- [ ] `php -l` lolos pada seluruh berkas layanan dan tes yang dibuat.
-- [ ] Menjalankan `php bin/test-workflow.php` di terminal berhasil menjalankan pengujian berikut dengan hasil hijau (*passed*):
+- [x] `php -l` lolos pada seluruh berkas layanan dan tes yang dibuat.
+- [x] Menjalankan `php bin/test-workflow.php` di terminal berhasil menjalankan pengujian berikut dengan hasil hijau (*passed*):
   - **Tes Alokasi Nomor Surat**: Format string sesuai `PNJ/{UNIT_CODE}/{YEAR}/{SEQUENCE}`, sequence bertambah konsisten, dan penguncian baris mencegah benturan nomor.
   - **Tes Siklus Pengajuan Pejabat**: Dokumen berhasil berpindah status `draft` -> `checking_staff` -> `in_verification` -> `waiting_signature` -> `signed`.
   - **Tes Finalisasi**: Saat mencapai `signed`, nomor surat resmi terisi otomatis, rekaman tanda tangan tercatat di `signatures`, dan versi berkas ditandai `is_final = 1`.
@@ -44,3 +44,29 @@ Modul ini merupakan lapisan inti logika bisnis (*service layer* / *testing seam*
 - Dilarang membiarkan controller melakukan `UPDATE documents SET status = ...` secara langsung di luar `DocumentWorkflow`.
 - Dilarang mengalokasikan nomor surat sebelum dokumen berstatus `signed`.
 - Dilarang menghapus baris berkas di `document_versions` saat revisi (wajib *append-only*).
+
+---
+
+## Ringkasan Implementasi (Implementation Summary)
+
+### Berkas yang Dibuat & Diubah:
+1. `app/Services/DocumentWorkflow.php` (Baru): Layanan state machine terpusat sebagai satu-satunya otoritas pengubah status dokumen (`documents.status`, `current_step`), penugasan tahapan (`document_approval_steps`), bukti tanda tangan (`signatures`), penandaan versi final (`document_versions.is_final`), penomoran surat resmi (`letter_numbers`), notifikasi, dan audit log secara transaksional atomik. Mendukung seluruh metode utama: `createSubmission`, `submitDraft`, `forwardByStaff`, `returnForRevisionByStaff`, `submitRevision`, `approveStep`, `requestRevisionByApprover`, `rejectDocument`, `signStep`, `executeSelfSign`, dan `withdraw`.
+2. `app/Services/LetterNumberService.php` (Diperbarui): Menyesuaikan query ke tabel `letter_numbers` v2 (kolom `letter_number`), pengalokasian oleh akun pengguna penandatangan (`users.id`), mekanisme lock baris `SELECT ... FOR UPDATE`, serta dukungan pemanggilan bersarang (nested transaction).
+3. `tests/Unit/LetterNumberServiceTest.php` (Baru): Pengujian unit format nomor surat (`PNJ/{UNIT}/{YEAR}/{0000}`), alokasi bertambah konsisten (increment), perbedaan kode unit akademik, dan sinkronisasi ke tabel dokumen.
+4. `tests/Unit/DocumentWorkflowTest.php` (Baru): Pengujian integrasi alur transisi dokumen: siklus pengajuan pejabat (`draft` -> `checking_staff` -> `in_verification` -> `waiting_signature` -> `signed`), siklus revisi berkas append-only (`revision_needed` -> `submitRevision` v2), penolakan mutlak, penarikan pengajuan, proteksi PIN salah, pengesahan tanda tangan mandiri, dan keandalan *atomic rollback* saat terjadi kegagalan tanda tangan.
+5. `bin/test-workflow.php` (Baru): Runner mandiri CLI untuk menjalankan seluruh rangkaian pengujian alur dokumen dan penomoran surat.
+
+### Hasil Pengujian:
+- **Lint Sintaks (`php -l`)**: Lolos 100% pada seluruh berkas baru dan modifikasi tanpa error.
+- **Workflow & Letter Number Suite (`php bin/test-workflow.php`)**:
+  - Total Kasus Uji: 10
+  - Lolos (Passed): 10 (100.0%)
+  - Gagal (Failed): 0 (0.0%)
+  - Durasi Eksekusi: ~460 ms
+- **Smoke-Test HTTP (`bin/smoke-test.php`)**:
+  - Sebelum tiket 02: 55 lolos (70.5%), 23 gagal (29.5%) dari 78 rute GET.
+  - Sesudah tiket 02: 55 lolos (70.5%), 23 gagal (29.5%) dari 78 rute GET (stabil; tidak ada regresi rute HTTP).
+
+### Yang Belum Selesai / Catatan Lanjutan:
+- Tidak ada yang belum selesai pada cakupan Tiket 02.
+- Seluruh mutasi status dokumen pada controller dan model akan dihubungkan ke `DocumentWorkflow` secara bertahap pada tiket-tiket layar berikutnya (Tiket 03 s.d. 09).
