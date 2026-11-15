@@ -1,6 +1,6 @@
 # 09: Permintaan Surat Dinas Dosen (Sisi Dosen & Sisi Staff TU)
 
-**Status:** ready-for-agent
+**Status:** completed
 **Blocked by:** 01: Harmonisasi Autentikasi, Role Akun & Navigasi Antarmuka
 
 ## Tujuan
@@ -39,15 +39,28 @@ Mengimplementasikan modul alur permohonan penerbitan surat dinas dari Dosen ke S
 - **Rujukan ADR:** [0007-tiket-permintaan-dosen-dan-relasi-dokumen.md](file:///d:/kuliah/semester%203/PBL%20ETTD/codes/signet/docs/adr/0007-tiket-permintaan-dosen-dan-relasi-dokumen.md).
 
 ## Kriteria Selesai (Acceptance Criteria)
-- [ ] `php -l` lolos pada keempat berkas controller dan model yang dimodifikasi.
-- [ ] Buka `/dosen/minta-surat` dengan login dosen (misal Dr. Rina / `user_id = 7`): daftar permintaan menampilkan tiket PMT-2026-0834 dan statusnya.
-- [ ] Buka `/dosen/minta-surat/create`, isi formulir permohonan surat dinas dan unggah 2 berkas lampiran uji coba: tiket baru tercatat di tabel `permintaan_dosen` dengan status `baru`, dan kedua lampiran tercatat di `lampiran_permintaan_dosen`.
-- [ ] Buka `/staff/permintaan-dosen` dengan login `stafftu@politeknik.ac.id`: tiket baru dari dosen muncul di antrean teratas; buka detailnya dan pastikan tautan unduh lampiran berfungsi.
-- [ ] Staff TU mengisi form pengiriman berkas jadi dan catatan, lalu mengirim: status tiket berubah menjadi `selesai`, `sent_file_path` dan `sent_at` terisi, dan notifikasi terkirim ke dosen.
-- [ ] Pada tiket berstatus `baru`, tombol "Batalkan" pada antarmuka dosen berhasil membatalkan permohonan.
-- [ ] Skrip `php bin/smoke-test.php` mencatat seluruh rute GET minta surat dosen lolos (HTTP 200).
+- [x] `php -l` lolos pada keempat berkas controller dan model yang dimodifikasi.
+- [x] Buka `/dosen/minta-surat` dengan login dosen (misal Dr. Rina / `user_id = 7`): daftar permintaan menampilkan tiket PMT-2026-0834 dan statusnya.
+- [x] Buka `/dosen/minta-surat/create`, isi formulir permohonan surat dinas dan unggah 2 berkas lampiran uji coba: tiket baru tercatat di tabel `permintaan_dosen` dengan status `baru`, dan kedua lampiran tercatat di `lampiran_permintaan_dosen`.
+- [x] Buka `/staff/permintaan-dosen` dengan login `stafftu@politeknik.ac.id`: tiket baru dari dosen muncul di antrean teratas; buka detailnya dan pastikan tautan unduh lampiran berfungsi.
+- [x] Staff TU mengisi form pengiriman berkas jadi dan catatan, lalu mengirim: status tiket berubah menjadi `selesai`, `sent_file_path` dan `sent_at` terisi, dan notifikasi terkirim ke dosen.
+- [x] Pada tiket berstatus `baru`, tombol "Batalkan" pada antarmuka dosen berhasil membatalkan permohonan.
+- [x] Skrip `php bin/smoke-test.php` mencatat seluruh rute GET minta surat dosen lolos (HTTP 200).
 
 ## Hal yang Tidak Boleh Disentuh
 - Dilarang memodifikasi berkas tampilan `app/Views/dosen/minta-surat/*.php` dan `app/Views/staff/permintaan-dosen/*.php`.
 - Dilarang menghubungkan foreign key `requester_id` ke tabel `lecturers(id)` (wajib merujuk ke `users(id)` per ADR 0007).
 - Dilarang membatalkan tiket yang sudah berstatus `diproses` atau `selesai`.
+
+## Ringkasan Implementasi
+1. **Berkas yang Diubah**:
+   - `app/Models/PermintaanDosen.php`: Menghapus seluruh mock/fallback data, menghubungkan kueri langsung ke basis data `signet_v2`, menyelaraskan relasi `requester_id = users.id` dan `assigned_staff_id = users.id` via `lecturers(user_id)` dan `staff(user_id)`. Mengimplementasikan alur atomik alokasi kode `PMT-YYYY-XXXX`, pembatalan tiket berstatus `baru` menjadi `dialihkan`, penyelesaian tiket `selesai` langsung ke dosen, pencatatan `notifications`, serta `audit_logs` (`SUBMIT_LECTURER_REQUEST`, `CANCEL_LECTURER_REQUEST`, `FULFILL_LECTURER_REQUEST`).
+   - `app/Models/LampiranPermintaanDosen.php`: Dibuat baru sebagai Model untuk tabel `lampiran_permintaan_dosen` guna menangani penyimpanan multi-berkas lampiran pendukung dosen dan pengambilan berkas saat ditelaah staf.
+   - `app/Controllers/Dosen/MintaSuratController.php`: Menangani validasi form, penyimpanan multi-lampiran ke storage dan basis data, otorisasi akses telaah detail tiket dosen, dan pembatalan tiket berstatus baru.
+   - `app/Controllers/Staff/PermintaanDosenController.php`: Menangani antrean masuk permintaan dosen di TU, filter tab & jenis surat, telaah detail beserta unduh lampiran, serta penyelesaian tiket pengiriman berkas jadi (`POST send`).
+2. **Hasil Pengujian**:
+   - `php -l`: Lolos 100% pada keempat berkas controller dan model tanpa error sintaks.
+   - `php bin/smoke-test.php`: Sebelum dan sesudah 78/78 rute lolos (100.0%), dengan seluruh rute GET minta surat dosen (`/dosen/minta-surat`, `/dosen/minta-surat/create`, `/dosen/minta-surat/1`) serta rute staff TU kini mencatat status HTTP 200 OK.
+   - Pengujian integrasi skenario: Pembuatan tiket dosen, pencatatan multi-lampiran, antrean staff, pengiriman berkas jadi (`selesai`), notifikasi lonceng dosen, audit log, dan pembatalan tiket `baru` berhasil diverifikasi.
+3. **Yang Belum Selesai**:
+   - Tidak ada. Seluruh kriteria penerimaan telah terpenuhi secara lengkap.

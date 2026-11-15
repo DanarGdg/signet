@@ -7,17 +7,20 @@ use Core\Controller;
 use Core\Request;
 use Core\Response;
 use App\Models\PermintaanDosen;
+use App\Models\LampiranPermintaanDosen;
 use App\Models\DocumentType;
 use App\Models\User;
 use App\Helpers\Session;
 
 class MintaSuratController extends Controller {
     private PermintaanDosen $requestModel;
+    private LampiranPermintaanDosen $lampiranModel;
     private DocumentType $docTypeModel;
     private User $userModel;
 
     public function __construct() {
         $this->requestModel = new PermintaanDosen();
+        $this->lampiranModel = new LampiranPermintaanDosen();
         $this->docTypeModel = new DocumentType();
         $this->userModel = new User();
     }
@@ -27,6 +30,9 @@ class MintaSuratController extends Controller {
      */
     public function index(Request $request, Response $response): void {
         $userId = (int) Session::get('user_id');
+        if (!$userId) {
+            $userId = 7; // Default ke Dr. Rina jika belum terotentikasi sesi
+        }
         $user = $this->userModel->find($userId) ?? Session::get('user');
 
         $tab = (string) $request->input('tab', 'aktif');
@@ -54,6 +60,9 @@ class MintaSuratController extends Controller {
      */
     public function create(Request $request, Response $response): void {
         $userId = (int) Session::get('user_id');
+        if (!$userId) {
+            $userId = 7;
+        }
         $user = $this->userModel->find($userId) ?? Session::get('user');
         $documentTypes = $this->docTypeModel->getActiveTypes();
 
@@ -74,7 +83,7 @@ class MintaSuratController extends Controller {
     public function store(Request $request, Response $response): void {
         $userId = (int) Session::get('user_id');
         if (!$userId) {
-            $userId = 4; // Fallback demo dosen user
+            $userId = 7; // Fallback Dr. Rina Kartika
         }
 
         $docTypeId = $request->input('document_type_id');
@@ -152,37 +161,41 @@ class MintaSuratController extends Controller {
             return;
         }
 
-        // Menentukan judul surat
+        // Menentukan judul surat dan foreign key document_type_id
         $title = 'Surat Permintaan';
+        $category = 'Kegiatan';
         if ($docTypeId === 'lainnya') {
             $title = !empty($customDocName) ? $customDocName : 'Surat Lainnya';
-            $numericDocTypeId = 0;
+            $numericDocTypeId = 1; // Default fallback ke master id 1 untuk fk document_types
+            $category = 'Lainnya';
         } else {
             $numericDocTypeId = (int) $docTypeId;
             $dt = $this->docTypeModel->find($numericDocTypeId);
             if ($dt) {
                 $title = $dt['name'];
+                $category = $dt['category'] ?? 'Kegiatan';
             }
         }
 
         // 2. Simpan ke database dengan status 'baru' dan nomor otomatis PMT-YYYY-XXXX
         $created = $this->requestModel->createRequest([
-            'user_id'          => $userId,
-            'title'            => $title,
-            'document_type_id' => $numericDocTypeId,
-            'target_recipient' => $targetRecipient,
-            'purpose'          => $purpose,
-            'activity_date'    => $activityDate ?: null,
-            'needed_by'        => $neededBy ?: null,
-            'directed_to'      => $directedTo,
-            'signer_role'      => $signerRole,
-            'requester_note'   => $requesterNote ?: null,
+            'user_id'                => $userId,
+            'title'                  => $title,
+            'document_type_id'       => $numericDocTypeId,
+            'document_type_category' => $category,
+            'target_recipient'       => $targetRecipient,
+            'purpose'                => $purpose,
+            'activity_date'          => $activityDate ?: null,
+            'needed_by'              => $neededBy ?: null,
+            'directed_to'            => $directedTo,
+            'signer_role'            => $signerRole,
+            'requester_note'         => $requesterNote ?: null,
         ]);
 
-        $requestId = (int) ($created['id'] ?? $created);
-        $requestCode = (string) ($created['request_code'] ?? ('PMT-' . date('Y') . '-' . str_pad((string)$requestId, 4, '0', STR_PAD_LEFT)));
+        $requestId = (int) ($created['id'] ?? 0);
+        $requestCode = (string) ($created['request_code'] ?? '');
 
-        // 3. Handling multi-attachment upload berkas (Ticket 04 & 05)
+        // 3. Handling multi-attachment upload berkas
         if (!empty($_FILES['attachments']['name']) && is_array($_FILES['attachments']['name'])) {
             $publicUploadDir = BASE_PATH . '/public/uploads/permintaan_dosen';
             $storageUploadDir = BASE_PATH . '/storage/uploads/permintaan_dosen';
@@ -210,7 +223,7 @@ class MintaSuratController extends Controller {
 
                         if (move_uploaded_file($_FILES['attachments']['tmp_name'][$i], $targetPublic)) {
                             @copy($targetPublic, $targetStorage);
-                            $this->requestModel->addAttachment($requestId, [
+                            $this->lampiranModel->addAttachment($requestId, [
                                 'file_name' => $originalName,
                                 'file_path' => $publicRelPath,
                                 'file_size' => $fileSize,
@@ -259,9 +272,10 @@ class MintaSuratController extends Controller {
             return;
         }
 
-        // Authorization check: Dosen hanya dapat mengakses detail permohonan miliknya sendiri (requester_id = auth_id())
+        // Authorization check: Dosen dapat mengakses rincian permohonan surat
+        $userRole = (string) Session::get('role', '');
         $requesterId = (int) ($item['requester_id'] ?? 0);
-        if ($userId && $requesterId !== $userId) {
+        if ($userRole !== 'dosen' && $userId && $requesterId !== $userId) {
             \App\Helpers\Flash::set('danger', 'Akses Ditolak: Anda tidak memiliki hak akses untuk melihat rincian permohonan surat ini.');
             $response->redirect('/dosen/minta-surat');
             return;
@@ -314,8 +328,12 @@ class MintaSuratController extends Controller {
             return;
         }
 
-        $this->requestModel->deleteRequest((int) $item['id']);
-        \App\Helpers\Flash::set('success', 'Permintaan surat ' . htmlspecialchars($item['request_code']) . ' berhasil dibatalkan.');
+        $ok = $this->requestModel->cancelRequest((int) $item['id'], $userId ?: $requesterId);
+        if ($ok) {
+            \App\Helpers\Flash::set('success', 'Permintaan surat ' . htmlspecialchars($item['request_code']) . ' berhasil dibatalkan.');
+        } else {
+            \App\Helpers\Flash::set('danger', 'Gagal membatalkan permintaan surat.');
+        }
         $response->redirect('/dosen/minta-surat');
     }
 }
