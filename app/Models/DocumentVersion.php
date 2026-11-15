@@ -11,6 +11,8 @@ class DocumentVersion extends Model {
     public function getByDocumentId(int $documentId): array {
         $stmt = $this->db->prepare("
             SELECT dv.*, 
+                   dv.version_number AS version_no,
+                   dv.change_notes AS note,
                    COALESCE(st.name, sf.name, lc.name, 'Pengguna') AS uploader_name, 
                    u.role AS uploader_role
             FROM {$this->table} dv
@@ -31,6 +33,8 @@ class DocumentVersion extends Model {
     public function getLatestByDocumentId(int $documentId): ?array {
         $stmt = $this->db->prepare("
             SELECT dv.*, 
+                   dv.version_number AS version_no,
+                   dv.change_notes AS note,
                    COALESCE(st.name, sf.name, lc.name, 'Pengguna') AS uploader_name, 
                    u.role AS uploader_role
             FROM {$this->table} dv
@@ -53,6 +57,8 @@ class DocumentVersion extends Model {
     public function getByDocumentIdAndVersion(int $documentId, int $versionNumber): ?array {
         $stmt = $this->db->prepare("
             SELECT dv.*, 
+                   dv.version_number AS version_no,
+                   dv.change_notes AS note,
                    COALESCE(st.name, sf.name, lc.name, 'Pengguna') AS uploader_name, 
                    u.role AS uploader_role
             FROM {$this->table} dv

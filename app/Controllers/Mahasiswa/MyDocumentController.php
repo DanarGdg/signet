@@ -135,15 +135,11 @@ class MyDocumentController extends Controller {
         // Identifikasi versi mahasiswa dan versi admin / staf TU
         $adminVersion = null;
         $studentVersion = null;
-        $studentUserId = null;
-        if (!empty($document['student_id'])) {
-            $stmt = \Core\Database::getInstance()->getConnection()->prepare("SELECT user_id FROM students WHERE id = ? LIMIT 1");
-            $stmt->execute([(int) $document['student_id']]);
-            $studentUserId = $stmt->fetchColumn() ?: null;
-        }
+        $studentUserId = (int) ($document['applicant_user_id'] ?? $document['created_by'] ?? $userId);
+
         foreach ($versions as $v) {
             $isStaffOrAdmin = in_array($v['uploader_role'] ?? '', ['staff_tu', 'admin', 'verifikator', 'penandatangan'], true);
-            $isDiffUser = $studentUserId !== null && (int)($v['uploaded_by'] ?? 0) !== (int) $studentUserId;
+            $isDiffUser = (int)($v['uploaded_by'] ?? 0) !== $studentUserId;
 
             if ($isStaffOrAdmin || $isDiffUser) {
                 if ($adminVersion === null || $v['version_number'] > $adminVersion['version_number']) {
@@ -181,12 +177,20 @@ class MyDocumentController extends Controller {
             $document['version_number'] = $activeVersion['version_number'];
         }
 
+        // Ambil visual stepper tahapan persetujuan
+        $steps = $this->documentModel->getApprovalSteps(
+            (int) $id,
+            (int) ($document['current_step'] ?? 1),
+            (string) ($document['raw_status'] ?? $document['status'])
+        );
+
         $pdfUrl = base_url('/my-documents/' . $document['id'] . '/download?inline=1' . ($activeVersion ? '&version=' . $activeVersion['version_number'] : ''));
 
+        $rawStatus = (string) ($document['raw_status'] ?? $document['status']);
         $breadcrumbs = ['Dokumen Saya' => base_url('/my-documents/in-progress')];
-        if ($document['status'] === 'revision_needed') {
+        if ($rawStatus === 'revision_needed' || $document['status'] === 'rejected') {
             $breadcrumbs['Perlu Revisi'] = base_url('/my-documents/revision');
-        } elseif ($document['status'] === 'signed') {
+        } elseif ($rawStatus === 'signed' || $document['status'] === 'completed') {
             $breadcrumbs['Selesai'] = base_url('/my-documents/completed');
         } else {
             $breadcrumbs['Dalam Proses'] = base_url('/my-documents/in-progress');
@@ -196,6 +200,7 @@ class MyDocumentController extends Controller {
         $this->render('mahasiswa.my-documents.detail', [
             'title'            => $document['title'],
             'doc'              => $document,
+            'steps'            => $steps,
             'versions'         => $versions,
             'activeVersion'    => $activeVersion,
             'adminVersion'     => $adminVersion,
@@ -243,6 +248,18 @@ class MyDocumentController extends Controller {
             }
         }
 
+        if (!$targetFilePath && !empty($document['file_path'])) {
+            $relPath = ltrim($document['file_path'], '/\\');
+            $candidate1 = BASE_PATH . '/' . $relPath;
+            $candidate2 = BASE_PATH . '/public/' . $relPath;
+
+            if (file_exists($candidate1) && is_readable($candidate1)) {
+                $targetFilePath = $candidate1;
+            } elseif (file_exists($candidate2) && is_readable($candidate2)) {
+                $targetFilePath = $candidate2;
+            }
+        }
+
         // Fallback aman jika berkas fisik belum ada
         if (!$targetFilePath || !file_exists($targetFilePath)) {
             $targetFilePath = BASE_PATH . '/public/assets/docs/sample_template.pdf';
@@ -279,7 +296,7 @@ class MyDocumentController extends Controller {
         $userId = (int) Session::get('user_id');
         $document = $this->submissionModel->findDocumentForRevision((int) $id, $userId);
 
-        if (!$document || $document['status'] !== 'revision_needed') {
+        if (!$document || ($document['status'] !== 'revision_needed' && ($document['raw_status'] ?? '') !== 'revision_needed')) {
             Flash::set('danger', 'Dokumen tidak dapat direvisi atau bukan milik Anda.');
             $this->redirect('/my-documents/revision');
             return;

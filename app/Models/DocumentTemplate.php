@@ -19,16 +19,16 @@ class DocumentTemplate extends Model {
                    dty.category AS type_category,
                    dty.requires_letter_number,
                    COALESCE(su.name, lu.name, stu.name, 'Admin') AS uploader_name,
-                   au.name AS unit_name
+                   COALESCE(au.name, 'Semua Prodi') AS unit_name
             FROM {$this->table} dt
             JOIN document_types dty ON dt.document_type_id = dty.id
-            JOIN academic_units au ON dt.academic_unit_id = au.id
+            LEFT JOIN academic_units au ON dt.academic_unit_id = au.id
             LEFT JOIN users u ON dt.uploaded_by = u.id
             LEFT JOIN students su ON su.user_id = u.id
             LEFT JOIN lecturers lu ON lu.user_id = u.id
             LEFT JOIN staff stu ON stu.user_id = u.id
             WHERE dt.is_active = 1
-              AND (dt.academic_unit_id = :unit_id OR au.parent_id IS NULL OR dt.academic_unit_id = 1)
+              AND (dt.academic_unit_id IS NULL OR dt.academic_unit_id = :unit_id OR dt.academic_unit_id = 1)
         ";
 
         $params = ['unit_id' => $academicUnitId];
@@ -263,10 +263,10 @@ class DocumentTemplate extends Model {
                    dty.requires_letter_number,
                    dty.description AS type_description,
                    COALESCE(su.name, lu.name, stu.name, 'Admin') AS uploader_name,
-                   au.name AS unit_name
+                   COALESCE(au.name, 'Semua Prodi') AS unit_name
             FROM {$this->table} dt
             JOIN document_types dty ON dt.document_type_id = dty.id
-            JOIN academic_units au ON dt.academic_unit_id = au.id
+            LEFT JOIN academic_units au ON dt.academic_unit_id = au.id
             LEFT JOIN users u ON dt.uploaded_by = u.id
             LEFT JOIN students su ON su.user_id = u.id
             LEFT JOIN lecturers lu ON lu.user_id = u.id

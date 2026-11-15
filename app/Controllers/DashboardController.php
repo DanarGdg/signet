@@ -37,11 +37,13 @@ class DashboardController extends Controller {
             $isConfigured = true;
         }
 
-        // Ambil dokumen aktivitas terbaru
+        // Ambil dokumen aktivitas terbaru dan metrik dashboard
         $documentModel = new Document();
         try {
+            $metrics = $documentModel->getDashboardMetrics($userId);
             $recentDocuments = $documentModel->getRecentByUser($userId, 5);
         } catch (\Throwable $e) {
+            $metrics = ['in_progress' => 0, 'completed' => 0, 'action_needed' => 0, 'total' => 0];
             $recentDocuments = [];
         }
 
@@ -49,6 +51,9 @@ class DashboardController extends Controller {
             'title'           => 'Beranda',
             'user'            => $user,
             'isConfigured'    => $isConfigured,
+            'metrics'         => $metrics,
+            'counts'          => $metrics,
+            'stats'           => $metrics,
             'recentDocuments' => $recentDocuments,
         ], 'app');
     }
