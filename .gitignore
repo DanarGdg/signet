@@ -11,9 +11,13 @@ storage/uploads/signatures/*.png
 public/storage/uploads/signatures/*.png
 public/uploads/signatures/*.png
 storage/documents/*.pdf
+storage/sessions/*
+!storage/sessions/.gitkeep
 
 .env
 .DS_Store
 Thumbs.db
 .agents/
 skills-lock.json
+
+opencode.json

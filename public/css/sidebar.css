@@ -68,16 +68,21 @@
     border-radius: 4px 4px 0 0 !important;
 }
 
-.sidebar-icon {
+.sidebar-icon,
+.sidebar-svg-icon {
     width: 18px;
     height: 18px;
     object-fit: contain;
     flex-shrink: 0;
-    filter: brightness(0) invert(1);
-    opacity: 0.9;
+    opacity: 0.85;
 }
 
-.sidebar-item.active .sidebar-icon {
+.sidebar-icon {
+    filter: brightness(0) invert(1);
+}
+
+.sidebar-item.active .sidebar-icon,
+.sidebar-item.active .sidebar-svg-icon {
     opacity: 1;
 }
 
@@ -168,7 +173,7 @@
 }
 
 .sidebar-user-name {
-    font-size: 16x;
+    font-size: 16px;
     font-weight: 600;
     color: var(--white);
     white-space: nowrap;
@@ -206,6 +211,8 @@
     color: rgba(255, 255, 255, 0.7);
     font-size: 16px;
     font-family: var(--font-family);
+    cursor: pointer;
+    transition: color 0.2s ease;
 }
 
 .sidebar-logout-btn:hover {

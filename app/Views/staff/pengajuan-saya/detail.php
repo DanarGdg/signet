@@ -1,0 +1,444 @@
+<?php
+/**
+ * Detail Pengajuan (staff). Satu view untuk semua status.
+ *
+ * Data dari controller:
+ * @var array $submission  status, title, code, submitted_label, file, template, jenis, atas_nama,
+ *                         diajukan_oleh, nomor_sah, active (name, action), rejected (by, date, reason),
+ *                         withdrawn (by, date, reason), steps, final (label, sub, state, date), list_url
+ */
+$submission     = $submission ?? [];
+$status         = $submission['status'] ?? 'dalam_proses';
+$isDalamProses  = $status === 'dalam_proses';
+$isPerluRevisi  = $status === 'perlu_revisi';
+$isSelesai      = $status === 'selesai';
+$isDitarik      = $status === 'ditarik';
+$hasBody        = $isDalamProses || $isPerluRevisi || $isSelesai || $isDitarik;
+$isVerify       = ($submission['active']['action'] ?? 'sign') === 'verify';
+$backUrl        = base_url($submission['list_url'] ?? '/staff/pengajuan-saya/dalam-proses');
+$ajukanUlangUrl = base_url('/staff/submissions/create?from=' . (int) ($submission['id'] ?? 0));
+
+// Badge status
+$badge = match ($status) {
+    'dalam_proses' => $isVerify
+        ? ['label' => 'Menunggu Verifikasi', 'tone' => 'verify']
+        : ['label' => 'Menunggu TTD', 'tone' => 'warn'],
+    'perlu_revisi' => ['label' => 'Ditolak', 'tone' => 'danger'],
+    'selesai'      => ['label' => 'Selesai', 'tone' => 'success'],
+    'ditarik'      => ['label' => 'Ditarik', 'tone' => 'muted'],
+    default        => ['label' => 'Tidak diketahui', 'tone' => 'muted'],
+};
+
+// Baris alur: semua langkah + satu langkah penutup "Selesai & Terbit"
+$timelineRows = $submission['steps'] ?? [];
+if (!empty($submission['final'])) {
+    $timelineRows[] = [
+        'label'    => $submission['final']['label'],
+        'sub'      => $submission['final']['sub'],
+        'state'    => $submission['final']['state'] ?? 'pending',
+        'chip'     => null,
+        'date'     => $submission['final']['date'] ?? null,
+        'is_final' => true,
+    ];
+}
+?>
+
+<div class="spd-page">
+
+    <!-- Header -->
+    <div class="spd-header">
+        <div class="spd-header-main">
+            <h1 class="spd-title"><?= e($submission['title'] ?? '') ?></h1>
+            <div class="spd-meta">
+                <span class="spd-code"><?= e($submission['code'] ?? '') ?></span>
+                <span class="spd-meta-dot">•</span>
+                <span class="spd-meta-text">Diajukan <?= e($submission['submitted_label'] ?? '-') ?></span>
+                <span class="spd-meta-dot">•</span>
+                <span class="spd-badge spd-badge--<?= e($badge['tone']) ?>">
+                    <?php if ($badge['tone'] === 'success'): ?>
+                        <svg width="12" height="10" viewBox="0 0 10 8" fill="none" aria-hidden="true"><path d="M1 4.5L3.5 7L9 1" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                    <?php else: ?>
+                        <span class="spd-dot spd-dot--<?= e($badge['tone']) ?>"></span>
+                    <?php endif; ?>
+                    <span><?= e($badge['label']) ?></span>
+                </span>
+            </div>
+        </div>
+
+        <div class="spd-actions">
+            <a href="<?= $backUrl ?>" class="spd-btn spd-btn--outline">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"/></svg>
+                <span>Kembali</span>
+            </a>
+
+            <?php if ($isDalamProses): ?>
+                <!-- Membuka modal "Tarik pengajuan" (lihat di bawah). Form-nya ada di dalam modal. -->
+                <button type="button" class="spd-btn spd-btn--danger" onclick="openModal('modal-tarik-pengajuan')">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M15 9l-6 6M9 9l6 6"/></svg>
+                    <span>Tarik Pengajuan</span>
+                </button>
+
+                <!-- TODO: Hubungkan ke unduhan berkas saya setelah fitur unduh tersedia. -->
+                <a href="#" class="spd-btn spd-btn--primary">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                    <span>Unduh Berkas Saya</span>
+                </a>
+            <?php elseif ($isPerluRevisi): ?>
+                <!-- TODO: Halaman Ajukan Dokumen belum membaca parameter "from"; isi ulang form dari pengajuan ini nanti. -->
+                <a href="<?= $ajukanUlangUrl ?>" class="spd-btn spd-btn--primary">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 17.929H6c-1.105 0-2-.895-2-2V7c0-1.105.895-2 2-2h12c1.105 0 2 .895 2 2v8.929c0 1.105-.895 2-2 2h-2"/><path d="M12 15V3M8 7l4-4 4 4"/></svg>
+                    <span>Ajukan Ulang</span>
+                </a>
+            <?php elseif ($isSelesai): ?>
+                <!-- Verifikasi: menuju halaman Verifikasi Dokumen yang sudah ada -->
+                <a href="<?= base_url('/verification') ?>" class="spd-btn spd-btn--outline-teal">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><polyline points="9 12 11 14 15 10"/></svg>
+                    <span>Verifikasi</span>
+                </a>
+
+                <!-- TODO: Hubungkan ke unduhan dokumen final (versi tertanda tangan) setelah fitur unduh tersedia. -->
+                <a href="#" class="spd-btn spd-btn--primary">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                    <span>Unduh Dokumen Sah</span>
+                </a>
+            <?php elseif ($isDitarik): ?>
+                <!-- TODO: Halaman Ajukan Dokumen belum membaca parameter "from"; isi ulang form dari pengajuan ini nanti. -->
+                <a href="<?= $ajukanUlangUrl ?>" class="spd-btn spd-btn--primary">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 17.929H6c-1.105 0-2-.895-2-2V7c0-1.105.895-2 2-2h12c1.105 0 2 .895 2 2v8.929c0 1.105-.895 2-2 2h-2"/><path d="M12 15V3M8 7l4-4 4 4"/></svg>
+                    <span>Ajukan Ulang</span>
+                </a>
+            <?php endif; ?>
+        </div>
+    </div>
+
+    <?php if ($hasBody): ?>
+
+        <!-- Berkas yang diajukan -->
+        <div class="spd-card">
+            <div class="spd-card-header">
+                <h2 class="spd-card-title">Berkas yang diajukan</h2>
+            </div>
+
+            <div class="spd-file-meta">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+                <span><?= e($submission['file']['name']) ?> · <?= e($submission['file']['size']) ?></span>
+            </div>
+
+            <div class="spd-preview">
+                <!-- TODO: Ganti dengan berkas asli pengajuan. Sementara memakai berkas contoh. -->
+                <iframe class="spd-preview-frame" src="<?= e(asset($submission['file']['path'])) ?>#toolbar=1&navpanes=0" title="Pratinjau berkas"></iframe>
+            </div>
+
+            <div class="spd-toolbar">
+                <div class="spd-legend">
+                    <span class="spd-legend-box"></span>
+                    <span>Bagian yang akan ditandatangani</span>
+                </div>
+                <div class="spd-legend">
+                    <span class="spd-legend-sys">{}</span>
+                    <span>Diisi Sistem</span>
+                </div>
+                <!-- TODO: Navigasi halaman dan zoom masih tampilan statis. -->
+                <div class="spd-pager">
+                    <span>Halaman 1 dari 1</span>
+                    <div class="spd-zoom">
+                        <button type="button" class="spd-zoom-btn" disabled>−</button>
+                        <span>100%</span>
+                        <button type="button" class="spd-zoom-btn">+</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Alasan penolakan (perlu_revisi) -->
+        <?php if ($isPerluRevisi): ?>
+            <div class="spd-reason">
+                <img src="<?= asset('assets/icons/icon_bell_alert_red.svg') ?>" alt="" class="spd-reason-icon">
+                <div class="spd-reason-body">
+                    <div class="spd-reason-title">Alasan Penolakan</div>
+                    <div class="spd-reason-text"><?= e($submission['rejected']['reason']) ?></div>
+                    <div class="spd-reason-meta">
+                        <img src="<?= asset('assets/icons/icon_user_red.svg') ?>" alt="" class="spd-reason-meta-icon">
+                        <span><?= e($submission['rejected']['by']) ?> · <?= e($submission['rejected']['date']) ?></span>
+                    </div>
+                </div>
+            </div>
+        <?php endif; ?>
+
+        <!-- Pengajuan ditarik (ditarik) -->
+        <?php if ($isDitarik): ?>
+            <div class="spd-withdrawn">
+                <div class="spd-withdrawn-main">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#475569" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="spd-withdrawn-icon"><polyline points="9 14 4 9 9 4"/><path d="M20 20v-7a4 4 0 0 0-4-4H4"/></svg>
+                    <div>
+                        <div class="spd-withdrawn-title">Pengajuan ditarik</div>
+                        <div class="spd-withdrawn-text">“<?= e($submission['withdrawn']['reason']) ?>”</div>
+                        <div class="spd-withdrawn-meta">Ditarik oleh <strong><?= e($submission['withdrawn']['by']) ?></strong></div>
+                    </div>
+                </div>
+                <div class="spd-withdrawn-date"><?= e($submission['withdrawn']['date']) ?></div>
+            </div>
+        <?php endif; ?>
+
+        <div class="spd-grid">
+
+            <!-- KOLOM KIRI: Informasi pengajuan -->
+            <div class="spd-stack">
+                <div class="spd-card">
+                    <div class="spd-card-header">
+                        <h2 class="spd-card-title">Informasi pengajuan</h2>
+                        <img src="<?= asset('assets/icons/icon_clipboard_info.svg') ?>" alt="" class="spd-card-icon">
+                    </div>
+
+                    <div class="spd-info-list">
+                        <div class="spd-info-row">
+                            <span class="spd-info-label">Jenis</span>
+                            <span class="spd-info-value"><?= e($submission['jenis']) ?></span>
+                        </div>
+                        <div class="spd-info-row">
+                            <span class="spd-info-label">Template</span>
+                            <span class="spd-info-value"><?= e($submission['template']) ?></span>
+                        </div>
+                        <div class="spd-info-row">
+                            <span class="spd-info-label">Atas nama</span>
+                            <span class="spd-info-value"><?= e($submission['atas_nama']) ?></span>
+                        </div>
+                        <div class="spd-info-row">
+                            <span class="spd-info-label">Diajukan oleh</span>
+                            <span class="spd-info-value"><?= e($submission['diajukan_oleh']) ?></span>
+                        </div>
+                        <div class="spd-info-row">
+                            <span class="spd-info-label">Posisi saat ini</span>
+                            <?php if ($isPerluRevisi): ?>
+                                <span class="spd-badge spd-badge--danger">
+                                    <span class="spd-dot spd-dot--danger"></span>
+                                    <span><?= e('Ditolak oleh ' . $submission['rejected']['by'] . ' (Perlu revisi)') ?></span>
+                                </span>
+                            <?php elseif ($isSelesai): ?>
+                                <span class="spd-badge spd-badge--success">
+                                    <svg width="12" height="10" viewBox="0 0 10 8" fill="none" aria-hidden="true"><path d="M1 4.5L3.5 7L9 1" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                                    <span>Selesai &amp; Diterbitkan</span>
+                                </span>
+                            <?php elseif ($isDitarik): ?>
+                                <span class="spd-badge spd-badge--muted">
+                                    <span class="spd-dot spd-dot--muted"></span>
+                                    <span>Ditarik oleh pengaju</span>
+                                </span>
+                            <?php else: ?>
+                                <span class="spd-badge spd-badge--<?= e($badge['tone']) ?>">
+                                    <span class="spd-dot spd-dot--<?= e($badge['tone']) ?>"></span>
+                                    <span><?= e($submission['active']['name'] . ' (menunggu ' . ($isVerify ? 'verifikasi' : 'tanda tangan') . ')') ?></span>
+                                </span>
+                            <?php endif; ?>
+                        </div>
+                        <div class="spd-info-row">
+                            <span class="spd-info-label">Nomor dokumen sah</span>
+                            <?php if (!empty($submission['nomor_sah'])): ?>
+                                <span class="spd-info-chip"><?= e($submission['nomor_sah']) ?></span>
+                            <?php else: ?>
+                                <span class="spd-info-placeholder">Belum diterbitkan (Dibuat otomatis oleh sistem)</span>
+                            <?php endif; ?>
+                        </div>
+                    </div>
+
+                    <?php if ($isPerluRevisi): ?>
+                        <!-- TODO: Halaman Ajukan Dokumen belum membaca parameter "from"; isi ulang form dari pengajuan ini nanti. -->
+                        <div class="spd-card-footer">
+                            <a href="<?= $ajukanUlangUrl ?>" class="spd-btn spd-btn--primary">
+                                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 17.929H6c-1.105 0-2-.895-2-2V7c0-1.105.895-2 2-2h12c1.105 0 2 .895 2 2v8.929c0 1.105-.895 2-2 2h-2"/><path d="M12 15V3M8 7l4-4 4 4"/></svg>
+                                <span>Unggah Ulang</span>
+                            </a>
+                        </div>
+                    <?php endif; ?>
+                </div>
+            </div>
+
+            <!-- KOLOM KANAN: Alur dokumen -->
+            <div class="spd-stack">
+                <div class="spd-card">
+                    <div class="spd-card-header spd-card-header--block">
+                        <h2 class="spd-card-title spd-card-title--sm">Alur dokumen</h2>
+                        <p class="spd-card-subtitle"><?= $isSelesai ? 'Semua langkah sudah selesai' : ($isDitarik ? 'Pengajuan berhenti di langkah ini' : 'Sesuai alur pengajuan ini') ?></p>
+                    </div>
+
+                    <div class="spd-timeline">
+                        <?php foreach ($timelineRows as $i => $step): ?>
+                            <?php
+                                $n = $i + 1;
+                                $state = $step['state'];
+                                $isFinal = !empty($step['is_final']);
+                                $isPending = $state === 'pending';
+                                $isRejected = $state === 'rejected';
+                                $isStopped = $state === 'stopped' && !$isFinal;
+                            ?>
+                            <div class="spd-step">
+                                <div class="spd-step-main">
+                                    <?php if ($state === 'done'): ?>
+                                        <div class="spd-circle spd-circle--done">✓</div>
+                                    <?php elseif ($state === 'active'): ?>
+                                        <div class="spd-circle spd-circle--active"><?= $n ?></div>
+                                    <?php elseif ($isRejected): ?>
+                                        <div class="spd-circle spd-circle--rejected">
+                                            <img src="<?= asset('assets/icons/icon_step_cross.svg') ?>" alt="Ditolak" class="spd-circle-icon">
+                                        </div>
+                                    <?php elseif ($isStopped): ?>
+                                        <div class="spd-circle spd-circle--stopped">✕</div>
+                                    <?php else: ?>
+                                        <div class="spd-circle spd-circle--pending"><?= $n ?></div>
+                                    <?php endif; ?>
+
+                                    <div class="spd-step-body">
+                                        <div class="spd-step-title-row">
+                                            <span class="spd-step-title<?= ($isPending || $isStopped) ? ' spd-step-title--pending' : '' ?><?= $isRejected ? ' spd-step-title--rejected' : '' ?>"><?= e($step['label']) ?></span>
+                                            <?php if ($state === 'active' && !empty($step['chip'])): ?>
+                                                <span class="spd-chip spd-chip--active"><?= e($step['chip']) ?></span>
+                                            <?php elseif ($isRejected): ?>
+                                                <span class="spd-chip spd-chip--danger">Ditolak</span>
+                                            <?php elseif ($isStopped): ?>
+                                                <span class="spd-chip spd-chip--muted">Dihentikan</span>
+                                            <?php elseif ($state === 'done' && !empty($step['signed'])): ?>
+                                                <span class="spd-chip spd-chip--success">Ditandatangani</span>
+                                            <?php endif; ?>
+                                        </div>
+                                        <div class="spd-step-sub<?= ($isPending || $isStopped) ? ' spd-step-sub--pending' : '' ?>"><?= e($step['sub']) ?></div>
+                                        <?php if ($state === 'active'): ?>
+                                            <div class="spd-step-status"><?= ($step['chip'] ?? '') === 'Verifikasi' ? 'Sedang menunggu verifikasi' : 'Sedang menunggu tanda tangan digital' ?></div>
+                                        <?php elseif ($isRejected): ?>
+                                            <div class="spd-step-status spd-step-status--danger">Ditolak atau perlu perbaikan berkas</div>
+                                        <?php endif; ?>
+                                    </div>
+                                </div>
+
+                                <?php if ($state === 'done' && !empty($step['date'])): ?>
+                                    <span class="spd-step-date"><?= e($step['date']) ?></span>
+                                <?php elseif ($isRejected && !empty($step['date'])): ?>
+                                    <span class="spd-step-date spd-step-date--danger"><?= e($step['date']) ?></span>
+                                <?php elseif ($isPending && !$isFinal): ?>
+                                    <span class="spd-step-wait">Menunggu</span>
+                                <?php endif; ?>
+                            </div>
+                        <?php endforeach; ?>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+
+    <?php else: ?>
+        <div class="spd-card">
+            <p class="spd-empty">Tampilan detail untuk status ini belum tersedia.</p>
+        </div>
+    <?php endif; ?>
+
+</div>
+
+<?php if ($isDalamProses): ?>
+    <!-- Modal "Tarik pengajuan". Markup mengikuti components/modal.php; buka/tutup lewat modal.js. -->
+    <div id="modal-tarik-pengajuan" class="modal-overlay">
+        <div class="modal-dialog">
+            <form method="POST" action="<?= base_url('/staff/pengajuan/' . (int) $submission['id'] . '/tarik') ?>" id="formTarikPengajuan" novalidate>
+                <?= csrf_field() ?>
+
+                <div class="modal-header">
+                    <h3 class="modal-title">Tarik pengajuan</h3>
+                    <button type="button" class="modal-close" onclick="closeModal('modal-tarik-pengajuan')" aria-label="Tutup">&times;</button>
+                </div>
+
+                <div class="modal-body">
+                    <?php if (empty($submission['signed_by'])): ?>
+                    <p class="spd-modal-text">Dokumen akan dihentikan dan tidak dapat lagi ditandatangani. Anda dapat mengajukan ulang sebagai pengajuan baru.</p>
+                    <?php endif; ?>
+
+                    <div class="spd-modal-summary">
+                        <div class="spd-modal-summary-name"><?= e($submission['title']) ?></div>
+                        <div class="spd-modal-summary-code"><?= e($submission['code']) ?></div>
+                        <div class="spd-modal-summary-row">
+                            <span>Posisi saat ini</span>
+                            <span class="spd-modal-summary-value"><?= e($submission['active']['name'] . ' (menunggu ' . ($isVerify ? 'verifikasi' : 'tanda tangan') . ')') ?></span>
+                        </div>
+                    </div>
+
+                    <?php if (empty($submission['signed_by'])): ?>
+                    <div class="form-group">
+                        <label class="form-label" for="alasanTarik">Alasan penarikan <span class="spd-required">*</span></label>
+                        <textarea id="alasanTarik" name="reason" rows="4" class="form-control spd-modal-textarea" placeholder="Tuliskan alasan penarikan..." aria-describedby="alasanTarikError"></textarea>
+                        <div id="alasanTarikError" class="form-error" hidden>Alasan penarikan wajib diisi.</div>
+                        <div class="spd-modal-hint">Dicatat dalam log.</div>
+                    </div>
+                    <?php endif; ?>
+
+                    <?php if (empty($submission['signed_by'])): ?>
+                    <div class="spd-modal-info">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#0C7D9E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="spd-modal-info-icon"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>
+                        <span><?= e($submission['active']['name']) ?> yang sedang menerima dokumen akan diberi tahu.</span>
+                    </div>
+                    <?php else: ?>
+                    <div class="spd-modal-warning">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#D97706" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="spd-modal-warning-icon"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+                        <div>
+                            <div class="spd-modal-warning-title">Dokumen sudah ditandatangani oleh <?= e($submission['signed_by']) ?> dan tidak dapat ditarik.</div>
+                            <div class="spd-modal-warning-text">Hubungi pejabat terkait atau ajukan dokumen baru bila perlu.</div>
+                        </div>
+                    </div>
+                    <?php endif; ?>
+                </div>
+
+                <div class="modal-footer">
+                    <?php if (!empty($submission['signed_by'])): ?>
+                    <button type="button" class="spd-btn btn-primary" onclick="closeModal('modal-tarik-pengajuan')">Tutup</button>
+                    <?php else: ?>
+                    <button type="button" class="spd-btn-text" onclick="closeModal('modal-tarik-pengajuan')">Batal</button>
+                    <button type="submit" class="spd-btn btn-danger">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 14 4 9 9 4"/><path d="M20 20v-7a4 4 0 0 0-4-4H4"/></svg>
+                        <span>Tarik Pengajuan</span>
+                    </button>
+                    <?php endif; ?>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        (function () {
+            var modal = document.getElementById('modal-tarik-pengajuan');
+            if (!modal || !document.getElementById('alasanTarik')) return;
+
+            var form = document.getElementById('formTarikPengajuan');
+            var textarea = document.getElementById('alasanTarik');
+            var errorEl = document.getElementById('alasanTarikError');
+
+            function showError() {
+                textarea.classList.add('is-invalid');
+                textarea.setAttribute('aria-invalid', 'true');
+                errorEl.hidden = false;
+            }
+
+            function clearError() {
+                textarea.classList.remove('is-invalid');
+                textarea.removeAttribute('aria-invalid');
+                errorEl.hidden = true;
+            }
+
+            modal.addEventListener('modal:opened', function () {
+                textarea.focus();
+            });
+
+            modal.addEventListener('modal:closed', function () {
+                form.reset();
+                clearError();
+            });
+
+            textarea.addEventListener('input', function () {
+                if (textarea.value.trim() !== '') clearError();
+            });
+
+            form.addEventListener('submit', function (event) {
+                if (textarea.value.trim() === '') {
+                    event.preventDefault();
+                    showError();
+                    textarea.focus();
+                }
+            });
+        })();
+    </script>
+<?php endif; ?>

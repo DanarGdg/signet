@@ -131,9 +131,15 @@ class MyDocumentController extends Controller {
         // Identifikasi versi mahasiswa dan versi admin / staf TU
         $adminVersion = null;
         $studentVersion = null;
+        $studentUserId = null;
+        if (!empty($document['student_id'])) {
+            $stmt = \Core\Database::getInstance()->getConnection()->prepare("SELECT user_id FROM students WHERE id = ? LIMIT 1");
+            $stmt->execute([(int) $document['student_id']]);
+            $studentUserId = $stmt->fetchColumn() ?: null;
+        }
         foreach ($versions as $v) {
             $isStaffOrAdmin = in_array($v['uploader_role'] ?? '', ['staff_tu', 'admin', 'verifikator', 'penandatangan'], true);
-            $isDiffUser = (int)($v['uploaded_by'] ?? 0) !== (int)($document['submitted_by'] ?? 0);
+            $isDiffUser = $studentUserId !== null && (int)($v['uploaded_by'] ?? 0) !== (int) $studentUserId;
 
             if ($isStaffOrAdmin || $isDiffUser) {
                 if ($adminVersion === null || $v['version_number'] > $adminVersion['version_number']) {

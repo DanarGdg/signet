@@ -78,7 +78,40 @@ class Request {
         return $body[$key] ?? $default;
     }
 
+    public function query(?string $key = null, mixed $default = null): mixed {
+        if ($key === null) {
+            return $_GET;
+        }
+        return $_GET[$key] ?? $default;
+    }
+
     public function get(string $key, mixed $default = null): mixed {
         return $this->input($key, $default);
+    }
+
+    /**
+     * Cek apakah permintaan saat ini adalah AJAX atau Fetch JSON
+     */
+    public function isAjax(): bool {
+        $xRequestedWith = strtolower($_SERVER['HTTP_X_REQUESTED_WITH'] ?? '');
+        $httpAccept = strtolower($_SERVER['HTTP_ACCEPT'] ?? '');
+
+        return $xRequestedWith === 'xmlhttprequest' 
+            || str_contains($httpAccept, 'application/json');
+    }
+
+    /**
+     * Ambil data $_SERVER
+     */
+    public function server(string $key, mixed $default = null): mixed {
+        return $_SERVER[$key] ?? $default;
+    }
+
+    /**
+     * Ambil HTTP Header
+     */
+    public function header(string $name, mixed $default = null): mixed {
+        $key = 'HTTP_' . strtoupper(str_replace('-', '_', $name));
+        return $_SERVER[$key] ?? $_SERVER[strtoupper($name)] ?? $default;
     }
 }

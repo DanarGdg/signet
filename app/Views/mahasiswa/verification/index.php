@@ -79,27 +79,27 @@ $isLecturer = ($statusType === 'valid_lecturer' || ($document['route_type'] ?? '
 $isOfficial = (!$isNotFound && !$isTampered && !$isSelfSign && !$isLecturer);
 ?>
 
-<div class="verification-page-container" style="max-width: 1140px; margin: 0 auto;">
-    
-    <!-- Page Header (Sesuai Semua Foto) -->
+<div class="verification-page-container" style="margin: 0 auto;">
+
+    <!-- Page Header -->
     <div class="page-header" style="margin-bottom: 24px;">
-        <h1 style="font-size: 24px; font-weight: 700; color: #0B1F3A; margin: 0 0 6px 0;">Verifikasi Dokumen</h1>
-        <p style="font-size: 13px; color: #5B6B82; margin: 0;">
+        <h1 style="font-size: 32px; font-weight: 700; color: #0B1F3A; margin: 0 0 8px 0; letter-spacing: -0.01em; line-height: 1.2;">Verifikasi Dokumen</h1>
+        <p style="font-size: 17px; color: #5B6B82; margin: 0 0 14px 0; line-height: 1.5; max-width: 640px;">
             Periksa keaslian dokumen yang diterbitkan melalui sistem ini.
         </p>
-        <!-- Aksen garis kuning kecil di bawah deskripsi -->
-        <div style="width: 36px; height: 3px; background: #FFCC00; border-radius: 2px; margin-top: 8px;"></div>
+        <!-- Accent Line Horizontal -->
+        <div style="width: 100px; height: 3px; background: #FFCC00; border-radius: 2px; margin-top: 4px;"></div>
     </div>
 
     <!-- KARTU PENCARIAN & FORM INPUT (Bagian Atas) -->
     <div class="card" style="background: #FFFFFF; border: 1px solid #DDE3EC; border-radius: 6px; padding: 24px 28px; margin-bottom: 24px; box-shadow: 0 1px 2px rgba(0,0,0,0.04);">
-        
+
         <!-- Tab Pilihan: Kode Verifikasi | Unggah PDF -->
         <div style="display: flex; gap: 8px; margin-bottom: 18px;">
-            <button type="button" id="tab-btn-code" onclick="switchVerifyTab('code')" style="padding: 8px 18px; font-size: 13px; font-weight: 600; border-radius: 4px; cursor: pointer; transition: all 0.2s; <?= $activeTab === 'code' ? 'background: #0C7D9E; color: #FFFFFF; border: none;' : 'background: #FFFFFF; color: #5B6B82; border: 1px solid #DDE3EC;' ?>">
+            <button type="button" id="tab-btn-code" onclick="switchVerifyTab('code')" style="padding: 10px 18px; font-family: var(--font-family); font-size: 14px; font-weight: 600; border-radius: 4px; cursor: pointer; transition: all 0.2s; <?= $activeTab === 'code' ? 'background: #0C7D9E; color: #FFFFFF; border: none;' : 'background: #FFFFFF; color: #5B6B82; border: 1px solid #DDE3EC;' ?>">
                 Kode verifikasi
             </button>
-            <button type="button" id="tab-btn-upload" onclick="switchVerifyTab('upload')" style="padding: 8px 18px; font-size: 13px; font-weight: 600; border-radius: 4px; cursor: pointer; transition: all 0.2s; <?= $activeTab === 'upload' ? 'background: #0C7D9E; color: #FFFFFF; border: none;' : 'background: #FFFFFF; color: #5B6B82; border: 1px solid #DDE3EC;' ?>">
+            <button type="button" id="tab-btn-upload" onclick="switchVerifyTab('upload')" style="padding: 10px 18px; font-family: var(--font-family); font-size: 14px; font-weight: 600; border-radius: 4px; cursor: pointer; transition: all 0.2s; <?= $activeTab === 'upload' ? 'background: #0C7D9E; color: #FFFFFF; border: none;' : 'background: #FFFFFF; color: #5B6B82; border: 1px solid #DDE3EC;' ?>">
                 Unggah PDF
             </button>
         </div>
@@ -122,13 +122,13 @@ $isOfficial = (!$isNotFound && !$isTampered && !$isSelfSign && !$isLecturer);
                             </svg>
                         </div>
 
-                        <input 
-                            type="text" 
-                            name="code" 
-                            id="verify-code-input" 
-                            value="<?= e($searchCode) ?>" 
-                            placeholder="PNJ-TI-2026-0117-4M8Q" 
-                            required 
+                        <input
+                            type="text"
+                            name="code"
+                            id="verify-code-input"
+                            value="<?= e($searchCode) ?>"
+                            placeholder="PNJ-TI-2026-0117-4M8Q"
+                            required
                             style="width: 100%; padding: 12px 42px 12px 44px; border: 1.5px solid #CBD5E1; border-radius: 6px; font-size: 14px; font-family: inherit; font-weight: 600; letter-spacing: 0.05em; color: #0B1F3A; background: #FFFFFF; outline: none; transition: border-color 0.2s;"
                         >
 
@@ -174,12 +174,12 @@ $isOfficial = (!$isNotFound && !$isTampered && !$isSelfSign && !$isLecturer);
                 <div style="display: flex; gap: 10px; align-items: center;">
                     <!-- Kolom Input Tampilan Nama File PDF -->
                     <div style="position: relative; flex: 1;">
-                        <input 
-                            type="text" 
-                            name="code" 
-                            id="pdf-filename-display" 
-                            value="<?= e($pdfFilename ?: ($searchCode ? $searchCode . '.pdf' : 'PNJ-TI-2026-0117-4M8Q.pdf')) ?>" 
-                            placeholder="Pilih berkas PDF..." 
+                        <input
+                            type="text"
+                            name="code"
+                            id="pdf-filename-display"
+                            value="<?= e($pdfFilename ?: ($searchCode ? $searchCode . '.pdf' : 'PNJ-TI-2026-0117-4M8Q.pdf')) ?>"
+                            placeholder="Pilih berkas PDF..."
                             style="width: 100%; padding: 12px 180px 12px 16px; border: 1.5px solid #CBD5E1; border-radius: 6px; font-size: 14px; font-family: inherit; font-weight: 500; color: #0B1F3A; background: #FFFFFF; outline: none; transition: border-color 0.2s;"
                         >
 
@@ -277,11 +277,11 @@ $isOfficial = (!$isNotFound && !$isTampered && !$isSelfSign && !$isLecturer);
         <!-- =================================================================== -->
         <!-- FOTO 1, 2, 3 BATCH 2: HASIL VERIFIKASI DOKUMEN                      -->
         <!-- =================================================================== -->
-        <div style="display: grid; grid-template-columns: 1fr 340px; gap: 24px; align-items: flex-start;">
-            
+        <div style="display: grid; grid-template-columns: 1fr 440px; gap: 24px; align-items: flex-start;">
+
             <!-- KOLOM KIRI: KARTU DETAIL DOKUMEN ASLI / PERINGATAN BERKAS BERBEDA -->
             <div class="card" style="background: #FFFFFF; border: 1px solid #DDE3EC; border-radius: 6px; padding: 28px; box-shadow: 0 1px 2px rgba(0,0,0,0.04);">
-                
+
                 <?php if ($isTampered): ?>
                 <!-- =============================================================== -->
                 <!-- HEADER STATE: ISI BERKAS BERBEDA (Sesuai Foto 3 Batch 2)        -->
@@ -320,7 +320,7 @@ $isOfficial = (!$isNotFound && !$isTampered && !$isSelfSign && !$isLecturer);
                             <h2 style="font-size: 18px; font-weight: 700; color: #15803D; margin: 0;">
                                 Dokumen asli
                             </h2>
-                            
+
                             <!-- Badge Tanda Tangan Sendiri (Sesuai Foto 2 Batch 2) -->
                             <?php if ($isSelfSign): ?>
                             <span style="font-size: 12px; font-weight: 600; color: #0369A1; background: #E0F2FE; padding: 3px 10px; border-radius: 4px; display: inline-flex; align-items: center; gap: 6px;">
@@ -363,7 +363,7 @@ $isOfficial = (!$isNotFound && !$isTampered && !$isSelfSign && !$isLecturer);
                             JENIS DOKUMEN
                         </div>
                         <div style="font-weight: 700; color: #0B1F3A;">
-                            <?php 
+                            <?php
                             if ($isSelfSign || $isTampered) {
                                 echo 'Berkas Tanda Tangan Sendiri';
                             } elseif ($isLecturer) {
@@ -458,9 +458,9 @@ $isOfficial = (!$isNotFound && !$isTampered && !$isSelfSign && !$isLecturer);
 
             <!-- KOLOM KANAN: KARTU JENJANG PENGESAHAN -->
             <div style="display: flex; flex-direction: column; gap: 16px;">
-                
+
                 <div class="card" style="background: #FFFFFF; border: 1px solid #DDE3EC; border-radius: 6px; padding: 22px; box-shadow: 0 1px 2px rgba(0,0,0,0.04);">
-                    <h3 style="font-size: 14px; font-weight: 700; color: #0B1F3A; margin: 0 0 18px 0;">
+                    <h3 style="font-size: 20px; font-weight: 700; color: #0B1F3A; margin: 0 0 18px 0;">
                         Jenjang pengesahan
                     </h3>
 

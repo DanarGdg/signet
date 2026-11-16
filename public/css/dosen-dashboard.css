@@ -1,0 +1,65 @@
+.dosen-dashboard { width: 100%; max-width: 1600px; margin: 0 auto; }
+.dosen-dashboard-header { margin-bottom: 28px; }
+.dosen-dashboard .dosen-page-title { color: #0b1f3a; font-size: 28px; margin: 0; }
+.dosen-dashboard .dosen-page-subtitle { margin: 2px 0 0; color: #5b6b82; font-size: 14px; }
+.dosen-dashboard .dosen-accent-line { margin-top: 5px; }
+.dosen-quick-actions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin-bottom: 24px; }
+.dosen-quick-card { min-height: 120px; box-sizing: border-box; padding: 20px 24px 16px; display: flex; flex-direction: column; gap: 10px; border: 1px solid #dde3ec; border-radius: 6px; background: #fff; color: #0b1f3a; text-decoration: none; box-shadow: 0 1px 2px rgba(0,0,0,.12); transition: border-color .15s, box-shadow .15s; }
+.dosen-quick-card:hover, .dosen-quick-card.is-highlighted { border: 2px solid #0c7d9e; padding: 19px 23px 15px; }
+.dosen-quick-card:hover { box-shadow: 0 3px 10px rgba(12,125,158,.12); }
+.dosen-quick-card-top { display: flex; width: 100%; align-items: flex-start; justify-content: space-between; min-height: 50px; }
+.dosen-quick-icon { display: flex; width: 48px; height: 48px; color: #0c7d9e; }
+.dosen-quick-icon svg { width: 100%; height: 100%; fill: none; stroke: currentColor; stroke-width: 3.5; stroke-linecap: round; stroke-linejoin: round; }
+.dosen-quick-count { display: inline-flex; min-width: 20px; height: 20px; padding: 0 5px; box-sizing: border-box; align-items: center; justify-content: center; border-radius: 4px; background: #ffcc00; color: #0b1f3a; font-size: 12px; font-weight: 700; }
+.dosen-quick-label { color: #0b1f3a; font-size: 14px; line-height: 1.35; }
+.dosen-dashboard-warning { display: flex; gap: 10px; align-items: center; min-height: 40px; box-sizing: border-box; margin: -8px 0 16px; padding: 8px 12px; border: 1px solid #ffedd5; background: #fff7ed; color: #c2410c; font-size: 13px; }
+.dosen-dashboard-warning > span:first-child { width: 17px; height: 17px; display: inline-flex; align-items: center; justify-content: center; border: 1px solid currentColor; border-radius: 50%; font-weight: 700; }
+.dosen-dashboard-warning a { margin-left: auto; color: #0c7d9e; font-size: 12px; font-weight: 700; text-decoration: none; white-space: nowrap; }
+.dosen-stat-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 18px; }
+.dosen-stat-card { min-height: 66px; box-sizing: border-box; display: flex; align-items: center; gap: 12px; padding: 12px 14px; border: 1px solid #dde3ec; border-radius: 4px; background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.04); }
+.dosen-stat-icon { flex: 0 0 32px; width: 32px; height: 32px; display: flex; align-items: center; justify-content: center; border-radius: 4px; background: #e4f4f8; color: #0c7d9e; }
+.dosen-stat-icon.green { background: #dcfce7; color: #16a34a; }
+.dosen-stat-icon svg { width: 21px; height: 21px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.dosen-stat-copy { display: flex; min-width: 0; flex-direction: column; gap: 1px; }
+.dosen-stat-label { overflow: hidden; color: #34445c; font-size: 9px; font-weight: 700; line-height: 1.2; text-overflow: ellipsis; text-transform: uppercase; white-space: nowrap; }
+.dosen-stat-value { color: #00637e; font-size: 20px; line-height: 1.15; }
+.dosen-waiting-card { min-height: 360px; padding: 24px; border: 1px solid #dde3ec; border-radius: 4px; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.08); }
+.dosen-waiting-header { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding-bottom: 14px; border-bottom: 1px solid #e8edf3; }
+.dosen-waiting-header h2 { display: flex; align-items: center; gap: 8px; margin: 0; color: #064559; font-size: 18px; }
+.dosen-waiting-dot { width: 7px; height: 7px; border-radius: 50%; background: #0c7d9e; }
+.dosen-waiting-header a { color: #0c7d9e; font-size: 13px; text-decoration: none; }
+.dosen-waiting-empty { min-height: 290px; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 24px; text-align: center; }
+.dosen-empty-check { width: 56px; height: 56px; margin-bottom: 12px; display: flex; align-items: center; justify-content: center; border-radius: 50%; background: #e4f4f8; color: #0086a5; }
+.dosen-empty-check svg { width: 38px; height: 38px; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+.dosen-waiting-empty h3 { margin: 0 0 6px; color: #064559; font-size: 17px; }
+.dosen-waiting-empty p { max-width: 440px; margin: 0; color: #5b6b82; font-size: 13px; line-height: 1.45; }
+.dosen-waiting-table-wrap { overflow-x: auto; }
+.dosen-waiting-table { width: 100%; min-width: 760px; border-collapse: collapse; text-align: left; }
+.dosen-waiting-table th { height: 36px; padding: 0 10px; background: #f1f4f8; color: #5b6470; font-size: 9px; font-weight: 700; text-transform: uppercase; white-space: nowrap; }
+.dosen-waiting-table td { height: 43px; padding: 7px 10px; border-bottom: 1px solid #e8edf3; color: #475569; font-size: 11px; }
+.dosen-waiting-table tr:last-child td { border-bottom: 0; }
+.dosen-doc-code { color: #5b6470 !important; font-family: 'IBM Plex Mono', monospace; white-space: nowrap; }
+.dosen-doc-title { max-width: 190px; color: #0b1f3a !important; font-weight: 600; }
+.dosen-doc-role, .dosen-action-type { display: inline-block; padding: 4px 7px; border-radius: 3px; background: #e0f2fe; color: #0369a1; font-size: 9px; font-weight: 600; white-space: nowrap; }
+.dosen-action-type.is-signature { background: #fff0dd; color: #c2410c; }
+.dosen-action-type.is-approval { background: #e5f4f8; color: #00637e; }
+.dosen-waiting-time { color: #64748b !important; white-space: nowrap; }
+.dosen-waiting-time.is-late { color: #c2410c !important; }
+.dosen-open-document { display: inline-flex; min-width: 54px; height: 27px; align-items: center; justify-content: center; border-radius: 3px; background: #0c7d9e; color: #fff; font-size: 10px; font-weight: 600; text-decoration: none; }
+.dosen-open-document:hover { background: #086a88; }
+
+@media (max-width: 900px) {
+    .dosen-quick-actions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .dosen-stat-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 600px) {
+    .dosen-dashboard-header { margin-bottom: 20px; }
+    .dosen-quick-actions { grid-template-columns: 1fr; gap: 10px; }
+    .dosen-quick-card { min-height: 100px; }
+    .dosen-stat-grid { gap: 8px; }
+    .dosen-stat-card { gap: 8px; padding: 10px; }
+    .dosen-stat-label { font-size: 8px; white-space: normal; }
+    .dosen-dashboard-warning { align-items: flex-start; flex-wrap: wrap; }
+    .dosen-dashboard-warning a { width: 100%; margin-left: 27px; }
+    .dosen-waiting-card { padding: 16px; }
+}

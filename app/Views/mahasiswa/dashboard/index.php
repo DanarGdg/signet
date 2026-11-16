@@ -15,12 +15,14 @@ function formatTanggalIndo($date) {
 ?>
 
 <div class="dashboard-header" style="margin-bottom: 24px;">
-    <h1 style="font-size: 28px; font-weight: 700; color: #191C1F; margin-bottom: 4px;">
+    <h1 style="font-size: 32px; font-weight: 700; color: #0B1F3A; margin: 0 0 8px 0; letter-spacing: -0.01em; line-height: 1.2;">
         Selamat datang, <?= e(explode(' ', $user['name'] ?? 'Mahasiswa')[0]) ?>
     </h1>
-    <p style="color: #6C7278; font-size: 16px; margin: 0;">
+    <p style="color: #5B6B82; font-size: 17px; margin: 0 0 14px 0; line-height: 1.5; max-width: 640px;">
         Pantau status dokumen dan ajukan tanda tangan dari satu tempat.
     </p>
+    <!-- Accent Line Horizontal -->
+    <div style="width: 100px; height: 3px; background: #FFCC00; border-radius: 2px; margin-top: 4px;"></div>
 </div>
 
 <?php if (!$isConfigured): ?>
@@ -88,9 +90,9 @@ function formatTanggalIndo($date) {
 <!-- Dokumen Terbaru Table Section (Figma #52:2) -->
 <div class="card recent-docs-card" style="padding: 24px; border-radius: 4px; background: #FFFFFF; border: 1px solid #E2E8F0; box-shadow: 0 1px 3px rgba(0,0,0,0.02);">
     <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
-        <h2 style="font-size: 18px; font-weight: 700; color: #191C1F; margin: 0;">Dokumen Terbaru</h2>
-        <a href="<?= base_url('/my-documents/in-progress') ?>" style="font-size: 13px; font-weight: 600; color: #0C7D9E; text-decoration: none;">
-            Lihat semua &rarr;
+        <h2 style="font-size: 20px; font-weight: 700; color: #191C1F; margin: 0;">Dokumen Terbaru</h2>
+        <a href="<?= base_url('/my-documents/in-progress') ?>" style="font-size: 16px; font-weight: 600; color: #0C7D9E; text-decoration: none; transition: color 0.2s;" onmouseover="this.style.color='#096580'" onmouseout="this.style.color='#0C7D9E'">
+            Lihat semua
         </a>
 
     </div>
@@ -128,7 +130,7 @@ function formatTanggalIndo($date) {
                         <td style="padding: 18px 24px; color: #475569; font-size: 16px; min-width: 150px;"><?= e($doc['target_signer_name'] ?? 'Kaprodi') ?></td>
                         <td style="padding: 18px 24px; color: #475569; font-size: 16px; white-space: nowrap; min-width: 120px;">Langkah <?= (int)($doc['current_step'] ?? 1) ?> dari 4</td>
                         <td style="padding: 18px 24px; min-width: 120px;">
-                            <?php 
+                            <?php
                                 $status = $doc['status'] ?? 'checking_staff';
                                 $badgeStyle = match($status) {
                                     'checking_staff'   => 'background: #E0F2FE; color: #0369A1;',
@@ -151,9 +153,12 @@ function formatTanggalIndo($date) {
                                 <?= $statusLabel ?>
                             </span>
                         </td>
-                        <td style="padding: 18px 24px; white-space: nowrap; min-width: 120px;">
-                            <a href="<?= base_url('/my-documents/' . $doc['id']) ?>" style="padding: 8px 12px; font-size: 16px; background-color: #0C7D9E; border-radius: 4px; font-weight: 600; color: #FFFF; text-decoration: none;">
-                                Lihat Detail
+                        <td style="padding: 18px 24px; white-space: nowrap; min-width: 120px; text-align: center;">
+                            <a href="<?= base_url('/my-documents/' . $doc['id']) ?>" title="Lihat Detail" aria-label="Lihat Detail" style="display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; background: #0C7D9E; border: 1px solid #0C7D9E; color: #FFFFFF; text-decoration: none; border-radius: 4px; transition: all 0.2s;" onmouseover="this.style.background='#096580'; this.style.borderColor='#096580'" onmouseout="this.style.background='#0C7D9E'; this.style.borderColor='#0C7D9E'">
+                                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
+                                    <circle cx="12" cy="12" r="3"/>
+                                </svg>
                             </a>
                         </td>
                     </tr>

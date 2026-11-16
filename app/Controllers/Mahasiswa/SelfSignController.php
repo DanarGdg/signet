@@ -486,15 +486,22 @@ class SelfSignController extends Controller {
         Session::set('self_sign_draft', $draft);
 
         try {
+            $db = \Core\Database::getInstance()->getConnection();
+            $stmtS = $db->prepare("SELECT id FROM students WHERE user_id = ? LIMIT 1");
+            $stmtS->execute([$userId]);
+            $studentId = $stmtS->fetchColumn();
+
             $docModel = new Document();
             $createdId = $docModel->create([
                 'submission_code'  => $trackingCode,
                 'title'            => $title,
-                'document_type_id' => 3,
-                'submitted_by'     => $userId,
+                'document_type_id' => 5, // Bebas Perpustakaan / Mandiri
+                'student_id'       => $studentId,
+                'on_behalf_type'   => 'student',
                 'route_type'       => 'tanda_tangan_mandiri',
                 'status'           => 'signed',
-                'current_step'     => 4,
+                'current_step'     => 1,
+                'file_path'        => $savedFileRelPath,
                 'notes'            => json_encode([
                     'page'      => $page,
                     'position'  => $position,
@@ -504,6 +511,7 @@ class SelfSignController extends Controller {
             if ($createdId) {
                 $docId = (int)$createdId;
                 $trackingCode = $this->generateTrackingCode($docId);
+                $docModel->update($docId, ['submission_code' => $trackingCode]);
             }
         } catch (\Throwable $e) {
             // DB fallback

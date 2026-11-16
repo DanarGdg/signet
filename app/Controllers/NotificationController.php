@@ -18,7 +18,8 @@ class NotificationController extends Controller {
 
     public function index(Request $request, Response $response): void {
         $userId = (int) Session::get('user_id');
-        $notifications = $this->model->getRecentByUser($userId, 5);
+        $limit = max(1, min(20, (int) $request->query('limit', 5)));
+        $notifications = $this->model->getRecentByUser($userId, $limit);
         $unreadCount = $this->model->getUnreadCount($userId);
 
         $this->json([

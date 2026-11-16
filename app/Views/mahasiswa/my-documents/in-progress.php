@@ -58,6 +58,10 @@ $thStyle = 'padding: 12px 24px; font-size: 12px; font-weight: 700; color: #64748
         color: #0B1F3A;
         outline: none;
     }
+    .filter-control:focus {
+        border-color: #0C7D9E;
+        box-shadow: 0 0 0 2px rgba(12, 125, 158, 0.15);
+    }
     select.filter-control {
         padding: 0 40px 0 14px;
         cursor: pointer;
@@ -67,6 +71,7 @@ $thStyle = 'padding: 12px 24px; font-size: 12px; font-weight: 700; color: #64748
         background-repeat: no-repeat;
         background-position: right 14px center;
     }
+    select.filter-control:hover { border-color: #0C7D9E; }
     .filter-label { font-size: 15px; color: #5B6B82; white-space: nowrap; }
 
     /* Pill status: ukuran sama untuk aktif maupun tidak */
@@ -87,7 +92,9 @@ $thStyle = 'padding: 12px 24px; font-size: 12px; font-weight: 700; color: #64748
         white-space: nowrap;
         transition: all 0.2s;
     }
+    .cat-pill:hover { background: #F8FAFC; border-color: #0C7D9E; color: #0C7D9E; }
     .cat-pill.is-active { background: var(--primary); border-color: var(--primary); color: #fff; }
+    .cat-pill.is-active:hover { background: #096580; border-color: #096580; color: #fff; }
     .cat-pill__count {
         display: inline-flex; align-items: center; justify-content: center;
         min-width: 22px; height: 22px; padding: 0 6px; box-sizing: border-box;
@@ -100,27 +107,26 @@ $thStyle = 'padding: 12px 24px; font-size: 12px; font-weight: 700; color: #64748
 <div class="my-documents-container" style="display: flex; flex-direction: column; gap: 24px; width: 100%; box-sizing: border-box;">
 
     <!-- Header -->
-    <div style="display: flex; flex-direction: column; gap: 8px;">
-        <div style="display: flex; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; gap: 16px;">
-            <div>
-                <h1 style="font-size: 28px; font-weight: 600; color: #0B1F3A; margin: 0 0 6px 0; letter-spacing: -0.01em;">
-                    Dokumen Dalam Proses
-                </h1>
-                <p style="font-size: 14px; color: #5B6B82; margin: 0;">
-                    Pantau posisi setiap dokumen yang sedang diperiksa dan ditandatangani.
-                </p>
-            </div>
-            <div>
-                <a href="<?= base_url('/submissions/create') ?>" class="btn btn-primary" style="display: inline-flex; align-items: center; gap: 8px; height: 44px; box-sizing: border-box; padding: 0 22px; font-weight: 600; font-size: 15px; border-radius: 4px; white-space: nowrap;">
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true">
-                        <path d="M12 5v14M5 12h14"/>
-                    </svg>
-                    <span>Ajukan Dokumen</span>
-                </a>
-            </div>
+    <div style="display: flex; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; gap: 20px;">
+        <div style="min-width: 0; flex: 1 1 420px;">
+            <h1 style="font-size: 32px; font-weight: 700; color: #0B1F3A; margin: 0 0 8px 0; letter-spacing: -0.01em; line-height: 1.2;">
+                Dokumen Dalam Proses
+            </h1>
+            <p style="font-size: 17px; color: #5B6B82; margin: 0 0 14px 0; line-height: 1.5; max-width: 640px;">
+                Pantau posisi setiap dokumen yang sedang diperiksa dan ditandatangani.
+            </p>
+            <!-- Accent Line Horizontal -->
+            <div style="width: 100px; height: 3px; background: #FFCC00; border-radius: 2px; margin-top: 4px;"></div>
         </div>
-        <!-- Accent Line Horizontal -->
-        <div style="width: 60px; height: 2px; background: #FFCC00; border-radius: 1px; margin-top: 4px;"></div>
+
+        <a href="<?= base_url('/submissions/create') ?>" class="btn btn-primary"
+           style="display: inline-flex; align-items: center; justify-content: center; gap: 10px; height: 50px; box-sizing: border-box; padding: 0 28px; font-weight: 600; font-size: 16px; border-radius: 8px; white-space: nowrap; background: #0C7D9E; color: #FFFFFF; border: none; text-decoration: none; box-shadow: 0 2px 4px -2px rgba(0, 99, 126, 0.25), 0 4px 8px -2px rgba(0, 99, 126, 0.2); transition: background 0.2s;"
+           onmouseover="this.style.background='#096A86'" onmouseout="this.style.background='#0C7D9E'">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true">
+                <path d="M12 5v14M5 12h14"/>
+            </svg>
+            <span>Ajukan Dokumen</span>
+        </a>
     </div>
 
     <!-- Filter & Search Section -->
@@ -283,7 +289,7 @@ $thStyle = 'padding: 12px 24px; font-size: 12px; font-weight: 700; color: #64748
                                 <!-- Aksi -->
                                 <td style="padding: 18px 24px; white-space: nowrap; text-align: center;">
                                     <a href="<?= base_url('/my-documents/' . $doc['id']) ?>" title="Lihat Detail" aria-label="Lihat Detail"
-                                       style="display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; background: var(--white); border: 1px solid var(--stroke); color: var(--primary); text-decoration: none; border-radius: 4px;">
+                                       style="display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; background: #0C7D9E; border: 1px solid #0C7D9E; color: #FFFFFF; text-decoration: none; border-radius: 4px; transition: all 0.2s;" onmouseover="this.style.background='#096580'; this.style.borderColor='#096580'" onmouseout="this.style.background='#0C7D9E'; this.style.borderColor='#0C7D9E'">
                                         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                                             <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
                                             <circle cx="12" cy="12" r="3"/>

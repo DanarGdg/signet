@@ -46,6 +46,10 @@ $thStyle = 'padding: 12px 24px; font-size: 12px; font-weight: 700; color: #64748
         color: #0B1F3A;
         outline: none;
     }
+    .filter-control:focus {
+        border-color: #0C7D9E;
+        box-shadow: 0 0 0 2px rgba(12, 125, 158, 0.15);
+    }
 
     /* Pill status: ukuran sama untuk aktif maupun tidak */
     .cat-pill {
@@ -65,6 +69,8 @@ $thStyle = 'padding: 12px 24px; font-size: 12px; font-weight: 700; color: #64748
         white-space: nowrap;
         transition: all 0.2s;
     }
+    .cat-pill:hover { background: #F8FAFC; border-color: #0C7D9E; color: #0C7D9E; }
+    .cat-pill.is-active:hover { background: #096580; border-color: #096580; color: #fff; }
     .cat-pill.is-active { background: var(--primary); border-color: var(--primary); color: #fff; }
     .cat-pill__count {
         display: inline-flex; align-items: center; justify-content: center;
@@ -77,18 +83,22 @@ $thStyle = 'padding: 12px 24px; font-size: 12px; font-weight: 700; color: #64748
 
 <div class="my-documents-container">
     <!-- Header Row (Figma Node #24:2291) -->
-    <div style="display: flex; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; gap: 16px; margin-bottom: 24px;">
-        <div>
-            <h1 style="font-size: 28px; font-weight: 600; color: var(--text-primary); margin: 0 0 6px 0; letter-spacing: -0.01em;">
+    <div style="display: flex; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; gap: 20px; margin-bottom: 24px;">
+        <div style="min-width: 0; flex: 1 1 420px;">
+            <h1 style="font-size: 32px; font-weight: 700; color: var(--text-primary); margin: 0 0 8px 0; letter-spacing: -0.01em; line-height: 1.2;">
                 Perlu Revisi
             </h1>
-            <p style="font-size: 14px; color: var(--text-secondary); margin: 0 0 10px 0;">
+            <p style="font-size: 17px; color: var(--text-secondary); margin: 0 0 14px 0; line-height: 1.5; max-width: 640px;">
                 Perbaiki dokumen sesuai alasan penolakan, lalu unggah ulang agar proses dilanjutkan.
             </p>
-            <div style="width: 60px; height: 2px; background: #FFCC00;"></div>
+            <!-- Accent Line Horizontal -->
+            <div style="width: 100px; height: 3px; background: #FFCC00; border-radius: 2px; margin-top: 4px;"></div>
         </div>
-        <a href="<?= base_url('/submissions/create') ?>" class="btn btn-primary" style="display: inline-flex; align-items: center; gap: 8px; height: 44px; box-sizing: border-box; padding: 0 22px; font-weight: 600; font-size: 15px; border-radius: 4px; white-space: nowrap;">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true">
+
+        <a href="<?= base_url('/submissions/create') ?>" class="btn btn-primary"
+           style="display: inline-flex; align-items: center; justify-content: center; gap: 10px; height: 50px; box-sizing: border-box; padding: 0 28px; font-weight: 600; font-size: 16px; border-radius: 8px; white-space: nowrap; background: #0C7D9E; color: #FFFFFF; border: none; text-decoration: none; box-shadow: 0 2px 4px -2px rgba(0, 99, 126, 0.25), 0 4px 8px -2px rgba(0, 99, 126, 0.2); transition: background 0.2s;"
+           onmouseover="this.style.background='#096A86'" onmouseout="this.style.background='#0C7D9E'">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true">
                 <path d="M12 5v14M5 12h14"/>
             </svg>
             <span>Ajukan Dokumen</span>
@@ -219,11 +229,11 @@ $thStyle = 'padding: 12px 24px; font-size: 12px; font-weight: 700; color: #64748
                                     <!-- Tombol ikon saja, tersusun menyamping -->
                                     <div style="display: inline-flex; align-items: center; flex-direction: row; gap: 8px;">
                                         <button type="button" title="Unggah Ulang" aria-label="Unggah Ulang" onclick="openRevisionModal(<?= $doc['id'] ?>, '<?= e(addslashes($doc['title'])) ?>', '<?= e(addslashes($doc['tracking_number'] ?? $doc['submission_code'] ?? '')) ?>', '<?= e(addslashes($doc['rejection_reason'] ?? '')) ?>', '<?= e(addslashes($doc['rejected_by_name'] ?? 'Kaprodi Teknik Informatika')) ?>')"
-                                                class="btn btn-primary" style="display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; padding: 0; border-radius: 4px; cursor: pointer;">
+                                                class="btn btn-primary" style="display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; padding: 0; border-radius: 4px; cursor: pointer; background: #F59E0B; border: 1px solid #F59E0B; transition: background 0.2s, border-color 0.2s;" onmouseover="this.style.background='#D97706'; this.style.borderColor='#D97706'" onmouseout="this.style.background='#F59E0B'; this.style.borderColor='#F59E0B'">
                                             <img src="<?= asset('assets/icons/icon_upload_cloud.svg') ?>" alt="" style="width: 20px; height: 20px; filter: brightness(0) invert(1);">
                                         </button>
                                         <a href="<?= base_url('/my-documents/' . $doc['id']) ?>" title="Lihat Detail" aria-label="Lihat Detail"
-                                           style="display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; background: var(--white); border: 1px solid var(--stroke); color: var(--primary); text-decoration: none; border-radius: 4px;">
+                                           style="display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; background: #0C7D9E; border: 1px solid #0C7D9E; color: #FFFFFF; text-decoration: none; border-radius: 4px; transition: all 0.2s;" onmouseover="this.style.background='#096580'; this.style.borderColor='#096580'" onmouseout="this.style.background='#0C7D9E'; this.style.borderColor='#0C7D9E'">
                                             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                                                 <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
                                                 <circle cx="12" cy="12" r="3"/>
