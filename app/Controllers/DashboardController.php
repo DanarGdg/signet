@@ -18,11 +18,14 @@ class DashboardController extends Controller {
         $user = $userModel->find($userId) ?? Session::get('user');
 
         // Modular role-based routing
-        if ($role === 'staff_tu') {
-            $this->redirect('/staff/dashboard');
+        if ($role === 'master_admin') {
+            $this->redirect(home_url_for_role($role));
+            return;
+        } elseif ($role === 'staff_tu') {
+            $this->redirect(home_url_for_role($role));
             return;
         } elseif (in_array($role, ['dosen', 'verifikator', 'penandatangan'], true)) {
-            $this->redirect('/dosen/beranda');
+            $this->redirect(home_url_for_role($role));
             return;
         }
 

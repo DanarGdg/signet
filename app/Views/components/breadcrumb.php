@@ -4,11 +4,9 @@ $pageTitle = $title ?? 'Beranda';
 
 $homeUrl = '/dashboard';
 $userRole = (string) (\App\Helpers\Session::get('role') ?? '');
-if (in_array($userRole, ['dosen', 'verifikator', 'penandatangan'], true)) {
-    $homeUrl = '/dosen/beranda';
-} elseif ($userRole === 'staff_tu') {
-    $homeUrl = '/staff/dashboard';
-}
+$homeUrl = home_url_for_role($userRole);
+
+$homeLabel = ($userRole === 'master_admin') ? 'Master Admin' : 'Home';
 
 $items = [];
 if (!empty($breadcrumbs) && is_array($breadcrumbs)) {
@@ -39,7 +37,7 @@ if (!empty($breadcrumbs) && is_array($breadcrumbs)) {
 }
 ?>
 <nav class="breadcrumb" aria-label="Breadcrumb">
-    <a href="<?= base_url($homeUrl) ?>" class="breadcrumb-home">Home</a>
+    <a href="<?= base_url($homeUrl) ?>" class="breadcrumb-home"><?= e($homeLabel) ?></a>
     <?php if (!empty($items)): ?>
         <?php foreach ($items as $item): ?>
             <span class="breadcrumb-separator">/</span>

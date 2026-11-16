@@ -1,0 +1,148 @@
+/* =====================================================================
+   SIGNET MASTER ADMIN — BERANDA CSS
+   Sesuai Frame Figma #395:2
+   ===================================================================== */
+
+.admin-period-badge {
+    display: inline-flex;
+    align-items: center;
+    background: #F1F5F9;
+    color: #475569;
+    font-size: 13px;
+    font-weight: 600;
+    padding: 6px 14px;
+    border-radius: 999px;
+    margin-bottom: 20px;
+}
+
+/* 3 Stat Cards Grid */
+.admin-stats-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 20px;
+    margin-bottom: 24px;
+}
+
+.admin-stat-card {
+    background: #FFFFFF;
+    border: 1px solid #E2E8F0;
+    border-radius: var(--admin-radius);
+    padding: 24px;
+    box-shadow: 0 1px 3px rgba(11, 31, 58, 0.04);
+    display: flex;
+    flex-direction: column;
+}
+
+.admin-stat-label {
+    font-size: 15px;
+    font-weight: 600;
+    color: #475569;
+    margin-bottom: 12px;
+}
+
+.admin-stat-number {
+    font-size: 38px;
+    font-weight: 700;
+    color: var(--admin-header);
+    line-height: 1.1;
+    margin-bottom: 10px;
+}
+
+.admin-stat-subtext {
+    font-size: 13px;
+    color: var(--admin-text-desc);
+    margin-top: auto;
+}
+
+/* Perlu Perhatian List */
+.admin-category-badge {
+    background: #FEF3C7;
+    color: #92400E;
+    font-size: 12px;
+    font-weight: 700;
+    padding: 3px 10px;
+    border-radius: 999px;
+}
+
+.admin-attention-list {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.admin-attention-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 16px 20px;
+    background: #FFFFFF;
+    border: 1px solid #F1F5F9;
+    border-radius: var(--admin-radius);
+    transition: background 0.15s, border-color 0.15s;
+}
+
+.admin-attention-item:hover {
+    background: #F8FAFC;
+    border-color: #E2E8F0;
+}
+
+.admin-attention-text {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.admin-attention-title {
+    font-size: 16px;
+    font-weight: 700;
+    margin: 0;
+}
+
+.admin-attention-title.text-danger {
+    color: #DC2626;
+}
+
+.admin-attention-title.text-warning {
+    color: #D97706;
+}
+
+.admin-attention-title.text-muted {
+    color: #334155;
+}
+
+.admin-attention-desc {
+    font-size: 14px;
+    color: var(--admin-text-desc);
+    margin: 0;
+}
+
+.admin-attention-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--admin-primary);
+    text-decoration: none;
+    white-space: nowrap;
+    transition: color 0.15s, transform 0.15s;
+}
+
+.admin-attention-link:hover {
+    color: var(--admin-primary-hover);
+}
+
+.admin-attention-link .arrow {
+    font-size: 16px;
+    transition: transform 0.15s;
+}
+
+.admin-attention-link:hover .arrow {
+    transform: translateX(4px);
+}
+
+@media (max-width: 900px) {
+    .admin-stats-grid {
+        grid-template-columns: 1fr;
+    }
+}

@@ -164,3 +164,43 @@ $router->get('/dosen/tanda-tangan-sendiri', [DosenSelfSignController::class, 'in
 // 6. Pengaturan
 $router->get('/dosen/pengaturan/tanda-tangan', [DosenSettingsController::class, 'signature'], ['auth', 'role:dosen,verifikator,penandatangan']);
 $router->get('/dosen/pengaturan/keamanan-pin', [DosenSettingsController::class, 'pin'], ['auth', 'role:dosen,verifikator,penandatangan']);
+
+// =========================================================================
+// === Modul Master Admin (Figma MASTER ADMIN Section 1) ===
+// =========================================================================
+use App\Controllers\Admin\AdminController;
+
+// 1. Beranda
+$router->get('/admin', [AdminController::class, 'index'], ['auth', 'role:master_admin']);
+$router->get('/admin/dashboard', [AdminController::class, 'index'], ['auth', 'role:master_admin']);
+$router->get('/admin/beranda', [AdminController::class, 'beranda'], ['auth', 'role:master_admin']);
+
+// 2. Jurusan dan Prodi
+$router->get('/admin/jurusan-prodi', [AdminController::class, 'jurusanProdi'], ['auth', 'role:master_admin']);
+$router->post('/admin/jurusan/store', [AdminController::class, 'storeJurusan'], ['auth', 'role:master_admin', 'csrf']);
+$router->post('/admin/jurusan/{id}/update', [AdminController::class, 'updateJurusan'], ['auth', 'role:master_admin', 'csrf']);
+
+// 3. Program Studi (Frame Master Admin — Program studi)
+$router->get('/admin/program-studi', [AdminController::class, 'programStudi'], ['auth', 'role:master_admin']);
+$router->post('/admin/prodi/store', [AdminController::class, 'storeProdi'], ['auth', 'role:master_admin', 'csrf']);
+$router->post('/admin/prodi/{id}/update', [AdminController::class, 'updateProdi'], ['auth', 'role:master_admin', 'csrf']);
+$router->post('/admin/prodi/{id}/delete', [AdminController::class, 'deleteProdi'], ['auth', 'role:master_admin', 'csrf']);
+
+// 4. Pengguna
+$router->get('/admin/pengguna', [AdminController::class, 'pengguna'], ['auth', 'role:master_admin']);
+$router->post('/admin/pengguna/store', [AdminController::class, 'storePengguna'], ['auth', 'role:master_admin', 'csrf']);
+$router->post('/admin/pengguna/{id}/update', [AdminController::class, 'updatePengguna'], ['auth', 'role:master_admin', 'csrf']);
+$router->post('/admin/pengguna/{id}/toggle-status', [AdminController::class, 'toggleStatusPengguna'], ['auth', 'role:master_admin', 'csrf']);
+$router->post('/admin/pengguna/{id}/delete', [AdminController::class, 'deletePengguna'], ['auth', 'role:master_admin', 'csrf']);
+$router->post('/admin/pengguna/pemetaan', [AdminController::class, 'savePemetaan'], ['auth', 'role:master_admin', 'csrf']);
+$router->post('/admin/pengguna/import', [AdminController::class, 'importPengguna'], ['auth', 'role:master_admin', 'csrf']);
+
+// 5. Jabatan
+$router->get('/admin/jabatan', [AdminController::class, 'jabatan'], ['auth', 'role:master_admin']);
+$router->get('/admin/jabatan/{id}/impact', [AdminController::class, 'jabatanImpact'], ['auth', 'role:master_admin']);
+$router->post('/admin/jabatan/store', [AdminController::class, 'storeJabatan'], ['auth', 'role:master_admin', 'csrf']);
+$router->post('/admin/jabatan/{id}/update', [AdminController::class, 'updateJabatan'], ['auth', 'role:master_admin', 'csrf']);
+
+// 6. Log Audit
+$router->get('/admin/log-audit', [AdminController::class, 'logAudit'], ['auth', 'role:master_admin']);
+

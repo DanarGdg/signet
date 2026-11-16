@@ -66,3 +66,21 @@ if (!function_exists('csrf_field')) {
         return '<input type="hidden" name="_csrf_token" value="' . e(csrf_token()) . '">';
     }
 }
+
+if (!function_exists('home_url_for_role')) {
+    /**
+     * Halaman beranda default per peran, dipakai login, middleware, dan breadcrumb.
+     */
+    function home_url_for_role(?string $role): string {
+        if ($role === 'master_admin') {
+            return '/admin/beranda';
+        }
+        if ($role === 'staff_tu') {
+            return '/staff/dashboard';
+        }
+        if (in_array($role, ['dosen', 'verifikator', 'penandatangan'], true)) {
+            return '/dosen/beranda';
+        }
+        return '/dashboard';
+    }
+}
