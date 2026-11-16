@@ -1,21 +1,7 @@
--- =====================================================================
--- SIGNET — Master Admin Database Migration
--- File: database/master_admin.sql
--- Sifat: ADDITIVE & IDEMPOTENT (aman dijalankan berulang kali)
--- Tidak menghapus tabel/kolom/data yang sudah ada.
---
--- Urutan pakai di HeidiSQL (pada database db_signet):
---   1. Jalankan file ini.
---   2. Jalankan database/seeds_master_admin.sql.
--- =====================================================================
+
 
 SET FOREIGN_KEY_CHECKS = 0;
 
--- ---------------------------------------------------------------------
--- 1. Peran master_admin pada tabel users
---    Nilai lama dipertahankan; 'dosen' ikut ditambahkan karena dipakai
---    beberapa alur aplikasi yang sudah ada.
--- ---------------------------------------------------------------------
 ALTER TABLE `users`
     MODIFY COLUMN `role` ENUM('mahasiswa','staff_tu','verifikator','penandatangan','dosen','master_admin')
     NOT NULL;

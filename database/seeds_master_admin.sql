@@ -1,13 +1,3 @@
--- =====================================================================
--- SIGNET — Master Admin Database Seeds
--- File: database/seeds_master_admin.sql
--- Sifat: IDEMPOTENT (ON DUPLICATE KEY UPDATE / INSERT IGNORE / NOT EXISTS)
--- Tidak menimpa data existing: hanya menambah baris baru dengan ID khusus.
---
--- Prasyarat: database/master_admin.sql sudah dijalankan.
--- Akun login: admin@politeknik.ac.id / NIP 198001012005011001 / password123
--- =====================================================================
-
 SET FOREIGN_KEY_CHECKS = 0;
 
 -- ---------------------------------------------------------------------
