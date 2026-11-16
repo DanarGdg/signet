@@ -97,17 +97,8 @@
                                     </code>
                                 </td>
                                 <td style="text-align: right; white-space: nowrap;">
-                                    <div style="display: inline-flex; align-items: center; justify-content: flex-end; gap: 8px;">
-                                        <!-- Link Figma: Kelola prodi · Ubah -->
-                                        <a href="<?= base_url('/admin/program-studi?jurusan_id=' . $j['id']) ?>" class="admin-table-action-link">
-                                            Kelola prodi
-                                        </a>
-                                        <span style="color: #CBD5E1;">·</span>
-                                        <button type="button" class="admin-table-action-link" style="background: none; border: none; padding: 0;" onclick="editJurusan(<?= htmlspecialchars(json_encode($j), ENT_QUOTES, 'UTF-8') ?>)">
-                                            Ubah
-                                        </button>
-                                        <!-- Tombol ikon aksi 40x40 sesuai pola .staff-icon-action -->
-                                        <a href="<?= base_url('/admin/program-studi?jurusan_id=' . $j['id']) ?>" class="staff-icon-action staff-icon-action--outline staff-icon-action--tip-top" data-tooltip="Lihat Prodi" aria-label="Lihat Prodi">
+                                    <div class="staff-icon-action-group" style="justify-content: flex-end;">
+                                        <a href="<?= base_url('/admin/program-studi?jurusan_id=' . $j['id']) ?>" class="staff-icon-action staff-icon-action--outline" data-tooltip="Kelola prodi" aria-label="Kelola prodi">
                                             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                                                 <rect x="3" y="3" width="7" height="7"></rect>
                                                 <rect x="14" y="3" width="7" height="7"></rect>
@@ -115,6 +106,12 @@
                                                 <rect x="3" y="14" width="7" height="7"></rect>
                                             </svg>
                                         </a>
+                                        <button type="button" class="staff-icon-action" data-tooltip="Ubah jurusan" aria-label="Ubah jurusan" onclick="editJurusan(<?= htmlspecialchars(json_encode($j), ENT_QUOTES, 'UTF-8') ?>)">
+                                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                                <path d="M12 20h9"></path>
+                                                <path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"></path>
+                                            </svg>
+                                        </button>
                                     </div>
                                 </td>
                             </tr>
@@ -132,14 +129,26 @@
 
         <!-- Paginasi Jurusan -->
         <div class="admin-pagination-bar">
-            <span>Menampilkan <?= count($jurusans) ?> dari <?= (int) $jurusanCount ?> jurusan</span>
+            <span>Menampilkan <?= count($jurusans) ?> dari <?= (int) ($pagination['total'] ?? count($jurusans)) ?> jurusan</span>
             <div class="admin-pagination-controls">
-                <span class="admin-page-number">&lsaquo;</span>
-                <span class="admin-page-number active">1</span>
-                <?php if ($jurusanCount > 5): ?>
-                    <span class="admin-page-number">2</span>
+                <?php
+                $pageNow = (int) ($pagination['page'] ?? 1);
+                $pageTotal = (int) ($pagination['pages'] ?? 1);
+                $queryBase = ['search' => $search ?? '', 'status' => $status ?? ''];
+                ?>
+                <?php if ($pageNow > 1): ?>
+                    <a class="admin-page-number" href="<?= base_url('/admin/jurusan-prodi?' . http_build_query(array_merge($queryBase, ['page' => $pageNow - 1]))) ?>">&lsaquo;</a>
+                <?php else: ?>
+                    <span class="admin-page-number">&lsaquo;</span>
                 <?php endif; ?>
-                <span class="admin-page-number">&rsaquo;</span>
+                <?php for ($p = 1; $p <= $pageTotal; $p++): ?>
+                    <a class="admin-page-number <?= $p === $pageNow ? 'active' : '' ?>" href="<?= base_url('/admin/jurusan-prodi?' . http_build_query(array_merge($queryBase, ['page' => $p]))) ?>"><?= $p ?></a>
+                <?php endfor; ?>
+                <?php if ($pageNow < $pageTotal): ?>
+                    <a class="admin-page-number" href="<?= base_url('/admin/jurusan-prodi?' . http_build_query(array_merge($queryBase, ['page' => $pageNow + 1]))) ?>">&rsaquo;</a>
+                <?php else: ?>
+                    <span class="admin-page-number">&rsaquo;</span>
+                <?php endif; ?>
             </div>
         </div>
     </section>
@@ -234,7 +243,7 @@
                 <div class="admin-form-group">
                     <label class="admin-form-label">Jurusan Induk *</label>
                     <select name="parent_id" class="admin-form-select" required>
-                        <?php foreach ($jurusans as $j): ?>
+                        <?php foreach (($allJurusans ?? $jurusans) as $j): ?>
                             <option value="<?= $j['id'] ?>"><?= e($j['name']) ?> (<?= e($j['code']) ?>)</option>
                         <?php endforeach; ?>
                     </select>

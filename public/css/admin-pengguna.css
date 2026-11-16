@@ -1,0 +1,36 @@
+/* =====================================================================
+   SIGNET MASTER ADMIN — PENGGUNA CSS
+   Sesuai Frame Figma #395:220
+   ===================================================================== */
+
+/* Deretan tab kategori bisa lebih panjang dari lebar layar */
+.admin-page-container .admin-tab-group {
+    row-gap: 10px;
+}
+
+/* Baris tabel pengguna */
+.admin-table td .admin-badge {
+    white-space: nowrap;
+}
+
+/* Modal pemetaan */
+#modalPemetaan hr {
+    margin: 20px 0;
+}
+
+#modalPemetaan .admin-checkbox-list {
+    background: #FFFFFF;
+}
+
+#modalPemetaan .admin-checkbox-item input[type="checkbox"] {
+    width: 16px;
+    height: 16px;
+    accent-color: var(--admin-primary);
+}
+
+@media (max-width: 700px) {
+    .page-container .admin-summary-strip,
+    .admin-summary-strip {
+        gap: 16px;
+    }
+}

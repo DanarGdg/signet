@@ -70,13 +70,15 @@ if (!empty($currentUser['role'])) {
                 <div class="topbar-dropdown-header">
                     <div style="font-weight: 600; font-size: 14px; color: var(--text-primary);"><?= e($currentUser['name'] ?? 'Aulia Rahma') ?></div>
                     <div style="font-size: 12px; color: var(--text-secondary);"><?= e($currentUser['email'] ?? 'mahasiswa@politeknik.ac.id') ?></div>
-                    <div style="font-size: 11px; color: var(--text-muted); margin-top: 2px;">NIM: <?= e($currentUser['nim_nip'] ?? '-') ?></div>
+                    <div style="font-size: 11px; color: var(--text-muted); margin-top: 2px;"><?= ($currentUser['role'] ?? '') === 'master_admin' ? 'NIP' : 'NIM' ?>: <?= e($currentUser['nim_nip'] ?? '-') ?></div>
                 </div>
                 <div class="topbar-dropdown-divider"></div>
-                <a href="<?= base_url('/settings/signature') ?>" class="topbar-dropdown-item">
-                    <img src="<?= asset('assets/icons/icon_pengaturan.svg') ?>" style="width: 16px; height: 16px; opacity: 0.7;" alt="">
-                    <span>Pengaturan Akun</span>
-                </a>
+                <?php if (($currentUser['role'] ?? '') !== 'master_admin'): ?>
+                    <a href="<?= base_url('/settings/signature') ?>" class="topbar-dropdown-item">
+                        <img src="<?= asset('assets/icons/icon_pengaturan.svg') ?>" style="width: 16px; height: 16px; opacity: 0.7;" alt="">
+                        <span>Pengaturan Akun</span>
+                    </a>
+                <?php endif; ?>
                 <form action="<?= base_url('/logout') ?>" method="POST" style="margin: 0;">
                     <?= csrf_field() ?>
                     <button type="submit" class="topbar-dropdown-item topbar-dropdown-logout">

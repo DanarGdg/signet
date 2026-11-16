@@ -112,4 +112,18 @@ class AuditLog {
             return [];
         }
     }
+
+    /**
+     * Daftar aksi unik untuk filter halaman Log Audit.
+     */
+    public static function getActions(): array {
+        try {
+            $db = Database::getInstance()->getConnection();
+            $stmt = $db->query("SELECT DISTINCT action FROM audit_logs WHERE action <> '' ORDER BY action ASC");
+            return $stmt->fetchAll(\PDO::FETCH_COLUMN) ?: [];
+        } catch (\Throwable $e) {
+            error_log("[SIGNET AuditLog Error] " . $e->getMessage());
+            return [];
+        }
+    }
 }

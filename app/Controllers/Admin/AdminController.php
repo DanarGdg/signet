@@ -132,12 +132,15 @@ class AdminController extends Controller {
 
         // Ambil daftar staf untuk pemilihan admin prodi di modal
         $staffUsers = $this->userModel->getAllUsersWithProfiles('admin_prodi');
+        $pagination = $this->paginate(array_values($jurusans), (int) $request->input('page', 1), 10);
 
         $this->render('admin.jurusan-prodi', [
             'title'        => 'Jurusan dan Prodi',
-            'jurusans'     => $jurusans,
-            'jurusanCount' => count($this->unitModel->getAllJurusanWithProdiCount()),
+            'jurusans'     => $pagination['items'],
+            'pagination'   => $pagination,
+            'jurusanCount' => $pagination['total'],
             'prodiCount'   => count($allProdis),
+            'allJurusans'  => $this->unitModel->getAllJurusanWithProdiCount(),
             'staffUsers'   => $staffUsers,
             'search'       => $search,
             'status'       => $status,
@@ -161,11 +164,13 @@ class AdminController extends Controller {
         $allJurusans = $this->unitModel->getAllJurusanWithProdiCount();
         $allProdis = $this->unitModel->getAllProdis();
         $staffUsers = $this->userModel->getAllUsersWithProfiles('admin_prodi');
+        $pagination = $this->paginate($prodis, (int) $request->input('page', 1), 10);
 
         $this->render('admin.program-studi', [
             'title'        => 'Jurusan dan Prodi',
             'activeJurusan'=> $jurusan,
-            'prodis'       => $prodis,
+            'prodis'       => $pagination['items'],
+            'pagination'   => $pagination,
             'allJurusans'  => $allJurusans,
             'jurusanCount' => count($allJurusans),
             'prodiCount'   => count($allProdis),
@@ -211,12 +216,21 @@ class AdminController extends Controller {
             'admin_keuangan'=> count($this->userModel->getAllUsersWithProfiles('admin_keuangan')),
             'master_admin'  => count($this->userModel->getAllUsersWithProfiles('master_admin')),
         ];
+        $pagination = $this->paginate($users, (int) $request->input('page', 1), 10);
 
         $this->render('admin.pengguna', [
             'title'         => 'Pengguna',
-            'users'         => $users,
+            'users'         => $pagination['items'],
+            'pagination'    => $pagination,
             'jurusans'      => $jurusans,
             'allUnits'      => $allUnits,
+            'lecturers'     => $this->userModel->getAllUsersWithProfiles('dosen'),
+            'staffOptions'  => array_merge(
+                $this->userModel->getAllUsersWithProfiles('admin_prodi'),
+                $this->userModel->getAllUsersWithProfiles('admin_jurusan'),
+                $this->userModel->getAllUsersWithProfiles('admin_keuangan'),
+                $this->userModel->getAllUsersWithProfiles('master_admin')
+            ),
             'currentKategori'=> $category,
             'currentUnitId' => $unitId,
             'currentStatus' => $status,
@@ -244,6 +258,7 @@ class AdminController extends Controller {
         
         // Ambil daftar dosen untuk dropdown pemegang jabatan
         $lecturers = $this->userModel->getAllUsersWithProfiles('dosen');
+        $pagination = $this->paginate($positions, (int) $request->input('page', 1), 10);
 
         // Hitung peringatan penugasan
         $kosongCount = 0;
@@ -260,7 +275,8 @@ class AdminController extends Controller {
 
         $this->render('admin.jabatan', [
             'title'          => 'Jabatan',
-            'positions'      => $positions,
+            'positions'      => $pagination['items'],
+            'pagination'     => $pagination,
             'jurusans'       => $jurusans,
             'allUnits'       => $allUnits,
             'lecturers'      => $lecturers,
@@ -269,7 +285,7 @@ class AdminController extends Controller {
             'currentStatus'  => $status,
             'kosongCount'    => $kosongCount,
             'pltCount'       => $pltCount,
-            'totalPositions' => count($positions),
+            'totalPositions' => $pagination['total'],
             'stylesheets'    => ['css/admin-jabatan.css'],
             'scripts'        => ['js/admin-jabatan.js'],
         ], 'admin');
@@ -311,19 +327,23 @@ class AdminController extends Controller {
 
         $logs = AuditLog::getLogs($search, $unitId, $role, $action, $startDate, $endDate);
         $jurusans = $this->unitModel->getAllJurusanWithProdiCount();
+        $actionOptions = AuditLog::getActions();
+        $pagination = $this->paginate($logs, (int) $request->input('page', 1), 15);
 
         $this->render('admin.log-audit', [
-            'title'       => 'Log Audit',
-            'logs'        => $logs,
-            'jurusans'    => $jurusans,
-            'search'      => $search,
-            'unitId'      => $unitId,
-            'role'        => $role,
-            'action'      => $action,
-            'periode'     => $periode,
-            'totalLogs'   => count($logs),
-            'stylesheets' => ['css/admin-audit.css'],
-            'scripts'     => ['js/admin-audit.js'],
+            'title'         => 'Log Audit',
+            'logs'          => $pagination['items'],
+            'pagination'    => $pagination,
+            'jurusans'      => $jurusans,
+            'actionOptions' => $actionOptions,
+            'search'        => $search,
+            'unitId'        => $unitId,
+            'role'          => $role,
+            'action'        => $action,
+            'periode'       => $periode,
+            'totalLogs'     => $pagination['total'],
+            'stylesheets'   => ['css/admin-audit.css'],
+            'scripts'       => ['js/admin-audit.js'],
         ], 'admin');
     }
 
@@ -780,7 +800,26 @@ class AdminController extends Controller {
         ], $userId);
 
         AuditLog::log('master_admin.position_update', "Memperbarui pemegang jabatan ID $id menjadi status $status");
-        Flash::set('success', "Penugasan jabatan berhasil diperbarui. Dokumen yang menunggu telah dialihkan.");
+        Flash::set('success', 'Penugasan jabatan berhasil diperbarui. Ringkasan dampak dokumen telah dicatat.');
         $this->redirect('/admin/jabatan');
+    }
+
+    /**
+     * Potong data untuk pagination server-side sederhana.
+     *
+     * @return array{items: array, page: int, pages: int, total: int, per_page: int}
+     */
+    private function paginate(array $rows, int $page, int $perPage = 10): array {
+        $total = count($rows);
+        $pages = max(1, (int) ceil($total / $perPage));
+        $page = max(1, min($page, $pages));
+
+        return [
+            'items'    => array_slice($rows, ($page - 1) * $perPage, $perPage),
+            'page'     => $page,
+            'pages'    => $pages,
+            'total'    => $total,
+            'per_page' => $perPage,
+        ];
     }
 }

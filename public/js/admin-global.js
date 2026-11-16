@@ -5,6 +5,13 @@
 (function () {
     'use strict';
 
+    var baseMeta = document.querySelector('meta[name="base-url"]');
+    window.SIGNET_BASE_URL = baseMeta ? (baseMeta.getAttribute('content') || '') : '';
+    window.SIGNET_CSRF = (function () {
+        var csrfMeta = document.querySelector('meta[name="csrf-token"]');
+        return csrfMeta ? (csrfMeta.getAttribute('content') || '') : '';
+    })();
+
     window.openAdminModal = function (modalId) {
         const modal = document.getElementById(modalId);
         if (modal) {

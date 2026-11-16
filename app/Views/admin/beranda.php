@@ -14,6 +14,9 @@
  * @var int    $pltExpiringCount
  * @var array  $recentLogs
  */
+$bulanIndo = [1 => 'Januari', 2 => 'Februari', 3 => 'Maret', 4 => 'April', 5 => 'Mei', 6 => 'Juni',
+    7 => 'Juli', 8 => 'Agustus', 9 => 'September', 10 => 'Oktober', 11 => 'November', 12 => 'Desember'];
+$periodeLabel = $bulanIndo[(int) date('n')] . ' ' . date('Y');
 ?>
 <div class="admin-page-container">
     <!-- Judul Halaman -->
@@ -25,7 +28,7 @@
 
     <!-- Periode Ringkasan Pill -->
     <div class="admin-period-badge">
-        <span>November 2026 · Seluruh jurusan</span>
+        <span><?= e($periodeLabel) ?> · Seluruh jurusan</span>
     </div>
 
     <!-- 3 Stat Metric Cards -->
@@ -57,7 +60,7 @@
         <div class="admin-card-header" style="margin-bottom: 16px;">
             <div style="display: flex; align-items: center; gap: 12px;">
                 <h2 class="admin-card-title">Perlu perhatian</h2>
-                <span class="admin-category-badge">3 kategori</span>
+                <span class="admin-category-badge">Tindak lanjut</span>
             </div>
         </div>
 

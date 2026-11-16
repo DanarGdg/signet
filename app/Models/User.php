@@ -197,11 +197,14 @@ class User extends Model {
             SELECT u.id, u.email, u.role, u.is_active, u.created_at,
                    COALESCE(s.name, l.name, st.name, adm.name, 'Tanpa Nama') AS name,
                    COALESCE(s.nim, l.nip, st.nip, adm.nip, '-') AS nim_nip,
+                   COALESCE(s.phone, l.phone, st.phone, adm.phone) AS phone,
                    COALESCE(s.academic_unit_id, l.academic_unit_id, st.academic_unit_id) AS academic_unit_id,
                    au.name AS unit_name,
                    au.code AS unit_code,
                    st.service_category,
                    l.position,
+                   l.id AS lecturer_id,
+                   st.id AS staff_id,
                    (
                        SELECT GROUP_CONCAT(DISTINCT au2.name ORDER BY la.is_primary DESC SEPARATOR '\n')
                        FROM lecturer_affiliations la
