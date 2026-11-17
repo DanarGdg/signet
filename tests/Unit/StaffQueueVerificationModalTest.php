@@ -14,6 +14,7 @@ class StaffQueueVerificationModalTest {
             'testDocIframeContainerIsIsolatedWithPointerEventsNoneDuringModalOpen',
             'testModalDialogAvoidsHeavyScaleTransformAnimation',
             'testDetailViewContainsChangeRouteModalAndTriggerHooks',
+            'testDetailViewSeparatesDocumentTypeFromPerihal',
         ];
 
         foreach ($methods as $method) {
@@ -110,4 +111,78 @@ class StaffQueueVerificationModalTest {
             throw new RuntimeException("Hook startForwardFlow tidak ditemukan dalam detail.php");
         }
     }
+
+    public function testDetailViewSeparatesDocumentTypeFromPerihal(): void {
+        $viewPath = BASE_PATH . '/app/Views/staff/document-queue/detail.php';
+        if (!file_exists($viewPath)) {
+            throw new RuntimeException("detail.php tidak ditemukan di {$viewPath}");
+        }
+
+        // Setup mock data di mana title/subject adalah string arbitrary "testestest",
+        // sementara jenis dokumen adalah master model "Surat Keterangan Mahasiswa Aktif".
+        $document = [
+            'id' => 263,
+            'title' => 'testestest',
+            'subject' => 'testestest',
+            'submission_code' => 'PGJ-2026-7163',
+            'status' => 'checking_staff',
+            'document_type_id' => 1,
+            'created_at' => '2026-11-17 14:49:06',
+            'notes' => 'Catatan keperluan mendesak',
+        ];
+        $documentType = [
+            'id' => 1,
+            'name' => 'Surat Keterangan Mahasiswa Aktif',
+            'code' => 'SK-AKTIF',
+            'category' => 'pejabat',
+        ];
+        $submitter = [
+            'name' => 'Dimas Prakoso',
+            'nim' => '4332301001',
+            'academic_unit_name' => 'Teknik Informatika',
+            'class' => '5C',
+        ];
+        $steps = [];
+        $defaultSteps = [];
+        $signatures = [];
+        $lecturersList = [];
+        $backTab = 'needs-review';
+        $pdfUrl = '/documents/preview/263';
+
+        ob_start();
+        try {
+            require $viewPath;
+            $html = ob_get_clean();
+        } catch (\Throwable $e) {
+            ob_end_clean();
+            throw new RuntimeException("Gagal me-render detail.php: " . $e->getMessage(), 0, $e);
+        }
+
+        // 1. Ekstrak nilai Jenis Dokumen dari baris info Informasi Pengajuan
+        if (!preg_match('/<span\s+class="info-row-label">Jenis dokumen<\/span>\s*<span\s+class="info-row-value">([^<]+)<\/span>/i', $html, $matchesType)) {
+            throw new RuntimeException("Baris 'Jenis dokumen' pada kartu Informasi Pengajuan tidak ditemukan atau strukturnya tidak cocok.");
+        }
+        $renderedDocType = trim($matchesType[1]);
+
+        // 2. Ekstrak nilai Perihal dari baris info Informasi Pengajuan
+        if (!preg_match('/<span\s+class="info-row-label">Perihal<\/span>\s*<span\s+class="info-row-value">([^<]+)<\/span>/i', $html, $matchesSubject)) {
+            throw new RuntimeException("Baris 'Perihal' pada kartu Informasi Pengajuan tidak ditemukan atau strukturnya tidak cocok.");
+        }
+        $renderedSubject = trim($matchesSubject[1]);
+
+        // Verifikasi: Jenis dokumen HARUS merender master document_types.name, TIDAK BOLEH tertukar dengan title "testestest"
+        if ($renderedDocType === 'testestest') {
+            throw new RuntimeException("Baris 'Jenis dokumen' masih merender nilai title/subject 'testestest', bukan master document_types.name.");
+        }
+
+        if ($renderedDocType !== 'Surat Keterangan Mahasiswa Aktif') {
+            throw new RuntimeException("Baris 'Jenis dokumen' diharapkan 'Surat Keterangan Mahasiswa Aktif', tetapi mendapat '{$renderedDocType}'.");
+        }
+
+        // Verifikasi: Perihal HARUS merender permohonan pemohon "testestest"
+        if ($renderedSubject !== 'testestest') {
+            throw new RuntimeException("Baris 'Perihal' diharapkan 'testestest', tetapi mendapat '{$renderedSubject}'.");
+        }
+    }
 }
+

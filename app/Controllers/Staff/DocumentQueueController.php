@@ -8,6 +8,7 @@ use Core\Request;
 use Core\Response;
 use App\Models\Document;
 use App\Models\DocumentType;
+use App\Models\DocumentVersion;
 use App\Models\AcademicUnit;
 use App\Models\User;
 use App\Models\StaffSubmission;
@@ -16,6 +17,7 @@ use App\Helpers\Session;
 class DocumentQueueController extends Controller {
     private Document $documentModel;
     private DocumentType $documentTypeModel;
+    private DocumentVersion $documentVersionModel;
     private AcademicUnit $academicUnitModel;
     private User $userModel;
     private StaffSubmission $staffSubmissionModel;
@@ -23,6 +25,7 @@ class DocumentQueueController extends Controller {
     public function __construct() {
         $this->documentModel = new Document();
         $this->documentTypeModel = new DocumentType();
+        $this->documentVersionModel = new DocumentVersion();
         $this->academicUnitModel = new AcademicUnit();
         $this->userModel = new User();
         $this->staffSubmissionModel = new StaffSubmission();
@@ -151,6 +154,9 @@ class DocumentQueueController extends Controller {
         $steps = $this->documentModel->getVerificationSteps($docId);
         $signatures = $this->documentModel->getSignatures($docId);
         $documentType = $this->documentTypeModel->find((int) ($doc['document_type_id'] ?? 0));
+        if ($documentType && !empty($documentType['name'])) {
+            $doc['document_type_name'] = $documentType['name'];
+        }
         $submitter = $this->resolveSubmitter($doc);
         $submitterUnit = $submitter ? [
             'name' => $submitter['academic_unit_name'] ?? 'Teknik Informatika',
@@ -188,6 +194,9 @@ class DocumentQueueController extends Controller {
         $steps = $this->documentModel->getVerificationSteps($docId);
         $signatures = $this->documentModel->getSignatures($docId);
         $documentType = $this->documentTypeModel->find((int) ($doc['document_type_id'] ?? 0));
+        if ($documentType && !empty($documentType['name'])) {
+            $doc['document_type_name'] = $documentType['name'];
+        }
 
         $submitter = $this->resolveSubmitter($doc);
 
@@ -210,6 +219,16 @@ class DocumentQueueController extends Controller {
             in_array($docStatus, ['rejected', 'revision_needed'], true)      => 'rejected',
             default                                                          => 'needs-review',
         };
+
+        // Ambil riwayat versi berkas dokumen
+        $versions = $this->documentVersionModel->getByDocumentId($docId);
+        $hasVersion2 = false;
+        foreach ($versions as $v) {
+            if ((int) ($v['version_number'] ?? $v['version_no'] ?? 0) === 2) {
+                $hasVersion2 = true;
+                break;
+            }
+        }
 
         $pdfUrl = base_url('/documents/preview/' . $docId);
 
@@ -234,6 +253,8 @@ class DocumentQueueController extends Controller {
             'lecturersList' => $lecturersList,
             'backTab'       => $backTab,
             'pdfUrl'        => $pdfUrl,
+            'versions'      => $versions,
+            'hasVersion2'   => $hasVersion2,
         ], 'staff');
     }
 

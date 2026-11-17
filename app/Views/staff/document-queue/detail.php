@@ -13,6 +13,7 @@
 
 $docId = (int) ($document['id'] ?? 0);
 $docTitle = $document['title'] ?? ($documentType['name'] ?? 'Surat Pengantar Magang');
+$documentTypeName = $documentType['name'] ?? ($document['document_type_name'] ?? 'Surat Pengantar Magang');
 $trackingCode = $document['submission_code'] ?? ($document['tracking_number'] ?? 'PGJ-2026-0142');
 $createdAt = !empty($document['created_at']) ? date('j M Y', strtotime($document['created_at'])) : date('j M Y');
 $status = $document['status'] ?? 'checking_staff';
@@ -36,12 +37,30 @@ $studentName = $submitter['name'] ?? 'Dimas Prakoso';
 $studentNim = $submitter['nim'] ?? '4332301001';
 $studentProdi = $submitter['academic_unit_name'] ?? 'Teknik Informatika';
 $studentClass = $submitter['class'] ?? ($submitter['class_name'] ?? '5C');
-$studentSubject = $document['subject'] ?? ($document['title'] ?? 'Permohonan magang di PT Nusantara Digital');
+$studentSubject = !empty($document['subject']) ? $document['subject'] : (!empty($document['title']) ? $document['title'] : 'Permohonan magang di PT Nusantara Digital');
 $studentNotes = !empty($document['notes']) ? $document['notes'] : 'Surat dibutuhkan sebelum 5 November';
 $rejectionReason = $document['rejection_reason'] ?? '';
 
-// Format nama file template / dokumen
-$templateDocName = 'template-' . strtolower(preg_replace('/[^a-zA-Z0-9]+/', '-', $docTitle)) . '-v2.1.docx · 48 KB';
+// Resolusi berkas dokumen aktif & riwayat versi
+$versions = $versions ?? [];
+$version1 = null;
+$version2 = null;
+foreach ($versions as $v) {
+    $vNum = (int) ($v['version_number'] ?? $v['version_no'] ?? 1);
+    if ($vNum === 1 && $version1 === null) {
+        $version1 = $v;
+    } elseif ($vNum === 2 && $version2 === null) {
+        $version2 = $v;
+    }
+}
+$hasVersion2 = !empty($hasVersion2) || ($version2 !== null) || (count($versions) >= 2);
+
+$activeVersion = $version1 ?? (!empty($versions) ? end($versions) : null);
+$rawFilePath = $activeVersion['file_path'] ?? ($document['file_path'] ?? '');
+$actualFileName = !empty($rawFilePath) ? basename($rawFilePath) : ($docTitle . '.pdf');
+$actualFileSize = resolve_document_file_size($document, $activeVersion);
+$actualFileSizeFormatted = format_file_size($actualFileSize);
+$displayDocFileInfo = $actualFileName . ' · ' . $actualFileSizeFormatted;
 
 $isNeedsReview = in_array($status, ['submitted', 'checking_staff']);
 $isCompleted   = in_array($status, ['completed', 'signed']);
@@ -111,19 +130,19 @@ $isInProgress  = in_array($status, ['in_verification', 'waiting_signature', 'sig
         <!-- Baris 1: Label, Nama Berkas & Pill Versi (Figma #230:917 - #230:930) -->
         <div class="doc-preview-top-row">
             <div class="doc-preview-info-box">
-                <div class="doc-preview-label-caption">PRATINJAU TEMPLATE</div>
+                <div class="doc-preview-label-caption">PRATINJAU DOKUMEN</div>
                 <div class="doc-preview-filename font-mono">
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#0C7D9E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                         <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
                         <polyline points="14 2 14 8 20 8"></polyline>
                     </svg>
-                    <span><?= e($templateDocName) ?></span>
+                    <span id="docPreviewFileInfo"><?= e($displayDocFileInfo) ?></span>
                 </div>
             </div>
             <div class="doc-preview-version-pills">
-                <button type="button" class="btn-version-pill inactive" id="tabVersion2" onclick="switchDocVersion(2)">
+                <button type="button" class="btn-version-pill <?= $hasVersion2 ? 'inactive' : 'inactive disabled' ?>" id="tabVersion2" onclick="switchDocVersion(2)" <?= $hasVersion2 ? '' : 'disabled' ?> title="<?= $hasVersion2 ? 'Pratinjau Berkas Perbaikan (v2)' : 'Belum ada berkas perbaikan (v2)' ?>">
                     <span>Perbaikan Anda (v2)</span>
-                    <span class="pill-tag-empty" id="tagVersion2">(Belum ada)</span>
+                    <span class="pill-tag-empty" id="tagVersion2"><?= $hasVersion2 ? '' : '(Belum ada)' ?></span>
                 </button>
                 <button type="button" class="btn-version-pill active" id="tabVersion1" onclick="switchDocVersion(1)">
                     Berkas pemohon (v1)
@@ -275,7 +294,7 @@ $isInProgress  = in_array($status, ['in_verification', 'waiting_signature', 'sig
                     </div>
                     <div class="detail-info-row-figma">
                         <span class="info-row-label">Jenis dokumen</span>
-                        <span class="info-row-value"><?= e($docTitle) ?></span>
+                        <span class="info-row-value"><?= e($documentTypeName) ?></span>
                     </div>
                     <div class="detail-info-row-figma">
                         <span class="info-row-label">Perihal</span>
@@ -307,7 +326,7 @@ $isInProgress  = in_array($status, ['in_verification', 'waiting_signature', 'sig
                 <div class="card-header-flex">
                     <div>
                         <h3 class="card-title">Alur dokumen</h3>
-                        <p class="card-subtitle">Alur verifikasi <?= e($docTitle) ?></p>
+                        <p class="card-subtitle">Alur verifikasi <?= e($documentTypeName) ?></p>
                     </div>
                     <button type="button" class="btn-ubah-alur-figma" onclick="startForwardFlow(<?= $docId ?>, '<?= e(addslashes($trackingCode)) ?>', '<?= e(addslashes($docTitle)) ?>')">
                         <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -522,6 +541,9 @@ $isInProgress  = in_array($status, ['in_verification', 'waiting_signature', 'sig
     function switchDocVersion(ver) {
         const btnV1 = document.getElementById('tabVersion1');
         const btnV2 = document.getElementById('tabVersion2');
+        if (ver === 2 && btnV2 && (btnV2.disabled || btnV2.hasAttribute('disabled'))) {
+            return;
+        }
         if (ver === 1) {
             btnV1?.classList.add('active');
             btnV1?.classList.remove('inactive');
@@ -570,6 +592,12 @@ $isInProgress  = in_array($status, ['in_verification', 'waiting_signature', 'sig
         if (tag) {
             tag.textContent = `(${fileName})`;
             tag.style.color = '#059669';
+        }
+        const btnV2 = document.getElementById('tabVersion2');
+        if (btnV2) {
+            btnV2.removeAttribute('disabled');
+            btnV2.disabled = false;
+            btnV2.classList.remove('disabled');
         }
         alert('Perbaikan berkas (v2) berhasil disimpan dan siap diteruskan!');
         switchDocVersion(2);
