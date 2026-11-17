@@ -112,16 +112,16 @@ ON DUPLICATE KEY UPDATE
 -- 3. Kredensial Penandatanganan Pengguna (Spesimen Tanda Tangan & PIN 6 Digit)
 -- PIN default: 123456 ($2y$10$viMBaya3zaXaaCpLBJebPuJusVuZVOUAd8BFaGCd37q0DVfDMcJWa)
 -- ----------------------------------------------------------------------------
-INSERT INTO user_signature_credentials (user_id, signature_image, pin_hash) VALUES
-(1, 'assets/signatures/sample_student_sig.png', '$2y$10$viMBaya3zaXaaCpLBJebPuJusVuZVOUAd8BFaGCd37q0DVfDMcJWa'),
-(3, 'assets/signatures/sample_kaprodi_sig.png', '$2y$10$viMBaya3zaXaaCpLBJebPuJusVuZVOUAd8BFaGCd37q0DVfDMcJWa'),
-(4, 'assets/signatures/sample_kajur_sig.png', '$2y$10$viMBaya3zaXaaCpLBJebPuJusVuZVOUAd8BFaGCd37q0DVfDMcJWa'),
-(5, 'assets/signatures/sample_budi_sig.png', '$2y$10$viMBaya3zaXaaCpLBJebPuJusVuZVOUAd8BFaGCd37q0DVfDMcJWa'),
-(6, 'assets/signatures/sample_hendra_sig.png', '$2y$10$viMBaya3zaXaaCpLBJebPuJusVuZVOUAd8BFaGCd37q0DVfDMcJWa'),
-(7, 'assets/signatures/sample_rina_sig.png', '$2y$10$viMBaya3zaXaaCpLBJebPuJusVuZVOUAd8BFaGCd37q0DVfDMcJWa')
-ON DUPLICATE KEY UPDATE 
-    signature_image = VALUES(signature_image), 
-    pin_hash = VALUES(pin_hash);
+-- INSERT INTO user_signature_credentials (user_id, signature_image, pin_hash) VALUES
+-- (1, 'assets/signatures/sample_student_sig.png', '$2y$10$viMBaya3zaXaaCpLBJebPuJusVuZVOUAd8BFaGCd37q0DVfDMcJWa'),
+-- (3, 'assets/signatures/sample_kaprodi_sig.png', '$2y$10$viMBaya3zaXaaCpLBJebPuJusVuZVOUAd8BFaGCd37q0DVfDMcJWa'),
+-- (4, 'assets/signatures/sample_kajur_sig.png', '$2y$10$viMBaya3zaXaaCpLBJebPuJusVuZVOUAd8BFaGCd37q0DVfDMcJWa'),
+-- (5, 'assets/signatures/sample_budi_sig.png', '$2y$10$viMBaya3zaXaaCpLBJebPuJusVuZVOUAd8BFaGCd37q0DVfDMcJWa'),
+-- (6, 'assets/signatures/sample_hendra_sig.png', '$2y$10$viMBaya3zaXaaCpLBJebPuJusVuZVOUAd8BFaGCd37q0DVfDMcJWa'),
+-- (7, 'assets/signatures/sample_rina_sig.png', '$2y$10$viMBaya3zaXaaCpLBJebPuJusVuZVOUAd8BFaGCd37q0DVfDMcJWa')
+-- ON DUPLICATE KEY UPDATE 
+--     signature_image = VALUES(signature_image), 
+--     pin_hash = VALUES(pin_hash);
 
 -- ----------------------------------------------------------------------------
 -- 4. Profil Mahasiswa
