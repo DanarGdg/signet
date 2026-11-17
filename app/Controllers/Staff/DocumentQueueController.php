@@ -68,6 +68,19 @@ class DocumentQueueController extends Controller {
     }
 
     /**
+     * Resolusi dan penyematan atribut document_type_name pada entitas dokumen.
+     *
+     * @return array<string, mixed>|null
+     */
+    private function attachDocumentTypeName(array &$doc): ?array {
+        $documentType = $this->documentTypeModel->find((int) ($doc['document_type_id'] ?? 0));
+        if ($documentType && !empty($documentType['name'])) {
+            $doc['document_type_name'] = $documentType['name'];
+        }
+        return $documentType;
+    }
+
+    /**
      * Default index: redirect atau tampilkan tab needs_review
      */
     public function index(Request $request, Response $response): void {
@@ -156,10 +169,7 @@ class DocumentQueueController extends Controller {
 
         $steps = $this->documentModel->getVerificationSteps($docId);
         $signatures = $this->documentModel->getSignatures($docId);
-        $documentType = $this->documentTypeModel->find((int) ($doc['document_type_id'] ?? 0));
-        if ($documentType && !empty($documentType['name'])) {
-            $doc['document_type_name'] = $documentType['name'];
-        }
+        $documentType = $this->attachDocumentTypeName($doc);
         $submitter = $this->resolveSubmitter($doc);
         $submitterUnit = $submitter ? [
             'name' => $submitter['academic_unit_name'] ?? 'Teknik Informatika',
@@ -196,10 +206,7 @@ class DocumentQueueController extends Controller {
 
         $steps = $this->documentModel->getVerificationSteps($docId);
         $signatures = $this->documentModel->getSignatures($docId);
-        $documentType = $this->documentTypeModel->find((int) ($doc['document_type_id'] ?? 0));
-        if ($documentType && !empty($documentType['name'])) {
-            $doc['document_type_name'] = $documentType['name'];
-        }
+        $documentType = $this->attachDocumentTypeName($doc);
 
         $submitter = $this->resolveSubmitter($doc);
 

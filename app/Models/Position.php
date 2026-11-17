@@ -232,85 +232,42 @@ class Position extends Model {
             }
         }
 
-        // Kueri posisi struktural dari basis data
-        $positions = [];
+        // Kueri posisi struktural dari basis data terpadu (bebas N+1)
+        $sql = "
+            SELECT p.id AS position_id,
+                   p.name,
+                   p.academic_unit_id,
+                   p.status,
+                   au.name AS unit_name,
+                   au.code AS unit_code,
+                   au.type AS unit_type,
+                   l.id AS lecturer_id,
+                   l.user_id AS lecturer_user_id,
+                   l.name AS lecturer_name,
+                   l.nip AS lecturer_nip
+            FROM {$this->table} p
+            JOIN academic_units au ON p.academic_unit_id = au.id
+            LEFT JOIN lecturers l ON p.lecturer_id = l.id
+        ";
+
         if (!empty($targetUnitIds)) {
             $inPlaceholders = implode(',', array_fill(0, count($targetUnitIds), '?'));
-            $sql = "
-                SELECT p.id AS position_id,
-                       p.name,
-                       p.academic_unit_id,
-                       p.status,
-                       au.name AS unit_name,
-                       au.code AS unit_code,
-                       au.type AS unit_type,
-                       l.id AS lecturer_id,
-                       l.user_id AS lecturer_user_id,
-                       l.name AS lecturer_name,
-                       l.nip AS lecturer_nip
-                FROM {$this->table} p
-                JOIN academic_units au ON p.academic_unit_id = au.id
-                LEFT JOIN lecturers l ON p.lecturer_id = l.id
-                WHERE p.academic_unit_id IN ({$inPlaceholders})
-                ORDER BY (CASE WHEN au.type = 'prodi' THEN 1 ELSE 2 END) ASC, p.id ASC
-            ";
+            $sql .= " WHERE p.academic_unit_id IN ({$inPlaceholders})";
+            $sql .= " ORDER BY (CASE WHEN au.type = 'prodi' THEN 1 ELSE 2 END) ASC, p.id ASC";
             $stmt = $this->db->prepare($sql);
             $stmt->execute($targetUnitIds);
-            $rows = $stmt->fetchAll() ?: [];
-
-            foreach ($rows as $row) {
-                $hasDefinitive = in_array($row['status'], ['definitif', 'plt'], true) && !empty($row['lecturer_user_id']);
-                $positions[] = [
-                    'position_id'      => (int) $row['position_id'],
-                    'name'             => (string) $row['name'],
-                    'academic_unit_id' => (int) $row['academic_unit_id'],
-                    'status'           => (string) $row['status'],
-                    'unit_name'        => (string) $row['unit_name'],
-                    'unit_code'        => (string) $row['unit_code'],
-                    'unit_type'        => (string) $row['unit_type'],
-                    'lecturer_id'      => !empty($row['lecturer_id']) ? (int) $row['lecturer_id'] : null,
-                    'lecturer_user_id' => !empty($row['lecturer_user_id']) ? (int) $row['lecturer_user_id'] : null,
-                    'lecturer_name'    => (string) ($row['lecturer_name'] ?? ''),
-                    'lecturer_nip'     => (string) ($row['lecturer_nip'] ?? ''),
-                    'is_functional'    => false,
-                    'is_definitive'    => $hasDefinitive,
-                    'verifier_id'      => !empty($row['lecturer_user_id']) ? (int) $row['lecturer_user_id'] : null,
-                    'verifier_name'    => (string) ($row['lecturer_name'] ?? ''),
-                ];
-            }
         } else {
-            // Fallback: ambil semua posisi jika tidak ada unitId spesifik
-            $allRows = $this->getAllWithDetails();
-            foreach ($allRows as $row) {
-                $hasDefinitive = in_array($row['status'], ['definitif', 'plt'], true) && !empty($row['lecturer_id']);
-                $stmtLect = null;
-                $lectUserId = null;
-                if (!empty($row['lecturer_id'])) {
-                    $stmtLect = $this->db->prepare("SELECT user_id FROM lecturers WHERE id = :lid");
-                    $stmtLect->execute(['lid' => $row['lecturer_id']]);
-                    $lectUserId = $stmtLect->fetchColumn() ?: null;
-                }
-                $positions[] = [
-                    'position_id'      => (int) $row['id'],
-                    'name'             => (string) $row['name'],
-                    'academic_unit_id' => (int) $row['academic_unit_id'],
-                    'status'           => (string) $row['status'],
-                    'unit_name'        => (string) ($row['unit_name'] ?? ''),
-                    'unit_code'        => (string) ($row['unit_code'] ?? ''),
-                    'unit_type'        => (string) ($row['unit_type'] ?? ''),
-                    'lecturer_id'      => !empty($row['lecturer_id']) ? (int) $row['lecturer_id'] : null,
-                    'lecturer_user_id' => $lectUserId ? (int) $lectUserId : null,
-                    'lecturer_name'    => (string) ($row['lecturer_name'] ?? ''),
-                    'lecturer_nip'     => (string) ($row['lecturer_nip'] ?? ''),
-                    'is_functional'    => false,
-                    'is_definitive'    => $hasDefinitive,
-                    'verifier_id'      => $lectUserId ? (int) $lectUserId : null,
-                    'verifier_name'    => (string) ($row['lecturer_name'] ?? ''),
-                ];
-            }
+            $sql .= " ORDER BY (CASE WHEN au.type = 'prodi' THEN 1 ELSE 2 END) ASC, p.id ASC";
+            $stmt = $this->db->query($sql);
         }
 
-        // Tambahkan opsi peran fungsional institusi (seperti Dosen Pembimbing & Dosen Penguji)
+        $rows = $stmt->fetchAll() ?: [];
+        $positions = [];
+        foreach ($rows as $row) {
+            $positions[] = $this->formatPositionRow($row);
+        }
+
+        // Tambahkan opsi peran fungsional institusi (Dosen Pembimbing sesuai spec)
         $positions[] = [
             'position_id'      => null,
             'name'             => 'Dosen Pembimbing',
@@ -329,25 +286,31 @@ class Position extends Model {
             'verifier_name'    => '',
         ];
 
-        $positions[] = [
-            'position_id'      => null,
-            'name'             => 'Dosen Penguji',
-            'academic_unit_id' => $unitId,
-            'status'           => 'fungsional',
-            'unit_name'        => 'Fungsional Akademik',
-            'unit_code'        => '',
-            'unit_type'        => 'fungsional',
-            'lecturer_id'      => null,
-            'lecturer_user_id' => null,
-            'lecturer_name'    => '',
-            'lecturer_nip'     => '',
-            'is_functional'    => true,
-            'is_definitive'    => false,
-            'verifier_id'      => null,
-            'verifier_name'    => '',
-        ];
-
         return $positions;
+    }
+
+    /**
+     * Helper pemetaan baris kueri posisi ke format seragam
+     */
+    private function formatPositionRow(array $row): array {
+        $hasDefinitive = in_array($row['status'], ['definitif', 'plt'], true) && !empty($row['lecturer_user_id']);
+        return [
+            'position_id'      => (int) $row['position_id'],
+            'name'             => (string) $row['name'],
+            'academic_unit_id' => (int) $row['academic_unit_id'],
+            'status'           => (string) $row['status'],
+            'unit_name'        => (string) ($row['unit_name'] ?? ''),
+            'unit_code'        => (string) ($row['unit_code'] ?? ''),
+            'unit_type'        => (string) ($row['unit_type'] ?? ''),
+            'lecturer_id'      => !empty($row['lecturer_id']) ? (int) $row['lecturer_id'] : null,
+            'lecturer_user_id' => !empty($row['lecturer_user_id']) ? (int) $row['lecturer_user_id'] : null,
+            'lecturer_name'    => (string) ($row['lecturer_name'] ?? ''),
+            'lecturer_nip'     => (string) ($row['lecturer_nip'] ?? ''),
+            'is_functional'    => false,
+            'is_definitive'    => $hasDefinitive,
+            'verifier_id'      => !empty($row['lecturer_user_id']) ? (int) $row['lecturer_user_id'] : null,
+            'verifier_name'    => (string) ($row['lecturer_name'] ?? ''),
+        ];
     }
 }
 

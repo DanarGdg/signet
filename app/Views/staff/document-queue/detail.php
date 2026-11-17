@@ -557,7 +557,10 @@ $isInProgress  = in_array($status, ['in_verification', 'waiting_signature', 'sig
         }
     }
 
-    function updateChecklistCount() {
+    /**
+     * Penyelarasan domain model GLOSSARY.md: Kriteria Kelayakan Berkas Awal
+     */
+    function updateEligibilityCriteriaCount() {
         const c1 = document.getElementById('chk1')?.checked;
         const c2 = document.getElementById('chk2')?.checked;
         const c3 = document.getElementById('chk3')?.checked;
@@ -602,6 +605,11 @@ $isInProgress  = in_array($status, ['in_verification', 'waiting_signature', 'sig
             if (forwardNoteInput) forwardNoteInput.value = evalText;
             if (forwardDecisionNoteInput) forwardDecisionNoteInput.value = evalText;
         }
+    }
+
+    // Alias kompatibilitas pengujian dan pemanggilan yang sudah ada
+    function updateChecklistCount() {
+        updateEligibilityCriteriaCount();
     }
 
     function handleRevisionFileSelected(input) {

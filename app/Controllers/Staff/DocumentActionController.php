@@ -35,7 +35,7 @@ class DocumentActionController extends Controller {
         }
 
         $userId = (int) Session::get('user_id');
-        $note = trim((string) $request->input('forward_note', ''));
+        $note = trim((string) ($request->input('forward_note') ?? $request->input('decision_note') ?? ''));
         $rawSteps = $request->input('steps');
         if (is_string($rawSteps)) {
             $decoded = json_decode($rawSteps, true);
