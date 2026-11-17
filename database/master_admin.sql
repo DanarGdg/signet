@@ -59,6 +59,24 @@ DEALLOCATE PREPARE stmt;
 -- ----------------------------------------------------------------------------
 -- 2. Lookup index for active document types by owning unit and scope.
 -- ----------------------------------------------------------------------------
+SET @has_nidn_index := (
+    SELECT COUNT(*)
+    FROM information_schema.STATISTICS
+    WHERE TABLE_SCHEMA = DATABASE()
+      AND TABLE_NAME = 'lecturers'
+      AND INDEX_NAME = 'uq_lecturers_nidn'
+);
+
+SET @ddl := IF(
+    @has_nidn_index = 0,
+    'ALTER TABLE `lecturers`
+        ADD UNIQUE INDEX `uq_lecturers_nidn` (`nidn`)',
+    'SELECT 1'
+);
+PREPARE stmt FROM @ddl;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
 SET @has_scope_index := (
     SELECT COUNT(*)
     FROM information_schema.STATISTICS
