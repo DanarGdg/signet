@@ -1,0 +1,22 @@
+/* =====================================================================
+   SIGNET MASTER ADMIN — JURUSAN DAN PRODI CSS
+   Sesuai Frame Figma #395:111
+   ===================================================================== */
+
+#tableJurusan td code {
+    word-break: break-all;
+}
+
+#tableJurusan .admin-badge {
+    vertical-align: middle;
+}
+
+.admin-callout {
+    align-items: flex-start;
+}
+
+@media (max-width: 900px) {
+    .admin-callout {
+        flex-direction: column;
+    }
+}

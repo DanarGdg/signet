@@ -1,0 +1,16 @@
+/* =====================================================================
+   SIGNET MASTER ADMIN — PROGRAM STUDI CSS
+   Sesuai Frame Figma #395:880
+   ===================================================================== */
+
+#modalEditProdi .admin-form-grid,
+#modalTambahProdi .admin-form-grid {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+}
+
+@media (max-width: 700px) {
+    #modalEditProdi .admin-form-grid,
+    #modalTambahProdi .admin-form-grid {
+        grid-template-columns: 1fr;
+    }
+}

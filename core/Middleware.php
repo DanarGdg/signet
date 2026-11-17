@@ -17,7 +17,7 @@ class Middleware {
 
         if ($middlewareName === 'guest') {
             if (Session::has('user')) {
-                (new Response())->redirect('/dashboard');
+                (new Response())->redirect(home_url_for_role((string) Session::get('role')));
             }
         }
 

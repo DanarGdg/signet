@@ -15,7 +15,7 @@ use App\Helpers\Validator;
 class AuthController extends Controller {
     public function loginForm(Request $request, Response $response): void {
         if (Session::has('user')) {
-            $this->redirect('/dashboard');
+            $this->redirect(home_url_for_role((string) Session::get('role')));
         }
 
         $this->render('auth.login', [
@@ -58,12 +58,12 @@ class AuthController extends Controller {
         \App\Helpers\AuditLog::log('auth.login', "Pengguna {$user['name']} berhasil masuk.", null, (int)$user['id']);
 
         Flash::set('success', 'Selamat datang kembali, ' . $user['name'] . '!');
-        $this->redirect('/dashboard');
+        $this->redirect(home_url_for_role((string) $user['role']));
     }
 
     public function registerForm(Request $request, Response $response): void {
         if (Session::has('user')) {
-            $this->redirect('/dashboard');
+            $this->redirect(home_url_for_role((string) Session::get('role')));
         }
 
         $unitModel = new AcademicUnit();

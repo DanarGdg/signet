@@ -1,0 +1,24 @@
+/* =====================================================================
+   SIGNET MASTER ADMIN — LOG AUDIT CSS
+   Sesuai Frame Figma #395:438
+   ===================================================================== */
+
+/* Kolom deskripsi dibatasi agar tabel tetap terbaca */
+.admin-table td .admin-code {
+    font-size: 12px;
+    word-break: break-word;
+}
+
+#modalDetailAudit .admin-detail-row {
+    align-items: start;
+}
+
+#modalDetailAudit .admin-detail-value {
+    line-height: 1.55;
+}
+
+@media (max-width: 900px) {
+    #filterAuditForm .admin-filter-select {
+        flex: 1 1 180px;
+    }
+}
