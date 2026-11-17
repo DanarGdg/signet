@@ -35,10 +35,10 @@ class SubmissionController extends Controller {
     public function create(Request $request, Response $response): void {
         $user           = Session::get('user') ?? [];
         $userId         = (int) Session::get('user_id');
-        $academicUnitId = (int) (Session::get('academic_unit_id') ?? ($user['academic_unit_id'] ?? 2));
+        $academicUnitId = (int) (Session::get('academic_unit_id') ?? ($user['academic_unit_id'] ?? 0));
 
-        // Ambil data jenis dokumen aktif untuk prodi mahasiswa
-        $documentTypes     = $this->docTypeModel->getActiveTypes($academicUnitId);
+        // Ambil data jenis dokumen aktif yang benar-benar boleh diajukan Prodi mahasiswa
+        $documentTypes     = $academicUnitId > 0 ? $this->docTypeModel->getActiveTypesForStudent($academicUnitId) : [];
         $selectedTypeParam = $request->input('type');
         $selectedTypeId    = null;
         $selectedType      = null;
@@ -57,15 +57,19 @@ class SubmissionController extends Controller {
             $assignedStaff = null;
         } elseif (!empty($selectedTypeParam) && is_numeric($selectedTypeParam)) {
             $selectedTypeId = (int) $selectedTypeParam;
-            $selectedType   = $this->docTypeModel->getTypeWithRoute($selectedTypeId);
+            $selectedType   = $academicUnitId > 0
+                ? $this->docTypeModel->findActiveTypeForStudent($selectedTypeId, $academicUnitId)
+                : null;
             if ($selectedType) {
                 $routeSteps    = $this->submissionModel->getDefaultRouteStepsForDisplay($selectedTypeId, $selectedType);
                 $assignedStaff = $this->docTypeModel->getStaffByUnit((int)($selectedType['academic_unit_id'] ?? $academicUnitId));
+            } else {
+                $selectedTypeId = null;
             }
         }
 
-        // Daftar dosen untuk dropdown "Lainnya" / langsung_dosen
-        $allSigners = $this->docTypeModel->getAllSigners();
+        // Daftar dosen yang valid untuk unit mahasiswa (bukan seluruh dosen kampus)
+        $allSigners = $academicUnitId > 0 ? $this->docTypeModel->getSignersByUnit($academicUnitId) : [];
 
         $this->render('mahasiswa.submissions.create', [
             'title'          => 'Ajukan Dokumen',
@@ -91,41 +95,77 @@ class SubmissionController extends Controller {
     public function store(Request $request, Response $response): void {
         $user           = Session::get('user') ?? [];
         $userId         = (int) Session::get('user_id');
-        $academicUnitId = (int) (Session::get('academic_unit_id') ?? ($user['academic_unit_id'] ?? 2));
+        $academicUnitId = (int) (Session::get('academic_unit_id') ?? ($user['academic_unit_id'] ?? 0));
 
         // --- 1. Ambil input ---
         $body           = $request->getBody();
-        $rawTypeId      = $body['document_type_id'] ?? '';
+        $rawTypeId      = trim((string) ($body['document_type_id'] ?? ''));
         $isLainnya      = ($rawTypeId === 'lainnya');
-        $title          = trim($body['title'] ?? '');
-        $notes          = trim($body['notes'] ?? '');
+        $title          = trim((string) ($body['title'] ?? ''));
+        $notes          = trim((string) ($body['notes'] ?? ''));
         $targetSignerId = !empty($body['target_signer_id']) ? (int) $body['target_signer_id'] : null;
         $declaration    = !empty($body['declaration']);
 
-        if ($isLainnya) {
-            $directTypes    = array_filter($this->docTypeModel->getActiveTypes($academicUnitId), fn($t) => ($t['category'] ?? '') === 'langsung_dosen');
-            $firstDirect    = !empty($directTypes) ? reset($directTypes) : null;
-            $documentTypeId = $firstDirect ? (int)$firstDirect['id'] : 4;
+        // --- 2. Muat dan otorisasi jenis dokumen SEBELUM berkas/workflow dibuat ---
+        $errors         = [];
+        $docType        = null;
+        $documentTypeId = 0;
+
+        if ($academicUnitId <= 0) {
+            $errors['document_type_id'] = 'Program studi akun Anda belum terhubung. Hubungi administrator.';
+        } elseif ($isLainnya) {
+            // "Lainnya" hanya boleh memakai tipe langsung-Dosen yang terlihat oleh Prodi ini.
+            foreach ($this->docTypeModel->getActiveTypesForStudent($academicUnitId) as $candidate) {
+                if (($candidate['review_scope'] ?? 'prodi') === 'dosen') {
+                    $docType = $candidate;
+                    break;
+                }
+            }
+            if ($docType === null) {
+                $errors['document_type_id'] = 'Belum ada jenis dokumen langsung ke dosen untuk program studi Anda.';
+            } else {
+                $documentTypeId = (int) $docType['id'];
+            }
+        } elseif ($rawTypeId === '' || !ctype_digit($rawTypeId)) {
+            $errors['document_type_id'] = 'Jenis dokumen wajib dipilih.';
         } else {
             $documentTypeId = (int) $rawTypeId;
+            $docType = $this->docTypeModel->findActiveTypeForStudent($documentTypeId, $academicUnitId);
+            if ($docType === null) {
+                $errors['document_type_id'] = 'Jenis dokumen tidak tersedia untuk program studi Anda.';
+            }
         }
 
-        // --- 2. Validasi input ---
-        $errors = [];
+        $reviewScope = $docType !== null ? (string) ($docType['review_scope'] ?? 'prodi') : null;
+        $isDirectToDosen = $reviewScope === 'dosen';
 
-        if (!$documentTypeId && !$isLainnya) {
-            $errors['document_type_id'] = 'Jenis dokumen wajib dipilih.';
+        if ($docType !== null && $isDirectToDosen) {
+            if (!$targetSignerId) {
+                $errors['target_signer_id'] = 'Dosen tujuan wajib dipilih.';
+            } else {
+                $allowedSignerIds = array_map(
+                    static fn (array $signer): int => (int) ($signer['id'] ?? 0),
+                    $this->docTypeModel->getSignersByUnit($academicUnitId)
+                );
+                if (!in_array($targetSignerId, $allowedSignerIds, true)) {
+                    $errors['target_signer_id'] = 'Dosen tujuan tidak valid untuk program studi Anda.';
+                }
+            }
         }
-        if (($isLainnya || (isset($docType['category']) && $docType['category'] === 'langsung_dosen')) && !$targetSignerId) {
-            $errors['target_signer_id'] = 'Dosen tujuan wajib dipilih.';
-        }
-        if (empty($title)) {
+
+        if ($title === '') {
             $errors['title'] = 'Perihal pengajuan wajib diisi.';
-        } elseif (strlen($title) > 255) {
+        } elseif (mb_strlen($title) > 255) {
             $errors['title'] = 'Perihal maksimal 255 karakter.';
         }
         if (!$declaration) {
             $errors['declaration'] = 'Anda harus menyatakan kebenaran isi dokumen.';
+        }
+
+        // Kembalikan sebelum menyentuh berkas bila jenis dokumen/dosen tidak sah.
+        if (!empty($errors)) {
+            $this->returnWithSubmissionErrors($errors, $body, $rawTypeId);
+            return;
         }
 
         // --- 3. Validasi file upload ---
@@ -135,18 +175,15 @@ class SubmissionController extends Controller {
         }
         if (!$uploadResult['success']) {
             $errors['document'] = $uploadResult['error'];
-        }
-
-        // --- 4. Jika ada error, kembali ke form ---
-        if (!empty($errors)) {
-            Session::set('form_errors', $errors);
-            Session::set('old_input', array_merge($body, ['document_type_id' => $rawTypeId]));
-            $this->redirect('/submissions/create' . ($rawTypeId ? "?type={$rawTypeId}" : ''));
+            $this->returnWithSubmissionErrors($errors, $body, $rawTypeId);
             return;
         }
 
-        // --- 5. Tentukan routing logic & approval steps berdasarkan kategori ---
-        if ($isLainnya) {
+        // --- 4. Tentukan routing berdasarkan review_scope yang tersimpan ---
+        $legacyCategory = (string) ($docType['category'] ?? 'pejabat');
+
+        if ($isDirectToDosen) {
+            // Dosen Langsung: tidak ada langkah Staff TU dan tidak ada notifikasi Staff TU.
             $routeType  = 'langsung_dosen';
             $status     = 'waiting_signature';
             $routeSteps = [
@@ -158,31 +195,18 @@ class SubmissionController extends Controller {
                     'action_type'      => 'sign',
                 ]
             ];
+        } elseif ($legacyCategory === 'tanda_tangan_mandiri') {
+            $routeType  = 'tanda_tangan_mandiri';
+            $status     = 'draft';
+            $routeSteps = [];
         } else {
-            $docType   = $this->docTypeModel->getTypeWithRoute($documentTypeId);
-            $routeType = $docType['category'] ?? 'pejabat';
-
-            if ($routeType === 'langsung_dosen') {
-                $status     = 'waiting_signature';
-                $routeSteps = [
-                    [
-                        'step_order'       => 1,
-                        'approver_user_id' => $targetSignerId,
-                        'role_type'        => 'penandatangan',
-                        'role_label'       => 'Dosen Tujuan',
-                        'action_type'      => 'sign',
-                    ]
-                ];
-            } elseif ($routeType === 'tanda_tangan_mandiri') {
-                $status     = 'draft';
-                $routeSteps = [];
-            } else {
-                $status     = 'checking_staff';
-                $routeSteps = $this->submissionModel->getDefaultApprovalRoutes($documentTypeId);
-            }
+            // pemeriksaan awal Prodi atau Jurusan tetap dimulai dari antrean Staff TU
+            $routeType  = 'pejabat';
+            $status     = 'checking_staff';
+            $routeSteps = $this->submissionModel->getDefaultApprovalRoutes($documentTypeId);
         }
 
-        // --- 6. Simpan via DocumentWorkflow State Machine Terpusat ---
+        // --- 5. Simpan via DocumentWorkflow State Machine Terpusat ---
         $documentData = [
             'title'                      => $title,
             'subject'                    => $title,
@@ -213,8 +237,29 @@ class SubmissionController extends Controller {
             return;
         }
 
-        // --- 7. Redirect ke halaman daftar dokumen dengan flash success ---
+        // --- 6. Redirect ke halaman daftar dokumen dengan flash success ---
         Flash::set('submission_success', (string) $documentId);
         $this->redirect('/my-documents/in-progress');
+    }
+
+    /**
+     * Simpan error validasi dan kembalikan mahasiswa ke formulir.
+     * Hanya tipe yang dikenal ('lainnya' atau ID numerik) yang dipakai pada URL.
+     *
+     * @param array<string, string> $errors
+     * @param array<string, mixed>  $body
+     */
+    private function returnWithSubmissionErrors(array $errors, array $body, string $rawTypeId): void {
+        Session::set('form_errors', $errors);
+        Session::set('old_input', array_merge($body, ['document_type_id' => $rawTypeId]));
+
+        $query = '';
+        if ($rawTypeId === 'lainnya') {
+            $query = '?type=lainnya';
+        } elseif ($rawTypeId !== '' && ctype_digit($rawTypeId)) {
+            $query = '?type=' . $rawTypeId;
+        }
+
+        $this->redirect('/submissions/create' . $query);
     }
 }

@@ -23,6 +23,28 @@ declare(strict_types=1);
 
 define('BASE_PATH', dirname(__DIR__));
 
+spl_autoload_register(function (string $class): void {
+    $prefixes = [
+        'App\\' => BASE_PATH . '/app/',
+        'Core\\' => BASE_PATH . '/core/',
+        'Tests\\' => BASE_PATH . '/tests/',
+    ];
+
+    foreach ($prefixes as $prefix => $baseDir) {
+        $len = strlen($prefix);
+        if (strncmp($prefix, $class, $len) !== 0) {
+            continue;
+        }
+
+        $relativeClass = substr($class, $len);
+        $file = $baseDir . str_replace('\\', '/', $relativeClass) . '.php';
+        if (file_exists($file)) {
+            require_once $file;
+            return;
+        }
+    }
+});
+
 $host = getenv('SIGNET_TEST_DB_HOST') ?: '127.0.0.1';
 $port = getenv('SIGNET_TEST_DB_PORT') ?: '3306';
 $user = getenv('SIGNET_TEST_DB_USER') ?: 'root';
@@ -89,6 +111,11 @@ function scalar(PDO $pdo, string $sql, array $params = []): mixed
     $stmt = $pdo->prepare($sql);
     $stmt->execute($params);
     return $stmt->fetchColumn();
+}
+
+function codes(array $rows): array
+{
+    return array_map(static fn (array $row): string => (string) ($row['code'] ?? ''), $rows);
 }
 
 function runSqlFile(PDO $pdo, string $path, string $label): void
@@ -314,6 +341,163 @@ try {
         (int) $scope("SELECT COUNT(*) FROM students WHERE nim IN ('4332501501','4332501502')") === 2,
         'fixture student rows exist exactly once after two rounds'
     );
+
+    // ---------------------------------------------------------------------
+    // Model-level scope, forged-submission, and ownership behavior.
+    // Database is a singleton; inject the disposable PDO connection so the
+    // production models exercise the temporary database, never db_signet.
+    // ---------------------------------------------------------------------
+    $dbReflection = new ReflectionClass(\Core\Database::class);
+    $dbInstance = $dbReflection->newInstanceWithoutConstructor();
+    $connectionProperty = $dbReflection->getProperty('connection');
+    $connectionProperty->setAccessible(true);
+    $connectionProperty->setValue($dbInstance, $pdo);
+    $instanceProperty = $dbReflection->getProperty('instance');
+    $instanceProperty->setAccessible(true);
+    $instanceProperty->setValue(null, $dbInstance);
+
+    $typeModel = new \App\Models\DocumentType();
+
+    check(
+        method_exists($typeModel, 'getActiveTypesForStudent'),
+        'DocumentType exposes getActiveTypesForStudent()'
+    );
+    check(
+        method_exists($typeModel, 'findActiveTypeForStudent'),
+        'DocumentType exposes findActiveTypeForStudent()'
+    );
+
+    if (method_exists($typeModel, 'getActiveTypesForStudent')) {
+        $tk01Codes = codes($typeModel->getActiveTypesForStudent(5011));
+        check(in_array('FIX-PRODI-TK01', $tk01Codes, true), 'TK01 student sees the Prodi-scoped TK01 type');
+        check(in_array('FIX-JURUSAN-JTK', $tk01Codes, true), 'TK01 student sees the parent Jurusan-scoped type');
+        check(in_array('FIX-DOSEN-TK01', $tk01Codes, true), 'TK01 student sees the direct-Dosen TK01 type');
+        check(!in_array('SK-AKTIF', $tk01Codes, true), 'TK01 student does not see a type owned by the JTIK Jurusan');
+        check(!in_array('ACC-TA', $tk01Codes, true), 'TK01 student does not see a type owned by another Jurusan');
+
+        $tk02Codes = codes($typeModel->getActiveTypesForStudent(5012));
+        check(!in_array('FIX-PRODI-TK01', $tk02Codes, true), 'TK02 student does not see the exact-Prodi TK01 type');
+        check(!in_array('FIX-DOSEN-TK01', $tk02Codes, true), 'TK02 student does not see the TK01-owned direct-Dosen type');
+        check(in_array('FIX-JURUSAN-JTK', $tk02Codes, true), 'TK02 student sees the shared parent Jurusan-scoped type');
+    }
+
+    if (method_exists($typeModel, 'findActiveTypeForStudent')) {
+        $found = $typeModel->findActiveTypeForStudent(9501, 5011);
+        check(($found['code'] ?? null) === 'FIX-PRODI-TK01', 'exact-Prodi type is accepted for its own Prodi');
+        check($typeModel->findActiveTypeForStudent(9501, 5012) === null, 'forged POST with a foreign-Prodi type is rejected');
+        check($typeModel->findActiveTypeForStudent(9502, 5012) !== null, 'parent Jurusan type is accepted for a child Prodi');
+        check($typeModel->findActiveTypeForStudent(4, 5011) === null, 'forged POST with a type from another Jurusan is rejected');
+
+        $pdo->exec("UPDATE document_types SET is_active = 0 WHERE id = 9501");
+        try {
+            check($typeModel->findActiveTypeForStudent(9501, 5011) === null, 'inactive type is rejected for submission');
+            check(!in_array('FIX-PRODI-TK01', codes($typeModel->getActiveTypesForStudent(5011)), true), 'inactive type is hidden from the student catalogue');
+        } finally {
+            $pdo->exec("UPDATE document_types SET is_active = 1 WHERE id = 9501");
+        }
+    }
+
+    $signerIds = array_map(
+        static fn (array $row): int => (int) ($row['id'] ?? 0),
+        $typeModel->getSignersByUnit(5011)
+    );
+    check(in_array(970, $signerIds, true), 'direct-Dosen candidates include the active Dosen in the student Prodi');
+    check(!in_array(3, $signerIds, true), 'direct-Dosen candidates exclude a lecturer from an unrelated Jurusan');
+    check(!in_array(4, $signerIds, true), 'direct-Dosen candidates do not rely on the hard-coded JTIK unit');
+
+    $createdTypeIds = [];
+    try {
+        $dosenTypeId = $typeModel->createType([
+            'name' => 'Fixture Scope Dosen',
+            'code' => 'FIX-SCOPE-DOSEN',
+            'review_scope' => 'dosen',
+            'academic_unit_id' => 5011,
+            'description' => 'Scope persistence fixture.',
+        ]);
+        $createdTypeIds[] = $dosenTypeId;
+        $dosenType = $pdo->query("SELECT category, review_scope FROM document_types WHERE id = {$dosenTypeId}")->fetch();
+        check($dosenType !== false && $dosenType['category'] === 'langsung_dosen', 'review_scope=dosen maps to category langsung_dosen');
+        check($dosenType !== false && $dosenType['review_scope'] === 'dosen', 'review_scope=dosen is persisted');
+        check((int) $scope("SELECT COUNT(*) FROM approval_routes WHERE document_type_id = :id", ['id' => $dosenTypeId]) === 0, 'review_scope=dosen creates no Staff TU approval route');
+    } catch (Throwable $e) {
+        check(false, 'review_scope=dosen is persisted with direct-Dosen routing', $e->getMessage());
+    }
+
+    $invalidScopeRejected = false;
+    try {
+        $invalidId = $typeModel->createType([
+            'name' => 'Fixture Invalid Scope',
+            'code' => 'FIX-SCOPE-INVALID',
+            'review_scope' => 'unit_lain',
+            'academic_unit_id' => 5011,
+            'description' => 'Must be rejected.',
+        ]);
+        $createdTypeIds[] = $invalidId;
+    } catch (InvalidArgumentException $e) {
+        $invalidScopeRejected = true;
+    } catch (Throwable $e) {
+        // A database enum error is not the explicit server validation we require.
+    }
+    check($invalidScopeRejected, 'unknown review_scope is rejected by explicit validation');
+
+    $inconsistentScopeRejected = false;
+    $inconsistentId = null;
+    try {
+        $inconsistentId = $typeModel->createType([
+            'name' => 'Fixture Inconsistent Scope',
+            'code' => 'FIX-SCOPE-INCONSISTENT',
+            'review_scope' => 'prodi',
+            'academic_unit_id' => 501,
+            'description' => 'Jurusan owner with Prodi scope must be rejected.',
+        ]);
+        $createdTypeIds[] = $inconsistentId;
+    } catch (InvalidArgumentException $e) {
+        $inconsistentScopeRejected = true;
+    }
+    check($inconsistentScopeRejected, 'review_scope must agree with the owning unit type');
+
+    $ownedCodes = codes($typeModel->getStaffDocumentTypes(null, null, null, [501]));
+    check($ownedCodes === ['FIX-JURUSAN-JTK'], 'Staff type list is limited to the managed Jurusan unit', implode(',', $ownedCodes));
+    check($typeModel->getTypeWithRoute(9501, [501]) === null, 'Staff cannot edit a type owned by a child Prodi outside the managed set');
+    check($typeModel->getTypeWithRoute(9502, [501]) !== null, 'Staff can edit a type owned by the managed Jurusan');
+
+    $toggleRefused = $typeModel->toggleStatus(9502, [5011]) === false;
+    check($toggleRefused, 'Staff cannot toggle a type outside the managed units');
+    check((int) $scope("SELECT is_active FROM document_types WHERE id = 9502") === 1, 'refused toggle leaves the type unchanged');
+
+    $pdo->exec("
+        INSERT INTO document_types
+            (name, code, category, review_scope, academic_unit_id, requires_letter_number, description, is_active)
+        VALUES
+            ('Fixture Ownership Test', 'FIX-OWNERSHIP-TEST', 'pejabat', 'prodi', 5011, 0, 'Ownership fixture.', 1)
+    ");
+    $ownershipId = (int) $pdo->lastInsertId();
+    try {
+        $typeModel->updateType($ownershipId, [
+            'name' => 'Hijacked By Foreign Staff',
+            'review_scope' => 'prodi',
+            'academic_unit_id' => 5011,
+            'description' => 'Must not change.',
+        ], [501]);
+        check(
+            (string) $scope("SELECT name FROM document_types WHERE id = :id", ['id' => $ownershipId]) !== 'Hijacked By Foreign Staff',
+            'Staff cannot update a type outside the managed units'
+        );
+
+        $typeModel->deleteType($ownershipId, [501]);
+        check(
+            (int) $scope("SELECT COUNT(*) FROM document_types WHERE id = :id", ['id' => $ownershipId]) === 1,
+            'Staff cannot delete a type outside the managed units'
+        );
+    } finally {
+        $pdo->exec("DELETE FROM approval_routes WHERE document_type_id = {$ownershipId}");
+        $pdo->exec("DELETE FROM document_types WHERE id = {$ownershipId}");
+    }
+
+    foreach (array_unique(array_filter($createdTypeIds)) as $createdId) {
+        $pdo->exec("DELETE FROM approval_routes WHERE document_type_id = {$createdId}");
+        $pdo->exec("DELETE FROM document_types WHERE id = {$createdId}");
+    }
 
     echo "--------------------------------------------------------------------------------\n";
     if ($failures === 0) {
