@@ -12,6 +12,7 @@ use App\Models\DocumentVersion;
 use App\Models\AcademicUnit;
 use App\Models\User;
 use App\Models\StaffSubmission;
+use App\Models\Position;
 use App\Helpers\Session;
 
 class DocumentQueueController extends Controller {
@@ -21,6 +22,7 @@ class DocumentQueueController extends Controller {
     private AcademicUnit $academicUnitModel;
     private User $userModel;
     private StaffSubmission $staffSubmissionModel;
+    private Position $positionModel;
 
     public function __construct() {
         $this->documentModel = new Document();
@@ -29,6 +31,7 @@ class DocumentQueueController extends Controller {
         $this->academicUnitModel = new AcademicUnit();
         $this->userModel = new User();
         $this->staffSubmissionModel = new StaffSubmission();
+        $this->positionModel = new Position();
     }
 
     /**
@@ -211,6 +214,10 @@ class DocumentQueueController extends Controller {
         // Ambil daftar verifikator / dosen yang tersedia untuk modal ubah alur
         $lecturersList = $this->documentModel->getAvailableLecturers();
 
+        // Ambil master posisi struktural & fungsional untuk modal ubah alur
+        $docUnitId = (int) ($doc['applicant_academic_unit_id'] ?? ($submitter['academic_unit_id'] ?? $unitId));
+        $positionsList = $this->positionModel->getPositionsForDocumentUnit($docUnitId);
+
         // Tentukan tab asal untuk tombol kembali
         $docStatus = (string) ($doc['status'] ?? 'checking_staff');
         $backTab = match (true) {
@@ -251,6 +258,7 @@ class DocumentQueueController extends Controller {
             'defaultSteps'  => $defaultSteps,
             'signatures'    => $signatures,
             'lecturersList' => $lecturersList,
+            'positionsList' => $positionsList,
             'backTab'       => $backTab,
             'pdfUrl'        => $pdfUrl,
             'versions'      => $versions,

@@ -120,3 +120,64 @@ if (!function_exists('home_url_for_role')) {
     }
 }
 
+if (!function_exists('format_file_size')) {
+    /**
+     * Konversi ukuran berkas dalam bytes menjadi representasi ramah pengguna (KB atau MB).
+     * Sesuai spesifikasi:
+     * - < 1 MB: diformat dalam integer KB.
+     * - >= 1 MB: diformat dalam MB dengan 1 desimal.
+     */
+    function format_file_size(?int $bytes): string {
+        $bytes = (int) ($bytes ?? 0);
+        if ($bytes <= 0) {
+            return '0 KB';
+        }
+
+        if ($bytes < 1048576) {
+            $kb = (int) round($bytes / 1024);
+            return max(1, $kb) . ' KB';
+        }
+
+        $mb = $bytes / 1048576;
+        return number_format($mb, 1, '.', '') . ' MB';
+    }
+}
+
+if (!function_exists('resolve_document_file_size')) {
+    /**
+     * Resolusi ukuran berkas bertingkat:
+     * 1. Membaca kolom file_size dari versi berkas aktif (document_versions)
+     * 2. Membaca kolom file_size dari entitas dokumen
+     * 3. Fallback membaca filesize() berkas fisik di server storage
+     */
+    function resolve_document_file_size(array $doc, ?array $activeVersion = null): int {
+        if (!empty($activeVersion['file_size']) && (int) $activeVersion['file_size'] > 0) {
+            return (int) $activeVersion['file_size'];
+        }
+
+        if (!empty($doc['file_size']) && (int) $doc['file_size'] > 0) {
+            return (int) $doc['file_size'];
+        }
+
+        $path = $activeVersion['file_path'] ?? ($doc['file_path'] ?? '');
+        if (!empty($path)) {
+            $relPath = ltrim($path, '/\\');
+            $candidates = [
+                BASE_PATH . '/' . $relPath,
+                BASE_PATH . '/public/' . $relPath,
+                $path,
+            ];
+            foreach ($candidates as $candidate) {
+                if (file_exists($candidate) && is_file($candidate)) {
+                    $size = @filesize($candidate);
+                    if ($size !== false && $size > 0) {
+                        return (int) $size;
+                    }
+                }
+            }
+        }
+
+        return 0;
+    }
+}
+

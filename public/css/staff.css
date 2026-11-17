@@ -1926,6 +1926,19 @@ body.modal-open #docIframeContainer {
     background: #E2E8F0;
 }
 
+.btn-version-pill:disabled,
+.btn-version-pill.disabled {
+    cursor: not-allowed !important;
+    opacity: 0.5;
+    background: #F1F5F9;
+    color: #94A3B8;
+}
+
+.btn-version-pill:disabled:hover,
+.btn-version-pill.disabled:hover {
+    background: #F1F5F9;
+}
+
 .pill-tag-empty {
     font-size: 11px;
     color: #94A3B8;

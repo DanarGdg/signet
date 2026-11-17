@@ -57,6 +57,8 @@ $testSuites = [
     'Unit: Log Aktivitas & Riwayat Staff TU (StaffActivityLog)' => new \Tests\Unit\StaffActivityLogTest(),
     'Unit: Tanda Tangan Mandiri Mahasiswa & De-mock (MahasiswaSelfSign)' => new \Tests\Unit\MahasiswaSelfSignTest(),
     'Unit: Kinerja Modal Antrean Staff TU & Isolasi Iframe (StaffQueueVerificationModal)' => new \Tests\Unit\StaffQueueVerificationModalTest(),
+    'Unit: Ukuran Berkas Dinamis & Disable Tab v2 (StaffQueueDynamicFileSizeAndV2)' => new \Tests\Unit\StaffQueueDynamicFileSizeAndV2Test(),
+    'Unit: Posisi Berbasis Database pada Modal Ubah Alur (ChangeRouteDatabasePositions)' => new \Tests\Unit\ChangeRouteDatabasePositionsTest(),
 ];
 
 foreach ($testSuites as $suiteTitle => $suiteInstance) {
