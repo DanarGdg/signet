@@ -491,18 +491,16 @@ $isInProgress  = in_array($status, ['in_verification', 'waiting_signature', 'sig
                     <polyline points="9 18 15 12 9 6"></polyline>
                 </svg>
             </button>
-        </div>
     </div>
-
-    <!-- Include Modals Sesuai Alur Figma -->
-    <?php 
-        include __DIR__ . '/modals/forward-modal.php';
-        include __DIR__ . '/modals/reject-modal.php';
-        include __DIR__ . '/modals/change-route-modal.php';
-    ?>
 <?php endif; ?>
 
-<?php include __DIR__ . '/modals/upload-revision-modal.php'; ?>
+<!-- Include Modals Sesuai Alur Figma -->
+<?php 
+    include __DIR__ . '/modals/forward-modal.php';
+    include __DIR__ . '/modals/reject-modal.php';
+    include __DIR__ . '/modals/change-route-modal.php';
+    include __DIR__ . '/modals/upload-revision-modal.php'; 
+?>
 
 <!-- Detail Page Script -->
 <script>
@@ -675,7 +673,6 @@ $isInProgress  = in_array($status, ['in_verification', 'waiting_signature', 'sig
                     justify-content: space-between; 
                     gap: 12px;
                     box-shadow: 0px 1px 2px rgba(0, 0, 0, 0.03);
-                    transition: all 0.2s ease;
                 `;
 
                 // Options untuk Posisi

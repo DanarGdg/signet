@@ -871,8 +871,7 @@
     left: 0;
     width: 100vw;
     height: 100vh;
-    background: rgba(11, 31, 58, 0.45);
-    backdrop-filter: blur(3px);
+    background: rgba(15, 23, 42, 0.65);
     z-index: 2000;
     display: none;
     align-items: center;
@@ -880,11 +879,19 @@
     padding: 20px;
     box-sizing: border-box;
     overflow: hidden;
-    animation: fadeInModal 0.2s ease-out;
+    animation: fadeInModal 0.15s ease-out;
 }
 
 .staff-modal-backdrop.active {
     display: flex !important;
+}
+
+/* Isolasi Event Pointer Iframe saat Modal Aktif (Mencegah GPU Bottleneck & Compositor Repaint Lag) */
+body.modal-open .doc-iframe-container-full,
+body.modal-open .doc-preview-iframe-full,
+body.modal-open #docPreviewIframe,
+body.modal-open #docIframeContainer {
+    pointer-events: none !important;
 }
 
 @keyframes fadeInModal {
@@ -908,7 +915,7 @@
     flex-direction: column;
     overflow: hidden;
     margin: auto;
-    animation: zoomInModal 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+    animation: fadeInModal 0.15s ease-out;
 }
 
 .staff-modal-dialog.modal-lg {
@@ -925,12 +932,10 @@
 
 @keyframes zoomInModal {
     from {
-        transform: scale(0.95);
         opacity: 0;
     }
 
     to {
-        transform: scale(1);
         opacity: 1;
     }
 }

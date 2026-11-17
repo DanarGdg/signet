@@ -68,6 +68,11 @@ _Avoid_: Self sign, tanda tangan sendiri
 Layanan publik untuk menguji keaslian fisik maupun digital dokumen melalui pemindaian kode QR atau input kode pelacakan.
 _Avoid_: Validasi berkas, cek keabsahan surat
 
+**Kriteria Kelayakan Berkas Awal**:
+Daftar periksa administratif wajib yang dievaluasi oleh Staff TU (mencakup kesesuaian format template baku institusi, validitas data pemohon, dan kelengkapan penanda tanda tangan/QR) sebelum dokumen dapat diteruskan ke tahapan persetujuan pejabat verifikator.
+_Avoid_: Checklist verifikasi, verifikasi berkas
+
+
 **Revisi Dokumen**:
 Kondisi pengembalian berkas kepada pembuat dokumen untuk perbaikan isi atau lampiran dengan kewajiban unggah ulang versi baru.
 _Avoid_: Perbaikan berkas, reupload, re-submit

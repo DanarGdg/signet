@@ -56,6 +56,7 @@ $testSuites = [
     'Unit: Dashboard Staff TU & Antrean Terlama (StaffDashboard)' => new \Tests\Unit\StaffDashboardTest(),
     'Unit: Log Aktivitas & Riwayat Staff TU (StaffActivityLog)' => new \Tests\Unit\StaffActivityLogTest(),
     'Unit: Tanda Tangan Mandiri Mahasiswa & De-mock (MahasiswaSelfSign)' => new \Tests\Unit\MahasiswaSelfSignTest(),
+    'Unit: Kinerja Modal Antrean Staff TU & Isolasi Iframe (StaffQueueVerificationModal)' => new \Tests\Unit\StaffQueueVerificationModalTest(),
 ];
 
 foreach ($testSuites as $suiteTitle => $suiteInstance) {

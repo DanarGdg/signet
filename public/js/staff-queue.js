@@ -470,7 +470,15 @@
             }
             // Close modal when clicking backdrop
             if (e.target.classList.contains('staff-modal-backdrop')) {
-                e.target.style.display = 'none';
+                if (typeof closeModal === 'function') {
+                    closeModal(e.target.id);
+                } else if (window.SignetModal && typeof window.SignetModal.close === 'function') {
+                    window.SignetModal.close(e.target);
+                } else {
+                    e.target.style.display = 'none';
+                    e.target.classList.remove('active');
+                    document.body.classList.remove('modal-open');
+                }
             }
             // Close drawer when clicking backdrop
             if (e.target.classList.contains('staff-drawer-backdrop')) {
