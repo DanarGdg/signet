@@ -726,7 +726,7 @@ class Document extends Model {
     /**
      * Mengambil antrean dokumen untuk Staff TU berdasarkan unit akademik & tab status (v2).
      */
-    public function getStaffQueue(int $academicUnitId, string $unitType = 'prodi', string $tab = 'needs_review', ?string $search = null, ?int $typeId = null): array {
+    public function getStaffQueue(int $academicUnitId, string $unitType = 'prodi', string $tab = 'needs_review', ?string $search = null, ?int $typeId = null, ?int $excludeCreatedBy = null): array {
         $sql = "
             SELECT 
                 d.id,
@@ -759,6 +759,11 @@ class Document extends Model {
             WHERE 1=1
         ";
         $params = [];
+
+        if ($excludeCreatedBy !== null) {
+            $sql .= " AND (d.created_by IS NULL OR d.created_by != :exclude_created_by)";
+            $params['exclude_created_by'] = $excludeCreatedBy;
+        }
 
         if ($unitType === 'prodi') {
             $sql .= " AND (d.applicant_academic_unit_id = :unit_id OR (d.applicant_academic_unit_id IS NULL AND s.academic_unit_id = :unit_id_s))";
@@ -886,7 +891,7 @@ class Document extends Model {
     /**
      * Menghitung counter antrean dokumen Staff TU untuk 4 tab dan stat cards (v2).
      */
-    public function getStaffQueueCounts(int $academicUnitId, string $unitType = 'prodi'): array {
+    public function getStaffQueueCounts(int $academicUnitId, string $unitType = 'prodi', ?int $excludeCreatedBy = null): array {
         $sql = "
             SELECT d.status, COUNT(*) AS total
             FROM {$this->table} d
@@ -894,6 +899,11 @@ class Document extends Model {
             WHERE 1=1
         ";
         $params = [];
+
+        if ($excludeCreatedBy !== null) {
+            $sql .= " AND (d.created_by IS NULL OR d.created_by != :exclude_created_by)";
+            $params['exclude_created_by'] = $excludeCreatedBy;
+        }
 
         if ($unitType === 'prodi') {
             $sql .= " AND (d.applicant_academic_unit_id = :unit_id OR (d.applicant_academic_unit_id IS NULL AND s.academic_unit_id = :unit_id_s))";
@@ -951,6 +961,12 @@ class Document extends Model {
             WHERE d.status = 'signed' AND DATE(d.updated_at) = CURRENT_DATE
         ";
         $paramsToday = [];
+
+        if ($excludeCreatedBy !== null) {
+            $sqlToday .= " AND (d.created_by IS NULL OR d.created_by != :exclude_created_by)";
+            $paramsToday['exclude_created_by'] = $excludeCreatedBy;
+        }
+
         if ($unitType === 'prodi') {
             $sqlToday .= " AND (d.applicant_academic_unit_id = :unit_id OR (d.applicant_academic_unit_id IS NULL AND s.academic_unit_id = :unit_id_s))";
             $paramsToday['unit_id'] = $academicUnitId;

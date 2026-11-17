@@ -204,6 +204,7 @@ $isInProgress  = in_array($status, ['in_verification', 'waiting_signature', 'sig
         <!-- KOLOM KIRI: Checklist & Info Pengajuan     -->
         <!-- ========================================== -->
         <div class="meta-col-left">
+            <?php if ($isNeedsReview): ?>
             <!-- Card 1: Checklist Verifikasi (Figma #230:1063 - #230:1097) -->
             <div class="detail-sidebar-card">
                 <div class="card-header-flex">
@@ -261,6 +262,7 @@ $isInProgress  = in_array($status, ['in_verification', 'waiting_signature', 'sig
                         placeholder="Contoh: format tanggal sudah dirapikan."></textarea>
                 </div>
             </div>
+            <?php endif; ?>
 
             <!-- Card 2: Informasi Pengajuan Dinamis (Figma #230:1098 - #230:1134) -->
             <div class="detail-sidebar-card">

@@ -112,9 +112,9 @@ class DocumentQueueController extends Controller {
         $search = trim((string) $request->input('search', ''));
         $typeId = $request->input('type') ? (int) $request->input('type') : null;
 
-        // Ambil data antrean dan counts
-        $documents = $this->documentModel->getStaffQueue($unitId, $unitType, $tab, $search, $typeId);
-        $counts = $this->documentModel->getStaffQueueCounts($unitId, $unitType);
+        // Ambil data antrean dan counts (kecualikan dokumen yang diajukan sendiri oleh staf)
+        $documents = $this->documentModel->getStaffQueue($unitId, $unitType, $tab, $search, $typeId, (int) $user['id']);
+        $counts = $this->documentModel->getStaffQueueCounts($unitId, $unitType, (int) $user['id']);
         $documentTypes = $this->documentTypeModel->getActiveTypes();
 
         $this->render('staff.document-queue.index', [
@@ -141,8 +141,8 @@ class DocumentQueueController extends Controller {
         $search = trim((string) $request->input('search', ''));
         $typeId = $request->input('type') ? (int) $request->input('type') : null;
 
-        $documents = $this->documentModel->getStaffQueue($unitId, $unitType, $tab, $search, $typeId);
-        $counts = $this->documentModel->getStaffQueueCounts($unitId, $unitType);
+        $documents = $this->documentModel->getStaffQueue($unitId, $unitType, $tab, $search, $typeId, (int) $user['id']);
+        $counts = $this->documentModel->getStaffQueueCounts($unitId, $unitType, (int) $user['id']);
 
         $response->json([
             'success' => true,

@@ -78,8 +78,12 @@ Kondisi pengembalian berkas kepada pembuat dokumen untuk perbaikan isi atau lamp
 _Avoid_: Perbaikan berkas, reupload, re-submit
 
 **Penolakan Dokumen**:
-Keputusan akhir pemeriksa atau penandatangan untuk menghentikan pengajuan secara permanen tanpa hak unggah perbaikan.
+Keputusan pemeriksa atau pejabat penandatangan untuk menghentikan siklus pengajuan aktif disertai alasan penolakan, yang mengembalikan berkas kepada Pembuat Dokumen untuk diperbaiki dan diajukan ulang melalui antrean perlu revisi.
 _Avoid_: Reject mutlak, pembatalan sistem
+
+**Penarikan Dokumen**:
+Tindakan pembatalan inisiatif pengajuan secara sepihak oleh Pembuat Dokumen sebelum seluruh tahapan persetujuan selesai, yang menghentikan alur proses berikutnya dan memindahkan berkas ke riwayat pengajuan ditarik.
+_Avoid_: Cancel pengajuan, drop dokumen, void pengajuan
 
 **Versi Berkas**:
 Rekaman berkas fisik digital dari draf dokumen yang disimpan secara berurutan dan append-only pada setiap tahapan perbaikan.

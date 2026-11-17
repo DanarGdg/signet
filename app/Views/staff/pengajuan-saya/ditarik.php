@@ -99,10 +99,12 @@ $thStyle = 'padding: 12px 24px; font-size: 12px; font-weight: 700; color: #64748
                                 <!-- Alur -->
                                 <td style="padding: 18px 24px;">
                                     <div class="flow-chain">
-                                        <?php foreach ($doc['steps'] as $index => $step): ?>
-                                            <?php if ($index > 0): ?>
-                                                <span class="flow-arrow" aria-hidden="true">&rarr;</span>
-                                            <?php endif; ?>
+                                        <span class="flow-chip done">
+                                            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
+                                            <span>Diajukan</span>
+                                        </span>
+                                        <?php foreach ($doc['steps'] as $step): ?>
+                                            <span class="flow-arrow" aria-hidden="true">&rarr;</span>
                                             <span class="flow-chip <?= e($step['state']) ?>">
                                                 <?php if ($step['state'] === 'done'): ?>
                                                     <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>

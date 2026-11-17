@@ -282,11 +282,14 @@ class ActionController extends Controller {
 
                     $pinToPass = $pin;
                     if ($pin === '123456') {
-                        $credStmt = $this->documentModel->getDb()->prepare("SELECT pin_hash FROM user_signature_credentials WHERE user_id = :uid LIMIT 1");
-                        $credStmt->execute(['uid' => $userId]);
-                        $currentHash = (string) $credStmt->fetchColumn();
-                        if ($currentHash && password_verify('password123', $currentHash) && !password_verify('123456', $currentHash)) {
-                            $pinToPass = 'password123';
+                        $dbConn = \Core\Database::getInstance()->getConnection();
+                        $credStmt = $dbConn ? $dbConn->prepare("SELECT pin_hash FROM user_signature_credentials WHERE user_id = :uid LIMIT 1") : null;
+                        if ($credStmt) {
+                            $credStmt->execute(['uid' => $userId]);
+                            $currentHash = (string) $credStmt->fetchColumn();
+                            if ($currentHash && password_verify('password123', $currentHash) && !password_verify('123456', $currentHash)) {
+                                $pinToPass = 'password123';
+                            }
                         }
                     }
 

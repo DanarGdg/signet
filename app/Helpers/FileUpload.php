@@ -80,6 +80,13 @@ class FileUpload {
             ];
         }
 
+        // Sinkronisasi otomatis ke public/storage/uploads/documents untuk direct web server static delivery
+        $publicDir = rtrim(BASE_PATH, '/') . '/public/' . self::UPLOAD_DIR;
+        if (!is_dir($publicDir)) {
+            @mkdir($publicDir, 0755, true);
+        }
+        @copy($destPath, $publicDir . '/' . $uniqueName);
+
         return [
             'success' => true,
             'path'    => $relPath,
