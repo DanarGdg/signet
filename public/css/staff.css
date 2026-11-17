@@ -459,6 +459,8 @@
 .staff-flow-chain-figma {
     display: inline-flex;
     align-items: center;
+    justify-content: center;
+    flex-wrap: wrap;
     gap: 6px;
     font-size: 11px;
 }
@@ -2484,6 +2486,15 @@ body.modal-open #docIframeContainer {
 
 .btn-decision-forward-figma:hover {
     background: #09627C;
+}
+
+.btn-decision-forward-figma:disabled,
+.btn-decision-forward-figma[disabled] {
+    opacity: 0.45;
+    cursor: not-allowed;
+    background: #94A3B8;
+    box-shadow: none;
+    pointer-events: none;
 }
 
 /* Responsiveness: Stack columns gracefully on smaller viewports */

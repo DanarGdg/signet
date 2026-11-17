@@ -31,9 +31,9 @@ $tab = $currentTab ?? 'needs_review';
                     <th style="width: 160px; text-align: center;">SEMESTER &amp; KELAS</th>
 
                     <?php if ($tab === 'needs_review'): ?>
-                        <th style="width: 220px; text-align: center;">ALUR</th>
+                        <th style="min-width: 220px; text-align: center;">ALUR</th>
                     <?php elseif ($tab === 'in_progress'): ?>
-                        <th style="width: 260px; text-align: center;">ALUR</th>
+                        <th style="min-width: 260px; text-align: center;">ALUR</th>
                         <th style="width: 180px; text-align: center;">STATUS</th>
                     <?php elseif ($tab === 'completed'): ?>
                         <th style="width: 180px;">TANGGAL SELESAI</th>
@@ -110,8 +110,15 @@ $tab = $currentTab ?? 'needs_review';
                             <td style="text-align: center;">
                                 <div class="staff-flow-chain-figma">
                                     <span class="staff-flow-pill-active">Periksa</span>
-                                    <span class="flow-arrow-figma">→</span>
-                                    <span class="staff-flow-pill-pending">Kaprodi</span>
+                                    <?php if (!empty($doc['steps'])): ?>
+                                        <?php foreach ($doc['steps'] as $step): ?>
+                                            <span class="flow-arrow-figma">→</span>
+                                            <span class="staff-flow-pill-pending"><?= e($step['role_label'] ?? 'Verifikator') ?></span>
+                                        <?php endforeach; ?>
+                                    <?php else: ?>
+                                        <span class="flow-arrow-figma">→</span>
+                                        <span class="staff-flow-pill-pending">Kaprodi</span>
+                                    <?php endif; ?>
                                 </div>
                             </td>
 
@@ -125,20 +132,39 @@ $tab = $currentTab ?? 'needs_review';
                                         </svg>
                                         <span>Periksa</span>
                                     </span>
-                                    <span class="flow-arrow-figma">→</span>
-                                    <?php if ($status === 'waiting_signature'): ?>
-                                        <span class="staff-flow-pill-done">
-                                            <svg width="10" height="8" viewBox="0 0 10 8" fill="none">
-                                                <path d="M1 4L3.8 7L9 1" stroke="#15803D" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-                                            </svg>
-                                            <span>Kaprodi</span>
-                                        </span>
-                                        <span class="flow-arrow-figma">→</span>
-                                        <span class="staff-flow-pill-active">Kajur</span>
+                                    <?php if (!empty($doc['steps'])): ?>
+                                        <?php foreach ($doc['steps'] as $step): ?>
+                                            <span class="flow-arrow-figma">→</span>
+                                            <?php $stepStatus = $step['status'] ?? 'pending'; ?>
+                                            <?php if ($stepStatus === 'approved'): ?>
+                                                <span class="staff-flow-pill-done">
+                                                    <svg width="10" height="8" viewBox="0 0 10 8" fill="none">
+                                                        <path d="M1 4L3.8 7L9 1" stroke="#15803D" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                                                    </svg>
+                                                    <span><?= e($step['role_label'] ?? 'Verifikator') ?></span>
+                                                </span>
+                                            <?php elseif ($stepStatus === 'active'): ?>
+                                                <span class="staff-flow-pill-active"><?= e($step['role_label'] ?? 'Verifikator') ?></span>
+                                            <?php else: ?>
+                                                <span class="staff-flow-pill-pending"><?= e($step['role_label'] ?? 'Verifikator') ?></span>
+                                            <?php endif; ?>
+                                        <?php endforeach; ?>
                                     <?php else: ?>
-                                        <span class="staff-flow-pill-active">Kaprodi</span>
                                         <span class="flow-arrow-figma">→</span>
-                                        <span class="staff-flow-pill-pending">Kajur</span>
+                                        <?php if ($status === 'waiting_signature'): ?>
+                                            <span class="staff-flow-pill-done">
+                                                <svg width="10" height="8" viewBox="0 0 10 8" fill="none">
+                                                    <path d="M1 4L3.8 7L9 1" stroke="#15803D" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                                                </svg>
+                                                <span>Kaprodi</span>
+                                            </span>
+                                            <span class="flow-arrow-figma">→</span>
+                                            <span class="staff-flow-pill-active">Kajur</span>
+                                        <?php else: ?>
+                                            <span class="staff-flow-pill-active">Kaprodi</span>
+                                            <span class="flow-arrow-figma">→</span>
+                                            <span class="staff-flow-pill-pending">Kajur</span>
+                                        <?php endif; ?>
                                     <?php endif; ?>
                                 </div>
                             </td>

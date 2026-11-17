@@ -152,10 +152,10 @@
                 <th style="width: 160px; text-align: center;">SEMESTER & KELAS</th>
             `;
             if (currentTab === 'needs_review') {
-                headerCols += `<th style="width: 220px; text-align: center;">ALUR</th>`;
+                headerCols += `<th style="min-width: 220px; text-align: center;">ALUR</th>`;
             } else if (currentTab === 'in_progress') {
                 headerCols += `
-                    <th style="width: 260px; text-align: center;">ALUR</th>
+                    <th style="min-width: 260px; text-align: center;">ALUR</th>
                     <th style="width: 180px; text-align: center;">STATUS</th>
                 `;
             } else if (currentTab === 'completed') {
@@ -189,19 +189,80 @@
             const letterNumber = escapeHtml(doc.letter_number || docCode);
             const rejectionReason = escapeHtml(doc.rejection_reason || 'Dokumen perlu diperbaiki.');
 
+            const steps = Array.isArray(doc.steps) ? doc.steps : (Array.isArray(doc.approval_steps) ? doc.approval_steps : []);
+
             let tabCols = '';
             if (currentTab === 'needs_review') {
+                let stepsHtml = '';
+                if (steps.length > 0) {
+                    stepsHtml = steps.map(step => {
+                        const roleLabel = escapeHtml(step.role_label || 'Verifikator');
+                        return `
+                            <span class="flow-arrow-figma">→</span>
+                            <span class="staff-flow-pill-pending">${roleLabel}</span>
+                        `;
+                    }).join('');
+                } else {
+                    stepsHtml = `
+                        <span class="flow-arrow-figma">→</span>
+                        <span class="staff-flow-pill-pending">Kaprodi</span>
+                    `;
+                }
                 tabCols = `
                     <td style="text-align: center;">
                         <div class="staff-flow-chain-figma">
                             <span class="staff-flow-pill-active">Periksa</span>
-                            <span class="flow-arrow-figma">→</span>
-                            <span class="staff-flow-pill-pending">Kaprodi</span>
+                            ${stepsHtml}
                         </div>
                     </td>
                 `;
             } else if (currentTab === 'in_progress') {
                 const isWaitingSig = doc.status === 'waiting_signature';
+                let stepsHtml = '';
+                if (steps.length > 0) {
+                    stepsHtml = steps.map(step => {
+                        const roleLabel = escapeHtml(step.role_label || 'Verifikator');
+                        const status = step.status || 'pending';
+                        let pill = '';
+                        if (status === 'approved') {
+                            pill = `
+                                <span class="staff-flow-pill-done">
+                                    <svg width="10" height="8" viewBox="0 0 10 8" fill="none">
+                                        <path d="M1 4L3.8 7L9 1" stroke="#15803D" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                                    </svg>
+                                    <span>${roleLabel}</span>
+                                </span>
+                            `;
+                        } else if (status === 'active') {
+                            pill = `<span class="staff-flow-pill-active">${roleLabel}</span>`;
+                        } else {
+                            pill = `<span class="staff-flow-pill-pending">${roleLabel}</span>`;
+                        }
+                        return `
+                            <span class="flow-arrow-figma">→</span>
+                            ${pill}
+                        `;
+                    }).join('');
+                } else {
+                    stepsHtml = `
+                        <span class="flow-arrow-figma">→</span>
+                        ${isWaitingSig ? `
+                            <span class="staff-flow-pill-done">
+                                <svg width="10" height="8" viewBox="0 0 10 8" fill="none">
+                                    <path d="M1 4L3.8 7L9 1" stroke="#15803D" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                                </svg>
+                                <span>Kaprodi</span>
+                            </span>
+                            <span class="flow-arrow-figma">→</span>
+                            <span class="staff-flow-pill-active">Kajur</span>
+                        ` : `
+                            <span class="staff-flow-pill-active">Kaprodi</span>
+                            <span class="flow-arrow-figma">→</span>
+                            <span class="staff-flow-pill-pending">Kajur</span>
+                        `}
+                    `;
+                }
+
                 tabCols = `
                     <td style="text-align: center;">
                         <div class="staff-flow-chain-figma">
@@ -211,21 +272,7 @@
                                 </svg>
                                 <span>Periksa</span>
                             </span>
-                            <span class="flow-arrow-figma">→</span>
-                            ${isWaitingSig ? `
-                                <span class="staff-flow-pill-done">
-                                    <svg width="10" height="8" viewBox="0 0 10 8" fill="none">
-                                        <path d="M1 4L3.8 7L9 1" stroke="#15803D" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-                                    </svg>
-                                    <span>Kaprodi</span>
-                                </span>
-                                <span class="flow-arrow-figma">→</span>
-                                <span class="staff-flow-pill-active">Kajur</span>
-                            ` : `
-                                <span class="staff-flow-pill-active">Kaprodi</span>
-                                <span class="flow-arrow-figma">→</span>
-                                <span class="staff-flow-pill-pending">Kajur</span>
-                            `}
+                            ${stepsHtml}
                         </div>
                     </td>
                     <td style="text-align: center;">
