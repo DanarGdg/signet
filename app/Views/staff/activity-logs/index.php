@@ -12,7 +12,7 @@
             <div>
                 <span class="activity-role-badge">
                     <img src="<?= asset('assets/icons/figma_badge_info_teal.svg') ?>" style="width: 14px; height: 14px;" alt="">
-                    Admin Jurusan JTIK
+                    <?= e($staffRoleBadge ?? 'Admin Staff TU') ?>
                 </span>
             </div>
         </div>
@@ -112,18 +112,20 @@
 
                 <!-- Filter Pelaku -->
                 <select name="pelaku" class="activity-select" onchange="this.form.submit()">
-                    <option value="all" <?= $pelaku === 'all' ? 'selected' : '' ?>>Pelaku: Semua Staff TU</option>
-                    <option value="Nadia Putri" <?= $pelaku === 'Nadia Putri' ? 'selected' : '' ?>>Nadia Putri (Admin Prodi)</option>
-                    <option value="Dewi Lestari" <?= $pelaku === 'Dewi Lestari' ? 'selected' : '' ?>>Dewi Lestari (Admin Prodi)</option>
-                    <option value="Rudi Hartono" <?= $pelaku === 'Rudi Hartono' ? 'selected' : '' ?>>Rudi Hartono (Admin Keuangan)</option>
-                    <option value="Maya Sari" <?= $pelaku === 'Maya Sari' ? 'selected' : '' ?>>Maya Sari (Admin Prodi)</option>
-                    <option value="Aulia Rahma" <?= $pelaku === 'Aulia Rahma' ? 'selected' : '' ?>>Aulia Rahma (Admin Jurusan)</option>
+                    <option value="all" <?= $pelaku === 'all' ? 'selected' : '' ?>>Pelaku: Semua Pengguna</option>
+                    <?php if (!empty($pelakuList)): ?>
+                        <?php foreach ($pelakuList as $p): ?>
+                            <option value="<?= e($p['name']) ?>" <?= $pelaku === $p['name'] ? 'selected' : '' ?>>
+                                <?= e($p['name']) ?> (<?= e($p['role_label']) ?>)
+                            </option>
+                        <?php endforeach; ?>
+                    <?php endif; ?>
                 </select>
 
-                <!-- Badge Prodi -->
+                <!-- Badge Unit / Prodi -->
                 <div class="activity-badge-prodi">
                     <img src="<?= asset('assets/icons/figma_doc_mini_gray.svg') ?>" style="width: 14px; height: 14px;" alt="">
-                    <span>Prodi: Teknik Informatika</span>
+                    <span>Unit: <?= e($unitName ?? 'Teknik Informatika') ?></span>
                 </div>
             </div>
         </form>

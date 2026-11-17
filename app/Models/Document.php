@@ -1178,6 +1178,24 @@ class Document extends Model {
         }
 
         try {
+            // Ambil langkah alur sebelum diubah untuk jejak audit perbandingan
+            $oldStepsStmt = $db->prepare("
+                SELECT role_label, action_type, status
+                FROM document_approval_steps
+                WHERE document_id = :doc_id
+                ORDER BY step_order ASC
+            ");
+            $oldStepsStmt->execute(['doc_id' => $documentId]);
+            $rawOldSteps = $oldStepsStmt->fetchAll(\PDO::FETCH_ASSOC) ?: [];
+
+            $flowBefore = [];
+            foreach ($rawOldSteps as $st) {
+                $flowBefore[] = [
+                    'name'   => $st['role_label'] ?? 'Pemeriksa',
+                    'status' => 'normal',
+                ];
+            }
+
             // Hapus langkah pending sebelumnya untuk dokumen ini
             $delStmt = $db->prepare("DELETE FROM document_approval_steps WHERE document_id = :doc_id AND status = 'pending'");
             $delStmt->execute(['doc_id' => $documentId]);
@@ -1191,6 +1209,7 @@ class Document extends Model {
                 )
             ");
 
+            $flowAfter = [];
             foreach ($normalizedSteps as $nStep) {
                 $insStmt->execute([
                     'doc_id'       => $documentId,
@@ -1200,6 +1219,11 @@ class Document extends Model {
                     'role_label'   => $nStep['role_label'] ?? 'Pemeriksa',
                     'action_type'  => $nStep['action_type'] ?? 'verify',
                 ]);
+
+                $flowAfter[] = [
+                    'name'   => $nStep['role_label'] ?? 'Pemeriksa',
+                    'status' => 'normal',
+                ];
             }
 
             // Update dokumen
@@ -1217,21 +1241,29 @@ class Document extends Model {
                 'id'      => $documentId,
             ]);
 
-            // Catat di audit_logs
+            // Catat di audit_logs beserta changes_json
             $stepDesc = implode(' -> ', array_map(function ($s) {
                 return ($s['role_label'] ?? 'Pemeriksa') . ' (' . (($s['action_type'] ?? 'verify') === 'sign' ? 'Tanda Tangan' : 'ACC') . ')';
             }, $normalizedSteps));
 
+            $changesJson = json_encode([
+                'flow_before' => $flowBefore,
+                'flow_after'  => $flowAfter,
+                'alasan'      => $cleanReason,
+                'subtab'      => 'per_dokumen',
+            ], JSON_UNESCAPED_UNICODE);
+
             $ip = $_SERVER['REMOTE_ADDR'] ?? '127.0.0.1';
             $stmtAudit = $db->prepare("
-                INSERT INTO audit_logs (user_id, document_id, action, description, ip_address, created_at)
-                VALUES (:u, :d, 'CUSTOMIZE_APPROVAL_ROUTE', :desc, :ip, NOW())
+                INSERT INTO audit_logs (user_id, document_id, action, description, ip_address, changes_json, created_at)
+                VALUES (:u, :d, 'CUSTOMIZE_APPROVAL_ROUTE', :desc, :ip, :changes_json, NOW())
             ");
             $stmtAudit->execute([
-                'u'    => $actorUserId,
-                'd'    => $documentId,
-                'desc' => "Staff TU menyesuaikan alur: {$stepDesc}. Alasan: {$cleanReason}",
-                'ip'   => $ip,
+                'u'            => $actorUserId,
+                'd'            => $documentId,
+                'desc'         => "Staff TU menyesuaikan alur: {$stepDesc}. Alasan: {$cleanReason}",
+                'ip'           => $ip,
+                'changes_json' => $changesJson,
             ]);
 
             if (!$isNested) {
