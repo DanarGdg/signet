@@ -17,10 +17,11 @@ class Middleware {
 
         if ($middlewareName === 'guest') {
             if (Session::has('user')) {
-                (new Response())->redirect('/dashboard');
+                (new Response())->redirect(home_url_for_role((string) Session::get('role')));
             }
         }
 
+        // Pengecekan hak akses berbasis peran tunggal v2: mahasiswa, dosen, staff_tu (ADR 0001)
         if (str_starts_with($middlewareName, 'role:')) {
             $requiredRoles = array_map('trim', explode(',', substr($middlewareName, 5)));
             $userRole = (string) Session::get('role');

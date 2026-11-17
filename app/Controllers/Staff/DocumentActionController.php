@@ -8,10 +8,8 @@ use Core\Request;
 use Core\Response;
 use App\Helpers\Session;
 use App\Helpers\Flash;
-
 use App\Models\Document;
-use App\Models\User;
-use Core\Database;
+use App\Services\DocumentWorkflow;
 
 /**
  * Controller untuk Penanganan Aksi Teruskan Dokumen, Tolak/Revisi Dokumen, dan Ubah Alur Verifikasi.
@@ -37,167 +35,35 @@ class DocumentActionController extends Controller {
         }
 
         $userId = (int) Session::get('user_id');
-        $db = Database::getInstance()->getConnection();
-
-        // Ambil langkah verifikasi yang sudah ada
-        $stmtSteps = $db->prepare("SELECT * FROM verification_steps WHERE document_id = :doc_id ORDER BY step_order ASC");
-        $stmtSteps->execute(['doc_id' => $docId]);
-        $existingSteps = $stmtSteps->fetchAll();
-
-        // Jika belum ada langkah, susun dari approval_routes (lewati staff_tu)
-        if (empty($existingSteps)) {
-            $stmtRoutes = $db->prepare("
-                SELECT step_order, role_label, action_type, assigned_lecturer_id
-                FROM approval_routes
-                WHERE document_type_id = :type_id AND role_type <> 'staff_tu'
-                ORDER BY step_order ASC
-            ");
-            $stmtRoutes->execute(['type_id' => (int) ($doc['document_type_id'] ?? 0)]);
-            $routes = $stmtRoutes->fetchAll();
-
-            $insStmt = $db->prepare("
-                INSERT INTO verification_steps (document_id, step_order, verifier_id, role_label, action_type, status)
-                VALUES (:doc_id, :step_order, :verifier_id, :role_label, :action_type, 'pending')
-            ");
-
-            $order = 1;
-            foreach ($routes as $route) {
-                $verifierId = !empty($route['assigned_lecturer_id'])
-                    ? (int) $route['assigned_lecturer_id']
-                    : $this->fallbackLecturerId($db);
-                if ($verifierId <= 0) {
-                    continue;
-                }
-
-                $label = trim((string) ($route['role_label'] ?? '')) ?: 'Verifikator';
-                $action = $route['action_type'] === 'sign' ? 'sign' : 'verify';
-
-                $insStmt->execute([
-                    'doc_id'      => $docId,
-                    'step_order'  => $order,
-                    'verifier_id' => $verifierId,
-                    'role_label'  => $label,
-                    'action_type' => $action,
-                ]);
-
-                $existingSteps[] = [
-                    'step_order'  => $order,
-                    'verifier_id' => $verifierId,
-                    'role_label'  => $label,
-                    'action_type' => $action,
-                    'status'      => 'pending',
-                ];
-                $order++;
+        $note = trim((string) $request->input('forward_note', ''));
+        $rawSteps = $request->input('steps');
+        if (is_string($rawSteps)) {
+            $decoded = json_decode($rawSteps, true);
+            if (is_array($decoded)) {
+                $rawSteps = $decoded;
             }
         }
 
-        if (empty($existingSteps)) {
-            $this->respond($request, $response, false, 'Alur verifikasi belum tersedia untuk jenis dokumen ini.', 422);
-            return;
-        }
+        try {
+            DocumentWorkflow::forwardByStaff(
+                $docId,
+                $userId,
+                is_array($rawSteps) && !empty($rawSteps) ? $rawSteps : null,
+                $note !== '' ? $note : null
+            );
 
-        // Tentukan langkah berikutnya
-        $fromStep = ($doc['status'] ?? '') === 'checking_staff' ? 0 : (int) ($doc['current_step'] ?? 0);
-        $nextStep = null;
-        foreach ($existingSteps as $step) {
-            if ((int) $step['step_order'] > $fromStep) {
-                $nextStep = $step;
-                break;
-            }
-        }
-
-        if ($nextStep === null) {
-            // Semua langkah selesai
-            $this->documentModel->update($docId, [
-                'status'     => 'signed',
-                'updated_at' => date('Y-m-d H:i:s'),
-            ]);
-            $msg = "Dokumen #{$doc['submission_code']} telah selesai.";
+            $updatedDoc = $this->documentModel->find($docId);
+            $msg = "Dokumen #{$doc['submission_code']} berhasil diteruskan.";
             Flash::set('success', $msg);
+
             $this->respond($request, $response, true, $msg, 200, [
-                'document_id' => $docId,
-                'new_status'  => 'signed',
+                'document_id'  => $docId,
+                'new_status'   => $updatedDoc['status'] ?? 'in_verification',
+                'current_step' => (int) ($updatedDoc['current_step'] ?? 1),
             ]);
-            return;
+        } catch (\Throwable $e) {
+            $this->respond($request, $response, false, 'Gagal meneruskan dokumen: ' . $e->getMessage(), 422);
         }
-
-        $nextStatus  = $nextStep['action_type'] === 'sign' ? 'waiting_signature' : 'in_verification';
-        $currentStep = (int) $nextStep['step_order'];
-
-        $updateData = [
-            'status'           => $nextStatus,
-            'current_step'     => $currentStep,
-            'rejection_reason' => null,
-            'updated_at'       => date('Y-m-d H:i:s'),
-        ];
-
-        // signer_id = dosen pada langkah tanda tangan terakhir
-        if (empty($doc['signer_id'])) {
-            $signerId = null;
-            foreach ($existingSteps as $step) {
-                if (($step['action_type'] ?? '') === 'sign' && !empty($step['verifier_id'])) {
-                    $signerId = (int) $step['verifier_id'];
-                }
-            }
-            if ($signerId !== null) {
-                $updateData['signer_id'] = $signerId;
-            }
-        }
-
-        $this->documentModel->update($docId, $updateData);
-
-        // Notifikasi ke pemegang langkah berikutnya
-        if (!empty($nextStep['verifier_id'])) {
-            try {
-                $stmtUser = $db->prepare("SELECT user_id FROM lecturers WHERE id = :lid LIMIT 1");
-                $stmtUser->execute(['lid' => (int) $nextStep['verifier_id']]);
-                $nextUserId = $stmtUser->fetchColumn();
-
-                if ($nextUserId) {
-                    $db->prepare("
-                        INSERT INTO notifications (user_id, document_id, title, message, is_read)
-                        VALUES (:user_id, :document_id, :title, :message, 0)
-                    ")->execute([
-                        'user_id'     => (int) $nextUserId,
-                        'document_id' => $docId,
-                        'title'       => 'Dokumen menunggu ' . ($nextStep['action_type'] === 'sign' ? 'tanda tangan' : 'verifikasi'),
-                        'message'     => mb_substr('#' . $doc['submission_code'] . ' — ' . $doc['title'], 0, 500),
-                    ]);
-                }
-            } catch (\Throwable $e) {
-                // Notifikasi bersifat pelengkap; jangan gagalkan proses utama.
-            }
-        }
-
-        // Catat di audit_logs
-        $this->logAction(
-            $userId,
-            $docId,
-            'FORWARD_DOCUMENT',
-            "Dokumen #{$doc['submission_code']} diteruskan ke tahap {$nextStep['role_label']}."
-        );
-
-        $msg = "Dokumen #{$doc['submission_code']} berhasil diteruskan ke {$nextStep['role_label']}.";
-        Flash::set('success', $msg);
-
-        $this->respond($request, $response, true, $msg, 200, [
-            'document_id' => $docId,
-            'new_status'  => $nextStatus,
-            'current_step' => $currentStep,
-        ]);
-    }
-
-    /** Dosen aktif pertama sebagai fallback verifier_id (lecturers.id). */
-    private function fallbackLecturerId(\PDO $db): int {
-        $row = $db->query("
-            SELECT l.id
-            FROM lecturers l
-            JOIN users u ON u.id = l.user_id
-            WHERE u.is_active = 1 AND u.role IN ('verifikator', 'penandatangan')
-            ORDER BY l.id ASC
-            LIMIT 1
-        ")->fetch();
-        return $row ? (int) $row['id'] : 0;
     }
 
     /**
@@ -220,29 +86,27 @@ class DocumentActionController extends Controller {
             return;
         }
 
-        $newStatus = in_array($rejectType, ['rejected', 'revision_needed'], true) ? $rejectType : 'revision_needed';
         $userId = (int) Session::get('user_id');
 
-        $this->documentModel->update($docId, [
-            'status'           => $newStatus,
-            'rejection_reason' => $reason,
-            'updated_at'       => date('Y-m-d H:i:s'),
-        ]);
+        try {
+            if ($rejectType === 'rejected') {
+                DocumentWorkflow::rejectDocument($docId, $userId, $reason);
+                $msg = "Dokumen #{$doc['submission_code']} telah ditolak.";
+            } else {
+                DocumentWorkflow::returnForRevisionByStaff($docId, $userId, $reason);
+                $msg = "Dokumen #{$doc['submission_code']} telah dikembalikan untuk revisi mahasiswa.";
+            }
 
-        $logLabel = ($newStatus === 'rejected') ? 'REJECT_DOCUMENT' : 'REQUEST_REVISION';
-        $this->logAction($userId, $docId, $logLabel, "Dokumen #{$doc['submission_code']} dinyatakan {$newStatus} dengan catatan: {$reason}");
+            Flash::set('warning', $msg);
 
-        $msg = ($newStatus === 'rejected')
-            ? "Dokumen #{$doc['submission_code']} telah ditolak."
-            : "Dokumen #{$doc['submission_code']} telah dikembalikan untuk revisi mahasiswa.";
-
-        Flash::set('warning', $msg);
-
-        $this->respond($request, $response, true, $msg, 200, [
-            'document_id' => $docId,
-            'new_status'  => $newStatus,
-            'reason'      => $reason,
-        ]);
+            $this->respond($request, $response, true, $msg, 200, [
+                'document_id' => $docId,
+                'new_status'  => $rejectType === 'rejected' ? 'rejected' : 'revision_needed',
+                'reason'      => $reason,
+            ]);
+        } catch (\Throwable $e) {
+            $this->respond($request, $response, false, 'Gagal memproses penolakan/revisi: ' . $e->getMessage(), 422);
+        }
     }
 
     /**
@@ -266,22 +130,6 @@ class DocumentActionController extends Controller {
             }
         }
 
-        // Ambil data dosen untuk resolusi nama & verifier_id jika belum terisi
-        $db = Database::getInstance()->getConnection();
-        $lecturers = $db->query("SELECT id, name, position FROM lecturers")->fetchAll();
-        $lecturerMapByName = [];
-        $lecturerMapByRole = [
-            'kaprodi' => 1,
-            'kajur'   => 2,
-            'sekjur'  => 4,
-            'koor prodi' => 1,
-            'dosen pembimbing' => 3,
-            'dosen penguji' => 3,
-        ];
-        foreach ($lecturers as $lec) {
-            $lecturerMapByName[strtolower(trim($lec['name']))] = (int) $lec['id'];
-        }
-
         // Fallback jika dikirim via format form input lawas (step_action)
         if (empty($rawSteps)) {
             $stepActions = $request->input('step_action', []);
@@ -300,6 +148,17 @@ class DocumentActionController extends Controller {
                 }
             }
         }
+
+        // Resolusi dosen/pejabat
+        $lecturers = $this->documentModel->getAvailableLecturers();
+        $lecturerMapByRole = [
+            'kaprodi'          => 3, // Dr. Siti (user_id 3)
+            'kajur'            => 4, // Prof. Ahmad (user_id 4)
+            'sekjur'           => 4,
+            'koor prodi'       => 3,
+            'dosen pembimbing' => 3,
+            'dosen penguji'    => 3,
+        ];
 
         // Validasi: alur harus memiliki minimal 1 langkah penandatangan (sign)
         $hasSigner = false;
@@ -321,6 +180,10 @@ class DocumentActionController extends Controller {
                 }
 
                 $verifierId = !empty($st['verifier_id']) ? (int) $st['verifier_id'] : null;
+                if (!$verifierId && !empty($st['approver_user_id'])) {
+                    $verifierId = (int) $st['approver_user_id'];
+                }
+
                 if (!$verifierId) {
                     $lowerRole = strtolower($roleLabel);
                     foreach ($lecturerMapByRole as $key => $vId) {
@@ -330,16 +193,17 @@ class DocumentActionController extends Controller {
                         }
                     }
                     if (!$verifierId) {
-                        $verifierId = 1; // Default ke dosen/pejabat pertama
+                        $verifierId = !empty($lecturers[0]['user_id']) ? (int) $lecturers[0]['user_id'] : 3;
                     }
                 }
 
                 $normalizedSteps[] = [
-                    'step_order'  => $order++,
-                    'verifier_id' => $verifierId,
-                    'role_label'  => $roleLabel,
-                    'action_type' => $actionType,
-                    'status'      => 'pending',
+                    'step_order'   => $order++,
+                    'verifier_id'  => $verifierId,
+                    'role_type'    => ($actionType === 'sign') ? 'penandatangan' : 'verifikator',
+                    'role_label'   => $roleLabel,
+                    'action_type'  => $actionType,
+                    'status'       => 'pending',
                 ];
             }
         }
@@ -352,77 +216,23 @@ class DocumentActionController extends Controller {
         $userId = (int) Session::get('user_id');
 
         try {
-            $db->beginTransaction();
-
-            // Hapus langkah pending sebelumnya untuk dokumen ini
-            $delStmt = $db->prepare("DELETE FROM verification_steps WHERE document_id = :doc_id AND status = 'pending'");
-            $delStmt->execute(['doc_id' => $docId]);
-
-            // Masukkan langkah-langkah alur baru
-            $insStmt = $db->prepare("
-                INSERT INTO verification_steps (document_id, step_order, verifier_id, role_label, action_type, status, created_at, updated_at)
-                VALUES (:doc_id, :step_order, :verifier_id, :role_label, :action_type, 'pending', NOW(), NOW())
-            ");
-
-            foreach ($normalizedSteps as $nStep) {
-                $insStmt->execute([
-                    'doc_id'      => $docId,
-                    'step_order'  => $nStep['step_order'],
-                    'verifier_id' => $nStep['verifier_id'],
-                    'role_label'  => $nStep['role_label'],
-                    'action_type' => $nStep['action_type'],
-                ]);
-            }
-
-            // Tentukan target signer baru dari langkah pertama yang bertipe 'sign'
-            $newSignerId = null;
-            foreach ($normalizedSteps as $nStep) {
-                if ($nStep['action_type'] === 'sign' && !empty($nStep['verifier_id'])) {
-                    $newSignerId = $nStep['verifier_id'];
-                    break;
-                }
-            }
-
-            // Update dokumen
             $cleanReason = $reason !== '' ? $reason : 'Penyesuaian oleh Staff TU';
-            $updateData = [
-                'is_route_customized' => 1,
-                'notes'               => ($doc['notes'] ? $doc['notes'] . "\n" : '') . "[Alur Diubah]: " . $cleanReason,
-                'updated_at'          => date('Y-m-d H:i:s'),
-            ];
-            if ($newSignerId) {
-                $updateData['signer_id'] = $newSignerId;
-            }
-            $this->documentModel->update($docId, $updateData);
+            $this->documentModel->customizeApprovalRoute($docId, $userId, $normalizedSteps, $cleanReason);
 
-            // Audit log
-            $stepDesc = implode(' -> ', array_map(function ($s) {
-                return $s['role_label'] . ' (' . ($s['action_type'] === 'sign' ? 'Tanda Tangan' : 'ACC') . ')';
-            }, $normalizedSteps));
+            $updatedSteps = $this->documentModel->getVerificationSteps($docId);
 
-            $this->logAction($userId, $docId, 'CHANGE_ROUTE', "Alur verifikasi dokumen #{$doc['submission_code']} disesuaikan: {$stepDesc}. Alasan: {$cleanReason}");
+            $msg = "Alur verifikasi dokumen #{$doc['submission_code']} berhasil diperbarui.";
+            Flash::set('info', $msg);
 
-            $db->commit();
+            $this->respond($request, $response, true, $msg, 200, [
+                'document_id' => $docId,
+                'steps'       => $updatedSteps,
+                'is_custom'   => 1,
+                'reason'      => $cleanReason,
+            ]);
         } catch (\Throwable $e) {
-            if ($db->inTransaction()) {
-                $db->rollBack();
-            }
             $this->respond($request, $response, false, 'Gagal menyimpan perubahan alur: ' . $e->getMessage(), 500);
-            return;
         }
-
-        // Ambil data langkah yang baru untuk respons
-        $updatedSteps = $this->documentModel->getVerificationSteps($docId);
-
-        $msg = "Alur verifikasi dokumen #{$doc['submission_code']} berhasil diperbarui.";
-        Flash::set('info', $msg);
-
-        $this->respond($request, $response, true, $msg, 200, [
-            'document_id' => $docId,
-            'steps'       => $updatedSteps,
-            'is_custom'   => 1,
-            'reason'      => $cleanReason,
-        ]);
     }
 
     /**
@@ -445,22 +255,17 @@ class DocumentActionController extends Controller {
             $doc = $this->documentModel->find($docId);
             if (!$doc) continue;
 
-            if ($action === 'forward') {
-                $this->documentModel->update($docId, [
-                    'status'       => 'in_verification',
-                    'updated_at'   => date('Y-m-d H:i:s'),
-                ]);
-                $this->logAction($userId, $docId, 'BATCH_FORWARD', "Dokumen #{$doc['submission_code']} diteruskan dalam aksi massal.");
-                $processed++;
-            } elseif ($action === 'reject') {
-                $reason = trim((string) $request->input('rejection_reason', 'Ditolak / diminta revisi dalam peninjauan massal.'));
-                $this->documentModel->update($docId, [
-                    'status'           => 'revision_needed',
-                    'rejection_reason' => $reason,
-                    'updated_at'       => date('Y-m-d H:i:s'),
-                ]);
-                $this->logAction($userId, $docId, 'BATCH_REVISION', "Dokumen #{$doc['submission_code']} diminta revisi massal: {$reason}");
-                $processed++;
+            try {
+                if ($action === 'forward') {
+                    DocumentWorkflow::forwardByStaff($docId, $userId, null, 'Aksi massal oleh Staff TU');
+                    $processed++;
+                } elseif ($action === 'reject') {
+                    $reason = trim((string) $request->input('rejection_reason', 'Ditolak / diminta revisi dalam peninjauan massal.'));
+                    DocumentWorkflow::returnForRevisionByStaff($docId, $userId, $reason);
+                    $processed++;
+                }
+            } catch (\Throwable $e) {
+                // Lewati dokumen yang gagal diproses dalam batch
             }
         }
 
@@ -471,26 +276,6 @@ class DocumentActionController extends Controller {
             'processed_count' => $processed,
             'action'          => $action,
         ]);
-    }
-
-    /**
-     * Pencatat audit_logs
-     */
-    private function logAction(int $userId, int $docId, string $action, string $description): void {
-        try {
-            $db = Database::getInstance()->getConnection();
-            $ip = $_SERVER['REMOTE_ADDR'] ?? '127.0.0.1';
-            $stmt = $db->prepare("INSERT INTO audit_logs (user_id, document_id, action, description, ip_address) VALUES (:u, :d, :a, :desc, :ip)");
-            $stmt->execute([
-                'u'    => $userId,
-                'd'    => $docId,
-                'a'    => $action,
-                'desc' => $description,
-                'ip'   => $ip,
-            ]);
-        } catch (\Throwable $e) {
-            // Abaikan kesalahan log jika kolom opsional berbeda
-        }
     }
 
     /**
@@ -510,3 +295,4 @@ class DocumentActionController extends Controller {
         $this->redirect('/staff/queue/needs-review');
     }
 }
+

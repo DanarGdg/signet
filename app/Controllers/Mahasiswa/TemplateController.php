@@ -36,6 +36,7 @@ class TemplateController extends Controller {
         if (!$template) {
             Flash::set('danger', 'Template dokumen tidak ditemukan.');
             $this->redirect('/templates');
+            return;
         }
 
         $this->render('mahasiswa.templates.detail', [
@@ -51,12 +52,31 @@ class TemplateController extends Controller {
         if (!$template) {
             Flash::set('danger', 'Template tidak ditemukan.');
             $this->redirect('/templates');
+            return;
         }
 
-        $filePath = BASE_PATH . '/' . ltrim($template['file_path'] ?? '', '/');
+        $targetFilePath = null;
+        if (!empty($template['file_path'])) {
+            $relPath = ltrim($template['file_path'], '/\\');
+            $candidate1 = BASE_PATH . '/' . $relPath;
+            $candidate2 = BASE_PATH . '/public/' . $relPath;
 
-        // Fallback jika file fisik di storage belum diunggah
-        if (empty($template['file_path']) || !file_exists($filePath)) {
+            if (file_exists($candidate1) && is_readable($candidate1)) {
+                $targetFilePath = $candidate1;
+            } elseif (file_exists($candidate2) && is_readable($candidate2)) {
+                $targetFilePath = $candidate2;
+            }
+        }
+
+        if (!$targetFilePath || !file_exists($targetFilePath)) {
+            $fallback = BASE_PATH . '/public/assets/docs/sample_template.pdf';
+            if (file_exists($fallback)) {
+                $targetFilePath = $fallback;
+            }
+        }
+
+        // Fallback teks jika berkas fisik PDF belum tersedia
+        if (!$targetFilePath || !file_exists($targetFilePath)) {
             $safeName = preg_replace('/[^a-zA-Z0-9_-]/', '_', $template['name']) . '_v' . ($template['version'] ?? '1') . '.txt';
             header('Content-Type: text/plain; charset=utf-8');
             header('Content-Disposition: attachment; filename="' . $safeName . '"');
@@ -74,15 +94,20 @@ class TemplateController extends Controller {
             exit;
         }
 
+        $fileName = basename($targetFilePath);
+        if (!str_ends_with(strtolower($fileName), '.pdf') && !str_ends_with(strtolower($fileName), '.docx')) {
+            $fileName .= '.pdf';
+        }
+
         header('Content-Description: File Transfer');
         header('Content-Type: application/pdf');
-        header('Content-Disposition: attachment; filename="' . basename($filePath) . '"');
+        header('Content-Disposition: attachment; filename="' . $fileName . '"');
         header('Cache-Control: private, max-age=0, must-revalidate');
-        header('Content-Length: ' . filesize($filePath));
+        header('Content-Length: ' . filesize($targetFilePath));
         if (ob_get_level()) {
             ob_end_clean();
         }
-        readfile($filePath);
+        readfile($targetFilePath);
         exit;
     }
 }

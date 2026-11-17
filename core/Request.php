@@ -114,4 +114,42 @@ class Request {
         $key = 'HTTP_' . strtoupper(str_replace('-', '_', $name));
         return $_SERVER[$key] ?? $_SERVER[strtoupper($name)] ?? $default;
     }
+
+    /**
+     * Ambil IP Address client
+     */
+    public function getIp(): string {
+        $ip = $_SERVER['HTTP_CLIENT_IP']
+            ?? $_SERVER['HTTP_X_FORWARDED_FOR']
+            ?? $_SERVER['REMOTE_ADDR']
+            ?? '127.0.0.1';
+
+        // Jika terdapat multiple IP pada X-Forwarded-For, ambil IP pertama
+        if (str_contains($ip, ',')) {
+            $ip = trim(explode(',', $ip)[0]);
+        }
+
+        return filter_var($ip, FILTER_VALIDATE_IP) ? $ip : '127.0.0.1';
+    }
+
+    /**
+     * Alias untuk getIp()
+     */
+    public function ip(): string {
+        return $this->getIp();
+    }
+
+    /**
+     * Ambil User Agent client
+     */
+    public function getUserAgent(): string {
+        return (string) ($_SERVER['HTTP_USER_AGENT'] ?? '');
+    }
+
+    /**
+     * Alias untuk getUserAgent()
+     */
+    public function userAgent(): string {
+        return $this->getUserAgent();
+    }
 }

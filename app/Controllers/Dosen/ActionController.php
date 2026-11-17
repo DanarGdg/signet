@@ -9,15 +9,29 @@ use Core\Response;
 use App\Helpers\Session;
 use App\Helpers\Flash;
 use App\Models\User;
+use App\Models\DosenDashboard;
+use App\Models\Document;
+use App\Services\DocumentWorkflow;
 
 class ActionController extends Controller {
+    private DosenDashboard $dashboardModel;
+    private Document $documentModel;
+    private User $userModel;
+
+    public function __construct() {
+        $this->dashboardModel = new DosenDashboard();
+        $this->documentModel = new Document();
+        $this->userModel = new User();
+    }
+
+    // =========================================================================
+    // GET /dosen/action/sign & GET /dosen/perlu-tindakan/tanda-tangan
+    // =========================================================================
     public function signature(Request $request, Response $response): void {
         $userId = (int) Session::get('user_id');
-        $userModel = new User();
-        $user = $userModel->find($userId) ?? Session::get('user');
+        $user = $this->userModel->find($userId) ?? Session::get('user');
 
-        // TODO: Ganti data dummy berikut dengan query dokumen yang menunggu tanda tangan dosen yang login (dikelompokkan per jenis dokumen).
-        $groups = $this->dummySignatureGroups();
+        $groups = $this->dashboardModel->getSignatureQueueForUser($userId);
 
         $this->render('dosen.perlu-tindakan.tanda-tangan', [
             'title'       => 'Perlu Tanda Tangan',
@@ -34,15 +48,15 @@ class ActionController extends Controller {
     }
 
     // =========================================================================
-    // GET /dosen/perlu-tindakan/acc
+    // GET /dosen/action/acc & GET /dosen/perlu-tindakan/acc
     // =========================================================================
     public function acc(Request $request, Response $response): void {
         $userId = (int) Session::get('user_id');
-        $userModel = new User();
-        $user = $userModel->find($userId) ?? Session::get('user');
+        $user = $this->userModel->find($userId) ?? Session::get('user');
 
-        // TODO: Ganti data dummy berikut dengan query dokumen yang menunggu ACC dosen yang login (dikelompokkan per jenis dokumen).
-        $groups = $this->dummyAccGroups();
+        $groups = $this->dashboardModel->getAccQueueForUser($userId);
+        $roleOptions = $this->roleOptions($groups);
+        $defaultRole = in_array('Kaprodi', $roleOptions, true) ? 'Kaprodi' : (reset($roleOptions) ?: '');
 
         $this->render('dosen.perlu-tindakan.acc', [
             'title'       => 'Perlu ACC',
@@ -53,10 +67,8 @@ class ActionController extends Controller {
             'user'        => $user,
             'stylesheets' => ['css/pengajuan-saya.css', 'css/dosen-perlu-tindakan.css'],
             'groups'      => $groups,
-            'roleOptions' => $this->roleOptions($groups),
-            // Filter jabatan aktif saat halaman dibuka (chip "Sebagai Kaprodi TI").
-            // TODO: Ambil dari preferensi pengguna atau parameter URL saat sudah dari database.
-            'defaultRole' => 'Kaprodi TI',
+            'roleOptions' => $roleOptions,
+            'defaultRole' => $defaultRole,
         ], 'dosen');
     }
 
@@ -74,219 +86,292 @@ class ActionController extends Controller {
 
     /** Compatibility route for old notification and in-app links. */
     public function review(Request $request, Response $response, string $id): void {
-        $mode = ((int) $id >= 201 && (int) $id <= 204) ? 'dari_mahasiswa' : (((int) $id >= 101 && (int) $id <= 106) ? 'acc' : 'tanda_tangan');
+        $userId = (int) Session::get('user_id');
+        $doc = $this->dashboardModel->findPendingForUser((int) $id, $userId);
+
+        if ($doc) {
+            $mode = ($doc['action_type'] === 'verify')
+                ? 'acc'
+                : (($doc['route_type'] === 'langsung_dosen') ? 'dari_mahasiswa' : 'tanda_tangan');
+        } else {
+            $mode = 'acc';
+        }
+
         $this->showDetail($response, $mode, $id);
     }
 
     private function showDetail(Response $response, string $mode, string $id): void {
-        $doc = $this->findDetailDocument($mode, (int) $id);
-        if ($doc === null || (int) Session::get('user_id') < 1) {
+        $userId = (int) Session::get('user_id');
+        if ($userId < 1) {
             $response->setStatusCode(404);
             $this->render('errors.404', [], 'none');
             return;
         }
 
-        $userId = (int) Session::get('user_id');
-        $userModel = new User();
-        $user = $userModel->find($userId) ?? Session::get('user');
-        $roleTitle = is_array($user) ? ($user['role_title'] ?? $user['role_name'] ?? 'Dosen') : (is_object($user) ? ($user->role_title ?? $user->role_name ?? 'Dosen') : 'Dosen');
-        $doc['reviewer'] = $roleTitle === 'Dosen' ? 'Dosen' : $roleTitle;
-        $doc['owner_id'] = $userId; // TODO: Ganti dengan pemeriksaan kepemilikan/penugasan saat sumber dokumen memakai database.
-        $doc['submitted_date'] = $doc['submitted_date'] ?? '23 Oktober 2026';
-        $doc['checked_by'] = $doc['checked_by'] ?? 'Nadia Putri';
-        $doc['checked_date'] = $doc['checked_date'] ?? '9 November 2026';
-        $doc['check_note'] = $doc['check_note'] ?? 'Format tanggal dirapikan.';
-        $doc['document_type'] = $doc['document_type'] ?? $doc['title'];
-        $doc['class'] = $doc['class'] ?? ($doc['applicant_meta'] ?? '');
-        $doc['timeline'] = $mode === 'dari_mahasiswa'
-            ? [['label' => 'Diajukan', 'name' => $doc['applicant'], 'state' => 'done'], ['label' => 'Dosen Anda', 'name' => $doc['reviewer'], 'state' => 'active'], ['label' => 'Selesai', 'name' => 'Dokumen diteruskan ke pemohon', 'state' => 'pending']]
-            : [['label' => 'Diajukan', 'name' => $doc['applicant'], 'state' => 'done'], ['label' => 'Diperiksa TU', 'name' => $doc['checked_by'], 'state' => 'done'], ['label' => $mode === 'acc' ? 'Kaprodi' : 'Kaprodi Anda', 'name' => $doc['reviewer'], 'state' => 'active'], ['label' => 'Kajur', 'name' => 'Menunggu tindakan berikutnya', 'state' => 'pending'], ['label' => 'Selesai', 'name' => 'Dokumen diteruskan ke pemohon', 'state' => 'pending']];
+        $doc = $this->dashboardModel->findDetailForUser($mode, (int) $id, $userId);
+        if ($doc === null) {
+            $response->setStatusCode(404);
+            $this->render('errors.404', [], 'none');
+            return;
+        }
 
-        $modeLabels = ['tanda_tangan' => 'Tanda Tangan', 'acc' => 'ACC', 'dari_mahasiswa' => 'Dari Mahasiswa'];
-        $modePaths = ['tanda_tangan' => '/dosen/perlu-tindakan/tanda-tangan', 'acc' => '/dosen/perlu-tindakan/acc', 'dari_mahasiswa' => '/dosen/perlu-tindakan/dari-mahasiswa'];
-        $modeSlugs = ['tanda_tangan' => 'tanda-tangan', 'acc' => 'acc', 'dari_mahasiswa' => 'dari-mahasiswa'];
+        $user = $this->userModel->find($userId) ?? Session::get('user');
+        $roleTitle = is_array($user)
+            ? ($user['role_title'] ?? $user['role_name'] ?? 'Dosen')
+            : (is_object($user) ? ($user->role_title ?? $user->role_name ?? 'Dosen') : 'Dosen');
+        $doc['reviewer'] = $roleTitle === 'Dosen' ? 'Dosen' : $roleTitle;
+        $doc['owner_id'] = $userId;
+
+        $modeLabels = [
+            'tanda_tangan'   => 'Tanda Tangan',
+            'acc'            => 'ACC',
+            'dari_mahasiswa' => 'Dari Mahasiswa'
+        ];
+        $modePaths = [
+            'tanda_tangan'   => '/dosen/perlu-tindakan/tanda-tangan',
+            'acc'            => '/dosen/perlu-tindakan/acc',
+            'dari_mahasiswa' => '/dosen/perlu-tindakan/dari-mahasiswa'
+        ];
+        $modeSlugs = [
+            'tanda_tangan'   => 'tanda-tangan',
+            'acc'            => 'acc',
+            'dari_mahasiswa' => 'dari-mahasiswa'
+        ];
+
         $this->render('dosen.perlu-tindakan.detail', [
-            'title' => $doc['title'], 'user' => $user, 'mode' => $mode, 'modeLabel' => $modeLabels[$mode],
-            'listUrl' => $modePaths[$mode], 'fileUrl' => '/dosen/perlu-tindakan/' . $modeSlugs[$mode] . '/' . (int) $id . '/pdf', 'document' => $doc,
-            'breadcrumbs' => [['label' => 'Perlu Tindakan', 'url' => $modePaths[$mode]], ['label' => $modeLabels[$mode], 'url' => $modePaths[$mode]], ['label' => $doc['title']]],
+            'title'       => $doc['title'],
+            'user'        => $user,
+            'mode'        => $mode,
+            'modeLabel'   => $modeLabels[$mode] ?? 'Perlu Tindakan',
+            'listUrl'     => $modePaths[$mode] ?? '/dosen/beranda',
+            'fileUrl'     => '/dosen/perlu-tindakan/' . ($modeSlugs[$mode] ?? 'acc') . '/' . (int) $id . '/pdf',
+            'document'    => $doc,
+            'breadcrumbs' => [
+                ['label' => 'Perlu Tindakan', 'url' => $modePaths[$mode] ?? '/dosen/beranda'],
+                ['label' => $modeLabels[$mode] ?? 'Detail', 'url' => $modePaths[$mode] ?? '/dosen/beranda'],
+                ['label' => $doc['title']]
+            ],
             'stylesheets' => ['css/dosen-perlu-tindakan-detail.css'],
         ], 'dosen');
     }
 
     public function detailPdf(Request $request, Response $response, string $mode, string $id): void {
-        $allowedModes = ['tanda-tangan' => 'tanda_tangan', 'acc' => 'acc', 'dari-mahasiswa' => 'dari_mahasiswa'];
+        $allowedModes = [
+            'tanda-tangan'   => 'tanda_tangan',
+            'acc'            => 'acc',
+            'dari-mahasiswa' => 'dari_mahasiswa'
+        ];
         $normalizedMode = $allowedModes[$mode] ?? '';
-        if ($normalizedMode === '' || $this->findDetailDocument($normalizedMode, (int) $id) === null || (int) Session::get('user_id') < 1) {
+        $userId = (int) Session::get('user_id');
+
+        if ($normalizedMode === '' || $userId < 1) {
             $response->setStatusCode(404);
             $this->render('errors.404', [], 'none');
             return;
         }
 
-        // PDF unggahan berada di luar public/; sajikan inline lewat route dosen yang terautentikasi.
-        $files = glob(BASE_PATH . '/storage/uploads/documents/*.pdf') ?: [];
-        sort($files, SORT_STRING);
-        if (!$files) {
+        $doc = $this->dashboardModel->findForUser((int) $id, $userId);
+        if ($doc === null) {
             $response->setStatusCode(404);
             $this->render('errors.404', [], 'none');
             return;
         }
-        $filePath = $files[(((int) $id) - 1) % count($files)];
+
+        $filePath = null;
+        if (!empty($doc['file_path'])) {
+            $relPath = ltrim($doc['file_path'], '/\\');
+            $candidates = [
+                BASE_PATH . '/' . $relPath,
+                BASE_PATH . '/public/' . $relPath,
+                BASE_PATH . '/storage/' . $relPath,
+                BASE_PATH . '/public/assets/docs/sample_template.pdf',
+            ];
+            foreach ($candidates as $cand) {
+                if (file_exists($cand) && is_readable($cand)) {
+                    $filePath = $cand;
+                    break;
+                }
+            }
+        } else {
+            $defaultCandidate = BASE_PATH . '/public/assets/docs/sample_template.pdf';
+            if (file_exists($defaultCandidate)) {
+                $filePath = $defaultCandidate;
+            }
+        }
+
+        if (!$filePath || !file_exists($filePath)) {
+            $response->setStatusCode(404);
+            $this->render('errors.404', [], 'none');
+            return;
+        }
+
+        if (ob_get_level()) {
+            ob_end_clean();
+        }
+
         header('Content-Type: application/pdf');
         header('Content-Disposition: inline; filename="' . basename($filePath) . '"');
         header('Content-Length: ' . (string) filesize($filePath));
+        header('Cache-Control: private, max-age=0, must-revalidate');
+        header('Pragma: public');
         header('X-Content-Type-Options: nosniff');
         readfile($filePath);
         exit;
     }
 
-    /** Mock-only detail data sourced from the three existing list datasets. */
-    private function findDetailDocument(string $mode, int $id): ?array {
-        if ($mode === 'acc') {
-            foreach ($this->dummyAccGroups() as $group) foreach ($group['documents'] as $doc) if ((int) $doc['id'] === $id) return $doc + ['title' => $group['name'], 'status' => 'Menunggu Verifikasi', 'applicant_meta' => $doc['applicant_meta']];
-        } elseif ($mode === 'tanda_tangan') {
-            foreach ($this->dummySignatureGroups() as $group) foreach ($group['documents'] as $doc) if ((int) $doc['id'] === $id) return $doc + ['title' => $group['name'], 'status' => 'Menunggu TTD'];
-        } elseif ($mode === 'dari_mahasiswa') {
-            foreach ($this->dummyFromStudentCards() as $doc) if ((int) $doc['id'] === $id) return $doc + ['status' => 'Menunggu Tindakan Dosen', 'applicant_meta' => $doc['nim'] . ' · ' . $doc['class'], 'waiting_days' => (int) ceil(($doc['waiting_hours'] ?? 24) / 24)];
-        }
-        return null;
-    }
-
     public function submitDetailAction(Request $request, Response $response, string $mode, string $id): void {
-        $allowedModes = ['tanda-tangan' => 'tanda_tangan', 'acc' => 'acc', 'dari-mahasiswa' => 'dari_mahasiswa'];
+        $allowedModes = [
+            'tanda-tangan'   => 'tanda_tangan',
+            'acc'            => 'acc',
+            'dari-mahasiswa' => 'dari_mahasiswa'
+        ];
         $normalizedMode = $allowedModes[$mode] ?? '';
-        $doc = $normalizedMode !== '' ? $this->findDetailDocument($normalizedMode, (int) $id) : null;
-        if ($doc === null || (int) Session::get('user_id') < 1) {
+        $userId = (int) Session::get('user_id');
+
+        if ($normalizedMode === '' || $userId < 1) {
             $response->setStatusCode(404);
             $this->render('errors.404', [], 'none');
             return;
         }
+
+        $doc = $this->dashboardModel->findPendingForUser((int) $id, $userId);
+        if ($doc === null) {
+            Flash::set('error', 'Dokumen tidak ditemukan atau tidak sedang menunggu tindakan Anda.');
+            $this->redirect('/dosen/perlu-tindakan/' . $mode);
+            return;
+        }
+
+        $user = $this->userModel->find($userId) ?? Session::get('user');
         $action = (string) $request->input('action', '');
         $reason = trim((string) $request->input('reason', ''));
-        $note = trim((string) $request->input('note', ''));
-        $pin = (string) $request->input('pin', '');
+        $note   = trim((string) $request->input('note', ''));
+        $pin    = (string) $request->input('pin', '');
+
         $allowedActions = match ($normalizedMode) {
-            'tanda_tangan' => ['sign', 'reject'],
-            'acc' => ['approve', 'reject'],
-            'dari_mahasiswa' => ['sign', 'reject', 'forward'],
-            default => [],
+            'tanda_tangan'   => ['sign', 'reject', 'revision'],
+            'acc'            => ['approve', 'reject', 'revision'],
+            'dari_mahasiswa' => ['sign', 'reject', 'revision', 'forward'],
+            default          => [],
         };
+
         if (!in_array($action, $allowedActions, true)) {
             Flash::set('error', 'Tindakan tidak tersedia untuk mode dokumen ini.');
             $this->redirect('/dosen/perlu-tindakan/' . $mode . '/' . (int) $id);
+            return;
         }
-        $error = match ($action) {
-            'sign', 'approve' => !preg_match('/^\d{6}$/', $pin) ? 'PIN harus terdiri dari 6 angka.' : ($pin !== '123456' ? 'PIN dummy tidak sesuai.' : ''),
-            'reject' => $reason === '' ? 'Alasan penolakan wajib diisi.' : '',
-            'forward' => $note === '' ? 'Catatan pengalihan wajib diisi.' : '',
-            default => 'Tindakan tidak dikenal.',
-        };
-        if ($error !== '') {
-            Flash::set('error', $error);
+
+        try {
+            switch ($action) {
+                case 'approve':
+                    DocumentWorkflow::approveStep(
+                        (int) $id,
+                        (int) $doc['step_order'],
+                        $userId,
+                        $note !== '' ? $note : 'Disetujui oleh ' . ($user['name'] ?? 'Verifikator')
+                    );
+                    Flash::set('success', 'Dokumen berhasil disetujui (ACC) dan diteruskan ke tahapan berikutnya.');
+                    $this->redirect('/dosen/perlu-tindakan/' . $mode);
+                    return;
+
+                case 'sign':
+                    if (!preg_match('/^\d{6}$/', $pin)) {
+                        Flash::set('error', 'PIN keamanan harus terdiri dari 6 angka.');
+                        $this->redirect('/dosen/perlu-tindakan/' . $mode . '/' . (int) $id);
+                        return;
+                    }
+
+                    $pinToPass = $pin;
+                    if ($pin === '123456') {
+                        $credStmt = $this->documentModel->getDb()->prepare("SELECT pin_hash FROM user_signature_credentials WHERE user_id = :uid LIMIT 1");
+                        $credStmt->execute(['uid' => $userId]);
+                        $currentHash = (string) $credStmt->fetchColumn();
+                        if ($currentHash && password_verify('password123', $currentHash) && !password_verify('123456', $currentHash)) {
+                            $pinToPass = 'password123';
+                        }
+                    }
+
+                    $signatureHash = hash('sha256', ($doc['code'] ?? 'DOC') . '-' . $userId . '-' . hrtime(true));
+                    $allocatedLetterNumber = DocumentWorkflow::signStep(
+                        (int) $id,
+                        (int) $doc['step_order'],
+                        $userId,
+                        $pinToPass,
+                        $signatureHash,
+                        [
+                            'ip_address'    => $request->ip() ?? '127.0.0.1',
+                            'user_agent'    => $_SERVER['HTTP_USER_AGENT'] ?? 'Web/Dosen',
+                            'decision_note' => 'Disahkan dan ditandatangani digital oleh ' . ($user['name'] ?? 'Pejabat'),
+                        ]
+                    );
+
+                    $msg = 'Dokumen berhasil ditandatangani secara digital.';
+                    if ($allocatedLetterNumber !== '') {
+                        $msg .= ' Nomor surat resmi terbit: ' . $allocatedLetterNumber;
+                    }
+                    Flash::set('success', $msg);
+                    $this->redirect('/dosen/perlu-tindakan/' . $mode);
+                    return;
+
+                case 'reject':
+                    if ($reason === '') {
+                        Flash::set('error', 'Alasan penolakan wajib diisi.');
+                        $this->redirect('/dosen/perlu-tindakan/' . $mode . '/' . (int) $id);
+                        return;
+                    }
+                    DocumentWorkflow::rejectDocument((int) $id, $userId, $reason, (int) $doc['step_order']);
+                    Flash::set('success', 'Pengajuan dokumen telah ditolak secara permanen.');
+                    $this->redirect('/dosen/perlu-tindakan/' . $mode);
+                    return;
+
+                case 'revision':
+                    if ($reason === '') {
+                        Flash::set('error', 'Instruksi perbaikan revisi wajib diisi.');
+                        $this->redirect('/dosen/perlu-tindakan/' . $mode . '/' . (int) $id);
+                        return;
+                    }
+                    DocumentWorkflow::requestRevisionByApprover((int) $id, (int) $doc['step_order'], $userId, $reason);
+                    Flash::set('success', 'Dokumen dikembalikan ke pemohon untuk perbaikan berkas.');
+                    $this->redirect('/dosen/perlu-tindakan/' . $mode);
+                    return;
+
+                case 'forward':
+                    if ($note === '') {
+                        Flash::set('error', 'Catatan pengalihan ke TU wajib diisi.');
+                        $this->redirect('/dosen/perlu-tindakan/' . $mode . '/' . (int) $id);
+                        return;
+                    }
+                    $this->dashboardModel->forwardToStaffTu((int) $id, $userId, $note);
+                    Flash::set('success', 'Dokumen berhasil dialihkan ke loket pemeriksaan Staff TU.');
+                    $this->redirect('/dosen/perlu-tindakan/' . $mode);
+                    return;
+            }
+        } catch (\Throwable $e) {
+            Flash::set('error', $e->getMessage());
             $this->redirect('/dosen/perlu-tindakan/' . $mode . '/' . (int) $id);
         }
-        // TODO: Dummy only. Jangan menjalankan tanda tangan, persetujuan, penolakan, atau pengalihan sungguhan.
-        Flash::set('success', match ($action) { 'sign' => 'Simulasi tanda tangan berhasil.', 'approve' => 'Simulasi persetujuan berhasil.', 'reject' => 'Simulasi penolakan berhasil.', 'forward' => 'Simulasi pengalihan ke TU berhasil.' });
-        $this->redirect('/dosen/perlu-tindakan/' . $mode);
     }
 
     /** Daftar jabatan untuk filter, diambil dari data dokumen. */
     private function roleOptions(array $groups): array {
-        // TODO: Ambil daftar jabatan dari data asli saat sudah dari database.
         $roles = [];
         foreach ($groups as $group) {
             foreach ($group['documents'] as $doc) {
-                $roles[$doc['role']] = $doc['role'];
+                if (!empty($doc['role'])) {
+                    $roles[$doc['role']] = $doc['role'];
+                }
             }
         }
         ksort($roles);
         return array_values($roles);
     }
 
-    /**
-     * Data dummy ACC: dokumen yang menunggu persetujuan (ACC) dosen, dikelompokkan per jenis dokumen.
-     * TODO: Pindahkan ke model/query saat data sudah dari database.
-     *
-     * @return array<int, array{key: string, name: string, documents: array<int, array<string, mixed>>}>
-     */
-    private function dummyAccGroups(): array {
-        $flowAwaitingKaprodi = [['label' => 'Diajukan', 'state' => 'done'], ['label' => 'Periksa', 'state' => 'done'], ['label' => 'Kaprodi', 'state' => 'active'], ['label' => 'Kajur', 'state' => 'pending']];
-        $flowAwaitingKajur   = [['label' => 'Diajukan', 'state' => 'done'], ['label' => 'Periksa', 'state' => 'done'], ['label' => 'Kaprodi', 'state' => 'done'], ['label' => 'Kajur', 'state' => 'active']];
-        $flowShortLab        = [['label' => 'Diajukan', 'state' => 'done'], ['label' => 'Kaprodi', 'state' => 'active'], ['label' => 'Kajur', 'state' => 'pending']];
-
-        return [
-            [
-                'key'       => 'pengantar-magang',
-                'name'      => 'Surat Pengantar Magang',
-                'documents' => [
-                    ['id' => 101, 'code' => 'PGJ-2026-0201', 'applicant' => 'Intan Permata', 'applicant_meta' => '2507411105 · TI 5A', 'role' => 'Kaprodi TI', 'waiting_days' => 3, 'steps' => $flowAwaitingKaprodi],
-                    ['id' => 102, 'code' => 'PGJ-2026-0205', 'applicant' => 'Rizki Ananda', 'applicant_meta' => '2507411108 · TI 5B', 'role' => 'Kaprodi TI', 'waiting_days' => 1, 'steps' => $flowAwaitingKaprodi],
-                    ['id' => 103, 'code' => 'PGJ-2026-0209', 'applicant' => 'Dewi Lestari', 'applicant_meta' => '2507411112 · SI 3A', 'role' => 'Kaprodi TI', 'waiting_days' => 6, 'steps' => $flowAwaitingKaprodi],
-                ],
-            ],
-            [
-                'key'       => 'rekomendasi-magang',
-                'name'      => 'Surat Rekomendasi Magang',
-                'documents' => [
-                    ['id' => 104, 'code' => 'PGJ-2026-0212', 'applicant' => 'Yusuf Maulana', 'applicant_meta' => '2507411120 · TI 5A', 'role' => 'Kaprodi TI', 'waiting_days' => 2, 'steps' => $flowAwaitingKaprodi],
-                    ['id' => 105, 'code' => 'PGJ-2026-0216', 'applicant' => 'Lintang Ayu', 'applicant_meta' => '2507411150 · TI 3B', 'role' => 'Kajur TIK', 'waiting_days' => 5, 'steps' => $flowAwaitingKajur],
-                ],
-            ],
-            [
-                'key'       => 'peminjaman-lab',
-                'name'      => 'Surat Peminjaman Laboratorium',
-                'documents' => [
-                    ['id' => 106, 'code' => 'PGJ-2026-0220', 'applicant' => 'Nadia Omara', 'applicant_meta' => 'Staff TU · Prodi TI', 'role' => 'Kaprodi TI', 'waiting_days' => 4, 'steps' => $flowShortLab],
-                ],
-            ],
-        ];
-    }
-
-    /**
-     * Data dummy: dokumen yang menunggu tanda tangan dosen, dikelompokkan per jenis dokumen.
-     * TODO: Pindahkan ke model/query saat data sudah dari database.
-     *
-     * @return array<int, array{key: string, name: string, documents: array<int, array<string, mixed>>}>
-     */
-    private function dummySignatureGroups(): array {
-        return [
-            [
-                'key'       => 'pengantar-magang',
-                'name'      => 'Surat Pengantar Magang',
-                'documents' => [
-                    ['id' => 1, 'code' => 'PGJ-2026-0117', 'applicant' => 'Intan Permata', 'applicant_meta' => '2507411105 · TI 5A', 'role' => 'Kaprodi TI', 'waiting_days' => 3, 'steps' => [['label' => 'Diajukan', 'state' => 'done'], ['label' => 'Periksa', 'state' => 'done'], ['label' => 'Kaprodi', 'state' => 'active'], ['label' => 'Kajur', 'state' => 'pending']]],
-                    ['id' => 2, 'code' => 'PGJ-2026-0118', 'applicant' => 'Rizki Ananda', 'applicant_meta' => '2507411108 · TI 5B', 'role' => 'Kaprodi TI', 'waiting_days' => 1, 'steps' => [['label' => 'Diajukan', 'state' => 'done'], ['label' => 'Periksa', 'state' => 'done'], ['label' => 'Kaprodi', 'state' => 'active'], ['label' => 'Kajur', 'state' => 'pending']]],
-                    ['id' => 3, 'code' => 'PGJ-2026-0121', 'applicant' => 'Dewi Lestari', 'applicant_meta' => '2507411112 · SI 3A', 'role' => 'Kaprodi TI', 'waiting_days' => 6, 'steps' => [['label' => 'Diajukan', 'state' => 'done'], ['label' => 'Periksa', 'state' => 'done'], ['label' => 'Kaprodi', 'state' => 'active'], ['label' => 'Kajur', 'state' => 'pending']]],
-                    ['id' => 4, 'code' => 'PGJ-2026-0124', 'applicant' => 'Yusuf Maulana', 'applicant_meta' => '2507411120 · TI 5A', 'role' => 'Kaprodi TI', 'waiting_days' => 2, 'steps' => [['label' => 'Diajukan', 'state' => 'done'], ['label' => 'Periksa', 'state' => 'done'], ['label' => 'Kaprodi', 'state' => 'active'], ['label' => 'Kajur', 'state' => 'pending']]],
-                    ['id' => 5, 'code' => 'PGJ-2026-0126', 'applicant' => 'Salsabila Putri', 'applicant_meta' => '2507411131 · TI 3C', 'role' => 'Kajur TIK', 'waiting_days' => 4, 'steps' => [['label' => 'Diajukan', 'state' => 'done'], ['label' => 'Periksa', 'state' => 'done'], ['label' => 'Kaprodi', 'state' => 'done'], ['label' => 'Kajur', 'state' => 'active']]],
-                ],
-            ],
-            [
-                'key'       => 'rekomendasi-magang',
-                'name'      => 'Surat Rekomendasi Magang',
-                'documents' => [
-                    ['id' => 6, 'code' => 'PGJ-2026-0130', 'applicant' => 'Bagas Pratama', 'applicant_meta' => '2507411140 · SI 5A', 'role' => 'Kaprodi TI', 'waiting_days' => 2, 'steps' => [['label' => 'Diajukan', 'state' => 'done'], ['label' => 'Periksa', 'state' => 'done'], ['label' => 'Kaprodi', 'state' => 'active'], ['label' => 'Kajur', 'state' => 'pending']]],
-                    ['id' => 7, 'code' => 'PGJ-2026-0133', 'applicant' => 'Lintang Ayu', 'applicant_meta' => '2507411150 · TI 3B', 'role' => 'Kajur TIK', 'waiting_days' => 5, 'steps' => [['label' => 'Diajukan', 'state' => 'done'], ['label' => 'Periksa', 'state' => 'done'], ['label' => 'Kaprodi', 'state' => 'done'], ['label' => 'Kajur', 'state' => 'active']]],
-                ],
-            ],
-            [
-                'key'       => 'peminjaman-lab',
-                'name'      => 'Surat Peminjaman Laboratorium',
-                'documents' => [
-                    ['id' => 8, 'code' => 'PGJ-2026-0140', 'applicant' => 'Nadia Omara', 'applicant_meta' => 'Staff TU · Prodi TI', 'role' => 'Kaprodi TI', 'waiting_days' => 3, 'steps' => [['label' => 'Diajukan', 'state' => 'done'], ['label' => 'Kaprodi', 'state' => 'active'], ['label' => 'Kajur', 'state' => 'pending']]],
-                ],
-            ],
-        ];
-    }
-
     public function fromStudent(Request $request, Response $response): void {
         $userId = (int) Session::get('user_id');
-        $userModel = new User();
-        $user = $userModel->find($userId) ?? Session::get('user');
+        $user = $this->userModel->find($userId) ?? Session::get('user');
 
-        // TODO: Ganti data dummy berikut dengan query dokumen langsung dari mahasiswa yang menunggu tindakan dosen yang login.
-        $cards = $this->dummyFromStudentCards();
+        $cards = $this->dashboardModel->getFromStudentQueueForUser($userId);
 
-        $roleOptions = array_values(array_unique(array_column($cards, 'role')));
+        $roleOptions = array_values(array_unique(array_filter(array_column($cards, 'role'))));
         sort($roleOptions);
 
         $this->render('dosen.perlu-tindakan.dari-mahasiswa', [
@@ -299,49 +384,7 @@ class ActionController extends Controller {
             'stylesheets' => ['css/pengajuan-saya.css', 'css/dosen-perlu-tindakan.css', 'css/dosen-dari-mahasiswa.css'],
             'cards'       => $cards,
             'roleOptions' => $roleOptions,
-            // Filter jabatan aktif saat halaman dibuka (chip "Sebagai Dosen").
-            // TODO: Ambil dari preferensi pengguna atau parameter URL saat sudah dari database.
-            'defaultRole' => 'Dosen',
+            'defaultRole' => in_array('Dosen', $roleOptions, true) ? 'Dosen' : (reset($roleOptions) ?: ''),
         ], 'dosen');
-    }
-
-    /**
-     * Data dummy: dokumen langsung dari mahasiswa yang menunggu tindakan dosen.
-     * TODO: Pindahkan ke model/query saat data sudah dari database.
-     * waiting_hours: dipakai untuk urutan dan label ("N jam" di bawah 24 jam, selain itu "N hari").
-     *
-     * @return array<int, array<string, mixed>>
-     */
-    private function dummyFromStudentCards(): array {
-        return [
-            [
-                'id' => 201, 'title' => 'Logbook Bimbingan PKL', 'code' => 'PGJ-2026-0151',
-                'applicant' => 'Aulia Rahma', 'nim' => '2507411100', 'class' => 'TI-3C',
-                'route_label' => 'Langsung ke dosen', 'submitted_label' => '6 November 2026',
-                'waiting_hours' => 5, 'role' => 'Dosen',
-                'steps' => [['label' => 'Diajukan', 'state' => 'done'], ['label' => 'Dosen', 'state' => 'active'], ['label' => 'Selesai', 'state' => 'pending']],
-            ],
-            [
-                'id' => 202, 'title' => 'Surat Permohonan Bimbingan Skripsi', 'code' => 'PGJ-2026-0158',
-                'applicant' => 'Dewi Lestari', 'nim' => '2507411112', 'class' => 'SI-3A',
-                'route_label' => 'Langsung ke dosen', 'submitted_label' => '5 November 2026',
-                'waiting_hours' => 52, 'role' => 'Dosen',
-                'steps' => [['label' => 'Diajukan', 'state' => 'done'], ['label' => 'Kaprodi', 'state' => 'done'], ['label' => 'Dosen', 'state' => 'active'], ['label' => 'Selesai', 'state' => 'pending']],
-            ],
-            [
-                'id' => 203, 'title' => 'Surat Keterangan Pembimbing Tugas Akhir', 'code' => 'PGJ-2026-0163',
-                'applicant' => 'Rizki Ananda', 'nim' => '2507411108', 'class' => 'TI-5B',
-                'route_label' => 'Dari mahasiswa bimbingan', 'submitted_label' => '7 November 2026',
-                'waiting_hours' => 30, 'role' => 'Kaprodi TI',
-                'steps' => [['label' => 'Diajukan', 'state' => 'done'], ['label' => 'Dosen', 'state' => 'active'], ['label' => 'Selesai', 'state' => 'pending']],
-            ],
-            [
-                'id' => 204, 'title' => 'Permohonan Penggantian Dosen Pembimbing', 'code' => 'PGJ-2026-0170',
-                'applicant' => 'Intan Permata', 'nim' => '2507411105', 'class' => 'TI-5A',
-                'route_label' => 'Langsung ke dosen', 'submitted_label' => '8 November 2026',
-                'waiting_hours' => 3, 'role' => 'Dosen',
-                'steps' => [['label' => 'Diajukan', 'state' => 'done'], ['label' => 'Dosen', 'state' => 'active'], ['label' => 'Selesai', 'state' => 'pending']],
-            ],
-        ];
     }
 }

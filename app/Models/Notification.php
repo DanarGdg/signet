@@ -4,23 +4,30 @@ declare(strict_types=1);
 namespace App\Models;
 
 use Core\Model;
+use PDO;
 
 class Notification extends Model {
     protected string $table = 'notifications';
 
-    public function getRecentByUser(int $userId, int $limit = 5): array {
+    /**
+     * Mengambil daftar notifikasi terbaru milik pengguna
+     */
+    public function getRecentByUser(int $userId, int $limit = 10): array {
         $stmt = $this->db->prepare("
             SELECT * FROM {$this->table}
             WHERE user_id = :user_id
             ORDER BY created_at DESC
             LIMIT :limit
         ");
-        $stmt->bindValue(':user_id', $userId, \PDO::PARAM_INT);
-        $stmt->bindValue(':limit', $limit, \PDO::PARAM_INT);
+        $stmt->bindValue(':user_id', $userId, PDO::PARAM_INT);
+        $stmt->bindValue(':limit', $limit, PDO::PARAM_INT);
         $stmt->execute();
-        return $stmt->fetchAll();
+        return $stmt->fetchAll(PDO::FETCH_ASSOC);
     }
 
+    /**
+     * Menghitung jumlah notifikasi yang belum dibaca (is_read = 0)
+     */
     public function getUnreadCount(int $userId): int {
         $stmt = $this->db->prepare("
             SELECT COUNT(*) FROM {$this->table}
@@ -30,19 +37,44 @@ class Notification extends Model {
         return (int) $stmt->fetchColumn();
     }
 
+    /**
+     * Menandai satu notifikasi telah dibaca
+     */
     public function markAsRead(int $id, int $userId): bool {
         $stmt = $this->db->prepare("
-            UPDATE {$this->table} SET is_read = 1
+            UPDATE {$this->table} 
+            SET is_read = 1
             WHERE id = :id AND user_id = :user_id
         ");
         return $stmt->execute(['id' => $id, 'user_id' => $userId]);
     }
 
+    /**
+     * Menandai semua notifikasi pengguna telah dibaca
+     */
     public function markAllAsRead(int $userId): bool {
         $stmt = $this->db->prepare("
-            UPDATE {$this->table} SET is_read = 1
-            WHERE user_id = :user_id
+            UPDATE {$this->table} 
+            SET is_read = 1
+            WHERE user_id = :user_id AND is_read = 0
         ");
         return $stmt->execute(['user_id' => $userId]);
+    }
+
+    /**
+     * Membuat notifikasi baru untuk pengguna
+     */
+    public function createNotification(int $userId, string $title, string $message, ?int $documentId = null): int {
+        $stmt = $this->db->prepare("
+            INSERT INTO {$this->table} (user_id, document_id, title, message, is_read, created_at)
+            VALUES (:user_id, :document_id, :title, :message, 0, NOW())
+        ");
+        $stmt->execute([
+            'user_id'     => $userId,
+            'document_id' => $documentId,
+            'title'       => $title,
+            'message'     => $message,
+        ]);
+        return (int) $this->db->lastInsertId();
     }
 }

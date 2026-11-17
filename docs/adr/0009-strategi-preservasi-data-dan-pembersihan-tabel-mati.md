@@ -1,0 +1,3 @@
+# Strategi Preservasi Data Lama dan Pembersihan Entitas Mati
+
+Menetapkan bahwa proses perancangan ulang basis data SIGNET menjamin preservasi 100% terhadap master data kelembagaan (`academic_units`, `document_types`, `document_templates`, `approval_routes`), akun pengguna (`users`, `students`, `lecturers`, `staff`), serta seluruh data transaksional aktif (17 dokumen pengujian, riwayat versi, tahapan verifikasi, log tanda tangan, dan tiket permintaan dosen) melalui penyesuaian relasi pembuat dokumen (`created_by`), subjek pemohon, dan penomoran resmi. Bersamaan dengan itu, tabel mati yang tidak terpakai oleh aplikasi (`staff_assignments`) dan tabel runtime sementara resmi dieliminasi dari arsitektur basis data baru untuk memastikan skema bersih dan efisien.

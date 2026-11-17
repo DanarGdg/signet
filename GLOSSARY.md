@@ -1,0 +1,116 @@
+# SIGNET
+
+Sistem Informasi Generasi & Tanda Tangan Elektronik Terintegrasi untuk pengelolaan pengajuan, verifikasi, penandatanganan digital, dan pengarsipan surat akademik.
+
+## Language
+
+**Mahasiswa**:
+Pengguna sistem berstatus peserta didik aktif yang berhak mengajukan permohonan surat akademik dan melakukan tanda tangan mandiri.
+_Avoid_: Siswa, pemohon mahasiswa
+
+**Dosen**:
+Tenaga pendidik yang dapat bertindak sebagai pemohon surat dinas, verifikator persetujuan (ACC), maupun pejabat penandatangan digital.
+_Avoid_: Pengajar, guru, pejabat (sebagai role akun)
+
+**Staff TU**:
+Tenaga kependidikan pengelola tata usaha pada tingkat jurusan atau program studi yang memeriksa kelayakan berkas awal dan mengelola administrasi persuratan.
+_Avoid_: Admin, operator, staf administrasi
+
+**Verifikator**:
+Peran penugasan pada tahapan persetujuan dokumen yang diemban oleh Dosen untuk memeriksa dan menyetujui (ACC) draf surat sebelum ditandatangani.
+_Avoid_: Pemeriksa berkas (khusus untuk Staff TU)
+
+**Penandatangan**:
+Peran penugasan pada tahapan akhir persetujuan dokumen yang diemban oleh Dosen atau Pejabat Struktural untuk mengesahkan surat dengan tanda tangan digital resmi.
+_Avoid_: Signer, eksekutor tanda tangan
+
+**Subjek Pemohon**:
+Pihak berkepentingan yang namanya diwakili oleh dokumen resmi, mencakup Mahasiswa, Dosen, atau Unit Kelembagaan.
+_Avoid_: Pemohon tunggal, target pemohon
+
+**Pembuat Dokumen**:
+Akun pengguna yang secara teknis menginput atau mengunggah draf pengajuan ke sistem, baik untuk dirinya sendiri atau atas nama pihak lain.
+_Avoid_: Pengaju (jika bermakna ganda dengan subjek), uploader draf
+
+**Jenis Dokumen**:
+Klasifikasi master surat resmi yang menentukan cakupan jalur pengajuan, template berkas, dan blueprint alur persetujuan standar.
+_Avoid_: Tipe surat, kategori dokumen
+
+**Rute Persetujuan Default**:
+Rantai tahapan verifikasi dan penandatanganan standar yang diwariskan dari master Jenis Dokumen saat pengajuan baru dibuat.
+_Avoid_: Template alur, workflow master
+
+**Tahapan Persetujuan Dokumen**:
+Rangkaian langkah verifikasi dan penandatanganan konkret pada suatu dokumen transaksi tertentu yang dapat disesuaikan per dokumen oleh Staff TU.
+_Avoid_: Verification steps, antrean pejabat
+
+**Kode Pengajuan**:
+Pengenal alfanumerik unik yang diterbitkan saat draf dokumen pertama kali diajukan untuk pelacakan alur antrean persetujuan.
+_Avoid_: Tracking number, submission code, kode registrasi
+
+**Nomor Surat Resmi**:
+Nomor urut legal instansi yang dialokasikan secara atomik per unit dan per tahun kalender ketika dokumen telah selesai disahkan.
+_Avoid_: Nomor surat palsu, fallback number, draft number
+
+**Kredensial Penandatanganan**:
+Data otentikasi lapis kedua milik pengguna berupa spesimen tanda tangan visual dan kode PIN keamanan 6 digit terenkripsi.
+_Avoid_: TTD akun, PIN mahasiswa, PIN dosen
+
+**Tanda Tangan Digital**:
+Pengesahan berkas dokumen secara elektronik oleh pejabat penandatangan melalui alur persetujuan resmi institusi.
+_Avoid_: Digital signature, stempel pejabat
+
+**Tanda Tangan Mandiri**:
+Pembubuhan tanda tangan langsung pada dokumen PDF oleh pengguna tanpa melalui tahapan verifikasi pihak lain.
+_Avoid_: Self sign, tanda tangan sendiri
+
+**Verifikasi Dokumen**:
+Layanan publik untuk menguji keaslian fisik maupun digital dokumen melalui pemindaian kode QR atau input kode pelacakan.
+_Avoid_: Validasi berkas, cek keabsahan surat
+
+**Revisi Dokumen**:
+Kondisi pengembalian berkas kepada pembuat dokumen untuk perbaikan isi atau lampiran dengan kewajiban unggah ulang versi baru.
+_Avoid_: Perbaikan berkas, reupload, re-submit
+
+**Penolakan Dokumen**:
+Keputusan akhir pemeriksa atau penandatangan untuk menghentikan pengajuan secara permanen tanpa hak unggah perbaikan.
+_Avoid_: Reject mutlak, pembatalan sistem
+
+**Versi Berkas**:
+Rekaman berkas fisik digital dari draf dokumen yang disimpan secara berurutan dan append-only pada setiap tahapan perbaikan.
+_Avoid_: File draft, riwayat file
+
+**Tiket Permintaan Dosen**:
+Permohonan pembuatan surat dinas atau kegiatan yang diajukan oleh Dosen kepada Staff TU sebelum draf dokumen resmi diterbitkan ke antrean alur persetujuan.
+_Avoid_: Permintaan surat, request tiket, pesan dosen
+
+**Lampiran Permintaan Dosen**:
+Berkas bukti pendukung (seperti Term of Reference/TOR, surat undangan, atau daftar peserta) yang disertakan Dosen pada tiket permohonan.
+_Avoid_: Attachment dosen, berkas tambahan
+
+**Buku Besar Arsip**:
+Tampilan terintegrasi dari seluruh dokumen resmi yang telah terbit atau dibatalkan beserta nomor surat dan jejak penandatangannya.
+_Avoid_: Tabel arsip fisik, tabel duplikat arsip, database arsip terpisah
+
+**Log Audit**:
+Rekam jejak kepatuhan digital yang bersifat append-only untuk mendokumentasikan setiap aksi pengguna dan mutasi status dokumen.
+_Avoid_: History log, activity log
+
+**Notifikasi**:
+Pemberitahuan sistem in-app berbasis peristiwa yang dikirimkan ke lonceng antarmuka pengguna untuk memandu tindak lanjut alur dokumen.
+_Avoid_: Pesan sistem, email alert
+
+**Migrasi Skema**:
+Proses pemindahan dan penyesuaian struktur data master dan data transaksional dari basis data lama ke rancangan basis data baru yang telah dinormalisasi.
+_Avoid_: Import data, dump sql
+
+**Entitas Mati**:
+Tabel atau kolom basis data peninggalan skema awal yang tidak memiliki keterikatan fungsional atau tidak pernah diakses oleh logika aplikasi.
+_Avoid_: Dead table, tabel sampah, unused schema
+
+
+
+
+
+
+

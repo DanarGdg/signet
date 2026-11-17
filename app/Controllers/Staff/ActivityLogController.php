@@ -4,9 +4,9 @@ declare(strict_types=1);
 namespace App\Controllers\Staff;
 
 use Core\Controller;
-use Core\Database;
 use Core\Request;
 use Core\Response;
+use App\Models\AuditLog;
 
 /**
  * ActivityLogController
@@ -17,6 +17,11 @@ use Core\Response;
  * - POV: RIWAYAT DAN LOG
  */
 class ActivityLogController extends Controller {
+    private AuditLog $auditLogModel;
+
+    public function __construct() {
+        $this->auditLogModel = new AuditLog();
+    }
 
     /**
      * Halaman tabel riwayat dan log aktivitas
@@ -167,29 +172,7 @@ class ActivityLogController extends Controller {
      */
     private function getDbAuditLogs(): array {
         try {
-            $db = Database::getInstance()->getConnection();
-            $query = "
-                SELECT 
-                    a.id,
-                    a.user_id,
-                    a.document_id,
-                    a.action,
-                    a.description,
-                    a.ip_address,
-                    a.created_at,
-                    u.name AS user_name,
-                    u.role AS user_role,
-                    d.title AS doc_title,
-                    d.submission_code,
-                    d.letter_number
-                FROM audit_logs a
-                LEFT JOIN users u ON a.user_id = u.id
-                LEFT JOIN documents d ON a.document_id = d.id
-                ORDER BY a.id DESC
-                LIMIT 50
-            ";
-            $stmt = $db->query($query);
-            $rows = $stmt->fetchAll();
+            $rows = $this->auditLogModel->getDbAuditLogs(100);
 
             $formatted = [];
             foreach ($rows as $row) {
@@ -220,7 +203,7 @@ class ActivityLogController extends Controller {
             }
             return $formatted;
         } catch (\Throwable $e) {
-            error_log("[ActivityLogController DB Error] " . $e->getMessage());
+            error_log("[ActivityLogController Error] " . $e->getMessage());
             return [];
         }
     }
@@ -229,37 +212,44 @@ class ActivityLogController extends Controller {
      * Memetakan nama action di audit_logs ke UI label, badge class, dan kategori
      */
     private function mapAction(string $action, string $desc): array {
-        switch ($action) {
+        $act = strtolower($action);
+        switch ($act) {
             case 'batch_submit_document':
             case 'submit_document':
+            case 'self_sign':
                 return [
-                    'label'    => 'Mengajukan',
+                    'label'    => ($act === 'self_sign') ? 'TTD Mandiri' : 'Mengajukan',
                     'class'    => 'badge-submit',
                     'category' => 'pengajuan',
-                    'title'    => 'Pengajuan Massal Mahasiswa'
+                    'title'    => 'Pengajuan Dokumen'
                 ];
+            case 'check_document':
             case 'verify_forward':
             case 'forward':
+            case 'approve_verification':
                 return [
-                    'label'    => 'Meneruskan',
+                    'label'    => ($act === 'approve_verification') ? 'Menyetujui' : (($act === 'check_document') ? 'Memeriksa' : 'Meneruskan'),
                     'class'    => 'badge-forward',
                     'category' => 'pemeriksaan',
-                    'title'    => 'Surat Rekomendasi Magang'
+                    'title'    => 'Pemeriksaan Berkas'
                 ];
             case 'update_flow':
             case 'workflow_change':
+            case 'customize_approval_route':
+            case 'forward_document':
                 return [
-                    'label'    => 'Mengubah alur',
+                    'label'    => ($act === 'customize_approval_route') ? 'Mengubah alur' : 'Meneruskan',
                     'class'    => 'badge-flow-change',
                     'category' => 'alur',
-                    'title'    => 'Surat Pengantar Magang'
+                    'title'    => 'Penyesuaian Alur'
                 ];
             case 'upload_revision':
+            case 'reupload_revision':
                 return [
                     'label'    => 'Mengunggah perbaikan',
                     'class'    => 'badge-revision',
                     'category' => 'pemeriksaan',
-                    'title'    => 'Surat Keterangan Lulus'
+                    'title'    => 'Perbaikan Berkas'
                 ];
             case 'reject_document':
             case 'reject':
@@ -270,29 +260,61 @@ class ActivityLogController extends Controller {
                     'title'    => 'Surat Pengajuan Mahasiswa'
                 ];
             case 'withdraw_document':
+            case 'cancel_lecturer_request':
                 return [
                     'label'    => 'Menarik Pengajuan',
                     'class'    => 'badge-withdraw',
                     'category' => 'pengajuan',
                     'title'    => 'Surat Persetujuan MBKM'
                 ];
+            case 'sign_digital':
             case 'allocate_number':
                 return [
-                    'label'    => 'Nomor Terbit',
+                    'label'    => ($act === 'sign_digital') ? 'Tanda Tangan' : 'Nomor Terbit',
                     'class'    => 'badge-number',
                     'category' => 'nomor',
-                    'title'    => 'Surat Tugas Akademik'
+                    'title'    => 'Surat Resmi Institusi'
+                ];
+            case 'submit_lecturer_request':
+                return [
+                    'label'    => 'Minta Surat',
+                    'class'    => 'badge-lecturer',
+                    'category' => 'pengajuan',
+                    'title'    => 'Permohonan Surat Dosen'
+                ];
+            case 'fulfill_lecturer_request':
+                return [
+                    'label'    => 'Kirim Surat',
+                    'class'    => 'badge-revision',
+                    'category' => 'pemeriksaan',
+                    'title'    => 'Surat Dinas Dosen'
+                ];
+            case 'document.downloaded':
+                return [
+                    'label'    => 'Mengunduh',
+                    'class'    => 'badge-forward',
+                    'category' => 'pemeriksaan',
+                    'title'    => 'Unduh Berkas'
                 ];
             case 'auth.login':
+            case 'login':
                 return [
                     'label'    => 'Masuk Sistem',
                     'class'    => 'badge-forward',
                     'category' => 'pemeriksaan',
                     'title'    => 'Sesi Pengguna'
                 ];
+            case 'auth.logout':
+            case 'logout':
+                return [
+                    'label'    => 'Keluar Sistem',
+                    'class'    => 'badge-withdraw',
+                    'category' => 'pemeriksaan',
+                    'title'    => 'Sesi Pengguna'
+                ];
             default:
                 return [
-                    'label'    => 'Aktivitas TU',
+                    'label'    => ucwords(str_replace(['_', '.'], ' ', $action)),
                     'class'    => 'badge-submit',
                     'category' => 'pemeriksaan',
                     'title'    => 'Dokumen Akademik'

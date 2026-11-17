@@ -7,13 +7,14 @@ use Core\Controller;
 use Core\Request;
 use Core\Response;
 use App\Models\DocumentTemplate;
+use App\Models\DocumentTemplateVersion;
+use App\Models\DocumentType;
 use App\Helpers\Flash;
-use App\Helpers\Session;
 
 /**
- * Controller untuk Developer 3:
- * Menangani Manajemen Template Surat Staff TU (Upload, Histori Versi, dan Validasi Penanda).
- * Sesuai Desain Figma Wrapper #276:414 & #268:794.
+ * Controller untuk Staff TU:
+ * Menangani Manajemen Template Surat Staff TU (Upload, Histori Versi, dan Aktivasi Versi Berkas).
+ * Sesuai Desain Figma Wrapper #276:414 & #268:794, ADR 0003, dan ADR 0008.
  */
 class TemplateController extends Controller {
 
@@ -42,23 +43,12 @@ class TemplateController extends Controller {
     public function versions(Request $request, Response $response, string $id): void {
         $templateId = (int) $id;
         $templateModel = new DocumentTemplate();
-        
-        $template = null;
-        $baselines = $templateModel->getBaselineTemplates();
-        foreach ($baselines as $b) {
-            if ($b['id'] === $templateId) {
-                $template = $b;
-                break;
-            }
-        }
+        $template = $templateModel->getDetailsById($templateId);
+
         if (!$template) {
-            $template = [
-                'id' => $templateId,
-                'name' => 'Surat Pengantar Magang',
-                'file_name' => 'template-surat-pengantar-magang-v2.1.docx',
-                'version' => 'v2.1',
-                'category_badge' => 'Magang',
-            ];
+            Flash::set('danger', 'Template tidak ditemukan.');
+            $this->redirect('/staff/templates');
+            return;
         }
 
         $versions = $templateModel->getVersions($templateId);
@@ -89,22 +79,60 @@ class TemplateController extends Controller {
             return;
         }
 
-        // Simpan ke session untuk persistensi interaktif
-        if (!isset($_SESSION['staff_custom_templates'])) {
-            $_SESSION['staff_custom_templates'] = [];
+        $user = auth_user();
+        $userId = (int) ($user['id'] ?? 1);
+        $academicUnitId = isset($user['academic_unit_id']) ? (int) $user['academic_unit_id'] : 2;
+
+        // Cari atau hubungkan ke document_type_id yang relevan
+        $docTypeModel = new DocumentType();
+        $allTypes = $docTypeModel->getActiveTypes();
+        $docTypeId = 1;
+        foreach ($allTypes as $dt) {
+            if (stripos($dt['name'], $name) !== false || stripos($name, $dt['name']) !== false) {
+                $docTypeId = (int) $dt['id'];
+                break;
+            }
         }
+
+        // Penanganan berkas upload
         $slug = strtolower((string) preg_replace('/[^a-zA-Z0-9]+/', '-', $name));
-        $_SESSION['staff_custom_templates'][] = [
-            'id' => count($_SESSION['staff_custom_templates']) + 10,
-            'name' => $name,
-            'category_badge' => $category ?: 'Undangan',
-            'is_new' => true,
-            'file_name' => 'template-' . trim($slug, '-') . '-v1.0.docx',
-            'version' => 'v1.0',
-            'placeholders_count' => 3,
-            'updated_at_formatted' => '12 Oktober 2026',
-            'uploader_name' => Session::get('user')['name'] ?? 'Dewi Lestari',
-        ];
+        $slug = trim($slug, '-');
+        $fileName = 'template-' . $slug . '-v1.0.docx';
+        $uploadDir = __DIR__ . '/../../../public/storage/templates';
+        if (!is_dir($uploadDir)) {
+            @mkdir($uploadDir, 0777, true);
+        }
+        $targetPath = $uploadDir . '/' . $fileName;
+        $relPath = 'storage/templates/' . $fileName;
+        $fileSizeKb = 45;
+
+        if (!empty($_FILES['template_file']['tmp_name']) && is_uploaded_file($_FILES['template_file']['tmp_name'])) {
+            $origName = basename((string) $_FILES['template_file']['name']);
+            if (!empty($origName)) {
+                $fileName = $origName;
+            }
+            $targetPath = $uploadDir . '/' . $fileName;
+            move_uploaded_file($_FILES['template_file']['tmp_name'], $targetPath);
+            $fileSizeKb = (int) ceil(filesize($targetPath) / 1024);
+        } else {
+            // Buat berkas dummy jika tidak diunggah agar unduhan selalu valid
+            if (!file_exists($targetPath)) {
+                file_put_contents($targetPath, "SIGNET TEMPLATE DOCX: " . $name);
+            }
+        }
+
+        $templateModel = new DocumentTemplate();
+        $templateModel->createTemplate([
+            'document_type_id' => $docTypeId,
+            'academic_unit_id' => $academicUnitId,
+            'name'             => $name,
+            'description'      => $notes ?: 'Petunjuk pengisian untuk ' . $name,
+            'file_path'        => $relPath,
+            'file_name'        => $fileName,
+            'file_size_kb'     => $fileSizeKb ?: 45,
+            'change_notes'     => $notes ?: 'Versi rilis perdana',
+            'uploaded_by'      => $userId,
+        ]);
 
         Flash::set('success', 'Template surat "' . $name . '" (v1.0) berhasil ditambahkan.');
         $this->redirect('/staff/templates');
@@ -116,7 +144,7 @@ class TemplateController extends Controller {
     public function uploadVersion(Request $request, Response $response, string $id): void {
         $templateId = (int) $id;
         $notes = trim((string) $request->input('change_notes', ''));
-        $versionNumber = trim((string) $request->input('version_string', 'v2.2'));
+        $versionString = trim((string) $request->input('version_string', ''));
 
         if (empty($notes)) {
             Flash::set('danger', 'Catatan perubahan wajib diisi sebelum mengunggah versi baru.');
@@ -125,27 +153,65 @@ class TemplateController extends Controller {
         }
 
         $templateModel = new DocumentTemplate();
-        $currentVersions = $templateModel->getVersions($templateId);
-        foreach ($currentVersions as &$cv) {
-            $cv['is_active'] = 0;
+        $template = $templateModel->getDetailsById($templateId);
+        if (!$template) {
+            Flash::set('danger', 'Template tidak ditemukan.');
+            $this->redirect('/staff/templates');
+            return;
         }
-        unset($cv);
 
-        array_unshift($currentVersions, [
-            'id' => count($currentVersions) + 105,
-            'template_id' => $templateId,
-            'version_string' => $versionNumber,
-            'is_active' => 1,
-            'created_at_formatted' => '12 Oktober 2026',
-            'uploader_name' => Session::get('user')['name'] ?? 'Dewi Lestari',
-            'change_notes' => $notes,
-            'file_name' => 'template-surat-pengantar-magang-' . $versionNumber . '.docx',
-            'file_size_kb' => 51,
+        $verModel = new DocumentTemplateVersion();
+        $nextNum = $verModel->getNextVersionNumber($templateId);
+        if (empty($versionString)) {
+            $versionString = 'v' . $nextNum . '.0';
+        }
+
+        $user = auth_user();
+        $userId = (int) ($user['id'] ?? 1);
+
+        // Penanganan berkas upload
+        $slug = strtolower((string) preg_replace('/[^a-zA-Z0-9]+/', '-', $template['name']));
+        $slug = trim($slug, '-');
+        $fileName = 'template-' . $slug . '-' . $versionString . '.docx';
+        $uploadDir = __DIR__ . '/../../../public/storage/templates';
+        if (!is_dir($uploadDir)) {
+            @mkdir($uploadDir, 0777, true);
+        }
+        $targetPath = $uploadDir . '/' . $fileName;
+        $relPath = 'storage/templates/' . $fileName;
+        $fileSizeKb = 48;
+
+        if (!empty($_FILES['template_file']['tmp_name']) && is_uploaded_file($_FILES['template_file']['tmp_name'])) {
+            $origName = basename((string) $_FILES['template_file']['name']);
+            if (!empty($origName)) {
+                $fileName = $origName;
+            }
+            $targetPath = $uploadDir . '/' . $fileName;
+            move_uploaded_file($_FILES['template_file']['tmp_name'], $targetPath);
+            $fileSizeKb = (int) ceil(filesize($targetPath) / 1024);
+        } else {
+            if (!file_exists($targetPath)) {
+                file_put_contents($targetPath, "SIGNET TEMPLATE VERSION DOCX: " . $template['name'] . " " . $versionString);
+            }
+        }
+
+        // Simpan versi baru dan jadikan aktif
+        $newVersionId = $verModel->createVersion([
+            'template_id'    => $templateId,
+            'version_string' => $versionString,
+            'version_number' => $nextNum,
+            'file_path'      => $relPath,
+            'file_name'      => $fileName,
+            'file_size_kb'   => $fileSizeKb ?: 48,
+            'change_notes'   => $notes,
+            'is_active'      => 1,
+            'uploaded_by'    => $userId,
         ]);
 
-        $_SESSION['staff_template_versions'][$templateId] = $currentVersions;
+        // Aktifkan versi ini di master template
+        $templateModel->activateVersion($templateId, $newVersionId);
 
-        Flash::set('success', 'Versi baru (' . $versionNumber . ') berhasil diunggah dan dijadikan versi aktif.');
+        Flash::set('success', 'Versi baru (' . $versionString . ') berhasil diunggah dan dijadikan versi aktif.');
         $this->redirect('/staff/templates/' . $templateId . '/versions');
     }
 
@@ -157,31 +223,46 @@ class TemplateController extends Controller {
         $verId = (int) $versionId;
 
         $templateModel = new DocumentTemplate();
-        $currentVersions = $templateModel->getVersions($templateId);
-        foreach ($currentVersions as &$cv) {
-            $cv['is_active'] = ((int) $cv['id'] === $verId) ? 1 : 0;
+        $success = $templateModel->activateVersion($templateId, $verId);
+
+        if ($success) {
+            Flash::set('success', 'Versi berhasil diaktifkan sebagai acuan template resmi.');
+        } else {
+            Flash::set('danger', 'Gagal mengaktifkan versi template.');
         }
-        unset($cv);
 
-        $_SESSION['staff_template_versions'][$templateId] = $currentVersions;
-
-        Flash::set('success', 'Versi berhasil diaktifkan sebagai acuan template resmi.');
         $this->redirect('/staff/templates/' . $templateId . '/versions');
     }
 
     /**
-     * Download template berkas
+     * Download template berkas aktif
      */
     public function download(Request $request, Response $response, string $id): void {
         $templateId = (int) $id;
         $templateModel = new DocumentTemplate();
         $template = $templateModel->getDetailsById($templateId);
-        
-        $filename = $template['file_name'] ?? 'template-surat.docx';
-        
-        // Simulasikan file download jika tidak ada fisik di server
+
+        if (!$template) {
+            Flash::set('danger', 'Template tidak ditemukan.');
+            $this->redirect('/staff/templates');
+            return;
+        }
+
+        $filePath = __DIR__ . '/../../../public/' . ltrim((string)$template['file_path'], '/');
+        $fileName = $template['file_name'] ?? basename((string)$template['file_path']) ?? 'template-surat.docx';
+
+        if (file_exists($filePath)) {
+            header('Content-Type: application/vnd.openxmlformats-officedocument.wordprocessingml.document');
+            header('Content-Disposition: attachment; filename="' . $fileName . '"');
+            header('Content-Length: ' . filesize($filePath));
+            header('Pragma: no-cache');
+            header('Expires: 0');
+            readfile($filePath);
+            exit;
+        }
+
         header('Content-Type: application/vnd.openxmlformats-officedocument.wordprocessingml.document');
-        header('Content-Disposition: attachment; filename="' . $filename . '"');
+        header('Content-Disposition: attachment; filename="' . $fileName . '"');
         header('Pragma: no-cache');
         header('Expires: 0');
         echo "SIGNET TEMPLATE FILE CONTENT: " . ($template['name'] ?? 'Template Surat');
@@ -192,12 +273,27 @@ class TemplateController extends Controller {
      * Download versi template tertentu
      */
     public function downloadVersion(Request $request, Response $response, string $id, string $versionId): void {
-        $filename = 'template-surat-v' . $versionId . '.docx';
+        $verModel = new DocumentTemplateVersion();
+        $ver = $verModel->findById((int) $versionId);
+
+        $fileName = $ver['file_name'] ?? ('template-surat-v' . $versionId . '.docx');
+        $filePath = !empty($ver['file_path']) ? (__DIR__ . '/../../../public/' . ltrim((string)$ver['file_path'], '/')) : null;
+
+        if ($filePath && file_exists($filePath)) {
+            header('Content-Type: application/vnd.openxmlformats-officedocument.wordprocessingml.document');
+            header('Content-Disposition: attachment; filename="' . $fileName . '"');
+            header('Content-Length: ' . filesize($filePath));
+            header('Pragma: no-cache');
+            header('Expires: 0');
+            readfile($filePath);
+            exit;
+        }
+
         header('Content-Type: application/vnd.openxmlformats-officedocument.wordprocessingml.document');
-        header('Content-Disposition: attachment; filename="' . $filename . '"');
+        header('Content-Disposition: attachment; filename="' . $fileName . '"');
         header('Pragma: no-cache');
         header('Expires: 0');
-        echo "SIGNET TEMPLATE VERSION DOWNLOAD";
+        echo "SIGNET TEMPLATE VERSION DOWNLOAD: " . $fileName;
         exit;
     }
 }

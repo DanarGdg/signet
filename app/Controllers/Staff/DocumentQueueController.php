@@ -12,7 +12,6 @@ use App\Models\AcademicUnit;
 use App\Models\User;
 use App\Models\StaffSubmission;
 use App\Helpers\Session;
-use Core\Database;
 
 class DocumentQueueController extends Controller {
     private Document $documentModel;
@@ -56,56 +55,10 @@ class DocumentQueueController extends Controller {
     /**
      * Pemohon dokumen: mahasiswa, dosen atas nama, atau internal jurusan.
      *
-     * @return array<string, mixed>|null
+     * @return array<string, mixed>
      */
-    private function resolveSubmitter(array $doc): ?array {
-        $pdo = Database::getInstance()->getConnection();
-
-        if (!empty($doc['student_id'])) {
-            $stmt = $pdo->prepare("
-                SELECT s.*, s.name, s.class_name AS class, u.email,
-                       au.name AS academic_unit_name, au.code AS academic_unit_code,
-                       'student' AS owner_type
-                FROM students s
-                JOIN users u ON s.user_id = u.id
-                LEFT JOIN academic_units au ON s.academic_unit_id = au.id
-                WHERE s.id = :sid
-                LIMIT 1
-            ");
-            $stmt->execute(['sid' => (int) $doc['student_id']]);
-            $row = $stmt->fetch();
-            if ($row) {
-                return $row;
-            }
-        }
-
-        if (!empty($doc['on_behalf_lecturer_id'])) {
-            $stmt = $pdo->prepare("
-                SELECT l.id, l.name, l.nip AS nim, '-' AS class, u.email,
-                       au.name AS academic_unit_name, au.code AS academic_unit_code,
-                       'lecturer' AS owner_type
-                FROM lecturers l
-                LEFT JOIN users u ON l.user_id = u.id
-                LEFT JOIN academic_units au ON l.academic_unit_id = au.id
-                WHERE l.id = :lid
-                LIMIT 1
-            ");
-            $stmt->execute(['lid' => (int) $doc['on_behalf_lecturer_id']]);
-            $row = $stmt->fetch();
-            if ($row) {
-                return $row;
-            }
-        }
-
-        return [
-            'name'               => 'Internal Jurusan',
-            'nim'                => '-',
-            'class'              => '-',
-            'email'              => null,
-            'academic_unit_name' => 'Jurusan Teknik Informatika dan Komputer',
-            'academic_unit_code' => 'JTIK',
-            'owner_type'         => 'internal',
-        ];
+    private function resolveSubmitter(array $doc): array {
+        return $this->documentModel->resolveSubmitter($doc);
     }
 
     /**
@@ -237,21 +190,9 @@ class DocumentQueueController extends Controller {
         $documentType = $this->documentTypeModel->find((int) ($doc['document_type_id'] ?? 0));
 
         $submitter = $this->resolveSubmitter($doc);
-        $pdo = Database::getInstance()->getConnection();
 
         // Ambil rute default berdasarkan document_type_id untuk keperluan reset di modal
-        $defaultRouteStmt = $pdo->prepare("
-            SELECT ar.step_order, ar.role_label, ar.action_type, 'pending' AS status,
-                   ar.assigned_lecturer_id AS verifier_id,
-                   l.name AS verifier_name, l.position AS verifier_position, au.name AS verifier_unit
-            FROM approval_routes ar
-            LEFT JOIN lecturers l ON ar.assigned_lecturer_id = l.id
-            LEFT JOIN academic_units au ON l.academic_unit_id = au.id
-            WHERE ar.document_type_id = :type_id AND ar.role_type != 'staff_tu'
-            ORDER BY ar.step_order ASC
-        ");
-        $defaultRouteStmt->execute(['type_id' => (int) ($doc['document_type_id'] ?? 2)]);
-        $defaultSteps = $defaultRouteStmt->fetchAll() ?: [];
+        $defaultSteps = $this->documentModel->getDefaultApprovalSteps((int) ($doc['document_type_id'] ?? 2));
 
         // Jika tahapan verifikasi belum diisi, ambil default dari approval_routes
         if (empty($steps)) {
@@ -259,13 +200,7 @@ class DocumentQueueController extends Controller {
         }
 
         // Ambil daftar verifikator / dosen yang tersedia untuk modal ubah alur
-        $lecturersStmt = $pdo->query("
-            SELECT l.id, l.name, l.position, au.name AS academic_unit_name
-            FROM lecturers l
-            LEFT JOIN academic_units au ON l.academic_unit_id = au.id
-            ORDER BY l.id ASC
-        ");
-        $lecturersList = $lecturersStmt->fetchAll();
+        $lecturersList = $this->documentModel->getAvailableLecturers();
 
         // Tentukan tab asal untuk tombol kembali
         $docStatus = (string) ($doc['status'] ?? 'checking_staff');

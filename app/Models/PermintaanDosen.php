@@ -10,452 +10,429 @@ class PermintaanDosen extends Model {
     protected string $table = 'permintaan_dosen';
 
     /**
-     * Fallback mock data jika tabel DB belum siap atau kosong
-     */
-    private function getFallbackData(): array {
-        return [
-            1 => [
-                'id' => 1,
-                'request_code' => 'PMT-2026-0834',
-                'title' => 'Surat Permohonan Kunjungan Industri',
-                'document_type_id' => 2,
-                'document_type_name' => 'Surat Pengantar',
-                'document_type_category' => 'Kegiatan',
-                'requester_id' => 7,
-                'requester_name' => 'Dr. Rina Kartika, M.Kom.',
-                'requester_unit' => 'Teknik Informatika',
-                'assigned_staff_name' => 'Nadia Putri',
-                'target_recipient' => 'PT Nusantara Digital, Jakarta',
-                'purpose' => 'Kunjungan industri mahasiswa semester 5 ke kantor pusat PT Nusantara Digital',
-                'activity_date' => '2026-11-20',
-                'needed_by' => '2026-11-12',
-                'directed_to' => 'Admin Prodi Teknik Informatika',
-                'signer_role' => 'Kajur',
-                'requester_note' => 'Mohon surat dibuat atas nama jurusan. Daftar peserta menyusul setelah konfirmasi dari perusahaan.',
-                'status' => 'baru',
-                'attachments_count' => 2,
-                'first_attachment_name' => 'undangan_kunjungan.pdf',
-                'created_at' => '2026-11-05 08:40:00',
-                'is_sent_without_official' => 0,
-                'sent_file_name' => null,
-                'sent_file_size' => null,
-                'sent_at' => null,
-                'sent_note' => null,
-                'attachments' => [
-                    [
-                        'id' => 1,
-                        'file_name' => 'undangan_kunjungan.pdf',
-                        'file_size' => 319488,
-                        'file_type' => 'pdf',
-                    ],
-                    [
-                        'id' => 2,
-                        'file_name' => 'rencana_kunjungan.xlsx',
-                        'file_size' => 28672,
-                        'file_type' => 'xlsx',
-                    ],
-                ],
-            ],
-            2 => [
-                'id' => 2,
-                'request_code' => 'PMT-2026-0833',
-                'title' => 'Surat Peminjaman Alat Laboratorium',
-                'document_type_id' => 2,
-                'document_type_name' => 'Surat Pengantar',
-                'document_type_category' => 'Administrasi',
-                'requester_id' => 6,
-                'requester_name' => 'Ir. Hendra Wijaya, M.T.',
-                'requester_unit' => 'Teknik Informatika',
-                'assigned_staff_name' => 'Nadia Putri',
-                'target_recipient' => 'Lab Jaringan Komputer PNJ',
-                'purpose' => 'Peminjaman alat lab untuk praktikum mata kuliah Jaringan Komputer Semester Ganjil 2026',
-                'activity_date' => null,
-                'needed_by' => '2026-11-12',
-                'directed_to' => 'Admin Prodi Teknik Informatika',
-                'signer_role' => 'Kajur',
-                'requester_note' => 'Mohon dipercepat untuk jadwal praktikum pekan depan.',
-                'status' => 'baru',
-                'attachments_count' => 2,
-                'first_attachment_name' => 'daftar_alat.xlsx',
-                'created_at' => '2026-11-05 09:15:00',
-                'is_sent_without_official' => 0,
-                'sent_file_name' => null,
-                'sent_file_size' => null,
-                'sent_at' => null,
-                'sent_note' => null,
-                'attachments' => [
-                    [
-                        'id' => 3,
-                        'file_name' => 'daftar_alat.xlsx',
-                        'file_size' => 45056,
-                        'file_type' => 'xlsx',
-                    ],
-                    [
-                        'id' => 4,
-                        'file_name' => 'jadwal_praktikum.pdf',
-                        'file_size' => 102400,
-                        'file_type' => 'pdf',
-                    ],
-                ],
-            ],
-            3 => [
-                'id' => 3,
-                'request_code' => 'PMT-2026-0831',
-                'title' => 'Surat Pengantar Pengabdian Masyarakat',
-                'document_type_id' => 2,
-                'document_type_name' => 'Surat Pengantar',
-                'document_type_category' => 'Kegiatan',
-                'requester_id' => 8,
-                'requester_name' => 'Ratna Wulandari, M.T.',
-                'requester_unit' => 'Teknik Informatika',
-                'assigned_staff_name' => 'Nadia Putri',
-                'target_recipient' => 'Desa Cibeureum, Bogor',
-                'purpose' => 'Kegiatan pengabdian masyarakat bersama dosen dan mahasiswa TI dalam rangka KKN Tematik',
-                'activity_date' => '2026-11-25',
-                'needed_by' => '2026-11-12',
-                'directed_to' => 'Admin Prodi Teknik Informatika',
-                'signer_role' => 'Kajur',
-                'requester_note' => 'Tolong diprioritaskan karena keberangkatan tim pada 13 November.',
-                'status' => 'baru',
-                'attachments_count' => 2,
-                'first_attachment_name' => 'proposal_pengabdian.pdf',
-                'created_at' => '2026-11-03 14:00:00',
-                'is_urgent' => true,
-                'urgent_text' => '3 hari lagi',
-                'is_sent_without_official' => 0,
-                'sent_file_name' => null,
-                'sent_file_size' => null,
-                'sent_at' => null,
-                'sent_note' => null,
-                'attachments' => [
-                    [
-                        'id' => 5,
-                        'file_name' => 'proposal_pengabdian.pdf',
-                        'file_size' => 524288,
-                        'file_type' => 'pdf',
-                    ],
-                ],
-            ],
-            4 => [
-                'id' => 4,
-                'request_code' => 'PMT-2026-0830',
-                'title' => 'Surat Permohonan Narasumber',
-                'document_type_id' => 1,
-                'document_type_name' => 'Surat Permohonan',
-                'document_type_category' => 'Kegiatan',
-                'requester_id' => 9,
-                'requester_name' => 'Agus Prasetyo, M.Kom.',
-                'requester_unit' => 'Teknik Informatika',
-                'assigned_staff_name' => 'Nadia Putri',
-                'target_recipient' => 'Bapak/Ibu Pakar AI dari Industri',
-                'purpose' => 'Mengundang narasumber ahli AI untuk kuliah tamu program studi Teknik Informatika',
-                'activity_date' => '2026-11-28',
-                'needed_by' => '2026-11-12',
-                'directed_to' => 'Admin Prodi Teknik Informatika',
-                'signer_role' => 'Kajur',
-                'requester_note' => null,
-                'status' => 'diproses',
-                'attachments_count' => 2,
-                'first_attachment_name' => 'profil_narasumber.pdf',
-                'created_at' => '2026-11-02 10:30:00',
-                'is_sent_without_official' => 0,
-                'sent_file_name' => null,
-                'sent_file_size' => null,
-                'sent_at' => null,
-                'sent_note' => null,
-                'attachments' => [
-                    [
-                        'id' => 7,
-                        'file_name' => 'profil_narasumber.pdf',
-                        'file_size' => 314572,
-                        'file_type' => 'pdf',
-                    ],
-                ],
-            ],
-            5 => [
-                'id' => 5,
-                'request_code' => 'PMT-2026-0828',
-                'title' => 'Surat Pengantar Observasi Penelitian',
-                'document_type_id' => 2,
-                'document_type_name' => 'Surat Pengantar',
-                'document_type_category' => 'Penelitian',
-                'requester_id' => 10,
-                'requester_name' => 'Maya Anggraini, M.Kom.',
-                'requester_unit' => 'Teknik Informatika',
-                'assigned_staff_name' => 'Nadia Putri',
-                'target_recipient' => 'PT Telkom Indonesia Regional Jawa Barat',
-                'purpose' => 'Observasi dan pengumpulan data untuk penelitian dosen tentang implementasi AI di BUMN',
-                'activity_date' => '2026-12-01',
-                'needed_by' => '2026-11-12',
-                'directed_to' => 'Admin Prodi Teknik Informatika',
-                'signer_role' => 'Kajur',
-                'requester_note' => 'Membutuhkan surat resmi bermaterai untuk lampiran proposal penelitian.',
-                'status' => 'menunggu_info',
-                'attachments_count' => 2,
-                'first_attachment_name' => 'proposal_penelitian.pdf',
-                'created_at' => '2026-10-31 11:00:00',
-                'is_sent_without_official' => 0,
-                'sent_file_name' => null,
-                'sent_file_size' => null,
-                'sent_at' => null,
-                'sent_note' => null,
-                'attachments' => [
-                    [
-                        'id' => 9,
-                        'file_name' => 'proposal_penelitian.pdf',
-                        'file_size' => 629145,
-                        'file_type' => 'pdf',
-                    ],
-                ],
-            ],
-            6 => [
-                'id' => 6,
-                'request_code' => 'PMT-2026-0827',
-                'title' => 'Surat Undangan Seminar Jurusan',
-                'document_type_id' => 2,
-                'document_type_name' => 'Surat Undangan',
-                'document_type_category' => 'Kegiatan',
-                'requester_id' => 7,
-                'requester_name' => 'Dr. Rina Kartika, M.Kom.',
-                'requester_unit' => 'Teknik Informatika',
-                'assigned_staff_name' => 'Nadia Putri',
-                'target_recipient' => 'Seluruh Dosen Program Studi TI',
-                'purpose' => 'Seminar nasional jurusan JTIK dengan tema "Transformasi Digital Pendidikan Vokasi"',
-                'activity_date' => '2026-11-30',
-                'needed_by' => '2026-11-12',
-                'directed_to' => 'Admin Prodi Teknik Informatika',
-                'signer_role' => 'Kajur',
-                'requester_note' => null,
-                'status' => 'diproses',
-                'attachments_count' => 2,
-                'first_attachment_name' => 'rundown.pdf',
-                'created_at' => '2026-10-30 11:00:00',
-                'is_sent_without_official' => 0,
-                'sent_file_name' => null,
-                'sent_file_size' => null,
-                'sent_at' => null,
-                'sent_note' => null,
-                'attachments' => [
-                    [
-                        'id' => 11,
-                        'file_name' => 'rundown.pdf',
-                        'file_size' => 188416,
-                        'file_type' => 'pdf',
-                    ],
-                ],
-            ],
-        ];
-    }
-
-    /**
-     * Dapatkan nama tabel yang aktif di DB (permintaan_dosen atau lecturer_requests)
-     */
-    private function resolveTableName(): string {
-        try {
-            $stmt = $this->db->query("SHOW TABLES LIKE 'permintaan_dosen'");
-            if ($stmt->fetch()) {
-                return 'permintaan_dosen';
-            }
-        } catch (\Throwable $e) {}
-        return 'lecturer_requests';
-    }
-
-    private function resolveAttachmentTableName(): string {
-        try {
-            $stmt = $this->db->query("SHOW TABLES LIKE 'lampiran_permintaan_dosen'");
-            if ($stmt->fetch()) {
-                return 'lampiran_permintaan_dosen';
-            }
-        } catch (\Throwable $e) {}
-        return 'lecturer_request_attachments';
-    }
-
-    /**
-     * Mengambil daftar permintaan dosen dengan filter tab, pencarian, dan jenis surat
+     * Mengambil daftar tiket antrean permintaan dosen untuk sisi Staff TU
+     * Rujukan Query: 04-screen-queries.sql Layar 9.2 (baris 677-705)
      */
     public function getList(string $tab = 'semua_aktif', ?string $search = null, ?string $docType = null): array {
-        try {
-            $tbl = $this->resolveTableName();
-            $attTbl = $this->resolveAttachmentTableName();
+        $sql = "
+            SELECT 
+                pd.id,
+                pd.request_code,
+                pd.title,
+                dt.name AS document_type_name,
+                pd.document_type_category,
+                l.name AS requester_name,
+                l.nip AS requester_nip,
+                au.name AS requester_unit,
+                pd.target_recipient,
+                pd.purpose,
+                pd.activity_date,
+                pd.needed_by,
+                pd.directed_to,
+                pd.signer_role,
+                pd.status,
+                pd.assigned_staff_id,
+                st.name AS assigned_staff_name,
+                pd.requester_note,
+                pd.sent_file_path,
+                pd.sent_file_name,
+                pd.sent_file_size,
+                pd.sent_at,
+                pd.sent_note,
+                pd.is_sent_without_official,
+                pd.created_at,
+                pd.updated_at,
+                COUNT(lpd.id) AS attachments_count,
+                (SELECT lpd2.file_name FROM lampiran_permintaan_dosen lpd2 WHERE lpd2.request_id = pd.id ORDER BY lpd2.id ASC LIMIT 1) AS first_attachment_name
+            FROM {$this->table} pd
+            JOIN document_types dt ON pd.document_type_id = dt.id
+            JOIN lecturers l ON pd.requester_id = l.user_id
+            LEFT JOIN academic_units au ON l.academic_unit_id = au.id
+            LEFT JOIN staff st ON pd.assigned_staff_id = st.user_id
+            LEFT JOIN lampiran_permintaan_dosen lpd ON lpd.request_id = pd.id
+            WHERE 1=1
+        ";
+        $params = [];
 
-            $sql = "
-                SELECT lr.*,
-                       u.name AS requester_name,
-                       COALESCE(au.name, 'Teknik Informatika') AS requester_unit,
-                       (SELECT COUNT(*) FROM {$attTbl} WHERE request_id = lr.id) AS attachments_count,
-                       (SELECT file_name FROM {$attTbl} WHERE request_id = lr.id ORDER BY id ASC LIMIT 1) AS first_attachment_name
-                FROM {$tbl} lr
-                LEFT JOIN users u ON lr.requester_id = u.id
-                LEFT JOIN academic_units au ON u.academic_unit_id = au.id
-                WHERE 1=1
-            ";
-            $params = [];
-
-            // Tab filtering
-            if ($tab === 'semua_aktif') {
-                $sql .= " AND lr.status IN ('baru', 'diproses', 'menunggu_info')";
-            } elseif ($tab === 'baru') {
-                $sql .= " AND lr.status = 'baru'";
-            } elseif ($tab === 'diproses') {
-                $sql .= " AND lr.status = 'diproses'";
-            } elseif ($tab === 'menunggu_info') {
-                $sql .= " AND lr.status = 'menunggu_info'";
-            } elseif ($tab === 'selesai') {
-                $sql .= " AND lr.status = 'selesai'";
-            } elseif ($tab === 'dialihkan') {
-                $sql .= " AND lr.status = 'dialihkan'";
-            }
-
-            // Search filter
-            if (!empty($search)) {
-                $sql .= " AND (lr.title LIKE :search1 OR lr.request_code LIKE :search2 OR u.name LIKE :search3)";
-                $params['search1'] = "%{$search}%";
-                $params['search2'] = "%{$search}%";
-                $params['search3'] = "%{$search}%";
-            }
-
-            $sql .= " ORDER BY lr.id ASC";
-
-            $stmt = $this->db->prepare($sql);
-            $stmt->execute($params);
-            $results = $stmt->fetchAll(PDO::FETCH_ASSOC);
-
-            if (!empty($results)) {
-                return $results;
-            }
-        } catch (\Throwable $e) {
-            // Fallback gracefully to array
+        // Tab filter
+        if ($tab === 'semua_aktif') {
+            $sql .= " AND pd.status IN ('baru', 'diproses', 'menunggu_info')";
+        } elseif (in_array($tab, ['baru', 'diproses', 'menunggu_info', 'selesai', 'dialihkan'])) {
+            $sql .= " AND pd.status = :tab";
+            $params['tab'] = $tab;
         }
 
-        // Filter fallback data
-        $data = $this->getFallbackData();
-        return array_values(array_filter($data, function ($row) use ($tab, $search) {
-            if ($tab === 'semua_aktif' && !in_array($row['status'], ['baru', 'diproses', 'menunggu_info'])) {
-                return false;
-            } elseif ($tab !== 'semua_aktif' && $row['status'] !== $tab) {
-                return false;
-            }
+        // Pencarian judul, kode tiket, atau nama dosen
+        if (!empty($search)) {
+            $sql .= " AND (pd.title LIKE :search1 OR pd.request_code LIKE :search2 OR l.name LIKE :search3)";
+            $params['search1'] = "%{$search}%";
+            $params['search2'] = "%{$search}%";
+            $params['search3'] = "%{$search}%";
+        }
 
-            if (!empty($search)) {
-                $term = strtolower($search);
-                $titleMatch = str_contains(strtolower($row['title']), $term);
-                $codeMatch = str_contains(strtolower($row['request_code']), $term);
-                $dosenMatch = str_contains(strtolower($row['requester_name']), $term);
-                if (!$titleMatch && !$codeMatch && !$dosenMatch) {
-                    return false;
-                }
-            }
-            return true;
-        }));
+        // Filter tipe dokumen
+        if (!empty($docType) && $docType !== 'semua') {
+            $sql .= " AND (dt.name LIKE :docType OR pd.title LIKE :docTypeTitle)";
+            $params['docType'] = "%{$docType}%";
+            $params['docTypeTitle'] = "%{$docType}%";
+        }
+
+        $sql .= " GROUP BY pd.id ORDER BY FIELD(pd.status, 'baru', 'diproses', 'menunggu_info', 'selesai', 'dialihkan'), pd.created_at ASC";
+
+        $stmt = $this->db->prepare($sql);
+        $stmt->execute($params);
+        return $stmt->fetchAll(PDO::FETCH_ASSOC) ?: [];
     }
 
     /**
-     * Mengambil counter untuk metric cards dan badge tabs
+     * Mengambil counter untuk metric cards dan tabs pada antarmuka Staff TU
      */
     public function getCounts(): array {
-        $counts = [
-            'baru' => 0,
-            'diproses' => 0,
-            'menunggu_info' => 0,
-            'selesai' => 0,
-            'dialihkan' => 1,
-            'semua_aktif' => 0,
-            'selesai_bulan_ini' => 14,
-        ];
+        $sql = "
+            SELECT 
+                COUNT(CASE WHEN status = 'baru' THEN 1 END) AS baru,
+                COUNT(CASE WHEN status = 'diproses' THEN 1 END) AS diproses,
+                COUNT(CASE WHEN status = 'menunggu_info' THEN 1 END) AS menunggu_info,
+                COUNT(CASE WHEN status = 'selesai' THEN 1 END) AS selesai,
+                COUNT(CASE WHEN status = 'dialihkan' THEN 1 END) AS dialihkan,
+                COUNT(CASE WHEN status IN ('baru', 'diproses', 'menunggu_info') THEN 1 END) AS semua_aktif,
+                COUNT(CASE WHEN status = 'selesai' AND (
+                    (sent_at IS NOT NULL AND MONTH(sent_at) = MONTH(CURRENT_DATE) AND YEAR(sent_at) = YEAR(CURRENT_DATE))
+                    OR (sent_at IS NULL AND MONTH(updated_at) = MONTH(CURRENT_DATE) AND YEAR(updated_at) = YEAR(CURRENT_DATE))
+                ) THEN 1 END) AS selesai_bulan_ini
+            FROM {$this->table}
+        ";
+        $stmt = $this->db->query($sql);
+        $res = $stmt->fetch(PDO::FETCH_ASSOC);
 
-        try {
-            $tbl = $this->resolveTableName();
-            $stmt = $this->db->query("SELECT status, COUNT(*) as total FROM {$tbl} GROUP BY status");
-            $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
-            foreach ($rows as $r) {
-                $st = $r['status'];
-                $cnt = (int) $r['total'];
-                if (isset($counts[$st])) {
-                    $counts[$st] = $cnt;
-                }
-            }
-            $counts['semua_aktif'] = $counts['baru'] + $counts['diproses'] + $counts['menunggu_info'];
-            return $counts;
-        } catch (\Throwable $e) {
-            return [
-                'baru' => 2,
-                'diproses' => 3,
-                'menunggu_info' => 1,
-                'selesai' => 0,
-                'dialihkan' => 1,
-                'semua_aktif' => 6,
-                'selesai_bulan_ini' => 14,
-            ];
-        }
+        return [
+            'baru'              => (int) ($res['baru'] ?? 0),
+            'diproses'          => (int) ($res['diproses'] ?? 0),
+            'menunggu_info'     => (int) ($res['menunggu_info'] ?? 0),
+            'selesai'           => (int) ($res['selesai'] ?? 0),
+            'dialihkan'         => (int) ($res['dialihkan'] ?? 0),
+            'semua_aktif'       => (int) ($res['semua_aktif'] ?? 0),
+            'selesai_bulan_ini' => (int) ($res['selesai_bulan_ini'] ?? 0),
+        ];
     }
 
     /**
-     * Mengambil detail permintaan berdasarkan ID atau kode
+     * Mengambil rincian detail tiket permintaan berdasarkan ID atau Request Code
      */
     public function getDetail(int|string $id): ?array {
-        try {
-            $tbl = $this->resolveTableName();
-            $attTbl = $this->resolveAttachmentTableName();
+        $sql = "
+            SELECT 
+                pd.*,
+                dt.name AS document_type_name,
+                l.name AS requester_name,
+                l.nip AS requester_nip,
+                au.name AS requester_unit,
+                st.name AS assigned_staff_name
+            FROM {$this->table} pd
+            JOIN document_types dt ON pd.document_type_id = dt.id
+            JOIN lecturers l ON pd.requester_id = l.user_id
+            LEFT JOIN academic_units au ON l.academic_unit_id = au.id
+            LEFT JOIN staff st ON pd.assigned_staff_id = st.user_id
+            WHERE pd.id = :id OR pd.request_code = :code
+            LIMIT 1
+        ";
+        $stmt = $this->db->prepare($sql);
+        $stmt->execute([
+            'id'   => is_numeric($id) ? (int)$id : 0,
+            'code' => (string)$id,
+        ]);
+        $item = $stmt->fetch(PDO::FETCH_ASSOC);
 
-            $sql = "
-                SELECT lr.*,
-                       u.name AS requester_name,
-                       u.nim_nip AS requester_nip,
-                       COALESCE(au.name, 'Teknik Informatika') AS requester_unit
-                FROM {$tbl} lr
-                LEFT JOIN users u ON lr.requester_id = u.id
-                LEFT JOIN academic_units au ON u.academic_unit_id = au.id
-                WHERE lr.id = :id OR lr.request_code = :code
-                LIMIT 1
-            ";
-            $stmt = $this->db->prepare($sql);
-            $stmt->execute(['id' => is_numeric($id) ? (int)$id : 0, 'code' => (string)$id]);
-            $request = $stmt->fetch(PDO::FETCH_ASSOC);
-
-            if ($request) {
-                $attStmt = $this->db->prepare("SELECT * FROM {$attTbl} WHERE request_id = :id ORDER BY id ASC");
-                $attStmt->execute(['id' => $request['id']]);
-                $request['attachments'] = $attStmt->fetchAll(PDO::FETCH_ASSOC);
-                return $request;
-            }
-        } catch (\Throwable $e) {
-            // fallback
+        if (!$item) {
+            return null;
         }
 
-        $fallback = $this->getFallbackData();
-        $numericId = is_numeric($id) ? (int)$id : 1;
-        return $fallback[$numericId] ?? $fallback[1] ?? null;
+        $lampiranModel = new LampiranPermintaanDosen();
+        $item['attachments'] = $lampiranModel->getByRequestId((int)$item['id']);
+        $item['attachments_count'] = count($item['attachments']);
+        return $item;
     }
 
     /**
-     * Kirim berkas langsung ke dosen
+     * Mengambil daftar permintaan khusus untuk dosen yang sedang login
+     * Rujukan Query: 04-screen-queries.sql Layar 9.1 (baris 644-666)
      */
-    public function sendDirectly(int $id, array $data): bool {
-        try {
-            $tbl = $this->resolveTableName();
-            $sql = "
-                UPDATE {$tbl}
-                SET status = 'selesai',
-                    is_sent_without_official = 1,
-                    sent_file_name = :file_name,
-                    sent_file_path = :file_path,
-                    sent_file_size = :file_size,
-                    sent_note = :sent_note,
-                    sent_at = NOW(),
-                    updated_at = NOW()
-                WHERE id = :id
-            ";
-            $stmt = $this->db->prepare($sql);
-            return $stmt->execute([
-                'id' => $id,
-                'file_name' => $data['file_name'] ?? 'Surat_Kunjungan_Industri_Final.pdf',
-                'file_path' => $data['file_path'] ?? 'uploads/lr/Surat_Kunjungan_Industri_Final.pdf',
-                'file_size' => $data['file_size'] ?? 198000,
-                'sent_note' => $data['sent_note'] ?? null,
-            ]);
-        } catch (\Throwable $e) {
+    public function getListByRequester(int $requesterId, string $tab = 'aktif', ?string $search = null): array {
+        $sql = "
+            SELECT 
+                pd.*,
+                dt.name AS document_type_name,
+                l.name AS requester_name,
+                l.nip AS requester_nip,
+                au.name AS requester_unit,
+                st.name AS assigned_staff_name,
+                COUNT(lpd.id) AS attachments_count,
+                (SELECT lpd2.file_name FROM lampiran_permintaan_dosen lpd2 WHERE lpd2.request_id = pd.id ORDER BY lpd2.id ASC LIMIT 1) AS first_attachment_name
+            FROM {$this->table} pd
+            JOIN document_types dt ON pd.document_type_id = dt.id
+            JOIN lecturers l ON pd.requester_id = l.user_id
+            LEFT JOIN academic_units au ON l.academic_unit_id = au.id
+            LEFT JOIN staff st ON pd.assigned_staff_id = st.user_id
+            LEFT JOIN lampiran_permintaan_dosen lpd ON lpd.request_id = pd.id
+            WHERE pd.requester_id = :requester_id
+        ";
+        $params = ['requester_id' => $requesterId];
+
+        if ($tab === 'aktif') {
+            $sql .= " AND pd.status IN ('baru', 'diproses', 'menunggu_info')";
+        } elseif ($tab === 'selesai') {
+            $sql .= " AND pd.status = 'selesai'";
+        } elseif ($tab === 'ditolak') {
+            $sql .= " AND pd.status IN ('dialihkan', 'ditolak')";
+        }
+
+        if (!empty($search)) {
+            $sql .= " AND (pd.title LIKE :search1 OR pd.request_code LIKE :search2)";
+            $params['search1'] = "%{$search}%";
+            $params['search2'] = "%{$search}%";
+        }
+
+        $sql .= " GROUP BY pd.id ORDER BY pd.created_at DESC";
+
+        $stmt = $this->db->prepare($sql);
+        $stmt->execute($params);
+        return $stmt->fetchAll(PDO::FETCH_ASSOC) ?: [];
+    }
+
+    /**
+     * Hitung total per status khusus dosen yang sedang login
+     */
+    public function getCountsByRequester(int $requesterId): array {
+        $sql = "
+            SELECT 
+                COUNT(CASE WHEN status IN ('baru', 'diproses', 'menunggu_info') THEN 1 END) AS aktif,
+                COUNT(CASE WHEN status = 'selesai' THEN 1 END) AS selesai,
+                COUNT(CASE WHEN status IN ('dialihkan', 'ditolak') THEN 1 END) AS ditolak
+            FROM {$this->table}
+            WHERE requester_id = :requester_id
+        ";
+        $stmt = $this->db->prepare($sql);
+        $stmt->execute(['requester_id' => $requesterId]);
+        $res = $stmt->fetch(PDO::FETCH_ASSOC);
+
+        return [
+            'aktif'   => (int) ($res['aktif'] ?? 0),
+            'selesai' => (int) ($res['selesai'] ?? 0),
+            'ditolak' => (int) ($res['ditolak'] ?? 0),
+        ];
+    }
+
+    /**
+     * Membuat tiket permohonan surat dinas baru dari Dosen
+     * Rujukan Skenario C.1 - C.3 (04-screen-queries.sql baris 951-976)
+     */
+    public function createRequest(array $data): array {
+        $year = date('Y');
+        $userId = (int) ($data['user_id'] ?? 7);
+
+        // Alokasi kode tiket PMT-YYYY-XXXX berurutan
+        $seqStmt = $this->db->prepare("SELECT request_code FROM {$this->table} WHERE request_code LIKE :pattern");
+        $seqStmt->execute(['pattern' => "PMT-{$year}-%"]);
+        $existingCodes = $seqStmt->fetchAll(PDO::FETCH_COLUMN);
+
+        $maxSeq = 0;
+        foreach ($existingCodes as $c) {
+            if (preg_match("/PMT-{$year}-(\d+)/", $c, $m)) {
+                $num = (int) $m[1];
+                if ($num > $maxSeq) {
+                    $maxSeq = $num;
+                }
+            }
+        }
+        $requestCode = sprintf("PMT-%s-%04d", $year, $maxSeq + 1);
+
+        $docTypeId = (int) ($data['document_type_id'] ?? 1);
+        if ($docTypeId <= 0) {
+            $docTypeId = 1;
+        }
+
+        // Ambil nama jenis dokumen jika kategori tidak disediakan
+        $category = $data['document_type_category'] ?? null;
+        if (empty($category)) {
+            $dtStmt = $this->db->prepare("SELECT category FROM document_types WHERE id = :id LIMIT 1");
+            $dtStmt->execute(['id' => $docTypeId]);
+            $category = $dtStmt->fetchColumn() ?: 'Kegiatan';
+        }
+
+        $sql = "
+            INSERT INTO {$this->table} (
+                request_code, title, document_type_id, document_type_category,
+                requester_id, assigned_staff_id, target_recipient, purpose,
+                activity_date, needed_by, directed_to, signer_role, requester_note,
+                status, created_at, updated_at
+            ) VALUES (
+                :request_code, :title, :document_type_id, :document_type_category,
+                :requester_id, NULL, :target_recipient, :purpose,
+                :activity_date, :needed_by, :directed_to, :signer_role, :requester_note,
+                'baru', NOW(), NOW()
+            )
+        ";
+
+        $stmt = $this->db->prepare($sql);
+        $title = $data['title'] ?? 'Surat Permintaan';
+        $stmt->execute([
+            'request_code'           => $requestCode,
+            'title'                  => $title,
+            'document_type_id'       => $docTypeId,
+            'document_type_category' => $category,
+            'requester_id'           => $userId,
+            'target_recipient'       => $data['target_recipient'] ?? '',
+            'purpose'                => $data['purpose'] ?? '',
+            'activity_date'          => !empty($data['activity_date']) ? $data['activity_date'] : null,
+            'needed_by'              => !empty($data['needed_by']) ? $data['needed_by'] : date('Y-m-d', strtotime('+7 days')),
+            'directed_to'            => $data['directed_to'] ?? 'Admin Prodi Teknik Informatika',
+            'signer_role'            => $data['signer_role'] ?? 'Biar Staff TU yang menentukan',
+            'requester_note'         => $data['requester_note'] ?? null,
+        ]);
+
+        $newId = (int) $this->db->lastInsertId();
+
+        // Cari staff TU penerima notifikasi default (users.id = 2)
+        $staffStmt = $this->db->query("SELECT user_id FROM staff LIMIT 1");
+        $staffUserId = (int) ($staffStmt ? $staffStmt->fetchColumn() : 2) ?: 2;
+
+        // Notifikasi ke Staff TU
+        $notifSql = "INSERT INTO notifications (user_id, document_id, title, message) VALUES (:uid, NULL, :title, :msg)";
+        $notifStmt = $this->db->prepare($notifSql);
+        $notifStmt->execute([
+            'uid'   => $staffUserId,
+            'title' => 'Permintaan Surat Baru dari Dosen',
+            'msg'   => "Dosen mengajukan permohonan surat dinas {$title} ({$requestCode})",
+        ]);
+
+        // Audit Log Dosen
+        $auditSql = "INSERT INTO audit_logs (user_id, document_id, action, description) VALUES (:uid, NULL, 'SUBMIT_LECTURER_REQUEST', :desc)";
+        $auditStmt = $this->db->prepare($auditSql);
+        $auditStmt->execute([
+            'uid'  => $userId,
+            'desc' => "Dosen mengajukan permohonan surat dinas {$requestCode}",
+        ]);
+
+        return [
+            'id'           => $newId,
+            'request_code' => $requestCode,
+        ];
+    }
+
+    /**
+     * Membatalkan permohonan dinas dosen (hanya jika berstatus 'baru')
+     */
+    public function cancelRequest(int $id, int $userId, string $reason = 'Dibatalkan oleh dosen pemohon'): bool {
+        $checkStmt = $this->db->prepare("SELECT id, request_code, status FROM {$this->table} WHERE id = :id AND requester_id = :uid LIMIT 1");
+        $checkStmt->execute(['id' => $id, 'uid' => $userId]);
+        $row = $checkStmt->fetch(PDO::FETCH_ASSOC);
+
+        if (!$row || ($row['status'] ?? '') !== 'baru') {
             return false;
         }
+
+        $sql = "
+            UPDATE {$this->table}
+            SET status = 'dialihkan',
+                cancel_reason = :reason,
+                updated_at = NOW()
+            WHERE id = :id AND requester_id = :uid AND status = 'baru'
+        ";
+        $stmt = $this->db->prepare($sql);
+        $ok = $stmt->execute([
+            'reason' => $reason,
+            'id'     => $id,
+            'uid'    => $userId,
+        ]);
+
+        if ($ok) {
+            $auditSql = "INSERT INTO audit_logs (user_id, document_id, action, description) VALUES (:uid, NULL, 'CANCEL_LECTURER_REQUEST', :desc)";
+            $this->db->prepare($auditSql)->execute([
+                'uid'  => $userId,
+                'desc' => "Dosen membatalkan tiket permohonan surat " . ($row['request_code'] ?? (string)$id),
+            ]);
+        }
+
+        return $ok;
+    }
+
+    /**
+     * Menyelesaikan tiket permohonan dosen dan mengirimkan berkas jadi langsung
+     * Rujukan Skenario C.5 (04-screen-queries.sql baris 986-1002)
+     */
+    public function sendDirectly(int $id, array $data, ?int $staffUserId = null): bool {
+        $detailStmt = $this->db->prepare("SELECT id, request_code, title, requester_id, assigned_staff_id FROM {$this->table} WHERE id = :id LIMIT 1");
+        $detailStmt->execute(['id' => $id]);
+        $ticket = $detailStmt->fetch(PDO::FETCH_ASSOC);
+
+        if (!$ticket) {
+            return false;
+        }
+
+        $staffId = $staffUserId ?: (int) ($ticket['assigned_staff_id'] ?? 2) ?: 2;
+        $requesterId = (int) $ticket['requester_id'];
+
+        $sql = "
+            UPDATE {$this->table}
+            SET status = 'selesai',
+                assigned_staff_id = :staff_id,
+                is_sent_without_official = :is_sent_without_official,
+                sent_file_name = :file_name,
+                sent_file_path = :file_path,
+                sent_file_size = :file_size,
+                sent_note = :sent_note,
+                sent_at = NOW(),
+                updated_at = NOW()
+            WHERE id = :id
+        ";
+
+        $stmt = $this->db->prepare($sql);
+        $ok = $stmt->execute([
+            'id'                       => $id,
+            'staff_id'                 => $staffId,
+            'is_sent_without_official' => (int) ($data['is_sent_without_official'] ?? 1),
+            'file_name'                => $data['file_name'] ?? 'Surat_Dinas_Final.pdf',
+            'file_path'                => $data['file_path'] ?? 'uploads/permintaan_dosen/selesai/Surat_Dinas_Final.pdf',
+            'file_size'                => (int) ($data['file_size'] ?? 198000),
+            'sent_note'                => $data['sent_note'] ?? null,
+        ]);
+
+        if ($ok) {
+            // Notifikasi ke Dosen Pemohon
+            $notifSql = "INSERT INTO notifications (user_id, document_id, title, message) VALUES (:uid, NULL, :title, :msg)";
+            $this->db->prepare($notifSql)->execute([
+                'uid'   => $requesterId,
+                'title' => 'Surat Permintaan Siap',
+                'msg'   => "Permintaan surat '{$ticket['title']}' ({$ticket['request_code']}) telah selesai diproses oleh Staff TU.",
+            ]);
+
+            // Audit Log Staff TU
+            $auditSql = "INSERT INTO audit_logs (user_id, document_id, action, description) VALUES (:uid, NULL, 'FULFILL_LECTURER_REQUEST', :desc)";
+            $this->db->prepare($auditSql)->execute([
+                'uid'  => $staffId,
+                'desc' => "Staff TU menyelesaikan tiket {$ticket['request_code']} dan mengirim berkas jadi ke dosen",
+            ]);
+        }
+
+        return $ok;
+    }
+
+    /**
+     * Tambahkan lampiran berkas untuk permintaan dosen
+     */
+    public function addAttachment(int $requestId, array $fileData): int {
+        $lampiranModel = new LampiranPermintaanDosen();
+        return $lampiranModel->addAttachment($requestId, $fileData);
+    }
+
+    /**
+     * Menghapus permintaan surat beserta lampirannya
+     */
+    public function deleteRequest(int $id): bool {
+        $lampiranModel = new LampiranPermintaanDosen();
+        $lampiranModel->deleteByRequestId($id);
+
+        $stmt = $this->db->prepare("DELETE FROM {$this->table} WHERE id = :id");
+        return $stmt->execute(['id' => $id]);
     }
 }
-

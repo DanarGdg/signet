@@ -13,14 +13,18 @@ use App\Models\Document;
 class VerificationController extends Controller {
 
     /**
-     * Tampilan utama Verifikasi Dokumen Mahasiswa
+     * Tampilan utama Verifikasi Dokumen Publik / Mahasiswa
      */
     public function index(Request $request, Response $response): void {
         $body = $request->getBody();
         $code = trim((string) ($body['code'] ?? ''));
-        $state = trim((string) ($body['state'] ?? ''));
-        $tab = trim((string) ($body['tab'] ?? 'code'));
-        $pdfFilename = trim((string) ($body['pdf_file'] ?? 'PNJ-TI-2026-0117-4M8Q.pdf'));
+        if ($code === '' && isset($_GET['code'])) {
+            $code = trim((string) $_GET['code']);
+        }
+
+        $state = trim((string) ($body['state'] ?? ($_GET['state'] ?? '')));
+        $tab = trim((string) ($body['tab'] ?? ($_GET['tab'] ?? 'code')));
+        $pdfFilename = trim((string) ($body['pdf_file'] ?? ($_GET['pdf_file'] ?? 'PNJ-TI-2026-0117-4M8Q.pdf')));
         $isFileVerified = false;
         
         $document = null;
@@ -29,83 +33,61 @@ class VerificationController extends Controller {
         $statusType = null;
         $searched = false;
 
-        // Dukungan pengujian cepat sesuai 6 varian visual Figma
+        $documentModel = new Document();
+
+        // Dukungan pengujian cepat sesuai varian visual Figma
         if ($state === 'invalid') {
-            // Foto 3 Batch 1: Dokumen Tidak Valid / Tidak Ditemukan
             $searched = true;
-            $code = $code ?: 'PNJ-TI-2026-0117-4M8Q';
+            $code = $code ?: 'DOC-PALS-9999';
             $statusType = 'not_found';
             $tab = 'code';
         } elseif ($state === 'berbeda' || $state === 'tampered') {
-            // Foto 3 Batch 2: Tab Unggah PDF, Berkas Berbeda (Isi berkas berbeda)
             $searched = true;
             $tab = 'upload';
             $isFileVerified = false;
-            $code = $code ?: 'PNJ-TI-2026-0117-4M8Q';
-            $pdfFilename = 'PNJ-TI-2026-0117-4M8Q.pdf';
-            $documentModel = new Document();
-            $document = $documentModel->findForVerification('PNJ/TI/2026/0099') ?: $documentModel->findForVerification('PNJ/TI/2026/0117');
+            $code = $code ?: 'PGJ-2026-0101';
+            $pdfFilename = $pdfFilename ?: 'berkas_berbeda.pdf';
+            $document = $documentModel->verifyPublicDocument('PGJ-2026-0101') ?: $documentModel->verifyPublicDocument('MND-2026-0099');
             if ($document) {
                 $verificationSteps = $documentModel->getVerificationSteps((int) $document['id']);
                 $signatures = $documentModel->getSignatures((int) $document['id']);
             }
             $statusType = 'tampered';
         } elseif ($state === 'mandiri' || $state === 'self_sign') {
-            // Foto 2 Batch 2: Verifikasi Dokumen Tanda Tangan Sendiri
             $searched = true;
-            $tab = 'upload';
+            $tab = 'code';
             $isFileVerified = true;
-            $code = $code ?: 'PNJ-TI-2026-0117-4M8Q';
-            $pdfFilename = 'PNJ-TI-2026-0117-4M8Q.pdf';
-            $documentModel = new Document();
-            $document = $documentModel->findForVerification('PNJ/TI/2026/0099') ?: $documentModel->findForVerification('PNJ/TI/2026/0117');
+            $code = $code ?: 'MND-2026-0099';
+            $document = $documentModel->verifyPublicDocument($code) ?: $documentModel->verifyPublicDocument('PNJ/TI/2026/0099');
             if ($document) {
                 $verificationSteps = $documentModel->getVerificationSteps((int) $document['id']);
                 $signatures = $documentModel->getSignatures((int) $document['id']);
             }
             $statusType = 'valid_self_sign';
-        } elseif ($state === 'pdf_match' || $state === 'sesuai') {
-            // Foto 1 Batch 2: Tab Unggah PDF, Berkas Sesuai (Official MBKM dengan stepper 2 tahap)
+        } elseif ($state === 'pdf_match' || $state === 'sesuai' || $state === 'pejabat' || $state === 'mbkm') {
             $searched = true;
-            $tab = 'upload';
+            $tab = 'code';
             $isFileVerified = true;
-            $code = $code ?: 'PNJ-TI-2026-0117-4M8Q';
-            $pdfFilename = 'PNJ-TI-2026-0117-4M8Q.pdf';
-            $documentModel = new Document();
-            $document = $documentModel->findForVerification('PNJ/TI/2026/0117');
+            $code = $code ?: 'PGJ-2026-0101';
+            $document = $documentModel->verifyPublicDocument($code) ?: $documentModel->verifyPublicDocument('042/PL27.15/KM/2026');
             if ($document) {
                 $verificationSteps = $documentModel->getVerificationSteps((int) $document['id']);
                 $signatures = $documentModel->getSignatures((int) $document['id']);
             }
             $statusType = 'valid_official';
         } elseif ($state === 'dosen' || $state === 'lecturer') {
-            // Foto 2 Batch 1: Tanda Tangan Dosen
             $searched = true;
             $tab = 'code';
-            $code = $code ?: 'PNJ-TI-2026-0117-4M8Q';
-            $documentModel = new Document();
-            $document = $documentModel->findForVerification('PNJ-TI-2026-0118-DOSEN');
+            $code = $code ?: 'PNJ-TI-2026-0118-DOSEN';
+            $document = $documentModel->verifyPublicDocument($code) ?: $documentModel->verifyPublicDocument('PNJ/TI/2026/0118');
             if ($document) {
                 $verificationSteps = $documentModel->getVerificationSteps((int) $document['id']);
                 $signatures = $documentModel->getSignatures((int) $document['id']);
             }
             $statusType = 'valid_lecturer';
-        } elseif ($state === 'pejabat' || $state === 'mbkm') {
-            // Foto 1 Batch 1: Official MBKM (Mode kode verifikasi)
-            $searched = true;
-            $tab = 'code';
-            $code = $code ?: 'PNJ-TI-2026-0117-4M8Q';
-            $documentModel = new Document();
-            $document = $documentModel->findForVerification('PNJ/TI/2026/0117');
-            if ($document) {
-                $verificationSteps = $documentModel->getVerificationSteps((int) $document['id']);
-                $signatures = $documentModel->getSignatures((int) $document['id']);
-            }
-            $statusType = 'valid_official';
         } elseif ($code !== '') {
             $searched = true;
-            $documentModel = new Document();
-            $document = $documentModel->findForVerification($code);
+            $document = $documentModel->verifyPublicDocument($code);
 
             if ($document) {
                 $verificationSteps = $documentModel->getVerificationSteps((int) $document['id']);
@@ -115,6 +97,11 @@ class VerificationController extends Controller {
                 $statusType = 'not_found';
             }
         }
+
+        $userRole = (string) Session::get('role', 'guest');
+        $layout = in_array($userRole, ['dosen', 'verifikator', 'penandatangan'], true)
+            ? 'dosen'
+            : ($userRole === 'staff_tu' ? 'staff' : 'app');
 
         $this->render('mahasiswa.verification.index', [
             'title'             => 'Verifikasi Dokumen',
@@ -130,14 +117,7 @@ class VerificationController extends Controller {
             'verificationSteps' => $verificationSteps,
             'signatures'        => $signatures,
             'statusType'        => $statusType,
-        ], (function() {
-            $userRole = (string) \App\Helpers\Session::get('role', 'mahasiswa');
-            return match ($userRole) {
-                'dosen'    => 'dosen',
-                'staff_tu' => 'staff',
-                default    => 'app',
-            };
-        })());
+        ], $layout);
     }
 
     /**
@@ -184,7 +164,7 @@ class VerificationController extends Controller {
         }
 
         $documentModel = new Document();
-        $document = $documentModel->findForVerification($code ?: 'PNJ/TI/2026/0117');
+        $document = $documentModel->verifyPublicDocument($code);
 
         $verificationSteps = [];
         $signatures = [];
@@ -197,6 +177,11 @@ class VerificationController extends Controller {
         } elseif ($isTampered) {
             $statusType = 'tampered';
         }
+
+        $userRole = (string) Session::get('role', 'guest');
+        $layout = in_array($userRole, ['dosen', 'verifikator', 'penandatangan'], true)
+            ? 'dosen'
+            : ($userRole === 'staff_tu' ? 'staff' : 'app');
 
         $this->render('mahasiswa.verification.index', [
             'title'             => 'Verifikasi Dokumen',
@@ -212,14 +197,7 @@ class VerificationController extends Controller {
             'verificationSteps' => $verificationSteps,
             'signatures'        => $signatures,
             'statusType'        => $statusType,
-        ], (function() {
-            $userRole = (string) \App\Helpers\Session::get('role', 'mahasiswa');
-            return match ($userRole) {
-                'dosen'    => 'dosen',
-                'staff_tu' => 'staff',
-                default    => 'app',
-            };
-        })());
+        ], $layout);
     }
 
     /**
@@ -228,12 +206,13 @@ class VerificationController extends Controller {
     private function determineStatusType(array $document): string {
         $status = $document['status'] ?? '';
         $routeType = $document['route_type'] ?? '';
+        $signatureType = $document['signature_type'] ?? '';
 
         if ($status === 'signed') {
             if ($routeType === 'langsung_dosen') {
                 return 'valid_lecturer';
             }
-            if ($routeType === 'tanda_tangan_mandiri') {
+            if ($routeType === 'tanda_tangan_mandiri' || $signatureType === 'self_sign' || $signatureType === 'mandiri') {
                 return 'valid_self_sign';
             }
             return 'valid_official';
