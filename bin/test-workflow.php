@@ -53,6 +53,7 @@ $testSuites = [
     'Integrasi: State Machine Alur Dokumen (DocumentWorkflow)' => new \Tests\Unit\DocumentWorkflowTest(),
     'Unit: Otentikasi, Peran & Profil Pengguna (AuthenticationAndUser)' => new \Tests\Unit\AuthenticationAndUserTest(),
     'Unit: Model Jabatan & Suksesi Approval (PositionModel)' => new \Tests\Unit\PositionModelTest(),
+    'Unit: Dashboard Staff TU & Antrean Terlama (StaffDashboard)' => new \Tests\Unit\StaffDashboardTest(),
 ];
 
 foreach ($testSuites as $suiteTitle => $suiteInstance) {

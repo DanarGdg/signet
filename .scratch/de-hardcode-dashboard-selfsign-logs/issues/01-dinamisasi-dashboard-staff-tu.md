@@ -4,15 +4,15 @@
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** done
 
 ## Acceptance Criteria
-- [ ] View `app/Views/staff/beranda/index.php` tidak lagi menimpa variabel controller dengan array dummy hardcoded.
-- [ ] Kartu statistik beranda (Perlu Diperiksa, Menunggu Pejabat, Pengajuan dalam Proses, Permintaan Dosen) menampilkan angka agregasi nyata dari basis data `signet_v2` sesuai unit akademik staf login (jurusan/prodi).
-- [ ] Banner peringatan dokumen tertunda > 2 hari hanya muncul jika ada dokumen `checking_staff` berumur > 48 jam pada unit bersangkutan.
-- [ ] Tabel dokumen terlama menampilkan dokumen riil dari basis data (kode pengajuan, judul, nama pemohon, NIM, dan lama menunggu) tanpa string fiktif seperti *"Bagas Wicaksono"*.
-- [ ] Rantai alur persetujuan pada tabel dokumen terlama diresolusi secara dinamis dari tabel `document_approval_steps` dan menandai langkah yang sedang aktif.
-- [ ] Tombol aksi "Periksa" pada setiap baris dokumen terlama mengarahkan staf ke halaman verifikasi dokumen spesifik (`/staff/queue/verify/{id}` atau `/staff/queue/detail/{id}`).
-- [ ] Jika antrean dokumen kosong, tabel beranda menampilkan kondisi *empty state* yang rapi.
-- [ ] Nama staf dan label unit kerja pada header beranda tampil dinamis sesuai akun sesi aktif.
-- [ ] Menjalankan `php -l` pada controller dan view yang diubah bebas dari kesalahan sintaks.
+- [x] View `app/Views/staff/beranda/index.php` tidak lagi menimpa variabel controller dengan array dummy hardcoded.
+- [x] Kartu statistik beranda (Perlu Diperiksa, Menunggu Pejabat, Pengajuan dalam Proses, Permintaan Dosen) menampilkan angka agregasi nyata dari basis data `signet_v2` sesuai unit akademik staf login (jurusan/prodi).
+- [x] Banner peringatan dokumen tertunda > 2 hari hanya muncul jika ada dokumen `checking_staff` berumur > 48 jam pada unit bersangkutan.
+- [x] Tabel dokumen terlama menampilkan dokumen riil dari basis data (kode pengajuan, judul, nama pemohon, NIM, dan lama menunggu) tanpa string fiktif seperti *"Bagas Wicaksono"*.
+- [x] Rantai alur persetujuan pada tabel dokumen terlama diresolusi secara dinamis dari tabel `document_approval_steps` dan menandai langkah yang sedang aktif.
+- [x] Tombol aksi "Periksa" pada setiap baris dokumen terlama mengarahkan staf ke halaman verifikasi dokumen spesifik (`/staff/queue/verify/{id}` atau `/staff/queue/detail/{id}`).
+- [x] Jika antrean dokumen kosong, tabel beranda menampilkan kondisi *empty state* yang rapi.
+- [x] Nama staf dan label unit kerja pada header beranda tampil dinamis sesuai akun sesi aktif.
+- [x] Menjalankan `php -l` pada controller dan view yang diubah bebas dari kesalahan sintaks.

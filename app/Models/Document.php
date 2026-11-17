@@ -902,8 +902,8 @@ class Document extends Model {
      */
     public function getStaffDashboardStats(int $academicUnitId, string $unitType = 'prodi'): array {
         $whereUnit = ($unitType === 'jurusan')
-            ? "(d.applicant_academic_unit_id = :uid OR d.applicant_academic_unit_id IN (SELECT id FROM academic_units WHERE parent_id = :uid_p))"
-            : "d.applicant_academic_unit_id = :uid";
+            ? "(d.applicant_academic_unit_id = :uid OR d.applicant_academic_unit_id IN (SELECT id FROM academic_units WHERE parent_id = :uid_p) OR s.academic_unit_id = :uid_s OR s.academic_unit_id IN (SELECT id FROM academic_units WHERE parent_id = :uid_sp))"
+            : "(d.applicant_academic_unit_id = :uid OR (d.applicant_academic_unit_id IS NULL AND s.academic_unit_id = :uid_s))";
 
         $sql = "
             SELECT 
@@ -914,12 +914,17 @@ class Document extends Model {
                 COUNT(CASE WHEN d.status = 'checking_staff' AND d.created_at < DATE_SUB(NOW(), INTERVAL 2 DAY) THEN 1 END) AS count_waiting_over_2_days,
                 (SELECT COUNT(*) FROM permintaan_dosen pd WHERE pd.status = 'baru') AS count_new_lecturer_requests
             FROM {$this->table} d
+            LEFT JOIN students s ON d.applicant_user_id = s.user_id AND d.applicant_type = 'mahasiswa'
             WHERE {$whereUnit}
         ";
         $stmt = $this->db->prepare($sql);
-        $params = ['uid' => $academicUnitId];
+        $params = [
+            'uid'   => $academicUnitId,
+            'uid_s' => $academicUnitId,
+        ];
         if ($unitType === 'jurusan') {
-            $params['uid_p'] = $academicUnitId;
+            $params['uid_p']  = $academicUnitId;
+            $params['uid_sp'] = $academicUnitId;
         }
         $stmt->execute($params);
         $res = $stmt->fetch(\PDO::FETCH_ASSOC);
@@ -939,14 +944,15 @@ class Document extends Model {
      */
     public function getOldestStaffQueueDocuments(int $academicUnitId, string $unitType = 'prodi', int $limit = 5): array {
         $whereUnit = ($unitType === 'jurusan')
-            ? "(d.applicant_academic_unit_id = :uid OR d.applicant_academic_unit_id IN (SELECT id FROM academic_units WHERE parent_id = :uid_p))"
-            : "d.applicant_academic_unit_id = :uid";
+            ? "(d.applicant_academic_unit_id = :uid OR d.applicant_academic_unit_id IN (SELECT id FROM academic_units WHERE parent_id = :uid_p) OR s.academic_unit_id = :uid_s OR s.academic_unit_id IN (SELECT id FROM academic_units WHERE parent_id = :uid_sp))"
+            : "(d.applicant_academic_unit_id = :uid OR (d.applicant_academic_unit_id IS NULL AND s.academic_unit_id = :uid_s))";
 
         $sql = "
             SELECT 
                 d.id,
                 d.submission_code,
                 d.title,
+                d.document_type_id,
                 dt.name AS document_type_name,
                 d.route_type,
                 COALESCE(s.name, l.name, au.name, 'Pemohon') AS applicant_name,
@@ -965,27 +971,100 @@ class Document extends Model {
         ";
         $stmt = $this->db->prepare($sql);
         $stmt->bindValue(':uid', $academicUnitId, \PDO::PARAM_INT);
+        $stmt->bindValue(':uid_s', $academicUnitId, \PDO::PARAM_INT);
         if ($unitType === 'jurusan') {
             $stmt->bindValue(':uid_p', $academicUnitId, \PDO::PARAM_INT);
+            $stmt->bindValue(':uid_sp', $academicUnitId, \PDO::PARAM_INT);
         }
         $stmt->bindValue(':lim', $limit, \PDO::PARAM_INT);
         $stmt->execute();
         $rows = $stmt->fetchAll(\PDO::FETCH_ASSOC);
 
+        if (empty($rows)) {
+            return [];
+        }
+
+        $docIds = array_column($rows, 'id');
+        $stepsByDoc = [];
+        if (!empty($docIds)) {
+            $inPlaceholders = implode(',', array_fill(0, count($docIds), '?'));
+            $stepSql = "
+                SELECT das.document_id, das.step_order, das.role_type, das.role_label, das.status
+                FROM document_approval_steps das
+                WHERE das.document_id IN ($inPlaceholders)
+                ORDER BY das.document_id, das.step_order ASC
+            ";
+            $stepStmt = $this->db->prepare($stepSql);
+            $stepStmt->execute($docIds);
+            while ($stepRow = $stepStmt->fetch(\PDO::FETCH_ASSOC)) {
+                $stepsByDoc[(int)$stepRow['document_id']][] = $stepRow;
+            }
+        }
+
         $result = [];
         foreach ($rows as $r) {
+            $docId = (int) $r['id'];
             $days = (int) $r['waiting_days'];
             $hours = (int) $r['waiting_hours'];
             $waiting = $days > 0 ? "{$days} hari" : "{$hours} jam";
 
+            // Bangun alur persetujuan dinamis
+            $flow = [
+                [
+                    'label'      => 'Periksa',
+                    'is_current' => true,
+                    'status'     => 'active',
+                ],
+            ];
+
+            if (!empty($stepsByDoc[$docId])) {
+                foreach ($stepsByDoc[$docId] as $s) {
+                    $roleLabel = trim((string)($s['role_label'] ?? ''));
+                    if ($roleLabel === '') {
+                        $roleLabel = ($s['role_type'] === 'penandatangan') ? 'Penandatangan' : 'Verifikator';
+                    }
+                    $flow[] = [
+                        'label'      => $roleLabel,
+                        'is_current' => false,
+                        'status'     => $s['status'] ?? 'pending',
+                    ];
+                }
+            } else {
+                // Fallback ke blueprint approval_routes
+                $bpStmt = $this->db->prepare("
+                    SELECT role_label, role_type 
+                    FROM approval_routes 
+                    WHERE document_type_id = :type_id 
+                    ORDER BY step_order ASC
+                ");
+                $bpStmt->execute(['type_id' => (int)$r['document_type_id']]);
+                $bpSteps = $bpStmt->fetchAll(\PDO::FETCH_ASSOC);
+                if (!empty($bpSteps)) {
+                    foreach ($bpSteps as $bp) {
+                        $roleLabel = trim((string)($bp['role_label'] ?? ''));
+                        if ($roleLabel === '') {
+                            $roleLabel = ($bp['role_type'] === 'penandatangan') ? 'Penandatangan' : 'Verifikator';
+                        }
+                        if (stripos($roleLabel, 'Staff') !== false || stripos($roleLabel, 'Periksa') !== false) {
+                            continue;
+                        }
+                        $flow[] = [
+                            'label'      => $roleLabel,
+                            'is_current' => false,
+                            'status'     => 'pending',
+                        ];
+                    }
+                }
+            }
+
             $result[] = [
-                'id'      => (int) $r['id'],
+                'id'      => $docId,
                 'code'    => $r['submission_code'],
                 'title'   => $r['title'],
                 'direct'  => ($r['route_type'] === 'langsung_dosen'),
                 'name'    => $r['applicant_name'],
                 'nim'     => $r['applicant_nim'],
-                'flow'    => ['Periksa', 'Kaprodi', 'Kajur'],
+                'flow'    => $flow,
                 'waiting' => $waiting,
             ];
         }
