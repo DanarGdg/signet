@@ -1,0 +1,3 @@
+# Alokasi Nomor Surat Resmi Saat Finalisasi Dokumen
+
+Menetapkan bahwa nomor surat resmi (`Nomor Surat Resmi`) hanya dialokasikan secara atomik saat penandatangan akhir membubuhkan tanda tangan digital (transisi status menjadi `signed`), dan hanya bagi jenis dokumen yang mewajibkan nomor (`requires_letter_number = 1`). Sebelumnya, modul penomoran tidak pernah dipanggil sehingga nomor bernilai `NULL` dan UI mengarang nomor palsu. Selama dalam proses verifikasi atau draf, dokumen hanya dikenali melalui `Kode Pengajuan`. Kolom pencatat alokasi nomor diubah untuk mereferensikan akun penandatangan (`users.id`) guna mendukung penandatanganan oleh pejabat struktural dan dosen langsung.

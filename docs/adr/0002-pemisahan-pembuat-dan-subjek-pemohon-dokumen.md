@@ -1,0 +1,3 @@
+# Pemisahan Pembuat Dokumen dan Subjek Pemohon
+
+Memisahkan identitas akun pembuat dokumen (`created_by`) dari subjek pemohon yang berkepentingan atas surat (`Subjek Pemohon`). Sebelumnya, tabel `documents` menggunakan empat kolom sparse yang saling tumpang-tindih (`student_id`, `staff_id`, `on_behalf_type`, `on_behalf_lecturer_id`), yang menyebabkan query dashboard dan arsip harus melakukan fallback berlapis. Dengan pemisahan ini, sistem secara konsisten mencatat siapa yang memasukkan draf ke sistem dan siapa subjek pemilik kepentingan (Mahasiswa, Dosen, atau Unit Kelembagaan), menyederhanakan pelacakan riwayat dan hak akses dokumen yang dibuat atas nama.

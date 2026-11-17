@@ -9,23 +9,73 @@ class Document extends Model {
     protected string $table = 'documents';
 
     /**
-     * Mengambil daftar dokumen terbaru yang diajukan oleh mahasiswa tertentu.
+     * Mengambil metrik ringkasan dokumen untuk dashboard mahasiswa (Layar 2, Query 2.2).
+     */
+    public function getDashboardMetrics(int $userId): array {
+        $sql = "
+            SELECT 
+                COUNT(CASE WHEN d.status IN ('checking_staff', 'in_verification', 'waiting_signature') THEN 1 END) AS count_in_progress,
+                COUNT(CASE WHEN d.status = 'signed' THEN 1 END) AS count_completed,
+                COUNT(CASE WHEN d.status = 'revision_needed' THEN 1 END) AS count_revision_needed,
+                COUNT(CASE WHEN d.status = 'rejected' THEN 1 END) AS count_rejected
+            FROM {$this->table} d
+            WHERE d.applicant_user_id = :user_id
+        ";
+        $stmt = $this->db->prepare($sql);
+        $stmt->execute(['user_id' => $userId]);
+        $row = $stmt->fetch() ?: [];
+
+        return [
+            'count_in_progress'     => (int) ($row['count_in_progress'] ?? 0),
+            'count_completed'       => (int) ($row['count_completed'] ?? 0),
+            'count_revision_needed' => (int) ($row['count_revision_needed'] ?? 0),
+            'count_rejected'        => (int) ($row['count_rejected'] ?? 0),
+            'in_progress'           => (int) ($row['count_in_progress'] ?? 0),
+            'completed'             => (int) ($row['count_completed'] ?? 0),
+            'revision'              => (int) ($row['count_revision_needed'] ?? 0),
+            'revision_needed'       => (int) ($row['count_revision_needed'] ?? 0),
+            'action_needed'         => (int) ($row['count_revision_needed'] ?? 0),
+            'rejected'              => (int) ($row['count_rejected'] ?? 0),
+        ];
+    }
+
+    /**
+     * Mengambil daftar dokumen terbaru yang diajukan oleh mahasiswa tertentu (Layar 2, Query 2.3).
      */
     public function getRecentByUser(int $userId, int $limit = 5): array {
         $sql = "
-            SELECT d.*,
-                   d.submission_code AS tracking_number,
-                   dt.name AS document_type_name,
-                   COALESCE(st.name, '-') AS assigned_staff_name,
-                   l.name AS target_signer_name,
-                   au.code AS prodi_code
+            SELECT 
+                d.id,
+                d.submission_code,
+                d.submission_code AS tracking_number,
+                d.title,
+                dt.name AS document_type_name,
+                d.status,
+                d.current_step,
+                COALESCE(ln.letter_number, d.letter_number, '-') AS letter_number,
+                current_step_info.role_label AS current_step_label,
+                current_step_info.action_type AS current_step_action,
+                COALESCE(current_approver.name, current_staff.name, current_step_info.role_label, '-') AS assigned_staff_name,
+                COALESCE(signer_info.name, '-') AS target_signer_name,
+                d.created_at,
+                d.updated_at
             FROM {$this->table} d
-            JOIN students s ON d.student_id = s.id
             JOIN document_types dt ON d.document_type_id = dt.id
-            LEFT JOIN staff st ON d.staff_id = st.id
-            LEFT JOIN lecturers l ON d.signer_id = l.id
-            LEFT JOIN academic_units au ON au.id = s.academic_unit_id
-            WHERE s.user_id = :user_id
+            LEFT JOIN document_approval_steps current_step_info 
+                ON current_step_info.document_id = d.id AND current_step_info.step_order = d.current_step
+            LEFT JOIN lecturers current_approver 
+                ON current_approver.user_id = current_step_info.approver_user_id
+            LEFT JOIN staff current_staff 
+                ON current_staff.user_id = current_step_info.approver_user_id
+            LEFT JOIN (
+                SELECT das.document_id, COALESCE(l.name, st.name) AS name
+                FROM document_approval_steps das
+                LEFT JOIN lecturers l ON das.approver_user_id = l.user_id
+                LEFT JOIN staff st ON das.approver_user_id = st.user_id
+                WHERE das.action_type = 'sign'
+            ) signer_info ON signer_info.document_id = d.id
+            LEFT JOIN letter_numbers ln ON d.id = ln.document_id
+            WHERE d.applicant_user_id = :user_id
             ORDER BY d.created_at DESC
             LIMIT :limit
         ";
@@ -37,110 +87,195 @@ class Document extends Model {
     }
 
     /**
-     * Mencari dokumen lengkap untuk verifikasi keabsahan berdasarkan kode registrasi / nomor surat / nama file.
+     * Memverifikasi keabsahan dokumen persuratan institusi pada antarmuka publik
+     * melalui pencarian submission_code, letter_number, atau signature_hash terhadap basis data signet_v2.
+     *
+     * @param string $code
+     * @return array|null
      */
-    public function findForVerification(string $code): ?array {
+    public function verifyPublicDocument(string $code): ?array {
         $cleanCode = trim($code);
         if ($cleanCode === '') {
             return null;
         }
 
-        // Variasi kode untuk pencarian fleksibel (misal PNJ-TI-2026-0117-4M8Q -> PNJ/TI/2026/0117)
+        // Jika input berupa URL verifikasi penuh, ekstrak parameter code
+        if (str_contains($cleanCode, 'verification?code=')) {
+            $parsedUrl = parse_url($cleanCode);
+            if (!empty($parsedUrl['query'])) {
+                parse_str($parsedUrl['query'], $queryParams);
+                if (!empty($queryParams['code'])) {
+                    $cleanCode = trim((string) $queryParams['code']);
+                }
+            }
+        }
+
         $codeNoSuffix = preg_replace('/-[A-Z0-9]{4}$/i', '', $cleanCode);
         $slashCode = str_replace('-', '/', $cleanCode);
         $slashNoSuffix = str_replace('-', '/', $codeNoSuffix);
         $hyphenCode = str_replace('/', '-', $cleanCode);
+        $cleanLower = strtolower($cleanCode);
 
         $sql = "
-            SELECT d.*,
+            SELECT d.id,
+                   d.submission_code,
+                   d.submission_code AS tracking_number,
+                   d.title,
+                   d.subject,
+                   d.document_type_id,
+                   d.applicant_user_id,
+                   d.applicant_type,
+                   d.applicant_academic_unit_id,
+                   d.route_type,
+                   d.status,
+                   d.current_step,
+                   d.file_path,
+                   d.notes,
+                   d.created_at,
+                   d.updated_at,
                    dt.name AS document_type_name,
                    dt.category AS document_type_category,
-                   COALESCE(s.name, ol.name, 'Internal Jurusan') AS submitter_name,
-                   COALESCE(s.nim, ol.nip, '-') AS submitter_nim,
-                   COALESCE(su.email, lu.email) AS submitter_email,
-                   COALESCE(su_au.name, lu_au.name, 'Jurusan Teknik Informatika dan Komputer') AS submitter_unit,
-                   signer.name AS signer_name,
-                   signer.nip AS signer_nip,
-                   signer.position AS signer_role,
-                   signer.signature_image AS signer_signature,
-                   signer_au.name AS signer_unit,
-                   st.name AS staff_name
+                   COALESCE(ln.letter_number, d.letter_number, '-') AS letter_number,
+                   COALESCE(s.name, l.name, sf.name, 'Internal Jurusan') AS submitter_name,
+                   COALESCE(s.nim, l.nip, sf.nip, '-') AS submitter_nim,
+                   COALESCE(su.email, 'info@politeknik.ac.id') AS submitter_email,
+                   COALESCE(au_sub.name, 'Teknik Informatika') AS submitter_unit,
+                   COALESCE(signer.name, sig_l.name, s.name, l.name, 'Pejabat Penandatangan') AS signer_name,
+                   COALESCE(signer.nip, sig_l.nip, s.nim, l.nip, '-') AS signer_nip,
+                   COALESCE(signer.position, 'Pejabat Institusi') AS signer_role,
+                   COALESCE(usc_signer.signature_image, usc_sig.signature_image) AS signer_signature,
+                   COALESCE(signer_au.name, au_sub.name) AS signer_unit,
+                   COALESCE(st.name, '-') AS staff_name,
+                   COALESCE(sig_final.signature_hash, sig.signature_hash) AS signature_hash,
+                   COALESCE(sig_final.signed_at, sig.signed_at, d.updated_at) AS signed_at,
+                   COALESCE(sig_final.signature_type, sig.signature_type) AS signature_type
             FROM {$this->table} d
             LEFT JOIN document_types dt ON d.document_type_id = dt.id
-            LEFT JOIN students s ON d.student_id = s.id
-            LEFT JOIN users su ON s.user_id = su.id
-            LEFT JOIN academic_units su_au ON s.academic_unit_id = su_au.id
-            LEFT JOIN lecturers ol ON d.on_behalf_lecturer_id = ol.id
-            LEFT JOIN users lu ON ol.user_id = lu.id
-            LEFT JOIN academic_units lu_au ON ol.academic_unit_id = lu_au.id
-            LEFT JOIN lecturers signer ON d.signer_id = signer.id
+            LEFT JOIN users su ON d.applicant_user_id = su.id
+            LEFT JOIN students s ON su.id = s.user_id
+            LEFT JOIN lecturers l ON su.id = l.user_id
+            LEFT JOIN staff sf ON su.id = sf.user_id
+            LEFT JOIN academic_units au_sub ON COALESCE(d.applicant_academic_unit_id, s.academic_unit_id, l.academic_unit_id, sf.academic_unit_id) = au_sub.id
+            LEFT JOIN letter_numbers ln ON d.id = ln.document_id
+            LEFT JOIN signatures sig ON d.id = sig.document_id
+            LEFT JOIN (
+                SELECT s1.*
+                FROM signatures s1
+                JOIN (
+                    SELECT document_id, MAX(id) AS max_id
+                    FROM signatures
+                    GROUP BY document_id
+                ) s2 ON s1.id = s2.max_id
+            ) sig_final ON d.id = sig_final.document_id
+            LEFT JOIN lecturers sig_l ON COALESCE(sig_final.user_id, sig.user_id) = sig_l.user_id
+            LEFT JOIN user_signature_credentials usc_sig ON COALESCE(sig_final.user_id, sig.user_id) = usc_sig.user_id
+            LEFT JOIN document_approval_steps das_sign ON das_sign.document_id = d.id AND das_sign.action_type = 'sign'
+            LEFT JOIN lecturers signer ON das_sign.approver_user_id = signer.user_id
             LEFT JOIN academic_units signer_au ON signer.academic_unit_id = signer_au.id
-            LEFT JOIN staff st ON d.staff_id = st.id
+            LEFT JOIN user_signature_credentials usc_signer ON das_sign.approver_user_id = usc_signer.user_id
+            LEFT JOIN staff st ON d.created_by = st.user_id
             WHERE d.submission_code IN (:c1, :c2, :c3, :c4, :c5)
                OR d.letter_number IN (:c6, :c7, :c8, :c9, :c10)
-               OR d.title LIKE :code_like
+               OR ln.letter_number IN (:c11, :c12, :c13, :c14, :c15)
+               OR sig.signature_hash = :c_hash
+               OR LOWER(sig.signature_hash) = :c_hash_lower
             ORDER BY d.id DESC
             LIMIT 1
         ";
 
         $stmt = $this->db->prepare($sql);
         $stmt->execute([
-            'c1' => $cleanCode,
-            'c2' => $codeNoSuffix,
-            'c3' => $slashCode,
-            'c4' => $slashNoSuffix,
-            'c5' => $hyphenCode,
-            'c6' => $cleanCode,
-            'c7' => $codeNoSuffix,
-            'c8' => $slashCode,
-            'c9' => $slashNoSuffix,
-            'c10' => $hyphenCode,
-            'code_like' => '%' . $cleanCode . '%'
+            'c1'            => $cleanCode,
+            'c2'            => $codeNoSuffix,
+            'c3'            => $slashCode,
+            'c4'            => $slashNoSuffix,
+            'c5'            => $hyphenCode,
+            'c6'            => $cleanCode,
+            'c7'            => $codeNoSuffix,
+            'c8'            => $slashCode,
+            'c9'            => $slashNoSuffix,
+            'c10'           => $hyphenCode,
+            'c11'           => $cleanCode,
+            'c12'           => $codeNoSuffix,
+            'c13'           => $slashCode,
+            'c14'           => $slashNoSuffix,
+            'c15'           => $hyphenCode,
+            'c_hash'        => $cleanCode,
+            'c_hash_lower'  => $cleanLower,
         ]);
 
-        $doc = $stmt->fetch();
+        $doc = $stmt->fetch(\PDO::FETCH_ASSOC);
         return $doc ?: null;
     }
 
     /**
-     * Mengambil riwayat verifikasi berjenjang untuk dokumen tertentu.
+     * Backward-compatibility wrapper untuk pencarian verifikasi dokumen.
      */
-    public function getVerificationSteps(int $documentId): array {
-        $sql = "
-            SELECT vs.*,
-                   l.name AS verifier_name,
-                   l.position AS verifier_position,
-                   u.role AS verifier_role,
-                   l.nip AS verifier_nip,
-                   au.name AS verifier_unit
-            FROM verification_steps vs
-            LEFT JOIN lecturers l ON vs.verifier_id = l.id
-            LEFT JOIN users u ON l.user_id = u.id
-            LEFT JOIN academic_units au ON l.academic_unit_id = au.id
-            WHERE vs.document_id = :doc_id
-            ORDER BY vs.step_order ASC
-        ";
-        $stmt = $this->db->prepare($sql);
-        $stmt->execute(['doc_id' => $documentId]);
-        return $stmt->fetchAll();
+    public function findForVerification(string $code): ?array {
+        return $this->verifyPublicDocument($code);
     }
 
     /**
-     * Mengambil riwayat tanda tangan digital untuk dokumen tertentu.
+     * Mengambil riwayat verifikasi berjenjang untuk dokumen tertentu (Layar 4, Stepper v2).
+     */
+    public function getVerificationSteps(int $documentId): array {
+        $sql = "
+            SELECT das.id,
+                   das.document_id,
+                   das.step_order,
+                   das.approver_user_id AS verifier_id,
+                   das.role_type,
+                   das.role_label,
+                   das.action_type,
+                   CASE 
+                       WHEN das.status = 'pending' AND das.step_order = d.current_step AND d.status IN ('in_verification', 'waiting_signature') THEN 'active'
+                       ELSE das.status 
+                   END AS status,
+                   das.status AS raw_status,
+                   das.decision_note AS notes,
+                   das.rejection_reason,
+                   das.action_at,
+                   das.created_at,
+                   COALESCE(l.name, st.name, 'Pejabat') AS verifier_name,
+                   l.position AS verifier_position,
+                   COALESCE(l.nip, st.nip, '-') AS verifier_nip,
+                   au.name AS verifier_unit
+            FROM document_approval_steps das
+            JOIN documents d ON das.document_id = d.id
+            LEFT JOIN lecturers l ON das.approver_user_id = l.user_id
+            LEFT JOIN staff st ON das.approver_user_id = st.user_id
+            LEFT JOIN academic_units au ON COALESCE(l.academic_unit_id, st.academic_unit_id) = au.id
+            WHERE das.document_id = :doc_id
+            ORDER BY das.step_order ASC
+        ";
+        $stmt = $this->db->prepare($sql);
+        $stmt->execute(['doc_id' => $documentId]);
+        return $stmt->fetchAll(\PDO::FETCH_ASSOC);
+    }
+
+    /**
+     * Mengambil riwayat tanda tangan digital untuk dokumen tertentu (Layar 4, Query 4.4).
      */
     public function getSignatures(int $documentId): array {
         $sql = "
             SELECT s.*,
-                   COALESCE(l.name, st.name, 'Penandatangan') AS signer_name,
+                   COALESCE(l.name, st.name, sf.name, 'Penandatangan') AS signer_name,
                    u.role AS signer_role,
-                   COALESCE(l.nip, st.nim, '-') AS signer_nip,
-                   COALESCE(l.signature_image, st.signature_image) AS signature_image,
-                   au.name AS signer_unit
+                   COALESCE(l.nip, st.nim, sf.nip, '-') AS signer_nip,
+                   usc.signature_image AS signature_image,
+                   au.name AS signer_unit,
+                   ln.letter_number,
+                   ln.sequence_number,
+                   ln.year AS letter_year,
+                   ln.allocated_at
             FROM signatures s
             JOIN users u ON s.user_id = u.id
             LEFT JOIN lecturers l ON u.id = l.user_id
             LEFT JOIN students st ON u.id = st.user_id
-            LEFT JOIN academic_units au ON COALESCE(l.academic_unit_id, st.academic_unit_id) = au.id
+            LEFT JOIN staff sf ON u.id = sf.user_id
+            LEFT JOIN academic_units au ON COALESCE(l.academic_unit_id, st.academic_unit_id, sf.academic_unit_id) = au.id
+            LEFT JOIN user_signature_credentials usc ON u.id = usc.user_id
+            LEFT JOIN letter_numbers ln ON s.document_id = ln.document_id
             WHERE s.document_id = :doc_id
             ORDER BY s.signed_at ASC
         ";
@@ -150,34 +285,113 @@ class Document extends Model {
     }
 
     /**
-     * Mengambil dokumen berstatus aktif (Dalam Proses)
+     * Mengambil tahapan alur persetujuan terformat untuk Stepper Timeline View Detail Dokumen.
+     */
+    public function getApprovalSteps(int $documentId, int $currentStep = 1, string $rawStatus = ''): array {
+        $sql = "
+            SELECT 
+                das.id AS step_id,
+                das.step_order,
+                das.role_type,
+                das.role_label,
+                das.action_type,
+                das.status AS raw_step_status,
+                das.approver_user_id,
+                COALESCE(l.name, st.name) AS approver_name,
+                COALESCE(l.nip, st.nip) AS approver_nip,
+                l.position AS approver_position,
+                das.decision_note,
+                das.rejection_reason,
+                das.action_at,
+                das.created_at
+            FROM document_approval_steps das
+            LEFT JOIN lecturers l ON das.approver_user_id = l.user_id
+            LEFT JOIN staff st ON das.approver_user_id = st.user_id
+            WHERE das.document_id = :doc_id
+            ORDER BY das.step_order ASC
+        ";
+        $stmt = $this->db->prepare($sql);
+        $stmt->execute(['doc_id' => $documentId]);
+        $rawSteps = $stmt->fetchAll();
+
+        $steps = [];
+        foreach ($rawSteps as $st) {
+            $action = match ($st['action_type']) {
+                'verify' => 'approve',
+                'sign'   => 'sign',
+                default  => $st['action_type'] === 'review' ? 'review' : 'approve',
+            };
+
+            if ($st['raw_step_status'] === 'approved') {
+                $viewStatus = 'done';
+            } elseif ($st['raw_step_status'] === 'rejected') {
+                $viewStatus = 'rejected';
+            } else {
+                if ($rawStatus !== 'signed' && $rawStatus !== 'rejected' && (int)$st['step_order'] === $currentStep) {
+                    $viewStatus = 'active';
+                } else {
+                    $viewStatus = 'pending';
+                }
+            }
+
+            $steps[] = [
+                'step_order'    => (int) $st['step_order'],
+                'action'        => $action,
+                'status'        => $viewStatus,
+                'role_label'    => $st['role_label'],
+                'position_name' => $st['role_label'],
+                'holder_name'   => $st['approver_name'],
+                'actor_name'    => $st['approver_name'],
+                'assigned_name' => $st['approver_name'],
+                'acted_at'      => $st['action_at'],
+                'note'          => $st['decision_note'],
+                'approver_nip'  => $st['approver_nip'],
+            ];
+        }
+        return $steps;
+    }
+
+    /**
+     * Mengambil dokumen berstatus aktif (Dalam Proses) (Layar 3, Query 3.2).
      */
     public function getInProgress(int $userId, string $status = 'all', ?string $search = null, ?int $typeId = null): array {
         $sql = "
-            SELECT d.*, 
+            SELECT d.id, 
+                   d.submission_code,
                    d.submission_code AS tracking_number,
+                   d.title,
                    dt.name AS document_type_name,
                    dt.category AS document_category,
-                   COALESCE(st.name, '-') AS assigned_staff_name,
-                   l.name AS target_signer_name,
-                   CASE 
-                       WHEN d.route_type = 'tanda_tangan_mandiri' THEN 1
-                       WHEN d.route_type = 'langsung_dosen' THEN 2
-                       ELSE 4
-                   END AS total_steps
+                   d.status,
+                   d.current_step,
+                   (SELECT COUNT(*) FROM document_approval_steps das_cnt WHERE das_cnt.document_id = d.id) AS total_steps,
+                   (d.route_type = 'langsung_dosen') AS is_direct_to_lecturer,
+                   COALESCE(lect_step.name, staff_step.name, step_cur.role_label, 'Staff TU') AS assigned_staff_name,
+                   COALESCE(signer_info.name, '-') AS target_signer_name,
+                   d.created_at,
+                   d.updated_at
             FROM {$this->table} d
-            JOIN students s ON d.student_id = s.id
             JOIN document_types dt ON d.document_type_id = dt.id
-            LEFT JOIN staff st ON d.staff_id = st.id
-            LEFT JOIN lecturers l ON d.signer_id = l.id
-            WHERE s.user_id = :user_id
+            LEFT JOIN document_approval_steps step_cur 
+                ON step_cur.document_id = d.id AND step_cur.step_order = d.current_step
+            LEFT JOIN lecturers lect_step ON lect_step.user_id = step_cur.approver_user_id
+            LEFT JOIN staff staff_step ON staff_step.user_id = step_cur.approver_user_id
+            LEFT JOIN (
+                SELECT das.document_id, COALESCE(l.name, st.name) AS name
+                FROM document_approval_steps das
+                LEFT JOIN lecturers l ON das.approver_user_id = l.user_id
+                LEFT JOIN staff st ON das.approver_user_id = st.user_id
+                WHERE das.action_type = 'sign'
+            ) signer_info ON signer_info.document_id = d.id
+            WHERE d.applicant_user_id = :user_id
               AND d.status IN ('checking_staff', 'in_verification', 'waiting_signature')
         ";
         $params = ['user_id' => $userId];
 
         if ($status !== 'all') {
             $statusMap = [
-                'checking_staff'     => 'checking_staff',
+                'submitted'         => 'checking_staff',
+                'checking_staff'    => 'checking_staff',
                 'in_verification'   => 'in_verification',
                 'waiting_signature' => 'waiting_signature',
             ];
@@ -205,70 +419,71 @@ class Document extends Model {
     }
 
     /**
-     * Menghitung jumlah dokumen per tab status Dalam Proses
+     * Menghitung jumlah dokumen per tab status Dalam Proses (Layar 3, Query 3.1).
      */
     public function getStatusCounts(int $userId): array {
         $sql = "
-            SELECT d.status, COUNT(*) as total
+            SELECT 
+                COUNT(CASE WHEN d.status IN ('checking_staff', 'in_verification', 'waiting_signature') THEN 1 END) AS count_all,
+                COUNT(CASE WHEN d.status = 'checking_staff' THEN 1 END) AS count_checking_staff,
+                COUNT(CASE WHEN d.status = 'in_verification' THEN 1 END) AS count_in_verification,
+                COUNT(CASE WHEN d.status = 'waiting_signature' THEN 1 END) AS count_waiting_signature
             FROM {$this->table} d
-            JOIN students s ON d.student_id = s.id
-            WHERE s.user_id = :user_id
-              AND d.status IN ('checking_staff', 'in_verification', 'waiting_signature')
-            GROUP BY d.status
+            WHERE d.applicant_user_id = :user_id
         ";
         $stmt = $this->db->prepare($sql);
         $stmt->execute(['user_id' => $userId]);
-        $rows = $stmt->fetchAll();
+        $row = $stmt->fetch() ?: [];
 
-        $counts = [
-            'all'               => 0,
-            'checking_staff'    => 0,
-            'in_verification'   => 0,
-            'waiting_signature' => 0,
+        $all = (int) ($row['count_all'] ?? 0);
+        $checking = (int) ($row['count_checking_staff'] ?? 0);
+        $inVerif = (int) ($row['count_in_verification'] ?? 0);
+        $waitingSign = (int) ($row['count_waiting_signature'] ?? 0);
+
+        return [
+            'all'               => $all,
+            'submitted'         => $checking,
+            'checking_staff'    => $checking,
+            'in_verification'   => $inVerif,
+            'waiting_signature' => $waitingSign,
         ];
-
-        foreach ($rows as $row) {
-            $st = $row['status'];
-            $cnt = (int) $row['total'];
-            $counts['all'] += $cnt;
-            if (isset($counts[$st])) {
-                $counts[$st] = $cnt;
-            }
-        }
-        return $counts;
     }
 
     /**
-     * Mengambil dokumen berstatus perlu revisi
+     * Mengambil dokumen berstatus perlu revisi (Layar 3 & 4).
      */
     public function getRevisions(int $userId, ?string $filterRole = 'all', ?string $search = null): array {
         $sql = "
-            SELECT d.*, 
+            SELECT d.id, 
+                   d.submission_code,
                    d.submission_code AS tracking_number,
+                   d.title,
                    dt.name AS document_type_name,
-                   COALESCE(st.name, '-') AS assigned_staff_name,
-                   l.name AS target_signer_name,
-                   COALESCE(l.name, st.name, 'Admin') AS rejected_by_name,
-                   d.updated_at AS rejected_at,
-                   CASE 
-                       WHEN d.route_type = 'tanda_tangan_mandiri' THEN 1
-                       WHEN d.route_type = 'langsung_dosen' THEN 4
-                       ELSE 5
-                   END AS total_steps
+                   d.status,
+                   d.current_step,
+                   COALESCE(NULLIF((SELECT COUNT(*) FROM document_approval_steps das_cnt WHERE das_cnt.document_id = d.id), 0), 2) AS total_steps,
+                   COALESCE(lect_rej.name, staff_rej.name, das_rej.role_label, 'Admin Prodi') AS rejected_by_name,
+                   COALESCE(lect_rej.name, staff_rej.name, das_rej.role_label, 'Admin Prodi') AS assigned_staff_name,
+                   COALESCE(das_rej.action_at, d.updated_at) AS rejected_at,
+                   d.rejection_reason,
+                   d.file_path,
+                   d.created_at,
+                   d.updated_at
             FROM {$this->table} d
-            JOIN students s ON d.student_id = s.id
             JOIN document_types dt ON d.document_type_id = dt.id
-            LEFT JOIN staff st ON d.staff_id = st.id
-            LEFT JOIN lecturers l ON d.signer_id = l.id
-            WHERE s.user_id = :user_id
-              AND d.status = 'revision_needed'
+            LEFT JOIN document_approval_steps das_rej 
+                ON das_rej.document_id = d.id AND das_rej.step_order = d.current_step
+            LEFT JOIN lecturers lect_rej ON lect_rej.user_id = das_rej.approver_user_id
+            LEFT JOIN staff staff_rej ON staff_rej.user_id = das_rej.approver_user_id
+            WHERE d.applicant_user_id = :user_id
+              AND d.status IN ('revision_needed', 'rejected')
         ";
         $params = ['user_id' => $userId];
 
         if ($filterRole === 'pemeriksa') {
-            $sql .= " AND d.current_step <= 2";
+            $sql .= " AND d.current_step <= 1";
         } elseif ($filterRole === 'pejabat') {
-            $sql .= " AND d.current_step > 2";
+            $sql .= " AND d.current_step > 1";
         }
 
         if (!empty($search)) {
@@ -284,22 +499,21 @@ class Document extends Model {
     }
 
     /**
-     * Menghitung total dokumen revisi per filter
+     * Menghitung total dokumen revisi per filter tab
      */
     public function getRevisionCounts(int $userId): array {
         $sql = "
             SELECT 
                 COUNT(*) AS total_all,
-                SUM(CASE WHEN d.current_step <= 2 THEN 1 ELSE 0 END) AS total_pemeriksa,
-                SUM(CASE WHEN d.current_step > 2 THEN 1 ELSE 0 END) AS total_pejabat
+                SUM(CASE WHEN d.current_step <= 1 THEN 1 ELSE 0 END) AS total_pemeriksa,
+                SUM(CASE WHEN d.current_step > 1 THEN 1 ELSE 0 END) AS total_pejabat
             FROM {$this->table} d
-            JOIN students s ON d.student_id = s.id
-            WHERE s.user_id = :user_id
-              AND d.status = 'revision_needed'
+            WHERE d.applicant_user_id = :user_id
+              AND d.status IN ('revision_needed', 'rejected')
         ";
         $stmt = $this->db->prepare($sql);
         $stmt->execute(['user_id' => $userId]);
-        $res = $stmt->fetch();
+        $res = $stmt->fetch() ?: [];
         return [
             'all'       => (int) ($res['total_all'] ?? 0),
             'pemeriksa' => (int) ($res['total_pemeriksa'] ?? 0),
@@ -308,22 +522,33 @@ class Document extends Model {
     }
 
     /**
-     * Mengambil dokumen selesai / sah
+     * Mengambil dokumen selesai / disahkan (Layar 3).
      */
     public function getCompleted(int $userId, ?string $category = 'semua', ?string $search = null, ?string $period = 'all', ?int $typeId = null): array {
         $sql = "
-            SELECT d.*, 
+            SELECT d.id, 
+                   d.submission_code,
                    d.submission_code AS tracking_number,
+                   d.title,
                    dt.name AS document_type_name,
                    dt.category AS document_category,
-                   COALESCE(st.name, '-') AS assigned_staff_name,
-                   l.name AS target_signer_name
+                   COALESCE(ln.letter_number, d.letter_number, '-') AS letter_number,
+                   COALESCE(lect_ver.name, staff_ver.name, 'Admin Jurusan') AS assigned_staff_name,
+                   COALESCE(lect_sign.name, staff_sign.name, 'Ketua Jurusan') AS target_signer_name,
+                   d.created_at,
+                   d.updated_at
             FROM {$this->table} d
-            JOIN students s ON d.student_id = s.id
             JOIN document_types dt ON d.document_type_id = dt.id
-            LEFT JOIN staff st ON d.staff_id = st.id
-            LEFT JOIN lecturers l ON d.signer_id = l.id
-            WHERE s.user_id = :user_id
+            LEFT JOIN letter_numbers ln ON d.id = ln.document_id
+            LEFT JOIN document_approval_steps das_sign 
+                ON das_sign.document_id = d.id AND das_sign.action_type = 'sign'
+            LEFT JOIN lecturers lect_sign ON lect_sign.user_id = das_sign.approver_user_id
+            LEFT JOIN staff staff_sign ON staff_sign.user_id = das_sign.approver_user_id
+            LEFT JOIN document_approval_steps das_ver 
+                ON das_ver.document_id = d.id AND das_ver.action_type = 'verify' AND das_ver.step_order = 1
+            LEFT JOIN lecturers lect_ver ON lect_ver.user_id = das_ver.approver_user_id
+            LEFT JOIN staff staff_ver ON staff_ver.user_id = das_ver.approver_user_id
+            WHERE d.applicant_user_id = :user_id
               AND d.status = 'signed'
               AND d.route_type != 'tanda_tangan_mandiri'
         ";
@@ -362,17 +587,24 @@ class Document extends Model {
     }
 
     /**
-     * Mengambil dokumen tanda tangan mandiri
+     * Mengambil dokumen tanda tangan mandiri (Layar 3).
      */
     public function getSelfSigned(int $userId, ?string $period = 'all', ?string $search = null): array {
         $sql = "
-            SELECT d.*, 
+            SELECT d.id, 
+                   d.submission_code,
                    d.submission_code AS tracking_number,
-                   dt.name AS document_type_name
+                   d.title,
+                   dt.name AS document_type_name,
+                   COALESCE(ln.letter_number, d.letter_number, d.submission_code) AS letter_number,
+                   d.status,
+                   d.file_path,
+                   d.created_at,
+                   d.updated_at
             FROM {$this->table} d
-            JOIN students s ON d.student_id = s.id
             JOIN document_types dt ON d.document_type_id = dt.id
-            WHERE s.user_id = :user_id
+            LEFT JOIN letter_numbers ln ON d.id = ln.document_id
+            WHERE d.applicant_user_id = :user_id
               AND d.route_type = 'tanda_tangan_mandiri'
         ";
         $params = ['user_id' => $userId];
@@ -396,37 +628,59 @@ class Document extends Model {
     }
 
     /**
-     * Mengambil detail lengkap dokumen beserta data relasi unit, user, dan jenis dokumen
+     * Mengambil detail lengkap dokumen beserta data relasi unit, user, dan jenis dokumen (Layar 4, Query 4.1).
      */
     public function getDetailById(int $documentId, int $userId): ?array {
         $sql = "
-            SELECT d.*, 
+            SELECT d.id, 
+                   d.submission_code,
                    d.submission_code AS tracking_number,
+                   d.submission_code AS code,
+                   d.title,
+                   d.subject,
                    dt.name AS document_type_name,
+                   dt.category AS document_type_category,
                    dt.category AS document_category,
                    dt.requires_letter_number,
-                   COALESCE(s.name, ol.name, 'Internal Jurusan') AS submitter_name,
-                   COALESCE(s.nim, ol.nip, '-') AS submitter_nim,
-                   au.name AS unit_name,
-                   COALESCE(st.name, '-') AS assigned_staff_name,
-                   l.name AS target_signer_name,
-                   COALESCE(l.name, st.name, 'Kaprodi Teknik Informatika') AS rejected_by_name,
-                   d.updated_at AS rejected_at,
-                   CASE 
-                       WHEN d.route_type = 'tanda_tangan_mandiri' THEN 1
-                       WHEN d.route_type = 'langsung_dosen' THEN 3
-                       ELSE 5
-                   END AS total_steps,
-                   latest_ver.file_path,
+                   d.status AS raw_status,
+                   d.current_step,
+                   COALESCE(ln.letter_number, d.letter_number) AS letter_number,
+                   COALESCE(ln.letter_number, d.letter_number) AS document_number,
+                   COALESCE(latest_ver.file_path, d.file_path) AS file_path,
                    latest_ver.file_size,
-                   latest_ver.version_number
+                   latest_ver.version_number,
+                   d.notes,
+                   d.rejection_reason,
+                   d.rejection_reason AS reject_reason,
+                   d.is_route_customized,
+                   d.is_route_customized AS route_customized,
+                   d.route_type,
+                   d.created_by,
+                   d.applicant_type,
+                   d.applicant_user_id,
+                   d.applicant_user_id AS student_id,
+                   COALESCE(s.name, l.name, sf.name, 'Mahasiswa') AS student_name,
+                   COALESCE(s.name, l.name, sf.name, 'Mahasiswa') AS submitter_name,
+                   COALESCE(s.nim, l.nip, sf.nip, '-') AS student_nim,
+                   COALESCE(s.nim, l.nip, sf.nip, '-') AS submitter_nim,
+                   s.class_name,
+                   s.semester,
+                   au.name AS prodi_name,
+                   au.name AS unit_name,
+                   au.name AS student_prodi,
+                   COALESCE(sig.signed_at, d.updated_at) AS completed_at,
+                   d.created_at,
+                   d.created_at AS submitted_at,
+                   d.updated_at
             FROM {$this->table} d
-            JOIN students s ON d.student_id = s.id
             JOIN document_types dt ON d.document_type_id = dt.id
-            LEFT JOIN lecturers ol ON d.on_behalf_lecturer_id = ol.id
-            LEFT JOIN academic_units au ON au.id = s.academic_unit_id
-            LEFT JOIN staff st ON d.staff_id = st.id
-            LEFT JOIN lecturers l ON d.signer_id = l.id
+            LEFT JOIN users u ON d.applicant_user_id = u.id
+            LEFT JOIN students s ON u.id = s.user_id
+            LEFT JOIN lecturers l ON u.id = l.user_id
+            LEFT JOIN staff sf ON u.id = sf.user_id
+            LEFT JOIN academic_units au ON COALESCE(s.academic_unit_id, l.academic_unit_id, sf.academic_unit_id, d.applicant_academic_unit_id) = au.id
+            LEFT JOIN letter_numbers ln ON d.id = ln.document_id
+            LEFT JOIN signatures sig ON d.id = sig.document_id
             LEFT JOIN (
                 SELECT dv1.document_id, dv1.file_path, dv1.file_size, dv1.version_number
                 FROM document_versions dv1
@@ -436,97 +690,93 @@ class Document extends Model {
                     GROUP BY document_id
                 ) dv2 ON dv1.document_id = dv2.document_id AND dv1.version_number = dv2.max_v
             ) latest_ver ON d.id = latest_ver.document_id
-            WHERE d.id = :id AND s.user_id = :user_id
+            WHERE d.id = :id AND (d.applicant_user_id = :uid OR d.created_by = :uid2)
             LIMIT 1
         ";
         $stmt = $this->db->prepare($sql);
-        $stmt->execute(['id' => $documentId, 'user_id' => $userId]);
-        $res = $stmt->fetch();
-        return $res ?: null;
+        $stmt->execute(['id' => $documentId, 'uid' => $userId, 'uid2' => $userId]);
+        $doc = $stmt->fetch();
+        if (!$doc) {
+            return null;
+        }
+
+        // Mapping status v2 untuk konsumsi view detail (signetStatusBadge & alur)
+        $statusMap = [
+            'draft'             => 'submitted',
+            'checking_staff'    => 'under_review',
+            'in_verification'   => 'awaiting_approval',
+            'waiting_signature' => 'awaiting_signature',
+            'signed'            => 'completed',
+            'revision_needed'   => 'rejected',
+            'rejected'          => 'rejected',
+            'withdrawn'         => 'withdrawn',
+        ];
+        $doc['status'] = $statusMap[$doc['raw_status']] ?? $doc['raw_status'];
+
+        return $doc;
     }
 
     /**
-     * Menyimpan berkas perbaikan revisi dari mahasiswa
+     * Menyimpan berkas perbaikan revisi dari mahasiswa lewat DocumentWorkflow terpusat.
      */
     public function submitRevision(int $documentId, int $userId, string $filePath, int $fileSize, ?string $notes = null): bool {
-        $this->db->beginTransaction();
-        try {
-            $sqlVer = "SELECT COALESCE(MAX(version_number), 1) + 1 AS next_ver FROM document_versions WHERE document_id = :doc_id";
-            $stmtVer = $this->db->prepare($sqlVer);
-            $stmtVer->execute(['doc_id' => $documentId]);
-            $nextVer = (int) $stmtVer->fetchColumn();
-
-            $sqlIns = "
-                INSERT INTO document_versions (document_id, version_number, file_path, file_size, uploaded_by, change_notes, is_final)
-                VALUES (:doc_id, :ver, :path, :size, :user_id, :notes, 0)
-            ";
-            $stmtIns = $this->db->prepare($sqlIns);
-            $stmtIns->execute([
-                'doc_id'   => $documentId,
-                'ver'      => $nextVer,
-                'path'     => $filePath,
-                'size'     => $fileSize,
-                'user_id'  => $userId,
-                'notes'    => $notes,
-            ]);
-
-            $sqlUp = "
-                UPDATE {$this->table} d
-                JOIN students s ON d.student_id = s.id
-                SET d.status = 'checking_staff', 
-                    d.current_step = 2, 
-                    d.rejection_reason = NULL,
-                    d.updated_at = NOW()
-                WHERE d.id = :id AND s.user_id = :user_id
-            ";
-            $stmtUp = $this->db->prepare($sqlUp);
-            $stmtUp->execute(['id' => $documentId, 'user_id' => $userId]);
-
-            $this->db->commit();
-            return true;
-        } catch (\Throwable $e) {
-            $this->db->rollBack();
-            return false;
-        }
+        return \App\Services\DocumentWorkflow::submitRevision($documentId, $userId, $filePath, $fileSize, $notes);
     }
 
     /**
-     * Mengambil antrean dokumen untuk Staff TU berdasarkan unit akademik & tab status
+     * Mengambil antrean dokumen untuk Staff TU berdasarkan unit akademik & tab status (v2).
      */
     public function getStaffQueue(int $academicUnitId, string $unitType = 'prodi', string $tab = 'needs_review', ?string $search = null, ?int $typeId = null): array {
         $sql = "
-            SELECT d.*, 
-                   d.submission_code AS tracking_number,
-                   COALESCE(s.name, ol.name, 'Internal Jurusan') AS student_name, 
-                   COALESCE(s.nim, ol.nip, '-') AS student_nim, 
-                   s.semester AS student_semester,
-                   COALESCE(s.class_name, '-') AS student_class,
-                   eu.name AS student_prodi,
-                   dt.name AS document_type_name,
-                   l.name AS target_signer_name
+            SELECT 
+                d.id,
+                d.submission_code,
+                d.submission_code AS tracking_number,
+                d.title,
+                dt.name AS document_type_name,
+                d.status,
+                d.current_step,
+                d.applicant_type,
+                COALESCE(s.name, l.name, au.name, 'Pemohon') AS student_name,
+                COALESCE(s.name, l.name, au.name, 'Pemohon') AS applicant_name,
+                COALESCE(s.nim, l.nip, '-') AS student_nim,
+                COALESCE(s.nim, l.nip, '-') AS applicant_identifier,
+                s.semester AS student_semester,
+                COALESCE(s.class_name, '-') AS student_class,
+                COALESCE(au.name, 'Teknik Informatika') AS student_prodi,
+                COALESCE(au.name, 'Teknik Informatika') AS academic_unit_name,
+                COALESCE(ln.letter_number, d.letter_number, '-') AS letter_number,
+                d.rejection_reason,
+                d.file_path,
+                d.created_at,
+                d.updated_at
             FROM {$this->table} d
-            LEFT JOIN students s ON d.student_id = s.id
-            LEFT JOIN lecturers ol ON d.on_behalf_lecturer_id = ol.id
             JOIN document_types dt ON d.document_type_id = dt.id
-            LEFT JOIN lecturers l ON d.signer_id = l.id
-            LEFT JOIN staff st ON d.staff_id = st.id
-            LEFT JOIN academic_units eu ON eu.id = COALESCE(s.academic_unit_id, ol.academic_unit_id, st.academic_unit_id)
+            LEFT JOIN students s ON d.applicant_user_id = s.user_id AND d.applicant_type = 'mahasiswa'
+            LEFT JOIN lecturers l ON d.applicant_user_id = l.user_id AND d.applicant_type = 'dosen'
+            LEFT JOIN academic_units au ON d.applicant_academic_unit_id = au.id
+            LEFT JOIN letter_numbers ln ON d.id = ln.document_id
             WHERE 1=1
         ";
         $params = [];
 
-        // Filter unit akademik (unit efektif: mahasiswa / dosen atas nama / staff pengaju)
         if ($unitType === 'prodi') {
-            $sql .= " AND eu.id = :unit_id";
+            $sql .= " AND (d.applicant_academic_unit_id = :unit_id OR (d.applicant_academic_unit_id IS NULL AND s.academic_unit_id = :unit_id_s))";
             $params['unit_id'] = $academicUnitId;
+            $params['unit_id_s'] = $academicUnitId;
         } else {
-            // Jurusan: unit itu sendiri atau prodi anaknya
-            $sql .= " AND (eu.id = :unit_id1 OR eu.parent_id = :unit_id2)";
-            $params['unit_id1'] = $academicUnitId;
-            $params['unit_id2'] = $academicUnitId;
+            $sql .= " AND (
+                d.applicant_academic_unit_id = :unit_id 
+                OR d.applicant_academic_unit_id IN (SELECT id FROM academic_units WHERE parent_id = :unit_id_p)
+                OR s.academic_unit_id = :unit_id_s
+                OR s.academic_unit_id IN (SELECT id FROM academic_units WHERE parent_id = :unit_id_sp)
+            )";
+            $params['unit_id'] = $academicUnitId;
+            $params['unit_id_p'] = $academicUnitId;
+            $params['unit_id_s'] = $academicUnitId;
+            $params['unit_id_sp'] = $academicUnitId;
         }
 
-        // Filter per Tab Status
         if ($tab === 'needs_review') {
             $sql .= " AND d.status = 'checking_staff'";
         } elseif ($tab === 'in_progress') {
@@ -538,9 +788,7 @@ class Document extends Model {
         }
 
         if (!empty($search)) {
-            $sql .= " AND (d.title LIKE :s1 OR d.submission_code LIKE :s2
-                           OR COALESCE(s.name, ol.name, 'Internal Jurusan') LIKE :s3
-                           OR COALESCE(s.nim, ol.nip, '') LIKE :s4)";
+            $sql .= " AND (d.title LIKE :s1 OR d.submission_code LIKE :s2 OR s.name LIKE :s3 OR l.name LIKE :s3 OR s.nim LIKE :s4 OR l.nip LIKE :s4)";
             $params['s1'] = "%{$search}%";
             $params['s2'] = "%{$search}%";
             $params['s3'] = "%{$search}%";
@@ -555,37 +803,42 @@ class Document extends Model {
         $sql .= " ORDER BY d.created_at DESC";
         $stmt = $this->db->prepare($sql);
         $stmt->execute($params);
-        return $stmt->fetchAll();
+        return $stmt->fetchAll(\PDO::FETCH_ASSOC);
     }
 
     /**
-     * Menghitung counter antrean dokumen Staff TU untuk 4 tab dan stat cards
+     * Menghitung counter antrean dokumen Staff TU untuk 4 tab dan stat cards (v2).
      */
     public function getStaffQueueCounts(int $academicUnitId, string $unitType = 'prodi'): array {
         $sql = "
-            SELECT d.status, COUNT(*) as total
+            SELECT d.status, COUNT(*) AS total
             FROM {$this->table} d
-            LEFT JOIN students s ON d.student_id = s.id
-            LEFT JOIN lecturers ol ON d.on_behalf_lecturer_id = ol.id
-            LEFT JOIN staff st ON d.staff_id = st.id
-            LEFT JOIN academic_units eu ON eu.id = COALESCE(s.academic_unit_id, ol.academic_unit_id, st.academic_unit_id)
+            LEFT JOIN students s ON d.applicant_user_id = s.user_id AND d.applicant_type = 'mahasiswa'
             WHERE 1=1
         ";
         $params = [];
 
         if ($unitType === 'prodi') {
-            $sql .= " AND eu.id = :unit_id";
+            $sql .= " AND (d.applicant_academic_unit_id = :unit_id OR (d.applicant_academic_unit_id IS NULL AND s.academic_unit_id = :unit_id_s))";
             $params['unit_id'] = $academicUnitId;
+            $params['unit_id_s'] = $academicUnitId;
         } else {
-            $sql .= " AND (eu.id = :unit_id1 OR eu.parent_id = :unit_id2)";
-            $params['unit_id1'] = $academicUnitId;
-            $params['unit_id2'] = $academicUnitId;
+            $sql .= " AND (
+                d.applicant_academic_unit_id = :unit_id 
+                OR d.applicant_academic_unit_id IN (SELECT id FROM academic_units WHERE parent_id = :unit_id_p)
+                OR s.academic_unit_id = :unit_id_s
+                OR s.academic_unit_id IN (SELECT id FROM academic_units WHERE parent_id = :unit_id_sp)
+            )";
+            $params['unit_id'] = $academicUnitId;
+            $params['unit_id_p'] = $academicUnitId;
+            $params['unit_id_s'] = $academicUnitId;
+            $params['unit_id_sp'] = $academicUnitId;
         }
 
         $sql .= " GROUP BY d.status";
         $stmt = $this->db->prepare($sql);
         $stmt->execute($params);
-        $rows = $stmt->fetchAll();
+        $rows = $stmt->fetchAll(\PDO::FETCH_ASSOC);
 
         $counts = [
             'needs_review'      => 0,
@@ -602,41 +855,498 @@ class Document extends Model {
 
             if ($st === 'checking_staff') {
                 $counts['needs_review'] += $cnt;
-            } elseif (in_array($st, ['in_verification', 'waiting_signature'])) {
+            } elseif (in_array($st, ['in_verification', 'waiting_signature'], true)) {
                 $counts['in_progress'] += $cnt;
                 if ($st === 'waiting_signature') {
                     $counts['waiting_signature'] += $cnt;
                 }
             } elseif ($st === 'signed') {
                 $counts['completed'] += $cnt;
-            } elseif (in_array($st, ['rejected', 'revision_needed'])) {
+            } elseif (in_array($st, ['rejected', 'revision_needed'], true)) {
                 $counts['rejected'] += $cnt;
             }
         }
 
-        // Hitung selesai hari ini
+        // Selesai hari ini
         $sqlToday = "
             SELECT COUNT(*) FROM {$this->table} d
-            LEFT JOIN students s ON d.student_id = s.id
-            LEFT JOIN lecturers ol ON d.on_behalf_lecturer_id = ol.id
-            LEFT JOIN staff st ON d.staff_id = st.id
-            LEFT JOIN academic_units eu ON eu.id = COALESCE(s.academic_unit_id, ol.academic_unit_id, st.academic_unit_id)
-            WHERE d.status = 'signed' AND DATE(d.updated_at) = CURDATE()
+            LEFT JOIN students s ON d.applicant_user_id = s.user_id AND d.applicant_type = 'mahasiswa'
+            WHERE d.status = 'signed' AND DATE(d.updated_at) = CURRENT_DATE
         ";
         $paramsToday = [];
         if ($unitType === 'prodi') {
-            $sqlToday .= " AND eu.id = :unit_id";
+            $sqlToday .= " AND (d.applicant_academic_unit_id = :unit_id OR (d.applicant_academic_unit_id IS NULL AND s.academic_unit_id = :unit_id_s))";
             $paramsToday['unit_id'] = $academicUnitId;
+            $paramsToday['unit_id_s'] = $academicUnitId;
         } else {
-            $sqlToday .= " AND (eu.id = :unit_id1 OR eu.parent_id = :unit_id2)";
-            $paramsToday['unit_id1'] = $academicUnitId;
-            $paramsToday['unit_id2'] = $academicUnitId;
+            $sqlToday .= " AND (
+                d.applicant_academic_unit_id = :unit_id 
+                OR d.applicant_academic_unit_id IN (SELECT id FROM academic_units WHERE parent_id = :unit_id_p)
+                OR s.academic_unit_id = :unit_id_s
+                OR s.academic_unit_id IN (SELECT id FROM academic_units WHERE parent_id = :unit_id_sp)
+            )";
+            $paramsToday['unit_id'] = $academicUnitId;
+            $paramsToday['unit_id_p'] = $academicUnitId;
+            $paramsToday['unit_id_s'] = $academicUnitId;
+            $paramsToday['unit_id_sp'] = $academicUnitId;
         }
         $stmtToday = $this->db->prepare($sqlToday);
         $stmtToday->execute($paramsToday);
         $counts['completed_today'] = (int) $stmtToday->fetchColumn();
 
         return $counts;
+    }
+
+    /**
+     * Ringkasan Dashboard Staff TU (Layar 7, Query 7.1).
+     */
+    public function getStaffDashboardStats(int $academicUnitId, string $unitType = 'prodi'): array {
+        $whereUnit = ($unitType === 'jurusan')
+            ? "(d.applicant_academic_unit_id = :uid OR d.applicant_academic_unit_id IN (SELECT id FROM academic_units WHERE parent_id = :uid_p))"
+            : "d.applicant_academic_unit_id = :uid";
+
+        $sql = "
+            SELECT 
+                COUNT(CASE WHEN d.status = 'checking_staff' THEN 1 END) AS count_checking_staff,
+                COUNT(CASE WHEN d.status IN ('in_verification', 'waiting_signature') THEN 1 END) AS count_in_process,
+                COUNT(CASE WHEN d.status = 'waiting_signature' THEN 1 END) AS count_waiting_signature,
+                COUNT(CASE WHEN d.status = 'signed' AND DATE(d.updated_at) = CURRENT_DATE THEN 1 END) AS count_signed_today,
+                COUNT(CASE WHEN d.status = 'checking_staff' AND d.created_at < DATE_SUB(NOW(), INTERVAL 2 DAY) THEN 1 END) AS count_waiting_over_2_days,
+                (SELECT COUNT(*) FROM permintaan_dosen pd WHERE pd.status = 'baru') AS count_new_lecturer_requests
+            FROM {$this->table} d
+            WHERE {$whereUnit}
+        ";
+        $stmt = $this->db->prepare($sql);
+        $params = ['uid' => $academicUnitId];
+        if ($unitType === 'jurusan') {
+            $params['uid_p'] = $academicUnitId;
+        }
+        $stmt->execute($params);
+        $res = $stmt->fetch(\PDO::FETCH_ASSOC);
+
+        return [
+            'count_checking_staff'        => (int) ($res['count_checking_staff'] ?? 0),
+            'count_in_process'           => (int) ($res['count_in_process'] ?? 0),
+            'count_waiting_signature'    => (int) ($res['count_waiting_signature'] ?? 0),
+            'count_signed_today'         => (int) ($res['count_signed_today'] ?? 0),
+            'count_waiting_over_2_days'  => (int) ($res['count_waiting_over_2_days'] ?? 0),
+            'count_new_lecturer_requests' => (int) ($res['count_new_lecturer_requests'] ?? 0),
+        ];
+    }
+
+    /**
+     * Tabel Dokumen Terlama Menunggu Pemeriksaan Staff TU (Layar 7, Query 7.2).
+     */
+    public function getOldestStaffQueueDocuments(int $academicUnitId, string $unitType = 'prodi', int $limit = 5): array {
+        $whereUnit = ($unitType === 'jurusan')
+            ? "(d.applicant_academic_unit_id = :uid OR d.applicant_academic_unit_id IN (SELECT id FROM academic_units WHERE parent_id = :uid_p))"
+            : "d.applicant_academic_unit_id = :uid";
+
+        $sql = "
+            SELECT 
+                d.id,
+                d.submission_code,
+                d.title,
+                dt.name AS document_type_name,
+                d.route_type,
+                COALESCE(s.name, l.name, au.name, 'Pemohon') AS applicant_name,
+                COALESCE(s.nim, l.nip, '-') AS applicant_nim,
+                d.created_at,
+                TIMESTAMPDIFF(DAY, d.created_at, NOW()) AS waiting_days,
+                TIMESTAMPDIFF(HOUR, d.created_at, NOW()) AS waiting_hours
+            FROM {$this->table} d
+            JOIN document_types dt ON d.document_type_id = dt.id
+            LEFT JOIN students s ON d.applicant_user_id = s.user_id AND d.applicant_type = 'mahasiswa'
+            LEFT JOIN lecturers l ON d.applicant_user_id = l.user_id AND d.applicant_type = 'dosen'
+            LEFT JOIN academic_units au ON d.applicant_academic_unit_id = au.id
+            WHERE d.status = 'checking_staff' AND {$whereUnit}
+            ORDER BY d.created_at ASC
+            LIMIT :lim
+        ";
+        $stmt = $this->db->prepare($sql);
+        $stmt->bindValue(':uid', $academicUnitId, \PDO::PARAM_INT);
+        if ($unitType === 'jurusan') {
+            $stmt->bindValue(':uid_p', $academicUnitId, \PDO::PARAM_INT);
+        }
+        $stmt->bindValue(':lim', $limit, \PDO::PARAM_INT);
+        $stmt->execute();
+        $rows = $stmt->fetchAll(\PDO::FETCH_ASSOC);
+
+        $result = [];
+        foreach ($rows as $r) {
+            $days = (int) $r['waiting_days'];
+            $hours = (int) $r['waiting_hours'];
+            $waiting = $days > 0 ? "{$days} hari" : "{$hours} jam";
+
+            $result[] = [
+                'id'      => (int) $r['id'],
+                'code'    => $r['submission_code'],
+                'title'   => $r['title'],
+                'direct'  => ($r['route_type'] === 'langsung_dosen'),
+                'name'    => $r['applicant_name'],
+                'nim'     => $r['applicant_nim'],
+                'flow'    => ['Periksa', 'Kaprodi', 'Kajur'],
+                'waiting' => $waiting,
+            ];
+        }
+
+        return $result;
+    }
+
+    /**
+     * Resolusi profil subjek pemohon dokumen (Mahasiswa, Dosen, atau Unit Internal).
+     */
+    public function resolveSubmitter(array $doc): array {
+        $applicantType = $doc['applicant_type'] ?? 'mahasiswa';
+        $applicantUserId = (int) ($doc['applicant_user_id'] ?? ($doc['student_id'] ?? 0));
+
+        if ($applicantType === 'mahasiswa' && $applicantUserId > 0) {
+            $stmt = $this->db->prepare("
+                SELECT s.id, s.user_id, s.name, s.nim, s.entry_year, s.class_name,
+                       s.class_name AS class, s.semester, s.phone, u.email,
+                       au.name AS academic_unit_name, au.code AS academic_unit_code,
+                       'student' AS owner_type
+                FROM students s
+                JOIN users u ON s.user_id = u.id
+                LEFT JOIN academic_units au ON s.academic_unit_id = au.id
+                WHERE s.user_id = :uid OR s.id = :sid
+                LIMIT 1
+            ");
+            $stmt->execute(['uid' => $applicantUserId, 'sid' => $applicantUserId]);
+            $row = $stmt->fetch(\PDO::FETCH_ASSOC);
+            if ($row) {
+                return $row;
+            }
+        }
+
+        if ($applicantType === 'dosen' && $applicantUserId > 0) {
+            $stmt = $this->db->prepare("
+                SELECT l.id, l.user_id, l.name, l.nip AS nim, l.nip, l.position,
+                       '-' AS class, '-' AS class_name, u.email,
+                       au.name AS academic_unit_name, au.code AS academic_unit_code,
+                       'lecturer' AS owner_type
+                FROM lecturers l
+                LEFT JOIN users u ON l.user_id = u.id
+                LEFT JOIN academic_units au ON l.academic_unit_id = au.id
+                WHERE l.user_id = :uid OR l.id = :lid
+                LIMIT 1
+            ");
+            $stmt->execute(['uid' => $applicantUserId, 'lid' => $applicantUserId]);
+            $row = $stmt->fetch(\PDO::FETCH_ASSOC);
+            if ($row) {
+                return $row;
+            }
+        }
+
+        $unitId = (int) ($doc['applicant_academic_unit_id'] ?? 2);
+        $stmtAu = $this->db->prepare("SELECT name, code FROM academic_units WHERE id = :id LIMIT 1");
+        $stmtAu->execute(['id' => $unitId]);
+        $unitRow = $stmtAu->fetch(\PDO::FETCH_ASSOC);
+
+        return [
+            'id'                 => 0,
+            'user_id'            => $applicantUserId,
+            'name'               => 'Internal ' . ($unitRow['name'] ?? 'Jurusan'),
+            'nim'                => '-',
+            'class'              => '-',
+            'class_name'         => '-',
+            'email'              => null,
+            'academic_unit_name' => $unitRow['name'] ?? 'Jurusan Teknik Informatika dan Komputer',
+            'academic_unit_code' => $unitRow['code'] ?? 'JTIK',
+            'owner_type'         => 'internal',
+        ];
+    }
+
+    /**
+     * Ambil rute default berdasarkan jenis dokumen (v2: assigned_user_id).
+     */
+    public function getDefaultApprovalSteps(int $documentTypeId): array {
+        $stmt = $this->db->prepare("
+            SELECT ar.step_order, ar.role_label, ar.action_type, 'pending' AS status,
+                   ar.assigned_user_id AS verifier_id,
+                   l.name AS verifier_name, l.position AS verifier_position, au.name AS verifier_unit
+            FROM approval_routes ar
+            LEFT JOIN lecturers l ON ar.assigned_user_id = l.user_id
+            LEFT JOIN academic_units au ON l.academic_unit_id = au.id
+            WHERE ar.document_type_id = :type_id AND ar.role_type != 'staff_tu'
+            ORDER BY ar.step_order ASC
+        ");
+        $stmt->execute(['type_id' => $documentTypeId]);
+        return $stmt->fetchAll(\PDO::FETCH_ASSOC) ?: [];
+    }
+
+    /**
+     * Ambil daftar seluruh dosen/pejabat yang tersedia untuk dropdown penyesuaian rute.
+     */
+    public function getAvailableLecturers(): array {
+        $stmt = $this->db->query("
+            SELECT l.id, l.user_id, l.name, l.position, au.name AS academic_unit_name
+            FROM lecturers l
+            LEFT JOIN academic_units au ON l.academic_unit_id = au.id
+            ORDER BY l.id ASC
+        ");
+        return $stmt ? $stmt->fetchAll(\PDO::FETCH_ASSOC) : [];
+    }
+
+    /**
+     * Kustomisasi alur persetujuan dokumen secara dinamis oleh Staff TU (ADR 0003).
+     */
+    public function customizeApprovalRoute(int $documentId, int $actorUserId, array $normalizedSteps, string $reason): void {
+        $db = $this->db;
+        $isNested = $db->inTransaction();
+        if (!$isNested) {
+            $db->beginTransaction();
+        }
+
+        try {
+            // Hapus langkah pending sebelumnya untuk dokumen ini
+            $delStmt = $db->prepare("DELETE FROM document_approval_steps WHERE document_id = :doc_id AND status = 'pending'");
+            $delStmt->execute(['doc_id' => $documentId]);
+
+            // Masukkan langkah-langkah alur baru
+            $insStmt = $db->prepare("
+                INSERT INTO document_approval_steps (
+                    document_id, step_order, approver_user_id, role_type, role_label, action_type, status, created_at, updated_at
+                ) VALUES (
+                    :doc_id, :step_order, :approver_uid, :role_type, :role_label, :action_type, 'pending', NOW(), NOW()
+                )
+            ");
+
+            foreach ($normalizedSteps as $nStep) {
+                $insStmt->execute([
+                    'doc_id'       => $documentId,
+                    'step_order'   => (int) $nStep['step_order'],
+                    'approver_uid' => !empty($nStep['verifier_id']) ? (int) $nStep['verifier_id'] : null,
+                    'role_type'    => $nStep['role_type'] ?? 'verifikator',
+                    'role_label'   => $nStep['role_label'] ?? 'Pemeriksa',
+                    'action_type'  => $nStep['action_type'] ?? 'verify',
+                ]);
+            }
+
+            // Update dokumen
+            $cleanReason = $reason !== '' ? $reason : 'Penyesuaian oleh Staff TU';
+            $updDoc = $db->prepare("
+                UPDATE {$this->table}
+                SET is_route_customized = 1,
+                    notes = CASE WHEN notes IS NOT NULL AND notes != '' THEN CONCAT(notes, '\n[Alur Diubah]: ', :reason) ELSE CONCAT('[Alur Diubah]: ', :reason2) END,
+                    updated_at = NOW()
+                WHERE id = :id
+            ");
+            $updDoc->execute([
+                'reason'  => $cleanReason,
+                'reason2' => $cleanReason,
+                'id'      => $documentId,
+            ]);
+
+            // Catat di audit_logs
+            $stepDesc = implode(' -> ', array_map(function ($s) {
+                return ($s['role_label'] ?? 'Pemeriksa') . ' (' . (($s['action_type'] ?? 'verify') === 'sign' ? 'Tanda Tangan' : 'ACC') . ')';
+            }, $normalizedSteps));
+
+            $ip = $_SERVER['REMOTE_ADDR'] ?? '127.0.0.1';
+            $stmtAudit = $db->prepare("
+                INSERT INTO audit_logs (user_id, document_id, action, description, ip_address, created_at)
+                VALUES (:u, :d, 'CUSTOMIZE_APPROVAL_ROUTE', :desc, :ip, NOW())
+            ");
+            $stmtAudit->execute([
+                'u'    => $actorUserId,
+                'd'    => $documentId,
+                'desc' => "Staff TU menyesuaikan alur: {$stepDesc}. Alasan: {$cleanReason}",
+                'ip'   => $ip,
+            ]);
+
+            if (!$isNested) {
+                $db->commit();
+            }
+        } catch (\Throwable $e) {
+            if (!$isNested && $db->inTransaction()) {
+                $db->rollBack();
+            }
+            throw $e;
+        }
+    }
+
+    /**
+     * Mengambil riwayat audit tindakan dokumen dosen (tanda tangan, acc, tolak, dialihkan)
+     * untuk halaman /dosen/riwayat (Figma #537:5111 & #537:6005).
+     *
+     * @param int $userId
+     * @param string|null $keyword
+     * @param string $period '30_days', '3_months', 'this_year', 'all'
+     * @param int $page
+     * @param int $perPage
+     * @return array ['items' => array, 'total' => int, 'page' => int, 'per_page' => int, 'total_pages' => int]
+     */
+    public function getAuditHistoryForLecturer(
+        int $userId,
+        ?string $keyword = null,
+        string $period = '30_days',
+        int $page = 1,
+        int $perPage = 10
+    ): array {
+        $params = [
+            'user_id_1' => $userId,
+            'user_id_2' => $userId,
+            'user_id_3' => $userId,
+            'user_id_4' => $userId,
+        ];
+
+        // Base subquery: gabungan tanda tangan, persetujuan/penolakan tahapan, dan pengalihan
+        $subquery = "
+            SELECT 
+                sig.document_id,
+                'signed' AS action_type,
+                'Ditandatangani' AS action_label,
+                COALESCE(das.role_label, 'Pejabat') AS role_name,
+                sig.signed_at AS action_time,
+                sig.signed_at AS sort_time
+            FROM signatures sig
+            LEFT JOIN document_approval_steps das ON sig.document_approval_step_id = das.id
+            WHERE sig.user_id = :user_id_1
+
+            UNION ALL
+
+            SELECT 
+                das.document_id,
+                CASE 
+                    WHEN das.status = 'rejected' THEN 'rejected'
+                    WHEN das.action_type = 'sign' THEN 'signed'
+                    ELSE 'acc'
+                END AS action_type,
+                CASE 
+                    WHEN das.status = 'rejected' THEN 'Ditolak'
+                    WHEN das.action_type = 'sign' THEN 'Ditandatangani'
+                    ELSE 'Disetujui (ACC)'
+                END AS action_label,
+                das.role_label AS role_name,
+                COALESCE(das.action_at, das.updated_at, das.created_at) AS action_time,
+                COALESCE(das.action_at, das.updated_at, das.created_at) AS sort_time
+            FROM document_approval_steps das
+            WHERE das.approver_user_id = :user_id_2
+              AND das.status IN ('approved', 'rejected')
+              AND NOT EXISTS (
+                  SELECT 1 FROM signatures sig2 
+                  WHERE sig2.document_approval_step_id = das.id 
+                    AND sig2.user_id = :user_id_3
+              )
+
+            UNION ALL
+
+            SELECT 
+                al.document_id,
+                'redirected' AS action_type,
+                'Dialihkan ke TU' AS action_label,
+                'Dosen' AS role_name,
+                al.created_at AS action_time,
+                al.created_at AS sort_time
+            FROM audit_logs al
+            WHERE al.user_id = :user_id_4
+              AND al.action = 'FORWARD_DOCUMENT'
+              AND al.document_id IS NOT NULL
+        ";
+
+        $whereConditions = [];
+
+        // Filter periode
+        if ($period === '30_days') {
+            $whereConditions[] = "t.sort_time >= DATE_SUB(NOW(), INTERVAL 30 DAY)";
+        } elseif ($period === '3_months') {
+            $whereConditions[] = "t.sort_time >= DATE_SUB(NOW(), INTERVAL 3 MONTH)";
+        } elseif ($period === 'this_year') {
+            $whereConditions[] = "YEAR(t.sort_time) = YEAR(NOW())";
+        }
+        // 'all' tidak membatasi rentang tanggal
+
+        // Filter kata kunci
+        if ($keyword !== null && trim($keyword) !== '') {
+            $kw = '%' . trim($keyword) . '%';
+            $whereConditions[] = "(
+                d.submission_code LIKE :kw1 
+                OR d.title LIKE :kw2 
+                OR d.letter_number LIKE :kw3 
+                OR s.name LIKE :kw4 
+                OR s.nim LIKE :kw5
+            )";
+            $params['kw1'] = $kw;
+            $params['kw2'] = $kw;
+            $params['kw3'] = $kw;
+            $params['kw4'] = $kw;
+            $params['kw5'] = $kw;
+        }
+
+        $whereSql = !empty($whereConditions) ? 'WHERE ' . implode(' AND ', $whereConditions) : '';
+
+        // Hitung total
+        $countSql = "
+            SELECT COUNT(*) 
+            FROM ({$subquery}) t
+            JOIN documents d ON t.document_id = d.id
+            LEFT JOIN users u_app ON d.applicant_user_id = u_app.id
+            LEFT JOIN students s ON d.applicant_user_id = s.user_id
+            LEFT JOIN lecturers l ON d.applicant_user_id = l.user_id
+            LEFT JOIN academic_units au ON d.applicant_academic_unit_id = au.id
+            {$whereSql}
+        ";
+        $countStmt = $this->db->prepare($countSql);
+        $countStmt->execute($params);
+        $total = (int) $countStmt->fetchColumn();
+
+        // Pagination
+        $page = max(1, $page);
+        $perPage = max(1, $perPage);
+        $totalPages = max(1, (int) ceil($total / $perPage));
+        if ($page > $totalPages && $total > 0) {
+            $page = $totalPages;
+        }
+        $offset = ($page - 1) * $perPage;
+
+        $itemsSql = "
+            SELECT 
+                d.id AS document_id,
+                d.submission_code,
+                d.title AS document_title,
+                d.letter_number,
+                d.file_path,
+                d.status AS document_status,
+                COALESCE(s.name, l.name, u_app.email, 'Pemohon') AS requester_name,
+                COALESCE(s.nim, l.nip, '-') AS requester_nim,
+                COALESCE(au.name, 'Teknik Informatika') AS prodi_name,
+                CASE 
+                    WHEN s.class_name IS NOT NULL THEN CONCAT('TI - ', s.class_name)
+                    ELSE 'TI - Umum'
+                END AS semester_class,
+                t.action_type,
+                t.action_label,
+                t.role_name,
+                t.action_time,
+                t.sort_time
+            FROM ({$subquery}) t
+            JOIN documents d ON t.document_id = d.id
+            LEFT JOIN users u_app ON d.applicant_user_id = u_app.id
+            LEFT JOIN students s ON d.applicant_user_id = s.user_id
+            LEFT JOIN lecturers l ON d.applicant_user_id = l.user_id
+            LEFT JOIN academic_units au ON d.applicant_academic_unit_id = au.id
+            {$whereSql}
+            ORDER BY t.sort_time DESC
+            LIMIT :offset, :per_page
+        ";
+
+        $itemsStmt = $this->db->prepare($itemsSql);
+        foreach ($params as $k => $v) {
+            $itemsStmt->bindValue(':' . $k, $v);
+        }
+        $itemsStmt->bindValue(':offset', $offset, \PDO::PARAM_INT);
+        $itemsStmt->bindValue(':per_page', $perPage, \PDO::PARAM_INT);
+        $itemsStmt->execute();
+        $items = $itemsStmt->fetchAll(\PDO::FETCH_ASSOC);
+
+        return [
+            'items'       => $items,
+            'total'       => $total,
+            'page'        => $page,
+            'per_page'    => $perPage,
+            'total_pages' => $totalPages,
+        ];
     }
 }
 

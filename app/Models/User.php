@@ -9,85 +9,119 @@ class User extends Model {
     protected string $table = 'users';
 
     /**
-     * Override: find() mengembalikan profil gabungan users + students/lecturers/staff,
-     * sehingga view/controller mendapatkan name, nim_nip, pin_hash, signature_image.
+     * Kueri dasar profil pengguna v2 (ADR 0001 & ADR 0005)
+     * Menggabungkan users, students, lecturers, staff, academic_units, dan user_signature_credentials.
+     */
+    private function getProfileBaseSql(): string {
+        return "
+            SELECT 
+                u.id,
+                u.id AS user_id,
+                u.email,
+                u.password,
+                u.role,
+                u.is_active,
+                u.created_at,
+                u.updated_at,
+                s.id AS student_id,
+                l.id AS lecturer_id,
+                st.id AS staff_id,
+                adm.id AS admin_id,
+                COALESCE(s.name, l.name, st.name, adm.name) AS name,
+                COALESCE(s.name, l.name, st.name, adm.name) AS full_name,
+                COALESCE(s.nim, l.nip, st.nip, adm.nip) AS nim_nip,
+                COALESCE(s.nim, l.nip, st.nip, adm.nip) AS identifier,
+                COALESCE(s.academic_unit_id, l.academic_unit_id, st.academic_unit_id) AS academic_unit_id,
+                au.name AS academic_unit_name,
+                au.name AS unit_name,
+                au.code AS academic_unit_code,
+                au.code AS unit_code,
+                au.type AS academic_unit_type,
+                COALESCE(s.phone, l.phone, st.phone, adm.phone) AS phone,
+                s.class_name,
+                s.semester,
+                s.entry_year,
+                l.nidn,
+                l.position,
+                l.position AS lecturer_position,
+                st.service_category,
+                st.service_category AS staff_service_category,
+                usc.signature_image,
+                usc.pin_hash,
+                (usc.signature_image IS NOT NULL AND usc.signature_image != '') AS has_signature,
+                (usc.pin_hash IS NOT NULL AND usc.pin_hash != '') AS has_pin
+            FROM {$this->table} u
+            LEFT JOIN students s ON u.id = s.user_id AND u.role = 'mahasiswa'
+            LEFT JOIN lecturers l ON u.id = l.user_id AND u.role = 'dosen'
+            LEFT JOIN staff st ON u.id = st.user_id AND u.role = 'staff_tu'
+            LEFT JOIN admins adm ON u.id = adm.user_id AND u.role = 'master_admin'
+            LEFT JOIN academic_units au ON au.id = COALESCE(s.academic_unit_id, l.academic_unit_id, st.academic_unit_id)
+            LEFT JOIN user_signature_credentials usc ON u.id = usc.user_id
+        ";
+    }
+
+    /**
+     * Override: find() mengembalikan profil gabungan users + entitas terkait v2
      */
     public function find(int|string $id): ?array {
         return $this->findProfile((int) $id);
     }
 
-    public function findByEmail(string $email): ?array {
-        return $this->findBy('email', $email);
+    /**
+     * Profil lengkap pengguna berdasarkan ID akun (users.id)
+     */
+    public function findProfile(int $userId): ?array {
+        $stmt = $this->db->prepare($this->getProfileBaseSql() . " WHERE u.id = :uid LIMIT 1");
+        $stmt->execute(['uid' => $userId]);
+        $row = $stmt->fetch();
+        return $row ?: null;
     }
 
-    public function findByNimOrEmail(string $identifier): ?array {
-        $stmt = $this->db->prepare("
-            SELECT u.id, u.email, u.password, u.role, u.is_active,
-                   COALESCE(s.name, l.name, st.name, adm.name) AS name,
-                   COALESCE(s.nim, l.nip, st.nip, adm.nip) AS nim_nip,
-                   COALESCE(s.academic_unit_id, l.academic_unit_id, st.academic_unit_id) AS academic_unit_id,
-                   COALESCE(s.phone, l.phone, st.phone, adm.phone) AS phone,
-                   COALESCE(s.signature_image, l.signature_image) AS signature_image,
-                   COALESCE(s.pin_hash, l.pin_hash) AS pin_hash,
-                   s.semester,
-                   s.class_name,
-                   l.position AS lecturer_position,
-                   st.service_category AS staff_service_category,
-                   au.name AS unit_name,
-                   au.type AS academic_unit_type
-            FROM {$this->table} u
-            LEFT JOIN students s ON u.id = s.user_id
-            LEFT JOIN lecturers l ON u.id = l.user_id
-            LEFT JOIN staff st ON u.id = st.user_id
-            LEFT JOIN admins adm ON u.id = adm.user_id
-            LEFT JOIN academic_units au ON COALESCE(s.academic_unit_id, l.academic_unit_id, st.academic_unit_id) = au.id
-            WHERE u.email = :id1 OR s.nim = :id2 OR l.nip = :id3 OR st.nip = :id4 OR adm.nip = :id5
-            LIMIT 1
-        ");
+    /**
+     * Cari profil pengguna berdasarkan alamat email
+     */
+    public function findByEmail(string $email): ?array {
+        $stmt = $this->db->prepare($this->getProfileBaseSql() . " WHERE u.email = :email LIMIT 1");
+        $stmt->execute(['email' => $email]);
+        $row = $stmt->fetch();
+        return $row ?: null;
+    }
+
+    /**
+     * Cari profil pengguna berdasarkan NIM, NIP, atau Email
+     */
+    public function findByNimOrNip(string $identifier): ?array {
+        $stmt = $this->db->prepare(
+            $this->getProfileBaseSql() . " WHERE u.email = :id1 OR s.nim = :id2 OR l.nip = :id3 OR st.nip = :id4 OR adm.nip = :id5 LIMIT 1"
+        );
         $stmt->execute([
             'id1' => $identifier,
             'id2' => $identifier,
             'id3' => $identifier,
             'id4' => $identifier,
-            'id5' => $identifier
+            'id5' => $identifier,
         ]);
         $row = $stmt->fetch();
         return $row ?: null;
     }
 
     /**
-     * Profil lengkap pengguna (users + students/lecturers/staff/admins).
-     * Dipakai dashboard & pengaturan agar pin_hash/signature_image tersedia.
+     * Alias backward-compatibility untuk findByNimOrNip
      */
-    public function findProfile(int $userId): ?array {
-        $stmt = $this->db->prepare("
-            SELECT u.id, u.email, u.role, u.is_active, u.created_at,
-                   COALESCE(s.name, l.name, st.name, adm.name) AS name,
-                   COALESCE(s.nim, l.nip, st.nip, adm.nip) AS nim_nip,
-                   COALESCE(s.academic_unit_id, l.academic_unit_id, st.academic_unit_id) AS academic_unit_id,
-                   COALESCE(s.phone, l.phone, st.phone, adm.phone) AS phone,
-                   COALESCE(s.signature_image, l.signature_image) AS signature_image,
-                   COALESCE(s.pin_hash, l.pin_hash) AS pin_hash,
-                   s.id AS student_id, s.semester, s.class_name,
-                   l.id AS lecturer_id, l.position AS lecturer_position,
-                   st.id AS staff_id, st.service_category AS staff_service_category,
-                   adm.id AS admin_id,
-                   au.name AS unit_name, au.type AS academic_unit_type
-            FROM {$this->table} u
-            LEFT JOIN students s ON u.id = s.user_id
-            LEFT JOIN lecturers l ON u.id = l.user_id
-            LEFT JOIN staff st ON u.id = st.user_id
-            LEFT JOIN admins adm ON u.id = adm.user_id
-            LEFT JOIN academic_units au
-                   ON au.id = COALESCE(s.academic_unit_id, l.academic_unit_id, st.academic_unit_id)
-            WHERE u.id = :uid
-            LIMIT 1
-        ");
-        $stmt->execute(['uid' => $userId]);
-        $row = $stmt->fetch();
-        return $row ?: null;
+    public function findByNimOrEmail(string $identifier): ?array {
+        return $this->findByNimOrNip($identifier);
     }
 
+    /**
+     * Alias backward-compatibility untuk findByNim
+     */
+    public function findByNim(string $nim): ?array {
+        return $this->findByNimOrNip($nim);
+    }
+
+    /**
+     * Registrasi mahasiswa baru pada skema v2
+     */
     public function registerStudent(array $data): int|string {
         $userId = $this->create([
             'email'     => $data['email'],
@@ -113,43 +147,32 @@ class User extends Model {
         return $userId;
     }
 
+    /**
+     * Update PIN keamanan pada user_signature_credentials (ADR 0005)
+     */
     public function updatePin(int $userId, string $pin): bool {
-        $hash = password_hash($pin, PASSWORD_BCRYPT);
-        // Update in student or lecturer profile
-        $stmt = $this->db->prepare("UPDATE students SET pin_hash = :hash WHERE user_id = :uid");
-        $stmt->execute(['hash' => $hash, 'uid' => $userId]);
-
-        $stmt2 = $this->db->prepare("UPDATE lecturers SET pin_hash = :hash WHERE user_id = :uid");
-        $stmt2->execute(['hash' => $hash, 'uid' => $userId]);
-
-        return true;
+        return (new UserSignatureCredential())->updatePin($userId, $pin);
     }
 
+    /**
+     * Verifikasi PIN keamanan terhadap hash pada user_signature_credentials
+     */
     public function verifyPin(int $userId, string $pin): bool {
-        $stmt = $this->db->prepare("
-            SELECT COALESCE(s.pin_hash, l.pin_hash) AS pin_hash
-            FROM users u
-            LEFT JOIN students s ON u.id = s.user_id
-            LEFT JOIN lecturers l ON u.id = l.user_id
-            WHERE u.id = :uid
-            LIMIT 1
-        ");
-        $stmt->execute(['uid' => $userId]);
-        $row = $stmt->fetch();
-        if (!$row || empty($row['pin_hash'])) {
-            return false;
-        }
-        return password_verify($pin, $row['pin_hash']);
+        return (new UserSignatureCredential())->verifyPin($userId, $pin);
     }
 
+    /**
+     * Update spesimen tanda tangan visual pada user_signature_credentials (ADR 0005)
+     */
     public function updateSignature(int $userId, string $signaturePath): bool {
-        $stmt = $this->db->prepare("UPDATE students SET signature_image = :sig WHERE user_id = :uid");
-        $stmt->execute(['sig' => $signaturePath, 'uid' => $userId]);
+        return (new UserSignatureCredential())->updateSignature($userId, $signaturePath);
+    }
 
-        $stmt2 = $this->db->prepare("UPDATE lecturers SET signature_image = :sig WHERE user_id = :uid");
-        $stmt2->execute(['sig' => $signaturePath, 'uid' => $userId]);
-
-        return true;
+    /**
+     * Hapus spesimen tanda tangan visual pada user_signature_credentials
+     */
+    public function deleteSignature(int $userId): bool {
+        return (new UserSignatureCredential())->deleteSignature($userId);
     }
 
     /**
@@ -157,7 +180,7 @@ class User extends Model {
      */
     public function getStudents(?int $unitId = null): array {
         $sql = "
-            SELECT s.id, s.user_id, s.name, s.nim AS nim_nip, u.email, s.semester, s.class_name, au.name AS unit_name, au.code AS unit_code
+            SELECT s.id, s.user_id, s.name, s.nim AS nim_nip, s.nim AS identifier, u.email, s.semester, s.class_name, au.name AS unit_name, au.code AS unit_code
             FROM students s
             JOIN users u ON s.user_id = u.id
             LEFT JOIN academic_units au ON s.academic_unit_id = au.id
@@ -174,16 +197,16 @@ class User extends Model {
     }
 
     /**
-     * Mengambil daftar pejabat / verifikator & penandatangan
+     * Mengambil daftar pejabat / verifikator & penandatangan (seluruhnya role: dosen per ADR 0001)
      */
     public function getSignersAndVerifiers(): array {
         $sql = "
-            SELECT l.id, l.user_id, l.name, u.role, l.nip AS nim_nip, l.position, au.name AS unit_name
+            SELECT l.id, l.user_id, l.name, u.role, l.nip AS nim_nip, l.nip AS identifier, l.position, au.name AS unit_name
             FROM lecturers l
             JOIN users u ON l.user_id = u.id
             LEFT JOIN academic_units au ON l.academic_unit_id = au.id
-            WHERE u.role IN ('penandatangan', 'verifikator') AND u.is_active = 1
-            ORDER BY u.role DESC, l.name ASC
+            WHERE u.role = 'dosen' AND u.is_active = 1
+            ORDER BY l.name ASC
         ";
         $stmt = $this->db->query($sql);
         return $stmt->fetchAll();
@@ -361,22 +384,13 @@ class User extends Model {
     public function hasActivity(int $userId): bool {
         $stmt = $this->db->prepare("
             SELECT COUNT(*) FROM (
-                SELECT d.id FROM documents d
-                JOIN students s ON d.student_id = s.id WHERE s.user_id = :u1
+                SELECT id FROM documents WHERE applicant_user_id = :u1 OR created_by = :u2
                 UNION ALL
-                SELECT d.id FROM documents d
-                JOIN staff st ON d.staff_id = st.id WHERE st.user_id = :u2
+                SELECT id FROM document_approval_steps WHERE approver_user_id = :u3
                 UNION ALL
-                SELECT d.id FROM documents d
-                JOIN lecturers l ON d.signer_id = l.id WHERE l.user_id = :u3
+                SELECT id FROM signatures WHERE user_id = :u4
                 UNION ALL
-                SELECT d.id FROM documents d
-                JOIN lecturers l2 ON d.on_behalf_lecturer_id = l2.id WHERE l2.user_id = :u4
-                UNION ALL
-                SELECT vs.id FROM verification_steps vs
-                JOIN lecturers l3 ON vs.verifier_id = l3.id WHERE l3.user_id = :u5
-                UNION ALL
-                SELECT sg.id FROM signatures sg WHERE sg.user_id = :u6
+                SELECT id FROM positions WHERE lecturer_id = (SELECT id FROM lecturers WHERE user_id = :u5)
             ) AS activity
         ");
         $stmt->execute([
@@ -385,7 +399,6 @@ class User extends Model {
             'u3' => $userId,
             'u4' => $userId,
             'u5' => $userId,
-            'u6' => $userId,
         ]);
         return (int) $stmt->fetchColumn() > 0;
     }

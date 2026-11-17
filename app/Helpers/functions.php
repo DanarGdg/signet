@@ -46,6 +46,33 @@ if (!function_exists('auth_user')) {
     }
 }
 
+if (!function_exists('auth_student_id')) {
+    function auth_student_id(): ?int {
+        $id = Session::get('student_id');
+        if ($id !== null) return (int) $id;
+        $user = auth_user();
+        return !empty($user['student_id']) ? (int) $user['student_id'] : null;
+    }
+}
+
+if (!function_exists('auth_staff_id')) {
+    function auth_staff_id(): ?int {
+        $id = Session::get('staff_id');
+        if ($id !== null) return (int) $id;
+        $user = auth_user();
+        return !empty($user['staff_id']) ? (int) $user['staff_id'] : null;
+    }
+}
+
+if (!function_exists('auth_lecturer_id')) {
+    function auth_lecturer_id(): ?int {
+        $id = Session::get('lecturer_id');
+        if ($id !== null) return (int) $id;
+        $user = auth_user();
+        return !empty($user['lecturer_id']) ? (int) $user['lecturer_id'] : null;
+    }
+}
+
 if (!function_exists('is_logged_in')) {
     function is_logged_in(): bool {
         return Session::has('user');
@@ -67,20 +94,29 @@ if (!function_exists('csrf_field')) {
     }
 }
 
+if (!function_exists('auth_admin_id')) {
+    function auth_admin_id(): ?int {
+        $id = Session::get('admin_id');
+        if ($id !== null) return (int) $id;
+        $user = auth_user();
+        return !empty($user['admin_id']) ? (int) $user['admin_id'] : null;
+    }
+}
+
+
 if (!function_exists('home_url_for_role')) {
     /**
      * Halaman beranda default per peran, dipakai login, middleware, dan breadcrumb.
+     * Mendukung 4 peran resmi: master_admin, staff_tu, dosen, mahasiswa.
      */
     function home_url_for_role(?string $role): string {
-        if ($role === 'master_admin') {
-            return '/admin/beranda';
-        }
-        if ($role === 'staff_tu') {
-            return '/staff/dashboard';
-        }
-        if (in_array($role, ['dosen', 'verifikator', 'penandatangan'], true)) {
-            return '/dosen/beranda';
-        }
-        return '/dashboard';
+        return match ($role) {
+            'master_admin' => '/admin/beranda',
+            'staff_tu'     => '/staff/dashboard',
+            'dosen', 'verifikator', 'penandatangan' => '/dosen/beranda',
+            'mahasiswa'    => '/dashboard',
+            default        => '/dashboard',
+        };
     }
 }
+

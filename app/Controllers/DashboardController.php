@@ -17,20 +17,20 @@ class DashboardController extends Controller {
         $userModel = new User();
         $user = $userModel->find($userId) ?? Session::get('user');
 
-        // Modular role-based routing
+        // Modular role-based routing (4 peran mutlak: master_admin, staff_tu, dosen, mahasiswa)
         if ($role === 'master_admin') {
-            $this->redirect(home_url_for_role($role));
+            $this->redirect('/admin/beranda');
             return;
         } elseif ($role === 'staff_tu') {
-            $this->redirect(home_url_for_role($role));
+            $this->redirect('/staff/dashboard');
             return;
-        } elseif (in_array($role, ['dosen', 'verifikator', 'penandatangan'], true)) {
-            $this->redirect(home_url_for_role($role));
+        } elseif ($role === 'dosen') {
+            $this->redirect('/dosen/beranda');
             return;
         }
 
         // State check: apakah mahasiswa sudah mengatur PIN dan Spesimen Tanda Tangan
-        $isConfigured = !empty($user['pin_hash']) && !empty($user['signature_image']);
+        $isConfigured = (!empty($user['pin_hash']) || !empty($user['has_pin'])) && (!empty($user['signature_image']) || !empty($user['has_signature']));
 
         // Parameter pembantu pengujian UI/UX Figma
         $stateParam = $request->input('state');
@@ -40,14 +40,23 @@ class DashboardController extends Controller {
             $isConfigured = true;
         }
 
-        // Ambil dokumen aktivitas terbaru
+        // Ambil dokumen aktivitas terbaru dan metrik dashboard
         $documentModel = new Document();
-        $recentDocuments = $documentModel->getRecentByUser($userId, 5);
+        try {
+            $metrics = $documentModel->getDashboardMetrics($userId);
+            $recentDocuments = $documentModel->getRecentByUser($userId, 5);
+        } catch (\Throwable $e) {
+            $metrics = ['in_progress' => 0, 'completed' => 0, 'action_needed' => 0, 'total' => 0];
+            $recentDocuments = [];
+        }
 
         $this->render('mahasiswa.dashboard.index', [
             'title'           => 'Beranda',
             'user'            => $user,
             'isConfigured'    => $isConfigured,
+            'metrics'         => $metrics,
+            'counts'          => $metrics,
+            'stats'           => $metrics,
             'recentDocuments' => $recentDocuments,
         ], 'app');
     }

@@ -1,0 +1,93 @@
+<?php
+declare(strict_types=1);
+
+/**
+ * SIGNET — Document Workflow & Letter Number Service Test Runner (bin/test-workflow.php)
+ * Runner mandiri CLI untuk menguji logika modul alur dokumen terpadu dan penomoran surat resmi.
+ */
+
+define('BASE_PATH', dirname(__DIR__));
+
+// Muat autoloader native PSR-4 untuk App, Core, dan Tests
+spl_autoload_register(function (string $class) {
+    $prefixes = [
+        'App\\'   => BASE_PATH . '/app/',
+        'Core\\'  => BASE_PATH . '/core/',
+        'Tests\\' => BASE_PATH . '/tests/',
+    ];
+
+    foreach ($prefixes as $prefix => $baseDir) {
+        $len = strlen($prefix);
+        if (strncmp($prefix, $class, $len) !== 0) {
+            continue;
+        }
+
+        $relativeClass = substr($class, $len);
+        $file = $baseDir . str_replace('\\', '/', $relativeClass) . '.php';
+
+        if (file_exists($file)) {
+            require_once $file;
+            return;
+        }
+    }
+});
+
+$dbConfig = require BASE_PATH . '/config/database.php';
+$targetDb = $dbConfig['database'] ?? 'unknown';
+
+echo "================================================================================\n";
+echo "SIGNET DOCUMENT WORKFLOW & LETTER NUMBER TEST RUNNER\n";
+echo "================================================================================\n";
+echo "Database Aktif : {$targetDb}\n";
+echo "Waktu Mulai    : " . date('Y-m-d H:i:s') . "\n";
+echo "--------------------------------------------------------------------------------\n\n";
+
+$startTime = microtime(true);
+$totalTests = 0;
+$totalPassed = 0;
+$totalFailed = 0;
+$allResults = [];
+
+$testSuites = [
+    'Unit: Layanan Nomor Surat Resmi (LetterNumberService)' => new \Tests\Unit\LetterNumberServiceTest(),
+    'Integrasi: State Machine Alur Dokumen (DocumentWorkflow)' => new \Tests\Unit\DocumentWorkflowTest(),
+    'Unit: Otentikasi, Peran & Profil Pengguna (AuthenticationAndUser)' => new \Tests\Unit\AuthenticationAndUserTest(),
+    'Unit: Model Jabatan & Suksesi Approval (PositionModel)' => new \Tests\Unit\PositionModelTest(),
+];
+
+foreach ($testSuites as $suiteTitle => $suiteInstance) {
+    echo ">> [SUITE] {$suiteTitle}\n";
+    $suiteResults = $suiteInstance->runAll();
+
+    foreach ($suiteResults as $testName => $result) {
+        $totalTests++;
+        if ($result['passed']) {
+            $totalPassed++;
+            echo sprintf("   \033[32m[PASS]\033[0m %-55s (OK)\n", $testName);
+        } else {
+            $totalFailed++;
+            echo sprintf("   \033[31m[FAIL]\033[0m %-55s (Error: %s)\n", $testName, $result['error']);
+        }
+        $allResults[] = array_merge(['suite' => $suiteTitle, 'test' => $testName], $result);
+    }
+    echo "\n";
+}
+
+$elapsedTime = round((microtime(true) - $startTime) * 1000, 2);
+
+echo "================================================================================\n";
+echo "RINGKASAN PENGUJIAN WORKFLOW & LETTER NUMBER\n";
+echo "================================================================================\n";
+echo sprintf("Total Kasus Uji : %d\n", $totalTests);
+echo sprintf("Lolos (Passed)  : %d (%0.1f%%)\n", $totalPassed, $totalTests > 0 ? ($totalPassed / $totalTests) * 100 : 0);
+echo sprintf("Gagal (Failed)  : %d (%0.1f%%)\n", $totalFailed, $totalTests > 0 ? ($totalFailed / $totalTests) * 100 : 0);
+echo sprintf("Durasi Eksekusi : %0.2f ms\n", $elapsedTime);
+echo "================================================================================\n\n";
+
+if ($totalFailed > 0) {
+    echo "\033[31m[GAGAL] Terdapat {$totalFailed} kasus pengujian yang belum lolos.\033[0m\n\n";
+    exit(1);
+}
+
+echo "\033[32m[SUKSES] Seluruh pengujian DocumentWorkflow dan LetterNumberService lolos 100%!\033[0m\n\n";
+exit(0);

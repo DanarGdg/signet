@@ -21,6 +21,7 @@ class Middleware {
             }
         }
 
+        // Pengecekan hak akses berbasis peran tunggal v2: mahasiswa, dosen, staff_tu (ADR 0001)
         if (str_starts_with($middlewareName, 'role:')) {
             $requiredRoles = array_map('trim', explode(',', substr($middlewareName, 5)));
             $userRole = (string) Session::get('role');

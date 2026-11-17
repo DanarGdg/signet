@@ -20,10 +20,10 @@ class Position extends Model {
                    l.name AS lecturer_name,
                    l.nip AS lecturer_nip,
                    (
-                       SELECT COUNT(vs.id) 
-                       FROM verification_steps vs 
-                       WHERE (p.lecturer_id IS NOT NULL AND vs.verifier_id = p.lecturer_id AND vs.status = 'pending')
-                          OR (p.lecturer_id IS NULL AND vs.role_label LIKE CONCAT('%', p.name, '%') AND vs.status = 'pending')
+                       SELECT COUNT(das.id) 
+                       FROM document_approval_steps das 
+                       WHERE (p.lecturer_id IS NOT NULL AND das.approver_user_id = l.user_id AND das.status = 'pending')
+                          OR (p.lecturer_id IS NULL AND das.role_label LIKE CONCAT('%', p.name, '%') AND das.status = 'pending')
                    ) AS db_pending_count
             FROM {$this->table} p
             JOIN academic_units au ON p.academic_unit_id = au.id
@@ -71,7 +71,8 @@ class Position extends Model {
                    au.name AS unit_name,
                    au.code AS unit_code,
                    l.name AS lecturer_name,
-                   l.nip AS lecturer_nip
+                   l.nip AS lecturer_nip,
+                   l.user_id AS lecturer_user_id
             FROM {$this->table} p
             JOIN academic_units au ON p.academic_unit_id = au.id
             LEFT JOIN lecturers l ON p.lecturer_id = l.id
@@ -90,21 +91,32 @@ class Position extends Model {
         $pos = $this->findWithDetails($positionId);
         if (!$pos) return [];
 
-        $stmt = $this->db->prepare("
+        $lecturerUserId = !empty($pos['lecturer_user_id']) ? (int) $pos['lecturer_user_id'] : null;
+
+        $sql = "
             SELECT d.id, d.submission_code, d.title, d.status, d.created_at,
                    s.name AS student_name,
-                   vs.role_label, vs.step_order
-            FROM verification_steps vs
-            JOIN documents d ON vs.document_id = d.id
-            LEFT JOIN students s ON d.student_id = s.id
-            WHERE (vs.verifier_id = :lid OR vs.role_label LIKE CONCAT('%', :pname, '%'))
-              AND vs.status = 'pending'
-            LIMIT 15
-        ");
-        $stmt->execute([
-            'lid'   => $pos['lecturer_id'] ?? 0,
-            'pname' => $pos['name']
-        ]);
+                   das.role_label, das.step_order
+            FROM document_approval_steps das
+            JOIN documents d ON das.document_id = d.id
+            LEFT JOIN students s ON d.applicant_user_id = s.user_id AND d.applicant_type = 'mahasiswa'
+            WHERE das.status = 'pending'
+        ";
+        $params = [];
+
+        if ($lecturerUserId !== null) {
+            $sql .= " AND (das.approver_user_id = :uid OR das.role_label LIKE :pname)";
+            $params['uid'] = $lecturerUserId;
+            $params['pname'] = '%' . $pos['name'] . '%';
+        } else {
+            $sql .= " AND das.role_label LIKE :pname";
+            $params['pname'] = '%' . $pos['name'] . '%';
+        }
+
+        $sql .= " ORDER BY das.id DESC LIMIT 15";
+
+        $stmt = $this->db->prepare($sql);
+        $stmt->execute($params);
         $docs = $stmt->fetchAll() ?: [];
 
         return $docs;
@@ -121,6 +133,27 @@ class Position extends Model {
         $newLecturerId = !empty($data['lecturer_id']) ? (int)$data['lecturer_id'] : null;
         $newStatus = $data['status'] ?? 'definitif';
 
+        // Ambil user_id dosen lama dan baru untuk mutasi document_approval_steps
+        $oldUserId = null;
+        if ($previousLecturerId !== null) {
+            $stmtOld = $this->db->prepare("SELECT user_id FROM lecturers WHERE id = :lid");
+            $stmtOld->execute(['lid' => $previousLecturerId]);
+            $val = $stmtOld->fetchColumn();
+            $oldUserId = ($val !== false) ? (int) $val : null;
+        }
+
+        $newUserId = null;
+        if ($newLecturerId !== null) {
+            $stmtNew = $this->db->prepare("SELECT user_id FROM lecturers WHERE id = :lid");
+            $stmtNew->execute(['lid' => $newLecturerId]);
+            $val = $stmtNew->fetchColumn();
+            $newUserId = ($val !== false) ? (int) $val : null;
+        }
+
+        // Catat ke position_history
+        $impactedDocs = $this->getImpactedDocuments($positionId);
+        $impactCount = count($impactedDocs);
+
         // Update data jabatan
         $this->update($positionId, [
             'name'             => $data['name'] ?? $current['name'],
@@ -131,18 +164,22 @@ class Position extends Model {
             'end_date'         => !empty($data['end_date']) ? $data['end_date'] : null,
         ]);
 
-        // Catat ke position_history
-        $impactedDocs = $this->getImpactedDocuments($positionId);
-        $impactCount = count($impactedDocs);
-
-        // Alihkan tahapan verifikasi yang masih menunggu ke pemegang jabatan baru
-        if ($newLecturerId !== null && $previousLecturerId !== null && $newLecturerId !== $previousLecturerId) {
+        // Alihkan tahapan approval yang masih pending ke akun pejabat baru
+        if ($newUserId !== null && $oldUserId !== null && $newUserId !== $oldUserId) {
             $reassign = $this->db->prepare("
-                UPDATE verification_steps
-                SET verifier_id = :new_verifier
-                WHERE verifier_id = :old_verifier AND status = 'pending'
+                UPDATE document_approval_steps
+                SET approver_user_id = :new_user_id
+                WHERE approver_user_id = :old_user_id AND status = 'pending'
             ");
-            $reassign->execute(['new_verifier' => $newLecturerId, 'old_verifier' => $previousLecturerId]);
+            $reassign->execute(['new_user_id' => $newUserId, 'old_user_id' => $oldUserId]);
+        } elseif ($newUserId !== null && $oldUserId === null) {
+            // Jika sebelumnya posisi kosong, alihkan dokumen pending yang memiliki role_label serupa
+            $reassign = $this->db->prepare("
+                UPDATE document_approval_steps
+                SET approver_user_id = :new_user_id
+                WHERE approver_user_id IS NULL AND role_label LIKE CONCAT('%', :pname, '%') AND status = 'pending'
+            ");
+            $reassign->execute(['new_user_id' => $newUserId, 'pname' => $data['name'] ?? $current['name']]);
         }
 
         $stmt = $this->db->prepare("

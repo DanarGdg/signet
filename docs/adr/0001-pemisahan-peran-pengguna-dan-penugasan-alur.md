@@ -1,0 +1,3 @@
+# Pemisahan Peran Akun Pengguna dan Penugasan Tahapan Dokumen
+
+Memisahkan peran otentikasi akun pengguna (`Mahasiswa`, `Dosen`, `Staff TU`) dari peran fungsional alur persetujuan dokumen (`Verifikator`, `Penandatangan`). Pada skema awal, peran akun dipisah menjadi verifikator dan penandatangan yang memicu desinkronisasi kode karena dosen yang sama dalam praktiknya dapat memohon surat dinas, memberikan verifikasi (ACC), maupun menandatangani surat resmi. Melalui keputusan ini, peran akun bersifat tunggal eksklusif, sementara verifikasi dan tanda tangan ditangani sebagai penugasan tahapan dinamis dalam alur persetujuan.

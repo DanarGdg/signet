@@ -2,9 +2,8 @@
 $currentPath = (new \Core\Request())->getPath();
 $currentUser = auth_user();
 
-// Status active untuk accordion
-$isPerluTindakanActive = str_starts_with($currentPath, '/dosen/perlu-tindakan');
-$isPengaturanActive = str_starts_with($currentPath, '/dosen/pengaturan');
+$isPerluTindakanActive = str_starts_with($currentPath, '/dosen/perlu-tindakan') || str_starts_with($currentPath, '/dosen/action');
+$isPengaturanActive = str_starts_with($currentPath, '/dosen/pengaturan') || str_starts_with($currentPath, '/settings');
 
 // Resolusi profil Dosen untuk footer
 $userName = $currentUser['name'] ?? 'Ir. Hendra Wijaya, M.T.';
@@ -20,7 +19,7 @@ $roleSubtitle = 'Dosen · ' . $unitName;
 
     <ul class="sidebar-menu">
         <!-- 1. Beranda (Figma Node #479:966) -->
-        <li class="sidebar-item <?= ($currentPath === '/dosen/beranda' || $currentPath === '/dosen' || $currentPath === '/dosen/dashboard') ? 'active' : '' ?>">
+        <li class="sidebar-item <?= ($currentPath === '/dosen/beranda' || $currentPath === '/dosen' || $currentPath === '/dosen/dashboard' || $currentPath === '/dashboard') ? 'active' : '' ?>">
             <a href="<?= base_url('/dosen/beranda') ?>">
                 <img src="<?= asset('assets/icons/icon_home.svg') ?>" class="sidebar-icon" alt="">
                 <span>Beranda</span>
@@ -38,10 +37,10 @@ $roleSubtitle = 'Dosen · ' . $unitName;
             </a>
             <div id="submenu-perlu-tindakan" class="sidebar-submenu" style="<?= $isPerluTindakanActive ? 'display: block;' : 'display: none;' ?>">
                 <div class="sidebar-submenu-line">
-                    <a href="<?= base_url('/dosen/perlu-tindakan/tanda-tangan') ?>" class="sidebar-subitem <?= $currentPath === '/dosen/perlu-tindakan/tanda-tangan' ? 'active' : '' ?>">
+                    <a href="<?= base_url('/dosen/perlu-tindakan/tanda-tangan') ?>" class="sidebar-subitem <?= ($currentPath === '/dosen/perlu-tindakan/tanda-tangan' || $currentPath === '/dosen/action/sign') ? 'active' : '' ?>">
                         Tanda Tangan
                     </a>
-                    <a href="<?= base_url('/dosen/perlu-tindakan/acc') ?>" class="sidebar-subitem <?= $currentPath === '/dosen/perlu-tindakan/acc' ? 'active' : '' ?>">
+                    <a href="<?= base_url('/dosen/perlu-tindakan/acc') ?>" class="sidebar-subitem <?= ($currentPath === '/dosen/perlu-tindakan/acc' || $currentPath === '/dosen/action/acc') ? 'active' : '' ?>">
                         ACC
                     </a>
                     <a href="<?= base_url('/dosen/perlu-tindakan/dari-mahasiswa') ?>" class="sidebar-subitem <?= $currentPath === '/dosen/perlu-tindakan/dari-mahasiswa' ? 'active' : '' ?>">
@@ -72,7 +71,7 @@ $roleSubtitle = 'Dosen · ' . $unitName;
         </li>
 
         <!-- 5. Tanda Tangan Sendiri (Figma Node #479:980) -->
-        <li class="sidebar-item <?= str_starts_with($currentPath, '/dosen/tanda-tangan-sendiri') ? 'active' : '' ?>">
+        <li class="sidebar-item <?= (str_starts_with($currentPath, '/dosen/tanda-tangan-sendiri') || str_starts_with($currentPath, '/self-sign')) ? 'active' : '' ?>">
             <a href="<?= base_url('/dosen/tanda-tangan-sendiri') ?>">
                 <img src="<?= asset('assets/icons/icon_ttd_sendiri.svg') ?>" class="sidebar-icon" alt="">
                 <span>Tanda Tangan Sendiri</span>
@@ -90,10 +89,10 @@ $roleSubtitle = 'Dosen · ' . $unitName;
             </a>
             <div id="submenu-pengaturan-dosen" class="sidebar-submenu" style="<?= $isPengaturanActive ? 'display: block;' : 'display: none;' ?>">
                 <div class="sidebar-submenu-line">
-                    <a href="<?= base_url('/dosen/pengaturan/tanda-tangan') ?>" class="sidebar-subitem <?= $currentPath === '/dosen/pengaturan/tanda-tangan' ? 'active' : '' ?>">
+                    <a href="<?= base_url('/dosen/pengaturan/tanda-tangan') ?>" class="sidebar-subitem <?= ($currentPath === '/dosen/pengaturan/tanda-tangan' || $currentPath === '/settings/signature') ? 'active' : '' ?>">
                         Tanda Tangan Saya
                     </a>
-                    <a href="<?= base_url('/dosen/pengaturan/keamanan-pin') ?>" class="sidebar-subitem <?= $currentPath === '/dosen/pengaturan/keamanan-pin' ? 'active' : '' ?>">
+                    <a href="<?= base_url('/dosen/pengaturan/keamanan-pin') ?>" class="sidebar-subitem <?= ($currentPath === '/dosen/pengaturan/keamanan-pin' || $currentPath === '/settings/pin') ? 'active' : '' ?>">
                         Keamanan PIN
                     </a>
                 </div>

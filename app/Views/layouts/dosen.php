@@ -41,5 +41,8 @@
     <script src="<?= asset('js/app.js') ?>"></script>
     <script src="<?= asset('js/modal.js') ?>"></script>
     <script src="<?= asset('js/dosen-notification-drawer.js') ?>"></script>
+    <?php foreach (($scripts ?? []) as $script): ?>
+        <script src="<?= asset($script) ?>"></script>
+    <?php endforeach; ?>
 </body>
 </html>
