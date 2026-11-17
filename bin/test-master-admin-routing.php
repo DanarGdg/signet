@@ -499,6 +499,161 @@ try {
         $pdo->exec("DELETE FROM document_types WHERE id = {$createdId}");
     }
 
+    // ---------------------------------------------------------------------
+    // Task 3: Staff TU queue, dashboard, recipient, and guessed-ID isolation.
+    // ---------------------------------------------------------------------
+    $insertDocument = static function (
+        PDO $pdo,
+        string $code,
+        int $typeId,
+        int $applicantUserId,
+        int $applicantUnitId,
+        string $routeType,
+        string $status
+    ): int {
+        $stmt = $pdo->prepare("
+            INSERT INTO documents (
+                submission_code, title, subject, document_type_id, created_by,
+                applicant_type, applicant_user_id, applicant_academic_unit_id,
+                route_type, status, current_step, created_at, updated_at
+            ) VALUES (
+                :code, :title, :subject, :type_id, :created_by,
+                'mahasiswa', :applicant_user_id, :applicant_unit_id,
+                :route_type, :status, 1, NOW(), NOW()
+            )
+        ");
+        $stmt->execute([
+            'code' => $code,
+            'title' => 'Fixture isolation ' . $code,
+            'subject' => 'Fixture isolation',
+            'type_id' => $typeId,
+            'created_by' => $applicantUserId,
+            'applicant_user_id' => $applicantUserId,
+            'applicant_unit_id' => $applicantUnitId,
+            'route_type' => $routeType,
+            'status' => $status,
+        ]);
+        return (int) $pdo->lastInsertId();
+    };
+
+    $prodiDocId = $insertDocument($pdo, 'FIX-DOC-PRODI-TK01', 9501, 960, 5011, 'pejabat', 'checking_staff');
+    $jurusanDocId = $insertDocument($pdo, 'FIX-DOC-JURUSAN-TK01', 9502, 960, 5011, 'pejabat', 'checking_staff');
+    $jurusanTk02DocId = $insertDocument($pdo, 'FIX-DOC-JURUSAN-TK02', 9502, 961, 5012, 'pejabat', 'checking_staff');
+    $dosenDocId = $insertDocument($pdo, 'FIX-DOC-DOSEN-TK01', 9503, 960, 5011, 'langsung_dosen', 'waiting_signature');
+
+    $docModel = new \App\Models\Document();
+
+    check(method_exists($docModel, 'staffCanAccessDocument'), 'Document exposes staffCanAccessDocument()');
+    if (method_exists($docModel, 'staffCanAccessDocument')) {
+        check($docModel->staffCanAccessDocument($prodiDocId, 951) === true, 'Prodi Staff TU can access its own Prodi-scoped review');
+        check($docModel->staffCanAccessDocument($prodiDocId, 952) === false, 'another Prodi Staff TU cannot access the Prodi-scoped review');
+        check($docModel->staffCanAccessDocument($prodiDocId, 950) === false, 'Jurusan Staff TU cannot access a Prodi-scoped review');
+        check($docModel->staffCanAccessDocument($jurusanDocId, 950) === true, 'Jurusan Staff TU can access its Jurusan-scoped review');
+        check($docModel->staffCanAccessDocument($jurusanTk02DocId, 950) === true, 'Jurusan Staff TU can access a review from another child Prodi');
+        check($docModel->staffCanAccessDocument($jurusanDocId, 951) === false, 'Prodi Staff TU cannot access a Jurusan-scoped review');
+        check($docModel->staffCanAccessDocument($dosenDocId, 951) === false, 'direct-Dosen review is not accessible to Staff TU');
+        check($docModel->staffCanAccessDocument($dosenDocId, 950) === false, 'direct-Dosen review is not accessible to Jurusan Staff TU');
+    }
+
+    $prodiQueueIds = array_map('intval', array_column($docModel->getStaffQueue(5011, 'prodi', 'needs_review'), 'id'));
+    check(in_array($prodiDocId, $prodiQueueIds, true), 'Prodi queue includes the Prodi-scoped review');
+    check(!in_array($jurusanDocId, $prodiQueueIds, true), 'Prodi queue hides the Jurusan-scoped review');
+    check(!in_array($jurusanTk02DocId, $prodiQueueIds, true), 'Prodi queue hides another Prodi review');
+    check(!in_array($dosenDocId, $prodiQueueIds, true), 'Prodi queue hides a direct-Dosen review');
+
+    $jurusanQueueIds = array_map('intval', array_column($docModel->getStaffQueue(501, 'jurusan', 'needs_review'), 'id'));
+    check(in_array($jurusanDocId, $jurusanQueueIds, true), 'Jurusan queue includes a child-Prodi Jurusan-scoped review');
+    check(in_array($jurusanTk02DocId, $jurusanQueueIds, true), 'Jurusan queue includes the other child Prodi Jurusan-scoped review');
+    check(!in_array($prodiDocId, $jurusanQueueIds, true), 'Jurusan queue hides the Prodi-scoped review');
+    check(!in_array($dosenDocId, $jurusanQueueIds, true), 'Jurusan queue hides a direct-Dosen review');
+
+    $prodiInProgressIds = array_map('intval', array_column($docModel->getStaffQueue(5011, 'prodi', 'in_progress'), 'id'));
+    $jurusanInProgressIds = array_map('intval', array_column($docModel->getStaffQueue(501, 'jurusan', 'in_progress'), 'id'));
+    check(!in_array($dosenDocId, $prodiInProgressIds, true), 'Prodi in-progress queue hides a direct-Dosen review');
+    check(!in_array($dosenDocId, $jurusanInProgressIds, true), 'Jurusan in-progress queue hides a direct-Dosen review');
+
+    $prodiCounts = $docModel->getStaffQueueCounts(5011, 'prodi');
+    $jurusanCounts = $docModel->getStaffQueueCounts(501, 'jurusan');
+    check((int) $prodiCounts['needs_review'] === 1, 'Prodi queue counter counts only the Prodi-scoped review', 'got ' . $prodiCounts['needs_review']);
+    check((int) $jurusanCounts['needs_review'] === 2, 'Jurusan queue counter counts both child-Prodi Jurusan reviews', 'got ' . $jurusanCounts['needs_review']);
+    check((int) $prodiCounts['in_progress'] === 0, 'Prodi queue counter excludes direct-Dosen reviews', 'got ' . $prodiCounts['in_progress']);
+    check((int) $jurusanCounts['in_progress'] === 0, 'Jurusan queue counter excludes direct-Dosen reviews', 'got ' . $jurusanCounts['in_progress']);
+
+    $prodiStats = $docModel->getStaffDashboardStats(5011, 'prodi');
+    $jurusanStats = $docModel->getStaffDashboardStats(501, 'jurusan');
+    check((int) $prodiStats['count_checking_staff'] === 1, 'Prodi dashboard counts only its Prodi-scoped review', 'got ' . $prodiStats['count_checking_staff']);
+    check((int) $jurusanStats['count_checking_staff'] === 2, 'Jurusan dashboard counts both child-Prodi Jurusan reviews', 'got ' . $jurusanStats['count_checking_staff']);
+    check((int) $prodiStats['count_in_process'] === 0, 'Prodi dashboard excludes direct-Dosen reviews', 'got ' . $prodiStats['count_in_process']);
+    check((int) $jurusanStats['count_in_process'] === 0, 'Jurusan dashboard excludes direct-Dosen reviews', 'got ' . $jurusanStats['count_in_process']);
+
+    $prodiOldestIds = array_map('intval', array_column($docModel->getOldestStaffQueueDocuments(5011, 'prodi'), 'id'));
+    check(in_array($prodiDocId, $prodiOldestIds, true), 'Prodi oldest-queue includes its Prodi-scoped review');
+    check(!in_array($jurusanDocId, $prodiOldestIds, true), 'Prodi oldest-queue hides the Jurusan-scoped review');
+    check(!in_array($dosenDocId, $prodiOldestIds, true), 'Prodi oldest-queue hides a direct-Dosen review');
+
+    check(
+        method_exists(\App\Services\DocumentWorkflow::class, 'resolveStaffRecipients'),
+        'DocumentWorkflow exposes resolveStaffRecipients()'
+    );
+
+    // Notification isolation through the real submission state machine.
+    $submissionModel = new \App\Models\Submission();
+    $createWorkflowDoc = static function (
+        int $typeId,
+        int $applicantUserId,
+        int $applicantUnitId,
+        string $routeType,
+        string $status,
+        array $routeSteps
+    ): int {
+        return \App\Services\DocumentWorkflow::createSubmission([
+            'title' => 'Fixture workflow ' . $typeId,
+            'subject' => 'Fixture workflow',
+            'document_type_id' => $typeId,
+            'created_by' => $applicantUserId,
+            'applicant_type' => 'mahasiswa',
+            'applicant_user_id' => $applicantUserId,
+            'applicant_academic_unit_id' => $applicantUnitId,
+            'route_type' => $routeType,
+            'status' => $status,
+            'current_step' => 1,
+        ], $routeSteps, $applicantUserId, 'tests/fixtures/fake.pdf', 1024);
+    };
+
+    $notifiedUserIds = static function (PDO $pdo, int $documentId): array {
+        $stmt = $pdo->prepare("SELECT DISTINCT user_id FROM notifications WHERE document_id = :id ORDER BY user_id");
+        $stmt->execute(['id' => $documentId]);
+        return array_map('intval', $stmt->fetchAll(PDO::FETCH_COLUMN));
+    };
+
+    $prodiWorkflowDoc = $createWorkflowDoc(9501, 960, 5011, 'pejabat', 'checking_staff', $submissionModel->getDefaultApprovalRoutes(9501));
+    check($notifiedUserIds($pdo, $prodiWorkflowDoc) === [951], 'Prodi-scoped submission notifies only the Prodi Staff TU');
+
+    $jurusanWorkflowDoc = $createWorkflowDoc(9502, 961, 5012, 'pejabat', 'checking_staff', $submissionModel->getDefaultApprovalRoutes(9502));
+    check($notifiedUserIds($pdo, $jurusanWorkflowDoc) === [950], 'Jurusan-scoped submission notifies only the Jurusan Staff TU');
+
+    $dosenWorkflowDoc = $createWorkflowDoc(9503, 960, 5011, 'langsung_dosen', 'waiting_signature', [[
+        'step_order' => 1,
+        'approver_user_id' => 970,
+        'role_type' => 'penandatangan',
+        'role_label' => 'Dosen Tujuan',
+        'action_type' => 'sign',
+    ]]);
+    check($notifiedUserIds($pdo, $dosenWorkflowDoc) === [], 'direct-Dosen submission notifies no Staff TU');
+
+    // Revision re-upload must use the same resolver, not a global staff query.
+    $pdo->prepare("UPDATE documents SET status = 'revision_needed' WHERE id = :id")->execute(['id' => $prodiWorkflowDoc]);
+    \App\Services\DocumentWorkflow::submitRevision($prodiWorkflowDoc, 960, 'tests/fixtures/fake-v2.pdf', 1024, 'Revisi fixture');
+    $revisionRecipients = [];
+    $stmtRevNotif = $pdo->prepare("
+        SELECT DISTINCT user_id FROM notifications
+        WHERE document_id = :id AND title = 'Revisi Dokumen Masuk'
+        ORDER BY user_id
+    ");
+    $stmtRevNotif->execute(['id' => $prodiWorkflowDoc]);
+    $revisionRecipients = array_map('intval', $stmtRevNotif->fetchAll(PDO::FETCH_COLUMN));
+    check($revisionRecipients === [951], 'revision re-upload notifies only the scoped Prodi Staff TU', implode(',', $revisionRecipients));
+
     echo "--------------------------------------------------------------------------------\n";
     if ($failures === 0) {
         echo "RESULT: PASS ({$checks}/{$checks} checks)\n";

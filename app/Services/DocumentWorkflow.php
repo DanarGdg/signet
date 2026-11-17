@@ -148,6 +148,23 @@ class DocumentWorkflow {
                 $routeSteps = $stmtBlueprint->fetchAll(PDO::FETCH_ASSOC);
             }
 
+            // Identifikasi unit prodi dan jurusan pemohon untuk resolusi rute & notifikasi akurat
+            $prodiId = (int) ($documentData['applicant_academic_unit_id'] ?? 0);
+            $jurusanId = 0;
+            if (!$prodiId && !empty($documentData['applicant_user_id'])) {
+                $stmtMhs = $db->prepare("SELECT academic_unit_id FROM students WHERE user_id = :uid LIMIT 1");
+                $stmtMhs->execute(['uid' => $documentData['applicant_user_id']]);
+                $prodiId = (int) $stmtMhs->fetchColumn();
+            }
+            if ($prodiId > 0) {
+                $stmtUnit = $db->prepare("SELECT id, type, parent_id FROM academic_units WHERE id = :id LIMIT 1");
+                $stmtUnit->execute(['id' => $prodiId]);
+                $uRow = $stmtUnit->fetch(PDO::FETCH_ASSOC);
+                if ($uRow) {
+                    $jurusanId = ($uRow['type'] === 'jurusan') ? (int) $uRow['id'] : (int) ($uRow['parent_id'] ?? 0);
+                }
+            }
+
             if (!empty($routeSteps)) {
                 $stmtStep = $db->prepare("
                     INSERT INTO document_approval_steps (
@@ -157,29 +174,75 @@ class DocumentWorkflow {
                     )
                 ");
 
-                foreach ($routeSteps as $step) {
+                foreach ($routeSteps as &$step) {
+                    $approverUid = isset($step['approver_user_id']) ? (int) $step['approver_user_id'] : null;
+                    $rLabel = strtolower((string)($step['role_label'] ?? ''));
+
+                    // Resolusi dinamis pejabat (Kaprodi / Kajur) sesuai unit pemohon jika belum ditentukan
+                    if (empty($approverUid) || $approverUid === 3 || $approverUid === 4) {
+                        if (str_contains($rLabel, 'kaprodi') || str_contains($rLabel, 'program studi')) {
+                            if ($prodiId > 0) {
+                                $stmtK = $db->prepare("
+                                    SELECT l.user_id
+                                    FROM positions p
+                                    JOIN lecturers l ON p.lecturer_id = l.id
+                                    WHERE p.academic_unit_id = :unit_id
+                                      AND (p.name LIKE '%Kaprodi%' OR p.name LIKE '%Ketua Program Studi%')
+                                      AND p.status IN ('definitif', 'plt')
+                                    LIMIT 1
+                                ");
+                                $stmtK->execute(['unit_id' => $prodiId]);
+                                $foundUid = $stmtK->fetchColumn();
+                                if ($foundUid) {
+                                    $approverUid = (int) $foundUid;
+                                }
+                            }
+                        } elseif (str_contains($rLabel, 'kajur') || str_contains($rLabel, 'jurusan')) {
+                            if ($jurusanId > 0) {
+                                $stmtJ = $db->prepare("
+                                    SELECT l.user_id
+                                    FROM positions p
+                                    JOIN lecturers l ON p.lecturer_id = l.id
+                                    WHERE p.academic_unit_id = :unit_id
+                                      AND (p.name LIKE '%Kajur%' OR p.name LIKE '%Ketua Jurusan%')
+                                      AND p.status IN ('definitif', 'plt')
+                                    LIMIT 1
+                                ");
+                                $stmtJ->execute(['unit_id' => $jurusanId]);
+                                $foundUid = $stmtJ->fetchColumn();
+                                if ($foundUid) {
+                                    $approverUid = (int) $foundUid;
+                                }
+                            }
+                        }
+                    }
+
+                    $step['approver_user_id'] = $approverUid;
+
                     $stmtStep->execute([
                         'doc_id'       => $documentId,
                         'order'        => (int) $step['step_order'],
-                        'approver_uid' => isset($step['approver_user_id']) ? (int) $step['approver_user_id'] : null,
+                        'approver_uid' => $approverUid,
                         'role_type'    => $step['role_type'] ?? 'verifikator',
                         'role_label'   => $step['role_label'] ?? 'Pemeriksa',
                         'action_type'  => $step['action_type'] ?? 'verify',
                     ]);
                 }
+                unset($step);
             }
 
             // 4. Notifikasi
             if ($status === 'checking_staff') {
-                $stmtStaff = $db->query("SELECT user_id FROM staff LIMIT 3");
-                $staffRows = $stmtStaff ? $stmtStaff->fetchAll(PDO::FETCH_ASSOC) : [];
+                $staffUserIds = self::resolveStaffRecipientsFromDb($db, $typeId, $prodiId);
+
+                // Kirim notifikasi ke penerima yang relevan tanpa duplikasi
                 $stmtNotif = $db->prepare("
                     INSERT INTO notifications (user_id, document_id, title, message, created_at)
                     VALUES (:uid, :doc_id, :title, :msg, NOW())
                 ");
-                foreach ($staffRows as $stf) {
+                foreach (array_unique($staffUserIds) as $uid) {
                     $stmtNotif->execute([
-                        'uid'    => (int) $stf['user_id'],
+                        'uid'    => (int) $uid,
                         'doc_id' => $documentId,
                         'title'  => 'Dokumen Masuk',
                         'msg'    => 'Pengajuan dokumen baru: ' . ($documentData['title'] ?? $submissionCode),
@@ -222,6 +285,104 @@ class DocumentWorkflow {
             }
             throw $e;
         }
+    }
+
+    /**
+     * Penerima notifikasi Staff TU untuk sebuah pengajuan, ditentukan oleh
+     * review_scope jenis dokumen dan unit akademik pemohon.
+     *
+     * - prodi  : Staff TU Prodi pemohon (jenis milik Prodi itu atau global).
+     * - jurusan: Staff TU Jurusan pemilik jenis, untuk pemohon Jurusan/Prodi anaknya.
+     * - dosen  : tidak pernah diteruskan ke Staff TU.
+     *
+     * Tidak ada fallback global: bila cakupan tidak valid, kembalikan array kosong.
+     *
+     * @return int[]
+     */
+    public static function resolveStaffRecipients(int $documentTypeId, int $applicantAcademicUnitId): array {
+        $db = Database::getInstance()->getConnection();
+        if ($db === null) {
+            return [];
+        }
+
+        return self::resolveStaffRecipientsFromDb($db, $documentTypeId, $applicantAcademicUnitId);
+    }
+
+    /**
+     * @return int[]
+     */
+    private static function resolveStaffRecipientsFromDb(PDO $db, int $documentTypeId, int $applicantAcademicUnitId): array {
+        if ($documentTypeId <= 0 || $applicantAcademicUnitId <= 0) {
+            return [];
+        }
+
+        $stmt = $db->prepare("SELECT review_scope, academic_unit_id FROM document_types WHERE id = :id LIMIT 1");
+        $stmt->execute(['id' => $documentTypeId]);
+        $type = $stmt->fetch(PDO::FETCH_ASSOC);
+        if (!$type) {
+            return [];
+        }
+
+        $scope = strtolower(trim((string) ($type['review_scope'] ?? '')));
+        $typeOwnerUnitId = ($type['academic_unit_id'] !== null) ? (int) $type['academic_unit_id'] : null;
+
+        if ($scope === 'dosen') {
+            return [];
+        }
+
+        $stmt = $db->prepare("SELECT id, type, parent_id FROM academic_units WHERE id = :id LIMIT 1");
+        $stmt->execute(['id' => $applicantAcademicUnitId]);
+        $unit = $stmt->fetch(PDO::FETCH_ASSOC);
+        if (!$unit) {
+            return [];
+        }
+
+        $unitId = (int) $unit['id'];
+        $unitType = strtolower((string) $unit['type']);
+
+        if ($scope === 'jurusan') {
+            $jurusanId = $unitType === 'jurusan' ? $unitId : (int) ($unit['parent_id'] ?? 0);
+            if ($jurusanId <= 0 || $typeOwnerUnitId !== $jurusanId) {
+                return [];
+            }
+            return self::fetchUnitStaffUserIds($db, $jurusanId);
+        }
+
+        // Default dan scope eksplisit 'prodi': hanya Prodi pemohon.
+        if ($unitType !== 'prodi') {
+            return [];
+        }
+        if ($typeOwnerUnitId !== null && $typeOwnerUnitId !== $unitId) {
+            return [];
+        }
+
+        return self::fetchUnitStaffUserIds($db, $unitId);
+    }
+
+    /**
+     * Staff TU aktif pada unit tertentu, termasuk penunjukan lewat academic_units.admin_user_id.
+     *
+     * @return int[]
+     */
+    private static function fetchUnitStaffUserIds(PDO $db, int $academicUnitId): array {
+        $stmt = $db->prepare("
+            SELECT st.user_id
+            FROM staff st
+            JOIN users u ON u.id = st.user_id
+            WHERE st.academic_unit_id = :unit_id
+              AND u.role = 'staff_tu'
+              AND u.is_active = 1
+            UNION
+            SELECT au.admin_user_id
+            FROM academic_units au
+            JOIN users u ON u.id = au.admin_user_id
+            WHERE au.id = :unit_id_admin
+              AND au.admin_user_id IS NOT NULL
+              AND u.role = 'staff_tu'
+              AND u.is_active = 1
+        ");
+        $stmt->execute(['unit_id' => $academicUnitId, 'unit_id_admin' => $academicUnitId]);
+        return array_map('intval', $stmt->fetchAll(PDO::FETCH_COLUMN));
     }
 
     /**
@@ -559,16 +720,26 @@ class DocumentWorkflow {
             ");
             $updStep->execute(['id' => $documentId]);
 
-            // Notifikasi ke Staff TU
-            $stmtStaff = $db->query("SELECT user_id FROM staff LIMIT 3");
-            $staffRows = $stmtStaff ? $stmtStaff->fetchAll(PDO::FETCH_ASSOC) : [];
+            // Notifikasi ke Staff TU yang berwenang atas jenis & unit pemohon
+            $revisionUnitId = (int) ($doc['applicant_academic_unit_id'] ?? 0);
+            if ($revisionUnitId <= 0) {
+                $stmtUnitPemohon = $db->prepare("SELECT academic_unit_id FROM students WHERE user_id = :uid LIMIT 1");
+                $stmtUnitPemohon->execute(['uid' => (int) $doc['applicant_user_id']]);
+                $revisionUnitId = (int) $stmtUnitPemohon->fetchColumn();
+            }
+            $staffUserIds = self::resolveStaffRecipientsFromDb(
+                $db,
+                (int) $doc['document_type_id'],
+                $revisionUnitId
+            );
+
             $stmtNotif = $db->prepare("
                 INSERT INTO notifications (user_id, document_id, title, message, created_at)
                 VALUES (:uid, :doc_id, 'Revisi Dokumen Masuk', 'Pemohon telah mengunggah versi perbaikan berkas', NOW())
             ");
-            foreach ($staffRows as $stf) {
+            foreach (array_unique($staffUserIds) as $uid) {
                 $stmtNotif->execute([
-                    'uid'    => (int) $stf['user_id'],
+                    'uid'    => (int) $uid,
                     'doc_id' => $documentId,
                 ]);
             }
