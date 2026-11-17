@@ -633,13 +633,25 @@ $isInProgress  = in_array($status, ['in_verification', 'waiting_signature', 'sig
     // ========================================================
     // SignetFlowBuilder: Dynamic Route Management (Figma Frame 517 & 521)
     // ========================================================
+    function escapeHtml(str) {
+        if (str === null || str === undefined) return '';
+        return String(str)
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#039;');
+    }
+
     const initialStepsData = <?= json_encode($steps ?? [], JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP) ?>;
     const defaultStepsData = <?= json_encode($defaultSteps ?? [], JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP) ?>;
     const lecturersData = <?= json_encode($lecturersList ?? [], JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP) ?>;
+    const positionsData = <?= json_encode($positionsList ?? [], JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP) ?>;
 
     class FlowBuilder {
         constructor() {
             this.steps = [];
+            this.positions = positionsData || [];
             this.defaultSteps = defaultStepsData && defaultStepsData.length > 0 ? JSON.parse(JSON.stringify(defaultStepsData)) : [];
             this.lecturers = lecturersData || [];
             this.container = document.getElementById('dynamicStepsContainer');
@@ -650,27 +662,41 @@ $isInProgress  = in_array($status, ['in_verification', 'waiting_signature', 'sig
             this.warningBanner = document.getElementById('flowAlertWarning');
             this.submitBtn = document.getElementById('btnSubmitChangeRoute');
 
+            const resolveStepData = (s, idx) => {
+                const roleLabel = s.role_label || (idx === 0 ? 'Kaprodi' : 'Kajur');
+                const matchedPos = this.positions.find(p => p.name.toLowerCase() === roleLabel.toLowerCase());
+                let verifierId = s.verifier_id;
+                let verifierName = s.verifier_name || '';
+
+                if (matchedPos && !matchedPos.is_functional) {
+                    // Posisi struktural: otomatis mengunci ke pejabat definitif
+                    verifierId = matchedPos.verifier_id || verifierId;
+                    verifierName = matchedPos.verifier_name || verifierName;
+                } else if (!verifierId && this.lecturers.length > 0) {
+                    verifierId = parseInt(this.lecturers[0].user_id, 10);
+                    verifierName = this.lecturers[0].name;
+                }
+
+                return {
+                    role_label: roleLabel,
+                    action_type: s.action_type || (idx === 0 ? 'verify' : 'sign'),
+                    verifier_id: verifierId ? parseInt(verifierId, 10) : null,
+                    verifier_name: verifierName,
+                    is_modified: false
+                };
+            };
+
             // Inisialisasi data langkah awal
             if (initialStepsData && initialStepsData.length > 0) {
-                this.steps = JSON.parse(JSON.stringify(initialStepsData)).map((s, idx) => ({
-                    role_label: s.role_label || (idx === 0 ? 'Kaprodi' : 'Kajur'),
-                    action_type: s.action_type || (idx === 0 ? 'verify' : 'sign'),
-                    verifier_id: s.verifier_id || (idx === 0 ? 1 : 2),
-                    verifier_name: s.verifier_name || '',
-                    is_modified: false
-                }));
+                this.steps = JSON.parse(JSON.stringify(initialStepsData)).map((s, idx) => resolveStepData(s, idx));
             } else if (this.defaultSteps.length > 0) {
-                this.steps = JSON.parse(JSON.stringify(this.defaultSteps)).map((s, idx) => ({
-                    role_label: s.role_label || (idx === 0 ? 'Kaprodi' : 'Kajur'),
-                    action_type: s.action_type || (idx === 0 ? 'verify' : 'sign'),
-                    verifier_id: s.verifier_id || (idx === 0 ? 1 : 2),
-                    verifier_name: s.verifier_name || '',
-                    is_modified: false
-                }));
+                this.steps = JSON.parse(JSON.stringify(this.defaultSteps)).map((s, idx) => resolveStepData(s, idx));
             } else {
+                const defaultPos1 = this.positions[0] || { name: 'Kaprodi', verifier_id: 1, verifier_name: 'Dr. Siti - Kaprodi TI' };
+                const defaultPos2 = this.positions[1] || { name: 'Kajur', verifier_id: 2, verifier_name: 'Prof. Ahmad - Kajur JTIK' };
                 this.steps = [
-                    { role_label: 'Kaprodi', action_type: 'verify', verifier_id: 1, verifier_name: 'Dr. Siti - Kaprodi TI', is_modified: false },
-                    { role_label: 'Kajur', action_type: 'sign', verifier_id: 2, verifier_name: 'Prof. Ahmad - Kajur JTIK', is_modified: false }
+                    { role_label: defaultPos1.name, action_type: 'verify', verifier_id: defaultPos1.verifier_id, verifier_name: defaultPos1.verifier_name, is_modified: false },
+                    { role_label: defaultPos2.name, action_type: 'sign', verifier_id: defaultPos2.verifier_id, verifier_name: defaultPos2.verifier_name, is_modified: false }
                 ];
             }
         }
@@ -703,32 +729,67 @@ $isInProgress  = in_array($status, ['in_verification', 'waiting_signature', 'sig
                     box-shadow: 0px 1px 2px rgba(0, 0, 0, 0.03);
                 `;
 
-                // Options untuk Posisi
-                const availableRoles = [
-                    { label: 'Kaprodi', id: 1 },
-                    { label: 'Kajur', id: 2 },
-                    { label: 'Sekjur', id: 4 },
-                    { label: 'Koor Prodi', id: 1 },
-                    { label: 'Dosen Pembimbing', id: 3 },
-                    { label: 'Direktur', id: 2 },
-                    { label: 'Wadir', id: 4 }
-                ];
-
+                // Options untuk Posisi dari data database
                 let roleOptionsHtml = '';
-                let matchedRole = false;
-                availableRoles.forEach(r => {
-                    const selected = (r.label.toLowerCase() === (step.role_label || '').toLowerCase());
-                    if (selected) matchedRole = true;
-                    roleOptionsHtml += `<option value="${r.label}" data-vid="${r.id}" ${selected ? 'selected' : ''}>${r.label}</option>`;
+                let matchedPos = null;
+                this.positions.forEach(pos => {
+                    const selected = (pos.name.toLowerCase() === (step.role_label || '').toLowerCase());
+                    if (selected) matchedPos = pos;
+                    const unitSuffix = pos.unit_type === 'prodi' && pos.unit_code ? ` (${pos.unit_code})` : '';
+                    roleOptionsHtml += `<option value="${escapeHtml(pos.name)}" data-functional="${pos.is_functional ? '1' : '0'}" ${selected ? 'selected' : ''}>${escapeHtml(pos.name)}${unitSuffix}</option>`;
                 });
-                if (!matchedRole && step.role_label) {
-                    roleOptionsHtml += `<option value="${step.role_label}" data-vid="${step.verifier_id || 1}" selected>${step.role_label}</option>`;
+
+                if (!matchedPos && step.role_label) {
+                    roleOptionsHtml += `<option value="${escapeHtml(step.role_label)}" data-functional="0" selected>${escapeHtml(step.role_label)}</option>`;
+                }
+
+                const isFunctional = matchedPos ? Boolean(matchedPos.is_functional) : (step.role_label && (step.role_label.toLowerCase().includes('pembimbing') || step.role_label.toLowerCase().includes('penguji')));
+
+                // Sisi Pejabat / Verifikator:
+                let verifierControlHtml = '';
+                if (!isFunctional) {
+                    // Posisi struktural: Verifikator terkunci ke pejabat definitif
+                    const definitiveName = (matchedPos && matchedPos.verifier_name) ? matchedPos.verifier_name : (step.verifier_name || 'Pejabat Definitif');
+                    verifierControlHtml = `
+                        <div style="display: flex; flex-direction: column; gap: 4px; flex: 1.2; min-width: 170px;">
+                            <label style="font-size: 12px; color: #64748B; margin: 0; display: flex; align-items: center; gap: 4px;">
+                                <span>Pejabat Verifikator</span>
+                                <span style="font-size: 10px; background: #E2E8F0; color: #475569; padding: 1px 5px; border-radius: 4px; font-weight: 600;">Definitif</span>
+                            </label>
+                            <div style="position: relative;">
+                                <input type="text" readonly disabled value="${escapeHtml(definitiveName)}" style="width: 100%; box-sizing: border-box; padding: 6px 10px; background: #F8FAFC; border: 1px solid #CBD5E1; border-radius: 4px; font-size: 13px; color: #475569; cursor: not-allowed;" title="Pejabat definitif terkunci dari data basis data posisi.">
+                            </div>
+                        </div>
+                    `;
+                } else {
+                    // Peran fungsional: Pilihan bebas dari daftar seluruh dosen aktif
+                    let lecturerOptionsHtml = '<option value="">-- Pilih Dosen Aktif --</option>';
+                    this.lecturers.forEach(l => {
+                        const lUserId = parseInt(l.user_id, 10);
+                        const isLecSelected = (parseInt(step.verifier_id, 10) === lUserId);
+                        lecturerOptionsHtml += `<option value="${lUserId}" ${isLecSelected ? 'selected' : ''}>${escapeHtml(l.name)}</option>`;
+                    });
+
+                    verifierControlHtml = `
+                        <div style="display: flex; flex-direction: column; gap: 4px; flex: 1.2; min-width: 170px;">
+                            <label style="font-size: 12px; color: #64748B; margin: 0; display: flex; align-items: center; gap: 4px;">
+                                <span>Pilih Dosen Verifikator</span>
+                                <span style="font-size: 10px; background: #E0F2FE; color: #0369A1; padding: 1px 5px; border-radius: 4px; font-weight: 600;">Bebas</span>
+                            </label>
+                            <div style="position: relative;">
+                                <select class="staff-flow-select" onchange="window.signetFlowBuilder.onVerifierChange(${index}, this.value, this.options[this.selectedIndex].text)" style="width: 100%; box-sizing: border-box; padding: 6px 28px 6px 10px; background: #FFFFFF; border: 1px solid #0C7D9E; border-radius: 4px; font-size: 13px; color: #1E293B; outline: none; appearance: none; cursor: pointer;">
+                                    ${lecturerOptionsHtml}
+                                </select>
+                                <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#64748B" stroke-width="2" style="position: absolute; right: 8px; top: 50%; transform: translateY(-50%); pointer-events: none;"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                            </div>
+                        </div>
+                    `;
                 }
 
                 card.innerHTML = `
-                    <div style="display: flex; align-items: center; gap: 14px; flex: 1;">
+                    <div style="display: flex; align-items: center; gap: 12px; flex: 1; flex-wrap: wrap;">
                         <!-- Drag Handle -->
-                        <div style="color: #94A3B8; cursor: grab; line-height: 1; display: flex; align-items: center;">
+                        <div style="color: #94A3B8; cursor: grab; line-height: 1; display: flex; align-items: center; flex-shrink: 0;">
                             <svg width="10" height="15" viewBox="0 0 10 16" fill="currentColor">
                                 <circle cx="3" cy="3" r="1.5"></circle>
                                 <circle cx="7" cy="3" r="1.5"></circle>
@@ -744,51 +805,54 @@ $isInProgress  = in_array($status, ['in_verification', 'waiting_signature', 'sig
                             ${stepNum}
                         </div>
 
-                        <!-- Inputs: Posisi & Aksi -->
-                        <div style="display: flex; align-items: center; gap: 12px; flex: 1; flex-wrap: wrap;">
+                        <!-- Inputs: Posisi, Verifikator, & Aksi -->
+                        <div style="display: flex; align-items: center; gap: 10px; flex: 1; flex-wrap: wrap;">
                             <!-- Posisi -->
-                            <div style="display: flex; flex-direction: column; gap: 4px;">
+                            <div style="display: flex; flex-direction: column; gap: 4px; min-width: 130px;">
                                 <label style="font-size: 12px; color: #64748B; margin: 0;">Posisi</label>
                                 <div style="position: relative;">
-                                    <select class="staff-flow-select" onchange="window.signetFlowBuilder.onRoleChange(${index}, this.value, this.options[this.selectedIndex].getAttribute('data-vid'))" style="padding: 6px 30px 6px 12px; background: #FFFFFF; border: 1px solid #CBD5E1; border-radius: 4px; font-size: 14px; color: #1E293B; outline: none; appearance: none; cursor: pointer;">
+                                    <select class="staff-flow-select" onchange="window.signetFlowBuilder.onRoleChange(${index}, this.value)" style="width: 100%; box-sizing: border-box; padding: 6px 26px 6px 10px; background: #FFFFFF; border: 1px solid #CBD5E1; border-radius: 4px; font-size: 13px; color: #1E293B; outline: none; appearance: none; cursor: pointer;">
                                         ${roleOptionsHtml}
                                     </select>
-                                    <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#64748B" stroke-width="2" style="position: absolute; right: 10px; top: 50%; transform: translateY(-50%); pointer-events: none;"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                                    <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#64748B" stroke-width="2" style="position: absolute; right: 8px; top: 50%; transform: translateY(-50%); pointer-events: none;"><polyline points="6 9 12 15 18 9"></polyline></svg>
                                 </div>
                             </div>
 
+                            <!-- Pejabat / Verifikator Dinamis -->
+                            ${verifierControlHtml}
+
                             <!-- Aksi -->
-                            <div style="display: flex; flex-direction: column; gap: 4px; flex: 1; min-width: 140px;">
+                            <div style="display: flex; flex-direction: column; gap: 4px; min-width: 110px;">
                                 <label style="font-size: 12px; color: #64748B; margin: 0;">Aksi</label>
                                 <div style="position: relative;">
-                                    <select class="staff-flow-select" onchange="window.signetFlowBuilder.onActionChange(${index}, this.value)" style="width: 100%; padding: 6px 30px 6px 32px; background: #FFFFFF; border: 1px solid #CBD5E1; border-radius: 4px; font-size: 14px; color: #1E293B; font-weight: 500; outline: none; appearance: none; cursor: pointer;">
+                                    <select class="staff-flow-select" onchange="window.signetFlowBuilder.onActionChange(${index}, this.value)" style="width: 100%; box-sizing: border-box; padding: 6px 26px 6px 28px; background: #FFFFFF; border: 1px solid #CBD5E1; border-radius: 4px; font-size: 13px; color: #1E293B; font-weight: 500; outline: none; appearance: none; cursor: pointer;">
                                         <option value="verify" ${!isSign ? 'selected' : ''}>ACC</option>
                                         <option value="sign" ${isSign ? 'selected' : ''}>Tanda Tangan</option>
                                     </select>
                                     ${!isSign ? `
-                                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#0C7D9E" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="position: absolute; left: 10px; top: 50%; transform: translateY(-50%); pointer-events: none;">
+                                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#0C7D9E" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="position: absolute; left: 8px; top: 50%; transform: translateY(-50%); pointer-events: none;">
                                             <circle cx="12" cy="12" r="10"></circle>
                                             <polyline points="9 12 11 14 15 10"></polyline>
                                         </svg>
                                     ` : `
-                                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#0C7D9E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="position: absolute; left: 10px; top: 50%; transform: translateY(-50%); pointer-events: none;">
+                                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#0C7D9E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="position: absolute; left: 8px; top: 50%; transform: translateY(-50%); pointer-events: none;">
                                             <path d="M12 19l7-7 3 3-7 7-3-3z"></path>
                                             <path d="M18 13l-1.5-7.5L2 2l3.5 14.5L13 18l5-5z"></path>
                                         </svg>
                                     `}
-                                    <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#64748B" stroke-width="2" style="position: absolute; right: 10px; top: 50%; transform: translateY(-50%); pointer-events: none;"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                                    <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#64748B" stroke-width="2" style="position: absolute; right: 8px; top: 50%; transform: translateY(-50%); pointer-events: none;"><polyline points="6 9 12 15 18 9"></polyline></svg>
                                 </div>
                             </div>
 
                             <!-- Badge Diubah -->
-                            <div style="padding: 2px 8px; background: #CCFBF1; border: 1px solid #99F6E4; border-radius: 4px; font-size: 12px; color: #0F766E; margin-top: 18px;">
+                            <div style="padding: 2px 7px; background: #CCFBF1; border: 1px solid #99F6E4; border-radius: 4px; font-size: 11px; color: #0F766E; margin-top: 18px; flex-shrink: 0;">
                                 ${step.is_modified ? 'Diubah' : 'Aktif'}
                             </div>
                         </div>
                     </div>
 
                     <!-- Right: Action Buttons (Up, Down, Delete) -->
-                    <div style="display: flex; align-items: center; gap: 6px; flex-shrink: 0; margin-top: 18px;">
+                    <div style="display: flex; align-items: center; gap: 4px; flex-shrink: 0; margin-top: 18px;">
                         <button type="button" title="Pindah ke Atas" onclick="window.signetFlowBuilder.moveUp(${index})" ${index === 0 ? 'disabled style="opacity: 0.35; cursor: not-allowed;"' : 'style="cursor: pointer;"'} class="btn-step-move-up" style="width: 28px; height: 28px; background: #FFFFFF; border: 1px solid #CBD5E1; border-radius: 4px; display: inline-flex; align-items: center; justify-content: center; color: #64748B; padding: 0;">
                             <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="18 15 12 9 6 15"></polyline></svg>
                         </button>
@@ -816,15 +880,30 @@ $isInProgress  = in_array($status, ['in_verification', 'waiting_signature', 'sig
         }
 
         addStep() {
-            const nextRoles = ['Sekjur', 'Koor Prodi', 'Dosen Pembimbing', 'Kajur'];
-            const chosenRole = nextRoles[this.steps.length % nextRoles.length];
+            const currentRoles = this.steps.map(s => (s.role_label || '').toLowerCase());
+            let candidate = this.positions.find(p => !currentRoles.includes(p.name.toLowerCase()));
+            if (!candidate) {
+                candidate = this.positions.find(p => p.is_functional) || this.positions[0] || {
+                    name: 'Dosen Pembimbing',
+                    is_functional: true,
+                    verifier_id: this.lecturers[0] ? this.lecturers[0].user_id : null,
+                    verifier_name: this.lecturers[0] ? this.lecturers[0].name : ''
+                };
+            }
+
             const hasSigner = this.steps.some(s => s.action_type === 'sign');
-            
+            const defaultVerifierId = candidate.is_functional
+                ? (this.lecturers[0] ? parseInt(this.lecturers[0].user_id, 10) : null)
+                : (candidate.verifier_id ? parseInt(candidate.verifier_id, 10) : null);
+            const defaultVerifierName = candidate.is_functional
+                ? (this.lecturers[0] ? this.lecturers[0].name : '')
+                : (candidate.verifier_name || '');
+
             this.steps.push({
-                role_label: chosenRole,
+                role_label: candidate.name,
                 action_type: hasSigner ? 'verify' : 'sign',
-                verifier_id: chosenRole === 'Sekjur' ? 4 : (chosenRole === 'Kajur' ? 2 : 1),
-                verifier_name: '',
+                verifier_id: defaultVerifierId,
+                verifier_name: defaultVerifierName,
                 is_modified: true
             });
 
@@ -864,13 +943,35 @@ $isInProgress  = in_array($status, ['in_verification', 'waiting_signature', 'sig
             this.updateValidation();
         }
 
-        onRoleChange(index, newRole, verifierId) {
+        onRoleChange(index, newRole) {
             if (this.steps[index]) {
                 this.steps[index].role_label = newRole;
-                if (verifierId) this.steps[index].verifier_id = parseInt(verifierId, 10);
+                const matched = this.positions.find(p => p.name.toLowerCase() === newRole.toLowerCase());
+                if (matched) {
+                    if (!matched.is_functional) {
+                        // Posisi struktural: otomatis mengunci ke pejabat definitif
+                        this.steps[index].verifier_id = matched.verifier_id ? parseInt(matched.verifier_id, 10) : null;
+                        this.steps[index].verifier_name = matched.verifier_name || '';
+                    } else {
+                        // Peran fungsional: jika belum ada verifier_id atau dari struktural, gunakan dosen pertama aktif
+                        if (!this.steps[index].verifier_id && this.lecturers.length > 0) {
+                            this.steps[index].verifier_id = parseInt(this.lecturers[0].user_id, 10);
+                            this.steps[index].verifier_name = this.lecturers[0].name;
+                        }
+                    }
+                }
+                this.steps[index].is_modified = true;
+                this.render();
+                this.updateValidation();
+            }
+        }
+
+        onVerifierChange(index, verifierId, verifierName) {
+            if (this.steps[index]) {
+                this.steps[index].verifier_id = verifierId ? parseInt(verifierId, 10) : null;
+                this.steps[index].verifier_name = verifierName || '';
                 this.steps[index].is_modified = true;
                 this.updateSerializedInput();
-                this.updateValidation();
             }
         }
 
@@ -932,20 +1033,30 @@ $isInProgress  = in_array($status, ['in_verification', 'waiting_signature', 'sig
         }
 
         resetToDefault() {
-            if (this.defaultSteps && this.defaultSteps.length > 0) {
-                this.steps = JSON.parse(JSON.stringify(this.defaultSteps)).map((s, idx) => ({
+            const base = (this.defaultSteps && this.defaultSteps.length > 0)
+                ? JSON.parse(JSON.stringify(this.defaultSteps))
+                : [
+                    { role_label: 'Kaprodi', action_type: 'verify' },
+                    { role_label: 'Kajur', action_type: 'sign' }
+                ];
+
+            this.steps = base.map((s, idx) => {
+                const matched = this.positions.find(p => p.name.toLowerCase() === (s.role_label || '').toLowerCase());
+                let vId = s.verifier_id;
+                let vName = s.verifier_name || '';
+                if (matched && !matched.is_functional && matched.verifier_id) {
+                    vId = matched.verifier_id;
+                    vName = matched.verifier_name;
+                }
+                return {
                     role_label: s.role_label || (idx === 0 ? 'Kaprodi' : 'Kajur'),
                     action_type: s.action_type || (idx === 0 ? 'verify' : 'sign'),
-                    verifier_id: s.verifier_id || (idx === 0 ? 1 : 2),
-                    verifier_name: s.verifier_name || '',
+                    verifier_id: vId ? parseInt(vId, 10) : null,
+                    verifier_name: vName,
                     is_modified: false
-                }));
-            } else {
-                this.steps = [
-                    { role_label: 'Kaprodi', action_type: 'verify', verifier_id: 1, verifier_name: 'Dr. Siti - Kaprodi TI', is_modified: false },
-                    { role_label: 'Kajur', action_type: 'sign', verifier_id: 2, verifier_name: 'Prof. Ahmad - Kajur JTIK', is_modified: false }
-                ];
-            }
+                };
+            });
+
             const reasonInput = document.getElementById('route_change_reason');
             if (reasonInput) reasonInput.value = 'Kembali ke alur default standar jurusan.';
             this.render();

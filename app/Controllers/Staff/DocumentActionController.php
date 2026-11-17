@@ -149,16 +149,11 @@ class DocumentActionController extends Controller {
             }
         }
 
-        // Resolusi dosen/pejabat
+        // Resolusi dosen/pejabat berbasis database
         $lecturers = $this->documentModel->getAvailableLecturers();
-        $lecturerMapByRole = [
-            'kaprodi'          => 3, // Dr. Siti (user_id 3)
-            'kajur'            => 4, // Prof. Ahmad (user_id 4)
-            'sekjur'           => 4,
-            'koor prodi'       => 3,
-            'dosen pembimbing' => 3,
-            'dosen penguji'    => 3,
-        ];
+        $positionModel = new \App\Models\Position();
+        $docUnitId = (int) ($doc['applicant_academic_unit_id'] ?? 2);
+        $dbPositions = $positionModel->getPositionsForDocumentUnit($docUnitId);
 
         // Validasi: alur harus memiliki minimal 1 langkah penandatangan (sign)
         $hasSigner = false;
@@ -186,10 +181,18 @@ class DocumentActionController extends Controller {
 
                 if (!$verifierId) {
                     $lowerRole = strtolower($roleLabel);
-                    foreach ($lecturerMapByRole as $key => $vId) {
-                        if (str_contains($lowerRole, $key)) {
-                            $verifierId = $vId;
+                    foreach ($dbPositions as $pos) {
+                        if (strtolower($pos['name']) === $lowerRole && !empty($pos['verifier_id'])) {
+                            $verifierId = (int) $pos['verifier_id'];
                             break;
+                        }
+                    }
+                    if (!$verifierId) {
+                        foreach ($dbPositions as $pos) {
+                            if (!empty($pos['verifier_id']) && (str_contains(strtolower($pos['name']), $lowerRole) || str_contains($lowerRole, strtolower($pos['name'])))) {
+                                $verifierId = (int) $pos['verifier_id'];
+                                break;
+                            }
                         }
                     }
                     if (!$verifierId) {
