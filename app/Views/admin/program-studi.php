@@ -214,13 +214,17 @@ $listUrl = '/admin/program-studi';
                     </div>
                 </div>
                 <div class="admin-form-group">
-                    <label class="admin-form-label">Admin Prodi (Opsional)</label>
-                    <select name="admin_user_id" class="admin-form-select">
-                        <option value="">-- Belum Dipetakan --</option>
-                        <?php foreach ($staffUsers as $st): ?>
-                            <option value="<?= (int) $st['id'] ?>"><?= e($st['name']) ?> (<?= e($st['email']) ?>)</option>
-                        <?php endforeach; ?>
-                    </select>
+                    <label class="admin-form-label">Admin Prodi *</label>
+                    <div style="position: relative;">
+                        <input type="text" class="admin-form-input" placeholder="Cari nama / email admin prodi..." style="margin-bottom: 6px;" oninput="filterSelectOptions(this, 'tambahProdiAdminUser')">
+                        <select name="admin_user_id" id="tambahProdiAdminUser" class="admin-form-select" required>
+                            <option value="">-- Pilih Admin Prodi (Wajib) --</option>
+                            <?php foreach ($staffUsers as $st): ?>
+                                <option value="<?= (int) $st['id'] ?>"><?= e($st['name']) ?> (<?= e($st['email']) ?>)<?= !empty($st['service_category']) ? ' - ' . e($st['service_category']) : '' ?></option>
+                            <?php endforeach; ?>
+                        </select>
+                    </div>
+                    <span class="admin-form-help">Wajib menetapkan penanggung jawab admin prodi saat membuat prodi baru.</span>
                 </div>
             </div>
             <div class="admin-modal-footer">
@@ -270,12 +274,15 @@ $listUrl = '/admin/program-studi';
                 </div>
                 <div class="admin-form-group">
                     <label class="admin-form-label">Admin Prodi</label>
-                    <select id="editProdiAdmin" name="admin_user_id" class="admin-form-select">
-                        <option value="">-- Belum Dipetakan --</option>
-                        <?php foreach ($staffUsers as $st): ?>
-                            <option value="<?= (int) $st['id'] ?>"><?= e($st['name']) ?> (<?= e($st['email']) ?>)</option>
-                        <?php endforeach; ?>
-                    </select>
+                    <div style="position: relative;">
+                        <input type="text" class="admin-form-input" placeholder="Cari nama / email admin prodi..." style="margin-bottom: 6px;" oninput="filterSelectOptions(this, 'editProdiAdmin')">
+                        <select id="editProdiAdmin" name="admin_user_id" class="admin-form-select">
+                            <option value="">-- Belum Dipetakan --</option>
+                            <?php foreach ($staffUsers as $st): ?>
+                                <option value="<?= (int) $st['id'] ?>"><?= e($st['name']) ?> (<?= e($st['email']) ?>)<?= !empty($st['service_category']) ? ' - ' . e($st['service_category']) : '' ?></option>
+                            <?php endforeach; ?>
+                        </select>
+                    </div>
                 </div>
             </div>
             <div class="admin-modal-footer">
@@ -308,12 +315,15 @@ $listUrl = '/admin/program-studi';
                 </div>
                 <div class="admin-form-group">
                     <label class="admin-form-label">Admin Prodi</label>
-                    <select name="admin_user_id" id="pemetaanAdminUser" class="admin-form-select">
-                        <option value="">-- Belum Dipetakan --</option>
-                        <?php foreach ($staffUsers as $st): ?>
-                            <option value="<?= (int) $st['id'] ?>"><?= e($st['name']) ?> (<?= e($st['email']) ?>)</option>
-                        <?php endforeach; ?>
-                    </select>
+                    <div style="position: relative;">
+                        <input type="text" class="admin-form-input" placeholder="Cari nama / email admin prodi..." style="margin-bottom: 6px;" oninput="filterSelectOptions(this, 'pemetaanAdminUser')">
+                        <select name="admin_user_id" id="pemetaanAdminUser" class="admin-form-select">
+                            <option value="">-- Belum Dipetakan --</option>
+                            <?php foreach ($staffUsers as $st): ?>
+                                <option value="<?= (int) $st['id'] ?>"><?= e($st['name']) ?> (<?= e($st['email']) ?>)<?= !empty($st['service_category']) ? ' - ' . e($st['service_category']) : '' ?></option>
+                            <?php endforeach; ?>
+                        </select>
+                    </div>
                     <span class="admin-form-help">Daftar ini berisi akun staff TU kategori Admin Prodi.</span>
                 </div>
             </div>
@@ -324,3 +334,20 @@ $listUrl = '/admin/program-studi';
         </form>
     </div>
 </div>
+
+<script>
+function filterSelectOptions(input, targetSelectId) {
+    var val = (input.value || '').toLowerCase();
+    var select = document.getElementById(targetSelectId);
+    if (!select) return;
+    for (var i = 0; i < select.options.length; i++) {
+        var opt = select.options[i];
+        if (!opt.value) {
+            opt.hidden = false;
+            continue;
+        }
+        var txt = (opt.text || '').toLowerCase();
+        opt.hidden = txt.indexOf(val) === -1;
+    }
+}
+</script>

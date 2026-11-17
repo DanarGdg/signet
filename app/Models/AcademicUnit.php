@@ -14,6 +14,71 @@ class AcademicUnit extends Model {
     }
 
     /**
+     * Active homebase units with the current Kajur/Kaprodi occupancy state.
+     */
+    public function getActiveUnitsWithLecturerRoleStatus(): array {
+        $stmt = $this->db->query("
+            SELECT au.id, au.name, au.type,
+                   CASE WHEN au.type = 'jurusan' AND EXISTS (
+                       SELECT 1
+                       FROM lecturers l
+                       WHERE l.academic_unit_id = au.id
+                         AND (
+                             LOWER(TRIM(l.position)) IN ('kajur', 'ketua jurusan')
+                             OR LOWER(TRIM(l.position)) LIKE 'kajur %'
+                             OR LOWER(TRIM(l.position)) LIKE 'ketua jurusan %'
+                         )
+                   ) THEN 1 ELSE 0 END AS has_kajur,
+                   CASE WHEN au.type = 'prodi' AND EXISTS (
+                       SELECT 1
+                       FROM lecturers l
+                       WHERE l.academic_unit_id = au.id
+                         AND (
+                             LOWER(TRIM(l.position)) IN ('kaprodi', 'ketua prodi', 'ketua program studi')
+                             OR LOWER(TRIM(l.position)) LIKE 'kaprodi %'
+                             OR LOWER(TRIM(l.position)) LIKE 'ketua prodi %'
+                             OR LOWER(TRIM(l.position)) LIKE 'ketua program studi %'
+                         )
+                   ) THEN 1 ELSE 0 END AS has_kaprodi
+            FROM {$this->table} au
+            WHERE au.is_active = 1
+            ORDER BY au.type ASC, au.name ASC
+        ");
+        return $stmt->fetchAll() ?: [];
+    }
+
+    /**
+     * Units that can still be assigned to an Admin Jurusan or Admin Prodi.
+     */
+    public function getAvailableStaffAssignmentUnits(): array {
+        $stmt = $this->db->query("
+            SELECT au.id, au.name, au.code, au.type, au.parent_id,
+                   parent.name AS parent_name
+            FROM {$this->table} au
+            LEFT JOIN {$this->table} parent ON parent.id = au.parent_id
+            WHERE au.is_active = 1
+              AND au.admin_user_id IS NULL
+              AND (
+                    (au.type = 'jurusan' AND NOT EXISTS (
+                        SELECT 1
+                        FROM staff st
+                        WHERE st.academic_unit_id = au.id
+                          AND st.service_category = 'Admin Jurusan'
+                    ))
+                    OR
+                    (au.type = 'prodi' AND NOT EXISTS (
+                        SELECT 1
+                        FROM staff st
+                        WHERE st.academic_unit_id = au.id
+                          AND (st.service_category = 'Admin Prodi' OR st.service_category IS NULL OR st.service_category = '')
+                    ))
+              )
+            ORDER BY parent.name ASC, au.name ASC
+        ");
+        return $stmt->fetchAll() ?: [];
+    }
+
+    /**
      * Mengambil seluruh jurusan beserta jumlah program studi terdaftarnya
      */
     public function getAllJurusanWithProdiCount(): array {
@@ -26,6 +91,44 @@ class AcademicUnit extends Model {
             GROUP BY j.id
             ORDER BY j.id ASC
         ");
+        return $stmt->fetchAll() ?: [];
+    }
+
+    /**
+     * Mengambil seluruh jurusan beserta jumlah prodi dan jumlah mahasiswa terdaftar
+     */
+    public function getAllJurusanWithStudentCount(): array {
+        $stmt = $this->db->query("
+            SELECT j.*,
+                   COUNT(DISTINCT p.id) AS prodi_count,
+                   COUNT(DISTINCT s.id) AS student_count
+            FROM {$this->table} j
+            LEFT JOIN {$this->table} p ON p.parent_id = j.id AND p.type = 'prodi' AND p.is_active = 1
+            LEFT JOIN students s ON (s.academic_unit_id = p.id OR s.academic_unit_id = j.id)
+            WHERE j.type = 'jurusan' AND j.is_active = 1
+            GROUP BY j.id
+            ORDER BY j.id ASC
+        ");
+        return $stmt->fetchAll() ?: [];
+    }
+
+    /**
+     * Mengambil daftar prodi pada jurusan tertentu beserta jumlah mahasiswa
+     */
+    public function getProdisWithStudentCount(int $jurusanId): array {
+        $stmt = $this->db->prepare("
+            SELECT p.*,
+                   j.name AS parent_name,
+                   j.code AS parent_code,
+                   COUNT(DISTINCT s.id) AS student_count
+            FROM {$this->table} p
+            JOIN {$this->table} j ON p.parent_id = j.id
+            LEFT JOIN students s ON s.academic_unit_id = p.id
+            WHERE p.parent_id = :jurusan_id AND p.type = 'prodi' AND p.is_active = 1
+            GROUP BY p.id
+            ORDER BY p.id ASC
+        ");
+        $stmt->execute(['jurusan_id' => $jurusanId]);
         return $stmt->fetchAll() ?: [];
     }
 

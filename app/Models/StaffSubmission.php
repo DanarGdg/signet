@@ -49,7 +49,7 @@ class StaffSubmission extends Model {
      */
     public function staffContext(int $userId): ?array {
         $a = $this->one(
-            "SELECT st.id AS staff_id, COALESCE(st.name, u.name) AS name, COALESCE(st.nip, '-') AS nip, st.service_category,
+            "SELECT st.id AS staff_id, COALESCE(st.name, u.email) AS name, COALESCE(st.nip, '-') AS nip, st.service_category,
                     au.id AS unit_id, au.name AS unit_name, au.type AS unit_type, au.parent_id
                FROM staff st
                JOIN academic_units au ON au.id = st.academic_unit_id
@@ -61,12 +61,17 @@ class StaffSubmission extends Model {
         if ($a === null) {
             // Cek jika ditugaskan sebagai admin prodi pada academic_units.admin_user_id
             $a = $this->one(
-                "SELECT COALESCE(st.id, 0) AS staff_id, u.name, COALESCE(st.nip, '-') AS nip,
+                "SELECT COALESCE(st.id, 0) AS staff_id,
+                        COALESCE(st.name, adm.name, l.name, s.name, u.email) AS name,
+                        COALESCE(st.nip, adm.nip, l.nip, s.nim, '-') AS nip,
                         COALESCE(st.service_category, 'prodi') AS service_category,
                         au.id AS unit_id, au.name AS unit_name, au.type AS unit_type, au.parent_id
                    FROM academic_units au
                    JOIN users u ON au.admin_user_id = u.id
                    LEFT JOIN staff st ON st.user_id = u.id
+                   LEFT JOIN admins adm ON adm.user_id = u.id
+                   LEFT JOIN lecturers l ON l.user_id = u.id
+                   LEFT JOIN students s ON s.user_id = u.id
                   WHERE u.id = ?
                   LIMIT 1",
                 [$userId]
@@ -75,12 +80,17 @@ class StaffSubmission extends Model {
         if ($a === null) {
             // Cek jika terhubung langsung via users.academic_unit_id
             $a = $this->one(
-                "SELECT COALESCE(st.id, 0) AS staff_id, u.name, COALESCE(st.nip, '-') AS nip,
+                "SELECT COALESCE(st.id, 0) AS staff_id,
+                        COALESCE(st.name, adm.name, l.name, s.name, u.email) AS name,
+                        COALESCE(st.nip, adm.nip, l.nip, s.nim, '-') AS nip,
                         COALESCE(st.service_category, 'jurusan') AS service_category,
                         au.id AS unit_id, au.name AS unit_name, au.type AS unit_type, au.parent_id
                    FROM users u
-                   JOIN academic_units au ON u.academic_unit_id = au.id
                    LEFT JOIN staff st ON st.user_id = u.id
+                   LEFT JOIN admins adm ON adm.user_id = u.id
+                   LEFT JOIN lecturers l ON l.user_id = u.id
+                   LEFT JOIN students s ON s.user_id = u.id
+                   JOIN academic_units au ON au.id = COALESCE(st.academic_unit_id, l.academic_unit_id, s.academic_unit_id)
                   WHERE u.id = ?
                   LIMIT 1",
                 [$userId]

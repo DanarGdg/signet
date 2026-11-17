@@ -4,6 +4,7 @@ $currentPath = (new \Core\Request())->getPath();
 $currentUser = auth_user();
 $adminName = $currentUser['name'] ?? 'Aulia Rahma';
 $adminNip = $currentUser['nim_nip'] ?? '-';
+$isPenggunaActive = str_starts_with($currentPath, '/admin/pengguna');
 ?>
 <aside class="sidebar">
     <div class="sidebar-logo">
@@ -37,17 +38,33 @@ $adminNip = $currentUser['nim_nip'] ?? '-';
             </a>
         </li>
 
-        <!-- 3. Pengguna (Figma #395:72) -->
-        <li class="sidebar-item <?= str_starts_with($currentPath, '/admin/pengguna') ? 'active' : '' ?>">
-            <a href="<?= base_url('/admin/pengguna') ?>">
-                <svg class="sidebar-svg-icon" width="18" height="18" viewBox="0 0 18 18" fill="none" xmlns="http://www.w3.org/2000/svg">
-                    <path d="M12.5 15.5V14C12.5 12.6193 11.3807 11.5 10 11.5H5C3.61929 11.5 2.5 12.6193 2.5 14V15.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
-                    <circle cx="7.5" cy="5.5" r="3" stroke="currentColor" stroke-width="1.6"/>
-                    <path d="M15.5 15.5V14.25C15.4962 13.2562 14.8517 12.383 13.9 12.1" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
-                    <path d="M11.5 2.6C12.4533 2.8845 13.1469 3.7604 13.1469 4.75C13.1469 5.7396 12.4533 6.6155 11.5 6.9" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
-                </svg>
-                <span>Pengguna</span>
+        <!-- 3. Pengguna (Sub-navigasi: Mahasiswa, Dosen, Staff) -->
+        <li class="sidebar-item sidebar-accordion <?= $isPenggunaActive ? 'open' : '' ?>">
+            <a href="javascript:void(0)" onclick="toggleSidebarSubmenu('submenu-admin-pengguna')" class="sidebar-accordion-trigger">
+                <div style="display: flex; align-items: center; gap: 12px;">
+                    <svg class="sidebar-svg-icon" width="18" height="18" viewBox="0 0 18 18" fill="none" xmlns="http://www.w3.org/2000/svg">
+                        <path d="M12.5 15.5V14C12.5 12.6193 11.3807 11.5 10 11.5H5C3.61929 11.5 2.5 12.6193 2.5 14V15.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+                        <circle cx="7.5" cy="5.5" r="3" stroke="currentColor" stroke-width="1.6"/>
+                        <path d="M15.5 15.5V14.25C15.4962 13.2562 14.8517 12.383 13.9 12.1" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+                        <path d="M11.5 2.6C12.4533 2.8845 13.1469 3.7604 13.1469 4.75C13.1469 5.7396 12.4533 6.6155 11.5 6.9" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+                    </svg>
+                    <span>Pengguna</span>
+                </div>
+                <img src="<?= asset('assets/icons/icon_chevron_down.svg') ?>" class="sidebar-chevron" alt="" style="width: 12px; height: 12px;">
             </a>
+            <div id="submenu-admin-pengguna" class="sidebar-submenu" style="<?= $isPenggunaActive ? 'display: block;' : 'display: none;' ?>">
+                <div class="sidebar-submenu-line">
+                    <a href="<?= base_url('/admin/pengguna/mahasiswa') ?>" class="sidebar-subitem <?= str_starts_with($currentPath, '/admin/pengguna/mahasiswa') ? 'active' : '' ?>">
+                        Mahasiswa
+                    </a>
+                    <a href="<?= base_url('/admin/pengguna/dosen') ?>" class="sidebar-subitem <?= str_starts_with($currentPath, '/admin/pengguna/dosen') ? 'active' : '' ?>">
+                        Dosen
+                    </a>
+                    <a href="<?= base_url('/admin/pengguna/staff') ?>" class="sidebar-subitem <?= str_starts_with($currentPath, '/admin/pengguna/staff') ? 'active' : '' ?>">
+                        Staff TU
+                    </a>
+                </div>
+            </div>
         </li>
 
         <!-- 4. Jabatan (Figma #395:76) -->

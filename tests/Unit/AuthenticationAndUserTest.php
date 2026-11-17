@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace Tests\Unit;
 
 use App\Models\User;
+use App\Models\AcademicUnit;
 use Core\Database;
 use Core\Router;
 use PDO;
@@ -36,6 +37,8 @@ class AuthenticationAndUserTest {
             'testStudentAndLecturerCredentialsAndPinVerification',
             'testUserHasActivityV2',
             'testRoutesAdminAndDosenProtection',
+            'testRoleSpecificDirectoryRoutesAndFilters',
+            'testAtomicUserCRUD',
         ];
 
         foreach ($methods as $method) {
@@ -170,11 +173,353 @@ class AuthenticationAndUserTest {
         $this->assertTrue($adminPenggunaStore !== null, "Rute POST /admin/pengguna/store harus terdaftar");
         $this->assertTrue(in_array('role:master_admin', $adminPenggunaStore['middleware'] ?? [], true), "Rute /admin/pengguna/store harus diproteksi role:master_admin");
 
+        $adminResetPassword = $routes['POST']['/admin/pengguna/{id}/reset-password'] ?? null;
+        $this->assertTrue($adminResetPassword !== null, "Rute POST reset-password harus terdaftar");
+        $this->assertTrue(in_array('role:master_admin', $adminResetPassword['middleware'] ?? [], true), "Rute reset-password harus diproteksi role:master_admin");
+        $this->assertTrue(in_array('csrf', $adminResetPassword['middleware'] ?? [], true), "Rute reset-password harus diproteksi CSRF");
+
+        foreach ([
+            '/admin/pengguna/mahasiswa',
+            '/admin/pengguna/mahasiswa/{jurusanId}',
+            '/admin/pengguna/mahasiswa/{jurusanId}/{prodiId}',
+            '/admin/pengguna/dosen',
+            '/admin/pengguna/staff',
+        ] as $path) {
+            $userPage = $routes['GET'][$path] ?? null;
+            $this->assertTrue($userPage !== null, "Rute GET {$path} harus terdaftar");
+            $this->assertTrue(in_array('role:master_admin', $userPage['middleware'] ?? [], true), "Rute {$path} harus diproteksi role:master_admin");
+        }
+        $this->assertFalse(isset($routes['GET']['/admin/pengguna/admin-prodi']), "Kategori Staff TU lama tidak boleh menjadi rute halaman terpisah");
+
+        $controller = new \App\Controllers\Admin\AdminController();
+        $returnToMethod = new \ReflectionMethod($controller, 'penggunaReturnTo');
+        $returnToMethod->setAccessible(true);
+        $this->assertEquals(
+            '/admin/pengguna/mahasiswa/501/5011?page=2&search=Rina',
+            $returnToMethod->invoke($controller, '/admin/pengguna/mahasiswa/501/5011?search=Rina&page=2&ignored=value'),
+            'Return path valid mempertahankan konteks yang diizinkan'
+        );
+        $this->assertEquals(
+            '/admin/pengguna/mahasiswa',
+            $returnToMethod->invoke($controller, 'https://evil.example/admin/pengguna/dosen'),
+            'Return path eksternal harus ditolak'
+        );
+
         // Cek rute dosen: pengaturan tanda tangan harus menggunakan role:dosen murni
         $dosenSettings = $routes['GET']['/dosen/pengaturan/tanda-tangan'] ?? null;
         $this->assertTrue($dosenSettings !== null, "Rute GET /dosen/pengaturan/tanda-tangan harus terdaftar");
         $this->assertTrue(in_array('role:dosen', $dosenSettings['middleware'] ?? [], true), "Rute dosen harus menggunakan role:dosen murni");
         $this->assertFalse(in_array('role:dosen,verifikator,penandatangan', $dosenSettings['middleware'] ?? [], true), "Rute dosen tidak boleh memuat peran legacy");
+    }
+
+    /**
+     * Verify the new role-page filters remain scoped to their profile type.
+     */
+    public function testRoleSpecificDirectoryRoutesAndFilters(): void {
+        $student = $this->db->query("
+            SELECT s.academic_unit_id, s.class_name, au.parent_id
+            FROM users u
+            JOIN students s ON s.user_id = u.id
+            JOIN academic_units au ON au.id = s.academic_unit_id
+            WHERE u.email = 'mahasiswa@politeknik.ac.id'
+            LIMIT 1
+        ")->fetch(PDO::FETCH_ASSOC);
+        $this->assertTrue($student !== false, "Profil mahasiswa seed harus tersedia untuk filter direktori");
+
+        $students = $this->userModel->getMahasiswaList(
+            (int) $student['parent_id'],
+            null,
+            'semua',
+            null,
+            null,
+            (string) $student['class_name']
+        );
+        $this->assertTrue($students !== [], "Filter kelas harus mengembalikan mahasiswa pada kelas seed");
+        foreach ($students as $row) {
+            $this->assertEquals((string) $student['class_name'], (string) $row['class_name'], "Filter kelas tidak boleh mencampur kelas lain");
+        }
+        $noStudents = $this->userModel->getMahasiswaList(
+            (int) $student['parent_id'],
+            null,
+            'semua',
+            null,
+            null,
+            '__kelas_tidak_ada__'
+        );
+        $this->assertEquals([], $noStudents, "Kelas yang tidak cocok harus menghasilkan daftar kosong");
+
+        $staff = $this->userModel->getAllUsersWithProfiles('staff_tu', null, 'semua', null, 'Admin Prodi');
+        $this->assertTrue($staff !== [], "Filter kategori layanan harus menemukan Staff TU seed");
+        foreach ($staff as $row) {
+            $this->assertEquals('staff_tu', $row['role'], "Halaman Staff TU hanya boleh memuat role staff_tu");
+            $this->assertEquals('Admin Prodi', $row['service_category'], "Filter kategori harus exact-match");
+        }
+
+        $dosen = $this->userModel->getAllUsersWithProfiles('dosen');
+        foreach ($dosen as $row) {
+            $this->assertEquals('dosen', $row['role'], "Halaman Dosen tidak boleh memuat role legacy");
+        }
+    }
+
+    /**
+     * 6. Uji CRUD user atomik (Task 4)
+     */
+    public function testAtomicUserCRUD(): void {
+        // 1. Create Mahasiswa dengan profil lengkap
+        $mhsEmail = 'crud_mhs_' . bin2hex(random_bytes(4)) . '@test.com';
+        $mhsData = [
+            'email' => $mhsEmail,
+            'name' => 'CRUD Mahasiswa',
+            'role' => 'mahasiswa',
+            'nim_nip' => 'NIM-' . bin2hex(random_bytes(4)),
+            'academic_unit_id' => 5011,
+            'semester' => 5,
+            'class_name' => '3B',
+            'entry_year' => 2024,
+            'phone' => '08123456789',
+            'password' => 'secret123'
+        ];
+        $mhsUserId = $this->userModel->createUserWithProfile($mhsData);
+        $this->cleanupUserIds[] = $mhsUserId;
+        $this->assertTrue($mhsUserId > 0, "Create user mahasiswa harus berhasil");
+
+        $mhsProfile = $this->userModel->findProfile($mhsUserId);
+        $this->assertEquals('CRUD Mahasiswa', $mhsProfile['name']);
+        $this->assertEquals(2024, (int)($mhsProfile['entry_year'] ?? 0), "Entry year harus tersimpan");
+        $this->assertEquals(5, (int)($mhsProfile['semester'] ?? 0));
+        $this->assertEquals($mhsData['nim_nip'], $mhsProfile['nim_nip']);
+
+        // 2. Create Dosen dengan NIDN
+        $dsnEmail = 'crud_dsn_' . bin2hex(random_bytes(4)) . '@test.com';
+        $nidnValue = 'NIDN-' . bin2hex(random_bytes(4));
+        $nipValue = 'NIP-' . bin2hex(random_bytes(4));
+        $dsnData = [
+            'email' => $dsnEmail,
+            'name' => 'CRUD Dosen',
+            'role' => 'dosen',
+            'nim_nip' => $nipValue,
+            'nidn' => $nidnValue,
+            'academic_unit_id' => 501,
+            'position' => 'Ketua Jurusan',
+            'phone' => '08223456789'
+        ];
+        $dsnUserId = $this->userModel->createUserWithProfile($dsnData);
+        $this->cleanupUserIds[] = $dsnUserId;
+        $this->assertTrue($dsnUserId > 0, "Create user dosen harus berhasil");
+
+        $dsnProfile = $this->userModel->findProfile($dsnUserId);
+        $this->assertEquals($nidnValue, $dsnProfile['nidn'] ?? '', "NIDN harus tersimpan");
+        $this->assertEquals($nipValue, $dsnProfile['nim_nip']);
+        $this->assertEquals('Ketua Jurusan', $dsnProfile['position']);
+
+        $roleAvailability = [];
+        foreach ((new AcademicUnit())->getActiveUnitsWithLecturerRoleStatus() as $unit) {
+            $roleAvailability[(int) $unit['id']] = $unit;
+        }
+        $this->assertEquals(1, (int) $roleAvailability[501]['has_kajur']);
+        $this->assertEquals(1, (int) $roleAvailability[2]['has_kaprodi']);
+
+        $this->assertCreateRejected([
+            'email' => 'duplicate_kajur_' . bin2hex(random_bytes(4)) . '@test.com',
+            'name' => 'Duplicate Ketua Jurusan',
+            'role' => 'dosen',
+            'nim_nip' => 'NIP-' . bin2hex(random_bytes(4)),
+            'academic_unit_id' => 501,
+            'position' => 'Ketua Jurusan',
+        ], 'position');
+        $this->assertCreateRejected([
+            'email' => 'duplicate_kaprodi_' . bin2hex(random_bytes(4)) . '@test.com',
+            'name' => 'Duplicate Kaprodi',
+            'role' => 'dosen',
+            'nim_nip' => 'NIP-' . bin2hex(random_bytes(4)),
+            'academic_unit_id' => 2,
+            'position' => 'Kaprodi',
+        ], 'position');
+        $this->assertCreateRejected([
+            'email' => 'invalid_dosen_position_' . bin2hex(random_bytes(4)) . '@test.com',
+            'name' => 'Invalid Lecturer Position',
+            'role' => 'dosen',
+            'nim_nip' => 'NIP-' . bin2hex(random_bytes(4)),
+            'academic_unit_id' => 501,
+            'position' => 'Ketua Program Studi',
+        ], 'position');
+
+        // 3. Create Staff TU and Master Admin with their role profiles
+        $staffAssignmentUnits = (new AcademicUnit())->getAvailableStaffAssignmentUnits();
+        $availableJurusanId = 0;
+        $availableProdiId = 0;
+        foreach ($staffAssignmentUnits as $assignmentUnit) {
+            if ($assignmentUnit['type'] === 'jurusan' && $availableJurusanId === 0) {
+                $availableJurusanId = (int) $assignmentUnit['id'];
+            } elseif ($assignmentUnit['type'] === 'prodi' && $availableProdiId === 0) {
+                $availableProdiId = (int) $assignmentUnit['id'];
+            }
+        }
+        $this->assertTrue($availableJurusanId > 0, 'Setidaknya ada satu Jurusan tanpa Admin Jurusan.');
+        $this->assertTrue($availableProdiId > 0, 'Setidaknya ada satu Prodi tanpa Admin Prodi.');
+
+        $staffEmail = 'crud_staff_' . bin2hex(random_bytes(4)) . '@test.com';
+        $staffNip = 'NIP-' . bin2hex(random_bytes(4));
+        $staffUserId = $this->userModel->createUserWithProfile([
+            'email' => $staffEmail,
+            'name' => 'CRUD Staff TU',
+            'role' => 'staff_tu',
+            'nim_nip' => $staffNip,
+            'academic_unit_id' => $availableJurusanId,
+            'service_category' => 'Admin Jurusan',
+            'phone' => '08333456789',
+        ]);
+        $this->cleanupUserIds[] = $staffUserId;
+        $staffProfile = $this->userModel->findProfile($staffUserId);
+        $this->assertEquals('Admin Jurusan', $staffProfile['service_category']);
+        $this->assertEquals($staffNip, $staffProfile['nim_nip']);
+        $this->assertCreateRejected([
+            'email' => 'duplicate_jurusan_admin_' . bin2hex(random_bytes(4)) . '@test.com',
+            'name' => 'Duplicate Admin Jurusan',
+            'role' => 'staff_tu',
+            'nim_nip' => 'NIP-' . bin2hex(random_bytes(4)),
+            'academic_unit_id' => $availableJurusanId,
+            'service_category' => 'Admin Jurusan',
+        ], 'academic_unit_id');
+
+        $prodiStaffId = $this->userModel->createUserWithProfile([
+            'email' => 'crud_prodi_staff_' . bin2hex(random_bytes(4)) . '@test.com',
+            'name' => 'CRUD Admin Prodi',
+            'role' => 'staff_tu',
+            'nim_nip' => 'NIP-' . bin2hex(random_bytes(4)),
+            'academic_unit_id' => $availableProdiId,
+            'service_category' => 'Admin Prodi',
+        ]);
+        $this->cleanupUserIds[] = $prodiStaffId;
+        $this->assertCreateRejected([
+            'email' => 'duplicate_prodi_admin_' . bin2hex(random_bytes(4)) . '@test.com',
+            'name' => 'Duplicate Admin Prodi',
+            'role' => 'staff_tu',
+            'nim_nip' => 'NIP-' . bin2hex(random_bytes(4)),
+            'academic_unit_id' => $availableProdiId,
+            'service_category' => 'Admin Prodi',
+        ], 'academic_unit_id');
+
+        $this->assertTrue($this->userModel->updateUserWithProfile($staffUserId, [
+            'service_category' => 'Admin Keuangan',
+            'academic_unit_id' => 5011,
+        ]));
+        $staffProfile = $this->userModel->findProfile($staffUserId);
+        $this->assertEquals('Admin Keuangan', $staffProfile['service_category']);
+        $this->assertEquals(5011, (int) $staffProfile['academic_unit_id']);
+
+        $adminEmail = 'crud_admin_' . bin2hex(random_bytes(4)) . '@test.com';
+        $adminNip = 'NIP-' . bin2hex(random_bytes(4));
+        $adminUserId = $this->userModel->createUserWithProfile([
+            'email' => $adminEmail,
+            'name' => 'CRUD Master Admin',
+            'role' => 'master_admin',
+            'nim_nip' => $adminNip,
+        ]);
+        $this->cleanupUserIds[] = $adminUserId;
+        $adminProfile = $this->userModel->findProfile($adminUserId);
+        $this->assertEquals('CRUD Master Admin', $adminProfile['name']);
+        $this->assertEquals($adminNip, $adminProfile['nim_nip']);
+        $updatedAdminNip = 'NIP-UPDATED-' . bin2hex(random_bytes(4));
+        $this->assertTrue($this->userModel->updateUserWithProfile($adminUserId, ['nim_nip' => $updatedAdminNip]));
+        $this->assertEquals($updatedAdminNip, $this->userModel->findProfile($adminUserId)['nim_nip']);
+
+        $updatedLecturerNidn = 'NIDN-UPDATED-' . bin2hex(random_bytes(4));
+        $this->assertTrue($this->userModel->updateUserWithProfile($dsnUserId, [
+            'nidn' => $updatedLecturerNidn,
+            'academic_unit_id' => 5011,
+            'position' => 'Kaprodi',
+        ]));
+        $dsnProfile = $this->userModel->findProfile($dsnUserId);
+        $this->assertEquals($updatedLecturerNidn, $dsnProfile['nidn']);
+        $this->assertEquals('Kaprodi', $dsnProfile['position']);
+        $this->assertEquals(5011, (int) $dsnProfile['academic_unit_id']);
+        $dsnData['nidn'] = $updatedLecturerNidn;
+
+        // 4. Role-specific update and reset password
+        $updatedEmail = 'crud_updated_' . bin2hex(random_bytes(4)) . '@test.com';
+        $updatedNim = 'NIM-UPDATED-' . bin2hex(random_bytes(4));
+        $this->assertTrue($this->userModel->updateUserWithProfile($mhsUserId, [
+            'email' => $updatedEmail,
+            'name' => 'CRUD Mahasiswa Updated',
+            'nim_nip' => $updatedNim,
+            'academic_unit_id' => 5011,
+            'semester' => 6,
+            'class_name' => '6A',
+            'entry_year' => 2025,
+            'phone' => '08111111111',
+        ]));
+        $updatedProfile = $this->userModel->findProfile($mhsUserId);
+        $this->assertEquals('CRUD Mahasiswa Updated', $updatedProfile['name']);
+        $this->assertEquals(2025, (int)$updatedProfile['entry_year']);
+        $this->assertEquals(6, (int)$updatedProfile['semester']);
+        $this->assertEquals('6A', $updatedProfile['class_name']);
+        $this->assertEquals($updatedEmail, $updatedProfile['email']);
+
+        $resetResult = $this->userModel->resetPassword($mhsUserId, 'newpassword');
+        $this->assertTrue($resetResult, "Reset password harus berhasil");
+
+        $mhsCheck = $this->userModel->find($mhsUserId);
+        $this->assertTrue(password_verify('newpassword', $mhsCheck['password']), "Password baru harus valid");
+
+        // 5. Duplicate email, NIM, NIP, and NIDN must be rejected.
+        $this->assertCreateRejected(array_merge($mhsData, ['email' => $updatedEmail]), 'email', $mhsUserId);
+        $this->assertCreateRejected(array_merge($mhsData, [
+            'email' => 'dup_nim_' . bin2hex(random_bytes(4)) . '@test.com',
+            'nim_nip' => $updatedNim,
+        ]), 'nim_nip');
+        $this->assertCreateRejected(array_merge($dsnData, [
+            'email' => 'dup_nip_' . bin2hex(random_bytes(4)) . '@test.com',
+        ]), 'nim_nip');
+        $this->assertCreateRejected(array_merge($dsnData, [
+            'email' => 'dup_nidn_' . bin2hex(random_bytes(4)) . '@test.com',
+            'nim_nip' => 'NIP-' . bin2hex(random_bytes(4)),
+        ]), 'nidn');
+        $this->assertCreateRejected(array_merge($mhsData, [
+            'email' => 'legacy_role_' . bin2hex(random_bytes(4)) . '@test.com',
+            'role' => 'verifikator',
+        ]), 'role');
+
+        try {
+            $this->userModel->updateUserWithProfile($mhsUserId, ['email' => $dsnEmail]);
+            throw new RuntimeException("Update dengan email duplikat harus ditolak");
+        } catch (\App\Models\UserProfileValidationException $e) {
+            $this->assertTrue(isset($e->errors()['email']), "Email duplikat saat update harus menjadi error field");
+        }
+
+        // An FK failure after the user insert must roll back the user row as well.
+        $failedEmail = 'crud_rollback_' . bin2hex(random_bytes(4)) . '@test.com';
+        try {
+            $this->userModel->createUserWithProfile(array_merge($mhsData, [
+                'email' => $failedEmail,
+                'nim_nip' => 'NIM-' . bin2hex(random_bytes(4)),
+                'academic_unit_id' => 99999999,
+            ]));
+            throw new RuntimeException("Profil dengan unit yang tidak ada harus ditolak");
+        } catch (\App\Models\UserProfileValidationException $e) {
+            $this->assertTrue(isset($e->errors()['academic_unit_id']), "Kesalahan FK harus ditampilkan sebagai error unit");
+            $this->assertFalse($this->userModel->findByEmail($failedEmail) !== null, "User orphan harus di-rollback");
+        }
+
+        // User with document history cannot be deleted by the controller.
+        $this->assertTrue($this->userModel->hasActivity(1), "User seed 1 memiliki riwayat dokumen");
+    }
+
+    private function assertCreateRejected(array $data, string $field, ?int $existingUserId = null): void {
+        try {
+            $this->userModel->createUserWithProfile($data);
+        } catch (\App\Models\UserProfileValidationException $e) {
+            $this->assertTrue(isset($e->errors()[$field]), "Duplikasi {$field} harus dilaporkan sebagai error field");
+            $user = $this->userModel->findByEmail($data['email']);
+            if ($existingUserId !== null) {
+                $this->assertEquals($existingUserId, (int) ($user['id'] ?? 0), "Email harus tetap menunjuk ke akun lama");
+            } else {
+                $this->assertFalse($user !== null, "Akun gagal tidak boleh tersimpan");
+            }
+            return;
+        }
+
+        throw new RuntimeException("Duplikasi {$field} seharusnya ditolak");
     }
 
     private function assertEquals($expected, $actual, string $message = ''): void {
