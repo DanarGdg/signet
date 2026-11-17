@@ -62,14 +62,16 @@ class SubmissionController extends Controller {
                 : null;
             if ($selectedType) {
                 $routeSteps    = $this->submissionModel->getDefaultRouteStepsForDisplay($selectedTypeId, $selectedType);
-                $assignedStaff = $this->docTypeModel->getStaffByUnit((int)($selectedType['academic_unit_id'] ?? $academicUnitId));
+                $staffUnitId = ($selectedType['review_scope'] ?? 'prodi') === 'jurusan'
+                    ? (int) ($selectedType['academic_unit_id'] ?? $academicUnitId)
+                    : $academicUnitId;
+                $assignedStaff = $this->docTypeModel->getStaffByUnit($staffUnitId);
             } else {
                 $selectedTypeId = null;
             }
         }
 
-        // Daftar dosen yang valid untuk unit mahasiswa (bukan seluruh dosen kampus)
-        $allSigners = $academicUnitId > 0 ? $this->docTypeModel->getSignersByUnit($academicUnitId) : [];
+        $allSigners = $this->docTypeModel->getAllSigners();
 
         $this->render('mahasiswa.submissions.create', [
             'title'          => 'Ajukan Dokumen',
@@ -114,15 +116,9 @@ class SubmissionController extends Controller {
         if ($academicUnitId <= 0) {
             $errors['document_type_id'] = 'Program studi akun Anda belum terhubung. Hubungi administrator.';
         } elseif ($isLainnya) {
-            // "Lainnya" hanya boleh memakai tipe langsung-Dosen yang terlihat oleh Prodi ini.
-            foreach ($this->docTypeModel->getActiveTypesForStudent($academicUnitId) as $candidate) {
-                if (($candidate['review_scope'] ?? 'prodi') === 'dosen') {
-                    $docType = $candidate;
-                    break;
-                }
-            }
+            $docType = $this->docTypeModel->findActiveFallbackDosenType();
             if ($docType === null) {
-                $errors['document_type_id'] = 'Belum ada jenis dokumen langsung ke dosen untuk program studi Anda.';
+                $errors['document_type_id'] = 'Jenis sistem "Lainnya" belum tersedia. Hubungi administrator.';
             } else {
                 $documentTypeId = (int) $docType['id'];
             }
@@ -145,10 +141,10 @@ class SubmissionController extends Controller {
             } else {
                 $allowedSignerIds = array_map(
                     static fn (array $signer): int => (int) ($signer['id'] ?? 0),
-                    $this->docTypeModel->getSignersByUnit($academicUnitId)
+                    $this->docTypeModel->getAllSigners()
                 );
                 if (!in_array($targetSignerId, $allowedSignerIds, true)) {
-                    $errors['target_signer_id'] = 'Dosen tujuan tidak valid untuk program studi Anda.';
+                    $errors['target_signer_id'] = 'Pilih dosen tujuan yang masih aktif.';
                 }
             }
         }

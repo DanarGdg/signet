@@ -7,6 +7,7 @@ use Core\Controller;
 use Core\Request;
 use Core\Response;
 use App\Models\DocumentTemplate;
+use App\Models\DocumentType;
 use App\Helpers\Session;
 use App\Helpers\Flash;
 
@@ -20,10 +21,12 @@ class TemplateController extends Controller {
 
         $templateModel = new DocumentTemplate();
         $templates = $templateModel->getTemplatesForUser($academicUnitId, $search, $category);
+        $documentTypes = (new DocumentType())->getActiveTypesForStudent($academicUnitId);
 
         $this->render('mahasiswa.templates.index', [
             'title'           => 'Template Dokumen',
             'templates'       => $templates,
+            'documentTypes'   => $documentTypes,
             'currentSearch'   => $search,
             'currentCategory' => $category,
         ], 'app');
@@ -31,7 +34,9 @@ class TemplateController extends Controller {
 
     public function detail(Request $request, Response $response, string $id): void {
         $templateModel = new DocumentTemplate();
-        $template = $templateModel->getDetailsById((int) $id);
+        $user = Session::get('user');
+        $academicUnitId = (int) ($user['academic_unit_id'] ?? 2);
+        $template = $templateModel->getDetailsById((int) $id, $academicUnitId);
 
         if (!$template) {
             Flash::set('danger', 'Template dokumen tidak ditemukan.');
@@ -47,7 +52,9 @@ class TemplateController extends Controller {
 
     public function download(Request $request, Response $response, string $id): void {
         $templateModel = new DocumentTemplate();
-        $template = $templateModel->getDetailsById((int) $id);
+        $user = Session::get('user');
+        $academicUnitId = (int) ($user['academic_unit_id'] ?? 2);
+        $template = $templateModel->getDetailsById((int) $id, $academicUnitId);
 
         if (!$template) {
             Flash::set('danger', 'Template tidak ditemukan.');

@@ -1,5 +1,6 @@
 <?php
 $templates = $templates ?? [];
+$documentTypes = $documentTypes ?? [];
 $currentSearch = $currentSearch ?? '';
 $currentCategory = $currentCategory ?? 'semua';
 
@@ -47,9 +48,45 @@ $bulanSingkat = [
 <div class="info-banner-strip" style="background: #F0F9FF; border: 1px solid #BAE6FD; border-radius: 8px; padding: 12px 18px; display: flex; align-items: center; gap: 12px; margin-bottom: 24px;">
     <img src="<?= asset('assets/icons/icon_info.svg') ?>" style="width: 18px; height: 18px;" alt="Info">
     <span style="font-size: 14px; color: #0369A1; font-weight: 500;">
-        Template diperbarui oleh admin prodi. Unduh ulang jika Anda menyimpan versi lama.
+        Template diperbarui oleh Admin Jurusan atau Admin Prodi sesuai cakupan jenis dokumennya. Unduh ulang jika Anda menyimpan versi lama.
     </span>
 </div>
+
+<section style="margin-bottom: 32px;">
+    <h2 style="font-size: 22px; color: #0B1F3A; margin: 0 0 8px;">Jenis Dokumen Jurusan dan Prodi</h2>
+    <p style="font-size: 14px; color: #5B6B82; margin: 0 0 16px;">
+        Jenis dokumen ditampilkan sesuai cakupan unit Anda. Pilih untuk langsung memulai pengajuan.
+    </p>
+    <?php if (empty($documentTypes)): ?>
+        <p style="font-size: 14px; color: #64748B;">Belum ada jenis dokumen aktif untuk unit Anda.</p>
+    <?php else: ?>
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px;">
+            <?php foreach ($documentTypes as $documentType): ?>
+                <?php
+                    $reviewScope = $documentType['review_scope'] ?? 'prodi';
+                    $reviewLabel = $reviewScope === 'jurusan'
+                        ? 'Admin Jurusan'
+                        : ($reviewScope === 'dosen' ? 'Dosen tujuan' : 'Admin Prodi');
+                ?>
+                <article style="border: 1px solid #DDE3EC; border-radius: 6px; background: #FFFFFF; padding: 16px;">
+                    <div style="font-size: 12px; color: #0C7D9E; font-weight: 700; margin-bottom: 6px;">
+                        <?= e($documentType['category'] ?? 'Umum') ?>
+                    </div>
+                    <h3 style="font-size: 16px; color: #0B1F3A; margin: 0 0 6px;">
+                        <?= e($documentType['name']) ?>
+                    </h3>
+                    <p style="font-size: 13px; color: #64748B; margin: 0 0 12px;">
+                        Pemeriksaan awal: <?= e($reviewLabel) ?>
+                    </p>
+                    <a href="<?= base_url('/submissions/create?type=' . (int) $documentType['id']) ?>"
+                       style="font-size: 14px; font-weight: 700; color: #0C7D9E; text-decoration: none;">
+                        Ajukan dokumen &rarr;
+                    </a>
+                </article>
+            <?php endforeach; ?>
+        </div>
+    <?php endif; ?>
+</section>
 
 <!-- Search & Filter Bar -->
 <div class="filter-wrapper" style="display: flex; flex-direction: column; gap: 16px; margin-bottom: 28px;">
@@ -94,6 +131,7 @@ $bulanSingkat = [
             $updatedTs    = strtotime($tmpl['updated_at'] ?? 'now');
             $updatedLabel = date('j', $updatedTs) . ' ' . $bulanSingkat[date('m', $updatedTs)] . ' ' . date('Y', $updatedTs);
             $isRecent     = (time() - $updatedTs) <= (30 * 86400);
+            $reviewScope  = $tmpl['review_scope'] ?? 'prodi';
         ?>
         <div class="template-card" style="background: #FFFFFF; border: 1px solid #DDE3EC; border-radius: 4px; padding: 20px; display: flex; flex-direction: column; justify-content: space-between; position: relative;">
             <div>
@@ -126,9 +164,13 @@ $bulanSingkat = [
                 <div style="margin-bottom: 14px;">
                     <div style="font-size: 12px; font-weight: 700; color: #64748B; text-transform: uppercase; letter-spacing: 0.04em; margin-bottom: 8px;">Alur Pengesahan</div>
                     <div style="display: flex; gap: 6px; align-items: center; flex-wrap: wrap;">
+                        <?php if ($reviewScope === 'dosen'): ?>
+                        <span style="font-size: 14px; font-weight: 600; background: #E8ECF2; padding: 6px 12px; border-radius: 4px; color: #34445C;">Dosen Tujuan</span>
+                        <?php else: ?>
                         <span style="font-size: 14px; font-weight: 600; background: #E8ECF2; padding: 6px 12px; border-radius: 4px; color: #34445C;">Kaprodi</span>
                         <span style="font-size: 14px; color: #94A3B8;">&rarr;</span>
                         <span style="font-size: 14px; font-weight: 600; background: #E8ECF2; padding: 6px 12px; border-radius: 4px; color: #34445C;">Kajur</span>
+                        <?php endif; ?>
                     </div>
                 </div>
             </div>
@@ -138,7 +180,7 @@ $bulanSingkat = [
                 <div style="border-top: 1px solid #DDE3EC; padding-top: 12px; margin-bottom: 16px; display: flex; flex-direction: column; gap: 6px;">
                     <div style="display: flex; align-items: center; gap: 8px; font-size: 14 px; color: #64748B;">
                         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
-                        <span>Diperiksa: Admin Prodi</span>
+                        <span>Diperiksa: <?= $reviewScope === 'jurusan' ? 'Admin Jurusan' : ($reviewScope === 'dosen' ? 'Dosen tujuan' : 'Admin Prodi') ?></span>
                     </div>
                     <div style="display: flex; align-items: center; gap: 8px; font-size: 14px; color: #64748B;">
                         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>

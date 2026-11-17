@@ -12,6 +12,15 @@ $oldInput       = $oldInput       ?? [];
 $isDocTypeSelected = !empty($selectedType);
 $isDirectDosen     = $isDocTypeSelected && ($selectedType['category'] ?? '') === 'langsung_dosen';
 $isPejabat         = $isDocTypeSelected && ($selectedType['category'] ?? '') === 'pejabat';
+$reviewScope       = (string) ($selectedType['review_scope'] ?? ($isDirectDosen ? 'dosen' : 'prodi'));
+$ownerUnitName     = (string) ($selectedType['academic_unit_name'] ?? '');
+$routeDescription  = match ($reviewScope) {
+    'jurusan' => 'Diperiksa Admin Jurusan ' . ($ownerUnitName !== '' ? $ownerUnitName : 'Anda'),
+    'prodi' => ($selectedType['academic_unit_type'] ?? '') === 'jurusan'
+        ? 'Diperiksa Admin Prodi sesuai Prodi Anda (jenis milik ' . $ownerUnitName . ')'
+        : ($ownerUnitName !== '' ? 'Diperiksa Admin Prodi ' . $ownerUnitName : 'Diperiksa Admin Prodi di Prodi Anda'),
+    default => 'Dosen tujuan dipilih oleh mahasiswa',
+};
 
 $catLabel = '';
 if ($isDocTypeSelected) {
@@ -421,7 +430,7 @@ $placeholderSteps = [
                             <?php foreach ($allSigners as $signer): ?>
                                 <option value="<?= e((string) $signer['id']) ?>"
                                         <?= (isset($oldInput['target_signer_id']) && $oldInput['target_signer_id'] == $signer['id']) ? 'selected' : '' ?>>
-                                    <?= e($signer['name']) ?>
+                                    <?= e($signer['name'] . (!empty($signer['unit_name']) ? ' - ' . $signer['unit_name'] : '')) ?>
                                 </option>
                             <?php endforeach; ?>
                         </select>
@@ -607,7 +616,7 @@ $placeholderSteps = [
                         <h3 class="sf-flow-title">Alur dokumen</h3>
                         <p class="sf-flow-subtitle">
                             <?= $isDocTypeSelected
-                                ? 'Sesuai pengaturan Prodi ' . e($selectedType['academic_unit_name'] ?? '')
+                                ? e($routeDescription)
                                 : 'Pilih jenis dokumen untuk melihat alur verifikasi' ?>
                         </p>
                     </div>

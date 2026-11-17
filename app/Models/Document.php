@@ -727,7 +727,7 @@ class Document extends Model {
      * Predikat tunggal kewenangan Staff TU atas sebuah dokumen.
      *
      * Aturan (lihat review_scope pada document_types):
-     * - prodi  : hanya dokumen mahasiswa Prodi tersebut, dengan jenis milik Prodi itu/global.
+     * - prodi  : hanya dokumen mahasiswa Prodi tersebut, dengan jenis milik Prodi/Jurusan induknya/global.
      * - jurusan: hanya jenis milik Jurusan tersebut, untuk mahasiswa Jurusan itu atau Prodi anaknya.
      * - dosen  : tidak pernah menjadi kewenangan Staff TU.
      *
@@ -752,9 +752,17 @@ class Document extends Model {
                       )";
         }
 
+        $params['scope_parent_lookup'] = $academicUnitId;
         return " AND dt.review_scope = 'prodi'
                   AND {$effectiveUnit} = :scope_applicant_unit
-                  AND (dt.academic_unit_id = :scope_owner_unit OR dt.academic_unit_id IS NULL)";
+                  AND (
+                      dt.academic_unit_id = :scope_owner_unit
+                      OR dt.academic_unit_id IS NULL
+                      OR dt.academic_unit_id = (
+                          SELECT parent_id FROM academic_units
+                          WHERE id = :scope_parent_lookup AND type = 'prodi'
+                      )
+                  )";
     }
 
     /**

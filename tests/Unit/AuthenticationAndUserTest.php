@@ -5,6 +5,8 @@ namespace Tests\Unit;
 
 use App\Models\User;
 use App\Models\AcademicUnit;
+use App\Models\DocumentType;
+use App\Models\LecturerAffiliation;
 use Core\Database;
 use Core\Router;
 use PDO;
@@ -14,6 +16,7 @@ class AuthenticationAndUserTest {
     private PDO $db;
     private User $userModel;
     private array $cleanupUserIds = [];
+    private array $cleanupUnitIds = [];
 
     public function __construct() {
         $db = Database::getInstance()->getConnection();
@@ -58,6 +61,7 @@ class AuthenticationAndUserTest {
 
     private function setUp(): void {
         $this->cleanupUserIds = [];
+        $this->cleanupUnitIds = [];
     }
 
     private function tearDown(): void {
@@ -71,6 +75,11 @@ class AuthenticationAndUserTest {
             $this->db->exec("DELETE FROM users WHERE id IN ({$inClause})");
             $this->cleanupUserIds = [];
         }
+        foreach (array_reverse($this->cleanupUnitIds) as $unitId) {
+            $stmt = $this->db->prepare('DELETE FROM academic_units WHERE id = :id');
+            $stmt->execute(['id' => $unitId]);
+        }
+        $this->cleanupUnitIds = [];
     }
 
     /**
@@ -177,13 +186,18 @@ class AuthenticationAndUserTest {
         $this->assertTrue($adminResetPassword !== null, "Rute POST reset-password harus terdaftar");
         $this->assertTrue(in_array('role:master_admin', $adminResetPassword['middleware'] ?? [], true), "Rute reset-password harus diproteksi role:master_admin");
         $this->assertTrue(in_array('csrf', $adminResetPassword['middleware'] ?? [], true), "Rute reset-password harus diproteksi CSRF");
+        $jurusanDelete = $routes['POST']['/admin/jurusan/{id}/delete'] ?? null;
+        $this->assertTrue($jurusanDelete !== null, 'Rute hapus Jurusan harus terdaftar');
+        $this->assertTrue(in_array('csrf', $jurusanDelete['middleware'] ?? [], true), 'Rute hapus Jurusan harus diproteksi CSRF');
 
         foreach ([
             '/admin/pengguna/mahasiswa',
             '/admin/pengguna/mahasiswa/{jurusanId}',
             '/admin/pengguna/mahasiswa/{jurusanId}/{prodiId}',
             '/admin/pengguna/dosen',
+            '/admin/pengguna/dosen/{jurusanId}',
             '/admin/pengguna/staff',
+            '/admin/pengguna/staff/{jurusanId}',
         ] as $path) {
             $userPage = $routes['GET'][$path] ?? null;
             $this->assertTrue($userPage !== null, "Rute GET {$path} harus terdaftar");
@@ -203,6 +217,11 @@ class AuthenticationAndUserTest {
             '/admin/pengguna/mahasiswa',
             $returnToMethod->invoke($controller, 'https://evil.example/admin/pengguna/dosen'),
             'Return path eksternal harus ditolak'
+        );
+        $this->assertEquals(
+            '/admin/pengguna/staff/501?prodi_id=5011&search=admin',
+            $returnToMethod->invoke($controller, '/admin/pengguna/staff/501?prodi_id=5011&search=admin'),
+            'Return path detail Staff mempertahankan filter Jurusan yang diizinkan'
         );
 
         // Cek rute dosen: pengaturan tanda tangan harus menggunakan role:dosen murni
@@ -312,6 +331,91 @@ class AuthenticationAndUserTest {
         $this->assertEquals($nipValue, $dsnProfile['nim_nip']);
         $this->assertEquals('Ketua Jurusan', $dsnProfile['position']);
 
+        $unitModel = new AcademicUnit();
+        $testJurusanId = (int) $unitModel->createJurusan([
+            'name' => 'Afiliasi Test ' . bin2hex(random_bytes(3)),
+            'code' => 'AT' . strtoupper(bin2hex(random_bytes(4))),
+        ]);
+        $this->cleanupUnitIds[] = $testJurusanId;
+        $testProdiId = (int) $unitModel->createProdi([
+            'name' => 'Prodi Afiliasi Test',
+            'code' => 'PAT' . strtoupper(bin2hex(random_bytes(3))),
+            'parent_id' => $testJurusanId,
+        ]);
+        $this->cleanupUnitIds[] = $testProdiId;
+
+        $affiliatedLecturerId = $this->userModel->createUserWithProfile([
+            'email' => 'affiliated_lecturer_' . bin2hex(random_bytes(4)) . '@test.com',
+            'name' => 'Dosen Afiliasi Test',
+            'role' => 'dosen',
+            'nim_nip' => 'NIP-' . bin2hex(random_bytes(4)),
+            'academic_unit_id' => 5011,
+            'position' => 'Dosen Pengajar',
+            'affiliation_unit_ids' => [$testJurusanId],
+        ]);
+        $this->cleanupUserIds[] = $affiliatedLecturerId;
+        $affiliationRows = $this->db->prepare("
+            SELECT la.academic_unit_id, la.is_primary
+            FROM lecturer_affiliations la
+            JOIN lecturers l ON l.id = la.lecturer_id
+            WHERE l.user_id = :user_id
+            ORDER BY la.is_primary DESC
+        ");
+        $affiliationRows->execute(['user_id' => $affiliatedLecturerId]);
+        $affiliations = $affiliationRows->fetchAll(PDO::FETCH_ASSOC);
+        $this->assertEquals(2, count($affiliations), 'Homebase dan unit mengajar tambahan harus tersimpan sebagai afiliasi.');
+        $this->assertEquals(1, (int) $affiliations[0]['is_primary'], 'Homebase harus menjadi afiliasi utama.');
+        $this->assertEquals($testJurusanId, (int) $affiliations[1]['academic_unit_id'], 'Afiliasi tambahan harus tersimpan sebagai Jurusan.');
+        $signerIds = array_map(
+            static fn (array $row): int => (int) ($row['id'] ?? 0),
+            (new DocumentType())->getAllSigners()
+        );
+        $this->assertTrue(in_array($affiliatedLecturerId, $signerIds, true), 'Dosen baru harus tersedia sebagai dosen tujuan untuk pengajuan Lainnya.');
+        $lecturerProfileId = (int) $this->db->query("SELECT id FROM lecturers WHERE user_id = " . $affiliatedLecturerId)->fetchColumn();
+        $legacyProdiAffiliationRejected = false;
+        try {
+            (new LecturerAffiliation())->syncAffiliations($lecturerProfileId, [5011, $testProdiId], 5011);
+        } catch (\InvalidArgumentException $e) {
+            $legacyProdiAffiliationRejected = true;
+        }
+        $this->assertTrue($legacyProdiAffiliationRejected, 'Endpoint pemetaan lama juga harus menolak afiliasi tambahan berupa Prodi.');
+        $crossJurusanLecturers = $this->userModel->getAllUsersWithProfiles('dosen', $testJurusanId);
+        $this->assertTrue(
+            in_array($affiliatedLecturerId, array_map(static fn (array $row): int => (int) $row['id'], $crossJurusanLecturers), true),
+            'Dosen yang berafiliasi ke Prodi harus muncul pada direktori Jurusan tersebut.'
+        );
+        $jurusanCards = $unitModel->getActiveJurusanWithLecturerCount();
+        $testJurusanCard = array_values(array_filter(
+            $jurusanCards,
+            static fn (array $row): bool => (int) $row['id'] === $testJurusanId
+        ));
+        $this->assertEquals(1, (int) ($testJurusanCard[0]['lecturer_count'] ?? 0), 'Kartu Jurusan harus menghitung dosen yang mengajar melalui afiliasi.');
+        $this->assertCreateRejected([
+            'email' => 'invalid_prodi_affiliation_' . bin2hex(random_bytes(4)) . '@test.com',
+            'name' => 'Invalid Prodi Affiliation',
+            'role' => 'dosen',
+            'nim_nip' => 'NIP-' . bin2hex(random_bytes(4)),
+            'academic_unit_id' => 5011,
+            'position' => 'Dosen Pengajar',
+            'affiliation_unit_ids' => [$testProdiId],
+        ], 'affiliation_unit_ids');
+        $this->assertTrue($this->userModel->updateUserWithProfile($affiliatedLecturerId, [
+            'academic_unit_id' => 5011,
+            'position' => 'Dosen Pengajar',
+            'affiliation_unit_ids_present' => 1,
+        ]), 'Afiliasi dosen harus dapat diperbarui tanpa pilihan unit tambahan.');
+        $affiliationCount = $this->db->prepare("
+            SELECT COUNT(*)
+            FROM lecturer_affiliations la
+            JOIN lecturers l ON l.id = la.lecturer_id
+            WHERE l.user_id = :user_id
+        ");
+        $affiliationCount->execute(['user_id' => $affiliatedLecturerId]);
+        $this->assertEquals(1, (int) $affiliationCount->fetchColumn(), 'Menghapus semua afiliasi tambahan harus mempertahankan homebase utama.');
+        $this->assertTrue($unitModel->deactivateJurusan($testJurusanId), 'Jurusan harus dapat dinonaktifkan secara aman.');
+        $this->assertEquals(0, (int) $unitModel->find($testJurusanId)['is_active'], 'Jurusan yang dihapus harus menjadi nonaktif.');
+        $this->assertEquals(0, (int) $unitModel->find($testProdiId)['is_active'], 'Prodi turunan harus ikut dinonaktifkan.');
+
         $roleAvailability = [];
         foreach ((new AcademicUnit())->getActiveUnitsWithLecturerRoleStatus() as $unit) {
             $roleAvailability[(int) $unit['id']] = $unit;
@@ -348,15 +452,27 @@ class AuthenticationAndUserTest {
         $staffAssignmentUnits = (new AcademicUnit())->getAvailableStaffAssignmentUnits();
         $availableJurusanId = 0;
         $availableProdiId = 0;
+        $availableFinanceJurusanId = 0;
         foreach ($staffAssignmentUnits as $assignmentUnit) {
-            if ($assignmentUnit['type'] === 'jurusan' && $availableJurusanId === 0) {
+            if ($assignmentUnit['type'] === 'jurusan'
+                && (int) ($assignmentUnit['available_admin_jurusan'] ?? 0) === 1
+                && $availableJurusanId === 0) {
                 $availableJurusanId = (int) $assignmentUnit['id'];
-            } elseif ($assignmentUnit['type'] === 'prodi' && $availableProdiId === 0) {
+            }
+            if ($assignmentUnit['type'] === 'jurusan'
+                && (int) ($assignmentUnit['available_admin_keuangan'] ?? 0) === 1
+                && $availableFinanceJurusanId === 0) {
+                $availableFinanceJurusanId = (int) $assignmentUnit['id'];
+            }
+            if ($assignmentUnit['type'] === 'prodi'
+                && (int) ($assignmentUnit['available_admin_prodi'] ?? 0) === 1
+                && $availableProdiId === 0) {
                 $availableProdiId = (int) $assignmentUnit['id'];
             }
         }
         $this->assertTrue($availableJurusanId > 0, 'Setidaknya ada satu Jurusan tanpa Admin Jurusan.');
         $this->assertTrue($availableProdiId > 0, 'Setidaknya ada satu Prodi tanpa Admin Prodi.');
+        $this->assertTrue($availableFinanceJurusanId > 0, 'Setidaknya ada satu Jurusan tanpa Admin Keuangan.');
 
         $staffEmail = 'crud_staff_' . bin2hex(random_bytes(4)) . '@test.com';
         $staffNip = 'NIP-' . bin2hex(random_bytes(4));
@@ -382,6 +498,24 @@ class AuthenticationAndUserTest {
             'service_category' => 'Admin Jurusan',
         ], 'academic_unit_id');
 
+        $financeUserId = $this->userModel->createUserWithProfile([
+            'email' => 'crud_finance_' . bin2hex(random_bytes(4)) . '@test.com',
+            'name' => 'CRUD Admin Keuangan',
+            'role' => 'staff_tu',
+            'nim_nip' => 'NIP-' . bin2hex(random_bytes(4)),
+            'academic_unit_id' => $availableFinanceJurusanId,
+            'service_category' => 'Admin Keuangan',
+        ]);
+        $this->cleanupUserIds[] = $financeUserId;
+        $this->assertCreateRejected([
+            'email' => 'duplicate_finance_' . bin2hex(random_bytes(4)) . '@test.com',
+            'name' => 'Duplicate Admin Keuangan',
+            'role' => 'staff_tu',
+            'nim_nip' => 'NIP-' . bin2hex(random_bytes(4)),
+            'academic_unit_id' => $availableFinanceJurusanId,
+            'service_category' => 'Admin Keuangan',
+        ], 'academic_unit_id');
+
         $prodiStaffId = $this->userModel->createUserWithProfile([
             'email' => 'crud_prodi_staff_' . bin2hex(random_bytes(4)) . '@test.com',
             'name' => 'CRUD Admin Prodi',
@@ -400,13 +534,15 @@ class AuthenticationAndUserTest {
             'service_category' => 'Admin Prodi',
         ], 'academic_unit_id');
 
-        $this->assertTrue($this->userModel->updateUserWithProfile($staffUserId, [
-            'service_category' => 'Admin Keuangan',
-            'academic_unit_id' => 5011,
-        ]));
-        $staffProfile = $this->userModel->findProfile($staffUserId);
-        $this->assertEquals('Admin Keuangan', $staffProfile['service_category']);
-        $this->assertEquals(5011, (int) $staffProfile['academic_unit_id']);
+        try {
+            $this->userModel->updateUserWithProfile($staffUserId, [
+                'service_category' => 'Admin Keuangan',
+                'academic_unit_id' => $availableFinanceJurusanId,
+            ]);
+            $this->assertTrue(false, 'Update tidak boleh mengisi slot Admin Keuangan yang sudah terisi.');
+        } catch (\App\Models\UserProfileValidationException $e) {
+            $this->assertTrue(isset($e->errors()['academic_unit_id']), 'Konflik slot Admin Keuangan harus menjadi error unit.');
+        }
 
         $adminEmail = 'crud_admin_' . bin2hex(random_bytes(4)) . '@test.com';
         $adminNip = 'NIP-' . bin2hex(random_bytes(4));
