@@ -197,6 +197,7 @@ $router->get('/admin/beranda', [AdminController::class, 'beranda'], ['auth', 'ro
 $router->get('/admin/jurusan-prodi', [AdminController::class, 'jurusanProdi'], ['auth', 'role:master_admin']);
 $router->post('/admin/jurusan/store', [AdminController::class, 'storeJurusan'], ['auth', 'role:master_admin', 'csrf']);
 $router->post('/admin/jurusan/{id}/update', [AdminController::class, 'updateJurusan'], ['auth', 'role:master_admin', 'csrf']);
+$router->post('/admin/jurusan/{id}/delete', [AdminController::class, 'deleteJurusan'], ['auth', 'role:master_admin', 'csrf']);
 
 // 3. Program Studi (Frame Master Admin — Program studi)
 $router->get('/admin/program-studi', [AdminController::class, 'programStudi'], ['auth', 'role:master_admin']);
@@ -210,7 +211,9 @@ $router->get('/admin/pengguna/mahasiswa', [AdminController::class, 'penggunaMaha
 $router->get('/admin/pengguna/mahasiswa/{jurusanId}', [AdminController::class, 'penggunaMahasiswa'], ['auth', 'role:master_admin']);
 $router->get('/admin/pengguna/mahasiswa/{jurusanId}/{prodiId}', [AdminController::class, 'penggunaMahasiswa'], ['auth', 'role:master_admin']);
 $router->get('/admin/pengguna/dosen', [AdminController::class, 'penggunaDosen'], ['auth', 'role:master_admin']);
+$router->get('/admin/pengguna/dosen/{jurusanId}', [AdminController::class, 'penggunaDosen'], ['auth', 'role:master_admin']);
 $router->get('/admin/pengguna/staff', [AdminController::class, 'penggunaStaff'], ['auth', 'role:master_admin']);
+$router->get('/admin/pengguna/staff/{jurusanId}', [AdminController::class, 'penggunaStaff'], ['auth', 'role:master_admin']);
 $router->post('/admin/pengguna/store', [AdminController::class, 'storePengguna'], ['auth', 'role:master_admin', 'csrf']);
 $router->post('/admin/pengguna/{id}/update', [AdminController::class, 'updatePengguna'], ['auth', 'role:master_admin', 'csrf']);
 $router->post('/admin/pengguna/{id}/reset-password', [AdminController::class, 'resetPasswordPengguna'], ['auth', 'role:master_admin', 'csrf']);
@@ -223,12 +226,6 @@ $router->post('/admin/pengguna/import', [AdminController::class, 'importPengguna
 $router->get('/admin/api/prodi-by-jurusan/{id}', [AdminController::class, 'apiProdiByJurusan'], ['auth', 'role:master_admin']);
 $router->get('/admin/api/prodis', [AdminController::class, 'apiAllProdis'], ['auth', 'role:master_admin']);
 $router->get('/admin/api/staff-prodi', [AdminController::class, 'apiStaffOptions'], ['auth', 'role:master_admin']);
-
-// 5. Jabatan
-$router->get('/admin/jabatan', [AdminController::class, 'jabatan'], ['auth', 'role:master_admin']);
-$router->get('/admin/jabatan/{id}/impact', [AdminController::class, 'jabatanImpact'], ['auth', 'role:master_admin']);
-$router->post('/admin/jabatan/store', [AdminController::class, 'storeJabatan'], ['auth', 'role:master_admin', 'csrf']);
-$router->post('/admin/jabatan/{id}/update', [AdminController::class, 'updateJabatan'], ['auth', 'role:master_admin', 'csrf']);
 
 // 6. Log Audit
 $router->get('/admin/log-audit', [AdminController::class, 'logAudit'], ['auth', 'role:master_admin']);

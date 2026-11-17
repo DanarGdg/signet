@@ -12,7 +12,14 @@ $totalStaff = isset($totalStaff) ? (int) $totalStaff : 0;
 $units = isset($units) && is_array($units) ? $units : [];
 $staffAssignmentUnits = isset($staffAssignmentUnits) && is_array($staffAssignmentUnits) ? $staffAssignmentUnits : [];
 $users = isset($users) && is_array($users) ? $users : [];
-$basePath = '/admin/pengguna/staff';
+$jurusans = isset($jurusans) && is_array($jurusans) ? $jurusans : [];
+$prodis = isset($prodis) && is_array($prodis) ? $prodis : [];
+$staffOverview = isset($staffOverview) && is_array($staffOverview) ? $staffOverview : [];
+$selectedJurusan = isset($selectedJurusan) && is_array($selectedJurusan) ? $selectedJurusan : null;
+$currentJurusanId = isset($currentJurusanId) ? (int) $currentJurusanId : 0;
+$currentProdiId = isset($currentProdiId) ? (int) $currentProdiId : 0;
+$basePath = $currentJurusanId > 0 ? '/admin/pengguna/staff/' . $currentJurusanId : '/admin/pengguna/staff';
+$isDetail = $selectedJurusan !== null;
 $page = (int) ($pagination['page'] ?? 1);
 $pages = (int) ($pagination['pages'] ?? 1);
 $addInput = $formMode === 'add' ? $oldInput : [];
@@ -20,29 +27,49 @@ $editInput = $formMode === 'edit' ? $oldInput : [];
 $serviceCategories = ['Admin Prodi', 'Admin Jurusan', 'Admin Keuangan'];
 $availableJurusanIds = [];
 $availableProdiIds = [];
-$availableProdiJurusanIds = [];
+$availableKeuanganIds = [];
 foreach ($staffAssignmentUnits as $assignmentUnit) {
     if (($assignmentUnit['type'] ?? '') === 'jurusan') {
-        $availableJurusanIds[] = (int) $assignmentUnit['id'];
+        $unitId = (int) $assignmentUnit['id'];
+        if ((int) ($assignmentUnit['available_admin_jurusan'] ?? 0) === 1) {
+            $availableJurusanIds[] = $unitId;
+        }
+        if ((int) ($assignmentUnit['available_admin_keuangan'] ?? 0) === 1) {
+            $availableKeuanganIds[] = $unitId;
+        }
     } elseif (($assignmentUnit['type'] ?? '') === 'prodi') {
-        $availableProdiIds[] = (int) $assignmentUnit['id'];
-        $availableProdiJurusanIds[] = (int) $assignmentUnit['parent_id'];
+        if ((int) ($assignmentUnit['available_admin_prodi'] ?? 0) === 1) {
+            $availableProdiIds[] = (int) $assignmentUnit['id'];
+        }
+    }
+}
+$staffByUnit = [];
+foreach ($staffOverview as $staffMember) {
+    $unitId = (int) ($staffMember['academic_unit_id'] ?? 0);
+    $category = (string) ($staffMember['service_category'] ?? '');
+    if ($category === '' && ($staffMember['academic_unit_type'] ?? '') === 'prodi') {
+        $category = 'Admin Prodi';
+    }
+    if ($unitId > 0 && $category !== '' && !isset($staffByUnit[$unitId][$category])) {
+        $staffByUnit[$unitId][$category] = $staffMember;
     }
 }
 $addUnitId = (int) ($addInput['academic_unit_id'] ?? 0);
 $addJurusanId = (int) ($addInput['jurusan_id'] ?? 0);
-foreach ($staffAssignmentUnits as $assignmentUnit) {
-    if ((int) $assignmentUnit['id'] === $addUnitId && ($assignmentUnit['type'] ?? '') === 'prodi') {
-        $addJurusanId = (int) $assignmentUnit['parent_id'];
+foreach ($units as $assignmentUnit) {
+    if ((int) $assignmentUnit['id'] === $addUnitId) {
+        $addJurusanId = ($assignmentUnit['type'] ?? '') === 'prodi'
+            ? (int) $assignmentUnit['parent_id']
+            : (($assignmentUnit['type'] ?? '') === 'jurusan' ? (int) $assignmentUnit['id'] : $addJurusanId);
         break;
     }
 }
 $fieldError = static function (string $field) use ($formErrors): string {
     return isset($formErrors[$field]) ? '<span class="admin-user-field-error">' . e((string) $formErrors[$field]) . '</span>' : '';
 };
-$pageUrl = static function (int $number) use ($basePath, $currentStatus, $currentUnitId, $currentSearch, $currentServiceCategory): string {
+$pageUrl = static function (int $number) use ($basePath, $currentStatus, $currentProdiId, $currentSearch, $currentServiceCategory): string {
     $query = array_filter([
-        'unit_id' => $currentUnitId > 0 ? $currentUnitId : null,
+        'prodi_id' => $currentProdiId > 0 ? $currentProdiId : null,
         'service_category' => $currentServiceCategory !== 'semua' ? $currentServiceCategory : null,
         'status' => $currentStatus !== 'semua' ? $currentStatus : null,
         'search' => $currentSearch !== '' ? $currentSearch : null,
@@ -57,23 +84,72 @@ $resetAction = isset($oldInput['id']) ? base_url('/admin/pengguna/' . (int) $old
 <div class="admin-page-container admin-users-page" data-form-mode="<?= e($formMode) ?>" data-user-type="staff_tu">
     <header class="admin-page-header">
         <h1 class="admin-page-title">Staff TU</h1>
-        <p class="admin-page-desc">Kelola akun Staff Tata Usaha lintas unit; kategori layanan ditampilkan sebagai data profil.</p>
+        <p class="admin-page-desc">Kelola slot Admin Jurusan, Admin Prodi, dan Admin Keuangan per Jurusan.</p>
         <div class="admin-page-accent"></div>
     </header>
 
     <nav class="admin-user-breadcrumb" aria-label="Breadcrumb">
         <a href="<?= base_url('/admin/pengguna/mahasiswa') ?>">Pengguna</a>
         <span aria-hidden="true">/</span>
-        <span>Staff TU</span>
+        <?php if ($isDetail): ?><a href="<?= base_url('/admin/pengguna/staff') ?>">Staff TU</a><span aria-hidden="true">/</span><?php endif; ?>
+        <span><?= $isDetail ? e((string) ($selectedJurusan['name'] ?? '')) : 'Staff TU' ?></span>
     </nav>
 
+    <?php if (!$isDetail): ?>
+        <section class="admin-card">
+            <div class="admin-card-header"><div><h2 class="admin-card-title">Pilih Jurusan</h2><p class="admin-muted">Setiap Jurusan memiliki slot Admin Jurusan dan Admin Keuangan; setiap Prodi memiliki satu Admin Prodi.</p></div></div>
+            <div class="admin-user-unit-grid">
+                <?php foreach ($jurusans as $jurusan): ?>
+                    <?php
+                    $jurusanId = (int) $jurusan['id'];
+                    $staffCount = 0;
+                    foreach ($staffByUnit as $assignedStaff) {
+                        foreach ($assignedStaff as $profile) {
+                            if ((int) ($profile['academic_unit_id'] ?? 0) === $jurusanId
+                                || (int) ($profile['parent_unit_id'] ?? 0) === $jurusanId) {
+                                $staffCount++;
+                                break;
+                            }
+                        }
+                    }
+                    ?>
+                    <a class="admin-user-unit-card" href="<?= base_url('/admin/pengguna/staff/' . $jurusanId) ?>">
+                        <span class="admin-user-unit-card__eyebrow">JURUSAN</span>
+                        <strong><?= e($jurusan['name']) ?></strong>
+                        <span class="admin-user-unit-card__meta"><?= e($jurusan['code'] ?? '') ?> · <?= (int) ($jurusan['prodi_count'] ?? 0) ?> Prodi</span>
+                        <span class="admin-user-unit-card__counts"><?= $staffCount ?> penugasan Staff TU</span>
+                    </a>
+                <?php endforeach; ?>
+                <?php if ($jurusans === []): ?><div class="admin-user-empty">Belum ada Jurusan aktif.</div><?php endif; ?>
+            </div>
+        </section>
+    <?php else: ?>
     <section class="admin-card">
         <div class="admin-card-header">
             <div>
-                <h2 class="admin-card-title">Daftar Staff TU</h2>
+                <h2 class="admin-card-title">Penugasan Staff TU — <?= e((string) ($selectedJurusan['name'] ?? '')) ?></h2>
                 <p class="admin-muted"><?= (int) $totalStaff ?> akun</p>
             </div>
             <button type="button" class="admin-btn-primary" data-open-modal="modalAddUser">+ Tambah Staff TU</button>
+        </div>
+
+        <div class="admin-user-unit-grid">
+            <?php foreach (['Admin Jurusan', 'Admin Keuangan'] as $category): ?>
+                <?php $assigned = $staffByUnit[$currentJurusanId][$category] ?? null; ?>
+                <div class="admin-user-unit-card">
+                    <span class="admin-user-unit-card__eyebrow"><?= e(strtoupper($category)) ?></span>
+                    <strong><?= isset($assigned['name']) ? e($assigned['name']) : 'Belum ditugaskan' ?></strong>
+                    <span class="admin-user-unit-card__meta"><?= isset($assigned['email']) ? e($assigned['email']) : 'Slot tersedia' ?></span>
+                </div>
+            <?php endforeach; ?>
+            <?php foreach ($prodis as $prodi): ?>
+                <?php $assigned = $staffByUnit[(int) $prodi['id']]['Admin Prodi'] ?? null; ?>
+                <div class="admin-user-unit-card">
+                    <span class="admin-user-unit-card__eyebrow">ADMIN PRODI</span>
+                    <strong><?= e($prodi['name']) ?></strong>
+                    <span class="admin-user-unit-card__meta"><?= isset($assigned['name']) ? e($assigned['name']) : 'Belum ditugaskan' ?></span>
+                </div>
+            <?php endforeach; ?>
         </div>
 
         <form method="GET" action="<?= base_url($basePath) ?>" class="admin-user-filter" id="filterPenggunaForm">
@@ -82,11 +158,11 @@ $resetAction = isset($oldInput['id']) ? base_url('/admin/pengguna/' . (int) $old
                 <input type="search" name="search" value="<?= e($currentSearch) ?>" placeholder="Cari nama, NIP, atau email">
             </label>
             <label>
-                <span class="admin-user-sr-only">Unit kerja</span>
-                <select class="admin-filter-select" name="unit_id" aria-label="Filter unit">
-                    <option value="0">Semua unit</option>
-                    <?php foreach ($units as $unit): ?>
-                        <option value="<?= (int) $unit['id'] ?>" <?= (int) $currentUnitId === (int) $unit['id'] ? 'selected' : '' ?>><?= e($unit['name']) ?></option>
+                <span class="admin-user-sr-only">Program Studi</span>
+                <select class="admin-filter-select" name="prodi_id" aria-label="Filter Program Studi">
+                    <option value="0">Semua Program Studi</option>
+                    <?php foreach ($prodis as $prodi): ?>
+                        <option value="<?= (int) $prodi['id'] ?>" <?= $currentProdiId === (int) $prodi['id'] ? 'selected' : '' ?>><?= e($prodi['name']) ?></option>
                     <?php endforeach; ?>
                 </select>
             </label>
@@ -158,6 +234,7 @@ $resetAction = isset($oldInput['id']) ? base_url('/admin/pengguna/' . (int) $old
             </nav>
         <?php endif; ?>
     </section>
+    <?php endif; ?>
 </div>
 
 <div id="modalAddUser" class="admin-modal-backdrop modal-signet-overlay">
@@ -178,14 +255,19 @@ $resetAction = isset($oldInput['id']) ? base_url('/admin/pengguna/' . (int) $old
                     <label class="admin-form-group" id="staffAddJurusanGroup" hidden><span class="admin-form-label">Jurusan *</span>
                         <select class="admin-form-select" id="staffAddJurusan" name="jurusan_id" disabled>
                             <option value="">Pilih Jurusan</option>
-                            <?php foreach ($units as $unit): ?>
-                                <?php if (($unit['type'] ?? '') !== 'jurusan' || !in_array((int) $unit['id'], $availableProdiJurusanIds, true)) continue; ?>
-                                <option value="<?= (int) $unit['id'] ?>" <?= $addJurusanId === (int) $unit['id'] ? 'selected' : '' ?>><?= e($unit['name']) ?></option>
+                            <?php foreach ($jurusans as $jurusan): ?>
+                                <?php $jurusanId = (int) $jurusan['id']; ?>
+                                <option value="<?= $jurusanId ?>"
+                                    data-available-admin-jurusan="<?= in_array($jurusanId, $availableJurusanIds, true) ? '1' : '0' ?>"
+                                    data-available-admin-keuangan="<?= in_array($jurusanId, $availableKeuanganIds, true) ? '1' : '0' ?>"
+                                    <?= $addJurusanId === $jurusanId ? 'selected' : '' ?>>
+                                    <?= e($jurusan['name']) ?>
+                                </option>
                             <?php endforeach; ?>
                         </select>
                     </label>
-                    <label class="admin-form-group"><span class="admin-form-label">Unit kerja *</span>
-                        <select class="admin-form-select" id="staffAddUnit" name="academic_unit_id" required disabled>
+                    <label class="admin-form-group" id="staffAddUnitGroup" hidden><span class="admin-form-label" id="staffAddUnitLabel">Program Studi *</span>
+                        <select class="admin-form-select" id="staffAddUnit" name="academic_unit_id" disabled>
                             <option value="">Pilih kategori layanan terlebih dahulu</option>
                             <?php foreach ($units as $unit): ?>
                                 <?php
@@ -195,13 +277,15 @@ $resetAction = isset($oldInput['id']) ? base_url('/admin/pengguna/' . (int) $old
                                     ? in_array($unitId, $availableJurusanIds, true)
                                     : (($addInput['service_category'] ?? '') === 'Admin Prodi'
                                         ? in_array($unitId, $availableProdiIds, true)
-                                        : ($addInput['service_category'] ?? '') === 'Admin Keuangan');
+                                        : (($addInput['service_category'] ?? '') === 'Admin Keuangan'
+                                            && in_array($unitId, $availableKeuanganIds, true)));
                                 ?>
                                 <option value="<?= $unitId ?>"
                                     data-unit-type="<?= e($unitType) ?>"
                                     data-parent-id="<?= (int) ($unit['parent_id'] ?? 0) ?>"
                                     data-available-admin-jurusan="<?= in_array($unitId, $availableJurusanIds, true) ? '1' : '0' ?>"
                                     data-available-admin-prodi="<?= in_array($unitId, $availableProdiIds, true) ? '1' : '0' ?>"
+                                    data-available-admin-keuangan="<?= in_array($unitId, $availableKeuanganIds, true) ? '1' : '0' ?>"
                                     <?= $selectedForCategory && $addUnitId === $unitId ? 'selected' : '' ?>>
                                     <?= e($unit['name']) ?>
                                 </option>

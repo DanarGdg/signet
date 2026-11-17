@@ -10,8 +10,6 @@
  * @var int    $userActiveCount
  * @var int    $userInactiveCount
  * @var int    $docMonthCount
- * @var int    $kosongCount
- * @var int    $pltExpiringCount
  * @var array  $recentLogs
  */
 $bulanIndo = [1 => 'Januari', 2 => 'Februari', 3 => 'Maret', 4 => 'April', 5 => 'Mei', 6 => 'Juni',
@@ -65,31 +63,6 @@ $periodeLabel = $bulanIndo[(int) date('n')] . ' ' . date('Y');
         </div>
 
         <div class="admin-attention-list">
-            <!-- Item 1: Jabatan kosong -->
-            <div class="admin-attention-item">
-                <div class="admin-attention-text">
-                    <h3 class="admin-attention-title text-danger">Jabatan kosong</h3>
-                    <p class="admin-attention-desc">Tetapkan pemegang agar persetujuan dokumen tidak tertunda.</p>
-                </div>
-                <a href="<?= base_url('/admin/jabatan?status=kosong') ?>" class="admin-attention-link">
-                    <span><?= (int) $kosongCount ?> jabatan</span>
-                    <span class="arrow">&rarr;</span>
-                </a>
-            </div>
-
-            <!-- Item 2: Plt segera berakhir -->
-            <div class="admin-attention-item">
-                <div class="admin-attention-text">
-                    <h3 class="admin-attention-title text-warning">Plt segera berakhir</h3>
-                    <p class="admin-attention-desc"><?= (int) $pltExpiringCount ?> penugasan berakhir dalam 14 hari ke depan.</p>
-                </div>
-                <a href="<?= base_url('/admin/jabatan?status=plt') ?>" class="admin-attention-link">
-                    <span><?= (int) $pltExpiringCount ?> penugasan</span>
-                    <span class="arrow">&rarr;</span>
-                </a>
-            </div>
-
-            <!-- Item 3: Akun nonaktif -->
             <div class="admin-attention-item">
                 <div class="admin-attention-text">
                     <h3 class="admin-attention-title text-muted">Akun nonaktif</h3>

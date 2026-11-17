@@ -67,17 +67,6 @@ $isPenggunaActive = str_starts_with($currentPath, '/admin/pengguna');
             </div>
         </li>
 
-        <!-- 4. Jabatan (Figma #395:76) -->
-        <li class="sidebar-item <?= str_starts_with($currentPath, '/admin/jabatan') ? 'active' : '' ?>">
-            <a href="<?= base_url('/admin/jabatan') ?>">
-                <svg class="sidebar-svg-icon" width="18" height="18" viewBox="0 0 18 18" fill="none" xmlns="http://www.w3.org/2000/svg">
-                    <path d="M9 1.5L2.5 4.5V8.5C2.5 12.5 5.5 15.8 9 16.5C12.5 15.8 15.5 12.5 15.5 8.5V4.5L9 1.5Z" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
-                    <path d="M6.5 9L8 10.5L11.5 7" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
-                </svg>
-                <span>Jabatan</span>
-            </a>
-        </li>
-
         <!-- 5. Log Audit (Figma #395:80) -->
         <li class="sidebar-item <?= str_starts_with($currentPath, '/admin/log-audit') ? 'active' : '' ?>">
             <a href="<?= base_url('/admin/log-audit') ?>">

@@ -48,27 +48,75 @@ class AcademicUnit extends Model {
     }
 
     /**
-     * Units that can still be assigned to an Admin Jurusan or Admin Prodi.
+     * Active Jurusan cards with lecturer counts across the Jurusan and its Prodi.
+     */
+    public function getActiveJurusanWithLecturerCount(): array {
+        $stmt = $this->db->query("
+            SELECT j.id, j.name, j.code,
+                   COUNT(DISTINCT l.id) AS lecturer_count
+            FROM {$this->table} j
+            LEFT JOIN {$this->table} child ON child.parent_id = j.id AND child.type = 'prodi' AND child.is_active = 1
+            LEFT JOIN lecturers l ON
+                l.academic_unit_id = j.id
+                OR l.academic_unit_id = child.id
+                OR EXISTS (
+                    SELECT 1
+                    FROM lecturer_affiliations la
+                    JOIN {$this->table} affiliated_unit ON affiliated_unit.id = la.academic_unit_id
+                    WHERE la.lecturer_id = l.id
+                      AND affiliated_unit.is_active = 1
+                      AND (affiliated_unit.id = j.id OR affiliated_unit.parent_id = j.id)
+                )
+            WHERE j.type = 'jurusan' AND j.is_active = 1
+            GROUP BY j.id, j.name, j.code
+            ORDER BY j.name ASC
+        ");
+        return $stmt->fetchAll() ?: [];
+    }
+
+    /**
+     * Active units with an available slot for at least one Staff TU service category.
      */
     public function getAvailableStaffAssignmentUnits(): array {
         $stmt = $this->db->query("
             SELECT au.id, au.name, au.code, au.type, au.parent_id,
-                   parent.name AS parent_name
+                   parent.name AS parent_name,
+                   CASE WHEN au.type = 'jurusan'
+                         AND au.admin_user_id IS NULL
+                         AND NOT EXISTS (
+                             SELECT 1 FROM staff st
+                             WHERE st.academic_unit_id = au.id
+                               AND st.service_category = 'Admin Jurusan'
+                         ) THEN 1 ELSE 0 END AS available_admin_jurusan,
+                   CASE WHEN au.type = 'prodi'
+                         AND au.admin_user_id IS NULL
+                         AND NOT EXISTS (
+                             SELECT 1 FROM staff st
+                             WHERE st.academic_unit_id = au.id
+                               AND (st.service_category = 'Admin Prodi' OR st.service_category IS NULL OR st.service_category = '')
+                         ) THEN 1 ELSE 0 END AS available_admin_prodi,
+                   CASE WHEN au.type = 'jurusan'
+                         AND NOT EXISTS (
+                             SELECT 1 FROM staff st
+                             WHERE st.academic_unit_id = au.id
+                               AND st.service_category = 'Admin Keuangan'
+                         ) THEN 1 ELSE 0 END AS available_admin_keuangan
             FROM {$this->table} au
             LEFT JOIN {$this->table} parent ON parent.id = au.parent_id
             WHERE au.is_active = 1
-              AND au.admin_user_id IS NULL
               AND (
-                    (au.type = 'jurusan' AND NOT EXISTS (
-                        SELECT 1
-                        FROM staff st
-                        WHERE st.academic_unit_id = au.id
-                          AND st.service_category = 'Admin Jurusan'
+                    (au.type = 'jurusan' AND (
+                        (au.admin_user_id IS NULL AND NOT EXISTS (
+                            SELECT 1 FROM staff st
+                            WHERE st.academic_unit_id = au.id AND st.service_category = 'Admin Jurusan'
+                        ))
+                        OR NOT EXISTS (
+                            SELECT 1 FROM staff st
+                            WHERE st.academic_unit_id = au.id AND st.service_category = 'Admin Keuangan'
+                        )
                     ))
-                    OR
-                    (au.type = 'prodi' AND NOT EXISTS (
-                        SELECT 1
-                        FROM staff st
+                    OR (au.type = 'prodi' AND au.admin_user_id IS NULL AND NOT EXISTS (
+                        SELECT 1 FROM staff st
                         WHERE st.academic_unit_id = au.id
                           AND (st.service_category = 'Admin Prodi' OR st.service_category IS NULL OR st.service_category = '')
                     ))
@@ -90,6 +138,19 @@ class AcademicUnit extends Model {
             WHERE j.type = 'jurusan'
             GROUP BY j.id
             ORDER BY j.id ASC
+        ");
+        return $stmt->fetchAll() ?: [];
+    }
+
+    public function getActiveJurusanWithProdiCount(): array {
+        $stmt = $this->db->query("
+            SELECT j.id, j.name, j.code,
+                   COUNT(DISTINCT p.id) AS prodi_count
+            FROM {$this->table} j
+            LEFT JOIN {$this->table} p ON p.parent_id = j.id AND p.type = 'prodi' AND p.is_active = 1
+            WHERE j.type = 'jurusan' AND j.is_active = 1
+            GROUP BY j.id, j.name, j.code
+            ORDER BY j.name ASC
         ");
         return $stmt->fetchAll() ?: [];
     }
@@ -208,6 +269,60 @@ class AcademicUnit extends Model {
     }
 
     /**
+     * Soft-delete a Jurusan and its Prodi while retaining historical references.
+     */
+    public function deactivateJurusan(int $id): bool {
+        if ($this->db === null) {
+            throw new \RuntimeException('Koneksi database tidak tersedia.');
+        }
+
+        $ownsTransaction = !$this->db->inTransaction();
+        if ($ownsTransaction) {
+            $this->db->beginTransaction();
+        }
+
+        try {
+            $stmt = $this->db->prepare("
+                SELECT id
+                FROM {$this->table}
+                WHERE id = :id AND type = 'jurusan'
+                FOR UPDATE
+            ");
+            $stmt->execute(['id' => $id]);
+            if ($stmt->fetchColumn() === false) {
+                if ($ownsTransaction) {
+                    $this->db->commit();
+                }
+                return false;
+            }
+
+            $stmt = $this->db->prepare("
+                UPDATE {$this->table}
+                SET is_active = 0
+                WHERE parent_id = :id AND type = 'prodi'
+            ");
+            $stmt->execute(['id' => $id]);
+
+            $stmt = $this->db->prepare("
+                UPDATE {$this->table}
+                SET is_active = 0
+                WHERE id = :id AND type = 'jurusan'
+            ");
+            $stmt->execute(['id' => $id]);
+
+            if ($ownsTransaction) {
+                $this->db->commit();
+            }
+            return true;
+        } catch (\Throwable $e) {
+            if ($ownsTransaction && $this->db->inTransaction()) {
+                $this->db->rollBack();
+            }
+            throw $e;
+        }
+    }
+
+    /**
      * Tambah Program Studi Baru
      */
     public function createProdi(array $data): int|string {
@@ -220,7 +335,7 @@ class AcademicUnit extends Model {
             'type'          => 'prodi',
             'parent_id'     => (int) $data['parent_id'],
             'degree_level'  => $data['degree_level'] ?? 'D4',
-            'admin_user_id' => !empty($data['admin_user_id']) ? (int)$data['admin_user_id'] : null,
+            'admin_user_id' => null,
             'letter_format' => $letterFormat,
             'is_active'     => isset($data['is_active']) ? (int) $data['is_active'] : 1,
         ]);
@@ -235,7 +350,6 @@ class AcademicUnit extends Model {
             'code'          => trim($data['code']),
             'parent_id'     => (int) $data['parent_id'],
             'degree_level'  => $data['degree_level'] ?? 'D4',
-            'admin_user_id' => !empty($data['admin_user_id']) ? (int)$data['admin_user_id'] : null,
         ];
         if (isset($data['is_active'])) {
             $updateData['is_active'] = (int) $data['is_active'];

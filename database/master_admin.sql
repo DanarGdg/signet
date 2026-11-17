@@ -95,3 +95,29 @@ SET @ddl := IF(
 PREPARE stmt FROM @ddl;
 EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
+
+-- ----------------------------------------------------------------------------
+-- 3. Shared system type for the student "Lainnya" direct-to-lecturer flow.
+--    It is intentionally hidden from the normal document-type catalogue.
+-- ----------------------------------------------------------------------------
+INSERT INTO `document_types` (
+    `name`, `code`, `category`, `review_scope`, `academic_unit_id`,
+    `requires_letter_number`, `description`, `is_active`
+) VALUES (
+    'Pengajuan Lainnya ke Dosen',
+    'SYS-LAINNYA-DOSEN',
+    'langsung_dosen',
+    'dosen',
+    NULL,
+    0,
+    'Jenis sistem untuk pengajuan mahasiswa langsung kepada dosen tujuan.',
+    1
+)
+ON DUPLICATE KEY UPDATE
+    `name` = VALUES(`name`),
+    `category` = VALUES(`category`),
+    `review_scope` = VALUES(`review_scope`),
+    `academic_unit_id` = NULL,
+    `requires_letter_number` = 0,
+    `description` = VALUES(`description`),
+    `is_active` = 1;

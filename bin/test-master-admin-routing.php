@@ -208,6 +208,10 @@ try {
         (string) $scope("SELECT review_scope FROM document_types WHERE code = 'SK-AKTIF'") === 'jurusan',
         'Jurusan-owned pejabat type SK-AKTIF is backfilled to jurusan scope'
     );
+    check(
+        (int) $scope("SELECT COUNT(*) FROM document_types WHERE code = 'SYS-LAINNYA-DOSEN' AND review_scope = 'dosen' AND academic_unit_id IS NULL AND is_active = 1") === 1,
+        'shared system type for student Lainnya exists exactly once'
+    );
 
     // Baseline rows must not be duplicated by either round.
     check((int) $scope("SELECT COUNT(*) FROM academic_units WHERE code = 'JTIK'") === 1, 'baseline academic unit JTIK remains unique');
@@ -380,6 +384,12 @@ try {
         check(!in_array('FIX-DOSEN-TK01', $tk02Codes, true), 'TK02 student does not see the TK01-owned direct-Dosen type');
         check(in_array('FIX-JURUSAN-JTK', $tk02Codes, true), 'TK02 student sees the shared parent Jurusan-scoped type');
     }
+    if (method_exists($typeModel, 'findActiveFallbackDosenType')) {
+        $fallbackType = $typeModel->findActiveFallbackDosenType();
+        check(($fallbackType['code'] ?? null) === 'SYS-LAINNYA-DOSEN', 'Lainnya resolves to its dedicated system type');
+        check(!in_array('SYS-LAINNYA-DOSEN', codes($typeModel->getActiveTypesForStudent(5011)), true), 'system Lainnya type is hidden from the normal document catalogue');
+        check(!in_array('SYS-LAINNYA-DOSEN', codes($typeModel->getActiveTypes()), true), 'system Lainnya type is hidden from global type lists');
+    }
 
     if (method_exists($typeModel, 'findActiveTypeForStudent')) {
         $found = $typeModel->findActiveTypeForStudent(9501, 5011);
@@ -404,8 +414,13 @@ try {
     check(in_array(970, $signerIds, true), 'direct-Dosen candidates include the active Dosen in the student Prodi');
     check(!in_array(3, $signerIds, true), 'direct-Dosen candidates exclude a lecturer from an unrelated Jurusan');
     check(!in_array(4, $signerIds, true), 'direct-Dosen candidates do not rely on the hard-coded JTIK unit');
+    $allSignerIds = array_map(
+        static fn (array $row): int => (int) ($row['id'] ?? 0),
+        $typeModel->getAllSigners()
+    );
+    check(in_array(970, $allSignerIds, true), 'all active Dosen are available for the Lainnya destination field');
 
-    $createdTypeIds = [];
+    $jurusanOwnedProdiTypeId = 0;
     try {
         $dosenTypeId = $typeModel->createType([
             'name' => 'Fixture Scope Dosen',
@@ -414,13 +429,50 @@ try {
             'academic_unit_id' => 5011,
             'description' => 'Scope persistence fixture.',
         ]);
-        $createdTypeIds[] = $dosenTypeId;
         $dosenType = $pdo->query("SELECT category, review_scope FROM document_types WHERE id = {$dosenTypeId}")->fetch();
         check($dosenType !== false && $dosenType['category'] === 'langsung_dosen', 'review_scope=dosen maps to category langsung_dosen');
         check($dosenType !== false && $dosenType['review_scope'] === 'dosen', 'review_scope=dosen is persisted');
         check((int) $scope("SELECT COUNT(*) FROM approval_routes WHERE document_type_id = :id", ['id' => $dosenTypeId]) === 0, 'review_scope=dosen creates no Staff TU approval route');
+
+        $jurusanOwnedProdiTypeId = $typeModel->createType([
+            'name' => 'Fixture Jurusan-Owned Prodi Review',
+            'code' => 'FIX-JURUSAN-PRODI-REVIEW',
+            'review_scope' => 'prodi',
+            'academic_unit_id' => 501,
+            'description' => 'Jurusan-owned type routed to the applicant Prodi.',
+        ]);
+        $tk01Codes = codes($typeModel->getActiveTypesForStudent(5011));
+        $tk02Codes = codes($typeModel->getActiveTypesForStudent(5012));
+        $jtkCodes = codes($typeModel->getActiveTypesForStudent(2));
+        check(in_array('FIX-JURUSAN-PRODI-REVIEW', $tk01Codes, true), 'Jurusan-owned Prodi-review type is visible in its child Prodi');
+        check(in_array('FIX-JURUSAN-PRODI-REVIEW', $tk02Codes, true), 'Jurusan-owned Prodi-review type is visible to sibling Prodi students');
+        check(!in_array('FIX-JURUSAN-PRODI-REVIEW', $jtkCodes, true), 'Jurusan-owned type is hidden from students in another Jurusan');
+        $prodiRecipients = \App\Services\DocumentWorkflow::resolveStaffRecipients(9501, 5011);
+        $ownedTypeRecipients = \App\Services\DocumentWorkflow::resolveStaffRecipients($jurusanOwnedProdiTypeId, 5011);
+        check($prodiRecipients !== [] && $ownedTypeRecipients === $prodiRecipients, 'Jurusan-owned Prodi-review type routes to the applicant Prodi admin');
+        check(\App\Services\DocumentWorkflow::resolveStaffRecipients($jurusanOwnedProdiTypeId, 2) === [], 'Jurusan-owned Prodi-review type cannot route outside its Jurusan');
+
+        $templateInsert = $pdo->prepare("
+            INSERT INTO document_templates (
+                document_type_id, academic_unit_id, name, description, file_path, version, uploaded_by, is_active
+            ) VALUES (
+                :type_id, 501, 'Fixture Template Jurusan JTK', 'Jurusan-scoped template visibility fixture.',
+                'storage/templates/fixture-jtk.docx', 1, 950, 1
+            )
+        ");
+        $templateInsert->execute(['type_id' => $jurusanOwnedProdiTypeId]);
+        $jurusanTemplateId = (int) $pdo->lastInsertId();
+        $templateModel = new \App\Models\DocumentTemplate();
+        $tk01TemplateIds = array_map('intval', array_column($templateModel->getTemplatesForUser(5011), 'id'));
+        $tk02TemplateIds = array_map('intval', array_column($templateModel->getTemplatesForUser(5012), 'id'));
+        $otherJurusanTemplateIds = array_map('intval', array_column($templateModel->getTemplatesForUser(2), 'id'));
+        check(in_array($jurusanTemplateId, $tk01TemplateIds, true), 'Jurusan template is visible to its first child Prodi');
+        check(in_array($jurusanTemplateId, $tk02TemplateIds, true), 'Jurusan template is visible to its sibling Prodi');
+        check(!in_array($jurusanTemplateId, $otherJurusanTemplateIds, true), 'Jurusan template is hidden from students in another Jurusan');
+        check($templateModel->getDetailsById($jurusanTemplateId, 5011) !== null, 'child-Prodi student can open a Jurusan template detail');
+        check($templateModel->getDetailsById($jurusanTemplateId, 2) === null, 'student cannot open another Jurusan template by direct URL');
     } catch (Throwable $e) {
-        check(false, 'review_scope=dosen is persisted with direct-Dosen routing', $e->getMessage());
+        check(false, 'review scopes persist and route according to type ownership', $e->getMessage());
     }
 
     $invalidScopeRejected = false;
@@ -432,7 +484,6 @@ try {
             'academic_unit_id' => 5011,
             'description' => 'Must be rejected.',
         ]);
-        $createdTypeIds[] = $invalidId;
     } catch (InvalidArgumentException $e) {
         $invalidScopeRejected = true;
     } catch (Throwable $e) {
@@ -446,18 +497,17 @@ try {
         $inconsistentId = $typeModel->createType([
             'name' => 'Fixture Inconsistent Scope',
             'code' => 'FIX-SCOPE-INCONSISTENT',
-            'review_scope' => 'prodi',
-            'academic_unit_id' => 501,
-            'description' => 'Jurusan owner with Prodi scope must be rejected.',
+            'review_scope' => 'jurusan',
+            'academic_unit_id' => 5011,
+            'description' => 'Prodi owner with Jurusan scope must be rejected.',
         ]);
-        $createdTypeIds[] = $inconsistentId;
     } catch (InvalidArgumentException $e) {
         $inconsistentScopeRejected = true;
     }
-    check($inconsistentScopeRejected, 'review_scope must agree with the owning unit type');
+    check($inconsistentScopeRejected, 'Jurusan review requires a Jurusan-owned type');
 
     $ownedCodes = codes($typeModel->getStaffDocumentTypes(null, null, null, [501]));
-    check($ownedCodes === ['FIX-JURUSAN-JTK'], 'Staff type list is limited to the managed Jurusan unit', implode(',', $ownedCodes));
+    check($ownedCodes === ['FIX-JURUSAN-JTK', 'FIX-JURUSAN-PRODI-REVIEW'], 'Staff type list is limited to the managed Jurusan unit', implode(',', $ownedCodes));
     check($typeModel->getTypeWithRoute(9501, [501]) === null, 'Staff cannot edit a type owned by a child Prodi outside the managed set');
     check($typeModel->getTypeWithRoute(9502, [501]) !== null, 'Staff can edit a type owned by the managed Jurusan');
 
@@ -492,11 +542,6 @@ try {
     } finally {
         $pdo->exec("DELETE FROM approval_routes WHERE document_type_id = {$ownershipId}");
         $pdo->exec("DELETE FROM document_types WHERE id = {$ownershipId}");
-    }
-
-    foreach (array_unique(array_filter($createdTypeIds)) as $createdId) {
-        $pdo->exec("DELETE FROM approval_routes WHERE document_type_id = {$createdId}");
-        $pdo->exec("DELETE FROM document_types WHERE id = {$createdId}");
     }
 
     // ---------------------------------------------------------------------
@@ -628,6 +673,102 @@ try {
 
     $prodiWorkflowDoc = $createWorkflowDoc(9501, 960, 5011, 'pejabat', 'checking_staff', $submissionModel->getDefaultApprovalRoutes(9501));
     check($notifiedUserIds($pdo, $prodiWorkflowDoc) === [951], 'Prodi-scoped submission notifies only the Prodi Staff TU');
+    $prodiQueueAfterSubmission = array_map('intval', array_column($docModel->getStaffQueue(5011, 'prodi', 'needs_review'), 'id'));
+    check(in_array($prodiWorkflowDoc, $prodiQueueAfterSubmission, true), 'new Prodi-scoped submission enters the Admin Prodi review queue');
+    \App\Services\DocumentWorkflow::forwardByStaff($prodiWorkflowDoc, 951, null, 'Lolos pemeriksaan Admin Prodi');
+    $forwardedDoc = $pdo->prepare("SELECT status, current_step FROM documents WHERE id = :id");
+    $forwardedDoc->execute(['id' => $prodiWorkflowDoc]);
+    $forwardedState = $forwardedDoc->fetch(PDO::FETCH_ASSOC);
+    check(
+        $forwardedState !== false && $forwardedState['status'] === 'in_verification' && (int) $forwardedState['current_step'] === 1,
+        'Admin Prodi forwarding activates the first configured document-type approval step'
+    );
+    $forwardedRoute = $pdo->prepare("
+        SELECT role_label, action_type
+        FROM document_approval_steps
+        WHERE document_id = :id AND step_order = 1
+    ");
+    $forwardedRoute->execute(['id' => $prodiWorkflowDoc]);
+    $forwardedRouteStep = $forwardedRoute->fetch(PDO::FETCH_ASSOC);
+    check(
+        $forwardedRouteStep !== false
+            && $forwardedRouteStep['role_label'] === 'Ketua Program Studi'
+            && $forwardedRouteStep['action_type'] === 'verify',
+        'Admin Prodi forwarding follows the first approval_routes entry for the document type'
+    );
+    $prodiQueueAfterForward = array_map('intval', array_column($docModel->getStaffQueue(5011, 'prodi', 'needs_review'), 'id'));
+    check(!in_array($prodiWorkflowDoc, $prodiQueueAfterForward, true), 'forwarded document leaves the Admin Prodi needs-review queue');
+
+    $pdo->exec("
+        INSERT INTO users (id, email, password, role, is_active)
+        VALUES
+            (971, 'fixture.kaprodi.tk01@politeknik.ac.id', 'test-hash', 'dosen', 1),
+            (972, 'fixture.kajur.jtk@politeknik.ac.id', 'test-hash', 'dosen', 1)
+    ");
+    $pdo->exec("
+        INSERT INTO lecturers (user_id, nip, name, academic_unit_id, position)
+        VALUES
+            (971, 'TEST-KAPRODI-971', 'Fixture Kaprodi TK01', 5011, 'Kaprodi'),
+            (972, 'TEST-KAJUR-972', 'Fixture Kajur JTK', 501, 'Ketua Jurusan')
+    ");
+    $roleRoutedDoc = $createWorkflowDoc(9501, 960, 5011, 'pejabat', 'checking_staff', [
+        ['step_order' => 1, 'approver_user_id' => null, 'role_type' => 'verifikator', 'role_label' => 'Ketua Program Studi', 'action_type' => 'verify'],
+        ['step_order' => 2, 'approver_user_id' => null, 'role_type' => 'penandatangan', 'role_label' => 'Ketua Jurusan', 'action_type' => 'sign'],
+    ]);
+    $pdo->prepare("
+        UPDATE document_approval_steps
+        SET approver_user_id = NULL
+        WHERE document_id = :id AND status = 'pending'
+    ")->execute(['id' => $roleRoutedDoc]);
+    \App\Services\DocumentWorkflow::forwardByStaff($roleRoutedDoc, 951, null, 'Lolos pemeriksaan Admin Prodi');
+
+    $roleSteps = $pdo->prepare("
+        SELECT step_order, approver_user_id
+        FROM document_approval_steps
+        WHERE document_id = :id
+        ORDER BY step_order
+    ");
+    $roleSteps->execute(['id' => $roleRoutedDoc]);
+    $assignedRoleSteps = $roleSteps->fetchAll(PDO::FETCH_KEY_PAIR);
+    check((int) ($assignedRoleSteps[1] ?? 0) === 971, 'Admin Prodi forwarding assigns the document to the Kaprodi profile');
+    check((int) ($assignedRoleSteps[2] ?? 0) === 972, 'Admin Prodi forwarding assigns the next step to the Kajur profile');
+
+    $lecturerDashboard = new \App\Models\DosenDashboard();
+    $kaprodiQueueIds = [];
+    foreach ($lecturerDashboard->getAccQueueForUser(971) as $group) {
+        foreach ($group['documents'] as $queuedDocument) {
+            $kaprodiQueueIds[] = (int) $queuedDocument['id'];
+        }
+    }
+    check(in_array($roleRoutedDoc, $kaprodiQueueIds, true), 'forwarded document appears in the Kaprodi ACC queue');
+
+    \App\Services\DocumentWorkflow::approveStep($roleRoutedDoc, 1, 971, 'Disetujui Kaprodi');
+    $kajurQueueIds = [];
+    foreach ($lecturerDashboard->getSignatureQueueForUser(972) as $group) {
+        foreach ($group['documents'] as $queuedDocument) {
+            $kajurQueueIds[] = (int) $queuedDocument['id'];
+        }
+    }
+    check(in_array($roleRoutedDoc, $kajurQueueIds, true), 'approved document appears in the Kajur signature queue');
+
+    if ($jurusanOwnedProdiTypeId > 0) {
+        $jurusanOwnedProdiWorkflowDoc = $createWorkflowDoc(
+            $jurusanOwnedProdiTypeId,
+            960,
+            5011,
+            'pejabat',
+            'checking_staff',
+            $submissionModel->getDefaultApprovalRoutes($jurusanOwnedProdiTypeId)
+        );
+        check($notifiedUserIds($pdo, $jurusanOwnedProdiWorkflowDoc) === [951], 'Jurusan-owned Prodi-review submission notifies the applicant Prodi admin');
+        check($docModel->staffCanAccessDocument($jurusanOwnedProdiWorkflowDoc, 951), 'applicant Prodi admin can access a Jurusan-owned Prodi-review submission');
+        check(!$docModel->staffCanAccessDocument($jurusanOwnedProdiWorkflowDoc, 950), 'Jurusan admin cannot access a type routed through Prodi review');
+        check(!$docModel->staffCanAccessDocument($jurusanOwnedProdiWorkflowDoc, 952), 'another Prodi admin cannot access a Jurusan-owned Prodi-review submission');
+        $ownerProdiQueueIds = array_map('intval', array_column($docModel->getStaffQueue(5011, 'prodi', 'needs_review'), 'id'));
+        $ownerJurusanQueueIds = array_map('intval', array_column($docModel->getStaffQueue(501, 'jurusan', 'needs_review'), 'id'));
+        check(in_array($jurusanOwnedProdiWorkflowDoc, $ownerProdiQueueIds, true), 'Jurusan-owned Prodi-review submission enters its applicant Prodi queue');
+        check(!in_array($jurusanOwnedProdiWorkflowDoc, $ownerJurusanQueueIds, true), 'Jurusan-owned Prodi-review submission stays out of the Jurusan queue');
+    }
 
     $jurusanWorkflowDoc = $createWorkflowDoc(9502, 961, 5012, 'pejabat', 'checking_staff', $submissionModel->getDefaultApprovalRoutes(9502));
     check($notifiedUserIds($pdo, $jurusanWorkflowDoc) === [950], 'Jurusan-scoped submission notifies only the Jurusan Staff TU');
@@ -639,7 +780,7 @@ try {
         'role_label' => 'Dosen Tujuan',
         'action_type' => 'sign',
     ]]);
-    check($notifiedUserIds($pdo, $dosenWorkflowDoc) === [], 'direct-Dosen submission notifies no Staff TU');
+    check($notifiedUserIds($pdo, $dosenWorkflowDoc) === [970], 'direct-Dosen submission notifies only the selected Dosen');
 
     // Revision re-upload must use the same resolver, not a global staff query.
     $pdo->prepare("UPDATE documents SET status = 'revision_needed' WHERE id = :id")->execute(['id' => $prodiWorkflowDoc]);
@@ -653,6 +794,33 @@ try {
     $stmtRevNotif->execute(['id' => $prodiWorkflowDoc]);
     $revisionRecipients = array_map('intval', $stmtRevNotif->fetchAll(PDO::FETCH_COLUMN));
     check($revisionRecipients === [951], 'revision re-upload notifies only the scoped Prodi Staff TU', implode(',', $revisionRecipients));
+
+    $pdo->prepare("
+        UPDATE document_approval_steps
+        SET approver_user_id = 970
+        WHERE approver_user_id IN (971, 972)
+    ")->execute();
+    $pdo->exec("DELETE FROM notifications WHERE user_id IN (971, 972)");
+    $pdo->exec("UPDATE audit_logs SET user_id = 970 WHERE user_id IN (971, 972)");
+    $pdo->exec("DELETE FROM lecturers WHERE user_id IN (971, 972)");
+    $pdo->exec("DELETE FROM users WHERE id IN (971, 972)");
+
+    $userTests = new \Tests\Unit\AuthenticationAndUserTest();
+    $userTestSetup = new ReflectionMethod($userTests, 'setUp');
+    $userTestSetup->setAccessible(true);
+    $userTestTeardown = new ReflectionMethod($userTests, 'tearDown');
+    $userTestTeardown->setAccessible(true);
+    foreach (['testRoleSpecificDirectoryRoutesAndFilters', 'testAtomicUserCRUD'] as $testName) {
+        $userTestSetup->invoke($userTests);
+        try {
+            $userTests->{$testName}();
+            check(true, "AuthenticationAndUserTest::{$testName}");
+        } catch (Throwable $e) {
+            check(false, "AuthenticationAndUserTest::{$testName}", $e->getMessage());
+        } finally {
+            $userTestTeardown->invoke($userTests);
+        }
+    }
 
     echo "--------------------------------------------------------------------------------\n";
     if ($failures === 0) {

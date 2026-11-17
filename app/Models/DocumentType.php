@@ -19,7 +19,7 @@ class DocumentType extends Model {
         if ($academicUnitId !== null && $academicUnitId > 0) {
             return $this->getActiveTypesForStudent($academicUnitId);
         }
-        $stmt = $this->db->query("SELECT * FROM {$this->table} WHERE is_active = 1 ORDER BY name ASC");
+        $stmt = $this->db->query("SELECT * FROM {$this->table} WHERE is_active = 1 AND code <> 'SYS-LAINNYA-DOSEN' ORDER BY name ASC");
         return $stmt->fetchAll();
     }
 
@@ -28,7 +28,7 @@ class DocumentType extends Model {
      *
      * Aturan:
      * - tipe milik Prodi  : hanya terlihat oleh Prodi tersebut
-     * - tipe milik Jurusan: terlihat oleh seluruh Prodi anak
+     * - tipe milik Jurusan: terlihat oleh seluruh Prodi anak, termasuk jika pemeriksaan awalnya di Prodi
      * - tipe global (NULL): terlihat oleh semua
      */
     public function getActiveTypesForStudent(int $prodiId): array {
@@ -60,6 +60,24 @@ class DocumentType extends Model {
     }
 
     /**
+     * Jenis sistem tersembunyi untuk pengajuan "Lainnya" langsung ke dosen.
+     */
+    public function findActiveFallbackDosenType(): ?array {
+        $stmt = $this->db->prepare("
+            SELECT dt.*, au.name AS academic_unit_name, au.type AS academic_unit_type
+            FROM {$this->table} dt
+            LEFT JOIN academic_units au ON au.id = dt.academic_unit_id
+            WHERE dt.code = 'SYS-LAINNYA-DOSEN'
+              AND dt.is_active = 1
+              AND dt.review_scope = 'dosen'
+            LIMIT 1
+        ");
+        $stmt->execute();
+        $row = $stmt->fetch(PDO::FETCH_ASSOC);
+        return $row ?: null;
+    }
+
+    /**
      * Predikat SQL visibilitas jenis dokumen untuk mahasiswa.
      *
      * @return array{sql: string, params: array<string, int>}
@@ -74,6 +92,7 @@ class DocumentType extends Model {
             FROM {$this->table} dt
             LEFT JOIN academic_units au ON au.id = dt.academic_unit_id
             WHERE dt.is_active = 1
+              AND dt.code <> 'SYS-LAINNYA-DOSEN'
               AND (
                   dt.academic_unit_id IS NULL
                   OR dt.academic_unit_id = :prodi_id
@@ -198,8 +217,7 @@ class DocumentType extends Model {
     }
 
     /**
-     * Mengambil Staff TU yang bertugas pada unit atau Jurusan induknya.
-     * Prioritas diberikan kepada staf unit exact.
+     * Mengambil Staff TU aktif yang bertugas tepat pada unit pemeriksa.
      */
     public function getStaffByUnit(int $academicUnitId): ?array {
         $sql = "
@@ -210,23 +228,12 @@ class DocumentType extends Model {
             LEFT JOIN academic_units au ON au.id = st.academic_unit_id
             WHERE u.role = 'staff_tu'
               AND u.is_active = 1
-              AND (
-                  st.academic_unit_id = :unit_exact
-                  OR st.academic_unit_id = (
-                      SELECT parent_id FROM academic_units
-                      WHERE id = :unit_parent_lookup AND type = 'prodi'
-                      LIMIT 1
-                  )
-              )
-            ORDER BY (st.academic_unit_id = :unit_order) DESC, st.id ASC
+              AND st.academic_unit_id = :unit_exact
+            ORDER BY st.id ASC
             LIMIT 1
         ";
         $stmt = $this->db->prepare($sql);
-        $stmt->execute([
-            'unit_exact' => $academicUnitId,
-            'unit_parent_lookup' => $academicUnitId,
-            'unit_order' => $academicUnitId,
-        ]);
+        $stmt->execute(['unit_exact' => $academicUnitId]);
         $res = $stmt->fetch();
         return $res ?: null;
     }
@@ -701,8 +708,8 @@ class DocumentType extends Model {
 
     private function assertScopeMatchesUnit(string $scope, array $unit): void {
         $unitType = (string) ($unit['type'] ?? '');
-        if ($scope === 'prodi' && $unitType !== 'prodi') {
-            throw new \InvalidArgumentException('Jenis dokumen dengan pemeriksaan Prodi harus dimiliki oleh Prodi.');
+        if ($scope === 'prodi' && !in_array($unitType, ['prodi', 'jurusan'], true)) {
+            throw new \InvalidArgumentException('Jenis dokumen dengan pemeriksaan Prodi harus dimiliki oleh Prodi atau Jurusan.');
         }
         if ($scope === 'jurusan' && $unitType !== 'jurusan') {
             throw new \InvalidArgumentException('Jenis dokumen dengan pemeriksaan Jurusan harus dimiliki oleh Jurusan.');

@@ -7,7 +7,6 @@
  * @var array  $jurusans
  * @var int    $jurusanCount
  * @var int    $prodiCount
- * @var array  $staffUsers
  * @var string $search
  * @var string $status
  */
@@ -31,7 +30,6 @@
             <span class="admin-tab-count"><?= (int) $prodiCount ?></span>
         </a>
     </div>
-
     <!-- Main Card: Daftar Jurusan -->
     <section class="admin-card">
         <div class="admin-card-header">
@@ -112,6 +110,19 @@
                                                 <path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"></path>
                                             </svg>
                                         </button>
+                                        <?php if ((int) $j['is_active'] === 1): ?>
+                                            <form action="<?= base_url('/admin/jurusan/' . (int) $j['id'] . '/delete') ?>" method="POST" style="display: inline;"
+                                                  onsubmit="return confirm('Nonaktifkan Jurusan ini beserta seluruh Prodi di dalamnya? Data historis tetap disimpan.');">
+                                                <?= csrf_field() ?>
+                                                <button type="submit" class="staff-icon-action staff-icon-action--outline" data-tooltip="Hapus Jurusan" aria-label="Hapus Jurusan <?= e($j['name']) ?>">
+                                                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                                        <polyline points="3 6 5 6 21 6"></polyline>
+                                                        <path d="M19 6l-1 14H6L5 6"></path>
+                                                        <path d="M10 11v6M14 11v6"></path>
+                                                    </svg>
+                                                </button>
+                                            </form>
+                                        <?php endif; ?>
                                     </div>
                                 </td>
                             </tr>
@@ -244,6 +255,7 @@
                     <label class="admin-form-label">Jurusan Induk *</label>
                     <select name="parent_id" class="admin-form-select" required>
                         <?php foreach (($allJurusans ?? $jurusans) as $j): ?>
+                            <?php if ((int) ($j['is_active'] ?? 0) !== 1) continue; ?>
                             <option value="<?= $j['id'] ?>"><?= e($j['name']) ?> (<?= e($j['code']) ?>)</option>
                         <?php endforeach; ?>
                     </select>
@@ -265,19 +277,6 @@
                         <option value="S2">S2 (Magister Terapan)</option>
                     </select>
                 </div>
-                <div class="admin-form-group">
-                    <label class="admin-form-label">Admin Prodi *</label>
-                    <div style="position: relative;">
-                        <input type="text" class="admin-form-input" placeholder="Cari nama / email admin prodi..." style="margin-bottom: 6px;" oninput="filterSelectOptions(this, 'tambahProdiAdminUserJurusan')">
-                        <select name="admin_user_id" id="tambahProdiAdminUserJurusan" class="admin-form-select" required>
-                            <option value="">-- Pilih Admin Prodi (Wajib) --</option>
-                            <?php foreach ($staffUsers as $st): ?>
-                                <option value="<?= (int) $st['id'] ?>"><?= e($st['name']) ?> (<?= e($st['email']) ?>)<?= !empty($st['service_category']) ? ' - ' . e($st['service_category']) : '' ?></option>
-                            <?php endforeach; ?>
-                        </select>
-                    </div>
-                    <span class="admin-form-help">Wajib menetapkan penanggung jawab admin prodi saat membuat prodi baru.</span>
-                </div>
             </div>
             <div class="admin-modal-footer">
                 <button type="button" class="admin-btn-outline" onclick="closeAdminModal('modalTambahProdi')">Batal</button>
@@ -286,20 +285,3 @@
         </form>
     </div>
 </div>
-
-<script>
-function filterSelectOptions(input, targetSelectId) {
-    var val = (input.value || '').toLowerCase();
-    var select = document.getElementById(targetSelectId);
-    if (!select) return;
-    for (var i = 0; i < select.options.length; i++) {
-        var opt = select.options[i];
-        if (!opt.value) {
-            opt.hidden = false;
-            continue;
-        }
-        var txt = (opt.text || '').toLowerCase();
-        opt.hidden = txt.indexOf(val) === -1;
-    }
-}
-</script>

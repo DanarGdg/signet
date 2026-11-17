@@ -67,7 +67,7 @@
                             <option value="jurusan">Diperiksa Staff TU Jurusan</option>
                             <option value="dosen">Langsung ke Dosen (tanpa Staff TU)</option>
                         </select>
-                        <div class="form-field-subtext">Prodi hanya untuk mahasiswa Prodi tersebut; Jurusan berlaku untuk seluruh Prodi di bawahnya.</div>
+                        <div class="form-field-subtext">Pemeriksaan Prodi otomatis diarahkan ke Admin Prodi mahasiswa. Pemeriksaan Jurusan diarahkan ke Admin Jurusan pemilik.</div>
                     </div>
 
                     <div class="form-field-group">
@@ -79,7 +79,7 @@
                                 </option>
                             <?php endforeach; ?>
                         </select>
-                        <div class="form-field-subtext">Pilih Prodi untuk pemeriksaan tingkat Prodi, atau Jurusan untuk pemeriksaan tingkat Jurusan.</div>
+                        <div class="form-field-subtext">Pemilik Jurusan membuat jenis dokumen yang terlihat oleh mahasiswa di seluruh Prodi Jurusan itu. Pemilik Prodi membatasi jenis dokumen hanya untuk mahasiswa Prodi tersebut.</div>
                     </div>
 
                     <div class="form-field-group" id="examiner-field-wrapper" style="margin-bottom: 0;">
@@ -309,7 +309,7 @@ function syncReviewScope() {
     if (!scopeInput || !unitSelect) return;
 
     const scope = scopeInput.value;
-    const requiredUnitType = scope === 'prodi' ? 'prodi' : (scope === 'jurusan' ? 'jurusan' : null);
+    const requiredUnitType = scope === 'jurusan' ? 'jurusan' : null;
 
     let selectedOption = unitSelect.options[unitSelect.selectedIndex];
     for (const option of unitSelect.options) {
@@ -328,7 +328,7 @@ function syncReviewScope() {
         examinerWrapper.style.display = scope === 'dosen' ? 'none' : 'flex';
     }
     if (examinerDisplay) {
-        examinerDisplay.value = scope === 'jurusan' ? 'Admin Jurusan' : 'Admin Prodi';
+        examinerDisplay.value = scope === 'jurusan' ? 'Admin Jurusan' : 'Admin Prodi sesuai Prodi mahasiswa';
     }
 }
 
