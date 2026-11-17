@@ -1,18 +1,20 @@
 <!-- Halaman Riwayat & Log (Diselaraskan dengan Referensi Antrean Dokumen) -->
 <div class="staff-queue-container">
     
-    <!-- Header Row (Identik dengan Antrean Dokumen) -->
-    <div class="staff-page-header">
-        <div>
-            <h1 class="staff-page-title">Riwayat dan Log</h1>
-            <p class="staff-page-subtitle">Catatan aktivitas Staff TU di jurusan Anda untuk audit dan penelusuran.</p>
-            <div class="staff-accent-line"></div>
-        </div>
-        <div class="staff-header-actions">
-            <span class="activity-role-badge">
-                <img src="<?= asset('assets/icons/figma_badge_info_teal.svg') ?>" style="width: 14px; height: 14px;" alt="">
-                <span>Admin Jurusan JTIK</span>
-            </span>
+    <!-- Page Header -->
+    <div class="activity-header">
+        <div class="activity-header-top">
+            <div>
+                <h1 class="activity-title">Riwayat dan Log</h1>
+                <p class="activity-subtitle">Catatan aktivitas Staff TU di jurusan Anda untuk audit dan penelusuran.</p>
+                <div class="activity-accent-line"></div>
+            </div>
+            <div>
+                <span class="activity-role-badge">
+                    <img src="<?= asset('assets/icons/figma_badge_info_teal.svg') ?>" style="width: 14px; height: 14px;" alt="">
+                    <?= e($staffRoleBadge ?? 'Admin Staff TU') ?>
+                </span>
+            </div>
         </div>
     </div>
 
@@ -107,76 +109,60 @@
             <span class="activity-dropdown-label">Pelaku:</span>
             <select name="pelaku" onchange="this.form.submit()" class="activity-dropdown-select">
                 <option value="all" <?= $pelaku === 'all' ? 'selected' : '' ?>>Semua Staff TU</option>
-                <option value="Nadia Putri" <?= $pelaku === 'Nadia Putri' ? 'selected' : '' ?>>Nadia Putri (Admin Prodi)</option>
-                <option value="Dewi Lestari" <?= $pelaku === 'Dewi Lestari' ? 'selected' : '' ?>>Dewi Lestari (Admin Prodi)</option>
-                <option value="Rudi Hartono" <?= $pelaku === 'Rudi Hartono' ? 'selected' : '' ?>>Rudi Hartono (Admin Keuangan)</option>
-                <option value="Maya Sari" <?= $pelaku === 'Maya Sari' ? 'selected' : '' ?>>Maya Sari (Admin Prodi)</option>
-                <option value="Aulia Rahma" <?= $pelaku === 'Aulia Rahma' ? 'selected' : '' ?>>Aulia Rahma (Admin Jurusan)</option>
+                <?php if (!empty($pelakuList)): ?>
+                    <?php foreach ($pelakuList as $p): ?>
+                        <option value="<?= e($p['name']) ?>" <?= $pelaku === $p['name'] ? 'selected' : '' ?>>
+                            <?= e($p['name']) ?> (<?= e($p['role_label'] ?? 'Staff') ?>)
+                        </option>
+                    <?php endforeach; ?>
+                <?php endif; ?>
             </select>
         </div>
 
-        <!-- Badge Prodi -->
+        <!-- Badge Unit / Prodi -->
         <div class="activity-prodi-badge">
             <img src="<?= asset('assets/icons/figma_doc_mini_gray.svg') ?>" style="width: 14px; height: 14px;" alt="">
-            <span>Prodi: Teknik Informatika</span>
+            <span>Unit: <?= e($unitName ?? 'Teknik Informatika') ?></span>
         </div>
     </form>
 
-    <!-- Table Card Container dengan Batas Rapi (Teks Memanjang & Wrap ke Bawah Jika Melebihi Batas) -->
+    <!-- Table Card Container dengan Batas Rapi -->
     <div class="staff-table-card">
         <div class="table-responsive">
             <table class="staff-table" style="min-width: <?= $tab === 'alur' ? '1220px' : '1100px' ?>;">
-            <table class="staff-table" style="min-width: <?= $tab === 'alur' ? '1320px' : '1240px' ?>;">
                 <thead>
                     <tr>
                         <?php if ($tab === 'aktivitas'): ?>
                             <th style="width: 240px;">DOKUMEN</th>
-                            <th style="width: 320px;">DOKUMEN</th>
                             <th style="width: 140px; text-align: center;">NO. PENGAJUAN</th>
                             <th style="width: 140px;">TANGGAL & WAKTU</th>
                             <th style="width: 150px;">PELAKU</th>
-                            <th style="width: 150px;">TANGGAL & WAKTU</th>
-                            <th style="width: 160px;">PELAKU</th>
                             <th style="width: 140px;">AKTIVITAS</th>
                             <th style="min-width: 280px; max-width: 380px;">CATATAN</th>
-                            <th style="min-width: 300px; max-width: 450px;">CATATAN</th>
                             <th style="width: 90px; text-align: center;">AKSI</th>
                         <?php elseif ($tab === 'alur'): ?>
                             <th style="width: 240px;">DOKUMEN</th>
-                            <th style="width: 320px;">DOKUMEN</th>
                             <th style="width: 140px; text-align: center;">NO. PENGAJUAN</th>
                             <th style="width: 140px;">TANGGAL & WAKTU</th>
                             <th style="width: 150px;">PELAKU</th>
-                            <th style="width: 150px;">TANGGAL & WAKTU</th>
-                            <th style="width: 160px;">PELAKU</th>
                             <th style="width: 320px;">PERUBAHAN ALUR</th>
                             <th style="min-width: 280px; max-width: 380px;">ALASAN</th>
-                            <th style="min-width: 300px; max-width: 450px;">ALASAN</th>
                             <th style="width: 90px; text-align: center;">AKSI</th>
                         <?php elseif ($tab === 'dosen'): ?>
                             <th style="width: 240px;">DOKUMEN</th>
-                            <th style="width: 320px;">DOKUMEN</th>
                             <th style="width: 140px; text-align: center;">NO. PENGAJUAN</th>
                             <th style="width: 140px;">TANGGAL & WAKTU</th>
                             <th style="width: 150px;">PELAKU</th>
                             <th style="width: 180px;">DOSEN TUJUAN</th>
-                            <th style="width: 150px;">TANGGAL & WAKTU</th>
-                            <th style="width: 160px;">PELAKU</th>
-                            <th style="width: 190px;">DOSEN TUJUAN</th>
                             <th style="width: 130px;">STATUS</th>
                             <th style="min-width: 280px; max-width: 380px;">CATATAN</th>
-                            <th style="min-width: 300px; max-width: 450px;">CATATAN</th>
                             <th style="width: 90px; text-align: center;">AKSI</th>
                         <?php elseif ($tab === 'pengaturan'): ?>
                             <th style="width: 220px;">KOMPONEN</th>
                             <th style="width: 140px;">TANGGAL & WAKTU</th>
                             <th style="width: 150px;">PELAKU</th>
-                            <th style="width: 260px;">KOMPONEN</th>
-                            <th style="width: 150px;">TANGGAL & WAKTU</th>
-                            <th style="width: 160px;">PELAKU</th>
                             <th style="min-width: 300px;">PERUBAHAN</th>
                             <th style="min-width: 280px; max-width: 380px;">ALASAN</th>
-                            <th style="min-width: 300px; max-width: 450px;">ALASAN</th>
                             <th style="width: 90px; text-align: center;">AKSI</th>
                         <?php endif; ?>
                     </tr>

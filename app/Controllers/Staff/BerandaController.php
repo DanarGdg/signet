@@ -30,7 +30,11 @@ class BerandaController extends Controller {
         $unitId = (int) ($ctx['unit_id'] ?? ($user['academic_unit_id'] ?? 2));
         $unitType = (string) ($ctx['unit_type'] ?? ($user['academic_unit_type'] ?? 'prodi'));
         $unitName = (string) ($ctx['unit_name'] ?? ($user['unit_name'] ?? 'Teknik Informatika'));
+        $staffName = (string) ($ctx['name'] ?? ($user['name'] ?? ''));
 
+        if ($staffName !== '') {
+            $user['name'] = $staffName;
+        }
         $user['unit_id'] = $unitId;
         $user['unit_name'] = $unitName;
         $user['academic_unit_type'] = $unitType;

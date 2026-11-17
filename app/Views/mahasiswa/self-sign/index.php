@@ -11,9 +11,9 @@ $indoMonths = [
     5 => 'Mei', 6 => 'Jun', 7 => 'Jul', 8 => 'Agu',
     9 => 'Sep', 10 => 'Okt', 11 => 'Nov', 12 => 'Des'
 ];
-$formatIndoDate = static function (?string $rawDate) use ($indoMonths): string {
+$formatIndoDate = static function (?string $rawDate, string $fallback = '-') use ($indoMonths): string {
     if (empty($rawDate)) {
-        return '27 Okt 2026';
+        return $fallback;
     }
     $ts = strtotime($rawDate);
     if ($ts === false) {
@@ -23,8 +23,13 @@ $formatIndoDate = static function (?string $rawDate) use ($indoMonths): string {
 };
 
 $sigImgSrc = asset('assets/icons/figma_sig_aulia.svg?v=2');
-if (!empty($user['signature_image']) && $user['signature_image'] !== 'storage/uploads/signatures/sample-preview.png') {
-    $sigImgSrc = asset($user['signature_image']);
+if (!empty($user['signature_image'])) {
+    $sigVal = (string) $user['signature_image'];
+    if (str_starts_with($sigVal, 'http://') || str_starts_with($sigVal, 'https://') || str_starts_with($sigVal, 'data:')) {
+        $sigImgSrc = $sigVal;
+    } elseif ($sigVal !== 'storage/uploads/signatures/sample-preview.png') {
+        $sigImgSrc = asset($sigVal);
+    }
 }
 ?>
 
@@ -129,8 +134,8 @@ if (!empty($user['signature_image']) && $user['signature_image'] !== 'storage/up
                     </a>
                 </div>
 
-                <!-- Unconfigured State: Empty State Container (1:1 Figma Node 7:1799) -->
-                <div id="unconfiguredRecentState" class="recent-empty-state" style="<?= $isConfigured ? 'display: none;' : 'display: flex;' ?> padding: 64px 32px; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 24px;">
+                <!-- Empty State Container (1:1 Figma Node 7:1799) -->
+                <div id="unconfiguredRecentState" class="recent-empty-state" style="<?= empty($recentSelfSigned) ? 'display: flex;' : 'display: none;' ?> padding: 64px 32px; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 24px;">
                     <img src="<?= asset('assets/icons/figma_empty_doc.svg?v=2') ?>" alt="" style="width: 75px; height: 96px; display: block;">
                     <div style="display: flex; flex-direction: column; gap: 8px; align-items: center;">
                         <h3 class="empty-state-title" style="font-size: 20px; font-weight: 600; color: #0B1F3A; margin: 0;">Belum ada dokumen yang ditandatangani.</h3>
@@ -139,7 +144,7 @@ if (!empty($user['signature_image']) && $user['signature_image'] !== 'storage/up
                 </div>
 
                 <!-- Configured State: Table + Pagination (1:1 Figma Node 7:1533 & 7:1601) -->
-                <div id="configuredRecentState" style="<?= $isConfigured ? 'display: flex; flex-direction: column; gap: 12px;' : 'display: none;' ?>">
+                <div id="configuredRecentState" style="<?= !empty($recentSelfSigned) ? 'display: flex; flex-direction: column; gap: 12px;' : 'display: none;' ?>">
                     <div class="table-responsive" style="border: 1px solid #DDE3EC; border-radius: 4px; overflow-x: auto; width: 100%; background: #FFFFFF;">
                         <table class="selfsign-table">
                             <thead>
@@ -299,8 +304,12 @@ if (!empty($user['signature_image']) && $user['signature_image'] !== 'storage/up
                         </div>
                     </div>
 
+                    <?php
+                        $sigUpdatedAt = $user['signature_updated_at'] ?? ($user['updated_at'] ?? null);
+                        $sigUpdatedLabel = !empty($sigUpdatedAt) ? 'Diperbarui ' . $formatIndoDate($sigUpdatedAt) : 'Telah dikonfigurasi';
+                    ?>
                     <p class="status-updated-text" id="signatureUpdatedText" style="font-size: 12px; font-weight: 500; color: #5B6B82; margin: 0;">
-                        Diperbarui 3 Sep 2026
+                        <?= e($sigUpdatedLabel) ?>
                     </p>
 
                     <div style="display: flex; flex-direction: column; gap: 8px; width: 100%;">

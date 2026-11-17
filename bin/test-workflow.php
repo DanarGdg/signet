@@ -53,6 +53,9 @@ $testSuites = [
     'Integrasi: State Machine Alur Dokumen (DocumentWorkflow)' => new \Tests\Unit\DocumentWorkflowTest(),
     'Unit: Otentikasi, Peran & Profil Pengguna (AuthenticationAndUser)' => new \Tests\Unit\AuthenticationAndUserTest(),
     'Unit: Model Jabatan & Suksesi Approval (PositionModel)' => new \Tests\Unit\PositionModelTest(),
+    'Unit: Dashboard Staff TU & Antrean Terlama (StaffDashboard)' => new \Tests\Unit\StaffDashboardTest(),
+    'Unit: Log Aktivitas & Riwayat Staff TU (StaffActivityLog)' => new \Tests\Unit\StaffActivityLogTest(),
+    'Unit: Tanda Tangan Mandiri Mahasiswa & De-mock (MahasiswaSelfSign)' => new \Tests\Unit\MahasiswaSelfSignTest(),
 ];
 
 foreach ($testSuites as $suiteTitle => $suiteInstance) {
