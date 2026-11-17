@@ -187,13 +187,13 @@ class MyDocumentController extends Controller {
         $pdfUrl = base_url('/my-documents/' . $document['id'] . '/download?inline=1' . ($activeVersion ? '&version=' . $activeVersion['version_number'] : ''));
 
         $rawStatus = (string) ($document['raw_status'] ?? $document['status']);
-        $breadcrumbs = ['Dokumen Saya' => base_url('/my-documents/in-progress')];
+        $breadcrumbs = ['Dokumen Saya' => '/my-documents/in-progress'];
         if ($rawStatus === 'revision_needed' || $document['status'] === 'rejected') {
-            $breadcrumbs['Perlu Revisi'] = base_url('/my-documents/revision');
+            $breadcrumbs['Perlu Revisi'] = '/my-documents/revision';
         } elseif ($rawStatus === 'signed' || $document['status'] === 'completed') {
-            $breadcrumbs['Selesai'] = base_url('/my-documents/completed');
+            $breadcrumbs['Selesai'] = '/my-documents/completed';
         } else {
-            $breadcrumbs['Dalam Proses'] = base_url('/my-documents/in-progress');
+            $breadcrumbs['Dalam Proses'] = '/my-documents/in-progress';
         }
         $breadcrumbs[$document['title']] = null;
 

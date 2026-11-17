@@ -219,7 +219,7 @@ class DocumentQueueController extends Controller {
         $this->render('staff.document-queue.detail', [
             'title'         => $pageTitle,
             'breadcrumbs'   => [
-                'Antrean Dokumen' => base_url('/staff/queue/' . $backTab),
+                'Antrean Dokumen' => '/staff/queue/' . $backTab,
                 $pageTitle        => null,
             ],
             'user'          => $user,
