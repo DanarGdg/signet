@@ -41,6 +41,7 @@ class SelfSignController extends Controller {
         if ($cred) {
             $dbUser['signature_image'] = $cred['signature_image'] ?? $dbUser['signature_image'] ?? null;
             $dbUser['pin_hash'] = $cred['pin_hash'] ?? $dbUser['pin_hash'] ?? null;
+            $dbUser['signature_updated_at'] = $cred['updated_at'] ?? null;
         }
 
         return $dbUser;
@@ -105,26 +106,26 @@ class SelfSignController extends Controller {
         }
 
         // Format label tanggal dan nomor pelacakan agar kompatibel dengan view
+        $indoMonths = [
+            1 => 'Jan', 2 => 'Feb', 3 => 'Mar', 4 => 'Apr',
+            5 => 'Mei', 6 => 'Jun', 7 => 'Jul', 8 => 'Agu',
+            9 => 'Sep', 10 => 'Okt', 11 => 'Nov', 12 => 'Des'
+        ];
         foreach ($allSelfSigned as &$item) {
             if (!isset($item['signed_at_label'])) {
-                $ts = !empty($item['created_at']) ? strtotime($item['created_at']) : time();
-                $item['signed_at_label'] = date('j M Y', $ts);
+                $rawDate = $item['updated_at'] ?? ($item['created_at'] ?? null);
+                if (!empty($rawDate)) {
+                    $ts = strtotime((string) $rawDate);
+                    $item['signed_at_label'] = date('j', $ts) . ' ' . ($indoMonths[(int) date('n', $ts)] ?? date('M', $ts)) . ' ' . date('Y', $ts);
+                } else {
+                    $item['signed_at_label'] = '-';
+                }
             }
             if (!isset($item['tracking_number'])) {
                 $item['tracking_number'] = $item['submission_code'] ?? '';
             }
         }
         unset($item);
-
-        // Default mockup documents if configured and empty, 1:1 matching Figma Node 7:1486
-        if ($isConfigured && empty($allSelfSigned)) {
-            $allSelfSigned = [
-                ['id' => 1, 'title' => 'Surat_Pernyataan_Kesanggupan.pdf', 'tracking_number' => 'TS/2026/0412', 'signed_at_label' => '27 Okt 2026'],
-                ['id' => 2, 'title' => 'Formulir_Bimbingan_PKL_Minggu_4.pdf', 'tracking_number' => 'TS/2026/0389', 'signed_at_label' => '24 Okt 2026'],
-                ['id' => 3, 'title' => 'Surat_Permohonan_Cuti_Akademik.pdf', 'tracking_number' => 'TS/2026/0654', 'signed_at_label' => '18 Okt 2026'],
-                ['id' => 4, 'title' => 'Surat_Pernyataan_Orisinalitas.pdf', 'tracking_number' => 'TS/2026/0644', 'signed_at_label' => '9 Okt 2026'],
-            ];
-        }
 
         $totalSelfSigned = count($allSelfSigned);
         $perPage = 4;
