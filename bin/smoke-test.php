@@ -120,13 +120,14 @@ function smokeLogin(string $baseUrl, string $identifier, string $password): ?str
     return null;
 }
 
-// Inisialisasi sesi login untuk ke-3 role
+// Inisialisasi sesi login untuk ke-4 role
 echo ">> Menyiapkan sesi otentikasi akun seed...\n";
 
 $seedCredentials = [
-    'mahasiswa' => ['identifier' => 'mahasiswa@politeknik.ac.id', 'password' => 'password123'],
-    'staff_tu'  => ['identifier' => 'stafftu@politeknik.ac.id',   'password' => 'password123'],
-    'dosen'     => ['identifier' => 'verifikator@politeknik.ac.id', 'password' => 'password123'],
+    'mahasiswa'    => ['identifier' => 'mahasiswa@politeknik.ac.id', 'password' => 'password123'],
+    'staff_tu'     => ['identifier' => 'stafftu@politeknik.ac.id',   'password' => 'password123'],
+    'dosen'        => ['identifier' => 'dosen@politeknik.ac.id',       'password' => 'password123'],
+    'master_admin' => ['identifier' => 'admin@politeknik.ac.id',     'password' => 'password123'],
 ];
 
 $sessions = [
@@ -180,7 +181,7 @@ $results = [];
 $totalPassed = 0;
 $totalFailed = 0;
 
-echo sprintf("%-4s | %-11s | %-6s | %-8s | %-45s | %s\n", 'No', 'Role', 'HTTP', 'Status', 'Rute', 'Keterangan');
+echo sprintf("%-4s | %-12s | %-6s | %-8s | %-45s | %s\n", 'No', 'Role', 'HTTP', 'Status', 'Rute', 'Keterangan');
 echo str_repeat('-', 95) . "\n";
 
 $i = 1;
@@ -196,7 +197,9 @@ foreach ($allRoutes as $routePattern => $routeInfo) {
         foreach ($mw as $m) {
             if (str_starts_with($m, 'role:')) {
                 $roleList = substr($m, 5);
-                if (str_contains($roleList, 'staff_tu')) {
+                if (str_contains($roleList, 'master_admin')) {
+                    $matchedRole = 'master_admin';
+                } elseif (str_contains($roleList, 'staff_tu')) {
                     $matchedRole = 'staff_tu';
                 } elseif (str_contains($roleList, 'mahasiswa')) {
                     $matchedRole = 'mahasiswa';
@@ -210,7 +213,9 @@ foreach ($allRoutes as $routePattern => $routeInfo) {
         if ($matchedRole) {
             $role = $matchedRole;
         } elseif (in_array('auth', $mw, true)) {
-            if (str_starts_with($routePattern, '/staff/')) {
+            if (str_starts_with($routePattern, '/admin/')) {
+                $role = 'master_admin';
+            } elseif (str_starts_with($routePattern, '/staff/')) {
                 $role = 'staff_tu';
             } elseif (str_starts_with($routePattern, '/dosen/')) {
                 $role = 'dosen';
@@ -221,7 +226,21 @@ foreach ($allRoutes as $routePattern => $routeInfo) {
     }
 
     // Resolusi placeholder parameter
-    $testPath = preg_replace('/\{[a-zA-Z0-9_]*id\}/i', '1', $routePattern);
+    $testPath = $routePattern;
+    if (str_contains($testPath, '/admin/jabatan/')) {
+        static $firstPosId = null;
+        if ($firstPosId === null) {
+            try {
+                $pDb = \Core\Database::getInstance()->getConnection();
+                $firstPosId = (int) ($pDb->query("SELECT id FROM positions LIMIT 1")->fetchColumn() ?: 1001);
+            } catch (\Throwable $e) {
+                $firstPosId = 1001;
+            }
+        }
+        $testPath = preg_replace('/\{[a-zA-Z0-9_]*id\}/i', (string) $firstPosId, $testPath);
+    } else {
+        $testPath = preg_replace('/\{[a-zA-Z0-9_]*id\}/i', '1', $testPath);
+    }
     $testPath = str_replace('{versionId}', '1', $testPath);
     $testPath = str_replace('{mode}', 'acc', $testPath);
 

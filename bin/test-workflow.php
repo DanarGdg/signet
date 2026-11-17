@@ -51,6 +51,8 @@ $allResults = [];
 $testSuites = [
     'Unit: Layanan Nomor Surat Resmi (LetterNumberService)' => new \Tests\Unit\LetterNumberServiceTest(),
     'Integrasi: State Machine Alur Dokumen (DocumentWorkflow)' => new \Tests\Unit\DocumentWorkflowTest(),
+    'Unit: Otentikasi, Peran & Profil Pengguna (AuthenticationAndUser)' => new \Tests\Unit\AuthenticationAndUserTest(),
+    'Unit: Model Jabatan & Suksesi Approval (PositionModel)' => new \Tests\Unit\PositionModelTest(),
 ];
 
 foreach ($testSuites as $suiteTitle => $suiteInstance) {

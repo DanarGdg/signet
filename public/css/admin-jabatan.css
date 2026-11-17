@@ -1,0 +1,43 @@
+/* =====================================================================
+   SIGNET MASTER ADMIN — JABATAN CSS
+   Sesuai Frame Figma #395:329
+   ===================================================================== */
+
+.admin-table td .admin-badge {
+    white-space: nowrap;
+}
+
+#modalUbahJabatan .admin-form-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+#modalUbahJabatan .admin-form-textarea {
+    resize: vertical;
+    min-height: 60px;
+}
+
+#jabatanImpactBox ul {
+    margin: 8px 0 0 0;
+    padding-left: 18px;
+}
+
+#jabatanImpactBox li {
+    margin-bottom: 4px;
+}
+
+#jabatanImpactBox .impact-count {
+    font-weight: 700;
+    color: #B45309;
+}
+
+#jabatanImpactBox.is-danger {
+    background: #FEF2F2;
+    border-color: #FCA5A5;
+    color: #991B1B;
+}
+
+@media (max-width: 700px) {
+    #modalUbahJabatan .admin-form-grid {
+        grid-template-columns: 1fr;
+    }
+}

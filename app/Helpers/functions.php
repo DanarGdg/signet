@@ -93,3 +93,30 @@ if (!function_exists('csrf_field')) {
         return '<input type="hidden" name="_csrf_token" value="' . e(csrf_token()) . '">';
     }
 }
+
+if (!function_exists('auth_admin_id')) {
+    function auth_admin_id(): ?int {
+        $id = Session::get('admin_id');
+        if ($id !== null) return (int) $id;
+        $user = auth_user();
+        return !empty($user['admin_id']) ? (int) $user['admin_id'] : null;
+    }
+}
+
+
+if (!function_exists('home_url_for_role')) {
+    /**
+     * Halaman beranda default per peran, dipakai login, middleware, dan breadcrumb.
+     * Mendukung 4 peran resmi: master_admin, staff_tu, dosen, mahasiswa.
+     */
+    function home_url_for_role(?string $role): string {
+        return match ($role) {
+            'master_admin' => '/admin/beranda',
+            'staff_tu'     => '/staff/dashboard',
+            'dosen', 'verifikator', 'penandatangan' => '/dosen/beranda',
+            'mahasiswa'    => '/dashboard',
+            default        => '/dashboard',
+        };
+    }
+}
+

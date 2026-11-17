@@ -29,12 +29,20 @@ CREATE TABLE academic_units (
     code VARCHAR(20) NOT NULL UNIQUE COMMENT 'Kode/singkatan unik (JTIK, TI, TRPL, dll)',
     type ENUM('jurusan', 'prodi') NOT NULL COMMENT 'Tingkatan hierarki',
     parent_id INT NULL COMMENT 'ID Jurusan induk jika type = prodi',
+    letter_format VARCHAR(150) NULL DEFAULT '{urut}/{code}/{jenis}/{bulan}/{tahun}' COMMENT 'Pola format nomor surat resmi unit',
+    degree_level VARCHAR(20) NULL DEFAULT 'D4' COMMENT 'Jenjang gelar (D3, D4, dll)',
+    admin_user_id INT NULL COMMENT 'Akun staff/admin penanggung jawab prodi',
+    is_active TINYINT(1) NOT NULL DEFAULT 1 COMMENT '1 = Aktif, 0 = Nonaktif',
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     CONSTRAINT fk_academic_units_parent FOREIGN KEY (parent_id) 
         REFERENCES academic_units(id) ON DELETE SET NULL ON UPDATE CASCADE,
+    CONSTRAINT fk_academic_units_admin FOREIGN KEY (admin_user_id)
+        REFERENCES users(id) ON DELETE SET NULL ON UPDATE CASCADE,
     INDEX idx_academic_units_type (type),
-    INDEX idx_academic_units_parent (parent_id)
+    INDEX idx_academic_units_parent (parent_id),
+    INDEX idx_academic_units_admin (admin_user_id),
+    INDEX idx_academic_units_is_active (is_active)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='Master data unit kelembagaan akademik';
 
 -- ----------------------------------------------------------------------------
@@ -45,7 +53,7 @@ CREATE TABLE users (
     id INT AUTO_INCREMENT PRIMARY KEY,
     email VARCHAR(100) NOT NULL UNIQUE COMMENT 'Alamat email institusi untuk login',
     password VARCHAR(255) NOT NULL COMMENT 'Hash Bcrypt kata sandi',
-    role ENUM('mahasiswa', 'dosen', 'staff_tu') NOT NULL COMMENT 'Peran otentikasi tunggal (ADR 0001)',
+    role ENUM('mahasiswa', 'dosen', 'staff_tu', 'master_admin') NOT NULL COMMENT 'Peran otentikasi tunggal (ADR 0001 & Master Admin)',
     is_active TINYINT(1) NOT NULL DEFAULT 1 COMMENT '1 = Aktif, 0 = Nonaktif',
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
@@ -136,7 +144,113 @@ CREATE TABLE staff (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='Data profil staf tata usaha pengelola administrasi';
 
 -- ----------------------------------------------------------------------------
--- 7. Master Jenis Dokumen
+-- 7. Profil Master Admin
+-- ----------------------------------------------------------------------------
+DROP TABLE IF EXISTS admins;
+CREATE TABLE admins (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    user_id INT NOT NULL UNIQUE COMMENT 'Relasi ke users.id',
+    nip VARCHAR(30) NOT NULL UNIQUE COMMENT 'Nomor Induk Pegawai Master Admin',
+    name VARCHAR(150) NOT NULL COMMENT 'Nama lengkap administrator',
+    phone VARCHAR(20) NULL COMMENT 'Nomor kontak administrator',
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    CONSTRAINT fk_admins_user FOREIGN KEY (user_id) 
+        REFERENCES users(id) ON DELETE CASCADE ON UPDATE CASCADE,
+    INDEX idx_admins_nip (nip),
+    INDEX idx_admins_name (name)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='Data profil administrator master sistem';
+
+-- ----------------------------------------------------------------------------
+-- 8. Afiliasi Dosen ke Unit Akademik (Multi-Unit Assignment)
+-- ----------------------------------------------------------------------------
+DROP TABLE IF EXISTS lecturer_affiliations;
+CREATE TABLE lecturer_affiliations (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    lecturer_id INT NOT NULL COMMENT 'Relasi ke lecturers.id',
+    academic_unit_id INT NOT NULL COMMENT 'Relasi ke academic_units.id',
+    is_primary TINYINT(1) NOT NULL DEFAULT 0 COMMENT '1 = Unit Homebase Utama, 0 = Afiliasi Sekunder',
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT fk_lecturer_affiliations_lecturer FOREIGN KEY (lecturer_id) 
+        REFERENCES lecturers(id) ON DELETE CASCADE ON UPDATE CASCADE,
+    CONSTRAINT fk_lecturer_affiliations_unit FOREIGN KEY (academic_unit_id) 
+        REFERENCES academic_units(id) ON DELETE CASCADE ON UPDATE CASCADE,
+    UNIQUE KEY uq_lecturer_unit (lecturer_id, academic_unit_id),
+    INDEX idx_lecturer_affiliations_primary (lecturer_id, is_primary)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='Pemetaan penugasan dosen ke unit akademik';
+
+-- ----------------------------------------------------------------------------
+-- 9. Jabatan Struktural Akademik
+-- ----------------------------------------------------------------------------
+DROP TABLE IF EXISTS positions;
+CREATE TABLE positions (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    name VARCHAR(100) NOT NULL COMMENT 'Nama jabatan (Kajur, Sekretaris Jurusan, Kaprodi, dll)',
+    academic_unit_id INT NOT NULL COMMENT 'Unit akademik tempat jabatan berada',
+    lecturer_id INT NULL COMMENT 'Dosen pemegang jabatan aktif (NULL jika kosong)',
+    status ENUM('definitif', 'plt', 'kosong') NOT NULL DEFAULT 'definitif' COMMENT 'Status penugasan jabatan',
+    start_date DATE NULL COMMENT 'Tanggal mulai menjabat',
+    end_date DATE NULL COMMENT 'Tanggal akhir masa jabatan / masa berlaku PLT',
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    CONSTRAINT fk_positions_unit FOREIGN KEY (academic_unit_id) 
+        REFERENCES academic_units(id) ON DELETE CASCADE ON UPDATE CASCADE,
+    CONSTRAINT fk_positions_lecturer FOREIGN KEY (lecturer_id) 
+        REFERENCES lecturers(id) ON DELETE SET NULL ON UPDATE CASCADE,
+    INDEX idx_positions_unit (academic_unit_id),
+    INDEX idx_positions_lecturer (lecturer_id),
+    INDEX idx_positions_status (status)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='Daftar jabatan struktural dan penugasan pejabat';
+
+-- ----------------------------------------------------------------------------
+-- 10. Riwayat Suksesi Jabatan & Rekaman Dampak Dokumen
+-- ----------------------------------------------------------------------------
+DROP TABLE IF EXISTS position_history;
+CREATE TABLE position_history (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    position_id INT NOT NULL COMMENT 'Relasi ke positions.id',
+    previous_lecturer_id INT NULL COMMENT 'Dosen pemegang jabatan sebelumnya',
+    new_lecturer_id INT NULL COMMENT 'Dosen pemegang jabatan baru',
+    status ENUM('definitif', 'plt', 'kosong') NOT NULL DEFAULT 'definitif',
+    start_date DATE NULL,
+    end_date DATE NULL,
+    affected_documents_count INT NOT NULL DEFAULT 0 COMMENT 'Jumlah dokumen tertunda yang dialihkan wewenangnya',
+    notes TEXT NULL COMMENT 'Catatan alasan pergantian jabatan',
+    changed_by INT NULL COMMENT 'Akun Master Admin pengubah (users.id)',
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT fk_position_history_position FOREIGN KEY (position_id) 
+        REFERENCES positions(id) ON DELETE CASCADE ON UPDATE CASCADE,
+    CONSTRAINT fk_position_history_prev_lecturer FOREIGN KEY (previous_lecturer_id) 
+        REFERENCES lecturers(id) ON DELETE SET NULL ON UPDATE CASCADE,
+    CONSTRAINT fk_position_history_new_lecturer FOREIGN KEY (new_lecturer_id) 
+        REFERENCES lecturers(id) ON DELETE SET NULL ON UPDATE CASCADE,
+    CONSTRAINT fk_position_history_changed_by FOREIGN KEY (changed_by) 
+        REFERENCES users(id) ON DELETE SET NULL ON UPDATE CASCADE,
+    INDEX idx_position_history_position (position_id),
+    INDEX idx_position_history_created (created_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='Buku besar riwayat pergantian jabatan struktural';
+
+-- ----------------------------------------------------------------------------
+-- 11. Riwayat Batch Impor Data Pengguna
+-- ----------------------------------------------------------------------------
+DROP TABLE IF EXISTS admin_import_batches;
+CREATE TABLE admin_import_batches (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    file_name VARCHAR(255) NOT NULL COMMENT 'Nama berkas impor CSV/XLSX',
+    total_rows INT NOT NULL DEFAULT 0 COMMENT 'Total baris data dalam berkas',
+    valid_rows INT NOT NULL DEFAULT 0 COMMENT 'Jumlah baris data berhasil divalidasi',
+    invalid_rows INT NOT NULL DEFAULT 0 COMMENT 'Jumlah baris data gagal/ditolak',
+    status ENUM('validated', 'rejected') NOT NULL DEFAULT 'validated' COMMENT 'Status validasi berkas',
+    notes TEXT NULL COMMENT 'Catatan hasil validasi / rincian baris ditolak',
+    created_by INT NULL COMMENT 'Akun Master Admin yang mengunggah (users.id)',
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT fk_admin_import_batches_creator FOREIGN KEY (created_by) 
+        REFERENCES users(id) ON DELETE SET NULL ON UPDATE CASCADE,
+    INDEX idx_admin_import_batches_created (created_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='Jejak audit impor batch data sivitas akademika';
+
+-- ----------------------------------------------------------------------------
+-- 12. Master Jenis Dokumen
 -- ----------------------------------------------------------------------------
 DROP TABLE IF EXISTS document_types;
 CREATE TABLE document_types (
@@ -463,7 +577,7 @@ CREATE TABLE notifications (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='Pemberitahuan in-app pengguna sistem (ADR 0008)';
 
 -- ----------------------------------------------------------------------------
--- 19. Log Audit Kepatuhan Sistem
+-- 24. Log Audit Kepatuhan Sistem
 -- ----------------------------------------------------------------------------
 DROP TABLE IF EXISTS audit_logs;
 CREATE TABLE audit_logs (
@@ -474,19 +588,25 @@ CREATE TABLE audit_logs (
     description TEXT NULL COMMENT 'Penjelasan kronologis peristiwa',
     ip_address VARCHAR(45) NULL COMMENT 'Alamat IP pengguna',
     user_agent VARCHAR(255) NULL COMMENT 'Informasi browser/klien pengguna',
+    academic_unit_id INT NULL COMMENT 'Unit akademik terkait aksi (ADR 0008 & Master Admin)',
+    object_label VARCHAR(255) NULL COMMENT 'Label objek yang dimanipulasi',
+    changes_json TEXT NULL COMMENT 'JSON perubahan data (before/after)',
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP COMMENT 'Waktu pencatatan log (append-only)',
     CONSTRAINT fk_audit_logs_user FOREIGN KEY (user_id) 
         REFERENCES users(id) ON DELETE SET NULL ON UPDATE CASCADE,
     CONSTRAINT fk_audit_logs_document FOREIGN KEY (document_id) 
         REFERENCES documents(id) ON DELETE SET NULL ON UPDATE CASCADE,
+    CONSTRAINT fk_audit_logs_unit FOREIGN KEY (academic_unit_id) 
+        REFERENCES academic_units(id) ON DELETE SET NULL ON UPDATE CASCADE,
     INDEX idx_audit_logs_user (user_id),
     INDEX idx_audit_logs_document (document_id),
     INDEX idx_audit_logs_action (action),
+    INDEX idx_audit_logs_unit (academic_unit_id),
     INDEX idx_audit_logs_created (created_at)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='Jejak audit kepatuhan digital append-only (ADR 0008)';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='Jejak audit kepatuhan digital append-only (ADR 0008 & Master Admin)';
 
 -- ----------------------------------------------------------------------------
--- 20. Proyeksi Kueri Transaksional: View Buku Besar Arsip (ADR 0008)
+-- 25. Proyeksi Kueri Transaksional: View Buku Besar Arsip (ADR 0008)
 -- ----------------------------------------------------------------------------
 CREATE OR REPLACE VIEW v_buku_besar_arsip AS
 SELECT 

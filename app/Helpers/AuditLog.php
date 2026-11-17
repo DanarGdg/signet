@@ -17,7 +17,8 @@ class AuditLog {
         string $action,
         ?string $description = null,
         ?int $documentId = null,
-        ?int $userId = null
+        ?int $userId = null,
+        ?int $academicUnitId = null
     ): void {
         try {
             $db = Database::getInstance()->getConnection();
@@ -30,8 +31,8 @@ class AuditLog {
             }
 
             $stmt = $db->prepare("
-                INSERT INTO audit_logs (user_id, document_id, action, description, ip_address, created_at)
-                VALUES (:user_id, :doc_id, :action, :desc, :ip, NOW())
+                INSERT INTO audit_logs (user_id, document_id, action, description, ip_address, academic_unit_id, created_at)
+                VALUES (:user_id, :doc_id, :action, :desc, :ip, :unit_id, NOW())
             ");
             $stmt->execute([
                 'user_id' => $effectiveUserId,
@@ -39,9 +40,90 @@ class AuditLog {
                 'action'  => $action,
                 'desc'    => $description,
                 'ip'      => substr($ipAddress, 0, 45),
+                'unit_id' => $academicUnitId,
             ]);
         } catch (\Throwable $e) {
             error_log("[SIGNET AuditLog Error] " . $e->getMessage());
+        }
+    }
+
+    /**
+     * Mengambil daftar log audit lengkap untuk Master Admin
+     */
+    public static function getLogs(?string $search = null, ?int $unitId = null, ?string $role = null, ?string $action = null, ?string $startDate = null, ?string $endDate = null): array {
+        try {
+            $db = Database::getInstance()->getConnection();
+            $sql = "
+                SELECT al.*,
+                       u.email, u.role,
+                       COALESCE(s.name, l.name, st.name, adm.name, 'Sistem') AS user_name,
+                       au.name AS unit_name,
+                       au.code AS unit_code
+                FROM audit_logs al
+                LEFT JOIN users u ON al.user_id = u.id
+                LEFT JOIN students s ON u.id = s.user_id
+                LEFT JOIN lecturers l ON u.id = l.user_id
+                LEFT JOIN staff st ON u.id = st.user_id
+                LEFT JOIN admins adm ON u.id = adm.user_id
+                LEFT JOIN academic_units au ON COALESCE(al.academic_unit_id, s.academic_unit_id, l.academic_unit_id, st.academic_unit_id) = au.id
+                WHERE 1=1
+            ";
+            $params = [];
+
+            if (!empty($search)) {
+                $sql .= " AND (al.action LIKE :s1 OR al.description LIKE :s2 OR s.name LIKE :s3 OR l.name LIKE :s4 OR st.name LIKE :s5 OR adm.name LIKE :s6 OR u.email LIKE :s7)";
+                for ($i = 1; $i <= 7; $i++) {
+                    $params["s$i"] = "%$search%";
+                }
+            }
+
+            if ($unitId !== null && $unitId > 0) {
+                $sql .= " AND (au.id = :unit_id OR au.parent_id = :unit_id)";
+                $params['unit_id'] = $unitId;
+            }
+
+            if (!empty($role) && $role !== 'semua') {
+                $sql .= " AND u.role = :role";
+                $params['role'] = $role;
+            }
+
+            if (!empty($action) && $action !== 'semua') {
+                $sql .= " AND al.action = :act";
+                $params['act'] = $action;
+            }
+
+            if (!empty($startDate)) {
+                $sql .= " AND DATE(al.created_at) >= :start_date";
+                $params['start_date'] = $startDate;
+            }
+
+            if (!empty($endDate)) {
+                $sql .= " AND DATE(al.created_at) <= :end_date";
+                $params['end_date'] = $endDate;
+            }
+
+            $sql .= " ORDER BY al.created_at DESC LIMIT 100";
+
+            $stmt = $db->prepare($sql);
+            $stmt->execute($params);
+            return $stmt->fetchAll() ?: [];
+        } catch (\Throwable $e) {
+            error_log("[SIGNET AuditLog Error] " . $e->getMessage());
+            return [];
+        }
+    }
+
+    /**
+     * Daftar aksi unik untuk filter halaman Log Audit.
+     */
+    public static function getActions(): array {
+        try {
+            $db = Database::getInstance()->getConnection();
+            $stmt = $db->query("SELECT DISTINCT action FROM audit_logs WHERE action <> '' ORDER BY action ASC");
+            return $stmt->fetchAll(\PDO::FETCH_COLUMN) ?: [];
+        } catch (\Throwable $e) {
+            error_log("[SIGNET AuditLog Error] " . $e->getMessage());
+            return [];
         }
     }
 }
