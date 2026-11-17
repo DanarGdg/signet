@@ -375,6 +375,50 @@ class DocumentWorkflow {
                 ]);
             }
 
+            // Catatan evaluasi kelayakan berkas awal (decision_note) pada tahapan staf (Tiket #06)
+            $evalNote = !empty($note)
+                ? $note
+                : 'Kriteria kelayakan berkas awal terpenuhi (3/3): Format & isi surat sesuai template institusi; Data pemohon & perihal surat valid; Penanda sistem terdeteksi lengkap.';
+
+            $stmtCheckTu = $db->prepare("
+                SELECT id FROM document_approval_steps
+                WHERE document_id = :doc_id AND role_type = 'staff_tu'
+                LIMIT 1
+            ");
+            $stmtCheckTu->execute(['doc_id' => $documentId]);
+            $tuStep = $stmtCheckTu->fetch(PDO::FETCH_ASSOC);
+
+            if ($tuStep) {
+                $stmtUpdTu = $db->prepare("
+                    UPDATE document_approval_steps
+                    SET status = 'approved', decision_note = :note, approver_user_id = :uid, action_at = NOW()
+                    WHERE id = :id
+                ");
+                $stmtUpdTu->execute([
+                    'note' => $evalNote,
+                    'uid'  => $staffUserId,
+                    'id'   => $tuStep['id'],
+                ]);
+            } else {
+                $stmtInsTu = $db->prepare("
+                    INSERT INTO document_approval_steps (
+                        document_id, step_order, approver_user_id, role_type, role_label, action_type, status, decision_note, action_at, created_at
+                    ) VALUES (
+                        :doc_id, 0, :uid, 'staff_tu', 'Staff TU (Pemeriksaan Awal)', 'verify', 'approved', :note, NOW(), NOW()
+                    )
+                    ON DUPLICATE KEY UPDATE 
+                        status = 'approved',
+                        decision_note = VALUES(decision_note),
+                        approver_user_id = VALUES(approver_user_id),
+                        action_at = NOW()
+                ");
+                $stmtInsTu->execute([
+                    'doc_id' => $documentId,
+                    'uid'    => $staffUserId,
+                    'note'   => $evalNote,
+                ]);
+            }
+
             // Audit Log
             $stmtAudit = $db->prepare("
                 INSERT INTO audit_logs (user_id, document_id, action, description, created_at)
@@ -383,7 +427,7 @@ class DocumentWorkflow {
             $stmtAudit->execute([
                 'uid'    => $staffUserId,
                 'doc_id' => $documentId,
-                'desc'   => $note ? "Staff TU meneruskan dokumen: {$note}" : 'Staff TU meneruskan dokumen ke Verifikator',
+                'desc'   => "Staff TU meneruskan dokumen: {$evalNote}",
             ]);
 
             if (!$isNested) {

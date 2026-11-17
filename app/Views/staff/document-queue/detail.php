@@ -208,12 +208,12 @@ $isInProgress  = in_array($status, ['in_verification', 'waiting_signature', 'sig
             <div class="detail-sidebar-card">
                 <div class="card-header-flex">
                     <h3 class="card-title">Checklist verifikasi</h3>
-                    <span class="checklist-badge-figma" id="checklistBadge">3/3 Terpenuhi</span>
+                    <span class="checklist-badge-figma" id="checklistBadge" style="background: #FEF3C7; color: #D97706;">0/3 Terpenuhi</span>
                 </div>
 
                 <div class="checklist-clean-list">
                     <label class="checklist-clean-item" for="chk1">
-                        <input type="checkbox" class="checklist-clean-checkbox" id="chk1" checked onchange="updateChecklistCount()">
+                        <input type="checkbox" class="checklist-clean-checkbox" id="chk1" onchange="updateChecklistCount()">
                         <div class="checklist-clean-box">
                             <svg width="12" height="10" viewBox="0 0 12 10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                                 <polyline points="1.5 5 4.5 8 10.5 2"></polyline>
@@ -226,7 +226,7 @@ $isInProgress  = in_array($status, ['in_verification', 'waiting_signature', 'sig
                     </label>
 
                     <label class="checklist-clean-item" for="chk2">
-                        <input type="checkbox" class="checklist-clean-checkbox" id="chk2" checked onchange="updateChecklistCount()">
+                        <input type="checkbox" class="checklist-clean-checkbox" id="chk2" onchange="updateChecklistCount()">
                         <div class="checklist-clean-box">
                             <svg width="12" height="10" viewBox="0 0 12 10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                                 <polyline points="1.5 5 4.5 8 10.5 2"></polyline>
@@ -239,7 +239,7 @@ $isInProgress  = in_array($status, ['in_verification', 'waiting_signature', 'sig
                     </label>
 
                     <label class="checklist-clean-item" for="chk3">
-                        <input type="checkbox" class="checklist-clean-checkbox" id="chk3" checked onchange="updateChecklistCount()">
+                        <input type="checkbox" class="checklist-clean-checkbox" id="chk3" onchange="updateChecklistCount()">
                         <div class="checklist-clean-box">
                             <svg width="12" height="10" viewBox="0 0 12 10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                                 <polyline points="1.5 5 4.5 8 10.5 2"></polyline>
@@ -504,13 +504,13 @@ $isInProgress  = in_array($status, ['in_verification', 'waiting_signature', 'sig
                 </svg>
                 <span>Tolak Dokumen</span>
             </button>
-            <button type="button" class="btn-decision-forward-figma" onclick="startForwardFlow()">
+            <button type="button" class="btn-decision-forward-figma" id="btnDecisionForward" onclick="startForwardFlow()" disabled title="Lengkapi seluruh kriteria kelayakan berkas awal sebelum meneruskan">
                 <span>Teruskan ke Kaprodi</span>
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
                     <polyline points="9 18 15 12 9 6"></polyline>
                 </svg>
             </button>
-    </div>
+        </div>
 <?php endif; ?>
 
 <!-- Include Modals Sesuai Alur Figma -->
@@ -572,6 +572,35 @@ $isInProgress  = in_array($status, ['in_verification', 'waiting_signature', 'sig
                 badge.style.background = '#FEF3C7';
                 badge.style.color = '#D97706';
             }
+        }
+
+        // Gateway kontrol tombol Teruskan (Figma #230:1207 & Tiket #06)
+        const forwardBtn = document.getElementById('btnDecisionForward');
+        if (forwardBtn) {
+            if (count === 3) {
+                forwardBtn.disabled = false;
+                forwardBtn.removeAttribute('disabled');
+                forwardBtn.style.opacity = '1';
+                forwardBtn.style.cursor = 'pointer';
+                forwardBtn.style.pointerEvents = 'auto';
+                forwardBtn.title = 'Teruskan dokumen ke verifikator berikutnya';
+            } else {
+                forwardBtn.disabled = true;
+                forwardBtn.setAttribute('disabled', 'disabled');
+                forwardBtn.style.opacity = '0.45';
+                forwardBtn.style.cursor = 'not-allowed';
+                forwardBtn.style.pointerEvents = 'none';
+                forwardBtn.title = 'Lengkapi seluruh kriteria kelayakan berkas awal sebelum meneruskan';
+            }
+        }
+
+        // Sinkronisasi catatan evaluasi kelayakan ke hidden input modal teruskan
+        const forwardNoteInput = document.getElementById('forwardNoteInput');
+        const forwardDecisionNoteInput = document.getElementById('forwardDecisionNoteInput');
+        if (count === 3) {
+            const evalText = 'Kriteria kelayakan berkas awal terpenuhi (3/3): Format & isi surat sesuai template institusi; Data pemohon & perihal surat valid; Penanda sistem terdeteksi lengkap.';
+            if (forwardNoteInput) forwardNoteInput.value = evalText;
+            if (forwardDecisionNoteInput) forwardDecisionNoteInput.value = evalText;
         }
     }
 
@@ -1064,10 +1093,11 @@ $isInProgress  = in_array($status, ['in_verification', 'waiting_signature', 'sig
         }
     }
 
-    // Instansiasi FlowBuilder saat halaman dimuat
+    // Instansiasi FlowBuilder dan inisialisasi Checklist Gateway saat halaman dimuat
     document.addEventListener('DOMContentLoaded', () => {
         window.signetFlowBuilder = new FlowBuilder();
         window.signetFlowBuilder.init();
+        updateChecklistCount();
     });
 
     // Helper untuk update live preview di Modal Teruskan (Frame 521)
@@ -1157,6 +1187,10 @@ $isInProgress  = in_array($status, ['in_verification', 'waiting_signature', 'sig
     // Alur Tombol Teruskan (Multi-Step Flow):
     // 1. Klik 'Teruskan ke Kaprodi' -> Muncul modal 'Ubah alur dokumen'
     function startForwardFlow(docId, code, title) {
+        const btn = document.getElementById('btnDecisionForward');
+        if (btn && (btn.disabled || btn.hasAttribute('disabled'))) {
+            return;
+        }
         openChangeRouteModal(docId, code, title);
     }
 
@@ -1257,6 +1291,30 @@ $isInProgress  = in_array($status, ['in_verification', 'waiting_signature', 'sig
         }
         const form = document.getElementById('formRejectDoc');
         if (form) form.action = `<?= base_url('/staff/documents/') ?>` + dId + '/reject';
+
+        // Otomasi draf penolakan berdasarkan butir kriteria kelayakan yang belum terpenuhi (Tiket #06)
+        const failedCriteria = [];
+        if (!document.getElementById('chk1')?.checked) {
+            failedCriteria.push('Format & isi surat tidak sesuai template institusi.');
+        }
+        if (!document.getElementById('chk2')?.checked) {
+            failedCriteria.push('Data pemohon & perihal surat tidak valid.');
+        }
+        if (!document.getElementById('chk3')?.checked) {
+            failedCriteria.push('Penanda sistem tidak terdeteksi lengkap.');
+        }
+
+        const reasonTextarea = document.getElementById('rejection_reason');
+        if (reasonTextarea) {
+            if (failedCriteria.length > 0) {
+                reasonTextarea.value = "Kriteria kelayakan berkas awal belum terpenuhi:\n" +
+                    failedCriteria.map(item => "- " + item).join("\n") +
+                    "\n\nHarap lengkapi dan perbaiki berkas pengajuan Anda.";
+            } else if (!reasonTextarea.value) {
+                reasonTextarea.value = '';
+            }
+        }
+
         openModal('modal-reject-doc');
     }
 
