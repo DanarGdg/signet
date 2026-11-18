@@ -480,6 +480,13 @@ class User extends Model {
         if ($role === 'staff_tu' && !array_key_exists('service_category', $data)) {
             $data['service_category'] = 'Admin Prodi';
         }
+        if ($role === 'mahasiswa') {
+            $data['semester'] = $data['semester'] ?? 1;
+            $data['class_name'] = $data['class_name'] ?? $this->defaultStudentClassName(
+                (int) ($data['academic_unit_id'] ?? 0),
+                (int) $data['semester']
+            );
+        }
         $this->validateProfileInput($data, $role, true);
 
         return $this->inTransaction(function () use ($data, $role): int {
@@ -708,9 +715,9 @@ class User extends Model {
                 return false;
             }
 
-            $this->validateProfileInput($data, $role, false);
             $table = $this->profileTableForRole($role);
             $profileColumns = match ($role) {
+                'mahasiswa' => 'id, academic_unit_id, semester, class_name',
                 'dosen' => 'id, academic_unit_id, position',
                 'staff_tu' => 'id, academic_unit_id, service_category',
                 default => 'id',
@@ -722,6 +729,18 @@ class User extends Model {
                 return false;
             }
             $profileId = (int) $profile['id'];
+            $validationData = $data;
+            if ($role === 'mahasiswa'
+                && (array_key_exists('academic_unit_id', $data)
+                    || array_key_exists('semester', $data)
+                    || array_key_exists('class_name', $data))) {
+                $validationData = array_merge([
+                    'academic_unit_id' => $profile['academic_unit_id'],
+                    'semester' => $profile['semester'],
+                    'class_name' => $profile['class_name'],
+                ], $data);
+            }
+            $this->validateProfileInput($validationData, $role, false);
 
             $this->assertUniqueProfileValues($data, $role, $userId);
             $syncLecturerAffiliations = false;
@@ -834,7 +853,7 @@ class User extends Model {
     }
 
     private function normalizeProfileInput(array $data): array {
-        foreach (['email', 'name', 'nim_nip', 'nidn', 'position', 'service_category', 'class_name'] as $field) {
+        foreach (['email', 'name', 'nim_nip', 'nidn', 'position', 'service_category', 'class_name', 'collaboration_path'] as $field) {
             if (array_key_exists($field, $data) && is_string($data[$field])) {
                 $data[$field] = trim($data[$field]);
             }
@@ -884,11 +903,36 @@ class User extends Model {
                 $errors['academic_unit_id'] = 'Unit akademik wajib dipilih.';
             }
         }
-        if ($role === 'mahasiswa' && isset($data['semester'])) {
+        if ($role === 'mahasiswa' && ($creating || array_key_exists('semester', $data))) {
             $semester = filter_var($data['semester'], FILTER_VALIDATE_INT);
-            if ($semester === false || $semester < 1) {
-                $errors['semester'] = 'Semester harus berupa angka positif.';
+            if ($semester === false || $semester < 1 || $semester > 8) {
+                $errors['semester'] = 'Semester harus berupa angka dari 1 sampai 8.';
             }
+        }
+        if ($role === 'mahasiswa' && ($creating || array_key_exists('class_name', $data))) {
+            $className = (string) ($data['class_name'] ?? '');
+            $unitId = (int) ($data['academic_unit_id'] ?? 0);
+            $unitCode = $this->getStudentUnitCode($unitId);
+            if ($unitCode === null) {
+                $errors['academic_unit_id'] = 'Program studi tidak ditemukan.';
+            }
+            $pattern = $unitCode !== null
+                ? '/^' . preg_quote($unitCode, '/') . '(?: (CCIT|MSU|JGU))? ([1-8])([ABC])$/'
+                : null;
+            if ($pattern === null || strlen($className) > 50 || !preg_match($pattern, $className, $matches)) {
+                $errors['class_name'] = 'Format kelas harus berupa kode prodi, jalur kerja sama opsional, semester, dan kelas A/B/C.';
+            } elseif (isset($data['semester']) && (int) $matches[2] !== (int) $data['semester']) {
+                $errors['class_name'] = 'Semester pada format kelas harus sesuai dengan semester yang dipilih.';
+            } elseif (array_key_exists('collaboration_path', $data)
+                && (!is_string($data['collaboration_path'])
+                    || $data['collaboration_path'] !== (string) ($matches[1] ?? ''))) {
+                $errors['class_name'] = 'Jalur kerja sama pada format kelas tidak sesuai dengan pilihan.';
+            }
+        }
+        if ($role === 'mahasiswa' && array_key_exists('collaboration_path', $data)
+            && (!is_string($data['collaboration_path'])
+                || !in_array($data['collaboration_path'], ['', 'CCIT', 'MSU', 'JGU'], true))) {
+            $errors['collaboration_path'] = 'Pilih jalur kerja sama yang tersedia.';
         }
         if ($role === 'mahasiswa' && isset($data['entry_year']) && $data['entry_year'] !== null) {
             if (filter_var($data['entry_year'], FILTER_VALIDATE_INT) === false) {
@@ -913,6 +957,27 @@ class User extends Model {
         if ($errors !== []) {
             throw new UserProfileValidationException($errors);
         }
+    }
+
+    private function defaultStudentClassName(int $unitId, int $semester): string {
+        $unitCode = $this->getStudentUnitCode($unitId);
+        return $unitCode !== null ? $unitCode . ' ' . $semester . 'A' : $semester . 'A';
+    }
+
+    private function getStudentUnitCode(int $unitId): ?string {
+        if ($unitId <= 0) {
+            return null;
+        }
+
+        $stmt = $this->db->prepare("
+            SELECT code
+            FROM academic_units
+            WHERE id = :id AND type = 'prodi'
+            LIMIT 1
+        ");
+        $stmt->execute(['id' => $unitId]);
+        $code = $stmt->fetchColumn();
+        return is_string($code) ? $code : null;
     }
 
     private function assertUniqueProfileValues(array $data, string $role, ?int $exceptUserId = null): void {

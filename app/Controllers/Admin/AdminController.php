@@ -191,7 +191,7 @@ class AdminController extends Controller {
             $status = 'semua';
         }
         $semester = filter_var($request->input('semester', ''), FILTER_VALIDATE_INT);
-        $semester = $semester !== false && $semester >= 1 && $semester <= 14 ? $semester : null;
+        $semester = $semester !== false && $semester >= 1 && $semester <= 8 ? $semester : null;
         $search = trim((string) $request->input('search', ''));
         $className = substr(trim((string) $request->input('class_name', '')), 0, 20);
 
