@@ -86,7 +86,7 @@ CREATE TABLE students (
     name VARCHAR(150) NOT NULL COMMENT 'Nama lengkap mahasiswa',
     academic_unit_id INT NOT NULL COMMENT 'Program studi mahasiswa',
     semester INT NOT NULL DEFAULT 1 COMMENT 'Semester aktif (1-8)',
-    class_name VARCHAR(20) NOT NULL DEFAULT '1A' COMMENT 'Kelas rombongan belajar',
+    class_name VARCHAR(50) NOT NULL DEFAULT '1A' COMMENT 'Kelas: kode Prodi, jalur kerja sama, semester, dan kelompok',
     entry_year INT NULL COMMENT 'Tahun angkatan masuk',
     phone VARCHAR(20) NULL COMMENT 'Nomor kontak/WhatsApp',
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,

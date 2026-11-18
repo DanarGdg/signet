@@ -294,7 +294,8 @@ class AuthenticationAndUserTest {
             'nim_nip' => 'NIM-' . bin2hex(random_bytes(4)),
             'academic_unit_id' => 5011,
             'semester' => 5,
-            'class_name' => '3B',
+            'class_name' => 'TK01 CCIT 5B',
+            'collaboration_path' => 'CCIT',
             'entry_year' => 2024,
             'phone' => '08123456789',
             'password' => 'secret123'
@@ -307,7 +308,33 @@ class AuthenticationAndUserTest {
         $this->assertEquals('CRUD Mahasiswa', $mhsProfile['name']);
         $this->assertEquals(2024, (int)($mhsProfile['entry_year'] ?? 0), "Entry year harus tersimpan");
         $this->assertEquals(5, (int)($mhsProfile['semester'] ?? 0));
+        $this->assertEquals('TK01 CCIT 5B', $mhsProfile['class_name']);
         $this->assertEquals($mhsData['nim_nip'], $mhsProfile['nim_nip']);
+
+        $this->assertCreateRejected(array_merge($mhsData, [
+            'email' => 'invalid_semester_' . bin2hex(random_bytes(4)) . '@test.com',
+            'nim_nip' => 'NIM-' . bin2hex(random_bytes(4)),
+            'semester' => 9,
+            'class_name' => 'TK01 CCIT 9A',
+        ]), 'semester');
+        $this->assertCreateRejected(array_merge($mhsData, [
+            'email' => 'mismatched_class_' . bin2hex(random_bytes(4)) . '@test.com',
+            'nim_nip' => 'NIM-' . bin2hex(random_bytes(4)),
+            'semester' => 2,
+            'class_name' => 'TK01 CCIT 3C',
+        ]), 'class_name');
+        $this->assertCreateRejected(array_merge($mhsData, [
+            'email' => 'invalid_class_letter_' . bin2hex(random_bytes(4)) . '@test.com',
+            'nim_nip' => 'NIM-' . bin2hex(random_bytes(4)),
+            'semester' => 5,
+            'class_name' => 'TK01 CCIT 5D',
+        ]), 'class_name');
+        $this->assertCreateRejected(array_merge($mhsData, [
+            'email' => 'invalid_collaboration_' . bin2hex(random_bytes(4)) . '@test.com',
+            'nim_nip' => 'NIM-' . bin2hex(random_bytes(4)),
+            'collaboration_path' => 'INVALID',
+            'class_name' => 'TK01 INVALID 5A',
+        ]), 'collaboration_path');
 
         // 2. Create Dosen dengan NIDN
         $dsnEmail = 'crud_dsn_' . bin2hex(random_bytes(4)) . '@test.com';
@@ -584,7 +611,8 @@ class AuthenticationAndUserTest {
             'nim_nip' => $updatedNim,
             'academic_unit_id' => 5011,
             'semester' => 6,
-            'class_name' => '6A',
+            'class_name' => 'TK01 CCIT 6A',
+            'collaboration_path' => 'CCIT',
             'entry_year' => 2025,
             'phone' => '08111111111',
         ]));
@@ -592,8 +620,19 @@ class AuthenticationAndUserTest {
         $this->assertEquals('CRUD Mahasiswa Updated', $updatedProfile['name']);
         $this->assertEquals(2025, (int)$updatedProfile['entry_year']);
         $this->assertEquals(6, (int)$updatedProfile['semester']);
-        $this->assertEquals('6A', $updatedProfile['class_name']);
+        $this->assertEquals('TK01 CCIT 6A', $updatedProfile['class_name']);
         $this->assertEquals($updatedEmail, $updatedProfile['email']);
+
+        try {
+            $this->userModel->updateUserWithProfile($mhsUserId, [
+                'semester' => 2,
+                'class_name' => 'TK01 CCIT 3B',
+                'collaboration_path' => 'CCIT',
+            ]);
+            throw new RuntimeException('Kelas yang tidak sesuai dengan semester harus ditolak saat update');
+        } catch (\App\Models\UserProfileValidationException $e) {
+            $this->assertTrue(isset($e->errors()['class_name']), 'Kelas tidak sesuai harus dilaporkan sebagai error saat update.');
+        }
 
         $resetResult = $this->userModel->resetPassword($mhsUserId, 'newpassword');
         $this->assertTrue($resetResult, "Reset password harus berhasil");

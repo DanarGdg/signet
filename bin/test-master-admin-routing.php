@@ -65,6 +65,7 @@ if (stripos($dbName, 'test') === false) {
 $files = [
     'schema' => BASE_PATH . '/database/schema.sql',
     'baseline seeds' => BASE_PATH . '/database/seeds.sql',
+    'student class migration' => BASE_PATH . '/database/migration_student_class_format.sql',
     'migration' => BASE_PATH . '/database/master_admin.sql',
     'fixtures' => BASE_PATH . '/database/seeds_master_admin.sql',
 ];
@@ -149,6 +150,7 @@ try {
     echo "[1/4] Importing baseline schema and seeds\n";
     runSqlFile($pdo, $files['schema'], 'schema.sql');
     runSqlFile($pdo, $files['baseline seeds'], 'seeds.sql');
+    runSqlFile($pdo, $files['student class migration'], 'student class migration round 1');
 
     echo "[2/4] Applying master_admin.sql + seeds_master_admin.sql (round 1)\n";
     runSqlFile($pdo, $files['migration'], 'master_admin.sql round 1');
@@ -157,6 +159,7 @@ try {
     echo "[3/4] Re-applying master_admin.sql + seeds_master_admin.sql (round 2)\n";
     runSqlFile($pdo, $files['migration'], 'master_admin.sql round 2');
     runSqlFile($pdo, $files['fixtures'], 'seeds_master_admin.sql round 2');
+    runSqlFile($pdo, $files['student class migration'], 'student class migration round 2');
 
     echo "[4/4] Asserting schema, fixtures, and idempotence\n";
 
@@ -191,6 +194,15 @@ try {
             'got ' . (string) $column['COLUMN_DEFAULT']
         );
     }
+
+    $classColumn = $pdo->query("
+        SELECT CHARACTER_MAXIMUM_LENGTH
+        FROM information_schema.COLUMNS
+        WHERE TABLE_SCHEMA = DATABASE()
+          AND TABLE_NAME = 'students'
+          AND COLUMN_NAME = 'class_name'
+    ")->fetchColumn();
+    check((int) $classColumn >= 50, 'student class_name can store the formatted Prodi and collaboration path');
 
     check(
         (int) scalar($pdo, "SELECT COUNT(*) FROM document_types WHERE review_scope IS NULL OR review_scope NOT IN ('prodi','jurusan','dosen')") === 0,

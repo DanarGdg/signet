@@ -15,6 +15,55 @@
         }
     }
 
+    function collaborationPathFromClass(className) {
+        var match = String(className || '').match(/(?:^|\s)(CCIT|MSU|JGU)\s+[1-8][ABC]$/);
+        return match ? match[1] : '';
+    }
+
+    function updateStudentClasses(semesterSelect, classSelect, selectedClass, prodiSelect, collaborationSelect) {
+        if (!semesterSelect || !classSelect) {
+            return;
+        }
+
+        var semester = semesterSelect.value;
+        var currentClass = selectedClass || classSelect.value;
+        var classMatch = String(currentClass || '').match(/([1-8])([A-Z])$/);
+        var classLetter = classMatch ? classMatch[2] : 'A';
+        var selectedProdi = prodiSelect && prodiSelect.selectedIndex >= 0
+            ? prodiSelect.options[prodiSelect.selectedIndex]
+            : null;
+        var prodiCode = selectedProdi ? selectedProdi.getAttribute('data-prodi-code') || '' : '';
+        var collaborationPath = collaborationSelect ? collaborationSelect.value : '';
+        classSelect.setAttribute('data-prodi-code', prodiCode);
+        classSelect.innerHTML = '';
+        classSelect.disabled = prodiCode === '';
+
+        var placeholder = document.createElement('option');
+        placeholder.value = '';
+        placeholder.textContent = 'Pilih kelas';
+        classSelect.appendChild(placeholder);
+
+        if (!prodiCode || !/^[1-8]$/.test(semester)) {
+            classSelect.value = '';
+            return;
+        }
+
+        ['A', 'B', 'C'].forEach(function (letter) {
+            var value = prodiCode
+                + (collaborationPath ? ' ' + collaborationPath : '')
+                + ' ' + semester + letter;
+            var option = document.createElement('option');
+            option.value = value;
+            option.textContent = value;
+            classSelect.appendChild(option);
+        });
+
+        var preferredClass = prodiCode
+            + (collaborationPath ? ' ' + collaborationPath : '')
+            + ' ' + semester + classLetter;
+        classSelect.value = preferredClass;
+    }
+
     function filterStudentProdis(jurusanSelect, prodiSelect, selectedId) {
         if (!jurusanSelect || !prodiSelect) {
             return;
@@ -49,7 +98,6 @@
         setValue('editUserPosition', user.position);
         setValue('editUserCategory', user.service_category);
         setValue('editUserSemester', user.semester);
-        setValue('editUserClass', user.class_name);
         setValue('editUserEntryYear', user.entry_year);
         setValue('editUserId', user.id);
 
@@ -76,6 +124,17 @@
                 jurusanSelect.value = option.getAttribute('data-jurusan-id') || '';
                 filterStudentProdis(jurusanSelect, prodiSelect, user.academic_unit_id);
             }
+            var collaborationSelect = document.getElementById('editStudentCollaboration');
+            if (collaborationSelect) {
+                collaborationSelect.value = collaborationPathFromClass(user.class_name);
+            }
+            updateStudentClasses(
+                document.getElementById('editUserSemester'),
+                document.getElementById('editUserClass'),
+                user.class_name,
+                prodiSelect,
+                collaborationSelect
+            );
         } else if (page && page.dataset.userType === 'dosen') {
             var affiliationSelect = document.getElementById('editDosenAffiliations');
             var affiliationIds = String(user.lecturer_affiliation_ids || '')
@@ -379,15 +438,56 @@
         var addProdi = document.getElementById('studentAddProdi');
         var editJurusan = document.getElementById('studentEditJurusan');
         var editProdi = document.getElementById('studentEditProdi');
+        var addSemester = document.getElementById('studentAddSemester');
+        var addClass = document.getElementById('studentAddClass');
+        var addCollaboration = document.getElementById('studentAddCollaboration');
+        var editSemester = document.getElementById('editUserSemester');
+        var editClass = document.getElementById('editUserClass');
+        var editCollaboration = document.getElementById('editStudentCollaboration');
 
         setupStaffAssignmentFilter();
         setupLecturerPositionOptions();
         setupLecturerAffiliations();
 
+        if (addSemester && addClass) {
+            updateStudentClasses(addSemester, addClass, addClass.getAttribute('data-initial-class'), addProdi, addCollaboration);
+            addSemester.addEventListener('change', function () {
+                updateStudentClasses(addSemester, addClass, '', addProdi, addCollaboration);
+            });
+            if (addCollaboration) {
+                addCollaboration.addEventListener('change', function () {
+                    updateStudentClasses(addSemester, addClass, '', addProdi, addCollaboration);
+                });
+            }
+            if (addProdi) {
+                addProdi.addEventListener('change', function () {
+                    updateStudentClasses(addSemester, addClass, '', addProdi, addCollaboration);
+                });
+            }
+        }
+
+        if (editSemester && editClass) {
+            updateStudentClasses(editSemester, editClass, editClass.getAttribute('data-initial-class'), editProdi, editCollaboration);
+            editSemester.addEventListener('change', function () {
+                updateStudentClasses(editSemester, editClass, '', editProdi, editCollaboration);
+            });
+            if (editCollaboration) {
+                editCollaboration.addEventListener('change', function () {
+                    updateStudentClasses(editSemester, editClass, '', editProdi, editCollaboration);
+                });
+            }
+            if (editProdi) {
+                editProdi.addEventListener('change', function () {
+                    updateStudentClasses(editSemester, editClass, '', editProdi, editCollaboration);
+                });
+            }
+        }
+
         if (addJurusan && addProdi) {
             filterStudentProdis(addJurusan, addProdi, addProdi.value);
             addJurusan.addEventListener('change', function () {
                 filterStudentProdis(addJurusan, addProdi, '');
+                updateStudentClasses(addSemester, addClass, '', addProdi, addCollaboration);
             });
         }
 
@@ -399,6 +499,7 @@
             }
             editJurusan.addEventListener('change', function () {
                 filterStudentProdis(editJurusan, editProdi, '');
+                updateStudentClasses(editSemester, editClass, '', editProdi, editCollaboration);
             });
         }
 
