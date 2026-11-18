@@ -489,14 +489,39 @@ class AdminController extends Controller {
             return;
         }
 
-        if (!$this->unitModel->deactivateJurusan($id)) {
-            Flash::set('danger', 'Jurusan tidak dapat dihapus.');
+        try {
+            $deleted = $this->unitModel->deleteJurusanPermanently($id);
+        } catch (\Throwable $e) {
+            error_log('[AdminController::deleteJurusan] ' . $e->getMessage());
+            Flash::set('danger', 'Jurusan gagal dihapus. Tidak ada perubahan data yang disimpan.');
             $this->redirect('/admin/jurusan-prodi');
             return;
         }
 
-        AuditLog::log('master_admin.jurusan_delete', 'Menonaktifkan jurusan dan seluruh prodi: ' . $jurusan['name']);
-        Flash::set('success', 'Jurusan ' . $jurusan['name'] . ' dan seluruh prodi berhasil dinonaktifkan. Riwayat data tetap tersimpan.');
+        if ($deleted === null) {
+            Flash::set('danger', 'Jurusan tidak ditemukan atau sudah dihapus.');
+            $this->redirect('/admin/jurusan-prodi');
+            return;
+        }
+
+        AuditLog::log(
+            'master_admin.jurusan_delete',
+            sprintf(
+                'Menghapus permanen jurusan %s beserta %d prodi, %d akun, %d dokumen, dan %d template.',
+                $jurusan['name'],
+                max(0, $deleted['units'] - 1),
+                $deleted['users'],
+                $deleted['documents'],
+                $deleted['templates']
+            )
+        );
+        $message = 'Jurusan ' . $jurusan['name'] . ' dan seluruh data terkait berhasil dihapus permanen.';
+        if ($deleted['files_failed'] > 0) {
+            $message .= ' ' . $deleted['files_failed'] . ' berkas gagal dihapus dari penyimpanan.';
+            Flash::set('warning', $message);
+        } else {
+            Flash::set('success', $message);
+        }
         $this->redirect('/admin/jurusan-prodi');
     }
 
@@ -563,9 +588,38 @@ class AdminController extends Controller {
         }
 
         $parentId = (int) ($prodi['parent_id'] ?? 0);
-        $this->unitModel->update($id, ['is_active' => 0]);
-        AuditLog::log('master_admin.prodi_delete', 'Menonaktifkan prodi: ' . ($prodi['name'] ?? "ID $id"));
-        Flash::set('success', 'Program studi ' . $prodi['name'] . ' berhasil dinonaktifkan. Riwayat data tetap tersimpan.');
+        try {
+            $deleted = $this->unitModel->deleteProdiPermanently($id);
+        } catch (\Throwable $e) {
+            error_log('[AdminController::deleteProdi] ' . $e->getMessage());
+            Flash::set('danger', 'Program studi gagal dihapus. Tidak ada perubahan data yang disimpan.');
+            $this->redirect('/admin/program-studi?jurusan_id=' . $parentId);
+            return;
+        }
+
+        if ($deleted === null) {
+            Flash::set('danger', 'Program studi tidak ditemukan atau sudah dihapus.');
+            $this->redirect('/admin/program-studi?jurusan_id=' . $parentId);
+            return;
+        }
+
+        AuditLog::log(
+            'master_admin.prodi_delete',
+            sprintf(
+                'Menghapus permanen program studi %s beserta %d akun, %d dokumen, dan %d template.',
+                $prodi['name'],
+                $deleted['users'],
+                $deleted['documents'],
+                $deleted['templates']
+            )
+        );
+        $message = 'Program studi ' . $prodi['name'] . ' dan seluruh data terkait berhasil dihapus permanen.';
+        if ($deleted['files_failed'] > 0) {
+            $message .= ' ' . $deleted['files_failed'] . ' berkas gagal dihapus dari penyimpanan.';
+            Flash::set('warning', $message);
+        } else {
+            Flash::set('success', $message);
+        }
         $this->redirect('/admin/program-studi?jurusan_id=' . $parentId);
     }
 
