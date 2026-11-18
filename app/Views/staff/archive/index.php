@@ -19,13 +19,6 @@
 ?>
 
 <div class="staff-queue-container" style="max-width: 1200px; margin: 0 auto; padding: 24px 20px;">
-    <!-- Breadcrumb -->
-    <nav class="breadcrumb-nav" style="font-size: 13px; color: #64748B; margin-bottom: 16px; display: flex; align-items: center; gap: 8px;">
-        <a href="<?= base_url('/staff/queue') ?>" style="color: #64748B; text-decoration: none;">Home</a>
-        <span>/</span>
-        <span style="color: #1E293B; font-weight: 500;">Arsip Surat</span>
-    </nav>
-
     <!-- Header Section -->
     <div class="staff-page-header" style="margin-bottom: 24px;">
         <div>
@@ -338,13 +331,13 @@
                                 <?php else: ?>
                                     <div style="display: inline-flex; align-items: center; gap: 8px;">
                                         <!-- Unduh Doc Icon -->
-                                        <button type="button" onclick="alert('Mengunduh berkas <?= e($row['file_name']) ?>')" title="Unduh Dokumen"
-                                                style="width: 32px; height: 32px; border: 1px solid #DDE3EC; border-radius: 4px; background: #FFFFFF; color: #0C7D9E; display: inline-flex; align-items: center; justify-content: center; cursor: pointer;">
+                                        <a href="<?= base_url('/documents/download/' . (int)$rowId) ?>" download title="Unduh Dokumen"
+                                           style="width: 32px; height: 32px; border: 1px solid #DDE3EC; border-radius: 4px; background: #FFFFFF; color: #0C7D9E; display: inline-flex; align-items: center; justify-content: center; text-decoration: none; cursor: pointer;">
                                             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                                                 <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
                                                 <polyline points="14 2 14 8 20 8"></polyline>
                                             </svg>
-                                        </button>
+                                        </a>
 
                                         <!-- Verification Icon -->
                                         <a href="<?= base_url('/verification?code=' . urlencode($row['letter_number'])) ?>" title="Verifikasi Keabsahan"

@@ -64,6 +64,7 @@ $testSuites = [
     'Unit: Uji Integrasi Menyeluruh & Verifikasi Antrean Bebas Hardcode (StaffQueueTest)' => new \Tests\Unit\StaffQueueTest(),
     'Unit: Buku Besar Arsip & Tab Menunggu TTD (StaffArchiveWaitingSignature)' => new \Tests\Unit\StaffArchiveWaitingSignatureTest(),
     'Unit: UI Hasil Pengajuan Massal & Scrollable (BatchSubmissionResultView)' => new \Tests\Unit\BatchSubmissionResultViewTest(),
+    'Unit: Eliminasi Breadcrumb & Tautan Unduh Arsip (StaffArchiveView)' => new \Tests\Unit\StaffArchiveViewTest(),
 ];
 
 foreach ($testSuites as $suiteTitle => $suiteInstance) {
