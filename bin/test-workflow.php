@@ -65,6 +65,8 @@ $testSuites = [
     'Unit: Buku Besar Arsip & Tab Menunggu TTD (StaffArchiveWaitingSignature)' => new \Tests\Unit\StaffArchiveWaitingSignatureTest(),
     'Unit: UI Hasil Pengajuan Massal & Scrollable (BatchSubmissionResultView)' => new \Tests\Unit\BatchSubmissionResultViewTest(),
     'Unit: Eliminasi Breadcrumb & Tautan Unduh Arsip (StaffArchiveView)' => new \Tests\Unit\StaffArchiveViewTest(),
+    'Unit: 6 Skenario Seeder Permintaan Dosen & Berkas Fisik (PermintaanDosenSeeder)' => new \Tests\Unit\PermintaanDosenSeederTest(),
+    'Unit: Eliminasi Breadcrumb & De-mock Permintaan Dosen (StaffPermintaanDosenViewAndDeMock)' => new \Tests\Unit\StaffPermintaanDosenViewAndDeMockTest(),
 ];
 
 foreach ($testSuites as $suiteTitle => $suiteInstance) {

@@ -14,14 +14,7 @@
 ?>
 
 <div class="staff-queue-container" style="max-width: 1200px; margin: 0 auto; padding: 24px 20px;">
-    <!-- Breadcrumb -->
-    <nav class="breadcrumb-nav" style="font-size: 13px; color: #64748B; margin-bottom: 16px; display: flex; align-items: center; gap: 8px;">
-        <a href="<?= base_url('/staff/queue') ?>" style="color: #64748B; text-decoration: none;">Home</a>
-        <span>/</span>
-        <span style="color: #1E293B; font-weight: 500;">Permintaan Dosen</span>
-    </nav>
-
-    <!-- Header Section -->
+    <!-- Header Section (Figma Frame #296:15534) -->
     <div class="staff-page-header" style="margin-bottom: 24px;">
         <div>
             <h1 class="staff-page-title" style="font-size: 22px; font-weight: 700; color: #1E293B; margin: 0 0 6px 0;">Permintaan Dosen</h1>

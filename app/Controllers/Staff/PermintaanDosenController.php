@@ -71,19 +71,20 @@ class PermintaanDosenController extends Controller {
      * Rujukan Skenario C.5 (04-screen-queries.sql baris 986-1002)
      */
     public function send(Request $request, Response $response, string $id): void {
-        $userId = (int) Session::get('user_id');
-        $note = trim((string) $request->input('note', ''));
-        $fileName = trim((string) $request->input('file_name', ''));
-        if (empty($fileName)) {
-            $fileName = 'Surat_Kunjungan_Industri_Final.pdf';
-        }
-
         $numericId = is_numeric($id) ? (int)$id : 1;
         $ticket = $this->requestModel->getDetail($numericId);
         if (!$ticket) {
             \App\Helpers\Flash::set('danger', 'Permintaan surat tidak ditemukan.');
             $this->redirect('/staff/permintaan-dosen');
             return;
+        }
+
+        $userId = (int) Session::get('user_id');
+        $note = trim((string) $request->input('note', ''));
+        $fileName = trim((string) $request->input('file_name', ''));
+        if (empty($fileName)) {
+            $cleanTitle = preg_replace('/[^a-zA-Z0-9_-]/', '_', (string)($ticket['title'] ?? 'Surat_Permintaan_Dosen'));
+            $fileName = trim($cleanTitle, '_') . '_Final.pdf';
         }
 
         $sentFilePath = 'uploads/permintaan_dosen/selesai/' . $fileName;

@@ -12,36 +12,33 @@
  */
 
 $isSentDirectly = !empty($item['is_sent_without_official']) || ($item['status'] ?? '') === 'selesai';
-$code = $item['request_code'] ?? 'PMT-2026-0834';
-$title = $item['title'] ?? 'Surat Permohonan Kunjungan Industri';
-$category = $item['document_type_category'] ?? 'Kegiatan';
-$requesterName = $item['requester_name'] ?? 'Dr. Rina Kartika, M.Kom.';
-$requesterUnit = $item['requester_unit'] ?? 'Teknik Informatika';
-$staffName = $item['assigned_staff_name'] ?? 'Nadia Putri';
-$recipient = $item['target_recipient'] ?? 'PT Nusantara Digital, Jakarta';
-$purpose = $item['purpose'] ?? 'Kunjungan industri mahasiswa semester 5 ke kantor pusat PT Nusantara Digital';
-$activityDate = !empty($item['activity_date']) ? date('j M Y', strtotime($item['activity_date'])) : null;
-$neededBy = !empty($item['needed_by']) ? date('j M Y', strtotime($item['needed_by'])) : '12 Nov 2026';
-$directedTo = $item['directed_to'] ?? 'Admin Prodi Teknik Informatika';
-$signerRole = $item['signer_role'] ?? 'Kajur';
+$code = $item['request_code'] ?? '-';
+$title = $item['title'] ?? '-';
+$category = $item['document_type_category'] ?? ($item['document_type_name'] ?? 'Umum');
+$requesterName = $item['requester_name'] ?? '-';
+$requesterUnit = $item['requester_unit'] ?? '-';
+$staffName = $item['assigned_staff_name'] ?? '-';
+$recipient = $item['target_recipient'] ?? '-';
+$purpose = $item['purpose'] ?? '-';
+$activityDate = !empty($item['activity_date']) ? date('j M Y', strtotime($item['activity_date'])) : '-';
+$neededBy = !empty($item['needed_by']) ? date('j M Y', strtotime($item['needed_by'])) : '-';
+$directedTo = $item['directed_to'] ?? '-';
+$signerRole = $item['signer_role'] ?? '-';
 $requesterNote = $item['requester_note'] ?? null;
-$createdAt = !empty($item['created_at']) ? date('j M Y, H.i', strtotime($item['created_at'])) . ' WIB' : '5 Nov 2026, 08.40 WIB';
-$sentFileName = $item['sent_file_name'] ?? 'Surat_Kunjungan_Industri_Final.pdf';
-$sentFileSize = !empty($item['sent_file_size']) ? round($item['sent_file_size'] / 1024) . ' KB' : '198 KB';
-$sentDate = !empty($item['sent_at']) ? date('j F Y', strtotime($item['sent_at'])) : '8 November 2026';
+$createdAt = !empty($item['created_at']) ? date('j M Y, H.i', strtotime($item['created_at'])) . ' WIB' : '-';
+$sentFileName = $item['sent_file_name'] ?? null;
+$sentFileSize = !empty($item['sent_file_size']) ? round($item['sent_file_size'] / 1024) . ' KB' : null;
+$sentDate = !empty($item['sent_at']) ? date('j F Y', strtotime($item['sent_at'])) : null;
 
 // Initials for avatar
-$nameParts = explode(' ', str_replace(['Dr.', 'Ir.', 'Prof.', 'M.Kom.', 'M.T.', ','], '', $requesterName));
+$nameParts = explode(' ', str_replace(['Dr.', 'Ir.', 'Prof.', 'M.Kom.', 'M.T.', ',', '.'], '', $requesterName));
 $cleanParts = array_values(array_filter($nameParts));
 $initials = '';
 if (!empty($cleanParts[0])) $initials .= strtoupper($cleanParts[0][0]);
 if (!empty($cleanParts[1])) $initials .= strtoupper($cleanParts[1][0]);
-if (empty($initials)) $initials = 'RK';
+if (empty($initials)) $initials = 'D';
 
-$attachments = $item['attachments'] ?? [
-    ['id' => 1, 'file_name' => 'undangan_kunjungan.pdf', 'file_size' => 319488, 'file_type' => 'pdf'],
-    ['id' => 2, 'file_name' => 'rencana_kunjungan.xlsx', 'file_size' => 28672, 'file_type' => 'xlsx'],
-];
+$attachments = $item['attachments'] ?? [];
 ?>
 
 <div class="staff-queue-container" style="max-width: 1200px; margin: 0 auto; padding: 24px 20px;">
@@ -62,8 +59,19 @@ $attachments = $item['attachments'] ?? [
                 <span><?= e($code) ?></span>
                 <span>·</span>
                 <span>Diminta <?= e($createdAt) ?></span>
-                <span style="display: inline-flex; align-items: center; padding: 2px 8px; border-radius: 4px; font-size: 11px; font-weight: 600; background: #F1F5F9; color: #475569; border: 1px solid #CBD5E1;">
-                    <?= $isSentDirectly ? 'Selesai' : 'Baru' ?>
+                <?php
+                $currentStatus = $item['status'] ?? 'baru';
+                $statusConfig = [
+                    'baru'          => ['label' => 'Baru',          'bg' => '#F1F5F9', 'color' => '#475569', 'border' => '#CBD5E1'],
+                    'diproses'      => ['label' => 'Diproses',      'bg' => '#E6F4F8', 'color' => '#0C7D9E', 'border' => '#BAE6FD'],
+                    'menunggu_info' => ['label' => 'Menunggu Info', 'bg' => '#FFF7ED', 'color' => '#C2410C', 'border' => '#FFEDD5'],
+                    'selesai'       => ['label' => 'Selesai',       'bg' => '#ECFDF5', 'color' => '#059669', 'border' => '#A7F3D0'],
+                    'dialihkan'     => ['label' => 'Dialihkan',     'bg' => '#FEF2F2', 'color' => '#DC2626', 'border' => '#FECACA'],
+                ];
+                $badge = $statusConfig[$currentStatus] ?? ['label' => ucfirst($currentStatus), 'bg' => '#F1F5F9', 'color' => '#475569', 'border' => '#CBD5E1'];
+                ?>
+                <span style="display: inline-flex; align-items: center; padding: 2px 8px; border-radius: 4px; font-size: 11px; font-weight: 600; background: <?= $badge['bg'] ?>; color: <?= $badge['color'] ?>; border: 1px solid <?= $badge['border'] ?>;">
+                    <?= $badge['label'] ?>
                 </span>
             </div>
         </div>
@@ -162,6 +170,40 @@ $attachments = $item['attachments'] ?? [
                             </div>
                         </div>
                     <?php endif; ?>
+
+                    <!-- Catatan Staf TU untuk Menunggu Info -->
+                    <?php if (!empty($item['sent_note']) && ($item['status'] ?? '') === 'menunggu_info'): ?>
+                        <div style="background: #FFF7ED; border: 1px solid #FED7AA; border-radius: 6px; padding: 14px 16px; margin-top: 6px;">
+                            <div style="display: flex; align-items: center; gap: 8px; color: #C2410C; font-size: 13px; font-weight: 600; margin-bottom: 6px;">
+                                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                    <circle cx="12" cy="12" r="10"></circle>
+                                    <line x1="12" y1="8" x2="12" y2="12"></line>
+                                    <line x1="12" y1="16" x2="12.01" y2="16"></line>
+                                </svg>
+                                <span>Catatan Staf (Menunggu Kelengkapan Info)</span>
+                            </div>
+                            <div style="color: #9A3412; font-size: 13px; line-height: 1.5;">
+                                <?= e($item['sent_note']) ?>
+                            </div>
+                        </div>
+                    <?php endif; ?>
+
+                    <!-- Alasan Pembatalan / Pengalihan -->
+                    <?php if (!empty($item['cancel_reason']) || ($item['status'] ?? '') === 'dialihkan'): ?>
+                        <div style="background: #FEF2F2; border: 1px solid #FECACA; border-radius: 6px; padding: 14px 16px; margin-top: 6px;">
+                            <div style="display: flex; align-items: center; gap: 8px; color: #DC2626; font-size: 13px; font-weight: 600; margin-bottom: 6px;">
+                                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                    <circle cx="12" cy="12" r="10"></circle>
+                                    <line x1="15" y1="9" x2="9" y2="15"></line>
+                                    <line x1="9" y1="9" x2="15" y2="15"></line>
+                                </svg>
+                                <span>Permintaan Dibatalkan oleh Dosen Pemohon</span>
+                            </div>
+                            <div style="color: #991B1B; font-size: 13px; line-height: 1.5;">
+                                <?= e($item['cancel_reason'] ?? 'Dibatalkan oleh dosen pemohon.') ?>
+                            </div>
+                        </div>
+                    <?php endif; ?>
                 </div>
             </div>
 
@@ -170,7 +212,12 @@ $attachments = $item['attachments'] ?? [
                 <h2 style="font-size: 16px; font-weight: 700; color: #1E293B; margin: 0 0 16px 0;">Lampiran</h2>
 
                 <div style="display: flex; flex-direction: column; gap: 10px;">
-                    <?php foreach ($attachments as $att): ?>
+                    <?php if (empty($attachments)): ?>
+                        <div style="padding: 16px; text-align: center; color: #64748B; font-size: 13px; background: #F8FAFC; border-radius: 6px; border: 1px dashed #CBD5E1;">
+                            Tidak ada berkas lampiran pendukung yang diunggah oleh pemohon.
+                        </div>
+                    <?php else: ?>
+                        <?php foreach ($attachments as $att): ?>
                         <?php
                             $ext = strtolower(pathinfo($att['file_name'], PATHINFO_EXTENSION));
                             $isPdf = ($ext === 'pdf');
@@ -193,7 +240,10 @@ $attachments = $item['attachments'] ?? [
                                 </div>
                             </div>
                             <div>
-                                <a href="javascript:void(0)" onclick="alert('Mengunduh berkas <?= e($att['file_name']) ?>')" style="display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; color: #0C7D9E; text-decoration: none;">
+                                <?php
+                                $attDownloadPath = base_url(ltrim($att['file_path'] ?? ('uploads/permintaan_dosen/' . $att['file_name']), '/\\'));
+                                ?>
+                                <a href="<?= e($attDownloadPath) ?>" download="<?= e($att['file_name']) ?>" target="_blank" style="display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; color: #0C7D9E; text-decoration: none;">
                                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                                         <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
                                         <polyline points="7 10 12 15 17 10"></polyline>
@@ -204,6 +254,7 @@ $attachments = $item['attachments'] ?? [
                             </div>
                         </div>
                     <?php endforeach; ?>
+                    <?php endif; ?>
                 </div>
             </div>
         </div>
@@ -316,7 +367,10 @@ $attachments = $item['attachments'] ?? [
                             </div>
                         </div>
                         <div>
-                            <a href="javascript:void(0)" onclick="alert('Mengunduh <?= e($sentFileName) ?>')" style="font-size: 12px; font-weight: 600; color: #0C7D9E; text-decoration: none;">
+                            <?php
+                            $sentDownloadPath = base_url(ltrim($item['sent_file_path'] ?? ('uploads/permintaan_dosen/selesai/' . $sentFileName), '/\\'));
+                            ?>
+                            <a href="<?= e($sentDownloadPath) ?>" download="<?= e($sentFileName) ?>" target="_blank" style="font-size: 12px; font-weight: 600; color: #0C7D9E; text-decoration: none;">
                                 Unduh
                             </a>
                         </div>
