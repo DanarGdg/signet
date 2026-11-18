@@ -64,16 +64,20 @@ class Submission extends Model {
         }
 
         // Jalur pejabat (default)
+        $reviewScope = (string) ($docType['review_scope'] ?? 'prodi');
+        $examinerLabel = $reviewScope === 'jurusan' ? 'Admin Jurusan' : 'Admin Prodi';
         $steps = [
-            ['label' => 'Diperiksa TU', 'sub' => 'Admin Prodi', 'type' => 'current', 'badge' => 'Periksa'],
+            ['label' => 'Diperiksa TU', 'sub' => $examinerLabel, 'type' => 'current', 'badge' => 'Periksa'],
         ];
 
         $approvalRoutes = $this->getDefaultApprovalRoutes($documentTypeId);
         if (!empty($approvalRoutes)) {
             foreach ($approvalRoutes as $ar) {
                 $sub = match($ar['role_type']) {
-                    'penandatangan' => 'Jurusan TIK',
-                    default         => ($docType['academic_unit_name'] ?? 'Prodi'),
+                    'penandatangan' => $reviewScope === 'jurusan' ? 'Jurusan ' . ($docType['academic_unit_name'] ?? '') : 'Jurusan Anda',
+                    default         => $reviewScope === 'jurusan'
+                        ? ($docType['academic_unit_name'] ?? 'Jurusan')
+                        : (($docType['academic_unit_type'] ?? '') === 'jurusan' ? 'Prodi Anda' : ($docType['academic_unit_name'] ?? 'Prodi')),
                 };
                 $badge = ($ar['action_type'] === 'sign') ? 'Tanda Tangan' : 'Verifikasi';
                 $steps[] = [
@@ -84,8 +88,8 @@ class Submission extends Model {
                 ];
             }
         } else {
-            $steps[] = ['label' => 'Kaprodi', 'sub' => ($docType['academic_unit_name'] ?? 'Teknik Informatika'), 'type' => 'pending', 'badge' => 'Verifikasi'];
-            $steps[] = ['label' => 'Kajur',   'sub' => 'Jurusan TIK',                                              'type' => 'pending', 'badge' => 'Tanda Tangan'];
+            $steps[] = ['label' => 'Kaprodi', 'sub' => ($docType['academic_unit_type'] ?? '') === 'jurusan' ? 'Prodi Anda' : ($docType['academic_unit_name'] ?? 'Prodi'), 'type' => 'pending', 'badge' => 'Verifikasi'];
+            $steps[] = ['label' => 'Kajur',   'sub' => $reviewScope === 'jurusan' ? 'Jurusan ' . ($docType['academic_unit_name'] ?? '') : 'Jurusan Anda', 'type' => 'pending', 'badge' => 'Tanda Tangan'];
         }
 
         $steps[] = ['label' => 'Selesai', 'sub' => 'Dokumen dapat diunduh', 'type' => 'end', 'badge' => null];

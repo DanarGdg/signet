@@ -7,7 +7,6 @@
  * @var array  $activeJurusan
  * @var array  $prodis
  * @var array  $allJurusans
- * @var array  $staffUsers
  * @var array  $pagination
  * @var int    $jurusanCount
  * @var int    $prodiCount
@@ -21,7 +20,7 @@ $listUrl = '/admin/program-studi';
 <div class="admin-page-container">
     <header class="admin-page-header">
         <h1 class="admin-page-title">Program studi</h1>
-        <p class="admin-page-desc">Kelola program studi, jenjang, dan admin prodi pada setiap jurusan.</p>
+        <p class="admin-page-desc">Kelola program studi dan jenjang pada setiap jurusan.</p>
         <div class="admin-page-accent"></div>
     </header>
 
@@ -36,7 +35,6 @@ $listUrl = '/admin/program-studi';
             <span class="admin-tab-count"><?= (int) $prodiCount ?></span>
         </a>
     </div>
-
     <!-- Pemilih Jurusan -->
     <div class="admin-chip-row">
         <?php foreach ($allJurusans as $unit): ?>
@@ -57,9 +55,11 @@ $listUrl = '/admin/program-studi';
                     <span class="admin-code"><?= e($activeJurusan['letter_format'] ?? '{urut}/{code}/{jenis}/{bulan}/{tahun}') ?></span>
                 </p>
             </div>
-            <button type="button" class="admin-btn-primary" onclick="openAdminModal('modalTambahProdi')">
-                + Tambah Prodi
-            </button>
+            <?php if ((int) ($activeJurusan['is_active'] ?? 0) === 1): ?>
+                <button type="button" class="admin-btn-primary" onclick="openAdminModal('modalTambahProdi')">
+                    + Tambah Prodi
+                </button>
+            <?php endif; ?>
         </div>
 
         <div class="admin-table-responsive">
@@ -68,7 +68,6 @@ $listUrl = '/admin/program-studi';
                     <tr>
                         <th style="min-width: 280px;">PROGRAM STUDI</th>
                         <th style="width: 110px; text-align: center;">JENJANG</th>
-                        <th style="min-width: 220px;">ADMIN PRODI</th>
                         <th style="width: 120px;">STATUS</th>
                         <th style="width: 170px; text-align: right;">AKSI</th>
                     </tr>
@@ -85,14 +84,6 @@ $listUrl = '/admin/program-studi';
                                     <span class="admin-role-badge admin-role-badge--primary"><?= e($prodi['degree_level'] ?? 'D4') ?></span>
                                 </td>
                                 <td>
-                                    <?php if (!empty($prodi['admin_name'])): ?>
-                                        <strong style="color: #0B1F3A;"><?= e($prodi['admin_name']) ?></strong>
-                                        <span class="admin-table-sub"><?= e($prodi['admin_email'] ?? '') ?></span>
-                                    <?php else: ?>
-                                        <span class="admin-badge admin-badge--warning">Belum dipetakan</span>
-                                    <?php endif; ?>
-                                </td>
-                                <td>
                                     <?php if ((int) $prodi['is_active'] === 1): ?>
                                         <span class="admin-badge admin-badge--active">Aktif</span>
                                     <?php else: ?>
@@ -101,15 +92,6 @@ $listUrl = '/admin/program-studi';
                                 </td>
                                 <td style="text-align: right;">
                                     <div class="staff-icon-action-group" style="justify-content: flex-end;">
-                                        <button type="button" class="staff-icon-action staff-icon-action--outline" data-tooltip="Kelola pemetaan" aria-label="Kelola pemetaan"
-                                                onclick="openPemetaanProdi(<?= (int) $prodi['id'] ?>, <?= htmlspecialchars(json_encode($prodi['name']), ENT_QUOTES, 'UTF-8') ?>, <?= (int) ($prodi['admin_user_id'] ?? 0) ?>)">
-                                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                                                <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
-                                                <circle cx="9" cy="7" r="4"></circle>
-                                                <path d="M23 21v-2a4 4 0 0 0-3-3.87"></path>
-                                                <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
-                                            </svg>
-                                        </button>
                                         <button type="button" class="staff-icon-action" data-tooltip="Ubah prodi" aria-label="Ubah prodi"
                                                 onclick="editProdi(<?= htmlspecialchars(json_encode($prodi), ENT_QUOTES, 'UTF-8') ?>)">
                                             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -117,24 +99,26 @@ $listUrl = '/admin/program-studi';
                                                 <path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"></path>
                                             </svg>
                                         </button>
-                                        <form action="<?= base_url('/admin/prodi/' . (int) $prodi['id'] . '/delete') ?>" method="POST" style="display: inline;"
-                                              onsubmit="return confirm('Nonaktifkan program studi ini? Data riwayat tetap tersimpan.');">
-                                            <?= csrf_field() ?>
-                                            <input type="hidden" name="parent_id" value="<?= (int) ($activeJurusan['id'] ?? 0) ?>">
-                                            <button type="submit" class="staff-icon-action staff-icon-action--outline" data-tooltip="Nonaktifkan prodi" aria-label="Nonaktifkan prodi">
-                                                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                                                    <circle cx="12" cy="12" r="10"></circle>
-                                                    <line x1="4.93" y1="4.93" x2="19.07" y2="19.07"></line>
-                                                </svg>
-                                            </button>
-                                        </form>
+                                        <?php if ((int) $prodi['is_active'] === 1): ?>
+                                            <form action="<?= base_url('/admin/prodi/' . (int) $prodi['id'] . '/delete') ?>" method="POST" style="display: inline;"
+                                                  onsubmit="return confirm('Nonaktifkan program studi ini? Data historis tetap disimpan.');">
+                                                <?= csrf_field() ?>
+                                                <button type="submit" class="staff-icon-action staff-icon-action--outline" data-tooltip="Hapus Prodi" aria-label="Hapus Prodi <?= e($prodi['name']) ?>">
+                                                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                                        <polyline points="3 6 5 6 21 6"></polyline>
+                                                        <path d="M19 6l-1 14H6L5 6"></path>
+                                                        <path d="M10 11v6M14 11v6"></path>
+                                                    </svg>
+                                                </button>
+                                            </form>
+                                        <?php endif; ?>
                                     </div>
                                 </td>
                             </tr>
                         <?php endforeach; ?>
                     <?php else: ?>
                         <tr>
-                            <td colspan="5">
+                            <td colspan="4">
                                 <div class="admin-empty-state">
                                     <strong>Belum ada program studi</strong>
                                     Tambahkan program studi pertama pada jurusan ini.
@@ -169,7 +153,7 @@ $listUrl = '/admin/program-studi';
     <div class="admin-callout">
         <div>
             <h3 class="admin-callout-title">Penomoran surat mengikuti jurusan</h3>
-            <p class="admin-callout-desc">Program studi mewarisi format nomor surat dari jurusan induk. Admin prodi memverifikasi dokumen tingkat prodi.</p>
+            <p class="admin-callout-desc">Program studi mewarisi format nomor surat dari jurusan induk. Pengelolaan Admin Prodi dilakukan di modul Pengguna.</p>
         </div>
     </div>
 </div>
@@ -188,6 +172,7 @@ $listUrl = '/admin/program-studi';
                     <label class="admin-form-label">Jurusan Induk *</label>
                     <select name="parent_id" class="admin-form-select" required>
                         <?php foreach ($allJurusans as $unit): ?>
+                            <?php if ((int) ($unit['is_active'] ?? 0) !== 1) continue; ?>
                             <option value="<?= (int) $unit['id'] ?>" <?= (int) $unit['id'] === (int) ($activeJurusan['id'] ?? 0) ? 'selected' : '' ?>>
                                 <?= e($unit['name']) ?> (<?= e($unit['code']) ?>)
                             </option>
@@ -213,15 +198,6 @@ $listUrl = '/admin/program-studi';
                         </select>
                     </div>
                 </div>
-                <div class="admin-form-group">
-                    <label class="admin-form-label">Admin Prodi (Opsional)</label>
-                    <select name="admin_user_id" class="admin-form-select">
-                        <option value="">-- Belum Dipetakan --</option>
-                        <?php foreach ($staffUsers as $st): ?>
-                            <option value="<?= (int) $st['id'] ?>"><?= e($st['name']) ?> (<?= e($st['email']) ?>)</option>
-                        <?php endforeach; ?>
-                    </select>
-                </div>
             </div>
             <div class="admin-modal-footer">
                 <button type="button" class="admin-btn-outline" onclick="closeAdminModal('modalTambahProdi')">Batal</button>
@@ -245,6 +221,7 @@ $listUrl = '/admin/program-studi';
                     <label class="admin-form-label">Jurusan Induk *</label>
                     <select id="editProdiParent" name="parent_id" class="admin-form-select" required>
                         <?php foreach ($allJurusans as $unit): ?>
+                            <?php if ((int) ($unit['is_active'] ?? 0) !== 1) continue; ?>
                             <option value="<?= (int) $unit['id'] ?>"><?= e($unit['name']) ?> (<?= e($unit['code']) ?>)</option>
                         <?php endforeach; ?>
                     </select>
@@ -268,58 +245,10 @@ $listUrl = '/admin/program-studi';
                         </select>
                     </div>
                 </div>
-                <div class="admin-form-group">
-                    <label class="admin-form-label">Admin Prodi</label>
-                    <select id="editProdiAdmin" name="admin_user_id" class="admin-form-select">
-                        <option value="">-- Belum Dipetakan --</option>
-                        <?php foreach ($staffUsers as $st): ?>
-                            <option value="<?= (int) $st['id'] ?>"><?= e($st['name']) ?> (<?= e($st['email']) ?>)</option>
-                        <?php endforeach; ?>
-                    </select>
-                </div>
             </div>
             <div class="admin-modal-footer">
                 <button type="button" class="admin-btn-outline" onclick="closeAdminModal('modalEditProdi')">Batal</button>
                 <button type="submit" class="admin-btn-primary">Perbarui Prodi</button>
-            </div>
-        </form>
-    </div>
-</div>
-
-<!-- Modal: Kelola Pemetaan Admin Prodi -->
-<div id="modalPemetaanProdi" class="admin-modal-backdrop">
-    <div class="admin-modal-content">
-        <div class="admin-modal-header">
-            <h3 class="admin-modal-title">Kelola pemetaan admin</h3>
-            <button type="button" class="admin-modal-close" onclick="closeAdminModal('modalPemetaanProdi')">&times;</button>
-        </div>
-        <form action="<?= base_url('/admin/pengguna/pemetaan') ?>" method="POST">
-            <?= csrf_field() ?>
-            <input type="hidden" id="pemetaanProdiId" name="prodi_id" value="">
-            <div class="admin-modal-body">
-                <div class="admin-form-note">
-                    Admin prodi bertanggung jawab memeriksa dokumen tingkat prodi. Satu admin dapat memegang lebih dari satu prodi.
-                </div>
-                <div class="admin-detail-list">
-                    <div class="admin-detail-row">
-                        <span class="admin-detail-label">Program studi</span>
-                        <span class="admin-detail-value" id="pemetaanProdiName">-</span>
-                    </div>
-                </div>
-                <div class="admin-form-group">
-                    <label class="admin-form-label">Admin Prodi</label>
-                    <select name="admin_user_id" id="pemetaanAdminUser" class="admin-form-select">
-                        <option value="">-- Belum Dipetakan --</option>
-                        <?php foreach ($staffUsers as $st): ?>
-                            <option value="<?= (int) $st['id'] ?>"><?= e($st['name']) ?> (<?= e($st['email']) ?>)</option>
-                        <?php endforeach; ?>
-                    </select>
-                    <span class="admin-form-help">Daftar ini berisi akun staff TU kategori Admin Prodi.</span>
-                </div>
-            </div>
-            <div class="admin-modal-footer">
-                <button type="button" class="admin-btn-outline" onclick="closeAdminModal('modalPemetaanProdi')">Batal</button>
-                <button type="submit" class="admin-btn-primary">Simpan Pemetaan</button>
             </div>
         </form>
     </div>

@@ -17,6 +17,7 @@ class DocumentTemplate extends Model {
             SELECT dt.*, 
                    dty.name AS type_name, 
                    dty.category AS type_category,
+                   dty.review_scope,
                    dty.requires_letter_number,
                    COALESCE(su.name, lu.name, stu.name, 'Admin') AS uploader_name,
                    COALESCE(au.name, 'Semua Prodi') AS unit_name
@@ -27,11 +28,24 @@ class DocumentTemplate extends Model {
             LEFT JOIN students su ON su.user_id = u.id
             LEFT JOIN lecturers lu ON lu.user_id = u.id
             LEFT JOIN staff stu ON stu.user_id = u.id
+            LEFT JOIN academic_units student_unit ON student_unit.id = :student_unit_id
             WHERE dt.is_active = 1
-              AND (dt.academic_unit_id IS NULL OR dt.academic_unit_id = :unit_id OR dt.academic_unit_id = 1)
+              AND dty.is_active = 1
+              AND (
+                  dt.academic_unit_id IS NULL
+                  OR dt.academic_unit_id = 1
+                  OR dt.academic_unit_id = student_unit.id
+                  OR (student_unit.type = 'prodi' AND dt.academic_unit_id = student_unit.parent_id)
+              )
+              AND (
+                  dty.academic_unit_id IS NULL
+                  OR dty.academic_unit_id = 1
+                  OR dty.academic_unit_id = student_unit.id
+                  OR (student_unit.type = 'prodi' AND dty.academic_unit_id = student_unit.parent_id)
+              )
         ";
 
-        $params = ['unit_id' => $academicUnitId];
+        $params = ['student_unit_id' => $academicUnitId];
 
         if (!empty($search)) {
             $sql .= " AND (dt.name LIKE :search_name OR dt.description LIKE :search_desc)";
@@ -175,11 +189,12 @@ class DocumentTemplate extends Model {
     /**
      * Mengambil detail template berdasarkan ID.
      */
-    public function getDetailsById(int $id): ?array {
+    public function getDetailsById(int $id, ?int $academicUnitId = null): ?array {
         $sql = "
             SELECT dt.*, 
                    dty.name AS type_name, 
                    dty.category AS type_category,
+                   dty.review_scope,
                    dty.requires_letter_number,
                    dty.description AS type_description,
                    COALESCE(st.name, lt.name, stu.name, u.email, 'Admin') AS uploader_name,
@@ -196,11 +211,34 @@ class DocumentTemplate extends Model {
             LEFT JOIN lecturers lt ON lt.user_id = u.id
             LEFT JOIN students stu ON stu.user_id = u.id
             LEFT JOIN document_template_versions dtv ON dtv.template_id = dt.id AND dtv.is_active = 1
-            WHERE dt.id = :id
-            LIMIT 1
         ";
+        $params = ['id' => $id];
+        if ($academicUnitId !== null && $academicUnitId > 0) {
+            $sql .= "
+                LEFT JOIN academic_units student_unit ON student_unit.id = :student_unit_id
+                WHERE dt.id = :id
+                  AND dt.is_active = 1
+                  AND dty.is_active = 1
+                  AND (
+                      dt.academic_unit_id IS NULL
+                      OR dt.academic_unit_id = 1
+                      OR dt.academic_unit_id = student_unit.id
+                      OR (student_unit.type = 'prodi' AND dt.academic_unit_id = student_unit.parent_id)
+                  )
+                  AND (
+                      dty.academic_unit_id IS NULL
+                      OR dty.academic_unit_id = 1
+                      OR dty.academic_unit_id = student_unit.id
+                      OR (student_unit.type = 'prodi' AND dty.academic_unit_id = student_unit.parent_id)
+                  )
+            ";
+            $params['student_unit_id'] = $academicUnitId;
+        } else {
+            $sql .= " WHERE dt.id = :id";
+        }
+        $sql .= " LIMIT 1";
         $stmt = $this->db->prepare($sql);
-        $stmt->execute(['id' => $id]);
+        $stmt->execute($params);
         $result = $stmt->fetch();
         if (!$result) {
             return null;
