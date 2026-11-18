@@ -98,7 +98,7 @@ Berkas bukti pendukung (seperti Term of Reference/TOR, surat undangan, atau daft
 _Avoid_: Attachment dosen, berkas tambahan
 
 **Buku Besar Arsip**:
-Tampilan terintegrasi dari seluruh dokumen resmi yang telah terbit atau dibatalkan beserta nomor surat dan jejak penandatangannya.
+Tampilan terintegrasi dari seluruh dokumen resmi institusi—mencakup dokumen yang telah disahkan (`signed`), dokumen yang sedang dalam antrean penandatanganan pejabat (`waiting_signature`), serta dokumen yang dibatalkan (`rejected`, `withdrawn`)—beserta nomor surat, jejak persetujuan, dan kredensial penandatangannya.
 _Avoid_: Tabel arsip fisik, tabel duplikat arsip, database arsip terpisah
 
 **Log Audit**:

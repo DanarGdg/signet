@@ -638,8 +638,28 @@ SELECT
     d.route_type,
     d.status AS document_status,
     d.file_path,
-    signer_u.name AS final_signer_name,
-    signer_u.nip AS final_signer_nip,
+    COALESCE(
+        signer_u.name,
+        (
+            SELECT COALESCE(l2.name, das.role_label)
+            FROM document_approval_steps das
+            LEFT JOIN lecturers l2 ON das.approver_user_id = l2.user_id
+            WHERE das.document_id = d.id AND das.action_type = 'sign'
+            ORDER BY das.step_order DESC
+            LIMIT 1
+        )
+    ) AS final_signer_name,
+    COALESCE(
+        signer_u.nip,
+        (
+            SELECT l2.nip
+            FROM document_approval_steps das
+            LEFT JOIN lecturers l2 ON das.approver_user_id = l2.user_id
+            WHERE das.document_id = d.id AND das.action_type = 'sign'
+            ORDER BY das.step_order DESC
+            LIMIT 1
+        )
+    ) AS final_signer_nip,
     sig.signed_at AS finalized_at,
     ln.allocated_at,
     d.rejection_reason,
@@ -663,6 +683,6 @@ LEFT JOIN (
     )
 ) signer_u ON signer_u.document_id = d.id
 LEFT JOIN signatures sig ON sig.document_id = d.id AND sig.signature_type = 'digital'
-WHERE d.status IN ('signed', 'rejected', 'withdrawn');
+WHERE d.status IN ('signed', 'rejected', 'withdrawn', 'waiting_signature');
 
 SET FOREIGN_KEY_CHECKS = 1;

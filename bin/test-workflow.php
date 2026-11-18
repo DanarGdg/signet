@@ -62,6 +62,7 @@ $testSuites = [
     'Unit: Alur Dinamis Tabel Antrean Staff TU (StaffQueueDynamicApprovalFlow)' => new \Tests\Unit\StaffQueueDynamicApprovalFlowTest(),
     'Unit: Checklist Kelayakan Gateway & Draf Penolakan (StaffQueueVerificationChecklist)' => new \Tests\Unit\StaffQueueVerificationChecklistTest(),
     'Unit: Uji Integrasi Menyeluruh & Verifikasi Antrean Bebas Hardcode (StaffQueueTest)' => new \Tests\Unit\StaffQueueTest(),
+    'Unit: Buku Besar Arsip & Tab Menunggu TTD (StaffArchiveWaitingSignature)' => new \Tests\Unit\StaffArchiveWaitingSignatureTest(),
 ];
 
 foreach ($testSuites as $suiteTitle => $suiteInstance) {

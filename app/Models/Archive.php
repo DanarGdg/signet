@@ -110,12 +110,14 @@ class Archive extends Model {
         $totalSql = "SELECT COUNT(*) FROM {$this->table}";
         $monthSql = "SELECT COUNT(*) FROM {$this->table} WHERE (MONTH(finalized_at) = MONTH(CURRENT_DATE()) AND YEAR(finalized_at) = YEAR(CURRENT_DATE())) OR (finalized_at IS NULL AND MONTH(submitted_at) = MONTH(CURRENT_DATE()) AND YEAR(submitted_at) = YEAR(CURRENT_DATE()))";
         $cancelSql = "SELECT COUNT(*) FROM {$this->table} WHERE document_status IN ('rejected', 'withdrawn')";
+        $waitingSql = "SELECT COUNT(*) FROM {$this->table} WHERE document_status = 'waiting_signature'";
 
         $params = [];
         if ($yearFilter !== null) {
             $totalSql .= " WHERE letter_year = :year";
             $monthSql .= " AND letter_year = :year";
             $cancelSql .= " AND letter_year = :year";
+            $waitingSql .= " AND letter_year = :year";
             $params['year'] = $yearFilter;
         }
 
@@ -131,10 +133,14 @@ class Archive extends Model {
         $stmtCancel->execute($params);
         $dibatalkan = (int)$stmtCancel->fetchColumn();
 
+        $stmtWaiting = $this->db->prepare($waitingSql);
+        $stmtWaiting->execute($params);
+        $menungguTtd = (int)$stmtWaiting->fetchColumn();
+
         return [
             'total_surat'      => $totalSurat,
             'bulan_ini'        => $bulanIni,
-            'menunggu_ttd'     => 0, // Dalam buku besar arsip, seluruh berkas telah disahkan atau dibatalkan
+            'menunggu_ttd'     => $menungguTtd,
             'dibatalkan'       => $dibatalkan,
             'tab_semua'        => $tabSemua,
             'tab_menunggu_ttd' => $tabMenunggu,
