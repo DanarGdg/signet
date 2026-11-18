@@ -68,6 +68,7 @@ $testSuites = [
     'Unit: 6 Skenario Seeder Permintaan Dosen & Berkas Fisik (PermintaanDosenSeeder)' => new \Tests\Unit\PermintaanDosenSeederTest(),
     'Unit: Eliminasi Breadcrumb & De-mock Permintaan Dosen (StaffPermintaanDosenViewAndDeMock)' => new \Tests\Unit\StaffPermintaanDosenViewAndDeMockTest(),
     'Unit: Kolom Aksi Tabel & Floating Modal Template Surat (StaffTemplateSuratActionModal)' => new \Tests\Unit\StaffTemplateSuratActionModalTest(),
+    'Unit: Pemulihan CSS Komponen Kunci Index Jenis Dokumen (StaffDocumentTypeCssAndKeyComponents)' => new \Tests\Unit\StaffDocumentTypeCssAndKeyComponentsTest(),
     'Integrasi: Pengujian Terintegrasi Arsip Surat & Hasil Pengajuan Massal (StaffArchiveAndBatchResult)' => new \Tests\Unit\StaffArchiveAndBatchResultTest(),
 ];
 

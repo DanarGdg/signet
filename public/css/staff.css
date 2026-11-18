@@ -2699,3 +2699,355 @@ body.modal-open #docIframeContainer {
     box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
 }
 
+/* ===================================================
+   Master Jenis Dokumen (Figma #277:1250, #277:1371, #277:1647, #244:123)
+   =================================================== */
+
+/* Status Tab Pills (Semua | Aktif | Nonaktif) */
+.tab-status-group {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.tab-status-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 7px 14px;
+    border-radius: 6px;
+    border: 1px solid #DDE3EC;
+    background: #FFFFFF;
+    color: #475569;
+    font-size: 13px;
+    font-weight: 500;
+    text-decoration: none;
+    cursor: pointer;
+    transition: all 0.15s ease;
+    white-space: nowrap;
+}
+
+.tab-status-btn:not(.active):hover {
+    background: #F8FAFC;
+    border-color: #CBD5E1;
+    color: #0B1F3A;
+}
+
+.tab-status-btn.active {
+    background: #E6F4F8;
+    color: #0C7D9E;
+    border-color: #93D2E2;
+    font-weight: 600;
+}
+
+.tab-status-count {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 20px;
+    height: 18px;
+    padding: 0 6px;
+    font-size: 11px;
+    font-weight: 700;
+    border-radius: 999px;
+    background: #E2E8F0;
+    color: #475569;
+    transition: all 0.15s ease;
+}
+
+.tab-status-btn.active .tab-status-count {
+    background: #0C7D9E;
+    color: #FFFFFF;
+}
+
+/* System Locked Row (Figma #277:1647) */
+.system-locked-row {
+    background: #F8FAFC;
+    border: 1px solid #E2E8F0;
+    border-radius: 6px;
+    padding: 14px 20px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    margin-top: 16px;
+}
+
+.system-locked-left {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+}
+
+.system-locked-icon {
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    background: #EEF2F6;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+
+.system-locked-name {
+    font-size: 14px;
+    font-weight: 600;
+    color: #1E293B;
+}
+
+.badge-system-default {
+    display: inline-flex;
+    align-items: center;
+    padding: 3px 8px;
+    border-radius: 4px;
+    background: #EEF2F6;
+    color: #475569;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.3px;
+}
+
+.system-locked-desc {
+    font-size: 13px;
+    color: #64748B;
+    line-height: 1.4;
+}
+
+.system-locked-tag {
+    padding: 4px 10px;
+    border-radius: 4px;
+    background: #E2E8F0;
+    color: #475569;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.5px;
+    text-transform: uppercase;
+    white-space: nowrap;
+}
+
+/* Table Flow Badges & Status Badges (Figma #277:1371) */
+.badge-cat-pill {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 8px;
+    border-radius: 4px;
+    font-size: 11px;
+    font-weight: 600;
+    background: #E6F4F8;
+    color: #064559;
+    border: 1px solid #B8E1ED;
+    white-space: nowrap;
+}
+
+.flow-direct-dosen-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 10px;
+    border-radius: 4px;
+    background: #F1F5F9;
+    border: 1px solid #E2E8F0;
+    font-size: 12px;
+    font-weight: 500;
+    color: #475569;
+    white-space: nowrap;
+}
+
+.flow-steps-wrapper {
+    display: inline-flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+}
+
+.flow-steps-chain {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+    justify-content: center;
+}
+
+.flow-step-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 3px 8px;
+    border-radius: 4px;
+    background: #E6F4F8;
+    border: 1px solid #B8E1ED;
+    font-size: 12px;
+    font-weight: 500;
+    color: #0C7D9E;
+    white-space: nowrap;
+}
+
+.flow-signature-subtext {
+    font-size: 11px;
+    color: #64748B;
+    font-weight: 400;
+}
+
+.template-mono-ver {
+    font-family: 'DM Mono', monospace, ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas;
+    font-size: 12px;
+    font-weight: 600;
+    color: #0C7D9E;
+    background: #F0F9FC;
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 4px;
+    border: 1px solid #D1ECF4;
+}
+
+.template-date-sub {
+    font-size: 11px;
+    color: #64748B;
+    margin-top: 4px;
+}
+
+.status-dot-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 10px;
+    border-radius: 9999px;
+    font-size: 12px;
+    font-weight: 500;
+    white-space: nowrap;
+}
+
+.status-dot-badge .status-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    display: inline-block;
+}
+
+.status-dot-badge.active {
+    background: #ECFDF5;
+    color: #065F46;
+    border: 1px solid #A7F3D0;
+}
+
+.status-dot-badge.active .status-dot {
+    background: #10B981;
+}
+
+.status-dot-badge.inactive {
+    background: #F1F5F9;
+    color: #475569;
+    border: 1px solid #CBD5E1;
+}
+
+.status-dot-badge.inactive .status-dot {
+    background: #94A3B8;
+}
+
+.btn-edit-outline {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 6px 14px;
+    border-radius: 4px;
+    font-size: 13px;
+    font-weight: 500;
+    text-decoration: none;
+    background: #FFFFFF;
+    border: 1px solid #CBD5E1;
+    color: #0C7D9E;
+    transition: all 0.15s ease;
+}
+
+.btn-edit-outline:hover {
+    background: #F0F9FC;
+    border-color: #0C7D9E;
+    color: #096A86;
+}
+
+/* Pagination Bar (Figma #277:1663) */
+.staff-pagination-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    margin-top: 20px;
+    flex-wrap: wrap;
+}
+
+.staff-pagination-info {
+    font-size: 13px;
+    color: #64748B;
+}
+
+.staff-page-btn {
+    width: 32px;
+    height: 32px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid #DDE3EC;
+    background: #FFFFFF;
+    border-radius: 4px;
+    font-size: 13px;
+    font-weight: 500;
+    color: #334155;
+    cursor: pointer;
+    transition: all 0.15s ease;
+}
+
+.staff-page-btn.active {
+    background: #0C7D9E;
+    border-color: #0C7D9E;
+    color: #FFFFFF;
+    font-weight: 600;
+}
+
+.staff-page-btn:not(.active):not(:disabled):hover {
+    background: #F8FAFC;
+    border-color: #CBD5E1;
+    color: #0B1F3A;
+}
+
+/* Empty State (Figma #244:123) */
+.staff-empty-state-box {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 48px 24px;
+    text-align: center;
+    border: 1px dashed #DDE3EC;
+    border-radius: 8px;
+    background: #F8FAFC;
+    margin-bottom: 24px;
+}
+
+.staff-empty-icon-circle {
+    width: 64px;
+    height: 64px;
+    border-radius: 50%;
+    background: #E6F4F8;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-bottom: 16px;
+}
+
+.staff-empty-title {
+    font-size: 16px;
+    font-weight: 600;
+    color: #0B1F3A;
+    margin: 0 0 6px 0;
+}
+
+.staff-empty-desc {
+    font-size: 14px;
+    color: #64748B;
+    margin: 0 0 20px 0;
+    max-width: 400px;
+}
+
