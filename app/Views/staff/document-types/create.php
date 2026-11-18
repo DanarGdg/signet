@@ -200,7 +200,8 @@
 
                     <div id="route-steps-list" style="margin-bottom: 16px;">
                         <!-- Step 1: Periksa Admin Prodi -->
-                        <div class="route-step-card" style="padding: 13px 25px;">
+                        <div class="route-step-card" id="step-card-1" style="padding: 13px 25px;">
+                            <input type="hidden" name="workflow_steps[]" value="Admin Prodi" class="step-role-input">
                             <div class="route-step-left">
                                 <svg width="8" height="14" viewBox="0 0 8 14" fill="none" xmlns="http://www.w3.org/2000/svg">
                                     <circle cx="2" cy="2.5" r="1.2" fill="#64748B"/>
@@ -212,12 +213,13 @@
                                 </svg>
                                 <span class="route-step-badge-num">1</span>
                                 <span class="route-pill-item">Periksa</span>
-                                <span class="route-pill-item">Admin Prodi</span>
+                                <span class="route-pill-item" id="step-1-examiner-label">Admin Prodi</span>
                                 <svg width="12" height="16" viewBox="0 0 12 16" fill="none" xmlns="http://www.w3.org/2000/svg">
                                     <rect x="1.5" y="6.5" width="9" height="7.5" rx="1.2" stroke="#64748B" stroke-width="1.3"/>
                                     <path d="M3.5 6.5V4.5C3.5 3.12 4.62 2 6 2C7.38 2 8.5 3.12 8.5 4.5V6.5" stroke="#64748B" stroke-width="1.3"/>
                                 </svg>
                             </div>
+                            <div class="route-step-error-msg" id="step-1-error" style="display: none;">Jabatan sudah ada di alur ini.</div>
                         </div>
                     </div>
 
@@ -228,7 +230,7 @@
                         <span>Tambah Penandatangan</span>
                     </button>
 
-                    <button type="button" class="btn-route-add-step" onclick="addDefaultSignerStep()">
+                    <button type="button" class="btn-route-add-step" onclick="addNewStepPrompt()">
                         <svg width="11" height="11" viewBox="0 0 11 11" fill="none" xmlns="http://www.w3.org/2000/svg">
                             <path d="M5.5 1V10M1 5.5H10" stroke="#0C7D9E" stroke-width="1.5" stroke-linecap="round"/>
                         </svg>
@@ -242,6 +244,24 @@
                         </svg>
                         <span id="route-warning-text">Alur belum memiliki penandatangan.</span>
                     </div>
+
+                    <!-- Figma Frame #257:1820 — Banner Peringatan Penanda Tidak Cocok -->
+                    <div class="route-mismatch-banner" id="route-mismatch-box">
+                        <svg width="18" height="18" viewBox="0 0 18 18" fill="none" xmlns="http://www.w3.org/2000/svg" style="flex-shrink: 0;">
+                            <path d="M9 2L16.5 15H1.5L9 2Z" fill="#F59E0B"/>
+                            <path d="M9 7V10M9 12.5H9.008" stroke="white" stroke-width="1.6" stroke-linecap="round"/>
+                        </svg>
+                        <div>
+                            <strong>Penanda tidak cocok:</strong> <code>{{ttd_kajur}}</code> ada di template tetapi tidak ada langkah Tanda Tangan untuk Kajur.
+                        </div>
+                    </div>
+
+                    <!-- Figma Frame #257:1924 — Banner Status Alur Tidak Valid -->
+                    <div class="route-invalid-banner" id="route-invalid-banner" style="display: none;">
+                        <span class="badge-route-error">Error</span>
+                        <span>Alur tidak valid: jabatan ganda.</span>
+                    </div>
+                    <input type="hidden" name="template_markers" id="input-template-markers" value="{{nomor_surat}},{{ttd_kajur}}">
                 </div>
 
                 <!-- Card 2: Pratinjau untuk mahasiswa -->
@@ -430,16 +450,19 @@ function addDefaultSignerStep() {
     if (list) {
         const connDiv = document.createElement('div');
         connDiv.className = 'route-step-connector';
+        connDiv.id = 'conn-step-2';
         connDiv.innerHTML = '<div class="route-step-connector-line"></div>';
         list.appendChild(connDiv);
 
         const stepDiv = document.createElement('div');
         stepDiv.className = 'route-step-card';
+        stepDiv.id = 'step-card-2';
         stepDiv.style.background = '#FFFFFF';
         stepDiv.style.border = '1px solid #FFCC00';
         stepDiv.style.borderLeft = '4px solid #FFCC00';
         stepDiv.style.borderRadius = '12px';
         stepDiv.innerHTML = `
+            <input type="hidden" name="workflow_steps[]" value="Kajur" class="step-role-input">
             <div class="route-step-left">
                 <span class="route-step-badge-num">2</span>
                 <span class="route-pill-item">Kajur</span>
@@ -447,16 +470,16 @@ function addDefaultSignerStep() {
                     <span style="color: #1E293B; font-weight: 500;">Tanda Tangan</span>
                 </span>
             </div>
+            <div style="display: flex; align-items: center; gap: 6px;">
+                <button type="button" onclick="removeStep(2)" style="width: 28px; height: 28px; background: #FFFFFF; border: 1px solid #CBD5E1; border-radius: 4px; display: inline-flex; align-items: center; justify-content: center; cursor: pointer;">
+                    <svg width="11" height="12" viewBox="0 0 11 12" fill="none" xmlns="http://www.w3.org/2000/svg">
+                        <path d="M1.5 3H9.5M3.8 3V2C3.8 1.45 4.25 1 4.8 1H6.2C6.75 1 7.2 1.45 7.2 2V3M2.6 3V9.5C2.6 10.05 3.05 10.5 3.6 10.5H7.4C7.95 10.5 8.4 10.05 8.4 9.5V3" stroke="#EF4444" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
+                    </svg>
+                </button>
+            </div>
+            <div class="route-step-error-msg" id="step-2-error" style="display: none;">Jabatan sudah ada di alur ini.</div>
         `;
         list.appendChild(stepDiv);
-    }
-
-    const warnBox = document.getElementById('route-warning-box');
-    if (warnBox) {
-        warnBox.style.background = '#DCFCE7';
-        warnBox.style.borderColor = '#86EFAC';
-        warnBox.style.color = '#1E293B';
-        warnBox.innerHTML = '<span>✓ Alur valid: ada 1 penandatangan.</span>';
     }
 
     const previewLabel = document.getElementById('preview-signer-label');
@@ -467,16 +490,197 @@ function addDefaultSignerStep() {
         previewLabel.style.color = '#5B6B82';
     }
 
+    validateWorkflow();
+}
+
+function addNewStepPrompt() {
+    const list = document.getElementById('route-steps-list');
+    if (!list) return;
+
+    const currentCount = list.querySelectorAll('.route-step-card').length;
+    const nextNum = currentCount + 1;
+    // Default to Kajur if clicked again or prompt
+    const role = (nextNum === 2 && !hasSignerAdded) ? 'Kajur' : (nextNum === 3 ? 'Kajur' : 'Kaprodi');
+
+    const connDiv = document.createElement('div');
+    connDiv.className = 'route-step-connector';
+    connDiv.id = 'conn-step-' + nextNum;
+    connDiv.innerHTML = '<div class="route-step-connector-line"></div>';
+    list.appendChild(connDiv);
+
+    const stepDiv = document.createElement('div');
+    stepDiv.className = 'route-step-card';
+    stepDiv.id = 'step-card-' + nextNum;
+    stepDiv.style.background = '#FFFFFF';
+    stepDiv.style.border = '1px solid #DDE3EC';
+    stepDiv.style.borderRadius = '12px';
+    stepDiv.innerHTML = `
+        <input type="hidden" name="workflow_steps[]" value="${role}" class="step-role-input">
+        <div class="route-step-left">
+            <span class="route-step-badge-num">${nextNum}</span>
+            <span class="route-pill-item">${role}</span>
+            <span class="route-pill-item" style="display: inline-flex; align-items: center; gap: 6px;">
+                <span style="color: #1E293B; font-weight: 500;">Tanda Tangan</span>
+            </span>
+        </div>
+        <div style="display: flex; align-items: center; gap: 6px;">
+            <button type="button" onclick="removeStep(${nextNum})" style="width: 28px; height: 28px; background: #FFFFFF; border: 1px solid #CBD5E1; border-radius: 4px; display: inline-flex; align-items: center; justify-content: center; cursor: pointer;">
+                <svg width="11" height="12" viewBox="0 0 11 12" fill="none" xmlns="http://www.w3.org/2000/svg">
+                    <path d="M1.5 3H9.5M3.8 3V2C3.8 1.45 4.25 1 4.8 1H6.2C6.75 1 7.2 1.45 7.2 2V3M2.6 3V9.5C2.6 10.05 3.05 10.5 3.6 10.5H7.4C7.95 10.5 8.4 10.05 8.4 9.5V3" stroke="#EF4444" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+            </button>
+        </div>
+        <div class="route-step-error-msg" id="step-${nextNum}-error" style="display: none;">Jabatan sudah ada di alur ini.</div>
+    `;
+    list.appendChild(stepDiv);
+
+    validateWorkflow();
+}
+
+function removeStep(stepNum) {
+    const card = document.getElementById('step-card-' + stepNum);
+    const conn = document.getElementById('conn-step-' + stepNum);
+    if (card) card.remove();
+    if (conn) conn.remove();
+
+    if (stepNum === 2) {
+        hasSignerAdded = false;
+        const previewLabel = document.getElementById('preview-signer-label');
+        if (previewLabel) {
+            previewLabel.textContent = 'Penandatangan (Belum diatur)';
+            previewLabel.style.fontStyle = 'italic';
+            previewLabel.style.fontWeight = '500';
+            previewLabel.style.color = '#5B6B82';
+        }
+    }
+
+    validateWorkflow();
+}
+
+/**
+ * Validasi Alur: Deteksi duplikasi jabatan dan konflik penanda template (Figma #257:1637)
+ */
+function checkDuplicateRoles() {
+    const stepInputs = document.querySelectorAll('#route-steps-list .step-role-input');
+    const roleCounts = {};
+    const rolesList = [];
+
+    stepInputs.forEach(input => {
+        const role = input.value.trim();
+        rolesList.push(role);
+        roleCounts[role] = (roleCounts[role] || 0) + 1;
+    });
+
+    let hasDuplicate = false;
+    stepInputs.forEach(input => {
+        const card = input.closest('.route-step-card');
+        const errorMsg = card ? card.querySelector('.route-step-error-msg') : null;
+        const role = input.value.trim();
+
+        if (roleCounts[role] > 1) {
+            hasDuplicate = true;
+            if (card) card.classList.add('error');
+            if (errorMsg) errorMsg.style.display = 'flex';
+        } else {
+            if (card) card.classList.remove('error');
+            if (errorMsg) errorMsg.style.display = 'none';
+        }
+    });
+
+    const invalidBanner = document.getElementById('route-invalid-banner');
+    if (invalidBanner) {
+        invalidBanner.style.display = hasDuplicate ? 'flex' : 'none';
+    }
+
+    return hasDuplicate;
+}
+
+function checkTemplateMismatch() {
+    const stepInputs = document.querySelectorAll('#route-steps-list .step-role-input');
+    const roles = Array.from(stepInputs).map(i => i.value.trim().toLowerCase());
+    const hasKajur = roles.some(r => r.includes('kajur'));
+
+    const mismatchBox = document.getElementById('route-mismatch-box');
+    const hasMismatch = !hasKajur;
+
+    if (mismatchBox) {
+        mismatchBox.style.display = hasMismatch ? 'flex' : 'none';
+    }
+
+    return hasMismatch;
+}
+
+function validateWorkflow() {
+    const hasDuplicate = checkDuplicateRoles();
+    const hasMismatch = checkTemplateMismatch();
+    const list = document.getElementById('route-steps-list');
+    const stepCards = list ? list.querySelectorAll('.route-step-card') : [];
+    const hasSigner = stepCards.length > 1;
+
+    const warnBox = document.getElementById('route-warning-box');
+    const warnText = document.getElementById('route-warning-text');
+
+    if (hasDuplicate) {
+        if (warnBox) warnBox.style.display = 'none';
+    } else if (!hasSigner) {
+        if (warnBox) {
+            warnBox.style.display = 'flex';
+            warnBox.style.background = '#FEF3C7';
+            warnBox.style.borderColor = '#FCD34D';
+            warnBox.style.color = '#92400E';
+        }
+        if (warnText) warnText.textContent = 'Alur belum memiliki penandatangan.';
+    } else {
+        if (warnBox) {
+            warnBox.style.display = 'flex';
+            warnBox.style.background = '#DCFCE7';
+            warnBox.style.borderColor = '#86EFAC';
+            warnBox.style.color = '#1E293B';
+        }
+        if (warnText) warnText.innerHTML = '<span>✓ Alur valid: ada 1 penandatangan.</span>';
+    }
+
     syncSubmitButtonState();
+    return !hasDuplicate && !hasMismatch && hasSigner;
 }
 
 function syncSubmitButtonState() {
     const nameInput = document.getElementById('input-doc-name');
     const btnTop = document.getElementById('btn-submit-top');
     const btnBottom = document.getElementById('btn-submit-bottom');
-    const isReady = nameInput && nameInput.value.trim().length > 0;
 
-    if (btnTop) btnTop.style.background = isReady ? '#0C7D9E' : '#94A3B8';
-    if (btnBottom) btnBottom.style.background = isReady ? '#0C7D9E' : '#94A3B8';
+    const hasDuplicate = checkDuplicateRoles();
+    const hasMismatch = checkTemplateMismatch();
+    const isNameFilled = nameInput && nameInput.value.trim().length > 0;
+    const isReady = isNameFilled && !hasDuplicate && !hasMismatch;
+
+    const activeColor = '#0C7D9E';
+    const disabledColor = '#94A3B8';
+
+    if (btnTop) {
+        btnTop.style.background = isReady ? activeColor : disabledColor;
+    }
+    if (btnBottom) {
+        btnBottom.style.background = isReady ? activeColor : disabledColor;
+    }
 }
+
+document.addEventListener('DOMContentLoaded', function() {
+    const form = document.getElementById('form-create-doctype');
+    if (form) {
+        form.addEventListener('submit', function(e) {
+            if (!validateWorkflow()) {
+                e.preventDefault();
+                const hasDuplicate = checkDuplicateRoles();
+                const hasMismatch = checkTemplateMismatch();
+                if (hasDuplicate) {
+                    alert('Tidak dapat menyimpan: Alur tidak valid (jabatan ganda).');
+                } else if (hasMismatch) {
+                    alert('Tidak dapat menyimpan: Penanda template {{ttd_kajur}} tidak cocok dengan alur penandatangan.');
+                }
+                return false;
+            }
+        });
+    }
+});
 </script>

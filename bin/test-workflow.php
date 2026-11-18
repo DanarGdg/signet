@@ -70,6 +70,7 @@ $testSuites = [
     'Unit: Kolom Aksi Tabel & Floating Modal Template Surat (StaffTemplateSuratActionModal)' => new \Tests\Unit\StaffTemplateSuratActionModalTest(),
     'Unit: Pemulihan CSS Komponen Kunci Index Jenis Dokumen (StaffDocumentTypeCssAndKeyComponents)' => new \Tests\Unit\StaffDocumentTypeCssAndKeyComponentsTest(),
     'Unit: Styling Form Tambah & Edit Jenis Dokumen (StaffDocumentTypeFormStylingAndInteractivity)' => new \Tests\Unit\StaffDocumentTypeFormStylingAndInteractivityTest(),
+    'Unit: Validasi Alur & Penanda Mismatch Jenis Dokumen (StaffDocumentTypeValidationAndMismatch)' => new \Tests\Unit\StaffDocumentTypeValidationAndMismatchTest(),
     'Integrasi: Pengujian Terintegrasi Arsip Surat & Hasil Pengajuan Massal (StaffArchiveAndBatchResult)' => new \Tests\Unit\StaffArchiveAndBatchResultTest(),
 ];
 
