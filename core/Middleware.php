@@ -7,9 +7,26 @@ use App\Helpers\Session;
 use App\Helpers\Flash;
 
 class Middleware {
+    private static function isAjaxRequest(): bool {
+        $xRequestedWith = strtolower($_SERVER['HTTP_X_REQUESTED_WITH'] ?? '');
+        $httpAccept = strtolower($_SERVER['HTTP_ACCEPT'] ?? '');
+        return $xRequestedWith === 'xmlhttprequest' || str_contains($httpAccept, 'application/json');
+    }
+
     public static function execute(string $middlewareName): void {
         if ($middlewareName === 'auth') {
             if (!Session::has('user')) {
+                if (self::isAjaxRequest()) {
+                    http_response_code(401);
+                    header('Content-Type: application/json; charset=utf-8');
+                    echo json_encode([
+                        'ok'      => false,
+                        'status'  => 'error',
+                        'error'   => 'Sesi Anda telah berakhir. Silakan muat ulang halaman dan masuk kembali.',
+                        'message' => 'Sesi Anda telah berakhir. Silakan muat ulang halaman dan masuk kembali.',
+                    ]);
+                    exit;
+                }
                 Flash::set('warning', 'Silakan masuk terlebih dahulu untuk mengakses halaman tersebut.');
                 (new Response())->redirect('/login');
             }
@@ -27,6 +44,17 @@ class Middleware {
             $userRole = (string) Session::get('role');
 
             if (!in_array($userRole, $requiredRoles, true)) {
+                if (self::isAjaxRequest()) {
+                    http_response_code(403);
+                    header('Content-Type: application/json; charset=utf-8');
+                    echo json_encode([
+                        'ok'      => false,
+                        'status'  => 'error',
+                        'error'   => 'Anda tidak memiliki hak akses untuk tindakan ini.',
+                        'message' => 'Anda tidak memiliki hak akses untuk tindakan ini.',
+                    ]);
+                    exit;
+                }
                 http_response_code(403);
                 $viewPath = BASE_PATH . '/app/Views/errors/403.php';
                 if (file_exists($viewPath)) {
@@ -56,14 +84,13 @@ class Middleware {
             $sessionToken = (string) Session::get('_csrf_token');
 
             if (empty($sessionToken) || empty($token) || !hash_equals($sessionToken, (string) $token)) {
-                $isAjax = (!empty($_SERVER['HTTP_X_REQUESTED_WITH']) && strtolower($_SERVER['HTTP_X_REQUESTED_WITH']) === 'xmlhttprequest')
-                    || str_contains($_SERVER['HTTP_ACCEPT'] ?? '', 'application/json');
-
-                if ($isAjax) {
+                if (self::isAjaxRequest()) {
                     http_response_code(403);
                     header('Content-Type: application/json; charset=utf-8');
                     echo json_encode([
+                        'ok'      => false,
                         'status'  => 'error',
+                        'error'   => 'Token keamanan (CSRF) kedaluwarsa. Silakan muat ulang halaman lalu coba lagi.',
                         'message' => 'Token CSRF tidak valid atau sesi Anda telah berakhir. Silakan muat ulang halaman.',
                     ]);
                     exit;

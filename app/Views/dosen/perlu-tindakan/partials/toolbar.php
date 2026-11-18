@@ -22,23 +22,25 @@ $defaultRole = $defaultRole ?? '';
     <div class="dpt-filter-group">
         <select id="dptRole" class="filter-control dpt-select" aria-label="Jabatan">
             <option value="">Semua Jabatan</option>
-            <?php foreach ($roleOptions as $role): ?>
-                <option value="<?= e($role) ?>"<?= $role === $defaultRole ? ' selected' : '' ?>><?= e($role) ?></option>
+            <?php foreach ($roleOptions as $roleOpt): ?>
+                <?php
+                    $optVal = is_array($roleOpt) ? (string) ($roleOpt['value'] ?? '') : (string) $roleOpt;
+                    $optLabel = is_array($roleOpt) ? (string) ($roleOpt['label'] ?? $optVal) : (string) $roleOpt;
+                    $isSelected = ($defaultRole !== '' && mb_strtolower($optVal) === mb_strtolower($defaultRole));
+                ?>
+                <option value="<?= e($optVal) ?>"<?= $isSelected ? ' selected' : '' ?>><?= e($optLabel) ?></option>
             <?php endforeach; ?>
         </select>
-
-        <span class="dpt-role-chip" id="dptRoleChip"<?= $defaultRole === '' ? ' hidden' : '' ?>>
-            <span>Sebagai <span id="dptRoleChipText"><?= e($defaultRole) ?></span></span>
-            <button type="button" class="dpt-role-chip-clear" id="dptRoleChipClear" aria-label="Hapus filter jabatan">&times;</button>
-        </span>
     </div>
 
     <div class="dpt-filter-group dpt-filter-group--sort">
-        <span class="filter-label">Urutkan:</span>
-        <select id="dptSort" class="filter-control dpt-select" aria-label="Urutkan">
-            <option value="oldest">Terlama Menunggu</option>
-            <option value="newest">Terbaru Menunggu</option>
-            <option value="code">No. Pengajuan</option>
-        </select>
+        <div class="dpt-sort-box">
+            <span class="dpt-sort-prefix">Urutkan:</span>
+            <select id="dptSort" class="filter-control dpt-select dpt-sort-select" aria-label="Urutkan">
+                <option value="oldest">Terlama Menunggu</option>
+                <option value="newest">Terbaru Menunggu</option>
+                <option value="code">No. Pengajuan</option>
+            </select>
+        </div>
     </div>
 </div>

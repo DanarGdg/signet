@@ -483,17 +483,17 @@ $requesterName = $request['requester_name'] ?? ($user['name'] ?? 'Dosen');
                     <!-- Action Buttons (Figma #533:4330) -->
                     <div style="display: flex; flex-direction: column; gap: 10px; padding-top: 20px;">
                         <?php
-                        $sentFilePath = !empty($request['sent_file_path']) ? base_url(ltrim($request['sent_file_path'], '/')) : '#';
+                        $sentDownloadUrl = base_url('/dosen/minta-surat/' . urlencode((string) $request['id']) . '/download');
                         $sentFileName = $request['sent_file_name'] ?? ('Surat_Sah_' . ($request['request_code'] ?? 'PMT') . '.pdf');
                         ?>
-                        <a href="<?= e($sentFilePath) ?>" download="<?= e($sentFileName) ?>" style="display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; padding: 12px 20px; border-radius: 8px; background: #0C7D9E; color: #FFFFFF; font-family: 'DM Sans', sans-serif; font-size: 16px; font-weight: 600; text-decoration: none; box-shadow: 0 1px 2px rgba(0,0,0,0.05); transition: background-color 0.2s ease;">
+                        <a href="<?= e($sentDownloadUrl) ?>" download="<?= e($sentFileName) ?>" style="display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; padding: 12px 20px; border-radius: 8px; background: #0C7D9E; color: #FFFFFF; font-family: 'DM Sans', sans-serif; font-size: 16px; font-weight: 600; text-decoration: none; box-shadow: 0 1px 2px rgba(0,0,0,0.05); transition: background-color 0.2s ease;">
                             <svg width="12" height="12" viewBox="0 0 12 12" fill="none" xmlns="http://www.w3.org/2000/svg">
                                 <path d="M6 9L2.25 5.25L3.3 4.1625L5.25 6.1125V0H6.75V6.1125L8.7 4.1625L9.75 5.25L6 9M1.5 12C1.0875 12 0.734375 11.8531 0.440625 11.5594C0.146875 11.2656 0 10.9125 0 10.5V8.25H1.5V10.5H10.5V8.25H12V10.5C12 10.9125 11.8531 11.2656 11.5594 11.5594C11.2656 11.8531 10.9125 12 10.5 12H1.5V12" fill="white"/>
                             </svg>
                             <span>Unduh Surat Sah</span>
                         </a>
 
-                        <a href="<?= base_url('/verifikasi') ?>" style="display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; padding: 12px 20px; border-radius: 8px; border: 1px solid #0C7D9E; background: #FFFFFF; color: #0C7D9E; font-family: 'DM Sans', sans-serif; font-size: 16px; font-weight: 500; text-decoration: none; transition: background-color 0.2s ease;">
+                        <a href="<?= base_url('/verification?code=' . urlencode((string) $documentNumber)) ?>" style="display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; padding: 12px 20px; border-radius: 8px; border: 1px solid #0C7D9E; background: #FFFFFF; color: #0C7D9E; font-family: 'DM Sans', sans-serif; font-size: 16px; font-weight: 500; text-decoration: none; transition: background-color 0.2s ease;">
                             <svg width="12" height="15" viewBox="0 0 12 15" fill="none" xmlns="http://www.w3.org/2000/svg">
                                 <path d="M5.2125 10.1625L9.45 5.925L8.38125 4.85625L5.2125 8.025L3.6375 6.45L2.56875 7.51875L5.2125 10.1625M6 15C4.2625 14.5625 2.82812 13.5656 1.69687 12.0094C0.565625 10.4531 0 8.725 0 6.825V2.25L6 0L12 2.25V6.825C12 8.725 11.4344 10.4531 10.3031 12.0094C9.17188 13.5656 7.7375 14.5625 6 15M6 13.425C7.3 13.0125 8.375 12.1875 9.225 10.95C10.075 9.7125 10.5 8.3375 10.5 6.825V3.28125L6 1.59375L1.5 3.28125V6.825C1.5 8.3375 1.925 9.7125 2.775 10.95C3.625 12.1875 4.7 13.0125 6 13.425Z" fill="#0C7D9E"/>
                             </svg>
@@ -539,7 +539,7 @@ $requesterName = $request['requester_name'] ?? ($user['name'] ?? 'Dosen');
                             </div>
                         </div>
 
-                        <a href="<?= e(!empty($request['sent_file_path']) ? base_url(ltrim($request['sent_file_path'], '/')) : '#') ?>" download style="display: inline-flex; align-items: center; gap: 6px; font-family: 'DM Sans', sans-serif; font-size: 14px; font-weight: 600; color: #0C7D9E; text-decoration: none; padding: 4px 8px; flex-shrink: 0;">
+                        <a href="<?= e(base_url('/dosen/minta-surat/' . urlencode((string) $request['id']) . '/download')) ?>" download style="display: inline-flex; align-items: center; gap: 6px; font-family: 'DM Sans', sans-serif; font-size: 14px; font-weight: 600; color: #0C7D9E; text-decoration: none; padding: 4px 8px; flex-shrink: 0;">
                             <svg width="12" height="12" viewBox="0 0 12 12" fill="none" xmlns="http://www.w3.org/2000/svg">
                                 <path d="M6 9L2.25 5.25L3.3 4.1625L5.25 6.1125V0H6.75V6.1125L8.7 4.1625L9.75 5.25L6 9M1.5 12C1.0875 12 0.734375 11.8531 0.440625 11.5594C0.146875 11.2656 0 10.9125 0 10.5V8.25H1.5V10.5H10.5V8.25H12V10.5C12 10.9125 11.8531 11.2656 11.5594 11.5594C11.2656 11.8531 10.9125 12 10.5 12H1.5V12" fill="#0C7D9E"/>
                             </svg>

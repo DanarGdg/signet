@@ -245,7 +245,7 @@ $formatIndoDateTime = function (?string $dateStr): array {
                                     <div style="display: inline-flex; align-items: center; justify-content: center; gap: 6px;">
                                         <!-- Unduh Dokumen Sah (Solid Teal #0C7D9E) -->
                                         <?php if (!empty($item['letter_number']) && $item['action_type'] === 'signed'): ?>
-                                            <a href="<?= base_url('/document/download/' . $item['document_id']) ?>" 
+                                            <a href="<?= base_url('/documents/download/' . $item['document_id']) ?>" 
                                                title="Unduh Dokumen Sah"
                                                style="display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; background-color: #0C7D9E; border-radius: 4px; text-decoration: none; transition: background-color 0.2s ease;">
                                                 <svg width="14" height="14" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
@@ -264,7 +264,7 @@ $formatIndoDateTime = function (?string $dateStr): array {
                                         <?php endif; ?>
 
                                         <!-- Verifikasi Dokumen (Border #0C7D9E / #CBD5E1) -->
-                                        <a href="<?= base_url('/verifikasi?code=' . urlencode(!empty($item['letter_number']) ? $item['letter_number'] : $item['submission_code'])) ?>" 
+                                        <a href="<?= base_url('/verification?code=' . urlencode(!empty($item['letter_number']) ? $item['letter_number'] : $item['submission_code'])) ?>" 
                                            title="Verifikasi Dokumen"
                                            target="_blank"
                                            style="display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; background-color: #FFFFFF; border: 1px solid #0C7D9E; border-radius: 4px; text-decoration: none; transition: all 0.2s ease;">
@@ -274,7 +274,7 @@ $formatIndoDateTime = function (?string $dateStr): array {
                                         </a>
 
                                         <!-- Pratinjau Dokumen (Border #CBD5E1) -->
-                                        <a href="<?= base_url('/document/preview/' . $item['document_id']) ?>" 
+                                        <a href="<?= base_url('/documents/preview/' . $item['document_id']) ?>" 
                                            title="Pratinjau Dokumen"
                                            target="_blank"
                                            style="display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; background-color: #FFFFFF; border: 1px solid #CBD5E1; border-radius: 4px; text-decoration: none; transition: all 0.2s ease;">

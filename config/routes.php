@@ -59,6 +59,8 @@ $router->post('/self-sign/sign', [SelfSignController::class, 'signDocument'], ['
 // === Verifikasi Dokumen (Fase 6) ===
 $router->get('/verification', [VerificationController::class, 'index']);
 $router->post('/verification/check', [VerificationController::class, 'check'], ['csrf']);
+$router->get('/verifikasi', [VerificationController::class, 'index']);
+$router->post('/verifikasi/check', [VerificationController::class, 'check'], ['csrf']);
 
 // === Pengaturan Tanda Tangan & PIN (Fase 6) ===
 $router->get('/settings/signature', [SettingsController::class, 'signature'], ['auth']);
@@ -87,6 +89,8 @@ $router->get('/staff/queue/detail/{id}', [\App\Controllers\Staff\DocumentQueueCo
 $router->get('/staff/queue/verify/{id}', [\App\Controllers\Staff\DocumentQueueController::class, 'detail'], ['auth', 'role:staff_tu']);
 $router->get('/documents/download/{id}', [\App\Controllers\Staff\DocumentQueueController::class, 'download'], ['auth']);
 $router->get('/documents/preview/{id}', [\App\Controllers\Staff\DocumentQueueController::class, 'preview'], ['auth']);
+$router->get('/document/download/{id}', [\App\Controllers\Staff\DocumentQueueController::class, 'download'], ['auth']);
+$router->get('/document/preview/{id}', [\App\Controllers\Staff\DocumentQueueController::class, 'preview'], ['auth']);
 
 // Modul Pengajuan Saya (Staff TU)
 $router->get('/staff/pengajuan-saya/dalam-proses', [\App\Controllers\Staff\PengajuanSayaController::class, 'inProgress'], ['auth', 'role:staff_tu']);
@@ -157,10 +161,12 @@ $router->get('/dosen/perlu-tindakan/{mode}/{id}/pdf', [DosenActionController::cl
 $router->post('/dosen/perlu-tindakan/{mode}/{id}/tindakan', [DosenActionController::class, 'submitDetailAction'], ['auth', 'role:dosen', 'csrf']);
 $router->get('/dosen/perlu-tindakan/dokumen/{id}', [DosenActionController::class, 'review'], ['auth', 'role:dosen']);
 $router->get('/dosen/perlu-tindakan/dari-mahasiswa', [DosenActionController::class, 'fromStudent'], ['auth', 'role:dosen']);
+$router->post('/dosen/perlu-tindakan/massal', [DosenActionController::class, 'submitMassAction'], ['auth', 'role:dosen', 'csrf']);
 
 // 3. Minta Surat (Tiket 01 - 06)
 $router->get('/dosen/minta-surat', [MintaSuratController::class, 'index'], ['auth', 'role:dosen']);
 $router->get('/dosen/minta-surat/create', [MintaSuratController::class, 'create'], ['auth', 'role:dosen']);
+$router->get('/dosen/minta-surat/{id}/download', [MintaSuratController::class, 'download'], ['auth', 'role:dosen']);
 $router->get('/dosen/minta-surat/{id}', [MintaSuratController::class, 'detail'], ['auth', 'role:dosen']);
 $router->post('/dosen/minta-surat', [MintaSuratController::class, 'store'], ['auth', 'role:dosen', 'csrf']);
 $router->post('/dosen/minta-surat/store', [MintaSuratController::class, 'store'], ['auth', 'role:dosen', 'csrf']);

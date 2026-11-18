@@ -43,8 +43,7 @@ $actionIconSvg = $actionIcon === 'check' ? $iconCheck : $iconPen;
                 <h2 class="dpt-group-title">
                     <?= e($group['name']) ?> · <span class="dpt-group-count"><?= $docCount ?></span>
                 </h2>
-                <!-- TODO: Aksi massal per grup. Belum ada proses persetujuan atau popup konfirmasi di halaman ini. -->
-                <button type="button" class="btn btn-outline dpt-btn dpt-btn-mass-group" disabled>
+                <button type="button" class="btn btn-outline dpt-btn dpt-btn-mass-group"<?= $docCount === 0 ? ' disabled' : '' ?>>
                     <?= $actionIconSvg ?>
                     <span><?= e($massLabel) ?></span>
                     <span class="dpt-count" hidden></span>
@@ -62,16 +61,17 @@ $actionIconSvg = $actionIcon === 'check' ? $iconCheck : $iconPen;
                             <th>Pemohon</th>
                             <th>Alur</th>
                             <th>Peran</th>
-                            <th>Menunggu</th>
+                            <th class="dpt-col-wait">Menunggu</th>
                             <th class="dpt-col-action">Aksi</th>
                         </tr>
                     </thead>
                     <tbody class="dpt-tbody">
-                        <?php foreach ($group['documents'] as $doc): ?>
+                        <?php foreach ($group['documents'] as $rowIndex => $doc): ?>
                             <?php
                                 $days     = (int) $doc['waiting_days'];
                                 $isAlert  = $waitAlertDays === 0 || $days >= $waitAlertDays;
                                 $isUrgent = $days >= $urgentDays;
+                                $isExtra  = $rowIndex >= 4;
                                 $searchText = mb_strtolower($group['name'] . ' ' . $doc['code'] . ' ' . $doc['applicant'] . ' ' . $doc['applicant_meta']);
                             ?>
                             <tr class="dpt-row"
@@ -83,7 +83,7 @@ $actionIconSvg = $actionIcon === 'check' ? $iconCheck : $iconPen;
                                 data-applicant="<?= e($doc['applicant']) ?>"
                                 data-applicant-meta="<?= e($doc['applicant_meta']) ?>"
                                 data-group-name="<?= e($group['name']) ?>"
-                                data-group-key="<?= e($group['key']) ?>">
+                                data-group-key="<?= e($group['key']) ?>"<?= $isExtra ? ' data-extra-row="true" hidden' : '' ?>>
                                 <td class="dpt-col-check">
                                     <input type="checkbox" class="dpt-check dpt-row-check" value="<?= (int) $doc['id'] ?>" aria-label="Pilih <?= e($doc['code']) ?>">
                                 </td>
@@ -102,6 +102,8 @@ $actionIconSvg = $actionIcon === 'check' ? $iconCheck : $iconPen;
                                                 <span class="dpt-flow-dot" aria-hidden="true">
                                                     <?php if ($step['state'] === 'done'): ?>
                                                         <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+                                                    <?php elseif ($step['state'] === 'pending'): ?>
+                                                        <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="#94A3B8" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 14"/></svg>
                                                     <?php endif; ?>
                                                 </span>
                                                 <span class="dpt-flow-label"><?= e($step['label']) ?></span>
@@ -112,7 +114,7 @@ $actionIconSvg = $actionIcon === 'check' ? $iconCheck : $iconPen;
                                 <td>
                                     <span class="dpt-role-badge"><?= e($doc['role']) ?></span>
                                 </td>
-                                <td>
+                                <td class="dpt-col-wait">
                                     <span class="dpt-wait<?= $isAlert ? ' is-alert' : '' ?>">
                                         <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
                                         <span><?= $days ?> hari</span>
@@ -122,20 +124,37 @@ $actionIconSvg = $actionIcon === 'check' ? $iconCheck : $iconPen;
                                     <?php endif; ?>
                                 </td>
                                 <td class="dpt-col-action">
-                                    <a href="<?= e(base_url($detailPath . (int) $doc['id'])) ?>" class="dpt-btn dpt-btn-review dpt-icon-square dpt-icon-square--outline" aria-label="Tinjau" title="Tinjau" data-tooltip="Tinjau">
-                                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
-                                    </a>
-                                    <a href="<?= e(base_url($detailPath . (int) $doc['id'])) ?>" class="btn btn-primary dpt-btn dpt-detail-action dpt-icon-square dpt-icon-square--primary" data-id="<?= (int) $doc['id'] ?>" aria-label="<?= e($actionLabel) ?>" title="<?= e($actionLabel) ?>" data-tooltip="<?= e($actionLabel) ?>">
-                                        <?= $actionIconSvg ?>
-                                    </a>
+                                    <div class="dpt-action-wrap">
+                                        <a href="<?= e(base_url($detailPath . (int) $doc['id'])) ?>" class="dpt-btn dpt-btn-review">
+                                            Tinjau
+                                        </a>
+                                        <a href="<?= e(base_url($detailPath . (int) $doc['id'] . '?modal=pin')) ?>" class="btn btn-primary dpt-btn dpt-btn-sign dpt-detail-action" data-id="<?= (int) $doc['id'] ?>">
+                                            <?= $actionIconSvg ?>
+                                            <span><?= e($actionLabel) ?></span>
+                                        </a>
+                                    </div>
                                 </td>
                             </tr>
                         <?php endforeach; ?>
                     </tbody>
                 </table>
             </div>
+            <?php if ($docCount > 4): ?>
+                <button type="button" class="dpt-show-more-btn" data-expanded="false" data-remaining="<?= $docCount - 4 ?>">
+                    <span class="dpt-show-more-text">Tampilkan <?= $docCount - 4 ?> lainnya</span>
+                    <svg class="dpt-show-more-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+                </button>
+            <?php endif; ?>
         </section>
     <?php endforeach; ?>
 </div>
 
-<p class="dpt-no-result" id="dptNoResult" hidden>Tidak ada dokumen yang cocok dengan pencarian atau filter Anda.</p>
+<div class="dpt-empty-card" id="dptNoResult" hidden>
+    <div class="dpt-empty-icon-wrap" aria-hidden="true">
+        <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#0C7D9E" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+    </div>
+    <div class="dpt-empty-copy">
+        <h2 class="dpt-empty-title">Tidak ada dokumen yang cocok.</h2>
+        <p class="dpt-empty-desc">Coba ubah kata kunci pencarian atau filter jabatan yang dipilih.</p>
+    </div>
+</div>

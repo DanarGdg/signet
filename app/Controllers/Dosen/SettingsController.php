@@ -35,6 +35,8 @@ class SettingsController extends Controller {
                 ['label' => 'Pengaturan', 'url' => '/dosen/pengaturan/tanda-tangan'],
                 ['label' => 'Tanda Tangan Saya']
             ],
+            'stylesheets'     => ['css/pengaturan.css'],
+            'scripts'         => ['js/pengaturan.js'],
             'user'            => $user,
             'hasSignature'    => !empty($user['signature_image']),
             'hasPin'          => !empty($user['pin_hash']),
@@ -227,6 +229,8 @@ class SettingsController extends Controller {
                 ['label' => 'Pengaturan', 'url' => '/dosen/pengaturan/tanda-tangan'],
                 ['label' => 'Keamanan PIN']
             ],
+            'stylesheets'     => ['css/pengaturan.css'],
+            'scripts'         => ['js/pengaturan.js'],
             'user'            => $user,
             'hasPin'          => !empty($user['pin_hash']),
             'lastChangedDate' => $lastChangedDate,

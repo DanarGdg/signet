@@ -66,6 +66,15 @@ class MintaSuratController extends Controller {
         $user = $this->userModel->find($userId) ?? Session::get('user');
         $documentTypes = $this->docTypeModel->getActiveTypes();
 
+        $reapplyItem = null;
+        $reapplyId = trim((string) $request->input('reapply', ''));
+        if ($reapplyId !== '') {
+            $candidate = $this->requestModel->getDetail($reapplyId);
+            if ($candidate && ((string) Session::get('role', '') === 'dosen' || (int) ($candidate['requester_id'] ?? 0) === $userId)) {
+                $reapplyItem = $candidate;
+            }
+        }
+
         $this->render('dosen.minta-surat.create', [
             'title'         => 'Buat Permintaan Surat',
             'breadcrumbs'   => [
@@ -74,6 +83,7 @@ class MintaSuratController extends Controller {
             ],
             'user'          => $user,
             'documentTypes' => $documentTypes,
+            'reapply'       => $reapplyItem,
         ], 'dosen');
     }
 
@@ -335,5 +345,73 @@ class MintaSuratController extends Controller {
             \App\Helpers\Flash::set('danger', 'Gagal membatalkan permintaan surat.');
         }
         $response->redirect('/dosen/minta-surat');
+    }
+
+    /**
+     * Mengunduh berkas surat hasil permintaan dosen (/dosen/minta-surat/{id}/download).
+     */
+    public function download(Request $request, Response $response, string $id): void {
+        $userId = (int) Session::get('user_id');
+        $item = $this->requestModel->getDetail($id);
+
+        if (!$item) {
+            \App\Helpers\Flash::set('danger', 'Permintaan surat tidak ditemukan.');
+            $response->redirect('/dosen/minta-surat');
+            return;
+        }
+
+        $userRole = (string) Session::get('role', '');
+        $requesterId = (int) ($item['requester_id'] ?? 0);
+        if ($userRole !== 'dosen' && $userId && $requesterId !== $userId) {
+            \App\Helpers\Flash::set('danger', 'Akses Ditolak.');
+            $response->redirect('/dosen/minta-surat');
+            return;
+        }
+
+        $targetPath = null;
+        if (!empty($item['sent_file_path'])) {
+            $rel = ltrim((string) $item['sent_file_path'], '/\\');
+            foreach ([BASE_PATH . '/' . $rel, BASE_PATH . '/public/' . $rel, BASE_PATH . '/storage/' . $rel] as $cand) {
+                if (file_exists($cand) && is_readable($cand)) {
+                    $targetPath = $cand;
+                    break;
+                }
+            }
+        }
+        if (!$targetPath && !empty($item['related_document_id'])) {
+            $response->redirect('/documents/download/' . (int) $item['related_document_id']);
+            return;
+        }
+        if (!$targetPath) {
+            $fallback = BASE_PATH . '/public/assets/docs/sample_template.pdf';
+            if (file_exists($fallback) && is_readable($fallback)) {
+                $targetPath = $fallback;
+            }
+        }
+
+        if (!$targetPath || !file_exists($targetPath)) {
+            $response->setStatusCode(404);
+            $this->render('errors.404', [], 'none');
+            return;
+        }
+
+        $downloadName = trim((string) ($item['sent_file_name'] ?? ''));
+        if ($downloadName === '') {
+            $safeCode = preg_replace('/[^a-zA-Z0-9_\-]/', '_', (string) ($item['request_code'] ?? 'surat'));
+            $downloadName = $safeCode . '.pdf';
+        }
+        $ext = strtolower(pathinfo($targetPath, PATHINFO_EXTENSION));
+        $mime = $ext === 'pdf' ? 'application/pdf' : 'application/octet-stream';
+
+        if (ob_get_level()) {
+            ob_end_clean();
+        }
+        header('Content-Type: ' . $mime);
+        header('Content-Disposition: attachment; filename="' . basename($downloadName) . '"');
+        header('Content-Length: ' . (string) filesize($targetPath));
+        header('Cache-Control: private, max-age=0, must-revalidate');
+        header('Pragma: public');
+        readfile($targetPath);
+        exit;
     }
 }

@@ -74,7 +74,8 @@ class DocumentWorkflow {
                 if ($routeType === 'pejabat') {
                     $status = 'checking_staff';
                 } elseif ($routeType === 'langsung_dosen') {
-                    $status = 'in_verification';
+                    $firstStepAction = (string) ($routeSteps[0]['action_type'] ?? 'sign');
+                    $status = ($firstStepAction === 'verify') ? 'in_verification' : 'waiting_signature';
                 } else {
                     $status = 'draft';
                 }
@@ -86,7 +87,7 @@ class DocumentWorkflow {
 
             $currentStep = isset($documentData['current_step'])
                 ? (int) $documentData['current_step']
-                : ($status === 'checking_staff' || $status === 'in_verification' ? 1 : 0);
+                : (in_array($status, ['checking_staff', 'in_verification', 'waiting_signature'], true) ? 1 : 0);
 
             $submissionCode = $documentData['submission_code'] ?? null;
             if (empty($submissionCode)) {
