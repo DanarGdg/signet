@@ -67,6 +67,7 @@ $testSuites = [
     'Unit: Eliminasi Breadcrumb & Tautan Unduh Arsip (StaffArchiveView)' => new \Tests\Unit\StaffArchiveViewTest(),
     'Unit: 6 Skenario Seeder Permintaan Dosen & Berkas Fisik (PermintaanDosenSeeder)' => new \Tests\Unit\PermintaanDosenSeederTest(),
     'Unit: Eliminasi Breadcrumb & De-mock Permintaan Dosen (StaffPermintaanDosenViewAndDeMock)' => new \Tests\Unit\StaffPermintaanDosenViewAndDeMockTest(),
+    'Unit: Kolom Aksi Tabel & Floating Modal Template Surat (StaffTemplateSuratActionModal)' => new \Tests\Unit\StaffTemplateSuratActionModalTest(),
 ];
 
 foreach ($testSuites as $suiteTitle => $suiteInstance) {

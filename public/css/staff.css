@@ -2592,3 +2592,110 @@ body.modal-open #docIframeContainer {
 }
 
 .staff-icon-action-group { display: inline-flex; align-items: center; gap: 8px; }
+
+/* ===================================================
+   Tombol Aksi Katalog Template Surat (Figma #276:414)
+   =================================================== */
+.staff-actions-group {
+    display: inline-flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px;
+}
+
+.btn-unduh-teal {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    background: #0C7D9E;
+    color: #FFFFFF;
+    border: none;
+    border-radius: 8px;
+    padding: 10px 12px;
+    font-family: 'DM Sans', sans-serif;
+    font-size: 14px;
+    font-weight: 500;
+    text-decoration: none;
+    cursor: pointer;
+    transition: background 0.15s ease, transform 0.1s ease;
+    white-space: nowrap;
+}
+
+.btn-unduh-teal:hover {
+    background: #096A86;
+    color: #FFFFFF;
+}
+
+.btn-unggah-outline {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    background: #FFFFFF;
+    border: 1px solid #0C7D9E;
+    color: #0C7D9E;
+    border-radius: 8px;
+    padding: 10px 12px;
+    font-family: 'DM Sans', sans-serif;
+    font-size: 14px;
+    font-weight: 500;
+    text-decoration: none;
+    cursor: pointer;
+    transition: background 0.15s ease, color 0.15s ease;
+    white-space: nowrap;
+}
+
+.btn-unggah-outline:hover {
+    background: #F0F9FC;
+    color: #096A86;
+}
+
+.btn-icon-square {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    min-width: 36px;
+    min-height: 36px;
+    background: #FFFFFF;
+    border: 1px solid #DDE3EC;
+    border-radius: 8px;
+    color: #5B6B82;
+    cursor: pointer;
+    transition: border-color 0.15s ease, background 0.15s ease;
+    text-decoration: none;
+    padding: 0;
+}
+
+.btn-icon-square:hover {
+    border-color: #0C7D9E;
+    background: #F8FAFC;
+    color: #0C7D9E;
+}
+
+/* ===================================================
+   Floating Modal Overlay Standar SIGNET (Z-Index: 2000)
+   =================================================== */
+.modal-signet-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 2000;
+    background: rgba(11, 31, 58, 0.5);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    backdrop-filter: blur(2px);
+}
+
+.modal-signet-dialog {
+    background: #FFFFFF;
+    border-radius: 8px;
+    max-height: 90vh;
+    overflow-y: auto;
+    position: relative;
+    box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
+}
+
