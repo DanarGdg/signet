@@ -810,7 +810,7 @@ try {
     $userTestSetup->setAccessible(true);
     $userTestTeardown = new ReflectionMethod($userTests, 'tearDown');
     $userTestTeardown->setAccessible(true);
-    foreach (['testRoleSpecificDirectoryRoutesAndFilters', 'testAtomicUserCRUD'] as $testName) {
+    foreach (['testRoleSpecificDirectoryRoutesAndFilters', 'testAtomicUserCRUD', 'testPermanentAcademicUnitDeletion'] as $testName) {
         $userTestSetup->invoke($userTests);
         try {
             $userTests->{$testName}();
