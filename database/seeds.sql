@@ -293,7 +293,8 @@ INSERT INTO document_types (id, name, code, category, academic_unit_id, requires
 (3, 'Surat Persetujuan MBKM', 'ACC-MBKM', 'pejabat', 1, 1, 'Surat persetujuan program MBKM dari program studi.', 1),
 (4, 'Persetujuan Pembimbing Tugas Akhir', 'ACC-TA', 'langsung_dosen', 1, 0, 'Lembar pengesahan & persetujuan dosen pembimbing.', 1),
 (5, 'Surat Bebas Perpustakaan / Mandiri', 'SBM-01', 'tanda_tangan_mandiri', 1, 0, 'Dokumen pernyataan yang ditandatangani mandiri oleh mahasiswa.', 1),
-(6, 'Surat Rekomendasi Lomba', 'REC-LOMBA', 'pejabat', 1, 1, 'Surat rekomendasi resmi dari pimpinan fakultas/jurusan untuk partisipasi kompetisi mahasiswa.', 1)
+(6, 'Surat Rekomendasi Lomba', 'REC-LOMBA', 'pejabat', 1, 1, 'Surat rekomendasi resmi dari pimpinan fakultas/jurusan untuk partisipasi kompetisi mahasiswa.', 1),
+(7, 'Surat Keterangan Lulus (SKL)', 'SKL-01', 'pejabat', 1, 1, 'Keterangan kelulusan sebelum ijazah diterbitkan.', 1)
 ON DUPLICATE KEY UPDATE 
     name = VALUES(name), 
     category = VALUES(category), 
@@ -303,23 +304,28 @@ ON DUPLICATE KEY UPDATE
 -- 8. Master Template Dokumen & Riwayat Versi Resmi
 -- ----------------------------------------------------------------------------
 INSERT INTO document_templates (id, document_type_id, academic_unit_id, name, description, file_path, version, uploaded_by, is_active) VALUES
-(1, 2, 2, 'Surat Pengantar Magang', 'Pengantar resmi untuk permohonan magang ke perusahaan atau instansi mitra industri.', 'storage/templates/template_pengantar_magang.pdf', 2, 2, 1),
-(2, 2, 2, 'Surat Rekomendasi Magang', 'Rekomendasi dari pimpinan program studi untuk kebutuhan seleksi magang bersertifikat.', 'storage/templates/template_rekomendasi_magang.pdf', 1, 2, 1),
-(3, 1, 2, 'Surat Keterangan Mahasiswa Aktif', 'Bukti status mahasiswa aktif untuk keperluan beasiswa, tunjangan, atau instansi luar.', 'storage/templates/template_surat_aktif.pdf', 3, 2, 1),
-(4, 6, 2, 'Surat Rekomendasi Lomba', 'Template surat delegasi resmi mahasiswa untuk kegiatan perlombaan.', 'storage/templates/template_rekomendasi_lomba.pdf', 1, 2, 1)
+(1, 2, 2, 'Surat Pengantar Magang', 'Pengantar resmi untuk permohonan magang ke perusahaan.', 'storage/templates/template_pengantar_magang.pdf', 2, 2, 1),
+(2, 2, 2, 'Surat Rekomendasi Magang', 'Rekomendasi dari prodi untuk kebutuhan seleksi magang.', 'storage/templates/template_rekomendasi_magang.pdf', 1, 2, 1),
+(3, 1, 2, 'Surat Keterangan Mahasiswa Aktif', 'Bukti status mahasiswa aktif untuk beasiswa atau instansi.', 'storage/templates/template_surat_aktif.pdf', 3, 2, 1),
+(4, 7, 2, 'Surat Keterangan Lulus (SKL)', 'Keterangan kelulusan sebelum ijazah diterbitkan.', 'storage/templates/template_skl.pdf', 1, 2, 1),
+(5, 3, 2, 'Surat Persetujuan MBKM', 'Persetujuan jurusan untuk mengikuti kegiatan MBKM di luar kampus.', 'storage/templates/template_persetujuan_mbkm.pdf', 2, 2, 1),
+(6, 6, 2, 'Surat Rekomendasi Lomba', 'Rekomendasi untuk mengikuti perlombaan tingkat nasional.', 'storage/templates/template_rekomendasi_lomba.pdf', 1, 2, 1)
 ON DUPLICATE KEY UPDATE 
     file_path = VALUES(file_path), 
     name = VALUES(name), 
+    description = VALUES(description),
     version = VALUES(version);
 
 INSERT INTO document_template_versions (id, template_id, version_string, version_number, file_path, file_name, file_size_kb, change_notes, is_active, uploaded_by, created_at) VALUES
 (1, 1, 'v1.0', 1, 'storage/templates/template_pengantar_magang_v1.pdf', 'template_pengantar_magang_v1.pdf', 45, 'Versi rilis perdana', 0, 2, '2026-09-01 08:00:00'),
-(2, 1, 'v2.0', 2, 'storage/templates/template_pengantar_magang.pdf', 'template_pengantar_magang.pdf', 48, 'Pembaruan kop surat dan placeholder nomor surat', 1, 2, '2026-10-01 09:30:00'),
-(3, 2, 'v1.0', 1, 'storage/templates/template_rekomendasi_magang.pdf', 'template_rekomendasi_magang.pdf', 52, 'Versi awal template rekomendasi', 1, 2, '2026-09-15 10:00:00'),
+(2, 1, 'v2.1', 2, 'storage/templates/template_pengantar_magang.pdf', 'template_pengantar_magang.pdf', 48, 'Pembaruan kop surat dan placeholder nomor surat', 1, 2, '2026-10-12 09:30:00'),
+(3, 2, 'v1.4', 1, 'storage/templates/template_rekomendasi_magang.pdf', 'template_rekomendasi_magang.pdf', 52, 'Versi rekomendasi magang', 1, 2, '2026-09-28 10:00:00'),
 (4, 3, 'v1.0', 1, 'storage/templates/template_surat_aktif_v1.pdf', 'template_surat_aktif_v1.pdf', 40, 'Versi 1 format standar', 0, 2, '2026-08-20 11:00:00'),
 (5, 3, 'v2.0', 2, 'storage/templates/template_surat_aktif_v2.pdf', 'template_surat_aktif_v2.pdf', 42, 'Penyesuaian format semester', 0, 2, '2026-09-20 14:00:00'),
-(6, 3, 'v3.0', 3, 'storage/templates/template_surat_aktif.pdf', 'template_surat_aktif.pdf', 44, 'Format terbaru dengan QR code verifikasi', 1, 2, '2026-10-10 13:15:00'),
-(7, 4, 'v1.0', 1, 'storage/templates/template_rekomendasi_lomba.pdf', 'template_rekomendasi_lomba.pdf', 50, 'Versi delegasi kompetisi', 1, 2, '2026-10-05 16:00:00')
+(6, 3, 'v3.0', 3, 'storage/templates/template_surat_aktif.pdf', 'template_surat_aktif.pdf', 44, 'Format terbaru dengan QR code verifikasi', 1, 2, '2026-09-02 13:15:00'),
+(7, 4, 'v1.2', 1, 'storage/templates/template_skl.pdf', 'template_skl.pdf', 46, 'Format standar kelulusan SKL', 1, 2, '2026-08-15 14:00:00'),
+(8, 5, 'v2.0', 2, 'storage/templates/template_persetujuan_mbkm.pdf', 'template_persetujuan_mbkm.pdf', 48, 'Pembaruan syarat MBKM luar kampus', 1, 2, '2026-08-30 08:30:00'),
+(9, 6, 'v1.1', 1, 'storage/templates/template_rekomendasi_lomba.pdf', 'template_rekomendasi_lomba.pdf', 50, 'Versi delegasi kompetisi nasional', 1, 2, '2026-10-09 16:00:00')
 ON DUPLICATE KEY UPDATE version_string = VALUES(version_string);
 
 -- ----------------------------------------------------------------------------

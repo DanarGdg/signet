@@ -64,8 +64,8 @@
     color: var(--white);
     font-weight: 600;
     border-left: none !important;
-    border-bottom: 3px solid #FFCC00 !important; /* Figma Yellow Stroke #FFCC00 */
-    border-radius: 4px 4px 0 0 !important;
+    border-bottom: 4px solid #FFCC00 !important; /* Figma Yellow Stroke #FFCC00 */
+    border-radius: 4px !important;
 }
 
 .sidebar-icon,
