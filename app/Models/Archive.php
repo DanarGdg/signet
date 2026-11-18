@@ -454,7 +454,12 @@ class Archive extends Model {
             }
         }
         if ($fileSize === '0 KB') {
-            $fileSize = '245 KB';
+            $templateFile = defined('BASE_PATH') ? BASE_PATH . '/public/assets/docs/sample_template.pdf' : __DIR__ . '/../../public/assets/docs/sample_template.pdf';
+            if (file_exists($templateFile) && filesize($templateFile) > 0) {
+                $fileSize = round(filesize($templateFile) / 1024) . ' KB';
+            } else {
+                $fileSize = '2 KB';
+            }
         }
 
         $numberTakenInfo = '-';
@@ -468,16 +473,11 @@ class Archive extends Model {
             $numberTakenInfo = 'Tercatat di sistem';
         }
 
-        // Resolusi Kelas & Semester riil
+        // Resolusi Kelas & Semester riil (Eager loaded dari view v_buku_besar_arsip)
         $classSmt = '-';
         if (($row['applicant_type'] ?? '') === 'mahasiswa') {
-            if (isset($row['class_name']) && $row['class_name'] !== null && $row['class_name'] !== '') {
-                $classSmt = $row['class_name'];
-            } elseif (!empty($row['applicant_user_id'])) {
-                $stmtStu = $this->db->prepare("SELECT class_name, semester FROM students WHERE user_id = :uid LIMIT 1");
-                $stmtStu->execute(['uid' => (int)$row['applicant_user_id']]);
-                $stu = $stmtStu->fetch(PDO::FETCH_ASSOC);
-                $classSmt = !empty($stu['class_name']) ? $stu['class_name'] : 'Mahasiswa';
+            if (!empty($row['class_name'])) {
+                $classSmt = (string)$row['class_name'];
             } else {
                 $classSmt = 'Mahasiswa';
             }
@@ -487,9 +487,9 @@ class Archive extends Model {
             $classSmt = 'Unit Internal';
         }
 
-        // Resolusi Nama Staff TU Pemeriksa Awal
-        $checkedBy = null;
-        if (!empty($row['document_id'])) {
+        // Resolusi Nama Staff TU Pemeriksa Awal (Eager loaded dari view v_buku_besar_arsip)
+        $checkedBy = !empty($row['initial_checked_by']) ? $row['initial_checked_by'] : null;
+        if (empty($checkedBy) && !empty($row['document_id'])) {
             $stmtCheckTu = $this->db->prepare("
                 SELECT COALESCE(s.name, u.email, das.role_label) AS staff_name
                 FROM document_approval_steps das

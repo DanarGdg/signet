@@ -622,6 +622,8 @@ SELECT
     dt.category AS document_type_category,
     d.applicant_type,
     d.applicant_user_id,
+    stu.class_name,
+    stu.semester,
     CASE 
         WHEN d.applicant_type = 'mahasiswa' THEN stu.name
         WHEN d.applicant_type = 'dosen' THEN lect.name
@@ -638,6 +640,23 @@ SELECT
     d.route_type,
     d.status AS document_status,
     d.file_path,
+    COALESCE(
+        (
+            SELECT COALESCE(stf.name, u.email, das.role_label)
+            FROM document_approval_steps das
+            LEFT JOIN users u ON das.approver_user_id = u.id
+            LEFT JOIN staff stf ON das.approver_user_id = stf.user_id
+            WHERE das.document_id = d.id AND (das.role_type = 'staff_tu' OR das.step_order = 0)
+            LIMIT 1
+        ),
+        (
+            SELECT stf.name
+            FROM staff stf
+            WHERE stf.academic_unit_id = d.applicant_academic_unit_id
+            LIMIT 1
+        ),
+        'Admin Prodi Teknik Informatika'
+    ) AS initial_checked_by,
     COALESCE(
         signer_u.name,
         (
