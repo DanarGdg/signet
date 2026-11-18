@@ -24,23 +24,23 @@ foreach ($groups as $group) {
     </div>
 </div>
 
-<div class="dosen-empty-container dpt-empty" id="dptEmptyState" <?= $totalCount === 0 ? '' : 'hidden' ?>>
-    <div class="dosen-empty-icon-wrapper">
-        <img src="<?= asset('assets/icons/icon_ttd_dokumen.svg') ?>" class="dosen-empty-icon" alt="">
-    </div>
-    <div class="dosen-empty-title">Tidak ada dokumen yang menunggu tanda tangan Anda.</div>
-</div>
+<?php if ($totalCount === 0): ?>
+    <?php
+        $defaultRole = $defaultRole ?? '';
+        include BASE_PATH . '/app/Views/dosen/perlu-tindakan/partials/toolbar.php';
+    ?>
+<?php endif; ?>
 
 <?php if ($totalCount > 0): ?>
     <?php
         $actionLabel   = 'Tanda Tangani';
-        $massLabel     = 'Tanda Tangani Massal';
+        $massLabel     = 'Tanda Tangan Massal';
         $actionIcon    = 'pen';
         $reviewPath    = null;
         $detailPath    = '/dosen/perlu-tindakan/tanda-tangan/';
         $waitAlertDays = 0;
         $urgentDays    = 5;
-        $defaultRole   = '';
+        $defaultRole   = $defaultRole ?? '';
         include BASE_PATH . '/app/Views/dosen/perlu-tindakan/partials/daftar-dokumen.php';
     ?>
 
@@ -65,10 +65,20 @@ foreach ($groups as $group) {
     <?php
         $modalContext = 'signature';
         $userRoleName = is_array($user ?? null)
-            ? ($user['role_title'] ?? $user['role_name'] ?? 'Ketua Program Studi Teknik Informatika')
-            : (is_object($user ?? null) ? ($user->role_title ?? $user->role_name ?? 'Ketua Program Studi Teknik Informatika') : 'Ketua Program Studi Teknik Informatika');
+            ? ($user['lecturer_position'] ?? $user['role_title'] ?? $user['role_name'] ?? 'Ketua Program Studi Teknik Informatika')
+            : (is_object($user ?? null) ? ($user->lecturer_position ?? $user->role_title ?? $user->role_name ?? 'Ketua Program Studi Teknik Informatika') : 'Ketua Program Studi Teknik Informatika');
         include BASE_PATH . '/app/Views/components/modal-tanda-tangan-massal.php';
     ?>
-
-    <script src="<?= asset('js/dosen-perlu-tindakan.js') ?>?v=<?= time() ?>"></script>
 <?php endif; ?>
+
+<div class="dpt-empty-card" id="dptEmptyState" <?= $totalCount === 0 ? '' : 'hidden' ?>>
+    <div class="dpt-empty-icon-wrap" aria-hidden="true">
+        <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#0C7D9E" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/><path d="m15 5 4 4"/></svg>
+    </div>
+    <div class="dpt-empty-copy">
+        <h2 class="dpt-empty-title">Tidak ada dokumen yang menunggu.</h2>
+        <p class="dpt-empty-desc">Dokumen yang memerlukan tanda tangan atau persetujuan Anda akan muncul di sini.</p>
+    </div>
+</div>
+
+<script src="<?= asset('js/dosen-perlu-tindakan.js') ?>?v=<?= time() ?>"></script>

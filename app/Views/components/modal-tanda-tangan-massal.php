@@ -18,13 +18,16 @@ $modalContext = $modalContext ?? 'signature';
 $userRoleName = $userRoleName ?? 'Ketua Program Studi Teknik Informatika';
 
 $isAcc = ($modalContext === 'acc');
-$defaultTitle = $isAcc ? 'Persetujuan massal' : 'Tanda tangan massal';
+$defaultTitle = $isAcc ? 'Setujui Massal' : 'Tanda tangan massal';
 $defaultVerb  = $isAcc ? 'Setujui' : 'Tanda Tangani';
 $defaultNoun  = $isAcc ? 'persetujuan' : 'penandatanganan';
+$calloutMsg   = $isAcc
+    ? 'Persetujuan tidak tampil di dokumen, tetapi tercatat di halaman verifikasi.'
+    : 'Satu kali PIN berlaku untuk seluruh dokumen terpilih. Dokumen yang tidak dipilih tetap menunggu.';
 ?>
 
 <!-- Modal Tanda Tangan / Aksi Massal -->
-<div id="dptMassModal" class="modal-overlay dpt-mass-modal-overlay" role="dialog" aria-modal="true" aria-labelledby="dptModalTitle">
+<div id="dptMassModal" class="modal-overlay dpt-mass-modal-overlay" data-context="<?= e($modalContext) ?>" role="dialog" aria-modal="true" aria-labelledby="dptModalTitle">
     <div class="dpt-mass-card" id="dptMassCard">
 
         <!-- ===================================================================
@@ -53,7 +56,7 @@ $defaultNoun  = $isAcc ? 'persetujuan' : 'penandatanganan';
                     </button>
                 </div>
                 <p class="dpt-modal-desc" id="dptModalDesc">
-                    Anda akan <?= $isAcc ? 'menyetujui' : 'menandatangani' ?>
+                    Anda akan <?= $isAcc ? 'menyetujui (ACC)' : 'menandatangani' ?>
                     <strong id="dptModalTargetCountText">3 Surat Pengantar Magang</strong>
                     sebagai <strong id="dptModalRoleText"><?= e($userRoleName) ?></strong>.
                 </p>
@@ -81,7 +84,7 @@ $defaultNoun  = $isAcc ? 'persetujuan' : 'penandatanganan';
                         </svg>
                     </div>
                     <div class="dpt-modal-callout-text">
-                        Satu kali PIN berlaku untuk seluruh dokumen terpilih. Dokumen yang tidak dipilih tetap menunggu.
+                        <?= e($calloutMsg) ?>
                     </div>
                 </div>
 
@@ -125,10 +128,11 @@ $defaultNoun  = $isAcc ? 'persetujuan' : 'penandatanganan';
             <div class="dpt-modal-footer">
                 <button type="button" class="dpt-modal-btn dpt-modal-btn-batal" id="dptModalCancelBtn">Batal</button>
                 <button type="button" class="dpt-modal-btn dpt-modal-btn-submit" id="dptModalSubmitBtn" disabled>
-                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                        <path d="M12 20h9"></path>
-                        <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"></path>
-                    </svg>
+                    <?php if ($isAcc): ?>
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg>
+                    <?php else: ?>
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"></path><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"></path></svg>
+                    <?php endif; ?>
                     <span id="dptModalSubmitBtnText"><?= e($defaultVerb) ?> 3 Dokumen</span>
                 </button>
             </div>

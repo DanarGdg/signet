@@ -26,12 +26,13 @@ class DosenDashboard extends Model {
         // 1. Ringkasan Metrik (Layar 5.1)
         $statSql = "
             SELECT 
-                COALESCE(COUNT(CASE WHEN das.action_type = 'sign' AND das.status = 'pending' AND d.status = 'waiting_signature' THEN 1 END), 0) AS count_waiting_signature,
-                COALESCE(COUNT(CASE WHEN das.action_type = 'verify' AND das.status = 'pending' AND d.status = 'in_verification' THEN 1 END), 0) AS count_waiting_verification,
-                COALESCE(COUNT(CASE WHEN d.route_type = 'langsung_dosen' AND das.status = 'pending' AND ((das.action_type = 'verify' AND d.status = 'in_verification') OR (das.action_type = 'sign' AND d.status = 'waiting_signature')) THEN 1 END), 0) AS count_direct_dosen
+                COALESCE(COUNT(CASE WHEN d.route_type != 'langsung_dosen' AND das.action_type = 'sign' AND das.status = 'pending' AND d.status = 'waiting_signature' THEN 1 END), 0) AS count_waiting_signature,
+                COALESCE(COUNT(CASE WHEN d.route_type != 'langsung_dosen' AND das.action_type = 'verify' AND das.status = 'pending' AND d.status = 'in_verification' THEN 1 END), 0) AS count_waiting_verification,
+                COALESCE(COUNT(CASE WHEN d.route_type = 'langsung_dosen' AND das.status = 'pending' AND d.status IN ('in_verification', 'waiting_signature') THEN 1 END), 0) AS count_direct_dosen
             FROM document_approval_steps das
             JOIN documents d ON das.document_id = d.id
             WHERE das.approver_user_id = :uid
+              AND das.step_order = d.current_step
         ";
         $statStmt = $this->db->prepare($statSql);
         $statStmt->execute(['uid' => $userId]);
@@ -61,6 +62,7 @@ class DosenDashboard extends Model {
                 d.id,
                 d.submission_code,
                 d.title,
+                d.route_type,
                 COALESCE(s.name, l.name, u.email, 'Internal') AS applicant,
                 das.role_label,
                 CASE WHEN das.action_type = 'verify' THEN 'ACC' ELSE 'Tanda tangan' END AS action_label,
@@ -74,9 +76,16 @@ class DosenDashboard extends Model {
             LEFT JOIN lecturers l ON d.applicant_user_id = l.user_id
             WHERE das.approver_user_id = :uid
               AND das.status = 'pending'
+              AND das.step_order = d.current_step
               AND (
-                  (das.action_type = 'verify' AND d.status = 'in_verification')
-                  OR (das.action_type = 'sign' AND d.status = 'waiting_signature')
+                  (d.route_type = 'langsung_dosen' AND d.status IN ('in_verification', 'waiting_signature'))
+                  OR (
+                      d.route_type != 'langsung_dosen'
+                      AND (
+                          (das.action_type = 'verify' AND d.status = 'in_verification')
+                          OR (das.action_type = 'sign' AND d.status = 'waiting_signature')
+                      )
+                  )
               )
             ORDER BY d.created_at ASC
             LIMIT 5
@@ -88,9 +97,13 @@ class DosenDashboard extends Model {
         foreach ($documents as &$doc) {
             $doc['id'] = (int) $doc['id'];
             $doc['waiting_days'] = (int) $doc['waiting_days'];
-            $doc['action_url'] = ($doc['action_type'] === 'verify')
-                ? '/dosen/perlu-tindakan/acc/' . $doc['id']
-                : '/dosen/perlu-tindakan/tanda-tangan/' . $doc['id'];
+            if (($doc['route_type'] ?? '') === 'langsung_dosen') {
+                $doc['action_url'] = '/dosen/perlu-tindakan/dari-mahasiswa/' . $doc['id'];
+            } else {
+                $doc['action_url'] = ($doc['action_type'] === 'verify')
+                    ? '/dosen/perlu-tindakan/acc/' . $doc['id']
+                    : '/dosen/perlu-tindakan/tanda-tangan/' . $doc['id'];
+            }
         }
         unset($doc);
 
@@ -101,9 +114,16 @@ class DosenDashboard extends Model {
             JOIN documents d ON das.document_id = d.id
             WHERE das.approver_user_id = :uid
               AND das.status = 'pending'
+              AND das.step_order = d.current_step
               AND (
-                  (das.action_type = 'verify' AND d.status = 'in_verification')
-                  OR (das.action_type = 'sign' AND d.status = 'waiting_signature')
+                  (d.route_type = 'langsung_dosen' AND d.status IN ('in_verification', 'waiting_signature'))
+                  OR (
+                      d.route_type != 'langsung_dosen'
+                      AND (
+                          (das.action_type = 'verify' AND d.status = 'in_verification')
+                          OR (das.action_type = 'sign' AND d.status = 'waiting_signature')
+                      )
+                  )
               )
               AND d.created_at < DATE_SUB(NOW(), INTERVAL 2 DAY)
         ");
@@ -153,6 +173,8 @@ class DosenDashboard extends Model {
             WHERE das.approver_user_id = :uid
               AND das.action_type = 'verify'
               AND das.status = 'pending'
+              AND das.step_order = d.current_step
+              AND d.route_type != 'langsung_dosen'
               AND d.status = 'in_verification'
             ORDER BY dt.name ASC, d.created_at ASC
         ";
@@ -199,6 +221,8 @@ class DosenDashboard extends Model {
             WHERE das.approver_user_id = :uid
               AND das.action_type = 'sign'
               AND das.status = 'pending'
+              AND das.step_order = d.current_step
+              AND d.route_type != 'langsung_dosen'
               AND d.status = 'waiting_signature'
             ORDER BY dt.name ASC, d.created_at ASC
         ";
@@ -297,7 +321,7 @@ class DosenDashboard extends Model {
                 COALESCE(s.nim, '-') AS nim,
                 COALESCE(s.class_name, 'TI') AS class,
                 'Langsung ke dosen' AS route_label,
-                DATE_FORMAT(d.created_at, '%e %M %Y') AS submitted_label,
+                d.created_at,
                 TIMESTAMPDIFF(HOUR, d.created_at, NOW()) AS waiting_hours,
                 das.role_label AS role,
                 das.step_order,
@@ -308,11 +332,9 @@ class DosenDashboard extends Model {
             LEFT JOIN students s ON d.applicant_user_id = s.user_id
             WHERE das.approver_user_id = :uid
               AND das.status = 'pending'
+              AND das.step_order = d.current_step
               AND d.route_type = 'langsung_dosen'
-              AND (
-                  (das.action_type = 'verify' AND d.status = 'in_verification')
-                  OR (das.action_type = 'sign' AND d.status = 'waiting_signature')
-              )
+              AND d.status IN ('in_verification', 'waiting_signature')
             ORDER BY d.created_at ASC
         ";
         $stmt = $this->db->prepare($sql);
@@ -329,7 +351,7 @@ class DosenDashboard extends Model {
                 'nim'             => $row['nim'],
                 'class'           => $row['class'],
                 'route_label'     => $row['route_label'],
-                'submitted_label' => $row['submitted_label'],
+                'submitted_label' => $this->formatIndoDate((string) $row['created_at']),
                 'waiting_hours'   => (int) $row['waiting_hours'],
                 'role'            => $row['role'],
                 'steps'           => $this->getApprovalStepsForDocument((int) $row['id'], (int) $row['current_step']),
@@ -454,16 +476,18 @@ class DosenDashboard extends Model {
 
         $timeline = [];
         $timeline[] = [
-            'label' => 'Diajukan',
-            'name'  => $doc['applicant'],
-            'state' => 'done',
+            'label'       => 'Diajukan',
+            'name'        => $doc['applicant'],
+            'state'       => 'done',
+            'action_type' => 'submit',
         ];
 
         if ($doc['route_type'] === 'pejabat') {
             $timeline[] = [
-                'label' => 'Diperiksa TU',
-                'name'  => $doc['checked_by'],
-                'state' => 'done',
+                'label'       => 'Diperiksa TU',
+                'name'        => $doc['checked_by'] . (!empty($doc['checked_date']) ? ', ' . $doc['checked_date'] : ''),
+                'state'       => 'done',
+                'action_type' => 'verify_tu',
             ];
         }
 
@@ -478,16 +502,18 @@ class DosenDashboard extends Model {
             }
 
             $timeline[] = [
-                'label' => $st['role_label'],
-                'name'  => $st['approver_name'],
-                'state' => $state,
+                'label'       => $st['role_label'],
+                'name'        => $st['approver_name'],
+                'state'       => $state,
+                'action_type' => $st['action_type'],
             ];
         }
 
         $timeline[] = [
-            'label' => 'Selesai',
-            'name'  => 'Dokumen diteruskan ke pemohon',
-            'state' => ($doc['document_status'] === 'signed' ? 'done' : 'pending'),
+            'label'       => 'Selesai',
+            'name'        => 'Dokumen dapat diunduh',
+            'state'       => ($doc['document_status'] === 'signed' ? 'done' : 'pending'),
+            'action_type' => 'done',
         ];
 
         $doc['timeline'] = $timeline;
@@ -518,6 +544,7 @@ class DosenDashboard extends Model {
             WHERE d.id = :id
               AND das.approver_user_id = :uid
               AND das.status = 'pending'
+              AND das.step_order = d.current_step
             LIMIT 1
         ";
         $stmt = $this->db->prepare($sql);
@@ -617,6 +644,92 @@ class DosenDashboard extends Model {
             }
             throw $e;
         }
+    }
+
+    /**
+     * Mengenali jabatan struktural dosen saat ini (kaprodi / kajur) untuk default filter.
+     *
+     * @return array{key: string, label: string}
+     */
+    public function resolveStructuralRoleForUser(int $userId, ?array $user = null): array {
+        $detectKey = static function (string $text): string {
+            $t = mb_strtolower(trim($text));
+            if ($t === '') {
+                return '';
+            }
+            if (
+                str_contains($t, 'kaprodi')
+                || str_contains($t, 'kepala program studi')
+                || str_contains($t, 'ketua program studi')
+                || str_contains($t, 'ketua prodi')
+                || str_contains($t, 'kepala prodi')
+            ) {
+                return 'kaprodi';
+            }
+            if (
+                str_contains($t, 'kajur')
+                || str_contains($t, 'kepala jurusan')
+                || str_contains($t, 'ketua jurusan')
+            ) {
+                return 'kajur';
+            }
+            return '';
+        };
+
+        $formatLabel = static function (string $key, string $unitCode = '', string $unitType = ''): string {
+            if ($key === 'kaprodi') {
+                return ($unitCode !== '' && ($unitType === '' || $unitType === 'prodi'))
+                    ? 'Kaprodi ' . $unitCode
+                    : 'Kaprodi';
+            }
+            if ($key === 'kajur') {
+                return ($unitCode !== '' && ($unitType === '' || $unitType === 'jurusan'))
+                    ? 'Kajur ' . $unitCode
+                    : 'Kajur';
+            }
+            return '';
+        };
+
+        $positionText = (string) ($user['lecturer_position'] ?? $user['position'] ?? '');
+        $unitCode = trim((string) ($user['academic_unit_code'] ?? $user['unit_code'] ?? ''));
+        $unitType = trim((string) ($user['academic_unit_type'] ?? ''));
+
+        $key = $detectKey($positionText);
+        if ($key !== '') {
+            return ['key' => $key, 'label' => $formatLabel($key, $unitCode, $unitType)];
+        }
+
+        // Cek tabel positions jika lecturers.position bukan Kaprodi/Kajur eksplisit
+        if ($userId > 0) {
+            $stmt = $this->db->prepare("
+                SELECT p.name, au.code AS unit_code, au.type AS unit_type
+                FROM positions p
+                JOIN lecturers l ON p.lecturer_id = l.id
+                JOIN academic_units au ON p.academic_unit_id = au.id
+                WHERE l.user_id = :uid
+                  AND p.status != 'kosong'
+                  AND p.academic_unit_id = l.academic_unit_id
+                ORDER BY p.id ASC
+            ");
+            $stmt->execute(['uid' => $userId]);
+            $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
+
+            foreach ($rows as $row) {
+                $rowKey = $detectKey((string) ($row['name'] ?? ''));
+                if ($rowKey !== '') {
+                    return [
+                        'key'   => $rowKey,
+                        'label' => $formatLabel(
+                            $rowKey,
+                            trim((string) ($row['unit_code'] ?? '')),
+                            trim((string) ($row['unit_type'] ?? ''))
+                        ),
+                    ];
+                }
+            }
+        }
+
+        return ['key' => '', 'label' => ''];
     }
 
     /**

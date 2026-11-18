@@ -2,7 +2,7 @@
 $user = $user ?? auth_user();
 $step = (int) ($step ?? 1);
 $docDraft = $docDraft ?? [
-    'file_name'  => 'Dokumen_Tanda_Tangan_Mandiri.pdf',
+    'file_name'  => 'Surat_Pernyataan_Kesanggupan_Magang.pdf',
     'file_size'  => '245 KB',
     'file_url'   => '/assets/docs/sample_template.pdf',
     'uploaded'   => false,
@@ -11,10 +11,9 @@ $docDraft = $docDraft ?? [
 $pdfUrl = base_url($docDraft['file_url'] ?? '/assets/docs/sample_template.pdf');
 $finalPdfUrl = !empty($docDraft['final_pdf_url']) ? $docDraft['final_pdf_url'] : (!empty($docDraft['signed_pdf_url']) ? base_url($docDraft['signed_pdf_url']) : $pdfUrl);
 $step2PdfUrl = !empty($docDraft['final_pdf_url']) ? $docDraft['final_pdf_url'] : (!empty($docDraft['signed_pdf_url']) ? base_url($docDraft['signed_pdf_url']) : $pdfUrl);
-$trackingCode = $_GET['code'] ?? ($docDraft['tracking_code'] ?? 'TS/' . date('Y') . '/0512');
+$trackingCode = $_GET['code'] ?? ($docDraft['tracking_code'] ?? 'TS/' . date('Y') . '/0413');
 $isUploaded = !empty($docDraft['uploaded']);
 $openPinModalOnLoad = (isset($_GET['modal']) && $_GET['modal'] === 'pin');
-$userName = $user['name'] ?? 'Dosen';
 ?>
 
 <div class="selfsign-page wizard-page" data-page="self-sign-wizard" data-step="<?= $step ?>">
@@ -22,7 +21,7 @@ $userName = $user['name'] ?? 'Dosen';
     <div class="selfsign-header" style="margin-bottom: 8px;">
         <div class="selfsign-title-group">
             <h1 class="selfsign-title">Tandatangani Dokumen</h1>
-            <p class="selfsign-subtitle">Ikuti tiga langkah untuk menandatangani dokumen mandiri Anda secara elektronik.</p>
+            <p class="selfsign-subtitle">Ikuti tiga langkah untuk menandatangani dokumen Anda sendiri.</p>
         </div>
     </div>
     <div class="selfsign-accent-bar" style="margin-bottom: 24px;"></div>
@@ -82,7 +81,7 @@ $userName = $user['name'] ?? 'Dosen';
                         <h2 class="selfsign-card-title" style="margin: 0; font-size: 20px;">Unggah dokumen</h2>
 
                         <!-- STATE A: Empty Dropzone -->
-                        <div id="step1DropzoneEmpty" 
+                        <div id="step1DropzoneEmpty"
                              onclick="document.getElementById('inputPdfFile').click()"
                              ondragover="event.preventDefault(); this.classList.add('dragover');"
                              ondragleave="this.classList.remove('dragover');"
@@ -93,7 +92,7 @@ $userName = $user['name'] ?? 'Dosen';
                             </div>
                             <div style="display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center;">
                                 <p style="font-size: 16px; font-weight: 500; color: #0B1F3A; margin: 0;">
-                                    Tarik &amp; lepas berkas PDF di sini, atau 
+                                    Tarik &amp; lepas berkas PDF di sini, atau
                                     <span style="color: #0C7D9E; font-weight: 700; text-decoration: underline;">Pilih Berkas</span>
                                 </p>
                                 <p style="font-size: 12px; font-weight: 400; color: #5B6B82; margin: 0;">
@@ -114,6 +113,7 @@ $userName = $user['name'] ?? 'Dosen';
                                         <?= e($docDraft['file_size'] ?? '') ?> • 1 halaman
                                     </p>
                                     <div id="step1BadgeContainer" style="display: flex; align-items: center; gap: 10px; padding-top: 6px; flex-wrap: wrap;">
+                                        <!-- Badge: Berkas sesuai / tidak sesuai -->
                                         <span id="step1Badge" style="background: #DCFCE7; padding: 4px 10px; border-radius: 4px; display: inline-flex; align-items: center; gap: 6px;">
                                             <img id="step1BadgeIcon" src="<?= asset('assets/icons/figma_badge_check_green.svg?v=2') ?>" alt="" style="width: 12px; height: 12px; display: block;">
                                             <span id="step1BadgeText" style="font-size: 12px; font-weight: 700; color: #15803D;">Berkas sesuai</span>
@@ -147,7 +147,7 @@ $userName = $user['name'] ?? 'Dosen';
                     </div>
                 </div>
 
-                <!-- Kolom Kanan: Tips & Ketentuan Berkas -->
+                <!-- Kolom Kanan (Width 301.53px): Tips & Ketentuan Berkas -->
                 <div style="width: 301.53px; flex-shrink: 0; display: flex; flex-direction: column; gap: 16px;">
                     <!-- CARD 1: Tips Posisi Tanda Tangan -->
                     <div class="selfsign-card" style="padding: 20px; display: flex; flex-direction: column; gap: 12px;">
@@ -195,7 +195,7 @@ $userName = $user['name'] ?? 'Dosen';
                     <div style="display: flex; align-items: center; gap: 8px;">
                         <img src="<?= asset('assets/icons/figma_doc_mini_gray.svg?v=2') ?>" alt="" style="width: 12px; height: 15px; display: block;">
                         <span class="pdf-meta-label" style="font-family: 'IBM Plex Mono', monospace; font-size: 14px; color: #6F787E;">
-                            <?= e($docDraft['file_name'] ?? 'Dokumen_Tanda_Tangan_Mandiri.pdf') ?> · <?= e($docDraft['file_size'] ?? '245 KB') ?>
+                            <?= e($docDraft['file_name'] ?? 'Surat_Pernyataan_Kesanggupan_Magang.pdf') ?> · <?= e($docDraft['file_size'] ?? '245 KB') ?>
                         </span>
                     </div>
                 </div>
@@ -213,8 +213,10 @@ $userName = $user['name'] ?? 'Dosen';
             </div>
 
             <!-- Banner Indikator Deteksi Variabel Penanda -->
-            <?php 
+            <?php
                 $hasMarker = !empty($docDraft['has_marker']);
+                $hasTtd = !empty($docDraft['has_ttd']);
+                $hasQr = !empty($docDraft['has_qr']);
                 $ttdPage = $docDraft['markers']['ttd_saya']['page'] ?? 1;
                 $qrPage = $docDraft['markers']['qr_verifikasi']['page'] ?? 1;
             ?>
@@ -233,9 +235,9 @@ $userName = $user['name'] ?? 'Dosen';
                         </div>
                         <div id="markerBannerDesc" style="font-size: 13px; line-height: 18px; <?= $hasMarker ? 'color: #047857;' : 'color: #B45309;' ?>">
                             <?php if ($hasMarker): ?>
-                                Variabel <code style="font-family: monospace; font-weight: 700; background: rgba(255,255,255,0.7); padding: 1px 4px; border-radius: 3px;">{{ttd_saya}}</code> (Hal. <?= $ttdPage ?>) dan <code style="font-family: monospace; font-weight: 700; background: rgba(255,255,255,0.7); padding: 1px 4px; border-radius: 3px;">{{qr_verifikasi}}</code> (Hal. <?= $qrPage ?>) berhasil ditemukan. Tanda tangan dan QR code resmi dosen akan dibubuhkan tepat di posisi tersebut.
+                                Variabel <code style="font-family: monospace; font-weight: 700; background: rgba(255,255,255,0.7); padding: 1px 4px; border-radius: 3px;">{{ttd_saya}}</code> (Hal. <?= $ttdPage ?>) dan <code style="font-family: monospace; font-weight: 700; background: rgba(255,255,255,0.7); padding: 1px 4px; border-radius: 3px;">{{qr_verifikasi}}</code> (Hal. <?= $qrPage ?>) berhasil ditemukan. Tanda tangan dan QR code akan dibubuhkan tepat di posisi tersebut.
                             <?php else: ?>
-                                Dokumen ini tidak memuat lengkap <code style="font-family: monospace; font-weight: 700; background: rgba(255,255,255,0.7); padding: 1px 4px; border-radius: 3px;">{{ttd_saya}}</code> atau <code style="font-family: monospace; font-weight: 700; background: rgba(255,255,255,0.7); padding: 1px 4px; border-radius: 3px;">{{qr_verifikasi}}</code>.
+                                Dokumen ini tidak memuat lengkap <code style="font-family: monospace; font-weight: 700; background: rgba(255,255,255,0.7); padding: 1px 4px; border-radius: 3px;">{{ttd_saya}}</code> atau <code style="font-family: monospace; font-weight: 700; background: rgba(255,255,255,0.7); padding: 1px 4px; border-radius: 3px;">{{qr_verifikasi}}</code>. Tanda tangan &amp; QR akan ditempatkan di posisi standar (sudut bawah dokumen).
                             <?php endif; ?>
                         </div>
                     </div>
@@ -245,7 +247,7 @@ $userName = $user['name'] ?? 'Dosen';
                 </div>
             </div>
 
-            <!-- PDF Viewer Frame -->
+            <!-- PDF Viewer Frame Besar Bersih Tanpa Background Abu-Abu -->
             <div style="width: 100%; background: #FFFFFF; border: 1px solid #DDE3EC; border-radius: 8px; overflow: hidden; box-shadow: 0px 1px 3px rgba(0, 0, 0, 0.08); box-sizing: border-box;">
                 <iframe id="pdfFrameStep2" src="<?= e($step2PdfUrl) ?>" type="application/pdf" class="pdf-viewer-frame" style="width: 100%; height: 850px; min-height: 750px; border: none; display: block;"></iframe>
             </div>
@@ -271,7 +273,7 @@ $userName = $user['name'] ?? 'Dosen';
                     <img src="<?= asset('assets/icons/figma_modal_doc_teal.svg?v=2') ?>" alt="" style="width: 12px; height: 15px; display: block;">
                 </div>
                 <p style="font-size: 14px; color: #0B1F3A; line-height: 20px; margin: 0;">
-                    Anda akan menandatangani <strong class="pdf-name-label" style="font-weight: 700;"><?= e($docDraft['file_name'] ?? 'Dokumen.pdf') ?></strong> sebagai <strong style="font-weight: 700;"><?= e($userName) ?></strong>.
+                    Anda akan menandatangani <strong class="pdf-name-label" style="font-weight: 700;"><?= e($docDraft['file_name'] ?? 'Surat_Pernyataan_Kesanggupan_Magang.pdf') ?></strong> sebagai <strong style="font-weight: 700;"><?= e($user['name'] ?? 'Dosen') ?></strong>.
                 </p>
             </div>
 
@@ -298,7 +300,7 @@ $userName = $user['name'] ?? 'Dosen';
                     <img id="modalLegalCheckIcon" src="<?= asset('assets/icons/figma_checkbox_tick.svg?v=2') ?>" alt="" style="width: 12px; height: 12px; display: block;">
                 </span>
                 <span style="font-size: 12px; color: #0B1F3A; line-height: 19.2px;">
-                    Saya menyatakan menandatangani dokumen ini atas nama pribadi sebagai dosen dan memahami bahwa ini adalah tanda tangan elektronik mandiri.
+                    Saya menyatakan menandatangani dokumen ini atas nama sendiri dan memahami bahwa ini bukan tanda tangan pejabat institusi.
                 </span>
             </label>
 
@@ -327,7 +329,8 @@ $userName = $user['name'] ?? 'Dosen';
             <div>
                 <h2 style="font-size: 24px; font-weight: 600; color: #064559; margin: 0 0 4px 0;">Dokumen berhasil ditandatangani</h2>
                 <p style="font-size: 14px; color: #5B6B82; margin: 0;">
-                    Dokumen mandiri telah tersimpan di sistem Signet dan dapat diakses kapan saja.
+                    Dokumen tersimpan di Tanda Tangan Sendiri &gt;
+                    <a href="<?= base_url('/dosen/tanda-tangan-sendiri') ?>" style="color: #0C7D9E; font-weight: 600; text-decoration: underline;">Riwayat Terbaru.</a>
                 </p>
             </div>
         </div>
@@ -341,11 +344,12 @@ $userName = $user['name'] ?? 'Dosen';
                     <div style="display: flex; align-items: center; gap: 8px;">
                         <img src="<?= asset('assets/icons/figma_doc_mini_gray.svg?v=2') ?>" alt="" style="width: 12px; height: 15px; display: block;">
                         <span class="pdf-meta-label" style="font-family: 'IBM Plex Mono', monospace; font-size: 14px; color: #6F787E;">
-                            <?= e($docDraft['file_name'] ?? 'Dokumen_Tanda_Tangan_Mandiri.pdf') ?> · <?= e($docDraft['file_size'] ?? '245 KB') ?>
+                            <?= e($docDraft['file_name'] ?? 'Surat_Pernyataan_Kesanggupan_Magang.pdf') ?> · <?= e($docDraft['file_size'] ?? '245 KB') ?>
                         </span>
                     </div>
                 </div>
 
+                <!-- PDF Viewer Besar Tanpa Background Abu-Abu -->
                 <div style="width: 100%; background: #FFFFFF; border: 1px solid #DDE3EC; border-radius: 8px; overflow: hidden; box-shadow: 0px 1px 3px rgba(0, 0, 0, 0.08); box-sizing: border-box;">
                     <iframe id="pdfFrameStep3" src="<?= e($finalPdfUrl) ?>" type="application/pdf" class="pdf-viewer-frame" style="width: 100%; height: 850px; min-height: 750px; border: none; display: block;"></iframe>
                 </div>
@@ -377,7 +381,7 @@ $userName = $user['name'] ?? 'Dosen';
                             <span style="font-size: 14px; color: #5B6B82;">Penandatangan</span>
                             <span style="display: inline-flex; align-items: center; gap: 6px;">
                                 <span style="width: 8px; height: 8px; border-radius: 50%; background: #0C7D9E;"></span>
-                                <span style="font-size: 14px; font-weight: 600; color: #0B1F3A;"><?= e($userName) ?></span>
+                                <span style="font-size: 14px; font-weight: 600; color: #0B1F3A;"><?= e($user['name'] ?? 'Dosen') ?></span>
                             </span>
                         </div>
 
@@ -425,12 +429,13 @@ const ARROW_NEXT_DISABLED = '<?= asset('assets/icons/figma_arrow_next_disabled.s
 
 let wizardState = {
     step: <?= $step ?>,
-    fileName: '<?= addslashes($docDraft['file_name'] ?? 'Dokumen_Tanda_Tangan_Mandiri.pdf') ?>',
+    fileName: '<?= addslashes($docDraft['file_name'] ?? 'Surat_Pernyataan_Kesanggupan_Magang.pdf') ?>',
     fileSize: '<?= addslashes($docDraft['file_size'] ?? '245 KB') ?>',
     pageCount: 1,
     pdfBlobUrl: null
 };
 
+// === IndexedDB helper so the uploaded PDF Blob persists across page reloads ===
 function openPdfDb() {
     return new Promise((resolve) => {
         if (!window.indexedDB) return resolve(null);
@@ -448,52 +453,48 @@ function openPdfDb() {
 
 async function savePdfToDb(file, meta) {
     try {
+        sessionStorage.setItem('signet_dosen_pdf_meta', JSON.stringify(meta));
         const db = await openPdfDb();
         if (!db) return;
         const tx = db.transaction('pdfs', 'readwrite');
-        tx.objectStore('pdfs').put({
-            id: 'current_pdf',
-            blob: file,
-            meta: meta,
-            timestamp: Date.now()
-        }, 'current_pdf');
+        tx.objectStore('pdfs').put(file, 'current_pdf');
     } catch (e) {}
 }
 
 async function loadPdfFromDb() {
     try {
+        if (wizardState.step === 3 || wizardState.step === 2) {
+            // Pada tahap 2/3, jangan timpa viewer dengan dokumen mentah dari IndexedDB
+            return;
+        }
+        const metaRaw = sessionStorage.getItem('signet_dosen_pdf_meta');
+        if (metaRaw) {
+            const meta = JSON.parse(metaRaw);
+            if (meta.fileName) wizardState.fileName = meta.fileName;
+            if (meta.fileSize) wizardState.fileSize = meta.fileSize;
+            if (meta.pageCount) wizardState.pageCount = meta.pageCount;
+        }
         const db = await openPdfDb();
-        if (!db) return null;
+        if (!db) return;
         return new Promise((resolve) => {
             const tx = db.transaction('pdfs', 'readonly');
             const req = tx.objectStore('pdfs').get('current_pdf');
             req.onsuccess = () => {
-                const res = req.result;
-                if (res && res.blob) {
-                    if (res.meta) {
-                        wizardState.fileName = res.meta.fileName || wizardState.fileName;
-                        wizardState.fileSize = res.meta.fileSize || wizardState.fileSize;
-                        wizardState.pageCount = res.meta.pageCount || wizardState.pageCount;
-                    }
-                    if (wizardState.pdfBlobUrl) {
-                        URL.revokeObjectURL(wizardState.pdfBlobUrl);
-                    }
-                    wizardState.pdfBlobUrl = URL.createObjectURL(res.blob);
+                if (req.result instanceof Blob) {
+                    if (wizardState.pdfBlobUrl) URL.revokeObjectURL(wizardState.pdfBlobUrl);
+                    wizardState.pdfBlobUrl = URL.createObjectURL(req.result);
                     applyPdfViewerUrl(wizardState.pdfBlobUrl);
-                    resolve(res);
-                } else {
-                    resolve(null);
                 }
+                resolve();
             };
-            req.onerror = () => resolve(null);
+            req.onerror = () => resolve();
         });
-    } catch (e) {
-        return null;
-    }
+    } catch (e) {}
 }
 
 async function clearStoredPdf() {
     try {
+        sessionStorage.removeItem('signet_dosen_pdf_meta');
         const db = await openPdfDb();
         if (!db) return;
         const tx = db.transaction('pdfs', 'readwrite');
@@ -503,6 +504,7 @@ async function clearStoredPdf() {
 
 function applyPdfViewerUrl(url) {
     if (!url) return;
+    // Jika berada di Step 2 atau 3 dan frame sudah memuat signed PDF, jangan timpa dengan blob mentah
     const frame2 = document.getElementById('pdfFrameStep2');
     if (frame2 && (!frame2.src || !frame2.src.includes('signed_')) && wizardState.step !== 3) {
         frame2.setAttribute('src', url);
@@ -520,6 +522,7 @@ function applyPdfViewerUrl(url) {
     });
 }
 
+// === Render Stepper (3 Tahap) ===
 function renderStepper(step) {
     const subLabels = {
         1: step === 1 ? 'Sedang dikerjakan' : 'Selesai',
@@ -602,6 +605,7 @@ window.addEventListener('popstate', () => {
     goToWizardStep(s, false);
 });
 
+// === File Upload & Real PDF Viewer Handling ===
 function handleFileDrop(e) {
     e.preventDefault();
     e.currentTarget.classList.remove('dragover');
@@ -654,6 +658,7 @@ async function processSelectedPdf(file) {
     }
     wizardState.pdfBlobUrl = URL.createObjectURL(file);
 
+    // Update UI Tahap 1 ke status memeriksa
     document.getElementById('step1DropzoneEmpty').style.display = 'none';
     document.getElementById('step1FileCard').style.display = 'flex';
     document.getElementById('step1FileName').textContent = wizardState.fileName;
@@ -666,11 +671,13 @@ async function processSelectedPdf(file) {
     const nextBtn = document.getElementById('btnStep1Next');
     const nextIcon = document.getElementById('btnStep1NextIcon');
 
+    // Tampilkan status memeriksa
     badge.style.background = '#FEF3C7';
     badgeText.style.color = '#92400E';
     badgeText.textContent = 'Memeriksa penanda dokumen...';
     noteEl.style.display = 'none';
 
+    // Kunci tombol terlebih dahulu selama validasi
     isDocumentValid = false;
     nextBtn.disabled = true;
     nextBtn.style.background = '#C7D2E0';
@@ -680,16 +687,17 @@ async function processSelectedPdf(file) {
 
     applyPdfViewerUrl(wizardState.pdfBlobUrl);
 
+    // Upload & validasi penanda {{ttd_saya}} dan {{qr_verifikasi}}
     try {
         const fd = new FormData();
         fd.append('_csrf_token', '<?= csrf_token() ?>');
         fd.append('document_file', file);
         const res = await fetch('<?= base_url('/dosen/tanda-tangan-sendiri/upload') ?>', {
             method: 'POST',
-            headers: { 
-                'X-Requested-With': 'XMLHttpRequest', 
+            headers: {
+                'X-Requested-With': 'XMLHttpRequest',
                 'X-CSRF-TOKEN': '<?= csrf_token() ?>',
-                'Accept': 'application/json' 
+                'Accept': 'application/json'
             },
             body: fd
         });
@@ -703,6 +711,7 @@ async function processSelectedPdf(file) {
                 pageCount: wizardState.pageCount
             });
 
+            // Badge Valid
             badge.style.background = '#DCFCE7';
             badgeText.style.color = '#15803D';
             badgeText.textContent = 'Berkas sesuai';
@@ -712,12 +721,14 @@ async function processSelectedPdf(file) {
             noteEl.style.color = '#047857';
             noteEl.textContent = 'Penanda {{ttd_saya}} dan {{qr_verifikasi}} terdeteksi.';
 
+            // Aktifkan tombol Lanjut
             nextBtn.disabled = false;
             nextBtn.style.background = '#0C7D9E';
             nextBtn.style.color = '#FFFFFF';
             nextBtn.style.cursor = 'pointer';
             if (nextIcon) nextIcon.src = ARROW_NEXT_WHITE;
 
+            // Tampilkan berkas yang sudah dibubuhi tanda tangan di pratinjau Tahap 2 & 3
             if (data.signed_pdf_url) {
                 const frame2 = document.getElementById('pdfFrameStep2');
                 if (frame2) frame2.setAttribute('src', data.signed_pdf_url);
@@ -731,62 +742,110 @@ async function processSelectedPdf(file) {
                 const codeEl = document.getElementById('step4TrackingCode');
                 if (codeEl) codeEl.textContent = data.tracking_code;
             }
+
+            if (data.scan) {
+                updateMarkerBanner(data.scan);
+            }
         } else {
             isDocumentValid = false;
+            const missingVars = (data && data.missing && data.missing.length > 0)
+                ? data.missing.join(' dan ')
+                : '{{ttd_saya}} atau {{qr_verifikasi}}';
+
+            // Badge Tidak Valid
             badge.style.background = '#FEE2E2';
-            badgeText.style.color = '#B91C1C';
+            badgeText.style.color = '#DC2626';
             badgeText.textContent = 'Berkas tidak valid';
-            if (badgeIcon) badgeIcon.src = '<?= asset('assets/icons/figma_badge_warn_red.svg?v=2') ?>';
 
             noteEl.style.display = 'block';
             noteEl.style.color = '#DC2626';
-            noteEl.textContent = (data && data.message) ? data.message : 'Penanda {{ttd_saya}} dan {{qr_verifikasi}} tidak ditemukan.';
+            noteEl.textContent = `Penanda ${missingVars} tidak ditemukan. Dokumen wajib memuat variabel {{ttd_saya}} dan {{qr_verifikasi}}.`;
 
+            // Tetap kunci tombol Lanjut
             nextBtn.disabled = true;
             nextBtn.style.background = '#C7D2E0';
             nextBtn.style.color = '#8A97AB';
             nextBtn.style.cursor = 'not-allowed';
             if (nextIcon) nextIcon.src = ARROW_NEXT_DISABLED;
+
+            if (data && data.scan) {
+                updateMarkerBanner(data.scan);
+            }
         }
-    } catch (err) {
-        isDocumentValid = false;
+    } catch (e) {
         badge.style.background = '#FEE2E2';
-        badgeText.style.color = '#B91C1C';
-        badgeText.textContent = 'Gagal memproses';
+        badgeText.style.color = '#DC2626';
+        badgeText.textContent = 'Gagal memvalidasi berkas';
         noteEl.style.display = 'block';
         noteEl.style.color = '#DC2626';
-        noteEl.textContent = 'Terjadi kesalahan jaringan saat memvalidasi berkas.';
+        noteEl.textContent = 'Terjadi kesalahan koneksi saat memeriksa dokumen.';
+    }
+}
+
+function updateMarkerBanner(scan) {
+    const banner = document.getElementById('markerStatusBanner');
+    const title = document.getElementById('markerBannerTitle');
+    const desc = document.getElementById('markerBannerDesc');
+    const badge = document.getElementById('markerBannerBadge');
+    if (!banner || !title || !desc) return;
+
+    if (scan.has_markers) {
+        banner.style.background = '#E8F7F0';
+        banner.style.border = '1px solid #B8E6D0';
+        title.style.color = '#065F46';
+        title.textContent = 'Penanda Posisi Otomatis Terdeteksi';
+        const ttdP = scan.markers?.ttd_saya?.page || 1;
+        const qrP = scan.markers?.qr_verifikasi?.page || 1;
+        desc.style.color = '#047857';
+        desc.innerHTML = `Pratinjau tanda tangan digital dan QR code verifikasi telah dibubuhkan tepat pada posisi penanda <code style="font-family: monospace; font-weight: 700; background: rgba(255,255,255,0.7); padding: 1px 4px; border-radius: 3px;">{{ttd_saya}}</code> (Hal. ${ttdP}) dan <code style="font-family: monospace; font-weight: 700; background: rgba(255,255,255,0.7); padding: 1px 4px; border-radius: 3px;">{{qr_verifikasi}}</code> (Hal. ${qrP}).`;
+        if (badge) {
+            badge.style.background = '#D1FAE5';
+            badge.style.color = '#065F46';
+            badge.textContent = 'Pratinjau Bertanda Tangan';
+        }
+    } else {
+        banner.style.background = '#FFFBEB';
+        banner.style.border = '1px solid #FDE68A';
+        title.style.color = '#92400E';
+        title.textContent = 'Penanda Variabel Tidak Lengkap';
+        desc.style.color = '#B45309';
+        const missingText = (scan.missing && scan.missing.length > 0) ? scan.missing.join(' dan ') : '{{ttd_saya}} atau {{qr_verifikasi}}';
+        desc.innerHTML = `Dokumen ini tidak memuat lengkap <code style="font-family: monospace; font-weight: 700; background: rgba(255,255,255,0.7); padding: 1px 4px; border-radius: 3px;">${missingText}</code>. Dokumen wajib memuat variabel <code style="font-family: monospace; font-weight: 700; background: rgba(255,255,255,0.7); padding: 1px 4px; border-radius: 3px;">{{ttd_saya}}</code> dan <code style="font-family: monospace; font-weight: 700; background: rgba(255,255,255,0.7); padding: 1px 4px; border-radius: 3px;">{{qr_verifikasi}}</code>.`;
+        if (badge) {
+            badge.style.background = '#FEF3C7';
+            badge.style.color = '#92400E';
+            badge.textContent = 'Mode Fallback Otomatis';
+        }
     }
 }
 
 function clearSelectedFile() {
     const input = document.getElementById('inputPdfFile');
     if (input) input.value = '';
-    document.getElementById('step1FileCard').style.display = 'none';
     document.getElementById('step1DropzoneEmpty').style.display = 'flex';
-    const nextBtn = document.getElementById('btnStep1Next');
-    const nextIcon = document.getElementById('btnStep1NextIcon');
-    if (nextBtn) {
-        nextBtn.disabled = true;
-        nextBtn.style.background = '#C7D2E0';
-        nextBtn.style.color = '#8A97AB';
-        nextBtn.style.cursor = 'not-allowed';
-    }
-    if (nextIcon) nextIcon.src = ARROW_NEXT_DISABLED;
+    document.getElementById('step1FileCard').style.display = 'none';
+
     isDocumentValid = false;
+    const nextBtn = document.getElementById('btnStep1Next');
+    nextBtn.disabled = true;
+    nextBtn.style.background = '#C7D2E0';
+    nextBtn.style.color = '#8A97AB';
+    nextBtn.style.cursor = 'not-allowed';
+    document.getElementById('btnStep1NextIcon').src = ARROW_NEXT_DISABLED;
     clearStoredPdf();
 }
 
 function handleStep1Submit(e) {
     e.preventDefault();
     if (!isDocumentValid) {
-        alert('Harap unggah berkas PDF yang valid terlebih dahulu.');
+        alert('Dokumen tidak valid. Harap unggah dokumen yang memuat penanda {{ttd_saya}} dan {{qr_verifikasi}}.');
         return false;
     }
     goToWizardStep(2);
     return false;
 }
 
+// === PIN Confirmation Modal ===
 function openPinConfirmModal() {
     const modal = document.getElementById('pinConfirmModal');
     if (!modal) return;
@@ -887,9 +946,9 @@ async function handleFinalSign() {
     try {
         const res = await fetch('<?= base_url('/dosen/tanda-tangan-sendiri/sign') ?>', {
             method: 'POST',
-            headers: { 
+            headers: {
                 'Content-Type': 'application/x-www-form-urlencoded',
-                'X-Requested-With': 'XMLHttpRequest', 
+                'X-Requested-With': 'XMLHttpRequest',
                 'X-CSRF-TOKEN': '<?= csrf_token() ?>'
             },
             body: new URLSearchParams({
@@ -934,14 +993,14 @@ async function handleFinalSign() {
 }
 
 function copyTrackingCode() {
-    const code = document.getElementById('step4TrackingCode')?.textContent || 'TS/2026/0512';
+    const code = document.getElementById('step4TrackingCode')?.textContent || 'TS/2026/0413';
     if (navigator.clipboard) {
         navigator.clipboard.writeText(code);
     }
 }
 
 function copyVerifyLink() {
-    const code = document.getElementById('step4TrackingCode')?.textContent || 'TS/2026/0512';
+    const code = document.getElementById('step4TrackingCode')?.textContent || 'TS/2026/0413';
     const link = window.location.origin + '<?= base_url('/verification') ?>?code=' + encodeURIComponent(code);
     if (navigator.clipboard) {
         navigator.clipboard.writeText(link);
@@ -955,6 +1014,7 @@ function copyVerifyLink() {
 
 document.addEventListener('DOMContentLoaded', async () => {
     renderStepper(wizardState.step);
+    // Jika berada di step 1 dan dibuka langsung (bukan navigasi mundur), bersihkan penyimpanan lokal
     const urlParams = new URLSearchParams(window.location.search);
     const hasExplicitStep = urlParams.has('step');
     if (wizardState.step === 1 && !hasExplicitStep) {

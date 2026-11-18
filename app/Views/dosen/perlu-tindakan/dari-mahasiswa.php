@@ -22,11 +22,15 @@ $defaultRole = $defaultRole ?? '';
 </div>
 
 <?php if (empty($cards)): ?>
-    <div class="dosen-empty-container dpt-empty">
-        <div class="dosen-empty-icon-wrapper">
-            <img src="<?= asset('assets/icons/icon_ttd_dokumen.svg') ?>" class="dosen-empty-icon" alt="">
+    <?php include __DIR__ . '/partials/toolbar.php'; ?>
+    <div class="dpt-empty-card" id="dptEmptyState">
+        <div class="dpt-empty-icon-wrap" aria-hidden="true">
+            <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#0C7D9E" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/><path d="m15 5 4 4"/></svg>
         </div>
-        <div class="dosen-empty-title">Tidak ada dokumen dari mahasiswa yang menunggu Anda.</div>
+        <div class="dpt-empty-copy">
+            <h2 class="dpt-empty-title">Tidak ada dokumen yang menunggu.</h2>
+            <p class="dpt-empty-desc">Dokumen yang dikirim langsung oleh mahasiswa kepada Anda akan muncul di sini.</p>
+        </div>
     </div>
 <?php else: ?>
     <?php include __DIR__ . '/partials/toolbar.php'; ?>
@@ -51,7 +55,7 @@ $defaultRole = $defaultRole ?? '';
                                 <span class="dpm-code"><?= e($card['code']) ?></span>
                             </div>
                             <span class="dpt-wait dpm-wait">
-                                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
                                 <span><?= e($waitLabel) ?></span>
                             </span>
                         </div>
@@ -75,11 +79,9 @@ $defaultRole = $defaultRole ?? '';
                                     <?php endif; ?>
                                     <?php if ($step['state'] === 'done'): ?>
                                         <span class="flow-chip done">
-                                            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
                                             <span><?= e($step['label']) ?></span>
                                         </span>
                                     <?php elseif ($step['state'] === 'active'): ?>
-                                        <!-- TODO: Fungsi chip langkah dosen di Figma belum jelas (hanya penanda, tanpa dropdown). Saat ada kebutuhan, isi dengan detail langkah. -->
                                         <span class="dpm-chip-active">
                                             <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>
                                             <span><?= e($step['label']) ?></span>
@@ -92,12 +94,12 @@ $defaultRole = $defaultRole ?? '';
                             </div>
 
                             <div class="dpm-actions">
-                                <a href="<?= e(base_url('/dosen/perlu-tindakan/dari-mahasiswa/' . (int) $card['id'])) ?>" class="dpm-link">
+                                <a href="<?= e(base_url('/dosen/perlu-tindakan/dari-mahasiswa/' . (int) $card['id'] . '?modal=forward')) ?>" class="dpm-link">
                                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 10 20 15 15 20"/><path d="M4 4v7a4 4 0 0 0 4 4h12"/></svg>
                                     <span>Alihkan ke TU</span>
                                 </a>
                                 <a href="<?= e(base_url('/dosen/perlu-tindakan/dari-mahasiswa/' . (int) $card['id'])) ?>" class="dpt-btn dpt-btn-review">Tinjau</a>
-                                <a href="<?= e(base_url('/dosen/perlu-tindakan/dari-mahasiswa/' . (int) $card['id'])) ?>" class="btn btn-primary dpt-btn dpm-detail-action">
+                                <a href="<?= e(base_url('/dosen/perlu-tindakan/dari-mahasiswa/' . (int) $card['id'] . '?modal=pin')) ?>" class="btn btn-primary dpt-btn dpt-btn-sign dpm-detail-action">
                                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>
                                     <span>Tanda Tangani</span>
                                 </a>
@@ -109,7 +111,15 @@ $defaultRole = $defaultRole ?? '';
         </section>
     </div>
 
-    <p class="dpt-no-result" id="dptNoResult" hidden>Tidak ada hasil yang cocok dengan pencarian atau filter Anda.</p>
-
-    <script src="<?= asset('js/dosen-perlu-tindakan.js') ?>"></script>
+    <div class="dpt-empty-card" id="dptNoResult" hidden>
+        <div class="dpt-empty-icon-wrap" aria-hidden="true">
+            <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#0C7D9E" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+        </div>
+        <div class="dpt-empty-copy">
+            <h2 class="dpt-empty-title">Tidak ada dokumen yang cocok.</h2>
+            <p class="dpt-empty-desc">Coba ubah kata kunci pencarian atau filter jabatan yang dipilih.</p>
+        </div>
+    </div>
 <?php endif; ?>
+
+<script src="<?= asset('js/dosen-perlu-tindakan.js') ?>?v=<?= time() ?>"></script>
