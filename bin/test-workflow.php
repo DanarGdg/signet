@@ -67,11 +67,13 @@ $testSuites = [
     'Unit: Eliminasi Breadcrumb & Tautan Unduh Arsip (StaffArchiveView)' => new \Tests\Unit\StaffArchiveViewTest(),
     'Unit: 6 Skenario Seeder Permintaan Dosen & Berkas Fisik (PermintaanDosenSeeder)' => new \Tests\Unit\PermintaanDosenSeederTest(),
     'Unit: Eliminasi Breadcrumb & De-mock Permintaan Dosen (StaffPermintaanDosenViewAndDeMock)' => new \Tests\Unit\StaffPermintaanDosenViewAndDeMockTest(),
+    'Unit: Alur Tindakan Permintaan Dosen (StaffPermintaanDosenActionFlow)' => new \Tests\Unit\StaffPermintaanDosenActionFlowTest(),
     'Unit: Kolom Aksi Tabel & Floating Modal Template Surat (StaffTemplateSuratActionModal)' => new \Tests\Unit\StaffTemplateSuratActionModalTest(),
     'Unit: Pemulihan CSS Komponen Kunci Index Jenis Dokumen (StaffDocumentTypeCssAndKeyComponents)' => new \Tests\Unit\StaffDocumentTypeCssAndKeyComponentsTest(),
     'Unit: Styling Form Tambah & Edit Jenis Dokumen (StaffDocumentTypeFormStylingAndInteractivity)' => new \Tests\Unit\StaffDocumentTypeFormStylingAndInteractivityTest(),
     'Unit: Validasi Alur & Penanda Mismatch Jenis Dokumen (StaffDocumentTypeValidationAndMismatch)' => new \Tests\Unit\StaffDocumentTypeValidationAndMismatchTest(),
     'Integrasi: Pengujian Terintegrasi Arsip Surat & Hasil Pengajuan Massal (StaffArchiveAndBatchResult)' => new \Tests\Unit\StaffArchiveAndBatchResultTest(),
+    'Integrasi: Verifikasi Terintegrasi Tiga Modul Staff TU (StaffPermintaanTemplateJenisDokumenIntegration)' => new \Tests\Unit\StaffPermintaanTemplateJenisDokumenIntegrationTest(),
 ];
 
 foreach ($testSuites as $suiteTitle => $suiteInstance) {
