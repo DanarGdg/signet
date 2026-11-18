@@ -118,6 +118,7 @@ CREATE TABLE lecturers (
         REFERENCES users(id) ON DELETE CASCADE ON UPDATE CASCADE,
     CONSTRAINT fk_lecturers_unit FOREIGN KEY (academic_unit_id) 
         REFERENCES academic_units(id) ON DELETE RESTRICT ON UPDATE CASCADE,
+    UNIQUE KEY uq_lecturers_nidn (nidn),
     INDEX idx_lecturers_unit (academic_unit_id),
     INDEX idx_lecturers_name (name)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='Data profil pendidik dan pejabat struktural';

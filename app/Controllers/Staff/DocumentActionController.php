@@ -23,13 +23,25 @@ class DocumentActionController extends Controller {
     }
 
     /**
+     * Menolak mutasi dokumen yang berada di luar cakupan unit Staff TU.
+     * Rute controller ini khusus staff_tu; peran lain tidak dibatasi di sini.
+     */
+    private function scopeDenied(int $documentId): bool {
+        if ((string) Session::get('role') !== 'staff_tu') {
+            return false;
+        }
+
+        return !$this->documentModel->staffCanAccessDocument($documentId, (int) Session::get('user_id'));
+    }
+
+    /**
      * Teruskan dokumen ke tahap verifikator / penandatangan berikutnya
      */
     public function forward(Request $request, Response $response, string $id): void {
         $docId = (int) $id;
         $doc = $this->documentModel->find($docId);
 
-        if (!$doc) {
+        if (!$doc || $this->scopeDenied($docId)) {
             $this->respond($request, $response, false, 'Dokumen tidak ditemukan.', 404);
             return;
         }
@@ -73,7 +85,7 @@ class DocumentActionController extends Controller {
         $docId = (int) $id;
         $doc = $this->documentModel->find($docId);
 
-        if (!$doc) {
+        if (!$doc || $this->scopeDenied($docId)) {
             $this->respond($request, $response, false, 'Dokumen tidak ditemukan.', 404);
             return;
         }
@@ -116,7 +128,7 @@ class DocumentActionController extends Controller {
         $docId = (int) $id;
         $doc = $this->documentModel->find($docId);
 
-        if (!$doc) {
+        if (!$doc || $this->scopeDenied($docId)) {
             $this->respond($request, $response, false, 'Dokumen tidak ditemukan.', 404);
             return;
         }
@@ -256,7 +268,7 @@ class DocumentActionController extends Controller {
         foreach ($ids as $rawId) {
             $docId = (int) $rawId;
             $doc = $this->documentModel->find($docId);
-            if (!$doc) continue;
+            if (!$doc || $this->scopeDenied($docId)) continue;
 
             try {
                 if ($action === 'forward') {

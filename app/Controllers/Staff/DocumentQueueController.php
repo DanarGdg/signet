@@ -81,6 +81,20 @@ class DocumentQueueController extends Controller {
     }
 
     /**
+     * Menolak akses lintas unit untuk Staff TU. Peran lain dilewatkan apa adanya
+     * karena controller ini juga melayani pratinjau/unduh lintas peran.
+     */
+    private function staffScopeDenied(int $documentId, array $user): bool {
+        $role = (string) ($user['role'] ?? Session::get('role') ?? '');
+        if ($role !== 'staff_tu') {
+            return false;
+        }
+
+        $userId = (int) ($user['id'] ?? Session::get('user_id') ?? 0);
+        return !$this->documentModel->staffCanAccessDocument($documentId, $userId);
+    }
+
+    /**
      * Default index: redirect atau tampilkan tab needs_review
      */
     public function index(Request $request, Response $response): void {
@@ -158,8 +172,9 @@ class DocumentQueueController extends Controller {
     public function apiDetail(Request $request, Response $response, string $id): void {
         $docId = (int) $id;
         $doc = $this->documentModel->find($docId);
+        $user = Session::get('user') ?? $this->userModel->find((int) Session::get('user_id')) ?? [];
 
-        if (!$doc) {
+        if (!$doc || $this->staffScopeDenied($docId, $user)) {
             $response->status(404)->json([
                 'success' => false,
                 'message' => 'Dokumen tidak ditemukan.',
@@ -198,7 +213,7 @@ class DocumentQueueController extends Controller {
         $docId = (int) $id;
         $doc = $this->documentModel->find($docId);
 
-        if (!$doc) {
+        if (!$doc || $this->staffScopeDenied($docId, $user)) {
             $this->flash('error', 'Dokumen tidak ditemukan.');
             $this->redirect('/staff/queue');
             return;
@@ -279,8 +294,9 @@ class DocumentQueueController extends Controller {
     public function preview(Request $request, Response $response, string $id): void {
         $docId = (int) $id;
         $doc = $this->documentModel->find($docId);
+        $user = Session::get('user') ?? $this->userModel->find((int) Session::get('user_id')) ?? [];
 
-        if (!$doc) {
+        if (!$doc || $this->staffScopeDenied($docId, $user)) {
             http_response_code(404);
             echo "Dokumen tidak ditemukan.";
             exit;
@@ -323,8 +339,9 @@ class DocumentQueueController extends Controller {
     public function download(Request $request, Response $response, string $id): void {
         $docId = (int) $id;
         $doc = $this->documentModel->find($docId);
+        $user = Session::get('user') ?? $this->userModel->find((int) Session::get('user_id')) ?? [];
 
-        if (!$doc) {
+        if (!$doc || $this->staffScopeDenied($docId, $user)) {
             $this->flash('error', 'Dokumen tidak ditemukan.');
             $this->redirect('/staff/queue');
             return;

@@ -4,6 +4,8 @@ declare(strict_types=1);
 namespace App\Models;
 
 use Core\Model;
+use PDOException;
+use Throwable;
 
 class User extends Model {
     protected string $table = 'users';
@@ -197,6 +199,73 @@ class User extends Model {
     }
 
     /**
+     * Mengambil daftar mahasiswa dengan filter jurusan, prodi, status, semester, dan pencarian
+     */
+    public function getMahasiswaList(?int $jurusanId = null, ?int $prodiId = null, ?string $status = null, ?string $search = null, ?int $semester = null, ?string $className = null): array {
+        $sql = "
+            SELECT u.id, u.email, u.role, u.is_active, u.created_at,
+                   s.id AS student_id,
+                   s.name,
+                   s.nim AS nim_nip,
+                   s.phone,
+                   s.semester,
+                   s.class_name,
+                   s.entry_year,
+                   s.academic_unit_id,
+                   au.name AS prodi_name,
+                   au.code AS prodi_code,
+                   au.degree_level,
+                   j.id AS jurusan_id,
+                   j.name AS jurusan_name,
+                   j.code AS jurusan_code
+            FROM users u
+            JOIN students s ON u.id = s.user_id
+            LEFT JOIN academic_units au ON s.academic_unit_id = au.id
+            LEFT JOIN academic_units j ON au.parent_id = j.id
+            WHERE u.role = 'mahasiswa'
+        ";
+        $params = [];
+
+        if ($prodiId !== null && $prodiId > 0) {
+            $sql .= " AND s.academic_unit_id = :prodi_id";
+            $params['prodi_id'] = $prodiId;
+        } elseif ($jurusanId !== null && $jurusanId > 0) {
+            $sql .= " AND (au.parent_id = :jurusan_id OR s.academic_unit_id = :jurusan_id_direct)";
+            $params['jurusan_id'] = $jurusanId;
+            $params['jurusan_id_direct'] = $jurusanId;
+        }
+
+        if ($status !== null && $status !== '' && $status !== 'semua') {
+            $sql .= " AND u.is_active = :status";
+            $params['status'] = ($status === 'aktif' || $status === '1') ? 1 : 0;
+        }
+
+        if ($semester !== null && $semester > 0) {
+            $sql .= " AND s.semester = :semester";
+            $params['semester'] = $semester;
+        }
+
+        if ($className !== null && $className !== '') {
+            $sql .= " AND s.class_name = :class_name";
+            $params['class_name'] = $className;
+        }
+
+        if (!empty($search)) {
+            $sql .= " AND (s.name LIKE :s1 OR s.nim LIKE :s2 OR u.email LIKE :s3 OR s.class_name LIKE :s4)";
+            $params['s1'] = "%{$search}%";
+            $params['s2'] = "%{$search}%";
+            $params['s3'] = "%{$search}%";
+            $params['s4'] = "%{$search}%";
+        }
+
+        $sql .= " ORDER BY s.name ASC, u.id DESC";
+
+        $stmt = $this->db->prepare($sql);
+        $stmt->execute($params);
+        return $stmt->fetchAll() ?: [];
+    }
+
+    /**
      * Mengambil daftar pejabat / verifikator & penandatangan (seluruhnya role: dosen per ADR 0001)
      */
     public function getSignersAndVerifiers(): array {
@@ -215,7 +284,7 @@ class User extends Model {
     /**
      * Mengambil seluruh daftar pengguna lengkap dengan afiliasi & status untuk Master Admin
      */
-    public function getAllUsersWithProfiles(?string $category = null, ?int $unitId = null, ?string $status = null, ?string $search = null): array {
+    public function getAllUsersWithProfiles(?string $category = null, ?int $unitId = null, ?string $status = null, ?string $search = null, ?string $serviceCategory = null): array {
         $sql = "
             SELECT u.id, u.email, u.role, u.is_active, u.created_at,
                    COALESCE(s.name, l.name, st.name, adm.name, 'Tanpa Nama') AS name,
@@ -224,22 +293,53 @@ class User extends Model {
                    COALESCE(s.academic_unit_id, l.academic_unit_id, st.academic_unit_id) AS academic_unit_id,
                    au.name AS unit_name,
                    au.code AS unit_code,
+                   l.nidn,
                    st.service_category,
                    l.position,
                    l.id AS lecturer_id,
                    st.id AS staff_id,
                    (
-                       SELECT GROUP_CONCAT(DISTINCT au2.name ORDER BY la.is_primary DESC SEPARATOR '\n')
+                       SELECT GROUP_CONCAT(DISTINCT
+                           CASE
+                               WHEN la.is_primary = 1 OR au2.type = 'jurusan' THEN au2.name
+                               ELSE parent_affiliation.name
+                           END
+                           ORDER BY la.is_primary DESC SEPARATOR '\n')
                        FROM lecturer_affiliations la
                        JOIN academic_units au2 ON la.academic_unit_id = au2.id
+                       LEFT JOIN academic_units parent_affiliation
+                           ON parent_affiliation.id = au2.parent_id
+                          AND parent_affiliation.type = 'jurusan'
                        WHERE la.lecturer_id = l.id
-                   ) AS lecturer_affiliations_text
+                         AND au2.is_active = 1
+                         AND (la.is_primary = 1 OR au2.type = 'jurusan' OR parent_affiliation.is_active = 1)
+                   ) AS lecturer_affiliations_text,
+                   (
+                       SELECT GROUP_CONCAT(DISTINCT
+                           CASE
+                               WHEN la.is_primary = 1 OR au2.type = 'jurusan' THEN au2.id
+                               ELSE parent_affiliation.id
+                           END
+                           ORDER BY la.is_primary DESC SEPARATOR ',')
+                       FROM lecturer_affiliations la
+                       JOIN academic_units au2 ON la.academic_unit_id = au2.id
+                       LEFT JOIN academic_units parent_affiliation
+                           ON parent_affiliation.id = au2.parent_id
+                          AND parent_affiliation.type = 'jurusan'
+                       WHERE la.lecturer_id = l.id
+                         AND au2.is_active = 1
+                         AND (la.is_primary = 1 OR au2.type = 'jurusan' OR parent_affiliation.is_active = 1)
+                   ) AS lecturer_affiliation_ids,
+                   au.type AS academic_unit_type,
+                   au.parent_id AS parent_unit_id,
+                   parent_unit.name AS parent_unit_name
             FROM users u
             LEFT JOIN students s ON u.id = s.user_id
             LEFT JOIN lecturers l ON u.id = l.user_id
             LEFT JOIN staff st ON u.id = st.user_id
             LEFT JOIN admins adm ON u.id = adm.user_id
             LEFT JOIN academic_units au ON COALESCE(s.academic_unit_id, l.academic_unit_id, st.academic_unit_id) = au.id
+            LEFT JOIN academic_units parent_unit ON parent_unit.id = au.parent_id
             WHERE 1=1
         ";
         $params = [];
@@ -248,7 +348,9 @@ class User extends Model {
             if ($category === 'mahasiswa') {
                 $sql .= " AND u.role = 'mahasiswa'";
             } elseif ($category === 'dosen') {
-                $sql .= " AND (u.role = 'dosen' OR u.role IN ('verifikator', 'penandatangan'))";
+                $sql .= " AND u.role = 'dosen'";
+            } elseif ($category === 'staff_tu') {
+                $sql .= " AND u.role = 'staff_tu'";
             } elseif ($category === 'admin_prodi') {
                 $sql .= " AND u.role = 'staff_tu' AND (st.service_category LIKE '%Prodi%' OR au.type = 'prodi')";
             } elseif ($category === 'admin_jurusan') {
@@ -260,10 +362,34 @@ class User extends Model {
             }
         }
 
+        if ($serviceCategory !== null && $serviceCategory !== '' && $serviceCategory !== 'semua') {
+            $sql .= " AND st.service_category = :service_category";
+            $params['service_category'] = $serviceCategory;
+        }
+
         if ($unitId !== null && $unitId > 0) {
-            $sql .= " AND (COALESCE(s.academic_unit_id, l.academic_unit_id, st.academic_unit_id) = :unit_id OR au.parent_id = :parent_id)";
-            $params['unit_id'] = $unitId;
-            $params['parent_id'] = $unitId;
+            if ($category === 'dosen') {
+                $sql .= " AND (
+                    l.academic_unit_id = :unit_id
+                    OR au.parent_id = :parent_id
+                    OR EXISTS (
+                        SELECT 1
+                        FROM lecturer_affiliations la
+                        JOIN academic_units affiliated_unit ON affiliated_unit.id = la.academic_unit_id
+                        WHERE la.lecturer_id = l.id
+                          AND affiliated_unit.is_active = 1
+                          AND (la.academic_unit_id = :affiliation_unit_id OR affiliated_unit.parent_id = :affiliation_parent_id)
+                    )
+                )";
+                $params['unit_id'] = $unitId;
+                $params['parent_id'] = $unitId;
+                $params['affiliation_unit_id'] = $unitId;
+                $params['affiliation_parent_id'] = $unitId;
+            } else {
+                $sql .= " AND (COALESCE(s.academic_unit_id, l.academic_unit_id, st.academic_unit_id) = :unit_id OR au.parent_id = :parent_id)";
+                $params['unit_id'] = $unitId;
+                $params['parent_id'] = $unitId;
+            }
         }
 
         if ($status !== null && $status !== '' && $status !== 'semua') {
@@ -272,13 +398,23 @@ class User extends Model {
         }
 
         if (!empty($search)) {
-            $sql .= " AND (s.name LIKE :s1 OR l.name LIKE :s2 OR st.name LIKE :s3 OR adm.name LIKE :s4 OR u.email LIKE :s5 OR s.nim LIKE :s6 OR l.nip LIKE :s7 OR st.nip LIKE :s8 OR adm.nip LIKE :s9)";
-            for ($i = 1; $i <= 9; $i++) {
+            $sql .= " AND (s.name LIKE :s1 OR l.name LIKE :s2 OR st.name LIKE :s3 OR adm.name LIKE :s4 OR u.email LIKE :s5 OR s.nim LIKE :s6 OR l.nip LIKE :s7 OR st.nip LIKE :s8 OR adm.nip LIKE :s9 OR l.nidn LIKE :s10)";
+            for ($i = 1; $i <= 10; $i++) {
                 $params["s$i"] = "%$search%";
             }
         }
 
-        $sql .= " ORDER BY u.id DESC";
+        if ($category === 'dosen') {
+            $sql .= " ORDER BY
+                CASE
+                    WHEN LOWER(TRIM(l.position)) IN ('kajur', 'ketua jurusan') OR LOWER(TRIM(l.position)) LIKE 'kajur %' OR LOWER(TRIM(l.position)) LIKE 'ketua jurusan %' THEN 0
+                    WHEN LOWER(TRIM(l.position)) IN ('kaprodi', 'ketua prodi', 'ketua program studi') OR LOWER(TRIM(l.position)) LIKE 'kaprodi %' OR LOWER(TRIM(l.position)) LIKE 'ketua prodi %' OR LOWER(TRIM(l.position)) LIKE 'ketua program studi %' THEN 1
+                    ELSE 2
+                END,
+                parent_unit.name ASC, au.name ASC, l.name ASC";
+        } else {
+            $sql .= " ORDER BY u.id DESC";
+        }
 
         $stmt = $this->db->prepare($sql);
         $stmt->execute($params);
@@ -286,112 +422,724 @@ class User extends Model {
     }
 
     /**
+     * Mengambil daftar staf yang dapat ditugaskan sebagai Admin Prodi
+     */
+    public function getAdminProdiOptions(): array {
+        $sql = "
+            SELECT u.id, u.email,
+                   COALESCE(st.name, adm.name, u.email) AS name,
+                   COALESCE(st.nip, adm.nip, '-') AS nim_nip,
+                   st.service_category,
+                   au.name AS unit_name
+            FROM users u
+            JOIN staff st ON u.id = st.user_id
+            LEFT JOIN academic_units au ON st.academic_unit_id = au.id
+            LEFT JOIN admins adm ON u.id = adm.user_id
+            WHERE u.is_active = 1
+              AND u.role = 'staff_tu'
+              AND (
+                  st.service_category LIKE '%Prodi%'
+                  OR st.service_category IS NULL
+                  OR st.service_category = ''
+                  OR au.type = 'prodi'
+                  OR st.service_category = 'Admin Prodi'
+              )
+            ORDER BY name ASC
+        ";
+        $stmt = $this->db->query($sql);
+        $results = $stmt->fetchAll() ?: [];
+        if (empty($results)) {
+            $stmt = $this->db->query("
+                SELECT u.id, u.email,
+                       COALESCE(st.name, u.email) AS name,
+                       COALESCE(st.nip, '-') AS nim_nip,
+                       st.service_category,
+                       au.name AS unit_name
+                FROM users u
+                JOIN staff st ON u.id = st.user_id
+                LEFT JOIN academic_units au ON st.academic_unit_id = au.id
+                WHERE u.is_active = 1 AND u.role = 'staff_tu'
+                ORDER BY name ASC
+            ");
+            $results = $stmt->fetchAll() ?: [];
+        }
+        return $results;
+    }
+
+    /**
      * Tambah akun pengguna baru beserta profil terkait sesuai peran
      */
     public function createUserWithProfile(array $data): int {
-        $role = $data['role'] ?? 'mahasiswa';
-        $email = trim((string)$data['email']);
-        $password = !empty($data['password']) ? password_hash($data['password'], PASSWORD_BCRYPT) : password_hash('password123', PASSWORD_BCRYPT);
-        $isActive = isset($data['is_active']) ? (int)$data['is_active'] : 1;
+        $role = (string) ($data['role'] ?? '');
+        $data = $this->normalizeProfileInput($data);
+        if ($role === 'dosen' && !array_key_exists('position', $data)) {
+            $data['position'] = 'Dosen Pengajar';
+        } elseif ($role === 'dosen' && ($data['position'] ?? '') === 'Kajur') {
+            $data['position'] = 'Ketua Jurusan';
+        }
+        if ($role === 'staff_tu' && !array_key_exists('service_category', $data)) {
+            $data['service_category'] = 'Admin Prodi';
+        }
+        $this->validateProfileInput($data, $role, true);
 
-        $userId = (int) $this->create([
-            'email'     => $email,
-            'password'  => $password,
-            'role'      => $role,
-            'is_active' => $isActive,
-        ]);
+        return $this->inTransaction(function () use ($data, $role): int {
+            if ($role === 'staff_tu') {
+                $this->assertStaffAssignmentAvailable($data);
+            } elseif ($role === 'dosen') {
+                $this->assertLecturerPositionAvailable($data);
+                $affiliationUnitIds = $this->normalizeLecturerAffiliationUnitIds(
+                    $data['affiliation_unit_ids'] ?? [],
+                    (int) $data['academic_unit_id']
+                );
+                $this->assertActiveLecturerAffiliationUnits($affiliationUnitIds, (int) $data['academic_unit_id']);
+            }
+            $this->assertUniqueProfileValues($data, $role);
 
-        $name = trim((string)($data['name'] ?? 'Pengguna'));
-        $nimNip = trim((string)($data['nim_nip'] ?? ''));
-        $unitId = !empty($data['academic_unit_id']) ? (int)$data['academic_unit_id'] : 1;
-        $phone = !empty($data['phone']) ? $data['phone'] : null;
+            $plainPassword = (string) ($data['password'] ?? '');
+            if ($plainPassword === '') {
+                $plainPassword = 'password123';
+            }
+            $stmt = $this->db->prepare("
+                INSERT INTO users (email, password, role, is_active)
+                VALUES (:email, :password, :role, :is_active)
+            ");
+            $stmt->execute([
+                'email' => $data['email'],
+                'password' => password_hash($plainPassword, PASSWORD_BCRYPT),
+                'role' => $role,
+                'is_active' => isset($data['is_active']) ? (int) $data['is_active'] : 1,
+            ]);
+            $userId = (int) $this->db->lastInsertId();
 
-        if ($role === 'mahasiswa') {
-            $stmt = $this->db->prepare("
-                INSERT INTO students (user_id, nim, name, academic_unit_id, semester, class_name, phone)
-                VALUES (:uid, :nim, :name, :unit, 1, '1A', :phone)
-            ");
-            $stmt->execute(['uid' => $userId, 'nim' => $nimNip, 'name' => $name, 'unit' => $unitId, 'phone' => $phone]);
-        } elseif (in_array($role, ['dosen', 'verifikator', 'penandatangan'], true)) {
-            $stmt = $this->db->prepare("
-                INSERT INTO lecturers (user_id, nip, name, academic_unit_id, position, phone)
-                VALUES (:uid, :nip, :name, :unit, :pos, :phone)
-            ");
-            $stmt->execute(['uid' => $userId, 'nip' => $nimNip, 'name' => $name, 'unit' => $unitId, 'pos' => $data['position'] ?? 'Dosen Pengajar', 'phone' => $phone]);
-            $lecturerId = (int)$this->db->lastInsertId();
+            $name = $data['name'];
+            $identifier = $data['nim_nip'];
+            $unitId = isset($data['academic_unit_id']) ? (int) $data['academic_unit_id'] : null;
+            $phone = $data['phone'] ?? null;
 
-            // Afiliasi utama
-            $stmtAff = $this->db->prepare("INSERT INTO lecturer_affiliations (lecturer_id, academic_unit_id, is_primary) VALUES (:lid, :uid, 1)");
-            $stmtAff->execute(['lid' => $lecturerId, 'uid' => $unitId]);
-        } elseif ($role === 'staff_tu') {
-            $stmt = $this->db->prepare("
-                INSERT INTO staff (user_id, nip, name, academic_unit_id, service_category, phone)
-                VALUES (:uid, :nip, :name, :unit, :cat, :phone)
-            ");
-            $stmt->execute(['uid' => $userId, 'nip' => $nimNip, 'name' => $name, 'unit' => $unitId, 'cat' => $data['service_category'] ?? 'Admin Prodi', 'phone' => $phone]);
-        } elseif ($role === 'master_admin') {
-            $stmt = $this->db->prepare("
-                INSERT INTO admins (user_id, nip, name, phone)
-                VALUES (:uid, :nip, :name, :phone)
-            ");
-            $stmt->execute(['uid' => $userId, 'nip' => $nimNip, 'name' => $name, 'phone' => $phone]);
+            if ($role === 'mahasiswa') {
+                $stmt = $this->db->prepare("
+                    INSERT INTO students (user_id, nim, name, academic_unit_id, semester, class_name, entry_year, phone)
+                    VALUES (:uid, :identifier, :name, :unit, :semester, :class_name, :entry_year, :phone)
+                ");
+                $stmt->execute([
+                    'uid' => $userId,
+                    'identifier' => $identifier,
+                    'name' => $name,
+                    'unit' => $unitId,
+                    'semester' => (int) ($data['semester'] ?? 1),
+                    'class_name' => $data['class_name'] ?? '1A',
+                    'entry_year' => $data['entry_year'] ?? null,
+                    'phone' => $phone,
+                ]);
+            } elseif ($role === 'dosen') {
+                $stmt = $this->db->prepare("
+                    INSERT INTO lecturers (user_id, nip, nidn, name, academic_unit_id, position, phone)
+                    VALUES (:uid, :identifier, :nidn, :name, :unit, :position, :phone)
+                ");
+                $stmt->execute([
+                    'uid' => $userId,
+                    'identifier' => $identifier,
+                    'nidn' => $data['nidn'] ?? null,
+                    'name' => $name,
+                    'unit' => $unitId,
+                    'position' => $data['position'] ?? 'Dosen Pengajar',
+                    'phone' => $phone,
+                ]);
+                $this->syncLecturerAffiliations(
+                    (int) $this->db->lastInsertId(),
+                    $affiliationUnitIds,
+                    (int) $unitId
+                );
+            } elseif ($role === 'staff_tu') {
+                $stmt = $this->db->prepare("
+                    INSERT INTO staff (user_id, nip, name, academic_unit_id, service_category, phone)
+                    VALUES (:uid, :identifier, :name, :unit, :category, :phone)
+                ");
+                $stmt->execute([
+                    'uid' => $userId,
+                    'identifier' => $identifier,
+                    'name' => $name,
+                    'unit' => $unitId,
+                    'category' => $data['service_category'] ?? 'Admin Prodi',
+                    'phone' => $phone,
+                ]);
+            } else {
+                $stmt = $this->db->prepare("
+                    INSERT INTO admins (user_id, nip, name, phone)
+                    VALUES (:uid, :identifier, :name, :phone)
+                ");
+                $stmt->execute([
+                    'uid' => $userId,
+                    'identifier' => $identifier,
+                    'name' => $name,
+                    'phone' => $phone,
+                ]);
+            }
+
+            return $userId;
+        });
+    }
+
+    private function assertStaffAssignmentAvailable(array $data, ?int $exceptUserId = null): void {
+        $category = (string) ($data['service_category'] ?? '');
+        if (!in_array($category, ['Admin Prodi', 'Admin Jurusan', 'Admin Keuangan'], true)) {
+            return;
         }
 
-        return $userId;
+        $unitId = (int) ($data['academic_unit_id'] ?? 0);
+        $expectedType = $category === 'Admin Prodi' ? 'prodi' : 'jurusan';
+        $stmt = $this->db->prepare("
+            SELECT type, admin_user_id
+            FROM academic_units
+            WHERE id = :unit_id AND is_active = 1
+            FOR UPDATE
+        ");
+        $stmt->execute(['unit_id' => $unitId]);
+        $unit = $stmt->fetch();
+        if (!$unit || $unit['type'] !== $expectedType) {
+            throw new UserProfileValidationException([
+                'academic_unit_id' => $category === 'Admin Prodi'
+                    ? 'Pilih Program Studi aktif yang tersedia.'
+                    : 'Pilih Jurusan aktif yang tersedia.',
+            ]);
+        }
+
+        if ($category !== 'Admin Keuangan'
+            && $unit['admin_user_id'] !== null
+            && (int) $unit['admin_user_id'] !== $exceptUserId) {
+            throw new UserProfileValidationException([
+                'academic_unit_id' => 'Unit kerja tersebut sudah memiliki admin.',
+            ]);
+        }
+
+        $categoryCondition = $category === 'Admin Prodi'
+            ? "(service_category = :category OR service_category IS NULL OR service_category = '')"
+            : 'service_category = :category';
+        $exceptUserSql = '';
+        $params = ['unit_id' => $unitId, 'category' => $category];
+        if ($exceptUserId !== null) {
+            $exceptUserSql = ' AND user_id <> :except_user_id';
+            $params['except_user_id'] = $exceptUserId;
+        }
+        $stmt = $this->db->prepare("
+            SELECT id
+            FROM staff
+            WHERE academic_unit_id = :unit_id AND {$categoryCondition}{$exceptUserSql}
+            LIMIT 1
+            FOR UPDATE
+        ");
+        $stmt->execute($params);
+        if ($stmt->fetchColumn() !== false) {
+            throw new UserProfileValidationException([
+                'academic_unit_id' => 'Unit kerja tersebut sudah memiliki admin untuk kategori ini.',
+            ]);
+        }
+    }
+
+    private function assertLecturerPositionAvailable(array $data, ?int $exceptUserId = null): void {
+        $position = (string) ($data['position'] ?? '');
+        $normalizedPosition = strtolower(trim($position));
+        $isKajur = in_array($normalizedPosition, ['kajur', 'ketua jurusan'], true)
+            || str_starts_with($normalizedPosition, 'kajur ')
+            || str_starts_with($normalizedPosition, 'ketua jurusan ');
+        $isKaprodi = in_array($normalizedPosition, ['kaprodi', 'ketua prodi', 'ketua program studi'], true)
+            || str_starts_with($normalizedPosition, 'kaprodi ')
+            || str_starts_with($normalizedPosition, 'ketua prodi ')
+            || str_starts_with($normalizedPosition, 'ketua program studi ');
+        if (!$isKajur && !$isKaprodi) {
+            return;
+        }
+
+        $unitId = (int) ($data['academic_unit_id'] ?? 0);
+        $expectedType = $isKajur ? 'jurusan' : 'prodi';
+        $stmt = $this->db->prepare("
+            SELECT type
+            FROM academic_units
+            WHERE id = :unit_id AND is_active = 1
+            FOR UPDATE
+        ");
+        $stmt->execute(['unit_id' => $unitId]);
+        $unitType = $stmt->fetchColumn();
+        if ($unitType !== $expectedType) {
+            throw new UserProfileValidationException([
+                'position' => $isKajur
+                    ? 'Ketua Jurusan hanya dapat ditetapkan pada unit Jurusan.'
+                    : 'Kaprodi hanya dapat ditetapkan pada unit Program Studi.',
+            ]);
+        }
+
+        $positionCondition = $isKajur
+            ? "(LOWER(TRIM(position)) IN ('kajur', 'ketua jurusan') OR LOWER(TRIM(position)) LIKE 'kajur %' OR LOWER(TRIM(position)) LIKE 'ketua jurusan %')"
+            : "(LOWER(TRIM(position)) IN ('kaprodi', 'ketua prodi', 'ketua program studi') OR LOWER(TRIM(position)) LIKE 'kaprodi %' OR LOWER(TRIM(position)) LIKE 'ketua prodi %' OR LOWER(TRIM(position)) LIKE 'ketua program studi %')";
+        $params = ['unit_id' => $unitId];
+        $exceptUserSql = '';
+        if ($exceptUserId !== null) {
+            $exceptUserSql = ' AND user_id <> :except_user_id';
+            $params['except_user_id'] = $exceptUserId;
+        }
+        $stmt = $this->db->prepare("
+            SELECT id
+            FROM lecturers
+            WHERE academic_unit_id = :unit_id AND {$positionCondition}{$exceptUserSql}
+            LIMIT 1
+            FOR UPDATE
+        ");
+        $stmt->execute($params);
+        if ($stmt->fetchColumn() !== false) {
+            throw new UserProfileValidationException([
+                'position' => $isKajur
+                    ? 'Unit tersebut sudah memiliki Ketua Jurusan.'
+                    : 'Unit tersebut sudah memiliki Kaprodi.',
+            ]);
+        }
     }
 
     /**
-     * Perbarui email akun dan profil (nama/telepon) pada tabel peran terkait.
+     * Perbarui akun dan seluruh atribut yang dapat diedit pada profil perannya.
      */
     public function updateUserWithProfile(int $userId, array $data): bool {
-        $update = [];
-        if (isset($data['email']) && $data['email'] !== '') {
-            $update['email'] = $data['email'];
-        }
-        if (!empty($update)) {
-            $this->update($userId, $update);
-        }
+        $data = $this->normalizeProfileInput($data);
 
-        $profile = [
-            'name'  => $data['name'] ?? null,
-            'phone' => $data['phone'] ?? null,
-        ];
+        return $this->inTransaction(function () use ($userId, $data): bool {
+            $stmt = $this->db->prepare('SELECT role FROM users WHERE id = :id FOR UPDATE');
+            $stmt->execute(['id' => $userId]);
+            $role = $stmt->fetchColumn();
+            if (!is_string($role) || !in_array($role, ['mahasiswa', 'dosen', 'staff_tu', 'master_admin'], true)) {
+                return false;
+            }
 
-        foreach (['students', 'lecturers', 'staff', 'admins'] as $table) {
-            $sets = [];
+            $this->validateProfileInput($data, $role, false);
+            $table = $this->profileTableForRole($role);
+            $profileColumns = match ($role) {
+                'dosen' => 'id, academic_unit_id, position',
+                'staff_tu' => 'id, academic_unit_id, service_category',
+                default => 'id',
+            };
+            $profileStmt = $this->db->prepare("SELECT {$profileColumns} FROM {$table} WHERE user_id = :uid LIMIT 1 FOR UPDATE");
+            $profileStmt->execute(['uid' => $userId]);
+            $profile = $profileStmt->fetch();
+            if (!$profile) {
+                return false;
+            }
+            $profileId = (int) $profile['id'];
+
+            $this->assertUniqueProfileValues($data, $role, $userId);
+            $syncLecturerAffiliations = false;
+            $lecturerAffiliationUnitIds = [];
+            $primaryLecturerUnitId = (int) ($profile['academic_unit_id'] ?? 0);
+            if ($role === 'dosen') {
+                $positionData = array_merge([
+                    'academic_unit_id' => $profile['academic_unit_id'],
+                    'position' => $profile['position'],
+                ], $data);
+                $this->assertLecturerPositionAvailable($positionData, $userId);
+                $syncLecturerAffiliations = array_key_exists('academic_unit_id', $data)
+                    || array_key_exists('affiliation_unit_ids', $data)
+                    || !empty($data['affiliation_unit_ids_present']);
+                $primaryLecturerUnitId = (int) ($data['academic_unit_id'] ?? $profile['academic_unit_id']);
+                if ($syncLecturerAffiliations) {
+                    $affiliationInput = array_key_exists('affiliation_unit_ids', $data)
+                        ? $data['affiliation_unit_ids']
+                        : (!empty($data['affiliation_unit_ids_present']) ? [] : $this->getLecturerAffiliationUnitIds($profileId));
+                    $lecturerAffiliationUnitIds = $this->normalizeLecturerAffiliationUnitIds(
+                        $affiliationInput,
+                        $primaryLecturerUnitId
+                    );
+                    $this->assertActiveLecturerAffiliationUnits($lecturerAffiliationUnitIds, $primaryLecturerUnitId);
+                }
+            } elseif ($role === 'staff_tu') {
+                $assignmentData = array_merge([
+                    'academic_unit_id' => $profile['academic_unit_id'],
+                    'service_category' => $profile['service_category'],
+                ], $data);
+                $this->assertStaffAssignmentAvailable($assignmentData, $userId);
+            }
+
+            if (array_key_exists('email', $data)) {
+                $stmt = $this->db->prepare('UPDATE users SET email = :email WHERE id = :id');
+                $stmt->execute(['email' => $data['email'], 'id' => $userId]);
+            }
+
+            $columns = [
+                'name' => 'name',
+                'phone' => 'phone',
+            ];
+            if ($role === 'mahasiswa') {
+                $columns += [
+                    'nim_nip' => 'nim',
+                    'academic_unit_id' => 'academic_unit_id',
+                    'semester' => 'semester',
+                    'class_name' => 'class_name',
+                    'entry_year' => 'entry_year',
+                ];
+            } elseif ($role === 'dosen') {
+                $columns += [
+                    'nim_nip' => 'nip',
+                    'nidn' => 'nidn',
+                    'academic_unit_id' => 'academic_unit_id',
+                    'position' => 'position',
+                ];
+            } elseif ($role === 'staff_tu') {
+                $columns += [
+                    'nim_nip' => 'nip',
+                    'academic_unit_id' => 'academic_unit_id',
+                    'service_category' => 'service_category',
+                ];
+            } else {
+                $columns['nim_nip'] = 'nip';
+            }
+
+            $setClauses = [];
             $params = ['uid' => $userId];
-            if ($profile['name'] !== null) {
-                $sets[] = 'name = :name';
-                $params['name'] = $profile['name'];
+            foreach ($columns as $input => $column) {
+                if (!array_key_exists($input, $data)) {
+                    continue;
+                }
+                $setClauses[] = "{$column} = :{$input}";
+                $params[$input] = $data[$input];
             }
-            if (array_key_exists('phone', $data)) {
-                $sets[] = 'phone = :phone';
-                $params['phone'] = $profile['phone'];
+            if ($setClauses !== []) {
+                $stmt = $this->db->prepare("UPDATE {$table} SET " . implode(', ', $setClauses) . ' WHERE user_id = :uid');
+                $stmt->execute($params);
             }
-            if ($sets === []) {
-                break;
-            }
-            $stmt = $this->db->prepare("UPDATE {$table} SET " . implode(', ', $sets) . " WHERE user_id = :uid");
-            $stmt->execute($params);
-        }
 
-        return true;
+            if ($role === 'dosen' && $syncLecturerAffiliations) {
+                $this->syncLecturerAffiliations(
+                    $profileId,
+                    $lecturerAffiliationUnitIds,
+                    $primaryLecturerUnitId
+                );
+            }
+
+            return true;
+        });
     }
 
     /**
-     * Cek apakah akun memiliki riwayat dokumen/tanda tangan yang harus dilindungi.
+     * Ganti kata sandi dengan hash BCrypt tanpa mengekspos password ke query log.
+     */
+    public function resetPassword(int $userId, string $plainPassword): bool {
+        if (strlen($plainPassword) < 8) {
+            throw new UserProfileValidationException(['password' => 'Kata sandi minimal 8 karakter.']);
+        }
+
+        return $this->inTransaction(function () use ($userId, $plainPassword): bool {
+            $stmt = $this->db->prepare('UPDATE users SET password = :password WHERE id = :id');
+            $stmt->execute([
+                'password' => password_hash($plainPassword, PASSWORD_BCRYPT),
+                'id' => $userId,
+            ]);
+            return $stmt->rowCount() > 0;
+        });
+    }
+
+    private function normalizeProfileInput(array $data): array {
+        foreach (['email', 'name', 'nim_nip', 'nidn', 'position', 'service_category', 'class_name'] as $field) {
+            if (array_key_exists($field, $data) && is_string($data[$field])) {
+                $data[$field] = trim($data[$field]);
+            }
+        }
+        if (array_key_exists('phone', $data)) {
+            $phone = trim((string) $data['phone']);
+            $data['phone'] = $phone === '' ? null : $phone;
+        }
+        foreach (['nidn', 'entry_year'] as $field) {
+            if (array_key_exists($field, $data) && $data[$field] === '') {
+                $data[$field] = null;
+            }
+        }
+        return $data;
+    }
+
+    private function validateProfileInput(array $data, string $role, bool $creating): void {
+        $errors = [];
+        if (!in_array($role, ['mahasiswa', 'dosen', 'staff_tu', 'master_admin'], true)) {
+            $errors['role'] = 'Peran akun tidak didukung.';
+        }
+
+        foreach (['email', 'name', 'nim_nip'] as $field) {
+            if (($creating || array_key_exists($field, $data)) && trim((string) ($data[$field] ?? '')) === '') {
+                $errors[$field] = match ($field) {
+                    'email' => 'Email wajib diisi.',
+                    'name' => 'Nama wajib diisi.',
+                    default => in_array($role, ['mahasiswa'], true) ? 'NIM wajib diisi.' : 'NIP wajib diisi.',
+                };
+            }
+        }
+        if (isset($data['email']) && filter_var($data['email'], FILTER_VALIDATE_EMAIL) === false) {
+            $errors['email'] = 'Format email tidak valid.';
+        }
+        if (isset($data['name']) && strlen($data['name']) > 150) {
+            $errors['name'] = 'Nama maksimal 150 karakter.';
+        }
+        if (isset($data['email']) && strlen($data['email']) > 100) {
+            $errors['email'] = 'Email maksimal 100 karakter.';
+        }
+        if (isset($data['nim_nip']) && strlen($data['nim_nip']) > 30) {
+            $errors['nim_nip'] = 'NIM/NIP maksimal 30 karakter.';
+        }
+        if ($role !== 'master_admin' && ($creating || array_key_exists('academic_unit_id', $data))) {
+            $unitId = filter_var($data['academic_unit_id'] ?? null, FILTER_VALIDATE_INT);
+            if ($unitId === false || $unitId === null || $unitId <= 0) {
+                $errors['academic_unit_id'] = 'Unit akademik wajib dipilih.';
+            }
+        }
+        if ($role === 'mahasiswa' && isset($data['semester'])) {
+            $semester = filter_var($data['semester'], FILTER_VALIDATE_INT);
+            if ($semester === false || $semester < 1) {
+                $errors['semester'] = 'Semester harus berupa angka positif.';
+            }
+        }
+        if ($role === 'mahasiswa' && isset($data['entry_year']) && $data['entry_year'] !== null) {
+            if (filter_var($data['entry_year'], FILTER_VALIDATE_INT) === false) {
+                $errors['entry_year'] = 'Tahun angkatan harus berupa angka.';
+            }
+        }
+        if ($role === 'staff_tu' && isset($data['service_category'])
+            && !in_array($data['service_category'], ['Admin Prodi', 'Admin Jurusan', 'Admin Keuangan'], true)) {
+            $errors['service_category'] = 'Kategori layanan Staff TU tidak valid.';
+        }
+        if ($role === 'dosen' && $creating
+            && !in_array($data['position'] ?? null, ['Ketua Jurusan', 'Kaprodi', 'Dosen Pengajar'], true)) {
+            $errors['position'] = 'Pilih jabatan dosen yang tersedia.';
+        }
+        if ($role === 'dosen' && isset($data['nidn']) && strlen((string) $data['nidn']) > 30) {
+            $errors['nidn'] = 'NIDN maksimal 30 karakter.';
+        }
+        if (array_key_exists('is_active', $data) && !in_array((string) $data['is_active'], ['0', '1'], true)) {
+            $errors['is_active'] = 'Status akun tidak valid.';
+        }
+
+        if ($errors !== []) {
+            throw new UserProfileValidationException($errors);
+        }
+    }
+
+    private function assertUniqueProfileValues(array $data, string $role, ?int $exceptUserId = null): void {
+        if (isset($data['email']) && $this->hasUniqueValue('users', 'email', $data['email'], $exceptUserId, 'id')) {
+            throw new UserProfileValidationException(['email' => 'Email sudah digunakan oleh akun lain.']);
+        }
+
+        if (!isset($data['nim_nip'])) {
+            return;
+        }
+
+        $table = $this->profileTableForRole($role);
+        $column = $role === 'mahasiswa' ? 'nim' : 'nip';
+        if ($this->hasUniqueValue($table, $column, $data['nim_nip'], $exceptUserId)) {
+            $label = $role === 'mahasiswa' ? 'NIM' : 'NIP';
+            throw new UserProfileValidationException(['nim_nip' => "{$label} sudah digunakan oleh akun lain."]);
+        }
+
+        if ($role === 'dosen' && !empty($data['nidn'])
+            && $this->hasUniqueValue('lecturers', 'nidn', $data['nidn'], $exceptUserId)) {
+            throw new UserProfileValidationException(['nidn' => 'NIDN sudah digunakan oleh dosen lain.']);
+        }
+    }
+
+    private function hasUniqueValue(string $table, string $column, string $value, ?int $exceptUserId, string $ownerColumn = 'user_id'): bool {
+        $sql = "SELECT 1 FROM {$table} WHERE {$column} = :value";
+        $params = ['value' => $value];
+        if ($exceptUserId !== null) {
+            $sql .= " AND {$ownerColumn} <> :except_user_id";
+            $params['except_user_id'] = $exceptUserId;
+        }
+        $stmt = $this->db->prepare($sql . ' LIMIT 1');
+        $stmt->execute($params);
+        return $stmt->fetchColumn() !== false;
+    }
+
+    private function profileTableForRole(string $role): string {
+        return match ($role) {
+            'mahasiswa' => 'students',
+            'dosen' => 'lecturers',
+            'staff_tu' => 'staff',
+            'master_admin' => 'admins',
+            default => throw new UserProfileValidationException(['role' => 'Peran akun tidak didukung.']),
+        };
+    }
+
+    private function getLecturerAffiliationUnitIds(int $lecturerId): array {
+        $stmt = $this->db->prepare("
+            SELECT DISTINCT CASE
+                WHEN la.is_primary = 1 OR au.type = 'jurusan' THEN au.id
+                ELSE parent_affiliation.id
+            END AS academic_unit_id
+            FROM lecturer_affiliations la
+            JOIN academic_units au ON au.id = la.academic_unit_id
+            LEFT JOIN academic_units parent_affiliation
+                ON parent_affiliation.id = au.parent_id
+               AND parent_affiliation.type = 'jurusan'
+            WHERE la.lecturer_id = :lecturer_id
+              AND au.is_active = 1
+              AND (la.is_primary = 1 OR au.type = 'jurusan' OR parent_affiliation.is_active = 1)
+        ");
+        $stmt->execute(['lecturer_id' => $lecturerId]);
+        return array_map('intval', $stmt->fetchAll(\PDO::FETCH_COLUMN) ?: []);
+    }
+
+    private function normalizeLecturerAffiliationUnitIds(mixed $unitIds, int $primaryUnitId): array {
+        if (!is_array($unitIds)) {
+            throw new UserProfileValidationException([
+                'affiliation_unit_ids' => 'Pilihan unit mengajar tidak valid.',
+            ]);
+        }
+
+        if ($primaryUnitId <= 0) {
+            throw new UserProfileValidationException([
+                'academic_unit_id' => 'Unit homebase wajib dipilih.',
+            ]);
+        }
+
+        $normalized = [$primaryUnitId];
+        foreach ($unitIds as $unitId) {
+            if ($unitId === '' || $unitId === null) {
+                continue;
+            }
+            $validatedId = filter_var($unitId, FILTER_VALIDATE_INT);
+            if ($validatedId === false || $validatedId <= 0) {
+                throw new UserProfileValidationException([
+                    'affiliation_unit_ids' => 'Pilihan unit mengajar tidak valid.',
+                ]);
+            }
+            $normalized[] = (int) $validatedId;
+        }
+
+        return array_values(array_unique($normalized));
+    }
+
+    private function assertActiveLecturerAffiliationUnits(array $unitIds, int $primaryUnitId): void {
+        $placeholders = implode(', ', array_fill(0, count($unitIds), '?'));
+        $stmt = $this->db->prepare("
+            SELECT id, type
+            FROM academic_units
+            WHERE is_active = 1 AND id IN ({$placeholders})
+        ");
+        $stmt->execute($unitIds);
+        $activeUnits = $stmt->fetchAll(\PDO::FETCH_KEY_PAIR);
+        $activeUnitIds = array_map('intval', array_keys($activeUnits));
+        if (count($activeUnitIds) !== count($unitIds) || !array_key_exists($primaryUnitId, $activeUnits)) {
+            throw new UserProfileValidationException([
+                'affiliation_unit_ids' => 'Unit homebase dan afiliasi harus aktif.',
+            ]);
+        }
+
+        foreach ($unitIds as $unitId) {
+            if ($unitId !== $primaryUnitId && ($activeUnits[$unitId] ?? null) !== 'jurusan') {
+                throw new UserProfileValidationException([
+                    'affiliation_unit_ids' => 'Afiliasi mengajar tambahan hanya dapat berupa Jurusan aktif.',
+                ]);
+            }
+        }
+    }
+
+    private function syncLecturerAffiliations(int $lecturerId, array $unitIds, int $primaryUnitId): void {
+        $stmt = $this->db->prepare('DELETE FROM lecturer_affiliations WHERE lecturer_id = :lecturer_id');
+        $stmt->execute(['lecturer_id' => $lecturerId]);
+
+        $stmt = $this->db->prepare("
+            INSERT INTO lecturer_affiliations (lecturer_id, academic_unit_id, is_primary)
+            VALUES (:lecturer_id, :unit_id, :is_primary)
+        ");
+        foreach ($unitIds as $unitId) {
+            $stmt->execute([
+                'lecturer_id' => $lecturerId,
+                'unit_id' => (int) $unitId,
+                'is_primary' => (int) $unitId === $primaryUnitId ? 1 : 0,
+            ]);
+        }
+    }
+
+    private function inTransaction(callable $operation): mixed {
+        if ($this->db === null) {
+            throw new \RuntimeException('Koneksi database tidak tersedia.');
+        }
+
+        $ownsTransaction = !$this->db->inTransaction();
+        $savepoint = 'user_profile_crud';
+        if ($ownsTransaction) {
+            $this->db->beginTransaction();
+        } else {
+            $this->db->exec("SAVEPOINT {$savepoint}");
+        }
+
+        try {
+            $result = $operation();
+            if ($ownsTransaction) {
+                $this->db->commit();
+            } else {
+                $this->db->exec("RELEASE SAVEPOINT {$savepoint}");
+            }
+            return $result;
+        } catch (PDOException $e) {
+            $this->rollbackTransaction($ownsTransaction, $savepoint);
+            throw $this->validationExceptionForConstraint($e) ?? $e;
+        } catch (Throwable $e) {
+            $this->rollbackTransaction($ownsTransaction, $savepoint);
+            throw $e;
+        }
+    }
+
+    private function rollbackTransaction(bool $ownsTransaction, string $savepoint): void {
+        if ($ownsTransaction && $this->db->inTransaction()) {
+            $this->db->rollBack();
+        } elseif (!$ownsTransaction && $this->db->inTransaction()) {
+            $this->db->exec("ROLLBACK TO SAVEPOINT {$savepoint}");
+            $this->db->exec("RELEASE SAVEPOINT {$savepoint}");
+        }
+    }
+
+    private function validationExceptionForConstraint(PDOException $exception): ?UserProfileValidationException {
+        $driverCode = (int) ($exception->errorInfo[1] ?? 0);
+        if ($driverCode === 1062) {
+            $message = strtolower((string) ($exception->errorInfo[2] ?? $exception->getMessage()));
+            if (preg_match("/for key ['`](?:[^.'`]+\\.)?([^'`]+)['`]/", $message, $matches) === 1) {
+                $index = $matches[1];
+                $duplicateFields = [
+                    'email' => ['email', 'Email sudah digunakan oleh akun lain.'],
+                    'nim' => ['nim_nip', 'NIM sudah digunakan oleh akun lain.'],
+                    'nip' => ['nim_nip', 'NIP sudah digunakan oleh akun lain.'],
+                    'nidn' => ['nidn', 'NIDN sudah digunakan oleh dosen lain.'],
+                    'uq_lecturers_nidn' => ['nidn', 'NIDN sudah digunakan oleh dosen lain.'],
+                ];
+                if (isset($duplicateFields[$index])) {
+                    [$field, $fieldMessage] = $duplicateFields[$index];
+                    return new UserProfileValidationException([$field => $fieldMessage], $exception);
+                }
+            }
+        }
+        if ($driverCode === 1452) {
+            return new UserProfileValidationException([
+                'academic_unit_id' => 'Unit akademik tidak ditemukan.',
+            ], $exception);
+        }
+        return null;
+    }
+
+    /**
+     * Cek apakah akun memiliki riwayat yang harus dipertahankan.
      */
     public function hasActivity(int $userId): bool {
         $stmt = $this->db->prepare("
-            SELECT COUNT(*) FROM (
-                SELECT id FROM documents WHERE applicant_user_id = :u1 OR created_by = :u2
-                UNION ALL
-                SELECT id FROM document_approval_steps WHERE approver_user_id = :u3
-                UNION ALL
-                SELECT id FROM signatures WHERE user_id = :u4
-                UNION ALL
-                SELECT id FROM positions WHERE lecturer_id = (SELECT id FROM lecturers WHERE user_id = :u5)
-            ) AS activity
+            SELECT EXISTS (
+                SELECT 1 FROM documents WHERE applicant_user_id = :u1 OR created_by = :u2
+                UNION ALL SELECT 1 FROM document_approval_steps WHERE approver_user_id = :u3
+                UNION ALL SELECT 1 FROM signatures WHERE user_id = :u4
+                UNION ALL SELECT 1 FROM approval_routes WHERE assigned_user_id = :u5
+                UNION ALL SELECT 1 FROM positions WHERE lecturer_id = (SELECT id FROM lecturers WHERE user_id = :u6)
+                UNION ALL SELECT 1 FROM position_history
+                    WHERE previous_lecturer_id = (SELECT id FROM lecturers WHERE user_id = :u7)
+                       OR new_lecturer_id = (SELECT id FROM lecturers WHERE user_id = :u8)
+                UNION ALL SELECT 1 FROM permintaan_dosen WHERE requester_id = :u9 OR assigned_staff_id = :u10
+                UNION ALL SELECT 1 FROM letter_numbers WHERE allocated_by = :u11
+                UNION ALL SELECT 1 FROM document_versions WHERE uploaded_by = :u12
+                UNION ALL SELECT 1 FROM document_templates WHERE uploaded_by = :u13
+                UNION ALL SELECT 1 FROM document_template_versions WHERE uploaded_by = :u14
+                UNION ALL SELECT 1 FROM admin_import_batches WHERE created_by = :u15
+                UNION ALL SELECT 1 FROM audit_logs WHERE user_id = :u16
+                UNION ALL SELECT 1 FROM notifications WHERE user_id = :u17
+                UNION ALL SELECT 1 FROM academic_units WHERE admin_user_id = :u18
+            )
         ");
         $stmt->execute([
             'u1' => $userId,
@@ -399,7 +1147,20 @@ class User extends Model {
             'u3' => $userId,
             'u4' => $userId,
             'u5' => $userId,
+            'u6' => $userId,
+            'u7' => $userId,
+            'u8' => $userId,
+            'u9' => $userId,
+            'u10' => $userId,
+            'u11' => $userId,
+            'u12' => $userId,
+            'u13' => $userId,
+            'u14' => $userId,
+            'u15' => $userId,
+            'u16' => $userId,
+            'u17' => $userId,
+            'u18' => $userId,
         ]);
-        return (int) $stmt->fetchColumn() > 0;
+        return (bool) $stmt->fetchColumn();
     }
 }

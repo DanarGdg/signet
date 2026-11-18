@@ -37,4 +37,11 @@ class Controller {
     public function redirect(string $url): void {
         (new Response())->redirect($url);
     }
+
+    public function flash(string $key, mixed $value): void {
+        if (session_status() === PHP_SESSION_NONE) {
+            session_start();
+        }
+        $_SESSION['flash'][$key] = $value;
+    }
 }

@@ -197,6 +197,7 @@ $router->get('/admin/beranda', [AdminController::class, 'beranda'], ['auth', 'ro
 $router->get('/admin/jurusan-prodi', [AdminController::class, 'jurusanProdi'], ['auth', 'role:master_admin']);
 $router->post('/admin/jurusan/store', [AdminController::class, 'storeJurusan'], ['auth', 'role:master_admin', 'csrf']);
 $router->post('/admin/jurusan/{id}/update', [AdminController::class, 'updateJurusan'], ['auth', 'role:master_admin', 'csrf']);
+$router->post('/admin/jurusan/{id}/delete', [AdminController::class, 'deleteJurusan'], ['auth', 'role:master_admin', 'csrf']);
 
 // 3. Program Studi (Frame Master Admin — Program studi)
 $router->get('/admin/program-studi', [AdminController::class, 'programStudi'], ['auth', 'role:master_admin']);
@@ -204,20 +205,27 @@ $router->post('/admin/prodi/store', [AdminController::class, 'storeProdi'], ['au
 $router->post('/admin/prodi/{id}/update', [AdminController::class, 'updateProdi'], ['auth', 'role:master_admin', 'csrf']);
 $router->post('/admin/prodi/{id}/delete', [AdminController::class, 'deleteProdi'], ['auth', 'role:master_admin', 'csrf']);
 
-// 4. Pengguna
+// 4. Pengguna (halaman per peran; Staff TU tetap satu daftar)
 $router->get('/admin/pengguna', [AdminController::class, 'pengguna'], ['auth', 'role:master_admin']);
+$router->get('/admin/pengguna/mahasiswa', [AdminController::class, 'penggunaMahasiswa'], ['auth', 'role:master_admin']);
+$router->get('/admin/pengguna/mahasiswa/{jurusanId}', [AdminController::class, 'penggunaMahasiswa'], ['auth', 'role:master_admin']);
+$router->get('/admin/pengguna/mahasiswa/{jurusanId}/{prodiId}', [AdminController::class, 'penggunaMahasiswa'], ['auth', 'role:master_admin']);
+$router->get('/admin/pengguna/dosen', [AdminController::class, 'penggunaDosen'], ['auth', 'role:master_admin']);
+$router->get('/admin/pengguna/dosen/{jurusanId}', [AdminController::class, 'penggunaDosen'], ['auth', 'role:master_admin']);
+$router->get('/admin/pengguna/staff', [AdminController::class, 'penggunaStaff'], ['auth', 'role:master_admin']);
+$router->get('/admin/pengguna/staff/{jurusanId}', [AdminController::class, 'penggunaStaff'], ['auth', 'role:master_admin']);
 $router->post('/admin/pengguna/store', [AdminController::class, 'storePengguna'], ['auth', 'role:master_admin', 'csrf']);
 $router->post('/admin/pengguna/{id}/update', [AdminController::class, 'updatePengguna'], ['auth', 'role:master_admin', 'csrf']);
+$router->post('/admin/pengguna/{id}/reset-password', [AdminController::class, 'resetPasswordPengguna'], ['auth', 'role:master_admin', 'csrf']);
 $router->post('/admin/pengguna/{id}/toggle-status', [AdminController::class, 'toggleStatusPengguna'], ['auth', 'role:master_admin', 'csrf']);
 $router->post('/admin/pengguna/{id}/delete', [AdminController::class, 'deletePengguna'], ['auth', 'role:master_admin', 'csrf']);
 $router->post('/admin/pengguna/pemetaan', [AdminController::class, 'savePemetaan'], ['auth', 'role:master_admin', 'csrf']);
 $router->post('/admin/pengguna/import', [AdminController::class, 'importPengguna'], ['auth', 'role:master_admin', 'csrf']);
 
-// 5. Jabatan
-$router->get('/admin/jabatan', [AdminController::class, 'jabatan'], ['auth', 'role:master_admin']);
-$router->get('/admin/jabatan/{id}/impact', [AdminController::class, 'jabatanImpact'], ['auth', 'role:master_admin']);
-$router->post('/admin/jabatan/store', [AdminController::class, 'storeJabatan'], ['auth', 'role:master_admin', 'csrf']);
-$router->post('/admin/jabatan/{id}/update', [AdminController::class, 'updateJabatan'], ['auth', 'role:master_admin', 'csrf']);
+// API Pendukung Form Master Admin
+$router->get('/admin/api/prodi-by-jurusan/{id}', [AdminController::class, 'apiProdiByJurusan'], ['auth', 'role:master_admin']);
+$router->get('/admin/api/prodis', [AdminController::class, 'apiAllProdis'], ['auth', 'role:master_admin']);
+$router->get('/admin/api/staff-prodi', [AdminController::class, 'apiStaffOptions'], ['auth', 'role:master_admin']);
 
 // 6. Log Audit
 $router->get('/admin/log-audit', [AdminController::class, 'logAudit'], ['auth', 'role:master_admin']);

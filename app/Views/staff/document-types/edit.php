@@ -1,16 +1,17 @@
 <?php
-$id = (int) ($type['id'] ?? 1);
+$id = (int) ($type['id'] ?? 0);
 $name = $type['name'] ?? 'Surat Pengantar Magang';
 $category = $type['category'] ?? ($type['category_badge'] ?? 'Magang');
 $description = $type['description'] ?? 'Dipakai untuk mengajukan permohonan magang ke perusahaan atau instansi tujuan. Ajukan setelah Anda memperoleh calon tempat magang dan sebelum kegiatan dimulai.';
-$examiner = $type['examiner'] ?? 'Admin Prodi';
-$flowType = $type['flow_type'] ?? 'steps';
+$reviewScope = (string) ($type['review_scope'] ?? 'prodi');
+$ownershipUnitId = (int) ($type['academic_unit_id'] ?? 0);
+$ownershipUnitName = (string) ($type['academic_unit_name'] ?? 'unit akademik Anda');
+$examinerDisplay = $reviewScope === 'jurusan' ? 'Admin Jurusan' : 'Admin Prodi sesuai Prodi mahasiswa';
 ?>
 
 <div class="staff-queue-container">
     <form method="POST" action="<?= base_url('/staff/document-types/' . $id . '/update') ?>" enctype="multipart/form-data">
         <?= csrf_field() ?>
-        <input type="hidden" name="flow_destination" id="input-flow-destination" value="<?= $flowType === 'direct_lecturer' ? 'direct_lecturer' : 'tu' ?>">
 
         <!-- Page Header (Figma #253:706) -->
         <div style="display: flex; flex-direction: column; gap: 8px; margin-bottom: 24px;">
@@ -19,7 +20,7 @@ $flowType = $type['flow_type'] ?? 'steps';
                     <h1 class="staff-page-title">
                         <?= e($name) ?>
                     </h1>
-                    <p class="staff-page-subtitle" style="margin-bottom: 0;">Jenis dokumen milik Jurusan Teknik Informatika dan Komputer</p>
+                    <p class="staff-page-subtitle" style="margin-bottom: 0;">Jenis dokumen milik <?= e($ownershipUnitName) ?></p>
                 </div>
                 <div class="staff-header-actions" style="gap: 8px;">
                     <a href="<?= base_url('/staff/document-types') ?>" style="background: #FFFFFF; border: 1px solid #CBD5E1; border-radius: 8px; padding: 11px 21px; color: #334155; font-size: 16px; font-weight: 500; line-height: 20px; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; box-shadow: 0px 1px 1px rgba(0,0,0,0.05);">
@@ -71,36 +72,32 @@ $flowType = $type['flow_type'] ?? 'steps';
                 <div class="form-section-card">
                     <h2 class="form-section-title">Tujuan dan Pemeriksa</h2>
 
-                    <div class="radio-cards-row">
-                        <div class="radio-card-option <?= $flowType !== 'direct_lecturer' ? 'checked' : '' ?>" id="radio-card-tu" onclick="selectFlowDestination('tu')">
-                            <div class="radio-card-circle">
-                                <div class="radio-card-circle-dot" id="dot-tu" style="display: <?= $flowType !== 'direct_lecturer' ? 'block' : 'none' ?>;"></div>
-                            </div>
-                            <div>
-                                <div class="radio-card-title">Antrean TU</div>
-                                <div class="radio-card-desc">Diperiksa TU, lalu mengikuti alur.</div>
-                            </div>
-                        </div>
-
-                        <div class="radio-card-option <?= $flowType === 'direct_lecturer' ? 'checked' : '' ?>" id="radio-card-dosen" onclick="selectFlowDestination('direct_lecturer')">
-                            <div class="radio-card-circle">
-                                <div class="radio-card-circle-dot" id="dot-dosen" style="display: <?= $flowType === 'direct_lecturer' ? 'block' : 'none' ?>;"></div>
-                            </div>
-                            <div>
-                                <div class="radio-card-title">Langsung ke dosen</div>
-                                <div class="radio-card-desc">Mahasiswa memilih dosen tujuan, tanpa pemeriksaan TU.</div>
-                            </div>
-                        </div>
+                    <div class="form-field-group">
+                        <label class="form-field-label">TUJUAN PEMERIKSAAN AWAL</label>
+                        <select name="review_scope" id="input-review-scope" class="form-control-signet" onchange="syncReviewScope()">
+                            <option value="prodi" <?= $reviewScope === 'prodi' ? 'selected' : '' ?>>Diperiksa Staff TU Program Studi</option>
+                            <option value="jurusan" <?= $reviewScope === 'jurusan' ? 'selected' : '' ?>>Diperiksa Staff TU Jurusan</option>
+                            <option value="dosen" <?= $reviewScope === 'dosen' ? 'selected' : '' ?>>Langsung ke Dosen (tanpa Staff TU)</option>
+                        </select>
+                        <div class="form-field-subtext">Pemeriksaan Prodi otomatis diarahkan ke Admin Prodi mahasiswa. Pemeriksaan Jurusan diarahkan ke Admin Jurusan pemilik.</div>
                     </div>
 
-                    <div class="form-field-group" id="examiner-field-wrapper" style="margin-bottom: 0; display: <?= $flowType !== 'direct_lecturer' ? 'flex' : 'none' ?>;">
-                        <label class="form-field-label">PEMERIKSA</label>
-                        <select name="examiner" class="form-control-signet">
-                            <option value="Admin Prodi" <?= ($examiner === 'Admin Prodi' || $examiner === '-') ? 'selected' : '' ?>>Admin Prodi (otomatis sesuai prodi pemohon)</option>
-                            <option value="Admin Jurusan" <?= $examiner === 'Admin Jurusan' ? 'selected' : '' ?>>Admin Jurusan</option>
-                            <option value="Admin Keuangan" <?= $examiner === 'Admin Keuangan' ? 'selected' : '' ?>>Admin Keuangan</option>
+                    <div class="form-field-group">
+                        <label class="form-field-label">UNIT PEMILIK JENIS DOKUMEN</label>
+                        <select name="academic_unit_id" id="input-academic-unit" class="form-control-signet">
+                            <?php foreach (($units ?? []) as $unit): ?>
+                                <option value="<?= (int) $unit['id'] ?>" data-type="<?= e($unit['type']) ?>" <?= (int) $unit['id'] === $ownershipUnitId ? 'selected' : '' ?>>
+                                    <?= e($unit['name']) ?> (<?= e($unit['code']) ?>)
+                                </option>
+                            <?php endforeach; ?>
                         </select>
-                        <div class="form-field-subtext">Pilihan lain: Admin Jurusan, Admin Keuangan.</div>
+                        <div class="form-field-subtext">Pemilik Jurusan membuat jenis dokumen yang terlihat oleh mahasiswa di seluruh Prodi Jurusan itu. Pemilik Prodi membatasi jenis dokumen hanya untuk mahasiswa Prodi tersebut.</div>
+                    </div>
+
+                    <div class="form-field-group" id="examiner-field-wrapper" style="margin-bottom: 0; <?= $reviewScope === 'dosen' ? 'display: none;' : '' ?>">
+                        <label class="form-field-label">PEMERIKSA</label>
+                        <input type="text" id="examiner-display" class="form-control-signet" value="<?= e($examinerDisplay) ?>" readonly>
+                        <div class="form-field-subtext">Ditentukan otomatis dari tujuan pemeriksaan dan unit pemilik.</div>
                     </div>
                 </div>
 
@@ -437,29 +434,38 @@ $flowType = $type['flow_type'] ?? 'steps';
 </div>
 
 <script>
-function selectFlowDestination(mode) {
-    const input = document.getElementById('input-flow-destination');
-    const cardTu = document.getElementById('radio-card-tu');
-    const cardDosen = document.getElementById('radio-card-dosen');
-    const dotTu = document.getElementById('dot-tu');
-    const dotDosen = document.getElementById('dot-dosen');
+function syncReviewScope() {
+    const scopeInput = document.getElementById('input-review-scope');
+    const unitSelect = document.getElementById('input-academic-unit');
     const examinerWrapper = document.getElementById('examiner-field-wrapper');
+    const examinerDisplay = document.getElementById('examiner-display');
+    if (!scopeInput || !unitSelect) return;
 
-    if (input) input.value = mode;
-    if (mode === 'tu') {
-        cardTu.classList.add('checked');
-        cardDosen.classList.remove('checked');
-        dotTu.style.display = 'block';
-        dotDosen.style.display = 'none';
-        if (examinerWrapper) examinerWrapper.style.display = 'flex';
-    } else {
-        cardDosen.classList.add('checked');
-        cardTu.classList.remove('checked');
-        dotDosen.style.display = 'block';
-        dotTu.style.display = 'none';
-        if (examinerWrapper) examinerWrapper.style.display = 'none';
+    const scope = scopeInput.value;
+    const requiredUnitType = scope === 'jurusan' ? 'jurusan' : null;
+
+    let selectedOption = unitSelect.options[unitSelect.selectedIndex];
+    for (const option of unitSelect.options) {
+        option.disabled = requiredUnitType !== null && option.dataset.type !== requiredUnitType;
+    }
+
+    if (requiredUnitType !== null && (!selectedOption || selectedOption.disabled)) {
+        const firstAllowed = Array.from(unitSelect.options).find(option => !option.disabled);
+        if (firstAllowed) {
+            unitSelect.value = firstAllowed.value;
+            selectedOption = firstAllowed;
+        }
+    }
+
+    if (examinerWrapper) {
+        examinerWrapper.style.display = scope === 'dosen' ? 'none' : 'flex';
+    }
+    if (examinerDisplay) {
+        examinerDisplay.value = scope === 'jurusan' ? 'Admin Jurusan' : 'Admin Prodi sesuai Prodi mahasiswa';
     }
 }
+
+document.addEventListener('DOMContentLoaded', syncReviewScope);
 
 function handleEditDocxChange(input) {
     if (input.files && input.files[0]) {
