@@ -72,6 +72,7 @@ $testSuites = [
     'Unit: Pemulihan CSS Komponen Kunci Index Jenis Dokumen (StaffDocumentTypeCssAndKeyComponents)' => new \Tests\Unit\StaffDocumentTypeCssAndKeyComponentsTest(),
     'Unit: Styling Form Tambah & Edit Jenis Dokumen (StaffDocumentTypeFormStylingAndInteractivity)' => new \Tests\Unit\StaffDocumentTypeFormStylingAndInteractivityTest(),
     'Unit: Validasi Alur & Penanda Mismatch Jenis Dokumen (StaffDocumentTypeValidationAndMismatch)' => new \Tests\Unit\StaffDocumentTypeValidationAndMismatchTest(),
+    'Unit: Helper Duplikasi Berkas & Ekstraksi Penanda Sistem (FileUpload)' => new \Tests\Unit\FileUploadTest(),
     'Integrasi: Pengujian Terintegrasi Arsip Surat & Hasil Pengajuan Massal (StaffArchiveAndBatchResult)' => new \Tests\Unit\StaffArchiveAndBatchResultTest(),
     'Integrasi: Verifikasi Terintegrasi Tiga Modul Staff TU (StaffPermintaanTemplateJenisDokumenIntegration)' => new \Tests\Unit\StaffPermintaanTemplateJenisDokumenIntegrationTest(),
 ];

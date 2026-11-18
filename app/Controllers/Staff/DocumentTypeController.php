@@ -9,6 +9,7 @@ use Core\Response;
 use App\Models\DocumentType;
 use App\Models\DocumentTemplate;
 use App\Helpers\Flash;
+use App\Helpers\FileUpload;
 
 /**
  * Controller untuk Staff TU:
@@ -344,21 +345,22 @@ class DocumentTypeController extends Controller {
             }
         }
 
-        // Periksa penanda template (markers)
+        // Periksa penanda template (markers) menggunakan FileUpload::extractMarkers
         $templateMarkers = trim((string) $request->input('template_markers', ''));
-        $markersList = array_filter(array_map('trim', explode(',', $templateMarkers)));
-
-        if (!empty($_FILES['template_file']['tmp_name']) && is_uploaded_file($_FILES['template_file']['tmp_name'])) {
-            $content = @file_get_contents($_FILES['template_file']['tmp_name']) ?: '';
-            if (str_contains($content, '{{ttd_kajur}}')) {
-                $markersList[] = '{{ttd_kajur}}';
-            }
-            if (str_contains($content, '{{ttd_kaprodi}}')) {
-                $markersList[] = '{{ttd_kaprodi}}';
+        $markersList = FileUpload::extractMarkers($templateMarkers);
+        foreach (array_filter(array_map('trim', explode(',', $templateMarkers))) as $rawMarker) {
+            if (!in_array($rawMarker, $markersList, true)) {
+                $markersList[] = $rawMarker;
             }
         }
 
-        if (in_array('{{ttd_kajur}}', $markersList, true)) {
+        if (!empty($_FILES['template_file']['tmp_name']) && is_uploaded_file($_FILES['template_file']['tmp_name'])) {
+            $content = @file_get_contents($_FILES['template_file']['tmp_name']) ?: '';
+            $fileMarkers = FileUpload::extractMarkers($content);
+            $markersList = array_values(array_unique(array_merge($markersList, $fileMarkers)));
+        }
+
+        if (in_array('{{ttd_kajur}}', $markersList, true) || in_array('ttd_kajur', $markersList, true)) {
             $hasKajurSigner = false;
             foreach ($workflowSteps as $step) {
                 if (stripos($step, 'Kajur') !== false) {

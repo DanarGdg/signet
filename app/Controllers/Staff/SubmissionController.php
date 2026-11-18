@@ -299,35 +299,7 @@ class SubmissionController extends Controller {
             $upload = FileUpload::handlePdfUpload($_FILES['document']);
         } elseif (!empty($body['prefilled_file_path'])) {
             // Gunakan berkas lampiran yang sudah dilampirkan dari tiket permintaan dosen
-            $rawPrefillPath = (string) $body['prefilled_file_path'];
-            $cand1 = BASE_PATH . '/' . ltrim($rawPrefillPath, '/\\');
-            $cand2 = BASE_PATH . '/public/' . ltrim($rawPrefillPath, '/\\');
-            $sourceFile = file_exists($cand1) ? $cand1 : (file_exists($cand2) ? $cand2 : null);
-
-            if ($sourceFile && is_file($sourceFile)) {
-                $uploadDir = rtrim(BASE_PATH, '/') . '/storage/uploads/documents';
-                if (!is_dir($uploadDir)) {
-                    @mkdir($uploadDir, 0755, true);
-                }
-                $uniqueName = date('Ymd_His') . '_' . bin2hex(random_bytes(6)) . '.pdf';
-                $destPath   = $uploadDir . '/' . $uniqueName;
-                $relPath    = 'storage/uploads/documents/' . $uniqueName;
-
-                if (@copy($sourceFile, $destPath)) {
-                    $publicDir = rtrim(BASE_PATH, '/') . '/public/storage/uploads/documents';
-                    if (!is_dir($publicDir)) {
-                        @mkdir($publicDir, 0755, true);
-                    }
-                    @copy($destPath, $publicDir . '/' . $uniqueName);
-
-                    $upload = [
-                        'success' => true,
-                        'path'    => $relPath,
-                        'size'    => filesize($destPath) ?: 102400,
-                        'error'   => null,
-                    ];
-                }
-            }
+            $upload = FileUpload::copyExistingFileToDocumentStorage((string) $body['prefilled_file_path']);
         }
         if (!$upload['success']) {
             $errors['document'] = $upload['error'] ?? 'Berkas tidak valid.';
