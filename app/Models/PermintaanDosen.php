@@ -150,6 +150,36 @@ class PermintaanDosen extends Model {
         $lampiranModel = new LampiranPermintaanDosen();
         $item['attachments'] = $lampiranModel->getByRequestId((int)$item['id']);
         $item['attachments_count'] = count($item['attachments']);
+
+        // Ambil data pengajuan resmi terkait jika ada (ADR 0007 / Figma Frame #300:18308)
+        $item['related_document'] = null;
+        if (!empty($item['related_document_id'])) {
+            $docStmt = $this->db->prepare("
+                SELECT 
+                    d.id,
+                    d.submission_code,
+                    d.title,
+                    d.status,
+                    d.created_at,
+                    d.current_step,
+                    dt.name AS document_type_name
+                FROM documents d
+                LEFT JOIN document_types dt ON d.document_type_id = dt.id
+                WHERE d.id = :doc_id
+                LIMIT 1
+            ");
+            $docStmt->execute(['doc_id' => (int)$item['related_document_id']]);
+            $doc = $docStmt->fetch(PDO::FETCH_ASSOC);
+            if ($doc) {
+                $item['related_document'] = $doc;
+                // Sinkronisasi status selesai jika dokumen resmi telah ditandatangani (ADR 0007)
+                if ($doc['status'] === 'signed' && $item['status'] === 'diproses') {
+                    $this->db->prepare("UPDATE {$this->table} SET status = 'selesai', updated_at = NOW() WHERE id = :id")->execute(['id' => $item['id']]);
+                    $item['status'] = 'selesai';
+                }
+            }
+        }
+
         return $item;
     }
 
@@ -411,6 +441,57 @@ class PermintaanDosen extends Model {
             $this->db->prepare($auditSql)->execute([
                 'uid'  => $staffId,
                 'desc' => "Staff TU menyelesaikan tiket {$ticket['request_code']} dan mengirim berkas jadi ke dosen",
+            ]);
+        }
+
+        return $ok;
+    }
+
+    /**
+     * Menolak/mengalihkan tiket permintaan dosen dengan alasan tertentu
+     */
+    public function rejectRequest(int $id, string $reason, ?int $staffUserId = null): bool {
+        $detailStmt = $this->db->prepare("SELECT id, request_code, title, requester_id, assigned_staff_id FROM {$this->table} WHERE id = :id LIMIT 1");
+        $detailStmt->execute(['id' => $id]);
+        $ticket = $detailStmt->fetch(PDO::FETCH_ASSOC);
+
+        if (!$ticket) {
+            return false;
+        }
+
+        $staffId = $staffUserId ?: (int) ($ticket['assigned_staff_id'] ?? 2) ?: 2;
+        $requesterId = (int) $ticket['requester_id'];
+
+        $sql = "
+            UPDATE {$this->table}
+            SET status = 'dialihkan',
+                assigned_staff_id = :staff_id,
+                cancel_reason = :reason,
+                updated_at = NOW()
+            WHERE id = :id
+        ";
+
+        $stmt = $this->db->prepare($sql);
+        $ok = $stmt->execute([
+            'id'       => $id,
+            'staff_id' => $staffId,
+            'reason'   => $reason,
+        ]);
+
+        if ($ok) {
+            // Notifikasi in-app ke dosen pemohon
+            $notifSql = "INSERT INTO notifications (user_id, document_id, title, message) VALUES (:uid, NULL, :title, :msg)";
+            $this->db->prepare($notifSql)->execute([
+                'uid'   => $requesterId,
+                'title' => 'Permintaan Surat Dialihkan / Ditolak',
+                'msg'   => "Permintaan surat '{$ticket['title']}' ({$ticket['request_code']}) ditolak oleh Staff TU dengan alasan: {$reason}",
+            ]);
+
+            // Audit log Staff TU
+            $auditSql = "INSERT INTO audit_logs (user_id, document_id, action, description) VALUES (:uid, NULL, 'REJECT_LECTURER_REQUEST', :desc)";
+            $this->db->prepare($auditSql)->execute([
+                'uid'  => $staffId,
+                'desc' => "Staff TU menolak tiket {$ticket['request_code']}: {$reason}",
             ]);
         }
 

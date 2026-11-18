@@ -130,4 +130,30 @@ class PermintaanDosenController extends Controller {
         \App\Helpers\Flash::set('success', 'Surat berhasil dikirimkan ke dosen pemohon.');
         $this->redirect('/staff/permintaan-dosen/' . $id);
     }
+
+    /**
+     * Menolak/mengalihkan tiket permintaan dosen
+     */
+    public function reject(Request $request, Response $response, string $id): void {
+        $numericId = is_numeric($id) ? (int)$id : 1;
+        $ticket = $this->requestModel->getDetail($numericId);
+        if (!$ticket) {
+            \App\Helpers\Flash::set('danger', 'Permintaan surat tidak ditemukan.');
+            $this->redirect('/staff/permintaan-dosen');
+            return;
+        }
+
+        $userId = (int) Session::get('user_id');
+        $reason = trim((string) $request->input('reason', ''));
+        if (empty($reason)) {
+            \App\Helpers\Flash::set('danger', 'Alasan penolakan wajib diisi.');
+            $this->redirect('/staff/permintaan-dosen/' . $id);
+            return;
+        }
+
+        $this->requestModel->rejectRequest($numericId, $reason, $userId ?: 2);
+
+        \App\Helpers\Flash::set('success', 'Permintaan surat berhasil ditolak dan dialihkan.');
+        $this->redirect('/staff/permintaan-dosen/' . $id);
+    }
 }

@@ -596,6 +596,8 @@
 
     function clearFile() {
         fileInput.value = '';
+        var prefilled = $('ssPrefilledFilePath');
+        if (prefilled) prefilled.value = '';
         $('ssFileCard').hidden = true;
         dropzone.hidden = false;
         renderMarkers();
@@ -674,7 +676,9 @@
         if (!problem && missing.length) problem = 'Jabatan ' + positionById[missing[0].position_id].label + ' belum memiliki pemegang.';
         if (problem) { setFlowError(problem); fail($('ssAddStepBtn')); }
 
-        if (!fileInput.files || !fileInput.files[0]) {
+        var prefilledInput = $('ssPrefilledFilePath');
+        var hasPrefilled = prefilledInput && prefilledInput.value.trim() !== '';
+        if ((!fileInput.files || !fileInput.files[0]) && !hasPrefilled) {
             setFileError('Harap unggah dokumen terlebih dahulu.');
             fail(dropzone);
         }
