@@ -38,7 +38,7 @@ $examinerDisplay = $reviewScope === 'jurusan' ? 'Admin Jurusan' : 'Admin Prodi s
         </div>
 
         <!-- 2-Column Layout (Figma #253:625) -->
-        <div class="doc-type-grid" style="grid-template-columns: 1.2fr 1fr;">
+        <div class="doc-type-grid">
             <!-- LEFT COLUMN -->
             <div>
                 <!-- Card 1: Informasi dasar -->
@@ -62,22 +62,49 @@ $examinerDisplay = $reviewScope === 'jurusan' ? 'Admin Jurusan' : 'Admin Prodi s
                     </div>
 
                     <div class="form-field-group" style="margin-bottom: 0;">
-                        <label class="form-field-label">NAMA JENIS DOKUMEN</label>
+                        <label class="form-field-label">DESKRIPSI DOKUMEN</label>
                         <textarea name="description" rows="3" class="form-control-signet" style="resize: vertical;"><?= e($description) ?></textarea>
                         <div class="form-field-subtext">Ditampilkan kepada mahasiswa di halaman detail template.</div>
                     </div>
                 </div>
 
-                <!-- Card 2: Tujuan dan Pemeriksa -->
+                <!-- Card 2: Tujuan dan Pemeriksa (Figma #252:237) -->
                 <div class="form-section-card">
                     <h2 class="form-section-title">Tujuan dan Pemeriksa</h2>
 
                     <div class="form-field-group">
-                        <label class="form-field-label">TUJUAN PEMERIKSAAN AWAL</label>
+                        <label class="form-field-label">PILIHAN ALUR PENUGASAN</label>
+                        <div class="radio-cards-row">
+                            <label class="radio-card-option <?= $reviewScope !== 'dosen' ? 'active' : '' ?>" id="card-option-tu">
+                                <input type="radio" name="flow_choice" id="flow-choice-tu" value="tu" <?= $reviewScope !== 'dosen' ? 'checked' : '' ?> onchange="handleFlowChoiceChange('tu')">
+                                <div class="radio-card-dot">
+                                    <div class="radio-card-dot-inner"></div>
+                                </div>
+                                <div class="radio-card-content">
+                                    <div class="radio-card-title">Antrean TU</div>
+                                    <div class="radio-card-desc">Melewati pemeriksaan awal oleh Staff Tata Usaha.</div>
+                                </div>
+                            </label>
+
+                            <label class="radio-card-option <?= $reviewScope === 'dosen' ? 'active' : '' ?>" id="card-option-dosen">
+                                <input type="radio" name="flow_choice" id="flow-choice-dosen" value="dosen" <?= $reviewScope === 'dosen' ? 'checked' : '' ?> onchange="handleFlowChoiceChange('dosen')">
+                                <div class="radio-card-dot">
+                                    <div class="radio-card-dot-inner"></div>
+                                </div>
+                                <div class="radio-card-content">
+                                    <div class="radio-card-title">Langsung ke dosen</div>
+                                    <div class="radio-card-desc">Langsung diajukan ke Dosen Penandatangan tanpa verifikasi TU.</div>
+                                </div>
+                            </label>
+                        </div>
+                    </div>
+
+                    <div class="form-field-group" id="tu-scope-wrapper" style="<?= $reviewScope === 'dosen' ? 'display: none;' : '' ?>">
+                        <label class="form-field-label">TINGKAT PEMERIKSAAN TU</label>
                         <select name="review_scope" id="input-review-scope" class="form-control-signet" onchange="syncReviewScope()">
                             <option value="prodi" <?= $reviewScope === 'prodi' ? 'selected' : '' ?>>Diperiksa Staff TU Program Studi</option>
                             <option value="jurusan" <?= $reviewScope === 'jurusan' ? 'selected' : '' ?>>Diperiksa Staff TU Jurusan</option>
-                            <option value="dosen" <?= $reviewScope === 'dosen' ? 'selected' : '' ?>>Langsung ke Dosen (tanpa Staff TU)</option>
+                            <option value="dosen" <?= $reviewScope === 'dosen' ? 'selected' : '' ?> style="display: none;">Langsung ke Dosen (tanpa Staff TU)</option>
                         </select>
                         <div class="form-field-subtext">Pemeriksaan Prodi otomatis diarahkan ke Admin Prodi mahasiswa. Pemeriksaan Jurusan diarahkan ke Admin Jurusan pemilik.</div>
                     </div>
@@ -434,14 +461,66 @@ $examinerDisplay = $reviewScope === 'jurusan' ? 'Admin Jurusan' : 'Admin Prodi s
 </div>
 
 <script>
+function handleFlowChoiceChange(choice) {
+    const cardTu = document.getElementById('card-option-tu');
+    const cardDosen = document.getElementById('card-option-dosen');
+    const radioTu = document.getElementById('flow-choice-tu');
+    const radioDosen = document.getElementById('flow-choice-dosen');
+    const tuScopeWrapper = document.getElementById('tu-scope-wrapper');
+    const examinerWrapper = document.getElementById('examiner-field-wrapper');
+    const scopeInput = document.getElementById('input-review-scope');
+
+    if (choice === 'dosen') {
+        if (cardTu) cardTu.classList.remove('active');
+        if (cardDosen) cardDosen.classList.add('active');
+        if (radioDosen) radioDosen.checked = true;
+        if (tuScopeWrapper) tuScopeWrapper.style.display = 'none';
+        if (examinerWrapper) examinerWrapper.style.display = 'none';
+        if (scopeInput) {
+            scopeInput.value = 'dosen';
+        }
+    } else {
+        if (cardDosen) cardDosen.classList.remove('active');
+        if (cardTu) cardTu.classList.add('active');
+        if (radioTu) radioTu.checked = true;
+        if (tuScopeWrapper) tuScopeWrapper.style.display = '';
+        if (examinerWrapper) examinerWrapper.style.display = 'flex';
+        if (scopeInput && scopeInput.value === 'dosen') {
+            scopeInput.value = 'prodi';
+        }
+    }
+    syncReviewScope();
+}
+
 function syncReviewScope() {
     const scopeInput = document.getElementById('input-review-scope');
     const unitSelect = document.getElementById('input-academic-unit');
     const examinerWrapper = document.getElementById('examiner-field-wrapper');
     const examinerDisplay = document.getElementById('examiner-display');
+    const tuScopeWrapper = document.getElementById('tu-scope-wrapper');
+    const cardTu = document.getElementById('card-option-tu');
+    const cardDosen = document.getElementById('card-option-dosen');
+    const radioTu = document.getElementById('flow-choice-tu');
+    const radioDosen = document.getElementById('flow-choice-dosen');
     if (!scopeInput || !unitSelect) return;
 
     const scope = scopeInput.value;
+    const isDirectDosen = scope === 'dosen';
+
+    if (cardTu && cardDosen && radioTu && radioDosen) {
+        if (isDirectDosen) {
+            cardTu.classList.remove('active');
+            cardDosen.classList.add('active');
+            radioDosen.checked = true;
+            if (tuScopeWrapper) tuScopeWrapper.style.display = 'none';
+        } else {
+            cardDosen.classList.remove('active');
+            cardTu.classList.add('active');
+            radioTu.checked = true;
+            if (tuScopeWrapper) tuScopeWrapper.style.display = '';
+        }
+    }
+
     const requiredUnitType = scope === 'jurusan' ? 'jurusan' : null;
 
     let selectedOption = unitSelect.options[unitSelect.selectedIndex];
@@ -458,7 +537,7 @@ function syncReviewScope() {
     }
 
     if (examinerWrapper) {
-        examinerWrapper.style.display = scope === 'dosen' ? 'none' : 'flex';
+        examinerWrapper.style.display = isDirectDosen ? 'none' : 'flex';
     }
     if (examinerDisplay) {
         examinerDisplay.value = scope === 'jurusan' ? 'Admin Jurusan' : 'Admin Prodi sesuai Prodi mahasiswa';

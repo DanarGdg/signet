@@ -69,6 +69,7 @@ $testSuites = [
     'Unit: Eliminasi Breadcrumb & De-mock Permintaan Dosen (StaffPermintaanDosenViewAndDeMock)' => new \Tests\Unit\StaffPermintaanDosenViewAndDeMockTest(),
     'Unit: Kolom Aksi Tabel & Floating Modal Template Surat (StaffTemplateSuratActionModal)' => new \Tests\Unit\StaffTemplateSuratActionModalTest(),
     'Unit: Pemulihan CSS Komponen Kunci Index Jenis Dokumen (StaffDocumentTypeCssAndKeyComponents)' => new \Tests\Unit\StaffDocumentTypeCssAndKeyComponentsTest(),
+    'Unit: Styling Form Tambah & Edit Jenis Dokumen (StaffDocumentTypeFormStylingAndInteractivity)' => new \Tests\Unit\StaffDocumentTypeFormStylingAndInteractivityTest(),
     'Integrasi: Pengujian Terintegrasi Arsip Surat & Hasil Pengajuan Massal (StaffArchiveAndBatchResult)' => new \Tests\Unit\StaffArchiveAndBatchResultTest(),
 ];
 
