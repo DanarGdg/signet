@@ -99,19 +99,17 @@ $listUrl = '/admin/program-studi';
                                                 <path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"></path>
                                             </svg>
                                         </button>
-                                        <?php if ((int) $prodi['is_active'] === 1): ?>
-                                            <form action="<?= base_url('/admin/prodi/' . (int) $prodi['id'] . '/delete') ?>" method="POST" style="display: inline;"
-                                                  onsubmit="return confirm('Nonaktifkan program studi ini? Data historis tetap disimpan.');">
-                                                <?= csrf_field() ?>
-                                                <button type="submit" class="staff-icon-action staff-icon-action--outline" data-tooltip="Hapus Prodi" aria-label="Hapus Prodi <?= e($prodi['name']) ?>">
-                                                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                                                        <polyline points="3 6 5 6 21 6"></polyline>
-                                                        <path d="M19 6l-1 14H6L5 6"></path>
-                                                        <path d="M10 11v6M14 11v6"></path>
-                                                    </svg>
-                                                </button>
-                                            </form>
-                                        <?php endif; ?>
+                                        <form action="<?= base_url('/admin/prodi/' . (int) $prodi['id'] . '/delete') ?>" method="POST" style="display: inline;"
+                                              onsubmit="return confirm('HAPUS PERMANEN Program Studi beserta akun, dokumen, template, dan data terkait? Jurusan induk tidak akan dihapus. Tindakan ini tidak dapat dibatalkan.');">
+                                            <?= csrf_field() ?>
+                                            <button type="submit" class="staff-icon-action staff-icon-action--outline" data-tooltip="Hapus Prodi permanen" aria-label="Hapus Prodi <?= e($prodi['name']) ?>">
+                                                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                                    <polyline points="3 6 5 6 21 6"></polyline>
+                                                    <path d="M19 6l-1 14H6L5 6"></path>
+                                                    <path d="M10 11v6M14 11v6"></path>
+                                                </svg>
+                                            </button>
+                                        </form>
                                     </div>
                                 </td>
                             </tr>
