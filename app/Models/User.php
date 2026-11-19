@@ -522,7 +522,6 @@ class User extends Model {
             $identifier = $data['nim_nip'];
             $unitId = isset($data['academic_unit_id']) ? (int) $data['academic_unit_id'] : null;
             $phone = $data['phone'] ?? null;
-
             if ($role === 'mahasiswa') {
                 $stmt = $this->db->prepare("
                     INSERT INTO students (user_id, nim, name, academic_unit_id, semester, class_name, entry_year, phone)
@@ -979,7 +978,6 @@ class User extends Model {
         $code = $stmt->fetchColumn();
         return is_string($code) ? $code : null;
     }
-
     private function assertUniqueProfileValues(array $data, string $role, ?int $exceptUserId = null): void {
         if (isset($data['email']) && $this->hasUniqueValue('users', 'email', $data['email'], $exceptUserId, 'id')) {
             throw new UserProfileValidationException(['email' => 'Email sudah digunakan oleh akun lain.']);

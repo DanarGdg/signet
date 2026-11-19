@@ -13,6 +13,7 @@
 
 $docId = (int) ($document['id'] ?? 0);
 $docTitle = $document['title'] ?? ($documentType['name'] ?? 'Surat Pengantar Magang');
+$documentTypeName = $documentType['name'] ?? ($document['document_type_name'] ?? 'Surat Pengantar Magang');
 $trackingCode = $document['submission_code'] ?? ($document['tracking_number'] ?? 'PGJ-2026-0142');
 $createdAt = !empty($document['created_at']) ? date('j M Y', strtotime($document['created_at'])) : date('j M Y');
 $status = $document['status'] ?? 'checking_staff';
@@ -36,12 +37,30 @@ $studentName = $submitter['name'] ?? 'Dimas Prakoso';
 $studentNim = $submitter['nim'] ?? '4332301001';
 $studentProdi = $submitter['academic_unit_name'] ?? 'Teknik Informatika';
 $studentClass = $submitter['class'] ?? ($submitter['class_name'] ?? '5C');
-$studentSubject = $document['subject'] ?? ($document['title'] ?? 'Permohonan magang di PT Nusantara Digital');
+$studentSubject = !empty($document['subject']) ? $document['subject'] : (!empty($document['title']) ? $document['title'] : 'Permohonan magang di PT Nusantara Digital');
 $studentNotes = !empty($document['notes']) ? $document['notes'] : 'Surat dibutuhkan sebelum 5 November';
 $rejectionReason = $document['rejection_reason'] ?? '';
 
-// Format nama file template / dokumen
-$templateDocName = 'template-' . strtolower(preg_replace('/[^a-zA-Z0-9]+/', '-', $docTitle)) . '-v2.1.docx · 48 KB';
+// Resolusi berkas dokumen aktif & riwayat versi
+$versions = $versions ?? [];
+$version1 = null;
+$version2 = null;
+foreach ($versions as $v) {
+    $vNum = (int) ($v['version_number'] ?? $v['version_no'] ?? 1);
+    if ($vNum === 1 && $version1 === null) {
+        $version1 = $v;
+    } elseif ($vNum === 2 && $version2 === null) {
+        $version2 = $v;
+    }
+}
+$hasVersion2 = !empty($hasVersion2) || ($version2 !== null) || (count($versions) >= 2);
+
+$activeVersion = $version1 ?? (!empty($versions) ? end($versions) : null);
+$rawFilePath = $activeVersion['file_path'] ?? ($document['file_path'] ?? '');
+$actualFileName = !empty($rawFilePath) ? basename($rawFilePath) : ($docTitle . '.pdf');
+$actualFileSize = resolve_document_file_size($document, $activeVersion);
+$actualFileSizeFormatted = format_file_size($actualFileSize);
+$displayDocFileInfo = $actualFileName . ' · ' . $actualFileSizeFormatted;
 
 $isNeedsReview = in_array($status, ['submitted', 'checking_staff']);
 $isCompleted   = in_array($status, ['completed', 'signed']);
@@ -111,19 +130,19 @@ $isInProgress  = in_array($status, ['in_verification', 'waiting_signature', 'sig
         <!-- Baris 1: Label, Nama Berkas & Pill Versi (Figma #230:917 - #230:930) -->
         <div class="doc-preview-top-row">
             <div class="doc-preview-info-box">
-                <div class="doc-preview-label-caption">PRATINJAU TEMPLATE</div>
+                <div class="doc-preview-label-caption">PRATINJAU DOKUMEN</div>
                 <div class="doc-preview-filename font-mono">
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#0C7D9E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                         <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
                         <polyline points="14 2 14 8 20 8"></polyline>
                     </svg>
-                    <span><?= e($templateDocName) ?></span>
+                    <span id="docPreviewFileInfo"><?= e($displayDocFileInfo) ?></span>
                 </div>
             </div>
             <div class="doc-preview-version-pills">
-                <button type="button" class="btn-version-pill inactive" id="tabVersion2" onclick="switchDocVersion(2)">
+                <button type="button" class="btn-version-pill <?= $hasVersion2 ? 'inactive' : 'inactive disabled' ?>" id="tabVersion2" onclick="switchDocVersion(2)" <?= $hasVersion2 ? '' : 'disabled' ?> title="<?= $hasVersion2 ? 'Pratinjau Berkas Perbaikan (v2)' : 'Belum ada berkas perbaikan (v2)' ?>">
                     <span>Perbaikan Anda (v2)</span>
-                    <span class="pill-tag-empty" id="tagVersion2">(Belum ada)</span>
+                    <span class="pill-tag-empty" id="tagVersion2"><?= $hasVersion2 ? '' : '(Belum ada)' ?></span>
                 </button>
                 <button type="button" class="btn-version-pill active" id="tabVersion1" onclick="switchDocVersion(1)">
                     Berkas pemohon (v1)
@@ -185,16 +204,17 @@ $isInProgress  = in_array($status, ['in_verification', 'waiting_signature', 'sig
         <!-- KOLOM KIRI: Checklist & Info Pengajuan     -->
         <!-- ========================================== -->
         <div class="meta-col-left">
+            <?php if ($isNeedsReview): ?>
             <!-- Card 1: Checklist Verifikasi (Figma #230:1063 - #230:1097) -->
             <div class="detail-sidebar-card">
                 <div class="card-header-flex">
                     <h3 class="card-title">Checklist verifikasi</h3>
-                    <span class="checklist-badge-figma" id="checklistBadge">3/3 Terpenuhi</span>
+                    <span class="checklist-badge-figma" id="checklistBadge" style="background: #FEF3C7; color: #D97706;">0/3 Terpenuhi</span>
                 </div>
 
                 <div class="checklist-clean-list">
                     <label class="checklist-clean-item" for="chk1">
-                        <input type="checkbox" class="checklist-clean-checkbox" id="chk1" checked onchange="updateChecklistCount()">
+                        <input type="checkbox" class="checklist-clean-checkbox" id="chk1" onchange="updateChecklistCount()">
                         <div class="checklist-clean-box">
                             <svg width="12" height="10" viewBox="0 0 12 10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                                 <polyline points="1.5 5 4.5 8 10.5 2"></polyline>
@@ -207,7 +227,7 @@ $isInProgress  = in_array($status, ['in_verification', 'waiting_signature', 'sig
                     </label>
 
                     <label class="checklist-clean-item" for="chk2">
-                        <input type="checkbox" class="checklist-clean-checkbox" id="chk2" checked onchange="updateChecklistCount()">
+                        <input type="checkbox" class="checklist-clean-checkbox" id="chk2" onchange="updateChecklistCount()">
                         <div class="checklist-clean-box">
                             <svg width="12" height="10" viewBox="0 0 12 10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                                 <polyline points="1.5 5 4.5 8 10.5 2"></polyline>
@@ -220,7 +240,7 @@ $isInProgress  = in_array($status, ['in_verification', 'waiting_signature', 'sig
                     </label>
 
                     <label class="checklist-clean-item" for="chk3">
-                        <input type="checkbox" class="checklist-clean-checkbox" id="chk3" checked onchange="updateChecklistCount()">
+                        <input type="checkbox" class="checklist-clean-checkbox" id="chk3" onchange="updateChecklistCount()">
                         <div class="checklist-clean-box">
                             <svg width="12" height="10" viewBox="0 0 12 10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                                 <polyline points="1.5 5 4.5 8 10.5 2"></polyline>
@@ -242,6 +262,7 @@ $isInProgress  = in_array($status, ['in_verification', 'waiting_signature', 'sig
                         placeholder="Contoh: format tanggal sudah dirapikan."></textarea>
                 </div>
             </div>
+            <?php endif; ?>
 
             <!-- Card 2: Informasi Pengajuan Dinamis (Figma #230:1098 - #230:1134) -->
             <div class="detail-sidebar-card">
@@ -275,7 +296,7 @@ $isInProgress  = in_array($status, ['in_verification', 'waiting_signature', 'sig
                     </div>
                     <div class="detail-info-row-figma">
                         <span class="info-row-label">Jenis dokumen</span>
-                        <span class="info-row-value"><?= e($docTitle) ?></span>
+                        <span class="info-row-value"><?= e($documentTypeName) ?></span>
                     </div>
                     <div class="detail-info-row-figma">
                         <span class="info-row-label">Perihal</span>
@@ -307,7 +328,7 @@ $isInProgress  = in_array($status, ['in_verification', 'waiting_signature', 'sig
                 <div class="card-header-flex">
                     <div>
                         <h3 class="card-title">Alur dokumen</h3>
-                        <p class="card-subtitle">Alur verifikasi <?= e($docTitle) ?></p>
+                        <p class="card-subtitle">Alur verifikasi <?= e($documentTypeName) ?></p>
                     </div>
                     <button type="button" class="btn-ubah-alur-figma" onclick="startForwardFlow(<?= $docId ?>, '<?= e(addslashes($trackingCode)) ?>', '<?= e(addslashes($docTitle)) ?>')">
                         <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -485,24 +506,22 @@ $isInProgress  = in_array($status, ['in_verification', 'waiting_signature', 'sig
                 </svg>
                 <span>Tolak Dokumen</span>
             </button>
-            <button type="button" class="btn-decision-forward-figma" onclick="startForwardFlow()">
+            <button type="button" class="btn-decision-forward-figma" id="btnDecisionForward" onclick="startForwardFlow()" disabled title="Lengkapi seluruh kriteria kelayakan berkas awal sebelum meneruskan">
                 <span>Teruskan ke Kaprodi</span>
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
                     <polyline points="9 18 15 12 9 6"></polyline>
                 </svg>
             </button>
         </div>
-    </div>
-
-    <!-- Include Modals Sesuai Alur Figma -->
-    <?php 
-        include __DIR__ . '/modals/forward-modal.php';
-        include __DIR__ . '/modals/reject-modal.php';
-        include __DIR__ . '/modals/change-route-modal.php';
-    ?>
 <?php endif; ?>
 
-<?php include __DIR__ . '/modals/upload-revision-modal.php'; ?>
+<!-- Include Modals Sesuai Alur Figma -->
+<?php 
+    include __DIR__ . '/modals/forward-modal.php';
+    include __DIR__ . '/modals/reject-modal.php';
+    include __DIR__ . '/modals/change-route-modal.php';
+    include __DIR__ . '/modals/upload-revision-modal.php'; 
+?>
 
 <!-- Detail Page Script -->
 <script>
@@ -524,6 +543,9 @@ $isInProgress  = in_array($status, ['in_verification', 'waiting_signature', 'sig
     function switchDocVersion(ver) {
         const btnV1 = document.getElementById('tabVersion1');
         const btnV2 = document.getElementById('tabVersion2');
+        if (ver === 2 && btnV2 && (btnV2.disabled || btnV2.hasAttribute('disabled'))) {
+            return;
+        }
         if (ver === 1) {
             btnV1?.classList.add('active');
             btnV1?.classList.remove('inactive');
@@ -537,7 +559,10 @@ $isInProgress  = in_array($status, ['in_verification', 'waiting_signature', 'sig
         }
     }
 
-    function updateChecklistCount() {
+    /**
+     * Penyelarasan domain model GLOSSARY.md: Kriteria Kelayakan Berkas Awal
+     */
+    function updateEligibilityCriteriaCount() {
         const c1 = document.getElementById('chk1')?.checked;
         const c2 = document.getElementById('chk2')?.checked;
         const c3 = document.getElementById('chk3')?.checked;
@@ -553,6 +578,40 @@ $isInProgress  = in_array($status, ['in_verification', 'waiting_signature', 'sig
                 badge.style.color = '#D97706';
             }
         }
+
+        // Gateway kontrol tombol Teruskan (Figma #230:1207 & Tiket #06)
+        const forwardBtn = document.getElementById('btnDecisionForward');
+        if (forwardBtn) {
+            if (count === 3) {
+                forwardBtn.disabled = false;
+                forwardBtn.removeAttribute('disabled');
+                forwardBtn.style.opacity = '1';
+                forwardBtn.style.cursor = 'pointer';
+                forwardBtn.style.pointerEvents = 'auto';
+                forwardBtn.title = 'Teruskan dokumen ke verifikator berikutnya';
+            } else {
+                forwardBtn.disabled = true;
+                forwardBtn.setAttribute('disabled', 'disabled');
+                forwardBtn.style.opacity = '0.45';
+                forwardBtn.style.cursor = 'not-allowed';
+                forwardBtn.style.pointerEvents = 'none';
+                forwardBtn.title = 'Lengkapi seluruh kriteria kelayakan berkas awal sebelum meneruskan';
+            }
+        }
+
+        // Sinkronisasi catatan evaluasi kelayakan ke hidden input modal teruskan
+        const forwardNoteInput = document.getElementById('forwardNoteInput');
+        const forwardDecisionNoteInput = document.getElementById('forwardDecisionNoteInput');
+        if (count === 3) {
+            const evalText = 'Kriteria kelayakan berkas awal terpenuhi (3/3): Format & isi surat sesuai template institusi; Data pemohon & perihal surat valid; Penanda sistem terdeteksi lengkap.';
+            if (forwardNoteInput) forwardNoteInput.value = evalText;
+            if (forwardDecisionNoteInput) forwardDecisionNoteInput.value = evalText;
+        }
+    }
+
+    // Alias kompatibilitas pengujian dan pemanggilan yang sudah ada
+    function updateChecklistCount() {
+        updateEligibilityCriteriaCount();
     }
 
     function handleRevisionFileSelected(input) {
@@ -572,6 +631,12 @@ $isInProgress  = in_array($status, ['in_verification', 'waiting_signature', 'sig
         if (tag) {
             tag.textContent = `(${fileName})`;
             tag.style.color = '#059669';
+        }
+        const btnV2 = document.getElementById('tabVersion2');
+        if (btnV2) {
+            btnV2.removeAttribute('disabled');
+            btnV2.disabled = false;
+            btnV2.classList.remove('disabled');
         }
         alert('Perbaikan berkas (v2) berhasil disimpan dan siap diteruskan!');
         switchDocVersion(2);
@@ -607,13 +672,25 @@ $isInProgress  = in_array($status, ['in_verification', 'waiting_signature', 'sig
     // ========================================================
     // SignetFlowBuilder: Dynamic Route Management (Figma Frame 517 & 521)
     // ========================================================
+    function escapeHtml(str) {
+        if (str === null || str === undefined) return '';
+        return String(str)
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#039;');
+    }
+
     const initialStepsData = <?= json_encode($steps ?? [], JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP) ?>;
     const defaultStepsData = <?= json_encode($defaultSteps ?? [], JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP) ?>;
     const lecturersData = <?= json_encode($lecturersList ?? [], JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP) ?>;
+    const positionsData = <?= json_encode($positionsList ?? [], JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP) ?>;
 
     class FlowBuilder {
         constructor() {
             this.steps = [];
+            this.positions = positionsData || [];
             this.defaultSteps = defaultStepsData && defaultStepsData.length > 0 ? JSON.parse(JSON.stringify(defaultStepsData)) : [];
             this.lecturers = lecturersData || [];
             this.container = document.getElementById('dynamicStepsContainer');
@@ -624,27 +701,41 @@ $isInProgress  = in_array($status, ['in_verification', 'waiting_signature', 'sig
             this.warningBanner = document.getElementById('flowAlertWarning');
             this.submitBtn = document.getElementById('btnSubmitChangeRoute');
 
+            const resolveStepData = (s, idx) => {
+                const roleLabel = s.role_label || (idx === 0 ? 'Kaprodi' : 'Kajur');
+                const matchedPos = this.positions.find(p => p.name.toLowerCase() === roleLabel.toLowerCase());
+                let verifierId = s.verifier_id;
+                let verifierName = s.verifier_name || '';
+
+                if (matchedPos && !matchedPos.is_functional) {
+                    // Posisi struktural: otomatis mengunci ke pejabat definitif
+                    verifierId = matchedPos.verifier_id || verifierId;
+                    verifierName = matchedPos.verifier_name || verifierName;
+                } else if (!verifierId && this.lecturers.length > 0) {
+                    verifierId = parseInt(this.lecturers[0].user_id, 10);
+                    verifierName = this.lecturers[0].name;
+                }
+
+                return {
+                    role_label: roleLabel,
+                    action_type: s.action_type || (idx === 0 ? 'verify' : 'sign'),
+                    verifier_id: verifierId ? parseInt(verifierId, 10) : null,
+                    verifier_name: verifierName,
+                    is_modified: false
+                };
+            };
+
             // Inisialisasi data langkah awal
             if (initialStepsData && initialStepsData.length > 0) {
-                this.steps = JSON.parse(JSON.stringify(initialStepsData)).map((s, idx) => ({
-                    role_label: s.role_label || (idx === 0 ? 'Kaprodi' : 'Kajur'),
-                    action_type: s.action_type || (idx === 0 ? 'verify' : 'sign'),
-                    verifier_id: s.verifier_id || (idx === 0 ? 1 : 2),
-                    verifier_name: s.verifier_name || '',
-                    is_modified: false
-                }));
+                this.steps = JSON.parse(JSON.stringify(initialStepsData)).map((s, idx) => resolveStepData(s, idx));
             } else if (this.defaultSteps.length > 0) {
-                this.steps = JSON.parse(JSON.stringify(this.defaultSteps)).map((s, idx) => ({
-                    role_label: s.role_label || (idx === 0 ? 'Kaprodi' : 'Kajur'),
-                    action_type: s.action_type || (idx === 0 ? 'verify' : 'sign'),
-                    verifier_id: s.verifier_id || (idx === 0 ? 1 : 2),
-                    verifier_name: s.verifier_name || '',
-                    is_modified: false
-                }));
+                this.steps = JSON.parse(JSON.stringify(this.defaultSteps)).map((s, idx) => resolveStepData(s, idx));
             } else {
+                const defaultPos1 = this.positions[0] || { name: 'Kaprodi', verifier_id: 1, verifier_name: 'Dr. Siti - Kaprodi TI' };
+                const defaultPos2 = this.positions[1] || { name: 'Kajur', verifier_id: 2, verifier_name: 'Prof. Ahmad - Kajur JTIK' };
                 this.steps = [
-                    { role_label: 'Kaprodi', action_type: 'verify', verifier_id: 1, verifier_name: 'Dr. Siti - Kaprodi TI', is_modified: false },
-                    { role_label: 'Kajur', action_type: 'sign', verifier_id: 2, verifier_name: 'Prof. Ahmad - Kajur JTIK', is_modified: false }
+                    { role_label: defaultPos1.name, action_type: 'verify', verifier_id: defaultPos1.verifier_id, verifier_name: defaultPos1.verifier_name, is_modified: false },
+                    { role_label: defaultPos2.name, action_type: 'sign', verifier_id: defaultPos2.verifier_id, verifier_name: defaultPos2.verifier_name, is_modified: false }
                 ];
             }
         }
@@ -675,35 +766,69 @@ $isInProgress  = in_array($status, ['in_verification', 'waiting_signature', 'sig
                     justify-content: space-between; 
                     gap: 12px;
                     box-shadow: 0px 1px 2px rgba(0, 0, 0, 0.03);
-                    transition: all 0.2s ease;
                 `;
 
-                // Options untuk Posisi
-                const availableRoles = [
-                    { label: 'Kaprodi', id: 1 },
-                    { label: 'Kajur', id: 2 },
-                    { label: 'Sekjur', id: 4 },
-                    { label: 'Koor Prodi', id: 1 },
-                    { label: 'Dosen Pembimbing', id: 3 },
-                    { label: 'Direktur', id: 2 },
-                    { label: 'Wadir', id: 4 }
-                ];
-
+                // Options untuk Posisi dari data database
                 let roleOptionsHtml = '';
-                let matchedRole = false;
-                availableRoles.forEach(r => {
-                    const selected = (r.label.toLowerCase() === (step.role_label || '').toLowerCase());
-                    if (selected) matchedRole = true;
-                    roleOptionsHtml += `<option value="${r.label}" data-vid="${r.id}" ${selected ? 'selected' : ''}>${r.label}</option>`;
+                let matchedPos = null;
+                this.positions.forEach(pos => {
+                    const selected = (pos.name.toLowerCase() === (step.role_label || '').toLowerCase());
+                    if (selected) matchedPos = pos;
+                    const unitSuffix = pos.unit_type === 'prodi' && pos.unit_code ? ` (${pos.unit_code})` : '';
+                    roleOptionsHtml += `<option value="${escapeHtml(pos.name)}" data-functional="${pos.is_functional ? '1' : '0'}" ${selected ? 'selected' : ''}>${escapeHtml(pos.name)}${unitSuffix}</option>`;
                 });
-                if (!matchedRole && step.role_label) {
-                    roleOptionsHtml += `<option value="${step.role_label}" data-vid="${step.verifier_id || 1}" selected>${step.role_label}</option>`;
+
+                if (!matchedPos && step.role_label) {
+                    roleOptionsHtml += `<option value="${escapeHtml(step.role_label)}" data-functional="0" selected>${escapeHtml(step.role_label)}</option>`;
+                }
+
+                const isFunctional = matchedPos ? Boolean(matchedPos.is_functional) : (step.role_label && (step.role_label.toLowerCase().includes('pembimbing') || step.role_label.toLowerCase().includes('penguji')));
+
+                // Sisi Pejabat / Verifikator:
+                let verifierControlHtml = '';
+                if (!isFunctional) {
+                    // Posisi struktural: Verifikator terkunci ke pejabat definitif
+                    const definitiveName = (matchedPos && matchedPos.verifier_name) ? matchedPos.verifier_name : (step.verifier_name || 'Pejabat Definitif');
+                    verifierControlHtml = `
+                        <div style="display: flex; flex-direction: column; gap: 4px; flex: 1.2; min-width: 170px;">
+                            <label style="font-size: 12px; color: #64748B; margin: 0; display: flex; align-items: center; gap: 4px;">
+                                <span>Pejabat Verifikator</span>
+                                <span style="font-size: 10px; background: #E2E8F0; color: #475569; padding: 1px 5px; border-radius: 4px; font-weight: 600;">Definitif</span>
+                            </label>
+                            <div style="position: relative;">
+                                <input type="text" readonly disabled value="${escapeHtml(definitiveName)}" style="width: 100%; box-sizing: border-box; padding: 6px 10px; background: #F8FAFC; border: 1px solid #CBD5E1; border-radius: 4px; font-size: 13px; color: #475569; cursor: not-allowed;" title="Pejabat definitif terkunci dari data basis data posisi.">
+                            </div>
+                        </div>
+                    `;
+                } else {
+                    // Peran fungsional: Pilihan bebas dari daftar seluruh dosen aktif
+                    let lecturerOptionsHtml = '<option value="">-- Pilih Dosen Aktif --</option>';
+                    this.lecturers.forEach(l => {
+                        const lUserId = parseInt(l.user_id, 10);
+                        const isLecSelected = (parseInt(step.verifier_id, 10) === lUserId);
+                        lecturerOptionsHtml += `<option value="${lUserId}" ${isLecSelected ? 'selected' : ''}>${escapeHtml(l.name)}</option>`;
+                    });
+
+                    verifierControlHtml = `
+                        <div style="display: flex; flex-direction: column; gap: 4px; flex: 1.2; min-width: 170px;">
+                            <label style="font-size: 12px; color: #64748B; margin: 0; display: flex; align-items: center; gap: 4px;">
+                                <span>Pilih Dosen Verifikator</span>
+                                <span style="font-size: 10px; background: #E0F2FE; color: #0369A1; padding: 1px 5px; border-radius: 4px; font-weight: 600;">Bebas</span>
+                            </label>
+                            <div style="position: relative;">
+                                <select class="staff-flow-select" onchange="window.signetFlowBuilder.onVerifierChange(${index}, this.value, this.options[this.selectedIndex].text)" style="width: 100%; box-sizing: border-box; padding: 6px 28px 6px 10px; background: #FFFFFF; border: 1px solid #0C7D9E; border-radius: 4px; font-size: 13px; color: #1E293B; outline: none; appearance: none; cursor: pointer;">
+                                    ${lecturerOptionsHtml}
+                                </select>
+                                <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#64748B" stroke-width="2" style="position: absolute; right: 8px; top: 50%; transform: translateY(-50%); pointer-events: none;"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                            </div>
+                        </div>
+                    `;
                 }
 
                 card.innerHTML = `
-                    <div style="display: flex; align-items: center; gap: 14px; flex: 1;">
+                    <div style="display: flex; align-items: center; gap: 12px; flex: 1; flex-wrap: wrap;">
                         <!-- Drag Handle -->
-                        <div style="color: #94A3B8; cursor: grab; line-height: 1; display: flex; align-items: center;">
+                        <div style="color: #94A3B8; cursor: grab; line-height: 1; display: flex; align-items: center; flex-shrink: 0;">
                             <svg width="10" height="15" viewBox="0 0 10 16" fill="currentColor">
                                 <circle cx="3" cy="3" r="1.5"></circle>
                                 <circle cx="7" cy="3" r="1.5"></circle>
@@ -719,51 +844,54 @@ $isInProgress  = in_array($status, ['in_verification', 'waiting_signature', 'sig
                             ${stepNum}
                         </div>
 
-                        <!-- Inputs: Posisi & Aksi -->
-                        <div style="display: flex; align-items: center; gap: 12px; flex: 1; flex-wrap: wrap;">
+                        <!-- Inputs: Posisi, Verifikator, & Aksi -->
+                        <div style="display: flex; align-items: center; gap: 10px; flex: 1; flex-wrap: wrap;">
                             <!-- Posisi -->
-                            <div style="display: flex; flex-direction: column; gap: 4px;">
+                            <div style="display: flex; flex-direction: column; gap: 4px; min-width: 130px;">
                                 <label style="font-size: 12px; color: #64748B; margin: 0;">Posisi</label>
                                 <div style="position: relative;">
-                                    <select class="staff-flow-select" onchange="window.signetFlowBuilder.onRoleChange(${index}, this.value, this.options[this.selectedIndex].getAttribute('data-vid'))" style="padding: 6px 30px 6px 12px; background: #FFFFFF; border: 1px solid #CBD5E1; border-radius: 4px; font-size: 14px; color: #1E293B; outline: none; appearance: none; cursor: pointer;">
+                                    <select class="staff-flow-select" onchange="window.signetFlowBuilder.onRoleChange(${index}, this.value)" style="width: 100%; box-sizing: border-box; padding: 6px 26px 6px 10px; background: #FFFFFF; border: 1px solid #CBD5E1; border-radius: 4px; font-size: 13px; color: #1E293B; outline: none; appearance: none; cursor: pointer;">
                                         ${roleOptionsHtml}
                                     </select>
-                                    <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#64748B" stroke-width="2" style="position: absolute; right: 10px; top: 50%; transform: translateY(-50%); pointer-events: none;"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                                    <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#64748B" stroke-width="2" style="position: absolute; right: 8px; top: 50%; transform: translateY(-50%); pointer-events: none;"><polyline points="6 9 12 15 18 9"></polyline></svg>
                                 </div>
                             </div>
 
+                            <!-- Pejabat / Verifikator Dinamis -->
+                            ${verifierControlHtml}
+
                             <!-- Aksi -->
-                            <div style="display: flex; flex-direction: column; gap: 4px; flex: 1; min-width: 140px;">
+                            <div style="display: flex; flex-direction: column; gap: 4px; min-width: 110px;">
                                 <label style="font-size: 12px; color: #64748B; margin: 0;">Aksi</label>
                                 <div style="position: relative;">
-                                    <select class="staff-flow-select" onchange="window.signetFlowBuilder.onActionChange(${index}, this.value)" style="width: 100%; padding: 6px 30px 6px 32px; background: #FFFFFF; border: 1px solid #CBD5E1; border-radius: 4px; font-size: 14px; color: #1E293B; font-weight: 500; outline: none; appearance: none; cursor: pointer;">
+                                    <select class="staff-flow-select" onchange="window.signetFlowBuilder.onActionChange(${index}, this.value)" style="width: 100%; box-sizing: border-box; padding: 6px 26px 6px 28px; background: #FFFFFF; border: 1px solid #CBD5E1; border-radius: 4px; font-size: 13px; color: #1E293B; font-weight: 500; outline: none; appearance: none; cursor: pointer;">
                                         <option value="verify" ${!isSign ? 'selected' : ''}>ACC</option>
                                         <option value="sign" ${isSign ? 'selected' : ''}>Tanda Tangan</option>
                                     </select>
                                     ${!isSign ? `
-                                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#0C7D9E" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="position: absolute; left: 10px; top: 50%; transform: translateY(-50%); pointer-events: none;">
+                                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#0C7D9E" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="position: absolute; left: 8px; top: 50%; transform: translateY(-50%); pointer-events: none;">
                                             <circle cx="12" cy="12" r="10"></circle>
                                             <polyline points="9 12 11 14 15 10"></polyline>
                                         </svg>
                                     ` : `
-                                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#0C7D9E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="position: absolute; left: 10px; top: 50%; transform: translateY(-50%); pointer-events: none;">
+                                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#0C7D9E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="position: absolute; left: 8px; top: 50%; transform: translateY(-50%); pointer-events: none;">
                                             <path d="M12 19l7-7 3 3-7 7-3-3z"></path>
                                             <path d="M18 13l-1.5-7.5L2 2l3.5 14.5L13 18l5-5z"></path>
                                         </svg>
                                     `}
-                                    <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#64748B" stroke-width="2" style="position: absolute; right: 10px; top: 50%; transform: translateY(-50%); pointer-events: none;"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                                    <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#64748B" stroke-width="2" style="position: absolute; right: 8px; top: 50%; transform: translateY(-50%); pointer-events: none;"><polyline points="6 9 12 15 18 9"></polyline></svg>
                                 </div>
                             </div>
 
                             <!-- Badge Diubah -->
-                            <div style="padding: 2px 8px; background: #CCFBF1; border: 1px solid #99F6E4; border-radius: 4px; font-size: 12px; color: #0F766E; margin-top: 18px;">
+                            <div style="padding: 2px 7px; background: #CCFBF1; border: 1px solid #99F6E4; border-radius: 4px; font-size: 11px; color: #0F766E; margin-top: 18px; flex-shrink: 0;">
                                 ${step.is_modified ? 'Diubah' : 'Aktif'}
                             </div>
                         </div>
                     </div>
 
                     <!-- Right: Action Buttons (Up, Down, Delete) -->
-                    <div style="display: flex; align-items: center; gap: 6px; flex-shrink: 0; margin-top: 18px;">
+                    <div style="display: flex; align-items: center; gap: 4px; flex-shrink: 0; margin-top: 18px;">
                         <button type="button" title="Pindah ke Atas" onclick="window.signetFlowBuilder.moveUp(${index})" ${index === 0 ? 'disabled style="opacity: 0.35; cursor: not-allowed;"' : 'style="cursor: pointer;"'} class="btn-step-move-up" style="width: 28px; height: 28px; background: #FFFFFF; border: 1px solid #CBD5E1; border-radius: 4px; display: inline-flex; align-items: center; justify-content: center; color: #64748B; padding: 0;">
                             <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="18 15 12 9 6 15"></polyline></svg>
                         </button>
@@ -791,15 +919,30 @@ $isInProgress  = in_array($status, ['in_verification', 'waiting_signature', 'sig
         }
 
         addStep() {
-            const nextRoles = ['Sekjur', 'Koor Prodi', 'Dosen Pembimbing', 'Kajur'];
-            const chosenRole = nextRoles[this.steps.length % nextRoles.length];
+            const currentRoles = this.steps.map(s => (s.role_label || '').toLowerCase());
+            let candidate = this.positions.find(p => !currentRoles.includes(p.name.toLowerCase()));
+            if (!candidate) {
+                candidate = this.positions.find(p => p.is_functional) || this.positions[0] || {
+                    name: 'Dosen Pembimbing',
+                    is_functional: true,
+                    verifier_id: this.lecturers[0] ? this.lecturers[0].user_id : null,
+                    verifier_name: this.lecturers[0] ? this.lecturers[0].name : ''
+                };
+            }
+
             const hasSigner = this.steps.some(s => s.action_type === 'sign');
-            
+            const defaultVerifierId = candidate.is_functional
+                ? (this.lecturers[0] ? parseInt(this.lecturers[0].user_id, 10) : null)
+                : (candidate.verifier_id ? parseInt(candidate.verifier_id, 10) : null);
+            const defaultVerifierName = candidate.is_functional
+                ? (this.lecturers[0] ? this.lecturers[0].name : '')
+                : (candidate.verifier_name || '');
+
             this.steps.push({
-                role_label: chosenRole,
+                role_label: candidate.name,
                 action_type: hasSigner ? 'verify' : 'sign',
-                verifier_id: chosenRole === 'Sekjur' ? 4 : (chosenRole === 'Kajur' ? 2 : 1),
-                verifier_name: '',
+                verifier_id: defaultVerifierId,
+                verifier_name: defaultVerifierName,
                 is_modified: true
             });
 
@@ -839,13 +982,35 @@ $isInProgress  = in_array($status, ['in_verification', 'waiting_signature', 'sig
             this.updateValidation();
         }
 
-        onRoleChange(index, newRole, verifierId) {
+        onRoleChange(index, newRole) {
             if (this.steps[index]) {
                 this.steps[index].role_label = newRole;
-                if (verifierId) this.steps[index].verifier_id = parseInt(verifierId, 10);
+                const matched = this.positions.find(p => p.name.toLowerCase() === newRole.toLowerCase());
+                if (matched) {
+                    if (!matched.is_functional) {
+                        // Posisi struktural: otomatis mengunci ke pejabat definitif
+                        this.steps[index].verifier_id = matched.verifier_id ? parseInt(matched.verifier_id, 10) : null;
+                        this.steps[index].verifier_name = matched.verifier_name || '';
+                    } else {
+                        // Peran fungsional: jika belum ada verifier_id atau dari struktural, gunakan dosen pertama aktif
+                        if (!this.steps[index].verifier_id && this.lecturers.length > 0) {
+                            this.steps[index].verifier_id = parseInt(this.lecturers[0].user_id, 10);
+                            this.steps[index].verifier_name = this.lecturers[0].name;
+                        }
+                    }
+                }
+                this.steps[index].is_modified = true;
+                this.render();
+                this.updateValidation();
+            }
+        }
+
+        onVerifierChange(index, verifierId, verifierName) {
+            if (this.steps[index]) {
+                this.steps[index].verifier_id = verifierId ? parseInt(verifierId, 10) : null;
+                this.steps[index].verifier_name = verifierName || '';
                 this.steps[index].is_modified = true;
                 this.updateSerializedInput();
-                this.updateValidation();
             }
         }
 
@@ -907,20 +1072,30 @@ $isInProgress  = in_array($status, ['in_verification', 'waiting_signature', 'sig
         }
 
         resetToDefault() {
-            if (this.defaultSteps && this.defaultSteps.length > 0) {
-                this.steps = JSON.parse(JSON.stringify(this.defaultSteps)).map((s, idx) => ({
+            const base = (this.defaultSteps && this.defaultSteps.length > 0)
+                ? JSON.parse(JSON.stringify(this.defaultSteps))
+                : [
+                    { role_label: 'Kaprodi', action_type: 'verify' },
+                    { role_label: 'Kajur', action_type: 'sign' }
+                ];
+
+            this.steps = base.map((s, idx) => {
+                const matched = this.positions.find(p => p.name.toLowerCase() === (s.role_label || '').toLowerCase());
+                let vId = s.verifier_id;
+                let vName = s.verifier_name || '';
+                if (matched && !matched.is_functional && matched.verifier_id) {
+                    vId = matched.verifier_id;
+                    vName = matched.verifier_name;
+                }
+                return {
                     role_label: s.role_label || (idx === 0 ? 'Kaprodi' : 'Kajur'),
                     action_type: s.action_type || (idx === 0 ? 'verify' : 'sign'),
-                    verifier_id: s.verifier_id || (idx === 0 ? 1 : 2),
-                    verifier_name: s.verifier_name || '',
+                    verifier_id: vId ? parseInt(vId, 10) : null,
+                    verifier_name: vName,
                     is_modified: false
-                }));
-            } else {
-                this.steps = [
-                    { role_label: 'Kaprodi', action_type: 'verify', verifier_id: 1, verifier_name: 'Dr. Siti - Kaprodi TI', is_modified: false },
-                    { role_label: 'Kajur', action_type: 'sign', verifier_id: 2, verifier_name: 'Prof. Ahmad - Kajur JTIK', is_modified: false }
-                ];
-            }
+                };
+            });
+
             const reasonInput = document.getElementById('route_change_reason');
             if (reasonInput) reasonInput.value = 'Kembali ke alur default standar jurusan.';
             this.render();
@@ -928,10 +1103,11 @@ $isInProgress  = in_array($status, ['in_verification', 'waiting_signature', 'sig
         }
     }
 
-    // Instansiasi FlowBuilder saat halaman dimuat
+    // Instansiasi FlowBuilder dan inisialisasi Checklist Gateway saat halaman dimuat
     document.addEventListener('DOMContentLoaded', () => {
         window.signetFlowBuilder = new FlowBuilder();
         window.signetFlowBuilder.init();
+        updateChecklistCount();
     });
 
     // Helper untuk update live preview di Modal Teruskan (Frame 521)
@@ -1021,6 +1197,10 @@ $isInProgress  = in_array($status, ['in_verification', 'waiting_signature', 'sig
     // Alur Tombol Teruskan (Multi-Step Flow):
     // 1. Klik 'Teruskan ke Kaprodi' -> Muncul modal 'Ubah alur dokumen'
     function startForwardFlow(docId, code, title) {
+        const btn = document.getElementById('btnDecisionForward');
+        if (btn && (btn.disabled || btn.hasAttribute('disabled'))) {
+            return;
+        }
         openChangeRouteModal(docId, code, title);
     }
 
@@ -1121,6 +1301,30 @@ $isInProgress  = in_array($status, ['in_verification', 'waiting_signature', 'sig
         }
         const form = document.getElementById('formRejectDoc');
         if (form) form.action = `<?= base_url('/staff/documents/') ?>` + dId + '/reject';
+
+        // Otomasi draf penolakan berdasarkan butir kriteria kelayakan yang belum terpenuhi (Tiket #06)
+        const failedCriteria = [];
+        if (!document.getElementById('chk1')?.checked) {
+            failedCriteria.push('Format & isi surat tidak sesuai template institusi.');
+        }
+        if (!document.getElementById('chk2')?.checked) {
+            failedCriteria.push('Data pemohon & perihal surat tidak valid.');
+        }
+        if (!document.getElementById('chk3')?.checked) {
+            failedCriteria.push('Penanda sistem tidak terdeteksi lengkap.');
+        }
+
+        const reasonTextarea = document.getElementById('rejection_reason');
+        if (reasonTextarea) {
+            if (failedCriteria.length > 0) {
+                reasonTextarea.value = "Kriteria kelayakan berkas awal belum terpenuhi:\n" +
+                    failedCriteria.map(item => "- " + item).join("\n") +
+                    "\n\nHarap lengkapi dan perbaiki berkas pengajuan Anda.";
+            } else if (!reasonTextarea.value) {
+                reasonTextarea.value = '';
+            }
+        }
+
         openModal('modal-reject-doc');
     }
 

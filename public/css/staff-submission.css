@@ -302,9 +302,26 @@
 }
 
 /* ===== Deklarasi dan tombol ===== */
-.ss-check { display: flex; align-items: center; gap: 8px; margin-bottom: 24px; }
+.ss-check {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 12px;
+    padding: 10px 14px;
+    border: 1px solid transparent;
+    border-radius: 6px;
+    transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+.ss-check.has-error,
+.ss-check.is-invalid {
+    border: 1px solid var(--ss-danger);
+    border-color: var(--ss-danger);
+    background: #FEF2F2;
+    background-color: #FEF2F2;
+}
 .ss-check input { width: 18px; height: 18px; margin: 0; accent-color: var(--ss-primary); cursor: pointer; }
 .ss-check label { color: var(--ss-ink); font-size: 16px; cursor: pointer; }
+#ssDeclarationError { margin: 6px 0 16px; }
 
 .ss-footer { display: flex; justify-content: flex-end; gap: 12px; padding-top: 24px; border-top: 1px solid var(--ss-stroke); }
 .ss-btn-cancel {

@@ -83,13 +83,22 @@ _Avoid_: Self sign, tanda tangan sendiri
 Layanan publik untuk menguji keaslian fisik maupun digital dokumen melalui pemindaian kode QR atau input kode pelacakan.
 _Avoid_: Validasi berkas, cek keabsahan surat
 
+**Kriteria Kelayakan Berkas Awal**:
+Daftar periksa administratif wajib yang dievaluasi oleh Staff TU (mencakup kesesuaian format template baku institusi, validitas data pemohon, dan kelengkapan penanda tanda tangan/QR) sebelum dokumen dapat diteruskan ke tahapan persetujuan pejabat verifikator.
+_Avoid_: Checklist verifikasi, verifikasi berkas
+
+
 **Revisi Dokumen**:
 Kondisi pengembalian berkas kepada pembuat dokumen untuk perbaikan isi atau lampiran dengan kewajiban unggah ulang versi baru.
 _Avoid_: Perbaikan berkas, reupload, re-submit
 
 **Penolakan Dokumen**:
-Keputusan akhir pemeriksa atau penandatangan untuk menghentikan pengajuan secara permanen tanpa hak unggah perbaikan.
+Keputusan pemeriksa atau pejabat penandatangan untuk menghentikan siklus pengajuan aktif disertai alasan penolakan, yang mengembalikan berkas kepada Pembuat Dokumen untuk diperbaiki dan diajukan ulang melalui antrean perlu revisi.
 _Avoid_: Reject mutlak, pembatalan sistem
+
+**Penarikan Dokumen**:
+Tindakan pembatalan inisiatif pengajuan secara sepihak oleh Pembuat Dokumen sebelum seluruh tahapan persetujuan selesai, yang menghentikan alur proses berikutnya dan memindahkan berkas ke riwayat pengajuan ditarik.
+_Avoid_: Cancel pengajuan, drop dokumen, void pengajuan
 
 **Versi Berkas**:
 Rekaman berkas fisik digital dari draf dokumen yang disimpan secara berurutan dan append-only pada setiap tahapan perbaikan.
@@ -104,7 +113,7 @@ Berkas bukti pendukung (seperti Term of Reference/TOR, surat undangan, atau daft
 _Avoid_: Attachment dosen, berkas tambahan
 
 **Buku Besar Arsip**:
-Tampilan terintegrasi dari seluruh dokumen resmi yang telah terbit atau dibatalkan beserta nomor surat dan jejak penandatangannya.
+Tampilan terintegrasi dari seluruh dokumen resmi institusi—mencakup dokumen yang telah disahkan (`signed`), dokumen yang sedang dalam antrean penandatanganan pejabat (`waiting_signature`), serta dokumen yang dibatalkan (`rejected`, `withdrawn`)—beserta nomor surat, jejak persetujuan, dan kredensial penandatangannya.
 _Avoid_: Tabel arsip fisik, tabel duplikat arsip, database arsip terpisah
 
 **Log Audit**:

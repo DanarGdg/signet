@@ -78,8 +78,8 @@ if (!empty($submission['final'])) {
                     <span>Tarik Pengajuan</span>
                 </button>
 
-                <!-- TODO: Hubungkan ke unduhan berkas saya setelah fitur unduh tersedia. -->
-                <a href="#" class="spd-btn spd-btn--primary">
+                <!-- Hubungkan ke unduhan berkas -->
+                <a href="<?= base_url('/documents/download/' . (int) ($submission['id'] ?? 0)) ?>" class="spd-btn spd-btn--primary">
                     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
                     <span>Unduh Berkas Saya</span>
                 </a>
@@ -96,8 +96,8 @@ if (!empty($submission['final'])) {
                     <span>Verifikasi</span>
                 </a>
 
-                <!-- TODO: Hubungkan ke unduhan dokumen final (versi tertanda tangan) setelah fitur unduh tersedia. -->
-                <a href="#" class="spd-btn spd-btn--primary">
+                <!-- Hubungkan ke unduhan dokumen final -->
+                <a href="<?= base_url('/documents/download/' . (int) ($submission['id'] ?? 0)) ?>" class="spd-btn spd-btn--primary">
                     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
                     <span>Unduh Dokumen Sah</span>
                 </a>
@@ -125,8 +125,7 @@ if (!empty($submission['final'])) {
             </div>
 
             <div class="spd-preview">
-                <!-- TODO: Ganti dengan berkas asli pengajuan. Sementara memakai berkas contoh. -->
-                <iframe class="spd-preview-frame" src="<?= e(asset($submission['file']['path'])) ?>#toolbar=1&navpanes=0" title="Pratinjau berkas"></iframe>
+                <iframe class="spd-preview-frame" src="<?= base_url('/documents/preview/' . (int) ($submission['id'] ?? 0)) ?>#toolbar=1&navpanes=0" title="Pratinjau berkas"></iframe>
             </div>
 
             <div class="spd-toolbar">
@@ -271,7 +270,7 @@ if (!empty($submission['final'])) {
                                 $isRejected = $state === 'rejected';
                                 $isStopped = $state === 'stopped' && !$isFinal;
                             ?>
-                            <div class="spd-step">
+                            <div class="spd-step<?= ($isDitarik && $isFinal) ? ' spd-step--dimmed' : '' ?>">
                                 <div class="spd-step-main">
                                     <?php if ($state === 'done'): ?>
                                         <div class="spd-circle spd-circle--done">✓</div>
@@ -279,31 +278,37 @@ if (!empty($submission['final'])) {
                                         <div class="spd-circle spd-circle--active"><?= $n ?></div>
                                     <?php elseif ($isRejected): ?>
                                         <div class="spd-circle spd-circle--rejected">
-                                            <img src="<?= asset('assets/icons/icon_step_cross.svg') ?>" alt="Ditolak" class="spd-circle-icon">
+                                            <svg width="12" height="12" viewBox="0 0 12 12" fill="none"><path d="M1.2 12L0 10.8L4.8 6L0 1.2L1.2 0L6 4.8L10.8 0L12 1.2L7.2 6L12 10.8L10.8 12L6 7.2L1.2 12Z" fill="white"/></svg>
                                         </div>
                                     <?php elseif ($isStopped): ?>
-                                        <div class="spd-circle spd-circle--stopped">✕</div>
+                                        <div class="spd-circle spd-circle--stopped">
+                                            <svg width="12" height="12" viewBox="0 0 12 12" fill="none"><path d="M1.2 12L0 10.8L4.8 6L0 1.2L1.2 0L6 4.8L10.8 0L12 1.2L7.2 6L12 10.8L10.8 12L6 7.2L1.2 12Z" fill="#94A3B8"/></svg>
+                                        </div>
+                                    <?php elseif ($isFinal && $isDitarik): ?>
+                                        <div class="spd-circle spd-circle--final-stopped">
+                                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#5B6B82" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+                                        </div>
                                     <?php else: ?>
                                         <div class="spd-circle spd-circle--pending"><?= $n ?></div>
                                     <?php endif; ?>
 
                                     <div class="spd-step-body">
                                         <div class="spd-step-title-row">
-                                            <span class="spd-step-title<?= ($isPending || $isStopped) ? ' spd-step-title--pending' : '' ?><?= $isRejected ? ' spd-step-title--rejected' : '' ?>"><?= e($step['label']) ?></span>
+                                            <span class="spd-step-title<?= ($isPending || $isStopped || ($isFinal && $isDitarik)) ? ' spd-step-title--pending' : '' ?><?= ($isRejected && !$isDitarik) ? ' spd-step-title--rejected' : '' ?>"><?= e($step['label']) ?></span>
                                             <?php if ($state === 'active' && !empty($step['chip'])): ?>
                                                 <span class="spd-chip spd-chip--active"><?= e($step['chip']) ?></span>
-                                            <?php elseif ($isRejected): ?>
+                                            <?php elseif ($isRejected && !$isDitarik): ?>
                                                 <span class="spd-chip spd-chip--danger">Ditolak</span>
                                             <?php elseif ($isStopped): ?>
-                                                <span class="spd-chip spd-chip--muted">Dihentikan</span>
+                                                <span class="spd-chip spd-chip--stopped">Dihentikan</span>
                                             <?php elseif ($state === 'done' && !empty($step['signed'])): ?>
                                                 <span class="spd-chip spd-chip--success">Ditandatangani</span>
                                             <?php endif; ?>
                                         </div>
-                                        <div class="spd-step-sub<?= ($isPending || $isStopped) ? ' spd-step-sub--pending' : '' ?>"><?= e($step['sub']) ?></div>
+                                        <div class="spd-step-sub<?= ($isPending || $isStopped || ($isFinal && $isDitarik)) ? ' spd-step-sub--pending' : '' ?>"><?= e($step['sub']) ?></div>
                                         <?php if ($state === 'active'): ?>
                                             <div class="spd-step-status"><?= ($step['chip'] ?? '') === 'Verifikasi' ? 'Sedang menunggu verifikasi' : 'Sedang menunggu tanda tangan digital' ?></div>
-                                        <?php elseif ($isRejected): ?>
+                                        <?php elseif ($isRejected && !$isDitarik): ?>
                                             <div class="spd-step-status spd-step-status--danger">Ditolak atau perlu perbaikan berkas</div>
                                         <?php endif; ?>
                                     </div>

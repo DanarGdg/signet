@@ -596,6 +596,8 @@
 
     function clearFile() {
         fileInput.value = '';
+        var prefilled = $('ssPrefilledFilePath');
+        if (prefilled) prefilled.value = '';
         $('ssFileCard').hidden = true;
         dropzone.hidden = false;
         renderMarkers();
@@ -674,16 +676,31 @@
         if (!problem && missing.length) problem = 'Jabatan ' + positionById[missing[0].position_id].label + ' belum memiliki pemegang.';
         if (problem) { setFlowError(problem); fail($('ssAddStepBtn')); }
 
-        if (!fileInput.files || !fileInput.files[0]) {
+        var prefilledInput = $('ssPrefilledFilePath');
+        var hasPrefilled = prefilledInput && prefilledInput.value.trim() !== '';
+        if ((!fileInput.files || !fileInput.files[0]) && !hasPrefilled) {
             setFileError('Harap unggah dokumen terlebih dahulu.');
             fail(dropzone);
         }
 
-        if (!$('ssDeclaration').checked) {
-            $('ssDeclarationError').hidden = false;
-            fail($('ssDeclaration'));
+        var decInput = $('ssDeclaration');
+        var decBox = $('ssDeclarationBox') || (decInput ? decInput.closest('.ss-check') : null);
+        var decError = $('ssDeclarationError');
+
+        if (!decInput.checked) {
+            decError.textContent = 'Anda harus mencentang pernyataan ini sebelum mengajukan dokumen.';
+            decError.hidden = false;
+            if (decBox) {
+                decBox.classList.add('has-error');
+                decBox.classList.add('is-invalid');
+            }
+            fail(decBox || decInput);
         } else {
-            $('ssDeclarationError').hidden = true;
+            decError.hidden = true;
+            if (decBox) {
+                decBox.classList.remove('has-error');
+                decBox.classList.remove('is-invalid');
+            }
         }
 
         if (first && first.scrollIntoView) first.scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -693,7 +710,17 @@
     $('ssTitle').addEventListener('input', function () {
         if (this.value.trim()) { this.classList.remove('is-invalid'); $('ssTitleError').hidden = true; }
     });
-    $('ssDeclaration').addEventListener('change', function () { if (this.checked) $('ssDeclarationError').hidden = true; });
+    $('ssDeclaration').addEventListener('change', function () {
+        if (this.checked) {
+            var err = $('ssDeclarationError');
+            if (err) err.hidden = true;
+            var box = $('ssDeclarationBox') || this.closest('.ss-check');
+            if (box) {
+                box.classList.remove('has-error');
+                box.classList.remove('is-invalid');
+            }
+        }
+    });
 
     function openConfirm() {
         var flow = $('ssConfirmFlow');

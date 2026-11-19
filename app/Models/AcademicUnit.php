@@ -592,7 +592,6 @@ class AcademicUnit extends Model {
 
         return [$deleted, $failed];
     }
-
     /**
      * Tambah Program Studi Baru
      */

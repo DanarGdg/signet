@@ -14,6 +14,10 @@ abstract class Model {
         $this->db = Database::getInstance()->getConnection();
     }
 
+    public function getDb(): ?PDO {
+        return $this->db;
+    }
+
     public function all(): array {
         if (!$this->db) return [];
         $stmt = $this->db->query("SELECT * FROM {$this->table} ORDER BY {$this->primaryKey} DESC");

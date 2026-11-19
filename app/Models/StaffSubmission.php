@@ -430,7 +430,7 @@ class StaffSubmission extends Model {
                 $where .= " AND d.status IN ('in_verification', 'waiting_signature', 'checking_staff', 'draft')";
                 break;
             case 'perlu_revisi':
-                $where .= " AND d.status = 'revision_needed'";
+                $where .= " AND d.status IN ('revision_needed', 'rejected')";
                 break;
             case 'selesai':
                 $where .= " AND d.status = 'signed'";
@@ -524,11 +524,15 @@ class StaffSubmission extends Model {
                 if ($stStatus === 'approved') {
                     $state = 'done';
                 } elseif ($stStatus === 'rejected') {
-                    $state = 'rejected';
+                    $state = ($tab === 'ditarik' || $d['status'] === 'withdrawn') ? 'cancelled' : 'rejected';
                     $rejectedStep = $st;
                 } elseif ($stOrder === (int) $d['current_step'] && in_array($d['status'], ['in_verification', 'waiting_signature', 'checking_staff'], true)) {
                     $state = 'active';
                     $activeAction = $stAction === 'sign' ? 'sign' : 'verify';
+                }
+
+                if (($tab === 'ditarik' || $d['status'] === 'withdrawn') && $state !== 'done') {
+                    $state = 'cancelled';
                 }
 
                 $stepsFormatted[] = [
@@ -592,7 +596,7 @@ class StaffSubmission extends Model {
                 $where .= " AND status IN ('in_verification', 'waiting_signature', 'checking_staff', 'draft')";
                 break;
             case 'perlu_revisi':
-                $where .= " AND status = 'revision_needed'";
+                $where .= " AND status IN ('revision_needed', 'rejected')";
                 break;
             case 'selesai':
                 $where .= " AND status = 'signed'";
@@ -670,10 +674,10 @@ class StaffSubmission extends Model {
 
         // Petakan status view
         $viewStatus = match ($d['status']) {
-            'revision_needed' => 'perlu_revisi',
-            'signed'          => 'selesai',
-            'withdrawn'       => 'ditarik',
-            default           => 'dalam_proses',
+            'revision_needed', 'rejected' => 'perlu_revisi',
+            'signed'                      => 'selesai',
+            'withdrawn'                   => 'ditarik',
+            default                       => 'dalam_proses',
         };
 
         $ownerType = match ($d['applicant_type']) {
@@ -732,6 +736,10 @@ class StaffSubmission extends Model {
                 $state = 'active';
                 $activeApproverName = $st['role_label'];
                 $activeAction       = $isSign ? 'sign' : 'verify';
+            }
+
+            if ($viewStatus === 'ditarik' && $stStatus !== 'approved') {
+                $state = 'stopped';
             }
 
             $timelineSteps[] = [

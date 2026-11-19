@@ -105,7 +105,6 @@
         if (idInput) {
             idInput.value = user.id;
         }
-
         var page = document.querySelector('.admin-users-page');
         if (page && page.dataset.userType === 'mahasiswa') {
             var jurusanSelect = document.getElementById('studentEditJurusan');
@@ -482,7 +481,6 @@
                 });
             }
         }
-
         if (addJurusan && addProdi) {
             filterStudentProdis(addJurusan, addProdi, addProdi.value);
             addJurusan.addEventListener('change', function () {

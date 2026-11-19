@@ -335,7 +335,6 @@ class AuthenticationAndUserTest {
             'collaboration_path' => 'INVALID',
             'class_name' => 'TK01 INVALID 5A',
         ]), 'collaboration_path');
-
         // 2. Create Dosen dengan NIDN
         $dsnEmail = 'crud_dsn_' . bin2hex(random_bytes(4)) . '@test.com';
         $nidnValue = 'NIDN-' . bin2hex(random_bytes(4));
@@ -633,7 +632,6 @@ class AuthenticationAndUserTest {
         } catch (\App\Models\UserProfileValidationException $e) {
             $this->assertTrue(isset($e->errors()['class_name']), 'Kelas tidak sesuai harus dilaporkan sebagai error saat update.');
         }
-
         $resetResult = $this->userModel->resetPassword($mhsUserId, 'newpassword');
         $this->assertTrue($resetResult, "Reset password harus berhasil");
 
