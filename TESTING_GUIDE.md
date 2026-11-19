@@ -89,8 +89,8 @@ cmd /c "mysql -u root signet_db < database/seeds_testing.sql"
 | **Dosen · Perlu Tindakan > ACC (Estafet)** | `verifikator@politeknik.ac.id` | `5016`–`5020` (MBKM, 5 dok) & `5021`–`5022` (SK-Aktif, 2 dok) | Setujui (ACC) tunggal/massal dengan PIN `123456` → dokumen otomatis pindah ke antrean TTD **Kajur (`dosen@politeknik.ac.id`)**; `5021` untuk uji **Tolak / Minta Revisi** |
 | **Dosen · Perlu Tindakan > ACC (Kajur)** | `dosen@politeknik.ac.id` | `5023`–`5024` (Lomba) | ACC tahap 2 oleh Kajur |
 | **Dosen · Perlu Tindakan > Dari Mahasiswa** | `verifikator@`, `dosen@`, `budi.santoso@` | `5025, 5026, 5039, 5040` (Kaprodi), `5027, 5028, 5041, 5042` (Kajur), `5029`–`5031, 5043` (Budi) | Masing-masing 4 dokumen (tampil semua tanpa terpotong pagination). Uji *Tinjau detail*, *Tanda Tangani* (PIN `123456`), *Tolak*, serta *Alihkan ke TU* (`TEST-DSN-5026` → pindah ke antrean Staff TU) |
-| **Dosen · Riwayat (30 Hari Terakhir)** | `verifikator@`, `dosen@` | `5034`, `5036`, `5037` (+ aksi baru) | Tampil langsung pada filter default `30_days` karena timestamp relatif `NOW()`. Uji tombol *Unduh* & *Cek Verifikasi* |
-| **Dosen · Minta Surat** | `verifikator@`, `dosen@`, `budi.santoso@` | `TEST-PMT-5001` (`baru`), `5002` (`diproses`), `5003` (`selesai`), `5004` (`menunggu_info`), `5005` (`dialihkan`) | Tracking pengajuan surat dinas dosen, *Unduh Surat Sah* (`TEST-PMT-5003`), *Cek Verifikasi*, serta *Ajukan Ulang* (`TEST-PMT-5005` prefill form) |
+| **Dosen · Riwayat (30 Hari Terakhir)** | `verifikator@`, `dosen@` | `5034`, `5036`, `5037` (+ aksi baru) | Tampil langsung pada filter default `30_days` karena timestamp relatif `NOW()`. Uji tombol *Unduh* (aktif jika nomor surat terbit atau status `signed`, abu-abu redup `disabled` jika belum sah) & *Cek Verifikasi* |
+| **Dosen · Minta Surat** | `verifikator@`, `dosen@`, `budi.santoso@` | `TEST-PMT-5001` (`baru`), `5002` (`diproses`), `5003` (`selesai`), `5004` (`menunggu_info`), `5005` (`dialihkan`) | Tracking pengajuan surat dinas dosen, nomor dokumen & info penandatangan dinamis, *Unduh Surat Sah* (`TEST-PMT-5003`), *Cek Verifikasi*, serta *Ajukan Ulang* (`TEST-PMT-5005` prefill form) |
 | **Staff TU · Pemeriksaan Awal & Permintaan** | `stafftu@politeknik.ac.id` | `TEST-PGJ-5032`, `TEST-PGJ-5033`, `TEST-PMT-5001..5005` | Verifikasi/teruskan ke Kaprodi, kustomisasi alur persetujuan, dan pemrosesan permintaan dosen |
 | **Mahasiswa · Revisi & Draf** | `demo3@politeknik.ac.id` | `TEST-PGJ-5036` (`revision_needed`), `TEST-PGJ-5038` (`draft`) | Unggah berkas revisi v2 & kirim pengajuan dari draf |
 | **Verifikasi Publik (`/verification`)** | Publik / Role apa saja | `TEST-PGJ-5034` atau `PNJ/TI/2026/0143` (resmi); `TEST-MND-5035` (mandiri) | Validasi QR/kode dokumen resmi & tanda tangan mandiri |
@@ -120,3 +120,27 @@ Seluruh 12 dokumen di bawah ini menggunakan `route_type = 'langsung_dosen'` sehi
 
 1. **Berkas Fisik PDF & Spesimen TTD:** Seluruh dokumen dummy mengarah ke berkas nyata [public/assets/docs/sample_template.pdf](file:///d:/Mata%20Kuliah%20Semester%203/signet/public/assets/docs/sample_template.pdf) dan spesimen TTD [public/assets/images/contoh-tanda-tangan-resmi.png](file:///d:/Mata%20Kuliah%20Semester%203/signet/public/assets/images/contoh-tanda-tangan-resmi.png) agar pratinjau PDF/TTD tidak 404.
 2. **Jangan Campur Kode `PGJ-*` dengan `TEST-*` Saat Cek:** Data bawaan `seeds.sql` menggunakan ID `1`–`17` (beberapa timestamp bertanggal Oktober 2026), sedangkan data testing menggunakan ID `5001`–`5043` dengan timestamp relatif `DATE_SUB(NOW(), ...)` agar badge umur dan filter 30 hari selalu sinkron.
+
+---
+
+## 5. Ringkasan Pembaruan Logika & Perbaikan (Role Dosen)
+
+Daftar perubahan perilaku dan perbaikan fungsionalitas pada branch `dosen/fixing-debugging`:
+
+1. **Pemisahan Antrean & Penghitung Beranda (`DosenDashboard` & `DocumentWorkflow`):**
+   - Dokumen mahasiswa langsung (`route_type = 'langsung_dosen'`) dipisahkan agar **hanya muncul di Perlu Tindakan > Dari Mahasiswa** dan tidak masuk ke hitungan/daftar **Tanda Tangan** maupun **ACC**.
+   - `DocumentWorkflow::createSubmission()` menyinkronkan status awal dokumen `langsung_dosen` sesuai aksi langkah pertamanya (`waiting_signature` untuk `sign`, `in_verification` untuk `verify`).
+2. **Dropdown Jabatan & Pagination (`ActionController`, `dosen-perlu-tindakan.js`):**
+   - Dropdown filter jabatan default memilih jabatan struktural dosen (`kaprodi` / `kajur`) jika relevan dengan seluruh daftar, atau fallback ke `""` (*Semua Jabatan*) pada halaman **Dari Mahasiswa** bila peran dokumen berbeda/campuran.
+   - Pagination JS (> 4 baris) hanya menyembunyikan baris ekstra pada halaman tabel yang memiliki tombol `.dpt-show-more-btn`, sehingga kartu di **Dari Mahasiswa** tampil utuh.
+3. **Aksi Detail, Modal PIN, & Validasi Form (`ActionController`, `Middleware`, `dosen-perlu-tindakan-detail.js`):**
+   - Memperbaiki error PIN detail (`pinForm.getAttribute('action')` agar tidak tertimpa `<input name="action">`), error PIN massal (`UserSignatureCredential::findByUserId` menggantikan `Document::getDb()` yang tidak ada), serta respons JSON 401/403 dari middleware untuk request AJAX.
+   - Mengaktifkan tombol zoom pratinjau PDF (`75%`–`150%`) di halaman detail.
+   - Mereset `setCustomValidity('')` pada textarea modal **Tolak** dan **Alihkan ke TU** saat diketik atau saat klik *PILIH CEPAT*, agar form tidak terkunci setelah percobaan submit kosong.
+4. **Riwayat (`app/Views/dosen/riwayat/index.php`):**
+   - Tombol **Unduh Dokumen Sah** kini aktif ketika `!empty($item['letter_number']) || ($item['document_status'] ?? '') === 'signed'` (termasuk dokumen *Dari Mahasiswa* yang sudah ditandatangani serta dokumen *ACC* yang sudah terbit nomor resminya), menggunakan route valid `/documents/download/{id}` + atribut `download`.
+   - Status tombol `disabled` (saat dokumen belum sah/belum terbit) dibedakan secara visual menjadi abu-abu redup (`#E2E8F0`, `cursor: not-allowed`).
+5. **Minta Surat & Tanda Tangan Mandiri (`PermintaanDosen`, `MintaSuratController`, `minta-surat/*`, `tanda-tangan-sendiri/index.php`):**
+   - Menambahkan endpoint `/dosen/minta-surat/{id}/download`, prefill *Ajukan Ulang* (`?reapply={id}`), dan alias `/verifikasi`, `/document/download/{id}`, `/document/preview/{id}`.
+   - `PermintaanDosen::getDetail()` dan `getListByRequester()` kini melakukan `LEFT JOIN documents` agar nomor dokumen (`letter_number` / `submission_code`) dan info penandatangan tampil dinamis alih-alih nilai statis hardcoded.
+   - Menambahkan atribut `download` pada tombol unduh di **Tanda Tangan Mandiri**.

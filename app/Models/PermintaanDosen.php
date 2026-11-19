@@ -127,12 +127,15 @@ class PermintaanDosen extends Model {
                 l.name AS requester_name,
                 l.nip AS requester_nip,
                 au.name AS requester_unit,
-                st.name AS assigned_staff_name
+                st.name AS assigned_staff_name,
+                NULLIF(rd.letter_number, '') AS document_number,
+                NULLIF(rd.submission_code, '') AS related_submission_code
             FROM {$this->table} pd
             JOIN document_types dt ON pd.document_type_id = dt.id
             JOIN lecturers l ON pd.requester_id = l.user_id
             LEFT JOIN academic_units au ON l.academic_unit_id = au.id
             LEFT JOIN staff st ON pd.assigned_staff_id = st.user_id
+            LEFT JOIN documents rd ON pd.related_document_id = rd.id
             WHERE pd.id = :id OR pd.request_code = :code
             LIMIT 1
         ";
@@ -166,6 +169,8 @@ class PermintaanDosen extends Model {
                 l.nip AS requester_nip,
                 au.name AS requester_unit,
                 st.name AS assigned_staff_name,
+                NULLIF(rd.letter_number, '') AS document_number,
+                NULLIF(rd.submission_code, '') AS related_submission_code,
                 COUNT(lpd.id) AS attachments_count,
                 (SELECT lpd2.file_name FROM lampiran_permintaan_dosen lpd2 WHERE lpd2.request_id = pd.id ORDER BY lpd2.id ASC LIMIT 1) AS first_attachment_name
             FROM {$this->table} pd
@@ -173,6 +178,7 @@ class PermintaanDosen extends Model {
             JOIN lecturers l ON pd.requester_id = l.user_id
             LEFT JOIN academic_units au ON l.academic_unit_id = au.id
             LEFT JOIN staff st ON pd.assigned_staff_id = st.user_id
+            LEFT JOIN documents rd ON pd.related_document_id = rd.id
             LEFT JOIN lampiran_permintaan_dosen lpd ON lpd.request_id = pd.id
             WHERE pd.requester_id = :requester_id
         ";
