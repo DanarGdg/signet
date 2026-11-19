@@ -75,6 +75,9 @@ $testSuites = [
     'Unit: Helper Duplikasi Berkas & Ekstraksi Penanda Sistem (FileUpload)' => new \Tests\Unit\FileUploadTest(),
     'Integrasi: Pengujian Terintegrasi Arsip Surat & Hasil Pengajuan Massal (StaffArchiveAndBatchResult)' => new \Tests\Unit\StaffArchiveAndBatchResultTest(),
     'Integrasi: Verifikasi Terintegrasi Tiga Modul Staff TU (StaffPermintaanTemplateJenisDokumenIntegration)' => new \Tests\Unit\StaffPermintaanTemplateJenisDokumenIntegrationTest(),
+    'Unit: Layout Sidebar & Topbar Profil Staff TU (StaffSidebarAndTopbar)' => new \Tests\Unit\StaffSidebarAndTopbarTest(),
+    'Unit: UX Validasi Deklarasi Pengajuan Dokumen Staff (StaffSubmissionDeclarationValidation)' => new \Tests\Unit\StaffSubmissionDeclarationValidationTest(),
+    'Unit: Riwayat Versi & Modal Upload Template Surat Sesuai Figma (StaffTemplateVersionsFigmaAlignment)' => new \Tests\Unit\StaffTemplateVersionsFigmaAlignmentTest(),
 ];
 
 foreach ($testSuites as $suiteTitle => $suiteInstance) {

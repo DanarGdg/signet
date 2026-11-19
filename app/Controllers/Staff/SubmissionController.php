@@ -247,7 +247,7 @@ class SubmissionController extends Controller {
             $errors['general'] = 'Jenis "Atas Nama" tidak valid.';
         }
         if (!$declaration) {
-            $errors['declaration'] = 'Centang pernyataan sebelum mengajukan dokumen.';
+            $errors['declaration'] = 'Anda harus mencentang pernyataan ini sebelum mengajukan dokumen.';
         }
 
         // --- 2. Validasi jenis dokumen ---

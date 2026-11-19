@@ -683,11 +683,24 @@
             fail(dropzone);
         }
 
-        if (!$('ssDeclaration').checked) {
-            $('ssDeclarationError').hidden = false;
-            fail($('ssDeclaration'));
+        var decInput = $('ssDeclaration');
+        var decBox = $('ssDeclarationBox') || (decInput ? decInput.closest('.ss-check') : null);
+        var decError = $('ssDeclarationError');
+
+        if (!decInput.checked) {
+            decError.textContent = 'Anda harus mencentang pernyataan ini sebelum mengajukan dokumen.';
+            decError.hidden = false;
+            if (decBox) {
+                decBox.classList.add('has-error');
+                decBox.classList.add('is-invalid');
+            }
+            fail(decBox || decInput);
         } else {
-            $('ssDeclarationError').hidden = true;
+            decError.hidden = true;
+            if (decBox) {
+                decBox.classList.remove('has-error');
+                decBox.classList.remove('is-invalid');
+            }
         }
 
         if (first && first.scrollIntoView) first.scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -697,7 +710,17 @@
     $('ssTitle').addEventListener('input', function () {
         if (this.value.trim()) { this.classList.remove('is-invalid'); $('ssTitleError').hidden = true; }
     });
-    $('ssDeclaration').addEventListener('change', function () { if (this.checked) $('ssDeclarationError').hidden = true; });
+    $('ssDeclaration').addEventListener('change', function () {
+        if (this.checked) {
+            var err = $('ssDeclarationError');
+            if (err) err.hidden = true;
+            var box = $('ssDeclarationBox') || this.closest('.ss-check');
+            if (box) {
+                box.classList.remove('has-error');
+                box.classList.remove('is-invalid');
+            }
+        }
+    });
 
     function openConfirm() {
         var flow = $('ssConfirmFlow');

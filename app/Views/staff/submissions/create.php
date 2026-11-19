@@ -314,7 +314,7 @@ foreach (preg_split('/\s+/', trim((string) $staff['name'])) as $part) {
                         <p class="ss-help">Format PDF, maksimal 10 MB.</p>
                     </div>
 
-                    <div class="ss-check">
+                    <div class="ss-check<?= !empty($errors['declaration']) ? ' has-error is-invalid' : '' ?>" id="ssDeclarationBox">
                         <input type="checkbox" name="declaration" id="ssDeclaration" value="1"<?= empty($old['declaration']) ? '' : ' checked' ?>>
                         <label for="ssDeclaration">Saya menyatakan isi dokumen sudah benar dan alur penandatangan sudah sesuai.</label>
                     </div>
