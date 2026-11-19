@@ -26,11 +26,15 @@ foreach ($groups as $group) {
 </div>
 
 <?php if ($totalCount === 0): ?>
-    <div class="dosen-empty-container dpt-empty">
-        <div class="dosen-empty-icon-wrapper">
-            <img src="<?= asset('assets/icons/icon_ttd_dokumen.svg') ?>" class="dosen-empty-icon" alt="">
+    <?php include BASE_PATH . '/app/Views/dosen/perlu-tindakan/partials/toolbar.php'; ?>
+    <div class="dpt-empty-card" id="dptEmptyState">
+        <div class="dpt-empty-icon-wrap" aria-hidden="true">
+            <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#0C7D9E" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg>
         </div>
-        <div class="dosen-empty-title">Tidak ada dokumen yang menunggu persetujuan Anda.</div>
+        <div class="dpt-empty-copy">
+            <h2 class="dpt-empty-title">Tidak ada dokumen yang menunggu.</h2>
+            <p class="dpt-empty-desc">Dokumen yang memerlukan persetujuan (ACC) Anda akan muncul di sini.</p>
+        </div>
     </div>
 <?php else: ?>
     <?php
@@ -45,7 +49,6 @@ foreach ($groups as $group) {
     ?>
 
     <!-- Bar aksi massal (sticky bottom) -->
-    <!-- TODO: Integrasi dengan proses persetujuan (ACC) massal dan popup konfirmasi massal (dikerjakan terpisah). -->
     <div class="dpt-selection-bar" id="dptSelectionBar" hidden aria-live="polite">
         <div class="dpt-selection-bar-content">
             <div class="dpt-selection-info">
@@ -62,5 +65,14 @@ foreach ($groups as $group) {
         </div>
     </div>
 
-    <script src="<?= asset('js/dosen-perlu-tindakan.js') ?>?v=<?= time() ?>"></script>
+    <?php
+        $modalContext = 'acc';
+        $userRoleName = is_array($user ?? null)
+            ? ($user['lecturer_position'] ?? $user['role_title'] ?? $user['role_name'] ?? 'Ketua Program Studi Teknik Informatika')
+            : (is_object($user ?? null) ? ($user->lecturer_position ?? $user->role_title ?? $user->role_name ?? 'Ketua Program Studi Teknik Informatika') : 'Ketua Program Studi Teknik Informatika');
+        include BASE_PATH . '/app/Views/components/modal-tanda-tangan-massal.php';
+    ?>
+
 <?php endif; ?>
+
+<script src="<?= asset('js/dosen-perlu-tindakan.js') ?>?v=<?= time() ?>"></script>

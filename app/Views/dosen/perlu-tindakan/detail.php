@@ -19,6 +19,12 @@ $flashError = \App\Helpers\Flash::get('error');
 
 $statusTone = $isAcc ? 'acc' : ($isStudent ? 'mhs' : 'ttd');
 $roleLabel = $doc['role'] ?? ($isStudent ? 'Dosen' : 'Kaprodi TI');
+$signerName = is_array($user ?? null)
+    ? ($user['name'] ?? 'Dosen')
+    : (is_object($user ?? null) ? ($user->name ?? 'Dosen') : 'Dosen');
+$signerPosition = is_array($user ?? null)
+    ? ($user['lecturer_position'] ?? $user['position'] ?? ($doc['role'] ?? ''))
+    : (is_object($user ?? null) ? ($user->lecturer_position ?? $user->position ?? ($doc['role'] ?? '')) : ($doc['role'] ?? ''));
 ?>
 <div class="dptd-page" data-dptd-mode="<?= e($mode) ?>">
 
@@ -98,9 +104,9 @@ $roleLabel = $doc['role'] ?? ($isStudent ? 'Dosen' : 'Kaprodi TI');
             <div class="dptd-preview-controls">
                 <span class="dptd-preview-page">Halaman 1 dari 1</span>
                 <div class="dptd-preview-zoom">
-                    <button type="button" class="dptd-zoom-btn" disabled aria-label="Perkecil">−</button>
-                    <span class="dptd-zoom-val">100%</span>
-                    <button type="button" class="dptd-zoom-btn" disabled aria-label="Perbesar">+</button>
+                    <button type="button" class="dptd-zoom-btn" id="dptdZoomOut" aria-label="Perkecil">−</button>
+                    <span class="dptd-zoom-val" id="dptdZoomVal">100%</span>
+                    <button type="button" class="dptd-zoom-btn" id="dptdZoomIn" aria-label="Perbesar">+</button>
                 </div>
             </div>
         </div>
@@ -124,7 +130,11 @@ $roleLabel = $doc['role'] ?? ($isStudent ? 'Dosen' : 'Kaprodi TI');
                     <dd><?= e($nim ?: '—') ?></dd>
                 </div>
                 <div>
-                    <dt>Program / Kelas</dt>
+                    <dt>Prodi</dt>
+                    <dd><?= e($doc['prodi_name'] ?: '—') ?></dd>
+                </div>
+                <div>
+                    <dt>Kelas &amp; Semester</dt>
                     <dd><?= e($class ?: '—') ?></dd>
                 </div>
                 <div>
@@ -132,22 +142,32 @@ $roleLabel = $doc['role'] ?? ($isStudent ? 'Dosen' : 'Kaprodi TI');
                     <dd><?= e($doc['document_type']) ?></dd>
                 </div>
                 <div>
+                    <dt>Perihal</dt>
+                    <dd><?= e($doc['subject'] ?: '—') ?></dd>
+                </div>
+                <div>
                     <dt>Diajukan</dt>
                     <dd><?= e($doc['submitted_date']) ?></dd>
                 </div>
                 <?php if (!$isStudent): ?>
                     <div>
-                        <dt>Diperiksa oleh</dt>
-                        <dd><?= e($doc['checked_by']) ?> · <?= e($doc['checked_date']) ?></dd>
+                        <dt>Diperiksa Oleh</dt>
+                        <dd><?= e($doc['checked_by']) ?><?= !empty($doc['checked_date']) ? ', ' . e($doc['checked_date']) : '' ?></dd>
                     </div>
                     <div>
-                        <dt>Catatan pemeriksaan</dt>
-                        <dd><?= e($doc['check_note']) ?></dd>
+                        <dt>Catatan Pemeriksaan</dt>
+                        <dd class="dptd-check-note">“<?= e($doc['check_note']) ?>”</dd>
                     </div>
                 <?php endif; ?>
                 <div>
                     <dt>Nomor dokumen sah</dt>
-                    <dd class="dptd-muted">Belum diterbitkan (dibuat otomatis oleh sistem)</dd>
+                    <dd>
+                        <?php if (!empty($doc['letter_number'])): ?>
+                            <strong><?= e($doc['letter_number']) ?></strong>
+                        <?php else: ?>
+                            <span class="dptd-doc-num-badge">Belum diterbitkan (Dibuat otomatis oleh sistem)</span>
+                        <?php endif; ?>
+                    </dd>
                 </div>
             </dl>
         </section>
@@ -156,22 +176,32 @@ $roleLabel = $doc['role'] ?? ($isStudent ? 'Dosen' : 'Kaprodi TI');
         <section class="dptd-card dptd-flow-card">
             <header class="dptd-card-header dptd-card-header--flow">
                 <div>
-                    <h2>Alur dokumen</h2>
-                    <p>Sesuai pengaturan Prodi Teknik Informatika</p>
+                    <div class="dptd-flow-title-row">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#064559" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="6" height="6" rx="1"/><rect x="15" y="15" width="6" height="6" rx="1"/><path d="M6 9v6a3 3 0 0 0 3 3h6"/></svg>
+                        <h2>Alur dokumen</h2>
+                    </div>
+                    <p>Sesuai pengaturan Prodi <?= e($doc['prodi_name'] ?: 'Teknik Informatika') ?></p>
                 </div>
-                <button class="dptd-text-button" type="button" data-open-modal="flow">Periksa alur</button>
             </header>
             <ol class="dptd-timeline">
                 <?php foreach ($doc['timeline'] as $i => $step): ?>
+                    <?php
+                        $stepAction = $step['action_type'] ?? '';
+                        $isDoneState = $step['state'] === 'done';
+                        $isActiveState = $step['state'] === 'active';
+                        $isFinishNode = $stepAction === 'done';
+                    ?>
                     <li class="is-<?= e($step['state']) ?>">
                         <div class="dptd-timeline-rail">
                             <span class="dptd-step-dot">
-                                <?php if ($step['state'] === 'done'): ?>
+                                <?php if ($isDoneState): ?>
                                     <svg width="12" height="10" viewBox="0 0 10 8" fill="none" aria-hidden="true"><path d="M1 4.5L3.5 7L9 1" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-                                <?php elseif ($step['state'] === 'active'): ?>
+                                <?php elseif ($isActiveState): ?>
                                     <span class="dptd-step-inner-dot"></span>
+                                <?php elseif ($isFinishNode): ?>
+                                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><line x1="4" y1="22" x2="4" y2="15"/></svg>
                                 <?php else: ?>
-                                    <?= (int) ($i + 1) ?>
+                                    <?= (int) max(1, $i - ($isStudent ? 0 : 1)) ?>
                                 <?php endif; ?>
                             </span>
                             <?php if ($i < count($doc['timeline']) - 1): ?>
@@ -181,21 +211,29 @@ $roleLabel = $doc['role'] ?? ($isStudent ? 'Dosen' : 'Kaprodi TI');
                         <div class="dptd-timeline-body">
                             <div class="dptd-timeline-header">
                                 <strong><?= e($step['label']) ?></strong>
-                                <?php if ($step['state'] === 'active'): ?>
+                                <?php if ($isActiveState): ?>
                                     <span class="dptd-badge-you">Anda</span>
                                 <?php endif; ?>
                             </div>
                             <small><?= e($step['name']) ?></small>
                         </div>
-                        <?php if ($step['state'] === 'active'): ?>
-                            <span class="dptd-step-chip">
-                                <?php if ($isAcc): ?>
+                        <?php if ($stepAction === 'verify_tu'): ?>
+                            <span class="dptd-step-chip dptd-step-chip--done">
+                                <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+                                <span>Periksa</span>
+                            </span>
+                        <?php elseif ($stepAction === 'verify' || $stepAction === 'sign'): ?>
+                            <?php
+                                $chipClass = $isActiveState ? 'dptd-step-chip--active' : ($isDoneState ? 'dptd-step-chip--done' : 'dptd-step-chip--pending');
+                                $chipText  = $stepAction === 'verify' ? 'ACC' : 'Tanda Tangan';
+                            ?>
+                            <span class="dptd-step-chip <?= $chipClass ?>">
+                                <?php if ($stepAction === 'verify'): ?>
                                     <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
-                                    <span>ACC</span>
                                 <?php else: ?>
                                     <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
-                                    <span>Tanda Tangan</span>
                                 <?php endif; ?>
+                                <span><?= $chipText ?></span>
                             </span>
                         <?php endif; ?>
                     </li>
@@ -205,34 +243,36 @@ $roleLabel = $doc['role'] ?? ($isStudent ? 'Dosen' : 'Kaprodi TI');
     </div>
 
     <!-- Fixed Sticky Bottom Action Bar (Frame Aside di Figma) -->
-    <footer class="dptd-actionbar">
-        <div class="dptd-actionbar-left">
-            <?php if ($isStudent): ?>
-                <button type="button" class="dptd-btn dptd-btn--outline-forward dptd-secondary" data-open-modal="forward">
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 10 20 15 15 20"/><path d="M4 4v7a4 4 0 0 0 4 4h12"/></svg>
-                    <span>Alihkan ke TU</span>
-                </button>
-            <?php endif; ?>
-            <span class="dptd-ready">
-                <svg class="dptd-ready-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="9 12 11 14 15 10"/></svg>
-                <span><?= $isAcc ? 'Persetujuan memerlukan PIN Anda' : 'Tanda tangan dan PIN siap' ?></span>
-            </span>
-        </div>
-        <div class="dptd-actionbar-right">
-            <button type="button" class="dptd-btn dptd-btn--danger dptd-danger" data-open-modal="reject">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
-                <span>Tolak</span>
-            </button>
-            <button type="button" class="dptd-btn dptd-btn--primary dptd-primary" data-open-modal="pin" data-action="<?= e($mainAction) ?>">
-                <?php if ($isAcc): ?>
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
-                <?php else: ?>
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
+    <?php if (($doc['step_status'] ?? 'pending') === 'pending'): ?>
+        <footer class="dptd-actionbar">
+            <div class="dptd-actionbar-left">
+                <?php if ($isStudent): ?>
+                    <button type="button" class="dptd-btn dptd-btn--outline-forward dptd-secondary" data-open-modal="forward">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 10 20 15 15 20"/><path d="M4 4v7a4 4 0 0 0 4 4h12"/></svg>
+                        <span>Alihkan ke TU</span>
+                    </button>
                 <?php endif; ?>
-                <span><?= e($mainLabel) ?></span>
-            </button>
-        </div>
-    </footer>
+                <span class="dptd-ready">
+                    <svg class="dptd-ready-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="9 12 11 14 15 10"/></svg>
+                    <span><?= $isAcc ? 'Persetujuan memerlukan PIN Anda' : 'Tanda tangan dan PIN siap' ?></span>
+                </span>
+            </div>
+            <div class="dptd-actionbar-right">
+                <button type="button" class="dptd-btn dptd-btn--danger dptd-danger" data-open-modal="reject">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                    <span>Tolak</span>
+                </button>
+                <button type="button" class="dptd-btn dptd-btn--primary dptd-primary" data-open-modal="pin" data-action="<?= e($mainAction) ?>">
+                    <?php if ($isAcc): ?>
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
+                    <?php else: ?>
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
+                    <?php endif; ?>
+                    <span><?= e($mainLabel) ?></span>
+                </button>
+            </div>
+        </footer>
+    <?php endif; ?>
 </div>
 
 <!-- Modal 1: PIN Tanda Tangan / Persetujuan (MODAL PIN & MODAL ACC di Figma) -->
@@ -246,15 +286,24 @@ $roleLabel = $doc['role'] ?? ($isStudent ? 'Dosen' : 'Kaprodi TI');
         </div>
 
         <div class="dptd-modal-doc-summary">
-            <div class="dptd-modal-doc-icon" aria-hidden="true">
-                <svg width="16" height="20" viewBox="0 0 16 20" fill="none" aria-hidden="true"><path d="M2 1H10L14 5V17C14 17.5523 13.5523 18 13 18H2C1.44772 18 1 17.5523 1 17V2C1 1.44772 1.44772 1 2 1Z" stroke="currentColor" stroke-width="1.5"/><path d="M10 1V5H14" stroke="currentColor" stroke-width="1.5"/></svg>
+            <div class="dptd-modal-pdf-thumb" aria-hidden="true">
+                <span class="dptd-modal-pdf-bar"></span>
+                <svg width="14" height="16" viewBox="0 0 14 16" fill="none"><path d="M2 1H8.5L12 4.5V14C12 14.5523 11.5523 15 11 15H2C1.44772 15 1 14.5523 1 14V2C1 1.44772 1.44772 1 2 1Z" stroke="#EF4444" stroke-width="1.3"/></svg>
+                <span class="dptd-modal-pdf-line dptd-modal-pdf-line--lg"></span>
+                <span class="dptd-modal-pdf-line dptd-modal-pdf-line--sm"></span>
             </div>
             <div class="dptd-modal-doc-text">
                 <strong><?= e($doc['title']) ?></strong>
-                <span><?= e($doc['code']) ?></span>
+                <div class="dptd-modal-doc-meta-row">
+                    <span class="dptd-modal-doc-code"><?= e($doc['code']) ?></span>
+                    <span class="dptd-modal-doc-role">Sebagai <?= e($roleLabel) ?></span>
+                </div>
             </div>
-            <span class="dptd-role">Sebagai <?= e($roleLabel) ?></span>
         </div>
+
+        <p class="dptd-signer-note">
+            Anda <?= $isAcc ? 'menyetujui' : 'menandatangani' ?> sebagai <strong><?= e($signerName) ?></strong><?= $signerPosition ? ', ' . e($signerPosition) : '' ?>.
+        </p>
 
         <form class="dptd-pin-form" method="post" action="<?= e(base_url('/dosen/perlu-tindakan/' . str_replace('_', '-', $mode) . '/' . (int) $doc['id'] . '/tindakan')) ?>">
             <?= csrf_field() ?>
@@ -269,11 +318,20 @@ $roleLabel = $doc['role'] ?? ($isStudent ? 'Dosen' : 'Kaprodi TI');
             <input type="hidden" name="pin" id="dptd-pin-value">
             <div class="dptd-form-error" hidden>PIN salah. Coba lagi.</div>
 
-            <button type="button" class="dptd-text-button dptd-forgot">Lupa PIN?</button>
+            <div class="dptd-forgot-wrap">
+                <a href="<?= e(base_url('/dosen/pengaturan/keamanan-pin')) ?>" class="dptd-forgot">Lupa PIN?</a>
+            </div>
 
             <div class="dptd-modal-actions">
-                <button type="button" class="dptd-btn dptd-btn--outline dptd-secondary" data-close-modal>Batal</button>
-                <button type="button" class="dptd-btn dptd-btn--primary dptd-primary" id="dptd-pin-submit"><?= e($mainLabel) ?></button>
+                <button type="button" class="dptd-btn dptd-btn--pin-cancel" data-close-modal>Batal</button>
+                <button type="button" class="dptd-btn dptd-btn--primary dptd-btn--pin-submit" id="dptd-pin-submit">
+                    <?php if ($isAcc): ?>
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M9 12l2 2 4-4"/></svg>
+                    <?php else: ?>
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
+                    <?php endif; ?>
+                    <span><?= e($mainLabel) ?></span>
+                </button>
             </div>
         </form>
     </section>
@@ -286,13 +344,13 @@ $roleLabel = $doc['role'] ?? ($isStudent ? 'Dosen' : 'Kaprodi TI');
             <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
         </div>
         <h2 id="dptd-success-title">Dokumen berhasil <?= $isAcc ? 'disetujui' : 'ditandatangani' ?></h2>
-        <p><?= e($doc['title']) ?> diteruskan ke langkah berikutnya.</p>
+        <p id="dptd-success-desc"><?= e($doc['title']) ?> diteruskan ke langkah berikutnya.</p>
         <div class="dptd-success-meta">
             <span><?= e($doc['code']) ?> · <?= e($doc['submitted_date']) ?></span>
         </div>
         <div class="dptd-modal-actions">
-            <button type="button" class="dptd-btn dptd-btn--outline dptd-secondary" data-close-modal>Lihat detail</button>
-            <button type="button" class="dptd-btn dptd-btn--primary dptd-primary" id="dptd-finish">Kembali ke Daftar</button>
+            <button type="button" class="dptd-btn dptd-btn--outline dptd-secondary" id="dptd-view-detail">Lihat detail</button>
+            <a href="<?= e(base_url($listUrl)) ?>" class="dptd-btn dptd-btn--primary dptd-primary" id="dptd-finish">Kembali ke Daftar</a>
         </div>
     </section>
 </div>
@@ -306,7 +364,6 @@ $roleLabel = $doc['role'] ?? ($isStudent ? 'Dosen' : 'Kaprodi TI');
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
             </button>
         </div>
-        <p class="dptd-modal-subtitle"><?= e($doc['title']) ?> · <?= e($doc['code']) ?></p>
 
         <form method="post" action="<?= e(base_url('/dosen/perlu-tindakan/' . str_replace('_', '-', $mode) . '/' . (int) $doc['id'] . '/tindakan')) ?>">
             <?= csrf_field() ?>
@@ -323,14 +380,17 @@ $roleLabel = $doc['role'] ?? ($isStudent ? 'Dosen' : 'Kaprodi TI');
             <textarea id="dptd-reason" name="reason" rows="3" required placeholder="Tuliskan alasan penolakan..."></textarea>
             <small class="dptd-form-hint">Alasan ditampilkan kepada pemohon dan dicatat di riwayat.</small>
 
-            <div class="dptd-modal-info dptd-modal-info--danger">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+            <div class="dptd-modal-info dptd-modal-info--info">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
                 <span>Dokumen berhenti di langkah Anda dan tidak diteruskan ke langkah berikutnya.</span>
             </div>
 
-            <div class="dptd-modal-actions">
-                <button type="button" class="dptd-btn dptd-btn--outline dptd-secondary" data-close-modal>Batal</button>
-                <button type="submit" class="dptd-btn dptd-btn--danger-solid dptd-danger">Tolak Dokumen</button>
+            <div class="dptd-modal-actions dptd-modal-actions--bordered">
+                <button type="button" class="dptd-btn dptd-btn--ghost" data-close-modal>Batal</button>
+                <button type="submit" class="dptd-btn dptd-btn--danger-solid">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>
+                    <span>Tolak Dokumen</span>
+                </button>
             </div>
         </form>
     </section>
@@ -345,7 +405,6 @@ $roleLabel = $doc['role'] ?? ($isStudent ? 'Dosen' : 'Kaprodi TI');
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
             </button>
         </div>
-        <p class="dptd-modal-subtitle"><?= e($doc['title']) ?> · <?= e($doc['code']) ?></p>
 
         <form method="post" action="<?= e(base_url('/dosen/perlu-tindakan/' . str_replace('_', '-', $mode) . '/' . (int) $doc['id'] . '/tindakan')) ?>">
             <?= csrf_field() ?>
@@ -360,16 +419,19 @@ $roleLabel = $doc['role'] ?? ($isStudent ? 'Dosen' : 'Kaprodi TI');
 
             <label for="dptd-note" class="dptd-form-label">Catatan <b>*</b></label>
             <textarea id="dptd-note" name="note" rows="3" required placeholder="Contoh: Logbook ini perlu disahkan Kaprodi."></textarea>
-            <small class="dptd-form-hint">Catatan ditampilkan kepada pemohon dan dicatat di riwayat.</small>
+            <small class="dptd-form-hint">Alasan ditampilkan kepada pemohon dan dicatat di riwayat.</small>
 
             <div class="dptd-modal-info dptd-modal-info--info">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
-                <span>Dokumen dikirim ke Admin Prodi Teknik Informatika dan diproses sesuai alur surat resmi. Mahasiswa diberi tahu.</span>
+                <span>Dokumen dikirim ke Admin Prodi <?= e($doc['prodi_name'] ?: 'Teknik Informatika') ?> dan diproses sesuai alur surat resmi. Mahasiswa diberi tahu.</span>
             </div>
 
-            <div class="dptd-modal-actions">
-                <button type="button" class="dptd-btn dptd-btn--outline dptd-secondary" data-close-modal>Batal</button>
-                <button type="submit" class="dptd-btn dptd-btn--primary dptd-primary">Alihkan</button>
+            <div class="dptd-modal-actions dptd-modal-actions--bordered">
+                <button type="button" class="dptd-btn dptd-btn--ghost" data-close-modal>Batal</button>
+                <button type="submit" class="dptd-btn dptd-btn--primary dptd-btn--modal-submit">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 10 20 15 15 20"/><path d="M4 4v7a4 4 0 0 0 4 4h12"/></svg>
+                    <span>Alihkan</span>
+                </button>
             </div>
         </form>
     </section>
@@ -422,4 +484,4 @@ $roleLabel = $doc['role'] ?? ($isStudent ? 'Dosen' : 'Kaprodi TI');
     </section>
 </div>
 
-<script src="<?= asset('js/dosen-perlu-tindakan-detail.js') ?>"></script>
+<script src="<?= asset('js/dosen-perlu-tindakan-detail.js') ?>?v=<?= time() ?>"></script>

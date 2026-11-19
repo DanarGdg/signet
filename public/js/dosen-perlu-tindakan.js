@@ -12,9 +12,6 @@
         var search = document.getElementById('dptSearch');
         var roleSelect = document.getElementById('dptRole');
         var sortSelect = document.getElementById('dptSort');
-        var chip = document.getElementById('dptRoleChip');
-        var chipText = document.getElementById('dptRoleChipText');
-        var chipClear = document.getElementById('dptRoleChipClear');
         var noResult = document.getElementById('dptNoResult');
         var emptyState = document.getElementById('dptEmptyState');
         var groupsContainer = document.getElementById('dptGroups');
@@ -77,6 +74,13 @@
     var failureDoneBtn = document.getElementById('dptFailureDoneBtn');
 
     /* State aktif modal */
+    var modalContext = modalOverlay ? (modalOverlay.dataset.context || 'signature') : 'signature';
+    var isAccContext = modalContext === 'acc';
+    var actionVerb = isAccContext ? 'Setujui' : 'Tanda Tangani';
+    var actionDoing = isAccContext ? 'Menyetujui' : 'Menandatangani';
+    var actionDone = isAccContext ? 'disetujui' : 'ditandatangani';
+    var actionDoneLabel = isAccContext ? 'Disetujui' : 'Ditandatangani';
+    var actionNoun = isAccContext ? 'persetujuan' : 'tanda tangan';
     var activeModalState = null; // 'confirm' | 'processing' | 'success' | 'failure'
     var currentModalDocs = [];   // Array of { id, code, applicant, applicantMeta, groupName, role, rowEl, checked }
     var processingTimer = null;
@@ -198,36 +202,83 @@
         }
     }
 
-    /* Pencarian, filter jabatan, dan urutan. */
+    function normalizeRoleKey(val) {
+        var v = String(val || '').trim().toLowerCase();
+        if (!v) return '';
+        if (
+            v.indexOf('kaprodi') !== -1
+            || v.indexOf('kepala program studi') !== -1
+            || v.indexOf('ketua program studi') !== -1
+            || v.indexOf('ketua prodi') !== -1
+            || v.indexOf('kepala prodi') !== -1
+        ) {
+            return 'kaprodi';
+        }
+        if (
+            v.indexOf('kajur') !== -1
+            || v.indexOf('kepala jurusan') !== -1
+            || v.indexOf('ketua jurusan') !== -1
+        ) {
+            return 'kajur';
+        }
+        return v;
+    }
+
+    /* Pencarian, filter jabatan, urutan, dan batas tampil 4 baris awal per grup. */
     function applyFilters() {
         var query = search.value.trim().toLowerCase();
         var role = roleSelect.value;
+        var roleKey = normalizeRoleKey(role);
+        var hasActiveFilter = query !== '' || role !== '';
         var anyVisible = false;
 
         groupEls.forEach(function (group) {
+            var matchedCount = 0;
             var shown = 0;
-
-            rowsOf(group).forEach(function (row) {
-                var match = (query === '' || row.dataset.search.indexOf(query) !== -1)
-                    && (role === '' || row.dataset.role === role);
-                row.hidden = !match;
-                if (!match) setRowSelected(row, false);
-                if (match) shown++;
-            });
+            var isExpanded = group.dataset.expanded === 'true';
+            var showMoreBtn = group.querySelector('.dpt-show-more-btn');
 
             sortRows(group);
-            group.hidden = shown === 0;
+
+            rowsOf(group).forEach(function (row) {
+                var rowRoleKey = normalizeRoleKey(row.dataset.role);
+                var match = (query === '' || row.dataset.search.indexOf(query) !== -1)
+                    && (roleKey === '' || rowRoleKey === roleKey);
+                if (!match) {
+                    row.hidden = true;
+                    setRowSelected(row, false);
+                    return;
+                }
+                matchedCount++;
+                var hideCollapsed = !!showMoreBtn && !hasActiveFilter && !isExpanded && matchedCount > 4;
+                row.hidden = hideCollapsed;
+                if (hideCollapsed) {
+                    setRowSelected(row, false);
+                } else {
+                    shown++;
+                }
+            });
+
+            if (showMoreBtn) {
+                var extraCount = Math.max(0, matchedCount - 4);
+                showMoreBtn.hidden = hasActiveFilter || matchedCount <= 4;
+                showMoreBtn.setAttribute('data-expanded', isExpanded ? 'true' : 'false');
+                var btnText = showMoreBtn.querySelector('.dpt-show-more-text');
+                if (btnText) {
+                    btnText.textContent = isExpanded
+                        ? 'Tampilkan lebih sedikit'
+                        : 'Tampilkan ' + extraCount + ' lainnya';
+                }
+            }
+
+            group.hidden = matchedCount === 0;
             var countEl = group.querySelector('.dpt-group-count');
-            if (countEl) countEl.textContent = shown;
-            if (shown > 0) anyVisible = true;
+            if (countEl) countEl.textContent = matchedCount;
+            if (matchedCount > 0) anyVisible = true;
             updateGroup(group);
         });
 
         if (noResult) noResult.hidden = anyVisible;
-        if (chip) {
-            chip.hidden = role === '';
-            chipText.textContent = role;
-        }
         updateTotals();
     }
 
@@ -298,14 +349,18 @@
         if (modalTotalCount) modalTotalCount.textContent = totalCount;
 
         // Tombol submit
-        var submitLabel = 'Tanda Tangani ' + (activeCount === 1 ? '1 Dokumen' : activeCount + ' Dokumen');
+        var submitLabel = actionVerb + ' ' + (activeCount === 1 ? '1 Dokumen' : activeCount + ' Dokumen');
         if (modalSubmitBtnText) modalSubmitBtnText.textContent = submitLabel;
         if (procSubmitBtnText) procSubmitBtnText.textContent = submitLabel;
 
         // Title modal untuk tunggal vs massal
         var titleEl = document.getElementById('dptModalTitle');
         if (titleEl) {
-            titleEl.textContent = (totalCount === 1) ? 'Tanda tangani dokumen' : 'Tanda tangan massal';
+            if (isAccContext) {
+                titleEl.textContent = (totalCount === 1) ? 'Setujui dokumen' : 'Setujui Massal';
+            } else {
+                titleEl.textContent = (totalCount === 1) ? 'Tanda tangani dokumen' : 'Tanda tangan massal';
+            }
         }
     }
 
@@ -402,23 +457,42 @@
     }
 
     /**
-     * Placeholder kirim ke server.
-     * JANGAN buat logika tanda tangan atau penyimpanan sungguhan.
-     *
-     * @param {Array<string|number>} documentIds Daftar ID dokumen
-     * @param {string} pin Nilai PIN
+     * Kirim aksi massal (sign / approve) ke endpoint backend secara atomik per dokumen.
      */
-    function sendSignatureToServer(documentIds, pin) {
-        // TODO: Integrasikan dengan endpoint backend riil saat sistem CA/tanda tangan digital tersedia.
-        // Contoh pemanggilan API masa depan:
-        // fetch('/api/dosen/perlu-tindakan/tanda-tangan-massal', {
-        //     method: 'POST',
-        //     headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.content },
-        //     body: JSON.stringify({ document_ids: documentIds, pin: pin })
-        // });
-        console.log('[SIGNET TODO] Placeholder kirim tanda tangan ke server:', {
-            document_ids: documentIds,
-            timestamp: new Date().toISOString()
+    function submitMassToServer(documentIds, pin) {
+        var csrfMeta = document.querySelector('meta[name="csrf-token"]');
+        var csrfToken = csrfMeta ? csrfMeta.getAttribute('content') : '';
+        return fetch('/dosen/perlu-tindakan/massal', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-Requested-With': 'XMLHttpRequest',
+                'X-CSRF-TOKEN': csrfToken,
+                'Accept': 'application/json'
+            },
+            credentials: 'same-origin',
+            body: JSON.stringify({
+                _csrf_token: csrfToken,
+                action: isAccContext ? 'approve' : 'sign',
+                document_ids: documentIds,
+                pin: pin
+            })
+        }).then(function (res) {
+            return res.text().then(function (rawText) {
+                var data = null;
+                try {
+                    data = JSON.parse(rawText);
+                } catch (parseErr) {
+                    if (window.console && console.error) {
+                        console.error('Non-JSON mass action response (' + res.status + '):', rawText.slice(0, 500));
+                    }
+                    var fallbackMsg = (res.status === 401)
+                        ? 'Sesi Anda telah berakhir. Silakan muat ulang halaman dan masuk kembali.'
+                        : 'Server mengembalikan respons tidak valid (HTTP ' + res.status + '). Muat ulang halaman atau cek log server.';
+                    return { status: res.status, ok: false, data: { error: fallbackMsg } };
+                }
+                return { status: res.status, ok: res.ok && data && data.ok, data: data || {} };
+            });
         });
     }
 
@@ -461,7 +535,6 @@
         if (totalRemaining === 0) {
             if (emptyState) emptyState.hidden = false;
             if (groupsContainer) groupsContainer.hidden = true;
-            if (toolbar) toolbar.hidden = true;
             if (selectionBar) selectionBar.hidden = true;
             document.body.classList.remove('has-selection-bar');
         }
@@ -482,22 +555,18 @@
         modalOverlay.setAttribute('data-backdrop-static', 'true');
 
         var total = docsToProcess.length;
-        if (procProgressTitle) procProgressTitle.textContent = 'Menandatangani 1 dari ' + total + ' dokumen...';
+        if (procProgressTitle) procProgressTitle.textContent = actionDoing + ' 1 dari ' + total + ' dokumen...';
         if (procProgressFill) procProgressFill.style.width = '10%';
 
         // Render daftar item proses
         if (procItemsList) {
             procItemsList.innerHTML = '';
-            docsToProcess.forEach(function (doc, idx) {
+            docsToProcess.forEach(function (doc) {
                 var itemEl = document.createElement('div');
                 itemEl.className = 'dpt-proc-item';
                 itemEl.id = 'dptProcItem_' + doc.id;
 
-                var initialStatus = (idx === 0) ? 'Memproses' : 'Menunggu';
-                var initialBadgeClass = (idx === 0) ? 'is-processing' : 'is-pending';
-                var initialIconSvg = (idx === 0)
-                    ? '<svg class="dpt-proc-spinner" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#0C7D9E" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-6.219-8.56"/></svg>'
-                    : '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#94A3B8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/></svg>';
+                var initialIconSvg = '<svg class="dpt-proc-spinner" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#0C7D9E" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-6.219-8.56"/></svg>';
 
                 itemEl.innerHTML =
                     '<div class="dpt-proc-item-left">' +
@@ -505,9 +574,7 @@
                             initialIconSvg +
                         '</span>' +
                         '<span class="dpt-proc-item-name">' + escapeHtml(doc.applicant) + '</span>' +
-                        '<span class="dpt-proc-badge ' + initialBadgeClass + '" id="dptProcBadge_' + escapeHtml(doc.id) + '">' +
-                            initialStatus +
-                        '</span>' +
+                        '<span class="dpt-proc-badge is-processing" id="dptProcBadge_' + escapeHtml(doc.id) + '">Memproses</span>' +
                     '</div>' +
                     '<span class="dpt-proc-item-code">' + escapeHtml(doc.code) + '</span>';
 
@@ -515,100 +582,86 @@
             });
         }
 
-        // Simulasi proses langkah demi langkah
-        // Catatan: Jika PIN adalah '654321', simulasikan dokumen terakhir gagal (Frame 6)
-        var simulateFailure = (pinValue === '654321');
-        var stepIndex = 0;
+        var docIds = docsToProcess.map(function (d) { return d.id; });
+        submitMassToServer(docIds, pinValue)
+            .then(function (result) {
+                if (!result.ok) {
+                    // Kembalikan ke layar konfirmasi jika PIN salah atau validasi gagal
+                    activeModalState = 'confirm';
+                    modalOverlay.removeAttribute('data-backdrop-static');
+                    if (stateProcessing) stateProcessing.hidden = true;
+                    if (stateConfirm) stateConfirm.hidden = false;
 
-        function processNextStep() {
-            if (stepIndex < total) {
-                var currentDoc = docsToProcess[stepIndex];
-                var isLast = (stepIndex === total - 1);
-                var isThisFailed = simulateFailure && isLast;
-
-                var iconEl = document.getElementById('dptProcIcon_' + currentDoc.id);
-                var badgeEl = document.getElementById('dptProcBadge_' + currentDoc.id);
-
-                if (isThisFailed) {
-                    // Dokumen gagal
-                    if (iconEl) {
-                        iconEl.innerHTML = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#DC2626" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="15" y1="9" x2="9" y2="15"></line><line x1="9" y1="9" x2="15" y2="15"></line></svg>';
+                    var errText = result.data.pin_error || result.data.error || result.data.message || 'Terjadi kesalahan saat memproses.';
+                    if (pinError) {
+                        pinError.textContent = errText;
+                        pinError.hidden = false;
                     }
-                    if (badgeEl) {
-                        badgeEl.className = 'dpt-proc-badge is-error';
-                        badgeEl.textContent = 'Gagal';
-                    }
-                } else {
-                    // Dokumen sukses
-                    if (iconEl) {
-                        iconEl.innerHTML = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#047857" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><polyline points="16 8 10 14 7 11"></polyline></svg>';
-                    }
-                    if (badgeEl) {
-                        badgeEl.className = 'dpt-proc-badge is-done';
-                        badgeEl.textContent = 'Selesai';
-                    }
+                    pinBoxes.forEach(function (b) {
+                        b.classList.add('is-invalid');
+                        b.value = '';
+                    });
+                    if (pinBoxes[0]) pinBoxes[0].focus();
+                    updateModalSubmitState();
+                    return;
                 }
 
-                stepIndex++;
+                var successSet = (result.data.success_ids || []).map(String);
+                var failedMap = {};
+                (result.data.failed || []).forEach(function (f) {
+                    failedMap[String(f.id)] = f.error || 'Gagal diproses.';
+                });
 
-                // Update progress bar & title
-                var pct = Math.round((stepIndex / total) * 100);
-                if (procProgressFill) procProgressFill.style.width = pct + '%';
-                if (stepIndex < total) {
-                    if (procProgressTitle) procProgressTitle.textContent = 'Menandatangani ' + (stepIndex + 1) + ' dari ' + total + ' dokumen...';
-                    // Mulai proses dokumen berikutnya
-                    var nextDoc = docsToProcess[stepIndex];
-                    var nextIcon = document.getElementById('dptProcIcon_' + nextDoc.id);
-                    var nextBadge = document.getElementById('dptProcBadge_' + nextDoc.id);
-                    if (nextIcon) {
-                        nextIcon.innerHTML = '<svg class="dpt-proc-spinner" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#0C7D9E" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-6.219-8.56"/></svg>';
+                lastSuccessfulDocs = [];
+                lastFailedDocs = [];
+
+                docsToProcess.forEach(function (doc) {
+                    var iconEl = document.getElementById('dptProcIcon_' + doc.id);
+                    var badgeEl = document.getElementById('dptProcBadge_' + doc.id);
+                    var isSuccess = successSet.indexOf(String(doc.id)) !== -1;
+
+                    if (isSuccess) {
+                        lastSuccessfulDocs.push(doc);
+                        if (iconEl) {
+                            iconEl.innerHTML = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#047857" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><polyline points="16 8 10 14 7 11"></polyline></svg>';
+                        }
+                        if (badgeEl) {
+                            badgeEl.className = 'dpt-proc-badge is-done';
+                            badgeEl.textContent = 'Selesai';
+                        }
+                    } else {
+                        doc.errorMsg = failedMap[String(doc.id)] || 'Gagal diproses.';
+                        lastFailedDocs.push(doc);
+                        if (iconEl) {
+                            iconEl.innerHTML = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#DC2626" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="15" y1="9" x2="9" y2="15"></line><line x1="9" y1="9" x2="15" y2="15"></line></svg>';
+                        }
+                        if (badgeEl) {
+                            badgeEl.className = 'dpt-proc-badge is-error';
+                            badgeEl.textContent = 'Gagal';
+                        }
                     }
-                    if (nextBadge) {
-                        nextBadge.className = 'dpt-proc-badge is-processing';
-                        nextBadge.textContent = 'Memproses';
+                });
+
+                if (procProgressFill) procProgressFill.style.width = '100%';
+                processingTimer = setTimeout(function () {
+                    modalOverlay.removeAttribute('data-backdrop-static');
+                    if (lastFailedDocs.length === 0) {
+                        showSuccessState(lastSuccessfulDocs);
+                    } else {
+                        showFailureState(lastSuccessfulDocs, lastFailedDocs);
                     }
-                    processingTimer = setTimeout(processNextStep, 750);
-                } else {
-                    // Semua langkah selesai
-                    finishProcessing(docsToProcess, simulateFailure, pinValue);
+                }, 400);
+            })
+            .catch(function () {
+                activeModalState = 'confirm';
+                modalOverlay.removeAttribute('data-backdrop-static');
+                if (stateProcessing) stateProcessing.hidden = true;
+                if (stateConfirm) stateConfirm.hidden = false;
+                if (pinError) {
+                    pinError.textContent = 'Gagal terhubung ke server. Silakan coba lagi.';
+                    pinError.hidden = false;
                 }
-            }
-        }
-
-        processingTimer = setTimeout(processNextStep, 800);
-    }
-
-    /**
-     * Selesai proses loading: Beralih ke State 3 (Success) atau State 4 (Partial Failure).
-     */
-    function finishProcessing(docsProcessed, hasFailure, pinValue) {
-        lastSuccessfulDocs = [];
-        lastFailedDocs = [];
-
-        docsProcessed.forEach(function (doc, idx) {
-            var isLast = (idx === docsProcessed.length - 1);
-            if (hasFailure && isLast) {
-                lastFailedDocs.push(doc);
-            } else {
-                lastSuccessfulDocs.push(doc);
-            }
-        });
-
-        // Kirim ke server (placeholder)
-        var successfulIds = lastSuccessfulDocs.map(function (d) { return d.id; });
-        sendSignatureToServer(successfulIds, pinValue);
-
-        processingTimer = setTimeout(function () {
-            modalOverlay.removeAttribute('data-backdrop-static');
-
-            if (lastFailedDocs.length === 0) {
-                // Semua berhasil -> Frame 5: Variasi Berhasil
-                showSuccessState(lastSuccessfulDocs);
-            } else {
-                // Ada yang gagal -> Frame 6: Variasi Sebagian Gagal
-                showFailureState(lastSuccessfulDocs, lastFailedDocs);
-            }
-        }, 500);
+            });
     }
 
     /**
@@ -625,10 +678,10 @@
         if (modalCard) modalCard.classList.add('is-compact');
 
         var count = successfulDocs.length;
-        var titleText = (count === 1) ? '1 Dokumen berhasil ditandatangani' : count + ' Dokumen berhasil ditandatangani';
+        var titleText = (count === 1) ? '1 Dokumen berhasil ' + actionDone : count + ' Dokumen berhasil ' + actionDone;
         if (successTitle) successTitle.textContent = titleText;
-        if (successSubtitle) successSubtitle.textContent = 'Dokumen diteruskan ke kajur';
-        if (successTimestamp) successTimestamp.textContent = 'Ditandatangani ' + getFormattedCurrentDate();
+        if (successSubtitle) successSubtitle.textContent = 'Dokumen diteruskan ke tahap berikutnya';
+        if (successTimestamp) successTimestamp.textContent = actionDoneLabel + ' ' + getFormattedCurrentDate();
 
         if (successDoneBtn) successDoneBtn.focus();
     }
@@ -650,8 +703,8 @@
         var totalCount = successfulDocs.length + failedDocs.length;
         var failedCount = failedDocs.length;
 
-        if (failureTitle) failureTitle.textContent = successCount + ' dari ' + totalCount + ' dokumen berhasil ditandatangani';
-        if (failureSubtitle) failureSubtitle.textContent = failedCount + ' dokumen gagal diproses dan tetap menunggu tanda tangan Anda.';
+        if (failureTitle) failureTitle.textContent = successCount + ' dari ' + totalCount + ' dokumen berhasil ' + actionDone;
+        if (failureSubtitle) failureSubtitle.textContent = failedCount + ' dokumen gagal diproses dan tetap menunggu ' + actionNoun + ' Anda.';
 
         // Render daftar item yang gagal
         if (failedItemsList) {
@@ -670,7 +723,7 @@
                         '</div>' +
                         '<div class="dpt-failed-item-text">' +
                             '<div class="dpt-failed-item-name">' + escapeHtml(doc.applicant) + ' · <span class="dpt-failed-item-code">' + escapeHtml(doc.code) + '</span></div>' +
-                            '<div class="dpt-failed-item-msg">Berkas tidak dapat dibaca.</div>' +
+                            '<div class="dpt-failed-item-msg">' + escapeHtml(doc.errorMsg || 'Dokumen gagal diproses.') + '</div>' +
                         '</div>' +
                     '</div>' +
                     '<button type="button" class="dpt-failed-item-retry" data-id="' + escapeHtml(doc.id) + '">Coba lagi</button>';
@@ -838,26 +891,7 @@
                 return;
             }
 
-            // Simulasi verifikasi PIN:
-            // TODO: Hubungkan ke endpoint API verifikasi PIN saat backend siap.
-            // PIN '123456': Berhasil penuh (Frame 5)
-            // PIN '654321': Simulasi Sebagian Gagal (Frame 6)
-            // PIN selain itu: Dianggap salah (Frame 3 dengan pesan error)
-            if (pin !== '123456' && pin !== '654321') {
-                if (pinError) {
-                    pinError.textContent = 'PIN yang Anda masukkan salah. Silakan coba lagi.';
-                    pinError.hidden = false;
-                }
-                pinBoxes.forEach(function (b) {
-                    b.classList.add('is-invalid');
-                    b.value = '';
-                });
-                if (pinBoxes[0]) pinBoxes[0].focus();
-                updateModalSubmitState();
-                return;
-            }
-
-            // PIN valid -> mulai State 2: Processing (Frame 4)
+            // Verifikasi PIN & eksekusi ke backend dijalankan saat masuk state processing
             startProcessingState(activeDocs, pin);
         });
     }
@@ -886,17 +920,6 @@
         });
     }
 
-    // Tombol aksi per baris "Tanda Tangani"
-    document.querySelectorAll('.dpt-btn-sign').forEach(function (btn) {
-        btn.addEventListener('click', function (e) {
-            e.stopPropagation();
-            var row = btn.closest('.dpt-row');
-            if (row) {
-                triggerMassAction([row]);
-            }
-        });
-    });
-
     // =========================================================================
     // EVENT LISTENERS TABEL & TOOLBAR
     // =========================================================================
@@ -924,6 +947,14 @@
                 updateTotals();
             });
         });
+
+        var showMoreBtn = group.querySelector('.dpt-show-more-btn');
+        if (showMoreBtn) {
+            showMoreBtn.addEventListener('click', function () {
+                group.dataset.expanded = group.dataset.expanded === 'true' ? 'false' : 'true';
+                applyFilters();
+            });
+        }
 
         if (massBtn) massBtn.addEventListener('click', function () {
             var visible = visibleRowsOf(group);
@@ -970,12 +1001,6 @@
     search.addEventListener('input', applyFilters);
     roleSelect.addEventListener('change', applyFilters);
     sortSelect.addEventListener('change', applyFilters);
-    if (chipClear) {
-        chipClear.addEventListener('click', function () {
-            roleSelect.value = '';
-            applyFilters();
-        });
-    }
 
     applyFilters();
     }

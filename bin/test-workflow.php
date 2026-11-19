@@ -79,6 +79,7 @@ $testSuites = [
     'Unit: UX Validasi Deklarasi Pengajuan Dokumen Staff (StaffSubmissionDeclarationValidation)' => new \Tests\Unit\StaffSubmissionDeclarationValidationTest(),
     'Unit: Riwayat Versi & Modal Upload Template Surat Sesuai Figma (StaffTemplateVersionsFigmaAlignment)' => new \Tests\Unit\StaffTemplateVersionsFigmaAlignmentTest(),
     'Unit: Otorisasi Pratinjau Dokumen Surat Dosen Staff TU (StaffDocumentPreviewAuthorization)' => new \Tests\Unit\StaffDocumentPreviewAuthorizationTest(),
+    'Unit: Resolusi Kredensial Penandatanganan Dosen (DosenActionSigningCredential)' => new \Tests\Unit\DosenActionSigningCredentialTest(),
 ];
 
 foreach ($testSuites as $suiteTitle => $suiteInstance) {

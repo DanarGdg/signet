@@ -11,9 +11,9 @@ $indoMonths = [
     5 => 'Mei', 6 => 'Jun', 7 => 'Jul', 8 => 'Agu',
     9 => 'Sep', 10 => 'Okt', 11 => 'Nov', 12 => 'Des'
 ];
-$formatIndoDate = static function (?string $rawDate) use ($indoMonths): string {
+$formatIndoDate = static function (?string $rawDate, string $fallback = '-') use ($indoMonths): string {
     if (empty($rawDate)) {
-        return '27 Okt 2026';
+        return $fallback;
     }
     $ts = strtotime($rawDate);
     if ($ts === false) {
@@ -23,8 +23,13 @@ $formatIndoDate = static function (?string $rawDate) use ($indoMonths): string {
 };
 
 $sigImgSrc = asset('assets/icons/figma_sig_aulia.svg?v=2');
-if (!empty($user['signature_image']) && $user['signature_image'] !== 'storage/uploads/signatures/sample-preview.png') {
-    $sigImgSrc = asset($user['signature_image']);
+if (!empty($user['signature_image'])) {
+    $sigVal = (string) $user['signature_image'];
+    if (str_starts_with($sigVal, 'http://') || str_starts_with($sigVal, 'https://') || str_starts_with($sigVal, 'data:')) {
+        $sigImgSrc = $sigVal;
+    } elseif ($sigVal !== 'storage/uploads/signatures/sample-preview.png') {
+        $sigImgSrc = asset($sigVal);
+    }
 }
 ?>
 
@@ -33,7 +38,8 @@ if (!empty($user['signature_image']) && $user['signature_image'] !== 'storage/up
     <div class="selfsign-header" style="display: flex; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; gap: 20px;">
         <div class="selfsign-title-group" style="min-width: 0; flex: 1 1 420px;">
             <h1 class="selfsign-title" style="font-size: 32px; font-weight: 700; color: #0B1F3A; margin: 0 0 8px 0; letter-spacing: -0.01em; line-height: 1.2;">Tanda Tangan Sendiri</h1>
-            <p class="selfsign-subtitle" style="font-size: 17px; color: #5B6B82; margin: 0 0 14px 0; line-height: 1.5; max-width: 640px;">Tandatangani dokumen mandiri Anda secara elektronik tanpa melalui verifikasi staf tata usaha.</p>
+            <p class="selfsign-subtitle" style="font-size: 17px; color: #5B6B82; margin: 0 0 14px 0; line-height: 1.5; max-width: 640px;">Tandatangani dokumen Anda sendiri tanpa melalui pemeriksaan admin.</p>
+            <!-- Accent Line Horizontal -->
             <div style="width: 100px; height: 3px; background: #FFCC00; border-radius: 2px; margin-top: 4px;"></div>
         </div>
         <div>
@@ -58,7 +64,7 @@ if (!empty($user['signature_image']) && $user['signature_image'] !== 'storage/up
         <div class="banner-left">
             <img src="<?= asset('assets/icons/figma_banner_warn.svg?v=2') ?>" alt="" style="width: 18.33px; height: 15.83px; flex-shrink: 0; display: block;">
             <p class="banner-text">
-                Atur spesimen tanda tangan dan PIN keamanan 6 digit Anda terlebih dahulu sebelum menandatangani dokumen mandiri.
+                Atur tanda tangan dan PIN Anda terlebih dahulu sebelum menandatangani dokumen.
             </p>
         </div>
         <a href="<?= base_url('/dosen/pengaturan/tanda-tangan') ?>" class="btn-banner-action">
@@ -111,7 +117,7 @@ if (!empty($user['signature_image']) && $user['signature_image'] !== 'storage/up
                         <div class="step-text-content">
                             <h3 class="step-heading">Konfirmasi Pin</h3>
                             <p class="step-desc">
-                                Masukkan PIN, lalu unduh dokumen bertanda tangan dan QR verifikasi resmi.
+                                Masukkan PIN, lalu unduh dokumen bertanda tangan dan QR verifikasi.
                             </p>
                         </div>
                     </div>
@@ -128,17 +134,17 @@ if (!empty($user['signature_image']) && $user['signature_image'] !== 'storage/up
                     </a>
                 </div>
 
-                <!-- Unconfigured State: Empty State -->
-                <div id="unconfiguredRecentState" class="recent-empty-state" style="<?= $isConfigured ? 'display: none;' : 'display: flex;' ?> padding: 64px 32px; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 24px;">
+                <!-- Empty State Container -->
+                <div id="unconfiguredRecentState" class="recent-empty-state" style="<?= empty($recentSelfSigned) ? 'display: flex;' : 'display: none;' ?> padding: 64px 32px; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 24px;">
                     <img src="<?= asset('assets/icons/figma_empty_doc.svg?v=2') ?>" alt="" style="width: 75px; height: 96px; display: block;">
                     <div style="display: flex; flex-direction: column; gap: 8px; align-items: center;">
                         <h3 class="empty-state-title" style="font-size: 20px; font-weight: 600; color: #0B1F3A; margin: 0;">Belum ada dokumen yang ditandatangani.</h3>
-                        <p class="empty-state-desc" style="font-size: 14px; color: #6F787E; margin: 0;">Dokumen mandiri yang Anda tandatangani sendiri akan muncul di sini.</p>
+                        <p class="empty-state-desc" style="font-size: 14px; color: #6F787E; margin: 0;">Dokumen yang Anda tandatangani sendiri akan muncul di sini.</p>
                     </div>
                 </div>
 
                 <!-- Configured State: Table + Pagination -->
-                <div id="configuredRecentState" style="<?= $isConfigured ? 'display: flex; flex-direction: column; gap: 12px;' : 'display: none;' ?>">
+                <div id="configuredRecentState" style="<?= !empty($recentSelfSigned) ? 'display: flex; flex-direction: column; gap: 12px;' : 'display: none;' ?>">
                     <div class="table-responsive" style="border: 1px solid #DDE3EC; border-radius: 4px; overflow-x: auto; width: 100%; background: #FFFFFF;">
                         <table class="selfsign-table">
                             <thead>
@@ -173,7 +179,7 @@ if (!empty($user['signature_image']) && $user['signature_image'] !== 'storage/up
                                     </td>
                                     <td>
                                         <div style="display: inline-flex; gap: 12px; align-items: center; justify-content: center;">
-                                            <a href="<?= $downloadHref ?>" class="action-icon-btn" title="Unduh Dokumen" style="width: 24px; height: 24px; padding: 6px; display: inline-flex; align-items: center; justify-content: center; border-radius: 4px;">
+                                            <a href="<?= $downloadHref ?>" download="<?= e($docTitle) ?>" class="action-icon-btn" title="Unduh Dokumen" style="width: 24px; height: 24px; padding: 6px; display: inline-flex; align-items: center; justify-content: center; border-radius: 4px;">
                                                 <img src="<?= asset('assets/icons/figma_table_download.svg?v=2') ?>" alt="Unduh" style="width: 12px; height: 12px; display: block;">
                                             </a>
                                             <a href="<?= base_url('/verification?code=' . urlencode($docCode)) ?>" class="action-icon-btn" title="Verifikasi Dokumen" style="width: 24px; height: 24px; padding: 6px; display: inline-flex; align-items: center; justify-content: center; border-radius: 4px;">
@@ -240,7 +246,7 @@ if (!empty($user['signature_image']) && $user['signature_image'] !== 'storage/up
                 <div id="unconfiguredSignatureSection" style="<?= $isConfigured ? 'display: none;' : 'display: flex; flex-direction: column; gap: 12px;' ?>">
                     <div class="empty-signature-placeholder" style="background: #EEF8FC; border: 1px dashed #A3BECF; border-radius: 8px; height: 120px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; margin: 0;">
                         <img src="<?= asset('assets/icons/figma_empty_sig.svg?v=2') ?>" alt="" style="width: 48px; height: 48px; display: block;">
-                        <p class="placeholder-text" style="font-size: 14px; font-weight: 500; color: #5E6D8C; margin: 0;">Belum ada spesimen tanda tangan</p>
+                        <p class="placeholder-text" style="font-size: 14px; font-weight: 500; color: #5E6D8C; margin: 0;">Belum ada tanda tangan</p>
                     </div>
 
                     <div class="status-items-group" style="display: flex; flex-direction: column; gap: 8px; margin: 0;">
@@ -295,8 +301,12 @@ if (!empty($user['signature_image']) && $user['signature_image'] !== 'storage/up
                         </div>
                     </div>
 
+                    <?php
+                        $sigUpdatedAt = $user['signature_updated_at'] ?? ($user['updated_at'] ?? null);
+                        $sigUpdatedLabel = !empty($sigUpdatedAt) ? 'Diperbarui ' . $formatIndoDate($sigUpdatedAt) : 'Telah dikonfigurasi';
+                    ?>
                     <p class="status-updated-text" id="signatureUpdatedText" style="font-size: 12px; font-weight: 500; color: #5B6B82; margin: 0;">
-                        Diperbarui <?= date('j M Y') ?>
+                        <?= e($sigUpdatedLabel) ?>
                     </p>
 
                     <div style="display: flex; flex-direction: column; gap: 8px; width: 100%;">
@@ -319,15 +329,15 @@ if (!empty($user['signature_image']) && $user['signature_image'] !== 'storage/up
                 <div class="ketentuan-list" style="display: flex; flex-direction: column; gap: 16px;">
                     <div class="ketentuan-item" style="display: flex; gap: 10px; align-items: flex-start;">
                         <img src="<?= asset('assets/icons/figma_bullet_check.svg?v=2') ?>" alt="" style="width: 15px; height: 17px; flex-shrink: 0; margin-top: 2px; display: block;">
-                        <span style="font-size: 14px; color: #0B1F3A; line-height: 20px;">Tanda tangan hanya dapat dibubuhkan setelah verifikasi PIN 6 digit berhasil.</span>
+                        <span style="font-size: 14px; color: #0B1F3A; line-height: 20px;">Tanda tangan hanya dapat dipakai setelah PIN benar.</span>
                     </div>
                     <div class="ketentuan-item" style="display: flex; gap: 10px; align-items: flex-start;">
                         <img src="<?= asset('assets/icons/figma_bullet_check.svg?v=2') ?>" alt="" style="width: 15px; height: 17px; flex-shrink: 0; margin-top: 2px; display: block;">
-                        <span style="font-size: 14px; color: #0B1F3A; line-height: 20px;">Setiap pengesahan mandiri tercatat dalam audit log dan terhubung dengan kode pelacakan.</span>
+                        <span style="font-size: 14px; color: #0B1F3A; line-height: 20px;">Setiap penandatanganan tercatat dan dapat diverifikasi dengan nomor dokumen.</span>
                     </div>
                     <div class="ketentuan-item" style="display: flex; gap: 10px; align-items: flex-start;">
                         <img src="<?= asset('assets/icons/figma_bullet_check.svg?v=2') ?>" alt="" style="width: 15px; height: 17px; flex-shrink: 0; margin-top: 2px; display: block;">
-                        <span style="font-size: 14px; color: #0B1F3A; line-height: 20px;">Dokumen memuat QR resmi dengan status Ditandatangani Mandiri oleh Dosen.</span>
+                        <span style="font-size: 14px; color: #0B1F3A; line-height: 20px;">Dokumen memuat QR dengan label Ditandatangani sendiri.</span>
                     </div>
                 </div>
             </div>

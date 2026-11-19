@@ -6,7 +6,21 @@
  * - $title: string
  * - $user: array user data
  * - $documentTypes: array list jenis dokumen aktif dari master database
+ * - $reapply: array|null data permintaan lama saat mengajukan ulang
  */
+$reapply = $reapply ?? null;
+$prefillIsCustom = is_array($reapply) && (($reapply['document_type_category'] ?? '') === 'Lainnya');
+$prefillDocTypeId = $prefillIsCustom ? 'lainnya' : (is_array($reapply) ? (string) ($reapply['document_type_id'] ?? '') : '');
+$prefillCustomName = $prefillIsCustom ? (string) ($reapply['title'] ?? '') : '';
+$prefillRecipient = is_array($reapply) ? (string) ($reapply['target_recipient'] ?? '') : '';
+$prefillPurpose = is_array($reapply) ? (string) ($reapply['purpose'] ?? '') : '';
+$prefillActivityDate = is_array($reapply) && !empty($reapply['activity_date']) ? date('Y-m-d', strtotime((string) $reapply['activity_date'])) : '';
+$prefillNeededByRaw = is_array($reapply) && !empty($reapply['needed_by']) ? date('Y-m-d', strtotime((string) $reapply['needed_by'])) : '';
+$prefillNeededBy = ($prefillNeededByRaw !== '' && strtotime($prefillNeededByRaw) >= strtotime(date('Y-m-d'))) ? $prefillNeededByRaw : '';
+$prefillDirectedTo = is_array($reapply) ? (string) ($reapply['directed_to'] ?? 'Admin Prodi Teknik Informatika') : 'Admin Prodi Teknik Informatika';
+$prefillUnitRadio = str_contains(strtolower($prefillDirectedTo), 'jurusan') ? 'Admin Jurusan' : 'Admin Prodi TI';
+$prefillSignerRole = is_array($reapply) ? (string) ($reapply['signer_role'] ?? 'Biar Staff TU yang menentukan') : 'Biar Staff TU yang menentukan';
+$prefillNote = is_array($reapply) ? (string) ($reapply['requester_note'] ?? '') : '';
 ?>
 <div class="buat-permintaan-container" style="display: flex; flex-direction: column; gap: 24px; margin-bottom: 90px;">
 
@@ -39,7 +53,7 @@
         <div style="flex: 1 1 640px; max-width: 690px; background: #FFFFFF; border: 1px solid #DDE3EC; border-radius: 4px; padding: 24px; box-shadow: 0px 1px 2px 0px rgba(0, 0, 0, 0.05); display: flex; flex-direction: column; gap: 24px;">
             <form action="<?= base_url('/dosen/minta-surat/store') ?>" method="POST" enctype="multipart/form-data" id="form-buat-permintaan" style="display: flex; flex-direction: column; gap: 24px; margin: 0;">
                 <?= csrf_field() ?>
-                <input type="hidden" name="directed_to" id="input-directed-to" value="Admin Prodi Teknik Informatika">
+                <input type="hidden" name="directed_to" id="input-directed-to" value="<?= e($prefillDirectedTo) ?>">
 
                 <!-- BAGIAN 1: Surat yang Diminta (Figma #524:1480) -->
                 <div style="display: flex; flex-direction: column; gap: 16px;">
@@ -61,20 +75,20 @@
                         <div style="position: relative;">
                             <select name="document_type_id" id="select-jenis-surat" required 
                                     style="width: 100%; padding: 12px 36px 12px 16px; border: 1px solid #DDE3EC; border-radius: 4px; font-family: 'DM Sans', sans-serif; font-size: 15px; color: #0B1F3A; background: #FFFFFF; outline: none; appearance: none; -webkit-appearance: none; cursor: pointer; transition: border-color 0.2s ease;">
-                                <option value="" disabled selected>Pilih jenis surat...</option>
+                                <option value="" disabled <?= $prefillDocTypeId === '' ? 'selected' : '' ?>>Pilih jenis surat...</option>
                                 <?php if (!empty($documentTypes)): ?>
                                     <?php foreach ($documentTypes as $dt): ?>
-                                        <option value="<?= e($dt['id']) ?>" data-name="<?= e($dt['name']) ?>" data-category="<?= e($dt['category'] ?? 'Internal') ?>">
+                                        <option value="<?= e($dt['id']) ?>" data-name="<?= e($dt['name']) ?>" data-category="<?= e($dt['category'] ?? 'Internal') ?>"<?= ($prefillDocTypeId === (string) $dt['id']) ? ' selected' : '' ?>>
                                             <?= e($dt['name']) ?> (<?= ucfirst(e($dt['category'] ?? 'Internal')) ?>)
                                         </option>
                                     <?php endforeach; ?>
                                 <?php else: ?>
-                                    <option value="1">Surat Pengantar Penelitian (Internal)</option>
-                                    <option value="2">Surat Tugas Kegiatan (Internal)</option>
-                                    <option value="3">Surat Izin Observasi / Kunjungan (Eksternal)</option>
-                                    <option value="4">Surat Rekomendasi Mahasiswa (Internal)</option>
+                                    <option value="1"<?= $prefillDocTypeId === '1' ? ' selected' : '' ?>>Surat Pengantar Penelitian (Internal)</option>
+                                    <option value="2"<?= $prefillDocTypeId === '2' ? ' selected' : '' ?>>Surat Tugas Kegiatan (Internal)</option>
+                                    <option value="3"<?= $prefillDocTypeId === '3' ? ' selected' : '' ?>>Surat Izin Observasi / Kunjungan (Eksternal)</option>
+                                    <option value="4"<?= $prefillDocTypeId === '4' ? ' selected' : '' ?>>Surat Rekomendasi Mahasiswa (Internal)</option>
                                 <?php endif; ?>
-                                <option value="lainnya">Lainnya (Tulis Sendiri)</option>
+                                <option value="lainnya"<?= $prefillDocTypeId === 'lainnya' ? ' selected' : '' ?>>Lainnya (Tulis Sendiri)</option>
                             </select>
                             <svg width="12" height="8" viewBox="0 0 12 8" fill="none" xmlns="http://www.w3.org/2000/svg" style="position: absolute; right: 16px; top: 50%; transform: translateY(-50%); pointer-events: none;">
                                 <path d="M1 1.5L6 6.5L11 1.5" stroke="#64748B" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
@@ -90,7 +104,7 @@
                         <label for="input-nama-surat-kustom" style="font-family: 'Plus Jakarta Sans', sans-serif; font-size: 14px; font-weight: 600; color: #334155; line-height: 20px;">
                             Nama Surat <span style="color: #F43F5E;">*</span>
                         </label>
-                        <input type="text" name="nama_surat_kustom" id="input-nama-surat-kustom" placeholder="Contoh: Surat Pengantar Magang" 
+                        <input type="text" name="nama_surat_kustom" id="input-nama-surat-kustom" value="<?= e($prefillCustomName) ?>" placeholder="Contoh: Surat Pengantar Magang" 
                                style="width: 100%; box-sizing: border-box; padding: 12px 16px; border: 1px solid #DDE3EC; border-radius: 4px; font-family: 'DM Sans', sans-serif; font-size: 15px; color: #0B1F3A; background: #FFFFFF; outline: none;">
                         
                         <!-- Info Alert Box (Figma #525:2064) -->
@@ -111,7 +125,7 @@
                         <label for="input-target-recipient" style="font-family: 'Plus Jakarta Sans', sans-serif; font-size: 14px; font-weight: 600; color: #334155; line-height: 20px;">
                             Tujuan Surat <span style="color: #F43F5E;">*</span>
                         </label>
-                        <input type="text" name="target_recipient" id="input-target-recipient" required placeholder="Contoh: PT Telekomunikasi Indonesia / Panitia ICETAS 2026" 
+                        <input type="text" name="target_recipient" id="input-target-recipient" value="<?= e($prefillRecipient) ?>" required placeholder="Contoh: PT Telekomunikasi Indonesia / Panitia ICETAS 2026" 
                                style="width: 100%; box-sizing: border-box; padding: 12px 16px; border: 1px solid #DDE3EC; border-radius: 4px; font-family: 'DM Sans', sans-serif; font-size: 15px; color: #0B1F3A; background: #FFFFFF; outline: none; transition: border-color 0.2s ease;">
                     </div>
 
@@ -121,7 +135,7 @@
                             Perihal / Keperluan <span style="color: #F43F5E;">*</span>
                         </label>
                         <textarea name="purpose" id="textarea-purpose" required rows="3" placeholder="Contoh: Pengantar observasi penelitian dosen untuk 20 SMK mitra." 
-                                  style="width: 100%; box-sizing: border-box; padding: 12px 16px; border: 1px solid #DDE3EC; border-radius: 4px; font-family: 'DM Sans', sans-serif; font-size: 15px; color: #0B1F3A; background: #FFFFFF; outline: none; resize: vertical; line-height: 1.4; transition: border-color 0.2s ease;"></textarea>
+                                  style="width: 100%; box-sizing: border-box; padding: 12px 16px; border: 1px solid #DDE3EC; border-radius: 4px; font-family: 'DM Sans', sans-serif; font-size: 15px; color: #0B1F3A; background: #FFFFFF; outline: none; resize: vertical; line-height: 1.4; transition: border-color 0.2s ease;"><?= e($prefillPurpose) ?></textarea>
                     </div>
                 </div>
 
@@ -146,7 +160,7 @@
                             <label for="input-activity-date" style="font-family: 'Plus Jakarta Sans', sans-serif; font-size: 14px; font-weight: 600; color: #334155; line-height: 20px;">
                                 Tanggal Kegiatan <span style="color: #F43F5E;">*</span>
                             </label>
-                            <input type="date" name="activity_date" id="input-activity-date" required 
+                            <input type="date" name="activity_date" id="input-activity-date" value="<?= e($prefillActivityDate) ?>" required 
                                    style="width: 100%; box-sizing: border-box; padding: 12px 16px; border: 1px solid #DDE3EC; border-radius: 4px; font-family: 'DM Sans', sans-serif; font-size: 15px; color: #0B1F3A; background: #FFFFFF; outline: none;">
                         </div>
 
@@ -155,7 +169,7 @@
                             <label for="input-needed-by" style="font-family: 'Plus Jakarta Sans', sans-serif; font-size: 14px; font-weight: 600; color: #334155; line-height: 20px;">
                                 Dibutuhkan Paling Lambat <span style="color: #F43F5E;">*</span>
                             </label>
-                            <input type="date" name="needed_by" id="input-needed-by" required 
+                            <input type="date" name="needed_by" id="input-needed-by" value="<?= e($prefillNeededBy) ?>" required 
                                    style="width: 100%; box-sizing: border-box; padding: 12px 16px; border: 1px solid #DDE3EC; border-radius: 4px; font-family: 'DM Sans', sans-serif; font-size: 15px; color: #0B1F3A; background: #FFFFFF; outline: none;">
                         </div>
                     </div>
@@ -242,10 +256,10 @@
                         <div style="position: relative;">
                             <select name="signer_role" id="select-signer-role" 
                                     style="width: 100%; padding: 12px 36px 12px 16px; border: 1px solid #DDE3EC; border-radius: 4px; font-family: 'DM Sans', sans-serif; font-size: 15px; color: #0B1F3A; background: #FFFFFF; outline: none; appearance: none; -webkit-appearance: none; cursor: pointer;">
-                                <option value="Biar Staff TU yang menentukan" selected>Biar Staff TU yang menentukan</option>
-                                <option value="Kajur">Ketua Jurusan (Kajur)</option>
-                                <option value="Sekjur">Sekretaris Jurusan (Sekjur)</option>
-                                <option value="Kaprodi">Ketua Program Studi (Kaprodi)</option>
+                                <option value="Biar Staff TU yang menentukan"<?= $prefillSignerRole === 'Biar Staff TU yang menentukan' ? ' selected' : '' ?>>Biar Staff TU yang menentukan</option>
+                                <option value="Kajur"<?= $prefillSignerRole === 'Kajur' ? ' selected' : '' ?>>Ketua Jurusan (Kajur)</option>
+                                <option value="Sekjur"<?= $prefillSignerRole === 'Sekjur' ? ' selected' : '' ?>>Sekretaris Jurusan (Sekjur)</option>
+                                <option value="Kaprodi"<?= $prefillSignerRole === 'Kaprodi' ? ' selected' : '' ?>>Ketua Program Studi (Kaprodi)</option>
                             </select>
                             <svg width="12" height="8" viewBox="0 0 12 8" fill="none" xmlns="http://www.w3.org/2000/svg" style="position: absolute; right: 16px; top: 50%; transform: translateY(-50%); pointer-events: none;">
                                 <path d="M1 1.5L6 6.5L11 1.5" stroke="#64748B" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
@@ -328,7 +342,7 @@
                     </div>
 
                     <textarea name="requester_note" id="textarea-requester-note" rows="3" placeholder="Contoh: surat atas nama jurusan, daftar peserta menyusul." 
-                              style="width: 100%; box-sizing: border-box; padding: 12px 16px; border: 1px solid #DDE3EC; border-radius: 4px; font-family: 'DM Sans', sans-serif; font-size: 15px; color: #0B1F3A; background: #FFFFFF; outline: none; resize: vertical; line-height: 1.4;"></textarea>
+                              style="width: 100%; box-sizing: border-box; padding: 12px 16px; border: 1px solid #DDE3EC; border-radius: 4px; font-family: 'DM Sans', sans-serif; font-size: 15px; color: #0B1F3A; background: #FFFFFF; outline: none; resize: vertical; line-height: 1.4;"><?= e($prefillNote) ?></textarea>
                 </div>
 
             </form>
@@ -561,16 +575,24 @@ document.addEventListener('DOMContentLoaded', function() {
     const fileInput = document.getElementById('file-input-attachments');
 
     // Handler Opsi "Lainnya (Tulis Sendiri)"
-    selectJenisSurat.addEventListener('change', function() {
-        if (this.value === 'lainnya') {
+    function syncCustomTypeVisibility(shouldFocus) {
+        if (selectJenisSurat.value === 'lainnya') {
             containerNamaKustom.style.display = 'flex';
             inputNamaKustom.setAttribute('required', 'required');
-            inputNamaKustom.focus();
+            if (shouldFocus) inputNamaKustom.focus();
         } else {
             containerNamaKustom.style.display = 'none';
             inputNamaKustom.removeAttribute('required');
         }
+    }
+    selectJenisSurat.addEventListener('change', function() {
+        syncCustomTypeVisibility(true);
     });
+    syncCustomTypeVisibility(false);
+    <?php if (is_array($reapply)): ?>
+    selectUnitHandler(<?= json_encode($prefillUnitRadio) ?>);
+    document.getElementById('input-directed-to').value = <?= json_encode($prefillDirectedTo) ?>;
+    <?php endif; ?>
 
     // Drag and drop event listeners
     if (dropzone && fileInput) {

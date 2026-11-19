@@ -10,6 +10,9 @@
     <link rel="stylesheet" href="<?= asset('css/components.css') ?>">
     <link rel="stylesheet" href="<?= asset('css/self-sign.css?v=4') ?>">
     <link rel="stylesheet" href="<?= asset('css/responsive.css') ?>">
+    <?php foreach (($stylesheets ?? []) as $stylesheet): ?>
+        <link rel="stylesheet" href="<?= asset($stylesheet) ?>">
+    <?php endforeach; ?>
 </head>
 <body class="app-layout">
     <?php
@@ -47,6 +50,9 @@
     <script src="<?= asset('js/modal.js') ?>"></script>
     <script src="<?= asset('js/signature-pad.js') ?>"></script>
     <script src="<?= asset('js/pin-input.js') ?>"></script>
+    <?php foreach (($scripts ?? []) as $script): ?>
+        <script src="<?= asset($script) ?>"></script>
+    <?php endforeach; ?>
 
     <?php if ($successDocId): ?>
     <div id="successModal" class="modal-overlay active">
