@@ -27,25 +27,74 @@ class LecturerAffiliation extends Model {
      * Set / update afiliasi dosen (mendukung multi afiliasi)
      */
     public function syncAffiliations(int $lecturerId, array $unitIds, ?int $primaryUnitId = null): void {
-        // Hapus afiliasi lama
-        $del = $this->db->prepare("DELETE FROM {$this->table} WHERE lecturer_id = :lid");
-        $del->execute(['lid' => $lecturerId]);
+        if ($lecturerId <= 0) {
+            throw new \InvalidArgumentException('Dosen tidak valid.');
+        }
 
-        if (empty($unitIds)) return;
+        $normalizedUnitIds = [];
+        foreach ($unitIds as $unitId) {
+            $validatedId = filter_var($unitId, FILTER_VALIDATE_INT);
+            if ($validatedId === false || $validatedId <= 0) {
+                throw new \InvalidArgumentException('Pilihan unit afiliasi tidak valid.');
+            }
+            $normalizedUnitIds[] = (int) $validatedId;
+        }
+        $normalizedUnitIds = array_values(array_unique($normalizedUnitIds));
+        if ($normalizedUnitIds === []) {
+            $del = $this->db->prepare("DELETE FROM {$this->table} WHERE lecturer_id = :lecturer_id");
+            $del->execute(['lecturer_id' => $lecturerId]);
+            return;
+        }
+        if ($primaryUnitId !== null && !in_array($primaryUnitId, $normalizedUnitIds, true)) {
+            throw new \InvalidArgumentException('Unit homebase harus disertakan dalam afiliasi.');
+        }
 
-        $ins = $this->db->prepare("
-            INSERT INTO {$this->table} (lecturer_id, academic_unit_id, is_primary)
-            VALUES (:lid, :uid, :is_primary)
+        $placeholders = implode(', ', array_fill(0, count($normalizedUnitIds), '?'));
+        $unitStmt = $this->db->prepare("
+            SELECT id, type
+            FROM academic_units
+            WHERE is_active = 1 AND id IN ({$placeholders})
         ");
+        $unitStmt->execute($normalizedUnitIds);
+        $activeUnits = $unitStmt->fetchAll(\PDO::FETCH_KEY_PAIR);
+        if (count($activeUnits) !== count($normalizedUnitIds)) {
+            throw new \InvalidArgumentException('Pilih hanya unit afiliasi yang masih aktif.');
+        }
+        foreach ($normalizedUnitIds as $unitId) {
+            if ($primaryUnitId !== $unitId && ($activeUnits[$unitId] ?? null) !== 'jurusan') {
+                throw new \InvalidArgumentException('Afiliasi mengajar tambahan hanya dapat berupa Jurusan aktif.');
+            }
+        }
 
-        foreach ($unitIds as $uid) {
-            $uid = (int) $uid;
-            $isPrimary = ($primaryUnitId !== null && $primaryUnitId === $uid) ? 1 : 0;
-            $ins->execute([
-                'lid'        => $lecturerId,
-                'uid'        => $uid,
-                'is_primary' => $isPrimary
-            ]);
+        $ownsTransaction = !$this->db->inTransaction();
+        if ($ownsTransaction) {
+            $this->db->beginTransaction();
+        }
+
+        try {
+            $del = $this->db->prepare("DELETE FROM {$this->table} WHERE lecturer_id = :lecturer_id");
+            $del->execute(['lecturer_id' => $lecturerId]);
+
+            $ins = $this->db->prepare("
+                INSERT INTO {$this->table} (lecturer_id, academic_unit_id, is_primary)
+                VALUES (:lecturer_id, :unit_id, :is_primary)
+            ");
+            foreach ($normalizedUnitIds as $unitId) {
+                $ins->execute([
+                    'lecturer_id' => $lecturerId,
+                    'unit_id' => $unitId,
+                    'is_primary' => ($primaryUnitId !== null && $primaryUnitId === $unitId) ? 1 : 0,
+                ]);
+            }
+
+            if ($ownsTransaction) {
+                $this->db->commit();
+            }
+        } catch (\Throwable $e) {
+            if ($ownsTransaction && $this->db->inTransaction()) {
+                $this->db->rollBack();
+            }
+            throw $e;
         }
     }
 }

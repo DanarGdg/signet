@@ -86,7 +86,7 @@ CREATE TABLE students (
     name VARCHAR(150) NOT NULL COMMENT 'Nama lengkap mahasiswa',
     academic_unit_id INT NOT NULL COMMENT 'Program studi mahasiswa',
     semester INT NOT NULL DEFAULT 1 COMMENT 'Semester aktif (1-8)',
-    class_name VARCHAR(20) NOT NULL DEFAULT '1A' COMMENT 'Kelas rombongan belajar',
+    class_name VARCHAR(50) NOT NULL DEFAULT '1A' COMMENT 'Kelas: kode Prodi, jalur kerja sama, semester, dan kelompok',
     entry_year INT NULL COMMENT 'Tahun angkatan masuk',
     phone VARCHAR(20) NULL COMMENT 'Nomor kontak/WhatsApp',
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
@@ -118,6 +118,7 @@ CREATE TABLE lecturers (
         REFERENCES users(id) ON DELETE CASCADE ON UPDATE CASCADE,
     CONSTRAINT fk_lecturers_unit FOREIGN KEY (academic_unit_id) 
         REFERENCES academic_units(id) ON DELETE RESTRICT ON UPDATE CASCADE,
+    UNIQUE KEY uq_lecturers_nidn (nidn),
     INDEX idx_lecturers_unit (academic_unit_id),
     INDEX idx_lecturers_name (name)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='Data profil pendidik dan pejabat struktural';

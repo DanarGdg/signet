@@ -1,7 +1,6 @@
 <div class="staff-queue-container">
     <form method="POST" action="<?= base_url('/staff/document-types/store') ?>" enctype="multipart/form-data" id="form-create-doctype">
         <?= csrf_field() ?>
-        <input type="hidden" name="flow_destination" id="input-flow-destination" value="tu">
 
         <!-- Page Header (Figma #255:1427) -->
         <div style="display: flex; flex-direction: column; gap: 8px; margin-bottom: 24px;">
@@ -61,36 +60,32 @@
                 <div class="form-section-card">
                     <h2 class="form-section-title">Tujuan dan Pemeriksa</h2>
 
-                    <div class="radio-cards-row">
-                        <div class="radio-card-option checked" id="radio-card-tu" onclick="selectFlowDestination('tu')">
-                            <div class="radio-card-circle">
-                                <div class="radio-card-circle-dot" id="dot-tu"></div>
-                            </div>
-                            <div>
-                                <div class="radio-card-title">Antrean TU</div>
-                                <div class="radio-card-desc">Diperiksa TU, lalu mengikuti alur.</div>
-                            </div>
-                        </div>
+                    <div class="form-field-group">
+                        <label class="form-field-label">TUJUAN PEMERIKSAAN AWAL</label>
+                        <select name="review_scope" id="input-review-scope" class="form-control-signet" onchange="syncReviewScope()">
+                            <option value="prodi" selected>Diperiksa Staff TU Program Studi</option>
+                            <option value="jurusan">Diperiksa Staff TU Jurusan</option>
+                            <option value="dosen">Langsung ke Dosen (tanpa Staff TU)</option>
+                        </select>
+                        <div class="form-field-subtext">Pemeriksaan Prodi otomatis diarahkan ke Admin Prodi mahasiswa. Pemeriksaan Jurusan diarahkan ke Admin Jurusan pemilik.</div>
+                    </div>
 
-                        <div class="radio-card-option" id="radio-card-dosen" onclick="selectFlowDestination('direct_lecturer')">
-                            <div class="radio-card-circle">
-                                <div class="radio-card-circle-dot" id="dot-dosen" style="display: none;"></div>
-                            </div>
-                            <div>
-                                <div class="radio-card-title">Langsung ke dosen</div>
-                                <div class="radio-card-desc">Mahasiswa memilih dosen tujuan, tanpa pemeriksaan TU.</div>
-                            </div>
-                        </div>
+                    <div class="form-field-group">
+                        <label class="form-field-label">UNIT PEMILIK JENIS DOKUMEN</label>
+                        <select name="academic_unit_id" id="input-academic-unit" class="form-control-signet">
+                            <?php foreach (($units ?? []) as $unit): ?>
+                                <option value="<?= (int) $unit['id'] ?>" data-type="<?= e($unit['type']) ?>" <?= (int) $unit['id'] === (int) ($defaultUnitId ?? 0) ? 'selected' : '' ?>>
+                                    <?= e($unit['name']) ?> (<?= e($unit['code']) ?>)
+                                </option>
+                            <?php endforeach; ?>
+                        </select>
+                        <div class="form-field-subtext">Pemilik Jurusan membuat jenis dokumen yang terlihat oleh mahasiswa di seluruh Prodi Jurusan itu. Pemilik Prodi membatasi jenis dokumen hanya untuk mahasiswa Prodi tersebut.</div>
                     </div>
 
                     <div class="form-field-group" id="examiner-field-wrapper" style="margin-bottom: 0;">
                         <label class="form-field-label">PEMERIKSA</label>
-                        <select name="examiner" class="form-control-signet">
-                            <option value="Admin Prodi" selected>Admin Prodi (otomatis sesuai prodi pemohon)</option>
-                            <option value="Admin Jurusan">Admin Jurusan</option>
-                            <option value="Admin Keuangan">Admin Keuangan</option>
-                        </select>
-                        <div class="form-field-subtext">Pilihan lain: Admin Jurusan, Admin Keuangan.</div>
+                        <input type="text" id="examiner-display" class="form-control-signet" value="Admin Prodi" readonly>
+                        <div class="form-field-subtext">Ditentukan otomatis dari tujuan pemeriksaan dan unit pemilik.</div>
                     </div>
                 </div>
 
@@ -306,29 +301,38 @@
 <script>
 let hasSignerAdded = false;
 
-function selectFlowDestination(mode) {
-    const input = document.getElementById('input-flow-destination');
-    const cardTu = document.getElementById('radio-card-tu');
-    const cardDosen = document.getElementById('radio-card-dosen');
-    const dotTu = document.getElementById('dot-tu');
-    const dotDosen = document.getElementById('dot-dosen');
+function syncReviewScope() {
+    const scopeInput = document.getElementById('input-review-scope');
+    const unitSelect = document.getElementById('input-academic-unit');
     const examinerWrapper = document.getElementById('examiner-field-wrapper');
+    const examinerDisplay = document.getElementById('examiner-display');
+    if (!scopeInput || !unitSelect) return;
 
-    if (input) input.value = mode;
-    if (mode === 'tu') {
-        cardTu.classList.add('checked');
-        cardDosen.classList.remove('checked');
-        dotTu.style.display = 'block';
-        dotDosen.style.display = 'none';
-        if (examinerWrapper) examinerWrapper.style.display = 'flex';
-    } else {
-        cardDosen.classList.add('checked');
-        cardTu.classList.remove('checked');
-        dotDosen.style.display = 'block';
-        dotTu.style.display = 'none';
-        if (examinerWrapper) examinerWrapper.style.display = 'none';
+    const scope = scopeInput.value;
+    const requiredUnitType = scope === 'jurusan' ? 'jurusan' : null;
+
+    let selectedOption = unitSelect.options[unitSelect.selectedIndex];
+    for (const option of unitSelect.options) {
+        option.disabled = requiredUnitType !== null && option.dataset.type !== requiredUnitType;
+    }
+
+    if (requiredUnitType !== null && (!selectedOption || selectedOption.disabled)) {
+        const firstAllowed = Array.from(unitSelect.options).find(option => !option.disabled);
+        if (firstAllowed) {
+            unitSelect.value = firstAllowed.value;
+            selectedOption = firstAllowed;
+        }
+    }
+
+    if (examinerWrapper) {
+        examinerWrapper.style.display = scope === 'dosen' ? 'none' : 'flex';
+    }
+    if (examinerDisplay) {
+        examinerDisplay.value = scope === 'jurusan' ? 'Admin Jurusan' : 'Admin Prodi sesuai Prodi mahasiswa';
     }
 }
+
+document.addEventListener('DOMContentLoaded', syncReviewScope);
 
 function handleDocxDropzone(input) {
     if (input.files && input.files[0]) {

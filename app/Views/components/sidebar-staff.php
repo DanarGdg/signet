@@ -2,10 +2,21 @@
 $currentPath = (new \Core\Request())->getPath();
 $currentUser = auth_user();
 
-// Tentukan apakah user adalah Staff TU Prodi atau Staff TU Jurusan
+// Tentukan apakah user adalah Admin Jurusan, Admin Prodi, atau Admin Keuangan
+$serviceCat = (string) ($currentUser['service_category'] ?? $currentUser['staff_service_category'] ?? '');
 $unitType = $currentUser['academic_unit_type'] ?? 'prodi';
 $unitName = $currentUser['unit_name'] ?? (($unitType === 'jurusan') ? 'Teknik Informatika & Komputer' : 'Teknik Informatika');
-$roleTitle = ($unitType === 'jurusan') ? 'Admin Jurusan' : 'Admin Prodi';
+
+if (stripos($serviceCat, 'Keuangan') !== false) {
+    $roleTitle = 'Admin Keuangan';
+    $isJurusanAdmin = false;
+} elseif (stripos($serviceCat, 'Jurusan') !== false || ($unitType === 'jurusan' && stripos($serviceCat, 'Prodi') === false)) {
+    $roleTitle = 'Admin Jurusan';
+    $isJurusanAdmin = true;
+} else {
+    $roleTitle = 'Admin Prodi';
+    $isJurusanAdmin = false;
+}
 ?>
 <aside class="sidebar">
     <div class="sidebar-logo">
@@ -122,8 +133,8 @@ $roleTitle = ($unitType === 'jurusan') ? 'Admin Jurusan' : 'Admin Prodi';
             </a>
         </li>
 
-        <!-- 9. Jenis Dokumen (Figma #301:19273 — Khusus Staff TU Jurusan / Koordinator) -->
-        <?php if ($unitType === 'jurusan'): ?>
+        <!-- 9. Jenis Dokumen (Khusus Admin Jurusan) -->
+        <?php if ($isJurusanAdmin): ?>
         <li class="sidebar-item <?= str_starts_with($currentPath, '/staff/document-types') ? 'active' : '' ?>">
             <a href="<?= base_url('/staff/document-types') ?>">
                 <svg class="sidebar-svg-icon" width="17" height="15" viewBox="0 0 17 15" fill="none" xmlns="http://www.w3.org/2000/svg">

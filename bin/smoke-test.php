@@ -176,6 +176,30 @@ function smokeGet(string $baseUrl, string $path, ?string $sessId): array {
     ];
 }
 
+/**
+ * Resolve valid hierarchy IDs from rendered links so nested user pages are
+ * smoke-tested against the active seed data rather than assumed IDs.
+ */
+$masterAdminSession = $sessions['master_admin'] ?? null;
+$mahasiswaOverview = smokeGet($baseUrl, '/admin/pengguna/mahasiswa', $masterAdminSession);
+$firstJurusanPath = null;
+if ($mahasiswaOverview['code'] === 200
+    && preg_match('~href="[^"]*(/admin/pengguna/mahasiswa/[0-9]+)"~', $mahasiswaOverview['body'], $match)) {
+    $firstJurusanPath = $match[1];
+}
+$firstProdiPath = null;
+if ($firstJurusanPath !== null) {
+    $jurusanPage = smokeGet($baseUrl, $firstJurusanPath, $masterAdminSession);
+    if ($jurusanPage['code'] === 200
+        && preg_match('~href="[^"]*(/admin/pengguna/mahasiswa/[0-9]+/[0-9]+)"~', $jurusanPage['body'], $match)) {
+        $firstProdiPath = $match[1];
+    }
+}
+$userRoutePaths = [
+    '/admin/pengguna/mahasiswa/{jurusanId}' => $firstJurusanPath ?? '/admin/pengguna/mahasiswa/1',
+    '/admin/pengguna/mahasiswa/{jurusanId}/{prodiId}' => $firstProdiPath ?? '/admin/pengguna/mahasiswa/1/1',
+];
+
 // Eksekusi pengujian seluruh rute GET
 $results = [];
 $totalPassed = 0;
@@ -226,8 +250,10 @@ foreach ($allRoutes as $routePattern => $routeInfo) {
     }
 
     // Resolusi placeholder parameter
-    $testPath = $routePattern;
-    if (str_contains($testPath, '/admin/jabatan/')) {
+    $testPath = $userRoutePaths[$routePattern] ?? $routePattern;
+    if (isset($userRoutePaths[$routePattern])) {
+        // The hierarchical IDs were resolved from the actual overview cards above.
+    } elseif (str_contains($testPath, '/admin/jabatan/')) {
         static $firstPosId = null;
         if ($firstPosId === null) {
             try {
@@ -255,7 +281,9 @@ foreach ($allRoutes as $routePattern => $routeInfo) {
 
     if ($code === 200) {
         // Periksa apakah ada error PHP di body
-        if (stripos($res['body'], 'Fatal error:') !== false) {
+        if (stripos($res['body'], 'File view') !== false && stripos($res['body'], 'tidak ditemukan') !== false) {
+            $reason = 'Missing view';
+        } elseif (stripos($res['body'], 'Fatal error:') !== false) {
             preg_match('/Fatal error:(.*?)(?:<br|in\s)/si', $res['body'], $em);
             $reason = 'Fatal error: ' . trim(strip_tags($em[1] ?? 'Fatal'));
         } elseif (stripos($res['body'], 'Uncaught PDOException') !== false || stripos($res['body'], 'SQLSTATE[') !== false) {
@@ -270,7 +298,16 @@ foreach ($allRoutes as $routePattern => $routeInfo) {
         }
     } elseif ($code === 302) {
         // Cek redirect target
-        if ($role !== 'guest' && preg_match('/Location:.*\/login/i', $res['header'])) {
+        if ($routePattern === '/admin/pengguna') {
+            preg_match('/Location:\s*([^\r\n]+)/i', $res['header'], $lm);
+            $loc = parse_url(trim($lm[1] ?? ''), PHP_URL_PATH) ?: trim($lm[1] ?? '');
+            if (rtrim($loc, '/') === '/admin/pengguna/mahasiswa') {
+                $passed = true;
+                $reason = 'Compatibility redirect -> Mahasiswa';
+            } else {
+                $reason = 'Redirect compatibility tidak menuju Mahasiswa';
+            }
+        } elseif ($role !== 'guest' && preg_match('/Location:.*\/login/i', $res['header'])) {
             $reason = 'Redirect tidak sah ke /login (auth/role gagal)';
         } else {
             $passed = true;

@@ -8,7 +8,7 @@ use Core\Request;
 use Core\Response;
 use App\Models\AcademicUnit;
 use App\Models\User;
-use App\Models\Position;
+use App\Models\UserProfileValidationException;
 use App\Models\LecturerAffiliation;
 use App\Models\Document;
 use App\Helpers\Session;
@@ -20,13 +20,11 @@ class AdminController extends Controller {
 
     protected AcademicUnit $unitModel;
     protected User $userModel;
-    protected Position $positionModel;
     protected LecturerAffiliation $affiliationModel;
 
     public function __construct() {
         $this->unitModel = new AcademicUnit();
         $this->userModel = new User();
-        $this->positionModel = new Position();
         $this->affiliationModel = new LecturerAffiliation();
     }
 
@@ -60,23 +58,6 @@ class AdminController extends Controller {
             }
         }
 
-        // Peringatan yang perlu ditindaklanjuti
-        $allPositions = $this->positionModel->getAllWithDetails();
-        $kosongCount = 0;
-        $pltExpiringCount = 0;
-        $today = date('Y-m-d');
-        $expiringLimit = date('Y-m-d', strtotime('+14 days'));
-
-        foreach ($allPositions as $pos) {
-            if ($pos['status'] === 'kosong') {
-                $kosongCount++;
-            } elseif ($pos['status'] === 'plt' && !empty($pos['end_date'])) {
-                if ($pos['end_date'] >= $today && $pos['end_date'] <= $expiringLimit) {
-                    $pltExpiringCount++;
-                }
-            }
-        }
-
         // Dokumen bulan ini (data asli dari tabel documents)
         $docModel = new Document();
         $allDocs = $docModel->all();
@@ -99,8 +80,6 @@ class AdminController extends Controller {
             'userActiveCount'   => $userActiveCount,
             'userInactiveCount' => $userInactiveCount,
             'docMonthCount'     => $docMonthCount,
-            'kosongCount'       => $kosongCount,
-            'pltExpiringCount'  => $pltExpiringCount,
             'recentLogs'        => array_slice($recentLogs, 0, 5),
             'stylesheets'       => ['css/admin-beranda.css'],
             'scripts'           => ['js/admin-beranda.js'],
@@ -130,8 +109,6 @@ class AdminController extends Controller {
             });
         }
 
-        // Ambil daftar staf untuk pemilihan admin prodi di modal
-        $staffUsers = $this->userModel->getAllUsersWithProfiles('admin_prodi');
         $pagination = $this->paginate(array_values($jurusans), (int) $request->input('page', 1), 10);
 
         $this->render('admin.jurusan-prodi', [
@@ -141,7 +118,6 @@ class AdminController extends Controller {
             'jurusanCount' => $pagination['total'],
             'prodiCount'   => count($allProdis),
             'allJurusans'  => $this->unitModel->getAllJurusanWithProdiCount(),
-            'staffUsers'   => $staffUsers,
             'search'       => $search,
             'status'       => $status,
             'stylesheets'  => ['css/admin-jurusan.css'],
@@ -163,7 +139,6 @@ class AdminController extends Controller {
         $prodis = $this->unitModel->getProdisByJurusan($jurusanId);
         $allJurusans = $this->unitModel->getAllJurusanWithProdiCount();
         $allProdis = $this->unitModel->getAllProdis();
-        $staffUsers = $this->userModel->getAllUsersWithProfiles('admin_prodi');
         $pagination = $this->paginate($prodis, (int) $request->input('page', 1), 10);
 
         $this->render('admin.program-studi', [
@@ -174,121 +149,229 @@ class AdminController extends Controller {
             'allJurusans'  => $allJurusans,
             'jurusanCount' => count($allJurusans),
             'prodiCount'   => count($allProdis),
-            'staffUsers'   => $staffUsers,
             'stylesheets'  => ['css/admin-prodi.css'],
             'scripts'      => ['js/admin-prodi.js'],
         ], 'admin');
     }
 
     /**
-     * FRAME 3: Master Admin — Pengguna (Figma #395:220)
+     * The generic URL remains a compatibility redirect, not a rendered user page.
      */
     public function pengguna(Request $request, Response $response): void {
-        $category = (string) $request->input('kategori', 'semua');
-        $unitId = (int) $request->input('jurusan_id', 0);
-        $status = (string) $request->input('status', 'semua');
-        $search = (string) $request->input('search', '');
-
-        $users = $this->userModel->getAllUsersWithProfiles($category, $unitId, $status, $search);
-        $jurusans = $this->unitModel->getAllJurusanWithProdiCount();
-        $allUnits = $this->unitModel->getActiveUnits();
-
-        // Hitung total ringkasan dan jumlah per kategori (data asli)
-        $totalAll = 0;
-        $totalAktif = 0;
-        $totalNonaktif = 0;
-        $allRawUsers = $this->userModel->getAllUsersWithProfiles();
-        foreach ($allRawUsers as $u) {
-            $totalAll++;
-            if ((int)$u['is_active'] === 1) {
-                $totalAktif++;
-            } else {
-                $totalNonaktif++;
-            }
-        }
-
-        $categoryCounts = [
-            'semua'         => count($allRawUsers),
-            'mahasiswa'     => count($this->userModel->getAllUsersWithProfiles('mahasiswa')),
-            'dosen'         => count($this->userModel->getAllUsersWithProfiles('dosen')),
-            'admin_prodi'   => count($this->userModel->getAllUsersWithProfiles('admin_prodi')),
-            'admin_jurusan' => count($this->userModel->getAllUsersWithProfiles('admin_jurusan')),
-            'admin_keuangan'=> count($this->userModel->getAllUsersWithProfiles('admin_keuangan')),
-            'master_admin'  => count($this->userModel->getAllUsersWithProfiles('master_admin')),
-        ];
-        $pagination = $this->paginate($users, (int) $request->input('page', 1), 10);
-
-        $this->render('admin.pengguna', [
-            'title'         => 'Pengguna',
-            'users'         => $pagination['items'],
-            'pagination'    => $pagination,
-            'jurusans'      => $jurusans,
-            'allUnits'      => $allUnits,
-            'lecturers'     => $this->userModel->getAllUsersWithProfiles('dosen'),
-            'staffOptions'  => array_merge(
-                $this->userModel->getAllUsersWithProfiles('admin_prodi'),
-                $this->userModel->getAllUsersWithProfiles('admin_jurusan'),
-                $this->userModel->getAllUsersWithProfiles('admin_keuangan'),
-                $this->userModel->getAllUsersWithProfiles('master_admin')
-            ),
-            'currentKategori'=> $category,
-            'currentUnitId' => $unitId,
-            'currentStatus' => $status,
-            'currentSearch' => $search,
-            'categoryCounts'=> $categoryCounts,
-            'totalAll'      => $totalAll,
-            'totalAktif'    => $totalAktif,
-            'totalNonaktif' => $totalNonaktif,
-            'stylesheets'   => ['css/admin-pengguna.css'],
-            'scripts'       => ['js/admin-pengguna.js'],
-        ], 'admin');
+        $this->redirect('/admin/pengguna/mahasiswa');
     }
 
     /**
-     * FRAME 4: Master Admin — Jabatan (Figma #395:329)
+     * Browse students by Jurusan, then Prodi, before showing the student table.
      */
-    public function jabatan(Request $request, Response $response): void {
-        $unitId = (int) $request->input('jurusan_id', 0);
-        $jabatanName = (string) $request->input('jabatan', '');
-        $status = (string) $request->input('status', '');
+    public function penggunaMahasiswa(Request $request, Response $response, string $jurusanId = '', string $prodiId = ''): void {
+        if (($jurusanId !== '' && (!ctype_digit($jurusanId) || (int) $jurusanId <= 0))
+            || ($prodiId !== '' && (!ctype_digit($prodiId) || (int) $prodiId <= 0))
+            || ($prodiId !== '' && $jurusanId === '')) {
+            $response->setStatusCode(404);
+            $this->render('errors.404', ['title' => 'Mahasiswa tidak ditemukan'], 'none');
+            return;
+        }
 
-        $positions = $this->positionModel->getAllWithDetails($unitId, $status, $jabatanName);
-        $jurusans = $this->unitModel->getAllJurusanWithProdiCount();
-        $allUnits = $this->unitModel->getActiveUnits();
-        
-        // Ambil daftar dosen untuk dropdown pemegang jabatan
-        $lecturers = $this->userModel->getAllUsersWithProfiles('dosen');
-        $pagination = $this->paginate($positions, (int) $request->input('page', 1), 10);
+        $jurusanId = (int) $jurusanId;
+        $prodiId = (int) $prodiId;
+        $jurusans = $this->unitModel->getAllJurusanWithStudentCount();
+        $selectedJurusan = $jurusanId > 0 ? $this->unitModel->find($jurusanId) : null;
+        $selectedProdi = $prodiId > 0 ? $this->unitModel->find($prodiId) : null;
 
-        // Hitung peringatan penugasan
-        $kosongCount = 0;
-        $pltCount = 0;
-        $today = date('Y-m-d');
-        $limitDate = date('Y-m-d', strtotime('+14 days'));
-        foreach ($positions as $p) {
-            if ($p['status'] === 'kosong') {
-                $kosongCount++;
-            } elseif ($p['status'] === 'plt' && !empty($p['end_date']) && $p['end_date'] <= $limitDate) {
-                $pltCount++;
+        if (($jurusanId > 0 && (!$selectedJurusan || $selectedJurusan['type'] !== 'jurusan' || (int) $selectedJurusan['is_active'] !== 1))
+            || ($prodiId > 0 && (!$selectedProdi || $selectedProdi['type'] !== 'prodi' || (int) $selectedProdi['parent_id'] !== $jurusanId || (int) $selectedProdi['is_active'] !== 1))) {
+            $response->setStatusCode(404);
+            $this->render('errors.404', ['title' => 'Mahasiswa tidak ditemukan'], 'none');
+            return;
+        }
+
+        $status = (string) $request->input('status', 'semua');
+        if (!in_array($status, ['semua', 'aktif', 'nonaktif'], true)) {
+            $status = 'semua';
+        }
+        $semester = filter_var($request->input('semester', ''), FILTER_VALIDATE_INT);
+        $semester = $semester !== false && $semester >= 1 && $semester <= 8 ? $semester : null;
+        $search = trim((string) $request->input('search', ''));
+        $className = substr(trim((string) $request->input('class_name', '')), 0, 20);
+
+        $students = $jurusanId > 0
+            ? $this->userModel->getMahasiswaList($jurusanId, $prodiId > 0 ? $prodiId : null, $status, $search, $semester, $className ?: null)
+            : [];
+        $aktifCount = 0;
+        $nonaktifCount = 0;
+        foreach ($students as $student) {
+            if ((int) $student['is_active'] === 1) {
+                $aktifCount++;
+            } else {
+                $nonaktifCount++;
             }
         }
 
-        $this->render('admin.jabatan', [
-            'title'          => 'Jabatan',
-            'positions'      => $pagination['items'],
-            'pagination'     => $pagination,
-            'jurusans'       => $jurusans,
-            'allUnits'       => $allUnits,
-            'lecturers'      => $lecturers,
-            'currentUnitId'  => $unitId,
-            'currentJabatan' => $jabatanName,
-            'currentStatus'  => $status,
-            'kosongCount'    => $kosongCount,
-            'pltCount'       => $pltCount,
-            'totalPositions' => $pagination['total'],
-            'stylesheets'    => ['css/admin-jabatan.css'],
-            'scripts'        => ['js/admin-jabatan.js'],
-        ], 'admin');
+        $totalMahasiswaJurusan = 0;
+        foreach ($jurusans as $jurusan) {
+            if ((int) $jurusan['id'] === $jurusanId) {
+                $totalMahasiswaJurusan = (int) ($jurusan['student_count'] ?? 0);
+                break;
+            }
+        }
+
+        $pagination = $this->paginate($students, (int) $request->input('page', 1), 15);
+        $formState = $this->consumePenggunaFormState();
+        $returnTo = $this->penggunaReturnTo($request->getPath() . '?' . http_build_query($request->query()));
+
+        $this->render('admin.pengguna-mahasiswa', array_merge([
+            'title'                 => 'Mahasiswa',
+            'jurusans'              => $jurusans,
+            'selectedJurusan'       => $selectedJurusan,
+            'currentJurusanId'      => $jurusanId,
+            'prodis'                => $jurusanId > 0 ? $this->unitModel->getProdisWithStudentCount($jurusanId) : [],
+            'selectedProdi'         => $selectedProdi,
+            'currentProdiId'        => $prodiId,
+            'currentStatus'         => $status,
+            'currentSemester'       => $semester,
+            'currentClassName'      => $className,
+            'currentSearch'         => $search,
+            'students'              => $pagination['items'],
+            'pagination'            => $pagination,
+            'totalMahasiswaJurusan' => $totalMahasiswaJurusan,
+            'aktifCount'            => $aktifCount,
+            'nonaktifCount'         => $nonaktifCount,
+            'allProdis'             => $this->unitModel->getAllProdis(),
+            'returnTo'              => $returnTo,
+            'stylesheets'           => ['css/admin-pengguna.css'],
+            'scripts'               => ['js/admin-pengguna.js'],
+        ], $formState), 'admin');
+    }
+
+    /**
+     * Browse Dosen by Jurusan, then show structural roles before teaching staff.
+     */
+    public function penggunaDosen(Request $request, Response $response, string $jurusanId = ''): void {
+        if ($jurusanId !== '' && (!ctype_digit($jurusanId) || (int) $jurusanId <= 0)) {
+            $response->setStatusCode(404);
+            $this->render('errors.404', ['title' => 'Dosen tidak ditemukan'], 'none');
+            return;
+        }
+
+        $jurusanId = (int) $jurusanId;
+        $jurusans = $this->unitModel->getActiveJurusanWithLecturerCount();
+        $selectedJurusan = $jurusanId > 0 ? $this->unitModel->find($jurusanId) : null;
+        if ($jurusanId > 0 && (!$selectedJurusan || $selectedJurusan['type'] !== 'jurusan' || (int) $selectedJurusan['is_active'] !== 1)) {
+            $response->setStatusCode(404);
+            $this->render('errors.404', ['title' => 'Dosen tidak ditemukan'], 'none');
+            return;
+        }
+
+        $prodis = $jurusanId > 0
+            ? array_values(array_filter(
+                $this->unitModel->getProdisByJurusan($jurusanId),
+                static fn (array $unit): bool => (int) ($unit['is_active'] ?? 0) === 1
+            ))
+            : [];
+        $prodiId = max(0, (int) $request->input('prodi_id', 0));
+        if ($prodiId > 0 && !in_array($prodiId, array_map(static fn (array $unit): int => (int) $unit['id'], $prodis), true)) {
+            $prodiId = 0;
+        }
+        $status = (string) $request->input('status', 'semua');
+        if (!in_array($status, ['semua', 'aktif', 'nonaktif'], true)) {
+            $status = 'semua';
+        }
+        $search = trim((string) $request->input('search', ''));
+        $dosenList = $jurusanId > 0
+            ? $this->userModel->getAllUsersWithProfiles('dosen', $prodiId > 0 ? $prodiId : $jurusanId, $status, $search)
+            : [];
+        $pagination = $this->paginate($dosenList, (int) $request->input('page', 1), 20);
+        $formState = $this->consumePenggunaFormState();
+        $returnTo = $this->penggunaReturnTo($request->getPath() . '?' . http_build_query($request->query()));
+
+        $this->render('admin.pengguna-dosen', array_merge([
+            'title'         => 'Dosen',
+            'jurusans'      => $jurusans,
+            'selectedJurusan' => $selectedJurusan,
+            'currentJurusanId' => $jurusanId,
+            'prodis'        => $prodis,
+            'currentProdiId' => $prodiId,
+            'users'         => $pagination['items'],
+            'pagination'    => $pagination,
+            'units'         => $this->unitModel->getActiveUnitsWithLecturerRoleStatus(),
+            'currentUnitId' => $prodiId,
+            'currentStatus' => $status,
+            'currentSearch' => $search,
+            'totalDosen'    => count($dosenList),
+            'returnTo'      => $returnTo,
+            'stylesheets'   => ['css/admin-pengguna.css'],
+            'scripts'       => ['js/admin-pengguna.js'],
+        ], $formState), 'admin');
+    }
+
+    /**
+     * Browse Staff TU assignments by Jurusan and Prodi.
+     */
+    public function penggunaStaff(Request $request, Response $response, string $jurusanId = ''): void {
+        if ($jurusanId !== '' && (!ctype_digit($jurusanId) || (int) $jurusanId <= 0)) {
+            $response->setStatusCode(404);
+            $this->render('errors.404', ['title' => 'Staff TU tidak ditemukan'], 'none');
+            return;
+        }
+
+        $jurusanId = (int) $jurusanId;
+        $jurusans = $this->unitModel->getActiveJurusanWithProdiCount();
+        $selectedJurusan = $jurusanId > 0 ? $this->unitModel->find($jurusanId) : null;
+        if ($jurusanId > 0 && (!$selectedJurusan || $selectedJurusan['type'] !== 'jurusan' || (int) $selectedJurusan['is_active'] !== 1)) {
+            $response->setStatusCode(404);
+            $this->render('errors.404', ['title' => 'Staff TU tidak ditemukan'], 'none');
+            return;
+        }
+
+        $prodis = $jurusanId > 0
+            ? array_values(array_filter(
+                $this->unitModel->getProdisByJurusan($jurusanId),
+                static fn (array $unit): bool => (int) ($unit['is_active'] ?? 0) === 1
+            ))
+            : [];
+        $prodiId = max(0, (int) $request->input('prodi_id', 0));
+        if ($prodiId > 0 && !in_array($prodiId, array_map(static fn (array $unit): int => (int) $unit['id'], $prodis), true)) {
+            $prodiId = 0;
+        }
+        $status = (string) $request->input('status', 'semua');
+        if (!in_array($status, ['semua', 'aktif', 'nonaktif'], true)) {
+            $status = 'semua';
+        }
+        $serviceCategory = (string) $request->input('service_category', 'semua');
+        if (!in_array($serviceCategory, ['semua', 'Admin Prodi', 'Admin Jurusan', 'Admin Keuangan'], true)) {
+            $serviceCategory = 'semua';
+        }
+        $search = trim((string) $request->input('search', ''));
+        $staffList = $jurusanId > 0
+            ? $this->userModel->getAllUsersWithProfiles('staff_tu', $prodiId > 0 ? $prodiId : $jurusanId, $status, $search, $serviceCategory)
+            : [];
+        $pagination = $this->paginate($staffList, (int) $request->input('page', 1), 20);
+        $formState = $this->consumePenggunaFormState();
+        $returnTo = $this->penggunaReturnTo($request->getPath() . '?' . http_build_query($request->query()));
+        $staffOverview = $this->userModel->getAllUsersWithProfiles('staff_tu');
+
+        $this->render('admin.pengguna-staff', array_merge([
+            'title'                 => 'Staff TU',
+            'jurusans'              => $jurusans,
+            'selectedJurusan'       => $selectedJurusan,
+            'currentJurusanId'      => $jurusanId,
+            'prodis'                => $prodis,
+            'currentProdiId'        => $prodiId,
+            'users'                 => $pagination['items'],
+            'pagination'            => $pagination,
+            'units'                 => $this->unitModel->getActiveUnits(),
+            'staffAssignmentUnits'  => $this->unitModel->getAvailableStaffAssignmentUnits(),
+            'staffOverview'         => $staffOverview,
+            'currentUnitId'         => $prodiId,
+            'currentStatus'         => $status,
+            'currentServiceCategory'=> $serviceCategory,
+            'currentSearch'         => $search,
+            'totalStaff'            => count($staffList),
+            'returnTo'              => $returnTo,
+            'stylesheets'           => ['css/admin-pengguna.css'],
+            'scripts'               => ['js/admin-pengguna.js'],
+        ], $formState), 'admin');
     }
 
     /**
@@ -397,16 +480,63 @@ class AdminController extends Controller {
         $this->redirect('/admin/jurusan-prodi');
     }
 
+    public function deleteJurusan(Request $request, Response $response, string $id = ''): void {
+        $id = (int) ($id !== '' ? $id : $request->input('id', 0));
+        $jurusan = $id > 0 ? $this->unitModel->find($id) : null;
+        if (!$jurusan || ($jurusan['type'] ?? '') !== 'jurusan') {
+            Flash::set('danger', 'Jurusan tidak ditemukan.');
+            $this->redirect('/admin/jurusan-prodi');
+            return;
+        }
+
+        try {
+            $deleted = $this->unitModel->deleteJurusanPermanently($id);
+        } catch (\Throwable $e) {
+            error_log('[AdminController::deleteJurusan] ' . $e->getMessage());
+            Flash::set('danger', 'Jurusan gagal dihapus. Tidak ada perubahan data yang disimpan.');
+            $this->redirect('/admin/jurusan-prodi');
+            return;
+        }
+
+        if ($deleted === null) {
+            Flash::set('danger', 'Jurusan tidak ditemukan atau sudah dihapus.');
+            $this->redirect('/admin/jurusan-prodi');
+            return;
+        }
+
+        AuditLog::log(
+            'master_admin.jurusan_delete',
+            sprintf(
+                'Menghapus permanen jurusan %s beserta %d prodi, %d akun, %d dokumen, dan %d template.',
+                $jurusan['name'],
+                max(0, $deleted['units'] - 1),
+                $deleted['users'],
+                $deleted['documents'],
+                $deleted['templates']
+            )
+        );
+        $message = 'Jurusan ' . $jurusan['name'] . ' dan seluruh data terkait berhasil dihapus permanen.';
+        if ($deleted['files_failed'] > 0) {
+            $message .= ' ' . $deleted['files_failed'] . ' berkas gagal dihapus dari penyimpanan.';
+            Flash::set('warning', $message);
+        } else {
+            Flash::set('success', $message);
+        }
+        $this->redirect('/admin/jurusan-prodi');
+    }
+
     public function storeProdi(Request $request, Response $response): void {
         $name = trim((string)$request->input('name', ''));
         $code = trim((string)$request->input('code', ''));
         $parentId = (int) $request->input('parent_id', 0);
         $degree = (string) $request->input('degree_level', 'D4');
-        $adminUserId = $request->input('admin_user_id') ? (int)$request->input('admin_user_id') : null;
+        $referer = $_SERVER['HTTP_REFERER'] ?? '';
+        $redirectBack = str_contains($referer, 'jurusan-prodi') ? '/admin/jurusan-prodi' : '/admin/program-studi?jurusan_id=' . $parentId;
 
-        if (empty($name) || empty($code) || $parentId <= 0) {
+        $parent = $parentId > 0 ? $this->unitModel->find($parentId) : null;
+        if (empty($name) || empty($code) || !$parent || ($parent['type'] ?? '') !== 'jurusan' || (int) ($parent['is_active'] ?? 0) !== 1) {
             Flash::set('danger', 'Nama prodi, kode unit, dan jurusan induk wajib dipilih.');
-            $this->redirect('/admin/program-studi?jurusan_id=' . $parentId);
+            $this->redirect($redirectBack);
             return;
         }
 
@@ -415,12 +545,11 @@ class AdminController extends Controller {
             'code'          => $code,
             'parent_id'     => $parentId,
             'degree_level'  => $degree,
-            'admin_user_id' => $adminUserId,
         ]);
 
         AuditLog::log('master_admin.prodi_create', "Menambahkan prodi baru: $name ($code)");
         Flash::set('success', "Program studi $name berhasil ditambahkan.");
-        $this->redirect('/admin/program-studi?jurusan_id=' . $parentId);
+        $this->redirect($redirectBack);
     }
 
     public function updateProdi(Request $request, Response $response, string $id = ''): void {
@@ -429,9 +558,8 @@ class AdminController extends Controller {
         $code = trim((string)$request->input('code', ''));
         $parentId = (int) $request->input('parent_id', 0);
         $degree = (string) $request->input('degree_level', 'D4');
-        $adminUserId = $request->input('admin_user_id') ? (int)$request->input('admin_user_id') : null;
-
-        if ($id <= 0 || empty($name) || empty($code)) {
+        $parent = $parentId > 0 ? $this->unitModel->find($parentId) : null;
+        if ($id <= 0 || empty($name) || empty($code) || !$parent || ($parent['type'] ?? '') !== 'jurusan' || (int) ($parent['is_active'] ?? 0) !== 1) {
             Flash::set('danger', 'Data program studi tidak valid.');
             $this->redirect('/admin/program-studi?jurusan_id=' . $parentId);
             return;
@@ -442,7 +570,6 @@ class AdminController extends Controller {
             'code'          => $code,
             'parent_id'     => $parentId,
             'degree_level'  => $degree,
-            'admin_user_id' => $adminUserId,
         ]);
 
         AuditLog::log('master_admin.prodi_update', "Memperbarui prodi: $name ($code)");
@@ -452,150 +579,285 @@ class AdminController extends Controller {
 
     public function deleteProdi(Request $request, Response $response, string $id = ''): void {
         $id = (int) ($id !== '' ? $id : $request->input('id', 0));
-        $parentId = (int) $request->input('parent_id', 1);
+        $prodi = $id > 0 ? $this->unitModel->find($id) : null;
 
-        if ($id > 0) {
-            $prodi = $this->unitModel->find($id);
-            if (!$prodi || $prodi['type'] !== 'prodi') {
-                Flash::set('danger', 'Program studi tidak ditemukan.');
-                $this->redirect('/admin/program-studi?jurusan_id=' . $parentId);
-                return;
-            }
-
-            // Nonaktifkan (soft delete) agar relasi dokumen/pegawai tidak rusak.
-            $this->unitModel->update($id, ['is_active' => 0]);
-            AuditLog::log('master_admin.prodi_delete', 'Menonaktifkan prodi: ' . ($prodi['name'] ?? "ID $id"));
-            Flash::set('success', 'Program studi ' . $prodi['name'] . ' berhasil dinonaktifkan.');
+        if (!$prodi || ($prodi['type'] ?? '') !== 'prodi') {
+            Flash::set('danger', 'Program studi tidak ditemukan.');
+            $this->redirect('/admin/program-studi');
+            return;
         }
 
+        $parentId = (int) ($prodi['parent_id'] ?? 0);
+        try {
+            $deleted = $this->unitModel->deleteProdiPermanently($id);
+        } catch (\Throwable $e) {
+            error_log('[AdminController::deleteProdi] ' . $e->getMessage());
+            Flash::set('danger', 'Program studi gagal dihapus. Tidak ada perubahan data yang disimpan.');
+            $this->redirect('/admin/program-studi?jurusan_id=' . $parentId);
+            return;
+        }
+
+        if ($deleted === null) {
+            Flash::set('danger', 'Program studi tidak ditemukan atau sudah dihapus.');
+            $this->redirect('/admin/program-studi?jurusan_id=' . $parentId);
+            return;
+        }
+
+        AuditLog::log(
+            'master_admin.prodi_delete',
+            sprintf(
+                'Menghapus permanen program studi %s beserta %d akun, %d dokumen, dan %d template.',
+                $prodi['name'],
+                $deleted['users'],
+                $deleted['documents'],
+                $deleted['templates']
+            )
+        );
+        $message = 'Program studi ' . $prodi['name'] . ' dan seluruh data terkait berhasil dihapus permanen.';
+        if ($deleted['files_failed'] > 0) {
+            $message .= ' ' . $deleted['files_failed'] . ' berkas gagal dihapus dari penyimpanan.';
+            Flash::set('warning', $message);
+        } else {
+            Flash::set('success', $message);
+        }
         $this->redirect('/admin/program-studi?jurusan_id=' . $parentId);
     }
 
     public function storePengguna(Request $request, Response $response): void {
         $data = $request->getBody();
+        $returnTo = $this->penggunaReturnTo($data['return_to'] ?? null, $request->server('HTTP_REFERER'));
+        $role = trim((string) ($data['role'] ?? ''));
+        $adminSubRole = trim((string) ($data['admin_sub_role'] ?? ''));
+        $categoryBySubRole = [
+            'admin_prodi' => 'Admin Prodi',
+            'admin_jurusan' => 'Admin Jurusan',
+            'admin_keuangan' => 'Admin Keuangan',
+        ];
+
+        if ($role === 'admin') {
+            if (!isset($categoryBySubRole[$adminSubRole])) {
+                $this->failPenggunaForm(['service_category' => 'Pilih kategori Staff TU yang valid.'], $data, $returnTo);
+                return;
+            }
+            $role = 'staff_tu';
+            $data['service_category'] = $categoryBySubRole[$adminSubRole];
+        } elseif (isset($categoryBySubRole[$role])) {
+            $data['service_category'] = $categoryBySubRole[$role];
+            $role = 'staff_tu';
+        } elseif ($role === 'staff_tu') {
+            if ($adminSubRole !== '' && isset($categoryBySubRole[$adminSubRole])) {
+                $data['service_category'] = $categoryBySubRole[$adminSubRole];
+            }
+            if (isset($data['service_category']) && !in_array($data['service_category'], array_values($categoryBySubRole), true)) {
+                $this->failPenggunaForm(['service_category' => 'Pilih kategori Staff TU yang valid.'], $data, $returnTo);
+                return;
+            }
+            $data['service_category'] = $data['service_category'] ?? 'Admin Prodi';
+        } elseif (!in_array($role, ['mahasiswa', 'dosen', 'master_admin'], true)) {
+            $this->failPenggunaForm(['role' => 'Peran akun tidak didukung.'], $data, $returnTo);
+            return;
+        }
+
+        if ($role === 'staff_tu'
+            && ($data['service_category'] ?? '') !== 'Admin Prodi'
+            && !empty($data['jurusan_id'])) {
+            $data['academic_unit_id'] = (int) $data['jurusan_id'];
+        }
+
+        $data['role'] = $role;
+        try {
+            $this->userModel->createUserWithProfile($data);
+        } catch (UserProfileValidationException $e) {
+            $this->failPenggunaForm($e->errors(), $data, $returnTo);
+            return;
+        }
+
         $name = trim((string) ($data['name'] ?? ''));
         $email = trim((string) ($data['email'] ?? ''));
-        $role = (string) ($data['role'] ?? '');
-        $nimNip = trim((string) ($data['nim_nip'] ?? ''));
-
-        $allowedRoles = ['mahasiswa', 'staff_tu', 'dosen', 'verifikator', 'penandatangan', 'master_admin'];
-        if ($name === '' || $email === '' || !in_array($role, $allowedRoles, true)) {
-            Flash::set('danger', 'Nama, email, dan peran akun wajib diisi dengan benar.');
-            $this->redirect('/admin/pengguna');
-            return;
-        }
-        if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
-            Flash::set('danger', 'Format email tidak valid.');
-            $this->redirect('/admin/pengguna');
-            return;
-        }
-        if ($nimNip === '') {
-            Flash::set('danger', 'NIM/NIP wajib diisi.');
-            $this->redirect('/admin/pengguna');
-            return;
-        }
-        if ($this->userModel->findByEmail($email) !== null) {
-            Flash::set('danger', 'Email sudah digunakan oleh akun lain.');
-            $this->redirect('/admin/pengguna');
-            return;
-        }
-
-        $data['name'] = $name;
-        $data['email'] = $email;
-        $data['role'] = $role;
-        $data['nim_nip'] = $nimNip;
-
-        $this->userModel->createUserWithProfile($data);
-        AuditLog::log('master_admin.user_create', "Membuat akun pengguna: $name ($email)");
-        Flash::set('success', "Akun $name berhasil dibuat.");
-        $this->redirect('/admin/pengguna');
+        $roleLabelText = $data['service_category'] ?? match ($role) {
+            'dosen' => 'Dosen',
+            'mahasiswa' => 'Mahasiswa',
+            'master_admin' => 'Master Admin',
+            default => 'Staff TU',
+        };
+        AuditLog::log('master_admin.user_create', "Membuat akun pengguna: $name ($email) sebagai $roleLabelText");
+        $this->clearPenggunaFormState();
+        Flash::set('success', "Akun $name berhasil dibuat sebagai $roleLabelText.");
+        $this->redirect($returnTo);
     }
 
     public function updatePengguna(Request $request, Response $response, string $id = ''): void {
-        $id = (int) ($id !== '' ? $id : $request->input('id', 0));
-        $name = trim((string)$request->input('name', ''));
-        $email = trim((string)$request->input('email', ''));
-
-        if ($id <= 0 || empty($email) || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
-            Flash::set('danger', 'Data pengguna tidak valid.');
-            $this->redirect('/admin/pengguna');
+        $data = $request->getBody();
+        $returnTo = $this->penggunaReturnTo($data['return_to'] ?? null, $request->server('HTTP_REFERER'));
+        $userId = (int) ($id !== '' ? $id : ($data['id'] ?? 0));
+        if ($userId <= 0) {
+            $this->failPenggunaForm(['id' => 'Akun pengguna tidak ditemukan.'], $data, $returnTo, 'edit');
             return;
         }
 
-        $existing = $this->userModel->findByEmail($email);
-        if ($existing !== null && (int) $existing['id'] !== $id) {
-            Flash::set('danger', 'Email sudah digunakan oleh akun lain.');
-            $this->redirect('/admin/pengguna');
+        try {
+            if (!$this->userModel->updateUserWithProfile($userId, $data)) {
+                $this->failPenggunaForm(['id' => 'Akun atau profil pengguna tidak ditemukan.'], $data, $returnTo, 'edit');
+                return;
+            }
+        } catch (UserProfileValidationException $e) {
+            $this->failPenggunaForm($e->errors(), $data, $returnTo, 'edit');
             return;
         }
 
-        $phone = trim((string) $request->input('phone', ''));
-        $this->userModel->updateUserWithProfile($id, [
-            'email' => $email,
-            'name'  => $name,
-            'phone' => $phone !== '' ? $phone : null,
-        ]);
-        AuditLog::log('master_admin.user_update', "Memperbarui data akun pengguna ID $id: $name");
+        $name = trim((string) ($data['name'] ?? ''));
+        AuditLog::log('master_admin.user_update', "Memperbarui data akun pengguna ID $userId: $name");
+        $this->clearPenggunaFormState();
         Flash::set('success', "Akun $name berhasil diperbarui.");
-        $this->redirect('/admin/pengguna');
+        $this->redirect($returnTo);
     }
 
     public function toggleStatusPengguna(Request $request, Response $response, string $id = ''): void {
-        $id = (int) ($id !== '' ? $id : $request->input('id', 0));
-        $user = $this->userModel->find($id);
+        $data = $request->getBody();
+        $returnTo = $this->penggunaReturnTo($data['return_to'] ?? null, $request->server('HTTP_REFERER'));
+        $userId = (int) ($id !== '' ? $id : ($data['id'] ?? 0));
+        $user = $userId > 0 ? $this->userModel->find($userId) : null;
 
-        if ($id > 0 && $id === (int) Session::get('user_id')) {
-            Flash::set('danger', 'Anda tidak dapat menonaktifkan akun Anda sendiri.');
-        } elseif ($user) {
-            $newStatus = ((int)$user['is_active'] === 1) ? 0 : 1;
-            $this->userModel->update($id, ['is_active' => $newStatus]);
-
-            $statusText = $newStatus === 1 ? 'diaktifkan' : 'dinonaktifkan';
-            AuditLog::log('master_admin.user_toggle', "Status akun {$user['name']} ($id) diubah menjadi $statusText");
-            Flash::set('success', "Akun {$user['name']} berhasil $statusText.");
+        if ($userId <= 0 || !$user) {
+            $this->failPenggunaForm(['id' => 'Akun pengguna tidak ditemukan.'], $data, $returnTo, 'none');
+            return;
+        }
+        if ($userId === (int) Session::get('user_id')) {
+            $this->failPenggunaForm(['is_active' => 'Anda tidak dapat menonaktifkan akun Anda sendiri.'], $data, $returnTo, 'none');
+            return;
         }
 
-        $this->redirect('/admin/pengguna');
+        $newStatus = ((int)$user['is_active'] === 1) ? 0 : 1;
+        $this->userModel->update($userId, ['is_active' => $newStatus]);
+        $statusText = $newStatus === 1 ? 'diaktifkan' : 'dinonaktifkan';
+        AuditLog::log('master_admin.user_toggle', "Status akun {$user['name']} ($userId) diubah menjadi $statusText");
+        $this->clearPenggunaFormState();
+        Flash::set('success', "Akun {$user['name']} berhasil $statusText.");
+        $this->redirect($returnTo);
     }
 
     public function deletePengguna(Request $request, Response $response, string $id = ''): void {
-        $id = (int) ($id !== '' ? $id : $request->input('id', 0));
-        $user = $id > 0 ? $this->userModel->find($id) : null;
+        $data = $request->getBody();
+        $returnTo = $this->penggunaReturnTo($data['return_to'] ?? null, $request->server('HTTP_REFERER'));
+        $userId = (int) ($id !== '' ? $id : ($data['id'] ?? 0));
+        $user = $userId > 0 ? $this->userModel->find($userId) : null;
 
         if (!$user) {
-            Flash::set('danger', 'Akun pengguna tidak ditemukan.');
-            $this->redirect('/admin/pengguna');
+            $this->failPenggunaForm(['id' => 'Akun pengguna tidak ditemukan.'], $data, $returnTo, 'none');
             return;
         }
 
-        if ($id === (int) Session::get('user_id')) {
-            Flash::set('danger', 'Anda tidak dapat menghapus akun Anda sendiri.');
-            $this->redirect('/admin/pengguna');
+        if ($userId === (int) Session::get('user_id')) {
+            $this->failPenggunaForm(['id' => 'Anda tidak dapat menghapus akun Anda sendiri.'], $data, $returnTo, 'none');
             return;
         }
 
-        if ($this->userModel->hasActivity($id)) {
-            Flash::set('danger', 'Akun ' . $user['name'] . ' memiliki riwayat dokumen/aktivitas sehingga tidak dapat dihapus. Nonaktifkan akun ini sebagai gantinya.');
-            $this->redirect('/admin/pengguna');
+        if ($this->userModel->hasActivity($userId)) {
+            $this->failPenggunaForm([
+                'id' => 'Akun ' . $user['name'] . ' memiliki riwayat dokumen/aktivitas sehingga tidak dapat dihapus. Nonaktifkan akun ini sebagai gantinya.',
+            ], $data, $returnTo, 'none');
             return;
         }
 
-        $this->userModel->delete($id);
-        AuditLog::log('master_admin.user_delete', "Menghapus akun pengguna: {$user['name']} ($id)");
+        $this->userModel->delete($userId);
+        AuditLog::log('master_admin.user_delete', "Menghapus akun pengguna: {$user['name']} ($userId)");
+        $this->clearPenggunaFormState();
         Flash::set('success', "Akun {$user['name']} berhasil dihapus.");
-        $this->redirect('/admin/pengguna');
+        $this->redirect($returnTo);
+    }
+
+    public function resetPasswordPengguna(Request $request, Response $response, string $id = ''): void {
+        $data = $request->getBody();
+        $returnTo = $this->penggunaReturnTo($data['return_to'] ?? null, $request->server('HTTP_REFERER'));
+        $userId = (int) ($id !== '' ? $id : ($data['id'] ?? 0));
+        $password = (string) ($data['password'] ?? '');
+        $confirmation = (string) ($data['password_confirmation'] ?? '');
+
+        if ($password !== $confirmation) {
+            $this->failPenggunaForm(['password_confirmation' => 'Konfirmasi kata sandi tidak cocok.'], $data, $returnTo, 'reset');
+            return;
+        }
+
+        try {
+            if ($userId <= 0 || !$this->userModel->resetPassword($userId, $password)) {
+                $this->failPenggunaForm(['password' => 'Kata sandi tidak dapat diubah untuk akun tersebut.'], $data, $returnTo, 'reset');
+                return;
+            }
+        } catch (UserProfileValidationException $e) {
+            $this->failPenggunaForm($e->errors(), $data, $returnTo, 'reset');
+            return;
+        }
+
+        AuditLog::log('master_admin.user_password_reset', "Kata sandi akun pengguna ID $userId direset.");
+        $this->clearPenggunaFormState();
+        Flash::set('success', 'Kata sandi akun berhasil direset.');
+        $this->redirect($returnTo);
+    }
+
+    private function penggunaReturnTo(mixed $candidate, mixed $referer = null): string {
+        $default = '/admin/pengguna/mahasiswa';
+        foreach ([$candidate, $referer] as $index => $source) {
+            if (!is_string($source) || $source === '') {
+                continue;
+            }
+            $parts = parse_url($source);
+            if ($parts === false || ($index === 0 && (isset($parts['host']) || isset($parts['scheme']) || isset($parts['user'])))) {
+                continue;
+            }
+            $path = $parts['path'] ?? '';
+            $validPath = preg_match('#^/admin/pengguna(?:/(?:mahasiswa(?:/\\d+(?:/\\d+)?)?|dosen(?:/\\d+)?|staff(?:/\\d+)?))?$#D', $path) === 1;
+            if (!$validPath) {
+                continue;
+            }
+
+            parse_str((string) ($parts['query'] ?? ''), $query);
+            $safeQuery = [];
+            foreach (['unit_id', 'prodi_id', 'semester', 'page'] as $key) {
+                if (isset($query[$key]) && is_scalar($query[$key]) && ctype_digit((string) $query[$key])) {
+                    $safeQuery[$key] = (string) $query[$key];
+                }
+            }
+            foreach (['status', 'search', 'class_name', 'service_category'] as $key) {
+                if (isset($query[$key]) && is_string($query[$key])) {
+                    $safeQuery[$key] = substr($query[$key], 0, 100);
+                }
+            }
+            return $path . ($safeQuery !== [] ? '?' . http_build_query($safeQuery) : '');
+        }
+        return $default;
+    }
+
+    private function failPenggunaForm(array $errors, array $oldInput, string $returnTo, string $formMode = 'add'): void {
+        unset($oldInput['password'], $oldInput['password_confirmation'], $oldInput['confirm_password'], $oldInput['csrf_token']);
+        $oldInput['return_to'] = $returnTo;
+        if ($formMode !== 'none') {
+            Session::set('pengguna_errors', $errors);
+            Session::set('pengguna_old_input', $oldInput);
+            Session::set('pengguna_form_mode', $formMode);
+        } else {
+            $this->clearPenggunaFormState();
+        }
+        Flash::set('danger', (string) reset($errors));
+        $this->redirect($returnTo);
+    }
+
+    private function consumePenggunaFormState(): array {
+        $state = [
+            'formErrors' => Session::get('pengguna_errors', []),
+            'oldInput' => Session::get('pengguna_old_input', []),
+            'formMode' => Session::get('pengguna_form_mode', ''),
+        ];
+        $this->clearPenggunaFormState();
+        return $state;
+    }
+
+    private function clearPenggunaFormState(): void {
+        Session::remove('pengguna_errors');
+        Session::remove('pengguna_old_input');
+        Session::remove('pengguna_form_mode');
     }
 
     public function savePemetaan(Request $request, Response $response): void {
-        $prodiId = (int) $request->input('prodi_id', 0);
-        $adminUserId = $request->input('admin_user_id') ? (int)$request->input('admin_user_id') : null;
-
-        if ($prodiId > 0) {
-            $this->unitModel->update($prodiId, ['admin_user_id' => $adminUserId]);
-            AuditLog::log('master_admin.map_admin_prodi', "Memperbarui pemetaan admin prodi ID $prodiId ke User ID $adminUserId");
-            Flash::set('success', 'Pemetaan admin prodi berhasil disimpan.');
-        }
-
         // Cek jika ada input afiliasi dosen
         $lecturerId = (int) $request->input('lecturer_id', 0);
         $affiliations = (array) $request->input('affiliation_unit_ids', []);
@@ -687,121 +949,56 @@ class AdminController extends Controller {
     }
 
     /**
-     * JSON ringkasan dampak dokumen sebelum pemegang jabatan diubah.
+     * API: Daftar prodi berdasarkan ID jurusan induk (untuk form dinamis)
      */
-    public function jabatanImpact(Request $request, Response $response, string $id = ''): void {
-        $id = (int) ($id !== '' ? $id : $request->input('id', 0));
-        $position = $id > 0 ? $this->positionModel->findWithDetails($id) : null;
-
-        if (!$position) {
-            $this->json(['status' => 'error', 'message' => 'Jabatan tidak ditemukan.'], 404);
-            return;
-        }
-
-        $docs = $this->positionModel->getImpactedDocuments($id);
-        $historyStmt = \Core\Database::getInstance()->getConnection()->prepare("
-            SELECT ph.*, lp.name AS previous_name, ln.name AS new_name
-            FROM position_history ph
-            LEFT JOIN lecturers lp ON ph.previous_lecturer_id = lp.id
-            LEFT JOIN lecturers ln ON ph.new_lecturer_id = ln.id
-            WHERE ph.position_id = :pid
-            ORDER BY ph.created_at DESC
-            LIMIT 5
-        ");
-        $historyStmt->execute(['pid' => $id]);
-        $history = $historyStmt->fetchAll() ?: [];
-
-        $this->json([
-            'status' => 'success',
-            'position' => [
-                'id'        => (int) $position['id'],
-                'name'      => $position['name'],
-                'unit_name' => $position['unit_name'],
-                'lecturer'  => $position['lecturer_name'] ?? null,
-                'status'    => $position['status'],
-            ],
-            'impact' => [
-                'count' => count($docs),
-                'documents' => array_map(static function (array $d): array {
-                    return [
-                        'code'  => $d['submission_code'] ?? '-',
-                        'title' => $d['title'] ?? '-',
-                        'student' => $d['student_name'] ?? '-',
-                        'status'  => $d['status'] ?? '-',
-                    ];
-                }, $docs),
-            ],
-            'history' => array_map(static function (array $h): array {
-                return [
-                    'date'    => $h['created_at'] ?? '',
-                    'previous'=> $h['previous_name'] ?? '-',
-                    'new'     => $h['new_name'] ?? '-',
-                    'status'  => $h['status'] ?? '-',
-                    'affected'=> (int) ($h['affected_documents_count'] ?? 0),
-                    'notes'   => $h['notes'] ?? '',
-                ];
-            }, $history),
-        ]);
+    public function apiProdiByJurusan(Request $request, Response $response, string $jurusanId = ''): void {
+        $id = (int) $jurusanId;
+        $prodis = $id > 0 ? $this->unitModel->getProdisByJurusan($id) : [];
+        $result = array_map(static function(array $p): array {
+            return [
+                'id'           => (int) $p['id'],
+                'name'         => $p['name'],
+                'code'         => $p['code'],
+                'degree_level' => $p['degree_level'] ?? 'D4',
+            ];
+        }, $prodis);
+        $this->json($result);
     }
 
-    public function storeJabatan(Request $request, Response $response): void {
-        $name = trim((string)$request->input('name', ''));
-        $unitId = (int) $request->input('academic_unit_id', 0);
-        $lecturerId = $request->input('lecturer_id') ? (int)$request->input('lecturer_id') : null;
-        $status = (string) $request->input('status', 'definitif');
-        $startDate = $request->input('start_date') ?: null;
-        $endDate = $request->input('end_date') ?: null;
-
-        if (empty($name) || $unitId <= 0) {
-            Flash::set('danger', 'Nama jabatan dan unit akademik wajib diisi.');
-            $this->redirect('/admin/jabatan');
-            return;
-        }
-
-        $this->positionModel->create([
-            'name'             => $name,
-            'academic_unit_id' => $unitId,
-            'lecturer_id'      => $lecturerId,
-            'status'           => $status,
-            'start_date'       => $startDate,
-            'end_date'         => $endDate,
-        ]);
-
-        AuditLog::log('master_admin.position_create', "Menetapkan jabatan baru: $name pada unit ID $unitId");
-        Flash::set('success', "Jabatan $name berhasil ditetapkan.");
-        $this->redirect('/admin/jabatan');
+    /**
+     * API: Daftar seluruh program studi aktif
+     */
+    public function apiAllProdis(Request $request, Response $response): void {
+        $prodis = $this->unitModel->getAllProdis();
+        $result = array_map(static function(array $p): array {
+            return [
+                'id'           => (int) $p['id'],
+                'name'         => $p['name'],
+                'code'         => $p['code'],
+                'parent_id'    => (int) $p['parent_id'],
+                'parent_name'  => $p['parent_name'] ?? '',
+                'degree_level' => $p['degree_level'] ?? 'D4',
+            ];
+        }, $prodis);
+        $this->json($result);
     }
 
-    public function updateJabatan(Request $request, Response $response, string $id = ''): void {
-        $id = (int) ($id !== '' ? $id : $request->input('id', 0));
-        $name = trim((string)$request->input('name', ''));
-        $unitId = (int) $request->input('academic_unit_id', 0);
-        $lecturerId = $request->input('lecturer_id') ? (int)$request->input('lecturer_id') : null;
-        $status = (string) $request->input('status', 'definitif');
-        $startDate = $request->input('start_date') ?: null;
-        $endDate = $request->input('end_date') ?: null;
-        $notes = (string) $request->input('notes', 'Perubahan pemegang jabatan oleh Master Admin.');
-
-        if ($id <= 0) {
-            Flash::set('danger', 'Data jabatan tidak valid.');
-            $this->redirect('/admin/jabatan');
-            return;
-        }
-
-        $userId = (int) Session::get('user_id');
-        $this->positionModel->updateWithHistory($id, [
-            'name'             => $name,
-            'academic_unit_id' => $unitId,
-            'lecturer_id'      => $lecturerId,
-            'status'           => $status,
-            'start_date'       => $startDate,
-            'end_date'         => $endDate,
-            'notes'            => $notes,
-        ], $userId);
-
-        AuditLog::log('master_admin.position_update', "Memperbarui pemegang jabatan ID $id menjadi status $status");
-        Flash::set('success', 'Penugasan jabatan berhasil diperbarui. Ringkasan dampak dokumen telah dicatat.');
-        $this->redirect('/admin/jabatan');
+    /**
+     * API: Daftar staf untuk opsi Admin Prodi
+     */
+    public function apiStaffOptions(Request $request, Response $response): void {
+        $staffUsers = $this->userModel->getAdminProdiOptions();
+        $result = array_map(static function(array $s): array {
+            return [
+                'id'               => (int) $s['id'],
+                'name'             => $s['name'],
+                'email'            => $s['email'],
+                'nim_nip'          => $s['nim_nip'] ?? '-',
+                'service_category' => $s['service_category'] ?? 'Admin Prodi',
+                'unit_name'        => $s['unit_name'] ?? '',
+            ];
+        }, $staffUsers);
+        $this->json($result);
     }
 
     /**

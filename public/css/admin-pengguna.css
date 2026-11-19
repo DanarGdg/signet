@@ -1,36 +1,286 @@
-/* =====================================================================
-   SIGNET MASTER ADMIN — PENGGUNA CSS
-   Sesuai Frame Figma #395:220
-   ===================================================================== */
-
-/* Deretan tab kategori bisa lebih panjang dari lebar layar */
-.admin-page-container .admin-tab-group {
-    row-gap: 10px;
+.admin-user-breadcrumb {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin: -8px 0 20px;
+    color: #64748B;
+    font-size: 14px;
 }
 
-/* Baris tabel pengguna */
-.admin-table td .admin-badge {
-    white-space: nowrap;
+.admin-user-breadcrumb a {
+    color: var(--admin-primary);
+    font-weight: 600;
+    text-decoration: none;
 }
 
-/* Modal pemetaan */
-#modalPemetaan hr {
-    margin: 20px 0;
+.admin-user-breadcrumb a:hover {
+    text-decoration: underline;
 }
 
-#modalPemetaan .admin-checkbox-list {
+.admin-user-unit-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+    gap: 16px;
+    margin-bottom: 24px;
+}
+
+.admin-user-unit-card {
+    display: flex;
+    min-height: 148px;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+    padding: 20px;
+    border: 1px solid var(--admin-border);
+    border-radius: var(--admin-radius);
     background: #FFFFFF;
+    color: var(--admin-header);
+    text-decoration: none;
+    box-shadow: 0 1px 3px rgba(11, 31, 58, 0.04);
+    transition: border-color 0.15s, box-shadow 0.15s, transform 0.15s;
 }
 
-#modalPemetaan .admin-checkbox-item input[type="checkbox"] {
-    width: 16px;
-    height: 16px;
-    accent-color: var(--admin-primary);
+.admin-user-unit-card:hover,
+.admin-user-unit-card:focus-visible {
+    border-color: var(--admin-primary);
+    box-shadow: 0 5px 16px rgba(11, 31, 58, 0.09);
+    transform: translateY(-2px);
 }
 
-@media (max-width: 700px) {
-    .page-container .admin-summary-strip,
-    .admin-summary-strip {
-        gap: 16px;
+.admin-user-unit-card__eyebrow {
+    color: var(--admin-primary);
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+}
+
+.admin-user-unit-card strong {
+    font-size: 17px;
+    line-height: 1.35;
+}
+
+.admin-user-unit-card__meta,
+.admin-user-unit-card__counts {
+    color: #64748B;
+    font-size: 13px;
+}
+
+.admin-user-unit-card__counts {
+    margin-top: auto;
+    font-weight: 600;
+}
+
+.admin-user-filter {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-bottom: 18px;
+}
+
+.admin-user-filter > label {
+    flex: 0 1 190px;
+}
+
+.admin-user-filter .admin-user-search {
+    flex: 1 1 240px;
+}
+
+.admin-user-filter input,
+.admin-user-filter select {
+    min-height: 40px;
+}
+
+.admin-user-filter .admin-user-search input {
+    width: 100%;
+    padding: 9px 12px;
+    border: 1px solid #CBD5E1;
+    border-radius: var(--admin-radius);
+    color: var(--admin-text-main);
+    font: inherit;
+}
+
+.admin-user-filter .admin-user-search input:focus {
+    border-color: var(--admin-primary);
+    outline: 3px solid rgba(12, 125, 158, 0.15);
+}
+
+.admin-user-actions {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 6px;
+    min-width: 190px;
+}
+
+.admin-user-actions form {
+    display: inline-flex;
+    margin: 0;
+}
+
+.admin-user-action.staff-icon-action {
+    display: inline-flex;
+    width: 40px;
+    min-width: 40px;
+    height: 40px;
+    min-height: 40px;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    border: 1px solid #D7E0E9;
+    border-radius: var(--admin-radius);
+    background: #FFFFFF;
+    color: #40546B;
+    cursor: pointer;
+}
+
+.admin-user-action.staff-icon-action:hover,
+.admin-user-action.staff-icon-action:focus-visible {
+    border-color: var(--admin-primary);
+    color: var(--admin-primary);
+}
+
+.admin-user-action--danger {
+    color: #B42318;
+}
+
+.admin-user-action--danger:hover,
+.admin-user-action--danger:focus-visible {
+    border-color: #B42318;
+    color: #B42318;
+}
+
+.admin-user-action svg {
+    flex: 0 0 auto;
+}
+
+.admin-user-empty {
+    padding: 28px 16px;
+    color: #64748B;
+    text-align: center;
+}
+
+.admin-user-field-error {
+    display: block;
+    margin-top: 5px;
+    color: #B42318;
+    font-size: 12px;
+    line-height: 1.4;
+}
+
+.admin-user-sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+}
+
+.modal-signet-overlay {
+    z-index: 1050;
+}
+
+.modal-signet-dialog {
+    max-width: 720px;
+}
+
+.modal-signet-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 20px 24px;
+    border-bottom: 1px solid var(--admin-border);
+}
+
+.modal-signet-title {
+    margin: 0;
+    color: var(--admin-header);
+    font-size: 20px;
+    font-weight: 700;
+}
+
+.modal-signet-close {
+    width: 36px;
+    height: 36px;
+    border: 0;
+    border-radius: var(--admin-radius);
+    background: transparent;
+    color: #64748B;
+    cursor: pointer;
+    font-size: 24px;
+    line-height: 1;
+}
+
+.modal-signet-close:hover,
+.modal-signet-close:focus-visible {
+    background: #F1F5F9;
+    color: var(--admin-header);
+}
+
+.modal-signet-body {
+    overflow-y: auto;
+}
+
+.modal-signet-body .admin-form-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0 16px;
+}
+
+.modal-signet-footer {
+    display: flex;
+    justify-content: flex-end;
+    gap: 10px;
+    padding: 16px 24px;
+    border-top: 1px solid var(--admin-border);
+    background: #F8FAFC;
+}
+
+.modal-signet-dialog--confirm {
+    max-width: 460px;
+}
+
+#modalConfirmPengguna.show {
+    z-index: 1060;
+}
+
+.admin-users-page .admin-table th:last-child,
+.admin-users-page .admin-table td:last-child {
+    text-align: right;
+}
+
+.admin-users-page .admin-table td {
+    font-size: 14px;
+}
+
+.admin-users-page .admin-table-sub {
+    display: block;
+    margin-top: 4px;
+    color: #64748B;
+    font-size: 12px;
+}
+
+@media (max-width: 720px) {
+    .admin-user-filter {
+        align-items: stretch;
     }
+
+    .admin-user-filter > label,
+    .admin-user-filter .admin-user-search {
+        flex: 1 1 100%;
+    }
+
+    .modal-signet-body .admin-form-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .admin-user-actions {
+        min-width: 0;
+    }
+
 }

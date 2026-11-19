@@ -12,6 +12,7 @@ use App\Models\AcademicUnit;
 use App\Models\User;
 use App\Models\StaffSubmission;
 use App\Helpers\Session;
+use App\Helpers\Flash;
 
 class DocumentQueueController extends Controller {
     private Document $documentModel;
@@ -59,6 +60,20 @@ class DocumentQueueController extends Controller {
      */
     private function resolveSubmitter(array $doc): array {
         return $this->documentModel->resolveSubmitter($doc);
+    }
+
+    /**
+     * Menolak akses lintas unit untuk Staff TU. Peran lain dilewatkan apa adanya
+     * karena controller ini juga melayani pratinjau/unduh lintas peran.
+     */
+    private function staffScopeDenied(int $documentId, array $user): bool {
+        $role = (string) ($user['role'] ?? Session::get('role') ?? '');
+        if ($role !== 'staff_tu') {
+            return false;
+        }
+
+        $userId = (int) ($user['id'] ?? Session::get('user_id') ?? 0);
+        return !$this->documentModel->staffCanAccessDocument($documentId, $userId);
     }
 
     /**
@@ -139,8 +154,9 @@ class DocumentQueueController extends Controller {
     public function apiDetail(Request $request, Response $response, string $id): void {
         $docId = (int) $id;
         $doc = $this->documentModel->find($docId);
+        $user = Session::get('user') ?? $this->userModel->find((int) Session::get('user_id')) ?? [];
 
-        if (!$doc) {
+        if (!$doc || $this->staffScopeDenied($docId, $user)) {
             $response->status(404)->json([
                 'success' => false,
                 'message' => 'Dokumen tidak ditemukan.',
@@ -179,8 +195,8 @@ class DocumentQueueController extends Controller {
         $docId = (int) $id;
         $doc = $this->documentModel->find($docId);
 
-        if (!$doc) {
-            $this->flash('error', 'Dokumen tidak ditemukan.');
+        if (!$doc || $this->staffScopeDenied($docId, $user)) {
+            Flash::set('danger', 'Dokumen tidak ditemukan.');
             $this->redirect('/staff/queue');
             return;
         }
@@ -243,8 +259,9 @@ class DocumentQueueController extends Controller {
     public function preview(Request $request, Response $response, string $id): void {
         $docId = (int) $id;
         $doc = $this->documentModel->find($docId);
+        $user = Session::get('user') ?? $this->userModel->find((int) Session::get('user_id')) ?? [];
 
-        if (!$doc) {
+        if (!$doc || $this->staffScopeDenied($docId, $user)) {
             http_response_code(404);
             echo "Dokumen tidak ditemukan.";
             exit;
@@ -287,9 +304,10 @@ class DocumentQueueController extends Controller {
     public function download(Request $request, Response $response, string $id): void {
         $docId = (int) $id;
         $doc = $this->documentModel->find($docId);
+        $user = Session::get('user') ?? $this->userModel->find((int) Session::get('user_id')) ?? [];
 
-        if (!$doc) {
-            $this->flash('error', 'Dokumen tidak ditemukan.');
+        if (!$doc || $this->staffScopeDenied($docId, $user)) {
+            Flash::set('danger', 'Dokumen tidak ditemukan.');
             $this->redirect('/staff/queue');
             return;
         }

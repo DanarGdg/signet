@@ -724,6 +724,140 @@ class Document extends Model {
     }
 
     /**
+     * Predikat tunggal kewenangan Staff TU atas sebuah dokumen.
+     *
+     * Aturan (lihat review_scope pada document_types):
+     * - prodi  : hanya dokumen mahasiswa Prodi tersebut, dengan jenis milik Prodi/Jurusan induknya/global.
+     * - jurusan: hanya jenis milik Jurusan tersebut, untuk mahasiswa Jurusan itu atau Prodi anaknya.
+     * - dosen  : tidak pernah menjadi kewenangan Staff TU.
+     *
+     * @param array<string, int> $params
+     */
+    private function staffScopePredicate(string $unitType, int $academicUnitId, array &$params): string {
+        $effectiveUnit = 'COALESCE(d.applicant_academic_unit_id, s.academic_unit_id)';
+
+        $params['scope_applicant_unit'] = $academicUnitId;
+        $params['scope_owner_unit'] = $academicUnitId;
+
+        if (strtolower($unitType) === 'jurusan') {
+            $params['scope_parent_unit'] = $academicUnitId;
+            return " AND dt.review_scope = 'jurusan'
+                      AND dt.academic_unit_id = :scope_owner_unit
+                      AND (
+                          {$effectiveUnit} = :scope_applicant_unit
+                          OR {$effectiveUnit} IN (
+                              SELECT child.id FROM academic_units child
+                              WHERE child.parent_id = :scope_parent_unit
+                          )
+                      )";
+        }
+
+        $params['scope_parent_lookup'] = $academicUnitId;
+        return " AND dt.review_scope = 'prodi'
+                  AND {$effectiveUnit} = :scope_applicant_unit
+                  AND (
+                      dt.academic_unit_id = :scope_owner_unit
+                      OR dt.academic_unit_id IS NULL
+                      OR dt.academic_unit_id = (
+                          SELECT parent_id FROM academic_units
+                          WHERE id = :scope_parent_lookup AND type = 'prodi'
+                      )
+                  )";
+    }
+
+    /**
+     * Memeriksa apakah dokumen berada dalam kewenangan Staff TU yang login.
+     * Menggunakan predikat yang sama dengan antrean, counter, dan dashboard.
+     */
+    public function staffCanAccessDocument(int $documentId, int $staffUserId): bool {
+        if ($documentId <= 0 || $staffUserId <= 0) {
+            return false;
+        }
+
+        $unitType = $this->resolveStaffUnitType($staffUserId);
+        if ($unitType === null) {
+            return false;
+        }
+
+        $stmt = $this->db->prepare("
+            SELECT st.academic_unit_id
+            FROM staff st
+            JOIN users u ON u.id = st.user_id
+            WHERE st.user_id = :uid AND u.role = 'staff_tu' AND u.is_active = 1
+            LIMIT 1
+        ");
+        $stmt->execute(['uid' => $staffUserId]);
+        $unitId = $stmt->fetchColumn();
+
+        if ($unitId === false) {
+            // Dukungan ADR 0009: unit dapat menunjuk admin_user_id tanpa baris staff.
+            $stmt = $this->db->prepare("
+                SELECT au.id
+                FROM academic_units au
+                JOIN users u ON u.id = au.admin_user_id
+                WHERE au.admin_user_id = :uid AND u.role = 'staff_tu' AND u.is_active = 1
+                LIMIT 1
+            ");
+            $stmt->execute(['uid' => $staffUserId]);
+            $unitId = $stmt->fetchColumn();
+        }
+
+        if ($unitId === false) {
+            return false;
+        }
+
+        $params = ['doc_id' => $documentId];
+        $sql = "
+            SELECT d.id
+            FROM {$this->table} d
+            JOIN document_types dt ON dt.id = d.document_type_id
+            LEFT JOIN students s ON s.user_id = d.applicant_user_id AND d.applicant_type = 'mahasiswa'
+            WHERE d.id = :doc_id
+        ";
+        $sql .= $this->staffScopePredicate($unitType, (int) $unitId, $params);
+        $sql .= " LIMIT 1";
+
+        $stmt = $this->db->prepare($sql);
+        $stmt->execute($params);
+        return $stmt->fetchColumn() !== false;
+    }
+
+    /**
+     * Menentukan tipe unit efektif Staff TU (prodi/jurusan), atau null bila tidak valid.
+     */
+    private function resolveStaffUnitType(int $staffUserId): ?string {
+        $stmt = $this->db->prepare("
+            SELECT au.type
+            FROM staff st
+            JOIN users u ON u.id = st.user_id
+            JOIN academic_units au ON au.id = st.academic_unit_id
+            WHERE st.user_id = :uid AND u.role = 'staff_tu' AND u.is_active = 1
+            LIMIT 1
+        ");
+        $stmt->execute(['uid' => $staffUserId]);
+        $type = $stmt->fetchColumn();
+
+        if ($type === false) {
+            $stmt = $this->db->prepare("
+                SELECT au.type
+                FROM academic_units au
+                JOIN users u ON u.id = au.admin_user_id
+                WHERE au.admin_user_id = :uid AND u.role = 'staff_tu' AND u.is_active = 1
+                LIMIT 1
+            ");
+            $stmt->execute(['uid' => $staffUserId]);
+            $type = $stmt->fetchColumn();
+        }
+
+        if ($type === false) {
+            return null;
+        }
+
+        $type = strtolower((string) $type);
+        return in_array($type, ['prodi', 'jurusan'], true) ? $type : null;
+    }
+
+    /**
      * Mengambil antrean dokumen untuk Staff TU berdasarkan unit akademik & tab status (v2).
      */
     public function getStaffQueue(int $academicUnitId, string $unitType = 'prodi', string $tab = 'needs_review', ?string $search = null, ?int $typeId = null): array {
@@ -760,22 +894,7 @@ class Document extends Model {
         ";
         $params = [];
 
-        if ($unitType === 'prodi') {
-            $sql .= " AND (d.applicant_academic_unit_id = :unit_id OR (d.applicant_academic_unit_id IS NULL AND s.academic_unit_id = :unit_id_s))";
-            $params['unit_id'] = $academicUnitId;
-            $params['unit_id_s'] = $academicUnitId;
-        } else {
-            $sql .= " AND (
-                d.applicant_academic_unit_id = :unit_id 
-                OR d.applicant_academic_unit_id IN (SELECT id FROM academic_units WHERE parent_id = :unit_id_p)
-                OR s.academic_unit_id = :unit_id_s
-                OR s.academic_unit_id IN (SELECT id FROM academic_units WHERE parent_id = :unit_id_sp)
-            )";
-            $params['unit_id'] = $academicUnitId;
-            $params['unit_id_p'] = $academicUnitId;
-            $params['unit_id_s'] = $academicUnitId;
-            $params['unit_id_sp'] = $academicUnitId;
-        }
+        $sql .= $this->staffScopePredicate($unitType, $academicUnitId, $params);
 
         if ($tab === 'needs_review') {
             $sql .= " AND d.status = 'checking_staff'";
@@ -813,27 +932,13 @@ class Document extends Model {
         $sql = "
             SELECT d.status, COUNT(*) AS total
             FROM {$this->table} d
+            LEFT JOIN document_types dt ON d.document_type_id = dt.id
             LEFT JOIN students s ON d.applicant_user_id = s.user_id AND d.applicant_type = 'mahasiswa'
             WHERE 1=1
         ";
         $params = [];
 
-        if ($unitType === 'prodi') {
-            $sql .= " AND (d.applicant_academic_unit_id = :unit_id OR (d.applicant_academic_unit_id IS NULL AND s.academic_unit_id = :unit_id_s))";
-            $params['unit_id'] = $academicUnitId;
-            $params['unit_id_s'] = $academicUnitId;
-        } else {
-            $sql .= " AND (
-                d.applicant_academic_unit_id = :unit_id 
-                OR d.applicant_academic_unit_id IN (SELECT id FROM academic_units WHERE parent_id = :unit_id_p)
-                OR s.academic_unit_id = :unit_id_s
-                OR s.academic_unit_id IN (SELECT id FROM academic_units WHERE parent_id = :unit_id_sp)
-            )";
-            $params['unit_id'] = $academicUnitId;
-            $params['unit_id_p'] = $academicUnitId;
-            $params['unit_id_s'] = $academicUnitId;
-            $params['unit_id_sp'] = $academicUnitId;
-        }
+        $sql .= $this->staffScopePredicate($unitType, $academicUnitId, $params);
 
         $sql .= " GROUP BY d.status";
         $stmt = $this->db->prepare($sql);
@@ -870,26 +975,12 @@ class Document extends Model {
         // Selesai hari ini
         $sqlToday = "
             SELECT COUNT(*) FROM {$this->table} d
+            JOIN document_types dt ON dt.id = d.document_type_id
             LEFT JOIN students s ON d.applicant_user_id = s.user_id AND d.applicant_type = 'mahasiswa'
             WHERE d.status = 'signed' AND DATE(d.updated_at) = CURRENT_DATE
         ";
         $paramsToday = [];
-        if ($unitType === 'prodi') {
-            $sqlToday .= " AND (d.applicant_academic_unit_id = :unit_id OR (d.applicant_academic_unit_id IS NULL AND s.academic_unit_id = :unit_id_s))";
-            $paramsToday['unit_id'] = $academicUnitId;
-            $paramsToday['unit_id_s'] = $academicUnitId;
-        } else {
-            $sqlToday .= " AND (
-                d.applicant_academic_unit_id = :unit_id 
-                OR d.applicant_academic_unit_id IN (SELECT id FROM academic_units WHERE parent_id = :unit_id_p)
-                OR s.academic_unit_id = :unit_id_s
-                OR s.academic_unit_id IN (SELECT id FROM academic_units WHERE parent_id = :unit_id_sp)
-            )";
-            $paramsToday['unit_id'] = $academicUnitId;
-            $paramsToday['unit_id_p'] = $academicUnitId;
-            $paramsToday['unit_id_s'] = $academicUnitId;
-            $paramsToday['unit_id_sp'] = $academicUnitId;
-        }
+        $sqlToday .= $this->staffScopePredicate($unitType, $academicUnitId, $paramsToday);
         $stmtToday = $this->db->prepare($sqlToday);
         $stmtToday->execute($paramsToday);
         $counts['completed_today'] = (int) $stmtToday->fetchColumn();
@@ -901,9 +992,8 @@ class Document extends Model {
      * Ringkasan Dashboard Staff TU (Layar 7, Query 7.1).
      */
     public function getStaffDashboardStats(int $academicUnitId, string $unitType = 'prodi'): array {
-        $whereUnit = ($unitType === 'jurusan')
-            ? "(d.applicant_academic_unit_id = :uid OR d.applicant_academic_unit_id IN (SELECT id FROM academic_units WHERE parent_id = :uid_p) OR s.academic_unit_id = :uid_s OR s.academic_unit_id IN (SELECT id FROM academic_units WHERE parent_id = :uid_sp))"
-            : "(d.applicant_academic_unit_id = :uid OR (d.applicant_academic_unit_id IS NULL AND s.academic_unit_id = :uid_s))";
+        $params = [];
+        $scopeSql = $this->staffScopePredicate($unitType, $academicUnitId, $params);
 
         $sql = "
             SELECT 
@@ -914,18 +1004,12 @@ class Document extends Model {
                 COUNT(CASE WHEN d.status = 'checking_staff' AND d.created_at < DATE_SUB(NOW(), INTERVAL 2 DAY) THEN 1 END) AS count_waiting_over_2_days,
                 (SELECT COUNT(*) FROM permintaan_dosen pd WHERE pd.status = 'baru') AS count_new_lecturer_requests
             FROM {$this->table} d
+            JOIN document_types dt ON dt.id = d.document_type_id
             LEFT JOIN students s ON d.applicant_user_id = s.user_id AND d.applicant_type = 'mahasiswa'
-            WHERE {$whereUnit}
+            WHERE 1=1
+            {$scopeSql}
         ";
         $stmt = $this->db->prepare($sql);
-        $params = [
-            'uid'   => $academicUnitId,
-            'uid_s' => $academicUnitId,
-        ];
-        if ($unitType === 'jurusan') {
-            $params['uid_p']  = $academicUnitId;
-            $params['uid_sp'] = $academicUnitId;
-        }
         $stmt->execute($params);
         $res = $stmt->fetch(\PDO::FETCH_ASSOC);
 
@@ -943,9 +1027,8 @@ class Document extends Model {
      * Tabel Dokumen Terlama Menunggu Pemeriksaan Staff TU (Layar 7, Query 7.2).
      */
     public function getOldestStaffQueueDocuments(int $academicUnitId, string $unitType = 'prodi', int $limit = 5): array {
-        $whereUnit = ($unitType === 'jurusan')
-            ? "(d.applicant_academic_unit_id = :uid OR d.applicant_academic_unit_id IN (SELECT id FROM academic_units WHERE parent_id = :uid_p) OR s.academic_unit_id = :uid_s OR s.academic_unit_id IN (SELECT id FROM academic_units WHERE parent_id = :uid_sp))"
-            : "(d.applicant_academic_unit_id = :uid OR (d.applicant_academic_unit_id IS NULL AND s.academic_unit_id = :uid_s))";
+        $params = [];
+        $scopeSql = $this->staffScopePredicate($unitType, $academicUnitId, $params);
 
         $sql = "
             SELECT 
@@ -965,16 +1048,14 @@ class Document extends Model {
             LEFT JOIN students s ON d.applicant_user_id = s.user_id AND d.applicant_type = 'mahasiswa'
             LEFT JOIN lecturers l ON d.applicant_user_id = l.user_id AND d.applicant_type = 'dosen'
             LEFT JOIN academic_units au ON d.applicant_academic_unit_id = au.id
-            WHERE d.status = 'checking_staff' AND {$whereUnit}
+            WHERE d.status = 'checking_staff'
+            {$scopeSql}
             ORDER BY d.created_at ASC
             LIMIT :lim
         ";
         $stmt = $this->db->prepare($sql);
-        $stmt->bindValue(':uid', $academicUnitId, \PDO::PARAM_INT);
-        $stmt->bindValue(':uid_s', $academicUnitId, \PDO::PARAM_INT);
-        if ($unitType === 'jurusan') {
-            $stmt->bindValue(':uid_p', $academicUnitId, \PDO::PARAM_INT);
-            $stmt->bindValue(':uid_sp', $academicUnitId, \PDO::PARAM_INT);
+        foreach ($params as $key => $value) {
+            $stmt->bindValue(':' . $key, (int) $value, \PDO::PARAM_INT);
         }
         $stmt->bindValue(':lim', $limit, \PDO::PARAM_INT);
         $stmt->execute();

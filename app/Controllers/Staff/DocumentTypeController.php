@@ -18,22 +18,44 @@ use App\Helpers\Flash;
 class DocumentTypeController extends Controller {
 
     /**
-     * Memeriksa hak akses: Hanya Staff TU yang boleh mengakses.
+     * Memeriksa hak akses: Hanya Staff TU berkategori Admin Jurusan yang boleh mengakses.
+     *
+     * @return array<string, mixed>
      */
-    private function checkAccess(): void {
+    private function checkAccess(): array {
         $user = auth_user();
         if (($user['role'] ?? '') !== 'staff_tu') {
             Flash::set('danger', 'Akses ditolak: Menu Jenis Dokumen hanya dapat diakses oleh Staff TU.');
             $this->redirect('/staff/dashboard');
             exit;
         }
+
+        $serviceCat = (string) ($user['service_category'] ?? $user['staff_service_category'] ?? '');
+        $unitType = (string) ($user['academic_unit_type'] ?? '');
+        $isJurusanAdmin = (stripos($serviceCat, 'Jurusan') !== false)
+            || ($unitType === 'jurusan' && stripos($serviceCat, 'Keuangan') === false && stripos($serviceCat, 'Prodi') === false);
+
+        if (!$isJurusanAdmin) {
+            Flash::set('danger', 'Akses ditolak: Menu Jenis Dokumen hanya dapat dikelola oleh Admin Jurusan.');
+            $this->redirect('/staff/dashboard');
+            exit;
+        }
+
+        if (empty($user['academic_unit_id'])) {
+            Flash::set('danger', 'Akses ditolak: Akun Staff TU belum terhubung ke unit akademik.');
+            $this->redirect('/staff/dashboard');
+            exit;
+        }
+
+        return $user;
     }
 
     /**
      * Daftar master jenis dokumen (Figma #277:1250 & #244:2)
      */
     public function index(Request $request, Response $response): void {
-        $this->checkAccess();
+        $user = $this->checkAccess();
+        $managedUnitIds = (new DocumentType())->getManagedUnitIds((int) $user['academic_unit_id']);
 
         $search = $request->input('search');
         $category = $request->input('category');
@@ -44,8 +66,8 @@ class DocumentTypeController extends Controller {
             $types = [];
             $counts = ['total' => 0, 'active' => 0, 'inactive' => 0];
         } else {
-            $types = $typeModel->getStaffDocumentTypes($search, $category, $status);
-            $counts = $typeModel->getStaffCounts($search, $category);
+            $types = $typeModel->getStaffDocumentTypes($search, $category, $status, $managedUnitIds);
+            $counts = $typeModel->getStaffCounts($search, $category, $managedUnitIds);
         }
 
         $this->render('staff.document-types.index', [
@@ -65,7 +87,8 @@ class DocumentTypeController extends Controller {
      * Form tambah jenis dokumen baru (Figma #255:1344)
      */
     public function create(Request $request, Response $response): void {
-        $this->checkAccess();
+        $user = $this->checkAccess();
+        $typeModel = new DocumentType();
 
         $this->render('staff.document-types.create', [
             'title'       => 'Tambah Jenis Dokumen',
@@ -73,6 +96,9 @@ class DocumentTypeController extends Controller {
                 ['label' => 'Jenis Dokumen', 'url' => '/staff/document-types'],
                 ['label' => 'Tambah jenis Dokumen', 'url' => null],
             ],
+            'units'            => $typeModel->getManagedUnits((int) $user['academic_unit_id']),
+            'defaultUnitId'    => (int) $user['academic_unit_id'],
+            'defaultUnitType'  => (string) ($user['academic_unit_type'] ?? 'jurusan'),
         ], 'staff');
     }
 
@@ -80,13 +106,18 @@ class DocumentTypeController extends Controller {
      * Simpan jenis dokumen baru permanen di database MySQL.
      */
     public function store(Request $request, Response $response): void {
-        $this->checkAccess();
+        $user = $this->checkAccess();
+        $typeModel = new DocumentType();
+        $managedUnitIds = $typeModel->getManagedUnitIds((int) $user['academic_unit_id']);
 
         $name = trim((string) $request->input('name', ''));
-        $category = trim((string) $request->input('category', 'Magang'));
         $description = trim((string) $request->input('description', ''));
-        $examiner = trim((string) $request->input('examiner', 'Admin Prodi'));
-        $flowDest = trim((string) $request->input('flow_destination', 'tu'));
+        $reviewScope = trim((string) $request->input('review_scope', ''));
+        $academicUnitId = (int) $request->input('academic_unit_id', 0);
+
+        if ($academicUnitId <= 0) {
+            $academicUnitId = (int) $user['academic_unit_id'];
+        }
 
         if (empty($name)) {
             Flash::set('danger', 'Nama jenis dokumen wajib diisi.');
@@ -94,18 +125,29 @@ class DocumentTypeController extends Controller {
             return;
         }
 
-        $user = auth_user();
-        $unitId = isset($user['academic_unit_id']) ? (int) $user['academic_unit_id'] : 1;
+        if (!in_array($academicUnitId, $managedUnitIds, true)) {
+            Flash::set('danger', 'Unit pemilik jenis dokumen berada di luar kewenangan Anda.');
+            $this->redirect('/staff/document-types/create');
+            return;
+        }
 
-        $typeModel = new DocumentType();
-        $newId = $typeModel->createType([
-            'name'             => $name,
-            'category'         => $category,
-            'description'      => $description,
-            'examiner'         => $examiner,
-            'flow_destination' => $flowDest,
-            'academic_unit_id' => $unitId,
-        ]);
+        try {
+            $newId = $typeModel->createType([
+                'name'             => $name,
+                'description'      => $description,
+                'review_scope'     => $reviewScope,
+                'academic_unit_id' => $academicUnitId,
+            ]);
+        } catch (\InvalidArgumentException $e) {
+            Flash::set('danger', $e->getMessage());
+            $this->redirect('/staff/document-types/create');
+            return;
+        } catch (\Throwable $e) {
+            error_log('[DocumentTypeController::store] ' . $e->getMessage());
+            Flash::set('danger', 'Jenis dokumen gagal disimpan. Silakan periksa kembali data Anda.');
+            $this->redirect('/staff/document-types/create');
+            return;
+        }
 
         // Jika ada berkas template awal yang diunggah
         if (!empty($_FILES['template_file']['tmp_name']) && is_uploaded_file($_FILES['template_file']['tmp_name'])) {
@@ -123,13 +165,13 @@ class DocumentTypeController extends Controller {
             $tmplModel = new DocumentTemplate();
             $tmplModel->createTemplate([
                 'document_type_id' => $newId,
-                'academic_unit_id' => $unitId,
+                'academic_unit_id' => $academicUnitId,
                 'name'             => $name,
                 'description'      => $description,
                 'file_path'        => 'storage/templates/' . $fileName,
                 'file_name'        => $fileName,
                 'file_size_kb'     => $fileSizeKb ?: 45,
-                'uploaded_by'      => (int) ($user['id'] ?? 1),
+                'uploaded_by'      => (int) ($user['user_id'] ?? $user['id'] ?? 1),
             ]);
         }
 
@@ -141,14 +183,14 @@ class DocumentTypeController extends Controller {
      * Form edit jenis dokumen (Figma #253:625)
      */
     public function edit(Request $request, Response $response, string $id): void {
-        $this->checkAccess();
-
+        $user = $this->checkAccess();
         $typeId = (int) $id;
         $typeModel = new DocumentType();
-        $type = $typeModel->getTypeWithRoute($typeId);
+        $managedUnitIds = $typeModel->getManagedUnitIds((int) $user['academic_unit_id']);
+        $type = $typeModel->getTypeWithRoute($typeId, $managedUnitIds);
 
         if (!$type) {
-            Flash::set('danger', 'Jenis dokumen tidak ditemukan.');
+            Flash::set('danger', 'Jenis dokumen tidak ditemukan atau berada di luar kewenangan Anda.');
             $this->redirect('/staff/document-types');
             return;
         }
@@ -162,6 +204,7 @@ class DocumentTypeController extends Controller {
                 ['label' => $docName, 'url' => null],
             ],
             'type'        => $type,
+            'units'       => $typeModel->getManagedUnits((int) $user['academic_unit_id']),
         ], 'staff');
     }
 
@@ -169,14 +212,21 @@ class DocumentTypeController extends Controller {
      * Perbarui data jenis dokumen di MySQL.
      */
     public function update(Request $request, Response $response, string $id): void {
-        $this->checkAccess();
-
+        $user = $this->checkAccess();
         $typeId = (int) $id;
+        $typeModel = new DocumentType();
+        $managedUnitIds = $typeModel->getManagedUnitIds((int) $user['academic_unit_id']);
+
+        if ($typeModel->getTypeWithRoute($typeId, $managedUnitIds) === null) {
+            Flash::set('danger', 'Jenis dokumen tidak ditemukan atau berada di luar kewenangan Anda.');
+            $this->redirect('/staff/document-types');
+            return;
+        }
+
         $name = trim((string) $request->input('name', ''));
-        $category = trim((string) $request->input('category', 'Magang'));
         $description = trim((string) $request->input('description', ''));
-        $examiner = trim((string) $request->input('examiner', 'Admin Prodi'));
-        $flowDest = trim((string) $request->input('flow_destination', 'tu'));
+        $reviewScope = trim((string) $request->input('review_scope', ''));
+        $academicUnitId = (int) $request->input('academic_unit_id', 0);
 
         if (empty($name)) {
             Flash::set('danger', 'Nama jenis dokumen wajib diisi.');
@@ -184,14 +234,29 @@ class DocumentTypeController extends Controller {
             return;
         }
 
-        $typeModel = new DocumentType();
-        $typeModel->updateType($typeId, [
-            'name'             => $name,
-            'category'         => $category,
-            'description'      => $description,
-            'examiner'         => $examiner,
-            'flow_destination' => $flowDest,
-        ]);
+        if ($academicUnitId <= 0 || !in_array($academicUnitId, $managedUnitIds, true)) {
+            Flash::set('danger', 'Unit pemilik jenis dokumen berada di luar kewenangan Anda.');
+            $this->redirect('/staff/document-types/' . $typeId . '/edit');
+            return;
+        }
+
+        try {
+            $typeModel->updateType($typeId, [
+                'name'             => $name,
+                'description'      => $description,
+                'review_scope'     => $reviewScope,
+                'academic_unit_id' => $academicUnitId,
+            ], $managedUnitIds);
+        } catch (\InvalidArgumentException $e) {
+            Flash::set('danger', $e->getMessage());
+            $this->redirect('/staff/document-types/' . $typeId . '/edit');
+            return;
+        } catch (\Throwable $e) {
+            error_log('[DocumentTypeController::update] ' . $e->getMessage());
+            Flash::set('danger', 'Perubahan jenis dokumen gagal disimpan.');
+            $this->redirect('/staff/document-types/' . $typeId . '/edit');
+            return;
+        }
 
         Flash::set('success', 'Perubahan jenis dokumen "' . $name . '" berhasil disimpan.');
         $this->redirect('/staff/document-types');
@@ -201,13 +266,17 @@ class DocumentTypeController extends Controller {
      * Toggle status aktif/nonaktif di MySQL.
      */
     public function toggleStatus(Request $request, Response $response, string $id): void {
-        $this->checkAccess();
+        $user = $this->checkAccess();
         $typeId = (int) $id;
-
         $typeModel = new DocumentType();
-        $typeModel->toggleStatus($typeId);
+        $managedUnitIds = $typeModel->getManagedUnitIds((int) $user['academic_unit_id']);
 
-        Flash::set('success', 'Status jenis dokumen berhasil diperbarui.');
+        if (!$typeModel->toggleStatus($typeId, $managedUnitIds)) {
+            Flash::set('danger', 'Jenis dokumen tidak ditemukan atau berada di luar kewenangan Anda.');
+        } else {
+            Flash::set('success', 'Status jenis dokumen berhasil diperbarui.');
+        }
+
         $this->redirect('/staff/document-types');
     }
 
@@ -215,17 +284,24 @@ class DocumentTypeController extends Controller {
      * Hapus jenis dokumen dengan pencegahan hapus jika telah digunakan.
      */
     public function destroy(Request $request, Response $response, string $id): void {
-        $this->checkAccess();
+        $user = $this->checkAccess();
         $typeId = (int) $id;
-
         $typeModel = new DocumentType();
+        $managedUnitIds = $typeModel->getManagedUnitIds((int) $user['academic_unit_id']);
+
+        if ($typeModel->getTypeWithRoute($typeId, $managedUnitIds) === null) {
+            Flash::set('danger', 'Jenis dokumen tidak ditemukan atau berada di luar kewenangan Anda.');
+            $this->redirect('/staff/document-types');
+            return;
+        }
+
         if ($typeModel->hasTransactions($typeId)) {
             Flash::set('danger', 'Jenis dokumen tidak dapat dihapus karena telah digunakan pada dokumen transaksi.');
             $this->redirect('/staff/document-types');
             return;
         }
 
-        $deleted = $typeModel->deleteType($typeId);
+        $deleted = $typeModel->deleteType($typeId, $managedUnitIds);
         if ($deleted) {
             Flash::set('success', 'Jenis dokumen berhasil dihapus.');
         } else {
