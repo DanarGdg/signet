@@ -16,6 +16,11 @@ _Avoid_: Pengajar, guru, pejabat (sebagai role akun)
 Tenaga kependidikan pengelola tata usaha pada tingkat jurusan atau program studi yang memeriksa kelayakan berkas awal dan mengelola administrasi persuratan.
 _Avoid_: Admin, operator, staf administrasi
 
+**Master Admin**:
+Pengguna sistem tingkat institusi dengan hak akses istimewa tertinggi untuk mengelola konfigurasi global, struktur unit kelembagaan, serta akun pengguna di seluruh sistem.
+_Avoid_: Super admin, administrator, root, admin sistem
+
+
 **Verifikator**:
 Peran penugasan pada tahapan persetujuan dokumen yang diemban oleh Dosen untuk memeriksa dan menyetujui (ACC) draf surat sebelum ditandatangani.
 _Avoid_: Pemeriksa berkas (khusus untuk Staff TU)
@@ -32,6 +37,11 @@ _Avoid_: Pemohon tunggal, target pemohon
 Akun pengguna yang secara teknis menginput atau mengunggah draf pengajuan ke sistem, baik untuk dirinya sendiri atau atas nama pihak lain.
 _Avoid_: Pengaju (jika bermakna ganda dengan subjek), uploader draf
 
+**Unit Akademik**:
+Satuan kerja struktural institusi (seperti jurusan atau program studi) yang menaungi civitas academica dan membatasi kewenangan administratif persuratan.
+_Avoid_: Departemen, fakultas, divisi, prodi (sebagai istilah generik unit)
+
+
 **Jenis Dokumen**:
 Klasifikasi master surat resmi yang menentukan cakupan jalur pengajuan, template berkas, dan blueprint alur persetujuan standar.
 _Avoid_: Tipe surat, kategori dokumen
@@ -43,6 +53,11 @@ _Avoid_: Template alur, workflow master
 **Tahapan Persetujuan Dokumen**:
 Rangkaian langkah verifikasi dan penandatanganan konkret pada suatu dokumen transaksi tertentu yang dapat disesuaikan per dokumen oleh Staff TU.
 _Avoid_: Verification steps, antrean pejabat
+
+**Lingkup Pemeriksaan**:
+Batasan kewenangan verifikasi draf dokumen oleh Staff TU yang ditentukan berdasarkan keterikatan unit akademik pemohon atau tujuan persuratan.
+_Avoid_: Review scope, filter TU, batasan verifikasi, antrean lokal
+
 
 **Kode Pengajuan**:
 Pengenal alfanumerik unik yang diterbitkan saat draf dokumen pertama kali diajukan untuk pelacakan alur antrean persetujuan.
@@ -107,10 +122,3 @@ _Avoid_: Import data, dump sql
 **Entitas Mati**:
 Tabel atau kolom basis data peninggalan skema awal yang tidak memiliki keterikatan fungsional atau tidak pernah diakses oleh logika aplikasi.
 _Avoid_: Dead table, tabel sampah, unused schema
-
-
-
-
-
-
-

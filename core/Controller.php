@@ -37,4 +37,8 @@ class Controller {
     public function redirect(string $url): void {
         (new Response())->redirect($url);
     }
+
+    public function flash(string $type, string $message): void {
+        \App\Helpers\Flash::set($type, $message);
+    }
 }
