@@ -38,10 +38,7 @@ class Controller {
         (new Response())->redirect($url);
     }
 
-    public function flash(string $key, mixed $value): void {
-        if (session_status() === PHP_SESSION_NONE) {
-            session_start();
-        }
-        $_SESSION['flash'][$key] = $value;
+    public function flash(string $type, string $message): void {
+        \App\Helpers\Flash::set($type, $message);
     }
 }

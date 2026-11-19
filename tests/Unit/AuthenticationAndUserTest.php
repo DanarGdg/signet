@@ -42,6 +42,7 @@ class AuthenticationAndUserTest {
             'testRoutesAdminAndDosenProtection',
             'testRoleSpecificDirectoryRoutesAndFilters',
             'testAtomicUserCRUD',
+            'testPermanentAcademicUnitDeletion',
         ];
 
         foreach ($methods as $method) {
@@ -293,7 +294,8 @@ class AuthenticationAndUserTest {
             'nim_nip' => 'NIM-' . bin2hex(random_bytes(4)),
             'academic_unit_id' => 5011,
             'semester' => 5,
-            'class_name' => '3B',
+            'class_name' => 'TK01 CCIT 5B',
+            'collaboration_path' => 'CCIT',
             'entry_year' => 2024,
             'phone' => '08123456789',
             'password' => 'secret123'
@@ -306,8 +308,33 @@ class AuthenticationAndUserTest {
         $this->assertEquals('CRUD Mahasiswa', $mhsProfile['name']);
         $this->assertEquals(2024, (int)($mhsProfile['entry_year'] ?? 0), "Entry year harus tersimpan");
         $this->assertEquals(5, (int)($mhsProfile['semester'] ?? 0));
+        $this->assertEquals('TK01 CCIT 5B', $mhsProfile['class_name']);
         $this->assertEquals($mhsData['nim_nip'], $mhsProfile['nim_nip']);
 
+        $this->assertCreateRejected(array_merge($mhsData, [
+            'email' => 'invalid_semester_' . bin2hex(random_bytes(4)) . '@test.com',
+            'nim_nip' => 'NIM-' . bin2hex(random_bytes(4)),
+            'semester' => 9,
+            'class_name' => 'TK01 CCIT 9A',
+        ]), 'semester');
+        $this->assertCreateRejected(array_merge($mhsData, [
+            'email' => 'mismatched_class_' . bin2hex(random_bytes(4)) . '@test.com',
+            'nim_nip' => 'NIM-' . bin2hex(random_bytes(4)),
+            'semester' => 2,
+            'class_name' => 'TK01 CCIT 3C',
+        ]), 'class_name');
+        $this->assertCreateRejected(array_merge($mhsData, [
+            'email' => 'invalid_class_letter_' . bin2hex(random_bytes(4)) . '@test.com',
+            'nim_nip' => 'NIM-' . bin2hex(random_bytes(4)),
+            'semester' => 5,
+            'class_name' => 'TK01 CCIT 5D',
+        ]), 'class_name');
+        $this->assertCreateRejected(array_merge($mhsData, [
+            'email' => 'invalid_collaboration_' . bin2hex(random_bytes(4)) . '@test.com',
+            'nim_nip' => 'NIM-' . bin2hex(random_bytes(4)),
+            'collaboration_path' => 'INVALID',
+            'class_name' => 'TK01 INVALID 5A',
+        ]), 'collaboration_path');
         // 2. Create Dosen dengan NIDN
         $dsnEmail = 'crud_dsn_' . bin2hex(random_bytes(4)) . '@test.com';
         $nidnValue = 'NIDN-' . bin2hex(random_bytes(4));
@@ -412,14 +439,16 @@ class AuthenticationAndUserTest {
         ");
         $affiliationCount->execute(['user_id' => $affiliatedLecturerId]);
         $this->assertEquals(1, (int) $affiliationCount->fetchColumn(), 'Menghapus semua afiliasi tambahan harus mempertahankan homebase utama.');
-        $this->assertTrue($unitModel->deactivateJurusan($testJurusanId), 'Jurusan harus dapat dinonaktifkan secara aman.');
-        $this->assertEquals(0, (int) $unitModel->find($testJurusanId)['is_active'], 'Jurusan yang dihapus harus menjadi nonaktif.');
-        $this->assertEquals(0, (int) $unitModel->find($testProdiId)['is_active'], 'Prodi turunan harus ikut dinonaktifkan.');
+        $this->assertTrue($unitModel->deleteJurusanPermanently($testJurusanId) !== null, 'Jurusan dan Prodi turunannya harus dapat dihapus permanen.');
+        $this->assertEquals(null, $unitModel->find($testJurusanId), 'Jurusan yang dihapus harus tidak lagi tersimpan.');
+        $this->assertEquals(null, $unitModel->find($testProdiId), 'Prodi turunan harus ikut terhapus permanen.');
+        $this->assertTrue($this->userModel->find($affiliatedLecturerId) !== null, 'Akun Dosen yang hanya ber-homebase di luar unit tetap dipertahankan setelah afiliasi dihapus.');
 
         $roleAvailability = [];
         foreach ((new AcademicUnit())->getActiveUnitsWithLecturerRoleStatus() as $unit) {
             $roleAvailability[(int) $unit['id']] = $unit;
         }
+
         $this->assertEquals(1, (int) $roleAvailability[501]['has_kajur']);
         $this->assertEquals(1, (int) $roleAvailability[2]['has_kaprodi']);
 
@@ -581,7 +610,8 @@ class AuthenticationAndUserTest {
             'nim_nip' => $updatedNim,
             'academic_unit_id' => 5011,
             'semester' => 6,
-            'class_name' => '6A',
+            'class_name' => 'TK01 CCIT 6A',
+            'collaboration_path' => 'CCIT',
             'entry_year' => 2025,
             'phone' => '08111111111',
         ]));
@@ -589,9 +619,19 @@ class AuthenticationAndUserTest {
         $this->assertEquals('CRUD Mahasiswa Updated', $updatedProfile['name']);
         $this->assertEquals(2025, (int)$updatedProfile['entry_year']);
         $this->assertEquals(6, (int)$updatedProfile['semester']);
-        $this->assertEquals('6A', $updatedProfile['class_name']);
+        $this->assertEquals('TK01 CCIT 6A', $updatedProfile['class_name']);
         $this->assertEquals($updatedEmail, $updatedProfile['email']);
 
+        try {
+            $this->userModel->updateUserWithProfile($mhsUserId, [
+                'semester' => 2,
+                'class_name' => 'TK01 CCIT 3B',
+                'collaboration_path' => 'CCIT',
+            ]);
+            throw new RuntimeException('Kelas yang tidak sesuai dengan semester harus ditolak saat update');
+        } catch (\App\Models\UserProfileValidationException $e) {
+            $this->assertTrue(isset($e->errors()['class_name']), 'Kelas tidak sesuai harus dilaporkan sebagai error saat update.');
+        }
         $resetResult = $this->userModel->resetPassword($mhsUserId, 'newpassword');
         $this->assertTrue($resetResult, "Reset password harus berhasil");
 
@@ -675,4 +715,205 @@ class AuthenticationAndUserTest {
             throw new RuntimeException($message . " (Condition is not false)");
         }
     }
+    public function testPermanentAcademicUnitDeletion(): void {
+        $unitModel = new AcademicUnit();
+        $suffix = strtoupper(bin2hex(random_bytes(5)));
+        $jurusanId = (int) $unitModel->createJurusan([
+            'name' => 'Hapus Permanen ' . $suffix,
+            'code' => 'HP' . $suffix,
+        ]);
+        $this->cleanupUnitIds[] = $jurusanId;
+        $prodiId = (int) $unitModel->createProdi([
+            'name' => 'Prodi Hapus ' . $suffix,
+            'code' => 'PH' . $suffix,
+            'parent_id' => $jurusanId,
+        ]);
+        $this->cleanupUnitIds[] = $prodiId;
+        $siblingProdiId = (int) $unitModel->createProdi([
+            'name' => 'Prodi Tetap ' . $suffix,
+            'code' => 'PT' . $suffix,
+            'parent_id' => $jurusanId,
+        ]);
+        $this->cleanupUnitIds[] = $siblingProdiId;
+
+        $studentId = $this->userModel->createUserWithProfile([
+            'email' => 'delete_student_' . strtolower($suffix) . '@test.com',
+            'name' => 'Mahasiswa Hapus ' . $suffix,
+            'role' => 'mahasiswa',
+            'nim_nip' => 'NIM-' . $suffix,
+            'academic_unit_id' => $prodiId,
+        ]);
+        $siblingStudentId = $this->userModel->createUserWithProfile([
+            'email' => 'keep_student_' . strtolower($suffix) . '@test.com',
+            'name' => 'Mahasiswa Tetap ' . $suffix,
+            'role' => 'mahasiswa',
+            'nim_nip' => 'NIMK-' . $suffix,
+            'academic_unit_id' => $siblingProdiId,
+        ]);
+        $staffId = $this->userModel->createUserWithProfile([
+            'email' => 'delete_staff_' . strtolower($suffix) . '@test.com',
+            'name' => 'Staff Hapus ' . $suffix,
+            'role' => 'staff_tu',
+            'nim_nip' => 'NIPST-' . $suffix,
+            'academic_unit_id' => $prodiId,
+            'service_category' => 'Admin Prodi',
+        ]);
+        $lecturerId = $this->userModel->createUserWithProfile([
+            'email' => 'delete_lecturer_' . strtolower($suffix) . '@test.com',
+            'name' => 'Dosen Hapus ' . $suffix,
+            'role' => 'dosen',
+            'nim_nip' => 'NIPDS-' . $suffix,
+            'academic_unit_id' => $prodiId,
+            'position' => 'Dosen Pengajar',
+        ]);
+        $this->cleanupUserIds = array_merge($this->cleanupUserIds, [
+            $studentId,
+            $siblingStudentId,
+            $staffId,
+            $lecturerId,
+        ]);
+        $this->db->prepare('UPDATE academic_units SET admin_user_id = :user_id WHERE id = :unit_id')
+            ->execute(['user_id' => $staffId, 'unit_id' => $prodiId]);
+
+        $typeStmt = $this->db->prepare("
+            INSERT INTO document_types (name, code, category, review_scope, academic_unit_id, description, is_active)
+            VALUES (:name, :code, 'pejabat', 'prodi', :unit_id, 'Permanent delete test.', 1)
+        ");
+        $typeStmt->execute([
+            'name' => 'Jenis Hapus ' . $suffix,
+            'code' => 'DEL-' . $suffix,
+            'unit_id' => $prodiId,
+        ]);
+        $prodiTypeId = (int) $this->db->lastInsertId();
+        $typeStmt->execute([
+            'name' => 'Jenis Jurusan ' . $suffix,
+            'code' => 'DELJ-' . $suffix,
+            'unit_id' => $jurusanId,
+        ]);
+        $jurusanTypeId = (int) $this->db->lastInsertId();
+
+        $templateStmt = $this->db->prepare("
+            INSERT INTO document_templates
+                (document_type_id, academic_unit_id, name, file_path, uploaded_by, is_active)
+            VALUES (:type_id, :unit_id, :name, :path, :uploader, 1)
+        ");
+        $templateStmt->execute([
+            'type_id' => $prodiTypeId,
+            'unit_id' => $prodiId,
+            'name' => 'Template Hapus ' . $suffix,
+            'path' => 'storage/templates/delete-' . strtolower($suffix) . '.docx',
+            'uploader' => $staffId,
+        ]);
+        $prodiTemplateId = (int) $this->db->lastInsertId();
+        $templateStmt->execute([
+            'type_id' => $jurusanTypeId,
+            'unit_id' => $jurusanId,
+            'name' => 'Template Jurusan Hapus ' . $suffix,
+            'path' => 'storage/templates/delete-jurusan-' . strtolower($suffix) . '.docx',
+            'uploader' => $staffId,
+        ]);
+        $jurusanTemplateId = (int) $this->db->lastInsertId();
+
+        $documentStmt = $this->db->prepare("
+            INSERT INTO documents (
+                submission_code, title, document_type_id, created_by, applicant_type,
+                applicant_user_id, applicant_academic_unit_id, route_type, status, current_step
+            ) VALUES (:code, :title, :type_id, :creator, 'mahasiswa', :applicant, :unit_id, 'pejabat', 'signed', 1)
+        ");
+        $documentStmt->execute([
+            'code' => 'DEL-' . $suffix,
+            'title' => 'Dokumen Hapus Prodi ' . $suffix,
+            'type_id' => $prodiTypeId,
+            'creator' => $studentId,
+            'applicant' => $studentId,
+            'unit_id' => $prodiId,
+        ]);
+        $prodiDocumentId = (int) $this->db->lastInsertId();
+        $documentStmt->execute([
+            'code' => 'DELJ-' . $suffix,
+            'title' => 'Dokumen Hapus Jurusan ' . $suffix,
+            'type_id' => $jurusanTypeId,
+            'creator' => $siblingStudentId,
+            'applicant' => $siblingStudentId,
+            'unit_id' => $siblingProdiId,
+        ]);
+        $jurusanDocumentId = (int) $this->db->lastInsertId();
+
+        $this->db->prepare("
+            INSERT INTO document_approval_steps (document_id, step_order, approver_user_id, role_label, status)
+            VALUES (:document_id, 1, :approver, 'Kaprodi', 'approved')
+        ")->execute(['document_id' => $prodiDocumentId, 'approver' => $lecturerId]);
+        $stepId = (int) $this->db->lastInsertId();
+        $this->db->prepare("
+            INSERT INTO signatures (document_id, user_id, document_approval_step_id, signature_type)
+            VALUES (:document_id, :user_id, :step_id, 'digital')
+        ")->execute(['document_id' => $prodiDocumentId, 'user_id' => $lecturerId, 'step_id' => $stepId]);
+        $this->db->prepare("
+            INSERT INTO letter_numbers
+                (document_id, academic_unit_id, letter_number, sequence_number, year, allocated_by)
+            VALUES (:document_id, :unit_id, :number, 9991, 2026, :user_id)
+        ")->execute([
+            'document_id' => $prodiDocumentId,
+            'unit_id' => $prodiId,
+            'number' => 'DEL/' . $suffix,
+            'user_id' => $staffId,
+        ]);
+
+        $requestStmt = $this->db->prepare("
+            INSERT INTO permintaan_dosen
+                (request_code, title, document_type_id, requester_id, assigned_staff_id, purpose)
+            VALUES (:code, :title, :type_id, :requester, :staff, 'Permanent delete test.')
+        ");
+        $requestStmt->execute([
+            'code' => 'DEL-' . $suffix,
+            'title' => 'Permintaan Hapus ' . $suffix,
+            'type_id' => $prodiTypeId,
+            'requester' => $lecturerId,
+            'staff' => $staffId,
+        ]);
+        $requestId = (int) $this->db->lastInsertId();
+        $this->db->prepare("
+            INSERT INTO lampiran_permintaan_dosen (request_id, file_name, file_path, file_size)
+            VALUES (:request_id, 'fixture.docx', :path, 100)
+        ")->execute([
+            'request_id' => $requestId,
+            'path' => 'uploads/permintaan_dosen/delete-' . strtolower($suffix) . '.docx',
+        ]);
+
+        $deletedProdi = (new AcademicUnit())->deleteProdiPermanently($prodiId);
+        $this->assertTrue($deletedProdi !== null, 'Penghapusan permanen Prodi harus berhasil.');
+        $this->assertEquals(1, (int) $deletedProdi['units'], 'Penghapusan Prodi hanya menghapus satu unit.');
+        $this->assertEquals(1, (int) $deletedProdi['students'], 'Jumlah mahasiswa Prodi terhapus harus dilaporkan.');
+        $this->assertEquals(null, $unitModel->find($prodiId), 'Prodi yang dihapus tidak lagi ada.');
+        $this->assertTrue($unitModel->find($jurusanId) !== null, 'Jurusan induk tetap ada saat Prodi dihapus.');
+        $this->assertTrue($unitModel->find($siblingProdiId) !== null, 'Prodi saudara tetap ada saat Prodi dihapus.');
+        foreach ([$studentId, $staffId, $lecturerId] as $deletedUserId) {
+            $this->assertEquals(null, $this->userModel->find($deletedUserId), 'Akun yang terkait Prodi ikut terhapus.');
+        }
+        $this->assertTrue($this->userModel->find($siblingStudentId) !== null, 'Mahasiswa di Prodi saudara tetap ada.');
+        $this->assertEquals(0, (int) $this->scalar('SELECT COUNT(*) FROM documents WHERE id = :id', ['id' => $prodiDocumentId]), 'Dokumen terkait Prodi ikut terhapus.');
+        $this->assertEquals(0, (int) $this->scalar('SELECT COUNT(*) FROM document_templates WHERE id = :id', ['id' => $prodiTemplateId]), 'Template terkait Prodi ikut terhapus.');
+        $this->assertEquals(0, (int) $this->scalar('SELECT COUNT(*) FROM document_types WHERE id = :id', ['id' => $prodiTypeId]), 'Jenis dokumen terkait Prodi ikut terhapus.');
+        $this->assertEquals(0, (int) $this->scalar('SELECT COUNT(*) FROM letter_numbers WHERE document_id = :id', ['id' => $prodiDocumentId]), 'Nomor surat terkait Prodi ikut terhapus.');
+        $this->assertEquals(0, (int) $this->scalar('SELECT COUNT(*) FROM permintaan_dosen WHERE id = :id', ['id' => $requestId]), 'Permintaan dan lampirannya terkait Prodi ikut terhapus.');
+        $this->assertTrue($unitModel->find($jurusanId) !== null && $unitModel->find($siblingProdiId) !== null, 'Penghapusan Prodi tidak menghapus Jurusan atau Prodi lainnya.');
+
+        $deletedJurusan = (new AcademicUnit())->deleteJurusanPermanently($jurusanId);
+        $this->assertTrue($deletedJurusan !== null, 'Penghapusan permanen Jurusan harus berhasil.');
+        $this->assertEquals(2, (int) $deletedJurusan['units'], 'Penghapusan Jurusan mencakup Jurusan dan Prodi yang tersisa.');
+        $this->assertEquals(1, (int) $deletedJurusan['students'], 'Mahasiswa di seluruh Prodi Jurusan ikut terhapus.');
+        $this->assertEquals(null, $unitModel->find($jurusanId), 'Jurusan yang dihapus tidak lagi ada.');
+        $this->assertEquals(null, $unitModel->find($siblingProdiId), 'Prodi tersisa ikut terhapus bersama Jurusan.');
+        $this->assertEquals(null, $this->userModel->find($siblingStudentId), 'Mahasiswa Prodi turunan ikut terhapus bersama Jurusan.');
+        $this->assertEquals(0, (int) $this->scalar('SELECT COUNT(*) FROM documents WHERE id = :id', ['id' => $jurusanDocumentId]), 'Dokumen terkait Jurusan ikut terhapus.');
+        $this->assertEquals(0, (int) $this->scalar('SELECT COUNT(*) FROM document_templates WHERE id = :id', ['id' => $jurusanTemplateId]), 'Template terkait Jurusan ikut terhapus.');
+        $this->assertEquals(0, (int) $this->scalar('SELECT COUNT(*) FROM document_types WHERE id = :id', ['id' => $jurusanTypeId]), 'Jenis dokumen terkait Jurusan ikut terhapus.');
+    }
+
+    private function scalar(string $sql, array $params = []): mixed {
+        $stmt = $this->db->prepare($sql);
+        $stmt->execute($params);
+        return $stmt->fetchColumn();
+    }
+
 }

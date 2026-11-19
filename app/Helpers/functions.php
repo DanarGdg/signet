@@ -5,6 +5,9 @@ use App\Helpers\Session;
 
 if (!function_exists('base_url')) {
     function base_url(string $path = ''): string {
+        if (str_starts_with($path, 'http://') || str_starts_with($path, 'https://')) {
+            return $path;
+        }
         $config = require BASE_PATH . '/config/app.php';
         $baseUrl = rtrim($config['base_url'], '/');
         $path = ltrim($path, '/');

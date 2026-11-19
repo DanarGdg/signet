@@ -407,7 +407,6 @@ function syncReviewScope() {
             if (tuScopeWrapper) tuScopeWrapper.style.display = '';
         }
     }
-
     const requiredUnitType = scope === 'jurusan' ? 'jurusan' : null;
 
     let selectedOption = unitSelect.options[unitSelect.selectedIndex];

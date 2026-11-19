@@ -110,19 +110,17 @@
                                                 <path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"></path>
                                             </svg>
                                         </button>
-                                        <?php if ((int) $j['is_active'] === 1): ?>
-                                            <form action="<?= base_url('/admin/jurusan/' . (int) $j['id'] . '/delete') ?>" method="POST" style="display: inline;"
-                                                  onsubmit="return confirm('Nonaktifkan Jurusan ini beserta seluruh Prodi di dalamnya? Data historis tetap disimpan.');">
-                                                <?= csrf_field() ?>
-                                                <button type="submit" class="staff-icon-action staff-icon-action--outline" data-tooltip="Hapus Jurusan" aria-label="Hapus Jurusan <?= e($j['name']) ?>">
-                                                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                                                        <polyline points="3 6 5 6 21 6"></polyline>
-                                                        <path d="M19 6l-1 14H6L5 6"></path>
-                                                        <path d="M10 11v6M14 11v6"></path>
-                                                    </svg>
-                                                </button>
-                                            </form>
-                                        <?php endif; ?>
+                                        <form action="<?= base_url('/admin/jurusan/' . (int) $j['id'] . '/delete') ?>" method="POST" style="display: inline;"
+                                              onsubmit="return confirm('HAPUS PERMANEN Jurusan beserta seluruh Prodi, akun, dokumen, template, dan data terkait? Tindakan ini tidak dapat dibatalkan.');">
+                                            <?= csrf_field() ?>
+                                            <button type="submit" class="staff-icon-action staff-icon-action--outline" data-tooltip="Hapus Jurusan permanen" aria-label="Hapus Jurusan <?= e($j['name']) ?>">
+                                                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                                    <polyline points="3 6 5 6 21 6"></polyline>
+                                                    <path d="M19 6l-1 14H6L5 6"></path>
+                                                    <path d="M10 11v6M14 11v6"></path>
+                                                </svg>
+                                            </button>
+                                        </form>
                                     </div>
                                 </td>
                             </tr>

@@ -21,14 +21,29 @@ $page = (int) ($pagination['page'] ?? 1);
 $pages = (int) ($pagination['pages'] ?? 1);
 $addInput = $formMode === 'add' ? $oldInput : [];
 $editInput = $formMode === 'edit' ? $oldInput : [];
+$addSemesterValue = filter_var($addInput['semester'] ?? 1, FILTER_VALIDATE_INT);
+$addSemester = $addSemesterValue !== false && $addSemesterValue >= 1 && $addSemesterValue <= 8 ? $addSemesterValue : 1;
+$editSemesterValue = filter_var($editInput['semester'] ?? 1, FILTER_VALIDATE_INT);
+$editSemester = $editSemesterValue !== false && $editSemesterValue >= 1 && $editSemesterValue <= 8 ? $editSemesterValue : 1;
 $formJurusanId = (int) ($addInput['jurusan_id'] ?? $currentJurusanId);
 $addUnitId = (int) ($addInput['academic_unit_id'] ?? $currentProdiId);
+$addProdiCode = '';
+$editProdiCode = '';
 foreach ($allProdis as $prodi) {
     if ((int) $prodi['id'] === $addUnitId) {
         $formJurusanId = (int) $prodi['parent_id'];
-        break;
+        $addProdiCode = (string) $prodi['code'];
+    }
+    if ((int) $prodi['id'] === (int) ($editInput['academic_unit_id'] ?? 0)) {
+        $editProdiCode = (string) $prodi['code'];
     }
 }
+$addCollaborationPath = in_array($addInput['collaboration_path'] ?? '', ['CCIT', 'MSU', 'JGU'], true)
+    ? (string) $addInput['collaboration_path']
+    : '';
+$editCollaborationPath = in_array($editInput['collaboration_path'] ?? '', ['CCIT', 'MSU', 'JGU'], true)
+    ? (string) $editInput['collaboration_path']
+    : '';
 $fieldError = static function (string $field) use ($formErrors): string {
     if (!isset($formErrors[$field])) {
         return '';
@@ -123,7 +138,7 @@ $resetAction = isset($oldInput['id']) ? base_url('/admin/pengguna/' . (int) $old
                     <span class="admin-user-sr-only">Semester</span>
                     <select class="admin-filter-select" name="semester" aria-label="Filter semester">
                         <option value="">Semua semester</option>
-                        <?php for ($semesterOption = 1; $semesterOption <= 14; $semesterOption++): ?>
+                        <?php for ($semesterOption = 1; $semesterOption <= 8; $semesterOption++): ?>
                             <option value="<?= $semesterOption ?>" <?= $currentSemester === $semesterOption ? 'selected' : '' ?>>Semester <?= $semesterOption ?></option>
                         <?php endfor; ?>
                     </select>
@@ -164,7 +179,13 @@ $resetAction = isset($oldInput['id']) ? base_url('/admin/pengguna/' . (int) $old
                                 <td><strong><?= e($student['name'] ?? '-') ?></strong></td>
                                 <td><?= e($student['email'] ?? '-') ?></td>
                                 <td><?= (int) ($student['semester'] ?? 0) ?></td>
-                                <td><?= e($student['class_name'] ?? '-') ?></td>
+                                <?php
+                                $displayClass = (string) ($student['class_name'] ?? '-');
+                                if (preg_match('/^[1-8][A-D]$/', $displayClass) === 1 && !empty($student['prodi_code'])) {
+                                    $displayClass = $student['prodi_code'] . ' ' . $displayClass;
+                                }
+                                ?>
+                                <td><?= e($displayClass) ?></td>
                                 <td><?= e($student['entry_year'] ?? '-') ?></td>
                                 <td><span class="admin-badge <?= (int) $student['is_active'] === 1 ? 'admin-badge--active' : 'admin-badge--inactive' ?>"><?= (int) $student['is_active'] === 1 ? 'Aktif' : 'Nonaktif' ?></span></td>
                                 <td>
@@ -244,13 +265,40 @@ $resetAction = isset($oldInput['id']) ? base_url('/admin/pengguna/' . (int) $old
                         <select class="admin-form-select" name="academic_unit_id" id="studentAddProdi" required>
                             <option value="">Pilih Program Studi</option>
                             <?php foreach ($allProdis as $prodi): if ((int) $prodi['is_active'] !== 1) continue; ?>
-                                <option value="<?= (int) $prodi['id'] ?>" data-jurusan-id="<?= (int) $prodi['parent_id'] ?>" <?= $addUnitId === (int) $prodi['id'] ? 'selected' : '' ?>><?= e($prodi['name']) ?> (<?= e($prodi['code']) ?>)</option>
+                                <option value="<?= (int) $prodi['id'] ?>" data-jurusan-id="<?= (int) $prodi['parent_id'] ?>" data-prodi-code="<?= e($prodi['code']) ?>" <?= $addUnitId === (int) $prodi['id'] ? 'selected' : '' ?>><?= e($prodi['name']) ?> (<?= e($prodi['code']) ?>)</option>
                             <?php endforeach; ?>
                         </select>
                         <?= $fieldError('academic_unit_id') ?>
                     </label>
-                    <label class="admin-form-group"><span class="admin-form-label">Semester *</span><input class="admin-form-input" type="number" name="semester" min="1" max="14" required value="<?= e($addInput['semester'] ?? '1') ?>"><?= $fieldError('semester') ?></label>
-                    <label class="admin-form-group"><span class="admin-form-label">Kelas *</span><input class="admin-form-input" name="class_name" required maxlength="20" value="<?= e($addInput['class_name'] ?? '1A') ?>"><?= $fieldError('class_name') ?></label>
+                    <label class="admin-form-group"><span class="admin-form-label">Jalur kerja sama *</span>
+                        <select class="admin-form-select" name="collaboration_path" id="studentAddCollaboration">
+                            <option value="" <?= $addCollaborationPath === '' ? 'selected' : '' ?>>Bukan jalur kerja sama</option>
+                            <?php foreach (['CCIT', 'MSU', 'JGU'] as $path): ?>
+                                <option value="<?= e($path) ?>" <?= $addCollaborationPath === $path ? 'selected' : '' ?>><?= e($path) ?></option>
+                            <?php endforeach; ?>
+                        </select>
+                        <?= $fieldError('collaboration_path') ?>
+                    </label>
+                    <label class="admin-form-group"><span class="admin-form-label">Semester *</span>
+                        <select class="admin-form-select" name="semester" id="studentAddSemester" required>
+                            <?php for ($semesterOption = 1; $semesterOption <= 8; $semesterOption++): ?>
+                                <option value="<?= $semesterOption ?>" <?= $addSemester === $semesterOption ? 'selected' : '' ?>>Semester <?= $semesterOption ?></option>
+                            <?php endfor; ?>
+                        </select>
+                        <?= $fieldError('semester') ?>
+                    </label>
+                    <label class="admin-form-group"><span class="admin-form-label">Kelas *</span>
+                        <select class="admin-form-select" name="class_name" id="studentAddClass" data-prodi-code="<?= e($addProdiCode) ?>" data-initial-class="<?= e($addInput['class_name'] ?? '') ?>" <?= $addProdiCode === '' ? 'disabled' : '' ?> required>
+                            <option value="">Pilih kelas</option>
+                            <?php foreach (['A', 'B', 'C'] as $classLetter): ?>
+                                <?php $classOption = trim($addProdiCode . ' ' . ($addCollaborationPath !== '' ? $addCollaborationPath . ' ' : '') . $addSemester . $classLetter); ?>
+                                <?php if ($addProdiCode !== ''): ?>
+                                    <option value="<?= e($classOption) ?>" <?= ($addInput['class_name'] ?? '') === $classOption ? 'selected' : '' ?>><?= e($classOption) ?></option>
+                                <?php endif; ?>
+                            <?php endforeach; ?>
+                        </select>
+                        <?= $fieldError('class_name') ?>
+                    </label>
                     <label class="admin-form-group"><span class="admin-form-label">Angkatan</span><input class="admin-form-input" type="number" name="entry_year" min="1900" max="<?= (int) date('Y') + 1 ?>" value="<?= e($addInput['entry_year'] ?? date('Y')) ?>"><?= $fieldError('entry_year') ?></label>
                     <label class="admin-form-group"><span class="admin-form-label">Kata sandi</span><input class="admin-form-input" type="password" name="password" autocomplete="new-password"><span class="admin-form-help">Kosongkan untuk menggunakan kata sandi default.</span><?= $fieldError('password') ?></label>
                 </div>
@@ -292,13 +340,40 @@ $resetAction = isset($oldInput['id']) ? base_url('/admin/pengguna/' . (int) $old
                         <select class="admin-form-select" id="studentEditProdi" name="academic_unit_id" required>
                             <option value="">Pilih Program Studi</option>
                             <?php foreach ($allProdis as $prodi): if ((int) $prodi['is_active'] !== 1) continue; ?>
-                                <option value="<?= (int) $prodi['id'] ?>" data-jurusan-id="<?= (int) $prodi['parent_id'] ?>" <?= (int) ($editInput['academic_unit_id'] ?? 0) === (int) $prodi['id'] ? 'selected' : '' ?>><?= e($prodi['name']) ?> (<?= e($prodi['code']) ?>)</option>
+                                <option value="<?= (int) $prodi['id'] ?>" data-jurusan-id="<?= (int) $prodi['parent_id'] ?>" data-prodi-code="<?= e($prodi['code']) ?>" <?= (int) ($editInput['academic_unit_id'] ?? 0) === (int) $prodi['id'] ? 'selected' : '' ?>><?= e($prodi['name']) ?> (<?= e($prodi['code']) ?>)</option>
                             <?php endforeach; ?>
                         </select>
                         <?= $fieldError('academic_unit_id') ?>
                     </label>
-                    <label class="admin-form-group"><span class="admin-form-label">Semester *</span><input class="admin-form-input" id="editUserSemester" type="number" min="1" max="14" name="semester" required value="<?= e($editInput['semester'] ?? '') ?>"><?= $fieldError('semester') ?></label>
-                    <label class="admin-form-group"><span class="admin-form-label">Kelas *</span><input class="admin-form-input" id="editUserClass" name="class_name" required maxlength="20" value="<?= e($editInput['class_name'] ?? '') ?>"><?= $fieldError('class_name') ?></label>
+                    <label class="admin-form-group"><span class="admin-form-label">Jalur kerja sama *</span>
+                        <select class="admin-form-select" id="editStudentCollaboration" name="collaboration_path">
+                            <option value="" <?= $editCollaborationPath === '' ? 'selected' : '' ?>>Bukan jalur kerja sama</option>
+                            <?php foreach (['CCIT', 'MSU', 'JGU'] as $path): ?>
+                                <option value="<?= e($path) ?>" <?= $editCollaborationPath === $path ? 'selected' : '' ?>><?= e($path) ?></option>
+                            <?php endforeach; ?>
+                        </select>
+                        <?= $fieldError('collaboration_path') ?>
+                    </label>
+                    <label class="admin-form-group"><span class="admin-form-label">Semester *</span>
+                        <select class="admin-form-select" id="editUserSemester" name="semester" required>
+                            <?php for ($semesterOption = 1; $semesterOption <= 8; $semesterOption++): ?>
+                                <option value="<?= $semesterOption ?>" <?= $editSemester === $semesterOption ? 'selected' : '' ?>>Semester <?= $semesterOption ?></option>
+                            <?php endfor; ?>
+                        </select>
+                        <?= $fieldError('semester') ?>
+                    </label>
+                    <label class="admin-form-group"><span class="admin-form-label">Kelas *</span>
+                        <select class="admin-form-select" id="editUserClass" name="class_name" data-prodi-code="<?= e($editProdiCode) ?>" data-initial-class="<?= e($editInput['class_name'] ?? '') ?>" <?= $editProdiCode === '' ? 'disabled' : '' ?> required>
+                            <option value="">Pilih kelas</option>
+                            <?php foreach (['A', 'B', 'C'] as $classLetter): ?>
+                                <?php $classOption = trim($editProdiCode . ' ' . ($editCollaborationPath !== '' ? $editCollaborationPath . ' ' : '') . $editSemester . $classLetter); ?>
+                                <?php if ($editProdiCode !== ''): ?>
+                                    <option value="<?= e($classOption) ?>" <?= ($editInput['class_name'] ?? '') === $classOption ? 'selected' : '' ?>><?= e($classOption) ?></option>
+                                <?php endif; ?>
+                            <?php endforeach; ?>
+                        </select>
+                        <?= $fieldError('class_name') ?>
+                    </label>
                     <label class="admin-form-group"><span class="admin-form-label">Angkatan</span><input class="admin-form-input" id="editUserEntryYear" type="number" name="entry_year" value="<?= e($editInput['entry_year'] ?? '') ?>"><?= $fieldError('entry_year') ?></label>
                 </div>
             </div>
