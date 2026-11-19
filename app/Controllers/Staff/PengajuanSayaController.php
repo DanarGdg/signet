@@ -171,7 +171,7 @@ class PengajuanSayaController extends Controller {
             'submission'    => $submission,
             'sidebarActive' => $submission['sidebar'],
             'breadcrumbs'   => [
-                'Pengajuan Saya'       => base_url($submission['list_url']),
+                'Pengajuan Saya'       => $submission['list_url'],
                 $submission['title']   => null,
             ],
             'stylesheets'   => ['css/staff-pengajuan-detail.css'],

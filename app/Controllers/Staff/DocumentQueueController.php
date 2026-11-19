@@ -195,7 +195,7 @@ class DocumentQueueController extends Controller {
         $doc = $this->documentModel->find($docId);
 
         if (!$doc || $this->staffScopeDenied($docId, $user)) {
-            $this->flash('error', 'Dokumen tidak ditemukan.');
+            $this->flash('danger', 'Dokumen tidak ditemukan.');
             $this->redirect('/staff/queue');
             return;
         }
@@ -234,7 +234,7 @@ class DocumentQueueController extends Controller {
         $this->render('staff.document-queue.detail', [
             'title'         => $pageTitle,
             'breadcrumbs'   => [
-                'Antrean Dokumen' => base_url('/staff/queue/' . $backTab),
+                'Antrean Dokumen' => '/staff/queue/' . $backTab,
                 $pageTitle        => null,
             ],
             'user'          => $user,
@@ -306,7 +306,7 @@ class DocumentQueueController extends Controller {
         $user = Session::get('user') ?? $this->userModel->find((int) Session::get('user_id')) ?? [];
 
         if (!$doc || $this->staffScopeDenied($docId, $user)) {
-            $this->flash('error', 'Dokumen tidak ditemukan.');
+            $this->flash('danger', 'Dokumen tidak ditemukan.');
             $this->redirect('/staff/queue');
             return;
         }
