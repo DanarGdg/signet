@@ -12,7 +12,6 @@ use App\Models\AcademicUnit;
 use App\Models\User;
 use App\Models\StaffSubmission;
 use App\Helpers\Session;
-use App\Helpers\Flash;
 
 class DocumentQueueController extends Controller {
     private Document $documentModel;
@@ -196,7 +195,7 @@ class DocumentQueueController extends Controller {
         $doc = $this->documentModel->find($docId);
 
         if (!$doc || $this->staffScopeDenied($docId, $user)) {
-            Flash::set('danger', 'Dokumen tidak ditemukan.');
+            $this->flash('danger', 'Dokumen tidak ditemukan.');
             $this->redirect('/staff/queue');
             return;
         }
@@ -307,7 +306,7 @@ class DocumentQueueController extends Controller {
         $user = Session::get('user') ?? $this->userModel->find((int) Session::get('user_id')) ?? [];
 
         if (!$doc || $this->staffScopeDenied($docId, $user)) {
-            Flash::set('danger', 'Dokumen tidak ditemukan.');
+            $this->flash('danger', 'Dokumen tidak ditemukan.');
             $this->redirect('/staff/queue');
             return;
         }
