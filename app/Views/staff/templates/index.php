@@ -537,6 +537,13 @@ document.addEventListener('DOMContentLoaded', function() {
         if (e.target === modalAdd) modalAdd.style.display = 'none';
         if (e.target === modalVersion) modalVersion.style.display = 'none';
     });
+
+    document.addEventListener('keydown', function(e) {
+        if (e.key === 'Escape' || e.key === 'Esc') {
+            if (modalAdd) modalAdd.style.display = 'none';
+            if (modalVersion) modalVersion.style.display = 'none';
+        }
+    });
 });
 
 function resetAddTemplateModal() {

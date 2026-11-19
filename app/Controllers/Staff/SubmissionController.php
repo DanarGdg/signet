@@ -55,6 +55,55 @@ class SubmissionController extends Controller {
         $old    = Session::get('old_input', []);
         $errors = Session::get('form_errors', []);
 
+        // Deteksi parameter from_request dari tiket permohonan dosen (Issue 03 / ADR 0007)
+        $fromRequestId = (int) ($request->input('from_request') ?? $request->query('from_request', 0));
+        $requestTicket = null;
+        $prefilledFile = null;
+
+        if ($fromRequestId > 0) {
+            $reqModel = new \App\Models\PermintaanDosen();
+            $requestTicket = $reqModel->getDetail($fromRequestId);
+            if ($requestTicket) {
+                if (empty($old['title'])) {
+                    $old['title'] = (string) ($requestTicket['title'] ?? '');
+                }
+                if (empty($old['subject_type'])) {
+                    $old['subject_type'] = 'dosen';
+                }
+                if (empty($old['applicant_id'])) {
+                    $old['applicant_id'] = (int) ($requestTicket['requester_id'] ?? 0);
+                }
+                if (empty($old['notes'])) {
+                    $notesLines = [];
+                    if (!empty($requestTicket['target_recipient'])) {
+                        $notesLines[] = "Tujuan: " . $requestTicket['target_recipient'];
+                    }
+                    if (!empty($requestTicket['activity_date'])) {
+                        $notesLines[] = "Tanggal Kegiatan: " . date('d F Y', strtotime($requestTicket['activity_date']));
+                    }
+                    if (!empty($requestTicket['purpose'])) {
+                        $notesLines[] = "Keperluan: " . $requestTicket['purpose'];
+                    }
+                    if (!empty($requestTicket['requester_note'])) {
+                        $notesLines[] = "Catatan Pemohon: " . $requestTicket['requester_note'];
+                    }
+                    $old['notes'] = implode("\n", $notesLines);
+                }
+                if (!empty($requestTicket['attachments'])) {
+                    foreach ($requestTicket['attachments'] as $att) {
+                        $ext = strtolower(pathinfo((string) ($att['file_name'] ?? ''), PATHINFO_EXTENSION));
+                        if ($ext === 'pdf') {
+                            $prefilledFile = $att;
+                            break;
+                        }
+                    }
+                    if (!$prefilledFile && !empty($requestTicket['attachments'][0])) {
+                        $prefilledFile = $requestTicket['attachments'][0];
+                    }
+                }
+            }
+        }
+
         $subjectType = in_array((string) ($old['subject_type'] ?? ''), ['mahasiswa', 'dosen', 'internal'], true)
             ? (string) $old['subject_type']
             : 'mahasiswa';
@@ -62,6 +111,9 @@ class SubmissionController extends Controller {
         $documentTypes = $this->model->documentTypes($ctx['unit_ids']);
 
         $selectedTypeId = (int) ($old['document_type_id'] ?? $request->query('type', 0));
+        if ($selectedTypeId <= 0 && $requestTicket && !empty($requestTicket['document_type_id'])) {
+            $selectedTypeId = (int) $requestTicket['document_type_id'];
+        }
         if ($selectedTypeId <= 0 && !empty($documentTypes)) {
             $selectedTypeId = (int) $documentTypes[0]['id'];
         }
@@ -84,6 +136,16 @@ class SubmissionController extends Controller {
                 $subjectType,
                 $ctx['unit_ids']
             );
+            if ($selectedApplicant === null && $requestTicket && (int) $old['applicant_id'] === (int) $requestTicket['requester_id']) {
+                $selectedApplicant = [
+                    'id'               => (int) $requestTicket['requester_id'],
+                    'user_id'          => (int) $requestTicket['requester_id'],
+                    'name'             => (string) ($requestTicket['requester_name'] ?? 'Dosen Pemohon'),
+                    'meta'             => (string) (($requestTicket['requester_nip'] ?? '') . ' — ' . ($requestTicket['requester_unit'] ?? '')),
+                    'type'             => 'dosen',
+                    'academic_unit_id' => (int) ($requestTicket['academic_unit_id'] ?? $ctx['unit_id'] ?? 1),
+                ];
+            }
         }
 
         // Langkah alur: pakai isian lama bila valid, jika tidak pakai default approval_routes.
@@ -121,6 +183,9 @@ class SubmissionController extends Controller {
             'initialSteps'       => $initialSteps,
             'subjectType'        => $subjectType,
             'selectedApplicant'  => $selectedApplicant,
+            'fromRequestId'      => $fromRequestId,
+            'prefilledFile'      => $prefilledFile,
+            'requestTicket'      => $requestTicket,
             'old'                => $old,
             'errors'             => $errors,
         ], 'staff');
@@ -182,7 +247,7 @@ class SubmissionController extends Controller {
             $errors['general'] = 'Jenis "Atas Nama" tidak valid.';
         }
         if (!$declaration) {
-            $errors['declaration'] = 'Centang pernyataan sebelum mengajukan dokumen.';
+            $errors['declaration'] = 'Anda harus mencentang pernyataan ini sebelum mengajukan dokumen.';
         }
 
         // --- 2. Validasi jenis dokumen ---
@@ -232,6 +297,9 @@ class SubmissionController extends Controller {
         $upload = ['success' => false, 'path' => null, 'size' => null, 'error' => 'Harap unggah dokumen terlebih dahulu.'];
         if (!empty($_FILES['document']['tmp_name'])) {
             $upload = FileUpload::handlePdfUpload($_FILES['document']);
+        } elseif (!empty($body['prefilled_file_path'])) {
+            // Gunakan berkas lampiran yang sudah dilampirkan dari tiket permintaan dosen
+            $upload = FileUpload::copyExistingFileToDocumentStorage((string) $body['prefilled_file_path']);
         }
         if (!$upload['success']) {
             $errors['document'] = $upload['error'] ?? 'Berkas tidak valid.';
@@ -306,6 +374,40 @@ class SubmissionController extends Controller {
             Flash::set('error', 'Terjadi kesalahan saat menyimpan pengajuan. Silakan coba lagi.');
             $this->redirect('/staff/submissions/create');
             return;
+        }
+
+        // Tautkan dokumen resmi ke tiket permintaan dosen jika diajukan dari permohonan (ADR 0007)
+        $fromRequestId = (int) ($body['from_request_id'] ?? 0);
+        if ($fromRequestId > 0) {
+            $db = \Core\Database::getInstance()->getConnection();
+            if ($db) {
+                $updStmt = $db->prepare("
+                    UPDATE permintaan_dosen
+                    SET related_document_id = :doc_id,
+                        status = 'diproses',
+                        assigned_staff_id = :staff_id,
+                        updated_at = NOW()
+                    WHERE id = :id
+                ");
+                $updStmt->execute([
+                    'doc_id'   => $result['id'],
+                    'staff_id' => $userId,
+                    'id'       => $fromRequestId,
+                ]);
+
+                // Notifikasi ke dosen pemohon
+                $ticketStmt = $db->prepare("SELECT requester_id, request_code FROM permintaan_dosen WHERE id = :id");
+                $ticketStmt->execute(['id' => $fromRequestId]);
+                $ticketInfo = $ticketStmt->fetch(\PDO::FETCH_ASSOC);
+                if ($ticketInfo) {
+                    $db->prepare("INSERT INTO notifications (user_id, document_id, title, message) VALUES (:uid, :doc_id, 'Dokumen Resmi Dibuat', :msg)")
+                       ->execute([
+                           'uid'    => (int) $ticketInfo['requester_id'],
+                           'doc_id' => $result['id'],
+                           'msg'    => "Staff TU telah membuat draf dokumen resmi '{$title}' ({$result['code']}) untuk tiket permohonan {$ticketInfo['request_code']}.",
+                       ]);
+                }
+            }
         }
 
         \App\Helpers\AuditLog::log(

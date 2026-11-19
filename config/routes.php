@@ -138,9 +138,11 @@ $router->get('/staff/arsip-surat/{id}/drawer', [\App\Controllers\Staff\ArchiveCo
 $router->get('/staff/permintaan-dosen', [\App\Controllers\Staff\PermintaanDosenController::class, 'index'], ['auth', 'role:staff_tu']);
 $router->get('/staff/permintaan-dosen/{id}', [\App\Controllers\Staff\PermintaanDosenController::class, 'detail'], ['auth', 'role:staff_tu']);
 $router->post('/staff/permintaan-dosen/{id}/send', [\App\Controllers\Staff\PermintaanDosenController::class, 'send'], ['auth', 'role:staff_tu', 'csrf']);
+$router->post('/staff/permintaan-dosen/{id}/reject', [\App\Controllers\Staff\PermintaanDosenController::class, 'reject'], ['auth', 'role:staff_tu', 'csrf']);
 $router->get('/staff/lecturer-requests', [\App\Controllers\Staff\PermintaanDosenController::class, 'index'], ['auth', 'role:staff_tu']);
 $router->get('/staff/lecturer-requests/{id}', [\App\Controllers\Staff\PermintaanDosenController::class, 'detail'], ['auth', 'role:staff_tu']);
 $router->post('/staff/lecturer-requests/{id}/send', [\App\Controllers\Staff\PermintaanDosenController::class, 'send'], ['auth', 'role:staff_tu', 'csrf']);
+$router->post('/staff/lecturer-requests/{id}/reject', [\App\Controllers\Staff\PermintaanDosenController::class, 'reject'], ['auth', 'role:staff_tu', 'csrf']);
 $router->get('/staff/logs', [\App\Controllers\Staff\ActivityLogController::class, 'index'], ['auth', 'role:staff_tu']);
 
 // === Modul Dosen ===

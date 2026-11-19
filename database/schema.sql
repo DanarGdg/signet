@@ -259,6 +259,7 @@ CREATE TABLE document_types (
     name VARCHAR(150) NOT NULL COMMENT 'Nama jenis surat (cth: Surat Keterangan Aktif)',
     code VARCHAR(30) NOT NULL UNIQUE COMMENT 'Kode alfanumerik unik jenis surat (SK-AKTIF, dll)',
     category ENUM('pejabat', 'langsung_dosen', 'tanda_tangan_mandiri') NOT NULL COMMENT 'Jalur alur persetujuan',
+    review_scope ENUM('prodi', 'jurusan', 'dosen') NOT NULL DEFAULT 'prodi' COMMENT 'Unit pemeriksa awal: Prodi, Jurusan, atau Dosen langsung',
     academic_unit_id INT NULL COMMENT 'NULL/Jurusan = Global Jurusan; Prodi = Lokal Prodi (Scoping)',
     requires_letter_number TINYINT(1) NOT NULL DEFAULT 0 COMMENT '1 = Wajib nomor resmi saat finalisasi',
     description TEXT NULL COMMENT 'Deskripsi/syarat pengajuan surat',
@@ -268,6 +269,8 @@ CREATE TABLE document_types (
     CONSTRAINT fk_document_types_unit FOREIGN KEY (academic_unit_id) 
         REFERENCES academic_units(id) ON DELETE SET NULL ON UPDATE CASCADE,
     INDEX idx_document_types_category (category),
+    INDEX idx_document_types_review_scope (review_scope),
+    INDEX idx_document_types_scope_unit (academic_unit_id, review_scope, is_active),
     INDEX idx_document_types_unit (academic_unit_id),
     INDEX idx_document_types_is_active (is_active)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='Master klasifikasi jenis surat resmi institusi';
@@ -622,6 +625,8 @@ SELECT
     dt.category AS document_type_category,
     d.applicant_type,
     d.applicant_user_id,
+    stu.class_name,
+    stu.semester,
     CASE 
         WHEN d.applicant_type = 'mahasiswa' THEN stu.name
         WHEN d.applicant_type = 'dosen' THEN lect.name
@@ -638,8 +643,45 @@ SELECT
     d.route_type,
     d.status AS document_status,
     d.file_path,
-    signer_u.name AS final_signer_name,
-    signer_u.nip AS final_signer_nip,
+    COALESCE(
+        (
+            SELECT COALESCE(stf.name, u.email, das.role_label)
+            FROM document_approval_steps das
+            LEFT JOIN users u ON das.approver_user_id = u.id
+            LEFT JOIN staff stf ON das.approver_user_id = stf.user_id
+            WHERE das.document_id = d.id AND (das.role_type = 'staff_tu' OR das.step_order = 0)
+            LIMIT 1
+        ),
+        (
+            SELECT stf.name
+            FROM staff stf
+            WHERE stf.academic_unit_id = d.applicant_academic_unit_id
+            LIMIT 1
+        ),
+        'Admin Prodi Teknik Informatika'
+    ) AS initial_checked_by,
+    COALESCE(
+        signer_u.name,
+        (
+            SELECT COALESCE(l2.name, das.role_label)
+            FROM document_approval_steps das
+            LEFT JOIN lecturers l2 ON das.approver_user_id = l2.user_id
+            WHERE das.document_id = d.id AND das.action_type = 'sign'
+            ORDER BY das.step_order DESC
+            LIMIT 1
+        )
+    ) AS final_signer_name,
+    COALESCE(
+        signer_u.nip,
+        (
+            SELECT l2.nip
+            FROM document_approval_steps das
+            LEFT JOIN lecturers l2 ON das.approver_user_id = l2.user_id
+            WHERE das.document_id = d.id AND das.action_type = 'sign'
+            ORDER BY das.step_order DESC
+            LIMIT 1
+        )
+    ) AS final_signer_nip,
     sig.signed_at AS finalized_at,
     ln.allocated_at,
     d.rejection_reason,
@@ -663,6 +705,6 @@ LEFT JOIN (
     )
 ) signer_u ON signer_u.document_id = d.id
 LEFT JOIN signatures sig ON sig.document_id = d.id AND sig.signature_type = 'digital'
-WHERE d.status IN ('signed', 'rejected', 'withdrawn');
+WHERE d.status IN ('signed', 'rejected', 'withdrawn', 'waiting_signature');
 
 SET FOREIGN_KEY_CHECKS = 1;

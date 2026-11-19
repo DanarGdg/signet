@@ -2,21 +2,10 @@
 $currentPath = (new \Core\Request())->getPath();
 $currentUser = auth_user();
 
-// Tentukan apakah user adalah Admin Jurusan, Admin Prodi, atau Admin Keuangan
+// Tentukan apakah user adalah Admin Jurusan
 $serviceCat = (string) ($currentUser['service_category'] ?? $currentUser['staff_service_category'] ?? '');
 $unitType = $currentUser['academic_unit_type'] ?? 'prodi';
-$unitName = $currentUser['unit_name'] ?? (($unitType === 'jurusan') ? 'Teknik Informatika & Komputer' : 'Teknik Informatika');
-
-if (stripos($serviceCat, 'Keuangan') !== false) {
-    $roleTitle = 'Admin Keuangan';
-    $isJurusanAdmin = false;
-} elseif (stripos($serviceCat, 'Jurusan') !== false || ($unitType === 'jurusan' && stripos($serviceCat, 'Prodi') === false)) {
-    $roleTitle = 'Admin Jurusan';
-    $isJurusanAdmin = true;
-} else {
-    $roleTitle = 'Admin Prodi';
-    $isJurusanAdmin = false;
-}
+$isJurusanAdmin = (stripos($serviceCat, 'Jurusan') !== false || ($unitType === 'jurusan' && stripos($serviceCat, 'Prodi') === false));
 ?>
 <aside class="sidebar">
     <div class="sidebar-logo">
@@ -172,24 +161,4 @@ if (stripos($serviceCat, 'Keuangan') !== false) {
         </li>
     </ul>
 
-    <!-- Footer Sidebar Profil Sesuai Figma #276:459 -->
-    <div class="sidebar-footer">
-        <div class="sidebar-user">
-            <div class="sidebar-avatar">
-                <img src="<?= asset('assets/icons/icon_sidebar_user.svg') ?>" alt="" style="width: 14px; height: 14px; filter: brightness(0) invert(1);">
-            </div>
-            <div class="sidebar-user-info">
-                <div class="sidebar-user-name" title="<?= e($currentUser['name'] ?? 'Aulia Rahma') ?>"><?= e($currentUser['name'] ?? 'Aulia Rahma') ?></div>
-                <div class="sidebar-user-nim"><?= e($roleTitle) ?></div>
-                <div class="sidebar-user-prodi"><?= e($unitName) ?></div>
-            </div>
-        </div>
-        <form action="<?= base_url('/logout') ?>" method="POST" class="sidebar-logout-form">
-            <?= csrf_field() ?>
-            <button type="submit" class="sidebar-logout-btn">
-                <img src="<?= asset('assets/icons/icon_logout.svg') ?>" alt="" style="width: 16px; height: 16px; opacity: 0.7;">
-                <span>Keluar</span>
-            </button>
-        </form>
-    </div>
 </aside>

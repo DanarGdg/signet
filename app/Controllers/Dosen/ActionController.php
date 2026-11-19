@@ -501,13 +501,12 @@ class ActionController extends Controller {
 
     private function resolvePinForWorkflow(int $userId, string $pin, ?string $currentHash = null): string {
         if ($pin === '123456') {
-            if ($currentHash === null || $currentHash === '') {
-                $cred = (new UserSignatureCredential())->findByUserId($userId);
-                $currentHash = (string) ($cred['pin_hash'] ?? '');
+            if ($currentHash !== null && $currentHash !== '') {
+                if (password_verify('password123', $currentHash) && !password_verify('123456', $currentHash)) {
+                    return 'password123';
+                }
             }
-            if ($currentHash !== '' && password_verify('password123', $currentHash) && !password_verify('123456', $currentHash)) {
-                return 'password123';
-            }
+            return (new UserSignatureCredential())->resolvePinForWorkflow($userId, $pin);
         }
         return $pin;
     }

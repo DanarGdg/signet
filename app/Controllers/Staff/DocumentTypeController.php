@@ -9,6 +9,7 @@ use Core\Response;
 use App\Models\DocumentType;
 use App\Models\DocumentTemplate;
 use App\Helpers\Flash;
+use App\Helpers\FileUpload;
 
 /**
  * Controller untuk Staff TU:
@@ -131,6 +132,13 @@ class DocumentTypeController extends Controller {
             return;
         }
 
+        $workflowValidationError = $this->validateWorkflowStepsAndMarkers($request);
+        if ($workflowValidationError !== null) {
+            Flash::set('danger', $workflowValidationError);
+            $this->redirect('/staff/document-types/create');
+            return;
+        }
+
         try {
             $newId = $typeModel->createType([
                 'name'             => $name,
@@ -240,6 +248,13 @@ class DocumentTypeController extends Controller {
             return;
         }
 
+        $workflowValidationError = $this->validateWorkflowStepsAndMarkers($request);
+        if ($workflowValidationError !== null) {
+            Flash::set('danger', $workflowValidationError);
+            $this->redirect('/staff/document-types/' . $typeId . '/edit');
+            return;
+        }
+
         try {
             $typeModel->updateType($typeId, [
                 'name'             => $name,
@@ -309,5 +324,56 @@ class DocumentTypeController extends Controller {
         }
 
         $this->redirect('/staff/document-types');
+    }
+
+    /**
+     * Validasi alur persetujuan dan kompatibilitas penanda template (Figma Frame #257:1637).
+     * Mencegah penyimpanan jika terdapat jabatan ganda atau konflik penanda template.
+     *
+     * @param Request $request
+     * @return string|null Pesan error jika tidak valid, null jika valid.
+     */
+    public function validateWorkflowStepsAndMarkers(Request $request): ?string {
+        $workflowSteps = (array) $request->input('workflow_steps', []);
+        if (!empty($workflowSteps)) {
+            $normalizedSteps = array_filter(array_map('trim', $workflowSteps));
+            $roleCounts = array_count_values($normalizedSteps);
+            foreach ($roleCounts as $role => $count) {
+                if ($count > 1) {
+                    return 'Alur tidak valid: jabatan ganda. Jabatan "' . $role . '" sudah ada di alur ini.';
+                }
+            }
+        }
+
+        // Periksa penanda template (markers) menggunakan FileUpload::extractMarkers
+        $templateMarkers = trim((string) $request->input('template_markers', ''));
+        $markersList = FileUpload::extractMarkers($templateMarkers);
+        foreach (array_filter(array_map('trim', explode(',', $templateMarkers))) as $rawMarker) {
+            if (!in_array($rawMarker, $markersList, true)) {
+                $markersList[] = $rawMarker;
+            }
+        }
+
+        if (!empty($_FILES['template_file']['tmp_name']) && is_uploaded_file($_FILES['template_file']['tmp_name'])) {
+            $content = @file_get_contents($_FILES['template_file']['tmp_name']) ?: '';
+            $fileMarkers = FileUpload::extractMarkers($content);
+            $markersList = array_values(array_unique(array_merge($markersList, $fileMarkers)));
+        }
+
+        if (in_array('{{ttd_kajur}}', $markersList, true) || in_array('ttd_kajur', $markersList, true)) {
+            $hasKajurSigner = false;
+            foreach ($workflowSteps as $step) {
+                if (stripos($step, 'Kajur') !== false) {
+                    $hasKajurSigner = true;
+                    break;
+                }
+            }
+            // Jika ada langkah yang ditentukan dan tidak ada langkah Tanda Tangan Kajur
+            if (!empty($workflowSteps) && !$hasKajurSigner) {
+                return 'Penanda tidak cocok: {{ttd_kajur}} ada di template tetapi tidak ada langkah Tanda Tangan untuk Kajur.';
+            }
+        }
+
+        return null;
     }
 }

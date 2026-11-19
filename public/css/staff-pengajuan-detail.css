@@ -129,7 +129,7 @@
     width: 32px; height: 32px; border-radius: 50%; box-sizing: border-box; flex-shrink: 0;
     display: flex; align-items: center; justify-content: center; font-size: 14px; font-weight: 700;
 }
-.spd-circle--done { background: #0C7D9E; color: #FFFFFF; font-size: 15px; }
+.spd-circle--done { background: #16A34A; color: #FFFFFF; font-size: 15px; }
 .spd-circle--active { background: #FEF3C7; color: #B45309; border: 2px solid #F59E0B; }
 .spd-circle--pending { background: #F1F5F9; color: #94A3B8; border: 1px solid #CBD5E1; font-weight: 500; }
 
@@ -172,8 +172,11 @@
 .spd-withdrawn-meta strong { color: #334155; }
 .spd-withdrawn-date { font-size: 15px; color: #64748B; white-space: nowrap; }
 
-.spd-circle--stopped { background: #E2E8F0; color: #64748B; border: none; font-size: 13px; }
-.spd-chip--muted { background: #EEF2F6; color: #64748B; }
+.spd-circle--stopped { background: #F1F5F9; color: #94A3B8; border: 2px solid #CBD5E1; font-size: 13px; }
+.spd-circle--final-stopped { background: #E8ECF2; color: #5B6B82; border: none; }
+.spd-chip--stopped { background: #F1F5F9; border: 1px solid #E2E8F0; color: #64748B; padding: 2px 8px; border-radius: 4px; font-size: 12px; font-weight: 500; }
+.spd-chip--muted { background: #F1F5F9; border: 1px solid #E2E8F0; color: #64748B; }
+.spd-step--dimmed { opacity: 0.6; }
 
 /* Modal "Tarik pengajuan" (Dalam Proses). Kerangka modal memakai components.css */
 .spd-modal-text { font-size: 15px; color: #475569; line-height: 1.5; margin: 0 0 16px 0; }

@@ -98,10 +98,17 @@ class BatchSubmissionController extends Controller {
         $signerInfo = $this->staffSubmissionModel->resolveSignerUser($rawTargetSignerId);
 
         $createdDocuments = [];
+        $excludedDocuments = [];
 
         try {
             foreach ($documents as $doc) {
                 if (($doc['status'] ?? 'ready') !== 'ready') {
+                    $excludedDocuments[] = [
+                        'fileName'    => trim((string) ($doc['fileName'] ?? 'dokumen.pdf')),
+                        'studentName' => trim((string) ($doc['studentName'] ?? '-')),
+                        'nim'         => trim((string) ($doc['nim'] ?? '-')),
+                        'reason'      => $doc['errorMessage'] ?? $doc['error'] ?? $doc['reason'] ?? 'Status berkas tidak siap atau dilewati',
+                    ];
                     continue;
                 }
 
@@ -162,12 +169,13 @@ class BatchSubmissionController extends Controller {
 
             // Simpan ringkasan hasil batch ke Session
             Session::set('batch_result', [
-                'batch_id'         => 'BATCH-' . date('Ymd-His'),
-                'document_type_id' => $docTypeId,
-                'doc_type_name'    => $docTypeName,
-                'total_submitted'  => count($createdDocuments),
-                'submitted_at'     => date('d M Y, H:i') . ' WIB',
-                'documents'        => $createdDocuments,
+                'batch_id'           => 'BATCH-' . date('Ymd-His'),
+                'document_type_id'   => $docTypeId,
+                'doc_type_name'      => $docTypeName,
+                'total_submitted'    => count($createdDocuments),
+                'submitted_at'       => date('d M Y, H:i') . ' WIB',
+                'documents'          => $createdDocuments,
+                'excluded_documents' => $excludedDocuments,
             ]);
 
             Flash::set('success', count($createdDocuments) . ' dokumen berhasil diajukan secara massal.');
@@ -199,7 +207,8 @@ class BatchSubmissionController extends Controller {
                     ['submission_code' => 'PGJ-2026-0243', 'fileName' => '2507411105_Intan_Permata.pdf', 'studentName' => 'Intan Permata', 'nim' => '2507411105', 'targetSigner' => 'Kajur JTIK', 'status' => 'waiting_signature', 'createdAt' => date('d M Y, H:i') . ' WIB'],
                     ['submission_code' => 'PGJ-2026-0244', 'fileName' => '2507411093_Salsabila_Putri.pdf', 'studentName' => 'Salsabila Putri', 'nim' => '2507411093', 'targetSigner' => 'Kajur JTIK', 'status' => 'waiting_signature', 'createdAt' => date('d M Y, H:i') . ' WIB'],
                     ['submission_code' => 'PGJ-2026-0245', 'fileName' => '2507411058_Tika_Anggraini.pdf', 'studentName' => 'Tika Anggraini', 'nim' => '2507411058', 'targetSigner' => 'Kajur JTIK', 'status' => 'waiting_signature', 'createdAt' => date('d M Y, H:i') . ' WIB'],
-                ]
+                ],
+                'excluded_documents' => []
             ];
         }
 

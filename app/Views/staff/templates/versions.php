@@ -1,6 +1,20 @@
 <?php
 $tplName = $template['name'] ?? 'Surat Pengantar Magang';
 $tplId = (int) ($template['id'] ?? $templateId);
+
+$activeVersion = null;
+$maxVerNum = 0;
+foreach ($versions as $v) {
+    $num = (int) ($v['version_number'] ?? 0);
+    if ($num > $maxVerNum) {
+        $maxVerNum = $num;
+    }
+    if ((int) ($v['is_active'] ?? 0) === 1 && $activeVersion === null) {
+        $activeVersion = $v;
+    }
+}
+$activeVerString = $activeVersion ? ($activeVersion['version_string'] ?? ('v' . ($activeVersion['version_number'] ?? '1.0'))) : 'v1.0';
+$suggestedNextVersion = 'v' . ($maxVerNum > 0 ? ($maxVerNum + 1) . '.0' : '1.0');
 ?>
 
 <div class="staff-queue-container" style="padding-bottom: 48px;">
@@ -13,7 +27,7 @@ $tplId = (int) ($template['id'] ?? $templateId);
             <p class="staff-page-subtitle" style="margin: 0;">Riwayat Versi Update</p>
         </div>
         <div class="staff-header-actions" style="gap: 12px;">
-            <a href="<?= base_url('/staff/templates') ?>" style="background: #FFFFFF; border: none; border-radius: 4px; padding: 12px 24px; color: #0B1C30; font-size: 16px; font-weight: 600; line-height: 22px; text-decoration: none; display: inline-flex; align-items: center; gap: 11px; box-shadow: 0px 1px 1px rgba(0, 0, 0, 0.25);">
+            <a href="<?= base_url('/staff/templates') ?>" class="btn-back-shadow">
                 <svg width="14" height="12" viewBox="0 0 14 12" fill="none" xmlns="http://www.w3.org/2000/svg">
                     <path d="M13 6H1M1 6L6 1M1 6L6 11" stroke="#0B1C30" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
                 </svg>
@@ -29,7 +43,7 @@ $tplId = (int) ($template['id'] ?? $templateId);
     </div>
 
     <!-- Version Cards Stack (Figma #268:794) -->
-    <div>
+    <div class="version-cards-stack">
         <?php foreach ($versions as $v): ?>
             <?php
             $isActive = (int) ($v['is_active'] ?? 0) === 1;
@@ -57,7 +71,7 @@ $tplId = (int) ($template['id'] ?? $templateId);
                         <?php endif; ?>
                     </div>
                     <div class="version-uploader-date">
-                        <?= e($createdDate) ?>· oleh <?= e($uploader) ?>
+                        <?= e($createdDate) ?> · oleh <?= e($uploader) ?>
                     </div>
                 </div>
 
@@ -65,7 +79,7 @@ $tplId = (int) ($template['id'] ?? $templateId);
                     <?= nl2br(e($notes)) ?>
                 </div>
 
-                <div class="version-file-strip" style="<?= $isActive ? 'justify-content: space-between;' : 'justify-content: flex-start; gap: 20px;' ?>">
+                <div class="version-file-strip">
                     <div class="version-file-info">
                         <?php if ($isActive): ?>
                             <svg width="14" height="17" viewBox="0 0 14 17" fill="none" xmlns="http://www.w3.org/2000/svg">
@@ -84,7 +98,7 @@ $tplId = (int) ($template['id'] ?? $templateId);
                         <span class="version-filesize">· <?= $fileSize ?> KB</span>
                     </div>
 
-                    <div style="display: flex; align-items: center; gap: 12px;">
+                    <div class="version-actions-row">
                         <?php if (!$isActive): ?>
                             <form method="POST" action="<?= base_url('/staff/templates/' . $tplId . '/versions/' . $versionId . '/activate') ?>" style="margin: 0;">
                                 <?= csrf_field() ?>
@@ -98,7 +112,7 @@ $tplId = (int) ($template['id'] ?? $templateId);
                             </form>
                         <?php endif; ?>
 
-                        <a href="<?= base_url('/staff/templates/' . $tplId . '/versions/' . $versionId . '/download') ?>" class="btn-download-version" style="<?= $isActive ? 'color: #0C7D9E;' : 'color: #475569;' ?>">
+                        <a href="<?= base_url('/staff/templates/' . $tplId . '/versions/' . $versionId . '/download') ?>" class="btn-download-version <?= $isActive ? 'active-version' : 'inactive-version' ?>">
                             <svg width="11" height="11" viewBox="0 0 12 12" fill="none" xmlns="http://www.w3.org/2000/svg">
                                 <path d="M6 1.5V8.25M6 8.25L3.375 5.625M6 8.25L8.625 5.625M1.5 10.5H10.5" stroke="<?= $isActive ? '#0C7D9E' : '#475569' ?>" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
                             </svg>
@@ -118,13 +132,13 @@ $tplId = (int) ($template['id'] ?? $templateId);
             <div>
                 <h3 class="modal-signet-title" style="font-size: 20px; font-weight: 700; color: #0B1C30;">Unggah versi baru</h3>
                 <p class="modal-signet-subtitle" style="font-size: 13px; color: #6F787E; margin-top: 4px;">
-                    <?= e($tplName) ?> · versi aktif saat ini v2.1
+                    <?= e($tplName) ?> · versi aktif saat ini <?= e($activeVerString) ?>
                 </p>
             </div>
             <button type="button" class="modal-signet-close" data-close-modal aria-label="Tutup">&times;</button>
         </div>
 
-        <form method="POST" action="<?= base_url('/staff/templates/' . $tplId . '/upload-version') ?>" enctype="multipart/form-data">
+        <form method="POST" action="<?= base_url('/staff/templates/' . $tplId . '/versions/upload') ?>" enctype="multipart/form-data">
             <?= csrf_field() ?>
             <div style="display: flex; flex-direction: column; gap: 16px;">
                 <!-- File Box -->
@@ -137,8 +151,8 @@ $tplId = (int) ($template['id'] ?? $templateId);
                             </svg>
                         </div>
                         <div>
-                            <div id="version-page-file-name" style="font-size: 13px; font-weight: 600; color: #0F172A;">template-surat-pengantar-magang-v2.2.docx</div>
-                            <div style="font-size: 11px; color: #94A3B8; margin-top: 2px;">51 KB</div>
+                            <div id="version-page-file-name" style="font-size: 13px; font-weight: 600; color: #0F172A;">template-surat-v2.docx</div>
+                            <div style="font-size: 11px; color: #94A3B8; margin-top: 2px;">Ukuran berkas akan dideteksi otomatis saat dipilih</div>
                         </div>
                     </div>
                     <div>
@@ -175,7 +189,7 @@ $tplId = (int) ($template['id'] ?? $templateId);
                 <!-- Nomor versi -->
                 <div>
                     <label style="display: block; font-size: 12px; font-weight: 600; color: #334155; margin-bottom: 6px;">Nomor versi</label>
-                    <input type="text" name="version_string" value="v2.2" readonly style="width: 100%; padding: 10px 14px; background: #F1F5F9; border: 1px solid #E2E8F0; border-radius: 6px; font-size: 14px; color: #0F172A; font-family: inherit;">
+                    <input type="text" name="version_string" value="<?= e($suggestedNextVersion) ?>" readonly style="width: 100%; padding: 10px 14px; background: #F1F5F9; border: 1px solid #E2E8F0; border-radius: 6px; font-size: 14px; color: #0F172A; font-family: inherit;">
                     <div style="font-size: 11px; color: #94A3B8; margin-top: 4px;">Dibuat otomatis.</div>
                 </div>
 
@@ -184,7 +198,7 @@ $tplId = (int) ($template['id'] ?? $templateId);
                     <label style="display: block; font-size: 12px; font-weight: 600; color: #334155; margin-bottom: 6px;">
                         Catatan perubahan <span style="color: #DC2626;">*</span>
                     </label>
-                    <textarea name="change_notes" rows="3" required style="width: 100%; padding: 10px 14px; border: 1px solid #DDE3EC; border-radius: 6px; font-size: 13px; color: #0F172A; font-family: inherit; outline: none; resize: vertical;">Format tanggal surat diubah menjadi 'Depok, 5 November 2026'.</textarea>
+                    <textarea name="change_notes" rows="3" required placeholder="Jelaskan perubahan template pada versi ini..." style="width: 100%; padding: 10px 14px; border: 1px solid #DDE3EC; border-radius: 6px; font-size: 13px; color: #0F172A; font-family: inherit; outline: none; resize: vertical;"></textarea>
                     <div style="font-size: 11px; color: #94A3B8; margin-top: 4px;">Catatan ditampilkan di riwayat dan dikirim ke Staff TU lain.</div>
                 </div>
 
@@ -231,12 +245,19 @@ document.addEventListener('DOMContentLoaded', function() {
     window.addEventListener('click', function(e) {
         if (e.target === modal) modal.style.display = 'none';
     });
+
+    document.addEventListener('keydown', function(e) {
+        if (e.key === 'Escape' && modal && modal.style.display === 'flex') {
+            modal.style.display = 'none';
+        }
+    });
 });
 
 function handleFileVersionSelectPage(input) {
     if (input.files && input.files[0]) {
+        const file = input.files[0];
         const nameEl = document.getElementById('version-page-file-name');
-        if (nameEl) nameEl.textContent = input.files[0].name;
+        if (nameEl) nameEl.textContent = file.name;
     }
 }
 </script>

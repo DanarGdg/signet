@@ -8,24 +8,30 @@ use Core\Request;
 use Core\Response;
 use App\Models\Document;
 use App\Models\DocumentType;
+use App\Models\DocumentVersion;
 use App\Models\AcademicUnit;
 use App\Models\User;
 use App\Models\StaffSubmission;
+use App\Models\Position;
 use App\Helpers\Session;
 
 class DocumentQueueController extends Controller {
     private Document $documentModel;
     private DocumentType $documentTypeModel;
+    private DocumentVersion $documentVersionModel;
     private AcademicUnit $academicUnitModel;
     private User $userModel;
     private StaffSubmission $staffSubmissionModel;
+    private Position $positionModel;
 
     public function __construct() {
         $this->documentModel = new Document();
         $this->documentTypeModel = new DocumentType();
+        $this->documentVersionModel = new DocumentVersion();
         $this->academicUnitModel = new AcademicUnit();
         $this->userModel = new User();
         $this->staffSubmissionModel = new StaffSubmission();
+        $this->positionModel = new Position();
     }
 
     /**
@@ -59,6 +65,19 @@ class DocumentQueueController extends Controller {
      */
     private function resolveSubmitter(array $doc): array {
         return $this->documentModel->resolveSubmitter($doc);
+    }
+
+    /**
+     * Resolusi dan penyematan atribut document_type_name pada entitas dokumen.
+     *
+     * @return array<string, mixed>|null
+     */
+    private function attachDocumentTypeName(array &$doc): ?array {
+        $documentType = $this->documentTypeModel->find((int) ($doc['document_type_id'] ?? 0));
+        if ($documentType && !empty($documentType['name'])) {
+            $doc['document_type_name'] = $documentType['name'];
+        }
+        return $documentType;
     }
 
     /**
@@ -107,9 +126,9 @@ class DocumentQueueController extends Controller {
         $search = trim((string) $request->input('search', ''));
         $typeId = $request->input('type') ? (int) $request->input('type') : null;
 
-        // Ambil data antrean dan counts
-        $documents = $this->documentModel->getStaffQueue($unitId, $unitType, $tab, $search, $typeId);
-        $counts = $this->documentModel->getStaffQueueCounts($unitId, $unitType);
+        // Ambil data antrean dan counts (kecualikan dokumen yang diajukan sendiri oleh staf)
+        $documents = $this->documentModel->getStaffQueue($unitId, $unitType, $tab, $search, $typeId, (int) $user['id']);
+        $counts = $this->documentModel->getStaffQueueCounts($unitId, $unitType, (int) $user['id']);
         $documentTypes = $this->documentTypeModel->getActiveTypes();
 
         $this->render('staff.document-queue.index', [
@@ -136,8 +155,8 @@ class DocumentQueueController extends Controller {
         $search = trim((string) $request->input('search', ''));
         $typeId = $request->input('type') ? (int) $request->input('type') : null;
 
-        $documents = $this->documentModel->getStaffQueue($unitId, $unitType, $tab, $search, $typeId);
-        $counts = $this->documentModel->getStaffQueueCounts($unitId, $unitType);
+        $documents = $this->documentModel->getStaffQueue($unitId, $unitType, $tab, $search, $typeId, (int) $user['id']);
+        $counts = $this->documentModel->getStaffQueueCounts($unitId, $unitType, (int) $user['id']);
 
         $response->json([
             'success' => true,
@@ -165,7 +184,7 @@ class DocumentQueueController extends Controller {
 
         $steps = $this->documentModel->getVerificationSteps($docId);
         $signatures = $this->documentModel->getSignatures($docId);
-        $documentType = $this->documentTypeModel->find((int) ($doc['document_type_id'] ?? 0));
+        $documentType = $this->attachDocumentTypeName($doc);
         $submitter = $this->resolveSubmitter($doc);
         $submitterUnit = $submitter ? [
             'name' => $submitter['academic_unit_name'] ?? 'Teknik Informatika',
@@ -202,7 +221,7 @@ class DocumentQueueController extends Controller {
 
         $steps = $this->documentModel->getVerificationSteps($docId);
         $signatures = $this->documentModel->getSignatures($docId);
-        $documentType = $this->documentTypeModel->find((int) ($doc['document_type_id'] ?? 0));
+        $documentType = $this->attachDocumentTypeName($doc);
 
         $submitter = $this->resolveSubmitter($doc);
 
@@ -217,6 +236,10 @@ class DocumentQueueController extends Controller {
         // Ambil daftar verifikator / dosen yang tersedia untuk modal ubah alur
         $lecturersList = $this->documentModel->getAvailableLecturers();
 
+        // Ambil master posisi struktural & fungsional untuk modal ubah alur
+        $docUnitId = (int) ($doc['applicant_academic_unit_id'] ?? ($submitter['academic_unit_id'] ?? $unitId));
+        $positionsList = $this->positionModel->getPositionsForDocumentUnit($docUnitId);
+
         // Tentukan tab asal untuk tombol kembali
         $docStatus = (string) ($doc['status'] ?? 'checking_staff');
         $backTab = match (true) {
@@ -225,6 +248,16 @@ class DocumentQueueController extends Controller {
             in_array($docStatus, ['rejected', 'revision_needed'], true)      => 'rejected',
             default                                                          => 'needs-review',
         };
+
+        // Ambil riwayat versi berkas dokumen
+        $versions = $this->documentVersionModel->getByDocumentId($docId);
+        $hasVersion2 = false;
+        foreach ($versions as $v) {
+            if ((int) ($v['version_number'] ?? $v['version_no'] ?? 0) === 2) {
+                $hasVersion2 = true;
+                break;
+            }
+        }
 
         $pdfUrl = base_url('/documents/preview/' . $docId);
 
@@ -247,8 +280,11 @@ class DocumentQueueController extends Controller {
             'defaultSteps'  => $defaultSteps,
             'signatures'    => $signatures,
             'lecturersList' => $lecturersList,
+            'positionsList' => $positionsList,
             'backTab'       => $backTab,
             'pdfUrl'        => $pdfUrl,
+            'versions'      => $versions,
+            'hasVersion2'   => $hasVersion2,
         ], 'staff');
     }
 

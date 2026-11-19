@@ -80,6 +80,13 @@ class FileUpload {
             ];
         }
 
+        // Sinkronisasi otomatis ke public/storage/uploads/documents untuk direct web server static delivery
+        $publicDir = rtrim(BASE_PATH, '/') . '/public/' . self::UPLOAD_DIR;
+        if (!is_dir($publicDir)) {
+            @mkdir($publicDir, 0755, true);
+        }
+        @copy($destPath, $publicDir . '/' . $uniqueName);
+
         return [
             'success' => true,
             'path'    => $relPath,
@@ -132,6 +139,71 @@ class FileUpload {
             return round($bytes / 1024 / 1024, 1) . ' MB';
         }
         return round($bytes / 1024) . ' KB';
+    }
+
+    /**
+     * Salin berkas fisik yang sudah ada (misal dari lampiran permintaan dosen)
+     * ke dalam penyimpanan dokumen resmi (storage/uploads/documents).
+     *
+     * @param string $sourceRelativePath Path relatif berkas sumber (di bawah BASE_PATH atau BASE_PATH/public)
+     * @return array ['success' => bool, 'path' => string|null, 'size' => int|null, 'error' => string|null]
+     */
+    public static function copyExistingFileToDocumentStorage(string $sourceRelativePath): array {
+        $rawPath = trim($sourceRelativePath);
+        if (empty($rawPath)) {
+            return ['success' => false, 'path' => null, 'size' => null, 'error' => 'Path berkas sumber tidak valid.'];
+        }
+
+        $cleanPath = ltrim($rawPath, '/\\');
+        $cand1 = BASE_PATH . '/' . $cleanPath;
+        $cand2 = BASE_PATH . '/public/' . $cleanPath;
+        $sourceFile = file_exists($cand1) && is_file($cand1) ? $cand1 : (file_exists($cand2) && is_file($cand2) ? $cand2 : null);
+
+        if (!$sourceFile) {
+            return ['success' => false, 'path' => null, 'size' => null, 'error' => 'Berkas sumber tidak ditemukan pada disk.'];
+        }
+
+        $uploadDir = rtrim(BASE_PATH, '/') . '/' . self::UPLOAD_DIR;
+        if (!is_dir($uploadDir)) {
+            @mkdir($uploadDir, 0755, true);
+        }
+
+        $uniqueName = date('Ymd_His') . '_' . bin2hex(random_bytes(6)) . '.pdf';
+        $destPath   = $uploadDir . '/' . $uniqueName;
+        $relPath    = self::UPLOAD_DIR . '/' . $uniqueName;
+
+        if (!@copy($sourceFile, $destPath)) {
+            return ['success' => false, 'path' => null, 'size' => null, 'error' => 'Gagal menduplikasi berkas ke penyimpanan dokumen.'];
+        }
+
+        $publicDir = rtrim(BASE_PATH, '/') . '/public/' . self::UPLOAD_DIR;
+        if (!is_dir($publicDir)) {
+            @mkdir($publicDir, 0755, true);
+        }
+        @copy($destPath, $publicDir . '/' . $uniqueName);
+
+        return [
+            'success' => true,
+            'path'    => $relPath,
+            'size'    => filesize($destPath) ?: 102400,
+            'error'   => null,
+        ];
+    }
+
+    /**
+     * Ekstraksi seluruh tag penanda sistem ({{marker_name}}) dari konten string atau berkas.
+     *
+     * @param string $content Konten teks atau string
+     * @return array Daftar unik tag penanda yang ditemukan (e.g. ['{{nomor_surat}}', '{{ttd_kajur}}'])
+     */
+    public static function extractMarkers(string $content): array {
+        if (empty($content)) {
+            return [];
+        }
+        if (preg_match_all('/\{\{([a-zA-Z0-9_]+)\}\}/', $content, $matches)) {
+            return array_values(array_unique($matches[0]));
+        }
+        return [];
     }
 }
 

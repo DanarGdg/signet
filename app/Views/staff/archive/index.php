@@ -19,13 +19,6 @@
 ?>
 
 <div class="staff-queue-container" style="max-width: 1200px; margin: 0 auto; padding: 24px 20px;">
-    <!-- Breadcrumb -->
-    <nav class="breadcrumb-nav" style="font-size: 13px; color: #64748B; margin-bottom: 16px; display: flex; align-items: center; gap: 8px;">
-        <a href="<?= base_url('/staff/queue') ?>" style="color: #64748B; text-decoration: none;">Home</a>
-        <span>/</span>
-        <span style="color: #1E293B; font-weight: 500;">Arsip Surat</span>
-    </nav>
-
     <!-- Header Section -->
     <div class="staff-page-header" style="margin-bottom: 24px;">
         <div>
@@ -338,13 +331,13 @@
                                 <?php else: ?>
                                     <div style="display: inline-flex; align-items: center; gap: 8px;">
                                         <!-- Unduh Doc Icon -->
-                                        <button type="button" onclick="alert('Mengunduh berkas <?= e($row['file_name']) ?>')" title="Unduh Dokumen"
-                                                style="width: 32px; height: 32px; border: 1px solid #DDE3EC; border-radius: 4px; background: #FFFFFF; color: #0C7D9E; display: inline-flex; align-items: center; justify-content: center; cursor: pointer;">
+                                        <a href="<?= base_url('/documents/download/' . (int)$rowId) ?>" download title="Unduh Dokumen"
+                                           style="width: 32px; height: 32px; border: 1px solid #DDE3EC; border-radius: 4px; background: #FFFFFF; color: #0C7D9E; display: inline-flex; align-items: center; justify-content: center; text-decoration: none; cursor: pointer;">
                                             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                                                 <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
                                                 <polyline points="14 2 14 8 20 8"></polyline>
                                             </svg>
-                                        </button>
+                                        </a>
 
                                         <!-- Verification Icon -->
                                         <a href="<?= base_url('/verification?code=' . urlencode($row['letter_number'])) ?>" title="Verifikasi Keabsahan"
@@ -404,7 +397,7 @@
         <div>
             <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 4px;">
                 <span id="dLetterNumber" style="font-family: monospace; font-size: 15px; font-weight: 700; color: #1E293B;">
-                    PNJ/TI/2026/0150
+                    -
                 </span>
                 <button type="button" onclick="copyDrawerNumber()" title="Salin nomor" style="background: none; border: none; padding: 2px; cursor: pointer; color: #94A3B8;">
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -417,7 +410,7 @@
                 </span>
             </div>
             <div id="dHeaderSub" style="font-size: 12px; color: #64748B;">
-                Surat Pengantar Magang · Terbit 3 November 2026
+                -
             </div>
         </div>
         <button type="button" onclick="closeArchiveDrawer()"
@@ -432,41 +425,41 @@
         <div style="display: flex; flex-direction: column; gap: 14px; font-size: 13px;">
             <div style="display: grid; grid-template-columns: 130px 1fr; gap: 12px;">
                 <div style="color: #64748B;">Perihal</div>
-                <div id="dSubject" style="color: #1E293B; font-weight: 500;">Permohonan magang di PT Nusantara Digital</div>
+                <div id="dSubject" style="color: #1E293B; font-weight: 500;">-</div>
             </div>
 
             <div style="display: grid; grid-template-columns: 130px 1fr; gap: 12px;">
                 <div style="color: #64748B;">Pemohon</div>
-                <div id="dCreator" style="color: #1E293B; font-weight: 500;">Intan Permata (2507411105)</div>
+                <div id="dCreator" style="color: #1E293B; font-weight: 500;">-</div>
             </div>
 
             <div style="display: grid; grid-template-columns: 130px 1fr; gap: 12px;">
                 <div style="color: #64748B;">Prodi</div>
-                <div id="dProdi" style="color: #1E293B;">Teknik Informatika</div>
+                <div id="dProdi" style="color: #1E293B;">-</div>
             </div>
 
             <div style="display: grid; grid-template-columns: 130px 1fr; gap: 12px;">
                 <div style="color: #64748B;">Kelas & SMT</div>
-                <div id="dClass" style="color: #1E293B;">3C</div>
+                <div id="dClass" style="color: #1E293B;">-</div>
             </div>
 
             <div style="display: grid; grid-template-columns: 130px 1fr; gap: 12px;">
                 <div style="color: #64748B;">Diperiksa oleh</div>
-                <div id="dCheckedBy" style="color: #1E293B;">Nadia Putri</div>
+                <div id="dCheckedBy" style="color: #1E293B;">-</div>
             </div>
 
             <div style="display: grid; grid-template-columns: 130px 1fr; gap: 12px;">
                 <div style="color: #64748B;">Nomor diambil</div>
-                <div id="dNumberTaken" style="color: #1E293B; line-height: 1.4;">3 November 2026 WIB oleh sistem, setelah verifikasi Kaprodi</div>
+                <div id="dNumberTaken" style="color: #1E293B; line-height: 1.4;">-</div>
             </div>
 
             <div style="display: grid; grid-template-columns: 130px 1fr; gap: 12px;">
                 <div style="color: #64748B;">Berkas</div>
-                <div id="dFile" style="color: #0C7D9E; font-weight: 500;">Surat_Pengantar_Magang_Intan_v2.pdf · 241 KB</div>
+                <div id="dFile" style="color: #0C7D9E; font-weight: 500;">-</div>
             </div>
         </div>
 
-        <!-- Alasan Pembatalan Box (Tampil jika dibatalkan - Foto 4) -->
+        <!-- Alasan Pembatalan Box (Figma Frame #286:9496 - Tampil jika dibatalkan) -->
         <div id="dCancelBox" style="display: none; background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 6px; padding: 14px 16px;">
             <div style="display: flex; align-items: center; gap: 6px; color: #475569; font-size: 12px; font-weight: 700; margin-bottom: 6px;">
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -476,12 +469,8 @@
                 </svg>
                 <span>Alasan pembatalan</span>
             </div>
-            <div id="dCancelReason" style="font-size: 13px; color: #1E293B; margin-bottom: 4px;">
-                Pemohon mengajukan ulang dengan berkas yang diperbaiki.
-            </div>
-            <div id="dCancelBy" style="font-size: 11px; color: #64748B;">
-                Dibatalkan oleh Maya Sari · 31 Okt 2026
-            </div>
+            <div id="dCancelReason" style="font-size: 13px; color: #1E293B; margin-bottom: 4px;">-</div>
+            <div id="dCancelBy" style="font-size: 11px; color: #64748B;">-</div>
         </div>
 
         <!-- Rantai Pengesahan Section -->
@@ -497,16 +486,16 @@
     <!-- Drawer Footer -->
     <div style="padding: 16px 24px; border-top: 1px solid #E2E8F0; background: #FFFFFF; display: flex; flex-direction: column; gap: 12px;">
         <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
-            <!-- Unduh Dokumen Sah -->
-            <button type="button" onclick="alert('Mengunduh dokumen sah')"
-                    style="display: flex; align-items: center; justify-content: center; gap: 6px; padding: 10px 12px; background: #0C7D9E; color: #FFFFFF; font-size: 13px; font-weight: 600; border-radius: 4px; border: none; cursor: pointer; font-family: inherit;">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <!-- Unduh Dokumen Sah / Pratinjau Draf -->
+            <a id="dDownloadBtn" href="#" target="_blank"
+               style="display: flex; align-items: center; justify-content: center; gap: 6px; padding: 10px 12px; background: #0C7D9E; color: #FFFFFF; font-size: 13px; font-weight: 600; border-radius: 4px; text-decoration: none; font-family: inherit;">
+                <svg id="dDownloadIcon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                     <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
                     <polyline points="7 10 12 15 17 10"></polyline>
                     <line x1="12" y1="15" x2="12" y2="3"></line>
                 </svg>
-                <span>Unduh Dokumen Sah</span>
-            </button>
+                <span id="dDownloadLabel">Unduh Dokumen Sah</span>
+            </a>
 
             <!-- Verifikasi Dokumen -->
             <a id="dVerifyBtn" href="<?= base_url('/verification') ?>"
@@ -521,7 +510,7 @@
         <!-- Salin Nomor -->
         <div style="text-align: center;">
             <a href="javascript:void(0)" onclick="copyDrawerNumber()"
-               style="display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; color: #0C7D9E; text-decoration: none;">
+               style="display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; color: #0C7D9E; text-decoration: none; cursor: pointer;">
                 <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                     <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
                     <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
@@ -538,64 +527,111 @@
 </div>
 
 <script>
-// Mock data store for instant drawer responsiveness
-const archiveData = <?= json_encode($archives, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT) ?>;
-
 let currentDrawerNumber = '';
 
 function openArchiveDrawer(id) {
-    const item = archiveData.find(x => x.id == id) || archiveData[0];
-    if (!item) return;
+    if (!id) return;
 
-    currentDrawerNumber = item.letter_number;
-    document.getElementById('dLetterNumber').textContent = item.letter_number;
+    // Reset drawer state with loading indication
+    currentDrawerNumber = '';
+    document.getElementById('dLetterNumber').textContent = 'Memuat...';
+    document.getElementById('dHeaderSub').textContent = 'Memuat data arsip surat...';
+    const badgeEl = document.getElementById('dStatusBadge');
+    badgeEl.innerHTML = 'Memuat...';
+    badgeEl.style.background = '#F1F5F9';
+    badgeEl.style.color = '#64748B';
+    document.getElementById('dCancelBox').style.display = 'none';
 
-    // Status badge
+    document.getElementById('dSubject').textContent = '...';
+    document.getElementById('dCreator').textContent = '...';
+    document.getElementById('dProdi').textContent = '...';
+    document.getElementById('dClass').textContent = '...';
+    document.getElementById('dCheckedBy').textContent = '...';
+    document.getElementById('dNumberTaken').textContent = '...';
+    document.getElementById('dFile').textContent = '...';
+    document.getElementById('dTimeline').innerHTML = '<div style="font-size: 13px; color: #64748B; padding: 12px 0;">Memuat rantai pengesahan...</div>';
+
+    // Show overlay & drawer
+    document.getElementById('drawerOverlay').style.display = 'block';
+    document.getElementById('archiveDrawer').style.right = '0';
+
+    fetch('<?= base_url('/staff/archive') ?>/' + id + '/drawer', {
+        headers: {
+            'Accept': 'application/json',
+            'X-Requested-With': 'XMLHttpRequest'
+        }
+    })
+    .then(res => {
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        return res.json();
+    })
+    .then(json => {
+        if (!json || !json.success || !json.data) {
+            throw new Error('Data dokumen tidak ditemukan');
+        }
+        populateDrawer(json.data);
+    })
+    .catch(err => {
+        console.error('Gagal mengambil data drawer:', err);
+        document.getElementById('dLetterNumber').textContent = '-';
+        document.getElementById('dHeaderSub').textContent = 'Gagal memuat rincian arsip.';
+        document.getElementById('dTimeline').innerHTML = '<div style="color: #EF4444; font-size: 13px; padding: 8px 0;">Gagal memuat rantai pengesahan dari server.</div>';
+    });
+}
+
+function populateDrawer(item) {
+    currentDrawerNumber = item.letter_number && item.letter_number !== '-' ? item.letter_number : '';
+    document.getElementById('dLetterNumber').textContent = item.letter_number || '-';
+
     const badgeEl = document.getElementById('dStatusBadge');
     const cancelBox = document.getElementById('dCancelBox');
-    
+    const downloadBtn = document.getElementById('dDownloadBtn');
+    const downloadLabel = document.getElementById('dDownloadLabel');
+
+    const downloadUrl = item.download_url || ('<?= base_url('/documents/download') ?>/' + item.id);
+    downloadBtn.href = downloadUrl;
+
     if (item.status === 'dibatalkan') {
         badgeEl.innerHTML = '&oslash; Dibatalkan';
         badgeEl.style.background = '#F1F5F9';
         badgeEl.style.color = '#475569';
         cancelBox.style.display = 'block';
-        document.getElementById('dCancelReason').textContent = item.cancel_reason || 'Pemohon mengajukan ulang dengan berkas yang diperbaiki.';
-        document.getElementById('dCancelBy').textContent = (item.cancelled_by ? 'Dibatalkan oleh ' + item.cancelled_by + ' · ' : '') + (item.cancelled_at || '31 Okt 2026');
-        document.getElementById('dHeaderSub').textContent = item.title + ' · ' + (item.number_taken_info || 'Nomor diambil 3 November 2026');
+        document.getElementById('dCancelReason').textContent = item.cancel_reason || 'Pengajuan ditolak atau dibatalkan.';
+        document.getElementById('dCancelBy').textContent = (item.cancelled_by ? 'Dibatalkan oleh ' + item.cancelled_by : 'Dibatalkan') + (item.cancelled_at ? ' · ' + item.cancelled_at : '');
+        document.getElementById('dHeaderSub').textContent = item.title + (item.cancelled_at ? ' · ' + item.cancelled_at : '');
+        downloadLabel.textContent = 'Unduh Berkas';
     } else if (item.status === 'menunggu_ttd') {
         badgeEl.innerHTML = '&#9998; Menunggu TTD';
         badgeEl.style.background = '#FFFBEB';
         badgeEl.style.color = '#B45309';
         cancelBox.style.display = 'none';
-        document.getElementById('dHeaderSub').textContent = item.title + ' · ' + (item.number_taken_info || 'Nomor diambil 3 November 2026');
+        document.getElementById('dHeaderSub').textContent = item.title + ' · ' + (item.number_taken_info || 'Menunggu TTD Pejabat');
+        downloadLabel.textContent = 'Pratinjau Draf';
     } else {
         badgeEl.innerHTML = '&#10003; Selesai';
         badgeEl.style.background = '#DCFCE7';
         badgeEl.style.color = '#16A34A';
         cancelBox.style.display = 'none';
-        document.getElementById('dHeaderSub').textContent = item.title + ' · Terbit ' + (item.published_at || '3 November 2026');
+        document.getElementById('dHeaderSub').textContent = item.title + (item.published_at ? ' · Terbit ' + item.published_at : '');
+        downloadLabel.textContent = 'Unduh Dokumen Sah';
     }
 
     // Detail fields
-    document.getElementById('dSubject').textContent = item.subject || item.title;
-    document.getElementById('dCreator').textContent = item.creator_name + (item.creator_nim ? ' (' + item.creator_nim + ')' : '');
-    document.getElementById('dProdi').textContent = item.prodi || 'Teknik Informatika';
-    document.getElementById('dClass').textContent = item.class_smt || '3C';
-    document.getElementById('dCheckedBy').textContent = item.checked_by || 'Nadia Putri';
-    document.getElementById('dNumberTaken').textContent = item.number_taken_info || '3 November 2026 WIB oleh sistem, setelah verifikasi Kaprodi';
-    document.getElementById('dFile').textContent = (item.file_name || 'berkas.pdf') + ' · ' + (item.file_size || '241 KB');
-    document.getElementById('dVerifyBtn').href = '<?= base_url('/verification') ?>?code=' + encodeURIComponent(item.letter_number);
+    document.getElementById('dSubject').textContent = item.subject || item.title || '-';
+    document.getElementById('dCreator').textContent = item.creator_name + (item.creator_nim && item.creator_nim !== '-' ? ' (' + item.creator_nim + ')' : '');
+    document.getElementById('dProdi').textContent = item.prodi || '-';
+    document.getElementById('dClass').textContent = item.class_smt || '-';
+    document.getElementById('dCheckedBy').textContent = item.checked_by || 'Staff TU';
+    document.getElementById('dNumberTaken').textContent = item.number_taken_info || '-';
+    document.getElementById('dFile').textContent = (item.file_name || 'dokumen.pdf') + ' · ' + (item.file_size || '0 KB');
+    document.getElementById('dVerifyBtn').href = '<?= base_url('/verification') ?>?code=' + encodeURIComponent(currentDrawerNumber);
 
     // Render timeline
     const timelineEl = document.getElementById('dTimeline');
     timelineEl.innerHTML = '<div style="position: absolute; left: 10px; top: 10px; bottom: 10px; width: 2px; background: #E2E8F0;"></div>';
 
-    const steps = item.timeline || [
-        {title: 'Diajukan', desc: item.creator_name + ' · 1 Nov 2026, 09.12', status: 'done'},
-        {title: 'Diperiksa TU', desc: 'Nadia Putri · 2 Nov 2026, 09.30', status: 'done'},
-        {title: 'Kaprodi', desc: 'Ir. Hendra Wijaya, M.T. · Tanda Tangan · 3 Nov 2026, 10.02', status: 'done'},
-        {title: 'Kajur', desc: 'Dr. Budi Santoso, M.T. · Tanda Tangan · 3 Nov 2026, 14.20', status: 'done'},
-        {title: 'Selesai', desc: '3 Nov 2026, 14.21', status: 'done'},
+    const steps = (Array.isArray(item.timeline) && item.timeline.length > 0) ? item.timeline : [
+        {title: 'Diajukan', desc: (item.creator_name || 'Pemohon') + ' · Terdaftar di sistem', status: 'done'}
     ];
 
     steps.forEach((step, idx) => {
@@ -615,16 +651,21 @@ function openArchiveDrawer(id) {
             iconHtml = '<div style="position: absolute; left: -28px; top: 0; width: 22px; height: 22px; border-radius: 50%; background: #FFFFFF; border: 2px solid #CBD5E1;"></div>';
         }
 
+        const safeTitle = escapeHtml(step.title || '');
+        const safeDesc = escapeHtml(step.desc || '');
+
         itemDiv.innerHTML = iconHtml + 
-            '<div style="font-size: 13px; font-weight: 700; color: #1E293B;">' + step.title + '</div>' +
-            '<div style="font-size: 12px; color: #64748B; margin-top: 2px;">' + step.desc + '</div>';
+            '<div style="font-size: 13px; font-weight: 700; color: #1E293B;">' + safeTitle + '</div>' +
+            '<div style="font-size: 12px; color: #64748B; margin-top: 2px;">' + safeDesc + '</div>';
 
         timelineEl.appendChild(itemDiv);
     });
+}
 
-    // Show overlay & drawer
-    document.getElementById('drawerOverlay').style.display = 'block';
-    document.getElementById('archiveDrawer').style.right = '0';
+function escapeHtml(text) {
+    const div = document.createElement('div');
+    div.textContent = text;
+    return div.innerHTML;
 }
 
 function closeArchiveDrawer() {
@@ -633,28 +674,47 @@ function closeArchiveDrawer() {
 }
 
 function copyToClipboard(text) {
-    navigator.clipboard.writeText(text).then(() => {
-        showToast();
-    }).catch(() => {
-        const dummy = document.createElement('textarea');
-        document.body.appendChild(dummy);
-        dummy.value = text;
-        dummy.select();
+    if (!text || text === '-') {
+        showToast('Nomor surat belum tersedia');
+        return;
+    }
+    if (navigator.clipboard && window.isSecureContext) {
+        navigator.clipboard.writeText(text).then(() => {
+            showToast('Nomor surat disalin ke clipboard!');
+        }).catch(() => {
+            fallbackCopy(text);
+        });
+    } else {
+        fallbackCopy(text);
+    }
+}
+
+function fallbackCopy(text) {
+    const dummy = document.createElement('textarea');
+    dummy.value = text;
+    document.body.appendChild(dummy);
+    dummy.select();
+    try {
         document.execCommand('copy');
-        document.body.removeChild(dummy);
-        showToast();
-    });
+        showToast('Nomor surat disalin ke clipboard!');
+    } catch (e) {
+        showToast('Gagal menyalin nomor surat');
+    }
+    document.body.removeChild(dummy);
 }
 
 function copyDrawerNumber() {
     if (currentDrawerNumber) {
         copyToClipboard(currentDrawerNumber);
+    } else {
+        showToast('Nomor surat belum tersedia');
     }
 }
 
-function showToast() {
+function showToast(message) {
     const toast = document.getElementById('copyToast');
     if (toast) {
+        if (message) toast.textContent = message;
         toast.style.display = 'block';
         setTimeout(() => {
             toast.style.display = 'none';

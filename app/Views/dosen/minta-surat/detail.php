@@ -560,16 +560,16 @@ $requesterName = $request['requester_name'] ?? ($user['name'] ?? 'Dosen');
                             <circle cx="10" cy="13.3333" r="1" fill="#DC2626"/>
                         </svg>
                         <h2 style="font-family: 'DM Sans', sans-serif; font-size: 20px; font-weight: 600; color: #7F1D1D; margin: 0;">
-                            Alasan penolakan
+                            <?= !empty($request['cancel_reason']) ? 'Alasan pembatalan' : 'Alasan penolakan' ?>
                         </h2>
                     </div>
 
                     <div style="padding-top: 12px; font-family: 'DM Sans', sans-serif; font-size: 15px; color: #334155; line-height: 1.5;">
-                        <?= e($request['sent_note'] ?? $request['rejection_note'] ?? 'Surat ini membutuhkan tanda tangan Direktur sehingga perlu dibuat melalui Srikandi.') ?>
+                        <?= e($request['cancel_reason'] ?? $request['sent_note'] ?? $request['rejection_note'] ?? 'Surat ini membutuhkan tanda tangan Direktur sehingga perlu dibuat melalui Srikandi.') ?>
                     </div>
 
                     <div style="margin-top: 12px; font-family: 'DM Sans', sans-serif; font-size: 14px; font-weight: 600; color: #5B6B82;">
-                        <?= e($staffName) ?> · <?= date('j M Y, H.i', strtotime($request['updated_at'] ?? 'now')) ?>
+                        <?= !empty($request['cancel_reason']) ? (e($requesterName) . ' · Dibatalkan dosen') : (e($staffName) . ' · ' . date('j M Y, H.i', strtotime($request['updated_at'] ?? 'now'))) ?>
                     </div>
 
                     <div style="margin-top: 20px; padding-top: 16px; border-top: 1px solid rgba(254, 202, 202, 0.6); display: flex; flex-direction: column; align-items: center; gap: 8px;">
