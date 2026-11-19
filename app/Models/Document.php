@@ -806,16 +806,75 @@ class Document extends Model {
             return false;
         }
 
-        $params = ['doc_id' => $documentId];
+        // 1. Staff TU pembuat dokumen selalu memiliki hak akses (misal pratinjau draf surat dari tiket dosen/internal)
+        $stmtCreator = $this->db->prepare("
+            SELECT 1 FROM {$this->table}
+            WHERE id = :doc_id AND created_by = :staff_user_id
+            LIMIT 1
+        ");
+        $stmtCreator->execute(['doc_id' => $documentId, 'staff_user_id' => $staffUserId]);
+        if ($stmtCreator->fetchColumn() !== false) {
+            return true;
+        }
+
+        // 2. Evaluasi kewenangan unit staf atas dokumen pemohon dosen, internal, atau mahasiswa
+        $params = [
+            'doc_id'               => $documentId,
+            'scope_applicant_unit' => (int) $unitId,
+        ];
+
+        $effectiveUnit = 'COALESCE(d.applicant_academic_unit_id, s.academic_unit_id, l.academic_unit_id)';
+
+        if (strtolower($unitType) === 'jurusan') {
+            $params['scope_parent_unit'] = (int) $unitId;
+            $params['scope_owner_unit']  = (int) $unitId;
+
+            $unitCondition = "(
+                {$effectiveUnit} = :scope_applicant_unit
+                OR {$effectiveUnit} IN (
+                    SELECT child.id FROM academic_units child
+                    WHERE child.parent_id = :scope_parent_unit
+                )
+            )";
+
+            $studentReviewScopeCondition = "
+                dt.review_scope = 'jurusan'
+                AND dt.academic_unit_id = :scope_owner_unit
+            ";
+        } else {
+            // prodi
+            $params['scope_owner_unit']    = (int) $unitId;
+            $params['scope_parent_lookup'] = (int) $unitId;
+
+            $unitCondition = "{$effectiveUnit} = :scope_applicant_unit";
+
+            $studentReviewScopeCondition = "
+                dt.review_scope = 'prodi'
+                AND (
+                    dt.academic_unit_id = :scope_owner_unit
+                    OR dt.academic_unit_id IS NULL
+                    OR dt.academic_unit_id = (
+                        SELECT parent_id FROM academic_units
+                        WHERE id = :scope_parent_lookup AND type = 'prodi'
+                    )
+                )
+            ";
+        }
+
         $sql = "
             SELECT d.id
             FROM {$this->table} d
             JOIN document_types dt ON dt.id = d.document_type_id
             LEFT JOIN students s ON s.user_id = d.applicant_user_id AND d.applicant_type = 'mahasiswa'
+            LEFT JOIN lecturers l ON l.user_id = d.applicant_user_id AND d.applicant_type = 'dosen'
             WHERE d.id = :doc_id
+              AND {$unitCondition}
+              AND (
+                  d.applicant_type IN ('dosen', 'unit_internal')
+                  OR (d.applicant_type = 'mahasiswa' AND {$studentReviewScopeCondition})
+              )
+            LIMIT 1
         ";
-        $sql .= $this->staffScopePredicate($unitType, (int) $unitId, $params);
-        $sql .= " LIMIT 1";
 
         $stmt = $this->db->prepare($sql);
         $stmt->execute($params);

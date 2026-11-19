@@ -78,6 +78,7 @@ $testSuites = [
     'Unit: Layout Sidebar & Topbar Profil Staff TU (StaffSidebarAndTopbar)' => new \Tests\Unit\StaffSidebarAndTopbarTest(),
     'Unit: UX Validasi Deklarasi Pengajuan Dokumen Staff (StaffSubmissionDeclarationValidation)' => new \Tests\Unit\StaffSubmissionDeclarationValidationTest(),
     'Unit: Riwayat Versi & Modal Upload Template Surat Sesuai Figma (StaffTemplateVersionsFigmaAlignment)' => new \Tests\Unit\StaffTemplateVersionsFigmaAlignmentTest(),
+    'Unit: Otorisasi Pratinjau Dokumen Surat Dosen Staff TU (StaffDocumentPreviewAuthorization)' => new \Tests\Unit\StaffDocumentPreviewAuthorizationTest(),
 ];
 
 foreach ($testSuites as $suiteTitle => $suiteInstance) {
