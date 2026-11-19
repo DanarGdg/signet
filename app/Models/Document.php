@@ -774,6 +774,17 @@ class Document extends Model {
             return false;
         }
 
+        // 1. Staff TU pembuat dokumen selalu memiliki hak akses (early return, misal pratinjau draf surat dari tiket dosen/internal)
+        $stmtCreator = $this->db->prepare("
+            SELECT 1 FROM {$this->table}
+            WHERE id = :doc_id AND created_by = :staff_user_id
+            LIMIT 1
+        ");
+        $stmtCreator->execute(['doc_id' => $documentId, 'staff_user_id' => $staffUserId]);
+        if ($stmtCreator->fetchColumn() !== false) {
+            return true;
+        }
+
         $unitType = $this->resolveStaffUnitType($staffUserId);
         if ($unitType === null) {
             return false;
@@ -804,17 +815,6 @@ class Document extends Model {
 
         if ($unitId === false) {
             return false;
-        }
-
-        // 1. Staff TU pembuat dokumen selalu memiliki hak akses (misal pratinjau draf surat dari tiket dosen/internal)
-        $stmtCreator = $this->db->prepare("
-            SELECT 1 FROM {$this->table}
-            WHERE id = :doc_id AND created_by = :staff_user_id
-            LIMIT 1
-        ");
-        $stmtCreator->execute(['doc_id' => $documentId, 'staff_user_id' => $staffUserId]);
-        if ($stmtCreator->fetchColumn() !== false) {
-            return true;
         }
 
         // 2. Evaluasi kewenangan unit staf atas dokumen pemohon dosen, internal, atau mahasiswa

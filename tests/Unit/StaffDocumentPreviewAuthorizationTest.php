@@ -32,6 +32,7 @@ class StaffDocumentPreviewAuthorizationTest {
         $results = [];
         $methods = [
             'testCreatorStaffCanAccessDocumentPreview',
+            'testCreatorStaffCanAccessDocumentEvenIfAcademicUnitUnresolved',
             'testStaffCanAccessLecturerDocumentWithinSameAcademicUnitEvenIfNotCreator',
             'testMultiTenantIsolationPreventsUnrelatedStaffFromAccessingLecturerDocument',
             'testPreviewStreamEndpointReturnsOkForAuthorizedStaffCreator',
@@ -106,6 +107,37 @@ class StaffDocumentPreviewAuthorizationTest {
             }
         } finally {
             $this->deleteDocument($docId);
+        }
+    }
+
+    /**
+     * 1b. Staff pembuat dokumen langsung lolos otorisasi (early return) meskipun unit belum ter-resolve.
+     */
+    public function testCreatorStaffCanAccessDocumentEvenIfAcademicUnitUnresolved(): void {
+        // Buat akun user staff baru yang belum memiliki baris di tabel staff atau academic_units
+        $testEmail = 'staff.unresolved.' . uniqid() . '@politeknik.ac.id';
+        $userStmt = $this->db->prepare("
+            INSERT INTO users (email, password, role, is_active, created_at, updated_at)
+            VALUES (:email, 'secret', 'staff_tu', 1, NOW(), NOW())
+        ");
+        $userStmt->execute(['email' => $testEmail]);
+        $unresolvedStaffUserId = (int) $this->db->lastInsertId();
+
+        $docId = $this->createTemporaryDocument([
+            'created_by'                 => $unresolvedStaffUserId,
+            'applicant_type'             => 'dosen',
+            'applicant_user_id'          => 3,
+            'applicant_academic_unit_id' => 2,
+        ]);
+
+        try {
+            $canAccess = $this->documentModel->staffCanAccessDocument($docId, $unresolvedStaffUserId);
+            if (!$canAccess) {
+                throw new RuntimeException("Staff pembuat dokumen harus dapat mengakses dokumen via early return meskipun unit belum ter-resolve");
+            }
+        } finally {
+            $this->deleteDocument($docId);
+            $this->db->prepare("DELETE FROM users WHERE id = :id")->execute(['id' => $unresolvedStaffUserId]);
         }
     }
 
