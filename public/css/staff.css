@@ -3629,4 +3629,184 @@ body.modal-open #docIframeContainer {
     gap: 12px;
 }
 
+/* ===================================================
+   Template Versions History — Figma #268:794 & Modal #281:4669
+   =================================================== */
+
+.btn-back-shadow {
+    background: #FFFFFF;
+    border: none;
+    border-radius: 4px;
+    padding: 12px 24px;
+    color: #0B1C30;
+    font-size: 16px;
+    font-weight: 600;
+    line-height: 22px;
+    text-decoration: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 11px;
+    box-shadow: 0px 1px 1px rgba(0, 0, 0, 0.25);
+    transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.btn-back-shadow:hover {
+    box-shadow: 0px 2px 4px rgba(0, 0, 0, 0.2);
+    color: #0B1C30;
+}
+
+.version-cards-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+}
+
+.version-card-active {
+    background: #FAFCFD;
+    border: 1px solid #0C7D9E;
+    border-radius: 4px;
+    padding: 24px;
+    box-sizing: border-box;
+    box-shadow: 0 1px 3px rgba(12, 125, 158, 0.06);
+}
+
+.version-card-inactive {
+    background: #FFFFFF;
+    border: 1px solid #E2E8F0;
+    border-radius: 4px;
+    padding: 24px;
+    box-sizing: border-box;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+}
+
+.version-card-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 12px;
+    flex-wrap: wrap;
+    gap: 12px;
+}
+
+.version-tag-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.version-number-title {
+    font-size: 20px;
+    font-weight: 700;
+    color: #0F172A;
+    line-height: 1.2;
+}
+
+.badge-active-version {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 10px;
+    border-radius: 9999px;
+    background: #ECFDF5;
+    border: 1px solid #A7F3D0;
+    color: #15803D;
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.version-uploader-date {
+    font-size: 13px;
+    color: #64748B;
+}
+
+.version-change-notes {
+    font-size: 14px;
+    color: #334155;
+    line-height: 1.6;
+    margin-bottom: 20px;
+}
+
+.version-file-strip {
+    background: #F1F5F9;
+    border-radius: 8px;
+    padding: 12px 16px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    flex-wrap: wrap;
+}
+
+.version-file-info {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.version-filename {
+    font-size: 13px;
+    font-weight: 600;
+    color: #0F172A;
+}
+
+.version-filesize {
+    font-size: 12px;
+    color: #64748B;
+}
+
+.version-actions-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.btn-activate-version {
+    background: #FFFFFF;
+    border: 1px solid #CBD5E1;
+    border-radius: 6px;
+    padding: 8px 14px;
+    font-size: 13px;
+    font-weight: 600;
+    color: #475569;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    transition: all 0.15s ease;
+}
+
+.btn-activate-version:hover {
+    background: #F8FAFC;
+    border-color: #94A3B8;
+    color: #1E293B;
+}
+
+.btn-download-version {
+    background: #FFFFFF;
+    border: 1px solid #CBD5E1;
+    border-radius: 6px;
+    padding: 8px 14px;
+    font-size: 13px;
+    font-weight: 600;
+    text-decoration: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    transition: all 0.15s ease;
+}
+
+.btn-download-version:hover {
+    background: #F8FAFC;
+}
+
+.btn-download-version.active-version {
+    color: #0C7D9E;
+    border-color: #0C7D9E;
+}
+
+.btn-download-version.inactive-version {
+    color: #475569;
+}
+
+
 
