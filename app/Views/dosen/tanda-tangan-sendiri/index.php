@@ -179,7 +179,7 @@ if (!empty($user['signature_image'])) {
                                     </td>
                                     <td>
                                         <div style="display: inline-flex; gap: 12px; align-items: center; justify-content: center;">
-                                            <a href="<?= $downloadHref ?>" class="action-icon-btn" title="Unduh Dokumen" style="width: 24px; height: 24px; padding: 6px; display: inline-flex; align-items: center; justify-content: center; border-radius: 4px;">
+                                            <a href="<?= $downloadHref ?>" download="<?= e($docTitle) ?>" class="action-icon-btn" title="Unduh Dokumen" style="width: 24px; height: 24px; padding: 6px; display: inline-flex; align-items: center; justify-content: center; border-radius: 4px;">
                                                 <img src="<?= asset('assets/icons/figma_table_download.svg?v=2') ?>" alt="Unduh" style="width: 12px; height: 12px; display: block;">
                                             </a>
                                             <a href="<?= base_url('/verification?code=' . urlencode($docCode)) ?>" class="action-icon-btn" title="Verifikasi Dokumen" style="width: 24px; height: 24px; padding: 6px; display: inline-flex; align-items: center; justify-content: center; border-radius: 4px;">

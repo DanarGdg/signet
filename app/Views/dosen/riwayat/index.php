@@ -243,9 +243,10 @@ $formatIndoDateTime = function (?string $dateStr): array {
                                 <!-- 10. AKSI (3 Tombol Ikon) -->
                                 <td style="padding: 14px 16px 14px 10px; text-align: center; white-space: nowrap;">
                                     <div style="display: inline-flex; align-items: center; justify-content: center; gap: 6px;">
-                                        <!-- Unduh Dokumen Sah (Solid Teal #0C7D9E) -->
-                                        <?php if (!empty($item['letter_number']) && $item['action_type'] === 'signed'): ?>
+                                        <!-- Unduh Dokumen Sah (Solid Teal #0C7D9E bila sudah sah/signed, Abu-abu bila disabled) -->
+                                        <?php if (!empty($item['letter_number']) || ($item['document_status'] ?? '') === 'signed'): ?>
                                             <a href="<?= base_url('/documents/download/' . $item['document_id']) ?>" 
+                                               download
                                                title="Unduh Dokumen Sah"
                                                style="display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; background-color: #0C7D9E; border-radius: 4px; text-decoration: none; transition: background-color 0.2s ease;">
                                                 <svg width="14" height="14" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
@@ -256,9 +257,9 @@ $formatIndoDateTime = function (?string $dateStr): array {
                                             <button type="button" 
                                                     disabled
                                                     title="Dokumen sah belum diterbitkan"
-                                                    style="display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; background-color: #0C7D9E; opacity: 0.85; border: none; border-radius: 4px; cursor: default;">
+                                                    style="display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; background-color: #E2E8F0; border: 1px solid #CBD5E1; border-radius: 4px; cursor: not-allowed;">
                                                 <svg width="14" height="14" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
-                                                    <path d="M7.99996 11.9999L2.99998 6.99996L4.39998 5.54997L6.99996 8.14996V0H8.99995V8.14996L11.5999 5.54997L12.9999 6.99996L7.99996 11.9999ZM1.99999 15.9999C1.44999 15.9999 0.979162 15.8041 0.587497 15.4124C0.195832 15.0208 0 14.5499 0 13.9999V10.9999H1.99999V13.9999H13.9999V10.9999H15.9999V13.9999C15.9999 14.5499 15.8041 15.0208 15.4124 15.4124C15.0208 15.8041 14.5499 15.9999 13.9999 15.9999H1.99999Z" fill="white"/>
+                                                    <path d="M7.99996 11.9999L2.99998 6.99996L4.39998 5.54997L6.99996 8.14996V0H8.99995V8.14996L11.5999 5.54997L12.9999 6.99996L7.99996 11.9999ZM1.99999 15.9999C1.44999 15.9999 0.979162 15.8041 0.587497 15.4124C0.195832 15.0208 0 14.5499 0 13.9999V10.9999H1.99999V13.9999H13.9999V10.9999H15.9999V13.9999C15.9999 14.5499 15.8041 15.0208 15.4124 15.4124C15.0208 15.8041 14.5499 15.9999 13.9999 15.9999H1.99999Z" fill="#94A3B8"/>
                                                 </svg>
                                             </button>
                                         <?php endif; ?>

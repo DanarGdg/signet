@@ -6,8 +6,10 @@
 
 $status = $request['status'] ?? 'baru';
 $isSentWithoutOfficial = !empty($request['is_sent_without_official']);
-$documentNumber = $request['document_number'] ?? 'PNJ/TI/2026/0152';
-$signedByInfo = $request['signed_by_info'] ?? 'Kajur · 9 Nov 2026';
+$documentNumber = $request['document_number'] ?? ($request['related_submission_code'] ?? ($request['request_code'] ?? '-'));
+$signedDateRaw = $request['sent_at'] ?? ($request['updated_at'] ?? ($request['created_at'] ?? null));
+$signedDateLabel = !empty($signedDateRaw) ? date('j M Y', strtotime($signedDateRaw)) : '-';
+$signedByInfo = $request['signed_by_info'] ?? ((!empty($request['signer_role']) ? $request['signer_role'] : 'Pejabat') . ' · ' . $signedDateLabel);
 $staffName = $request['assigned_staff_name'] ?? 'Nadia Putri';
 $signerRole = $request['signer_role'] ?? 'Biar Staff TU yang menentukan';
 $attachments = $request['attachments'] ?? [];

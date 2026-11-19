@@ -403,14 +403,18 @@ $formatIndoDate = function (?string $dateStr): string {
                                         <div style="display: flex; flex-direction: column; gap: 4px; padding-right: 20px; border-right: 1px solid #DDE3EC;">
                                             <span style="font-family: 'DM Sans', sans-serif; font-size: 14px; font-weight: 400; color: #94A3B8; line-height: 16px;">Nomor dokumen:</span>
                                             <div style="background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 4px; padding: 4px 8px; font-family: 'IBM Plex Mono', monospace; font-size: 16px; color: #1E293B; line-height: 16px;">
-                                                <?= e($item['document_number'] ?? 'PNJ/TI/2026/0152') ?>
+                                                <?= e($item['document_number'] ?? $item['related_submission_code'] ?? ($item['request_code'] ?? '-')) ?>
                                             </div>
                                         </div>
                                         <!-- Ditandatangani -->
                                         <div style="display: flex; flex-direction: column; gap: 4px;">
                                             <span style="font-family: 'DM Sans', sans-serif; font-size: 14px; font-weight: 400; color: #94A3B8; line-height: 16px;">Ditandatangani:</span>
+                                            <?php
+                                                $sentDateFormatted = $formatIndoDate($item['sent_at'] ?? ($item['updated_at'] ?? ($item['created_at'] ?? null)));
+                                                $signedByText = $item['signed_by_info'] ?? ((!empty($item['signer_role']) ? $item['signer_role'] : 'Pejabat') . ' · ' . $sentDateFormatted);
+                                            ?>
                                             <span style="font-family: 'DM Sans', sans-serif; font-size: 16px; font-weight: 600; color: #334155;">
-                                                <?= e($item['signed_by_info'] ?? 'Kajur · ' . $createdAtFormatted) ?>
+                                                <?= e($signedByText) ?>
                                             </span>
                                         </div>
                                     </div>

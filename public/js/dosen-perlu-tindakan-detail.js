@@ -157,16 +157,28 @@
             group.querySelectorAll('.dptd-quick-option').forEach(function (item) { item.classList.remove('is-selected'); });
             button.classList.add('is-selected');
             var textarea = button.closest('form').querySelector('textarea');
-            if (textarea && button.textContent.trim() !== 'Lainnya') textarea.value = button.textContent.trim();
-            if (textarea) textarea.focus();
+            if (textarea) {
+                if (button.textContent.trim() !== 'Lainnya') textarea.value = button.textContent.trim();
+                textarea.setCustomValidity('');
+                textarea.focus();
+            }
+        });
+    });
+    document.querySelectorAll('.dptd-dialog form textarea').forEach(function (textarea) {
+        textarea.addEventListener('input', function () {
+            textarea.setCustomValidity('');
         });
     });
     document.addEventListener('submit', function (event) {
-        if (event.target.matches('.dptd-dialog form') && event.target.querySelector('textarea') && !event.target.querySelector('textarea').value.trim()) {
+        if (!event.target.matches('.dptd-dialog form')) return;
+        var textarea = event.target.querySelector('textarea');
+        if (!textarea) return;
+        textarea.setCustomValidity('');
+        if (!textarea.value.trim()) {
             event.preventDefault();
-            event.target.querySelector('textarea').focus();
-            event.target.querySelector('textarea').setCustomValidity('Bagian ini wajib diisi.');
-            event.target.querySelector('textarea').reportValidity();
+            textarea.focus();
+            textarea.setCustomValidity('Bagian ini wajib diisi.');
+            textarea.reportValidity();
         }
     });
 
