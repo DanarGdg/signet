@@ -32,7 +32,7 @@
 
 .sidebar-menu {
     list-style: none;
-    padding: var(--space-lg) 12px;
+    padding: var(--space-lg) 12px 24px 12px;
     display: flex;
     flex-direction: column;
     gap: 8px;
