@@ -259,6 +259,7 @@ CREATE TABLE document_types (
     name VARCHAR(150) NOT NULL COMMENT 'Nama jenis surat (cth: Surat Keterangan Aktif)',
     code VARCHAR(30) NOT NULL UNIQUE COMMENT 'Kode alfanumerik unik jenis surat (SK-AKTIF, dll)',
     category ENUM('pejabat', 'langsung_dosen', 'tanda_tangan_mandiri') NOT NULL COMMENT 'Jalur alur persetujuan',
+    review_scope ENUM('prodi', 'jurusan', 'dosen') NOT NULL DEFAULT 'prodi' COMMENT 'Unit pemeriksa awal: Prodi, Jurusan, atau Dosen langsung',
     academic_unit_id INT NULL COMMENT 'NULL/Jurusan = Global Jurusan; Prodi = Lokal Prodi (Scoping)',
     requires_letter_number TINYINT(1) NOT NULL DEFAULT 0 COMMENT '1 = Wajib nomor resmi saat finalisasi',
     description TEXT NULL COMMENT 'Deskripsi/syarat pengajuan surat',
@@ -268,6 +269,8 @@ CREATE TABLE document_types (
     CONSTRAINT fk_document_types_unit FOREIGN KEY (academic_unit_id) 
         REFERENCES academic_units(id) ON DELETE SET NULL ON UPDATE CASCADE,
     INDEX idx_document_types_category (category),
+    INDEX idx_document_types_review_scope (review_scope),
+    INDEX idx_document_types_scope_unit (academic_unit_id, review_scope, is_active),
     INDEX idx_document_types_unit (academic_unit_id),
     INDEX idx_document_types_is_active (is_active)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='Master klasifikasi jenis surat resmi institusi';
