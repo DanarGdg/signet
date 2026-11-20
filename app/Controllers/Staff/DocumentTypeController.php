@@ -145,6 +145,12 @@ class DocumentTypeController extends Controller {
                 'description'      => $description,
                 'review_scope'     => $reviewScope,
                 'academic_unit_id' => $academicUnitId,
+                'editable_rules'  => (string) $request->input('editable_rules', ''),
+                'restricted_rules' => (string) $request->input('restricted_rules', ''),
+                'format_rules'    => (string) $request->input('format_rules', ''),
+                'system_placeholders' => FileUpload::extractMarkers((string) $request->input('template_markers', '')),
+                'workflow_steps'  => (array) $request->input('workflow_steps', []),
+                'workflow_actions' => (array) $request->input('workflow_actions', []),
             ]);
         } catch (\InvalidArgumentException $e) {
             Flash::set('danger', $e->getMessage());
@@ -179,6 +185,10 @@ class DocumentTypeController extends Controller {
                 'file_path'        => 'storage/templates/' . $fileName,
                 'file_name'        => $fileName,
                 'file_size_kb'     => $fileSizeKb ?: 45,
+                'system_placeholders' => json_encode(
+                    FileUpload::extractMarkers((string) $request->input('template_markers', '')),
+                    JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR
+                ),
                 'uploaded_by'      => (int) ($user['user_id'] ?? $user['id'] ?? 1),
             ]);
         }
@@ -261,6 +271,12 @@ class DocumentTypeController extends Controller {
                 'description'      => $description,
                 'review_scope'     => $reviewScope,
                 'academic_unit_id' => $academicUnitId,
+                'editable_rules'  => (string) $request->input('editable_rules', ''),
+                'restricted_rules' => (string) $request->input('restricted_rules', ''),
+                'format_rules'    => (string) $request->input('format_rules', ''),
+                'system_placeholders' => FileUpload::extractMarkers((string) $request->input('template_markers', '')),
+                'workflow_steps'  => (array) $request->input('workflow_steps', []),
+                'workflow_actions' => (array) $request->input('workflow_actions', []),
             ], $managedUnitIds);
         } catch (\InvalidArgumentException $e) {
             Flash::set('danger', $e->getMessage());
@@ -334,7 +350,17 @@ class DocumentTypeController extends Controller {
      * @return string|null Pesan error jika tidak valid, null jika valid.
      */
     public function validateWorkflowStepsAndMarkers(Request $request): ?string {
+        if ($request->input('flow_choice') === 'dosen' || $request->input('review_scope') === 'dosen') {
+            return null;
+        }
+
         $workflowSteps = (array) $request->input('workflow_steps', []);
+        $workflowActions = (array) $request->input('workflow_actions', []);
+        foreach ($workflowActions as $action) {
+            if (!in_array($action, ['verify', 'sign'], true)) {
+                return 'Alur tidak valid: tindakan langkah harus berupa Verifikasi atau Tanda Tangan.';
+            }
+        }
         if (!empty($workflowSteps)) {
             $normalizedSteps = array_filter(array_map('trim', $workflowSteps));
             $roleCounts = array_count_values($normalizedSteps);

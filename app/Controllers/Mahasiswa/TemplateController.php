@@ -7,7 +7,6 @@ use Core\Controller;
 use Core\Request;
 use Core\Response;
 use App\Models\DocumentTemplate;
-use App\Models\DocumentType;
 use App\Helpers\Session;
 use App\Helpers\Flash;
 
@@ -21,12 +20,9 @@ class TemplateController extends Controller {
 
         $templateModel = new DocumentTemplate();
         $templates = $templateModel->getTemplatesForUser($academicUnitId, $search, $category);
-        $documentTypes = (new DocumentType())->getActiveTypesForStudent($academicUnitId);
-
         $this->render('mahasiswa.templates.index', [
             'title'           => 'Template Dokumen',
             'templates'       => $templates,
-            'documentTypes'   => $documentTypes,
             'currentSearch'   => $search,
             'currentCategory' => $category,
         ], 'app');
@@ -76,39 +72,24 @@ class TemplateController extends Controller {
         }
 
         if (!$targetFilePath || !file_exists($targetFilePath)) {
-            $fallback = BASE_PATH . '/public/assets/docs/sample_template.pdf';
-            if (file_exists($fallback)) {
-                $targetFilePath = $fallback;
-            }
-        }
-
-        // Fallback teks jika berkas fisik PDF belum tersedia
-        if (!$targetFilePath || !file_exists($targetFilePath)) {
-            $safeName = preg_replace('/[^a-zA-Z0-9_-]/', '_', $template['name']) . '_v' . ($template['version'] ?? '1') . '.txt';
-            header('Content-Type: text/plain; charset=utf-8');
-            header('Content-Disposition: attachment; filename="' . $safeName . '"');
-            echo "========================================================\n";
-            echo "POLITEKNIK NEGERI BATAM - TEMPLATE RESMI ELEKTRONIK\n";
-            echo "========================================================\n\n";
-            echo "Nama Dokumen  : " . $template['name'] . "\n";
-            echo "Versi         : v" . ($template['version'] ?? '1.0') . "\n";
-            echo "Unit Akademik : " . ($template['unit_name'] ?? 'Teknik Informatika') . "\n";
-            echo "Kategori      : " . ($template['type_category'] ?? 'Akademik') . "\n\n";
-            echo "INSTRUKSI PENGGUNAAN:\n";
-            echo "1. Isi bagian bertanda [ ] dengan identitas Anda.\n";
-            echo "2. JANGAN mengubah format penanda {{nomor_surat}}, {{ttd_kaprodi}}, dan {{qr_verifikasi}}.\n";
-            echo "3. Simpan dokumen sebagai format PDF sebelum diajukan ke SIGNET.\n";
-            exit;
+            Flash::set('danger', 'Berkas template aktif tidak tersedia. Silakan hubungi Admin Jurusan.');
+            $this->redirect('/templates');
+            return;
         }
 
         $fileName = basename($targetFilePath);
-        if (!str_ends_with(strtolower($fileName), '.pdf') && !str_ends_with(strtolower($fileName), '.docx')) {
-            $fileName .= '.pdf';
-        }
+        $extension = strtolower(pathinfo($fileName, PATHINFO_EXTENSION));
+        $contentType = $extension === 'pdf'
+            ? 'application/pdf'
+            : ($extension === 'docx'
+                ? 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+                : 'application/octet-stream');
+        $disposition = $extension === 'pdf' && $request->input('inline') === '1' ? 'inline' : 'attachment';
+        $fallbackName = preg_replace('/[^A-Za-z0-9._-]/', '_', $fileName) ?: 'template.' . $extension;
 
         header('Content-Description: File Transfer');
-        header('Content-Type: application/pdf');
-        header('Content-Disposition: attachment; filename="' . $fileName . '"');
+        header('Content-Type: ' . $contentType);
+        header('Content-Disposition: ' . $disposition . '; filename="' . $fallbackName . '"; filename*=UTF-8\'\'' . rawurlencode($fileName));
         header('Cache-Control: private, max-age=0, must-revalidate');
         header('Content-Length: ' . filesize($targetFilePath));
         if (ob_get_level()) {

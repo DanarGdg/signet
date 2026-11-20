@@ -142,48 +142,23 @@
                 <div class="form-section-card" style="margin-bottom: 0;">
                     <h2 class="form-section-title">Template</h2>
 
-                    <!-- BOLEH DIUBAH -->
-                    <div class="rules-row">
-                        <div class="rules-label-col">BOLEH DIUBAH</div>
-                        <div class="rules-chips-col">
-                            <span class="rule-chip">Nama, NIM, dan program studi</span>
-                            <span class="rule-chip">Nama perusahaan dan kota tujuan</span>
-                            <span class="rule-chip">Periode magang</span>
-                            <span class="rule-chip">Tanggal surat</span>
-                            <button type="button" class="btn-rule-add">
-                                <svg width="12" height="12" viewBox="0 0 12 12" fill="none" xmlns="http://www.w3.org/2000/svg">
-                                    <path d="M6 2V10M2 6H10" stroke="#0C7D9E" stroke-width="1.5" stroke-linecap="round"/>
-                                </svg>
-                                <span>Tambah</span>
-                            </button>
-                        </div>
+                    <div class="form-field-group">
+                        <label class="form-field-label">BOLEH DIUBAH</label>
+                        <textarea name="editable_rules" rows="4" class="form-control-signet" placeholder="Satu aturan per baris">Nama, NIM, dan program studi
+Nama perusahaan dan kota tujuan
+Periode magang
+Tanggal surat</textarea>
                     </div>
-
-                    <!-- JANGAN DIUBAH -->
-                    <div class="rules-row">
-                        <div class="rules-label-col">JANGAN DIUBAH</div>
-                        <div class="rules-chips-col" style="flex-direction: column; align-items: flex-start;">
-                            <span class="rule-chip">Kop Surat dan logo</span>
-                            <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
-                                <span class="rule-chip">Susunan parafraf dan kalimat penutup</span>
-                                <button type="button" class="btn-rule-add">
-                                    <svg width="12" height="12" viewBox="0 0 12 12" fill="none" xmlns="http://www.w3.org/2000/svg">
-                                        <path d="M6 2V10M2 6H10" stroke="#0C7D9E" stroke-width="1.5" stroke-linecap="round"/>
-                                    </svg>
-                                    <span>Tambah</span>
-                                </button>
-                            </div>
-                        </div>
+                    <div class="form-field-group">
+                        <label class="form-field-label">JANGAN DIUBAH</label>
+                        <textarea name="restricted_rules" rows="3" class="form-control-signet" placeholder="Satu aturan per baris">Kop Surat dan logo
+Susunan paragraf dan kalimat penutup</textarea>
                     </div>
-
-                    <!-- FORMAT -->
-                    <div class="rules-row" style="margin-bottom: 16px;">
-                        <div class="rules-label-col">FORMAT</div>
-                        <div class="rules-chips-col">
-                            <span class="rule-chip" style="line-height: 1.45; padding: 6px 12px;">
-                                Times New Roman 12 • Kertas A4 • Simpan sebagai PDF<br>sebelum diunggah
-                            </span>
-                        </div>
+                    <div class="form-field-group" style="margin-bottom: 16px;">
+                        <label class="form-field-label">FORMAT</label>
+                        <textarea name="format_rules" rows="2" class="form-control-signet" placeholder="Satu aturan per baris">Times New Roman 12
+Kertas A4
+Simpan sebagai PDF sebelum diunggah</textarea>
                     </div>
 
                     <div style="border-top: 1px solid #DDE3EC; padding-top: 12px;">
@@ -202,6 +177,7 @@
                         <!-- Step 1: Periksa Admin Prodi -->
                         <div class="route-step-card" id="step-card-1" style="padding: 13px 25px;">
                             <input type="hidden" name="workflow_steps[]" value="Admin Prodi" class="step-role-input">
+                            <input type="hidden" name="workflow_actions[]" value="verify">
                             <div class="route-step-left">
                                 <svg width="8" height="14" viewBox="0 0 8 14" fill="none" xmlns="http://www.w3.org/2000/svg">
                                     <circle cx="2" cy="2.5" r="1.2" fill="#64748B"/>
@@ -261,7 +237,8 @@
                         <span class="badge-route-error">Error</span>
                         <span>Alur tidak valid: jabatan ganda.</span>
                     </div>
-                    <input type="hidden" name="template_markers" id="input-template-markers" value="{{nomor_surat}},{{ttd_kajur}}">
+                    <label class="form-field-label" for="input-template-markers">PENANDA SISTEM</label>
+                    <textarea name="template_markers" id="input-template-markers" rows="2" class="form-control-signet" placeholder="{{nomor_surat}}, {{ttd_kajur}}">{{nomor_surat}}, {{ttd_kajur}}</textarea>
                 </div>
 
                 <!-- Card 2: Pratinjau untuk mahasiswa -->
@@ -462,6 +439,7 @@ function addDefaultSignerStep() {
         stepDiv.style.borderRadius = '12px';
         stepDiv.innerHTML = `
             <input type="hidden" name="workflow_steps[]" value="Kajur" class="step-role-input">
+            <input type="hidden" name="workflow_actions[]" value="sign">
             <div class="route-step-left">
                 <span class="route-step-badge-num">2</span>
                 <span class="route-pill-item">Kajur</span>
@@ -496,10 +474,14 @@ function addNewStepPrompt() {
     const list = document.getElementById('route-steps-list');
     if (!list) return;
 
-    const currentCount = list.querySelectorAll('.route-step-card').length;
-    const nextNum = currentCount + 1;
-    // Default to Kajur if clicked again or prompt
-    const role = (nextNum === 2 && !hasSignerAdded) ? 'Kajur' : (nextNum === 3 ? 'Kajur' : 'Kaprodi');
+    const currentNumbers = Array.from(list.querySelectorAll('.route-step-card')).map(card => {
+        const match = card.id.match(/step-card-(\d+)$/);
+        return match ? Number(match[1]) : 0;
+    });
+    const nextNum = Math.max(0, ...currentNumbers) + 1;
+    const hasKajur = Array.from(list.querySelectorAll('.step-role-input')).some(input => input.value.toLowerCase().includes('kajur'));
+    const role = hasKajur ? 'Kaprodi' : 'Kajur';
+    const action = role.toLowerCase().includes('kajur') ? 'sign' : 'verify';
 
     const connDiv = document.createElement('div');
     connDiv.className = 'route-step-connector';
@@ -515,11 +497,12 @@ function addNewStepPrompt() {
     stepDiv.style.borderRadius = '12px';
     stepDiv.innerHTML = `
         <input type="hidden" name="workflow_steps[]" value="${role}" class="step-role-input">
+        <input type="hidden" name="workflow_actions[]" value="${action}">
         <div class="route-step-left">
             <span class="route-step-badge-num">${nextNum}</span>
             <span class="route-pill-item">${role}</span>
             <span class="route-pill-item" style="display: inline-flex; align-items: center; gap: 6px;">
-                <span style="color: #1E293B; font-weight: 500;">Tanda Tangan</span>
+                <span style="color: #1E293B; font-weight: 500;">${action === 'sign' ? 'Tanda Tangan' : 'ACC'}</span>
             </span>
         </div>
         <div style="display: flex; align-items: center; gap: 6px;">

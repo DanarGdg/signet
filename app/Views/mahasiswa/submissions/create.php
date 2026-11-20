@@ -4,6 +4,7 @@ $documentTypes  = $documentTypes  ?? [];
 $selectedTypeId = $selectedTypeId ?? null;
 $selectedType   = $selectedType   ?? null;
 $routeSteps     = $routeSteps     ?? [];
+$systemPlaceholders = $systemPlaceholders ?? [];
 $allSigners     = $allSigners     ?? [];
 $assignedStaff  = $assignedStaff  ?? null;
 $errors         = $errors         ?? [];
@@ -407,6 +408,9 @@ $placeholderSteps = [
                         <span class="sf-hint-text sf-hint-text--muted">Wajib dipilih</span>
                     <?php endif; ?>
                 </div>
+                <?php if ($isDocTypeSelected && !empty($selectedType['description'])): ?>
+                    <p class="sf-help"><?= e($selectedType['description']) ?></p>
+                <?php endif; ?>
 
                 <!-- Dosen tujuan: tampil hanya untuk kategori langsung_dosen / "Lainnya" -->
                 <div id="dosenTujuanSection"
@@ -516,8 +520,12 @@ $placeholderSteps = [
                     </div>
                 </div>
 
-                <!-- Badge penanda template (diisi JS, hanya untuk kategori pejabat) -->
-                <div id="markerBadge" class="sf-marker" style="display: none;"></div>
+                <?php if ($isDocTypeSelected && $systemPlaceholders !== []): ?>
+                    <div class="sf-marker" style="display: block; margin-top: 12px;">
+                        <strong>Penanda sistem template:</strong>
+                        <?= e(implode(', ', $systemPlaceholders)) ?>
+                    </div>
+                <?php endif; ?>
 
                 <?php if (!empty($errors['document'])): ?>
                     <p class="sf-error" style="margin-top: 8px;"><?= e($errors['document']) ?></p>
@@ -697,6 +705,38 @@ $placeholderSteps = [
                     <?php endif; ?>
                 </div>
             </div>
+
+            <?php if ($isDocTypeSelected): ?>
+                <div class="sf-card">
+                    <h3 class="sf-card-heading">Aturan template</h3>
+                    <?php foreach ([
+                        'Boleh diubah' => $selectedType['editable_rules'] ?? [],
+                        'Jangan diubah' => $selectedType['restricted_rules'] ?? [],
+                        'Format' => $selectedType['format_rules'] ?? [],
+                    ] as $ruleTitle => $rules): ?>
+                        <?php if (is_array($rules) && $rules !== []): ?>
+                            <div style="margin-bottom: 12px;">
+                                <p class="sf-card-name"><?= e($ruleTitle) ?></p>
+                                <ul style="margin: 4px 0 0; padding-left: 20px; color: var(--text-secondary); font-size: 13px; line-height: 1.6;">
+                                    <?php foreach ($rules as $rule): ?><li><?= e($rule) ?></li><?php endforeach; ?>
+                                </ul>
+                            </div>
+                        <?php endif; ?>
+                    <?php endforeach; ?>
+                    <?php if (
+                        empty($selectedType['editable_rules'])
+                        && empty($selectedType['restricted_rules'])
+                        && empty($selectedType['format_rules'])
+                        && $systemPlaceholders === []
+                    ): ?>
+                        <p class="sf-card-desc">Belum ada aturan atau penanda sistem yang dikonfigurasi untuk jenis dokumen ini.</p>
+                    <?php endif; ?>
+                    <?php if ($systemPlaceholders !== []): ?>
+                        <p class="sf-card-name">Penanda sistem</p>
+                        <p class="sf-card-desc"><?= e(implode(', ', $systemPlaceholders)) ?></p>
+                    <?php endif; ?>
+                </div>
+            <?php endif; ?>
 
             <!-- Card: Pemeriksa pertama (jalur pejabat) -->
             <?php if ($isDocTypeSelected && $isPejabat && $assignedStaff): ?>

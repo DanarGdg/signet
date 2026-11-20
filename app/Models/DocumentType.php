@@ -36,7 +36,7 @@ class DocumentType extends Model {
 
         $stmt = $this->db->prepare($visibility['sql'] . " ORDER BY dt.name ASC");
         $stmt->execute($visibility['params']);
-        return $stmt->fetchAll();
+        return array_map([$this, 'decodeTemplateRules'], $stmt->fetchAll());
     }
 
     /**
@@ -56,7 +56,7 @@ class DocumentType extends Model {
         $stmt = $this->db->prepare($sql);
         $stmt->execute($params);
         $row = $stmt->fetch(PDO::FETCH_ASSOC);
-        return $row ?: null;
+        return $row ? $this->decodeTemplateRules($row) : null;
     }
 
     /**
@@ -158,8 +158,49 @@ class DocumentType extends Model {
         $res['examiner'] = $res['flow_type'] === 'direct_lecturer'
             ? '-'
             : ($res['review_scope'] === 'jurusan' ? 'Admin Jurusan' : 'Admin Prodi');
+        $res = $this->decodeTemplateRules($res);
+        $routeStmt = $this->db->prepare("
+            SELECT step_order, role_type, role_label, action_type
+            FROM approval_routes
+            WHERE document_type_id = :id
+            ORDER BY step_order ASC
+        ");
+        $routeStmt->execute(['id' => $id]);
+        $res['approval_routes'] = $routeStmt->fetchAll(PDO::FETCH_ASSOC);
 
         return $res;
+    }
+
+    /**
+     * Mengambil daftar penanda dari versi template yang sedang aktif.
+     *
+     * @return string[]
+     */
+    public function getActiveTemplateMarkers(int $documentTypeId): array {
+        $stmt = $this->db->prepare("
+            SELECT dt.system_placeholders AS type_placeholders, dtv.system_placeholders AS version_placeholders
+            FROM {$this->table} dt
+            LEFT JOIN document_templates tmpl
+              ON tmpl.document_type_id = dt.id AND tmpl.is_active = 1
+            LEFT JOIN document_template_versions dtv
+              ON dtv.template_id = tmpl.id AND dtv.is_active = 1
+            WHERE dt.id = :document_type_id
+            ORDER BY tmpl.updated_at DESC, tmpl.id DESC
+            LIMIT 1
+        ");
+        $stmt->execute(['document_type_id' => $documentTypeId]);
+        $row = $stmt->fetch(PDO::FETCH_ASSOC);
+        $value = $row['type_placeholders'] ?? $row['version_placeholders'] ?? null;
+        if (!is_string($value) || trim($value) === '') {
+            return [];
+        }
+
+        $decoded = json_decode($value, true);
+        if (is_array($decoded)) {
+            return array_values(array_filter(array_map('strval', $decoded), static fn (string $marker): bool => $marker !== ''));
+        }
+
+        return array_values(array_filter(array_map('trim', preg_split('/[\r\n,]+/', $value) ?: [])));
     }
 
     /**
@@ -494,12 +535,15 @@ class DocumentType extends Model {
             $stmt = $this->db->prepare("
                 INSERT INTO {$this->table} (
                     name, code, category, review_scope, academic_unit_id, requires_letter_number,
-                    description, is_active, created_at, updated_at
+                    description, editable_rules, restricted_rules, format_rules, system_placeholders,
+                    is_active, created_at, updated_at
                 ) VALUES (
                     :name, :code, :category, :review_scope, :academic_unit_id, :requires_letter_number,
-                    :description, 1, NOW(), NOW()
+                    :description, :editable_rules, :restricted_rules, :format_rules, :system_placeholders,
+                    1, NOW(), NOW()
                 )
             ");
+            $rules = $this->encodeTemplateRules($data);
             $stmt->execute([
                 'name'                   => $name,
                 'code'                   => $code,
@@ -508,14 +552,15 @@ class DocumentType extends Model {
                 'academic_unit_id'       => $academicUnitId,
                 'requires_letter_number' => $requiresLetterNumber,
                 'description'            => $description,
+                'editable_rules'         => $rules['editable_rules'],
+                'restricted_rules'       => $rules['restricted_rules'],
+                'format_rules'           => $rules['format_rules'],
+                'system_placeholders'    => $rules['system_placeholders'],
             ]);
 
             $newId = (int) $this->db->lastInsertId();
 
-            // Jika alur pejabat / antrean TU, pasang approval_routes standar
-            if ($categoryEnum === 'pejabat') {
-                $this->insertDefaultRoutes($newId, $reviewScope);
-            }
+            $this->replaceApprovalRoutes($newId, $reviewScope, (array) ($data['workflow_steps'] ?? []), (array) ($data['workflow_actions'] ?? []));
 
             $this->db->commit();
             return $newId;
@@ -561,6 +606,7 @@ class DocumentType extends Model {
 
         $this->db->beginTransaction();
         try {
+            $rules = $this->encodeTemplateRules($data);
             $stmt = $this->db->prepare("
                 UPDATE {$this->table}
                 SET name = :name,
@@ -569,6 +615,10 @@ class DocumentType extends Model {
                     academic_unit_id = :academic_unit_id,
                     requires_letter_number = :requires_letter_number,
                     description = :description,
+                    editable_rules = :editable_rules,
+                    restricted_rules = :restricted_rules,
+                    format_rules = :format_rules,
+                    system_placeholders = :system_placeholders,
                     updated_at = NOW()
                 WHERE id = :id
             ");
@@ -579,31 +629,14 @@ class DocumentType extends Model {
                 'academic_unit_id'       => $academicUnitId,
                 'requires_letter_number' => $requiresLetterNumber,
                 'description'            => $description,
+                'editable_rules'         => $rules['editable_rules'],
+                'restricted_rules'       => $rules['restricted_rules'],
+                'format_rules'           => $rules['format_rules'],
+                'system_placeholders'    => $rules['system_placeholders'],
                 'id'                     => $id,
             ]);
 
-            // Sesuaikan approval_routes
-            if ($categoryEnum === 'pejabat') {
-                $chk = $this->db->prepare("SELECT COUNT(*) FROM approval_routes WHERE document_type_id = :dt_id");
-                $chk->execute(['dt_id' => $id]);
-                if ((int) $chk->fetchColumn() === 0) {
-                    $this->insertDefaultRoutes($id, $reviewScope);
-                } else {
-                    $updRoute = $this->db->prepare("
-                        UPDATE approval_routes
-                        SET role_label = :examiner
-                        WHERE document_type_id = :dt_id AND role_type = 'staff_tu'
-                    ");
-                    $updRoute->execute([
-                        'examiner' => $reviewScope === 'jurusan' ? 'Admin Jurusan' : 'Admin Prodi',
-                        'dt_id' => $id,
-                    ]);
-                }
-            } else {
-                // Hapus route jika beralih ke langsung_dosen
-                $delRoute = $this->db->prepare("DELETE FROM approval_routes WHERE document_type_id = :dt_id");
-                $delRoute->execute(['dt_id' => $id]);
-            }
+            $this->replaceApprovalRoutes($id, $reviewScope, (array) ($data['workflow_steps'] ?? []), (array) ($data['workflow_actions'] ?? []));
 
             $this->db->commit();
             return true;
@@ -716,22 +749,113 @@ class DocumentType extends Model {
         }
     }
 
-    private function insertDefaultRoutes(int $typeId, string $reviewScope): void {
-        $routeStmt = $this->db->prepare("
+    private function replaceApprovalRoutes(int $typeId, string $reviewScope, array $stepLabels, array $actions): void {
+        $existingStmt = $this->db->prepare("
+            SELECT role_label, action_type, assigned_user_id
+            FROM approval_routes
+            WHERE document_type_id = :id
+        ");
+        $existingStmt->execute(['id' => $typeId]);
+        $existingAssignments = [];
+        foreach ($existingStmt->fetchAll(PDO::FETCH_ASSOC) as $existingRoute) {
+            $key = strtolower((string) $existingRoute['role_label']) . '|' . (string) $existingRoute['action_type'];
+            $existingAssignments[$key] = $existingRoute['assigned_user_id'];
+        }
+
+        $delete = $this->db->prepare("DELETE FROM approval_routes WHERE document_type_id = :id");
+        $delete->execute(['id' => $typeId]);
+
+        if ($reviewScope === 'dosen') {
+            return;
+        }
+
+        $labels = array_values(array_filter(array_map(
+            static fn ($label): string => trim((string) $label),
+            $stepLabels
+        ), static fn (string $label): bool => $label !== ''));
+        $actions = array_values($actions);
+        if ($labels === []) {
+            $labels = [
+                $reviewScope === 'jurusan' ? 'Admin Jurusan' : 'Admin Prodi',
+                'Kaprodi',
+                'Kajur',
+            ];
+            $actions = ['verify', 'verify', 'sign'];
+        }
+
+        $firstLabel = strtolower($labels[0]);
+        if (str_contains($firstLabel, 'admin') || str_contains($firstLabel, 'staff')) {
+            array_shift($labels);
+            array_shift($actions);
+        }
+
+        $insert = $this->db->prepare("
             INSERT INTO approval_routes (
                 document_type_id, step_order, role_type, role_label, action_type, assigned_user_id
-            ) VALUES (?, ?, ?, ?, ?, ?)
+            ) VALUES (:document_type_id, :step_order, :role_type, :role_label, :action_type, :assigned_user_id)
         ");
-        $routeStmt->execute([
-            $typeId,
-            1,
-            'staff_tu',
-            $reviewScope === 'jurusan' ? 'Admin Jurusan' : 'Admin Prodi',
-            'verify',
-            null,
+        $order = 1;
+        $insert->execute([
+            'document_type_id' => $typeId,
+            'step_order' => $order++,
+            'role_type' => 'staff_tu',
+            'role_label' => $reviewScope === 'jurusan' ? 'Admin Jurusan' : 'Admin Prodi',
+            'action_type' => 'verify',
+            'assigned_user_id' => null,
         ]);
-        $routeStmt->execute([$typeId, 2, 'verifikator', 'Kaprodi', 'verify', null]);
-        $routeStmt->execute([$typeId, 3, 'penandatangan', 'Kajur', 'sign', null]);
+
+        foreach ($labels as $index => $label) {
+            $action = ($actions[$index] ?? '') === 'sign' ? 'sign' : 'verify';
+            $assignmentKey = strtolower($label) . '|' . $action;
+            $insert->execute([
+                'document_type_id' => $typeId,
+                'step_order' => $order++,
+                'role_type' => $action === 'sign' ? 'penandatangan' : 'verifikator',
+                'role_label' => mb_substr($label, 0, 100),
+                'action_type' => $action,
+                'assigned_user_id' => $existingAssignments[$assignmentKey] ?? null,
+            ]);
+        }
+    }
+
+    /**
+     * Decode the persisted editing guidance for view and student consumers.
+     *
+     * @param array<string, mixed> $row
+     * @return array<string, mixed>
+     */
+    private function decodeTemplateRules(array $row): array {
+        foreach (['editable_rules', 'restricted_rules', 'format_rules', 'system_placeholders'] as $field) {
+            $value = $row[$field] ?? null;
+            if (is_array($value)) {
+                continue;
+            }
+            $decoded = is_string($value) ? json_decode($value, true) : null;
+            $row[$field] = is_array($decoded)
+                ? array_values(array_filter(array_map('strval', $decoded), static fn (string $item): bool => trim($item) !== ''))
+                : [];
+        }
+        return $row;
+    }
+
+    /**
+     * @param array<string, mixed> $data
+     * @return array<string, string|null>
+     */
+    private function encodeTemplateRules(array $data): array {
+        $result = [];
+        foreach (['editable_rules', 'restricted_rules', 'format_rules', 'system_placeholders'] as $field) {
+            $value = $data[$field] ?? [];
+            $items = is_array($value)
+                ? $value
+                : (preg_split('/\r\n|\r|\n/', (string) $value) ?: []);
+            $items = array_values(array_unique(array_filter(array_map(
+                static fn ($item): string => trim((string) $item),
+                $items
+            ), static fn (string $item): bool => $item !== '')));
+            $result[$field] = $items === [] ? null : json_encode($items, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
+        }
+        return $result;
     }
 
     /**

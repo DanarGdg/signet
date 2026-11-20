@@ -1,5 +1,7 @@
 # Master Admin and Unit Document Routing Implementation Plan
 
+> Database setup was later consolidated. Fresh installs use only `database/schema.sql` and `database/seeds.sql`; the migration and fixture SQL referenced in this historical plan have been retired.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Complete unit-scoped initial document review and deliver usable, role-specific Master Admin user-management pages without category selectors.

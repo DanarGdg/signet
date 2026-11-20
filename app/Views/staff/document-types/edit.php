@@ -7,6 +7,32 @@ $reviewScope = (string) ($type['review_scope'] ?? 'prodi');
 $ownershipUnitId = (int) ($type['academic_unit_id'] ?? 0);
 $ownershipUnitName = (string) ($type['academic_unit_name'] ?? 'unit akademik Anda');
 $examinerDisplay = $reviewScope === 'jurusan' ? 'Admin Jurusan' : 'Admin Prodi sesuai Prodi mahasiswa';
+$editableRules = is_array($type['editable_rules'] ?? null) ? $type['editable_rules'] : [];
+$restrictedRules = is_array($type['restricted_rules'] ?? null) ? $type['restricted_rules'] : [];
+$formatRules = is_array($type['format_rules'] ?? null) ? $type['format_rules'] : [];
+$systemPlaceholders = is_array($type['system_placeholders'] ?? null) ? $type['system_placeholders'] : [];
+$approvalRoutes = is_array($type['approval_routes'] ?? null) ? $type['approval_routes'] : [];
+if ($reviewScope !== 'dosen' && $approvalRoutes === []) {
+    $approvalRoutes = [
+        ['role_type' => 'staff_tu', 'role_label' => $reviewScope === 'jurusan' ? 'Admin Jurusan' : 'Admin Prodi', 'action_type' => 'verify'],
+        ['role_type' => 'verifikator', 'role_label' => 'Kaprodi', 'action_type' => 'verify'],
+        ['role_type' => 'penandatangan', 'role_label' => 'Kajur', 'action_type' => 'sign'],
+    ];
+}
+$hasStaffReview = false;
+foreach ($approvalRoutes as $route) {
+    if (($route['role_type'] ?? '') === 'staff_tu') {
+        $hasStaffReview = true;
+        break;
+    }
+}
+if ($reviewScope !== 'dosen' && !$hasStaffReview) {
+    array_unshift($approvalRoutes, [
+        'role_type' => 'staff_tu',
+        'role_label' => $reviewScope === 'jurusan' ? 'Admin Jurusan' : 'Admin Prodi',
+        'action_type' => 'verify',
+    ]);
+}
 ?>
 
 <div class="staff-queue-container">
@@ -194,48 +220,17 @@ $examinerDisplay = $reviewScope === 'jurusan' ? 'Admin Jurusan' : 'Admin Prodi s
                 <div class="form-section-card" style="margin-bottom: 0;">
                     <h2 class="form-section-title">Template</h2>
 
-                    <!-- BOLEH DIUBAH -->
-                    <div class="rules-row">
-                        <div class="rules-label-col">BOLEH DIUBAH</div>
-                        <div class="rules-chips-col">
-                            <span class="rule-chip">Nama, NIM, dan program studi</span>
-                            <span class="rule-chip">Nama perusahaan dan kota tujuan</span>
-                            <span class="rule-chip">Periode magang</span>
-                            <span class="rule-chip">Tanggal surat</span>
-                            <button type="button" class="btn-rule-add">
-                                <svg width="12" height="12" viewBox="0 0 12 12" fill="none" xmlns="http://www.w3.org/2000/svg">
-                                    <path d="M6 2V10M2 6H10" stroke="#0C7D9E" stroke-width="1.5" stroke-linecap="round"/>
-                                </svg>
-                                <span>Tambah</span>
-                            </button>
-                        </div>
+                    <div class="form-field-group">
+                        <label class="form-field-label">BOLEH DIUBAH</label>
+                        <textarea name="editable_rules" rows="4" class="form-control-signet" placeholder="Satu aturan per baris"><?= e(implode("\n", $editableRules)) ?></textarea>
                     </div>
-
-                    <!-- JANGAN DIUBAH -->
-                    <div class="rules-row">
-                        <div class="rules-label-col">JANGAN DIUBAH</div>
-                        <div class="rules-chips-col" style="flex-direction: column; align-items: flex-start;">
-                            <span class="rule-chip">Kop Surat dan logo</span>
-                            <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
-                                <span class="rule-chip">Susunan parafraf dan kalimat penutup</span>
-                                <button type="button" class="btn-rule-add">
-                                    <svg width="12" height="12" viewBox="0 0 12 12" fill="none" xmlns="http://www.w3.org/2000/svg">
-                                        <path d="M6 2V10M2 6H10" stroke="#0C7D9E" stroke-width="1.5" stroke-linecap="round"/>
-                                    </svg>
-                                    <span>Tambah</span>
-                                </button>
-                            </div>
-                        </div>
+                    <div class="form-field-group">
+                        <label class="form-field-label">JANGAN DIUBAH</label>
+                        <textarea name="restricted_rules" rows="3" class="form-control-signet" placeholder="Satu aturan per baris"><?= e(implode("\n", $restrictedRules)) ?></textarea>
                     </div>
-
-                    <!-- FORMAT -->
-                    <div class="rules-row" style="margin-bottom: 16px;">
-                        <div class="rules-label-col">FORMAT</div>
-                        <div class="rules-chips-col">
-                            <span class="rule-chip" style="line-height: 1.45; padding: 6px 12px;">
-                                Times New Roman 12 • Kertas A4 • Simpan sebagai PDF<br>sebelum diunggah
-                            </span>
-                        </div>
+                    <div class="form-field-group" style="margin-bottom: 16px;">
+                        <label class="form-field-label">FORMAT</label>
+                        <textarea name="format_rules" rows="2" class="form-control-signet" placeholder="Satu aturan per baris"><?= e(implode("\n", $formatRules)) ?></textarea>
                     </div>
 
                     <div style="border-top: 1px solid #DDE3EC; padding-top: 12px;">
@@ -251,101 +246,35 @@ $examinerDisplay = $reviewScope === 'jurusan' ? 'Admin Jurusan' : 'Admin Prodi s
                     <h2 class="form-section-title" style="font-size: 22px; color: #1E293B;">Alur default</h2>
 
                     <div id="route-steps-list" style="margin-bottom: 16px;">
-                        <!-- Step 1: Periksa Admin Prodi (Locked) -->
-                        <div class="route-step-card" id="edit-step-card-1" style="background: #F1F5F9; border: 1px solid #CBD5E1; padding: 13px 25px;">
-                            <input type="hidden" name="workflow_steps[]" value="Admin Prodi" class="step-role-input">
-                            <div class="route-step-left">
-                                <svg width="8" height="14" viewBox="0 0 8 14" fill="none" xmlns="http://www.w3.org/2000/svg">
-                                    <circle cx="2" cy="2.5" r="1.2" fill="#64748B"/>
-                                    <circle cx="6" cy="2.5" r="1.2" fill="#64748B"/>
-                                    <circle cx="2" cy="7" r="1.2" fill="#64748B"/>
-                                    <circle cx="6" cy="7" r="1.2" fill="#64748B"/>
-                                    <circle cx="2" cy="11.5" r="1.2" fill="#64748B"/>
-                                    <circle cx="6" cy="11.5" r="1.2" fill="#64748B"/>
-                                </svg>
-                                <span class="route-step-badge-num">1</span>
-                                <span class="route-pill-item">Periksa</span>
-                                <span class="route-pill-item">Admin Prodi</span>
-                                <svg width="12" height="16" viewBox="0 0 12 16" fill="none" xmlns="http://www.w3.org/2000/svg">
-                                    <rect x="1.5" y="6.5" width="9" height="7.5" rx="1.2" stroke="#64748B" stroke-width="1.3"/>
-                                    <path d="M3.5 6.5V4.5C3.5 3.12 4.62 2 6 2C7.38 2 8.5 3.12 8.5 4.5V6.5" stroke="#64748B" stroke-width="1.3"/>
-                                </svg>
+                        <?php foreach ($approvalRoutes as $index => $route):
+                            $stepNumber = $index + 1;
+                            $isStaffStep = ($route['role_type'] ?? '') === 'staff_tu';
+                            $roleLabel = $isStaffStep
+                                ? ($reviewScope === 'jurusan' ? 'Admin Jurusan' : 'Admin Prodi')
+                                : (string) ($route['role_label'] ?? 'Pejabat');
+                            $actionType = ($route['action_type'] ?? 'verify') === 'sign' ? 'sign' : 'verify';
+                        ?>
+                            <?php if ($stepNumber > 1): ?>
+                                <div class="route-step-connector" id="edit-conn-step-<?= $stepNumber ?>"><div class="route-step-connector-line"></div></div>
+                            <?php endif; ?>
+                            <div class="route-step-card" id="edit-step-card-<?= $stepNumber ?>" style="background: <?= $isStaffStep ? '#F1F5F9' : '#FFFFFF' ?>; border: 1px solid <?= $isStaffStep ? '#CBD5E1' : '#DDE3EC' ?>; padding: 13px 17px;">
+                                <input type="hidden" name="workflow_steps[]" value="<?= e($roleLabel) ?>" class="step-role-input">
+                                <input type="hidden" name="workflow_actions[]" value="<?= e($actionType) ?>">
+                                <div class="route-step-left">
+                                    <span class="route-step-badge-num"><?= $stepNumber ?></span>
+                                    <span class="route-pill-item"><?= e($isStaffStep ? 'Periksa' : $roleLabel) ?></span>
+                                    <?php if ($isStaffStep): ?>
+                                        <span class="route-pill-item"><?= e($roleLabel) ?></span>
+                                    <?php else: ?>
+                                        <span class="route-pill-item"><?= $actionType === 'sign' ? 'Tanda Tangan' : 'ACC' ?></span>
+                                    <?php endif; ?>
+                                </div>
+                                <?php if (!$isStaffStep): ?>
+                                    <button type="button" onclick="removeStepInEdit(<?= $stepNumber ?>)" aria-label="Hapus langkah <?= e($roleLabel) ?>" style="width: 28px; height: 28px; background: #FFFFFF; border: 1px solid #CBD5E1; border-radius: 4px; cursor: pointer;">&times;</button>
+                                <?php endif; ?>
+                                <div class="route-step-error-msg" id="edit-step-<?= $stepNumber ?>-error" style="display: none;">Jabatan sudah ada di alur ini.</div>
                             </div>
-                            <div class="route-step-error-msg" id="edit-step-1-error" style="display: none;">Jabatan sudah ada di alur ini.</div>
-                        </div>
-
-                        <!-- Vertical Connector Line 1 -> 2 (Figma #253:882) -->
-                        <div class="route-step-connector" id="edit-conn-step-2">
-                            <div class="route-step-connector-line"></div>
-                        </div>
-
-                        <!-- Step 2: Kaprodi ACC (Figma #253:884) -->
-                        <div class="route-step-card" id="edit-step-card-2" style="background: #FFFFFF; border: 1px solid #DDE3EC; padding: 13px 17px;">
-                            <input type="hidden" name="workflow_steps[]" value="Kaprodi" class="step-role-input">
-                            <div class="route-step-left">
-                                <svg width="8" height="14" viewBox="0 0 8 14" fill="none" xmlns="http://www.w3.org/2000/svg">
-                                    <circle cx="2" cy="2.5" r="1.2" fill="#64748B"/>
-                                    <circle cx="6" cy="2.5" r="1.2" fill="#64748B"/>
-                                    <circle cx="2" cy="7" r="1.2" fill="#64748B"/>
-                                    <circle cx="6" cy="7" r="1.2" fill="#64748B"/>
-                                    <circle cx="2" cy="11.5" r="1.2" fill="#64748B"/>
-                                    <circle cx="6" cy="11.5" r="1.2" fill="#64748B"/>
-                                </svg>
-                                <span class="route-step-badge-num">2</span>
-                                <span class="route-pill-item">Kaprodi</span>
-                                <span class="route-pill-item" style="display: inline-flex; align-items: center; gap: 8px; font-weight: 500;">
-                                    <svg width="15" height="14" viewBox="0 0 15 14" fill="none" xmlns="http://www.w3.org/2000/svg">
-                                        <path d="M7.5 1L9.2 2.4L11.4 2.1L12.1 4.2L14 5.4L13.3 7.5L14 9.6L12.1 10.8L11.4 12.9L9.2 12.6L7.5 14L5.8 12.6L3.6 12.9L2.9 10.8L1 9.6L1.7 7.5L1 5.4L2.9 4.2L3.6 2.1L5.8 2.4L7.5 1Z" stroke="#0C7D9E" stroke-width="1.2"/>
-                                        <path d="M5.2 7.5L6.8 9.1L10 5.9" stroke="#0C7D9E" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>
-                                    </svg>
-                                    <span>ACC</span>
-                                </span>
-                            </div>
-                            <div style="display: flex; align-items: center; gap: 6px; padding-left: 4px;">
-                                <button type="button" onclick="removeStepInEdit(2)" style="width: 28px; height: 28px; background: #FFFFFF; border: 1px solid #CBD5E1; border-radius: 4px; display: inline-flex; align-items: center; justify-content: center; cursor: pointer;">
-                                    <svg width="11" height="12" viewBox="0 0 11 12" fill="none" xmlns="http://www.w3.org/2000/svg">
-                                        <path d="M1.5 3H9.5M3.8 3V2C3.8 1.45 4.25 1 4.8 1H6.2C6.75 1 7.2 1.45 7.2 2V3M2.6 3V9.5C2.6 10.05 3.05 10.5 3.6 10.5H7.4C7.95 10.5 8.4 10.05 8.4 9.5V3" stroke="#EF4444" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
-                                    </svg>
-                                </button>
-                            </div>
-                            <div class="route-step-error-msg" id="edit-step-2-error" style="display: none;">Jabatan sudah ada di alur ini.</div>
-                        </div>
-
-                        <!-- Vertical Connector Line 2 -> 3 (Figma #253:911) -->
-                        <div class="route-step-connector" id="edit-conn-step-3">
-                            <div class="route-step-connector-line"></div>
-                        </div>
-
-                        <!-- Step 3: Kajur Tanda Tangan (Figma #253:913 — Gold Border + 4px Left Accent + 12px Radius) -->
-                        <div class="route-step-card" id="edit-step-card-3" style="background: #FFFFFF; border: 1px solid #FFCC00; border-left: 4px solid #FFCC00; border-radius: 12px; padding: 13px 17px 13px 20px;">
-                            <input type="hidden" name="workflow_steps[]" value="Kajur" class="step-role-input">
-                            <div class="route-step-left">
-                                <svg width="8" height="14" viewBox="0 0 8 14" fill="none" xmlns="http://www.w3.org/2000/svg">
-                                    <circle cx="2" cy="2.5" r="1.2" fill="#64748B"/>
-                                    <circle cx="6" cy="2.5" r="1.2" fill="#64748B"/>
-                                    <circle cx="2" cy="7" r="1.2" fill="#64748B"/>
-                                    <circle cx="6" cy="7" r="1.2" fill="#64748B"/>
-                                    <circle cx="2" cy="11.5" r="1.2" fill="#64748B"/>
-                                    <circle cx="6" cy="11.5" r="1.2" fill="#64748B"/>
-                                </svg>
-                                <span class="route-step-badge-num">3</span>
-                                <span class="route-pill-item">Kajur</span>
-                                <span class="route-pill-item" style="display: inline-flex; align-items: center; gap: 8px; font-weight: 500;">
-                                    <svg width="13" height="12" viewBox="0 0 13 12" fill="none" xmlns="http://www.w3.org/2000/svg">
-                                        <path d="M8.8 1.2L11.2 3.6L4.2 10.6H1.8V8.2L8.8 1.2Z" stroke="#0C7D9E" stroke-width="1.2" stroke-linejoin="round"/>
-                                    </svg>
-                                    <span>Tanda Tangan</span>
-                                </span>
-                            </div>
-                            <div style="display: flex; align-items: center; gap: 6px; padding-left: 4px;">
-                                <button type="button" onclick="removeStepInEdit(3)" style="width: 28px; height: 28px; background: #FFFFFF; border: 1px solid #CBD5E1; border-radius: 4px; display: inline-flex; align-items: center; justify-content: center; cursor: pointer;">
-                                    <svg width="11" height="12" viewBox="0 0 11 12" fill="none" xmlns="http://www.w3.org/2000/svg">
-                                        <path d="M1.5 3H9.5M3.8 3V2C3.8 1.45 4.25 1 4.8 1H6.2C6.75 1 7.2 1.45 7.2 2V3M2.6 3V9.5C2.6 10.05 3.05 10.5 3.6 10.5H7.4C7.95 10.5 8.4 10.05 8.4 9.5V3" stroke="#EF4444" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
-                                    </svg>
-                                </button>
-                            </div>
-                            <div class="route-step-error-msg" id="edit-step-3-error" style="display: none;">Jabatan sudah ada di alur ini.</div>
-                        </div>
+                        <?php endforeach; ?>
                     </div>
 
                     <button type="button" class="btn-route-add-step" onclick="addNewStepInEdit()">
@@ -380,7 +309,8 @@ $examinerDisplay = $reviewScope === 'jurusan' ? 'Admin Jurusan' : 'Admin Prodi s
                         <span class="badge-route-error">Error</span>
                         <span>Alur tidak valid: jabatan ganda.</span>
                     </div>
-                    <input type="hidden" name="template_markers" id="input-template-markers" value="{{nomor_surat}},{{ttd_kajur}}">
+                    <label class="form-field-label" for="input-template-markers">PENANDA SISTEM</label>
+                    <textarea name="template_markers" id="input-template-markers" rows="2" class="form-control-signet" placeholder="{{nomor_surat}}, {{ttd_kajur}}"><?= e(implode(', ', $systemPlaceholders)) ?></textarea>
                 </div>
 
                 <!-- Card 2: Pratinjau untuk mahasiswa (Figma #253:952) -->
@@ -580,10 +510,14 @@ function addNewStepInEdit() {
     const list = document.getElementById('route-steps-list');
     if (!list) return;
 
-    const currentCount = list.querySelectorAll('.route-step-card').length;
-    const nextNum = currentCount + 1;
-    // Default next step role is Kaprodi or Kajur to allow simulating duplicates
-    const role = nextNum === 4 ? 'Kajur' : 'Kaprodi';
+    const currentNumbers = Array.from(list.querySelectorAll('.route-step-card')).map(card => {
+        const match = card.id.match(/edit-step-card-(\d+)$/);
+        return match ? Number(match[1]) : 0;
+    });
+    const nextNum = Math.max(0, ...currentNumbers) + 1;
+    const hasKajur = Array.from(list.querySelectorAll('.step-role-input')).some(input => input.value.toLowerCase().includes('kajur'));
+    const role = hasKajur ? 'Kaprodi' : 'Kajur';
+    const action = role.toLowerCase().includes('kajur') ? 'sign' : 'verify';
 
     const connDiv = document.createElement('div');
     connDiv.className = 'route-step-connector';
@@ -600,11 +534,12 @@ function addNewStepInEdit() {
     stepDiv.style.padding = '13px 17px';
     stepDiv.innerHTML = `
         <input type="hidden" name="workflow_steps[]" value="${role}" class="step-role-input">
+        <input type="hidden" name="workflow_actions[]" value="${action}">
         <div class="route-step-left">
             <span class="route-step-badge-num">${nextNum}</span>
             <span class="route-pill-item">${role}</span>
             <span class="route-pill-item" style="display: inline-flex; align-items: center; gap: 6px;">
-                <span style="color: #1E293B; font-weight: 500;">Tanda Tangan</span>
+                <span style="color: #1E293B; font-weight: 500;">${action === 'sign' ? 'Tanda Tangan' : 'ACC'}</span>
             </span>
         </div>
         <div style="display: flex; align-items: center; gap: 6px; padding-left: 4px;">

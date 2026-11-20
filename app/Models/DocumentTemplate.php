@@ -19,6 +19,7 @@ class DocumentTemplate extends Model {
                    dty.category AS type_category,
                    dty.review_scope,
                    dty.requires_letter_number,
+                   dty.description AS type_description,
                    COALESCE(su.name, lu.name, stu.name, 'Admin') AS uploader_name,
                    COALESCE(au.name, 'Semua Prodi') AS unit_name
             FROM {$this->table} dt
@@ -63,7 +64,43 @@ class DocumentTemplate extends Model {
 
         $stmt = $this->db->prepare($sql);
         $stmt->execute($params);
-        return $stmt->fetchAll();
+        $rows = $stmt->fetchAll();
+        $typeIds = array_values(array_unique(array_filter(array_map(
+            static fn (array $row): int => (int) ($row['document_type_id'] ?? 0),
+            $rows
+        ))));
+        $routesByType = [];
+        if ($typeIds !== []) {
+            $placeholders = implode(', ', array_fill(0, count($typeIds), '?'));
+            $routeStmt = $this->db->prepare("
+                SELECT document_type_id, role_type, role_label, action_type
+                FROM approval_routes
+                WHERE document_type_id IN ({$placeholders})
+                ORDER BY document_type_id ASC, step_order ASC
+            ");
+            $routeStmt->execute($typeIds);
+            foreach ($routeStmt->fetchAll() as $route) {
+                if ($route['role_type'] !== 'staff_tu') {
+                    $routesByType[(int) $route['document_type_id']][] = [
+                        'label' => $route['role_label'],
+                        'badge' => $route['action_type'] === 'sign' ? 'Tanda Tangan' : 'ACC',
+                    ];
+                }
+            }
+        }
+
+        foreach ($rows as &$row) {
+            $row['approval_flow_steps'] = $routesByType[(int) ($row['document_type_id'] ?? 0)] ?? [];
+            if ($row['approval_flow_steps'] === [] && ($row['review_scope'] ?? 'prodi') !== 'dosen') {
+                $row['approval_flow_steps'] = [
+                    ['label' => 'Kaprodi', 'badge' => 'ACC'],
+                    ['label' => 'Kajur', 'badge' => 'Tanda Tangan'],
+                ];
+            }
+        }
+        unset($row);
+
+        return $rows;
     }
 
     /**
@@ -197,15 +234,21 @@ class DocumentTemplate extends Model {
                    dty.review_scope,
                    dty.requires_letter_number,
                    dty.description AS type_description,
+                   dty.editable_rules AS type_editable_rules,
+                   dty.restricted_rules AS type_restricted_rules,
+                   dty.format_rules AS type_format_rules,
+                   dty.system_placeholders AS type_system_placeholders,
                    COALESCE(st.name, lt.name, stu.name, u.email, 'Admin') AS uploader_name,
-                   COALESCE(au.name, 'Semua Prodi') AS unit_name,
+                   COALESCE(type_unit.name, au.name, 'Semua Prodi') AS unit_name,
                    dtv.id AS current_version_id,
                    dtv.version_string,
                    dtv.file_name AS version_file_name,
-                   dtv.file_size_kb
+                   dtv.file_size_kb,
+                   dtv.system_placeholders AS version_system_placeholders
             FROM {$this->table} dt
             LEFT JOIN document_types dty ON dt.document_type_id = dty.id
             LEFT JOIN academic_units au ON dt.academic_unit_id = au.id
+            LEFT JOIN academic_units type_unit ON dty.academic_unit_id = type_unit.id
             LEFT JOIN users u ON dt.uploaded_by = u.id
             LEFT JOIN staff st ON st.user_id = u.id
             LEFT JOIN lecturers lt ON lt.user_id = u.id
@@ -250,6 +293,47 @@ class DocumentTemplate extends Model {
         $result['file_name'] = $result['version_file_name'] ?: basename((string)$result['file_path']);
         $result['version'] = $result['version_string'] ?: ('v' . $result['version_number'] . '.0');
         $result['category_badge'] = self::resolveCategoryBadge((string)$result['name'], (string)($result['type_category'] ?? ''));
+        foreach ([
+            'editable_rules' => 'type_editable_rules',
+            'restricted_rules' => 'type_restricted_rules',
+            'format_rules' => 'type_format_rules',
+        ] as $key => $source) {
+            $decoded = json_decode((string) ($result[$source] ?? ''), true);
+            $result[$key] = is_array($decoded) ? array_values(array_filter(array_map('strval', $decoded))) : [];
+        }
+        $markers = json_decode((string) ($result['type_system_placeholders'] ?? ''), true);
+        if (!is_array($markers)) {
+            $markers = json_decode((string) ($result['version_system_placeholders'] ?? ''), true);
+        }
+        $result['system_placeholders'] = is_array($markers)
+            ? array_values(array_filter(array_map('strval', $markers)))
+            : [];
+        $routeStmt = $this->db->prepare("
+            SELECT role_type, role_label, action_type
+            FROM approval_routes
+            WHERE document_type_id = :document_type_id
+            ORDER BY step_order ASC
+        ");
+        $routeStmt->execute(['document_type_id' => (int) ($result['document_type_id'] ?? 0)]);
+        $result['approval_steps'] = [];
+        foreach ($routeStmt->fetchAll() as $route) {
+            $result['approval_steps'][] = [
+                'label' => $route['role_type'] === 'staff_tu'
+                    ? (($result['review_scope'] ?? 'prodi') === 'jurusan' ? 'Admin Jurusan' : 'Admin Prodi')
+                    : $route['role_label'],
+                'badge' => $route['role_type'] === 'staff_tu'
+                    ? 'Periksa'
+                    : ($route['action_type'] === 'sign' ? 'Tanda Tangan' : 'ACC'),
+            ];
+        }
+        if ($result['approval_steps'] === [] && ($result['review_scope'] ?? 'prodi') !== 'dosen') {
+            $reviewerLabel = ($result['review_scope'] ?? 'prodi') === 'jurusan' ? 'Admin Jurusan' : 'Admin Prodi';
+            $result['approval_steps'] = [
+                ['label' => $reviewerLabel, 'badge' => 'Periksa'],
+                ['label' => 'Kaprodi', 'badge' => 'ACC'],
+                ['label' => 'Kajur', 'badge' => 'Tanda Tangan'],
+            ];
+        }
 
         return $result;
     }
@@ -268,6 +352,7 @@ class DocumentTemplate extends Model {
             $uploadedBy = (int) ($data['uploaded_by'] ?? (auth_user()['id'] ?? 1));
             $fileName = (string) ($data['file_name'] ?? basename($filePath));
             $fileSizeKb = (int) ($data['file_size_kb'] ?? 45);
+            $systemPlaceholders = isset($data['system_placeholders']) ? (string) $data['system_placeholders'] : null;
 
             $stmt = $this->db->prepare("
                 INSERT INTO {$this->table} (
@@ -293,10 +378,10 @@ class DocumentTemplate extends Model {
             $stmtVer = $this->db->prepare("
                 INSERT INTO document_template_versions (
                     template_id, version_string, version_number, file_path, file_name,
-                    file_size_kb, change_notes, is_active, uploaded_by, created_at
+                    file_size_kb, change_notes, system_placeholders, is_active, uploaded_by, created_at
                 ) VALUES (
                     :template_id, 'v1.0', 1, :file_path, :file_name,
-                    :file_size_kb, :notes, 1, :uploaded_by, NOW()
+                    :file_size_kb, :notes, :system_placeholders, 1, :uploaded_by, NOW()
                 )
             ");
             $stmtVer->execute([
@@ -305,6 +390,7 @@ class DocumentTemplate extends Model {
                 'file_name'    => $fileName,
                 'file_size_kb' => $fileSizeKb,
                 'notes'        => $data['change_notes'] ?? 'Versi rilis perdana',
+                'system_placeholders' => $systemPlaceholders,
                 'uploaded_by'  => $uploadedBy,
             ]);
 

@@ -10,33 +10,37 @@ if (!$pdo) {
     exit(1);
 }
 
-$migrationFile = BASE_PATH . '/database/master_admin.sql';
-if (!file_exists($migrationFile)) {
-    echo "File master_admin.sql tidak ditemukan.\n";
-    exit(1);
-}
-
-$sql = file_get_contents($migrationFile);
-
 try {
-    $pdo->exec($sql);
-    echo "database/master_admin.sql berhasil dieksekusi ke database signet_db!\n";
+    $requiredColumns = [
+        'document_types' => ['review_scope', 'editable_rules', 'restricted_rules', 'format_rules', 'system_placeholders'],
+        'students' => ['class_name'],
+    ];
+    $columnCheck = $pdo->prepare("
+        SELECT CHARACTER_MAXIMUM_LENGTH
+        FROM information_schema.COLUMNS
+        WHERE TABLE_SCHEMA = DATABASE()
+          AND TABLE_NAME = :table
+          AND COLUMN_NAME = :column
+    ");
+    $missing = [];
+
+    foreach ($requiredColumns as $table => $columns) {
+        foreach ($columns as $column) {
+            $columnCheck->execute(['table' => $table, 'column' => $column]);
+            $length = $columnCheck->fetchColumn();
+            if ($length === false || ($table === 'students' && $column === 'class_name' && (int) $length < 50)) {
+                $missing[] = "{$table}.{$column}";
+            }
+        }
+    }
+
+    if ($missing !== []) {
+        echo "Schema database belum mencakup versi saat ini (belum ada: " . implode(', ', $missing) . "). database/schema.sql adalah skema instalasi baru dan tidak aman dijalankan pada database berisi data.\n";
+        exit(1);
+    }
+
+    echo "Skema database sudah mencakup perubahan SIGNET; migrasi terpisah tidak diperlukan.\n";
 } catch (\PDOException $e) {
-    echo "Error eksekusi master_admin.sql: " . $e->getMessage() . "\n";
+    echo "Error saat memeriksa skema database: " . $e->getMessage() . "\n";
     exit(1);
-}
-
-// Check columns and values
-$stmt = $pdo->query("SHOW COLUMNS FROM document_types LIKE 'review_scope'");
-$col = $stmt->fetch();
-if ($col) {
-    echo "Column review_scope exists: {$col['Type']}, default: {$col['Default']}\n";
-} else {
-    echo "Warning: column review_scope was not found!\n";
-}
-
-$types = $pdo->query("SELECT id, code, name, category, review_scope FROM document_types")->fetchAll();
-echo "Document Types in signet_db:\n";
-foreach ($types as $t) {
-    echo " - [{$t['id']}] {$t['code']}: category={$t['category']}, review_scope={$t['review_scope']}\n";
 }

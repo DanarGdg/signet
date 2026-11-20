@@ -44,6 +44,7 @@ class SubmissionController extends Controller {
         $selectedType      = null;
         $routeSteps        = [];
         $assignedStaff     = null;
+        $systemPlaceholders = [];
 
         if ($selectedTypeParam === 'lainnya') {
             $selectedTypeId = 'lainnya';
@@ -62,6 +63,7 @@ class SubmissionController extends Controller {
                 : null;
             if ($selectedType) {
                 $routeSteps    = $this->submissionModel->getDefaultRouteStepsForDisplay($selectedTypeId, $selectedType);
+                $systemPlaceholders = $this->docTypeModel->getActiveTemplateMarkers($selectedTypeId);
                 $staffUnitId = ($selectedType['review_scope'] ?? 'prodi') === 'jurusan'
                     ? (int) ($selectedType['academic_unit_id'] ?? $academicUnitId)
                     : $academicUnitId;
@@ -79,6 +81,7 @@ class SubmissionController extends Controller {
             'selectedTypeId' => $selectedTypeId,
             'selectedType'   => $selectedType,
             'routeSteps'     => $routeSteps,
+            'systemPlaceholders' => $systemPlaceholders,
             'allSigners'     => $allSigners,
             'assignedStaff'  => $assignedStaff,
             'user'           => $user,

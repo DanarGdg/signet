@@ -79,7 +79,7 @@ class Submission extends Model {
                         ? ($docType['academic_unit_name'] ?? 'Jurusan')
                         : (($docType['academic_unit_type'] ?? '') === 'jurusan' ? 'Prodi Anda' : ($docType['academic_unit_name'] ?? 'Prodi')),
                 };
-                $badge = ($ar['action_type'] === 'sign') ? 'Tanda Tangan' : 'Verifikasi';
+                $badge = ($ar['action_type'] === 'sign') ? 'Tanda Tangan' : 'ACC';
                 $steps[] = [
                     'label' => $ar['role_label'],
                     'sub'   => $sub,
@@ -88,7 +88,7 @@ class Submission extends Model {
                 ];
             }
         } else {
-            $steps[] = ['label' => 'Kaprodi', 'sub' => ($docType['academic_unit_type'] ?? '') === 'jurusan' ? 'Prodi Anda' : ($docType['academic_unit_name'] ?? 'Prodi'), 'type' => 'pending', 'badge' => 'Verifikasi'];
+            $steps[] = ['label' => 'Kaprodi', 'sub' => ($docType['academic_unit_type'] ?? '') === 'jurusan' ? 'Prodi Anda' : ($docType['academic_unit_name'] ?? 'Prodi'), 'type' => 'pending', 'badge' => 'ACC'];
             $steps[] = ['label' => 'Kajur',   'sub' => $reviewScope === 'jurusan' ? 'Jurusan ' . ($docType['academic_unit_name'] ?? '') : 'Jurusan Anda', 'type' => 'pending', 'badge' => 'Tanda Tangan'];
         }
 

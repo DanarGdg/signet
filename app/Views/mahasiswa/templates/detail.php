@@ -1,6 +1,20 @@
 <?php
 $template = $template ?? [];
 $user = auth_user();
+$editableRules = is_array($template['editable_rules'] ?? null) ? $template['editable_rules'] : [];
+$restrictedRules = is_array($template['restricted_rules'] ?? null) ? $template['restricted_rules'] : [];
+$formatRules = is_array($template['format_rules'] ?? null) ? $template['format_rules'] : [];
+$systemPlaceholders = is_array($template['system_placeholders'] ?? null) ? $template['system_placeholders'] : [];
+$approvalSteps = is_array($template['approval_steps'] ?? null) ? $template['approval_steps'] : [];
+$isDirectFlow = ($template['review_scope'] ?? '') === 'dosen';
+$unitName = (string) ($template['unit_name'] ?? 'unit akademik terkait');
+if ($isDirectFlow && $approvalSteps === []) {
+    $approvalSteps = [['label' => 'Dosen Tujuan', 'badge' => 'Tanda Tangan']];
+}
+$templateExtension = strtolower(pathinfo((string) ($template['file_name'] ?? $template['file_path'] ?? ''), PATHINFO_EXTENSION));
+$templateDescription = !empty($template['type_description'])
+    ? $template['type_description']
+    : ($template['description'] ?? '');
 ?>
 
 <style>
@@ -74,6 +88,11 @@ $user = auth_user();
         <h1 style="font-size: 32px; font-weight: 700; color: #0B1F3A; margin: 0 0 12px 0; letter-spacing: -0.01em; line-height: 1.2;">
             <?= e($template['name'] ?? 'Detail Template') ?>
         </h1>
+        <?php if ($templateDescription !== ''): ?>
+            <p style="font-size: 16px; color: #5B6B82; line-height: 1.5; margin: 0 0 12px;">
+                <?= e($templateDescription) ?>
+            </p>
+        <?php endif; ?>
         <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 14px;">
             <span style="background: #CFF4FC; color: #0C7D9E; font-size: 14px; font-weight: 600; padding: 4px 12px; border-radius: 4px;">
                 <?= e($template['type_category'] ?? 'Magang') ?>
@@ -90,7 +109,7 @@ $user = auth_user();
     </div>
 
     <!-- Action Button -->
-    <a href="<?= base_url('/submissions/create?template_id=' . ($template['id'] ?? 1)) ?>" class="btn-detail-outline"
+    <a href="<?= base_url('/submissions/create?type=' . (int) ($template['document_type_id'] ?? 0)) ?>" class="btn-detail-outline"
        style="display: inline-flex; align-items: center; justify-content: center; gap: 10px; height: 50px; box-sizing: border-box; padding: 0 28px !important; font-weight: 600; border-radius: 8px; white-space: nowrap; text-decoration: none; background: #0C7D9E; box-shadow: 0 2px 4px -2px rgba(0, 99, 126, 0.25), 0 4px 8px -2px rgba(0, 99, 126, 0.2); transition: background 0.2s;"
        onmouseover="this.style.background='#096A86'" onmouseout="this.style.background='#0C7D9E'">
         <span>Ajukan dengan Jenis Ini</span>
@@ -99,17 +118,27 @@ $user = auth_user();
 </div>
 
 <div class="card" style="background: #FFFFFF; border: 1px solid #DDE3EC; border-radius: 4px; padding: 20px; box-shadow: 0px 2px 4px rgba(0, 0, 0, 0.06); margin-bottom: 24px;">
-    <iframe
-        src="<?= asset('assets/docs/sample_template.pdf') ?>#toolbar=1&navpanes=0"
-        style="width: 100%; height: 650px; border: 1px solid #DDE3EC; border-radius: 4px; background: #525659;"
-        type="application/pdf"
-    ></iframe>
-    <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 10px; font-size: 14px; color: #64748B;">
-        <span>Pratinjau Dokumen Resmi SIGNET (Format PDF)</span>
-        <a href="<?= asset('assets/docs/sample_template.pdf') ?>" target="_blank" style="color: #0C7D9E; font-weight: 500; font-size: 14px">
-            Buka di jendela penuh &nearr;
-        </a>
-    </div>
+    <?php if ($templateExtension === 'pdf'): ?>
+        <iframe
+            src="<?= base_url('/templates/' . (int) $template['id'] . '/download?inline=1') ?>"
+            style="width: 100%; height: 650px; border: 1px solid #DDE3EC; border-radius: 4px; background: #525659;"
+            type="application/pdf"
+            title="Pratinjau <?= e($template['name'] ?? 'template') ?>"
+        ></iframe>
+    <?php else: ?>
+        <div style="min-height: 220px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; text-align: center; background: #F8FAFC; border: 1px dashed #CBD5E1; border-radius: 4px; padding: 24px;">
+            <img src="<?= asset('assets/icons/icon-template-dokumen.svg') ?>" style="width: 32px; height: 40px;" alt="">
+            <strong style="font-size: 16px; color: #0B1F3A;"><?= e($template['file_name'] ?? 'Berkas template') ?></strong>
+            <span style="font-size: 14px; color: #64748B;">Pratinjau browser tidak tersedia untuk format DOCX. Unduh untuk melihat template yang digunakan.</span>
+            <a href="<?= base_url('/templates/' . (int) $template['id'] . '/download') ?>" class="btn-detail-outline" style="text-decoration: none; border-radius: 4px;">Unduh template</a>
+        </div>
+    <?php endif; ?>
+    <?php if ($templateExtension === 'pdf'): ?>
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 10px; font-size: 14px; color: #64748B;">
+            <span>Pratinjau berkas template aktif: <?= e($template['file_name'] ?? '') ?></span>
+            <a href="<?= base_url('/templates/' . (int) $template['id'] . '/download') ?>" style="color: #0C7D9E; font-weight: 500; font-size: 14px">Unduh template</a>
+        </div>
+    <?php endif; ?>
 </div>
 
 <!-- Bottom Row: 2-Column Cards (Figma Node #2:238) -->
@@ -123,87 +152,51 @@ $user = auth_user();
             <span style="font-size: 24px; font-weight: 700; color: #191C1F;">Aturan Pengeditan</span>
         </div>
 
-        <!-- Section 1: BOLEH DIUBAH -->
-        <div style="margin-bottom: 24px;">
-            <div class="rule-title">
-                BOLEH DIUBAH
+        <?php foreach ([
+            ['title' => 'BOLEH DIUBAH', 'items' => $editableRules, 'icon' => 'icon_check_green.svg'],
+            ['title' => 'JANGAN DIUBAH', 'items' => $restrictedRules, 'icon' => 'icon_ban_red.svg'],
+        ] as $ruleGroup): ?>
+            <div style="margin-bottom: 24px;">
+                <div class="rule-title"><?= e($ruleGroup['title']) ?></div>
+                <?php if ($ruleGroup['items'] === []): ?>
+                    <p class="rule-desc">Belum ada aturan yang ditetapkan.</p>
+                <?php else: ?>
+                    <div style="display: flex; flex-direction: column; gap: 12px;">
+                        <?php foreach ($ruleGroup['items'] as $rule): ?>
+                            <div class="rule-desc" style="display: flex; align-items: center; gap: 10px;">
+                                <img src="<?= asset('assets/icons/' . $ruleGroup['icon']) ?>" style="width: 12px; height: 12px; flex-shrink: 0;" alt="">
+                                <span><?= e($rule) ?></span>
+                            </div>
+                        <?php endforeach; ?>
+                    </div>
+                <?php endif; ?>
             </div>
-            <div style="display: flex; flex-direction: column; gap: 12px;">
-                <div class="rule-desc" style="display: flex; align-items: center; gap: 10px;">
-                    <img src="<?= asset('assets/icons/icon_check_green.svg') ?>" style="width: 12px; height: 10px; flex-shrink: 0;" alt="">
-                    <span>Nama, NIM, dan program studi pemohon</span>
-                </div>
-                <div class="rule-desc" style="display: flex; align-items: center; gap: 10px;">
-                    <img src="<?= asset('assets/icons/icon_check_green.svg') ?>" style="width: 12px; height: 10px; flex-shrink: 0;" alt="">
-                    <span>Nama perusahaan/instansi mitra dan kota tujuan magang</span>
-                </div>
-                <div class="rule-desc" style="display: flex; align-items: center; gap: 10px;">
-                    <img src="<?= asset('assets/icons/icon_check_green.svg') ?>" style="width: 12px; height: 10px; flex-shrink: 0;" alt="">
-                    <span>Rentang periode tanggal pelaksanaan magang</span>
-                </div>
-                <div class="rule-desc" style="display: flex; align-items: center; gap: 10px;">
-                    <img src="<?= asset('assets/icons/icon_check_green.svg') ?>" style="width: 12px; height: 10px; flex-shrink: 0;" alt="">
-                    <span>Tanggal pembuatan surat pengantar</span>
-                </div>
-            </div>
-        </div>
+        <?php endforeach; ?>
 
-        <!-- Section 2: JANGAN DIUBAH -->
-        <div style="margin-bottom: 24px;">
-            <div class="rule-title">
-                JANGAN DIUBAH
-            </div>
-            <div style="display: flex; flex-direction: column; gap: 12px;">
-                <div class="rule-desc" style="display: flex; align-items: center; gap: 10px;">
-                    <img src="<?= asset('assets/icons/icon_ban_red.svg') ?>" style="width: 11px; height: 11px; flex-shrink: 0;" alt="">
-                    <span>Kop surat kementerian, logo kampus, dan pembatas resmi institusi</span>
-                </div>
-                <div class="rule-desc" style="display: flex; align-items: center; gap: 10px;">
-                    <img src="<?= asset('assets/icons/icon_ban_red.svg') ?>" style="width: 11px; height: 11px; flex-shrink: 0;" alt="">
-                    <span>Susunan struktur paragraf permohonan dan klausul penutup baku</span>
-                </div>
-            </div>
-        </div>
-
-        <!-- Section 3: PENANDA SISTEM -->
         <div style="margin-bottom: 24px;">
             <div class="rule-title" style="display: flex; align-items: center; gap: 6px;">
                 <img src="<?= asset('assets/icons/icon_system_tag.svg') ?>" style="width: 18px; height: 10px;" alt="">
                 <span>PENANDA SISTEM (JANGAN DIHAPUS ATAU DIUBAH)</span>
             </div>
             <div style="display: flex; flex-direction: column; gap: 12px; background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 4px; padding: 14px 16px;">
-                <div class="rule-desc" style="display: grid; grid-template-columns: 150px 1fr; column-gap: 12px; align-items: center;">
-                    <div><code style="background: #F1F5F9; color: #0C7D9E; padding: 2px 6px; border-radius: 4px; font-family: monospace; font-size: 14px;">{{nomor_surat}}</code></div>
-                    <span>Diisi otomatis oleh sistem TU setelah disetujui</span>
-                </div>
-                <div class="rule-desc" style="display: grid; grid-template-columns: 150px 1fr; column-gap: 12px; align-items: center;">
-                    <div><code style="background: #F1F5F9; color: #0C7D9E; padding: 2px 6px; border-radius: 4px; font-family: monospace; font-size: 14px;">{{ttd_kaprodi}}</code></div>
-                    <span>Terisi tanda tangan digital saat Ketua Prodi menyetujui</span>
-                </div>
-                <div class="rule-desc" style="display: grid; grid-template-columns: 150px 1fr; column-gap: 12px; align-items: center;">
-                    <div><code style="background: #F1F5F9; color: #0C7D9E; padding: 2px 6px; border-radius: 4px; font-family: monospace; font-size: 14px;">{{ttd_kajur}}</code></div>
-                    <span>Terisi tanda tangan digital saat Ketua Jurusan menyetujui</span>
-                </div>
-                <div class="rule-desc" style="display: grid; grid-template-columns: 150px 1fr; column-gap: 12px; align-items: center;">
-                    <div><code style="background: #F1F5F9; color: #0C7D9E; padding: 2px 6px; border-radius: 4px; font-family: monospace; font-size: 14px;">{{qr_verifikasi}}</code></div>
-                    <span>QR code kriptografis untuk validasi publik di SIGNET</span>
-                </div>
+                <?php if ($systemPlaceholders === []): ?>
+                    <span class="rule-desc">Belum ada penanda sistem yang dikonfigurasi untuk template ini.</span>
+                <?php else: ?>
+                    <?php foreach ($systemPlaceholders as $marker): ?>
+                        <div class="rule-desc" style="display: flex; align-items: center; gap: 12px;">
+                            <code style="background: #F1F5F9; color: #0C7D9E; padding: 2px 6px; border-radius: 4px; font-family: monospace; font-size: 14px;"><?= e($marker) ?></code>
+                        </div>
+                    <?php endforeach; ?>
+                <?php endif; ?>
             </div>
         </div>
 
-        <!-- Divider Line -->
-        <div class="rule-desc" style="border-top: 1px solid #DDE3EC; padding-top: 14px; margin-bottom: 16px; display: flex; align-items: center; gap: 8px;">
-            <img src="<?= asset('assets/icons/icon_doc_standard.svg') ?>" style="width: 14px; height: 18px;" alt="">
-            <span><strong>Format Standar:</strong> Times New Roman 12 &bull; Kertas A4 &bull; Simpan sebagai PDF</span>
-        </div>
-
-        <!-- Yellow Notice Warning Box (Node #2:299) -->
-        <div style="background: rgba(255, 224, 139, 0.25); border: 1px solid #FDE68A; border-radius: 4px; padding: 12px 14px; display: flex; gap: 10px; align-items: flex-start;">
-            <img src="<?= asset('assets/icons/icon_warning_note.svg') ?>" style="width: 18px; height: 16px; flex-shrink: 0; margin-top: 2px;" alt="">
-            <span style="font-size: 14px; color: #745B00; line-height: 1.5;">
-                Jika ada kesalahan format kecil saat pengajuan, admin prodi dapat memperbaikinya terlebih dahulu sebelum berkas diteruskan ke tahap selanjutnya.
-            </span>
-        </div>
+        <?php if ($formatRules !== []): ?>
+            <div class="rule-desc" style="border-top: 1px solid #DDE3EC; padding-top: 14px; margin-bottom: 16px;">
+                <strong>Format:</strong>
+                <?= e(implode(' • ', $formatRules)) ?>
+            </div>
+        <?php endif; ?>
     </div>
 
     <!-- Card Kanan: Alur Dokumen (Node #2:303, width: 374px) -->
@@ -214,87 +207,43 @@ $user = auth_user();
             <span style="font-size: 20px; font-weight: 700; color: #191C1F;">Alur Dokumen</span>
         </div>
         <div style="font-size: 14px; color: #64748B; margin-bottom: 24px;">
-            Sesuai pengaturan Prodi <?= e($template['unit_name'] ?? 'Teknik Informatika') ?>
+            Sesuai pengaturan <?= e($unitName) ?>
         </div>
 
-        <!-- 5-Step Stepper List (Node #2:310 - #2:371) -->
         <div class="figma-stepper-container" style="display: flex; flex-direction: column; gap: 0;">
-
-            <div class="figma-stepper-row">
-                <div class="figma-stepper-axis">
-                    <div class="figma-stepper-circle">1</div>
-                    <div class="figma-stepper-line"></div>
-                </div>
-                <div class="figma-stepper-content">
-                    <div style="font-size: 16px; font-weight: 600; color: #191C1F;">Diajukan</div>
-                    <div style="font-size: 14px; color: #64748B;">Anda</div>
-                </div>
-            </div>
-
-            <div class="figma-stepper-row">
-                <div class="figma-stepper-axis">
-                    <div class="figma-stepper-circle">2</div>
-                    <div class="figma-stepper-line"></div>
-                </div>
-                <div class="figma-stepper-content" style="display: flex; justify-content: space-between; align-items: center;">
-                    <div>
-                        <div style="font-size: 16px; font-weight: 600; color: #191C1F;">Diperiksa TU</div>
-                        <div style="font-size: 14px; color: #64748B;">Admin Prodi TI</div>
+            <?php
+                $flowRows = array_merge(
+                    [['label' => 'Diajukan', 'sub' => 'Anda', 'badge' => null]],
+                    array_map(static function (array $step) use ($unitName): array {
+                        return [
+                            'label' => $step['label'] ?? 'Pejabat',
+                            'sub' => $unitName,
+                            'badge' => $step['badge'] ?? null,
+                        ];
+                    }, $approvalSteps),
+                    [['label' => 'Selesai', 'sub' => 'Dokumen dapat diunduh', 'badge' => null]]
+                );
+            ?>
+            <?php foreach ($flowRows as $index => $step): ?>
+                <?php $last = $index === count($flowRows) - 1; ?>
+                <div class="figma-stepper-row">
+                    <div class="figma-stepper-axis">
+                        <div class="figma-stepper-circle"><?= $index + 1 ?></div>
+                        <?php if (!$last): ?><div class="figma-stepper-line"></div><?php endif; ?>
                     </div>
-                    <div class="figma-stepper-badge">
-                        <img src="<?= asset('assets/icons/icon_check_tu.svg') ?>" style="width: 10px; height: 11px;" alt="">
-                        <span>Periksa</span>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Step 3: Kaprodi -->
-            <div class="figma-stepper-row">
-                <div class="figma-stepper-axis">
-                    <div class="figma-stepper-circle">3</div>
-                    <div class="figma-stepper-line"></div>
-                </div>
-                <div class="figma-stepper-content" style="display: flex; justify-content: space-between; align-items: center;">
-                    <div>
-                        <div style="font-size: 16px; font-weight: 600; color: #191C1F;">Kaprodi</div>
-                        <div style="font-size: 14px; color: #64748B;">Teknik Informatika</div>
-                    </div>
-                    <div class="figma-stepper-badge-sign">
-                        <img src="<?= asset('assets/icons/icon_sign_badge.svg') ?>" style="width: 11px; height: 10px;" alt="">
-                        <span>Tanda Tangan</span>
+                    <div class="figma-stepper-content" style="display: flex; justify-content: space-between; align-items: flex-start; gap: 8px;">
+                        <div>
+                            <div style="font-size: 16px; font-weight: 600; color: #191C1F;"><?= e($step['label']) ?></div>
+                            <div style="font-size: 14px; color: #64748B;"><?= e($step['sub']) ?></div>
+                        </div>
+                        <?php if (!empty($step['badge'])): ?>
+                            <span class="<?= $step['badge'] === 'Tanda Tangan' ? 'figma-stepper-badge-sign' : 'figma-stepper-badge' ?>">
+                                <?= e($step['badge']) ?>
+                            </span>
+                        <?php endif; ?>
                     </div>
                 </div>
-            </div>
-
-            <!-- Step 4: Kajur -->
-            <div class="figma-stepper-row">
-                <div class="figma-stepper-axis">
-                    <div class="figma-stepper-circle">4</div>
-                    <div class="figma-stepper-line"></div>
-                </div>
-                <div class="figma-stepper-content" style="display: flex; justify-content: space-between; align-items: center;">
-                    <div>
-                        <div style="font-size: 16px; font-weight: 600; color: #191C1F;">Kajur</div>
-                        <div style="font-size: 14px; color: #64748B;">JTIK</div>
-                    </div>
-                    <div class="figma-stepper-badge-sign">
-                        <img src="<?= asset('assets/icons/icon_sign_badge.svg') ?>" style="width: 11px; height: 10px;" alt="">
-                        <span>Tanda Tangan</span>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Step 5: Selesai -->
-            <div class="figma-stepper-row">
-                <div class="figma-stepper-axis">
-                    <div class="figma-stepper-circle">5</div>
-                </div>
-                <div class="figma-stepper-content">
-                    <div style="font-size: 16px; font-weight: 600; color: #191C1F;">Selesai</div>
-                    <div style="font-size: 14px; color: #64748B;">Dokumen dapat diunduh</div>
-                </div>
-            </div>
-
+            <?php endforeach; ?>
         </div>
     </div>
 

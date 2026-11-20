@@ -44,50 +44,6 @@ $bulanSingkat = [
     <div style="width: 100px; height: 3px; background: #FFCC00; border-radius: 2px; margin-top: 4px;"></div>
 </div>
 
-<!-- Info Alert Strip (Figma #1:3610) -->
-<div class="info-banner-strip" style="background: #F0F9FF; border: 1px solid #BAE6FD; border-radius: 8px; padding: 12px 18px; display: flex; align-items: center; gap: 12px; margin-bottom: 24px;">
-    <img src="<?= asset('assets/icons/icon_info.svg') ?>" style="width: 18px; height: 18px;" alt="Info">
-    <span style="font-size: 14px; color: #0369A1; font-weight: 500;">
-        Template diperbarui oleh Admin Jurusan atau Admin Prodi sesuai cakupan jenis dokumennya. Unduh ulang jika Anda menyimpan versi lama.
-    </span>
-</div>
-
-<section style="margin-bottom: 32px;">
-    <h2 style="font-size: 22px; color: #0B1F3A; margin: 0 0 8px;">Jenis Dokumen Jurusan dan Prodi</h2>
-    <p style="font-size: 14px; color: #5B6B82; margin: 0 0 16px;">
-        Jenis dokumen ditampilkan sesuai cakupan unit Anda. Pilih untuk langsung memulai pengajuan.
-    </p>
-    <?php if (empty($documentTypes)): ?>
-        <p style="font-size: 14px; color: #64748B;">Belum ada jenis dokumen aktif untuk unit Anda.</p>
-    <?php else: ?>
-        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px;">
-            <?php foreach ($documentTypes as $documentType): ?>
-                <?php
-                    $reviewScope = $documentType['review_scope'] ?? 'prodi';
-                    $reviewLabel = $reviewScope === 'jurusan'
-                        ? 'Admin Jurusan'
-                        : ($reviewScope === 'dosen' ? 'Dosen tujuan' : 'Admin Prodi');
-                ?>
-                <article style="border: 1px solid #DDE3EC; border-radius: 6px; background: #FFFFFF; padding: 16px;">
-                    <div style="font-size: 12px; color: #0C7D9E; font-weight: 700; margin-bottom: 6px;">
-                        <?= e($documentType['category'] ?? 'Umum') ?>
-                    </div>
-                    <h3 style="font-size: 16px; color: #0B1F3A; margin: 0 0 6px;">
-                        <?= e($documentType['name']) ?>
-                    </h3>
-                    <p style="font-size: 13px; color: #64748B; margin: 0 0 12px;">
-                        Pemeriksaan awal: <?= e($reviewLabel) ?>
-                    </p>
-                    <a href="<?= base_url('/submissions/create?type=' . (int) $documentType['id']) ?>"
-                       style="font-size: 14px; font-weight: 700; color: #0C7D9E; text-decoration: none;">
-                        Ajukan dokumen &rarr;
-                    </a>
-                </article>
-            <?php endforeach; ?>
-        </div>
-    <?php endif; ?>
-</section>
-
 <!-- Search & Filter Bar -->
 <div class="filter-wrapper" style="display: flex; flex-direction: column; gap: 16px; margin-bottom: 28px;">
     <div style="display: flex; gap: 12px; width: 100%;">
@@ -157,20 +113,25 @@ $bulanSingkat = [
                     <?= e($tmpl['name']) ?>
                 </h3>
                 <p style="font-size: 14px; color: #5B6B82; line-height: 1.5; margin: 0 0 16px 0; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;">
-                    <?= e($tmpl['description'] ?? 'Format resmi untuk keperluan administrasi akademik.') ?>
+                    <?= e(!empty($tmpl['type_description']) ? $tmpl['type_description'] : ($tmpl['description'] ?? 'Format resmi untuk keperluan administrasi akademik.')) ?>
                 </p>
 
                 <!-- Approval Flow -->
                 <div style="margin-bottom: 14px;">
                     <div style="font-size: 12px; font-weight: 700; color: #64748B; text-transform: uppercase; letter-spacing: 0.04em; margin-bottom: 8px;">Alur Pengesahan</div>
                     <div style="display: flex; gap: 6px; align-items: center; flex-wrap: wrap;">
-                        <?php if ($reviewScope === 'dosen'): ?>
-                        <span style="font-size: 14px; font-weight: 600; background: #E8ECF2; padding: 6px 12px; border-radius: 4px; color: #34445C;">Dosen Tujuan</span>
-                        <?php else: ?>
-                        <span style="font-size: 14px; font-weight: 600; background: #E8ECF2; padding: 6px 12px; border-radius: 4px; color: #34445C;">Kaprodi</span>
-                        <span style="font-size: 14px; color: #94A3B8;">&rarr;</span>
-                        <span style="font-size: 14px; font-weight: 600; background: #E8ECF2; padding: 6px 12px; border-radius: 4px; color: #34445C;">Kajur</span>
-                        <?php endif; ?>
+                        <?php
+                            $flowSteps = $tmpl['approval_flow_steps'] ?? [];
+                            if ($reviewScope === 'dosen' && $flowSteps === []) {
+                                $flowSteps = [['label' => 'Dosen Tujuan', 'badge' => 'Tanda Tangan']];
+                            }
+                        ?>
+                        <?php foreach ($flowSteps as $stepIndex => $flowStep): ?>
+                            <?php if ($stepIndex > 0): ?><span style="font-size: 14px; color: #94A3B8;">&rarr;</span><?php endif; ?>
+                            <span style="font-size: 14px; font-weight: 600; background: #E8ECF2; padding: 6px 12px; border-radius: 4px; color: #34445C;">
+                                <?= e($flowStep['label'] ?? 'Pejabat') ?>
+                            </span>
+                        <?php endforeach; ?>
                     </div>
                 </div>
             </div>

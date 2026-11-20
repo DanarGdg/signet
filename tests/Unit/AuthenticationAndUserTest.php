@@ -141,12 +141,12 @@ class AuthenticationAndUserTest {
      * 4. Uji hasActivity v2: mendeteksi aktivitas dokumen/approval/signature/position tanpa kolom sparse
      */
     public function testUserHasActivityV2(): void {
-        // Mahasiswa seed memiliki dokumen di signet_v2
+        // The baseline seed intentionally has no transactional documents.
         $mhs = $this->userModel->findByEmail('mahasiswa@politeknik.ac.id');
         $this->assertTrue($mhs !== null, "Akun mahasiswa harus ada");
-        $this->assertTrue($this->userModel->hasActivity((int) $mhs['id']), "Mahasiswa dengan riwayat dokumen harus hasActivity = true");
+        $this->assertFalse($this->userModel->hasActivity((int) $mhs['id']), "Mahasiswa contoh tanpa riwayat dokumen harus hasActivity = false");
 
-        // Dosen seed memiliki approval steps / signatures / positions
+        // The seeded Kaprodi has a position and therefore has activity.
         $dosen = $this->userModel->findByEmail('verifikator@politeknik.ac.id');
         $this->assertTrue($dosen !== null, "Akun dosen harus ada");
         $this->assertTrue($this->userModel->hasActivity((int) $dosen['id']), "Dosen dengan riwayat approval harus hasActivity = true");

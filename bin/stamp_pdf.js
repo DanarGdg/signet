@@ -12,6 +12,7 @@
  */
 
 const fs = require('fs');
+const path = require('path');
 const { PDFDocument, rgb, StandardFonts, degrees } = require('pdf-lib');
 const QRCode = require('qrcode');
 const { PNG } = require('pngjs');
@@ -22,6 +23,7 @@ const SIGNATURE_MAX_W = 140;
 const SIGNATURE_MAX_H = 80;
 const QR_MIN = 46;
 const QR_MAX = 72;
+const PNJ_LOGO_PATH = path.join(__dirname, '..', 'public', 'assets', 'images', 'logo_pnj.png');
 
 // ---------------------------------------------------------------------------
 // Utilitas gambar
@@ -59,6 +61,100 @@ function trimPng(pngBuffer) {
     } catch (e) {
         return pngBuffer;
     }
+}
+
+function cropLogo(logo) {
+    let minX = logo.width;
+    let minY = logo.height;
+    let maxX = -1;
+    let maxY = -1;
+
+    for (let y = 0; y < logo.height; y++) {
+        for (let x = 0; x < logo.width; x++) {
+            const index = (y * logo.width + x) << 2;
+            const alpha = logo.data[index + 3];
+            const hasColor = logo.data[index] < 245
+                || logo.data[index + 1] < 245
+                || logo.data[index + 2] < 245;
+            if (alpha > 10 && hasColor) {
+                minX = Math.min(minX, x);
+                minY = Math.min(minY, y);
+                maxX = Math.max(maxX, x);
+                maxY = Math.max(maxY, y);
+            }
+        }
+    }
+
+    if (maxX < minX || maxY < minY) {
+        throw new Error('Logo PNJ tidak memiliki area gambar yang dapat digunakan.');
+    }
+
+    const cropped = new PNG({ width: maxX - minX + 1, height: maxY - minY + 1 });
+    PNG.bitblt(logo, cropped, minX, minY, cropped.width, cropped.height, 0, 0);
+    return cropped;
+}
+
+function composeQrWithLogo(qrBuffer, logoBuffer) {
+    const qr = PNG.sync.read(qrBuffer);
+    const logo = cropLogo(PNG.sync.read(logoBuffer));
+    const plateSize = Math.round(qr.width * 0.24);
+    const logoMaxSize = Math.round(qr.width * 0.18);
+    const scale = Math.min(logoMaxSize / logo.width, logoMaxSize / logo.height);
+    const logoWidth = Math.max(1, Math.round(logo.width * scale));
+    const logoHeight = Math.max(1, Math.round(logo.height * scale));
+    const plateX = Math.floor((qr.width - plateSize) / 2);
+    const plateY = Math.floor((qr.height - plateSize) / 2);
+    const logoX = Math.floor((qr.width - logoWidth) / 2);
+    const logoY = Math.floor((qr.height - logoHeight) / 2);
+
+    for (let y = plateY; y < plateY + plateSize; y++) {
+        for (let x = plateX; x < plateX + plateSize; x++) {
+            const index = (y * qr.width + x) << 2;
+            qr.data[index] = 255;
+            qr.data[index + 1] = 255;
+            qr.data[index + 2] = 255;
+            qr.data[index + 3] = 255;
+        }
+    }
+
+    for (let y = 0; y < logoHeight; y++) {
+        for (let x = 0; x < logoWidth; x++) {
+            const sourceX = Math.min(logo.width - 1, Math.floor(x / scale));
+            const sourceY = Math.min(logo.height - 1, Math.floor(y / scale));
+            const sourceIndex = (sourceY * logo.width + sourceX) << 2;
+            const targetIndex = ((logoY + y) * qr.width + logoX + x) << 2;
+            const alpha = logo.data[sourceIndex + 3] / 255;
+
+            for (let channel = 0; channel < 3; channel++) {
+                qr.data[targetIndex + channel] = Math.round(
+                    logo.data[sourceIndex + channel] * alpha
+                    + qr.data[targetIndex + channel] * (1 - alpha)
+                );
+            }
+            qr.data[targetIndex + 3] = 255;
+        }
+    }
+
+    return PNG.sync.write(qr);
+}
+
+async function createBrandedQr(verifyUrl, logoPath = PNJ_LOGO_PATH) {
+    if (!fs.existsSync(logoPath)) {
+        throw new Error(`Logo PNJ tidak ditemukan: ${logoPath}`);
+    }
+
+    const qrBuffer = await QRCode.toBuffer(verifyUrl, {
+        type: 'png',
+        errorCorrectionLevel: 'H',
+        margin: 4,
+        width: 500,
+        color: {
+            dark: '#0C7D9E',
+            light: '#FFFFFF',
+        },
+    });
+
+    return composeQrWithLogo(qrBuffer, fs.readFileSync(logoPath));
 }
 
 // ---------------------------------------------------------------------------
@@ -385,28 +481,7 @@ async function stampPdf() {
 
         // Generate real, dynamic QR code linking to verification URL
         const verifyUrl = `http://localhost:8000/verification?code=${encodeURIComponent(trackingCode)}`;
-        let qrImage = null;
-        try {
-            const qrPngBuffer = await QRCode.toBuffer(verifyUrl, {
-                type: 'png',
-                margin: 0,
-                width: 250,
-                color: {
-                    dark: '#0C7D9E',
-                    light: '#FFFFFF'
-                }
-            });
-            qrImage = await pdfDoc.embedPng(qrPngBuffer);
-        } catch (qrErr) {
-            // Fallback to static mockup image if qrcode generation fails
-            const fallbackQr = 'public/assets/images/figma_qr_pnj.png';
-            if (fs.existsSync(fallbackQr)) {
-                try {
-                    const fallbackBytes = fs.readFileSync(fallbackQr);
-                    qrImage = await pdfDoc.embedPng(fallbackBytes);
-                } catch (e) {}
-            }
-        }
+        const qrImage = await pdfDoc.embedPng(await createBrandedQr(verifyUrl));
 
         const ttdMarker = normalizeMarker(markers && markers.ttd_saya, 'ttd_saya', pageCount);
         const qrMarker = normalizeMarker(markers && markers.qr_verifikasi, 'qr_verifikasi', pageCount);
@@ -554,4 +629,8 @@ async function stampPdf() {
     }
 }
 
-stampPdf();
+if (require.main === module) {
+    stampPdf();
+}
+
+module.exports = { composeQrWithLogo, createBrandedQr };

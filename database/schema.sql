@@ -1,7 +1,7 @@
 -- ============================================================================
 -- SIGNET Database Schema v2 (Generasi ke-2)
 -- Sistem Informasi Generasi & Tanda Tangan Elektronik Terintegrasi
--- 
+--
 -- Karakteristik Skema v2:
 -- 1. Normalisasi Penuh Derajat Ketiga (3NF)
 -- 2. Pemisahan Peran Akun Pengguna ('mahasiswa','dosen','staff_tu') dari Penugasan Alur (ADR 0001)
@@ -20,33 +20,7 @@ SET SQL_MODE = 'NO_AUTO_VALUE_ON_ZERO';
 SET time_zone = '+00:00';
 
 -- ----------------------------------------------------------------------------
--- 1. Unit Akademik (Jurusan & Program Studi)
--- ----------------------------------------------------------------------------
-DROP TABLE IF EXISTS academic_units;
-CREATE TABLE academic_units (
-    id INT AUTO_INCREMENT PRIMARY KEY,
-    name VARCHAR(100) NOT NULL COMMENT 'Nama unit akademik (Jurusan / Prodi)',
-    code VARCHAR(20) NOT NULL UNIQUE COMMENT 'Kode/singkatan unik (JTIK, TI, TRPL, dll)',
-    type ENUM('jurusan', 'prodi') NOT NULL COMMENT 'Tingkatan hierarki',
-    parent_id INT NULL COMMENT 'ID Jurusan induk jika type = prodi',
-    letter_format VARCHAR(150) NULL DEFAULT '{urut}/{code}/{jenis}/{bulan}/{tahun}' COMMENT 'Pola format nomor surat resmi unit',
-    degree_level VARCHAR(20) NULL DEFAULT 'D4' COMMENT 'Jenjang gelar (D3, D4, dll)',
-    admin_user_id INT NULL COMMENT 'Akun staff/admin penanggung jawab prodi',
-    is_active TINYINT(1) NOT NULL DEFAULT 1 COMMENT '1 = Aktif, 0 = Nonaktif',
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-    CONSTRAINT fk_academic_units_parent FOREIGN KEY (parent_id) 
-        REFERENCES academic_units(id) ON DELETE SET NULL ON UPDATE CASCADE,
-    CONSTRAINT fk_academic_units_admin FOREIGN KEY (admin_user_id)
-        REFERENCES users(id) ON DELETE SET NULL ON UPDATE CASCADE,
-    INDEX idx_academic_units_type (type),
-    INDEX idx_academic_units_parent (parent_id),
-    INDEX idx_academic_units_admin (admin_user_id),
-    INDEX idx_academic_units_is_active (is_active)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='Master data unit kelembagaan akademik';
-
--- ----------------------------------------------------------------------------
--- 2. Pengguna Sistem (Akun & Otentikasi Murni)
+-- 1. Pengguna Sistem (Akun & Otentikasi Murni)
 -- ----------------------------------------------------------------------------
 DROP TABLE IF EXISTS users;
 CREATE TABLE users (
@@ -62,6 +36,32 @@ CREATE TABLE users (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='Akun autentikasi murni pengguna sistem';
 
 -- ----------------------------------------------------------------------------
+-- 2. Unit Akademik (Jurusan & Program Studi)
+-- ----------------------------------------------------------------------------
+DROP TABLE IF EXISTS academic_units;
+CREATE TABLE academic_units (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    name VARCHAR(100) NOT NULL COMMENT 'Nama unit akademik (Jurusan / Prodi)',
+    code VARCHAR(20) NOT NULL UNIQUE COMMENT 'Kode/singkatan unik (JTIK, TI, dll)',
+    type ENUM('jurusan', 'prodi') NOT NULL COMMENT 'Tingkatan hierarki',
+    parent_id INT NULL COMMENT 'ID Jurusan induk jika type = prodi',
+    letter_format VARCHAR(150) NULL DEFAULT '{urut}/{code}/{jenis}/{bulan}/{tahun}' COMMENT 'Pola format nomor surat resmi unit',
+    degree_level VARCHAR(20) NULL DEFAULT 'D4' COMMENT 'Jenjang gelar (D3, D4, dll)',
+    admin_user_id INT NULL COMMENT 'Akun staff/admin penanggung jawab prodi',
+    is_active TINYINT(1) NOT NULL DEFAULT 1 COMMENT '1 = Aktif, 0 = Nonaktif',
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    CONSTRAINT fk_academic_units_parent FOREIGN KEY (parent_id)
+        REFERENCES academic_units(id) ON DELETE SET NULL ON UPDATE CASCADE,
+    CONSTRAINT fk_academic_units_admin FOREIGN KEY (admin_user_id)
+        REFERENCES users(id) ON DELETE SET NULL ON UPDATE CASCADE,
+    INDEX idx_academic_units_type (type),
+    INDEX idx_academic_units_parent (parent_id),
+    INDEX idx_academic_units_admin (admin_user_id),
+    INDEX idx_academic_units_is_active (is_active)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='Master data unit kelembagaan akademik';
+
+-- ----------------------------------------------------------------------------
 -- 3. Kredensial Penandatanganan Pengguna (Spesimen Tanda Tangan & PIN)
 -- ----------------------------------------------------------------------------
 DROP TABLE IF EXISTS user_signature_credentials;
@@ -71,7 +71,7 @@ CREATE TABLE user_signature_credentials (
     pin_hash VARCHAR(255) NULL COMMENT 'Bcrypt hash kode keamanan PIN 6 digit',
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-    CONSTRAINT fk_user_signature_credentials_user FOREIGN KEY (user_id) 
+    CONSTRAINT fk_user_signature_credentials_user FOREIGN KEY (user_id)
         REFERENCES users(id) ON DELETE CASCADE ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='Kredensial penandatanganan terpusat (ADR 0005)';
 
@@ -91,9 +91,9 @@ CREATE TABLE students (
     phone VARCHAR(20) NULL COMMENT 'Nomor kontak/WhatsApp',
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-    CONSTRAINT fk_students_user FOREIGN KEY (user_id) 
+    CONSTRAINT fk_students_user FOREIGN KEY (user_id)
         REFERENCES users(id) ON DELETE CASCADE ON UPDATE CASCADE,
-    CONSTRAINT fk_students_unit FOREIGN KEY (academic_unit_id) 
+    CONSTRAINT fk_students_unit FOREIGN KEY (academic_unit_id)
         REFERENCES academic_units(id) ON DELETE RESTRICT ON UPDATE CASCADE,
     INDEX idx_students_unit (academic_unit_id),
     INDEX idx_students_name (name)
@@ -114,9 +114,9 @@ CREATE TABLE lecturers (
     phone VARCHAR(20) NULL COMMENT 'Nomor kontak dosen',
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-    CONSTRAINT fk_lecturers_user FOREIGN KEY (user_id) 
+    CONSTRAINT fk_lecturers_user FOREIGN KEY (user_id)
         REFERENCES users(id) ON DELETE CASCADE ON UPDATE CASCADE,
-    CONSTRAINT fk_lecturers_unit FOREIGN KEY (academic_unit_id) 
+    CONSTRAINT fk_lecturers_unit FOREIGN KEY (academic_unit_id)
         REFERENCES academic_units(id) ON DELETE RESTRICT ON UPDATE CASCADE,
     UNIQUE KEY uq_lecturers_nidn (nidn),
     INDEX idx_lecturers_unit (academic_unit_id),
@@ -137,9 +137,9 @@ CREATE TABLE staff (
     phone VARCHAR(20) NULL COMMENT 'Nomor kontak staf',
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-    CONSTRAINT fk_staff_user FOREIGN KEY (user_id) 
+    CONSTRAINT fk_staff_user FOREIGN KEY (user_id)
         REFERENCES users(id) ON DELETE CASCADE ON UPDATE CASCADE,
-    CONSTRAINT fk_staff_unit FOREIGN KEY (academic_unit_id) 
+    CONSTRAINT fk_staff_unit FOREIGN KEY (academic_unit_id)
         REFERENCES academic_units(id) ON DELETE RESTRICT ON UPDATE CASCADE,
     INDEX idx_staff_unit (academic_unit_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='Data profil staf tata usaha pengelola administrasi';
@@ -156,7 +156,7 @@ CREATE TABLE admins (
     phone VARCHAR(20) NULL COMMENT 'Nomor kontak administrator',
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-    CONSTRAINT fk_admins_user FOREIGN KEY (user_id) 
+    CONSTRAINT fk_admins_user FOREIGN KEY (user_id)
         REFERENCES users(id) ON DELETE CASCADE ON UPDATE CASCADE,
     INDEX idx_admins_nip (nip),
     INDEX idx_admins_name (name)
@@ -172,9 +172,9 @@ CREATE TABLE lecturer_affiliations (
     academic_unit_id INT NOT NULL COMMENT 'Relasi ke academic_units.id',
     is_primary TINYINT(1) NOT NULL DEFAULT 0 COMMENT '1 = Unit Homebase Utama, 0 = Afiliasi Sekunder',
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    CONSTRAINT fk_lecturer_affiliations_lecturer FOREIGN KEY (lecturer_id) 
+    CONSTRAINT fk_lecturer_affiliations_lecturer FOREIGN KEY (lecturer_id)
         REFERENCES lecturers(id) ON DELETE CASCADE ON UPDATE CASCADE,
-    CONSTRAINT fk_lecturer_affiliations_unit FOREIGN KEY (academic_unit_id) 
+    CONSTRAINT fk_lecturer_affiliations_unit FOREIGN KEY (academic_unit_id)
         REFERENCES academic_units(id) ON DELETE CASCADE ON UPDATE CASCADE,
     UNIQUE KEY uq_lecturer_unit (lecturer_id, academic_unit_id),
     INDEX idx_lecturer_affiliations_primary (lecturer_id, is_primary)
@@ -194,9 +194,9 @@ CREATE TABLE positions (
     end_date DATE NULL COMMENT 'Tanggal akhir masa jabatan / masa berlaku PLT',
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-    CONSTRAINT fk_positions_unit FOREIGN KEY (academic_unit_id) 
+    CONSTRAINT fk_positions_unit FOREIGN KEY (academic_unit_id)
         REFERENCES academic_units(id) ON DELETE CASCADE ON UPDATE CASCADE,
-    CONSTRAINT fk_positions_lecturer FOREIGN KEY (lecturer_id) 
+    CONSTRAINT fk_positions_lecturer FOREIGN KEY (lecturer_id)
         REFERENCES lecturers(id) ON DELETE SET NULL ON UPDATE CASCADE,
     INDEX idx_positions_unit (academic_unit_id),
     INDEX idx_positions_lecturer (lecturer_id),
@@ -219,13 +219,13 @@ CREATE TABLE position_history (
     notes TEXT NULL COMMENT 'Catatan alasan pergantian jabatan',
     changed_by INT NULL COMMENT 'Akun Master Admin pengubah (users.id)',
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    CONSTRAINT fk_position_history_position FOREIGN KEY (position_id) 
+    CONSTRAINT fk_position_history_position FOREIGN KEY (position_id)
         REFERENCES positions(id) ON DELETE CASCADE ON UPDATE CASCADE,
-    CONSTRAINT fk_position_history_prev_lecturer FOREIGN KEY (previous_lecturer_id) 
+    CONSTRAINT fk_position_history_prev_lecturer FOREIGN KEY (previous_lecturer_id)
         REFERENCES lecturers(id) ON DELETE SET NULL ON UPDATE CASCADE,
-    CONSTRAINT fk_position_history_new_lecturer FOREIGN KEY (new_lecturer_id) 
+    CONSTRAINT fk_position_history_new_lecturer FOREIGN KEY (new_lecturer_id)
         REFERENCES lecturers(id) ON DELETE SET NULL ON UPDATE CASCADE,
-    CONSTRAINT fk_position_history_changed_by FOREIGN KEY (changed_by) 
+    CONSTRAINT fk_position_history_changed_by FOREIGN KEY (changed_by)
         REFERENCES users(id) ON DELETE SET NULL ON UPDATE CASCADE,
     INDEX idx_position_history_position (position_id),
     INDEX idx_position_history_created (created_at)
@@ -245,7 +245,7 @@ CREATE TABLE admin_import_batches (
     notes TEXT NULL COMMENT 'Catatan hasil validasi / rincian baris ditolak',
     created_by INT NULL COMMENT 'Akun Master Admin yang mengunggah (users.id)',
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    CONSTRAINT fk_admin_import_batches_creator FOREIGN KEY (created_by) 
+    CONSTRAINT fk_admin_import_batches_creator FOREIGN KEY (created_by)
         REFERENCES users(id) ON DELETE SET NULL ON UPDATE CASCADE,
     INDEX idx_admin_import_batches_created (created_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='Jejak audit impor batch data sivitas akademika';
@@ -263,10 +263,14 @@ CREATE TABLE document_types (
     academic_unit_id INT NULL COMMENT 'NULL/Jurusan = Global Jurusan; Prodi = Lokal Prodi (Scoping)',
     requires_letter_number TINYINT(1) NOT NULL DEFAULT 0 COMMENT '1 = Wajib nomor resmi saat finalisasi',
     description TEXT NULL COMMENT 'Deskripsi/syarat pengajuan surat',
+    editable_rules TEXT NULL COMMENT 'Daftar bagian template yang boleh diubah (JSON)',
+    restricted_rules TEXT NULL COMMENT 'Daftar bagian template yang tidak boleh diubah (JSON)',
+    format_rules TEXT NULL COMMENT 'Daftar ketentuan format template (JSON)',
+    system_placeholders TEXT NULL COMMENT 'Daftar penanda sistem aktif (JSON)',
     is_active TINYINT(1) NOT NULL DEFAULT 1 COMMENT '1 = Aktif, 0 = Nonaktif',
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-    CONSTRAINT fk_document_types_unit FOREIGN KEY (academic_unit_id) 
+    CONSTRAINT fk_document_types_unit FOREIGN KEY (academic_unit_id)
         REFERENCES academic_units(id) ON DELETE SET NULL ON UPDATE CASCADE,
     INDEX idx_document_types_category (category),
     INDEX idx_document_types_review_scope (review_scope),
@@ -291,11 +295,11 @@ CREATE TABLE document_templates (
     is_active TINYINT(1) NOT NULL DEFAULT 1 COMMENT 'Status publikasi template',
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-    CONSTRAINT fk_document_templates_type FOREIGN KEY (document_type_id) 
+    CONSTRAINT fk_document_templates_type FOREIGN KEY (document_type_id)
         REFERENCES document_types(id) ON DELETE CASCADE ON UPDATE CASCADE,
-    CONSTRAINT fk_document_templates_unit FOREIGN KEY (academic_unit_id) 
+    CONSTRAINT fk_document_templates_unit FOREIGN KEY (academic_unit_id)
         REFERENCES academic_units(id) ON DELETE SET NULL ON UPDATE CASCADE,
-    CONSTRAINT fk_document_templates_uploader FOREIGN KEY (uploaded_by) 
+    CONSTRAINT fk_document_templates_uploader FOREIGN KEY (uploaded_by)
         REFERENCES users(id) ON DELETE RESTRICT ON UPDATE CASCADE,
     INDEX idx_document_templates_type (document_type_id),
     INDEX idx_document_templates_unit (academic_unit_id),
@@ -319,9 +323,9 @@ CREATE TABLE document_template_versions (
     is_active TINYINT(1) NOT NULL DEFAULT 0 COMMENT '1 jika versi ini adalah versi yang sedang aktif',
     uploaded_by INT NOT NULL COMMENT 'Akun staf yang mengunggah versi ini',
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    CONSTRAINT fk_template_versions_template FOREIGN KEY (template_id) 
+    CONSTRAINT fk_template_versions_template FOREIGN KEY (template_id)
         REFERENCES document_templates(id) ON DELETE CASCADE ON UPDATE CASCADE,
-    CONSTRAINT fk_template_versions_uploader FOREIGN KEY (uploaded_by) 
+    CONSTRAINT fk_template_versions_uploader FOREIGN KEY (uploaded_by)
         REFERENCES users(id) ON DELETE RESTRICT ON UPDATE CASCADE,
     INDEX idx_tmpl_ver_template (template_id),
     INDEX idx_tmpl_ver_active (is_active)
@@ -340,9 +344,9 @@ CREATE TABLE approval_routes (
     action_type ENUM('verify', 'sign') NOT NULL DEFAULT 'verify' COMMENT 'Aksi: ACC atau Tanda Tangan',
     assigned_user_id INT NULL COMMENT 'Akun dosen/pejabat default (users.id)',
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    CONSTRAINT fk_approval_routes_type FOREIGN KEY (document_type_id) 
+    CONSTRAINT fk_approval_routes_type FOREIGN KEY (document_type_id)
         REFERENCES document_types(id) ON DELETE CASCADE ON UPDATE CASCADE,
-    CONSTRAINT fk_approval_routes_user FOREIGN KEY (assigned_user_id) 
+    CONSTRAINT fk_approval_routes_user FOREIGN KEY (assigned_user_id)
         REFERENCES users(id) ON DELETE SET NULL ON UPDATE CASCADE,
     UNIQUE KEY uq_approval_routes_step (document_type_id, step_order),
     INDEX idx_approval_routes_user (assigned_user_id)
@@ -381,13 +385,13 @@ CREATE TABLE documents (
     notes TEXT NULL COMMENT 'Catatan pembuat dokumen untuk Staff TU',
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-    CONSTRAINT fk_documents_type FOREIGN KEY (document_type_id) 
+    CONSTRAINT fk_documents_type FOREIGN KEY (document_type_id)
         REFERENCES document_types(id) ON DELETE RESTRICT ON UPDATE CASCADE,
-    CONSTRAINT fk_documents_creator FOREIGN KEY (created_by) 
+    CONSTRAINT fk_documents_creator FOREIGN KEY (created_by)
         REFERENCES users(id) ON DELETE RESTRICT ON UPDATE CASCADE,
-    CONSTRAINT fk_documents_applicant_user FOREIGN KEY (applicant_user_id) 
+    CONSTRAINT fk_documents_applicant_user FOREIGN KEY (applicant_user_id)
         REFERENCES users(id) ON DELETE SET NULL ON UPDATE CASCADE,
-    CONSTRAINT fk_documents_applicant_unit FOREIGN KEY (applicant_academic_unit_id) 
+    CONSTRAINT fk_documents_applicant_unit FOREIGN KEY (applicant_academic_unit_id)
         REFERENCES academic_units(id) ON DELETE SET NULL ON UPDATE CASCADE,
     INDEX idx_documents_created_by (created_by),
     INDEX idx_documents_applicant (applicant_type, applicant_user_id),
@@ -412,9 +416,9 @@ CREATE TABLE document_versions (
     change_notes TEXT NULL COMMENT 'Catatan perbaikan berkas revisi',
     is_final TINYINT(1) NOT NULL DEFAULT 0 COMMENT '1 = Berkas akhir sah bertanda tangan digital resmi',
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    CONSTRAINT fk_document_versions_document FOREIGN KEY (document_id) 
+    CONSTRAINT fk_document_versions_document FOREIGN KEY (document_id)
         REFERENCES documents(id) ON DELETE CASCADE ON UPDATE CASCADE,
-    CONSTRAINT fk_document_versions_uploader FOREIGN KEY (uploaded_by) 
+    CONSTRAINT fk_document_versions_uploader FOREIGN KEY (uploaded_by)
         REFERENCES users(id) ON DELETE RESTRICT ON UPDATE CASCADE,
     UNIQUE KEY uq_document_versions_seq (document_id, version_number),
     INDEX idx_doc_ver_uploader (uploaded_by),
@@ -439,9 +443,9 @@ CREATE TABLE document_approval_steps (
     action_at TIMESTAMP NULL COMMENT 'Waktu eksekusi tindakan persetujuan/penolakan',
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-    CONSTRAINT fk_doc_steps_document FOREIGN KEY (document_id) 
+    CONSTRAINT fk_doc_steps_document FOREIGN KEY (document_id)
         REFERENCES documents(id) ON DELETE CASCADE ON UPDATE CASCADE,
-    CONSTRAINT fk_doc_steps_approver FOREIGN KEY (approver_user_id) 
+    CONSTRAINT fk_doc_steps_approver FOREIGN KEY (approver_user_id)
         REFERENCES users(id) ON DELETE SET NULL ON UPDATE CASCADE,
     UNIQUE KEY uq_doc_approval_steps_seq (document_id, step_order),
     INDEX idx_doc_steps_approver (approver_user_id),
@@ -462,11 +466,11 @@ CREATE TABLE signatures (
     signed_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP COMMENT 'Waktu resmi penandatanganan',
     ip_address VARCHAR(45) NULL COMMENT 'Alamat IP perangkat penandatangan',
     user_agent VARCHAR(255) NULL COMMENT 'Informasi peramban/klien',
-    CONSTRAINT fk_signatures_document FOREIGN KEY (document_id) 
+    CONSTRAINT fk_signatures_document FOREIGN KEY (document_id)
         REFERENCES documents(id) ON DELETE CASCADE ON UPDATE CASCADE,
-    CONSTRAINT fk_signatures_user FOREIGN KEY (user_id) 
+    CONSTRAINT fk_signatures_user FOREIGN KEY (user_id)
         REFERENCES users(id) ON DELETE RESTRICT ON UPDATE CASCADE,
-    CONSTRAINT fk_signatures_step FOREIGN KEY (document_approval_step_id) 
+    CONSTRAINT fk_signatures_step FOREIGN KEY (document_approval_step_id)
         REFERENCES document_approval_steps(id) ON DELETE SET NULL ON UPDATE CASCADE,
     INDEX idx_signatures_doc (document_id),
     INDEX idx_signatures_user (user_id),
@@ -487,11 +491,11 @@ CREATE TABLE letter_numbers (
     year INT NOT NULL COMMENT 'Tahun kalender surat',
     allocated_by INT NOT NULL COMMENT 'Akun pengguna yang mengalokasikan nomor (saat tanda tangan)',
     allocated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP COMMENT 'Waktu pencatatan nomor resmi',
-    CONSTRAINT fk_letter_numbers_document FOREIGN KEY (document_id) 
+    CONSTRAINT fk_letter_numbers_document FOREIGN KEY (document_id)
         REFERENCES documents(id) ON DELETE RESTRICT ON UPDATE CASCADE,
-    CONSTRAINT fk_letter_numbers_unit FOREIGN KEY (academic_unit_id) 
+    CONSTRAINT fk_letter_numbers_unit FOREIGN KEY (academic_unit_id)
         REFERENCES academic_units(id) ON DELETE RESTRICT ON UPDATE CASCADE,
-    CONSTRAINT fk_letter_numbers_allocated_by FOREIGN KEY (allocated_by) 
+    CONSTRAINT fk_letter_numbers_allocated_by FOREIGN KEY (allocated_by)
         REFERENCES users(id) ON DELETE RESTRICT ON UPDATE CASCADE,
     UNIQUE KEY uq_letter_numbers_seq (academic_unit_id, sequence_number, year),
     INDEX idx_letter_numbers_unit_year (academic_unit_id, year),
@@ -528,13 +532,13 @@ CREATE TABLE permintaan_dosen (
     cancel_reason TEXT NULL COMMENT 'Alasan pembatalan/pengalihan jika dosen membatalkan tiket',
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-    CONSTRAINT fk_permintaan_dosen_type FOREIGN KEY (document_type_id) 
+    CONSTRAINT fk_permintaan_dosen_type FOREIGN KEY (document_type_id)
         REFERENCES document_types(id) ON DELETE RESTRICT ON UPDATE CASCADE,
-    CONSTRAINT fk_permintaan_dosen_requester FOREIGN KEY (requester_id) 
+    CONSTRAINT fk_permintaan_dosen_requester FOREIGN KEY (requester_id)
         REFERENCES users(id) ON DELETE RESTRICT ON UPDATE CASCADE,
-    CONSTRAINT fk_permintaan_dosen_staff FOREIGN KEY (assigned_staff_id) 
+    CONSTRAINT fk_permintaan_dosen_staff FOREIGN KEY (assigned_staff_id)
         REFERENCES users(id) ON DELETE SET NULL ON UPDATE CASCADE,
-    CONSTRAINT fk_permintaan_dosen_related_doc FOREIGN KEY (related_document_id) 
+    CONSTRAINT fk_permintaan_dosen_related_doc FOREIGN KEY (related_document_id)
         REFERENCES documents(id) ON DELETE SET NULL ON UPDATE CASCADE,
     INDEX idx_permintaan_dosen_req (requester_id),
     INDEX idx_permintaan_dosen_staff (assigned_staff_id),
@@ -554,7 +558,7 @@ CREATE TABLE lampiran_permintaan_dosen (
     file_size INT NOT NULL COMMENT 'Ukuran berkas dalam Bytes',
     file_type VARCHAR(50) NULL COMMENT 'Tipe ekstensi berkas (pdf, xlsx, docx, png)',
     uploaded_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    CONSTRAINT fk_lampiran_request FOREIGN KEY (request_id) 
+    CONSTRAINT fk_lampiran_request FOREIGN KEY (request_id)
         REFERENCES permintaan_dosen(id) ON DELETE CASCADE ON UPDATE CASCADE,
     INDEX idx_lampiran_request (request_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='Berkas lampiran pendukung permintaan surat dosen';
@@ -571,9 +575,9 @@ CREATE TABLE notifications (
     message TEXT NOT NULL COMMENT 'Pesan isi notifikasi',
     is_read TINYINT(1) NOT NULL DEFAULT 0 COMMENT '0 = Belum dibaca, 1 = Terbaca',
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    CONSTRAINT fk_notifications_user FOREIGN KEY (user_id) 
+    CONSTRAINT fk_notifications_user FOREIGN KEY (user_id)
         REFERENCES users(id) ON DELETE CASCADE ON UPDATE CASCADE,
-    CONSTRAINT fk_notifications_document FOREIGN KEY (document_id) 
+    CONSTRAINT fk_notifications_document FOREIGN KEY (document_id)
         REFERENCES documents(id) ON DELETE SET NULL ON UPDATE CASCADE,
     INDEX idx_notifications_user_read (user_id, is_read),
     INDEX idx_notifications_document (document_id),
@@ -596,11 +600,11 @@ CREATE TABLE audit_logs (
     object_label VARCHAR(255) NULL COMMENT 'Label objek yang dimanipulasi',
     changes_json TEXT NULL COMMENT 'JSON perubahan data (before/after)',
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP COMMENT 'Waktu pencatatan log (append-only)',
-    CONSTRAINT fk_audit_logs_user FOREIGN KEY (user_id) 
+    CONSTRAINT fk_audit_logs_user FOREIGN KEY (user_id)
         REFERENCES users(id) ON DELETE SET NULL ON UPDATE CASCADE,
-    CONSTRAINT fk_audit_logs_document FOREIGN KEY (document_id) 
+    CONSTRAINT fk_audit_logs_document FOREIGN KEY (document_id)
         REFERENCES documents(id) ON DELETE SET NULL ON UPDATE CASCADE,
-    CONSTRAINT fk_audit_logs_unit FOREIGN KEY (academic_unit_id) 
+    CONSTRAINT fk_audit_logs_unit FOREIGN KEY (academic_unit_id)
         REFERENCES academic_units(id) ON DELETE SET NULL ON UPDATE CASCADE,
     INDEX idx_audit_logs_user (user_id),
     INDEX idx_audit_logs_document (document_id),
@@ -613,7 +617,7 @@ CREATE TABLE audit_logs (
 -- 25. Proyeksi Kueri Transaksional: View Buku Besar Arsip (ADR 0008)
 -- ----------------------------------------------------------------------------
 CREATE OR REPLACE VIEW v_buku_besar_arsip AS
-SELECT 
+SELECT
     d.id AS document_id,
     d.submission_code,
     COALESCE(ln.letter_number, d.letter_number, '-') AS letter_number,
@@ -627,13 +631,13 @@ SELECT
     d.applicant_user_id,
     stu.class_name,
     stu.semester,
-    CASE 
+    CASE
         WHEN d.applicant_type = 'mahasiswa' THEN stu.name
         WHEN d.applicant_type = 'dosen' THEN lect.name
         WHEN d.applicant_type = 'unit_internal' THEN au_doc.name
         ELSE COALESCE(stu.name, lect.name, creator.email)
     END AS applicant_name,
-    CASE 
+    CASE
         WHEN d.applicant_type = 'mahasiswa' THEN stu.nim
         WHEN d.applicant_type = 'dosen' THEN lect.nip
         ELSE '-'
@@ -699,8 +703,8 @@ LEFT JOIN (
     FROM signatures s1
     JOIN lecturers l ON s1.user_id = l.user_id
     WHERE s1.id = (
-        SELECT MAX(s2.id) 
-        FROM signatures s2 
+        SELECT MAX(s2.id)
+        FROM signatures s2
         WHERE s2.document_id = s1.document_id
     )
 ) signer_u ON signer_u.document_id = d.id
