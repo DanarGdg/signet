@@ -10,9 +10,15 @@ Panduan instalasi, konfigurasi basis data `signet_v2`, kredensial seeder uji, da
 Sebelum memulai, pastikan komputer Anda telah terinstal:
 - **PHP** versi 8.2 atau lebih baru (disarankan PHP 8.2 / 8.3 / 8.4)
   - Ekstensi PHP yang aktif: `pdo_mysql`, `mbstring`, `fileinfo`, `gd`, `openssl`, `curl`
+- **Node.js** versi **22.23.2** atau lebih baru (dibutuhkan untuk memindai penanda `{{ttd_saya}}` / `{{qr_verifikasi}}` dan menempelkan tanda tangan ke PDF)
 - **MySQL** versi 8.0+ atau **MariaDB** versi 10.5+ (melalui Laragon, XAMPP, atau MySQL Server standalone)
 - **Git**
 - Web Browser modern (Chrome, Edge, Firefox)
+
+> [!IMPORTANT]
+> Fitur **Tanda Tangan Sendiri** (Mahasiswa & Dosen) memakai `pdf2json` di sisi Node.js.
+> Tanpa Node.js dan dependensi npm, dokumen akan gagal dipindai dan penanda tidak akan terdeteksi.
+
 
 ---
 
@@ -27,7 +33,18 @@ cd signet
 
 ---
 
-### Langkah 2: Konfigurasi Koneksi Database
+### Langkah 2: Instal Dependensi Node.js
+Fitur pemindaian penanda dan penempelan tanda tangan pada PDF dijalankan oleh Node.js, sehingga dependensi npm wajib dipasang:
+```bash
+npm ci
+```
+> [!IMPORTANT]
+> Gunakan `npm ci` (bukan `npm install`) agar versi paket sama persis dengan `package-lock.json`.
+> `pdf2json` versi 4.x membutuhkan **Node.js 22.23.2+**; pada Node yang lebih lama proses pemindaian akan gagal.
+
+---
+
+### Langkah 3: Konfigurasi Koneksi Database
 Buka file konfigurasi database di **`config/database.php`**:
 ```php
 return [
@@ -47,7 +64,7 @@ return [
 
 ---
 
-### Langkah 3: Membuat & Mengimpor Database `signet_v2`
+### Langkah 4: Membuat & Mengimpor Database `signet_v2`
 
 Sumber kebenaran tunggal (*single source of truth*) skema basis data institusi terpusat pada **`database/schema_v2.sql`** dan data awal pengujian pada **`database/seeds_v2.sql`**.
 
@@ -74,7 +91,7 @@ Sumber kebenaran tunggal (*single source of truth*) skema basis data institusi t
 
 ---
 
-### Langkah 4: Menjalankan Server Lokal
+### Langkah 5: Menjalankan Server Lokal
 
 Aplikasi SIGNET dijalankan secara eksklusif menggunakan **PHP Built-in Server** dengan menunjuk direktori `public` sebagai document root.
 

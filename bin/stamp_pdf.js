@@ -1,7 +1,31 @@
+'use strict';
+
+/**
+ * stamp_pdf.js — Menempelkan tanda tangan & QR code ke PDF.
+ *
+ * Jika data penanda tersedia (hasil bin/scan_markers.js), gambar ditempatkan
+ * tepat pada frame penanda: titik awal baseline, arah baca (rotasi), panjang,
+ * dan ukuran font. Kotak putih penutup memakai kotak per-segmen sehingga teks
+ * {{ttd_saya}} / {{qr_verifikasi}} benar-benar hilang tanpa menutupi teks lain.
+ *
+ * Tanpa penanda, dipakai mode lama: blok tanda tangan di sudut halaman.
+ */
+
 const fs = require('fs');
-const { PDFDocument, rgb, StandardFonts } = require('pdf-lib');
+const { PDFDocument, rgb, StandardFonts, degrees } = require('pdf-lib');
 const QRCode = require('qrcode');
 const { PNG } = require('pngjs');
+
+const DEFAULT_MARKER_WIDTH = { ttd_saya: 52.05, qr_verifikasi: 68.9 };
+const SIGNATURE_MIN_W = 60;
+const SIGNATURE_MAX_W = 140;
+const SIGNATURE_MAX_H = 80;
+const QR_MIN = 46;
+const QR_MAX = 72;
+
+// ---------------------------------------------------------------------------
+// Utilitas gambar
+// ---------------------------------------------------------------------------
 
 function trimPng(pngBuffer) {
     try {
@@ -36,6 +60,279 @@ function trimPng(pngBuffer) {
         return pngBuffer;
     }
 }
+
+// ---------------------------------------------------------------------------
+// Geometri penanda
+// ---------------------------------------------------------------------------
+
+function normalizeRotationDeg(value) {
+    if (!Number.isFinite(value)) return 0;
+    const deg = ((value % 360) + 360) % 360;
+    const snapped = (Math.round(deg / 90) * 90) % 360;
+    const diff = Math.min(Math.abs(deg - snapped), 360 - Math.abs(deg - snapped));
+    return diff <= 2 ? snapped : 0;
+}
+
+function unionOf(boxes) {
+    const valid = boxes.filter((b) => b && Number.isFinite(b.x) && Number.isFinite(b.y) && b.w > 0 && b.h > 0);
+    if (!valid.length) return null;
+
+    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+    for (const b of valid) {
+        minX = Math.min(minX, b.x);
+        minY = Math.min(minY, b.y);
+        maxX = Math.max(maxX, b.x + b.w);
+        maxY = Math.max(maxY, b.y + b.h);
+    }
+    return { x: minX, y: minY, w: maxX - minX, h: maxY - minY };
+}
+
+/** sin/cos eksak untuk kelipatan 90° (menghindari noise floating point). */
+function trig(rotation) {
+    const deg = ((rotation % 360) + 360) % 360;
+    if (deg === 90) return { cos: 0, sin: 1 };
+    if (deg === 180) return { cos: -1, sin: 0 };
+    if (deg === 270) return { cos: 0, sin: -1 };
+    return { cos: 1, sin: 0 };
+}
+
+/** Titik pada frame lokal penanda -> koordinat halaman. */
+function localToPage(frame, u, v) {
+    const { cos, sin } = trig(frame.rotation);
+    return {
+        x: frame.x + u * cos - v * sin,
+        y: frame.y + u * sin + v * cos,
+    };
+}
+
+function drawnBounds(opts) {
+    const angle = opts.rotate && typeof opts.rotate.angle === 'number' ? opts.rotate.angle : 0;
+    const { cos, sin } = trig(angle);
+    const w = opts.width || 0;
+    const h = opts.height || 0;
+    const pts = [[0, 0], [w, 0], [w, h], [0, h]].map(([u, v]) => ({
+        x: opts.x + u * cos - v * sin,
+        y: opts.y + u * sin + v * cos,
+    }));
+    return {
+        minX: Math.min(...pts.map((p) => p.x)),
+        maxX: Math.max(...pts.map((p) => p.x)),
+        minY: Math.min(...pts.map((p) => p.y)),
+        maxY: Math.max(...pts.map((p) => p.y)),
+    };
+}
+
+/** Geser gambar/teks agar seluruh badannya berada di dalam halaman. */
+function clampDraw(page, opts) {
+    const { width: pageW, height: pageH } = page.getSize();
+    const b = drawnBounds(opts);
+    let dx = 0;
+    let dy = 0;
+    if (b.minX < 0) dx = -b.minX;
+    else if (b.maxX > pageW) dx = pageW - b.maxX;
+    if (b.minY < 0) dy = -b.minY;
+    else if (b.maxY > pageH) dy = pageH - b.maxY;
+    return { ...opts, x: opts.x + dx, y: opts.y + dy };
+}
+
+/**
+ * Normalisasi data penanda dari sesi. Draft lama (coord_version < 2) memakai
+ * skema koordinat yang meleset 4pt di x dan 12pt di y.
+ */
+function normalizeMarker(raw, key, pageCount) {
+    if (!raw || typeof raw !== 'object') return null;
+    if (!Number.isFinite(raw.x) || !Number.isFinite(raw.y)) return null;
+
+    let pageIndex = Number.isFinite(raw.pageIndex)
+        ? raw.pageIndex
+        : (Number.isFinite(raw.page) ? raw.page - 1 : 0);
+    pageIndex = Math.max(0, Math.min(Math.max(0, pageCount - 1), pageIndex));
+
+    const version = Number.isFinite(raw.coord_version) ? raw.coord_version : 1;
+    const fallbackSize = Number.isFinite(raw.font_size)
+        ? raw.font_size
+        : (Number.isFinite(raw.height) ? raw.height : 11);
+    const fontSize = Math.max(4, Math.min(72, fallbackSize));
+    const rotation = normalizeRotationDeg(raw.rotation);
+    const defaultWidth = DEFAULT_MARKER_WIDTH[key] || 60;
+
+    if (version < 2) {
+        // Skema lama: x kurang 4pt dan y berada 12pt di atas baseline asli.
+        const baseline = raw.y - 12;
+        const x = raw.x + 4;
+        const width = Number.isFinite(raw.width) && raw.width > 0 && raw.width < 100
+            ? raw.width
+            : defaultWidth * (fontSize / 11);
+        const box = {
+            x: x - 1.5,
+            y: baseline - 0.22 * fontSize - 1.5,
+            w: width + 3,
+            h: fontSize + 3,
+        };
+        const frame = { x, y: baseline, rotation: 0, length: width, font_size: fontSize };
+        return {
+            key,
+            pageIndex,
+            frame,
+            cover: box,
+            segments: [{ ...frame, box }],
+            legacy: true,
+        };
+    }
+
+    const width = Number.isFinite(raw.width) && raw.width > 0 ? raw.width : defaultWidth;
+    const rawFrame = raw.frame && Number.isFinite(raw.frame.x) && Number.isFinite(raw.frame.y)
+        ? raw.frame
+        : {};
+
+    const frame = {
+        x: rawFrame.x !== undefined ? rawFrame.x : raw.x,
+        y: rawFrame.y !== undefined ? rawFrame.y : raw.y,
+        rotation: normalizeRotationDeg(rawFrame.rotation !== undefined ? rawFrame.rotation : rotation),
+        length: Number.isFinite(rawFrame.length) && rawFrame.length > 0 ? rawFrame.length : width,
+        font_size: Number.isFinite(rawFrame.font_size) ? rawFrame.font_size : fontSize,
+    };
+
+    const segments = Array.isArray(raw.segments)
+        ? raw.segments
+            .filter((s) => s && s.box && Number.isFinite(s.box.x) && Number.isFinite(s.box.y) && s.box.w > 0 && s.box.h > 0)
+            .map((s) => ({
+                x: Number.isFinite(s.x) ? s.x : frame.x,
+                y: Number.isFinite(s.y) ? s.y : frame.y,
+                rotation: normalizeRotationDeg(s.rotation),
+                length: Number.isFinite(s.length) ? s.length : frame.length,
+                font_size: Number.isFinite(s.font_size) ? s.font_size : frame.font_size,
+                box: { x: s.box.x, y: s.box.y, w: s.box.w, h: s.box.h },
+            }))
+        : [];
+
+    let cover = null;
+    if (Number.isFinite(raw.cover_x) && Number.isFinite(raw.cover_y) && raw.cover_w > 0 && raw.cover_h > 0) {
+        cover = { x: raw.cover_x, y: raw.cover_y, w: raw.cover_w, h: raw.cover_h };
+    }
+    if (!cover) {
+        cover = unionOf(segments.map((s) => s.box)) || {
+            x: frame.x,
+            y: frame.y - frame.font_size,
+            w: frame.length,
+            h: frame.font_size * 1.2,
+        };
+    }
+    if (!segments.length) {
+        segments.push({ ...frame, box: cover });
+    }
+
+    return { key, pageIndex, frame, cover, segments, legacy: false };
+}
+
+// ---------------------------------------------------------------------------
+// Penggambaran
+// ---------------------------------------------------------------------------
+
+function drawCover(page, marker) {
+    const { width: pageW, height: pageH } = page.getSize();
+    const boxes = marker.segments.length ? marker.segments.map((s) => s.box) : [marker.cover];
+
+    for (const box of boxes) {
+        const x = Math.max(0, box.x);
+        const y = Math.max(0, box.y);
+        const w = Math.min(box.x + box.w, pageW) - x;
+        const h = Math.min(box.y + box.h, pageH) - y;
+        if (!(w > 0) || !(h > 0)) continue;
+        page.drawRectangle({ x, y, width: w, height: h, color: rgb(1, 1, 1) });
+    }
+}
+
+function drawSignature(page, marker, sigImage, signerName, boldFont) {
+    const frame = marker.frame;
+    const fontSize = frame.font_size || 11;
+
+    if (sigImage) {
+        const aspect = sigImage.height / sigImage.width;
+        let sigW = Math.max(SIGNATURE_MIN_W, Math.min(SIGNATURE_MAX_W, frame.length * 1.45));
+        let sigH = sigW * aspect;
+        if (sigH > SIGNATURE_MAX_H) {
+            sigH = SIGNATURE_MAX_H;
+            sigW = sigH / aspect;
+        }
+
+        const u = (frame.length - sigW) / 2;
+        const v = -0.02 * fontSize;
+        const p = localToPage(frame, u, v);
+
+        page.drawImage(sigImage, clampDraw(page, {
+            x: p.x,
+            y: p.y,
+            width: sigW,
+            height: sigH,
+            rotate: degrees(frame.rotation),
+        }));
+        return;
+    }
+
+    const size = Math.max(8, Math.min(12, fontSize));
+    const textWidth = boldFont.widthOfTextAtSize(signerName, size);
+    const u = Math.max(0, (frame.length - textWidth) / 2);
+    const p = localToPage(frame, u, -size * 0.15);
+
+    page.drawText(signerName, clampDraw(page, {
+        x: p.x,
+        y: p.y,
+        width: textWidth,
+        height: size,
+        rotate: degrees(frame.rotation),
+        size,
+        font: boldFont,
+        color: rgb(0.05, 0.49, 0.62),
+    }));
+}
+
+function drawQr(page, marker, qrImage, trackingCode, fonts) {
+    if (!qrImage) return;
+
+    const frame = marker.frame;
+    const fontSize = frame.font_size || 11;
+    const size = Math.max(QR_MIN, Math.min(QR_MAX, Math.max(frame.length, QR_MIN)));
+
+    const u = (frame.length - size) / 2;
+    const v = -0.22 * fontSize;
+    const p = localToPage(frame, u, v);
+
+    page.drawImage(qrImage, clampDraw(page, {
+        x: p.x,
+        y: p.y,
+        width: size,
+        height: size,
+        rotate: degrees(frame.rotation),
+    }));
+
+    const title = 'Validasi PNJ TTE';
+    const titleSize = 7;
+    const titleWidth = fonts.bold.widthOfTextAtSize(title, titleSize);
+    const titlePoint = localToPage(frame, u + (size - titleWidth) / 2, v - 9);
+    page.drawText(title, {
+        x: titlePoint.x,
+        y: titlePoint.y,
+        size: titleSize,
+        font: fonts.bold,
+        color: rgb(0.05, 0.49, 0.62),
+        rotate: degrees(frame.rotation),
+    });
+
+    const codeSize = 6.5;
+    const codeWidth = fonts.regular.widthOfTextAtSize(trackingCode, codeSize);
+    const codePoint = localToPage(frame, u + (size - codeWidth) / 2, v - 17);
+    page.drawText(trackingCode, {
+        x: codePoint.x,
+        y: codePoint.y,
+        size: codeSize,
+        font: fonts.regular,
+        color: rgb(0.39, 0.45, 0.55),
+        rotate: degrees(frame.rotation),
+    });
+}
+
+// ---------------------------------------------------------------------------
 
 async function stampPdf() {
     const args = process.argv.slice(2);
@@ -111,116 +408,30 @@ async function stampPdf() {
             }
         }
 
-        const hasMarkerTtd = markers && markers.ttd_saya && typeof markers.ttd_saya.x === 'number';
-        const hasMarkerQr = markers && markers.qr_verifikasi && typeof markers.qr_verifikasi.x === 'number';
+        const ttdMarker = normalizeMarker(markers && markers.ttd_saya, 'ttd_saya', pageCount);
+        const qrMarker = normalizeMarker(markers && markers.qr_verifikasi, 'qr_verifikasi', pageCount);
 
-        if (hasMarkerTtd || hasMarkerQr) {
+        if (ttdMarker || qrMarker) {
             // ==========================================
-            // MODE A: PENEMPATAN BERDASARKAN PENANDA (MARKER)
+            // MODE A: PENEMPATAN BERDASARKAN PENANDA
             // ==========================================
 
-            // TAHAP 1: GAMBAR SEMUA KOTAK PENUTUP PUTIH TERLEBIH DAHULU
-            // Agar kotak putih TIDAK AKAN PERNAH menimpa gambar stempel / QR
-            let ttdPageObj = null;
-            let qrPageObj = null;
+            // TAHAP 1: tutup teks penanda lebih dulu agar tidak menimpa gambar.
+            for (const marker of [ttdMarker, qrMarker]) {
+                if (marker) drawCover(pages[marker.pageIndex], marker);
+            }
 
-            if (hasMarkerTtd) {
-                const m = markers.ttd_saya;
-                const pIdx = Math.max(0, Math.min(pageCount - 1, (m.pageIndex ?? (m.page - 1)) || 0));
-                ttdPageObj = pages[pIdx];
+            // TAHAP 2: tanda tangan pada frame {{ttd_saya}}
+            if (ttdMarker) {
+                drawSignature(pages[ttdMarker.pageIndex], ttdMarker, sigImage, signerName, helveticaBold);
+            }
 
-                // Tutupi teks {{ttd_saya}} secara presisi (lebar maks 85pt agar tidak berlebih)
-                const coverX = Math.max(0, m.x - 14);
-                const coverY = m.y - 15;
-                const coverW = 85;
-                const coverH = 20;
-
-                ttdPageObj.drawRectangle({
-                    x: coverX,
-                    y: coverY,
-                    width: coverW,
-                    height: coverH,
-                    color: rgb(1, 1, 1),
+            // TAHAP 3: QR & teks verifikasi pada frame {{qr_verifikasi}}
+            if (qrMarker) {
+                drawQr(pages[qrMarker.pageIndex], qrMarker, qrImage, trackingCode, {
+                    regular: helvetica,
+                    bold: helveticaBold,
                 });
-            }
-
-            if (hasMarkerQr) {
-                const q = markers.qr_verifikasi;
-                const pIdx = Math.max(0, Math.min(pageCount - 1, (q.pageIndex ?? (q.page - 1)) || 0));
-                qrPageObj = pages[pIdx];
-
-                // Tutupi teks [{{qr_verifikasi}}] secara presisi (lebar maks 88pt, tidak melewati batas kolom)
-                const coverX = Math.max(0, q.x - 4);
-                const coverY = q.y - 15;
-                const coverW = 88;
-                const coverH = 20;
-
-                qrPageObj.drawRectangle({
-                    x: coverX,
-                    y: coverY,
-                    width: coverW,
-                    height: coverH,
-                    color: rgb(1, 1, 1),
-                });
-            }
-
-            // TAHAP 2: GAMBAR TANDA TANGAN (DI ATAS AREA PUTIH)
-            if (hasMarkerTtd && ttdPageObj) {
-                const m = markers.ttd_saya;
-                if (sigImage) {
-                    const sigW = 95;
-                    const sigH = sigW * (sigImage.height / sigImage.width);
-                    ttdPageObj.drawImage(sigImage, {
-                        x: m.x - 12,
-                        y: 262, // Tepat di atas baris teks nama penandatangan
-                        width: sigW,
-                        height: sigH,
-                    });
-                } else {
-                    ttdPageObj.drawText(signerName, {
-                        x: m.x,
-                        y: m.y - 8,
-                        size: 10,
-                        font: helveticaBold,
-                        color: rgb(0.05, 0.49, 0.62),
-                    });
-                }
-            }
-
-            // TAHAP 3: GAMBAR QR CODE & TEKS VERIFIKASI (DI ATAS AREA PUTIH)
-            if (hasMarkerQr && qrPageObj) {
-                const q = markers.qr_verifikasi;
-                const qrSize = 52;
-                const qrX = q.x + 18;
-                const qrY = q.y - 32;
-
-                if (qrImage) {
-                    qrPageObj.drawImage(qrImage, {
-                        x: qrX,
-                        y: qrY,
-                        width: qrSize,
-                        height: qrSize,
-                    });
-
-                    const titleText = 'Validasi PNJ TTE';
-                    const titleW = helveticaBold.widthOfTextAtSize(titleText, 7);
-                    qrPageObj.drawText(titleText, {
-                        x: qrX + (qrSize - titleW) / 2,
-                        y: qrY - 9,
-                        size: 7,
-                        font: helveticaBold,
-                        color: rgb(0.05, 0.49, 0.62),
-                    });
-
-                    const codeW = helvetica.widthOfTextAtSize(trackingCode, 6.5);
-                    qrPageObj.drawText(trackingCode, {
-                        x: qrX + (qrSize - codeW) / 2,
-                        y: qrY - 17,
-                        size: 6.5,
-                        font: helvetica,
-                        color: rgb(0.39, 0.45, 0.55),
-                    });
-                }
             }
         } else {
             // ==========================================

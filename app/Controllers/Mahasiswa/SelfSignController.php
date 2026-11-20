@@ -287,6 +287,7 @@ class SelfSignController extends Controller {
         $signedRelativeUrl = '/storage/uploads/documents/' . $signedFileName;
 
         $signedReady = false;
+        $stampError = null;
         if ($hasBothMarkers) {
             $signedReady = \App\Helpers\PdfSigner::stamp(
                 $destPath,
@@ -297,7 +298,8 @@ class SelfSignController extends Controller {
                 $trackingCode,
                 'bottom_left',
                 1,
-                $scanResult['markers'] ?? []
+                $scanResult['markers'] ?? [],
+                $stampError
             );
         }
 
@@ -330,12 +332,23 @@ class SelfSignController extends Controller {
 
         if (!$hasBothMarkers) {
             $missingText = !empty($missing) ? implode(' dan ', $missing) : '{{ttd_saya}} atau {{qr_verifikasi}}';
-            $errMsg = "Dokumen tidak valid. Penanda {$missingText} tidak ditemukan.";
+            $scanError = (($scanResult['status'] ?? '') === 'error')
+                ? trim((string)($scanResult['message'] ?? ''))
+                : '';
+
+            if ($scanError !== '') {
+                // Kegagalan teknis (dependensi Node.js hilang, PDF rusak, dll.)
+                // jangan disamarkan sebagai "penanda tidak ditemukan".
+                $errMsg = 'Dokumen gagal dipindai. ' . $scanError;
+            } else {
+                $errMsg = "Dokumen tidak valid. Penanda {$missingText} tidak ditemukan.";
+            }
 
             if ($isAjax) {
                 $this->json([
                     'status'  => 'error',
                     'valid'   => false,
+                    'code'    => $scanResult['code'] ?? 'markers_missing',
                     'message' => $errMsg,
                     'missing' => $missing,
                     'scan'    => $scanResult,
@@ -357,6 +370,7 @@ class SelfSignController extends Controller {
                 'scan'           => $scanResult,
                 'signed_pdf_url' => $finalFullUrl,
                 'tracking_code'  => $trackingCode,
+                'warning'        => $signedReady ? null : $stampError,
             ]);
             return;
         }
@@ -476,6 +490,7 @@ class SelfSignController extends Controller {
         $tempTrackingCode = 'MND-' . date('Y') . '-' . str_pad((string)random_int(1000, 9999), 4, '0', STR_PAD_LEFT);
 
         $stamped = false;
+        $stampError = null;
         if (file_exists($sourceFile)) {
             $stamped = \App\Helpers\PdfSigner::stamp(
                 $sourceFile,
@@ -486,8 +501,20 @@ class SelfSignController extends Controller {
                 $tempTrackingCode,
                 $position,
                 $page,
-                $markers
+                $markers,
+                $stampError
             );
+
+            // Jangan pernah menandai dokumen sebagai "sudah ditandatangani"
+            // jika penempelan tanda tangan gagal.
+            if (!$stamped) {
+                $this->json([
+                    'status'  => 'error',
+                    'code'    => 'stamp_failed',
+                    'message' => 'Dokumen gagal ditandatangani. ' . ($stampError ?: 'Proses penempelan tanda tangan gagal.'),
+                ], 500);
+                return;
+            }
         }
 
         if (!$stamped || !file_exists($outputFile)) {
