@@ -141,6 +141,8 @@ class StaffSidebarAndTopbarTest {
             'role' => 'staff_tu',
             'email' => 'aulia.staff@politeknik.ac.id',
             'academic_unit_type' => 'prodi',
+            'academic_unit_name' => 'Sistem Informasi',
+            'service_category' => 'Admin Prodi',
             'nim_nip' => '198501012010122001',
         ];
 
@@ -156,6 +158,10 @@ class StaffSidebarAndTopbarTest {
 
         if (!str_contains($html, 'Aulia Rahma, S.Kom')) {
             throw new RuntimeException("Nama user tidak tertera pada topbar!");
+        }
+
+        if (!str_contains($html, 'Admin Prodi Sistem Informasi') || str_contains($html, 'Admin Prodi TI')) {
+            throw new RuntimeException("Label unit pada topbar tidak memakai nama unit staff yang sebenarnya.");
         }
 
         if (!str_contains($html, 'action="' . base_url('/logout') . '"') && !str_contains($html, '/logout')) {

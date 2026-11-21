@@ -125,7 +125,9 @@ class StaffSubmission extends Model {
         $rows  = $this->rows(
             "SELECT id, name, code, category
                FROM document_types
-              WHERE is_active = 1 AND (academic_unit_id IS NULL OR academic_unit_id IN (" . self::marks($units) . "))
+              WHERE is_active = 1
+                AND code <> 'SYS-LAINNYA-DOSEN'
+                AND (academic_unit_id IS NULL OR academic_unit_id IN (" . self::marks($units) . "))
               ORDER BY name ASC",
             $units
         );
@@ -167,11 +169,11 @@ class StaffSubmission extends Model {
     public function positionsFor(array $unitIds): array {
         $units = $unitIds ?: [0];
         $rows  = $this->rows(
-            "SELECT l.id, l.user_id, l.name, l.position, au.name AS unit_name, u.role
+            "SELECT l.id, l.user_id, l.name, l.position, l.academic_unit_id, au.name AS unit_name, u.role
                FROM lecturers l
                JOIN users u ON u.id = l.user_id
                JOIN academic_units au ON au.id = l.academic_unit_id
-              WHERE u.is_active = 1
+              WHERE u.is_active = 1 AND u.role = 'dosen'
                 AND l.academic_unit_id IN (" . self::marks($units) . ")
               ORDER BY au.type DESC, l.name ASC",
             $units
@@ -192,6 +194,7 @@ class StaffSubmission extends Model {
                 'unit_name'      => (string) $r['unit_name'],
                 'holder_name'    => (string) $r['name'],
                 'holder_user_id' => (int) $r['user_id'],
+                'academic_unit_id' => (int) $r['academic_unit_id'],
                 'action_hint'    => $isSigner ? 'sign' : 'verify',
                 'marker'         => 'ttd_' . preg_replace('/[^a-z0-9]+/', '_', strtolower($position)),
             ];
@@ -200,9 +203,15 @@ class StaffSubmission extends Model {
 
     /**
      * Alur default dari approval_routes untuk jenis dokumen tertentu v2.
-     * Langkah staff_tu dilewati; verifier_id diambil dari lecturers.id.
+     * Langkah staff_tu dilewati. Pejabat yang tidak ditetapkan pada rute hanya
+     * dicari di unit yang diizinkan; tidak ada fallback ke unit lain.
      */
-    public function defaultStepsFor(int $documentTypeId): array {
+    public function defaultStepsFor(
+        int $documentTypeId,
+        array $unitIds = [],
+        ?int $primaryUnitId = null,
+        ?int $jurusanId = null
+    ): array {
         if ($documentTypeId <= 0) {
             return [];
         }
@@ -211,62 +220,104 @@ class StaffSubmission extends Model {
             "SELECT ar.step_order, ar.role_type, ar.role_label, ar.action_type,
                     ar.assigned_user_id,
                     l.id AS lecturer_id, l.name AS lecturer_name, l.position AS lecturer_position,
-                    au.name AS lecturer_unit
+                    l.academic_unit_id AS lecturer_unit_id, au.name AS lecturer_unit,
+                    u.is_active AS lecturer_active
                FROM approval_routes ar
                LEFT JOIN lecturers l ON l.user_id = ar.assigned_user_id
+               LEFT JOIN users u ON u.id = l.user_id AND u.role = 'dosen'
                LEFT JOIN academic_units au ON au.id = l.academic_unit_id
               WHERE ar.document_type_id = ? AND ar.role_type <> 'staff_tu'
               ORDER BY ar.step_order ASC",
             [$documentTypeId]
         );
 
+        $positions = $this->positionsFor($unitIds);
         $steps = [];
         foreach ($rows as $r) {
-            $assignedUserId = $r['assigned_user_id'] !== null ? (int) $r['assigned_user_id'] : 0;
-            $lecturerId     = $r['lecturer_id'] !== null ? (int) $r['lecturer_id'] : 0;
-
-            if ($lecturerId <= 0) {
-                $posSearch = $r['role_type'] === 'penandatangan' ? '%Kajur%' : '%Kaprodi%';
-                $fallback = $this->one(
-                    "SELECT l.id, l.user_id, l.name, l.position, au.name AS unit_name
-                       FROM lecturers l
-                       JOIN users u ON u.id = l.user_id
-                       LEFT JOIN academic_units au ON au.id = l.academic_unit_id
-                      WHERE u.is_active = 1 AND l.position LIKE ?
-                      ORDER BY l.id ASC LIMIT 1",
-                    [$posSearch]
-                );
-                if ($fallback === null) {
-                    continue;
-                }
-                $lecturerId             = (int) $fallback['id'];
-                $assignedUserId         = (int) $fallback['user_id'];
-                $r['lecturer_name']     = $fallback['name'];
-                $r['lecturer_position'] = $fallback['position'];
-                $r['lecturer_unit']     = $fallback['unit_name'];
-            }
-
             $label = trim((string) ($r['role_label'] ?? ''));
             if ($label === '') {
                 $label = trim((string) ($r['lecturer_position'] ?? '')) ?: 'Verifikator';
             }
 
+            $position = null;
+            $assignedUserId = (int) ($r['assigned_user_id'] ?? 0);
+            if (
+                $assignedUserId > 0
+                && !empty($r['lecturer_active'])
+                && in_array((int) ($r['lecturer_unit_id'] ?? 0), $unitIds, true)
+            ) {
+                foreach ($positions as $candidate) {
+                    if ((int) $candidate['holder_user_id'] === $assignedUserId) {
+                        $position = $candidate;
+                        break;
+                    }
+                }
+            }
+
+            if ($position === null) {
+                $matchingPositions = array_values(array_filter(
+                    $positions,
+                    fn(array $candidate): bool => $this->positionMatchesRole($label, (string) $candidate['short_role'])
+                ));
+
+                $normalizedRole = strtolower($label);
+                $preferredUnitId = null;
+                if (str_contains($normalizedRole, 'kaprodi') || str_contains($normalizedRole, 'ketua prodi')) {
+                    $preferredUnitId = $primaryUnitId;
+                } elseif (str_contains($normalizedRole, 'kajur') || str_contains($normalizedRole, 'ketua jurusan')) {
+                    $preferredUnitId = $jurusanId;
+                }
+
+                if ($preferredUnitId !== null) {
+                    $matchingPositions = array_values(array_filter(
+                        $matchingPositions,
+                        static fn(array $candidate): bool => (int) $candidate['academic_unit_id'] === $preferredUnitId
+                    ));
+                }
+
+                if (count($matchingPositions) === 1) {
+                    $position = $matchingPositions[0];
+                }
+            }
+
+            $actionType = (string) ($r['action_type'] ?? 'verify');
             $steps[] = [
-                'position_id'    => $lecturerId,
-                'verifier_id'    => $lecturerId,
-                'label'          => $label . (($r['lecturer_unit'] ?? '') !== '' ? ' ' . $r['lecturer_unit'] : ''),
+                'step_order'     => (int) $r['step_order'],
+                'role_type'      => (string) $r['role_type'],
+                'position_id'    => (int) ($position['id'] ?? 0),
+                'verifier_id'    => (int) ($position['id'] ?? 0),
+                'label'          => $label . (($position['unit_name'] ?? '') !== '' ? ' ' . $position['unit_name'] : ''),
                 'short_role'     => $label,
-                'unit_name'      => (string) ($r['lecturer_unit'] ?? ''),
-                'holder_name'    => (string) ($r['lecturer_name'] ?? ''),
-                'holder_user_id' => $assignedUserId,
-                'action'         => $r['action_type'] === 'sign' ? 'sign' : 'approve',
-                'action_type'    => $r['action_type'] === 'sign' ? 'sign' : 'verify',
+                'unit_name'      => (string) ($position['unit_name'] ?? ''),
+                'holder_name'    => (string) ($position['holder_name'] ?? ''),
+                'holder_user_id' => (int) ($position['holder_user_id'] ?? 0),
+                'action'         => $actionType === 'sign' ? 'sign' : 'approve',
+                'action_type'    => $actionType === 'sign' ? 'sign' : 'verify',
                 'role_label'     => $label,
                 'marker'         => 'ttd_' . preg_replace('/[^a-z0-9]+/', '_', strtolower($label)),
             ];
         }
 
         return $steps;
+    }
+
+    private function positionMatchesRole(string $role, string $position): bool {
+        $role = strtolower(trim($role));
+        $position = strtolower(trim($position));
+        if (
+            str_contains($role, 'kaprodi')
+            || str_contains($role, 'ketua prodi')
+            || str_contains($role, 'ketua program studi')
+        ) {
+            return str_contains($position, 'kaprodi')
+                || str_contains($position, 'ketua prodi')
+                || str_contains($position, 'ketua program studi');
+        }
+        if (str_contains($role, 'kajur') || str_contains($role, 'ketua jurusan')) {
+            return str_contains($position, 'kajur') || str_contains($position, 'ketua jurusan');
+        }
+
+        return $role === $position;
     }
 
     /**
@@ -855,14 +906,16 @@ class StaffSubmission extends Model {
     /**
      * Helper untuk pencarian mahasiswa berdasarkan NIM (batch submission).
      */
-    public function findStudentByNim(string $nim): ?array {
+    public function findStudentByNim(string $nim, array $unitIds): ?array {
+        $units = $unitIds ?: [0];
         return $this->one(
             "SELECT s.id AS student_id, s.user_id, s.name, s.nim, s.academic_unit_id
                FROM students s
                JOIN users u ON u.id = s.user_id
               WHERE s.nim = ? AND u.is_active = 1
+                AND s.academic_unit_id IN (" . self::marks($units) . ")
               LIMIT 1",
-            [trim($nim)]
+            array_merge([trim($nim)], $units)
         );
     }
 

@@ -652,10 +652,66 @@
     color: #B45309;
 }
 
+.batch-badge.pending {
+    background: #E0F2FE;
+    color: #0369A1;
+}
+
 .batch-status-cell {
     display: flex;
     flex-direction: column;
     gap: 4px;
+}
+
+.batch-marker-details {
+    color: #64748B;
+    font-size: 10px;
+    line-height: 13px;
+}
+
+.batch-validation-banner {
+    display: flex;
+    align-items: flex-start;
+    gap: 9px;
+    padding: 11px 13px;
+    border: 1px solid #BAE6FD;
+    border-left: 3px solid #0C7D9E;
+    border-radius: 6px;
+    background: #F0F9FC;
+    color: #075985;
+    font-size: 12px;
+    line-height: 18px;
+}
+
+.batch-validation-banner::before {
+    content: "";
+    width: 7px;
+    height: 7px;
+    margin-top: 5px;
+    border-radius: 50%;
+    background: currentColor;
+    flex-shrink: 0;
+}
+
+.batch-validation-banner.success {
+    border-color: #A7F3D0;
+    border-left-color: #059669;
+    background: #ECFDF5;
+    color: #047857;
+}
+
+.batch-validation-banner.warning {
+    border-color: #FDE68A;
+    border-left-color: #D97706;
+    background: #FFFBEB;
+    color: #92400E;
+}
+
+.batch-validation-banner.pending {
+    border-color: #BAE6FD;
+    border-left-color: #0C7D9E;
+    background: #F0F9FC;
+    color: #075985;
 }
 
 .batch-status-error-msg {

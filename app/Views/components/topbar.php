@@ -3,10 +3,16 @@ $currentUser = auth_user();
 $topUserRole = 'Mahasiswa';
 if (!empty($currentUser['role'])) {
     if ($currentUser['role'] === 'staff_tu') {
-        $topUnitType = $currentUser['academic_unit_type'] ?? 'prodi';
-        $topUserRole = ($topUnitType === 'jurusan') ? 'Admin Jurusan JTIK' : 'Admin Prodi TI';
+        $topUnitType = (string) ($currentUser['academic_unit_type'] ?? '');
+        $serviceCategory = trim((string) ($currentUser['service_category'] ?? $currentUser['staff_service_category'] ?? ''));
+        $unitName = trim((string) ($currentUser['academic_unit_name'] ?? $currentUser['unit_name'] ?? ''));
+        $adminLabel = $serviceCategory !== ''
+            ? $serviceCategory
+            : ($topUnitType === 'jurusan' ? 'Admin Jurusan' : ($topUnitType === 'prodi' ? 'Admin Prodi' : 'Staff TU'));
+        $topUserRole = trim($adminLabel . ($unitName !== '' ? ' ' . $unitName : ''));
     } elseif ($currentUser['role'] === 'dosen') {
-        $topUserRole = 'Dosen · ' . ($currentUser['unit_name'] ?? 'Kaprodi TI');
+        $unitName = trim((string) ($currentUser['academic_unit_name'] ?? $currentUser['unit_name'] ?? ''));
+        $topUserRole = 'Dosen' . ($unitName !== '' ? ' · ' . $unitName : '');
     } elseif ($currentUser['role'] === 'master_admin') {
         $topUserRole = 'Master Admin';
     } else {
