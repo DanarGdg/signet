@@ -1,6 +1,7 @@
 <?php
 $currentPath = (new \Core\Request())->getPath();
 $currentUser = auth_user();
+$pendingActionCount = (new \App\Models\DosenDashboard())->pendingActionCount((int) ($currentUser['id'] ?? 0));
 
 $isPerluTindakanActive = str_starts_with($currentPath, '/dosen/perlu-tindakan') || str_starts_with($currentPath, '/dosen/action');
 $isPengaturanActive = str_starts_with($currentPath, '/dosen/pengaturan') || str_starts_with($currentPath, '/settings');
@@ -32,6 +33,9 @@ $roleSubtitle = 'Dosen · ' . $unitName;
                 <div style="display: flex; align-items: center; gap: 12px;">
                     <img src="<?= asset('assets/icons/icon_ttd_dokumen.svg') ?>" class="sidebar-icon" alt="">
                     <span>Perlu Tindakan</span>
+                    <?php if ($pendingActionCount > 0): ?>
+                        <span class="sidebar-badge" aria-label="<?= $pendingActionCount ?> dokumen perlu tindakan"><?= $pendingActionCount > 99 ? '99+' : $pendingActionCount ?></span>
+                    <?php endif; ?>
                 </div>
                 <img src="<?= asset('assets/icons/icon_chevron_down.svg') ?>" class="sidebar-chevron" alt="">
             </a>

@@ -15,14 +15,41 @@
 -- 10. Eliminasi Tabel Mati (staff_assignments) dan Preservasi Data 100% (ADR 0009)
 -- ============================================================================
 
-SET FOREIGN_KEY_CHECKS = 0;
 SET SQL_MODE = 'NO_AUTO_VALUE_ON_ZERO';
 SET time_zone = '+00:00';
 
 -- ----------------------------------------------------------------------------
+-- Hapus objek lama dalam urutan terbalik dependensi agar FK tetap aktif.
+-- ----------------------------------------------------------------------------
+DROP VIEW IF EXISTS v_buku_besar_arsip;
+DROP TABLE IF EXISTS audit_logs;
+DROP TABLE IF EXISTS notifications;
+DROP TABLE IF EXISTS lampiran_permintaan_dosen;
+DROP TABLE IF EXISTS permintaan_dosen;
+DROP TABLE IF EXISTS letter_numbers;
+DROP TABLE IF EXISTS signatures;
+DROP TABLE IF EXISTS document_approval_steps;
+DROP TABLE IF EXISTS document_versions;
+DROP TABLE IF EXISTS documents;
+DROP TABLE IF EXISTS approval_routes;
+DROP TABLE IF EXISTS document_template_versions;
+DROP TABLE IF EXISTS document_templates;
+DROP TABLE IF EXISTS document_types;
+DROP TABLE IF EXISTS admin_import_batches;
+DROP TABLE IF EXISTS position_history;
+DROP TABLE IF EXISTS positions;
+DROP TABLE IF EXISTS lecturer_affiliations;
+DROP TABLE IF EXISTS admins;
+DROP TABLE IF EXISTS staff;
+DROP TABLE IF EXISTS lecturers;
+DROP TABLE IF EXISTS students;
+DROP TABLE IF EXISTS user_signature_credentials;
+DROP TABLE IF EXISTS academic_units;
+DROP TABLE IF EXISTS users;
+
+-- ----------------------------------------------------------------------------
 -- 1. Pengguna Sistem (Akun & Otentikasi Murni)
 -- ----------------------------------------------------------------------------
-DROP TABLE IF EXISTS users;
 CREATE TABLE users (
     id INT AUTO_INCREMENT PRIMARY KEY,
     email VARCHAR(100) NOT NULL UNIQUE COMMENT 'Alamat email institusi untuk login',
@@ -38,7 +65,6 @@ CREATE TABLE users (
 -- ----------------------------------------------------------------------------
 -- 2. Unit Akademik (Jurusan & Program Studi)
 -- ----------------------------------------------------------------------------
-DROP TABLE IF EXISTS academic_units;
 CREATE TABLE academic_units (
     id INT AUTO_INCREMENT PRIMARY KEY,
     name VARCHAR(100) NOT NULL COMMENT 'Nama unit akademik (Jurusan / Prodi)',
@@ -64,7 +90,6 @@ CREATE TABLE academic_units (
 -- ----------------------------------------------------------------------------
 -- 3. Kredensial Penandatanganan Pengguna (Spesimen Tanda Tangan & PIN)
 -- ----------------------------------------------------------------------------
-DROP TABLE IF EXISTS user_signature_credentials;
 CREATE TABLE user_signature_credentials (
     user_id INT PRIMARY KEY COMMENT 'Relasi 1-to-1 ke akun pengguna',
     signature_image MEDIUMTEXT NULL COMMENT 'Spesimen tanda tangan visual (Base64 PNG transparan / path file)',
@@ -78,7 +103,6 @@ CREATE TABLE user_signature_credentials (
 -- ----------------------------------------------------------------------------
 -- 4. Profil Mahasiswa
 -- ----------------------------------------------------------------------------
-DROP TABLE IF EXISTS students;
 CREATE TABLE students (
     id INT AUTO_INCREMENT PRIMARY KEY,
     user_id INT NOT NULL UNIQUE COMMENT 'Relasi ke users.id',
@@ -102,7 +126,6 @@ CREATE TABLE students (
 -- ----------------------------------------------------------------------------
 -- 5. Profil Dosen
 -- ----------------------------------------------------------------------------
-DROP TABLE IF EXISTS lecturers;
 CREATE TABLE lecturers (
     id INT AUTO_INCREMENT PRIMARY KEY,
     user_id INT NOT NULL UNIQUE COMMENT 'Relasi ke users.id',
@@ -126,7 +149,6 @@ CREATE TABLE lecturers (
 -- ----------------------------------------------------------------------------
 -- 6. Profil Staff Tata Usaha
 -- ----------------------------------------------------------------------------
-DROP TABLE IF EXISTS staff;
 CREATE TABLE staff (
     id INT AUTO_INCREMENT PRIMARY KEY,
     user_id INT NOT NULL UNIQUE COMMENT 'Relasi ke users.id',
@@ -147,7 +169,6 @@ CREATE TABLE staff (
 -- ----------------------------------------------------------------------------
 -- 7. Profil Master Admin
 -- ----------------------------------------------------------------------------
-DROP TABLE IF EXISTS admins;
 CREATE TABLE admins (
     id INT AUTO_INCREMENT PRIMARY KEY,
     user_id INT NOT NULL UNIQUE COMMENT 'Relasi ke users.id',
@@ -165,7 +186,6 @@ CREATE TABLE admins (
 -- ----------------------------------------------------------------------------
 -- 8. Afiliasi Dosen ke Unit Akademik (Multi-Unit Assignment)
 -- ----------------------------------------------------------------------------
-DROP TABLE IF EXISTS lecturer_affiliations;
 CREATE TABLE lecturer_affiliations (
     id INT AUTO_INCREMENT PRIMARY KEY,
     lecturer_id INT NOT NULL COMMENT 'Relasi ke lecturers.id',
@@ -183,7 +203,6 @@ CREATE TABLE lecturer_affiliations (
 -- ----------------------------------------------------------------------------
 -- 9. Jabatan Struktural Akademik
 -- ----------------------------------------------------------------------------
-DROP TABLE IF EXISTS positions;
 CREATE TABLE positions (
     id INT AUTO_INCREMENT PRIMARY KEY,
     name VARCHAR(100) NOT NULL COMMENT 'Nama jabatan (Kajur, Sekretaris Jurusan, Kaprodi, dll)',
@@ -206,7 +225,6 @@ CREATE TABLE positions (
 -- ----------------------------------------------------------------------------
 -- 10. Riwayat Suksesi Jabatan & Rekaman Dampak Dokumen
 -- ----------------------------------------------------------------------------
-DROP TABLE IF EXISTS position_history;
 CREATE TABLE position_history (
     id INT AUTO_INCREMENT PRIMARY KEY,
     position_id INT NOT NULL COMMENT 'Relasi ke positions.id',
@@ -234,7 +252,6 @@ CREATE TABLE position_history (
 -- ----------------------------------------------------------------------------
 -- 11. Riwayat Batch Impor Data Pengguna
 -- ----------------------------------------------------------------------------
-DROP TABLE IF EXISTS admin_import_batches;
 CREATE TABLE admin_import_batches (
     id INT AUTO_INCREMENT PRIMARY KEY,
     file_name VARCHAR(255) NOT NULL COMMENT 'Nama berkas impor CSV/XLSX',
@@ -253,13 +270,12 @@ CREATE TABLE admin_import_batches (
 -- ----------------------------------------------------------------------------
 -- 12. Master Jenis Dokumen
 -- ----------------------------------------------------------------------------
-DROP TABLE IF EXISTS document_types;
 CREATE TABLE document_types (
     id INT AUTO_INCREMENT PRIMARY KEY,
     name VARCHAR(150) NOT NULL COMMENT 'Nama jenis surat (cth: Surat Keterangan Aktif)',
     code VARCHAR(30) NOT NULL UNIQUE COMMENT 'Kode alfanumerik unik jenis surat (SK-AKTIF, dll)',
     category ENUM('pejabat', 'langsung_dosen', 'tanda_tangan_mandiri') NOT NULL COMMENT 'Jalur alur persetujuan',
-    review_scope ENUM('prodi', 'jurusan', 'dosen') NOT NULL DEFAULT 'prodi' COMMENT 'Unit pemeriksa awal: Prodi, Jurusan, atau Dosen langsung',
+    review_scope ENUM('prodi', 'jurusan', 'keuangan', 'none', 'dosen') NOT NULL DEFAULT 'prodi' COMMENT 'Pemeriksa awal: Admin Prodi, Jurusan, Keuangan, tanpa pemeriksaan TU, atau Dosen langsung',
     academic_unit_id INT NULL COMMENT 'NULL/Jurusan = Global Jurusan; Prodi = Lokal Prodi (Scoping)',
     requires_letter_number TINYINT(1) NOT NULL DEFAULT 0 COMMENT '1 = Wajib nomor resmi saat finalisasi',
     description TEXT NULL COMMENT 'Deskripsi/syarat pengajuan surat',
@@ -280,9 +296,8 @@ CREATE TABLE document_types (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='Master klasifikasi jenis surat resmi institusi';
 
 -- ----------------------------------------------------------------------------
--- 8. Master Template Dokumen
+-- 13. Master Template Dokumen
 -- ----------------------------------------------------------------------------
-DROP TABLE IF EXISTS document_templates;
 CREATE TABLE document_templates (
     id INT AUTO_INCREMENT PRIMARY KEY,
     document_type_id INT NOT NULL COMMENT 'Relasi ke jenis dokumen',
@@ -307,9 +322,8 @@ CREATE TABLE document_templates (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='Master berkas formulir dan template surat';
 
 -- ----------------------------------------------------------------------------
--- 9. Riwayat Versi Template Dokumen
+-- 14. Riwayat Versi Template Dokumen
 -- ----------------------------------------------------------------------------
-DROP TABLE IF EXISTS document_template_versions;
 CREATE TABLE document_template_versions (
     id INT AUTO_INCREMENT PRIMARY KEY,
     template_id INT NOT NULL COMMENT 'Relasi ke master template',
@@ -332,9 +346,8 @@ CREATE TABLE document_template_versions (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='Riwayat versi template surat (menggantikan session mock)';
 
 -- ----------------------------------------------------------------------------
--- 10. Master Rute Persetujuan Default (Blueprint Workflow)
+-- 15. Master Rute Persetujuan Default (Blueprint Workflow)
 -- ----------------------------------------------------------------------------
-DROP TABLE IF EXISTS approval_routes;
 CREATE TABLE approval_routes (
     id INT AUTO_INCREMENT PRIMARY KEY,
     document_type_id INT NOT NULL COMMENT 'Jenis dokumen pemilik blueprint alur',
@@ -353,9 +366,8 @@ CREATE TABLE approval_routes (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='Blueprint rantai tahapan persetujuan default jenis surat';
 
 -- ----------------------------------------------------------------------------
--- 11. Dokumen Transaksi Utama
+-- 16. Dokumen Transaksi Utama
 -- ----------------------------------------------------------------------------
-DROP TABLE IF EXISTS documents;
 CREATE TABLE documents (
     id INT AUTO_INCREMENT PRIMARY KEY,
     submission_code VARCHAR(50) NOT NULL UNIQUE COMMENT 'Kode Pengajuan alfanumerik unik (PGJ-YYYY-XXXX / MND-YYYY-XXXX)',
@@ -403,9 +415,8 @@ CREATE TABLE documents (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='Tabel transaksi utama dokumen dan surat akademik';
 
 -- ----------------------------------------------------------------------------
--- 12. Versi Berkas Dokumen (Histori Revisi File Append-Only)
+-- 17. Versi Berkas Dokumen (Histori Revisi File Append-Only)
 -- ----------------------------------------------------------------------------
-DROP TABLE IF EXISTS document_versions;
 CREATE TABLE document_versions (
     id INT AUTO_INCREMENT PRIMARY KEY,
     document_id INT NOT NULL COMMENT 'Relasi ke transaksi dokumen',
@@ -426,9 +437,8 @@ CREATE TABLE document_versions (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='Histori berkas fisik draf dan revisi dokumen';
 
 -- ----------------------------------------------------------------------------
--- 13. Tahapan Persetujuan Dokumen (Instansiasi Alur Konkret Transaksional)
+-- 18. Tahapan Persetujuan Dokumen (Instansiasi Alur Konkret Transaksional)
 -- ----------------------------------------------------------------------------
-DROP TABLE IF EXISTS document_approval_steps;
 CREATE TABLE document_approval_steps (
     id INT AUTO_INCREMENT PRIMARY KEY,
     document_id INT NOT NULL COMMENT 'Relasi ke dokumen transaksi',
@@ -453,9 +463,8 @@ CREATE TABLE document_approval_steps (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='Tahapan persetujuan konkret per dokumen transaksi';
 
 -- ----------------------------------------------------------------------------
--- 14. Bukti Tanda Tangan Digital & Mandiri
+-- 19. Bukti Tanda Tangan Digital & Mandiri
 -- ----------------------------------------------------------------------------
-DROP TABLE IF EXISTS signatures;
 CREATE TABLE signatures (
     id INT AUTO_INCREMENT PRIMARY KEY,
     document_id INT NOT NULL COMMENT 'Relasi ke dokumen yang disahkan',
@@ -479,9 +488,8 @@ CREATE TABLE signatures (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='Log bukti tanda tangan elektronik untuk keabsahan hukum';
 
 -- ----------------------------------------------------------------------------
--- 15. Alokasi Nomor Surat Resmi Instansi
+-- 20. Alokasi Nomor Surat Resmi Instansi
 -- ----------------------------------------------------------------------------
-DROP TABLE IF EXISTS letter_numbers;
 CREATE TABLE letter_numbers (
     id INT AUTO_INCREMENT PRIMARY KEY,
     document_id INT NOT NULL UNIQUE COMMENT 'Relasi 1-to-1 ke dokumen resmi',
@@ -503,9 +511,8 @@ CREATE TABLE letter_numbers (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='Buku besar alokasi nomor surat resmi institusi (ADR 0004)';
 
 -- ----------------------------------------------------------------------------
--- 16. Tiket Permintaan Dosen
+-- 21. Tiket Permintaan Dosen
 -- ----------------------------------------------------------------------------
-DROP TABLE IF EXISTS permintaan_dosen;
 CREATE TABLE permintaan_dosen (
     id INT AUTO_INCREMENT PRIMARY KEY,
     request_code VARCHAR(50) NOT NULL UNIQUE COMMENT 'Kode tiket (PMT-YYYY-XXXX)',
@@ -547,9 +554,8 @@ CREATE TABLE permintaan_dosen (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='Tiket permohonan surat dinas dari dosen ke Staff TU (ADR 0007)';
 
 -- ----------------------------------------------------------------------------
--- 17. Berkas Lampiran Permintaan Dosen
+-- 22. Berkas Lampiran Permintaan Dosen
 -- ----------------------------------------------------------------------------
-DROP TABLE IF EXISTS lampiran_permintaan_dosen;
 CREATE TABLE lampiran_permintaan_dosen (
     id INT AUTO_INCREMENT PRIMARY KEY,
     request_id INT NOT NULL COMMENT 'Relasi ke tiket permintaan induk',
@@ -564,9 +570,8 @@ CREATE TABLE lampiran_permintaan_dosen (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='Berkas lampiran pendukung permintaan surat dosen';
 
 -- ----------------------------------------------------------------------------
--- 18. Notifikasi Pengguna (In-App Event-Driven)
+-- 23. Notifikasi Pengguna (In-App Event-Driven)
 -- ----------------------------------------------------------------------------
-DROP TABLE IF EXISTS notifications;
 CREATE TABLE notifications (
     id INT AUTO_INCREMENT PRIMARY KEY,
     user_id INT NOT NULL COMMENT 'Akun penerima notifikasi',
@@ -587,7 +592,6 @@ CREATE TABLE notifications (
 -- ----------------------------------------------------------------------------
 -- 24. Log Audit Kepatuhan Sistem
 -- ----------------------------------------------------------------------------
-DROP TABLE IF EXISTS audit_logs;
 CREATE TABLE audit_logs (
     id INT AUTO_INCREMENT PRIMARY KEY,
     user_id INT NULL COMMENT 'Akun pengguna pelaku aktivitas (users.id)',
@@ -710,5 +714,3 @@ LEFT JOIN (
 ) signer_u ON signer_u.document_id = d.id
 LEFT JOIN signatures sig ON sig.document_id = d.id AND sig.signature_type = 'digital'
 WHERE d.status IN ('signed', 'rejected', 'withdrawn', 'waiting_signature');
-
-SET FOREIGN_KEY_CHECKS = 1;

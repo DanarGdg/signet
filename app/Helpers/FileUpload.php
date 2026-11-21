@@ -14,51 +14,72 @@ class FileUpload {
     const UPLOAD_DIR = 'storage/uploads/documents';
 
     /**
+     * Validate an uploaded PDF without moving it, so callers can inspect its
+     * template markers before persisting the file.
+     *
+     * @param array<string, mixed> $file
+     * @return array{success: bool, error: string|null}
+     */
+    public static function validatePdfUpload(array $file): array {
+        $uploadError = (int) ($file['error'] ?? UPLOAD_ERR_NO_FILE);
+        if ($uploadError !== UPLOAD_ERR_OK) {
+            $msg = match($uploadError) {
+                UPLOAD_ERR_INI_SIZE, UPLOAD_ERR_FORM_SIZE => 'Ukuran file melebihi batas maksimum.',
+                UPLOAD_ERR_PARTIAL                        => 'File hanya terunggah sebagian. Coba lagi.',
+                UPLOAD_ERR_NO_FILE                        => 'Tidak ada berkas yang dipilih.',
+                default                                   => 'Terjadi kesalahan saat mengunggah berkas.',
+            };
+            return ['success' => false, 'error' => $msg];
+        }
+
+        $tmpName = (string) ($file['tmp_name'] ?? '');
+        if ($tmpName === '' || !is_uploaded_file($tmpName)) {
+            return ['success' => false, 'error' => 'Berkas unggahan tidak dapat dibaca. Silakan pilih ulang berkas.'];
+        }
+
+        $size = (int) ($file['size'] ?? 0);
+        if ($size <= 0) {
+            return ['success' => false, 'error' => 'Berkas PDF kosong atau tidak dapat dibaca.'];
+        }
+        if ($size > self::MAX_SIZE_BYTES) {
+            $sizeMb = round($size / 1024 / 1024, 1);
+            return [
+                'success' => false,
+                'error' => "Ukuran file ({$sizeMb} MB) melebihi batas maksimum 10 MB.",
+            ];
+        }
+
+        $extension = strtolower(pathinfo((string) ($file['name'] ?? ''), PATHINFO_EXTENSION));
+        if ($extension !== 'pdf') {
+            return ['success' => false, 'error' => 'Ekstensi file harus .pdf.'];
+        }
+
+        $finfo = finfo_open(FILEINFO_MIME_TYPE);
+        if ($finfo === false) {
+            return ['success' => false, 'error' => 'Pemeriksaan format PDF tidak tersedia pada server.'];
+        }
+        $mimeType = finfo_file($finfo, $tmpName);
+        finfo_close($finfo);
+        if ($mimeType !== 'application/pdf') {
+            return [
+                'success' => false,
+                'error' => 'Berkas yang diunggah bukan PDF. Pastikan format file adalah .pdf.',
+            ];
+        }
+
+        return ['success' => true, 'error' => null];
+    }
+
+    /**
      * Validasi dan simpan file PDF yang diupload.
      *
      * @param array  $file  Entry dari $_FILES (misal: $_FILES['document'])
      * @return array ['success' => bool, 'path' => string|null, 'size' => int|null, 'error' => string|null]
      */
     public static function handlePdfUpload(array $file): array {
-        // 1. Cek upload error PHP
-        if ($file['error'] !== UPLOAD_ERR_OK) {
-            $msg = match($file['error']) {
-                UPLOAD_ERR_INI_SIZE, UPLOAD_ERR_FORM_SIZE => 'Ukuran file melebihi batas maksimum.',
-                UPLOAD_ERR_PARTIAL                        => 'File hanya terunggah sebagian. Coba lagi.',
-                UPLOAD_ERR_NO_FILE                        => 'Tidak ada berkas yang dipilih.',
-                default                                   => 'Terjadi kesalahan saat mengunggah berkas.',
-            };
-            return ['success' => false, 'path' => null, 'size' => null, 'error' => $msg];
-        }
-
-        // 2. Validasi ukuran (maks 10 MB)
-        if ($file['size'] > self::MAX_SIZE_BYTES) {
-            $sizeMb = round($file['size'] / 1024 / 1024, 1);
-            return [
-                'success' => false, 'path' => null, 'size' => null,
-                'error'   => "Ukuran file ({$sizeMb} MB) melebihi batas maksimum 10 MB.",
-            ];
-        }
-
-        // 3. Validasi MIME type (harus PDF)
-        $finfo    = finfo_open(FILEINFO_MIME_TYPE);
-        $mimeType = finfo_file($finfo, $file['tmp_name']);
-        finfo_close($finfo);
-
-        if ($mimeType !== 'application/pdf') {
-            return [
-                'success' => false, 'path' => null, 'size' => null,
-                'error'   => 'Berkas yang diunggah bukan PDF. Pastikan format file adalah .pdf.',
-            ];
-        }
-
-        // 4. Validasi ekstensi
-        $ext = strtolower(pathinfo($file['name'], PATHINFO_EXTENSION));
-        if ($ext !== 'pdf') {
-            return [
-                'success' => false, 'path' => null, 'size' => null,
-                'error'   => 'Ekstensi file harus .pdf.',
-            ];
+        $validation = self::validatePdfUpload($file);
+        if (!$validation['success']) {
+            return ['success' => false, 'path' => null, 'size' => null, 'error' => $validation['error']];
         }
 
         // 5. Buat direktori jika belum ada
@@ -102,32 +123,42 @@ class FileUpload {
      * @param string $filePath Path lengkap ke file
      * @return array ['found' => int, 'total' => int, 'markers' => array]
      */
-    public static function scanPdfMarkers(string $filePath): array {
-        $markers = [
-            '{{nomor_surat}}',
-            '{{ttd_kaprodi}}',
-            '{{ttd_kajur}}',
-            '{{qr_verifikasi}}',
-        ];
-
-        if (!file_exists($filePath)) {
-            return ['found' => 0, 'total' => count($markers), 'markers' => []];
+    public static function scanPdfMarkers(string $filePath, array $requiredMarkers = []): array {
+        $requiredMarkers = $requiredMarkers !== []
+            ? array_values(array_unique($requiredMarkers))
+            : ['{{nomor_surat}}', '{{qr_verifikasi}}'];
+        $scan = PdfSigner::scanMarkers($filePath, $requiredMarkers);
+        if (($scan['status'] ?? '') !== 'success') {
+            return [
+                'success' => false,
+                'found' => 0,
+                'total' => count($requiredMarkers),
+                'markers' => [],
+                'missing' => $requiredMarkers,
+                'verified' => false,
+                'error' => (string) ($scan['message'] ?? 'Pemeriksaan penanda PDF gagal.'),
+            ];
         }
 
-        // Baca sebagai teks (PDF bisa mengandung plaintext placeholder)
-        $content = file_get_contents($filePath);
-        $found   = [];
-
-        foreach ($markers as $marker) {
-            if (str_contains($content, $marker)) {
+        $found = [];
+        foreach ($requiredMarkers as $marker) {
+            $key = substr((string) $marker, 2, -2);
+            if (!empty($scan['markers'][$key])) {
                 $found[] = $marker;
             }
         }
+        $missing = array_values(array_diff($requiredMarkers, $found));
 
         return [
-            'found'   => count($found),
-            'total'   => count($markers),
+            'success' => $missing === [],
+            'found' => count($found),
+            'total' => count($requiredMarkers),
             'markers' => $found,
+            'missing' => $missing,
+            'verified' => true,
+            'error' => $missing === []
+                ? null
+                : 'Penanda sistem berikut belum ditemukan pada PDF: ' . implode(', ', $missing) . '.',
         ];
     }
 
@@ -204,6 +235,89 @@ class FileUpload {
             return array_values(array_unique($matches[0]));
         }
         return [];
+    }
+
+    /**
+     * Extract system markers from the Word document and its headers/footers.
+     *
+     * @return string[]
+     */
+    public static function extractDocxMarkers(string $filePath): array {
+        if (!is_file($filePath) || !is_readable($filePath)) {
+            throw new \InvalidArgumentException('Berkas template Word tidak dapat dibaca.');
+        }
+
+        if (class_exists(\ZipArchive::class)) {
+            $archive = new \ZipArchive();
+            if ($archive->open($filePath) !== true) {
+                throw new \InvalidArgumentException('Berkas template bukan DOCX yang valid.');
+            }
+
+            $xmlParts = [];
+            $totalSize = 0;
+            $hasDocument = false;
+            for ($index = 0; $index < $archive->numFiles; $index++) {
+                $name = (string) $archive->getNameIndex($index);
+                if (!preg_match('~^word/(document|header\d*|footer\d*|footnotes|endnotes)\.xml$~i', $name)) {
+                    continue;
+                }
+                $stat = $archive->statIndex($index);
+                $totalSize += (int) ($stat['size'] ?? 0);
+                if ($totalSize > 20 * 1024 * 1024) {
+                    $archive->close();
+                    throw new \InvalidArgumentException('Konten XML template melebihi batas ukuran yang diizinkan.');
+                }
+                $content = $archive->getFromIndex($index);
+                if (is_string($content)) {
+                    $xmlParts[] = $content;
+                    $hasDocument = $hasDocument || preg_match('~^word/document\.xml$~i', $name) === 1;
+                }
+            }
+            $archive->close();
+            if (!$hasDocument) {
+                throw new \InvalidArgumentException('Berkas template bukan DOCX yang valid.');
+            }
+        } elseif (class_exists(\PharData::class)) {
+            try {
+                $archive = new \PharData($filePath);
+                $xmlParts = [];
+                $totalSize = 0;
+                $hasDocument = false;
+                $iterator = new \RecursiveIteratorIterator($archive);
+                foreach ($iterator as $entry) {
+                    $name = str_replace('\\', '/', (string) $entry->getPathname());
+                    if (!preg_match('~/word/(document|header\d*|footer\d*|footnotes|endnotes)\.xml$~i', $name)) {
+                        continue;
+                    }
+                    $totalSize += (int) $entry->getSize();
+                    if ($totalSize > 20 * 1024 * 1024) {
+                        throw new \InvalidArgumentException('Konten XML template melebihi batas ukuran yang diizinkan.');
+                    }
+                    $content = $entry->getContent();
+                    $xmlParts[] = $content;
+                    $hasDocument = $hasDocument || preg_match('~/word/document\.xml$~i', $name) === 1;
+                }
+                if (!$hasDocument) {
+                    throw new \InvalidArgumentException('Berkas template bukan DOCX yang valid.');
+                }
+            } catch (\InvalidArgumentException $e) {
+                throw $e;
+            } catch (\Exception $e) {
+                throw new \InvalidArgumentException('Berkas template bukan DOCX yang valid.', 0, $e);
+            }
+        } else {
+            throw new \RuntimeException('Ekstensi PHP ZipArchive atau PharData diperlukan untuk memeriksa template DOCX.');
+        }
+
+        if ($xmlParts === []) {
+            throw new \InvalidArgumentException('Berkas template tidak memiliki konten Word yang valid.');
+        }
+
+        $text = preg_replace('/<\/w:p>/i', "\n", implode("\n", $xmlParts));
+        $text = preg_replace('/<[^>]+>/', '', $text ?? '');
+        $text = html_entity_decode($text, ENT_QUOTES | ENT_XML1, 'UTF-8');
+
+        return self::extractMarkers($text);
     }
 }
 

@@ -16,9 +16,11 @@ class StudentTemplateConfigurationTest {
         $results = [];
         foreach ([
             'testTemplateIndexStartsWithSearchAndOmitsDocumentTypeCards',
+            'testTemplateIndexShowsLoadMoreForAvailableTemplates',
             'testTemplateDetailRendersConfiguredRulesMarkersAndWorkflow',
             'testSubmissionShowsTheSameConfiguredRulesAndMarkers',
             'testStaffFormCanConfigureRulesAndRendersSavedWorkflow',
+            'testDocxPreviewAssetsAreAvailableAsStaticFiles',
         ] as $method) {
             try {
                 $this->$method();
@@ -52,6 +54,30 @@ class StudentTemplateConfigurationTest {
         }
         if (!str_contains($html, 'category-pills') || !str_contains($html, 'template-grid')) {
             throw new RuntimeException('Kategori dan area kartu template harus tetap tersedia.');
+        }
+    }
+
+    private function testTemplateIndexShowsLoadMoreForAvailableTemplates(): void {
+        $html = $this->render('mahasiswa/templates/index', [
+            'templates' => [[
+                'id' => 17,
+                'name' => 'Surat Pengantar Magang',
+                'updated_at' => '2026-01-15',
+                'type_category' => 'Magang',
+                'type_description' => 'Template resmi magang.',
+                'description' => '',
+                'review_scope' => 'none',
+                'approval_flow_steps' => [],
+                'version' => '1.0',
+            ]],
+            'currentSearch' => '',
+            'currentCategory' => 'semua',
+        ]);
+
+        foreach (['Template diperbarui oleh admin prodi', 'id="templateResultCount"', 'id="loadMoreTemplates"'] as $expected) {
+            if (!str_contains($html, $expected)) {
+                throw new RuntimeException("Halaman template belum merender komponen Figma '{$expected}'.");
+            }
         }
     }
 
@@ -94,6 +120,14 @@ class StudentTemplateConfigurationTest {
         }
         if (str_contains($html, 'sample_template.pdf') || !str_contains($html, '/submissions/create?type=42')) {
             throw new RuntimeException('Detail harus memakai template aktual dan tautan pengajuan berdasarkan jenis dokumen.');
+        }
+        if (
+            !str_contains($html, 'id="docxPreviewStage"')
+            || !str_contains($html, 'window.docx.renderAsync')
+            || !str_contains($html, '/vendor/jszip.min.js')
+            || !str_contains($html, '/vendor/docx-preview.min.js')
+        ) {
+            throw new RuntimeException('Detail DOCX harus menampilkan pratinjau berkas template yang aktif.');
         }
     }
 
@@ -181,6 +215,25 @@ class StudentTemplateConfigurationTest {
         foreach (['Data peserta', 'Kop surat', 'Kertas A4', 'Wakil Direktur', 'Ketua Jurusan', 'value="sign"'] as $expected) {
             if (!str_contains($editHtml, $expected)) {
                 throw new RuntimeException("Form edit tidak merender konfigurasi tersimpan '{$expected}'.");
+            }
+        }
+    }
+
+    private function testDocxPreviewAssetsAreAvailableAsStaticFiles(): void {
+        $assets = [
+            'public/vendor/jszip.min.js' => 'JSZip',
+            'public/vendor/docx-preview.min.js' => 'renderAsync',
+            'public/vendor/jszip-LICENSE.txt' => 'MIT License',
+            'public/vendor/docx-preview-LICENSE.txt' => 'Apache License',
+        ];
+
+        foreach ($assets as $path => $expected) {
+            $content = file_get_contents(BASE_PATH . '/' . $path);
+            if ($content === false) {
+                throw new RuntimeException("Aset pratinjau DOCX '{$path}' tidak tersedia.");
+            }
+            if (!str_contains($content, $expected)) {
+                throw new RuntimeException("Aset pratinjau DOCX '{$path}' tidak lengkap.");
             }
         }
     }

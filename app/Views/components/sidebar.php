@@ -1,6 +1,10 @@
 <?php
 $currentPath = (new \Core\Request())->getPath();
 $currentUser = auth_user();
+$studentUserId = (int) ($currentUser['id'] ?? 0);
+$studentDocumentCounts = (new \App\Models\Document())->getStatusCounts($studentUserId);
+$studentUnreadCount = (new \App\Models\Notification())->getUnreadCount($studentUserId);
+$studentActivityCount = (int) ($studentDocumentCounts['all'] ?? 0) + $studentUnreadCount;
 
 // Status active untuk accordion
 $isDokumenSayaActive = str_starts_with($currentPath, '/my-documents');
@@ -52,6 +56,9 @@ $isPengaturanActive = str_starts_with($currentPath, '/settings');
                 <div style="display: flex; align-items: center; gap: 12px;">
                     <img src="<?= asset('assets/icons/icon_dokumen_saya.svg') ?>" class="sidebar-icon" alt="">
                     <span>Dokumen Saya</span>
+                    <?php if ($studentActivityCount > 0): ?>
+                        <span class="sidebar-badge" aria-label="<?= $studentActivityCount ?> aktivitas dokumen"><?= $studentActivityCount > 99 ? '99+' : $studentActivityCount ?></span>
+                    <?php endif; ?>
                 </div>
                 <img src="<?= asset('assets/icons/icon_chevron_down.svg') ?>" class="sidebar-chevron" alt="">
             </a>

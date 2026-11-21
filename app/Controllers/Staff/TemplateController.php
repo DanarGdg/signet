@@ -10,6 +10,7 @@ use App\Models\DocumentTemplate;
 use App\Models\DocumentTemplateVersion;
 use App\Models\DocumentType;
 use App\Helpers\Flash;
+use App\Helpers\FileUpload;
 
 /**
  * Controller untuk Staff TU:
@@ -94,26 +95,53 @@ class TemplateController extends Controller {
             }
         }
 
+        try {
+            $systemMarkers = $this->validateUploadedTemplateMarkers($docTypeId);
+        } catch (\InvalidArgumentException|\RuntimeException $e) {
+            Flash::set('danger', $e->getMessage());
+            $this->redirect('/staff/templates');
+            return;
+        }
+
         // Penanganan berkas upload
         $slug = strtolower((string) preg_replace('/[^a-zA-Z0-9]+/', '-', $name));
         $slug = trim($slug, '-');
         $fileName = 'template-' . $slug . '-v1.0.docx';
-        $uploadDir = __DIR__ . '/../../../public/storage/templates';
-        if (!is_dir($uploadDir)) {
-            @mkdir($uploadDir, 0777, true);
+        $uploadRoot = __DIR__ . '/../../../public/storage/templates';
+        if (!is_dir($uploadRoot) && !mkdir($uploadRoot, 0755, true) && !is_dir($uploadRoot)) {
+            Flash::set('danger', 'Direktori penyimpanan template tidak dapat dibuat.');
+            $this->redirect('/staff/templates');
+            return;
         }
+        $uploadDir = $uploadRoot;
         $targetPath = $uploadDir . '/' . $fileName;
         $relPath = 'storage/templates/' . $fileName;
         $fileSizeKb = 45;
+        $displayFileName = $fileName;
 
-        if (!empty($_FILES['template_file']['tmp_name']) && is_uploaded_file($_FILES['template_file']['tmp_name'])) {
-            $origName = basename((string) $_FILES['template_file']['name']);
-            if (!empty($origName)) {
-                $fileName = $origName;
+        if ($systemMarkers !== null) {
+            $file = $this->uploadedTemplateFile();
+            $fileName = basename(str_replace('\\', '/', (string) ($file['name'] ?? '')));
+            if ($fileName === '') {
+                Flash::set('danger', 'Nama berkas template tidak valid.');
+                $this->redirect('/staff/templates');
+                return;
+            }
+            $displayFileName = mb_substr($fileName, 0, 255);
+            $uploadDir = $uploadRoot . '/' . $docTypeId . '/' . bin2hex(random_bytes(8));
+            if (!is_dir($uploadDir) && !mkdir($uploadDir, 0755, true) && !is_dir($uploadDir)) {
+                Flash::set('danger', 'Direktori penyimpanan template tidak dapat dibuat.');
+                $this->redirect('/staff/templates');
+                return;
             }
             $targetPath = $uploadDir . '/' . $fileName;
-            move_uploaded_file($_FILES['template_file']['tmp_name'], $targetPath);
-            $fileSizeKb = (int) ceil(filesize($targetPath) / 1024);
+            $relPath = 'storage/templates/' . $docTypeId . '/' . basename($uploadDir) . '/' . $fileName;
+            if (!move_uploaded_file((string) $file['tmp_name'], $targetPath)) {
+                Flash::set('danger', 'Berkas template tidak dapat dipindahkan ke penyimpanan.');
+                $this->redirect('/staff/templates');
+                return;
+            }
+            $fileSizeKb = (int) ceil((filesize($targetPath) ?: 0) / 1024);
         } else {
             // Buat berkas dummy jika tidak diunggah agar unduhan selalu valid
             if (!file_exists($targetPath)) {
@@ -128,9 +156,12 @@ class TemplateController extends Controller {
             'name'             => $name,
             'description'      => $notes ?: 'Petunjuk pengisian untuk ' . $name,
             'file_path'        => $relPath,
-            'file_name'        => $fileName,
+            'file_name'        => $displayFileName,
             'file_size_kb'     => $fileSizeKb ?: 45,
             'change_notes'     => $notes ?: 'Versi rilis perdana',
+            'system_placeholders' => $systemMarkers === null
+                ? null
+                : json_encode($systemMarkers, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR),
             'uploaded_by'      => $userId,
         ]);
 
@@ -169,26 +200,53 @@ class TemplateController extends Controller {
         $user = auth_user();
         $userId = (int) ($user['id'] ?? 1);
 
+        try {
+            $systemMarkers = $this->validateUploadedTemplateMarkers((int) ($template['document_type_id'] ?? 0));
+        } catch (\InvalidArgumentException|\RuntimeException $e) {
+            Flash::set('danger', $e->getMessage());
+            $this->redirect('/staff/templates/' . $templateId . '/versions');
+            return;
+        }
+
         // Penanganan berkas upload
         $slug = strtolower((string) preg_replace('/[^a-zA-Z0-9]+/', '-', $template['name']));
         $slug = trim($slug, '-');
         $fileName = 'template-' . $slug . '-' . $versionString . '.docx';
-        $uploadDir = __DIR__ . '/../../../public/storage/templates';
-        if (!is_dir($uploadDir)) {
-            @mkdir($uploadDir, 0777, true);
+        $uploadRoot = __DIR__ . '/../../../public/storage/templates';
+        if (!is_dir($uploadRoot) && !mkdir($uploadRoot, 0755, true) && !is_dir($uploadRoot)) {
+            Flash::set('danger', 'Direktori penyimpanan template tidak dapat dibuat.');
+            $this->redirect('/staff/templates/' . $templateId . '/versions');
+            return;
         }
+        $uploadDir = $uploadRoot;
         $targetPath = $uploadDir . '/' . $fileName;
         $relPath = 'storage/templates/' . $fileName;
         $fileSizeKb = 48;
+        $displayFileName = $fileName;
 
-        if (!empty($_FILES['template_file']['tmp_name']) && is_uploaded_file($_FILES['template_file']['tmp_name'])) {
-            $origName = basename((string) $_FILES['template_file']['name']);
-            if (!empty($origName)) {
-                $fileName = $origName;
+        if ($systemMarkers !== null) {
+            $file = $this->uploadedTemplateFile();
+            $fileName = basename(str_replace('\\', '/', (string) ($file['name'] ?? '')));
+            if ($fileName === '') {
+                Flash::set('danger', 'Nama berkas template tidak valid.');
+                $this->redirect('/staff/templates/' . $templateId . '/versions');
+                return;
+            }
+            $displayFileName = mb_substr($fileName, 0, 255);
+            $uploadDir = $uploadRoot . '/' . $templateId . '/' . bin2hex(random_bytes(8));
+            if (!is_dir($uploadDir) && !mkdir($uploadDir, 0755, true) && !is_dir($uploadDir)) {
+                Flash::set('danger', 'Direktori penyimpanan template tidak dapat dibuat.');
+                $this->redirect('/staff/templates/' . $templateId . '/versions');
+                return;
             }
             $targetPath = $uploadDir . '/' . $fileName;
-            move_uploaded_file($_FILES['template_file']['tmp_name'], $targetPath);
-            $fileSizeKb = (int) ceil(filesize($targetPath) / 1024);
+            $relPath = 'storage/templates/' . $templateId . '/' . basename($uploadDir) . '/' . $fileName;
+            if (!move_uploaded_file((string) $file['tmp_name'], $targetPath)) {
+                Flash::set('danger', 'Berkas template tidak dapat dipindahkan ke penyimpanan.');
+                $this->redirect('/staff/templates/' . $templateId . '/versions');
+                return;
+            }
+            $fileSizeKb = (int) ceil((filesize($targetPath) ?: 0) / 1024);
         } else {
             if (!file_exists($targetPath)) {
                 file_put_contents($targetPath, "SIGNET TEMPLATE VERSION DOCX: " . $template['name'] . " " . $versionString);
@@ -201,9 +259,12 @@ class TemplateController extends Controller {
             'version_string' => $versionString,
             'version_number' => $nextNum,
             'file_path'      => $relPath,
-            'file_name'      => $fileName,
+            'file_name'      => $displayFileName,
             'file_size_kb'   => $fileSizeKb ?: 48,
             'change_notes'   => $notes,
+            'system_placeholders' => $systemMarkers === null
+                ? null
+                : json_encode($systemMarkers, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR),
             'is_active'      => 1,
             'uploaded_by'    => $userId,
         ]);
@@ -232,6 +293,87 @@ class TemplateController extends Controller {
         }
 
         $this->redirect('/staff/templates/' . $templateId . '/versions');
+    }
+
+    /**
+     * Validate markers in an uploaded DOCX against the assigned document workflow.
+     *
+     * @return string[]|null Null when no file was selected.
+     */
+    private function validateUploadedTemplateMarkers(int $documentTypeId): ?array {
+        $file = $this->uploadedTemplateFile();
+        if ($file === null) {
+            return null;
+        }
+
+        $markers = FileUpload::extractDocxMarkers((string) $file['tmp_name']);
+        $documentType = (new DocumentType())->getTypeWithRoute($documentTypeId);
+        if ($documentType === null) {
+            throw new \InvalidArgumentException('Jenis dokumen template tidak ditemukan.');
+        }
+
+        $required = ['{{nomor_surat}}', '{{qr_verifikasi}}'];
+        $signerMarkers = [];
+        if (($documentType['review_scope'] ?? '') !== 'dosen') {
+            foreach (($documentType['approval_routes'] ?? []) as $route) {
+                if (($route['role_type'] ?? '') !== 'staff_tu' && ($route['action_type'] ?? '') === 'sign') {
+                    $signerMarkers[] = $this->signatureMarkerForRole((string) ($route['role_label'] ?? ''));
+                }
+            }
+            $required = array_merge($required, $signerMarkers);
+        }
+
+        foreach (array_unique($required) as $marker) {
+            if (!in_array($marker, $markers, true)) {
+                throw new \InvalidArgumentException('Template wajib memuat penanda ' . $marker . ' sesuai alur yang dipilih.');
+            }
+        }
+
+        if (($documentType['review_scope'] ?? '') !== 'dosen') {
+            $actualSignatures = array_values(array_filter(
+                $markers,
+                static fn (string $marker): bool => preg_match('/^\{\{ttd_[a-z0-9_]+\}\}$/i', $marker) === 1
+            ));
+            $unexpectedSignatures = array_diff($actualSignatures, $signerMarkers);
+            if ($unexpectedSignatures !== []) {
+                throw new \InvalidArgumentException('Penanda ' . reset($unexpectedSignatures) . ' tidak sesuai dengan alur Tanda Tangan.');
+            }
+        }
+
+        return $markers;
+    }
+
+    /**
+     * @return array<string, mixed>|null
+     */
+    private function uploadedTemplateFile(): ?array {
+        $file = $_FILES['template_file'] ?? null;
+        if (!is_array($file) || (int) ($file['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_NO_FILE) {
+            return null;
+        }
+        if ((int) ($file['error'] ?? UPLOAD_ERR_OK) !== UPLOAD_ERR_OK
+            || empty($file['tmp_name'])
+            || !is_uploaded_file((string) $file['tmp_name'])) {
+            throw new \InvalidArgumentException('Unggahan template gagal atau tidak dapat dibaca.');
+        }
+        if (strtolower(pathinfo((string) ($file['name'] ?? ''), PATHINFO_EXTENSION)) !== 'docx') {
+            throw new \InvalidArgumentException('Template harus berformat .docx.');
+        }
+
+        return $file;
+    }
+
+    private function signatureMarkerForRole(string $role): string {
+        $normalized = strtolower($role);
+        if (str_contains($normalized, 'kajur') || str_contains($normalized, 'ketua jurusan')) {
+            return '{{ttd_kajur}}';
+        }
+        if (str_contains($normalized, 'kaprodi') || str_contains($normalized, 'ketua prodi') || str_contains($normalized, 'ketua program studi')) {
+            return '{{ttd_kaprodi}}';
+        }
+
+        $slug = strtolower((string) preg_replace('/[^a-zA-Z0-9]+/', '_', trim($role)));
+        return '{{ttd_' . trim($slug, '_') . '}}';
     }
 
     /**

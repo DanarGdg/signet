@@ -12,6 +12,20 @@ $bulanSingkat = [
 ?>
 
 <style>
+    .template-grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+    }
+    .template-card {
+        transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+    }
+    .template-card[hidden] {
+        display: none !important;
+    }
+    .template-card:hover {
+        border-color: #9DD3E3 !important;
+        transform: translateY(-2px);
+        box-shadow: 0 8px 20px rgba(11, 31, 58, 0.08);
+    }
     .template-card .btn {
         transition: all 0.3s ease !important;
     }
@@ -33,6 +47,42 @@ $bulanSingkat = [
         color: #FFFFFF !important;
         filter: brightness(0) invert(1) !important;
     }
+    .template-pagination {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 10px;
+        padding: 48px 0 16px;
+    }
+    .template-pagination-count {
+        color: #64748B;
+        font-size: 12px;
+    }
+    .template-load-more {
+        min-height: 40px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        padding: 0 20px;
+        border: 1px solid #0B7A96;
+        border-radius: 4px;
+        background: #FFFFFF;
+        color: #064559;
+        font: inherit;
+        font-size: 14px;
+        font-weight: 700;
+        cursor: pointer;
+    }
+    .template-load-more:hover {
+        background: #F0F9FC;
+    }
+    @media (max-width: 1080px) {
+        .template-grid { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+    }
+    @media (max-width: 680px) {
+        .template-grid { grid-template-columns: 1fr !important; }
+    }
 </style>
 
 <div class="page-header" style="margin-bottom: 24px;">
@@ -42,6 +92,11 @@ $bulanSingkat = [
     </p>
     <!-- Accent Line Horizontal -->
     <div style="width: 100px; height: 3px; background: #FFCC00; border-radius: 2px; margin-top: 4px;"></div>
+</div>
+
+<div role="note" style="display: flex; align-items: center; gap: 12px; margin-bottom: 24px; padding: 12px 16px; background: #E6F4F8; border: 1px solid #B9E3EE; border-radius: 4px; color: #064559; font-size: 14px;">
+    <span aria-hidden="true" style="width: 18px; height: 18px; display: inline-flex; align-items: center; justify-content: center; border: 1.5px solid #0C7D9E; border-radius: 50%; color: #0C7D9E; font-weight: 700;">i</span>
+    <span>Template diperbarui oleh admin prodi. Unduh ulang jika Anda menyimpan versi lama.</span>
 </div>
 
 <!-- Search & Filter Bar -->
@@ -139,9 +194,15 @@ $bulanSingkat = [
             <div>
                 <!-- Meta: Diperiksa + Versi (dipisah garis) -->
                 <div style="border-top: 1px solid #DDE3EC; padding-top: 12px; margin-bottom: 16px; display: flex; flex-direction: column; gap: 6px;">
-                    <div style="display: flex; align-items: center; gap: 8px; font-size: 14 px; color: #64748B;">
+                    <div style="display: flex; align-items: center; gap: 8px; font-size: 14px; color: #64748B;">
                         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
-                        <span>Diperiksa: <?= $reviewScope === 'jurusan' ? 'Admin Jurusan' : ($reviewScope === 'dosen' ? 'Dosen tujuan' : 'Admin Prodi') ?></span>
+                        <span>Diperiksa: <?= match ($reviewScope) {
+                            'jurusan' => 'Admin Jurusan',
+                            'keuangan' => 'Admin Keuangan',
+                            'none' => 'Tanpa pemeriksaan TU',
+                            'dosen' => 'Dosen tujuan',
+                            default => 'Admin Prodi',
+                        } ?></span>
                     </div>
                     <div style="display: flex; align-items: center; gap: 8px; font-size: 14px; color: #64748B;">
                         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
@@ -164,37 +225,52 @@ $bulanSingkat = [
         </div>
         <?php endforeach; ?>
     </div>
+    <div class="template-pagination" id="templatePagination" aria-live="polite">
+        <span class="template-pagination-count" id="templateResultCount"></span>
+        <button type="button" class="template-load-more" id="loadMoreTemplates">
+            <span aria-hidden="true">&#8635;</span>
+            Muat lebih banyak
+        </button>
+    </div>
 <?php endif; ?>
 
 <script>
 (function() {
     const searchInput = document.getElementById('searchInput');
-    const templateCards = document.querySelectorAll('.template-card');
+    const templateCards = Array.from(document.querySelectorAll('.template-card'));
     const templateGrid = document.querySelector('.template-grid');
+    const resultCount = document.getElementById('templateResultCount');
+    const loadMoreButton = document.getElementById('loadMoreTemplates');
+    const pageSize = 6;
+    let visibleLimit = pageSize;
     let debounceTimer;
 
     function filterTemplates() {
         const searchTerm = searchInput.value.toLowerCase().trim();
-        let visibleCount = 0;
-
-        templateCards.forEach(card => {
+        const matchingCards = templateCards.filter(card => {
             const title = card.querySelector('h3').textContent.toLowerCase();
             const description = card.querySelector('p').textContent.toLowerCase();
             const category = card.querySelector('span').textContent.toLowerCase();
 
-            const isMatch = title.includes(searchTerm) ||
-                          description.includes(searchTerm) ||
-                          category.includes(searchTerm);
-
-            if (isMatch) {
-                card.style.display = 'flex';
-                visibleCount++;
-            } else {
-                card.style.display = 'none';
-            }
+            return title.includes(searchTerm)
+                || description.includes(searchTerm)
+                || category.includes(searchTerm);
         });
 
-        if (templateGrid && visibleCount === 0 && searchTerm !== '') {
+        const shownCount = Math.min(visibleLimit, matchingCards.length);
+        const visibleCards = new Set(matchingCards.slice(0, visibleLimit));
+        templateCards.forEach(card => {
+            card.hidden = !visibleCards.has(card);
+        });
+
+        if (resultCount) {
+            resultCount.textContent = 'Menampilkan ' + shownCount + ' dari ' + matchingCards.length + ' template';
+        }
+        if (loadMoreButton) {
+            loadMoreButton.hidden = shownCount >= matchingCards.length;
+        }
+
+        if (templateGrid && matchingCards.length === 0 && searchTerm !== '') {
             if (!document.getElementById('noResultsMessage')) {
                 const noResults = document.createElement('div');
                 noResults.id = 'noResultsMessage';
@@ -210,13 +286,23 @@ $bulanSingkat = [
         }
     }
 
-    searchInput.addEventListener('input', function() {
-        clearTimeout(debounceTimer);
-        debounceTimer = setTimeout(filterTemplates, 400);
-    });
-
-    if (searchInput.value.trim() !== '') {
+    function resetFilter() {
+        visibleLimit = pageSize;
         filterTemplates();
     }
+
+    searchInput.addEventListener('input', function() {
+        clearTimeout(debounceTimer);
+        debounceTimer = setTimeout(resetFilter, 250);
+    });
+
+    if (loadMoreButton) {
+        loadMoreButton.addEventListener('click', function() {
+            visibleLimit += pageSize;
+            filterTemplates();
+        });
+    }
+
+    filterTemplates();
 })();
 </script>

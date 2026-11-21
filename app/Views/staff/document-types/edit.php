@@ -1,4 +1,6 @@
 <?php
+/** @var array<string, mixed> $type */
+$type = isset($type) && is_array($type) ? $type : [];
 $id = (int) ($type['id'] ?? 0);
 $name = $type['name'] ?? 'Surat Pengantar Magang';
 $category = $type['category'] ?? ($type['category_badge'] ?? 'Magang');
@@ -6,32 +8,25 @@ $description = $type['description'] ?? 'Dipakai untuk mengajukan permohonan maga
 $reviewScope = (string) ($type['review_scope'] ?? 'prodi');
 $ownershipUnitId = (int) ($type['academic_unit_id'] ?? 0);
 $ownershipUnitName = (string) ($type['academic_unit_name'] ?? 'unit akademik Anda');
-$examinerDisplay = $reviewScope === 'jurusan' ? 'Admin Jurusan' : 'Admin Prodi sesuai Prodi mahasiswa';
+$examinerDisplay = match ($reviewScope) {
+    'jurusan' => 'Admin Jurusan',
+    'keuangan' => 'Admin Keuangan',
+    'none', 'dosen' => '-',
+    default => 'Admin Prodi sesuai Prodi mahasiswa',
+};
 $editableRules = is_array($type['editable_rules'] ?? null) ? $type['editable_rules'] : [];
 $restrictedRules = is_array($type['restricted_rules'] ?? null) ? $type['restricted_rules'] : [];
 $formatRules = is_array($type['format_rules'] ?? null) ? $type['format_rules'] : [];
 $systemPlaceholders = is_array($type['system_placeholders'] ?? null) ? $type['system_placeholders'] : [];
-$approvalRoutes = is_array($type['approval_routes'] ?? null) ? $type['approval_routes'] : [];
+$approvalRoutes = array_values(array_filter(
+    is_array($type['approval_routes'] ?? null) ? $type['approval_routes'] : [],
+    static fn (array $route): bool => ($route['role_type'] ?? '') !== 'staff_tu'
+));
 if ($reviewScope !== 'dosen' && $approvalRoutes === []) {
     $approvalRoutes = [
-        ['role_type' => 'staff_tu', 'role_label' => $reviewScope === 'jurusan' ? 'Admin Jurusan' : 'Admin Prodi', 'action_type' => 'verify'],
-        ['role_type' => 'verifikator', 'role_label' => 'Kaprodi', 'action_type' => 'verify'],
         ['role_type' => 'penandatangan', 'role_label' => 'Kajur', 'action_type' => 'sign'],
+        ['role_type' => 'verifikator', 'role_label' => 'Kaprodi', 'action_type' => 'verify'],
     ];
-}
-$hasStaffReview = false;
-foreach ($approvalRoutes as $route) {
-    if (($route['role_type'] ?? '') === 'staff_tu') {
-        $hasStaffReview = true;
-        break;
-    }
-}
-if ($reviewScope !== 'dosen' && !$hasStaffReview) {
-    array_unshift($approvalRoutes, [
-        'role_type' => 'staff_tu',
-        'role_label' => $reviewScope === 'jurusan' ? 'Admin Jurusan' : 'Admin Prodi',
-        'action_type' => 'verify',
-    ]);
 }
 ?>
 
@@ -108,7 +103,7 @@ if ($reviewScope !== 'dosen' && !$hasStaffReview) {
                                 </div>
                                 <div class="radio-card-content">
                                     <div class="radio-card-title">Antrean TU</div>
-                                    <div class="radio-card-desc">Melewati pemeriksaan awal oleh Staff Tata Usaha.</div>
+                                    <div class="radio-card-desc">Melalui pemeriksaan awal Staff Tata Usaha.</div>
                                 </div>
                             </label>
 
@@ -130,9 +125,11 @@ if ($reviewScope !== 'dosen' && !$hasStaffReview) {
                         <select name="review_scope" id="input-review-scope" class="form-control-signet" onchange="syncReviewScope()">
                             <option value="prodi" <?= $reviewScope === 'prodi' ? 'selected' : '' ?>>Diperiksa Staff TU Program Studi</option>
                             <option value="jurusan" <?= $reviewScope === 'jurusan' ? 'selected' : '' ?>>Diperiksa Staff TU Jurusan</option>
+                            <option value="keuangan" <?= $reviewScope === 'keuangan' ? 'selected' : '' ?>>Diperiksa Admin Keuangan Jurusan</option>
+                            <option value="none" <?= $reviewScope === 'none' ? 'selected' : '' ?>>Tidak memerlukan pemeriksaan TU</option>
                             <option value="dosen" <?= $reviewScope === 'dosen' ? 'selected' : '' ?> style="display: none;">Langsung ke Dosen (tanpa Staff TU)</option>
                         </select>
-                        <div class="form-field-subtext">Pemeriksaan Prodi otomatis diarahkan ke Admin Prodi mahasiswa. Pemeriksaan Jurusan diarahkan ke Admin Jurusan pemilik.</div>
+                        <div class="form-field-subtext">Pilih pemeriksa TU atau lewati pemeriksaan TU. Tanpa pemeriksaan TU, alur dimulai dari pejabat pertama di sebelah kanan.</div>
                     </div>
 
                     <div class="form-field-group">
@@ -159,7 +156,7 @@ if ($reviewScope !== 'dosen' && !$hasStaffReview) {
                     <h2 class="form-section-title">Template</h2>
 
                     <!-- Connected DOCX File Box -->
-                    <div style="border: 1px solid #DDE3EC; border-radius: 4px; padding: 12px; display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 16px; background: #FFFFFF;">
+                    <div class="file-dropzone" data-docx-dropzone data-input-id="input-edit-docx" data-filename-target="edit-template-filename" data-status-target="edit-template-upload-status" data-markers-target="edit-template-upload-markers" data-validation-url="<?= e(base_url('/staff/document-types/validate-template')) ?>" tabindex="0" role="group" style="border: 1px solid #DDE3EC; border-radius: 4px; padding: 12px; display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 8px; background: #FFFFFF; transition: all 0.2s ease;">
                         <div style="display: flex; align-items: center; gap: 12px;">
                             <div style="width: 40px; height: 40px; background: #0C7D9E; border-radius: 8px; display: flex; flex-direction: column; align-items: center; justify-content: center; flex-shrink: 0; color: #FFFFFF;">
                                 <span style="font-size: 9px; font-weight: 900; letter-spacing: -0.45px; line-height: 1; text-transform: uppercase;">DOCX</span>
@@ -167,6 +164,10 @@ if ($reviewScope !== 'dosen' && !$hasStaffReview) {
                                     <path d="M7 1H2.5C1.95 1 1.5 1.45 1.5 2V11C1.5 11.55 1.95 12 2.5 12H9.5C10.05 12 10.5 11.55 10.5 11V4.5L7 1Z" stroke="white" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
                                 </svg>
                             </div>
+                            <p id="edit-template-upload-status" class="template-upload-status" role="status" aria-live="polite" style="margin: 0 0 16px; font-size: 12px; color: #64748B;">
+                                Jatuhkan DOCX di area berkas untuk memilih versi baru. Penanda diperiksa saat disimpan.
+                            </p>
+                            <div id="edit-template-upload-markers" style="display: flex; flex-wrap: wrap; gap: 6px; margin: -8px 0 14px;" aria-live="polite"></div>
                             <div>
                                 <div id="edit-template-filename" style="font-size: 14px; font-weight: 700; color: #1E293B; letter-spacing: -0.3px;">template-surat-pengantar magangv2.1.docx</div>
                                 <div style="font-size: 12px; color: #64748B; margin-top: 2px;">48 KB</div>
@@ -190,7 +191,7 @@ if ($reviewScope !== 'dosen' && !$hasStaffReview) {
                             PENANDA SISTEM TERDETEKSI
                         </div>
                         <div style="display: flex; flex-wrap: wrap; gap: 8px;">
-                            <?php foreach (['{{nomor_surat}}', '{{ttd_kaprodi}}', '{{ttd_kajur}}', '{{qr_verifikasi}}'] as $tag): ?>
+                            <?php foreach ($systemPlaceholders as $tag): ?>
                                 <span style="display: inline-flex; align-items: center; gap: 5px; padding: 5px 11px; background: #F1F5F9; border: 1px solid #E2E8F0; border-radius: 8px; font-family: 'IBM Plex Mono', monospace; font-size: 12px; color: #334155;">
                                     <svg width="10" height="12" viewBox="0 0 10 12" fill="none" xmlns="http://www.w3.org/2000/svg">
                                         <rect x="1" y="5" width="8" height="6" rx="1" stroke="#475569" stroke-width="1.2"/>
@@ -246,33 +247,44 @@ if ($reviewScope !== 'dosen' && !$hasStaffReview) {
                     <h2 class="form-section-title" style="font-size: 22px; color: #1E293B;">Alur default</h2>
 
                     <div id="route-steps-list" style="margin-bottom: 16px;">
-                        <?php foreach ($approvalRoutes as $index => $route):
-                            $stepNumber = $index + 1;
-                            $isStaffStep = ($route['role_type'] ?? '') === 'staff_tu';
-                            $roleLabel = $isStaffStep
-                                ? ($reviewScope === 'jurusan' ? 'Admin Jurusan' : 'Admin Prodi')
-                                : (string) ($route['role_label'] ?? 'Pejabat');
-                            $actionType = ($route['action_type'] ?? 'verify') === 'sign' ? 'sign' : 'verify';
+                        <?php $hasTuReview = in_array($reviewScope, ['prodi', 'jurusan', 'keuangan'], true); ?>
+                        <?php if ($hasTuReview):
+                            $staffLabel = match ($reviewScope) {
+                                'jurusan' => 'Admin Jurusan',
+                                'keuangan' => 'Admin Keuangan',
+                                default => 'Admin Prodi',
+                            };
                         ?>
-                            <?php if ($stepNumber > 1): ?>
-                                <div class="route-step-connector" id="edit-conn-step-<?= $stepNumber ?>"><div class="route-step-connector-line"></div></div>
-                            <?php endif; ?>
-                            <div class="route-step-card" id="edit-step-card-<?= $stepNumber ?>" style="background: <?= $isStaffStep ? '#F1F5F9' : '#FFFFFF' ?>; border: 1px solid <?= $isStaffStep ? '#CBD5E1' : '#DDE3EC' ?>; padding: 13px 17px;">
-                                <input type="hidden" name="workflow_steps[]" value="<?= e($roleLabel) ?>" class="step-role-input">
-                                <input type="hidden" name="workflow_actions[]" value="<?= e($actionType) ?>">
+                            <div class="route-step-card route-auto-review-step" id="default-review-step" style="background: #F1F5F9; border: 1px solid #CBD5E1; padding: 13px 17px;">
+                                <div class="route-step-left">
+                                    <span class="route-step-badge-num">1</span>
+                                    <span class="route-pill-item">Periksa</span>
+                                    <span class="route-pill-item" id="step-1-examiner-label"><?= e($staffLabel) ?></span>
+                                </div>
+                            </div>
+                        <?php endif; ?>
+                        <?php foreach ($approvalRoutes as $index => $route):
+                            $stepNumber = $index + ($hasTuReview ? 2 : 1);
+                            $roleLabel = (string) ($route['role_label'] ?? 'Pejabat');
+                            $actionType = ($route['action_type'] ?? 'verify') === 'sign' ? 'sign' : 'verify';
+                            $roleOptions = array_values(array_unique([$roleLabel, 'Kajur', 'Kaprodi']));
+                        ?>
+                            <div class="route-step-connector" id="edit-conn-step-<?= $stepNumber ?>"><div class="route-step-connector-line"></div></div>
+                            <div class="route-step-card approval-step-card" id="edit-step-card-<?= $stepNumber ?>" style="padding: 13px 17px;">
                                 <div class="route-step-left">
                                     <span class="route-step-badge-num"><?= $stepNumber ?></span>
-                                    <span class="route-pill-item"><?= e($isStaffStep ? 'Periksa' : $roleLabel) ?></span>
-                                    <?php if ($isStaffStep): ?>
-                                        <span class="route-pill-item"><?= e($roleLabel) ?></span>
-                                    <?php else: ?>
-                                        <span class="route-pill-item"><?= $actionType === 'sign' ? 'Tanda Tangan' : 'ACC' ?></span>
-                                    <?php endif; ?>
+                                    <select name="workflow_steps[]" class="form-control-signet step-role-input step-role-select" style="width: auto;" aria-label="Jabatan langkah <?= $stepNumber ?>" onchange="syncWorkflowConfiguration()">
+                                        <?php foreach ($roleOptions as $option): ?>
+                                            <option value="<?= e($option) ?>" <?= $option === $roleLabel ? 'selected' : '' ?>><?= e($option) ?></option>
+                                        <?php endforeach; ?>
+                                    </select>
+                                    <select name="workflow_actions[]" class="form-control-signet step-action-input step-action-select" style="width: auto;" aria-label="Tindakan langkah <?= $stepNumber ?>" onchange="syncWorkflowConfiguration()">
+                                        <option value="verify" <?= $actionType === 'verify' ? 'selected' : '' ?>>ACC</option>
+                                        <option value="sign" <?= $actionType === 'sign' ? 'selected' : '' ?>>Tanda Tangan</option>
+                                    </select>
                                 </div>
-                                <?php if (!$isStaffStep): ?>
-                                    <button type="button" onclick="removeStepInEdit(<?= $stepNumber ?>)" aria-label="Hapus langkah <?= e($roleLabel) ?>" style="width: 28px; height: 28px; background: #FFFFFF; border: 1px solid #CBD5E1; border-radius: 4px; cursor: pointer;">&times;</button>
-                                <?php endif; ?>
-                                <div class="route-step-error-msg" id="edit-step-<?= $stepNumber ?>-error" style="display: none;">Jabatan sudah ada di alur ini.</div>
+                                <button type="button" class="step-remove-button" onclick="removeStepInEdit(<?= $stepNumber ?>)" aria-label="Hapus langkah <?= e($roleLabel) ?>">&times;</button>
+                                <div class="route-step-error-msg" style="display: none;">Jabatan sudah ada di alur ini.</div>
                             </div>
                         <?php endforeach; ?>
                     </div>
@@ -290,7 +302,7 @@ if ($reviewScope !== 'dosen' && !$hasStaffReview) {
                             <circle cx="7.5" cy="7.5" r="6.5" fill="#16A34A"/>
                             <path d="M4.8 7.5L6.6 9.3L10.2 5.7" stroke="white" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
                         </svg>
-                        <span>Alur valid: ada 1 penandatangan.</span>
+                        <span>Alur valid: setiap langkah memiliki tindakan.</span>
                     </div>
 
                     <!-- Figma Frame #257:1820 — Banner Peringatan Penanda Tidak Cocok -->
@@ -299,8 +311,8 @@ if ($reviewScope !== 'dosen' && !$hasStaffReview) {
                             <path d="M9 2L16.5 15H1.5L9 2Z" fill="#F59E0B"/>
                             <path d="M9 7V10M9 12.5H9.008" stroke="white" stroke-width="1.6" stroke-linecap="round"/>
                         </svg>
-                        <div>
-                            <strong>Penanda tidak cocok:</strong> <code>{{ttd_kajur}}</code> ada di template tetapi tidak ada langkah Tanda Tangan untuk Kajur.
+                        <div id="route-mismatch-message">
+                            <strong>Penanda tidak cocok:</strong> <code>{{ttd_kajur}}</code> tidak ada langkah Tanda Tangan untuk Kajur.
                         </div>
                     </div>
 
@@ -310,14 +322,15 @@ if ($reviewScope !== 'dosen' && !$hasStaffReview) {
                         <span>Alur tidak valid: jabatan ganda.</span>
                     </div>
                     <label class="form-field-label" for="input-template-markers">PENANDA SISTEM</label>
-                    <textarea name="template_markers" id="input-template-markers" rows="2" class="form-control-signet" placeholder="{{nomor_surat}}, {{ttd_kajur}}"><?= e(implode(', ', $systemPlaceholders)) ?></textarea>
+                    <textarea name="template_markers" id="input-template-markers" rows="2" class="form-control-signet" placeholder="{{nomor_surat}}, {{qr_verifikasi}}, {{ttd_kajur}}"><?= e(implode(', ', $systemPlaceholders)) ?></textarea>
+                    <div class="form-field-subtext">Wajib: {{nomor_surat}} dan {{qr_verifikasi}}. Penanda TTD wajib sesuai dengan langkah yang memilih Tanda Tangan.</div>
                 </div>
 
                 <!-- Card 2: Pratinjau untuk mahasiswa (Figma #253:952) -->
                 <div class="form-section-card" style="margin-bottom: 0;">
                     <h2 class="form-section-title" style="color: #064559; padding-bottom: 8px; border-bottom: 1px solid #DDE3EC;">Pratinjau untuk mahasiswa</h2>
 
-                    <div class="preview-timeline-container">
+                    <div class="preview-timeline-container" id="workflow-preview-timeline">
                         <!-- Node 1: Diajukan -->
                         <div class="preview-timeline-node">
                             <div class="preview-timeline-indicator"></div>
@@ -396,32 +409,11 @@ if ($reviewScope !== 'dosen' && !$hasStaffReview) {
 
 <script>
 function handleFlowChoiceChange(choice) {
-    const cardTu = document.getElementById('card-option-tu');
-    const cardDosen = document.getElementById('card-option-dosen');
-    const radioTu = document.getElementById('flow-choice-tu');
-    const radioDosen = document.getElementById('flow-choice-dosen');
-    const tuScopeWrapper = document.getElementById('tu-scope-wrapper');
-    const examinerWrapper = document.getElementById('examiner-field-wrapper');
     const scopeInput = document.getElementById('input-review-scope');
-
     if (choice === 'dosen') {
-        if (cardTu) cardTu.classList.remove('active');
-        if (cardDosen) cardDosen.classList.add('active');
-        if (radioDosen) radioDosen.checked = true;
-        if (tuScopeWrapper) tuScopeWrapper.style.display = 'none';
-        if (examinerWrapper) examinerWrapper.style.display = 'none';
-        if (scopeInput) {
-            scopeInput.value = 'dosen';
-        }
-    } else {
-        if (cardDosen) cardDosen.classList.remove('active');
-        if (cardTu) cardTu.classList.add('active');
-        if (radioTu) radioTu.checked = true;
-        if (tuScopeWrapper) tuScopeWrapper.style.display = '';
-        if (examinerWrapper) examinerWrapper.style.display = 'flex';
-        if (scopeInput && scopeInput.value === 'dosen') {
-            scopeInput.value = 'prodi';
-        }
+        if (scopeInput) scopeInput.value = 'dosen';
+    } else if (scopeInput && scopeInput.value === 'dosen') {
+        scopeInput.value = 'prodi';
     }
     syncReviewScope();
 }
@@ -440,21 +432,16 @@ function syncReviewScope() {
 
     const scope = scopeInput.value;
     const isDirectDosen = scope === 'dosen';
+    const hasTuReview = ['prodi', 'jurusan', 'keuangan'].includes(scope);
 
     if (cardTu && cardDosen && radioTu && radioDosen) {
-        if (isDirectDosen) {
-            cardTu.classList.remove('active');
-            cardDosen.classList.add('active');
-            radioDosen.checked = true;
-            if (tuScopeWrapper) tuScopeWrapper.style.display = 'none';
-        } else {
-            cardDosen.classList.remove('active');
-            cardTu.classList.add('active');
-            radioTu.checked = true;
-            if (tuScopeWrapper) tuScopeWrapper.style.display = '';
-        }
+        cardTu.classList.toggle('active', !isDirectDosen);
+        cardDosen.classList.toggle('active', isDirectDosen);
+        radioTu.checked = !isDirectDosen;
+        radioDosen.checked = isDirectDosen;
     }
-    const requiredUnitType = scope === 'jurusan' ? 'jurusan' : null;
+    if (tuScopeWrapper) tuScopeWrapper.style.display = isDirectDosen ? 'none' : '';
+    const requiredUnitType = ['jurusan', 'keuangan'].includes(scope) ? 'jurusan' : null;
 
     let selectedOption = unitSelect.options[unitSelect.selectedIndex];
     for (const option of unitSelect.options) {
@@ -469,17 +456,29 @@ function syncReviewScope() {
         }
     }
 
-    if (examinerWrapper) {
-        examinerWrapper.style.display = isDirectDosen ? 'none' : 'flex';
-    }
+    if (examinerWrapper) examinerWrapper.style.display = hasTuReview ? 'flex' : 'none';
     if (examinerDisplay) {
-        examinerDisplay.value = scope === 'jurusan' ? 'Admin Jurusan' : 'Admin Prodi sesuai Prodi mahasiswa';
+        examinerDisplay.value = ({
+            prodi: 'Admin Prodi sesuai Prodi mahasiswa',
+            jurusan: 'Admin Jurusan',
+            keuangan: 'Admin Keuangan',
+        })[scope] || '-';
     }
+    const reviewStep = document.getElementById('default-review-step');
+    if (reviewStep) reviewStep.style.display = hasTuReview ? '' : 'none';
+    const reviewLabel = document.getElementById('step-1-examiner-label');
+    if (reviewLabel) reviewLabel.textContent = examinerDisplay ? examinerDisplay.value : '';
+    const firstConnector = document.getElementById('edit-conn-step-2');
+    if (firstConnector) firstConnector.style.display = hasTuReview ? '' : 'none';
+    syncStepNumbers();
+    syncRequiredMarkers();
+    renderWorkflowPreview();
+    validateWorkflow();
 }
 
 document.addEventListener('DOMContentLoaded', function() {
     syncReviewScope();
-    validateWorkflow();
+    syncWorkflowConfiguration();
 
     const form = document.getElementById('form-edit-doctype');
     if (form) {
@@ -510,59 +509,42 @@ function addNewStepInEdit() {
     const list = document.getElementById('route-steps-list');
     if (!list) return;
 
-    const currentNumbers = Array.from(list.querySelectorAll('.route-step-card')).map(card => {
-        const match = card.id.match(/edit-step-card-(\d+)$/);
-        return match ? Number(match[1]) : 0;
-    });
-    const nextNum = Math.max(0, ...currentNumbers) + 1;
-    const hasKajur = Array.from(list.querySelectorAll('.step-role-input')).some(input => input.value.toLowerCase().includes('kajur'));
-    const role = hasKajur ? 'Kaprodi' : 'Kajur';
-    const action = role.toLowerCase().includes('kajur') ? 'sign' : 'verify';
-
+    const roleInputs = Array.from(list.querySelectorAll('.step-role-input'));
+    const role = roleInputs.some(input => input.value === 'Kajur') ? 'Kaprodi' : 'Kajur';
+    const stepId = Date.now();
     const connDiv = document.createElement('div');
     connDiv.className = 'route-step-connector';
-    connDiv.id = 'edit-conn-step-' + nextNum;
     connDiv.innerHTML = '<div class="route-step-connector-line"></div>';
     list.appendChild(connDiv);
 
     const stepDiv = document.createElement('div');
-    stepDiv.className = 'route-step-card';
-    stepDiv.id = 'edit-step-card-' + nextNum;
-    stepDiv.style.background = '#FFFFFF';
-    stepDiv.style.border = '1px solid #DDE3EC';
-    stepDiv.style.borderRadius = '12px';
+    stepDiv.className = 'route-step-card approval-step-card';
+    stepDiv.id = 'edit-step-card-' + stepId;
     stepDiv.style.padding = '13px 17px';
     stepDiv.innerHTML = `
-        <input type="hidden" name="workflow_steps[]" value="${role}" class="step-role-input">
-        <input type="hidden" name="workflow_actions[]" value="${action}">
         <div class="route-step-left">
-            <span class="route-step-badge-num">${nextNum}</span>
-            <span class="route-pill-item">${role}</span>
-            <span class="route-pill-item" style="display: inline-flex; align-items: center; gap: 6px;">
-                <span style="color: #1E293B; font-weight: 500;">${action === 'sign' ? 'Tanda Tangan' : 'ACC'}</span>
-            </span>
+            <span class="route-step-badge-num"></span>
+            <select name="workflow_steps[]" class="form-control-signet step-role-input step-role-select" style="width: auto;" aria-label="Jabatan langkah baru" onchange="syncWorkflowConfiguration()">
+                <option value="Kajur" ${role === 'Kajur' ? 'selected' : ''}>Kajur</option>
+                <option value="Kaprodi" ${role === 'Kaprodi' ? 'selected' : ''}>Kaprodi</option>
+            </select>
+            <select name="workflow_actions[]" class="form-control-signet step-action-input step-action-select" style="width: auto;" aria-label="Tindakan langkah baru" onchange="syncWorkflowConfiguration()">
+                <option value="verify" selected>ACC</option>
+                <option value="sign">Tanda Tangan</option>
+            </select>
         </div>
-        <div style="display: flex; align-items: center; gap: 6px; padding-left: 4px;">
-            <button type="button" onclick="removeStepInEdit(${nextNum})" style="width: 28px; height: 28px; background: #FFFFFF; border: 1px solid #CBD5E1; border-radius: 4px; display: inline-flex; align-items: center; justify-content: center; cursor: pointer;">
-                <svg width="11" height="12" viewBox="0 0 11 12" fill="none" xmlns="http://www.w3.org/2000/svg">
-                    <path d="M1.5 3H9.5M3.8 3V2C3.8 1.45 4.25 1 4.8 1H6.2C6.75 1 7.2 1.45 7.2 2V3M2.6 3V9.5C2.6 10.05 3.05 10.5 3.6 10.5H7.4C7.95 10.5 8.4 10.05 8.4 9.5V3" stroke="#EF4444" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
-                </svg>
-            </button>
-        </div>
-        <div class="route-step-error-msg" id="edit-step-${nextNum}-error" style="display: none;">Jabatan sudah ada di alur ini.</div>
+        <button type="button" class="step-remove-button" onclick="removeStepInEdit(${stepId})" aria-label="Hapus langkah">&times;</button>
+        <div class="route-step-error-msg" style="display: none;">Jabatan sudah ada di alur ini.</div>
     `;
     list.appendChild(stepDiv);
 
-    validateWorkflow();
+    syncWorkflowConfiguration();
 }
 
 function removeStepInEdit(stepNum) {
     const card = document.getElementById('edit-step-card-' + stepNum);
-    const conn = document.getElementById('edit-conn-step-' + stepNum);
     if (card) card.remove();
-    if (conn) conn.remove();
-
-    validateWorkflow();
+    syncWorkflowConfiguration();
 }
 
 /**
@@ -602,29 +584,142 @@ function checkDuplicateRoles() {
 }
 
 function checkTemplateMismatch() {
-    const stepInputs = document.querySelectorAll('#route-steps-list .step-role-input');
-    const roles = Array.from(stepInputs).map(i => i.value.trim().toLowerCase());
-    const hasKajur = roles.some(r => r.includes('kajur'));
-
+    const scope = document.getElementById('input-review-scope')?.value;
+    const markerField = document.getElementById('input-template-markers');
+    const markers = markerField ? (markerField.value.match(/\{\{[a-zA-Z0-9_]+\}\}/g) || []) : [];
+    const expected = ['{{nomor_surat}}', '{{qr_verifikasi}}'];
+    document.querySelectorAll('#route-steps-list .approval-step-card').forEach(card => {
+        const role = card.querySelector('.step-role-input')?.value || '';
+        const action = card.querySelector('.step-action-input')?.value || 'verify';
+        if (action === 'sign') expected.push(signatureMarkerForRole(role));
+    });
+    const required = Array.from(new Set(expected));
+    const missing = required.filter(marker => !markers.includes(marker));
+    const unexpected = markers.filter(marker => /^{{ttd_[a-z0-9_]+}}$/i.test(marker) && !required.includes(marker));
     const mismatchBox = document.getElementById('route-mismatch-box');
-    const hasMismatch = !hasKajur;
+    const hasMismatch = scope !== 'dosen' && (missing.length > 0 || unexpected.length > 0);
 
     if (mismatchBox) {
         mismatchBox.style.display = hasMismatch ? 'flex' : 'none';
     }
+    const mismatchMessage = document.getElementById('route-mismatch-message');
+    if (mismatchMessage && hasMismatch) {
+        mismatchMessage.textContent = missing.length
+            ? 'Template wajib memuat ' + missing[0] + ' sesuai alur Tanda Tangan.'
+            : unexpected[0] + ' tidak memiliki langkah Tanda Tangan yang sesuai.';
+    }
 
     return hasMismatch;
+}
+
+function signatureMarkerForRole(role) {
+    const value = role.toLowerCase();
+    if (value.includes('kajur')) return '{{ttd_kajur}}';
+    if (value.includes('kaprodi')) return '{{ttd_kaprodi}}';
+    return '{{ttd_' + value.replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '') + '}}';
+}
+
+function syncRequiredMarkers() {
+    const markerField = document.getElementById('input-template-markers');
+    if (!markerField) return;
+    const current = markerField.value.match(/\{\{[a-zA-Z0-9_]+\}\}/g) || [];
+    const markers = ['{{nomor_surat}}', '{{qr_verifikasi}}'].concat(
+        current.filter(marker => !/^{{ttd_[a-z0-9_]+}}$/i.test(marker))
+    );
+    document.querySelectorAll('#route-steps-list .approval-step-card').forEach(card => {
+        const role = card.querySelector('.step-role-input')?.value || '';
+        const action = card.querySelector('.step-action-input')?.value || 'verify';
+        if (action === 'sign') markers.push(signatureMarkerForRole(role));
+    });
+    markerField.value = Array.from(new Set(markers)).join(', ');
+}
+
+function syncStepNumbers() {
+    const hasTuReview = ['prodi', 'jurusan', 'keuangan'].includes(document.getElementById('input-review-scope')?.value);
+    document.querySelectorAll('#route-steps-list .approval-step-card').forEach((card, index) => {
+        const number = card.querySelector('.route-step-badge-num');
+        if (number) number.textContent = String(index + (hasTuReview ? 2 : 1));
+    });
+}
+
+function syncWorkflowConfiguration() {
+    syncStepNumbers();
+    syncRequiredMarkers();
+    renderWorkflowPreview();
+    validateWorkflow();
+}
+
+function renderWorkflowPreview() {
+    const timeline = document.getElementById('workflow-preview-timeline');
+    const scope = document.getElementById('input-review-scope')?.value || 'prodi';
+    if (!timeline) return;
+
+    const steps = [{ label: 'Diajukan', sub: 'Dimas Prakoso (Pemohon)' }];
+    if (['prodi', 'jurusan', 'keuangan'].includes(scope)) {
+        const examinerLabels = {
+            prodi: 'Admin Prodi',
+            jurusan: 'Admin Jurusan',
+            keuangan: 'Admin Keuangan',
+        };
+        steps.push({ label: 'Diperiksa TU', sub: examinerLabels[scope], badge: 'Periksa' });
+    }
+
+    if (scope === 'dosen') {
+        steps.push({ label: 'Dosen Tujuan', sub: 'Penandatangan', badge: 'Tanda Tangan' });
+    } else {
+        document.querySelectorAll('#route-steps-list .approval-step-card').forEach(card => {
+            const role = card.querySelector('.step-role-input')?.value || 'Pejabat';
+            const action = card.querySelector('.step-action-input')?.value || 'verify';
+            steps.push({ label: role, badge: action === 'sign' ? 'Tanda Tangan' : 'ACC' });
+        });
+    }
+    steps.push({ label: 'Selesai', end: true });
+
+    timeline.replaceChildren(...steps.map(step => {
+        const node = document.createElement('div');
+        node.className = 'preview-timeline-node';
+        const indicator = document.createElement('div');
+        indicator.className = 'preview-timeline-indicator' + (step.end ? ' finish' : (step.badge ? ' dashed' : ''));
+        if (step.end) {
+            indicator.innerHTML = '<svg width="14" height="14" viewBox="0 0 14 14" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M3 7L5.8 9.8L11 4.5" stroke="#0C7D9E" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+        }
+
+        const content = document.createElement('div');
+        content.className = 'preview-timeline-content';
+        const title = document.createElement('div');
+        title.className = 'preview-timeline-title';
+        title.textContent = step.label;
+        if (step.end || step.badge) title.style.color = step.end ? '#94A3B8' : '#5B6B82';
+        content.appendChild(title);
+        if (step.sub) {
+            const subtitle = document.createElement('div');
+            subtitle.className = 'preview-timeline-sub';
+            subtitle.textContent = step.sub;
+            content.appendChild(subtitle);
+        }
+        if (step.badge) {
+            const badge = document.createElement('span');
+            badge.className = step.badge === 'ACC' ? 'badge-timeline-acc' : 'badge-timeline-wait';
+            badge.textContent = step.badge;
+            content.appendChild(badge);
+        }
+        node.append(indicator, content);
+        return node;
+    }));
 }
 
 function validateWorkflow() {
     const hasDuplicate = checkDuplicateRoles();
     const hasMismatch = checkTemplateMismatch();
     const validBanner = document.getElementById('edit-route-valid-banner');
+    const hasSteps = document.querySelectorAll('#route-steps-list .approval-step-card').length > 0;
+    const directFlow = document.getElementById('input-review-scope')?.value === 'dosen';
 
     if (validBanner) {
-        validBanner.style.display = (!hasDuplicate && !hasMismatch) ? 'flex' : 'none';
+        validBanner.style.display = (!hasDuplicate && !hasMismatch && (hasSteps || directFlow)) ? 'flex' : 'none';
     }
 
-    return !hasDuplicate && !hasMismatch;
+    return !hasDuplicate && !hasMismatch && (hasSteps || directFlow);
 }
 </script>
+<script src="<?= asset('js/template-upload.js') ?>"></script>

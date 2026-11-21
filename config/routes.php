@@ -47,6 +47,7 @@ $router->post('/my-documents/{id}/reupload', [MyDocumentController::class, 'reup
 
 // === Pengajuan Dokumen — Role Mahasiswa (Fase 3) ===
 $router->get('/submissions/create', [SubmissionController::class, 'create'], ['auth', 'role:mahasiswa']);
+$router->post('/submissions/validate-upload', [SubmissionController::class, 'validateUpload'], ['auth', 'role:mahasiswa', 'csrf']);
 $router->post('/submissions/store', [SubmissionController::class, 'store'], ['auth', 'role:mahasiswa', 'csrf']);
 
 // === Tanda Tangan Sendiri / Mandiri (Fase 5) ===
@@ -114,6 +115,7 @@ $router->get('/staff/batch/result', [\App\Controllers\Staff\BatchSubmissionContr
 
 $router->get('/staff/document-types', [\App\Controllers\Staff\DocumentTypeController::class, 'index'], ['auth', 'role:staff_tu']);
 $router->get('/staff/document-types/create', [\App\Controllers\Staff\DocumentTypeController::class, 'create'], ['auth', 'role:staff_tu']);
+$router->post('/staff/document-types/validate-template', [\App\Controllers\Staff\DocumentTypeController::class, 'validateTemplateUpload'], ['auth', 'role:staff_tu', 'csrf']);
 $router->post('/staff/document-types/store', [\App\Controllers\Staff\DocumentTypeController::class, 'store'], ['auth', 'role:staff_tu', 'csrf']);
 $router->get('/staff/document-types/{id}/edit', [\App\Controllers\Staff\DocumentTypeController::class, 'edit'], ['auth', 'role:staff_tu']);
 $router->post('/staff/document-types/{id}/update', [\App\Controllers\Staff\DocumentTypeController::class, 'update'], ['auth', 'role:staff_tu', 'csrf']);

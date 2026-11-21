@@ -1,6 +1,11 @@
 <?php
 $currentPath = (new \Core\Request())->getPath();
 $currentUser = auth_user();
+$staffQueueStats = (new \App\Models\Document())->getStaffDashboardStats(
+    (int) ($currentUser['academic_unit_id'] ?? 0),
+    (string) ($currentUser['academic_unit_type'] ?? 'prodi')
+);
+$staffQueueCount = (int) ($staffQueueStats['count_checking_staff'] ?? 0);
 
 // Tentukan apakah user adalah Admin Jurusan
 $serviceCat = (string) ($currentUser['service_category'] ?? $currentUser['staff_service_category'] ?? '');
@@ -30,6 +35,9 @@ $isJurusanAdmin = (stripos($serviceCat, 'Jurusan') !== false || ($unitType === '
                     <path d="M5 9.5H12M5 13H10M5.5 2.5H3.5C2.39543 2.5 1.5 3.39543 1.5 4.5V15.5C1.5 16.6046 2.39543 17.5 3.5 17.5H13.5C14.6046 17.5 15.5 16.6046 15.5 15.5V4.5C15.5 3.39543 14.6046 2.5 13.5 2.5H11.5M5.5 2.5C5.5 1.94772 5.94772 1.5 6.5 1.5H10.5C11.0523 1.5 11.5 1.94772 11.5 2.5M5.5 2.5C5.5 3.05228 5.94772 3.5 6.5 3.5H10.5C11.0523 3.5 11.5 3.05228 11.5 2.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
                 </svg>
                 <span>Antrean Dokumen</span>
+                <?php if ($staffQueueCount > 0): ?>
+                    <span class="sidebar-badge" aria-label="<?= $staffQueueCount ?> dokumen menunggu pemeriksaan"><?= $staffQueueCount > 99 ? '99+' : $staffQueueCount ?></span>
+                <?php endif; ?>
             </a>
         </li>
 

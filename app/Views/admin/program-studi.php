@@ -185,6 +185,7 @@ $listUrl = '/admin/program-studi';
                     <div class="admin-form-group">
                         <label class="admin-form-label">Kode Unit *</label>
                         <input type="text" name="code" class="admin-form-input" placeholder="mis. TI" required>
+                        <span class="admin-form-help">Kode unit harus unik untuk seluruh jurusan dan program studi.</span>
                     </div>
                     <div class="admin-form-group">
                         <label class="admin-form-label">Jenjang *</label>

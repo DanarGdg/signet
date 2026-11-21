@@ -16,6 +16,24 @@ use PDO;
  */
 class DosenDashboard extends Model {
 
+    public function pendingActionCount(int $userId): int {
+        $stmt = $this->db->prepare("
+            SELECT COUNT(DISTINCT d.id)
+            FROM document_approval_steps das
+            JOIN documents d ON d.id = das.document_id
+            WHERE das.approver_user_id = :uid
+              AND das.status = 'pending'
+              AND das.step_order = d.current_step
+              AND (
+                  (das.action_type = 'sign' AND d.status = 'waiting_signature')
+                  OR (das.action_type = 'verify' AND d.status = 'in_verification')
+                  OR (d.route_type = 'langsung_dosen' AND d.status IN ('in_verification', 'waiting_signature'))
+              )
+        ");
+        $stmt->execute(['uid' => $userId]);
+        return (int) $stmt->fetchColumn();
+    }
+
     /**
      * Mengambil ringkasan metrik kartu beranda, 5 dokumen prioritas teratas,
      * serta jumlah dokumen terlama (> 2 hari).
@@ -469,6 +487,7 @@ class DosenDashboard extends Model {
             LEFT JOIN lecturers l ON das.approver_user_id = l.user_id
             LEFT JOIN staff st ON das.approver_user_id = st.user_id
             WHERE das.document_id = :doc_id
+              AND NOT (das.step_order = 0 AND das.role_type = 'staff_tu')
             ORDER BY das.step_order ASC
         ");
         $allStepsStmt->execute(['doc_id' => $documentId]);

@@ -68,11 +68,13 @@ class Document extends Model {
             LEFT JOIN staff current_staff 
                 ON current_staff.user_id = current_step_info.approver_user_id
             LEFT JOIN (
-                SELECT das.document_id, COALESCE(l.name, st.name) AS name
+                SELECT das.document_id,
+                       GROUP_CONCAT(DISTINCT COALESCE(l.name, st.name) ORDER BY das.step_order SEPARATOR ', ') AS name
                 FROM document_approval_steps das
                 LEFT JOIN lecturers l ON das.approver_user_id = l.user_id
                 LEFT JOIN staff st ON das.approver_user_id = st.user_id
                 WHERE das.action_type = 'sign'
+                GROUP BY das.document_id
             ) signer_info ON signer_info.document_id = d.id
             LEFT JOIN letter_numbers ln ON d.id = ln.document_id
             WHERE d.applicant_user_id = :user_id
@@ -140,15 +142,15 @@ class Document extends Model {
                    COALESCE(s.nim, l.nip, sf.nip, '-') AS submitter_nim,
                    COALESCE(su.email, 'info@politeknik.ac.id') AS submitter_email,
                    COALESCE(au_sub.name, 'Teknik Informatika') AS submitter_unit,
-                   COALESCE(signer.name, sig_l.name, s.name, l.name, 'Pejabat Penandatangan') AS signer_name,
-                   COALESCE(signer.nip, sig_l.nip, s.nim, l.nip, '-') AS signer_nip,
+                   COALESCE(sig_l.name, signer.name, s.name, l.name, 'Pejabat Penandatangan') AS signer_name,
+                   COALESCE(sig_l.nip, signer.nip, s.nim, l.nip, '-') AS signer_nip,
                    COALESCE(signer.position, 'Pejabat Institusi') AS signer_role,
-                   COALESCE(usc_signer.signature_image, usc_sig.signature_image) AS signer_signature,
+                   usc_sig.signature_image AS signer_signature,
                    COALESCE(signer_au.name, au_sub.name) AS signer_unit,
                    COALESCE(st.name, '-') AS staff_name,
-                   COALESCE(sig_final.signature_hash, sig.signature_hash) AS signature_hash,
-                   COALESCE(sig_final.signed_at, sig.signed_at, d.updated_at) AS signed_at,
-                   COALESCE(sig_final.signature_type, sig.signature_type) AS signature_type
+                   sig_final.signature_hash AS signature_hash,
+                   COALESCE(sig_final.signed_at, d.updated_at) AS signed_at,
+                   sig_final.signature_type AS signature_type
             FROM {$this->table} d
             LEFT JOIN document_types dt ON d.document_type_id = dt.id
             LEFT JOIN users su ON d.applicant_user_id = su.id
@@ -157,9 +159,12 @@ class Document extends Model {
             LEFT JOIN staff sf ON su.id = sf.user_id
             LEFT JOIN academic_units au_sub ON COALESCE(d.applicant_academic_unit_id, s.academic_unit_id, l.academic_unit_id, sf.academic_unit_id) = au_sub.id
             LEFT JOIN letter_numbers ln ON d.id = ln.document_id
-            LEFT JOIN signatures sig ON d.id = sig.document_id
             LEFT JOIN (
-                SELECT s1.*
+                SELECT s1.document_id,
+                       s1.user_id,
+                       s1.signature_hash,
+                       s1.signed_at,
+                       s1.signature_type
                 FROM signatures s1
                 JOIN (
                     SELECT document_id, MAX(id) AS max_id
@@ -167,18 +172,22 @@ class Document extends Model {
                     GROUP BY document_id
                 ) s2 ON s1.id = s2.max_id
             ) sig_final ON d.id = sig_final.document_id
-            LEFT JOIN lecturers sig_l ON COALESCE(sig_final.user_id, sig.user_id) = sig_l.user_id
-            LEFT JOIN user_signature_credentials usc_sig ON COALESCE(sig_final.user_id, sig.user_id) = usc_sig.user_id
-            LEFT JOIN document_approval_steps das_sign ON das_sign.document_id = d.id AND das_sign.action_type = 'sign'
+            LEFT JOIN lecturers sig_l ON sig_final.user_id = sig_l.user_id
+            LEFT JOIN user_signature_credentials usc_sig ON sig_final.user_id = usc_sig.user_id
+            LEFT JOIN (
+                SELECT das.document_id, MIN(das.approver_user_id) AS approver_user_id
+                FROM document_approval_steps das
+                WHERE das.action_type = 'sign'
+                GROUP BY das.document_id
+            ) das_sign ON das_sign.document_id = d.id
             LEFT JOIN lecturers signer ON das_sign.approver_user_id = signer.user_id
             LEFT JOIN academic_units signer_au ON signer.academic_unit_id = signer_au.id
-            LEFT JOIN user_signature_credentials usc_signer ON das_sign.approver_user_id = usc_signer.user_id
             LEFT JOIN staff st ON d.created_by = st.user_id
             WHERE d.submission_code IN (:c1, :c2, :c3, :c4, :c5)
                OR d.letter_number IN (:c6, :c7, :c8, :c9, :c10)
                OR ln.letter_number IN (:c11, :c12, :c13, :c14, :c15)
-               OR sig.signature_hash = :c_hash
-               OR LOWER(sig.signature_hash) = :c_hash_lower
+               OR sig_final.signature_hash = :c_hash
+               OR LOWER(sig_final.signature_hash) = :c_hash_lower
             ORDER BY d.id DESC
             LIMIT 1
         ";
@@ -377,11 +386,13 @@ class Document extends Model {
             LEFT JOIN lecturers lect_step ON lect_step.user_id = step_cur.approver_user_id
             LEFT JOIN staff staff_step ON staff_step.user_id = step_cur.approver_user_id
             LEFT JOIN (
-                SELECT das.document_id, COALESCE(l.name, st.name) AS name
+                SELECT das.document_id,
+                       GROUP_CONCAT(COALESCE(l.name, st.name) ORDER BY das.step_order SEPARATOR ', ') AS name
                 FROM document_approval_steps das
                 LEFT JOIN lecturers l ON das.approver_user_id = l.user_id
                 LEFT JOIN staff st ON das.approver_user_id = st.user_id
                 WHERE das.action_type = 'sign'
+                GROUP BY das.document_id
             ) signer_info ON signer_info.document_id = d.id
             WHERE d.applicant_user_id = :user_id
               AND d.status IN ('checking_staff', 'in_verification', 'waiting_signature')
@@ -534,20 +545,25 @@ class Document extends Model {
                    dt.category AS document_category,
                    COALESCE(ln.letter_number, d.letter_number, '-') AS letter_number,
                    COALESCE(lect_ver.name, staff_ver.name, 'Admin Jurusan') AS assigned_staff_name,
-                   COALESCE(lect_sign.name, staff_sign.name, 'Ketua Jurusan') AS target_signer_name,
+                   COALESCE(signer_summary.names, 'Ketua Jurusan') AS target_signer_name,
                    d.created_at,
                    d.updated_at
             FROM {$this->table} d
             JOIN document_types dt ON d.document_type_id = dt.id
             LEFT JOIN letter_numbers ln ON d.id = ln.document_id
-            LEFT JOIN document_approval_steps das_sign 
-                ON das_sign.document_id = d.id AND das_sign.action_type = 'sign'
-            LEFT JOIN lecturers lect_sign ON lect_sign.user_id = das_sign.approver_user_id
-            LEFT JOIN staff staff_sign ON staff_sign.user_id = das_sign.approver_user_id
             LEFT JOIN document_approval_steps das_ver 
                 ON das_ver.document_id = d.id AND das_ver.action_type = 'verify' AND das_ver.step_order = 1
             LEFT JOIN lecturers lect_ver ON lect_ver.user_id = das_ver.approver_user_id
             LEFT JOIN staff staff_ver ON staff_ver.user_id = das_ver.approver_user_id
+            LEFT JOIN (
+                SELECT sig.document_id,
+                       GROUP_CONCAT(COALESCE(l.name, st.name) ORDER BY das.step_order SEPARATOR ', ') AS names
+                FROM signatures sig
+                JOIN document_approval_steps das ON das.id = sig.document_approval_step_id
+                LEFT JOIN lecturers l ON sig.user_id = l.user_id
+                LEFT JOIN staff st ON sig.user_id = st.user_id
+                GROUP BY sig.document_id
+            ) signer_summary ON signer_summary.document_id = d.id
             WHERE d.applicant_user_id = :user_id
               AND d.status = 'signed'
               AND d.route_type != 'tanda_tangan_mandiri'
@@ -728,16 +744,37 @@ class Document extends Model {
      *
      * Aturan (lihat review_scope pada document_types):
      * - prodi  : hanya dokumen mahasiswa Prodi tersebut, dengan jenis milik Prodi/Jurusan induknya/global.
-     * - jurusan: hanya jenis milik Jurusan tersebut, untuk mahasiswa Jurusan itu atau Prodi anaknya.
-     * - dosen  : tidak pernah menjadi kewenangan Staff TU.
+     * - jurusan  : jenis dengan pemeriksaan Admin Jurusan pada unit terkait.
+     * - keuangan : jenis dengan pemeriksaan Admin Keuangan pada Jurusan terkait.
+     * - dosen/none: tidak pernah menjadi kewenangan Staff TU.
      *
      * @param array<string, int> $params
      */
-    private function staffScopePredicate(string $unitType, int $academicUnitId, array &$params): string {
+    private function staffScopePredicate(string $unitType, int $academicUnitId, array &$params, string $serviceCategory = ''): string {
         $effectiveUnit = 'COALESCE(d.applicant_academic_unit_id, s.academic_unit_id)';
 
         $params['scope_applicant_unit'] = $academicUnitId;
         $params['scope_owner_unit'] = $academicUnitId;
+
+        if ($serviceCategory === '') {
+            $serviceCategory = strtolower($unitType) === 'jurusan' ? 'Admin Jurusan' : 'Admin Prodi';
+        }
+
+        if ($serviceCategory === 'Admin Keuangan') {
+            if (strtolower($unitType) !== 'jurusan') {
+                return ' AND 1 = 0';
+            }
+            $params['scope_parent_unit'] = $academicUnitId;
+            return " AND dt.review_scope = 'keuangan'
+                      AND dt.academic_unit_id = :scope_owner_unit
+                      AND (
+                          {$effectiveUnit} = :scope_applicant_unit
+                          OR {$effectiveUnit} IN (
+                              SELECT child.id FROM academic_units child
+                              WHERE child.parent_id = :scope_parent_unit
+                          )
+                      )";
+        }
 
         if (strtolower($unitType) === 'jurusan') {
             $params['scope_parent_unit'] = $academicUnitId;
@@ -750,6 +787,10 @@ class Document extends Model {
                               WHERE child.parent_id = :scope_parent_unit
                           )
                       )";
+        }
+
+        if ($serviceCategory !== 'Admin Prodi') {
+            return ' AND 1 = 0';
         }
 
         $params['scope_parent_lookup'] = $academicUnitId;
@@ -791,14 +832,16 @@ class Document extends Model {
         }
 
         $stmt = $this->db->prepare("
-            SELECT st.academic_unit_id
+            SELECT st.academic_unit_id, st.service_category
             FROM staff st
             JOIN users u ON u.id = st.user_id
             WHERE st.user_id = :uid AND u.role = 'staff_tu' AND u.is_active = 1
             LIMIT 1
         ");
         $stmt->execute(['uid' => $staffUserId]);
-        $unitId = $stmt->fetchColumn();
+        $staffRow = $stmt->fetch(\PDO::FETCH_ASSOC);
+        $unitId = $staffRow['academic_unit_id'] ?? false;
+        $serviceCategory = (string) ($staffRow['service_category'] ?? '');
 
         if ($unitId === false) {
             // Dukungan ADR 0009: unit dapat menunjuk admin_user_id tanpa baris staff.
@@ -811,10 +854,41 @@ class Document extends Model {
             ");
             $stmt->execute(['uid' => $staffUserId]);
             $unitId = $stmt->fetchColumn();
+            $serviceCategory = strtolower($unitType) === 'jurusan' ? 'Admin Jurusan' : 'Admin Prodi';
         }
 
         if ($unitId === false) {
             return false;
+        }
+
+        if ($serviceCategory === 'Admin Keuangan') {
+            if (strtolower($unitType) !== 'jurusan') {
+                return false;
+            }
+            $stmtFinance = $this->db->prepare("
+                SELECT d.id
+                FROM {$this->table} d
+                JOIN document_types dt ON dt.id = d.document_type_id
+                LEFT JOIN students s ON s.user_id = d.applicant_user_id AND d.applicant_type = 'mahasiswa'
+                LEFT JOIN lecturers l ON l.user_id = d.applicant_user_id AND d.applicant_type = 'dosen'
+                WHERE d.id = :doc_id
+                  AND dt.review_scope = 'keuangan'
+                  AND dt.academic_unit_id = :owner_unit
+                  AND (
+                      COALESCE(d.applicant_academic_unit_id, s.academic_unit_id, l.academic_unit_id) = :applicant_unit
+                      OR COALESCE(d.applicant_academic_unit_id, s.academic_unit_id, l.academic_unit_id) IN (
+                          SELECT child.id FROM academic_units child WHERE child.parent_id = :parent_unit
+                      )
+                  )
+                LIMIT 1
+            ");
+            $stmtFinance->execute([
+                'doc_id' => $documentId,
+                'owner_unit' => (int) $unitId,
+                'applicant_unit' => (int) $unitId,
+                'parent_unit' => (int) $unitId,
+            ]);
+            return $stmtFinance->fetchColumn() !== false;
         }
 
         // 2. Evaluasi kewenangan unit staf atas dokumen pemohon dosen, internal, atau mahasiswa
@@ -848,7 +922,7 @@ class Document extends Model {
 
             $unitCondition = "{$effectiveUnit} = :scope_applicant_unit";
 
-            $studentReviewScopeCondition = "
+            $studentReviewScopeCondition = $serviceCategory === 'Admin Prodi' ? "
                 dt.review_scope = 'prodi'
                 AND (
                     dt.academic_unit_id = :scope_owner_unit
@@ -858,7 +932,7 @@ class Document extends Model {
                         WHERE id = :scope_parent_lookup AND type = 'prodi'
                     )
                 )
-            ";
+            " : '1 = 0';
         }
 
         $sql = "
@@ -919,7 +993,7 @@ class Document extends Model {
     /**
      * Mengambil antrean dokumen untuk Staff TU berdasarkan unit akademik & tab status (v2).
      */
-    public function getStaffQueue(int $academicUnitId, string $unitType = 'prodi', string $tab = 'needs_review', ?string $search = null, ?int $typeId = null, ?int $excludeCreatedBy = null): array {
+    public function getStaffQueue(int $academicUnitId, string $unitType = 'prodi', string $tab = 'needs_review', ?string $search = null, ?int $typeId = null, ?int $excludeCreatedBy = null, string $serviceCategory = ''): array {
         $sql = "
             SELECT 
                 d.id,
@@ -958,7 +1032,7 @@ class Document extends Model {
             $params['exclude_created_by'] = $excludeCreatedBy;
         }
 
-        $sql .= $this->staffScopePredicate($unitType, $academicUnitId, $params);
+        $sql .= $this->staffScopePredicate($unitType, $academicUnitId, $params, $serviceCategory);
 
 
         if ($tab === 'needs_review') {
@@ -1070,7 +1144,7 @@ class Document extends Model {
     /**
      * Menghitung counter antrean dokumen Staff TU untuk 4 tab dan stat cards (v2).
      */
-    public function getStaffQueueCounts(int $academicUnitId, string $unitType = 'prodi', ?int $excludeCreatedBy = null): array {
+    public function getStaffQueueCounts(int $academicUnitId, string $unitType = 'prodi', ?int $excludeCreatedBy = null, string $serviceCategory = ''): array {
         $sql = "
             SELECT d.status, COUNT(*) AS total
             FROM {$this->table} d
@@ -1085,7 +1159,7 @@ class Document extends Model {
             $params['exclude_created_by'] = $excludeCreatedBy;
         }
 
-        $sql .= $this->staffScopePredicate($unitType, $academicUnitId, $params);
+        $sql .= $this->staffScopePredicate($unitType, $academicUnitId, $params, $serviceCategory);
 
 
         $sql .= " GROUP BY d.status";

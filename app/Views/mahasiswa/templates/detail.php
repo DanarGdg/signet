@@ -18,6 +18,135 @@ $templateDescription = !empty($template['type_description'])
 ?>
 
 <style>
+    .template-detail-actions {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        flex-wrap: wrap;
+    }
+    .template-detail-action {
+        min-height: 42px;
+        padding: 0 16px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        border: 1px solid #0C7D9E;
+        border-radius: 4px;
+        background: #FFFFFF;
+        color: #0C7D9E;
+        font-size: 14px;
+        font-weight: 600;
+        text-decoration: none;
+        transition: background 0.18s ease, color 0.18s ease, transform 0.18s ease;
+    }
+    .template-detail-action:hover {
+        background: #F0F9FC;
+        transform: translateY(-1px);
+    }
+    .template-detail-action--primary {
+        background: #0C7D9E;
+        color: #FFFFFF;
+    }
+    .template-detail-action--primary:hover {
+        background: #096A86;
+        color: #FFFFFF;
+    }
+    .template-detail-preview {
+        background: #FFFFFF;
+        border: 1px solid #DDE3EC;
+        border-radius: 4px;
+        padding: 20px;
+        margin-bottom: 24px;
+        box-shadow: 0 2px 4px rgba(0, 0, 0, 0.06);
+    }
+    .template-detail-preview iframe {
+        width: 100%;
+        height: 650px;
+        border: 1px solid #DDE3EC;
+        border-radius: 4px;
+        background: #525659;
+    }
+    .docx-preview-stage {
+        min-height: 568px;
+        max-height: 720px;
+        overflow: auto;
+        border: 1px solid #DDE3EC;
+        border-radius: 4px;
+        background: #747B7F;
+        padding: 20px;
+    }
+    .docx-preview-status {
+        min-height: 520px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        color: #FFFFFF;
+        font-size: 14px;
+        text-align: center;
+    }
+    .docx-preview-status[hidden] {
+        display: none;
+    }
+    .docx-preview-content .docx-wrapper {
+        background: transparent !important;
+        padding: 0 !important;
+    }
+    .docx-preview-content .docx-wrapper > section.docx {
+        margin: 0 auto 16px !important;
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.18);
+    }
+    .docx-preview-footer {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 12px;
+        flex-wrap: wrap;
+        margin-top: 10px;
+        color: #64748B;
+        font-size: 12px;
+    }
+    .docx-preview-controls {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+    }
+    .docx-preview-zoom-button {
+        width: 24px;
+        height: 24px;
+        border: 1px solid #CBD5E1;
+        border-radius: 4px;
+        background: #FFFFFF;
+        color: #0B1F3A;
+        cursor: pointer;
+    }
+    .docx-preview-zoom-button:hover {
+        border-color: #0C7D9E;
+        color: #0C7D9E;
+    }
+    .docx-preview-legend {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+    }
+    .docx-preview-legend-chip {
+        width: 12px;
+        height: 12px;
+        border: 1px solid #7DD3FC;
+        border-radius: 2px;
+        background: #E0F2FE;
+    }
+    @media (max-width: 900px) {
+        .template-detail-header { align-items: flex-start !important; }
+        .template-detail-actions { width: 100%; }
+        .detail-bottom-grid { flex-direction: column !important; }
+        .detail-bottom-grid > .card { width: 100% !important; box-sizing: border-box; }
+    }
+    @media (max-width: 600px) {
+        .template-detail-actions > a { flex: 1 1 100%; }
+        .template-detail-preview { padding: 12px; }
+        .template-detail-preview iframe { height: 480px; }
+    }
     .btn-detail-outline,
     .btn-detail-primary {
         font-size: 16px !important;
@@ -108,23 +237,60 @@ $templateDescription = !empty($template['type_description'])
         <div style="width: 100px; height: 3px; background: #FFCC00; border-radius: 2px; margin-top: 4px;"></div>
     </div>
 
-    <!-- Action Button -->
-    <a href="<?= base_url('/submissions/create?type=' . (int) ($template['document_type_id'] ?? 0)) ?>" class="btn-detail-outline"
-       style="display: inline-flex; align-items: center; justify-content: center; gap: 10px; height: 50px; box-sizing: border-box; padding: 0 28px !important; font-weight: 600; border-radius: 8px; white-space: nowrap; text-decoration: none; background: #0C7D9E; box-shadow: 0 2px 4px -2px rgba(0, 99, 126, 0.25), 0 4px 8px -2px rgba(0, 99, 126, 0.2); transition: background 0.2s;"
-       onmouseover="this.style.background='#096A86'" onmouseout="this.style.background='#0C7D9E'">
-        <span>Ajukan dengan Jenis Ini</span>
-        <img src="<?= asset('assets/icons/icon_arrow_right.svg') ?>" style="width: 14px; height: 14px;" alt="">
-    </a>
+    <div class="template-detail-actions">
+        <a href="<?= base_url('/templates') ?>" class="template-detail-action" aria-label="Kembali ke daftar template">
+            <span aria-hidden="true">&larr;</span> Kembali
+        </a>
+        <a href="<?= base_url('/submissions/create?type=' . (int) ($template['document_type_id'] ?? 0)) ?>" class="template-detail-action template-detail-action--primary">
+            <span>Ajukan dengan Jenis Ini</span>
+            <img src="<?= asset('assets/icons/icon_arrow_right.svg') ?>" style="width: 14px; height: 14px; filter: brightness(0) invert(1);" alt="">
+        </a>
+        <a href="<?= base_url('/templates/' . (int) $template['id'] . '/download') ?>" class="template-detail-action">
+            <span aria-hidden="true">&#8595;</span> Unduh Template
+        </a>
+    </div>
 </div>
 
-<div class="card" style="background: #FFFFFF; border: 1px solid #DDE3EC; border-radius: 4px; padding: 20px; box-shadow: 0px 2px 4px rgba(0, 0, 0, 0.06); margin-bottom: 24px;">
+<div class="template-detail-preview">
+    <div style="display: flex; flex-direction: column; gap: 6px; margin-bottom: 16px;">
+        <h2 style="font-size: 20px; font-weight: 700; color: #064559; margin: 0;">Pratinjau template</h2>
+        <span style="font-size: 13px; color: #64748B;">
+            <?= e($template['file_name'] ?? basename(str_replace('\\', '/', (string) ($template['file_path'] ?? 'Berkas template')))) ?>
+            <?php if (!empty($template['file_size_kb'])): ?> · <?= (int) $template['file_size_kb'] ?> KB<?php endif; ?>
+        </span>
+    </div>
     <?php if ($templateExtension === 'pdf'): ?>
         <iframe
             src="<?= base_url('/templates/' . (int) $template['id'] . '/download?inline=1') ?>"
-            style="width: 100%; height: 650px; border: 1px solid #DDE3EC; border-radius: 4px; background: #525659;"
             type="application/pdf"
             title="Pratinjau <?= e($template['name'] ?? 'template') ?>"
         ></iframe>
+    <?php elseif ($templateExtension === 'docx'): ?>
+        <div
+            id="docxPreviewStage"
+            class="docx-preview-stage"
+            data-preview-url="<?= e(base_url('/templates/' . (int) $template['id'] . '/download')) ?>"
+            role="region"
+            aria-label="Pratinjau template DOCX"
+        >
+            <div id="docxPreviewStatus" class="docx-preview-status" role="status" aria-live="polite">
+                Memuat pratinjau template...
+            </div>
+            <div id="docxPreviewStyles"></div>
+            <div id="docxPreviewContent" class="docx-preview-content"></div>
+        </div>
+        <div class="docx-preview-footer">
+            <div class="docx-preview-legend">
+                <span class="docx-preview-legend-chip" aria-hidden="true"></span>
+                <span>Penanda sistem pada template</span>
+            </div>
+            <div class="docx-preview-controls">
+                <span id="docxPreviewPageCount">Menyiapkan halaman...</span>
+                <button type="button" class="docx-preview-zoom-button" id="docxPreviewZoomOut" aria-label="Perkecil pratinjau">-</button>
+                <span id="docxPreviewZoomLabel">100%</span>
+                <button type="button" class="docx-preview-zoom-button" id="docxPreviewZoomIn" aria-label="Perbesar pratinjau">+</button>
+            </div>
+        </div>
     <?php else: ?>
         <div style="min-height: 220px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; text-align: center; background: #F8FAFC; border: 1px dashed #CBD5E1; border-radius: 4px; padding: 24px;">
             <img src="<?= asset('assets/icons/icon-template-dokumen.svg') ?>" style="width: 32px; height: 40px;" alt="">
@@ -140,6 +306,111 @@ $templateDescription = !empty($template['type_description'])
         </div>
     <?php endif; ?>
 </div>
+<?php if ($templateExtension === 'docx'): ?>
+    <script src="<?= e(asset('vendor/jszip.min.js')) ?>"></script>
+    <script src="<?= e(asset('vendor/docx-preview.min.js')) ?>"></script>
+    <script>
+    (function () {
+        const stage = document.getElementById('docxPreviewStage');
+        const status = document.getElementById('docxPreviewStatus');
+        const content = document.getElementById('docxPreviewContent');
+        const styles = document.getElementById('docxPreviewStyles');
+        const pageCount = document.getElementById('docxPreviewPageCount');
+        const zoomLabel = document.getElementById('docxPreviewZoomLabel');
+        const zoomOut = document.getElementById('docxPreviewZoomOut');
+        const zoomIn = document.getElementById('docxPreviewZoomIn');
+        if (!stage || !status || !content || !styles || !pageCount || !zoomLabel || !zoomOut || !zoomIn) return;
+
+        let zoom = 100;
+        function applyZoom() {
+            content.style.zoom = zoom + '%';
+            zoomLabel.textContent = zoom + '%';
+        }
+        zoomOut.addEventListener('click', function () {
+            zoom = Math.max(50, zoom - 10);
+            applyZoom();
+        });
+        zoomIn.addEventListener('click', function () {
+            zoom = Math.min(150, zoom + 10);
+            applyZoom();
+        });
+
+        function updatePageCount() {
+            const pages = Array.from(content.querySelectorAll('.docx-wrapper > section.docx'));
+            if (pages.length === 0) return;
+            const stageCenter = stage.getBoundingClientRect().top + stage.clientHeight / 2;
+            let currentPage = 0;
+            let closestDistance = Infinity;
+            pages.forEach(function (page, index) {
+                const bounds = page.getBoundingClientRect();
+                if (bounds.top <= stageCenter && bounds.bottom >= stageCenter) {
+                    currentPage = index;
+                    closestDistance = 0;
+                    return;
+                }
+                const distance = Math.min(
+                    Math.abs(bounds.top - stageCenter),
+                    Math.abs(bounds.bottom - stageCenter)
+                );
+                if (distance < closestDistance) {
+                    closestDistance = distance;
+                    currentPage = index;
+                }
+            });
+            pageCount.textContent = 'Halaman ' + (currentPage + 1) + ' dari ' + pages.length;
+        }
+        stage.addEventListener('scroll', updatePageCount, { passive: true });
+
+        async function renderDocxPreview() {
+            try {
+                if (!window.docx || typeof window.docx.renderAsync !== 'function') {
+                    throw new Error('Renderer DOCX tidak tersedia.');
+                }
+                const response = await fetch(stage.dataset.previewUrl, { credentials: 'same-origin' });
+                if (!response.ok) throw new Error('Berkas template tidak dapat dimuat.');
+                await window.docx.renderAsync(
+                    await response.blob(),
+                    content,
+                    styles,
+                    {
+                        inWrapper: true,
+                        ignoreWidth: false,
+                        ignoreHeight: false,
+                        breakPages: true,
+                        renderHeaders: true,
+                        renderFooters: true,
+                        useBase64URL: true,
+                    }
+                );
+
+                pageCount.textContent = 'Halaman 1 dari ' + Math.max(content.querySelectorAll('.docx-wrapper > section.docx').length, 1);
+                updatePageCount();
+                status.hidden = true;
+            } catch (error) {
+                console.error('Gagal memuat pratinjau DOCX:', error);
+                const message = error instanceof Error ? error.message : String(error);
+                status.replaceChildren(
+                    document.createTextNode('Pratinjau tidak dapat dimuat: ' + message + ' '),
+                    document.createElement('br')
+                );
+                const downloadLink = document.createElement('a');
+                downloadLink.href = stage.dataset.previewUrl;
+                downloadLink.textContent = 'Unduh template';
+                downloadLink.style.cssText = 'color:#FFFFFF;font-weight:700;';
+                status.appendChild(downloadLink);
+                pageCount.textContent = '';
+            }
+        }
+
+        renderDocxPreview();
+    })();
+    </script>
+    <div style="margin: -14px 0 24px; text-align: right; font-size: 11px; color: #64748B;">
+        Pratinjau DOCX oleh docx-preview ·
+        <a href="<?= e(asset('vendor/docx-preview-LICENSE.txt')) ?>" target="_blank" rel="noopener" style="color: #0C7D9E;">Lisensi Apache 2.0</a>
+        · <a href="<?= e(asset('vendor/jszip-LICENSE.txt')) ?>" target="_blank" rel="noopener" style="color: #0C7D9E;">Lisensi JSZip</a>
+    </div>
+<?php endif; ?>
 
 <!-- Bottom Row: 2-Column Cards (Figma Node #2:238) -->
 <div class="detail-bottom-grid" style="display: flex; gap: 24px; align-items: flex-start; margin-bottom: 32px;">

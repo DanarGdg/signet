@@ -10,6 +10,7 @@ use App\Helpers\Session;
 use App\Helpers\Flash;
 use App\Models\User;
 use App\Models\Document;
+use App\Models\DocumentType;
 use App\Models\UserSignatureCredential;
 use App\Services\DocumentWorkflow;
 
@@ -440,6 +441,15 @@ class SelfSignController extends Controller {
             return;
         }
 
+        $documentTypeId = (new DocumentType())->findActiveSelfSignDocumentTypeId();
+        if ($documentTypeId === null) {
+            $this->json([
+                'status' => 'error',
+                'message' => 'Jenis dokumen untuk tanda tangan mandiri belum tersedia. Hubungi administrator.',
+            ], 500);
+            return;
+        }
+
         $pinToPass = $credModel->resolvePinForWorkflow($userId, $pin);
 
         $draft = Session::get('dosen_self_sign_draft', []);
@@ -534,7 +544,7 @@ class SelfSignController extends Controller {
         $documentData = [
             'submission_code'            => $tempTrackingCode,
             'title'                      => $title,
-            'document_type_id'           => 5, // Surat Bebas Perpustakaan / Mandiri
+            'document_type_id'           => $documentTypeId,
             'created_by'                 => $userId,
             'applicant_type'             => 'dosen',
             'applicant_user_id'          => $userId,
@@ -548,28 +558,36 @@ class SelfSignController extends Controller {
             'ip_address'                 => $_SERVER['REMOTE_ADDR'] ?? '127.0.0.1',
         ];
 
-        $docId = DocumentWorkflow::createSubmission(
-            $documentData,
-            [],
-            $userId,
-            $savedFileRelPath,
-            $fileSize
-        );
-
-        // 2. Eksekusi pengesahan tanda tangan mandiri via DocumentWorkflow::executeSelfSign
         $requestMeta = [
             'file_path'  => $savedFileRelPath,
             'ip_address' => $_SERVER['REMOTE_ADDR'] ?? '127.0.0.1',
             'user_agent' => $_SERVER['HTTP_USER_AGENT'] ?? 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)',
         ];
 
-        DocumentWorkflow::executeSelfSign(
-            $docId,
-            $userId,
-            $pinToPass,
-            $signatureHash,
-            $requestMeta
-        );
+        try {
+            $docId = DocumentWorkflow::createSubmission(
+                $documentData,
+                [],
+                $userId,
+                $savedFileRelPath,
+                $fileSize
+            );
+
+            DocumentWorkflow::executeSelfSign(
+                $docId,
+                $userId,
+                $pinToPass,
+                $signatureHash,
+                $requestMeta
+            );
+        } catch (\InvalidArgumentException|\RuntimeException $e) {
+            error_log('[Dosen SelfSignController::signDocument] ' . $e->getMessage());
+            $this->json([
+                'status' => 'error',
+                'message' => 'Dokumen gagal disimpan untuk proses tanda tangan. Silakan coba lagi.',
+            ], 500);
+            return;
+        }
 
         $docModel = new Document();
         $createdDoc = $docModel->find($docId);

@@ -24,9 +24,21 @@ class PdfSigner {
      * Pindai file PDF untuk mencari penanda {{ttd_saya}} dan {{qr_verifikasi}}.
      * Mengembalikan struktur array informasi penanda, koordinat, dan status kelengkapan.
      */
-    public static function scanMarkers(string $pdfPath): array {
+    public static function scanMarkers(string $pdfPath, array $expectedMarkers = []): array {
         if (!file_exists($pdfPath)) {
             return self::failure('File dokumen PDF tidak ditemukan.', 'file_not_found');
+        }
+
+        if ($expectedMarkers !== []) {
+            if (count($expectedMarkers) > 30) {
+                return self::failure('Jumlah penanda PDF melebihi batas yang diizinkan.', 'invalid_markers');
+            }
+            foreach ($expectedMarkers as $marker) {
+                if (!is_string($marker) || preg_match('/^\{\{[a-zA-Z0-9_]+\}\}$/', $marker) !== 1) {
+                    return self::failure('Format penanda PDF tidak valid.', 'invalid_markers');
+                }
+            }
+            $expectedMarkers = array_values(array_unique($expectedMarkers));
         }
 
         $scriptPath = BASE_PATH . '/bin/scan_markers.js';
@@ -39,7 +51,15 @@ class PdfSigner {
             return $preflight;
         }
 
-        $result = self::runNode([$scriptPath, $pdfPath]);
+        $args = [$scriptPath, $pdfPath];
+        if ($expectedMarkers !== []) {
+            $encodedMarkers = json_encode($expectedMarkers, JSON_UNESCAPED_UNICODE);
+            if ($encodedMarkers === false) {
+                return self::failure('Daftar penanda PDF tidak dapat diproses.', 'invalid_markers');
+            }
+            $args[] = 'base64:' . base64_encode($encodedMarkers);
+        }
+        $result = self::runNode($args);
         $payload = self::decodeJson($result['stdout']);
 
         if ($payload === null) {
@@ -82,7 +102,8 @@ class PdfSigner {
         string $position = 'bottom_left',
         string|int $targetPage = 'last',
         ?array $markers = null,
-        ?string &$error = null
+        ?string &$error = null,
+        string $letterNumber = ''
     ): bool {
         $error = null;
 
@@ -132,6 +153,7 @@ class PdfSigner {
             $position,
             (string)$targetPage,
             $markerArg,
+            $letterNumber,
         ]);
 
         clearstatcache(true, $outputPdfPath);

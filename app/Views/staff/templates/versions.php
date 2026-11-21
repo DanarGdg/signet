@@ -142,7 +142,7 @@ $suggestedNextVersion = 'v' . ($maxVerNum > 0 ? ($maxVerNum + 1) . '.0' : '1.0')
             <?= csrf_field() ?>
             <div style="display: flex; flex-direction: column; gap: 16px;">
                 <!-- File Box -->
-                <div style="border: 1px solid #E2E8F0; border-radius: 8px; padding: 12px 16px; display: flex; align-items: center; justify-content: space-between; gap: 12px; background: #FFFFFF;">
+                <div class="file-dropzone" data-docx-dropzone data-input-id="input-file-version-page" data-filename-target="version-page-file-name" data-status-target="version-page-upload-status" tabindex="0" role="group" style="border: 1px solid #E2E8F0; border-radius: 8px; padding: 12px 16px; display: flex; align-items: center; justify-content: space-between; gap: 12px; background: #FFFFFF; transition: all 0.2s ease;">
                     <div style="display: flex; align-items: center; gap: 12px;">
                         <div class="staff-doc-icon-box" style="width: 36px; height: 36px; background: #E6F4F8; border-radius: 8px;">
                             <svg width="14" height="17" viewBox="0 0 14 17" fill="none" xmlns="http://www.w3.org/2000/svg">
@@ -150,6 +150,9 @@ $suggestedNextVersion = 'v' . ($maxVerNum > 0 ? ($maxVerNum + 1) . '.0' : '1.0')
                                 <path d="M8.5 1V5.66667H13.1667" stroke="#00637E" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>
                             </svg>
                         </div>
+                        <p id="version-page-upload-status" class="template-upload-status" role="status" aria-live="polite" style="margin: -8px 0 0; font-size: 12px; color: #64748B;">
+                            Jatuhkan DOCX di area berkas untuk memilih versi baru.
+                        </p>
                         <div>
                             <div id="version-page-file-name" style="font-size: 13px; font-weight: 600; color: #0F172A;">template-surat-v2.docx</div>
                             <div style="font-size: 11px; color: #94A3B8; margin-top: 2px;">Ukuran berkas akan dideteksi otomatis saat dipilih</div>
@@ -261,3 +264,4 @@ function handleFileVersionSelectPage(input) {
     }
 }
 </script>
+<script src="<?= asset('js/template-upload.js') ?>"></script>

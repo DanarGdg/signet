@@ -41,6 +41,10 @@
     document.querySelectorAll('[data-close-modal]').forEach(function (button) {
         button.addEventListener('click', function () { closeModal(); });
     });
+    var confirmAction = document.getElementById('dptd-confirm-action');
+    if (confirmAction) confirmAction.addEventListener('click', function () {
+        openModal('pin', confirmAction);
+    });
     overlays.forEach(function (overlay) {
         overlay.addEventListener('click', function (event) { if (event.target === overlay) closeModal(); });
     });

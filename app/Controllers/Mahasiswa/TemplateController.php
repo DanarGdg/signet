@@ -77,7 +77,14 @@ class TemplateController extends Controller {
             return;
         }
 
-        $fileName = basename($targetFilePath);
+        $fileName = basename(str_replace(
+            '\\',
+            '/',
+            (string) ($template['file_name'] ?? basename($targetFilePath))
+        ));
+        if ($fileName === '') {
+            $fileName = basename($targetFilePath);
+        }
         $extension = strtolower(pathinfo($fileName, PATHINFO_EXTENSION));
         $contentType = $extension === 'pdf'
             ? 'application/pdf'
@@ -98,4 +105,5 @@ class TemplateController extends Controller {
         readfile($targetFilePath);
         exit;
     }
+
 }

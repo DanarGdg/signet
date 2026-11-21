@@ -17,7 +17,7 @@ const { PDFDocument, rgb, StandardFonts, degrees } = require('pdf-lib');
 const QRCode = require('qrcode');
 const { PNG } = require('pngjs');
 
-const DEFAULT_MARKER_WIDTH = { ttd_saya: 52.05, qr_verifikasi: 68.9 };
+const DEFAULT_MARKER_WIDTH = { ttd_saya: 52.05, qr_verifikasi: 68.9, nomor_surat: 100 };
 const SIGNATURE_MIN_W = 60;
 const SIGNATURE_MAX_W = 140;
 const SIGNATURE_MAX_H = 80;
@@ -383,6 +383,24 @@ function drawSignature(page, marker, sigImage, signerName, boldFont) {
     }));
 }
 
+function drawLetterNumber(page, marker, letterNumber, font) {
+    if (!letterNumber) return;
+    const frame = marker.frame;
+    const fontSize = Math.max(7, Math.min(16, frame.font_size || 11));
+    const width = font.widthOfTextAtSize(letterNumber, fontSize);
+    const point = localToPage(frame, Math.max(0, (frame.length - width) / 2), -fontSize * 0.15);
+    page.drawText(letterNumber, clampDraw(page, {
+        x: point.x,
+        y: point.y,
+        width,
+        height: fontSize,
+        rotate: degrees(frame.rotation),
+        size: fontSize,
+        font,
+        color: rgb(0.05, 0.07, 0.1),
+    }));
+}
+
 function drawQr(page, marker, qrImage, trackingCode, fonts) {
     if (!qrImage) return;
 
@@ -437,7 +455,7 @@ async function stampPdf() {
         process.exit(1);
     }
 
-    const [sourcePdfPath, outputPdfPath, sigImagePath, signerName, signerNim, trackingCode, position, targetPage, markerJson] = args;
+    const [sourcePdfPath, outputPdfPath, sigImagePath, signerName, signerNim, trackingCode, position, targetPage, markerJson, letterNumber = ''] = args;
 
     try {
         const existingPdfBytes = fs.readFileSync(sourcePdfPath);
@@ -457,7 +475,7 @@ async function stampPdf() {
                     jsonStr = Buffer.from(jsonStr.substring(7), 'base64').toString('utf8');
                 }
                 const parsed = JSON.parse(jsonStr);
-                if (parsed && (parsed.ttd_saya || parsed.qr_verifikasi)) {
+                if (parsed && Object.keys(parsed).length) {
                     markers = parsed;
                 }
             } catch (e) {
@@ -483,16 +501,18 @@ async function stampPdf() {
         const verifyUrl = `http://localhost:8000/verification?code=${encodeURIComponent(trackingCode)}`;
         const qrImage = await pdfDoc.embedPng(await createBrandedQr(verifyUrl));
 
-        const ttdMarker = normalizeMarker(markers && markers.ttd_saya, 'ttd_saya', pageCount);
+        const ttdEntry = markers && Object.entries(markers).find(([key]) => key.startsWith('ttd_'));
+        const ttdMarker = ttdEntry ? normalizeMarker(ttdEntry[1], ttdEntry[0], pageCount) : null;
         const qrMarker = normalizeMarker(markers && markers.qr_verifikasi, 'qr_verifikasi', pageCount);
+        const letterNumberMarker = normalizeMarker(markers && markers.nomor_surat, 'nomor_surat', pageCount);
 
-        if (ttdMarker || qrMarker) {
+        if (ttdMarker || qrMarker || letterNumberMarker) {
             // ==========================================
             // MODE A: PENEMPATAN BERDASARKAN PENANDA
             // ==========================================
 
             // TAHAP 1: tutup teks penanda lebih dulu agar tidak menimpa gambar.
-            for (const marker of [ttdMarker, qrMarker]) {
+            for (const marker of [ttdMarker, qrMarker, letterNumberMarker]) {
                 if (marker) drawCover(pages[marker.pageIndex], marker);
             }
 
@@ -507,6 +527,9 @@ async function stampPdf() {
                     regular: helvetica,
                     bold: helveticaBold,
                 });
+            }
+            if (letterNumberMarker) {
+                drawLetterNumber(pages[letterNumberMarker.pageIndex], letterNumberMarker, letterNumber, helvetica);
             }
         } else {
             // ==========================================

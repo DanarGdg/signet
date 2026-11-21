@@ -515,9 +515,11 @@ Lakukan pengujian berikut untuk memverifikasi keutuhan dan kepatuhan data:
 
 ---
 
-## 5. Catatan Penyelesaian Migrasi Basis Data & Pembersihan Skema Legacy (Tiket 13)
+## 5. Catatan Historis Penyelesaian Migrasi Basis Data & Pembersihan Skema Legacy (Tiket 13)
 
-- **Status Migrasi**: **Selesai 100% (Fully Completed)**.
+> Catatan di bawah merekam keadaan saat migrasi v2 ditutup. Instalasi aplikasi saat ini menggunakan `database/schema.sql` dan `database/seeds.sql`; nama berkas `schema_v2.sql` dan `seeds_v2.sql` di bagian ini adalah nama historis, bukan berkas yang perlu dijalankan.
+
+- **Status saat catatan dibuat**: **Selesai 100% (Fully Completed)**.
 - **Pembersihan Berkas Legacy**:
   - Berkas skema lama `database/schema.sql` telah dibersihkan.
   - Berkas skema parsial `database/permintaan_dosen_setup.sql` telah dihapus permanen.

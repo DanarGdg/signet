@@ -10,8 +10,8 @@ Database awal SIGNET hanya menggunakan dua berkas SQL:
 ## Instalasi lokal
 
 ```powershell
-mysql -u root -e "CREATE DATABASE signet_db CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;"
-mysql -u root signet_db -e "source database/schema.sql; source database/seeds.sql;"
+mysql -u root -e "CREATE DATABASE db_signet CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;"
+mysql -u root db_signet -e "source database/schema.sql; source database/seeds.sql;"
 ```
 
 Kredensial contoh untuk semua akun di bawah ini: **`password123`**.

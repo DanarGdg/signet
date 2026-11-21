@@ -262,7 +262,7 @@ $signerPosition = is_array($user ?? null)
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
                     <span>Tolak</span>
                 </button>
-                <button type="button" class="dptd-btn dptd-btn--primary dptd-primary" data-open-modal="pin" data-action="<?= e($mainAction) ?>">
+                <button type="button" class="dptd-btn dptd-btn--primary dptd-primary" data-open-modal="confirm" data-action="<?= e($mainAction) ?>">
                     <?php if ($isAcc): ?>
                         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
                     <?php else: ?>
@@ -273,6 +273,25 @@ $signerPosition = is_array($user ?? null)
             </div>
         </footer>
     <?php endif; ?>
+</div>
+
+<!-- Konfirmasi setelah dokumen ditinjau, sebelum meminta PIN -->
+<div class="dptd-modal" id="dptd-confirm" aria-hidden="true">
+    <section class="dptd-dialog" role="dialog" aria-modal="true" aria-labelledby="dptd-confirm-title">
+        <div class="dptd-dialog-header">
+            <h2 id="dptd-confirm-title">Konfirmasi <?= $isAcc ? 'Persetujuan' : 'Tanda Tangan' ?></h2>
+            <button type="button" class="dptd-x" data-close-modal aria-label="Tutup">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+            </button>
+        </div>
+        <p>Pastikan pratinjau dokumen di halaman ini sudah benar. Setelah konfirmasi, Anda akan diminta memasukkan PIN keamanan.</p>
+        <div class="dptd-modal-actions">
+            <a class="dptd-btn dptd-btn--outline" href="<?= e(base_url($fileUrl)) ?>" target="_blank" rel="noopener">Buka pratinjau PDF</a>
+            <button type="button" class="dptd-btn dptd-btn--primary" id="dptd-confirm-action">
+                Lanjut ke PIN
+            </button>
+        </div>
+    </section>
 </div>
 
 <!-- Modal 1: PIN Tanda Tangan / Persetujuan (MODAL PIN & MODAL ACC di Figma) -->

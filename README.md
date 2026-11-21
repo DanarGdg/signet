@@ -1,7 +1,7 @@
 # 🚀 Panduan Setup Project SIGNET v2 (Setelah Clone)
 
 **SIGNET (Sistem Informasi Generasi & Tanda Tangan Elektronik Terintegrasi) — Generasi ke-2 (v2)**  
-Panduan instalasi, konfigurasi basis data `signet_v2`, kredensial seeder uji, dan tata cara pengujian otomatis alur persuratan digital institusi.
+Panduan instalasi, konfigurasi basis data `db_signet`, kredensial seeder uji, dan tata cara pengujian otomatis alur persuratan digital institusi.
 
 ---
 
@@ -51,7 +51,7 @@ return [
     'driver'    => 'mysql',
     'host'      => '127.0.0.1',
     'port'      => 3306,
-    'database'  => 'signet_v2', // Database SIGNET v2
+    'database'  => 'db_signet',
     'username'  => 'root',
     'password'  => '', // Sesuaikan jika MySQL lokal Anda memiliki password
     'charset'   => 'utf8mb4',
@@ -60,34 +60,34 @@ return [
 ];
 ```
 > [!NOTE]  
-> Jika menggunakan Laragon atau XAMPP default, username adalah `root` dan password kosong `''`. Pastikan nama database mengarah ke **`signet_v2`**.
+> Jika menggunakan Laragon atau XAMPP default, username adalah `root` dan password kosong `''`. Pastikan database **`db_signet`** sudah dibuat atau sesuaikan nama database di konfigurasi.
 
 ---
 
-### Langkah 4: Membuat & Mengimpor Database `signet_v2`
+### Langkah 4: Membuat & Mengimpor Database `db_signet`
 
-Sumber kebenaran tunggal (*single source of truth*) skema basis data institusi terpusat pada **`database/schema_v2.sql`** dan data awal pengujian pada **`database/seeds_v2.sql`**.
+Sumber DDL dan relasi adalah **`database/schema.sql`**. Data awal disimpan terpisah di **`database/seeds.sql`** dan harus diimpor setelah skema.
 
 #### Opsi A: Melalui Terminal / CLI (Cepat & Disarankan)
 1. Buka MySQL CLI dan buat database:
    ```sql
-   CREATE DATABASE signet_v2 CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+   CREATE DATABASE db_signet CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
    ```
-2. Impor struktur tabel (**`schema_v2.sql`**) dan data awal (**`seeds_v2.sql`**):
+2. Impor struktur tabel (**`schema.sql`**) dan data awal (**`seeds.sql`**):
    ```bash
-   mysql -u root signet_v2 < database/schema_v2.sql
-   mysql -u root signet_v2 < database/seeds_v2.sql
+   mysql -u root db_signet < database/schema.sql
+   mysql -u root db_signet < database/seeds.sql
    ```
-   *(Tambahkan `-p` jika MySQL Anda menggunakan password: `mysql -u root -p signet_v2 < ...`)*
+   *(Tambahkan `-p` jika MySQL Anda menggunakan password: `mysql -u root -p db_signet < ...`)*
 
 #### Opsi B: Melalui phpMyAdmin (Tampilan Grafis)
 1. Buka browser dan akses **`http://localhost/phpmyadmin`**.
-2. Klik tab **Databases / Basis data**, masukkan nama database: `signet_v2`, lalu klik **Create / Buat**.
-3. Pilih database `signet_v2` di bilah kiri.
+2. Klik tab **Databases / Basis data**, masukkan nama database: `db_signet`, lalu klik **Create / Buat**.
+3. Pilih database `db_signet` di bilah kiri.
 4. Klik tab **Import**:
-   - Pilih file `database/schema_v2.sql` -> klik tombol **Import** di bagian bawah.
+   - Pilih file `database/schema.sql` -> klik tombol **Import** di bagian bawah.
 5. Ulangi untuk file seeder:
-   - Pilih tab **Import** kembali -> pilih file `database/seeds_v2.sql` -> klik **Import**.
+   - Pilih tab **Import** kembali -> pilih file `database/seeds.sql` -> klik **Import**.
 
 ---
 
@@ -165,12 +165,12 @@ signet/
 │   └── test-workflow.php  # Pengujian otomatis state machine alur dokumen & nomor surat
 ├── config/
 │   ├── app.php            # Pengaturan umum aplikasi
-│   ├── database.php       # Konfigurasi koneksi MySQL (signet_v2)
+│   ├── database.php       # Konfigurasi koneksi MySQL (db_signet)
 │   └── routes.php         # Definisi jalur URL dan middleware route guard
 ├── core/                  # Core MVC Engine (App, Router, Controller, Model, Database PDO)
 ├── database/
-│   ├── schema_v2.sql      # Single source of truth skema DDL SIGNET v2 (16 tabel & views)
-│   └── seeds_v2.sql       # Data seeder komprehensif (unit, user, kredensial, dokumen uji, tiket)
+│   ├── schema.sql         # DDL SIGNET (24 tabel, foreign key, dan view)
+│   └── seeds.sql          # Data awal unit akademik, akun, jenis dokumen, dan alur contoh
 ├── docs/
 │   ├── adr/               # Architecture Decision Records (ADR 0001 - 0009)
 │   └── db-redesign/       # Dokumentasi perancangan basis data v2 & migration map
@@ -185,14 +185,14 @@ signet/
 ### 1. Pesan "Database connection failed / SQLSTATE[HY000]"
 - Pastikan MySQL Service sudah berjalan di Laragon/XAMPP.
 - Periksa kembali host, port, username, dan password pada [config/database.php](config/database.php).
-- Pastikan basis data `signet_v2` sudah dibuat dan diimpor menggunakan `database/schema_v2.sql` dan `database/seeds_v2.sql`.
+- Pastikan basis data `db_signet` sudah dibuat dan diimpor menggunakan `database/schema.sql` lalu `database/seeds.sql`.
 
 ### 2. Gagal Login dengan Kredensial Seeder Default
-- Pastikan Anda telah mengimpor berkas [database/seeds_v2.sql](database/seeds_v2.sql) versi terbaru.
+- Pastikan Anda telah mengimpor berkas [database/seeds.sql](database/seeds.sql) versi terbaru.
 - Jika sebelumnya pernah memodifikasi data, impor ulang kedua berkas:
   ```bash
-  mysql -u root signet_v2 < database/schema_v2.sql
-  mysql -u root signet_v2 < database/seeds_v2.sql
+  mysql -u root db_signet < database/schema.sql
+  mysql -u root db_signet < database/seeds.sql
   ```
 
 ### 3. Tampilan CSS / Aset Tidak Muncul (404 Not Found)

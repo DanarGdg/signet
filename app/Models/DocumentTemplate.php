@@ -93,8 +93,8 @@ class DocumentTemplate extends Model {
             $row['approval_flow_steps'] = $routesByType[(int) ($row['document_type_id'] ?? 0)] ?? [];
             if ($row['approval_flow_steps'] === [] && ($row['review_scope'] ?? 'prodi') !== 'dosen') {
                 $row['approval_flow_steps'] = [
-                    ['label' => 'Kaprodi', 'badge' => 'ACC'],
                     ['label' => 'Kajur', 'badge' => 'Tanda Tangan'],
+                    ['label' => 'Kaprodi', 'badge' => 'ACC'],
                 ];
             }
         }
@@ -223,6 +223,21 @@ class DocumentTemplate extends Model {
         return $verModel->getVersionsByTemplateId($templateId);
     }
 
+    public function getActiveTemplateIdByDocumentType(int $documentTypeId): ?int {
+        $stmt = $this->db->prepare("
+            SELECT id
+            FROM {$this->table}
+            WHERE document_type_id = :document_type_id
+              AND is_active = 1
+            ORDER BY updated_at DESC, id DESC
+            LIMIT 1
+        ");
+        $stmt->execute(['document_type_id' => $documentTypeId]);
+        $templateId = $stmt->fetchColumn();
+
+        return $templateId !== false ? (int) $templateId : null;
+    }
+
     /**
      * Mengambil detail template berdasarkan ID.
      */
@@ -301,9 +316,13 @@ class DocumentTemplate extends Model {
             $decoded = json_decode((string) ($result[$source] ?? ''), true);
             $result[$key] = is_array($decoded) ? array_values(array_filter(array_map('strval', $decoded))) : [];
         }
-        $markers = json_decode((string) ($result['type_system_placeholders'] ?? ''), true);
-        if (!is_array($markers)) {
-            $markers = json_decode((string) ($result['version_system_placeholders'] ?? ''), true);
+        $markers = null;
+        foreach (['version_system_placeholders', 'system_placeholders', 'type_system_placeholders'] as $source) {
+            $decoded = json_decode((string) ($result[$source] ?? ''), true);
+            if (is_array($decoded)) {
+                $markers = $decoded;
+                break;
+            }
         }
         $result['system_placeholders'] = is_array($markers)
             ? array_values(array_filter(array_map('strval', $markers)))
@@ -317,9 +336,17 @@ class DocumentTemplate extends Model {
         $routeStmt->execute(['document_type_id' => (int) ($result['document_type_id'] ?? 0)]);
         $result['approval_steps'] = [];
         foreach ($routeStmt->fetchAll() as $route) {
+            if ($route['role_type'] === 'staff_tu'
+                && !in_array((string) ($result['review_scope'] ?? 'prodi'), ['prodi', 'jurusan', 'keuangan'], true)) {
+                continue;
+            }
             $result['approval_steps'][] = [
                 'label' => $route['role_type'] === 'staff_tu'
-                    ? (($result['review_scope'] ?? 'prodi') === 'jurusan' ? 'Admin Jurusan' : 'Admin Prodi')
+                    ? match ((string) ($result['review_scope'] ?? 'prodi')) {
+                        'jurusan' => 'Admin Jurusan',
+                        'keuangan' => 'Admin Keuangan',
+                        default => 'Admin Prodi',
+                    }
                     : $route['role_label'],
                 'badge' => $route['role_type'] === 'staff_tu'
                     ? 'Periksa'
@@ -327,12 +354,19 @@ class DocumentTemplate extends Model {
             ];
         }
         if ($result['approval_steps'] === [] && ($result['review_scope'] ?? 'prodi') !== 'dosen') {
-            $reviewerLabel = ($result['review_scope'] ?? 'prodi') === 'jurusan' ? 'Admin Jurusan' : 'Admin Prodi';
-            $result['approval_steps'] = [
-                ['label' => $reviewerLabel, 'badge' => 'Periksa'],
-                ['label' => 'Kaprodi', 'badge' => 'ACC'],
-                ['label' => 'Kajur', 'badge' => 'Tanda Tangan'],
-            ];
+            $reviewScope = (string) ($result['review_scope'] ?? 'prodi');
+            $result['approval_steps'] = in_array($reviewScope, ['prodi', 'jurusan', 'keuangan'], true)
+                ? [[
+                    'label' => match ($reviewScope) {
+                        'jurusan' => 'Admin Jurusan',
+                        'keuangan' => 'Admin Keuangan',
+                        default => 'Admin Prodi',
+                    },
+                    'badge' => 'Periksa',
+                ]]
+                : [];
+            $result['approval_steps'][] = ['label' => 'Kajur', 'badge' => 'Tanda Tangan'];
+            $result['approval_steps'][] = ['label' => 'Kaprodi', 'badge' => 'ACC'];
         }
 
         return $result;

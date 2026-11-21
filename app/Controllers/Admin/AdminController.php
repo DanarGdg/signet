@@ -445,6 +445,13 @@ class AdminController extends Controller {
             return;
         }
 
+        $codeConflict = $this->unitCodeConflictMessage($code);
+        if ($codeConflict !== null) {
+            Flash::set('danger', $codeConflict);
+            $this->redirect('/admin/jurusan-prodi');
+            return;
+        }
+
         $this->unitModel->createJurusan([
             'name'          => $name,
             'code'          => $code,
@@ -465,6 +472,13 @@ class AdminController extends Controller {
 
         if ($id <= 0 || empty($name) || empty($code)) {
             Flash::set('danger', 'Data jurusan tidak valid.');
+            $this->redirect('/admin/jurusan-prodi');
+            return;
+        }
+
+        $codeConflict = $this->unitCodeConflictMessage($code, $id);
+        if ($codeConflict !== null) {
+            Flash::set('danger', $codeConflict);
             $this->redirect('/admin/jurusan-prodi');
             return;
         }
@@ -540,6 +554,13 @@ class AdminController extends Controller {
             return;
         }
 
+        $codeConflict = $this->unitCodeConflictMessage($code);
+        if ($codeConflict !== null) {
+            Flash::set('danger', $codeConflict);
+            $this->redirect($redirectBack);
+            return;
+        }
+
         $this->unitModel->createProdi([
             'name'          => $name,
             'code'          => $code,
@@ -561,6 +582,13 @@ class AdminController extends Controller {
         $parent = $parentId > 0 ? $this->unitModel->find($parentId) : null;
         if ($id <= 0 || empty($name) || empty($code) || !$parent || ($parent['type'] ?? '') !== 'jurusan' || (int) ($parent['is_active'] ?? 0) !== 1) {
             Flash::set('danger', 'Data program studi tidak valid.');
+            $this->redirect('/admin/program-studi?jurusan_id=' . $parentId);
+            return;
+        }
+
+        $codeConflict = $this->unitCodeConflictMessage($code, $id);
+        if ($codeConflict !== null) {
+            Flash::set('danger', $codeConflict);
             $this->redirect('/admin/program-studi?jurusan_id=' . $parentId);
             return;
         }
@@ -1018,5 +1046,20 @@ class AdminController extends Controller {
             'total'    => $total,
             'per_page' => $perPage,
         ];
+    }
+
+    private function unitCodeConflictMessage(string $code, ?int $exceptId = null): ?string {
+        $unit = $this->unitModel->findBy('code', strtoupper(trim($code)));
+        if ($unit === null || ($exceptId !== null && (int) $unit['id'] === $exceptId)) {
+            return null;
+        }
+
+        $unitType = ($unit['type'] ?? '') === 'jurusan' ? 'jurusan' : 'program studi';
+        return sprintf(
+            'Kode unit "%s" sudah digunakan oleh %s "%s". Gunakan kode yang berbeda.',
+            strtoupper(trim($code)),
+            $unitType,
+            $unit['name'] ?? ''
+        );
     }
 }

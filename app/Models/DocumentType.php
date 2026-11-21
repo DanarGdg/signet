@@ -9,7 +9,20 @@ use PDO;
 class DocumentType extends Model {
     protected string $table = 'document_types';
 
-    private const REVIEW_SCOPES = ['prodi', 'jurusan', 'dosen'];
+    private const REVIEW_SCOPES = ['prodi', 'jurusan', 'keuangan', 'none', 'dosen'];
+
+    public static function signatureMarkerForRole(string $role): string {
+        $normalizedRole = strtolower($role);
+        if (str_contains($normalizedRole, 'kajur') || str_contains($normalizedRole, 'ketua jurusan')) {
+            return '{{ttd_kajur}}';
+        }
+        if (str_contains($normalizedRole, 'kaprodi') || str_contains($normalizedRole, 'ketua prodi') || str_contains($normalizedRole, 'ketua program studi')) {
+            return '{{ttd_kaprodi}}';
+        }
+
+        $slug = strtolower((string) preg_replace('/[^a-zA-Z0-9]+/', '_', trim($role)));
+        return '{{ttd_' . trim($slug, '_') . '}}';
+    }
 
     /**
      * Mengambil daftar seluruh jenis dokumen yang aktif.
@@ -75,6 +88,28 @@ class DocumentType extends Model {
         $stmt->execute();
         $row = $stmt->fetch(PDO::FETCH_ASSOC);
         return $row ?: null;
+    }
+
+    /**
+     * Resolve the document type used to persist self-sign submissions.
+     * Older installations may not have a dedicated self-sign type, so use the
+     * existing system-only direct-to-lecturer type as a valid foreign-key target.
+     */
+    public function findActiveSelfSignDocumentTypeId(): ?int {
+        $stmt = $this->db->query("
+            SELECT id
+            FROM {$this->table}
+            WHERE category = 'tanda_tangan_mandiri' AND is_active = 1
+            ORDER BY id ASC
+            LIMIT 1
+        ");
+        $id = $stmt->fetchColumn();
+        if ($id !== false) {
+            return (int) $id;
+        }
+
+        $fallback = $this->findActiveFallbackDosenType();
+        return $fallback ? (int) $fallback['id'] : null;
     }
 
     /**
@@ -155,9 +190,12 @@ class DocumentType extends Model {
         $res['review_scope'] = (string) ($res['review_scope'] ?? 'prodi');
         $res['category_badge'] = DocumentTemplate::resolveCategoryBadge((string) $res['name'], (string) $res['category']);
         $res['flow_type'] = $this->isDirectFlow($res) ? 'direct_lecturer' : 'steps';
-        $res['examiner'] = $res['flow_type'] === 'direct_lecturer'
-            ? '-'
-            : ($res['review_scope'] === 'jurusan' ? 'Admin Jurusan' : 'Admin Prodi');
+        $res['examiner'] = match ($res['review_scope']) {
+            'dosen', 'none' => '-',
+            'jurusan' => 'Admin Jurusan',
+            'keuangan' => 'Admin Keuangan',
+            default => 'Admin Prodi',
+        };
         $res = $this->decodeTemplateRules($res);
         $routeStmt = $this->db->prepare("
             SELECT step_order, role_type, role_label, action_type
@@ -178,29 +216,32 @@ class DocumentType extends Model {
      */
     public function getActiveTemplateMarkers(int $documentTypeId): array {
         $stmt = $this->db->prepare("
-            SELECT dt.system_placeholders AS type_placeholders, dtv.system_placeholders AS version_placeholders
+            SELECT dt.system_placeholders AS type_placeholders,
+                   dtv.system_placeholders AS version_placeholders
             FROM {$this->table} dt
             LEFT JOIN document_templates tmpl
               ON tmpl.document_type_id = dt.id AND tmpl.is_active = 1
             LEFT JOIN document_template_versions dtv
               ON dtv.template_id = tmpl.id AND dtv.is_active = 1
             WHERE dt.id = :document_type_id
-            ORDER BY tmpl.updated_at DESC, tmpl.id DESC
+            ORDER BY dtv.created_at DESC, dtv.id DESC, tmpl.updated_at DESC, tmpl.id DESC
             LIMIT 1
         ");
         $stmt->execute(['document_type_id' => $documentTypeId]);
         $row = $stmt->fetch(PDO::FETCH_ASSOC);
-        $value = $row['type_placeholders'] ?? $row['version_placeholders'] ?? null;
-        if (!is_string($value) || trim($value) === '') {
-            return [];
+        foreach (['version_placeholders', 'type_placeholders'] as $source) {
+            $value = $row[$source] ?? null;
+            if (!is_string($value) || trim($value) === '') {
+                continue;
+            }
+            $decoded = json_decode($value, true);
+            if (is_array($decoded)) {
+                return array_values(array_filter(array_map('strval', $decoded), static fn (string $marker): bool => $marker !== ''));
+            }
+            return array_values(array_filter(array_map('trim', preg_split('/[\r\n,]+/', $value) ?: [])));
         }
 
-        $decoded = json_decode($value, true);
-        if (is_array($decoded)) {
-            return array_values(array_filter(array_map('strval', $decoded), static fn (string $marker): bool => $marker !== ''));
-        }
-
-        return array_values(array_filter(array_map('trim', preg_split('/[\r\n,]+/', $value) ?: [])));
+        return [];
     }
 
     /**
@@ -260,7 +301,7 @@ class DocumentType extends Model {
     /**
      * Mengambil Staff TU aktif yang bertugas tepat pada unit pemeriksa.
      */
-    public function getStaffByUnit(int $academicUnitId): ?array {
+    public function getStaffByUnit(int $academicUnitId, ?string $serviceCategory = null): ?array {
         $sql = "
             SELECT st.id, st.user_id, st.name, st.nip AS nim_nip, st.academic_unit_id,
                    au.name AS unit_name
@@ -270,11 +311,18 @@ class DocumentType extends Model {
             WHERE u.role = 'staff_tu'
               AND u.is_active = 1
               AND st.academic_unit_id = :unit_exact
+        ";
+        $params = ['unit_exact' => $academicUnitId];
+        if ($serviceCategory !== null && $serviceCategory !== '') {
+            $sql .= " AND st.service_category = :service_category";
+            $params['service_category'] = $serviceCategory;
+        }
+        $sql .= "
             ORDER BY st.id ASC
             LIMIT 1
         ";
         $stmt = $this->db->prepare($sql);
-        $stmt->execute(['unit_exact' => $academicUnitId]);
+        $stmt->execute($params);
         $res = $stmt->fetch();
         return $res ?: null;
     }
@@ -418,7 +466,14 @@ class DocumentType extends Model {
                     $rLabel = $route['role_label'] ?? 'Pejabat';
 
                     if ($rType === 'staff_tu') {
-                        $examiner = $reviewScope === 'jurusan' ? 'Admin Jurusan' : 'Admin Prodi';
+                        if (!in_array($reviewScope, ['prodi', 'jurusan', 'keuangan'], true)) {
+                            continue;
+                        }
+                        $examiner = match ($reviewScope) {
+                            'jurusan' => 'Admin Jurusan',
+                            'keuangan' => 'Admin Keuangan',
+                            default => 'Admin Prodi',
+                        };
                         $flowSteps[] = ['label' => 'Periksa', 'type' => 'periksa'];
                     } elseif ($rAction === 'sign') {
                         $signaturesCount++;
@@ -439,12 +494,17 @@ class DocumentType extends Model {
                     $flowSubtext = '';
                 }
             } else {
-                $examiner = $reviewScope === 'jurusan' ? 'Admin Jurusan' : 'Admin Prodi';
-                $flowSteps = [
-                    ['label' => 'Periksa', 'type' => 'periksa'],
-                    ['label' => 'Kaprodi', 'type' => 'acc'],
-                    ['label' => 'Kajur', 'type' => 'ttd'],
-                ];
+                $examiner = match ($reviewScope) {
+                    'jurusan' => 'Admin Jurusan',
+                    'keuangan' => 'Admin Keuangan',
+                    'none', 'dosen' => '-',
+                    default => 'Admin Prodi',
+                };
+                $flowSteps = in_array($reviewScope, ['prodi', 'jurusan', 'keuangan'], true)
+                    ? [['label' => 'Periksa', 'type' => 'periksa']]
+                    : [];
+                $flowSteps[] = ['label' => 'Kajur', 'type' => 'ttd'];
+                $flowSteps[] = ['label' => 'Kaprodi', 'type' => 'acc'];
                 $flowSubtext = '1 tanda tangan • 1 ACC';
                 $signaturesCount = 1;
             }
@@ -733,7 +793,7 @@ class DocumentType extends Model {
         }
 
         if (!in_array($scope, self::REVIEW_SCOPES, true)) {
-            throw new \InvalidArgumentException('Tujuan pemeriksaan harus prodi, jurusan, atau dosen.');
+            throw new \InvalidArgumentException('Tingkat pemeriksaan tidak valid.');
         }
 
         return $scope;
@@ -746,6 +806,9 @@ class DocumentType extends Model {
         }
         if ($scope === 'jurusan' && $unitType !== 'jurusan') {
             throw new \InvalidArgumentException('Jenis dokumen dengan pemeriksaan Jurusan harus dimiliki oleh Jurusan.');
+        }
+        if ($scope === 'keuangan' && $unitType !== 'jurusan') {
+            throw new \InvalidArgumentException('Pemeriksaan Admin Keuangan harus dimiliki oleh Jurusan.');
         }
     }
 
@@ -775,18 +838,8 @@ class DocumentType extends Model {
         ), static fn (string $label): bool => $label !== ''));
         $actions = array_values($actions);
         if ($labels === []) {
-            $labels = [
-                $reviewScope === 'jurusan' ? 'Admin Jurusan' : 'Admin Prodi',
-                'Kaprodi',
-                'Kajur',
-            ];
-            $actions = ['verify', 'verify', 'sign'];
-        }
-
-        $firstLabel = strtolower($labels[0]);
-        if (str_contains($firstLabel, 'admin') || str_contains($firstLabel, 'staff')) {
-            array_shift($labels);
-            array_shift($actions);
+            $labels = ['Kajur', 'Kaprodi'];
+            $actions = ['sign', 'verify'];
         }
 
         $insert = $this->db->prepare("
@@ -795,14 +848,21 @@ class DocumentType extends Model {
             ) VALUES (:document_type_id, :step_order, :role_type, :role_label, :action_type, :assigned_user_id)
         ");
         $order = 1;
-        $insert->execute([
-            'document_type_id' => $typeId,
-            'step_order' => $order++,
-            'role_type' => 'staff_tu',
-            'role_label' => $reviewScope === 'jurusan' ? 'Admin Jurusan' : 'Admin Prodi',
-            'action_type' => 'verify',
-            'assigned_user_id' => null,
-        ]);
+        if (in_array($reviewScope, ['prodi', 'jurusan', 'keuangan'], true)) {
+            $reviewerLabel = match ($reviewScope) {
+                'jurusan' => 'Admin Jurusan',
+                'keuangan' => 'Admin Keuangan',
+                default => 'Admin Prodi',
+            };
+            $insert->execute([
+                'document_type_id' => $typeId,
+                'step_order' => $order++,
+                'role_type' => 'staff_tu',
+                'role_label' => $reviewerLabel,
+                'action_type' => 'verify',
+                'assigned_user_id' => null,
+            ]);
+        }
 
         foreach ($labels as $index => $label) {
             $action = ($actions[$index] ?? '') === 'sign' ? 'sign' : 'verify';

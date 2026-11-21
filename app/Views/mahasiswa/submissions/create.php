@@ -17,10 +17,13 @@ $reviewScope       = (string) ($selectedType['review_scope'] ?? ($isDirectDosen 
 $ownerUnitName     = (string) ($selectedType['academic_unit_name'] ?? '');
 $routeDescription  = match ($reviewScope) {
     'jurusan' => 'Diperiksa Admin Jurusan ' . ($ownerUnitName !== '' ? $ownerUnitName : 'Anda'),
+    'keuangan' => 'Diperiksa Admin Keuangan Jurusan ' . ($ownerUnitName !== '' ? $ownerUnitName : 'Anda'),
+    'none' => 'Tanpa pemeriksaan TU; pengajuan langsung ke pejabat pertama pada alur.',
     'prodi' => ($selectedType['academic_unit_type'] ?? '') === 'jurusan'
         ? 'Diperiksa Admin Prodi sesuai Prodi Anda (jenis milik ' . $ownerUnitName . ')'
         : ($ownerUnitName !== '' ? 'Diperiksa Admin Prodi ' . $ownerUnitName : 'Diperiksa Admin Prodi di Prodi Anda'),
-    default => 'Dosen tujuan dipilih oleh mahasiswa',
+    'dosen' => 'Dosen tujuan dipilih oleh mahasiswa',
+    default => 'Pemeriksaan dan persetujuan mengikuti alur jenis dokumen.',
 };
 
 $catLabel = '';
@@ -153,6 +156,13 @@ $placeholderSteps = [
         display: flex; flex-direction: column; align-items: center; justify-content: center;
         gap: 20px; cursor: pointer; transition: all 0.2s;
     }
+    .sf-dropzone:hover,
+    .sf-dropzone.is-drag-over {
+        border-color: var(--primary);
+        background: #E6F4F8;
+        box-shadow: 0 0 0 4px rgba(12, 125, 158, 0.14);
+        transform: translateY(-1px);
+    }
     .sf-dropzone-text { text-align: center; }
     .sf-dropzone-title { font-size: 16px; font-weight: 500; color: var(--text-primary); margin: 0 0 6px; }
     .sf-dropzone-title span { color: var(--primary); font-weight: 700; text-decoration: underline; }
@@ -186,6 +196,9 @@ $placeholderSteps = [
         background: var(--success-light); border-radius: 4px;
         font-size: 14px; font-weight: 600; color: #15803D;
     }
+    .sf-file-ok.is-pending { background: #E6F4F8; color: #0C7D9E; }
+    .sf-file-ok.is-unverified { background: #F1F5F9; color: #475569; }
+    .sf-file-ok.is-error { background: #FFF7ED; color: #9A3412; }
     .sf-file-actions { display: flex; align-items: center; gap: 16px; }
     .sf-file-replace {
         font-size: 14px; font-weight: 500; color: var(--primary);
@@ -199,6 +212,10 @@ $placeholderSteps = [
         margin-top: 8px; padding: 10px 16px; border-radius: 4px;
         align-items: center; justify-content: space-between; gap: 12px;
     }
+    .sf-marker-result { border: 1px solid #CBD5E1; background: #F8FAFC; color: #475569; }
+    .sf-marker-result[data-state="success"] { border-color: #86EFAC; background: #F0FDF4; color: #166534; }
+    .sf-marker-result[data-state="error"] { border-color: #FDBA74; background: #FFF7ED; color: #9A3412; }
+    .sf-marker-result[data-state="pending"] { border-color: #9DD3E3; background: #F0F9FC; color: #0C7D9E; }
     .sf-help { font-size: 14px; color: var(--text-secondary); margin: 8px 0 0; }
 
     /* ===== Checkbox dan tombol ===== */
@@ -327,6 +344,7 @@ $placeholderSteps = [
               class="sf-form"
               method="POST"
               action="<?= base_url('/submissions/store') ?>"
+              data-validate-upload-url="<?= e(base_url('/submissions/validate-upload')) ?>"
               enctype="multipart/form-data">
             <?= csrf_field() ?>
 
@@ -463,6 +481,7 @@ $placeholderSteps = [
                 <div id="dropZone"
                      class="sf-dropzone"
                      onclick="document.getElementById('fileInput').click()"
+                     ondragenter="onDragEnter(event)"
                      ondragover="onDragOver(event)"
                      ondragleave="onDragLeave(event)"
                      ondrop="onDrop(event)">
@@ -485,6 +504,7 @@ $placeholderSteps = [
                        name="document"
                        class="sf-file-input"
                        accept="application/pdf,.pdf"
+                       required
                        onchange="onFileSelected(this)">
 
                 <!-- Preview file (state terisi, display diatur oleh JS) -->
@@ -504,10 +524,10 @@ $placeholderSteps = [
 
                     <div class="sf-file-side">
                         <span id="fileBadgeOk" class="sf-file-ok" style="display: none;">
-                            <svg width="12" height="12" viewBox="0 0 12 12" fill="none" style="vertical-align: middle;">
+                            <svg id="fileStatusIcon" width="12" height="12" viewBox="0 0 12 12" fill="none" style="vertical-align: middle;">
                                 <path d="M2 6L5 9L10 3" stroke="#15803D" stroke-width="1.5" stroke-linecap="round"/>
                             </svg>
-                            Berkas sesuai
+                            <span id="fileStatusText">Memeriksa penanda...</span>
                         </span>
                         <div class="sf-file-actions">
                             <label for="fileInput" class="sf-file-replace">Ganti berkas</label>
@@ -519,6 +539,8 @@ $placeholderSteps = [
                         </div>
                     </div>
                 </div>
+
+                <div id="markerBadge" class="sf-marker sf-marker-result" role="status" aria-live="polite" style="display: none; margin-top: 12px;"></div>
 
                 <?php if ($isDocTypeSelected && $systemPlaceholders !== []): ?>
                     <div class="sf-marker" style="display: block; margin-top: 12px;">

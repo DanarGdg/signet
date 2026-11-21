@@ -1,5 +1,6 @@
 {
   "dependencies": {
+    "docx-preview": "^0.4.1",
     "pdf-lib": "^1.17.1",
     "pdf2json": "^4.1.1",
     "pngjs": "^5.0.0",

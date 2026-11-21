@@ -3,6 +3,8 @@ declare(strict_types=1);
 
 namespace Tests\Unit;
 
+use App\Controllers\Staff\DocumentTypeController;
+use Core\Request;
 use RuntimeException;
 
 class StaffDocumentTypeValidationAndMismatchTest {
@@ -20,6 +22,7 @@ class StaffDocumentTypeValidationAndMismatchTest {
             'testViewsRenderPlaceholderMismatchAndInvalidRouteComponents',
             'testViewsContainJsValidationGuards',
             'testControllerRejectsDuplicateRolesAndMismatchedPlaceholders',
+            'testWorkflowValidationRequiresBaseAndSignerMarkersForNoTuFlow',
         ];
 
         foreach ($methods as $method) {
@@ -213,6 +216,58 @@ class StaffDocumentTypeValidationAndMismatchTest {
         // Controller harus memiliki logika validasi penanda tidak cocok
         if (!preg_match('/penanda tidak cocok|ttd_kajur|scanMarkers|scanPdfMarkers|templateMarkers/i', $code)) {
             throw new RuntimeException("DocumentTypeController belum mengimplementasikan validasi konflik penanda template.");
+        }
+    }
+
+    public function testWorkflowValidationRequiresBaseAndSignerMarkersForNoTuFlow(): void {
+        $controller = new DocumentTypeController();
+        $previousPost = $_POST;
+        $previousFiles = $_FILES;
+        $previousMethod = $_SERVER['REQUEST_METHOD'] ?? null;
+        $_SERVER['REQUEST_METHOD'] = 'POST';
+        $_FILES = [];
+
+        try {
+            $_POST = [
+                'review_scope' => 'none',
+                'workflow_steps' => ['Kajur', 'Kaprodi'],
+                'workflow_actions' => ['sign', 'verify'],
+                'template_markers' => '{{nomor_surat}}, {{qr_verifikasi}}, {{ttd_kajur}}',
+            ];
+            if ($controller->validateWorkflowStepsAndMarkers(new Request()) !== null) {
+                throw new RuntimeException('Alur tanpa pemeriksaan TU dengan penanda wajib harus valid.');
+            }
+
+            $_POST['template_markers'] = '{{nomor_surat}}, {{qr_verifikasi}}';
+            $missingSigner = $controller->validateWorkflowStepsAndMarkers(new Request());
+            if (!is_string($missingSigner) || !str_contains($missingSigner, '{{ttd_kajur}}')) {
+                throw new RuntimeException('Alur yang memiliki langkah Tanda Tangan harus mewajibkan penanda TTD terkait.');
+            }
+
+            $_POST['workflow_actions'] = ['verify', 'verify'];
+            $_POST['template_markers'] = '{{nomor_surat}}, {{qr_verifikasi}}, {{ttd_kajur}}';
+            $unexpectedSigner = $controller->validateWorkflowStepsAndMarkers(new Request());
+            if (!is_string($unexpectedSigner) || !str_contains($unexpectedSigner, 'tidak memiliki langkah Tanda Tangan')) {
+                throw new RuntimeException('Penanda TTD tanpa langkah Tanda Tangan harus ditolak.');
+            }
+
+            $_POST = [
+                'flow_choice' => 'dosen',
+                'review_scope' => 'dosen',
+                'template_markers' => '',
+            ];
+            $missingBase = $controller->validateWorkflowStepsAndMarkers(new Request());
+            if (!is_string($missingBase) || !str_contains($missingBase, '{{nomor_surat}}')) {
+                throw new RuntimeException('Alur langsung ke dosen tetap wajib memuat penanda dasar.');
+            }
+        } finally {
+            $_POST = $previousPost;
+            $_FILES = $previousFiles;
+            if ($previousMethod === null) {
+                unset($_SERVER['REQUEST_METHOD']);
+            } else {
+                $_SERVER['REQUEST_METHOD'] = $previousMethod;
+            }
         }
     }
 }

@@ -38,9 +38,12 @@ class DocumentWorkflow {
             $typeId = (int) ($documentData['document_type_id'] ?? 1);
 
             // Ambil master jenis dokumen untuk rute default & kategori jika belum diisi
-            $stmtType = $db->prepare("SELECT category, review_scope, academic_unit_id FROM document_types WHERE id = :id LIMIT 1");
+            $stmtType = $db->prepare("SELECT category, review_scope, academic_unit_id FROM document_types WHERE id = :id AND is_active = 1 LIMIT 1");
             $stmtType->execute(['id' => $typeId]);
             $docType = $stmtType->fetch(PDO::FETCH_ASSOC);
+            if (!$docType) {
+                throw new \InvalidArgumentException('Jenis dokumen tidak ditemukan atau tidak aktif.');
+            }
 
             $routeType = $documentData['route_type'] ?? ($docType['category'] ?? 'pejabat');
             $applicantType = $documentData['applicant_type'] ?? 'mahasiswa';
@@ -72,7 +75,9 @@ class DocumentWorkflow {
             $status = $documentData['status'] ?? null;
             if ($status === null) {
                 if ($routeType === 'pejabat') {
-                    $status = 'checking_staff';
+                    $status = in_array((string) ($docType['review_scope'] ?? ''), ['prodi', 'jurusan', 'keuangan'], true)
+                        ? 'checking_staff'
+                        : (((string) ($routeSteps[0]['action_type'] ?? 'verify') === 'sign') ? 'waiting_signature' : 'in_verification');
                 } elseif ($routeType === 'langsung_dosen') {
                     $firstStepAction = (string) ($routeSteps[0]['action_type'] ?? 'sign');
                     $status = ($firstStepAction === 'verify') ? 'in_verification' : 'waiting_signature';
@@ -81,8 +86,8 @@ class DocumentWorkflow {
                 }
             }
             if ($status === 'checking_staff'
-                && !in_array((string) ($docType['review_scope'] ?? ''), ['prodi', 'jurusan'], true)) {
-                throw new \InvalidArgumentException('Pengajuan dalam antrean Staff TU harus memakai jenis dokumen dengan scope Prodi atau Jurusan.');
+                && !in_array((string) ($docType['review_scope'] ?? ''), ['prodi', 'jurusan', 'keuangan'], true)) {
+                throw new \InvalidArgumentException('Pengajuan dalam antrean Staff TU harus memakai jenis dokumen dengan pemeriksaan TU.');
             }
 
             $currentStep = isset($documentData['current_step'])
@@ -249,8 +254,9 @@ class DocumentWorkflow {
      * review_scope jenis dokumen dan unit akademik pemohon.
      *
      * - prodi  : Staff TU Prodi pemohon (jenis milik Prodi, Jurusan induknya, atau global).
-     * - jurusan: Staff TU Jurusan pemilik jenis, untuk pemohon Jurusan/Prodi anaknya.
-     * - dosen  : tidak pernah diteruskan ke Staff TU.
+     * - jurusan : Staff TU Jurusan pemilik jenis, untuk pemohon Jurusan/Prodi anaknya.
+     * - keuangan: Admin Keuangan pada Jurusan pemilik.
+     * - none/dosen: tidak pernah diteruskan ke Staff TU.
      *
      * Tidak ada fallback global: bila cakupan tidak valid, kembalikan array kosong.
      *
@@ -283,7 +289,7 @@ class DocumentWorkflow {
         $scope = strtolower(trim((string) ($type['review_scope'] ?? '')));
         $typeOwnerUnitId = ($type['academic_unit_id'] !== null) ? (int) $type['academic_unit_id'] : null;
 
-        if ($scope === 'dosen') {
+        if (in_array($scope, ['dosen', 'none'], true)) {
             return [];
         }
 
@@ -303,6 +309,13 @@ class DocumentWorkflow {
                 return [];
             }
             return self::fetchUnitStaffUserIds($db, $jurusanId, 'Admin Jurusan');
+        }
+
+        if ($scope === 'keuangan') {
+            if ($jurusanId <= 0 || $typeOwnerUnitId !== $jurusanId) {
+                return [];
+            }
+            return self::fetchUnitStaffUserIds($db, $jurusanId, 'Admin Keuangan');
         }
 
         // Default dan scope eksplisit 'prodi': hanya Prodi pemohon.
@@ -374,7 +387,7 @@ class DocumentWorkflow {
     }
 
     /**
-     * Mahasiswa mengirim draf awal ke pemeriksaan Staff TU (draft -> checking_staff).
+     * Mahasiswa mengirim draf awal ke pemeriksaan TU atau pejabat pertama sesuai alur.
      */
     public static function submitDraft(int $documentId, int $userId): bool {
         $db = Database::getInstance()->getConnection();
@@ -399,22 +412,59 @@ class DocumentWorkflow {
                 throw new \RuntimeException("Dokumen tidak dalam status draft (status saat ini: {$doc['status']}).");
             }
 
+            $stmtScope = $db->prepare("SELECT review_scope FROM document_types WHERE id = :id LIMIT 1");
+            $stmtScope->execute(['id' => (int) $doc['document_type_id']]);
+            $reviewScope = (string) $stmtScope->fetchColumn();
+            $requiresStaffReview = in_array($reviewScope, ['prodi', 'jurusan', 'keuangan'], true);
+            $nextStatus = 'checking_staff';
+            $firstStep = null;
+            if (!$requiresStaffReview) {
+                $stmtFirst = $db->prepare("
+                    SELECT approver_user_id, action_type
+                    FROM document_approval_steps
+                    WHERE document_id = :id AND step_order = 1
+                    LIMIT 1
+                ");
+                $stmtFirst->execute(['id' => $documentId]);
+                $firstStep = $stmtFirst->fetch(PDO::FETCH_ASSOC) ?: null;
+                $nextStatus = (($firstStep['action_type'] ?? 'verify') === 'sign')
+                    ? 'waiting_signature'
+                    : 'in_verification';
+            }
+
             $upd = $db->prepare("
                 UPDATE documents
-                SET status = 'checking_staff', current_step = 1, updated_at = NOW()
+                SET status = :status, current_step = 1, updated_at = NOW()
                 WHERE id = :id
             ");
-            $upd->execute(['id' => $documentId]);
+            $upd->execute(['status' => $nextStatus, 'id' => $documentId]);
 
             // Audit Log
             $stmtAudit = $db->prepare("
                 INSERT INTO audit_logs (user_id, document_id, action, description, created_at)
-                VALUES (:uid, :doc_id, 'SUBMIT_DOCUMENT', 'Draf diajukan ke antrean pemeriksaan staf', NOW())
+                VALUES (:uid, :doc_id, 'SUBMIT_DOCUMENT', 'Draf diajukan ke alur dokumen', NOW())
             ");
             $stmtAudit->execute([
                 'uid'    => $userId,
                 'doc_id' => $documentId,
             ]);
+
+            $recipientIds = $requiresStaffReview
+                ? self::resolveStaffRecipientsFromDb(
+                    $db,
+                    (int) $doc['document_type_id'],
+                    (int) ($doc['applicant_academic_unit_id'] ?? 0)
+                )
+                : (!empty($firstStep['approver_user_id']) ? [(int) $firstStep['approver_user_id']] : []);
+            if ($recipientIds !== []) {
+                $stmtNotif = $db->prepare("
+                    INSERT INTO notifications (user_id, document_id, title, message, created_at)
+                    VALUES (:uid, :doc_id, 'Dokumen Masuk', 'Pengajuan dokumen baru menunggu pemeriksaan Anda', NOW())
+                ");
+                foreach (array_unique($recipientIds) as $recipientId) {
+                    $stmtNotif->execute(['uid' => (int) $recipientId, 'doc_id' => $documentId]);
+                }
+            }
 
             if (!$isNested) {
                 $db->commit();
@@ -596,7 +646,13 @@ class DocumentWorkflow {
         }
 
         try {
-            $stmt = $db->prepare("SELECT * FROM documents WHERE id = :id FOR UPDATE");
+            $stmt = $db->prepare("
+                SELECT d.*, dt.review_scope
+                FROM documents d
+                JOIN document_types dt ON dt.id = d.document_type_id
+                WHERE d.id = :id
+                FOR UPDATE
+            ");
             $stmt->execute(['id' => $documentId]);
             $doc = $stmt->fetch(PDO::FETCH_ASSOC);
 
@@ -882,13 +938,30 @@ class DocumentWorkflow {
                 'notes'    => $notes ?? "Unggah revisi versi {$nextVersion}",
             ]);
 
-            // Kembalikan status dokumen ke checking_staff dan reset rejection_reason ke NULL
+            $requiresStaffReview = in_array((string) $doc['review_scope'], ['prodi', 'jurusan', 'keuangan'], true);
+            $firstStep = null;
+            $nextStatus = 'checking_staff';
+            if (!$requiresStaffReview) {
+                $stmtFirst = $db->prepare("
+                    SELECT approver_user_id, action_type
+                    FROM document_approval_steps
+                    WHERE document_id = :id AND step_order = 1
+                    LIMIT 1
+                ");
+                $stmtFirst->execute(['id' => $documentId]);
+                $firstStep = $stmtFirst->fetch(PDO::FETCH_ASSOC) ?: null;
+                $nextStatus = (($firstStep['action_type'] ?? 'verify') === 'sign')
+                    ? 'waiting_signature'
+                    : 'in_verification';
+            }
+
             $updDoc = $db->prepare("
                 UPDATE documents
-                SET status = 'checking_staff', file_path = :path, rejection_reason = NULL, updated_at = NOW()
+                SET status = :status, current_step = 1, file_path = :path, rejection_reason = NULL, updated_at = NOW()
                 WHERE id = :id
             ");
             $updDoc->execute([
+                'status' => $nextStatus,
                 'path' => $filePath,
                 'id'   => $documentId,
             ]);
@@ -901,24 +974,21 @@ class DocumentWorkflow {
             ");
             $updStep->execute(['id' => $documentId]);
 
-            // Notifikasi ke Staff TU yang berwenang atas jenis & unit pemohon
+            // Notify the configured first reviewer after resetting the approval chain.
             $revisionUnitId = (int) ($doc['applicant_academic_unit_id'] ?? 0);
             if ($revisionUnitId <= 0) {
                 $stmtUnitPemohon = $db->prepare("SELECT academic_unit_id FROM students WHERE user_id = :uid LIMIT 1");
                 $stmtUnitPemohon->execute(['uid' => (int) $doc['applicant_user_id']]);
                 $revisionUnitId = (int) $stmtUnitPemohon->fetchColumn();
             }
-            $staffUserIds = self::resolveStaffRecipientsFromDb(
-                $db,
-                (int) $doc['document_type_id'],
-                $revisionUnitId
-            );
-
+            $recipientIds = $requiresStaffReview
+                ? self::resolveStaffRecipientsFromDb($db, (int) $doc['document_type_id'], $revisionUnitId)
+                : (!empty($firstStep['approver_user_id']) ? [(int) $firstStep['approver_user_id']] : []);
             $stmtNotif = $db->prepare("
                 INSERT INTO notifications (user_id, document_id, title, message, created_at)
                 VALUES (:uid, :doc_id, 'Revisi Dokumen Masuk', 'Pemohon telah mengunggah versi perbaikan berkas', NOW())
             ");
-            foreach (array_unique($staffUserIds) as $uid) {
+            foreach (array_unique($recipientIds) as $uid) {
                 $stmtNotif->execute([
                     'uid'    => (int) $uid,
                     'doc_id' => $documentId,
@@ -1266,6 +1336,8 @@ class DocumentWorkflow {
         if (!$isNested) {
             $db->beginTransaction();
         }
+        $generatedPdfPath = null;
+        $generatedPublicPdfPath = null;
 
         try {
             // 1. Verifikasi PIN keamanan tanda tangan (ADR 0005)
@@ -1284,7 +1356,19 @@ class DocumentWorkflow {
 
             // 2. Ambil data dokumen & langkah persetujuan
             $stmtDoc = $db->prepare("
-                SELECT d.*, dt.requires_letter_number, dt.code AS type_code
+                SELECT d.*, dt.requires_letter_number, dt.code AS type_code,
+                       COALESCE(
+                           (
+                               SELECT dtv.system_placeholders
+                               FROM document_templates tmpl
+                               JOIN document_template_versions dtv
+                                 ON dtv.template_id = tmpl.id AND dtv.is_active = 1
+                               WHERE tmpl.document_type_id = dt.id AND tmpl.is_active = 1
+                               ORDER BY dtv.created_at DESC, dtv.id DESC
+                               LIMIT 1
+                           ),
+                           dt.system_placeholders
+                       ) AS system_placeholders
                 FROM documents d
                 JOIN document_types dt ON dt.id = d.document_type_id
                 WHERE d.id = :id
@@ -1309,6 +1393,125 @@ class DocumentWorkflow {
 
             if (!$step) {
                 throw new \InvalidArgumentException("Langkah persetujuan urutan {$stepOrder} tidak ditemukan.");
+            }
+
+            $stmtNext = $db->prepare("
+                SELECT * FROM document_approval_steps
+                WHERE document_id = :id AND step_order > :order
+                ORDER BY step_order ASC
+                LIMIT 1
+            ");
+            $stmtNext->execute(['id' => $documentId, 'order' => $stepOrder]);
+            $nextStep = $stmtNext->fetch(PDO::FETCH_ASSOC);
+            $isFinalStep = !$nextStep;
+
+            $configuredMarkers = json_decode((string) ($doc['system_placeholders'] ?? ''), true);
+            if (!is_array($configuredMarkers)) {
+                $configuredMarkers = preg_split('/[\r\n,]+/', (string) ($doc['system_placeholders'] ?? '')) ?: [];
+            }
+            $configuredMarkers = array_values(array_filter(array_map(
+                static fn ($marker): string => trim((string) $marker),
+                $configuredMarkers
+            )));
+            $signatureMarker = \App\Models\DocumentType::signatureMarkerForRole((string) ($step['role_label'] ?? ''));
+            $markersToStamp = in_array($signatureMarker, $configuredMarkers, true)
+                ? [$signatureMarker]
+                : [];
+            $allocatedLetterNumber = '';
+            if ($isFinalStep && (int) $doc['requires_letter_number'] === 1) {
+                $academicUnitId = (int) ($doc['applicant_academic_unit_id'] ?: 2);
+                $allocatedLetterNumber = LetterNumberService::allocate(
+                    $documentId,
+                    $academicUnitId,
+                    $signerUserId
+                );
+            }
+            if ($isFinalStep) {
+                foreach (['{{nomor_surat}}', '{{qr_verifikasi}}'] as $systemMarker) {
+                    if ($systemMarker === '{{nomor_surat}}' && $allocatedLetterNumber === '') {
+                        continue;
+                    }
+                    if (in_array($systemMarker, $configuredMarkers, true)) {
+                        $markersToStamp[] = $systemMarker;
+                    }
+                }
+            }
+
+            $signedFilePath = (string) $doc['file_path'];
+            if ($markersToStamp !== []) {
+                $sourcePdfPath = self::resolveStoredFilePath($signedFilePath);
+                if ($sourcePdfPath === null) {
+                    throw new \RuntimeException('Berkas PDF dokumen tidak ditemukan untuk proses tanda tangan.');
+                }
+
+                $scan = \App\Helpers\PdfSigner::scanMarkers($sourcePdfPath, $markersToStamp);
+                if (($scan['status'] ?? '') !== 'success' || !empty($scan['missing'])) {
+                    $missing = implode(', ', (array) ($scan['missing'] ?? $markersToStamp));
+                    throw new \RuntimeException('Penanda PDF untuk finalisasi tidak ditemukan: ' . $missing);
+                }
+
+                $signatureImagePath = 'none';
+                $signerName = (string) ($step['role_label'] ?? 'Pejabat');
+                if (in_array($signatureMarker, $markersToStamp, true)) {
+                    $stmtCredential = $db->prepare("
+                        SELECT usc.signature_image, COALESCE(l.name, st.name, u.email, 'Pejabat') AS signer_name,
+                               COALESCE(l.nip, st.nip, '') AS signer_nip
+                        FROM user_signature_credentials usc
+                        JOIN users u ON u.id = usc.user_id
+                        LEFT JOIN lecturers l ON l.user_id = u.id
+                        LEFT JOIN staff st ON st.user_id = u.id
+                        WHERE usc.user_id = :uid
+                        LIMIT 1
+                    ");
+                    $stmtCredential->execute(['uid' => $signerUserId]);
+                    $credential = $stmtCredential->fetch(PDO::FETCH_ASSOC);
+                    if (!$credential || empty($credential['signature_image'])) {
+                        throw new \RuntimeException('Spesimen tanda tangan belum diatur oleh penandatangan.');
+                    }
+                    $signatureImagePath = self::resolveStoredFilePath((string) $credential['signature_image']) ?? '';
+                    if ($signatureImagePath === '') {
+                        throw new \RuntimeException('Berkas spesimen tanda tangan penandatangan tidak ditemukan.');
+                    }
+                    $signerName = (string) $credential['signer_name'];
+                    $signerNip = (string) $credential['signer_nip'];
+                } else {
+                    $signerNip = '';
+                }
+
+                $relativeDirectory = 'storage/uploads/documents/' . $documentId;
+                $outputDirectory = BASE_PATH . '/' . $relativeDirectory;
+                if (!is_dir($outputDirectory) && !mkdir($outputDirectory, 0755, true) && !is_dir($outputDirectory)) {
+                    throw new \RuntimeException('Direktori hasil tanda tangan tidak dapat dibuat.');
+                }
+                $outputName = 'signed-step-' . $stepOrder . '-' . bin2hex(random_bytes(6)) . '.pdf';
+                $generatedPdfPath = $outputDirectory . '/' . $outputName;
+                $signedFilePath = $relativeDirectory . '/' . $outputName;
+                $stampError = null;
+                $stamped = \App\Helpers\PdfSigner::stamp(
+                    $sourcePdfPath,
+                    $generatedPdfPath,
+                    $signatureImagePath,
+                    $signerName,
+                    $signerNip,
+                    (string) $doc['submission_code'],
+                    'bottom_left',
+                    'last',
+                    $scan['markers'],
+                    $stampError,
+                    $allocatedLetterNumber
+                );
+                if (!$stamped) {
+                    throw new \RuntimeException('Gagal membubuhkan tanda tangan pada PDF: ' . ($stampError ?: 'kesalahan tidak diketahui.'));
+                }
+
+                $generatedPublicPdfPath = BASE_PATH . '/public/' . $signedFilePath;
+                $publicDirectory = dirname($generatedPublicPdfPath);
+                if (!is_dir($publicDirectory) && !mkdir($publicDirectory, 0755, true) && !is_dir($publicDirectory)) {
+                    throw new \RuntimeException('Direktori publik hasil tanda tangan tidak dapat dibuat.');
+                }
+                if (!copy($generatedPdfPath, $generatedPublicPdfPath)) {
+                    throw new \RuntimeException('Berkas PDF hasil tanda tangan gagal disinkronkan.');
+                }
             }
 
             // 3. Mutasi status tahapan persetujuan menjadi approved
@@ -1346,18 +1549,7 @@ class DocumentWorkflow {
                 'ua'      => $requestMeta['user_agent'] ?? 'CLI/SIGNET',
             ]);
 
-            // 5. Cek apakah ada langkah lanjutan berikutnya
-            $stmtNext = $db->prepare("
-                SELECT * FROM document_approval_steps
-                WHERE document_id = :id AND step_order > :order
-                ORDER BY step_order ASC
-                LIMIT 1
-            ");
-            $stmtNext->execute(['id' => $documentId, 'order' => $stepOrder]);
-            $nextStep = $stmtNext->fetch(PDO::FETCH_ASSOC);
-
-            $allocatedLetterNumber = '';
-
+            // 5. Teruskan alur atau finalisasi berkas
             if ($nextStep) {
                 $nextStatus = ($nextStep['action_type'] === 'sign')
                     ? 'waiting_signature'
@@ -1365,27 +1557,16 @@ class DocumentWorkflow {
 
                 $updDoc = $db->prepare("
                     UPDATE documents
-                    SET status = :status, current_step = :next_step, updated_at = NOW()
+                    SET status = :status, current_step = :next_step, file_path = :fpath, updated_at = NOW()
                     WHERE id = :id
                 ");
                 $updDoc->execute([
                     'status'    => $nextStatus,
                     'next_step' => (int) $nextStep['step_order'],
+                    'fpath'     => $generatedPdfPath !== null ? $signedFilePath : $doc['file_path'],
                     'id'        => $documentId,
                 ]);
             } else {
-                // TAHAPAN FINAL: Alokasi nomor surat jika jenis dokumen mewajibkannya (ADR 0004)
-                if ((int)$doc['requires_letter_number'] === 1) {
-                    $academicUnitId = (int) ($doc['applicant_academic_unit_id'] ?: 2);
-                    $allocatedLetterNumber = LetterNumberService::allocate(
-                        $documentId,
-                        $academicUnitId,
-                        $signerUserId
-                    );
-                }
-
-                $signedFilePath = $requestMeta['file_path'] ?? $doc['file_path'];
-
                 // Finalisasi status dokumen
                 $updDoc = $db->prepare("
                     UPDATE documents
@@ -1397,7 +1578,7 @@ class DocumentWorkflow {
                 ");
                 $updDoc->execute([
                     'let_num' => $allocatedLetterNumber,
-                    'fpath'   => $signedFilePath,
+                    'fpath'   => $generatedPdfPath !== null ? $signedFilePath : ($requestMeta['file_path'] ?? $signedFilePath),
                     'id'      => $documentId,
                 ]);
 
@@ -1431,6 +1612,36 @@ class DocumentWorkflow {
                 ]);
             }
 
+            if ($generatedPdfPath !== null) {
+                $db->prepare("UPDATE document_versions SET is_final = 0 WHERE document_id = :id")
+                    ->execute(['id' => $documentId]);
+                $stmtVersion = $db->prepare("
+                    SELECT COALESCE(MAX(version_number), 0) + 1
+                    FROM document_versions
+                    WHERE document_id = :id
+                ");
+                $stmtVersion->execute(['id' => $documentId]);
+                $nextVersion = (int) $stmtVersion->fetchColumn();
+                $stmtInsertVersion = $db->prepare("
+                    INSERT INTO document_versions (
+                        document_id, version_number, file_path, file_size, uploaded_by,
+                        change_notes, is_final, created_at
+                    ) VALUES (
+                        :doc_id, :version, :file_path, :file_size, :uploaded_by,
+                        :notes, :is_final, NOW()
+                    )
+                ");
+                $stmtInsertVersion->execute([
+                    'doc_id' => $documentId,
+                    'version' => $nextVersion,
+                    'file_path' => $signedFilePath,
+                    'file_size' => (int) filesize($generatedPdfPath),
+                    'uploaded_by' => $signerUserId,
+                    'notes' => 'Tanda tangan digital langkah ' . $stepOrder,
+                    'is_final' => $isFinalStep ? 1 : 0,
+                ]);
+            }
+
             // Audit Log
             $stmtAudit = $db->prepare("
                 INSERT INTO audit_logs (user_id, document_id, action, description, ip_address, user_agent, created_at)
@@ -1453,8 +1664,31 @@ class DocumentWorkflow {
             if (!$isNested && $db->inTransaction()) {
                 $db->rollBack();
             }
+            if ($generatedPdfPath !== null && is_file($generatedPdfPath)) {
+                unlink($generatedPdfPath);
+            }
+            if ($generatedPublicPdfPath !== null && is_file($generatedPublicPdfPath)) {
+                unlink($generatedPublicPdfPath);
+            }
             throw $e;
         }
+    }
+
+    private static function resolveStoredFilePath(string $storedPath): ?string {
+        $path = trim($storedPath);
+        if ($path === '') {
+            return null;
+        }
+        if (is_file($path) && is_readable($path)) {
+            return $path;
+        }
+        $relativePath = ltrim($path, '/\\');
+        foreach ([BASE_PATH . '/' . $relativePath, BASE_PATH . '/public/' . $relativePath] as $candidate) {
+            if (is_file($candidate) && is_readable($candidate)) {
+                return $candidate;
+            }
+        }
+        return null;
     }
 
     /**

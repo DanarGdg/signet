@@ -3255,6 +3255,26 @@ body.modal-open #docIframeContainer {
     background: #F0F9FC;
 }
 
+.template-upload-dropzone.is-drag-over,
+.file-dropzone.is-drag-over {
+    border-color: #0C7D9E;
+    background: #E6F4F8;
+    box-shadow: 0 0 0 4px rgba(12, 125, 158, 0.14);
+    transform: translateY(-1px);
+}
+
+.template-upload-status[data-state="error"] {
+    color: #B91C1C;
+}
+
+.template-upload-status[data-state="pending"] {
+    color: #0C7D9E;
+}
+
+.template-upload-status[data-state="success"] {
+    color: #15803D;
+}
+
 .dropzone-icon-circle {
     width: 48px;
     height: 48px;
@@ -3381,6 +3401,26 @@ body.modal-open #docIframeContainer {
     font-size: 12px;
     font-weight: 500;
     color: #334155;
+}
+
+.approval-step-card .step-role-select,
+.approval-step-card .step-action-select {
+    min-height: 32px;
+    padding: 4px 8px;
+    font-size: 12px;
+}
+
+.step-remove-button {
+    width: 28px;
+    height: 28px;
+    flex-shrink: 0;
+    background: #FFFFFF;
+    border: 1px solid #CBD5E1;
+    border-radius: 4px;
+    color: #EF4444;
+    cursor: pointer;
+    font-size: 18px;
+    line-height: 1;
 }
 
 .route-step-connector {

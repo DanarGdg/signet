@@ -25,6 +25,9 @@ class FileUploadTest {
             'testCopyExistingFileToDocumentStorageSuccess',
             'testCopyExistingFileToDocumentStorageFileNotFound',
             'testExtractMarkers',
+            'testExtractDocxMarkersAcrossWordRuns',
+            'testExtractDocxMarkersRejectsArchiveWithoutDocument',
+            'testScanPdfMarkersUsesConfiguredWorkflowMarkers',
         ];
 
         foreach ($methods as $method) {
@@ -129,6 +132,83 @@ class FileUploadTest {
         $noMarkerText = "Teks biasa tanpa kurung kurawal.";
         if (!empty(FileUpload::extractMarkers($noMarkerText))) {
             throw new RuntimeException("extractMarkers untuk teks tanpa marker harus mengembalikan array kosong.");
+        }
+    }
+
+    public function testExtractDocxMarkersAcrossWordRuns(): void {
+        $file = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'signet-template-' . bin2hex(random_bytes(6)) . '.docx';
+        $this->cleanupFiles[] = $file;
+        $archive = new \PharData($file, 0, null, \Phar::ZIP);
+        $archive['word/document.xml'] = '<?xml version="1.0"?><w:document xmlns:w="urn:test"><w:body><w:p><w:r><w:t>{{nomor_</w:t></w:r><w:r><w:t>surat}}</w:t></w:r><w:r><w:t>{{qr_verifikasi}}</w:t></w:r></w:p></w:body></w:document>';
+        unset($archive);
+
+        $markers = FileUpload::extractDocxMarkers($file);
+        sort($markers);
+        $expected = ['{{nomor_surat}}', '{{qr_verifikasi}}'];
+        sort($expected);
+        if ($markers !== $expected) {
+            throw new RuntimeException('Marker DOCX yang terpecah ke beberapa Word run harus tetap terdeteksi.');
+        }
+    }
+
+    public function testExtractDocxMarkersRejectsArchiveWithoutDocument(): void {
+        $file = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'signet-template-' . bin2hex(random_bytes(6)) . '.docx';
+        $this->cleanupFiles[] = $file;
+        $archive = new \PharData($file, 0, null, \Phar::ZIP);
+        $archive['word/header1.xml'] = '<w:hdr xmlns:w="urn:test"><w:p><w:r><w:t>{{nomor_surat}}</w:t></w:r></w:p></w:hdr>';
+        unset($archive);
+
+        try {
+            FileUpload::extractDocxMarkers($file);
+        } catch (\InvalidArgumentException $e) {
+            return;
+        }
+
+        throw new RuntimeException('Arsip tanpa word/document.xml harus ditolak sebagai DOCX tidak valid.');
+    }
+
+    public function testScanPdfMarkersUsesConfiguredWorkflowMarkers(): void {
+        $file = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'signet-markers-' . bin2hex(random_bytes(6)) . '.pdf';
+        $this->cleanupFiles[] = $file;
+        $outputPath = json_encode($file, JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
+        $script = 'const fs=require("fs");const {PDFDocument,StandardFonts}=require("pdf-lib");'
+            . '(async()=>{const doc=await PDFDocument.create();const page=doc.addPage();'
+            . 'const font=await doc.embedFont(StandardFonts.Helvetica);'
+            . 'page.drawText("{{nomor_surat}} {{ttd_kajur}} {{qr_verifikasi}}",{x:40,y:700,font,size:12});'
+            . 'fs.writeFileSync(' . $outputPath . ',await doc.save());})().catch(err=>{console.error(err);process.exit(1);});';
+        $process = proc_open(
+            ['node', '-e', $script],
+            [
+                0 => ['pipe', 'r'],
+                1 => ['pipe', 'w'],
+                2 => ['pipe', 'w'],
+            ],
+            $pipes,
+            BASE_PATH
+        );
+        if (!is_resource($process)) {
+            throw new RuntimeException('Proses Node.js untuk membuat PDF uji tidak dapat dimulai.');
+        }
+        fclose($pipes[0]);
+        $output = stream_get_contents($pipes[1]);
+        $errors = stream_get_contents($pipes[2]);
+        fclose($pipes[1]);
+        fclose($pipes[2]);
+        $exitCode = proc_close($process);
+        if ($exitCode !== 0 || !is_file($file)) {
+            throw new RuntimeException('PDF uji dengan penanda workflow tidak dapat dibuat: ' . trim((string) $errors . ' ' . (string) $output));
+        }
+
+        $required = ['{{nomor_surat}}', '{{ttd_kajur}}', '{{qr_verifikasi}}'];
+        $scan = FileUpload::scanPdfMarkers($file, $required);
+        if (!$scan['success'] || $scan['markers'] !== $required) {
+            throw new RuntimeException('Scanner harus menemukan seluruh penanda workflow yang dikonfigurasi.');
+        }
+
+        $required[] = '{{ttd_kaprodi}}';
+        $incomplete = FileUpload::scanPdfMarkers($file, $required);
+        if ($incomplete['success'] || $incomplete['missing'] !== ['{{ttd_kaprodi}}']) {
+            throw new RuntimeException('Scanner harus melaporkan penanda TTD wajib yang tidak ada pada PDF.');
         }
     }
 }

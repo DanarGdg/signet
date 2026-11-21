@@ -87,7 +87,10 @@ try {
     echo "[1/3] Importing schema.sql\n";
     runSqlFile($pdo, $files['schema'], 'schema.sql');
 
-    echo "[2/3] Importing seeds.sql twice to verify idempotence\n";
+    echo "[2/3] Rebuilding schema with seeded data and verifying seed idempotence\n";
+    runSqlFile($pdo, $files['seeds'], 'seeds.sql (before schema rebuild)');
+    assertCount($pdo, 'SELECT @@FOREIGN_KEY_CHECKS', 1, 'foreign key checks remain enabled for schema rebuild');
+    runSqlFile($pdo, $files['schema'], 'schema.sql (rebuild with foreign keys enabled)');
     runSqlFile($pdo, $files['seeds'], 'seeds.sql (round 1)');
     runSqlFile($pdo, $files['seeds'], 'seeds.sql (round 2)');
 

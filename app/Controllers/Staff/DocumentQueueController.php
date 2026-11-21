@@ -37,7 +37,7 @@ class DocumentQueueController extends Controller {
     /**
      * Konteks Staff TU yang sedang login: user, unit kerja, dan tipe unit.
      *
-     * @return array{0: array<string,mixed>, 1: int, 2: string, 3: array<string,mixed>|null}
+     * @return array{0: array<string,mixed>, 1: int, 2: string, 3: array<string,mixed>|null, 4: string}
      */
     private function resolveStaffContext(): array {
         $userId = (int) Session::get('user_id');
@@ -55,7 +55,8 @@ class DocumentQueueController extends Controller {
         }
         $unitType = (string) ($academicUnit['type'] ?? ($ctx['unit_type'] ?? 'prodi'));
 
-        return [$user, $unitId, $unitType, $academicUnit];
+        $serviceCategory = (string) ($ctx['service_category'] ?? $user['service_category'] ?? $user['staff_service_category'] ?? '');
+        return [$user, $unitId, $unitType, $academicUnit, $serviceCategory];
     }
 
     /**
@@ -121,14 +122,14 @@ class DocumentQueueController extends Controller {
      * Render antrean dokumen berdasarkan tab aktif
      */
     private function renderQueue(string $tab, Request $request): void {
-        [$user, $unitId, $unitType, $academicUnit] = $this->resolveStaffContext();
+        [$user, $unitId, $unitType, $academicUnit, $serviceCategory] = $this->resolveStaffContext();
 
         $search = trim((string) $request->input('search', ''));
         $typeId = $request->input('type') ? (int) $request->input('type') : null;
 
         // Ambil data antrean dan counts (kecualikan dokumen yang diajukan sendiri oleh staf)
-        $documents = $this->documentModel->getStaffQueue($unitId, $unitType, $tab, $search, $typeId, (int) $user['id']);
-        $counts = $this->documentModel->getStaffQueueCounts($unitId, $unitType, (int) $user['id']);
+        $documents = $this->documentModel->getStaffQueue($unitId, $unitType, $tab, $search, $typeId, (int) $user['id'], $serviceCategory);
+        $counts = $this->documentModel->getStaffQueueCounts($unitId, $unitType, (int) $user['id'], $serviceCategory);
         $documentTypes = $this->documentTypeModel->getActiveTypes();
 
         $this->render('staff.document-queue.index', [
@@ -149,14 +150,14 @@ class DocumentQueueController extends Controller {
      * API JSON: Get queue items with search, filter, and counts
      */
     public function apiQueue(Request $request, Response $response): void {
-        [$user, $unitId, $unitType] = $this->resolveStaffContext();
+        [$user, $unitId, $unitType, , $serviceCategory] = $this->resolveStaffContext();
 
         $tab = (string) $request->input('tab', 'needs_review');
         $search = trim((string) $request->input('search', ''));
         $typeId = $request->input('type') ? (int) $request->input('type') : null;
 
-        $documents = $this->documentModel->getStaffQueue($unitId, $unitType, $tab, $search, $typeId, (int) $user['id']);
-        $counts = $this->documentModel->getStaffQueueCounts($unitId, $unitType, (int) $user['id']);
+        $documents = $this->documentModel->getStaffQueue($unitId, $unitType, $tab, $search, $typeId, (int) $user['id'], $serviceCategory);
+        $counts = $this->documentModel->getStaffQueueCounts($unitId, $unitType, (int) $user['id'], $serviceCategory);
 
         $response->json([
             'success' => true,

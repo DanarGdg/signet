@@ -70,7 +70,7 @@
                                 </div>
                                 <div class="radio-card-content">
                                     <div class="radio-card-title">Antrean TU</div>
-                                    <div class="radio-card-desc">Melewati pemeriksaan awal oleh Staff Tata Usaha.</div>
+                                    <div class="radio-card-desc">Melalui pemeriksaan awal Staff Tata Usaha.</div>
                                 </div>
                             </label>
 
@@ -92,9 +92,11 @@
                         <select name="review_scope" id="input-review-scope" class="form-control-signet" onchange="syncReviewScope()">
                             <option value="prodi" selected>Diperiksa Staff TU Program Studi</option>
                             <option value="jurusan">Diperiksa Staff TU Jurusan</option>
+                            <option value="keuangan">Diperiksa Admin Keuangan Jurusan</option>
+                            <option value="none">Tidak memerlukan pemeriksaan TU</option>
                             <option value="dosen" style="display: none;">Langsung ke Dosen (tanpa Staff TU)</option>
                         </select>
-                        <div class="form-field-subtext">Pemeriksaan Prodi otomatis diarahkan ke Admin Prodi mahasiswa. Pemeriksaan Jurusan diarahkan ke Admin Jurusan pemilik.</div>
+                        <div class="form-field-subtext">Pilih pemeriksa TU atau lewati pemeriksaan TU. Tanpa pemeriksaan TU, alur dimulai dari pejabat pertama di sebelah kanan.</div>
                     </div>
 
                     <div class="form-field-group">
@@ -112,7 +114,7 @@
                     <div class="form-field-group" id="examiner-field-wrapper" style="margin-bottom: 0;">
                         <label class="form-field-label">PEMERIKSA</label>
                         <input type="text" id="examiner-display" class="form-control-signet" value="Admin Prodi" readonly>
-                        <div class="form-field-subtext">Ditentukan otomatis dari tujuan pemeriksaan dan unit pemilik.</div>
+                        <div class="form-field-subtext">Ditentukan otomatis dari tingkat pemeriksaan TU.</div>
                     </div>
                 </div>
 
@@ -120,7 +122,17 @@
                 <div class="form-section-card">
                     <h2 class="form-section-title">Template</h2>
 
-                    <div class="template-upload-dropzone" onclick="document.getElementById('input-doc-template').click()">
+                    <div class="template-upload-dropzone"
+                         data-docx-dropzone
+                         data-input-id="input-doc-template"
+                         data-filename-target="dropzone-filename-display"
+                         data-status-target="template-upload-status"
+                         data-markers-target="template-upload-markers"
+                         data-validation-url="<?= e(base_url('/staff/document-types/validate-template')) ?>"
+                         role="button"
+                         tabindex="0"
+                         aria-controls="input-doc-template"
+                         aria-label="Pilih atau jatuhkan template DOCX">
                         <div class="dropzone-icon-circle">
                             <svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
                                 <path d="M14 2H6C4.89543 2 4 2.89543 4 4V20C4 21.1046 4.89543 22 6 22H18C19.1046 22 20 21.1046 20 20V8L14 2Z" stroke="#0C7D9E" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
@@ -132,10 +144,14 @@
                             Tarik berkas Word ke sini atau <span style="color: #0C7D9E; text-decoration: underline; font-weight: 400;">pilih dari komputer</span>
                         </div>
                         <div class="dropzone-sub-text">
-                            Format DOCX. Gunakan penanda sistem seperti {{nomor_surat}}<br>dan {{ttd_kajur}}.
+                            Format DOCX. Template wajib memuat {{nomor_surat}} dan {{qr_verifikasi}}, serta penanda TTD untuk setiap penandatangan.
                         </div>
                         <input type="file" id="input-doc-template" name="template_file" accept=".docx" style="display: none;" onchange="handleDocxDropzone(this)">
                     </div>
+                    <p id="template-upload-status" class="form-field-subtext template-upload-status" role="status" aria-live="polite">
+                        Template DOCX wajib diunggah. Penanda di dalamnya akan diperiksa saat disimpan.
+                    </p>
+                    <div id="template-upload-markers" style="display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px;" aria-live="polite"></div>
                 </div>
 
                 <!-- Card 4: Aturan Template Tags -->
@@ -174,10 +190,7 @@ Simpan sebagai PDF sebelum diunggah</textarea>
                     <h2 class="form-section-title" style="font-size: 22px; color: #1E293B;">Alur default</h2>
 
                     <div id="route-steps-list" style="margin-bottom: 16px;">
-                        <!-- Step 1: Periksa Admin Prodi -->
-                        <div class="route-step-card" id="step-card-1" style="padding: 13px 25px;">
-                            <input type="hidden" name="workflow_steps[]" value="Admin Prodi" class="step-role-input">
-                            <input type="hidden" name="workflow_actions[]" value="verify">
+                        <div class="route-step-card route-auto-review-step" id="default-review-step" style="padding: 13px 25px;">
                             <div class="route-step-left">
                                 <svg width="8" height="14" viewBox="0 0 8 14" fill="none" xmlns="http://www.w3.org/2000/svg">
                                     <circle cx="2" cy="2.5" r="1.2" fill="#64748B"/>
@@ -190,25 +203,42 @@ Simpan sebagai PDF sebelum diunggah</textarea>
                                 <span class="route-step-badge-num">1</span>
                                 <span class="route-pill-item">Periksa</span>
                                 <span class="route-pill-item" id="step-1-examiner-label">Admin Prodi</span>
+                                <span class="route-pill-item">Wajib</span>
                                 <svg width="12" height="16" viewBox="0 0 12 16" fill="none" xmlns="http://www.w3.org/2000/svg">
                                     <rect x="1.5" y="6.5" width="9" height="7.5" rx="1.2" stroke="#64748B" stroke-width="1.3"/>
                                     <path d="M3.5 6.5V4.5C3.5 3.12 4.62 2 6 2C7.38 2 8.5 3.12 8.5 4.5V6.5" stroke="#64748B" stroke-width="1.3"/>
                                 </svg>
                             </div>
-                            <div class="route-step-error-msg" id="step-1-error" style="display: none;">Jabatan sudah ada di alur ini.</div>
                         </div>
+                        <div class="route-step-connector" id="conn-step-2"><div class="route-step-connector-line"></div></div>
+                        <?php foreach ([
+                            ['role' => 'Kajur', 'action' => 'sign'],
+                            ['role' => 'Kaprodi', 'action' => 'verify'],
+                        ] as $index => $step): $stepNumber = $index + 2; ?>
+                            <?php if ($index > 0): ?>
+                                <div class="route-step-connector"><div class="route-step-connector-line"></div></div>
+                            <?php endif; ?>
+                            <div class="route-step-card approval-step-card" id="step-card-<?= $stepNumber ?>">
+                                <div class="route-step-left">
+                                    <span class="route-step-badge-num"><?= $stepNumber ?></span>
+                                    <select name="workflow_steps[]" class="form-control-signet step-role-input step-role-select" style="width: auto;" aria-label="Jabatan langkah <?= $stepNumber ?>" onchange="syncWorkflowConfiguration()">
+                                        <option value="Kajur" <?= $step['role'] === 'Kajur' ? 'selected' : '' ?>>Kajur</option>
+                                        <option value="Kaprodi" <?= $step['role'] === 'Kaprodi' ? 'selected' : '' ?>>Kaprodi</option>
+                                    </select>
+                                    <select name="workflow_actions[]" class="form-control-signet step-action-input step-action-select" style="width: auto;" aria-label="Tindakan langkah <?= $stepNumber ?>" onchange="syncWorkflowConfiguration()">
+                                        <option value="verify" <?= $step['action'] === 'verify' ? 'selected' : '' ?>>ACC</option>
+                                        <option value="sign" <?= $step['action'] === 'sign' ? 'selected' : '' ?>>Tanda Tangan</option>
+                                    </select>
+                                </div>
+                                <button type="button" class="step-remove-button" onclick="removeStep(<?= $stepNumber ?>)" aria-label="Hapus langkah <?= $stepNumber ?>">&times;</button>
+                                <div class="route-step-error-msg" style="display: none;">Jabatan sudah ada di alur ini.</div>
+                            </div>
+                        <?php endforeach; ?>
                     </div>
 
-                    <button type="button" class="btn-route-add-signer" onclick="addDefaultSignerStep()">
+                    <button type="button" class="btn-route-add-signer" onclick="addNewStepPrompt()">
                         <svg width="11" height="11" viewBox="0 0 11 11" fill="none" xmlns="http://www.w3.org/2000/svg">
                             <path d="M5.5 1V10M1 5.5H10" stroke="#475569" stroke-width="1.5" stroke-linecap="round"/>
-                        </svg>
-                        <span>Tambah Penandatangan</span>
-                    </button>
-
-                    <button type="button" class="btn-route-add-step" onclick="addNewStepPrompt()">
-                        <svg width="11" height="11" viewBox="0 0 11 11" fill="none" xmlns="http://www.w3.org/2000/svg">
-                            <path d="M5.5 1V10M1 5.5H10" stroke="#0C7D9E" stroke-width="1.5" stroke-linecap="round"/>
                         </svg>
                         <span>Tambah Langkah</span>
                     </button>
@@ -227,8 +257,8 @@ Simpan sebagai PDF sebelum diunggah</textarea>
                             <path d="M9 2L16.5 15H1.5L9 2Z" fill="#F59E0B"/>
                             <path d="M9 7V10M9 12.5H9.008" stroke="white" stroke-width="1.6" stroke-linecap="round"/>
                         </svg>
-                        <div>
-                            <strong>Penanda tidak cocok:</strong> <code>{{ttd_kajur}}</code> ada di template tetapi tidak ada langkah Tanda Tangan untuk Kajur.
+                        <div id="route-mismatch-message">
+                            <strong>Penanda tidak cocok:</strong> <code>{{ttd_kajur}}</code> tidak ada langkah Tanda Tangan untuk Kajur.
                         </div>
                     </div>
 
@@ -238,14 +268,15 @@ Simpan sebagai PDF sebelum diunggah</textarea>
                         <span>Alur tidak valid: jabatan ganda.</span>
                     </div>
                     <label class="form-field-label" for="input-template-markers">PENANDA SISTEM</label>
-                    <textarea name="template_markers" id="input-template-markers" rows="2" class="form-control-signet" placeholder="{{nomor_surat}}, {{ttd_kajur}}">{{nomor_surat}}, {{ttd_kajur}}</textarea>
+                    <textarea name="template_markers" id="input-template-markers" rows="2" class="form-control-signet" placeholder="{{nomor_surat}}, {{qr_verifikasi}}, {{ttd_kajur}}">{{nomor_surat}}, {{qr_verifikasi}}, {{ttd_kajur}}</textarea>
+                    <div class="form-field-subtext">Wajib: {{nomor_surat}} dan {{qr_verifikasi}}. Penanda TTD wajib sesuai dengan langkah yang memilih Tanda Tangan.</div>
                 </div>
 
                 <!-- Card 2: Pratinjau untuk mahasiswa -->
                 <div class="form-section-card" style="margin-bottom: 0;">
                     <h2 class="form-section-title" style="color: #064559; padding-bottom: 8px; border-bottom: 1px solid #DDE3EC;">Pratinjau untuk mahasiswa</h2>
 
-                    <div class="preview-timeline-container">
+                    <div class="preview-timeline-container" id="workflow-preview-timeline">
                         <!-- Node 1: Diajukan -->
                         <div class="preview-timeline-node">
                             <div class="preview-timeline-indicator"></div>
@@ -323,35 +354,12 @@ Simpan sebagai PDF sebelum diunggah</textarea>
 </div>
 
 <script>
-let hasSignerAdded = false;
-
 function handleFlowChoiceChange(choice) {
-    const cardTu = document.getElementById('card-option-tu');
-    const cardDosen = document.getElementById('card-option-dosen');
-    const radioTu = document.getElementById('flow-choice-tu');
-    const radioDosen = document.getElementById('flow-choice-dosen');
-    const tuScopeWrapper = document.getElementById('tu-scope-wrapper');
-    const examinerWrapper = document.getElementById('examiner-field-wrapper');
     const scopeInput = document.getElementById('input-review-scope');
-
     if (choice === 'dosen') {
-        if (cardTu) cardTu.classList.remove('active');
-        if (cardDosen) cardDosen.classList.add('active');
-        if (radioDosen) radioDosen.checked = true;
-        if (tuScopeWrapper) tuScopeWrapper.style.display = 'none';
-        if (examinerWrapper) examinerWrapper.style.display = 'none';
-        if (scopeInput) {
-            scopeInput.value = 'dosen';
-        }
-    } else {
-        if (cardDosen) cardDosen.classList.remove('active');
-        if (cardTu) cardTu.classList.add('active');
-        if (radioTu) radioTu.checked = true;
-        if (tuScopeWrapper) tuScopeWrapper.style.display = '';
-        if (examinerWrapper) examinerWrapper.style.display = 'flex';
-        if (scopeInput && scopeInput.value === 'dosen') {
-            scopeInput.value = 'prodi';
-        }
+        if (scopeInput) scopeInput.value = 'dosen';
+    } else if (scopeInput && scopeInput.value === 'dosen') {
+        scopeInput.value = 'prodi';
     }
     syncReviewScope();
 }
@@ -370,21 +378,16 @@ function syncReviewScope() {
 
     const scope = scopeInput.value;
     const isDirectDosen = scope === 'dosen';
+    const hasTuReview = ['prodi', 'jurusan', 'keuangan'].includes(scope);
 
     if (cardTu && cardDosen && radioTu && radioDosen) {
-        if (isDirectDosen) {
-            cardTu.classList.remove('active');
-            cardDosen.classList.add('active');
-            radioDosen.checked = true;
-            if (tuScopeWrapper) tuScopeWrapper.style.display = 'none';
-        } else {
-            cardDosen.classList.remove('active');
-            cardTu.classList.add('active');
-            radioTu.checked = true;
-            if (tuScopeWrapper) tuScopeWrapper.style.display = '';
-        }
+        cardTu.classList.toggle('active', !isDirectDosen);
+        cardDosen.classList.toggle('active', isDirectDosen);
+        radioTu.checked = !isDirectDosen;
+        radioDosen.checked = isDirectDosen;
     }
-    const requiredUnitType = scope === 'jurusan' ? 'jurusan' : null;
+    if (tuScopeWrapper) tuScopeWrapper.style.display = isDirectDosen ? 'none' : '';
+    const requiredUnitType = ['jurusan', 'keuangan'].includes(scope) ? 'jurusan' : null;
 
     let selectedOption = unitSelect.options[unitSelect.selectedIndex];
     for (const option of unitSelect.options) {
@@ -399,12 +402,27 @@ function syncReviewScope() {
         }
     }
 
-    if (examinerWrapper) {
-        examinerWrapper.style.display = isDirectDosen ? 'none' : 'flex';
-    }
+    if (examinerWrapper) examinerWrapper.style.display = hasTuReview ? 'flex' : 'none';
     if (examinerDisplay) {
-        examinerDisplay.value = scope === 'jurusan' ? 'Admin Jurusan' : 'Admin Prodi sesuai Prodi mahasiswa';
+        examinerDisplay.value = ({
+            prodi: 'Admin Prodi sesuai Prodi mahasiswa',
+            jurusan: 'Admin Jurusan',
+            keuangan: 'Admin Keuangan',
+        })[scope] || '-';
     }
+    const reviewStep = document.getElementById('default-review-step');
+    if (reviewStep) reviewStep.style.display = hasTuReview ? '' : 'none';
+    const reviewLabel = document.getElementById('step-1-examiner-label');
+    if (reviewLabel) reviewLabel.textContent = examinerDisplay ? examinerDisplay.value : '';
+    const firstConnector = document.getElementById('conn-step-2');
+    if (firstConnector) firstConnector.style.display = hasTuReview ? '' : 'none';
+    document.querySelectorAll('#route-steps-list .approval-step-card').forEach((card, index) => {
+        const number = card.querySelector('.route-step-badge-num');
+        if (number) number.textContent = String(index + (hasTuReview ? 2 : 1));
+    });
+    syncRequiredMarkers();
+    renderWorkflowPreview();
+    validateWorkflow();
 }
 
 document.addEventListener('DOMContentLoaded', syncReviewScope);
@@ -413,130 +431,51 @@ function handleDocxDropzone(input) {
     if (input.files && input.files[0]) {
         const display = document.getElementById('dropzone-filename-display');
         if (display) {
-            display.innerHTML = '<span style="color: #0C7D9E;">' + input.files[0].name + '</span>';
+            display.textContent = input.files[0].name;
         }
     }
-}
-
-function addDefaultSignerStep() {
-    if (hasSignerAdded) return;
-    hasSignerAdded = true;
-
-    const list = document.getElementById('route-steps-list');
-    if (list) {
-        const connDiv = document.createElement('div');
-        connDiv.className = 'route-step-connector';
-        connDiv.id = 'conn-step-2';
-        connDiv.innerHTML = '<div class="route-step-connector-line"></div>';
-        list.appendChild(connDiv);
-
-        const stepDiv = document.createElement('div');
-        stepDiv.className = 'route-step-card';
-        stepDiv.id = 'step-card-2';
-        stepDiv.style.background = '#FFFFFF';
-        stepDiv.style.border = '1px solid #FFCC00';
-        stepDiv.style.borderLeft = '4px solid #FFCC00';
-        stepDiv.style.borderRadius = '12px';
-        stepDiv.innerHTML = `
-            <input type="hidden" name="workflow_steps[]" value="Kajur" class="step-role-input">
-            <input type="hidden" name="workflow_actions[]" value="sign">
-            <div class="route-step-left">
-                <span class="route-step-badge-num">2</span>
-                <span class="route-pill-item">Kajur</span>
-                <span class="route-pill-item" style="display: inline-flex; align-items: center; gap: 6px;">
-                    <span style="color: #1E293B; font-weight: 500;">Tanda Tangan</span>
-                </span>
-            </div>
-            <div style="display: flex; align-items: center; gap: 6px;">
-                <button type="button" onclick="removeStep(2)" style="width: 28px; height: 28px; background: #FFFFFF; border: 1px solid #CBD5E1; border-radius: 4px; display: inline-flex; align-items: center; justify-content: center; cursor: pointer;">
-                    <svg width="11" height="12" viewBox="0 0 11 12" fill="none" xmlns="http://www.w3.org/2000/svg">
-                        <path d="M1.5 3H9.5M3.8 3V2C3.8 1.45 4.25 1 4.8 1H6.2C6.75 1 7.2 1.45 7.2 2V3M2.6 3V9.5C2.6 10.05 3.05 10.5 3.6 10.5H7.4C7.95 10.5 8.4 10.05 8.4 9.5V3" stroke="#EF4444" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
-                    </svg>
-                </button>
-            </div>
-            <div class="route-step-error-msg" id="step-2-error" style="display: none;">Jabatan sudah ada di alur ini.</div>
-        `;
-        list.appendChild(stepDiv);
-    }
-
-    const previewLabel = document.getElementById('preview-signer-label');
-    if (previewLabel) {
-        previewLabel.textContent = 'Kajur';
-        previewLabel.style.fontStyle = 'normal';
-        previewLabel.style.fontWeight = '700';
-        previewLabel.style.color = '#5B6B82';
-    }
-
-    validateWorkflow();
 }
 
 function addNewStepPrompt() {
     const list = document.getElementById('route-steps-list');
     if (!list) return;
 
-    const currentNumbers = Array.from(list.querySelectorAll('.route-step-card')).map(card => {
-        const match = card.id.match(/step-card-(\d+)$/);
-        return match ? Number(match[1]) : 0;
-    });
-    const nextNum = Math.max(0, ...currentNumbers) + 1;
-    const hasKajur = Array.from(list.querySelectorAll('.step-role-input')).some(input => input.value.toLowerCase().includes('kajur'));
-    const role = hasKajur ? 'Kaprodi' : 'Kajur';
-    const action = role.toLowerCase().includes('kajur') ? 'sign' : 'verify';
-
+    const roleInputs = Array.from(list.querySelectorAll('.step-role-input'));
+    const role = roleInputs.some(input => input.value === 'Kajur') ? 'Kaprodi' : 'Kajur';
+    const stepId = Date.now();
     const connDiv = document.createElement('div');
     connDiv.className = 'route-step-connector';
-    connDiv.id = 'conn-step-' + nextNum;
     connDiv.innerHTML = '<div class="route-step-connector-line"></div>';
     list.appendChild(connDiv);
 
     const stepDiv = document.createElement('div');
-    stepDiv.className = 'route-step-card';
-    stepDiv.id = 'step-card-' + nextNum;
-    stepDiv.style.background = '#FFFFFF';
-    stepDiv.style.border = '1px solid #DDE3EC';
-    stepDiv.style.borderRadius = '12px';
+    stepDiv.className = 'route-step-card approval-step-card';
+    stepDiv.id = 'step-card-' + stepId;
+    stepDiv.style.padding = '13px 17px';
     stepDiv.innerHTML = `
-        <input type="hidden" name="workflow_steps[]" value="${role}" class="step-role-input">
-        <input type="hidden" name="workflow_actions[]" value="${action}">
         <div class="route-step-left">
-            <span class="route-step-badge-num">${nextNum}</span>
-            <span class="route-pill-item">${role}</span>
-            <span class="route-pill-item" style="display: inline-flex; align-items: center; gap: 6px;">
-                <span style="color: #1E293B; font-weight: 500;">${action === 'sign' ? 'Tanda Tangan' : 'ACC'}</span>
-            </span>
+            <span class="route-step-badge-num"></span>
+            <select name="workflow_steps[]" class="form-control-signet step-role-input step-role-select" style="width: auto;" aria-label="Jabatan langkah baru" onchange="syncWorkflowConfiguration()">
+                <option value="Kajur" ${role === 'Kajur' ? 'selected' : ''}>Kajur</option>
+                <option value="Kaprodi" ${role === 'Kaprodi' ? 'selected' : ''}>Kaprodi</option>
+            </select>
+            <select name="workflow_actions[]" class="form-control-signet step-action-input step-action-select" style="width: auto;" aria-label="Tindakan langkah baru" onchange="syncWorkflowConfiguration()">
+                <option value="verify" selected>ACC</option>
+                <option value="sign">Tanda Tangan</option>
+            </select>
         </div>
-        <div style="display: flex; align-items: center; gap: 6px;">
-            <button type="button" onclick="removeStep(${nextNum})" style="width: 28px; height: 28px; background: #FFFFFF; border: 1px solid #CBD5E1; border-radius: 4px; display: inline-flex; align-items: center; justify-content: center; cursor: pointer;">
-                <svg width="11" height="12" viewBox="0 0 11 12" fill="none" xmlns="http://www.w3.org/2000/svg">
-                    <path d="M1.5 3H9.5M3.8 3V2C3.8 1.45 4.25 1 4.8 1H6.2C6.75 1 7.2 1.45 7.2 2V3M2.6 3V9.5C2.6 10.05 3.05 10.5 3.6 10.5H7.4C7.95 10.5 8.4 10.05 8.4 9.5V3" stroke="#EF4444" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
-                </svg>
-            </button>
-        </div>
-        <div class="route-step-error-msg" id="step-${nextNum}-error" style="display: none;">Jabatan sudah ada di alur ini.</div>
+        <button type="button" class="step-remove-button" onclick="removeStep(${stepId})" aria-label="Hapus langkah">&times;</button>
+        <div class="route-step-error-msg" style="display: none;">Jabatan sudah ada di alur ini.</div>
     `;
     list.appendChild(stepDiv);
 
-    validateWorkflow();
+    syncWorkflowConfiguration();
 }
 
 function removeStep(stepNum) {
     const card = document.getElementById('step-card-' + stepNum);
-    const conn = document.getElementById('conn-step-' + stepNum);
     if (card) card.remove();
-    if (conn) conn.remove();
-
-    if (stepNum === 2) {
-        hasSignerAdded = false;
-        const previewLabel = document.getElementById('preview-signer-label');
-        if (previewLabel) {
-            previewLabel.textContent = 'Penandatangan (Belum diatur)';
-            previewLabel.style.fontStyle = 'italic';
-            previewLabel.style.fontWeight = '500';
-            previewLabel.style.color = '#5B6B82';
-        }
-    }
-
-    validateWorkflow();
+    syncWorkflowConfiguration();
 }
 
 /**
@@ -578,40 +517,149 @@ function checkDuplicateRoles() {
 }
 
 function checkTemplateMismatch() {
-    const stepInputs = document.querySelectorAll('#route-steps-list .step-role-input');
-    const roles = Array.from(stepInputs).map(i => i.value.trim().toLowerCase());
-    const hasKajur = roles.some(r => r.includes('kajur'));
-
+    const scope = document.getElementById('input-review-scope')?.value;
+    const markerField = document.getElementById('input-template-markers');
+    const markers = markerField ? (markerField.value.match(/\{\{[a-zA-Z0-9_]+\}\}/g) || []) : [];
+    const expected = ['{{nomor_surat}}', '{{qr_verifikasi}}'];
+    document.querySelectorAll('#route-steps-list .approval-step-card').forEach(card => {
+        const role = card.querySelector('.step-role-input')?.value || '';
+        const action = card.querySelector('.step-action-input')?.value || 'verify';
+        if (action === 'sign') expected.push(signatureMarkerForRole(role));
+    });
+    const required = Array.from(new Set(expected));
+    const missing = required.filter(marker => !markers.includes(marker));
+    const unexpected = markers.filter(marker => /^{{ttd_[a-z0-9_]+}}$/i.test(marker) && !required.includes(marker));
     const mismatchBox = document.getElementById('route-mismatch-box');
-    const hasMismatch = !hasKajur;
+    const hasMismatch = scope !== 'dosen' && (missing.length > 0 || unexpected.length > 0);
 
     if (mismatchBox) {
         mismatchBox.style.display = hasMismatch ? 'flex' : 'none';
+    }
+    const mismatchMessage = document.getElementById('route-mismatch-message');
+    if (mismatchMessage && hasMismatch) {
+        mismatchMessage.textContent = missing.length
+            ? 'Template wajib memuat ' + missing[0] + ' sesuai alur Tanda Tangan.'
+            : unexpected[0] + ' tidak memiliki langkah Tanda Tangan yang sesuai.';
     }
 
     return hasMismatch;
 }
 
+function signatureMarkerForRole(role) {
+    const value = role.toLowerCase();
+    if (value.includes('kajur')) return '{{ttd_kajur}}';
+    if (value.includes('kaprodi')) return '{{ttd_kaprodi}}';
+    return '{{ttd_' + value.replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '') + '}}';
+}
+
+function syncRequiredMarkers() {
+    const markerField = document.getElementById('input-template-markers');
+    if (!markerField) return;
+    const current = markerField.value.match(/\{\{[a-zA-Z0-9_]+\}\}/g) || [];
+    const markers = ['{{nomor_surat}}', '{{qr_verifikasi}}'].concat(
+        current.filter(marker => !/^{{ttd_[a-z0-9_]+}}$/i.test(marker))
+    );
+    document.querySelectorAll('#route-steps-list .approval-step-card').forEach(card => {
+        const role = card.querySelector('.step-role-input')?.value || '';
+        const action = card.querySelector('.step-action-input')?.value || 'verify';
+        if (action === 'sign') markers.push(signatureMarkerForRole(role));
+    });
+    markerField.value = Array.from(new Set(markers)).join(', ');
+}
+
+function syncStepNumbers() {
+    const hasTuReview = ['prodi', 'jurusan', 'keuangan'].includes(document.getElementById('input-review-scope')?.value);
+    document.querySelectorAll('#route-steps-list .approval-step-card').forEach((card, index) => {
+        const number = card.querySelector('.route-step-badge-num');
+        if (number) number.textContent = String(index + (hasTuReview ? 2 : 1));
+    });
+}
+
+function syncWorkflowConfiguration() {
+    syncStepNumbers();
+    syncRequiredMarkers();
+    renderWorkflowPreview();
+    validateWorkflow();
+}
+
+function renderWorkflowPreview() {
+    const timeline = document.getElementById('workflow-preview-timeline');
+    const scope = document.getElementById('input-review-scope')?.value || 'prodi';
+    if (!timeline) return;
+
+    const steps = [{ label: 'Diajukan', sub: 'Dimas Prakoso (Pemohon)' }];
+    if (['prodi', 'jurusan', 'keuangan'].includes(scope)) {
+        const examinerLabels = {
+            prodi: 'Admin Prodi',
+            jurusan: 'Admin Jurusan',
+            keuangan: 'Admin Keuangan',
+        };
+        steps.push({ label: 'Diperiksa TU', sub: examinerLabels[scope], badge: 'Periksa' });
+    }
+
+    if (scope === 'dosen') {
+        steps.push({ label: 'Dosen Tujuan', sub: 'Penandatangan', badge: 'Tanda Tangan' });
+    } else {
+        document.querySelectorAll('#route-steps-list .approval-step-card').forEach(card => {
+            const role = card.querySelector('.step-role-input')?.value || 'Pejabat';
+            const action = card.querySelector('.step-action-input')?.value || 'verify';
+            steps.push({ label: role, badge: action === 'sign' ? 'Tanda Tangan' : 'ACC' });
+        });
+    }
+    steps.push({ label: 'Selesai', end: true });
+
+    timeline.replaceChildren(...steps.map(step => {
+        const node = document.createElement('div');
+        node.className = 'preview-timeline-node';
+        const indicator = document.createElement('div');
+        indicator.className = 'preview-timeline-indicator' + (step.end ? ' finish' : (step.badge ? ' dashed' : ''));
+        if (step.end) {
+            indicator.innerHTML = '<svg width="14" height="14" viewBox="0 0 14 14" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M3 7L5.8 9.8L11 4.5" stroke="#0C7D9E" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+        }
+
+        const content = document.createElement('div');
+        content.className = 'preview-timeline-content';
+        const title = document.createElement('div');
+        title.className = 'preview-timeline-title';
+        title.textContent = step.label;
+        if (step.end || step.badge) title.style.color = step.end ? '#94A3B8' : '#5B6B82';
+        content.appendChild(title);
+        if (step.sub) {
+            const subtitle = document.createElement('div');
+            subtitle.className = 'preview-timeline-sub';
+            subtitle.textContent = step.sub;
+            content.appendChild(subtitle);
+        }
+        if (step.badge) {
+            const badge = document.createElement('span');
+            badge.className = step.badge === 'ACC' ? 'badge-timeline-acc' : 'badge-timeline-wait';
+            badge.textContent = step.badge;
+            content.appendChild(badge);
+        }
+        node.append(indicator, content);
+        return node;
+    }));
+}
+
 function validateWorkflow() {
     const hasDuplicate = checkDuplicateRoles();
     const hasMismatch = checkTemplateMismatch();
-    const list = document.getElementById('route-steps-list');
-    const stepCards = list ? list.querySelectorAll('.route-step-card') : [];
-    const hasSigner = stepCards.length > 1;
+    const hasSteps = document.querySelectorAll('#route-steps-list .approval-step-card').length > 0;
+    const directFlow = document.getElementById('input-review-scope')?.value === 'dosen';
 
     const warnBox = document.getElementById('route-warning-box');
     const warnText = document.getElementById('route-warning-text');
 
-    if (hasDuplicate) {
+    if (hasDuplicate || hasMismatch) {
         if (warnBox) warnBox.style.display = 'none';
-    } else if (!hasSigner) {
+    } else if (!hasSteps && !directFlow) {
         if (warnBox) {
             warnBox.style.display = 'flex';
             warnBox.style.background = '#FEF3C7';
             warnBox.style.borderColor = '#FCD34D';
             warnBox.style.color = '#92400E';
         }
-        if (warnText) warnText.textContent = 'Alur belum memiliki penandatangan.';
+        if (warnText) warnText.textContent = 'Alur harus memiliki setidaknya satu langkah persetujuan.';
     } else {
         if (warnBox) {
             warnBox.style.display = 'flex';
@@ -619,11 +667,11 @@ function validateWorkflow() {
             warnBox.style.borderColor = '#86EFAC';
             warnBox.style.color = '#1E293B';
         }
-        if (warnText) warnText.innerHTML = '<span>✓ Alur valid: ada 1 penandatangan.</span>';
+        if (warnText) warnText.innerHTML = '<span>✓ Alur valid.</span>';
     }
 
     syncSubmitButtonState();
-    return !hasDuplicate && !hasMismatch && hasSigner;
+    return !hasDuplicate && !hasMismatch && (hasSteps || directFlow);
 }
 
 function syncSubmitButtonState() {
@@ -634,7 +682,8 @@ function syncSubmitButtonState() {
     const hasDuplicate = checkDuplicateRoles();
     const hasMismatch = checkTemplateMismatch();
     const isNameFilled = nameInput && nameInput.value.trim().length > 0;
-    const isReady = isNameFilled && !hasDuplicate && !hasMismatch;
+    const hasSteps = document.querySelectorAll('#route-steps-list .approval-step-card').length > 0;
+    const isReady = isNameFilled && !hasDuplicate && !hasMismatch && hasSteps;
 
     const activeColor = '#0C7D9E';
     const disabledColor = '#94A3B8';
@@ -648,6 +697,8 @@ function syncSubmitButtonState() {
 }
 
 document.addEventListener('DOMContentLoaded', function() {
+    syncReviewScope();
+    syncWorkflowConfiguration();
     const form = document.getElementById('form-create-doctype');
     if (form) {
         form.addEventListener('submit', function(e) {
@@ -666,3 +717,4 @@ document.addEventListener('DOMContentLoaded', function() {
     }
 });
 </script>
+<script src="<?= asset('js/template-upload.js') ?>"></script>

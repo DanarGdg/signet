@@ -33,10 +33,11 @@ const COVER_PAD = 1.5;        // padding kotak penutup (pt)
 const GLYPH_DESCENT = -0.22;  // relatif terhadap font size
 const GLYPH_ASCENT = 0.78;
 
-const TOKENS = [
+const DEFAULT_TOKENS = [
     ['ttd_saya', '{{ttd_saya}}'],
     ['qr_verifikasi', '{{qr_verifikasi}}'],
 ];
+let TOKENS = DEFAULT_TOKENS;
 
 const round2 = (n) => Math.round(n * 100) / 100;
 
@@ -624,6 +625,28 @@ async function main() {
     if (!pdfPath) return emitError('Usage: node scan_markers.js <pdfPath>', 'usage');
     if (!fs.existsSync(pdfPath)) return emitError('File PDF tidak ditemukan: ' + pdfPath, 'file_not_found');
 
+    if (process.argv[3]) {
+        try {
+            const encoded = process.argv[3].replace(/^base64:/, '');
+            const requested = JSON.parse(Buffer.from(encoded, 'base64').toString('utf8'));
+            if (!Array.isArray(requested) || requested.length === 0 || requested.length > 30) {
+                return emitError('Daftar penanda PDF tidak valid.', 'invalid_markers');
+            }
+            const names = new Set();
+            TOKENS = requested.map((marker) => {
+                if (typeof marker !== 'string' || !/^\{\{[a-zA-Z0-9_]+\}\}$/.test(marker)) {
+                    throw new Error('Format penanda PDF tidak valid.');
+                }
+                const key = marker.slice(2, -2);
+                if (names.has(key)) throw new Error('Daftar penanda PDF berisi duplikat.');
+                names.add(key);
+                return [key, marker];
+            });
+        } catch (err) {
+            return emitError('Daftar penanda PDF tidak valid: ' + describeError(err), 'invalid_markers');
+        }
+    }
+
     const pdfBytes = fs.readFileSync(pdfPath);
 
     let data;
@@ -636,7 +659,7 @@ async function main() {
     await loadFonts();
 
     const pages = Array.isArray(data.Pages) ? data.Pages : [];
-    const markers = { ttd_saya: null, qr_verifikasi: null };
+    const markers = Object.fromEntries(TOKENS.map(([key]) => [key, null]));
     const warnings = [];
 
     pages.forEach((page, pageIndex) => {
@@ -647,14 +670,14 @@ async function main() {
         }
     });
 
-    const missing = [];
-    if (!markers.ttd_saya) missing.push('{{ttd_saya}}');
-    if (!markers.qr_verifikasi) missing.push('{{qr_verifikasi}}');
+    const missing = TOKENS
+        .filter(([key]) => !markers[key])
+        .map(([, token]) => token);
 
     const payload = {
         status: 'success',
         has_markers: missing.length === 0,
-        has_ttd: !!markers.ttd_saya,
+        has_ttd: TOKENS.some(([key]) => key.startsWith('ttd_') && !!markers[key]),
         has_qr: !!markers.qr_verifikasi,
         markers,
         missing,

@@ -192,7 +192,7 @@
                 <div class="admin-form-group">
                     <label class="admin-form-label">Kode Unit *</label>
                     <input type="text" name="code" class="admin-form-input" placeholder="mis. JTIK" required>
-                    <span class="admin-form-help">Kode unit harus unik dan singkat (huruf kapital).</span>
+                    <span class="admin-form-help">Kode unit harus unik untuk seluruh jurusan dan program studi (huruf kapital).</span>
                 </div>
                 <div class="admin-form-group">
                     <label class="admin-form-label">Format Nomor Surat</label>

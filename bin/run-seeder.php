@@ -21,7 +21,7 @@ $sql = file_get_contents($seedsFile);
 // Execute multiple statements
 try {
     $pdo->exec($sql);
-    echo "seeds.sql berhasil dieksekusi ke database signet_db!\n";
+    echo "seeds.sql berhasil dieksekusi ke database yang dikonfigurasi.\n";
 } catch (\PDOException $e) {
     echo "Error eksekusi seeds.sql: " . $e->getMessage() . "\n";
     exit(1);
