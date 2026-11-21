@@ -22,11 +22,11 @@ class VerificationController extends Controller {
             $code = trim((string) $_GET['code']);
         }
 
-        $state = trim((string) ($body['state'] ?? ($_GET['state'] ?? '')));
         $tab = trim((string) ($body['tab'] ?? ($_GET['tab'] ?? 'code')));
-        $pdfFilename = trim((string) ($body['pdf_file'] ?? ($_GET['pdf_file'] ?? 'PNJ-TI-2026-0117-4M8Q.pdf')));
+        $tab = in_array($tab, ['code', 'upload'], true) ? $tab : 'code';
+        $pdfFilename = '';
         $isFileVerified = false;
-        
+
         $document = null;
         $verificationSteps = [];
         $signatures = [];
@@ -35,57 +35,7 @@ class VerificationController extends Controller {
 
         $documentModel = new Document();
 
-        // Dukungan pengujian cepat sesuai varian visual Figma
-        if ($state === 'invalid') {
-            $searched = true;
-            $code = $code ?: 'DOC-PALS-9999';
-            $statusType = 'not_found';
-            $tab = 'code';
-        } elseif ($state === 'berbeda' || $state === 'tampered') {
-            $searched = true;
-            $tab = 'upload';
-            $isFileVerified = false;
-            $code = $code ?: 'PGJ-2026-0101';
-            $pdfFilename = $pdfFilename ?: 'berkas_berbeda.pdf';
-            $document = $documentModel->verifyPublicDocument('PGJ-2026-0101') ?: $documentModel->verifyPublicDocument('MND-2026-0099');
-            if ($document) {
-                $verificationSteps = $documentModel->getVerificationSteps((int) $document['id']);
-                $signatures = $documentModel->getSignatures((int) $document['id']);
-            }
-            $statusType = 'tampered';
-        } elseif ($state === 'mandiri' || $state === 'self_sign') {
-            $searched = true;
-            $tab = 'code';
-            $isFileVerified = true;
-            $code = $code ?: 'MND-2026-0099';
-            $document = $documentModel->verifyPublicDocument($code) ?: $documentModel->verifyPublicDocument('PNJ/TI/2026/0099');
-            if ($document) {
-                $verificationSteps = $documentModel->getVerificationSteps((int) $document['id']);
-                $signatures = $documentModel->getSignatures((int) $document['id']);
-            }
-            $statusType = 'valid_self_sign';
-        } elseif ($state === 'pdf_match' || $state === 'sesuai' || $state === 'pejabat' || $state === 'mbkm') {
-            $searched = true;
-            $tab = 'code';
-            $isFileVerified = true;
-            $code = $code ?: 'PGJ-2026-0101';
-            $document = $documentModel->verifyPublicDocument($code) ?: $documentModel->verifyPublicDocument('042/PL27.15/KM/2026');
-            if ($document) {
-                $verificationSteps = $documentModel->getVerificationSteps((int) $document['id']);
-                $signatures = $documentModel->getSignatures((int) $document['id']);
-            }
-            $statusType = 'valid_official';
-        } elseif ($state === 'dosen' || $state === 'lecturer') {
-            $searched = true;
-            $tab = 'code';
-            $code = $code ?: 'PNJ-TI-2026-0118-DOSEN';
-            $document = $documentModel->verifyPublicDocument($code) ?: $documentModel->verifyPublicDocument('PNJ/TI/2026/0118');
-            if ($document) {
-                $verificationSteps = $documentModel->getVerificationSteps((int) $document['id']);
-                $signatures = $documentModel->getSignatures((int) $document['id']);
-            }
-            $statusType = 'valid_lecturer';
-        } elseif ($code !== '') {
+        if ($code !== '') {
             $searched = true;
             $document = $documentModel->verifyPublicDocument($code);
 
@@ -93,6 +43,11 @@ class VerificationController extends Controller {
                 $verificationSteps = $documentModel->getVerificationSteps((int) $document['id']);
                 $signatures = $documentModel->getSignatures((int) $document['id']);
                 $statusType = $this->determineStatusType($document);
+                if (($document['status'] ?? '') === 'signed'
+                    && !$documentModel->documentFileMatchesHash($document, (string) ($document['signature_hash'] ?? ''))
+                ) {
+                    $statusType = 'integrity_unverified';
+                }
             } else {
                 $statusType = 'not_found';
             }
@@ -127,53 +82,100 @@ class VerificationController extends Controller {
         $body = $request->getBody();
         $code = trim((string) ($body['code'] ?? ''));
         $tab = trim((string) ($body['tab'] ?? 'code'));
+        $tab = in_array($tab, ['code', 'upload'], true) ? $tab : 'code';
         $pdfFilename = '';
         $isFileVerified = false;
         $isTampered = false;
+        $isReferenceMismatch = false;
+        $uploadHash = null;
+        $document = null;
+        $documentModel = new Document();
 
-        // Cek jika pengguna mengunggah berkas PDF untuk verifikasi
-        if (isset($_FILES['document_file']) && $_FILES['document_file']['error'] === UPLOAD_ERR_OK) {
-            $file = $_FILES['document_file'];
+        $uploadedFile = $_FILES['document_file'] ?? null;
+        if (is_array($uploadedFile) && ($uploadedFile['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_OK) {
+            $file = $uploadedFile;
+            if ((int) ($file['size'] ?? 0) > 10 * 1024 * 1024) {
+                Flash::set('danger', 'Ukuran berkas PDF tidak boleh lebih dari 10 MB.');
+                $this->redirect('/verification?tab=upload');
+                return;
+            }
+
             $fileMime = mime_content_type($file['tmp_name']);
+            if ($fileMime !== 'application/pdf' || strtolower(pathinfo($file['name'], PATHINFO_EXTENSION)) !== 'pdf') {
+                Flash::set('danger', 'Hanya berkas PDF yang valid yang dapat diverifikasi.');
+                $this->redirect('/verification?tab=upload');
+                return;
+            }
 
-            if ($fileMime !== 'application/pdf' && !str_ends_with(strtolower($file['name']), '.pdf')) {
-                Flash::set('danger', 'Hanya berkas berformat PDF yang dapat diverifikasi keasliannya.');
-                $this->redirect('/verification');
+            $uploadHash = hash_file('sha256', $file['tmp_name']);
+            if (!is_string($uploadHash)) {
+                Flash::set('danger', 'Berkas PDF tidak dapat dihitung fingerprint SHA-256-nya.');
+                $this->redirect('/verification?tab=upload');
                 return;
             }
 
             $tab = 'upload';
-            $pdfFilename = $file['name'];
-            $filename = pathinfo($file['name'], PATHINFO_FILENAME);
-
-            // Cek apakah file sengaja diuji sebagai berkas berbeda / tampered
-            if (str_contains(strtolower($filename), 'berbeda') || str_contains(strtolower($filename), 'tampered')) {
-                $isTampered = true;
+            $pdfFilename = basename((string) $file['name']);
+            $referenceDocument = $code !== ''
+                ? $documentModel->verifyPublicDocument($code)
+                : null;
+            $matchedDocument = $documentModel->findSignedDocumentByFileHash($uploadHash);
+            if ($matchedDocument !== null) {
+                $document = $matchedDocument;
+                $isFileVerified = true;
+                if ($code !== '') {
+                    $isReferenceMismatch = $referenceDocument === null
+                        || (int) $referenceDocument['id'] !== (int) $matchedDocument['id'];
+                } else {
+                    $code = (string) ($matchedDocument['letter_number'] ?? $matchedDocument['submission_code']);
+                }
+            } elseif ($referenceDocument !== null) {
+                if (($referenceDocument['status'] ?? '') === 'signed') {
+                    $document = $referenceDocument;
+                    $isTampered = true;
+                }
             }
-
-            if ($code === '') {
-                $code = $filename;
-            }
-            $isFileVerified = !$isTampered;
-        }
-
-        if ($code === '' && $pdfFilename === '') {
-            Flash::set('warning', 'Harap masukkan nomor registrasi, kode QR, nomor surat, atau unggah berkas dokumen PDF.');
+        } elseif ($tab === 'upload' && is_array($uploadedFile) && ($uploadedFile['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_NO_FILE) {
+            Flash::set('danger', 'Unggahan PDF gagal diproses. Silakan pilih ulang berkas.');
+            $this->redirect('/verification?tab=upload');
+            return;
+        } elseif ($code === '') {
+            Flash::set('warning', 'Masukkan kode dokumen atau unggah berkas PDF untuk memeriksa keasliannya.');
             $this->redirect('/verification');
             return;
         }
 
-        $documentModel = new Document();
-        $document = $documentModel->verifyPublicDocument($code);
+        if ($tab !== 'upload' && $code !== '') {
+            $document = $documentModel->verifyPublicDocument($code);
+        }
+
+        if ($code === '' && $pdfFilename === '') {
+            Flash::set('warning', 'Masukkan kode dokumen atau unggah berkas PDF untuk memeriksa keasliannya.');
+            $this->redirect('/verification');
+            return;
+        }
+
+        if ($tab === 'upload' && $uploadHash === null && $code !== '') {
+            $document = $documentModel->verifyPublicDocument($code);
+        }
 
         $verificationSteps = [];
         $signatures = [];
         $statusType = 'not_found';
-
-        if ($document) {
+        if ($document !== null) {
             $verificationSteps = $documentModel->getVerificationSteps((int) $document['id']);
             $signatures = $documentModel->getSignatures((int) $document['id']);
-            $statusType = $isTampered ? 'tampered' : $this->determineStatusType($document);
+            $statusType = $isReferenceMismatch
+                ? 'reference_mismatch'
+                : ($isTampered
+                    ? 'tampered'
+                    : $this->determineStatusType($document));
+            if ($uploadHash === null
+                && ($document['status'] ?? '') === 'signed'
+                && !$documentModel->documentFileMatchesHash($document, (string) ($document['signature_hash'] ?? ''))
+            ) {
+                $statusType = 'integrity_unverified';
+            }
         } elseif ($isTampered) {
             $statusType = 'tampered';
         }
@@ -191,7 +193,7 @@ class VerificationController extends Controller {
             'searched'          => true,
             'searchCode'        => $code,
             'activeTab'         => $tab,
-            'pdfFilename'       => $pdfFilename ?: ($code . '.pdf'),
+            'pdfFilename'       => $pdfFilename,
             'isFileVerified'    => $isFileVerified,
             'document'          => $document,
             'verificationSteps' => $verificationSteps,

@@ -265,8 +265,11 @@ class MyDocumentController extends Controller {
             $targetFilePath = BASE_PATH . '/public/assets/docs/sample_template.pdf';
         }
 
-        $safeTitle = preg_replace('/[^a-zA-Z0-9_\-\.]/', '_', $document['title']);
-        $fileName = (!str_ends_with(strtolower($safeTitle), '.pdf')) ? $safeTitle . '.pdf' : $safeTitle;
+        $fileName = basename(str_replace('\\', '/', (string) ($document['file_path'] ?? '')));
+        if ($fileName === '') {
+            $fileName = 'dokumen.pdf';
+        }
+        $fallbackName = preg_replace('/[^A-Za-z0-9._-]/', '_', $fileName) ?: 'dokumen.pdf';
         $fileSize = (int) filesize($targetFilePath);
 
         $isInline = (string)$request->input('inline') === '1';
@@ -278,7 +281,7 @@ class MyDocumentController extends Controller {
         }
 
         header('Content-Type: application/pdf');
-        header('Content-Disposition: ' . $disposition . '; filename="' . $fileName . '"');
+        header('Content-Disposition: ' . $disposition . '; filename="' . $fallbackName . '"; filename*=UTF-8\'\'' . rawurlencode($fileName));
         header('Content-Length: ' . $fileSize);
         header('Cache-Control: private, max-age=0, must-revalidate');
         header('Pragma: public');
@@ -311,33 +314,21 @@ class MyDocumentController extends Controller {
             return;
         }
 
-        $ext = strtolower(pathinfo($file['name'], PATHINFO_EXTENSION));
-        if ($ext !== 'pdf' || $file['size'] > 10 * 1024 * 1024) {
-            Flash::set('danger', 'Format berkas harus PDF dengan ukuran maksimal 10MB.');
+        $uploadResult = \App\Helpers\FileUpload::handlePdfUpload($file);
+        if (empty($uploadResult['success'])) {
+            Flash::set('danger', $uploadResult['error'] ?? 'Berkas unggahan tidak dapat diproses.');
             $this->redirect('/my-documents/revision');
             return;
         }
 
-        $uploadDir = BASE_PATH . '/storage/uploads/documents/';
-        if (!is_dir($uploadDir)) {
-            mkdir($uploadDir, 0755, true);
-        }
-        $destName = 'doc_' . $document['id'] . '_rev_' . time() . '_' . bin2hex(random_bytes(4)) . '.pdf';
-        $destPath = $uploadDir . $destName;
-        $relPath  = 'storage/uploads/documents/' . $destName;
-
-        if (!move_uploaded_file($file['tmp_name'], $destPath)) {
-            Flash::set('danger', 'Gagal menyimpan berkas unggahan perbaikan.');
-            $this->redirect('/my-documents/revision');
-            return;
-        }
+        $relPath = (string) $uploadResult['path'];
 
         try {
             $success = DocumentWorkflow::submitRevision(
                 (int) $id,
                 $userId,
                 $relPath,
-                (int) $file['size'],
+                (int) $uploadResult['size'],
                 $notes ?: null
             );
         } catch (\Throwable $e) {

@@ -34,6 +34,39 @@ class DosenDashboard extends Model {
         return (int) $stmt->fetchColumn();
     }
 
+    public function pendingActionCountsByType(int $userId): array {
+        $stmt = $this->db->prepare("
+            SELECT
+                COUNT(DISTINCT CASE
+                    WHEN d.route_type = 'langsung_dosen'
+                     AND d.status IN ('in_verification', 'waiting_signature') THEN d.id
+                END) AS from_student,
+                COUNT(DISTINCT CASE
+                    WHEN d.route_type != 'langsung_dosen'
+                     AND das.action_type = 'verify'
+                     AND d.status = 'in_verification' THEN d.id
+                END) AS approval,
+                COUNT(DISTINCT CASE
+                    WHEN d.route_type != 'langsung_dosen'
+                     AND das.action_type = 'sign'
+                     AND d.status = 'waiting_signature' THEN d.id
+                END) AS signature
+            FROM document_approval_steps das
+            JOIN documents d ON d.id = das.document_id
+            WHERE das.approver_user_id = :uid
+              AND das.status = 'pending'
+              AND das.step_order = d.current_step
+        ");
+        $stmt->execute(['uid' => $userId]);
+        $counts = $stmt->fetch(PDO::FETCH_ASSOC) ?: [];
+
+        return [
+            'from_student' => (int) ($counts['from_student'] ?? 0),
+            'approval' => (int) ($counts['approval'] ?? 0),
+            'signature' => (int) ($counts['signature'] ?? 0),
+        ];
+    }
+
     /**
      * Mengambil ringkasan metrik kartu beranda, 5 dokumen prioritas teratas,
      * serta jumlah dokumen terlama (> 2 hari).
@@ -395,6 +428,7 @@ class DosenDashboard extends Model {
                 d.file_path,
                 d.letter_number,
                 d.created_at,
+                dt.review_scope,
                 dt.name AS document_type,
                 COALESCE(s.name, l.name, u.email, 'Pemohon') AS applicant,
                 COALESCE(s.nim, l.nip, '') AS nim,

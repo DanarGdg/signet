@@ -62,18 +62,16 @@ if (!function_exists('signetStatusBadge')) {
 /** Nama + subjudul satu langkah alur, dibangun dari baris document_steps */
 if (!function_exists('signetStepInfo')) {
     function signetStepInfo(array $s, array $doc): array {
-        $unit = $doc['prodi_name'] ?? $doc['unit_name'] ?? '';
         if ($s['action'] === 'review') {
-            $sub = match ($s['reviewer_type'] ?? '') {
-                'admin_jurusan'  => 'Admin Jurusan ' . ($doc['unit_name'] ?? ''),
-                'admin_keuangan' => 'Admin Keuangan',
-                default          => 'Admin Prodi ' . $unit,
-            };
-            return ['name' => 'Diperiksa TU', 'sub' => $s['actor_name'] ?? $sub,
+            $sub = trim((string) ($s['actor_name'] ?? $s['holder_name'] ?? $s['assigned_name'] ?? ''));
+            return ['name' => 'Diperiksa TU', 'sub' => $sub !== '' ? $sub : 'Nama belum ditentukan',
                     'chip' => 'Periksa', 'active' => 'Sedang diperiksa'];
         }
         $name = $s['position_name'] ?? ($s['assigned_name'] ?? 'Dosen Tujuan');
-        $sub  = $s['actor_name'] ?? $s['holder_name'] ?? $s['assigned_name'] ?? '';
+        $sub  = trim((string) ($s['actor_name'] ?? $s['holder_name'] ?? $s['assigned_name'] ?? ''));
+        if ($sub === '') {
+            $sub = 'Nama belum ditentukan';
+        }
         return $s['action'] === 'approve'
             ? ['name' => $name, 'sub' => $sub, 'chip' => 'Verifikasi',    'active' => 'Menunggu verifikasi']
             : ['name' => $name, 'sub' => $sub, 'chip' => 'Tanda Tangan',  'active' => 'Menunggu TTD'];

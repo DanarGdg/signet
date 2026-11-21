@@ -485,10 +485,10 @@ $templateDescription = !empty($template['type_description'])
             <?php
                 $flowRows = array_merge(
                     [['label' => 'Diajukan', 'sub' => 'Anda', 'badge' => null]],
-                    array_map(static function (array $step) use ($unitName): array {
+                    array_map(static function (array $step): array {
                         return [
                             'label' => $step['label'] ?? 'Pejabat',
-                            'sub' => $unitName,
+                            'sub' => $step['sub'] ?? 'Nama belum ditentukan',
                             'badge' => $step['badge'] ?? null,
                         ];
                     }, $approvalSteps),

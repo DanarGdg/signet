@@ -549,6 +549,33 @@ function buildMarkerRecord(match, pageIndex, pageWidthPt, pageHeightPt) {
     };
 }
 
+function hasWhiteStampCover(page, marker, pageHeightPt) {
+    const box = {
+        x: marker.cover_x,
+        y: marker.cover_y,
+        w: marker.cover_w,
+        h: marker.cover_h,
+    };
+
+    return (page.Fills || []).some((fill) => {
+        const isWhite = fill.clr === 1
+            || (typeof fill.oc === 'string' && /^#?ffffff$/i.test(fill.oc));
+        if (!isWhite) return false;
+
+        const fillBox = {
+            x: Number(fill.x) * GRID,
+            y: pageHeightPt - (Number(fill.y) + Number(fill.h)) * GRID,
+            w: Number(fill.w) * GRID,
+            h: Number(fill.h) * GRID,
+        };
+        const tolerance = 2;
+        return Math.abs(fillBox.x - box.x) <= tolerance
+            && Math.abs(fillBox.y - box.y) <= tolerance
+            && Math.abs(fillBox.w - box.w) <= tolerance
+            && Math.abs(fillBox.h - box.h) <= tolerance;
+    });
+}
+
 // ---------------------------------------------------------------------------
 // Pemindaian per halaman
 // ---------------------------------------------------------------------------
@@ -558,12 +585,13 @@ function scanPage(page, pageIndex) {
     const pageHeightPt = round2((Number(page.Height) || 0) * GRID);
 
     const { items, warnings } = collectItems(page, pageHeightPt);
-    if (!items.length) return { markers: {}, warnings };
+    if (!items.length) return { markers: {}, hiddenMarkers: [], warnings };
 
     const lines = buildLines(items).map((line) => ({ line, built: buildLineText(line.items) }));
     const pageBuilt = buildPageText(lines);
 
     const markers = {};
+    const hiddenMarkers = [];
     for (const [key, token] of TOKENS) {
         let match = null;
 
@@ -579,10 +607,17 @@ function scanPage(page, pageIndex) {
             if (pageMatch && isPlausible(pageMatch)) match = pageMatch;
         }
 
-        if (match) markers[key] = buildMarkerRecord(match, pageIndex, pageWidthPt, pageHeightPt);
+        if (match) {
+            const marker = buildMarkerRecord(match, pageIndex, pageWidthPt, pageHeightPt);
+            if (hasWhiteStampCover(page, marker, pageHeightPt)) {
+                hiddenMarkers.push(key);
+            } else {
+                markers[key] = marker;
+            }
+        }
     }
 
-    return { markers, warnings };
+    return { markers, hiddenMarkers, warnings };
 }
 
 // ---------------------------------------------------------------------------
@@ -660,18 +695,25 @@ async function main() {
 
     const pages = Array.isArray(data.Pages) ? data.Pages : [];
     const markers = Object.fromEntries(TOKENS.map(([key]) => [key, null]));
+    const hiddenMarkerKeys = new Set();
     const warnings = [];
 
     pages.forEach((page, pageIndex) => {
         const result = scanPage(page, pageIndex);
         warnings.push(...result.warnings);
+        for (const key of result.hiddenMarkers || []) hiddenMarkerKeys.add(key);
         for (const key of Object.keys(markers)) {
-            if (!markers[key] && result.markers[key]) markers[key] = result.markers[key];
+            if (!result.markers[key]) continue;
+            markers[key] = result.markers[key];
+            hiddenMarkerKeys.delete(key);
         }
     });
 
     const missing = TOKENS
         .filter(([key]) => !markers[key])
+        .map(([, token]) => token);
+    const hiddenMarkers = TOKENS
+        .filter(([key]) => !markers[key] && hiddenMarkerKeys.has(key))
         .map(([, token]) => token);
 
     const payload = {
@@ -681,6 +723,7 @@ async function main() {
         has_qr: !!markers.qr_verifikasi,
         markers,
         missing,
+        hidden_markers: hiddenMarkers,
         total_pages: pages.length || 1,
         coord_version: COORD_VERSION,
     };

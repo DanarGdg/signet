@@ -2,9 +2,11 @@
 $currentPath = (new \Core\Request())->getPath();
 $currentUser = auth_user();
 $studentUserId = (int) ($currentUser['id'] ?? 0);
-$studentDocumentCounts = (new \App\Models\Document())->getStatusCounts($studentUserId);
+$studentDocumentCounts = (new \App\Models\Document())->getSidebarCounts($studentUserId);
 $studentUnreadCount = (new \App\Models\Notification())->getUnreadCount($studentUserId);
-$studentActivityCount = (int) ($studentDocumentCounts['all'] ?? 0) + $studentUnreadCount;
+$studentActivityCount = (int) ($studentDocumentCounts['in_progress'] ?? 0)
+    + (int) ($studentDocumentCounts['revision'] ?? 0)
+    + $studentUnreadCount;
 
 // Status active untuk accordion
 $isDokumenSayaActive = str_starts_with($currentPath, '/my-documents');
@@ -57,7 +59,7 @@ $isPengaturanActive = str_starts_with($currentPath, '/settings');
                     <img src="<?= asset('assets/icons/icon_dokumen_saya.svg') ?>" class="sidebar-icon" alt="">
                     <span>Dokumen Saya</span>
                     <?php if ($studentActivityCount > 0): ?>
-                        <span class="sidebar-badge" aria-label="<?= $studentActivityCount ?> aktivitas dokumen"><?= $studentActivityCount > 99 ? '99+' : $studentActivityCount ?></span>
+                        <span class="sidebar-notification-dot" aria-label="Ada aktivitas dokumen"></span>
                     <?php endif; ?>
                 </div>
                 <img src="<?= asset('assets/icons/icon_chevron_down.svg') ?>" class="sidebar-chevron" alt="">
@@ -66,15 +68,27 @@ $isPengaturanActive = str_starts_with($currentPath, '/settings');
                 <div class="sidebar-submenu-line">
                     <a href="<?= base_url('/my-documents/in-progress') ?>" class="sidebar-subitem <?= $currentPath === '/my-documents/in-progress' ? 'active' : '' ?>">
                         Dalam Proses
+                        <?php if (($studentDocumentCounts['in_progress'] ?? 0) > 0): ?>
+                            <span class="sidebar-subitem-badge" aria-label="<?= (int) $studentDocumentCounts['in_progress'] ?> dokumen dalam proses"><?= (int) $studentDocumentCounts['in_progress'] > 99 ? '99+' : (int) $studentDocumentCounts['in_progress'] ?></span>
+                        <?php endif; ?>
                     </a>
                     <a href="<?= base_url('/my-documents/revision') ?>" class="sidebar-subitem <?= $currentPath === '/my-documents/revision' ? 'active' : '' ?>">
                         Perlu Revisi
+                        <?php if (($studentDocumentCounts['revision'] ?? 0) > 0): ?>
+                            <span class="sidebar-subitem-badge" aria-label="<?= (int) $studentDocumentCounts['revision'] ?> dokumen perlu revisi"><?= (int) $studentDocumentCounts['revision'] > 99 ? '99+' : (int) $studentDocumentCounts['revision'] ?></span>
+                        <?php endif; ?>
                     </a>
                     <a href="<?= base_url('/my-documents/completed') ?>" class="sidebar-subitem <?= $currentPath === '/my-documents/completed' ? 'active' : '' ?>">
                         Selesai
+                        <?php if (($studentDocumentCounts['completed'] ?? 0) > 0): ?>
+                            <span class="sidebar-subitem-badge" aria-label="<?= (int) $studentDocumentCounts['completed'] ?> dokumen selesai"><?= (int) $studentDocumentCounts['completed'] > 99 ? '99+' : (int) $studentDocumentCounts['completed'] ?></span>
+                        <?php endif; ?>
                     </a>
                     <a href="<?= base_url('/my-documents/self-signed') ?>" class="sidebar-subitem <?= $currentPath === '/my-documents/self-signed' ? 'active' : '' ?>">
                         Ditandatangani Sendiri
+                        <?php if (($studentDocumentCounts['self_signed'] ?? 0) > 0): ?>
+                            <span class="sidebar-subitem-badge" aria-label="<?= (int) $studentDocumentCounts['self_signed'] ?> dokumen ditandatangani sendiri"><?= (int) $studentDocumentCounts['self_signed'] > 99 ? '99+' : (int) $studentDocumentCounts['self_signed'] ?></span>
+                        <?php endif; ?>
                     </a>
                 </div>
             </div>
@@ -110,24 +124,4 @@ $isPengaturanActive = str_starts_with($currentPath, '/settings');
         </li>
     </ul>
 
-    <!-- Bagian Bawah Sidebar (Footer Sesuai Figma Node #52:50) -->
-    <div class="sidebar-footer">
-        <div class="sidebar-user">
-            <div class="sidebar-avatar">
-                <img src="<?= asset('assets/icons/icon_sidebar_user.svg') ?>" alt="" style="width: 14px; height: 14px; filter: brightness(0) invert(1);">
-            </div>
-            <div class="sidebar-user-info">
-                <div class="sidebar-user-name" title="<?= e($currentUser['name'] ?? 'Pengguna') ?>"><?= e($currentUser['name'] ?? 'Aulia Rahma') ?></div>
-                <div class="sidebar-user-nim"><?= e($currentUser['nim_nip'] ?? '250741110') ?></div>
-                <div class="sidebar-user-prodi"><?= e($currentUser['unit_name'] ?? 'Teknik Informatika') ?></div>
-            </div>
-        </div>
-        <form action="<?= base_url('/logout') ?>" method="POST" class="sidebar-logout-form">
-            <?= csrf_field() ?>
-            <button type="submit" class="sidebar-logout-btn">
-                <img src="<?= asset('assets/icons/icon_logout.svg') ?>" alt="" style="width: 16px; height: 16px; opacity: 0.7;">
-                <span>Keluar</span>
-            </button>
-        </form>
-    </div>
 </aside>

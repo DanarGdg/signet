@@ -240,10 +240,12 @@ $thStyle = 'padding: 12px 24px; font-size: 12px; font-weight: 700; color: #64748
                                     'waiting_signature' => ['label' => 'Menunggu TTD',        'style' => 'background: #FEF3C7; color: #B45309;'],
                                     default             => ['label' => $status,               'style' => 'background: #F1F5F9; color: #475569;'],
                                 };
-                                // Sesuaikan nama field ini dengan kolom di database/model kamu
                                 $isDirect  = !empty($doc['is_direct_to_lecturer']);
-                                $staffName = $doc['assigned_staff_name'] ?? 'Admin Prodi TI';
-                                $signer    = $doc['target_signer_name'] ?? '-';
+                                $positionRole = (string) ($doc['current_position_role'] ?? 'Belum ditentukan');
+                                $signerRoles = array_values(array_filter(array_map(
+                                    'trim',
+                                    explode('|', (string) ($doc['target_signer_roles'] ?? ''))
+                                )));
                             ?>
                             <tr style="border-bottom: 1px solid #F1F5F9;">
                                 <!-- Perihal -->
@@ -265,13 +267,25 @@ $thStyle = 'padding: 12px 24px; font-size: 12px; font-weight: 700; color: #64748
                                 </td>
 
                                 <!-- Posisi Saat Ini (maks 2 baris) -->
-                                <td style="padding: 18px 24px; color: #475569; font-size: 16px;">
-                                    <div class="cell-2line" title="<?= e($staffName) ?>"><?= e($staffName) ?></div>
+                                <td style="padding: 18px 24px;">
+                                    <span style="display: inline-flex; align-items: center; padding: 5px 10px; border-radius: 999px; background: #E0F2FE; color: #0369A1; font-size: 13px; font-weight: 600;">
+                                        <?= e($positionRole) ?>
+                                    </span>
                                 </td>
 
                                 <!-- Penandatangan (maks 2 baris) -->
-                                <td style="padding: 18px 24px; color: #475569; font-size: 16px;">
-                                    <div class="cell-2line" title="<?= e($signer) ?>"><?= e($signer) ?></div>
+                                <td style="padding: 18px 24px;">
+                                    <?php if ($signerRoles !== []): ?>
+                                        <div style="display: flex; flex-wrap: wrap; gap: 6px;">
+                                            <?php foreach ($signerRoles as $role): ?>
+                                                <span style="display: inline-flex; align-items: center; padding: 5px 10px; border-radius: 999px; background: #F1F5F9; color: #475569; font-size: 13px; font-weight: 600;">
+                                                    <?= e($role) ?>
+                                                </span>
+                                            <?php endforeach; ?>
+                                        </div>
+                                    <?php else: ?>
+                                        <span style="color: #94A3B8;">-</span>
+                                    <?php endif; ?>
                                 </td>
 
                                 <!-- Progres -->

@@ -273,9 +273,23 @@ $thStyle = 'padding: 12px 24px; font-size: 12px; font-weight: 700; color: #64748
 
                                 <!-- Ditandatangani Oleh -->
                                 <td style="padding: 18px 24px; min-width: 220px; white-space: nowrap;">
-                                    <span style="display: inline-block; padding: 6px 12px; border-radius: 4px; font-size: 14px; font-weight: 600; background: #DCFCE7; color: #15803D; border: 1px solid #BBF7D0;">
-                                        <?= e($doc['target_signer_name'] ?? 'Ketua Jurusan') ?>
-                                    </span>
+                                    <?php
+                                        $signerRoles = array_values(array_unique(array_filter(array_map(
+                                            'trim',
+                                            explode('|', (string) ($doc['target_signer_roles'] ?? ''))
+                                        ))));
+                                    ?>
+                                    <?php if ($signerRoles === []): ?>
+                                        <span>-</span>
+                                    <?php else: ?>
+                                        <div style="display: inline-flex; align-items: center; flex-wrap: wrap; gap: 6px;">
+                                            <?php foreach ($signerRoles as $signerRole): ?>
+                                                <span style="display: inline-block; padding: 6px 12px; border-radius: 4px; font-size: 14px; font-weight: 600; background: #DCFCE7; color: #15803D; border: 1px solid #BBF7D0;">
+                                                    <?= e($signerRole) ?>
+                                                </span>
+                                            <?php endforeach; ?>
+                                        </div>
+                                    <?php endif; ?>
                                 </td>
 
                                 <!-- Tanggal Selesai -->

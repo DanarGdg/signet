@@ -18,9 +18,8 @@ const QRCode = require('qrcode');
 const { PNG } = require('pngjs');
 
 const DEFAULT_MARKER_WIDTH = { ttd_saya: 52.05, qr_verifikasi: 68.9, nomor_surat: 100 };
-const SIGNATURE_MIN_W = 60;
 const SIGNATURE_MAX_W = 140;
-const SIGNATURE_MAX_H = 80;
+const SIGNATURE_MAX_H = 28;
 const QR_MIN = 46;
 const QR_MAX = 72;
 const PNJ_LOGO_PATH = path.join(__dirname, '..', 'public', 'assets', 'images', 'logo_pnj.png');
@@ -344,16 +343,15 @@ function drawSignature(page, marker, sigImage, signerName, boldFont) {
     const fontSize = frame.font_size || 11;
 
     if (sigImage) {
-        const aspect = sigImage.height / sigImage.width;
-        let sigW = Math.max(SIGNATURE_MIN_W, Math.min(SIGNATURE_MAX_W, frame.length * 1.45));
-        let sigH = sigW * aspect;
-        if (sigH > SIGNATURE_MAX_H) {
-            sigH = SIGNATURE_MAX_H;
-            sigW = sigH / aspect;
-        }
+        const padding = Math.max(1, fontSize * 0.12);
+        const maxW = Math.max(1, Math.min(SIGNATURE_MAX_W, frame.length - padding * 2));
+        const maxH = Math.min(SIGNATURE_MAX_H, Math.max(12, fontSize * 1.8));
+        const scale = Math.min(maxW / sigImage.width, maxH / sigImage.height);
+        const sigW = sigImage.width * scale;
+        const sigH = sigImage.height * scale;
 
         const u = (frame.length - sigW) / 2;
-        const v = -0.02 * fontSize;
+        const v = -sigH - padding;
         const p = localToPage(frame, u, v);
 
         page.drawImage(sigImage, clampDraw(page, {

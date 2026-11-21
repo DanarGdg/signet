@@ -151,6 +151,7 @@ class SubmissionController extends Controller {
                 'required' => $requiredMarkers,
                 'markers' => $scan['markers'],
                 'missing' => $scan['missing'],
+                'hidden' => $scan['hidden'],
                 'error' => $scan['error'],
             ], 422);
             return;
@@ -360,7 +361,8 @@ class SubmissionController extends Controller {
     private function requiredMarkersForType(int $documentTypeId, array $docType): array {
         $markers = ['{{nomor_surat}}', '{{qr_verifikasi}}'];
         if (($docType['review_scope'] ?? '') === 'dosen') {
-            return $markers;
+            $markers[] = DocumentType::signatureMarkerForRole('Dosen Tujuan');
+            return array_values(array_unique($markers));
         }
 
         foreach ($this->submissionModel->getDefaultApprovalRoutes($documentTypeId) as $step) {

@@ -18,9 +18,15 @@ class StudentTemplateConfigurationTest {
             'testTemplateIndexStartsWithSearchAndOmitsDocumentTypeCards',
             'testTemplateIndexShowsLoadMoreForAvailableTemplates',
             'testTemplateDetailRendersConfiguredRulesMarkersAndWorkflow',
+            'testDashboardShowsRoleBadgesWithoutUnitOrPersonNames',
+            'testInProgressShowsPositionAndSignersAsRoleBadges',
             'testSubmissionShowsTheSameConfiguredRulesAndMarkers',
             'testStaffFormCanConfigureRulesAndRendersSavedWorkflow',
             'testDocxPreviewAssetsAreAvailableAsStaticFiles',
+            'testCompletedDocumentsRenderSeparateSignerRoleBadges',
+            'testDosenSignActionShowsStampedPreviewBeforePin',
+            'testReviewNoticeUsesConfiguredReviewerScope',
+            'testSidebarShowsSubmenuCountsAndTopLevelDots',
         ] as $method) {
             try {
                 $this->$method();
@@ -100,7 +106,7 @@ class StudentTemplateConfigurationTest {
                 'system_placeholders' => ['{{nomor_surat}}', '{{qr_verifikasi}}'],
                 'approval_steps' => [
                     ['label' => 'Admin Jurusan', 'badge' => 'Periksa'],
-                    ['label' => 'Ketua Jurusan', 'badge' => 'Tanda Tangan'],
+                    ['label' => 'Ketua Jurusan', 'sub' => 'Dr. Budi Santoso', 'badge' => 'Tanda Tangan'],
                 ],
             ],
         ]);
@@ -113,6 +119,7 @@ class StudentTemplateConfigurationTest {
             '{{qr_verifikasi}}',
             'Admin Jurusan',
             'Ketua Jurusan',
+            'Dr. Budi Santoso',
         ] as $expected) {
             if (!str_contains($html, $expected)) {
                 throw new RuntimeException("Konfigurasi template '{$expected}' tidak tampil di halaman detail.");
@@ -128,6 +135,62 @@ class StudentTemplateConfigurationTest {
             || !str_contains($html, '/vendor/docx-preview.min.js')
         ) {
             throw new RuntimeException('Detail DOCX harus menampilkan pratinjau berkas template yang aktif.');
+        }
+    }
+
+    private function testDashboardShowsRoleBadgesWithoutUnitOrPersonNames(): void {
+        $html = $this->render('mahasiswa/dashboard/index', [
+            'user' => ['name' => 'Mahasiswa Contoh'],
+            'isConfigured' => true,
+            'recentDocuments' => [[
+                'title' => 'Surat Keterangan',
+                'tracking_number' => 'PGJ-2026-0017',
+                'letter_number' => 'PNJ/TI/2026/0017',
+                'created_at' => '2026-01-15 09:00:00',
+                'current_step_label' => 'Kaprodi',
+                'target_signer_roles' => 'Kaprodi|Kajur',
+                'status' => 'waiting_signature',
+                'current_step' => 1,
+            ]],
+        ]);
+
+        foreach (['Kaprodi', 'Kajur'] as $label) {
+            if (!str_contains($html, $label)) {
+                throw new RuntimeException("Badge peran '{$label}' tidak tampil di beranda.");
+            }
+        }
+        if (str_contains($html, 'Teknik Informatika') || str_contains($html, 'Nama Kaprodi')) {
+            throw new RuntimeException('Beranda tidak boleh menampilkan asal unit atau nama orang pada kolom posisi/penandatangan.');
+        }
+    }
+
+    private function testInProgressShowsPositionAndSignersAsRoleBadges(): void {
+        $html = $this->render('mahasiswa/my-documents/in-progress', [
+            'documents' => [[
+                'id' => 17,
+                'title' => 'Surat Keterangan',
+                'tracking_number' => 'PGJ-2026-0017',
+                'created_at' => '2026-01-15 09:00:00',
+                'current_step' => 2,
+                'total_steps' => 3,
+                'status' => 'waiting_signature',
+                'current_position_role' => 'Kaprodi',
+                'target_signer_roles' => 'Kaprodi|Kajur',
+            ]],
+            'counts' => ['all' => 1],
+            'currentStatus' => 'all',
+            'currentSearch' => '',
+            'documentTypes' => [],
+            'currentType' => null,
+        ]);
+
+        foreach (['Kaprodi', 'Kajur'] as $label) {
+            if (!str_contains($html, $label)) {
+                throw new RuntimeException("Badge peran '{$label}' tidak tampil pada tabel dalam proses.");
+            }
+        }
+        if (str_contains($html, 'Teknik Informatika') || str_contains($html, 'Kaprodi AI')) {
+            throw new RuntimeException('Kolom posisi dan penandatangan tidak boleh menampilkan nama unit/orang.');
         }
     }
 
@@ -235,6 +298,94 @@ class StudentTemplateConfigurationTest {
             if (!str_contains($content, $expected)) {
                 throw new RuntimeException("Aset pratinjau DOCX '{$path}' tidak lengkap.");
             }
+        }
+    }
+
+    private function testCompletedDocumentsRenderSeparateSignerRoleBadges(): void {
+        $html = $this->render('mahasiswa/my-documents/completed', [
+            'documents' => [[
+                'id' => 17,
+                'submission_code' => 'PGJ-2026-0017',
+                'tracking_number' => 'PGJ-2026-0017',
+                'title' => 'Surat Keterangan',
+                'letter_number' => 'PNJ/TI/2026/0017',
+                'created_at' => '2026-01-15 09:00:00',
+                'updated_at' => '2026-01-16 09:00:00',
+                'assigned_staff_name' => 'Admin Prodi',
+                'target_signer_roles' => 'Kaprodi|Kajur|Dosen Pengajar',
+            ]],
+            'documentTypes' => [],
+            'currentCategory' => 'semua',
+            'currentSearch' => '',
+            'currentPeriod' => 'all',
+            'currentType' => null,
+        ]);
+
+        foreach (['Kaprodi', 'Kajur', 'Dosen Pengajar'] as $label) {
+            if (!preg_match('/>\s*' . preg_quote($label, '/') . '\s*<\/span>/', $html)) {
+                throw new RuntimeException("Badge penandatangan '{$label}' tidak dirender.");
+            }
+        }
+        if (str_contains($html, 'Kaprodi, Kajur') || str_contains($html, 'Teknik Informatika')) {
+            throw new RuntimeException('Kolom penandatangan tidak boleh menampilkan nama unit atau label dipisah koma.');
+        }
+    }
+
+    private function testDosenSignActionShowsStampedPreviewBeforePin(): void {
+        $view = file_get_contents(BASE_PATH . '/app/Views/dosen/perlu-tindakan/detail.php');
+        $javascript = file_get_contents(BASE_PATH . '/public/js/dosen-perlu-tindakan-detail.js');
+        $workflow = file_get_contents(BASE_PATH . '/app/Services/DocumentWorkflow.php');
+
+        if (
+            $view === false
+            || $javascript === false
+            || $workflow === false
+            || !str_contains($view, 'id="dptd-signature-preview-frame"')
+            || !str_contains($view, 'signature_preview=1')
+            || !str_contains($javascript, 'fetch(sourceUrl')
+            || !str_contains($javascript, "openModal('pin', signaturePreviewConfirm)")
+            || !str_contains($workflow, 'createSignaturePreviewPdf')
+        ) {
+            throw new RuntimeException('Aksi tanda tangan harus menampilkan PDF bertanda tangan sebelum modal PIN.');
+        }
+    }
+
+    private function testReviewNoticeUsesConfiguredReviewerScope(): void {
+        $view = file_get_contents(BASE_PATH . '/app/Views/dosen/perlu-tindakan/detail.php');
+        $model = file_get_contents(BASE_PATH . '/app/Models/DosenDashboard.php');
+
+        if (
+            $view === false
+            || $model === false
+            || !str_contains($view, "'jurusan' => 'Admin Jurusan'")
+            || !str_contains($view, "'keuangan' => 'Admin Keuangan'")
+            || !str_contains($view, 'Dokumen ini sudah diperiksa ')
+            || !str_contains($view, '$flowIntro = $isStudent')
+            || !str_contains($model, 'dt.review_scope')
+            || str_contains($view, 'Berkas sudah diperiksa Admin Prodi Teknik Informatika')
+            || str_contains($view, 'Sesuai pengaturan Prodi')
+        ) {
+            throw new RuntimeException('Pesan pemeriksaan harus mengikuti review_scope jenis dokumen.');
+        }
+    }
+
+    private function testSidebarShowsSubmenuCountsAndTopLevelDots(): void {
+        $studentSidebar = file_get_contents(BASE_PATH . '/app/Views/components/sidebar.php');
+        $dosenSidebar = file_get_contents(BASE_PATH . '/app/Views/components/sidebar-dosen.php');
+        $staffSidebar = file_get_contents(BASE_PATH . '/app/Views/components/sidebar-staff.php');
+
+        foreach ([$studentSidebar, $dosenSidebar, $staffSidebar] as $content) {
+            if ($content === false || !str_contains($content, 'sidebar-notification-dot')) {
+                throw new RuntimeException('Menu tingkat atas harus memakai indikator titik kuning.');
+            }
+        }
+        if (
+            !str_contains($studentSidebar, 'sidebar-subitem-badge')
+            || !str_contains($dosenSidebar, 'sidebar-subitem-badge')
+            || !str_contains($staffSidebar, 'getStaffDashboardStats')
+            || str_contains($studentSidebar, 'sidebar-footer')
+        ) {
+            throw new RuntimeException('Hitungan aktivitas harus tetap tersedia dan footer profil mahasiswa tidak boleh duplikat.');
         }
     }
 }

@@ -4,11 +4,25 @@ $isStudent = $mode === 'dari_mahasiswa';
 $isAcc = $mode === 'acc';
 $mainAction = $isStudent ? 'sign' : ($isAcc ? 'approve' : 'sign');
 $mainLabel = $isStudent || !$isAcc ? 'Tanda Tangani' : 'Setujui (ACC)';
+$reviewerLabel = match ((string) ($doc['review_scope'] ?? 'prodi')) {
+    'jurusan' => 'Admin Jurusan',
+    'keuangan' => 'Admin Keuangan',
+    'none' => 'Tanpa pemeriksaan TU',
+    'dosen' => 'Dosen',
+    default => 'Admin Prodi',
+};
 $mainIntro = $isAcc
     ? 'Persetujuan Anda tercatat pada halaman verifikasi.'
     : ($isStudent
         ? 'Tanda tangani dokumen yang diajukan langsung oleh mahasiswa.'
-        : 'Berkas sudah diperiksa Admin Prodi Teknik Informatika.');
+        : ((string) ($doc['review_scope'] ?? 'prodi') === 'none'
+            ? 'Dokumen ini tidak memerlukan pemeriksaan TU.'
+            : 'Dokumen ini sudah diperiksa ' . $reviewerLabel . '.'));
+$flowIntro = $isStudent
+    ? 'Alur tanda tangan langsung oleh dosen.'
+    : ((string) ($doc['review_scope'] ?? 'prodi') === 'none'
+        ? 'Pemeriksaan TU tidak diperlukan.'
+        : 'Sesuai pengaturan ' . $reviewerLabel);
 
 $meta = (string) ($doc['applicant_meta'] ?? '');
 $pieces = preg_split('/\s*[·|]\s*/u', $meta);
@@ -180,7 +194,7 @@ $signerPosition = is_array($user ?? null)
                         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#064559" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="6" height="6" rx="1"/><rect x="15" y="15" width="6" height="6" rx="1"/><path d="M6 9v6a3 3 0 0 0 3 3h6"/></svg>
                         <h2>Alur dokumen</h2>
                     </div>
-                    <p>Sesuai pengaturan Prodi <?= e($doc['prodi_name'] ?: 'Teknik Informatika') ?></p>
+                    <p><?= e($flowIntro) ?></p>
                 </div>
             </header>
             <ol class="dptd-timeline">
@@ -262,7 +276,7 @@ $signerPosition = is_array($user ?? null)
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
                     <span>Tolak</span>
                 </button>
-                <button type="button" class="dptd-btn dptd-btn--primary dptd-primary" data-open-modal="confirm" data-action="<?= e($mainAction) ?>">
+                <button type="button" class="dptd-btn dptd-btn--primary dptd-primary" data-open-modal="<?= $isAcc ? 'confirm' : 'signature-preview' ?>" data-action="<?= e($mainAction) ?>">
                     <?php if ($isAcc): ?>
                         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
                     <?php else: ?>
@@ -275,7 +289,7 @@ $signerPosition = is_array($user ?? null)
     <?php endif; ?>
 </div>
 
-<!-- Konfirmasi setelah dokumen ditinjau, sebelum meminta PIN -->
+<!-- Konfirmasi untuk persetujuan ACC -->
 <div class="dptd-modal" id="dptd-confirm" aria-hidden="true">
     <section class="dptd-dialog" role="dialog" aria-modal="true" aria-labelledby="dptd-confirm-title">
         <div class="dptd-dialog-header">
@@ -293,6 +307,30 @@ $signerPosition = is_array($user ?? null)
         </div>
     </section>
 </div>
+
+<?php if (!$isAcc): ?>
+<div class="dptd-modal" id="dptd-signature-preview" aria-hidden="true">
+    <section class="dptd-dialog dptd-signature-preview-dialog" role="dialog" aria-modal="true" aria-labelledby="dptd-signature-preview-title">
+        <div class="dptd-dialog-header">
+            <h2 id="dptd-signature-preview-title">Pratinjau Hasil Tanda Tangan</h2>
+            <button type="button" class="dptd-x" data-close-modal aria-label="Tutup">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+            </button>
+        </div>
+        <p>Periksa posisi tanda tangan pada dokumen. Jika sudah sesuai, konfirmasi untuk melanjutkan ke PIN.</p>
+        <div class="dptd-signature-preview-frame">
+            <iframe id="dptd-signature-preview-frame" title="Pratinjau dokumen setelah tanda tangan dibubuhkan" data-src="<?= e(base_url($fileUrl . '?signature_preview=1')) ?>"></iframe>
+        </div>
+        <p class="dptd-signature-preview-status" id="dptd-signature-preview-status" role="status">Pratinjau belum dimuat.</p>
+        <div class="dptd-modal-actions">
+            <button type="button" class="dptd-btn dptd-btn--pin-cancel" data-close-modal>Batal</button>
+            <button type="button" class="dptd-btn dptd-btn--primary" id="dptd-signature-preview-confirm" disabled>
+                Konfirmasi, lanjut ke PIN
+            </button>
+        </div>
+    </section>
+</div>
+<?php endif; ?>
 
 <!-- Modal 1: PIN Tanda Tangan / Persetujuan (MODAL PIN & MODAL ACC di Figma) -->
 <div class="dptd-modal" id="dptd-pin" aria-hidden="true">

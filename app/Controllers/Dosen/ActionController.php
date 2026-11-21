@@ -178,6 +178,30 @@ class ActionController extends Controller {
             return;
         }
 
+        if ((string) $request->input('signature_preview', '') === '1') {
+            try {
+                $pdfBytes = DocumentWorkflow::createSignaturePreviewPdf((int) $id, $userId);
+            } catch (\RuntimeException | \InvalidArgumentException $e) {
+                $response->setStatusCode(422);
+                header('Content-Type: text/plain; charset=utf-8');
+                header('Cache-Control: no-store');
+                echo $e->getMessage();
+                return;
+            }
+
+            if (ob_get_level()) {
+                ob_end_clean();
+            }
+
+            header('Content-Type: application/pdf');
+            header('Content-Disposition: inline; filename="pratinjau-tanda-tangan.pdf"');
+            header('Content-Length: ' . strlen($pdfBytes));
+            header('Cache-Control: no-store, private');
+            header('X-Content-Type-Options: nosniff');
+            echo $pdfBytes;
+            exit;
+        }
+
         $filePath = null;
         if (!empty($doc['file_path'])) {
             $relPath = ltrim($doc['file_path'], '/\\');
@@ -326,13 +350,12 @@ class ActionController extends Controller {
                     }
 
                     $pinToPass = $this->resolvePinForWorkflow($userId, $pin, $user['pin_hash'] ?? null);
-                    $signatureHash = hash('sha256', ($doc['code'] ?? 'DOC') . '-' . $userId . '-' . hrtime(true));
                     $allocatedLetterNumber = DocumentWorkflow::signStep(
                         (int) $id,
                         (int) $doc['step_order'],
                         $userId,
                         $pinToPass,
-                        $signatureHash,
+                        '',
                         [
                             'ip_address'    => $request->ip() ?? '127.0.0.1',
                             'user_agent'    => $_SERVER['HTTP_USER_AGENT'] ?? 'Web/Dosen',
@@ -471,13 +494,12 @@ class ActionController extends Controller {
                         $failed[] = ['id' => $docId, 'error' => 'Dokumen tidak dalam tahap penandatanganan.'];
                         continue;
                     }
-                    $signatureHash = hash('sha256', ($pending['code'] ?? 'DOC') . '-' . $userId . '-' . hrtime(true));
                     DocumentWorkflow::signStep(
                         $docId,
                         (int) $pending['step_order'],
                         $userId,
                         $pinToPass,
-                        $signatureHash,
+                        '',
                         [
                             'ip_address'    => $request->ip() ?? '127.0.0.1',
                             'user_agent'    => $_SERVER['HTTP_USER_AGENT'] ?? 'Web/Dosen',

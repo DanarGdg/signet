@@ -20,10 +20,13 @@ class Submission extends Model {
      */
     public function getDefaultApprovalRoutes(int $documentTypeId): array {
         $sql = "
-            SELECT step_order, assigned_user_id AS approver_user_id, role_type, role_label, action_type
-            FROM approval_routes
-            WHERE document_type_id = :type_id AND role_type != 'staff_tu'
-            ORDER BY step_order ASC
+            SELECT ar.step_order, ar.assigned_user_id AS approver_user_id, ar.role_type, ar.role_label, ar.action_type,
+                   COALESCE(l.name, st.name) AS approver_name
+            FROM approval_routes ar
+            LEFT JOIN lecturers l ON l.user_id = ar.assigned_user_id
+            LEFT JOIN staff st ON st.user_id = ar.assigned_user_id
+            WHERE ar.document_type_id = :type_id AND ar.role_type != 'staff_tu'
+            ORDER BY ar.step_order ASC
         ";
         $stmt = $this->db->prepare($sql);
         $stmt->execute(['type_id' => $documentTypeId]);
@@ -38,6 +41,7 @@ class Submission extends Model {
                 'role_type'        => $r['role_type'] ?? 'verifikator',
                 'role_label'       => $r['role_label'] ?? 'Pemeriksa',
                 'action_type'      => $r['action_type'] ?? 'verify',
+                'approver_name'    => $r['approver_name'] ?? null,
             ];
         }
         return $steps;
@@ -77,23 +81,18 @@ class Submission extends Model {
         $approvalRoutes = $this->getDefaultApprovalRoutes($documentTypeId);
         if (!empty($approvalRoutes)) {
             foreach ($approvalRoutes as $ar) {
-                $sub = match($ar['role_type']) {
-                    'penandatangan' => $reviewScope === 'jurusan' ? 'Jurusan ' . ($docType['academic_unit_name'] ?? '') : 'Jurusan Anda',
-                    default         => $reviewScope === 'jurusan'
-                        ? ($docType['academic_unit_name'] ?? 'Jurusan')
-                        : (($docType['academic_unit_type'] ?? '') === 'jurusan' ? 'Prodi Anda' : ($docType['academic_unit_name'] ?? 'Prodi')),
-                };
+                $sub = trim((string) ($ar['approver_name'] ?? ''));
                 $badge = ($ar['action_type'] === 'sign') ? 'Tanda Tangan' : 'ACC';
                 $steps[] = [
                     'label' => $ar['role_label'],
-                    'sub'   => $sub,
+                    'sub'   => $sub !== '' ? $sub : 'Nama belum ditentukan',
                     'type'  => 'pending',
                     'badge' => $badge,
                 ];
             }
         } else {
-            $steps[] = ['label' => 'Kajur', 'sub' => $reviewScope === 'jurusan' ? 'Jurusan ' . ($docType['academic_unit_name'] ?? '') : 'Jurusan Anda', 'type' => 'pending', 'badge' => 'Tanda Tangan'];
-            $steps[] = ['label' => 'Kaprodi', 'sub' => ($docType['academic_unit_type'] ?? '') === 'jurusan' ? 'Prodi Anda' : ($docType['academic_unit_name'] ?? 'Prodi'), 'type' => 'pending', 'badge' => 'ACC'];
+            $steps[] = ['label' => 'Kajur', 'sub' => 'Nama belum ditentukan', 'type' => 'pending', 'badge' => 'Tanda Tangan'];
+            $steps[] = ['label' => 'Kaprodi', 'sub' => 'Nama belum ditentukan', 'type' => 'pending', 'badge' => 'ACC'];
         }
 
         $steps[] = ['label' => 'Selesai', 'sub' => 'Dokumen dapat diunduh', 'type' => 'end', 'badge' => null];

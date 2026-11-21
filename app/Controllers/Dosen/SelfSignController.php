@@ -532,10 +532,6 @@ class SelfSignController extends Controller {
         $savedFileRelPath = $relativeDownloadUrl;
         $finalDownloadUrl = base_url($savedFileRelPath);
 
-        $signatureHash = ($finalPathForHash && file_exists($finalPathForHash))
-            ? hash_file('sha256', $finalPathForHash)
-            : hash('sha256', $title . time() . $userId);
-
         $fileSize = (int) (($finalPathForHash && file_exists($finalPathForHash))
             ? @filesize($finalPathForHash)
             : (@filesize($sourceFile) ?: 102400));
@@ -577,7 +573,7 @@ class SelfSignController extends Controller {
                 $docId,
                 $userId,
                 $pinToPass,
-                $signatureHash,
+                '',
                 $requestMeta
             );
         } catch (\InvalidArgumentException|\RuntimeException $e) {

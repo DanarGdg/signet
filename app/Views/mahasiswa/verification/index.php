@@ -2,7 +2,7 @@
 $searched = $searched ?? false;
 $searchCode = $searchCode ?? '';
 $activeTab = $activeTab ?? 'code';
-$pdfFilename = $pdfFilename ?? 'PNJ-TI-2026-0117-4M8Q.pdf';
+$pdfFilename = $pdfFilename ?? '';
 $isFileVerified = $isFileVerified ?? false;
 $document = $document ?? null;
 $verificationSteps = $verificationSteps ?? [];
@@ -12,7 +12,7 @@ $statusType = $statusType ?? null;
 // Helper masking nama pemohon untuk privasi (Sesuai Foto 1, 2, 3: A••••• R••••)
 if (!function_exists('maskStudentName')) {
     function maskStudentName(?string $name): string {
-        if (!$name) return 'A••••• R••••';
+        if (!$name) return '—';
         $words = explode(' ', trim($name));
         $masked = [];
         foreach ($words as $w) {
@@ -29,7 +29,7 @@ if (!function_exists('maskStudentName')) {
 
 // Format tanggal Indonesia (Contoh: 12 Oktober 2026 atau 15 Okt 2026, 10.05 WIB)
 if (!function_exists('formatIndoDate')) {
-    function formatIndoDate($dateStr, bool $withTime = false): string {
+    function formatIndoDate(string|int|null $dateStr, bool $withTime = false): string {
         $months = [
             1 => 'Januari', 2 => 'Februari', 3 => 'Maret', 4 => 'April',
             5 => 'Mei', 6 => 'Juni', 7 => 'Juli', 8 => 'Agustus',
@@ -40,8 +40,9 @@ if (!function_exists('formatIndoDate')) {
             5 => 'Mei', 6 => 'Jun', 7 => 'Jul', 8 => 'Agt',
             9 => 'Sep', 10 => 'Okt', 11 => 'Nov', 12 => 'Des'
         ];
-        $ts = is_numeric($dateStr) ? (int)$dateStr : strtotime((string)($dateStr ?? '2026-10-12'));
-        if (!$ts) $ts = time();
+        if ($dateStr === null || $dateStr === '') return '—';
+        $ts = is_numeric($dateStr) ? (int)$dateStr : strtotime((string) $dateStr);
+        if (!$ts) return '—';
 
         $m = (int)date('n', $ts);
         $d = date('j', $ts);
@@ -58,10 +59,10 @@ if (!function_exists('formatIndoDate')) {
     }
 }
 
-// Inisial avatar (misal: Dr. Budi Santoso, M.T. -> BS)
+// Inisial avatar untuk penandatangan yang tercatat.
 if (!function_exists('getPersonInitials')) {
     function getPersonInitials(?string $name): string {
-        if (!$name) return 'BS';
+        if (!$name) return '—';
         $clean = preg_replace('/^(Dr\.|Prof\.|Ir\.|Drs\.|Dra\.)\s+/i', '', $name);
         $clean = preg_replace('/,.*$/', '', $clean);
         $parts = explode(' ', trim($clean));
@@ -74,9 +75,32 @@ if (!function_exists('getPersonInitials')) {
 
 $isNotFound = ($searched && ($statusType === 'not_found' || !$document && $statusType !== 'tampered'));
 $isTampered = ($statusType === 'tampered');
+$isReferenceMismatch = ($statusType === 'reference_mismatch');
+$isIntegrityUnverified = ($statusType === 'integrity_unverified');
 $isSelfSign = ($statusType === 'valid_self_sign' || ($document['route_type'] ?? '') === 'tanda_tangan_mandiri');
 $isLecturer = ($statusType === 'valid_lecturer' || ($document['route_type'] ?? '') === 'langsung_dosen');
-$isOfficial = (!$isNotFound && !$isTampered && !$isSelfSign && !$isLecturer);
+$isSigned = ($document['status'] ?? '') === 'signed';
+$completedAt = $isSigned ? ($document['signed_at'] ?? $document['updated_at'] ?? null) : null;
+$letterNumber = (string) ($document['letter_number'] ?? '');
+$displayDocumentNumber = $letterNumber !== '' && $letterNumber !== '-'
+    ? $letterNumber
+    : (string) ($document['submission_code'] ?? '—');
+$verifiedBy = [];
+foreach ($verificationSteps as $step) {
+    if (($step['action_type'] ?? '') === 'verify' && ($step['raw_status'] ?? '') === 'approved') {
+        $name = trim((string) ($step['verifier_name'] ?? ''));
+        if ($name !== '' && !in_array($name, $verifiedBy, true)) {
+            $verifiedBy[] = $name;
+        }
+    }
+}
+$verifiedByLabel = $verifiedBy !== []
+    ? implode(', ', $verifiedBy)
+    : (($document['review_scope'] ?? '') === 'none' ? 'Tidak memerlukan pemeriksaan TU' : '—');
+$signingSteps = array_values(array_filter(
+    $verificationSteps,
+    static fn (array $step): bool => ($step['action_type'] ?? '') === 'sign'
+));
 ?>
 
 <div class="verification-page-container" style="margin: 0 auto;">
@@ -171,15 +195,28 @@ $isOfficial = (!$isNotFound && !$isTampered && !$isSelfSign && !$isLecturer);
                 <input type="hidden" name="tab" value="upload">
                 <input type="file" name="document_file" id="pdf-file-upload-input" accept="application/pdf" style="display: none;" onchange="handlePdfSelected(this);">
 
+                <div style="margin-bottom: 12px;">
+                    <label for="verification-upload-code" style="display: block; margin-bottom: 6px; font-size: 12px; color: #64748B;">
+                        Kode atau nomor dokumen (opsional, diperlukan untuk mengidentifikasi berkas yang berbeda)
+                    </label>
+                    <input
+                        type="text"
+                        name="code"
+                        id="verification-upload-code"
+                        value="<?= e($searchCode) ?>"
+                        placeholder="Masukkan kode pengajuan atau nomor surat"
+                        style="width: 100%; padding: 10px 12px; border: 1.5px solid #CBD5E1; border-radius: 6px; font-size: 14px; color: #0B1F3A;"
+                    >
+                </div>
                 <div style="display: flex; gap: 10px; align-items: center;">
                     <!-- Kolom Input Tampilan Nama File PDF -->
                     <div style="position: relative; flex: 1;">
                         <input
                             type="text"
-                            name="code"
                             id="pdf-filename-display"
-                            value="<?= e($pdfFilename ?: ($searchCode ? $searchCode . '.pdf' : 'PNJ-TI-2026-0117-4M8Q.pdf')) ?>"
+                            value="<?= e($pdfFilename) ?>"
                             placeholder="Pilih berkas PDF..."
+                            readonly
                             style="width: 100%; padding: 12px 180px 12px 16px; border: 1.5px solid #CBD5E1; border-radius: 6px; font-size: 14px; font-family: inherit; font-weight: 500; color: #0B1F3A; background: #FFFFFF; outline: none; transition: border-color 0.2s;"
                         >
 
@@ -210,12 +247,12 @@ $isOfficial = (!$isNotFound && !$isTampered && !$isSelfSign && !$isLecturer);
                 </div>
             </form>
 
-            <!-- Teks Panduan Tab Unggah PDF (Sesuai Foto 1, 2, 3) -->
+            <!-- Teks Panduan Tab Unggah PDF -->
             <div style="display: flex; align-items: center; gap: 6px; font-size: 12px; color: #64748B;">
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#64748B" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                     <circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/>
                 </svg>
-                <span>Format PDF saja, ukuran maksimal 10 MB.</span>
+                <span>PDF maksimal 10 MB. Keaslian berkas diperiksa dengan SHA-256; nama file tidak digunakan sebagai kode verifikasi.</span>
             </div>
         </div>
 
@@ -243,7 +280,11 @@ $isOfficial = (!$isNotFound && !$isTampered && !$isSelfSign && !$isLecturer);
                         Dokumen tidak valid atau tidak ditemukan
                     </h2>
                     <p style="font-size: 13px; color: #64748B; margin: 0;">
-                        Kode verifikasi ini tidak terdaftar di database sistem E-Signature PNJ atau isi berkas telah mengalami perubahan.
+                        <?php if ($activeTab === 'upload'): ?>
+                            Fingerprint SHA-256 PDF ini tidak cocok dengan berkas final yang tersimpan. Jika dokumen terdaftar, masukkan kode atau nomor surat untuk memeriksa kemungkinan perubahan.
+                        <?php else: ?>
+                            Kode verifikasi ini tidak ditemukan pada dokumen yang tercatat di sistem.
+                        <?php endif; ?>
                     </p>
                 </div>
             </div>
@@ -296,10 +337,33 @@ $isOfficial = (!$isNotFound && !$isTampered && !$isSelfSign && !$isLecturer);
                     </div>
                     <div>
                         <h2 style="font-size: 18px; font-weight: 700; color: #C2410C; margin: 0 0 2px 0;">
-                            Isi berkas berbeda
+                            Dokumen tidak valid — isi berkas berbeda
                         </h2>
                         <p style="font-size: 13px; color: #5B6B82; margin: 0; line-height: 1.4;">
-                            Nomor ini terdaftar, tetapi isi berkas yang Anda unggah tidak sama dengan dokumen yang ditandatangani. Berkas kemungkinan telah diubah.
+                            Kode ini terdaftar, tetapi SHA-256 PDF tidak cocok dengan fingerprint tanda tangan. Berkas ini bukan salinan final yang ditandatangani dan tidak dapat dinyatakan asli.
+                        </p>
+                    </div>
+                </div>
+
+                <?php elseif ($isReferenceMismatch || $isIntegrityUnverified): ?>
+                <div style="display: flex; align-items: center; gap: 16px; margin-bottom: 20px;">
+                    <div style="width: 44px; height: 44px; border-radius: 8px; background: #FEF3C7; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
+                        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#B45309" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/>
+                            <line x1="12" y1="9" x2="12" y2="13"/>
+                            <line x1="12" y1="17" x2="12.01" y2="17"/>
+                        </svg>
+                    </div>
+                    <div>
+                        <h2 style="font-size: 18px; font-weight: 700; color: #92400E; margin: 0 0 2px 0;">
+                            <?= $isReferenceMismatch ? 'Kode dokumen tidak cocok' : 'Integritas berkas belum dapat dipastikan' ?>
+                        </h2>
+                        <p style="font-size: 13px; color: #5B6B82; margin: 0; line-height: 1.4;">
+                            <?php if ($isReferenceMismatch): ?>
+                                PDF cocok dengan dokumen terdaftar <?= e($displayDocumentNumber) ?>, tetapi kode yang dimasukkan merujuk ke dokumen lain.
+                            <?php else: ?>
+                                Dokumen tercatat, tetapi fingerprint pada tanda tangan tidak cocok dengan PDF final tersimpan. Jangan anggap berkas ini asli.
+                            <?php endif; ?>
                         </p>
                     </div>
                 </div>
@@ -318,7 +382,7 @@ $isOfficial = (!$isNotFound && !$isTampered && !$isSelfSign && !$isLecturer);
                     <div>
                         <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 2px;">
                             <h2 style="font-size: 18px; font-weight: 700; color: #15803D; margin: 0;">
-                                Dokumen asli
+                                <?= $isFileVerified ? 'Dokumen asli' : ($isSigned ? 'Dokumen terdaftar' : 'Dokumen ditemukan') ?>
                             </h2>
 
                             <!-- Badge Tanda Tangan Sendiri (Sesuai Foto 2 Batch 2) -->
@@ -343,10 +407,12 @@ $isOfficial = (!$isNotFound && !$isTampered && !$isSelfSign && !$isLecturer);
                         </div>
 
                         <p style="font-size: 13px; color: #5B6B82; margin: 0;">
-                            <?php if ($isSelfSign || $isLecturer): ?>
-                                Berkas ini terdaftar di sistem dan isinya belum diubah sejak ditandatangani.
+                            <?php if ($isFileVerified): ?>
+                                Fingerprint SHA-256 PDF cocok dengan fingerprint tanda tangan yang tersimpan di sistem.
+                            <?php elseif ($isSigned): ?>
+                                Data dokumen dan tanda tangan tercatat di sistem. Unggah PDF untuk memeriksa kecocokan fingerprint SHA-256.
                             <?php else: ?>
-                                Isi berkas ini sama persis dengan dokumen yang tercatat ditandatangani.
+                                Dokumen tercatat, tetapi belum berstatus selesai ditandatangani.
                             <?php endif; ?>
                         </p>
                     </div>
@@ -363,15 +429,7 @@ $isOfficial = (!$isNotFound && !$isTampered && !$isSelfSign && !$isLecturer);
                             JENIS DOKUMEN
                         </div>
                         <div style="font-weight: 700; color: #0B1F3A;">
-                            <?php
-                            if ($isSelfSign || $isTampered) {
-                                echo 'Berkas Tanda Tangan Sendiri';
-                            } elseif ($isLecturer) {
-                                echo 'Surat Rekomendasi Dosen';
-                            } else {
-                                echo e($document['title'] ?? 'Surat Persetujuan MBKM');
-                            }
-                            ?>
+                            <?= e($document['document_type_name'] ?? $document['title'] ?? '—') ?>
                         </div>
                     </div>
                     <div>
@@ -379,7 +437,7 @@ $isOfficial = (!$isNotFound && !$isTampered && !$isSelfSign && !$isLecturer);
                             NOMOR DOKUMEN SAH
                         </div>
                         <div style="font-weight: 700; color: #0B1F3A;">
-                            <?= e($document['letter_number'] ?? $document['submission_code'] ?? 'PNJ/TI/2026/0117') ?>
+                            <?= e($displayDocumentNumber) ?>
                         </div>
                     </div>
 
@@ -389,7 +447,7 @@ $isOfficial = (!$isNotFound && !$isTampered && !$isSelfSign && !$isLecturer);
                             JURUSAN
                         </div>
                         <div style="color: #0B1F3A;">
-                            Teknik Informatika dan Komputer
+                            <?= e($document['department_name'] ?? '—') ?>
                         </div>
                     </div>
                     <div>
@@ -397,7 +455,7 @@ $isOfficial = (!$isNotFound && !$isTampered && !$isSelfSign && !$isLecturer);
                             PROGRAM STUDI
                         </div>
                         <div style="color: #0B1F3A;">
-                            <?= e($document['submitter_unit'] ?? 'Teknik Informatika') ?>
+                            <?= e($document['program_name'] ?? '—') ?>
                         </div>
                     </div>
 
@@ -407,7 +465,7 @@ $isOfficial = (!$isNotFound && !$isTampered && !$isSelfSign && !$isLecturer);
                             PEMOHON
                         </div>
                         <div style="color: #0B1F3A; display: flex; align-items: center; gap: 6px;">
-                            <span style="font-weight: 600;"><?= maskStudentName($document['submitter_name'] ?? 'Aulia Rahma') ?></span>
+                            <span style="font-weight: 600;"><?= maskStudentName($document['submitter_name'] ?? null) ?></span>
                             <span style="font-size: 11px; color: #8A95A5; display: inline-flex; align-items: center; gap: 3px;">
                                 <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                                     <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/>
@@ -419,10 +477,10 @@ $isOfficial = (!$isNotFound && !$isTampered && !$isSelfSign && !$isLecturer);
                     </div>
                     <div>
                         <div style="font-size: 11px; font-weight: 700; color: #64748B; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 4px;">
-                            TANGGAN PENGAJUAN
+                            TANGGAL PENGAJUAN
                         </div>
                         <div style="color: #0B1F3A;">
-                            <?= ($isSelfSign || $isTampered) ? '—' : formatIndoDate($document['created_at'] ?? '2026-10-12') ?>
+                            <?= formatIndoDate($document['created_at'] ?? null) ?>
                         </div>
                     </div>
 
@@ -432,25 +490,16 @@ $isOfficial = (!$isNotFound && !$isTampered && !$isSelfSign && !$isLecturer);
                             SELESAI
                         </div>
                         <div style="color: #0B1F3A;">
-                            <?= formatIndoDate($document['updated_at'] ?? '2026-10-12') ?>
+                            <?= formatIndoDate($completedAt) ?>
                         </div>
                     </div>
                     <div>
-                        <?php if ($isSelfSign || $isTampered): ?>
                         <div style="font-size: 11px; font-weight: 700; color: #64748B; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 4px;">
                             DIPERIKSA OLEH
                         </div>
                         <div style="color: #0B1F3A;">
-                            —
+                            <?= e($verifiedByLabel) ?>
                         </div>
-                        <?php elseif ($isOfficial): ?>
-                        <div style="font-size: 11px; font-weight: 700; color: #64748B; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 4px;">
-                            DIPERIKSA OLEH
-                        </div>
-                        <div style="color: #0B1F3A;">
-                            Admin Prodi Teknik Informatika
-                        </div>
-                        <?php endif; ?>
                     </div>
                 </div>
 
@@ -464,153 +513,66 @@ $isOfficial = (!$isNotFound && !$isTampered && !$isSelfSign && !$isLecturer);
                         Jenjang pengesahan
                     </h3>
 
-                    <?php if ($isOfficial): ?>
-                    <!-- =========================================================== -->
-                    <!-- TIPE PEJABAT: TIMELINE STEPPER 1 & 2 (Sesuai Foto 1 Batch 2)-->
-                    <!-- =========================================================== -->
-                    <div style="font-size: 11px; font-weight: 700; color: #64748B; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 12px;">
-                        MENANDATANGANI
-                    </div>
-
-                    <div style="position: relative; padding-left: 0;">
-                        <!-- Tahap 1: Ir. Hendra Wijaya, M.T. (Kaprodi) -->
-                        <div style="display: flex; align-items: flex-start; justify-content: space-between; position: relative;">
-                            <div style="display: flex; align-items: center; gap: 12px;">
-                                <!-- Lingkaran Angka 1 Stepper -->
-                                <div style="width: 26px; height: 26px; border-radius: 50%; border: 2px solid #0C7D9E; background: #FFFFFF; color: #0C7D9E; font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center; flex-shrink: 0; z-index: 2;">
-                                    1
-                                </div>
-                                <div>
-                                    <div style="font-size: 13px; font-weight: 700; color: #0B1F3A;">
-                                        Ir. Hendra Wijaya, M.T.
-                                    </div>
-                                    <span style="font-size: 11px; font-weight: 600; color: #0369A1; background: #E0F2FE; padding: 2px 8px; border-radius: 4px; display: inline-block; margin-top: 2px;">
-                                        Kaprodi
-                                    </span>
-                                </div>
-                            </div>
-                            <div style="text-align: right;">
-                                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#0C7D9E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="margin-bottom: 2px;">
-                                    <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
-                                    <path d="m9 12 2 2 4-4"/>
-                                </svg>
-                                <div style="font-size: 11px; color: #64748B;">15 Okt 2026, 10.05 WIB</div>
-                            </div>
-                        </div>
-
-                        <!-- Garis Penghubung Vertikal Stepper -->
-                        <div style="width: 2px; height: 28px; background: #0C7D9E; margin-left: 12px; margin-top: 2px; margin-bottom: 2px;"></div>
-
-                        <!-- Tahap 2: Dr. Budi Santoso, M.T. (Kajur) -->
-                        <div style="display: flex; align-items: flex-start; justify-content: space-between; position: relative;">
-                            <div style="display: flex; align-items: center; gap: 12px;">
-                                <!-- Lingkaran Angka 2 Stepper -->
-                                <div style="width: 26px; height: 26px; border-radius: 50%; border: 2px solid #0C7D9E; background: #FFFFFF; color: #0C7D9E; font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center; flex-shrink: 0; z-index: 2;">
-                                    2
-                                </div>
-                                <div>
-                                    <div style="font-size: 13px; font-weight: 700; color: #0B1F3A;">
-                                        Dr. Budi Santoso, M.T.
-                                    </div>
-                                    <span style="font-size: 11px; font-weight: 600; color: #0369A1; background: #E0F2FE; padding: 2px 8px; border-radius: 4px; display: inline-block; margin-top: 2px;">
-                                        Kajur
-                                    </span>
-                                </div>
-                            </div>
-                            <div style="text-align: right;">
-                                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#0C7D9E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="margin-bottom: 2px;">
-                                    <path d="M12 20h9"/>
-                                    <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/>
-                                </svg>
-                                <div style="font-size: 11px; color: #64748B;">15 Okt 2026, 10.05 WIB</div>
-                            </div>
-                        </div>
-                    </div>
-
-                    <?php elseif ($isSelfSign || $isTampered): ?>
-                    <!-- =========================================================== -->
-                    <!-- TIPE TANDA TANGAN SENDIRI (Sesuai Foto 2 & 3 Batch 2)       -->
-                    <!-- =========================================================== -->
-                    <div>
-                        <div style="font-size: 11px; font-weight: 700; color: #64748B; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 10px;">
+                    <?php if ($signingSteps !== []): ?>
+                        <div style="font-size: 11px; font-weight: 700; color: #64748B; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 12px;">
                             MENANDATANGANI
                         </div>
-                        <div style="display: flex; align-items: center; justify-content: space-between;">
-                            <div style="display: flex; align-items: center; gap: 10px;">
-                                <!-- Avatar Bulat BS -->
-                                <div style="width: 36px; height: 36px; border-radius: 50%; background: #0C7D9E; color: #FFFFFF; font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
-                                    BS
-                                </div>
-                                <div>
-                                    <div style="font-size: 13px; font-weight: 700; color: #0B1F3A;">
-                                        <?= maskStudentName($document['submitter_name'] ?? 'Aulia Rahma') ?>
+                        <?php foreach ($signingSteps as $index => $step): ?>
+                            <?php $stepIsDone = ($step['raw_status'] ?? '') === 'approved'; ?>
+                            <div style="display: flex; align-items: flex-start; justify-content: space-between; gap: 12px;">
+                                <div style="display: flex; align-items: center; gap: 12px;">
+                                    <div style="width: 26px; height: 26px; border-radius: 50%; border: 2px solid <?= $stepIsDone ? '#16A34A' : '#0C7D9E' ?>; color: <?= $stepIsDone ? '#16A34A' : '#0C7D9E' ?>; font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
+                                        <?= (int) ($step['step_order'] ?? ($index + 1)) ?>
                                     </div>
-                                    <span style="font-size: 11px; font-weight: 600; color: #0369A1; background: #E0F2FE; padding: 2px 8px; border-radius: 4px; display: inline-block; margin-top: 2px;">
-                                        Pemilik Dokumen
-                                    </span>
+                                    <div>
+                                        <div style="font-size: 13px; font-weight: 700; color: #0B1F3A;">
+                                            <?= e($step['verifier_name'] ?? $step['role_label'] ?? 'Penandatangan') ?>
+                                        </div>
+                                        <span style="font-size: 11px; font-weight: 600; color: #0369A1; background: #E0F2FE; padding: 2px 8px; border-radius: 4px; display: inline-block; margin-top: 2px;">
+                                            <?= e($step['role_label'] ?? 'Penandatangan') ?>
+                                        </span>
+                                    </div>
+                                </div>
+                                <div style="text-align: right; font-size: 11px; color: #64748B; white-space: nowrap;">
+                                    <?= !empty($step['action_at']) ? e(formatIndoDate($step['action_at'], true)) : 'Menunggu tanda tangan' ?>
                                 </div>
                             </div>
-                            <div style="text-align: right;">
-                                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#0C7D9E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="margin-bottom: 2px;">
-                                    <path d="M12 20h9"/>
-                                    <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/>
-                                </svg>
-                                <div style="font-size: 11px; color: #64748B;">15 Okt 2026, 10.05 WIB</div>
-                            </div>
-                        </div>
-
-                        <!-- Kotak Informasi Biru: Ditandatangani sendiri oleh pemilik akun -->
-                        <div style="background: #F0F9FF; border: 1px solid #BAE6FD; border-radius: 6px; padding: 12px 14px; margin-top: 16px; display: flex; align-items: flex-start; gap: 10px;">
-                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#0C7D9E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink: 0; margin-top: 2px;">
-                                <circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/>
-                            </svg>
-                            <div style="font-size: 11px; color: #0369A1; line-height: 1.5;">
-                                Ditandatangani sendiri oleh pemilik akun. Bukan tanda tangan pejabat institusi dan tidak memakai cap.
-                            </div>
-                        </div>
-                    </div>
-
-                    <?php elseif ($isLecturer): ?>
-                    <!-- =========================================================== -->
-                    <!-- TIPE DOSEN (Sesuai Foto 2 Batch 1)                         -->
-                    <!-- =========================================================== -->
-                    <div>
-                        <div style="font-size: 11px; font-weight: 700; color: #64748B; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 10px;">
+                            <?php if ($index < count($signingSteps) - 1): ?>
+                                <div style="width: 2px; height: 22px; background: #CBD5E1; margin: 3px 0 3px 12px;"></div>
+                            <?php endif; ?>
+                        <?php endforeach; ?>
+                    <?php elseif ($signatures !== []): ?>
+                        <div style="font-size: 11px; font-weight: 700; color: #64748B; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 12px;">
                             MENANDATANGANI
                         </div>
-                        <div style="display: flex; align-items: center; justify-content: space-between;">
-                            <div style="display: flex; align-items: center; gap: 10px;">
-                                <div style="width: 36px; height: 36px; border-radius: 50%; background: #0C7D9E; color: #FFFFFF; font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
-                                    <?= getPersonInitials($document['signer_name'] ?? 'Dr. Budi Santoso, M.T.') ?>
-                                </div>
-                                <div>
-                                    <div style="font-size: 13px; font-weight: 700; color: #0B1F3A;">
-                                        <?= e($document['signer_name'] ?? 'Dr. Budi Santoso, M.T.') ?>
+                        <?php foreach ($signatures as $index => $signature): ?>
+                            <div style="display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px;">
+                                <div style="display: flex; align-items: center; gap: 10px;">
+                                    <div style="width: 32px; height: 32px; border-radius: 50%; background: #0C7D9E; color: #FFFFFF; font-size: 11px; font-weight: 700; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
+                                        <?= e(getPersonInitials($signature['signer_name'] ?? null)) ?>
                                     </div>
-                                    <span style="font-size: 11px; font-weight: 600; color: #0369A1; background: #E0F2FE; padding: 2px 8px; border-radius: 4px; display: inline-block; margin-top: 2px;">
-                                        Dosen
-                                    </span>
+                                    <div>
+                                        <div style="font-size: 13px; font-weight: 700; color: #0B1F3A;">
+                                            <?= e($signature['signer_name'] ?? 'Penandatangan') ?>
+                                        </div>
+                                        <span style="font-size: 11px; font-weight: 600; color: #0369A1; background: #E0F2FE; padding: 2px 8px; border-radius: 4px; display: inline-block; margin-top: 2px;">
+                                            <?= e($signature['role_label'] ?? (($signature['signature_type'] ?? '') === 'self_sign' ? 'Pemilik Dokumen' : 'Penandatangan')) ?>
+                                        </span>
+                                    </div>
+                                </div>
+                                <div style="text-align: right; font-size: 11px; color: #64748B;">
+                                    <?= e(formatIndoDate($signature['signed_at'] ?? null, true)) ?>
                                 </div>
                             </div>
-                            <div style="text-align: right;">
-                                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#0C7D9E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="margin-bottom: 2px;">
-                                    <path d="M12 20h9"/>
-                                    <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/>
-                                </svg>
-                                <div style="font-size: 11px; color: #64748B;">15 Okt 2026, 10.05 WIB</div>
-                            </div>
-                        </div>
+                        <?php endforeach; ?>
+                    <?php else: ?>
+                        <p style="font-size: 13px; color: #64748B; margin: 0;">Belum ada langkah tanda tangan yang tercatat.</p>
+                    <?php endif; ?>
 
-                        <!-- Kotak Informasi Biru: Ditandatangani sendiri oleh dosen -->
-                        <div style="background: #F0F9FF; border: 1px solid #BAE6FD; border-radius: 6px; padding: 12px 14px; margin-top: 16px; display: flex; align-items: flex-start; gap: 10px;">
-                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#0C7D9E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink: 0; margin-top: 2px;">
-                                <circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/>
-                            </svg>
-                            <div style="font-size: 11px; color: #0369A1; line-height: 1.5;">
-                                Ditandatangani sendiri oleh dosen yang bersangkutan. Bukan tanda tangan pejabat institusi dan tidak memakai cap.
-                            </div>
+                    <?php if ($isSelfSign): ?>
+                        <div style="background: #F0F9FF; border: 1px solid #BAE6FD; border-radius: 6px; padding: 12px 14px; margin-top: 16px; font-size: 11px; color: #0369A1; line-height: 1.5;">
+                            Dokumen ditandatangani mandiri oleh pemilik akun.
                         </div>
-                    </div>
                     <?php endif; ?>
 
                 </div>
@@ -673,13 +635,11 @@ function handlePdfSelected(input) {
         if (display) {
             display.value = file.name;
         }
-        // Kirimkan form secara otomatis untuk memeriksa berkas
-        document.getElementById('verify-upload-form').submit();
     }
 }
 
 function focusSearchInput() {
-    const input = document.getElementById('verify-code-input');
+    const input = document.getElementById(<?= json_encode($activeTab === 'upload' ? 'verification-upload-code' : 'verify-code-input') ?>);
     if (input) {
         input.focus();
         input.select();

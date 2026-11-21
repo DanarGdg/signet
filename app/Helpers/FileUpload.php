@@ -82,16 +82,15 @@ class FileUpload {
             return ['success' => false, 'path' => null, 'size' => null, 'error' => $validation['error']];
         }
 
-        // 5. Buat direktori jika belum ada
-        $uploadDir = rtrim(BASE_PATH, '/') . '/' . self::UPLOAD_DIR;
-        if (!is_dir($uploadDir)) {
-            mkdir($uploadDir, 0755, true);
+        $fileName = self::safeFileName((string) ($file['name'] ?? ''), true);
+        $relativeDirectory = self::UPLOAD_DIR . '/' . date('Ymd_His') . '_' . bin2hex(random_bytes(6));
+        $uploadDir = rtrim(BASE_PATH, '/') . '/' . $relativeDirectory;
+        if (!is_dir($uploadDir) && !mkdir($uploadDir, 0755, true) && !is_dir($uploadDir)) {
+            return ['success' => false, 'path' => null, 'size' => null, 'error' => 'Direktori penyimpanan berkas tidak dapat dibuat.'];
         }
 
-        // 6. Generate nama file unik
-        $uniqueName = date('Ymd_His') . '_' . bin2hex(random_bytes(6)) . '.pdf';
-        $destPath   = $uploadDir . '/' . $uniqueName;
-        $relPath    = self::UPLOAD_DIR . '/' . $uniqueName;
+        $destPath = $uploadDir . '/' . $fileName;
+        $relPath = $relativeDirectory . '/' . $fileName;
 
         // 7. Pindahkan file
         if (!move_uploaded_file($file['tmp_name'], $destPath)) {
@@ -102,11 +101,11 @@ class FileUpload {
         }
 
         // Sinkronisasi otomatis ke public/storage/uploads/documents untuk direct web server static delivery
-        $publicDir = rtrim(BASE_PATH, '/') . '/public/' . self::UPLOAD_DIR;
+        $publicDir = rtrim(BASE_PATH, '/') . '/public/' . $relativeDirectory;
         if (!is_dir($publicDir)) {
             @mkdir($publicDir, 0755, true);
         }
-        @copy($destPath, $publicDir . '/' . $uniqueName);
+        @copy($destPath, $publicDir . '/' . $fileName);
 
         return [
             'success' => true,
@@ -135,16 +134,20 @@ class FileUpload {
                 'total' => count($requiredMarkers),
                 'markers' => [],
                 'missing' => $requiredMarkers,
+                'hidden' => [],
                 'verified' => false,
                 'error' => (string) ($scan['message'] ?? 'Pemeriksaan penanda PDF gagal.'),
             ];
         }
 
         $found = [];
+        $hidden = [];
         foreach ($requiredMarkers as $marker) {
             $key = substr((string) $marker, 2, -2);
             if (!empty($scan['markers'][$key])) {
                 $found[] = $marker;
+            } elseif (in_array($marker, (array) ($scan['hidden_markers'] ?? []), true)) {
+                $hidden[] = $marker;
             }
         }
         $missing = array_values(array_diff($requiredMarkers, $found));
@@ -155,10 +158,11 @@ class FileUpload {
             'total' => count($requiredMarkers),
             'markers' => $found,
             'missing' => $missing,
+            'hidden' => $hidden,
             'verified' => true,
             'error' => $missing === []
                 ? null
-                : 'Penanda sistem berikut belum ditemukan pada PDF: ' . implode(', ', $missing) . '.',
+                : 'Penanda sistem berikut tidak ditemukan secara terlihat atau tertutup pada PDF: ' . implode(', ', $missing) . '.',
         ];
     }
 
@@ -194,24 +198,25 @@ class FileUpload {
             return ['success' => false, 'path' => null, 'size' => null, 'error' => 'Berkas sumber tidak ditemukan pada disk.'];
         }
 
-        $uploadDir = rtrim(BASE_PATH, '/') . '/' . self::UPLOAD_DIR;
-        if (!is_dir($uploadDir)) {
-            @mkdir($uploadDir, 0755, true);
+        $fileName = self::safeFileName(basename(str_replace('\\', '/', $sourceRelativePath)));
+        $relativeDirectory = self::UPLOAD_DIR . '/' . date('Ymd_His') . '_' . bin2hex(random_bytes(6));
+        $uploadDir = rtrim(BASE_PATH, '/') . '/' . $relativeDirectory;
+        if (!is_dir($uploadDir) && !mkdir($uploadDir, 0755, true) && !is_dir($uploadDir)) {
+            return ['success' => false, 'path' => null, 'size' => null, 'error' => 'Direktori penyimpanan berkas tidak dapat dibuat.'];
         }
 
-        $uniqueName = date('Ymd_His') . '_' . bin2hex(random_bytes(6)) . '.pdf';
-        $destPath   = $uploadDir . '/' . $uniqueName;
-        $relPath    = self::UPLOAD_DIR . '/' . $uniqueName;
+        $destPath = $uploadDir . '/' . $fileName;
+        $relPath = $relativeDirectory . '/' . $fileName;
 
         if (!@copy($sourceFile, $destPath)) {
             return ['success' => false, 'path' => null, 'size' => null, 'error' => 'Gagal menduplikasi berkas ke penyimpanan dokumen.'];
         }
 
-        $publicDir = rtrim(BASE_PATH, '/') . '/public/' . self::UPLOAD_DIR;
+        $publicDir = rtrim(BASE_PATH, '/') . '/public/' . $relativeDirectory;
         if (!is_dir($publicDir)) {
             @mkdir($publicDir, 0755, true);
         }
-        @copy($destPath, $publicDir . '/' . $uniqueName);
+        @copy($destPath, $publicDir . '/' . $fileName);
 
         return [
             'success' => true,
@@ -219,6 +224,27 @@ class FileUpload {
             'size'    => filesize($destPath) ?: 102400,
             'error'   => null,
         ];
+    }
+
+    private static function safeFileName(string $name, bool $requirePdf = false): string {
+        $name = basename(str_replace('\\', '/', $name));
+        $name = preg_replace('/[<>:"\/\\\\|?*\x00-\x1F]/u', '_', $name) ?? '';
+        $name = trim($name, ". \t\n\r\0\x0B");
+        if ($name === '') {
+            $name = 'dokumen.pdf';
+        }
+
+        $extension = pathinfo($name, PATHINFO_EXTENSION);
+        if ($requirePdf && strtolower($extension) !== 'pdf') {
+            $extension = 'pdf';
+        }
+        $stem = mb_substr(pathinfo($name, PATHINFO_FILENAME), 0, 180, 'UTF-8');
+        if (preg_match('/^(CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])$/i', $stem) === 1) {
+            $stem = '_' . $stem;
+        }
+
+        $safeStem = $stem !== '' ? $stem : 'dokumen';
+        return $extension !== '' ? $safeStem . '.' . $extension : $safeStem;
     }
 
     /**

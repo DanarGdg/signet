@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace Tests\Unit;
 
 use App\Helpers\FileUpload;
+use App\Helpers\PdfSigner;
 use RuntimeException;
 
 /**
@@ -73,6 +74,9 @@ class FileUploadTest {
 
         if (empty($result['path'])) {
             throw new RuntimeException("copyExistingFileToDocumentStorage tidak mengembalikan path tujuan.");
+        }
+        if (basename(str_replace('\\', '/', $result['path'])) !== 'test_source_unit.pdf') {
+            throw new RuntimeException('Nama berkas sumber harus tetap dipertahankan setelah disalin.');
         }
 
         $destFile = BASE_PATH . '/' . $result['path'];
@@ -205,10 +209,75 @@ class FileUploadTest {
             throw new RuntimeException('Scanner harus menemukan seluruh penanda workflow yang dikonfigurasi.');
         }
 
+        $completeRequired = $required;
         $required[] = '{{ttd_kaprodi}}';
         $incomplete = FileUpload::scanPdfMarkers($file, $required);
         if ($incomplete['success'] || $incomplete['missing'] !== ['{{ttd_kaprodi}}']) {
             throw new RuntimeException('Scanner harus melaporkan penanda TTD wajib yang tidak ada pada PDF.');
+        }
+
+        $visibleScan = PdfSigner::scanMarkers($file, $completeRequired);
+        if (($visibleScan['status'] ?? '') !== 'success') {
+            throw new RuntimeException('Scanner tidak mengembalikan posisi penanda untuk menguji penanda tertutup.');
+        }
+
+        $coveredFile = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'signet-markers-covered-' . bin2hex(random_bytes(6)) . '.pdf';
+        $this->cleanupFiles[] = $coveredFile;
+        $boxes = [];
+        foreach ($completeRequired as $marker) {
+            $key = substr($marker, 2, -2);
+            $record = $visibleScan['markers'][$key] ?? null;
+            if (!is_array($record)) {
+                throw new RuntimeException("Posisi penanda {$marker} tidak tersedia.");
+            }
+            $boxes[] = [
+                'pageIndex' => $record['pageIndex'],
+                'x' => $record['cover_x'],
+                'y' => $record['cover_y'],
+                'w' => $record['cover_w'],
+                'h' => $record['cover_h'],
+            ];
+        }
+
+        $inputJson = json_encode($file, JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
+        $outputJson = json_encode($coveredFile, JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
+        $boxesJson = json_encode($boxes, JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
+        $coverScript = 'const fs=require("fs");const {PDFDocument,rgb}=require("pdf-lib");'
+            . '(async()=>{const doc=await PDFDocument.load(fs.readFileSync(' . $inputJson . '));'
+            . 'const pages=doc.getPages();for(const box of ' . $boxesJson . '){'
+            . 'pages[box.pageIndex].drawRectangle({x:box.x,y:box.y,width:box.w,height:box.h,color:rgb(1,1,1)});}'
+            . 'fs.writeFileSync(' . $outputJson . ',await doc.save());})()'
+            . '.catch(err=>{console.error(err);process.exit(1);});';
+        $process = proc_open(
+            ['node', '-e', $coverScript],
+            [
+                0 => ['pipe', 'r'],
+                1 => ['pipe', 'w'],
+                2 => ['pipe', 'w'],
+            ],
+            $pipes,
+            BASE_PATH
+        );
+        if (!is_resource($process)) {
+            throw new RuntimeException('Proses Node.js untuk menutup penanda uji tidak dapat dimulai.');
+        }
+        fclose($pipes[0]);
+        $output = stream_get_contents($pipes[1]);
+        $errors = stream_get_contents($pipes[2]);
+        fclose($pipes[1]);
+        fclose($pipes[2]);
+        $exitCode = proc_close($process);
+        if ($exitCode !== 0 || !is_file($coveredFile)) {
+            throw new RuntimeException('PDF uji dengan penanda tertutup tidak dapat dibuat: ' . trim((string) $errors . ' ' . (string) $output));
+        }
+
+        $coveredScan = FileUpload::scanPdfMarkers($coveredFile, $completeRequired);
+        if (
+            $coveredScan['success']
+            || $coveredScan['missing'] !== $completeRequired
+            || $coveredScan['hidden'] !== $completeRequired
+        ) {
+            throw new RuntimeException('Scanner harus menolak penanda yang masih ada sebagai teks tetapi tertutup oleh stempel putih.');
         }
     }
 }

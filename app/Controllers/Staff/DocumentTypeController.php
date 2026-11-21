@@ -488,7 +488,9 @@ class DocumentTypeController extends Controller {
         $workflowActions = (array) $request->input('workflow_actions', []);
         $requiredMarkers = ['{{nomor_surat}}', '{{qr_verifikasi}}'];
 
-        if (!$directFlow) {
+        if ($directFlow) {
+            $requiredMarkers[] = DocumentType::signatureMarkerForRole('Dosen Tujuan');
+        } else {
             foreach ($workflowSteps as $index => $step) {
                 if (($workflowActions[$index] ?? '') === 'sign') {
                     $requiredMarkers[] = DocumentType::signatureMarkerForRole((string) $step);

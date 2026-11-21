@@ -1,7 +1,8 @@
 <?php
 $currentPath = (new \Core\Request())->getPath();
 $currentUser = auth_user();
-$pendingActionCount = (new \App\Models\DosenDashboard())->pendingActionCount((int) ($currentUser['id'] ?? 0));
+$pendingActionCounts = (new \App\Models\DosenDashboard())->pendingActionCountsByType((int) ($currentUser['id'] ?? 0));
+$pendingActionCount = array_sum($pendingActionCounts);
 
 $isPerluTindakanActive = str_starts_with($currentPath, '/dosen/perlu-tindakan') || str_starts_with($currentPath, '/dosen/action');
 $isPengaturanActive = str_starts_with($currentPath, '/dosen/pengaturan') || str_starts_with($currentPath, '/settings');
@@ -34,7 +35,7 @@ $roleSubtitle = 'Dosen · ' . $unitName;
                     <img src="<?= asset('assets/icons/icon_ttd_dokumen.svg') ?>" class="sidebar-icon" alt="">
                     <span>Perlu Tindakan</span>
                     <?php if ($pendingActionCount > 0): ?>
-                        <span class="sidebar-badge" aria-label="<?= $pendingActionCount ?> dokumen perlu tindakan"><?= $pendingActionCount > 99 ? '99+' : $pendingActionCount ?></span>
+                        <span class="sidebar-notification-dot" aria-label="Ada dokumen yang perlu tindakan"></span>
                     <?php endif; ?>
                 </div>
                 <img src="<?= asset('assets/icons/icon_chevron_down.svg') ?>" class="sidebar-chevron" alt="">
@@ -43,12 +44,21 @@ $roleSubtitle = 'Dosen · ' . $unitName;
                 <div class="sidebar-submenu-line">
                     <a href="<?= base_url('/dosen/perlu-tindakan/tanda-tangan') ?>" class="sidebar-subitem <?= ($currentPath === '/dosen/perlu-tindakan/tanda-tangan' || $currentPath === '/dosen/action/sign') ? 'active' : '' ?>">
                         Tanda Tangan
+                        <?php if (($pendingActionCounts['signature'] ?? 0) > 0): ?>
+                            <span class="sidebar-subitem-badge" aria-label="<?= (int) $pendingActionCounts['signature'] ?> dokumen menunggu tanda tangan"><?= (int) $pendingActionCounts['signature'] > 99 ? '99+' : (int) $pendingActionCounts['signature'] ?></span>
+                        <?php endif; ?>
                     </a>
                     <a href="<?= base_url('/dosen/perlu-tindakan/acc') ?>" class="sidebar-subitem <?= ($currentPath === '/dosen/perlu-tindakan/acc' || $currentPath === '/dosen/action/acc') ? 'active' : '' ?>">
                         ACC
+                        <?php if (($pendingActionCounts['approval'] ?? 0) > 0): ?>
+                            <span class="sidebar-subitem-badge" aria-label="<?= (int) $pendingActionCounts['approval'] ?> dokumen menunggu persetujuan"><?= (int) $pendingActionCounts['approval'] > 99 ? '99+' : (int) $pendingActionCounts['approval'] ?></span>
+                        <?php endif; ?>
                     </a>
                     <a href="<?= base_url('/dosen/perlu-tindakan/dari-mahasiswa') ?>" class="sidebar-subitem <?= $currentPath === '/dosen/perlu-tindakan/dari-mahasiswa' ? 'active' : '' ?>">
                         Dari Mahasiswa
+                        <?php if (($pendingActionCounts['from_student'] ?? 0) > 0): ?>
+                            <span class="sidebar-subitem-badge" aria-label="<?= (int) $pendingActionCounts['from_student'] ?> dokumen dari mahasiswa"><?= (int) $pendingActionCounts['from_student'] > 99 ? '99+' : (int) $pendingActionCounts['from_student'] ?></span>
+                        <?php endif; ?>
                     </a>
                 </div>
             </div>

@@ -36,7 +36,7 @@ $isJurusanAdmin = (stripos($serviceCat, 'Jurusan') !== false || ($unitType === '
                 </svg>
                 <span>Antrean Dokumen</span>
                 <?php if ($staffQueueCount > 0): ?>
-                    <span class="sidebar-badge" aria-label="<?= $staffQueueCount ?> dokumen menunggu pemeriksaan"><?= $staffQueueCount > 99 ? '99+' : $staffQueueCount ?></span>
+                    <span class="sidebar-notification-dot" aria-label="Ada dokumen menunggu pemeriksaan"></span>
                 <?php endif; ?>
             </a>
         </li>

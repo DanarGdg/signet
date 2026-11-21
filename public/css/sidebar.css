@@ -237,3 +237,34 @@
     font-weight: 700;
     line-height: 1;
 }
+
+.sidebar-notification-dot {
+    display: inline-block;
+    flex: 0 0 8px;
+    width: 8px;
+    height: 8px;
+    margin-left: auto;
+    border-radius: 50%;
+    background: #FFCC00;
+    box-shadow: 0 0 0 2px rgba(255, 204, 0, 0.18);
+}
+
+.sidebar-subitem-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 18px;
+    height: 18px;
+    margin-left: auto;
+    padding: 0 5px;
+    border-radius: 999px;
+    background: #FFCC00;
+    color: #172033;
+    font-size: 11px;
+    font-weight: 700;
+    line-height: 1;
+}
+
+.sidebar-subitem {
+    justify-content: space-between;
+}

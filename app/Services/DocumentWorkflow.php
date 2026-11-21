@@ -1317,6 +1317,129 @@ class DocumentWorkflow {
     }
 
     /**
+     * Membuat hasil tanda tangan sementara untuk pratinjau tanpa mengubah status dokumen.
+     */
+    public static function createSignaturePreviewPdf(int $documentId, int $signerUserId): string {
+        $db = Database::getInstance()->getConnection();
+        if ($db === null) {
+            throw new \RuntimeException('Koneksi database tidak tersedia.');
+        }
+
+        $stmtDoc = $db->prepare("
+            SELECT d.file_path, d.submission_code, d.current_step,
+                   COALESCE(
+                       (
+                           SELECT dtv.system_placeholders
+                           FROM document_templates tmpl
+                           JOIN document_template_versions dtv
+                             ON dtv.template_id = tmpl.id AND dtv.is_active = 1
+                           WHERE tmpl.document_type_id = dt.id AND tmpl.is_active = 1
+                           ORDER BY dtv.created_at DESC, dtv.id DESC
+                           LIMIT 1
+                       ),
+                       dt.system_placeholders
+                   ) AS system_placeholders,
+                   das.role_label
+            FROM documents d
+            JOIN document_types dt ON dt.id = d.document_type_id
+            JOIN document_approval_steps das
+              ON das.document_id = d.id
+             AND das.approver_user_id = :user_id
+             AND das.step_order = d.current_step
+             AND das.status = 'pending'
+             AND das.action_type = 'sign'
+            WHERE d.id = :document_id
+            LIMIT 1
+        ");
+        $stmtDoc->execute(['user_id' => $signerUserId, 'document_id' => $documentId]);
+        $doc = $stmtDoc->fetch(PDO::FETCH_ASSOC);
+        if (!$doc) {
+            throw new \InvalidArgumentException('Dokumen tidak lagi menunggu tanda tangan Anda.');
+        }
+
+        $configuredMarkers = json_decode((string) ($doc['system_placeholders'] ?? ''), true);
+        if (!is_array($configuredMarkers)) {
+            $configuredMarkers = preg_split('/[\r\n,]+/', (string) ($doc['system_placeholders'] ?? '')) ?: [];
+        }
+        $configuredMarkers = array_values(array_filter(array_map(
+            static fn ($marker): string => trim((string) $marker),
+            $configuredMarkers
+        )));
+
+        $signatureMarker = \App\Models\DocumentType::signatureMarkerForRole((string) $doc['role_label']);
+        if (!in_array($signatureMarker, $configuredMarkers, true)) {
+            throw new \RuntimeException('Template dokumen tidak memiliki penanda tanda tangan ' . $signatureMarker . '.');
+        }
+
+        $sourcePdfPath = self::resolveStoredFilePath((string) $doc['file_path']);
+        if ($sourcePdfPath === null) {
+            throw new \RuntimeException('Berkas PDF dokumen tidak ditemukan untuk pratinjau tanda tangan.');
+        }
+
+        $scan = \App\Helpers\PdfSigner::scanMarkers($sourcePdfPath, [$signatureMarker]);
+        if (($scan['status'] ?? '') !== 'success' || !empty($scan['missing'])) {
+            throw new \RuntimeException('Penanda PDF untuk pratinjau tidak ditemukan: ' . $signatureMarker . '.');
+        }
+
+        $stmtCredential = $db->prepare("
+            SELECT usc.signature_image,
+                   COALESCE(l.name, st.name, u.email, 'Pejabat') AS signer_name,
+                   COALESCE(l.nip, st.nip, '') AS signer_nip
+            FROM user_signature_credentials usc
+            JOIN users u ON u.id = usc.user_id
+            LEFT JOIN lecturers l ON l.user_id = u.id
+            LEFT JOIN staff st ON st.user_id = u.id
+            WHERE usc.user_id = :user_id
+            LIMIT 1
+        ");
+        $stmtCredential->execute(['user_id' => $signerUserId]);
+        $credential = $stmtCredential->fetch(PDO::FETCH_ASSOC);
+        if (!$credential || empty($credential['signature_image'])) {
+            throw new \RuntimeException('Spesimen tanda tangan belum diatur oleh penandatangan.');
+        }
+
+        $signatureImagePath = self::resolveStoredFilePath((string) $credential['signature_image']);
+        if ($signatureImagePath === null) {
+            throw new \RuntimeException('Berkas spesimen tanda tangan penandatangan tidak ditemukan.');
+        }
+
+        $previewPath = tempnam(sys_get_temp_dir(), 'signet-sign-preview-');
+        if ($previewPath === false) {
+            throw new \RuntimeException('Berkas sementara pratinjau tidak dapat dibuat.');
+        }
+
+        try {
+            $stampError = null;
+            $stamped = \App\Helpers\PdfSigner::stamp(
+                $sourcePdfPath,
+                $previewPath,
+                $signatureImagePath,
+                (string) $credential['signer_name'],
+                (string) $credential['signer_nip'],
+                (string) $doc['submission_code'],
+                'bottom_left',
+                'last',
+                $scan['markers'],
+                $stampError
+            );
+            if (!$stamped) {
+                throw new \RuntimeException('Gagal membuat pratinjau tanda tangan: ' . ($stampError ?: 'kesalahan tidak diketahui.'));
+            }
+
+            $pdfBytes = file_get_contents($previewPath);
+            if ($pdfBytes === false || $pdfBytes === '') {
+                throw new \RuntimeException('Berkas pratinjau tanda tangan tidak dapat dibaca.');
+            }
+
+            return $pdfBytes;
+        } finally {
+            if (is_file($previewPath) && !unlink($previewPath)) {
+                throw new \RuntimeException('Berkas sementara pratinjau tanda tangan gagal dihapus.');
+            }
+        }
+    }
+
+    /**
      * Penandatangan akhir membubuhkan tanda tangan digital & alokasi nomor surat resmi.
      */
     public static function signStep(
@@ -1414,9 +1537,19 @@ class DocumentWorkflow {
                 $configuredMarkers
             )));
             $signatureMarker = \App\Models\DocumentType::signatureMarkerForRole((string) ($step['role_label'] ?? ''));
-            $markersToStamp = in_array($signatureMarker, $configuredMarkers, true)
-                ? [$signatureMarker]
-                : [];
+            if (!in_array($signatureMarker, $configuredMarkers, true)) {
+                throw new \RuntimeException('Template dokumen tidak memiliki penanda tanda tangan ' . $signatureMarker . '.');
+            }
+            if ($isFinalStep && !in_array('{{qr_verifikasi}}', $configuredMarkers, true)) {
+                throw new \RuntimeException('Template dokumen tidak memiliki penanda {{qr_verifikasi}}.');
+            }
+            if ($isFinalStep
+                && (int) $doc['requires_letter_number'] === 1
+                && !in_array('{{nomor_surat}}', $configuredMarkers, true)
+            ) {
+                throw new \RuntimeException('Template dokumen tidak memiliki penanda {{nomor_surat}}.');
+            }
+            $markersToStamp = [$signatureMarker];
             $allocatedLetterNumber = '';
             if ($isFinalStep && (int) $doc['requires_letter_number'] === 1) {
                 $academicUnitId = (int) ($doc['applicant_academic_unit_id'] ?: 2);
@@ -1478,12 +1611,13 @@ class DocumentWorkflow {
                     $signerNip = '';
                 }
 
-                $relativeDirectory = 'storage/uploads/documents/' . $documentId;
+                $relativeDirectory = 'storage/uploads/documents/' . $documentId
+                    . '/step-' . $stepOrder . '-' . bin2hex(random_bytes(6));
                 $outputDirectory = BASE_PATH . '/' . $relativeDirectory;
                 if (!is_dir($outputDirectory) && !mkdir($outputDirectory, 0755, true) && !is_dir($outputDirectory)) {
                     throw new \RuntimeException('Direktori hasil tanda tangan tidak dapat dibuat.');
                 }
-                $outputName = 'signed-step-' . $stepOrder . '-' . bin2hex(random_bytes(6)) . '.pdf';
+                $outputName = basename(str_replace('\\', '/', $signedFilePath));
                 $generatedPdfPath = $outputDirectory . '/' . $outputName;
                 $signedFilePath = $relativeDirectory . '/' . $outputName;
                 $stampError = null;
@@ -1512,6 +1646,18 @@ class DocumentWorkflow {
                 if (!copy($generatedPdfPath, $generatedPublicPdfPath)) {
                     throw new \RuntimeException('Berkas PDF hasil tanda tangan gagal disinkronkan.');
                 }
+            }
+
+            $persistedFilePath = $generatedPdfPath !== null
+                ? $signedFilePath
+                : ($isFinalStep ? (string) ($requestMeta['file_path'] ?? $signedFilePath) : $signedFilePath);
+            $filePathForHash = $generatedPdfPath ?? self::resolveStoredFilePath($persistedFilePath);
+            if ($filePathForHash === null || !is_file($filePathForHash)) {
+                throw new \RuntimeException('Berkas PDF final tidak tersedia untuk dihitung fingerprint SHA-256.');
+            }
+            $signatureHash = hash_file('sha256', $filePathForHash);
+            if (!is_string($signatureHash)) {
+                throw new \RuntimeException('Fingerprint SHA-256 berkas PDF gagal dihitung.');
             }
 
             // 3. Mutasi status tahapan persetujuan menjadi approved
@@ -1563,7 +1709,7 @@ class DocumentWorkflow {
                 $updDoc->execute([
                     'status'    => $nextStatus,
                     'next_step' => (int) $nextStep['step_order'],
-                    'fpath'     => $generatedPdfPath !== null ? $signedFilePath : $doc['file_path'],
+                    'fpath'     => $persistedFilePath,
                     'id'        => $documentId,
                 ]);
             } else {
@@ -1578,7 +1724,7 @@ class DocumentWorkflow {
                 ");
                 $updDoc->execute([
                     'let_num' => $allocatedLetterNumber,
-                    'fpath'   => $generatedPdfPath !== null ? $signedFilePath : ($requestMeta['file_path'] ?? $signedFilePath),
+                    'fpath'   => $persistedFilePath,
                     'id'      => $documentId,
                 ]);
 
@@ -1734,6 +1880,16 @@ class DocumentWorkflow {
                 throw new \InvalidArgumentException("Dokumen ID {$documentId} tidak ditemukan.");
             }
 
+            $filePath = (string) ($requestMeta['file_path'] ?? $doc['file_path'] ?? '');
+            $absoluteFilePath = self::resolveStoredFilePath($filePath);
+            if ($absoluteFilePath === null) {
+                throw new \RuntimeException('Berkas PDF tanda tangan mandiri tidak ditemukan untuk dihitung fingerprint SHA-256.');
+            }
+            $signatureHash = hash_file('sha256', $absoluteFilePath);
+            if (!is_string($signatureHash)) {
+                throw new \RuntimeException('Fingerprint SHA-256 berkas PDF gagal dihitung.');
+            }
+
             // Pembubuhan bukti tanda tangan mandiri
             $stmtSig = $db->prepare("
                 INSERT INTO signatures (
@@ -1753,7 +1909,6 @@ class DocumentWorkflow {
             ]);
 
             // Finalisasi dokumen mandiri
-            $filePath = $requestMeta['file_path'] ?? $doc['file_path'];
             $updDoc = $db->prepare("
                 UPDATE documents
                 SET status = 'signed', file_path = :path, updated_at = NOW()

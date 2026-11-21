@@ -260,6 +260,12 @@ class StaffDocumentTypeValidationAndMismatchTest {
             if (!is_string($missingBase) || !str_contains($missingBase, '{{nomor_surat}}')) {
                 throw new RuntimeException('Alur langsung ke dosen tetap wajib memuat penanda dasar.');
             }
+
+            $_POST['template_markers'] = '{{nomor_surat}}, {{qr_verifikasi}}';
+            $missingLecturerMarker = $controller->validateWorkflowStepsAndMarkers(new Request());
+            if (!is_string($missingLecturerMarker) || !str_contains($missingLecturerMarker, '{{ttd_dosen_tujuan}}')) {
+                throw new RuntimeException('Alur langsung ke dosen wajib memuat penanda tanda tangan dosen tujuan.');
+            }
         } finally {
             $_POST = $previousPost;
             $_FILES = $previousFiles;

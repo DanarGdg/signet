@@ -126,8 +126,35 @@ function formatTanggalIndo($date) {
                         <td style="padding: 18px 24px; color: #64748B; font-family: monospace; font-size: 16px; white-space: nowrap; min-width: 150px;"><?= e($doc['tracking_number'] ?? '-') ?></td>
                         <td style="padding: 18px 24px; color: #0B1F3A; font-family: monospace; font-size: 16px; font-weight: 600; white-space: nowrap; min-width: 180px;"><?= !empty($doc['letter_number']) ? e($doc['letter_number']) : '-' ?></td>
                         <td style="padding: 18px 24px; color: #475569; font-size: 16px; white-space: nowrap; min-width: 150px;"><?= formatTanggalIndo($doc['created_at']) ?></td>
-                        <td style="padding: 18px 24px; color: #475569; font-size: 16px; min-width: 150px;"><?= e($doc['assigned_staff_name'] ?? 'Admin Prodi') ?></td>
-                        <td style="padding: 18px 24px; color: #475569; font-size: 16px; min-width: 150px;"><?= e($doc['target_signer_name'] ?? 'Kaprodi') ?></td>
+                        <td style="padding: 18px 24px; min-width: 150px;">
+                            <?php
+                                $positionLabel = trim((string) ($doc['current_step_label'] ?? ''));
+                                if ($positionLabel === '') {
+                                    $positionLabel = match ($doc['status'] ?? '') {
+                                        'signed' => 'Selesai',
+                                        'revision_needed', 'rejected' => 'Perlu Revisi',
+                                        default => 'Belum ditentukan',
+                                    };
+                                }
+                            ?>
+                            <span style="display: inline-flex; align-items: center; padding: 5px 10px; border-radius: 999px; background: #E0F2FE; color: #0369A1; font-size: 13px; font-weight: 600;">
+                                <?= e($positionLabel) ?>
+                            </span>
+                        </td>
+                        <td style="padding: 18px 24px; min-width: 150px;">
+                            <?php $signerRoles = array_values(array_filter(array_map('trim', explode('|', (string) ($doc['target_signer_roles'] ?? ''))))); ?>
+                            <?php if ($signerRoles !== []): ?>
+                                <div style="display: flex; flex-wrap: wrap; gap: 6px;">
+                                    <?php foreach ($signerRoles as $role): ?>
+                                        <span style="display: inline-flex; align-items: center; padding: 5px 10px; border-radius: 999px; background: #F1F5F9; color: #475569; font-size: 13px; font-weight: 600;">
+                                            <?= e($role) ?>
+                                        </span>
+                                    <?php endforeach; ?>
+                                </div>
+                            <?php else: ?>
+                                <span style="color: #94A3B8;">-</span>
+                            <?php endif; ?>
+                        </td>
                         <td style="padding: 18px 24px; color: #475569; font-size: 16px; white-space: nowrap; min-width: 120px;">Langkah <?= (int)($doc['current_step'] ?? 1) ?> dari 4</td>
                         <td style="padding: 18px 24px; min-width: 120px;">
                             <?php

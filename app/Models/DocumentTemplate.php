@@ -328,10 +328,12 @@ class DocumentTemplate extends Model {
             ? array_values(array_filter(array_map('strval', $markers)))
             : [];
         $routeStmt = $this->db->prepare("
-            SELECT role_type, role_label, action_type
-            FROM approval_routes
-            WHERE document_type_id = :document_type_id
-            ORDER BY step_order ASC
+            SELECT ar.role_type, ar.role_label, ar.action_type, COALESCE(l.name, st.name) AS approver_name
+            FROM approval_routes ar
+            LEFT JOIN lecturers l ON l.user_id = ar.assigned_user_id
+            LEFT JOIN staff st ON st.user_id = ar.assigned_user_id
+            WHERE ar.document_type_id = :document_type_id
+            ORDER BY ar.step_order ASC
         ");
         $routeStmt->execute(['document_type_id' => (int) ($result['document_type_id'] ?? 0)]);
         $result['approval_steps'] = [];
@@ -348,6 +350,9 @@ class DocumentTemplate extends Model {
                         default => 'Admin Prodi',
                     }
                     : $route['role_label'],
+                'sub' => trim((string) ($route['approver_name'] ?? '')) !== ''
+                    ? $route['approver_name']
+                    : 'Nama belum ditentukan',
                 'badge' => $route['role_type'] === 'staff_tu'
                     ? 'Periksa'
                     : ($route['action_type'] === 'sign' ? 'Tanda Tangan' : 'ACC'),
@@ -363,10 +368,11 @@ class DocumentTemplate extends Model {
                         default => 'Admin Prodi',
                     },
                     'badge' => 'Periksa',
+                    'sub' => 'Nama belum ditentukan',
                 ]]
                 : [];
-            $result['approval_steps'][] = ['label' => 'Kajur', 'badge' => 'Tanda Tangan'];
-            $result['approval_steps'][] = ['label' => 'Kaprodi', 'badge' => 'ACC'];
+            $result['approval_steps'][] = ['label' => 'Kajur', 'sub' => 'Nama belum ditentukan', 'badge' => 'Tanda Tangan'];
+            $result['approval_steps'][] = ['label' => 'Kaprodi', 'sub' => 'Nama belum ditentukan', 'badge' => 'ACC'];
         }
 
         return $result;
