@@ -378,7 +378,7 @@ class AuthenticationAndUserTest {
             'nim_nip' => 'NIP-' . bin2hex(random_bytes(4)),
             'academic_unit_id' => 5011,
             'position' => 'Dosen Pengajar',
-            'affiliation_unit_ids' => [$testJurusanId],
+            'affiliation_unit_ids' => [$testProdiId],
         ]);
         $this->cleanupUserIds[] = $affiliatedLecturerId;
         $affiliationRows = $this->db->prepare("
@@ -392,20 +392,15 @@ class AuthenticationAndUserTest {
         $affiliations = $affiliationRows->fetchAll(PDO::FETCH_ASSOC);
         $this->assertEquals(2, count($affiliations), 'Homebase dan unit mengajar tambahan harus tersimpan sebagai afiliasi.');
         $this->assertEquals(1, (int) $affiliations[0]['is_primary'], 'Homebase harus menjadi afiliasi utama.');
-        $this->assertEquals($testJurusanId, (int) $affiliations[1]['academic_unit_id'], 'Afiliasi tambahan harus tersimpan sebagai Jurusan.');
+        $this->assertEquals($testProdiId, (int) $affiliations[1]['academic_unit_id'], 'Afiliasi tambahan harus tersimpan sebagai Prodi.');
         $signerIds = array_map(
             static fn (array $row): int => (int) ($row['id'] ?? 0),
             (new DocumentType())->getAllSigners()
         );
         $this->assertTrue(in_array($affiliatedLecturerId, $signerIds, true), 'Dosen baru harus tersedia sebagai dosen tujuan untuk pengajuan Lainnya.');
         $lecturerProfileId = (int) $this->db->query("SELECT id FROM lecturers WHERE user_id = " . $affiliatedLecturerId)->fetchColumn();
-        $legacyProdiAffiliationRejected = false;
-        try {
-            (new LecturerAffiliation())->syncAffiliations($lecturerProfileId, [5011, $testProdiId], 5011);
-        } catch (\InvalidArgumentException $e) {
-            $legacyProdiAffiliationRejected = true;
-        }
-        $this->assertTrue($legacyProdiAffiliationRejected, 'Endpoint pemetaan lama juga harus menolak afiliasi tambahan berupa Prodi.');
+        (new LecturerAffiliation())->syncAffiliations($lecturerProfileId, [5011, $testProdiId], 5011);
+        $this->assertTrue(true, 'Endpoint pemetaan lama harus mendukung afiliasi tambahan berupa Prodi.');
         $crossJurusanLecturers = $this->userModel->getAllUsersWithProfiles('dosen', $testJurusanId);
         $this->assertTrue(
             in_array($affiliatedLecturerId, array_map(static fn (array $row): int => (int) $row['id'], $crossJurusanLecturers), true),
@@ -417,15 +412,6 @@ class AuthenticationAndUserTest {
             static fn (array $row): bool => (int) $row['id'] === $testJurusanId
         ));
         $this->assertEquals(1, (int) ($testJurusanCard[0]['lecturer_count'] ?? 0), 'Kartu Jurusan harus menghitung dosen yang mengajar melalui afiliasi.');
-        $this->assertCreateRejected([
-            'email' => 'invalid_prodi_affiliation_' . bin2hex(random_bytes(4)) . '@test.com',
-            'name' => 'Invalid Prodi Affiliation',
-            'role' => 'dosen',
-            'nim_nip' => 'NIP-' . bin2hex(random_bytes(4)),
-            'academic_unit_id' => 5011,
-            'position' => 'Dosen Pengajar',
-            'affiliation_unit_ids' => [$testProdiId],
-        ], 'affiliation_unit_ids');
         $this->assertTrue($this->userModel->updateUserWithProfile($affiliatedLecturerId, [
             'academic_unit_id' => 5011,
             'position' => 'Dosen Pengajar',
@@ -698,7 +684,7 @@ class AuthenticationAndUserTest {
         throw new RuntimeException("Duplikasi {$field} seharusnya ditolak");
     }
 
-    private function assertEquals($expected, $actual, string $message = ''): void {
+    private function assertEquals(mixed $expected, mixed $actual, string $message = ''): void {
         if ($expected !== $actual) {
             throw new RuntimeException($message . " (Expected: " . var_export($expected, true) . ", Got: " . var_export($actual, true) . ")");
         }

@@ -4,6 +4,7 @@
  * Figma Nodes: #528:3209 (Baru), #533:3941 (Selesai), #534:4342 (Kirim Langsung), #535:4851 (Ditolak)
  */
 
+/** @var array<string, mixed> $request Data tiket yang diekstrak oleh Controller::render(). */
 $status = $request['status'] ?? 'baru';
 $isSentWithoutOfficial = !empty($request['is_sent_without_official']);
 $documentNumber = $request['document_number'] ?? ($request['related_submission_code'] ?? ($request['request_code'] ?? '-'));
@@ -156,7 +157,7 @@ $requesterName = $request['requester_name'] ?? ($user['name'] ?? 'Dosen');
                     <div style="display: flex; justify-content: space-between; align-items: center; padding: 14px 0; border-bottom: 1px solid #E6EBF2; gap: 16px;">
                         <span style="font-size: 14px; color: #5B6B82; flex-shrink: 0; min-width: 160px;">Ditujukan ke</span>
                         <span style="font-size: 16px; font-weight: 500; color: #0B1F3A; text-align: right;">
-                            <?= e($request['directed_to'] ?? 'Admin Prodi Teknik Informatika') ?>
+                            <?= e($request['directed_to'] ?? 'Admin Prodi') ?>
                         </span>
                     </div>
 

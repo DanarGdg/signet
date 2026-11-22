@@ -230,9 +230,48 @@ class AcademicUnit extends Model {
             LEFT JOIN users u ON p.admin_user_id = u.id
             LEFT JOIN staff st ON u.id = st.user_id
             LEFT JOIN admins adm ON u.id = adm.user_id
-            WHERE p.type = 'prodi'
+            WHERE p.type = 'prodi' AND p.is_active = 1 AND j.is_active = 1
             ORDER BY j.id ASC, p.id ASC
         ");
+        return $stmt->fetchAll() ?: [];
+    }
+
+    /**
+     * Mengambil Program Studi aktif yang berada dalam lingkup unit homebase.
+     * Homebase Jurusan mendapat seluruh Prodi di bawahnya; homebase Prodi hanya mendapat dirinya sendiri.
+     */
+    public function getActiveProdisForHomebase(int $homebaseUnitId): array {
+        if ($homebaseUnitId <= 0) {
+            return [];
+        }
+
+        $stmt = $this->db->prepare("
+            SELECT p.*,
+                   j.name AS parent_name,
+                   j.code AS parent_code,
+                   COALESCE(st.name, adm.name, NULL) AS admin_name,
+                   u.email AS admin_email
+            FROM {$this->table} homebase
+            JOIN {$this->table} j
+              ON j.id = CASE WHEN homebase.type = 'jurusan' THEN homebase.id ELSE homebase.parent_id END
+             AND j.type = 'jurusan'
+             AND j.is_active = 1
+            JOIN {$this->table} p
+              ON p.parent_id = j.id
+             AND p.type = 'prodi'
+             AND p.is_active = 1
+            LEFT JOIN users u ON p.admin_user_id = u.id
+            LEFT JOIN staff st ON u.id = st.user_id
+            LEFT JOIN admins adm ON u.id = adm.user_id
+            WHERE homebase.id = :homebase_id
+              AND homebase.is_active = 1
+              AND (
+                  homebase.type = 'jurusan'
+                  OR (homebase.type = 'prodi' AND p.id = homebase.id)
+              )
+            ORDER BY j.id ASC, p.id ASC
+        ");
+        $stmt->execute(['homebase_id' => $homebaseUnitId]);
         return $stmt->fetchAll() ?: [];
     }
 

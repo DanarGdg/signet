@@ -8,7 +8,10 @@
  * - $documentTypes: array list jenis dokumen aktif dari master database
  * - $reapply: array|null data permintaan lama saat mengajukan ulang
  */
+/** @var array|null $requesterJurusan Unit akademik jurusan pemohon yang diturunkan controller. */
 $reapply = $reapply ?? null;
+$prodis = $prodis ?? [];
+$requesterJurusan = is_array($requesterJurusan ?? null) ? $requesterJurusan : null;
 $prefillIsCustom = is_array($reapply) && (($reapply['document_type_category'] ?? '') === 'Lainnya');
 $prefillDocTypeId = $prefillIsCustom ? 'lainnya' : (is_array($reapply) ? (string) ($reapply['document_type_id'] ?? '') : '');
 $prefillCustomName = $prefillIsCustom ? (string) ($reapply['title'] ?? '') : '';
@@ -17,9 +20,10 @@ $prefillPurpose = is_array($reapply) ? (string) ($reapply['purpose'] ?? '') : ''
 $prefillActivityDate = is_array($reapply) && !empty($reapply['activity_date']) ? date('Y-m-d', strtotime((string) $reapply['activity_date'])) : '';
 $prefillNeededByRaw = is_array($reapply) && !empty($reapply['needed_by']) ? date('Y-m-d', strtotime((string) $reapply['needed_by'])) : '';
 $prefillNeededBy = ($prefillNeededByRaw !== '' && strtotime($prefillNeededByRaw) >= strtotime(date('Y-m-d'))) ? $prefillNeededByRaw : '';
-$prefillDirectedTo = is_array($reapply) ? (string) ($reapply['directed_to'] ?? 'Admin Prodi Teknik Informatika') : 'Admin Prodi Teknik Informatika';
-$prefillUnitRadio = str_contains(strtolower($prefillDirectedTo), 'jurusan') ? 'Admin Jurusan' : 'Admin Prodi TI';
+$prefillDirectedTo = is_array($reapply) ? (string) ($reapply['directed_to'] ?? '') : '';
+$prefillUnitRadio = str_contains(strtolower($prefillDirectedTo), 'jurusan') ? 'Admin Jurusan' : 'Admin Prodi';
 $prefillSignerRole = is_array($reapply) ? (string) ($reapply['signer_role'] ?? 'Biar Staff TU yang menentukan') : 'Biar Staff TU yang menentukan';
+$prefillSignerRoles = array_values(array_filter(array_map('trim', explode(',', $prefillSignerRole))));
 $prefillNote = is_array($reapply) ? (string) ($reapply['requester_note'] ?? '') : '';
 ?>
 <div class="buat-permintaan-container" style="display: flex; flex-direction: column; gap: 24px; margin-bottom: 90px;">
@@ -54,6 +58,7 @@ $prefillNote = is_array($reapply) ? (string) ($reapply['requester_note'] ?? '') 
             <form action="<?= base_url('/dosen/minta-surat/store') ?>" method="POST" enctype="multipart/form-data" id="form-buat-permintaan" style="display: flex; flex-direction: column; gap: 24px; margin: 0;">
                 <?= csrf_field() ?>
                 <input type="hidden" name="directed_to" id="input-directed-to" value="<?= e($prefillDirectedTo) ?>">
+                <input type="hidden" name="handler_type" id="input-handler-type" value="<?= $prefillUnitRadio === 'Admin Jurusan' ? 'Admin Jurusan' : 'Admin Prodi' ?>">
 
                 <!-- BAGIAN 1: Surat yang Diminta (Figma #524:1480) -->
                 <div style="display: flex; flex-direction: column; gap: 16px;">
@@ -192,10 +197,10 @@ $prefillNote = is_array($reapply) ? (string) ($reapply['requester_note'] ?? '') 
                         </h2>
                     </div>
 
-                    <!-- 2 Radio Box Cards: Admin Prodi TI vs Admin Jurusan (Figma #524:1541) -->
+                    <!-- 2 Radio Box Cards: Admin Prodi vs Admin Jurusan (Figma #524:1541) -->
                     <div style="display: flex; gap: 12px; align-items: stretch; flex-wrap: wrap;">
-                        <!-- Card 1: Admin Prodi TI (Default Selected) -->
-                        <div id="card-admin-prodi" onclick="selectUnitHandler('Admin Prodi TI')" 
+                        <!-- Card 1: Admin Prodi (Default Selected) -->
+                        <div id="card-admin-prodi" onclick="selectUnitHandler('Admin Prodi')"
                              style="flex: 1 1 240px; padding: 16px; border: 2px solid #0C7D9E; background: #F0F9FB; border-radius: 4px; cursor: pointer; display: flex; flex-direction: column; gap: 16px; transition: all 0.2s ease;">
                             <div style="display: flex; justify-content: space-between; align-items: center;">
                                 <div style="width: 36px; height: 36px; border-radius: 8px; background: #CCFBF1; display: flex; align-items: center; justify-content: center;">
@@ -208,10 +213,10 @@ $prefillNote = is_array($reapply) ? (string) ($reapply['requester_note'] ?? '') 
                             </div>
                             <div style="display: flex; flex-direction: column; gap: 4px;">
                                 <span style="font-family: 'DM Sans', sans-serif; font-size: 16px; font-weight: 700; color: #0F172A;">
-                                    Admin Prodi TI
+                                    Admin Prodi
                                 </span>
                                 <span style="font-family: 'DM Sans', sans-serif; font-size: 14px; font-weight: 400; color: #64748B;">
-                                    Surat dosen Prodi Anda.
+                                    Pilih Program Studi penangan.
                                 </span>
                             </div>
                         </div>
@@ -248,23 +253,32 @@ $prefillNote = is_array($reapply) ? (string) ($reapply['requester_note'] ?? '') 
                         </div>
                     </div>
 
+                    <div id="container-admin-prodi" style="display: <?= $prefillUnitRadio === 'Admin Jurusan' ? 'none' : 'flex' ?>; flex-direction: column; gap: 8px;">
+                        <label for="select-admin-prodi" style="font-family: 'Plus Jakarta Sans', sans-serif; font-size: 14px; font-weight: 600; color: #334155; line-height: 20px;">
+                            Program Studi Penangan <span style="color: #F43F5E;">*</span>
+                        </label>
+                        <select name="handler_unit_id" id="select-admin-prodi"
+                                style="width: 100%; padding: 12px 16px; border: 1px solid #DDE3EC; border-radius: 4px; font-family: 'DM Sans', sans-serif; font-size: 15px; color: #0B1F3A; background: #FFFFFF; outline: none;">
+                            <option value="">Pilih Program Studi...</option>
+                            <?php foreach ($prodis as $prodi): ?>
+                                <option value="<?= (int) $prodi['id'] ?>" data-name="<?= e((string) $prodi['name']) ?>">
+                                    <?= e((string) $prodi['name']) ?><?= !empty($prodi['parent_name']) ? ' - ' . e((string) $prodi['parent_name']) : '' ?>
+                                </option>
+                            <?php endforeach; ?>
+                        </select>
+                    </div>
+
                     <!-- Usulan Penandatangan (Figma #524:1565) -->
                     <div style="display: flex; flex-direction: column; gap: 8px;">
                         <label for="select-signer-role" style="font-family: 'Plus Jakarta Sans', sans-serif; font-size: 14px; font-weight: 600; color: #334155; line-height: 20px;">
                             Usulan Penandatangan <span style="color: #F43F5E;">*</span>
                         </label>
-                        <div style="position: relative;">
-                            <select name="signer_role" id="select-signer-role" 
-                                    style="width: 100%; padding: 12px 36px 12px 16px; border: 1px solid #DDE3EC; border-radius: 4px; font-family: 'DM Sans', sans-serif; font-size: 15px; color: #0B1F3A; background: #FFFFFF; outline: none; appearance: none; -webkit-appearance: none; cursor: pointer;">
-                                <option value="Biar Staff TU yang menentukan"<?= $prefillSignerRole === 'Biar Staff TU yang menentukan' ? ' selected' : '' ?>>Biar Staff TU yang menentukan</option>
-                                <option value="Kajur"<?= $prefillSignerRole === 'Kajur' ? ' selected' : '' ?>>Ketua Jurusan (Kajur)</option>
-                                <option value="Sekjur"<?= $prefillSignerRole === 'Sekjur' ? ' selected' : '' ?>>Sekretaris Jurusan (Sekjur)</option>
-                                <option value="Kaprodi"<?= $prefillSignerRole === 'Kaprodi' ? ' selected' : '' ?>>Ketua Program Studi (Kaprodi)</option>
-                            </select>
-                            <svg width="12" height="8" viewBox="0 0 12 8" fill="none" xmlns="http://www.w3.org/2000/svg" style="position: absolute; right: 16px; top: 50%; transform: translateY(-50%); pointer-events: none;">
-                                <path d="M1 1.5L6 6.5L11 1.5" stroke="#64748B" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
-                            </svg>
-                        </div>
+                        <select name="signer_role[]" id="select-signer-role" multiple size="3"
+                                style="width: 100%; padding: 8px 12px; border: 1px solid #DDE3EC; border-radius: 4px; font-family: 'DM Sans', sans-serif; font-size: 15px; color: #0B1F3A; background: #FFFFFF; outline: none; cursor: pointer;">
+                            <option value="Biar Staff TU yang menentukan"<?= in_array('Biar Staff TU yang menentukan', $prefillSignerRoles, true) ? ' selected' : '' ?>>Biar Staff TU yang menentukan</option>
+                            <option value="Kajur"<?= in_array('Kajur', $prefillSignerRoles, true) ? ' selected' : '' ?>>Ketua Jurusan (Kajur)</option>
+                            <option value="Kaprodi"<?= in_array('Kaprodi', $prefillSignerRoles, true) ? ' selected' : '' ?>>Ketua Program Studi (Kaprodi)</option>
+                        </select>
                         <span style="font-family: 'DM Sans', sans-serif; font-size: 14px; font-weight: 400; color: #6F787E;">
                             Staff TU menentukan alur sesuai jenis surat.
                         </span>
@@ -391,7 +405,7 @@ $prefillNote = is_array($reapply) ? (string) ($reapply['requester_note'] ?? '') 
                                 Diperiksa TU
                             </span>
                             <span id="label-alur-admin" style="font-family: 'DM Sans', sans-serif; font-size: 14px; font-weight: 400; color: #5B6B82;">
-                                Admin Prodi Teknik Informatika
+                                Pilih Admin Prodi atau Admin Jurusan
                             </span>
                         </div>
                     </div>
@@ -519,7 +533,7 @@ $prefillNote = is_array($reapply) ? (string) ($reapply['requester_note'] ?? '') 
             </svg>
         </div>
         <span id="sticky-info-text" style="font-family: 'DM Sans', sans-serif; font-size: 14px; font-weight: 400; color: #064559;">
-            Permintaan dikirim ke Admin Prodi Teknik Informatika.
+            Pilih Admin Prodi atau Admin Jurusan penangan.
         </span>
     </div>
 
@@ -573,6 +587,34 @@ document.addEventListener('DOMContentLoaded', function() {
     const inputNamaKustom = document.getElementById('input-nama-surat-kustom');
     const dropzone = document.getElementById('dropzone-box');
     const fileInput = document.getElementById('file-input-attachments');
+    const prodiSelect = document.getElementById('select-admin-prodi');
+    const signerSelect = document.getElementById('select-signer-role');
+
+    if (prodiSelect) {
+        prodiSelect.addEventListener('change', function() {
+            if (document.getElementById('input-handler-type').value === 'Admin Prodi') {
+                selectUnitHandler('Admin Prodi');
+            }
+        });
+        <?php if ($prefillUnitRadio === 'Admin Prodi' && is_array($reapply)): ?>
+        Array.prototype.forEach.call(prodiSelect.options, function(option) {
+            if (<?= json_encode($prefillDirectedTo) ?>.includes(option.getAttribute('data-name') || '')) {
+                option.selected = true;
+            }
+        });
+        <?php endif; ?>
+    }
+
+    if (signerSelect) {
+        signerSelect.addEventListener('change', function() {
+            const selected = Array.from(signerSelect.options).filter(option => option.selected).map(option => option.value);
+            if (selected.includes('Biar Staff TU yang menentukan') && selected.length > 1) {
+                Array.prototype.forEach.call(signerSelect.options, function(option) {
+                    option.selected = option.value === 'Biar Staff TU yang menentukan';
+                });
+            }
+        });
+    }
 
     // Handler Opsi "Lainnya (Tulis Sendiri)"
     function syncCustomTypeVisibility(shouldFocus) {
@@ -592,6 +634,8 @@ document.addEventListener('DOMContentLoaded', function() {
     <?php if (is_array($reapply)): ?>
     selectUnitHandler(<?= json_encode($prefillUnitRadio) ?>);
     document.getElementById('input-directed-to').value = <?= json_encode($prefillDirectedTo) ?>;
+    <?php else: ?>
+    selectUnitHandler('Admin Prodi');
     <?php endif; ?>
 
     // Drag and drop event listeners
@@ -636,19 +680,23 @@ document.addEventListener('DOMContentLoaded', function() {
 // Handler Interaktif Pemilihan Unit Penanganan
 function selectUnitHandler(unit) {
     const inputDirectedTo = document.getElementById('input-directed-to');
+    const inputHandlerType = document.getElementById('input-handler-type');
     const cardProdi = document.getElementById('card-admin-prodi');
     const cardJurusan = document.getElementById('card-admin-jurusan');
     const radioProdi = document.getElementById('radio-indicator-prodi');
     const radioJurusan = document.getElementById('radio-indicator-jurusan');
     const stickyInfoText = document.getElementById('sticky-info-text');
     const labelAlurAdmin = document.getElementById('label-alur-admin');
+    const prodiContainer = document.getElementById('container-admin-prodi');
+    const prodiSelect = document.getElementById('select-admin-prodi');
 
-    inputDirectedTo.value = unit;
-
-    if (unit === 'Admin Prodi TI') {
+    if (unit === 'Admin Prodi') {
+        inputHandlerType.value = 'Admin Prodi';
+        if (prodiContainer) prodiContainer.style.display = 'flex';
         // Card Prodi Active
         cardProdi.style.border = '2px solid #0C7D9E';
         cardProdi.style.background = '#F0F9FB';
+        radioProdi.style.background = '#FFFFFF';
         radioProdi.style.border = '4px solid #0C7D9E';
 
         // Card Jurusan Inactive
@@ -656,21 +704,32 @@ function selectUnitHandler(unit) {
         cardJurusan.style.background = '#FFFFFF';
         radioJurusan.style.border = '1px solid #CBD5E1';
 
-        stickyInfoText.textContent = 'Permintaan dikirim ke Admin Prodi Teknik Informatika.';
-        if (labelAlurAdmin) labelAlurAdmin.textContent = 'Admin Prodi Teknik Informatika';
+        let prodiName = prodiSelect && prodiSelect.selectedIndex >= 0
+            ? (prodiSelect.options[prodiSelect.selectedIndex].getAttribute('data-name') || '')
+            : '';
+        if (!prodiName) {
+            prodiName = 'Program Studi';
+        }
+        inputDirectedTo.value = 'Admin Prodi ' + prodiName;
+        stickyInfoText.textContent = 'Permintaan dikirim ke Admin Prodi ' + prodiName + '.';
+        if (labelAlurAdmin) labelAlurAdmin.textContent = 'Admin Prodi ' + prodiName;
     } else {
+        inputHandlerType.value = 'Admin Jurusan';
+        if (prodiContainer) prodiContainer.style.display = 'none';
         // Card Jurusan Active
         cardJurusan.style.border = '2px solid #0C7D9E';
         cardJurusan.style.background = '#F0F9FB';
+        radioJurusan.style.background = '#FFFFFF';
         radioJurusan.style.border = '4px solid #0C7D9E';
 
         // Card Prodi Inactive
         cardProdi.style.border = '1px solid #E2E8F0';
         cardProdi.style.background = '#FFFFFF';
         radioProdi.style.border = '1px solid #CBD5E1';
-
-        stickyInfoText.textContent = 'Permintaan dikirim ke Admin Jurusan TIK.';
-        if (labelAlurAdmin) labelAlurAdmin.textContent = 'Admin Jurusan TIK';
+        const jurusanName = <?= json_encode(is_array($requesterJurusan) ? (string) ($requesterJurusan['name'] ?? 'Jurusan') : 'Jurusan') ?>;
+        inputDirectedTo.value = 'Admin Jurusan ' + jurusanName;
+        stickyInfoText.textContent = 'Permintaan dikirim ke Admin Jurusan ' + jurusanName + '.';
+        if (labelAlurAdmin) labelAlurAdmin.textContent = 'Admin Jurusan ' + jurusanName;
     }
 }
 
@@ -886,7 +945,7 @@ document.addEventListener('DOMContentLoaded', function() {
             if (response.ok && data.success) {
                 // Tampilkan data berhasil di Modal Figma #527:3179
                 document.getElementById('modal-request-code').textContent = data.request_code || 'PMT-2026-0001';
-                const unitName = data.directed_to || 'Admin Prodi Teknik Informatika';
+                const unitName = data.directed_to || 'Unit penangan yang dipilih';
                 document.getElementById('modal-desc-unit').textContent = `${unitName} akan memproses permintaan Anda. Anda mendapat pemberitahuan saat surat selesai.`;
                 document.getElementById('modal-btn-lihat').href = '<?= base_url('/dosen/minta-surat/') ?>' + (data.request_id || '');
 
@@ -1003,7 +1062,7 @@ document.addEventListener('DOMContentLoaded', function() {
 
         <!-- Penjelasan Tujuan Unit & Status Figma #527:3193 -->
         <p id="modal-desc-unit" style="font-family: 'DM Sans', sans-serif; font-size: 14px; font-weight: 400; color: #64748B; margin: 0 0 24px 0; text-align: center; line-height: 1.5; max-width: 380px;">
-            Admin Prodi Teknik Informatika akan memproses permintaan Anda. Anda mendapat pemberitahuan saat surat selesai.
+            Unit penangan yang dipilih akan memproses permintaan Anda. Anda mendapat pemberitahuan saat surat selesai.
         </p>
 
         <!-- Container Tombol Aksi Figma #527:3194 -->
@@ -1052,7 +1111,7 @@ if ($sessionModal):
 <script>
 document.addEventListener('DOMContentLoaded', function() {
     const code = '<?= htmlspecialchars($sessionModal['request_code'] ?? 'PMT-2026-0001') ?>';
-    const unit = '<?= htmlspecialchars($sessionModal['directed_to'] ?? 'Admin Prodi Teknik Informatika') ?>';
+    const unit = '<?= htmlspecialchars($sessionModal['directed_to'] ?? 'Unit penangan yang dipilih') ?>';
     const reqId = '<?= htmlspecialchars((string)($sessionModal['id'] ?? '')) ?>';
     
     document.getElementById('modal-request-code').textContent = code;

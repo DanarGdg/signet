@@ -9,6 +9,8 @@
  * - $user: array user data
  */
 
+$tab = (string) ($tab ?? 'aktif');
+
 $formatIndoDate = function (?string $dateStr): string {
     if (empty($dateStr)) return '-';
     $time = strtotime($dateStr);
@@ -237,7 +239,7 @@ $formatIndoDate = function (?string $dateStr): string {
                                 <path d="M15 11V9.8C14.9984 8.97407 14.4754 8.23945 13.7 7.95" stroke="#64748B" stroke-width="1.5" stroke-linecap="round"/>
                                 <path d="M10.5 1.2C11.2359 1.48834 11.7589 2.22292 11.7605 3.04886C11.7621 3.8748 11.242 4.61114 10.5 4.90325" stroke="#64748B" stroke-width="1.5" stroke-linecap="round"/>
                             </svg>
-                            <span>Ditujukan ke <strong style="font-weight: 600; color: #1E293B;"><?= e($item['directed_to'] ?? 'Admin Prodi Teknik Informatika') ?></strong></span>
+                            <span>Ditujukan ke <strong style="font-weight: 600; color: #1E293B;"><?= e($item['directed_to'] ?? 'Admin Prodi') ?></strong></span>
                         </div>
 
                         <!-- Dibutuhkan Deadline -->

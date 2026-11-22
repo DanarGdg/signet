@@ -303,35 +303,21 @@ class User extends Model {
                    st.id AS staff_id,
                    (
                        SELECT GROUP_CONCAT(DISTINCT
-                           CASE
-                               WHEN la.is_primary = 1 OR au2.type = 'jurusan' THEN au2.name
-                               ELSE parent_affiliation.name
-                           END
+                           au2.name
                            ORDER BY la.is_primary DESC SEPARATOR '\n')
                        FROM lecturer_affiliations la
                        JOIN academic_units au2 ON la.academic_unit_id = au2.id
-                       LEFT JOIN academic_units parent_affiliation
-                           ON parent_affiliation.id = au2.parent_id
-                          AND parent_affiliation.type = 'jurusan'
                        WHERE la.lecturer_id = l.id
                          AND au2.is_active = 1
-                         AND (la.is_primary = 1 OR au2.type = 'jurusan' OR parent_affiliation.is_active = 1)
                    ) AS lecturer_affiliations_text,
                    (
                        SELECT GROUP_CONCAT(DISTINCT
-                           CASE
-                               WHEN la.is_primary = 1 OR au2.type = 'jurusan' THEN au2.id
-                               ELSE parent_affiliation.id
-                           END
+                           au2.id
                            ORDER BY la.is_primary DESC SEPARATOR ',')
                        FROM lecturer_affiliations la
                        JOIN academic_units au2 ON la.academic_unit_id = au2.id
-                       LEFT JOIN academic_units parent_affiliation
-                           ON parent_affiliation.id = au2.parent_id
-                          AND parent_affiliation.type = 'jurusan'
                        WHERE la.lecturer_id = l.id
                          AND au2.is_active = 1
-                         AND (la.is_primary = 1 OR au2.type = 'jurusan' OR parent_affiliation.is_active = 1)
                    ) AS lecturer_affiliation_ids,
                    au.type AS academic_unit_type,
                    au.parent_id AS parent_unit_id,
@@ -493,6 +479,7 @@ class User extends Model {
         $this->validateProfileInput($data, $role, true);
 
         return $this->inTransaction(function () use ($data, $role): int {
+            $affiliationUnitIds = [];
             if ($role === 'staff_tu') {
                 $this->assertStaffAssignmentAvailable($data);
             } elseif ($role === 'dosen') {
@@ -1027,18 +1014,11 @@ class User extends Model {
 
     private function getLecturerAffiliationUnitIds(int $lecturerId): array {
         $stmt = $this->db->prepare("
-            SELECT DISTINCT CASE
-                WHEN la.is_primary = 1 OR au.type = 'jurusan' THEN au.id
-                ELSE parent_affiliation.id
-            END AS academic_unit_id
+            SELECT DISTINCT au.id AS academic_unit_id
             FROM lecturer_affiliations la
             JOIN academic_units au ON au.id = la.academic_unit_id
-            LEFT JOIN academic_units parent_affiliation
-                ON parent_affiliation.id = au.parent_id
-               AND parent_affiliation.type = 'jurusan'
             WHERE la.lecturer_id = :lecturer_id
               AND au.is_active = 1
-              AND (la.is_primary = 1 OR au.type = 'jurusan' OR parent_affiliation.is_active = 1)
         ");
         $stmt->execute(['lecturer_id' => $lecturerId]);
         return array_map('intval', $stmt->fetchAll(\PDO::FETCH_COLUMN) ?: []);
@@ -1091,9 +1071,9 @@ class User extends Model {
         }
 
         foreach ($unitIds as $unitId) {
-            if ($unitId !== $primaryUnitId && ($activeUnits[$unitId] ?? null) !== 'jurusan') {
+            if (!array_key_exists($unitId, $activeUnits)) {
                 throw new UserProfileValidationException([
-                    'affiliation_unit_ids' => 'Afiliasi mengajar tambahan hanya dapat berupa Jurusan aktif.',
+                    'affiliation_unit_ids' => 'Afiliasi mengajar tambahan harus berupa unit aktif.',
                 ]);
             }
         }

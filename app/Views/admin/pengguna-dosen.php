@@ -191,12 +191,10 @@ $resetAction = isset($oldInput['id']) ? base_url('/admin/pengguna/' . (int) $old
                     <label class="admin-form-group"><span class="admin-form-label">Afiliasi mengajar tambahan</span>
                         <select class="admin-form-select" id="addDosenAffiliations" name="affiliation_unit_ids[]" multiple size="4">
                             <?php foreach ($units as $unit): ?>
-                                <?php if ($unit['type'] === 'jurusan'): ?>
-                                    <option value="<?= (int) $unit['id'] ?>" <?= in_array((string) $unit['id'], array_map('strval', (array) ($addInput['affiliation_unit_ids'] ?? [])), true) ? 'selected' : '' ?>><?= e($unit['name']) ?> (Jurusan)</option>
-                                <?php endif; ?>
+                                <option value="<?= (int) $unit['id'] ?>" <?= in_array((string) $unit['id'], array_map('strval', (array) ($addInput['affiliation_unit_ids'] ?? [])), true) ? 'selected' : '' ?>><?= e($unit['name']) ?> (<?= $unit['type'] === 'prodi' ? 'Prodi' : 'Jurusan' ?>)</option>
                             <?php endforeach; ?>
                         </select><?= $fieldError('affiliation_unit_ids') ?>
-                        <span class="admin-form-help">Pilih satu atau beberapa Jurusan tempat dosen juga mengajar. Homebase otomatis menjadi afiliasi utama.</span>
+                        <span class="admin-form-help">Pilih satu atau beberapa Prodi atau Jurusan tempat dosen juga mengajar. Homebase otomatis menjadi afiliasi utama.</span>
                     </label>
                     <label class="admin-form-group"><span class="admin-form-label">Nomor telepon</span><input class="admin-form-input" name="phone" value="<?= e($addInput['phone'] ?? '') ?>"><?= $fieldError('phone') ?></label>
                     <label class="admin-form-group"><span class="admin-form-label">Kata sandi</span><input class="admin-form-input" type="password" name="password" autocomplete="new-password"><span class="admin-form-help">Kosongkan untuk menggunakan kata sandi default.</span><?= $fieldError('password') ?></label>
@@ -228,14 +226,11 @@ $resetAction = isset($oldInput['id']) ? base_url('/admin/pengguna/' . (int) $old
                         <input type="hidden" name="affiliation_unit_ids_present" value="1">
                         <select class="admin-form-select" id="editDosenAffiliations" name="affiliation_unit_ids[]" multiple size="4">
                             <?php foreach ($units as $unit): ?>
-                                <?php if ($unit['type'] === 'jurusan'): ?>
-                                    <?php $unitId = (int) $unit['id']; ?>
-                                    <option value="<?= $unitId ?>" <?= $unitId !== (int) ($editInput['academic_unit_id'] ?? 0) && in_array((string) $unitId, $editAffiliationIds, true) ? 'selected' : '' ?>><?= e($unit['name']) ?> (Jurusan)</option>
-                                <?php endif; ?>
+                                <?php $unitId = (int) $unit['id']; ?>
+                                <option value="<?= $unitId ?>" <?= $unitId !== (int) ($editInput['academic_unit_id'] ?? 0) && in_array((string) $unitId, $editAffiliationIds, true) ? 'selected' : '' ?>><?= e($unit['name']) ?> (<?= $unit['type'] === 'prodi' ? 'Prodi' : 'Jurusan' ?>)</option>
                             <?php endforeach; ?>
                         </select>
                         <?= $fieldError('affiliation_unit_ids') ?>
-                        <span class="admin-form-help">Pilih satu atau beberapa Jurusan tambahan. Homebase otomatis menjadi afiliasi utama.</span>
                     </label>
                     <label class="admin-form-group"><span class="admin-form-label">Nomor telepon</span><input class="admin-form-input" id="editUserPhone" name="phone" value="<?= e($editInput['phone'] ?? '') ?>"><?= $fieldError('phone') ?></label>
                 </div>

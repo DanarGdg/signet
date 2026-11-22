@@ -10,6 +10,7 @@ use App\Models\PermintaanDosen;
 use App\Models\LampiranPermintaanDosen;
 use App\Models\DocumentType;
 use App\Models\User;
+use App\Models\AcademicUnit;
 use App\Helpers\Session;
 
 class MintaSuratController extends Controller {
@@ -65,6 +66,19 @@ class MintaSuratController extends Controller {
         }
         $user = $this->userModel->find($userId) ?? Session::get('user');
         $documentTypes = $this->docTypeModel->getActiveTypes();
+        $unitModel = new AcademicUnit();
+        $requesterUnitId = (int) ($user['academic_unit_id'] ?? 0);
+        $prodis = $unitModel->getActiveProdisForHomebase($requesterUnitId);
+        $requesterUnit = $requesterUnitId > 0 ? $unitModel->find($requesterUnitId) : null;
+        $requesterJurusan = null;
+        if (is_array($requesterUnit)) {
+            if (($requesterUnit['type'] ?? '') === 'prodi') {
+                $parentId = (int) ($requesterUnit['parent_id'] ?? 0);
+                $requesterJurusan = $parentId > 0 ? $unitModel->find($parentId) : null;
+            } elseif (($requesterUnit['type'] ?? '') === 'jurusan') {
+                $requesterJurusan = $requesterUnit;
+            }
+        }
 
         $reapplyItem = null;
         $reapplyId = trim((string) $request->input('reapply', ''));
@@ -83,6 +97,8 @@ class MintaSuratController extends Controller {
             ],
             'user'          => $user,
             'documentTypes' => $documentTypes,
+            'prodis'        => $prodis,
+            'requesterJurusan' => $requesterJurusan,
             'reapply'       => $reapplyItem,
         ], 'dosen');
     }
@@ -102,16 +118,66 @@ class MintaSuratController extends Controller {
         $purpose = trim((string) $request->input('purpose', ''));
         $activityDate = $request->input('activity_date');
         $neededBy = $request->input('needed_by');
-        $directedTo = trim((string) $request->input('directed_to', 'Admin Prodi Teknik Informatika'));
-        if (empty($directedTo)) {
-            $directedTo = 'Admin Prodi Teknik Informatika';
+        $handlerType = trim((string) $request->input('handler_type', 'Admin Prodi'));
+        $handlerUnitId = (int) $request->input('handler_unit_id', 0);
+        $requester = $this->userModel->find($userId);
+        $homebaseUnitId = (int) ($requester['academic_unit_id'] ?? 0);
+        $unitModel = new AcademicUnit();
+        $directedTo = '';
+        $errors = [];
+
+        if ($handlerType === 'Admin Jurusan') {
+            $userUnit = $homebaseUnitId > 0 ? $unitModel->find($homebaseUnitId) : null;
+            $jurusanId = 0;
+            if (is_array($userUnit) && ($userUnit['type'] ?? '') === 'jurusan') {
+                $jurusanId = (int) $userUnit['id'];
+            } elseif (is_array($userUnit) && ($userUnit['type'] ?? '') === 'prodi') {
+                $jurusanId = (int) ($userUnit['parent_id'] ?? 0);
+            }
+            $jurusan = $jurusanId > 0 ? $unitModel->find($jurusanId) : null;
+            if (!is_array($jurusan) || ($jurusan['type'] ?? '') !== 'jurusan') {
+                $errors['handler_type'] = 'Jurusan dosen pemohon tidak ditemukan.';
+            } else {
+                $directedTo = 'Admin Jurusan ' . $jurusan['name'];
+                $handlerUnitId = $jurusanId;
+            }
+        } else {
+            $handlerType = 'Admin Prodi';
+            $allowedProdis = $unitModel->getActiveProdisForHomebase($homebaseUnitId);
+            $prodi = null;
+            foreach ($allowedProdis as $allowedProdi) {
+                if ((int) ($allowedProdi['id'] ?? 0) === $handlerUnitId) {
+                    $prodi = $allowedProdi;
+                    break;
+                }
+            }
+            if (!is_array($prodi)) {
+                $errors['handler_unit_id'] = 'Pilih Program Studi penangan yang berada dalam lingkup unit homebase Anda.';
+            } else {
+                $directedTo = 'Admin Prodi ' . $prodi['name'];
+            }
         }
-        $signerRole = $request->input('signer_role', 'Biar Staff TU yang menentukan');
+
+        $rawSignerRoles = $request->input('signer_role', []);
+        if (!is_array($rawSignerRoles)) {
+            $rawSignerRoles = [(string) $rawSignerRoles];
+        }
+        $rawSignerRoles = array_values(array_filter(array_map('trim', $rawSignerRoles), static fn (string $role): bool => $role !== ''));
+        $allowedSignerRoles = ['Biar Staff TU yang menentukan', 'Kaprodi', 'Kajur'];
+        $rawSignerRoles = array_values(array_filter(
+            $rawSignerRoles,
+            static fn (string $role): bool => in_array($role, $allowedSignerRoles, true)
+        ));
+        if (in_array('Biar Staff TU yang menentukan', $rawSignerRoles, true) && count($rawSignerRoles) > 1) {
+            $rawSignerRoles = ['Biar Staff TU yang menentukan'];
+        }
+        if ($rawSignerRoles === []) {
+            $rawSignerRoles = ['Biar Staff TU yang menentukan'];
+        }
+        $signerRole = implode(', ', $rawSignerRoles);
         $requesterNote = trim((string) $request->input('requester_note', ''));
 
         // 1. Validasi Server
-        $errors = [];
-
         // Validasi Jenis Surat / Judul
         if (empty($docTypeId)) {
             $errors['document_type_id'] = 'Jenis surat wajib dipilih.';
@@ -165,8 +231,8 @@ class MintaSuratController extends Controller {
             }
 
             \App\Helpers\Flash::set('danger', 'Mohon periksa kembali formulir Anda. Beberapa isian wajib belum terisi.');
-            \App\Helpers\Flash::set('validation_errors', $errors);
-            \App\Helpers\Flash::set('old', $_POST);
+            Session::set('validation_errors', $errors);
+            Session::set('old', $_POST);
             $response->redirect('/dosen/minta-surat/create');
             return;
         }
@@ -198,6 +264,8 @@ class MintaSuratController extends Controller {
             'activity_date'          => $activityDate ?: null,
             'needed_by'              => $neededBy ?: null,
             'directed_to'            => $directedTo,
+            'handler_type'           => $handlerType,
+            'handler_unit_id'        => $handlerUnitId,
             'signer_role'            => $signerRole,
             'requester_note'         => $requesterNote ?: null,
         ]);

@@ -269,7 +269,24 @@ class DocumentType extends Model {
                       WHERE child.parent_id = :unit_child_lookup
                         AND child.id = l.academic_unit_id
                   )
+                  OR EXISTS (
+                      SELECT 1
+                      FROM lecturer_affiliations la
+                      JOIN academic_units affiliated_unit ON affiliated_unit.id = la.academic_unit_id
+                      WHERE la.lecturer_id = l.id
+                        AND affiliated_unit.is_active = 1
+                        AND (
+                            affiliated_unit.id = :affiliation_exact
+                            OR affiliated_unit.parent_id = :affiliation_student_parent
+                            OR affiliated_unit.id = (
+                                SELECT parent_id FROM academic_units
+                                WHERE id = :affiliation_parent_lookup AND type = 'prodi'
+                                LIMIT 1
+                            )
+                        )
+                  )
               )
+            GROUP BY l.user_id, l.id, l.name, l.nip, l.academic_unit_id, au.name
             ORDER BY l.name ASC
         ";
         $stmt = $this->db->prepare($sql);
@@ -277,6 +294,9 @@ class DocumentType extends Model {
             'unit_exact' => $academicUnitId,
             'unit_parent_lookup' => $academicUnitId,
             'unit_child_lookup' => $academicUnitId,
+            'affiliation_exact' => $academicUnitId,
+            'affiliation_student_parent' => $academicUnitId,
+            'affiliation_parent_lookup' => $academicUnitId,
         ]);
         return $stmt->fetchAll();
     }

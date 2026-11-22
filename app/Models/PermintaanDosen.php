@@ -303,7 +303,7 @@ class PermintaanDosen extends Model {
                 status, created_at, updated_at
             ) VALUES (
                 :request_code, :title, :document_type_id, :document_type_category,
-                :requester_id, NULL, :target_recipient, :purpose,
+                :requester_id, :assigned_staff_id, :target_recipient, :purpose,
                 :activity_date, :needed_by, :directed_to, :signer_role, :requester_note,
                 'baru', NOW(), NOW()
             )
@@ -311,26 +311,74 @@ class PermintaanDosen extends Model {
 
         $stmt = $this->db->prepare($sql);
         $title = $data['title'] ?? 'Surat Permintaan';
+        $handlerUnitId = (int) ($data['handler_unit_id'] ?? 0);
+        $handlerType = (string) ($data['handler_type'] ?? 'Admin Prodi');
+        $assignedStaffId = null;
+        if ($handlerUnitId > 0) {
+            $serviceCategory = $handlerType === 'Admin Jurusan' ? 'Admin Jurusan' : 'Admin Prodi';
+            $staffStmt = $this->db->prepare("
+                SELECT st.user_id
+                FROM staff st
+                JOIN users u ON u.id = st.user_id
+                WHERE st.academic_unit_id = :unit_id
+                  AND u.role = 'staff_tu'
+                  AND u.is_active = 1
+                  AND st.service_category = :category
+                ORDER BY st.id ASC
+                LIMIT 1
+            ");
+            $staffStmt->execute([
+                'unit_id' => $handlerUnitId,
+                'category' => $serviceCategory,
+            ]);
+            $assignedStaffId = $staffStmt->fetchColumn();
+            if ($assignedStaffId !== false) {
+                $assignedStaffId = (int) $assignedStaffId;
+            } else {
+                $assignedStaffId = null;
+            }
+
+            if (!$assignedStaffId) {
+                $unitAdminStmt = $this->db->prepare("
+                    SELECT au.admin_user_id
+                    FROM academic_units au
+                    JOIN users u ON u.id = au.admin_user_id
+                    WHERE au.id = :unit_id
+                      AND au.admin_user_id IS NOT NULL
+                      AND u.role = 'staff_tu'
+                      AND u.is_active = 1
+                    LIMIT 1
+                ");
+                $unitAdminStmt->execute(['unit_id' => $handlerUnitId]);
+                $unitAdminId = $unitAdminStmt->fetchColumn();
+                if ($unitAdminId !== false) {
+                    $assignedStaffId = (int) $unitAdminId;
+                }
+            }
+        }
         $stmt->execute([
             'request_code'           => $requestCode,
             'title'                  => $title,
             'document_type_id'       => $docTypeId,
             'document_type_category' => $category,
             'requester_id'           => $userId,
+            'assigned_staff_id'      => $assignedStaffId,
             'target_recipient'       => $data['target_recipient'] ?? '',
             'purpose'                => $data['purpose'] ?? '',
             'activity_date'          => !empty($data['activity_date']) ? $data['activity_date'] : null,
             'needed_by'              => !empty($data['needed_by']) ? $data['needed_by'] : date('Y-m-d', strtotime('+7 days')),
-            'directed_to'            => $data['directed_to'] ?? 'Admin Prodi Teknik Informatika',
+            'directed_to'            => $data['directed_to'] ?? 'Admin Prodi',
             'signer_role'            => $data['signer_role'] ?? 'Biar Staff TU yang menentukan',
             'requester_note'         => $data['requester_note'] ?? null,
         ]);
 
         $newId = (int) $this->db->lastInsertId();
 
-        // Cari staff TU penerima notifikasi default (users.id = 2)
-        $staffStmt = $this->db->query("SELECT user_id FROM staff LIMIT 1");
-        $staffUserId = (int) ($staffStmt ? $staffStmt->fetchColumn() : 2) ?: 2;
+        $staffUserId = $assignedStaffId;
+        if (!$staffUserId) {
+            $staffStmt = $this->db->query("SELECT user_id FROM staff LIMIT 1");
+            $staffUserId = (int) ($staffStmt ? $staffStmt->fetchColumn() : 2) ?: 2;
+        }
 
         // Notifikasi ke Staff TU
         $notifSql = "INSERT INTO notifications (user_id, document_id, title, message) VALUES (:uid, NULL, :title, :msg)";
