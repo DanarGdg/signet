@@ -238,9 +238,6 @@ $templateDescription = !empty($template['type_description'])
     </div>
 
     <div class="template-detail-actions">
-        <a href="<?= base_url('/templates') ?>" class="template-detail-action" aria-label="Kembali ke daftar template">
-            <span aria-hidden="true">&larr;</span> Kembali
-        </a>
         <a href="<?= base_url('/submissions/create?type=' . (int) ($template['document_type_id'] ?? 0)) ?>" class="template-detail-action template-detail-action--primary">
             <span>Ajukan dengan Jenis Ini</span>
             <img src="<?= asset('assets/icons/icon_arrow_right.svg') ?>" style="width: 14px; height: 14px; filter: brightness(0) invert(1);" alt="">

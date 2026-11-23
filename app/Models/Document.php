@@ -431,11 +431,11 @@ class Document extends Model {
             }
 
             $steps[] = [
-                'approval_step_id' => (int) $st['id'],
+                'approval_step_id' => (int) $st['step_id'],
                 'step_order'    => (int) $st['step_order'],
                 'action'        => $action,
                 'status'        => $viewStatus,
-                'raw_status'    => $st['raw_status'],
+                'raw_status'    => $st['raw_step_status'],
                 'role_label'    => $st['role_label'],
                 'position_name' => $st['role_label'],
                 'holder_name'   => $st['approver_name'],

@@ -86,8 +86,8 @@ $bulanSingkat = [
 </style>
 
 <div class="page-header" style="margin-bottom: 24px;">
-    <h1 style="font-size: 32px; font-weight: 700; color: #0B1F3A; margin: 0 0 8px 0; letter-spacing: -0.01em; line-height: 1.2;">Template Dokumen</h1>
-    <p style="font-size: 17px; color: #5B6B82; margin: 0 0 14px 0; line-height: 1.5; max-width: 640px;">
+    <h1 style="font-size: 28px; font-weight: 00; color: #0B1F3A; margin: 0 0 4px 0; letter-spacing: -0.01em; line-height: 1.2;">Template Dokumen</h1>
+    <p style="font-size: 14px; color: #5B6B82; margin: 0 0 14px 0; line-height: 1.5; max-width: 640px;">
         Unduh format surat resmi, sesuaikan isinya di Word, lalu unggah saat mengajukan dokumen.
     </p>
     <!-- Accent Line Horizontal -->

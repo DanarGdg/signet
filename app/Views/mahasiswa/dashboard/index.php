@@ -15,10 +15,10 @@ function formatTanggalIndo($date) {
 ?>
 
 <div class="dashboard-header" style="margin-bottom: 24px;">
-    <h1 style="font-size: 32px; font-weight: 700; color: #0B1F3A; margin: 0 0 8px 0; letter-spacing: -0.01em; line-height: 1.2;">
+    <h1 style="font-size: 28px; font-weight: 600; color: #0B1F3A; margin: 0 0 0px 0; letter-spacing: -0.01em; line-height: 1.2;">
         Selamat datang, <?= e(explode(' ', $user['name'] ?? 'Mahasiswa')[0]) ?>
     </h1>
-    <p style="color: #5B6B82; font-size: 17px; margin: 0 0 14px 0; line-height: 1.5; max-width: 640px;">
+    <p style="color: #5B6B82; font-size: 14px; margin: 0 0 14px 0; line-height: 1.5; max-width: 640px;">
         Pantau status dokumen dan ajukan tanda tangan dari satu tempat.
     </p>
     <!-- Accent Line Horizontal -->

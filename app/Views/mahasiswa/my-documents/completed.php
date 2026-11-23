@@ -304,7 +304,13 @@ $thStyle = 'padding: 12px 24px; font-size: 12px; font-weight: 700; color: #64748
                                            class="action-btn action-btn--primary">
                                             <img src="<?= asset('assets/icons/icon_unduh_btn.svg') ?>" alt="" style="width: 18px; height: 18px;">
                                         </a>
-                                        <a href="<?= base_url('/verify/' . ($doc['tracking_number'] ?? $doc['submission_code'])) ?>" title="Verifikasi Dokumen" aria-label="Verifikasi Dokumen"
+                                        <?php
+                                        $verificationCode = trim((string) ($doc['letter_number'] ?? ''));
+                                        if ($verificationCode === '' || $verificationCode === '-') {
+                                            $verificationCode = (string) ($doc['tracking_number'] ?? $doc['submission_code'] ?? '');
+                                        }
+                                        ?>
+                                        <a href="<?= base_url('/verification?code=' . urlencode($verificationCode)) ?>" title="Verifikasi Dokumen" aria-label="Verifikasi Dokumen"
                                            class="action-btn action-btn--ghost">
                                             <img src="<?= asset('assets/icons/icon_btn_action2.svg') ?>" alt="" style="width: 20px; height: 20px;">
                                         </a>
