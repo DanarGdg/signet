@@ -4,18 +4,11 @@
  * Sesuai Desain Figma Frame #293:13600
  */
 
-$batch = $batchResult ?? [
-    'batch_id'           => 'BATCH-' . date('Ymd-His'),
-    'doc_type_name'      => 'Surat Keterangan Mahasiswa Aktif',
-    'total_submitted'    => 10,
-    'submitted_at'       => date('d M Y, H:i') . ' WIB',
-    'documents'          => [],
-    'excluded_documents' => []
-];
+$batch = is_array($batchResult ?? null) ? $batchResult : [];
 
 $totalDocs = (int) ($batch['total_submitted'] ?? count($batch['documents'] ?? []));
-$docTypeName = $batch['doc_type_name'] ?? 'Surat Keterangan Mahasiswa Aktif';
-$submittedAt = $batch['submitted_at'] ?? (date('d M Y, H:i') . ' WIB');
+$docTypeName = $batch['doc_type_name'] ?? '-';
+$submittedAt = $batch['submitted_at'] ?? '-';
 $documents = $batch['documents'] ?? [];
 $excludedDocuments = $batch['excluded_documents'] ?? $batch['excluded_files'] ?? [];
 ?>
@@ -34,7 +27,7 @@ $excludedDocuments = $batch['excluded_documents'] ?? $batch['excluded_files'] ??
                     <?= $totalDocs ?> dokumen berhasil diajukan
                 </h2>
                 <p class="batch-success-desc">
-                    Pemeriksaan TU telah dilewati secara otomatis karena diajukan langsung oleh Staff TU. Dokumen telah diteruskan ke meja tanda tangan pejabat.
+                    Pemeriksaan TU dilewati karena pengajuan dilakukan oleh Staff TU. Dokumen diteruskan sesuai alur jenis dokumen.
                 </p>
             </div>
         </div>
@@ -86,7 +79,7 @@ $excludedDocuments = $batch['excluded_documents'] ?? $batch['excluded_files'] ??
                             <tr>
                                 <td>
                                     <span class="staff-doc-code" style="color: #0C7D9E; background: #E6F4F8; padding: 4px 8px; border-radius: 4px; font-family: monospace; font-weight: 600; font-size: 12px;">
-                                        <?= e($doc['submission_code'] ?? 'PGJ-2026-0000') ?>
+                                        <?= e($doc['submission_code'] ?? '-') ?>
                                     </span>
                                 </td>
                                 <td>
@@ -119,13 +112,13 @@ $excludedDocuments = $batch['excluded_documents'] ?? $batch['excluded_files'] ??
                                             <path d="M12 20h9"></path>
                                             <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path>
                                         </svg>
-                                        <span><?= e($doc['targetSigner'] ?? 'Kajur JTIK') ?></span>
+                                        <span><?= e($doc['targetSigner'] ?? '-') ?></span>
                                     </div>
                                 </td>
                                 <td>
                                     <span class="badge-status in-progress">
                                         <span style="display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: #0284C7;"></span>
-                                        <span>Menunggu Tanda Tangan</span>
+                                        <span><?= ($doc['status'] ?? '') === 'in_verification' ? 'Menunggu Verifikasi' : 'Menunggu Tanda Tangan' ?></span>
                                     </span>
                                 </td>
                             </tr>

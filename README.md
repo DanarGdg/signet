@@ -104,8 +104,8 @@ Berdasarkan Keputusan Arsitektur [ADR 0001](docs/adr/0001-harmonisasi-peran-peng
 |---|---|---|---|---|---|
 | **Mahasiswa** | Danar Mahasiswa | `mahasiswa@politeknik.ac.id` | `4332301001` | `password123` | Aktif |
 | **Staff TU** | Admin Prodi TI | `stafftu@politeknik.ac.id` | `198501012010121001` | `password123` | Aktif |
-| **Dosen** *(Kaprodi / Verifikator)* | Dr. Siti - Kaprodi TI | `verifikator@politeknik.ac.id` | `197505052003122002` | `password123` | Aktif |
-| **Dosen** *(Kajur / Penandatangan)* | Prof. Ahmad - Kajur JTIK | `dosen@politeknik.ac.id` | `197002021998031001` | `password123` | Aktif |
+| **Dosen** *(Kaprodi / Verifikator)* | Bambang Warsuta, S.Kom., M.T.I. | `verifikator@politeknik.ac.id` | `197300781002045008` | `password123` | Aktif |
+| **Dosen** *(Kajur / Penandatangan)* | Dr. Hata Maulana, S.Si., M.T. | `dosen@politeknik.ac.id` | `197905042006041002` | `password123` | Aktif |
 | **Dosen** *(Pemohon Surat Dinas)* | Dr. Rina Kartika, M.Kom. | `rina.kartika@politeknik.ac.id` | `198204152008122001` | `password123` | Aktif |
 
 > [!TIP]  

@@ -24,9 +24,10 @@ class AcademicUnit extends Model {
                        FROM lecturers l
                        WHERE l.academic_unit_id = au.id
                          AND (
-                             LOWER(TRIM(l.position)) IN ('kajur', 'ketua jurusan')
+                             LOWER(TRIM(l.position)) IN ('kajur', 'ketua jurusan', 'kepala jurusan')
                              OR LOWER(TRIM(l.position)) LIKE 'kajur %'
                              OR LOWER(TRIM(l.position)) LIKE 'ketua jurusan %'
+                             OR LOWER(TRIM(l.position)) LIKE 'kepala jurusan %'
                          )
                    ) THEN 1 ELSE 0 END AS has_kajur,
                    CASE WHEN au.type = 'prodi' AND EXISTS (
@@ -34,10 +35,12 @@ class AcademicUnit extends Model {
                        FROM lecturers l
                        WHERE l.academic_unit_id = au.id
                          AND (
-                             LOWER(TRIM(l.position)) IN ('kaprodi', 'ketua prodi', 'ketua program studi')
+                             LOWER(TRIM(l.position)) IN ('kaprodi', 'ketua prodi', 'ketua program studi', 'kepala prodi', 'kepala program studi')
                              OR LOWER(TRIM(l.position)) LIKE 'kaprodi %'
                              OR LOWER(TRIM(l.position)) LIKE 'ketua prodi %'
                              OR LOWER(TRIM(l.position)) LIKE 'ketua program studi %'
+                             OR LOWER(TRIM(l.position)) LIKE 'kepala prodi %'
+                             OR LOWER(TRIM(l.position)) LIKE 'kepala program studi %'
                          )
                    ) THEN 1 ELSE 0 END AS has_kaprodi
             FROM {$this->table} au
@@ -450,6 +453,7 @@ class AcademicUnit extends Model {
             $this->deleteRows('audit_logs', 'document_id', $documentIds);
             $this->deleteRows('audit_logs', 'user_id', $userIds);
             $this->deleteRows('admin_import_batches', 'created_by', $userIds);
+            $this->deleteRows('user_signature_credentials', 'user_id', $userIds);
             $this->deleteRows('students', 'user_id', $userIds);
             $this->deleteRows('lecturers', 'user_id', $userIds);
             $this->deleteRows('staff', 'user_id', $userIds);

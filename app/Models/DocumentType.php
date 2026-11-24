@@ -11,6 +11,19 @@ class DocumentType extends Model {
 
     private const REVIEW_SCOPES = ['prodi', 'jurusan', 'dosen'];
 
+    public static function signatureMarkerForRole(string $role): string {
+        $normalizedRole = strtolower($role);
+        if (str_contains($normalizedRole, 'kajur') || str_contains($normalizedRole, 'ketua jurusan')) {
+            return '{{ttd_kajur}}';
+        }
+        if (str_contains($normalizedRole, 'kaprodi') || str_contains($normalizedRole, 'ketua prodi') || str_contains($normalizedRole, 'ketua program studi')) {
+            return '{{ttd_kaprodi}}';
+        }
+
+        $slug = strtolower((string) preg_replace('/[^a-zA-Z0-9]+/', '_', trim($role)));
+        return '{{ttd_' . trim($slug, '_') . '}}';
+    }
+
     /**
      * Mengambil daftar seluruh jenis dokumen yang aktif.
      * Bila unit diberikan, gunakan aturan visibilitas mahasiswa (Prodi + Jurusan induk).
@@ -108,7 +121,7 @@ class DocumentType extends Model {
         return ['sql' => $sql, 'params' => $params];
     }
 
-    private function resolveParentJurusanId(int $prodiId): ?int {
+    public function resolveParentJurusanId(int $prodiId): ?int {
         if ($prodiId <= 0) {
             return null;
         }

@@ -16,6 +16,14 @@ _Avoid_: Pengajar, guru, pejabat (sebagai role akun)
 Tenaga kependidikan pengelola tata usaha pada tingkat jurusan atau program studi yang memeriksa kelayakan berkas awal dan mengelola administrasi persuratan.
 _Avoid_: Admin, operator, staf administrasi
 
+**Staff TU Jurusan**:
+Tenaga kependidikan pengelola tata usaha pada tingkat jurusan yang berwenang memeriksa berkas dokumen tingkat jurusan dan mengelola persuratan lintas program studi di bawah jurusan terkait. Dalam percakapan operasional sering diistilahkan sebagai "Admin Jurusan".
+_Avoid_: Operator jurusan, admin jurusan (sebagai peran sistem)
+
+**Staff TU Program Studi**:
+Tenaga kependidikan pengelola tata usaha pada tingkat program studi yang berwenang memeriksa berkas dokumen spesifik program studi mahasiswa. Dalam percakapan operasional sering diistilahkan sebagai "Admin Prodi".
+_Avoid_: Operator prodi, admin prodi (sebagai peran sistem)
+
 **Master Admin**:
 Pengguna sistem tingkat institusi dengan hak akses istimewa tertinggi untuk mengelola konfigurasi global, struktur unit kelembagaan, serta akun pengguna di seluruh sistem.
 _Avoid_: Super admin, administrator, root, admin sistem

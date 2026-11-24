@@ -189,9 +189,12 @@ class User extends Model {
             WHERE u.is_active = 1
         ";
         if ($unitId !== null) {
-            $sql .= " AND (s.academic_unit_id = :unit_id OR au.parent_id = :unit_id)";
+            $sql .= " AND (s.academic_unit_id = :unit_id OR au.parent_id = :parent_unit_id)";
             $stmt = $this->db->prepare($sql . " ORDER BY s.name ASC");
-            $stmt->execute(['unit_id' => $unitId]);
+            $stmt->execute([
+                'unit_id'        => $unitId,
+                'parent_unit_id' => $unitId,
+            ]);
         } else {
             $stmt = $this->db->query($sql . " ORDER BY s.name ASC");
         }
@@ -646,13 +649,16 @@ class User extends Model {
     private function assertLecturerPositionAvailable(array $data, ?int $exceptUserId = null): void {
         $position = (string) ($data['position'] ?? '');
         $normalizedPosition = strtolower(trim($position));
-        $isKajur = in_array($normalizedPosition, ['kajur', 'ketua jurusan'], true)
+        $isKajur = in_array($normalizedPosition, ['kajur', 'ketua jurusan', 'kepala jurusan'], true)
             || str_starts_with($normalizedPosition, 'kajur ')
-            || str_starts_with($normalizedPosition, 'ketua jurusan ');
-        $isKaprodi = in_array($normalizedPosition, ['kaprodi', 'ketua prodi', 'ketua program studi'], true)
+            || str_starts_with($normalizedPosition, 'ketua jurusan ')
+            || str_starts_with($normalizedPosition, 'kepala jurusan ');
+        $isKaprodi = in_array($normalizedPosition, ['kaprodi', 'ketua prodi', 'ketua program studi', 'kepala prodi', 'kepala program studi'], true)
             || str_starts_with($normalizedPosition, 'kaprodi ')
             || str_starts_with($normalizedPosition, 'ketua prodi ')
-            || str_starts_with($normalizedPosition, 'ketua program studi ');
+            || str_starts_with($normalizedPosition, 'ketua program studi ')
+            || str_starts_with($normalizedPosition, 'kepala prodi ')
+            || str_starts_with($normalizedPosition, 'kepala program studi ');
         if (!$isKajur && !$isKaprodi) {
             return;
         }
@@ -676,8 +682,8 @@ class User extends Model {
         }
 
         $positionCondition = $isKajur
-            ? "(LOWER(TRIM(position)) IN ('kajur', 'ketua jurusan') OR LOWER(TRIM(position)) LIKE 'kajur %' OR LOWER(TRIM(position)) LIKE 'ketua jurusan %')"
-            : "(LOWER(TRIM(position)) IN ('kaprodi', 'ketua prodi', 'ketua program studi') OR LOWER(TRIM(position)) LIKE 'kaprodi %' OR LOWER(TRIM(position)) LIKE 'ketua prodi %' OR LOWER(TRIM(position)) LIKE 'ketua program studi %')";
+            ? "(LOWER(TRIM(position)) IN ('kajur', 'ketua jurusan', 'kepala jurusan') OR LOWER(TRIM(position)) LIKE 'kajur %' OR LOWER(TRIM(position)) LIKE 'ketua jurusan %' OR LOWER(TRIM(position)) LIKE 'kepala jurusan %')"
+            : "(LOWER(TRIM(position)) IN ('kaprodi', 'ketua prodi', 'ketua program studi', 'kepala prodi', 'kepala program studi') OR LOWER(TRIM(position)) LIKE 'kaprodi %' OR LOWER(TRIM(position)) LIKE 'ketua prodi %' OR LOWER(TRIM(position)) LIKE 'ketua program studi %' OR LOWER(TRIM(position)) LIKE 'kepala prodi %' OR LOWER(TRIM(position)) LIKE 'kepala program studi %')";
         $params = ['unit_id' => $unitId];
         $exceptUserSql = '';
         if ($exceptUserId !== null) {

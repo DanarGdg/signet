@@ -4,6 +4,7 @@ $documentTypes  = $documentTypes  ?? [];
 $selectedTypeId = $selectedTypeId ?? null;
 $selectedType   = $selectedType   ?? null;
 $routeSteps     = $routeSteps     ?? [];
+$systemPlaceholders = $systemPlaceholders ?? [];
 $allSigners     = $allSigners     ?? [];
 $assignedStaff  = $assignedStaff  ?? null;
 $errors         = $errors         ?? [];
@@ -16,10 +17,12 @@ $reviewScope       = (string) ($selectedType['review_scope'] ?? ($isDirectDosen 
 $ownerUnitName     = (string) ($selectedType['academic_unit_name'] ?? '');
 $routeDescription  = match ($reviewScope) {
     'jurusan' => 'Diperiksa Admin Jurusan ' . ($ownerUnitName !== '' ? $ownerUnitName : 'Anda'),
+    'none' => 'Tanpa pemeriksaan TU; pengajuan langsung ke pejabat pertama pada alur.',
     'prodi' => ($selectedType['academic_unit_type'] ?? '') === 'jurusan'
         ? 'Diperiksa Admin Prodi sesuai Prodi Anda (jenis milik ' . $ownerUnitName . ')'
         : ($ownerUnitName !== '' ? 'Diperiksa Admin Prodi ' . $ownerUnitName : 'Diperiksa Admin Prodi di Prodi Anda'),
-    default => 'Dosen tujuan dipilih oleh mahasiswa',
+    'dosen' => 'Dosen tujuan dipilih oleh mahasiswa',
+    default => 'Pemeriksaan dan persetujuan mengikuti alur jenis dokumen.',
 };
 
 $catLabel = '';
@@ -152,6 +155,13 @@ $placeholderSteps = [
         display: flex; flex-direction: column; align-items: center; justify-content: center;
         gap: 20px; cursor: pointer; transition: all 0.2s;
     }
+    .sf-dropzone:hover,
+    .sf-dropzone.is-drag-over {
+        border-color: var(--primary);
+        background: #E6F4F8;
+        box-shadow: 0 0 0 4px rgba(12, 125, 158, 0.14);
+        transform: translateY(-1px);
+    }
     .sf-dropzone-text { text-align: center; }
     .sf-dropzone-title { font-size: 16px; font-weight: 500; color: var(--text-primary); margin: 0 0 6px; }
     .sf-dropzone-title span { color: var(--primary); font-weight: 700; text-decoration: underline; }
@@ -185,6 +195,9 @@ $placeholderSteps = [
         background: var(--success-light); border-radius: 4px;
         font-size: 14px; font-weight: 600; color: #15803D;
     }
+    .sf-file-ok.is-pending { background: #E6F4F8; color: #0C7D9E; }
+    .sf-file-ok.is-unverified { background: #F1F5F9; color: #475569; }
+    .sf-file-ok.is-error { background: #FFF7ED; color: #9A3412; }
     .sf-file-actions { display: flex; align-items: center; gap: 16px; }
     .sf-file-replace {
         font-size: 14px; font-weight: 500; color: var(--primary);
@@ -198,6 +211,10 @@ $placeholderSteps = [
         margin-top: 8px; padding: 10px 16px; border-radius: 4px;
         align-items: center; justify-content: space-between; gap: 12px;
     }
+    .sf-marker-result { border: 1px solid #CBD5E1; background: #F8FAFC; color: #475569; }
+    .sf-marker-result[data-state="success"] { border-color: #86EFAC; background: #F0FDF4; color: #166534; }
+    .sf-marker-result[data-state="error"] { border-color: #FDBA74; background: #FFF7ED; color: #9A3412; }
+    .sf-marker-result[data-state="pending"] { border-color: #9DD3E3; background: #F0F9FC; color: #0C7D9E; }
     .sf-help { font-size: 14px; color: var(--text-secondary); margin: 8px 0 0; }
 
     /* ===== Checkbox dan tombol ===== */
@@ -326,6 +343,7 @@ $placeholderSteps = [
               class="sf-form"
               method="POST"
               action="<?= base_url('/submissions/store') ?>"
+              data-validate-upload-url="<?= e(base_url('/submissions/validate-upload')) ?>"
               enctype="multipart/form-data">
             <?= csrf_field() ?>
 
@@ -407,6 +425,9 @@ $placeholderSteps = [
                         <span class="sf-hint-text sf-hint-text--muted">Wajib dipilih</span>
                     <?php endif; ?>
                 </div>
+                <?php if ($isDocTypeSelected && !empty($selectedType['description'])): ?>
+                    <p class="sf-help"><?= e($selectedType['description']) ?></p>
+                <?php endif; ?>
 
                 <!-- Dosen tujuan: tampil hanya untuk kategori langsung_dosen / "Lainnya" -->
                 <div id="dosenTujuanSection"
@@ -459,6 +480,7 @@ $placeholderSteps = [
                 <div id="dropZone"
                      class="sf-dropzone"
                      onclick="document.getElementById('fileInput').click()"
+                     ondragenter="onDragEnter(event)"
                      ondragover="onDragOver(event)"
                      ondragleave="onDragLeave(event)"
                      ondrop="onDrop(event)">
@@ -481,6 +503,7 @@ $placeholderSteps = [
                        name="document"
                        class="sf-file-input"
                        accept="application/pdf,.pdf"
+                       required
                        onchange="onFileSelected(this)">
 
                 <!-- Preview file (state terisi, display diatur oleh JS) -->
@@ -500,10 +523,10 @@ $placeholderSteps = [
 
                     <div class="sf-file-side">
                         <span id="fileBadgeOk" class="sf-file-ok" style="display: none;">
-                            <svg width="12" height="12" viewBox="0 0 12 12" fill="none" style="vertical-align: middle;">
+                            <svg id="fileStatusIcon" width="12" height="12" viewBox="0 0 12 12" fill="none" style="vertical-align: middle;">
                                 <path d="M2 6L5 9L10 3" stroke="#15803D" stroke-width="1.5" stroke-linecap="round"/>
                             </svg>
-                            Berkas sesuai
+                            <span id="fileStatusText">Memeriksa penanda...</span>
                         </span>
                         <div class="sf-file-actions">
                             <label for="fileInput" class="sf-file-replace">Ganti berkas</label>
@@ -516,8 +539,14 @@ $placeholderSteps = [
                     </div>
                 </div>
 
-                <!-- Badge penanda template (diisi JS, hanya untuk kategori pejabat) -->
-                <div id="markerBadge" class="sf-marker" style="display: none;"></div>
+                <div id="markerBadge" class="sf-marker sf-marker-result" role="status" aria-live="polite" style="display: none; margin-top: 12px;"></div>
+
+                <?php if ($isDocTypeSelected && $systemPlaceholders !== []): ?>
+                    <div class="sf-marker" style="display: block; margin-top: 12px;">
+                        <strong>Penanda sistem template:</strong>
+                        <?= e(implode(', ', $systemPlaceholders)) ?>
+                    </div>
+                <?php endif; ?>
 
                 <?php if (!empty($errors['document'])): ?>
                     <p class="sf-error" style="margin-top: 8px;"><?= e($errors['document']) ?></p>
@@ -697,6 +726,38 @@ $placeholderSteps = [
                     <?php endif; ?>
                 </div>
             </div>
+
+            <?php if ($isDocTypeSelected): ?>
+                <div class="sf-card">
+                    <h3 class="sf-card-heading">Aturan template</h3>
+                    <?php foreach ([
+                        'Boleh diubah' => $selectedType['editable_rules'] ?? [],
+                        'Jangan diubah' => $selectedType['restricted_rules'] ?? [],
+                        'Format' => $selectedType['format_rules'] ?? [],
+                    ] as $ruleTitle => $rules): ?>
+                        <?php if (is_array($rules) && $rules !== []): ?>
+                            <div style="margin-bottom: 12px;">
+                                <p class="sf-card-name"><?= e($ruleTitle) ?></p>
+                                <ul style="margin: 4px 0 0; padding-left: 20px; color: var(--text-secondary); font-size: 13px; line-height: 1.6;">
+                                    <?php foreach ($rules as $rule): ?><li><?= e($rule) ?></li><?php endforeach; ?>
+                                </ul>
+                            </div>
+                        <?php endif; ?>
+                    <?php endforeach; ?>
+                    <?php if (
+                        empty($selectedType['editable_rules'])
+                        && empty($selectedType['restricted_rules'])
+                        && empty($selectedType['format_rules'])
+                        && $systemPlaceholders === []
+                    ): ?>
+                        <p class="sf-card-desc">Belum ada aturan atau penanda sistem yang dikonfigurasi untuk jenis dokumen ini.</p>
+                    <?php endif; ?>
+                    <?php if ($systemPlaceholders !== []): ?>
+                        <p class="sf-card-name">Penanda sistem</p>
+                        <p class="sf-card-desc"><?= e(implode(', ', $systemPlaceholders)) ?></p>
+                    <?php endif; ?>
+                </div>
+            <?php endif; ?>
 
             <!-- Card: Pemeriksa pertama (jalur pejabat) -->
             <?php if ($isDocTypeSelected && $isPejabat && $assignedStaff): ?>

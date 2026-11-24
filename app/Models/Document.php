@@ -742,7 +742,7 @@ class Document extends Model {
         if (strtolower($unitType) === 'jurusan') {
             $params['scope_parent_unit'] = $academicUnitId;
             return " AND dt.review_scope = 'jurusan'
-                      AND dt.academic_unit_id = :scope_owner_unit
+                      AND (dt.academic_unit_id = :scope_owner_unit OR dt.academic_unit_id IS NULL)
                       AND (
                           {$effectiveUnit} = :scope_applicant_unit
                           OR {$effectiveUnit} IN (
@@ -839,7 +839,7 @@ class Document extends Model {
 
             $studentReviewScopeCondition = "
                 dt.review_scope = 'jurusan'
-                AND dt.academic_unit_id = :scope_owner_unit
+                AND (dt.academic_unit_id = :scope_owner_unit OR dt.academic_unit_id IS NULL)
             ";
         } else {
             // prodi

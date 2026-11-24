@@ -101,4 +101,8 @@ file_put_contents("{$selesaiDir}/Surat_Tugas_Pengabdian_Masyarakat_Final.pdf", g
 file_put_contents("{$selesaiDir}/Surat_Kunjungan_Industri_Final.pdf", generateMockPdf('Surat Kunjungan Industri Final', 'Surat Dinas Final Diserahkan Langsung'));
 file_put_contents("{$selesaiDir}/Surat_Dinas_Final.pdf", generateMockPdf('Surat Dinas Final', 'Dokumen Surat Dinas Selesai'));
 
-echo "Mock physical files generated successfully!\n";
+// 3. Bangun berkas spesimen tanda tangan master untuk seeds.sql
+require_once __DIR__ . '/generate-signature-seeds.php';
+
+echo "Mock physical files and signature seeds generated successfully!\n";
+

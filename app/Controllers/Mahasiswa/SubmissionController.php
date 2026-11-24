@@ -44,6 +44,7 @@ class SubmissionController extends Controller {
         $selectedType      = null;
         $routeSteps        = [];
         $assignedStaff     = null;
+        $systemPlaceholders = [];
 
         if ($selectedTypeParam === 'lainnya') {
             $selectedTypeId = 'lainnya';
@@ -62,16 +63,27 @@ class SubmissionController extends Controller {
                 : null;
             if ($selectedType) {
                 $routeSteps    = $this->submissionModel->getDefaultRouteStepsForDisplay($selectedTypeId, $selectedType);
-                $staffUnitId = ($selectedType['review_scope'] ?? 'prodi') === 'jurusan'
+                $systemPlaceholders = $this->docTypeModel->getActiveTemplateMarkers($selectedTypeId);
+                $reviewScope = (string) ($selectedType['review_scope'] ?? 'prodi');
+                $staffCategory = match ($reviewScope) {
+                    'jurusan' => 'Admin Jurusan',
+                    'none', 'dosen' => null,
+                    default => 'Admin Prodi',
+                };
+                $staffUnitId = ($reviewScope === 'jurusan')
                     ? (int) ($selectedType['academic_unit_id'] ?? $academicUnitId)
                     : $academicUnitId;
-                $assignedStaff = $this->docTypeModel->getStaffByUnit($staffUnitId);
+                $assignedStaff = $staffCategory === null
+                    ? null
+                    : $this->docTypeModel->getStaffByUnit($staffUnitId, $staffCategory);
             } else {
                 $selectedTypeId = null;
             }
         }
 
-        $allSigners = $this->docTypeModel->getAllSigners();
+        $allSigners = $academicUnitId > 0
+            ? $this->docTypeModel->getSignersByUnit($academicUnitId)
+            : [];
 
         $this->render('mahasiswa.submissions.create', [
             'title'          => 'Ajukan Dokumen',
@@ -79,6 +91,7 @@ class SubmissionController extends Controller {
             'selectedTypeId' => $selectedTypeId,
             'selectedType'   => $selectedType,
             'routeSteps'     => $routeSteps,
+            'systemPlaceholders' => $systemPlaceholders,
             'allSigners'     => $allSigners,
             'assignedStaff'  => $assignedStaff,
             'user'           => $user,
@@ -89,6 +102,68 @@ class SubmissionController extends Controller {
         // Hapus flash setelah dirender
         Session::remove('form_errors');
         Session::remove('old_input');
+    }
+
+    public function validateUpload(Request $request, Response $response): void {
+        $academicUnitId = (int) (Session::get('academic_unit_id') ?? (Session::get('user')['academic_unit_id'] ?? 0));
+        $rawTypeId = trim((string) $request->input('document_type_id', ''));
+        $docType = null;
+        $documentTypeId = 0;
+
+        if ($rawTypeId !== 'lainnya') {
+            if ($academicUnitId <= 0 || !ctype_digit($rawTypeId)) {
+                $this->json(['success' => false, 'error' => 'Pilih jenis dokumen sebelum memeriksa penanda PDF.'], 422);
+                return;
+            }
+            $documentTypeId = (int) $rawTypeId;
+            $docType = $this->docTypeModel->findActiveTypeForStudent($documentTypeId, $academicUnitId);
+            if ($docType === null) {
+                $this->json(['success' => false, 'error' => 'Jenis dokumen tidak tersedia untuk program studi Anda.'], 422);
+                return;
+            }
+        }
+
+        $file = $_FILES['document'] ?? [];
+        $validation = FileUpload::validatePdfUpload(is_array($file) ? $file : []);
+        if (!$validation['success']) {
+            $this->json(['success' => false, 'error' => $validation['error']], 422);
+            return;
+        }
+
+        if ($docType === null) {
+            $this->json([
+                'success' => true,
+                'verified' => false,
+                'required' => [],
+                'missing' => [],
+                'message' => 'Format PDF sesuai. Penanda template tidak diperiksa untuk jenis Lainnya.',
+            ]);
+            return;
+        }
+
+        $requiredMarkers = $this->requiredMarkersForType($documentTypeId, $docType);
+        $scan = FileUpload::scanPdfMarkers((string) $file['tmp_name'], $requiredMarkers);
+        if (!$scan['success']) {
+            $this->json([
+                'success' => false,
+                'verified' => $scan['verified'],
+                'required' => $requiredMarkers,
+                'markers' => $scan['markers'],
+                'missing' => $scan['missing'],
+                'hidden' => $scan['hidden'],
+                'error' => $scan['error'],
+            ], 422);
+            return;
+        }
+
+        $this->json([
+            'success' => true,
+            'verified' => true,
+            'required' => $requiredMarkers,
+            'markers' => $scan['markers'],
+            'missing' => [],
+            'message' => 'Semua penanda wajib ditemukan pada PDF.',
+        ]);
     }
 
     // =========================================================================
@@ -141,7 +216,7 @@ class SubmissionController extends Controller {
             } else {
                 $allowedSignerIds = array_map(
                     static fn (array $signer): int => (int) ($signer['id'] ?? 0),
-                    $this->docTypeModel->getAllSigners()
+                    $this->docTypeModel->getSignersByUnit($academicUnitId)
                 );
                 if (!in_array($targetSignerId, $allowedSignerIds, true)) {
                     $errors['target_signer_id'] = 'Pilih dosen tujuan yang masih aktif.';
@@ -164,9 +239,26 @@ class SubmissionController extends Controller {
             return;
         }
 
-        // --- 3. Validasi file upload ---
+        // --- 3. Validasi file dan penanda template sebelum menyimpan ---
         $uploadResult = ['success' => false, 'error' => 'Berkas PDF wajib diunggah.'];
         if (!empty($_FILES['document']['tmp_name'])) {
+            $uploadValidation = FileUpload::validatePdfUpload($_FILES['document']);
+            if (!$uploadValidation['success']) {
+                $errors['document'] = $uploadValidation['error'];
+                $this->returnWithSubmissionErrors($errors, $body, $rawTypeId);
+                return;
+            }
+
+            if (!$isLainnya) {
+                $requiredMarkers = $this->requiredMarkersForType($documentTypeId, $docType);
+                $markerScan = FileUpload::scanPdfMarkers((string) $_FILES['document']['tmp_name'], $requiredMarkers);
+                if (!$markerScan['success']) {
+                    $errors['document'] = $markerScan['error'];
+                    $this->returnWithSubmissionErrors($errors, $body, $rawTypeId);
+                    return;
+                }
+            }
+
             $uploadResult = FileUpload::handlePdfUpload($_FILES['document']);
         }
         if (!$uploadResult['success']) {
@@ -196,10 +288,12 @@ class SubmissionController extends Controller {
             $status     = 'draft';
             $routeSteps = [];
         } else {
-            // pemeriksaan awal Prodi atau Jurusan tetap dimulai dari antrean Staff TU
             $routeType  = 'pejabat';
-            $status     = 'checking_staff';
             $routeSteps = $this->submissionModel->getDefaultApprovalRoutes($documentTypeId);
+            $requiresTuReview = in_array($reviewScope, ['prodi', 'jurusan'], true);
+            $status = $requiresTuReview
+                ? 'checking_staff'
+                : (((string) ($routeSteps[0]['action_type'] ?? 'verify') === 'sign') ? 'waiting_signature' : 'in_verification');
         }
 
         // --- 5. Simpan via DocumentWorkflow State Machine Terpusat ---
@@ -257,5 +351,25 @@ class SubmissionController extends Controller {
         }
 
         $this->redirect('/submissions/create' . $query);
+    }
+
+    /**
+     * @param array<string, mixed> $docType
+     * @return string[]
+     */
+    private function requiredMarkersForType(int $documentTypeId, array $docType): array {
+        $markers = ['{{nomor_surat}}', '{{qr_verifikasi}}'];
+        if (($docType['review_scope'] ?? '') === 'dosen') {
+            $markers[] = DocumentType::signatureMarkerForRole('Dosen Tujuan');
+            return array_values(array_unique($markers));
+        }
+
+        foreach ($this->submissionModel->getDefaultApprovalRoutes($documentTypeId) as $step) {
+            if (($step['action_type'] ?? '') === 'sign') {
+                $markers[] = DocumentType::signatureMarkerForRole((string) ($step['role_label'] ?? 'Penandatangan'));
+            }
+        }
+
+        return array_values(array_unique($markers));
     }
 }

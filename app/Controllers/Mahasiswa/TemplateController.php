@@ -8,6 +8,7 @@ use Core\Request;
 use Core\Response;
 use App\Models\DocumentTemplate;
 use App\Models\DocumentType;
+use App\Models\Submission;
 use App\Helpers\Session;
 use App\Helpers\Flash;
 
@@ -44,9 +45,16 @@ class TemplateController extends Controller {
             return;
         }
 
+        $submissionModel = new Submission();
+        $docTypeId = (int) ($template['document_type_id'] ?? 1);
+        $approvalRoutes = $submissionModel->getDefaultApprovalRoutes($docTypeId);
+        $routeSteps = $submissionModel->getDefaultRouteStepsForDisplay($docTypeId, $template);
+
         $this->render('mahasiswa.templates.detail', [
-            'title'    => $template['name'],
-            'template' => $template,
+            'title'          => $template['name'],
+            'template'       => $template,
+            'approvalRoutes' => $approvalRoutes,
+            'routeSteps'     => $routeSteps,
         ], 'app');
     }
 
@@ -102,12 +110,18 @@ class TemplateController extends Controller {
         }
 
         $fileName = basename($targetFilePath);
-        if (!str_ends_with(strtolower($fileName), '.pdf') && !str_ends_with(strtolower($fileName), '.docx')) {
+        $ext = strtolower(pathinfo($fileName, PATHINFO_EXTENSION));
+        if ($ext !== 'pdf' && $ext !== 'docx') {
             $fileName .= '.pdf';
+            $mimeType = 'application/pdf';
+        } else {
+            $mimeType = ($ext === 'docx') 
+                ? 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' 
+                : 'application/pdf';
         }
 
         header('Content-Description: File Transfer');
-        header('Content-Type: application/pdf');
+        header('Content-Type: ' . $mimeType);
         header('Content-Disposition: attachment; filename="' . $fileName . '"');
         header('Cache-Control: private, max-age=0, must-revalidate');
         header('Content-Length: ' . filesize($targetFilePath));

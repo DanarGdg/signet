@@ -80,7 +80,28 @@ $testSuites = [
     'Unit: Riwayat Versi & Modal Upload Template Surat Sesuai Figma (StaffTemplateVersionsFigmaAlignment)' => new \Tests\Unit\StaffTemplateVersionsFigmaAlignmentTest(),
     'Unit: Otorisasi Pratinjau Dokumen Surat Dosen Staff TU (StaffDocumentPreviewAuthorization)' => new \Tests\Unit\StaffDocumentPreviewAuthorizationTest(),
     'Unit: Resolusi Kredensial Penandatanganan Dosen (DosenActionSigningCredential)' => new \Tests\Unit\DosenActionSigningCredentialTest(),
+    'Unit: Seeder Staff TU Seluruh Unit Akademik (MultiUnitStaffSeeder)' => new \Tests\Unit\MultiUnitStaffSeederTest(),
+    'Unit: Seeder Pejabat Struktural & Dosen Lintas Jurusan (DepartmentStructuralPositionsAndLecturersSeeder)' => new \Tests\Unit\DepartmentStructuralPositionsAndLecturersSeederTest(),
+    'Unit: Penegakan Isolasi Dosen pada Pengajuan Mahasiswa (MahasiswaSubmissionScoping)' => new \Tests\Unit\MahasiswaSubmissionScopingTest(),
+    'Unit: Seeder Mahasiswa 33 Prodi & Jenis Dokumen Institusi (MultiUnitStudentProfilesAndGlobalDocTypes)' => new \Tests\Unit\MultiUnitStudentProfilesAndGlobalDocTypesTest(),
+    'Unit: Transaksi Sampel Multi-Jurusan & Integritas Seeder (MultiDepartmentSampleTransactionsAndIntegrity)' => new \Tests\Unit\MultiDepartmentSampleTransactionsAndIntegrityTest(),
+    'Unit: Seeder Pejabat Riil PNJ di JTIK (RealPnjStructuralOfficialsSeeder)' => new \Tests\Unit\RealPnjStructuralOfficialsSeederTest(),
+    'Unit: Generator Berkas Fisik Template PDF Resmi PNJ (OfficialPnjDocumentTemplatesIntegrity)' => new \Tests\Unit\OfficialPnjDocumentTemplatesIntegrityTest(),
+    'Unit: Validasi Penanda PDF & Unggah Massal Staf (StudentPdfValidationAndBatchUpload)' => new \Tests\Unit\StudentPdfValidationAndBatchUploadTest(),
+    'Unit: Scoping Controller & Berkas Template Mahasiswa (TemplateControllerBackendScoping)' => new \Tests\Unit\TemplateControllerBackendScopingTest(),
+    'Unit: UI Penyelarasan Katalog Template Dokumen Mahasiswa (StudentTemplateCatalogView)' => new \Tests\Unit\StudentTemplateCatalogViewTest(),
+    'Unit: Pratinjau Kanvas Dokumen Template Mahasiswa (MahasiswaTemplateDetailPreviewCanvas)' => new \Tests\Unit\MahasiswaTemplateDetailPreviewCanvasTest(),
+    'Unit: Aturan Pengeditan & Stepper Alur Dokumen Dinamis Mahasiswa (MahasiswaTemplateDetailRulesAndStepper)' => new \Tests\Unit\MahasiswaTemplateDetailRulesAndStepperTest(),
 ];
+
+$filterArg = $argv[1] ?? null;
+if ($filterArg !== null) {
+    $testSuites = array_filter(
+        $testSuites,
+        fn ($key) => stripos($key, $filterArg) !== false,
+        ARRAY_FILTER_USE_KEY
+    );
+}
 
 foreach ($testSuites as $suiteTitle => $suiteInstance) {
     echo ">> [SUITE] {$suiteTitle}\n";

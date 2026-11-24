@@ -298,13 +298,13 @@
                         </svg>
                         <span>QR ACC</span>
                     </div>
-                    <span class="sig-name">Dr. Siti, S.Kom., M.Kom.</span>
-                    <span class="sig-nip">NIP. 197505052003122002</span>
+                    <span class="sig-name">Bambang Warsuta, S.Kom., M.T.I.</span>
+                    <span class="sig-nip">NIP. 197300781002045008</span>
                 </div>
 
                 <!-- Kolom Kanan: Pengesahan Kajur -->
                 <div class="sig-box">
-                    <span>Menyetujui,<br>Ketua Jurusan TIK</span>
+                    <span>Menyetujui,<br>Ketua Jurusan Teknik Informatika dan Komputer</span>
                     <div class="sig-qr-mock">
                         <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#0C7D9E" stroke-width="2">
                             <rect x="3" y="3" width="7" height="7"></rect>
@@ -314,8 +314,8 @@
                         </svg>
                         <span>QR TTD</span>
                     </div>
-                    <span class="sig-name">Prof. Ahmad, S.T., M.Kom.</span>
-                    <span class="sig-nip">NIP. 197002021998031001</span>
+                    <span class="sig-name">Dr. Hata Maulana, S.Si., M.T.</span>
+                    <span class="sig-nip">NIP. 197905042006041002</span>
                 </div>
             </div>
         </div>
