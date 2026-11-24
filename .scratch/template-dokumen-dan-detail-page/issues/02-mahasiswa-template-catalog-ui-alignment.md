@@ -4,17 +4,17 @@
 
 **Blocked by:** 01: Integrasi Data Backend & Scoping Controller Template
 
-**Status:** ready-for-agent
+**Status:** completed
 
-- [ ] Seksi berlebih "Jenis Dokumen Jurusan dan Prodi" dihapus seluruhnya dari halaman katalog
-- [ ] Header halaman menampilkan judul "Template Dokumen", deskripsi panduan, dan aksen garis horizontal emas `#FFCC00`
-- [ ] Strip banner info toska dengan teks petunjuk pembaharuan template oleh admin prodi
-- [ ] Input pencarian instan dan tombol pill filter kategori (Semua, Magang, Keterangan, Kegiatan, Akademik) dengan status aktif tombol toska primer `#0C7D9E`
-- [ ] Grid 3-kolom kartu template menampilkan:
+- [x] Seksi berlebih "Jenis Dokumen Jurusan dan Prodi" dihapus seluruhnya dari halaman katalog
+- [x] Header halaman menampilkan judul "Template Dokumen", deskripsi panduan, dan aksen garis horizontal emas `#FFCC00`
+- [x] Strip banner info toska dengan teks petunjuk pembaharuan template oleh admin prodi
+- [x] Input pencarian instan dan tombol pill filter kategori (Semua, Magang, Keterangan, Kegiatan, Akademik) dengan status aktif tombol toska primer `#0C7D9E`
+- [x] Grid 3-kolom kartu template menampilkan:
   - Ikon kotak dokumen toska `40x40`
   - Badge kategori dan badge hijau `Baru diperbarui` untuk berkas yang diperbarui dalam 30 hari
   - Judul dokumen dan deskripsi ringkas 2 baris
   - Seksi ALUR PENGESAHAN dengan badge urutan alur (Kaprodi &rarr; Kajur)
   - Pembatas garis horizontal dan metadata pemeriksa awal (Admin Prodi/Jurusan) serta nomor versi dan tanggal update
   - Tombol aksi ganda: tombol garis luar "Unduh" dan tombol toska muda "Lihat Detail"
-- [ ] Bagian bawah menampilkan counter "Menampilkan X dari Y template" dan tombol interaktif "Muat lebih banyak" (menampilkan 6 template pertama secara default dan memuat sisa kartu saat diklik)
+- [x] Bagian bawah menampilkan counter "Menampilkan X dari Y template" dan tombol interaktif "Muat lebih banyak" (menampilkan 6 template pertama secara default dan memuat sisa kartu saat diklik)

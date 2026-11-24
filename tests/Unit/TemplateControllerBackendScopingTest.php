@@ -108,7 +108,12 @@ class TemplateControllerBackendScopingTest {
             'academic_unit_id' => 2, // Mahasiswa TI
         ];
 
-        $controller = new TemplateController();
+        $controller = new class extends TemplateController {
+            public string $redirectUrl = '';
+            public function redirect(string $url): void {
+                $this->redirectUrl = $url;
+            }
+        };
         $request = new Request();
         $response = new Response();
 
@@ -205,7 +210,12 @@ class TemplateControllerBackendScopingTest {
             'academic_unit_id' => 2, // Mahasiswa TI
         ];
 
-        $controller = new TemplateController();
+        $controller = new class extends TemplateController {
+            public string $redirectUrl = '';
+            public function redirect(string $url): void {
+                $this->redirectUrl = $url;
+            }
+        };
         $request = new Request();
         $response = new Response();
 

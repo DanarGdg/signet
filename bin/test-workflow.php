@@ -88,6 +88,8 @@ $testSuites = [
     'Unit: Seeder Pejabat Riil PNJ di JTIK (RealPnjStructuralOfficialsSeeder)' => new \Tests\Unit\RealPnjStructuralOfficialsSeederTest(),
     'Unit: Generator Berkas Fisik Template PDF Resmi PNJ (OfficialPnjDocumentTemplatesIntegrity)' => new \Tests\Unit\OfficialPnjDocumentTemplatesIntegrityTest(),
     'Unit: Validasi Penanda PDF & Unggah Massal Staf (StudentPdfValidationAndBatchUpload)' => new \Tests\Unit\StudentPdfValidationAndBatchUploadTest(),
+    'Unit: Scoping Controller & Berkas Template Mahasiswa (TemplateControllerBackendScoping)' => new \Tests\Unit\TemplateControllerBackendScopingTest(),
+    'Unit: UI Penyelarasan Katalog Template Dokumen Mahasiswa (StudentTemplateCatalogView)' => new \Tests\Unit\StudentTemplateCatalogViewTest(),
 ];
 
 $filterArg = $argv[1] ?? null;
