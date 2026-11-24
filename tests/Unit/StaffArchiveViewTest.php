@@ -307,7 +307,7 @@ class StaffArchiveViewTest {
         // Cek adanya penandatangan dari tabel signatures
         $hasSignerStep = false;
         foreach ($detail8['timeline'] as $step) {
-            if (str_contains($step['desc'], 'Prof. Ahmad') || str_contains($step['desc'], 'Tanda Tangan')) {
+            if (str_contains($step['desc'], 'Dr. Hata Maulana') || str_contains($step['desc'], 'Prof. Ahmad') || str_contains($step['desc'], 'Tanda Tangan')) {
                 $hasSignerStep = true;
                 break;
             }

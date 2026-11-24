@@ -7,8 +7,8 @@ declare(strict_types=1);
  * di direktori public/assets/signatures/ untuk memenuhi kebutuhan seeds.sql.
  *
  * 1. sample_student_sig.png -> Spesimen Mahasiswa (dari kurva kursif sampel yang diunggah)
- * 2. sample_kaprodi_sig.png -> Spesimen Kaprodi / Dr. Siti (kursif elegan S bergelombang)
- * 3. sample_kajur_sig.png   -> Spesimen Kajur / Prof. Ahmad (tanda tangan formal A & garis bawah tegas)
+ * 2. sample_kaprodi_sig.png -> Spesimen Kaprodi / Bambang Warsuta (kursif tegas dan elegan)
+ * 3. sample_kajur_sig.png   -> Spesimen Kajur / Dr. Hata Maulana (tanda tangan formal & garis bawah tegas)
  * 4. sample_budi_sig.png    -> Spesimen Dosen Dr. Budi Santoso (inisial B.S. dinamis)
  * 5. sample_hendra_sig.png  -> Spesimen Dosen Ir. Hendra Wijaya (coretan H ritmis)
  * 6. sample_rina_sig.png    -> Spesimen Dosen Dr. Rina Kartika (aliran kursif R feminin)
@@ -176,7 +176,7 @@ generateStudentSignature($userUploadedPath, $targetDir . '/sample_student_sig.pn
 echo "✓ 1. sample_student_sig.png generated.\n";
 
 // -----------------------------------------------------------------------------
-// 2. sample_kajur_sig.png (Prof. Ahmad / Kajur - Formal, tegas dengan garis bawah)
+// 2. sample_kajur_sig.png (Dr. Hata Maulana / Kajur - Formal, tegas dengan garis bawah)
 // -----------------------------------------------------------------------------
 $im = createBlankTransparent();
 drawButteryStroke($im, [[70, 195], [125, 45], [165, 175]], [17, 24, 39], 4.5);
@@ -187,7 +187,7 @@ imagedestroy($im);
 echo "✓ 2. sample_kajur_sig.png generated.\n";
 
 // -----------------------------------------------------------------------------
-// 3. sample_kaprodi_sig.png (Dr. Siti / Kaprodi - Inisial S bergelombang halus)
+// 3. sample_kaprodi_sig.png (Bambang Warsuta / Kaprodi - Inisial B & kurva tegas)
 // -----------------------------------------------------------------------------
 $im = createBlankTransparent();
 drawButteryStroke($im, [[95, 95], [165, 50], [205, 80], [130, 135], [205, 185], [255, 140]], [17, 24, 39], 4.2);

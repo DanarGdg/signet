@@ -308,8 +308,8 @@ $unitCode = ($unitType === 'jurusan') ? 'JTIK' : 'TI';
                 <select id="modalSignerSelect" class="batch-form-input">
                     <option value="Ir. Hendra Wijaya, M.T.">Ir. Hendra Wijaya, M.T. (Kaprodi)</option>
                     <option value="Ir. Malik, M. Kom" selected>Ir. Malik, M. Kom (Kajur)</option>
-                    <option value="Prof. Ahmad">Prof. Ahmad</option>
-                    <option value="Dr. Siti">Dr. Siti</option>
+                    <option value="Dr. Hata Maulana, S.Si., M.T.">Dr. Hata Maulana, S.Si., M.T.</option>
+                    <option value="Bambang Warsuta, S.Kom., M.T.I.">Bambang Warsuta, S.Kom., M.T.I.</option>
                     <option value="Dr. Budi Santoso, M.T.">Dr. Budi Santoso, M.T.</option>
                 </select>
             </div>

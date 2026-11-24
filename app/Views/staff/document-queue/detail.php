@@ -405,7 +405,7 @@ $isInProgress  = in_array($status, ['in_verification', 'waiting_signature', 'sig
                                 $isStepActive = ($s['status'] === 'active' || ($status === 'in_verification' && $idx === 0));
                                 $actionLabel = ($s['action_type'] === 'verify') ? 'ACC (Persetujuan)' : 'Tanda Tangan';
                                 $roleTitle = $s['role_label'] ?? ($idx === 0 ? 'Kaprodi' : 'Kajur');
-                                $actorName = $s['verifier_name'] ?? ($idx === 0 ? 'Dr. Siti - Kaprodi TI' : 'Prof. Ahmad - Kajur JTIK');
+                                $actorName = $s['verifier_name'] ?? ($idx === 0 ? 'Bambang Warsuta - Kaprodi TI' : 'Dr. Hata Maulana - Kajur JTIK');
                             ?>
                             <div class="timeline-step-row <?= $isStepDone ? 'done' : ($isStepActive ? 'active' : 'pending') ?>">
                                 <div class="timeline-step-indicator">
@@ -441,7 +441,7 @@ $isInProgress  = in_array($status, ['in_verification', 'waiting_signature', 'sig
                             </div>
                             <div class="timeline-step-info">
                                 <div class="step-title">Kaprodi</div>
-                                <div class="step-subtitle">Dr. Siti - Kaprodi TI</div>
+                                <div class="step-subtitle">Bambang Warsuta - Kaprodi TI</div>
                             </div>
                             <div class="timeline-step-badge pending-sign">
                                 <span>ACC</span>
@@ -454,7 +454,7 @@ $isInProgress  = in_array($status, ['in_verification', 'waiting_signature', 'sig
                             </div>
                             <div class="timeline-step-info">
                                 <div class="step-title">Kajur</div>
-                                <div class="step-subtitle">Prof. Ahmad - Kajur JTIK</div>
+                                <div class="step-subtitle">Dr. Hata Maulana - Kajur JTIK</div>
                             </div>
                             <div class="timeline-step-badge pending-sign">
                                 <span>Tanda Tangan</span>
@@ -731,8 +731,8 @@ $isInProgress  = in_array($status, ['in_verification', 'waiting_signature', 'sig
             } else if (this.defaultSteps.length > 0) {
                 this.steps = JSON.parse(JSON.stringify(this.defaultSteps)).map((s, idx) => resolveStepData(s, idx));
             } else {
-                const defaultPos1 = this.positions[0] || { name: 'Kaprodi', verifier_id: 1, verifier_name: 'Dr. Siti - Kaprodi TI' };
-                const defaultPos2 = this.positions[1] || { name: 'Kajur', verifier_id: 2, verifier_name: 'Prof. Ahmad - Kajur JTIK' };
+                const defaultPos1 = this.positions[0] || { name: 'Kaprodi', verifier_id: 1, verifier_name: 'Bambang Warsuta - Kaprodi TI' };
+                const defaultPos2 = this.positions[1] || { name: 'Kajur', verifier_id: 2, verifier_name: 'Dr. Hata Maulana - Kajur JTIK' };
                 this.steps = [
                     { role_label: defaultPos1.name, action_type: 'verify', verifier_id: defaultPos1.verifier_id, verifier_name: defaultPos1.verifier_name, is_modified: false },
                     { role_label: defaultPos2.name, action_type: 'sign', verifier_id: defaultPos2.verifier_id, verifier_name: defaultPos2.verifier_name, is_modified: false }
@@ -1156,7 +1156,7 @@ $isInProgress  = in_array($status, ['in_verification', 'waiting_signature', 'sig
             const isDone = s.status === 'approved';
             const actionLabel = s.action_type === 'verify' ? 'ACC (Persetujuan)' : 'Tanda Tangan';
             const roleTitle = s.role_label || (idx === 0 ? 'Kaprodi' : 'Kajur');
-            const actorName = s.verifier_name || (idx === 0 ? 'Dr. Siti - Kaprodi TI' : 'Prof. Ahmad - Kajur JTIK');
+            const actorName = s.verifier_name || (idx === 0 ? 'Bambang Warsuta - Kaprodi TI' : 'Dr. Hata Maulana - Kajur JTIK');
 
             html += `
                 <div class="timeline-step-row ${isDone ? 'done' : 'pending'}">

@@ -41,8 +41,8 @@ cmd /c "mysql -u root signet_db < database/seeds_testing.sql"
 
 | User ID | Nama Lengkap | Email Login | Jabatan / Unit Akademik | Jabatan Struktural (`positions`) | Fokus Skenario Testing |
 | :---: | :--- | :--- | :--- | :--- | :--- |
-| **3** | `Dr. Siti - Kaprodi TI` | `verifikator@politeknik.ac.id` | Ketua Program Studi Teknik Informatika (Unit `2` / TI) | **Kaprodi TI** (`pos 3002`) | TTD 8 dok (6 SP-Magang + 2 Lomba -> pagination `> 4` baris & TTD Massal), ACC 7 dok (+ base seed), Dari Mahasiswa 4 dok (`5025, 5026, 5039, 5040`) |
-| **4** | `Prof. Ahmad - Kajur JTIK` | `dosen@politeknik.ac.id` | Ketua Jurusan TIK (Unit `1` / JTIK) | **Kajur JTIK** (`pos 1001`) | TTD 7 dok (5 SK-Aktif + 2 MBKM -> pagination `> 4` baris & TTD Massal), ACC 2 dok, Dari Mahasiswa 4 dok (`5027, 5028, 5041, 5042`) |
+| **3** | `Bambang Warsuta, S.Kom., M.T.I.` | `verifikator@politeknik.ac.id` | Kepala Program Studi Teknik Informatika (Unit `2` / TI) | **Kaprodi TI** (`pos 3002`) | TTD 8 dok (6 SP-Magang + 2 Lomba -> pagination `> 4` baris & TTD Massal), ACC 7 dok (+ base seed), Dari Mahasiswa 4 dok (`5025, 5026, 5039, 5040`) |
+| **4** | `Dr. Hata Maulana, S.Si., M.T.` | `dosen@politeknik.ac.id` | Ketua Jurusan TIK (Unit `1` / JTIK) | **Kajur JTIK** (`pos 1001`) | TTD 7 dok (5 SK-Aktif + 2 MBKM -> pagination `> 4` baris & TTD Massal), ACC 2 dok, Dari Mahasiswa 4 dok (`5027, 5028, 5041, 5042`) |
 | **5** | `Dr. Budi Santoso, M.T.` | `budi.santoso@politeknik.ac.id` | Dosen Penguji / Pembimbing (Unit `1` / JTIK) | *Tidak ada jabatan Kaprodi/Kajur di Unit `1`* | **Dari Mahasiswa** 4 dok (`TEST-DSN-5029..5031, 5043`), uji dropdown jabatan akun dosen biasa |
 | **6** | `Ir. Hendra Wijaya, M.T.` | `hendra.wijaya@politeknik.ac.id` | Sekretaris Jurusan (Unit `1` / JTIK) | Sekretaris Jurusan (`pos 2001` tercatat di `lect 3` pada base seed, profil `lect 4`) | Akun dosen tambahan (`PIN 123456` aktif) |
 | **7** | `Dr. Rina Kartika, M.Kom.` | `rina.kartika@politeknik.ac.id` | Dosen Jurusan TIK (Unit `1` / JTIK) | — | Akun dosen pengaju permintaan surat base seed |

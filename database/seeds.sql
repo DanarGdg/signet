@@ -650,8 +650,8 @@ ON DUPLICATE KEY UPDATE
 -- 6. Profil Dosen
 -- ----------------------------------------------------------------------------
 INSERT INTO lecturers (id, user_id, nip, nidn, name, academic_unit_id, position, phone) VALUES
-(1, 3, '197505052003122002', '0005057501', 'Dr. Siti', 2, 'Kepala Program Studi Teknik Informatika', '081234567892'),
-(2, 4, '197002021998031001', '0002027001', 'Prof. Ahmad', 1, 'Ketua Jurusan TIK', '081234567893'),
+(1, 3, '197300781002045008', '0005057501', 'Bambang Warsuta, S.Kom., M.T.I.', 2, 'Kepala Program Studi Teknik Informatika', '081234567892'),
+(2, 4, '197905042006041002', '0002027001', 'Dr. Hata Maulana, S.Si., M.T.', 1, 'Ketua Jurusan Teknik Informatika dan Komputer', '081234567893'),
 (3, 5, '197203031997021001', '0003037201', 'Dr. Budi Santoso, M.T.', 1, 'Dosen Penguji / Pembimbing', '081234567895'),
 (4, 6, '196808121994031002', '0012086801', 'Ir. Hendra Wijaya, M.T.', 1, 'Sekretaris Jurusan', '081234567896'),
 (5, 7, '198204152008122001', '0015048201', 'Dr. Rina Kartika, M.Kom.', 1, 'Dosen Jurusan TIK', '081298765431'),
@@ -675,9 +675,9 @@ INSERT INTO lecturers (id, user_id, nip, nidn, name, academic_unit_id, position,
 (2154, 2154, '198104182006042004', '0018048101', 'Nurul Hidayati, S.E., M.Si.', 104, 'Sekretaris Jurusan Akuntansi', '081210402154'),
 (2155, 2155, '198205192007011005', '0019058201', 'Dedi Suryadi, S.Sos., M.AB.', 105, 'Sekretaris Jurusan Administrasi Niaga', '081210502155'),
 (2156, 2156, '198306202008121006', '0020068301', 'Ade Kurniawan, S.Sn., M.Ds.', 106, 'Sekretaris Jurusan Teknik Grafika dan Penerbitan', '081210602156'),
-(2003, 2003, '198001012005012003', '0001018003', 'Dr. Maya Rahmatia, S.Kom., M.Kom.', 3, 'Kepala Program Studi Teknik Multimedia Digital', '081200002003'),
-(2004, 2004, '198102022006021004', '0002028104', 'Indra Gunawan, S.Kom., M.T.', 4, 'Kepala Program Studi Teknik Multimedia dan Jaringan', '081200002004'),
-(2005, 2005, '198203032007031005', '0003038205', 'Bambang Pratama, S.Kom., M.Cs.', 5, 'Kepala Program Studi Rekayasa Keamanan Siber', '081200002005'),
+(2003, 2003, '198001012005012003', '0001018003', 'Mira Rosalina, S.Pd., M.T.', 3, 'Kepala Program Studi Teknik Multimedia Digital', '081200002003'),
+(2004, 2004, '198102022006021004', '0002028104', 'Susana Dwi Yulianti, M.Kom.', 4, 'Kepala Program Studi Teknik Multimedia dan Jaringan', '081200002004'),
+(2005, 2005, '199408202022031009', '0003038205', 'Iik Muhamad Malik Matin, S.Kom., M.T.', 5, 'Kepala Program Studi Rekayasa Keamanan Siber', '081200002005'),
 (2006, 2006, '198304042008041006', '0004048306', 'Eko Prasetyo, S.T., M.Kom.', 6, 'Kepala Program Studi Teknik Komputer dan Jaringan', '081200002006'),
 (2201, 2201, '197701012002121201', '0001017701', 'Ir. Gatot Subroto, M.T.', 201, 'Kepala Program Studi D3 Teknik Mesin', '081200002201'),
 (2202, 2202, '197802022003121202', '0002027802', 'Hadi Siswanto, S.T., M.T.', 202, 'Kepala Program Studi D3 Teknik Konversi Energi', '081200002202'),
@@ -719,6 +719,7 @@ INSERT INTO lecturers (id, user_id, nip, nidn, name, academic_unit_id, position,
 (2605, 2605, '198905052014011605', '0005058965', 'Rudi Permana, S.Sos., M.M.', 105, 'Dosen Pengajar Administrasi Niaga', '081200002605'),
 (2606, 2606, '199006062015011606', '0006069066', 'Surya Saputra, S.Sn., M.Ds.', 106, 'Dosen Pengajar Grafika', '081200002606')
 ON DUPLICATE KEY UPDATE 
+    nip = VALUES(nip),
     name = VALUES(name), 
     nidn = VALUES(nidn),
     academic_unit_id = VALUES(academic_unit_id),
@@ -929,7 +930,7 @@ ON DUPLICATE KEY UPDATE version_string = VALUES(version_string);
 
 -- ----------------------------------------------------------------------------
 -- 9. Master Rute Persetujuan Default (Blueprint Workflow)
--- Assigned users: user 3 (Dr. Siti - Kaprodi), user 4 (Prof. Ahmad - Kajur)
+-- Assigned users: user 3 (Bambang Warsuta - Kaprodi), user 4 (Dr. Hata Maulana - Kajur)
 -- ----------------------------------------------------------------------------
 INSERT INTO approval_routes (id, document_type_id, step_order, role_type, role_label, action_type, assigned_user_id) VALUES
 (1, 2, 1, 'staff_tu', 'Staff TU (Pemeriksaan Awal)', 'verify', NULL),
