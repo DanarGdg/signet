@@ -81,6 +81,9 @@ async function scanMarkers() {
     function processPdfData(pdfData) {
         let ttdMarker = null;
         let qrMarker = null;
+        let ttdDosenMarker = null;
+        let ttdKaprodiMarker = null;
+        let ttdKajurMarker = null;
 
         if (pdfData && pdfData.Pages) {
             pdfData.Pages.forEach((page, pageIdx) => {
@@ -128,6 +131,45 @@ async function scanMarkers() {
                             matched_text: text
                         };
                     }
+
+                    // Match {{ttd_dosen}}
+                    if (!ttdDosenMarker && (text.includes('{{ttd_dosen}}') || text.includes('ttd_dosen'))) {
+                        ttdDosenMarker = {
+                            page: pageIdx + 1,
+                            pageIndex: pageIdx,
+                            x: Math.round(xPt * 100) / 100,
+                            y: Math.round(yPt * 100) / 100,
+                            width: 85,
+                            height: 24,
+                            matched_text: text
+                        };
+                    }
+
+                    // Match {{ttd_kaprodi}}
+                    if (!ttdKaprodiMarker && (text.includes('{{ttd_kaprodi}}') || text.includes('ttd_kaprodi'))) {
+                        ttdKaprodiMarker = {
+                            page: pageIdx + 1,
+                            pageIndex: pageIdx,
+                            x: Math.round(xPt * 100) / 100,
+                            y: Math.round(yPt * 100) / 100,
+                            width: 85,
+                            height: 24,
+                            matched_text: text
+                        };
+                    }
+
+                    // Match {{ttd_kajur}}
+                    if (!ttdKajurMarker && (text.includes('{{ttd_kajur}}') || text.includes('ttd_kajur'))) {
+                        ttdKajurMarker = {
+                            page: pageIdx + 1,
+                            pageIndex: pageIdx,
+                            x: Math.round(xPt * 100) / 100,
+                            y: Math.round(yPt * 100) / 100,
+                            width: 85,
+                            height: 24,
+                            matched_text: text
+                        };
+                    }
                 });
             });
         }
@@ -143,7 +185,10 @@ async function scanMarkers() {
             has_qr: qrMarker !== null,
             markers: {
                 ttd_saya: ttdMarker,
-                qr_verifikasi: qrMarker
+                qr_verifikasi: qrMarker,
+                ttd_dosen: ttdDosenMarker,
+                ttd_kaprodi: ttdKaprodiMarker,
+                ttd_kajur: ttdKajurMarker
             },
             missing: missing,
             total_pages: pdfData.Pages ? pdfData.Pages.length : 1

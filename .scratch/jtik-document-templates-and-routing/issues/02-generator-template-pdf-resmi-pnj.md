@@ -6,9 +6,9 @@
 
 **Status:** ready-for-agent
 
-- [ ] Berkas `template_pengantar_magang_prodi_TKJ.pdf` diterbitkan dengan kop PNJ, Kaprodi Eko Prasetyo, Kajur Dr. Hata Maulana, dan penanda `${{nomor_surat}}`, `${{ttd_kaprodi}}`, `${{ttd_kajur}}`, `${{qr_verifikasi}}`
-- [ ] Berkas `template_surat_aktif_jtik.pdf` dan `template_rekomendasi_lomba_jtik.pdf` diterbitkan untuk tingkat jurusan dengan penanda `${{nomor_surat}}`, `${{ttd_kajur}}`, dan `${{qr_verifikasi}}` (tanpa kolom Kaprodi)
-- [ ] Berkas `template_persetujuan_mbkm_jtik.pdf` diterbitkan dengan penanda `${{nomor_surat}}`, `${{ttd_kaprodi}}`, dan `${{qr_verifikasi}}` (tanpa kolom Kajur)
-- [ ] Berkas `template_persetujuan_ta_jtik.pdf` diterbitkan dengan 3 penanda: `${{ttd_saya}}` (mahasiswa), `${{ttd_dosen}}` (dosen pembimbing), dan `${{qr_verifikasi}}`
-- [ ] Berkas `template_bebas_pustaka_mandiri.pdf` diterbitkan dengan penanda `${{ttd_saya}}` dan `${{qr_verifikasi}}`
-- [ ] Seluruh berkas PDF valid, dapat dipindai oleh modul pendeteksi penanda (`FileUpload::extractMarkers`), dan bebas dari teks *corrupted*
+- [x] Berkas `template_pengantar_magang_prodi_TKJ.pdf` diterbitkan dengan kop PNJ, Kaprodi Eko Prasetyo, Kajur Dr. Hata Maulana, dan penanda `${{nomor_surat}}`, `${{ttd_kaprodi}}`, `${{ttd_kajur}}`, `${{qr_verifikasi}}`
+- [x] Berkas `template_surat_aktif_jtik.pdf` dan `template_rekomendasi_lomba_jtik.pdf` diterbitkan untuk tingkat jurusan dengan penanda `${{nomor_surat}}`, `${{ttd_kajur}}`, dan `${{qr_verifikasi}}` (tanpa kolom Kaprodi)
+- [x] Berkas `template_persetujuan_mbkm_jtik.pdf` diterbitkan dengan penanda `${{nomor_surat}}`, `${{ttd_kaprodi}}`, dan `${{qr_verifikasi}}` (tanpa kolom Kajur)
+- [x] Berkas `template_persetujuan_ta_jtik.pdf` diterbitkan dengan 3 penanda: `${{ttd_saya}}` (mahasiswa), `${{ttd_dosen}}` (dosen pembimbing), dan `${{qr_verifikasi}}`
+- [x] Berkas `template_bebas_pustaka_mandiri.pdf` diterbitkan dengan penanda `${{ttd_saya}}` dan `${{qr_verifikasi}}`
+- [x] Seluruh berkas PDF valid, dapat dipindai oleh modul pendeteksi penanda (`FileUpload::extractMarkers`), dan bebas dari teks *corrupted*
