@@ -71,7 +71,9 @@ class SubmissionController extends Controller {
             }
         }
 
-        $allSigners = $this->docTypeModel->getAllSigners();
+        $allSigners = $academicUnitId > 0
+            ? $this->docTypeModel->getSignersByUnit($academicUnitId)
+            : [];
 
         $this->render('mahasiswa.submissions.create', [
             'title'          => 'Ajukan Dokumen',
@@ -139,9 +141,12 @@ class SubmissionController extends Controller {
             if (!$targetSignerId) {
                 $errors['target_signer_id'] = 'Dosen tujuan wajib dipilih.';
             } else {
+                $allowedSigners = $academicUnitId > 0
+                    ? $this->docTypeModel->getSignersByUnit($academicUnitId)
+                    : [];
                 $allowedSignerIds = array_map(
                     static fn (array $signer): int => (int) ($signer['id'] ?? 0),
-                    $this->docTypeModel->getAllSigners()
+                    $allowedSigners
                 );
                 if (!in_array($targetSignerId, $allowedSignerIds, true)) {
                     $errors['target_signer_id'] = 'Pilih dosen tujuan yang masih aktif.';

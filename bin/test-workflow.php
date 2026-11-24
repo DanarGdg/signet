@@ -82,6 +82,7 @@ $testSuites = [
     'Unit: Resolusi Kredensial Penandatanganan Dosen (DosenActionSigningCredential)' => new \Tests\Unit\DosenActionSigningCredentialTest(),
     'Unit: Seeder Staff TU Seluruh Unit Akademik (MultiUnitStaffSeeder)' => new \Tests\Unit\MultiUnitStaffSeederTest(),
     'Unit: Seeder Pejabat Struktural & Dosen Lintas Jurusan (DepartmentStructuralPositionsAndLecturersSeeder)' => new \Tests\Unit\DepartmentStructuralPositionsAndLecturersSeederTest(),
+    'Unit: Penegakan Isolasi Dosen pada Pengajuan Mahasiswa (MahasiswaSubmissionScoping)' => new \Tests\Unit\MahasiswaSubmissionScopingTest(),
 ];
 
 foreach ($testSuites as $suiteTitle => $suiteInstance) {
