@@ -176,6 +176,63 @@ INSERT INTO users (id, email, password, role, is_active) VALUES
 (921, 'yusuf.hakim@politeknik.ac.id', '$2y$10$viMBaya3zaXaaCpLBJebPuJusVuZVOUAd8BFaGCd37q0DVfDMcJWa', 'dosen', 1),
 (922, 'sari.dewanti@politeknik.ac.id', '$2y$10$viMBaya3zaXaaCpLBJebPuJusVuZVOUAd8BFaGCd37q0DVfDMcJWa', 'dosen', 1),
 
+-- Dosen Pejabat Struktural & Pengajar Lintas Jurusan (55 Dosen)
+(2101, 'kajur.jtm@politeknik.ac.id', '$2y$10$viMBaya3zaXaaCpLBJebPuJusVuZVOUAd8BFaGCd37q0DVfDMcJWa', 'dosen', 1),
+(2102, 'kajur.jts@politeknik.ac.id', '$2y$10$viMBaya3zaXaaCpLBJebPuJusVuZVOUAd8BFaGCd37q0DVfDMcJWa', 'dosen', 1),
+(2103, 'kajur.jte@politeknik.ac.id', '$2y$10$viMBaya3zaXaaCpLBJebPuJusVuZVOUAd8BFaGCd37q0DVfDMcJWa', 'dosen', 1),
+(2104, 'kajur.jak@politeknik.ac.id', '$2y$10$viMBaya3zaXaaCpLBJebPuJusVuZVOUAd8BFaGCd37q0DVfDMcJWa', 'dosen', 1),
+(2105, 'kajur.jan@politeknik.ac.id', '$2y$10$viMBaya3zaXaaCpLBJebPuJusVuZVOUAd8BFaGCd37q0DVfDMcJWa', 'dosen', 1),
+(2106, 'kajur.jtgp@politeknik.ac.id', '$2y$10$viMBaya3zaXaaCpLBJebPuJusVuZVOUAd8BFaGCd37q0DVfDMcJWa', 'dosen', 1),
+(2151, 'sekjur.jtm@politeknik.ac.id', '$2y$10$viMBaya3zaXaaCpLBJebPuJusVuZVOUAd8BFaGCd37q0DVfDMcJWa', 'dosen', 1),
+(2152, 'sekjur.jts@politeknik.ac.id', '$2y$10$viMBaya3zaXaaCpLBJebPuJusVuZVOUAd8BFaGCd37q0DVfDMcJWa', 'dosen', 1),
+(2153, 'sekjur.jte@politeknik.ac.id', '$2y$10$viMBaya3zaXaaCpLBJebPuJusVuZVOUAd8BFaGCd37q0DVfDMcJWa', 'dosen', 1),
+(2154, 'sekjur.jak@politeknik.ac.id', '$2y$10$viMBaya3zaXaaCpLBJebPuJusVuZVOUAd8BFaGCd37q0DVfDMcJWa', 'dosen', 1),
+(2155, 'sekjur.jan@politeknik.ac.id', '$2y$10$viMBaya3zaXaaCpLBJebPuJusVuZVOUAd8BFaGCd37q0DVfDMcJWa', 'dosen', 1),
+(2156, 'sekjur.jtgp@politeknik.ac.id', '$2y$10$viMBaya3zaXaaCpLBJebPuJusVuZVOUAd8BFaGCd37q0DVfDMcJWa', 'dosen', 1),
+(2003, 'kaprodi.tmd@politeknik.ac.id', '$2y$10$viMBaya3zaXaaCpLBJebPuJusVuZVOUAd8BFaGCd37q0DVfDMcJWa', 'dosen', 1),
+(2004, 'kaprodi.tmj@politeknik.ac.id', '$2y$10$viMBaya3zaXaaCpLBJebPuJusVuZVOUAd8BFaGCd37q0DVfDMcJWa', 'dosen', 1),
+(2005, 'kaprodi.rks@politeknik.ac.id', '$2y$10$viMBaya3zaXaaCpLBJebPuJusVuZVOUAd8BFaGCd37q0DVfDMcJWa', 'dosen', 1),
+(2006, 'kaprodi.tkj@politeknik.ac.id', '$2y$10$viMBaya3zaXaaCpLBJebPuJusVuZVOUAd8BFaGCd37q0DVfDMcJWa', 'dosen', 1),
+(2201, 'kaprodi.d3-tm@politeknik.ac.id', '$2y$10$viMBaya3zaXaaCpLBJebPuJusVuZVOUAd8BFaGCd37q0DVfDMcJWa', 'dosen', 1),
+(2202, 'kaprodi.d3-tke@politeknik.ac.id', '$2y$10$viMBaya3zaXaaCpLBJebPuJusVuZVOUAd8BFaGCd37q0DVfDMcJWa', 'dosen', 1),
+(2203, 'kaprodi.d3-tab@politeknik.ac.id', '$2y$10$viMBaya3zaXaaCpLBJebPuJusVuZVOUAd8BFaGCd37q0DVfDMcJWa', 'dosen', 1),
+(2204, 'kaprodi.d4-trm@politeknik.ac.id', '$2y$10$viMBaya3zaXaaCpLBJebPuJusVuZVOUAd8BFaGCd37q0DVfDMcJWa', 'dosen', 1),
+(2205, 'kaprodi.d4-trpe@politeknik.ac.id', '$2y$10$viMBaya3zaXaaCpLBJebPuJusVuZVOUAd8BFaGCd37q0DVfDMcJWa', 'dosen', 1),
+(2206, 'kaprodi.d4-trke@politeknik.ac.id', '$2y$10$viMBaya3zaXaaCpLBJebPuJusVuZVOUAd8BFaGCd37q0DVfDMcJWa', 'dosen', 1),
+(2207, 'kaprodi.d4-trpab@politeknik.ac.id', '$2y$10$viMBaya3zaXaaCpLBJebPuJusVuZVOUAd8BFaGCd37q0DVfDMcJWa', 'dosen', 1),
+(2208, 'kaprodi.d3-ks@politeknik.ac.id', '$2y$10$viMBaya3zaXaaCpLBJebPuJusVuZVOUAd8BFaGCd37q0DVfDMcJWa', 'dosen', 1),
+(2209, 'kaprodi.d3-kg@politeknik.ac.id', '$2y$10$viMBaya3zaXaaCpLBJebPuJusVuZVOUAd8BFaGCd37q0DVfDMcJWa', 'dosen', 1),
+(2210, 'kaprodi.d4-tpjj@politeknik.ac.id', '$2y$10$viMBaya3zaXaaCpLBJebPuJusVuZVOUAd8BFaGCd37q0DVfDMcJWa', 'dosen', 1),
+(2211, 'kaprodi.d4-tkg@politeknik.ac.id', '$2y$10$viMBaya3zaXaaCpLBJebPuJusVuZVOUAd8BFaGCd37q0DVfDMcJWa', 'dosen', 1),
+(2212, 'kaprodi.d3-ei@politeknik.ac.id', '$2y$10$viMBaya3zaXaaCpLBJebPuJusVuZVOUAd8BFaGCd37q0DVfDMcJWa', 'dosen', 1),
+(2213, 'kaprodi.d3-tl@politeknik.ac.id', '$2y$10$viMBaya3zaXaaCpLBJebPuJusVuZVOUAd8BFaGCd37q0DVfDMcJWa', 'dosen', 1),
+(2214, 'kaprodi.d3-tel@politeknik.ac.id', '$2y$10$viMBaya3zaXaaCpLBJebPuJusVuZVOUAd8BFaGCd37q0DVfDMcJWa', 'dosen', 1),
+(2215, 'kaprodi.d4-iki@politeknik.ac.id', '$2y$10$viMBaya3zaXaaCpLBJebPuJusVuZVOUAd8BFaGCd37q0DVfDMcJWa', 'dosen', 1),
+(2216, 'kaprodi.d4-toli@politeknik.ac.id', '$2y$10$viMBaya3zaXaaCpLBJebPuJusVuZVOUAd8BFaGCd37q0DVfDMcJWa', 'dosen', 1),
+(2217, 'kaprodi.d4-bm@politeknik.ac.id', '$2y$10$viMBaya3zaXaaCpLBJebPuJusVuZVOUAd8BFaGCd37q0DVfDMcJWa', 'dosen', 1),
+(2218, 'kaprodi.d3-ak@politeknik.ac.id', '$2y$10$viMBaya3zaXaaCpLBJebPuJusVuZVOUAd8BFaGCd37q0DVfDMcJWa', 'dosen', 1),
+(2219, 'kaprodi.d3-kp@politeknik.ac.id', '$2y$10$viMBaya3zaXaaCpLBJebPuJusVuZVOUAd8BFaGCd37q0DVfDMcJWa', 'dosen', 1),
+(2220, 'kaprodi.d4-ak@politeknik.ac.id', '$2y$10$viMBaya3zaXaaCpLBJebPuJusVuZVOUAd8BFaGCd37q0DVfDMcJWa', 'dosen', 1),
+(2221, 'kaprodi.d4-kp@politeknik.ac.id', '$2y$10$viMBaya3zaXaaCpLBJebPuJusVuZVOUAd8BFaGCd37q0DVfDMcJWa', 'dosen', 1),
+(2222, 'kaprodi.d4-kps@politeknik.ac.id', '$2y$10$viMBaya3zaXaaCpLBJebPuJusVuZVOUAd8BFaGCd37q0DVfDMcJWa', 'dosen', 1),
+(2223, 'kaprodi.d4-mk@politeknik.ac.id', '$2y$10$viMBaya3zaXaaCpLBJebPuJusVuZVOUAd8BFaGCd37q0DVfDMcJWa', 'dosen', 1),
+(2224, 'kaprodi.d3-mp-wnbk@politeknik.ac.id', '$2y$10$viMBaya3zaXaaCpLBJebPuJusVuZVOUAd8BFaGCd37q0DVfDMcJWa', 'dosen', 1),
+(2225, 'kaprodi.d3-ab@politeknik.ac.id', '$2y$10$viMBaya3zaXaaCpLBJebPuJusVuZVOUAd8BFaGCd37q0DVfDMcJWa', 'dosen', 1),
+(2226, 'kaprodi.d4-abt@politeknik.ac.id', '$2y$10$viMBaya3zaXaaCpLBJebPuJusVuZVOUAd8BFaGCd37q0DVfDMcJWa', 'dosen', 1),
+(2227, 'kaprodi.d4-mice@politeknik.ac.id', '$2y$10$viMBaya3zaXaaCpLBJebPuJusVuZVOUAd8BFaGCd37q0DVfDMcJWa', 'dosen', 1),
+(2228, 'kaprodi.d4-bispro@politeknik.ac.id', '$2y$10$viMBaya3zaXaaCpLBJebPuJusVuZVOUAd8BFaGCd37q0DVfDMcJWa', 'dosen', 1),
+(2229, 'kaprodi.d3-pnb@politeknik.ac.id', '$2y$10$viMBaya3zaXaaCpLBJebPuJusVuZVOUAd8BFaGCd37q0DVfDMcJWa', 'dosen', 1),
+(2230, 'kaprodi.d3-tg@politeknik.ac.id', '$2y$10$viMBaya3zaXaaCpLBJebPuJusVuZVOUAd8BFaGCd37q0DVfDMcJWa', 'dosen', 1),
+(2231, 'kaprodi.d4-dg@politeknik.ac.id', '$2y$10$viMBaya3zaXaaCpLBJebPuJusVuZVOUAd8BFaGCd37q0DVfDMcJWa', 'dosen', 1),
+(2232, 'kaprodi.d4-tick@politeknik.ac.id', '$2y$10$viMBaya3zaXaaCpLBJebPuJusVuZVOUAd8BFaGCd37q0DVfDMcJWa', 'dosen', 1),
+(2233, 'kaprodi.d4-trcg3d@politeknik.ac.id', '$2y$10$viMBaya3zaXaaCpLBJebPuJusVuZVOUAd8BFaGCd37q0DVfDMcJWa', 'dosen', 1),
+(2601, 'dosen.jtm@politeknik.ac.id', '$2y$10$viMBaya3zaXaaCpLBJebPuJusVuZVOUAd8BFaGCd37q0DVfDMcJWa', 'dosen', 1),
+(2602, 'dosen.jts@politeknik.ac.id', '$2y$10$viMBaya3zaXaaCpLBJebPuJusVuZVOUAd8BFaGCd37q0DVfDMcJWa', 'dosen', 1),
+(2603, 'dosen.jte@politeknik.ac.id', '$2y$10$viMBaya3zaXaaCpLBJebPuJusVuZVOUAd8BFaGCd37q0DVfDMcJWa', 'dosen', 1),
+(2604, 'dosen.jak@politeknik.ac.id', '$2y$10$viMBaya3zaXaaCpLBJebPuJusVuZVOUAd8BFaGCd37q0DVfDMcJWa', 'dosen', 1),
+(2605, 'dosen.jan@politeknik.ac.id', '$2y$10$viMBaya3zaXaaCpLBJebPuJusVuZVOUAd8BFaGCd37q0DVfDMcJWa', 'dosen', 1),
+(2606, 'dosen.jtgp@politeknik.ac.id', '$2y$10$viMBaya3zaXaaCpLBJebPuJusVuZVOUAd8BFaGCd37q0DVfDMcJWa', 'dosen', 1),
+
 -- Master Admin
 (900, 'admin@politeknik.ac.id', '$2y$10$viMBaya3zaXaaCpLBJebPuJusVuZVOUAd8BFaGCd37q0DVfDMcJWa', 'master_admin', 1)
 ON DUPLICATE KEY UPDATE 
@@ -194,7 +251,70 @@ INSERT INTO user_signature_credentials (user_id, signature_image, pin_hash) VALU
 (4, 'assets/signatures/sample_kajur_sig.png', '$2y$10$viMBaya3zaXaaCpLBJebPuJusVuZVOUAd8BFaGCd37q0DVfDMcJWa'),
 (5, 'assets/signatures/sample_budi_sig.png', '$2y$10$viMBaya3zaXaaCpLBJebPuJusVuZVOUAd8BFaGCd37q0DVfDMcJWa'),
 (6, 'assets/signatures/sample_hendra_sig.png', '$2y$10$viMBaya3zaXaaCpLBJebPuJusVuZVOUAd8BFaGCd37q0DVfDMcJWa'),
-(7, 'assets/signatures/sample_rina_sig.png', '$2y$10$viMBaya3zaXaaCpLBJebPuJusVuZVOUAd8BFaGCd37q0DVfDMcJWa')
+(7, 'assets/signatures/sample_rina_sig.png', '$2y$10$viMBaya3zaXaaCpLBJebPuJusVuZVOUAd8BFaGCd37q0DVfDMcJWa'),
+
+-- Kredensial Dosen Tambahan & Lintas Jurusan
+(8, 'assets/signatures/sample_kaprodi_sig.png', '$2y$10$viMBaya3zaXaaCpLBJebPuJusVuZVOUAd8BFaGCd37q0DVfDMcJWa'),
+(9, 'assets/signatures/sample_kaprodi_sig.png', '$2y$10$viMBaya3zaXaaCpLBJebPuJusVuZVOUAd8BFaGCd37q0DVfDMcJWa'),
+(10, 'assets/signatures/sample_kaprodi_sig.png', '$2y$10$viMBaya3zaXaaCpLBJebPuJusVuZVOUAd8BFaGCd37q0DVfDMcJWa'),
+(920, 'assets/signatures/sample_kaprodi_sig.png', '$2y$10$viMBaya3zaXaaCpLBJebPuJusVuZVOUAd8BFaGCd37q0DVfDMcJWa'),
+(921, 'assets/signatures/sample_kaprodi_sig.png', '$2y$10$viMBaya3zaXaaCpLBJebPuJusVuZVOUAd8BFaGCd37q0DVfDMcJWa'),
+(922, 'assets/signatures/sample_kaprodi_sig.png', '$2y$10$viMBaya3zaXaaCpLBJebPuJusVuZVOUAd8BFaGCd37q0DVfDMcJWa'),
+(2101, 'assets/signatures/sample_kaprodi_sig.png', '$2y$10$viMBaya3zaXaaCpLBJebPuJusVuZVOUAd8BFaGCd37q0DVfDMcJWa'),
+(2102, 'assets/signatures/sample_kaprodi_sig.png', '$2y$10$viMBaya3zaXaaCpLBJebPuJusVuZVOUAd8BFaGCd37q0DVfDMcJWa'),
+(2103, 'assets/signatures/sample_kaprodi_sig.png', '$2y$10$viMBaya3zaXaaCpLBJebPuJusVuZVOUAd8BFaGCd37q0DVfDMcJWa'),
+(2104, 'assets/signatures/sample_kaprodi_sig.png', '$2y$10$viMBaya3zaXaaCpLBJebPuJusVuZVOUAd8BFaGCd37q0DVfDMcJWa'),
+(2105, 'assets/signatures/sample_kaprodi_sig.png', '$2y$10$viMBaya3zaXaaCpLBJebPuJusVuZVOUAd8BFaGCd37q0DVfDMcJWa'),
+(2106, 'assets/signatures/sample_kaprodi_sig.png', '$2y$10$viMBaya3zaXaaCpLBJebPuJusVuZVOUAd8BFaGCd37q0DVfDMcJWa'),
+(2151, 'assets/signatures/sample_kaprodi_sig.png', '$2y$10$viMBaya3zaXaaCpLBJebPuJusVuZVOUAd8BFaGCd37q0DVfDMcJWa'),
+(2152, 'assets/signatures/sample_kaprodi_sig.png', '$2y$10$viMBaya3zaXaaCpLBJebPuJusVuZVOUAd8BFaGCd37q0DVfDMcJWa'),
+(2153, 'assets/signatures/sample_kaprodi_sig.png', '$2y$10$viMBaya3zaXaaCpLBJebPuJusVuZVOUAd8BFaGCd37q0DVfDMcJWa'),
+(2154, 'assets/signatures/sample_kaprodi_sig.png', '$2y$10$viMBaya3zaXaaCpLBJebPuJusVuZVOUAd8BFaGCd37q0DVfDMcJWa'),
+(2155, 'assets/signatures/sample_kaprodi_sig.png', '$2y$10$viMBaya3zaXaaCpLBJebPuJusVuZVOUAd8BFaGCd37q0DVfDMcJWa'),
+(2156, 'assets/signatures/sample_kaprodi_sig.png', '$2y$10$viMBaya3zaXaaCpLBJebPuJusVuZVOUAd8BFaGCd37q0DVfDMcJWa'),
+(2003, 'assets/signatures/sample_kaprodi_sig.png', '$2y$10$viMBaya3zaXaaCpLBJebPuJusVuZVOUAd8BFaGCd37q0DVfDMcJWa'),
+(2004, 'assets/signatures/sample_kaprodi_sig.png', '$2y$10$viMBaya3zaXaaCpLBJebPuJusVuZVOUAd8BFaGCd37q0DVfDMcJWa'),
+(2005, 'assets/signatures/sample_kaprodi_sig.png', '$2y$10$viMBaya3zaXaaCpLBJebPuJusVuZVOUAd8BFaGCd37q0DVfDMcJWa'),
+(2006, 'assets/signatures/sample_kaprodi_sig.png', '$2y$10$viMBaya3zaXaaCpLBJebPuJusVuZVOUAd8BFaGCd37q0DVfDMcJWa'),
+(2201, 'assets/signatures/sample_kaprodi_sig.png', '$2y$10$viMBaya3zaXaaCpLBJebPuJusVuZVOUAd8BFaGCd37q0DVfDMcJWa'),
+(2202, 'assets/signatures/sample_kaprodi_sig.png', '$2y$10$viMBaya3zaXaaCpLBJebPuJusVuZVOUAd8BFaGCd37q0DVfDMcJWa'),
+(2203, 'assets/signatures/sample_kaprodi_sig.png', '$2y$10$viMBaya3zaXaaCpLBJebPuJusVuZVOUAd8BFaGCd37q0DVfDMcJWa'),
+(2204, 'assets/signatures/sample_kaprodi_sig.png', '$2y$10$viMBaya3zaXaaCpLBJebPuJusVuZVOUAd8BFaGCd37q0DVfDMcJWa'),
+(2205, 'assets/signatures/sample_kaprodi_sig.png', '$2y$10$viMBaya3zaXaaCpLBJebPuJusVuZVOUAd8BFaGCd37q0DVfDMcJWa'),
+(2206, 'assets/signatures/sample_kaprodi_sig.png', '$2y$10$viMBaya3zaXaaCpLBJebPuJusVuZVOUAd8BFaGCd37q0DVfDMcJWa'),
+(2207, 'assets/signatures/sample_kaprodi_sig.png', '$2y$10$viMBaya3zaXaaCpLBJebPuJusVuZVOUAd8BFaGCd37q0DVfDMcJWa'),
+(2208, 'assets/signatures/sample_kaprodi_sig.png', '$2y$10$viMBaya3zaXaaCpLBJebPuJusVuZVOUAd8BFaGCd37q0DVfDMcJWa'),
+(2209, 'assets/signatures/sample_kaprodi_sig.png', '$2y$10$viMBaya3zaXaaCpLBJebPuJusVuZVOUAd8BFaGCd37q0DVfDMcJWa'),
+(2210, 'assets/signatures/sample_kaprodi_sig.png', '$2y$10$viMBaya3zaXaaCpLBJebPuJusVuZVOUAd8BFaGCd37q0DVfDMcJWa'),
+(2211, 'assets/signatures/sample_kaprodi_sig.png', '$2y$10$viMBaya3zaXaaCpLBJebPuJusVuZVOUAd8BFaGCd37q0DVfDMcJWa'),
+(2212, 'assets/signatures/sample_kaprodi_sig.png', '$2y$10$viMBaya3zaXaaCpLBJebPuJusVuZVOUAd8BFaGCd37q0DVfDMcJWa'),
+(2213, 'assets/signatures/sample_kaprodi_sig.png', '$2y$10$viMBaya3zaXaaCpLBJebPuJusVuZVOUAd8BFaGCd37q0DVfDMcJWa'),
+(2214, 'assets/signatures/sample_kaprodi_sig.png', '$2y$10$viMBaya3zaXaaCpLBJebPuJusVuZVOUAd8BFaGCd37q0DVfDMcJWa'),
+(2215, 'assets/signatures/sample_kaprodi_sig.png', '$2y$10$viMBaya3zaXaaCpLBJebPuJusVuZVOUAd8BFaGCd37q0DVfDMcJWa'),
+(2216, 'assets/signatures/sample_kaprodi_sig.png', '$2y$10$viMBaya3zaXaaCpLBJebPuJusVuZVOUAd8BFaGCd37q0DVfDMcJWa'),
+(2217, 'assets/signatures/sample_kaprodi_sig.png', '$2y$10$viMBaya3zaXaaCpLBJebPuJusVuZVOUAd8BFaGCd37q0DVfDMcJWa'),
+(2218, 'assets/signatures/sample_kaprodi_sig.png', '$2y$10$viMBaya3zaXaaCpLBJebPuJusVuZVOUAd8BFaGCd37q0DVfDMcJWa'),
+(2219, 'assets/signatures/sample_kaprodi_sig.png', '$2y$10$viMBaya3zaXaaCpLBJebPuJusVuZVOUAd8BFaGCd37q0DVfDMcJWa'),
+(2220, 'assets/signatures/sample_kaprodi_sig.png', '$2y$10$viMBaya3zaXaaCpLBJebPuJusVuZVOUAd8BFaGCd37q0DVfDMcJWa'),
+(2221, 'assets/signatures/sample_kaprodi_sig.png', '$2y$10$viMBaya3zaXaaCpLBJebPuJusVuZVOUAd8BFaGCd37q0DVfDMcJWa'),
+(2222, 'assets/signatures/sample_kaprodi_sig.png', '$2y$10$viMBaya3zaXaaCpLBJebPuJusVuZVOUAd8BFaGCd37q0DVfDMcJWa'),
+(2223, 'assets/signatures/sample_kaprodi_sig.png', '$2y$10$viMBaya3zaXaaCpLBJebPuJusVuZVOUAd8BFaGCd37q0DVfDMcJWa'),
+(2224, 'assets/signatures/sample_kaprodi_sig.png', '$2y$10$viMBaya3zaXaaCpLBJebPuJusVuZVOUAd8BFaGCd37q0DVfDMcJWa'),
+(2225, 'assets/signatures/sample_kaprodi_sig.png', '$2y$10$viMBaya3zaXaaCpLBJebPuJusVuZVOUAd8BFaGCd37q0DVfDMcJWa'),
+(2226, 'assets/signatures/sample_kaprodi_sig.png', '$2y$10$viMBaya3zaXaaCpLBJebPuJusVuZVOUAd8BFaGCd37q0DVfDMcJWa'),
+(2227, 'assets/signatures/sample_kaprodi_sig.png', '$2y$10$viMBaya3zaXaaCpLBJebPuJusVuZVOUAd8BFaGCd37q0DVfDMcJWa'),
+(2228, 'assets/signatures/sample_kaprodi_sig.png', '$2y$10$viMBaya3zaXaaCpLBJebPuJusVuZVOUAd8BFaGCd37q0DVfDMcJWa'),
+(2229, 'assets/signatures/sample_kaprodi_sig.png', '$2y$10$viMBaya3zaXaaCpLBJebPuJusVuZVOUAd8BFaGCd37q0DVfDMcJWa'),
+(2230, 'assets/signatures/sample_kaprodi_sig.png', '$2y$10$viMBaya3zaXaaCpLBJebPuJusVuZVOUAd8BFaGCd37q0DVfDMcJWa'),
+(2231, 'assets/signatures/sample_kaprodi_sig.png', '$2y$10$viMBaya3zaXaaCpLBJebPuJusVuZVOUAd8BFaGCd37q0DVfDMcJWa'),
+(2232, 'assets/signatures/sample_kaprodi_sig.png', '$2y$10$viMBaya3zaXaaCpLBJebPuJusVuZVOUAd8BFaGCd37q0DVfDMcJWa'),
+(2233, 'assets/signatures/sample_kaprodi_sig.png', '$2y$10$viMBaya3zaXaaCpLBJebPuJusVuZVOUAd8BFaGCd37q0DVfDMcJWa'),
+(2601, 'assets/signatures/sample_kaprodi_sig.png', '$2y$10$viMBaya3zaXaaCpLBJebPuJusVuZVOUAd8BFaGCd37q0DVfDMcJWa'),
+(2602, 'assets/signatures/sample_kaprodi_sig.png', '$2y$10$viMBaya3zaXaaCpLBJebPuJusVuZVOUAd8BFaGCd37q0DVfDMcJWa'),
+(2603, 'assets/signatures/sample_kaprodi_sig.png', '$2y$10$viMBaya3zaXaaCpLBJebPuJusVuZVOUAd8BFaGCd37q0DVfDMcJWa'),
+(2604, 'assets/signatures/sample_kaprodi_sig.png', '$2y$10$viMBaya3zaXaaCpLBJebPuJusVuZVOUAd8BFaGCd37q0DVfDMcJWa'),
+(2605, 'assets/signatures/sample_kaprodi_sig.png', '$2y$10$viMBaya3zaXaaCpLBJebPuJusVuZVOUAd8BFaGCd37q0DVfDMcJWa'),
+(2606, 'assets/signatures/sample_kaprodi_sig.png', '$2y$10$viMBaya3zaXaaCpLBJebPuJusVuZVOUAd8BFaGCd37q0DVfDMcJWa')
 ON DUPLICATE KEY UPDATE 
     signature_image = VALUES(signature_image), 
     pin_hash = VALUES(pin_hash);
@@ -304,7 +424,64 @@ INSERT INTO lecturers (id, user_id, nip, nidn, name, academic_unit_id, position,
 (8, 10, '198403182008012004', '0018038401', 'Maya Anggraini, M.Kom.', 1, 'Dosen Jurusan TIK', '081298765434'),
 (920, 920, '198705052012012005', '0012058705', 'Dr. Rina Wijaya, S.Kom., M.T.', 2, 'Dosen Pengajar', '081200000920'),
 (921, 921, '198309092010011006', '0009098303', 'Yusuf Hakim, S.T., M.Eng.', 101, 'Dosen Pengajar', '081200000921'),
-(922, 922, '199101012016012007', '0001019102', 'Sari Dewanti, S.Ak., M.Ak.', 104, 'Dosen Pengajar', '081200000922')
+(922, 922, '199101012016012007', '0001019102', 'Sari Dewanti, S.Ak., M.Ak.', 104, 'Dosen Pengajar', '081200000922'),
+
+-- Dosen Pejabat Struktural & Pengajar Lintas Jurusan (55 Dosen)
+(2101, 2101, '197101011996031001', '0001017101', 'Prof. Dr. Ir. Bambang Sugiarto, M.Eng.', 101, 'Ketua Jurusan Teknik Mesin', '081210102101'),
+(2102, 2102, '197202021997031002', '0002027201', 'Dr. Ir. Kusumo Drajat, M.T.', 102, 'Ketua Jurusan Teknik Sipil', '081210202102'),
+(2103, 2103, '197303031998031003', '0003037301', 'Dr. Eng. Wahyu Wicaksono, S.T., M.T.', 103, 'Ketua Jurusan Teknik Elektro', '081210302103'),
+(2104, 2104, '197404041999032004', '0004047401', 'Dr. Sri Mulyani, S.E., M.Ak.', 104, 'Ketua Jurusan Akuntansi', '081210402104'),
+(2105, 2105, '197505052000031005', '0005057502', 'Drs. Triyono, M.M.', 105, 'Ketua Jurusan Administrasi Niaga', '081210502105'),
+(2106, 2106, '197606062001031006', '0006067601', 'Drs. Heri Suprapto, M.Sn.', 106, 'Ketua Jurusan Teknik Grafika dan Penerbitan', '081210602106'),
+(2151, 2151, '197801152002121001', '0015017801', 'Fajar Nugraha, S.T., M.T.', 101, 'Sekretaris Jurusan Teknik Mesin', '081210102151'),
+(2152, 2152, '197902162003121002', '0016027901', 'Anwar Sanusi, S.T., M.T.', 102, 'Sekretaris Jurusan Teknik Sipil', '081210202152'),
+(2153, 2153, '198003172005011003', '0017038001', 'Imam Fachruddin, S.T., M.T.', 103, 'Sekretaris Jurusan Teknik Elektro', '081210302153'),
+(2154, 2154, '198104182006042004', '0018048101', 'Nurul Hidayati, S.E., M.Si.', 104, 'Sekretaris Jurusan Akuntansi', '081210402154'),
+(2155, 2155, '198205192007011005', '0019058201', 'Dedi Suryadi, S.Sos., M.AB.', 105, 'Sekretaris Jurusan Administrasi Niaga', '081210502155'),
+(2156, 2156, '198306202008121006', '0020068301', 'Ade Kurniawan, S.Sn., M.Ds.', 106, 'Sekretaris Jurusan Teknik Grafika dan Penerbitan', '081210602156'),
+(2003, 2003, '198001012005012003', '0001018003', 'Dr. Maya Rahmatia, S.Kom., M.Kom.', 3, 'Ketua Program Studi Teknik Multimedia Digital', '081200002003'),
+(2004, 2004, '198102022006021004', '0002028104', 'Indra Gunawan, S.Kom., M.T.', 4, 'Ketua Program Studi Teknik Multimedia dan Jaringan', '081200002004'),
+(2005, 2005, '198203032007031005', '0003038205', 'Bambang Pratama, S.Kom., M.Cs.', 5, 'Ketua Program Studi Rekayasa Keamanan Siber', '081200002005'),
+(2006, 2006, '198304042008041006', '0004048306', 'Eko Prasetyo, S.T., M.Kom.', 6, 'Ketua Program Studi Teknik Komputer dan Jaringan', '081200002006'),
+(2201, 2201, '197701012002121201', '0001017701', 'Ir. Gatot Subroto, M.T.', 201, 'Ketua Program Studi D3 Teknik Mesin', '081200002201'),
+(2202, 2202, '197802022003121202', '0002027802', 'Hadi Siswanto, S.T., M.T.', 202, 'Ketua Program Studi D3 Teknik Konversi Energi', '081200002202'),
+(2203, 2203, '197903032004121203', '0003037903', 'Rahmat Hidayat, S.T., M.T.', 203, 'Ketua Program Studi D3 Alat Berat', '081200002203'),
+(2204, 2204, '198004042005011204', '0004048004', 'Dr. Arif Budiman, S.T., M.Eng.', 204, 'Ketua Program Studi D4 Teknologi Rekayasa Manufaktur', '081200002204'),
+(2205, 2205, '198105052006021205', '0005058105', 'Dr. Suhendra, S.T., M.T.', 205, 'Ketua Program Studi D4 Teknologi Rekayasa Pembangkit Energi', '081200002205'),
+(2206, 2206, '198206062007031206', '0006068206', 'Dwi Cahyono, S.T., M.T.', 206, 'Ketua Program Studi D4 Teknologi Rekayasa Konversi Energi', '081200002206'),
+(2207, 2207, '198307072008041207', '0007078307', 'Agus Riyanto, S.T., M.T.', 207, 'Ketua Program Studi D4 Teknologi Rekayasa Pemeliharaan Alat Berat', '081200002207'),
+(2208, 2208, '197808082003121208', '0008087808', 'Ir. Budi Darmawan, M.T.', 208, 'Ketua Program Studi D3 Konstruksi Sipil', '081200002208'),
+(2209, 2209, '197909092004121209', '0009097909', 'Ir. Siti Rahayu, M.T.', 209, 'Ketua Program Studi D3 Konstruksi Gedung', '081200002209'),
+(2210, 2210, '198010102005011210', '0010108010', 'Dr. Ir. Taufik Hidayat, M.T.', 210, 'Ketua Program Studi D4 Teknik Perancangan Jalan dan Jembatan', '081200002210'),
+(2211, 2211, '198111112006021211', '0011118111', 'Dr. Anita Indriani, S.T., M.T.', 211, 'Ketua Program Studi D4 Teknik Konstruksi Gedung', '081200002211'),
+(2212, 2212, '197812122003121212', '0012127812', 'Hendra Sasongko, S.T., M.T.', 212, 'Ketua Program Studi D3 Elektronika Industri', '081200002212'),
+(2213, 2213, '197901132004121213', '0013017913', 'Supriyadi, S.T., M.T.', 213, 'Ketua Program Studi D3 Teknik Listrik', '081200002213'),
+(2214, 2214, '198002142005011214', '0014028014', 'Wahyudi, S.T., M.T.', 214, 'Ketua Program Studi D3 Telekomunikasi', '081200002214'),
+(2215, 2215, '198103152006021215', '0015038115', 'Dr. Kurniawan, S.T., M.Eng.', 215, 'Ketua Program Studi D4 Instrumentasi Kontrol Industri', '081200002215'),
+(2216, 2216, '198204162007031216', '0016048216', 'Dr. Nugroho, S.T., M.T.', 216, 'Ketua Program Studi D4 Teknik Otomasi Listrik Industri', '081200002216'),
+(2217, 2217, '198305172008041217', '0017058317', 'Budi Hartono, S.T., M.T.', 217, 'Ketua Program Studi D4 Broadband Multimedia', '081200002217'),
+(2218, 2218, '197906182004122218', '0018067918', 'Ratna Kusuma, S.E., M.Ak.', 218, 'Ketua Program Studi D3 Akuntansi', '081200002218'),
+(2219, 2219, '198007192005012219', '0019078019', 'Endang Wahyuni, S.E., M.Si.', 219, 'Ketua Program Studi D3 Keuangan dan Perbankan', '081200002219'),
+(2220, 2220, '198108202006022220', '0020088120', 'Dr. Rini Handayani, S.E., M.Ak.', 220, 'Ketua Program Studi D4 Akuntansi Keuangan', '081200002220'),
+(2221, 2221, '198209212007032221', '0021098221', 'Farida Aryani, S.E., M.M.', 221, 'Ketua Program Studi D4 Keuangan dan Perbankan', '081200002221'),
+(2222, 2222, '198310222008042222', '0022108322', 'Ahmad Zaki, S.E., M.Sc.', 222, 'Ketua Program Studi D4 Keuangan dan Perbankan Syariah', '081200002222'),
+(2223, 2223, '198411232009052223', '0023118423', 'Diana Novita, S.E., M.Ak.', 223, 'Ketua Program Studi D4 Manajemen Keuangan', '081200002223'),
+(2224, 2224, '198512242010062224', '0024128524', 'Yuniar Tri, S.E., M.M.', 224, 'Ketua Program Studi D3 Manajemen Pemasaran (WNBK)', '081200002224'),
+(2225, 2225, '198001252005011225', '0025018025', 'Mulyadi, S.Sos., M.Si.', 225, 'Ketua Program Studi D3 Administrasi Bisnis', '081200002225'),
+(2226, 2226, '198102262006021226', '0026028126', 'Dr. Retno Widyaningsih, S.Sos., M.AB.', 226, 'Ketua Program Studi D4 Administrasi Bisnis Terapan', '081200002226'),
+(2227, 2227, '198203272007032227', '0027038227', 'Dra. Sri Utami, M.Par.', 227, 'Ketua Program Studi D4 Usaha Jasa Konvensi, Perjalanan Insentif dan Pameran / MICE', '081200002227'),
+(2228, 2228, '198304282008042228', '0028048328', 'Dr. Fitria Anggraini, S.Pd., M.Hum.', 228, 'Ketua Program Studi D4 Bahasa Inggris untuk Komunikasi Bisnis dan Profesional', '081200002228'),
+(2229, 2229, '198005292005011229', '0029058029', 'Wawan Gunawan, S.Sn., M.Ds.', 229, 'Ketua Program Studi D3 Penerbitan', '081200002229'),
+(2230, 2230, '198106302006021230', '0030068130', 'Asep Saefullah, S.T., M.T.', 230, 'Ketua Program Studi D3 Teknik Grafika', '081200002230'),
+(2231, 2231, '198207312007031231', '0031078231', 'Dr. Deden Rukman, S.Sn., M.Ds.', 231, 'Ketua Program Studi D4 Desain Grafis', '081200002231'),
+(2232, 2232, '198308012008041232', '0032088332', 'Dr. Ir. Rudi Hartono, M.T.', 232, 'Ketua Program Studi D4 Teknologi Industri Cetak Kemasan', '081200002232'),
+(2233, 2233, '198409022009051233', '0033098433', 'Bambang Haryanto, S.T., M.Ds.', 233, 'Ketua Program Studi D4 Teknologi Rekayasa Cetak Dan Grafis 3 Dimensi', '081200002233'),
+(2601, 2601, '198501012010011601', '0001018561', 'Ir. Tri Mulyono, M.T.', 101, 'Dosen Pengajar Mesin', '081200002601'),
+(2602, 2602, '198602022011011602', '0002028662', 'Ir. Hendro Susanto, M.T.', 102, 'Dosen Pengajar Sipil', '081200002602'),
+(2603, 2603, '198703032012011603', '0003038763', 'Teguh Wibowo, S.T., M.T.', 103, 'Dosen Pengajar Elektro', '081200002603'),
+(2604, 2604, '198804042013012604', '0004048864', 'Sri Wahyuni, S.E., M.Ak.', 104, 'Dosen Pengajar Akuntansi', '081200002604'),
+(2605, 2605, '198905052014011605', '0005058965', 'Rudi Permana, S.Sos., M.M.', 105, 'Dosen Pengajar Administrasi Niaga', '081200002605'),
+(2606, 2606, '199006062015011606', '0006069066', 'Surya Saputra, S.Sn., M.Ds.', 106, 'Dosen Pengajar Grafika', '081200002606')
 ON DUPLICATE KEY UPDATE 
     name = VALUES(name), 
     nidn = VALUES(nidn),
@@ -356,10 +533,15 @@ WHERE EXISTS (SELECT 1 FROM lecturers WHERE id = 3)
 -- ----------------------------------------------------------------------------
 -- 6d. Jabatan Struktural Akademik
 -- ----------------------------------------------------------------------------
-INSERT INTO positions (id, name, academic_unit_id, lecturer_id, status, start_date, end_date)
-SELECT 1000 + au.id, 'Kajur', au.id, (au.id % 4) + 1, 'definitif', '2024-01-01', NULL
-FROM academic_units au
-WHERE au.type = 'jurusan'
+-- 1. Jabatan Kajur (7 Jurusan)
+INSERT INTO positions (id, name, academic_unit_id, lecturer_id, status, start_date, end_date) VALUES
+(1001, 'Kajur', 1, 2, 'definitif', '2024-01-01', NULL),
+(1101, 'Kajur', 101, 2101, 'definitif', '2024-01-01', NULL),
+(1102, 'Kajur', 102, 2102, 'definitif', '2024-01-01', NULL),
+(1103, 'Kajur', 103, 2103, 'definitif', '2024-01-01', NULL),
+(1104, 'Kajur', 104, 2104, 'definitif', '2024-01-01', NULL),
+(1105, 'Kajur', 105, 2105, 'definitif', '2024-01-01', NULL),
+(1106, 'Kajur', 106, 2106, 'definitif', '2024-01-01', NULL)
 ON DUPLICATE KEY UPDATE
     name = VALUES(name),
     academic_unit_id = VALUES(academic_unit_id),
@@ -368,10 +550,15 @@ ON DUPLICATE KEY UPDATE
     start_date = VALUES(start_date),
     end_date = VALUES(end_date);
 
-INSERT INTO positions (id, name, academic_unit_id, lecturer_id, status, start_date, end_date)
-SELECT 2000 + au.id, 'Sekretaris Jurusan', au.id, ((au.id + 1) % 4) + 1, 'definitif', '2024-01-01', NULL
-FROM academic_units au
-WHERE au.type = 'jurusan'
+-- 2. Jabatan Sekretaris Jurusan (7 Jurusan)
+INSERT INTO positions (id, name, academic_unit_id, lecturer_id, status, start_date, end_date) VALUES
+(2001, 'Sekretaris Jurusan', 1, 4, 'definitif', '2024-01-01', NULL),
+(2101, 'Sekretaris Jurusan', 101, 2151, 'definitif', '2024-01-01', NULL),
+(2102, 'Sekretaris Jurusan', 102, 2152, 'definitif', '2024-01-01', NULL),
+(2103, 'Sekretaris Jurusan', 103, 2153, 'definitif', '2024-01-01', NULL),
+(2104, 'Sekretaris Jurusan', 104, 2154, 'definitif', '2024-01-01', NULL),
+(2105, 'Sekretaris Jurusan', 105, 2155, 'definitif', '2024-01-01', NULL),
+(2106, 'Sekretaris Jurusan', 106, 2156, 'definitif', '2024-01-01', NULL)
 ON DUPLICATE KEY UPDATE
     name = VALUES(name),
     academic_unit_id = VALUES(academic_unit_id),
@@ -380,10 +567,59 @@ ON DUPLICATE KEY UPDATE
     start_date = VALUES(start_date),
     end_date = VALUES(end_date);
 
-INSERT INTO positions (id, name, academic_unit_id, lecturer_id, status, start_date, end_date)
-SELECT 3000 + au.id, 'Kaprodi', au.id, ((au.id + 2) % 4) + 1, 'definitif', '2024-01-01', NULL
-FROM academic_units au
-WHERE au.type = 'prodi'
+-- 3. Jabatan Kaprodi (Seluruh Program Studi)
+INSERT INTO positions (id, name, academic_unit_id, lecturer_id, status, start_date, end_date) VALUES
+-- JTIK Prodi
+(3002, 'Kaprodi', 2, 1, 'definitif', '2024-01-01', NULL),
+(3003, 'Kaprodi', 3, 2003, 'definitif', '2024-01-01', NULL),
+(3004, 'Kaprodi', 4, 2004, 'definitif', '2024-01-01', NULL),
+(3005, 'Kaprodi', 5, 2005, 'definitif', '2024-01-01', NULL),
+(3006, 'Kaprodi', 6, 2006, 'definitif', '2024-01-01', NULL),
+
+-- JTM Prodi
+(3201, 'Kaprodi', 201, 2201, 'definitif', '2024-01-01', NULL),
+(3202, 'Kaprodi', 202, 2202, 'definitif', '2024-01-01', NULL),
+(3203, 'Kaprodi', 203, 2203, 'definitif', '2024-01-01', NULL),
+(3204, 'Kaprodi', 204, 2204, 'definitif', '2024-01-01', NULL),
+(3205, 'Kaprodi', 205, 2205, 'definitif', '2024-01-01', NULL),
+(3206, 'Kaprodi', 206, 2206, 'definitif', '2024-01-01', NULL),
+(3207, 'Kaprodi', 207, 2207, 'definitif', '2024-01-01', NULL),
+
+-- JTS Prodi
+(3208, 'Kaprodi', 208, 2208, 'definitif', '2024-01-01', NULL),
+(3209, 'Kaprodi', 209, 2209, 'definitif', '2024-01-01', NULL),
+(3210, 'Kaprodi', 210, 2210, 'definitif', '2024-01-01', NULL),
+(3211, 'Kaprodi', 211, 2211, 'definitif', '2024-01-01', NULL),
+
+-- JTE Prodi
+(3212, 'Kaprodi', 212, 2212, 'definitif', '2024-01-01', NULL),
+(3213, 'Kaprodi', 213, 2213, 'definitif', '2024-01-01', NULL),
+(3214, 'Kaprodi', 214, 2214, 'definitif', '2024-01-01', NULL),
+(3215, 'Kaprodi', 215, 2215, 'definitif', '2024-01-01', NULL),
+(3216, 'Kaprodi', 216, 2216, 'definitif', '2024-01-01', NULL),
+(3217, 'Kaprodi', 217, 2217, 'definitif', '2024-01-01', NULL),
+
+-- JAK Prodi
+(3218, 'Kaprodi', 218, 2218, 'definitif', '2024-01-01', NULL),
+(3219, 'Kaprodi', 219, 2219, 'definitif', '2024-01-01', NULL),
+(3220, 'Kaprodi', 220, 2220, 'definitif', '2024-01-01', NULL),
+(3221, 'Kaprodi', 221, 2221, 'definitif', '2024-01-01', NULL),
+(3222, 'Kaprodi', 222, 2222, 'definitif', '2024-01-01', NULL),
+(3223, 'Kaprodi', 223, 2223, 'definitif', '2024-01-01', NULL),
+(3224, 'Kaprodi', 224, 2224, 'definitif', '2024-01-01', NULL),
+
+-- JAN Prodi
+(3225, 'Kaprodi', 225, 2225, 'definitif', '2024-01-01', NULL),
+(3226, 'Kaprodi', 226, 2226, 'definitif', '2024-01-01', NULL),
+(3227, 'Kaprodi', 227, 2227, 'definitif', '2024-01-01', NULL),
+(3228, 'Kaprodi', 228, 2228, 'definitif', '2024-01-01', NULL),
+
+-- JTGP Prodi
+(3229, 'Kaprodi', 229, 2229, 'definitif', '2024-01-01', NULL),
+(3230, 'Kaprodi', 230, 2230, 'definitif', '2024-01-01', NULL),
+(3231, 'Kaprodi', 231, 2231, 'definitif', '2024-01-01', NULL),
+(3232, 'Kaprodi', 232, 2232, 'definitif', '2024-01-01', NULL),
+(3233, 'Kaprodi', 233, 2233, 'definitif', '2024-01-01', NULL)
 ON DUPLICATE KEY UPDATE
     name = VALUES(name),
     academic_unit_id = VALUES(academic_unit_id),
@@ -391,27 +627,19 @@ ON DUPLICATE KEY UPDATE
     status = VALUES(status),
     start_date = VALUES(start_date),
     end_date = VALUES(end_date);
-
--- Penyesuaian status contoh:
-UPDATE positions SET lecturer_id = NULL, status = 'kosong', start_date = NULL, end_date = NULL WHERE id = 2102;
-UPDATE positions SET lecturer_id = NULL, status = 'kosong', start_date = NULL, end_date = NULL WHERE id = 3205;
-UPDATE positions SET lecturer_id = NULL, status = 'kosong', start_date = NULL, end_date = NULL WHERE id = 3224;
-
-UPDATE positions SET status = 'plt', start_date = '2026-05-01', end_date = '2026-11-20' WHERE id = 1101;
-UPDATE positions SET status = 'plt', start_date = '2026-06-01', end_date = '2026-11-24' WHERE id = 3201;
 
 -- ----------------------------------------------------------------------------
 -- 6e. Riwayat Suksesi Jabatan & Snapshot Dampak Dokumen
 -- ----------------------------------------------------------------------------
 INSERT INTO position_history (position_id, previous_lecturer_id, new_lecturer_id, status, start_date, end_date, affected_documents_count, notes, changed_by, created_at)
-SELECT 1101, 2, 3, 'plt', '2026-05-01', '2026-11-20', 12, 'Penetapan Pelaksana Tugas Kajur Teknik Mesin.', 900, '2026-05-01 09:00:00'
+SELECT 1101, 2151, 2101, 'plt', '2026-05-01', '2026-11-20', 12, 'Penetapan Pelaksana Tugas Kajur Teknik Mesin.', 900, '2026-05-01 09:00:00'
 FROM DUAL
 WHERE NOT EXISTS (
     SELECT 1 FROM position_history WHERE position_id = 1101 AND notes = 'Penetapan Pelaksana Tugas Kajur Teknik Mesin.'
 );
 
 INSERT INTO position_history (position_id, previous_lecturer_id, new_lecturer_id, status, start_date, end_date, affected_documents_count, notes, changed_by, created_at)
-SELECT 3201, 4, 1, 'plt', '2026-06-01', '2026-11-24', 8, 'Pelaksana Tugas Kaprodi Teknik Mesin.', 900, '2026-06-01 10:30:00'
+SELECT 3201, 2202, 2201, 'plt', '2026-06-01', '2026-11-24', 8, 'Pelaksana Tugas Kaprodi Teknik Mesin.', 900, '2026-06-01 10:30:00'
 FROM DUAL
 WHERE NOT EXISTS (
     SELECT 1 FROM position_history WHERE position_id = 3201 AND notes = 'Pelaksana Tugas Kaprodi Teknik Mesin.'
