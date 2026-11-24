@@ -584,4 +584,32 @@ INSERT INTO audit_logs (
 (5005, 3,   5036, 'REQUEST_REVISION',     'Kaprodi TI meminta revisi lampiran KRS pada TEST-PGJ-5036', '127.0.0.1', 'SeedTesting/1.0', 2, 'TEST-PGJ-5036', DATE_SUB(NOW(), INTERVAL 4 DAY)),
 (5006, 4,   5037, 'REJECT_DOCUMENT',      'Kajur JTIK menolak TEST-PGJ-5037 karena lampiran undangan belum ada', '127.0.0.1', 'SeedTesting/1.0', 1, 'TEST-PGJ-5037', DATE_SUB(NOW(), INTERVAL 5 DAY));
 
+-- ----------------------------------------------------------------------------
+-- 8. Fixture Dokumen #263 Khusus Uji Antrean Staf (StaffQueueTest & StaffQueueDynamicApprovalFlowTest)
+-- ----------------------------------------------------------------------------
+INSERT INTO documents (
+    id, submission_code, title, subject, document_type_id, created_by,
+    applicant_type, applicant_user_id, applicant_academic_unit_id,
+    route_type, status, current_step, file_path, is_route_customized, created_at, updated_at
+) VALUES (
+    263, 'PGJ-2026-0263', 'Pengajuan Persetujuan MBKM & Tugas Akhir', 'Permohonan Dosen Pembimbing', 3, 1,
+    'mahasiswa', 1, 2,
+    'pejabat', 'in_verification', 1, 'storage/uploads/documents/surat_263.pdf', 1, DATE_SUB(NOW(), INTERVAL 2 DAY), NOW()
+) ON DUPLICATE KEY UPDATE status = 'in_verification', current_step = 1, document_type_id = 3;
+
+INSERT INTO document_approval_steps (
+    id, document_id, step_order, approver_user_id, role_type, role_label, action_type, status, created_at
+) VALUES
+(2631, 263, 1, 3, 'verifikator', 'Kaprodi',          'verify', 'pending', DATE_SUB(NOW(), INTERVAL 2 DAY)),
+(2632, 263, 2, 5, 'verifikator', 'Dosen Pembimbing', 'verify', 'pending', DATE_SUB(NOW(), INTERVAL 2 DAY)),
+(2633, 263, 3, 4, 'penandatangan', 'Kajur',           'sign',   'pending', DATE_SUB(NOW(), INTERVAL 2 DAY))
+ON DUPLICATE KEY UPDATE status = 'pending';
+
+INSERT INTO document_versions (
+    id, document_id, version_number, file_path, file_size, uploaded_by, change_notes, is_final, created_at
+) VALUES
+(2631, 263, 1, 'storage/uploads/documents/surat_263.pdf', 124500, 1, 'Draf awal', 0, DATE_SUB(NOW(), INTERVAL 2 DAY)),
+(2632, 263, 2, 'storage/uploads/documents/surat_263_v2.pdf', 135000, 1, 'Revisi draf', 0, DATE_SUB(NOW(), INTERVAL 1 DAY))
+ON DUPLICATE KEY UPDATE file_path = VALUES(file_path);
+
 SET FOREIGN_KEY_CHECKS = 1;

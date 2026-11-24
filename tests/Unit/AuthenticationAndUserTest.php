@@ -285,6 +285,17 @@ class AuthenticationAndUserTest {
      * 6. Uji CRUD user atomik (Task 4)
      */
     public function testAtomicUserCRUD(): void {
+        $check501 = $this->db->query("SELECT id FROM academic_units WHERE id = 501")->fetchColumn();
+        if (!$check501) {
+            $this->db->exec("INSERT INTO academic_units (id, name, code, type, is_active) VALUES (501, 'Jurusan Teknik Kimia', 'JTK', 'jurusan', 1)");
+            $this->cleanupUnitIds[] = 501;
+        }
+        $check5011 = $this->db->query("SELECT id FROM academic_units WHERE id = 5011")->fetchColumn();
+        if (!$check5011) {
+            $this->db->exec("INSERT INTO academic_units (id, name, code, type, parent_id, degree_level, is_active) VALUES (5011, 'D4 Teknologi Kimia Industri', 'TK01', 'prodi', 501, 'D4', 1)");
+            $this->cleanupUnitIds[] = 5011;
+        }
+
         // 1. Create Mahasiswa dengan profil lengkap
         $mhsEmail = 'crud_mhs_' . bin2hex(random_bytes(4)) . '@test.com';
         $mhsData = [

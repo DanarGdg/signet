@@ -4,11 +4,11 @@
 
 **Blocked by:** 03: Konfigurasi Master Jenis Dokumen, Template Dokumen, dan Rute Persetujuan di Seeder
 
-**Status:** ready-for-agent
+**Status:** completed
 
-- [ ] Pengujian kueri visibilitas membuktikan Mahasiswa TI hanya menerima template Magang TI dan template bersama JTIK, serta tidak menerima template Magang TMD/TMJ/RKS/TKJ
-- [ ] Pengujian kueri visibilitas membuktikan Mahasiswa TMD/TMJ/RKS/TKJ masing-masing hanya menerima template magang prodinya sendiri
-- [ ] Pengujian endpoint download memastikan seluruh 10 template menghasilkan file stream PDF fisik asli (bukan file fallback .txt)
-- [ ] Pengujian modul penanda memverifikasi `ACC-TA` memuat 3 penanda (`{{ttd_saya}}`, `{{ttd_dosen}}`, `{{qr_verifikasi}}`) dan `SP-MAGANG` memuat 4 penanda
-- [ ] Pengujian workflow membuktikan alur pengajuan dokumen baru mengadopsi blueprint default dengan Kaprodi dan Kajur sebagai penandatangan sah
-- [ ] Seluruh skenario pengujian baru dan regresi eksisting lulus (*green*)
+- [x] Pengujian kueri visibilitas membuktikan Mahasiswa TI hanya menerima template Magang TI dan template bersama JTIK, serta tidak menerima template Magang TMD/TMJ/RKS/TKJ
+- [x] Pengujian kueri visibilitas membuktikan Mahasiswa TMD/TMJ/RKS/TKJ masing-masing hanya menerima template magang prodinya sendiri
+- [x] Pengujian endpoint download memastikan seluruh 10 template menghasilkan file stream PDF fisik asli (bukan file fallback .txt)
+- [x] Pengujian modul penanda memverifikasi `ACC-TA` memuat 3 penanda (`{{ttd_saya}}`, `{{ttd_dosen}}`, `{{qr_verifikasi}}`) dan `SP-MAGANG` memuat 4 penanda
+- [x] Pengujian workflow membuktikan alur pengajuan dokumen baru mengadopsi blueprint default dengan Kaprodi dan Kajur sebagai penandatangan sah
+- [x] Seluruh skenario pengujian baru dan regresi eksisting lulus (*green*)

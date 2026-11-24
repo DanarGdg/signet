@@ -123,21 +123,21 @@ class LetterNumberServiceTest {
     }
 
     /**
-     * Uji alokasi nomor surat untuk unit akademik berbeda (TI vs TRPL vs GEO)
+     * Uji alokasi nomor surat untuk unit akademik berbeda (TI vs TMD vs TMJ)
      */
     public function testMultipleAcademicUnits(): void {
         $year = (int) date('Y');
-        // Unit 3 = TRPL
-        $codeTrpl = 'TEST-LNS-TRPL-' . bin2hex(random_bytes(4));
-        $docIdTrpl = $this->createDummyDocument($codeTrpl, 3);
-        $numTrpl = LetterNumberService::allocate($docIdTrpl, 3, 4, $year);
-        $this->assertStringContains('PNJ/TRPL/', $numTrpl, "Nomor surat unit TRPL harus mengandung kode unit TRPL");
+        // Unit 3 = TMD
+        $codeTmd = 'TEST-LNS-TMD-' . bin2hex(random_bytes(4));
+        $docIdTmd = $this->createDummyDocument($codeTmd, 3);
+        $numTmd = LetterNumberService::allocate($docIdTmd, 3, 4, $year);
+        $this->assertStringContains('PNJ/TMD/', $numTmd, "Nomor surat unit TMD harus mengandung kode unit TMD");
 
-        // Unit 4 = GEO
-        $codeGeo = 'TEST-LNS-GEO-' . bin2hex(random_bytes(4));
-        $docIdGeo = $this->createDummyDocument($codeGeo, 4);
-        $numGeo = LetterNumberService::allocate($docIdGeo, 4, 4, $year);
-        $this->assertStringContains('PNJ/GEO/', $numGeo, "Nomor surat unit GEO harus mengandung kode unit GEO");
+        // Unit 4 = TMJ
+        $codeTmj = 'TEST-LNS-TMJ-' . bin2hex(random_bytes(4));
+        $docIdTmj = $this->createDummyDocument($codeTmj, 4);
+        $numTmj = LetterNumberService::allocate($docIdTmj, 4, 4, $year);
+        $this->assertStringContains('PNJ/TMJ/', $numTmj, "Nomor surat unit TMJ harus mengandung kode unit TMJ");
     }
 
     /**

@@ -1,6 +1,6 @@
 # Spec: Template Dokumen JTIK, Penyelarasan Pejabat Riil PNJ, dan Rute Approval Dinamis
 
-Status: ready-for-agent
+Status: completed
 
 ## Problem Statement
 
