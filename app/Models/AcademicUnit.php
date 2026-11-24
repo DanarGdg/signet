@@ -453,6 +453,7 @@ class AcademicUnit extends Model {
             $this->deleteRows('audit_logs', 'document_id', $documentIds);
             $this->deleteRows('audit_logs', 'user_id', $userIds);
             $this->deleteRows('admin_import_batches', 'created_by', $userIds);
+            $this->deleteRows('user_signature_credentials', 'user_id', $userIds);
             $this->deleteRows('students', 'user_id', $userIds);
             $this->deleteRows('lecturers', 'user_id', $userIds);
             $this->deleteRows('staff', 'user_id', $userIds);

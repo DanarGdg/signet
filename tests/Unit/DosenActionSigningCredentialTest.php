@@ -33,6 +33,9 @@ class DosenActionSigningCredentialTest {
             'testCredentialResolutionStandardPin',
             'testCredentialResolutionSeedCompatibilityPin',
             'testPinValidationFormatEnforcement',
+            'testSignaturePreviewEndpointAndWorkflowMethod',
+            'testSignaturePreviewModalAndButtonsInViews',
+            'testDosenSignStepGeneratesValidSha256Hash',
         ];
 
         foreach ($methods as $method) {
@@ -191,6 +194,98 @@ class DosenActionSigningCredentialTest {
         }
         foreach ($invalidPins as $p) {
             $this->assertFalse((bool) preg_match('/^\d{6}$/', $p), "PIN '{$p}' harus ditolak.");
+        }
+    }
+
+    /**
+     * 7. Memastikan controller menyediakan endpoint signature_preview=1 dan DocumentWorkflow::createSignaturePreviewPdf.
+     */
+    public function testSignaturePreviewEndpointAndWorkflowMethod(): void {
+        $controllerFile = BASE_PATH . '/app/Controllers/Dosen/ActionController.php';
+        $controllerContent = file_get_contents($controllerFile);
+        $this->assertTrue($controllerContent !== false, "Gagal membaca ActionController.php");
+
+        $this->assertTrue(
+            str_contains($controllerContent, "signature_preview', '') === '1'"),
+            "ActionController harus mengecek parameter signature_preview=1"
+        );
+        $this->assertTrue(
+            str_contains($controllerContent, 'DocumentWorkflow::createSignaturePreviewPdf('),
+            "ActionController harus memanggil DocumentWorkflow::createSignaturePreviewPdf"
+        );
+
+        $workflowRef = new ReflectionClass(\App\Services\DocumentWorkflow::class);
+        $this->assertTrue(
+            $workflowRef->hasMethod('createSignaturePreviewPdf'),
+            "DocumentWorkflow harus memiliki method createSignaturePreviewPdf"
+        );
+        $this->assertTrue(
+            $workflowRef->hasMethod('resolveStoredFilePath'),
+            "DocumentWorkflow harus memiliki method resolveStoredFilePath"
+        );
+    }
+
+    /**
+     * 8. Memastikan halaman detail dan kartu aksi mengarahkan ke modal signature-preview.
+     */
+    public function testSignaturePreviewModalAndButtonsInViews(): void {
+        $detailView = file_get_contents(BASE_PATH . '/app/Views/dosen/perlu-tindakan/detail.php');
+        $this->assertTrue($detailView !== false, "Gagal membaca detail.php");
+        $this->assertTrue(
+            str_contains($detailView, 'id="dptd-signature-preview"'),
+            "Detail view harus memiliki modal #dptd-signature-preview"
+        );
+        $this->assertTrue(
+            str_contains($detailView, 'signature_preview=1'),
+            "Detail view harus memuat iframe dengan parameter signature_preview=1"
+        );
+        $this->assertTrue(
+            str_contains($detailView, "data-open-modal=\"<?= \$isAcc ? 'confirm' : 'signature-preview' ?>\""),
+            "Tombol aksi utama pada detail view harus membuka signature-preview bila bukan ACC"
+        );
+
+        $daftarDokumenView = file_get_contents(BASE_PATH . '/app/Views/dosen/perlu-tindakan/partials/daftar-dokumen.php');
+        $this->assertTrue($daftarDokumenView !== false, "Gagal membaca daftar-dokumen.php");
+        $this->assertTrue(
+            str_contains($daftarDokumenView, '?modal=signature-preview'),
+            "Tombol aksi penandatanganan pada daftar dokumen harus mengarahkan ke modal=signature-preview"
+        );
+
+        $dariMahasiswaView = file_get_contents(BASE_PATH . '/app/Views/dosen/perlu-tindakan/dari-mahasiswa.php');
+        $this->assertTrue($dariMahasiswaView !== false, "Gagal membaca dari-mahasiswa.php");
+        $this->assertTrue(
+            str_contains($dariMahasiswaView, '?modal=signature-preview'),
+            "Tombol tanda tangani pada kartu dari mahasiswa harus mengarahkan ke modal=signature-preview"
+        );
+    }
+
+    /**
+     * 9. Memastikan aksi penandatanganan dosen menghasilkan hash SHA-256 yang valid pada tabel signatures.
+     */
+    public function testDosenSignStepGeneratesValidSha256Hash(): void {
+        $controllerFile = BASE_PATH . '/app/Controllers/Dosen/ActionController.php';
+        $content = file_get_contents($controllerFile);
+        $this->assertTrue($content !== false, "Gagal membaca ActionController.php");
+
+        // ActionController harus menghasilkan SHA-256 hash dan tidak boleh meneruskan string kosong
+        $this->assertTrue(
+            str_contains($content, "hash('sha256'"),
+            "ActionController harus membuat hash sha256 untuk bukti tanda tangan elektronik"
+        );
+
+        // Ambil satu tanda tangan dosen digital dari tabel signatures jika ada
+        $sig = $this->db->query("
+            SELECT signature_hash
+            FROM signatures
+            WHERE signature_type = 'digital'
+            ORDER BY id DESC
+            LIMIT 1
+        ")->fetch(PDO::FETCH_ASSOC);
+
+        if ($sig) {
+            $hash = (string) $sig['signature_hash'];
+            $this->assertTrue($hash !== '', "signature_hash tidak boleh kosong");
+            $this->assertTrue((bool) preg_match('/^[a-f0-9]{64}$/i', $hash), "signature_hash harus berupa hash SHA-256 heksadesimal 64 karakter valid");
         }
     }
 

@@ -128,7 +128,7 @@ $actionIconSvg = $actionIcon === 'check' ? $iconCheck : $iconPen;
                                         <a href="<?= e(base_url($detailPath . (int) $doc['id'])) ?>" class="dpt-btn dpt-btn-review">
                                             Tinjau
                                         </a>
-                                        <a href="<?= e(base_url($detailPath . (int) $doc['id'] . '?modal=pin')) ?>" class="btn btn-primary dpt-btn dpt-btn-sign dpt-detail-action" data-id="<?= (int) $doc['id'] ?>">
+                                        <a href="<?= e(base_url($detailPath . (int) $doc['id'] . '?modal=signature-preview')) ?>" class="btn btn-primary dpt-btn dpt-btn-sign dpt-detail-action" data-id="<?= (int) $doc['id'] ?>">
                                             <?= $actionIconSvg ?>
                                             <span><?= e($actionLabel) ?></span>
                                         </a>
