@@ -90,6 +90,8 @@ $testSuites = [
     'Unit: Validasi Penanda PDF & Unggah Massal Staf (StudentPdfValidationAndBatchUpload)' => new \Tests\Unit\StudentPdfValidationAndBatchUploadTest(),
     'Unit: Scoping Controller & Berkas Template Mahasiswa (TemplateControllerBackendScoping)' => new \Tests\Unit\TemplateControllerBackendScopingTest(),
     'Unit: UI Penyelarasan Katalog Template Dokumen Mahasiswa (StudentTemplateCatalogView)' => new \Tests\Unit\StudentTemplateCatalogViewTest(),
+    'Unit: Pratinjau Kanvas Dokumen Template Mahasiswa (MahasiswaTemplateDetailPreviewCanvas)' => new \Tests\Unit\MahasiswaTemplateDetailPreviewCanvasTest(),
+    'Unit: Aturan Pengeditan & Stepper Alur Dokumen Dinamis Mahasiswa (MahasiswaTemplateDetailRulesAndStepper)' => new \Tests\Unit\MahasiswaTemplateDetailRulesAndStepperTest(),
 ];
 
 $filterArg = $argv[1] ?? null;

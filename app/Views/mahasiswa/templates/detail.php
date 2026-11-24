@@ -18,6 +18,91 @@ $prodiName = $unitName;
 if (!str_starts_with($prodiName, 'D4') && !str_starts_with($prodiName, 'D1') && !str_starts_with($prodiName, 'Jurusan')) {
     $prodiName = 'D4 ' . $prodiName;
 }
+
+// Resolusi alur langkah dokumen dinamis untuk kartu Alur Dokumen
+$approvalRoutes = $approvalRoutes ?? [];
+$routeSteps = $routeSteps ?? [];
+
+// Membangun alur stepper lengkap: Step 1 (Diajukan - Anda) + Intermediate Steps + Step Akhir (Selesai)
+$flowSteps = [];
+
+// Tahap 1: Selalu Diajukan (Anda)
+$flowSteps[] = [
+    'label' => 'Diajukan',
+    'sub'   => 'Anda',
+    'badge' => null,
+];
+
+if (!empty($routeSteps)) {
+    foreach ($routeSteps as $rs) {
+        $label = trim((string)($rs['label'] ?? ''));
+        // Hindari duplikasi jika routeSteps sudah memiliki Diajukan atau Selesai
+        if (strcasecmp($label, 'Diajukan') === 0) {
+            continue;
+        }
+        $flowSteps[] = [
+            'label' => $label,
+            'sub'   => (string)($rs['sub'] ?? ''),
+            'badge' => !empty($rs['badge']) ? (string)$rs['badge'] : null,
+        ];
+    }
+} elseif (!empty($approvalRoutes)) {
+    // Fallback jika hanya $approvalRoutes yang dikirim
+    $reviewScope = (string)($template['review_scope'] ?? 'prodi');
+    $examinerSub = $reviewScope === 'jurusan' ? 'Admin Jurusan' : 'Admin Prodi ' . ($template['unit_name'] ?? 'TI');
+    $flowSteps[] = [
+        'label' => 'Diperiksa TU',
+        'sub'   => $examinerSub,
+        'badge' => 'Periksa',
+    ];
+
+    foreach ($approvalRoutes as $ar) {
+        $badge = (($ar['action_type'] ?? '') === 'sign') ? 'Tanda Tangan' : 'Verifikasi';
+        $flowSteps[] = [
+            'label' => (string)($ar['role_label'] ?? 'Pejabat'),
+            'sub'   => (string)($ar['sub'] ?? ($template['unit_name'] ?? 'JTIK')),
+            'badge' => $badge,
+        ];
+    }
+
+    $flowSteps[] = [
+        'label' => 'Selesai',
+        'sub'   => 'Dokumen dapat diunduh',
+        'badge' => null,
+    ];
+} else {
+    // Default 5 tahap standar Figma #2:2
+    $flowSteps[] = [
+        'label' => 'Diperiksa TU',
+        'sub'   => 'Admin Prodi TI',
+        'badge' => 'Periksa',
+    ];
+    $flowSteps[] = [
+        'label' => 'Kaprodi',
+        'sub'   => e($unitName),
+        'badge' => 'Tanda Tangan',
+    ];
+    $flowSteps[] = [
+        'label' => 'Kajur',
+        'sub'   => 'JTIK',
+        'badge' => 'Tanda Tangan',
+    ];
+    $flowSteps[] = [
+        'label' => 'Selesai',
+        'sub'   => 'Dokumen dapat diunduh',
+        'badge' => null,
+    ];
+}
+
+// Pastikan tahap terakhir adalah Selesai jika belum ada
+$lastStep = end($flowSteps);
+if (!$lastStep || strcasecmp((string)$lastStep['label'], 'Selesai') !== 0) {
+    $flowSteps[] = [
+        'label' => 'Selesai',
+        'sub'   => 'Dokumen dapat diunduh',
+        'badge' => null,
+    ];
+}
 ?>
 
 <style>
@@ -404,6 +489,41 @@ if (!str_starts_with($prodiName, 'D4') && !str_starts_with($prodiName, 'D1') && 
     .figma-stepper-row:last-child .figma-stepper-content {
         padding-bottom: 0 !important;
     }
+
+    .figma-stepper-badge {
+        display: inline-flex !important;
+        align-items: center !important;
+        gap: 6px !important;
+        background: #E6F4F8 !important;
+        color: #064559 !important;
+        font-size: 12px !important;
+        font-weight: 600 !important;
+        padding: 4px 10px !important;
+        border-radius: 4px !important;
+    }
+    .figma-stepper-badge-sign {
+        display: inline-flex !important;
+        align-items: center !important;
+        gap: 6px !important;
+        background: #FFEDD5 !important;
+        color: #9A3412 !important;
+        font-size: 12px !important;
+        font-weight: 600 !important;
+        padding: 4px 10px !important;
+        border-radius: 4px !important;
+    }
+    .figma-stepper-badge-sign img {
+        filter: invert(27%) sepia(85%) saturate(1478%) hue-rotate(357deg) brightness(94%) contrast(92%);
+    }
+
+    @media (max-width: 900px) {
+        .detail-bottom-grid {
+            flex-direction: column !important;
+        }
+        .detail-bottom-grid > div {
+            width: 100% !important;
+        }
+    }
 </style>
 
 <!-- Breadcrumb Navigasi Sesuai Figma -->
@@ -763,84 +883,41 @@ if (!str_starts_with($prodiName, 'D4') && !str_starts_with($prodiName, 'D1') && 
             Sesuai pengaturan Prodi <?= e($template['unit_name'] ?? 'Teknik Informatika') ?>
         </div>
 
-        <!-- 5-Step Stepper List (Node #2:310 - #2:371) -->
+        <!-- Stepper List Dinamis Sesuai Alur Dokumen & Figma #2:2 -->
         <div class="figma-stepper-container" style="display: flex; flex-direction: column; gap: 0;">
-
-            <div class="figma-stepper-row">
-                <div class="figma-stepper-axis">
-                    <div class="figma-stepper-circle">1</div>
-                    <div class="figma-stepper-line"></div>
-                </div>
-                <div class="figma-stepper-content">
-                    <div style="font-size: 16px; font-weight: 600; color: #191C1F;">Diajukan</div>
-                    <div style="font-size: 14px; color: #64748B;">Anda</div>
-                </div>
-            </div>
-
-            <div class="figma-stepper-row">
-                <div class="figma-stepper-axis">
-                    <div class="figma-stepper-circle">2</div>
-                    <div class="figma-stepper-line"></div>
-                </div>
-                <div class="figma-stepper-content" style="display: flex; justify-content: space-between; align-items: center;">
-                    <div>
-                        <div style="font-size: 16px; font-weight: 600; color: #191C1F;">Diperiksa TU</div>
-                        <div style="font-size: 14px; color: #64748B;">Admin Prodi TI</div>
+            <?php foreach ($flowSteps as $idx => $step): 
+                $stepNumber = $idx + 1;
+                $isLast = ($idx === count($flowSteps) - 1);
+                $badge = $step['badge'] ?? null;
+            ?>
+                <div class="figma-stepper-row">
+                    <div class="figma-stepper-axis">
+                        <div class="figma-stepper-circle"><?= $stepNumber ?></div>
+                        <?php if (!$isLast): ?>
+                            <div class="figma-stepper-line"></div>
+                        <?php endif; ?>
                     </div>
-                    <div class="figma-stepper-badge">
-                        <img src="<?= asset('assets/icons/icon_check_tu.svg') ?>" style="width: 10px; height: 11px;" alt="">
-                        <span>Periksa</span>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Step 3: Kaprodi -->
-            <div class="figma-stepper-row">
-                <div class="figma-stepper-axis">
-                    <div class="figma-stepper-circle">3</div>
-                    <div class="figma-stepper-line"></div>
-                </div>
-                <div class="figma-stepper-content" style="display: flex; justify-content: space-between; align-items: center;">
-                    <div>
-                        <div style="font-size: 16px; font-weight: 600; color: #191C1F;">Kaprodi</div>
-                        <div style="font-size: 14px; color: #64748B;">Teknik Informatika</div>
-                    </div>
-                    <div class="figma-stepper-badge-sign">
-                        <img src="<?= asset('assets/icons/icon_sign_badge.svg') ?>" style="width: 11px; height: 10px;" alt="">
-                        <span>Tanda Tangan</span>
+                    <div class="figma-stepper-content" style="display: flex; justify-content: space-between; align-items: center;">
+                        <div>
+                            <div style="font-size: 16px; font-weight: 600; color: #191C1F;"><?= e($step['label']) ?></div>
+                            <div style="font-size: 14px; color: #64748B;"><?= e($step['sub']) ?></div>
+                        </div>
+                        <?php if (!empty($badge)): ?>
+                            <?php if ($badge === 'Periksa'): ?>
+                                <div class="figma-stepper-badge">
+                                    <img src="<?= asset('assets/icons/icon_check_tu.svg') ?>" style="width: 10px; height: 11px;" alt="">
+                                    <span><?= e($badge) ?></span>
+                                </div>
+                            <?php else: ?>
+                                <div class="figma-stepper-badge-sign">
+                                    <img src="<?= asset('assets/icons/icon_sign_badge.svg') ?>" style="width: 11px; height: 10px;" alt="">
+                                    <span><?= e($badge) ?></span>
+                                </div>
+                            <?php endif; ?>
+                        <?php endif; ?>
                     </div>
                 </div>
-            </div>
-
-            <!-- Step 4: Kajur -->
-            <div class="figma-stepper-row">
-                <div class="figma-stepper-axis">
-                    <div class="figma-stepper-circle">4</div>
-                    <div class="figma-stepper-line"></div>
-                </div>
-                <div class="figma-stepper-content" style="display: flex; justify-content: space-between; align-items: center;">
-                    <div>
-                        <div style="font-size: 16px; font-weight: 600; color: #191C1F;">Kajur</div>
-                        <div style="font-size: 14px; color: #64748B;">JTIK</div>
-                    </div>
-                    <div class="figma-stepper-badge-sign">
-                        <img src="<?= asset('assets/icons/icon_sign_badge.svg') ?>" style="width: 11px; height: 10px;" alt="">
-                        <span>Tanda Tangan</span>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Step 5: Selesai -->
-            <div class="figma-stepper-row">
-                <div class="figma-stepper-axis">
-                    <div class="figma-stepper-circle">5</div>
-                </div>
-                <div class="figma-stepper-content">
-                    <div style="font-size: 16px; font-weight: 600; color: #191C1F;">Selesai</div>
-                    <div style="font-size: 14px; color: #64748B;">Dokumen dapat diunduh</div>
-                </div>
-            </div>
-
+            <?php endforeach; ?>
         </div>
     </div>
 
