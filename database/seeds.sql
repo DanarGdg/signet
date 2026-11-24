@@ -18,48 +18,64 @@ SET FOREIGN_KEY_CHECKS = 0;
 -- 1. Unit Akademik (Jurusan & Program Studi)
 -- ----------------------------------------------------------------------------
 INSERT INTO academic_units (id, name, code, type, parent_id, letter_format, degree_level, is_active) VALUES
+-- 1. Jurusan Teknik Informatika dan Komputer & Prodi
 (1, 'Jurusan Teknik Informatika dan Komputer', 'JTIK', 'jurusan', NULL, '{urut}/JTIK/{jenis}/{bulan}/{tahun}', NULL, 1),
 (2, 'Teknik Informatika', 'TI', 'prodi', 1, '{urut}/TI/{jenis}/{bulan}/{tahun}', 'D4', 1),
-(3, 'Teknologi Rekayasa Perangkat Lunak', 'TRPL', 'prodi', 1, '{urut}/TRPL/{jenis}/{bulan}/{tahun}', 'D4', 1),
-(4, 'Teknik Geomatika', 'GEO', 'prodi', 1, '{urut}/GEO/{jenis}/{bulan}/{tahun}', 'D4', 1),
-(5, 'Animasi', 'ANI', 'prodi', 1, '{urut}/ANI/{jenis}/{bulan}/{tahun}', 'D4', 1),
--- 7 Jurusan Tambahan
+(3, 'Teknik Multimedia Digital', 'TMD', 'prodi', 1, '{urut}/TMD/{jenis}/{bulan}/{tahun}', 'D4', 1),
+(4, 'Teknik Multimedia dan Jaringan', 'TMJ', 'prodi', 1, '{urut}/TMJ/{jenis}/{bulan}/{tahun}', 'D4', 1),
+(5, 'Rekayasa Keamanan Siber', 'RKS', 'prodi', 1, '{urut}/RKS/{jenis}/{bulan}/{tahun}', 'D4', 1),
+(6, 'Teknik Komputer dan Jaringan', 'TKJ', 'prodi', 1, '{urut}/TKJ/{jenis}/{bulan}/{tahun}', 'D1', 1),
+
+-- 2. Jurusan Teknik Mesin & Prodi
 (101, 'Jurusan Teknik Mesin', 'JTM', 'jurusan', NULL, '{urut}/JTM/{jenis}/{bulan}/{tahun}', NULL, 1),
+(201, 'Teknik Mesin', 'D3-TM', 'prodi', 101, '{urut}/JTM/{jenis}/{bulan}/{tahun}', 'D3', 1),
+(202, 'Teknik Konversi Energi', 'D3-TKE', 'prodi', 101, '{urut}/JTM/{jenis}/{bulan}/{tahun}', 'D3', 1),
+(203, 'Alat Berat', 'D3-TAB', 'prodi', 101, '{urut}/JTM/{jenis}/{bulan}/{tahun}', 'D3', 1),
+(204, 'Teknologi Rekayasa Manufaktur', 'D4-TRM', 'prodi', 101, '{urut}/JTM/{jenis}/{bulan}/{tahun}', 'D4', 1),
+(205, 'Teknologi Rekayasa Pembangkit Energi', 'D4-TRPE', 'prodi', 101, '{urut}/JTM/{jenis}/{bulan}/{tahun}', 'D4', 1),
+(206, 'Teknologi Rekayasa Konversi Energi', 'D4-TRKE', 'prodi', 101, '{urut}/JTM/{jenis}/{bulan}/{tahun}', 'D4', 1),
+(207, 'Teknologi Rekayasa Pemeliharaan Alat Berat', 'D4-TRPAB', 'prodi', 101, '{urut}/JTM/{jenis}/{bulan}/{tahun}', 'D4', 1),
+
+-- 3. Jurusan Teknik Sipil & Prodi
 (102, 'Jurusan Teknik Sipil', 'JTS', 'jurusan', NULL, '{urut}/JTS/{jenis}/{bulan}/{tahun}', NULL, 1),
+(208, 'Konstruksi Sipil', 'D3-KS', 'prodi', 102, '{urut}/JTS/{jenis}/{bulan}/{tahun}', 'D3', 1),
+(209, 'Konstruksi Gedung', 'D3-KG', 'prodi', 102, '{urut}/JTS/{jenis}/{bulan}/{tahun}', 'D3', 1),
+(210, 'Teknik Perancangan Jalan dan Jembatan', 'D4-TPJJ', 'prodi', 102, '{urut}/JTS/{jenis}/{bulan}/{tahun}', 'D4', 1),
+(211, 'Teknik Konstruksi Gedung', 'D4-TKG', 'prodi', 102, '{urut}/JTS/{jenis}/{bulan}/{tahun}', 'D4', 1),
+
+-- 4. Jurusan Teknik Elektro & Prodi
 (103, 'Jurusan Teknik Elektro', 'JTE', 'jurusan', NULL, '{urut}/JTE/{jenis}/{bulan}/{tahun}', NULL, 1),
+(212, 'Elektronika Industri', 'D3-EI', 'prodi', 103, '{urut}/JTE/{jenis}/{bulan}/{tahun}', 'D3', 1),
+(213, 'Teknik Listrik', 'D3-TL', 'prodi', 103, '{urut}/JTE/{jenis}/{bulan}/{tahun}', 'D3', 1),
+(214, 'Telekomunikasi', 'D3-TEL', 'prodi', 103, '{urut}/JTE/{jenis}/{bulan}/{tahun}', 'D3', 1),
+(215, 'Instrumentasi Kontrol Industri', 'D4-IKI', 'prodi', 103, '{urut}/JTE/{jenis}/{bulan}/{tahun}', 'D4', 1),
+(216, 'Teknik Otomasi Listrik Industri', 'D4-TOLI', 'prodi', 103, '{urut}/JTE/{jenis}/{bulan}/{tahun}', 'D4', 1),
+(217, 'Broadband Multimedia', 'D4-BM', 'prodi', 103, '{urut}/JTE/{jenis}/{bulan}/{tahun}', 'D4', 1),
+
+-- 5. Jurusan Akuntansi & Prodi
 (104, 'Jurusan Akuntansi', 'JAK', 'jurusan', NULL, '{urut}/JAK/{jenis}/{bulan}/{tahun}', NULL, 1),
-(105, 'Jurusan Administrasi Bisnis', 'JAB', 'jurusan', NULL, '{urut}/JAB/{jenis}/{bulan}/{tahun}', NULL, 1),
-(106, 'Jurusan Teknik Geodesi', 'JGD', 'jurusan', NULL, '{urut}/JGD/{jenis}/{bulan}/{tahun}', NULL, 1),
-(107, 'Jurusan Bahasa Inggris', 'JBI', 'jurusan', NULL, '{urut}/JBI/{jenis}/{bulan}/{tahun}', NULL, 1),
--- 28 Program Studi Tambahan
-(201, 'D4 Teknik Mesin Produksi dan Perawatan', 'TM01', 'prodi', 101, '{urut}/JTM/{jenis}/{bulan}/{tahun}', 'D4', 1),
-(202, 'D3 Teknik Mesin', 'TM02', 'prodi', 101, '{urut}/JTM/{jenis}/{bulan}/{tahun}', 'D3', 1),
-(203, 'D4 Teknologi Rekayasa Manufaktur', 'TM03', 'prodi', 101, '{urut}/JTM/{jenis}/{bulan}/{tahun}', 'D4', 1),
-(204, 'D3 Teknologi Pengelasan', 'TM04', 'prodi', 101, '{urut}/JTM/{jenis}/{bulan}/{tahun}', 'D3', 1),
-(205, 'D4 Teknik Perancangan Jalan dan Jembatan', 'TS01', 'prodi', 102, '{urut}/JTS/{jenis}/{bulan}/{tahun}', 'D4', 1),
-(206, 'D3 Teknik Konstruksi Gedung', 'TS02', 'prodi', 102, '{urut}/JTS/{jenis}/{bulan}/{tahun}', 'D3', 1),
-(207, 'D4 Teknik Rekayasa Konstruksi Bangunan Air', 'TS03', 'prodi', 102, '{urut}/JTS/{jenis}/{bulan}/{tahun}', 'D4', 1),
-(208, 'D3 Teknik Sipil', 'TS04', 'prodi', 102, '{urut}/JTS/{jenis}/{bulan}/{tahun}', 'D3', 1),
-(209, 'D4 Teknik Elektronika', 'TE01', 'prodi', 103, '{urut}/JTE/{jenis}/{bulan}/{tahun}', 'D4', 1),
-(210, 'D3 Teknik Elektronika', 'TE02', 'prodi', 103, '{urut}/JTE/{jenis}/{bulan}/{tahun}', 'D3', 1),
-(211, 'D4 Teknik Listrik', 'TE03', 'prodi', 103, '{urut}/JTE/{jenis}/{bulan}/{tahun}', 'D4', 1),
-(212, 'D3 Teknik Telekomunikasi', 'TE04', 'prodi', 103, '{urut}/JTE/{jenis}/{bulan}/{tahun}', 'D3', 1),
-(213, 'D4 Akuntansi', 'AK01', 'prodi', 104, '{urut}/JAK/{jenis}/{bulan}/{tahun}', 'D4', 1),
-(214, 'D3 Akuntansi', 'AK02', 'prodi', 104, '{urut}/JAK/{jenis}/{bulan}/{tahun}', 'D3', 1),
-(215, 'D4 Akuntansi Perpajakan', 'AK03', 'prodi', 104, '{urut}/JAK/{jenis}/{bulan}/{tahun}', 'D4', 1),
-(216, 'D3 Komputerisasi Akuntansi', 'AK04', 'prodi', 104, '{urut}/JAK/{jenis}/{bulan}/{tahun}', 'D3', 1),
-(217, 'D4 Administrasi Bisnis', 'AB01', 'prodi', 105, '{urut}/JAB/{jenis}/{bulan}/{tahun}', 'D4', 1),
-(218, 'D3 Administrasi Bisnis', 'AB02', 'prodi', 105, '{urut}/JAB/{jenis}/{bulan}/{tahun}', 'D3', 1),
-(219, 'D4 Bisnis Digital', 'AB03', 'prodi', 105, '{urut}/JAB/{jenis}/{bulan}/{tahun}', 'D4', 1),
-(220, 'D3 Manajemen Pemasaran', 'AB04', 'prodi', 105, '{urut}/JAB/{jenis}/{bulan}/{tahun}', 'D3', 1),
-(221, 'D4 Teknik Geodesi', 'GD01', 'prodi', 106, '{urut}/JGD/{jenis}/{bulan}/{tahun}', 'D4', 1),
-(222, 'D3 Survei dan Pemetaan', 'GD02', 'prodi', 106, '{urut}/JGD/{jenis}/{bulan}/{tahun}', 'D3', 1),
-(223, 'D4 Teknik Geomatika', 'GD03', 'prodi', 106, '{urut}/JGD/{jenis}/{bulan}/{tahun}', 'D4', 1),
-(224, 'D3 Sistem Informasi Geografis', 'GD04', 'prodi', 106, '{urut}/JGD/{jenis}/{bulan}/{tahun}', 'D3', 1),
-(225, 'D4 Bahasa Inggris untuk Komunikasi Bisnis dan Profesional', 'BI01', 'prodi', 107, '{urut}/JBI/{jenis}/{bulan}/{tahun}', 'D4', 1),
-(226, 'D3 Bahasa Inggris', 'BI02', 'prodi', 107, '{urut}/JBI/{jenis}/{bulan}/{tahun}', 'D3', 1),
-(227, 'D4 Bisnis Internasional', 'BI03', 'prodi', 107, '{urut}/JBI/{jenis}/{bulan}/{tahun}', 'D4', 1),
-(228, 'D3 Usaha Perjalanan Wisata', 'BI04', 'prodi', 107, '{urut}/JBI/{jenis}/{bulan}/{tahun}', 'D3', 1)
+(218, 'Akuntansi', 'D3-AK', 'prodi', 104, '{urut}/JAK/{jenis}/{bulan}/{tahun}', 'D3', 1),
+(219, 'Keuangan dan Perbankan', 'D3-KP', 'prodi', 104, '{urut}/JAK/{jenis}/{bulan}/{tahun}', 'D3', 1),
+(220, 'Akuntansi Keuangan', 'D4-AK', 'prodi', 104, '{urut}/JAK/{jenis}/{bulan}/{tahun}', 'D4', 1),
+(221, 'Keuangan dan Perbankan', 'D4-KP', 'prodi', 104, '{urut}/JAK/{jenis}/{bulan}/{tahun}', 'D4', 1),
+(222, 'Keuangan dan Perbankan Syariah', 'D4-KPS', 'prodi', 104, '{urut}/JAK/{jenis}/{bulan}/{tahun}', 'D4', 1),
+(223, 'Manajemen Keuangan', 'D4-MK', 'prodi', 104, '{urut}/JAK/{jenis}/{bulan}/{tahun}', 'D4', 1),
+(224, 'Manajemen Pemasaran (WNBK)', 'D3-MP-WNBK', 'prodi', 104, '{urut}/JAK/{jenis}/{bulan}/{tahun}', 'D3', 1),
+
+-- 6. Jurusan Administrasi Niaga & Prodi
+(105, 'Jurusan Administrasi Niaga', 'JAN', 'jurusan', NULL, '{urut}/JAN/{jenis}/{bulan}/{tahun}', NULL, 1),
+(225, 'Administrasi Bisnis', 'D3-AB', 'prodi', 105, '{urut}/JAN/{jenis}/{bulan}/{tahun}', 'D3', 1),
+(226, 'Administrasi Bisnis Terapan', 'D4-ABT', 'prodi', 105, '{urut}/JAN/{jenis}/{bulan}/{tahun}', 'D4', 1),
+(227, 'Usaha Jasa Konvensi, Perjalanan Insentif dan Pameran / MICE', 'D4-MICE', 'prodi', 105, '{urut}/JAN/{jenis}/{bulan}/{tahun}', 'D4', 1),
+(228, 'Bahasa Inggris untuk Komunikasi Bisnis dan Profesional', 'D4-BISPRO', 'prodi', 105, '{urut}/JAN/{jenis}/{bulan}/{tahun}', 'D4', 1),
+
+-- 7. Jurusan Teknik Grafika dan Penerbitan & Prodi
+(106, 'Jurusan Teknik Grafika dan Penerbitan', 'JTGP', 'jurusan', NULL, '{urut}/JTGP/{jenis}/{bulan}/{tahun}', NULL, 1),
+(229, 'Penerbitan', 'D3-PNB', 'prodi', 106, '{urut}/JTGP/{jenis}/{bulan}/{tahun}', 'D3', 1),
+(230, 'Teknik Grafika', 'D3-TG', 'prodi', 106, '{urut}/JTGP/{jenis}/{bulan}/{tahun}', 'D3', 1),
+(231, 'Desain Grafis', 'D4-DG', 'prodi', 106, '{urut}/JTGP/{jenis}/{bulan}/{tahun}', 'D4', 1),
+(232, 'Teknologi Industri Cetak Kemasan', 'D4-TICK', 'prodi', 106, '{urut}/JTGP/{jenis}/{bulan}/{tahun}', 'D4', 1),
+(233, 'Teknologi Rekayasa Cetak Dan Grafis 3 Dimensi', 'D4-TRCG3D', 'prodi', 106, '{urut}/JTGP/{jenis}/{bulan}/{tahun}', 'D4', 1)
 ON DUPLICATE KEY UPDATE 
     name = VALUES(name), 
     code = VALUES(code),
@@ -157,8 +173,8 @@ ON DUPLICATE KEY UPDATE
 -- 6. Profil Dosen
 -- ----------------------------------------------------------------------------
 INSERT INTO lecturers (id, user_id, nip, nidn, name, academic_unit_id, position, phone) VALUES
-(1, 3, '197505052003122002', '0005057501', 'Dr. Siti - Kaprodi TI', 2, 'Ketua Program Studi Teknik Informatika', '081234567892'),
-(2, 4, '197002021998031001', '0002027001', 'Prof. Ahmad - Kajur JTIK', 1, 'Ketua Jurusan TIK', '081234567893'),
+(1, 3, '197505052003122002', '0005057501', 'Dr. Siti', 2, 'Ketua Program Studi Teknik Informatika', '081234567892'),
+(2, 4, '197002021998031001', '0002027001', 'Prof. Ahmad', 1, 'Ketua Jurusan TIK', '081234567893'),
 (3, 5, '197203031997021001', '0003037201', 'Dr. Budi Santoso, M.T.', 1, 'Dosen Penguji / Pembimbing', '081234567895'),
 (4, 6, '196808121994031002', '0012086801', 'Ir. Hendra Wijaya, M.T.', 1, 'Sekretaris Jurusan', '081234567896'),
 (5, 7, '198204152008122001', '0015048201', 'Dr. Rina Kartika, M.Kom.', 1, 'Dosen Jurusan TIK', '081298765431'),
@@ -270,10 +286,10 @@ WHERE NOT EXISTS (
 );
 
 INSERT INTO position_history (position_id, previous_lecturer_id, new_lecturer_id, status, start_date, end_date, affected_documents_count, notes, changed_by, created_at)
-SELECT 3201, 4, 1, 'plt', '2026-06-01', '2026-11-24', 8, 'Pelaksana Tugas Kaprodi Teknik Mesin Produksi dan Perawatan.', 900, '2026-06-01 10:30:00'
+SELECT 3201, 4, 1, 'plt', '2026-06-01', '2026-11-24', 8, 'Pelaksana Tugas Kaprodi Teknik Mesin.', 900, '2026-06-01 10:30:00'
 FROM DUAL
 WHERE NOT EXISTS (
-    SELECT 1 FROM position_history WHERE position_id = 3201 AND notes = 'Pelaksana Tugas Kaprodi Teknik Mesin Produksi dan Perawatan.'
+    SELECT 1 FROM position_history WHERE position_id = 3201 AND notes = 'Pelaksana Tugas Kaprodi Teknik Mesin.'
 );
 
 -- ----------------------------------------------------------------------------
@@ -304,8 +320,6 @@ ON DUPLICATE KEY UPDATE
 -- 8. Master Template Dokumen & Riwayat Versi Resmi
 -- ----------------------------------------------------------------------------
 INSERT INTO document_templates (id, document_type_id, academic_unit_id, name, description, file_path, version, uploaded_by, is_active) VALUES
-(1, 2, 2, 'Surat Pengantar Magang', 'Pengantar resmi untuk permohonan magang ke perusahaan atau instansi mitra industri.', 'storage/templates/template_pengantar_magang.pdf', 2, 2, 1),
-(2, 2, 2, 'Surat Rekomendasi Magang', 'Rekomendasi dari pimpinan program studi untuk kebutuhan seleksi magang bersertifikat.', 'storage/templates/template_rekomendasi_magang.pdf', 1, 2, 1),
 (3, 1, 2, 'Surat Keterangan Mahasiswa Aktif', 'Bukti status mahasiswa aktif untuk keperluan beasiswa, tunjangan, atau instansi luar.', 'storage/templates/template_surat_aktif.pdf', 3, 2, 1),
 (4, 6, 2, 'Surat Rekomendasi Lomba', 'Template surat delegasi resmi mahasiswa untuk kegiatan perlombaan.', 'storage/templates/template_rekomendasi_lomba.pdf', 1, 2, 1)
 ON DUPLICATE KEY UPDATE 
@@ -671,8 +685,8 @@ FROM DUAL
 WHERE NOT EXISTS (SELECT 1 FROM audit_logs WHERE action = 'master_admin.jurusan_update' AND description = 'Memperbarui format nomor surat Jurusan Teknik Sipil');
 
 INSERT INTO audit_logs (user_id, action, description, ip_address, academic_unit_id, created_at)
-SELECT 911, 'staff.user_update', 'Memperbarui data admin prodi Teknologi Rekayasa Perangkat Lunak', '127.0.0.1', 3, '2026-11-07 16:48:00'
+SELECT 911, 'staff.user_update', 'Memperbarui data admin prodi Teknik Multimedia Digital', '127.0.0.1', 3, '2026-11-07 16:48:00'
 FROM DUAL
-WHERE NOT EXISTS (SELECT 1 FROM audit_logs WHERE action = 'staff.user_update' AND description = 'Memperbarui data admin prodi Teknologi Rekayasa Perangkat Lunak');
+WHERE NOT EXISTS (SELECT 1 FROM audit_logs WHERE action = 'staff.user_update' AND description = 'Memperbarui data admin prodi Teknik Multimedia Digital');
 
 SET FOREIGN_KEY_CHECKS = 1;
