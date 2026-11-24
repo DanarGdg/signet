@@ -774,6 +774,17 @@ class Document extends Model {
             return false;
         }
 
+        // 1. Staff TU pembuat dokumen selalu memiliki hak akses (early return, misal pratinjau draf surat dari tiket dosen/internal)
+        $stmtCreator = $this->db->prepare("
+            SELECT 1 FROM {$this->table}
+            WHERE id = :doc_id AND created_by = :staff_user_id
+            LIMIT 1
+        ");
+        $stmtCreator->execute(['doc_id' => $documentId, 'staff_user_id' => $staffUserId]);
+        if ($stmtCreator->fetchColumn() !== false) {
+            return true;
+        }
+
         $unitType = $this->resolveStaffUnitType($staffUserId);
         if ($unitType === null) {
             return false;
@@ -806,16 +817,64 @@ class Document extends Model {
             return false;
         }
 
-        $params = ['doc_id' => $documentId];
+        // 2. Evaluasi kewenangan unit staf atas dokumen pemohon dosen, internal, atau mahasiswa
+        $params = [
+            'doc_id'               => $documentId,
+            'scope_applicant_unit' => (int) $unitId,
+        ];
+
+        $effectiveUnit = 'COALESCE(d.applicant_academic_unit_id, s.academic_unit_id, l.academic_unit_id)';
+
+        if (strtolower($unitType) === 'jurusan') {
+            $params['scope_parent_unit'] = (int) $unitId;
+            $params['scope_owner_unit']  = (int) $unitId;
+
+            $unitCondition = "(
+                {$effectiveUnit} = :scope_applicant_unit
+                OR {$effectiveUnit} IN (
+                    SELECT child.id FROM academic_units child
+                    WHERE child.parent_id = :scope_parent_unit
+                )
+            )";
+
+            $studentReviewScopeCondition = "
+                dt.review_scope = 'jurusan'
+                AND dt.academic_unit_id = :scope_owner_unit
+            ";
+        } else {
+            // prodi
+            $params['scope_owner_unit']    = (int) $unitId;
+            $params['scope_parent_lookup'] = (int) $unitId;
+
+            $unitCondition = "{$effectiveUnit} = :scope_applicant_unit";
+
+            $studentReviewScopeCondition = "
+                dt.review_scope = 'prodi'
+                AND (
+                    dt.academic_unit_id = :scope_owner_unit
+                    OR dt.academic_unit_id IS NULL
+                    OR dt.academic_unit_id = (
+                        SELECT parent_id FROM academic_units
+                        WHERE id = :scope_parent_lookup AND type = 'prodi'
+                    )
+                )
+            ";
+        }
+
         $sql = "
             SELECT d.id
             FROM {$this->table} d
             JOIN document_types dt ON dt.id = d.document_type_id
             LEFT JOIN students s ON s.user_id = d.applicant_user_id AND d.applicant_type = 'mahasiswa'
+            LEFT JOIN lecturers l ON l.user_id = d.applicant_user_id AND d.applicant_type = 'dosen'
             WHERE d.id = :doc_id
+              AND {$unitCondition}
+              AND (
+                  d.applicant_type IN ('dosen', 'unit_internal')
+                  OR (d.applicant_type = 'mahasiswa' AND {$studentReviewScopeCondition})
+              )
+            LIMIT 1
         ";
-        $sql .= $this->staffScopePredicate($unitType, (int) $unitId, $params);
-        $sql .= " LIMIT 1";
 
         $stmt = $this->db->prepare($sql);
         $stmt->execute($params);
@@ -860,7 +919,7 @@ class Document extends Model {
     /**
      * Mengambil antrean dokumen untuk Staff TU berdasarkan unit akademik & tab status (v2).
      */
-    public function getStaffQueue(int $academicUnitId, string $unitType = 'prodi', string $tab = 'needs_review', ?string $search = null, ?int $typeId = null): array {
+    public function getStaffQueue(int $academicUnitId, string $unitType = 'prodi', string $tab = 'needs_review', ?string $search = null, ?int $typeId = null, ?int $excludeCreatedBy = null): array {
         $sql = "
             SELECT 
                 d.id,
@@ -894,7 +953,13 @@ class Document extends Model {
         ";
         $params = [];
 
+        if ($excludeCreatedBy !== null) {
+            $sql .= " AND (d.created_by IS NULL OR d.created_by != :exclude_created_by)";
+            $params['exclude_created_by'] = $excludeCreatedBy;
+        }
+
         $sql .= $this->staffScopePredicate($unitType, $academicUnitId, $params);
+
 
         if ($tab === 'needs_review') {
             $sql .= " AND d.status = 'checking_staff'";
@@ -922,13 +987,90 @@ class Document extends Model {
         $sql .= " ORDER BY d.created_at DESC";
         $stmt = $this->db->prepare($sql);
         $stmt->execute($params);
-        return $stmt->fetchAll(\PDO::FETCH_ASSOC);
+        $documents = $stmt->fetchAll(\PDO::FETCH_ASSOC);
+
+        if (empty($documents)) {
+            return [];
+        }
+
+        $docIds = array_column($documents, 'id');
+        $stepsByDoc = [];
+        if (!empty($docIds)) {
+            $inPlaceholders = implode(',', array_fill(0, count($docIds), '?'));
+            $stepSql = "
+                SELECT das.id,
+                       das.document_id,
+                       das.step_order,
+                       das.approver_user_id AS verifier_id,
+                       das.role_type,
+                       das.role_label,
+                       das.action_type,
+                       CASE 
+                           WHEN das.status = 'pending' AND das.step_order = d.current_step AND d.status IN ('in_verification', 'waiting_signature') THEN 'active'
+                           ELSE das.status 
+                       END AS status,
+                       das.status AS raw_status,
+                       das.decision_note AS notes,
+                       das.rejection_reason,
+                       das.action_at,
+                       das.created_at,
+                       COALESCE(l.name, st.name, 'Pejabat') AS verifier_name,
+                       l.position AS verifier_position,
+                       COALESCE(l.nip, st.nip, '-') AS verifier_nip,
+                       au.name AS verifier_unit
+                FROM document_approval_steps das
+                JOIN documents d ON das.document_id = d.id
+                LEFT JOIN lecturers l ON das.approver_user_id = l.user_id
+                LEFT JOIN staff st ON das.approver_user_id = st.user_id
+                LEFT JOIN academic_units au ON COALESCE(l.academic_unit_id, st.academic_unit_id) = au.id
+                WHERE das.document_id IN ($inPlaceholders)
+                  AND das.step_order > 0
+                  AND das.role_type != 'staff_tu'
+                ORDER BY das.step_order ASC
+            ";
+            $stepStmt = $this->db->prepare($stepSql);
+            $stepStmt->execute($docIds);
+            while ($stepRow = $stepStmt->fetch(\PDO::FETCH_ASSOC)) {
+                $stepsByDoc[(int)$stepRow['document_id']][] = $stepRow;
+            }
+        }
+
+        foreach ($documents as &$doc) {
+            $docId = (int)$doc['id'];
+            $docSteps = $stepsByDoc[$docId] ?? [];
+            if (empty($docSteps) && !empty($doc['document_type_id'])) {
+                // Fallback ke blueprint approval_routes bila belum ada baris transaksional
+                $bpStmt = $this->db->prepare("
+                    SELECT role_label, role_type, action_type, step_order
+                    FROM approval_routes 
+                    WHERE document_type_id = :type_id 
+                    ORDER BY step_order ASC
+                ");
+                $bpStmt->execute(['type_id' => (int)$doc['document_type_id']]);
+                $bpRows = $bpStmt->fetchAll(\PDO::FETCH_ASSOC);
+                foreach ($bpRows as $bp) {
+                    $docSteps[] = [
+                        'step_order'    => (int)($bp['step_order'] ?? 1),
+                        'role_label'    => $bp['role_label'] ?? '',
+                        'role_type'     => $bp['role_type'] ?? 'verifikator',
+                        'action_type'   => $bp['action_type'] ?? 'verify',
+                        'status'        => 'pending',
+                        'verifier_name' => 'Pejabat',
+                    ];
+                }
+            }
+            $doc['steps'] = $docSteps;
+            $doc['approval_steps'] = $docSteps;
+        }
+        unset($doc);
+
+        return $documents;
     }
 
     /**
      * Menghitung counter antrean dokumen Staff TU untuk 4 tab dan stat cards (v2).
      */
-    public function getStaffQueueCounts(int $academicUnitId, string $unitType = 'prodi'): array {
+    public function getStaffQueueCounts(int $academicUnitId, string $unitType = 'prodi', ?int $excludeCreatedBy = null): array {
         $sql = "
             SELECT d.status, COUNT(*) AS total
             FROM {$this->table} d
@@ -938,7 +1080,13 @@ class Document extends Model {
         ";
         $params = [];
 
+        if ($excludeCreatedBy !== null) {
+            $sql .= " AND (d.created_by IS NULL OR d.created_by != :exclude_created_by)";
+            $params['exclude_created_by'] = $excludeCreatedBy;
+        }
+
         $sql .= $this->staffScopePredicate($unitType, $academicUnitId, $params);
+
 
         $sql .= " GROUP BY d.status";
         $stmt = $this->db->prepare($sql);
@@ -980,7 +1128,13 @@ class Document extends Model {
             WHERE d.status = 'signed' AND DATE(d.updated_at) = CURRENT_DATE
         ";
         $paramsToday = [];
+        if ($excludeCreatedBy !== null) {
+            $sqlToday .= " AND (d.created_by IS NULL OR d.created_by != :exclude_created_by)";
+            $paramsToday['exclude_created_by'] = $excludeCreatedBy;
+        }
+
         $sqlToday .= $this->staffScopePredicate($unitType, $academicUnitId, $paramsToday);
+
         $stmtToday = $this->db->prepare($sqlToday);
         $stmtToday->execute($paramsToday);
         $counts['completed_today'] = (int) $stmtToday->fetchColumn();

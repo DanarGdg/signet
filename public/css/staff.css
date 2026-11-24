@@ -459,6 +459,8 @@
 .staff-flow-chain-figma {
     display: inline-flex;
     align-items: center;
+    justify-content: center;
+    flex-wrap: wrap;
     gap: 6px;
     font-size: 11px;
 }
@@ -871,8 +873,7 @@
     left: 0;
     width: 100vw;
     height: 100vh;
-    background: rgba(11, 31, 58, 0.45);
-    backdrop-filter: blur(3px);
+    background: rgba(15, 23, 42, 0.65);
     z-index: 2000;
     display: none;
     align-items: center;
@@ -880,11 +881,19 @@
     padding: 20px;
     box-sizing: border-box;
     overflow: hidden;
-    animation: fadeInModal 0.2s ease-out;
+    animation: fadeInModal 0.15s ease-out;
 }
 
 .staff-modal-backdrop.active {
     display: flex !important;
+}
+
+/* Isolasi Event Pointer Iframe saat Modal Aktif (Mencegah GPU Bottleneck & Compositor Repaint Lag) */
+body.modal-open .doc-iframe-container-full,
+body.modal-open .doc-preview-iframe-full,
+body.modal-open #docPreviewIframe,
+body.modal-open #docIframeContainer {
+    pointer-events: none !important;
 }
 
 @keyframes fadeInModal {
@@ -908,7 +917,7 @@
     flex-direction: column;
     overflow: hidden;
     margin: auto;
-    animation: zoomInModal 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+    animation: fadeInModal 0.15s ease-out;
 }
 
 .staff-modal-dialog.modal-lg {
@@ -925,12 +934,10 @@
 
 @keyframes zoomInModal {
     from {
-        transform: scale(0.95);
         opacity: 0;
     }
 
     to {
-        transform: scale(1);
         opacity: 1;
     }
 }
@@ -1921,6 +1928,19 @@
     background: #E2E8F0;
 }
 
+.btn-version-pill:disabled,
+.btn-version-pill.disabled {
+    cursor: not-allowed !important;
+    opacity: 0.5;
+    background: #F1F5F9;
+    color: #94A3B8;
+}
+
+.btn-version-pill:disabled:hover,
+.btn-version-pill.disabled:hover {
+    background: #F1F5F9;
+}
+
 .pill-tag-empty {
     font-size: 11px;
     color: #94A3B8;
@@ -2468,6 +2488,15 @@
     background: #09627C;
 }
 
+.btn-decision-forward-figma:disabled,
+.btn-decision-forward-figma[disabled] {
+    opacity: 0.45;
+    cursor: not-allowed;
+    background: #94A3B8;
+    box-shadow: none;
+    pointer-events: none;
+}
+
 /* Responsiveness: Stack columns gracefully on smaller viewports */
 @media (max-width: 1024px) {
     .staff-detail-meta-row {
@@ -2563,3 +2592,1221 @@
 }
 
 .staff-icon-action-group { display: inline-flex; align-items: center; gap: 8px; }
+
+/* ===================================================
+   Tombol Aksi Katalog Template Surat (Figma #276:414)
+   =================================================== */
+.staff-actions-group {
+    display: inline-flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px;
+}
+
+.btn-unduh-teal {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    background: #0C7D9E;
+    color: #FFFFFF;
+    border: none;
+    border-radius: 8px;
+    padding: 10px 12px;
+    font-family: 'DM Sans', sans-serif;
+    font-size: 14px;
+    font-weight: 500;
+    text-decoration: none;
+    cursor: pointer;
+    transition: background 0.15s ease, transform 0.1s ease;
+    white-space: nowrap;
+}
+
+.btn-unduh-teal:hover {
+    background: #096A86;
+    color: #FFFFFF;
+}
+
+.btn-unggah-outline {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    background: #FFFFFF;
+    border: 1px solid #0C7D9E;
+    color: #0C7D9E;
+    border-radius: 8px;
+    padding: 10px 12px;
+    font-family: 'DM Sans', sans-serif;
+    font-size: 14px;
+    font-weight: 500;
+    text-decoration: none;
+    cursor: pointer;
+    transition: background 0.15s ease, color 0.15s ease;
+    white-space: nowrap;
+}
+
+.btn-unggah-outline:hover {
+    background: #F0F9FC;
+    color: #096A86;
+}
+
+.btn-icon-square {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    min-width: 36px;
+    min-height: 36px;
+    background: #FFFFFF;
+    border: 1px solid #DDE3EC;
+    border-radius: 8px;
+    color: #5B6B82;
+    cursor: pointer;
+    transition: border-color 0.15s ease, background 0.15s ease;
+    text-decoration: none;
+    padding: 0;
+}
+
+.btn-icon-square:hover {
+    border-color: #0C7D9E;
+    background: #F8FAFC;
+    color: #0C7D9E;
+}
+
+/* ===================================================
+   Floating Modal Overlay Standar SIGNET (Z-Index: 2000)
+   =================================================== */
+.modal-signet-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 2000;
+    background: rgba(11, 31, 58, 0.5);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    backdrop-filter: blur(2px);
+}
+
+.modal-signet-dialog {
+    background: #FFFFFF;
+    border-radius: 8px;
+    max-height: 90vh;
+    overflow-y: auto;
+    position: relative;
+    box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
+}
+
+/* ===================================================
+   Master Jenis Dokumen (Figma #277:1250, #277:1371, #277:1647, #244:123)
+   =================================================== */
+
+/* Status Tab Pills (Semua | Aktif | Nonaktif) */
+.tab-status-group {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.tab-status-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 7px 14px;
+    border-radius: 6px;
+    border: 1px solid #DDE3EC;
+    background: #FFFFFF;
+    color: #475569;
+    font-size: 13px;
+    font-weight: 500;
+    text-decoration: none;
+    cursor: pointer;
+    transition: all 0.15s ease;
+    white-space: nowrap;
+}
+
+.tab-status-btn:not(.active):hover {
+    background: #F8FAFC;
+    border-color: #CBD5E1;
+    color: #0B1F3A;
+}
+
+.tab-status-btn.active {
+    background: #E6F4F8;
+    color: #0C7D9E;
+    border-color: #93D2E2;
+    font-weight: 600;
+}
+
+.tab-status-count {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 20px;
+    height: 18px;
+    padding: 0 6px;
+    font-size: 11px;
+    font-weight: 700;
+    border-radius: 999px;
+    background: #E2E8F0;
+    color: #475569;
+    transition: all 0.15s ease;
+}
+
+.tab-status-btn.active .tab-status-count {
+    background: #0C7D9E;
+    color: #FFFFFF;
+}
+
+/* System Locked Row (Figma #277:1647) */
+.system-locked-row {
+    background: #F8FAFC;
+    border: 1px solid #E2E8F0;
+    border-radius: 6px;
+    padding: 14px 20px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    margin-top: 16px;
+}
+
+.system-locked-left {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+}
+
+.system-locked-icon {
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    background: #EEF2F6;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+
+.system-locked-name {
+    font-size: 14px;
+    font-weight: 600;
+    color: #1E293B;
+}
+
+.badge-system-default {
+    display: inline-flex;
+    align-items: center;
+    padding: 3px 8px;
+    border-radius: 4px;
+    background: #EEF2F6;
+    color: #475569;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.3px;
+}
+
+.system-locked-desc {
+    font-size: 13px;
+    color: #64748B;
+    line-height: 1.4;
+}
+
+.system-locked-tag {
+    padding: 4px 10px;
+    border-radius: 4px;
+    background: #E2E8F0;
+    color: #475569;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.5px;
+    text-transform: uppercase;
+    white-space: nowrap;
+}
+
+/* Table Flow Badges & Status Badges (Figma #277:1371) */
+.badge-cat-pill {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 8px;
+    border-radius: 4px;
+    font-size: 11px;
+    font-weight: 600;
+    background: #E6F4F8;
+    color: #064559;
+    border: 1px solid #B8E1ED;
+    white-space: nowrap;
+}
+
+.flow-direct-dosen-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 10px;
+    border-radius: 4px;
+    background: #F1F5F9;
+    border: 1px solid #E2E8F0;
+    font-size: 12px;
+    font-weight: 500;
+    color: #475569;
+    white-space: nowrap;
+}
+
+.flow-steps-wrapper {
+    display: inline-flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+}
+
+.flow-steps-chain {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+    justify-content: center;
+}
+
+.flow-step-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 3px 8px;
+    border-radius: 4px;
+    background: #E6F4F8;
+    border: 1px solid #B8E1ED;
+    font-size: 12px;
+    font-weight: 500;
+    color: #0C7D9E;
+    white-space: nowrap;
+}
+
+.flow-signature-subtext {
+    font-size: 11px;
+    color: #64748B;
+    font-weight: 400;
+}
+
+.template-mono-ver {
+    font-family: 'DM Mono', monospace, ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas;
+    font-size: 12px;
+    font-weight: 600;
+    color: #0C7D9E;
+    background: #F0F9FC;
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 4px;
+    border: 1px solid #D1ECF4;
+}
+
+.template-date-sub {
+    font-size: 11px;
+    color: #64748B;
+    margin-top: 4px;
+}
+
+.status-dot-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 10px;
+    border-radius: 9999px;
+    font-size: 12px;
+    font-weight: 500;
+    white-space: nowrap;
+}
+
+.status-dot-badge .status-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    display: inline-block;
+}
+
+.status-dot-badge.active {
+    background: #ECFDF5;
+    color: #065F46;
+    border: 1px solid #A7F3D0;
+}
+
+.status-dot-badge.active .status-dot {
+    background: #10B981;
+}
+
+.status-dot-badge.inactive {
+    background: #F1F5F9;
+    color: #475569;
+    border: 1px solid #CBD5E1;
+}
+
+.status-dot-badge.inactive .status-dot {
+    background: #94A3B8;
+}
+
+.btn-edit-outline {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 6px 14px;
+    border-radius: 4px;
+    font-size: 13px;
+    font-weight: 500;
+    text-decoration: none;
+    background: #FFFFFF;
+    border: 1px solid #CBD5E1;
+    color: #0C7D9E;
+    transition: all 0.15s ease;
+}
+
+.btn-edit-outline:hover {
+    background: #F0F9FC;
+    border-color: #0C7D9E;
+    color: #096A86;
+}
+
+/* Pagination Bar (Figma #277:1663) */
+.staff-pagination-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    margin-top: 20px;
+    flex-wrap: wrap;
+}
+
+.staff-pagination-info {
+    font-size: 13px;
+    color: #64748B;
+}
+
+.staff-page-btn {
+    width: 32px;
+    height: 32px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid #DDE3EC;
+    background: #FFFFFF;
+    border-radius: 4px;
+    font-size: 13px;
+    font-weight: 500;
+    color: #334155;
+    cursor: pointer;
+    transition: all 0.15s ease;
+}
+
+.staff-page-btn.active {
+    background: #0C7D9E;
+    border-color: #0C7D9E;
+    color: #FFFFFF;
+    font-weight: 600;
+}
+
+.staff-page-btn:not(.active):not(:disabled):hover {
+    background: #F8FAFC;
+    border-color: #CBD5E1;
+    color: #0B1F3A;
+}
+
+/* Empty State (Figma #244:123) */
+.staff-empty-state-box {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 48px 24px;
+    text-align: center;
+    border: 1px dashed #DDE3EC;
+    border-radius: 8px;
+    background: #F8FAFC;
+    margin-bottom: 24px;
+}
+
+.staff-empty-icon-circle {
+    width: 64px;
+    height: 64px;
+    border-radius: 50%;
+    background: #E6F4F8;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-bottom: 16px;
+}
+
+.staff-empty-title {
+    font-size: 16px;
+    font-weight: 600;
+    color: #0B1F3A;
+    margin: 0 0 6px 0;
+}
+
+.staff-empty-desc {
+    font-size: 14px;
+    color: #64748B;
+    margin: 0 0 20px 0;
+    max-width: 400px;
+}
+
+/* ===================================================
+   Document Type Form (Tambah & Edit) — Figma #255:1050 & #252:237
+   =================================================== */
+
+/* 2-Column Grid Layout */
+.doc-type-grid {
+    display: grid;
+    grid-template-columns: 1.2fr 1fr;
+    gap: 24px;
+    align-items: start;
+    margin-bottom: 24px;
+}
+
+@media (max-width: 1024px) {
+    .doc-type-grid {
+        grid-template-columns: 1fr;
+    }
+}
+
+/* Form Section Card */
+.form-section-card {
+    background: #FFFFFF;
+    border: 1px solid #DDE3EC;
+    border-radius: 6px;
+    padding: 24px;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
+    margin-bottom: 24px;
+}
+
+.form-section-card:last-child {
+    margin-bottom: 0;
+}
+
+.form-section-title {
+    font-size: 18px;
+    font-weight: 600;
+    color: #1E293B;
+    margin: 0 0 20px 0;
+}
+
+/* Form Fields & Controls */
+.form-field-group {
+    margin-bottom: 20px;
+    display: flex;
+    flex-direction: column;
+}
+
+.form-field-group:last-child {
+    margin-bottom: 0;
+}
+
+.form-field-label {
+    display: block;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.5px;
+    text-transform: uppercase;
+    color: #475569;
+    margin-bottom: 8px;
+}
+
+.form-field-subtext {
+    font-size: 12px;
+    color: #64748B;
+    line-height: 1.45;
+    margin-top: 6px;
+}
+
+.form-control-signet {
+    width: 100%;
+    background: #FFFFFF;
+    border: 1px solid #CBD5E1;
+    border-radius: 6px;
+    padding: 10px 14px;
+    font-size: 14px;
+    font-family: inherit;
+    color: #1E293B;
+    outline: none;
+    box-sizing: border-box;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.form-control-signet:focus {
+    border-color: #0C7D9E;
+    box-shadow: 0 0 0 3px rgba(12, 125, 158, 0.15);
+}
+
+.form-control-signet:disabled,
+.form-control-signet[readonly] {
+    background: #F8FAFC;
+    color: #64748B;
+    cursor: not-allowed;
+    border-color: #E2E8F0;
+}
+
+/* Radio Cards Pilihan Alur Penugasan */
+.radio-cards-row {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 16px;
+    margin-bottom: 16px;
+}
+
+.radio-card-option {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    padding: 16px;
+    background: #FFFFFF;
+    border: 1.5px solid #CBD5E1;
+    border-radius: 6px;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    position: relative;
+    user-select: none;
+    box-sizing: border-box;
+}
+
+.radio-card-option:hover {
+    border-color: #0C7D9E;
+    background: #F8FAFC;
+}
+
+.radio-card-option.active,
+.radio-card-option:has(input[type="radio"]:checked) {
+    border-color: #0C7D9E;
+    background: #F0F9FC;
+    box-shadow: 0 0 0 1px #0C7D9E;
+}
+
+.radio-card-option input[type="radio"] {
+    position: absolute;
+    opacity: 0;
+    pointer-events: none;
+    margin: 0;
+}
+
+.radio-card-dot {
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    border: 2px solid #94A3B8;
+    background: #FFFFFF;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    margin-top: 2px;
+    transition: all 0.2s ease;
+}
+
+.radio-card-dot-inner {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: transparent;
+    transition: background 0.2s ease;
+}
+
+.radio-card-option.active .radio-card-dot,
+.radio-card-option:has(input[type="radio"]:checked) .radio-card-dot {
+    border-color: #0C7D9E;
+}
+
+.radio-card-option.active .radio-card-dot-inner,
+.radio-card-option:has(input[type="radio"]:checked) .radio-card-dot-inner {
+    background: #0C7D9E;
+}
+
+.radio-card-content {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.radio-card-title {
+    font-size: 14px;
+    font-weight: 600;
+    color: #1E293B;
+    line-height: 1.3;
+}
+
+.radio-card-desc {
+    font-size: 12px;
+    color: #64748B;
+    line-height: 1.4;
+}
+
+/* Template Upload Dropzone */
+.template-upload-dropzone {
+    border: 2px dashed #CBD5E1;
+    border-radius: 6px;
+    padding: 32px 20px;
+    text-align: center;
+    background: #F8FAFC;
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+.template-upload-dropzone:hover {
+    border-color: #0C7D9E;
+    background: #F0F9FC;
+}
+
+.dropzone-icon-circle {
+    width: 48px;
+    height: 48px;
+    border-radius: 50%;
+    background: #E6F4F8;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    margin-bottom: 12px;
+}
+
+.dropzone-main-text {
+    font-size: 14px;
+    font-weight: 600;
+    color: #1E293B;
+    margin-bottom: 6px;
+}
+
+.dropzone-sub-text {
+    font-size: 12px;
+    color: #64748B;
+    line-height: 1.45;
+}
+
+/* Rules Section */
+.rules-row {
+    display: flex;
+    gap: 16px;
+    margin-bottom: 16px;
+    align-items: flex-start;
+}
+
+.rules-label-col {
+    width: 130px;
+    flex-shrink: 0;
+    font-size: 12px;
+    font-weight: 700;
+    color: #475569;
+    letter-spacing: 0.5px;
+    text-transform: uppercase;
+    padding-top: 4px;
+}
+
+.rules-chips-col {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    flex: 1;
+    align-items: center;
+}
+
+.rule-chip {
+    background: #F1F5F9;
+    border: 1px solid #E2E8F0;
+    border-radius: 6px;
+    padding: 6px 12px;
+    font-size: 12px;
+    color: #334155;
+    display: inline-flex;
+    align-items: center;
+}
+
+.btn-rule-add {
+    background: #FFFFFF;
+    border: 1px dashed #0C7D9E;
+    border-radius: 6px;
+    padding: 6px 12px;
+    font-size: 12px;
+    font-weight: 500;
+    color: #0C7D9E;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    transition: all 0.15s ease;
+}
+
+.btn-rule-add:hover {
+    background: #E6F4F8;
+}
+
+/* Approval Route Steps in Form */
+.route-step-card {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 12px 18px;
+    border-radius: 6px;
+    background: #F8FAFC;
+    border: 1px solid #CBD5E1;
+    box-sizing: border-box;
+}
+
+.route-step-left {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+.route-step-badge-num {
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    background: #E2E8F0;
+    color: #475569;
+    font-size: 12px;
+    font-weight: 700;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+
+.route-pill-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 10px;
+    border-radius: 4px;
+    background: #FFFFFF;
+    border: 1px solid #E2E8F0;
+    font-size: 12px;
+    font-weight: 500;
+    color: #334155;
+}
+
+.route-step-connector {
+    display: flex;
+    justify-content: flex-start;
+    padding: 4px 0 4px 28px;
+}
+
+.route-step-connector-line {
+    width: 2px;
+    height: 18px;
+    background: #CBD5E1;
+}
+
+.btn-route-add-signer,
+.btn-route-add-step {
+    width: 100%;
+    border: 1px dashed #CBD5E1;
+    border-radius: 6px;
+    background: #FFFFFF;
+    padding: 10px;
+    font-size: 13px;
+    font-weight: 600;
+    color: #0C7D9E;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    margin-top: 10px;
+    transition: all 0.15s ease;
+}
+
+.btn-route-add-signer {
+    color: #475569;
+}
+
+.btn-route-add-signer:hover,
+.btn-route-add-step:hover {
+    background: #F8FAFC;
+    border-color: #0C7D9E;
+}
+
+.route-step-card.error,
+.route-step-card-error {
+    background: #FEF2F2 !important;
+    border: 1px solid #FECACA !important;
+    border-left: 4px solid #EF4444 !important;
+}
+
+.route-step-error-msg {
+    font-size: 12px;
+    font-weight: 500;
+    color: #DC2626;
+    margin-top: 4px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.route-warning-banner {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 12px 16px;
+    border-radius: 6px;
+    font-size: 13px;
+    background: #FEF3C7;
+    border: 1px solid #FCD34D;
+    color: #92400E;
+    margin-top: 16px;
+}
+
+/* Figma Frame #257:1820 — Banner Peringatan Penanda Tidak Cocok */
+.route-mismatch-banner,
+.placeholder-mismatch-banner {
+    background: rgba(255, 224, 139, 0.3);
+    border: 1px solid #F59E0B;
+    border-radius: 8px;
+    padding: 12px 16px;
+    font-size: 13px;
+    color: #1E293B;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-top: 16px;
+    line-height: 1.45;
+}
+
+.route-mismatch-banner code,
+.placeholder-mismatch-banner code,
+.route-mismatch-banner .tag-code,
+.placeholder-mismatch-banner .tag-code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+    background: rgba(245, 158, 11, 0.15);
+    padding: 2px 6px;
+    border-radius: 4px;
+    font-size: 12px;
+    font-weight: 600;
+    color: #B45309;
+}
+
+/* Figma Frame #257:1924 — Banner Status Alur Tidak Valid */
+.route-invalid-banner {
+    background: #FEF2F2;
+    border: 1px solid #FECACA;
+    border-radius: 8px;
+    padding: 11px 15px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 13px;
+    font-weight: 500;
+    color: #991B1B;
+    margin-top: 16px;
+}
+
+.badge-route-error {
+    background: #EF4444;
+    color: #FFFFFF;
+    font-size: 11px;
+    font-weight: 700;
+    padding: 2px 8px;
+    border-radius: 4px;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+
+/* Timeline Preview */
+.preview-timeline-container {
+    display: flex;
+    flex-direction: column;
+    padding-left: 12px;
+    margin-top: 16px;
+}
+
+.preview-timeline-node {
+    position: relative;
+    padding-left: 28px;
+    padding-bottom: 24px;
+    border-left: 2px solid #E2E8F0;
+}
+
+.preview-timeline-node:last-child {
+    border-left: 2px solid transparent;
+    padding-bottom: 0;
+}
+
+.preview-timeline-indicator {
+    position: absolute;
+    left: -7px;
+    top: 2px;
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: #0C7D9E;
+    border: 2px solid #FFFFFF;
+    box-shadow: 0 0 0 1px #0C7D9E;
+}
+
+.preview-timeline-indicator.dashed {
+    background: #CBD5E1;
+    box-shadow: 0 0 0 1px #94A3B8;
+}
+
+.preview-timeline-indicator.finish {
+    background: #E6F4F8;
+    box-shadow: 0 0 0 1px #0C7D9E;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 16px;
+    height: 16px;
+    left: -9px;
+    top: 0;
+}
+
+.preview-timeline-content {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.preview-timeline-title {
+    font-size: 13px;
+    font-weight: 600;
+    color: #1E293B;
+}
+
+.preview-timeline-sub {
+    font-size: 12px;
+    color: #64748B;
+    margin-top: 2px;
+}
+
+.badge-timeline-acc {
+    background: #E6F4F8;
+    color: #0C7D9E;
+    font-size: 11px;
+    font-weight: 700;
+    padding: 2px 8px;
+    border-radius: 4px;
+}
+
+.badge-timeline-wait {
+    background: #F1F5F9;
+    color: #64748B;
+    font-size: 11px;
+    font-weight: 600;
+    padding: 2px 8px;
+    border-radius: 4px;
+}
+
+/* Sticky Bottom Action Bar */
+.sticky-bottom-bar {
+    position: sticky;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    background: #FFFFFF;
+    border-top: 1px solid #DDE3EC;
+    padding: 16px 24px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    margin-top: 32px;
+    z-index: 20;
+    box-shadow: 0 -2px 8px rgba(0, 0, 0, 0.04);
+    flex-wrap: wrap;
+}
+
+.sticky-bar-text {
+    font-size: 14px;
+    color: #64748B;
+}
+
+.sticky-bar-actions {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+/* ===================================================
+   Template Versions History — Figma #268:794 & Modal #281:4669
+   =================================================== */
+
+.btn-back-shadow {
+    background: #FFFFFF;
+    border: none;
+    border-radius: 4px;
+    padding: 12px 24px;
+    color: #0B1C30;
+    font-size: 16px;
+    font-weight: 600;
+    line-height: 22px;
+    text-decoration: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 11px;
+    box-shadow: 0px 1px 1px rgba(0, 0, 0, 0.25);
+    transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.btn-back-shadow:hover {
+    box-shadow: 0px 2px 4px rgba(0, 0, 0, 0.2);
+    color: #0B1C30;
+}
+
+.version-cards-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+}
+
+.version-card-active {
+    background: #FAFCFD;
+    border: 1px solid #0C7D9E;
+    border-radius: 4px;
+    padding: 24px;
+    box-sizing: border-box;
+    box-shadow: 0 1px 3px rgba(12, 125, 158, 0.06);
+}
+
+.version-card-inactive {
+    background: #FFFFFF;
+    border: 1px solid #E2E8F0;
+    border-radius: 4px;
+    padding: 24px;
+    box-sizing: border-box;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+}
+
+.version-card-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 12px;
+    flex-wrap: wrap;
+    gap: 12px;
+}
+
+.version-tag-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.version-number-title {
+    font-size: 20px;
+    font-weight: 700;
+    color: #0F172A;
+    line-height: 1.2;
+}
+
+.badge-active-version {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 10px;
+    border-radius: 9999px;
+    background: #ECFDF5;
+    border: 1px solid #A7F3D0;
+    color: #15803D;
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.version-uploader-date {
+    font-size: 13px;
+    color: #64748B;
+}
+
+.version-change-notes {
+    font-size: 14px;
+    color: #334155;
+    line-height: 1.6;
+    margin-bottom: 20px;
+}
+
+.version-file-strip {
+    background: #F1F5F9;
+    border-radius: 8px;
+    padding: 12px 16px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    flex-wrap: wrap;
+}
+
+.version-file-info {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.version-filename {
+    font-size: 13px;
+    font-weight: 600;
+    color: #0F172A;
+}
+
+.version-filesize {
+    font-size: 12px;
+    color: #64748B;
+}
+
+.version-actions-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.btn-activate-version {
+    background: #FFFFFF;
+    border: 1px solid #CBD5E1;
+    border-radius: 6px;
+    padding: 8px 14px;
+    font-size: 13px;
+    font-weight: 600;
+    color: #475569;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    transition: all 0.15s ease;
+}
+
+.btn-activate-version:hover {
+    background: #F8FAFC;
+    border-color: #94A3B8;
+    color: #1E293B;
+}
+
+.btn-download-version {
+    background: #FFFFFF;
+    border: 1px solid #CBD5E1;
+    border-radius: 6px;
+    padding: 8px 14px;
+    font-size: 13px;
+    font-weight: 600;
+    text-decoration: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    transition: all 0.15s ease;
+}
+
+.btn-download-version:hover {
+    background: #F8FAFC;
+}
+
+.btn-download-version.active-version {
+    color: #0C7D9E;
+    border-color: #0C7D9E;
+}
+
+.btn-download-version.inactive-version {
+    color: #475569;
+}
+
+
+

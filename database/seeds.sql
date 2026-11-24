@@ -112,16 +112,16 @@ ON DUPLICATE KEY UPDATE
 -- 3. Kredensial Penandatanganan Pengguna (Spesimen Tanda Tangan & PIN 6 Digit)
 -- PIN default: 123456 ($2y$10$viMBaya3zaXaaCpLBJebPuJusVuZVOUAd8BFaGCd37q0DVfDMcJWa)
 -- ----------------------------------------------------------------------------
--- INSERT INTO user_signature_credentials (user_id, signature_image, pin_hash) VALUES
--- (1, 'assets/signatures/sample_student_sig.png', '$2y$10$viMBaya3zaXaaCpLBJebPuJusVuZVOUAd8BFaGCd37q0DVfDMcJWa'),
--- (3, 'assets/signatures/sample_kaprodi_sig.png', '$2y$10$viMBaya3zaXaaCpLBJebPuJusVuZVOUAd8BFaGCd37q0DVfDMcJWa'),
--- (4, 'assets/signatures/sample_kajur_sig.png', '$2y$10$viMBaya3zaXaaCpLBJebPuJusVuZVOUAd8BFaGCd37q0DVfDMcJWa'),
--- (5, 'assets/signatures/sample_budi_sig.png', '$2y$10$viMBaya3zaXaaCpLBJebPuJusVuZVOUAd8BFaGCd37q0DVfDMcJWa'),
--- (6, 'assets/signatures/sample_hendra_sig.png', '$2y$10$viMBaya3zaXaaCpLBJebPuJusVuZVOUAd8BFaGCd37q0DVfDMcJWa'),
--- (7, 'assets/signatures/sample_rina_sig.png', '$2y$10$viMBaya3zaXaaCpLBJebPuJusVuZVOUAd8BFaGCd37q0DVfDMcJWa')
--- ON DUPLICATE KEY UPDATE 
---     signature_image = VALUES(signature_image), 
---     pin_hash = VALUES(pin_hash);
+INSERT INTO user_signature_credentials (user_id, signature_image, pin_hash) VALUES
+(1, 'assets/signatures/sample_student_sig.png', '$2y$10$viMBaya3zaXaaCpLBJebPuJusVuZVOUAd8BFaGCd37q0DVfDMcJWa'),
+(3, 'assets/signatures/sample_kaprodi_sig.png', '$2y$10$viMBaya3zaXaaCpLBJebPuJusVuZVOUAd8BFaGCd37q0DVfDMcJWa'),
+(4, 'assets/signatures/sample_kajur_sig.png', '$2y$10$viMBaya3zaXaaCpLBJebPuJusVuZVOUAd8BFaGCd37q0DVfDMcJWa'),
+(5, 'assets/signatures/sample_budi_sig.png', '$2y$10$viMBaya3zaXaaCpLBJebPuJusVuZVOUAd8BFaGCd37q0DVfDMcJWa'),
+(6, 'assets/signatures/sample_hendra_sig.png', '$2y$10$viMBaya3zaXaaCpLBJebPuJusVuZVOUAd8BFaGCd37q0DVfDMcJWa'),
+(7, 'assets/signatures/sample_rina_sig.png', '$2y$10$viMBaya3zaXaaCpLBJebPuJusVuZVOUAd8BFaGCd37q0DVfDMcJWa')
+ON DUPLICATE KEY UPDATE 
+    signature_image = VALUES(signature_image), 
+    pin_hash = VALUES(pin_hash);
 
 -- ----------------------------------------------------------------------------
 -- 4. Profil Mahasiswa
@@ -287,6 +287,7 @@ WHERE NOT EXISTS (SELECT 1 FROM admin_import_batches WHERE id = 1);
 -- ----------------------------------------------------------------------------
 -- 7. Master Jenis Dokumen
 -- ----------------------------------------------------------------------------
+<<<<<<< HEAD
 INSERT INTO document_types (id, name, code, category, academic_unit_id, requires_letter_number, description, is_active) VALUES
 (1, 'Surat Keterangan Mahasiswa Aktif', 'SK-AKTIF', 'pejabat', 1, 1, 'Surat keterangan resmi status keaktifan mahasiswa.', 1),
 (2, 'Surat Pengantar Magang', 'SP-MAGANG', 'pejabat', 1, 1, 'Surat pengantar permohonan magang ke instansi luar.', 1),
@@ -295,9 +296,19 @@ INSERT INTO document_types (id, name, code, category, academic_unit_id, requires
 (5, 'Surat Bebas Perpustakaan / Mandiri', 'SBM-01', 'tanda_tangan_mandiri', 1, 0, 'Dokumen pernyataan yang ditandatangani mandiri oleh mahasiswa.', 1),
 (6, 'Surat Rekomendasi Lomba', 'REC-LOMBA', 'pejabat', 1, 1, 'Surat rekomendasi resmi dari pimpinan fakultas/jurusan untuk partisipasi kompetisi mahasiswa.', 1),
 (7, 'Surat Keterangan Lulus (SKL)', 'SKL-01', 'pejabat', 1, 1, 'Keterangan kelulusan sebelum ijazah diterbitkan.', 1)
+=======
+INSERT INTO document_types (id, name, code, category, review_scope, academic_unit_id, requires_letter_number, description, is_active) VALUES
+(1, 'Surat Keterangan Mahasiswa Aktif', 'SK-AKTIF', 'pejabat', 'jurusan', 1, 1, 'Surat keterangan resmi status keaktifan mahasiswa.', 1),
+(2, 'Surat Pengantar Magang', 'SP-MAGANG', 'pejabat', 'jurusan', 1, 1, 'Surat pengantar permohonan magang ke instansi luar.', 1),
+(3, 'Surat Persetujuan MBKM', 'ACC-MBKM', 'pejabat', 'jurusan', 1, 1, 'Surat persetujuan program MBKM dari program studi.', 1),
+(4, 'Persetujuan Pembimbing Tugas Akhir', 'ACC-TA', 'langsung_dosen', 'dosen', 1, 0, 'Lembar pengesahan & persetujuan dosen pembimbing.', 1),
+(5, 'Surat Bebas Perpustakaan / Mandiri', 'SBM-01', 'tanda_tangan_mandiri', 'jurusan', 1, 0, 'Dokumen pernyataan yang ditandatangani mandiri oleh mahasiswa.', 1),
+(6, 'Surat Rekomendasi Lomba', 'REC-LOMBA', 'pejabat', 'jurusan', 1, 1, 'Surat rekomendasi resmi dari pimpinan fakultas/jurusan untuk partisipasi kompetisi mahasiswa.', 1)
+>>>>>>> 0a77bf7ab4000a596a24245f6ed8c7017cba732f
 ON DUPLICATE KEY UPDATE 
     name = VALUES(name), 
     category = VALUES(category), 
+    review_scope = VALUES(review_scope),
     requires_letter_number = VALUES(requires_letter_number);
 
 -- ----------------------------------------------------------------------------
@@ -523,75 +534,109 @@ INSERT INTO letter_numbers (id, document_id, academic_unit_id, letter_number, se
 ON DUPLICATE KEY UPDATE letter_number = VALUES(letter_number);
 
 -- ----------------------------------------------------------------------------
--- 15. Tiket Permintaan Dosen (Preserved dari permintaan_dosen_setup.sql)
--- Requester users: user 7 (Dr. Rina), user 6 (Ir. Hendra), user 8 (Ratna), user 9 (Agus), user 10 (Maya)
--- Assigned staff: user 2 (Admin Prodi TI)
+-- 15. Tiket Permintaan Dosen (Preserved dari permintaan_dosen_setup.sql & 6 Skenario Realistis)
+-- Skenario 1 (baru): Surat Permohonan Kunjungan Industri (Dr. Rina, ID 7)
+-- Skenario 2 (baru - Lainnya): Surat Rekomendasi Hibah Lomba Inovasi (Ir. Hendra, ID 6, Kaprodi)
+-- Skenario 3 (diproses): Surat Permohonan Narasumber Kuliah Tamu (Agus, ID 9, Assigned Staff 2)
+-- Skenario 4 (menunggu_info): Surat Pengantar Observasi Riset (Maya, ID 10, Catatan Staf Proposal Revisi)
+-- Skenario 5 (selesai): Surat Tugas Pengabdian Masyarakat (Ratna, ID 8, Kirim Langsung & Bulan Berjalan)
+-- Skenario 6 (dialihkan): Surat Izin Studi Banding (Dr. Rina, ID 7, Alasan Dosen Batalkan)
 -- ----------------------------------------------------------------------------
 INSERT INTO permintaan_dosen (
     id, request_code, title, document_type_id, document_type_category, 
     requester_id, assigned_staff_id, target_recipient, purpose, activity_date, needed_by, directed_to, signer_role, requester_note, 
-    status, created_at, updated_at
+    status, sent_file_path, sent_file_name, sent_file_size, sent_at, sent_note, is_sent_without_official, related_document_id, cancel_reason, created_at, updated_at
 ) VALUES
 (1, 'PMT-2026-0834', 'Surat Permohonan Kunjungan Industri', 2, 'Kegiatan',
  7, 2, 'PT Nusantara Digital, Jakarta',
  'Kunjungan industri mahasiswa semester 5 ke kantor pusat PT Nusantara Digital',
- '2026-11-20', '2026-11-12', 'Admin Prodi Teknik Informatika', 'Kajur',
+ '2026-11-20', '2026-11-25', 'Admin Prodi Teknik Informatika', 'Kajur',
  'Mohon surat dibuat atas nama jurusan. Daftar peserta menyusul setelah konfirmasi dari perusahaan.',
- 'baru', '2026-11-05 08:40:00', '2026-11-05 08:40:00'),
+ 'baru', NULL, NULL, NULL, NULL, NULL, 0, NULL, NULL, '2026-11-05 08:40:00', '2026-11-05 08:40:00'),
 
-(2, 'PMT-2026-0833', 'Surat Peminjaman Alat Laboratorium', 2, 'Administrasi',
- 6, 2, 'Lab Jaringan Komputer PNJ',
- 'Peminjaman alat lab untuk praktikum mata kuliah Jaringan Komputer Semester Ganjil 2026',
- NULL, '2026-11-12', 'Admin Prodi Teknik Informatika', 'Kajur',
- 'Mohon dipercepat untuk jadwal praktikum pekan depan.',
- 'baru', '2026-11-05 09:15:00', '2026-11-05 09:15:00'),
+(2, 'PMT-2026-0833', 'Surat Rekomendasi Hibah Lomba Inovasi', 6, 'Lainnya',
+ 6, NULL, 'Tim Hibah Inovasi Mahasiswa Kemendikbudristek',
+ 'Rekomendasi tim mahasiswa bimbingan lomba inovasi teknologi nasional dalam hibah pendanaan PKM',
+ '2026-12-05', '2026-11-28', 'Admin Prodi Teknik Informatika', 'Kaprodi',
+ 'Mohon surat rekomendasi ditandatangani oleh Kaprodi untuk keperluan submit berkas hibah.',
+ 'baru', NULL, NULL, NULL, NULL, NULL, 0, NULL, NULL, '2026-11-06 09:15:00', '2026-11-06 09:15:00'),
 
-(3, 'PMT-2026-0831', 'Surat Pengantar Pengabdian Masyarakat', 2, 'Kegiatan',
- 8, 2, 'Desa Cibeureum, Bogor',
- 'Kegiatan pengabdian masyarakat bersama dosen dan mahasiswa TI dalam rangka KKN Tematik',
+(3, 'PMT-2026-0831', 'Surat Tugas Pengabdian Masyarakat', 2, 'Pengabdian',
+ 8, 2, 'Desa Cibeureum, Kabupaten Bogor',
+ 'Kegiatan pengabdian kepada masyarakat skema kemitraan desa binaan vokasi 2026',
  '2026-11-25', '2026-11-12', 'Admin Prodi Teknik Informatika', 'Kajur',
- 'Tolong diprioritaskan karena keberangkatan tim pada 13 November.',
- 'baru', '2026-11-03 14:00:00', '2026-11-03 14:00:00'),
+ 'Tolong diprioritaskan karena keberangkatan tim awal pekan depan.',
+ 'selesai', 'uploads/permintaan_dosen/selesai/Surat_Tugas_Pengabdian_Masyarakat_Final.pdf', 'Surat_Tugas_Pengabdian_Masyarakat_Final.pdf', 214580, DATE_SUB(CURRENT_TIMESTAMP, INTERVAL 2 DAY), 'Surat tugas telah selesai diproses oleh Staff TU dan diserahkan langsung ke dosen pemohon tanpa tanda tangan basah pejabat.', 1, NULL, NULL, DATE_SUB(CURRENT_TIMESTAMP, INTERVAL 7 DAY), DATE_SUB(CURRENT_TIMESTAMP, INTERVAL 2 DAY)),
 
-(4, 'PMT-2026-0830', 'Surat Permohonan Narasumber', 1, 'Kegiatan',
- 9, 2, 'Bapak/Ibu Pakar AI dari Industri',
+(4, 'PMT-2026-0830', 'Surat Permohonan Narasumber Kuliah Tamu', 1, 'Kegiatan',
+ 9, 2, 'Bapak/Ibu Pakar AI dari PT Artifisial Intelijen Indonesia',
  'Mengundang narasumber ahli AI untuk kuliah tamu program studi Teknik Informatika',
- '2026-11-28', '2026-11-12', 'Admin Prodi Teknik Informatika', 'Kajur',
- NULL,
- 'diproses', '2026-11-02 10:30:00', '2026-11-07 09:00:00'),
+ '2026-11-28', '2026-11-22', 'Admin Prodi Teknik Informatika', 'Kajur',
+ 'Sudah berkoordinasi dengan narasumber mengenai jadwal perkuliahan tamu.',
+ 'diproses', NULL, NULL, NULL, NULL, NULL, 0, NULL, NULL, '2026-11-02 10:30:00', '2026-11-07 09:00:00'),
 
-(5, 'PMT-2026-0828', 'Surat Pengantar Observasi Penelitian', 2, 'Penelitian',
+(5, 'PMT-2026-0828', 'Surat Pengantar Observasi Riset', 2, 'Penelitian',
  10, 2, 'PT Telkom Indonesia Regional Jawa Barat',
  'Observasi dan pengumpulan data untuk penelitian dosen tentang implementasi AI di BUMN',
- '2026-12-01', '2026-11-12', 'Admin Prodi Teknik Informatika', 'Kajur',
+ '2026-12-01', '2026-11-20', 'Admin Prodi Teknik Informatika', 'Kajur',
  'Membutuhkan surat resmi bermaterai untuk lampiran proposal penelitian.',
- 'menunggu_info', '2026-10-31 11:00:00', '2026-11-06 14:30:00'),
+ 'menunggu_info', NULL, NULL, NULL, NULL, 'Mohon lengkapi lampiran proposal revisi dan rincian jadwal observasi lapangan sesuai format jurusan.', 0, NULL, NULL, '2026-10-31 11:00:00', '2026-11-06 14:30:00'),
 
-(6, 'PMT-2026-0827', 'Surat Undangan Seminar Jurusan', 2, 'Kegiatan',
- 7, 2, 'Seluruh Dosen Program Studi TI',
- 'Seminar nasional jurusan JTIK dengan tema "Transformasi Digital Pendidikan Vokasi"',
- '2026-11-30', '2026-11-12', 'Admin Prodi Teknik Informatika', 'Kajur',
- NULL,
- 'diproses', '2026-10-30 11:00:00', '2026-11-05 16:00:00')
-ON DUPLICATE KEY UPDATE title = VALUES(title), status = VALUES(status);
+(6, 'PMT-2026-0820', 'Surat Izin Studi Banding', 2, 'Kegiatan',
+ 7, NULL, 'Politeknik Elektronika Negeri Surabaya',
+ 'Studi banding kurikulum vokasi program studi D4 Teknik Informatika',
+ '2026-12-10', '2026-11-30', 'Admin Prodi Teknik Informatika', 'Kajur',
+ 'Rencana studi banding laboratorium bersama dosen prodi.',
+ 'dialihkan', NULL, NULL, NULL, NULL, NULL, 0, NULL, 'Dibatalkan oleh dosen pemohon: Agenda studi banding ditunda ke semester depan karena bentrok dengan jadwal akreditasi program studi.', '2026-10-25 09:00:00', '2026-10-26 14:00:00')
+ON DUPLICATE KEY UPDATE 
+    request_code = VALUES(request_code),
+    title = VALUES(title),
+    document_type_id = VALUES(document_type_id),
+    document_type_category = VALUES(document_type_category),
+    requester_id = VALUES(requester_id),
+    assigned_staff_id = VALUES(assigned_staff_id),
+    target_recipient = VALUES(target_recipient),
+    purpose = VALUES(purpose),
+    activity_date = VALUES(activity_date),
+    needed_by = VALUES(needed_by),
+    directed_to = VALUES(directed_to),
+    signer_role = VALUES(signer_role),
+    requester_note = VALUES(requester_note),
+    status = VALUES(status),
+    sent_file_path = VALUES(sent_file_path),
+    sent_file_name = VALUES(sent_file_name),
+    sent_file_size = VALUES(sent_file_size),
+    sent_at = VALUES(sent_at),
+    sent_note = VALUES(sent_note),
+    is_sent_without_official = VALUES(is_sent_without_official),
+    related_document_id = VALUES(related_document_id),
+    cancel_reason = VALUES(cancel_reason),
+    created_at = VALUES(created_at),
+    updated_at = VALUES(updated_at);
 
 -- ----------------------------------------------------------------------------
--- 16. Berkas Lampiran Permintaan Dosen (12 Lampiran Preserved)
+-- 16. Berkas Lampiran Permintaan Dosen (12 Lampiran Preserved & Realistis)
 -- ----------------------------------------------------------------------------
 INSERT INTO lampiran_permintaan_dosen (id, request_id, file_name, file_path, file_size, file_type, uploaded_at) VALUES
-(1, 1, 'undangan_kunjungan.pdf', 'uploads/lr/undangan_kunjungan.pdf', 319488, 'pdf', '2026-11-05 08:40:00'),
-(2, 1, 'rencana_kunjungan.xlsx', 'uploads/lr/rencana_kunjungan.xlsx', 28672, 'xlsx', '2026-11-05 08:40:00'),
-(3, 2, 'daftar_alat.xlsx', 'uploads/lr/daftar_alat.xlsx', 45056, 'xlsx', '2026-11-05 09:15:00'),
-(4, 2, 'jadwal_praktikum.pdf', 'uploads/lr/jadwal_praktikum.pdf', 102400, 'pdf', '2026-11-05 09:15:00'),
-(5, 3, 'proposal_pengabdian.pdf', 'uploads/lr/proposal_pengabdian.pdf', 524288, 'pdf', '2026-11-03 14:00:00'),
-(6, 3, 'daftar_anggota.xlsx', 'uploads/lr/daftar_anggota.xlsx', 32768, 'xlsx', '2026-11-03 14:00:00'),
-(7, 4, 'profil_narasumber.pdf', 'uploads/lr/profil_narasumber.pdf', 314572, 'pdf', '2026-11-02 10:30:00'),
-(8, 4, 'tor_kegiatan.pdf', 'uploads/lr/tor_kegiatan.pdf', 153600, 'pdf', '2026-11-02 10:30:00'),
-(9, 5, 'proposal_penelitian.pdf', 'uploads/lr/proposal_penelitian.pdf', 629145, 'pdf', '2026-10-31 11:00:00'),
-(10, 5, 'kuesioner.pdf', 'uploads/lr/kuesioner.pdf', 81920, 'pdf', '2026-10-31 11:00:00'),
-(11, 6, 'rundown.pdf', 'uploads/lr/rundown.pdf', 188416, 'pdf', '2026-10-30 11:00:00'),
-(12, 6, 'poster_seminar.png', 'uploads/lr/poster_seminar.png', 450000, 'png', '2026-10-30 11:00:00')
-ON DUPLICATE KEY UPDATE file_name = VALUES(file_name);
+(1, 1, 'undangan_kunjungan.pdf', 'uploads/permintaan_dosen/undangan_kunjungan.pdf', 319488, 'pdf', '2026-11-05 08:40:00'),
+(2, 1, 'rencana_kunjungan.xlsx', 'uploads/permintaan_dosen/rencana_kunjungan.xlsx', 28672, 'xlsx', '2026-11-05 08:40:00'),
+(3, 2, 'proposal_hibah_inovasi.pdf', 'uploads/permintaan_dosen/proposal_hibah_inovasi.pdf', 524288, 'pdf', '2026-11-06 09:15:00'),
+(4, 2, 'daftar_anggota_tim.xlsx', 'uploads/permintaan_dosen/daftar_anggota_tim.xlsx', 36864, 'xlsx', '2026-11-06 09:15:00'),
+(5, 3, 'proposal_pengabdian.pdf', 'uploads/permintaan_dosen/proposal_pengabdian.pdf', 524288, 'pdf', '2026-11-03 14:00:00'),
+(6, 3, 'daftar_tim_pengabdian.xlsx', 'uploads/permintaan_dosen/daftar_tim_pengabdian.xlsx', 32768, 'xlsx', '2026-11-03 14:00:00'),
+(7, 4, 'profil_narasumber.pdf', 'uploads/permintaan_dosen/profil_narasumber.pdf', 314572, 'pdf', '2026-11-02 10:30:00'),
+(8, 4, 'tor_kuliah_tamu.pdf', 'uploads/permintaan_dosen/tor_kuliah_tamu.pdf', 153600, 'pdf', '2026-11-02 10:30:00'),
+(9, 5, 'proposal_penelitian.pdf', 'uploads/permintaan_dosen/proposal_penelitian.pdf', 629145, 'pdf', '2026-10-31 11:00:00'),
+(10, 5, 'kuesioner_riset.pdf', 'uploads/permintaan_dosen/kuesioner_riset.pdf', 81920, 'pdf', '2026-10-31 11:00:00'),
+(11, 6, 'kerangka_acuan_studi_banding.pdf', 'uploads/permintaan_dosen/kerangka_acuan_studi_banding.pdf', 188416, 'pdf', '2026-10-25 09:00:00'),
+(12, 6, 'estimasi_biaya_kegiatan.xlsx', 'uploads/permintaan_dosen/estimasi_biaya_kegiatan.xlsx', 45056, 'xlsx', '2026-10-25 09:00:00')
+ON DUPLICATE KEY UPDATE 
+    request_id = VALUES(request_id),
+    file_name = VALUES(file_name),
+    file_path = VALUES(file_path),
+    file_size = VALUES(file_size),
+    file_type = VALUES(file_type),
+    uploaded_at = VALUES(uploaded_at);
 
 -- ----------------------------------------------------------------------------
 -- 17. Notifikasi Pengguna Realistis

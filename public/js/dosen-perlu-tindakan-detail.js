@@ -77,22 +77,79 @@
         });
     });
 
-    if (pinSubmit) pinSubmit.addEventListener('click', function () {
+    if (pinSubmit && pinForm) pinSubmit.addEventListener('click', function () {
         var value = pinFields.map(function (field) { return field.value; }).join('');
         pinValue.value = value;
-        if (!/^\d{6}$/.test(value) || value !== '123456') {
-            if (pinError) { pinError.hidden = false; pinError.textContent = value.length !== 6 ? 'Masukkan PIN enam angka.' : 'PIN salah. Coba lagi.'; }
+        if (!/^\d{6}$/.test(value)) {
+            if (pinError) { pinError.hidden = false; pinError.textContent = 'Masukkan PIN enam angka.'; }
             pinFields.forEach(function (field) { field.classList.add('is-invalid'); });
             if (pinFields[0]) pinFields[0].focus();
             return;
         }
-        // TODO: Simulasi sukses client-side. PIN 123456 hanya dummy, bukan autentikasi atau tanda tangan sungguhan.
-        closeModal(false);
-        openModal('success', pinSubmit);
+
+        if (pinSubmit.disabled) return;
+        var labelSpan = pinSubmit.querySelector('span');
+        var originalText = labelSpan ? labelSpan.textContent : pinSubmit.textContent;
+        pinSubmit.disabled = true;
+        if (labelSpan) labelSpan.textContent = 'Memproses...';
+
+        var formActionUrl = pinForm.getAttribute('action') || (window.location.pathname.replace(/\/+$/, '') + '/tindakan');
+        fetch(formActionUrl, {
+            method: 'POST',
+            body: new FormData(pinForm),
+            headers: {
+                'X-Requested-With': 'XMLHttpRequest',
+                'Accept': 'application/json'
+            },
+            credentials: 'same-origin'
+        })
+        .then(function (res) {
+            return res.text().then(function (rawText) {
+                var data = null;
+                try {
+                    data = JSON.parse(rawText);
+                } catch (parseErr) {
+                    if (window.console && console.error) {
+                        console.error('Non-JSON server response (' + res.status + '):', rawText.slice(0, 500));
+                    }
+                    var fallbackMsg = (res.status === 401)
+                        ? 'Sesi Anda telah berakhir. Silakan muat ulang halaman dan masuk kembali.'
+                        : 'Server mengembalikan respons tidak valid (HTTP ' + res.status + '). Muat ulang halaman atau cek log server.';
+                    return { ok: false, data: { error: fallbackMsg } };
+                }
+                return { ok: res.ok && data && data.ok, data: data || {} };
+            });
+        })
+        .then(function (result) {
+            if (result.ok) {
+                var desc = document.getElementById('dptd-success-desc');
+                if (desc && result.data.message) desc.textContent = result.data.message;
+                var actionbar = document.querySelector('.dptd-actionbar');
+                if (actionbar) actionbar.hidden = true;
+                closeModal(false);
+                openModal('success', pinSubmit);
+                return;
+            }
+            var errMsg = result.data.error || result.data.message || 'PIN salah. Coba lagi.';
+            if (pinError) { pinError.hidden = false; pinError.textContent = errMsg; }
+            pinFields.forEach(function (field) {
+                field.classList.add('is-invalid');
+                field.value = '';
+            });
+            if (pinValue) pinValue.value = '';
+            if (pinFields[0]) pinFields[0].focus();
+        })
+        .catch(function () {
+            if (pinError) { pinError.hidden = false; pinError.textContent = 'Gagal terhubung ke server. Silakan coba lagi.'; }
+        })
+        .finally(function () {
+            pinSubmit.disabled = false;
+            if (labelSpan) labelSpan.textContent = originalText;
+        });
     });
     pinFields.forEach(function (field) { field.addEventListener('input', function () { pinFields.forEach(function (item) { item.classList.remove('is-invalid'); }); }); });
-    var finish = document.getElementById('dptd-finish');
-    if (finish && pinForm) finish.addEventListener('click', function () { pinForm.submit(); });
+    var viewDetail = document.getElementById('dptd-view-detail');
+    if (viewDetail) viewDetail.addEventListener('click', function () { window.location.reload(); });
 
     document.querySelectorAll('.dptd-quick-option').forEach(function (button) {
         button.addEventListener('click', function () {
@@ -100,16 +157,88 @@
             group.querySelectorAll('.dptd-quick-option').forEach(function (item) { item.classList.remove('is-selected'); });
             button.classList.add('is-selected');
             var textarea = button.closest('form').querySelector('textarea');
-            if (textarea && button.textContent.trim() !== 'Lainnya') textarea.value = button.textContent.trim();
-            if (textarea) textarea.focus();
+            if (textarea) {
+                if (button.textContent.trim() !== 'Lainnya') textarea.value = button.textContent.trim();
+                textarea.setCustomValidity('');
+                textarea.focus();
+            }
+        });
+    });
+    document.querySelectorAll('.dptd-dialog form textarea').forEach(function (textarea) {
+        textarea.addEventListener('input', function () {
+            textarea.setCustomValidity('');
         });
     });
     document.addEventListener('submit', function (event) {
-        if (event.target.matches('.dptd-dialog form') && event.target.querySelector('textarea') && !event.target.querySelector('textarea').value.trim()) {
+        if (!event.target.matches('.dptd-dialog form')) return;
+        var textarea = event.target.querySelector('textarea');
+        if (!textarea) return;
+        textarea.setCustomValidity('');
+        if (!textarea.value.trim()) {
             event.preventDefault();
-            event.target.querySelector('textarea').focus();
-            event.target.querySelector('textarea').setCustomValidity('Bagian ini wajib diisi.');
-            event.target.querySelector('textarea').reportValidity();
+            textarea.focus();
+            textarea.setCustomValidity('Bagian ini wajib diisi.');
+            textarea.reportValidity();
         }
     });
+
+    var zoomOutBtn = document.getElementById('dptdZoomOut');
+    var zoomInBtn = document.getElementById('dptdZoomIn');
+    var zoomValEl = document.getElementById('dptdZoomVal');
+    var pdfFrame = document.querySelector('.dptd-pdf-frame');
+    var pdfPreviewWrap = document.querySelector('.dptd-preview');
+    var zoomLevels = [75, 100, 125, 150];
+    var zoomIndex = 1;
+
+    function applyPdfZoom() {
+        var pct = zoomLevels[zoomIndex] || 100;
+        if (zoomValEl) zoomValEl.textContent = pct + '%';
+        if (zoomOutBtn) zoomOutBtn.disabled = zoomIndex <= 0;
+        if (zoomInBtn) zoomInBtn.disabled = zoomIndex >= zoomLevels.length - 1;
+        if (pdfPreviewWrap) {
+            pdfPreviewWrap.style.overflow = pct === 100 ? 'hidden' : 'auto';
+            if (pct > 100) {
+                pdfPreviewWrap.style.alignItems = 'flex-start';
+                pdfPreviewWrap.style.justifyContent = 'flex-start';
+            } else {
+                pdfPreviewWrap.style.alignItems = 'center';
+                pdfPreviewWrap.style.justifyContent = 'center';
+            }
+        }
+        if (pdfFrame) {
+            pdfFrame.style.width = pct + '%';
+            pdfFrame.style.height = pct + '%';
+            pdfFrame.style.minWidth = pct > 100 ? pct + '%' : '0';
+            pdfFrame.style.minHeight = pct > 100 ? pct + '%' : '0';
+        }
+    }
+
+    if (zoomOutBtn && zoomInBtn && pdfFrame) {
+        applyPdfZoom();
+        zoomOutBtn.addEventListener('click', function () {
+            if (zoomIndex > 0) {
+                zoomIndex--;
+                applyPdfZoom();
+            }
+        });
+        zoomInBtn.addEventListener('click', function () {
+            if (zoomIndex < zoomLevels.length - 1) {
+                zoomIndex++;
+                applyPdfZoom();
+            }
+        });
+    }
+
+    try {
+        var params = new URLSearchParams(window.location.search);
+        var modalParam = params.get('modal');
+        if (modalParam && document.getElementById('dptd-' + modalParam)) {
+            openModal(modalParam);
+            if (window.history && window.history.replaceState) {
+                params.delete('modal');
+                var nextUrl = window.location.pathname + (params.toString() ? '?' + params.toString() : '');
+                window.history.replaceState({}, document.title, nextUrl);
+            }
+        }
+    } catch (e) { /* Abaikan jika URLSearchParams tidak tersedia */ }
 })();

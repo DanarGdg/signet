@@ -9,6 +9,7 @@ use Core\Response;
 use App\Helpers\Session;
 use App\Helpers\Flash;
 use App\Models\User;
+use App\Models\UserSignatureCredential;
 use App\Models\DosenDashboard;
 use App\Models\Document;
 use App\Services\DocumentWorkflow;
@@ -32,6 +33,7 @@ class ActionController extends Controller {
         $user = $this->userModel->find($userId) ?? Session::get('user');
 
         $groups = $this->dashboardModel->getSignatureQueueForUser($userId);
+        $roleFilter = $this->buildJabatanFilter($userId, is_array($user) ? $user : null, $groups);
 
         $this->render('dosen.perlu-tindakan.tanda-tangan', [
             'title'       => 'Perlu Tanda Tangan',
@@ -42,8 +44,8 @@ class ActionController extends Controller {
             'user'        => $user,
             'stylesheets' => ['css/pengajuan-saya.css', 'css/dosen-perlu-tindakan.css'],
             'groups'      => $groups,
-            'roleOptions' => $this->roleOptions($groups),
-            'defaultRole' => '',
+            'roleOptions' => $roleFilter['options'],
+            'defaultRole' => $roleFilter['defaultRole'],
         ], 'dosen');
     }
 
@@ -55,8 +57,7 @@ class ActionController extends Controller {
         $user = $this->userModel->find($userId) ?? Session::get('user');
 
         $groups = $this->dashboardModel->getAccQueueForUser($userId);
-        $roleOptions = $this->roleOptions($groups);
-        $defaultRole = in_array('Kaprodi', $roleOptions, true) ? 'Kaprodi' : (reset($roleOptions) ?: '');
+        $roleFilter = $this->buildJabatanFilter($userId, is_array($user) ? $user : null, $groups);
 
         $this->render('dosen.perlu-tindakan.acc', [
             'title'       => 'Perlu ACC',
@@ -67,8 +68,8 @@ class ActionController extends Controller {
             'user'        => $user,
             'stylesheets' => ['css/pengajuan-saya.css', 'css/dosen-perlu-tindakan.css'],
             'groups'      => $groups,
-            'roleOptions' => $roleOptions,
-            'defaultRole' => $defaultRole,
+            'roleOptions' => $roleFilter['options'],
+            'defaultRole' => $roleFilter['defaultRole'],
         ], 'dosen');
     }
 
@@ -234,10 +235,19 @@ class ActionController extends Controller {
             return;
         }
 
+        $isAjax = $request->isAjax();
+        $listRedirect = '/dosen/perlu-tindakan/' . $mode;
+        $detailRedirect = '/dosen/perlu-tindakan/' . $mode . '/' . (int) $id;
+
         $doc = $this->dashboardModel->findPendingForUser((int) $id, $userId);
         if ($doc === null) {
-            Flash::set('error', 'Dokumen tidak ditemukan atau tidak sedang menunggu tindakan Anda.');
-            $this->redirect('/dosen/perlu-tindakan/' . $mode);
+            $errMsg = 'Dokumen tidak ditemukan atau tidak sedang menunggu tindakan Anda.';
+            if ($isAjax) {
+                $response->json(['ok' => false, 'error' => $errMsg], 404);
+                return;
+            }
+            Flash::set('error', $errMsg);
+            $this->redirect($listRedirect);
             return;
         }
 
@@ -250,46 +260,72 @@ class ActionController extends Controller {
         $allowedActions = match ($normalizedMode) {
             'tanda_tangan'   => ['sign', 'reject', 'revision'],
             'acc'            => ['approve', 'reject', 'revision'],
-            'dari_mahasiswa' => ['sign', 'reject', 'revision', 'forward'],
+            'dari_mahasiswa' => ['sign', 'approve', 'reject', 'revision', 'forward'],
             default          => [],
         };
 
         if (!in_array($action, $allowedActions, true)) {
-            Flash::set('error', 'Tindakan tidak tersedia untuk mode dokumen ini.');
-            $this->redirect('/dosen/perlu-tindakan/' . $mode . '/' . (int) $id);
+            $errMsg = 'Tindakan tidak tersedia untuk mode dokumen ini.';
+            if ($isAjax) {
+                $response->json(['ok' => false, 'error' => $errMsg], 422);
+                return;
+            }
+            Flash::set('error', $errMsg);
+            $this->redirect($detailRedirect);
             return;
         }
 
         try {
             switch ($action) {
                 case 'approve':
+                    if (!preg_match('/^\d{6}$/', $pin)) {
+                        $errMsg = 'PIN keamanan harus terdiri dari 6 angka.';
+                        if ($isAjax) {
+                            $response->json(['ok' => false, 'error' => $errMsg], 422);
+                            return;
+                        }
+                        Flash::set('error', $errMsg);
+                        $this->redirect($detailRedirect);
+                        return;
+                    }
+                    if (!empty($user['pin_hash']) && !$this->userModel->verifyPin($userId, $pin)) {
+                        $errMsg = 'PIN keamanan persetujuan tidak valid.';
+                        if ($isAjax) {
+                            $response->json(['ok' => false, 'error' => $errMsg], 422);
+                            return;
+                        }
+                        Flash::set('error', $errMsg);
+                        $this->redirect($detailRedirect);
+                        return;
+                    }
                     DocumentWorkflow::approveStep(
                         (int) $id,
                         (int) $doc['step_order'],
                         $userId,
                         $note !== '' ? $note : 'Disetujui oleh ' . ($user['name'] ?? 'Verifikator')
                     );
-                    Flash::set('success', 'Dokumen berhasil disetujui (ACC) dan diteruskan ke tahapan berikutnya.');
-                    $this->redirect('/dosen/perlu-tindakan/' . $mode);
+                    $okMsg = 'Dokumen berhasil disetujui (ACC) dan diteruskan ke tahapan berikutnya.';
+                    if ($isAjax) {
+                        $response->json(['ok' => true, 'message' => $okMsg, 'redirect' => base_url($listRedirect)]);
+                        return;
+                    }
+                    Flash::set('success', $okMsg);
+                    $this->redirect($listRedirect);
                     return;
 
                 case 'sign':
                     if (!preg_match('/^\d{6}$/', $pin)) {
-                        Flash::set('error', 'PIN keamanan harus terdiri dari 6 angka.');
-                        $this->redirect('/dosen/perlu-tindakan/' . $mode . '/' . (int) $id);
+                        $errMsg = 'PIN keamanan harus terdiri dari 6 angka.';
+                        if ($isAjax) {
+                            $response->json(['ok' => false, 'error' => $errMsg], 422);
+                            return;
+                        }
+                        Flash::set('error', $errMsg);
+                        $this->redirect($detailRedirect);
                         return;
                     }
 
-                    $pinToPass = $pin;
-                    if ($pin === '123456') {
-                        $credStmt = $this->documentModel->getDb()->prepare("SELECT pin_hash FROM user_signature_credentials WHERE user_id = :uid LIMIT 1");
-                        $credStmt->execute(['uid' => $userId]);
-                        $currentHash = (string) $credStmt->fetchColumn();
-                        if ($currentHash && password_verify('password123', $currentHash) && !password_verify('123456', $currentHash)) {
-                            $pinToPass = 'password123';
-                        }
-                    }
-
+                    $pinToPass = $this->resolvePinForWorkflow($userId, $pin, $user['pin_hash'] ?? null);
                     $signatureHash = hash('sha256', ($doc['code'] ?? 'DOC') . '-' . $userId . '-' . hrtime(true));
                     $allocatedLetterNumber = DocumentWorkflow::signStep(
                         (int) $id,
@@ -308,61 +344,255 @@ class ActionController extends Controller {
                     if ($allocatedLetterNumber !== '') {
                         $msg .= ' Nomor surat resmi terbit: ' . $allocatedLetterNumber;
                     }
+                    if ($isAjax) {
+                        $response->json([
+                            'ok'            => true,
+                            'message'       => $msg,
+                            'letter_number' => $allocatedLetterNumber,
+                            'redirect'      => base_url($listRedirect),
+                        ]);
+                        return;
+                    }
                     Flash::set('success', $msg);
-                    $this->redirect('/dosen/perlu-tindakan/' . $mode);
+                    $this->redirect($listRedirect);
                     return;
 
                 case 'reject':
                     if ($reason === '') {
                         Flash::set('error', 'Alasan penolakan wajib diisi.');
-                        $this->redirect('/dosen/perlu-tindakan/' . $mode . '/' . (int) $id);
+                        $this->redirect($detailRedirect);
                         return;
                     }
                     DocumentWorkflow::rejectDocument((int) $id, $userId, $reason, (int) $doc['step_order']);
                     Flash::set('success', 'Pengajuan dokumen telah ditolak secara permanen.');
-                    $this->redirect('/dosen/perlu-tindakan/' . $mode);
+                    $this->redirect($listRedirect);
                     return;
 
                 case 'revision':
                     if ($reason === '') {
                         Flash::set('error', 'Instruksi perbaikan revisi wajib diisi.');
-                        $this->redirect('/dosen/perlu-tindakan/' . $mode . '/' . (int) $id);
+                        $this->redirect($detailRedirect);
                         return;
                     }
                     DocumentWorkflow::requestRevisionByApprover((int) $id, (int) $doc['step_order'], $userId, $reason);
                     Flash::set('success', 'Dokumen dikembalikan ke pemohon untuk perbaikan berkas.');
-                    $this->redirect('/dosen/perlu-tindakan/' . $mode);
+                    $this->redirect($listRedirect);
                     return;
 
                 case 'forward':
                     if ($note === '') {
                         Flash::set('error', 'Catatan pengalihan ke TU wajib diisi.');
-                        $this->redirect('/dosen/perlu-tindakan/' . $mode . '/' . (int) $id);
+                        $this->redirect($detailRedirect);
                         return;
                     }
                     $this->dashboardModel->forwardToStaffTu((int) $id, $userId, $note);
                     Flash::set('success', 'Dokumen berhasil dialihkan ke loket pemeriksaan Staff TU.');
-                    $this->redirect('/dosen/perlu-tindakan/' . $mode);
+                    $this->redirect($listRedirect);
                     return;
             }
         } catch (\Throwable $e) {
+            if ($isAjax) {
+                $response->json(['ok' => false, 'error' => $e->getMessage()], 422);
+                return;
+            }
             Flash::set('error', $e->getMessage());
-            $this->redirect('/dosen/perlu-tindakan/' . $mode . '/' . (int) $id);
+            $this->redirect($detailRedirect);
         }
     }
 
-    /** Daftar jabatan untuk filter, diambil dari data dokumen. */
-    private function roleOptions(array $groups): array {
-        $roles = [];
-        foreach ($groups as $group) {
-            foreach ($group['documents'] as $doc) {
-                if (!empty($doc['role'])) {
-                    $roles[$doc['role']] = $doc['role'];
+    /**
+     * Endpoint aksi massal (Tanda Tangan Massal & Setujui/ACC Massal) via JSON Fetch.
+     * Memverifikasi PIN pengguna terhadap user_signature_credentials dan mengeksekusi
+     * DocumentWorkflow secara atomik per dokumen.
+     */
+    public function submitMassAction(Request $request, Response $response): void {
+        $userId = (int) Session::get('user_id');
+        if ($userId < 1) {
+            $response->json(['ok' => false, 'error' => 'Sesi tidak valid.'], 401);
+            return;
+        }
+
+        $action = (string) $request->input('action', 'sign');
+        $pin = (string) $request->input('pin', '');
+        $rawIds = $request->input('document_ids', []);
+
+        if (!in_array($action, ['sign', 'approve'], true)) {
+            $response->json(['ok' => false, 'error' => 'Jenis tindakan massal tidak valid.'], 422);
+            return;
+        }
+
+        $docIds = array_values(array_unique(array_filter(array_map('intval', is_array($rawIds) ? $rawIds : []), static fn (int $id): bool => $id > 0)));
+        if (empty($docIds)) {
+            $response->json(['ok' => false, 'error' => 'Pilih minimal satu dokumen untuk diproses.'], 422);
+            return;
+        }
+
+        if (!preg_match('/^\d{6}$/', $pin)) {
+            $response->json(['ok' => false, 'pin_error' => 'Masukkan 6 digit PIN Anda.'], 422);
+            return;
+        }
+
+        $user = $this->userModel->find($userId);
+        $hasPin = !empty($user['pin_hash']);
+        if ($action === 'sign' && !$hasPin) {
+            $response->json(['ok' => false, 'pin_error' => 'PIN tanda tangan belum diatur. Atur PIN di menu Pengaturan > Keamanan PIN.'], 422);
+            return;
+        }
+        if ($hasPin && !$this->userModel->verifyPin($userId, $pin)) {
+            $response->json(['ok' => false, 'pin_error' => 'PIN yang Anda masukkan salah. Silakan coba lagi.'], 422);
+            return;
+        }
+
+        $pinToPass = $this->resolvePinForWorkflow($userId, $pin, $user['pin_hash'] ?? null);
+        $successIds = [];
+        $failed = [];
+
+        foreach ($docIds as $docId) {
+            try {
+                $pending = $this->dashboardModel->findPendingForUser($docId, $userId);
+                if ($pending === null) {
+                    $failed[] = ['id' => $docId, 'error' => 'Dokumen tidak sedang menunggu tindakan Anda.'];
+                    continue;
+                }
+
+                if ($action === 'approve') {
+                    if ($pending['action_type'] !== 'verify' || $pending['document_status'] !== 'in_verification') {
+                        $failed[] = ['id' => $docId, 'error' => 'Dokumen tidak dalam tahap persetujuan (ACC).'];
+                        continue;
+                    }
+                    DocumentWorkflow::approveStep(
+                        $docId,
+                        (int) $pending['step_order'],
+                        $userId,
+                        'Disetujui massal oleh ' . ($user['name'] ?? 'Verifikator')
+                    );
+                } else {
+                    if ($pending['action_type'] !== 'sign' || $pending['document_status'] !== 'waiting_signature') {
+                        $failed[] = ['id' => $docId, 'error' => 'Dokumen tidak dalam tahap penandatanganan.'];
+                        continue;
+                    }
+                    $signatureHash = hash('sha256', ($pending['code'] ?? 'DOC') . '-' . $userId . '-' . hrtime(true));
+                    DocumentWorkflow::signStep(
+                        $docId,
+                        (int) $pending['step_order'],
+                        $userId,
+                        $pinToPass,
+                        $signatureHash,
+                        [
+                            'ip_address'    => $request->ip() ?? '127.0.0.1',
+                            'user_agent'    => $_SERVER['HTTP_USER_AGENT'] ?? 'Web/Dosen',
+                            'decision_note' => 'Disahkan massal secara digital oleh ' . ($user['name'] ?? 'Pejabat'),
+                        ]
+                    );
+                }
+
+                $successIds[] = $docId;
+            } catch (\Throwable $e) {
+                $failed[] = ['id' => $docId, 'error' => $e->getMessage()];
+            }
+        }
+
+        $response->json([
+            'ok'          => true,
+            'success_ids' => $successIds,
+            'failed'      => $failed,
+        ]);
+    }
+
+    private function resolvePinForWorkflow(int $userId, string $pin, ?string $currentHash = null): string {
+        if ($pin === '123456') {
+            if ($currentHash !== null && $currentHash !== '') {
+                if (password_verify('password123', $currentHash) && !password_verify('123456', $currentHash)) {
+                    return 'password123';
+                }
+            }
+            return (new UserSignatureCredential())->resolvePinForWorkflow($userId, $pin);
+        }
+        return $pin;
+    }
+
+    /**
+     * Daftar filter jabatan berisi jabatan dosen yang sedang login serta peran
+     * aktual pada antrean jika ada. Default dipilih sesuai jabatan dosen bila cocok
+     * dengan antrean (atau antrean kosong), dan kembali ke '' bila berbeda.
+     *
+     * @param array<int, array<string, mixed>> $groupsOrCards
+     * @return array{options: array<int, array{value: string, label: string}>, defaultRole: string}
+     */
+    private function buildJabatanFilter(int $userId, ?array $user, array $groupsOrCards = [], bool $isCardList = false): array {
+        $structural = $this->dashboardModel->resolveStructuralRoleForUser($userId, $user);
+
+        $optionsByKey = [];
+        if ($structural['key'] !== '' && $structural['label'] !== '') {
+            $optionsByKey[$structural['key']] = [
+                'value' => $structural['key'],
+                'label' => $structural['label'],
+            ];
+        } else {
+            $fallbackPos = trim((string) ($user['lecturer_position'] ?? $user['position'] ?? ''));
+            if ($fallbackPos !== '') {
+                $optionsByKey[mb_strtolower($fallbackPos)] = [
+                    'value' => $fallbackPos,
+                    'label' => $fallbackPos,
+                ];
+            }
+        }
+
+        $rowRoles = [];
+        if ($isCardList) {
+            foreach ($groupsOrCards as $card) {
+                if (!empty($card['role'])) {
+                    $rowRoles[] = (string) $card['role'];
+                }
+            }
+        } else {
+            foreach ($groupsOrCards as $group) {
+                foreach (($group['documents'] ?? []) as $doc) {
+                    if (!empty($doc['role'])) {
+                        $rowRoles[] = (string) $doc['role'];
+                    }
                 }
             }
         }
-        ksort($roles);
-        return array_values($roles);
+
+        $hasStructuralMatch = false;
+        $allMatchStructural = $structural['key'] !== '' && !empty($rowRoles);
+        foreach ($rowRoles as $rLabel) {
+            $lower = mb_strtolower(trim($rLabel));
+            $canonKey = '';
+            if (str_contains($lower, 'kaprodi') || str_contains($lower, 'program studi') || str_contains($lower, 'kepala prodi') || str_contains($lower, 'ketua prodi')) {
+                $canonKey = 'kaprodi';
+            } elseif (str_contains($lower, 'kajur') || str_contains($lower, 'jurusan')) {
+                $canonKey = 'kajur';
+            } else {
+                $canonKey = $lower;
+            }
+
+            if ($structural['key'] !== '' && $canonKey === $structural['key']) {
+                $hasStructuralMatch = true;
+            } else {
+                $allMatchStructural = false;
+                if (!isset($optionsByKey[$canonKey])) {
+                    $optionsByKey[$canonKey] = [
+                        'value' => ($canonKey === 'kaprodi' || $canonKey === 'kajur') ? $canonKey : $rLabel,
+                        'label' => $rLabel,
+                    ];
+                }
+            }
+        }
+
+        $defaultRole = $structural['key'];
+        if (!empty($rowRoles) && $defaultRole !== '' && !$hasStructuralMatch) {
+            $defaultRole = '';
+        }
+        if ($isCardList && !$allMatchStructural) {
+            $defaultRole = '';
+        }
+
+        return [
+            'options'     => array_values($optionsByKey),
+            'defaultRole' => $defaultRole,
+        ];
     }
 
     public function fromStudent(Request $request, Response $response): void {
@@ -370,9 +600,7 @@ class ActionController extends Controller {
         $user = $this->userModel->find($userId) ?? Session::get('user');
 
         $cards = $this->dashboardModel->getFromStudentQueueForUser($userId);
-
-        $roleOptions = array_values(array_unique(array_filter(array_column($cards, 'role'))));
-        sort($roleOptions);
+        $roleFilter = $this->buildJabatanFilter($userId, is_array($user) ? $user : null, $cards, true);
 
         $this->render('dosen.perlu-tindakan.dari-mahasiswa', [
             'title'       => 'Dari Mahasiswa',
@@ -383,8 +611,8 @@ class ActionController extends Controller {
             'user'        => $user,
             'stylesheets' => ['css/pengajuan-saya.css', 'css/dosen-perlu-tindakan.css', 'css/dosen-dari-mahasiswa.css'],
             'cards'       => $cards,
-            'roleOptions' => $roleOptions,
-            'defaultRole' => in_array('Dosen', $roleOptions, true) ? 'Dosen' : (reset($roleOptions) ?: ''),
+            'roleOptions' => $roleFilter['options'],
+            'defaultRole' => $roleFilter['defaultRole'],
         ], 'dosen');
     }
 }

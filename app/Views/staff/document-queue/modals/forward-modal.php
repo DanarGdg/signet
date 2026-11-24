@@ -13,6 +13,8 @@
         <form id="formForwardDoc" action="<?= base_url('/staff/documents/' . $docId . '/forward') ?>" method="POST">
             <?= csrf_field() ?>
             <input type="hidden" id="forwardDocId" name="document_id" value="<?= $docId ?>">
+            <input type="hidden" id="forwardNoteInput" name="forward_note" value="Kriteria kelayakan berkas awal terpenuhi (3/3): Format &amp; isi surat sesuai template institusi; Data pemohon &amp; perihal surat valid; Penanda sistem terdeteksi lengkap.">
+            <input type="hidden" id="forwardDecisionNoteInput" name="decision_note" value="Kriteria kelayakan berkas awal terpenuhi (3/3): Format &amp; isi surat sesuai template institusi; Data pemohon &amp; perihal surat valid; Penanda sistem terdeteksi lengkap.">
             <!-- Hidden helpers for JS compatibility -->
             <span id="forwardModalDocCode" style="display: none;"><?= e($trackingCode ?? 'PGJ-2026-0142') ?></span>
             <span id="forwardModalDocTitle" style="display: none;"><?= e($docTitle ?? 'Surat Rekomendasi Lomba') ?></span>
