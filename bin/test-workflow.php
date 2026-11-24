@@ -80,6 +80,8 @@ $testSuites = [
     'Unit: Riwayat Versi & Modal Upload Template Surat Sesuai Figma (StaffTemplateVersionsFigmaAlignment)' => new \Tests\Unit\StaffTemplateVersionsFigmaAlignmentTest(),
     'Unit: Otorisasi Pratinjau Dokumen Surat Dosen Staff TU (StaffDocumentPreviewAuthorization)' => new \Tests\Unit\StaffDocumentPreviewAuthorizationTest(),
     'Unit: Resolusi Kredensial Penandatanganan Dosen (DosenActionSigningCredential)' => new \Tests\Unit\DosenActionSigningCredentialTest(),
+    'Unit: Seeder Staff TU Seluruh Unit Akademik (MultiUnitStaffSeeder)' => new \Tests\Unit\MultiUnitStaffSeederTest(),
+    'Unit: Seeder Pejabat Struktural & Dosen Lintas Jurusan (DepartmentStructuralPositionsAndLecturersSeeder)' => new \Tests\Unit\DepartmentStructuralPositionsAndLecturersSeederTest(),
 ];
 
 foreach ($testSuites as $suiteTitle => $suiteInstance) {

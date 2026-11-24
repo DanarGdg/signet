@@ -96,12 +96,72 @@ INSERT INTO users (id, email, password, role, is_active) VALUES
 (102, 'demo2@politeknik.ac.id', '$2y$10$viMBaya3zaXaaCpLBJebPuJusVuZVOUAd8BFaGCd37q0DVfDMcJWa', 'mahasiswa', 1),
 (103, 'demo3@politeknik.ac.id', '$2y$10$viMBaya3zaXaaCpLBJebPuJusVuZVOUAd8BFaGCd37q0DVfDMcJWa', 'mahasiswa', 1),
 
--- Staff TU
+-- Staff TU Eksisting
 (2, 'stafftu@politeknik.ac.id', '$2y$10$viMBaya3zaXaaCpLBJebPuJusVuZVOUAd8BFaGCd37q0DVfDMcJWa', 'staff_tu', 1),
 (910, 'rina.wulandari@politeknik.ac.id', '$2y$10$viMBaya3zaXaaCpLBJebPuJusVuZVOUAd8BFaGCd37q0DVfDMcJWa', 'staff_tu', 1),
 (911, 'agus.setiawan@politeknik.ac.id', '$2y$10$viMBaya3zaXaaCpLBJebPuJusVuZVOUAd8BFaGCd37q0DVfDMcJWa', 'staff_tu', 1),
 (912, 'maya.kartika@politeknik.ac.id', '$2y$10$viMBaya3zaXaaCpLBJebPuJusVuZVOUAd8BFaGCd37q0DVfDMcJWa', 'staff_tu', 1),
 (913, 'fajar.nugroho@politeknik.ac.id', '$2y$10$viMBaya3zaXaaCpLBJebPuJusVuZVOUAd8BFaGCd37q0DVfDMcJWa', 'staff_tu', 0),
+
+-- Staff TU Definitif Multi-Unit (7 Jurusan & 33 Program Studi, ID: 1000 + unit_id)
+-- 1. JTIK & Prodi
+(1001, 'tu.jtik@politeknik.ac.id', '$2y$10$viMBaya3zaXaaCpLBJebPuJusVuZVOUAd8BFaGCd37q0DVfDMcJWa', 'staff_tu', 1),
+(1002, 'tu.ti@politeknik.ac.id', '$2y$10$viMBaya3zaXaaCpLBJebPuJusVuZVOUAd8BFaGCd37q0DVfDMcJWa', 'staff_tu', 1),
+(1003, 'tu.tmd@politeknik.ac.id', '$2y$10$viMBaya3zaXaaCpLBJebPuJusVuZVOUAd8BFaGCd37q0DVfDMcJWa', 'staff_tu', 1),
+(1004, 'tu.tmj@politeknik.ac.id', '$2y$10$viMBaya3zaXaaCpLBJebPuJusVuZVOUAd8BFaGCd37q0DVfDMcJWa', 'staff_tu', 1),
+(1005, 'tu.rks@politeknik.ac.id', '$2y$10$viMBaya3zaXaaCpLBJebPuJusVuZVOUAd8BFaGCd37q0DVfDMcJWa', 'staff_tu', 1),
+(1006, 'tu.tkj@politeknik.ac.id', '$2y$10$viMBaya3zaXaaCpLBJebPuJusVuZVOUAd8BFaGCd37q0DVfDMcJWa', 'staff_tu', 1),
+
+-- 2. JTM & Prodi
+(1101, 'tu.jtm@politeknik.ac.id', '$2y$10$viMBaya3zaXaaCpLBJebPuJusVuZVOUAd8BFaGCd37q0DVfDMcJWa', 'staff_tu', 1),
+(1201, 'tu.d3-tm@politeknik.ac.id', '$2y$10$viMBaya3zaXaaCpLBJebPuJusVuZVOUAd8BFaGCd37q0DVfDMcJWa', 'staff_tu', 1),
+(1202, 'tu.d3-tke@politeknik.ac.id', '$2y$10$viMBaya3zaXaaCpLBJebPuJusVuZVOUAd8BFaGCd37q0DVfDMcJWa', 'staff_tu', 1),
+(1203, 'tu.d3-tab@politeknik.ac.id', '$2y$10$viMBaya3zaXaaCpLBJebPuJusVuZVOUAd8BFaGCd37q0DVfDMcJWa', 'staff_tu', 1),
+(1204, 'tu.d4-trm@politeknik.ac.id', '$2y$10$viMBaya3zaXaaCpLBJebPuJusVuZVOUAd8BFaGCd37q0DVfDMcJWa', 'staff_tu', 1),
+(1205, 'tu.d4-trpe@politeknik.ac.id', '$2y$10$viMBaya3zaXaaCpLBJebPuJusVuZVOUAd8BFaGCd37q0DVfDMcJWa', 'staff_tu', 1),
+(1206, 'tu.d4-trke@politeknik.ac.id', '$2y$10$viMBaya3zaXaaCpLBJebPuJusVuZVOUAd8BFaGCd37q0DVfDMcJWa', 'staff_tu', 1),
+(1207, 'tu.d4-trpab@politeknik.ac.id', '$2y$10$viMBaya3zaXaaCpLBJebPuJusVuZVOUAd8BFaGCd37q0DVfDMcJWa', 'staff_tu', 1),
+
+-- 3. JTS & Prodi
+(1102, 'tu.jts@politeknik.ac.id', '$2y$10$viMBaya3zaXaaCpLBJebPuJusVuZVOUAd8BFaGCd37q0DVfDMcJWa', 'staff_tu', 1),
+(1208, 'tu.d3-ks@politeknik.ac.id', '$2y$10$viMBaya3zaXaaCpLBJebPuJusVuZVOUAd8BFaGCd37q0DVfDMcJWa', 'staff_tu', 1),
+(1209, 'tu.d3-kg@politeknik.ac.id', '$2y$10$viMBaya3zaXaaCpLBJebPuJusVuZVOUAd8BFaGCd37q0DVfDMcJWa', 'staff_tu', 1),
+(1210, 'tu.d4-tpjj@politeknik.ac.id', '$2y$10$viMBaya3zaXaaCpLBJebPuJusVuZVOUAd8BFaGCd37q0DVfDMcJWa', 'staff_tu', 1),
+(1211, 'tu.d4-tkg@politeknik.ac.id', '$2y$10$viMBaya3zaXaaCpLBJebPuJusVuZVOUAd8BFaGCd37q0DVfDMcJWa', 'staff_tu', 1),
+
+-- 4. JTE & Prodi
+(1103, 'tu.jte@politeknik.ac.id', '$2y$10$viMBaya3zaXaaCpLBJebPuJusVuZVOUAd8BFaGCd37q0DVfDMcJWa', 'staff_tu', 1),
+(1212, 'tu.d3-ei@politeknik.ac.id', '$2y$10$viMBaya3zaXaaCpLBJebPuJusVuZVOUAd8BFaGCd37q0DVfDMcJWa', 'staff_tu', 1),
+(1213, 'tu.d3-tl@politeknik.ac.id', '$2y$10$viMBaya3zaXaaCpLBJebPuJusVuZVOUAd8BFaGCd37q0DVfDMcJWa', 'staff_tu', 1),
+(1214, 'tu.d3-tel@politeknik.ac.id', '$2y$10$viMBaya3zaXaaCpLBJebPuJusVuZVOUAd8BFaGCd37q0DVfDMcJWa', 'staff_tu', 1),
+(1215, 'tu.d4-iki@politeknik.ac.id', '$2y$10$viMBaya3zaXaaCpLBJebPuJusVuZVOUAd8BFaGCd37q0DVfDMcJWa', 'staff_tu', 1),
+(1216, 'tu.d4-toli@politeknik.ac.id', '$2y$10$viMBaya3zaXaaCpLBJebPuJusVuZVOUAd8BFaGCd37q0DVfDMcJWa', 'staff_tu', 1),
+(1217, 'tu.d4-bm@politeknik.ac.id', '$2y$10$viMBaya3zaXaaCpLBJebPuJusVuZVOUAd8BFaGCd37q0DVfDMcJWa', 'staff_tu', 1),
+
+-- 5. JAK & Prodi
+(1104, 'tu.jak@politeknik.ac.id', '$2y$10$viMBaya3zaXaaCpLBJebPuJusVuZVOUAd8BFaGCd37q0DVfDMcJWa', 'staff_tu', 1),
+(1218, 'tu.d3-ak@politeknik.ac.id', '$2y$10$viMBaya3zaXaaCpLBJebPuJusVuZVOUAd8BFaGCd37q0DVfDMcJWa', 'staff_tu', 1),
+(1219, 'tu.d3-kp@politeknik.ac.id', '$2y$10$viMBaya3zaXaaCpLBJebPuJusVuZVOUAd8BFaGCd37q0DVfDMcJWa', 'staff_tu', 1),
+(1220, 'tu.d4-ak@politeknik.ac.id', '$2y$10$viMBaya3zaXaaCpLBJebPuJusVuZVOUAd8BFaGCd37q0DVfDMcJWa', 'staff_tu', 1),
+(1221, 'tu.d4-kp@politeknik.ac.id', '$2y$10$viMBaya3zaXaaCpLBJebPuJusVuZVOUAd8BFaGCd37q0DVfDMcJWa', 'staff_tu', 1),
+(1222, 'tu.d4-kps@politeknik.ac.id', '$2y$10$viMBaya3zaXaaCpLBJebPuJusVuZVOUAd8BFaGCd37q0DVfDMcJWa', 'staff_tu', 1),
+(1223, 'tu.d4-mk@politeknik.ac.id', '$2y$10$viMBaya3zaXaaCpLBJebPuJusVuZVOUAd8BFaGCd37q0DVfDMcJWa', 'staff_tu', 1),
+(1224, 'tu.d3-mp-wnbk@politeknik.ac.id', '$2y$10$viMBaya3zaXaaCpLBJebPuJusVuZVOUAd8BFaGCd37q0DVfDMcJWa', 'staff_tu', 1),
+
+-- 6. JAN & Prodi
+(1105, 'tu.jan@politeknik.ac.id', '$2y$10$viMBaya3zaXaaCpLBJebPuJusVuZVOUAd8BFaGCd37q0DVfDMcJWa', 'staff_tu', 1),
+(1225, 'tu.d3-ab@politeknik.ac.id', '$2y$10$viMBaya3zaXaaCpLBJebPuJusVuZVOUAd8BFaGCd37q0DVfDMcJWa', 'staff_tu', 1),
+(1226, 'tu.d4-abt@politeknik.ac.id', '$2y$10$viMBaya3zaXaaCpLBJebPuJusVuZVOUAd8BFaGCd37q0DVfDMcJWa', 'staff_tu', 1),
+(1227, 'tu.d4-mice@politeknik.ac.id', '$2y$10$viMBaya3zaXaaCpLBJebPuJusVuZVOUAd8BFaGCd37q0DVfDMcJWa', 'staff_tu', 1),
+(1228, 'tu.d4-bispro@politeknik.ac.id', '$2y$10$viMBaya3zaXaaCpLBJebPuJusVuZVOUAd8BFaGCd37q0DVfDMcJWa', 'staff_tu', 1),
+
+-- 7. JTGP & Prodi
+(1106, 'tu.jtgp@politeknik.ac.id', '$2y$10$viMBaya3zaXaaCpLBJebPuJusVuZVOUAd8BFaGCd37q0DVfDMcJWa', 'staff_tu', 1),
+(1229, 'tu.d3-pnb@politeknik.ac.id', '$2y$10$viMBaya3zaXaaCpLBJebPuJusVuZVOUAd8BFaGCd37q0DVfDMcJWa', 'staff_tu', 1),
+(1230, 'tu.d3-tg@politeknik.ac.id', '$2y$10$viMBaya3zaXaaCpLBJebPuJusVuZVOUAd8BFaGCd37q0DVfDMcJWa', 'staff_tu', 1),
+(1231, 'tu.d4-dg@politeknik.ac.id', '$2y$10$viMBaya3zaXaaCpLBJebPuJusVuZVOUAd8BFaGCd37q0DVfDMcJWa', 'staff_tu', 1),
+(1232, 'tu.d4-tick@politeknik.ac.id', '$2y$10$viMBaya3zaXaaCpLBJebPuJusVuZVOUAd8BFaGCd37q0DVfDMcJWa', 'staff_tu', 1),
+(1233, 'tu.d4-trcg3d@politeknik.ac.id', '$2y$10$viMBaya3zaXaaCpLBJebPuJusVuZVOUAd8BFaGCd37q0DVfDMcJWa', 'staff_tu', 1),
 
 -- Dosen (Pejabat Verifikator / Penandatangan / Pengaju Dinas)
 (3, 'verifikator@politeknik.ac.id', '$2y$10$viMBaya3zaXaaCpLBJebPuJusVuZVOUAd8BFaGCd37q0DVfDMcJWa', 'dosen', 1),
@@ -158,11 +218,72 @@ ON DUPLICATE KEY UPDATE
 -- 5. Profil Staff Tata Usaha
 -- ----------------------------------------------------------------------------
 INSERT INTO staff (id, user_id, nip, name, academic_unit_id, service_category, phone) VALUES
+-- Staff TU Eksisting
 (1, 2, '198501012010121001', 'Admin Prodi Teknik Informatika', 2, 'Layanan Akademik & Kemahasiswaan TI', '081234567891'),
 (910, 910, '199001012015011001', 'Rina Wulandari', 2, 'Admin Prodi', '081200000910'),
 (911, 911, '198802022014011002', 'Agus Setiawan', 1, 'Admin Jurusan', '081200000911'),
 (912, 912, '199203032018012003', 'Maya Kartika', 1, 'Admin Keuangan', '081200000912'),
-(913, 913, '199404042020011004', 'Fajar Nugroho', 3, 'Admin Prodi', '081200000913')
+(913, 913, '199404042020011004', 'Fajar Nugroho', 3, 'Admin Prodi', '081200000913'),
+
+-- Staff TU Definitif Multi-Unit (7 Jurusan & 33 Program Studi)
+-- 1. JTIK & Prodi
+(1001, 1001, '199001012024011001', 'Staff TU Jurusan Teknik Informatika dan Komputer', 1, 'Admin Jurusan', '081200001001'),
+(1002, 1002, '199001012024011002', 'Staff TU Teknik Informatika', 2, 'Admin Prodi', '081200001002'),
+(1003, 1003, '199001012024011003', 'Staff TU Teknik Multimedia Digital', 3, 'Admin Prodi', '081200001003'),
+(1004, 1004, '199001012024011004', 'Staff TU Teknik Multimedia dan Jaringan', 4, 'Admin Prodi', '081200001004'),
+(1005, 1005, '199001012024011005', 'Staff TU Rekayasa Keamanan Siber', 5, 'Admin Prodi', '081200001005'),
+(1006, 1006, '199001012024011006', 'Staff TU Teknik Komputer dan Jaringan', 6, 'Admin Prodi', '081200001006'),
+
+-- 2. JTM & Prodi
+(1101, 1101, '199001012024011101', 'Staff TU Jurusan Teknik Mesin', 101, 'Admin Jurusan', '081200001101'),
+(1201, 1201, '199001012024011201', 'Staff TU Teknik Mesin', 201, 'Admin Prodi', '081200001201'),
+(1202, 1202, '199001012024011202', 'Staff TU Teknik Konversi Energi', 202, 'Admin Prodi', '081200001202'),
+(1203, 1203, '199001012024011203', 'Staff TU Alat Berat', 203, 'Admin Prodi', '081200001203'),
+(1204, 1204, '199001012024011204', 'Staff TU Teknologi Rekayasa Manufaktur', 204, 'Admin Prodi', '081200001204'),
+(1205, 1205, '199001012024011205', 'Staff TU Teknologi Rekayasa Pembangkit Energi', 205, 'Admin Prodi', '081200001205'),
+(1206, 1206, '199001012024011206', 'Staff TU Teknologi Rekayasa Konversi Energi', 206, 'Admin Prodi', '081200001206'),
+(1207, 1207, '199001012024011207', 'Staff TU Teknologi Rekayasa Pemeliharaan Alat Berat', 207, 'Admin Prodi', '081200001207'),
+
+-- 3. JTS & Prodi
+(1102, 1102, '199001012024011102', 'Staff TU Jurusan Teknik Sipil', 102, 'Admin Jurusan', '081200001102'),
+(1208, 1208, '199001012024011208', 'Staff TU Konstruksi Sipil', 208, 'Admin Prodi', '081200001208'),
+(1209, 1209, '199001012024011209', 'Staff TU Konstruksi Gedung', 209, 'Admin Prodi', '081200001209'),
+(1210, 1210, '199001012024011210', 'Staff TU Teknik Perancangan Jalan dan Jembatan', 210, 'Admin Prodi', '081200001210'),
+(1211, 1211, '199001012024011211', 'Staff TU Teknik Konstruksi Gedung', 211, 'Admin Prodi', '081200001211'),
+
+-- 4. JTE & Prodi
+(1103, 1103, '199001012024011103', 'Staff TU Jurusan Teknik Elektro', 103, 'Admin Jurusan', '081200001103'),
+(1212, 1212, '199001012024011212', 'Staff TU Elektronika Industri', 212, 'Admin Prodi', '081200001212'),
+(1213, 1213, '199001012024011213', 'Staff TU Teknik Listrik', 213, 'Admin Prodi', '081200001213'),
+(1214, 1214, '199001012024011214', 'Staff TU Telekomunikasi', 214, 'Admin Prodi', '081200001214'),
+(1215, 1215, '199001012024011215', 'Staff TU Instrumentasi Kontrol Industri', 215, 'Admin Prodi', '081200001215'),
+(1216, 1216, '199001012024011216', 'Staff TU Teknik Otomasi Listrik Industri', 216, 'Admin Prodi', '081200001216'),
+(1217, 1217, '199001012024011217', 'Staff TU Broadband Multimedia', 217, 'Admin Prodi', '081200001217'),
+
+-- 5. JAK & Prodi
+(1104, 1104, '199001012024011104', 'Staff TU Jurusan Akuntansi', 104, 'Admin Jurusan', '081200001104'),
+(1218, 1218, '199001012024011218', 'Staff TU Akuntansi', 218, 'Admin Prodi', '081200001218'),
+(1219, 1219, '199001012024011219', 'Staff TU Keuangan dan Perbankan', 219, 'Admin Prodi', '081200001219'),
+(1220, 1220, '199001012024011220', 'Staff TU Akuntansi Keuangan', 220, 'Admin Prodi', '081200001220'),
+(1221, 1221, '199001012024011221', 'Staff TU Keuangan dan Perbankan', 221, 'Admin Prodi', '081200001221'),
+(1222, 1222, '199001012024011222', 'Staff TU Keuangan dan Perbankan Syariah', 222, 'Admin Prodi', '081200001222'),
+(1223, 1223, '199001012024011223', 'Staff TU Manajemen Keuangan', 223, 'Admin Prodi', '081200001223'),
+(1224, 1224, '199001012024011224', 'Staff TU Manajemen Pemasaran (WNBK)', 224, 'Admin Prodi', '081200001224'),
+
+-- 6. JAN & Prodi
+(1105, 1105, '199001012024011105', 'Staff TU Jurusan Administrasi Niaga', 105, 'Admin Jurusan', '081200001105'),
+(1225, 1225, '199001012024011225', 'Staff TU Administrasi Bisnis', 225, 'Admin Prodi', '081200001225'),
+(1226, 1226, '199001012024011226', 'Staff TU Administrasi Bisnis Terapan', 226, 'Admin Prodi', '081200001226'),
+(1227, 1227, '199001012024011227', 'Staff TU Usaha Jasa Konvensi, Perjalanan Insentif dan Pameran / MICE', 227, 'Admin Prodi', '081200001227'),
+(1228, 1228, '199001012024011228', 'Staff TU Bahasa Inggris untuk Komunikasi Bisnis dan Profesional', 228, 'Admin Prodi', '081200001228'),
+
+-- 7. JTGP & Prodi
+(1106, 1106, '199001012024011106', 'Staff TU Jurusan Teknik Grafika dan Penerbitan', 106, 'Admin Jurusan', '081200001106'),
+(1229, 1229, '199001012024011229', 'Staff TU Penerbitan', 229, 'Admin Prodi', '081200001229'),
+(1230, 1230, '199001012024011230', 'Staff TU Teknik Grafika', 230, 'Admin Prodi', '081200001230'),
+(1231, 1231, '199001012024011231', 'Staff TU Desain Grafis', 231, 'Admin Prodi', '081200001231'),
+(1232, 1232, '199001012024011232', 'Staff TU Teknologi Industri Cetak Kemasan', 232, 'Admin Prodi', '081200001232'),
+(1233, 1233, '199001012024011233', 'Staff TU Teknologi Rekayasa Cetak Dan Grafis 3 Dimensi', 233, 'Admin Prodi', '081200001233')
 ON DUPLICATE KEY UPDATE 
     name = VALUES(name), 
     academic_unit_id = VALUES(academic_unit_id),
@@ -202,13 +323,17 @@ ON DUPLICATE KEY UPDATE
     phone = VALUES(phone);
 
 -- ----------------------------------------------------------------------------
--- 6b. Pemetaan Admin Program Studi
+-- 6b. Pemetaan Admin Unit Akademik (Staff TU Jurusan & Program Studi)
 -- ----------------------------------------------------------------------------
-UPDATE academic_units SET admin_user_id = 910 WHERE id = 2;
-UPDATE academic_units SET admin_user_id = 910 WHERE id = 201;
-UPDATE academic_units SET admin_user_id = 913 WHERE id = 3;
-UPDATE academic_units SET admin_user_id = 911 WHERE id = 4;
-UPDATE academic_units SET admin_user_id = NULL WHERE id = 228;
+UPDATE academic_units SET admin_user_id = 1000 + id WHERE id IN (
+    1, 2, 3, 4, 5, 6,
+    101, 201, 202, 203, 204, 205, 206, 207,
+    102, 208, 209, 210, 211,
+    103, 212, 213, 214, 215, 216, 217,
+    104, 218, 219, 220, 221, 222, 223, 224,
+    105, 225, 226, 227, 228,
+    106, 229, 230, 231, 232, 233
+);
 
 -- ----------------------------------------------------------------------------
 -- 6c. Afiliasi Dosen ke Unit Akademik (Multi-Unit Assignment)
