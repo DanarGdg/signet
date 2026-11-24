@@ -66,7 +66,6 @@ if (!function_exists('signetStepInfo')) {
         if ($s['action'] === 'review') {
             $sub = match ($s['reviewer_type'] ?? '') {
                 'admin_jurusan'  => 'Admin Jurusan ' . ($doc['unit_name'] ?? ''),
-                'admin_keuangan' => 'Admin Keuangan',
                 default          => 'Admin Prodi ' . $unit,
             };
             return ['name' => 'Diperiksa TU', 'sub' => $s['actor_name'] ?? $sub,

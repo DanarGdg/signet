@@ -240,7 +240,7 @@ class ArsipSurat extends Model {
                 'creator_nim' => '2507431055',
                 'class_smt' => '3A',
                 'prodi' => 'Rekayasa Keamanan Siber',
-                'checked_by' => 'Rudi Hartono (Admin Keuangan)',
+                'checked_by' => 'Rudi Hartono (Admin Jurusan)',
                 'signers' => ['Kaprodi', 'Kajur'],
                 'published_at' => '4 November 2026',
                 'status' => 'selesai',

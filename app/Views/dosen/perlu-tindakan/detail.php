@@ -6,7 +6,6 @@ $mainAction = $isStudent ? 'sign' : ($isAcc ? 'approve' : 'sign');
 $mainLabel = $isStudent || !$isAcc ? 'Tanda Tangani' : 'Setujui (ACC)';
 $reviewerLabel = match ((string) ($doc['review_scope'] ?? 'prodi')) {
     'jurusan' => 'Admin Jurusan',
-    'keuangan' => 'Admin Keuangan',
     'none' => 'Tanpa pemeriksaan TU',
     'dosen' => 'Dosen',
     default => 'Admin Prodi',

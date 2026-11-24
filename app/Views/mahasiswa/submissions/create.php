@@ -17,7 +17,6 @@ $reviewScope       = (string) ($selectedType['review_scope'] ?? ($isDirectDosen 
 $ownerUnitName     = (string) ($selectedType['academic_unit_name'] ?? '');
 $routeDescription  = match ($reviewScope) {
     'jurusan' => 'Diperiksa Admin Jurusan ' . ($ownerUnitName !== '' ? $ownerUnitName : 'Anda'),
-    'keuangan' => 'Diperiksa Admin Keuangan Jurusan ' . ($ownerUnitName !== '' ? $ownerUnitName : 'Anda'),
     'none' => 'Tanpa pemeriksaan TU; pengajuan langsung ke pejabat pertama pada alur.',
     'prodi' => ($selectedType['academic_unit_type'] ?? '') === 'jurusan'
         ? 'Diperiksa Admin Prodi sesuai Prodi Anda (jenis milik ' . $ownerUnitName . ')'

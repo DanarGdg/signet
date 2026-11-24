@@ -9,19 +9,23 @@ use Core\Response;
 use App\Models\PermintaanDosen;
 use App\Models\LampiranPermintaanDosen;
 use App\Models\DocumentType;
+use App\Models\AcademicUnit;
 use App\Models\User;
 use App\Helpers\Session;
+use App\Helpers\Flash;
 
 class MintaSuratController extends Controller {
     private PermintaanDosen $requestModel;
     private LampiranPermintaanDosen $lampiranModel;
     private DocumentType $docTypeModel;
+    private AcademicUnit $unitModel;
     private User $userModel;
 
     public function __construct() {
         $this->requestModel = new PermintaanDosen();
         $this->lampiranModel = new LampiranPermintaanDosen();
         $this->docTypeModel = new DocumentType();
+        $this->unitModel = new AcademicUnit();
         $this->userModel = new User();
     }
 
@@ -64,7 +68,9 @@ class MintaSuratController extends Controller {
             $userId = 7;
         }
         $user = $this->userModel->find($userId) ?? Session::get('user');
+        $userProfile = $this->userModel->findProfile($userId) ?? $user;
         $documentTypes = $this->docTypeModel->getActiveTypes();
+        $unitHandlers = $this->resolveAvailableDirectedToUnits($userProfile);
 
         $reapplyItem = null;
         $reapplyId = trim((string) $request->input('reapply', ''));
@@ -75,14 +81,19 @@ class MintaSuratController extends Controller {
             }
         }
 
+        $oldInput = Session::get('old_input', Session::get('old', []));
+        Session::delete('old_input');
+
         $this->render('dosen.minta-surat.create', [
             'title'         => 'Buat Permintaan Surat',
             'breadcrumbs'   => [
                 ['label' => 'Minta Surat', 'url' => '/dosen/minta-surat'],
                 ['label' => 'Buat Permintaan'],
             ],
-            'user'          => $user,
+            'user'          => $userProfile,
             'documentTypes' => $documentTypes,
+            'unitHandlers'  => $unitHandlers,
+            'oldInput'      => $oldInput,
             'reapply'       => $reapplyItem,
         ], 'dosen');
     }
@@ -95,6 +106,7 @@ class MintaSuratController extends Controller {
         if (!$userId) {
             $userId = 7; // Fallback Dr. Rina Kartika
         }
+        $userProfile = $this->userModel->findProfile($userId) ?? $this->userModel->find($userId) ?? Session::get('user');
 
         $docTypeId = $request->input('document_type_id');
         $customDocName = trim((string) $request->input('nama_surat_kustom', ''));
@@ -106,11 +118,17 @@ class MintaSuratController extends Controller {
         if (empty($directedTo)) {
             $directedTo = 'Admin Prodi Teknik Informatika';
         }
-        $signerRole = $request->input('signer_role', 'Biar Staff TU yang menentukan');
+        $signerRole = (string) $request->input('signer_role', 'Biar Staff TU yang menentukan');
         $requesterNote = trim((string) $request->input('requester_note', ''));
 
         // 1. Validasi Server
         $errors = [];
+
+        // Validasi Directed To & Usulan Penandatangan
+        $unitSignerErrors = $this->validateDirectedToAndSigner($userProfile, $directedTo, $signerRole);
+        if (!empty($unitSignerErrors)) {
+            $errors = array_merge($errors, $unitSignerErrors);
+        }
 
         // Validasi Jenis Surat / Judul
         if (empty($docTypeId)) {
@@ -164,9 +182,10 @@ class MintaSuratController extends Controller {
                 return;
             }
 
-            \App\Helpers\Flash::set('danger', 'Mohon periksa kembali formulir Anda. Beberapa isian wajib belum terisi.');
-            \App\Helpers\Flash::set('validation_errors', $errors);
-            \App\Helpers\Flash::set('old', $_POST);
+            Flash::set('danger', 'Mohon periksa kembali formulir Anda. Beberapa isian wajib belum terisi atau tidak valid.');
+            Flash::set('validation_errors', $errors);
+            Flash::set('old', $_POST);
+            Session::set('old_input', $_POST);
             $response->redirect('/dosen/minta-surat/create');
             return;
         }
@@ -413,5 +432,130 @@ class MintaSuratController extends Controller {
         header('Pragma: public');
         readfile($targetPath);
         exit;
+    }
+
+    /**
+     * Resolves the available unit handlers for the lecturer based on their homebase academic unit.
+     */
+    public function resolveAvailableDirectedToUnits(?array $userProfile): array {
+        $jurusan = null;
+        $prodis = [];
+
+        $unitId = (int) ($userProfile['academic_unit_id'] ?? 0);
+        $unit = $unitId > 0 ? $this->unitModel->find($unitId) : null;
+
+        if ($unit) {
+            if ($unit['type'] === 'jurusan') {
+                $jurusan = $unit;
+                $prodis = $this->unitModel->getProdisByJurusan((int) $unit['id']);
+            } elseif ($unit['type'] === 'prodi') {
+                $parentId = (int) ($unit['parent_id'] ?? 0);
+                if ($parentId > 0) {
+                    $jurusan = $this->unitModel->find($parentId);
+                    $prodis = $this->unitModel->getProdisByJurusan($parentId);
+                } else {
+                    $prodis = [$unit];
+                }
+            }
+        }
+
+        // Fallback jika tidak terasosiasi atau default unit
+        if (!$jurusan) {
+            $fallback = $this->unitModel->find(1); // JTIK
+            if ($fallback) {
+                $jurusan = $fallback;
+                $prodis = $this->unitModel->getProdisByJurusan((int) $fallback['id']);
+            }
+        }
+
+        return [
+            'jurusan' => $jurusan,
+            'prodis'  => $prodis,
+        ];
+    }
+
+    /**
+     * Validates directed_to unit and signer_role against domain boundaries.
+     */
+    public function validateDirectedToAndSigner(?array $userProfile, string $directedTo, string $signerRole): array {
+        $errors = [];
+        $available = $this->resolveAvailableDirectedToUnits($userProfile);
+
+        // Validasi signer_role
+        $allowedSignerRoles = [
+            'Biar Staff TU yang menentukan',
+            'Kajur',
+            'Sekjur',
+            'Kaprodi',
+            'Ketua Jurusan',
+            'Sekretaris Jurusan',
+            'Ketua Program Studi',
+        ];
+        if (!in_array($signerRole, $allowedSignerRoles, true)) {
+            $errors['signer_role'] = 'Peran penandatangan usulan tidak valid.';
+        }
+
+        // Kumpulkan target yang diizinkan
+        $allowedTargets = [];
+        if (!empty($available['jurusan'])) {
+            $j = $available['jurusan'];
+            $allowedTargets[] = 'Admin Jurusan ' . $j['name'];
+            $allowedTargets[] = 'Staff TU Jurusan ' . $j['name'];
+            $allowedTargets[] = 'Admin Jurusan ' . ($j['code'] ?? '');
+            $allowedTargets[] = 'Admin Jurusan';
+            if (!empty($j['code'])) {
+                $allowedTargets[] = 'Admin Jurusan ' . $j['code'];
+            }
+        }
+
+        if (!empty($available['prodis'])) {
+            foreach ($available['prodis'] as $p) {
+                $allowedTargets[] = 'Admin Prodi ' . $p['name'];
+                $allowedTargets[] = 'Staff TU Prodi ' . $p['name'];
+                $allowedTargets[] = 'Admin Prodi ' . ($p['code'] ?? '');
+                if (!empty($p['code'])) {
+                    $allowedTargets[] = 'Admin Prodi ' . $p['code'];
+                }
+            }
+        }
+
+        // Cek apakah $directedTo cocok dengan salah satu target atau contains jurusan/prodi name
+        $isValidUnit = false;
+        $trimDirected = trim($directedTo);
+
+        foreach ($allowedTargets as $target) {
+            if (strcasecmp($trimDirected, $target) === 0) {
+                $isValidUnit = true;
+                break;
+            }
+        }
+
+        if (!$isValidUnit) {
+            // Evaluasi fleksibel: mengandung nama atau kode jurusan/prodi yang sah
+            if (!empty($available['jurusan'])) {
+                $jName = $available['jurusan']['name'];
+                $jCode = $available['jurusan']['code'] ?? '';
+                if ((str_contains($trimDirected, 'Jurusan') || str_contains($trimDirected, 'Staff TU'))
+                    && (str_contains($trimDirected, $jName) || (!empty($jCode) && str_contains($trimDirected, $jCode)))) {
+                    $isValidUnit = true;
+                }
+            }
+
+            if (!$isValidUnit && !empty($available['prodis'])) {
+                foreach ($available['prodis'] as $p) {
+                    if ((str_contains($trimDirected, 'Prodi') || str_contains($trimDirected, 'Staff TU'))
+                        && (str_contains($trimDirected, $p['name']) || (!empty($p['code']) && str_contains($trimDirected, $p['code'])))) {
+                        $isValidUnit = true;
+                        break;
+                    }
+                }
+            }
+        }
+
+        if (!$isValidUnit) {
+            $errors['directed_to'] = 'Unit penangan surat harus berada di lingkup homebase jurusan atau prodi Anda.';
+        }
+
+        return $errors;
     }
 }
