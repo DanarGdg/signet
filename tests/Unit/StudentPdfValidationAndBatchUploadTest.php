@@ -16,6 +16,7 @@ class StudentPdfValidationAndBatchUploadTest {
             'testBatchSubmissionControllerHasRealProgressAndVerificationMethods',
             'testStudentSubmissionViewContainsAjaxValidationHook',
             'testSelfSignViewHandlesScanErrorSafely',
+            'testUserGetStudentsWithUnitIdExecutesWithoutPdoException',
         ];
 
         foreach ($methods as $method) {
@@ -93,6 +94,28 @@ class StudentPdfValidationAndBatchUploadTest {
             if ($content === false || !str_contains($content, 'scanFailed') || !str_contains($content, 'Pemindaian Gagal')) {
                 throw new RuntimeException("Form tanda tangan mandiri {$role} harus menangani status kegagalan pemindaian dengan banner deskriptif.");
             }
+        }
+    }
+
+    public function testUserGetStudentsWithUnitIdExecutesWithoutPdoException(): void {
+        $userModel = new \App\Models\User();
+
+        // 1. Uji tanpa filter unit (null)
+        $all = $userModel->getStudents(null);
+        if (!is_array($all)) {
+            throw new RuntimeException('User::getStudents(null) harus mengembalikan array data mahasiswa.');
+        }
+
+        // 2. Uji dengan ID unit prodi (cth: 2 = Teknik Informatika)
+        $byProdi = $userModel->getStudents(2);
+        if (!is_array($byProdi)) {
+            throw new RuntimeException('User::getStudents(2) harus mengembalikan array mahasiswa prodi.');
+        }
+
+        // 3. Uji dengan ID unit jurusan (cth: 1 = JTIK)
+        $byJurusan = $userModel->getStudents(1);
+        if (!is_array($byJurusan)) {
+            throw new RuntimeException('User::getStudents(1) harus mengembalikan array mahasiswa jurusan.');
         }
     }
 }

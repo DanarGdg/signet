@@ -189,9 +189,12 @@ class User extends Model {
             WHERE u.is_active = 1
         ";
         if ($unitId !== null) {
-            $sql .= " AND (s.academic_unit_id = :unit_id OR au.parent_id = :unit_id)";
+            $sql .= " AND (s.academic_unit_id = :unit_id OR au.parent_id = :parent_unit_id)";
             $stmt = $this->db->prepare($sql . " ORDER BY s.name ASC");
-            $stmt->execute(['unit_id' => $unitId]);
+            $stmt->execute([
+                'unit_id'        => $unitId,
+                'parent_unit_id' => $unitId,
+            ]);
         } else {
             $stmt = $this->db->query($sql . " ORDER BY s.name ASC");
         }

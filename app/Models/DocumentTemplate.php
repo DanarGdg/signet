@@ -202,7 +202,8 @@ class DocumentTemplate extends Model {
                    dtv.id AS current_version_id,
                    dtv.version_string,
                    dtv.file_name AS version_file_name,
-                   dtv.file_size_kb
+                   dtv.file_size_kb,
+                   dtv.system_placeholders
             FROM {$this->table} dt
             LEFT JOIN document_types dty ON dt.document_type_id = dty.id
             LEFT JOIN academic_units au ON dt.academic_unit_id = au.id
@@ -250,6 +251,20 @@ class DocumentTemplate extends Model {
         $result['file_name'] = $result['version_file_name'] ?: basename((string)$result['file_path']);
         $result['version'] = $result['version_string'] ?: ('v' . $result['version_number'] . '.0');
         $result['category_badge'] = self::resolveCategoryBadge((string)$result['name'], (string)($result['type_category'] ?? ''));
+
+        $decodedPlaceholders = null;
+        if (!empty($result['system_placeholders'])) {
+            $decoded = json_decode((string)$result['system_placeholders'], true);
+            if (is_array($decoded)) {
+                $decodedPlaceholders = $decoded;
+            }
+        }
+        $result['system_placeholders'] = $decodedPlaceholders ?? [
+            '{{nomor_surat}}',
+            '{{ttd_kaprodi}}',
+            '{{ttd_kajur}}',
+            '{{qr_verifikasi}}',
+        ];
 
         return $result;
     }
