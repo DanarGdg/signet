@@ -63,7 +63,9 @@ class SubmissionController extends Controller {
             if ($selectedType) {
                 $routeSteps    = $this->submissionModel->getDefaultRouteStepsForDisplay($selectedTypeId, $selectedType);
                 $staffUnitId = ($selectedType['review_scope'] ?? 'prodi') === 'jurusan'
-                    ? (int) ($selectedType['academic_unit_id'] ?? $academicUnitId)
+                    ? (!empty($selectedType['academic_unit_id'])
+                        ? (int) $selectedType['academic_unit_id']
+                        : ($this->docTypeModel->resolveParentJurusanId($academicUnitId) ?? $academicUnitId))
                     : $academicUnitId;
                 $assignedStaff = $this->docTypeModel->getStaffByUnit($staffUnitId);
             } else {

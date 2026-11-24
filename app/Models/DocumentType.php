@@ -108,7 +108,7 @@ class DocumentType extends Model {
         return ['sql' => $sql, 'params' => $params];
     }
 
-    private function resolveParentJurusanId(int $prodiId): ?int {
+    public function resolveParentJurusanId(int $prodiId): ?int {
         if ($prodiId <= 0) {
             return null;
         }

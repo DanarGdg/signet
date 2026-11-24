@@ -83,7 +83,17 @@ $testSuites = [
     'Unit: Seeder Staff TU Seluruh Unit Akademik (MultiUnitStaffSeeder)' => new \Tests\Unit\MultiUnitStaffSeederTest(),
     'Unit: Seeder Pejabat Struktural & Dosen Lintas Jurusan (DepartmentStructuralPositionsAndLecturersSeeder)' => new \Tests\Unit\DepartmentStructuralPositionsAndLecturersSeederTest(),
     'Unit: Penegakan Isolasi Dosen pada Pengajuan Mahasiswa (MahasiswaSubmissionScoping)' => new \Tests\Unit\MahasiswaSubmissionScopingTest(),
+    'Unit: Seeder Mahasiswa 33 Prodi & Jenis Dokumen Institusi (MultiUnitStudentProfilesAndGlobalDocTypes)' => new \Tests\Unit\MultiUnitStudentProfilesAndGlobalDocTypesTest(),
 ];
+
+$filterArg = $argv[1] ?? null;
+if ($filterArg !== null) {
+    $testSuites = array_filter(
+        $testSuites,
+        fn ($key) => stripos($key, $filterArg) !== false,
+        ARRAY_FILTER_USE_KEY
+    );
+}
 
 foreach ($testSuites as $suiteTitle => $suiteInstance) {
     echo ">> [SUITE] {$suiteTitle}\n";

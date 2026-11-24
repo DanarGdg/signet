@@ -299,7 +299,7 @@ class DocumentWorkflow {
         $jurusanId = $unitType === 'jurusan' ? $unitId : (int) ($unit['parent_id'] ?? 0);
 
         if ($scope === 'jurusan') {
-            if ($jurusanId <= 0 || $typeOwnerUnitId !== $jurusanId) {
+            if ($jurusanId <= 0 || ($typeOwnerUnitId !== null && $typeOwnerUnitId !== $jurusanId)) {
                 return [];
             }
             return self::fetchUnitStaffUserIds($db, $jurusanId, 'Admin Jurusan');
