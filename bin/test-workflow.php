@@ -84,6 +84,7 @@ $testSuites = [
     'Unit: Seeder Pejabat Struktural & Dosen Lintas Jurusan (DepartmentStructuralPositionsAndLecturersSeeder)' => new \Tests\Unit\DepartmentStructuralPositionsAndLecturersSeederTest(),
     'Unit: Penegakan Isolasi Dosen pada Pengajuan Mahasiswa (MahasiswaSubmissionScoping)' => new \Tests\Unit\MahasiswaSubmissionScopingTest(),
     'Unit: Seeder Mahasiswa 33 Prodi & Jenis Dokumen Institusi (MultiUnitStudentProfilesAndGlobalDocTypes)' => new \Tests\Unit\MultiUnitStudentProfilesAndGlobalDocTypesTest(),
+    'Unit: Transaksi Sampel Multi-Jurusan & Integritas Seeder (MultiDepartmentSampleTransactionsAndIntegrity)' => new \Tests\Unit\MultiDepartmentSampleTransactionsAndIntegrityTest(),
 ];
 
 $filterArg = $argv[1] ?? null;

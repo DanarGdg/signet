@@ -650,7 +650,7 @@ ON DUPLICATE KEY UPDATE
 -- 6. Profil Dosen
 -- ----------------------------------------------------------------------------
 INSERT INTO lecturers (id, user_id, nip, nidn, name, academic_unit_id, position, phone) VALUES
-(1, 3, '197505052003122002', '0005057501', 'Dr. Siti', 2, 'Ketua Program Studi Teknik Informatika', '081234567892'),
+(1, 3, '197505052003122002', '0005057501', 'Dr. Siti', 2, 'Kepala Program Studi Teknik Informatika', '081234567892'),
 (2, 4, '197002021998031001', '0002027001', 'Prof. Ahmad', 1, 'Ketua Jurusan TIK', '081234567893'),
 (3, 5, '197203031997021001', '0003037201', 'Dr. Budi Santoso, M.T.', 1, 'Dosen Penguji / Pembimbing', '081234567895'),
 (4, 6, '196808121994031002', '0012086801', 'Ir. Hendra Wijaya, M.T.', 1, 'Sekretaris Jurusan', '081234567896'),
@@ -675,43 +675,43 @@ INSERT INTO lecturers (id, user_id, nip, nidn, name, academic_unit_id, position,
 (2154, 2154, '198104182006042004', '0018048101', 'Nurul Hidayati, S.E., M.Si.', 104, 'Sekretaris Jurusan Akuntansi', '081210402154'),
 (2155, 2155, '198205192007011005', '0019058201', 'Dedi Suryadi, S.Sos., M.AB.', 105, 'Sekretaris Jurusan Administrasi Niaga', '081210502155'),
 (2156, 2156, '198306202008121006', '0020068301', 'Ade Kurniawan, S.Sn., M.Ds.', 106, 'Sekretaris Jurusan Teknik Grafika dan Penerbitan', '081210602156'),
-(2003, 2003, '198001012005012003', '0001018003', 'Dr. Maya Rahmatia, S.Kom., M.Kom.', 3, 'Ketua Program Studi Teknik Multimedia Digital', '081200002003'),
-(2004, 2004, '198102022006021004', '0002028104', 'Indra Gunawan, S.Kom., M.T.', 4, 'Ketua Program Studi Teknik Multimedia dan Jaringan', '081200002004'),
-(2005, 2005, '198203032007031005', '0003038205', 'Bambang Pratama, S.Kom., M.Cs.', 5, 'Ketua Program Studi Rekayasa Keamanan Siber', '081200002005'),
-(2006, 2006, '198304042008041006', '0004048306', 'Eko Prasetyo, S.T., M.Kom.', 6, 'Ketua Program Studi Teknik Komputer dan Jaringan', '081200002006'),
-(2201, 2201, '197701012002121201', '0001017701', 'Ir. Gatot Subroto, M.T.', 201, 'Ketua Program Studi D3 Teknik Mesin', '081200002201'),
-(2202, 2202, '197802022003121202', '0002027802', 'Hadi Siswanto, S.T., M.T.', 202, 'Ketua Program Studi D3 Teknik Konversi Energi', '081200002202'),
-(2203, 2203, '197903032004121203', '0003037903', 'Rahmat Hidayat, S.T., M.T.', 203, 'Ketua Program Studi D3 Alat Berat', '081200002203'),
-(2204, 2204, '198004042005011204', '0004048004', 'Dr. Arif Budiman, S.T., M.Eng.', 204, 'Ketua Program Studi D4 Teknologi Rekayasa Manufaktur', '081200002204'),
-(2205, 2205, '198105052006021205', '0005058105', 'Dr. Suhendra, S.T., M.T.', 205, 'Ketua Program Studi D4 Teknologi Rekayasa Pembangkit Energi', '081200002205'),
-(2206, 2206, '198206062007031206', '0006068206', 'Dwi Cahyono, S.T., M.T.', 206, 'Ketua Program Studi D4 Teknologi Rekayasa Konversi Energi', '081200002206'),
-(2207, 2207, '198307072008041207', '0007078307', 'Agus Riyanto, S.T., M.T.', 207, 'Ketua Program Studi D4 Teknologi Rekayasa Pemeliharaan Alat Berat', '081200002207'),
-(2208, 2208, '197808082003121208', '0008087808', 'Ir. Budi Darmawan, M.T.', 208, 'Ketua Program Studi D3 Konstruksi Sipil', '081200002208'),
-(2209, 2209, '197909092004121209', '0009097909', 'Ir. Siti Rahayu, M.T.', 209, 'Ketua Program Studi D3 Konstruksi Gedung', '081200002209'),
-(2210, 2210, '198010102005011210', '0010108010', 'Dr. Ir. Taufik Hidayat, M.T.', 210, 'Ketua Program Studi D4 Teknik Perancangan Jalan dan Jembatan', '081200002210'),
-(2211, 2211, '198111112006021211', '0011118111', 'Dr. Anita Indriani, S.T., M.T.', 211, 'Ketua Program Studi D4 Teknik Konstruksi Gedung', '081200002211'),
-(2212, 2212, '197812122003121212', '0012127812', 'Hendra Sasongko, S.T., M.T.', 212, 'Ketua Program Studi D3 Elektronika Industri', '081200002212'),
-(2213, 2213, '197901132004121213', '0013017913', 'Supriyadi, S.T., M.T.', 213, 'Ketua Program Studi D3 Teknik Listrik', '081200002213'),
-(2214, 2214, '198002142005011214', '0014028014', 'Wahyudi, S.T., M.T.', 214, 'Ketua Program Studi D3 Telekomunikasi', '081200002214'),
-(2215, 2215, '198103152006021215', '0015038115', 'Dr. Kurniawan, S.T., M.Eng.', 215, 'Ketua Program Studi D4 Instrumentasi Kontrol Industri', '081200002215'),
-(2216, 2216, '198204162007031216', '0016048216', 'Dr. Nugroho, S.T., M.T.', 216, 'Ketua Program Studi D4 Teknik Otomasi Listrik Industri', '081200002216'),
-(2217, 2217, '198305172008041217', '0017058317', 'Budi Hartono, S.T., M.T.', 217, 'Ketua Program Studi D4 Broadband Multimedia', '081200002217'),
-(2218, 2218, '197906182004122218', '0018067918', 'Ratna Kusuma, S.E., M.Ak.', 218, 'Ketua Program Studi D3 Akuntansi', '081200002218'),
-(2219, 2219, '198007192005012219', '0019078019', 'Endang Wahyuni, S.E., M.Si.', 219, 'Ketua Program Studi D3 Keuangan dan Perbankan', '081200002219'),
-(2220, 2220, '198108202006022220', '0020088120', 'Dr. Rini Handayani, S.E., M.Ak.', 220, 'Ketua Program Studi D4 Akuntansi Keuangan', '081200002220'),
-(2221, 2221, '198209212007032221', '0021098221', 'Farida Aryani, S.E., M.M.', 221, 'Ketua Program Studi D4 Keuangan dan Perbankan', '081200002221'),
-(2222, 2222, '198310222008042222', '0022108322', 'Ahmad Zaki, S.E., M.Sc.', 222, 'Ketua Program Studi D4 Keuangan dan Perbankan Syariah', '081200002222'),
-(2223, 2223, '198411232009052223', '0023118423', 'Diana Novita, S.E., M.Ak.', 223, 'Ketua Program Studi D4 Manajemen Keuangan', '081200002223'),
-(2224, 2224, '198512242010062224', '0024128524', 'Yuniar Tri, S.E., M.M.', 224, 'Ketua Program Studi D3 Manajemen Pemasaran (WNBK)', '081200002224'),
-(2225, 2225, '198001252005011225', '0025018025', 'Mulyadi, S.Sos., M.Si.', 225, 'Ketua Program Studi D3 Administrasi Bisnis', '081200002225'),
-(2226, 2226, '198102262006021226', '0026028126', 'Dr. Retno Widyaningsih, S.Sos., M.AB.', 226, 'Ketua Program Studi D4 Administrasi Bisnis Terapan', '081200002226'),
-(2227, 2227, '198203272007032227', '0027038227', 'Dra. Sri Utami, M.Par.', 227, 'Ketua Program Studi D4 Usaha Jasa Konvensi, Perjalanan Insentif dan Pameran / MICE', '081200002227'),
-(2228, 2228, '198304282008042228', '0028048328', 'Dr. Fitria Anggraini, S.Pd., M.Hum.', 228, 'Ketua Program Studi D4 Bahasa Inggris untuk Komunikasi Bisnis dan Profesional', '081200002228'),
-(2229, 2229, '198005292005011229', '0029058029', 'Wawan Gunawan, S.Sn., M.Ds.', 229, 'Ketua Program Studi D3 Penerbitan', '081200002229'),
-(2230, 2230, '198106302006021230', '0030068130', 'Asep Saefullah, S.T., M.T.', 230, 'Ketua Program Studi D3 Teknik Grafika', '081200002230'),
-(2231, 2231, '198207312007031231', '0031078231', 'Dr. Deden Rukman, S.Sn., M.Ds.', 231, 'Ketua Program Studi D4 Desain Grafis', '081200002231'),
-(2232, 2232, '198308012008041232', '0032088332', 'Dr. Ir. Rudi Hartono, M.T.', 232, 'Ketua Program Studi D4 Teknologi Industri Cetak Kemasan', '081200002232'),
-(2233, 2233, '198409022009051233', '0033098433', 'Bambang Haryanto, S.T., M.Ds.', 233, 'Ketua Program Studi D4 Teknologi Rekayasa Cetak Dan Grafis 3 Dimensi', '081200002233'),
+(2003, 2003, '198001012005012003', '0001018003', 'Dr. Maya Rahmatia, S.Kom., M.Kom.', 3, 'Kepala Program Studi Teknik Multimedia Digital', '081200002003'),
+(2004, 2004, '198102022006021004', '0002028104', 'Indra Gunawan, S.Kom., M.T.', 4, 'Kepala Program Studi Teknik Multimedia dan Jaringan', '081200002004'),
+(2005, 2005, '198203032007031005', '0003038205', 'Bambang Pratama, S.Kom., M.Cs.', 5, 'Kepala Program Studi Rekayasa Keamanan Siber', '081200002005'),
+(2006, 2006, '198304042008041006', '0004048306', 'Eko Prasetyo, S.T., M.Kom.', 6, 'Kepala Program Studi Teknik Komputer dan Jaringan', '081200002006'),
+(2201, 2201, '197701012002121201', '0001017701', 'Ir. Gatot Subroto, M.T.', 201, 'Kepala Program Studi D3 Teknik Mesin', '081200002201'),
+(2202, 2202, '197802022003121202', '0002027802', 'Hadi Siswanto, S.T., M.T.', 202, 'Kepala Program Studi D3 Teknik Konversi Energi', '081200002202'),
+(2203, 2203, '197903032004121203', '0003037903', 'Rahmat Hidayat, S.T., M.T.', 203, 'Kepala Program Studi D3 Alat Berat', '081200002203'),
+(2204, 2204, '198004042005011204', '0004048004', 'Dr. Arif Budiman, S.T., M.Eng.', 204, 'Kepala Program Studi D4 Teknologi Rekayasa Manufaktur', '081200002204'),
+(2205, 2205, '198105052006021205', '0005058105', 'Dr. Suhendra, S.T., M.T.', 205, 'Kepala Program Studi D4 Teknologi Rekayasa Pembangkit Energi', '081200002205'),
+(2206, 2206, '198206062007031206', '0006068206', 'Dwi Cahyono, S.T., M.T.', 206, 'Kepala Program Studi D4 Teknologi Rekayasa Konversi Energi', '081200002206'),
+(2207, 2207, '198307072008041207', '0007078307', 'Agus Riyanto, S.T., M.T.', 207, 'Kepala Program Studi D4 Teknologi Rekayasa Pemeliharaan Alat Berat', '081200002207'),
+(2208, 2208, '197808082003121208', '0008087808', 'Ir. Budi Darmawan, M.T.', 208, 'Kepala Program Studi D3 Konstruksi Sipil', '081200002208'),
+(2209, 2209, '197909092004121209', '0009097909', 'Ir. Siti Rahayu, M.T.', 209, 'Kepala Program Studi D3 Konstruksi Gedung', '081200002209'),
+(2210, 2210, '198010102005011210', '0010108010', 'Dr. Ir. Taufik Hidayat, M.T.', 210, 'Kepala Program Studi D4 Teknik Perancangan Jalan dan Jembatan', '081200002210'),
+(2211, 2211, '198111112006021211', '0011118111', 'Dr. Anita Indriani, S.T., M.T.', 211, 'Kepala Program Studi D4 Teknik Konstruksi Gedung', '081200002211'),
+(2212, 2212, '197812122003121212', '0012127812', 'Hendra Sasongko, S.T., M.T.', 212, 'Kepala Program Studi D3 Elektronika Industri', '081200002212'),
+(2213, 2213, '197901132004121213', '0013017913', 'Supriyadi, S.T., M.T.', 213, 'Kepala Program Studi D3 Teknik Listrik', '081200002213'),
+(2214, 2214, '198002142005011214', '0014028014', 'Wahyudi, S.T., M.T.', 214, 'Kepala Program Studi D3 Telekomunikasi', '081200002214'),
+(2215, 2215, '198103152006021215', '0015038115', 'Dr. Kurniawan, S.T., M.Eng.', 215, 'Kepala Program Studi D4 Instrumentasi Kontrol Industri', '081200002215'),
+(2216, 2216, '198204162007031216', '0016048216', 'Dr. Nugroho, S.T., M.T.', 216, 'Kepala Program Studi D4 Teknik Otomasi Listrik Industri', '081200002216'),
+(2217, 2217, '198305172008041217', '0017058317', 'Budi Hartono, S.T., M.T.', 217, 'Kepala Program Studi D4 Broadband Multimedia', '081200002217'),
+(2218, 2218, '197906182004122218', '0018067918', 'Ratna Kusuma, S.E., M.Ak.', 218, 'Kepala Program Studi D3 Akuntansi', '081200002218'),
+(2219, 2219, '198007192005012219', '0019078019', 'Endang Wahyuni, S.E., M.Si.', 219, 'Kepala Program Studi D3 Keuangan dan Perbankan', '081200002219'),
+(2220, 2220, '198108202006022220', '0020088120', 'Dr. Rini Handayani, S.E., M.Ak.', 220, 'Kepala Program Studi D4 Akuntansi Keuangan', '081200002220'),
+(2221, 2221, '198209212007032221', '0021098221', 'Farida Aryani, S.E., M.M.', 221, 'Kepala Program Studi D4 Keuangan dan Perbankan', '081200002221'),
+(2222, 2222, '198310222008042222', '0022108322', 'Ahmad Zaki, S.E., M.Sc.', 222, 'Kepala Program Studi D4 Keuangan dan Perbankan Syariah', '081200002222'),
+(2223, 2223, '198411232009052223', '0023118423', 'Diana Novita, S.E., M.Ak.', 223, 'Kepala Program Studi D4 Manajemen Keuangan', '081200002223'),
+(2224, 2224, '198512242010062224', '0024128524', 'Yuniar Tri, S.E., M.M.', 224, 'Kepala Program Studi D3 Manajemen Pemasaran (WNBK)', '081200002224'),
+(2225, 2225, '198001252005011225', '0025018025', 'Mulyadi, S.Sos., M.Si.', 225, 'Kepala Program Studi D3 Administrasi Bisnis', '081200002225'),
+(2226, 2226, '198102262006021226', '0026028126', 'Dr. Retno Widyaningsih, S.Sos., M.AB.', 226, 'Kepala Program Studi D4 Administrasi Bisnis Terapan', '081200002226'),
+(2227, 2227, '198203272007032227', '0027038227', 'Dra. Sri Utami, M.Par.', 227, 'Kepala Program Studi D4 Usaha Jasa Konvensi, Perjalanan Insentif dan Pameran / MICE', '081200002227'),
+(2228, 2228, '198304282008042228', '0028048328', 'Dr. Fitria Anggraini, S.Pd., M.Hum.', 228, 'Kepala Program Studi D4 Bahasa Inggris untuk Komunikasi Bisnis dan Profesional', '081200002228'),
+(2229, 2229, '198005292005011229', '0029058029', 'Wawan Gunawan, S.Sn., M.Ds.', 229, 'Kepala Program Studi D3 Penerbitan', '081200002229'),
+(2230, 2230, '198106302006021230', '0030068130', 'Asep Saefullah, S.T., M.T.', 230, 'Kepala Program Studi D3 Teknik Grafika', '081200002230'),
+(2231, 2231, '198207312007031231', '0031078231', 'Dr. Deden Rukman, S.Sn., M.Ds.', 231, 'Kepala Program Studi D4 Desain Grafis', '081200002231'),
+(2232, 2232, '198308012008041232', '0032088332', 'Dr. Ir. Rudi Hartono, M.T.', 232, 'Kepala Program Studi D4 Teknologi Industri Cetak Kemasan', '081200002232'),
+(2233, 2233, '198409022009051233', '0033098433', 'Bambang Haryanto, S.T., M.Ds.', 233, 'Kepala Program Studi D4 Teknologi Rekayasa Cetak Dan Grafis 3 Dimensi', '081200002233'),
 (2601, 2601, '198501012010011601', '0001018561', 'Ir. Tri Mulyono, M.T.', 101, 'Dosen Pengajar Mesin', '081200002601'),
 (2602, 2602, '198602022011011602', '0002028662', 'Ir. Hendro Susanto, M.T.', 102, 'Dosen Pengajar Sipil', '081200002602'),
 (2603, 2603, '198703032012011603', '0003038763', 'Teguh Wibowo, S.T., M.T.', 103, 'Dosen Pengajar Elektro', '081200002603'),
@@ -1037,7 +1037,30 @@ INSERT INTO documents (
 -- 17. Surat Keterangan Aktif Kuliah (Resmi Selesai)
 (17, 'PGJ-2026-0101', 'Surat Keterangan Aktif Kuliah (Resmi)', 'Permohonan tunjangan keluarga PNS', 1,
  1, 'mahasiswa', 1, 2, 'pejabat', 'signed', 3, 0,
- 'assets/docs/sample_template.pdf', '042/PL27.15/KM/2026', NULL, 'Resmi diterbitkan', '2026-10-15 08:00:00', '2026-10-16 14:30:00')
+ 'assets/docs/sample_template.pdf', '042/PL27.15/KM/2026', NULL, 'Resmi diterbitkan', '2026-10-15 08:00:00', '2026-10-16 14:30:00'),
+
+-- ----------------------------------------------------------------------------
+-- Dokumen Transaksi Sampel Lintas Jurusan (Non-TIK)
+-- ----------------------------------------------------------------------------
+-- 18. Sedang Diperiksa TU Mesin (checking_staff)
+(101, 'PGJ-2026-0301', 'Surat Pengantar Magang', 'Permohonan magang di PT Astra Honda Motor', 2,
+ 4201, 'mahasiswa', 4201, 201, 'pejabat', 'checking_staff', 1, 0,
+ 'assets/docs/sample_template.pdf', NULL, NULL, 'Dibutuhkan segera untuk kelengkapan administrasi industri permesinan', '2026-11-20 08:30:00', '2026-11-20 08:30:00'),
+
+-- 19. Sedang di Meja Kaprodi Mesin (in_verification)
+(102, 'PGJ-2026-0302', 'Surat Keterangan Mahasiswa Aktif', 'Permohonan beasiswa PT United Tractors', 1,
+ 5201, 'mahasiswa', 5201, 201, 'pejabat', 'in_verification', 1, 0,
+ 'assets/docs/sample_template.pdf', NULL, NULL, 'Lampiran persyaratan beasiswa semester genap', '2026-11-19 10:15:00', '2026-11-20 09:00:00'),
+
+-- 20. Menunggu TTD Kajur Elektro (waiting_signature)
+(103, 'PGJ-2026-0303', 'Surat Keterangan Mahasiswa Aktif', 'Permohonan pembuatan visa lomba robotika internasional', 1,
+ 4212, 'mahasiswa', 4212, 212, 'pejabat', 'waiting_signature', 2, 0,
+ 'assets/docs/sample_template.pdf', NULL, NULL, 'Surat pengantar visa untuk kontes robot di Jepang', '2026-11-18 11:20:00', '2026-11-21 13:45:00'),
+
+-- 21. Selesai & Disahkan Resmi di Jurusan Akuntansi (signed)
+(104, 'PGJ-2026-0304', 'Surat Pengantar Magang', 'Permohonan magang di Kantor Akuntan Publik', 2,
+ 4218, 'mahasiswa', 4218, 218, 'pejabat', 'signed', 3, 0,
+ 'assets/docs/sample_template.pdf', '015/PL27.14/PK/2026', NULL, 'Pengajuan magang audit KAP semester 5', '2026-11-15 09:00:00', '2026-11-18 16:30:00')
 ON DUPLICATE KEY UPDATE 
     submission_code = VALUES(submission_code), 
     status = VALUES(status), 
@@ -1064,7 +1087,12 @@ INSERT INTO document_versions (id, document_id, version_number, file_path, file_
 (15, 14, 1, 'assets/docs/sample_template.pdf', 140000, 1, 'Arsip MBKM kampus mitra', 1, '2026-10-12 08:30:00'),
 (16, 15, 1, 'assets/docs/sample_template.pdf', 90000, 1, 'Pernyataan bebas tanggungan', 1, '2026-10-12 08:30:00'),
 (17, 16, 1, 'assets/docs/sample_template.pdf', 112000, 1, 'Rekomendasi dosen wali', 1, '2026-10-12 08:30:00'),
-(18, 17, 1, 'assets/docs/sample_template.pdf', 126000, 1, 'Surat aktif tunjangan resmi PNS', 1, '2026-10-15 08:00:00')
+(18, 17, 1, 'assets/docs/sample_template.pdf', 126000, 1, 'Surat aktif tunjangan resmi PNS', 1, '2026-10-15 08:00:00'),
+-- Versi Dokumen Sampel Multi-Jurusan
+(101, 101, 1, 'assets/docs/sample_template.pdf', 125000, 4201, 'Draf pengajuan magang industri manufaktur', 0, '2026-11-20 08:30:00'),
+(102, 102, 1, 'assets/docs/sample_template.pdf', 118000, 5201, 'Draf surat aktif kuliah untuk beasiswa', 0, '2026-11-19 10:15:00'),
+(103, 103, 1, 'assets/docs/sample_template.pdf', 132000, 4212, 'Draf surat aktif visa kontes robot', 0, '2026-11-18 11:20:00'),
+(104, 104, 1, 'assets/docs/sample_template.pdf', 140000, 4218, 'Draf pengajuan magang audit KAP', 1, '2026-11-15 09:00:00')
 ON DUPLICATE KEY UPDATE file_path = VALUES(file_path);
 
 -- ----------------------------------------------------------------------------
@@ -1092,7 +1120,23 @@ INSERT INTO document_approval_steps (id, document_id, step_order, approver_user_
 (9, 14, 1, 3, 'verifikator', 'Kaprodi', 'verify', 'approved', NULL, 'ACC Prodi', '2026-10-15 10:05:00'),
 (10, 14, 2, 4, 'penandatangan', 'Kajur', 'sign', 'approved', NULL, 'Disahkan', '2026-10-15 14:00:00'),
 (11, 17, 1, 3, 'verifikator', 'Kaprodi', 'verify', 'approved', NULL, 'Disetujui', '2026-10-15 11:00:00'),
-(12, 17, 2, 4, 'penandatangan', 'Kajur', 'sign', 'approved', NULL, 'Ditandatangani secara digital', '2026-10-16 09:15:00')
+(12, 17, 2, 4, 'penandatangan', 'Kajur', 'sign', 'approved', NULL, 'Ditandatangani secara digital', '2026-10-16 09:15:00'),
+
+-- Dokumen 101 (PGJ-2026-0301: Sedang Diperiksa TU Mesin)
+(101, 101, 1, 2201, 'verifikator', 'Kaprodi', 'verify', 'pending', NULL, NULL, NULL),
+(102, 101, 2, 2101, 'penandatangan', 'Kajur', 'sign', 'pending', NULL, NULL, NULL),
+
+-- Dokumen 102 (PGJ-2026-0302: Sedang di Meja Kaprodi Mesin)
+(103, 102, 1, 2201, 'verifikator', 'Kaprodi', 'verify', 'pending', NULL, NULL, NULL),
+(104, 102, 2, 2101, 'penandatangan', 'Kajur', 'sign', 'pending', NULL, NULL, NULL),
+
+-- Dokumen 103 (PGJ-2026-0303: Menunggu TTD Kajur Elektro)
+(105, 103, 1, 2212, 'verifikator', 'Kaprodi', 'verify', 'approved', NULL, 'Berkas lengkap dan rekomendasi lomba valid', '2026-11-21 13:45:00'),
+(106, 103, 2, 2103, 'penandatangan', 'Kajur', 'sign', 'pending', NULL, NULL, NULL),
+
+-- Dokumen 104 (PGJ-2026-0304: Selesai Disahkan Kajur Akuntansi)
+(107, 104, 1, 2218, 'verifikator', 'Kaprodi', 'verify', 'approved', NULL, 'Disetujui untuk penempatan magang KAP', '2026-11-17 10:15:00'),
+(108, 104, 2, 2104, 'penandatangan', 'Kajur', 'sign', 'approved', NULL, 'Ditandatangani secara digital oleh Kajur Akuntansi', '2026-11-18 16:30:00')
 ON DUPLICATE KEY UPDATE status = VALUES(status), action_at = VALUES(action_at);
 
 -- ----------------------------------------------------------------------------
@@ -1106,7 +1150,9 @@ INSERT INTO signatures (id, document_id, user_id, document_approval_step_id, sig
 -- Dokumen Legacy 8, 9, 10 (Tiket 00 Integritas Buku Besar Arsip)
 (5, 8, 4, NULL, 'digital', 'a1b2c3d4e5f60718293a4b5c6d7e8f90123456789abcdef0123456789abcdef0', '2026-10-22 16:30:00', '192.168.1.105', 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)'),
 (6, 9, 4, NULL, 'digital', 'b2c3d4e5f60718293a4b5c6d7e8f90123456789abcdef0123456789abcdef01', '2026-10-19 14:00:00', '192.168.1.105', 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)'),
-(7, 10, 4, NULL, 'digital', 'c3d4e5f60718293a4b5c6d7e8f90123456789abcdef0123456789abcdef012', '2026-10-16 15:45:00', '192.168.1.105', 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)')
+(7, 10, 4, NULL, 'digital', 'c3d4e5f60718293a4b5c6d7e8f90123456789abcdef0123456789abcdef012', '2026-10-16 15:45:00', '192.168.1.105', 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)'),
+-- Bukti Tanda Tangan Sampel Akuntansi
+(101, 104, 2104, 108, 'digital', '6a7b8c9d0e1f2a3b4c5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b', '2026-11-18 16:30:00', '192.168.1.120', 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)')
 ON DUPLICATE KEY UPDATE signature_type = VALUES(signature_type);
 
 -- ----------------------------------------------------------------------------
@@ -1118,7 +1164,9 @@ INSERT INTO letter_numbers (id, document_id, academic_unit_id, letter_number, se
 (3, 10, 2, 'PNJ/TI/2026/0115', 115, 2026, 4, '2026-10-16 15:45:00'),
 (4, 14, 2, 'PNJ/TI/2026/0117', 117, 2026, 4, '2026-10-12 14:00:00'),
 (5, 16, 2, 'PNJ/TI/2026/0118', 118, 2026, 5, '2026-10-12 14:00:00'),
-(6, 17, 2, '042/PL27.15/KM/2026', 42, 2026, 4, '2026-10-16 14:30:00')
+(6, 17, 2, '042/PL27.15/KM/2026', 42, 2026, 4, '2026-10-16 14:30:00'),
+-- Alokasi Nomor Surat Resmi Jurusan Akuntansi
+(101, 104, 104, '015/PL27.14/PK/2026', 15, 2026, 2104, '2026-11-18 16:30:00')
 ON DUPLICATE KEY UPDATE letter_number = VALUES(letter_number);
 
 -- ----------------------------------------------------------------------------
@@ -1175,7 +1223,23 @@ INSERT INTO permintaan_dosen (
  'Studi banding kurikulum vokasi program studi D4 Teknik Informatika',
  '2026-12-10', '2026-11-30', 'Admin Prodi Teknik Informatika', 'Kajur',
  'Rencana studi banding laboratorium bersama dosen prodi.',
- 'dialihkan', NULL, NULL, NULL, NULL, NULL, 0, NULL, 'Dibatalkan oleh dosen pemohon: Agenda studi banding ditunda ke semester depan karena bentrok dengan jadwal akreditasi program studi.', '2026-10-25 09:00:00', '2026-10-26 14:00:00')
+ 'dialihkan', NULL, NULL, NULL, NULL, NULL, 0, NULL, 'Dibatalkan oleh dosen pemohon: Agenda studi banding ditunda ke semester depan karena bentrok dengan jadwal akreditasi program studi.', '2026-10-25 09:00:00', '2026-10-26 14:00:00'),
+
+-- Skenario 7 (diproses - Teknik Mesin): Surat Tugas Kunjungan Industri Pabrik Manufaktur (Ir. Tri Mulyono, ID 2601)
+(7, 'PMT-2026-0901', 'Surat Tugas Kunjungan Industri Pabrik Manufaktur', 2, 'Kegiatan',
+ 2601, 1101, 'PT Astra Otoparts Tbk, Cikarang',
+ 'Pendampingan kunjungan industri mahasiswa D3 Teknik Mesin ke lini produksi manufaktur',
+ '2026-12-08', '2026-12-01', 'Admin Jurusan Teknik Mesin', 'Kajur',
+ 'Mohon diterbitkan surat tugas resmi pendampingan industri atas nama Jurusan Teknik Mesin.',
+ 'diproses', NULL, NULL, NULL, NULL, NULL, 0, NULL, NULL, '2026-11-21 08:30:00', '2026-11-22 10:15:00'),
+
+-- Skenario 8 (baru - Akuntansi): Surat Pengantar Observasi Audit Lapangan (Sri Wahyuni, ID 2604)
+(8, 'PMT-2026-0902', 'Surat Pengantar Observasi Audit Lapangan', 2, 'Penelitian',
+ 2604, NULL, 'KAP Tanubrata Sutanto Fahmi Bambang & Rekan (BDO Indonesia)',
+ 'Riset dan observasi tata kelola audit kepatuhan perpajakan',
+ '2026-12-15', '2026-12-05', 'Admin Jurusan Akuntansi', 'Kajur',
+ 'Surat pengantar riset ditujukan kepada pimpinan KAP untuk izin wawancara auditor senior.',
+ 'baru', NULL, NULL, NULL, NULL, NULL, 0, NULL, NULL, '2026-11-22 09:45:00', '2026-11-22 09:45:00')
 ON DUPLICATE KEY UPDATE 
     request_code = VALUES(request_code),
     title = VALUES(title),
@@ -1217,7 +1281,11 @@ INSERT INTO lampiran_permintaan_dosen (id, request_id, file_name, file_path, fil
 (9, 5, 'proposal_penelitian.pdf', 'uploads/permintaan_dosen/proposal_penelitian.pdf', 629145, 'pdf', '2026-10-31 11:00:00'),
 (10, 5, 'kuesioner_riset.pdf', 'uploads/permintaan_dosen/kuesioner_riset.pdf', 81920, 'pdf', '2026-10-31 11:00:00'),
 (11, 6, 'kerangka_acuan_studi_banding.pdf', 'uploads/permintaan_dosen/kerangka_acuan_studi_banding.pdf', 188416, 'pdf', '2026-10-25 09:00:00'),
-(12, 6, 'estimasi_biaya_kegiatan.xlsx', 'uploads/permintaan_dosen/estimasi_biaya_kegiatan.xlsx', 45056, 'xlsx', '2026-10-25 09:00:00')
+(12, 6, 'estimasi_biaya_kegiatan.xlsx', 'uploads/permintaan_dosen/estimasi_biaya_kegiatan.xlsx', 45056, 'xlsx', '2026-10-25 09:00:00'),
+(13, 7, 'undangan_kunjungan.pdf', 'uploads/permintaan_dosen/undangan_kunjungan.pdf', 319488, 'pdf', '2026-11-21 08:30:00'),
+(14, 7, 'rencana_kunjungan.xlsx', 'uploads/permintaan_dosen/rencana_kunjungan.xlsx', 28672, 'xlsx', '2026-11-21 08:30:00'),
+(15, 8, 'proposal_penelitian.pdf', 'uploads/permintaan_dosen/proposal_penelitian.pdf', 629145, 'pdf', '2026-11-22 09:45:00'),
+(16, 8, 'kuesioner_riset.pdf', 'uploads/permintaan_dosen/kuesioner_riset.pdf', 81920, 'pdf', '2026-11-22 09:45:00')
 ON DUPLICATE KEY UPDATE 
     request_id = VALUES(request_id),
     file_name = VALUES(file_name),
@@ -1234,7 +1302,12 @@ INSERT INTO notifications (id, user_id, document_id, title, message, is_read, cr
 (2, 2, 1, 'Dokumen Masuk', 'Mahasiswa Danar Mahasiswa mengajukan Surat Pengantar Magang baru.', 1, '2026-10-20 09:30:00'),
 (3, 1, 3, 'Revisi Diperlukan', 'Pengajuan Surat Pengantar Magang Anda memerlukan perbaikan berkas dari Kaprodi.', 0, '2026-10-27 15:30:00'),
 (4, 4, 2, 'Menunggu Tanda Tangan', 'Surat Keterangan Mahasiswa Aktif (PGJ-2026-0153) siap untuk Anda tandatangani.', 0, '2026-10-23 09:05:00'),
-(5, 1, 17, 'Dokumen Selesai Disahkan', 'Surat Keterangan Aktif Kuliah Anda telah selesai ditandatangani dengan nomor 042/PL27.15/KM/2026.', 1, '2026-10-16 14:30:00')
+(5, 1, 17, 'Dokumen Selesai Disahkan', 'Surat Keterangan Aktif Kuliah Anda telah selesai ditandatangani dengan nomor 042/PL27.15/KM/2026.', 1, '2026-10-16 14:30:00'),
+(6, 4201, 101, 'Pengajuan Terkirim', 'Dokumen Surat Pengantar Magang berhasil diajukan dan sedang menunggu pemeriksaan Staff TU Mesin.', 1, '2026-11-20 08:30:00'),
+(7, 1101, 101, 'Dokumen Masuk', 'Mahasiswa Arif Rahman mengajukan Surat Pengantar Magang baru ke Jurusan Teknik Mesin.', 1, '2026-11-20 08:30:00'),
+(8, 2201, 102, 'Menunggu Verifikasi', 'Draf Surat Keterangan Mahasiswa Aktif dari Bunga Lestari menunggu verifikasi Kaprodi.', 0, '2026-11-20 09:00:00'),
+(9, 2103, 103, 'Menunggu Tanda Tangan', 'Surat Keterangan Mahasiswa Aktif Doni Pratama siap untuk Anda tandatangani.', 0, '2026-11-21 13:45:00'),
+(10, 4218, 104, 'Dokumen Selesai Disahkan', 'Surat Pengantar Magang Anda telah selesai ditandatangani dengan nomor 015/PL27.14/PK/2026.', 1, '2026-11-18 16:30:00')
 ON DUPLICATE KEY UPDATE title = VALUES(title);
 
 -- ----------------------------------------------------------------------------
@@ -1245,7 +1318,11 @@ INSERT INTO audit_logs (id, user_id, document_id, action, description, ip_addres
 (2, 2, 1, 'CHECK_DOCUMENT', 'Staff TU memeriksa kelayakan berkas draf PGJ-2026-0142', '192.168.1.50', 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)', '2026-10-20 10:15:00'),
 (3, 3, 2, 'APPROVE_VERIFICATION', 'Kaprodi menyetujui verifikasi draf PGJ-2026-0153', '192.168.1.102', 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)', '2026-10-23 09:00:00'),
 (4, 4, 17, 'SIGN_DIGITAL', 'Kajur membubuhkan tanda tangan digital pada PGJ-2026-0101 dan mengalokasikan nomor 042/PL27.15/KM/2026', '192.168.1.105', 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)', '2026-10-16 14:30:00'),
-(5, 1, 11, 'SELF_SIGN', 'Mahasiswa melakukan tanda tangan mandiri pada dokumen MND-2026-0041', '127.0.0.1', 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)', '2026-10-20 14:15:00')
+(5, 1, 11, 'SELF_SIGN', 'Mahasiswa melakukan tanda tangan mandiri pada dokumen MND-2026-0041', '127.0.0.1', 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)', '2026-10-20 14:15:00'),
+(6, 4201, 101, 'SUBMIT_DOCUMENT', 'Mahasiswa mengajukan Surat Pengantar Magang ke Jurusan Teknik Mesin (PGJ-2026-0301)', '127.0.0.1', 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)', '2026-11-20 08:30:00'),
+(7, 1101, 102, 'CHECK_DOCUMENT', 'Staff TU Mesin memverifikasi kelayakan berkas draf PGJ-2026-0302 dan meneruskan ke Kaprodi', '192.168.1.51', 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)', '2026-11-20 09:00:00'),
+(8, 2212, 103, 'APPROVE_VERIFICATION', 'Kaprodi Elektro menyetujui verifikasi draf PGJ-2026-0303 dan meneruskan ke Kajur', '192.168.1.103', 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)', '2026-11-21 13:45:00'),
+(9, 2104, 104, 'SIGN_DIGITAL', 'Kajur Akuntansi membubuhkan tanda tangan digital pada PGJ-2026-0304 dan mengalokasikan nomor 015/PL27.14/PK/2026', '192.168.1.120', 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)', '2026-11-18 16:30:00')
 ON DUPLICATE KEY UPDATE action = VALUES(action);
 
 -- Log Audit Tambahan Master Admin

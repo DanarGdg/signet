@@ -114,23 +114,23 @@ class DosenActionSigningCredentialTest {
         }
         $testUserId = (int) $userRow['id'];
 
-        $existing = $this->db->prepare("SELECT pin_hash FROM user_signature_credentials WHERE user_id = :uid");
+        $existing = $this->db->prepare("SELECT * FROM user_signature_credentials WHERE user_id = :uid");
         $existing->execute(['uid' => $testUserId]);
-        $origHash = $existing->fetchColumn();
+        $origRow = $existing->fetch(PDO::FETCH_ASSOC);
 
         $this->db->prepare("DELETE FROM user_signature_credentials WHERE user_id = :uid")->execute(['uid' => $testUserId]);
         $stdHash = password_hash('123456', PASSWORD_BCRYPT);
-        $this->db->prepare("INSERT INTO user_signature_credentials (user_id, pin_hash, created_at, updated_at) VALUES (:uid, :h, NOW(), NOW())")
-            ->execute(['uid' => $testUserId, 'h' => $stdHash]);
+        $this->db->prepare("INSERT INTO user_signature_credentials (user_id, signature_image, pin_hash, created_at, updated_at) VALUES (:uid, :sig, :h, NOW(), NOW())")
+            ->execute(['uid' => $testUserId, 'sig' => $origRow['signature_image'] ?? 'assets/signatures/sample_student_sig.png', 'h' => $stdHash]);
 
         try {
             $resolved = $credModel->resolvePinForWorkflow($testUserId, '123456');
             $this->assertEquals('123456', $resolved, "Kredensial dengan hash 123456 harus menghasilkan 123456");
         } finally {
             $this->db->prepare("DELETE FROM user_signature_credentials WHERE user_id = :uid")->execute(['uid' => $testUserId]);
-            if ($origHash !== false && $origHash !== null) {
-                $this->db->prepare("INSERT INTO user_signature_credentials (user_id, pin_hash, created_at, updated_at) VALUES (:uid, :h, NOW(), NOW())")
-                    ->execute(['uid' => $testUserId, 'h' => $origHash]);
+            if ($origRow) {
+                $this->db->prepare("INSERT INTO user_signature_credentials (user_id, signature_image, pin_hash, created_at, updated_at) VALUES (:uid, :sig, :h, NOW(), NOW())")
+                    ->execute(['uid' => $testUserId, 'sig' => $origRow['signature_image'] ?? null, 'h' => $origRow['pin_hash']]);
             }
         }
     }
@@ -146,23 +146,23 @@ class DosenActionSigningCredentialTest {
         }
         $testUserId = (int) $userRow['id'];
 
-        $existing = $this->db->prepare("SELECT pin_hash FROM user_signature_credentials WHERE user_id = :uid");
+        $existing = $this->db->prepare("SELECT * FROM user_signature_credentials WHERE user_id = :uid");
         $existing->execute(['uid' => $testUserId]);
-        $origHash = $existing->fetchColumn();
+        $origRow = $existing->fetch(PDO::FETCH_ASSOC);
 
         $this->db->prepare("DELETE FROM user_signature_credentials WHERE user_id = :uid")->execute(['uid' => $testUserId]);
         $seedHash = password_hash('password123', PASSWORD_BCRYPT);
-        $this->db->prepare("INSERT INTO user_signature_credentials (user_id, pin_hash, created_at, updated_at) VALUES (:uid, :h, NOW(), NOW())")
-            ->execute(['uid' => $testUserId, 'h' => $seedHash]);
+        $this->db->prepare("INSERT INTO user_signature_credentials (user_id, signature_image, pin_hash, created_at, updated_at) VALUES (:uid, :sig, :h, NOW(), NOW())")
+            ->execute(['uid' => $testUserId, 'sig' => $origRow['signature_image'] ?? 'assets/signatures/sample_student_sig.png', 'h' => $seedHash]);
 
         try {
             $resolved = $credModel->resolvePinForWorkflow($testUserId, '123456');
             $this->assertEquals('password123', $resolved, "Input PIN 123456 dengan hash password123 harus teresolusi ke password123");
         } finally {
             $this->db->prepare("DELETE FROM user_signature_credentials WHERE user_id = :uid")->execute(['uid' => $testUserId]);
-            if ($origHash !== false && $origHash !== null) {
-                $this->db->prepare("INSERT INTO user_signature_credentials (user_id, pin_hash, created_at, updated_at) VALUES (:uid, :h, NOW(), NOW())")
-                    ->execute(['uid' => $testUserId, 'h' => $origHash]);
+            if ($origRow) {
+                $this->db->prepare("INSERT INTO user_signature_credentials (user_id, signature_image, pin_hash, created_at, updated_at) VALUES (:uid, :sig, :h, NOW(), NOW())")
+                    ->execute(['uid' => $testUserId, 'sig' => $origRow['signature_image'] ?? null, 'h' => $origRow['pin_hash']]);
             }
         }
     }
