@@ -48,7 +48,7 @@ Untuk menghindari tabrakan dengan data ID inti eksisting (`1..10`, `101..103`, `
 - **Staff TU**: `users.id` dan `staff.id` menggunakan format `1000 + unit_id` (contoh: ID `1001` untuk Staff TU JTIK, ID `1101` untuk Staff TU JTM, ID `1201` untuk Staff TU D3-TM). Email terstandarisasi: `tu.<kode_unit_lowercase>@politeknik.ac.id`.
 - **Dosen Pejabat Struktural (Kajur, Sekjur, Kaprodi)**: `users.id` dan `lecturers.id` menggunakan format `2000 + unit_id`. Email: `dosen.<kode_unit_lowercase>@politeknik.ac.id`.
 - **Dosen Pengajar Biasa / Verifikator Sekunder**: `users.id` dan `lecturers.id` menggunakan format `2500 + unit_id`.
-- **Mahasiswa**: `users.id` dan `students.id` menggunakan format `3000 + unit_id` (Mahasiswa 1) dan `3500 + unit_id` (Mahasiswa 2). Email: `mhs.<kode_unit_lowercase>@politeknik.ac.id`. NIM disusun dari tahun angkatan dan kode unit: `2024` + 4 digit padded `unit_id`.
+- **Mahasiswa**: `users.id` dan `students.id` menggunakan format `4000 + unit_id` (Mahasiswa 1) dan `5000 + unit_id` (Mahasiswa 2). Rentang `4000/5000` dialokasikan secara presisi untuk mencegah tabrakan ID dengan rentang `3000 + unit_id` yang digunakan oleh `positions.id` (Kaprodi). Email: `mhs.<kode_unit_lowercase>@politeknik.ac.id` (Mahasiswa 1) dan `mhs2.<kode_unit_lowercase>@politeknik.ac.id` (Mahasiswa 2). NIM disusun dari tahun angkatan dan kode unit: `2024` + 4 digit padded `unit_id` + urutan (`01`/`02`).
 - **Kata Sandi & PIN Global**: Seluruh akun menggunakan password terenkripsi Bcrypt untuk `password123`. Seluruh dosen dan mahasiswa memiliki entri di tabel kredensial tanda tangan dengan PIN terenkripsi `123456` dan referensi spesimen tanda tangan visual default.
 
 ### 2. Penetapan Struktur Pejabat Struktural (`positions`)

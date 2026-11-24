@@ -6,6 +6,7 @@ namespace App\Controllers\Mahasiswa;
 use Core\Controller;
 use Core\Request;
 use Core\Response;
+use App\Models\AcademicUnit;
 use App\Models\DocumentType;
 use App\Models\Submission;
 use App\Services\DocumentWorkflow;
@@ -45,13 +46,17 @@ class SubmissionController extends Controller {
         $routeSteps        = [];
         $assignedStaff     = null;
 
+        $academicUnitModel = new AcademicUnit();
+        $studentUnit       = $academicUnitId > 0 ? $academicUnitModel->find($academicUnitId) : null;
+        $studentUnitName   = $studentUnit['name'] ?? 'Institusi';
+
         if ($selectedTypeParam === 'lainnya') {
             $selectedTypeId = 'lainnya';
             $selectedType = [
                 'id'                 => 'lainnya',
                 'name'               => 'Lainnya',
                 'category'           => 'langsung_dosen',
-                'academic_unit_name' => 'Teknik Informatika',
+                'academic_unit_name' => $studentUnitName,
             ];
             $routeSteps = $this->submissionModel->getDefaultRouteStepsForDisplay(0, $selectedType);
             $assignedStaff = null;
@@ -62,11 +67,7 @@ class SubmissionController extends Controller {
                 : null;
             if ($selectedType) {
                 $routeSteps    = $this->submissionModel->getDefaultRouteStepsForDisplay($selectedTypeId, $selectedType);
-                $staffUnitId = ($selectedType['review_scope'] ?? 'prodi') === 'jurusan'
-                    ? (!empty($selectedType['academic_unit_id'])
-                        ? (int) $selectedType['academic_unit_id']
-                        : ($this->docTypeModel->resolveParentJurusanId($academicUnitId) ?? $academicUnitId))
-                    : $academicUnitId;
+                $staffUnitId   = $this->resolveStaffReviewUnitId($selectedType, $academicUnitId);
                 $assignedStaff = $this->docTypeModel->getStaffByUnit($staffUnitId);
             } else {
                 $selectedTypeId = null;
@@ -264,5 +265,26 @@ class SubmissionController extends Controller {
         }
 
         $this->redirect('/submissions/create' . $query);
+    }
+
+    /**
+     * Resolusi unit akademik untuk penugasan Staff TU pemeriksa dokumen mahasiswa.
+     * Bila lingkup pemeriksaan adalah tingkat jurusan, prioritaskan ID jurusan jenis dokumen
+     * atau resolusikan jurusan induk dari program studi mahasiswa.
+     *
+     * @param array<string, mixed> $selectedType
+     */
+    private function resolveStaffReviewUnitId(array $selectedType, int $academicUnitId): int {
+        $reviewScope = $selectedType['review_scope'] ?? 'prodi';
+
+        if ($reviewScope === 'jurusan') {
+            if (!empty($selectedType['academic_unit_id'])) {
+                return (int) $selectedType['academic_unit_id'];
+            }
+            $parentJurusanId = $this->docTypeModel->resolveParentJurusanId($academicUnitId);
+            return $parentJurusanId ?? $academicUnitId;
+        }
+
+        return $academicUnitId;
     }
 }
