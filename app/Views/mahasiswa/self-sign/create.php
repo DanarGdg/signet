@@ -721,6 +721,11 @@ async function processSelectedPdf(file) {
             noteEl.style.color = '#047857';
             noteEl.textContent = 'Penanda {{ttd_saya}} dan {{qr_verifikasi}} terdeteksi.';
 
+            if (data.warning) {
+                noteEl.style.color = '#B45309';
+                noteEl.textContent = 'Penanda terdeteksi, tetapi pratinjau tanda tangan gagal dibuat: ' + data.warning;
+            }
+
             // Aktifkan tombol Lanjut
             nextBtn.disabled = false;
             nextBtn.style.background = '#0C7D9E';
@@ -751,15 +756,22 @@ async function processSelectedPdf(file) {
             const missingVars = (data && data.missing && data.missing.length > 0) 
                 ? data.missing.join(' dan ') 
                 : '{{ttd_saya}} atau {{qr_verifikasi}}';
+            const scanFailed = !!(data && data.scan && data.scan.status === 'error');
 
             // Badge Tidak Valid
             badge.style.background = '#FEE2E2';
             badgeText.style.color = '#DC2626';
-            badgeText.textContent = 'Berkas tidak valid';
+            badgeText.textContent = scanFailed ? 'Gagal memindai berkas' : 'Berkas tidak valid';
 
             noteEl.style.display = 'block';
             noteEl.style.color = '#DC2626';
-            noteEl.textContent = `Penanda ${missingVars} tidak ditemukan. Dokumen wajib memuat variabel {{ttd_saya}} dan {{qr_verifikasi}}.`;
+            if (scanFailed && data.message) {
+                // Tampilkan penyebab teknis yang sebenarnya (dependensi Node.js
+                // belum terpasang, PDF rusak, dsb.) agar bisa langsung diperbaiki.
+                noteEl.textContent = data.message;
+            } else {
+                noteEl.textContent = `Penanda ${missingVars} tidak ditemukan. Dokumen wajib memuat variabel {{ttd_saya}} dan {{qr_verifikasi}}.`;
+            }
 
             // Tetap kunci tombol Lanjut
             nextBtn.disabled = true;
@@ -788,6 +800,21 @@ function updateMarkerBanner(scan) {
     const desc = document.getElementById('markerBannerDesc');
     const badge = document.getElementById('markerBannerBadge');
     if (!banner || !title || !desc) return;
+
+    if (scan && scan.status === 'error') {
+        banner.style.background = '#FEF2F2';
+        banner.style.border = '1px solid #FECACA';
+        title.style.color = '#991B1B';
+        title.textContent = 'Gagal Memindai Dokumen';
+        desc.style.color = '#B91C1C';
+        desc.textContent = scan.message || 'Terjadi kesalahan saat memindai dokumen.';
+        if (badge) {
+            badge.style.background = '#FEE2E2';
+            badge.style.color = '#991B1B';
+            badge.textContent = 'Pemindaian Gagal';
+        }
+        return;
+    }
 
     if (scan.has_markers) {
         banner.style.background = '#E8F7F0';

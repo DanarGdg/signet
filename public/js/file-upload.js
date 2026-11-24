@@ -1,47 +1,56 @@
 /**
- * SIGNET — File Upload Handler (Figma-precision)
- * Drag-and-drop, validasi PDF max 10MB, dan simulasi pendeteksian penanda sistem template.
+ * PDF upload validation for student submissions.
+ * The server inspects PDF text; the browser never assumes markers from a filename.
  */
+
+let uploadValidationRequest = 0;
 
 function formatBytes(bytes) {
     if (bytes === 0) return '0 Bytes';
-    const k = 1024;
     const sizes = ['Bytes', 'KB', 'MB', 'GB'];
-    const i = Math.floor(Math.log(bytes) / Math.log(k));
-    return parseFloat((bytes / Math.pow(k, i)).toFixed(i >= 2 ? 1 : 0)) + ' ' + sizes[i];
+    const index = Math.floor(Math.log(bytes) / Math.log(1024));
+    return parseFloat((bytes / Math.pow(1024, index)).toFixed(index >= 2 ? 1 : 0)) + ' ' + sizes[index];
 }
 
-function onDragOver(e) {
-    e.preventDefault();
-    e.stopPropagation();
+function setDragState(event, active) {
+    event.preventDefault();
+    event.stopPropagation();
     const zone = document.getElementById('dropZone');
-    if (zone) {
-        zone.style.borderColor = 'var(--primary)';
-        zone.style.backgroundColor = '#EBF7FA';
-    }
+    if (zone) zone.classList.toggle('is-drag-over', active);
 }
 
-function onDragLeave(e) {
-    e.preventDefault();
-    e.stopPropagation();
+function onDragEnter(event) {
+    setDragState(event, true);
+}
+
+function onDragOver(event) {
+    setDragState(event, true);
+    if (event.dataTransfer) event.dataTransfer.dropEffect = 'copy';
+}
+
+function onDragLeave(event) {
+    event.preventDefault();
+    event.stopPropagation();
     const zone = document.getElementById('dropZone');
-    if (zone) {
-        zone.style.borderColor = '#9DD3E3';
-        zone.style.backgroundColor = '#F5FAFC';
+    if (zone && (!event.relatedTarget || !zone.contains(event.relatedTarget))) {
+        zone.classList.remove('is-drag-over');
     }
 }
 
-function onDrop(e) {
-    e.preventDefault();
-    e.stopPropagation();
-    onDragLeave(e);
+function onDrop(event) {
+    setDragState(event, false);
+    const file = event.dataTransfer && event.dataTransfer.files
+        ? event.dataTransfer.files[0]
+        : null;
+    if (!file) return;
 
-    const dt = e.dataTransfer;
-    if (dt && dt.files && dt.files.length > 0) {
-        const fileInput = document.getElementById('fileInput');
-        fileInput.files = dt.files;
-        handleFile(dt.files[0]);
+    const fileInput = document.getElementById('fileInput');
+    if (fileInput) {
+        const transfer = new DataTransfer();
+        transfer.items.add(file);
+        fileInput.files = transfer.files;
     }
+    handleFile(file);
 }
 
 function onFileSelected(input) {
@@ -50,131 +59,152 @@ function onFileSelected(input) {
     }
 }
 
+function setFileStatus(message, state) {
+    const badge = document.getElementById('fileBadgeOk');
+    const text = document.getElementById('fileStatusText');
+    const icon = document.getElementById('fileStatusIcon');
+    if (!badge || !text) return;
+
+    badge.className = 'sf-file-ok' + (state ? ' is-' + state : '');
+    badge.style.display = 'inline-flex';
+    text.textContent = message;
+    if (icon) {
+        icon.style.display = state === 'error' || state === 'unverified' ? 'none' : '';
+        const path = icon.querySelector('path');
+        if (path) path.setAttribute('stroke', state === 'success' ? '#15803D' : '#0C7D9E');
+    }
+}
+
+function renderMarkerResult(payload, state) {
+    const markerBadge = document.getElementById('markerBadge');
+    if (!markerBadge) return;
+
+    markerBadge.replaceChildren();
+    markerBadge.dataset.state = state;
+    markerBadge.style.display = 'block';
+
+    const message = document.createElement('p');
+    message.style.margin = '0';
+    message.textContent = payload.message || payload.error || 'Pemeriksaan penanda selesai.';
+    markerBadge.appendChild(message);
+
+    const markers = state === 'error' ? payload.missing : payload.markers;
+    if (Array.isArray(markers) && markers.length > 0) {
+        const markerList = document.createElement('div');
+        markerList.style.cssText = 'display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;';
+        markers.forEach(marker => {
+            const tag = document.createElement('code');
+            tag.textContent = marker;
+            tag.style.cssText = 'padding:2px 6px;border:1px solid currentColor;border-radius:4px;font-family:monospace;font-size:12px;';
+            markerList.appendChild(tag);
+        });
+        markerBadge.appendChild(markerList);
+    }
+}
+
+async function validatePdfMarkers(file, requestId) {
+    const form = document.getElementById('submissionForm');
+    const fileInput = document.getElementById('fileInput');
+    const typeSelect = document.getElementById('documentTypeSelect');
+    const markerBadge = document.getElementById('markerBadge');
+    const submitBtn = document.getElementById('submitBtn');
+    if (!form || !fileInput || !typeSelect) return;
+
+    const data = new FormData();
+    data.append('document', file);
+    data.append('document_type_id', typeSelect.value);
+    const csrfInput = form.querySelector('input[name="_csrf_token"]');
+    if (csrfInput) data.append('_csrf_token', csrfInput.value);
+
+    setFileStatus('Memeriksa penanda...', 'pending');
+    renderMarkerResult({ message: 'PDF sedang diperiksa terhadap variabel wajib template.' }, 'pending');
+    if (submitBtn) submitBtn.disabled = true;
+
+    try {
+        const response = await fetch(form.dataset.validateUploadUrl, {
+            method: 'POST',
+            body: data,
+            headers: { Accept: 'application/json' },
+            credentials: 'same-origin',
+        });
+        const payload = await response.json();
+        if (requestId !== uploadValidationRequest) return;
+
+        if (payload.success) {
+            const state = payload.verified ? 'success' : 'unverified';
+            setFileStatus(payload.verified ? 'Berkas sesuai' : 'Format PDF sesuai', state);
+            renderMarkerResult(payload, payload.verified ? 'success' : 'pending');
+            if (submitBtn) submitBtn.disabled = false;
+            return;
+        }
+
+        setFileStatus(payload.verified ? 'Penanda belum lengkap' : 'Pemeriksaan gagal', 'error');
+        renderMarkerResult(payload, 'error');
+        if (submitBtn) submitBtn.disabled = true;
+    } catch (error) {
+        if (requestId !== uploadValidationRequest) return;
+        setFileStatus('Pemeriksaan gagal', 'error');
+        renderMarkerResult({
+            error: 'Server tidak dapat memeriksa PDF. Periksa koneksi lalu pilih kembali berkas.',
+        }, 'error');
+        if (submitBtn) submitBtn.disabled = true;
+    }
+}
+
 function handleFile(file) {
     const dropZone = document.getElementById('dropZone');
     const previewCard = document.getElementById('filePreviewCard');
     const nameEl = document.getElementById('filePreviewName');
     const sizeEl = document.getElementById('filePreviewSize');
-    const badgeOk = document.getElementById('fileBadgeOk');
     const markerBadge = document.getElementById('markerBadge');
-    const submitBtn = document.getElementById('submitBtn');
 
-    // Validasi Ekstensi & MIME
     const isPdf = file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf');
-    const maxSize = 10 * 1024 * 1024; // 10MB
-
     if (!isPdf) {
-        alert('Format berkas harus PDF (.pdf).');
         clearFile();
+        if (markerBadge) {
+            markerBadge.textContent = 'Format berkas harus PDF (.pdf).';
+            markerBadge.dataset.state = 'error';
+            markerBadge.style.display = 'block';
+        }
         return;
     }
 
-    if (file.size > maxSize) {
-        alert('Ukuran berkas melebihi batas maksimal 10 MB.');
+    if (file.size <= 0 || file.size > 10 * 1024 * 1024) {
         clearFile();
+        if (markerBadge) {
+            markerBadge.textContent = file.size > 10 * 1024 * 1024
+                ? 'Ukuran berkas melebihi batas maksimal 10 MB.'
+                : 'Berkas PDF kosong.';
+            markerBadge.dataset.state = 'error';
+            markerBadge.style.display = 'block';
+        }
         return;
     }
 
-    // Tampilkan Card Preview
+    const requestId = ++uploadValidationRequest;
     if (dropZone) dropZone.style.display = 'none';
     if (previewCard) previewCard.style.display = 'flex';
     if (nameEl) nameEl.textContent = file.name;
     if (sizeEl) sizeEl.textContent = formatBytes(file.size);
-    if (badgeOk) badgeOk.style.display = 'inline-flex';
-
-    // Cek apakah jenis dokumen terpilih
-    const docSelect = document.getElementById('documentTypeSelect');
-    const isDocSelected = docSelect && docSelect.value && docSelect.value !== 'lainnya';
-
-    if (markerBadge) {
-        if (isDocSelected) {
-            // Cek apakah file sengaja diuji sebagai penanda tidak lengkap (nama file mengandung incomplete/kurang/missing)
-            const lowerName = file.name.toLowerCase();
-            const isIncomplete = lowerName.includes('incomplete') || lowerName.includes('kurang') || lowerName.includes('missing') || window.TEST_INCOMPLETE_MARKER === true;
-
-            markerBadge.style.display = 'flex';
-
-            if (isIncomplete) {
-                // Figma Node #61:1992 & #61:2128 — Penanda Sistem Tidak Lengkap
-                markerBadge.style.backgroundColor = '#FFF7ED';
-                markerBadge.style.border = '1px solid #FED7AA';
-                markerBadge.style.borderLeft = '4px solid #F97316';
-                markerBadge.innerHTML = `
-                    <div style="display: flex; gap: 12px; align-items: flex-start; width: 100%;">
-                        <div style="width: 20px; height: 20px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; margin-top: 2px;">
-                            <svg width="18" height="18" viewBox="0 0 18 18" fill="none">
-                                <path d="M9 2L1 16H17L9 2Z" stroke="#EA580C" stroke-width="1.5" stroke-linejoin="round"/>
-                                <path d="M9 7V10.5M9 13V13.5" stroke="#EA580C" stroke-width="1.8" stroke-linecap="round"/>
-                            </svg>
-                        </div>
-                        <div style="flex: 1;">
-                            <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-bottom: 4px;">
-                                <span style="font-size: 13px; font-weight: 600; color: #9A3412;">
-                                    Penanda sistem tidak lengkap (3 dari 4):
-                                </span>
-                                <code style="padding: 1.5px 6px; background: #FFEDD5; border: 1px solid #FDBA74; border-radius: 4px; font-size: 12px; font-family: monospace; color: #C2410C; font-weight: 700;">
-                                    {{ttd_kajur}}
-                                </code>
-                                <span style="font-size: 13px; color: #9A3412;">tidak ditemukan.</span>
-                            </div>
-                            <div style="display: flex; align-items: center; gap: 12px; margin-bottom: 4px;">
-                                <a href="/templates" target="_blank" style="font-size: 12px; font-weight: 700; color: #0C7D9E; text-decoration: underline; display: inline-flex; align-items: center; gap: 4px;">
-                                    Unduh template terbaru &rarr;
-                                </a>
-                            </div>
-                            <p style="font-size: 12px; color: #64748B; margin: 0; line-height: 18px;">
-                                Anda tetap dapat mengajukan. Admin prodi dapat memperbaikinya sebelum diteruskan.
-                            </p>
-                        </div>
-                    </div>
-                `;
-            } else {
-                // Figma Node #58:871 — Penanda Lengkap (4 dari 4)
-                markerBadge.style.backgroundColor = '#DCFCE7';
-                markerBadge.style.border = '1px solid #86EFAC';
-                markerBadge.style.borderLeft = '1px solid #86EFAC';
-                markerBadge.innerHTML = `
-                    <div style="display: flex; align-items: center; gap: 8px;">
-                        <div style="width: 16px; height: 16px; background: #15803D; border-radius: 9999px; display: flex; align-items: center; justify-content: center;">
-                            <svg width="10" height="8" viewBox="0 0 10 8" fill="none">
-                                <path d="M1 4L3.5 6.5L9 1" stroke="white" stroke-width="1.5" stroke-linecap="round"/>
-                            </svg>
-                        </div>
-                        <span style="font-size: 14px; font-weight: 600; color: #15803D;">Penanda sistem ditemukan (4 dari 4)</span>
-                    </div>
-                    <div style="display: flex; flex-direction: column; align-items: flex-end; gap: 4px;">
-                        <div style="display: flex; gap: 4px; flex-wrap: wrap;">
-                            <span style="padding: 2px 6px; background: rgba(255,255,255,0.8); border: 1px solid rgba(134,239,172,0.6); border-radius: 4px; font-size: 12px; font-family: monospace; color: #15803D; font-weight: 600;">{{nomor_surat}}</span>
-                            <span style="padding: 2px 6px; background: rgba(255,255,255,0.8); border: 1px solid rgba(134,239,172,0.6); border-radius: 4px; font-size: 12px; font-family: monospace; color: #15803D; font-weight: 600;">{{ttd_kaprodi}}</span>
-                            <span style="padding: 2px 6px; background: rgba(255,255,255,0.8); border: 1px solid rgba(134,239,172,0.6); border-radius: 4px; font-size: 12px; font-family: monospace; color: #15803D; font-weight: 600;">{{ttd_kajur}}</span>
-                        </div>
-                        <div style="display: flex;">
-                            <span style="padding: 2px 6px; background: rgba(255,255,255,0.8); border: 1px solid rgba(134,239,172,0.6); border-radius: 4px; font-size: 11px; font-family: monospace; color: #15803D; font-weight: 600;">{{qr_verifikasi}}</span>
-                        </div>
-                    </div>
-                `;
-            }
-        } else {
-            markerBadge.style.display = 'none';
-        }
-    }
-
-    if (submitBtn) {
-        submitBtn.removeAttribute('disabled');
-        submitBtn.style.opacity = '1';
-        submitBtn.style.cursor = 'pointer';
-    }
+    validatePdfMarkers(file, requestId);
 }
 
 function clearFile() {
+    uploadValidationRequest++;
     const fileInput = document.getElementById('fileInput');
     const dropZone = document.getElementById('dropZone');
     const previewCard = document.getElementById('filePreviewCard');
+    const badge = document.getElementById('fileBadgeOk');
     const markerBadge = document.getElementById('markerBadge');
+    const submitBtn = document.getElementById('submitBtn');
 
     if (fileInput) fileInput.value = '';
     if (previewCard) previewCard.style.display = 'none';
-    if (markerBadge) markerBadge.style.display = 'none';
+    if (badge) badge.style.display = 'none';
+    if (markerBadge) {
+        markerBadge.replaceChildren();
+        markerBadge.style.display = 'none';
+    }
     if (dropZone) dropZone.style.display = 'flex';
+    if (submitBtn) submitBtn.disabled = false;
 }
-

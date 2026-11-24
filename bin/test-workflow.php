@@ -87,6 +87,7 @@ $testSuites = [
     'Unit: Transaksi Sampel Multi-Jurusan & Integritas Seeder (MultiDepartmentSampleTransactionsAndIntegrity)' => new \Tests\Unit\MultiDepartmentSampleTransactionsAndIntegrityTest(),
     'Unit: Seeder Pejabat Riil PNJ di JTIK (RealPnjStructuralOfficialsSeeder)' => new \Tests\Unit\RealPnjStructuralOfficialsSeederTest(),
     'Unit: Generator Berkas Fisik Template PDF Resmi PNJ (OfficialPnjDocumentTemplatesIntegrity)' => new \Tests\Unit\OfficialPnjDocumentTemplatesIntegrityTest(),
+    'Unit: Validasi Penanda PDF & Unggah Massal Staf (StudentPdfValidationAndBatchUpload)' => new \Tests\Unit\StudentPdfValidationAndBatchUploadTest(),
 ];
 
 $filterArg = $argv[1] ?? null;
