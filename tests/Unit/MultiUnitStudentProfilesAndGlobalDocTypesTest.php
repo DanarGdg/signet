@@ -213,7 +213,7 @@ class MultiUnitStudentProfilesAndGlobalDocTypesTest {
     }
 
     /**
-     * Kriteria 3: Jenis dokumen umum institusi (SK-AKTIF dan SP-MAGANG) di tabel document_types memiliki academic_unit_id = NULL.
+     * Kriteria 3: Jenis dokumen umum JTIK (SK-AKTIF dan SP-MAGANG) di tabel document_types memiliki academic_unit_id = 1 (JTIK).
      */
     public function testInstitutionCommonDocumentTypesAreGlobal(): void {
         $stmt = $this->db->prepare("SELECT id, name, code, academic_unit_id, is_active FROM document_types WHERE code = ? LIMIT 1");
@@ -224,8 +224,8 @@ class MultiUnitStudentProfilesAndGlobalDocTypesTest {
         if (!$skAktif) {
             throw new RuntimeException("Jenis dokumen 'SK-AKTIF' tidak ditemukan di basis data.");
         }
-        if ($skAktif['academic_unit_id'] !== null) {
-            throw new RuntimeException("Jenis dokumen 'SK-AKTIF' harus memiliki academic_unit_id = NULL (saat ini: {$skAktif['academic_unit_id']}).");
+        if ((int)$skAktif['academic_unit_id'] !== 1) {
+            throw new RuntimeException("Jenis dokumen 'SK-AKTIF' harus memiliki academic_unit_id = 1 (saat ini: {$skAktif['academic_unit_id']}).");
         }
 
         // Periksa SP-MAGANG
@@ -234,68 +234,61 @@ class MultiUnitStudentProfilesAndGlobalDocTypesTest {
         if (!$spMagang) {
             throw new RuntimeException("Jenis dokumen 'SP-MAGANG' tidak ditemukan di basis data.");
         }
-        if ($spMagang['academic_unit_id'] !== null) {
-            throw new RuntimeException("Jenis dokumen 'SP-MAGANG' harus memiliki academic_unit_id = NULL (saat ini: {$spMagang['academic_unit_id']}).");
+        if ((int)$spMagang['academic_unit_id'] !== 1) {
+            throw new RuntimeException("Jenis dokumen 'SP-MAGANG' harus memiliki academic_unit_id = 1 (saat ini: {$spMagang['academic_unit_id']}).");
         }
     }
 
     /**
-     * Kriteria 4: Mahasiswa dari jurusan selain TIK (misal Teknik Mesin, Teknik Sipil, Teknik Elektro, Akuntansi, Administrasi Niaga, Teknik Grafika dan Penerbitan) berhasil melihat jenis dokumen aktif institusional.
+     * Kriteria 4: Mahasiswa dari seluruh program studi di bawah JTIK (TI, TMD, TMJ, RKS, TKJ) berhasil melihat jenis dokumen aktif jurusan.
      */
     public function testStudentsFromAllDepartmentsSeeActiveDocumentTypes(): void {
         $docTypeModel = new DocumentType();
 
-        // Uji untuk prodi lintas jurusan non-TIK
-        $nonTikProdiIds = [
-            201, // D3-TM (Teknik Mesin)
-            208, // D3-KS (Teknik Sipil)
-            212, // D3-EI (Teknik Elektro)
-            218, // D3-AK (Akuntansi)
-            225, // D3-AB (Administrasi Niaga)
-            229, // D3-PNB (Teknik Grafika & Penerbitan)
-        ];
+        // Uji untuk prodi di bawah JTIK (unit 2 s.d. 6)
+        $jtikProdiIds = [2, 3, 4, 5, 6];
 
-        foreach ($nonTikProdiIds as $prodiId) {
+        foreach ($jtikProdiIds as $prodiId) {
             $types = $docTypeModel->getActiveTypesForStudent($prodiId);
             $codes = array_column($types, 'code');
 
             if (!in_array('SK-AKTIF', $codes, true)) {
-                throw new RuntimeException("Mahasiswa unit {$prodiId} tidak dapat melihat jenis dokumen institusi 'SK-AKTIF'.");
+                throw new RuntimeException("Mahasiswa unit {$prodiId} tidak dapat melihat jenis dokumen 'SK-AKTIF'.");
             }
             if (!in_array('SP-MAGANG', $codes, true)) {
-                throw new RuntimeException("Mahasiswa unit {$prodiId} tidak dapat melihat jenis dokumen institusi 'SP-MAGANG'.");
+                throw new RuntimeException("Mahasiswa unit {$prodiId} tidak dapat melihat jenis dokumen 'SP-MAGANG'.");
             }
         }
     }
 
     /**
-     * Kriteria 5: findActiveTypeForStudent dan penentuan Staff penanggung jawab berjalan lancar untuk prodi lintas jurusan.
+     * Kriteria 5: findActiveTypeForStudent dan penentuan Staff penanggung jawab berjalan lancar untuk mahasiswa JTIK.
      */
     public function testStudentCanAccessSubmissionFormAndResolveStaff(): void {
         $docTypeModel = new DocumentType();
 
-        // Ambil SK-AKTIF untuk mahasiswa D3-TM (unit 201, parent 101)
+        // Ambil SK-AKTIF untuk mahasiswa D4 TI (unit 2, parent 1)
         $skAktifRow = $this->db->query("SELECT id FROM document_types WHERE code = 'SK-AKTIF' LIMIT 1")->fetch(PDO::FETCH_ASSOC);
         if (!$skAktifRow) {
             throw new RuntimeException("SK-AKTIF tidak ditemukan.");
         }
         $skAktifId = (int) $skAktifRow['id'];
 
-        $typeForStudent = $docTypeModel->findActiveTypeForStudent($skAktifId, 201);
+        $typeForStudent = $docTypeModel->findActiveTypeForStudent($skAktifId, 2);
         if (!$typeForStudent) {
-            throw new RuntimeException("findActiveTypeForStudent gagal mengambil SK-AKTIF untuk mahasiswa Teknik Mesin (201).");
+            throw new RuntimeException("findActiveTypeForStudent gagal mengambil SK-AKTIF untuk mahasiswa Teknik Informatika (2).");
         }
 
         // Resolusi parent jurusan
-        $parentJurusanId = $docTypeModel->resolveParentJurusanId(201);
-        if ($parentJurusanId !== 101) {
-            throw new RuntimeException("Parent jurusan untuk D3-TM (201) harus 101 (JTM), didapatkan: " . var_export($parentJurusanId, true));
+        $parentJurusanId = $docTypeModel->resolveParentJurusanId(2);
+        if ($parentJurusanId !== 1) {
+            throw new RuntimeException("Parent jurusan untuk D4 TI (2) harus 1 (JTIK), didapatkan: " . var_export($parentJurusanId, true));
         }
 
         // Ambil staff jurusan terkait
-        $staffJurusan = $docTypeModel->getStaffByUnit(101);
+        $staffJurusan = $docTypeModel->getStaffByUnit(1);
         if (!$staffJurusan) {
-            throw new RuntimeException("Staff TU untuk Jurusan Teknik Mesin (101) tidak ditemukan.");
+            throw new RuntimeException("Staff TU untuk Jurusan JTIK (1) tidak ditemukan.");
         }
     }
 

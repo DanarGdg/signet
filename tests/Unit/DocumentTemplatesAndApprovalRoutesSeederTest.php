@@ -1,0 +1,450 @@
+<?php
+declare(strict_types=1);
+
+namespace Tests\Unit;
+
+use Core\Database;
+use PDO;
+use RuntimeException;
+
+/**
+ * Uji Konfigurasi Master Jenis Dokumen, Template Dokumen, dan Rute Persetujuan di Seeder
+ * Issue 03 - Seeder Jenis Dokumen, Template, dan Rute Approval
+ */
+class DocumentTemplatesAndApprovalRoutesSeederTest {
+    private PDO $db;
+    private string $seedsSqlContent;
+    private string $basePath;
+
+    public function __construct() {
+        if (!defined('BASE_PATH')) {
+            define('BASE_PATH', dirname(__DIR__, 2));
+        }
+        $this->basePath = BASE_PATH;
+
+        $db = Database::getInstance()->getConnection();
+        if ($db === null) {
+            throw new RuntimeException("Koneksi database tidak tersedia untuk DocumentTemplatesAndApprovalRoutesSeederTest.");
+        }
+        $this->db = $db;
+
+        $seedsPath = $this->basePath . '/database/seeds.sql';
+        if (!file_exists($seedsPath)) {
+            throw new RuntimeException("File database/seeds.sql tidak ditemukan.");
+        }
+        $content = file_get_contents($seedsPath);
+        if ($content === false) {
+            throw new RuntimeException("Gagal membaca file database/seeds.sql");
+        }
+        $this->seedsSqlContent = $content;
+    }
+
+    public function runAll(): array {
+        $results = [];
+        $methods = [
+            'testDocumentTypesHaveJtikUnitAndAccurateOperationalDescriptions',
+            'testDocumentTemplatesTableHasTenActiveTemplatesWithPreciseUnits',
+            'testDocumentTemplateVersionsHasActiveV1AndValidSystemPlaceholders',
+            'testApprovalRoutesTableHasExpectedDefaultRoutes',
+            'testSeedsSqlHasCleanSeederDefinitions',
+        ];
+
+        foreach ($methods as $method) {
+            try {
+                $this->$method();
+                $results[$method] = ['passed' => true, 'error' => null];
+            } catch (\Throwable $e) {
+                $results[$method] = [
+                    'passed' => false,
+                    'error'  => $e->getMessage() . ' at ' . basename($e->getFile()) . ':' . $e->getLine(),
+                ];
+            }
+        }
+
+        return $results;
+    }
+
+    /**
+     * Kriteria 1: Seluruh 6 jenis dokumen di tabel document_types memiliki academic_unit_id = 1 (JTIK)
+     * dan deskripsi operasional yang akurat.
+     */
+    public function testDocumentTypesHaveJtikUnitAndAccurateOperationalDescriptions(): void {
+        $expectedTypes = [
+            1 => [
+                'code' => 'SK-AKTIF',
+                'category' => 'pejabat',
+                'review_scope' => 'jurusan',
+                'academic_unit_id' => 1,
+                'requires_letter_number' => 1,
+            ],
+            2 => [
+                'code' => 'SP-MAGANG',
+                'category' => 'pejabat',
+                'review_scope' => 'jurusan',
+                'academic_unit_id' => 1,
+                'requires_letter_number' => 1,
+            ],
+            3 => [
+                'code' => 'ACC-MBKM',
+                'category' => 'pejabat',
+                'review_scope' => 'prodi',
+                'academic_unit_id' => 1,
+                'requires_letter_number' => 1,
+            ],
+            4 => [
+                'code' => 'ACC-TA',
+                'category' => 'langsung_dosen',
+                'review_scope' => 'dosen',
+                'academic_unit_id' => 1,
+                'requires_letter_number' => 0,
+            ],
+            5 => [
+                'code' => 'SBM-01',
+                'category' => 'tanda_tangan_mandiri',
+                'review_scope' => 'jurusan',
+                'academic_unit_id' => 1,
+                'requires_letter_number' => 0,
+            ],
+            6 => [
+                'code' => 'REC-LOMBA',
+                'category' => 'pejabat',
+                'review_scope' => 'jurusan',
+                'academic_unit_id' => 1,
+                'requires_letter_number' => 1,
+            ],
+        ];
+
+        foreach ($expectedTypes as $id => $exp) {
+            $stmt = $this->db->prepare("SELECT id, name, code, category, review_scope, academic_unit_id, requires_letter_number, description, is_active FROM document_types WHERE id = ?");
+            $stmt->execute([$id]);
+            $row = $stmt->fetch(PDO::FETCH_ASSOC);
+
+            if (!$row) {
+                throw new RuntimeException("Jenis dokumen ID {$id} ({$exp['code']}) tidak ditemukan di tabel document_types.");
+            }
+
+            if ($row['code'] !== $exp['code']) {
+                throw new RuntimeException("Kode jenis dokumen ID {$id} salah. Diharapkan: {$exp['code']}, Ditemukan: {$row['code']}.");
+            }
+
+            if ((int)$row['academic_unit_id'] !== $exp['academic_unit_id']) {
+                throw new RuntimeException("academic_unit_id jenis dokumen {$exp['code']} salah. Diharapkan: {$exp['academic_unit_id']}, Ditemukan: " . var_export($row['academic_unit_id'], true));
+            }
+
+            if ($row['category'] !== $exp['category']) {
+                throw new RuntimeException("category jenis dokumen {$exp['code']} salah. Diharapkan: {$exp['category']}, Ditemukan: {$row['category']}.");
+            }
+
+            if ($row['review_scope'] !== $exp['review_scope']) {
+                throw new RuntimeException("review_scope jenis dokumen {$exp['code']} salah. Diharapkan: {$exp['review_scope']}, Ditemukan: {$row['review_scope']}.");
+            }
+
+            if ((int)$row['requires_letter_number'] !== $exp['requires_letter_number']) {
+                throw new RuntimeException("requires_letter_number jenis dokumen {$exp['code']} salah. Diharapkan: {$exp['requires_letter_number']}, Ditemukan: {$row['requires_letter_number']}.");
+            }
+
+            if (empty($row['description']) || strlen(trim($row['description'])) < 10) {
+                throw new RuntimeException("Deskripsi jenis dokumen {$exp['code']} belum diisi dengan deskripsi operasional yang akurat.");
+            }
+
+            if ((int)$row['is_active'] !== 1) {
+                throw new RuntimeException("Jenis dokumen {$exp['code']} harus aktif (is_active = 1).");
+            }
+        }
+    }
+
+    /**
+     * Kriteria 2: Tabel document_templates memuat 10 master template aktif yang terikat ke berkas fisik
+     * PDF terkait di storage dengan pemisahan unit presisi (5 template spesifik prodi dan 5 template bersama JTIK).
+     */
+    public function testDocumentTemplatesTableHasTenActiveTemplatesWithPreciseUnits(): void {
+        $stmt = $this->db->query("
+            SELECT id, document_type_id, academic_unit_id, name, description, file_path, version, uploaded_by, is_active
+            FROM document_templates
+            WHERE is_active = 1
+            ORDER BY id ASC
+        ");
+        $templates = $stmt->fetchAll(PDO::FETCH_ASSOC);
+
+        if (count($templates) < 10) {
+            throw new RuntimeException("Tabel document_templates harus memuat minimal 10 template aktif, ditemukan: " . count($templates));
+        }
+
+        $expectedTemplates = [
+            1 => [
+                'document_type_id' => 2,
+                'academic_unit_id' => 2, // Prodi TI
+                'file_name'        => 'template_pengantar_magang_prodi_TI.pdf',
+            ],
+            2 => [
+                'document_type_id' => 2,
+                'academic_unit_id' => 3, // Prodi TMD
+                'file_name'        => 'template_pengantar_magang_prodi_TMD.pdf',
+            ],
+            3 => [
+                'document_type_id' => 2,
+                'academic_unit_id' => 4, // Prodi TMJ
+                'file_name'        => 'template_pengantar_magang_prodi_TMJ.pdf',
+            ],
+            4 => [
+                'document_type_id' => 2,
+                'academic_unit_id' => 5, // Prodi RKS
+                'file_name'        => 'template_pengantar_magang_prodi_RKS.pdf',
+            ],
+            5 => [
+                'document_type_id' => 2,
+                'academic_unit_id' => 6, // Prodi TKJ
+                'file_name'        => 'template_pengantar_magang_prodi_TKJ.pdf',
+            ],
+            6 => [
+                'document_type_id' => 1,
+                'academic_unit_id' => 1, // JTIK Bersama
+                'file_name'        => 'template_surat_aktif_jtik.pdf',
+            ],
+            7 => [
+                'document_type_id' => 6,
+                'academic_unit_id' => 1, // JTIK Bersama
+                'file_name'        => 'template_rekomendasi_lomba_jtik.pdf',
+            ],
+            8 => [
+                'document_type_id' => 3,
+                'academic_unit_id' => 1, // JTIK Bersama
+                'file_name'        => 'template_persetujuan_mbkm_jtik.pdf',
+            ],
+            9 => [
+                'document_type_id' => 4,
+                'academic_unit_id' => 1, // JTIK Bersama
+                'file_name'        => 'template_persetujuan_ta_jtik.pdf',
+            ],
+            10 => [
+                'document_type_id' => 5,
+                'academic_unit_id' => 1, // JTIK Bersama
+                'file_name'        => 'template_bebas_pustaka_mandiri.pdf',
+            ],
+        ];
+
+        $templatesById = [];
+        foreach ($templates as $t) {
+            $templatesById[(int)$t['id']] = $t;
+        }
+
+        foreach ($expectedTemplates as $id => $exp) {
+            if (!isset($templatesById[$id])) {
+                throw new RuntimeException("Template ID {$id} tidak ditemukan di tabel document_templates.");
+            }
+
+            $tmpl = $templatesById[$id];
+
+            if ((int)$tmpl['document_type_id'] !== $exp['document_type_id']) {
+                throw new RuntimeException("Template ID {$id} memiliki document_type_id {$tmpl['document_type_id']}, diharapkan {$exp['document_type_id']}.");
+            }
+
+            if ((int)$tmpl['academic_unit_id'] !== $exp['academic_unit_id']) {
+                throw new RuntimeException("Template ID {$id} memiliki academic_unit_id {$tmpl['academic_unit_id']}, diharapkan {$exp['academic_unit_id']}.");
+            }
+
+            $expectedPath = 'storage/templates/' . $exp['file_name'];
+            if ($tmpl['file_path'] !== $expectedPath) {
+                throw new RuntimeException("Template ID {$id} memiliki file_path '{$tmpl['file_path']}', diharapkan '{$expectedPath}'.");
+            }
+
+            $physicalPath = $this->basePath . '/' . $tmpl['file_path'];
+            if (!file_exists($physicalPath)) {
+                throw new RuntimeException("Berkas fisik template untuk ID {$id} tidak ditemukan di {$physicalPath}");
+            }
+        }
+    }
+
+    /**
+     * Kriteria 3: Tabel document_template_versions memuat data riwayat versi (v1.0),
+     * ukuran berkas KB, dan daftar placeholder sistem yang sesuai.
+     */
+    public function testDocumentTemplateVersionsHasActiveV1AndValidSystemPlaceholders(): void {
+        $expectedPlaceholdersByTemplateId = [
+            1 => ['{{nomor_surat}}', '{{ttd_kaprodi}}', '{{ttd_kajur}}', '{{qr_verifikasi}}'],
+            2 => ['{{nomor_surat}}', '{{ttd_kaprodi}}', '{{ttd_kajur}}', '{{qr_verifikasi}}'],
+            3 => ['{{nomor_surat}}', '{{ttd_kaprodi}}', '{{ttd_kajur}}', '{{qr_verifikasi}}'],
+            4 => ['{{nomor_surat}}', '{{ttd_kaprodi}}', '{{ttd_kajur}}', '{{qr_verifikasi}}'],
+            5 => ['{{nomor_surat}}', '{{ttd_kaprodi}}', '{{ttd_kajur}}', '{{qr_verifikasi}}'],
+            6 => ['{{nomor_surat}}', '{{ttd_kajur}}', '{{qr_verifikasi}}'],
+            7 => ['{{nomor_surat}}', '{{ttd_kajur}}', '{{qr_verifikasi}}'],
+            8 => ['{{nomor_surat}}', '{{ttd_kaprodi}}', '{{qr_verifikasi}}'],
+            9 => ['{{ttd_saya}}', '{{ttd_dosen}}', '{{qr_verifikasi}}'],
+            10 => ['{{ttd_saya}}', '{{qr_verifikasi}}'],
+        ];
+
+        for ($templateId = 1; $templateId <= 10; $templateId++) {
+            $stmt = $this->db->prepare("
+                SELECT id, template_id, version_string, version_number, file_path, file_name, file_size_kb, system_placeholders, is_active
+                FROM document_template_versions
+                WHERE template_id = ? AND is_active = 1
+                LIMIT 1
+            ");
+            $stmt->execute([$templateId]);
+            $ver = $stmt->fetch(PDO::FETCH_ASSOC);
+
+            if (!$ver) {
+                throw new RuntimeException("Template ID {$templateId} tidak memiliki versi aktif di document_template_versions.");
+            }
+
+            if ($ver['version_string'] !== 'v1.0') {
+                throw new RuntimeException("Versi template ID {$templateId} harus 'v1.0', didapat: '{$ver['version_string']}'.");
+            }
+
+            if ((int)$ver['file_size_kb'] <= 0) {
+                throw new RuntimeException("file_size_kb untuk template ID {$templateId} harus bernilai positif.");
+            }
+
+            $rawPlaceholders = $ver['system_placeholders'];
+            if (empty($rawPlaceholders)) {
+                throw new RuntimeException("system_placeholders untuk template ID {$templateId} tidak boleh kosong.");
+            }
+
+            $decoded = json_decode($rawPlaceholders, true);
+            if (!is_array($decoded)) {
+                throw new RuntimeException("system_placeholders untuk template ID {$templateId} harus berupa format JSON valid.");
+            }
+
+            $expected = $expectedPlaceholdersByTemplateId[$templateId];
+            sort($expected);
+            sort($decoded);
+
+            if ($decoded !== $expected) {
+                throw new RuntimeException(
+                    "system_placeholders untuk template ID {$templateId} tidak cocok. Diharapkan: " .
+                    json_encode($expected) . ", Didapat: " . json_encode($decoded)
+                );
+            }
+        }
+    }
+
+    /**
+     * Kriteria 4: Tabel approval_routes menetapkan rute default:
+     * - SP-MAGANG: Staff TU -> Kaprodi sign -> Kajur sign
+     * - SK-AKTIF: Staff TU -> Kajur sign
+     * - REC-LOMBA: Staff TU -> Kajur sign
+     * - ACC-MBKM: Staff TU -> Kaprodi sign
+     * - ACC-TA: Dosen Pembimbing sign
+     */
+    public function testApprovalRoutesTableHasExpectedDefaultRoutes(): void {
+        // 1. SP-MAGANG (type 2)
+        $stmt = $this->db->prepare("SELECT step_order, role_type, role_label, action_type, assigned_user_id FROM approval_routes WHERE document_type_id = 2 ORDER BY step_order ASC");
+        $stmt->execute();
+        $magangSteps = $stmt->fetchAll(PDO::FETCH_ASSOC);
+
+        if (count($magangSteps) !== 3) {
+            throw new RuntimeException("Rute SP-MAGANG harus memiliki 3 langkah, ditemukan: " . count($magangSteps));
+        }
+        if ($magangSteps[0]['role_type'] !== 'staff_tu' || $magangSteps[0]['action_type'] !== 'verify') {
+            throw new RuntimeException("Langkah 1 SP-MAGANG harus staff_tu verify");
+        }
+        if ($magangSteps[1]['role_type'] !== 'penandatangan' || $magangSteps[1]['action_type'] !== 'sign' || (int)$magangSteps[1]['assigned_user_id'] !== 3) {
+            throw new RuntimeException("Langkah 2 SP-MAGANG harus Kaprodi (user 3) sign, didapat role: {$magangSteps[1]['role_type']}, action: {$magangSteps[1]['action_type']}");
+        }
+        if ($magangSteps[2]['role_type'] !== 'penandatangan' || $magangSteps[2]['action_type'] !== 'sign' || (int)$magangSteps[2]['assigned_user_id'] !== 4) {
+            throw new RuntimeException("Langkah 3 SP-MAGANG harus Kajur (user 4) sign");
+        }
+
+        // 2. SK-AKTIF (type 1)
+        $stmt = $this->db->prepare("SELECT step_order, role_type, role_label, action_type, assigned_user_id FROM approval_routes WHERE document_type_id = 1 ORDER BY step_order ASC");
+        $stmt->execute();
+        $skSteps = $stmt->fetchAll(PDO::FETCH_ASSOC);
+
+        if (count($skSteps) !== 2) {
+            throw new RuntimeException("Rute SK-AKTIF harus memiliki 2 langkah, ditemukan: " . count($skSteps));
+        }
+        if ($skSteps[0]['role_type'] !== 'staff_tu' || $skSteps[0]['action_type'] !== 'verify') {
+            throw new RuntimeException("Langkah 1 SK-AKTIF harus staff_tu verify");
+        }
+        if ($skSteps[1]['role_type'] !== 'penandatangan' || $skSteps[1]['action_type'] !== 'sign' || (int)$skSteps[1]['assigned_user_id'] !== 4) {
+            throw new RuntimeException("Langkah 2 SK-AKTIF harus Kajur (user 4) sign");
+        }
+
+        // 3. REC-LOMBA (type 6)
+        $stmt = $this->db->prepare("SELECT step_order, role_type, role_label, action_type, assigned_user_id FROM approval_routes WHERE document_type_id = 6 ORDER BY step_order ASC");
+        $stmt->execute();
+        $lombaSteps = $stmt->fetchAll(PDO::FETCH_ASSOC);
+
+        if (count($lombaSteps) !== 2) {
+            throw new RuntimeException("Rute REC-LOMBA harus memiliki 2 langkah, ditemukan: " . count($lombaSteps));
+        }
+        if ($lombaSteps[0]['role_type'] !== 'staff_tu' || $lombaSteps[0]['action_type'] !== 'verify') {
+            throw new RuntimeException("Langkah 1 REC-LOMBA harus staff_tu verify");
+        }
+        if ($lombaSteps[1]['role_type'] !== 'penandatangan' || $lombaSteps[1]['action_type'] !== 'sign' || (int)$lombaSteps[1]['assigned_user_id'] !== 4) {
+            throw new RuntimeException("Langkah 2 REC-LOMBA harus Kajur (user 4) sign");
+        }
+
+        // 4. ACC-MBKM (type 3)
+        $stmt = $this->db->prepare("SELECT step_order, role_type, role_label, action_type, assigned_user_id FROM approval_routes WHERE document_type_id = 3 ORDER BY step_order ASC");
+        $stmt->execute();
+        $mbkmSteps = $stmt->fetchAll(PDO::FETCH_ASSOC);
+
+        if (count($mbkmSteps) !== 2) {
+            throw new RuntimeException("Rute ACC-MBKM harus memiliki 2 langkah, ditemukan: " . count($mbkmSteps));
+        }
+        if ($mbkmSteps[0]['role_type'] !== 'staff_tu' || $mbkmSteps[0]['action_type'] !== 'verify') {
+            throw new RuntimeException("Langkah 1 ACC-MBKM harus staff_tu verify");
+        }
+        if ($mbkmSteps[1]['role_type'] !== 'penandatangan' || $mbkmSteps[1]['action_type'] !== 'sign' || (int)$mbkmSteps[1]['assigned_user_id'] !== 3) {
+            throw new RuntimeException("Langkah 2 ACC-MBKM harus Kaprodi (user 3) sign");
+        }
+
+        // 5. ACC-TA (type 4)
+        $stmt = $this->db->prepare("SELECT step_order, role_type, role_label, action_type, assigned_user_id FROM approval_routes WHERE document_type_id = 4 ORDER BY step_order ASC");
+        $stmt->execute();
+        $taSteps = $stmt->fetchAll(PDO::FETCH_ASSOC);
+
+        if (count($taSteps) !== 1) {
+            throw new RuntimeException("Rute ACC-TA harus memiliki 1 langkah, ditemukan: " . count($taSteps));
+        }
+        if ($taSteps[0]['role_type'] !== 'penandatangan' || $taSteps[0]['action_type'] !== 'sign') {
+            throw new RuntimeException("Langkah 1 ACC-TA harus penandatangan sign");
+        }
+        if (!str_contains($taSteps[0]['role_label'], 'Dosen Pembimbing')) {
+            throw new RuntimeException("Label langkah 1 ACC-TA harus memuat 'Dosen Pembimbing'");
+        }
+    }
+
+    /**
+     * Kriteria 5: seeds.sql memuat pendefinisian idempoten dan lengkap untuk document_types,
+     * document_templates, document_template_versions, dan approval_routes.
+     */
+    public function testSeedsSqlHasCleanSeederDefinitions(): void {
+        // 1. Memastikan INSERT document_types memiliki klausa ON DUPLICATE KEY UPDATE yang mengupdate academic_unit_id
+        if (!preg_match('/INSERT\s+INTO\s+document_types\b([^;]+);/i', $this->seedsSqlContent, $mDocTypes)) {
+            throw new RuntimeException("Statement INSERT INTO document_types tidak ditemukan di seeds.sql.");
+        }
+        if (!str_contains($mDocTypes[1], 'academic_unit_id = VALUES(academic_unit_id)')) {
+            throw new RuntimeException("ON DUPLICATE KEY UPDATE document_types harus memperbarui academic_unit_id.");
+        }
+
+        // 2. Memastikan INSERT document_templates memuat 10 template
+        if (!preg_match('/INSERT\s+INTO\s+document_templates\b([^;]+);/i', $this->seedsSqlContent, $mTmpl)) {
+            throw new RuntimeException("Statement INSERT INTO document_templates tidak ditemukan di seeds.sql.");
+        }
+        for ($i = 1; $i <= 10; $i++) {
+            if (!preg_match('/\(\s*' . $i . '\s*,/m', $mTmpl[1])) {
+                throw new RuntimeException("Statement INSERT INTO document_templates harus memuat template ID {$i}.");
+            }
+        }
+
+        // 3. Memastikan document_template_versions memuat 10 versi
+        if (!preg_match('/INSERT\s+INTO\s+document_template_versions\b([^;]+);/i', $this->seedsSqlContent, $mVer)) {
+            throw new RuntimeException("Statement INSERT INTO document_template_versions tidak ditemukan di seeds.sql.");
+        }
+        for ($i = 1; $i <= 10; $i++) {
+            if (!preg_match('/\(\s*' . $i . '\s*,\s*' . $i . '\s*,/m', $mVer[1])) {
+                throw new RuntimeException("Statement INSERT INTO document_template_versions harus memuat versi untuk template ID {$i}.");
+            }
+        }
+
+        // 4. Memastikan approval_routes memuat langkah untuk document_type_id 1, 2, 3, 4, 6
+        if (!preg_match('/INSERT\s+INTO\s+approval_routes\b([^;]+);/i', $this->seedsSqlContent, $mRoutes)) {
+            throw new RuntimeException("Statement INSERT INTO approval_routes tidak ditemukan di seeds.sql.");
+        }
+        if (!str_contains($mRoutes[1], "'Kaprodi'") || !str_contains($mRoutes[1], "'Kajur'") || !str_contains($mRoutes[1], "'Dosen Pembimbing'")) {
+            throw new RuntimeException("approval_routes harus memuat Kaprodi, Kajur, dan Dosen Pembimbing.");
+        }
+    }
+}

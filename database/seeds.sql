@@ -894,58 +894,103 @@ WHERE NOT EXISTS (SELECT 1 FROM admin_import_batches WHERE id = 1);
 -- 7. Master Jenis Dokumen
 -- ----------------------------------------------------------------------------
 INSERT INTO document_types (id, name, code, category, review_scope, academic_unit_id, requires_letter_number, description, is_active) VALUES
-(1, 'Surat Keterangan Mahasiswa Aktif', 'SK-AKTIF', 'pejabat', 'jurusan', NULL, 1, 'Surat keterangan resmi status keaktifan mahasiswa.', 1),
-(2, 'Surat Pengantar Magang', 'SP-MAGANG', 'pejabat', 'jurusan', NULL, 1, 'Surat pengantar permohonan magang ke instansi luar.', 1),
-(3, 'Surat Persetujuan MBKM', 'ACC-MBKM', 'pejabat', 'jurusan', 1, 1, 'Surat persetujuan program MBKM dari program studi.', 1),
-(4, 'Persetujuan Pembimbing Tugas Akhir', 'ACC-TA', 'langsung_dosen', 'dosen', 1, 0, 'Lembar pengesahan & persetujuan dosen pembimbing.', 1),
-(5, 'Surat Bebas Perpustakaan / Mandiri', 'SBM-01', 'tanda_tangan_mandiri', 'jurusan', 1, 0, 'Dokumen pernyataan yang ditandatangani mandiri oleh mahasiswa.', 1),
-(6, 'Surat Rekomendasi Lomba', 'REC-LOMBA', 'pejabat', 'jurusan', 1, 1, 'Surat rekomendasi resmi dari pimpinan fakultas/jurusan untuk partisipasi kompetisi mahasiswa.', 1)
+(1, 'Surat Keterangan Mahasiswa Aktif', 'SK-AKTIF', 'pejabat', 'jurusan', 1, 1, 'Surat keterangan resmi status keaktifan mahasiswa di lingkungan Jurusan Teknik Informatika dan Komputer.', 1),
+(2, 'Surat Pengantar Magang', 'SP-MAGANG', 'pejabat', 'jurusan', 1, 1, 'Surat pengantar resmi permohonan pelaksanaan Praktik Kerja Lapangan / Magang Industri ke instansi mitra.', 1),
+(3, 'Surat Persetujuan MBKM', 'ACC-MBKM', 'pejabat', 'prodi', 1, 1, 'Surat persetujuan resmi partisipasi program Merdeka Belajar Kampus Merdeka dari Program Studi.', 1),
+(4, 'Persetujuan Pembimbing Tugas Akhir', 'ACC-TA', 'langsung_dosen', 'dosen', 1, 0, 'Lembar pengesahan dan persetujuan naskah Tugas Akhir / Skripsi oleh dosen pembimbing.', 1),
+(5, 'Surat Bebas Perpustakaan / Mandiri', 'SBM-01', 'tanda_tangan_mandiri', 'jurusan', 1, 0, 'Dokumen pernyataan bebas pinjaman dan tanggungan perpustakaan yang ditandatangani mandiri oleh mahasiswa.', 1),
+(6, 'Surat Rekomendasi Lomba', 'REC-LOMBA', 'pejabat', 'jurusan', 1, 1, 'Surat rekomendasi resmi dari pimpinan jurusan untuk delegasi dan partisipasi kompetisi mahasiswa.', 1)
 ON DUPLICATE KEY UPDATE 
     name = VALUES(name), 
     category = VALUES(category), 
     review_scope = VALUES(review_scope),
     academic_unit_id = VALUES(academic_unit_id),
-    requires_letter_number = VALUES(requires_letter_number);
+    requires_letter_number = VALUES(requires_letter_number),
+    description = VALUES(description);
 
 -- ----------------------------------------------------------------------------
 -- 8. Master Template Dokumen & Riwayat Versi Resmi
 -- ----------------------------------------------------------------------------
-INSERT INTO document_templates (id, document_type_id, academic_unit_id, name, description, file_path, version, uploaded_by, is_active) VALUES
-(3, 1, 2, 'Surat Keterangan Mahasiswa Aktif', 'Bukti status mahasiswa aktif untuk keperluan beasiswa, tunjangan, atau instansi luar.', 'storage/templates/template_surat_aktif.pdf', 3, 2, 1),
-(4, 6, 2, 'Surat Rekomendasi Lomba', 'Template surat delegasi resmi mahasiswa untuk kegiatan perlombaan.', 'storage/templates/template_rekomendasi_lomba.pdf', 1, 2, 1)
-ON DUPLICATE KEY UPDATE 
-    file_path = VALUES(file_path), 
-    name = VALUES(name), 
-    version = VALUES(version);
+DELETE FROM document_template_versions WHERE template_id IN (1, 2, 3, 4, 5, 6, 7, 8, 9, 10);
+DELETE FROM document_templates WHERE id IN (1, 2, 3, 4, 5, 6, 7, 8, 9, 10);
 
-INSERT INTO document_template_versions (id, template_id, version_string, version_number, file_path, file_name, file_size_kb, change_notes, is_active, uploaded_by, created_at) VALUES
-(1, 1, 'v1.0', 1, 'storage/templates/template_pengantar_magang_v1.pdf', 'template_pengantar_magang_v1.pdf', 45, 'Versi rilis perdana', 0, 2, '2026-09-01 08:00:00'),
-(2, 1, 'v2.0', 2, 'storage/templates/template_pengantar_magang.pdf', 'template_pengantar_magang.pdf', 48, 'Pembaruan kop surat dan placeholder nomor surat', 1, 2, '2026-10-01 09:30:00'),
-(3, 2, 'v1.0', 1, 'storage/templates/template_rekomendasi_magang.pdf', 'template_rekomendasi_magang.pdf', 52, 'Versi awal template rekomendasi', 1, 2, '2026-09-15 10:00:00'),
-(4, 3, 'v1.0', 1, 'storage/templates/template_surat_aktif_v1.pdf', 'template_surat_aktif_v1.pdf', 40, 'Versi 1 format standar', 0, 2, '2026-08-20 11:00:00'),
-(5, 3, 'v2.0', 2, 'storage/templates/template_surat_aktif_v2.pdf', 'template_surat_aktif_v2.pdf', 42, 'Penyesuaian format semester', 0, 2, '2026-09-20 14:00:00'),
-(6, 3, 'v3.0', 3, 'storage/templates/template_surat_aktif.pdf', 'template_surat_aktif.pdf', 44, 'Format terbaru dengan QR code verifikasi', 1, 2, '2026-10-10 13:15:00'),
-(7, 4, 'v1.0', 1, 'storage/templates/template_rekomendasi_lomba.pdf', 'template_rekomendasi_lomba.pdf', 50, 'Versi delegasi kompetisi', 1, 2, '2026-10-05 16:00:00')
-ON DUPLICATE KEY UPDATE version_string = VALUES(version_string);
+INSERT INTO document_templates (id, document_type_id, academic_unit_id, name, description, file_path, version, uploaded_by, is_active) VALUES
+-- 5 Template Spesifik Program Studi (Surat Pengantar Magang)
+(1, 2, 2, 'Surat Pengantar Magang - D4 Teknik Informatika', 'Surat pengantar resmi pelaksanaan Praktik Kerja Lapangan / Magang Industri untuk mahasiswa Program Studi D4 Teknik Informatika.', 'storage/templates/template_pengantar_magang_prodi_TI.pdf', 1, 2, 1),
+(2, 2, 3, 'Surat Pengantar Magang - D4 Teknik Multimedia Digital', 'Surat pengantar resmi pelaksanaan Praktik Kerja Lapangan / Magang Industri untuk mahasiswa Program Studi D4 Teknik Multimedia Digital.', 'storage/templates/template_pengantar_magang_prodi_TMD.pdf', 1, 2, 1),
+(3, 2, 4, 'Surat Pengantar Magang - D4 Teknik Multimedia dan Jaringan', 'Surat pengantar resmi pelaksanaan Praktik Kerja Lapangan / Magang Industri untuk mahasiswa Program Studi D4 Teknik Multimedia dan Jaringan.', 'storage/templates/template_pengantar_magang_prodi_TMJ.pdf', 1, 2, 1),
+(4, 2, 5, 'Surat Pengantar Magang - D4 Rekayasa Keamanan Siber', 'Surat pengantar resmi pelaksanaan Praktik Kerja Lapangan / Magang Industri untuk mahasiswa Program Studi D4 Rekayasa Keamanan Siber.', 'storage/templates/template_pengantar_magang_prodi_RKS.pdf', 1, 2, 1),
+(5, 2, 6, 'Surat Pengantar Magang - D1 Teknik Komputer dan Jaringan', 'Surat pengantar resmi pelaksanaan Praktik Kerja Lapangan / Magang Industri untuk mahasiswa Program Studi D1 Teknik Komputer dan Jaringan.', 'storage/templates/template_pengantar_magang_prodi_TKJ.pdf', 1, 2, 1),
+
+-- 5 Template Bersama Tingkat Jurusan TIK
+(6, 1, 1, 'Surat Keterangan Mahasiswa Aktif JTIK', 'Bukti status mahasiswa aktif kuliah di Jurusan Teknik Informatika dan Komputer untuk keperluan beasiswa, tunjangan, atau instansi luar.', 'storage/templates/template_surat_aktif_jtik.pdf', 1, 2, 1),
+(7, 6, 1, 'Surat Rekomendasi Lomba JTIK', 'Surat rekomendasi dan delegasi resmi mahasiswa dari pimpinan Jurusan TIK untuk partisipasi kegiatan perlombaan atau kompetisi.', 'storage/templates/template_rekomendasi_lomba_jtik.pdf', 1, 2, 1),
+(8, 3, 1, 'Surat Persetujuan MBKM JTIK', 'Surat persetujuan resmi keikutsertaan program Merdeka Belajar Kampus Merdeka (MBKM / MSIB) di lingkungan Jurusan TIK.', 'storage/templates/template_persetujuan_mbkm_jtik.pdf', 1, 2, 1),
+(9, 4, 1, 'Persetujuan Pembimbing Tugas Akhir JTIK', 'Lembar pengesahan dan persetujuan naskah Tugas Akhir / Skripsi yang ditandatangani oleh mahasiswa dan dosen pembimbing.', 'storage/templates/template_persetujuan_ta_jtik.pdf', 1, 2, 1),
+(10, 5, 1, 'Surat Bebas Perpustakaan Mandiri', 'Dokumen pernyataan bebas pinjaman dan tanggungan perpustakaan mandiri oleh mahasiswa.', 'storage/templates/template_bebas_pustaka_mandiri.pdf', 1, 2, 1)
+ON DUPLICATE KEY UPDATE 
+    document_type_id = VALUES(document_type_id),
+    academic_unit_id = VALUES(academic_unit_id),
+    name = VALUES(name),
+    description = VALUES(description),
+    file_path = VALUES(file_path), 
+    version = VALUES(version),
+    uploaded_by = VALUES(uploaded_by),
+    is_active = VALUES(is_active);
+
+INSERT INTO document_template_versions (id, template_id, version_string, version_number, file_path, file_name, file_size_kb, change_notes, system_placeholders, is_active, uploaded_by, created_at) VALUES
+(1, 1, 'v1.0', 1, 'storage/templates/template_pengantar_magang_prodi_TI.pdf', 'template_pengantar_magang_prodi_TI.pdf', 4, 'Versi rilis perdana template resmi PNJ', '[\"{{nomor_surat}}\",\"{{ttd_kaprodi}}\",\"{{ttd_kajur}}\",\"{{qr_verifikasi}}\"]', 1, 2, '2026-11-24 08:00:00'),
+(2, 2, 'v1.0', 1, 'storage/templates/template_pengantar_magang_prodi_TMD.pdf', 'template_pengantar_magang_prodi_TMD.pdf', 4, 'Versi rilis perdana template resmi PNJ', '[\"{{nomor_surat}}\",\"{{ttd_kaprodi}}\",\"{{ttd_kajur}}\",\"{{qr_verifikasi}}\"]', 1, 2, '2026-11-24 08:00:00'),
+(3, 3, 'v1.0', 1, 'storage/templates/template_pengantar_magang_prodi_TMJ.pdf', 'template_pengantar_magang_prodi_TMJ.pdf', 4, 'Versi rilis perdana template resmi PNJ', '[\"{{nomor_surat}}\",\"{{ttd_kaprodi}}\",\"{{ttd_kajur}}\",\"{{qr_verifikasi}}\"]', 1, 2, '2026-11-24 08:00:00'),
+(4, 4, 'v1.0', 1, 'storage/templates/template_pengantar_magang_prodi_RKS.pdf', 'template_pengantar_magang_prodi_RKS.pdf', 4, 'Versi rilis perdana template resmi PNJ', '[\"{{nomor_surat}}\",\"{{ttd_kaprodi}}\",\"{{ttd_kajur}}\",\"{{qr_verifikasi}}\"]', 1, 2, '2026-11-24 08:00:00'),
+(5, 5, 'v1.0', 1, 'storage/templates/template_pengantar_magang_prodi_TKJ.pdf', 'template_pengantar_magang_prodi_TKJ.pdf', 4, 'Versi rilis perdana template resmi PNJ', '[\"{{nomor_surat}}\",\"{{ttd_kaprodi}}\",\"{{ttd_kajur}}\",\"{{qr_verifikasi}}\"]', 1, 2, '2026-11-24 08:00:00'),
+(6, 6, 'v1.0', 1, 'storage/templates/template_surat_aktif_jtik.pdf', 'template_surat_aktif_jtik.pdf', 3, 'Versi rilis perdana template resmi PNJ', '[\"{{nomor_surat}}\",\"{{ttd_kajur}}\",\"{{qr_verifikasi}}\"]', 1, 2, '2026-11-24 08:00:00'),
+(7, 7, 'v1.0', 1, 'storage/templates/template_rekomendasi_lomba_jtik.pdf', 'template_rekomendasi_lomba_jtik.pdf', 3, 'Versi rilis perdana template resmi PNJ', '[\"{{nomor_surat}}\",\"{{ttd_kajur}}\",\"{{qr_verifikasi}}\"]', 1, 2, '2026-11-24 08:00:00'),
+(8, 8, 'v1.0', 1, 'storage/templates/template_persetujuan_mbkm_jtik.pdf', 'template_persetujuan_mbkm_jtik.pdf', 3, 'Versi rilis perdana template resmi PNJ', '[\"{{nomor_surat}}\",\"{{ttd_kaprodi}}\",\"{{qr_verifikasi}}\"]', 1, 2, '2026-11-24 08:00:00'),
+(9, 9, 'v1.0', 1, 'storage/templates/template_persetujuan_ta_jtik.pdf', 'template_persetujuan_ta_jtik.pdf', 3, 'Versi rilis perdana template resmi PNJ', '[\"{{ttd_saya}}\",\"{{ttd_dosen}}\",\"{{qr_verifikasi}}\"]', 1, 2, '2026-11-24 08:00:00'),
+(10, 10, 'v1.0', 1, 'storage/templates/template_bebas_pustaka_mandiri.pdf', 'template_bebas_pustaka_mandiri.pdf', 3, 'Versi rilis perdana template resmi PNJ', '[\"{{ttd_saya}}\",\"{{qr_verifikasi}}\"]', 1, 2, '2026-11-24 08:00:00')
+ON DUPLICATE KEY UPDATE 
+    template_id = VALUES(template_id),
+    version_string = VALUES(version_string),
+    version_number = VALUES(version_number),
+    file_path = VALUES(file_path),
+    file_name = VALUES(file_name),
+    file_size_kb = VALUES(file_size_kb),
+    change_notes = VALUES(change_notes),
+    system_placeholders = VALUES(system_placeholders),
+    is_active = VALUES(is_active);
 
 -- ----------------------------------------------------------------------------
 -- 9. Master Rute Persetujuan Default (Blueprint Workflow)
 -- Assigned users: user 3 (Bambang Warsuta - Kaprodi), user 4 (Dr. Hata Maulana - Kajur)
 -- ----------------------------------------------------------------------------
+DELETE FROM approval_routes WHERE document_type_id IN (1, 2, 3, 4, 5, 6);
+
 INSERT INTO approval_routes (id, document_type_id, step_order, role_type, role_label, action_type, assigned_user_id) VALUES
+-- SP-MAGANG (type 2): Staff TU (verify) -> Kaprodi (sign, user 3) -> Kajur (sign, user 4)
 (1, 2, 1, 'staff_tu', 'Staff TU (Pemeriksaan Awal)', 'verify', NULL),
-(2, 2, 2, 'verifikator', 'Kaprodi', 'verify', 3),
+(2, 2, 2, 'penandatangan', 'Kaprodi', 'sign', 3),
 (3, 2, 3, 'penandatangan', 'Kajur', 'sign', 4),
+
+-- SK-AKTIF (type 1): Staff TU (verify) -> Kajur (sign, user 4)
 (4, 1, 1, 'staff_tu', 'Staff TU (Pemeriksaan Awal)', 'verify', NULL),
-(5, 1, 2, 'verifikator', 'Kaprodi', 'verify', 3),
-(6, 1, 3, 'penandatangan', 'Kajur', 'sign', 4),
-(7, 3, 1, 'staff_tu', 'Staff TU (Pemeriksaan Awal)', 'verify', NULL),
-(8, 3, 2, 'verifikator', 'Kaprodi', 'verify', 3),
-(9, 3, 3, 'penandatangan', 'Kajur', 'sign', 4),
-(10, 6, 1, 'staff_tu', 'Staff TU (Pemeriksaan Awal)', 'verify', NULL),
-(11, 6, 2, 'verifikator', 'Kaprodi', 'verify', 3),
-(12, 6, 3, 'penandatangan', 'Kajur', 'sign', 4)
-ON DUPLICATE KEY UPDATE role_label = VALUES(role_label), action_type = VALUES(action_type);
+(5, 1, 2, 'penandatangan', 'Kajur', 'sign', 4),
+
+-- ACC-MBKM (type 3): Staff TU (verify) -> Kaprodi (sign, user 3)
+(6, 3, 1, 'staff_tu', 'Staff TU (Pemeriksaan Awal)', 'verify', NULL),
+(7, 3, 2, 'penandatangan', 'Kaprodi', 'sign', 3),
+
+-- ACC-TA (type 4): Dosen Pembimbing (sign, dinamis)
+(8, 4, 1, 'penandatangan', 'Dosen Pembimbing', 'sign', NULL),
+
+-- REC-LOMBA (type 6): Staff TU (verify) -> Kajur (sign, user 4)
+(9, 6, 1, 'staff_tu', 'Staff TU (Pemeriksaan Awal)', 'verify', NULL),
+(10, 6, 2, 'penandatangan', 'Kajur', 'sign', 4)
+ON DUPLICATE KEY UPDATE 
+    role_type = VALUES(role_type),
+    role_label = VALUES(role_label), 
+    action_type = VALUES(action_type),
+    assigned_user_id = VALUES(assigned_user_id);
 
 -- ----------------------------------------------------------------------------
 -- 10. Dokumen Transaksi Utama (17 Dokumen Preserved dari seeds.sql)

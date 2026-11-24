@@ -4,7 +4,7 @@
 
 **Blocked by:** 01: Penyelarasan Pejabat Struktural Riil PNJ di JTIK
 
-**Status:** ready-for-agent
+**Status:** completed
 
 - [x] Berkas `template_pengantar_magang_prodi_TKJ.pdf` diterbitkan dengan kop PNJ, Kaprodi Eko Prasetyo, Kajur Dr. Hata Maulana, dan penanda `${{nomor_surat}}`, `${{ttd_kaprodi}}`, `${{ttd_kajur}}`, `${{qr_verifikasi}}`
 - [x] Berkas `template_surat_aktif_jtik.pdf` dan `template_rekomendasi_lomba_jtik.pdf` diterbitkan untuk tingkat jurusan dengan penanda `${{nomor_surat}}`, `${{ttd_kajur}}`, dan `${{qr_verifikasi}}` (tanpa kolom Kaprodi)
