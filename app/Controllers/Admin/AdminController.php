@@ -452,7 +452,18 @@ class AdminController extends Controller {
             'is_active'     => 1,
         ]);
 
-        AuditLog::log('master_admin.jurusan_create', "Menambahkan jurusan baru: $name ($code)");
+        AuditLog::log(
+            'master_admin.jurusan_create',
+            "Menambahkan jurusan baru: $name ($code)",
+            null,
+            null,
+            null,
+            [
+                'komponen'      => 'Format Penomoran Surat Otomatis',
+                'perubahan'     => "Tambah jurusan $name ($code)" . ($format !== '' ? " dengan format surat $format" : ''),
+                'letter_format' => $format,
+            ]
+        );
         Flash::set('success', "Jurusan $name berhasil ditambahkan.");
         $this->redirect('/admin/jurusan-prodi');
     }
@@ -475,7 +486,18 @@ class AdminController extends Controller {
             'letter_format' => $format,
         ]);
 
-        AuditLog::log('master_admin.jurusan_update', "Memperbarui data jurusan: $name ($code)");
+        AuditLog::log(
+            'master_admin.jurusan_update',
+            "Memperbarui data jurusan: $name ($code)",
+            null,
+            null,
+            $id,
+            [
+                'komponen'      => 'Format Penomoran Surat Otomatis',
+                'perubahan'     => "Pembaruan jurusan $name ($code)" . ($format !== '' ? " (format surat: $format)" : ''),
+                'letter_format' => $format,
+            ]
+        );
         Flash::set('success', "Data jurusan $name berhasil diperbarui.");
         $this->redirect('/admin/jurusan-prodi');
     }
@@ -864,7 +886,20 @@ class AdminController extends Controller {
         $primaryUnitId = (int) $request->input('primary_unit_id', 0);
         if ($lecturerId > 0 && !empty($affiliations)) {
             $this->affiliationModel->syncAffiliations($lecturerId, $affiliations, $primaryUnitId ?: null);
-            AuditLog::log('master_admin.map_lecturer_affiliations', "Memperbarui afiliasi multi-unit dosen ID $lecturerId");
+            AuditLog::log(
+                'master_admin.map_lecturer_affiliations',
+                "Memperbarui afiliasi multi-unit dosen ID $lecturerId",
+                null,
+                null,
+                $primaryUnitId ?: null,
+                [
+                    'komponen'             => 'Penugasan Afiliasi Dosen',
+                    'lecturer_id'          => $lecturerId,
+                    'affiliation_unit_ids' => array_map('intval', $affiliations),
+                    'primary_unit_id'      => $primaryUnitId ?: null,
+                    'perubahan'            => 'Pembaruan penugasan afiliasi multi-unit dosen ID ' . $lecturerId,
+                ]
+            );
         }
 
         $referer = $_SERVER['HTTP_REFERER'] ?? '';

@@ -159,7 +159,17 @@ class SettingsController extends Controller {
             Session::set('user', $sessionUser);
         }
 
-        \App\Helpers\AuditLog::log('settings.signature_updated', "Memperbarui spesimen tanda tangan digital", null, $userId);
+        \App\Helpers\AuditLog::log(
+            'settings.signature_updated',
+            "Memperbarui spesimen tanda tangan digital",
+            null,
+            $userId,
+            null,
+            [
+                'komponen'  => 'Spesimen Tanda Tangan Digital',
+                'perubahan' => 'Spesimen tanda tangan digital diperbarui',
+            ]
+        );
 
         Flash::set('success', 'Spesimen tanda tangan digital berhasil disimpan!');
         $this->redirect('/settings/signature');
@@ -317,9 +327,19 @@ class SettingsController extends Controller {
         $freshUser = $userModel->find($userId);
         Session::set('user', $freshUser);
 
-        \App\Helpers\AuditLog::log('settings.pin_updated', "Memperbarui kode PIN keamanan 6 digit", null, $userId);
-
         $actionText = $hasPin ? 'diperbarui' : 'dibuat';
+        \App\Helpers\AuditLog::log(
+            'settings.pin_updated',
+            "Memperbarui kode PIN keamanan 6 digit",
+            null,
+            $userId,
+            null,
+            [
+                'komponen'  => 'PIN Keamanan Pengguna',
+                'perubahan' => "PIN keamanan 6 digit {$actionText}",
+            ]
+        );
+
         Flash::set('success', "PIN keamanan 6-digit Anda berhasil {$actionText}!");
         $this->redirect('/settings/pin');
     }

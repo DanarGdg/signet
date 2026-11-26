@@ -295,15 +295,15 @@ class AuditLog extends Model {
                 'waktu_tanggal'         => $dtInfo['date'],
                 'waktu_jam'             => $dtInfo['time'],
                 'created_at'            => $row['created_at'] ?? '',
-                'pelaku_name'           => $row['user_name'] ?? 'Staff TU',
-                'pelaku_role'           => self::formatRole($row['user_role'] ?? 'staff_tu'),
+                'pelaku_name'           => !empty($row['user_name']) ? $row['user_name'] : 'Sistem',
+                'pelaku_role'           => !empty($row['user_role']) ? self::formatRole($row['user_role']) : 'Sistem',
                 'aktivitas_label'       => $actInfo['label'],
                 'aktivitas_badge_class' => $actInfo['class'],
                 'kategori'              => $actInfo['category'],
-                'dokumen_title'         => $row['doc_title'] ?: ($actInfo['title'] ?? 'Dokumen Pengajuan'),
-                'no_dokumen'            => $row['letter_number'] ?: ($row['submission_code'] ?: 'PGJ-2026-0000'),
-                'catatan'               => $row['description'] ?: 'Aktivitas sistem tercatat.',
-                'ip_address'            => $row['ip_address'] ?? '127.0.0.1',
+                'dokumen_title'         => !empty($row['doc_title']) ? $row['doc_title'] : '-',
+                'no_dokumen'            => !empty($row['letter_number']) ? $row['letter_number'] : (!empty($row['submission_code']) ? $row['submission_code'] : '-'),
+                'catatan'               => !empty($row['description']) ? $row['description'] : '-',
+                'ip_address'            => !empty($row['ip_address']) ? $row['ip_address'] : '-',
                 'doc_id'                => $row['document_id'] ? (int)$row['document_id'] : null,
             ];
 
@@ -349,14 +349,6 @@ class AuditLog extends Model {
                     }
                 }
 
-                if (empty($flowBefore) && !empty($flowAfter)) {
-                    $flowBefore = [
-                        ['name' => 'Periksa', 'status' => 'normal'],
-                        ['name' => 'Kaprodi', 'status' => 'normal'],
-                        ['name' => 'Kajur', 'status' => 'normal'],
-                    ];
-                }
-
                 $item['subtab'] = $flowSubtab;
                 $item['flow_before'] = $flowBefore;
                 $item['flow_after'] = $flowAfter;
@@ -365,33 +357,48 @@ class AuditLog extends Model {
 
             // Tab Dosen: nama dosen penerima & status badge
             if ($tab === 'dosen') {
-                $item['dosen_tujuan'] = $row['dosen_tujuan'] ?: 'Dr. Rina Setyowati, M.Kom';
-                $docStatus = $row['doc_status'] ?? 'checking_staff';
-                $statusMap = match ($docStatus) {
-                    'signed'            => ['status' => 'Selesai', 'class' => 'badge-revision'],
-                    'waiting_signature' => ['status' => 'Menunggu TTD', 'class' => 'badge-flow-change'],
-                    'in_verification'   => ['status' => 'Terkirim', 'class' => 'badge-forward'],
-                    default             => ['status' => 'Diproses', 'class' => 'badge-submit'],
-                };
-                $item['status'] = $statusMap['status'];
-                $item['status_class'] = $statusMap['class'];
+                $item['dosen_tujuan'] = !empty($row['dosen_tujuan']) ? $row['dosen_tujuan'] : '-';
+                $docStatus = $row['doc_status'] ?? null;
+                if (empty($docStatus)) {
+                    $item['status'] = '-';
+                    $item['status_class'] = 'badge-submit';
+                } else {
+                    $statusMap = match ($docStatus) {
+                        'signed'            => ['status' => 'Selesai', 'class' => 'badge-revision'],
+                        'waiting_signature' => ['status' => 'Menunggu TTD', 'class' => 'badge-flow-change'],
+                        'in_verification'   => ['status' => 'Terkirim', 'class' => 'badge-forward'],
+                        default             => ['status' => 'Diproses', 'class' => 'badge-submit'],
+                    };
+                    $item['status'] = $statusMap['status'];
+                    $item['status_class'] = $statusMap['class'];
+                }
             }
 
             // Tab Pengaturan: komponen, perubahan, alasan
             if ($tab === 'pengaturan') {
                 $actLower = strtolower($row['action'] ?? '');
-                $komponen = match (true) {
-                    str_contains($actLower, 'pin') => 'PIN Keamanan Pengguna',
-                    str_contains($actLower, 'signature') => 'Spesimen Tanda Tangan Digital',
-                    str_contains($actLower, 'format') || str_contains($actLower, 'letter_number') => 'Format Penomoran Surat Otomatis',
-                    str_contains($actLower, 'position') || str_contains($actLower, 'jabatan') => 'Pengaturan Jabatan & Approval',
-                    str_contains($actLower, 'sla') => 'Batas Waktu Review (SLA)',
-                    str_contains($actLower, 'template') => 'Template Dokumen Resmi',
-                    default => ucwords(str_replace(['_', '.'], ' ', $row['action'] ?? 'Konfigurasi Sistem')),
-                };
+                $changesData = !empty($row['changes_json']) ? json_decode($row['changes_json'], true) : null;
+                $komponen = (is_array($changesData) && !empty($changesData['komponen']))
+                    ? (string)$changesData['komponen']
+                    : match (true) {
+                        str_contains($actLower, 'pin') => 'PIN Keamanan Pengguna',
+                        str_contains($actLower, 'signature') => 'Spesimen Tanda Tangan Digital',
+                        str_contains($actLower, 'format') || str_contains($actLower, 'letter_number') => 'Format Penomoran Surat Otomatis',
+                        str_contains($actLower, 'position') || str_contains($actLower, 'jabatan') => 'Pengaturan Jabatan & Approval',
+                        str_contains($actLower, 'sla') => 'Batas Waktu Review (SLA)',
+                        str_contains($actLower, 'template') => 'Template Dokumen Resmi',
+                        default => ucwords(str_replace(['_', '.'], ' ', $row['action'] ?? 'Konfigurasi Sistem')),
+                    };
+                $perubahan = (is_array($changesData) && !empty($changesData['perubahan']))
+                    ? (string)$changesData['perubahan']
+                    : (!empty($row['description']) ? $row['description'] : '-');
+                $alasan = '-';
+                if (is_array($changesData) && !empty($changesData['alasan'])) {
+                    $alasan = (string)$changesData['alasan'];
+                }
                 $item['komponen'] = $komponen;
-                $item['perubahan'] = $row['description'] ?: 'Pembaruan preferensi sistem.';
-                $item['alasan'] = 'Penyesuaian konfigurasi sistem oleh pengguna.';
+                $item['perubahan'] = $perubahan;
+                $item['alasan'] = $alasan;
             }
 
             $formatted[] = $item;

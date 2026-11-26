@@ -614,6 +614,15 @@ class DocumentWorkflow {
 
             $isCustomized = (int) ($doc['is_route_customized'] ?? 0);
 
+            // Rekam alur sebelum diteruskan untuk metadata audit
+            $rawBefore = self::fetchFlowStepsForAudit($db, $documentId);
+            $flowBefore = array_map(static function (array $s): array {
+                return [
+                    'name'   => $s['role_label'] ?? 'Pemeriksa',
+                    'status' => 'normal',
+                ];
+            }, $rawBefore);
+
             // Kustomisasi tahapan oleh Staff TU jika diberikan (ADR 0003)
             if ($customizedSteps !== null && !empty($customizedSteps)) {
                 $isCustomized = 1;
@@ -722,15 +731,38 @@ class DocumentWorkflow {
                 ]);
             }
 
+            // Rekam alur sesudah diteruskan & penugasan approver untuk metadata audit
+            $rawAfter = self::fetchFlowStepsForAudit($db, $documentId);
+            $flowAfter = array_map(static function (array $s) use ($isCustomized): array {
+                return [
+                    'name'   => $s['role_label'] ?? 'Pemeriksa',
+                    'status' => $isCustomized ? 'modified' : 'normal',
+                ];
+            }, $rawAfter);
+            $changesJson = json_encode([
+                'flow_before' => $flowBefore,
+                'flow_after'  => $flowAfter,
+                'alasan'      => $evalNote,
+                'subtab'      => 'per_dokumen',
+                'assignments' => array_map(static function (array $s): array {
+                    return [
+                        'role_label'       => $s['role_label'] ?? 'Pemeriksa',
+                        'action_type'      => $s['action_type'] ?? 'verify',
+                        'approver_user_id' => !empty($s['approver_user_id']) ? (int) $s['approver_user_id'] : null,
+                    ];
+                }, $rawAfter),
+            ], JSON_UNESCAPED_UNICODE);
+
             // Audit Log
             $stmtAudit = $db->prepare("
-                INSERT INTO audit_logs (user_id, document_id, action, description, created_at)
-                VALUES (:uid, :doc_id, 'FORWARD_DOCUMENT', :desc, NOW())
+                INSERT INTO audit_logs (user_id, document_id, action, description, changes_json, created_at)
+                VALUES (:uid, :doc_id, 'FORWARD_DOCUMENT', :desc, :changes_json, NOW())
             ");
             $stmtAudit->execute([
-                'uid'    => $staffUserId,
-                'doc_id' => $documentId,
-                'desc'   => "Staff TU meneruskan dokumen: {$evalNote}",
+                'uid'          => $staffUserId,
+                'doc_id'       => $documentId,
+                'desc'         => "Staff TU meneruskan dokumen: {$evalNote}",
+                'changes_json' => $changesJson,
             ]);
 
             if (!$isNested) {
@@ -1792,5 +1824,21 @@ class DocumentWorkflow {
                 throw new \RuntimeException('Berkas sementara pratinjau tanda tangan gagal dihapus.');
             }
         }
+    }
+
+    /**
+     * Mengambil daftar tahapan persetujuan dokumen untuk kebutuhan pencatatan metadata audit.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    private static function fetchFlowStepsForAudit(PDO $db, int $documentId): array {
+        $stmt = $db->prepare("
+            SELECT role_label, action_type, approver_user_id
+            FROM document_approval_steps
+            WHERE document_id = :id AND step_order > 0
+            ORDER BY step_order ASC
+        ");
+        $stmt->execute(['id' => $documentId]);
+        return $stmt->fetchAll(PDO::FETCH_ASSOC) ?: [];
     }
 }
