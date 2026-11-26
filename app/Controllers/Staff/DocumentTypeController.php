@@ -10,6 +10,7 @@ use App\Models\DocumentType;
 use App\Models\DocumentTemplate;
 use App\Helpers\Flash;
 use App\Helpers\FileUpload;
+use App\Helpers\AuditLog;
 
 /**
  * Controller untuk Staff TU:
@@ -63,13 +64,8 @@ class DocumentTypeController extends Controller {
         $status = $request->input('status', 'all');
 
         $typeModel = new DocumentType();
-        if ($request->input('empty') === '1' || $status === 'empty') {
-            $types = [];
-            $counts = ['total' => 0, 'active' => 0, 'inactive' => 0];
-        } else {
-            $types = $typeModel->getStaffDocumentTypes($search, $category, $status, $managedUnitIds);
-            $counts = $typeModel->getStaffCounts($search, $category, $managedUnitIds);
-        }
+        $types = $typeModel->getStaffDocumentTypes($search, $category, $status, $managedUnitIds);
+        $counts = $typeModel->getStaffCounts($search, $category, $managedUnitIds);
 
         $this->render('staff.document-types.index', [
             'title'         => 'Jenis Dokumen',
@@ -183,6 +179,24 @@ class DocumentTypeController extends Controller {
             ]);
         }
 
+        $workflowSteps = array_values(array_filter(array_map('trim', (array) $request->input('workflow_steps', []))));
+        $flowAfter = array_map(static fn(string $step): array => ['name' => $step, 'status' => 'added'], $workflowSteps);
+        AuditLog::log(
+            'UPDATE_FLOW',
+            "Menambahkan jenis dokumen & rute persetujuan default: {$name}",
+            null,
+            (int) ($user['user_id'] ?? $user['id'] ?? 0) ?: null,
+            $academicUnitId,
+            [
+                'subtab'           => 'alur_default',
+                'document_type_id' => $newId,
+                'name'             => $name,
+                'flow_before'      => [],
+                'flow_after'       => $flowAfter,
+                'alasan'           => 'Penambahan master jenis dokumen dan rute persetujuan default',
+            ]
+        );
+
         Flash::set('success', 'Jenis dokumen "' . $name . '" berhasil ditambahkan.');
         $this->redirect('/staff/document-types');
     }
@@ -225,7 +239,8 @@ class DocumentTypeController extends Controller {
         $typeModel = new DocumentType();
         $managedUnitIds = $typeModel->getManagedUnitIds((int) $user['academic_unit_id']);
 
-        if ($typeModel->getTypeWithRoute($typeId, $managedUnitIds) === null) {
+        $beforeType = $typeModel->getTypeWithRoute($typeId, $managedUnitIds);
+        if ($beforeType === null) {
             Flash::set('danger', 'Jenis dokumen tidak ditemukan atau berada di luar kewenangan Anda.');
             $this->redirect('/staff/document-types');
             return;
@@ -273,6 +288,28 @@ class DocumentTypeController extends Controller {
             return;
         }
 
+        $workflowSteps = array_values(array_filter(array_map('trim', (array) $request->input('workflow_steps', []))));
+        $beforeSteps = array_map(
+            static fn(array $s): array => ['name' => (string) ($s['role_label'] ?? $s['role_name'] ?? 'Pemeriksa'), 'status' => 'normal'],
+            (array) ($beforeType['route_steps'] ?? [])
+        );
+        $afterSteps = array_map(static fn(string $step): array => ['name' => $step, 'status' => 'modified'], $workflowSteps);
+        AuditLog::log(
+            'UPDATE_FLOW',
+            "Memperbarui jenis dokumen & rute persetujuan default: {$name}",
+            null,
+            (int) ($user['user_id'] ?? $user['id'] ?? 0) ?: null,
+            $academicUnitId,
+            [
+                'subtab'           => 'alur_default',
+                'document_type_id' => $typeId,
+                'name'             => $name,
+                'flow_before'      => $beforeSteps,
+                'flow_after'       => $afterSteps,
+                'alasan'           => 'Pembaruan konfigurasi jenis dokumen dan rute persetujuan default',
+            ]
+        );
+
         Flash::set('success', 'Perubahan jenis dokumen "' . $name . '" berhasil disimpan.');
         $this->redirect('/staff/document-types');
     }
@@ -304,7 +341,8 @@ class DocumentTypeController extends Controller {
         $typeModel = new DocumentType();
         $managedUnitIds = $typeModel->getManagedUnitIds((int) $user['academic_unit_id']);
 
-        if ($typeModel->getTypeWithRoute($typeId, $managedUnitIds) === null) {
+        $beforeType = $typeModel->getTypeWithRoute($typeId, $managedUnitIds);
+        if ($beforeType === null) {
             Flash::set('danger', 'Jenis dokumen tidak ditemukan atau berada di luar kewenangan Anda.');
             $this->redirect('/staff/document-types');
             return;

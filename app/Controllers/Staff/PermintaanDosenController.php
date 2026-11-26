@@ -9,6 +9,7 @@ use Core\Response;
 use App\Models\PermintaanDosen;
 use App\Models\User;
 use App\Helpers\Session;
+use App\Helpers\Flash;
 
 class PermintaanDosenController extends Controller {
     private PermintaanDosen $requestModel;
@@ -20,18 +21,38 @@ class PermintaanDosenController extends Controller {
     }
 
     /**
+     * Memastikan ID tiket valid dan data Tiket Permintaan Dosen tersedia.
+     */
+    private function findTicketOrRedirect(string $id): ?array {
+        if (!ctype_digit($id) || (int) $id <= 0) {
+            Flash::set('danger', 'Tiket Permintaan Dosen tidak ditemukan.');
+            $this->redirect('/staff/permintaan-dosen');
+            return null;
+        }
+        $ticket = $this->requestModel->getDetail((int) $id);
+        if (!$ticket) {
+            Flash::set('danger', 'Tiket Permintaan Dosen tidak ditemukan.');
+            $this->redirect('/staff/permintaan-dosen');
+            return null;
+        }
+        return $ticket;
+    }
+
+    /**
      * Dashboard daftar antrean permintaan dosen di Staff TU
      */
     public function index(Request $request, Response $response): void {
+        $user = $this->requireAuthenticatedRole($request, $response, 'staff_tu');
+        if ($user === null) {
+            return;
+        }
+
         $tab = (string) $request->input('tab', 'semua_aktif');
         $search = trim((string) $request->input('search', ''));
         $docType = (string) $request->input('doc_type', 'semua');
 
         $requests = $this->requestModel->getList($tab, $search, $docType);
         $counts = $this->requestModel->getCounts();
-
-        $userId = (int) Session::get('user_id');
-        $user = $this->userModel->find($userId) ?? Session::get('user');
 
         $this->render('staff.permintaan-dosen.index', [
             'title'     => 'Permintaan Dosen',
@@ -48,15 +69,17 @@ class PermintaanDosenController extends Controller {
      * Detail rincian permintaan dosen beserta telaah lampiran
      */
     public function detail(Request $request, Response $response, string $id): void {
+        $user = $this->requireAuthenticatedRole($request, $response, 'staff_tu');
+        if ($user === null) {
+            return;
+        }
+
         $item = $this->requestModel->getDetail($id);
 
         if (!$item) {
             $this->redirect('/staff/permintaan-dosen');
             return;
         }
-
-        $userId = (int) Session::get('user_id');
-        $user = $this->userModel->find($userId) ?? Session::get('user');
 
         $this->render('staff.permintaan-dosen.detail', [
             'title'     => 'Detail Permintaan Dosen',
@@ -71,15 +94,18 @@ class PermintaanDosenController extends Controller {
      * Rujukan Skenario C.5 (04-screen-queries.sql baris 986-1002)
      */
     public function send(Request $request, Response $response, string $id): void {
-        $numericId = is_numeric($id) ? (int)$id : 1;
-        $ticket = $this->requestModel->getDetail($numericId);
-        if (!$ticket) {
-            \App\Helpers\Flash::set('danger', 'Permintaan surat tidak ditemukan.');
-            $this->redirect('/staff/permintaan-dosen');
+        $user = $this->requireAuthenticatedRole($request, $response, 'staff_tu');
+        if ($user === null) {
             return;
         }
+        $userId = (int) $user['id'];
 
-        $userId = (int) Session::get('user_id');
+        $ticket = $this->findTicketOrRedirect($id);
+        if ($ticket === null) {
+            return;
+        }
+        $numericId = (int) $id;
+
         $note = trim((string) $request->input('note', ''));
         $fileName = trim((string) $request->input('file_name', ''));
         if (empty($fileName)) {
@@ -125,9 +151,9 @@ class PermintaanDosenController extends Controller {
             'file_size'                => $sentFileSize,
             'sent_note'                => $note ?: 'Surat telah disiapkan oleh Staff TU dan siap digunakan.',
             'is_sent_without_official' => 1,
-        ], $userId ?: 2);
+        ], $userId);
 
-        \App\Helpers\Flash::set('success', 'Surat berhasil dikirimkan ke dosen pemohon.');
+        Flash::set('success', 'Surat berhasil dikirimkan ke dosen pemohon.');
         $this->redirect('/staff/permintaan-dosen/' . $id);
     }
 
@@ -135,25 +161,28 @@ class PermintaanDosenController extends Controller {
      * Menolak/mengalihkan tiket permintaan dosen
      */
     public function reject(Request $request, Response $response, string $id): void {
-        $numericId = is_numeric($id) ? (int)$id : 1;
-        $ticket = $this->requestModel->getDetail($numericId);
-        if (!$ticket) {
-            \App\Helpers\Flash::set('danger', 'Permintaan surat tidak ditemukan.');
-            $this->redirect('/staff/permintaan-dosen');
+        $user = $this->requireAuthenticatedRole($request, $response, 'staff_tu');
+        if ($user === null) {
             return;
         }
+        $userId = (int) $user['id'];
 
-        $userId = (int) Session::get('user_id');
+        $ticket = $this->findTicketOrRedirect($id);
+        if ($ticket === null) {
+            return;
+        }
+        $numericId = (int) $id;
+
         $reason = trim((string) $request->input('reason', ''));
         if (empty($reason)) {
-            \App\Helpers\Flash::set('danger', 'Alasan penolakan wajib diisi.');
+            Flash::set('danger', 'Alasan penolakan wajib diisi.');
             $this->redirect('/staff/permintaan-dosen/' . $id);
             return;
         }
 
-        $this->requestModel->rejectRequest($numericId, $reason, $userId ?: 2);
+        $this->requestModel->rejectRequest($numericId, $reason, $userId);
 
-        \App\Helpers\Flash::set('success', 'Permintaan surat berhasil ditolak dan dialihkan.');
+        Flash::set('success', 'Permintaan surat berhasil ditolak dan dialihkan.');
         $this->redirect('/staff/permintaan-dosen/' . $id);
     }
 }

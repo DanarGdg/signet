@@ -211,11 +211,10 @@ class DosenMintaSuratDynamicUnitHandlerTest {
             "mahasiswa/my-documents/detail.php tidak boleh memuat fallback peran fiktif admin_keuangan."
         );
 
-        // 4. Cek ArsipSurat.php
-        $arsipSuratContent = file_get_contents(BASE_PATH . '/app/Models/ArsipSurat.php');
+        // 4. Pastikan berkas mati ArsipSurat.php telah dihapus
         $this->assertFalse(
-            stripos($arsipSuratContent, "(Admin Keuangan)") !== false,
-            "ArsipSurat.php tidak boleh mencantumkan teks '(Admin Keuangan)'."
+            file_exists(BASE_PATH . '/app/Models/ArsipSurat.php'),
+            "Berkas prototipe mati ArsipSurat.php harus sudah dihapus."
         );
     }
 

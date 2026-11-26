@@ -32,14 +32,6 @@ class DashboardController extends Controller {
         // State check: apakah mahasiswa sudah mengatur PIN dan Spesimen Tanda Tangan
         $isConfigured = (!empty($user['pin_hash']) || !empty($user['has_pin'])) && (!empty($user['signature_image']) || !empty($user['has_signature']));
 
-        // Parameter pembantu pengujian UI/UX Figma
-        $stateParam = $request->input('state');
-        if ($stateParam === 'empty') {
-            $isConfigured = false;
-        } elseif ($stateParam === 'configured') {
-            $isConfigured = true;
-        }
-
         // Ambil dokumen aktivitas terbaru dan metrik dashboard
         $documentModel = new Document();
         try {

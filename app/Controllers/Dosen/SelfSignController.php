@@ -84,14 +84,6 @@ class SelfSignController extends Controller {
 
         $isConfigured = $this->isUserConfigured($user);
 
-        // Flag pratinjau khusus testing UI
-        $stateParam = $request->input('state');
-        if ($stateParam === 'empty') {
-            $isConfigured = false;
-        } elseif ($stateParam === 'configured') {
-            $isConfigured = true;
-        }
-
         // Ambil riwayat dokumen tanda tangan mandiri dosen
         $documentModel = new Document();
         $allSelfSigned = [];
@@ -165,7 +157,7 @@ class SelfSignController extends Controller {
         }
 
         $isFreshStep1 = ($step === 1 && $request->input('step') === null && $request->input('resume') !== '1');
-        if ($isFreshStep1 || $request->input('new') === '1' || $request->input('reset') === '1' || $request->input('state') === 'empty') {
+        if ($isFreshStep1 || $request->input('new') === '1' || $request->input('reset') === '1') {
             Session::remove('dosen_self_sign_draft');
         }
 

@@ -88,14 +88,6 @@ class SelfSignController extends Controller {
         // Evaluasi konfigurasi user sebenarnya
         $isConfigured = $this->isUserConfigured($user);
 
-        // Flag pratinjau khusus pengujian UI (HANYA mengubah variabel lokal view, BUKAN database/session)
-        $stateParam = $request->input('state');
-        if ($stateParam === 'empty') {
-            $isConfigured = false;
-        } elseif ($stateParam === 'configured') {
-            $isConfigured = true;
-        }
-
         // Ambil riwayat dokumen yang ditandatangani sendiri
         $documentModel = new Document();
         $allSelfSigned = [];
@@ -171,7 +163,7 @@ class SelfSignController extends Controller {
         // Jika membuka halaman utama /self-sign/create secara langsung (bukan navigasi kembali / wizard aktif),
         // atau jika diminta reset/baru, bersihkan draf agar upload dokumen bersih dari awal
         $isFreshStep1 = ($step === 1 && $request->input('step') === null && $request->input('resume') !== '1');
-        if ($isFreshStep1 || $request->input('new') === '1' || $request->input('reset') === '1' || $request->input('state') === 'empty') {
+        if ($isFreshStep1 || $request->input('new') === '1' || $request->input('reset') === '1') {
             Session::remove('self_sign_draft');
         }
 
