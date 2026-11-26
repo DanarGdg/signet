@@ -5,7 +5,7 @@
         <div class="staff-modal-header" style="border-bottom: none; padding: 24px 24px 12px;">
             <div class="staff-modal-header-text">
                 <h3 class="staff-modal-title" style="font-size: 22px; font-weight: 700; color: #1E293B; margin: 0 0 4px 0;">Ubah alur dokumen</h3>
-                <p class="staff-modal-subtitle" style="font-size: 14px; color: #64748B; margin: 0;">Perubahan hanya berlaku untuk dokumen ini (<span id="changeRouteModalDocCode"><?= e($trackingCode ?? 'PGJ-2026-0156') ?></span>).</p>
+                <p class="staff-modal-subtitle" style="font-size: 14px; color: #64748B; margin: 0;">Perubahan hanya berlaku untuk dokumen ini (<span id="changeRouteModalDocCode"><?= e($trackingCode ?? '-') ?></span>).</p>
             </div>
             <button type="button" class="btn-staff-modal-close" onclick="closeModal('modal-change-route')" style="font-size: 20px; color: #64748B;">&times;</button>
         </div>
@@ -15,7 +15,7 @@
             <input type="hidden" id="changeRouteDocId" name="document_id" value="<?= $docId ?>">
             <input type="hidden" id="serializedStepsInput" name="steps" value="">
             <!-- Hidden helper for JS title sync -->
-            <span id="changeRouteModalDocTitle" style="display: none;"><?= e($docTitle ?? 'Surat Rekomendasi Lomba') ?></span>
+            <span id="changeRouteModalDocTitle" style="display: none;"><?= e($docTitle ?? '-') ?></span>
 
             <div class="staff-modal-body" style="padding: 12px 24px 24px;">
                 <!-- Workflow Sequence Cards (Figma Frame 517 #233:2586 - #233:2690) -->
@@ -58,7 +58,7 @@
                                     <label style="font-size: 12px; color: #64748B; margin: 0;">Aksi</label>
                                     <div style="position: relative;">
                                         <select class="staff-flow-select" disabled style="width: 100%; padding: 6px 30px 6px 12px; background: #FFFFFF; border: 1px solid #CBD5E1; border-radius: 4px; font-size: 14px; color: #1E293B; outline: none; appearance: none; cursor: default;">
-                                            <option selected>Admin Prodi <?= e($submitter['academic_unit_name'] ?? 'Teknik Informatika') ?></option>
+                                            <option selected>Staff TU Program Studi <?= e($submitter['academic_unit_name'] ?? '-') ?></option>
                                         </select>
                                         <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#64748B" stroke-width="2" style="position: absolute; right: 10px; top: 50%; transform: translateY(-50%); pointer-events: none;"><polyline points="6 9 12 15 18 9"></polyline></svg>
                                     </div>

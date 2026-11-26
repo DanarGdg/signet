@@ -18,7 +18,7 @@
                 <!-- Info Dokumen -->
                 <div class="modal-doc-summary-box">
                     <div style="font-weight: 600; font-size: 14px; color: var(--text-primary);"><?= e($document['title'] ?? 'Dokumen') ?></div>
-                    <div style="font-size: 12px; color: #5B6B82; font-family: monospace; margin-top: 2px;"><?= e($document['tracking_number'] ?? ($document['submission_code'] ?? 'PGJ-2026-0000')) ?></div>
+                    <div style="font-size: 12px; color: #5B6B82; font-family: monospace; margin-top: 2px;"><?= e($document['tracking_number'] ?? ($document['submission_code'] ?? '-')) ?></div>
                 </div>
 
                 <!-- Dropzone / File Input -->

@@ -107,6 +107,12 @@ class DocumentTemplate extends Model {
         $verString = $row['version_string'] ?: ('v' . ($row['version'] ?? 1) . '.0');
         $updatedDate = DocumentTemplateVersion::formatIndonesianDate($row['version_created_at'] ?? $row['updated_at'] ?? $row['created_at']);
 
+        $rawPlaceholders = !empty($row['version_system_placeholders'])
+            ? (string) $row['version_system_placeholders']
+            : (string) ($row['type_system_placeholders'] ?? '');
+        $decodedPlaceholders = $rawPlaceholders !== '' ? json_decode($rawPlaceholders, true) : null;
+        $placeholdersCount = is_array($decodedPlaceholders) ? count($decodedPlaceholders) : 0;
+
         return [
             'id'                   => (int) $row['id'],
             'document_type_id'     => (int) $row['document_type_id'],
@@ -118,7 +124,7 @@ class DocumentTemplate extends Model {
             'version'              => $verString,
             'version_number'       => (int) ($row['version'] ?? 1),
             'current_version_id'   => !empty($row['current_version_id']) ? (int) $row['current_version_id'] : null,
-            'placeholders_count'   => 3,
+            'placeholders_count'   => $placeholdersCount,
             'updated_at_formatted' => $updatedDate,
             'uploader_name'        => $row['uploader_name'],
             'is_active'            => (int) ($row['is_active'] ?? 1),
@@ -154,12 +160,14 @@ class DocumentTemplate extends Model {
             SELECT dt.*,
                    dty.name AS document_type_name,
                    dty.category AS document_type_category,
+                   dty.system_placeholders AS type_system_placeholders,
                    COALESCE(st.name, lt.name, stu.name, u.email, 'Staff TU') AS uploader_name,
                    COALESCE(au.name, 'Semua Unit') AS unit_name,
                    dtv.id AS current_version_id,
                    dtv.version_string,
                    dtv.file_name AS version_file_name,
                    dtv.file_size_kb,
+                   dtv.system_placeholders AS version_system_placeholders,
                    dtv.created_at AS version_created_at
             FROM {$this->table} dt
             LEFT JOIN document_types dty ON dt.document_type_id = dty.id

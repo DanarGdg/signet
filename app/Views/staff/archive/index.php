@@ -366,42 +366,15 @@
             <!-- Pagination / Footer Bar -->
             <?php
                 $pg = $pagination ?? [];
+                $itemCount = count($archives);
+                $filteredCount = (int) ($pg['total'] ?? $itemCount);
                 $currentPage = max(1, (int) ($pg['page'] ?? 1));
-                $totalItems = (int) ($pg['total'] ?? count($archives));
                 $totalPages = max(1, (int) ($pg['total_pages'] ?? 1));
-                $pageQuery = array_merge($tabQuery, ['tab' => $tab]);
-                $buildPageUrl = static fn(int $p): string => base_url('/staff/archive?' . http_build_query(array_merge($pageQuery, ['page' => $p])));
+                $paginationPath = '/staff/archive';
+                $queryParams = array_merge($tabQuery, ['tab' => $tab]);
+                $wrapperStyle = 'display: flex; justify-content: space-between; align-items: center; padding: 14px 18px; border-top: 1px solid #E2E8F0; font-size: 13px; color: #64748B; flex-wrap: wrap; gap: 12px;';
+                include BASE_PATH . '/app/Views/staff/pengajuan-saya/partials/pagination.php';
             ?>
-            <div style="display: flex; justify-content: space-between; align-items: center; padding: 14px 18px; border-top: 1px solid #E2E8F0; font-size: 13px; color: #64748B;">
-                <div>
-                    Menampilkan <?= count($archives) ?> dari <?= $totalItems ?> dokumen
-                </div>
-                <div style="display: flex; gap: 6px; align-items: center;">
-                    <?php if ($currentPage > 1): ?>
-                        <a href="<?= $buildPageUrl($currentPage - 1) ?>" style="display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; border: 1px solid #DDE3EC; border-radius: 4px; color: #475569; text-decoration: none;">&lt;</a>
-                    <?php else: ?>
-                        <span style="display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; border: 1px solid #DDE3EC; border-radius: 4px; color: #CBD5E1;">&lt;</span>
-                    <?php endif; ?>
-
-                    <?php for ($p = 1; $p <= $totalPages; $p++): ?>
-                        <?php if ($p === $currentPage): ?>
-                            <span style="display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; background: #0C7D9E; color: #FFFFFF; border-radius: 4px; font-weight: 600;"><?= $p ?></span>
-                        <?php elseif ($p <= 2 || $p >= $totalPages - 1 || abs($p - $currentPage) <= 1): ?>
-                            <a href="<?= $buildPageUrl($p) ?>" style="display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; border: 1px solid #DDE3EC; border-radius: 4px; color: #475569; text-decoration: none;"><?= $p ?></a>
-                        <?php elseif ($p === 3 && $currentPage > 4): ?>
-                            <span style="display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; color: #94A3B8;">..</span>
-                        <?php elseif ($p === $totalPages - 2 && $currentPage < $totalPages - 3): ?>
-                            <span style="display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; color: #94A3B8;">..</span>
-                        <?php endif; ?>
-                    <?php endfor; ?>
-
-                    <?php if ($currentPage < $totalPages): ?>
-                        <a href="<?= $buildPageUrl($currentPage + 1) ?>" style="display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; border: 1px solid #DDE3EC; border-radius: 4px; color: #475569; text-decoration: none;">&gt;</a>
-                    <?php else: ?>
-                        <span style="display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; border: 1px solid #DDE3EC; border-radius: 4px; color: #CBD5E1;">&gt;</span>
-                    <?php endif; ?>
-                </div>
-            </div>
         </div>
     <?php endif; ?>
 </div>

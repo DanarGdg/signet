@@ -176,56 +176,16 @@ $unitLabel = !empty($unitName) ? $unitName : 'Unit Akademik Anda';
         <!-- Pagination Bar (Figma #276:814) -->
         <?php
             $pg = $pagination ?? [];
+            $itemCount = count($templates);
+            $filteredCount = (int) ($pg['total'] ?? $itemCount);
             $currentPage = max(1, (int) ($pg['page'] ?? 1));
-            $totalItems = (int) ($pg['total'] ?? count($templates));
             $totalPages = max(1, (int) ($pg['total_pages'] ?? 1));
-            $tplQuery = [];
-            if (!empty($searchQuery)) $tplQuery['search'] = $searchQuery;
-            if (!empty($currentCategory) && $currentCategory !== 'Semua') $tplQuery['category'] = $currentCategory;
-            $buildTplPageUrl = static fn(int $p): string => base_url('/staff/templates?' . http_build_query(array_merge($tplQuery, ['page' => $p])));
+            $paginationPath = '/staff/templates';
+            $queryParams = [];
+            if (!empty($searchQuery)) $queryParams['search'] = $searchQuery;
+            if (!empty($currentCategory) && $currentCategory !== 'Semua') $queryParams['category'] = $currentCategory;
+            include BASE_PATH . '/app/Views/staff/pengajuan-saya/partials/pagination.php';
         ?>
-        <div class="staff-pagination-bar">
-            <div class="staff-pagination-info">
-                Menampilkan <?= count($templates) ?> dari <?= $totalItems ?> dokumen
-            </div>
-            <div class="staff-pagination-controls">
-                <?php if ($currentPage > 1): ?>
-                    <a href="<?= $buildTplPageUrl($currentPage - 1) ?>" class="staff-page-btn" style="text-decoration: none;">
-                        <svg width="6" height="10" viewBox="0 0 6 10" fill="none" xmlns="http://www.w3.org/2000/svg">
-                            <path d="M5 9L1 5L5 1" stroke="#475569" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-                        </svg>
-                    </a>
-                <?php else: ?>
-                    <button type="button" class="staff-page-btn" disabled style="opacity: 0.6; cursor: default;">
-                        <svg width="6" height="10" viewBox="0 0 6 10" fill="none" xmlns="http://www.w3.org/2000/svg">
-                            <path d="M5 9L1 5L5 1" stroke="#94A3B8" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-                        </svg>
-                    </button>
-                <?php endif; ?>
-
-                <?php for ($p = 1; $p <= $totalPages; $p++): ?>
-                    <?php if ($p === $currentPage): ?>
-                        <span class="staff-page-btn active"><?= $p ?></span>
-                    <?php else: ?>
-                        <a href="<?= $buildTplPageUrl($p) ?>" class="staff-page-btn" style="text-decoration: none;"><?= $p ?></a>
-                    <?php endif; ?>
-                <?php endfor; ?>
-
-                <?php if ($currentPage < $totalPages): ?>
-                    <a href="<?= $buildTplPageUrl($currentPage + 1) ?>" class="staff-page-btn" style="text-decoration: none;">
-                        <svg width="6" height="10" viewBox="0 0 6 10" fill="none" xmlns="http://www.w3.org/2000/svg">
-                            <path d="M1 9L5 5L1 1" stroke="#475569" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-                        </svg>
-                    </a>
-                <?php else: ?>
-                    <button type="button" class="staff-page-btn" disabled style="opacity: 0.6; cursor: default;">
-                        <svg width="6" height="10" viewBox="0 0 6 10" fill="none" xmlns="http://www.w3.org/2000/svg">
-                            <path d="M1 9L5 5L1 1" stroke="#94A3B8" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-                        </svg>
-                    </button>
-                <?php endif; ?>
-            </div>
-        </div>
     </div>
 </div>
 

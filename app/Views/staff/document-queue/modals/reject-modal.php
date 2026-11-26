@@ -18,8 +18,8 @@
             <div class="staff-modal-body">
                 <!-- Info Dokumen Singkat -->
                 <div class="modal-doc-summary-box" style="margin-bottom: 16px;">
-                    <div style="font-weight: 600; font-size: 14px; color: var(--text-primary);" id="rejectModalDocTitle"><?= e($docTitle ?? 'Surat Pengantar Magang') ?></div>
-                    <div style="font-size: 12px; color: #5B6B82; font-family: monospace; margin-top: 2px;" id="rejectModalDocCode"><?= e($trackingCode ?? 'PGJ-2026-0142') ?></div>
+                    <div style="font-weight: 600; font-size: 14px; color: var(--text-primary);" id="rejectModalDocTitle"><?= e($docTitle ?? '-') ?></div>
+                    <div style="font-size: 12px; color: #5B6B82; font-family: monospace; margin-top: 2px;" id="rejectModalDocCode"><?= e($trackingCode ?? '-') ?></div>
                 </div>
 
                 <!-- Textarea Alasan Penolakan (Figma Frame #237:867 - #237:870) -->
