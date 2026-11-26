@@ -623,8 +623,8 @@ $timelineSteps = array_values(array_filter($verificationSteps, static function (
                         </svg>
                         <div style="font-size: 11px; color: #0369A1; line-height: 1.5;">
                             <?= $isSelfSign
-                                ? 'Ditandatangani secara mandiri oleh pemilik akun. Bukan tanda tangan pejabat institusi dan tidak memakai cap.'
-                                : 'Ditandatangani sendiri oleh dosen yang bersangkutan. Bukan tanda tangan pejabat institusi dan tidak memakai cap.' ?>
+                                ? 'Dokumen ini disahkan melalui Tanda Tangan Mandiri oleh pemilik akun, bukan oleh Penandatangan struktural institusi.'
+                                : 'Dokumen ini ditandatangani langsung oleh Dosen yang bersangkutan, bukan oleh Penandatangan struktural institusi.' ?>
                         </div>
                     </div>
                     <?php endif; ?>

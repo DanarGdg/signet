@@ -416,6 +416,8 @@ class PublicVerificationIntegrationTest {
         $this->assertStringContains('Tanda Tangan Mandiri', $htmlSelf, 'Badge Tanda Tangan Mandiri harus tampil.');
         $this->assertStringContains($selfFx['doc_type_name'], $htmlSelf, 'Jenis dokumen mandiri harus dari DB.');
         $this->assertStringNotContains('15 Okt 2026', $htmlSelf, 'Tanggal hardcoded tidak boleh muncul pada jalur mandiri.');
+        $this->assertStringNotContains('Ditandatangani sendiri', $htmlSelf, 'Istilah terlarang Ditandatangani sendiri tidak boleh muncul pada jalur mandiri.');
+        $this->assertStringNotContains('pejabat institusi', $htmlSelf, 'Istilah terlarang pejabat institusi tidak boleh muncul pada jalur mandiri.');
 
         $lecFx = $this->createSampleSignedDocument('langsung_dosen');
         $htmlLec = $this->captureIndex(['code' => $lecFx['submission_code']]);
@@ -423,5 +425,7 @@ class PublicVerificationIntegrationTest {
         $this->assertStringContains('Tanda tangan dosen', $htmlLec, 'Badge Tanda tangan dosen harus tampil.');
         $this->assertStringContains($lecFx['sig_name'], $htmlLec, 'Nama dosen penandatangan harus tampil dari DB.');
         $this->assertStringNotContains('15 Okt 2026', $htmlLec, 'Tanggal hardcoded tidak boleh muncul pada jalur dosen.');
+        $this->assertStringNotContains('Ditandatangani sendiri', $htmlLec, 'Istilah terlarang Ditandatangani sendiri tidak boleh muncul pada jalur dosen.');
+        $this->assertStringNotContains('pejabat institusi', $htmlLec, 'Istilah terlarang pejabat institusi tidak boleh muncul pada jalur dosen.');
     }
 }
