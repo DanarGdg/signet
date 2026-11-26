@@ -1382,6 +1382,7 @@ class DocumentWorkflow {
                 'ip'      => $requestMeta['ip_address'] ?? '127.0.0.1',
                 'ua'      => $requestMeta['user_agent'] ?? 'CLI/SIGNET',
             ]);
+            $signatureId = (int) $db->lastInsertId();
 
             // 5. Cek apakah ada langkah lanjutan berikutnya
             $stmtNext = $db->prepare("
@@ -1422,6 +1423,65 @@ class DocumentWorkflow {
                 }
 
                 $signedFilePath = $requestMeta['file_path'] ?? $doc['file_path'];
+                $sourcePdfPath = self::resolveStoredFilePath((string) ($doc['file_path'] ?? ''));
+
+                if ($sourcePdfPath !== null) {
+                    $stampedResult = self::stampFinalSignedPdf(
+                        $db,
+                        $doc,
+                        $step,
+                        $signerUserId,
+                        $sourcePdfPath,
+                        $allocatedLetterNumber
+                    );
+
+                    // Perbarui bukti hash tanda tangan dengan hash SHA-256 aktual berkas PDF final
+                    $db->prepare("UPDATE signatures SET signature_hash = :hash WHERE id = :sig_id")
+                        ->execute([
+                            'hash'   => $stampedResult['sha256'],
+                            'sig_id' => $signatureId,
+                        ]);
+
+                    // Catat versi berkas final baru (append-only) pada document_versions
+                    $db->prepare("UPDATE document_versions SET is_final = 0 WHERE document_id = :id")
+                        ->execute(['id' => $documentId]);
+
+                    $stmtMaxVer = $db->prepare("SELECT COALESCE(MAX(version_number), 0) + 1 FROM document_versions WHERE document_id = :id");
+                    $stmtMaxVer->execute(['id' => $documentId]);
+                    $nextVerNum = (int) $stmtMaxVer->fetchColumn();
+
+                    $db->prepare("
+                        INSERT INTO document_versions (document_id, version_number, file_path, file_size, uploaded_by, change_notes, is_final)
+                        VALUES (:doc_id, :ver, :fpath, :fsize, :uid, :notes, 1)
+                    ")->execute([
+                        'doc_id' => $documentId,
+                        'ver'    => $nextVerNum,
+                        'fpath'  => $stampedResult['file_path'],
+                        'fsize'  => $stampedResult['file_size'],
+                        'uid'    => $signerUserId,
+                        'notes'  => 'Dokumen disahkan dengan tanda tangan digital resmi',
+                    ]);
+
+                    $signedFilePath = $stampedResult['file_path'];
+                } else {
+                    // Tandai versi berkas terkini sebagai final (is_final = 1) bila berkas fisik tidak tersedia (mis. uji alur non-PDF)
+                    $updVer = $db->prepare("
+                        UPDATE document_versions
+                        SET is_final = 1
+                        WHERE document_id = :id
+                          AND version_number = (
+                              SELECT max_v FROM (
+                                  SELECT MAX(version_number) AS max_v
+                                  FROM document_versions
+                                  WHERE document_id = :id2
+                              ) sub
+                          )
+                    ");
+                    $updVer->execute([
+                        'id'  => $documentId,
+                        'id2' => $documentId,
+                    ]);
+                }
 
                 // Finalisasi status dokumen
                 $updDoc = $db->prepare("
@@ -1436,24 +1496,6 @@ class DocumentWorkflow {
                     'let_num' => $allocatedLetterNumber,
                     'fpath'   => $signedFilePath,
                     'id'      => $documentId,
-                ]);
-
-                // Tandai versi berkas terkini sebagai final (is_final = 1)
-                $updVer = $db->prepare("
-                    UPDATE document_versions
-                    SET is_final = 1
-                    WHERE document_id = :id
-                      AND version_number = (
-                          SELECT max_v FROM (
-                              SELECT MAX(version_number) AS max_v
-                              FROM document_versions
-                              WHERE document_id = :id2
-                          ) sub
-                      )
-                ");
-                $updVer->execute([
-                    'id'  => $documentId,
-                    'id2' => $documentId,
                 ]);
 
                 // Notifikasi ke pemohon bahwa dokumen selesai disahkan
@@ -1824,6 +1866,81 @@ class DocumentWorkflow {
                 throw new \RuntimeException('Berkas sementara pratinjau tanda tangan gagal dihapus.');
             }
         }
+    }
+
+    /**
+     * Menstempel tanda tangan visual, nomor surat resmi, dan QR verifikasi ke berkas PDF final.
+     *
+     * @return array{file_path: string, file_size: int, sha256: string}
+     */
+    private static function stampFinalSignedPdf(
+        PDO $db,
+        array $doc,
+        array $step,
+        int $signerUserId,
+        string $sourcePdfPath,
+        string $allocatedLetterNumber
+    ): array {
+        $signatureMarker = \App\Models\DocumentType::signatureMarkerForRole((string) ($step['role_label'] ?? 'Penandatangan'));
+        $expectedMarkers = [$signatureMarker, '{{qr_verifikasi}}'];
+        if ($allocatedLetterNumber !== '') {
+            $expectedMarkers[] = '{{nomor_surat}}';
+        }
+
+        $scan = \App\Helpers\PdfSigner::scanMarkers($sourcePdfPath, $expectedMarkers);
+        $markers = is_array($scan['markers'] ?? null) ? $scan['markers'] : [];
+
+        $stmtCredential = $db->prepare("
+            SELECT usc.signature_image,
+                   COALESCE(l.name, st.name, u.email, 'Penandatangan') AS signer_name,
+                   COALESCE(l.nip, st.nip, '') AS signer_nip
+            FROM users u
+            LEFT JOIN user_signature_credentials usc ON usc.user_id = u.id
+            LEFT JOIN lecturers l ON l.user_id = u.id
+            LEFT JOIN staff st ON st.user_id = u.id
+            WHERE u.id = :user_id
+            LIMIT 1
+        ");
+        $stmtCredential->execute(['user_id' => $signerUserId]);
+        $credential = $stmtCredential->fetch(PDO::FETCH_ASSOC) ?: [];
+
+        $signatureImagePath = !empty($credential['signature_image'])
+            ? (self::resolveStoredFilePath((string) $credential['signature_image']) ?? '')
+            : '';
+
+        $safeCode = preg_replace('/[^A-Za-z0-9_-]/', '_', (string) ($doc['submission_code'] ?? ('DOC-' . $doc['id'])));
+        $signedRelPath = 'storage/uploads/documents/signed_' . $safeCode . '_' . bin2hex(random_bytes(4)) . '.pdf';
+        $outputAbsPath = BASE_PATH . '/public/' . $signedRelPath;
+
+        $stampError = null;
+        $stamped = \App\Helpers\PdfSigner::stamp(
+            $sourcePdfPath,
+            $outputAbsPath,
+            $signatureImagePath,
+            (string) ($credential['signer_name'] ?? 'Penandatangan'),
+            (string) ($credential['signer_nip'] ?? ''),
+            (string) $doc['submission_code'],
+            'bottom_left',
+            'last',
+            $markers,
+            $stampError,
+            $allocatedLetterNumber
+        );
+
+        if (!$stamped || !is_file($outputAbsPath)) {
+            throw new \RuntimeException('Gagal menstempel dokumen PDF final: ' . ($stampError ?: 'kesalahan tidak diketahui.'));
+        }
+
+        $finalSha256 = hash_file('sha256', $outputAbsPath);
+        if ($finalSha256 === false || $finalSha256 === '') {
+            throw new \RuntimeException('Gagal menghitung hash SHA-256 berkas PDF final.');
+        }
+
+        return [
+            'file_path' => $signedRelPath,
+            'file_size' => (int) (filesize($outputAbsPath) ?: 0),
+            'sha256'    => $finalSha256,
+        ];
     }
 
     /**

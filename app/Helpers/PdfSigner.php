@@ -103,7 +103,8 @@ class PdfSigner {
         string|int $targetPage = 'last',
         ?array $markers = null,
         ?string &$error = null,
-        string $letterNumber = ''
+        string $letterNumber = '',
+        ?string $verifyUrl = null
     ): bool {
         $error = null;
 
@@ -142,6 +143,14 @@ class PdfSigner {
             $markerArg = 'base64:' . base64_encode($encoded);
         }
 
+        $resolvedVerifyUrl = trim((string) $verifyUrl);
+        if ($resolvedVerifyUrl === '') {
+            $resolvedVerifyUrl = QrCodeHelper::formatQrPayload(
+                $trackingCode,
+                $letterNumber !== '' ? $letterNumber : null
+            );
+        }
+
         $result = self::runNode([
             $scriptPath,
             $sourcePdfPath,
@@ -154,6 +163,7 @@ class PdfSigner {
             (string)$targetPage,
             $markerArg,
             $letterNumber,
+            $resolvedVerifyUrl,
         ]);
 
         clearstatcache(true, $outputPdfPath);
