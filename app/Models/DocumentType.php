@@ -396,6 +396,29 @@ class DocumentType extends Model {
     }
 
     /**
+     * Mengambil daftar label tahapan rute persetujuan default dari tabel approval_routes.
+     *
+     * @return string[]
+     */
+    public function getApprovalRouteStepLabels(int $documentTypeId): array {
+        if ($documentTypeId <= 0) {
+            return [];
+        }
+        $stmt = $this->db->prepare("
+            SELECT role_label
+            FROM approval_routes
+            WHERE document_type_id = :dt_id
+            ORDER BY step_order ASC, id ASC
+        ");
+        $stmt->execute(['dt_id' => $documentTypeId]);
+        $rows = $stmt->fetchAll(PDO::FETCH_COLUMN) ?: [];
+        return array_values(array_filter(array_map(
+            static fn ($label): string => trim((string) $label),
+            $rows
+        ), static fn (string $label): bool => $label !== ''));
+    }
+
+    /**
      * Mengambil daftar dosen tujuan yang valid untuk mahasiswa pada unit tertentu.
      * Mencakup Prodi mahasiswa dan Jurusan induknya; tidak memakai unit hard-code.
      */

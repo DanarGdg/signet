@@ -32,6 +32,7 @@ class StaffActivityLogTest {
             'testAuditLogModelReturnsNoFakeFallbacksForEmptyOptionalColumns',
             'testActivityLogViewRendersNeutralEmptyMarkers',
             'testStructuredMetadataRecordedForFlowAndConfig',
+            'testDocumentTypeFlowAuditMetadataMatchesAuditLogTab',
         ];
 
         foreach ($methods as $method) {
@@ -553,5 +554,107 @@ class StaffActivityLogTest {
                 $this->db->exec("DELETE FROM audit_logs WHERE id IN (" . implode(',', $insertedIds) . ")");
             }
         }
+    }
+
+    /**
+     * 9. Memastikan AuditLog UPDATE_FLOW pada DocumentTypeController::store/update
+     *    mencatat flow_before dan flow_after nyata dari approval_routes serta selaras dengan tab Alur.
+     */
+    public function testDocumentTypeFlowAuditMetadataMatchesAuditLogTab(): void {
+        $uniqueName = 'Uji Audit Alur Jenis Dokumen ' . uniqid();
+        $createdTypeId = 0;
+
+        try {
+            $storeSnippet = sprintf(
+                'define("BASE_PATH", %s); require BASE_PATH . "/app/Helpers/functions.php"; '
+                . '$_SESSION["user"] = ["id" => 2, "user_id" => 2, "role" => "staff_tu", "academic_unit_id" => 1, "academic_unit_type" => "jurusan", "service_category" => "Admin Jurusan"]; '
+                . '$_SESSION["user_id"] = 2; $_SESSION["role"] = "staff_tu"; '
+                . '$_SERVER["REQUEST_METHOD"] = "POST"; '
+                . '$_POST = ["name" => %s, "description" => "Uji audit", "review_scope" => "jurusan", "academic_unit_id" => 1]; '
+                . '(new \App\Controllers\Staff\DocumentTypeController())->store(new \Core\Request(), new \Core\Response());',
+                var_export(BASE_PATH, true),
+                var_export($uniqueName, true)
+            );
+            $this->runPhpSnippet($storeSnippet);
+
+            $stmtType = $this->db->prepare("SELECT id FROM document_types WHERE name = :name ORDER BY id DESC LIMIT 1");
+            $stmtType->execute(['name' => $uniqueName]);
+            $createdTypeId = (int) $stmtType->fetchColumn();
+            if ($createdTypeId <= 0) {
+                throw new RuntimeException("Jenis dokumen uji gagal tersimpan oleh DocumentTypeController::store.");
+            }
+
+            // Update review_scope dari jurusan -> none agar approval_routes berubah dan tercatat di flow_before & flow_after
+            $updateSnippet = sprintf(
+                'define("BASE_PATH", %s); require BASE_PATH . "/app/Helpers/functions.php"; '
+                . '$_SESSION["user"] = ["id" => 2, "user_id" => 2, "role" => "staff_tu", "academic_unit_id" => 1, "academic_unit_type" => "jurusan", "service_category" => "Admin Jurusan"]; '
+                . '$_SESSION["user_id"] = 2; $_SESSION["role"] = "staff_tu"; '
+                . '$_SERVER["REQUEST_METHOD"] = "POST"; '
+                . '$_POST = ["name" => %s, "description" => "Uji audit updated", "review_scope" => "none", "academic_unit_id" => 1]; '
+                . '(new \App\Controllers\Staff\DocumentTypeController())->update(new \Core\Request(), new \Core\Response(), %s);',
+                var_export(BASE_PATH, true),
+                var_export($uniqueName, true),
+                var_export((string) $createdTypeId, true)
+            );
+            $this->runPhpSnippet($updateSnippet);
+
+            $resAlur = $this->auditLogModel->getFilteredLogs([
+                'tab'     => 'alur',
+                'subtab'  => 'alur_default',
+                'search'  => $uniqueName,
+                'periode' => 'semua',
+                'pelaku'  => 'all',
+                'page'    => 1,
+                'perPage' => 10,
+            ]);
+
+            $logs = $resAlur['logs'] ?? [];
+            if (count($logs) < 2) {
+                throw new RuntimeException("AuditLog UPDATE_FLOW untuk store & update Jenis Dokumen harus muncul di tab Alur (subtab alur_default).");
+            }
+
+            // Item terbaru adalah update (jurusan -> none)
+            $latestUpdate = $logs[0];
+            if (($latestUpdate['subtab'] ?? '') !== 'alur_default') {
+                throw new RuntimeException("Subtab AuditLog harus 'alur_default'.");
+            }
+            if (empty($latestUpdate['flow_before'])) {
+                throw new RuntimeException("flow_before pada update Jenis Dokumen harus terisi dari approval_routes sebelumnya.");
+            }
+            if (empty($latestUpdate['flow_after'])) {
+                throw new RuntimeException("flow_after pada update Jenis Dokumen harus terisi dari approval_routes sesudahnya.");
+            }
+            if (empty($latestUpdate['alasan']) || $latestUpdate['alasan'] === '-') {
+                throw new RuntimeException("alasan pada update Jenis Dokumen harus terisi.");
+            }
+        } finally {
+            $delAudit = $this->db->prepare("DELETE FROM audit_logs WHERE description LIKE :desc");
+            $delAudit->execute(['desc' => '%' . $uniqueName . '%']);
+            if ($createdTypeId > 0) {
+                $this->db->exec("DELETE FROM approval_routes WHERE document_type_id = {$createdTypeId}");
+                $this->db->exec("DELETE FROM document_types WHERE id = {$createdTypeId}");
+            }
+        }
+    }
+
+    private function runPhpSnippet(string $code): string {
+        $tmpFile = tempnam(sys_get_temp_dir(), 'signet_audit_');
+        if ($tmpFile === false) {
+            throw new RuntimeException('Gagal membuat file sementara.');
+        }
+        $bootstrap = "<?php\n"
+            . "spl_autoload_register(function (\$class) {\n"
+            . "    foreach (['Core\\\\' => 'core/', 'App\\\\' => 'app/'] as \$prefix => \$dir) {\n"
+            . "        if (strncmp(\$prefix, \$class, strlen(\$prefix)) === 0) {\n"
+            . "            \$file = " . var_export(BASE_PATH . '/', true) . " . \$dir . str_replace('\\\\', '/', substr(\$class, strlen(\$prefix))) . '.php';\n"
+            . "            if (file_exists(\$file)) require_once \$file;\n"
+            . "        }\n"
+            . "    }\n"
+            . "});\n"
+            . $code;
+        file_put_contents($tmpFile, $bootstrap);
+        $output = shell_exec('php ' . escapeshellarg($tmpFile) . ' 2>&1') ?? '';
+        @unlink($tmpFile);
+        return $output;
     }
 }

@@ -180,7 +180,9 @@ class DocumentTypeController extends Controller {
         }
 
         $workflowSteps = array_values(array_filter(array_map('trim', (array) $request->input('workflow_steps', []))));
-        $flowAfter = array_map(static fn(string $step): array => ['name' => $step, 'status' => 'added'], $workflowSteps);
+        $savedSteps = $typeModel->getApprovalRouteStepLabels($newId);
+        $effectiveAfter = !empty($savedSteps) ? $savedSteps : $workflowSteps;
+        $flowAfter = array_map(static fn(string $step): array => ['name' => $step, 'status' => 'added'], $effectiveAfter);
         AuditLog::log(
             'UPDATE_FLOW',
             "Menambahkan jenis dokumen & rute persetujuan default: {$name}",
@@ -245,6 +247,7 @@ class DocumentTypeController extends Controller {
             $this->redirect('/staff/document-types');
             return;
         }
+        $beforeStepLabels = $typeModel->getApprovalRouteStepLabels($typeId);
 
         $name = trim((string) $request->input('name', ''));
         $description = trim((string) $request->input('description', ''));
@@ -289,11 +292,13 @@ class DocumentTypeController extends Controller {
         }
 
         $workflowSteps = array_values(array_filter(array_map('trim', (array) $request->input('workflow_steps', []))));
+        $savedAfterSteps = $typeModel->getApprovalRouteStepLabels($typeId);
+        $effectiveAfter = !empty($savedAfterSteps) ? $savedAfterSteps : $workflowSteps;
         $beforeSteps = array_map(
-            static fn(array $s): array => ['name' => (string) ($s['role_label'] ?? $s['role_name'] ?? 'Pemeriksa'), 'status' => 'normal'],
-            (array) ($beforeType['route_steps'] ?? [])
+            static fn(string $label): array => ['name' => $label, 'status' => 'normal'],
+            $beforeStepLabels
         );
-        $afterSteps = array_map(static fn(string $step): array => ['name' => $step, 'status' => 'modified'], $workflowSteps);
+        $afterSteps = array_map(static fn(string $step): array => ['name' => $step, 'status' => 'modified'], $effectiveAfter);
         AuditLog::log(
             'UPDATE_FLOW',
             "Memperbarui jenis dokumen & rute persetujuan default: {$name}",
@@ -347,6 +352,7 @@ class DocumentTypeController extends Controller {
             $this->redirect('/staff/document-types');
             return;
         }
+        $beforeStepLabels = $typeModel->getApprovalRouteStepLabels($typeId);
 
         if ($typeModel->hasTransactions($typeId)) {
             Flash::set('danger', 'Jenis dokumen tidak dapat dihapus karena telah digunakan pada dokumen transaksi.');
