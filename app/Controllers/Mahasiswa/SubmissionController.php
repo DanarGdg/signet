@@ -48,11 +48,13 @@ class SubmissionController extends Controller {
 
         if ($selectedTypeParam === 'lainnya') {
             $selectedTypeId = 'lainnya';
+            $studentUnitName = $this->docTypeModel->getAcademicUnitName($academicUnitId)
+                ?? (string) ($user['academic_unit_name'] ?? 'Unit Akademik Anda');
             $selectedType = [
                 'id'                 => 'lainnya',
                 'name'               => 'Lainnya',
                 'category'           => 'langsung_dosen',
-                'academic_unit_name' => 'Teknik Informatika',
+                'academic_unit_name' => $studentUnitName,
             ];
             $routeSteps = $this->submissionModel->getDefaultRouteStepsForDisplay(0, $selectedType);
             $assignedStaff = null;
@@ -63,16 +65,21 @@ class SubmissionController extends Controller {
                 : null;
             if ($selectedType) {
                 $routeSteps    = $this->submissionModel->getDefaultRouteStepsForDisplay($selectedTypeId, $selectedType);
-                $systemPlaceholders = $this->docTypeModel->getActiveTemplateMarkers($selectedTypeId);
+                $systemPlaceholders = $this->docTypeModel->getActiveTemplateMarkers($selectedTypeId, $academicUnitId);
                 $reviewScope = (string) ($selectedType['review_scope'] ?? 'prodi');
                 $staffCategory = match ($reviewScope) {
                     'jurusan' => 'Admin Jurusan',
                     'none', 'dosen' => null,
                     default => 'Admin Prodi',
                 };
-                $staffUnitId = ($reviewScope === 'jurusan')
-                    ? (int) ($selectedType['academic_unit_id'] ?? $academicUnitId)
-                    : $academicUnitId;
+                if ($reviewScope === 'jurusan') {
+                    $typeUnitId = !empty($selectedType['academic_unit_id']) ? (int) $selectedType['academic_unit_id'] : 0;
+                    $staffUnitId = $typeUnitId > 0
+                        ? $typeUnitId
+                        : ($this->docTypeModel->resolveParentJurusanId($academicUnitId) ?? $academicUnitId);
+                } else {
+                    $staffUnitId = $academicUnitId;
+                }
                 $assignedStaff = $staffCategory === null
                     ? null
                     : $this->docTypeModel->getStaffByUnit($staffUnitId, $staffCategory);

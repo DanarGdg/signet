@@ -72,7 +72,12 @@ class DocumentWorkflow {
             $status = $documentData['status'] ?? null;
             if ($status === null) {
                 if ($routeType === 'pejabat') {
-                    $status = 'checking_staff';
+                    if (($docType['review_scope'] ?? '') === 'none') {
+                        $firstStepAction = (string) ($routeSteps[0]['action_type'] ?? 'verify');
+                        $status = ($firstStepAction === 'sign') ? 'waiting_signature' : 'in_verification';
+                    } else {
+                        $status = 'checking_staff';
+                    }
                 } elseif ($routeType === 'langsung_dosen') {
                     $firstStepAction = (string) ($routeSteps[0]['action_type'] ?? 'sign');
                     $status = ($firstStepAction === 'verify') ? 'in_verification' : 'waiting_signature';
@@ -283,7 +288,7 @@ class DocumentWorkflow {
         $scope = strtolower(trim((string) ($type['review_scope'] ?? '')));
         $typeOwnerUnitId = ($type['academic_unit_id'] !== null) ? (int) $type['academic_unit_id'] : null;
 
-        if ($scope === 'dosen') {
+        if (in_array($scope, ['dosen', 'none'], true)) {
             return [];
         }
 

@@ -65,10 +65,11 @@ class Submission extends Model {
 
         // Jalur pejabat (default)
         $reviewScope = (string) ($docType['review_scope'] ?? 'prodi');
-        $examinerLabel = $reviewScope === 'jurusan' ? 'Admin Jurusan' : 'Admin Prodi';
-        $steps = [
-            ['label' => 'Diperiksa TU', 'sub' => $examinerLabel, 'type' => 'current', 'badge' => 'Periksa'],
-        ];
+        $steps = [];
+        if ($reviewScope !== 'none') {
+            $examinerLabel = $reviewScope === 'jurusan' ? 'Admin Jurusan' : 'Admin Prodi';
+            $steps[] = ['label' => 'Diperiksa TU', 'sub' => $examinerLabel, 'type' => 'current', 'badge' => 'Periksa'];
+        }
 
         $approvalRoutes = $this->getDefaultApprovalRoutes($documentTypeId);
         if (!empty($approvalRoutes)) {
@@ -83,12 +84,12 @@ class Submission extends Model {
                 $steps[] = [
                     'label' => $ar['role_label'],
                     'sub'   => $sub,
-                    'type'  => 'pending',
+                    'type'  => $steps === [] ? 'current' : 'pending',
                     'badge' => $badge,
                 ];
             }
         } else {
-            $steps[] = ['label' => 'Kaprodi', 'sub' => ($docType['academic_unit_type'] ?? '') === 'jurusan' ? 'Prodi Anda' : ($docType['academic_unit_name'] ?? 'Prodi'), 'type' => 'pending', 'badge' => 'Verifikasi'];
+            $steps[] = ['label' => 'Kaprodi', 'sub' => ($docType['academic_unit_type'] ?? '') === 'jurusan' ? 'Prodi Anda' : ($docType['academic_unit_name'] ?? 'Prodi'), 'type' => $steps === [] ? 'current' : 'pending', 'badge' => 'Verifikasi'];
             $steps[] = ['label' => 'Kajur',   'sub' => $reviewScope === 'jurusan' ? 'Jurusan ' . ($docType['academic_unit_name'] ?? '') : 'Jurusan Anda', 'type' => 'pending', 'badge' => 'Tanda Tangan'];
         }
 
