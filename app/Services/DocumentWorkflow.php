@@ -1810,20 +1810,8 @@ class DocumentWorkflow {
             throw new \RuntimeException('Penanda PDF untuk pratinjau tidak ditemukan: ' . $signatureMarker . '.');
         }
 
-        $stmtCredential = $db->prepare("
-            SELECT usc.signature_image,
-                   COALESCE(l.name, st.name, u.email, 'Pejabat') AS signer_name,
-                   COALESCE(l.nip, st.nip, '') AS signer_nip
-            FROM user_signature_credentials usc
-            JOIN users u ON u.id = usc.user_id
-            LEFT JOIN lecturers l ON l.user_id = u.id
-            LEFT JOIN staff st ON st.user_id = u.id
-            WHERE usc.user_id = :user_id
-            LIMIT 1
-        ");
-        $stmtCredential->execute(['user_id' => $signerUserId]);
-        $credential = $stmtCredential->fetch(PDO::FETCH_ASSOC);
-        if (!$credential || empty($credential['signature_image'])) {
+        $credential = DocumentStampingService::fetchSignerCredential($db, $signerUserId);
+        if (empty($credential['signature_image'])) {
             throw new \RuntimeException('Spesimen tanda tangan belum diatur oleh penandatangan.');
         }
 

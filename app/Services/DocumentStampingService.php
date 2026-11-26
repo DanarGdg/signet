@@ -81,7 +81,7 @@ class DocumentStampingService {
      *
      * @return array<string, mixed>
      */
-    private static function fetchSignerCredential(PDO $db, int $signerUserId): array {
+    public static function fetchSignerCredential(PDO $db, int $signerUserId): array {
         $stmt = $db->prepare("
             SELECT usc.signature_image,
                    COALESCE(l.name, st.name, u.email, 'Penandatangan') AS signer_name,

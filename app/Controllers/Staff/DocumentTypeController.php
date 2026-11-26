@@ -352,7 +352,6 @@ class DocumentTypeController extends Controller {
             $this->redirect('/staff/document-types');
             return;
         }
-        $beforeStepLabels = $typeModel->getApprovalRouteStepLabels($typeId);
 
         if ($typeModel->hasTransactions($typeId)) {
             Flash::set('danger', 'Jenis dokumen tidak dapat dihapus karena telah digunakan pada dokumen transaksi.');
