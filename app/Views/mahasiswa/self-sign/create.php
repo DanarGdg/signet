@@ -2,13 +2,13 @@
 $user = $user ?? auth_user();
 $step = (int) ($step ?? 1);
 $docDraft = $docDraft ?? [
-    'file_name'  => 'Surat_Pernyataan_Kesanggupan_Magang.pdf',
-    'file_size'  => '245 KB',
-    'file_url'   => '/assets/docs/sample_template.pdf',
+    'file_name'  => '',
+    'file_size'  => '',
+    'file_url'   => '',
     'uploaded'   => false,
 ];
 
-$pdfUrl = base_url($docDraft['file_url'] ?? '/assets/docs/sample_template.pdf');
+$pdfUrl = !empty($docDraft['file_url']) ? base_url($docDraft['file_url']) : '';
 $finalPdfUrl = !empty($docDraft['final_pdf_url']) ? $docDraft['final_pdf_url'] : (!empty($docDraft['signed_pdf_url']) ? base_url($docDraft['signed_pdf_url']) : $pdfUrl);
 $step2PdfUrl = !empty($docDraft['final_pdf_url']) ? $docDraft['final_pdf_url'] : (!empty($docDraft['signed_pdf_url']) ? base_url($docDraft['signed_pdf_url']) : $pdfUrl);
 $trackingCode = $_GET['code'] ?? ($docDraft['tracking_code'] ?? '');
@@ -195,7 +195,7 @@ $openPinModalOnLoad = (isset($_GET['modal']) && $_GET['modal'] === 'pin');
                     <div style="display: flex; align-items: center; gap: 8px;">
                         <img src="<?= asset('assets/icons/figma_doc_mini_gray.svg?v=2') ?>" alt="" style="width: 12px; height: 15px; display: block;">
                         <span class="pdf-meta-label" style="font-family: 'IBM Plex Mono', monospace; font-size: 14px; color: #6F787E;">
-                            <?= e($docDraft['file_name'] ?? 'Surat_Pernyataan_Kesanggupan_Magang.pdf') ?> · <?= e($docDraft['file_size'] ?? '245 KB') ?>
+                            <?= e($docDraft['file_name'] ?? '') ?><?= !empty($docDraft['file_size']) ? ' · ' . e($docDraft['file_size']) : '' ?>
                         </span>
                     </div>
                 </div>
@@ -273,7 +273,7 @@ $openPinModalOnLoad = (isset($_GET['modal']) && $_GET['modal'] === 'pin');
                     <img src="<?= asset('assets/icons/figma_modal_doc_teal.svg?v=2') ?>" alt="" style="width: 12px; height: 15px; display: block;">
                 </div>
                 <p style="font-size: 14px; color: #0B1F3A; line-height: 20px; margin: 0;">
-                    Anda akan menandatangani <strong class="pdf-name-label" style="font-weight: 700;"><?= e($docDraft['file_name'] ?? 'Surat_Pernyataan_Kesanggupan_Magang.pdf') ?></strong> sebagai <strong style="font-weight: 700;"><?= e($user['name'] ?? 'Aulia Rahma') ?></strong>.
+                    Anda akan menandatangani <strong class="pdf-name-label" style="font-weight: 700;"><?= e($docDraft['file_name'] ?? '') ?></strong> sebagai <strong style="font-weight: 700;"><?= e($user['name'] ?? 'Mahasiswa') ?></strong>.
                 </p>
             </div>
 
@@ -344,7 +344,7 @@ $openPinModalOnLoad = (isset($_GET['modal']) && $_GET['modal'] === 'pin');
                     <div style="display: flex; align-items: center; gap: 8px;">
                         <img src="<?= asset('assets/icons/figma_doc_mini_gray.svg?v=2') ?>" alt="" style="width: 12px; height: 15px; display: block;">
                         <span class="pdf-meta-label" style="font-family: 'IBM Plex Mono', monospace; font-size: 14px; color: #6F787E;">
-                            <?= e($docDraft['file_name'] ?? 'Surat_Pernyataan_Kesanggupan_Magang.pdf') ?> · <?= e($docDraft['file_size'] ?? '245 KB') ?>
+                            <?= e($docDraft['file_name'] ?? '') ?><?= !empty($docDraft['file_size']) ? ' · ' . e($docDraft['file_size']) : '' ?>
                         </span>
                     </div>
                 </div>
@@ -429,8 +429,8 @@ const ARROW_NEXT_DISABLED = '<?= asset('assets/icons/figma_arrow_next_disabled.s
 
 let wizardState = {
     step: <?= $step ?>,
-    fileName: '<?= addslashes($docDraft['file_name'] ?? 'Surat_Pernyataan_Kesanggupan_Magang.pdf') ?>',
-    fileSize: '<?= addslashes($docDraft['file_size'] ?? '245 KB') ?>',
+    fileName: '<?= addslashes($docDraft['file_name'] ?? '') ?>',
+    fileSize: '<?= addslashes($docDraft['file_size'] ?? '') ?>',
     pageCount: 1,
     pdfBlobUrl: null
 };

@@ -43,6 +43,10 @@ class TandaTanganMandiriFullIntegrationTest {
             'testResolusiDinamisJenisDokumenTandaTanganMandiri',
             'testPratinjauWizardTanpaKodePengajuanDummy512Atau413',
             'testPengesahanPenuhTandaTanganMandiriDosenDanMahasiswa',
+            'testUnggahBerkasVerifikasiSesiSebelumMenulisKeDisk',
+            'testKegagalanStampingMembatalkanTransaksiTanpaFallback',
+            'testWizardBuatTanpaNilaiAwalDrafDanPdfPrototipe',
+            'testLayananBersamaMenyatukanLogikaKredensialJenisDokumenDanValidasi',
         ];
 
         foreach ($methods as $method) {
@@ -258,6 +262,111 @@ class TandaTanganMandiriFullIntegrationTest {
                 $this->db->prepare("DELETE FROM documents WHERE id = :id")->execute(['id' => $docId]);
             }
         }
+    }
+
+    public function testUnggahBerkasVerifikasiSesiSebelumMenulisKeDisk(): void {
+        $controllers = [
+            'Dosen' => BASE_PATH . '/app/Controllers/Dosen/SelfSignController.php',
+            'Mahasiswa' => BASE_PATH . '/app/Controllers/Mahasiswa/SelfSignController.php',
+        ];
+
+        foreach ($controllers as $role => $path) {
+            $code = (string) file_get_contents($path);
+            $uploadFnPos = strpos($code, 'function uploadDocument(');
+            $this->assertTrue($uploadFnPos !== false, "Method uploadDocument harus ada di {$role} SelfSignController.");
+            $uploadBody = substr($code, (int) $uploadFnPos);
+            $authInUpload = strpos($uploadBody, 'getCurrentUser()');
+            $processInUpload = strpos($uploadBody, 'processUploadedPdf(');
+            $this->assertTrue($authInUpload !== false, "{$role}::uploadDocument harus memeriksa sesi pengguna terautentikasi.");
+            $this->assertTrue($processInUpload !== false && $authInUpload < $processInUpload, "{$role}::uploadDocument harus memverifikasi sesi sebelum memproses dan menyimpan berkas ke disk.");
+        }
+    }
+
+    public function testKegagalanStampingMembatalkanTransaksiTanpaFallback(): void {
+        $controllers = [
+            BASE_PATH . '/app/Controllers/Dosen/SelfSignController.php',
+            BASE_PATH . '/app/Controllers/Mahasiswa/SelfSignController.php',
+        ];
+        foreach ($controllers as $path) {
+            $code = (string) file_get_contents($path);
+            $this->assertStringNotContains('sample_template.pdf', $code, basename(dirname($path)) . '/SelfSignController tidak boleh memiliki fallback sample_template.pdf.');
+        }
+
+        $this->assertTrue(class_exists(\App\Services\SelfSignService::class), 'App\\Services\\SelfSignService harus tersedia.');
+        $service = new \App\Services\SelfSignService();
+
+        // 1. Berkas sumber tidak ditemukan -> 422
+        $missingResult = $service->stampAndPersist([
+            'user' => ['id' => 1, 'name' => 'Uji', 'nim_nip' => '123', 'signature_image' => ''],
+            'user_id' => 1,
+            'applicant_type' => 'mahasiswa',
+            'pin_for_workflow' => '123456',
+            'title' => 'Dokumen_Gagal.pdf',
+            'source_file' => BASE_PATH . '/public/storage/uploads/documents/tidak_pernah_ada_' . uniqid() . '.pdf',
+            'page' => '1',
+            'position' => 'bottom_left',
+            'tracking_code' => 'MND-2026-9999',
+        ]);
+
+        $this->assertFalse($missingResult['ok'] ?? true, 'Stamping dengan berkas sumber hilang harus gagal.');
+        $this->assertEquals(422, (int) ($missingResult['http_status'] ?? 0), 'Status HTTP untuk berkas sumber hilang harus 422.');
+
+        // 2. Berkas sumber ada namun rusak (bukan PDF valid) -> PdfSigner::stamp gagal -> 500, tanpa insert DB
+        $corruptFile = sys_get_temp_dir() . '/signet_corrupt_' . uniqid() . '.pdf';
+        file_put_contents($corruptFile, 'NOT_A_VALID_PDF_CONTENT');
+        $corruptCode = 'MND-CORRUPT-' . random_int(1000, 9999);
+        try {
+            $stampFailResult = $service->stampAndPersist([
+                'user' => ['id' => 1, 'name' => 'Uji', 'nim_nip' => '123', 'signature_image' => ''],
+                'user_id' => 1,
+                'applicant_type' => 'mahasiswa',
+                'pin_for_workflow' => '123456',
+                'title' => 'Dokumen_Rusak.pdf',
+                'source_file' => $corruptFile,
+                'page' => '1',
+                'position' => 'bottom_left',
+                'tracking_code' => $corruptCode,
+            ]);
+
+            $this->assertFalse($stampFailResult['ok'] ?? true, 'Stamping pada PDF rusak harus gagal.');
+            $this->assertEquals(500, (int) ($stampFailResult['http_status'] ?? 0), 'Status HTTP saat PdfSigner::stamp gagal harus 500.');
+
+            $stmt = $this->db->prepare("SELECT COUNT(*) FROM documents WHERE submission_code = :code");
+            $stmt->execute(['code' => $corruptCode]);
+            $this->assertEquals(0, (int) $stmt->fetchColumn(), 'Transaksi harus dibatalkan dan tidak boleh ada record dokumen saat stamping gagal.');
+        } finally {
+            @unlink($corruptFile);
+        }
+    }
+
+    public function testWizardBuatTanpaNilaiAwalDrafDanPdfPrototipe(): void {
+        $views = [
+            'dosen' => BASE_PATH . '/app/Views/dosen/tanda-tangan-sendiri/create.php',
+            'mahasiswa' => BASE_PATH . '/app/Views/mahasiswa/self-sign/create.php',
+        ];
+
+        foreach ($views as $role => $viewPath) {
+            $source = (string) file_get_contents($viewPath);
+            $this->assertStringNotContains('Surat_Pernyataan_Kesanggupan_Magang.pdf', $source, "View wizard {$role} tidak boleh berisi nama berkas prototipe.");
+            $this->assertStringNotContains('sample_template.pdf', $source, "View wizard {$role} tidak boleh berisi tautan sample_template.pdf.");
+            $this->assertStringNotContains("'245 KB'", $source, "View wizard {$role} tidak boleh berisi ukuran berkas dummy 245 KB.");
+
+            $html = $this->renderView($viewPath, [
+                'user' => ['id' => 1, 'name' => 'Pengguna Uji'],
+                'step' => 1,
+            ]);
+            $this->assertStringNotContains('Surat_Pernyataan_Kesanggupan_Magang.pdf', $html, "Render wizard {$role} tidak boleh memuat nama berkas prototipe.");
+            $this->assertStringNotContains('sample_template.pdf', $html, "Render wizard {$role} tidak boleh memuat sample_template.pdf.");
+        }
+    }
+
+    public function testLayananBersamaMenyatukanLogikaKredensialJenisDokumenDanValidasi(): void {
+        $this->assertTrue(class_exists(\App\Services\SelfSignService::class), 'App\\Services\\SelfSignService harus ada.');
+        $dosenCode = (string) file_get_contents(BASE_PATH . '/app/Controllers/Dosen/SelfSignController.php');
+        $mhsCode = (string) file_get_contents(BASE_PATH . '/app/Controllers/Mahasiswa/SelfSignController.php');
+
+        $this->assertStringContains('SelfSignService', $dosenCode, 'Dosen SelfSignController harus menggunakan SelfSignService.');
+        $this->assertStringContains('SelfSignService', $mhsCode, 'Mahasiswa SelfSignController harus menggunakan SelfSignService.');
     }
 
     /**
