@@ -4,7 +4,7 @@
 
 **Blocked by:** 01 (Pemulihan Pemilihan Jenis Dokumen, Penyelarasan Skema, dan Pembacaan Penanda Template Aktif)
 
-**Status:** done
+Status: ready-for-human
 
 - [x] Ke-6 Jenis Dokumen bawaan (`SK-AKTIF`, `SP-MAGANG`, `ACC-MBKM`, `ACC-TA`, `SBM-01`, `REC-LOMBA`) memiliki aturan awal (*Boleh Diubah*, *Jangan Diubah*, *Format*) pada seeder dan basis data aktif `signet_db` sehingga kartu *Aturan template* langsung terisi saat Mahasiswa memilih jenis dokumen tersebut.
 - [x] Model Jenis Dokumen secara konsisten menguraikan empat kolom aturan/penanda menjadi array bersih saat dibaca dan menyandikannya sebagai JSON (atau `NULL` jika kosong) saat disimpan atau diperbarui.

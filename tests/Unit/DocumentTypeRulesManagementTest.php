@@ -36,6 +36,7 @@ class DocumentTypeRulesManagementTest {
             'testBuiltInDocumentTypesHaveInitialEditingRules',
             'testDocumentTypeEncodesAndPersistsRulesAndPlaceholdersOnCreateAndUpdate',
             'testStaffFormsRenderEditableInputsAndPrepopulateSavedRules',
+            'testStaffFormsSupportReviewScopeNoneOptionAndExaminerDisplay',
             'testStaffControllerStoreAndUpdatePersistRulesAndPlaceholders',
             'testMahasiswaSubmissionPageDisplaysRulesSavedByStaffTu',
         ];
@@ -198,27 +199,65 @@ class DocumentTypeRulesManagementTest {
         );
     }
 
-    public function testStaffControllerStoreAndUpdatePersistRulesAndPlaceholders(): void {
-        $uniqueName = 'Uji Controller Aturan ' . uniqid();
-        $runnerStore = sprintf(
-            'define("BASE_PATH", %s); require BASE_PATH . "/app/Helpers/functions.php"; '
-            . '\App\Helpers\Session::set("user", ["id" => 2, "user_id" => 2, "role" => "staff_tu", "academic_unit_id" => 1, "academic_unit_type" => "jurusan", "service_category" => "Admin Jurusan"]); '
-            . '$_SERVER["REQUEST_METHOD"] = "POST"; '
-            . '$_POST = ["name" => %s, "description" => "Desc", "review_scope" => "jurusan", "academic_unit_id" => 1, '
-            . '"editable_rules" => "Isi data diri\nTujuan surat", "restricted_rules" => "Kop surat resmi", '
-            . '"format_rules" => "PDF A4", "template_markers" => "{{nomor_surat}},{{ttd_kajur}}", "workflow_steps" => ["Admin Jurusan", "Kajur"]]; '
-            . '(new \App\Controllers\Staff\DocumentTypeController())->store(new \Core\Request(), new \Core\Response());',
-            var_export(BASE_PATH, true),
-            var_export($uniqueName, true)
+    public function testStaffFormsSupportReviewScopeNoneOptionAndExaminerDisplay(): void {
+        if (!function_exists('base_url')) {
+            require_once BASE_PATH . '/app/Helpers/functions.php';
+        }
+
+        $units = [
+            ['id' => 1, 'name' => 'Jurusan Teknik Informatika dan Komputer', 'code' => 'JTIK', 'type' => 'jurusan'],
+        ];
+        $defaultUnitId = 1;
+        $defaultUnitType = 'jurusan';
+
+        ob_start();
+        include BASE_PATH . '/app/Views/staff/document-types/create.php';
+        $createHtml = ob_get_clean() ?: '';
+
+        $this->assertTrue(
+            preg_match('/<option\s+value="none"/i', $createHtml) === 1,
+            'View create.php harus menyediakan opsi review_scope = none.'
         );
 
-        $this->runPhpSnippet($runnerStore);
+        $type = [
+            'id' => 100,
+            'name' => 'Dokumen Tanpa Pemeriksaan TU',
+            'category' => 'Akademik',
+            'category_badge' => 'Akademik',
+            'description' => 'Deskripsi',
+            'review_scope' => 'none',
+            'academic_unit_id' => 1,
+            'academic_unit_name' => 'Jurusan Teknik Informatika dan Komputer',
+            'editable_rules' => [],
+            'restricted_rules' => [],
+            'format_rules' => [],
+            'system_placeholders' => [],
+        ];
 
-        $stmt = $this->db->prepare('SELECT id FROM document_types WHERE name = ? ORDER BY id DESC LIMIT 1');
-        $stmt->execute([$uniqueName]);
-        $createdId = (int) $stmt->fetchColumn();
+        ob_start();
+        include BASE_PATH . '/app/Views/staff/document-types/edit.php';
+        $editHtml = ob_get_clean() ?: '';
+
+        $this->assertTrue(
+            preg_match('/<option\s+value="none"[^>]*selected/i', $editHtml) === 1,
+            'View edit.php harus memilih opsi review_scope = none saat data bertipe none.'
+        );
+        $this->assertTrue(
+            preg_match('/id="examiner-display"[^>]*value="-"/i', $editHtml) === 1,
+            'View edit.php harus menampilkan "-" pada examiner-display saat review_scope = none.'
+        );
+    }
+
+    public function testStaffControllerStoreAndUpdatePersistRulesAndPlaceholders(): void {
+        $uniqueName = 'Uji Controller Aturan ' . uniqid();
+        $createdId = $this->storeTypeViaController($uniqueName, [
+            'description' => 'Desc',
+            'editable_rules' => "Isi data diri\nTujuan surat",
+            'restricted_rules' => 'Kop surat resmi',
+            'format_rules' => 'PDF A4',
+            'template_markers' => '{{nomor_surat}},{{ttd_kajur}}',
+        ]);
         $this->assertTrue($createdId > 0, 'DocumentTypeController::store harus menyimpan jenis dokumen baru ke database.');
-        $this->cleanupTypeIds[] = $createdId;
 
         $saved = $this->docTypeModel->getTypeWithRoute($createdId);
         $this->assertTrue($saved !== null, 'Jenis dokumen hasil store harus dapat dibaca.');
@@ -252,26 +291,14 @@ class DocumentTypeRulesManagementTest {
 
     public function testMahasiswaSubmissionPageDisplaysRulesSavedByStaffTu(): void {
         $uniqueName = 'Uji Tampil Mahasiswa ' . uniqid();
-        $runnerStore = sprintf(
-            'define("BASE_PATH", %s); require BASE_PATH . "/app/Helpers/functions.php"; '
-            . '\App\Helpers\Session::set("user", ["id" => 2, "user_id" => 2, "role" => "staff_tu", "academic_unit_id" => 1, "academic_unit_type" => "jurusan", "service_category" => "Admin Jurusan"]); '
-            . '$_SERVER["REQUEST_METHOD"] = "POST"; '
-            . '$_POST = ["name" => %s, "description" => "Untuk mahasiswa", "review_scope" => "jurusan", "academic_unit_id" => 1, '
-            . '"editable_rules" => "Isi biodata lengkap mahasiswa\nTanggal pengajuan", '
-            . '"restricted_rules" => "Kop surat PNJ tidak boleh diubah", '
-            . '"format_rules" => "PDF ukuran maksimal 3 MB", '
-            . '"template_markers" => "{{nomor_surat}},{{ttd_kajur}}", "workflow_steps" => ["Admin Jurusan", "Kajur"]]; '
-            . '(new \App\Controllers\Staff\DocumentTypeController())->store(new \Core\Request(), new \Core\Response());',
-            var_export(BASE_PATH, true),
-            var_export($uniqueName, true)
-        );
-        $this->runPhpSnippet($runnerStore);
-
-        $stmt = $this->db->prepare('SELECT id FROM document_types WHERE name = ? ORDER BY id DESC LIMIT 1');
-        $stmt->execute([$uniqueName]);
-        $createdId = (int) $stmt->fetchColumn();
+        $createdId = $this->storeTypeViaController($uniqueName, [
+            'description' => 'Untuk mahasiswa',
+            'editable_rules' => "Isi biodata lengkap mahasiswa\nTanggal pengajuan",
+            'restricted_rules' => 'Kop surat PNJ tidak boleh diubah',
+            'format_rules' => 'PDF ukuran maksimal 3 MB',
+            'template_markers' => '{{nomor_surat}},{{ttd_kajur}}',
+        ]);
         $this->assertTrue($createdId > 0, 'Jenis dokumen untuk uji tampilan mahasiswa harus tersimpan.');
-        $this->cleanupTypeIds[] = $createdId;
 
         $prevGet = $_GET;
         $prevUser = Session::get('user');
@@ -303,6 +330,34 @@ class DocumentTypeRulesManagementTest {
                 Session::set('user', $prevUser);
             }
         }
+    }
+
+    private function storeTypeViaController(string $name, array $overrides = []): int {
+        $post = array_merge([
+            'name' => $name,
+            'description' => 'Desc',
+            'review_scope' => 'jurusan',
+            'academic_unit_id' => 1,
+            'workflow_steps' => ['Admin Jurusan', 'Kajur'],
+        ], $overrides);
+
+        $runnerStore = sprintf(
+            'define("BASE_PATH", %s); require BASE_PATH . "/app/Helpers/functions.php"; '
+            . '\App\Helpers\Session::set("user", ["id" => 2, "user_id" => 2, "role" => "staff_tu", "academic_unit_id" => 1, "academic_unit_type" => "jurusan", "service_category" => "Admin Jurusan"]); '
+            . '$_SERVER["REQUEST_METHOD"] = "POST"; $_POST = %s; '
+            . '(new \App\Controllers\Staff\DocumentTypeController())->store(new \Core\Request(), new \Core\Response());',
+            var_export(BASE_PATH, true),
+            var_export($post, true)
+        );
+        $this->runPhpSnippet($runnerStore);
+
+        $stmt = $this->db->prepare('SELECT id FROM document_types WHERE name = ? ORDER BY id DESC LIMIT 1');
+        $stmt->execute([$name]);
+        $createdId = (int) $stmt->fetchColumn();
+        if ($createdId > 0) {
+            $this->cleanupTypeIds[] = $createdId;
+        }
+        return $createdId;
     }
 
     private function runPhpSnippet(string $code): void {

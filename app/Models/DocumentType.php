@@ -23,13 +23,49 @@ class DocumentType extends Model {
     /**
      * Menyandikan daftar aturan/penanda menjadi JSON array string, atau NULL jika kosong.
      */
-    public function encodeTemplateRules(mixed $raw, bool $splitByComma = true): ?string {
-        $clean = $this->normalizeRuleItems($raw, $splitByComma);
-        if ($clean === []) {
-            return null;
-        }
+    public function encodeTemplateRules(mixed $raw): ?string {
+        return $this->encodeMarkerList($raw);
+    }
 
-        return json_encode($clean, JSON_UNESCAPED_UNICODE);
+    /**
+     * Menyandikan aturan per baris (tanpa memecah koma) menjadi JSON array atau NULL.
+     */
+    public function encodeRuleLines(mixed $raw): ?string {
+        return $this->encodeNormalized($this->normalizeRuleItems($raw, false));
+    }
+
+    /**
+     * Menyandikan daftar penanda (dipisah baris baru atau koma) menjadi JSON array atau NULL.
+     */
+    public function encodeMarkerList(mixed $raw): ?string {
+        return $this->encodeNormalized($this->normalizeRuleItems($raw, true));
+    }
+
+    /**
+     * @param string[] $items
+     */
+    private function encodeNormalized(array $items): ?string {
+        return $items === [] ? null : json_encode($items, JSON_UNESCAPED_UNICODE);
+    }
+
+    /**
+     * @param array<string, mixed> $data
+     * @param array<string, mixed>|null $fallback
+     * @return array<string, ?string>
+     */
+    private function encodeRuleColumns(array $data, ?array $fallback = null): array {
+        $lineColumns = ['editable_rules', 'restricted_rules', 'format_rules'];
+        $encoded = [];
+        foreach ($lineColumns as $col) {
+            $encoded[$col] = array_key_exists($col, $data)
+                ? $this->encodeRuleLines($data[$col])
+                : ($fallback[$col] ?? null);
+        }
+        $encoded['system_placeholders'] = array_key_exists('system_placeholders', $data)
+            ? $this->encodeMarkerList($data['system_placeholders'])
+            : ($fallback['system_placeholders'] ?? null);
+
+        return $encoded;
     }
 
     /**
@@ -685,10 +721,7 @@ class DocumentType extends Model {
             $code = $prefix . '-' . rand(100, 999);
         }
 
-        $editableRules = $this->encodeTemplateRules($data['editable_rules'] ?? null, false);
-        $restrictedRules = $this->encodeTemplateRules($data['restricted_rules'] ?? null, false);
-        $formatRules = $this->encodeTemplateRules($data['format_rules'] ?? null, false);
-        $systemPlaceholders = $this->encodeTemplateRules($data['system_placeholders'] ?? null, true);
+        $ruleColumns = $this->encodeRuleColumns($data);
 
         $this->db->beginTransaction();
         try {
@@ -703,7 +736,7 @@ class DocumentType extends Model {
                     1, NOW(), NOW()
                 )
             ");
-            $stmt->execute([
+            $stmt->execute(array_merge([
                 'name'                   => $name,
                 'code'                   => $code,
                 'category'               => $categoryEnum,
@@ -711,11 +744,7 @@ class DocumentType extends Model {
                 'academic_unit_id'       => $academicUnitId,
                 'requires_letter_number' => $requiresLetterNumber,
                 'description'            => $description,
-                'editable_rules'         => $editableRules,
-                'restricted_rules'       => $restrictedRules,
-                'format_rules'           => $formatRules,
-                'system_placeholders'    => $systemPlaceholders,
-            ]);
+            ], $ruleColumns));
 
             $newId = (int) $this->db->lastInsertId();
 
@@ -766,18 +795,7 @@ class DocumentType extends Model {
         $categoryEnum = $reviewScope === 'dosen' ? 'langsung_dosen' : 'pejabat';
         $requiresLetterNumber = $categoryEnum === 'pejabat' ? 1 : 0;
 
-        $editableRules = array_key_exists('editable_rules', $data)
-            ? $this->encodeTemplateRules($data['editable_rules'], false)
-            : ($current['editable_rules'] ?? null);
-        $restrictedRules = array_key_exists('restricted_rules', $data)
-            ? $this->encodeTemplateRules($data['restricted_rules'], false)
-            : ($current['restricted_rules'] ?? null);
-        $formatRules = array_key_exists('format_rules', $data)
-            ? $this->encodeTemplateRules($data['format_rules'], false)
-            : ($current['format_rules'] ?? null);
-        $systemPlaceholders = array_key_exists('system_placeholders', $data)
-            ? $this->encodeTemplateRules($data['system_placeholders'], true)
-            : ($current['system_placeholders'] ?? null);
+        $ruleColumns = $this->encodeRuleColumns($data, $current);
 
         $this->db->beginTransaction();
         try {
@@ -796,19 +814,15 @@ class DocumentType extends Model {
                     updated_at = NOW()
                 WHERE id = :id
             ");
-            $stmt->execute([
+            $stmt->execute(array_merge([
                 'name'                   => $name,
                 'category'               => $categoryEnum,
                 'review_scope'           => $reviewScope,
                 'academic_unit_id'       => $academicUnitId,
                 'requires_letter_number' => $requiresLetterNumber,
                 'description'            => $description,
-                'editable_rules'         => $editableRules,
-                'restricted_rules'       => $restrictedRules,
-                'format_rules'           => $formatRules,
-                'system_placeholders'    => $systemPlaceholders,
                 'id'                     => $id,
-            ]);
+            ], $ruleColumns));
 
             // Sesuaikan approval_routes
             if ($categoryEnum === 'pejabat') {

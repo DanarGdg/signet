@@ -6,7 +6,9 @@ $description = $type['description'] ?? 'Dipakai untuk mengajukan permohonan maga
 $reviewScope = (string) ($type['review_scope'] ?? 'prodi');
 $ownershipUnitId = (int) ($type['academic_unit_id'] ?? 0);
 $ownershipUnitName = (string) ($type['academic_unit_name'] ?? 'unit akademik Anda');
-$examinerDisplay = $reviewScope === 'jurusan' ? 'Admin Jurusan' : 'Admin Prodi sesuai Prodi mahasiswa';
+$examinerDisplay = $reviewScope === 'none'
+    ? '-'
+    : ($reviewScope === 'jurusan' ? 'Admin Jurusan' : 'Admin Prodi sesuai Prodi mahasiswa');
 $editableRulesText = implode("\n", is_array($type['editable_rules'] ?? null) ? $type['editable_rules'] : []);
 $restrictedRulesText = implode("\n", is_array($type['restricted_rules'] ?? null) ? $type['restricted_rules'] : []);
 $formatRulesText = implode("\n", is_array($type['format_rules'] ?? null) ? $type['format_rules'] : []);
@@ -110,6 +112,7 @@ $detectedMarkersPreview = $storedMarkers !== [] ? $storedMarkers : ['{{nomor_sur
                         <select name="review_scope" id="input-review-scope" class="form-control-signet" onchange="syncReviewScope()">
                             <option value="prodi" <?= $reviewScope === 'prodi' ? 'selected' : '' ?>>Diperiksa Staff TU Program Studi</option>
                             <option value="jurusan" <?= $reviewScope === 'jurusan' ? 'selected' : '' ?>>Diperiksa Staff TU Jurusan</option>
+                            <option value="none" <?= $reviewScope === 'none' ? 'selected' : '' ?>>Tanpa Pemeriksaan TU</option>
                             <option value="dosen" <?= $reviewScope === 'dosen' ? 'selected' : '' ?> style="display: none;">Langsung ke Dosen (tanpa Staff TU)</option>
                         </select>
                         <div class="form-field-subtext">Pemeriksaan Prodi otomatis diarahkan ke Admin Prodi mahasiswa. Pemeriksaan Jurusan diarahkan ke Admin Jurusan pemilik.</div>
@@ -196,33 +199,10 @@ $detectedMarkersPreview = $storedMarkers !== [] ? $storedMarkers : ['{{nomor_sur
                     </div>
                 </div>
 
-                <!-- Card 4: Aturan Template & Penanda (Figma #253:818) -->
-                <div class="form-section-card" style="margin-bottom: 0;">
-                    <h2 class="form-section-title">Aturan Template &amp; Penanda</h2>
-
-                    <div class="form-field-group">
-                        <label class="form-field-label" for="input-editable-rules">BOLEH DIUBAH</label>
-                        <textarea name="editable_rules" id="input-editable-rules" rows="3" placeholder="Satu poin per baris..." class="form-control-signet" style="resize: vertical;"><?= e($editableRulesText) ?></textarea>
-                        <div class="form-field-subtext">Tuliskan satu poin aturan per baris.</div>
-                    </div>
-
-                    <div class="form-field-group">
-                        <label class="form-field-label" for="input-restricted-rules">JANGAN DIUBAH</label>
-                        <textarea name="restricted_rules" id="input-restricted-rules" rows="3" placeholder="Satu poin per baris..." class="form-control-signet" style="resize: vertical;"><?= e($restrictedRulesText) ?></textarea>
-                        <div class="form-field-subtext">Bagian yang wajib dipertahankan mahasiswa.</div>
-                    </div>
-
-                    <div class="form-field-group">
-                        <label class="form-field-label" for="input-format-rules">FORMAT</label>
-                        <textarea name="format_rules" id="input-format-rules" rows="2" placeholder="Satu poin per baris..." class="form-control-signet" style="resize: vertical;"><?= e($formatRulesText) ?></textarea>
-                    </div>
-
-                    <div class="form-field-group" style="margin-bottom: 0;">
-                        <label class="form-field-label" for="input-template-markers">PENANDA TEMPLATE</label>
-                        <textarea name="template_markers" id="input-template-markers" rows="2" placeholder="Contoh: {{nomor_surat}}, {{ttd_kajur}}, {{qr_verifikasi}}" class="form-control-signet" style="resize: vertical; font-family: 'IBM Plex Mono', monospace; font-size: 13px;"><?= e($templateMarkersText) ?></textarea>
-                        <div class="form-field-subtext">Ditampilkan di halaman detail template dan pengajuan mahasiswa.</div>
-                    </div>
-                </div>
+                <?php
+                $markersSubtext = 'Ditampilkan di halaman detail template dan pengajuan mahasiswa.';
+                require __DIR__ . '/_rules-card.php';
+                ?>
             </div>
 
             <!-- RIGHT COLUMN -->
@@ -523,7 +503,9 @@ function syncReviewScope() {
         examinerWrapper.style.display = isDirectDosen ? 'none' : 'flex';
     }
     if (examinerDisplay) {
-        examinerDisplay.value = scope === 'jurusan' ? 'Admin Jurusan' : 'Admin Prodi sesuai Prodi mahasiswa';
+        examinerDisplay.value = scope === 'none'
+            ? '-'
+            : (scope === 'jurusan' ? 'Admin Jurusan' : 'Admin Prodi sesuai Prodi mahasiswa');
     }
 }
 
