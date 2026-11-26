@@ -136,16 +136,20 @@ class Document extends Model {
                    dt.name AS document_type_name,
                    dt.category AS document_type_category,
                    COALESCE(ln.letter_number, d.letter_number, '-') AS letter_number,
-                   COALESCE(s.name, l.name, sf.name, 'Internal Jurusan') AS submitter_name,
+                   COALESCE(s.name, l.name, sf.name, '-') AS submitter_name,
                    COALESCE(s.nim, l.nip, sf.nip, '-') AS submitter_nim,
-                   COALESCE(su.email, 'info@politeknik.ac.id') AS submitter_email,
-                   COALESCE(au_sub.name, 'Teknik Informatika') AS submitter_unit,
-                   COALESCE(signer.name, sig_l.name, s.name, l.name, 'Pejabat Penandatangan') AS signer_name,
+                   COALESCE(su.email, '-') AS submitter_email,
+                   COALESCE(au_sub.name, '-') AS submitter_unit,
+                   au_sub.type AS submitter_unit_type,
+                   au_parent.name AS submitter_parent_unit,
+                   COALESCE(signer.name, sig_l.name, s.name, l.name, '-') AS signer_name,
                    COALESCE(signer.nip, sig_l.nip, s.nim, l.nip, '-') AS signer_nip,
-                   COALESCE(signer.position, 'Pejabat Institusi') AS signer_role,
+                   COALESCE(signer.position, '-') AS signer_role,
                    COALESCE(usc_signer.signature_image, usc_sig.signature_image) AS signer_signature,
                    COALESCE(signer_au.name, au_sub.name) AS signer_unit,
                    COALESCE(st.name, '-') AS staff_name,
+                   COALESCE(das_tu_staff.name, das_tu_user.email, st.name, '-') AS verifier_staff_name,
+                   dv_final.file_path AS final_file_path,
                    COALESCE(sig_final.signature_hash, sig.signature_hash) AS signature_hash,
                    COALESCE(sig_final.signed_at, sig.signed_at, d.updated_at) AS signed_at,
                    COALESCE(sig_final.signature_type, sig.signature_type) AS signature_type
@@ -156,7 +160,30 @@ class Document extends Model {
             LEFT JOIN lecturers l ON su.id = l.user_id
             LEFT JOIN staff sf ON su.id = sf.user_id
             LEFT JOIN academic_units au_sub ON COALESCE(d.applicant_academic_unit_id, s.academic_unit_id, l.academic_unit_id, sf.academic_unit_id) = au_sub.id
+            LEFT JOIN academic_units au_parent ON au_sub.parent_id = au_parent.id
             LEFT JOIN letter_numbers ln ON d.id = ln.document_id
+            LEFT JOIN (
+                SELECT dv1.document_id, dv1.file_path
+                FROM document_versions dv1
+                JOIN (
+                    SELECT document_id, MAX(version_number) AS max_ver
+                    FROM document_versions
+                    WHERE is_final = 1
+                    GROUP BY document_id
+                ) dv2 ON dv1.document_id = dv2.document_id AND dv1.version_number = dv2.max_ver
+            ) dv_final ON d.id = dv_final.document_id
+            LEFT JOIN (
+                SELECT d1.document_id, d1.approver_user_id
+                FROM document_approval_steps d1
+                JOIN (
+                    SELECT document_id, MAX(id) AS max_id
+                    FROM document_approval_steps
+                    WHERE step_order = 0 OR role_type = 'staff_tu'
+                    GROUP BY document_id
+                ) d2 ON d1.id = d2.max_id
+            ) das_tu ON d.id = das_tu.document_id
+            LEFT JOIN staff das_tu_staff ON das_tu.approver_user_id = das_tu_staff.user_id
+            LEFT JOIN users das_tu_user ON das_tu.approver_user_id = das_tu_user.id
             LEFT JOIN signatures sig ON d.id = sig.document_id
             LEFT JOIN (
                 SELECT s1.*
@@ -236,12 +263,13 @@ class Document extends Model {
                    das.rejection_reason,
                    das.action_at,
                    das.created_at,
-                   COALESCE(l.name, st.name, 'Pejabat') AS verifier_name,
+                   COALESCE(l.name, st.name, u.email, '-') AS verifier_name,
                    l.position AS verifier_position,
                    COALESCE(l.nip, st.nip, '-') AS verifier_nip,
                    au.name AS verifier_unit
             FROM document_approval_steps das
             JOIN documents d ON das.document_id = d.id
+            LEFT JOIN users u ON das.approver_user_id = u.id
             LEFT JOIN lecturers l ON das.approver_user_id = l.user_id
             LEFT JOIN staff st ON das.approver_user_id = st.user_id
             LEFT JOIN academic_units au ON COALESCE(l.academic_unit_id, st.academic_unit_id) = au.id
