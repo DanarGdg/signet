@@ -36,7 +36,7 @@ class PengajuanSayaController extends Controller {
     }
 
     public function inProgress(Request $request, Response $response): void {
-        $this->renderPaginatedTab($request, 'dalam_proses', 'staff.pengajuan-saya.dalam-proses', [
+        $this->renderPaginatedTab($request, $response, 'dalam_proses', 'staff.pengajuan-saya.dalam-proses', [
             'title'      => 'Pengajuan Saya Dalam Proses',
             'breadcrumb' => 'Dalam Proses',
             'basePath'   => '/staff/pengajuan-saya/dalam-proses',
@@ -48,7 +48,7 @@ class PengajuanSayaController extends Controller {
     }
 
     public function revision(Request $request, Response $response): void {
-        $this->renderPaginatedTab($request, 'perlu_revisi', 'staff.pengajuan-saya.perlu-revisi', [
+        $this->renderPaginatedTab($request, $response, 'perlu_revisi', 'staff.pengajuan-saya.perlu-revisi', [
             'title'      => 'Pengajuan Saya Perlu Revisi',
             'breadcrumb' => 'Perlu Revisi',
             'basePath'   => '/staff/pengajuan-saya/perlu-revisi',
@@ -61,7 +61,7 @@ class PengajuanSayaController extends Controller {
     }
 
     public function completed(Request $request, Response $response): void {
-        $this->renderPaginatedTab($request, 'selesai', 'staff.pengajuan-saya.selesai', [
+        $this->renderPaginatedTab($request, $response, 'selesai', 'staff.pengajuan-saya.selesai', [
             'title'      => 'Pengajuan Saya Selesai',
             'breadcrumb' => 'Selesai',
             'basePath'   => '/staff/pengajuan-saya/selesai',
@@ -74,7 +74,7 @@ class PengajuanSayaController extends Controller {
     }
 
     public function withdrawn(Request $request, Response $response): void {
-        $this->renderPaginatedTab($request, 'ditarik', 'staff.pengajuan-saya.ditarik', [
+        $this->renderPaginatedTab($request, $response, 'ditarik', 'staff.pengajuan-saya.ditarik', [
             'title'      => 'Pengajuan Saya Ditarik',
             'breadcrumb' => 'Ditarik',
             'basePath'   => '/staff/pengajuan-saya/ditarik',
@@ -91,9 +91,12 @@ class PengajuanSayaController extends Controller {
      *
      * @param array{title:string, breadcrumb:string, basePath:string, mapper:callable} $config
      */
-    private function renderPaginatedTab(Request $request, string $tab, string $view, array $config): void {
-        $userId = (int) Session::get('user_id');
-        $user   = $this->userModel->find($userId) ?? Session::get('user');
+    private function renderPaginatedTab(Request $request, Response $response, string $tab, string $view, array $config): void {
+        $user = $this->requireAuthenticatedRole($request, $response, 'staff_tu');
+        if ($user === null) {
+            return;
+        }
+        $userId = (int) $user['id'];
 
         $search   = trim((string) $request->input('search', ''));
         $ownerKey = (string) $request->input('atas_nama', 'all');
@@ -144,7 +147,11 @@ class PengajuanSayaController extends Controller {
     }
 
     public function detail(Request $request, Response $response, string $id): void {
-        $userId = (int) Session::get('user_id');
+        $user = $this->requireAuthenticatedRole($request, $response, 'staff_tu');
+        if ($user === null) {
+            return;
+        }
+        $userId = (int) $user['id'];
         $docId  = (int) $id;
 
         $submission = $this->submissionModel->findSubmissionDetail($docId, $userId);
@@ -154,8 +161,6 @@ class PengajuanSayaController extends Controller {
             $this->redirect('/staff/pengajuan-saya/dalam-proses');
             return;
         }
-
-        $user = $this->userModel->find($userId) ?? Session::get('user');
 
         $this->render('staff.pengajuan-saya.detail', [
             'title'         => $submission['title'],
@@ -171,7 +176,11 @@ class PengajuanSayaController extends Controller {
     }
 
     public function withdraw(Request $request, Response $response, string $id): void {
-        $userId = (int) Session::get('user_id');
+        $user = $this->requireAuthenticatedRole($request, $response, 'staff_tu');
+        if ($user === null) {
+            return;
+        }
+        $userId = (int) $user['id'];
         $docId  = (int) $id;
         $detailUrl = '/staff/pengajuan/' . $docId;
 

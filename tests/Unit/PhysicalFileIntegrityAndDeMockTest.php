@@ -299,6 +299,8 @@ PHP);
         try {
             // Staff TemplateController::download
             $res1 = $this->runIsolatedPhp(<<<PHP
+\App\Helpers\Session::set('user_id', 2);
+\App\Helpers\Session::set('role', 'staff_tu');
 \$controller = new \App\Controllers\Staff\TemplateController();
 ob_start();
 \$controller->download(new \Core\Request(), new \Core\Response(), '{$tplId}');
@@ -314,6 +316,8 @@ PHP);
 
             // Staff TemplateController::downloadVersion
             $res2 = $this->runIsolatedPhp(<<<PHP
+\App\Helpers\Session::set('user_id', 2);
+\App\Helpers\Session::set('role', 'staff_tu');
 \$controller = new \App\Controllers\Staff\TemplateController();
 ob_start();
 \$controller->downloadVersion(new \Core\Request(), new \Core\Response(), '{$tplId}', '{$verId}');

@@ -73,7 +73,7 @@ class MintaSuratController extends Controller {
         $reapplyId = trim((string) $request->input('reapply', ''));
         if ($reapplyId !== '') {
             $candidate = $this->requestModel->getDetail($reapplyId);
-            if ($candidate && ((string) Session::get('role', '') === 'dosen' || (int) ($candidate['requester_id'] ?? 0) === $userId)) {
+            if ($candidate && (int) ($candidate['requester_id'] ?? 0) === $userId) {
                 $reapplyItem = $candidate;
             }
         }
@@ -314,10 +314,9 @@ class MintaSuratController extends Controller {
             return;
         }
 
-        // Authorization check: Dosen dapat mengakses rincian permohonan surat
-        $userRole = (string) Session::get('role', '');
+        // Authorization check: Dosen hanya dapat mengakses Tiket Permintaan Dosen miliknya
         $requesterId = (int) ($item['requester_id'] ?? 0);
-        if ($userRole !== 'dosen' && $requesterId !== $userId) {
+        if ($requesterId !== $userId) {
             \App\Helpers\Flash::set('danger', 'Akses Ditolak: Anda tidak memiliki hak akses untuk melihat rincian permohonan surat ini.');
             $response->redirect('/dosen/minta-surat');
             return;
@@ -400,9 +399,8 @@ class MintaSuratController extends Controller {
             return;
         }
 
-        $userRole = (string) Session::get('role', '');
         $requesterId = (int) ($item['requester_id'] ?? 0);
-        if ($userRole !== 'dosen' && $requesterId !== $userId) {
+        if ($requesterId !== $userId) {
             \App\Helpers\Flash::set('danger', 'Akses Ditolak.');
             $response->redirect('/dosen/minta-surat');
             return;

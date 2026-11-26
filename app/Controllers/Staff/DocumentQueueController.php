@@ -81,8 +81,7 @@ class DocumentQueueController extends Controller {
     }
 
     /**
-     * Menolak akses lintas unit untuk Staff TU. Peran lain dilewatkan apa adanya
-     * karena controller ini juga melayani pratinjau/unduh lintas peran.
+     * Menolak akses lintas unit untuk Staff TU.
      */
     private function staffScopeDenied(int $documentId, array $user): bool {
         $role = (string) ($user['role'] ?? Session::get('role') ?? '');
@@ -92,6 +91,48 @@ class DocumentQueueController extends Controller {
 
         $userId = (int) ($user['id'] ?? Session::get('user_id') ?? 0);
         return !$this->documentModel->staffCanAccessDocument($documentId, $userId);
+    }
+
+    /**
+     * Memvalidasi hak akses pratinjau/unduhan dokumen untuk seluruh peran:
+     * - staff_tu: sesuai lingkup unit akademik atau pembuat dokumen
+     * - mahasiswa: hanya dokumen miliknya (created_by / applicant_user_id)
+     * - dosen: dokumen yang diajukan olehnya atau menugaskannya pada tahapan persetujuan
+     * - master_admin: diizinkan
+     */
+    private function documentAccessDenied(int $documentId, array $doc, array $user): bool {
+        $userId = (int) ($user['id'] ?? Session::get('user_id') ?? 0);
+        $role   = (string) ($user['role'] ?? Session::get('role') ?? '');
+        if ($userId <= 0 || $role === '') {
+            return true;
+        }
+
+        if ($role === 'staff_tu') {
+            return $this->staffScopeDenied($documentId, $user);
+        }
+
+        if ((int) ($doc['created_by'] ?? 0) === $userId || (int) ($doc['applicant_user_id'] ?? 0) === $userId) {
+            return false;
+        }
+
+        if ($role === 'dosen') {
+            return !$this->documentModel->userIsAssignedApprover($documentId, $userId);
+        }
+
+        return true;
+    }
+
+    /**
+     * Mengambil data pengguna yang sedang login dari sesi dan basis data.
+     *
+     * @return array<string, mixed>
+     */
+    private function resolveCurrentUser(): array {
+        $userId = (int) Session::get('user_id');
+        if ($userId <= 0) {
+            return [];
+        }
+        return $this->userModel->find($userId) ?? Session::get('user') ?? [];
     }
 
     /**
@@ -294,12 +335,17 @@ class DocumentQueueController extends Controller {
     public function preview(Request $request, Response $response, string $id): void {
         $docId = (int) $id;
         $doc = $this->documentModel->find($docId);
-        $user = Session::get('user') ?? $this->userModel->find((int) Session::get('user_id')) ?? [];
-
-        if (!$doc || $this->staffScopeDenied($docId, $user)) {
-            http_response_code(404);
+        if (!$doc) {
+            $response->setStatusCode(404);
             echo "Dokumen tidak ditemukan.";
-            exit;
+            return;
+        }
+
+        $user = $this->resolveCurrentUser();
+        if ($this->documentAccessDenied($docId, $doc, $user)) {
+            $response->setStatusCode(403);
+            echo "Akses ditolak.";
+            return;
         }
 
         // Periksa apakah berkas fisik PDF tersedia
@@ -326,11 +372,16 @@ class DocumentQueueController extends Controller {
     public function download(Request $request, Response $response, string $id): void {
         $docId = (int) $id;
         $doc = $this->documentModel->find($docId);
-        $user = Session::get('user') ?? $this->userModel->find((int) Session::get('user_id')) ?? [];
+        if (!$doc) {
+            $response->setStatusCode(404);
+            $this->render('errors.404', [], 'none');
+            return;
+        }
 
-        if (!$doc || $this->staffScopeDenied($docId, $user)) {
-            $this->flash('danger', 'Dokumen tidak ditemukan.');
-            $this->redirect('/staff/queue');
+        $user = $this->resolveCurrentUser();
+        if ($this->documentAccessDenied($docId, $doc, $user)) {
+            $response->setStatusCode(403);
+            $this->render('errors.404', [], 'none');
             return;
         }
 

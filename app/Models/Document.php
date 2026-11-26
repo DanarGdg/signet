@@ -794,6 +794,22 @@ class Document extends Model {
     }
 
     /**
+     * Memeriksa apakah pengguna ditugaskan sebagai verifikator/penandatangan pada tahapan persetujuan dokumen.
+     */
+    public function userIsAssignedApprover(int $documentId, int $userId): bool {
+        if ($documentId <= 0 || $userId <= 0) {
+            return false;
+        }
+        $stmt = $this->db->prepare("
+            SELECT 1 FROM document_approval_steps
+            WHERE document_id = :doc_id AND approver_user_id = :uid
+            LIMIT 1
+        ");
+        $stmt->execute(['doc_id' => $documentId, 'uid' => $userId]);
+        return $stmt->fetchColumn() !== false;
+    }
+
+    /**
      * Memeriksa apakah dokumen berada dalam kewenangan Staff TU yang login.
      * Menggunakan predikat yang sama dengan antrean, counter, dan dashboard.
      */

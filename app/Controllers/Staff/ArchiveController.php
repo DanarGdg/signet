@@ -32,6 +32,11 @@ class ArchiveController extends Controller {
      * Halaman Utama Arsip Surat
      */
     public function index(Request $request, Response $response): void {
+        $user = $this->requireAuthenticatedRole($request, $response, 'staff_tu');
+        if ($user === null) {
+            return;
+        }
+
         $tab = (string) $request->input('tab', 'semua');
         $search = trim((string) $request->input('search', ''));
         $year = (string) $request->input('year', '2026');
@@ -47,9 +52,6 @@ class ArchiveController extends Controller {
 
         $archives = $this->archiveModel->getArchives($tab, $search, $year, $docType, $prodi, $perPage, $offset);
         $counts = $this->archiveModel->getCounts($year, $docType, $prodi, $search);
-
-        $userId = (int) Session::get('user_id');
-        $user = $this->userModel->find($userId) ?? Session::get('user');
 
         $this->render('staff.archive.index', [
             'title'      => 'Arsip Surat',
@@ -74,6 +76,11 @@ class ArchiveController extends Controller {
      * Endpoint API JSON untuk memuat data Drawer sisi kanan
      */
     public function drawer(Request $request, Response $response, string $id): void {
+        $user = $this->requireAuthenticatedRole($request, $response, 'staff_tu');
+        if ($user === null) {
+            return;
+        }
+
         $detail = $this->archiveModel->getDetail($id);
         $response->json([
             'success' => $detail !== null,

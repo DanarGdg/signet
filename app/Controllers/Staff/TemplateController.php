@@ -22,21 +22,27 @@ class TemplateController extends Controller {
      * Katalog template surat Staff TU (Figma #276:414)
      */
     public function index(Request $request, Response $response): void {
+        $user = $this->requireAuthenticatedRole($request, $response, 'staff_tu');
+        if ($user === null) {
+            return;
+        }
+
         $search = $request->input('search');
         $category = $request->input('category');
         $page = max(1, (int) $request->input('page', 1));
         $perPage = 10;
 
-        $user = auth_user();
-        $unitId = isset($user['academic_unit_id']) ? (int) $user['academic_unit_id'] : null;
+        $unitId = isset($user['academic_unit_id']) && (int) $user['academic_unit_id'] > 0
+            ? (int) $user['academic_unit_id']
+            : null;
 
         $templateModel = new DocumentTemplate();
         $unitName = trim((string) ($user['unit_name'] ?? $user['academic_unit_name'] ?? ''));
-        if ($unitName === '' && $unitId !== null && $unitId > 0) {
+        if ($unitName === '' && $unitId !== null) {
             $unitName = $templateModel->getAcademicUnitNameById($unitId) ?? '';
         }
 
-        $paginated = $templateModel->getStaffTemplatesPaginated($search, $category, null, $page, $perPage);
+        $paginated = $templateModel->getStaffTemplatesPaginated($search, $category, $unitId, $page, $perPage);
 
         $this->render('staff.templates.index', [
             'title'       => 'Template Surat',
@@ -58,6 +64,11 @@ class TemplateController extends Controller {
      * Tampilkan riwayat versi update template surat (Figma #268:794)
      */
     public function versions(Request $request, Response $response, string $id): void {
+        $user = $this->requireAuthenticatedRole($request, $response, 'staff_tu');
+        if ($user === null) {
+            return;
+        }
+
         $templateId = (int) $id;
         $templateModel = new DocumentTemplate();
         $template = $templateModel->getDetailsById($templateId);
@@ -86,6 +97,11 @@ class TemplateController extends Controller {
      * Tambah template surat baru (Modal Tambah Template - Figma #278:2380)
      */
     public function upload(Request $request, Response $response): void {
+        $user = $this->requireAuthenticatedRole($request, $response, 'staff_tu');
+        if ($user === null) {
+            return;
+        }
+
         $name = trim((string) $request->input('name', ''));
         $category = trim((string) $request->input('category', 'Undangan'));
         $notes = trim((string) $request->input('notes', ''));
@@ -96,9 +112,13 @@ class TemplateController extends Controller {
             return;
         }
 
-        $user = auth_user();
-        $userId = (int) ($user['id'] ?? 1);
-        $academicUnitId = isset($user['academic_unit_id']) ? (int) $user['academic_unit_id'] : 2;
+        $userId = (int) $user['id'];
+        $academicUnitId = isset($user['academic_unit_id']) ? (int) $user['academic_unit_id'] : 0;
+        if ($academicUnitId <= 0) {
+            Flash::set('danger', 'Unit akademik akun Staff TU belum terkonfigurasi.');
+            $this->redirect('/staff/templates');
+            return;
+        }
 
         // Cari atau hubungkan ke document_type_id yang relevan
         $docTypeModel = new DocumentType();
@@ -141,6 +161,11 @@ class TemplateController extends Controller {
      * Unggah versi baru template surat (Modal Unggah Versi Baru - Figma #281:4669)
      */
     public function uploadVersion(Request $request, Response $response, string $id): void {
+        $user = $this->requireAuthenticatedRole($request, $response, 'staff_tu');
+        if ($user === null) {
+            return;
+        }
+
         $templateId = (int) $id;
         $notes = trim((string) $request->input('change_notes', ''));
         $versionString = trim((string) $request->input('version_string', ''));
@@ -165,8 +190,7 @@ class TemplateController extends Controller {
             $versionString = 'v' . $nextNum . '.0';
         }
 
-        $user = auth_user();
-        $userId = (int) ($user['id'] ?? 1);
+        $userId = (int) $user['id'];
 
         $uploaded = $this->storeUploadedTemplateFile(
             '/staff/templates/' . $templateId . '/versions',
@@ -201,6 +225,11 @@ class TemplateController extends Controller {
      * Jadikan versi tertentu sebagai versi aktif (Figma #268:936)
      */
     public function activateVersion(Request $request, Response $response, string $id, string $versionId): void {
+        $user = $this->requireAuthenticatedRole($request, $response, 'staff_tu');
+        if ($user === null) {
+            return;
+        }
+
         $templateId = (int) $id;
         $verId = (int) $versionId;
 
@@ -220,6 +249,11 @@ class TemplateController extends Controller {
      * Download template berkas aktif
      */
     public function download(Request $request, Response $response, string $id): void {
+        $user = $this->requireAuthenticatedRole($request, $response, 'staff_tu');
+        if ($user === null) {
+            return;
+        }
+
         $templateId = (int) $id;
         $templateModel = new DocumentTemplate();
         $template = $templateModel->getDetailsById($templateId);
@@ -238,6 +272,11 @@ class TemplateController extends Controller {
      * Download versi template tertentu
      */
     public function downloadVersion(Request $request, Response $response, string $id, string $versionId): void {
+        $user = $this->requireAuthenticatedRole($request, $response, 'staff_tu');
+        if ($user === null) {
+            return;
+        }
+
         $verModel = new DocumentTemplateVersion();
         $ver = $verModel->findById((int) $versionId);
 

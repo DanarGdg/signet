@@ -195,9 +195,42 @@ if ($firstJurusanPath !== null) {
         $firstProdiPath = $match[1];
     }
 }
+if (!function_exists('resolve_stored_file_path')) {
+    require_once BASE_PATH . '/app/Helpers/functions.php';
+}
+
+$finishedMintaSuratId = null;
+try {
+    $smokeDb = \Core\Database::getInstance()->getConnection();
+    if ($smokeDb !== null) {
+        $dosenId = (int) ($smokeDb->query("SELECT id FROM users WHERE email = 'dosen@politeknik.ac.id' LIMIT 1")->fetchColumn() ?: 0);
+        $stmt = $smokeDb->prepare("
+            SELECT pd.id, pd.sent_file_path, d.file_path AS related_file_path
+            FROM permintaan_dosen pd
+            LEFT JOIN documents d ON d.id = pd.related_document_id
+            WHERE pd.status = 'selesai'
+              AND (:uid = 0 OR pd.requester_id = :uid_match)
+              AND (pd.sent_file_path IS NOT NULL OR d.file_path IS NOT NULL)
+            ORDER BY pd.id ASC
+        ");
+        $stmt->execute(['uid' => $dosenId, 'uid_match' => $dosenId]);
+        foreach ($stmt->fetchAll(\PDO::FETCH_ASSOC) as $ticketRow) {
+            $hasSentFile = resolve_stored_file_path($ticketRow['sent_file_path'] ?? null) !== null;
+            $hasDocFile  = resolve_stored_file_path($ticketRow['related_file_path'] ?? null) !== null;
+            if ($hasSentFile || $hasDocFile) {
+                $finishedMintaSuratId = (int) $ticketRow['id'];
+                break;
+            }
+        }
+    }
+} catch (\Throwable $e) {
+    $finishedMintaSuratId = null;
+}
+
 $userRoutePaths = [
     '/admin/pengguna/mahasiswa/{jurusanId}' => $firstJurusanPath ?? '/admin/pengguna/mahasiswa/1',
     '/admin/pengguna/mahasiswa/{jurusanId}/{prodiId}' => $firstProdiPath ?? '/admin/pengguna/mahasiswa/1/1',
+    '/dosen/minta-surat/{id}/download' => '/dosen/minta-surat/' . ($finishedMintaSuratId ?? 1) . '/download',
 ];
 
 // Eksekusi pengujian seluruh rute GET
