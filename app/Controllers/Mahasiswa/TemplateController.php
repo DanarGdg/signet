@@ -70,43 +70,12 @@ class TemplateController extends Controller {
             return;
         }
 
-        $targetFilePath = null;
-        if (!empty($template['file_path'])) {
-            $relPath = ltrim($template['file_path'], '/\\');
-            $candidate1 = BASE_PATH . '/' . $relPath;
-            $candidate2 = BASE_PATH . '/public/' . $relPath;
+        $targetFilePath = resolve_stored_file_path($template['file_path'] ?? null);
 
-            if (file_exists($candidate1) && is_readable($candidate1)) {
-                $targetFilePath = $candidate1;
-            } elseif (file_exists($candidate2) && is_readable($candidate2)) {
-                $targetFilePath = $candidate2;
-            }
-        }
-
-        if (!$targetFilePath || !file_exists($targetFilePath)) {
-            $fallback = BASE_PATH . '/public/assets/docs/sample_template.pdf';
-            if (file_exists($fallback)) {
-                $targetFilePath = $fallback;
-            }
-        }
-
-        // Fallback teks jika berkas fisik PDF belum tersedia
-        if (!$targetFilePath || !file_exists($targetFilePath)) {
-            $safeName = preg_replace('/[^a-zA-Z0-9_-]/', '_', $template['name']) . '_v' . ($template['version'] ?? '1') . '.txt';
-            header('Content-Type: text/plain; charset=utf-8');
-            header('Content-Disposition: attachment; filename="' . $safeName . '"');
-            echo "========================================================\n";
-            echo "POLITEKNIK NEGERI BATAM - TEMPLATE RESMI ELEKTRONIK\n";
-            echo "========================================================\n\n";
-            echo "Nama Dokumen  : " . $template['name'] . "\n";
-            echo "Versi         : v" . ($template['version'] ?? '1.0') . "\n";
-            echo "Unit Akademik : " . ($template['unit_name'] ?? 'Teknik Informatika') . "\n";
-            echo "Kategori      : " . ($template['type_category'] ?? 'Akademik') . "\n\n";
-            echo "INSTRUKSI PENGGUNAAN:\n";
-            echo "1. Isi bagian bertanda [ ] dengan identitas Anda.\n";
-            echo "2. JANGAN mengubah format penanda {{nomor_surat}}, {{ttd_kaprodi}}, dan {{qr_verifikasi}}.\n";
-            echo "3. Simpan dokumen sebagai format PDF sebelum diajukan ke SIGNET.\n";
-            exit;
+        if (!$targetFilePath) {
+            $response->setStatusCode(404);
+            $this->render('errors.404', [], 'none');
+            return;
         }
 
         $fileName = basename($targetFilePath);

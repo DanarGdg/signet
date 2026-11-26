@@ -107,43 +107,41 @@ class PermintaanDosenController extends Controller {
         $numericId = (int) $id;
 
         $note = trim((string) $request->input('note', ''));
-        $fileName = trim((string) $request->input('file_name', ''));
-        if (empty($fileName)) {
-            $cleanTitle = preg_replace('/[^a-zA-Z0-9_-]/', '_', (string)($ticket['title'] ?? 'Surat_Permintaan_Dosen'));
-            $fileName = trim($cleanTitle, '_') . '_Final.pdf';
+
+        // Wajib menyertakan unggahan berkas fisik nyata (PDF/DOC/DOCX)
+        if (
+            empty($_FILES['sent_file']['tmp_name'])
+            || ($_FILES['sent_file']['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK
+            || !is_uploaded_file($_FILES['sent_file']['tmp_name'])
+        ) {
+            Flash::set('danger', 'Berkas surat hasil wajib diunggah sebelum dikirim ke dosen.');
+            $this->redirect('/staff/permintaan-dosen/' . $id);
+            return;
         }
 
-        $sentFilePath = 'uploads/permintaan_dosen/selesai/' . $fileName;
-        $sentFileSize = 198000;
-
-        // Periksa apakah ada berkas fisik yang diunggah staf
-        if (!empty($_FILES['sent_file']['name']) && $_FILES['sent_file']['error'] === UPLOAD_ERR_OK) {
-            $uploadedName = basename($_FILES['sent_file']['name']);
-            $fileExt = strtolower(pathinfo($uploadedName, PATHINFO_EXTENSION));
-            if (in_array($fileExt, ['pdf', 'docx', 'doc'])) {
-                $dir = BASE_PATH . '/public/uploads/permintaan_dosen/selesai';
-                if (!is_dir($dir)) {
-                    @mkdir($dir, 0777, true);
-                }
-                $safeName = time() . '_' . preg_replace('/[^a-zA-Z0-9_.-]/', '', $uploadedName);
-                if (move_uploaded_file($_FILES['sent_file']['tmp_name'], $dir . '/' . $safeName)) {
-                    $sentFilePath = 'uploads/permintaan_dosen/selesai/' . $safeName;
-                    $fileName = $uploadedName;
-                    $sentFileSize = (int) $_FILES['sent_file']['size'];
-                }
-            }
-        } else {
-            // Pastikan direktori dan dummy berkas tersedia di storage publik
-            $dir = BASE_PATH . '/public/uploads/permintaan_dosen/selesai';
-            if (!is_dir($dir)) {
-                @mkdir($dir, 0777, true);
-            }
-            $target = $dir . '/' . $fileName;
-            if (!file_exists($target)) {
-                @file_put_contents($target, "%PDF-1.4\n% SIGNET Surat Permintaan Dosen Selesai\n%%EOF");
-            }
-            $sentFileSize = file_exists($target) ? (int) filesize($target) : 198000;
+        $uploadedName = basename((string) ($_FILES['sent_file']['name'] ?? ''));
+        $fileExt = strtolower(pathinfo($uploadedName, PATHINFO_EXTENSION));
+        if (!in_array($fileExt, ['pdf', 'docx', 'doc'], true)) {
+            Flash::set('danger', 'Format berkas surat hasil harus berupa PDF, DOC, atau DOCX.');
+            $this->redirect('/staff/permintaan-dosen/' . $id);
+            return;
         }
+
+        $dir = BASE_PATH . '/public/uploads/permintaan_dosen/selesai';
+        if (!is_dir($dir)) {
+            @mkdir($dir, 0777, true);
+        }
+        $safeName = time() . '_' . preg_replace('/[^a-zA-Z0-9_.-]/', '', $uploadedName);
+        $targetPath = $dir . '/' . $safeName;
+        if (!move_uploaded_file($_FILES['sent_file']['tmp_name'], $targetPath)) {
+            Flash::set('danger', 'Gagal menyimpan berkas surat hasil ke penyimpanan.');
+            $this->redirect('/staff/permintaan-dosen/' . $id);
+            return;
+        }
+
+        $sentFilePath = 'uploads/permintaan_dosen/selesai/' . $safeName;
+        $fileName = $uploadedName;
+        $sentFileSize = (int) ($_FILES['sent_file']['size'] ?: filesize($targetPath));
 
         $this->requestModel->sendDirectly($numericId, [
             'file_name'                => $fileName,

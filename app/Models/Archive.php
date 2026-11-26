@@ -453,14 +453,6 @@ class Archive extends Model {
                 }
             }
         }
-        if ($fileSize === '0 KB') {
-            $templateFile = defined('BASE_PATH') ? BASE_PATH . '/public/assets/docs/sample_template.pdf' : __DIR__ . '/../../public/assets/docs/sample_template.pdf';
-            if (file_exists($templateFile) && filesize($templateFile) > 0) {
-                $fileSize = round(filesize($templateFile) / 1024) . ' KB';
-            } else {
-                $fileSize = '2 KB';
-            }
-        }
 
         $numberTakenInfo = '-';
         if (!empty($row['allocated_at'])) {

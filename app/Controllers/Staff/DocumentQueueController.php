@@ -303,19 +303,9 @@ class DocumentQueueController extends Controller {
         }
 
         // Periksa apakah berkas fisik PDF tersedia
-        $targetFilePath = null;
-        if (!empty($doc['file_path'])) {
-            $relPath = ltrim($doc['file_path'], '/\\');
-            $candidate1 = BASE_PATH . '/' . $relPath;
-            $candidate2 = BASE_PATH . '/public/' . $relPath;
-            if (file_exists($candidate1) && is_readable($candidate1)) {
-                $targetFilePath = $candidate1;
-            } elseif (file_exists($candidate2) && is_readable($candidate2)) {
-                $targetFilePath = $candidate2;
-            }
-        }
+        $targetFilePath = resolve_stored_file_path($doc['file_path'] ?? null);
 
-        if ($targetFilePath && file_exists($targetFilePath) && str_ends_with(strtolower($targetFilePath), '.pdf')) {
+        if ($targetFilePath && str_ends_with(strtolower($targetFilePath), '.pdf')) {
             if (ob_get_level()) ob_end_clean();
             header('Content-Type: application/pdf');
             header('Content-Disposition: inline; filename="' . basename($targetFilePath) . '"');
@@ -326,11 +316,8 @@ class DocumentQueueController extends Controller {
             exit;
         }
 
-        // Fallback: Render tampilan surat resmi PNJ yang responsif di dalam iframe
-        $submitter = $this->resolveSubmitter($doc) ?? [];
-
-        include BASE_PATH . '/app/Views/documents/fallback-preview.php';
-        exit;
+        $response->setStatusCode(404);
+        $this->render('errors.404', [], 'none');
     }
 
     /**
@@ -347,21 +334,12 @@ class DocumentQueueController extends Controller {
             return;
         }
 
-        $targetFilePath = null;
-        if (!empty($doc['file_path'])) {
-            $relPath = ltrim($doc['file_path'], '/\\');
-            $candidate1 = BASE_PATH . '/' . $relPath;
-            $candidate2 = BASE_PATH . '/public/' . $relPath;
-            if (file_exists($candidate1) && is_readable($candidate1)) {
-                $targetFilePath = $candidate1;
-            } elseif (file_exists($candidate2) && is_readable($candidate2)) {
-                $targetFilePath = $candidate2;
-            }
-        }
+        $targetFilePath = resolve_stored_file_path($doc['file_path'] ?? null);
 
-        // Fallback aman jika berkas fisik belum ada
-        if (!$targetFilePath || !file_exists($targetFilePath)) {
-            $targetFilePath = BASE_PATH . '/public/assets/docs/sample_template.pdf';
+        if (!$targetFilePath) {
+            $response->setStatusCode(404);
+            $this->render('errors.404', [], 'none');
+            return;
         }
 
         $safeTitle = preg_replace('/[^a-zA-Z0-9_\-\.]/', '_', (string) ($doc['title'] ?? 'Dokumen'));

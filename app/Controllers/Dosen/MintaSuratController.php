@@ -408,28 +408,13 @@ class MintaSuratController extends Controller {
             return;
         }
 
-        $targetPath = null;
-        if (!empty($item['sent_file_path'])) {
-            $rel = ltrim((string) $item['sent_file_path'], '/\\');
-            foreach ([BASE_PATH . '/' . $rel, BASE_PATH . '/public/' . $rel, BASE_PATH . '/storage/' . $rel] as $cand) {
-                if (file_exists($cand) && is_readable($cand)) {
-                    $targetPath = $cand;
-                    break;
-                }
-            }
-        }
+        $targetPath = resolve_stored_file_path($item['sent_file_path'] ?? null);
         if (!$targetPath && !empty($item['related_document_id'])) {
             $response->redirect('/documents/download/' . (int) $item['related_document_id']);
             return;
         }
-        if (!$targetPath) {
-            $fallback = BASE_PATH . '/public/assets/docs/sample_template.pdf';
-            if (file_exists($fallback) && is_readable($fallback)) {
-                $targetPath = $fallback;
-            }
-        }
 
-        if (!$targetPath || !file_exists($targetPath)) {
+        if (!$targetPath) {
             $response->setStatusCode(404);
             $this->render('errors.404', [], 'none');
             return;

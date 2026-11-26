@@ -365,7 +365,7 @@ class StaffSubmission extends Model {
     public function createDocument(array $doc, array $steps, array $version): ?array {
         try {
             $uploaderUserId = (int) ($doc['submitter_user_id'] ?? 2);
-            $filePath       = (string) ($version['file_path'] ?? 'assets/docs/sample_template.pdf');
+            $filePath       = (string) ($version['file_path'] ?? '');
             $fileSize       = (int) ($version['file_size'] ?? 100000);
 
             $routeSteps = [];
@@ -658,7 +658,7 @@ class StaffSubmission extends Model {
             "SELECT file_path, file_size FROM document_versions WHERE document_id = ? ORDER BY version_number DESC LIMIT 1",
             [$id]
         );
-        $filePath = $ver['file_path'] ?? ($d['file_path'] ?: 'assets/docs/sample_template.pdf');
+        $filePath = $ver['file_path'] ?? ($d['file_path'] ?? '');
         $fileSize = (int) ($ver['file_size'] ?? 48000);
 
         // Ambil langkah-langkah approval
