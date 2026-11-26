@@ -33,6 +33,36 @@ class DocumentType extends Model {
     }
 
     /**
+     * Menyandikan daftar aturan/penanda menjadi JSON array string, atau NULL jika kosong.
+     */
+    public function encodeTemplateRules(mixed $raw, bool $splitByComma = true): ?string {
+        if (is_array($raw)) {
+            $items = $raw;
+        } elseif (is_string($raw) && trim($raw) !== '') {
+            $decoded = json_decode($raw, true);
+            if (is_array($decoded)) {
+                $items = $decoded;
+            } else {
+                $pattern = $splitByComma ? '/[\r\n,]+/' : '/[\r\n]+/';
+                $items = preg_split($pattern, $raw) ?: [];
+            }
+        } else {
+            return null;
+        }
+
+        $clean = array_values(array_filter(array_map(
+            static fn ($item): string => trim((string) $item),
+            $items
+        ), static fn (string $item): bool => $item !== ''));
+
+        if ($clean === []) {
+            return null;
+        }
+
+        return json_encode($clean, JSON_UNESCAPED_UNICODE);
+    }
+
+    /**
      * Membaca daftar penanda sistem dari versi template aktif yang paling sesuai dengan Unit Akademik,
      * lalu fallback ke versi template aktif lain, lalu kolom system_placeholders pada master document_types.
      *
@@ -96,6 +126,48 @@ class DocumentType extends Model {
         return $this->decodeTemplateRules($masterPlaceholders !== false ? $masterPlaceholders : null);
     }
 
+    /**
+     * Tentukan daftar penanda sistem wajib untuk jenis dokumen & unit akademik mahasiswa.
+     * Memprioritaskan penanda dari template aktif, lalu fallback ke aturan jenis dokumen & Rute Persetujuan Default.
+     *
+     * @param array<string, mixed> $docType
+     * @return string[]
+     */
+    public function resolveRequiredMarkers(array $docType, ?int $academicUnitId = null): array {
+        $documentTypeId = (int) ($docType['id'] ?? 0);
+        $activeMarkers = $this->getActiveTemplateMarkers($documentTypeId, $academicUnitId);
+        if ($activeMarkers !== []) {
+            return array_values(array_unique($activeMarkers));
+        }
+
+        $markers = [];
+        if (!empty($docType['requires_letter_number'])) {
+            $markers[] = '{{nomor_surat}}';
+        }
+        $markers[] = '{{qr_verifikasi}}';
+
+        if (($docType['review_scope'] ?? '') === 'dosen') {
+            $markers[] = '{{ttd_saya}}';
+            $markers[] = '{{ttd_dosen}}';
+            return array_values(array_unique($markers));
+        }
+
+        if ($documentTypeId > 0) {
+            $stmt = $this->db->prepare("
+                SELECT role_label
+                FROM approval_routes
+                WHERE document_type_id = :dt_id AND action_type = 'sign'
+                ORDER BY step_order ASC
+            ");
+            $stmt->execute(['dt_id' => $documentTypeId]);
+            foreach ($stmt->fetchAll(PDO::FETCH_COLUMN) as $roleLabel) {
+                $markers[] = self::signatureMarkerForRole((string) ($roleLabel ?: 'Penandatangan'));
+            }
+        }
+
+        return array_values(array_unique($markers));
+    }
+
     public static function signatureMarkerForRole(string $role): string {
         $normalizedRole = strtolower($role);
         if (str_contains($normalizedRole, 'kajur') || str_contains($normalizedRole, 'ketua jurusan')) {
@@ -118,7 +190,7 @@ class DocumentType extends Model {
             return $this->getActiveTypesForStudent($academicUnitId);
         }
         $stmt = $this->db->query("SELECT * FROM {$this->table} WHERE is_active = 1 AND code <> 'SYS-LAINNYA-DOSEN' ORDER BY name ASC");
-        return $stmt->fetchAll();
+        return array_map([$this, 'hydrateRuleFields'], $stmt->fetchAll());
     }
 
     /**
@@ -614,15 +686,22 @@ class DocumentType extends Model {
             $code = $prefix . '-' . rand(100, 999);
         }
 
+        $editableRules = $this->encodeTemplateRules($data['editable_rules'] ?? null, false);
+        $restrictedRules = $this->encodeTemplateRules($data['restricted_rules'] ?? null, false);
+        $formatRules = $this->encodeTemplateRules($data['format_rules'] ?? null, false);
+        $systemPlaceholders = $this->encodeTemplateRules($data['system_placeholders'] ?? ($data['template_markers'] ?? null), true);
+
         $this->db->beginTransaction();
         try {
             $stmt = $this->db->prepare("
                 INSERT INTO {$this->table} (
                     name, code, category, review_scope, academic_unit_id, requires_letter_number,
-                    description, is_active, created_at, updated_at
+                    description, editable_rules, restricted_rules, format_rules, system_placeholders,
+                    is_active, created_at, updated_at
                 ) VALUES (
                     :name, :code, :category, :review_scope, :academic_unit_id, :requires_letter_number,
-                    :description, 1, NOW(), NOW()
+                    :description, :editable_rules, :restricted_rules, :format_rules, :system_placeholders,
+                    1, NOW(), NOW()
                 )
             ");
             $stmt->execute([
@@ -633,6 +712,10 @@ class DocumentType extends Model {
                 'academic_unit_id'       => $academicUnitId,
                 'requires_letter_number' => $requiresLetterNumber,
                 'description'            => $description,
+                'editable_rules'         => $editableRules,
+                'restricted_rules'       => $restrictedRules,
+                'format_rules'           => $formatRules,
+                'system_placeholders'    => $systemPlaceholders,
             ]);
 
             $newId = (int) $this->db->lastInsertId();
@@ -684,6 +767,20 @@ class DocumentType extends Model {
         $categoryEnum = $reviewScope === 'dosen' ? 'langsung_dosen' : 'pejabat';
         $requiresLetterNumber = $categoryEnum === 'pejabat' ? 1 : 0;
 
+        $editableRules = array_key_exists('editable_rules', $data)
+            ? $this->encodeTemplateRules($data['editable_rules'], false)
+            : ($current['editable_rules'] ?? null);
+        $restrictedRules = array_key_exists('restricted_rules', $data)
+            ? $this->encodeTemplateRules($data['restricted_rules'], false)
+            : ($current['restricted_rules'] ?? null);
+        $formatRules = array_key_exists('format_rules', $data)
+            ? $this->encodeTemplateRules($data['format_rules'], false)
+            : ($current['format_rules'] ?? null);
+        $hasMarkersInput = array_key_exists('system_placeholders', $data) || array_key_exists('template_markers', $data);
+        $systemPlaceholders = $hasMarkersInput
+            ? $this->encodeTemplateRules($data['system_placeholders'] ?? ($data['template_markers'] ?? null), true)
+            : ($current['system_placeholders'] ?? null);
+
         $this->db->beginTransaction();
         try {
             $stmt = $this->db->prepare("
@@ -694,6 +791,10 @@ class DocumentType extends Model {
                     academic_unit_id = :academic_unit_id,
                     requires_letter_number = :requires_letter_number,
                     description = :description,
+                    editable_rules = :editable_rules,
+                    restricted_rules = :restricted_rules,
+                    format_rules = :format_rules,
+                    system_placeholders = :system_placeholders,
                     updated_at = NOW()
                 WHERE id = :id
             ");
@@ -704,6 +805,10 @@ class DocumentType extends Model {
                 'academic_unit_id'       => $academicUnitId,
                 'requires_letter_number' => $requiresLetterNumber,
                 'description'            => $description,
+                'editable_rules'         => $editableRules,
+                'restricted_rules'       => $restrictedRules,
+                'format_rules'           => $formatRules,
+                'system_placeholders'    => $systemPlaceholders,
                 'id'                     => $id,
             ]);
 

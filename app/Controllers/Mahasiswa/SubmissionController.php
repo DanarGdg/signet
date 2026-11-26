@@ -148,7 +148,7 @@ class SubmissionController extends Controller {
             return;
         }
 
-        $requiredMarkers = $this->requiredMarkersForType($documentTypeId, $docType);
+        $requiredMarkers = $this->requiredMarkersForType($documentTypeId, $docType, $academicUnitId);
         $scan = FileUpload::scanPdfMarkers((string) $file['tmp_name'], $requiredMarkers);
         if (!$scan['success']) {
             $this->json([
@@ -257,7 +257,7 @@ class SubmissionController extends Controller {
             }
 
             if (!$isLainnya) {
-                $requiredMarkers = $this->requiredMarkersForType($documentTypeId, $docType);
+                $requiredMarkers = $this->requiredMarkersForType($documentTypeId, $docType, $academicUnitId);
                 $markerScan = FileUpload::scanPdfMarkers((string) $_FILES['document']['tmp_name'], $requiredMarkers);
                 if (!$markerScan['success']) {
                     $errors['document'] = $markerScan['error'];
@@ -364,19 +364,8 @@ class SubmissionController extends Controller {
      * @param array<string, mixed> $docType
      * @return string[]
      */
-    private function requiredMarkersForType(int $documentTypeId, array $docType): array {
-        $markers = ['{{nomor_surat}}', '{{qr_verifikasi}}'];
-        if (($docType['review_scope'] ?? '') === 'dosen') {
-            $markers[] = DocumentType::signatureMarkerForRole('Dosen Tujuan');
-            return array_values(array_unique($markers));
-        }
-
-        foreach ($this->submissionModel->getDefaultApprovalRoutes($documentTypeId) as $step) {
-            if (($step['action_type'] ?? '') === 'sign') {
-                $markers[] = DocumentType::signatureMarkerForRole((string) ($step['role_label'] ?? 'Penandatangan'));
-            }
-        }
-
-        return array_values(array_unique($markers));
+    private function requiredMarkersForType(int $documentTypeId, array $docType, ?int $academicUnitId = null): array {
+        $docType['id'] = $docType['id'] ?? $documentTypeId;
+        return $this->docTypeModel->resolveRequiredMarkers($docType, $academicUnitId);
     }
 }
