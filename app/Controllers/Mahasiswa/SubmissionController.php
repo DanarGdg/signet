@@ -148,7 +148,7 @@ class SubmissionController extends Controller {
             return;
         }
 
-        $requiredMarkers = $this->requiredMarkersForType($documentTypeId, $docType, $academicUnitId);
+        $requiredMarkers = $this->docTypeModel->resolveRequiredMarkers($docType, $academicUnitId);
         $scan = FileUpload::scanPdfMarkers((string) $file['tmp_name'], $requiredMarkers);
         if (!$scan['success']) {
             $this->json([
@@ -257,7 +257,7 @@ class SubmissionController extends Controller {
             }
 
             if (!$isLainnya) {
-                $requiredMarkers = $this->requiredMarkersForType($documentTypeId, $docType, $academicUnitId);
+                $requiredMarkers = $this->docTypeModel->resolveRequiredMarkers($docType, $academicUnitId);
                 $markerScan = FileUpload::scanPdfMarkers((string) $_FILES['document']['tmp_name'], $requiredMarkers);
                 if (!$markerScan['success']) {
                     $errors['document'] = $markerScan['error'];
@@ -358,14 +358,5 @@ class SubmissionController extends Controller {
         }
 
         $this->redirect('/submissions/create' . $query);
-    }
-
-    /**
-     * @param array<string, mixed> $docType
-     * @return string[]
-     */
-    private function requiredMarkersForType(int $documentTypeId, array $docType, ?int $academicUnitId = null): array {
-        $docType['id'] = $docType['id'] ?? $documentTypeId;
-        return $this->docTypeModel->resolveRequiredMarkers($docType, $academicUnitId);
     }
 }

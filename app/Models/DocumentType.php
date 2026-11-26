@@ -146,6 +146,11 @@ class DocumentType extends Model {
             return array_values(array_unique($markers));
         }
 
+        if (($docType['category'] ?? '') === 'tanda_tangan_mandiri') {
+            $markers[] = '{{ttd_saya}}';
+            return array_values(array_unique($markers));
+        }
+
         if ($documentTypeId > 0) {
             $stmt = $this->db->prepare("
                 SELECT role_label

@@ -52,8 +52,8 @@ class StudentPdfValidationAndBatchUploadTest {
             throw new RuntimeException('SubmissionController harus memiliki method validateUpload().');
         }
 
-        if (!str_contains($controller, 'requiredMarkersForType(')) {
-            throw new RuntimeException('SubmissionController harus memindai penanda variabel template wajib.');
+        if (!str_contains($controller, 'resolveRequiredMarkers(')) {
+            throw new RuntimeException('SubmissionController harus memindai penanda variabel template wajib melalui resolveRequiredMarkers().');
         }
     }
 
@@ -193,6 +193,25 @@ class StudentPdfValidationAndBatchUploadTest {
                 ['{{ttd_saya}}', '{{ttd_dosen}}', '{{qr_verifikasi}}'],
                 ['{{nomor_surat}}'],
                 'Fallback langsung_dosen (requires_letter_number=0)'
+            );
+
+            $stmt->execute([
+                'name' => 'Fallback Mandiri Tanpa Nomor',
+                'code' => 'TMP-MANDIRI-' . uniqid(),
+                'category' => 'tanda_tangan_mandiri',
+                'scope' => 'jurusan',
+                'unit_id' => self::UNIT_TI_ID,
+                'req_num' => 0,
+            ]);
+            $mandiriId = (int) $db->lastInsertId();
+            $cleanupIds[] = $mandiriId;
+
+            $mandiriMarkers = $docTypeModel->resolveRequiredMarkers((array) $docTypeModel->find($mandiriId), self::UNIT_TI_ID);
+            $this->assertMarkerSet(
+                $mandiriMarkers,
+                ['{{ttd_saya}}', '{{qr_verifikasi}}'],
+                ['{{nomor_surat}}'],
+                'Fallback tanda_tangan_mandiri (requires_letter_number=0)'
             );
 
             $stmt->execute([
