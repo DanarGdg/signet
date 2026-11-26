@@ -1396,21 +1396,24 @@ class Document extends Model {
             }
         }
 
-        $unitId = (int) ($doc['applicant_academic_unit_id'] ?? 2);
-        $stmtAu = $this->db->prepare("SELECT name, code FROM academic_units WHERE id = :id LIMIT 1");
-        $stmtAu->execute(['id' => $unitId]);
-        $unitRow = $stmtAu->fetch(\PDO::FETCH_ASSOC);
+        $unitId = (int) ($doc['applicant_academic_unit_id'] ?? 0);
+        $unitRow = null;
+        if ($unitId > 0) {
+            $stmtAu = $this->db->prepare("SELECT name, code FROM academic_units WHERE id = :id LIMIT 1");
+            $stmtAu->execute(['id' => $unitId]);
+            $unitRow = $stmtAu->fetch(\PDO::FETCH_ASSOC) ?: null;
+        }
 
         return [
             'id'                 => 0,
             'user_id'            => $applicantUserId,
-            'name'               => 'Internal ' . ($unitRow['name'] ?? 'Jurusan'),
+            'name'               => $unitRow ? ('Internal ' . $unitRow['name']) : 'Internal Unit',
             'nim'                => '-',
             'class'              => '-',
             'class_name'         => '-',
             'email'              => null,
-            'academic_unit_name' => $unitRow['name'] ?? 'Jurusan Teknik Informatika dan Komputer',
-            'academic_unit_code' => $unitRow['code'] ?? 'JTIK',
+            'academic_unit_name' => $unitRow['name'] ?? null,
+            'academic_unit_code' => $unitRow['code'] ?? null,
             'owner_type'         => 'internal',
         ];
     }

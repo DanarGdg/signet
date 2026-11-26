@@ -64,22 +64,14 @@ class TemplateController extends Controller {
      * Tampilkan riwayat versi update template surat (Figma #268:794)
      */
     public function versions(Request $request, Response $response, string $id): void {
-        $user = $this->requireAuthenticatedRole($request, $response, 'staff_tu');
-        if ($user === null) {
-            return;
-        }
-
         $templateId = (int) $id;
-        $templateModel = new DocumentTemplate();
-        $template = $templateModel->getDetailsById($templateId);
-
-        if (!$template) {
-            Flash::set('danger', 'Template tidak ditemukan.');
-            $this->redirect('/staff/templates');
+        $resolved = $this->resolveAuthorizedTemplate($request, $response, $templateId);
+        if ($resolved === null) {
             return;
         }
+        $template = $resolved['template'];
 
-        $versions = $templateModel->getVersions($templateId);
+        $versions = (new DocumentTemplate())->getVersions($templateId);
 
         $this->render('staff.templates.versions', [
             'title'       => 'Riwayat Versi',
@@ -161,12 +153,14 @@ class TemplateController extends Controller {
      * Unggah versi baru template surat (Modal Unggah Versi Baru - Figma #281:4669)
      */
     public function uploadVersion(Request $request, Response $response, string $id): void {
-        $user = $this->requireAuthenticatedRole($request, $response, 'staff_tu');
-        if ($user === null) {
+        $templateId = (int) $id;
+        $resolved = $this->resolveAuthorizedTemplate($request, $response, $templateId);
+        if ($resolved === null) {
             return;
         }
+        $user = $resolved['user'];
+        $template = $resolved['template'];
 
-        $templateId = (int) $id;
         $notes = trim((string) $request->input('change_notes', ''));
         $versionString = trim((string) $request->input('version_string', ''));
 
@@ -177,13 +171,6 @@ class TemplateController extends Controller {
         }
 
         $templateModel = new DocumentTemplate();
-        $template = $templateModel->getDetailsById($templateId);
-        if (!$template) {
-            Flash::set('danger', 'Template tidak ditemukan.');
-            $this->redirect('/staff/templates');
-            return;
-        }
-
         $verModel = new DocumentTemplateVersion();
         $nextNum = $verModel->getNextVersionNumber($templateId);
         if (empty($versionString)) {
@@ -225,12 +212,12 @@ class TemplateController extends Controller {
      * Jadikan versi tertentu sebagai versi aktif (Figma #268:936)
      */
     public function activateVersion(Request $request, Response $response, string $id, string $versionId): void {
-        $user = $this->requireAuthenticatedRole($request, $response, 'staff_tu');
-        if ($user === null) {
+        $templateId = (int) $id;
+        $resolved = $this->resolveAuthorizedTemplate($request, $response, $templateId);
+        if ($resolved === null) {
             return;
         }
 
-        $templateId = (int) $id;
         $verId = (int) $versionId;
 
         $templateModel = new DocumentTemplate();
@@ -249,20 +236,12 @@ class TemplateController extends Controller {
      * Download template berkas aktif
      */
     public function download(Request $request, Response $response, string $id): void {
-        $user = $this->requireAuthenticatedRole($request, $response, 'staff_tu');
-        if ($user === null) {
-            return;
-        }
-
         $templateId = (int) $id;
-        $templateModel = new DocumentTemplate();
-        $template = $templateModel->getDetailsById($templateId);
-
-        if (!$template) {
-            Flash::set('danger', 'Template tidak ditemukan.');
-            $this->redirect('/staff/templates');
+        $resolved = $this->resolveAuthorizedTemplate($request, $response, $templateId, true);
+        if ($resolved === null) {
             return;
         }
+        $template = $resolved['template'];
 
         $fileName = $template['file_name'] ?? basename((string) ($template['file_path'] ?? '')) ?: 'template-surat.docx';
         $this->streamDocxFile($response, $template['file_path'] ?? null, (string) $fileName);
@@ -272,15 +251,16 @@ class TemplateController extends Controller {
      * Download versi template tertentu
      */
     public function downloadVersion(Request $request, Response $response, string $id, string $versionId): void {
-        $user = $this->requireAuthenticatedRole($request, $response, 'staff_tu');
-        if ($user === null) {
+        $templateId = (int) $id;
+        $resolved = $this->resolveAuthorizedTemplate($request, $response, $templateId, true);
+        if ($resolved === null) {
             return;
         }
 
         $verModel = new DocumentTemplateVersion();
         $ver = $verModel->findById((int) $versionId);
 
-        if (!$ver) {
+        if (!$ver || (int) ($ver['template_id'] ?? 0) !== $templateId) {
             $response->setStatusCode(404);
             $this->render('errors.404', [], 'none');
             return;
@@ -288,6 +268,48 @@ class TemplateController extends Controller {
 
         $fileName = $ver['file_name'] ?? ('template-surat-v' . $versionId . '.docx');
         $this->streamDocxFile($response, $ver['file_path'] ?? null, (string) $fileName);
+    }
+
+    /**
+     * Memastikan pengguna berhak mengakses template dalam lingkup unit akademiknya (ADR-0010).
+     *
+     * @return array{user: array<string, mixed>, template: array<string, mixed>}|null
+     */
+    private function resolveAuthorizedTemplate(Request $request, Response $response, int $templateId, bool $isDownload = false): ?array {
+        $user = $this->requireAuthenticatedRole($request, $response, 'staff_tu');
+        if ($user === null) {
+            return null;
+        }
+
+        $templateModel = new DocumentTemplate();
+        $template = $templateModel->getDetailsById($templateId);
+        if (!$template) {
+            if ($isDownload) {
+                $response->setStatusCode(404);
+                $this->render('errors.404', [], 'none');
+            } else {
+                Flash::set('danger', 'Template tidak ditemukan.');
+                $this->redirect('/staff/templates');
+            }
+            return null;
+        }
+
+        $staffUnitId = isset($user['academic_unit_id']) ? (int) $user['academic_unit_id'] : 0;
+        if (!$templateModel->staffCanAccessTemplate($templateId, $staffUnitId)) {
+            $response->setStatusCode(403);
+            if ($isDownload) {
+                $this->render('errors.403', [], 'none');
+            } else {
+                Flash::set('danger', 'Akses ditolak: Template berada di luar lingkup unit akademik Anda.');
+                $this->redirect('/staff/templates');
+            }
+            return null;
+        }
+
+        return [
+            'user'     => $user,
+            'template' => $template,
+        ];
     }
 
     /**

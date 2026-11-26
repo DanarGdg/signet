@@ -424,6 +424,42 @@ class DocumentTemplate extends Model {
     }
 
     /**
+     * Memeriksa apakah template berada dalam lingkup unit akademik Staff TU (ADR-0010).
+     */
+    public function staffCanAccessTemplate(int $templateId, int $staffUnitId): bool {
+        if ($templateId <= 0 || $staffUnitId <= 0) {
+            return false;
+        }
+
+        $stmt = $this->db->prepare("
+            SELECT dt.academic_unit_id, au.type AS tpl_unit_type, au.parent_id AS tpl_parent_id,
+                   sau.type AS staff_unit_type, sau.parent_id AS staff_parent_id
+            FROM {$this->table} dt
+            LEFT JOIN academic_units au ON au.id = dt.academic_unit_id
+            JOIN academic_units sau ON sau.id = :staff_unit_id
+            WHERE dt.id = :tid
+            LIMIT 1
+        ");
+        $stmt->execute(['tid' => $templateId, 'staff_unit_id' => $staffUnitId]);
+        $row = $stmt->fetch(\PDO::FETCH_ASSOC);
+        if (!$row) {
+            return false;
+        }
+
+        $tplUnitId = isset($row['academic_unit_id']) ? (int) $row['academic_unit_id'] : 0;
+        if ($tplUnitId === 0 || $tplUnitId === $staffUnitId) {
+            return true;
+        }
+
+        // Staff TU Jurusan dapat mengakses template prodi di bawah jurusannya
+        if (strtolower((string) ($row['staff_unit_type'] ?? '')) === 'jurusan' && (int) ($row['tpl_parent_id'] ?? 0) === $staffUnitId) {
+            return true;
+        }
+
+        return false;
+    }
+
+    /**
      * Mengaktifkan versi tertentu sebagai template aktif berjalan.
      */
     public function activateVersion(int $templateId, int $versionId): bool {

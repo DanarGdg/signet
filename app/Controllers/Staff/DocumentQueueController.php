@@ -111,6 +111,10 @@ class DocumentQueueController extends Controller {
             return $this->staffScopeDenied($documentId, $user);
         }
 
+        if ($role === 'master_admin') {
+            return false;
+        }
+
         if ((int) ($doc['created_by'] ?? 0) === $userId || (int) ($doc['applicant_user_id'] ?? 0) === $userId) {
             return false;
         }
@@ -228,7 +232,7 @@ class DocumentQueueController extends Controller {
         $documentType = $this->attachDocumentTypeName($doc);
         $submitter = $this->resolveSubmitter($doc);
         $submitterUnit = $submitter ? [
-            'name' => $submitter['academic_unit_name'] ?? 'Teknik Informatika',
+            'name' => $submitter['academic_unit_name'] ?? null,
             'code' => $submitter['academic_unit_code'] ?? null,
         ] : null;
 
@@ -381,7 +385,7 @@ class DocumentQueueController extends Controller {
         $user = $this->resolveCurrentUser();
         if ($this->documentAccessDenied($docId, $doc, $user)) {
             $response->setStatusCode(403);
-            $this->render('errors.404', [], 'none');
+            $this->render('errors.403', [], 'none');
             return;
         }
 
