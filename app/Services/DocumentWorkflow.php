@@ -1414,7 +1414,7 @@ class DocumentWorkflow {
             } else {
                 // TAHAPAN FINAL: Alokasi nomor surat jika jenis dokumen mewajibkannya (ADR 0004)
                 if ((int)$doc['requires_letter_number'] === 1) {
-                    $academicUnitId = (int) ($doc['applicant_academic_unit_id'] ?: 2);
+                    $academicUnitId = self::resolveIssuingAcademicUnitId($db, $doc);
                     $allocatedLetterNumber = LetterNumberService::allocate(
                         $documentId,
                         $academicUnitId,
@@ -1426,7 +1426,7 @@ class DocumentWorkflow {
                 $sourcePdfPath = self::resolveStoredFilePath((string) ($doc['file_path'] ?? ''));
 
                 if ($sourcePdfPath !== null) {
-                    $stampedResult = self::stampFinalSignedPdf(
+                    $stampedResult = DocumentStampingService::stampFinalDocument(
                         $db,
                         $doc,
                         $step,
@@ -1842,13 +1842,15 @@ class DocumentWorkflow {
             $stamped = \App\Helpers\PdfSigner::stamp(
                 $sourcePdfPath,
                 $previewPath,
-                $signatureImagePath,
-                (string) $credential['signer_name'],
-                (string) $credential['signer_nip'],
-                (string) $doc['submission_code'],
-                'bottom_left',
-                'last',
-                $scan['markers'],
+                [
+                    'signature_image' => $signatureImagePath,
+                    'signer_name'     => (string) $credential['signer_name'],
+                    'signer_nim'      => (string) $credential['signer_nip'],
+                    'tracking_code'   => (string) $doc['submission_code'],
+                    'position'        => 'bottom_left',
+                    'target_page'     => 'last',
+                    'markers'         => $scan['markers'],
+                ],
                 $stampError
             );
             if (!$stamped) {
@@ -1869,78 +1871,27 @@ class DocumentWorkflow {
     }
 
     /**
-     * Menstempel tanda tangan visual, nomor surat resmi, dan QR verifikasi ke berkas PDF final.
-     *
-     * @return array{file_path: string, file_size: int, sha256: string}
+     * Memastikan Unit Akademik penerbit nomor surat tersedia dari dokumen atau profil pemohon.
+     * Menolak tanpa fallback statis bila tidak ditemukan.
      */
-    private static function stampFinalSignedPdf(
-        PDO $db,
-        array $doc,
-        array $step,
-        int $signerUserId,
-        string $sourcePdfPath,
-        string $allocatedLetterNumber
-    ): array {
-        $signatureMarker = \App\Models\DocumentType::signatureMarkerForRole((string) ($step['role_label'] ?? 'Penandatangan'));
-        $expectedMarkers = [$signatureMarker, '{{qr_verifikasi}}'];
-        if ($allocatedLetterNumber !== '') {
-            $expectedMarkers[] = '{{nomor_surat}}';
+    private static function resolveIssuingAcademicUnitId(PDO $db, array $doc): int {
+        $unitId = (int) ($doc['applicant_academic_unit_id'] ?? 0);
+        if ($unitId > 0) {
+            return $unitId;
         }
 
-        $scan = \App\Helpers\PdfSigner::scanMarkers($sourcePdfPath, $expectedMarkers);
-        $markers = is_array($scan['markers'] ?? null) ? $scan['markers'] : [];
-
-        $stmtCredential = $db->prepare("
-            SELECT usc.signature_image,
-                   COALESCE(l.name, st.name, u.email, 'Penandatangan') AS signer_name,
-                   COALESCE(l.nip, st.nip, '') AS signer_nip
-            FROM users u
-            LEFT JOIN user_signature_credentials usc ON usc.user_id = u.id
-            LEFT JOIN lecturers l ON l.user_id = u.id
-            LEFT JOIN staff st ON st.user_id = u.id
-            WHERE u.id = :user_id
-            LIMIT 1
-        ");
-        $stmtCredential->execute(['user_id' => $signerUserId]);
-        $credential = $stmtCredential->fetch(PDO::FETCH_ASSOC) ?: [];
-
-        $signatureImagePath = !empty($credential['signature_image'])
-            ? (self::resolveStoredFilePath((string) $credential['signature_image']) ?? '')
-            : '';
-
-        $safeCode = preg_replace('/[^A-Za-z0-9_-]/', '_', (string) ($doc['submission_code'] ?? ('DOC-' . $doc['id'])));
-        $signedRelPath = 'storage/uploads/documents/signed_' . $safeCode . '_' . bin2hex(random_bytes(4)) . '.pdf';
-        $outputAbsPath = BASE_PATH . '/public/' . $signedRelPath;
-
-        $stampError = null;
-        $stamped = \App\Helpers\PdfSigner::stamp(
-            $sourcePdfPath,
-            $outputAbsPath,
-            $signatureImagePath,
-            (string) ($credential['signer_name'] ?? 'Penandatangan'),
-            (string) ($credential['signer_nip'] ?? ''),
-            (string) $doc['submission_code'],
-            'bottom_left',
-            'last',
-            $markers,
-            $stampError,
-            $allocatedLetterNumber
-        );
-
-        if (!$stamped || !is_file($outputAbsPath)) {
-            throw new \RuntimeException('Gagal menstempel dokumen PDF final: ' . ($stampError ?: 'kesalahan tidak diketahui.'));
+        $applicantUserId = (int) ($doc['applicant_user_id'] ?? 0);
+        if ($applicantUserId > 0) {
+            $units = self::resolveApplicantAcademicUnits($db, [
+                'applicant_type'    => (string) ($doc['applicant_type'] ?? ''),
+                'applicant_user_id' => $applicantUserId,
+            ]);
+            if (!empty($units[0])) {
+                return (int) $units[0];
+            }
         }
 
-        $finalSha256 = hash_file('sha256', $outputAbsPath);
-        if ($finalSha256 === false || $finalSha256 === '') {
-            throw new \RuntimeException('Gagal menghitung hash SHA-256 berkas PDF final.');
-        }
-
-        return [
-            'file_path' => $signedRelPath,
-            'file_size' => (int) (filesize($outputAbsPath) ?: 0),
-            'sha256'    => $finalSha256,
-        ];
+        throw new \RuntimeException('Unit akademik penerbit nomor surat tidak ditemukan pada dokumen atau profil pemohon.');
     }
 
     /**

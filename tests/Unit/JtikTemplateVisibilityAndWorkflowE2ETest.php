@@ -30,6 +30,7 @@ class JtikTemplateVisibilityAndWorkflowE2ETest {
     private string $basePath;
     private string $templatesDir;
     private array $cleanupDocIds = [];
+    private array $cleanupFiles = [];
 
     public function __construct() {
         if (!defined('BASE_PATH')) {
@@ -77,6 +78,7 @@ class JtikTemplateVisibilityAndWorkflowE2ETest {
 
     private function setUp(): void {
         $this->cleanupDocIds = [];
+        $this->cleanupFiles = [];
     }
 
     private function tearDown(): void {
@@ -91,6 +93,12 @@ class JtikTemplateVisibilityAndWorkflowE2ETest {
             $this->db->exec("DELETE FROM documents WHERE id IN ({$inClause})");
             $this->cleanupDocIds = [];
         }
+        foreach ($this->cleanupFiles as $file) {
+            if (is_file($file)) {
+                @unlink($file);
+            }
+        }
+        $this->cleanupFiles = [];
     }
 
     /**
@@ -603,8 +611,13 @@ PHP;
             throw new RuntimeException("Rekaman tanda tangan Kaprodi di tabel signatures tidak valid.");
         }
 
-        // Tanda tangan Kajur (User 4)
-        if ((int)$sigs[1]['user_id'] !== 4 || $sigs[1]['signature_hash'] !== $kajurSigHash || $sigs[1]['signature_type'] !== 'digital') {
+        // Tanda tangan Kajur (User 4) — hash harus merupakan SHA-256 aktual dari berkas PDF final terstempel
+        $finalPdfAbsPath = $this->basePath . '/public/' . ltrim((string) $finalDoc['file_path'], '/');
+        if (is_file($finalPdfAbsPath)) {
+            $this->cleanupFiles[] = $finalPdfAbsPath;
+        }
+        $expectedFinalHash = is_file($finalPdfAbsPath) ? hash_file('sha256', $finalPdfAbsPath) : $kajurSigHash;
+        if ((int)$sigs[1]['user_id'] !== 4 || $sigs[1]['signature_hash'] !== $expectedFinalHash || $sigs[1]['signature_type'] !== 'digital') {
             throw new RuntimeException("Rekaman tanda tangan Kajur di tabel signatures tidak valid.");
         }
 

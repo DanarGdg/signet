@@ -27,6 +27,8 @@ class DocumentWorkflowTest {
         $methods = [
             'testPejabatSubmissionCycleAndFinalization',
             'testFinalDigitalSignStampsPdfRecordsFinalVersionAndActualSha256Hash',
+            'testFinalDigitalSignRejectsMissingAcademicUnitWithoutFallback',
+            'testCliQrVerificationUrlUsesConfiguredBaseUrlNotLocalhost',
             'testRevisionCycle',
             'testRejectionAndWithdrawal',
             'testAtomicRollbackOnSignatureFailure',
@@ -290,6 +292,66 @@ JS;
 
         $stampJs = file_get_contents(BASE_PATH . '/bin/stamp_pdf.js') ?: '';
         $this->assertTrue(strpos($stampJs, 'http://localhost:8000') === false, "bin/stamp_pdf.js tidak boleh meng-hardcode http://localhost:8000");
+    }
+
+    /**
+     * Uji bahwa finalisasi mewajibkan Unit Akademik penerbit tanpa fallback statis ID 2.
+     */
+    public function testFinalDigitalSignRejectsMissingAcademicUnitWithoutFallback(): void {
+        $subCode = 'TEST-WF-NOUNIT-' . bin2hex(random_bytes(4));
+        $routeSteps = [
+            [
+                'step_order'       => 1,
+                'approver_user_id' => 4,
+                'role_type'        => 'penandatangan',
+                'role_label'       => 'Kajur',
+                'action_type'      => 'sign',
+            ],
+        ];
+
+        $docId = DocumentWorkflow::createSubmission(
+            [
+                'submission_code'            => $subCode,
+                'title'                      => 'Uji Penolakan Tanpa Unit Akademik',
+                'subject'                    => 'Validasi Unit Penerbit',
+                'document_type_id'           => 1,
+                'created_by'                 => 4,
+                'applicant_type'             => 'mahasiswa',
+                'applicant_user_id'          => null,
+                'applicant_academic_unit_id' => 2,
+                'route_type'                 => 'pejabat',
+                'status'                     => 'draft',
+            ],
+            $routeSteps,
+            4,
+            'uploads/missing_unit_test.pdf',
+            1024
+        );
+        $this->cleanupDocIds[] = $docId;
+
+        DocumentWorkflow::submitDraft($docId, 4);
+        DocumentWorkflow::forwardByStaff($docId, 2, null, 'Diteruskan');
+
+        // Kosongkan unit akademik dokumen sebelum finalisasi untuk menguji penolakan tanpa fallback statis ID 2
+        $this->db->prepare("UPDATE documents SET applicant_academic_unit_id = NULL WHERE id = :id")
+            ->execute(['id' => $docId]);
+
+        $caught = false;
+        try {
+            DocumentWorkflow::signStep($docId, 1, 4, 'password123', hash('sha256', $subCode));
+        } catch (\RuntimeException $e) {
+            $caught = trim($e->getMessage()) !== '';
+        }
+        $this->assertTrue($caught, "Finalisasi tanpa Unit Akademik penerbit harus melempar RuntimeException tanpa fallback ID 2");
+    }
+
+    /**
+     * Uji bahwa URL QR verifikasi dokumen pada CLI memakai canonical base URL konfigurasi, bukan localhost.
+     */
+    public function testCliQrVerificationUrlUsesConfiguredBaseUrlNotLocalhost(): void {
+        $url = \App\Helpers\QrCodeHelper::formatQrPayload('PGJ-2026-0001', '0001/TI/SK-AKTIF/XI/2026');
+        $this->assertTrue(strpos($url, 'localhost') === false, "URL QR CLI tidak boleh mengarah ke localhost ({$url})");
+        $this->assertTrue(str_contains($url, '/verification?code='), "URL QR harus mengarah ke endpoint verifikasi");
     }
 
     /**

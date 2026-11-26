@@ -90,21 +90,24 @@ class PdfSigner {
      * Stempel tanda tangan dan QR code langsung ke file PDF.
      * Mendukung penempatan pada koordinat penanda variabel jika tersedia.
      *
+     * @param array{
+     *     signature_image?: string,
+     *     signer_name?: string,
+     *     signer_nim?: string,
+     *     tracking_code?: string,
+     *     position?: string,
+     *     target_page?: string|int,
+     *     markers?: array|null,
+     *     letter_number?: string,
+     *     verify_url?: string|null
+     * } $options Opsi stamping PDF
      * @param string|null $error Diisi pesan kegagalan bila return value false.
      */
     public static function stamp(
         string $sourcePdfPath,
         string $outputPdfPath,
-        string $signatureImagePath,
-        string $signerName,
-        string $signerNim,
-        string $trackingCode,
-        string $position = 'bottom_left',
-        string|int $targetPage = 'last',
-        ?array $markers = null,
-        ?string &$error = null,
-        string $letterNumber = '',
-        ?string $verifyUrl = null
+        array $options = [],
+        ?string &$error = null
     ): bool {
         $error = null;
 
@@ -131,10 +134,20 @@ class PdfSigner {
             return false;
         }
 
+        $signatureImagePath = (string) ($options['signature_image'] ?? '');
+        $signerName         = (string) ($options['signer_name'] ?? 'Penandatangan');
+        $signerNim          = (string) ($options['signer_nim'] ?? '');
+        $trackingCode       = (string) ($options['tracking_code'] ?? '');
+        $position           = (string) ($options['position'] ?? 'bottom_left');
+        $targetPage         = (string) ($options['target_page'] ?? 'last');
+        $markers            = $options['markers'] ?? null;
+        $letterNumber       = (string) ($options['letter_number'] ?? '');
+        $verifyUrl          = $options['verify_url'] ?? null;
+
         $sigArg = (!empty($signatureImagePath) && file_exists($signatureImagePath)) ? $signatureImagePath : 'none';
 
         $markerArg = '';
-        if (!empty($markers)) {
+        if (!empty($markers) && is_array($markers)) {
             $encoded = json_encode($markers, JSON_UNESCAPED_UNICODE);
             if ($encoded === false) {
                 $error = 'Data penanda tidak dapat dibaca.';
@@ -160,7 +173,7 @@ class PdfSigner {
             $signerNim,
             $trackingCode,
             $position,
-            (string)$targetPage,
+            $targetPage,
             $markerArg,
             $letterNumber,
             $resolvedVerifyUrl,
