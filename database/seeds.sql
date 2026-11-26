@@ -893,20 +893,23 @@ WHERE NOT EXISTS (SELECT 1 FROM admin_import_batches WHERE id = 1);
 -- ----------------------------------------------------------------------------
 -- 7. Master Jenis Dokumen
 -- ----------------------------------------------------------------------------
-INSERT INTO document_types (id, name, code, category, review_scope, academic_unit_id, requires_letter_number, description, is_active) VALUES
-(1, 'Surat Keterangan Mahasiswa Aktif', 'SK-AKTIF', 'pejabat', 'jurusan', 1, 1, 'Surat keterangan resmi status keaktifan mahasiswa di lingkungan Jurusan Teknik Informatika dan Komputer.', 1),
-(2, 'Surat Pengantar Magang', 'SP-MAGANG', 'pejabat', 'jurusan', 1, 1, 'Surat pengantar resmi permohonan pelaksanaan Praktik Kerja Lapangan / Magang Industri ke instansi mitra.', 1),
-(3, 'Surat Persetujuan MBKM', 'ACC-MBKM', 'pejabat', 'prodi', 1, 1, 'Surat persetujuan resmi partisipasi program Merdeka Belajar Kampus Merdeka dari Program Studi.', 1),
-(4, 'Persetujuan Pembimbing Tugas Akhir', 'ACC-TA', 'langsung_dosen', 'dosen', 1, 0, 'Lembar pengesahan dan persetujuan naskah Tugas Akhir / Skripsi oleh dosen pembimbing.', 1),
-(5, 'Surat Bebas Perpustakaan / Mandiri', 'SBM-01', 'tanda_tangan_mandiri', 'jurusan', 1, 0, 'Dokumen pernyataan bebas pinjaman dan tanggungan perpustakaan yang ditandatangani mandiri oleh mahasiswa.', 1),
-(6, 'Surat Rekomendasi Lomba', 'REC-LOMBA', 'pejabat', 'jurusan', 1, 1, 'Surat rekomendasi resmi dari pimpinan jurusan untuk delegasi dan partisipasi kompetisi mahasiswa.', 1)
+INSERT INTO document_types (id, name, code, category, review_scope, academic_unit_id, requires_letter_number, description, editable_rules, restricted_rules, format_rules, is_active) VALUES
+(1, 'Surat Keterangan Mahasiswa Aktif', 'SK-AKTIF', 'pejabat', 'jurusan', 1, 1, 'Surat keterangan resmi status keaktifan mahasiswa di lingkungan Jurusan Teknik Informatika dan Komputer.', '["Nama lengkap, NIM, dan program studi","Semester dan tahun akademik berjalan","Keperluan pengajuan surat"]', '["Kop surat resmi dan logo PNJ","Susunan paragraf pernyataan aktif","Blok tanda tangan pejabat dan penanda sistem"]', '["Times New Roman 12 • Kertas A4","Simpan dan unggah dalam format PDF maksimal 5 MB"]', 1),
+(2, 'Surat Pengantar Magang', 'SP-MAGANG', 'pejabat', 'jurusan', 1, 1, 'Surat pengantar resmi permohonan pelaksanaan Praktik Kerja Lapangan / Magang Industri ke instansi mitra.', '["Nama, NIM, dan program studi","Nama instansi/perusahaan dan alamat tujuan","Periode pelaksanaan magang","Tanggal surat"]', '["Kop surat resmi dan logo PNJ","Susunan paragraf dan kalimat penutup","Blok tanda tangan pejabat dan penanda sistem"]', '["Times New Roman 12 • Kertas A4","Simpan dan unggah dalam format PDF maksimal 5 MB"]', 1),
+(3, 'Surat Persetujuan MBKM', 'ACC-MBKM', 'pejabat', 'prodi', 1, 1, 'Surat persetujuan resmi partisipasi program Merdeka Belajar Kampus Merdeka dari Program Studi.', '["Nama, NIM, dan program studi","Nama program dan mitra MBKM","Periode dan konversi SKS yang diajukan"]', '["Kop surat resmi dan logo PNJ","Klausul persetujuan program studi","Blok tanda tangan Kaprodi dan penanda sistem"]', '["Times New Roman 12 • Kertas A4","Simpan dan unggah dalam format PDF maksimal 5 MB"]', 1),
+(4, 'Persetujuan Pembimbing Tugas Akhir', 'ACC-TA', 'langsung_dosen', 'dosen', 1, 0, 'Lembar pengesahan dan persetujuan naskah Tugas Akhir / Skripsi oleh dosen pembimbing.', '["Nama, NIM, dan program studi","Judul Tugas Akhir / Skripsi","Nama dosen pembimbing dan tanggal persetujuan"]', '["Header lembar pengesahan resmi","Teks pernyataan persetujuan naskah","Penanda tanda tangan mahasiswa, dosen, dan QR verifikasi"]', '["Times New Roman 12 • Kertas A4","Simpan dan unggah dalam format PDF maksimal 5 MB"]', 1),
+(5, 'Surat Bebas Perpustakaan / Mandiri', 'SBM-01', 'tanda_tangan_mandiri', 'jurusan', 1, 0, 'Dokumen pernyataan bebas pinjaman dan tanggungan perpustakaan yang ditandatangani mandiri oleh mahasiswa.', '["Nama lengkap, NIM, dan program studi","Tanggal pernyataan bebas pustaka"]', '["Kop dan judul surat pernyataan","Isi pernyataan bebas pinjaman perpustakaan","Penanda tanda tangan mandiri dan QR verifikasi"]', '["Times New Roman 12 • Kertas A4","Simpan dan unggah dalam format PDF maksimal 5 MB"]', 1),
+(6, 'Surat Rekomendasi Lomba', 'REC-LOMBA', 'pejabat', 'jurusan', 1, 1, 'Surat rekomendasi resmi dari pimpinan jurusan untuk delegasi dan partisipasi kompetisi mahasiswa.', '["Nama, NIM, dan program studi peserta","Nama kompetisi, penyelenggara, dan tanggal pelaksanaan","Judul karya atau kategori lomba"]', '["Kop surat resmi dan logo PNJ","Susunan paragraf rekomendasi pimpinan","Blok tanda tangan Kajur dan penanda sistem"]', '["Times New Roman 12 • Kertas A4","Simpan dan unggah dalam format PDF maksimal 5 MB"]', 1)
 ON DUPLICATE KEY UPDATE 
     name = VALUES(name), 
     category = VALUES(category), 
     review_scope = VALUES(review_scope),
     academic_unit_id = VALUES(academic_unit_id),
     requires_letter_number = VALUES(requires_letter_number),
-    description = VALUES(description);
+    description = VALUES(description),
+    editable_rules = VALUES(editable_rules),
+    restricted_rules = VALUES(restricted_rules),
+    format_rules = VALUES(format_rules);
 
 -- ----------------------------------------------------------------------------
 -- 8. Master Template Dokumen & Riwayat Versi Resmi

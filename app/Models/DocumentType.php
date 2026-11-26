@@ -17,25 +17,25 @@ class DocumentType extends Model {
      * @return string[]
      */
     public function decodeTemplateRules(mixed $raw): array {
-        if (is_array($raw)) {
-            $items = $raw;
-        } elseif (is_string($raw) && trim($raw) !== '') {
-            $decoded = json_decode($raw, true);
-            $items = is_array($decoded) ? $decoded : (preg_split('/[\r\n,]+/', $raw) ?: []);
-        } else {
-            return [];
-        }
-
-        return array_values(array_filter(array_map(
-            static fn ($item): string => trim((string) $item),
-            $items
-        ), static fn (string $item): bool => $item !== ''));
+        return $this->normalizeRuleItems($raw, true);
     }
 
     /**
      * Menyandikan daftar aturan/penanda menjadi JSON array string, atau NULL jika kosong.
      */
     public function encodeTemplateRules(mixed $raw, bool $splitByComma = true): ?string {
+        $clean = $this->normalizeRuleItems($raw, $splitByComma);
+        if ($clean === []) {
+            return null;
+        }
+
+        return json_encode($clean, JSON_UNESCAPED_UNICODE);
+    }
+
+    /**
+     * @return string[]
+     */
+    private function normalizeRuleItems(mixed $raw, bool $splitByComma = true): array {
         if (is_array($raw)) {
             $items = $raw;
         } elseif (is_string($raw) && trim($raw) !== '') {
@@ -47,19 +47,13 @@ class DocumentType extends Model {
                 $items = preg_split($pattern, $raw) ?: [];
             }
         } else {
-            return null;
+            return [];
         }
 
-        $clean = array_values(array_filter(array_map(
+        return array_values(array_filter(array_map(
             static fn ($item): string => trim((string) $item),
             $items
         ), static fn (string $item): bool => $item !== ''));
-
-        if ($clean === []) {
-            return null;
-        }
-
-        return json_encode($clean, JSON_UNESCAPED_UNICODE);
     }
 
     /**
@@ -689,7 +683,7 @@ class DocumentType extends Model {
         $editableRules = $this->encodeTemplateRules($data['editable_rules'] ?? null, false);
         $restrictedRules = $this->encodeTemplateRules($data['restricted_rules'] ?? null, false);
         $formatRules = $this->encodeTemplateRules($data['format_rules'] ?? null, false);
-        $systemPlaceholders = $this->encodeTemplateRules($data['system_placeholders'] ?? ($data['template_markers'] ?? null), true);
+        $systemPlaceholders = $this->encodeTemplateRules($data['system_placeholders'] ?? null, true);
 
         $this->db->beginTransaction();
         try {
@@ -776,9 +770,8 @@ class DocumentType extends Model {
         $formatRules = array_key_exists('format_rules', $data)
             ? $this->encodeTemplateRules($data['format_rules'], false)
             : ($current['format_rules'] ?? null);
-        $hasMarkersInput = array_key_exists('system_placeholders', $data) || array_key_exists('template_markers', $data);
-        $systemPlaceholders = $hasMarkersInput
-            ? $this->encodeTemplateRules($data['system_placeholders'] ?? ($data['template_markers'] ?? null), true)
+        $systemPlaceholders = array_key_exists('system_placeholders', $data)
+            ? $this->encodeTemplateRules($data['system_placeholders'], true)
             : ($current['system_placeholders'] ?? null);
 
         $this->db->beginTransaction();

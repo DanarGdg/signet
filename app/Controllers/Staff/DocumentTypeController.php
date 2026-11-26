@@ -140,12 +140,12 @@ class DocumentTypeController extends Controller {
         }
 
         try {
-            $newId = $typeModel->createType([
+            $newId = $typeModel->createType(array_merge([
                 'name'             => $name,
                 'description'      => $description,
                 'review_scope'     => $reviewScope,
                 'academic_unit_id' => $academicUnitId,
-            ]);
+            ], $this->extractRulesPayload($request)));
         } catch (\InvalidArgumentException $e) {
             Flash::set('danger', $e->getMessage());
             $this->redirect('/staff/document-types/create');
@@ -256,12 +256,12 @@ class DocumentTypeController extends Controller {
         }
 
         try {
-            $typeModel->updateType($typeId, [
+            $typeModel->updateType($typeId, array_merge([
                 'name'             => $name,
                 'description'      => $description,
                 'review_scope'     => $reviewScope,
                 'academic_unit_id' => $academicUnitId,
-            ], $managedUnitIds);
+            ], $this->extractRulesPayload($request)), $managedUnitIds);
         } catch (\InvalidArgumentException $e) {
             Flash::set('danger', $e->getMessage());
             $this->redirect('/staff/document-types/' . $typeId . '/edit');
@@ -375,5 +375,17 @@ class DocumentTypeController extends Controller {
         }
 
         return null;
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function extractRulesPayload(Request $request): array {
+        return [
+            'editable_rules'      => $request->input('editable_rules', ''),
+            'restricted_rules'    => $request->input('restricted_rules', ''),
+            'format_rules'        => $request->input('format_rules', ''),
+            'system_placeholders' => $request->input('template_markers', ''),
+        ];
     }
 }

@@ -138,56 +138,31 @@
                     </div>
                 </div>
 
-                <!-- Card 4: Aturan Template Tags -->
+                <!-- Card 4: Aturan Template & Penanda -->
                 <div class="form-section-card" style="margin-bottom: 0;">
-                    <h2 class="form-section-title">Template</h2>
+                    <h2 class="form-section-title">Aturan Template &amp; Penanda</h2>
 
-                    <!-- BOLEH DIUBAH -->
-                    <div class="rules-row">
-                        <div class="rules-label-col">BOLEH DIUBAH</div>
-                        <div class="rules-chips-col">
-                            <span class="rule-chip">Nama, NIM, dan program studi</span>
-                            <span class="rule-chip">Nama perusahaan dan kota tujuan</span>
-                            <span class="rule-chip">Periode magang</span>
-                            <span class="rule-chip">Tanggal surat</span>
-                            <button type="button" class="btn-rule-add">
-                                <svg width="12" height="12" viewBox="0 0 12 12" fill="none" xmlns="http://www.w3.org/2000/svg">
-                                    <path d="M6 2V10M2 6H10" stroke="#0C7D9E" stroke-width="1.5" stroke-linecap="round"/>
-                                </svg>
-                                <span>Tambah</span>
-                            </button>
-                        </div>
+                    <div class="form-field-group">
+                        <label class="form-field-label" for="input-editable-rules">BOLEH DIUBAH</label>
+                        <textarea name="editable_rules" id="input-editable-rules" rows="3" placeholder="Satu poin per baris, contoh:&#10;Nama, NIM, dan program studi&#10;Tanggal surat" class="form-control-signet" style="resize: vertical;"></textarea>
+                        <div class="form-field-subtext">Tuliskan satu poin aturan per baris.</div>
                     </div>
 
-                    <!-- JANGAN DIUBAH -->
-                    <div class="rules-row">
-                        <div class="rules-label-col">JANGAN DIUBAH</div>
-                        <div class="rules-chips-col" style="flex-direction: column; align-items: flex-start;">
-                            <span class="rule-chip">Kop Surat dan logo</span>
-                            <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
-                                <span class="rule-chip">Susunan parafraf dan kalimat penutup</span>
-                                <button type="button" class="btn-rule-add">
-                                    <svg width="12" height="12" viewBox="0 0 12 12" fill="none" xmlns="http://www.w3.org/2000/svg">
-                                        <path d="M6 2V10M2 6H10" stroke="#0C7D9E" stroke-width="1.5" stroke-linecap="round"/>
-                                    </svg>
-                                    <span>Tambah</span>
-                                </button>
-                            </div>
-                        </div>
+                    <div class="form-field-group">
+                        <label class="form-field-label" for="input-restricted-rules">JANGAN DIUBAH</label>
+                        <textarea name="restricted_rules" id="input-restricted-rules" rows="3" placeholder="Satu poin per baris, contoh:&#10;Kop surat resmi dan logo&#10;Blok tanda tangan pejabat" class="form-control-signet" style="resize: vertical;"></textarea>
+                        <div class="form-field-subtext">Bagian yang wajib dipertahankan mahasiswa.</div>
                     </div>
 
-                    <!-- FORMAT -->
-                    <div class="rules-row" style="margin-bottom: 16px;">
-                        <div class="rules-label-col">FORMAT</div>
-                        <div class="rules-chips-col">
-                            <span class="rule-chip" style="line-height: 1.45; padding: 6px 12px;">
-                                Times New Roman 12 • Kertas A4 • Simpan sebagai PDF<br>sebelum diunggah
-                            </span>
-                        </div>
+                    <div class="form-field-group">
+                        <label class="form-field-label" for="input-format-rules">FORMAT</label>
+                        <textarea name="format_rules" id="input-format-rules" rows="2" placeholder="Satu poin per baris, contoh:&#10;Times New Roman 12 • Kertas A4&#10;Simpan sebagai PDF maksimal 5 MB" class="form-control-signet" style="resize: vertical;"></textarea>
                     </div>
 
-                    <div style="border-top: 1px solid #DDE3EC; padding-top: 12px;">
-                        <div class="form-field-subtext" style="margin-top: 0;">Ditampilkan di halaman detail template mahasiswa.</div>
+                    <div class="form-field-group" style="margin-bottom: 0;">
+                        <label class="form-field-label" for="input-template-markers">PENANDA TEMPLATE</label>
+                        <textarea name="template_markers" id="input-template-markers" rows="2" placeholder="Contoh: {{nomor_surat}}, {{ttd_kajur}}, {{qr_verifikasi}}" class="form-control-signet" style="resize: vertical; font-family: 'IBM Plex Mono', monospace; font-size: 13px;">{{nomor_surat}},{{ttd_kajur}}</textarea>
+                        <div class="form-field-subtext">Pisahkan penanda dengan koma atau baris baru. Ditampilkan di halaman pengajuan mahasiswa.</div>
                     </div>
                 </div>
             </div>
@@ -261,7 +236,6 @@
                         <span class="badge-route-error">Error</span>
                         <span>Alur tidak valid: jabatan ganda.</span>
                     </div>
-                    <input type="hidden" name="template_markers" id="input-template-markers" value="{{nomor_surat}},{{ttd_kajur}}">
                 </div>
 
                 <!-- Card 2: Pratinjau untuk mahasiswa -->

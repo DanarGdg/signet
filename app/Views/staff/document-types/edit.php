@@ -7,6 +7,12 @@ $reviewScope = (string) ($type['review_scope'] ?? 'prodi');
 $ownershipUnitId = (int) ($type['academic_unit_id'] ?? 0);
 $ownershipUnitName = (string) ($type['academic_unit_name'] ?? 'unit akademik Anda');
 $examinerDisplay = $reviewScope === 'jurusan' ? 'Admin Jurusan' : 'Admin Prodi sesuai Prodi mahasiswa';
+$editableRulesText = implode("\n", is_array($type['editable_rules'] ?? null) ? $type['editable_rules'] : []);
+$restrictedRulesText = implode("\n", is_array($type['restricted_rules'] ?? null) ? $type['restricted_rules'] : []);
+$formatRulesText = implode("\n", is_array($type['format_rules'] ?? null) ? $type['format_rules'] : []);
+$storedMarkers = is_array($type['system_placeholders'] ?? null) ? $type['system_placeholders'] : [];
+$templateMarkersText = implode(', ', $storedMarkers);
+$detectedMarkersPreview = $storedMarkers !== [] ? $storedMarkers : ['{{nomor_surat}}', '{{ttd_kaprodi}}', '{{ttd_kajur}}', '{{qr_verifikasi}}'];
 ?>
 
 <div class="staff-queue-container">
@@ -164,13 +170,13 @@ $examinerDisplay = $reviewScope === 'jurusan' ? 'Admin Jurusan' : 'Admin Prodi s
                             PENANDA SISTEM TERDETEKSI
                         </div>
                         <div style="display: flex; flex-wrap: wrap; gap: 8px;">
-                            <?php foreach (['{{nomor_surat}}', '{{ttd_kaprodi}}', '{{ttd_kajur}}', '{{qr_verifikasi}}'] as $tag): ?>
+                            <?php foreach ($detectedMarkersPreview as $tag): ?>
                                 <span style="display: inline-flex; align-items: center; gap: 5px; padding: 5px 11px; background: #F1F5F9; border: 1px solid #E2E8F0; border-radius: 8px; font-family: 'IBM Plex Mono', monospace; font-size: 12px; color: #334155;">
                                     <svg width="10" height="12" viewBox="0 0 10 12" fill="none" xmlns="http://www.w3.org/2000/svg">
                                         <rect x="1" y="5" width="8" height="6" rx="1" stroke="#475569" stroke-width="1.2"/>
                                         <path d="M2.8 5V3.4C2.8 2.18 3.78 1.2 5 1.2C6.22 1.2 7.2 2.18 7.2 3.4V5" stroke="#475569" stroke-width="1.2"/>
                                     </svg>
-                                    <span><?= $tag ?></span>
+                                    <span><?= e((string) $tag) ?></span>
                                     <svg width="13" height="13" viewBox="0 0 13 13" fill="none" xmlns="http://www.w3.org/2000/svg">
                                         <circle cx="6.5" cy="6.5" r="5.5" stroke="#10B981" stroke-width="1.2"/>
                                         <path d="M4.2 6.5L5.8 8.1L8.8 5.1" stroke="#10B981" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
@@ -190,56 +196,31 @@ $examinerDisplay = $reviewScope === 'jurusan' ? 'Admin Jurusan' : 'Admin Prodi s
                     </div>
                 </div>
 
-                <!-- Card 4: Aturan Template Tags (Figma #253:818) -->
+                <!-- Card 4: Aturan Template & Penanda (Figma #253:818) -->
                 <div class="form-section-card" style="margin-bottom: 0;">
-                    <h2 class="form-section-title">Template</h2>
+                    <h2 class="form-section-title">Aturan Template &amp; Penanda</h2>
 
-                    <!-- BOLEH DIUBAH -->
-                    <div class="rules-row">
-                        <div class="rules-label-col">BOLEH DIUBAH</div>
-                        <div class="rules-chips-col">
-                            <span class="rule-chip">Nama, NIM, dan program studi</span>
-                            <span class="rule-chip">Nama perusahaan dan kota tujuan</span>
-                            <span class="rule-chip">Periode magang</span>
-                            <span class="rule-chip">Tanggal surat</span>
-                            <button type="button" class="btn-rule-add">
-                                <svg width="12" height="12" viewBox="0 0 12 12" fill="none" xmlns="http://www.w3.org/2000/svg">
-                                    <path d="M6 2V10M2 6H10" stroke="#0C7D9E" stroke-width="1.5" stroke-linecap="round"/>
-                                </svg>
-                                <span>Tambah</span>
-                            </button>
-                        </div>
+                    <div class="form-field-group">
+                        <label class="form-field-label" for="input-editable-rules">BOLEH DIUBAH</label>
+                        <textarea name="editable_rules" id="input-editable-rules" rows="3" placeholder="Satu poin per baris..." class="form-control-signet" style="resize: vertical;"><?= e($editableRulesText) ?></textarea>
+                        <div class="form-field-subtext">Tuliskan satu poin aturan per baris.</div>
                     </div>
 
-                    <!-- JANGAN DIUBAH -->
-                    <div class="rules-row">
-                        <div class="rules-label-col">JANGAN DIUBAH</div>
-                        <div class="rules-chips-col" style="flex-direction: column; align-items: flex-start;">
-                            <span class="rule-chip">Kop Surat dan logo</span>
-                            <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
-                                <span class="rule-chip">Susunan parafraf dan kalimat penutup</span>
-                                <button type="button" class="btn-rule-add">
-                                    <svg width="12" height="12" viewBox="0 0 12 12" fill="none" xmlns="http://www.w3.org/2000/svg">
-                                        <path d="M6 2V10M2 6H10" stroke="#0C7D9E" stroke-width="1.5" stroke-linecap="round"/>
-                                    </svg>
-                                    <span>Tambah</span>
-                                </button>
-                            </div>
-                        </div>
+                    <div class="form-field-group">
+                        <label class="form-field-label" for="input-restricted-rules">JANGAN DIUBAH</label>
+                        <textarea name="restricted_rules" id="input-restricted-rules" rows="3" placeholder="Satu poin per baris..." class="form-control-signet" style="resize: vertical;"><?= e($restrictedRulesText) ?></textarea>
+                        <div class="form-field-subtext">Bagian yang wajib dipertahankan mahasiswa.</div>
                     </div>
 
-                    <!-- FORMAT -->
-                    <div class="rules-row" style="margin-bottom: 16px;">
-                        <div class="rules-label-col">FORMAT</div>
-                        <div class="rules-chips-col">
-                            <span class="rule-chip" style="line-height: 1.45; padding: 6px 12px;">
-                                Times New Roman 12 • Kertas A4 • Simpan sebagai PDF<br>sebelum diunggah
-                            </span>
-                        </div>
+                    <div class="form-field-group">
+                        <label class="form-field-label" for="input-format-rules">FORMAT</label>
+                        <textarea name="format_rules" id="input-format-rules" rows="2" placeholder="Satu poin per baris..." class="form-control-signet" style="resize: vertical;"><?= e($formatRulesText) ?></textarea>
                     </div>
 
-                    <div style="border-top: 1px solid #DDE3EC; padding-top: 12px;">
-                        <div class="form-field-subtext" style="margin-top: 0;">Ditampilkan di halaman detail template mahasiswa.</div>
+                    <div class="form-field-group" style="margin-bottom: 0;">
+                        <label class="form-field-label" for="input-template-markers">PENANDA TEMPLATE</label>
+                        <textarea name="template_markers" id="input-template-markers" rows="2" placeholder="Contoh: {{nomor_surat}}, {{ttd_kajur}}, {{qr_verifikasi}}" class="form-control-signet" style="resize: vertical; font-family: 'IBM Plex Mono', monospace; font-size: 13px;"><?= e($templateMarkersText) ?></textarea>
+                        <div class="form-field-subtext">Ditampilkan di halaman detail template dan pengajuan mahasiswa.</div>
                     </div>
                 </div>
             </div>
@@ -380,7 +361,6 @@ $examinerDisplay = $reviewScope === 'jurusan' ? 'Admin Jurusan' : 'Admin Prodi s
                         <span class="badge-route-error">Error</span>
                         <span>Alur tidak valid: jabatan ganda.</span>
                     </div>
-                    <input type="hidden" name="template_markers" id="input-template-markers" value="{{nomor_surat}},{{ttd_kajur}}">
                 </div>
 
                 <!-- Card 2: Pratinjau untuk mahasiswa (Figma #253:952) -->
