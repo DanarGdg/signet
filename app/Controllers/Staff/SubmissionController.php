@@ -55,6 +55,32 @@ class SubmissionController extends Controller {
         $old    = Session::get('old_input', []);
         $errors = Session::get('form_errors', []);
 
+        // Deteksi parameter ?from=<id> dari tombol Ajukan Ulang / Unggah Ulang pada Pengajuan Saya (Ticket 07)
+        $fromDocId = (int) ($request->input('from') ?? $request->query('from', 0));
+        if ($fromDocId > 0) {
+            $resubmitSource = $this->model->findResubmissionSource($fromDocId, $userId);
+            if ($resubmitSource !== null) {
+                if (empty($old['title'])) {
+                    $old['title'] = $resubmitSource['title'];
+                }
+                if (empty($old['document_type_id']) && $resubmitSource['document_type_id'] > 0) {
+                    $old['document_type_id'] = $resubmitSource['document_type_id'];
+                }
+                if (empty($old['subject_type'])) {
+                    $old['subject_type'] = $resubmitSource['subject_type'];
+                }
+                if (empty($old['applicant_id']) && $resubmitSource['applicant_id'] > 0) {
+                    $old['applicant_id'] = $resubmitSource['applicant_id'];
+                }
+                if ((!isset($old['notes']) || $old['notes'] === '') && $resubmitSource['notes'] !== '') {
+                    $old['notes'] = $resubmitSource['notes'];
+                }
+                if (empty($old['route_steps']) && !empty($resubmitSource['route_steps'])) {
+                    $old['route_steps'] = json_encode($resubmitSource['route_steps']);
+                }
+            }
+        }
+
         // Deteksi parameter from_request dari tiket permohonan dosen (Issue 03 / ADR 0007)
         $fromRequestId = (int) ($request->input('from_request') ?? $request->query('from_request', 0));
         $requestTicket = null;

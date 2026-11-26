@@ -158,15 +158,7 @@ $thStyle = 'padding: 12px 24px; font-size: 12px; font-weight: 700; color: #64748
             </div>
 
             <!-- Footer -->
-            <div style="margin-top: 16px; padding-top: 16px; border-top: 1px solid #F1F5F9; display: flex; justify-content: space-between; align-items: center; font-size: 16px; color: var(--text-secondary); flex-wrap: wrap; gap: 12px;">
-                <div>Menampilkan <?= count($documents) ?> dari <?= (int) $totalCount ?> dokumen</div>
-                <!-- TODO: Ganti dengan pagination asli saat data sudah dari database. -->
-                <div style="display: flex; gap: 4px;">
-                    <button type="button" class="btn" style="padding: 6px 12px; font-size: 14px; background: var(--white); border: 1px solid var(--stroke);" disabled>&larr;</button>
-                    <button type="button" class="btn btn-primary" style="padding: 6px 12px; font-size: 14px;">1</button>
-                    <button type="button" class="btn" style="padding: 6px 12px; font-size: 14px; background: var(--white); border: 1px solid var(--stroke);" disabled>&rarr;</button>
-                </div>
-            </div>
+            <?php include BASE_PATH . '/app/Views/staff/pengajuan-saya/partials/pagination.php'; ?>
         </div>
     <?php endif; ?>
 </div>

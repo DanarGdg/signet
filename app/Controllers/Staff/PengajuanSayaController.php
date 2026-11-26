@@ -25,6 +25,8 @@ use App\Services\DocumentWorkflow;
  */
 class PengajuanSayaController extends Controller {
 
+    private const PER_PAGE = 10;
+
     private StaffSubmission $submissionModel;
     private User $userModel;
 
@@ -34,120 +36,110 @@ class PengajuanSayaController extends Controller {
     }
 
     public function inProgress(Request $request, Response $response): void {
-        $userId = (int) Session::get('user_id');
-        $user   = $this->userModel->find($userId) ?? Session::get('user');
-
-        $search   = trim((string) $request->input('search', ''));
-        $ownerKey = (string) $request->input('atas_nama', 'all');
-
-        $documents  = $this->submissionModel->getSubmissionsByStaff($userId, 'dalam_proses', $search, $ownerKey);
-        $totalCount = $this->submissionModel->countSubmissionsByStaff($userId, 'dalam_proses');
-
-        $documents = array_map(function (array $doc): array {
-            $doc['date_label'] = $this->formatTanggalIndoHari($doc['date']);
-            return $doc;
-        }, $documents);
-
-        $this->render('staff.pengajuan-saya.dalam-proses', [
-            'title'         => 'Pengajuan Saya Dalam Proses',
-            'user'          => $user,
-            'documents'     => $documents,
-            'totalCount'    => $totalCount,
-            'currentSearch' => $search,
-            'currentOwner'  => $ownerKey,
-            'breadcrumbs'   => [
-                'Pengajuan Saya' => null,
-                'Dalam Proses'   => null,
-            ],
-            'stylesheets'   => ['css/pengajuan-saya.css'],
-        ], 'staff');
+        $this->renderPaginatedTab($request, 'dalam_proses', 'staff.pengajuan-saya.dalam-proses', [
+            'title'      => 'Pengajuan Saya Dalam Proses',
+            'breadcrumb' => 'Dalam Proses',
+            'basePath'   => '/staff/pengajuan-saya/dalam-proses',
+            'mapper'     => function (array $doc): array {
+                $doc['date_label'] = $this->formatTanggalIndoHari($doc['date']);
+                return $doc;
+            },
+        ]);
     }
 
     public function revision(Request $request, Response $response): void {
-        $userId = (int) Session::get('user_id');
-        $user   = $this->userModel->find($userId) ?? Session::get('user');
-
-        $search    = trim((string) $request->input('search', ''));
-        $documents = $this->submissionModel->getSubmissionsByStaff($userId, 'perlu_revisi', $search);
-
-        $documents = array_map(function (array $doc): array {
-            $doc['date_label']        = $this->formatTanggalIndoPendek($doc['date']);
-            $doc['rejected_at_label'] = $this->formatTanggalIndoPanjang((string) $doc['rejected_at']);
-            return $doc;
-        }, $documents);
-
-        $this->render('staff.pengajuan-saya.perlu-revisi', [
-            'title'         => 'Pengajuan Saya Perlu Revisi',
-            'user'          => $user,
-            'documents'     => $documents,
-            'currentSearch' => $search,
-            'breadcrumbs'   => [
-                'Pengajuan Saya' => null,
-                'Perlu Revisi'   => null,
-            ],
-            'stylesheets'   => ['css/pengajuan-saya.css'],
-        ], 'staff');
+        $this->renderPaginatedTab($request, 'perlu_revisi', 'staff.pengajuan-saya.perlu-revisi', [
+            'title'      => 'Pengajuan Saya Perlu Revisi',
+            'breadcrumb' => 'Perlu Revisi',
+            'basePath'   => '/staff/pengajuan-saya/perlu-revisi',
+            'mapper'     => function (array $doc): array {
+                $doc['date_label']        = $this->formatTanggalIndoPendek($doc['date']);
+                $doc['rejected_at_label'] = $this->formatTanggalIndoPanjang((string) $doc['rejected_at']);
+                return $doc;
+            },
+        ]);
     }
 
     public function completed(Request $request, Response $response): void {
-        $userId = (int) Session::get('user_id');
-        $user   = $this->userModel->find($userId) ?? Session::get('user');
-
-        $search   = trim((string) $request->input('search', ''));
-        $ownerKey = (string) $request->input('atas_nama', 'all');
-
-        $documents  = $this->submissionModel->getSubmissionsByStaff($userId, 'selesai', $search, $ownerKey);
-        $totalCount = $this->submissionModel->countSubmissionsByStaff($userId, 'selesai');
-
-        $documents = array_map(function (array $doc): array {
-            $doc['date_label']      = $this->formatTanggalIndoHari($doc['date']);
-            $doc['completed_label'] = $this->formatTanggalIndoHari((string) $doc['completed_at']);
-            return $doc;
-        }, $documents);
-
-        $this->render('staff.pengajuan-saya.selesai', [
-            'title'         => 'Pengajuan Saya Selesai',
-            'user'          => $user,
-            'documents'     => $documents,
-            'totalCount'    => $totalCount,
-            'currentSearch' => $search,
-            'currentOwner'  => $ownerKey,
-            'breadcrumbs'   => [
-                'Pengajuan Saya' => null,
-                'Selesai'        => null,
-            ],
-            'stylesheets'   => ['css/pengajuan-saya.css'],
-        ], 'staff');
+        $this->renderPaginatedTab($request, 'selesai', 'staff.pengajuan-saya.selesai', [
+            'title'      => 'Pengajuan Saya Selesai',
+            'breadcrumb' => 'Selesai',
+            'basePath'   => '/staff/pengajuan-saya/selesai',
+            'mapper'     => function (array $doc): array {
+                $doc['date_label']      = $this->formatTanggalIndoHari($doc['date']);
+                $doc['completed_label'] = $this->formatTanggalIndoHari((string) $doc['completed_at']);
+                return $doc;
+            },
+        ]);
     }
 
     public function withdrawn(Request $request, Response $response): void {
+        $this->renderPaginatedTab($request, 'ditarik', 'staff.pengajuan-saya.ditarik', [
+            'title'      => 'Pengajuan Saya Ditarik',
+            'breadcrumb' => 'Ditarik',
+            'basePath'   => '/staff/pengajuan-saya/ditarik',
+            'mapper'     => function (array $doc): array {
+                $doc['date_label']      = $this->formatTanggalIndoHari($doc['date']);
+                $doc['withdrawn_label'] = $this->formatTanggalIndoHari((string) $doc['withdrawn_at']);
+                return $doc;
+            },
+        ]);
+    }
+
+    /**
+     * Render salah satu tab Pengajuan Saya dengan paginasi server berbasis basis data.
+     *
+     * @param array{title:string, breadcrumb:string, basePath:string, mapper:callable} $config
+     */
+    private function renderPaginatedTab(Request $request, string $tab, string $view, array $config): void {
         $userId = (int) Session::get('user_id');
         $user   = $this->userModel->find($userId) ?? Session::get('user');
 
         $search   = trim((string) $request->input('search', ''));
         $ownerKey = (string) $request->input('atas_nama', 'all');
+        if (!in_array($ownerKey, ['all', 'internal', 'student', 'lecturer'], true)) {
+            $ownerKey = 'all';
+        }
 
-        $documents  = $this->submissionModel->getSubmissionsByStaff($userId, 'ditarik', $search, $ownerKey);
-        $totalCount = $this->submissionModel->countSubmissionsByStaff($userId, 'ditarik');
+        $totalCount    = $this->submissionModel->countSubmissionsByStaff($userId, $tab);
+        $filteredCount = ($search === '' && $ownerKey === 'all')
+            ? $totalCount
+            : $this->submissionModel->countSubmissionsByStaff($userId, $tab, $search, $ownerKey);
 
-        $documents = array_map(function (array $doc): array {
-            $doc['date_label']      = $this->formatTanggalIndoHari($doc['date']);
-            $doc['withdrawn_label'] = $this->formatTanggalIndoHari((string) $doc['withdrawn_at']);
-            return $doc;
-        }, $documents);
+        $totalPages  = max(1, (int) ceil($filteredCount / self::PER_PAGE));
+        $currentPage = max(1, (int) $request->input('page', 1));
+        if ($currentPage > $totalPages) {
+            $currentPage = $totalPages;
+        }
+        $offset = ($currentPage - 1) * self::PER_PAGE;
 
-        $this->render('staff.pengajuan-saya.ditarik', [
-            'title'         => 'Pengajuan Saya Ditarik',
-            'user'          => $user,
-            'documents'     => $documents,
-            'totalCount'    => $totalCount,
-            'currentSearch' => $search,
-            'currentOwner'  => $ownerKey,
-            'breadcrumbs'   => [
-                'Pengajuan Saya' => null,
-                'Ditarik'        => null,
+        $documents = $this->submissionModel->getSubmissionsByStaff(
+            $userId,
+            $tab,
+            $search,
+            $ownerKey,
+            self::PER_PAGE,
+            $offset
+        );
+        $documents = array_map($config['mapper'], $documents);
+
+        $this->render($view, [
+            'title'          => $config['title'],
+            'user'           => $user,
+            'documents'      => $documents,
+            'totalCount'     => $totalCount,
+            'filteredCount'  => $filteredCount,
+            'currentPage'    => $currentPage,
+            'totalPages'     => $totalPages,
+            'perPage'        => self::PER_PAGE,
+            'currentSearch'  => $search,
+            'currentOwner'   => $ownerKey,
+            'paginationPath' => $config['basePath'],
+            'breadcrumbs'    => [
+                'Pengajuan Saya'      => null,
+                $config['breadcrumb'] => null,
             ],
-            'stylesheets'   => ['css/pengajuan-saya.css'],
+            'stylesheets'    => ['css/pengajuan-saya.css'],
         ], 'staff');
     }
 

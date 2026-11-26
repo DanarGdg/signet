@@ -84,7 +84,6 @@ if (!empty($submission['final'])) {
                     <span>Unduh Berkas Saya</span>
                 </a>
             <?php elseif ($isPerluRevisi): ?>
-                <!-- TODO: Halaman Ajukan Dokumen belum membaca parameter "from"; isi ulang form dari pengajuan ini nanti. -->
                 <a href="<?= $ajukanUlangUrl ?>" class="spd-btn spd-btn--primary">
                     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 17.929H6c-1.105 0-2-.895-2-2V7c0-1.105.895-2 2-2h12c1.105 0 2 .895 2 2v8.929c0 1.105-.895 2-2 2h-2"/><path d="M12 15V3M8 7l4-4 4 4"/></svg>
                     <span>Ajukan Ulang</span>
@@ -102,7 +101,6 @@ if (!empty($submission['final'])) {
                     <span>Unduh Dokumen Sah</span>
                 </a>
             <?php elseif ($isDitarik): ?>
-                <!-- TODO: Halaman Ajukan Dokumen belum membaca parameter "from"; isi ulang form dari pengajuan ini nanti. -->
                 <a href="<?= $ajukanUlangUrl ?>" class="spd-btn spd-btn--primary">
                     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 17.929H6c-1.105 0-2-.895-2-2V7c0-1.105.895-2 2-2h12c1.105 0 2 .895 2 2v8.929c0 1.105-.895 2-2 2h-2"/><path d="M12 15V3M8 7l4-4 4 4"/></svg>
                     <span>Ajukan Ulang</span>
@@ -241,7 +239,6 @@ if (!empty($submission['final'])) {
                     </div>
 
                     <?php if ($isPerluRevisi): ?>
-                        <!-- TODO: Halaman Ajukan Dokumen belum membaca parameter "from"; isi ulang form dari pengajuan ini nanti. -->
                         <div class="spd-card-footer">
                             <a href="<?= $ajukanUlangUrl ?>" class="spd-btn spd-btn--primary">
                                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 17.929H6c-1.105 0-2-.895-2-2V7c0-1.105.895-2 2-2h12c1.105 0 2 .895 2 2v8.929c0 1.105-.895 2-2 2h-2"/><path d="M12 15V3M8 7l4-4 4 4"/></svg>

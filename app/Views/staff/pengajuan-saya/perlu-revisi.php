@@ -1,6 +1,8 @@
 <?php
 $documents     = $documents ?? [];
+$totalCount    = $totalCount ?? count($documents);
 $currentSearch = $currentSearch ?? '';
+$currentOwner  = $currentOwner ?? 'all';
 ?>
 
 <div class="staff-queue-container" style="display: flex; flex-direction: column; gap: 24px; width: 100%; box-sizing: border-box;">
@@ -27,20 +29,26 @@ $currentSearch = $currentSearch ?? '';
         </a>
     </div>
 
-    <!-- Pencarian -->
-    <form action="<?= base_url('/staff/pengajuan-saya/perlu-revisi') ?>" method="GET"
+    <!-- Pencarian & filter -->
+    <form id="filterForm" action="<?= base_url('/staff/pengajuan-saya/perlu-revisi') ?>" method="GET"
           style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin: 0;">
         <div style="position: relative; min-width: 280px; flex: 1 1 280px;">
             <img src="<?= asset('assets/icons/icon_search.svg') ?>" alt="" style="position: absolute; left: 14px; top: 50%; transform: translateY(-50%); width: 18px; height: 18px; opacity: 0.5;">
             <input type="text" name="search" value="<?= e($currentSearch) ?>" placeholder="Cari nama dokumen atau kode pengajuan"
                    class="filter-control" style="width: 100%; padding: 0 14px 0 44px;">
         </div>
+
+        <?php include BASE_PATH . '/app/Views/staff/pengajuan-saya/partials/owner-filter.php'; ?>
     </form>
 
     <!-- Daftar kartu, atau kartu kosong bila tidak ada data -->
     <?php if (empty($documents)): ?>
         <div class="card" style="padding: 40px 24px; border-radius: 4px; background: #FFFFFF; border: 1px solid #E2E8F0; text-align: center; color: #5B6B82; font-size: 16px;">
-            Tidak ada dokumen yang perlu direvisi.
+            <?php if ($totalCount === 0): ?>
+                Tidak ada dokumen yang perlu direvisi.
+            <?php else: ?>
+                Tidak ada pengajuan yang cocok dengan pencarian atau filter Anda.
+            <?php endif; ?>
         </div>
     <?php else: ?>
         <div class="revision-card-list">
@@ -101,7 +109,6 @@ $currentSearch = $currentSearch ?? '';
                                 <polyline points="9 18 15 12 9 6"></polyline>
                             </svg>
                         </a>
-                        <!-- TODO: Halaman Ajukan Dokumen belum membaca parameter "from"; isi ulang form dari pengajuan ini nanti. -->
                         <a href="<?= base_url('/staff/submissions/create?from=' . (int) $doc['id']) ?>"
                            style="display: inline-flex; align-items: center; justify-content: center; gap: 10px; height: 44px; box-sizing: border-box; padding: 0 20px; font-weight: 600; font-size: 16px; border-radius: 8px; white-space: nowrap; background: #0C7D9E; color: #FFFFFF; text-decoration: none; transition: background 0.2s;"
                            onmouseover="this.style.background='#096A86'" onmouseout="this.style.background='#0C7D9E'">
@@ -114,6 +121,11 @@ $currentSearch = $currentSearch ?? '';
                     </div>
                 </div>
             <?php endforeach; ?>
+        </div>
+
+        <!-- Footer paginasi -->
+        <div class="card" style="padding: 0 24px 20px; border-radius: 4px; background: #FFFFFF; border: 1px solid #E2E8F0;">
+            <?php include BASE_PATH . '/app/Views/staff/pengajuan-saya/partials/pagination.php'; ?>
         </div>
     <?php endif; ?>
 </div>
