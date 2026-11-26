@@ -265,6 +265,24 @@ class DocumentType extends Model {
     }
 
     /**
+     * Mengambil satu jenis dokumen aktif berkategori tanda_tangan_mandiri.
+     */
+    public function findActiveSelfSignType(): ?array {
+        $stmt = $this->db->prepare("
+            SELECT dt.*, au.name AS academic_unit_name, au.type AS academic_unit_type
+            FROM {$this->table} dt
+            LEFT JOIN academic_units au ON au.id = dt.academic_unit_id
+            WHERE dt.category = 'tanda_tangan_mandiri'
+              AND dt.is_active = 1
+            ORDER BY dt.id ASC
+            LIMIT 1
+        ");
+        $stmt->execute();
+        $row = $stmt->fetch(PDO::FETCH_ASSOC);
+        return $row ? $this->hydrateRuleFields($row) : null;
+    }
+
+    /**
      * Jenis sistem tersembunyi untuk pengajuan "Lainnya" langsung ke dosen.
      */
     public function findActiveFallbackDosenType(): ?array {

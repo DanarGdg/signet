@@ -11,7 +11,7 @@ $docDraft = $docDraft ?? [
 $pdfUrl = base_url($docDraft['file_url'] ?? '/assets/docs/sample_template.pdf');
 $finalPdfUrl = !empty($docDraft['final_pdf_url']) ? $docDraft['final_pdf_url'] : (!empty($docDraft['signed_pdf_url']) ? base_url($docDraft['signed_pdf_url']) : $pdfUrl);
 $step2PdfUrl = !empty($docDraft['final_pdf_url']) ? $docDraft['final_pdf_url'] : (!empty($docDraft['signed_pdf_url']) ? base_url($docDraft['signed_pdf_url']) : $pdfUrl);
-$trackingCode = $_GET['code'] ?? ($docDraft['tracking_code'] ?? 'TS/' . date('Y') . '/0413');
+$trackingCode = $_GET['code'] ?? ($docDraft['tracking_code'] ?? '');
 $isUploaded = !empty($docDraft['uploaded']);
 $openPinModalOnLoad = (isset($_GET['modal']) && $_GET['modal'] === 'pin');
 ?>
@@ -1020,14 +1020,15 @@ async function handleFinalSign() {
 }
 
 function copyTrackingCode() {
-    const code = document.getElementById('step4TrackingCode')?.textContent || 'TS/2026/0413';
-    if (navigator.clipboard) {
+    const code = document.getElementById('step4TrackingCode')?.textContent || '';
+    if (code && navigator.clipboard) {
         navigator.clipboard.writeText(code);
     }
 }
 
 function copyVerifyLink() {
-    const code = document.getElementById('step4TrackingCode')?.textContent || 'TS/2026/0413';
+    const code = document.getElementById('step4TrackingCode')?.textContent || '';
+    if (!code) return;
     const link = window.location.origin + '<?= base_url('/verification') ?>?code=' + encodeURIComponent(code);
     if (navigator.clipboard) {
         navigator.clipboard.writeText(link);

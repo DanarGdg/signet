@@ -10,6 +10,7 @@ use App\Helpers\Session;
 use App\Helpers\Flash;
 use App\Models\User;
 use App\Models\Document;
+use App\Models\DocumentType;
 use App\Models\UserSignatureCredential;
 use App\Services\DocumentWorkflow;
 
@@ -40,6 +41,7 @@ class SelfSignController extends Controller {
         if ($cred) {
             $dbUser['signature_image'] = $cred['signature_image'] ?? $dbUser['signature_image'] ?? null;
             $dbUser['pin_hash'] = $cred['pin_hash'] ?? $dbUser['pin_hash'] ?? null;
+            $dbUser['signature_updated_at'] = $cred['updated_at'] ?? null;
         }
 
         return $dbUser;
@@ -49,10 +51,17 @@ class SelfSignController extends Controller {
      * Cek apakah dosen telah mengonfigurasi tanda tangan dan PIN.
      */
     public function isUserConfigured(?array $user): bool {
-        if (!$user) {
+        if (!$user || empty($user['pin_hash']) || empty($user['signature_image'])) {
             return false;
         }
-        return !empty($user['pin_hash']) && !empty($user['signature_image']);
+        $sigVal = trim((string) $user['signature_image']);
+        if ($sigVal === '' || $sigVal === 'storage/uploads/signatures/sample-preview.png') {
+            return false;
+        }
+        if (str_starts_with($sigVal, 'http://') || str_starts_with($sigVal, 'https://') || str_starts_with($sigVal, 'data:')) {
+            return true;
+        }
+        return is_file(BASE_PATH . '/public/' . ltrim($sigVal, '/'));
     }
 
     /**
@@ -103,15 +112,6 @@ class SelfSignController extends Controller {
             }
         }
         unset($item);
-
-        // Default mockup documents jika konfigurasi aktif tetapi riwayat kosong
-        if ($isConfigured && empty($allSelfSigned)) {
-            $allSelfSigned = [
-                ['id' => 1, 'title' => 'Surat_Tugas_Pengabdian_Masyarakat.pdf', 'tracking_number' => 'TS/2026/0512', 'created_at' => date('Y-m-d H:i:s', strtotime('-2 days'))],
-                ['id' => 2, 'title' => 'Formulir_Penilaian_Seminar_Proposal.pdf', 'tracking_number' => 'TS/2026/0488', 'created_at' => date('Y-m-d H:i:s', strtotime('-5 days'))],
-                ['id' => 3, 'title' => 'Surat_Pernyataan_Bebas_Plagiarisme_Buku.pdf', 'tracking_number' => 'TS/2026/0450', 'created_at' => date('Y-m-d H:i:s', strtotime('-12 days'))],
-            ];
-        }
 
         $totalSelfSigned = count($allSelfSigned);
         $perPage = 4;
@@ -271,7 +271,7 @@ class SelfSignController extends Controller {
             }
         }
 
-        $trackingCode = $this->generateTrackingCode(512);
+        $trackingCode = 'MND-' . date('Y') . '-' . str_pad((string) random_int(1000, 9999), 4, '0', STR_PAD_LEFT);
         $signedFileName = 'signed_dosen_' . time() . '_' . $cleanName;
         $signedOutputPath = $uploadDir . '/' . $signedFileName;
         $signedRelativeUrl = '/storage/uploads/documents/' . $signedFileName;
@@ -420,6 +420,17 @@ class SelfSignController extends Controller {
 
         $pinToPass = $credModel->resolvePinForWorkflow($userId, $pin);
 
+        $docTypeModel = new DocumentType();
+        $selfSignType = $docTypeModel->findActiveSelfSignType();
+        if (!$selfSignType) {
+            $this->json([
+                'status'  => 'error',
+                'message' => 'Jenis dokumen tanda tangan mandiri aktif tidak ditemukan di sistem.',
+            ], 422);
+            return;
+        }
+        $documentTypeId = (int) $selfSignType['id'];
+
         $draft = Session::get('dosen_self_sign_draft', []);
         $title = (string) ($body['title'] ?? ($draft['file_name'] ?? 'Dokumen_Tanda_Tangan_Mandiri_Dosen.pdf'));
         if (trim($title) === '') {
@@ -428,15 +439,13 @@ class SelfSignController extends Controller {
         $page = (string) ($body['page'] ?? '1');
         $position = (string) ($body['position'] ?? 'bottom_left');
 
-        $sourceFile = '';
-        if (!empty($draft['file_url'])) {
-            $candidate = BASE_PATH . '/public/' . ltrim($draft['file_url'], '/');
-            if (file_exists($candidate)) {
-                $sourceFile = $candidate;
-            }
-        }
-        if (empty($sourceFile)) {
-            $sourceFile = BASE_PATH . '/public/assets/docs/sample_template.pdf';
+        $sourceFile = resolve_stored_file_path($draft['file_url'] ?? null);
+        if (!$sourceFile) {
+            $this->json([
+                'status'  => 'error',
+                'message' => 'Berkas PDF sumber tidak ditemukan di penyimpanan. Silakan unggah ulang dokumen.',
+            ], 404);
+            return;
         }
 
         $cleanTitle = preg_replace('/[^a-zA-Z0-9_\-\.]/', '_', $title);
@@ -460,7 +469,9 @@ class SelfSignController extends Controller {
             }
         }
 
-        $tempTrackingCode = 'MND-' . date('Y') . '-' . str_pad((string)random_int(1000, 9999), 4, '0', STR_PAD_LEFT);
+        $tempTrackingCode = (!empty($draft['tracking_code']) && str_starts_with((string) $draft['tracking_code'], 'MND-'))
+            ? (string) $draft['tracking_code']
+            : ('MND-' . date('Y') . '-' . str_pad((string)random_int(1000, 9999), 4, '0', STR_PAD_LEFT));
 
         $stamped = false;
         if (file_exists($sourceFile)) {
@@ -499,7 +510,7 @@ class SelfSignController extends Controller {
         $documentData = [
             'submission_code'            => $tempTrackingCode,
             'title'                      => $title,
-            'document_type_id'           => 5, // Surat Bebas Perpustakaan / Mandiri
+            'document_type_id'           => $documentTypeId,
             'created_by'                 => $userId,
             'applicant_type'             => 'dosen',
             'applicant_user_id'          => $userId,
