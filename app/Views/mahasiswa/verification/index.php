@@ -81,6 +81,7 @@ if (!function_exists('getPersonInitials')) {
 
 $isNotFound = ($searched && ($statusType === 'not_found' || !$document));
 $isTampered = ($statusType === 'tampered');
+$isUnverifiableIntegrity = ($statusType === 'unverifiable_integrity');
 $isInProgress = ($statusType === 'in_progress');
 $isRevisionNeeded = ($statusType === 'revision_needed');
 $isRejected = ($statusType === 'rejected');
@@ -324,6 +325,28 @@ $timelineSteps = array_values(array_filter($verificationSteps, static function (
                         </h2>
                         <p style="font-size: 13px; color: #5B6B82; margin: 0; line-height: 1.4;">
                             Nomor ini terdaftar, tetapi isi berkas yang Anda unggah tidak sama dengan dokumen yang ditandatangani. Berkas kemungkinan telah diubah.
+                        </p>
+                    </div>
+                </div>
+
+                <?php elseif ($isUnverifiableIntegrity): ?>
+                <!-- =============================================================== -->
+                <!-- HEADER STATE: INTEGRITAS BELUM DAPAT DIVERIFIKASI               -->
+                <!-- =============================================================== -->
+                <div style="display: flex; align-items: center; gap: 16px; margin-bottom: 20px;">
+                    <div style="width: 44px; height: 44px; border-radius: 8px; background: #FEF3C7; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
+                        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#D97706" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <circle cx="12" cy="12" r="10"/>
+                            <line x1="12" y1="8" x2="12" y2="12"/>
+                            <line x1="12" y1="16" x2="12.01" y2="16"/>
+                        </svg>
+                    </div>
+                    <div>
+                        <h2 style="font-size: 18px; font-weight: 700; color: #B45309; margin: 0 0 2px 0;">
+                            Integritas berkas belum dapat diverifikasi
+                        </h2>
+                        <p style="font-size: 13px; color: #5B6B82; margin: 0; line-height: 1.4;">
+                            Dokumen ini terdaftar dan berstatus sah di sistem, tetapi berkas fisik referensi atau hash SHA-256 tidak tersedia sehingga keutuhan berkas unggahan tidak dapat diverifikasi secara kriptografis.
                         </p>
                     </div>
                 </div>

@@ -10,6 +10,7 @@ use App\Helpers\Session;
 use App\Helpers\Flash;
 use App\Helpers\PdfSigner;
 use App\Models\Document;
+use App\Services\DocumentWorkflow;
 
 class VerificationController extends Controller {
 
@@ -140,7 +141,10 @@ class VerificationController extends Controller {
 
             if ($hasUpload && $uploadedSha256 !== null && ($document['status'] ?? '') === 'signed') {
                 $canonicalSha256 = $this->resolveCanonicalSignedSha256($document);
-                if ($canonicalSha256 !== null && hash_equals(strtolower($canonicalSha256), strtolower($uploadedSha256))) {
+                if ($canonicalSha256 === null) {
+                    $isFileVerified = false;
+                    $statusType = 'unverifiable_integrity';
+                } elseif (hash_equals(strtolower($canonicalSha256), strtolower($uploadedSha256))) {
                     $isFileVerified = true;
                 } else {
                     $isFileVerified = false;
@@ -184,17 +188,11 @@ class VerificationController extends Controller {
         ]);
 
         foreach ($relPaths as $relPath) {
-            $cleanRel = ltrim(str_replace('\\', '/', $relPath), '/');
-            $candidates = [
-                BASE_PATH . '/public/' . $cleanRel,
-                BASE_PATH . '/' . $cleanRel,
-            ];
-            foreach ($candidates as $absPath) {
-                if (is_file($absPath)) {
-                    $fileHash = hash_file('sha256', $absPath);
-                    if (is_string($fileHash) && $fileHash !== '') {
-                        return $fileHash;
-                    }
+            $absPath = DocumentWorkflow::resolveStoredFilePath($relPath);
+            if ($absPath !== null) {
+                $fileHash = hash_file('sha256', $absPath);
+                if (is_string($fileHash) && $fileHash !== '') {
+                    return $fileHash;
                 }
             }
         }
@@ -212,7 +210,7 @@ class VerificationController extends Controller {
      */
     private function renderVerificationView(array $data): void {
         $userRole = (string) Session::get('role', 'guest');
-        $layout = in_array($userRole, ['dosen', 'verifikator', 'penandatangan'], true)
+        $layout = $userRole === 'dosen'
             ? 'dosen'
             : ($userRole === 'staff_tu' ? 'staff' : 'app');
 

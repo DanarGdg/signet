@@ -30,6 +30,7 @@ class PublicVerificationIntegrationTest {
             'testStateParameterSimulationIsRemoved',
             'testValidSignedPdfUploadExtractsCodeAndVerifiesSha256',
             'testOneByteModifiedPdfWithOriginalFilenameIsFlaggedTampered',
+            'testSignedDocumentWithoutReferenceFileOrHashIsNotFlaggedTampered',
             'testFakeCodeReturnNotFound',
             'testSelfSignAndDirectLecturerRoutesRenderFromDatabase',
         ];
@@ -175,15 +176,16 @@ class PublicVerificationIntegrationTest {
         $stamped = PdfSigner::stamp(
             $sourcePdf,
             $signedAbsPath,
-            '',
-            (string) $lecturers[1]['name'],
-            (string) ($lecturers[1]['nip'] ?? '198001012005011001'),
-            $submissionCode,
-            'bottom_left',
-            'last',
-            null,
-            $stampError,
-            (string) ($letterNumber ?? '')
+            [
+                'signature_image' => '',
+                'signer_name'     => (string) $lecturers[1]['name'],
+                'signer_nim'      => (string) ($lecturers[1]['nip'] ?? '198001012005011001'),
+                'tracking_code'   => $submissionCode,
+                'position'        => 'bottom_left',
+                'target_page'     => 'last',
+                'letter_number'   => (string) ($letterNumber ?? ''),
+            ],
+            $stampError
         );
         $this->assertTrue($stamped && is_file($signedAbsPath), 'Gagal menstempel PDF uji: ' . ($stampError ?? 'unknown'));
 
@@ -365,6 +367,41 @@ class PublicVerificationIntegrationTest {
         $this->assertStringContains('Isi berkas berbeda', $html, 'PDF yang dimodifikasi 1 byte harus terdeteksi sebagai Isi berkas berbeda.');
         $this->assertStringNotContains('Dokumen asli', $html, 'PDF yang dimodifikasi tidak boleh berstatus Dokumen asli.');
         $this->assertStringContains($fx['sig_name'], $html, 'Lini masa DB tetap harus merender penandatangan asli dokumen.');
+    }
+
+    public function testSignedDocumentWithoutReferenceFileOrHashIsNotFlaggedTampered(): void {
+        $fx = $this->createSampleSignedDocument('pejabat');
+
+        // Hapus berkas fisik referensi dan kosongkan hash SHA-256 64-hex untuk mensimulasikan data legacy tanpa referensi
+        @unlink($fx['signed_abs_path']);
+        $this->db->prepare("UPDATE documents SET file_path = 'storage/uploads/documents/missing_nonexistent.pdf' WHERE id = :id")
+            ->execute(['id' => $fx['doc_id']]);
+        $this->db->prepare("UPDATE document_versions SET file_path = 'storage/uploads/documents/missing_nonexistent.pdf' WHERE document_id = :id")
+            ->execute(['id' => $fx['doc_id']]);
+        $this->db->prepare("UPDATE signatures SET signature_hash = 'legacy-non-sha256' WHERE document_id = :id")
+            ->execute(['id' => $fx['doc_id']]);
+
+        $dummyPdf = $this->findAnyExistingPdf();
+        $uploadTmp = sys_get_temp_dir() . '/verify_noref_' . uniqid() . '.pdf';
+        copy($dummyPdf, $uploadTmp);
+        $this->cleanupFiles[] = $uploadTmp;
+
+        $html = $this->captureCheck([
+            'tab'  => 'upload',
+            'code' => $fx['submission_code'],
+        ], [
+            'document_file' => [
+                'name'     => $fx['submission_code'] . '.pdf',
+                'type'     => 'application/pdf',
+                'tmp_name' => $uploadTmp,
+                'error'    => UPLOAD_ERR_OK,
+                'size'     => filesize($uploadTmp),
+            ],
+        ]);
+
+        $this->assertStringContains('Integritas berkas belum dapat diverifikasi', $html, 'Dokumen signed tanpa berkas/hash referensi harus melaporkan integritas belum dapat diverifikasi.');
+        $this->assertStringNotContains('Isi berkas berbeda', $html, 'Dokumen signed tanpa referensi tidak boleh keliru dilabeli Isi berkas berbeda (tampered).');
+        $this->assertStringNotContains('Dokumen asli', $html, 'Dokumen signed tanpa referensi tidak boleh dilabeli Dokumen asli untuk unggahan PDF.');
     }
 
     public function testFakeCodeReturnNotFound(): void {
