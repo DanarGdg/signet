@@ -814,16 +814,42 @@ class DocumentType extends Model {
                 } elseif ($reviewScope === 'none') {
                     $delTu = $this->db->prepare("DELETE FROM approval_routes WHERE document_type_id = :dt_id AND role_type = 'staff_tu'");
                     $delTu->execute(['dt_id' => $id]);
+                    if ($delTu->rowCount() > 0) {
+                        $this->resequenceApprovalRoutes($id);
+                    }
                 } else {
-                    $updRoute = $this->db->prepare("
-                        UPDATE approval_routes
-                        SET role_label = :examiner
-                        WHERE document_type_id = :dt_id AND role_type = 'staff_tu'
-                    ");
-                    $updRoute->execute([
-                        'examiner' => $reviewScope === 'jurusan' ? 'Admin Jurusan' : 'Admin Prodi',
-                        'dt_id' => $id,
-                    ]);
+                    $examinerLabel = $reviewScope === 'jurusan' ? 'Admin Jurusan' : 'Admin Prodi';
+                    $chkTu = $this->db->prepare("SELECT COUNT(*) FROM approval_routes WHERE document_type_id = :dt_id AND role_type = 'staff_tu'");
+                    $chkTu->execute(['dt_id' => $id]);
+                    if ((int) $chkTu->fetchColumn() > 0) {
+                        $updRoute = $this->db->prepare("
+                            UPDATE approval_routes
+                            SET role_label = :examiner
+                            WHERE document_type_id = :dt_id AND role_type = 'staff_tu'
+                        ");
+                        $updRoute->execute([
+                            'examiner' => $examinerLabel,
+                            'dt_id' => $id,
+                        ]);
+                    } else {
+                        $shiftRoutes = $this->db->prepare("
+                            UPDATE approval_routes
+                            SET step_order = step_order + 1
+                            WHERE document_type_id = :dt_id
+                            ORDER BY step_order DESC
+                        ");
+                        $shiftRoutes->execute(['dt_id' => $id]);
+
+                        $insTu = $this->db->prepare("
+                            INSERT INTO approval_routes (
+                                document_type_id, step_order, role_type, role_label, action_type, assigned_user_id
+                            ) VALUES (:dt_id, 1, 'staff_tu', :examiner, 'verify', NULL)
+                        ");
+                        $insTu->execute([
+                            'dt_id' => $id,
+                            'examiner' => $examinerLabel,
+                        ]);
+                    }
                 }
             } else {
                 // Hapus route jika beralih ke langsung_dosen
@@ -968,6 +994,16 @@ class DocumentType extends Model {
         }
         $routeStmt->execute([$typeId, $order++, 'verifikator', 'Kaprodi', 'verify', null]);
         $routeStmt->execute([$typeId, $order, 'penandatangan', 'Kajur', 'sign', null]);
+    }
+
+    private function resequenceApprovalRoutes(int $typeId): void {
+        $stmt = $this->db->prepare("SELECT id FROM approval_routes WHERE document_type_id = :dt_id ORDER BY step_order ASC, id ASC");
+        $stmt->execute(['dt_id' => $typeId]);
+        $upd = $this->db->prepare("UPDATE approval_routes SET step_order = :step_order WHERE id = :id");
+        $order = 1;
+        foreach ($stmt->fetchAll(PDO::FETCH_COLUMN) as $routeId) {
+            $upd->execute(['step_order' => $order++, 'id' => (int) $routeId]);
+        }
     }
 
     /**

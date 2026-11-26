@@ -6,6 +6,7 @@ namespace Tests\Unit;
 use App\Controllers\Mahasiswa\SubmissionController;
 use App\Helpers\Session;
 use App\Models\DocumentType;
+use App\Services\DocumentWorkflow;
 use Core\Database;
 use Core\Request;
 use Core\Response;
@@ -17,6 +18,8 @@ class DocumentTypeMarkersAndSubmissionRecoveryTest {
     private PDO $db;
     private DocumentType $docTypeModel;
     private array $cleanupTypeIds = [];
+    private array $cleanupDocIds = [];
+    private array $cleanupFiles = [];
 
     public function __construct() {
         if (!defined('BASE_PATH')) {
@@ -40,6 +43,8 @@ class DocumentTypeMarkersAndSubmissionRecoveryTest {
             'testSubmissionCreateRendersAllCategoriesWithoutFatalError',
             'testSubmissionCreateLainnyaUsesStudentActualAcademicUnitName',
             'testSubmissionCreateGlobalJurusanResolvesParentJurusanStaffTu',
+            'testUpdateTypeRestoresStaffTuStepFromNoneToProdi',
+            'testDocumentWorkflowSignaturePreviewReadsSystemPlaceholdersWithoutSqlError',
         ];
 
         foreach ($methods as $method) {
@@ -59,9 +64,22 @@ class DocumentTypeMarkersAndSubmissionRecoveryTest {
 
     private function setUp(): void {
         $this->cleanupTypeIds = [];
+        $this->cleanupDocIds = [];
+        $this->cleanupFiles = [];
     }
 
     private function tearDown(): void {
+        foreach ($this->cleanupFiles as $file) {
+            if (is_file($file)) {
+                @unlink($file);
+            }
+        }
+        if ($this->cleanupDocIds !== []) {
+            $inDocs = implode(',', array_map('intval', $this->cleanupDocIds));
+            $this->db->exec("DELETE FROM document_approval_steps WHERE document_id IN ({$inDocs})");
+            $this->db->exec("DELETE FROM document_versions WHERE document_id IN ({$inDocs})");
+            $this->db->exec("DELETE FROM documents WHERE id IN ({$inDocs})");
+        }
         if ($this->cleanupTypeIds !== []) {
             $in = implode(',', array_map('intval', $this->cleanupTypeIds));
             $this->db->exec("DELETE FROM document_types WHERE id IN ({$in})");
@@ -288,5 +306,87 @@ class DocumentTypeMarkersAndSubmissionRecoveryTest {
             str_contains($html, 'Agus Setiawan') || str_contains($html, 'Staff TU Jurusan Teknik Informatika dan Komputer'),
             'Jenis global review_scope=jurusan untuk mahasiswa Prodi TI (unit 2) harus meresolusi Staff TU Jurusan induk (unit 1).'
         );
+    }
+
+    public function testUpdateTypeRestoresStaffTuStepFromNoneToProdi(): void {
+        $typeId = $this->docTypeModel->createType([
+            'name' => 'Surat Transisi Scope ' . uniqid(),
+            'academic_unit_id' => 2,
+            'review_scope' => 'prodi',
+            'description' => 'Uji prodi -> none -> prodi',
+        ]);
+        $this->cleanupTypeIds[] = $typeId;
+
+        $this->docTypeModel->updateType($typeId, [
+            'name' => 'Surat Transisi Scope',
+            'academic_unit_id' => 2,
+            'review_scope' => 'none',
+            'description' => 'Tanpa TU',
+        ]);
+
+        $stmt = $this->db->prepare("SELECT step_order, role_type, role_label FROM approval_routes WHERE document_type_id = ? ORDER BY step_order ASC");
+        $stmt->execute([$typeId]);
+        $noneRoutes = $stmt->fetchAll(PDO::FETCH_ASSOC);
+        $this->assertEquals(['verifikator', 'penandatangan'], array_column($noneRoutes, 'role_type'), 'Saat none, staff_tu harus dihapus.');
+
+        $this->docTypeModel->updateType($typeId, [
+            'name' => 'Surat Transisi Scope',
+            'academic_unit_id' => 2,
+            'review_scope' => 'prodi',
+            'description' => 'Kembali ke Prodi',
+        ]);
+
+        $stmt->execute([$typeId]);
+        $restoredRoutes = $stmt->fetchAll(PDO::FETCH_ASSOC);
+        $this->assertEquals(['staff_tu', 'verifikator', 'penandatangan'], array_column($restoredRoutes, 'role_type'), 'Saat dikembalikan ke prodi, staff_tu harus disisipkan kembali di urutan pertama.');
+        $this->assertEquals([1, 2, 3], array_map('intval', array_column($restoredRoutes, 'step_order')), 'Urutan step_order harus 1, 2, 3 setelah pemulihan.');
+        $this->assertEquals('Admin Prodi', $restoredRoutes[0]['role_label'] ?? null, 'role_label staff_tu harus Admin Prodi.');
+    }
+
+    public function testDocumentWorkflowSignaturePreviewReadsSystemPlaceholdersWithoutSqlError(): void {
+        $stmtType = $this->db->prepare("
+            INSERT INTO document_types (
+                name, code, category, review_scope, academic_unit_id, requires_letter_number,
+                description, system_placeholders, is_active
+            ) VALUES (
+                :name, :code, 'pejabat', 'jurusan', 1, 1,
+                'Test preview placeholders', :placeholders, 1
+            )
+        ");
+        $stmtType->execute([
+            'name' => 'Test Preview Placeholder ' . uniqid(),
+            'code' => 'TMP-PRV-' . uniqid(),
+            'placeholders' => json_encode(['{{nomor_surat}}', '{{ttd_kajur}}', '{{qr_verifikasi}}']),
+        ]);
+        $typeId = (int) $this->db->lastInsertId();
+        $this->cleanupTypeIds[] = $typeId;
+
+        $pdfRelPath = 'storage/templates/template_surat_aktif_jtik.pdf';
+        $this->assertTrue(is_file(BASE_PATH . '/' . $pdfRelPath), 'Berkas template PDF uji harus tersedia.');
+
+        $code = 'PRV-TEST-' . uniqid();
+        $this->db->prepare("
+            INSERT INTO documents (
+                submission_code, title, subject, document_type_id, created_by,
+                applicant_type, applicant_user_id, applicant_academic_unit_id,
+                route_type, status, current_step, file_path
+            ) VALUES (
+                ?, 'Uji Pratinjau TTD', 'Uji Pratinjau TTD', ?, 1,
+                'mahasiswa', 1, 2,
+                'pejabat', 'waiting_signature', 1, ?
+            )
+        ")->execute([$code, $typeId, $pdfRelPath]);
+        $docId = (int) $this->db->lastInsertId();
+        $this->cleanupDocIds[] = $docId;
+
+        // User ID 4 = Dr. Hata Maulana (Kajur JTIK, memiliki spesimen TTD)
+        $this->db->prepare("
+            INSERT INTO document_approval_steps (
+                document_id, step_order, approver_user_id, role_type, role_label, action_type, status
+            ) VALUES (?, 1, 4, 'penandatangan', 'Kajur', 'sign', 'pending')
+        ")->execute([$docId]);
+
+        $pdfBytes = DocumentWorkflow::createSignaturePreviewPdf($docId, 4);
+        $this->assertTrue(str_starts_with($pdfBytes, '%PDF-'), 'createSignaturePreviewPdf harus mengembalikan konten PDF biner yang valid.');
     }
 }
