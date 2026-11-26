@@ -99,14 +99,62 @@ class DocumentTemplate extends Model {
     }
 
     /**
-     * Mengambil daftar master template surat untuk Staff TU dari database permanen.
+     * Memformat satu baris hasil query template Staff TU menjadi array terstruktur.
      */
-    public function getStaffTemplates(?string $search = null, ?string $category = null, ?int $unitId = null): array {
+    private function formatStaffTemplateRow(array $row): array {
+        $catBadge = self::resolveCategoryBadge((string) $row['name'], (string) ($row['document_type_category'] ?? ''));
+        $fileName = $row['version_file_name'] ?: basename((string) $row['file_path']);
+        $verString = $row['version_string'] ?: ('v' . ($row['version'] ?? 1) . '.0');
+        $updatedDate = DocumentTemplateVersion::formatIndonesianDate($row['version_created_at'] ?? $row['updated_at'] ?? $row['created_at']);
+
+        return [
+            'id'                   => (int) $row['id'],
+            'document_type_id'     => (int) $row['document_type_id'],
+            'name'                 => $row['name'],
+            'category_badge'       => $catBadge,
+            'is_new'               => false,
+            'file_name'            => $fileName,
+            'file_path'            => $row['file_path'],
+            'version'              => $verString,
+            'version_number'       => (int) ($row['version'] ?? 1),
+            'current_version_id'   => !empty($row['current_version_id']) ? (int) $row['current_version_id'] : null,
+            'placeholders_count'   => 3,
+            'updated_at_formatted' => $updatedDate,
+            'uploader_name'        => $row['uploader_name'],
+            'is_active'            => (int) ($row['is_active'] ?? 1),
+        ];
+    }
+
+    /**
+     * Membangun klausa WHERE dan parameter filter untuk template Staff TU.
+     *
+     * @return array{where: string, params: array<string, mixed>}
+     */
+    private function buildStaffTemplateWhere(?string $search = null, ?int $unitId = null): array {
+        $where = " WHERE dt.is_active = 1";
+        $params = [];
+        if ($unitId !== null && $unitId > 0) {
+            $where .= " AND (dt.academic_unit_id IS NULL OR dt.academic_unit_id = :unit_id OR dt.academic_unit_id = 1)";
+            $params['unit_id'] = $unitId;
+        }
+        if (!empty($search)) {
+            $where .= " AND (dt.name LIKE :search_name OR dt.description LIKE :search_desc OR dt.file_path LIKE :search_file)";
+            $params['search_name'] = "%{$search}%";
+            $params['search_desc'] = "%{$search}%";
+            $params['search_file'] = "%{$search}%";
+        }
+        return ['where' => $where, 'params' => $params];
+    }
+
+    /**
+     * Query dasar daftar master template surat untuk Staff TU.
+     */
+    private function queryStaffTemplateRows(string $where, array $params, ?int $limit = null, int $offset = 0): array {
         $sql = "
             SELECT dt.*,
                    dty.name AS document_type_name,
                    dty.category AS document_type_category,
-                   COALESCE(st.name, lt.name, stu.name, u.email, 'Staf TU') AS uploader_name,
+                   COALESCE(st.name, lt.name, stu.name, u.email, 'Staff TU') AS uploader_name,
                    COALESCE(au.name, 'Semua Unit') AS unit_name,
                    dtv.id AS current_version_id,
                    dtv.version_string,
@@ -121,61 +169,97 @@ class DocumentTemplate extends Model {
             LEFT JOIN lecturers lt ON lt.user_id = u.id
             LEFT JOIN students stu ON stu.user_id = u.id
             LEFT JOIN document_template_versions dtv ON dtv.template_id = dt.id AND dtv.is_active = 1
-            WHERE dt.is_active = 1
-        ";
+        " . $where . " ORDER BY dt.id ASC";
 
-        $params = [];
-        if ($unitId !== null && $unitId > 0) {
-            $sql .= " AND (dt.academic_unit_id IS NULL OR dt.academic_unit_id = :unit_id OR dt.academic_unit_id = 1)";
-            $params['unit_id'] = $unitId;
+        if ($limit !== null && $limit > 0) {
+            $sql .= " LIMIT " . (int) $limit . " OFFSET " . max(0, (int) $offset);
         }
-
-        if (!empty($search)) {
-            $sql .= " AND (dt.name LIKE :search_name OR dt.description LIKE :search_desc OR dt.file_path LIKE :search_file)";
-            $params['search_name'] = "%{$search}%";
-            $params['search_desc'] = "%{$search}%";
-            $params['search_file'] = "%{$search}%";
-        }
-
-        $sql .= " ORDER BY dt.id ASC";
 
         $stmt = $this->db->prepare($sql);
         $stmt->execute($params);
-        $rows = $stmt->fetchAll();
+        return $stmt->fetchAll();
+    }
+
+    /**
+     * Mengambil daftar master template surat untuk Staff TU dari database permanen.
+     */
+    public function getStaffTemplates(?string $search = null, ?string $category = null, ?int $unitId = null): array {
+        $filter = $this->buildStaffTemplateWhere($search, $unitId);
+        $rows = $this->queryStaffTemplateRows($filter['where'], $filter['params']);
 
         $items = [];
         foreach ($rows as $row) {
-            $catBadge = self::resolveCategoryBadge((string)$row['name'], (string)($row['document_type_category'] ?? ''));
-
+            $item = $this->formatStaffTemplateRow($row);
             if (!empty($category) && $category !== 'semua' && $category !== 'Semua') {
-                if (strtolower($catBadge) !== strtolower($category)) {
+                if (strtolower($item['category_badge']) !== strtolower($category)) {
                     continue;
                 }
             }
-
-            $fileName = $row['version_file_name'] ?: basename((string)$row['file_path']);
-            $verString = $row['version_string'] ?: ('v' . ($row['version'] ?? 1) . '.0');
-            $updatedDate = DocumentTemplateVersion::formatIndonesianDate($row['version_created_at'] ?? $row['updated_at'] ?? $row['created_at']);
-
-            $items[] = [
-                'id'                   => (int) $row['id'],
-                'document_type_id'     => (int) $row['document_type_id'],
-                'name'                 => $row['name'],
-                'category_badge'       => $catBadge,
-                'is_new'               => false,
-                'file_name'            => $fileName,
-                'file_path'            => $row['file_path'],
-                'version'              => $verString,
-                'version_number'       => (int) ($row['version'] ?? 1),
-                'current_version_id'   => !empty($row['current_version_id']) ? (int) $row['current_version_id'] : null,
-                'placeholders_count'   => 3,
-                'updated_at_formatted' => $updatedDate,
-                'uploader_name'        => $row['uploader_name'],
-                'is_active'            => (int) ($row['is_active'] ?? 1),
-            ];
+            $items[] = $item;
         }
 
         return $items;
+    }
+
+    /**
+     * Mengambil nama Unit Akademik berdasarkan ID.
+     */
+    public function getAcademicUnitNameById(int $unitId): ?string {
+        $stmt = $this->db->prepare("SELECT name FROM academic_units WHERE id = :id LIMIT 1");
+        $stmt->execute(['id' => $unitId]);
+        $name = $stmt->fetchColumn();
+        return $name !== false ? (string) $name : null;
+    }
+
+    /**
+     * Mengambil daftar master template surat untuk Staff TU dengan paginasi berbasis basis data.
+     *
+     * @return array{items: array, total: int, page: int, per_page: int, total_pages: int}
+     */
+    public function getStaffTemplatesPaginated(
+        ?string $search = null,
+        ?string $category = null,
+        ?int $unitId = null,
+        int $page = 1,
+        int $perPage = 10
+    ): array {
+        $page = max(1, $page);
+        $perPage = max(1, $perPage);
+        $hasCategoryFilter = !empty($category) && $category !== 'semua' && $category !== 'Semua';
+
+        if ($hasCategoryFilter) {
+            $all = $this->getStaffTemplates($search, $category, $unitId);
+            $total = count($all);
+            $totalPages = max(1, (int) ceil($total / $perPage));
+            $page = min($page, $totalPages);
+            $offset = ($page - 1) * $perPage;
+            return [
+                'items'       => array_slice($all, $offset, $perPage),
+                'total'       => $total,
+                'page'        => $page,
+                'per_page'    => $perPage,
+                'total_pages' => $totalPages,
+            ];
+        }
+
+        $filter = $this->buildStaffTemplateWhere($search, $unitId);
+        $countStmt = $this->db->prepare("SELECT COUNT(*) FROM {$this->table} dt" . $filter['where']);
+        $countStmt->execute($filter['params']);
+        $total = (int) $countStmt->fetchColumn();
+        $totalPages = max(1, (int) ceil($total / $perPage));
+        $page = min($page, $totalPages);
+        $offset = ($page - 1) * $perPage;
+
+        $rows = $this->queryStaffTemplateRows($filter['where'], $filter['params'], $perPage, $offset);
+        $items = array_map(fn($row) => $this->formatStaffTemplateRow($row), $rows);
+
+        return [
+            'items'       => $items,
+            'total'       => $total,
+            'page'        => $page,
+            'per_page'    => $perPage,
+            'total_pages' => $totalPages,
+        ];
     }
 
     /**

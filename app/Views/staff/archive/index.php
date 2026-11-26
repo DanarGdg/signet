@@ -166,10 +166,10 @@
             if (!empty($prodi) && $prodi !== 'semua') $tabQuery['prodi'] = $prodi;
 
             $tabs = [
-                'semua'        => ['label' => 'Semua',        'count' => $counts['tab_semua'] ?? 8],
-                'menunggu_ttd' => ['label' => 'Menunggu TTD', 'count' => $counts['tab_menunggu_ttd'] ?? 8],
-                'selesai'      => ['label' => 'Selesai',      'count' => $counts['tab_selesai'] ?? 6],
-                'dibatalkan'   => ['label' => 'Dibatalkan',   'count' => $counts['tab_dibatalkan'] ?? 8],
+                'semua'        => ['label' => 'Semua',        'count' => $counts['tab_semua'] ?? 0],
+                'menunggu_ttd' => ['label' => 'Menunggu TTD', 'count' => $counts['tab_menunggu_ttd'] ?? 0],
+                'selesai'      => ['label' => 'Selesai',      'count' => $counts['tab_selesai'] ?? 0],
+                'dibatalkan'   => ['label' => 'Dibatalkan',   'count' => $counts['tab_dibatalkan'] ?? 0],
             ];
         ?>
         <?php foreach ($tabs as $key => $t): ?>
@@ -307,7 +307,7 @@
                                         </span>
                                         <?php if (!empty($row['cancel_reason'])): ?>
                                             <div style="font-size: 11px; color: #94A3B8; margin-top: 3px;">
-                                                Pemohon mengajukan ulang
+                                                <?= e($row['cancel_reason']) ?>
                                             </div>
                                         <?php endif; ?>
                                     </div>
@@ -364,18 +364,42 @@
             </table>
 
             <!-- Pagination / Footer Bar -->
+            <?php
+                $pg = $pagination ?? [];
+                $currentPage = max(1, (int) ($pg['page'] ?? 1));
+                $totalItems = (int) ($pg['total'] ?? count($archives));
+                $totalPages = max(1, (int) ($pg['total_pages'] ?? 1));
+                $pageQuery = array_merge($tabQuery, ['tab' => $tab]);
+                $buildPageUrl = static fn(int $p): string => base_url('/staff/archive?' . http_build_query(array_merge($pageQuery, ['page' => $p])));
+            ?>
             <div style="display: flex; justify-content: space-between; align-items: center; padding: 14px 18px; border-top: 1px solid #E2E8F0; font-size: 13px; color: #64748B;">
                 <div>
-                    Menampilkan <?= count($archives) ?> dari <?= count($archives) ?> dokumen
+                    Menampilkan <?= count($archives) ?> dari <?= $totalItems ?> dokumen
                 </div>
                 <div style="display: flex; gap: 6px; align-items: center;">
-                    <span style="display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; border: 1px solid #DDE3EC; border-radius: 4px; cursor: pointer; color: #94A3B8;">&lt;</span>
-                    <span style="display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; background: #0C7D9E; color: #FFFFFF; border-radius: 4px; font-weight: 600;">1</span>
-                    <span style="display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; border: 1px solid #DDE3EC; border-radius: 4px; cursor: pointer;">2</span>
-                    <span style="display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; border: 1px solid #DDE3EC; border-radius: 4px; cursor: pointer;">3</span>
-                    <span style="display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; color: #94A3B8;">..</span>
-                    <span style="display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; border: 1px solid #DDE3EC; border-radius: 4px; cursor: pointer;">22</span>
-                    <span style="display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; border: 1px solid #DDE3EC; border-radius: 4px; cursor: pointer;">&gt;</span>
+                    <?php if ($currentPage > 1): ?>
+                        <a href="<?= $buildPageUrl($currentPage - 1) ?>" style="display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; border: 1px solid #DDE3EC; border-radius: 4px; color: #475569; text-decoration: none;">&lt;</a>
+                    <?php else: ?>
+                        <span style="display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; border: 1px solid #DDE3EC; border-radius: 4px; color: #CBD5E1;">&lt;</span>
+                    <?php endif; ?>
+
+                    <?php for ($p = 1; $p <= $totalPages; $p++): ?>
+                        <?php if ($p === $currentPage): ?>
+                            <span style="display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; background: #0C7D9E; color: #FFFFFF; border-radius: 4px; font-weight: 600;"><?= $p ?></span>
+                        <?php elseif ($p <= 2 || $p >= $totalPages - 1 || abs($p - $currentPage) <= 1): ?>
+                            <a href="<?= $buildPageUrl($p) ?>" style="display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; border: 1px solid #DDE3EC; border-radius: 4px; color: #475569; text-decoration: none;"><?= $p ?></a>
+                        <?php elseif ($p === 3 && $currentPage > 4): ?>
+                            <span style="display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; color: #94A3B8;">..</span>
+                        <?php elseif ($p === $totalPages - 2 && $currentPage < $totalPages - 3): ?>
+                            <span style="display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; color: #94A3B8;">..</span>
+                        <?php endif; ?>
+                    <?php endfor; ?>
+
+                    <?php if ($currentPage < $totalPages): ?>
+                        <a href="<?= $buildPageUrl($currentPage + 1) ?>" style="display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; border: 1px solid #DDE3EC; border-radius: 4px; color: #475569; text-decoration: none;">&gt;</a>
+                    <?php else: ?>
+                        <span style="display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; border: 1px solid #DDE3EC; border-radius: 4px; color: #CBD5E1;">&gt;</span>
+                    <?php endif; ?>
                 </div>
             </div>
         </div>

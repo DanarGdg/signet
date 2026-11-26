@@ -404,8 +404,8 @@ $isInProgress  = in_array($status, ['in_verification', 'waiting_signature', 'sig
                                 $isStepDone = ($s['status'] === 'approved');
                                 $isStepActive = ($s['status'] === 'active' || ($status === 'in_verification' && $idx === 0));
                                 $actionLabel = ($s['action_type'] === 'verify') ? 'ACC (Persetujuan)' : 'Tanda Tangan';
-                                $roleTitle = $s['role_label'] ?? ($idx === 0 ? 'Kaprodi' : 'Kajur');
-                                $actorName = $s['verifier_name'] ?? ($idx === 0 ? 'Bambang Warsuta - Kaprodi TI' : 'Dr. Hata Maulana - Kajur JTIK');
+                                $roleTitle = $s['role_label'] ?? 'Pejabat Verifikator';
+                                $actorName = !empty($s['verifier_name']) ? $s['verifier_name'] : 'Menunggu penetapan pejabat';
                             ?>
                             <div class="timeline-step-row <?= $isStepDone ? 'done' : ($isStepActive ? 'active' : 'pending') ?>">
                                 <div class="timeline-step-indicator">
@@ -433,31 +433,18 @@ $isInProgress  = in_array($status, ['in_verification', 'waiting_signature', 'sig
                             </div>
                         <?php endforeach; ?>
                     <?php else: ?>
-                        <!-- Fallback jika belum ada steps khusus -->
+                        <!-- Belum ada tahapan persetujuan yang ditetapkan -->
                         <div class="timeline-step-row pending">
                             <div class="timeline-step-indicator">
                                 <div class="step-circle pending"></div>
                                 <div class="step-line"></div>
                             </div>
                             <div class="timeline-step-info">
-                                <div class="step-title">Kaprodi</div>
-                                <div class="step-subtitle">Bambang Warsuta - Kaprodi TI</div>
+                                <div class="step-title">Tahapan Persetujuan</div>
+                                <div class="step-subtitle">Menunggu penetapan rute persetujuan</div>
                             </div>
                             <div class="timeline-step-badge pending-sign">
-                                <span>ACC</span>
-                            </div>
-                        </div>
-                        <div class="timeline-step-row pending">
-                            <div class="timeline-step-indicator">
-                                <div class="step-circle pending"></div>
-                                <div class="step-line"></div>
-                            </div>
-                            <div class="timeline-step-info">
-                                <div class="step-title">Kajur</div>
-                                <div class="step-subtitle">Dr. Hata Maulana - Kajur JTIK</div>
-                            </div>
-                            <div class="timeline-step-badge pending-sign">
-                                <span>Tanda Tangan</span>
+                                <span>Menunggu</span>
                             </div>
                         </div>
                     <?php endif; ?>
@@ -731,8 +718,8 @@ $isInProgress  = in_array($status, ['in_verification', 'waiting_signature', 'sig
             } else if (this.defaultSteps.length > 0) {
                 this.steps = JSON.parse(JSON.stringify(this.defaultSteps)).map((s, idx) => resolveStepData(s, idx));
             } else {
-                const defaultPos1 = this.positions[0] || { name: 'Kaprodi', verifier_id: 1, verifier_name: 'Bambang Warsuta - Kaprodi TI' };
-                const defaultPos2 = this.positions[1] || { name: 'Kajur', verifier_id: 2, verifier_name: 'Dr. Hata Maulana - Kajur JTIK' };
+                const defaultPos1 = this.positions[0] || { name: 'Kaprodi', verifier_id: null, verifier_name: '' };
+                const defaultPos2 = this.positions[1] || { name: 'Kajur', verifier_id: null, verifier_name: '' };
                 this.steps = [
                     { role_label: defaultPos1.name, action_type: 'verify', verifier_id: defaultPos1.verifier_id, verifier_name: defaultPos1.verifier_name, is_modified: false },
                     { role_label: defaultPos2.name, action_type: 'sign', verifier_id: defaultPos2.verifier_id, verifier_name: defaultPos2.verifier_name, is_modified: false }
@@ -1155,8 +1142,8 @@ $isInProgress  = in_array($status, ['in_verification', 'waiting_signature', 'sig
         steps.forEach((s, idx) => {
             const isDone = s.status === 'approved';
             const actionLabel = s.action_type === 'verify' ? 'ACC (Persetujuan)' : 'Tanda Tangan';
-            const roleTitle = s.role_label || (idx === 0 ? 'Kaprodi' : 'Kajur');
-            const actorName = s.verifier_name || (idx === 0 ? 'Bambang Warsuta - Kaprodi TI' : 'Dr. Hata Maulana - Kajur JTIK');
+            const roleTitle = s.role_label || 'Pejabat Verifikator';
+            const actorName = s.verifier_name || 'Menunggu penetapan pejabat';
 
             html += `
                 <div class="timeline-step-row ${isDone ? 'done' : 'pending'}">

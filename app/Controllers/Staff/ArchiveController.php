@@ -37,23 +37,36 @@ class ArchiveController extends Controller {
         $year = (string) $request->input('year', '2026');
         $docType = (string) $request->input('doc_type', 'semua');
         $prodi = (string) $request->input('prodi', 'semua');
+        $page = max(1, (int) $request->input('page', 1));
+        $perPage = 10;
 
-        $archives = $this->archiveModel->getArchives($tab, $search, $year, $docType, $prodi);
+        $totalItems = $this->archiveModel->countArchives($tab, $search, $year, $docType, $prodi);
+        $totalPages = max(1, (int) ceil($totalItems / $perPage));
+        $page = min($page, $totalPages);
+        $offset = ($page - 1) * $perPage;
+
+        $archives = $this->archiveModel->getArchives($tab, $search, $year, $docType, $prodi, $perPage, $offset);
         $counts = $this->archiveModel->getCounts($year, $docType, $prodi, $search);
 
         $userId = (int) Session::get('user_id');
         $user = $this->userModel->find($userId) ?? Session::get('user');
 
         $this->render('staff.archive.index', [
-            'title'    => 'Arsip Surat',
-            'archives' => $archives,
-            'counts'   => $counts,
-            'tab'      => $tab,
-            'search'   => $search,
-            'year'     => $year,
-            'docType'  => $docType,
-            'prodi'    => $prodi,
-            'user'     => $user,
+            'title'      => 'Arsip Surat',
+            'archives'   => $archives,
+            'counts'     => $counts,
+            'tab'        => $tab,
+            'search'     => $search,
+            'year'       => $year,
+            'docType'    => $docType,
+            'prodi'      => $prodi,
+            'user'       => $user,
+            'pagination' => [
+                'page'        => $page,
+                'per_page'    => $perPage,
+                'total'       => $totalItems,
+                'total_pages' => $totalPages,
+            ],
         ], 'staff');
     }
 

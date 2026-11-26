@@ -75,7 +75,7 @@
         <div class="staff-stat-card" style="background: #FFFFFF; border: 1px solid #DDE3EC; border-radius: 6px; padding: 16px 20px; display: flex; justify-content: space-between; align-items: center;">
             <div class="staff-stat-info">
                 <span class="staff-stat-label" style="display: block; font-size: 11px; font-weight: 700; color: #64748B; letter-spacing: 0.5px; margin-bottom: 6px;">SELESAI BULAN INI</span>
-                <span class="staff-stat-value" style="font-size: 24px; font-weight: 700; color: #0C7D9E;"><?= (int) ($counts['selesai_bulan_ini'] ?? 14) ?></span>
+                <span class="staff-stat-value" style="font-size: 24px; font-weight: 700; color: #0C7D9E;"><?= (int) ($counts['selesai_bulan_ini'] ?? 0) ?></span>
             </div>
             <div class="staff-stat-icon-wrapper" style="width: 44px; height: 44px; border-radius: 8px; background: #E6F4F8; display: flex; align-items: center; justify-content: center; color: #0C7D9E;">
                 <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -95,7 +95,7 @@
                 'diproses'      => ['label' => 'Diproses',      'count' => $counts['diproses'] ?? 0],
                 'menunggu_info' => ['label' => 'Menunggu Info', 'count' => $counts['menunggu_info'] ?? 0],
                 'selesai'       => ['label' => 'Selesai',       'count' => null],
-                'dialihkan'     => ['label' => 'Dialihkan',     'count' => $counts['dialihkan'] ?? 1],
+                'dialihkan'     => ['label' => 'Dialihkan',     'count' => $counts['dialihkan'] ?? 0],
             ];
         ?>
         <?php foreach ($tabs as $key => $t): ?>
@@ -178,19 +178,34 @@
                 <tbody>
                     <?php foreach ($requests as $req): ?>
                         <?php
-                            $code = $req['request_code'] ?? ('PMT-2026-08' . str_pad((string)$req['id'], 2, '0', STR_PAD_LEFT));
-                            $createdAtStr = !empty($req['created_at']) ? date('j M Y', strtotime($req['created_at'])) : '5 Nov 2026';
-                            $neededByStr = !empty($req['needed_by']) ? date('j F Y', strtotime($req['needed_by'])) : '12 November 2026';
-                            $attCount = (int) ($req['attachments_count'] ?? 2);
-                            $firstAtt = $req['first_attachment_name'] ?? 'undangan_kunjungan.pdf';
-                            $st = strtolower($req['status'] ?? 'baru');
-                            $isUrgent = !empty($req['is_urgent']) || ($req['id'] == 3);
+                            $code = $req['request_code'] ?? '-';
+                            $createdAtStr = !empty($req['created_at']) ? date('j M Y', strtotime((string) $req['created_at'])) : '-';
+                            $neededByStr = !empty($req['needed_by']) ? date('j F Y', strtotime((string) $req['needed_by'])) : '-';
+                            $attCount = (int) ($req['attachments_count'] ?? 0);
+                            $firstAtt = (string) ($req['first_attachment_name'] ?? '');
+                            $st = strtolower((string) ($req['status'] ?? 'baru'));
+
+                            $isUrgent = false;
+                            $daysLeftText = '-';
+                            if (!empty($req['needed_by'])) {
+                                $targetTs = strtotime(date('Y-m-d', strtotime((string) $req['needed_by'])));
+                                $todayTs = strtotime(date('Y-m-d'));
+                                $daysLeft = (int) round(($targetTs - $todayTs) / 86400);
+                                $isUrgent = $daysLeft <= 3;
+                                if ($daysLeft < 0) {
+                                    $daysLeftText = 'Terlambat ' . abs($daysLeft) . ' hari';
+                                } elseif ($daysLeft === 0) {
+                                    $daysLeftText = 'Hari ini';
+                                } else {
+                                    $daysLeftText = $daysLeft . ' hari lagi';
+                                }
+                            }
                         ?>
                         <tr style="border-bottom: 1px solid #F1F5F9; transition: background 0.15s;">
                             <!-- PERMINTAAN -->
                             <td style="padding: 16px 18px; vertical-align: middle;">
                                 <div style="font-weight: 600; color: #1E293B; margin-bottom: 4px; font-size: 14px;">
-                                    <?= e($req['title']) ?>
+                                    <?= e($req['title'] ?? '-') ?>
                                 </div>
                                 <div style="font-size: 12px; color: #64748B;">
                                     <?= e($code) ?> · Diminta <?= e($createdAtStr) ?>
@@ -200,10 +215,10 @@
                             <!-- DOSEN -->
                             <td style="padding: 16px 18px; vertical-align: middle;">
                                 <div style="font-weight: 600; color: #1E293B; font-size: 13px; margin-bottom: 2px;">
-                                    <?= e($req['requester_name'] ?? 'Dr. Rina Kartika, M.Kom.') ?>
+                                    <?= e($req['requester_name'] ?? '-') ?>
                                 </div>
                                 <div style="font-size: 12px; color: #64748B;">
-                                    <?= e($req['requester_unit'] ?? 'Teknik Informatika') ?>
+                                    <?= e($req['requester_unit'] ?? '-') ?>
                                 </div>
                             </td>
 
@@ -215,9 +230,11 @@
                                     </svg>
                                     <span><?= $attCount ?> lampiran</span>
                                 </div>
-                                <div style="font-size: 11px; color: #64748B;">
-                                    <?= e($firstAtt) ?>
-                                </div>
+                                <?php if ($firstAtt !== ''): ?>
+                                    <div style="font-size: 11px; color: #64748B;">
+                                        <?= e($firstAtt) ?>
+                                    </div>
+                                <?php endif; ?>
                             </td>
 
                             <!-- DIBUTUHKAN -->
@@ -231,11 +248,11 @@
                                             <circle cx="12" cy="12" r="10"></circle>
                                             <polyline points="12 6 12 12 16 14"></polyline>
                                         </svg>
-                                        <span>3 hari lagi</span>
+                                        <span><?= e($daysLeftText) ?></span>
                                     </div>
                                 <?php else: ?>
                                     <div style="font-size: 12px; color: #64748B;">
-                                        7 hari lagi
+                                        <?= e($daysLeftText) ?>
                                     </div>
                                 <?php endif; ?>
                             </td>
@@ -297,13 +314,9 @@
                     Menampilkan <?= count($requests) ?> dari <?= count($requests) ?> dokumen
                 </div>
                 <div style="display: flex; gap: 6px; align-items: center;">
-                    <span style="display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; border: 1px solid #DDE3EC; border-radius: 4px; cursor: pointer; color: #94A3B8;">&lt;</span>
+                    <span style="display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; border: 1px solid #DDE3EC; border-radius: 4px; color: #CBD5E1;">&lt;</span>
                     <span style="display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; background: #0C7D9E; color: #FFFFFF; border-radius: 4px; font-weight: 600;">1</span>
-                    <span style="display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; border: 1px solid #DDE3EC; border-radius: 4px; cursor: pointer;">2</span>
-                    <span style="display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; border: 1px solid #DDE3EC; border-radius: 4px; cursor: pointer;">3</span>
-                    <span style="display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; color: #94A3B8;">..</span>
-                    <span style="display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; border: 1px solid #DDE3EC; border-radius: 4px; cursor: pointer;">22</span>
-                    <span style="display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; border: 1px solid #DDE3EC; border-radius: 4px; cursor: pointer;">&gt;</span>
+                    <span style="display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; border: 1px solid #DDE3EC; border-radius: 4px; color: #CBD5E1;">&gt;</span>
                 </div>
             </div>
         </div>

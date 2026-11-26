@@ -24,16 +24,33 @@ class TemplateController extends Controller {
     public function index(Request $request, Response $response): void {
         $search = $request->input('search');
         $category = $request->input('category');
+        $page = max(1, (int) $request->input('page', 1));
+        $perPage = 10;
+
+        $user = auth_user();
+        $unitId = isset($user['academic_unit_id']) ? (int) $user['academic_unit_id'] : null;
 
         $templateModel = new DocumentTemplate();
-        $templates = $templateModel->getStaffTemplates($search, $category);
+        $unitName = trim((string) ($user['unit_name'] ?? $user['academic_unit_name'] ?? ''));
+        if ($unitName === '' && $unitId !== null && $unitId > 0) {
+            $unitName = $templateModel->getAcademicUnitNameById($unitId) ?? '';
+        }
+
+        $paginated = $templateModel->getStaffTemplatesPaginated($search, $category, null, $page, $perPage);
 
         $this->render('staff.templates.index', [
             'title'       => 'Template Surat',
             'breadcrumbs' => ['Template Surat' => null],
-            'templates'   => $templates,
+            'templates'   => $paginated['items'],
             'search'      => $search,
             'category'    => $category ?? 'Semua',
+            'unitName'    => $unitName,
+            'pagination'  => [
+                'page'        => $paginated['page'],
+                'per_page'    => $paginated['per_page'],
+                'total'       => $paginated['total'],
+                'total_pages' => $paginated['total_pages'],
+            ],
         ], 'staff');
     }
 
