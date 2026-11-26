@@ -47,6 +47,8 @@ class TandaTanganMandiriFullIntegrationTest {
             'testKegagalanStampingMembatalkanTransaksiTanpaFallback',
             'testWizardBuatTanpaNilaiAwalDrafDanPdfPrototipe',
             'testLayananBersamaMenyatukanLogikaKredensialJenisDokumenDanValidasi',
+            'testRollbackAtomikDanPembersihanBerkasSaatEksekusiGagal',
+            'testValidasiPenulisanUnggahanDanPembersihanWrapperMati',
         ];
 
         foreach ($methods as $method) {
@@ -98,10 +100,8 @@ class TandaTanganMandiriFullIntegrationTest {
             'mahasiswa' => BASE_PATH . '/app/Views/mahasiswa/self-sign/index.php',
         ];
 
-        $dosenCtrl = new DosenTandaTanganMandiriController();
-        $mhsCtrl = new MahasiswaTandaTanganMandiriController();
-        $this->assertFalse($dosenCtrl->isUserConfigured(['pin_hash' => 'hash', 'signature_image' => 'uploads/signatures/tidak_ada_file_ini.png']), 'Dosen isUserConfigured harus false bila berkas spesimen tidak ada di disk.');
-        $this->assertFalse($mhsCtrl->isUserConfigured(['pin_hash' => 'hash', 'signature_image' => 'uploads/signatures/tidak_ada_file_ini.png']), 'Mahasiswa isUserConfigured harus false bila berkas spesimen tidak ada di disk.');
+        $service = new \App\Services\SelfSignService();
+        $this->assertFalse($service->isUserConfigured(['pin_hash' => 'hash', 'signature_image' => 'uploads/signatures/tidak_ada_file_ini.png']), 'SelfSignService::isUserConfigured harus false bila berkas spesimen tidak ada di disk.');
 
         foreach ($views as $role => $viewPath) {
             $source = (string) file_get_contents($viewPath);
@@ -275,7 +275,7 @@ class TandaTanganMandiriFullIntegrationTest {
             $uploadFnPos = strpos($code, 'function uploadDocument(');
             $this->assertTrue($uploadFnPos !== false, "Method uploadDocument harus ada di {$role} SelfSignController.");
             $uploadBody = substr($code, (int) $uploadFnPos);
-            $authInUpload = strpos($uploadBody, 'getCurrentUser()');
+            $authInUpload = strpos($uploadBody, 'getAuthenticatedUser()');
             $processInUpload = strpos($uploadBody, 'processUploadedPdf(');
             $this->assertTrue($authInUpload !== false, "{$role}::uploadDocument harus memeriksa sesi pengguna terautentikasi.");
             $this->assertTrue($processInUpload !== false && $authInUpload < $processInUpload, "{$role}::uploadDocument harus memverifikasi sesi sebelum memproses dan menyimpan berkas ke disk.");
@@ -367,6 +367,77 @@ class TandaTanganMandiriFullIntegrationTest {
 
         $this->assertStringContains('SelfSignService', $dosenCode, 'Dosen SelfSignController harus menggunakan SelfSignService.');
         $this->assertStringContains('SelfSignService', $mhsCode, 'Mahasiswa SelfSignController harus menggunakan SelfSignService.');
+    }
+
+    public function testRollbackAtomikDanPembersihanBerkasSaatEksekusiGagal(): void {
+        $samplePdf = BASE_PATH . '/public/assets/docs/sample_template.pdf';
+        if (!is_file($samplePdf)) {
+            $samplePdf = BASE_PATH . '/storage/templates/template_pengantar_magang_prodi_TI.pdf';
+        }
+        $this->assertTrue(is_file($samplePdf), 'Berkas PDF contoh untuk uji stamping harus tersedia.');
+
+        $mhsUser = $this->db->query("
+            SELECT u.id, usc.signature_image
+            FROM users u
+            JOIN user_signature_credentials usc ON usc.user_id = u.id
+            WHERE u.role = 'mahasiswa' AND u.is_active = 1
+              AND usc.pin_hash IS NOT NULL AND usc.pin_hash != ''
+            LIMIT 1
+        ")->fetch(PDO::FETCH_ASSOC);
+        $this->assertNotEmpty($mhsUser, 'Harus ada akun mahasiswa aktif dengan PIN di DB.');
+
+        $service = new \App\Services\SelfSignService();
+        $uniqueCode = 'MND-ROLLBACK-' . random_int(1000, 9999);
+        $prefix = 'signed_rb_' . uniqid() . '_';
+
+        $beforeFiles = glob(BASE_PATH . '/public/storage/uploads/documents/' . $prefix . '*.pdf') ?: [];
+
+        $result = $service->stampAndPersist([
+            'user'             => ['id' => (int) $mhsUser['id'], 'name' => 'Mahasiswa Uji', 'nim_nip' => '4332301001', 'signature_image' => $mhsUser['signature_image'] ?? ''],
+            'user_id'          => (int) $mhsUser['id'],
+            'applicant_type'   => 'mahasiswa',
+            'pin_for_workflow' => '000000', // PIN salah agar executeSelfSign melempar exception setelah createSubmission
+            'title'            => 'Uji_Rollback_Atomik.pdf',
+            'source_file'      => $samplePdf,
+            'page'             => '1',
+            'position'         => 'bottom_left',
+            'tracking_code'    => $uniqueCode,
+            'output_prefix'    => $prefix,
+        ]);
+
+        $this->assertFalse($result['ok'] ?? true, 'stampAndPersist harus gagal bila executeSelfSign melempar error.');
+
+        $stmt = $this->db->prepare("SELECT COUNT(*) FROM documents WHERE submission_code = :code");
+        $stmt->execute(['code' => $uniqueCode]);
+        $this->assertEquals(0, (int) $stmt->fetchColumn(), 'Transaksi harus di-rollback penuh tanpa baris draft yatim di documents.');
+
+        $afterFiles = glob(BASE_PATH . '/public/storage/uploads/documents/' . $prefix . '*.pdf') ?: [];
+        $this->assertEquals(count($beforeFiles), count($afterFiles), 'Berkas PDF hasil stamping harus dihapus dari disk saat transaksi gagal.');
+    }
+
+    public function testValidasiPenulisanUnggahanDanPembersihanWrapperMati(): void {
+        $service = new \App\Services\SelfSignService();
+        $tmpFake = sys_get_temp_dir() . '/not_uploaded_' . uniqid() . '.pdf';
+        file_put_contents($tmpFake, '%PDF-1.4');
+        try {
+            // Di CLI, move_uploaded_file() mengembalikan false karena bukan HTTP upload sah
+            $res = $service->processUploadedPdf(
+                ['id' => 1, 'name' => 'Uji'],
+                ['name' => 'uji.pdf', 'tmp_name' => $tmpFake, 'error' => UPLOAD_ERR_OK]
+            );
+            $this->assertFalse($res['ok'] ?? true, 'processUploadedPdf harus gagal bila move_uploaded_file gagal.');
+            $this->assertEquals('upload_write_failed', $res['error_code'] ?? '', 'Error code harus upload_write_failed.');
+        } finally {
+            @unlink($tmpFake);
+        }
+
+        $deadMethods = ['getCurrentUser', 'isUserConfigured', 'validatePinFormat', 'generateTrackingCode'];
+        foreach ([DosenTandaTanganMandiriController::class, MahasiswaTandaTanganMandiriController::class] as $ctrlClass) {
+            $ref = new \ReflectionClass($ctrlClass);
+            foreach ($deadMethods as $methodName) {
+                $this->assertFalse($ref->hasMethod($methodName), "{$ctrlClass} tidak boleh lagi memiliki wrapper/simbol mati {$methodName}().");
+            }
+        }
     }
 
     /**

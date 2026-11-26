@@ -19,36 +19,18 @@ class SelfSignController extends Controller {
         $this->service = new SelfSignService();
     }
 
-    private function getCurrentUser(): ?array {
-        return $this->service->getAuthenticatedUser();
-    }
-
-    public function isUserConfigured(?array $user): bool {
-        return $this->service->isUserConfigured($user);
-    }
-
-    public function validatePinFormat(string $pin): bool {
-        return $this->service->validatePinFormat($pin);
-    }
-
-    public function generateTrackingCode(int $sequenceNumber): string {
-        $year = date('Y');
-        $seq = str_pad((string) $sequenceNumber, 4, '0', STR_PAD_LEFT);
-        return "TS/{$year}/{$seq}";
-    }
-
     /**
      * Halaman Utama Tanda Tangan Sendiri (Fase 5)
      */
     public function index(Request $request, Response $response): void {
-        $user = $this->getCurrentUser();
+        $user = $this->service->getAuthenticatedUser();
         if (!$user) {
             Flash::set('danger', 'Sesi Anda telah berakhir. Silakan masuk kembali.');
             $this->redirect('/login');
             return;
         }
 
-        $isConfigured = $this->isUserConfigured($user);
+        $isConfigured = $this->service->isUserConfigured($user);
 
         $documentModel = new Document();
         $allSelfSigned = [];
@@ -100,14 +82,14 @@ class SelfSignController extends Controller {
      * Halaman Dedicated Wizard Pengajuan Tanda Tangan Mandiri (Tahap 1 - 3)
      */
     public function create(Request $request, Response $response): void {
-        $user = $this->getCurrentUser();
+        $user = $this->service->getAuthenticatedUser();
         if (!$user) {
             Flash::set('danger', 'Silakan masuk terlebih dahulu.');
             $this->redirect('/login');
             return;
         }
 
-        if (!$this->isUserConfigured($user)) {
+        if (!$this->service->isUserConfigured($user)) {
             Flash::set('warning', 'Anda belum mengatur Tanda Tangan atau PIN keamanan. Silakan atur terlebih dahulu.');
             $this->redirect('/self-sign');
             return;
@@ -175,7 +157,7 @@ class SelfSignController extends Controller {
     public function uploadDocument(Request $request, Response $response): void {
         $isAjax = (!empty($_SERVER['HTTP_X_REQUESTED_WITH']) || str_contains($_SERVER['HTTP_ACCEPT'] ?? '', 'application/json'));
 
-        $user = $this->getCurrentUser();
+        $user = $this->service->getAuthenticatedUser();
         if (!$user) {
             if ($isAjax) {
                 $this->json(['status' => 'error', 'valid' => false, 'message' => 'Sesi tidak valid. Silakan masuk kembali.'], 401);
@@ -230,7 +212,7 @@ class SelfSignController extends Controller {
     public function verifyPin(Request $request, Response $response): void {
         $body = $request->getBody();
         $pin = trim((string) ($body['pin'] ?? ''));
-        $user = $this->getCurrentUser();
+        $user = $this->service->getAuthenticatedUser();
         if (!$user) {
             $this->json(['status' => 'error', 'message' => 'Sesi tidak valid. Silakan masuk kembali.'], 401);
             return;
@@ -251,7 +233,7 @@ class SelfSignController extends Controller {
     public function signDocument(Request $request, Response $response): void {
         $body = $request->getBody();
         $pin = trim((string) ($body['pin'] ?? ''));
-        $user = $this->getCurrentUser();
+        $user = $this->service->getAuthenticatedUser();
         if (!$user) {
             $this->json(['status' => 'error', 'message' => 'Sesi tidak valid.'], 401);
             return;
