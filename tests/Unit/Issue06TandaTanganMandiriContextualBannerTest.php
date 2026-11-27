@@ -20,9 +20,9 @@ class Issue06TandaTanganMandiriContextualBannerTest
         foreach ($methods as $method) {
             try {
                 $this->$method();
-                $results[] = ['name' => $method, 'passed' => true, 'message' => 'OK'];
+                $results[$method] = ['passed' => true, 'error' => null];
             } catch (\Throwable $e) {
-                $results[] = ['name' => $method, 'passed' => false, 'message' => $e->getMessage()];
+                $results[$method] = ['passed' => false, 'error' => $e->getMessage()];
             }
         }
 
