@@ -151,6 +151,8 @@ class DocumentTypeController extends Controller {
                 'description'      => $description,
                 'review_scope'     => $reviewScope,
                 'academic_unit_id' => $academicUnitId,
+                'workflow_steps'   => (array) $request->input('workflow_steps', []),
+                'workflow_actions' => (array) $request->input('workflow_actions', []),
             ], $this->extractRulesPayload($request)));
         } catch (\InvalidArgumentException $e) {
             Flash::set('danger', $e->getMessage());
@@ -289,6 +291,8 @@ class DocumentTypeController extends Controller {
                 'description'      => $description,
                 'review_scope'     => $reviewScope,
                 'academic_unit_id' => $academicUnitId,
+                'workflow_steps'   => (array) $request->input('workflow_steps', []),
+                'workflow_actions' => (array) $request->input('workflow_actions', []),
             ], $this->extractRulesPayload($request)), $managedUnitIds);
         } catch (\InvalidArgumentException $e) {
             Flash::set('danger', $e->getMessage());
@@ -389,12 +393,17 @@ class DocumentTypeController extends Controller {
     public function validateWorkflowStepsAndMarkers(Request $request): ?string {
         $workflowSteps = (array) $request->input('workflow_steps', []);
         if (!empty($workflowSteps)) {
-            $normalizedSteps = array_filter(array_map('trim', $workflowSteps));
-            $roleCounts = array_count_values($normalizedSteps);
-            foreach ($roleCounts as $role => $count) {
-                if ($count > 1) {
+            $seen = [];
+            foreach ($workflowSteps as $rawStep) {
+                $role = trim((string) $rawStep);
+                if ($role === '') {
+                    continue;
+                }
+                $key = mb_strtolower($role);
+                if (isset($seen[$key])) {
                     return 'Alur tidak valid: jabatan ganda. Jabatan "' . $role . '" sudah ada di alur ini.';
                 }
+                $seen[$key] = true;
             }
         }
 

@@ -150,9 +150,18 @@ $detectedMarkersPreview = $storedMarkers !== [] ? $storedMarkers : ['{{nomor_sur
                                     <path d="M7 1H2.5C1.95 1 1.5 1.45 1.5 2V11C1.5 11.55 1.95 12 2.5 12H9.5C10.05 12 10.5 11.55 10.5 11V4.5L7 1Z" stroke="white" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
                                 </svg>
                             </div>
+                            <?php
+                            $activeTemplate = $type['active_template'] ?? null;
+                            $tplFileName = is_array($activeTemplate) && !empty($activeTemplate['file_name'])
+                                ? (string) $activeTemplate['file_name']
+                                : 'Belum ada template aktif';
+                            $tplFileSize = is_array($activeTemplate) && !empty($activeTemplate['file_size_kb'])
+                                ? ((int) $activeTemplate['file_size_kb']) . ' KB'
+                                : '-';
+                            ?>
                             <div>
-                                <div id="edit-template-filename" style="font-size: 14px; font-weight: 700; color: #1E293B; letter-spacing: -0.3px;">template-surat-pengantar magangv2.1.docx</div>
-                                <div style="font-size: 12px; color: #64748B; margin-top: 2px;">48 KB</div>
+                                <div id="edit-template-filename" style="font-size: 14px; font-weight: 700; color: #1E293B; letter-spacing: -0.3px;"><?= e($tplFileName) ?></div>
+                                <div style="font-size: 12px; color: #64748B; margin-top: 2px;"><?= e($tplFileSize) ?></div>
                             </div>
                         </div>
 
