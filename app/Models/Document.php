@@ -392,7 +392,19 @@ class Document extends Model {
                    dt.category AS document_category,
                    d.status,
                    d.current_step,
-                   (SELECT COUNT(*) FROM document_approval_steps das_cnt WHERE das_cnt.document_id = d.id) AS total_steps,
+                   CASE
+                       WHEN d.route_type = 'tanda_tangan_mandiri' THEN 1
+                       ELSE (SELECT COUNT(*) FROM document_approval_steps das_cnt WHERE das_cnt.document_id = d.id)
+                   END AS total_steps,
+                   CASE
+                       WHEN d.route_type = 'tanda_tangan_mandiri' THEN 1
+                       WHEN d.status = 'checking_staff' THEN 1
+                       WHEN d.status = 'signed' THEN (SELECT COUNT(*) FROM document_approval_steps das_cnt WHERE das_cnt.document_id = d.id)
+                       ELSE (
+                           SELECT COUNT(*) FROM document_approval_steps das_pos
+                           WHERE das_pos.document_id = d.id AND das_pos.step_order <= d.current_step
+                       )
+                   END AS current_step_display,
                    (d.route_type = 'langsung_dosen') AS is_direct_to_lecturer,
                    COALESCE(lect_step.name, staff_step.name, step_cur.role_label, 'Staff TU') AS assigned_staff_name,
                    COALESCE(signer_info.name, '-') AS target_signer_name,
@@ -489,7 +501,22 @@ class Document extends Model {
                    dt.name AS document_type_name,
                    d.status,
                    d.current_step,
-                   COALESCE(NULLIF((SELECT COUNT(*) FROM document_approval_steps das_cnt WHERE das_cnt.document_id = d.id), 0), 2) AS total_steps,
+                   CASE
+                       WHEN d.route_type = 'tanda_tangan_mandiri' THEN 1
+                       ELSE (SELECT COUNT(*) FROM document_approval_steps das_cnt WHERE das_cnt.document_id = d.id)
+                   END AS total_steps,
+                   CASE
+                       WHEN d.route_type = 'tanda_tangan_mandiri' THEN 1
+                       WHEN d.status = 'signed' THEN (SELECT COUNT(*) FROM document_approval_steps das_cnt WHERE das_cnt.document_id = d.id)
+                       ELSE (
+                           SELECT COUNT(*) FROM document_approval_steps das_pos
+                           WHERE das_pos.document_id = d.id
+                             AND das_pos.step_order <= COALESCE(
+                                 (SELECT MIN(das_r.step_order) FROM document_approval_steps das_r WHERE das_r.document_id = d.id AND das_r.status = 'rejected'),
+                                 d.current_step
+                             )
+                       )
+                   END AS current_step_display,
                    COALESCE(lect_rej.name, staff_rej.name, das_rej.role_label, 'Admin Prodi') AS rejected_by_name,
                    COALESCE(lect_rej.name, staff_rej.name, das_rej.role_label, 'Admin Prodi') AS assigned_staff_name,
                    COALESCE(das_rej.action_at, d.updated_at) AS rejected_at,

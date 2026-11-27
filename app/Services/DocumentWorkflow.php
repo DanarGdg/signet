@@ -162,6 +162,25 @@ class DocumentWorkflow {
             $applicantUnits = self::resolveApplicantAcademicUnits($db, $documentData);
             $prodiId = $applicantUnits['prodi_id'];
 
+            // Persistensi langkah Staff TU (step_order = 0) sejak pengajuan untuk jalur pejabat (prodi/jurusan)
+            $stmtScope = $db->prepare("SELECT review_scope FROM document_types WHERE id = :id LIMIT 1");
+            $stmtScope->execute(['id' => $typeId]);
+            $reviewScope = (string) ($stmtScope->fetchColumn() ?: 'none');
+
+            if (
+                in_array($reviewScope, ['prodi', 'jurusan'], true)
+                && !in_array($routeType, ['langsung_dosen', 'tanda_tangan_mandiri'], true)
+            ) {
+                $stmtTuStep = $db->prepare("
+                    INSERT INTO document_approval_steps (
+                        document_id, step_order, approver_user_id, role_type, role_label, action_type, status, created_at
+                    ) VALUES (
+                        :doc_id, 0, NULL, 'staff_tu', 'Staff TU (Pemeriksaan Awal)', 'verify', 'pending', NOW()
+                    )
+                ");
+                $stmtTuStep->execute(['doc_id' => $documentId]);
+            }
+
             if (!empty($routeSteps)) {
                 $stmtStep = $db->prepare("
                     INSERT INTO document_approval_steps (
@@ -626,7 +645,7 @@ class DocumentWorkflow {
             // Kustomisasi tahapan oleh Staff TU jika diberikan (ADR 0003)
             if ($customizedSteps !== null && !empty($customizedSteps)) {
                 $isCustomized = 1;
-                $del = $db->prepare("DELETE FROM document_approval_steps WHERE document_id = :id AND status = 'pending'");
+                $del = $db->prepare("DELETE FROM document_approval_steps WHERE document_id = :id AND status = 'pending' AND role_type != 'staff_tu'");
                 $del->execute(['id' => $documentId]);
 
                 $ins = $db->prepare("
@@ -919,10 +938,10 @@ class DocumentWorkflow {
                 'notes'    => $notes ?? "Unggah revisi versi {$nextVersion}",
             ]);
 
-            // Kembalikan status dokumen ke checking_staff dan reset rejection_reason ke NULL
+            // Kembalikan status dokumen ke checking_staff, current_step = 1, dan reset rejection_reason ke NULL
             $updDoc = $db->prepare("
                 UPDATE documents
-                SET status = 'checking_staff', file_path = :path, rejection_reason = NULL, updated_at = NOW()
+                SET status = 'checking_staff', current_step = 1, file_path = :path, rejection_reason = NULL, updated_at = NOW()
                 WHERE id = :id
             ");
             $updDoc->execute([

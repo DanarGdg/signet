@@ -34,6 +34,7 @@ class DocumentWorkflowTest {
             'testAtomicRollbackOnSignatureFailure',
             'testInvalidPinRejection',
             'testSelfSignCycle',
+            'testStaffTuStepPersistedOnPejabatSubmissionAndNotOnNonStaffScopes',
         ];
 
         foreach ($methods as $method) {
@@ -740,6 +741,85 @@ JS;
     private function assertRegExp(string $pattern, string $string, string $message = ''): void {
         if (!preg_match($pattern, $string)) {
             throw new RuntimeException($message . " (String '{$string}' tidak cocok dengan regex '{$pattern}')");
+        }
+    }
+
+    public function testStaffTuStepPersistedOnPejabatSubmissionAndNotOnNonStaffScopes(): void {
+        $subCode = 'TEST-WF-TU-' . bin2hex(random_bytes(4));
+        $docId = DocumentWorkflow::createSubmission(
+            [
+                'submission_code'            => $subCode,
+                'title'                      => 'Uji Persistensi Langkah Staff TU',
+                'subject'                    => 'Permohonan Magang Industri',
+                'document_type_id'           => 1,
+                'created_by'                 => 1,
+                'applicant_type'             => 'mahasiswa',
+                'applicant_user_id'          => 1,
+                'applicant_academic_unit_id' => 2,
+                'route_type'                 => 'pejabat',
+                'status'                     => 'checking_staff',
+            ],
+            [
+                [
+                    'step_order'       => 1,
+                    'approver_user_id' => 3,
+                    'role_type'        => 'verifikator',
+                    'role_label'       => 'Kaprodi',
+                    'action_type'      => 'verify',
+                ],
+                [
+                    'step_order'       => 2,
+                    'approver_user_id' => 4,
+                    'role_type'        => 'penandatangan',
+                    'role_label'       => 'Kajur',
+                    'action_type'      => 'sign',
+                ],
+            ],
+            1,
+            'uploads/test_tu_step.pdf',
+            1024
+        );
+        $this->cleanupDocIds[] = $docId;
+
+        $stmt = $this->db->prepare("SELECT * FROM document_approval_steps WHERE document_id = :id ORDER BY step_order ASC");
+        $stmt->execute(['id' => $docId]);
+        $steps = $stmt->fetchAll(PDO::FETCH_ASSOC);
+
+        if (count($steps) !== 3) {
+            throw new RuntimeException('Harus ada 3 baris tahapan (staff_tu + 2 pejabat), ditemukan ' . count($steps));
+        }
+        if ((int) $steps[0]['step_order'] !== 0 || $steps[0]['role_type'] !== 'staff_tu') {
+            throw new RuntimeException('Baris pertama harus step_order = 0 dan role_type = staff_tu.');
+        }
+        if ($steps[0]['role_label'] !== 'Staff TU (Pemeriksaan Awal)' || $steps[0]['action_type'] !== 'verify' || $steps[0]['status'] !== 'pending') {
+            throw new RuntimeException('Atribut baris staff_tu tidak sesuai.');
+        }
+
+        $subCodeSelf = 'TEST-WF-SELF-TU-' . bin2hex(random_bytes(4));
+        $selfDocId = DocumentWorkflow::createSubmission(
+            [
+                'submission_code'            => $subCodeSelf,
+                'title'                      => 'Uji Non-TU Mandiri',
+                'subject'                    => 'Surat Pernyataan',
+                'document_type_id'           => 8,
+                'created_by'                 => 1,
+                'applicant_type'             => 'mahasiswa',
+                'applicant_user_id'          => 1,
+                'applicant_academic_unit_id' => 2,
+                'route_type'                 => 'tanda_tangan_mandiri',
+                'status'                     => 'draft',
+            ],
+            [],
+            1,
+            'uploads/test_self_no_tu.pdf',
+            1024
+        );
+        $this->cleanupDocIds[] = $selfDocId;
+
+        $stmtSelf = $this->db->prepare("SELECT COUNT(*) FROM document_approval_steps WHERE document_id = :id AND role_type = 'staff_tu'");
+        $stmtSelf->execute(['id' => $selfDocId]);
+        if ((int) $stmtSelf->fetchColumn() !== 0) {
+            throw new RuntimeException('Tanda tangan mandiri tidak boleh membuat baris staff_tu.');
         }
     }
 }
