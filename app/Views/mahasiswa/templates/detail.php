@@ -11,11 +11,15 @@ $versionString = (string) ($template['version'] ?? '2.1');
 $updatedAt = !empty($template['updated_at']) ? date('d M Y', strtotime($template['updated_at'])) : '12 Agu 2026';
 $unitName = (string) ($template['unit_name'] ?? 'Teknik Informatika');
 
-$fileMeta = \App\Models\DocumentTemplate::resolveFileMetadata($template);
-$fileName = $fileMeta['file_name'];
-$fileFormatLabel = $fileMeta['file_format_label'];
-$isPdf = $fileMeta['is_pdf'];
-$fileSizeLabel = $fileMeta['file_size_formatted'];
+$hasResolvedMeta = array_key_exists('is_pdf', $template)
+    && isset($template['file_format_label'], $template['file_size_formatted']);
+$fileMeta = $hasResolvedMeta
+    ? $template
+    : \App\Models\DocumentTemplate::resolveFileMetadata($template);
+$fileName = (string) ($fileMeta['file_name'] ?? '');
+$fileFormatLabel = (string) ($fileMeta['file_format_label'] ?? 'Tidak diketahui');
+$isPdf = (bool) ($fileMeta['is_pdf'] ?? false);
+$fileSizeLabel = (string) ($fileMeta['file_size_formatted'] ?? '');
 
 $previewUrl = base_url('/templates/' . $templateId . '/preview');
 $downloadUrl = base_url('/templates/' . $templateId . '/download');

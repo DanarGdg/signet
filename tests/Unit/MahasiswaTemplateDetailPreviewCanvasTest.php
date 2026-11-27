@@ -151,10 +151,10 @@ class MahasiswaTemplateDetailPreviewCanvasTest {
 
             $html = $this->renderDetailView(['template' => $detail]);
 
-            // Native <iframe> mengarah ke URL pratinjau inline
-            $previewPattern = '/<iframe\b[^>]*\bsrc=["\'][^"\']*\/templates\/' . $templateId . '\/(?:preview|download\?inline=1)["\'][^>]*>/i';
+            // Native <iframe> mengarah ke URL pratinjau inline (/templates/{id}/preview)
+            $previewPattern = '/<iframe\b[^>]*\bsrc=["\'][^"\']*\/templates\/' . $templateId . '\/preview["\'][^>]*>/i';
             if (!preg_match($previewPattern, $html)) {
-                throw new RuntimeException("Template PDF ID {$templateId} harus merender elemen native <iframe> menuju endpoint pratinjau inline.");
+                throw new RuntimeException("Template PDF ID {$templateId} harus merender elemen native <iframe> menuju /templates/{$templateId}/preview.");
             }
 
             // Bilah info berkas ringkas menampilkan nama asli, format PDF (bukan hardcoded .docx), dan ukuran aktual

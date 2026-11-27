@@ -63,8 +63,7 @@ class TemplateController extends Controller {
     }
 
     public function download(Request $request, Response $response, string $id): void {
-        $isInline = (string) $request->input('inline', '') === '1';
-        $this->streamTemplateFile($response, $id, $isInline);
+        $this->streamTemplateFile($response, $id, false);
     }
 
     private function streamTemplateFile(Response $response, string $id, bool $inline): void {
@@ -94,16 +93,9 @@ class TemplateController extends Controller {
 
         $fileName = str_replace(['"', "\r", "\n"], '', basename($targetFilePath));
         $ext = strtolower(pathinfo($fileName, PATHINFO_EXTENSION));
-        if ($ext === 'docx') {
-            $mimeType = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
-            $disposition = 'attachment';
-        } else {
-            if ($ext !== 'pdf') {
-                $fileName .= '.pdf';
-            }
-            $mimeType = 'application/pdf';
-            $disposition = $inline ? 'inline' : 'attachment';
-        }
+        $descriptor = DocumentTemplate::describeFileExtension($ext);
+        $mimeType = $descriptor['mime_type'];
+        $disposition = ($inline && $descriptor['inline_preview']) ? 'inline' : 'attachment';
 
         $headers = [];
         if ($disposition === 'attachment') {

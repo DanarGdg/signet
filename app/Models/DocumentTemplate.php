@@ -99,15 +99,39 @@ class DocumentTemplate extends Model {
     }
 
     /**
+     * Peta tunggal ekstensi berkas template ke label format, MIME type, dan izin pratinjau inline.
+     *
+     * @return array{format_label: string, mime_type: string, inline_preview: bool}
+     */
+    public static function describeFileExtension(string $extension): array {
+        $ext = strtolower(trim($extension));
+        return match ($ext) {
+            'pdf' => [
+                'format_label'   => 'PDF',
+                'mime_type'      => 'application/pdf',
+                'inline_preview' => true,
+            ],
+            'docx' => [
+                'format_label'   => 'DOCX',
+                'mime_type'      => 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+                'inline_preview' => false,
+            ],
+            default => [
+                'format_label'   => $ext !== '' ? strtoupper($ext) : 'Tidak diketahui',
+                'mime_type'      => 'application/octet-stream',
+                'inline_preview' => false,
+            ],
+        };
+    }
+
+    /**
      * Menyelesaikan metadata berkas fisik/versi aktif template secara terpusat
-     * (nama berkas, ekstensi aktual, label format, flag PDF, dan ukuran aktual).
+     * (nama berkas, label format aktual, flag PDF, dan ukuran aktual).
      *
      * @return array{
      *     file_name: string,
-     *     file_extension: string,
      *     file_format_label: string,
      *     is_pdf: bool,
-     *     file_size_bytes: int,
      *     file_size_kb: int,
      *     file_size_formatted: string
      * }
@@ -116,54 +140,29 @@ class DocumentTemplate extends Model {
         $filePath = (string) ($template['file_path'] ?? '');
         $resolvedFilePath = $filePath !== '' ? resolve_stored_file_path($filePath) : null;
 
-        $fileName = (string) ($template['version_file_name']
-            ?? $template['file_name']
-            ?? '');
+        $fileName = (string) ($template['version_file_name'] ?? $template['file_name'] ?? '');
         if ($fileName === '') {
             $fileName = $resolvedFilePath !== null
                 ? basename($resolvedFilePath)
                 : basename($filePath);
         }
 
-        $fileExt = strtolower((string) ($template['file_extension'] ?? ''));
-        if ($fileExt === '') {
-            $extSource = $resolvedFilePath ?: ($filePath !== '' ? $filePath : $fileName);
-            $fileExt = strtolower(pathinfo((string) $extSource, PATHINFO_EXTENSION));
-        }
-
-        $formatLabel = match ($fileExt) {
-            'pdf'   => 'PDF',
-            'docx'  => 'DOCX',
-            ''      => 'Tidak diketahui',
-            default => strtoupper($fileExt),
-        };
-
-        $sizeBytes = 0;
-        $sizeKb = (int) ($template['file_size_kb'] ?? 0);
-        $sizeFormatted = '';
+        $extSource = $resolvedFilePath ?: ($filePath !== '' ? $filePath : $fileName);
+        $fileExt = strtolower(pathinfo((string) $extSource, PATHINFO_EXTENSION));
+        $descriptor = self::describeFileExtension($fileExt);
 
         $diskBytes = ($resolvedFilePath !== null) ? @filesize($resolvedFilePath) : false;
-        if ($diskBytes !== false && $diskBytes > 0) {
-            $sizeBytes = (int) $diskBytes;
-            $sizeKb = max(1, (int) round($sizeBytes / 1024));
-            $sizeFormatted = format_file_size($sizeBytes);
-        } elseif (!empty($template['file_size_bytes']) && (int) $template['file_size_bytes'] > 0) {
-            $sizeBytes = (int) $template['file_size_bytes'];
-            $sizeKb = max(1, (int) round($sizeBytes / 1024));
-            $sizeFormatted = format_file_size($sizeBytes);
-        } elseif ($sizeKb > 0) {
-            $sizeBytes = $sizeKb * 1024;
-            $sizeFormatted = format_file_size($sizeBytes);
-        }
+        $fallbackKb = (int) ($template['file_size_kb'] ?? 0);
+        $sizeBytes = ($diskBytes !== false && $diskBytes > 0)
+            ? (int) $diskBytes
+            : ($fallbackKb > 0 ? $fallbackKb * 1024 : 0);
 
         return [
             'file_name'           => $fileName,
-            'file_extension'      => $fileExt,
-            'file_format_label'   => $formatLabel,
-            'is_pdf'              => $fileExt === 'pdf',
-            'file_size_bytes'     => $sizeBytes,
-            'file_size_kb'        => $sizeKb,
-            'file_size_formatted' => $sizeFormatted,
+            'file_format_label'   => $descriptor['format_label'],
+            'is_pdf'              => $descriptor['inline_preview'],
+            'file_size_kb'        => $sizeBytes > 0 ? max(1, (int) round($sizeBytes / 1024)) : 0,
+            'file_size_formatted' => $sizeBytes > 0 ? format_file_size($sizeBytes) : '',
         ];
     }
 
