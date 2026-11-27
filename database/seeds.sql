@@ -895,11 +895,15 @@ WHERE NOT EXISTS (SELECT 1 FROM admin_import_batches WHERE id = 1);
 -- ----------------------------------------------------------------------------
 INSERT INTO document_types (id, name, code, category, review_scope, academic_unit_id, requires_letter_number, description, editable_rules, restricted_rules, format_rules, is_active) VALUES
 (1, 'Surat Keterangan Mahasiswa Aktif', 'SK-AKTIF', 'pejabat', 'jurusan', 1, 1, 'Surat keterangan resmi status keaktifan mahasiswa di lingkungan Jurusan Teknik Informatika dan Komputer.', '["Nama lengkap, NIM, dan program studi","Semester dan tahun akademik berjalan","Keperluan pengajuan surat"]', '["Kop surat resmi dan logo PNJ","Susunan paragraf pernyataan aktif","Blok tanda tangan pejabat dan penanda sistem"]', '["Times New Roman 12 • Kertas A4","Simpan dan unggah dalam format PDF maksimal 5 MB"]', 1),
-(2, 'Surat Pengantar Magang', 'SP-MAGANG', 'pejabat', 'jurusan', 1, 1, 'Surat pengantar resmi permohonan pelaksanaan Praktik Kerja Lapangan / Magang Industri ke instansi mitra.', '["Nama, NIM, dan program studi","Nama instansi/perusahaan dan alamat tujuan","Periode pelaksanaan magang","Tanggal surat"]', '["Kop surat resmi dan logo PNJ","Susunan paragraf dan kalimat penutup","Blok tanda tangan pejabat dan penanda sistem"]', '["Times New Roman 12 • Kertas A4","Simpan dan unggah dalam format PDF maksimal 5 MB"]', 1),
+(2, 'Surat Pengantar Magang — TI', 'SP-MAGANG-TI', 'pejabat', 'prodi', 2, 1, 'Surat pengantar resmi permohonan pelaksanaan Praktik Kerja Lapangan / Magang Industri Program Studi D4 Teknik Informatika.', '["Nama, NIM, dan program studi","Nama instansi/perusahaan dan alamat tujuan","Periode pelaksanaan magang","Tanggal surat"]', '["Kop surat resmi dan logo PNJ","Susunan paragraf dan kalimat penutup","Blok tanda tangan pejabat dan penanda sistem"]', '["Times New Roman 12 • Kertas A4","Simpan dan unggah dalam format PDF maksimal 5 MB"]', 1),
 (3, 'Surat Persetujuan MBKM', 'ACC-MBKM', 'pejabat', 'prodi', 1, 1, 'Surat persetujuan resmi partisipasi program Merdeka Belajar Kampus Merdeka dari Program Studi.', '["Nama, NIM, dan program studi","Nama program dan mitra MBKM","Periode dan konversi SKS yang diajukan"]', '["Kop surat resmi dan logo PNJ","Klausul persetujuan program studi","Blok tanda tangan Kaprodi dan penanda sistem"]', '["Times New Roman 12 • Kertas A4","Simpan dan unggah dalam format PDF maksimal 5 MB"]', 1),
 (4, 'Persetujuan Pembimbing Tugas Akhir', 'ACC-TA', 'langsung_dosen', 'dosen', 1, 0, 'Lembar pengesahan dan persetujuan naskah Tugas Akhir / Skripsi oleh dosen pembimbing.', '["Nama, NIM, dan program studi","Judul Tugas Akhir / Skripsi","Nama dosen pembimbing dan tanggal persetujuan"]', '["Header lembar pengesahan resmi","Teks pernyataan persetujuan naskah","Penanda tanda tangan mahasiswa, dosen, dan QR verifikasi"]', '["Times New Roman 12 • Kertas A4","Simpan dan unggah dalam format PDF maksimal 5 MB"]', 1),
 (5, 'Surat Bebas Perpustakaan / Mandiri', 'SBM-01', 'tanda_tangan_mandiri', 'jurusan', 1, 0, 'Dokumen pernyataan bebas pinjaman dan tanggungan perpustakaan yang ditandatangani mandiri oleh mahasiswa.', '["Nama lengkap, NIM, dan program studi","Tanggal pernyataan bebas pustaka"]', '["Kop dan judul surat pernyataan","Isi pernyataan bebas pinjaman perpustakaan","Penanda tanda tangan mandiri dan QR verifikasi"]', '["Times New Roman 12 • Kertas A4","Simpan dan unggah dalam format PDF maksimal 5 MB"]', 1),
-(6, 'Surat Rekomendasi Lomba', 'REC-LOMBA', 'pejabat', 'jurusan', 1, 1, 'Surat rekomendasi resmi dari pimpinan jurusan untuk delegasi dan partisipasi kompetisi mahasiswa.', '["Nama, NIM, dan program studi peserta","Nama kompetisi, penyelenggara, dan tanggal pelaksanaan","Judul karya atau kategori lomba"]', '["Kop surat resmi dan logo PNJ","Susunan paragraf rekomendasi pimpinan","Blok tanda tangan Kajur dan penanda sistem"]', '["Times New Roman 12 • Kertas A4","Simpan dan unggah dalam format PDF maksimal 5 MB"]', 1)
+(6, 'Surat Rekomendasi Lomba', 'REC-LOMBA', 'pejabat', 'jurusan', 1, 1, 'Surat rekomendasi resmi dari pimpinan jurusan untuk delegasi dan partisipasi kompetisi mahasiswa.', '["Nama, NIM, dan program studi peserta","Nama kompetisi, penyelenggara, dan tanggal pelaksanaan","Judul karya atau kategori lomba"]', '["Kop surat resmi dan logo PNJ","Susunan paragraf rekomendasi pimpinan","Blok tanda tangan Kajur dan penanda sistem"]', '["Times New Roman 12 • Kertas A4","Simpan dan unggah dalam format PDF maksimal 5 MB"]', 1),
+(7, 'Surat Pengantar Magang — TMD', 'SP-MAGANG-TMD', 'pejabat', 'prodi', 3, 1, 'Surat pengantar resmi permohonan pelaksanaan Praktik Kerja Lapangan / Magang Industri Program Studi D4 Teknik Multimedia Digital.', '["Nama, NIM, dan program studi","Nama instansi/perusahaan dan alamat tujuan","Periode pelaksanaan magang","Tanggal surat"]', '["Kop surat resmi dan logo PNJ","Susunan paragraf dan kalimat penutup","Blok tanda tangan pejabat dan penanda sistem"]', '["Times New Roman 12 • Kertas A4","Simpan dan unggah dalam format PDF maksimal 5 MB"]', 1),
+(8, 'Surat Pengantar Magang — TMJ', 'SP-MAGANG-TMJ', 'pejabat', 'prodi', 4, 1, 'Surat pengantar resmi permohonan pelaksanaan Praktik Kerja Lapangan / Magang Industri Program Studi D4 Teknik Multimedia dan Jaringan.', '["Nama, NIM, dan program studi","Nama instansi/perusahaan dan alamat tujuan","Periode pelaksanaan magang","Tanggal surat"]', '["Kop surat resmi dan logo PNJ","Susunan paragraf dan kalimat penutup","Blok tanda tangan pejabat dan penanda sistem"]', '["Times New Roman 12 • Kertas A4","Simpan dan unggah dalam format PDF maksimal 5 MB"]', 1),
+(9, 'Surat Pengantar Magang — RKS', 'SP-MAGANG-RKS', 'pejabat', 'prodi', 5, 1, 'Surat pengantar resmi permohonan pelaksanaan Praktik Kerja Lapangan / Magang Industri Program Studi D4 Rekayasa Keamanan Siber.', '["Nama, NIM, dan program studi","Nama instansi/perusahaan dan alamat tujuan","Periode pelaksanaan magang","Tanggal surat"]', '["Kop surat resmi dan logo PNJ","Susunan paragraf dan kalimat penutup","Blok tanda tangan pejabat dan penanda sistem"]', '["Times New Roman 12 • Kertas A4","Simpan dan unggah dalam format PDF maksimal 5 MB"]', 1),
+(10, 'Surat Pengantar Magang — TKJ', 'SP-MAGANG-TKJ', 'pejabat', 'prodi', 6, 1, 'Surat pengantar resmi permohonan pelaksanaan Praktik Kerja Lapangan / Magang Industri Program Studi D1 Teknik Komputer dan Jaringan.', '["Nama, NIM, dan program studi","Nama instansi/perusahaan dan alamat tujuan","Periode pelaksanaan magang","Tanggal surat"]', '["Kop surat resmi dan logo PNJ","Susunan paragraf dan kalimat penutup","Blok tanda tangan pejabat dan penanda sistem"]', '["Times New Roman 12 • Kertas A4","Simpan dan unggah dalam format PDF maksimal 5 MB"]', 1)
 ON DUPLICATE KEY UPDATE 
     name = VALUES(name), 
     category = VALUES(category), 
@@ -918,12 +922,12 @@ DELETE FROM document_template_versions WHERE template_id IN (1, 2, 3, 4, 5, 6, 7
 DELETE FROM document_templates WHERE id IN (1, 2, 3, 4, 5, 6, 7, 8, 9, 10);
 
 INSERT INTO document_templates (id, document_type_id, academic_unit_id, name, description, file_path, version, uploaded_by, is_active) VALUES
--- 5 Template Spesifik Program Studi (Surat Pengantar Magang)
+-- 5 Template Spesifik Program Studi (Surat Pengantar Magang 1:1 per Prodi)
 (1, 2, 2, 'Surat Pengantar Magang - D4 Teknik Informatika', 'Surat pengantar resmi pelaksanaan Praktik Kerja Lapangan / Magang Industri untuk mahasiswa Program Studi D4 Teknik Informatika.', 'storage/templates/template_pengantar_magang_prodi_TI.pdf', 1, 2, 1),
-(2, 2, 3, 'Surat Pengantar Magang - D4 Teknik Multimedia Digital', 'Surat pengantar resmi pelaksanaan Praktik Kerja Lapangan / Magang Industri untuk mahasiswa Program Studi D4 Teknik Multimedia Digital.', 'storage/templates/template_pengantar_magang_prodi_TMD.pdf', 1, 2, 1),
-(3, 2, 4, 'Surat Pengantar Magang - D4 Teknik Multimedia dan Jaringan', 'Surat pengantar resmi pelaksanaan Praktik Kerja Lapangan / Magang Industri untuk mahasiswa Program Studi D4 Teknik Multimedia dan Jaringan.', 'storage/templates/template_pengantar_magang_prodi_TMJ.pdf', 1, 2, 1),
-(4, 2, 5, 'Surat Pengantar Magang - D4 Rekayasa Keamanan Siber', 'Surat pengantar resmi pelaksanaan Praktik Kerja Lapangan / Magang Industri untuk mahasiswa Program Studi D4 Rekayasa Keamanan Siber.', 'storage/templates/template_pengantar_magang_prodi_RKS.pdf', 1, 2, 1),
-(5, 2, 6, 'Surat Pengantar Magang - D1 Teknik Komputer dan Jaringan', 'Surat pengantar resmi pelaksanaan Praktik Kerja Lapangan / Magang Industri untuk mahasiswa Program Studi D1 Teknik Komputer dan Jaringan.', 'storage/templates/template_pengantar_magang_prodi_TKJ.pdf', 1, 2, 1),
+(2, 7, 3, 'Surat Pengantar Magang - D4 Teknik Multimedia Digital', 'Surat pengantar resmi pelaksanaan Praktik Kerja Lapangan / Magang Industri untuk mahasiswa Program Studi D4 Teknik Multimedia Digital.', 'storage/templates/template_pengantar_magang_prodi_TMD.pdf', 1, 2, 1),
+(3, 8, 4, 'Surat Pengantar Magang - D4 Teknik Multimedia dan Jaringan', 'Surat pengantar resmi pelaksanaan Praktik Kerja Lapangan / Magang Industri untuk mahasiswa Program Studi D4 Teknik Multimedia dan Jaringan.', 'storage/templates/template_pengantar_magang_prodi_TMJ.pdf', 1, 2, 1),
+(4, 9, 5, 'Surat Pengantar Magang - D4 Rekayasa Keamanan Siber', 'Surat pengantar resmi pelaksanaan Praktik Kerja Lapangan / Magang Industri untuk mahasiswa Program Studi D4 Rekayasa Keamanan Siber.', 'storage/templates/template_pengantar_magang_prodi_RKS.pdf', 1, 2, 1),
+(5, 10, 6, 'Surat Pengantar Magang - D1 Teknik Komputer dan Jaringan', 'Surat pengantar resmi pelaksanaan Praktik Kerja Lapangan / Magang Industri untuk mahasiswa Program Studi D1 Teknik Komputer dan Jaringan.', 'storage/templates/template_pengantar_magang_prodi_TKJ.pdf', 1, 2, 1),
 
 -- 5 Template Bersama Tingkat Jurusan TIK
 (6, 1, 1, 'Surat Keterangan Mahasiswa Aktif JTIK', 'Bukti status mahasiswa aktif kuliah di Jurusan Teknik Informatika dan Komputer untuk keperluan beasiswa, tunjangan, atau instansi luar.', 'storage/templates/template_surat_aktif_jtik.pdf', 1, 2, 1),
@@ -967,10 +971,10 @@ ON DUPLICATE KEY UPDATE
 -- 9. Master Rute Persetujuan Default (Blueprint Workflow)
 -- Assigned users: user 3 (Bambang Warsuta - Kaprodi), user 4 (Dr. Hata Maulana - Kajur)
 -- ----------------------------------------------------------------------------
-DELETE FROM approval_routes WHERE document_type_id IN (1, 2, 3, 4, 5, 6);
+DELETE FROM approval_routes WHERE document_type_id IN (1, 2, 3, 4, 5, 6, 7, 8, 9, 10);
 
 INSERT INTO approval_routes (id, document_type_id, step_order, role_type, role_label, action_type, assigned_user_id) VALUES
--- SP-MAGANG (type 2): Staff TU (verify) -> Kaprodi (sign, user 3) -> Kajur (sign, user 4)
+-- SP-MAGANG-TI (type 2): Staff TU (verify) -> Kaprodi TI (sign, user 3) -> Kajur JTIK (sign, user 4)
 (1, 2, 1, 'staff_tu', 'Staff TU (Pemeriksaan Awal)', 'verify', NULL),
 (2, 2, 2, 'penandatangan', 'Kaprodi', 'sign', 3),
 (3, 2, 3, 'penandatangan', 'Kajur', 'sign', 4),
@@ -988,7 +992,27 @@ INSERT INTO approval_routes (id, document_type_id, step_order, role_type, role_l
 
 -- REC-LOMBA (type 6): Staff TU (verify) -> Kajur (sign, user 4)
 (9, 6, 1, 'staff_tu', 'Staff TU (Pemeriksaan Awal)', 'verify', NULL),
-(10, 6, 2, 'penandatangan', 'Kajur', 'sign', 4)
+(10, 6, 2, 'penandatangan', 'Kajur', 'sign', 4),
+
+-- SP-MAGANG-TMD (type 7): Staff TU (verify) -> Kaprodi TMD (sign, user 2003) -> Kajur JTIK (sign, user 4)
+(11, 7, 1, 'staff_tu', 'Staff TU (Pemeriksaan Awal)', 'verify', NULL),
+(12, 7, 2, 'penandatangan', 'Kaprodi', 'sign', 2003),
+(13, 7, 3, 'penandatangan', 'Kajur', 'sign', 4),
+
+-- SP-MAGANG-TMJ (type 8): Staff TU (verify) -> Kaprodi TMJ (sign, user 2004) -> Kajur JTIK (sign, user 4)
+(14, 8, 1, 'staff_tu', 'Staff TU (Pemeriksaan Awal)', 'verify', NULL),
+(15, 8, 2, 'penandatangan', 'Kaprodi', 'sign', 2004),
+(16, 8, 3, 'penandatangan', 'Kajur', 'sign', 4),
+
+-- SP-MAGANG-RKS (type 9): Staff TU (verify) -> Kaprodi RKS (sign, user 2005) -> Kajur JTIK (sign, user 4)
+(17, 9, 1, 'staff_tu', 'Staff TU (Pemeriksaan Awal)', 'verify', NULL),
+(18, 9, 2, 'penandatangan', 'Kaprodi', 'sign', 2005),
+(19, 9, 3, 'penandatangan', 'Kajur', 'sign', 4),
+
+-- SP-MAGANG-TKJ (type 10): Staff TU (verify) -> Kaprodi TKJ (sign, user 2006) -> Kajur JTIK (sign, user 4)
+(20, 10, 1, 'staff_tu', 'Staff TU (Pemeriksaan Awal)', 'verify', NULL),
+(21, 10, 2, 'penandatangan', 'Kaprodi', 'sign', 2006),
+(22, 10, 3, 'penandatangan', 'Kajur', 'sign', 4)
 ON DUPLICATE KEY UPDATE 
     role_type = VALUES(role_type),
     role_label = VALUES(role_label), 

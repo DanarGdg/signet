@@ -571,8 +571,18 @@ class DocumentType extends Model {
                    dtv.version_string AS template_version_string
             FROM {$this->table} dt
             LEFT JOIN academic_units au ON dt.academic_unit_id = au.id
-            LEFT JOIN document_templates tmpl ON tmpl.document_type_id = dt.id AND tmpl.is_active = 1
-            LEFT JOIN document_template_versions dtv ON dtv.template_id = tmpl.id AND dtv.is_active = 1
+            LEFT JOIN document_templates tmpl ON tmpl.id = (
+                SELECT t2.id FROM document_templates t2
+                WHERE t2.document_type_id = dt.id AND t2.is_active = 1
+                ORDER BY t2.id ASC
+                LIMIT 1
+            )
+            LEFT JOIN document_template_versions dtv ON dtv.id = (
+                SELECT v2.id FROM document_template_versions v2
+                WHERE v2.template_id = tmpl.id AND v2.is_active = 1
+                ORDER BY v2.id DESC
+                LIMIT 1
+            )
             WHERE 1=1
         ";
 
