@@ -102,14 +102,27 @@ class Issue03UnifiedRouteBuilderAndPersistenceTest {
     }
 
     public function testControllerRejectsDuplicateRolesCaseInsensitively(): void {
-        $controller = new DocumentTypeController();
-        $req = new Request([], [
+        $prevMethod = $_SERVER['REQUEST_METHOD'] ?? null;
+        $prevPost = $_POST;
+        $_SERVER['REQUEST_METHOD'] = 'POST';
+        $_POST = [
             'workflow_steps' => ['Admin Prodi', 'Kaprodi', 'kaprodi'],
             'template_markers' => '{{nomor_surat}}',
-        ]);
-        $err = $controller->validateWorkflowStepsAndMarkers($req);
-        if ($err === null || stripos($err, 'jabatan ganda') === false) {
-            throw new RuntimeException('Controller harus menolak jabatan ganda (case-insensitive).');
+        ];
+        try {
+            $controller = new DocumentTypeController();
+            $req = new Request();
+            $err = $controller->validateWorkflowStepsAndMarkers($req);
+            if ($err === null || stripos($err, 'jabatan ganda') === false) {
+                throw new RuntimeException('Controller harus menolak jabatan ganda (case-insensitive).');
+            }
+        } finally {
+            if ($prevMethod === null) {
+                unset($_SERVER['REQUEST_METHOD']);
+            } else {
+                $_SERVER['REQUEST_METHOD'] = $prevMethod;
+            }
+            $_POST = $prevPost;
         }
     }
 
