@@ -455,9 +455,9 @@ class DocumentType extends Model {
         $tmplStmt = $this->db->prepare("
             SELECT dt.id,
                    dt.name,
-                   COALESCE(dtv.file_name, dt.file_name) AS file_name,
-                   COALESCE(dtv.file_path, dt.file_path) AS file_path,
-                   COALESCE(dtv.file_size_kb, dt.file_size_kb) AS file_size_kb,
+                   dtv.file_name,
+                   dtv.file_path,
+                   dtv.file_size_kb,
                    dtv.version_string,
                    dt.updated_at,
                    dt.created_at
