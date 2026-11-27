@@ -29,6 +29,10 @@ class StaffActivityLogTest {
             'testAuditLogFlowChangesJsonDissection',
             'testActivityLogControllerViewRenderWithoutHardcodedMock',
             'testAuditLogModelDirectDosenAndSettingsTabs',
+            'testAuditLogModelReturnsNoFakeFallbacksForEmptyOptionalColumns',
+            'testActivityLogViewRendersNeutralEmptyMarkers',
+            'testStructuredMetadataRecordedForFlowAndConfig',
+            'testDocumentTypeFlowAuditMetadataMatchesAuditLogTab',
         ];
 
         foreach ($methods as $method) {
@@ -259,5 +263,398 @@ class StaffActivityLogTest {
         if (!isset($pengaturanResult['logs'], $pengaturanResult['totalFiltered'])) {
             throw new RuntimeException("Hasil query tab pengaturan tidak valid");
         }
+    }
+
+    public function testAuditLogModelReturnsNoFakeFallbacksForEmptyOptionalColumns(): void {
+        $marker = 'TEST_NO_FAKE_' . uniqid();
+        $insertedIds = [];
+
+        try {
+            // 1. Entri aktivitas tanpa document_id dan tanpa description
+            $stmt1 = $this->db->prepare("
+                INSERT INTO audit_logs (user_id, document_id, action, description, created_at)
+                VALUES (NULL, NULL, :action, NULL, NOW())
+            ");
+            $stmt1->execute(['action' => $marker . '_ACT']);
+            $idAct = (int)$this->db->lastInsertId();
+            $insertedIds[] = $idAct;
+
+            // 2. Entri alur tanpa flow_before dan tanpa alasan
+            $stmt2 = $this->db->prepare("
+                INSERT INTO audit_logs (user_id, document_id, action, description, changes_json, created_at)
+                VALUES (NULL, NULL, 'UPDATE_FLOW', :desc, :json, NOW())
+            ");
+            $stmt2->execute([
+                'desc' => $marker . '_ALUR',
+                'json' => json_encode(['flow_after' => [['name' => 'Kajur', 'status' => 'added']]]),
+            ]);
+            $idAlur = (int)$this->db->lastInsertId();
+            $insertedIds[] = $idAlur;
+
+            // 3. Entri dosen tanpa document_id / dosen_tujuan
+            $stmt3 = $this->db->prepare("
+                INSERT INTO audit_logs (user_id, document_id, action, description, created_at)
+                VALUES (NULL, NULL, 'SUBMIT_LECTURER_REQUEST', :desc, NOW())
+            ");
+            $stmt3->execute(['desc' => $marker . '_DOSEN']);
+            $idDosen = (int)$this->db->lastInsertId();
+            $insertedIds[] = $idDosen;
+
+            // 4. Entri pengaturan tanpa alasan dan tanpa description
+            $stmt4 = $this->db->prepare("
+                INSERT INTO audit_logs (user_id, document_id, action, description, created_at)
+                VALUES (NULL, NULL, :action, NULL, NOW())
+            ");
+            $stmt4->execute(['action' => 'settings.' . $marker]);
+            $idPengaturan = (int)$this->db->lastInsertId();
+            $insertedIds[] = $idPengaturan;
+
+            // Verifikasi tab aktivitas
+            $resAct = $this->auditLogModel->getFilteredLogs([
+                'tab' => 'aktivitas', 'subtab' => 'semua', 'search' => $marker . '_ACT', 'periode' => 'semua', 'pelaku' => 'all', 'page' => 1, 'perPage' => 10,
+            ]);
+            $rowAct = $resAct['logs'][0] ?? null;
+            if (!$rowAct) {
+                throw new RuntimeException("Entri uji tab aktivitas tidak ditemukan");
+            }
+            if ($rowAct['no_dokumen'] === 'PGJ-2026-0000' || $rowAct['no_dokumen'] !== '-') {
+                throw new RuntimeException("no_dokumen harus '-' saat kosong, bukan: " . ($rowAct['no_dokumen'] ?? 'null'));
+            }
+            if ($rowAct['dokumen_title'] !== '-') {
+                throw new RuntimeException("dokumen_title harus '-' saat document_id NULL, bukan: " . ($rowAct['dokumen_title'] ?? 'null'));
+            }
+            if ($rowAct['catatan'] !== '-') {
+                throw new RuntimeException("catatan harus '-' saat description NULL, bukan: " . ($rowAct['catatan'] ?? 'null'));
+            }
+
+            // Verifikasi tab alur
+            $resAlur = $this->auditLogModel->getFilteredLogs([
+                'tab' => 'alur', 'subtab' => 'alur_default', 'search' => $marker . '_ALUR', 'periode' => 'semua', 'pelaku' => 'all', 'page' => 1, 'perPage' => 10,
+            ]);
+            $rowAlur = $resAlur['logs'][0] ?? null;
+            if (!$rowAlur) {
+                throw new RuntimeException("Entri uji tab alur tidak ditemukan");
+            }
+            if (!empty($rowAlur['flow_before'])) {
+                throw new RuntimeException("flow_before tidak boleh diisi alur default buatan ketika kosong");
+            }
+            if ($rowAlur['alasan'] !== '-') {
+                throw new RuntimeException("alasan pada tab alur harus '-' ketika kosong");
+            }
+
+            // Verifikasi tab dosen
+            $resDosen = $this->auditLogModel->getFilteredLogs([
+                'tab' => 'dosen', 'subtab' => '', 'search' => $marker . '_DOSEN', 'periode' => 'semua', 'pelaku' => 'all', 'page' => 1, 'perPage' => 10,
+            ]);
+            $rowDosen = $resDosen['logs'][0] ?? null;
+            if (!$rowDosen) {
+                throw new RuntimeException("Entri uji tab dosen tidak ditemukan");
+            }
+            if ($rowDosen['dosen_tujuan'] === 'Dr. Rina Setyowati, M.Kom' || $rowDosen['dosen_tujuan'] !== '-') {
+                throw new RuntimeException("dosen_tujuan harus '-' saat kosong, bukan: " . ($rowDosen['dosen_tujuan'] ?? 'null'));
+            }
+
+            // Verifikasi tab pengaturan
+            $resPeng = $this->auditLogModel->getFilteredLogs([
+                'tab' => 'pengaturan', 'subtab' => '', 'search' => 'settings.' . $marker, 'periode' => 'semua', 'pelaku' => 'all', 'page' => 1, 'perPage' => 10,
+            ]);
+            $rowPeng = $resPeng['logs'][0] ?? null;
+            if (!$rowPeng) {
+                throw new RuntimeException("Entri uji tab pengaturan tidak ditemukan");
+            }
+            if ($rowPeng['alasan'] === 'Penyesuaian konfigurasi sistem oleh pengguna.' || $rowPeng['alasan'] !== '-') {
+                throw new RuntimeException("alasan pada tab pengaturan harus '-' saat kosong, bukan: " . ($rowPeng['alasan'] ?? 'null'));
+            }
+            if ($rowPeng['perubahan'] !== '-') {
+                throw new RuntimeException("perubahan pada tab pengaturan harus '-' saat description NULL, bukan: " . ($rowPeng['perubahan'] ?? 'null'));
+            }
+        } finally {
+            if (!empty($insertedIds)) {
+                $this->db->exec("DELETE FROM audit_logs WHERE id IN (" . implode(',', $insertedIds) . ")");
+            }
+        }
+    }
+
+    public function testActivityLogViewRendersNeutralEmptyMarkers(): void {
+        $badgeCounts = ['aktivitas' => 1, 'alur' => 1, 'dosen' => 0, 'pengaturan' => 0];
+        $subfilterCountsAktivitas = ['semua' => 1, 'pemeriksaan' => 1, 'pengajuan' => 0, 'nomor' => 0, 'alur' => 0];
+        $subfilterCountsAlur = ['per_dokumen' => 1, 'alur_default' => 0];
+        $totalFiltered = 1;
+        $currentPage = 1;
+        $totalPages = 1;
+        $perPage = 7;
+        $startRow = 1;
+        $endRow = 1;
+        $staffRoleBadge = 'Admin Prodi Teknik Informatika';
+        $unitName = 'Teknik Informatika';
+        $pelakuList = [];
+        $search = '';
+        $periode = '30';
+        $pelaku = 'all';
+        $prodi = 'all';
+
+        // 1. Tab aktivitas dengan kolom opsional null/kosong
+        ob_start();
+        $tab = 'aktivitas';
+        $subtab = 'semua';
+        $logs = [[
+            'id'                    => 9991,
+            'waktu_tanggal'         => '17 November 2026',
+            'waktu_jam'             => '11.00',
+            'pelaku_name'           => null,
+            'pelaku_role'           => null,
+            'aktivitas_label'       => 'Memeriksa',
+            'aktivitas_badge_class' => 'badge-forward',
+            'dokumen_title'         => null,
+            'no_dokumen'            => null,
+            'catatan'               => null,
+            'ip_address'            => null,
+            'doc_id'                => null,
+        ]];
+        require BASE_PATH . '/app/Views/staff/activity-logs/index.php';
+        $htmlAktivitas = ob_get_clean();
+
+        if (str_contains($htmlAktivitas, '<div class="staff-doc-title">Dokumen Pengajuan</div>')) {
+            throw new RuntimeException("View aktivitas tidak boleh mengarang judul 'Dokumen Pengajuan' saat kosong");
+        }
+        if (str_contains($htmlAktivitas, "log.ip_address || '127.0.0.1'")) {
+            throw new RuntimeException("Modal detail JS tidak boleh mengarang IP '127.0.0.1' saat kosong");
+        }
+
+        // 2. Tab alur dengan flow_before kosong
+        ob_start();
+        $tab = 'alur';
+        $subtab = 'per_dokumen';
+        $logs = [[
+            'id'            => 9992,
+            'waktu_tanggal' => '17 November 2026',
+            'waktu_jam'     => '11.05',
+            'pelaku_name'   => 'Sistem',
+            'pelaku_role'   => 'Sistem',
+            'dokumen_title' => '-',
+            'no_dokumen'    => '-',
+            'flow_before'   => [],
+            'flow_after'    => [['name' => 'Kajur', 'status' => 'added']],
+            'alasan'        => '-',
+            'ip_address'    => '-',
+            'doc_id'        => null,
+        ]];
+        require BASE_PATH . '/app/Views/staff/activity-logs/index.php';
+        $htmlAlur = ob_get_clean();
+
+        if (!str_contains($htmlAlur, '<span class="staff-flow-step pending">-</span>')) {
+            throw new RuntimeException("View alur harus menampilkan penanda '-' saat flow_before kosong");
+        }
+    }
+
+    public function testStructuredMetadataRecordedForFlowAndConfig(): void {
+        $marker = 'TEST_STRUCT_' . uniqid();
+        $insertedIds = [];
+
+        try {
+            // 1. Uji helper AuditLog::log dengan parameter $changes terstruktur
+            \App\Helpers\AuditLog::log(
+                'settings.' . $marker,
+                'Mengubah konfigurasi ' . $marker,
+                null,
+                null,
+                null,
+                [
+                    'komponen'  => 'Format Penomoran Surat Otomatis',
+                    'perubahan' => 'Format nomor diubah ke {SEQ}/PL3/{YEAR}',
+                    'alasan'    => 'Standarisasi penomoran tahunan ' . $marker,
+                ]
+            );
+
+            $stmt = $this->db->prepare("SELECT id, changes_json FROM audit_logs WHERE action = :act ORDER BY id DESC LIMIT 1");
+            $stmt->execute(['act' => 'settings.' . $marker]);
+            $row = $stmt->fetch(PDO::FETCH_ASSOC);
+            if (!$row) {
+                throw new RuntimeException("AuditLog::log gagal menyimpan log konfigurasi");
+            }
+            $insertedIds[] = (int)$row['id'];
+
+            if (empty($row['changes_json'])) {
+                throw new RuntimeException("AuditLog::log harus menyimpan changes_json terstruktur");
+            }
+
+            $resPeng = $this->auditLogModel->getFilteredLogs([
+                'tab' => 'pengaturan', 'subtab' => '', 'search' => $marker, 'periode' => 'semua', 'pelaku' => 'all', 'page' => 1, 'perPage' => 5,
+            ]);
+            $foundPeng = $resPeng['logs'][0] ?? null;
+            if (!$foundPeng || ($foundPeng['alasan'] ?? '') !== 'Standarisasi penomoran tahunan ' . $marker) {
+                throw new RuntimeException("alasan terstruktur dari changes_json gagal terbaca di tab pengaturan");
+            }
+            if (($foundPeng['perubahan'] ?? '') !== 'Format nomor diubah ke {SEQ}/PL3/{YEAR}') {
+                throw new RuntimeException("perubahan terstruktur dari changes_json gagal terbaca di tab pengaturan");
+            }
+            if (($foundPeng['komponen'] ?? '') !== 'Format Penomoran Surat Otomatis') {
+                throw new RuntimeException("komponen terstruktur dari changes_json gagal terbaca di tab pengaturan");
+            }
+
+            // 2. Uji DocumentWorkflow::forwardByStaff mencatat metadata alur & penugasan terstruktur
+            $staffId = (int)$this->db->query("SELECT user_id FROM staff LIMIT 1")->fetchColumn();
+            $docRow = $this->db->query("SELECT id FROM documents WHERE status = 'checking_staff' LIMIT 1")->fetch(PDO::FETCH_ASSOC);
+            if ($staffId > 0 && $docRow) {
+                $docId = (int)$docRow['id'];
+                $origDoc = $this->db->query("SELECT status, current_step, is_route_customized FROM documents WHERE id = {$docId}")->fetch(PDO::FETCH_ASSOC);
+                $origSteps = $this->db->query("SELECT * FROM document_approval_steps WHERE document_id = {$docId}")->fetchAll(PDO::FETCH_ASSOC);
+                try {
+                    \App\Services\DocumentWorkflow::forwardByStaff(
+                        $docId,
+                        $staffId,
+                        [[
+                            'step_order'  => 1,
+                            'role_type'   => 'verifikator',
+                            'role_label'  => 'Kaprodi Uji',
+                            'action_type' => 'verify',
+                        ]],
+                        'Teruskan uji ' . $marker
+                    );
+                    $fwdRow = $this->db->query("SELECT id, changes_json FROM audit_logs WHERE document_id = {$docId} AND action = 'FORWARD_DOCUMENT' ORDER BY id DESC LIMIT 1")->fetch(PDO::FETCH_ASSOC);
+                    if (!$fwdRow || empty($fwdRow['changes_json'])) {
+                        throw new RuntimeException("DocumentWorkflow::forwardByStaff harus mencatat changes_json ke audit_logs");
+                    }
+                    $insertedIds[] = (int)$fwdRow['id'];
+                    $fwdChanges = json_decode((string)$fwdRow['changes_json'], true);
+                    if (!is_array($fwdChanges) || empty($fwdChanges['flow_after']) || empty($fwdChanges['assignments'])) {
+                        throw new RuntimeException("changes_json pada FORWARD_DOCUMENT harus memuat flow_after dan assignments");
+                    }
+                } finally {
+                    $this->db->exec("DELETE FROM document_approval_steps WHERE document_id = {$docId}");
+                    if (!empty($origSteps)) {
+                        $insStep = $this->db->prepare("
+                            INSERT INTO document_approval_steps (document_id, step_order, approver_user_id, role_type, role_label, action_type, status, created_at)
+                            VALUES (:document_id, :step_order, :approver_user_id, :role_type, :role_label, :action_type, :status, :created_at)
+                        ");
+                        foreach ($origSteps as $os) {
+                            $insStep->execute([
+                                'document_id'      => $os['document_id'],
+                                'step_order'       => $os['step_order'],
+                                'approver_user_id' => $os['approver_user_id'],
+                                'role_type'        => $os['role_type'],
+                                'role_label'       => $os['role_label'],
+                                'action_type'      => $os['action_type'],
+                                'status'           => $os['status'],
+                                'created_at'       => $os['created_at'],
+                            ]);
+                        }
+                    }
+                    $this->db->prepare("UPDATE documents SET status = :st, current_step = :cs, is_route_customized = :rc WHERE id = :id")->execute([
+                        'st' => $origDoc['status'],
+                        'cs' => $origDoc['current_step'],
+                        'rc' => $origDoc['is_route_customized'],
+                        'id' => $docId,
+                    ]);
+                    $this->db->exec("DELETE FROM notifications WHERE document_id = {$docId} AND title = 'Dokumen Masuk' AND created_at >= DATE_SUB(NOW(), INTERVAL 1 MINUTE)");
+                }
+            }
+        } finally {
+            if (!empty($insertedIds)) {
+                $this->db->exec("DELETE FROM audit_logs WHERE id IN (" . implode(',', $insertedIds) . ")");
+            }
+        }
+    }
+
+    /**
+     * 9. Memastikan AuditLog UPDATE_FLOW pada DocumentTypeController::store/update
+     *    mencatat flow_before dan flow_after nyata dari approval_routes serta selaras dengan tab Alur.
+     */
+    public function testDocumentTypeFlowAuditMetadataMatchesAuditLogTab(): void {
+        $uniqueName = 'Uji Audit Alur Jenis Dokumen ' . uniqid();
+        $createdTypeId = 0;
+
+        try {
+            $storeSnippet = sprintf(
+                'define("BASE_PATH", %s); require BASE_PATH . "/app/Helpers/functions.php"; '
+                . '$_SESSION["user"] = ["id" => 2, "user_id" => 2, "role" => "staff_tu", "academic_unit_id" => 1, "academic_unit_type" => "jurusan", "service_category" => "Admin Jurusan"]; '
+                . '$_SESSION["user_id"] = 2; $_SESSION["role"] = "staff_tu"; '
+                . '$_SERVER["REQUEST_METHOD"] = "POST"; '
+                . '$_POST = ["name" => %s, "description" => "Uji audit", "review_scope" => "jurusan", "academic_unit_id" => 1]; '
+                . '(new \App\Controllers\Staff\DocumentTypeController())->store(new \Core\Request(), new \Core\Response());',
+                var_export(BASE_PATH, true),
+                var_export($uniqueName, true)
+            );
+            $this->runPhpSnippet($storeSnippet);
+
+            $stmtType = $this->db->prepare("SELECT id FROM document_types WHERE name = :name ORDER BY id DESC LIMIT 1");
+            $stmtType->execute(['name' => $uniqueName]);
+            $createdTypeId = (int) $stmtType->fetchColumn();
+            if ($createdTypeId <= 0) {
+                throw new RuntimeException("Jenis dokumen uji gagal tersimpan oleh DocumentTypeController::store.");
+            }
+
+            // Update review_scope dari jurusan -> none agar approval_routes berubah dan tercatat di flow_before & flow_after
+            $updateSnippet = sprintf(
+                'define("BASE_PATH", %s); require BASE_PATH . "/app/Helpers/functions.php"; '
+                . '$_SESSION["user"] = ["id" => 2, "user_id" => 2, "role" => "staff_tu", "academic_unit_id" => 1, "academic_unit_type" => "jurusan", "service_category" => "Admin Jurusan"]; '
+                . '$_SESSION["user_id"] = 2; $_SESSION["role"] = "staff_tu"; '
+                . '$_SERVER["REQUEST_METHOD"] = "POST"; '
+                . '$_POST = ["name" => %s, "description" => "Uji audit updated", "review_scope" => "none", "academic_unit_id" => 1]; '
+                . '(new \App\Controllers\Staff\DocumentTypeController())->update(new \Core\Request(), new \Core\Response(), %s);',
+                var_export(BASE_PATH, true),
+                var_export($uniqueName, true),
+                var_export((string) $createdTypeId, true)
+            );
+            $this->runPhpSnippet($updateSnippet);
+
+            $resAlur = $this->auditLogModel->getFilteredLogs([
+                'tab'     => 'alur',
+                'subtab'  => 'alur_default',
+                'search'  => $uniqueName,
+                'periode' => 'semua',
+                'pelaku'  => 'all',
+                'page'    => 1,
+                'perPage' => 10,
+            ]);
+
+            $logs = $resAlur['logs'] ?? [];
+            if (count($logs) < 2) {
+                throw new RuntimeException("AuditLog UPDATE_FLOW untuk store & update Jenis Dokumen harus muncul di tab Alur (subtab alur_default).");
+            }
+
+            // Item terbaru adalah update (jurusan -> none)
+            $latestUpdate = $logs[0];
+            if (($latestUpdate['subtab'] ?? '') !== 'alur_default') {
+                throw new RuntimeException("Subtab AuditLog harus 'alur_default'.");
+            }
+            if (empty($latestUpdate['flow_before'])) {
+                throw new RuntimeException("flow_before pada update Jenis Dokumen harus terisi dari approval_routes sebelumnya.");
+            }
+            if (empty($latestUpdate['flow_after'])) {
+                throw new RuntimeException("flow_after pada update Jenis Dokumen harus terisi dari approval_routes sesudahnya.");
+            }
+            if (empty($latestUpdate['alasan']) || $latestUpdate['alasan'] === '-') {
+                throw new RuntimeException("alasan pada update Jenis Dokumen harus terisi.");
+            }
+        } finally {
+            $delAudit = $this->db->prepare("DELETE FROM audit_logs WHERE description LIKE :desc");
+            $delAudit->execute(['desc' => '%' . $uniqueName . '%']);
+            if ($createdTypeId > 0) {
+                $this->db->exec("DELETE FROM approval_routes WHERE document_type_id = {$createdTypeId}");
+                $this->db->exec("DELETE FROM document_types WHERE id = {$createdTypeId}");
+            }
+        }
+    }
+
+    private function runPhpSnippet(string $code): string {
+        $tmpFile = tempnam(sys_get_temp_dir(), 'signet_audit_');
+        if ($tmpFile === false) {
+            throw new RuntimeException('Gagal membuat file sementara.');
+        }
+        $bootstrap = "<?php\n"
+            . "spl_autoload_register(function (\$class) {\n"
+            . "    foreach (['Core\\\\' => 'core/', 'App\\\\' => 'app/'] as \$prefix => \$dir) {\n"
+            . "        if (strncmp(\$prefix, \$class, strlen(\$prefix)) === 0) {\n"
+            . "            \$file = " . var_export(BASE_PATH . '/', true) . " . \$dir . str_replace('\\\\', '/', substr(\$class, strlen(\$prefix))) . '.php';\n"
+            . "            if (file_exists(\$file)) require_once \$file;\n"
+            . "        }\n"
+            . "    }\n"
+            . "});\n"
+            . $code;
+        file_put_contents($tmpFile, $bootstrap);
+        $output = shell_exec('php ' . escapeshellarg($tmpFile) . ' 2>&1') ?? '';
+        @unlink($tmpFile);
+        return $output;
     }
 }

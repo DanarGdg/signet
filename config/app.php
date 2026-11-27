@@ -3,11 +3,18 @@
  * Konfigurasi Umum Aplikasi SIGNET
  */
 
-$protocol = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https://' : 'http://';
-$host = $_SERVER['HTTP_HOST'] ?? 'localhost';
-$scriptDir = dirname($_SERVER['SCRIPT_NAME'] ?? '');
-$baseFolder = trim(str_replace(['\\', '/public'], ['/', ''], $scriptDir), '/');
-$detectedBaseUrl = $protocol . $host . ($baseFolder !== '' ? '/' . $baseFolder : '');
+$envUrl = trim((string) ($_ENV['APP_URL'] ?? getenv('APP_URL') ?: ''));
+if ($envUrl !== '') {
+    $detectedBaseUrl = rtrim($envUrl, '/');
+} elseif (!empty($_SERVER['HTTP_HOST'])) {
+    $protocol = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https://' : 'http://';
+    $host = $_SERVER['HTTP_HOST'];
+    $scriptDir = dirname($_SERVER['SCRIPT_NAME'] ?? '');
+    $baseFolder = trim(str_replace(['\\', '/public'], ['/', ''], $scriptDir), '/');
+    $detectedBaseUrl = $protocol . $host . ($baseFolder !== '' ? '/' . $baseFolder : '');
+} else {
+    $detectedBaseUrl = 'https://signet.pnj.ac.id';
+}
 
 return [
     'name'     => 'SIGNET — Sistem Tanda Tangan Elektronik & Watermark',

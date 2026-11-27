@@ -81,8 +81,7 @@ class DocumentQueueController extends Controller {
     }
 
     /**
-     * Menolak akses lintas unit untuk Staff TU. Peran lain dilewatkan apa adanya
-     * karena controller ini juga melayani pratinjau/unduh lintas peran.
+     * Menolak akses lintas unit untuk Staff TU.
      */
     private function staffScopeDenied(int $documentId, array $user): bool {
         $role = (string) ($user['role'] ?? Session::get('role') ?? '');
@@ -92,6 +91,52 @@ class DocumentQueueController extends Controller {
 
         $userId = (int) ($user['id'] ?? Session::get('user_id') ?? 0);
         return !$this->documentModel->staffCanAccessDocument($documentId, $userId);
+    }
+
+    /**
+     * Memvalidasi hak akses pratinjau/unduhan dokumen untuk seluruh peran:
+     * - staff_tu: sesuai lingkup unit akademik atau pembuat dokumen
+     * - mahasiswa: hanya dokumen miliknya (created_by / applicant_user_id)
+     * - dosen: dokumen yang diajukan olehnya atau menugaskannya pada tahapan persetujuan
+     * - master_admin: diizinkan
+     */
+    private function documentAccessDenied(int $documentId, array $doc, array $user): bool {
+        $userId = (int) ($user['id'] ?? Session::get('user_id') ?? 0);
+        $role   = (string) ($user['role'] ?? Session::get('role') ?? '');
+        if ($userId <= 0 || $role === '') {
+            return true;
+        }
+
+        if ($role === 'staff_tu') {
+            return $this->staffScopeDenied($documentId, $user);
+        }
+
+        if ($role === 'master_admin') {
+            return false;
+        }
+
+        if ((int) ($doc['created_by'] ?? 0) === $userId || (int) ($doc['applicant_user_id'] ?? 0) === $userId) {
+            return false;
+        }
+
+        if ($role === 'dosen') {
+            return !$this->documentModel->userIsAssignedApprover($documentId, $userId);
+        }
+
+        return true;
+    }
+
+    /**
+     * Mengambil data pengguna yang sedang login dari sesi dan basis data.
+     *
+     * @return array<string, mixed>
+     */
+    private function resolveCurrentUser(): array {
+        $userId = (int) Session::get('user_id');
+        if ($userId <= 0) {
+            return [];
+        }
+        return $this->userModel->find($userId) ?? Session::get('user') ?? [];
     }
 
     /**
@@ -187,7 +232,7 @@ class DocumentQueueController extends Controller {
         $documentType = $this->attachDocumentTypeName($doc);
         $submitter = $this->resolveSubmitter($doc);
         $submitterUnit = $submitter ? [
-            'name' => $submitter['academic_unit_name'] ?? 'Teknik Informatika',
+            'name' => $submitter['academic_unit_name'] ?? null,
             'code' => $submitter['academic_unit_code'] ?? null,
         ] : null;
 
@@ -227,11 +272,6 @@ class DocumentQueueController extends Controller {
 
         // Ambil rute default berdasarkan document_type_id untuk keperluan reset di modal
         $defaultSteps = $this->documentModel->getDefaultApprovalSteps((int) ($doc['document_type_id'] ?? 2));
-
-        // Jika tahapan verifikasi belum diisi, ambil default dari approval_routes
-        if (empty($steps)) {
-            $steps = $defaultSteps;
-        }
 
         // Ambil daftar verifikator / dosen yang tersedia untuk modal ubah alur
         $lecturersList = $this->documentModel->getAvailableLecturers();
@@ -294,28 +334,23 @@ class DocumentQueueController extends Controller {
     public function preview(Request $request, Response $response, string $id): void {
         $docId = (int) $id;
         $doc = $this->documentModel->find($docId);
-        $user = Session::get('user') ?? $this->userModel->find((int) Session::get('user_id')) ?? [];
-
-        if (!$doc || $this->staffScopeDenied($docId, $user)) {
-            http_response_code(404);
+        if (!$doc) {
+            $response->setStatusCode(404);
             echo "Dokumen tidak ditemukan.";
-            exit;
+            return;
+        }
+
+        $user = $this->resolveCurrentUser();
+        if ($this->documentAccessDenied($docId, $doc, $user)) {
+            $response->setStatusCode(403);
+            echo "Akses ditolak.";
+            return;
         }
 
         // Periksa apakah berkas fisik PDF tersedia
-        $targetFilePath = null;
-        if (!empty($doc['file_path'])) {
-            $relPath = ltrim($doc['file_path'], '/\\');
-            $candidate1 = BASE_PATH . '/' . $relPath;
-            $candidate2 = BASE_PATH . '/public/' . $relPath;
-            if (file_exists($candidate1) && is_readable($candidate1)) {
-                $targetFilePath = $candidate1;
-            } elseif (file_exists($candidate2) && is_readable($candidate2)) {
-                $targetFilePath = $candidate2;
-            }
-        }
+        $targetFilePath = resolve_stored_file_path($doc['file_path'] ?? null);
 
-        if ($targetFilePath && file_exists($targetFilePath) && str_ends_with(strtolower($targetFilePath), '.pdf')) {
+        if ($targetFilePath && str_ends_with(strtolower($targetFilePath), '.pdf')) {
             if (ob_get_level()) ob_end_clean();
             header('Content-Type: application/pdf');
             header('Content-Disposition: inline; filename="' . basename($targetFilePath) . '"');
@@ -326,11 +361,8 @@ class DocumentQueueController extends Controller {
             exit;
         }
 
-        // Fallback: Render tampilan surat resmi PNJ yang responsif di dalam iframe
-        $submitter = $this->resolveSubmitter($doc) ?? [];
-
-        include BASE_PATH . '/app/Views/documents/fallback-preview.php';
-        exit;
+        $response->setStatusCode(404);
+        $this->render('errors.404', [], 'none');
     }
 
     /**
@@ -339,29 +371,25 @@ class DocumentQueueController extends Controller {
     public function download(Request $request, Response $response, string $id): void {
         $docId = (int) $id;
         $doc = $this->documentModel->find($docId);
-        $user = Session::get('user') ?? $this->userModel->find((int) Session::get('user_id')) ?? [];
-
-        if (!$doc || $this->staffScopeDenied($docId, $user)) {
-            $this->flash('danger', 'Dokumen tidak ditemukan.');
-            $this->redirect('/staff/queue');
+        if (!$doc) {
+            $response->setStatusCode(404);
+            $this->render('errors.404', [], 'none');
             return;
         }
 
-        $targetFilePath = null;
-        if (!empty($doc['file_path'])) {
-            $relPath = ltrim($doc['file_path'], '/\\');
-            $candidate1 = BASE_PATH . '/' . $relPath;
-            $candidate2 = BASE_PATH . '/public/' . $relPath;
-            if (file_exists($candidate1) && is_readable($candidate1)) {
-                $targetFilePath = $candidate1;
-            } elseif (file_exists($candidate2) && is_readable($candidate2)) {
-                $targetFilePath = $candidate2;
-            }
+        $user = $this->resolveCurrentUser();
+        if ($this->documentAccessDenied($docId, $doc, $user)) {
+            $response->setStatusCode(403);
+            $this->render('errors.403', [], 'none');
+            return;
         }
 
-        // Fallback aman jika berkas fisik belum ada
-        if (!$targetFilePath || !file_exists($targetFilePath)) {
-            $targetFilePath = BASE_PATH . '/public/assets/docs/sample_template.pdf';
+        $targetFilePath = resolve_stored_file_path($doc['file_path'] ?? null);
+
+        if (!$targetFilePath) {
+            $response->setStatusCode(404);
+            $this->render('errors.404', [], 'none');
+            return;
         }
 
         $safeTitle = preg_replace('/[^a-zA-Z0-9_\-\.]/', '_', (string) ($doc['title'] ?? 'Dokumen'));

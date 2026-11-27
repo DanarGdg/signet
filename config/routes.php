@@ -13,8 +13,6 @@ use App\Controllers\Mahasiswa\TemplateController;
 use App\Controllers\Mahasiswa\SelfSignController;
 use App\Controllers\Dosen\DashboardController as DosenDashboardController;
 use App\Controllers\Dosen\ActionController as DosenActionController;
-use App\Controllers\Dosen\RequestController as DosenRequestController;
-use App\Controllers\Dosen\HistoryController as DosenHistoryController;
 use App\Controllers\Dosen\SelfSignController as DosenSelfSignController;
 use App\Controllers\Dosen\SettingsController as DosenSettingsController;
 use App\Controllers\Dosen\MintaSuratController;

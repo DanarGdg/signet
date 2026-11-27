@@ -22,15 +22,9 @@ $formatIndoDate = static function (?string $rawDate, string $fallback = '-') use
     return date('j', $ts) . ' ' . ($indoMonths[(int) date('n', $ts)] ?? date('M', $ts)) . ' ' . date('Y', $ts);
 };
 
-$sigImgSrc = asset('assets/icons/figma_sig_aulia.svg?v=2');
-if (!empty($user['signature_image'])) {
-    $sigVal = (string) $user['signature_image'];
-    if (str_starts_with($sigVal, 'http://') || str_starts_with($sigVal, 'https://') || str_starts_with($sigVal, 'data:')) {
-        $sigImgSrc = $sigVal;
-    } elseif ($sigVal !== 'storage/uploads/signatures/sample-preview.png') {
-        $sigImgSrc = asset($sigVal);
-    }
-}
+$signatureSettingsUrl = base_url('/settings/signature');
+$pinSettingsUrl = base_url('/settings/pin');
+include __DIR__ . '/../../components/self-sign-credential-setup.php';
 ?>
 
 <div class="selfsign-page" data-page="self-sign" data-is-configured="<?= $isConfigured ? '1' : '0' ?>">
@@ -51,7 +45,7 @@ if (!empty($user['signature_image'])) {
             </a>
             <?php else: ?>
             <!-- Unconfigured State: CTA Disabled -->
-            <a href="<?= base_url('/settings/signature') ?>" class="btn-top-ajukan disabled" id="btnOpenWizardDisabled" title="Atur tanda tangan dan PIN terlebih dahulu" style="display: inline-flex; align-items: center; justify-content: center; gap: 10px; height: 50px; box-sizing: border-box; padding: 0 28px; font-size: 16px; font-weight: 600; border-radius: 8px; white-space: nowrap; text-decoration: none;">
+            <a href="<?= $contextualSettingsUrl ?>" class="btn-top-ajukan disabled" id="btnOpenWizardDisabled" title="Atur tanda tangan dan PIN terlebih dahulu" style="display: inline-flex; align-items: center; justify-content: center; gap: 10px; height: 50px; box-sizing: border-box; padding: 0 28px; font-size: 16px; font-weight: 600; border-radius: 8px; white-space: nowrap; text-decoration: none;">
                 <img src="<?= asset('assets/icons/figma_cta_doc.svg?v=2') ?>" alt="" style="width: 21px; height: 15px; display: block;">
                 <span>Ajukan Dokumen</span>
             </a>
@@ -60,18 +54,7 @@ if (!empty($user['signature_image'])) {
     </div>
 
     <!-- Alert Warning Banner (Unconfigured State Only - 1:1 Figma Node 7:1754) -->
-    <div class="selfsign-warning-banner" id="unconfiguredWarningBanner" style="<?= $isConfigured ? 'display: none;' : '' ?>">
-        <div class="banner-left">
-            <img src="<?= asset('assets/icons/figma_banner_warn.svg?v=2') ?>" alt="" style="width: 18.33px; height: 15.83px; flex-shrink: 0; display: block;">
-            <p class="banner-text">
-                Atur tanda tangan dan PIN Anda terlebih dahulu sebelum menandatangani dokumen.
-            </p>
-        </div>
-        <a href="<?= base_url('/settings/signature') ?>" class="btn-banner-action">
-            <img src="<?= asset('assets/icons/figma_banner_pen.svg?v=2') ?>" alt="" style="width: 13.5px; height: 13.5px; display: block;">
-            <span>Atur Tanda Tangan</span>
-        </a>
-    </div>
+    <?php include __DIR__ . '/../../components/self-sign-warning-banner.php'; ?>
 
     <!-- 2-Column Dashboard Layout (1:1 Figma Node 7:1763 & 7:1497) -->
     <div class="selfsign-layout-grid">
@@ -102,7 +85,7 @@ if (!empty($user['signature_image'])) {
                         <div class="step-text-content">
                             <h3 class="step-heading">Pilih Posisi</h3>
                             <p class="step-desc">
-                                Pilih halaman dan posisi tanda tangan, atau tandai dengan penanda
+                                Tandai dengan penanda
                                 <span class="code-marker-tag">{{ttd_saya}}</span> di dokumen
                             </p>
                         </div>
@@ -161,8 +144,8 @@ if (!empty($user['signature_image'])) {
                                     $dateLabel = $item['signed_at_label'] ?? $formatIndoDate($rawDate);
                                     $docId = (int) ($item['id'] ?? 1);
                                     $docTitle = (string) ($item['title'] ?? 'Dokumen.pdf');
-                                    $docCode = (string) ($item['tracking_number'] ?? ($item['submission_code'] ?? 'TS/2026/0412'));
-                                    $downloadHref = !empty($item['id']) ? base_url('/my-documents/' . $docId . '/download') : asset('assets/docs/sample_template.pdf');
+                                    $docCode = (string) ($item['tracking_number'] ?? ($item['submission_code'] ?? '-'));
+                                    $downloadHref = !empty($item['id']) ? base_url('/my-documents/' . $docId . '/download') : '#';
                                 ?>
                                 <tr>
                                     <td>
@@ -236,114 +219,9 @@ if (!empty($user['signature_image'])) {
             </div>
         </div>
 
-        <!-- RIGHT COLUMN: Card Tanda Tangan Saya & Ketentuan Pengguna (1:1 Figma Node 7:1804 & 7:1612) -->
+        <!-- RIGHT COLUMN: Card Tanda Tangan Saya -->
         <div class="selfsign-right-col" style="width: 400px; flex-shrink: 0; display: flex; flex-direction: column; gap: 24px;">
-            <!-- Card 1: Tanda Tangan Saya (1:1 Figma Node 7:1805 & 7:1613) -->
-            <div class="selfsign-card" id="cardTandaTanganSaya" style="padding: 24px; display: flex; flex-direction: column; gap: 12px;">
-                <h2 class="selfsign-card-title" style="margin: 0;">Tanda Tangan Saya</h2>
-
-                <!-- Unconfigured State (1:1 Figma Node 7:1808) -->
-                <div id="unconfiguredSignatureSection" style="<?= $isConfigured ? 'display: none;' : 'display: flex; flex-direction: column; gap: 12px;' ?>">
-                    <!-- Empty Signature Box (Figma Node 7:1808: bg #EEF8FC, border 1px dashed #A3BECF, rounded 8px, h 120px) -->
-                    <div class="empty-signature-placeholder" style="background: #EEF8FC; border: 1px dashed #A3BECF; border-radius: 8px; height: 120px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; margin: 0;">
-                        <img src="<?= asset('assets/icons/figma_empty_sig.svg?v=2') ?>" alt="" style="width: 48px; height: 48px; display: block;">
-                        <p class="placeholder-text" style="font-size: 14px; font-weight: 500; color: #5E6D8C; margin: 0;">Belum ada tanda tangan</p>
-                    </div>
-
-                    <!-- Status Rows (Figma Node 7:1812) -->
-                    <div class="status-items-group" style="display: flex; flex-direction: column; gap: 8px; margin: 0;">
-                        <div class="status-row" style="display: flex; align-items: center; justify-content: space-between;">
-                            <div class="status-label-group" style="display: flex; align-items: center; gap: 8px;">
-                                <img src="<?= asset('assets/icons/figma_warn_circle.svg?v=2') ?>" alt="" style="width: 16px; height: 16px; display: block;">
-                                <span style="font-size: 14px; font-weight: 600; color: #0B1F3A;">Tanda tangan belum diatur</span>
-                            </div>
-                            <span class="status-badge-orange" style="background: #FFEDD5; color: #C2410C; font-size: 12px; font-weight: 600; padding: 2px 8px; border-radius: 4px;">Belum diatur</span>
-                        </div>
-                        <div class="status-row" style="display: flex; align-items: center; justify-content: space-between;">
-                            <div class="status-label-group" style="display: flex; align-items: center; gap: 8px;">
-                                <img src="<?= asset('assets/icons/figma_warn_circle.svg?v=2') ?>" alt="" style="width: 16px; height: 16px; display: block;">
-                                <span style="font-size: 14px; font-weight: 600; color: #0B1F3A;">PIN belum dibuat</span>
-                            </div>
-                            <span class="status-badge-orange" style="background: #FFEDD5; color: #C2410C; font-size: 12px; font-weight: 600; padding: 2px 8px; border-radius: 4px;">Belum diatur</span>
-                        </div>
-                    </div>
-
-                    <!-- Action Button Atur Sekarang (Figma Node 7:1826: bg #0C7D9E, rounded 4px, py 10px px 20px) -->
-                    <a href="<?= base_url('/settings/signature') ?>" class="btn-atur-sekarang" style="background: #0C7D9E; color: #FFFFFF; font-size: 14px; font-weight: 700; padding: 10px 20px; border-radius: 4px; display: flex; align-items: center; justify-content: center; gap: 8px; text-decoration: none; width: 100%; box-sizing: border-box;">
-                        <img src="<?= asset('assets/icons/figma_pen_action.svg?v=2') ?>" alt="" style="width: 15px; height: 14px; display: block;">
-                        <span>Atur Sekarang</span>
-                    </a>
-                </div>
-
-                <!-- Configured State (1:1 Figma Node 7:1613) -->
-                <div id="configuredSignatureSection" style="<?= $isConfigured ? 'display: flex; flex-direction: column; gap: 12px;' : 'display: none;' ?>">
-                    <div class="configured-signature-box" style="background: #F8FAFC; border: 1px dashed #9DD3E3; border-radius: 8px; height: 124px; margin: 0; position: relative; display: flex; align-items: center; justify-content: center;">
-                        <img id="configuredSignatureImg"
-                             src="<?= $sigImgSrc ?>"
-                             alt="Spesimen Tanda Tangan"
-                             class="configured-signature-img"
-                             style="width: 180px; height: 56px; object-fit: contain; display: block;">
-                        <div class="signature-validated-badge" style="position: absolute; top: 9px; right: 9px; background: rgba(255, 255, 255, 0.9); border: 1px solid rgba(221, 227, 236, 0.6); border-radius: 4px; padding: 3px 7px; display: inline-flex; align-items: center; gap: 4px;">
-                            <span style="width: 6px; height: 6px; border-radius: 50%; background: #15803D; display: inline-block;"></span>
-                            <span style="font-size: 11px; font-weight: 500; color: #5B6B82;">Tervalidasi</span>
-                        </div>
-                    </div>
-
-                    <div class="status-items-group" style="display: flex; flex-direction: column; gap: 8px; margin: 0;">
-                        <div class="status-row" style="display: flex; align-items: center; gap: 8px; justify-content: flex-start;">
-                            <div style="width: 14px; height: 14px; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;">
-                                <img src="<?= asset('assets/icons/figma_check_green.svg?v=2') ?>" alt="" style="width: 9px; height: 7px; display: block;">
-                            </div>
-                            <span style="font-size: 14px; font-weight: 600; color: #0B1F3A;">Tanda tangan tersimpan</span>
-                        </div>
-                        <div class="status-row" style="display: flex; align-items: center; gap: 8px; justify-content: flex-start;">
-                            <div style="width: 14px; height: 14px; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;">
-                                <img src="<?= asset('assets/icons/figma_check_green.svg?v=2') ?>" alt="" style="width: 9px; height: 7px; display: block;">
-                            </div>
-                            <span style="font-size: 14px; font-weight: 600; color: #0B1F3A;">PIN aktif</span>
-                        </div>
-                    </div>
-
-                    <?php
-                        $sigUpdatedAt = $user['signature_updated_at'] ?? ($user['updated_at'] ?? null);
-                        $sigUpdatedLabel = !empty($sigUpdatedAt) ? 'Diperbarui ' . $formatIndoDate($sigUpdatedAt) : 'Telah dikonfigurasi';
-                    ?>
-                    <p class="status-updated-text" id="signatureUpdatedText" style="font-size: 12px; font-weight: 500; color: #5B6B82; margin: 0;">
-                        <?= e($sigUpdatedLabel) ?>
-                    </p>
-
-                    <div style="display: flex; flex-direction: column; gap: 8px; width: 100%;">
-                        <a href="<?= base_url('/settings/signature') ?>" class="btn-atur-sekarang" style="margin: 0;">
-                            <img src="<?= asset('assets/icons/figma_pen_edit_white.svg?v=2') ?>" alt="" style="width: 13.5px; height: 13.5px; display: block;">
-                            <span>Ubah Tanda Tangan</span>
-                        </a>
-
-                        <a href="<?= base_url('/settings/pin') ?>" class="btn-ubah-pin" style="margin: 0;">
-                            <img src="<?= asset('assets/icons/figma_key_pin.svg?v=2') ?>" alt="" style="width: 17.25px; height: 9px; display: block;">
-                            <span>Ubah PIN</span>
-                        </a>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Card 2: Ketentuan Pengguna (1:1 Figma Node 7:1829 & 7:1645) -->
-            <div class="selfsign-card" style="padding: 24px; display: flex; flex-direction: column; gap: 16px;">
-                <h2 class="selfsign-card-title" style="margin: 0;">Ketentuan Pengguna</h2>
-                <div class="ketentuan-list" style="display: flex; flex-direction: column; gap: 16px;">
-                    <div class="ketentuan-item" style="display: flex; gap: 10px; align-items: flex-start;">
-                        <img src="<?= asset('assets/icons/figma_bullet_check.svg?v=2') ?>" alt="" style="width: 15px; height: 17px; flex-shrink: 0; margin-top: 2px; display: block;">
-                        <span style="font-size: 14px; color: #0B1F3A; line-height: 20px;">Tanda tangan hanya dapat dipakai setelah PIN benar.</span>
-                    </div>
-                    <div class="ketentuan-item" style="display: flex; gap: 10px; align-items: flex-start;">
-                        <img src="<?= asset('assets/icons/figma_bullet_check.svg?v=2') ?>" alt="" style="width: 15px; height: 17px; flex-shrink: 0; margin-top: 2px; display: block;">
-                        <span style="font-size: 14px; color: #0B1F3A; line-height: 20px;">Setiap penandatanganan tercatat dan dapat diverifikasi dengan nomor dokumen.</span>
-                    </div>
-                    <div class="ketentuan-item" style="display: flex; gap: 10px; align-items: flex-start;">
-                        <img src="<?= asset('assets/icons/figma_bullet_check.svg?v=2') ?>" alt="" style="width: 15px; height: 17px; flex-shrink: 0; margin-top: 2px; display: block;">
-                        <span style="font-size: 14px; color: #0B1F3A; line-height: 20px;">Dokumen memuat QR dengan label Ditandatangani sendiri.</span>
-                    </div>
-                </div>
-            </div>
+            <?php include __DIR__ . '/../../components/self-sign-credential-card.php'; ?>
         </div>
     </div>
 </div>

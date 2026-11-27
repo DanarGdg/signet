@@ -163,24 +163,48 @@ if (!function_exists('resolve_document_file_size')) {
         }
 
         $path = $activeVersion['file_path'] ?? ($doc['file_path'] ?? '');
-        if (!empty($path)) {
-            $relPath = ltrim($path, '/\\');
-            $candidates = [
-                BASE_PATH . '/' . $relPath,
-                BASE_PATH . '/public/' . $relPath,
-                $path,
-            ];
-            foreach ($candidates as $candidate) {
-                if (file_exists($candidate) && is_file($candidate)) {
-                    $size = @filesize($candidate);
-                    if ($size !== false && $size > 0) {
-                        return (int) $size;
-                    }
-                }
+        $resolved = resolve_stored_file_path($path);
+        if ($resolved !== null) {
+            $size = @filesize($resolved);
+            if ($size !== false && $size > 0) {
+                return (int) $size;
+            }
+        } elseif (!empty($path) && is_file($path)) {
+            $size = @filesize($path);
+            if ($size !== false && $size > 0) {
+                return (int) $size;
             }
         }
 
         return 0;
+    }
+}
+
+if (!function_exists('resolve_stored_file_path')) {
+    /**
+     * Resolusi jalur berkas fisik yang tersimpan di kolom basis data.
+     * Tidak pernah menyubstitusi berkas contoh atau membuat berkas dummy.
+     */
+    function resolve_stored_file_path(?string $storedPath): ?string {
+        $trimmed = trim((string) $storedPath);
+        if ($trimmed === '') {
+            return null;
+        }
+
+        $relPath = ltrim($trimmed, '/\\');
+        $candidates = [
+            BASE_PATH . '/' . $relPath,
+            BASE_PATH . '/public/' . $relPath,
+            BASE_PATH . '/storage/' . $relPath,
+        ];
+
+        foreach ($candidates as $candidate) {
+            if (is_file($candidate) && is_readable($candidate)) {
+                return $candidate;
+            }
+        }
+
+        return null;
     }
 }
 

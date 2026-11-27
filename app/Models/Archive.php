@@ -10,33 +10,32 @@ class Archive extends Model {
     protected string $table = 'v_buku_besar_arsip';
 
     /**
-     * Mengambil daftar arsip surat berdasarkan filter yang aktif dari database view v_buku_besar_arsip
+     * Membangun klausa WHERE dan parameter filter untuk query arsip.
+     *
+     * @return array{where: string, params: array<string, mixed>}
      */
-    public function getArchives(
+    private function buildFilterWhere(
         string $tab = 'semua',
         ?string $search = null,
         ?string $year = '2026',
         ?string $docType = 'semua',
         ?string $prodi = 'semua'
     ): array {
-        $sql = "SELECT a.*, stu.class_name, stu.semester 
-                FROM {$this->table} a
-                LEFT JOIN students stu ON a.applicant_user_id = stu.user_id AND a.applicant_type = 'mahasiswa'
-                WHERE 1=1";
+        $where = " WHERE 1=1";
         $params = [];
 
         // 1. Tab filter
         if ($tab === 'selesai') {
-            $sql .= " AND a.document_status = 'signed'";
+            $where .= " AND a.document_status = 'signed'";
         } elseif ($tab === 'dibatalkan') {
-            $sql .= " AND a.document_status IN ('rejected', 'withdrawn')";
+            $where .= " AND a.document_status IN ('rejected', 'withdrawn')";
         } elseif ($tab === 'menunggu_ttd') {
-            $sql .= " AND a.document_status = 'waiting_signature'";
+            $where .= " AND a.document_status = 'waiting_signature'";
         }
 
         // 2. Year filter
         if (!empty($year) && $year !== 'semua') {
-            $sql .= " AND a.letter_year = :year";
+            $where .= " AND a.letter_year = :year";
             $params['year'] = (int) $year;
         }
 
@@ -44,19 +43,19 @@ class Archive extends Model {
         if (!empty($docType) && $docType !== 'semua') {
             $docLower = strtolower($docType);
             if ($docLower === 'keterangan') {
-                $sql .= " AND (LOWER(a.document_title) LIKE '%keterangan%' OR LOWER(a.document_type_name) LIKE '%keterangan%')";
+                $where .= " AND (LOWER(a.document_title) LIKE '%keterangan%' OR LOWER(a.document_type_name) LIKE '%keterangan%')";
             } elseif ($docLower === 'pengantar') {
-                $sql .= " AND (LOWER(a.document_title) LIKE '%pengantar%' OR LOWER(a.document_type_name) LIKE '%pengantar%')";
+                $where .= " AND (LOWER(a.document_title) LIKE '%pengantar%' OR LOWER(a.document_type_name) LIKE '%pengantar%')";
             } elseif ($docLower === 'rekomendasi') {
-                $sql .= " AND (LOWER(a.document_title) LIKE '%rekomendasi%' OR LOWER(a.document_type_name) LIKE '%rekomendasi%')";
+                $where .= " AND (LOWER(a.document_title) LIKE '%rekomendasi%' OR LOWER(a.document_type_name) LIKE '%rekomendasi%')";
             } elseif ($docLower === 'mbkm') {
-                $sql .= " AND (LOWER(a.document_title) LIKE '%mbkm%' OR LOWER(a.document_type_name) LIKE '%mbkm%')";
+                $where .= " AND (LOWER(a.document_title) LIKE '%mbkm%' OR LOWER(a.document_type_name) LIKE '%mbkm%')";
             } elseif ($docLower === 'internal') {
-                $sql .= " AND (LOWER(a.document_title) LIKE '%laboratorium%' OR LOWER(a.document_title) LIKE '%peminjaman%' OR LOWER(a.document_type_category) = 'internal')";
+                $where .= " AND (LOWER(a.document_title) LIKE '%laboratorium%' OR LOWER(a.document_title) LIKE '%peminjaman%' OR LOWER(a.document_type_category) = 'internal')";
             } elseif ($docLower === 'akademik') {
-                $sql .= " AND (LOWER(a.document_title) LIKE '%lulus%' OR LOWER(a.document_type_category) = 'akademik')";
+                $where .= " AND (LOWER(a.document_title) LIKE '%lulus%' OR LOWER(a.document_type_category) = 'akademik')";
             } else {
-                $sql .= " AND LOWER(CONCAT_WS(' ', a.document_title, a.document_type_name)) LIKE :docType";
+                $where .= " AND LOWER(CONCAT_WS(' ', a.document_title, a.document_type_name)) LIKE :docType";
                 $params['docType'] = '%' . $docLower . '%';
             }
         }
@@ -65,27 +64,68 @@ class Archive extends Model {
         if (!empty($prodi) && $prodi !== 'semua') {
             $prodiLower = strtolower($prodi);
             if ($prodiLower === 'ti') {
-                $sql .= " AND (a.academic_unit_code = 'TI' OR LOWER(a.academic_unit_name) LIKE '%informatika%')";
+                $where .= " AND (a.academic_unit_code = 'TI' OR LOWER(a.academic_unit_name) LIKE '%informatika%')";
             } elseif ($prodiLower === 'tmd') {
-                $sql .= " AND (a.academic_unit_code = 'TMD' OR LOWER(a.academic_unit_name) LIKE '%multimedia%')";
+                $where .= " AND (a.academic_unit_code = 'TMD' OR LOWER(a.academic_unit_name) LIKE '%multimedia%')";
             } elseif ($prodiLower === 'rks') {
-                $sql .= " AND (a.academic_unit_code = 'RKS' OR LOWER(a.academic_unit_name) LIKE '%keamanan%')";
+                $where .= " AND (a.academic_unit_code = 'RKS' OR LOWER(a.academic_unit_name) LIKE '%keamanan%')";
             } else {
-                $sql .= " AND LOWER(CONCAT_WS(' ', a.academic_unit_name, a.academic_unit_code)) LIKE :prodi";
+                $where .= " AND LOWER(CONCAT_WS(' ', a.academic_unit_name, a.academic_unit_code)) LIKE :prodi";
                 $params['prodi'] = '%' . $prodiLower . '%';
             }
         }
 
         // 5. Search keyword filter
         if (!empty($search)) {
-            $sql .= " AND LOWER(CONCAT_WS(' ', a.document_title, a.letter_number, a.submission_code, a.applicant_name, a.applicant_identifier, a.document_subject)) LIKE :search";
+            $where .= " AND LOWER(CONCAT_WS(' ', a.document_title, a.letter_number, a.submission_code, a.applicant_name, a.applicant_identifier, a.document_subject)) LIKE :search";
             $params['search'] = '%' . strtolower($search) . '%';
         }
 
-        $sql .= " ORDER BY a.letter_year DESC, a.sequence_number DESC, a.finalized_at DESC, a.document_id DESC";
+        return ['where' => $where, 'params' => $params];
+    }
+
+    /**
+     * Menghitung total arsip surat berdasarkan filter aktif untuk paginasi server.
+     */
+    public function countArchives(
+        string $tab = 'semua',
+        ?string $search = null,
+        ?string $year = '2026',
+        ?string $docType = 'semua',
+        ?string $prodi = 'semua'
+    ): int {
+        $filter = $this->buildFilterWhere($tab, $search, $year, $docType, $prodi);
+        $sql = "SELECT COUNT(*) FROM {$this->table} a" . $filter['where'];
+        $stmt = $this->db->prepare($sql);
+        $stmt->execute($filter['params']);
+        return (int) $stmt->fetchColumn();
+    }
+
+    /**
+     * Mengambil daftar arsip surat berdasarkan filter yang aktif dari database view v_buku_besar_arsip
+     */
+    public function getArchives(
+        string $tab = 'semua',
+        ?string $search = null,
+        ?string $year = '2026',
+        ?string $docType = 'semua',
+        ?string $prodi = 'semua',
+        ?int $limit = null,
+        int $offset = 0
+    ): array {
+        $filter = $this->buildFilterWhere($tab, $search, $year, $docType, $prodi);
+        $sql = "SELECT a.*, stu.class_name, stu.semester 
+                FROM {$this->table} a
+                LEFT JOIN students stu ON a.applicant_user_id = stu.user_id AND a.applicant_type = 'mahasiswa'"
+            . $filter['where']
+            . " ORDER BY a.letter_year DESC, a.sequence_number DESC, a.finalized_at DESC, a.document_id DESC";
+
+        if ($limit !== null && $limit > 0) {
+            $sql .= " LIMIT " . (int) $limit . " OFFSET " . max(0, (int) $offset);
+        }
 
         $stmt = $this->db->prepare($sql);
-        $stmt->execute($params);
+        $stmt->execute($filter['params']);
         $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
         return array_map(fn($row) => $this->formatArchiveRow($row), $rows);
@@ -101,11 +141,10 @@ class Archive extends Model {
         ?string $search = null
     ): array {
         // Tab counts dihitung berdasarkan filter dropdown/search aktif
-        $allForFilters = $this->getArchives('semua', $search, $year, $docType, $prodi);
-        $tabSemua = count($allForFilters);
-        $tabMenunggu = count($this->getArchives('menunggu_ttd', $search, $year, $docType, $prodi));
-        $tabSelesai = count($this->getArchives('selesai', $search, $year, $docType, $prodi));
-        $tabDibatalkan = count($this->getArchives('dibatalkan', $search, $year, $docType, $prodi));
+        $tabSemua = $this->countArchives('semua', $search, $year, $docType, $prodi);
+        $tabMenunggu = $this->countArchives('menunggu_ttd', $search, $year, $docType, $prodi);
+        $tabSelesai = $this->countArchives('selesai', $search, $year, $docType, $prodi);
+        $tabDibatalkan = $this->countArchives('dibatalkan', $search, $year, $docType, $prodi);
 
         // Card statistics (berdasarkan filter tahun aktif)
         $yearFilter = (!empty($year) && $year !== 'semua') ? (int)$year : null;
@@ -451,14 +490,6 @@ class Archive extends Model {
                 if (!empty($ver['file_path']) && $fileName === 'dokumen.pdf') {
                     $fileName = basename($ver['file_path']);
                 }
-            }
-        }
-        if ($fileSize === '0 KB') {
-            $templateFile = defined('BASE_PATH') ? BASE_PATH . '/public/assets/docs/sample_template.pdf' : __DIR__ . '/../../public/assets/docs/sample_template.pdf';
-            if (file_exists($templateFile) && filesize($templateFile) > 0) {
-                $fileSize = round(filesize($templateFile) / 1024) . ' KB';
-            } else {
-                $fileSize = '2 KB';
             }
         }
 

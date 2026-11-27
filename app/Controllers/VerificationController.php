@@ -8,7 +8,9 @@ use Core\Request;
 use Core\Response;
 use App\Helpers\Session;
 use App\Helpers\Flash;
+use App\Helpers\PdfSigner;
 use App\Models\Document;
+use App\Services\DocumentWorkflow;
 
 class VerificationController extends Controller {
 
@@ -22,71 +24,19 @@ class VerificationController extends Controller {
             $code = trim((string) $_GET['code']);
         }
 
-        $state = trim((string) ($body['state'] ?? ($_GET['state'] ?? '')));
-        $tab = trim((string) ($body['tab'] ?? ($_GET['tab'] ?? 'code')));
-        $pdfFilename = trim((string) ($body['pdf_file'] ?? ($_GET['pdf_file'] ?? 'PNJ-TI-2026-0117-4M8Q.pdf')));
+        $tab = $this->normalizeTab((string) ($body['tab'] ?? ($_GET['tab'] ?? 'code')));
+
+        $pdfFilename = '';
         $isFileVerified = false;
-        
         $document = null;
         $verificationSteps = [];
         $signatures = [];
         $statusType = null;
         $searched = false;
 
-        $documentModel = new Document();
-
-        // Dukungan pengujian cepat sesuai varian visual Figma
-        if ($state === 'invalid') {
+        if ($code !== '') {
             $searched = true;
-            $code = $code ?: 'DOC-PALS-9999';
-            $statusType = 'not_found';
-            $tab = 'code';
-        } elseif ($state === 'berbeda' || $state === 'tampered') {
-            $searched = true;
-            $tab = 'upload';
-            $isFileVerified = false;
-            $code = $code ?: 'PGJ-2026-0101';
-            $pdfFilename = $pdfFilename ?: 'berkas_berbeda.pdf';
-            $document = $documentModel->verifyPublicDocument('PGJ-2026-0101') ?: $documentModel->verifyPublicDocument('MND-2026-0099');
-            if ($document) {
-                $verificationSteps = $documentModel->getVerificationSteps((int) $document['id']);
-                $signatures = $documentModel->getSignatures((int) $document['id']);
-            }
-            $statusType = 'tampered';
-        } elseif ($state === 'mandiri' || $state === 'self_sign') {
-            $searched = true;
-            $tab = 'code';
-            $isFileVerified = true;
-            $code = $code ?: 'MND-2026-0099';
-            $document = $documentModel->verifyPublicDocument($code) ?: $documentModel->verifyPublicDocument('PNJ/TI/2026/0099');
-            if ($document) {
-                $verificationSteps = $documentModel->getVerificationSteps((int) $document['id']);
-                $signatures = $documentModel->getSignatures((int) $document['id']);
-            }
-            $statusType = 'valid_self_sign';
-        } elseif ($state === 'pdf_match' || $state === 'sesuai' || $state === 'pejabat' || $state === 'mbkm') {
-            $searched = true;
-            $tab = 'code';
-            $isFileVerified = true;
-            $code = $code ?: 'PGJ-2026-0101';
-            $document = $documentModel->verifyPublicDocument($code) ?: $documentModel->verifyPublicDocument('042/PL27.15/KM/2026');
-            if ($document) {
-                $verificationSteps = $documentModel->getVerificationSteps((int) $document['id']);
-                $signatures = $documentModel->getSignatures((int) $document['id']);
-            }
-            $statusType = 'valid_official';
-        } elseif ($state === 'dosen' || $state === 'lecturer') {
-            $searched = true;
-            $tab = 'code';
-            $code = $code ?: 'PNJ-TI-2026-0118-DOSEN';
-            $document = $documentModel->verifyPublicDocument($code) ?: $documentModel->verifyPublicDocument('PNJ/TI/2026/0118');
-            if ($document) {
-                $verificationSteps = $documentModel->getVerificationSteps((int) $document['id']);
-                $signatures = $documentModel->getSignatures((int) $document['id']);
-            }
-            $statusType = 'valid_lecturer';
-        } elseif ($code !== '') {
-            $searched = true;
+            $documentModel = new Document();
             $document = $documentModel->verifyPublicDocument($code);
 
             if ($document) {
@@ -98,16 +48,7 @@ class VerificationController extends Controller {
             }
         }
 
-        $userRole = (string) Session::get('role', 'guest');
-        $layout = in_array($userRole, ['dosen', 'verifikator', 'penandatangan'], true)
-            ? 'dosen'
-            : ($userRole === 'staff_tu' ? 'staff' : 'app');
-
-        $this->render('mahasiswa.verification.index', [
-            'title'             => 'Verifikasi Dokumen',
-            'breadcrumbs'       => [
-                ['label' => 'Verifikasi Dokumen']
-            ],
+        $this->renderVerificationView([
             'searched'          => $searched,
             'searchCode'        => $code,
             'activeTab'         => $tab,
@@ -117,7 +58,7 @@ class VerificationController extends Controller {
             'verificationSteps' => $verificationSteps,
             'signatures'        => $signatures,
             'statusType'        => $statusType,
-        ], $layout);
+        ]);
     }
 
     /**
@@ -126,78 +67,159 @@ class VerificationController extends Controller {
     public function check(Request $request, Response $response): void {
         $body = $request->getBody();
         $code = trim((string) ($body['code'] ?? ''));
-        $tab = trim((string) ($body['tab'] ?? 'code'));
+        $tab = $this->normalizeTab((string) ($body['tab'] ?? 'code'));
+
         $pdfFilename = '';
         $isFileVerified = false;
-        $isTampered = false;
+        $uploadedSha256 = null;
+        $hasUpload = isset($_FILES['document_file']) && ($_FILES['document_file']['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_OK;
 
-        // Cek jika pengguna mengunggah berkas PDF untuk verifikasi
-        if (isset($_FILES['document_file']) && $_FILES['document_file']['error'] === UPLOAD_ERR_OK) {
+        $documentModel = new Document();
+        $document = null;
+
+        if ($hasUpload) {
             $file = $_FILES['document_file'];
-            $fileMime = mime_content_type($file['tmp_name']);
+            $tmpPath = (string) ($file['tmp_name'] ?? '');
+            $fileMime = $tmpPath !== '' && is_file($tmpPath) ? (string) @mime_content_type($tmpPath) : '';
 
-            if ($fileMime !== 'application/pdf' && !str_ends_with(strtolower($file['name']), '.pdf')) {
+            if ($fileMime !== 'application/pdf' && !str_ends_with(strtolower((string) ($file['name'] ?? '')), '.pdf')) {
                 Flash::set('danger', 'Hanya berkas berformat PDF yang dapat diverifikasi keasliannya.');
                 $this->redirect('/verification');
                 return;
             }
 
+            if ((int) ($file['size'] ?? 0) > 10 * 1024 * 1024) {
+                Flash::set('danger', 'Ukuran berkas PDF melebihi batas maksimal 10 MB.');
+                $this->redirect('/verification');
+                return;
+            }
+
             $tab = 'upload';
-            $pdfFilename = $file['name'];
-            $filename = pathinfo($file['name'], PATHINFO_FILENAME);
+            $pdfFilename = basename((string) ($file['name'] ?? ''));
+            $uploadedSha256 = hash_file('sha256', $tmpPath) ?: null;
 
-            // Cek apakah file sengaja diuji sebagai berkas berbeda / tampered
-            if (str_contains(strtolower($filename), 'berbeda') || str_contains(strtolower($filename), 'tampered')) {
-                $isTampered = true;
-            }
-
+            // Jika kode tidak diketik manual, ekstrak Kode Pengajuan / Nomor Surat Resmi dari isi/QR PDF
             if ($code === '') {
-                $code = $filename;
+                foreach (PdfSigner::extractVerificationCodes($tmpPath) as $candidate) {
+                    $matched = $documentModel->verifyPublicDocument($candidate);
+                    if ($matched !== null) {
+                        $document = $matched;
+                        $code = $this->resolveDocumentCode($matched, $candidate);
+                        break;
+                    }
+                }
+
+                // Fallback: cocokkan langsung berdasarkan SHA-256 berkas jika PDF tidak memiliki teks terekstrak
+                if ($document === null && $uploadedSha256 !== null) {
+                    $matchedByHash = $documentModel->verifyPublicDocument($uploadedSha256);
+                    if ($matchedByHash !== null) {
+                        $document = $matchedByHash;
+                        $code = $this->resolveDocumentCode($matchedByHash);
+                    }
+                }
             }
-            $isFileVerified = !$isTampered;
         }
 
-        if ($code === '' && $pdfFilename === '') {
-            Flash::set('warning', 'Harap masukkan nomor registrasi, kode QR, nomor surat, atau unggah berkas dokumen PDF.');
+        if ($code === '' && !$hasUpload) {
+            Flash::set('warning', 'Harap masukkan Kode Pengajuan, kode QR, Nomor Surat Resmi, atau unggah berkas dokumen PDF.');
             $this->redirect('/verification');
             return;
         }
 
-        $documentModel = new Document();
-        $document = $documentModel->verifyPublicDocument($code);
+        if ($document === null && $code !== '') {
+            $document = $documentModel->verifyPublicDocument($code);
+        }
 
         $verificationSteps = [];
         $signatures = [];
         $statusType = 'not_found';
 
-        if ($document) {
+        if ($document !== null) {
             $verificationSteps = $documentModel->getVerificationSteps((int) $document['id']);
             $signatures = $documentModel->getSignatures((int) $document['id']);
-            $statusType = $isTampered ? 'tampered' : $this->determineStatusType($document);
-        } elseif ($isTampered) {
-            $statusType = 'tampered';
+            $statusType = $this->determineStatusType($document);
+
+            if ($hasUpload && $uploadedSha256 !== null && ($document['status'] ?? '') === 'signed') {
+                $canonicalSha256 = $this->resolveCanonicalSignedSha256($document);
+                if ($canonicalSha256 === null) {
+                    $isFileVerified = false;
+                    $statusType = 'unverifiable_integrity';
+                } elseif (hash_equals(strtolower($canonicalSha256), strtolower($uploadedSha256))) {
+                    $isFileVerified = true;
+                } else {
+                    $isFileVerified = false;
+                    $statusType = 'tampered';
+                }
+            }
         }
 
-        $userRole = (string) Session::get('role', 'guest');
-        $layout = in_array($userRole, ['dosen', 'verifikator', 'penandatangan'], true)
-            ? 'dosen'
-            : ($userRole === 'staff_tu' ? 'staff' : 'app');
-
-        $this->render('mahasiswa.verification.index', [
-            'title'             => 'Verifikasi Dokumen',
-            'breadcrumbs'       => [
-                ['label' => 'Verifikasi Dokumen']
-            ],
+        $this->renderVerificationView([
             'searched'          => true,
             'searchCode'        => $code,
             'activeTab'         => $tab,
-            'pdfFilename'       => $pdfFilename ?: ($code . '.pdf'),
+            'pdfFilename'       => $pdfFilename,
             'isFileVerified'    => $isFileVerified,
             'document'          => $document,
             'verificationSteps' => $verificationSteps,
             'signatures'        => $signatures,
             'statusType'        => $statusType,
-        ], $layout);
+        ]);
+    }
+
+    private function normalizeTab(string $tab): string {
+        $clean = trim($tab);
+        return in_array($clean, ['code', 'upload'], true) ? $clean : 'code';
+    }
+
+    private function resolveDocumentCode(array $document, string $fallback = ''): string {
+        if (!empty($document['letter_number']) && $document['letter_number'] !== '-') {
+            return (string) $document['letter_number'];
+        }
+        return (string) ($document['submission_code'] ?? $fallback);
+    }
+
+    /**
+     * Menghitung atau mengambil hash SHA-256 berkas PDF final yang sah dari penyimpanan/basis data.
+     */
+    private function resolveCanonicalSignedSha256(array $document): ?string {
+        $relPaths = array_filter([
+            (string) ($document['final_file_path'] ?? ''),
+            (string) ($document['file_path'] ?? ''),
+        ]);
+
+        foreach ($relPaths as $relPath) {
+            $absPath = DocumentWorkflow::resolveStoredFilePath($relPath);
+            if ($absPath !== null) {
+                $fileHash = hash_file('sha256', $absPath);
+                if (is_string($fileHash) && $fileHash !== '') {
+                    return $fileHash;
+                }
+            }
+        }
+
+        $recordedHash = trim((string) ($document['signature_hash'] ?? ''));
+        if ($recordedHash !== '' && preg_match('/^[a-f0-9]{64}$/i', $recordedHash) === 1) {
+            return $recordedHash;
+        }
+
+        return null;
+    }
+
+    /**
+     * Merender tampilan verifikasi publik dengan layout sesuai peran sesi aktif.
+     */
+    private function renderVerificationView(array $data): void {
+        $userRole = (string) Session::get('role', 'guest');
+        $layout = $userRole === 'dosen'
+            ? 'dosen'
+            : ($userRole === 'staff_tu' ? 'staff' : 'app');
+
+        $this->render('mahasiswa.verification.index', array_merge([
+            'title'       => 'Verifikasi Dokumen',
+            'breadcrumbs' => [
+                ['label' => 'Verifikasi Dokumen']
+            ],
+        ], $data), $layout);
     }
 
     /**

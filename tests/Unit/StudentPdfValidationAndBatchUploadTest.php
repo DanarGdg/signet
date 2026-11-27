@@ -17,6 +17,8 @@ class StudentPdfValidationAndBatchUploadTest {
             'testStudentSubmissionViewContainsAjaxValidationHook',
             'testSelfSignViewHandlesScanErrorSafely',
             'testUserGetStudentsWithUnitIdExecutesWithoutPdoException',
+            'testRequiredMarkersPrioritizeActiveTemplateAndRespectLetterNumberFallback',
+            'testOfficialTemplatesPassAndMissingMarkerPdfFailsValidation',
         ];
 
         foreach ($methods as $method) {
@@ -50,8 +52,8 @@ class StudentPdfValidationAndBatchUploadTest {
             throw new RuntimeException('SubmissionController harus memiliki method validateUpload().');
         }
 
-        if (!str_contains($controller, 'requiredMarkersForType(')) {
-            throw new RuntimeException('SubmissionController harus memindai penanda variabel template wajib.');
+        if (!str_contains($controller, 'resolveRequiredMarkers(')) {
+            throw new RuntimeException('SubmissionController harus memindai penanda variabel template wajib melalui resolveRequiredMarkers().');
         }
     }
 
@@ -116,6 +118,170 @@ class StudentPdfValidationAndBatchUploadTest {
         $byJurusan = $userModel->getStudents(1);
         if (!is_array($byJurusan)) {
             throw new RuntimeException('User::getStudents(1) harus mengembalikan array mahasiswa jurusan.');
+        }
+    }
+
+    private const UNIT_TI_ID = 2;
+
+    private function findDocTypeByCode(\PDO $db, string $code): array {
+        $stmt = $db->prepare('SELECT * FROM document_types WHERE code = :code LIMIT 1');
+        $stmt->execute(['code' => $code]);
+        $row = $stmt->fetch(\PDO::FETCH_ASSOC);
+        if (!$row) {
+            throw new RuntimeException("Jenis dokumen {$code} harus tersedia di database.");
+        }
+        return $row;
+    }
+
+    /**
+     * @param string[] $actual
+     * @param string[] $expected
+     * @param string[] $forbidden
+     */
+    private function assertMarkerSet(array $actual, array $expected, array $forbidden, string $context): void {
+        foreach ($forbidden as $marker) {
+            if (in_array($marker, $actual, true)) {
+                throw new RuntimeException("{$context} tidak boleh mewajibkan {$marker}.");
+            }
+        }
+        foreach ($expected as $marker) {
+            if (!in_array($marker, $actual, true)) {
+                throw new RuntimeException("{$context} harus mewajibkan {$marker}. Ditemukan: " . json_encode($actual));
+            }
+        }
+    }
+
+    public function testRequiredMarkersPrioritizeActiveTemplateAndRespectLetterNumberFallback(): void {
+        $docTypeModel = new \App\Models\DocumentType();
+        $db = \Core\Database::getInstance()->getConnection();
+        if ($db === null) {
+            throw new RuntimeException('Koneksi database tidak tersedia.');
+        }
+
+        // 1. ACC-TA & SBM-01 memakai penanda template aktif tanpa {{nomor_surat}}
+        $activeCases = [
+            'ACC-TA' => ['{{ttd_saya}}', '{{ttd_dosen}}', '{{qr_verifikasi}}'],
+            'SBM-01' => ['{{ttd_saya}}', '{{qr_verifikasi}}'],
+        ];
+        foreach ($activeCases as $code => $expected) {
+            $docType = $this->findDocTypeByCode($db, $code);
+            $markers = $docTypeModel->resolveRequiredMarkers($docType, self::UNIT_TI_ID);
+            $this->assertMarkerSet($markers, $expected, ['{{nomor_surat}}'], $code);
+        }
+
+        // 2. Fallback ketika tidak ada template aktif: hormati requires_letter_number & Rute Persetujuan Default
+        $cleanupIds = [];
+        try {
+            $stmt = $db->prepare("
+                INSERT INTO document_types (name, code, category, review_scope, academic_unit_id, requires_letter_number, is_active)
+                VALUES (:name, :code, :category, :scope, :unit_id, :req_num, 1)
+            ");
+            $stmt->execute([
+                'name' => 'Fallback Tanpa Nomor',
+                'code' => 'TMP-NONUM-' . uniqid(),
+                'category' => 'langsung_dosen',
+                'scope' => 'dosen',
+                'unit_id' => self::UNIT_TI_ID,
+                'req_num' => 0,
+            ]);
+            $noNumId = (int) $db->lastInsertId();
+            $cleanupIds[] = $noNumId;
+
+            $noNumMarkers = $docTypeModel->resolveRequiredMarkers((array) $docTypeModel->find($noNumId), self::UNIT_TI_ID);
+            $this->assertMarkerSet(
+                $noNumMarkers,
+                ['{{ttd_saya}}', '{{ttd_dosen}}', '{{qr_verifikasi}}'],
+                ['{{nomor_surat}}'],
+                'Fallback langsung_dosen (requires_letter_number=0)'
+            );
+
+            $stmt->execute([
+                'name' => 'Fallback Mandiri Tanpa Nomor',
+                'code' => 'TMP-MANDIRI-' . uniqid(),
+                'category' => 'tanda_tangan_mandiri',
+                'scope' => 'jurusan',
+                'unit_id' => self::UNIT_TI_ID,
+                'req_num' => 0,
+            ]);
+            $mandiriId = (int) $db->lastInsertId();
+            $cleanupIds[] = $mandiriId;
+
+            $mandiriMarkers = $docTypeModel->resolveRequiredMarkers((array) $docTypeModel->find($mandiriId), self::UNIT_TI_ID);
+            $this->assertMarkerSet(
+                $mandiriMarkers,
+                ['{{ttd_saya}}', '{{qr_verifikasi}}'],
+                ['{{nomor_surat}}'],
+                'Fallback tanda_tangan_mandiri (requires_letter_number=0)'
+            );
+
+            $stmt->execute([
+                'name' => 'Fallback Dengan Nomor',
+                'code' => 'TMP-WITHNUM-' . uniqid(),
+                'category' => 'pejabat',
+                'scope' => 'prodi',
+                'unit_id' => self::UNIT_TI_ID,
+                'req_num' => 1,
+            ]);
+            $withNumId = (int) $db->lastInsertId();
+            $cleanupIds[] = $withNumId;
+
+            $db->prepare("
+                INSERT INTO approval_routes (document_type_id, step_order, role_type, role_label, action_type)
+                VALUES (:dt_id, 1, 'penandatangan', 'Ketua Prodi', 'sign')
+            ")->execute(['dt_id' => $withNumId]);
+
+            $withNumMarkers = $docTypeModel->resolveRequiredMarkers((array) $docTypeModel->find($withNumId), self::UNIT_TI_ID);
+            $this->assertMarkerSet(
+                $withNumMarkers,
+                ['{{nomor_surat}}', '{{qr_verifikasi}}', '{{ttd_kaprodi}}'],
+                [],
+                'Fallback pejabat (requires_letter_number=1)'
+            );
+        } finally {
+            foreach ($cleanupIds as $cid) {
+                $db->prepare("DELETE FROM approval_routes WHERE document_type_id = :id")->execute(['id' => $cid]);
+                $db->prepare("DELETE FROM document_types WHERE id = :id")->execute(['id' => $cid]);
+            }
+        }
+    }
+
+    public function testOfficialTemplatesPassAndMissingMarkerPdfFailsValidation(): void {
+        $docTypeModel = new \App\Models\DocumentType();
+        $db = \Core\Database::getInstance()->getConnection();
+        if ($db === null) {
+            throw new RuntimeException('Koneksi database tidak tersedia.');
+        }
+
+        $cases = [
+            'ACC-TA' => BASE_PATH . '/storage/templates/template_persetujuan_ta_jtik.pdf',
+            'SBM-01' => BASE_PATH . '/storage/templates/template_bebas_pustaka_mandiri.pdf',
+            'SK-AKTIF' => BASE_PATH . '/storage/templates/template_surat_aktif_jtik.pdf',
+        ];
+
+        foreach ($cases as $code => $pdfPath) {
+            if (!is_file($pdfPath)) {
+                throw new RuntimeException("Template resmi {$code} tidak ditemukan: {$pdfPath}");
+            }
+            $docType = $this->findDocTypeByCode($db, $code);
+            $required = $docTypeModel->resolveRequiredMarkers($docType, self::UNIT_TI_ID);
+            $scan = \App\Helpers\FileUpload::scanPdfMarkers($pdfPath, $required);
+            if (empty($scan['success'])) {
+                throw new RuntimeException("PDF resmi {$code} seharusnya lulus validasi penanda. Error: " . ($scan['error'] ?? 'unknown'));
+            }
+        }
+
+        // Uji penolakan PDF jenis pejabat (SK-AKTIF) jika diuji dengan berkas yang kehilangan penanda wajib ({{ttd_kajur}} & {{nomor_surat}})
+        $skAktif = $this->findDocTypeByCode($db, 'SK-AKTIF');
+        $skRequired = $docTypeModel->resolveRequiredMarkers($skAktif, self::UNIT_TI_ID);
+        $incompleteScan = \App\Helpers\FileUpload::scanPdfMarkers(
+            BASE_PATH . '/storage/templates/template_bebas_pustaka_mandiri.pdf',
+            $skRequired
+        );
+        if (!empty($incompleteScan['success'])) {
+            throw new RuntimeException('PDF yang kehilangan penanda wajib SK-AKTIF harus ditolak.');
+        }
+        if (!in_array('{{nomor_surat}}', $incompleteScan['missing'] ?? [], true) || !in_array('{{ttd_kajur}}', $incompleteScan['missing'] ?? [], true)) {
+            throw new RuntimeException('Daftar missing_markers harus melaporkan penanda wajib yang hilang: ' . json_encode($incompleteScan['missing'] ?? []));
         }
     }
 }

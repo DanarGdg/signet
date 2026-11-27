@@ -45,16 +45,19 @@ class SubmissionController extends Controller {
         $routeSteps        = [];
         $assignedStaff     = null;
         $systemPlaceholders = [];
+        $activeTemplateId  = null;
 
         if ($selectedTypeParam === 'lainnya') {
             $selectedTypeId = 'lainnya';
+            $studentUnitName = $this->docTypeModel->getAcademicUnitName($academicUnitId)
+                ?? (string) ($user['academic_unit_name'] ?? 'Unit Akademik Anda');
             $selectedType = [
                 'id'                 => 'lainnya',
                 'name'               => 'Lainnya',
                 'category'           => 'langsung_dosen',
-                'academic_unit_name' => 'Teknik Informatika',
+                'academic_unit_name' => $studentUnitName,
             ];
-            $routeSteps = $this->submissionModel->getDefaultRouteStepsForDisplay(0, $selectedType);
+            $routeSteps = $this->submissionModel->getDefaultRouteStepsForDisplay(0, $selectedType, $academicUnitId);
             $assignedStaff = null;
         } elseif (!empty($selectedTypeParam) && is_numeric($selectedTypeParam)) {
             $selectedTypeId = (int) $selectedTypeParam;
@@ -62,20 +65,26 @@ class SubmissionController extends Controller {
                 ? $this->docTypeModel->findActiveTypeForStudent($selectedTypeId, $academicUnitId)
                 : null;
             if ($selectedType) {
-                $routeSteps    = $this->submissionModel->getDefaultRouteStepsForDisplay($selectedTypeId, $selectedType);
-                $systemPlaceholders = $this->docTypeModel->getActiveTemplateMarkers($selectedTypeId);
+                $systemPlaceholders = $this->docTypeModel->getActiveTemplateMarkers($selectedTypeId, $academicUnitId);
+                $activeTemplateId   = $this->docTypeModel->findActiveTemplateId($selectedTypeId, $academicUnitId);
                 $reviewScope = (string) ($selectedType['review_scope'] ?? 'prodi');
                 $staffCategory = match ($reviewScope) {
                     'jurusan' => 'Admin Jurusan',
                     'none', 'dosen' => null,
                     default => 'Admin Prodi',
                 };
-                $staffUnitId = ($reviewScope === 'jurusan')
-                    ? (int) ($selectedType['academic_unit_id'] ?? $academicUnitId)
-                    : $academicUnitId;
+                if ($reviewScope === 'jurusan') {
+                    $typeUnitId = !empty($selectedType['academic_unit_id']) ? (int) $selectedType['academic_unit_id'] : 0;
+                    $staffUnitId = $typeUnitId > 0
+                        ? $typeUnitId
+                        : ($this->docTypeModel->resolveParentJurusanId($academicUnitId) ?? $academicUnitId);
+                } else {
+                    $staffUnitId = $academicUnitId;
+                }
                 $assignedStaff = $staffCategory === null
                     ? null
                     : $this->docTypeModel->getStaffByUnit($staffUnitId, $staffCategory);
+                $routeSteps = $this->submissionModel->getDefaultRouteStepsForDisplay($selectedTypeId, $selectedType, $academicUnitId, $assignedStaff);
             } else {
                 $selectedTypeId = null;
             }
@@ -92,6 +101,7 @@ class SubmissionController extends Controller {
             'selectedType'   => $selectedType,
             'routeSteps'     => $routeSteps,
             'systemPlaceholders' => $systemPlaceholders,
+            'activeTemplateId'   => $activeTemplateId,
             'allSigners'     => $allSigners,
             'assignedStaff'  => $assignedStaff,
             'user'           => $user,
@@ -141,7 +151,7 @@ class SubmissionController extends Controller {
             return;
         }
 
-        $requiredMarkers = $this->requiredMarkersForType($documentTypeId, $docType);
+        $requiredMarkers = $this->docTypeModel->resolveRequiredMarkers($docType, $academicUnitId);
         $scan = FileUpload::scanPdfMarkers((string) $file['tmp_name'], $requiredMarkers);
         if (!$scan['success']) {
             $this->json([
@@ -250,7 +260,7 @@ class SubmissionController extends Controller {
             }
 
             if (!$isLainnya) {
-                $requiredMarkers = $this->requiredMarkersForType($documentTypeId, $docType);
+                $requiredMarkers = $this->docTypeModel->resolveRequiredMarkers($docType, $academicUnitId);
                 $markerScan = FileUpload::scanPdfMarkers((string) $_FILES['document']['tmp_name'], $requiredMarkers);
                 if (!$markerScan['success']) {
                     $errors['document'] = $markerScan['error'];
@@ -351,25 +361,5 @@ class SubmissionController extends Controller {
         }
 
         $this->redirect('/submissions/create' . $query);
-    }
-
-    /**
-     * @param array<string, mixed> $docType
-     * @return string[]
-     */
-    private function requiredMarkersForType(int $documentTypeId, array $docType): array {
-        $markers = ['{{nomor_surat}}', '{{qr_verifikasi}}'];
-        if (($docType['review_scope'] ?? '') === 'dosen') {
-            $markers[] = DocumentType::signatureMarkerForRole('Dosen Tujuan');
-            return array_values(array_unique($markers));
-        }
-
-        foreach ($this->submissionModel->getDefaultApprovalRoutes($documentTypeId) as $step) {
-            if (($step['action_type'] ?? '') === 'sign') {
-                $markers[] = DocumentType::signatureMarkerForRole((string) ($step['role_label'] ?? 'Penandatangan'));
-            }
-        }
-
-        return array_values(array_unique($markers));
     }
 }

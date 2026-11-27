@@ -127,7 +127,6 @@ $thStyle = 'padding: 12px 24px; font-size: 12px; font-weight: 700; color: #64748
                                         <a href="<?= base_url('/staff/pengajuan/' . (int) $doc['id']) ?>" class="icon-action icon-action--outline icon-action--tip-top" data-tooltip="Lihat Detail" aria-label="Lihat detail <?= e($doc['code']) ?>">
                                             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
                                         </a>
-                                        <!-- TODO: Halaman Ajukan Dokumen belum membaca parameter "from"; isi ulang form dari pengajuan ini nanti. -->
                                         <a href="<?= base_url('/staff/submissions/create?from=' . (int) $doc['id']) ?>" class="icon-action icon-action--tip-top" data-tooltip="Ajukan Ulang" aria-label="Ajukan ulang <?= e($doc['code']) ?>">
                                             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 17.929H6c-1.105 0-2-.895-2-2V7c0-1.105.895-2 2-2h12c1.105 0 2 .895 2 2v8.929c0 1.105-.895 2-2 2h-2"/><path d="M12 15V3M8 7l4-4 4 4"/></svg>
                                         </a>
@@ -140,15 +139,7 @@ $thStyle = 'padding: 12px 24px; font-size: 12px; font-weight: 700; color: #64748
             </div>
 
             <!-- Footer -->
-            <div style="margin-top: 16px; padding-top: 16px; border-top: 1px solid #F1F5F9; display: flex; justify-content: space-between; align-items: center; font-size: 16px; color: var(--text-secondary); flex-wrap: wrap; gap: 12px;">
-                <div>Menampilkan <?= count($documents) ?> dari <?= (int) $totalCount ?> dokumen</div>
-                <!-- TODO: Ganti dengan pagination asli saat data sudah dari database. -->
-                <div style="display: flex; gap: 4px;">
-                    <button type="button" class="btn" style="padding: 6px 12px; font-size: 14px; background: var(--white); border: 1px solid var(--stroke);" disabled>&larr;</button>
-                    <button type="button" class="btn btn-primary" style="padding: 6px 12px; font-size: 14px;">1</button>
-                    <button type="button" class="btn" style="padding: 6px 12px; font-size: 14px; background: var(--white); border: 1px solid var(--stroke);" disabled>&rarr;</button>
-                </div>
-            </div>
+            <?php include BASE_PATH . '/app/Views/staff/pengajuan-saya/partials/pagination.php'; ?>
         </div>
     <?php endif; ?>
 </div>

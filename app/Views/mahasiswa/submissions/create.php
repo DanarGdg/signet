@@ -405,12 +405,12 @@ $placeholderSteps = [
                 <!-- Link template dan hint -->
                 <div class="sf-hint-row">
                     <div class="sf-hint-left">
-                        <?php if ($isDocTypeSelected): ?>
+                        <?php if ($isDocTypeSelected && !empty($activeTemplateId)): ?>
                             <svg width="12" height="12" viewBox="0 0 12 12" fill="none">
                                 <path d="M6 2V8M6 8L4 6M6 8L8 6M2 10H10" stroke="#0C7D9E" stroke-width="1.5" stroke-linecap="round"/>
                             </svg>
-                            <a href="<?= base_url('/templates') ?>" class="sf-link">Unduh template untuk jenis ini</a>
-                        <?php else: ?>
+                            <a href="<?= base_url('/templates/' . (int) $activeTemplateId) ?>" class="sf-link">Unduh template untuk jenis ini</a>
+                        <?php elseif (!$isDocTypeSelected): ?>
                             <a href="<?= base_url('/submissions/create?type=lainnya') ?>" class="sf-link">
                                 Tidak menemukan jenis dokumen? <span class="sf-link--strong">Pilih Lainnya.</span>
                             </a>
@@ -713,7 +713,7 @@ $placeholderSteps = [
                                 <div class="sf-flow-body sf-flow-body--split">
                                     <div>
                                         <p class="sf-flow-label<?= $isMuted ? ' sf-flow-label--pending' : '' ?>"><?= e($step['label']) ?></p>
-                                        <p class="sf-flow-sub<?= $isMuted ? ' sf-flow-sub--pending' : '' ?>"><?= e($step['sub']) ?></p>
+                                        <p class="sf-flow-sub<?= $isMuted ? ' sf-flow-sub--pending' : '' ?>"<?= !empty($step['is_dosen_target']) ? ' data-flow-dosen-sub' : '' ?>><?= nl2br(e($step['sub'])) ?></p>
                                     </div>
                                     <?php if (!empty($step['badge'])): ?>
                                         <span class="sf-flow-badge<?= $step['badge'] === 'Tanda Tangan' ? ' sf-flow-badge--sign' : '' ?><?= $stepType === 'pending' ? ' sf-flow-badge--pending' : '' ?>">
@@ -726,74 +726,6 @@ $placeholderSteps = [
                     <?php endif; ?>
                 </div>
             </div>
-
-            <?php if ($isDocTypeSelected): ?>
-                <div class="sf-card">
-                    <h3 class="sf-card-heading">Aturan template</h3>
-                    <?php foreach ([
-                        'Boleh diubah' => $selectedType['editable_rules'] ?? [],
-                        'Jangan diubah' => $selectedType['restricted_rules'] ?? [],
-                        'Format' => $selectedType['format_rules'] ?? [],
-                    ] as $ruleTitle => $rules): ?>
-                        <?php if (is_array($rules) && $rules !== []): ?>
-                            <div style="margin-bottom: 12px;">
-                                <p class="sf-card-name"><?= e($ruleTitle) ?></p>
-                                <ul style="margin: 4px 0 0; padding-left: 20px; color: var(--text-secondary); font-size: 13px; line-height: 1.6;">
-                                    <?php foreach ($rules as $rule): ?><li><?= e($rule) ?></li><?php endforeach; ?>
-                                </ul>
-                            </div>
-                        <?php endif; ?>
-                    <?php endforeach; ?>
-                    <?php if (
-                        empty($selectedType['editable_rules'])
-                        && empty($selectedType['restricted_rules'])
-                        && empty($selectedType['format_rules'])
-                        && $systemPlaceholders === []
-                    ): ?>
-                        <p class="sf-card-desc">Belum ada aturan atau penanda sistem yang dikonfigurasi untuk jenis dokumen ini.</p>
-                    <?php endif; ?>
-                    <?php if ($systemPlaceholders !== []): ?>
-                        <p class="sf-card-name">Penanda sistem</p>
-                        <p class="sf-card-desc"><?= e(implode(', ', $systemPlaceholders)) ?></p>
-                    <?php endif; ?>
-                </div>
-            <?php endif; ?>
-
-            <!-- Card: Pemeriksa pertama (jalur pejabat) -->
-            <?php if ($isDocTypeSelected && $isPejabat && $assignedStaff): ?>
-                <div class="sf-card sf-card-row">
-                    <div class="sf-card-icon">
-                        <svg width="20" height="10" viewBox="0 0 20 10" fill="none">
-                            <path d="M10 1L18 5L10 9L2 5L10 1Z" fill="#0C7D9E"/>
-                        </svg>
-                    </div>
-                    <div>
-                        <p class="sf-card-name"><?= e($assignedStaff['name']) ?></p>
-                        <p class="sf-card-desc">Pemeriksa pertama. Dokumen Anda otomatis diarahkan sesuai prodi.</p>
-                    </div>
-                </div>
-            <?php endif; ?>
-
-            <!-- Card: Diteruskan ke dosen (jalur langsung) -->
-            <?php if ($isDocTypeSelected && $isDirectDosen): ?>
-                <div class="sf-card">
-                    <p class="sf-card-heading">Diteruskan ke</p>
-                    <div class="sf-card-row">
-                        <div class="sf-card-icon">
-                            <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
-                                <circle cx="8" cy="6" r="3" fill="#0C7D9E"/>
-                                <path d="M2 14c0-3 2.7-5 6-5s6 2 6 5" stroke="#0C7D9E" stroke-width="1.5"/>
-                            </svg>
-                        </div>
-                        <div>
-                            <p class="sf-card-name sf-card-name--lg">Dosen tujuan Anda</p>
-                            <p class="sf-card-desc sf-card-desc--lg">
-                                Dokumen tidak melalui pemeriksaan TU. Dosen dapat mengalihkannya ke TU bila diperlukan.
-                            </p>
-                        </div>
-                    </div>
-                </div>
-            <?php endif; ?>
 
             <!-- Callout info -->
             <div class="sf-callout">
@@ -954,5 +886,25 @@ function handleDocTypeChange(select) {
     }
 
     document.querySelectorAll('[data-combo]').forEach(initCombo);
+
+    var targetSignerSelect = document.querySelector('select[name="target_signer_id"]');
+    var dosenFlowSub = document.querySelector('[data-flow-dosen-sub]');
+    if (targetSignerSelect && dosenFlowSub) {
+        var syncDosenFlowSub = function () {
+            var opt = targetSignerSelect.options[targetSignerSelect.selectedIndex];
+            if (opt && opt.value !== '') {
+                var parts = opt.text.split(' - ');
+                dosenFlowSub.textContent = parts[0].trim();
+                if (parts.length > 1) {
+                    dosenFlowSub.appendChild(document.createElement('br'));
+                    dosenFlowSub.appendChild(document.createTextNode(parts.slice(1).join(' - ').trim()));
+                }
+            } else {
+                dosenFlowSub.textContent = 'Menunggu pemilihan dosen';
+            }
+        };
+        targetSignerSelect.addEventListener('change', syncDosenFlowSub);
+        syncDosenFlowSub();
+    }
 })();
 </script>

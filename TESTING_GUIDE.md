@@ -179,7 +179,7 @@ Seluruh 12 dokumen di bawah ini menggunakan `route_type = 'langsung_dosen'` sehi
 
 ## 4. Catatan Penting Saat Testing
 
-1. **Berkas Fisik PDF & Spesimen TTD:** Seluruh dokumen dummy mengarah ke berkas nyata [public/assets/docs/sample_template.pdf](file:///d:/Mata%20Kuliah%20Semester%203/signet/public/assets/docs/sample_template.pdf) dan spesimen TTD [public/assets/images/contoh-tanda-tangan-resmi.png](file:///d:/Mata%20Kuliah%20Semester%203/signet/public/assets/images/contoh-tanda-tangan-resmi.png) agar pratinjau PDF/TTD tidak 404.
+1. **Berkas Fisik PDF & Spesimen TTD:** Seluruh dokumen dummy mengarah ke berkas template resmi di direktori [storage/templates/](file:///d:/kuliah/semester%203/PBL%20ETTD/codes/signet/storage/templates/) (seperti `storage/templates/template_pengantar_magang_prodi_TI.pdf`) dan spesimen TTD [public/assets/images/contoh-tanda-tangan-resmi.png](file:///d:/kuliah/semester%203/PBL%20ETTD/codes/signet/public/assets/images/contoh-tanda-tangan-resmi.png) agar pratinjau PDF/TTD tidak 404.
 2. **Jangan Campur Kode `PGJ-*` dengan `TEST-*` Saat Cek:** Data bawaan `seeds.sql` menggunakan ID `1`–`17` (beberapa timestamp bertanggal Oktober 2026), sedangkan data testing menggunakan ID `5001`–`5043` dengan timestamp relatif `DATE_SUB(NOW(), ...)` agar badge umur dan filter 30 hari selalu sinkron.
 
 ---

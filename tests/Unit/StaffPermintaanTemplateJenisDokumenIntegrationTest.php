@@ -266,9 +266,12 @@ class StaffPermintaanTemplateJenisDokumenIntegrationTest {
 
         $dtContent = file_get_contents($docTypeIndexFile);
 
-        // 1. Verifikasi System Locked Row & TERKUNCI badge
-        if (stripos($dtContent, 'system-locked-row') === false || stripos($dtContent, 'TERKUNCI') === false) {
-            throw new RuntimeException("Komponen system-locked-row atau badge TERKUNCI tidak ditemukan pada index jenis dokumen.");
+        // 1. Verifikasi System Locked Row & TERKUNCI badge sudah dihapus, digantikan paginasi dinamis
+        if (stripos($dtContent, 'system-locked-row') !== false || stripos($dtContent, 'TERKUNCI') !== false) {
+            throw new RuntimeException("Komponen system-locked-row atau badge TERKUNCI seharusnya sudah dihapus dari index jenis dokumen.");
+        }
+        if (stripos($dtContent, 'partials/pagination.php') === false) {
+            throw new RuntimeException("Partial paginasi dinamis tidak ditemukan pada index jenis dokumen.");
         }
 
         // 2. Verifikasi status filter pills

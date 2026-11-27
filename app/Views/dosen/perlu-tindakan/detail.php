@@ -100,7 +100,7 @@ $signerPosition = is_array($user ?? null)
         </div>
 
         <div class="dptd-preview">
-            <iframe class="dptd-pdf-frame" src="<?= e(base_url($fileUrl)) ?>#toolbar=1&amp;navpanes=0" type="application/pdf" title="Pratinjau PDF <?= e($doc['title']) ?>"></iframe>
+            <iframe class="dptd-pdf-frame" src="<?= e(base_url($fileUrl ?? '')) ?>#toolbar=1&amp;navpanes=0" type="application/pdf" title="Pratinjau PDF <?= e($doc['title']) ?>"></iframe>
         </div>
 
         <div class="dptd-preview-footer">
@@ -144,7 +144,7 @@ $signerPosition = is_array($user ?? null)
                 </div>
                 <div>
                     <dt>Prodi</dt>
-                    <dd><?= e($doc['prodi_name'] ?: '—') ?></dd>
+                    <dd><?= e(($doc['prodi_name'] ?? '') ?: '—') ?></dd>
                 </div>
                 <div>
                     <dt>Kelas &amp; Semester</dt>
@@ -152,11 +152,11 @@ $signerPosition = is_array($user ?? null)
                 </div>
                 <div>
                     <dt>Jenis dokumen</dt>
-                    <dd><?= e($doc['document_type']) ?></dd>
+                    <dd><?= e($doc['document_type'] ?? '') ?></dd>
                 </div>
                 <div>
                     <dt>Perihal</dt>
-                    <dd><?= e($doc['subject'] ?: '—') ?></dd>
+                    <dd><?= e(($doc['subject'] ?? '') ?: '—') ?></dd>
                 </div>
                 <div>
                     <dt>Diajukan</dt>
@@ -169,7 +169,7 @@ $signerPosition = is_array($user ?? null)
                     </div>
                     <div>
                         <dt>Catatan Pemeriksaan</dt>
-                        <dd class="dptd-check-note">“<?= e($doc['check_note']) ?>”</dd>
+                        <dd class="dptd-check-note">“<?= e($doc['check_note'] ?? '') ?>”</dd>
                     </div>
                 <?php endif; ?>
                 <div>
@@ -207,14 +207,12 @@ $signerPosition = is_array($user ?? null)
                     <li class="is-<?= e($step['state']) ?>">
                         <div class="dptd-timeline-rail">
                             <span class="dptd-step-dot">
-                                <?php if ($isDoneState): ?>
+                                <?php if ($isDoneState || $isFinishNode): ?>
                                     <svg width="12" height="10" viewBox="0 0 10 8" fill="none" aria-hidden="true"><path d="M1 4.5L3.5 7L9 1" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
                                 <?php elseif ($isActiveState): ?>
                                     <span class="dptd-step-inner-dot"></span>
-                                <?php elseif ($isFinishNode): ?>
-                                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><line x1="4" y1="22" x2="4" y2="15"/></svg>
                                 <?php else: ?>
-                                    <?= (int) max(1, $i - ($isStudent ? 0 : 1)) ?>
+                                    <?= (int) $i ?>
                                 <?php endif; ?>
                             </span>
                             <?php if ($i < count($doc['timeline']) - 1): ?>
@@ -299,7 +297,7 @@ $signerPosition = is_array($user ?? null)
         </div>
         <p>Pastikan pratinjau dokumen di halaman ini sudah benar. Setelah konfirmasi, Anda akan diminta memasukkan PIN keamanan.</p>
         <div class="dptd-modal-actions">
-            <a class="dptd-btn dptd-btn--outline" href="<?= e(base_url($fileUrl)) ?>" target="_blank" rel="noopener">Buka pratinjau PDF</a>
+            <a class="dptd-btn dptd-btn--outline" href="<?= e(base_url($fileUrl ?? '')) ?>" target="_blank" rel="noopener">Buka pratinjau PDF</a>
             <button type="button" class="dptd-btn dptd-btn--primary" id="dptd-confirm-action">
                 Lanjut ke PIN
             </button>
@@ -318,7 +316,7 @@ $signerPosition = is_array($user ?? null)
         </div>
         <p>Periksa posisi tanda tangan pada dokumen. Jika sudah sesuai, konfirmasi untuk melanjutkan ke PIN.</p>
         <div class="dptd-signature-preview-frame">
-            <iframe id="dptd-signature-preview-frame" title="Pratinjau dokumen setelah tanda tangan dibubuhkan" data-src="<?= e(base_url($fileUrl . '?signature_preview=1')) ?>"></iframe>
+            <iframe id="dptd-signature-preview-frame" title="Pratinjau dokumen setelah tanda tangan dibubuhkan" data-src="<?= e(base_url(($fileUrl ?? '') . '?signature_preview=1')) ?>"></iframe>
         </div>
         <p class="dptd-signature-preview-status" id="dptd-signature-preview-status" role="status">Pratinjau belum dimuat.</p>
         <div class="dptd-modal-actions">
@@ -479,7 +477,7 @@ $signerPosition = is_array($user ?? null)
 
             <div class="dptd-modal-info dptd-modal-info--info">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
-                <span>Dokumen dikirim ke Admin Prodi <?= e($doc['prodi_name'] ?: 'Teknik Informatika') ?> dan diproses sesuai alur surat resmi. Mahasiswa diberi tahu.</span>
+                <span>Dokumen dikirim ke Admin Prodi <?= e(($doc['prodi_name'] ?? '') ?: 'Teknik Informatika') ?> dan diproses sesuai alur surat resmi. Mahasiswa diberi tahu.</span>
             </div>
 
             <div class="dptd-modal-actions dptd-modal-actions--bordered">
@@ -509,12 +507,12 @@ $signerPosition = is_array($user ?? null)
                 <li class="is-<?= e($step['state']) ?>">
                     <div class="dptd-timeline-rail">
                         <span class="dptd-step-dot">
-                            <?php if ($step['state'] === 'done'): ?>
+                            <?php if ($step['state'] === 'done' || ($step['action_type'] ?? '') === 'done'): ?>
                                 <svg width="12" height="10" viewBox="0 0 10 8" fill="none" aria-hidden="true"><path d="M1 4.5L3.5 7L9 1" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
                             <?php elseif ($step['state'] === 'active'): ?>
                                 <span class="dptd-step-inner-dot"></span>
                             <?php else: ?>
-                                <?= (int) ($i + 1) ?>
+                                <?= (int) $i ?>
                             <?php endif; ?>
                         </span>
                         <?php if ($i < count($doc['timeline']) - 1): ?>

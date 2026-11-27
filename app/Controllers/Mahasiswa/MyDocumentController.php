@@ -234,35 +234,13 @@ class MyDocumentController extends Controller {
             $targetVersion = $this->versionModel->getLatestByDocumentId((int) $id);
         }
 
-        $targetFilePath = null;
+        $targetFilePath = resolve_stored_file_path($targetVersion['file_path'] ?? null)
+            ?? resolve_stored_file_path($document['file_path'] ?? null);
 
-        if ($targetVersion && !empty($targetVersion['file_path'])) {
-            $relPath = ltrim($targetVersion['file_path'], '/\\');
-            $candidate1 = BASE_PATH . '/' . $relPath;
-            $candidate2 = BASE_PATH . '/public/' . $relPath;
-
-            if (file_exists($candidate1) && is_readable($candidate1)) {
-                $targetFilePath = $candidate1;
-            } elseif (file_exists($candidate2) && is_readable($candidate2)) {
-                $targetFilePath = $candidate2;
-            }
-        }
-
-        if (!$targetFilePath && !empty($document['file_path'])) {
-            $relPath = ltrim($document['file_path'], '/\\');
-            $candidate1 = BASE_PATH . '/' . $relPath;
-            $candidate2 = BASE_PATH . '/public/' . $relPath;
-
-            if (file_exists($candidate1) && is_readable($candidate1)) {
-                $targetFilePath = $candidate1;
-            } elseif (file_exists($candidate2) && is_readable($candidate2)) {
-                $targetFilePath = $candidate2;
-            }
-        }
-
-        // Fallback aman jika berkas fisik belum ada
-        if (!$targetFilePath || !file_exists($targetFilePath)) {
-            $targetFilePath = BASE_PATH . '/public/assets/docs/sample_template.pdf';
+        if (!$targetFilePath) {
+            $response->setStatusCode(404);
+            $this->render('errors.404', [], 'none');
+            return;
         }
 
         $safeTitle = preg_replace('/[^a-zA-Z0-9_\-\.]/', '_', $document['title']);

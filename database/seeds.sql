@@ -893,20 +893,27 @@ WHERE NOT EXISTS (SELECT 1 FROM admin_import_batches WHERE id = 1);
 -- ----------------------------------------------------------------------------
 -- 7. Master Jenis Dokumen
 -- ----------------------------------------------------------------------------
-INSERT INTO document_types (id, name, code, category, review_scope, academic_unit_id, requires_letter_number, description, is_active) VALUES
-(1, 'Surat Keterangan Mahasiswa Aktif', 'SK-AKTIF', 'pejabat', 'jurusan', 1, 1, 'Surat keterangan resmi status keaktifan mahasiswa di lingkungan Jurusan Teknik Informatika dan Komputer.', 1),
-(2, 'Surat Pengantar Magang', 'SP-MAGANG', 'pejabat', 'jurusan', 1, 1, 'Surat pengantar resmi permohonan pelaksanaan Praktik Kerja Lapangan / Magang Industri ke instansi mitra.', 1),
-(3, 'Surat Persetujuan MBKM', 'ACC-MBKM', 'pejabat', 'prodi', 1, 1, 'Surat persetujuan resmi partisipasi program Merdeka Belajar Kampus Merdeka dari Program Studi.', 1),
-(4, 'Persetujuan Pembimbing Tugas Akhir', 'ACC-TA', 'langsung_dosen', 'dosen', 1, 0, 'Lembar pengesahan dan persetujuan naskah Tugas Akhir / Skripsi oleh dosen pembimbing.', 1),
-(5, 'Surat Bebas Perpustakaan / Mandiri', 'SBM-01', 'tanda_tangan_mandiri', 'jurusan', 1, 0, 'Dokumen pernyataan bebas pinjaman dan tanggungan perpustakaan yang ditandatangani mandiri oleh mahasiswa.', 1),
-(6, 'Surat Rekomendasi Lomba', 'REC-LOMBA', 'pejabat', 'jurusan', 1, 1, 'Surat rekomendasi resmi dari pimpinan jurusan untuk delegasi dan partisipasi kompetisi mahasiswa.', 1)
+INSERT INTO document_types (id, name, code, category, review_scope, academic_unit_id, requires_letter_number, description, editable_rules, restricted_rules, format_rules, is_active) VALUES
+(1, 'Surat Keterangan Mahasiswa Aktif', 'SK-AKTIF', 'pejabat', 'jurusan', 1, 1, 'Surat keterangan resmi status keaktifan mahasiswa di lingkungan Jurusan Teknik Informatika dan Komputer.', '["Nama lengkap, NIM, dan program studi","Semester dan tahun akademik berjalan","Keperluan pengajuan surat"]', '["Kop surat resmi dan logo PNJ","Susunan paragraf pernyataan aktif","Blok tanda tangan pejabat dan penanda sistem"]', '["Times New Roman 12 • Kertas A4","Simpan dan unggah dalam format PDF maksimal 5 MB"]', 1),
+(2, 'Surat Pengantar Magang — TI', 'SP-MAGANG-TI', 'pejabat', 'prodi', 2, 1, 'Surat pengantar resmi permohonan pelaksanaan Praktik Kerja Lapangan / Magang Industri Program Studi D4 Teknik Informatika.', '["Nama, NIM, dan program studi","Nama instansi/perusahaan dan alamat tujuan","Periode pelaksanaan magang","Tanggal surat"]', '["Kop surat resmi dan logo PNJ","Susunan paragraf dan kalimat penutup","Blok tanda tangan pejabat dan penanda sistem"]', '["Times New Roman 12 • Kertas A4","Simpan dan unggah dalam format PDF maksimal 5 MB"]', 1),
+(3, 'Surat Persetujuan MBKM', 'ACC-MBKM', 'pejabat', 'prodi', 1, 1, 'Surat persetujuan resmi partisipasi program Merdeka Belajar Kampus Merdeka dari Program Studi.', '["Nama, NIM, dan program studi","Nama program dan mitra MBKM","Periode dan konversi SKS yang diajukan"]', '["Kop surat resmi dan logo PNJ","Klausul persetujuan program studi","Blok tanda tangan Kaprodi dan penanda sistem"]', '["Times New Roman 12 • Kertas A4","Simpan dan unggah dalam format PDF maksimal 5 MB"]', 1),
+(4, 'Persetujuan Pembimbing Tugas Akhir', 'ACC-TA', 'langsung_dosen', 'dosen', 1, 0, 'Lembar pengesahan dan persetujuan naskah Tugas Akhir / Skripsi oleh dosen pembimbing.', '["Nama, NIM, dan program studi","Judul Tugas Akhir / Skripsi","Nama dosen pembimbing dan tanggal persetujuan"]', '["Header lembar pengesahan resmi","Teks pernyataan persetujuan naskah","Penanda tanda tangan mahasiswa, dosen, dan QR verifikasi"]', '["Times New Roman 12 • Kertas A4","Simpan dan unggah dalam format PDF maksimal 5 MB"]', 1),
+(5, 'Surat Bebas Perpustakaan / Mandiri', 'SBM-01', 'tanda_tangan_mandiri', 'jurusan', 1, 0, 'Dokumen pernyataan bebas pinjaman dan tanggungan perpustakaan yang ditandatangani mandiri oleh mahasiswa.', '["Nama lengkap, NIM, dan program studi","Tanggal pernyataan bebas pustaka"]', '["Kop dan judul surat pernyataan","Isi pernyataan bebas pinjaman perpustakaan","Penanda tanda tangan mandiri dan QR verifikasi"]', '["Times New Roman 12 • Kertas A4","Simpan dan unggah dalam format PDF maksimal 5 MB"]', 1),
+(6, 'Surat Rekomendasi Lomba', 'REC-LOMBA', 'pejabat', 'jurusan', 1, 1, 'Surat rekomendasi resmi dari pimpinan jurusan untuk delegasi dan partisipasi kompetisi mahasiswa.', '["Nama, NIM, dan program studi peserta","Nama kompetisi, penyelenggara, dan tanggal pelaksanaan","Judul karya atau kategori lomba"]', '["Kop surat resmi dan logo PNJ","Susunan paragraf rekomendasi pimpinan","Blok tanda tangan Kajur dan penanda sistem"]', '["Times New Roman 12 • Kertas A4","Simpan dan unggah dalam format PDF maksimal 5 MB"]', 1),
+(7, 'Surat Pengantar Magang — TMD', 'SP-MAGANG-TMD', 'pejabat', 'prodi', 3, 1, 'Surat pengantar resmi permohonan pelaksanaan Praktik Kerja Lapangan / Magang Industri Program Studi D4 Teknik Multimedia Digital.', '["Nama, NIM, dan program studi","Nama instansi/perusahaan dan alamat tujuan","Periode pelaksanaan magang","Tanggal surat"]', '["Kop surat resmi dan logo PNJ","Susunan paragraf dan kalimat penutup","Blok tanda tangan pejabat dan penanda sistem"]', '["Times New Roman 12 • Kertas A4","Simpan dan unggah dalam format PDF maksimal 5 MB"]', 1),
+(8, 'Surat Pengantar Magang — TMJ', 'SP-MAGANG-TMJ', 'pejabat', 'prodi', 4, 1, 'Surat pengantar resmi permohonan pelaksanaan Praktik Kerja Lapangan / Magang Industri Program Studi D4 Teknik Multimedia dan Jaringan.', '["Nama, NIM, dan program studi","Nama instansi/perusahaan dan alamat tujuan","Periode pelaksanaan magang","Tanggal surat"]', '["Kop surat resmi dan logo PNJ","Susunan paragraf dan kalimat penutup","Blok tanda tangan pejabat dan penanda sistem"]', '["Times New Roman 12 • Kertas A4","Simpan dan unggah dalam format PDF maksimal 5 MB"]', 1),
+(9, 'Surat Pengantar Magang — RKS', 'SP-MAGANG-RKS', 'pejabat', 'prodi', 5, 1, 'Surat pengantar resmi permohonan pelaksanaan Praktik Kerja Lapangan / Magang Industri Program Studi D4 Rekayasa Keamanan Siber.', '["Nama, NIM, dan program studi","Nama instansi/perusahaan dan alamat tujuan","Periode pelaksanaan magang","Tanggal surat"]', '["Kop surat resmi dan logo PNJ","Susunan paragraf dan kalimat penutup","Blok tanda tangan pejabat dan penanda sistem"]', '["Times New Roman 12 • Kertas A4","Simpan dan unggah dalam format PDF maksimal 5 MB"]', 1),
+(10, 'Surat Pengantar Magang — TKJ', 'SP-MAGANG-TKJ', 'pejabat', 'prodi', 6, 1, 'Surat pengantar resmi permohonan pelaksanaan Praktik Kerja Lapangan / Magang Industri Program Studi D1 Teknik Komputer dan Jaringan.', '["Nama, NIM, dan program studi","Nama instansi/perusahaan dan alamat tujuan","Periode pelaksanaan magang","Tanggal surat"]', '["Kop surat resmi dan logo PNJ","Susunan paragraf dan kalimat penutup","Blok tanda tangan pejabat dan penanda sistem"]', '["Times New Roman 12 • Kertas A4","Simpan dan unggah dalam format PDF maksimal 5 MB"]', 1)
 ON DUPLICATE KEY UPDATE 
     name = VALUES(name), 
     category = VALUES(category), 
     review_scope = VALUES(review_scope),
     academic_unit_id = VALUES(academic_unit_id),
     requires_letter_number = VALUES(requires_letter_number),
-    description = VALUES(description);
+    description = VALUES(description),
+    editable_rules = VALUES(editable_rules),
+    restricted_rules = VALUES(restricted_rules),
+    format_rules = VALUES(format_rules);
 
 -- ----------------------------------------------------------------------------
 -- 8. Master Template Dokumen & Riwayat Versi Resmi
@@ -915,12 +922,12 @@ DELETE FROM document_template_versions WHERE template_id IN (1, 2, 3, 4, 5, 6, 7
 DELETE FROM document_templates WHERE id IN (1, 2, 3, 4, 5, 6, 7, 8, 9, 10);
 
 INSERT INTO document_templates (id, document_type_id, academic_unit_id, name, description, file_path, version, uploaded_by, is_active) VALUES
--- 5 Template Spesifik Program Studi (Surat Pengantar Magang)
+-- 5 Template Spesifik Program Studi (Surat Pengantar Magang 1:1 per Prodi)
 (1, 2, 2, 'Surat Pengantar Magang - D4 Teknik Informatika', 'Surat pengantar resmi pelaksanaan Praktik Kerja Lapangan / Magang Industri untuk mahasiswa Program Studi D4 Teknik Informatika.', 'storage/templates/template_pengantar_magang_prodi_TI.pdf', 1, 2, 1),
-(2, 2, 3, 'Surat Pengantar Magang - D4 Teknik Multimedia Digital', 'Surat pengantar resmi pelaksanaan Praktik Kerja Lapangan / Magang Industri untuk mahasiswa Program Studi D4 Teknik Multimedia Digital.', 'storage/templates/template_pengantar_magang_prodi_TMD.pdf', 1, 2, 1),
-(3, 2, 4, 'Surat Pengantar Magang - D4 Teknik Multimedia dan Jaringan', 'Surat pengantar resmi pelaksanaan Praktik Kerja Lapangan / Magang Industri untuk mahasiswa Program Studi D4 Teknik Multimedia dan Jaringan.', 'storage/templates/template_pengantar_magang_prodi_TMJ.pdf', 1, 2, 1),
-(4, 2, 5, 'Surat Pengantar Magang - D4 Rekayasa Keamanan Siber', 'Surat pengantar resmi pelaksanaan Praktik Kerja Lapangan / Magang Industri untuk mahasiswa Program Studi D4 Rekayasa Keamanan Siber.', 'storage/templates/template_pengantar_magang_prodi_RKS.pdf', 1, 2, 1),
-(5, 2, 6, 'Surat Pengantar Magang - D1 Teknik Komputer dan Jaringan', 'Surat pengantar resmi pelaksanaan Praktik Kerja Lapangan / Magang Industri untuk mahasiswa Program Studi D1 Teknik Komputer dan Jaringan.', 'storage/templates/template_pengantar_magang_prodi_TKJ.pdf', 1, 2, 1),
+(2, 7, 3, 'Surat Pengantar Magang - D4 Teknik Multimedia Digital', 'Surat pengantar resmi pelaksanaan Praktik Kerja Lapangan / Magang Industri untuk mahasiswa Program Studi D4 Teknik Multimedia Digital.', 'storage/templates/template_pengantar_magang_prodi_TMD.pdf', 1, 2, 1),
+(3, 8, 4, 'Surat Pengantar Magang - D4 Teknik Multimedia dan Jaringan', 'Surat pengantar resmi pelaksanaan Praktik Kerja Lapangan / Magang Industri untuk mahasiswa Program Studi D4 Teknik Multimedia dan Jaringan.', 'storage/templates/template_pengantar_magang_prodi_TMJ.pdf', 1, 2, 1),
+(4, 9, 5, 'Surat Pengantar Magang - D4 Rekayasa Keamanan Siber', 'Surat pengantar resmi pelaksanaan Praktik Kerja Lapangan / Magang Industri untuk mahasiswa Program Studi D4 Rekayasa Keamanan Siber.', 'storage/templates/template_pengantar_magang_prodi_RKS.pdf', 1, 2, 1),
+(5, 10, 6, 'Surat Pengantar Magang - D1 Teknik Komputer dan Jaringan', 'Surat pengantar resmi pelaksanaan Praktik Kerja Lapangan / Magang Industri untuk mahasiswa Program Studi D1 Teknik Komputer dan Jaringan.', 'storage/templates/template_pengantar_magang_prodi_TKJ.pdf', 1, 2, 1),
 
 -- 5 Template Bersama Tingkat Jurusan TIK
 (6, 1, 1, 'Surat Keterangan Mahasiswa Aktif JTIK', 'Bukti status mahasiswa aktif kuliah di Jurusan Teknik Informatika dan Komputer untuk keperluan beasiswa, tunjangan, atau instansi luar.', 'storage/templates/template_surat_aktif_jtik.pdf', 1, 2, 1),
@@ -964,10 +971,10 @@ ON DUPLICATE KEY UPDATE
 -- 9. Master Rute Persetujuan Default (Blueprint Workflow)
 -- Assigned users: user 3 (Bambang Warsuta - Kaprodi), user 4 (Dr. Hata Maulana - Kajur)
 -- ----------------------------------------------------------------------------
-DELETE FROM approval_routes WHERE document_type_id IN (1, 2, 3, 4, 5, 6);
+DELETE FROM approval_routes WHERE document_type_id IN (1, 2, 3, 4, 5, 6, 7, 8, 9, 10);
 
 INSERT INTO approval_routes (id, document_type_id, step_order, role_type, role_label, action_type, assigned_user_id) VALUES
--- SP-MAGANG (type 2): Staff TU (verify) -> Kaprodi (sign, user 3) -> Kajur (sign, user 4)
+-- SP-MAGANG-TI (type 2): Staff TU (verify) -> Kaprodi TI (sign, user 3) -> Kajur JTIK (sign, user 4)
 (1, 2, 1, 'staff_tu', 'Staff TU (Pemeriksaan Awal)', 'verify', NULL),
 (2, 2, 2, 'penandatangan', 'Kaprodi', 'sign', 3),
 (3, 2, 3, 'penandatangan', 'Kajur', 'sign', 4),
@@ -985,7 +992,27 @@ INSERT INTO approval_routes (id, document_type_id, step_order, role_type, role_l
 
 -- REC-LOMBA (type 6): Staff TU (verify) -> Kajur (sign, user 4)
 (9, 6, 1, 'staff_tu', 'Staff TU (Pemeriksaan Awal)', 'verify', NULL),
-(10, 6, 2, 'penandatangan', 'Kajur', 'sign', 4)
+(10, 6, 2, 'penandatangan', 'Kajur', 'sign', 4),
+
+-- SP-MAGANG-TMD (type 7): Staff TU (verify) -> Kaprodi TMD (sign, user 2003) -> Kajur JTIK (sign, user 4)
+(11, 7, 1, 'staff_tu', 'Staff TU (Pemeriksaan Awal)', 'verify', NULL),
+(12, 7, 2, 'penandatangan', 'Kaprodi', 'sign', 2003),
+(13, 7, 3, 'penandatangan', 'Kajur', 'sign', 4),
+
+-- SP-MAGANG-TMJ (type 8): Staff TU (verify) -> Kaprodi TMJ (sign, user 2004) -> Kajur JTIK (sign, user 4)
+(14, 8, 1, 'staff_tu', 'Staff TU (Pemeriksaan Awal)', 'verify', NULL),
+(15, 8, 2, 'penandatangan', 'Kaprodi', 'sign', 2004),
+(16, 8, 3, 'penandatangan', 'Kajur', 'sign', 4),
+
+-- SP-MAGANG-RKS (type 9): Staff TU (verify) -> Kaprodi RKS (sign, user 2005) -> Kajur JTIK (sign, user 4)
+(17, 9, 1, 'staff_tu', 'Staff TU (Pemeriksaan Awal)', 'verify', NULL),
+(18, 9, 2, 'penandatangan', 'Kaprodi', 'sign', 2005),
+(19, 9, 3, 'penandatangan', 'Kajur', 'sign', 4),
+
+-- SP-MAGANG-TKJ (type 10): Staff TU (verify) -> Kaprodi TKJ (sign, user 2006) -> Kajur JTIK (sign, user 4)
+(20, 10, 1, 'staff_tu', 'Staff TU (Pemeriksaan Awal)', 'verify', NULL),
+(21, 10, 2, 'penandatangan', 'Kaprodi', 'sign', 2006),
+(22, 10, 3, 'penandatangan', 'Kajur', 'sign', 4)
 ON DUPLICATE KEY UPDATE 
     role_type = VALUES(role_type),
     role_label = VALUES(role_label), 
@@ -1003,87 +1030,87 @@ INSERT INTO documents (
 -- 1. Sedang Diperiksa TU
 (1, 'PGJ-2026-0142', 'Surat Pengantar Magang', 'Permohonan magang di PT Nusantara Digital', 2,
  1, 'mahasiswa', 1, 2, 'pejabat', 'checking_staff', 1, 0,
- 'assets/docs/sample_template.pdf', NULL, NULL, 'Surat dibutuhkan sebelum 5 November', '2026-10-20 09:30:00', '2026-10-20 09:30:00'),
+ 'storage/templates/template_pengantar_magang_prodi_TI.pdf', NULL, NULL, 'Surat dibutuhkan sebelum 5 November', '2026-10-20 09:30:00', '2026-10-20 09:30:00'),
 
 -- 2. Menunggu TTD Kajur
 (2, 'PGJ-2026-0153', 'Surat Keterangan Mahasiswa Aktif', 'Permohonan beasiswa Bank Indonesia', 1,
  1, 'mahasiswa', 1, 2, 'pejabat', 'waiting_signature', 2, 0,
- 'assets/docs/sample_template.pdf', NULL, NULL, 'Untuk lampiran pendaftaran beasiswa semester genap', '2026-10-22 14:15:00', '2026-10-22 14:15:00'),
+ 'storage/templates/template_surat_aktif_jtik.pdf', NULL, NULL, 'Untuk lampiran pendaftaran beasiswa semester genap', '2026-10-22 14:15:00', '2026-10-22 14:15:00'),
 
 -- 3. Perlu Revisi (dari Dosen)
 (3, 'PGJ-2026-0117', 'Surat Pengantar Magang', 'Permohonan magang di PT Solusi Cloud', 2,
  1, 'mahasiswa', 1, 2, 'pejabat', 'revision_needed', 2, 0,
- 'assets/docs/sample_template.pdf', NULL, 'Nama kompetisi dan tanggal pelaksanaan belum sesuai dengan surat undangan penyelenggara. Mohon sesuaikan lalu unggah ulang.', 'Format mohon disesuaikan dengan ketentuan terbaru', '2026-10-20 10:00:00', '2026-10-27 15:30:00'),
+ 'storage/templates/template_pengantar_magang_prodi_TI.pdf', NULL, 'Nama kompetisi dan tanggal pelaksanaan belum sesuai dengan surat undangan penyelenggara. Mohon sesuaikan lalu unggah ulang.', 'Format mohon disesuaikan dengan ketentuan terbaru', '2026-10-20 10:00:00', '2026-10-27 15:30:00'),
 
 -- 4. Ditolak Permanen (dari TU/Pejabat)
 (4, 'PGJ-2026-0098', 'Surat Keterangan Mahasiswa Aktif', 'Pengajuan kartu mahasiswa internasional', 1,
  1, 'mahasiswa', 1, 2, 'pejabat', 'rejected', 1, 0,
- 'assets/docs/sample_template.pdf', NULL, 'Berkas yang diunggah berupa foto dan sulit dibaca. Unggah ulang dalam format PDF yang jelas sesuai template.', 'Diperlukan untuk program exchange', '2026-10-22 08:30:00', '2026-10-22 11:20:00'),
+ 'storage/templates/template_surat_aktif_jtik.pdf', NULL, 'Berkas yang diunggah berupa foto dan sulit dibaca. Unggah ulang dalam format PDF yang jelas sesuai template.', 'Diperlukan untuk program exchange', '2026-10-22 08:30:00', '2026-10-22 11:20:00'),
 
 -- 5. Perlu Revisi
 (5, 'PGJ-2026-0084', 'Surat Persetujuan MBKM', 'Persetujuan magang riset laboratorium', 3,
  1, 'mahasiswa', 1, 2, 'pejabat', 'revision_needed', 2, 0,
- 'assets/docs/sample_template.pdf', NULL, 'Nama mitra kegiatan belum tercantum lengkap pada bagian perihal.', 'Riset semester ganjil', '2026-10-21 13:00:00', '2026-10-25 16:40:00'),
+ 'storage/templates/template_persetujuan_mbkm_jtik.pdf', NULL, 'Nama mitra kegiatan belum tercantum lengkap pada bagian perihal.', 'Riset semester ganjil', '2026-10-21 13:00:00', '2026-10-25 16:40:00'),
 
 -- 6. Diperiksa TU
 (6, 'PGJ-2026-0232', 'Surat Rekomendasi Lomba', 'Delegasi Lomba Gemastik 2026 Bidang UX Design', 6,
  1, 'mahasiswa', 1, 2, 'pejabat', 'checking_staff', 1, 0,
- 'assets/docs/sample_template.pdf', NULL, NULL, 'Surat delegasi tim kampus', '2026-10-27 16:45:00', '2026-10-27 16:45:00'),
+ 'storage/templates/template_rekomendasi_lomba_jtik.pdf', NULL, NULL, 'Surat delegasi tim kampus', '2026-10-27 16:45:00', '2026-10-27 16:45:00'),
 
 -- 7. Sedang di Meja Kaprodi (in_verification)
 (7, 'PGJ-2026-0188', 'Surat Persetujuan MBKM', 'Persetujuan studi independen AI & Cloud', 3,
  1, 'mahasiswa', 1, 2, 'pejabat', 'in_verification', 1, 0,
- 'assets/docs/sample_template.pdf', NULL, NULL, 'Program MSIB Batch 7', '2026-10-21 11:00:00', '2026-10-21 11:00:00'),
+ 'storage/templates/template_persetujuan_mbkm_jtik.pdf', NULL, NULL, 'Program MSIB Batch 7', '2026-10-21 11:00:00', '2026-10-21 11:00:00'),
 
 -- 8. Selesai & Disahkan
 (8, 'PGJ-2026-0112', 'Surat Pengantar Magang', 'Permohonan magang di PT Telkom Indonesia', 2,
  1, 'mahasiswa', 1, 2, 'pejabat', 'signed', 3, 0,
- 'assets/docs/sample_template.pdf', 'PNJ/TI/2026/0142', NULL, 'Sudah selesai diverifikasi', '2026-10-18 09:00:00', '2026-10-22 16:30:00'),
+ 'storage/templates/template_pengantar_magang_prodi_TI.pdf', 'PNJ/TI/2026/0142', NULL, 'Sudah selesai diverifikasi', '2026-10-18 09:00:00', '2026-10-22 16:30:00'),
 
 -- 9. Selesai & Disahkan
 (9, 'PGJ-2026-0095', 'Surat Keterangan Mahasiswa Aktif', 'Keperluan pembuatan paspor magang luar negeri', 1,
  1, 'mahasiswa', 1, 2, 'pejabat', 'signed', 3, 0,
- 'assets/docs/sample_template.pdf', 'PNJ/TI/2026/0128', NULL, 'Telah disetujui Kaprodi dan Kajur', '2026-10-15 10:15:00', '2026-10-19 14:00:00'),
+ 'storage/templates/template_surat_aktif_jtik.pdf', 'PNJ/TI/2026/0128', NULL, 'Telah disetujui Kaprodi dan Kajur', '2026-10-15 10:15:00', '2026-10-19 14:00:00'),
 
 -- 10. Selesai & Disahkan
 (10, 'PGJ-2026-0081', 'Surat Persetujuan MBKM', 'Persetujuan pertukaran mahasiswa merdeka', 3,
  1, 'mahasiswa', 1, 2, 'pejabat', 'signed', 3, 0,
- 'assets/docs/sample_template.pdf', 'PNJ/TI/2026/0115', NULL, 'Disetujui penuh', '2026-10-12 11:30:00', '2026-10-16 15:45:00'),
+ 'storage/templates/template_persetujuan_mbkm_jtik.pdf', 'PNJ/TI/2026/0115', NULL, 'Disetujui penuh', '2026-10-12 11:30:00', '2026-10-16 15:45:00'),
 
 -- 11. Ditandatangani Sendiri (Mandiri)
-(11, 'MND-2026-0041', 'Surat Pernyataan Kesanggupan', 'Surat pernyataan kesanggupan kegiatan', 5,
+(11, 'MND-2026-0041', 'Surat Bebas Perpustakaan Mandiri', 'Pernyataan bebas pinjaman perpustakaan mahasiswa', 5,
  1, 'mahasiswa', 1, 2, 'tanda_tangan_mandiri', 'signed', 1, 0,
- 'assets/docs/sample_template.pdf', 'MND-2026-0041', NULL, 'Tanda tangan mandiri', '2026-10-20 14:10:00', '2026-10-20 14:15:00'),
+ 'storage/templates/template_bebas_pustaka_mandiri.pdf', 'MND-2026-0041', NULL, 'Tanda tangan mandiri', '2026-10-20 14:10:00', '2026-10-20 14:15:00'),
 
 -- 12. Ditandatangani Sendiri (Mandiri)
-(12, 'MND-2026-0038', 'Formulir Bimbingan PKL Minggu 4', 'Logbook PKL industri minggu 4', 5,
+(12, 'MND-2026-0038', 'Surat Bebas Perpustakaan Mandiri', 'Pernyataan bebas tanggungan perpustakaan', 5,
  1, 'mahasiswa', 1, 2, 'tanda_tangan_mandiri', 'signed', 1, 0,
- 'assets/docs/sample_template.pdf', 'MND-2026-0038', NULL, 'Bimbingan mandiri', '2026-10-22 16:20:00', '2026-10-22 16:25:00'),
+ 'storage/templates/template_bebas_pustaka_mandiri.pdf', 'MND-2026-0038', NULL, 'Bebas pustaka mandiri', '2026-10-22 16:20:00', '2026-10-22 16:25:00'),
 
 -- 13. Ditandatangani Sendiri (Mandiri)
-(13, 'MND-2026-0035', 'Surat Permohonan Cuti Akademik', 'Permohonan cuti satu semester', 5,
+(13, 'MND-2026-0035', 'Surat Bebas Perpustakaan Mandiri', 'Pernyataan bebas tanggungan pustaka semester akhir', 5,
  1, 'mahasiswa', 1, 2, 'tanda_tangan_mandiri', 'signed', 1, 0,
- 'assets/docs/sample_template.pdf', 'MND-2026-0035', NULL, 'Alasan kesehatan', '2026-10-21 10:05:00', '2026-10-21 10:10:00'),
+ 'storage/templates/template_bebas_pustaka_mandiri.pdf', 'MND-2026-0035', NULL, 'Bebas pustaka mandiri', '2026-10-21 10:05:00', '2026-10-21 10:10:00'),
 
 -- 14. Arsip Persetujuan MBKM
 (14, 'PGJ-2026-0117-MBKM', 'Surat Persetujuan MBKM', 'Persetujuan MBKM kampus mitra', 3,
  1, 'mahasiswa', 1, 2, 'pejabat', 'signed', 3, 0,
- 'assets/docs/sample_template.pdf', 'PNJ/TI/2026/0117', NULL, 'Arsip', '2026-10-12 08:30:00', '2026-10-12 14:00:00'),
+ 'storage/templates/template_persetujuan_mbkm_jtik.pdf', 'PNJ/TI/2026/0117', NULL, 'Arsip', '2026-10-12 08:30:00', '2026-10-12 14:00:00'),
 
 -- 15. Arsip Tanda Tangan Mandiri
-(15, 'MND-2026-0099', 'Berkas Tanda Tangan Sendiri', 'Pernyataan bebas tanggungan', 5,
+(15, 'MND-2026-0099', 'Surat Bebas Perpustakaan Mandiri', 'Pernyataan bebas tanggungan perpustakaan', 5,
  1, 'mahasiswa', 1, 2, 'tanda_tangan_mandiri', 'signed', 1, 0,
- 'assets/docs/sample_template.pdf', 'PNJ/TI/2026/0099', NULL, 'Arsip mandiri', '2026-10-12 08:30:00', '2026-10-12 14:00:00'),
+ 'storage/templates/template_bebas_pustaka_mandiri.pdf', 'PNJ/TI/2026/0099', NULL, 'Arsip mandiri', '2026-10-12 08:30:00', '2026-10-12 14:00:00'),
 
 -- 16. Surat Rekomendasi Dosen (Jalur Langsung Dosen)
 (16, 'PNJ-TI-2026-0118-DOSEN', 'Surat Rekomendasi Dosen', 'Rekomendasi dosen pembimbing akademik', 4,
  1, 'mahasiswa', 1, 2, 'langsung_dosen', 'signed', 1, 0,
- 'assets/docs/sample_template.pdf', 'PNJ/TI/2026/0118', NULL, 'Dosen wali', '2026-10-12 08:30:00', '2026-10-12 14:00:00'),
+ 'storage/templates/template_persetujuan_ta_jtik.pdf', 'PNJ/TI/2026/0118', NULL, 'Dosen wali', '2026-10-12 08:30:00', '2026-10-12 14:00:00'),
 
 -- 17. Surat Keterangan Aktif Kuliah (Resmi Selesai)
 (17, 'PGJ-2026-0101', 'Surat Keterangan Aktif Kuliah (Resmi)', 'Permohonan tunjangan keluarga PNS', 1,
  1, 'mahasiswa', 1, 2, 'pejabat', 'signed', 3, 0,
- 'assets/docs/sample_template.pdf', '042/PL27.15/KM/2026', NULL, 'Resmi diterbitkan', '2026-10-15 08:00:00', '2026-10-16 14:30:00'),
+ 'storage/templates/template_surat_aktif_jtik.pdf', '042/PL27.15/KM/2026', NULL, 'Resmi diterbitkan', '2026-10-15 08:00:00', '2026-10-16 14:30:00'),
 
 -- ----------------------------------------------------------------------------
 -- Dokumen Transaksi Sampel Lintas Jurusan (Non-TIK)
@@ -1091,22 +1118,22 @@ INSERT INTO documents (
 -- 18. Sedang Diperiksa TU Mesin (checking_staff)
 (101, 'PGJ-2026-0301', 'Surat Pengantar Magang', 'Permohonan magang di PT Astra Honda Motor', 2,
  4201, 'mahasiswa', 4201, 201, 'pejabat', 'checking_staff', 1, 0,
- 'assets/docs/sample_template.pdf', NULL, NULL, 'Dibutuhkan segera untuk kelengkapan administrasi industri permesinan', '2026-11-20 08:30:00', '2026-11-20 08:30:00'),
+ 'storage/templates/template_pengantar_magang.pdf', NULL, NULL, 'Dibutuhkan segera untuk kelengkapan administrasi industri permesinan', '2026-11-20 08:30:00', '2026-11-20 08:30:00'),
 
 -- 19. Sedang di Meja Kaprodi Mesin (in_verification)
 (102, 'PGJ-2026-0302', 'Surat Keterangan Mahasiswa Aktif', 'Permohonan beasiswa PT United Tractors', 1,
  5201, 'mahasiswa', 5201, 201, 'pejabat', 'in_verification', 1, 0,
- 'assets/docs/sample_template.pdf', NULL, NULL, 'Lampiran persyaratan beasiswa semester genap', '2026-11-19 10:15:00', '2026-11-20 09:00:00'),
+ 'storage/templates/template_surat_aktif.pdf', NULL, NULL, 'Lampiran persyaratan beasiswa semester genap', '2026-11-19 10:15:00', '2026-11-20 09:00:00'),
 
 -- 20. Menunggu TTD Kajur Elektro (waiting_signature)
 (103, 'PGJ-2026-0303', 'Surat Keterangan Mahasiswa Aktif', 'Permohonan pembuatan visa lomba robotika internasional', 1,
  4212, 'mahasiswa', 4212, 212, 'pejabat', 'waiting_signature', 2, 0,
- 'assets/docs/sample_template.pdf', NULL, NULL, 'Surat pengantar visa untuk kontes robot di Jepang', '2026-11-18 11:20:00', '2026-11-21 13:45:00'),
+ 'storage/templates/template_surat_aktif.pdf', NULL, NULL, 'Surat pengantar visa untuk kontes robot di Jepang', '2026-11-18 11:20:00', '2026-11-21 13:45:00'),
 
 -- 21. Selesai & Disahkan Resmi di Jurusan Akuntansi (signed)
 (104, 'PGJ-2026-0304', 'Surat Pengantar Magang', 'Permohonan magang di Kantor Akuntan Publik', 2,
  4218, 'mahasiswa', 4218, 218, 'pejabat', 'signed', 3, 0,
- 'assets/docs/sample_template.pdf', '015/PL27.14/PK/2026', NULL, 'Pengajuan magang audit KAP semester 5', '2026-11-15 09:00:00', '2026-11-18 16:30:00')
+ 'storage/templates/template_pengantar_magang.pdf', '015/PL27.14/PK/2026', NULL, 'Pengajuan magang audit KAP semester 5', '2026-11-15 09:00:00', '2026-11-18 16:30:00')
 ON DUPLICATE KEY UPDATE 
     submission_code = VALUES(submission_code), 
     status = VALUES(status), 
@@ -1116,29 +1143,29 @@ ON DUPLICATE KEY UPDATE
 -- 11. Versi Berkas Dokumen (Histori File)
 -- ----------------------------------------------------------------------------
 INSERT INTO document_versions (id, document_id, version_number, file_path, file_size, uploaded_by, change_notes, is_final, created_at) VALUES
-(1, 1, 1, 'assets/docs/sample_template.pdf', 124500, 1, 'Draf pengajuan awal', 0, '2026-10-20 09:30:00'),
-(2, 2, 1, 'assets/docs/sample_template.pdf', 115200, 1, 'Draf pengajuan awal beasiswa', 0, '2026-10-22 14:15:00'),
-(3, 3, 1, 'assets/docs/sample_template_v1.pdf', 120000, 1, 'Pengajuan magang awal', 0, '2026-10-20 10:00:00'),
-(4, 3, 2, 'assets/docs/sample_template.pdf', 128000, 1, 'Revisi tanggal pelaksanaan dan instansi mitra', 0, '2026-10-27 15:30:00'),
-(5, 4, 1, 'assets/docs/sample_template.pdf', 98000, 1, 'Draf surat mahasiswa aktif', 0, '2026-10-22 08:30:00'),
-(6, 5, 1, 'assets/docs/sample_template.pdf', 134000, 1, 'Pengajuan draf MBKM', 0, '2026-10-21 13:00:00'),
-(7, 6, 1, 'assets/docs/sample_template.pdf', 110000, 1, 'Draf delegasi lomba Gemastik', 0, '2026-10-27 16:45:00'),
-(8, 7, 1, 'assets/docs/sample_template.pdf', 142000, 1, 'Draf MSIB Batch 7', 0, '2026-10-21 11:00:00'),
-(9, 8, 1, 'assets/docs/sample_template.pdf', 130000, 1, 'Pengantar Telkom Indonesia', 1, '2026-10-18 09:00:00'),
-(10, 9, 1, 'assets/docs/sample_template.pdf', 125000, 1, 'Keterangan aktif paspor magang', 1, '2026-10-15 10:15:00'),
-(11, 10, 1, 'assets/docs/sample_template.pdf', 138000, 1, 'Persetujuan PMM', 1, '2026-10-12 11:30:00'),
-(12, 11, 1, 'assets/docs/sample_template.pdf', 105000, 1, 'Pernyataan kesanggupan', 1, '2026-10-20 14:10:00'),
-(13, 12, 1, 'assets/docs/sample_template.pdf', 108000, 1, 'Logbook PKL industri', 1, '2026-10-22 16:20:00'),
-(14, 13, 1, 'assets/docs/sample_template.pdf', 95000, 1, 'Permohonan cuti semester', 1, '2026-10-21 10:05:00'),
-(15, 14, 1, 'assets/docs/sample_template.pdf', 140000, 1, 'Arsip MBKM kampus mitra', 1, '2026-10-12 08:30:00'),
-(16, 15, 1, 'assets/docs/sample_template.pdf', 90000, 1, 'Pernyataan bebas tanggungan', 1, '2026-10-12 08:30:00'),
-(17, 16, 1, 'assets/docs/sample_template.pdf', 112000, 1, 'Rekomendasi dosen wali', 1, '2026-10-12 08:30:00'),
-(18, 17, 1, 'assets/docs/sample_template.pdf', 126000, 1, 'Surat aktif tunjangan resmi PNS', 1, '2026-10-15 08:00:00'),
+(1, 1, 1, 'storage/templates/template_pengantar_magang_prodi_TI.pdf', 124500, 1, 'Draf pengajuan awal', 0, '2026-10-20 09:30:00'),
+(2, 2, 1, 'storage/templates/template_surat_aktif_jtik.pdf', 115200, 1, 'Draf pengajuan awal beasiswa', 0, '2026-10-22 14:15:00'),
+(3, 3, 1, 'storage/templates/template_pengantar_magang_prodi_TI.pdf', 120000, 1, 'Pengajuan magang awal', 0, '2026-10-20 10:00:00'),
+(4, 3, 2, 'storage/templates/template_pengantar_magang_prodi_TI.pdf', 128000, 1, 'Revisi tanggal pelaksanaan dan instansi mitra', 0, '2026-10-27 15:30:00'),
+(5, 4, 1, 'storage/templates/template_surat_aktif_jtik.pdf', 98000, 1, 'Draf surat mahasiswa aktif', 0, '2026-10-22 08:30:00'),
+(6, 5, 1, 'storage/templates/template_persetujuan_mbkm_jtik.pdf', 134000, 1, 'Pengajuan draf MBKM', 0, '2026-10-21 13:00:00'),
+(7, 6, 1, 'storage/templates/template_rekomendasi_lomba_jtik.pdf', 110000, 1, 'Draf delegasi lomba Gemastik', 0, '2026-10-27 16:45:00'),
+(8, 7, 1, 'storage/templates/template_persetujuan_mbkm_jtik.pdf', 142000, 1, 'Draf MSIB Batch 7', 0, '2026-10-21 11:00:00'),
+(9, 8, 1, 'storage/templates/template_pengantar_magang_prodi_TI.pdf', 130000, 1, 'Pengantar Telkom Indonesia', 1, '2026-10-18 09:00:00'),
+(10, 9, 1, 'storage/templates/template_surat_aktif_jtik.pdf', 125000, 1, 'Keterangan aktif paspor magang', 1, '2026-10-15 10:15:00'),
+(11, 10, 1, 'storage/templates/template_persetujuan_mbkm_jtik.pdf', 138000, 1, 'Persetujuan PMM', 1, '2026-10-12 11:30:00'),
+(12, 11, 1, 'storage/templates/template_bebas_pustaka_mandiri.pdf', 105000, 1, 'Surat bebas pustaka mandiri', 1, '2026-10-20 14:10:00'),
+(13, 12, 1, 'storage/templates/template_bebas_pustaka_mandiri.pdf', 108000, 1, 'Surat bebas pustaka mandiri', 1, '2026-10-22 16:20:00'),
+(14, 13, 1, 'storage/templates/template_bebas_pustaka_mandiri.pdf', 95000, 1, 'Surat bebas pustaka mandiri', 1, '2026-10-21 10:05:00'),
+(15, 14, 1, 'storage/templates/template_persetujuan_mbkm_jtik.pdf', 140000, 1, 'Arsip MBKM kampus mitra', 1, '2026-10-12 08:30:00'),
+(16, 15, 1, 'storage/templates/template_bebas_pustaka_mandiri.pdf', 90000, 1, 'Pernyataan bebas tanggungan', 1, '2026-10-12 08:30:00'),
+(17, 16, 1, 'storage/templates/template_persetujuan_ta_jtik.pdf', 112000, 1, 'Rekomendasi dosen wali', 1, '2026-10-12 08:30:00'),
+(18, 17, 1, 'storage/templates/template_surat_aktif_jtik.pdf', 126000, 1, 'Surat aktif tunjangan resmi PNS', 1, '2026-10-15 08:00:00'),
 -- Versi Dokumen Sampel Multi-Jurusan
-(101, 101, 1, 'assets/docs/sample_template.pdf', 125000, 4201, 'Draf pengajuan magang industri manufaktur', 0, '2026-11-20 08:30:00'),
-(102, 102, 1, 'assets/docs/sample_template.pdf', 118000, 5201, 'Draf surat aktif kuliah untuk beasiswa', 0, '2026-11-19 10:15:00'),
-(103, 103, 1, 'assets/docs/sample_template.pdf', 132000, 4212, 'Draf surat aktif visa kontes robot', 0, '2026-11-18 11:20:00'),
-(104, 104, 1, 'assets/docs/sample_template.pdf', 140000, 4218, 'Draf pengajuan magang audit KAP', 1, '2026-11-15 09:00:00')
+(101, 101, 1, 'storage/templates/template_pengantar_magang.pdf', 125000, 4201, 'Draf pengajuan magang industri manufaktur', 0, '2026-11-20 08:30:00'),
+(102, 102, 1, 'storage/templates/template_surat_aktif.pdf', 118000, 5201, 'Draf surat aktif kuliah untuk beasiswa', 0, '2026-11-19 10:15:00'),
+(103, 103, 1, 'storage/templates/template_surat_aktif.pdf', 132000, 4212, 'Draf surat aktif visa kontes robot', 0, '2026-11-18 11:20:00'),
+(104, 104, 1, 'storage/templates/template_pengantar_magang.pdf', 140000, 4218, 'Draf pengajuan magang audit KAP', 1, '2026-11-15 09:00:00')
 ON DUPLICATE KEY UPDATE file_path = VALUES(file_path);
 
 -- ----------------------------------------------------------------------------
@@ -1147,43 +1174,96 @@ ON DUPLICATE KEY UPDATE file_path = VALUES(file_path);
 -- ----------------------------------------------------------------------------
 INSERT INTO document_approval_steps (id, document_id, step_order, approver_user_id, role_type, role_label, action_type, status, rejection_reason, decision_note, action_at) VALUES
 -- Dokumen 1 (PGJ-2026-0142: Sedang Diperiksa TU)
+(13, 1, 0, 2, 'staff_tu', 'Staff TU (Pemeriksaan Awal)', 'verify', 'pending', NULL, NULL, NULL),
 (1, 1, 1, 3, 'verifikator', 'Kaprodi', 'verify', 'pending', NULL, NULL, NULL),
 (2, 1, 2, 4, 'penandatangan', 'Kajur', 'sign', 'pending', NULL, NULL, NULL),
 
 -- Dokumen 2 (PGJ-2026-0153: Menunggu TTD Kajur)
+(14, 2, 0, 2, 'staff_tu', 'Staff TU (Pemeriksaan Awal)', 'verify', 'approved', NULL, 'Berkas lengkap, diteruskan ke Kaprodi', '2026-10-22 15:00:00'),
 (3, 2, 1, 3, 'verifikator', 'Kaprodi', 'verify', 'approved', NULL, 'Dokumen lengkap dan memenuhi syarat beasiswa', '2026-10-23 09:00:00'),
 (4, 2, 2, 4, 'penandatangan', 'Kajur', 'sign', 'pending', NULL, NULL, NULL),
 
--- Dokumen 6 (PGJ-2026-0232: Diperiksa TU)
-(5, 6, 1, 3, 'verifikator', 'Kaprodi', 'verify', 'pending', NULL, NULL, NULL),
-(6, 6, 2, 4, 'penandatangan', 'Kajur', 'sign', 'pending', NULL, NULL, NULL),
+-- Dokumen 3 (PGJ-2026-0117: Perlu Revisi dari Kaprodi)
+(15, 3, 0, 2, 'staff_tu', 'Staff TU (Pemeriksaan Awal)', 'verify', 'approved', NULL, 'Diteruskan ke Kaprodi', '2026-10-20 11:00:00'),
+(16, 3, 1, 3, 'verifikator', 'Kaprodi', 'verify', 'rejected', 'Nama kompetisi dan tanggal pelaksanaan belum sesuai dengan surat undangan penyelenggara. Mohon sesuaikan lalu unggah ulang.', NULL, '2026-10-27 15:30:00'),
+(17, 3, 2, 4, 'penandatangan', 'Kajur', 'sign', 'pending', NULL, NULL, NULL),
+
+-- Dokumen 4 (PGJ-2026-0098: Ditolak di Staff TU)
+(18, 4, 0, 2, 'staff_tu', 'Staff TU (Pemeriksaan Awal)', 'verify', 'rejected', 'Berkas yang diunggah berupa foto dan sulit dibaca. Unggah ulang dalam format PDF yang jelas sesuai template.', NULL, '2026-10-22 11:20:00'),
+(19, 4, 1, 3, 'verifikator', 'Kaprodi', 'verify', 'pending', NULL, NULL, NULL),
+(20, 4, 2, 4, 'penandatangan', 'Kajur', 'sign', 'pending', NULL, NULL, NULL),
+
+-- Dokumen 5 (PGJ-2026-0084: Perlu Revisi dari Kaprodi)
+(21, 5, 0, 2, 'staff_tu', 'Staff TU (Pemeriksaan Awal)', 'verify', 'approved', NULL, 'Diteruskan ke Kaprodi', '2026-10-21 14:00:00'),
+(22, 5, 1, 3, 'verifikator', 'Kaprodi', 'verify', 'rejected', 'Nama mitra kegiatan belum tercantum lengkap pada bagian perihal.', NULL, '2026-10-25 16:40:00'),
+(23, 5, 2, 4, 'penandatangan', 'Kajur', 'sign', 'pending', NULL, NULL, NULL),
+
+-- Dokumen 6 (PGJ-2026-0232: Diperiksa TU - Rute Default REC-LOMBA: Staff TU -> Kajur, tanpa Kaprodi)
+(5, 6, 0, 2, 'staff_tu', 'Staff TU (Pemeriksaan Awal)', 'verify', 'pending', NULL, NULL, NULL),
+(6, 6, 1, 4, 'penandatangan', 'Kajur', 'sign', 'pending', NULL, NULL, NULL),
 
 -- Dokumen 7 (PGJ-2026-0188: Sedang di Meja Kaprodi)
+(24, 7, 0, 2, 'staff_tu', 'Staff TU (Pemeriksaan Awal)', 'verify', 'approved', NULL, 'Diteruskan ke Kaprodi', '2026-10-21 12:00:00'),
 (7, 7, 1, 3, 'verifikator', 'Kaprodi', 'verify', 'pending', NULL, NULL, NULL),
 (8, 7, 2, 4, 'penandatangan', 'Kajur', 'sign', 'pending', NULL, NULL, NULL),
 
--- Dokumen Selesai (14 & 17)
+-- Dokumen 8 (PGJ-2026-0112: Selesai & Disahkan)
+(25, 8, 0, 2, 'staff_tu', 'Staff TU (Pemeriksaan Awal)', 'verify', 'approved', NULL, 'Berkas lengkap', '2026-10-18 10:00:00'),
+(26, 8, 1, 3, 'verifikator', 'Kaprodi', 'verify', 'approved', NULL, 'Disetujui Kaprodi', '2026-10-19 11:00:00'),
+(27, 8, 2, 4, 'penandatangan', 'Kajur', 'sign', 'approved', NULL, 'Disahkan Kajur', '2026-10-22 16:30:00'),
+
+-- Dokumen 9 (PGJ-2026-0095: Selesai & Disahkan)
+(28, 9, 0, 2, 'staff_tu', 'Staff TU (Pemeriksaan Awal)', 'verify', 'approved', NULL, 'Berkas lengkap', '2026-10-15 11:00:00'),
+(29, 9, 1, 3, 'verifikator', 'Kaprodi', 'verify', 'approved', NULL, 'Disetujui Kaprodi', '2026-10-16 10:00:00'),
+(30, 9, 2, 4, 'penandatangan', 'Kajur', 'sign', 'approved', NULL, 'Disahkan Kajur', '2026-10-19 14:00:00'),
+
+-- Dokumen 10 (PGJ-2026-0081: Selesai & Disahkan)
+(31, 10, 0, 2, 'staff_tu', 'Staff TU (Pemeriksaan Awal)', 'verify', 'approved', NULL, 'Berkas lengkap', '2026-10-12 12:00:00'),
+(32, 10, 1, 3, 'verifikator', 'Kaprodi', 'verify', 'approved', NULL, 'Disetujui Kaprodi', '2026-10-13 09:00:00'),
+(33, 10, 2, 4, 'penandatangan', 'Kajur', 'sign', 'approved', NULL, 'Disahkan Kajur', '2026-10-16 15:45:00'),
+
+-- Dokumen 14 (PGJ-2026-0117-MBKM: Selesai & Disahkan)
+(34, 14, 0, 2, 'staff_tu', 'Staff TU (Pemeriksaan Awal)', 'verify', 'approved', NULL, 'Berkas lengkap', '2026-10-12 09:30:00'),
 (9, 14, 1, 3, 'verifikator', 'Kaprodi', 'verify', 'approved', NULL, 'ACC Prodi', '2026-10-15 10:05:00'),
 (10, 14, 2, 4, 'penandatangan', 'Kajur', 'sign', 'approved', NULL, 'Disahkan', '2026-10-15 14:00:00'),
+
+-- Dokumen 16 (PNJ-TI-2026-0118-DOSEN: Jalur Langsung Dosen)
+(35, 16, 1, 5, 'penandatangan', 'Dosen Pembimbing', 'sign', 'approved', NULL, 'Disetujui dosen pembimbing akademik', '2026-10-12 14:00:00'),
+
+-- Dokumen 17 (PGJ-2026-0101: Selesai & Disahkan)
+(36, 17, 0, 2, 'staff_tu', 'Staff TU (Pemeriksaan Awal)', 'verify', 'approved', NULL, 'Berkas lengkap', '2026-10-15 09:00:00'),
 (11, 17, 1, 3, 'verifikator', 'Kaprodi', 'verify', 'approved', NULL, 'Disetujui', '2026-10-15 11:00:00'),
 (12, 17, 2, 4, 'penandatangan', 'Kajur', 'sign', 'approved', NULL, 'Ditandatangani secara digital', '2026-10-16 09:15:00'),
 
 -- Dokumen 101 (PGJ-2026-0301: Sedang Diperiksa TU Mesin)
+(109, 101, 0, NULL, 'staff_tu', 'Staff TU (Pemeriksaan Awal)', 'verify', 'pending', NULL, NULL, NULL),
 (101, 101, 1, 2201, 'verifikator', 'Kaprodi', 'verify', 'pending', NULL, NULL, NULL),
 (102, 101, 2, 2101, 'penandatangan', 'Kajur', 'sign', 'pending', NULL, NULL, NULL),
 
 -- Dokumen 102 (PGJ-2026-0302: Sedang di Meja Kaprodi Mesin)
+(110, 102, 0, 1201, 'staff_tu', 'Staff TU (Pemeriksaan Awal)', 'verify', 'approved', NULL, 'Diteruskan ke Kaprodi Mesin', '2026-11-19 11:00:00'),
 (103, 102, 1, 2201, 'verifikator', 'Kaprodi', 'verify', 'pending', NULL, NULL, NULL),
 (104, 102, 2, 2101, 'penandatangan', 'Kajur', 'sign', 'pending', NULL, NULL, NULL),
 
 -- Dokumen 103 (PGJ-2026-0303: Menunggu TTD Kajur Elektro)
+(111, 103, 0, 1212, 'staff_tu', 'Staff TU (Pemeriksaan Awal)', 'verify', 'approved', NULL, 'Diteruskan ke Kaprodi Elektro', '2026-11-18 12:00:00'),
 (105, 103, 1, 2212, 'verifikator', 'Kaprodi', 'verify', 'approved', NULL, 'Berkas lengkap dan rekomendasi lomba valid', '2026-11-21 13:45:00'),
 (106, 103, 2, 2103, 'penandatangan', 'Kajur', 'sign', 'pending', NULL, NULL, NULL),
 
 -- Dokumen 104 (PGJ-2026-0304: Selesai Disahkan Kajur Akuntansi)
+(112, 104, 0, 1218, 'staff_tu', 'Staff TU (Pemeriksaan Awal)', 'verify', 'approved', NULL, 'Berkas lengkap', '2026-11-15 10:00:00'),
 (107, 104, 1, 2218, 'verifikator', 'Kaprodi', 'verify', 'approved', NULL, 'Disetujui untuk penempatan magang KAP', '2026-11-17 10:15:00'),
 (108, 104, 2, 2104, 'penandatangan', 'Kajur', 'sign', 'approved', NULL, 'Ditandatangani secara digital oleh Kajur Akuntansi', '2026-11-18 16:30:00')
-ON DUPLICATE KEY UPDATE status = VALUES(status), action_at = VALUES(action_at);
+ON DUPLICATE KEY UPDATE
+    step_order = VALUES(step_order),
+    approver_user_id = VALUES(approver_user_id),
+    role_type = VALUES(role_type),
+    role_label = VALUES(role_label),
+    action_type = VALUES(action_type),
+    status = VALUES(status),
+    rejection_reason = VALUES(rejection_reason),
+    decision_note = VALUES(decision_note),
+    action_at = VALUES(action_at);
 
 -- ----------------------------------------------------------------------------
 -- 13. Bukti Riwayat Tanda Tangan Digital & Mandiri

@@ -43,6 +43,7 @@ class Document extends Model {
      * Mengambil daftar dokumen terbaru yang diajukan oleh mahasiswa tertentu (Layar 2, Query 2.3).
      */
     public function getRecentByUser(int $userId, int $limit = 5): array {
+        $progressSql = $this->buildProgressSelectSql();
         $sql = "
             SELECT 
                 d.id,
@@ -51,7 +52,9 @@ class Document extends Model {
                 d.title,
                 dt.name AS document_type_name,
                 d.status,
+                d.route_type,
                 d.current_step,
+                {$progressSql},
                 COALESCE(ln.letter_number, d.letter_number, '-') AS letter_number,
                 current_step_info.role_label AS current_step_label,
                 current_step_info.action_type AS current_step_action,
@@ -136,16 +139,20 @@ class Document extends Model {
                    dt.name AS document_type_name,
                    dt.category AS document_type_category,
                    COALESCE(ln.letter_number, d.letter_number, '-') AS letter_number,
-                   COALESCE(s.name, l.name, sf.name, 'Internal Jurusan') AS submitter_name,
+                   COALESCE(s.name, l.name, sf.name, '-') AS submitter_name,
                    COALESCE(s.nim, l.nip, sf.nip, '-') AS submitter_nim,
-                   COALESCE(su.email, 'info@politeknik.ac.id') AS submitter_email,
-                   COALESCE(au_sub.name, 'Teknik Informatika') AS submitter_unit,
-                   COALESCE(signer.name, sig_l.name, s.name, l.name, 'Pejabat Penandatangan') AS signer_name,
+                   COALESCE(su.email, '-') AS submitter_email,
+                   COALESCE(au_sub.name, '-') AS submitter_unit,
+                   au_sub.type AS submitter_unit_type,
+                   au_parent.name AS submitter_parent_unit,
+                   COALESCE(signer.name, sig_l.name, s.name, l.name, '-') AS signer_name,
                    COALESCE(signer.nip, sig_l.nip, s.nim, l.nip, '-') AS signer_nip,
-                   COALESCE(signer.position, 'Pejabat Institusi') AS signer_role,
+                   COALESCE(signer.position, '-') AS signer_role,
                    COALESCE(usc_signer.signature_image, usc_sig.signature_image) AS signer_signature,
                    COALESCE(signer_au.name, au_sub.name) AS signer_unit,
                    COALESCE(st.name, '-') AS staff_name,
+                   COALESCE(das_tu_staff.name, das_tu_user.email, st.name, '-') AS verifier_staff_name,
+                   dv_final.file_path AS final_file_path,
                    COALESCE(sig_final.signature_hash, sig.signature_hash) AS signature_hash,
                    COALESCE(sig_final.signed_at, sig.signed_at, d.updated_at) AS signed_at,
                    COALESCE(sig_final.signature_type, sig.signature_type) AS signature_type
@@ -156,7 +163,30 @@ class Document extends Model {
             LEFT JOIN lecturers l ON su.id = l.user_id
             LEFT JOIN staff sf ON su.id = sf.user_id
             LEFT JOIN academic_units au_sub ON COALESCE(d.applicant_academic_unit_id, s.academic_unit_id, l.academic_unit_id, sf.academic_unit_id) = au_sub.id
+            LEFT JOIN academic_units au_parent ON au_sub.parent_id = au_parent.id
             LEFT JOIN letter_numbers ln ON d.id = ln.document_id
+            LEFT JOIN (
+                SELECT dv1.document_id, dv1.file_path
+                FROM document_versions dv1
+                JOIN (
+                    SELECT document_id, MAX(version_number) AS max_ver
+                    FROM document_versions
+                    WHERE is_final = 1
+                    GROUP BY document_id
+                ) dv2 ON dv1.document_id = dv2.document_id AND dv1.version_number = dv2.max_ver
+            ) dv_final ON d.id = dv_final.document_id
+            LEFT JOIN (
+                SELECT d1.document_id, d1.approver_user_id
+                FROM document_approval_steps d1
+                JOIN (
+                    SELECT document_id, MAX(id) AS max_id
+                    FROM document_approval_steps
+                    WHERE step_order = 0 OR role_type = 'staff_tu'
+                    GROUP BY document_id
+                ) d2 ON d1.id = d2.max_id
+            ) das_tu ON d.id = das_tu.document_id
+            LEFT JOIN staff das_tu_staff ON das_tu.approver_user_id = das_tu_staff.user_id
+            LEFT JOIN users das_tu_user ON das_tu.approver_user_id = das_tu_user.id
             LEFT JOIN signatures sig ON d.id = sig.document_id
             LEFT JOIN (
                 SELECT s1.*
@@ -228,6 +258,7 @@ class Document extends Model {
                    das.role_label,
                    das.action_type,
                    CASE 
+                       WHEN das.status = 'pending' AND das.role_type = 'staff_tu' AND d.status = 'checking_staff' THEN 'active'
                        WHEN das.status = 'pending' AND das.step_order = d.current_step AND d.status IN ('in_verification', 'waiting_signature') THEN 'active'
                        ELSE das.status 
                    END AS status,
@@ -236,12 +267,13 @@ class Document extends Model {
                    das.rejection_reason,
                    das.action_at,
                    das.created_at,
-                   COALESCE(l.name, st.name, 'Pejabat') AS verifier_name,
+                   COALESCE(l.name, st.name, u.email, '-') AS verifier_name,
                    l.position AS verifier_position,
                    COALESCE(l.nip, st.nip, '-') AS verifier_nip,
                    au.name AS verifier_unit
             FROM document_approval_steps das
             JOIN documents d ON das.document_id = d.id
+            LEFT JOIN users u ON das.approver_user_id = u.id
             LEFT JOIN lecturers l ON das.approver_user_id = l.user_id
             LEFT JOIN staff st ON das.approver_user_id = st.user_id
             LEFT JOIN academic_units au ON COALESCE(l.academic_unit_id, st.academic_unit_id) = au.id
@@ -315,19 +347,31 @@ class Document extends Model {
         $rawSteps = $stmt->fetchAll();
 
         $steps = [];
+        $terminalOrHalted = ['signed', 'rejected', 'revision_needed', 'withdrawn'];
         foreach ($rawSteps as $st) {
-            $action = match ($st['action_type']) {
-                'verify' => 'approve',
-                'sign'   => 'sign',
-                default  => $st['action_type'] === 'review' ? 'review' : 'approve',
-            };
+            $stepOrder = (int) $st['step_order'];
+            $isStaffTu = ($st['role_type'] === 'staff_tu' || $stepOrder === 0);
+
+            if ($isStaffTu) {
+                $action = 'review';
+            } else {
+                $action = match ($st['action_type']) {
+                    'verify' => 'approve',
+                    'sign'   => 'sign',
+                    default  => $st['action_type'] === 'review' ? 'review' : 'approve',
+                };
+            }
 
             if ($st['raw_step_status'] === 'approved') {
                 $viewStatus = 'done';
             } elseif ($st['raw_step_status'] === 'rejected') {
                 $viewStatus = 'rejected';
             } else {
-                if ($rawStatus !== 'signed' && $rawStatus !== 'rejected' && (int)$st['step_order'] === $currentStep) {
+                if (in_array($rawStatus, $terminalOrHalted, true)) {
+                    $viewStatus = 'pending';
+                } elseif ($isStaffTu) {
+                    $viewStatus = ($rawStatus === 'checking_staff') ? 'active' : 'pending';
+                } elseif ($rawStatus !== 'checking_staff' && $stepOrder === $currentStep) {
                     $viewStatus = 'active';
                 } else {
                     $viewStatus = 'pending';
@@ -354,7 +398,37 @@ class Document extends Model {
     /**
      * Mengambil dokumen berstatus aktif (Dalam Proses) (Layar 3, Query 3.2).
      */
+    private function buildProgressSelectSql(): string {
+        return "
+            CASE
+                WHEN d.route_type = 'tanda_tangan_mandiri' THEN 1
+                ELSE (SELECT COUNT(*) FROM document_approval_steps das_cnt WHERE das_cnt.document_id = d.id)
+            END AS total_steps,
+            CASE
+                WHEN d.route_type = 'tanda_tangan_mandiri' THEN 1
+                WHEN d.status = 'checking_staff' THEN 1
+                WHEN d.status = 'signed' THEN (SELECT COUNT(*) FROM document_approval_steps das_cnt WHERE das_cnt.document_id = d.id)
+                WHEN d.status IN ('revision_needed', 'rejected', 'withdrawn') THEN (
+                    SELECT COUNT(*) FROM document_approval_steps das_pos
+                    WHERE das_pos.document_id = d.id
+                      AND das_pos.step_order <= COALESCE(
+                          (SELECT MIN(das_r.step_order) FROM document_approval_steps das_r WHERE das_r.document_id = d.id AND das_r.status = 'rejected'),
+                          d.current_step
+                      )
+                )
+                ELSE (
+                    SELECT COUNT(*) FROM document_approval_steps das_pos
+                    WHERE das_pos.document_id = d.id AND das_pos.step_order <= d.current_step
+                )
+            END AS current_step_display
+        ";
+    }
+
+    /**
+     * Mengambil dokumen dalam proses (Layar 2).
+     */
     public function getInProgress(int $userId, string $status = 'all', ?string $search = null, ?int $typeId = null): array {
+        $progressSql = $this->buildProgressSelectSql();
         $sql = "
             SELECT d.id, 
                    d.submission_code,
@@ -364,7 +438,7 @@ class Document extends Model {
                    dt.category AS document_category,
                    d.status,
                    d.current_step,
-                   (SELECT COUNT(*) FROM document_approval_steps das_cnt WHERE das_cnt.document_id = d.id) AS total_steps,
+                   {$progressSql},
                    (d.route_type = 'langsung_dosen') AS is_direct_to_lecturer,
                    COALESCE(lect_step.name, staff_step.name, step_cur.role_label, 'Staff TU') AS assigned_staff_name,
                    COALESCE(signer_info.name, '-') AS target_signer_name,
@@ -453,6 +527,7 @@ class Document extends Model {
      * Mengambil dokumen berstatus perlu revisi (Layar 3 & 4).
      */
     public function getRevisions(int $userId, ?string $filterRole = 'all', ?string $search = null): array {
+        $progressSql = $this->buildProgressSelectSql();
         $sql = "
             SELECT d.id, 
                    d.submission_code,
@@ -461,7 +536,7 @@ class Document extends Model {
                    dt.name AS document_type_name,
                    d.status,
                    d.current_step,
-                   COALESCE(NULLIF((SELECT COUNT(*) FROM document_approval_steps das_cnt WHERE das_cnt.document_id = d.id), 0), 2) AS total_steps,
+                   {$progressSql},
                    COALESCE(lect_rej.name, staff_rej.name, das_rej.role_label, 'Admin Prodi') AS rejected_by_name,
                    COALESCE(lect_rej.name, staff_rej.name, das_rej.role_label, 'Admin Prodi') AS assigned_staff_name,
                    COALESCE(das_rej.action_at, d.updated_at) AS rejected_at,
@@ -472,7 +547,10 @@ class Document extends Model {
             FROM {$this->table} d
             JOIN document_types dt ON d.document_type_id = dt.id
             LEFT JOIN document_approval_steps das_rej 
-                ON das_rej.document_id = d.id AND das_rej.step_order = d.current_step
+                ON das_rej.id = COALESCE(
+                    (SELECT das_r.id FROM document_approval_steps das_r WHERE das_r.document_id = d.id AND das_r.status = 'rejected' ORDER BY das_r.step_order ASC LIMIT 1),
+                    (SELECT das_c.id FROM document_approval_steps das_c WHERE das_c.document_id = d.id AND das_c.step_order = d.current_step LIMIT 1)
+                )
             LEFT JOIN lecturers lect_rej ON lect_rej.user_id = das_rej.approver_user_id
             LEFT JOIN staff staff_rej ON staff_rej.user_id = das_rej.approver_user_id
             WHERE d.applicant_user_id = :user_id
@@ -724,6 +802,27 @@ class Document extends Model {
     }
 
     /**
+     * Klausa cakupan jenis dokumen untuk Staff TU Jurusan:
+     * mencakup review_scope 'jurusan' dan 'prodi' milik Jurusan itu sendiri, global (NULL), atau Prodi di bawahnya.
+     *
+     * @param array<string, int> $params
+     */
+    private function jurusanReviewScopeClause(int $jurusanUnitId, array &$params): string {
+        $params['scope_owner_unit']     = $jurusanUnitId;
+        $params['scope_dt_parent_unit'] = $jurusanUnitId;
+
+        return "dt.review_scope IN ('jurusan', 'prodi')
+                AND (
+                    dt.academic_unit_id = :scope_owner_unit
+                    OR dt.academic_unit_id IS NULL
+                    OR dt.academic_unit_id IN (
+                        SELECT child_dt.id FROM academic_units child_dt
+                        WHERE child_dt.parent_id = :scope_dt_parent_unit
+                    )
+                )";
+    }
+
+    /**
      * Predikat tunggal kewenangan Staff TU atas sebuah dokumen.
      *
      * Aturan (lihat review_scope pada document_types):
@@ -741,8 +840,8 @@ class Document extends Model {
 
         if (strtolower($unitType) === 'jurusan') {
             $params['scope_parent_unit'] = $academicUnitId;
-            return " AND dt.review_scope = 'jurusan'
-                      AND (dt.academic_unit_id = :scope_owner_unit OR dt.academic_unit_id IS NULL)
+            $dtScopeClause = $this->jurusanReviewScopeClause($academicUnitId, $params);
+            return " AND {$dtScopeClause}
                       AND (
                           {$effectiveUnit} = :scope_applicant_unit
                           OR {$effectiveUnit} IN (
@@ -763,6 +862,22 @@ class Document extends Model {
                           WHERE id = :scope_parent_lookup AND type = 'prodi'
                       )
                   )";
+    }
+
+    /**
+     * Memeriksa apakah pengguna ditugaskan sebagai verifikator/penandatangan pada tahapan persetujuan dokumen.
+     */
+    public function userIsAssignedApprover(int $documentId, int $userId): bool {
+        if ($documentId <= 0 || $userId <= 0) {
+            return false;
+        }
+        $stmt = $this->db->prepare("
+            SELECT 1 FROM document_approval_steps
+            WHERE document_id = :doc_id AND approver_user_id = :uid
+            LIMIT 1
+        ");
+        $stmt->execute(['doc_id' => $documentId, 'uid' => $userId]);
+        return $stmt->fetchColumn() !== false;
     }
 
     /**
@@ -827,7 +942,6 @@ class Document extends Model {
 
         if (strtolower($unitType) === 'jurusan') {
             $params['scope_parent_unit'] = (int) $unitId;
-            $params['scope_owner_unit']  = (int) $unitId;
 
             $unitCondition = "(
                 {$effectiveUnit} = :scope_applicant_unit
@@ -837,10 +951,7 @@ class Document extends Model {
                 )
             )";
 
-            $studentReviewScopeCondition = "
-                dt.review_scope = 'jurusan'
-                AND (dt.academic_unit_id = :scope_owner_unit OR dt.academic_unit_id IS NULL)
-            ";
+            $studentReviewScopeCondition = $this->jurusanReviewScopeClause((int) $unitId, $params);
         } else {
             // prodi
             $params['scope_owner_unit']    = (int) $unitId;
@@ -920,6 +1031,7 @@ class Document extends Model {
      * Mengambil antrean dokumen untuk Staff TU berdasarkan unit akademik & tab status (v2).
      */
     public function getStaffQueue(int $academicUnitId, string $unitType = 'prodi', string $tab = 'needs_review', ?string $search = null, ?int $typeId = null, ?int $excludeCreatedBy = null): array {
+        $progressSql = $this->buildProgressSelectSql();
         $sql = "
             SELECT 
                 d.id,
@@ -928,7 +1040,9 @@ class Document extends Model {
                 d.title,
                 dt.name AS document_type_name,
                 d.status,
+                d.route_type,
                 d.current_step,
+                {$progressSql},
                 d.applicant_type,
                 COALESCE(s.name, l.name, au.name, 'Pemohon') AS student_name,
                 COALESCE(s.name, l.name, au.name, 'Pemohon') AS applicant_name,
@@ -995,8 +1109,20 @@ class Document extends Model {
 
         $docIds = array_column($documents, 'id');
         $stepsByDoc = [];
+        $hasStaffTuByDoc = [];
         if (!empty($docIds)) {
             $inPlaceholders = implode(',', array_fill(0, count($docIds), '?'));
+            $tuStmt = $this->db->prepare("
+                SELECT DISTINCT document_id
+                FROM document_approval_steps
+                WHERE document_id IN ($inPlaceholders)
+                  AND role_type = 'staff_tu'
+            ");
+            $tuStmt->execute($docIds);
+            while ($tuRow = $tuStmt->fetch(\PDO::FETCH_ASSOC)) {
+                $hasStaffTuByDoc[(int)$tuRow['document_id']] = true;
+            }
+
             $stepSql = "
                 SELECT das.id,
                        das.document_id,
@@ -1038,27 +1164,7 @@ class Document extends Model {
         foreach ($documents as &$doc) {
             $docId = (int)$doc['id'];
             $docSteps = $stepsByDoc[$docId] ?? [];
-            if (empty($docSteps) && !empty($doc['document_type_id'])) {
-                // Fallback ke blueprint approval_routes bila belum ada baris transaksional
-                $bpStmt = $this->db->prepare("
-                    SELECT role_label, role_type, action_type, step_order
-                    FROM approval_routes 
-                    WHERE document_type_id = :type_id 
-                    ORDER BY step_order ASC
-                ");
-                $bpStmt->execute(['type_id' => (int)$doc['document_type_id']]);
-                $bpRows = $bpStmt->fetchAll(\PDO::FETCH_ASSOC);
-                foreach ($bpRows as $bp) {
-                    $docSteps[] = [
-                        'step_order'    => (int)($bp['step_order'] ?? 1),
-                        'role_label'    => $bp['role_label'] ?? '',
-                        'role_type'     => $bp['role_type'] ?? 'verifikator',
-                        'action_type'   => $bp['action_type'] ?? 'verify',
-                        'status'        => 'pending',
-                        'verifier_name' => 'Pejabat',
-                    ];
-                }
-            }
+            $doc['has_staff_tu_step'] = !empty($hasStaffTuByDoc[$docId]);
             $doc['steps'] = $docSteps;
             $doc['approval_steps'] = $docSteps;
         }
@@ -1243,53 +1349,19 @@ class Document extends Model {
             $hours = (int) $r['waiting_hours'];
             $waiting = $days > 0 ? "{$days} hari" : "{$hours} jam";
 
-            // Bangun alur persetujuan dinamis
-            $flow = [
-                [
-                    'label'      => 'Periksa',
-                    'is_current' => true,
-                    'status'     => 'active',
-                ],
-            ];
-
-            if (!empty($stepsByDoc[$docId])) {
-                foreach ($stepsByDoc[$docId] as $s) {
-                    $roleLabel = trim((string)($s['role_label'] ?? ''));
-                    if ($roleLabel === '') {
-                        $roleLabel = ($s['role_type'] === 'penandatangan') ? 'Penandatangan' : 'Verifikator';
-                    }
-                    $flow[] = [
-                        'label'      => $roleLabel,
-                        'is_current' => false,
-                        'status'     => $s['status'] ?? 'pending',
-                    ];
+            // Bangun alur persetujuan dinamis murni dari document_approval_steps
+            $flow = [];
+            foreach ($stepsByDoc[$docId] ?? [] as $s) {
+                $isStaffTu = ($s['role_type'] ?? '') === 'staff_tu';
+                $roleLabel = $isStaffTu ? 'Periksa' : trim((string)($s['role_label'] ?? ''));
+                if ($roleLabel === '') {
+                    $roleLabel = ($s['role_type'] === 'penandatangan') ? 'Penandatangan' : 'Verifikator';
                 }
-            } else {
-                // Fallback ke blueprint approval_routes
-                $bpStmt = $this->db->prepare("
-                    SELECT role_label, role_type 
-                    FROM approval_routes 
-                    WHERE document_type_id = :type_id 
-                    ORDER BY step_order ASC
-                ");
-                $bpStmt->execute(['type_id' => (int)$r['document_type_id']]);
-                $bpSteps = $bpStmt->fetchAll(\PDO::FETCH_ASSOC);
-                if (!empty($bpSteps)) {
-                    foreach ($bpSteps as $bp) {
-                        $roleLabel = trim((string)($bp['role_label'] ?? ''));
-                        if ($roleLabel === '') {
-                            $roleLabel = ($bp['role_type'] === 'penandatangan') ? 'Penandatangan' : 'Verifikator';
-                        }
-                        if (stripos($roleLabel, 'Staff') !== false || stripos($roleLabel, 'Periksa') !== false) {
-                            continue;
-                        }
-                        $flow[] = [
-                            'label'      => $roleLabel,
-                            'is_current' => false,
-                            'status'     => 'pending',
-                        ];
-                    }
-                }
+                $flow[] = [
+                    'label'      => $roleLabel,
+                    'is_current' => $isStaffTu,
+                    'status'     => $isStaffTu ? 'active' : ($s['status'] ?? 'pending'),
+                ];
             }
 
             $result[] = [
@@ -1352,21 +1424,24 @@ class Document extends Model {
             }
         }
 
-        $unitId = (int) ($doc['applicant_academic_unit_id'] ?? 2);
-        $stmtAu = $this->db->prepare("SELECT name, code FROM academic_units WHERE id = :id LIMIT 1");
-        $stmtAu->execute(['id' => $unitId]);
-        $unitRow = $stmtAu->fetch(\PDO::FETCH_ASSOC);
+        $unitId = (int) ($doc['applicant_academic_unit_id'] ?? 0);
+        $unitRow = null;
+        if ($unitId > 0) {
+            $stmtAu = $this->db->prepare("SELECT name, code FROM academic_units WHERE id = :id LIMIT 1");
+            $stmtAu->execute(['id' => $unitId]);
+            $unitRow = $stmtAu->fetch(\PDO::FETCH_ASSOC) ?: null;
+        }
 
         return [
             'id'                 => 0,
             'user_id'            => $applicantUserId,
-            'name'               => 'Internal ' . ($unitRow['name'] ?? 'Jurusan'),
+            'name'               => $unitRow ? ('Internal ' . $unitRow['name']) : 'Internal Unit',
             'nim'                => '-',
             'class'              => '-',
             'class_name'         => '-',
             'email'              => null,
-            'academic_unit_name' => $unitRow['name'] ?? 'Jurusan Teknik Informatika dan Komputer',
-            'academic_unit_code' => $unitRow['code'] ?? 'JTIK',
+            'academic_unit_name' => $unitRow['name'] ?? null,
+            'academic_unit_code' => $unitRow['code'] ?? null,
             'owner_type'         => 'internal',
         ];
     }
@@ -1431,8 +1506,8 @@ class Document extends Model {
                 ];
             }
 
-            // Hapus langkah pending sebelumnya untuk dokumen ini
-            $delStmt = $db->prepare("DELETE FROM document_approval_steps WHERE document_id = :doc_id AND status = 'pending'");
+            // Hapus langkah pending sebelumnya untuk dokumen ini (pertahankan baris staff_tu)
+            $delStmt = $db->prepare("DELETE FROM document_approval_steps WHERE document_id = :doc_id AND status = 'pending' AND role_type != 'staff_tu'");
             $delStmt->execute(['doc_id' => $documentId]);
 
             // Masukkan langkah-langkah alur baru

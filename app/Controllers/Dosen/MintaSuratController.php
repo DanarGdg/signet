@@ -33,20 +33,17 @@ class MintaSuratController extends Controller {
      * Halaman index daftar permintaan surat dosen (Figma #521:1009 & #518:2)
      */
     public function index(Request $request, Response $response): void {
-        $userId = (int) Session::get('user_id');
-        if (!$userId) {
-            $userId = 7; // Default ke Dr. Rina jika belum terotentikasi sesi
+        $user = $this->requireAuthenticatedRole($request, $response, 'dosen');
+        if ($user === null) {
+            return;
         }
-        $user = $this->userModel->find($userId) ?? Session::get('user');
+        $userId = (int) $user['id'];
 
         $tab = (string) $request->input('tab', 'aktif');
         $search = trim((string) $request->input('search', ''));
 
         // Ambil data spesifik dosen pengaju
         $requests = $this->requestModel->getListByRequester($userId, $tab, $search);
-        if ($request->input('empty') === '1') {
-            $requests = [];
-        }
         $counts = $this->requestModel->getCountsByRequester($userId);
 
         $this->render('dosen.minta-surat.index', [
@@ -63,11 +60,11 @@ class MintaSuratController extends Controller {
      * Form pembuatan permintaan surat baru (Figma #524:1272 & #525:1705)
      */
     public function create(Request $request, Response $response): void {
-        $userId = (int) Session::get('user_id');
-        if (!$userId) {
-            $userId = 7;
+        $user = $this->requireAuthenticatedRole($request, $response, 'dosen');
+        if ($user === null) {
+            return;
         }
-        $user = $this->userModel->find($userId) ?? Session::get('user');
+        $userId = (int) $user['id'];
         $userProfile = $this->userModel->findProfile($userId) ?? $user;
         $documentTypes = $this->docTypeModel->getActiveTypes();
         $unitHandlers = $this->resolveAvailableDirectedToUnits($userProfile);
@@ -76,13 +73,13 @@ class MintaSuratController extends Controller {
         $reapplyId = trim((string) $request->input('reapply', ''));
         if ($reapplyId !== '') {
             $candidate = $this->requestModel->getDetail($reapplyId);
-            if ($candidate && ((string) Session::get('role', '') === 'dosen' || (int) ($candidate['requester_id'] ?? 0) === $userId)) {
+            if ($candidate && (int) ($candidate['requester_id'] ?? 0) === $userId) {
                 $reapplyItem = $candidate;
             }
         }
 
         $oldInput = Session::get('old_input', Session::get('old', []));
-        Session::delete('old_input');
+        Session::remove('old_input');
 
         $this->render('dosen.minta-surat.create', [
             'title'         => 'Buat Permintaan Surat',
@@ -102,11 +99,12 @@ class MintaSuratController extends Controller {
      * Simpan pengajuan surat baru dari dosen (Ticket 03, 04, 05)
      */
     public function store(Request $request, Response $response): void {
-        $userId = (int) Session::get('user_id');
-        if (!$userId) {
-            $userId = 7; // Fallback Dr. Rina Kartika
+        $user = $this->requireAuthenticatedRole($request, $response, 'dosen');
+        if ($user === null) {
+            return;
         }
-        $userProfile = $this->userModel->findProfile($userId) ?? $this->userModel->find($userId) ?? Session::get('user');
+        $userId = (int) $user['id'];
+        $userProfile = $this->userModel->findProfile($userId) ?? $user;
 
         $docTypeId = $request->input('document_type_id');
         $customDocName = trim((string) $request->input('nama_surat_kustom', ''));
@@ -114,10 +112,7 @@ class MintaSuratController extends Controller {
         $purpose = trim((string) $request->input('purpose', ''));
         $activityDate = $request->input('activity_date');
         $neededBy = $request->input('needed_by');
-        $directedTo = trim((string) $request->input('directed_to', 'Admin Prodi Teknik Informatika'));
-        if (empty($directedTo)) {
-            $directedTo = 'Admin Prodi Teknik Informatika';
-        }
+        $directedTo = trim((string) $request->input('directed_to', ''));
         $signerRole = (string) $request->input('signer_role', 'Biar Staff TU yang menentukan');
         $requesterNote = trim((string) $request->input('requester_note', ''));
 
@@ -195,8 +190,23 @@ class MintaSuratController extends Controller {
         $category = 'Kegiatan';
         if ($docTypeId === 'lainnya') {
             $title = !empty($customDocName) ? $customDocName : 'Surat Lainnya';
-            $numericDocTypeId = 1; // Default fallback ke master id 1 untuk fk document_types
             $category = 'Lainnya';
+            $fallbackType = $this->docTypeModel->findActiveFallbackDosenType();
+            if (!$fallbackType) {
+                $activeTypes = $this->docTypeModel->getActiveTypes();
+                $fallbackType = $activeTypes[0] ?? null;
+            }
+            if (!$fallbackType || empty($fallbackType['id'])) {
+                $msg = 'Jenis dokumen sistem untuk pengajuan lainnya tidak tersedia.';
+                if ($isAjax) {
+                    $response->json(['success' => false, 'message' => $msg, 'errors' => ['document_type_id' => $msg]], 422);
+                    return;
+                }
+                Flash::set('danger', $msg);
+                $response->redirect('/dosen/minta-surat/create');
+                return;
+            }
+            $numericDocTypeId = (int) $fallbackType['id'];
         } else {
             $numericDocTypeId = (int) $docTypeId;
             $dt = $this->docTypeModel->find($numericDocTypeId);
@@ -291,8 +301,11 @@ class MintaSuratController extends Controller {
      * Detail rincian permohonan surat dosen (Ticket 06 - Figma #528:3209, #533:3941, #534:4342, #535:4851)
      */
     public function detail(Request $request, Response $response, string $id): void {
-        $userId = (int) Session::get('user_id');
-        $user = $this->userModel->find($userId) ?? Session::get('user');
+        $user = $this->requireAuthenticatedRole($request, $response, 'dosen');
+        if ($user === null) {
+            return;
+        }
+        $userId = (int) $user['id'];
         $item = $this->requestModel->getDetail($id);
 
         if (!$item) {
@@ -301,10 +314,9 @@ class MintaSuratController extends Controller {
             return;
         }
 
-        // Authorization check: Dosen dapat mengakses rincian permohonan surat
-        $userRole = (string) Session::get('role', '');
+        // Authorization check: Dosen hanya dapat mengakses Tiket Permintaan Dosen miliknya
         $requesterId = (int) ($item['requester_id'] ?? 0);
-        if ($userRole !== 'dosen' && $userId && $requesterId !== $userId) {
+        if ($requesterId !== $userId) {
             \App\Helpers\Flash::set('danger', 'Akses Ditolak: Anda tidak memiliki hak akses untuk melihat rincian permohonan surat ini.');
             $response->redirect('/dosen/minta-surat');
             return;
@@ -335,7 +347,11 @@ class MintaSuratController extends Controller {
      * Batalkan permohonan surat dosen jika status masih 'baru' (Ticket 06)
      */
     public function cancel(Request $request, Response $response, string $id): void {
-        $userId = (int) Session::get('user_id');
+        $user = $this->requireAuthenticatedRole($request, $response, 'dosen');
+        if ($user === null) {
+            return;
+        }
+        $userId = (int) $user['id'];
         $item = $this->requestModel->getDetail($id);
 
         if (!$item) {
@@ -345,7 +361,7 @@ class MintaSuratController extends Controller {
         }
 
         $requesterId = (int) ($item['requester_id'] ?? 0);
-        if ($userId && $requesterId !== $userId) {
+        if ($requesterId !== $userId) {
             \App\Helpers\Flash::set('danger', 'Anda tidak berhak membatalkan permohonan ini.');
             $response->redirect('/dosen/minta-surat');
             return;
@@ -357,7 +373,7 @@ class MintaSuratController extends Controller {
             return;
         }
 
-        $ok = $this->requestModel->cancelRequest((int) $item['id'], $userId ?: $requesterId);
+        $ok = $this->requestModel->cancelRequest((int) $item['id'], $userId);
         if ($ok) {
             \App\Helpers\Flash::set('success', 'Permintaan surat ' . htmlspecialchars($item['request_code']) . ' berhasil dibatalkan.');
         } else {
@@ -370,7 +386,11 @@ class MintaSuratController extends Controller {
      * Mengunduh berkas surat hasil permintaan dosen (/dosen/minta-surat/{id}/download).
      */
     public function download(Request $request, Response $response, string $id): void {
-        $userId = (int) Session::get('user_id');
+        $user = $this->requireAuthenticatedRole($request, $response, 'dosen');
+        if ($user === null) {
+            return;
+        }
+        $userId = (int) $user['id'];
         $item = $this->requestModel->getDetail($id);
 
         if (!$item) {
@@ -379,36 +399,20 @@ class MintaSuratController extends Controller {
             return;
         }
 
-        $userRole = (string) Session::get('role', '');
         $requesterId = (int) ($item['requester_id'] ?? 0);
-        if ($userRole !== 'dosen' && $userId && $requesterId !== $userId) {
+        if ($requesterId !== $userId) {
             \App\Helpers\Flash::set('danger', 'Akses Ditolak.');
             $response->redirect('/dosen/minta-surat');
             return;
         }
 
-        $targetPath = null;
-        if (!empty($item['sent_file_path'])) {
-            $rel = ltrim((string) $item['sent_file_path'], '/\\');
-            foreach ([BASE_PATH . '/' . $rel, BASE_PATH . '/public/' . $rel, BASE_PATH . '/storage/' . $rel] as $cand) {
-                if (file_exists($cand) && is_readable($cand)) {
-                    $targetPath = $cand;
-                    break;
-                }
-            }
-        }
+        $targetPath = resolve_stored_file_path($item['sent_file_path'] ?? null);
         if (!$targetPath && !empty($item['related_document_id'])) {
             $response->redirect('/documents/download/' . (int) $item['related_document_id']);
             return;
         }
-        if (!$targetPath) {
-            $fallback = BASE_PATH . '/public/assets/docs/sample_template.pdf';
-            if (file_exists($fallback) && is_readable($fallback)) {
-                $targetPath = $fallback;
-            }
-        }
 
-        if (!$targetPath || !file_exists($targetPath)) {
+        if (!$targetPath) {
             $response->setStatusCode(404);
             $this->render('errors.404', [], 'none');
             return;
@@ -456,15 +460,6 @@ class MintaSuratController extends Controller {
                 } else {
                     $prodis = [$unit];
                 }
-            }
-        }
-
-        // Fallback jika tidak terasosiasi atau default unit
-        if (!$jurusan) {
-            $fallback = $this->unitModel->find(1); // JTIK
-            if ($fallback) {
-                $jurusan = $fallback;
-                $prodis = $this->unitModel->getProdisByJurusan((int) $fallback['id']);
             }
         }
 

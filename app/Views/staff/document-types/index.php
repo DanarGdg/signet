@@ -227,42 +227,19 @@ $currentStatus = $status ?? 'all';
             </div>
         <?php endif; ?>
 
-        <!-- System Locked Row Box below Table (Figma #277:1647) -->
-        <div class="system-locked-row" style="margin-top: 16px;">
-            <div class="system-locked-left">
-                <div class="system-locked-icon">
-                    <svg width="12" height="15" viewBox="0 0 12 15" fill="none" xmlns="http://www.w3.org/2000/svg">
-                        <rect x="1.5" y="6.5" width="9" height="7" rx="1.2" stroke="#6F787E" stroke-width="1.3"/>
-                        <path d="M3.5 6.5V4.5C3.5 3.11929 4.61929 2 6 2C7.38071 2 8.5 3.11929 8.5 4.5V6.5" stroke="#6F787E" stroke-width="1.3"/>
-                        <circle cx="6" cy="10" r="1" fill="#6F787E"/>
-                    </svg>
-                </div>
-                <span class="system-locked-name">Lainnya</span>
-                <span class="badge-system-default">System Default</span>
-                <span style="color: #6F787E; font-size: 13px;">—</span>
-                <span class="system-locked-desc">Jenis bawaan sistem. Selalu langsung ke dosen dan tidak dapat diubah.</span>
-            </div>
-            <div class="system-locked-tag">TERKUNCI</div>
-        </div>
-
-        <!-- Pagination Bar (Figma #277:1663) -->
-        <div class="staff-pagination-bar">
-            <div class="staff-pagination-info">
-                Menampilkan 5 dari 5 dokumen
-            </div>
-            <div class="staff-pagination-controls">
-                <button type="button" class="staff-page-btn" disabled style="opacity: 0.6; cursor: default;">
-                    <svg width="6" height="10" viewBox="0 0 6 10" fill="none" xmlns="http://www.w3.org/2000/svg">
-                        <path d="M5 9L1 5L5 1" stroke="#94A3B8" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-                    </svg>
-                </button>
-                <button type="button" class="staff-page-btn active">1</button>
-                <button type="button" class="staff-page-btn" disabled style="opacity: 0.6; cursor: default;">
-                    <svg width="6" height="10" viewBox="0 0 6 10" fill="none" xmlns="http://www.w3.org/2000/svg">
-                        <path d="M1 9L5 5L1 1" stroke="#94A3B8" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-                    </svg>
-                </button>
-            </div>
-        </div>
+        <?php
+        $itemCount      = count($types);
+        $filteredCount  = $filteredCount ?? $itemCount;
+        $currentPage    = $currentPage ?? 1;
+        $totalPages     = $totalPages ?? 1;
+        $paginationPath = '/staff/document-types';
+        $queryParams    = [
+            'search'   => $search ?? '',
+            'category' => (($category ?? 'Semua') !== 'Semua') ? $category : '',
+            'status'   => (($status ?? 'all') !== 'all') ? $status : '',
+        ];
+        $wrapperStyle   = '';
+        include BASE_PATH . '/app/Views/staff/pengajuan-saya/partials/pagination.php';
+        ?>
     </div>
 </div>

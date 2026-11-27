@@ -365,7 +365,7 @@ class StaffSubmission extends Model {
     public function createDocument(array $doc, array $steps, array $version): ?array {
         try {
             $uploaderUserId = (int) ($doc['submitter_user_id'] ?? 2);
-            $filePath       = (string) ($version['file_path'] ?? 'assets/docs/sample_template.pdf');
+            $filePath       = (string) ($version['file_path'] ?? '');
             $fileSize       = (int) ($version['file_size'] ?? 100000);
 
             $routeSteps = [];
@@ -414,15 +414,17 @@ class StaffSubmission extends Model {
     }
 
     /**
-     * Mengambil daftar dokumen yang dibuat oleh staff tertentu untuk tab Pengajuan Saya.
+     * Bangun klausa WHERE dan parameter untuk daftar/hitung Pengajuan Saya.
      *
-     * @param int $staffUserId Akun staff (users.id)
-     * @param string $tab 'dalam_proses'|'perlu_revisi'|'selesai'|'ditarik'
-     * @param string $search Keyword pencarian
-     * @param string $ownerKey Filter atas_nama ('all'|'student'|'lecturer'|'internal')
+     * @return array{0:string, 1:array<int, mixed>}
      */
-    public function getSubmissionsByStaff(int $staffUserId, string $tab, string $search = '', string $ownerKey = 'all'): array {
-        $where = "d.created_by = ?";
+    private function buildStaffSubmissionsWhere(
+        int $staffUserId,
+        string $tab,
+        string $search = '',
+        string $ownerKey = 'all'
+    ): array {
+        $where  = "d.created_by = ?";
         $params = [$staffUserId];
 
         switch ($tab) {
@@ -441,8 +443,8 @@ class StaffSubmission extends Model {
         }
 
         if ($search !== '') {
-            $like = '%' . addcslashes($search, '%_\\') . '%';
-            $where .= " AND (d.title LIKE ? OR d.submission_code LIKE ?)";
+            $like     = '%' . addcslashes($search, '%_\\') . '%';
+            $where   .= " AND (d.title LIKE ? OR d.submission_code LIKE ?)";
             $params[] = $like;
             $params[] = $like;
         }
@@ -453,6 +455,34 @@ class StaffSubmission extends Model {
             $where .= " AND d.applicant_type = 'dosen'";
         } elseif ($ownerKey === 'internal') {
             $where .= " AND d.applicant_type = 'unit_internal'";
+        }
+
+        return [$where, $params];
+    }
+
+    /**
+     * Mengambil daftar dokumen yang dibuat oleh staff tertentu untuk tab Pengajuan Saya.
+     *
+     * @param int $staffUserId Akun staff (users.id)
+     * @param string $tab 'dalam_proses'|'perlu_revisi'|'selesai'|'ditarik'
+     * @param string $search Keyword pencarian
+     * @param string $ownerKey Filter atas_nama ('all'|'student'|'lecturer'|'internal')
+     */
+    public function getSubmissionsByStaff(
+        int $staffUserId,
+        string $tab,
+        string $search = '',
+        string $ownerKey = 'all',
+        ?int $limit = null,
+        int $offset = 0
+    ): array {
+        [$where, $params] = $this->buildStaffSubmissionsWhere($staffUserId, $tab, $search, $ownerKey);
+
+        $limitClause = '';
+        if ($limit !== null && $limit > 0) {
+            $limitVal    = max(1, $limit);
+            $offsetVal   = max(0, $offset);
+            $limitClause = " LIMIT {$limitVal} OFFSET {$offsetVal}";
         }
 
         $sql = "
@@ -484,7 +514,7 @@ class StaffSubmission extends Model {
             LEFT JOIN students s ON s.user_id = d.applicant_user_id AND d.applicant_type = 'mahasiswa'
             LEFT JOIN lecturers l ON l.user_id = d.applicant_user_id AND d.applicant_type = 'dosen'
             WHERE {$where}
-            ORDER BY d.id DESC
+            ORDER BY d.id DESC{$limitClause}
         ";
 
         $docs = $this->rows($sql, $params);
@@ -521,12 +551,17 @@ class StaffSubmission extends Model {
                 $stAction = (string) $st['action_type'];
 
                 $state = 'pending';
+                $isCheckingStaff = ($d['status'] === 'checking_staff');
+                $isStepActive = $isCheckingStaff
+                    ? (($st['role_type'] ?? '') === 'staff_tu' || $stOrder === 0)
+                    : ($stOrder === (int) $d['current_step'] && in_array($d['status'], ['in_verification', 'waiting_signature'], true));
+
                 if ($stStatus === 'approved') {
                     $state = 'done';
                 } elseif ($stStatus === 'rejected') {
                     $state = ($tab === 'ditarik' || $d['status'] === 'withdrawn') ? 'cancelled' : 'rejected';
                     $rejectedStep = $st;
-                } elseif ($stOrder === (int) $d['current_step'] && in_array($d['status'], ['in_verification', 'waiting_signature', 'checking_staff'], true)) {
+                } elseif ($isStepActive) {
                     $state = 'active';
                     $activeAction = $stAction === 'sign' ? 'sign' : 'verify';
                 }
@@ -587,26 +622,16 @@ class StaffSubmission extends Model {
     }
 
     /**
-     * Hitung total dokumen per tab tanpa filter pencarian untuk empty state.
+     * Hitung total dokumen per tab (opsional dengan filter search dan atas_nama).
      */
-    public function countSubmissionsByStaff(int $staffUserId, string $tab): int {
-        $where = "created_by = ?";
-        switch ($tab) {
-            case 'dalam_proses':
-                $where .= " AND status IN ('in_verification', 'waiting_signature', 'checking_staff', 'draft')";
-                break;
-            case 'perlu_revisi':
-                $where .= " AND status IN ('revision_needed', 'rejected')";
-                break;
-            case 'selesai':
-                $where .= " AND status = 'signed'";
-                break;
-            case 'ditarik':
-                $where .= " AND status = 'withdrawn'";
-                break;
-        }
-
-        $row = $this->one("SELECT COUNT(*) AS total FROM documents WHERE {$where}", [$staffUserId]);
+    public function countSubmissionsByStaff(
+        int $staffUserId,
+        string $tab,
+        string $search = '',
+        string $ownerKey = 'all'
+    ): int {
+        [$where, $params] = $this->buildStaffSubmissionsWhere($staffUserId, $tab, $search, $ownerKey);
+        $row = $this->one("SELECT COUNT(*) AS total FROM documents d WHERE {$where}", $params);
         return (int) ($row['total'] ?? 0);
     }
 
@@ -658,7 +683,7 @@ class StaffSubmission extends Model {
             "SELECT file_path, file_size FROM document_versions WHERE document_id = ? ORDER BY version_number DESC LIMIT 1",
             [$id]
         );
-        $filePath = $ver['file_path'] ?? ($d['file_path'] ?: 'assets/docs/sample_template.pdf');
+        $filePath = $ver['file_path'] ?? ($d['file_path'] ?? '');
         $fileSize = (int) ($ver['file_size'] ?? 48000);
 
         // Ambil langkah-langkah approval
@@ -720,6 +745,13 @@ class StaffSubmission extends Model {
             $isSign   = $stAction === 'sign';
 
             $state = 'pending';
+            $isCheckingStaff = ($d['status'] === 'checking_staff');
+            $isStepActive = $viewStatus === 'dalam_proses' && (
+                $isCheckingStaff
+                    ? (($st['role_type'] ?? '') === 'staff_tu' || $stOrder === 0)
+                    : ($stOrder === (int) $d['current_step'])
+            );
+
             if ($stStatus === 'approved') {
                 $state = 'done';
                 if ($isSign && $signedBy === null) {
@@ -732,7 +764,7 @@ class StaffSubmission extends Model {
                     'date'   => $st['action_at'] ? date('d M Y, H:i', strtotime($st['action_at'])) : date('d M Y', strtotime($d['updated_at'])),
                     'reason' => $st['rejection_reason'] ?: ($d['rejection_reason'] ?: 'Berkas perlu diperbaiki.'),
                 ];
-            } elseif ($stOrder === (int) $d['current_step'] && $viewStatus === 'dalam_proses') {
+            } elseif ($isStepActive) {
                 $state = 'active';
                 $activeApproverName = $st['role_label'];
                 $activeAction       = $isSign ? 'sign' : 'verify';
@@ -811,6 +843,67 @@ class StaffSubmission extends Model {
             'withdrawn'       => $withdrawnData,
             'sidebar'         => $slug,
             'list_url'        => '/staff/pengajuan-saya/' . $slug,
+        ];
+    }
+
+    /**
+     * Ambil data pengajuan asal milik Staff TU (perlu revisi / ditarik) untuk pengisian ulang formulir (?from=).
+     *
+     * @return array{id:int, title:string, document_type_id:int, subject_type:string,
+     *               applicant_id:int, notes:string, route_steps:array<int, array{position_id:int, action:string}>}|null
+     */
+    public function findResubmissionSource(int $documentId, int $staffUserId): ?array {
+        if ($documentId <= 0 || $staffUserId <= 0) {
+            return null;
+        }
+
+        $doc = $this->one(
+            "SELECT id, title, document_type_id, applicant_type, applicant_user_id, notes
+               FROM documents
+              WHERE id = ? AND created_by = ? AND status IN ('revision_needed', 'rejected', 'withdrawn')
+              LIMIT 1",
+            [$documentId, $staffUserId]
+        );
+
+        if ($doc === null) {
+            return null;
+        }
+
+        $stepRows = $this->rows(
+            "SELECT das.action_type, l.id AS lecturer_id
+               FROM document_approval_steps das
+               JOIN lecturers l ON l.user_id = das.approver_user_id
+              WHERE das.document_id = ?
+              ORDER BY das.step_order ASC",
+            [$documentId]
+        );
+
+        $routeSteps = [];
+        foreach ($stepRows as $row) {
+            $lecturerId = (int) ($row['lecturer_id'] ?? 0);
+            if ($lecturerId <= 0) {
+                continue;
+            }
+            $routeSteps[] = [
+                'position_id' => $lecturerId,
+                'action'      => ($row['action_type'] ?? '') === 'sign' ? 'sign' : 'approve',
+            ];
+        }
+
+        $subjectType = match ((string) ($doc['applicant_type'] ?? '')) {
+            'dosen'         => 'dosen',
+            'unit_internal' => 'internal',
+            default         => 'mahasiswa',
+        };
+
+        return [
+            'id'               => (int) $doc['id'],
+            'title'            => (string) $doc['title'],
+            'document_type_id' => (int) $doc['document_type_id'],
+            'subject_type'     => $subjectType,
+            'applicant_id'     => $doc['applicant_user_id'] !== null ? (int) $doc['applicant_user_id'] : 0,
+            'notes'            => (string) ($doc['notes'] ?? ''),
+            'route_steps'      => $routeSteps,
         ];
     }
 

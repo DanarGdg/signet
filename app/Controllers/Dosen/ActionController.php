@@ -202,29 +202,9 @@ class ActionController extends Controller {
             exit;
         }
 
-        $filePath = null;
-        if (!empty($doc['file_path'])) {
-            $relPath = ltrim($doc['file_path'], '/\\');
-            $candidates = [
-                BASE_PATH . '/' . $relPath,
-                BASE_PATH . '/public/' . $relPath,
-                BASE_PATH . '/storage/' . $relPath,
-                BASE_PATH . '/public/assets/docs/sample_template.pdf',
-            ];
-            foreach ($candidates as $cand) {
-                if (file_exists($cand) && is_readable($cand)) {
-                    $filePath = $cand;
-                    break;
-                }
-            }
-        } else {
-            $defaultCandidate = BASE_PATH . '/public/assets/docs/sample_template.pdf';
-            if (file_exists($defaultCandidate)) {
-                $filePath = $defaultCandidate;
-            }
-        }
+        $filePath = resolve_stored_file_path($doc['file_path'] ?? null);
 
-        if (!$filePath || !file_exists($filePath)) {
+        if (!$filePath) {
             $response->setStatusCode(404);
             $this->render('errors.404', [], 'none');
             return;

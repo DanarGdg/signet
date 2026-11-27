@@ -22,6 +22,7 @@ _Avoid_: Operator jurusan, admin jurusan (sebagai peran sistem)
 
 **Staff TU Program Studi**:
 Tenaga kependidikan pengelola tata usaha pada tingkat program studi yang berwenang memeriksa berkas dokumen spesifik program studi mahasiswa. Dalam percakapan operasional sering diistilahkan sebagai "Admin Prodi".
+_Catatan Kompatibilitas_: Label `Admin Prodi` dan `Admin Jurusan` dipertahankan pada `approval_routes.role_label` (**Rute Persetujuan Default**) untuk kompatibilitas tampilan alur dan pengujian.
 _Avoid_: Operator prodi, admin prodi (sebagai peran sistem)
 
 **Master Admin**:

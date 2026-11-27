@@ -75,7 +75,7 @@ class StaffDocumentPreviewAuthorizationTest {
             'applicant_unit_id' => $attributes['applicant_academic_unit_id'] ?? 2,
             'route_type'        => $attributes['route_type'] ?? 'pejabat',
             'status'            => $attributes['status'] ?? 'in_verification',
-            'file_path'         => $attributes['file_path'] ?? 'assets/docs/sample_template.pdf',
+            'file_path'         => $attributes['file_path'] ?? 'storage/templates/template_pengantar_magang_prodi_TI.pdf',
         ]);
 
         return (int) $this->db->lastInsertId();
@@ -201,7 +201,7 @@ class StaffDocumentPreviewAuthorizationTest {
             'applicant_type'             => 'dosen',
             'applicant_user_id'          => 3,
             'applicant_academic_unit_id' => 2,
-            'file_path'                  => 'assets/docs/sample_template.pdf',
+            'file_path'                  => 'storage/templates/template_pengantar_magang_prodi_TI.pdf',
         ]);
 
         try {

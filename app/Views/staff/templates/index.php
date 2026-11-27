@@ -1,6 +1,7 @@
 <?php
 $currentCategory = $category ?? 'Semua';
 $searchQuery = $search ?? '';
+$unitLabel = !empty($unitName) ? $unitName : 'Unit Akademik Anda';
 ?>
 
 <div class="staff-queue-container" style="padding-bottom: 48px;">
@@ -9,7 +10,7 @@ $searchQuery = $search ?? '';
         <div style="display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap;">
             <div>
                 <h1 class="staff-page-title">Template Surat</h1>
-                <p class="staff-page-subtitle" style="margin-bottom: 0;">Format surat yang dipakai Staff TU saat pengajuan dokumen. Dibagikan ke semua Staff TU jurusan anda.</p>
+                <p class="staff-page-subtitle" style="margin-bottom: 0;">Format surat yang dipakai Staff TU saat pengajuan dokumen. Dibagikan ke semua Staff TU <?= e($unitLabel) ?>.</p>
             </div>
             <div class="staff-header-actions">
                 <button type="button" class="btn-staff-primary" id="btn-open-add-template">
@@ -72,13 +73,13 @@ $searchQuery = $search ?? '';
                         <?php foreach ($templates as $idx => $t): ?>
                             <?php
                             $tplId = (int) ($t['id'] ?? ($idx + 1));
-                            $tplName = $t['name'] ?? 'Template Dokumen';
-                            $fileName = $t['file_name'] ?? 'template-surat-v2.1.docx';
-                            $version = $t['version'] ?? 'v2.1';
+                            $tplName = $t['name'] ?? '-';
+                            $fileName = $t['file_name'] ?? '-';
+                            $version = $t['version'] ?? '-';
                             $categoryBadge = $t['category_badge'] ?? 'Umum';
-                            $placeholdersCount = (int) ($t['placeholders_count'] ?? 3);
-                            $updatedAt = $t['updated_at_formatted'] ?? ($t['updated_at'] ?? '12 Oktober 2026');
-                            $updatedBy = $t['uploader_name'] ?? ($t['updated_by'] ?? 'Dewi Lestari');
+                            $placeholdersCount = (int) ($t['placeholders_count'] ?? 0);
+                            $updatedAt = $t['updated_at_formatted'] ?? ($t['updated_at'] ?? '-');
+                            $updatedBy = $t['uploader_name'] ?? ($t['updated_by'] ?? '-');
                             $isNewBadge = !empty($t['is_new']) || !empty($t['is_new_badge']);
                             $isLast = ($idx === count($templates) - 1);
                             ?>
@@ -173,24 +174,18 @@ $searchQuery = $search ?? '';
         </div>
 
         <!-- Pagination Bar (Figma #276:814) -->
-        <div class="staff-pagination-bar">
-            <div class="staff-pagination-info">
-                Menampilkan 5 dari 5 dokumen
-            </div>
-            <div class="staff-pagination-controls">
-                <button type="button" class="staff-page-btn" disabled style="opacity: 0.6; cursor: default;">
-                    <svg width="6" height="10" viewBox="0 0 6 10" fill="none" xmlns="http://www.w3.org/2000/svg">
-                        <path d="M5 9L1 5L5 1" stroke="#94A3B8" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-                    </svg>
-                </button>
-                <button type="button" class="staff-page-btn active">1</button>
-                <button type="button" class="staff-page-btn" disabled style="opacity: 0.6; cursor: default;">
-                    <svg width="6" height="10" viewBox="0 0 6 10" fill="none" xmlns="http://www.w3.org/2000/svg">
-                        <path d="M1 9L5 5L1 1" stroke="#94A3B8" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-                    </svg>
-                </button>
-            </div>
-        </div>
+        <?php
+            $pg = $pagination ?? [];
+            $itemCount = count($templates);
+            $filteredCount = (int) ($pg['total'] ?? $itemCount);
+            $currentPage = max(1, (int) ($pg['page'] ?? 1));
+            $totalPages = max(1, (int) ($pg['total_pages'] ?? 1));
+            $paginationPath = '/staff/templates';
+            $queryParams = [];
+            if (!empty($searchQuery)) $queryParams['search'] = $searchQuery;
+            if (!empty($currentCategory) && $currentCategory !== 'Semua') $queryParams['category'] = $currentCategory;
+            include BASE_PATH . '/app/Views/staff/pengajuan-saya/partials/pagination.php';
+        ?>
     </div>
 </div>
 
@@ -200,7 +195,7 @@ $searchQuery = $search ?? '';
         <div class="modal-signet-header" style="margin-bottom: 24px; align-items: flex-start; justify-content: space-between;">
             <div style="max-width: 553px;">
                 <h3 class="modal-signet-title" style="font-size: 20px; font-weight: 700; color: #0F172A; line-height: 1.3;">Tambah template</h3>
-                <p class="modal-signet-subtitle" style="font-size: 14px; font-weight: 400; color: #64748B; margin-top: 4px; line-height: 1.35;">Template ini dibagikan ke semua Staff TU di Jurusan Teknik Informatika dan Komputer.</p>
+                <p class="modal-signet-subtitle" style="font-size: 14px; font-weight: 400; color: #64748B; margin-top: 4px; line-height: 1.35;">Template ini dibagikan ke semua Staff TU di <?= e($unitLabel) ?>.</p>
             </div>
             <button type="button" class="modal-signet-close" data-close-modal aria-label="Tutup" style="width: 20px; height: 20px; padding: 0; display: inline-flex; align-items: center; justify-content: center; color: #64748B; font-size: 22px; line-height: 1;">&times;</button>
         </div>

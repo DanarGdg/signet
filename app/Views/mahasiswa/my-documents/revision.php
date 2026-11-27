@@ -173,8 +173,8 @@ $thStyle = 'padding: 12px 24px; font-size: 12px; font-weight: 700; color: #64748
                     <tbody>
                         <?php foreach ($documents as $doc): ?>
                             <?php
-                                $curr = (int) ($doc['current_step'] ?? 2);
-                                $tot = (int) ($doc['total_steps'] ?? 5);
+                                $curr = (int) ($doc['current_step_display'] ?? $doc['current_step'] ?? 1);
+                                $tot = max(1, (int) ($doc['total_steps'] ?? 1));
                             ?>
                             <tr style="border-bottom: 1px solid #F1F5F9; vertical-align: middle;">
                                 <!-- Perihal -->

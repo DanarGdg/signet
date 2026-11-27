@@ -190,89 +190,66 @@
             const rejectionReason = escapeHtml(doc.rejection_reason || 'Dokumen perlu diperbaiki.');
 
             const steps = Array.isArray(doc.steps) ? doc.steps : (Array.isArray(doc.approval_steps) ? doc.approval_steps : []);
+            const hasStaffTuStep = Boolean(doc.has_staff_tu_step);
 
             let tabCols = '';
             if (currentTab === 'needs_review') {
-                let stepsHtml = '';
-                if (steps.length > 0) {
-                    stepsHtml = steps.map(step => {
-                        const roleLabel = escapeHtml(step.role_label || 'Verifikator');
-                        return `
-                            <span class="flow-arrow-figma">→</span>
-                            <span class="staff-flow-pill-pending">${roleLabel}</span>
-                        `;
-                    }).join('');
-                } else {
-                    stepsHtml = `
-                        <span class="flow-arrow-figma">→</span>
-                        <span class="staff-flow-pill-pending">Kaprodi</span>
-                    `;
+                const pills = [];
+                if (hasStaffTuStep) {
+                    pills.push('<span class="staff-flow-pill-active">Periksa</span>');
                 }
+                steps.forEach(step => {
+                    const roleLabel = escapeHtml(step.role_label || 'Verifikator');
+                    pills.push(`<span class="staff-flow-pill-pending">${roleLabel}</span>`);
+                });
                 tabCols = `
                     <td style="text-align: center;">
                         <div class="staff-flow-chain-figma">
-                            <span class="staff-flow-pill-active">Periksa</span>
-                            ${stepsHtml}
+                            ${pills.join('<span class="flow-arrow-figma">→</span>')}
                         </div>
                     </td>
                 `;
             } else if (currentTab === 'in_progress') {
                 const isWaitingSig = doc.status === 'waiting_signature';
-                let stepsHtml = '';
-                if (steps.length > 0) {
-                    stepsHtml = steps.map(step => {
-                        const roleLabel = escapeHtml(step.role_label || 'Verifikator');
-                        const status = step.status || 'pending';
-                        let pill = '';
-                        if (status === 'approved') {
-                            pill = `
-                                <span class="staff-flow-pill-done">
-                                    <svg width="10" height="8" viewBox="0 0 10 8" fill="none">
-                                        <path d="M1 4L3.8 7L9 1" stroke="#15803D" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-                                    </svg>
-                                    <span>${roleLabel}</span>
-                                </span>
-                            `;
-                        } else if (status === 'active') {
-                            pill = `<span class="staff-flow-pill-active">${roleLabel}</span>`;
-                        } else {
-                            pill = `<span class="staff-flow-pill-pending">${roleLabel}</span>`;
-                        }
-                        return `
-                            <span class="flow-arrow-figma">→</span>
-                            ${pill}
-                        `;
-                    }).join('');
-                } else {
-                    stepsHtml = `
-                        <span class="flow-arrow-figma">→</span>
-                        ${isWaitingSig ? `
-                            <span class="staff-flow-pill-done">
-                                <svg width="10" height="8" viewBox="0 0 10 8" fill="none">
-                                    <path d="M1 4L3.8 7L9 1" stroke="#15803D" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-                                </svg>
-                                <span>Kaprodi</span>
-                            </span>
-                            <span class="flow-arrow-figma">→</span>
-                            <span class="staff-flow-pill-active">Kajur</span>
-                        ` : `
-                            <span class="staff-flow-pill-active">Kaprodi</span>
-                            <span class="flow-arrow-figma">→</span>
-                            <span class="staff-flow-pill-pending">Kajur</span>
-                        `}
-                    `;
-                }
-
-                tabCols = `
-                    <td style="text-align: center;">
-                        <div class="staff-flow-chain-figma">
+                const isCheckingStaff = doc.status === 'checking_staff';
+                const pills = [];
+                if (hasStaffTuStep) {
+                    if (isCheckingStaff) {
+                        pills.push('<span class="staff-flow-pill-active">Periksa</span>');
+                    } else {
+                        pills.push(`
                             <span class="staff-flow-pill-done">
                                 <svg width="10" height="8" viewBox="0 0 10 8" fill="none">
                                     <path d="M1 4L3.8 7L9 1" stroke="#15803D" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
                                 </svg>
                                 <span>Periksa</span>
                             </span>
-                            ${stepsHtml}
+                        `);
+                    }
+                }
+                steps.forEach(step => {
+                    const roleLabel = escapeHtml(step.role_label || 'Verifikator');
+                    const status = isCheckingStaff ? 'pending' : (step.status || 'pending');
+                    if (status === 'approved') {
+                        pills.push(`
+                            <span class="staff-flow-pill-done">
+                                <svg width="10" height="8" viewBox="0 0 10 8" fill="none">
+                                    <path d="M1 4L3.8 7L9 1" stroke="#15803D" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                                </svg>
+                                <span>${roleLabel}</span>
+                            </span>
+                        `);
+                    } else if (status === 'active') {
+                        pills.push(`<span class="staff-flow-pill-active">${roleLabel}</span>`);
+                    } else {
+                        pills.push(`<span class="staff-flow-pill-pending">${roleLabel}</span>`);
+                    }
+                });
+
+                tabCols = `
+                    <td style="text-align: center;">
+                        <div class="staff-flow-chain-figma">
+                            ${pills.join('<span class="flow-arrow-figma">→</span>')}
                         </div>
                     </td>
                     <td style="text-align: center;">

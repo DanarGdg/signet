@@ -337,20 +337,31 @@ $docNumber = $doc['document_number'] ?? null;
 
                     // Baris-baris timeline: semua langkah + satu langkah penutup "Selesai & Terbit"
                     $rows = [];
-                    foreach ($steps as $st) {
-                        if ($st['status'] === 'skipped') continue;
-                        $info   = signetStepInfo($st, $doc);
+                    if (($doc['route_type'] ?? '') === 'tanda_tangan_mandiri') {
                         $rows[] = [
-                            'state' => $st['status'], // pending|active|done|rejected|stopped
-                            'name'  => $info['name'],
-                            'sub'   => $info['sub'],
-                            'chip'  => $info['chip'],
-                            'activeLabel' => $info['active'],
-                            'date'  => $st['acted_at'] ?? null,
+                            'state'       => $isCompleted ? 'done' : 'active',
+                            'name'        => 'Tanda Tangan Mandiri',
+                            'sub'         => $doc['student_name'] ?? $doc['submitter_name'] ?? 'Pemohon',
+                            'chip'        => null,
+                            'activeLabel' => 'Menunggu TTD Mandiri',
+                            'date'        => $isCompleted ? ($doc['completed_at'] ?? $doc['updated_at'] ?? null) : null,
                         ];
+                    } else {
+                        foreach ($steps as $st) {
+                            if ($st['status'] === 'skipped') continue;
+                            $info   = signetStepInfo($st, $doc);
+                            $rows[] = [
+                                'state' => $st['status'], // pending|active|done|rejected|stopped
+                                'name'  => $info['name'],
+                                'sub'   => $info['sub'],
+                                'chip'  => $info['chip'],
+                                'activeLabel' => $info['active'],
+                                'date'  => $st['acted_at'] ?? null,
+                            ];
+                        }
                     }
                     $rows[] = [
-                        'state' => $isCompleted ? 'final' : 'pending',
+                        'state' => $isCompleted ? 'final' : 'final_pending',
                         'name'  => 'Selesai & Terbit',
                         'sub'   => 'Dokumen resmi siap untuk diunduh',
                         'chip'  => null, 'activeLabel' => null,
@@ -373,16 +384,25 @@ $docNumber = $doc['document_number'] ?? null;
                     <div style="position: absolute; left: 15px; top: 16px; bottom: 16px; width: 2px; background: #CBD5E1;"></div>
 
                     <?php foreach ($rows as $i => $r): $n = $i + 1; ?>
-                        <?php if ($r['state'] === 'final'): ?>
+                        <?php if ($r['state'] === 'final' || $r['state'] === 'final_pending'): ?>
+                            <?php $isFinalDone = ($r['state'] === 'final'); ?>
                             <div style="position: relative; z-index: 1; display: flex; align-items: center; justify-content: space-between; gap: 12px;">
                                 <div style="display: flex; align-items: center; gap: 14px;">
-                                    <div style="<?= $circleBase ?> background: #15803D; color: #fff; font-size: 15px; font-weight: 700;">✓</div>
+                                    <?php if ($isFinalDone): ?>
+                                        <div style="<?= $circleBase ?> background: #15803D; color: #fff; font-size: 15px; font-weight: 700;">✓</div>
+                                    <?php else: ?>
+                                        <div style="<?= $circleBase ?> background: #F1F5F9; color: #94A3B8; border: 1px solid #CBD5E1; font-size: 15px; font-weight: 700;">✓</div>
+                                    <?php endif; ?>
                                     <div>
-                                        <div style="font-size: 17px; font-weight: 600; color: #15803D;"><?= e($r['name']) ?></div>
-                                        <div style="font-size: 14px; color: #5B6B82;"><?= e($r['sub']) ?></div>
+                                        <div style="font-size: 17px; font-weight: <?= $isFinalDone ? '600' : '500' ?>; color: <?= $isFinalDone ? '#15803D' : '#5B6B82' ?>;"><?= e($r['name']) ?></div>
+                                        <div style="font-size: 14px; color: <?= $isFinalDone ? '#5B6B82' : '#8A95A5' ?>;"><?= e($r['sub']) ?></div>
                                     </div>
                                 </div>
-                                <span style="font-size: 14px; color: #15803D; font-weight: 600; white-space: nowrap;"><?= $r['date'] ? e(formatTanggalDetail($r['date'], 'short')) : 'Selesai' ?></span>
+                                <?php if ($isFinalDone): ?>
+                                    <span style="font-size: 14px; color: #15803D; font-weight: 600; white-space: nowrap;"><?= $r['date'] ? e(formatTanggalDetail($r['date'], 'short')) : 'Selesai' ?></span>
+                                <?php else: ?>
+                                    <span style="font-size: 14px; color: #94A3B8; white-space: nowrap;">Menunggu</span>
+                                <?php endif; ?>
                             </div>
 
                         <?php elseif ($r['state'] === 'rejected'): ?>

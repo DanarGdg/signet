@@ -103,236 +103,236 @@ INSERT INTO documents (
 -- Grup 1: Surat Pengantar Magang (dt=2) - 6 baris (> 4 untuk uji "Tampilkan 2 lainnya" & TTD Massal)
 (5001, 'TEST-PGJ-5001', 'Surat Pengantar Magang', 'Magang Industri di PT Telkom Indonesia Tbk', 2,
  101, 'mahasiswa', 101, 2, 'pejabat', 'waiting_signature', 1, 0,
- 'assets/docs/sample_template.pdf', NULL, NULL, 'Mohon TTD segera, batas registrasi mitra pekan ini',
+ 'storage/templates/template_pengantar_magang_prodi_TI.pdf', NULL, NULL, 'Mohon TTD segera, batas registrasi mitra pekan ini',
  DATE_SUB(NOW(), INTERVAL 7 DAY), DATE_SUB(NOW(), INTERVAL 7 DAY)),
 
 (5002, 'TEST-PGJ-5002', 'Surat Pengantar Magang', 'Magang Back-End Engineer di PT GoTo Gojek Tokopedia', 2,
  102, 'mahasiswa', 102, 2, 'pejabat', 'waiting_signature', 1, 0,
- 'assets/docs/sample_template.pdf', NULL, NULL, 'Periode magang Februari - Juli',
+ 'storage/templates/template_pengantar_magang_prodi_TI.pdf', NULL, NULL, 'Periode magang Februari - Juli',
  DATE_SUB(NOW(), INTERVAL 5 DAY), DATE_SUB(NOW(), INTERVAL 5 DAY)),
 
 (5003, 'TEST-PGJ-5003', 'Surat Pengantar Magang', 'Magang Cloud Infrastructure di PT Bank Mandiri', 2,
  103, 'mahasiswa', 103, 2, 'pejabat', 'waiting_signature', 1, 0,
- 'assets/docs/sample_template.pdf', NULL, NULL, 'Berkas persetujuan dosen wali terlampir',
+ 'storage/templates/template_pengantar_magang_prodi_TI.pdf', NULL, NULL, 'Berkas persetujuan dosen wali terlampir',
  DATE_SUB(NOW(), INTERVAL 3 DAY), DATE_SUB(NOW(), INTERVAL 3 DAY)),
 
 (5004, 'TEST-PGJ-5004', 'Surat Pengantar Magang', 'Magang UI/UX Designer di PT Traveloka Indonesia', 2,
  1, 'mahasiswa', 1, 2, 'pejabat', 'waiting_signature', 1, 0,
- 'assets/docs/sample_template.pdf', NULL, NULL, 'Lampiran CV dan portofolio lengkap',
+ 'storage/templates/template_pengantar_magang_prodi_TI.pdf', NULL, NULL, 'Lampiran CV dan portofolio lengkap',
  DATE_SUB(NOW(), INTERVAL 2 DAY), DATE_SUB(NOW(), INTERVAL 2 DAY)),
 
 (5005, 'TEST-PGJ-5005', 'Surat Pengantar Magang', 'Magang QA Automation di PT Bukalapak.com Tbk', 2,
  101, 'mahasiswa', 101, 2, 'pejabat', 'waiting_signature', 1, 0,
- 'assets/docs/sample_template.pdf', NULL, NULL, 'Lanjut ke TTD Kajur setelah Kaprodi',
+ 'storage/templates/template_pengantar_magang_prodi_TI.pdf', NULL, NULL, 'Lanjut ke TTD Kajur setelah Kaprodi',
  DATE_SUB(NOW(), INTERVAL 1 DAY), DATE_SUB(NOW(), INTERVAL 1 DAY)),
 
 (5006, 'TEST-PGJ-5006', 'Surat Pengantar Magang', 'Magang Data Analyst di PT Astra International Tbk', 2,
  102, 'mahasiswa', 102, 2, 'pejabat', 'waiting_signature', 1, 0,
- 'assets/docs/sample_template.pdf', NULL, NULL, 'Lanjut ke TTD Kajur setelah Kaprodi',
+ 'storage/templates/template_pengantar_magang_prodi_TI.pdf', NULL, NULL, 'Lanjut ke TTD Kajur setelah Kaprodi',
  DATE_SUB(NOW(), INTERVAL 6 HOUR), DATE_SUB(NOW(), INTERVAL 6 HOUR)),
 
 -- Grup 2: Surat Rekomendasi Lomba (dt=6) - 2 baris untuk Kaprodi TI
 (5007, 'TEST-PGJ-5007', 'Surat Rekomendasi Lomba', 'Delegasi Kompetisi Cyber Security Capture The Flag', 6,
  103, 'mahasiswa', 103, 2, 'pejabat', 'waiting_signature', 2, 0,
- 'assets/docs/sample_template.pdf', NULL, NULL, 'Sudah diverifikasi tahap 1',
+ 'storage/templates/template_rekomendasi_lomba_jtik.pdf', NULL, NULL, 'Sudah diverifikasi tahap 1',
  DATE_SUB(NOW(), INTERVAL 6 DAY), DATE_SUB(NOW(), INTERVAL 5 DAY)),
 
 (5008, 'TEST-PGJ-5008', 'Surat Rekomendasi Lomba', 'Delegasi LIDM Nasional Divisi Inovasi Teknologi', 6,
  1, 'mahasiswa', 1, 2, 'pejabat', 'waiting_signature', 2, 0,
- 'assets/docs/sample_template.pdf', NULL, NULL, 'Tim beranggotakan 3 mahasiswa TI',
+ 'storage/templates/template_rekomendasi_lomba_jtik.pdf', NULL, NULL, 'Tim beranggotakan 3 mahasiswa TI',
  DATE_SUB(NOW(), INTERVAL 10 HOUR), DATE_SUB(NOW(), INTERVAL 8 HOUR)),
 
 -- === B. KAJUR JTIK (User 4) -> PERLU TINDAKAN: TANDA TANGAN (7 Dokumen) ===
 -- Grup 1: Surat Keterangan Mahasiswa Aktif (dt=1) - 5 baris (> 4 untuk uji "Tampilkan 1 lainnya" & TTD Massal Kajur)
 (5009, 'TEST-PGJ-5009', 'Surat Keterangan Mahasiswa Aktif', 'Persyaratan Beasiswa Unggulan Kemendikbudristek', 1,
  101, 'mahasiswa', 101, 2, 'pejabat', 'waiting_signature', 2, 0,
- 'assets/docs/sample_template.pdf', NULL, NULL, 'Disetujui Kaprodi TI, menunggu TTD Kajur',
+ 'storage/templates/template_surat_aktif_jtik.pdf', NULL, NULL, 'Disetujui Kaprodi TI, menunggu TTD Kajur',
  DATE_SUB(NOW(), INTERVAL 8 DAY), DATE_SUB(NOW(), INTERVAL 6 DAY)),
 
 (5010, 'TEST-PGJ-5010', 'Surat Keterangan Mahasiswa Aktif', 'Keperluan Tunjangan Gaji Orang Tua ASN', 1,
  102, 'mahasiswa', 102, 2, 'pejabat', 'waiting_signature', 2, 0,
- 'assets/docs/sample_template.pdf', NULL, NULL, 'Disetujui Kaprodi TI',
+ 'storage/templates/template_surat_aktif_jtik.pdf', NULL, NULL, 'Disetujui Kaprodi TI',
  DATE_SUB(NOW(), INTERVAL 6 DAY), DATE_SUB(NOW(), INTERVAL 5 DAY)),
 
 (5011, 'TEST-PGJ-5011', 'Surat Keterangan Mahasiswa Aktif', 'Pengurusan Visa Student Exchange Program', 1,
  103, 'mahasiswa', 103, 2, 'pejabat', 'waiting_signature', 2, 0,
- 'assets/docs/sample_template.pdf', NULL, NULL, 'Disetujui Kaprodi TI',
+ 'storage/templates/template_surat_aktif_jtik.pdf', NULL, NULL, 'Disetujui Kaprodi TI',
  DATE_SUB(NOW(), INTERVAL 2 DAY), DATE_SUB(NOW(), INTERVAL 2 DAY)),
 
 (5012, 'TEST-PGJ-5012', 'Surat Keterangan Mahasiswa Aktif', 'Administrasi BPJS Kesehatan Mahasiswa', 1,
  1, 'mahasiswa', 1, 2, 'pejabat', 'waiting_signature', 2, 0,
- 'assets/docs/sample_template.pdf', NULL, NULL, 'Disetujui Kaprodi TI',
+ 'storage/templates/template_surat_aktif_jtik.pdf', NULL, NULL, 'Disetujui Kaprodi TI',
  DATE_SUB(NOW(), INTERVAL 1 DAY), DATE_SUB(NOW(), INTERVAL 1 DAY)),
 
 (5013, 'TEST-PGJ-5013', 'Surat Keterangan Mahasiswa Aktif', 'Persyaratan Magang BUMN Generasi Bertalenta', 1,
  101, 'mahasiswa', 101, 2, 'pejabat', 'waiting_signature', 2, 0,
- 'assets/docs/sample_template.pdf', NULL, NULL, 'Disetujui Kaprodi TI',
+ 'storage/templates/template_surat_aktif_jtik.pdf', NULL, NULL, 'Disetujui Kaprodi TI',
  DATE_SUB(NOW(), INTERVAL 4 HOUR), DATE_SUB(NOW(), INTERVAL 3 HOUR)),
 
 -- Grup 2: Surat Persetujuan MBKM (dt=3) - 2 baris untuk Kajur JTIK
 (5014, 'TEST-PGJ-5014', 'Surat Persetujuan MBKM', 'Program Bangkit Academy Machine Learning Path', 3,
  102, 'mahasiswa', 102, 2, 'pejabat', 'waiting_signature', 2, 0,
- 'assets/docs/sample_template.pdf', NULL, NULL, 'Konversi 20 SKS disetujui Kaprodi',
+ 'storage/templates/template_persetujuan_mbkm_jtik.pdf', NULL, NULL, 'Konversi 20 SKS disetujui Kaprodi',
  DATE_SUB(NOW(), INTERVAL 5 DAY), DATE_SUB(NOW(), INTERVAL 4 DAY)),
 
 (5015, 'TEST-PGJ-5015', 'Surat Persetujuan MBKM', 'Studi Independen Bersertifikat Dicoding Indonesia', 3,
  103, 'mahasiswa', 103, 2, 'pejabat', 'waiting_signature', 2, 0,
- 'assets/docs/sample_template.pdf', NULL, NULL, 'Konversi 20 SKS disetujui Kaprodi',
+ 'storage/templates/template_persetujuan_mbkm_jtik.pdf', NULL, NULL, 'Konversi 20 SKS disetujui Kaprodi',
  DATE_SUB(NOW(), INTERVAL 14 HOUR), DATE_SUB(NOW(), INTERVAL 12 HOUR)),
 
 -- === C. KAPRODI TI (User 3) -> PERLU TINDAKAN: ACC / VERIFIKASI (7 Dokumen) ===
 -- Grup 1: Surat Persetujuan MBKM (dt=3) - 5 baris (> 4 untuk uji pagination & Setujui Massal)
 (5016, 'TEST-PGJ-5016', 'Surat Persetujuan MBKM', 'Magang Bersertifikat PT Ruang Raya Indonesia', 3,
  101, 'mahasiswa', 101, 2, 'pejabat', 'in_verification', 1, 0,
- 'assets/docs/sample_template.pdf', NULL, NULL, 'Jika di-ACC Kaprodi, lanjut ke TTD Kajur',
+ 'storage/templates/template_persetujuan_mbkm_jtik.pdf', NULL, NULL, 'Jika di-ACC Kaprodi, lanjut ke TTD Kajur',
  DATE_SUB(NOW(), INTERVAL 6 DAY), DATE_SUB(NOW(), INTERVAL 6 DAY)),
 
 (5017, 'TEST-PGJ-5017', 'Surat Persetujuan MBKM', 'Pertukaran Mahasiswa Merdeka Universitas Gadjah Mada', 3,
  102, 'mahasiswa', 102, 2, 'pejabat', 'in_verification', 1, 0,
- 'assets/docs/sample_template.pdf', NULL, NULL, 'Rencana studi konversi terlampir',
+ 'storage/templates/template_persetujuan_mbkm_jtik.pdf', NULL, NULL, 'Rencana studi konversi terlampir',
  DATE_SUB(NOW(), INTERVAL 4 DAY), DATE_SUB(NOW(), INTERVAL 4 DAY)),
 
 (5018, 'TEST-PGJ-5018', 'Surat Persetujuan MBKM', 'Proyek Kemanusiaan Kampus Mengajar Angkatan 9', 3,
  103, 'mahasiswa', 103, 2, 'pejabat', 'in_verification', 1, 0,
- 'assets/docs/sample_template.pdf', NULL, NULL, 'Surat rekomendasi dosen wali lengkap',
+ 'storage/templates/template_persetujuan_mbkm_jtik.pdf', NULL, NULL, 'Surat rekomendasi dosen wali lengkap',
  DATE_SUB(NOW(), INTERVAL 2 DAY), DATE_SUB(NOW(), INTERVAL 2 DAY)),
 
 (5019, 'TEST-PGJ-5019', 'Surat Persetujuan MBKM', 'Wirausaha Merdeka Politeknik Negeri Jakarta', 3,
  1, 'mahasiswa', 1, 2, 'pejabat', 'in_verification', 1, 0,
- 'assets/docs/sample_template.pdf', NULL, NULL, 'Proposal bisnis terlampir',
+ 'storage/templates/template_persetujuan_mbkm_jtik.pdf', NULL, NULL, 'Proposal bisnis terlampir',
  DATE_SUB(NOW(), INTERVAL 1 DAY), DATE_SUB(NOW(), INTERVAL 1 DAY)),
 
 (5020, 'TEST-PGJ-5020', 'Surat Persetujuan MBKM', 'Riset Kolaborasi BRIN - JTIK', 3,
  101, 'mahasiswa', 101, 2, 'pejabat', 'in_verification', 1, 0,
- 'assets/docs/sample_template.pdf', NULL, NULL, 'Pembimbing riset sudah menyetujui',
+ 'storage/templates/template_persetujuan_mbkm_jtik.pdf', NULL, NULL, 'Pembimbing riset sudah menyetujui',
  DATE_SUB(NOW(), INTERVAL 5 HOUR), DATE_SUB(NOW(), INTERVAL 5 HOUR)),
 
 -- Grup 2: Surat Keterangan Mahasiswa Aktif (dt=1) - 2 baris ACC Kaprodi TI
 (5021, 'TEST-PGJ-5021', 'Surat Keterangan Mahasiswa Aktif', 'Pengajuan Beasiswa Yayasan Karya Salemba Empat', 1,
  102, 'mahasiswa', 102, 2, 'pejabat', 'in_verification', 1, 0,
- 'assets/docs/sample_template.pdf', NULL, NULL, 'Dapat dipakai untuk uji ACC maupun Tolak/Revisi',
+ 'storage/templates/template_surat_aktif_jtik.pdf', NULL, NULL, 'Dapat dipakai untuk uji ACC maupun Tolak/Revisi',
  DATE_SUB(NOW(), INTERVAL 5 DAY), DATE_SUB(NOW(), INTERVAL 5 DAY)),
 
 (5022, 'TEST-PGJ-5022', 'Surat Keterangan Mahasiswa Aktif', 'Keringanan UKT Semester Genap', 1,
  103, 'mahasiswa', 103, 2, 'pejabat', 'in_verification', 1, 0,
- 'assets/docs/sample_template.pdf', NULL, NULL, 'Transkrip nilai sementara terlampir',
+ 'storage/templates/template_surat_aktif_jtik.pdf', NULL, NULL, 'Transkrip nilai sementara terlampir',
  DATE_SUB(NOW(), INTERVAL 3 HOUR), DATE_SUB(NOW(), INTERVAL 3 HOUR)),
 
 -- === D. KAJUR JTIK (User 4) -> PERLU TINDAKAN: ACC / VERIFIKASI (2 Dokumen) ===
 (5023, 'TEST-PGJ-5023', 'Surat Rekomendasi Lomba', 'Kompetisi Robotik & IoT Tingkat Nasional', 6,
  1, 'mahasiswa', 1, 2, 'pejabat', 'in_verification', 2, 0,
- 'assets/docs/sample_template.pdf', NULL, NULL, 'Lolos seleksi tahap awal, menunggu ACC Kajur',
+ 'storage/templates/template_rekomendasi_lomba_jtik.pdf', NULL, NULL, 'Lolos seleksi tahap awal, menunggu ACC Kajur',
  DATE_SUB(NOW(), INTERVAL 5 DAY), DATE_SUB(NOW(), INTERVAL 4 DAY)),
 
 (5024, 'TEST-PGJ-5024', 'Surat Rekomendasi Lomba', 'Hackathon FinTech Bank Indonesia 2026', 6,
  101, 'mahasiswa', 101, 2, 'pejabat', 'in_verification', 2, 0,
- 'assets/docs/sample_template.pdf', NULL, NULL, 'Menunggu ACC Kajur',
+ 'storage/templates/template_rekomendasi_lomba_jtik.pdf', NULL, NULL, 'Menunggu ACC Kajur',
  DATE_SUB(NOW(), INTERVAL 18 HOUR), DATE_SUB(NOW(), INTERVAL 16 HOUR)),
 
 -- === E. DARI MAHASISWA (route_type = 'langsung_dosen' - 12 Dokumen Uji) ===
 -- Kaprodi TI (User 3) - 4 dokumen (uji Tinjau, TTD langsung, Tolak & Alihkan ke TU)
 (5025, 'TEST-DSN-5025', 'Lembar Pengesahan Proposal Skripsi Sistem Informasi', 'Mohon tanda tangan pembimbing akademik untuk seminar proposal', 4,
  101, 'mahasiswa', 101, 2, 'langsung_dosen', 'waiting_signature', 1, 0,
- 'assets/docs/sample_template.pdf', NULL, NULL, 'Mohon tanda tangan pembimbing',
+ 'storage/templates/template_persetujuan_ta_jtik.pdf', NULL, NULL, 'Mohon tanda tangan pembimbing',
  DATE_SUB(NOW(), INTERVAL 6 HOUR), DATE_SUB(NOW(), INTERVAL 6 HOUR)),
 
 (5026, 'TEST-DSN-5026', 'Permohonan Pengambilan Data Tugas Akhir di Instansi', 'Surat pengantar pengambilan data ke instansi mitra TA', 4,
  102, 'mahasiswa', 102, 2, 'langsung_dosen', 'waiting_signature', 1, 0,
- 'assets/docs/sample_template.pdf', NULL, NULL, 'Cocok untuk uji fitur Alihkan ke TU (butuh nomor surat resmi)',
+ 'storage/templates/template_persetujuan_ta_jtik.pdf', NULL, NULL, 'Cocok untuk uji fitur Alihkan ke TU (butuh nomor surat resmi)',
  DATE_SUB(NOW(), INTERVAL 2 DAY), DATE_SUB(NOW(), INTERVAL 2 DAY)),
 
 (5039, 'TEST-DSN-5039', 'Logbook Bimbingan Tugas Akhir Bab I-III', 'Validasi catatan kemajuan bimbingan Bab I hingga III', 4,
  103, 'mahasiswa', 103, 2, 'langsung_dosen', 'waiting_signature', 1, 0,
- 'assets/docs/sample_template.pdf', NULL, NULL, 'Cocok untuk uji Tanda Tangani langsung',
+ 'storage/templates/template_persetujuan_ta_jtik.pdf', NULL, NULL, 'Cocok untuk uji Tanda Tangani langsung',
  DATE_SUB(NOW(), INTERVAL 1 DAY), DATE_SUB(NOW(), INTERVAL 1 DAY)),
 
 (5040, 'TEST-DSN-5040', 'Formulir Persetujuan Judul Skripsi Baru', 'Pengajuan persetujuan judul tugas akhir mahasiswa', 4,
  1, 'mahasiswa', 1, 2, 'langsung_dosen', 'waiting_signature', 1, 0,
- 'assets/docs/sample_template.pdf', NULL, NULL, 'Cocok untuk uji Tolak dokumen langsung dari mahasiswa',
+ 'storage/templates/template_persetujuan_ta_jtik.pdf', NULL, NULL, 'Cocok untuk uji Tolak dokumen langsung dari mahasiswa',
  DATE_SUB(NOW(), INTERVAL 5 DAY), DATE_SUB(NOW(), INTERVAL 5 DAY)),
 
 -- Kajur JTIK (User 4) - 4 dokumen
 (5027, 'TEST-DSN-5027', 'Rekomendasi Akademik Beasiswa LPDP Dalam Negeri', 'Surat rekomendasi pimpinan jurusan untuk seleksi LPDP', 4,
  103, 'mahasiswa', 103, 2, 'langsung_dosen', 'waiting_signature', 1, 0,
- 'assets/docs/sample_template.pdf', NULL, NULL, 'Butuh rekomendasi pimpinan jurusan',
+ 'storage/templates/template_persetujuan_ta_jtik.pdf', NULL, NULL, 'Butuh rekomendasi pimpinan jurusan',
  DATE_SUB(NOW(), INTERVAL 12 HOUR), DATE_SUB(NOW(), INTERVAL 12 HOUR)),
 
 (5028, 'TEST-DSN-5028', 'Persetujuan Publikasi Jurnal Mahasiswa SINTA 2', 'Persetujuan naskah publikasi bersama dosen jurusan', 4,
  1, 'mahasiswa', 1, 2, 'langsung_dosen', 'waiting_signature', 1, 0,
- 'assets/docs/sample_template.pdf', NULL, NULL, 'Draft artikel ilmiah terlampir',
+ 'storage/templates/template_persetujuan_ta_jtik.pdf', NULL, NULL, 'Draft artikel ilmiah terlampir',
  DATE_SUB(NOW(), INTERVAL 3 DAY), DATE_SUB(NOW(), INTERVAL 3 DAY)),
 
 (5041, 'TEST-DSN-5041', 'Lembar Konsultasi Topik Riset Jurusan TIK', 'Persetujuan topik riset terapan jurusan TIK', 4,
  101, 'mahasiswa', 101, 2, 'langsung_dosen', 'waiting_signature', 1, 0,
- 'assets/docs/sample_template.pdf', NULL, NULL, 'Menunggu paraf dosen pembimbing riset',
+ 'storage/templates/template_persetujuan_ta_jtik.pdf', NULL, NULL, 'Menunggu paraf dosen pembimbing riset',
  DATE_SUB(NOW(), INTERVAL 1 DAY), DATE_SUB(NOW(), INTERVAL 1 DAY)),
 
 (5042, 'TEST-DSN-5042', 'Persetujuan Kelayakan Sidang Komprehensif', 'Kelayakan sidang komprehensif jurusan TIK', 4,
  102, 'mahasiswa', 102, 2, 'langsung_dosen', 'waiting_signature', 1, 0,
- 'assets/docs/sample_template.pdf', NULL, NULL, 'Lampiran bebas tanggungan lengkap',
+ 'storage/templates/template_persetujuan_ta_jtik.pdf', NULL, NULL, 'Lampiran bebas tanggungan lengkap',
  DATE_SUB(NOW(), INTERVAL 4 DAY), DATE_SUB(NOW(), INTERVAL 4 DAY)),
 
 -- Dosen Biasa / Pembimbing (User 5: Dr. Budi Santoso - TANPA jabatan Kaprodi/Kajur) - 4 dokumen
 (5029, 'TEST-DSN-5029', 'Logbook Bimbingan PKL & TA Minggu ke-8', 'Logbook mingguan PKL dan tugas akhir', 4,
  101, 'mahasiswa', 101, 2, 'langsung_dosen', 'waiting_signature', 1, 0,
- 'assets/docs/sample_template.pdf', NULL, NULL, 'Mohon paraf/TTD pembimbing',
+ 'storage/templates/template_persetujuan_ta_jtik.pdf', NULL, NULL, 'Mohon paraf/TTD pembimbing',
  DATE_SUB(NOW(), INTERVAL 5 DAY), DATE_SUB(NOW(), INTERVAL 5 DAY)),
 
 (5030, 'TEST-DSN-5030', 'Berita Acara Seminar Hasil Tugas Akhir', 'Berita acara pelaksanaan seminar hasil TA', 4,
  102, 'mahasiswa', 102, 2, 'langsung_dosen', 'waiting_signature', 1, 0,
- 'assets/docs/sample_template.pdf', NULL, NULL, 'Revisi seminar telah diselesaikan',
+ 'storage/templates/template_persetujuan_ta_jtik.pdf', NULL, NULL, 'Revisi seminar telah diselesaikan',
  DATE_SUB(NOW(), INTERVAL 18 HOUR), DATE_SUB(NOW(), INTERVAL 18 HOUR)),
 
 (5031, 'TEST-DSN-5031', 'Persetujuan Pendaftaran Sidang Komprehensif', 'Persetujuan dosen pembimbing untuk daftar sidang', 4,
  103, 'mahasiswa', 103, 2, 'langsung_dosen', 'waiting_signature', 1, 0,
- 'assets/docs/sample_template.pdf', NULL, NULL, 'Bebas pustaka dan nilai lengkap',
+ 'storage/templates/template_persetujuan_ta_jtik.pdf', NULL, NULL, 'Bebas pustaka dan nilai lengkap',
  DATE_SUB(NOW(), INTERVAL 4 HOUR), DATE_SUB(NOW(), INTERVAL 4 HOUR)),
 
 (5043, 'TEST-DSN-5043', 'Lembar Revisi Pasca Seminar Proposal', 'Pengesahan perbaikan naskah seminar proposal TA', 4,
  1, 'mahasiswa', 1, 2, 'langsung_dosen', 'waiting_signature', 1, 0,
- 'assets/docs/sample_template.pdf', NULL, NULL, 'Revisi bab pendahuluan dan metodologi selesai',
+ 'storage/templates/template_persetujuan_ta_jtik.pdf', NULL, NULL, 'Revisi bab pendahuluan dan metodologi selesai',
  DATE_SUB(NOW(), INTERVAL 2 DAY), DATE_SUB(NOW(), INTERVAL 2 DAY)),
 
 -- === F. ANTREAN STAFF TU (status = 'checking_staff') ===
 (5032, 'TEST-PGJ-5032', 'Surat Pengantar Magang', 'Permohonan Magang di PT Pertamina Hulu Energi', 2,
  101, 'mahasiswa', 101, 2, 'pejabat', 'checking_staff', 1, 0,
- 'assets/docs/sample_template.pdf', NULL, NULL, 'Mohon pemeriksaan Staff TU sebelum ke Kaprodi',
+ 'storage/templates/template_pengantar_magang_prodi_TI.pdf', NULL, NULL, 'Mohon pemeriksaan Staff TU sebelum ke Kaprodi',
  DATE_SUB(NOW(), INTERVAL 1 DAY), DATE_SUB(NOW(), INTERVAL 1 DAY)),
 
 (5033, 'TEST-PGJ-5033', 'Surat Keterangan Mahasiswa Aktif', 'Keperluan Perpanjangan Kartu Tanda Mahasiswa', 1,
  102, 'mahasiswa', 102, 2, 'pejabat', 'checking_staff', 1, 0,
- 'assets/docs/sample_template.pdf', NULL, NULL, 'Siap diteruskan atau disesuaikan rutenya oleh Staff TU',
+ 'storage/templates/template_surat_aktif_jtik.pdf', NULL, NULL, 'Siap diteruskan atau disesuaikan rutenya oleh Staff TU',
  DATE_SUB(NOW(), INTERVAL 2 DAY), DATE_SUB(NOW(), INTERVAL 2 DAY)),
 
 -- === G. STATUS SIKLUS AKHIR, REVISI, DITOLAK, DRAF & VERIFIKASI QR ===
 -- 5034: Selesai & Disahkan resmi (untuk Riwayat Dosen, Arsip TU, & /verification?code=TEST-PGJ-5034)
 (5034, 'TEST-PGJ-5034', 'Surat Pengantar Magang', 'Magang Industri Selesai di PT XL Axiata Tbk', 2,
  101, 'mahasiswa', 101, 2, 'pejabat', 'signed', 2, 0,
- 'assets/docs/sample_template.pdf', 'PNJ/TI/2026/0143', NULL, 'Dokumen uji verifikasi resmi selesai disahkan',
+ 'storage/templates/template_pengantar_magang_prodi_TI.pdf', 'PNJ/TI/2026/0143', NULL, 'Dokumen uji verifikasi resmi selesai disahkan',
  DATE_SUB(NOW(), INTERVAL 6 DAY), DATE_SUB(NOW(), INTERVAL 3 DAY)),
 
 -- 5035: Tanda Tangan Mandiri Selesai (/verification?code=TEST-MND-5035)
 (5035, 'TEST-MND-5035', 'Pakta Integritas Magang Industri', 'Pakta integritas kepatuhan tata tertib mitra magang', 5,
  102, 'mahasiswa', 102, 2, 'tanda_tangan_mandiri', 'signed', 1, 0,
- 'assets/docs/sample_template.pdf', 'TEST-MND-5035', NULL, 'Ditandatangani mandiri oleh mahasiswa',
+ 'storage/templates/template_bebas_pustaka_mandiri.pdf', 'TEST-MND-5035', NULL, 'Ditandatangani mandiri oleh mahasiswa',
  DATE_SUB(NOW(), INTERVAL 4 DAY), DATE_SUB(NOW(), INTERVAL 2 DAY)),
 
 -- 5036: Perlu Revisi (uji upload ulang revisi di akun demo3@politeknik.ac.id)
 (5036, 'TEST-PGJ-5036', 'Surat Keterangan Mahasiswa Aktif', 'Permohonan Keterangan Aktif Beasiswa Daerah', 1,
  103, 'mahasiswa', 103, 2, 'pejabat', 'revision_needed', 1, 0,
- 'assets/docs/sample_template.pdf', NULL, 'Lampiran KRS semester berjalan belum terbaca jelas. Silakan unggah ulang berkas PDF dengan resolusi lebih tajam.', 'Mohon cek ulang lampiran',
+ 'storage/templates/template_surat_aktif_jtik.pdf', NULL, 'Lampiran KRS semester berjalan belum terbaca jelas. Silakan unggah ulang berkas PDF dengan resolusi lebih tajam.', 'Mohon cek ulang lampiran',
  DATE_SUB(NOW(), INTERVAL 5 DAY), DATE_SUB(NOW(), INTERVAL 4 DAY)),
 
 -- 5037: Ditolak Permanen (uji status rejected di Mahasiswa, Arsip, dan Riwayat Kajur)
 (5037, 'TEST-PGJ-5037', 'Surat Rekomendasi Lomba', 'Delegasi Lomba Esports Nasional Tanpa Surat Undangan', 6,
  101, 'mahasiswa', 101, 2, 'pejabat', 'rejected', 2, 0,
- 'assets/docs/sample_template.pdf', NULL, 'Surat undangan resmi dari penyelenggara kompetisi tidak dilampirkan.', 'Delegasi lomba eksternal',
+ 'storage/templates/template_rekomendasi_lomba_jtik.pdf', NULL, 'Surat undangan resmi dari penyelenggara kompetisi tidak dilampirkan.', 'Delegasi lomba eksternal',
  DATE_SUB(NOW(), INTERVAL 7 DAY), DATE_SUB(NOW(), INTERVAL 5 DAY)),
 
 -- 5038: Draf Mahasiswa (uji lanjutkan & kirim pengajuan di akun demo3@politeknik.ac.id)
 (5038, 'TEST-PGJ-5038', 'Surat Pengantar Magang', 'Draf Pengantar Magang PT Shopee International Indonesia', 2,
  103, 'mahasiswa', 103, 2, 'pejabat', 'draft', 0, 0,
- 'assets/docs/sample_template.pdf', NULL, NULL, 'Draf belum dikirim ke Staff TU',
+ 'storage/templates/template_pengantar_magang_prodi_TI.pdf', NULL, NULL, 'Draf belum dikirim ke Staff TU',
  DATE_SUB(NOW(), INTERVAL 12 HOUR), DATE_SUB(NOW(), INTERVAL 12 HOUR));
 
 -- ----------------------------------------------------------------------------
@@ -341,49 +341,49 @@ INSERT INTO documents (
 INSERT INTO document_versions (
     id, document_id, version_number, file_path, file_size, uploaded_by, change_notes, is_final, created_at
 ) VALUES
-(5001, 5001, 1, 'assets/docs/sample_template.pdf', 124500, 101, 'Draf pengajuan magang Telkom', 0, DATE_SUB(NOW(), INTERVAL 7 DAY)),
-(5002, 5002, 1, 'assets/docs/sample_template.pdf', 124500, 102, 'Draf pengajuan magang GoTo', 0, DATE_SUB(NOW(), INTERVAL 5 DAY)),
-(5003, 5003, 1, 'assets/docs/sample_template.pdf', 124500, 103, 'Draf pengajuan magang Mandiri', 0, DATE_SUB(NOW(), INTERVAL 3 DAY)),
-(5004, 5004, 1, 'assets/docs/sample_template.pdf', 124500, 1,   'Draf pengajuan magang Traveloka', 0, DATE_SUB(NOW(), INTERVAL 2 DAY)),
-(5005, 5005, 1, 'assets/docs/sample_template.pdf', 124500, 101, 'Draf pengajuan magang Bukalapak', 0, DATE_SUB(NOW(), INTERVAL 1 DAY)),
-(5006, 5006, 1, 'assets/docs/sample_template.pdf', 124500, 102, 'Draf pengajuan magang Astra', 0, DATE_SUB(NOW(), INTERVAL 6 HOUR)),
-(5007, 5007, 1, 'assets/docs/sample_template.pdf', 124500, 103, 'Draf delegasi CTF', 0, DATE_SUB(NOW(), INTERVAL 6 DAY)),
-(5008, 5008, 1, 'assets/docs/sample_template.pdf', 124500, 1,   'Draf delegasi LIDM', 0, DATE_SUB(NOW(), INTERVAL 10 HOUR)),
-(5009, 5009, 1, 'assets/docs/sample_template.pdf', 124500, 101, 'Draf surat aktif beasiswa', 0, DATE_SUB(NOW(), INTERVAL 8 DAY)),
-(5010, 5010, 1, 'assets/docs/sample_template.pdf', 124500, 102, 'Draf surat aktif tunjangan ASN', 0, DATE_SUB(NOW(), INTERVAL 6 DAY)),
-(5011, 5011, 1, 'assets/docs/sample_template.pdf', 124500, 103, 'Draf surat aktif visa exchange', 0, DATE_SUB(NOW(), INTERVAL 2 DAY)),
-(5012, 5012, 1, 'assets/docs/sample_template.pdf', 124500, 1,   'Draf surat aktif BPJS', 0, DATE_SUB(NOW(), INTERVAL 1 DAY)),
-(5013, 5013, 1, 'assets/docs/sample_template.pdf', 124500, 101, 'Draf surat aktif magang BUMN', 0, DATE_SUB(NOW(), INTERVAL 4 HOUR)),
-(5014, 5014, 1, 'assets/docs/sample_template.pdf', 124500, 102, 'Draf MBKM Bangkit Academy', 0, DATE_SUB(NOW(), INTERVAL 5 DAY)),
-(5015, 5015, 1, 'assets/docs/sample_template.pdf', 124500, 103, 'Draf MBKM Dicoding', 0, DATE_SUB(NOW(), INTERVAL 14 HOUR)),
-(5016, 5016, 1, 'assets/docs/sample_template.pdf', 124500, 101, 'Draf MBKM Ruangguru', 0, DATE_SUB(NOW(), INTERVAL 6 DAY)),
-(5017, 5017, 1, 'assets/docs/sample_template.pdf', 124500, 102, 'Draf MBKM PMM UGM', 0, DATE_SUB(NOW(), INTERVAL 4 DAY)),
-(5018, 5018, 1, 'assets/docs/sample_template.pdf', 124500, 103, 'Draf MBKM Kampus Mengajar', 0, DATE_SUB(NOW(), INTERVAL 2 DAY)),
-(5019, 5019, 1, 'assets/docs/sample_template.pdf', 124500, 1,   'Draf MBKM Wirausaha Merdeka', 0, DATE_SUB(NOW(), INTERVAL 1 DAY)),
-(5020, 5020, 1, 'assets/docs/sample_template.pdf', 124500, 101, 'Draf MBKM Riset BRIN', 0, DATE_SUB(NOW(), INTERVAL 5 HOUR)),
-(5021, 5021, 1, 'assets/docs/sample_template.pdf', 124500, 102, 'Draf surat aktif KSE', 0, DATE_SUB(NOW(), INTERVAL 5 DAY)),
-(5022, 5022, 1, 'assets/docs/sample_template.pdf', 124500, 103, 'Draf surat aktif keringanan UKT', 0, DATE_SUB(NOW(), INTERVAL 3 HOUR)),
-(5023, 5023, 1, 'assets/docs/sample_template.pdf', 124500, 1,   'Draf delegasi robotik IoT', 0, DATE_SUB(NOW(), INTERVAL 5 DAY)),
-(5024, 5024, 1, 'assets/docs/sample_template.pdf', 124500, 101, 'Draf delegasi Hackathon BI', 0, DATE_SUB(NOW(), INTERVAL 18 HOUR)),
-(5025, 5025, 1, 'assets/docs/sample_template.pdf', 124500, 101, 'Lembar pengesahan TA', 0, DATE_SUB(NOW(), INTERVAL 6 HOUR)),
-(5026, 5026, 1, 'assets/docs/sample_template.pdf', 124500, 102, 'Pengantar pengambilan data TA', 0, DATE_SUB(NOW(), INTERVAL 2 DAY)),
-(5027, 5027, 1, 'assets/docs/sample_template.pdf', 124500, 103, 'Rekomendasi LPDP', 0, DATE_SUB(NOW(), INTERVAL 12 HOUR)),
-(5028, 5028, 1, 'assets/docs/sample_template.pdf', 124500, 1,   'Persetujuan publikasi jurnal', 0, DATE_SUB(NOW(), INTERVAL 3 DAY)),
-(5029, 5029, 1, 'assets/docs/sample_template.pdf', 124500, 101, 'Logbook bimbingan PKL/TA', 0, DATE_SUB(NOW(), INTERVAL 5 DAY)),
-(5030, 5030, 1, 'assets/docs/sample_template.pdf', 124500, 102, 'Berita acara seminar hasil TA', 0, DATE_SUB(NOW(), INTERVAL 18 HOUR)),
-(5031, 5031, 1, 'assets/docs/sample_template.pdf', 124500, 103, 'Persetujuan daftar sidang', 0, DATE_SUB(NOW(), INTERVAL 4 HOUR)),
-(5032, 5032, 1, 'assets/docs/sample_template.pdf', 124500, 101, 'Draf magang Pertamina', 0, DATE_SUB(NOW(), INTERVAL 1 DAY)),
-(5033, 5033, 1, 'assets/docs/sample_template.pdf', 124500, 102, 'Draf perpanjangan KTM', 0, DATE_SUB(NOW(), INTERVAL 2 DAY)),
-(5034, 5034, 1, 'assets/docs/sample_template.pdf', 124500, 101, 'Dokumen final magang XL Axiata', 1, DATE_SUB(NOW(), INTERVAL 6 DAY)),
-(5035, 5035, 1, 'assets/docs/sample_template.pdf', 124500, 102, 'Pakta integritas ditandatangani mandiri', 1, DATE_SUB(NOW(), INTERVAL 4 DAY)),
-(5036, 5036, 1, 'assets/docs/sample_template.pdf', 124500, 103, 'Draf awal perlu revisi KRS', 0, DATE_SUB(NOW(), INTERVAL 5 DAY)),
-(5037, 5037, 1, 'assets/docs/sample_template.pdf', 124500, 101, 'Draf delegasi lomba ditolak', 0, DATE_SUB(NOW(), INTERVAL 7 DAY)),
-(5038, 5038, 1, 'assets/docs/sample_template.pdf', 124500, 103, 'Draf pengajuan magang Shopee', 0, DATE_SUB(NOW(), INTERVAL 12 HOUR)),
-(5039, 5039, 1, 'assets/docs/sample_template.pdf', 124500, 103, 'Logbook bimbingan Bab I-III', 0, DATE_SUB(NOW(), INTERVAL 1 DAY)),
-(5040, 5040, 1, 'assets/docs/sample_template.pdf', 124500, 1,   'Formulir judul skripsi baru', 0, DATE_SUB(NOW(), INTERVAL 5 DAY)),
-(5041, 5041, 1, 'assets/docs/sample_template.pdf', 124500, 101, 'Lembar konsultasi topik riset', 0, DATE_SUB(NOW(), INTERVAL 1 DAY)),
-(5042, 5042, 1, 'assets/docs/sample_template.pdf', 124500, 102, 'Persetujuan kelayakan sidang', 0, DATE_SUB(NOW(), INTERVAL 4 DAY)),
-(5043, 5043, 1, 'assets/docs/sample_template.pdf', 124500, 1,   'Lembar revisi sempro', 0, DATE_SUB(NOW(), INTERVAL 2 DAY));
+(5001, 5001, 1, 'storage/templates/template_pengantar_magang_prodi_TI.pdf', 124500, 101, 'Draf pengajuan magang Telkom', 0, DATE_SUB(NOW(), INTERVAL 7 DAY)),
+(5002, 5002, 1, 'storage/templates/template_pengantar_magang_prodi_TI.pdf', 124500, 102, 'Draf pengajuan magang GoTo', 0, DATE_SUB(NOW(), INTERVAL 5 DAY)),
+(5003, 5003, 1, 'storage/templates/template_pengantar_magang_prodi_TI.pdf', 124500, 103, 'Draf pengajuan magang Mandiri', 0, DATE_SUB(NOW(), INTERVAL 3 DAY)),
+(5004, 5004, 1, 'storage/templates/template_pengantar_magang_prodi_TI.pdf', 124500, 1,   'Draf pengajuan magang Traveloka', 0, DATE_SUB(NOW(), INTERVAL 2 DAY)),
+(5005, 5005, 1, 'storage/templates/template_pengantar_magang_prodi_TI.pdf', 124500, 101, 'Draf pengajuan magang Bukalapak', 0, DATE_SUB(NOW(), INTERVAL 1 DAY)),
+(5006, 5006, 1, 'storage/templates/template_pengantar_magang_prodi_TI.pdf', 124500, 102, 'Draf pengajuan magang Astra', 0, DATE_SUB(NOW(), INTERVAL 6 HOUR)),
+(5007, 5007, 1, 'storage/templates/template_rekomendasi_lomba_jtik.pdf', 124500, 103, 'Draf delegasi CTF', 0, DATE_SUB(NOW(), INTERVAL 6 DAY)),
+(5008, 5008, 1, 'storage/templates/template_rekomendasi_lomba_jtik.pdf', 124500, 1,   'Draf delegasi LIDM', 0, DATE_SUB(NOW(), INTERVAL 10 HOUR)),
+(5009, 5009, 1, 'storage/templates/template_surat_aktif_jtik.pdf', 124500, 101, 'Draf surat aktif beasiswa', 0, DATE_SUB(NOW(), INTERVAL 8 DAY)),
+(5010, 5010, 1, 'storage/templates/template_surat_aktif_jtik.pdf', 124500, 102, 'Draf surat aktif tunjangan ASN', 0, DATE_SUB(NOW(), INTERVAL 6 DAY)),
+(5011, 5011, 1, 'storage/templates/template_surat_aktif_jtik.pdf', 124500, 103, 'Draf surat aktif visa exchange', 0, DATE_SUB(NOW(), INTERVAL 2 DAY)),
+(5012, 5012, 1, 'storage/templates/template_surat_aktif_jtik.pdf', 124500, 1,   'Draf surat aktif BPJS', 0, DATE_SUB(NOW(), INTERVAL 1 DAY)),
+(5013, 5013, 1, 'storage/templates/template_surat_aktif_jtik.pdf', 124500, 101, 'Draf surat aktif magang BUMN', 0, DATE_SUB(NOW(), INTERVAL 4 HOUR)),
+(5014, 5014, 1, 'storage/templates/template_persetujuan_mbkm_jtik.pdf', 124500, 102, 'Draf MBKM Bangkit Academy', 0, DATE_SUB(NOW(), INTERVAL 5 DAY)),
+(5015, 5015, 1, 'storage/templates/template_persetujuan_mbkm_jtik.pdf', 124500, 103, 'Draf MBKM Dicoding', 0, DATE_SUB(NOW(), INTERVAL 14 HOUR)),
+(5016, 5016, 1, 'storage/templates/template_persetujuan_mbkm_jtik.pdf', 124500, 101, 'Draf MBKM Ruangguru', 0, DATE_SUB(NOW(), INTERVAL 6 DAY)),
+(5017, 5017, 1, 'storage/templates/template_persetujuan_mbkm_jtik.pdf', 124500, 102, 'Draf MBKM PMM UGM', 0, DATE_SUB(NOW(), INTERVAL 4 DAY)),
+(5018, 5018, 1, 'storage/templates/template_persetujuan_mbkm_jtik.pdf', 124500, 103, 'Draf MBKM Kampus Mengajar', 0, DATE_SUB(NOW(), INTERVAL 2 DAY)),
+(5019, 5019, 1, 'storage/templates/template_persetujuan_mbkm_jtik.pdf', 124500, 1,   'Draf MBKM Wirausaha Merdeka', 0, DATE_SUB(NOW(), INTERVAL 1 DAY)),
+(5020, 5020, 1, 'storage/templates/template_persetujuan_mbkm_jtik.pdf', 124500, 101, 'Draf MBKM Riset BRIN', 0, DATE_SUB(NOW(), INTERVAL 5 HOUR)),
+(5021, 5021, 1, 'storage/templates/template_surat_aktif_jtik.pdf', 124500, 102, 'Draf surat aktif KSE', 0, DATE_SUB(NOW(), INTERVAL 5 DAY)),
+(5022, 5022, 1, 'storage/templates/template_surat_aktif_jtik.pdf', 124500, 103, 'Draf surat aktif keringanan UKT', 0, DATE_SUB(NOW(), INTERVAL 3 HOUR)),
+(5023, 5023, 1, 'storage/templates/template_rekomendasi_lomba_jtik.pdf', 124500, 1,   'Draf delegasi robotik IoT', 0, DATE_SUB(NOW(), INTERVAL 5 DAY)),
+(5024, 5024, 1, 'storage/templates/template_rekomendasi_lomba_jtik.pdf', 124500, 101, 'Draf delegasi Hackathon BI', 0, DATE_SUB(NOW(), INTERVAL 18 HOUR)),
+(5025, 5025, 1, 'storage/templates/template_persetujuan_ta_jtik.pdf', 124500, 101, 'Lembar pengesahan TA', 0, DATE_SUB(NOW(), INTERVAL 6 HOUR)),
+(5026, 5026, 1, 'storage/templates/template_persetujuan_ta_jtik.pdf', 124500, 102, 'Pengantar pengambilan data TA', 0, DATE_SUB(NOW(), INTERVAL 2 DAY)),
+(5027, 5027, 1, 'storage/templates/template_persetujuan_ta_jtik.pdf', 124500, 103, 'Rekomendasi LPDP', 0, DATE_SUB(NOW(), INTERVAL 12 HOUR)),
+(5028, 5028, 1, 'storage/templates/template_persetujuan_ta_jtik.pdf', 124500, 1,   'Persetujuan publikasi jurnal', 0, DATE_SUB(NOW(), INTERVAL 3 DAY)),
+(5029, 5029, 1, 'storage/templates/template_persetujuan_ta_jtik.pdf', 124500, 101, 'Logbook bimbingan PKL/TA', 0, DATE_SUB(NOW(), INTERVAL 5 DAY)),
+(5030, 5030, 1, 'storage/templates/template_persetujuan_ta_jtik.pdf', 124500, 102, 'Berita acara seminar hasil TA', 0, DATE_SUB(NOW(), INTERVAL 18 HOUR)),
+(5031, 5031, 1, 'storage/templates/template_persetujuan_ta_jtik.pdf', 124500, 103, 'Persetujuan daftar sidang', 0, DATE_SUB(NOW(), INTERVAL 4 HOUR)),
+(5032, 5032, 1, 'storage/templates/template_pengantar_magang_prodi_TI.pdf', 124500, 101, 'Draf magang Pertamina', 0, DATE_SUB(NOW(), INTERVAL 1 DAY)),
+(5033, 5033, 1, 'storage/templates/template_surat_aktif_jtik.pdf', 124500, 102, 'Draf perpanjangan KTM', 0, DATE_SUB(NOW(), INTERVAL 2 DAY)),
+(5034, 5034, 1, 'storage/templates/template_pengantar_magang_prodi_TI.pdf', 124500, 101, 'Dokumen final magang XL Axiata', 1, DATE_SUB(NOW(), INTERVAL 6 DAY)),
+(5035, 5035, 1, 'storage/templates/template_bebas_pustaka_mandiri.pdf', 124500, 102, 'Pakta integritas ditandatangani mandiri', 1, DATE_SUB(NOW(), INTERVAL 4 DAY)),
+(5036, 5036, 1, 'storage/templates/template_surat_aktif_jtik.pdf', 124500, 103, 'Draf awal perlu revisi KRS', 0, DATE_SUB(NOW(), INTERVAL 5 DAY)),
+(5037, 5037, 1, 'storage/templates/template_rekomendasi_lomba_jtik.pdf', 124500, 101, 'Draf delegasi lomba ditolak', 0, DATE_SUB(NOW(), INTERVAL 7 DAY)),
+(5038, 5038, 1, 'storage/templates/template_pengantar_magang_prodi_TI.pdf', 124500, 103, 'Draf pengajuan magang Shopee', 0, DATE_SUB(NOW(), INTERVAL 12 HOUR)),
+(5039, 5039, 1, 'storage/templates/template_persetujuan_ta_jtik.pdf', 124500, 103, 'Logbook bimbingan Bab I-III', 0, DATE_SUB(NOW(), INTERVAL 1 DAY)),
+(5040, 5040, 1, 'storage/templates/template_persetujuan_ta_jtik.pdf', 124500, 1,   'Formulir judul skripsi baru', 0, DATE_SUB(NOW(), INTERVAL 5 DAY)),
+(5041, 5041, 1, 'storage/templates/template_persetujuan_ta_jtik.pdf', 124500, 101, 'Lembar konsultasi topik riset', 0, DATE_SUB(NOW(), INTERVAL 1 DAY)),
+(5042, 5042, 1, 'storage/templates/template_persetujuan_ta_jtik.pdf', 124500, 102, 'Persetujuan kelayakan sidang', 0, DATE_SUB(NOW(), INTERVAL 4 DAY)),
+(5043, 5043, 1, 'storage/templates/template_persetujuan_ta_jtik.pdf', 124500, 1,   'Lembar revisi sempro', 0, DATE_SUB(NOW(), INTERVAL 2 DAY));
 
 -- ----------------------------------------------------------------------------
 -- 4. Tahapan Persetujuan Dokumen (ID 5001 .. 5067)
@@ -531,7 +531,7 @@ INSERT INTO permintaan_dosen (
  DATE_SUB(CURDATE(), INTERVAL 1 DAY), CURDATE(),
  'Admin Prodi Teknik Informatika', 'Kajur',
  'Untuk kelengkapan laporan BKD semester ganjil.',
- 'selesai', 'assets/docs/sample_template.pdf', 'surat_tugas_workshop_ai_budi.pdf', 124500,
+ 'selesai', 'uploads/permintaan_dosen/selesai/Surat_Tugas_Pengabdian_Masyarakat_Final.pdf', 'surat_tugas_workshop_ai_budi.pdf', 124500,
  DATE_SUB(NOW(), INTERVAL 1 DAY), 'Surat tugas telah disahkan dan siap diunduh.',
  0, NULL,
  DATE_SUB(NOW(), INTERVAL 5 DAY), DATE_SUB(NOW(), INTERVAL 1 DAY)),
@@ -559,8 +559,8 @@ INSERT INTO permintaan_dosen (
 INSERT INTO lampiran_permintaan_dosen (
     id, request_id, file_name, file_path, file_size, file_type, uploaded_at
 ) VALUES
-(5001, 5001, 'daftar_tim_gemastik.pdf', 'assets/docs/sample_template.pdf', 124500, 'pdf', DATE_SUB(NOW(), INTERVAL 1 DAY)),
-(5002, 5002, 'draft_mou_telkom.pdf',    'assets/docs/sample_template.pdf', 124500, 'pdf', DATE_SUB(NOW(), INTERVAL 3 DAY));
+(5001, 5001, 'daftar_tim_gemastik.pdf', 'uploads/permintaan_dosen/tor_kegiatan.pdf', 124500, 'pdf', DATE_SUB(NOW(), INTERVAL 1 DAY)),
+(5002, 5002, 'draft_mou_telkom.pdf',    'uploads/permintaan_dosen/rundown.pdf', 124500, 'pdf', DATE_SUB(NOW(), INTERVAL 3 DAY));
 
 -- ----------------------------------------------------------------------------
 -- 7. Notifikasi & Jejak Audit Uji (ID 5001+)
@@ -613,3 +613,38 @@ INSERT INTO document_versions (
 ON DUPLICATE KEY UPDATE file_path = VALUES(file_path);
 
 SET FOREIGN_KEY_CHECKS = 1;
+
+-- Tahap 0: Staff TU (Pemeriksaan Awal) untuk seluruh dokumen pejabat testing
+INSERT INTO document_approval_steps (
+    id, document_id, step_order, approver_user_id, role_type, role_label,
+    action_type, status, rejection_reason, decision_note, action_at, created_at
+) VALUES
+(5101, 5001, 0, 2, 'staff_tu', 'Staff TU (Pemeriksaan Awal)', 'verify', 'approved', NULL, 'Berkas lengkap, diteruskan oleh Staff TU', DATE_SUB(NOW(), INTERVAL 2 DAY), DATE_SUB(NOW(), INTERVAL 3 DAY)),
+(5102, 5002, 0, 2, 'staff_tu', 'Staff TU (Pemeriksaan Awal)', 'verify', 'approved', NULL, 'Berkas lengkap, diteruskan oleh Staff TU', DATE_SUB(NOW(), INTERVAL 2 DAY), DATE_SUB(NOW(), INTERVAL 3 DAY)),
+(5103, 5003, 0, 2, 'staff_tu', 'Staff TU (Pemeriksaan Awal)', 'verify', 'approved', NULL, 'Berkas lengkap, diteruskan oleh Staff TU', DATE_SUB(NOW(), INTERVAL 2 DAY), DATE_SUB(NOW(), INTERVAL 3 DAY)),
+(5104, 5004, 0, 2, 'staff_tu', 'Staff TU (Pemeriksaan Awal)', 'verify', 'approved', NULL, 'Berkas lengkap, diteruskan oleh Staff TU', DATE_SUB(NOW(), INTERVAL 2 DAY), DATE_SUB(NOW(), INTERVAL 3 DAY)),
+(5105, 5005, 0, 2, 'staff_tu', 'Staff TU (Pemeriksaan Awal)', 'verify', 'approved', NULL, 'Berkas lengkap, diteruskan oleh Staff TU', DATE_SUB(NOW(), INTERVAL 2 DAY), DATE_SUB(NOW(), INTERVAL 3 DAY)),
+(5106, 5006, 0, 2, 'staff_tu', 'Staff TU (Pemeriksaan Awal)', 'verify', 'approved', NULL, 'Berkas lengkap, diteruskan oleh Staff TU', DATE_SUB(NOW(), INTERVAL 2 DAY), DATE_SUB(NOW(), INTERVAL 3 DAY)),
+(5107, 5007, 0, 2, 'staff_tu', 'Staff TU (Pemeriksaan Awal)', 'verify', 'approved', NULL, 'Berkas lengkap, diteruskan oleh Staff TU', DATE_SUB(NOW(), INTERVAL 2 DAY), DATE_SUB(NOW(), INTERVAL 3 DAY)),
+(5108, 5008, 0, 2, 'staff_tu', 'Staff TU (Pemeriksaan Awal)', 'verify', 'approved', NULL, 'Berkas lengkap, diteruskan oleh Staff TU', DATE_SUB(NOW(), INTERVAL 2 DAY), DATE_SUB(NOW(), INTERVAL 3 DAY)),
+(5109, 5009, 0, 2, 'staff_tu', 'Staff TU (Pemeriksaan Awal)', 'verify', 'approved', NULL, 'Berkas lengkap, diteruskan oleh Staff TU', DATE_SUB(NOW(), INTERVAL 2 DAY), DATE_SUB(NOW(), INTERVAL 3 DAY)),
+(5110, 5010, 0, 2, 'staff_tu', 'Staff TU (Pemeriksaan Awal)', 'verify', 'approved', NULL, 'Berkas lengkap, diteruskan oleh Staff TU', DATE_SUB(NOW(), INTERVAL 2 DAY), DATE_SUB(NOW(), INTERVAL 3 DAY)),
+(5111, 5011, 0, 2, 'staff_tu', 'Staff TU (Pemeriksaan Awal)', 'verify', 'approved', NULL, 'Berkas lengkap, diteruskan oleh Staff TU', DATE_SUB(NOW(), INTERVAL 2 DAY), DATE_SUB(NOW(), INTERVAL 3 DAY)),
+(5112, 5012, 0, 2, 'staff_tu', 'Staff TU (Pemeriksaan Awal)', 'verify', 'approved', NULL, 'Berkas lengkap, diteruskan oleh Staff TU', DATE_SUB(NOW(), INTERVAL 2 DAY), DATE_SUB(NOW(), INTERVAL 3 DAY)),
+(5113, 5013, 0, 2, 'staff_tu', 'Staff TU (Pemeriksaan Awal)', 'verify', 'approved', NULL, 'Berkas lengkap, diteruskan oleh Staff TU', DATE_SUB(NOW(), INTERVAL 2 DAY), DATE_SUB(NOW(), INTERVAL 3 DAY)),
+(5114, 5014, 0, 2, 'staff_tu', 'Staff TU (Pemeriksaan Awal)', 'verify', 'approved', NULL, 'Berkas lengkap, diteruskan oleh Staff TU', DATE_SUB(NOW(), INTERVAL 2 DAY), DATE_SUB(NOW(), INTERVAL 3 DAY)),
+(5115, 5015, 0, 2, 'staff_tu', 'Staff TU (Pemeriksaan Awal)', 'verify', 'approved', NULL, 'Berkas lengkap, diteruskan oleh Staff TU', DATE_SUB(NOW(), INTERVAL 2 DAY), DATE_SUB(NOW(), INTERVAL 3 DAY)),
+(5116, 5016, 0, 2, 'staff_tu', 'Staff TU (Pemeriksaan Awal)', 'verify', 'approved', NULL, 'Berkas lengkap, diteruskan oleh Staff TU', DATE_SUB(NOW(), INTERVAL 2 DAY), DATE_SUB(NOW(), INTERVAL 3 DAY)),
+(5117, 5017, 0, 2, 'staff_tu', 'Staff TU (Pemeriksaan Awal)', 'verify', 'approved', NULL, 'Berkas lengkap, diteruskan oleh Staff TU', DATE_SUB(NOW(), INTERVAL 2 DAY), DATE_SUB(NOW(), INTERVAL 3 DAY)),
+(5118, 5018, 0, 2, 'staff_tu', 'Staff TU (Pemeriksaan Awal)', 'verify', 'approved', NULL, 'Berkas lengkap, diteruskan oleh Staff TU', DATE_SUB(NOW(), INTERVAL 2 DAY), DATE_SUB(NOW(), INTERVAL 3 DAY)),
+(5119, 5019, 0, 2, 'staff_tu', 'Staff TU (Pemeriksaan Awal)', 'verify', 'approved', NULL, 'Berkas lengkap, diteruskan oleh Staff TU', DATE_SUB(NOW(), INTERVAL 2 DAY), DATE_SUB(NOW(), INTERVAL 3 DAY)),
+(5120, 5020, 0, 2, 'staff_tu', 'Staff TU (Pemeriksaan Awal)', 'verify', 'approved', NULL, 'Berkas lengkap, diteruskan oleh Staff TU', DATE_SUB(NOW(), INTERVAL 2 DAY), DATE_SUB(NOW(), INTERVAL 3 DAY)),
+(5121, 5021, 0, 2, 'staff_tu', 'Staff TU (Pemeriksaan Awal)', 'verify', 'approved', NULL, 'Berkas lengkap, diteruskan oleh Staff TU', DATE_SUB(NOW(), INTERVAL 2 DAY), DATE_SUB(NOW(), INTERVAL 3 DAY)),
+(5122, 5022, 0, 2, 'staff_tu', 'Staff TU (Pemeriksaan Awal)', 'verify', 'approved', NULL, 'Berkas lengkap, diteruskan oleh Staff TU', DATE_SUB(NOW(), INTERVAL 2 DAY), DATE_SUB(NOW(), INTERVAL 3 DAY)),
+(5123, 5023, 0, 2, 'staff_tu', 'Staff TU (Pemeriksaan Awal)', 'verify', 'approved', NULL, 'Berkas lengkap, diteruskan oleh Staff TU', DATE_SUB(NOW(), INTERVAL 2 DAY), DATE_SUB(NOW(), INTERVAL 3 DAY)),
+(5124, 5024, 0, 2, 'staff_tu', 'Staff TU (Pemeriksaan Awal)', 'verify', 'approved', NULL, 'Berkas lengkap, diteruskan oleh Staff TU', DATE_SUB(NOW(), INTERVAL 2 DAY), DATE_SUB(NOW(), INTERVAL 3 DAY)),
+(5125, 5032, 0, 2, 'staff_tu', 'Staff TU (Pemeriksaan Awal)', 'verify', 'pending', NULL, NULL, NULL, DATE_SUB(NOW(), INTERVAL 3 DAY)),
+(5126, 5033, 0, 2, 'staff_tu', 'Staff TU (Pemeriksaan Awal)', 'verify', 'pending', NULL, NULL, NULL, DATE_SUB(NOW(), INTERVAL 3 DAY)),
+(5127, 5034, 0, 2, 'staff_tu', 'Staff TU (Pemeriksaan Awal)', 'verify', 'approved', NULL, 'Berkas lengkap, diteruskan oleh Staff TU', DATE_SUB(NOW(), INTERVAL 2 DAY), DATE_SUB(NOW(), INTERVAL 3 DAY)),
+(5128, 5036, 0, 2, 'staff_tu', 'Staff TU (Pemeriksaan Awal)', 'verify', 'approved', NULL, 'Berkas lengkap, diteruskan oleh Staff TU', DATE_SUB(NOW(), INTERVAL 2 DAY), DATE_SUB(NOW(), INTERVAL 3 DAY)),
+(5129, 5037, 0, 2, 'staff_tu', 'Staff TU (Pemeriksaan Awal)', 'verify', 'approved', NULL, 'Berkas lengkap, diteruskan oleh Staff TU', DATE_SUB(NOW(), INTERVAL 2 DAY), DATE_SUB(NOW(), INTERVAL 3 DAY));

@@ -16,8 +16,8 @@
             <input type="hidden" id="forwardNoteInput" name="forward_note" value="Kriteria kelayakan berkas awal terpenuhi (3/3): Format &amp; isi surat sesuai template institusi; Data pemohon &amp; perihal surat valid; Penanda sistem terdeteksi lengkap.">
             <input type="hidden" id="forwardDecisionNoteInput" name="decision_note" value="Kriteria kelayakan berkas awal terpenuhi (3/3): Format &amp; isi surat sesuai template institusi; Data pemohon &amp; perihal surat valid; Penanda sistem terdeteksi lengkap.">
             <!-- Hidden helpers for JS compatibility -->
-            <span id="forwardModalDocCode" style="display: none;"><?= e($trackingCode ?? 'PGJ-2026-0142') ?></span>
-            <span id="forwardModalDocTitle" style="display: none;"><?= e($docTitle ?? 'Surat Rekomendasi Lomba') ?></span>
+            <span id="forwardModalDocCode" style="display: none;"><?= e($trackingCode ?? '-') ?></span>
+            <span id="forwardModalDocTitle" style="display: none;"><?= e($docTitle ?? '-') ?></span>
 
             <div class="staff-modal-body" style="padding: 12px 24px 24px;">
                 <!-- Step Card Visual sesuai Frame 521 (#236:414) -->

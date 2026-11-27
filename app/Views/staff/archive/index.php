@@ -166,10 +166,10 @@
             if (!empty($prodi) && $prodi !== 'semua') $tabQuery['prodi'] = $prodi;
 
             $tabs = [
-                'semua'        => ['label' => 'Semua',        'count' => $counts['tab_semua'] ?? 8],
-                'menunggu_ttd' => ['label' => 'Menunggu TTD', 'count' => $counts['tab_menunggu_ttd'] ?? 8],
-                'selesai'      => ['label' => 'Selesai',      'count' => $counts['tab_selesai'] ?? 6],
-                'dibatalkan'   => ['label' => 'Dibatalkan',   'count' => $counts['tab_dibatalkan'] ?? 8],
+                'semua'        => ['label' => 'Semua',        'count' => $counts['tab_semua'] ?? 0],
+                'menunggu_ttd' => ['label' => 'Menunggu TTD', 'count' => $counts['tab_menunggu_ttd'] ?? 0],
+                'selesai'      => ['label' => 'Selesai',      'count' => $counts['tab_selesai'] ?? 0],
+                'dibatalkan'   => ['label' => 'Dibatalkan',   'count' => $counts['tab_dibatalkan'] ?? 0],
             ];
         ?>
         <?php foreach ($tabs as $key => $t): ?>
@@ -307,7 +307,7 @@
                                         </span>
                                         <?php if (!empty($row['cancel_reason'])): ?>
                                             <div style="font-size: 11px; color: #94A3B8; margin-top: 3px;">
-                                                Pemohon mengajukan ulang
+                                                <?= e($row['cancel_reason']) ?>
                                             </div>
                                         <?php endif; ?>
                                     </div>
@@ -364,20 +364,17 @@
             </table>
 
             <!-- Pagination / Footer Bar -->
-            <div style="display: flex; justify-content: space-between; align-items: center; padding: 14px 18px; border-top: 1px solid #E2E8F0; font-size: 13px; color: #64748B;">
-                <div>
-                    Menampilkan <?= count($archives) ?> dari <?= count($archives) ?> dokumen
-                </div>
-                <div style="display: flex; gap: 6px; align-items: center;">
-                    <span style="display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; border: 1px solid #DDE3EC; border-radius: 4px; cursor: pointer; color: #94A3B8;">&lt;</span>
-                    <span style="display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; background: #0C7D9E; color: #FFFFFF; border-radius: 4px; font-weight: 600;">1</span>
-                    <span style="display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; border: 1px solid #DDE3EC; border-radius: 4px; cursor: pointer;">2</span>
-                    <span style="display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; border: 1px solid #DDE3EC; border-radius: 4px; cursor: pointer;">3</span>
-                    <span style="display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; color: #94A3B8;">..</span>
-                    <span style="display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; border: 1px solid #DDE3EC; border-radius: 4px; cursor: pointer;">22</span>
-                    <span style="display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; border: 1px solid #DDE3EC; border-radius: 4px; cursor: pointer;">&gt;</span>
-                </div>
-            </div>
+            <?php
+                $pg = $pagination ?? [];
+                $itemCount = count($archives);
+                $filteredCount = (int) ($pg['total'] ?? $itemCount);
+                $currentPage = max(1, (int) ($pg['page'] ?? 1));
+                $totalPages = max(1, (int) ($pg['total_pages'] ?? 1));
+                $paginationPath = '/staff/archive';
+                $queryParams = array_merge($tabQuery, ['tab' => $tab]);
+                $wrapperStyle = 'display: flex; justify-content: space-between; align-items: center; padding: 14px 18px; border-top: 1px solid #E2E8F0; font-size: 13px; color: #64748B; flex-wrap: wrap; gap: 12px;';
+                include BASE_PATH . '/app/Views/staff/pengajuan-saya/partials/pagination.php';
+            ?>
         </div>
     <?php endif; ?>
 </div>

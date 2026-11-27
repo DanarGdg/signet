@@ -90,20 +90,24 @@ class PdfSigner {
      * Stempel tanda tangan dan QR code langsung ke file PDF.
      * Mendukung penempatan pada koordinat penanda variabel jika tersedia.
      *
+     * @param array{
+     *     signature_image?: string,
+     *     signer_name?: string,
+     *     signer_nim?: string,
+     *     tracking_code?: string,
+     *     position?: string,
+     *     target_page?: string|int,
+     *     markers?: array|null,
+     *     letter_number?: string,
+     *     verify_url?: string|null
+     * } $options Opsi stamping PDF
      * @param string|null $error Diisi pesan kegagalan bila return value false.
      */
     public static function stamp(
         string $sourcePdfPath,
         string $outputPdfPath,
-        string $signatureImagePath,
-        string $signerName,
-        string $signerNim,
-        string $trackingCode,
-        string $position = 'bottom_left',
-        string|int $targetPage = 'last',
-        ?array $markers = null,
-        ?string &$error = null,
-        string $letterNumber = ''
+        array $options = [],
+        ?string &$error = null
     ): bool {
         $error = null;
 
@@ -130,16 +134,34 @@ class PdfSigner {
             return false;
         }
 
+        $signatureImagePath = (string) ($options['signature_image'] ?? '');
+        $signerName         = (string) ($options['signer_name'] ?? 'Penandatangan');
+        $signerNim          = (string) ($options['signer_nim'] ?? '');
+        $trackingCode       = (string) ($options['tracking_code'] ?? '');
+        $position           = (string) ($options['position'] ?? 'bottom_left');
+        $targetPage         = (string) ($options['target_page'] ?? 'last');
+        $markers            = $options['markers'] ?? null;
+        $letterNumber       = (string) ($options['letter_number'] ?? '');
+        $verifyUrl          = $options['verify_url'] ?? null;
+
         $sigArg = (!empty($signatureImagePath) && file_exists($signatureImagePath)) ? $signatureImagePath : 'none';
 
         $markerArg = '';
-        if (!empty($markers)) {
+        if (!empty($markers) && is_array($markers)) {
             $encoded = json_encode($markers, JSON_UNESCAPED_UNICODE);
             if ($encoded === false) {
                 $error = 'Data penanda tidak dapat dibaca.';
                 return false;
             }
             $markerArg = 'base64:' . base64_encode($encoded);
+        }
+
+        $resolvedVerifyUrl = trim((string) $verifyUrl);
+        if ($resolvedVerifyUrl === '') {
+            $resolvedVerifyUrl = QrCodeHelper::formatQrPayload(
+                $trackingCode,
+                $letterNumber !== '' ? $letterNumber : null
+            );
         }
 
         $result = self::runNode([
@@ -151,9 +173,10 @@ class PdfSigner {
             $signerNim,
             $trackingCode,
             $position,
-            (string)$targetPage,
+            $targetPage,
             $markerArg,
             $letterNumber,
+            $resolvedVerifyUrl,
         ]);
 
         clearstatcache(true, $outputPdfPath);
@@ -169,6 +192,105 @@ class PdfSigner {
         }
 
         return true;
+    }
+
+    /**
+     * Ekstrak seluruh teks dari file PDF menggunakan Node.js (pdf2json).
+     *
+     * @return array{status: string, text: string, lines: string[], message?: string, code?: string}
+     */
+    public static function extractText(string $pdfPath): array {
+        if (!file_exists($pdfPath)) {
+            return ['status' => 'error', 'code' => 'file_not_found', 'message' => 'File dokumen PDF tidak ditemukan.', 'text' => '', 'lines' => []];
+        }
+
+        $scriptPath = BASE_PATH . '/bin/extract_pdf_text.js';
+        if (!file_exists($scriptPath)) {
+            return ['status' => 'error', 'code' => 'script_missing', 'message' => 'Script ekstraksi PDF tidak ditemukan.', 'text' => '', 'lines' => []];
+        }
+
+        $preflight = self::preflight();
+        if ($preflight !== null) {
+            return [
+                'status'  => 'error',
+                'code'    => (string) ($preflight['code'] ?? 'preflight_failed'),
+                'message' => (string) ($preflight['message'] ?? 'Dependensi Node.js belum siap.'),
+                'text'    => '',
+                'lines'   => [],
+            ];
+        }
+
+        $result = self::runNode([$scriptPath, $pdfPath]);
+        $payload = self::decodeJson($result['stdout']);
+
+        if ($payload === null || ($payload['status'] ?? '') !== 'ok') {
+            return [
+                'status'  => 'error',
+                'code'    => (string) ($payload['code'] ?? 'extract_failed'),
+                'message' => (string) ($payload['message'] ?? 'Gagal mengekstrak teks PDF.'),
+                'text'    => '',
+                'lines'   => [],
+            ];
+        }
+
+        return [
+            'status' => 'ok',
+            'text'   => (string) ($payload['text'] ?? ''),
+            'lines'  => is_array($payload['lines'] ?? null) ? $payload['lines'] : [],
+        ];
+    }
+
+    /**
+     * Ekstrak kandidat Kode Pengajuan, Nomor Surat Resmi, atau parameter ?code=
+     * dari isi teks / tautan verifikasi di dalam PDF.
+     *
+     * @return string[] Daftar kandidat kode unik terurut berdasarkan prioritas
+     */
+    public static function extractVerificationCodes(string $pdfPath): array {
+        $candidates = [];
+        $extracted = self::extractText($pdfPath);
+        $combinedText = (string) ($extracted['text'] ?? '');
+
+        // Sertakan pembacaan mentah terbatas untuk menangkap URI annotation (/verification?code=...)
+        $rawContent = @file_get_contents($pdfPath);
+        if (is_string($rawContent) && $rawContent !== '') {
+            $combinedText .= "\n" . $rawContent;
+        }
+
+        if ($combinedText === '') {
+            return [];
+        }
+
+        // 1. Prioritas tertinggi: tautan QR/URI /verification?code=...
+        if (preg_match_all('/verification\?code=([^\s&"\'\)\]>\\\\]+)/i', $combinedText, $urlMatches)) {
+            foreach ($urlMatches[1] as $rawCode) {
+                $decoded = trim(urldecode($rawCode));
+                if ($decoded !== '') {
+                    $candidates[] = $decoded;
+                }
+            }
+        }
+
+        // 2. Kode Pengajuan terstruktur (PGJ-..., MND-..., PNJ-..., DOC-...)
+        if (preg_match_all('/\b((?:PGJ|MND|PNJ|DOC)(?:-[A-Z0-9]+){2,})\b/i', $combinedText, $codeMatches)) {
+            foreach ($codeMatches[1] as $match) {
+                $candidates[] = trim($match);
+            }
+        }
+
+        // 3. Nomor Surat Resmi berformat garis miring (mengandung huruf, minimal 3 segmen)
+        if (preg_match_all('/\b(?=[A-Z0-9.\-]*[A-Z])[A-Z0-9.\-]+\/[A-Z0-9.\-]+\/[A-Z0-9.\-]+(?:\/[A-Z0-9.\-]+)*\b/i', $combinedText, $letterMatches)) {
+            foreach ($letterMatches[1] ?? $letterMatches[0] as $match) {
+                $clean = trim($match);
+                // Abaikan MIME type atau path umum
+                if (stripos($clean, 'application/') === 0 || stripos($clean, 'storage/') === 0) {
+                    continue;
+                }
+                $candidates[] = $clean;
+            }
+        }
+
+        return array_values(array_unique(array_filter($candidates, static fn(string $c): bool => $c !== '')));
     }
 
     // -----------------------------------------------------------------------

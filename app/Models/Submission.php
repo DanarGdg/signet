@@ -46,12 +46,17 @@ class Submission extends Model {
     /**
      * Menyiapkan array langkah alur untuk visualisasi stepper di antarmuka pengajuan (create.php).
      */
-    public function getDefaultRouteStepsForDisplay(int $documentTypeId, ?array $docType = null): array {
+    public function getDefaultRouteStepsForDisplay(
+        int $documentTypeId,
+        ?array $docType = null,
+        ?int $academicUnitId = null,
+        ?array $assignedStaff = null
+    ): array {
         $category = $docType['category'] ?? 'pejabat';
 
         if ($category === 'langsung_dosen') {
             return [
-                ['label' => 'Dosen Tujuan', 'sub' => 'Menunggu pemilihan dosen', 'type' => 'current', 'badge' => 'Tanda Tangan'],
+                ['label' => 'Dosen Tujuan', 'sub' => 'Menunggu pemilihan dosen', 'type' => 'current', 'badge' => 'Tanda Tangan', 'is_dosen_target' => true],
                 ['label' => 'Selesai',      'sub' => 'Dokumen dapat diunduh',     'type' => 'end',     'badge' => null],
             ];
         }
@@ -65,36 +70,196 @@ class Submission extends Model {
 
         // Jalur pejabat (default)
         $reviewScope = (string) ($docType['review_scope'] ?? 'prodi');
-        $examinerLabel = $reviewScope === 'jurusan' ? 'Admin Jurusan' : 'Admin Prodi';
-        $steps = [
-            ['label' => 'Diperiksa TU', 'sub' => $examinerLabel, 'type' => 'current', 'badge' => 'Periksa'],
-        ];
+        $steps = [];
+        if ($reviewScope !== 'none') {
+            $examinerLabel = $reviewScope === 'jurusan' ? 'Admin Jurusan' : 'Admin Prodi';
+            if (!empty($assignedStaff['name'])) {
+                $staffUnit = !empty($assignedStaff['unit_name']) ? $assignedStaff['unit_name'] : $examinerLabel;
+                $staffSub  = $assignedStaff['name'] . "\n" . $staffUnit;
+            } else {
+                $staffSub = $examinerLabel;
+            }
+            $steps[] = ['label' => 'Diperiksa TU', 'sub' => $staffSub, 'type' => 'current', 'badge' => 'Periksa'];
+        }
 
+        $unitNames = $this->resolveAcademicUnitNames($academicUnitId, $docType);
         $approvalRoutes = $this->getDefaultApprovalRoutes($documentTypeId);
         if (!empty($approvalRoutes)) {
             foreach ($approvalRoutes as $ar) {
-                $sub = match($ar['role_type']) {
-                    'penandatangan' => $reviewScope === 'jurusan' ? 'Jurusan ' . ($docType['academic_unit_name'] ?? '') : 'Jurusan Anda',
-                    default         => $reviewScope === 'jurusan'
-                        ? ($docType['academic_unit_name'] ?? 'Jurusan')
-                        : (($docType['academic_unit_type'] ?? '') === 'jurusan' ? 'Prodi Anda' : ($docType['academic_unit_name'] ?? 'Prodi')),
-                };
+                $roleLabel = (string) ($ar['role_label'] ?? '');
+                $roleType  = (string) ($ar['role_type'] ?? 'verifikator');
+                $isSign    = ($ar['action_type'] ?? '') === 'sign' || $roleType === 'penandatangan';
+
+                if (stripos($roleLabel, 'kaprodi') !== false) {
+                    $unitScope = 'prodi';
+                    $officialRole = 'prodi';
+                } elseif (
+                    stripos($roleLabel, 'sekretaris jurusan') !== false
+                    || stripos($roleLabel, 'sekjur') !== false
+                ) {
+                    $unitScope = 'jurusan';
+                    $officialRole = 'sekjur';
+                } elseif (stripos($roleLabel, 'kajur') !== false) {
+                    $unitScope = 'jurusan';
+                    $officialRole = 'jurusan';
+                } else {
+                    $unitScope = $isSign ? 'jurusan' : ($reviewScope === 'jurusan' ? 'jurusan' : 'prodi');
+                    $officialRole = $unitScope;
+                }
+                $fallbackUnit = $unitScope === 'jurusan' ? $unitNames['jurusan_label'] : $unitNames['prodi_label'];
+
+                $official = $this->resolveOfficialForDisplay(
+                    $unitScope === 'jurusan' ? $unitNames['jurusan_id'] : $unitNames['prodi_id'],
+                    $officialRole,
+                    !empty($ar['approver_user_id']) ? (int) $ar['approver_user_id'] : null
+                );
+
+                $sub = $official !== null
+                    ? $official['name'] . "\n" . ($official['unit_name'] ?: $fallbackUnit)
+                    : $fallbackUnit;
+
                 $badge = ($ar['action_type'] === 'sign') ? 'Tanda Tangan' : 'Verifikasi';
                 $steps[] = [
                     'label' => $ar['role_label'],
                     'sub'   => $sub,
-                    'type'  => 'pending',
+                    'type'  => $steps === [] ? 'current' : 'pending',
                     'badge' => $badge,
                 ];
             }
         } else {
-            $steps[] = ['label' => 'Kaprodi', 'sub' => ($docType['academic_unit_type'] ?? '') === 'jurusan' ? 'Prodi Anda' : ($docType['academic_unit_name'] ?? 'Prodi'), 'type' => 'pending', 'badge' => 'Verifikasi'];
-            $steps[] = ['label' => 'Kajur',   'sub' => $reviewScope === 'jurusan' ? 'Jurusan ' . ($docType['academic_unit_name'] ?? '') : 'Jurusan Anda', 'type' => 'pending', 'badge' => 'Tanda Tangan'];
+            $kaprodi = $this->resolveOfficialForDisplay($unitNames['prodi_id'], 'prodi', null);
+            $kajur   = $this->resolveOfficialForDisplay($unitNames['jurusan_id'], 'jurusan', null);
+
+            $steps[] = [
+                'label' => 'Kaprodi',
+                'sub'   => $kaprodi !== null ? $kaprodi['name'] . "\n" . ($kaprodi['unit_name'] ?: $unitNames['prodi_label']) : $unitNames['prodi_label'],
+                'type'  => $steps === [] ? 'current' : 'pending',
+                'badge' => 'Verifikasi',
+            ];
+            $steps[] = [
+                'label' => 'Kajur',
+                'sub'   => $kajur !== null ? $kajur['name'] . "\n" . ($kajur['unit_name'] ?: $unitNames['jurusan_label']) : $unitNames['jurusan_label'],
+                'type'  => 'pending',
+                'badge' => 'Tanda Tangan',
+            ];
         }
 
         $steps[] = ['label' => 'Selesai', 'sub' => 'Dokumen dapat diunduh', 'type' => 'end', 'badge' => null];
 
         return $steps;
+    }
+
+    private function resolveAcademicUnitNames(?int $academicUnitId, ?array $docType): array {
+        $prodiId = $academicUnitId && $academicUnitId > 0 ? $academicUnitId : 0;
+        $jurusanId = 0;
+        $prodiName = ($docType['academic_unit_type'] ?? '') === 'jurusan'
+            ? 'Prodi Anda'
+            : ($docType['academic_unit_name'] ?? 'Prodi');
+        $jurusanName = ($docType['review_scope'] ?? '') === 'jurusan'
+            ? 'Jurusan ' . ($docType['academic_unit_name'] ?? '')
+            : 'Jurusan Anda';
+
+        if ($prodiId > 0) {
+            $stmt = $this->db->prepare("SELECT id, name, type, parent_id FROM academic_units WHERE id = :id LIMIT 1");
+            $stmt->execute(['id' => $prodiId]);
+            $unit = $stmt->fetch();
+            if ($unit) {
+                if (($unit['type'] ?? '') === 'jurusan') {
+                    $jurusanId = (int) $unit['id'];
+                    $jurusanName = (string) $unit['name'];
+                } else {
+                    $prodiName = (string) $unit['name'];
+                    if (!empty($unit['parent_id'])) {
+                        $jurusanId = (int) $unit['parent_id'];
+                        $pStmt = $this->db->prepare("SELECT name FROM academic_units WHERE id = :id LIMIT 1");
+                        $pStmt->execute(['id' => $jurusanId]);
+                        $pName = $pStmt->fetchColumn();
+                        if ($pName !== false) {
+                            $jurusanName = (string) $pName;
+                        }
+                    }
+                }
+            }
+        }
+
+        return [
+            'prodi_id'      => $prodiId,
+            'jurusan_id'    => $jurusanId,
+            'prodi_label'   => $prodiName,
+            'jurusan_label' => $jurusanName,
+        ];
+    }
+
+    private function resolveOfficialForDisplay(int $unitId, string $roleUnit, ?int $assignedUserId): ?array {
+        if ($unitId > 0) {
+            if ($roleUnit === 'prodi') {
+                $positionCondition = "(LOWER(l.position) LIKE '%kaprodi%' OR LOWER(l.position) LIKE '%ketua prodi%' OR LOWER(l.position) LIKE '%ketua program studi%')";
+                $legacyPositionCondition = "(p.name LIKE '%Kaprodi%' OR p.name LIKE '%Ketua Program Studi%')";
+            } elseif ($roleUnit === 'sekjur') {
+                $positionCondition = "(LOWER(l.position) LIKE '%sekjur%' OR LOWER(l.position) LIKE '%sekretaris jurusan%')";
+                $legacyPositionCondition = "(p.name LIKE '%Sekjur%' OR p.name LIKE '%Sekretaris Jurusan%')";
+            } else {
+                $positionCondition = "(LOWER(l.position) LIKE '%kajur%' OR LOWER(l.position) LIKE '%ketua jurusan%')";
+                $legacyPositionCondition = "(p.name LIKE '%Kajur%' OR p.name LIKE '%Ketua Jurusan%')";
+            }
+
+            $stmt = $this->db->prepare("
+                SELECT l.name, au.name AS unit_name
+                FROM lecturers l
+                JOIN users u ON u.id = l.user_id
+                LEFT JOIN academic_units au ON au.id = l.academic_unit_id
+                WHERE l.academic_unit_id = :unit_id
+                  AND u.role = 'dosen'
+                  AND u.is_active = 1
+                  AND {$positionCondition}
+                ORDER BY l.id DESC
+                LIMIT 1
+            ");
+            $stmt->execute(['unit_id' => $unitId]);
+            $row = $stmt->fetch();
+            if ($row && !empty($row['name'])) {
+                return ['name' => (string) $row['name'], 'unit_name' => (string) ($row['unit_name'] ?? '')];
+            }
+
+            $legacyStmt = $this->db->prepare("
+                SELECT l.name, au.name AS unit_name
+                FROM positions p
+                JOIN lecturers l ON l.id = p.lecturer_id
+                JOIN users u ON u.id = l.user_id
+                LEFT JOIN academic_units au ON au.id = p.academic_unit_id
+                WHERE p.academic_unit_id = :unit_id
+                  AND {$legacyPositionCondition}
+                  AND p.status IN ('definitif', 'plt')
+                  AND u.role = 'dosen'
+                  AND u.is_active = 1
+                ORDER BY p.id DESC
+                LIMIT 1
+            ");
+            $legacyStmt->execute(['unit_id' => $unitId]);
+            $legacyRow = $legacyStmt->fetch();
+            if ($legacyRow && !empty($legacyRow['name'])) {
+                return ['name' => (string) $legacyRow['name'], 'unit_name' => (string) ($legacyRow['unit_name'] ?? '')];
+            }
+        }
+
+        if ($assignedUserId !== null && $assignedUserId > 0) {
+            $uStmt = $this->db->prepare("
+                SELECT COALESCE(l.name, s.name, u.email) AS name, au.name AS unit_name
+                FROM users u
+                LEFT JOIN lecturers l ON l.user_id = u.id
+                LEFT JOIN staff s ON s.user_id = u.id
+                LEFT JOIN academic_units au ON au.id = COALESCE(l.academic_unit_id, s.academic_unit_id)
+                WHERE u.id = :uid AND u.is_active = 1
+                LIMIT 1
+            ");
+            $uStmt->execute(['uid' => $assignedUserId]);
+            $uRow = $uStmt->fetch();
+            if ($uRow && !empty($uRow['name'])) {
+                return ['name' => (string) $uRow['name'], 'unit_name' => (string) ($uRow['unit_name'] ?? '')];
+            }
+        }
+
+        return null;
     }
 
     /**

@@ -105,19 +105,22 @@ $tab = $currentTab ?? 'needs_review';
                         </td>
 
                         <!-- 6. TAB-SPECIFIC COLUMNS -->
+                        <?php $hasStaffTuStep = !isset($doc['has_staff_tu_step']) || !empty($doc['has_staff_tu_step']); ?>
                         <?php if ($tab === 'needs_review'): ?>
                             <!-- Tab Perlu Diperiksa: Hanya ALUR tanpa badge status (Frame #151:3) -->
                             <td style="text-align: center;">
                                 <div class="staff-flow-chain-figma">
-                                    <span class="staff-flow-pill-active">Periksa</span>
+                                    <?php $needArrow = false; ?>
+                                    <?php if ($hasStaffTuStep): ?>
+                                        <span class="staff-flow-pill-active">Periksa</span>
+                                        <?php $needArrow = true; ?>
+                                    <?php endif; ?>
                                     <?php if (!empty($doc['steps'])): ?>
                                         <?php foreach ($doc['steps'] as $step): ?>
-                                            <span class="flow-arrow-figma">→</span>
+                                            <?php if ($needArrow): ?><span class="flow-arrow-figma">→</span><?php endif; ?>
                                             <span class="staff-flow-pill-pending"><?= e($step['role_label'] ?? 'Verifikator') ?></span>
+                                            <?php $needArrow = true; ?>
                                         <?php endforeach; ?>
-                                    <?php else: ?>
-                                        <span class="flow-arrow-figma">→</span>
-                                        <span class="staff-flow-pill-pending">Kaprodi</span>
                                     <?php endif; ?>
                                 </div>
                             </td>
@@ -126,16 +129,24 @@ $tab = $currentTab ?? 'needs_review';
                             <!-- Tab Sedang Berjalan: ALUR dengan pill hijau & STATUS (Frame #151:2368) -->
                             <td style="text-align: center;">
                                 <div class="staff-flow-chain-figma">
-                                    <span class="staff-flow-pill-done">
-                                        <svg width="10" height="8" viewBox="0 0 10 8" fill="none">
-                                            <path d="M1 4L3.8 7L9 1" stroke="#15803D" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-                                        </svg>
-                                        <span>Periksa</span>
-                                    </span>
+                                    <?php $needArrow = false; ?>
+                                    <?php if ($hasStaffTuStep): ?>
+                                        <?php if ($status === 'checking_staff'): ?>
+                                            <span class="staff-flow-pill-active">Periksa</span>
+                                        <?php else: ?>
+                                            <span class="staff-flow-pill-done">
+                                                <svg width="10" height="8" viewBox="0 0 10 8" fill="none">
+                                                    <path d="M1 4L3.8 7L9 1" stroke="#15803D" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                                                </svg>
+                                                <span>Periksa</span>
+                                            </span>
+                                        <?php endif; ?>
+                                        <?php $needArrow = true; ?>
+                                    <?php endif; ?>
                                     <?php if (!empty($doc['steps'])): ?>
                                         <?php foreach ($doc['steps'] as $step): ?>
-                                            <span class="flow-arrow-figma">→</span>
-                                            <?php $stepStatus = $step['status'] ?? 'pending'; ?>
+                                            <?php if ($needArrow): ?><span class="flow-arrow-figma">→</span><?php endif; ?>
+                                            <?php $stepStatus = ($status === 'checking_staff') ? 'pending' : ($step['status'] ?? 'pending'); ?>
                                             <?php if ($stepStatus === 'approved'): ?>
                                                 <span class="staff-flow-pill-done">
                                                     <svg width="10" height="8" viewBox="0 0 10 8" fill="none">
@@ -148,23 +159,8 @@ $tab = $currentTab ?? 'needs_review';
                                             <?php else: ?>
                                                 <span class="staff-flow-pill-pending"><?= e($step['role_label'] ?? 'Verifikator') ?></span>
                                             <?php endif; ?>
+                                            <?php $needArrow = true; ?>
                                         <?php endforeach; ?>
-                                    <?php else: ?>
-                                        <span class="flow-arrow-figma">→</span>
-                                        <?php if ($status === 'waiting_signature'): ?>
-                                            <span class="staff-flow-pill-done">
-                                                <svg width="10" height="8" viewBox="0 0 10 8" fill="none">
-                                                    <path d="M1 4L3.8 7L9 1" stroke="#15803D" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-                                                </svg>
-                                                <span>Kaprodi</span>
-                                            </span>
-                                            <span class="flow-arrow-figma">→</span>
-                                            <span class="staff-flow-pill-active">Kajur</span>
-                                        <?php else: ?>
-                                            <span class="staff-flow-pill-active">Kaprodi</span>
-                                            <span class="flow-arrow-figma">→</span>
-                                            <span class="staff-flow-pill-pending">Kajur</span>
-                                        <?php endif; ?>
                                     <?php endif; ?>
                                 </div>
                             </td>

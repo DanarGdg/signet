@@ -41,4 +41,39 @@ class Controller {
     public function flash(string $type, string $message): void {
         \App\Helpers\Flash::set($type, $message);
     }
+
+    /**
+     * Memastikan pengguna memiliki sesi login aktif dan peran yang sesuai.
+     * Mengembalikan data user dari basis data, atau null jika ditolak (sudah mengirim respon 401/403/redirect).
+     */
+    protected function requireAuthenticatedRole(Request $request, Response $response, string $requiredRole): ?array {
+        $userId = (int) \App\Helpers\Session::get('user_id');
+        $user = $userId > 0 ? (new \App\Models\User())->find($userId) : null;
+        $isAjax = $request->isAjax()
+            || str_contains($_SERVER['HTTP_ACCEPT'] ?? '', 'application/json')
+            || str_contains($_SERVER['HTTP_X_REQUESTED_WITH'] ?? '', 'XMLHttpRequest');
+
+        if ($userId <= 0 || !$user) {
+            if ($isAjax) {
+                $response->json(['success' => false, 'message' => 'Sesi Anda telah berakhir. Silakan masuk kembali.'], 401);
+                return null;
+            }
+            \App\Helpers\Flash::set('danger', 'Sesi Anda telah berakhir. Silakan masuk kembali.');
+            $response->redirect('/login');
+            return null;
+        }
+
+        if ((string) ($user['role'] ?? '') !== $requiredRole) {
+            if ($isAjax) {
+                $response->json(['success' => false, 'message' => 'Akses ditolak untuk peran Anda.'], 403);
+                return null;
+            }
+            $response->setStatusCode(403);
+            \App\Helpers\Flash::set('danger', 'Akses ditolak: Anda tidak memiliki hak akses ke halaman ini.');
+            $response->redirect('/login');
+            return null;
+        }
+
+        return $user;
+    }
 }

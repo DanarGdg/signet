@@ -12,20 +12,20 @@
  */
 
 $docId = (int) ($document['id'] ?? 0);
-$docTitle = $document['title'] ?? ($documentType['name'] ?? 'Surat Pengantar Magang');
-$documentTypeName = $documentType['name'] ?? ($document['document_type_name'] ?? 'Surat Pengantar Magang');
-$trackingCode = $document['submission_code'] ?? ($document['tracking_number'] ?? 'PGJ-2026-0142');
-$createdAt = !empty($document['created_at']) ? date('j M Y', strtotime($document['created_at'])) : date('j M Y');
+$docTitle = $document['title'] ?? ($documentType['name'] ?? '-');
+$documentTypeName = $documentType['name'] ?? ($document['document_type_name'] ?? '-');
+$trackingCode = $document['submission_code'] ?? ($document['tracking_number'] ?? '-');
+$createdAt = !empty($document['created_at']) ? date('j M Y', strtotime($document['created_at'])) : '-';
 $status = $document['status'] ?? 'checking_staff';
 
 // Status labels & badges
 $statusLabels = [
     'submitted'          => 'Perlu Diperiksa',
     'checking_staff'     => 'Diperiksa TU',
-    'in_verification'    => 'Menunggu Kaprodi',
-    'verified_by_staff'  => 'Menunggu Kaprodi',
-    'waiting_signature'  => 'Menunggu Kajur',
-    'signed_by_kaprodi'  => 'Menunggu Kajur',
+    'in_verification'    => 'Menunggu Verifikator',
+    'verified_by_staff'  => 'Menunggu Verifikator',
+    'waiting_signature'  => 'Menunggu Penandatangan',
+    'signed_by_kaprodi'  => 'Menunggu Penandatangan',
     'signed'             => 'Selesai & Sah',
     'completed'          => 'Selesai & Sah',
     'revision_needed'    => 'Perlu Revisi',
@@ -33,12 +33,12 @@ $statusLabels = [
 ];
 $currentStatusLabel = $statusLabels[$status] ?? 'Diperiksa TU';
 
-$studentName = $submitter['name'] ?? 'Dimas Prakoso';
-$studentNim = $submitter['nim'] ?? '4332301001';
-$studentProdi = $submitter['academic_unit_name'] ?? 'Teknik Informatika';
-$studentClass = $submitter['class'] ?? ($submitter['class_name'] ?? '5C');
-$studentSubject = !empty($document['subject']) ? $document['subject'] : (!empty($document['title']) ? $document['title'] : 'Permohonan magang di PT Nusantara Digital');
-$studentNotes = !empty($document['notes']) ? $document['notes'] : 'Surat dibutuhkan sebelum 5 November';
+$studentName = $submitter['name'] ?? '-';
+$studentNim = $submitter['nim'] ?? '-';
+$studentProdi = $submitter['academic_unit_name'] ?? '-';
+$studentClass = $submitter['class'] ?? ($submitter['class_name'] ?? '-');
+$studentSubject = !empty($document['subject']) ? $document['subject'] : (!empty($document['title']) ? $document['title'] : '-');
+$studentNotes = !empty($document['notes']) ? $document['notes'] : '-';
 $rejectionReason = $document['rejection_reason'] ?? '';
 
 // Resolusi berkas dokumen aktif & riwayat versi
@@ -361,7 +361,18 @@ $isInProgress  = in_array($status, ['in_verification', 'waiting_signature', 'sig
                         </div>
                     </div>
 
-                    <!-- Step 2: Diperiksa TU -->
+                    <!-- Step 2: Diperiksa TU (hanya jika review_scope prodi/jurusan dan belum ada di $steps) -->
+                    <?php
+                        $hasStaffTuInSteps = false;
+                        foreach ($steps as $st) {
+                            if (($st['role_type'] ?? '') === 'staff_tu') {
+                                $hasStaffTuInSteps = true;
+                                break;
+                            }
+                        }
+                        $showStaticTuNode = in_array($documentType['review_scope'] ?? 'prodi', ['prodi', 'jurusan'], true) && !$hasStaffTuInSteps;
+                    ?>
+                    <?php if ($showStaticTuNode): ?>
                     <?php 
                         $isTuActive = ($status === 'checking_staff' || $status === 'submitted');
                         $isTuDone = !in_array($status, ['submitted', 'checking_staff']);
@@ -381,7 +392,7 @@ $isInProgress  = in_array($status, ['in_verification', 'waiting_signature', 'sig
                         </div>
                         <div class="timeline-step-info">
                             <div class="step-title">Diperiksa TU</div>
-                            <div class="step-subtitle">Admin Prodi <?= e($academicUnit['name'] ?? 'Teknik Informatika') ?></div>
+                            <div class="step-subtitle">Staff TU Program Studi <?= e($academicUnit['name'] ?? '-') ?></div>
                         </div>
                         <div class="timeline-step-badge <?= $isTuDone ? 'done' : ($isTuActive ? 'active' : 'pending-sign') ?>">
                             <?php if ($isTuActive): ?>
@@ -396,16 +407,18 @@ $isInProgress  = in_array($status, ['in_verification', 'waiting_signature', 'sig
                         </div>
                     </div>
 
+                    <?php endif; ?>
+
                     <!-- Step 3 & Seterusnya (Dinamis dari $steps) -->
                     <div id="sidebarTimelineDynamicSteps" style="display: contents;">
                     <?php if (!empty($steps)): ?>
                         <?php foreach ($steps as $idx => $s): ?>
                             <?php 
                                 $isStepDone = ($s['status'] === 'approved');
-                                $isStepActive = ($s['status'] === 'active' || ($status === 'in_verification' && $idx === 0));
+                                $isStepActive = ($status !== 'checking_staff') && ($s['status'] === 'active' || ($status === 'in_verification' && $idx === 0));
                                 $actionLabel = ($s['action_type'] === 'verify') ? 'ACC (Persetujuan)' : 'Tanda Tangan';
-                                $roleTitle = $s['role_label'] ?? ($idx === 0 ? 'Kaprodi' : 'Kajur');
-                                $actorName = $s['verifier_name'] ?? ($idx === 0 ? 'Bambang Warsuta - Kaprodi TI' : 'Dr. Hata Maulana - Kajur JTIK');
+                                $roleTitle = $s['role_label'] ?? 'Verifikator';
+                                $actorName = !empty($s['verifier_name']) ? $s['verifier_name'] : 'Menunggu penetapan Dosen';
                             ?>
                             <div class="timeline-step-row <?= $isStepDone ? 'done' : ($isStepActive ? 'active' : 'pending') ?>">
                                 <div class="timeline-step-indicator">
@@ -433,41 +446,29 @@ $isInProgress  = in_array($status, ['in_verification', 'waiting_signature', 'sig
                             </div>
                         <?php endforeach; ?>
                     <?php else: ?>
-                        <!-- Fallback jika belum ada steps khusus -->
+                        <!-- Belum ada tahapan persetujuan yang ditetapkan -->
                         <div class="timeline-step-row pending">
                             <div class="timeline-step-indicator">
                                 <div class="step-circle pending"></div>
                                 <div class="step-line"></div>
                             </div>
                             <div class="timeline-step-info">
-                                <div class="step-title">Kaprodi</div>
-                                <div class="step-subtitle">Bambang Warsuta - Kaprodi TI</div>
+                                <div class="step-title">Tahapan Persetujuan</div>
+                                <div class="step-subtitle">Menunggu penetapan rute persetujuan</div>
                             </div>
                             <div class="timeline-step-badge pending-sign">
-                                <span>ACC</span>
-                            </div>
-                        </div>
-                        <div class="timeline-step-row pending">
-                            <div class="timeline-step-indicator">
-                                <div class="step-circle pending"></div>
-                                <div class="step-line"></div>
-                            </div>
-                            <div class="timeline-step-info">
-                                <div class="step-title">Kajur</div>
-                                <div class="step-subtitle">Dr. Hata Maulana - Kajur JTIK</div>
-                            </div>
-                            <div class="timeline-step-badge pending-sign">
-                                <span>Tanda Tangan</span>
+                                <span>Menunggu</span>
                             </div>
                         </div>
                     <?php endif; ?>
                     </div>
 
                     <!-- Step Final: Selesai -->
-                    <div class="timeline-step-row final">
+                    <?php $isFinalDone = ($status === 'signed'); ?>
+                    <div class="timeline-step-row <?= $isFinalDone ? 'done' : 'final' ?>">
                         <div class="timeline-step-indicator">
-                            <div class="step-circle final">
-                                <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#94A3B8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <div class="step-circle <?= $isFinalDone ? 'done' : 'final' ?>">
+                                <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="<?= $isFinalDone ? '#FFFFFF' : '#94A3B8' ?>" stroke-width="<?= $isFinalDone ? '3' : '2' ?>" stroke-linecap="round" stroke-linejoin="round">
                                     <polyline points="20 6 9 17 4 12"></polyline>
                                 </svg>
                             </div>
@@ -701,14 +702,14 @@ $isInProgress  = in_array($status, ['in_verification', 'waiting_signature', 'sig
             this.warningBanner = document.getElementById('flowAlertWarning');
             this.submitBtn = document.getElementById('btnSubmitChangeRoute');
 
-            const resolveStepData = (s, idx) => {
-                const roleLabel = s.role_label || (idx === 0 ? 'Kaprodi' : 'Kajur');
+            const resolveStepData = (s) => {
+                const roleLabel = s.role_label || 'Verifikator';
                 const matchedPos = this.positions.find(p => p.name.toLowerCase() === roleLabel.toLowerCase());
                 let verifierId = s.verifier_id;
                 let verifierName = s.verifier_name || '';
 
                 if (matchedPos && !matchedPos.is_functional) {
-                    // Posisi struktural: otomatis mengunci ke pejabat definitif
+                    // Posisi struktural: otomatis mengunci ke Dosen definitif
                     verifierId = matchedPos.verifier_id || verifierId;
                     verifierName = matchedPos.verifier_name || verifierName;
                 } else if (!verifierId && this.lecturers.length > 0) {
@@ -731,8 +732,8 @@ $isInProgress  = in_array($status, ['in_verification', 'waiting_signature', 'sig
             } else if (this.defaultSteps.length > 0) {
                 this.steps = JSON.parse(JSON.stringify(this.defaultSteps)).map((s, idx) => resolveStepData(s, idx));
             } else {
-                const defaultPos1 = this.positions[0] || { name: 'Kaprodi', verifier_id: 1, verifier_name: 'Bambang Warsuta - Kaprodi TI' };
-                const defaultPos2 = this.positions[1] || { name: 'Kajur', verifier_id: 2, verifier_name: 'Dr. Hata Maulana - Kajur JTIK' };
+                const defaultPos1 = this.positions[0] || { name: 'Kaprodi', verifier_id: null, verifier_name: '' };
+                const defaultPos2 = this.positions[1] || { name: 'Kajur', verifier_id: null, verifier_name: '' };
                 this.steps = [
                     { role_label: defaultPos1.name, action_type: 'verify', verifier_id: defaultPos1.verifier_id, verifier_name: defaultPos1.verifier_name, is_modified: false },
                     { role_label: defaultPos2.name, action_type: 'sign', verifier_id: defaultPos2.verifier_id, verifier_name: defaultPos2.verifier_name, is_modified: false }
@@ -784,19 +785,19 @@ $isInProgress  = in_array($status, ['in_verification', 'waiting_signature', 'sig
 
                 const isFunctional = matchedPos ? Boolean(matchedPos.is_functional) : (step.role_label && (step.role_label.toLowerCase().includes('pembimbing') || step.role_label.toLowerCase().includes('penguji')));
 
-                // Sisi Pejabat / Verifikator:
+                // Sisi Verifikator / Penandatangan:
                 let verifierControlHtml = '';
                 if (!isFunctional) {
-                    // Posisi struktural: Verifikator terkunci ke pejabat definitif
-                    const definitiveName = (matchedPos && matchedPos.verifier_name) ? matchedPos.verifier_name : (step.verifier_name || 'Pejabat Definitif');
+                    // Posisi struktural: Verifikator terkunci ke Dosen definitif
+                    const definitiveName = (matchedPos && matchedPos.verifier_name) ? matchedPos.verifier_name : (step.verifier_name || 'Dosen Definitif');
                     verifierControlHtml = `
                         <div style="display: flex; flex-direction: column; gap: 4px; flex: 1.2; min-width: 170px;">
                             <label style="font-size: 12px; color: #64748B; margin: 0; display: flex; align-items: center; gap: 4px;">
-                                <span>Pejabat Verifikator</span>
+                                <span>Verifikator / Penandatangan</span>
                                 <span style="font-size: 10px; background: #E2E8F0; color: #475569; padding: 1px 5px; border-radius: 4px; font-weight: 600;">Definitif</span>
                             </label>
                             <div style="position: relative;">
-                                <input type="text" readonly disabled value="${escapeHtml(definitiveName)}" style="width: 100%; box-sizing: border-box; padding: 6px 10px; background: #F8FAFC; border: 1px solid #CBD5E1; border-radius: 4px; font-size: 13px; color: #475569; cursor: not-allowed;" title="Pejabat definitif terkunci dari data basis data posisi.">
+                                <input type="text" readonly disabled value="${escapeHtml(definitiveName)}" style="width: 100%; box-sizing: border-box; padding: 6px 10px; background: #F8FAFC; border: 1px solid #CBD5E1; border-radius: 4px; font-size: 13px; color: #475569; cursor: not-allowed;" title="Dosen definitif terkunci dari data basis data posisi.">
                             </div>
                         </div>
                     `;
@@ -857,7 +858,7 @@ $isInProgress  = in_array($status, ['in_verification', 'waiting_signature', 'sig
                                 </div>
                             </div>
 
-                            <!-- Pejabat / Verifikator Dinamis -->
+                            <!-- Verifikator / Penandatangan Dinamis -->
                             ${verifierControlHtml}
 
                             <!-- Aksi -->
@@ -988,7 +989,7 @@ $isInProgress  = in_array($status, ['in_verification', 'waiting_signature', 'sig
                 const matched = this.positions.find(p => p.name.toLowerCase() === newRole.toLowerCase());
                 if (matched) {
                     if (!matched.is_functional) {
-                        // Posisi struktural: otomatis mengunci ke pejabat definitif
+                        // Posisi struktural: otomatis mengunci ke Dosen definitif
                         this.steps[index].verifier_id = matched.verifier_id ? parseInt(matched.verifier_id, 10) : null;
                         this.steps[index].verifier_name = matched.verifier_name || '';
                     } else {
@@ -1072,14 +1073,11 @@ $isInProgress  = in_array($status, ['in_verification', 'waiting_signature', 'sig
         }
 
         resetToDefault() {
-            const base = (this.defaultSteps && this.defaultSteps.length > 0)
+            const base = Array.isArray(this.defaultSteps)
                 ? JSON.parse(JSON.stringify(this.defaultSteps))
-                : [
-                    { role_label: 'Kaprodi', action_type: 'verify' },
-                    { role_label: 'Kajur', action_type: 'sign' }
-                ];
+                : [];
 
-            this.steps = base.map((s, idx) => {
+            this.steps = base.map((s) => {
                 const matched = this.positions.find(p => p.name.toLowerCase() === (s.role_label || '').toLowerCase());
                 let vId = s.verifier_id;
                 let vName = s.verifier_name || '';
@@ -1088,8 +1086,8 @@ $isInProgress  = in_array($status, ['in_verification', 'waiting_signature', 'sig
                     vName = matched.verifier_name;
                 }
                 return {
-                    role_label: s.role_label || (idx === 0 ? 'Kaprodi' : 'Kajur'),
-                    action_type: s.action_type || (idx === 0 ? 'verify' : 'sign'),
+                    role_label: s.role_label || 'Verifikator',
+                    action_type: s.action_type || 'verify',
                     verifier_id: vId ? parseInt(vId, 10) : null,
                     verifier_name: vName,
                     is_modified: false
@@ -1155,8 +1153,8 @@ $isInProgress  = in_array($status, ['in_verification', 'waiting_signature', 'sig
         steps.forEach((s, idx) => {
             const isDone = s.status === 'approved';
             const actionLabel = s.action_type === 'verify' ? 'ACC (Persetujuan)' : 'Tanda Tangan';
-            const roleTitle = s.role_label || (idx === 0 ? 'Kaprodi' : 'Kajur');
-            const actorName = s.verifier_name || (idx === 0 ? 'Bambang Warsuta - Kaprodi TI' : 'Dr. Hata Maulana - Kajur JTIK');
+            const roleTitle = s.role_label || 'Verifikator';
+            const actorName = s.verifier_name || 'Menunggu penetapan Dosen';
 
             html += `
                 <div class="timeline-step-row ${isDone ? 'done' : 'pending'}">
