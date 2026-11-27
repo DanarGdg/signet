@@ -93,6 +93,57 @@ class DocumentType extends Model {
     }
 
     /**
+     * Mengembalikan ID versi template aktif yang paling sesuai dengan Unit Akademik,
+     * atau null jika tidak ada template aktif.
+     */
+    public function findActiveTemplateId(int $documentTypeId, ?int $academicUnitId = null): ?int {
+        if ($documentTypeId <= 0) {
+            return null;
+        }
+
+        $params = ['document_type_id' => $documentTypeId];
+        if ($academicUnitId !== null && $academicUnitId > 0) {
+            $parentJurusanId = $this->resolveParentJurusanId($academicUnitId);
+            $params['exact_unit_id'] = $academicUnitId;
+            if ($parentJurusanId !== null) {
+                $params['parent_jurusan_id'] = $parentJurusanId;
+                $unitOrderSql = "
+                    CASE
+                        WHEN tmpl.academic_unit_id = :exact_unit_id THEN 0
+                        WHEN tmpl.academic_unit_id = :parent_jurusan_id THEN 1
+                        WHEN tmpl.academic_unit_id IS NULL THEN 2
+                        ELSE 3
+                    END ASC,
+                ";
+            } else {
+                $unitOrderSql = "
+                    CASE
+                        WHEN tmpl.academic_unit_id = :exact_unit_id THEN 0
+                        WHEN tmpl.academic_unit_id IS NULL THEN 1
+                        ELSE 2
+                    END ASC,
+                ";
+            }
+        } else {
+            $unitOrderSql = '';
+        }
+
+        $sql = "
+            SELECT tmpl.id
+            FROM templates tmpl
+            WHERE tmpl.document_type_id = :document_type_id
+              AND tmpl.is_active = 1
+            ORDER BY {$unitOrderSql} tmpl.id DESC
+            LIMIT 1
+        ";
+        $stmt = $this->db->prepare($sql);
+        $stmt->execute($params);
+        $id = $stmt->fetchColumn();
+
+        return $id !== false ? (int) $id : null;
+    }
+
+    /**
      * Membaca daftar penanda sistem dari versi template aktif yang paling sesuai dengan Unit Akademik,
      * lalu fallback ke versi template aktif lain, lalu kolom system_placeholders pada master document_types.
      *
@@ -391,6 +442,25 @@ class DocumentType extends Model {
         $res['examiner'] = ($res['flow_type'] === 'direct_lecturer' || $res['review_scope'] === 'none')
             ? '-'
             : ($res['review_scope'] === 'jurusan' ? 'Admin Jurusan' : 'Admin Prodi');
+
+        $routeStmt = $this->db->prepare("
+            SELECT id, step_order, role_type, role_label, action_type, assigned_user_id
+            FROM approval_routes
+            WHERE document_type_id = :dt_id
+            ORDER BY step_order ASC, id ASC
+        ");
+        $routeStmt->execute(['dt_id' => $id]);
+        $res['approval_routes'] = $routeStmt->fetchAll() ?: [];
+
+        $tmplStmt = $this->db->prepare("
+            SELECT id, name, file_name, file_path, file_size_kb, version, updated_at, created_at
+            FROM document_templates
+            WHERE document_type_id = :dt_id AND is_active = 1
+            ORDER BY id DESC
+            LIMIT 1
+        ");
+        $tmplStmt->execute(['dt_id' => $id]);
+        $res['active_template'] = $tmplStmt->fetch() ?: null;
 
         return $this->hydrateRuleFields($res);
     }
@@ -799,9 +869,15 @@ class DocumentType extends Model {
 
             $newId = (int) $this->db->lastInsertId();
 
-            // Jika alur pejabat / antrean TU, pasang approval_routes standar
+            // Jika alur pejabat / antrean TU, simpan approval_routes dari payload atau fallback standar
             if ($categoryEnum === 'pejabat') {
-                $this->insertDefaultRoutes($newId, $reviewScope);
+                $workflowSteps = is_array($data['workflow_steps'] ?? null) ? $data['workflow_steps'] : [];
+                $workflowActions = is_array($data['workflow_actions'] ?? null) ? $data['workflow_actions'] : [];
+                if (!empty($workflowSteps)) {
+                    $this->syncApprovalRoutes($newId, $reviewScope, $workflowSteps, $workflowActions);
+                } else {
+                    $this->insertDefaultRoutes($newId, $reviewScope);
+                }
             }
 
             $this->db->commit();
@@ -876,7 +952,10 @@ class DocumentType extends Model {
             ], $ruleColumns));
 
             // Sesuaikan approval_routes
-            if ($categoryEnum === 'pejabat') {
+            if (array_key_exists('workflow_steps', $data) && is_array($data['workflow_steps'])) {
+                $workflowActions = is_array($data['workflow_actions'] ?? null) ? $data['workflow_actions'] : [];
+                $this->syncApprovalRoutes($id, $reviewScope, $data['workflow_steps'], $workflowActions);
+            } elseif ($categoryEnum === 'pejabat') {
                 $chk = $this->db->prepare("SELECT COUNT(*) FROM approval_routes WHERE document_type_id = :dt_id");
                 $chk->execute(['dt_id' => $id]);
                 if ((int) $chk->fetchColumn() === 0) {
@@ -1042,6 +1121,55 @@ class DocumentType extends Model {
         }
         if ($scope === 'jurusan' && $unitType !== 'jurusan') {
             throw new \InvalidArgumentException('Jenis dokumen dengan pemeriksaan Jurusan harus dimiliki oleh Jurusan.');
+        }
+    }
+
+    private function syncApprovalRoutes(int $typeId, string $reviewScope, array $workflowSteps, array $workflowActions): void {
+        $delStmt = $this->db->prepare("DELETE FROM approval_routes WHERE document_type_id = :dt_id");
+        $delStmt->execute(['dt_id' => $typeId]);
+
+        if ($reviewScope === 'dosen') {
+            return;
+        }
+
+        $cleanSteps = [];
+        foreach (array_values($workflowSteps) as $idx => $rawStep) {
+            $label = trim((string) $rawStep);
+            if ($label === '') {
+                continue;
+            }
+            $rawAction = strtolower(trim((string) ($workflowActions[$idx] ?? '')));
+            if ($rawAction !== 'verify' && $rawAction !== 'sign') {
+                $rawAction = in_array($label, ['Admin Prodi', 'Admin Jurusan', 'Staff TU', 'Kaprodi'], true)
+                    ? 'verify'
+                    : 'sign';
+            }
+            $cleanSteps[] = ['label' => $label, 'action' => $rawAction];
+        }
+
+        if (empty($cleanSteps)) {
+            $this->insertDefaultRoutes($typeId, $reviewScope);
+            return;
+        }
+
+        $routeStmt = $this->db->prepare("
+            INSERT INTO approval_routes (
+                document_type_id, step_order, role_type, role_label, action_type, assigned_user_id
+            ) VALUES (?, ?, ?, ?, ?, ?)
+        ");
+
+        $order = 1;
+        foreach ($cleanSteps as $step) {
+            $label = $step['label'];
+            $action = $step['action'];
+            if (in_array($label, ['Admin Prodi', 'Admin Jurusan', 'Staff TU'], true)) {
+                $roleType = 'staff_tu';
+            } elseif ($action === 'sign') {
+                $roleType = 'penandatangan';
+            } else {
+                $roleType = 'verifikator';
+            }
+            $routeStmt->execute([$typeId, $order++, $roleType, $label, $action, null]);
         }
     }
 

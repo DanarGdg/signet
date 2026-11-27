@@ -45,6 +45,7 @@ class SubmissionController extends Controller {
         $routeSteps        = [];
         $assignedStaff     = null;
         $systemPlaceholders = [];
+        $activeTemplateId  = null;
 
         if ($selectedTypeParam === 'lainnya') {
             $selectedTypeId = 'lainnya';
@@ -56,7 +57,7 @@ class SubmissionController extends Controller {
                 'category'           => 'langsung_dosen',
                 'academic_unit_name' => $studentUnitName,
             ];
-            $routeSteps = $this->submissionModel->getDefaultRouteStepsForDisplay(0, $selectedType);
+            $routeSteps = $this->submissionModel->getDefaultRouteStepsForDisplay(0, $selectedType, $academicUnitId);
             $assignedStaff = null;
         } elseif (!empty($selectedTypeParam) && is_numeric($selectedTypeParam)) {
             $selectedTypeId = (int) $selectedTypeParam;
@@ -64,8 +65,8 @@ class SubmissionController extends Controller {
                 ? $this->docTypeModel->findActiveTypeForStudent($selectedTypeId, $academicUnitId)
                 : null;
             if ($selectedType) {
-                $routeSteps    = $this->submissionModel->getDefaultRouteStepsForDisplay($selectedTypeId, $selectedType);
                 $systemPlaceholders = $this->docTypeModel->getActiveTemplateMarkers($selectedTypeId, $academicUnitId);
+                $activeTemplateId   = $this->docTypeModel->findActiveTemplateId($selectedTypeId, $academicUnitId);
                 $reviewScope = (string) ($selectedType['review_scope'] ?? 'prodi');
                 $staffCategory = match ($reviewScope) {
                     'jurusan' => 'Admin Jurusan',
@@ -83,6 +84,7 @@ class SubmissionController extends Controller {
                 $assignedStaff = $staffCategory === null
                     ? null
                     : $this->docTypeModel->getStaffByUnit($staffUnitId, $staffCategory);
+                $routeSteps = $this->submissionModel->getDefaultRouteStepsForDisplay($selectedTypeId, $selectedType, $academicUnitId, $assignedStaff);
             } else {
                 $selectedTypeId = null;
             }
@@ -99,6 +101,7 @@ class SubmissionController extends Controller {
             'selectedType'   => $selectedType,
             'routeSteps'     => $routeSteps,
             'systemPlaceholders' => $systemPlaceholders,
+            'activeTemplateId'   => $activeTemplateId,
             'allSigners'     => $allSigners,
             'assignedStaff'  => $assignedStaff,
             'user'           => $user,
