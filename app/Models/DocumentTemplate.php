@@ -8,11 +8,53 @@ use Core\Model;
 class DocumentTemplate extends Model {
     protected string $table = 'document_templates';
 
+    public const BADGE_MAGANG = 'Magang';
+    public const BADGE_UNDANGAN = 'Undangan';
+    public const BADGE_PEMINJAMAN = 'Peminjaman';
+    public const BADGE_KEGIATAN = 'Kegiatan';
+    public const BADGE_INTERNAL = 'Internal';
+    public const BADGE_KETERANGAN = 'Keterangan';
+    public const BADGE_AKADEMIK = 'Akademik';
+    public const BADGE_UMUM = 'Umum';
+
+    /**
+     * Pilihan pill filter kategori fungsional pada katalog /templates Mahasiswa.
+     *
+     * @return array<string, string>
+     */
+    public static function getStudentCatalogFilterOptions(): array {
+        return [
+            'semua'      => 'Semua',
+            'magang'     => self::BADGE_MAGANG,
+            'keterangan' => self::BADGE_KETERANGAN,
+            'kegiatan'   => self::BADGE_KEGIATAN,
+            'akademik'   => self::BADGE_AKADEMIK,
+        ];
+    }
+
+    /**
+     * Pilihan dropdown filter kategori fungsional pada daftar /staff/templates Staff TU.
+     *
+     * @return string[]
+     */
+    public static function getStaffCatalogFilterOptions(): array {
+        return [
+            'Semua',
+            self::BADGE_PEMINJAMAN,
+            self::BADGE_UNDANGAN,
+            self::BADGE_KEGIATAN,
+            self::BADGE_INTERNAL,
+            self::BADGE_AKADEMIK,
+            self::BADGE_KETERANGAN,
+            self::BADGE_MAGANG,
+        ];
+    }
+
     /**
      * Mengambil template dokumen yang aktif untuk unit akademik mahasiswa.
      * Mengisolasi data berdasarkan unit akademik (Boxing Jurusan).
      */
-    public function getTemplatesForUser(int $academicUnitId, ?string $search = null, ?string $category = null): array {
+    public function getTemplatesForUser(int $academicUnitId, ?string $search = null, ?string $categoryBadge = null): array {
         $sql = "
             SELECT dt.*, 
                    dty.name AS type_name, 
@@ -20,8 +62,13 @@ class DocumentTemplate extends Model {
                    dty.category AS type_category,
                    dty.review_scope,
                    dty.requires_letter_number,
+                   dty.editable_rules,
+                   dty.restricted_rules,
+                   dty.format_rules,
+                   dty.system_placeholders,
                    COALESCE(su.name, lu.name, stu.name, 'Admin') AS uploader_name,
-                   COALESCE(au.name, 'Semua Prodi') AS unit_name
+                   COALESCE(au.name, 'Semua Prodi') AS unit_name,
+                   au.type AS academic_unit_type
             FROM {$this->table} dt
             JOIN document_types dty ON dt.document_type_id = dty.id
             LEFT JOIN academic_units au ON dt.academic_unit_id = au.id
@@ -60,17 +107,17 @@ class DocumentTemplate extends Model {
         $stmt->execute($params);
         $rows = $stmt->fetchAll();
 
-        $normalizedCategory = strtolower(trim((string) ($category ?? '')));
-        $filterByCategory = $normalizedCategory !== '' && $normalizedCategory !== 'semua';
+        $normalizedBadgeFilter = strtolower(trim((string) ($categoryBadge ?? '')));
+        $filterByBadge = $normalizedBadgeFilter !== '' && $normalizedBadgeFilter !== 'semua';
 
         $filtered = [];
         $docTypeIds = [];
         foreach ($rows as $row) {
             $badge = self::resolveCategoryBadge(
                 (string) ($row['name'] ?? ''),
-                (string) ($row['type_category'] ?? '')
+                DocumentType::resolveCategory($row)
             );
-            if ($filterByCategory && strtolower($badge) !== $normalizedCategory) {
+            if ($filterByBadge && strtolower($badge) !== $normalizedBadgeFilter) {
                 continue;
             }
             $row['category_badge'] = $badge;
@@ -88,10 +135,7 @@ class DocumentTemplate extends Model {
         $routeLabelsByType = (new DocumentType())->getNonStaffApprovalRouteLabelsByTypeIds(array_values($docTypeIds));
         foreach ($filtered as &$row) {
             $docTypeId = (int) ($row['document_type_id'] ?? 0);
-            $row['approval_flow_steps'] = self::resolveCatalogFlowSteps(
-                $row,
-                $routeLabelsByType[$docTypeId] ?? []
-            );
+            $row = self::enrichCatalogRow($row, $routeLabelsByType[$docTypeId] ?? []);
         }
         unset($row);
 
@@ -99,71 +143,63 @@ class DocumentTemplate extends Model {
     }
 
     /**
-     * Membangun ringkasan langkah ALUR PENGESAHAN untuk kartu katalog /templates Mahasiswa
-     * secara dinamis dari kategori Jenis Dokumen, Lingkup Pemeriksaan, dan Rute Persetujuan Default
-     * tanpa fallback hardcoded Kaprodi -> Kajur.
+     * Melengkapi satu baris template katalog dengan badge kategori fungsional dan
+     * daftar langkah ALUR PENGESAHAN berbasis database.
      *
-     * @param array<string, mixed> $template
+     * @param array<string, mixed> $row
      * @param string[] $routeLabels
-     * @return string[]
+     * @return array<string, mixed>
      */
-    public static function resolveCatalogFlowSteps(array $template, array $routeLabels = []): array {
-        $category = DocumentType::resolveCategory($template, DocumentType::CATEGORY_PEJABAT);
-        if ($category === DocumentType::CATEGORY_TANDA_TANGAN_MANDIRI) {
-            return ['Tanda Tangan Mandiri'];
+    public static function enrichCatalogRow(array $row, array $routeLabels = []): array {
+        if (empty($row['category_badge'])) {
+            $row['category_badge'] = self::resolveCategoryBadge(
+                (string) ($row['name'] ?? ''),
+                DocumentType::resolveCategory($row)
+            );
         }
-
-        $cleanLabels = array_values(array_filter(array_map(
-            static fn ($label): string => trim((string) $label),
-            $routeLabels
-        ), static fn (string $label): bool => $label !== ''));
-
-        if ($category === DocumentType::CATEGORY_LANGSUNG_DOSEN) {
-            return $cleanLabels !== [] ? $cleanLabels : ['Dosen Tujuan'];
+        if (!isset($row['approval_flow_steps']) || !is_array($row['approval_flow_steps'])) {
+            $row['approval_flow_steps'] = DocumentType::resolveDefaultFlowStepLabels($row, $routeLabels);
         }
-
-        $reviewScope = strtolower(trim((string) ($template['review_scope'] ?? '')));
-        $steps = [];
-        if (in_array($reviewScope, [DocumentType::REVIEW_SCOPE_PRODI, DocumentType::REVIEW_SCOPE_JURUSAN], true)) {
-            $steps[] = 'Diperiksa TU';
-        }
-
-        return array_merge($steps, $cleanLabels);
+        return $row;
     }
 
     /**
-     * Memetakan nama/kategori template menjadi kategori badge untuk antarmuka.
+     * Memetakan nama/kategori template menjadi kategori badge fungsional untuk antarmuka.
      */
     public static function resolveCategoryBadge(string $name, ?string $typeCategory = null): string {
         $n = strtolower($name);
         if (str_contains($n, 'magang')) {
-            return 'Magang';
+            return self::BADGE_MAGANG;
         }
         if (str_contains($n, 'undangan') || str_contains($n, 'narasumber')) {
-            return 'Undangan';
+            return self::BADGE_UNDANGAN;
         }
         if (str_contains($n, 'peminjaman') || str_contains($n, 'laboratorium') || str_contains($n, 'ruang')) {
-            return 'Peminjaman';
+            return self::BADGE_PEMINJAMAN;
         }
         if (str_contains($n, 'kegiatan') || str_contains($n, 'lomba') || str_contains($n, 'mbkm')) {
-            return 'Kegiatan';
+            return self::BADGE_KEGIATAN;
         }
         if (str_contains($n, 'nota') || str_contains($n, 'internal')) {
-            return 'Internal';
+            return self::BADGE_INTERNAL;
         }
         if (str_contains($n, 'keterangan')) {
-            return 'Keterangan';
+            return self::BADGE_KETERANGAN;
         }
         if (str_contains($n, 'cuti') || str_contains($n, 'aktif') || str_contains($n, 'akademik') || str_contains($n, 'pkl') || str_contains($n, 'ta')) {
-            return 'Akademik';
+            return self::BADGE_AKADEMIK;
         }
         if (!empty($typeCategory)) {
             $tc = strtolower($typeCategory);
-            if ($tc === 'pejabat') return 'Akademik';
-            if ($tc === 'langsung_dosen') return 'Akademik';
-            if ($tc === 'tanda_tangan_mandiri') return 'Akademik';
+            if (in_array($tc, [
+                DocumentType::CATEGORY_PEJABAT,
+                DocumentType::CATEGORY_LANGSUNG_DOSEN,
+                DocumentType::CATEGORY_TANDA_TANGAN_MANDIRI,
+            ], true)) {
+                return self::BADGE_AKADEMIK;
+            }
         }
-        return 'Umum';
+        return self::BADGE_UMUM;
     }
 
     /**

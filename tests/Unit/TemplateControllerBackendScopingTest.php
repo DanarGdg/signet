@@ -657,6 +657,11 @@ PHP, '.tmp_tpl_stream_');
             if (($row['approval_flow_steps'] ?? null) !== $expected['steps']) {
                 throw new RuntimeException("approval_flow_steps template ID {$tplId} diharapkan " . json_encode($expected['steps']) . ', didapat: ' . json_encode($row['approval_flow_steps'] ?? null));
             }
+            foreach (['category', 'editable_rules', 'restricted_rules', 'format_rules', 'system_placeholders', 'academic_unit_type', 'unit_name'] as $requiredKey) {
+                if (!array_key_exists($requiredKey, $row)) {
+                    throw new RuntimeException("getTemplatesForUser() harus menyertakan kolom '{$requiredKey}' untuk template ID {$tplId}.");
+                }
+            }
         }
 
         // Verifikasi filter pill kategori selaras dengan category_badge fungsional

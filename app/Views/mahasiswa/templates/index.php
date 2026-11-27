@@ -67,13 +67,7 @@ $totalTemplatesCount = count($templates);
     <!-- Category Pills -->
     <div class="category-pills" style="display: flex; gap: 8px; font-size: 15px; flex-wrap: wrap;">
         <?php
-        $categories = [
-            'semua'      => 'Semua',
-            'magang'     => 'Magang',
-            'keterangan' => 'Keterangan',
-            'kegiatan'   => 'Kegiatan',
-            'akademik'   => 'Akademik',
-        ];
+        $categories = \App\Models\DocumentTemplate::getStudentCatalogFilterOptions();
         foreach ($categories as $key => $label):
             $isActive = (strtolower($currentCategory) === $key);
         ?>
@@ -95,15 +89,9 @@ $totalTemplatesCount = count($templates);
     <div class="template-grid" style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px;">
         <?php foreach ($templates as $index => $tmpl): ?>
         <?php
-            $categoryBadge = !empty($tmpl['category_badge'])
-                ? (string) $tmpl['category_badge']
-                : \App\Models\DocumentTemplate::resolveCategoryBadge(
-                    (string) ($tmpl['name'] ?? ''),
-                    (string) ($tmpl['category'] ?? $tmpl['type_category'] ?? '')
-                );
-            $flowSteps = isset($tmpl['approval_flow_steps']) && is_array($tmpl['approval_flow_steps'])
-                ? $tmpl['approval_flow_steps']
-                : \App\Models\DocumentTemplate::resolveCatalogFlowSteps($tmpl);
+            $card = \App\Models\DocumentTemplate::enrichCatalogRow($tmpl);
+            $categoryBadge = (string) $card['category_badge'];
+            $flowSteps = $card['approval_flow_steps'];
         ?>
         <div class="template-card" data-card-index="<?= (int)$index ?>" style="background: #FFFFFF; border: 1px solid #DDE3EC; border-radius: 4px; padding: 20px; display: flex; flex-direction: column; justify-content: space-between; position: relative;">
             <div>

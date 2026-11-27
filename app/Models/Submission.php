@@ -52,15 +52,15 @@ class Submission extends Model {
     private static function resolveNonPejabatDisplaySteps(string $category): ?array {
         if ($category === DocumentType::CATEGORY_LANGSUNG_DOSEN) {
             return [
-                ['label' => 'Dosen Tujuan', 'sub' => 'Menunggu pemilihan dosen', 'type' => 'current', 'badge' => 'Tanda Tangan', 'is_dosen_target' => true],
-                ['label' => 'Selesai',      'sub' => 'Dokumen dapat diunduh',     'type' => 'end',     'badge' => null],
+                ['label' => DocumentType::FLOW_STEP_DOSEN_TUJUAN, 'sub' => 'Menunggu pemilihan dosen', 'type' => 'current', 'badge' => 'Tanda Tangan', 'is_dosen_target' => true],
+                ['label' => 'Selesai',                            'sub' => 'Dokumen dapat diunduh',     'type' => 'end',     'badge' => null],
             ];
         }
 
         if ($category === DocumentType::CATEGORY_TANDA_TANGAN_MANDIRI) {
             return [
-                ['label' => 'Tanda Tangan Mandiri', 'sub' => 'Mahasiswa',                   'type' => 'current', 'badge' => 'Tanda Tangan'],
-                ['label' => 'Selesai',              'sub' => 'Dokumen sah bertanda tangan', 'type' => 'end',     'badge' => null],
+                ['label' => DocumentType::FLOW_STEP_TANDA_TANGAN_MANDIRI, 'sub' => 'Mahasiswa',                   'type' => 'current', 'badge' => 'Tanda Tangan'],
+                ['label' => 'Selesai',                                    'sub' => 'Dokumen sah bertanda tangan', 'type' => 'end',     'badge' => null],
             ];
         }
 
@@ -72,12 +72,12 @@ class Submission extends Model {
      *
      * @return array<string, mixed>|null
      */
-    private static function buildTuReviewStep(string $reviewScope, ?array $assignedStaff = null): ?array {
-        if (!in_array($reviewScope, [DocumentType::REVIEW_SCOPE_PRODI, DocumentType::REVIEW_SCOPE_JURUSAN], true)) {
+    private static function buildTuReviewStep(?string $tuReviewScope, ?array $assignedStaff = null): ?array {
+        if ($tuReviewScope === null) {
             return null;
         }
 
-        $examinerLabel = $reviewScope === DocumentType::REVIEW_SCOPE_JURUSAN ? 'Admin Jurusan' : 'Admin Prodi';
+        $examinerLabel = $tuReviewScope === DocumentType::REVIEW_SCOPE_JURUSAN ? 'Admin Jurusan' : 'Admin Prodi';
         if (!empty($assignedStaff['name'])) {
             $staffUnit = !empty($assignedStaff['unit_name']) ? $assignedStaff['unit_name'] : $examinerLabel;
             $staffSub  = $assignedStaff['name'] . "\n" . $staffUnit;
@@ -85,7 +85,7 @@ class Submission extends Model {
             $staffSub = $examinerLabel;
         }
 
-        return ['label' => 'Diperiksa TU', 'sub' => $staffSub, 'type' => 'current', 'badge' => 'Periksa'];
+        return ['label' => DocumentType::FLOW_STEP_DIPERIKSA_TU, 'sub' => $staffSub, 'type' => 'current', 'badge' => 'Periksa'];
     }
 
     /**
@@ -105,8 +105,9 @@ class Submission extends Model {
 
         // Jalur pejabat (default)
         $reviewScope = strtolower(trim((string) ($docType['review_scope'] ?? DocumentType::REVIEW_SCOPE_PRODI)));
+        $tuReviewScope = DocumentType::resolveTuReviewScope($docType, DocumentType::REVIEW_SCOPE_PRODI);
         $steps = [];
-        $tuStep = self::buildTuReviewStep($reviewScope, $assignedStaff);
+        $tuStep = self::buildTuReviewStep($tuReviewScope, $assignedStaff);
         if ($tuStep !== null) {
             $steps[] = $tuStep;
         }

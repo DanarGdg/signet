@@ -18,6 +18,10 @@ class DocumentType extends Model {
     public const REVIEW_SCOPE_NONE = 'none';
     public const REVIEW_SCOPE_DOSEN = 'dosen';
 
+    public const FLOW_STEP_DIPERIKSA_TU = 'Diperiksa TU';
+    public const FLOW_STEP_DOSEN_TUJUAN = 'Dosen Tujuan';
+    public const FLOW_STEP_TANDA_TANGAN_MANDIRI = 'Tanda Tangan Mandiri';
+
     private const REVIEW_SCOPES = [
         self::REVIEW_SCOPE_PRODI,
         self::REVIEW_SCOPE_JURUSAN,
@@ -42,6 +46,60 @@ class DocumentType extends Model {
             }
         }
         return $default;
+    }
+
+    /**
+     * Mengembalikan Lingkup Pemeriksaan Staff TU ('prodi' | 'jurusan') bila Jenis Dokumen
+     * melalui pemeriksaan TU, atau null untuk jalur non-pejabat / lingkup selain prodi/jurusan.
+     *
+     * @param array<string, mixed>|null $docType
+     */
+    public static function resolveTuReviewScope(?array $docType, string $defaultReviewScope = ''): ?string {
+        $docCategory = self::resolveCategory($docType);
+        if (in_array($docCategory, [self::CATEGORY_TANDA_TANGAN_MANDIRI, self::CATEGORY_LANGSUNG_DOSEN], true)) {
+            return null;
+        }
+
+        $reviewScope = strtolower(trim((string) ($docType['review_scope'] ?? $defaultReviewScope)));
+        return in_array($reviewScope, [self::REVIEW_SCOPE_PRODI, self::REVIEW_SCOPE_JURUSAN], true)
+            ? $reviewScope
+            : null;
+    }
+
+    /**
+     * Menyaring dan menormalisasi daftar label tahapan rute persetujuan.
+     *
+     * @param array<int, mixed> $labels
+     * @return string[]
+     */
+    private static function normalizeStepLabels(array $labels): array {
+        return array_values(array_filter(array_map(
+            static fn ($label): string => trim((string) $label),
+            $labels
+        ), static fn (string $label): bool => $label !== ''));
+    }
+
+    /**
+     * Membangun urutan label langkah alur pengesahan default berdasarkan kategori Jenis Dokumen,
+     * Lingkup Pemeriksaan, dan label Rute Persetujuan Default dari database (tanpa fallback Kaprodi -> Kajur).
+     *
+     * @param array<string, mixed> $docType
+     * @param string[] $routeLabels
+     * @return string[]
+     */
+    public static function resolveDefaultFlowStepLabels(array $docType, array $routeLabels = []): array {
+        $category = self::resolveCategory($docType, self::CATEGORY_PEJABAT);
+        if ($category === self::CATEGORY_TANDA_TANGAN_MANDIRI) {
+            return [self::FLOW_STEP_TANDA_TANGAN_MANDIRI];
+        }
+
+        $cleanLabels = self::normalizeStepLabels($routeLabels);
+        if ($category === self::CATEGORY_LANGSUNG_DOSEN) {
+            return $cleanLabels !== [] ? $cleanLabels : [self::FLOW_STEP_DOSEN_TUJUAN];
+        }
+
+        $steps = self::resolveTuReviewScope($docType) !== null ? [self::FLOW_STEP_DIPERIKSA_TU] : [];
+        return array_merge($steps, $cleanLabels);
     }
 
     /**
@@ -203,22 +261,12 @@ class DocumentType extends Model {
             ];
         }
 
-        $docCategory = self::resolveCategory($docType);
-        $reviewScope = strtolower(trim((string) ($docType['review_scope'] ?? '')));
-
-        $tuReviewScope = null;
-        if (!in_array($docCategory, [self::CATEGORY_TANDA_TANGAN_MANDIRI, self::CATEGORY_LANGSUNG_DOSEN], true)
-            && in_array($reviewScope, [self::REVIEW_SCOPE_PRODI, self::REVIEW_SCOPE_JURUSAN], true)
-        ) {
-            $tuReviewScope = $reviewScope;
-        }
-
         return [
             'editable_rules'    => $rules['editable_rules'],
             'restricted_rules'  => $rules['restricted_rules'],
             'format_rules'      => $rules['format_rules'],
             'placeholder_items' => $placeholderItems,
-            'tu_review_scope'   => $tuReviewScope,
+            'tu_review_scope'   => self::resolveTuReviewScope($docType),
         ];
     }
 
@@ -620,10 +668,7 @@ class DocumentType extends Model {
         ");
         $stmt->execute(['dt_id' => $documentTypeId]);
         $rows = $stmt->fetchAll(PDO::FETCH_COLUMN) ?: [];
-        return array_values(array_filter(array_map(
-            static fn ($label): string => trim((string) $label),
-            $rows
-        ), static fn (string $label): bool => $label !== ''));
+        return self::normalizeStepLabels($rows);
     }
 
     /**
