@@ -531,7 +531,7 @@ INSERT INTO permintaan_dosen (
  DATE_SUB(CURDATE(), INTERVAL 1 DAY), CURDATE(),
  'Admin Prodi Teknik Informatika', 'Kajur',
  'Untuk kelengkapan laporan BKD semester ganjil.',
- 'selesai', 'storage/templates/template_surat_aktif_jtik.pdf', 'surat_tugas_workshop_ai_budi.pdf', 124500,
+ 'selesai', 'uploads/permintaan_dosen/selesai/Surat_Tugas_Pengabdian_Masyarakat_Final.pdf', 'surat_tugas_workshop_ai_budi.pdf', 124500,
  DATE_SUB(NOW(), INTERVAL 1 DAY), 'Surat tugas telah disahkan dan siap diunduh.',
  0, NULL,
  DATE_SUB(NOW(), INTERVAL 5 DAY), DATE_SUB(NOW(), INTERVAL 1 DAY)),
@@ -559,8 +559,8 @@ INSERT INTO permintaan_dosen (
 INSERT INTO lampiran_permintaan_dosen (
     id, request_id, file_name, file_path, file_size, file_type, uploaded_at
 ) VALUES
-(5001, 5001, 'daftar_tim_gemastik.pdf', 'storage/templates/template_surat_aktif_jtik.pdf', 124500, 'pdf', DATE_SUB(NOW(), INTERVAL 1 DAY)),
-(5002, 5002, 'draft_mou_telkom.pdf',    'storage/templates/template_surat_aktif_jtik.pdf', 124500, 'pdf', DATE_SUB(NOW(), INTERVAL 3 DAY));
+(5001, 5001, 'daftar_tim_gemastik.pdf', 'uploads/permintaan_dosen/tor_kegiatan.pdf', 124500, 'pdf', DATE_SUB(NOW(), INTERVAL 1 DAY)),
+(5002, 5002, 'draft_mou_telkom.pdf',    'uploads/permintaan_dosen/rundown.pdf', 124500, 'pdf', DATE_SUB(NOW(), INTERVAL 3 DAY));
 
 -- ----------------------------------------------------------------------------
 -- 7. Notifikasi & Jejak Audit Uji (ID 5001+)
