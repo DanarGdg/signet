@@ -365,19 +365,31 @@ class Document extends Model {
         $rawSteps = $stmt->fetchAll();
 
         $steps = [];
+        $terminalOrHalted = ['signed', 'rejected', 'revision_needed', 'withdrawn'];
         foreach ($rawSteps as $st) {
-            $action = match ($st['action_type']) {
-                'verify' => 'approve',
-                'sign'   => 'sign',
-                default  => $st['action_type'] === 'review' ? 'review' : 'approve',
-            };
+            $stepOrder = (int) $st['step_order'];
+            $isStaffTu = ($st['role_type'] === 'staff_tu' || $stepOrder === 0);
+
+            if ($isStaffTu) {
+                $action = 'review';
+            } else {
+                $action = match ($st['action_type']) {
+                    'verify' => 'approve',
+                    'sign'   => 'sign',
+                    default  => $st['action_type'] === 'review' ? 'review' : 'approve',
+                };
+            }
 
             if ($st['raw_step_status'] === 'approved') {
                 $viewStatus = 'done';
             } elseif ($st['raw_step_status'] === 'rejected') {
                 $viewStatus = 'rejected';
             } else {
-                if ($rawStatus !== 'signed' && $rawStatus !== 'rejected' && (int)$st['step_order'] === $currentStep) {
+                if (in_array($rawStatus, $terminalOrHalted, true)) {
+                    $viewStatus = 'pending';
+                } elseif ($isStaffTu) {
+                    $viewStatus = ($rawStatus === 'checking_staff') ? 'active' : 'pending';
+                } elseif ($rawStatus !== 'checking_staff' && $stepOrder === $currentStep) {
                     $viewStatus = 'active';
                 } else {
                     $viewStatus = 'pending';
@@ -404,7 +416,37 @@ class Document extends Model {
     /**
      * Mengambil dokumen berstatus aktif (Dalam Proses) (Layar 3, Query 3.2).
      */
+    private function buildProgressSelectSql(): string {
+        return "
+            CASE
+                WHEN d.route_type = 'tanda_tangan_mandiri' THEN 1
+                ELSE (SELECT COUNT(*) FROM document_approval_steps das_cnt WHERE das_cnt.document_id = d.id)
+            END AS total_steps,
+            CASE
+                WHEN d.route_type = 'tanda_tangan_mandiri' THEN 1
+                WHEN d.status = 'checking_staff' THEN 1
+                WHEN d.status = 'signed' THEN (SELECT COUNT(*) FROM document_approval_steps das_cnt WHERE das_cnt.document_id = d.id)
+                WHEN d.status IN ('revision_needed', 'rejected') THEN (
+                    SELECT COUNT(*) FROM document_approval_steps das_pos
+                    WHERE das_pos.document_id = d.id
+                      AND das_pos.step_order <= COALESCE(
+                          (SELECT MIN(das_r.step_order) FROM document_approval_steps das_r WHERE das_r.document_id = d.id AND das_r.status = 'rejected'),
+                          d.current_step
+                      )
+                )
+                ELSE (
+                    SELECT COUNT(*) FROM document_approval_steps das_pos
+                    WHERE das_pos.document_id = d.id AND das_pos.step_order <= d.current_step
+                )
+            END AS current_step_display
+        ";
+    }
+
+    /**
+     * Mengambil dokumen dalam proses (Layar 2).
+     */
     public function getInProgress(int $userId, string $status = 'all', ?string $search = null, ?int $typeId = null): array {
+        $progressSql = $this->buildProgressSelectSql();
         $sql = "
             SELECT d.id, 
                    d.submission_code,
@@ -414,19 +456,7 @@ class Document extends Model {
                    dt.category AS document_category,
                    d.status,
                    d.current_step,
-                   CASE
-                       WHEN d.route_type = 'tanda_tangan_mandiri' THEN 1
-                       ELSE (SELECT COUNT(*) FROM document_approval_steps das_cnt WHERE das_cnt.document_id = d.id)
-                   END AS total_steps,
-                   CASE
-                       WHEN d.route_type = 'tanda_tangan_mandiri' THEN 1
-                       WHEN d.status = 'checking_staff' THEN 1
-                       WHEN d.status = 'signed' THEN (SELECT COUNT(*) FROM document_approval_steps das_cnt WHERE das_cnt.document_id = d.id)
-                       ELSE (
-                           SELECT COUNT(*) FROM document_approval_steps das_pos
-                           WHERE das_pos.document_id = d.id AND das_pos.step_order <= d.current_step
-                       )
-                   END AS current_step_display,
+                   {$progressSql},
                    (d.route_type = 'langsung_dosen') AS is_direct_to_lecturer,
                    COALESCE(lect_step.name, staff_step.name, step_cur.role_label, 'Staff TU') AS assigned_staff_name,
                    COALESCE(signer_info.name, '-') AS target_signer_name,
@@ -515,6 +545,7 @@ class Document extends Model {
      * Mengambil dokumen berstatus perlu revisi (Layar 3 & 4).
      */
     public function getRevisions(int $userId, ?string $filterRole = 'all', ?string $search = null): array {
+        $progressSql = $this->buildProgressSelectSql();
         $sql = "
             SELECT d.id, 
                    d.submission_code,
@@ -523,22 +554,7 @@ class Document extends Model {
                    dt.name AS document_type_name,
                    d.status,
                    d.current_step,
-                   CASE
-                       WHEN d.route_type = 'tanda_tangan_mandiri' THEN 1
-                       ELSE (SELECT COUNT(*) FROM document_approval_steps das_cnt WHERE das_cnt.document_id = d.id)
-                   END AS total_steps,
-                   CASE
-                       WHEN d.route_type = 'tanda_tangan_mandiri' THEN 1
-                       WHEN d.status = 'signed' THEN (SELECT COUNT(*) FROM document_approval_steps das_cnt WHERE das_cnt.document_id = d.id)
-                       ELSE (
-                           SELECT COUNT(*) FROM document_approval_steps das_pos
-                           WHERE das_pos.document_id = d.id
-                             AND das_pos.step_order <= COALESCE(
-                                 (SELECT MIN(das_r.step_order) FROM document_approval_steps das_r WHERE das_r.document_id = d.id AND das_r.status = 'rejected'),
-                                 d.current_step
-                             )
-                       )
-                   END AS current_step_display,
+                   {$progressSql},
                    COALESCE(lect_rej.name, staff_rej.name, das_rej.role_label, 'Admin Prodi') AS rejected_by_name,
                    COALESCE(lect_rej.name, staff_rej.name, das_rej.role_label, 'Admin Prodi') AS assigned_staff_name,
                    COALESCE(das_rej.action_at, d.updated_at) AS rejected_at,
@@ -1570,8 +1586,8 @@ class Document extends Model {
                 ];
             }
 
-            // Hapus langkah pending sebelumnya untuk dokumen ini
-            $delStmt = $db->prepare("DELETE FROM document_approval_steps WHERE document_id = :doc_id AND status = 'pending'");
+            // Hapus langkah pending sebelumnya untuk dokumen ini (pertahankan baris staff_tu)
+            $delStmt = $db->prepare("DELETE FROM document_approval_steps WHERE document_id = :doc_id AND status = 'pending' AND role_type != 'staff_tu'");
             $delStmt->execute(['doc_id' => $documentId]);
 
             // Masukkan langkah-langkah alur baru

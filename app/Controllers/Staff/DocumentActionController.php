@@ -102,7 +102,8 @@ class DocumentActionController extends Controller {
 
         try {
             if ($rejectType === 'rejected') {
-                DocumentWorkflow::rejectDocument($docId, $userId, $reason);
+                $activeStep = (($doc['status'] ?? '') === 'checking_staff') ? 0 : (int) ($doc['current_step'] ?? 1);
+                DocumentWorkflow::rejectDocument($docId, $userId, $reason, $activeStep);
                 $msg = "Dokumen #{$doc['submission_code']} telah ditolak.";
             } else {
                 DocumentWorkflow::returnForRevisionByStaff($docId, $userId, $reason);
