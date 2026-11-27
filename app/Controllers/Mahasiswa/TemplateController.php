@@ -49,12 +49,14 @@ class TemplateController extends Controller {
         $docTypeId = (int) ($template['document_type_id'] ?? 1);
         $approvalRoutes = $submissionModel->getDefaultApprovalRoutes($docTypeId);
         $routeSteps = $submissionModel->getDefaultRouteStepsForDisplay($docTypeId, $template);
+        $editingRules = DocumentType::resolveEditingRules($template, $approvalRoutes);
 
         $this->render('mahasiswa.templates.detail', [
             'title'          => $template['name'],
             'template'       => $template,
             'approvalRoutes' => $approvalRoutes,
             'routeSteps'     => $routeSteps,
+            'editingRules'   => $editingRules,
         ], 'app');
     }
 

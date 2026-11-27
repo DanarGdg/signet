@@ -96,6 +96,100 @@ class DocumentType extends Model {
     }
 
     /**
+     * Menguraikan keempat kolom aturan template (editable_rules, restricted_rules,
+     * format_rules, system_placeholders) dalam satu pintu.
+     *
+     * @param array<string, mixed> $row
+     * @return array{
+     *     editable_rules: string[],
+     *     restricted_rules: string[],
+     *     format_rules: string[],
+     *     system_placeholders: string[]
+     * }
+     */
+    public static function parseRuleColumns(array $row, string $prefix = '', mixed $overridePlaceholders = null): array {
+        $overrideList = self::parseRuleItems($overridePlaceholders, true);
+        $fallbackList = self::parseRuleItems($row[$prefix . 'system_placeholders'] ?? null, true);
+
+        return [
+            'editable_rules'      => self::parseRuleItems($row[$prefix . 'editable_rules'] ?? null, false),
+            'restricted_rules'    => self::parseRuleItems($row[$prefix . 'restricted_rules'] ?? null, false),
+            'format_rules'        => self::parseRuleItems($row[$prefix . 'format_rules'] ?? null, false),
+            'system_placeholders' => $overrideList !== [] ? $overrideList : $fallbackList,
+        ];
+    }
+
+    /**
+     * Menyiapkan data domain kartu Aturan Pengeditan murni dari basis data:
+     * daftar aturan terurai, daftar token penanda beserta label jabatan penandatangan
+     * (action_type = 'sign') dari approval_routes bila relevan, serta lingkup pemeriksaan TU
+     * ('prodi' | 'jurusan' | null) tanpa teks UI hardcoded.
+     *
+     * @param array<string, mixed> $docType
+     * @param array<int, array<string, mixed>> $approvalRoutes
+     * @return array{
+     *     editable_rules: string[],
+     *     restricted_rules: string[],
+     *     format_rules: string[],
+     *     placeholder_items: array<int, array{token: string, role_label: ?string}>,
+     *     tu_review_scope: ?string
+     * }
+     */
+    public static function resolveEditingRules(array $docType, array $approvalRoutes = []): array {
+        $rules = self::parseRuleColumns($docType);
+
+        $roleByToken = [];
+        $dosenRoleLabel = null;
+        foreach ($approvalRoutes as $route) {
+            if (($route['role_type'] ?? '') === 'staff_tu' || ($route['action_type'] ?? '') !== 'sign') {
+                continue;
+            }
+            $roleLabel = trim((string) ($route['role_label'] ?? ''));
+            if ($roleLabel === '') {
+                continue;
+            }
+            $marker = self::signatureMarkerForRole($roleLabel);
+            if (!isset($roleByToken[$marker])) {
+                $roleByToken[$marker] = $roleLabel;
+            }
+            if ($dosenRoleLabel === null && str_contains(strtolower($roleLabel), 'dosen')) {
+                $dosenRoleLabel = $roleLabel;
+            }
+        }
+
+        $placeholderItems = [];
+        foreach ($rules['system_placeholders'] as $token) {
+            $normalizedToken = strtolower($token);
+            $roleLabel = $roleByToken[$normalizedToken] ?? null;
+            if ($roleLabel === null && $normalizedToken === '{{ttd_dosen}}' && $dosenRoleLabel !== null) {
+                $roleLabel = $dosenRoleLabel;
+            }
+            $placeholderItems[] = [
+                'token'      => $token,
+                'role_label' => $roleLabel,
+            ];
+        }
+
+        $docCategory = strtolower(trim((string) ($docType['type_category'] ?? $docType['category'] ?? '')));
+        $reviewScope = strtolower(trim((string) ($docType['review_scope'] ?? '')));
+
+        $tuReviewScope = null;
+        if (!in_array($docCategory, ['tanda_tangan_mandiri', 'langsung_dosen'], true)
+            && in_array($reviewScope, ['prodi', 'jurusan'], true)
+        ) {
+            $tuReviewScope = $reviewScope;
+        }
+
+        return [
+            'editable_rules'    => $rules['editable_rules'],
+            'restricted_rules'  => $rules['restricted_rules'],
+            'format_rules'      => $rules['format_rules'],
+            'placeholder_items' => $placeholderItems,
+            'tu_review_scope'   => $tuReviewScope,
+        ];
+    }
+
+    /**
      * Mengembalikan ID versi template aktif yang paling sesuai dengan Unit Akademik,
      * atau null jika tidak ada template aktif.
      */
@@ -1120,10 +1214,7 @@ class DocumentType extends Model {
     }
 
     private function hydrateRuleFields(array $row): array {
-        foreach (['editable_rules', 'restricted_rules', 'format_rules', 'system_placeholders'] as $field) {
-            $row[$field] = $this->decodeTemplateRules($row[$field] ?? null);
-        }
-        return $row;
+        return array_merge($row, self::parseRuleColumns($row));
     }
 
     private function assertScopeMatchesUnit(string $scope, array $unit): void {

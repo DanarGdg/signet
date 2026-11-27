@@ -13,9 +13,11 @@ use Core\Response;
 use PDO;
 use RuntimeException;
 use Tests\Support\IsolatedPhpRunner;
+use Tests\Support\SeededTemplateRulesFixtures;
 use Throwable;
 
 require_once dirname(__DIR__) . '/Support/IsolatedPhpRunner.php';
+require_once dirname(__DIR__) . '/Support/SeededTemplateRulesFixtures.php';
 
 /**
  * Test Suite untuk Issue 01: Integrasi Data Backend & Scoping Controller Template
@@ -431,65 +433,21 @@ PHP, '.tmp_tpl_stream_');
      * format_rules, serta system_placeholders murni dari database untuk REC-LOMBA (ID 7) dan SBM-01 (ID 10).
      */
     public function testGetDetailsByIdParsesDatabaseRulesForLombaAndSbmWithoutHardcodedFallback(): void {
-        $lomba = $this->templateModel->getDetailsById(7, 2);
-        if (!$lomba) {
-            throw new RuntimeException('Template REC-LOMBA (ID 7) harus ditemukan untuk Mahasiswa TI.');
-        }
-
-        $expectedLombaEditable = [
-            'Nama, NIM, dan program studi peserta',
-            'Nama kompetisi, penyelenggara, dan tanggal pelaksanaan',
-            'Judul karya atau kategori lomba',
-        ];
-        $expectedLombaRestricted = [
-            'Kop surat resmi dan logo PNJ',
-            'Susunan paragraf rekomendasi pimpinan',
-            'Blok tanda tangan Kajur dan penanda sistem',
-        ];
-        $expectedFormat = [
-            'Times New Roman 12 • Kertas A4',
-            'Simpan dan unggah dalam format PDF maksimal 5 MB',
+        $cases = [
+            'REC-LOMBA (ID 7)' => [7, SeededTemplateRulesFixtures::REC_LOMBA],
+            'SBM-01 (ID 10)'   => [10, SeededTemplateRulesFixtures::SBM_01],
         ];
 
-        if (($lomba['editable_rules'] ?? null) !== $expectedLombaEditable) {
-            throw new RuntimeException('editable_rules REC-LOMBA tidak sesuai database: ' . json_encode($lomba['editable_rules'] ?? null));
-        }
-        if (($lomba['restricted_rules'] ?? null) !== $expectedLombaRestricted) {
-            throw new RuntimeException('restricted_rules REC-LOMBA tidak sesuai database: ' . json_encode($lomba['restricted_rules'] ?? null));
-        }
-        if (($lomba['format_rules'] ?? null) !== $expectedFormat) {
-            throw new RuntimeException('format_rules REC-LOMBA tidak sesuai database: ' . json_encode($lomba['format_rules'] ?? null));
-        }
-        if (($lomba['system_placeholders'] ?? null) !== ['{{nomor_surat}}', '{{ttd_kajur}}', '{{qr_verifikasi}}']) {
-            throw new RuntimeException('system_placeholders REC-LOMBA tidak sesuai database: ' . json_encode($lomba['system_placeholders'] ?? null));
-        }
-
-        $sbm = $this->templateModel->getDetailsById(10, 2);
-        if (!$sbm) {
-            throw new RuntimeException('Template SBM-01 (ID 10) harus ditemukan untuk Mahasiswa TI.');
-        }
-
-        $expectedSbmEditable = [
-            'Nama lengkap, NIM, dan program studi',
-            'Tanggal pernyataan bebas pustaka',
-        ];
-        $expectedSbmRestricted = [
-            'Kop dan judul surat pernyataan',
-            'Isi pernyataan bebas pinjaman perpustakaan',
-            'Penanda tanda tangan mandiri dan QR verifikasi',
-        ];
-
-        if (($sbm['editable_rules'] ?? null) !== $expectedSbmEditable) {
-            throw new RuntimeException('editable_rules SBM-01 tidak sesuai database: ' . json_encode($sbm['editable_rules'] ?? null));
-        }
-        if (($sbm['restricted_rules'] ?? null) !== $expectedSbmRestricted) {
-            throw new RuntimeException('restricted_rules SBM-01 tidak sesuai database: ' . json_encode($sbm['restricted_rules'] ?? null));
-        }
-        if (($sbm['format_rules'] ?? null) !== $expectedFormat) {
-            throw new RuntimeException('format_rules SBM-01 tidak sesuai database: ' . json_encode($sbm['format_rules'] ?? null));
-        }
-        if (($sbm['system_placeholders'] ?? null) !== ['{{ttd_saya}}', '{{qr_verifikasi}}']) {
-            throw new RuntimeException('system_placeholders SBM-01 tidak sesuai database: ' . json_encode($sbm['system_placeholders'] ?? null));
+        foreach ($cases as $label => [$templateId, $expected]) {
+            $detail = $this->templateModel->getDetailsById($templateId, 2);
+            if (!$detail) {
+                throw new RuntimeException("Template {$label} harus ditemukan untuk Mahasiswa TI.");
+            }
+            foreach ($expected as $field => $expectedValues) {
+                if (($detail[$field] ?? null) !== $expectedValues) {
+                    throw new RuntimeException("{$field} {$label} tidak sesuai database: " . json_encode($detail[$field] ?? null));
+                }
+            }
         }
     }
 

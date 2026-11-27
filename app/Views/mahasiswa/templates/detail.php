@@ -29,12 +29,30 @@ $approvalRoutes = $approvalRoutes ?? [];
 $routeSteps = $routeSteps ?? [];
 
 // Resolusi aturan pengeditan 100% dari database (tanpa fallback hardcoded magang)
-$editingRules = \App\Models\DocumentTemplate::resolveEditingRules($template, $approvalRoutes);
-$editableRules = $editingRules['editable_rules'];
-$restrictedRules = $editingRules['restricted_rules'];
-$formatRules = $editingRules['format_rules'];
-$placeholderItems = $editingRules['placeholder_items'];
-$tuNoticeRole = $editingRules['tu_notice_role'];
+$editingRules = $editingRules ?? \App\Models\DocumentType::resolveEditingRules($template, $approvalRoutes);
+$editableRules = $editingRules['editable_rules'] ?? [];
+$restrictedRules = $editingRules['restricted_rules'] ?? [];
+$formatRules = $editingRules['format_rules'] ?? [];
+$placeholderItems = $editingRules['placeholder_items'] ?? [];
+$tuNoticeRole = match ($editingRules['tu_review_scope'] ?? null) {
+    'prodi'   => 'admin prodi',
+    'jurusan' => 'admin jurusan',
+    default   => null,
+};
+$ruleListSections = [
+    [
+        'title' => 'BOLEH DIUBAH',
+        'items' => $editableRules,
+        'icon'  => 'assets/icons/icon_check_green.svg',
+        'size'  => 'width: 12px; height: 10px;',
+    ],
+    [
+        'title' => 'JANGAN DIUBAH',
+        'items' => $restrictedRules,
+        'icon'  => 'assets/icons/icon_ban_red.svg',
+        'size'  => 'width: 11px; height: 11px;',
+    ],
+];
 $hasUpperRuleSections = $editableRules !== [] || $restrictedRules !== [] || $placeholderItems !== [];
 
 // Membangun alur stepper lengkap: Step 1 (Diajukan - Anda) + Intermediate Steps + Step Akhir (Selesai)
@@ -398,39 +416,22 @@ if (!$lastStep || strcasecmp((string)$lastStep['label'], 'Selesai') !== 0) {
             <span style="font-size: 24px; font-weight: 700; color: #191C1F;">Aturan Pengeditan</span>
         </div>
 
-        <?php if ($editableRules !== []): ?>
-            <!-- Section 1: BOLEH DIUBAH -->
+        <?php foreach ($ruleListSections as $ruleSection): ?>
+            <?php if ($ruleSection['items'] === []) continue; ?>
             <div style="margin-bottom: 24px;">
                 <div class="rule-title">
-                    BOLEH DIUBAH
+                    <?= e($ruleSection['title']) ?>
                 </div>
                 <div style="display: flex; flex-direction: column; gap: 12px;">
-                    <?php foreach ($editableRules as $rule): ?>
+                    <?php foreach ($ruleSection['items'] as $rule): ?>
                         <div class="rule-desc" style="display: flex; align-items: center; gap: 10px;">
-                            <img src="<?= asset('assets/icons/icon_check_green.svg') ?>" style="width: 12px; height: 10px; flex-shrink: 0;" alt="">
+                            <img src="<?= asset($ruleSection['icon']) ?>" style="<?= $ruleSection['size'] ?> flex-shrink: 0;" alt="">
                             <span><?= e($rule) ?></span>
                         </div>
                     <?php endforeach; ?>
                 </div>
             </div>
-        <?php endif; ?>
-
-        <?php if ($restrictedRules !== []): ?>
-            <!-- Section 2: JANGAN DIUBAH -->
-            <div style="margin-bottom: 24px;">
-                <div class="rule-title">
-                    JANGAN DIUBAH
-                </div>
-                <div style="display: flex; flex-direction: column; gap: 12px;">
-                    <?php foreach ($restrictedRules as $rule): ?>
-                        <div class="rule-desc" style="display: flex; align-items: center; gap: 10px;">
-                            <img src="<?= asset('assets/icons/icon_ban_red.svg') ?>" style="width: 11px; height: 11px; flex-shrink: 0;" alt="">
-                            <span><?= e($rule) ?></span>
-                        </div>
-                    <?php endforeach; ?>
-                </div>
-            </div>
-        <?php endif; ?>
+        <?php endforeach; ?>
 
         <?php if ($placeholderItems !== []): ?>
             <!-- Section 3: PENANDA SISTEM -->
