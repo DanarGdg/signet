@@ -166,6 +166,12 @@ class DocumentWorkflow {
                 $stmtBlueprint = $db->prepare($sqlBlueprint);
                 $stmtBlueprint->execute(['type_id' => $typeId]);
                 $routeSteps = $stmtBlueprint->fetchAll(PDO::FETCH_ASSOC);
+                if ($hasStaffTuStep && !empty($routeSteps)) {
+                    foreach ($routeSteps as $idx => &$rStep) {
+                        $rStep['step_order'] = $idx + 1;
+                    }
+                    unset($rStep);
+                }
             } elseif ($hasStaffTuStep && !empty($routeSteps)) {
                 $routeSteps = array_values(array_filter(
                     $routeSteps,

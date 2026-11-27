@@ -506,22 +506,22 @@ PHP;
             throw new RuntimeException("Tahapan persetujuan SP-MAGANG harus berjumlah 3, didapat: " . count($steps));
         }
 
-        // Langkah 1: Pemeriksaan Staf TU
+        // Langkah 1 (step_order 0): Pemeriksaan Staf TU
         $step1 = $steps[0];
-        if ((int)$step1['step_order'] !== 1 || $step1['role_type'] !== 'staff_tu' || $step1['action_type'] !== 'verify') {
-            throw new RuntimeException("Langkah 1 harus staf TU verify.");
+        if ((int)$step1['step_order'] !== 0 || $step1['role_type'] !== 'staff_tu' || $step1['action_type'] !== 'verify') {
+            throw new RuntimeException("Langkah 1 harus staf TU verify (step_order = 0).");
         }
 
-        // Langkah 2: Kaprodi TI (Bambang Warsuta, user_id = 3) dengan aksi sign
+        // Langkah 2 (step_order 1): Kaprodi TI (Bambang Warsuta, user_id = 3) dengan aksi sign
         $step2 = $steps[1];
-        if ((int)$step2['step_order'] !== 2 || $step2['role_type'] !== 'penandatangan' || $step2['action_type'] !== 'sign' || (int)$step2['approver_user_id'] !== 3) {
-            throw new RuntimeException("Langkah 2 harus Kaprodi TI (user 3) dengan peran penandatangan dan action_type 'sign'.");
+        if ((int)$step2['step_order'] !== 1 || $step2['role_type'] !== 'penandatangan' || $step2['action_type'] !== 'sign' || (int)$step2['approver_user_id'] !== 3) {
+            throw new RuntimeException("Langkah 2 harus Kaprodi TI (user 3) dengan peran penandatangan dan action_type 'sign' (step_order = 1).");
         }
 
-        // Langkah 3: Kajur JTIK (Dr. Hata Maulana, user_id = 4) dengan aksi sign
+        // Langkah 3 (step_order 2): Kajur JTIK (Dr. Hata Maulana, user_id = 4) dengan aksi sign
         $step3 = $steps[2];
-        if ((int)$step3['step_order'] !== 3 || $step3['role_type'] !== 'penandatangan' || $step3['action_type'] !== 'sign' || (int)$step3['approver_user_id'] !== 4) {
-            throw new RuntimeException("Langkah 3 harus Kajur JTIK (user 4) dengan peran penandatangan dan action_type 'sign'.");
+        if ((int)$step3['step_order'] !== 2 || $step3['role_type'] !== 'penandatangan' || $step3['action_type'] !== 'sign' || (int)$step3['approver_user_id'] !== 4) {
+            throw new RuntimeException("Langkah 3 harus Kajur JTIK (user 4) dengan peran penandatangan dan action_type 'sign' (step_order = 2).");
         }
 
         // 3. Mahasiswa mengajukan draf ke antrean staf (draft -> checking_staff)
@@ -541,11 +541,11 @@ PHP;
             throw new RuntimeException("Staff TU gagal meneruskan dokumen.");
         }
 
-        // 5. Langkah 2: Kaprodi TI (User 3) menandatangani secara digital dengan PIN sah
+        // 5. Langkah 2 (step_order 1): Kaprodi TI (User 3) menandatangani secara digital dengan PIN sah
         $kaprodiSigHash = hash('sha256', $subCode . '-KAPRODI-E2E-SIGN');
         DocumentWorkflow::signStep(
             $docId,
-            2,
+            1,
             3,
             'password123',
             $kaprodiSigHash,
@@ -560,15 +560,15 @@ PHP;
         if ($docAfterKaprodi['status'] !== 'waiting_signature') {
             throw new RuntimeException("Status setelah Kaprodi menandatangani harus 'waiting_signature', didapat: {$docAfterKaprodi['status']}");
         }
-        if ((int)$docAfterKaprodi['current_step'] !== 3) {
-            throw new RuntimeException("current_step setelah Kaprodi tanda tangan harus berpindah ke 3 (Kajur), didapat: {$docAfterKaprodi['current_step']}");
+        if ((int)$docAfterKaprodi['current_step'] !== 2) {
+            throw new RuntimeException("current_step setelah Kaprodi tanda tangan harus berpindah ke 2 (Kajur), didapat: {$docAfterKaprodi['current_step']}");
         }
 
-        // 6. Langkah 3: Kajur JTIK (User 4) menandatangani secara digital dengan PIN sah
+        // 6. Langkah 3 (step_order 2): Kajur JTIK (User 4) menandatangani secara digital dengan PIN sah
         $kajurSigHash = hash('sha256', $subCode . '-KAJUR-E2E-SIGN');
         $letterNumber = DocumentWorkflow::signStep(
             $docId,
-            3,
+            2,
             4,
             'password123',
             $kajurSigHash,
