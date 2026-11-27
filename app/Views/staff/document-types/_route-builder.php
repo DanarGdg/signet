@@ -396,12 +396,7 @@ function checkTemplateMismatch() {
         }
     });
 
-    const roleMap = {
-        kajur: 'Kajur',
-        kaprodi: 'Kaprodi',
-        sekjur: 'Sekretaris Jurusan',
-        sekretaris_jurusan: 'Sekretaris Jurusan'
-    };
+    const roleMap = <?= json_encode(\App\Controllers\Staff\DocumentTypeController::TTD_MARKER_ROLE_MAP, JSON_UNESCAPED_UNICODE) ?>;
 
     let missingMarker = null;
     let missingRoleLabel = null;

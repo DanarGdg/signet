@@ -2,31 +2,28 @@
 
 declare(strict_types=1);
 
-if (!defined('BASE_PATH')) {
-    define('BASE_PATH', dirname(__DIR__, 2));
-}
-if (!function_exists('base_url')) {
-    require_once BASE_PATH . '/app/Helpers/functions.php';
-}
-spl_autoload_register(static function (string $class): void {
-    foreach (['App\\' => 'app/', 'Core\\' => 'core/'] as $prefix => $dir) {
-        if (str_starts_with($class, $prefix)) {
-            $rel = str_replace('\\', '/', substr($class, strlen($prefix)));
-            $file = BASE_PATH . '/' . $dir . $rel . '.php';
-            if (is_file($file)) {
-                require_once $file;
-            }
-        }
-    }
-});
+namespace Tests\Unit;
 
 use App\Controllers\Staff\DocumentTypeController;
 use App\Helpers\FileUpload;
 use Core\Request;
 use Core\Response;
+use PharData;
+use RuntimeException;
+use Throwable;
+use ZipArchive;
 
-final class Issue04DocxMarkerValidationTest
+class Issue04DocxMarkerValidationTest
 {
+    public function runAll(): array
+    {
+        try {
+            $this->run();
+            return ['testDocxMarkerValidationAndUnifiedRoleMap' => ['passed' => true, 'error' => null]];
+        } catch (Throwable $e) {
+            return ['testDocxMarkerValidationAndUnifiedRoleMap' => ['passed' => false, 'error' => $e->getMessage()]];
+        }
+    }
     private function assertTrue(bool $cond, string $message): void
     {
         if (!$cond) {
@@ -122,8 +119,19 @@ final class Issue04DocxMarkerValidationTest
             'checkTemplateMismatch() tidak boleh fallback ke {{ttd_kajur}}.'
         );
         $this->assertTrue(
-            str_contains($routeBuilder, 'scanDocxTemplateMarkers'),
-            '_route-builder.php harus memiliki helper scanDocxTemplateMarkers.'
+            str_contains($routeBuilder, 'TTD_MARKER_ROLE_MAP'),
+            '_route-builder.php harus menggunakan DocumentTypeController::TTD_MARKER_ROLE_MAP.'
+        );
+
+        $editView = file_get_contents(BASE_PATH . '/app/Views/staff/document-types/edit.php');
+        $this->assertTrue(is_string($editView), 'edit.php harus dapat dibaca.');
+        $this->assertTrue(
+            !str_contains($editView, '2 langkah Tanda Tangan'),
+            'edit.php tidak boleh menampilkan banner statis 2 langkah Tanda Tangan.'
+        );
+        $this->assertTrue(
+            !str_contains($editView, "\$storedMarkers !== [] ? \$storedMarkers :"),
+            'edit.php tidak boleh menggunakan fallback marker hardcoded.'
         );
 
         // 5. Validasi sisi server menolak {{ttd_*}} tanpa langkah Tanda Tangan jabatan terkait
@@ -149,5 +157,3 @@ final class Issue04DocxMarkerValidationTest
         $_POST = [];
     }
 }
-
-(new Issue04DocxMarkerValidationTest())->run();

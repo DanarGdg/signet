@@ -14,7 +14,7 @@ $restrictedRulesText = implode("\n", is_array($type['restricted_rules'] ?? null)
 $formatRulesText = implode("\n", is_array($type['format_rules'] ?? null) ? $type['format_rules'] : []);
 $storedMarkers = is_array($type['system_placeholders'] ?? null) ? $type['system_placeholders'] : [];
 $templateMarkersText = implode(', ', $storedMarkers);
-$detectedMarkersPreview = $storedMarkers !== [] ? $storedMarkers : ['{{nomor_surat}}', '{{ttd_kaprodi}}', '{{ttd_kajur}}', '{{qr_verifikasi}}'];
+$detectedMarkersPreview = $storedMarkers;
 ?>
 
 <div class="staff-queue-container">
@@ -198,14 +198,6 @@ $detectedMarkersPreview = $storedMarkers !== [] ? $storedMarkers : ['{{nomor_sur
                         </div>
                     </div>
 
-                    <!-- Validation Match Status Message -->
-                    <div style="background: #ECFDF5; border: 1px solid #A7F3D0; border-radius: 8px; padding: 9px 13px; display: flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 500; color: #065F46;">
-                        <svg width="15" height="15" viewBox="0 0 15 15" fill="none" xmlns="http://www.w3.org/2000/svg">
-                            <circle cx="7.5" cy="7.5" r="6.5" fill="#10B981"/>
-                            <path d="M4.8 7.5L6.6 9.3L10.2 5.7" stroke="white" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
-                        </svg>
-                        <span>Cocok dengan alur: 2 penanda tanda tangan untuk 2 langkah Tanda Tangan.</span>
-                    </div>
                 </div>
 
                 <?php

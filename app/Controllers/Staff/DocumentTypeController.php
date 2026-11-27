@@ -18,6 +18,12 @@ use App\Helpers\AuditLog;
  * Sesuai Desain Figma Wrapper #277:1250, #244:2, & #255:1344, ADR 0003, dan ADR 0008.
  */
 class DocumentTypeController extends Controller {
+    public const TTD_MARKER_ROLE_MAP = [
+        'kajur' => 'Kajur',
+        'kaprodi' => 'Kaprodi',
+        'sekjur' => 'Sekretaris Jurusan',
+        'sekretaris_jurusan' => 'Sekretaris Jurusan',
+    ];
 
     /**
      * Memeriksa hak akses: Hanya Staff TU berkategori Admin Jurusan yang boleh mengakses.
@@ -438,13 +444,7 @@ class DocumentTypeController extends Controller {
                 if ($roleSlug === '') {
                     continue;
                 }
-                $roleMap = [
-                    'kajur' => 'Kajur',
-                    'kaprodi' => 'Kaprodi',
-                    'sekjur' => 'Sekretaris Jurusan',
-                    'sekretaris_jurusan' => 'Sekretaris Jurusan',
-                ];
-                $expectedRole = $roleMap[$roleSlug] ?? ucwords(str_replace('_', ' ', $roleSlug));
+                $expectedRole = self::TTD_MARKER_ROLE_MAP[$roleSlug] ?? ucwords(str_replace('_', ' ', $roleSlug));
 
                 $hasSigner = false;
                 foreach ($workflowSteps as $idx => $step) {
