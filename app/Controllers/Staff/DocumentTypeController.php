@@ -417,26 +417,89 @@ class DocumentTypeController extends Controller {
         }
 
         if (!empty($_FILES['template_file']['tmp_name']) && is_uploaded_file($_FILES['template_file']['tmp_name'])) {
-            $content = @file_get_contents($_FILES['template_file']['tmp_name']) ?: '';
-            $fileMarkers = FileUpload::extractMarkers($content);
-            $markersList = array_values(array_unique(array_merge($markersList, $fileMarkers)));
+            try {
+                $fileMarkers = FileUpload::extractDocxMarkers($_FILES['template_file']['tmp_name']);
+                $markersList = array_values(array_unique(array_merge($markersList, $fileMarkers)));
+            } catch (\InvalidArgumentException | \RuntimeException $e) {
+                return $e->getMessage();
+            }
         }
 
-        if (in_array('{{ttd_kajur}}', $markersList, true) || in_array('ttd_kajur', $markersList, true)) {
-            $hasKajurSigner = false;
-            foreach ($workflowSteps as $step) {
-                if (stripos($step, 'Kajur') !== false) {
-                    $hasKajurSigner = true;
-                    break;
+        $workflowActions = (array) $request->input('workflow_actions', []);
+        if (!empty($workflowSteps)) {
+            foreach ($markersList as $marker) {
+                $normalized = mb_strtolower(trim((string) $marker, "{}\t\n\r "));
+                if (!str_starts_with($normalized, 'ttd_')) {
+                    continue;
                 }
-            }
-            // Jika ada langkah yang ditentukan dan tidak ada langkah Tanda Tangan Kajur
-            if (!empty($workflowSteps) && !$hasKajurSigner) {
-                return 'Penanda tidak cocok: {{ttd_kajur}} ada di template tetapi tidak ada langkah Tanda Tangan untuk Kajur.';
+                $roleSlug = substr($normalized, 4);
+                if ($roleSlug === '') {
+                    continue;
+                }
+                $roleMap = [
+                    'kajur' => 'Kajur',
+                    'kaprodi' => 'Kaprodi',
+                    'sekjur' => 'Sekretaris Jurusan',
+                    'sekretaris_jurusan' => 'Sekretaris Jurusan',
+                ];
+                $expectedRole = $roleMap[$roleSlug] ?? ucwords(str_replace('_', ' ', $roleSlug));
+
+                $hasSigner = false;
+                foreach ($workflowSteps as $idx => $step) {
+                    $action = strtolower(trim((string) ($workflowActions[$idx] ?? 'sign')));
+                    if ($action !== 'sign') {
+                        continue;
+                    }
+                    if (stripos((string) $step, $expectedRole) !== false) {
+                        $hasSigner = true;
+                        break;
+                    }
+                }
+                if (!$hasSigner) {
+                    $formattedMarker = '{{' . $normalized . '}}';
+                    return 'Penanda tidak cocok: ' . $formattedMarker . ' ada di template tetapi tidak ada langkah Tanda Tangan untuk ' . $expectedRole . '.';
+                }
             }
         }
 
         return null;
+    }
+
+    /**
+     * Endpoint AJAX untuk memindai berkas .docx yang diunggah dan mengembalikan daftar penanda sistem.
+     */
+    public function validateTemplateUpload(Request $request, Response $response): void {
+        if (empty($_FILES['template_file']) || ($_FILES['template_file']['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK) {
+            $response->json([
+                'success' => false,
+                'error'   => 'Berkas template .docx tidak ditemukan atau gagal diunggah.',
+            ], 422);
+            return;
+        }
+
+        $tmpPath = (string) ($_FILES['template_file']['tmp_name'] ?? '');
+        $origName = (string) ($_FILES['template_file']['name'] ?? '');
+        $ext = strtolower(pathinfo($origName, PATHINFO_EXTENSION));
+        if ($ext !== 'docx') {
+            $response->json([
+                'success' => false,
+                'error'   => 'Format berkas harus .docx.',
+            ], 422);
+            return;
+        }
+
+        try {
+            $markers = FileUpload::extractDocxMarkers($tmpPath);
+            $response->json([
+                'success' => true,
+                'markers' => $markers,
+            ], 200);
+        } catch (\InvalidArgumentException | \RuntimeException $e) {
+            $response->json([
+                'success' => false,
+                'error'   => $e->getMessage(),
+            ], 422);
+        }
     }
 
     /**

@@ -544,6 +544,9 @@ function handleEditDocxChange(input) {
     if (input.files && input.files[0]) {
         const nameEl = document.getElementById('edit-template-filename');
         if (nameEl) nameEl.textContent = input.files[0].name;
+        if (typeof scanDocxTemplateMarkers === 'function') {
+            scanDocxTemplateMarkers(input.files[0]);
+        }
     }
 }
 

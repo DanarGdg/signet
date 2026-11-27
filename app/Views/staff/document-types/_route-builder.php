@@ -360,23 +360,100 @@ function checkTemplateMismatch() {
     }
 
     const markersInput = document.querySelector('textarea[name="template_markers"], input[name="template_markers"]');
-    const markersText = markersInput ? markersInput.value.toLowerCase() : '{{ttd_kajur}}';
-    const requiresKajur = markersText.includes('ttd_kajur');
-
-    if (!requiresKajur) {
+    const markersText = markersInput ? markersInput.value.trim() : '';
+    if (!markersText) {
         if (mismatchBox) mismatchBox.style.display = 'none';
         return false;
     }
 
-    const stepInputs = document.querySelectorAll('#route-steps-list .step-role-input');
-    const roles = Array.from(stepInputs).map(i => i.value.trim().toLowerCase());
-    const hasKajur = roles.some(r => r.includes('kajur'));
-    const hasMismatch = !hasKajur;
+    const ttdMatches = [];
+    const regex = /\{\{(ttd_[a-zA-Z0-9_]+)\}\}/gi;
+    let m;
+    while ((m = regex.exec(markersText)) !== null) {
+        const tag = '{{' + m[1].toLowerCase() + '}}';
+        if (!ttdMatches.includes(tag)) {
+            ttdMatches.push(tag);
+        }
+    }
 
+    if (ttdMatches.length === 0) {
+        if (mismatchBox) mismatchBox.style.display = 'none';
+        return false;
+    }
+
+    const stepCards = document.querySelectorAll('#route-steps-list .route-step-card');
+    const signerRoles = [];
+    stepCards.forEach(card => {
+        const actionEl = card.querySelector('.step-action-input');
+        const roleEl = card.querySelector('.step-role-input');
+        const action = actionEl ? actionEl.value.trim().toLowerCase() : 'sign';
+        if (action === 'sign' && roleEl) {
+            signerRoles.push(roleEl.value.trim().toLowerCase());
+        }
+    });
+
+    const roleMap = {
+        kajur: 'Kajur',
+        kaprodi: 'Kaprodi',
+        sekjur: 'Sekretaris Jurusan',
+        sekretaris_jurusan: 'Sekretaris Jurusan'
+    };
+
+    let missingMarker = null;
+    let missingRoleLabel = null;
+    for (const tag of ttdMatches) {
+        const slug = tag.slice(6, -2); // strip {{ttd_ and }}
+        const roleLabel = roleMap[slug] || slug.replace(/_/g, ' ');
+        const hasSigner = signerRoles.some(r => r.includes(roleLabel.toLowerCase()));
+        if (!hasSigner) {
+            missingMarker = tag;
+            missingRoleLabel = roleLabel;
+            break;
+        }
+    }
+
+    const hasMismatch = missingMarker !== null;
     if (mismatchBox) {
-        mismatchBox.style.display = hasMismatch ? 'flex' : 'none';
+        if (hasMismatch) {
+            const textDiv = mismatchBox.querySelector('div');
+            if (textDiv) {
+                textDiv.innerHTML = '<strong>Penanda tidak cocok:</strong> <code>' + missingMarker + '</code> ada di template tetapi tidak ada langkah Tanda Tangan untuk ' + missingRoleLabel + '.';
+            }
+            mismatchBox.style.display = 'flex';
+        } else {
+            mismatchBox.style.display = 'none';
+        }
     }
     return hasMismatch;
+}
+
+function scanDocxTemplateMarkers(file) {
+    if (!file) return;
+    const csrfInput = document.querySelector('input[name="_csrf_token"]');
+    const formData = new FormData();
+    formData.append('template_file', file);
+    if (csrfInput) {
+        formData.append('_csrf_token', csrfInput.value);
+    }
+
+    fetch('/staff/document-types/validate-template', {
+        method: 'POST',
+        body: formData,
+        headers: { 'X-Requested-With': 'XMLHttpRequest' }
+    })
+        .then(res => res.json())
+        .then(data => {
+            if (data && data.success && Array.isArray(data.markers)) {
+                const markersInput = document.querySelector('textarea[name="template_markers"], input[name="template_markers"]');
+                if (markersInput) {
+                    markersInput.value = data.markers.join(', ');
+                }
+                if (typeof validateWorkflow === 'function') {
+                    validateWorkflow();
+                }
+            }
+        })
+        .catch(() => {});
 }
 
 function validateWorkflow() {

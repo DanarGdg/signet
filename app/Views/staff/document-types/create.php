@@ -143,7 +143,7 @@
                 $editableRulesText = '';
                 $restrictedRulesText = '';
                 $formatRulesText = '';
-                $templateMarkersText = '{{nomor_surat}},{{ttd_kajur}}';
+                $templateMarkersText = '';
                 $markersSubtext = 'Pisahkan penanda dengan koma atau baris baru. Ditampilkan di halaman pengajuan mahasiswa.';
                 require __DIR__ . '/_rules-card.php';
                 ?>
@@ -203,7 +203,7 @@
                     </div>
 
                     <!-- Figma Frame #257:1820 — Banner Peringatan Penanda Tidak Cocok -->
-                    <div class="route-mismatch-banner" id="route-mismatch-box">
+                    <div class="route-mismatch-banner" id="route-mismatch-box" style="display: none;">
                         <svg width="18" height="18" viewBox="0 0 18 18" fill="none" xmlns="http://www.w3.org/2000/svg" style="flex-shrink: 0;">
                             <path d="M9 2L16.5 15H1.5L9 2Z" fill="#F59E0B"/>
                             <path d="M9 7V10M9 12.5H9.008" stroke="white" stroke-width="1.6" stroke-linecap="round"/>
@@ -401,6 +401,9 @@ function handleDocxDropzone(input) {
         const display = document.getElementById('dropzone-filename-display');
         if (display) {
             display.innerHTML = '<span style="color: #0C7D9E;">' + input.files[0].name + '</span>';
+        }
+        if (typeof scanDocxTemplateMarkers === 'function') {
+            scanDocxTemplateMarkers(input.files[0]);
         }
     }
 }
