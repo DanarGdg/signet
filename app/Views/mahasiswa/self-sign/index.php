@@ -34,7 +34,9 @@ if (!empty($user['signature_image'])) {
 $hasPinConfigured = !empty($user['pin_hash']);
 $hasSignatureSpecimen = $sigImgSrc !== '';
 $isMissingPinOnly = $hasSignatureSpecimen && !$hasPinConfigured;
-$contextualSettingsUrl = $isMissingPinOnly ? base_url('/settings/pin') : base_url('/settings/signature');
+$signatureSettingsUrl = base_url('/settings/signature');
+$pinSettingsUrl = base_url('/settings/pin');
+$contextualSettingsUrl = $isMissingPinOnly ? $pinSettingsUrl : $signatureSettingsUrl;
 ?>
 
 <div class="selfsign-page" data-page="self-sign" data-is-configured="<?= $isConfigured ? '1' : '0' ?>">
@@ -64,20 +66,7 @@ $contextualSettingsUrl = $isMissingPinOnly ? base_url('/settings/pin') : base_ur
     </div>
 
     <!-- Alert Warning Banner (Unconfigured State Only - 1:1 Figma Node 7:1754) -->
-    <div class="selfsign-warning-banner" id="unconfiguredWarningBanner" style="<?= $isConfigured ? 'display: none;' : '' ?>">
-        <div class="banner-left">
-            <img src="<?= asset('assets/icons/figma_banner_warn.svg?v=2') ?>" alt="" style="width: 18.33px; height: 15.83px; flex-shrink: 0; display: block;">
-            <p class="banner-text">
-                <?= $isMissingPinOnly
-                    ? 'Buat PIN keamanan 6 digit terlebih dahulu sebelum menandatangani dokumen.'
-                    : 'Atur tanda tangan dan PIN Anda terlebih dahulu sebelum menandatangani dokumen.' ?>
-            </p>
-        </div>
-        <a href="<?= $contextualSettingsUrl ?>" class="btn-banner-action">
-            <img src="<?= asset('assets/icons/figma_banner_pen.svg?v=2') ?>" alt="" style="width: 13.5px; height: 13.5px; display: block;">
-            <span><?= $isMissingPinOnly ? 'Buat PIN' : 'Atur Tanda Tangan' ?></span>
-        </a>
-    </div>
+    <?php include __DIR__ . '/../../components/self-sign-warning-banner.php'; ?>
 
     <!-- 2-Column Dashboard Layout (1:1 Figma Node 7:1763 & 7:1497) -->
     <div class="selfsign-layout-grid">
@@ -244,50 +233,7 @@ $contextualSettingsUrl = $isMissingPinOnly ? base_url('/settings/pin') : base_ur
 
         <!-- RIGHT COLUMN: Card Tanda Tangan Saya -->
         <div class="selfsign-right-col" style="width: 400px; flex-shrink: 0; display: flex; flex-direction: column; gap: 24px;">
-            <!-- Card 1: Tanda Tangan Saya (1:1 Figma Node 7:1805 & 7:1613) -->
-            <div class="selfsign-card" id="cardTandaTanganSaya" style="padding: 24px; display: flex; flex-direction: column; gap: 12px;">
-                <h2 class="selfsign-card-title" style="margin: 0;">Tanda Tangan Saya</h2>
-
-                <!-- Unconfigured State (1:1 Figma Node 7:1808) -->
-                <div id="unconfiguredSignatureSection" style="<?= $hasSignatureSpecimen ? 'display: none;' : 'display: flex; flex-direction: column; gap: 12px;' ?>">
-                    <!-- Empty Signature Box (Figma Node 7:1808: bg #EEF8FC, border 1px dashed #A3BECF, rounded 8px, h 120px) -->
-                    <div class="empty-signature-placeholder" style="background: #EEF8FC; border: 1px dashed #A3BECF; border-radius: 8px; height: 120px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; margin: 0;">
-                        <img src="<?= asset('assets/icons/figma_empty_sig.svg?v=2') ?>" alt="" style="width: 48px; height: 48px; display: block;">
-                        <p class="placeholder-text" style="font-size: 14px; font-weight: 500; color: #5E6D8C; margin: 0;">Belum ada tanda tangan</p>
-                    </div>
-
-                    <!-- Action Button Atur Sekarang (Figma Node 7:1826: bg #0C7D9E, rounded 4px, py 10px px 20px) -->
-                    <a href="<?= base_url('/settings/signature') ?>" class="btn-atur-sekarang" style="background: #0C7D9E; color: #FFFFFF; font-size: 14px; font-weight: 700; padding: 10px 20px; border-radius: 4px; display: flex; align-items: center; justify-content: center; gap: 8px; text-decoration: none; width: 100%; box-sizing: border-box;">
-                        <img src="<?= asset('assets/icons/figma_pen_action.svg?v=2') ?>" alt="" style="width: 15px; height: 14px; display: block;">
-                        <span>Atur Sekarang</span>
-                    </a>
-                </div>
-
-                <!-- Configured State (1:1 Figma Node 7:1613) -->
-                <div id="configuredSignatureSection" style="<?= $hasSignatureSpecimen ? 'display: flex; flex-direction: column; gap: 12px;' : 'display: none;' ?>">
-                    <div class="configured-signature-box" style="background: #F8FAFC; border: 1px dashed #9DD3E3; border-radius: 8px; height: 124px; margin: 0; position: relative; display: flex; align-items: center; justify-content: center;">
-                        <?php if ($hasSignatureSpecimen): ?>
-                        <img id="configuredSignatureImg"
-                             src="<?= e($sigImgSrc) ?>"
-                             alt="Spesimen Tanda Tangan"
-                             class="configured-signature-img"
-                             style="width: 180px; height: 56px; object-fit: contain; display: block;">
-                        <?php endif; ?>
-                    </div>
-
-                    <div style="display: flex; flex-direction: column; gap: 8px; width: 100%;">
-                        <a href="<?= base_url('/settings/signature') ?>" class="btn-atur-sekarang" style="margin: 0;">
-                            <img src="<?= asset('assets/icons/figma_pen_edit_white.svg?v=2') ?>" alt="" style="width: 13.5px; height: 13.5px; display: block;">
-                            <span>Ubah Tanda Tangan</span>
-                        </a>
-
-                        <a href="<?= base_url('/settings/pin') ?>" class="btn-ubah-pin" style="margin: 0;">
-                            <img src="<?= asset('assets/icons/figma_key_pin.svg?v=2') ?>" alt="" style="width: 17.25px; height: 9px; display: block;">
-                            <span><?= $hasPinConfigured ? 'Ubah PIN' : 'Buat PIN' ?></span>
-                        </a>
-                    </div>
-                </div>
-            </div>
+            <?php include __DIR__ . '/../../components/self-sign-credential-card.php'; ?>
         </div>
     </div>
 </div>

@@ -117,7 +117,7 @@ class TandaTanganMandiriFullIntegrationTest {
                 'totalPages' => 1,
             ]);
             $this->assertStringContains('Belum ada tanda tangan', $emptySpecHtml, "Kartu kredensial {$role} harus menampilkan kondisi belum diatur bila spesimen kosong.");
-            $this->assertStringContains('PIN aktif', $emptySpecHtml, "Status PIN pada {$role} harus tetap akurat bila PIN sudah dibuat.");
+            $this->assertStringNotContains('PIN aktif', $emptySpecHtml, "Baris status PIN aktif pada {$role} telah dihapus sesuai penyederhanaan kartu.");
             $this->assertStringNotContains('figma_sig_aulia.svg', $emptySpecHtml, "Render {$role} tidak boleh memuat gambar prototipe.");
 
             // Kondisi spesimen terisi nyata
