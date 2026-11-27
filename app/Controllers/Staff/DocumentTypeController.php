@@ -468,40 +468,60 @@ class DocumentTypeController extends Controller {
     }
 
     /**
-     * Endpoint AJAX untuk memindai berkas .docx yang diunggah dan mengembalikan daftar penanda sistem.
+     * Memindai berkas .docx yang diunggah dan mengembalikan status HTTP beserta payload JSON.
+     *
+     * @return array{status: int, payload: array<string, mixed>}
      */
-    public function validateTemplateUpload(Request $request, Response $response): void {
+    public function extractTemplateUploadPayload(): array {
         if (empty($_FILES['template_file']) || ($_FILES['template_file']['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK) {
-            $response->json([
-                'success' => false,
-                'error'   => 'Berkas template .docx tidak ditemukan atau gagal diunggah.',
-            ], 422);
-            return;
+            return [
+                'status'  => 422,
+                'payload' => [
+                    'success' => false,
+                    'error'   => 'Berkas template .docx tidak ditemukan atau gagal diunggah.',
+                ],
+            ];
         }
 
         $tmpPath = (string) ($_FILES['template_file']['tmp_name'] ?? '');
         $origName = (string) ($_FILES['template_file']['name'] ?? '');
         $ext = strtolower(pathinfo($origName, PATHINFO_EXTENSION));
         if ($ext !== 'docx') {
-            $response->json([
-                'success' => false,
-                'error'   => 'Format berkas harus .docx.',
-            ], 422);
-            return;
+            return [
+                'status'  => 422,
+                'payload' => [
+                    'success' => false,
+                    'error'   => 'Format berkas harus .docx.',
+                ],
+            ];
         }
 
         try {
             $markers = FileUpload::extractDocxMarkers($tmpPath);
-            $response->json([
-                'success' => true,
-                'markers' => $markers,
-            ], 200);
+            return [
+                'status'  => 200,
+                'payload' => [
+                    'success' => true,
+                    'markers' => $markers,
+                ],
+            ];
         } catch (\InvalidArgumentException | \RuntimeException $e) {
-            $response->json([
-                'success' => false,
-                'error'   => $e->getMessage(),
-            ], 422);
+            return [
+                'status'  => 422,
+                'payload' => [
+                    'success' => false,
+                    'error'   => $e->getMessage(),
+                ],
+            ];
         }
+    }
+
+    /**
+     * Endpoint AJAX untuk memindai berkas .docx yang diunggah dan mengembalikan daftar penanda sistem.
+     */
+    public function validateTemplateUpload(Request $request, Response $response): void {
+        $result = $this->extractTemplateUploadPayload();
+        $response->json($result['payload'], $result['status']);
     }
 
     /**
