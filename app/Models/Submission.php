@@ -86,10 +86,22 @@ class Submission extends Model {
         $approvalRoutes = $this->getDefaultApprovalRoutes($documentTypeId);
         if (!empty($approvalRoutes)) {
             foreach ($approvalRoutes as $ar) {
-                $roleType = (string) ($ar['role_type'] ?? 'verifikator');
-                $isSign   = ($ar['action_type'] ?? '') === 'sign' || $roleType === 'penandatangan';
-                $unitScope = $isSign ? 'jurusan' : ($reviewScope === 'jurusan' ? 'jurusan' : 'prodi');
-                $fallbackUnit = $isSign ? $unitNames['jurusan_label'] : $unitNames['prodi_label'];
+                $roleLabel = (string) ($ar['role_label'] ?? '');
+                $roleType  = (string) ($ar['role_type'] ?? 'verifikator');
+                $isSign    = ($ar['action_type'] ?? '') === 'sign' || $roleType === 'penandatangan';
+
+                if (stripos($roleLabel, 'kaprodi') !== false) {
+                    $unitScope = 'prodi';
+                } elseif (
+                    stripos($roleLabel, 'kajur') !== false
+                    || stripos($roleLabel, 'sekretaris jurusan') !== false
+                    || stripos($roleLabel, 'sekjur') !== false
+                ) {
+                    $unitScope = 'jurusan';
+                } else {
+                    $unitScope = $isSign ? 'jurusan' : ($reviewScope === 'jurusan' ? 'jurusan' : 'prodi');
+                }
+                $fallbackUnit = $unitScope === 'jurusan' ? $unitNames['jurusan_label'] : $unitNames['prodi_label'];
 
                 $official = $this->resolveOfficialForDisplay(
                     $unitScope === 'jurusan' ? $unitNames['jurusan_id'] : $unitNames['prodi_id'],

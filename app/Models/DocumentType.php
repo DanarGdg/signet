@@ -130,7 +130,7 @@ class DocumentType extends Model {
 
         $sql = "
             SELECT tmpl.id
-            FROM templates tmpl
+            FROM document_templates tmpl
             WHERE tmpl.document_type_id = :document_type_id
               AND tmpl.is_active = 1
             ORDER BY {$unitOrderSql} tmpl.id DESC

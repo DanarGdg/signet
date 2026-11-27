@@ -69,8 +69,9 @@ class MahasiswaSubmissionCreateViewTest {
         $docTypeModel = new DocumentType();
 
         // Create a temporary document type
-        $stmt = $this->db->prepare("INSERT INTO document_types (name, category, is_active) VALUES ('Test Doc Type 05', 'pejabat', 1)");
-        $stmt->execute();
+        $code = 'TST05_' . substr(uniqid('', true), -6);
+        $stmt = $this->db->prepare("INSERT INTO document_types (code, name, category, is_active) VALUES (:code, 'Test Doc Type 05', 'pejabat', 1)");
+        $stmt->execute(['code' => $code]);
         $docTypeId = (int) $this->db->lastInsertId();
         $this->cleanupIds[] = ['document_types', $docTypeId];
 
@@ -78,10 +79,11 @@ class MahasiswaSubmissionCreateViewTest {
         $this->assertSame(null, $docTypeModel->findActiveTemplateId($docTypeId, 1), 'Expected null when no active template exists');
 
         // Insert an active global template
-        $stmt = $this->db->prepare("INSERT INTO templates (document_type_id, academic_unit_id, name, file_path, is_active) VALUES (:dt, NULL, 'Global Template', '/tmp/test.docx', 1)");
-        $stmt->execute(['dt' => $docTypeId]);
+        $uploaderId = (int) ($this->db->query("SELECT id FROM users LIMIT 1")->fetchColumn() ?: 1);
+        $stmt = $this->db->prepare("INSERT INTO document_templates (document_type_id, academic_unit_id, name, version, file_path, uploaded_by, is_active) VALUES (:dt, NULL, 'Global Template', 1, '/tmp/test.docx', :uid, 1)");
+        $stmt->execute(['dt' => $docTypeId, 'uid' => $uploaderId]);
         $globalTplId = (int) $this->db->lastInsertId();
-        $this->cleanupIds[] = ['templates', $globalTplId];
+        $this->cleanupIds[] = ['document_templates', $globalTplId];
 
         $this->assertSame($globalTplId, $docTypeModel->findActiveTemplateId($docTypeId, 1), 'Expected global active template ID');
     }
