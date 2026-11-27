@@ -370,10 +370,7 @@ class TandaTanganMandiriFullIntegrationTest {
     }
 
     public function testRollbackAtomikDanPembersihanBerkasSaatEksekusiGagal(): void {
-        $samplePdf = BASE_PATH . '/public/assets/docs/sample_template.pdf';
-        if (!is_file($samplePdf)) {
-            $samplePdf = BASE_PATH . '/storage/templates/template_pengantar_magang_prodi_TI.pdf';
-        }
+        $samplePdf = BASE_PATH . '/storage/templates/template_pengantar_magang_prodi_TI.pdf';
         $this->assertTrue(is_file($samplePdf), 'Berkas PDF contoh untuk uji stamping harus tersedia.');
 
         $mhsUser = $this->db->query("

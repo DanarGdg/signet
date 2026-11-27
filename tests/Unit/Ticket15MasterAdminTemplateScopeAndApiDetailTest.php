@@ -108,7 +108,7 @@ PHP;
         $code = 'TEST-ADMIN-' . uniqid();
         $this->db->prepare("
             INSERT INTO documents (submission_code, title, document_type_id, created_by, applicant_type, applicant_user_id, applicant_academic_unit_id, route_type, status, current_step, file_path, created_at, updated_at)
-            VALUES (:code, 'Dokumen Lintas Unit Admin', 1, 4, 'mahasiswa', 4, 101, 'pejabat', 'in_verification', 1, 'assets/docs/sample_template.pdf', NOW(), NOW())
+            VALUES (:code, 'Dokumen Lintas Unit Admin', 1, 4, 'mahasiswa', 4, 101, 'pejabat', 'in_verification', 1, 'storage/templates/template_pengantar_magang_prodi_TI.pdf', NOW(), NOW())
         ")->execute(['code' => $code]);
         $docId = (int) $this->db->lastInsertId();
 
@@ -141,7 +141,7 @@ PHP);
         $code = 'TEST-403-VIEW-' . uniqid();
         $this->db->prepare("
             INSERT INTO documents (submission_code, title, document_type_id, created_by, applicant_type, applicant_user_id, applicant_academic_unit_id, route_type, status, current_step, file_path, created_at, updated_at)
-            VALUES (:code, 'Dokumen Uji 403', 1, 4, 'mahasiswa', 4, 2, 'pejabat', 'in_verification', 1, 'assets/docs/sample_template.pdf', NOW(), NOW())
+            VALUES (:code, 'Dokumen Uji 403', 1, 4, 'mahasiswa', 4, 2, 'pejabat', 'in_verification', 1, 'storage/templates/template_pengantar_magang_prodi_TI.pdf', NOW(), NOW())
         ")->execute(['code' => $code]);
         $docId = (int) $this->db->lastInsertId();
 
@@ -170,13 +170,13 @@ PHP);
         // Template milik unit 101, diakses oleh Staff TU unit 2
         $this->db->prepare("
             INSERT INTO document_templates (document_type_id, academic_unit_id, name, description, file_path, is_active, uploaded_by, created_at)
-            VALUES (1, 101, 'Template Unit Asing 101', 'Deskripsi', 'assets/docs/sample_template.pdf', 1, 2, NOW())
+            VALUES (1, 101, 'Template Unit Asing 101', 'Deskripsi', 'storage/templates/template_pengantar_magang_prodi_TI.pdf', 1, 2, NOW())
         ")->execute();
         $tplId = (int) $this->db->lastInsertId();
 
         $this->db->prepare("
             INSERT INTO document_template_versions (template_id, version_number, version_string, file_path, file_name, file_size_kb, change_notes, is_active, uploaded_by, created_at)
-            VALUES (:tid, 1, 'v1.0', 'assets/docs/sample_template.pdf', 'sample.pdf', 10, 'Initial', 1, 2, NOW())
+            VALUES (:tid, 1, 'v1.0', 'storage/templates/template_pengantar_magang_prodi_TI.pdf', 'sample.pdf', 10, 'Initial', 1, 2, NOW())
         ")->execute(['tid' => $tplId]);
         $verId = (int) $this->db->lastInsertId();
 
@@ -240,7 +240,7 @@ PHP);
             // 5. activateVersion() lintas unit ditolak
             $this->db->prepare("
                 INSERT INTO document_template_versions (template_id, version_number, version_string, file_path, file_name, file_size_kb, change_notes, is_active, uploaded_by, created_at)
-                VALUES (:tid, 2, 'v2.0', 'assets/docs/sample_template.pdf', 'sample2.pdf', 10, 'Inactive', 0, 2, NOW())
+                VALUES (:tid, 2, 'v2.0', 'storage/templates/template_pengantar_magang_prodi_TI.pdf', 'sample2.pdf', 10, 'Inactive', 0, 2, NOW())
             ")->execute(['tid' => $tplId]);
             $ver2Id = (int) $this->db->lastInsertId();
 
@@ -266,7 +266,7 @@ PHP);
         $code = 'TEST-APIDETAIL-' . uniqid();
         $this->db->prepare("
             INSERT INTO documents (submission_code, title, document_type_id, created_by, applicant_type, applicant_user_id, applicant_academic_unit_id, route_type, status, current_step, file_path, created_at, updated_at)
-            VALUES (:code, 'Dokumen Tanpa Unit', 1, 2, 'mahasiswa', NULL, NULL, 'pejabat', 'in_verification', 1, 'assets/docs/sample_template.pdf', NOW(), NOW())
+            VALUES (:code, 'Dokumen Tanpa Unit', 1, 2, 'mahasiswa', NULL, NULL, 'pejabat', 'in_verification', 1, 'storage/templates/template_pengantar_magang_prodi_TI.pdf', NOW(), NOW())
         ")->execute(['code' => $code]);
         $docId = (int) $this->db->lastInsertId();
 

@@ -296,7 +296,7 @@ class PublicVerificationIntegrationTest {
                 }
             }
         }
-        $sample = BASE_PATH . '/public/assets/samples/sample_template.pdf';
+        $sample = BASE_PATH . '/storage/templates/template_pengantar_magang_prodi_TI.pdf';
         if (is_file($sample)) {
             return $sample;
         }

@@ -150,8 +150,8 @@ PHP);
 
         $this->db->prepare("
             INSERT INTO document_templates (document_type_id, academic_unit_id, name, description, file_path, is_active, uploaded_by, created_at)
-            VALUES (1, 2, :n1, 'Desc', 'assets/docs/sample_template.pdf', 1, 2, NOW()),
-                   (1, 101, :n2, 'Desc', 'assets/docs/sample_template.pdf', 1, 2, NOW())
+            VALUES (1, 2, :n1, 'Desc', 'storage/templates/template_pengantar_magang_prodi_TI.pdf', 1, 2, NOW()),
+                   (1, 101, :n2, 'Desc', 'storage/templates/template_pengantar_magang_prodi_TI.pdf', 1, 2, NOW())
         ")->execute(['n1' => $nameUnit2, 'n2' => $nameUnit101]);
 
         try {
@@ -182,7 +182,7 @@ PHP);
         $code = 'TEST-AUTHZ-' . uniqid();
         $this->db->prepare("
             INSERT INTO documents (submission_code, title, document_type_id, created_by, applicant_type, applicant_user_id, applicant_academic_unit_id, route_type, status, current_step, file_path, created_at, updated_at)
-            VALUES (:code, 'Dokumen Rahasia Mhs 4', 1, 4, 'mahasiswa', 4, 2, 'pejabat', 'in_verification', 1, 'assets/docs/sample_template.pdf', NOW(), NOW())
+            VALUES (:code, 'Dokumen Rahasia Mhs 4', 1, 4, 'mahasiswa', 4, 2, 'pejabat', 'in_verification', 1, 'storage/templates/template_pengantar_magang_prodi_TI.pdf', NOW(), NOW())
         ")->execute(['code' => $code]);
         $docId = (int) $this->db->lastInsertId();
 
@@ -233,7 +233,7 @@ PHP);
         $code = 'TEST-AUTHZ-OK-' . uniqid();
         $this->db->prepare("
             INSERT INTO documents (submission_code, title, document_type_id, created_by, applicant_type, applicant_user_id, applicant_academic_unit_id, route_type, status, current_step, file_path, created_at, updated_at)
-            VALUES (:code, 'Dokumen Sah Mhs 4', 1, 4, 'mahasiswa', 4, 2, 'pejabat', 'in_verification', 1, 'assets/docs/sample_template.pdf', NOW(), NOW())
+            VALUES (:code, 'Dokumen Sah Mhs 4', 1, 4, 'mahasiswa', 4, 2, 'pejabat', 'in_verification', 1, 'storage/templates/template_pengantar_magang_prodi_TI.pdf', NOW(), NOW())
         ")->execute(['code' => $code]);
         $docId = (int) $this->db->lastInsertId();
 
@@ -278,7 +278,7 @@ PHP);
         $code = 'PMT-OWN-' . uniqid();
         $this->db->prepare("
             INSERT INTO permintaan_dosen (request_code, title, document_type_id, requester_id, purpose, status, sent_file_path, sent_file_name, created_at)
-            VALUES (:code, 'Tiket Dosen 7', 1, 7, 'Uji', 'selesai', 'assets/docs/sample_template.pdf', 'sample.pdf', NOW())
+            VALUES (:code, 'Tiket Dosen 7', 1, 7, 'Uji', 'selesai', 'storage/templates/template_pengantar_magang_prodi_TI.pdf', 'sample.pdf', NOW())
         ")->execute(['code' => $code]);
         $ticketId = (int) $this->db->lastInsertId();
 

@@ -119,7 +119,7 @@ Agar tidak bolak-balik Login & Logout saat mengetes alur estafet antar-role, gun
 - [ ] **1. Katalog Template & Ajukan Dokumen (`Mahasiswa`)**
   - Buka `/templates`: cari/filter template, klik detail (`/templates/{id}`), cek pratinjau kanvas PDF, aturan pengeditan, stepper alur persetujuan, dan tombol **Unduh Template**.
   - Buka `/submissions/create`: pilih **Surat Persetujuan MBKM (`ACC-MBKM`)** (Jalur 2A), perhatikan pratinjau alur & penanda wajib (`{{...}}`).
-  - Unggah PDF template valid (`public/assets/docs/sample_template.pdf` atau template yang baru diunduh): cek validasi penanda PDF berjalan, lalu submit pengajuan.
+  - Unggah PDF template valid (mis. `storage/templates/template_persetujuan_mbkm_jtik.pdf` atau template yang baru diunduh): cek validasi penanda PDF berjalan, lalu submit pengajuan.
   - Pastikan dokumen muncul di `/my-documents/in-progress` dengan kode `PGJ-2026-xxxx` dan status awal `checking_staff` (Menunggu Pemeriksaan Staff TU).
 - [ ] **2. Pemeriksaan Awal Staff TU (`/staff/dashboard`, `/staff/queue/needs-review`, `/staff/queue/detail/{id}`)**
   - Login `stafftu@politeknik.ac.id` (untuk `ACC-MBKM` Jalur 2A) dan `agus.setiawan@politeknik.ac.id` (untuk `TEST-PGJ-5032` / `TEST-PGJ-5033` Jalur 2B).

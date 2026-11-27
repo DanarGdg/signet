@@ -463,7 +463,7 @@ PHP);
         $code = 'TEST-VALID-SEED-' . uniqid();
         $this->db->prepare("
             INSERT INTO documents (submission_code, title, document_type_id, created_by, applicant_type, applicant_user_id, applicant_academic_unit_id, route_type, status, current_step, file_path, created_at, updated_at)
-            VALUES (:code, 'Dokumen Seeder Sah', 1, 2, 'dosen', 3, 2, 'pejabat', 'in_verification', 1, 'assets/docs/sample_template.pdf', NOW(), NOW())
+            VALUES (:code, 'Dokumen Seeder Sah', 1, 2, 'dosen', 3, 2, 'pejabat', 'in_verification', 1, 'storage/templates/template_pengantar_magang_prodi_TI.pdf', NOW(), NOW())
         ")->execute(['code' => $code]);
         $docId = (int) $this->db->lastInsertId();
 
@@ -477,7 +477,7 @@ PHP);
 \$controller->preview(new \Core\Request(), new \Core\Response(), '{$docId}');
 PHP);
             if (!str_starts_with($res['stdout'], '%PDF-')) {
-                throw new RuntimeException('DocumentQueueController::preview gagal melayani path seeder sah assets/docs/sample_template.pdf.');
+                throw new RuntimeException('DocumentQueueController::preview gagal melayani path seeder sah storage/templates/template_pengantar_magang_prodi_TI.pdf.');
             }
 
             $resDl = $this->runIsolatedPhp(<<<PHP
@@ -489,7 +489,7 @@ PHP);
 \$controller->download(new \Core\Request(), new \Core\Response(), '{$docId}');
 PHP);
             if (!str_starts_with($resDl['stdout'], '%PDF-')) {
-                throw new RuntimeException('DocumentQueueController::download gagal melayani path seeder sah assets/docs/sample_template.pdf.');
+                throw new RuntimeException('DocumentQueueController::download gagal melayani path seeder sah storage/templates/template_pengantar_magang_prodi_TI.pdf.');
             }
         } finally {
             $this->db->prepare('DELETE FROM documents WHERE id = :id')->execute(['id' => $docId]);

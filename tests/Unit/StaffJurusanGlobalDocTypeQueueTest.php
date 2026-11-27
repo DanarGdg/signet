@@ -61,7 +61,7 @@ class StaffJurusanGlobalDocTypeQueueTest {
             ) VALUES (
                 :code, 'Test Surat Magang Global', 'Permohonan magang uji', :type_id,
                 :created_by, 'mahasiswa', :applicant_user_id, :unit_id,
-                'pejabat', 'checking_staff', 1, 0, 'assets/docs/sample_template.pdf', 'Catatan uji', NOW(), NOW()
+                'pejabat', 'checking_staff', 1, 0, 'storage/templates/template_pengantar_magang_prodi_TI.pdf', 'Catatan uji', NOW(), NOW()
             )
         ");
         $code = 'TEST-GLOBAL-' . uniqid();
