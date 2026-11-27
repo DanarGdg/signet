@@ -43,6 +43,7 @@ class Document extends Model {
      * Mengambil daftar dokumen terbaru yang diajukan oleh mahasiswa tertentu (Layar 2, Query 2.3).
      */
     public function getRecentByUser(int $userId, int $limit = 5): array {
+        $progressSql = $this->buildProgressSelectSql();
         $sql = "
             SELECT 
                 d.id,
@@ -53,27 +54,7 @@ class Document extends Model {
                 d.status,
                 d.route_type,
                 d.current_step,
-                CASE
-                    WHEN d.route_type = 'tanda_tangan_mandiri' THEN 1
-                    ELSE (SELECT COUNT(*) FROM document_approval_steps das_cnt WHERE das_cnt.document_id = d.id)
-                END AS total_steps,
-                CASE
-                    WHEN d.route_type = 'tanda_tangan_mandiri' THEN 1
-                    WHEN d.status = 'checking_staff' THEN 1
-                    WHEN d.status = 'signed' THEN (SELECT COUNT(*) FROM document_approval_steps das_cnt WHERE das_cnt.document_id = d.id)
-                    WHEN d.status IN ('revision_needed', 'rejected', 'withdrawn') THEN (
-                        SELECT COUNT(*) FROM document_approval_steps das_pos
-                        WHERE das_pos.document_id = d.id
-                          AND das_pos.step_order <= COALESCE(
-                              (SELECT MIN(das_r.step_order) FROM document_approval_steps das_r WHERE das_r.document_id = d.id AND das_r.status = 'rejected'),
-                              d.current_step
-                          )
-                    )
-                    ELSE (
-                        SELECT COUNT(*) FROM document_approval_steps das_pos
-                        WHERE das_pos.document_id = d.id AND das_pos.step_order <= d.current_step
-                    )
-                END AS current_step_display,
+                {$progressSql},
                 COALESCE(ln.letter_number, d.letter_number, '-') AS letter_number,
                 current_step_info.role_label AS current_step_label,
                 current_step_info.action_type AS current_step_action,
@@ -277,6 +258,7 @@ class Document extends Model {
                    das.role_label,
                    das.action_type,
                    CASE 
+                       WHEN das.status = 'pending' AND das.role_type = 'staff_tu' AND d.status = 'checking_staff' THEN 'active'
                        WHEN das.status = 'pending' AND das.step_order = d.current_step AND d.status IN ('in_verification', 'waiting_signature') THEN 'active'
                        ELSE das.status 
                    END AS status,
@@ -426,7 +408,7 @@ class Document extends Model {
                 WHEN d.route_type = 'tanda_tangan_mandiri' THEN 1
                 WHEN d.status = 'checking_staff' THEN 1
                 WHEN d.status = 'signed' THEN (SELECT COUNT(*) FROM document_approval_steps das_cnt WHERE das_cnt.document_id = d.id)
-                WHEN d.status IN ('revision_needed', 'rejected') THEN (
+                WHEN d.status IN ('revision_needed', 'rejected', 'withdrawn') THEN (
                     SELECT COUNT(*) FROM document_approval_steps das_pos
                     WHERE das_pos.document_id = d.id
                       AND das_pos.step_order <= COALESCE(
@@ -565,7 +547,10 @@ class Document extends Model {
             FROM {$this->table} d
             JOIN document_types dt ON d.document_type_id = dt.id
             LEFT JOIN document_approval_steps das_rej 
-                ON das_rej.document_id = d.id AND das_rej.step_order = d.current_step
+                ON das_rej.id = COALESCE(
+                    (SELECT das_r.id FROM document_approval_steps das_r WHERE das_r.document_id = d.id AND das_r.status = 'rejected' ORDER BY das_r.step_order ASC LIMIT 1),
+                    (SELECT das_c.id FROM document_approval_steps das_c WHERE das_c.document_id = d.id AND das_c.step_order = d.current_step LIMIT 1)
+                )
             LEFT JOIN lecturers lect_rej ON lect_rej.user_id = das_rej.approver_user_id
             LEFT JOIN staff staff_rej ON staff_rej.user_id = das_rej.approver_user_id
             WHERE d.applicant_user_id = :user_id
@@ -1046,6 +1031,7 @@ class Document extends Model {
      * Mengambil antrean dokumen untuk Staff TU berdasarkan unit akademik & tab status (v2).
      */
     public function getStaffQueue(int $academicUnitId, string $unitType = 'prodi', string $tab = 'needs_review', ?string $search = null, ?int $typeId = null, ?int $excludeCreatedBy = null): array {
+        $progressSql = $this->buildProgressSelectSql();
         $sql = "
             SELECT 
                 d.id,
@@ -1056,27 +1042,7 @@ class Document extends Model {
                 d.status,
                 d.route_type,
                 d.current_step,
-                CASE
-                    WHEN d.route_type = 'tanda_tangan_mandiri' THEN 1
-                    ELSE (SELECT COUNT(*) FROM document_approval_steps das_cnt WHERE das_cnt.document_id = d.id)
-                END AS total_steps,
-                CASE
-                    WHEN d.route_type = 'tanda_tangan_mandiri' THEN 1
-                    WHEN d.status = 'checking_staff' THEN 1
-                    WHEN d.status = 'signed' THEN (SELECT COUNT(*) FROM document_approval_steps das_cnt WHERE das_cnt.document_id = d.id)
-                    WHEN d.status IN ('revision_needed', 'rejected', 'withdrawn') THEN (
-                        SELECT COUNT(*) FROM document_approval_steps das_pos
-                        WHERE das_pos.document_id = d.id
-                          AND das_pos.step_order <= COALESCE(
-                              (SELECT MIN(das_r.step_order) FROM document_approval_steps das_r WHERE das_r.document_id = d.id AND das_r.status = 'rejected'),
-                              d.current_step
-                          )
-                    )
-                    ELSE (
-                        SELECT COUNT(*) FROM document_approval_steps das_pos
-                        WHERE das_pos.document_id = d.id AND das_pos.step_order <= d.current_step
-                    )
-                END AS current_step_display,
+                {$progressSql},
                 d.applicant_type,
                 COALESCE(s.name, l.name, au.name, 'Pemohon') AS student_name,
                 COALESCE(s.name, l.name, au.name, 'Pemohon') AS applicant_name,
@@ -1387,9 +1353,9 @@ class Document extends Model {
             $flow = [];
             foreach ($stepsByDoc[$docId] ?? [] as $s) {
                 $isStaffTu = ($s['role_type'] ?? '') === 'staff_tu';
-                $roleLabel = trim((string)($s['role_label'] ?? ''));
+                $roleLabel = $isStaffTu ? 'Periksa' : trim((string)($s['role_label'] ?? ''));
                 if ($roleLabel === '') {
-                    $roleLabel = $isStaffTu ? 'Periksa' : (($s['role_type'] === 'penandatangan') ? 'Penandatangan' : 'Verifikator');
+                    $roleLabel = ($s['role_type'] === 'penandatangan') ? 'Penandatangan' : 'Verifikator';
                 }
                 $flow[] = [
                     'label'      => $roleLabel,

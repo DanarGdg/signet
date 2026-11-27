@@ -702,8 +702,8 @@ $isInProgress  = in_array($status, ['in_verification', 'waiting_signature', 'sig
             this.warningBanner = document.getElementById('flowAlertWarning');
             this.submitBtn = document.getElementById('btnSubmitChangeRoute');
 
-            const resolveStepData = (s, idx) => {
-                const roleLabel = s.role_label || (idx === 0 ? 'Kaprodi' : 'Kajur');
+            const resolveStepData = (s) => {
+                const roleLabel = s.role_label || 'Verifikator';
                 const matchedPos = this.positions.find(p => p.name.toLowerCase() === roleLabel.toLowerCase());
                 let verifierId = s.verifier_id;
                 let verifierName = s.verifier_name || '';
