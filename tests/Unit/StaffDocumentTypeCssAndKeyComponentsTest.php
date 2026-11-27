@@ -19,6 +19,7 @@ class StaffDocumentTypeCssAndKeyComponentsTest {
             'testStaffCssContainsStatusTabPillRules',
             'testStaffCssContainsTableFlowAndStatusBadgesRules',
             'testDocumentTypeIndexViewRendersKeyComponents',
+            'testDocumentTypeIndexViewRendersDynamicPagination',
         ];
 
         foreach ($methods as $method) {
@@ -203,12 +204,57 @@ class StaffDocumentTypeCssAndKeyComponentsTest {
             throw new RuntimeException("Badge '.status-dot-badge active' tidak ter-render di tabel.");
         }
 
-        if (!str_contains($html, 'class="system-locked-row"')) {
-            throw new RuntimeException("Elemen '.system-locked-row' tidak ditemukan di bawah tabel.");
+        if (str_contains($html, 'class="system-locked-row"')) {
+            throw new RuntimeException("Elemen '.system-locked-row' seharusnya tidak lagi tampil di bawah tabel.");
         }
 
-        if (!str_contains($html, 'TERKUNCI')) {
-            throw new RuntimeException("Tag 'TERKUNCI' tidak ditemukan pada system locked row.");
+        if (str_contains($html, 'TERKUNCI')) {
+            throw new RuntimeException("Tag 'TERKUNCI' seharusnya tidak lagi tampil di view.");
+        }
+
+        if (!str_contains($html, 'Menampilkan 2 dari 2 dokumen')) {
+            throw new RuntimeException("Ringkasan paginasi dinamis 'Menampilkan 2 dari 2 dokumen' tidak ditemukan.");
+        }
+    }
+
+    /**
+     * Memastikan paginasi dinamis menampilkan ringkasan dan tautan halaman dengan parameter filter.
+     */
+    public function testDocumentTypeIndexViewRendersDynamicPagination(): void {
+        $sampleTypes = [
+            [
+                'id'               => 11,
+                'name'             => 'Surat Keterangan Lulus',
+                'category_badge'   => 'Akademik',
+                'examiner'         => 'Admin Prodi',
+                'flow_type'        => 'direct_lecturer',
+                'flow_steps'       => [],
+                'flow_subtext'     => 'Langsung ke dosen',
+                'template_version' => 'v1.0',
+                'template_date'    => '15 Okt 2026',
+                'is_active'        => 1,
+            ],
+        ];
+
+        $html = $this->renderView([
+            'types'         => $sampleTypes,
+            'category'      => 'Akademik',
+            'search'        => 'Lulus',
+            'status'        => 'active',
+            'totalCount'    => 11,
+            'activeCount'   => 11,
+            'inactiveCount' => 0,
+            'filteredCount' => 11,
+            'currentPage'   => 2,
+            'totalPages'    => 2,
+        ]);
+
+        if (!str_contains($html, 'Menampilkan 1 dari 11 dokumen')) {
+            throw new RuntimeException("Ringkasan paginasi 'Menampilkan 1 dari 11 dokumen' tidak ditemukan.");
+        }
+
+        if (!str_contains($html, 'page=1') || !str_contains($html, 'search=Lulus') || !str_contains($html, 'category=Akademik') || !str_contains($html, 'status=active')) {
+            throw new RuntimeException("Tautan paginasi harus mempertahankan parameter filter (page, search, category, status).");
         }
     }
 }

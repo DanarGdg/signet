@@ -62,9 +62,15 @@ class DocumentTypeController extends Controller {
         $search = $request->input('search');
         $category = $request->input('category');
         $status = $request->input('status', 'all');
+        $perPage = 10;
+        $requestedPage = max(1, (int) $request->input('page', 1));
 
         $typeModel = new DocumentType();
-        $types = $typeModel->getStaffDocumentTypes($search, $category, $status, $managedUnitIds);
+        $allFilteredTypes = $typeModel->getStaffDocumentTypes($search, $category, $status, $managedUnitIds);
+        $filteredCount = count($allFilteredTypes);
+        $totalPages = max(1, (int) ceil($filteredCount / $perPage));
+        $currentPage = min($requestedPage, $totalPages);
+        $types = array_slice($allFilteredTypes, ($currentPage - 1) * $perPage, $perPage);
         $counts = $typeModel->getStaffCounts($search, $category, $managedUnitIds);
 
         $this->render('staff.document-types.index', [
@@ -77,6 +83,10 @@ class DocumentTypeController extends Controller {
             'totalCount'    => $counts['total'],
             'activeCount'   => $counts['active'],
             'inactiveCount' => $counts['inactive'],
+            'filteredCount' => $filteredCount,
+            'currentPage'   => $currentPage,
+            'totalPages'    => $totalPages,
+            'perPage'       => $perPage,
         ], 'staff');
     }
 
