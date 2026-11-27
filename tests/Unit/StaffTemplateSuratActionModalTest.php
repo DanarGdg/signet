@@ -17,6 +17,7 @@ class StaffTemplateSuratActionModalTest {
         $methods = [
             'testStaffCssContainsActionButtonsAndFloatingModalRules',
             'testTemplateIndexViewActionButtonsAndModalStructure',
+            'testTemplateIndexOmitsBaruDiperbaruiBadgeWhilePreservingVersionAndActionColumns',
             'testJavascriptContainsEscapeKeyAndBackdropDismissal',
         ];
 
@@ -138,6 +139,62 @@ class StaffTemplateSuratActionModalTest {
 
         if (!str_contains($html, 'id="modal-upload-version" class="modal-signet-overlay"')) {
             throw new RuntimeException("Modal '#modal-upload-version' tidak menggunakan kelas 'modal-signet-overlay'.");
+        }
+    }
+
+    /**
+     * Memastikan badge "Baru diperbarui" tidak dirender pada /staff/templates
+     * sementara kolom VERSI, PENANDA, DIPERBARUI, dan tombol aksi Staff TU tetap utuh.
+     */
+    public function testTemplateIndexOmitsBaruDiperbaruiBadgeWhilePreservingVersionAndActionColumns(): void {
+        $html = $this->renderView([
+            'templates' => [
+                [
+                    'id'                   => 7,
+                    'name'                 => 'Surat Rekomendasi Lomba JTIK',
+                    'file_name'            => 'template-rekomendasi-lomba-v1.2.pdf',
+                    'version'              => 'v1.2',
+                    'category_badge'       => 'Kegiatan',
+                    'placeholders_count'   => 3,
+                    'updated_at_formatted' => '21 Nov 2026',
+                    'uploader_name'        => 'Dewi Lestari',
+                    'is_new'               => true,
+                    'is_new_badge'         => true,
+                ],
+            ],
+            'category' => 'Semua',
+            'search'   => '',
+            'unitName' => 'Jurusan Teknik Informatika dan Komputer',
+        ]);
+
+        if (stripos($html, 'Baru diperbarui') !== false) {
+            throw new RuntimeException("Teks badge 'Baru diperbarui' tidak boleh muncul pada daftar template Staff TU.");
+        }
+
+        if (str_contains($html, 'badge-new-updated')) {
+            throw new RuntimeException("Elemen '.badge-new-updated' tidak boleh muncul pada daftar template Staff TU.");
+        }
+
+        $requiredFragments = [
+            'VERSI',
+            'PENANDA',
+            'DIPERBARUI',
+            'AKSI',
+            'v1.2',
+            '3 penanda',
+            '21 Nov 2026',
+            'oleh Dewi Lestari',
+            '/staff/templates/7/download',
+            'Unduh',
+            'Unggah Versi Baru',
+            '/staff/templates/7/versions',
+            'Riwayat Versi Update',
+        ];
+
+        foreach ($requiredFragments as $fragment) {
+            if (!str_contains($html, $fragment)) {
+                throw new RuntimeException("Elemen wajib '{$fragment}' harus tetap dipertahankan pada tabel /staff/templates.");
+            }
         }
     }
 

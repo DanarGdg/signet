@@ -393,7 +393,6 @@ class DocumentTemplate extends Model {
             'document_type_id'     => (int) $row['document_type_id'],
             'name'                 => $row['name'],
             'category_badge'       => $catBadge,
-            'is_new'               => false,
             'file_name'            => $fileName,
             'file_path'            => $row['file_path'],
             'version'              => $verString,

@@ -76,7 +76,6 @@ $unitLabel = !empty($unitName) ? $unitName : 'Unit Akademik Anda';
                             $placeholdersCount = (int) ($t['placeholders_count'] ?? 0);
                             $updatedAt = $t['updated_at_formatted'] ?? ($t['updated_at'] ?? '-');
                             $updatedBy = $t['uploader_name'] ?? ($t['updated_by'] ?? '-');
-                            $isNewBadge = !empty($t['is_new']) || !empty($t['is_new_badge']);
                             $isLast = ($idx === count($templates) - 1);
                             ?>
                             <tr style="<?= $isLast ? 'border-bottom: none;' : 'border-bottom: 1px solid #DDE3EC;' ?>">
@@ -96,9 +95,6 @@ $unitLabel = !empty($unitName) ? $unitName : 'Unit Akademik Anda';
                                                 <a href="<?= base_url('/staff/templates/' . $tplId . '/versions') ?>" class="staff-template-name" style="text-decoration: none;">
                                                     <?= e($tplName) ?>
                                                 </a>
-                                                <?php if ($isNewBadge): ?>
-                                                    <span class="badge-new-updated">Baru diperbarui</span>
-                                                <?php endif; ?>
                                             </div>
                                             <div class="staff-template-sub-row">
                                                 <span class="badge-cat-pill"><?= e($categoryBadge) ?></span>

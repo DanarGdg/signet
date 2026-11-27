@@ -4,8 +4,8 @@
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** resolved
 
-- [ ] Badge/elemen HTML bertuliskan `"Baru diperbarui"` dihapus dari tampilan tabel daftar template pada `/staff/templates`.
-- [ ] Kolom `VERSI`, `PENANDA`, `DIPERBARUI` (tanggal dan nama pengunggah), serta tombol aksi (`Unduh`, `Unggah Versi Baru`, dan `Riwayat Versi`) pada `/staff/templates` tetap dipertahankan dan berfungsi seperti semula.
-- [ ] Pengujian tampilan terkait `/staff/templates` (seperti `StaffTemplateSuratActionModalTest`) memverifikasi bahwa `"Baru diperbarui"` tidak muncul pada HTML yang dirender sementara tabel versi dan aksi **Staff TU** tetap utuh.
+- [x] Badge/elemen HTML bertuliskan `"Baru diperbarui"` dihapus dari tampilan tabel daftar template pada `/staff/templates`.
+- [x] Kolom `VERSI`, `PENANDA`, `DIPERBARUI` (tanggal dan nama pengunggah), serta tombol aksi (`Unduh`, `Unggah Versi Baru`, dan `Riwayat Versi`) pada `/staff/templates` tetap dipertahankan dan berfungsi seperti semula.
+- [x] Pengujian tampilan terkait `/staff/templates` (seperti `StaffTemplateSuratActionModalTest`) memverifikasi bahwa `"Baru diperbarui"` tidak muncul pada HTML yang dirender sementara tabel versi dan aksi **Staff TU** tetap utuh.
