@@ -51,7 +51,29 @@ class Document extends Model {
                 d.title,
                 dt.name AS document_type_name,
                 d.status,
+                d.route_type,
                 d.current_step,
+                CASE
+                    WHEN d.route_type = 'tanda_tangan_mandiri' THEN 1
+                    ELSE (SELECT COUNT(*) FROM document_approval_steps das_cnt WHERE das_cnt.document_id = d.id)
+                END AS total_steps,
+                CASE
+                    WHEN d.route_type = 'tanda_tangan_mandiri' THEN 1
+                    WHEN d.status = 'checking_staff' THEN 1
+                    WHEN d.status = 'signed' THEN (SELECT COUNT(*) FROM document_approval_steps das_cnt WHERE das_cnt.document_id = d.id)
+                    WHEN d.status IN ('revision_needed', 'rejected', 'withdrawn') THEN (
+                        SELECT COUNT(*) FROM document_approval_steps das_pos
+                        WHERE das_pos.document_id = d.id
+                          AND das_pos.step_order <= COALESCE(
+                              (SELECT MIN(das_r.step_order) FROM document_approval_steps das_r WHERE das_r.document_id = d.id AND das_r.status = 'rejected'),
+                              d.current_step
+                          )
+                    )
+                    ELSE (
+                        SELECT COUNT(*) FROM document_approval_steps das_pos
+                        WHERE das_pos.document_id = d.id AND das_pos.step_order <= d.current_step
+                    )
+                END AS current_step_display,
                 COALESCE(ln.letter_number, d.letter_number, '-') AS letter_number,
                 current_step_info.role_label AS current_step_label,
                 current_step_info.action_type AS current_step_action,
@@ -1016,7 +1038,29 @@ class Document extends Model {
                 d.title,
                 dt.name AS document_type_name,
                 d.status,
+                d.route_type,
                 d.current_step,
+                CASE
+                    WHEN d.route_type = 'tanda_tangan_mandiri' THEN 1
+                    ELSE (SELECT COUNT(*) FROM document_approval_steps das_cnt WHERE das_cnt.document_id = d.id)
+                END AS total_steps,
+                CASE
+                    WHEN d.route_type = 'tanda_tangan_mandiri' THEN 1
+                    WHEN d.status = 'checking_staff' THEN 1
+                    WHEN d.status = 'signed' THEN (SELECT COUNT(*) FROM document_approval_steps das_cnt WHERE das_cnt.document_id = d.id)
+                    WHEN d.status IN ('revision_needed', 'rejected', 'withdrawn') THEN (
+                        SELECT COUNT(*) FROM document_approval_steps das_pos
+                        WHERE das_pos.document_id = d.id
+                          AND das_pos.step_order <= COALESCE(
+                              (SELECT MIN(das_r.step_order) FROM document_approval_steps das_r WHERE das_r.document_id = d.id AND das_r.status = 'rejected'),
+                              d.current_step
+                          )
+                    )
+                    ELSE (
+                        SELECT COUNT(*) FROM document_approval_steps das_pos
+                        WHERE das_pos.document_id = d.id AND das_pos.step_order <= d.current_step
+                    )
+                END AS current_step_display,
                 d.applicant_type,
                 COALESCE(s.name, l.name, au.name, 'Pemohon') AS student_name,
                 COALESCE(s.name, l.name, au.name, 'Pemohon') AS applicant_name,
@@ -1083,8 +1127,20 @@ class Document extends Model {
 
         $docIds = array_column($documents, 'id');
         $stepsByDoc = [];
+        $hasStaffTuByDoc = [];
         if (!empty($docIds)) {
             $inPlaceholders = implode(',', array_fill(0, count($docIds), '?'));
+            $tuStmt = $this->db->prepare("
+                SELECT DISTINCT document_id
+                FROM document_approval_steps
+                WHERE document_id IN ($inPlaceholders)
+                  AND role_type = 'staff_tu'
+            ");
+            $tuStmt->execute($docIds);
+            while ($tuRow = $tuStmt->fetch(\PDO::FETCH_ASSOC)) {
+                $hasStaffTuByDoc[(int)$tuRow['document_id']] = true;
+            }
+
             $stepSql = "
                 SELECT das.id,
                        das.document_id,
@@ -1126,27 +1182,7 @@ class Document extends Model {
         foreach ($documents as &$doc) {
             $docId = (int)$doc['id'];
             $docSteps = $stepsByDoc[$docId] ?? [];
-            if (empty($docSteps) && !empty($doc['document_type_id'])) {
-                // Fallback ke blueprint approval_routes bila belum ada baris transaksional
-                $bpStmt = $this->db->prepare("
-                    SELECT role_label, role_type, action_type, step_order
-                    FROM approval_routes 
-                    WHERE document_type_id = :type_id 
-                    ORDER BY step_order ASC
-                ");
-                $bpStmt->execute(['type_id' => (int)$doc['document_type_id']]);
-                $bpRows = $bpStmt->fetchAll(\PDO::FETCH_ASSOC);
-                foreach ($bpRows as $bp) {
-                    $docSteps[] = [
-                        'step_order'    => (int)($bp['step_order'] ?? 1),
-                        'role_label'    => $bp['role_label'] ?? '',
-                        'role_type'     => $bp['role_type'] ?? 'verifikator',
-                        'action_type'   => $bp['action_type'] ?? 'verify',
-                        'status'        => 'pending',
-                        'verifier_name' => 'Pejabat',
-                    ];
-                }
-            }
+            $doc['has_staff_tu_step'] = !empty($hasStaffTuByDoc[$docId]);
             $doc['steps'] = $docSteps;
             $doc['approval_steps'] = $docSteps;
         }
@@ -1309,8 +1345,20 @@ class Document extends Model {
 
         $docIds = array_column($rows, 'id');
         $stepsByDoc = [];
+        $hasStaffTuByDoc = [];
         if (!empty($docIds)) {
             $inPlaceholders = implode(',', array_fill(0, count($docIds), '?'));
+            $tuStmt = $this->db->prepare("
+                SELECT DISTINCT document_id
+                FROM document_approval_steps
+                WHERE document_id IN ($inPlaceholders)
+                  AND role_type = 'staff_tu'
+            ");
+            $tuStmt->execute($docIds);
+            while ($tuRow = $tuStmt->fetch(\PDO::FETCH_ASSOC)) {
+                $hasStaffTuByDoc[(int)$tuRow['document_id']] = true;
+            }
+
             $stepSql = "
                 SELECT das.document_id, das.step_order, das.role_type, das.role_label, das.status
                 FROM document_approval_steps das
