@@ -524,7 +524,8 @@ document.addEventListener('DOMContentLoaded', function() {
                 if (hasDuplicate) {
                     alert('Tidak dapat menyimpan: Alur tidak valid (jabatan ganda).');
                 } else if (hasMismatch) {
-                    alert('Tidak dapat menyimpan: Penanda template {{ttd_kajur}} tidak cocok dengan alur penandatangan.');
+                    const markersLabel = (window.__mismatchedTtdMarkers && window.__mismatchedTtdMarkers.length > 0) ? window.__mismatchedTtdMarkers.join(', ') : 'penanda tanda tangan';
+                    alert('Tidak dapat menyimpan: Penanda template ' + markersLabel + ' tidak cocok dengan alur penandatangan.');
                 }
                 return false;
             }

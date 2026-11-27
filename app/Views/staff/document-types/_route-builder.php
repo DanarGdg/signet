@@ -398,25 +398,27 @@ function checkTemplateMismatch() {
 
     const roleMap = <?= json_encode(\App\Controllers\Staff\DocumentTypeController::TTD_MARKER_ROLE_MAP, JSON_UNESCAPED_UNICODE) ?>;
 
-    let missingMarker = null;
+    const missingMarkers = [];
     let missingRoleLabel = null;
     for (const tag of ttdMatches) {
         const slug = tag.slice(6, -2); // strip {{ttd_ and }}
         const roleLabel = roleMap[slug] || slug.replace(/_/g, ' ');
         const hasSigner = signerRoles.some(r => r.includes(roleLabel.toLowerCase()));
         if (!hasSigner) {
-            missingMarker = tag;
-            missingRoleLabel = roleLabel;
-            break;
+            missingMarkers.push(tag);
+            if (!missingRoleLabel) {
+                missingRoleLabel = roleLabel;
+            }
         }
     }
 
-    const hasMismatch = missingMarker !== null;
+    window.__mismatchedTtdMarkers = missingMarkers;
+    const hasMismatch = missingMarkers.length > 0;
     if (mismatchBox) {
         if (hasMismatch) {
             const textDiv = mismatchBox.querySelector('div');
             if (textDiv) {
-                textDiv.innerHTML = '<strong>Penanda tidak cocok:</strong> <code>' + missingMarker + '</code> ada di template tetapi tidak ada langkah Tanda Tangan untuk ' + missingRoleLabel + '.';
+                textDiv.innerHTML = '<strong>Penanda tidak cocok:</strong> <code>' + missingMarkers[0] + '</code> ada di template tetapi tidak ada langkah Tanda Tangan untuk ' + missingRoleLabel + '.';
             }
             mismatchBox.style.display = 'flex';
         } else {
@@ -577,7 +579,8 @@ document.addEventListener('DOMContentLoaded', function () {
                 if (checkDuplicateRoles()) {
                     alert('Tidak dapat menyimpan: Alur tidak valid (jabatan ganda).');
                 } else if (checkTemplateMismatch()) {
-                    alert('Tidak dapat menyimpan: Penanda template {{ttd_kajur}} tidak cocok dengan alur penandatangan.');
+                    const markersLabel = (window.__mismatchedTtdMarkers && window.__mismatchedTtdMarkers.length > 0) ? window.__mismatchedTtdMarkers.join(', ') : 'penanda tanda tangan';
+                    alert('Tidak dapat menyimpan: Penanda template ' + markersLabel + ' tidak cocok dengan alur penandatangan.');
                 }
                 return false;
             }
