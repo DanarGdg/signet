@@ -361,7 +361,8 @@ $isInProgress  = in_array($status, ['in_verification', 'waiting_signature', 'sig
                         </div>
                     </div>
 
-                    <!-- Step 2: Diperiksa TU -->
+                    <!-- Step 2: Diperiksa TU (hanya jika review_scope !== 'none') -->
+                    <?php if (($documentType['review_scope'] ?? 'tu') !== 'none'): ?>
                     <?php 
                         $isTuActive = ($status === 'checking_staff' || $status === 'submitted');
                         $isTuDone = !in_array($status, ['submitted', 'checking_staff']);
@@ -396,13 +397,15 @@ $isInProgress  = in_array($status, ['in_verification', 'waiting_signature', 'sig
                         </div>
                     </div>
 
+                    <?php endif; ?>
+
                     <!-- Step 3 & Seterusnya (Dinamis dari $steps) -->
                     <div id="sidebarTimelineDynamicSteps" style="display: contents;">
                     <?php if (!empty($steps)): ?>
                         <?php foreach ($steps as $idx => $s): ?>
                             <?php 
                                 $isStepDone = ($s['status'] === 'approved');
-                                $isStepActive = ($s['status'] === 'active' || ($status === 'in_verification' && $idx === 0));
+                                $isStepActive = ($status !== 'checking_staff') && ($s['status'] === 'active' || ($status === 'in_verification' && $idx === 0));
                                 $actionLabel = ($s['action_type'] === 'verify') ? 'ACC (Persetujuan)' : 'Tanda Tangan';
                                 $roleTitle = $s['role_label'] ?? 'Verifikator';
                                 $actorName = !empty($s['verifier_name']) ? $s['verifier_name'] : 'Menunggu penetapan Dosen';
@@ -451,10 +454,11 @@ $isInProgress  = in_array($status, ['in_verification', 'waiting_signature', 'sig
                     </div>
 
                     <!-- Step Final: Selesai -->
-                    <div class="timeline-step-row final">
+                    <?php $isFinalDone = ($status === 'signed'); ?>
+                    <div class="timeline-step-row <?= $isFinalDone ? 'done' : 'final' ?>">
                         <div class="timeline-step-indicator">
-                            <div class="step-circle final">
-                                <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#94A3B8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <div class="step-circle <?= $isFinalDone ? 'done' : 'final' ?>">
+                                <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="<?= $isFinalDone ? '#FFFFFF' : '#94A3B8' ?>" stroke-width="<?= $isFinalDone ? '3' : '2' ?>" stroke-linecap="round" stroke-linejoin="round">
                                     <polyline points="20 6 9 17 4 12"></polyline>
                                 </svg>
                             </div>

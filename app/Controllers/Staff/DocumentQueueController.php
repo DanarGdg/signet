@@ -273,11 +273,6 @@ class DocumentQueueController extends Controller {
         // Ambil rute default berdasarkan document_type_id untuk keperluan reset di modal
         $defaultSteps = $this->documentModel->getDefaultApprovalSteps((int) ($doc['document_type_id'] ?? 2));
 
-        // Jika tahapan verifikasi belum diisi, ambil default dari approval_routes
-        if (empty($steps)) {
-            $steps = $defaultSteps;
-        }
-
         // Ambil daftar verifikator / dosen yang tersedia untuk modal ubah alur
         $lecturersList = $this->documentModel->getAvailableLecturers();
 

@@ -258,6 +258,22 @@ if (!empty($submission['final'])) {
                     </div>
 
                     <div class="spd-timeline">
+                        <!-- Node unnumbered Diajukan -->
+                        <div class="spd-step">
+                            <div class="spd-step-main">
+                                <div class="spd-circle spd-circle--done">✓</div>
+                                <div class="spd-step-body">
+                                    <div class="spd-step-title-row">
+                                        <span class="spd-step-title">Diajukan</span>
+                                    </div>
+                                    <div class="spd-step-sub"><?= e($submission['diajukan_oleh'] ?? '-') ?></div>
+                                </div>
+                            </div>
+                            <?php if (!empty($submission['submitted_label'])): ?>
+                                <span class="spd-step-date"><?= e($submission['submitted_label']) ?></span>
+                            <?php endif; ?>
+                        </div>
+
                         <?php foreach ($timelineRows as $i => $step): ?>
                             <?php
                                 $n = $i + 1;
@@ -269,7 +285,15 @@ if (!empty($submission['final'])) {
                             ?>
                             <div class="spd-step<?= ($isDitarik && $isFinal) ? ' spd-step--dimmed' : '' ?>">
                                 <div class="spd-step-main">
-                                    <?php if ($state === 'done'): ?>
+                                    <?php if ($isFinal): ?>
+                                        <?php if ($state === 'done'): ?>
+                                            <div class="spd-circle spd-circle--done">✓</div>
+                                        <?php else: ?>
+                                            <div class="spd-circle spd-circle--final-stopped">
+                                                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#94A3B8" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+                                            </div>
+                                        <?php endif; ?>
+                                    <?php elseif ($state === 'done'): ?>
                                         <div class="spd-circle spd-circle--done">✓</div>
                                     <?php elseif ($state === 'active'): ?>
                                         <div class="spd-circle spd-circle--active"><?= $n ?></div>
@@ -280,10 +304,6 @@ if (!empty($submission['final'])) {
                                     <?php elseif ($isStopped): ?>
                                         <div class="spd-circle spd-circle--stopped">
                                             <svg width="12" height="12" viewBox="0 0 12 12" fill="none"><path d="M1.2 12L0 10.8L4.8 6L0 1.2L1.2 0L6 4.8L10.8 0L12 1.2L7.2 6L12 10.8L10.8 12L6 7.2L1.2 12Z" fill="#94A3B8"/></svg>
-                                        </div>
-                                    <?php elseif ($isFinal && $isDitarik): ?>
-                                        <div class="spd-circle spd-circle--final-stopped">
-                                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#5B6B82" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
                                         </div>
                                     <?php else: ?>
                                         <div class="spd-circle spd-circle--pending"><?= $n ?></div>
