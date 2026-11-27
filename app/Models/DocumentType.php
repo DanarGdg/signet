@@ -453,10 +453,18 @@ class DocumentType extends Model {
         $res['approval_routes'] = $routeStmt->fetchAll() ?: [];
 
         $tmplStmt = $this->db->prepare("
-            SELECT id, name, file_name, file_path, file_size_kb, version, updated_at, created_at
-            FROM document_templates
-            WHERE document_type_id = :dt_id AND is_active = 1
-            ORDER BY id DESC
+            SELECT dt.id,
+                   dt.name,
+                   COALESCE(dtv.file_name, dt.file_name) AS file_name,
+                   COALESCE(dtv.file_path, dt.file_path) AS file_path,
+                   COALESCE(dtv.file_size_kb, dt.file_size_kb) AS file_size_kb,
+                   dtv.version_string,
+                   dt.updated_at,
+                   dt.created_at
+            FROM document_templates dt
+            LEFT JOIN document_template_versions dtv ON dtv.template_id = dt.id AND dtv.is_active = 1
+            WHERE dt.document_type_id = :dt_id
+            ORDER BY dt.id DESC
             LIMIT 1
         ");
         $tmplStmt->execute(['dt_id' => $id]);
@@ -952,9 +960,10 @@ class DocumentType extends Model {
             ], $ruleColumns));
 
             // Sesuaikan approval_routes
-            if (array_key_exists('workflow_steps', $data) && is_array($data['workflow_steps'])) {
+            $workflowSteps = is_array($data['workflow_steps'] ?? null) ? array_values(array_filter(array_map('trim', $data['workflow_steps']))) : [];
+            if ($reviewScope === 'dosen' || !empty($workflowSteps)) {
                 $workflowActions = is_array($data['workflow_actions'] ?? null) ? $data['workflow_actions'] : [];
-                $this->syncApprovalRoutes($id, $reviewScope, $data['workflow_steps'], $workflowActions);
+                $this->syncApprovalRoutes($id, $reviewScope, $workflowSteps, $workflowActions);
             } elseif ($categoryEnum === 'pejabat') {
                 $chk = $this->db->prepare("SELECT COUNT(*) FROM approval_routes WHERE document_type_id = :dt_id");
                 $chk->execute(['dt_id' => $id]);
@@ -1124,6 +1133,30 @@ class DocumentType extends Model {
         }
     }
 
+    /**
+     * Mengambil daftar nama jabatan struktural dari master tabel positions.
+     *
+     * @return string[]
+     */
+    public function getStructuralRoleOptions(): array {
+        try {
+            $stmt = $this->db->query("
+                SELECT DISTINCT name
+                FROM positions
+                WHERE name IS NOT NULL AND TRIM(name) != ''
+                ORDER BY name ASC
+            ");
+            $rows = $stmt ? ($stmt->fetchAll(PDO::FETCH_COLUMN) ?: []) : [];
+            $roles = array_values(array_filter(array_map('trim', $rows)));
+            if (!empty($roles)) {
+                return $roles;
+            }
+        } catch (\Throwable $e) {
+            // Fallback ke daftar standar jika tabel positions belum tersedia
+        }
+        return ['Kaprodi', 'Kajur', 'Sekretaris Jurusan'];
+    }
+
     private function syncApprovalRoutes(int $typeId, string $reviewScope, array $workflowSteps, array $workflowActions): void {
         $delStmt = $this->db->prepare("DELETE FROM approval_routes WHERE document_type_id = :dt_id");
         $delStmt->execute(['dt_id' => $typeId]);
@@ -1135,7 +1168,7 @@ class DocumentType extends Model {
         $cleanSteps = [];
         foreach (array_values($workflowSteps) as $idx => $rawStep) {
             $label = trim((string) $rawStep);
-            if ($label === '') {
+            if ($label === '' || $label === 'Tanpa Pemeriksaan TU') {
                 continue;
             }
             $rawAction = strtolower(trim((string) ($workflowActions[$idx] ?? '')));

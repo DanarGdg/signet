@@ -106,6 +106,7 @@ class DocumentTypeController extends Controller {
             'units'            => $typeModel->getManagedUnits((int) $user['academic_unit_id']),
             'defaultUnitId'    => (int) $user['academic_unit_id'],
             'defaultUnitType'  => (string) ($user['academic_unit_type'] ?? 'jurusan'),
+            'structuralRoles'  => $typeModel->getStructuralRoleOptions(),
         ], 'staff');
     }
 
@@ -239,8 +240,9 @@ class DocumentTypeController extends Controller {
                 ['label' => 'Jenis Dokumen', 'url' => '/staff/document-types'],
                 ['label' => $docName, 'url' => null],
             ],
-            'type'        => $type,
-            'units'       => $typeModel->getManagedUnits((int) $user['academic_unit_id']),
+            'type'            => $type,
+            'units'           => $typeModel->getManagedUnits((int) $user['academic_unit_id']),
+            'structuralRoles' => $typeModel->getStructuralRoleOptions(),
         ], 'staff');
     }
 

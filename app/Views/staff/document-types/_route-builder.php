@@ -11,7 +11,9 @@ $initialRouteSteps = $initialRouteSteps ?? [];
 $initialReviewScope = $initialReviewScope ?? 'prodi';
 $formId = $formId ?? 'form-create-doctype';
 
-$structuralRoles = ['Kaprodi', 'Kajur', 'Sekretaris Jurusan'];
+$structuralRoles = !empty($structuralRoles) && is_array($structuralRoles)
+    ? array_values($structuralRoles)
+    : ['Kaprodi', 'Kajur', 'Sekretaris Jurusan'];
 $examinerStepLabel = $initialReviewScope === 'jurusan' ? 'Admin Jurusan' : ($initialReviewScope === 'none' ? 'Tanpa Pemeriksaan TU' : 'Admin Prodi');
 
 $nonTuSteps = [];
@@ -169,11 +171,13 @@ foreach ($initialRouteSteps as $step) {
 </div>
 
 <script>
-const STRUCTURAL_ROLES = ['Kaprodi', 'Kajur', 'Sekretaris Jurusan'];
+const STRUCTURAL_ROLES = <?= json_encode(array_values($structuralRoles), JSON_UNESCAPED_UNICODE) ?>;
 
 function getSelectedReviewScope() {
-    const selected = document.querySelector('input[name="review_scope"]:checked');
-    return selected ? selected.value : 'prodi';
+    const checked = document.querySelector('input[name="review_scope"]:checked');
+    if (checked) return checked.value;
+    const select = document.querySelector('select[name="review_scope"]');
+    return select ? select.value : 'prodi';
 }
 
 function syncReviewScope() {
