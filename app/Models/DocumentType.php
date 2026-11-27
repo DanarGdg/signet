@@ -17,7 +17,7 @@ class DocumentType extends Model {
      * @return string[]
      */
     public function decodeTemplateRules(mixed $raw): array {
-        return $this->normalizeRuleItems($raw, true);
+        return self::parseRuleItems($raw, true);
     }
 
     /**
@@ -31,14 +31,14 @@ class DocumentType extends Model {
      * Menyandikan aturan per baris (tanpa memecah koma) menjadi JSON array atau NULL.
      */
     public function encodeRuleLines(mixed $raw): ?string {
-        return $this->encodeNormalized($this->normalizeRuleItems($raw, false));
+        return $this->encodeNormalized(self::parseRuleItems($raw, false));
     }
 
     /**
      * Menyandikan daftar penanda (dipisah baris baru atau koma) menjadi JSON array atau NULL.
      */
     public function encodeMarkerList(mixed $raw): ?string {
-        return $this->encodeNormalized($this->normalizeRuleItems($raw, true));
+        return $this->encodeNormalized(self::parseRuleItems($raw, true));
     }
 
     /**
@@ -69,9 +69,12 @@ class DocumentType extends Model {
     }
 
     /**
+     * Menguraikan nilai aturan/penanda (array, JSON array, atau string berpemisah baris/koma)
+     * menjadi daftar string bersih tanpa elemen kosong.
+     *
      * @return string[]
      */
-    private function normalizeRuleItems(mixed $raw, bool $splitByComma = true): array {
+    public static function parseRuleItems(mixed $raw, bool $splitByComma = true): array {
         if (is_array($raw)) {
             $items = $raw;
         } elseif (is_string($raw) && trim($raw) !== '') {

@@ -167,6 +167,83 @@ class DocumentTemplate extends Model {
     }
 
     /**
+     * Menyiapkan struktur data kartu Aturan Pengeditan murni dari basis data:
+     * editable_rules, restricted_rules, format_rules, placeholder_items (token + label jabatan
+     * dari approval_routes bila relevan), serta label pemeriksa kotak catatan kuning (atau null).
+     *
+     * @param array<string, mixed> $template
+     * @param array<int, array<string, mixed>> $approvalRoutes
+     * @return array{
+     *     editable_rules: string[],
+     *     restricted_rules: string[],
+     *     format_rules: string[],
+     *     placeholder_items: array<int, array{token: string, role_label: ?string}>,
+     *     tu_notice_role: ?string
+     * }
+     */
+    public static function resolveEditingRules(array $template, array $approvalRoutes = []): array {
+        $editableRules = DocumentType::parseRuleItems($template['editable_rules'] ?? null, false);
+        $restrictedRules = DocumentType::parseRuleItems($template['restricted_rules'] ?? null, false);
+        $formatRules = DocumentType::parseRuleItems($template['format_rules'] ?? null, false);
+        $placeholders = DocumentType::parseRuleItems($template['system_placeholders'] ?? null, true);
+
+        $roleByToken = [];
+        $dosenRoleLabel = null;
+        foreach ($approvalRoutes as $route) {
+            if (($route['role_type'] ?? '') === 'staff_tu') {
+                continue;
+            }
+            if (($route['action_type'] ?? '') !== 'sign' && ($route['role_type'] ?? '') !== 'penandatangan') {
+                continue;
+            }
+            $roleLabel = trim((string) ($route['role_label'] ?? ''));
+            if ($roleLabel === '') {
+                continue;
+            }
+            $marker = DocumentType::signatureMarkerForRole($roleLabel);
+            if (!isset($roleByToken[$marker])) {
+                $roleByToken[$marker] = $roleLabel;
+            }
+            if ($dosenRoleLabel === null && str_contains(strtolower($roleLabel), 'dosen')) {
+                $dosenRoleLabel = $roleLabel;
+            }
+        }
+
+        $placeholderItems = [];
+        foreach ($placeholders as $token) {
+            $normalizedToken = strtolower($token);
+            $roleLabel = $roleByToken[$normalizedToken] ?? null;
+            if ($roleLabel === null && $normalizedToken === '{{ttd_dosen}}' && $dosenRoleLabel !== null) {
+                $roleLabel = $dosenRoleLabel;
+            }
+            $placeholderItems[] = [
+                'token'      => $token,
+                'role_label' => $roleLabel,
+            ];
+        }
+
+        $docCategory = strtolower(trim((string) ($template['type_category'] ?? $template['category'] ?? '')));
+        $reviewScope = strtolower(trim((string) ($template['review_scope'] ?? '')));
+
+        $tuNoticeRole = null;
+        if (!in_array($docCategory, ['tanda_tangan_mandiri', 'langsung_dosen'], true)) {
+            if ($reviewScope === 'prodi') {
+                $tuNoticeRole = 'admin prodi';
+            } elseif ($reviewScope === 'jurusan') {
+                $tuNoticeRole = 'admin jurusan';
+            }
+        }
+
+        return [
+            'editable_rules'    => $editableRules,
+            'restricted_rules'  => $restrictedRules,
+            'format_rules'      => $formatRules,
+            'placeholder_items' => $placeholderItems,
+            'tu_notice_role'    => $tuNoticeRole,
+        ];
+    }
+
+    /**
      * Memformat satu baris hasil query template Staff TU menjadi array terstruktur.
      */
     private function formatStaffTemplateRow(array $row): array {
@@ -357,13 +434,17 @@ class DocumentTemplate extends Model {
                    dty.review_scope,
                    dty.requires_letter_number,
                    dty.description AS type_description,
+                   dty.editable_rules AS type_editable_rules,
+                   dty.restricted_rules AS type_restricted_rules,
+                   dty.format_rules AS type_format_rules,
+                   dty.system_placeholders AS type_system_placeholders,
                    COALESCE(st.name, lt.name, stu.name, u.email, 'Admin') AS uploader_name,
                    COALESCE(au.name, 'Semua Prodi') AS unit_name,
                    dtv.id AS current_version_id,
                    dtv.version_string,
                    dtv.file_name AS version_file_name,
                    dtv.file_size_kb,
-                   dtv.system_placeholders
+                   dtv.system_placeholders AS version_system_placeholders
             FROM {$this->table} dt
             LEFT JOIN document_types dty ON dt.document_type_id = dty.id
             LEFT JOIN academic_units au ON dt.academic_unit_id = au.id
@@ -414,19 +495,21 @@ class DocumentTemplate extends Model {
         $result['version'] = $result['version_string'] ?: ('v' . $result['version_number'] . '.0');
         $result['category_badge'] = self::resolveCategoryBadge((string)$result['name'], (string)($result['type_category'] ?? ''));
 
-        $decodedPlaceholders = null;
-        if (!empty($result['system_placeholders'])) {
-            $decoded = json_decode((string)$result['system_placeholders'], true);
-            if (is_array($decoded)) {
-                $decodedPlaceholders = $decoded;
-            }
-        }
-        $result['system_placeholders'] = $decodedPlaceholders ?? [
-            '{{nomor_surat}}',
-            '{{ttd_kaprodi}}',
-            '{{ttd_kajur}}',
-            '{{qr_verifikasi}}',
-        ];
+        $result['editable_rules'] = DocumentType::parseRuleItems($result['type_editable_rules'] ?? null, false);
+        $result['restricted_rules'] = DocumentType::parseRuleItems($result['type_restricted_rules'] ?? null, false);
+        $result['format_rules'] = DocumentType::parseRuleItems($result['type_format_rules'] ?? null, false);
+
+        $versionPlaceholders = DocumentType::parseRuleItems($result['version_system_placeholders'] ?? null, true);
+        $typePlaceholders = DocumentType::parseRuleItems($result['type_system_placeholders'] ?? null, true);
+        $result['system_placeholders'] = $versionPlaceholders !== [] ? $versionPlaceholders : $typePlaceholders;
+
+        unset(
+            $result['type_editable_rules'],
+            $result['type_restricted_rules'],
+            $result['type_format_rules'],
+            $result['type_system_placeholders'],
+            $result['version_system_placeholders']
+        );
 
         return $result;
     }

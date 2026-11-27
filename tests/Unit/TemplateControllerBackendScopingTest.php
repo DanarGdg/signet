@@ -48,6 +48,8 @@ class TemplateControllerBackendScopingTest {
             'testInlinePreviewStreamsPdfIdenticalToDownloadForMagangLombaAndSbm',
             'testPreviewDoesNotMislabelNonPdfExtensionsAsInlinePdf',
             'testInlinePreviewReturns404WhenPhysicalFileIsMissingOrOutOfScope',
+            'testGetDetailsByIdParsesDatabaseRulesForLombaAndSbmWithoutHardcodedFallback',
+            'testGetDetailsByIdPrioritizesVersionPlaceholdersFallsBackToDocumentTypeAndReturnsEmptyWhenUnset',
         ];
 
         foreach ($methods as $method) {
@@ -421,6 +423,139 @@ PHP, '.tmp_tpl_stream_');
             }
         } finally {
             $this->db->prepare('DELETE FROM document_templates WHERE id = :id')->execute(['id' => $tplId]);
+        }
+    }
+
+    /**
+     * Memastikan getDetailsById() menyertakan dan menguraikan editable_rules, restricted_rules,
+     * format_rules, serta system_placeholders murni dari database untuk REC-LOMBA (ID 7) dan SBM-01 (ID 10).
+     */
+    public function testGetDetailsByIdParsesDatabaseRulesForLombaAndSbmWithoutHardcodedFallback(): void {
+        $lomba = $this->templateModel->getDetailsById(7, 2);
+        if (!$lomba) {
+            throw new RuntimeException('Template REC-LOMBA (ID 7) harus ditemukan untuk Mahasiswa TI.');
+        }
+
+        $expectedLombaEditable = [
+            'Nama, NIM, dan program studi peserta',
+            'Nama kompetisi, penyelenggara, dan tanggal pelaksanaan',
+            'Judul karya atau kategori lomba',
+        ];
+        $expectedLombaRestricted = [
+            'Kop surat resmi dan logo PNJ',
+            'Susunan paragraf rekomendasi pimpinan',
+            'Blok tanda tangan Kajur dan penanda sistem',
+        ];
+        $expectedFormat = [
+            'Times New Roman 12 • Kertas A4',
+            'Simpan dan unggah dalam format PDF maksimal 5 MB',
+        ];
+
+        if (($lomba['editable_rules'] ?? null) !== $expectedLombaEditable) {
+            throw new RuntimeException('editable_rules REC-LOMBA tidak sesuai database: ' . json_encode($lomba['editable_rules'] ?? null));
+        }
+        if (($lomba['restricted_rules'] ?? null) !== $expectedLombaRestricted) {
+            throw new RuntimeException('restricted_rules REC-LOMBA tidak sesuai database: ' . json_encode($lomba['restricted_rules'] ?? null));
+        }
+        if (($lomba['format_rules'] ?? null) !== $expectedFormat) {
+            throw new RuntimeException('format_rules REC-LOMBA tidak sesuai database: ' . json_encode($lomba['format_rules'] ?? null));
+        }
+        if (($lomba['system_placeholders'] ?? null) !== ['{{nomor_surat}}', '{{ttd_kajur}}', '{{qr_verifikasi}}']) {
+            throw new RuntimeException('system_placeholders REC-LOMBA tidak sesuai database: ' . json_encode($lomba['system_placeholders'] ?? null));
+        }
+
+        $sbm = $this->templateModel->getDetailsById(10, 2);
+        if (!$sbm) {
+            throw new RuntimeException('Template SBM-01 (ID 10) harus ditemukan untuk Mahasiswa TI.');
+        }
+
+        $expectedSbmEditable = [
+            'Nama lengkap, NIM, dan program studi',
+            'Tanggal pernyataan bebas pustaka',
+        ];
+        $expectedSbmRestricted = [
+            'Kop dan judul surat pernyataan',
+            'Isi pernyataan bebas pinjaman perpustakaan',
+            'Penanda tanda tangan mandiri dan QR verifikasi',
+        ];
+
+        if (($sbm['editable_rules'] ?? null) !== $expectedSbmEditable) {
+            throw new RuntimeException('editable_rules SBM-01 tidak sesuai database: ' . json_encode($sbm['editable_rules'] ?? null));
+        }
+        if (($sbm['restricted_rules'] ?? null) !== $expectedSbmRestricted) {
+            throw new RuntimeException('restricted_rules SBM-01 tidak sesuai database: ' . json_encode($sbm['restricted_rules'] ?? null));
+        }
+        if (($sbm['format_rules'] ?? null) !== $expectedFormat) {
+            throw new RuntimeException('format_rules SBM-01 tidak sesuai database: ' . json_encode($sbm['format_rules'] ?? null));
+        }
+        if (($sbm['system_placeholders'] ?? null) !== ['{{ttd_saya}}', '{{qr_verifikasi}}']) {
+            throw new RuntimeException('system_placeholders SBM-01 tidak sesuai database: ' . json_encode($sbm['system_placeholders'] ?? null));
+        }
+    }
+
+    /**
+     * Memastikan getDetailsById() memprioritaskan system_placeholders versi aktif,
+     * fallback ke document_types.system_placeholders, dan mengembalikan [] bila keduanya kosong
+     * tanpa fallback penanda magang hardcoded.
+     */
+    public function testGetDetailsByIdPrioritizesVersionPlaceholdersFallsBackToDocumentTypeAndReturnsEmptyWhenUnset(): void {
+        $uniqueCode = 'TST-RULES-' . substr(uniqid('', true), -6);
+        $this->db->prepare("
+            INSERT INTO document_types (name, code, category, review_scope, academic_unit_id, requires_letter_number, description, editable_rules, restricted_rules, format_rules, system_placeholders, is_active)
+            VALUES ('Jenis Uji Aturan Kosong', :code, 'pejabat', 'none', 2, 0, 'Uji', NULL, NULL, NULL, :type_ph, 1)
+        ")->execute([
+            'code'    => $uniqueCode,
+            'type_ph' => json_encode(['{{ttd_fallback}}', '{{qr_verifikasi}}']),
+        ]);
+        $typeId = (int) $this->db->lastInsertId();
+
+        $this->db->prepare("
+            INSERT INTO document_templates (document_type_id, academic_unit_id, name, description, file_path, version, uploaded_by, is_active)
+            VALUES (:type_id, 2, 'Template Uji Aturan', 'Uji', 'storage/templates/template_bebas_pustaka_mandiri.pdf', 1, 2, 1)
+        ")->execute(['type_id' => $typeId]);
+        $tplId = (int) $this->db->lastInsertId();
+
+        $this->db->prepare("
+            INSERT INTO document_template_versions (template_id, version_string, version_number, file_path, file_name, file_size_kb, system_placeholders, is_active, uploaded_by)
+            VALUES (:tpl_id, 'v1.0', 1, 'storage/templates/template_bebas_pustaka_mandiri.pdf', 'template_bebas_pustaka_mandiri.pdf', 3, :ver_ph, 1, 2)
+        ")->execute([
+            'tpl_id' => $tplId,
+            'ver_ph' => json_encode(['{{ttd_khusus_versi}}']),
+        ]);
+        $verId = (int) $this->db->lastInsertId();
+
+        try {
+            // 1. Prioritas versi aktif
+            $detailWithVersion = $this->templateModel->getDetailsById($tplId, 2);
+            if (($detailWithVersion['system_placeholders'] ?? null) !== ['{{ttd_khusus_versi}}']) {
+                throw new RuntimeException('getDetailsById() harus memprioritaskan system_placeholders dari versi aktif.');
+            }
+            if (($detailWithVersion['editable_rules'] ?? null) !== []
+                || ($detailWithVersion['restricted_rules'] ?? null) !== []
+                || ($detailWithVersion['format_rules'] ?? null) !== []
+            ) {
+                throw new RuntimeException('Kolom aturan NULL harus terurai menjadi array kosong [].');
+            }
+
+            // 2. Fallback ke document_types.system_placeholders saat versi aktif NULL
+            $this->db->prepare('UPDATE document_template_versions SET system_placeholders = NULL WHERE id = :id')
+                ->execute(['id' => $verId]);
+            $detailFallbackType = $this->templateModel->getDetailsById($tplId, 2);
+            if (($detailFallbackType['system_placeholders'] ?? null) !== ['{{ttd_fallback}}', '{{qr_verifikasi}}']) {
+                throw new RuntimeException('getDetailsById() harus fallback ke document_types.system_placeholders saat versi aktif kosong.');
+            }
+
+            // 3. Keduanya kosong -> harus [] tanpa fallback magang hardcoded
+            $this->db->prepare('UPDATE document_types SET system_placeholders = NULL WHERE id = :id')
+                ->execute(['id' => $typeId]);
+            $detailBothEmpty = $this->templateModel->getDetailsById($tplId, 2);
+            if (($detailBothEmpty['system_placeholders'] ?? null) !== []) {
+                throw new RuntimeException('getDetailsById() harus mengembalikan [] saat system_placeholders kosong di versi maupun jenis dokumen, bukan fallback magang: ' . json_encode($detailBothEmpty['system_placeholders'] ?? null));
+            }
+        } finally {
+            $this->db->prepare('DELETE FROM document_template_versions WHERE template_id = :tid')->execute(['tid' => $tplId]);
+            $this->db->prepare('DELETE FROM document_templates WHERE id = :tid')->execute(['tid' => $tplId]);
+            $this->db->prepare('DELETE FROM document_types WHERE id = :id')->execute(['id' => $typeId]);
         }
     }
 }
