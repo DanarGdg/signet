@@ -22,21 +22,9 @@ $formatIndoDate = static function (?string $rawDate, string $fallback = '-') use
     return date('j', $ts) . ' ' . ($indoMonths[(int) date('n', $ts)] ?? date('M', $ts)) . ' ' . date('Y', $ts);
 };
 
-$sigImgSrc = '';
-if (!empty($user['signature_image'])) {
-    $sigVal = trim((string) $user['signature_image']);
-    if (str_starts_with($sigVal, 'http://') || str_starts_with($sigVal, 'https://') || str_starts_with($sigVal, 'data:')) {
-        $sigImgSrc = $sigVal;
-    } elseif ($sigVal !== '' && $sigVal !== 'storage/uploads/signatures/sample-preview.png') {
-        $sigImgSrc = asset($sigVal);
-    }
-}
-$hasPinConfigured = !empty($user['pin_hash']);
-$hasSignatureSpecimen = $sigImgSrc !== '';
-$isMissingPinOnly = $hasSignatureSpecimen && !$hasPinConfigured;
 $signatureSettingsUrl = base_url('/settings/signature');
 $pinSettingsUrl = base_url('/settings/pin');
-$contextualSettingsUrl = $isMissingPinOnly ? $pinSettingsUrl : $signatureSettingsUrl;
+include __DIR__ . '/../../components/self-sign-credential-setup.php';
 ?>
 
 <div class="selfsign-page" data-page="self-sign" data-is-configured="<?= $isConfigured ? '1' : '0' ?>">

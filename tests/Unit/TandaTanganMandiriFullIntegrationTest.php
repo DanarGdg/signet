@@ -136,7 +136,7 @@ class TandaTanganMandiriFullIntegrationTest {
                 'totalPages' => 1,
             ]);
             $this->assertStringContains('uploads/signatures/real_specimen.png', $populatedSpecHtml, "Kartu kredensial {$role} harus menampilkan spesimen nyata pengguna.");
-            $this->assertStringContains('Diperbarui 20 Nov 2026', $populatedSpecHtml, "Tanggal pembaruan spesimen {$role} harus dinamis.");
+            $this->assertStringNotContains('Diperbarui 20 Nov 2026', $populatedSpecHtml, "Tanggal pembaruan spesimen {$role} telah dihapus sesuai penyederhanaan kartu.");
         }
     }
 
