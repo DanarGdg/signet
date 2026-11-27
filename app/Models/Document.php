@@ -1361,20 +1361,8 @@ class Document extends Model {
 
         $docIds = array_column($rows, 'id');
         $stepsByDoc = [];
-        $hasStaffTuByDoc = [];
         if (!empty($docIds)) {
             $inPlaceholders = implode(',', array_fill(0, count($docIds), '?'));
-            $tuStmt = $this->db->prepare("
-                SELECT DISTINCT document_id
-                FROM document_approval_steps
-                WHERE document_id IN ($inPlaceholders)
-                  AND role_type = 'staff_tu'
-            ");
-            $tuStmt->execute($docIds);
-            while ($tuRow = $tuStmt->fetch(\PDO::FETCH_ASSOC)) {
-                $hasStaffTuByDoc[(int)$tuRow['document_id']] = true;
-            }
-
             $stepSql = "
                 SELECT das.document_id, das.step_order, das.role_type, das.role_label, das.status
                 FROM document_approval_steps das
@@ -1395,53 +1383,19 @@ class Document extends Model {
             $hours = (int) $r['waiting_hours'];
             $waiting = $days > 0 ? "{$days} hari" : "{$hours} jam";
 
-            // Bangun alur persetujuan dinamis
-            $flow = [
-                [
-                    'label'      => 'Periksa',
-                    'is_current' => true,
-                    'status'     => 'active',
-                ],
-            ];
-
-            if (!empty($stepsByDoc[$docId])) {
-                foreach ($stepsByDoc[$docId] as $s) {
-                    $roleLabel = trim((string)($s['role_label'] ?? ''));
-                    if ($roleLabel === '') {
-                        $roleLabel = ($s['role_type'] === 'penandatangan') ? 'Penandatangan' : 'Verifikator';
-                    }
-                    $flow[] = [
-                        'label'      => $roleLabel,
-                        'is_current' => false,
-                        'status'     => $s['status'] ?? 'pending',
-                    ];
+            // Bangun alur persetujuan dinamis murni dari document_approval_steps
+            $flow = [];
+            foreach ($stepsByDoc[$docId] ?? [] as $s) {
+                $isStaffTu = ($s['role_type'] ?? '') === 'staff_tu';
+                $roleLabel = trim((string)($s['role_label'] ?? ''));
+                if ($roleLabel === '') {
+                    $roleLabel = $isStaffTu ? 'Periksa' : (($s['role_type'] === 'penandatangan') ? 'Penandatangan' : 'Verifikator');
                 }
-            } else {
-                // Fallback ke blueprint approval_routes
-                $bpStmt = $this->db->prepare("
-                    SELECT role_label, role_type 
-                    FROM approval_routes 
-                    WHERE document_type_id = :type_id 
-                    ORDER BY step_order ASC
-                ");
-                $bpStmt->execute(['type_id' => (int)$r['document_type_id']]);
-                $bpSteps = $bpStmt->fetchAll(\PDO::FETCH_ASSOC);
-                if (!empty($bpSteps)) {
-                    foreach ($bpSteps as $bp) {
-                        $roleLabel = trim((string)($bp['role_label'] ?? ''));
-                        if ($roleLabel === '') {
-                            $roleLabel = ($bp['role_type'] === 'penandatangan') ? 'Penandatangan' : 'Verifikator';
-                        }
-                        if (stripos($roleLabel, 'Staff') !== false || stripos($roleLabel, 'Periksa') !== false) {
-                            continue;
-                        }
-                        $flow[] = [
-                            'label'      => $roleLabel,
-                            'is_current' => false,
-                            'status'     => 'pending',
-                        ];
-                    }
-                }
+                $flow[] = [
+                    'label'      => $roleLabel,
+                    'is_current' => $isStaffTu,
+                    'status'     => $isStaffTu ? 'active' : ($s['status'] ?? 'pending'),
+                ];
             }
 
             $result[] = [

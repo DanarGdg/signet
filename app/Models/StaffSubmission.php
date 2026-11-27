@@ -551,12 +551,17 @@ class StaffSubmission extends Model {
                 $stAction = (string) $st['action_type'];
 
                 $state = 'pending';
+                $isCheckingStaff = ($d['status'] === 'checking_staff');
+                $isStepActive = $isCheckingStaff
+                    ? (($st['role_type'] ?? '') === 'staff_tu' || $stOrder === 0)
+                    : ($stOrder === (int) $d['current_step'] && in_array($d['status'], ['in_verification', 'waiting_signature'], true));
+
                 if ($stStatus === 'approved') {
                     $state = 'done';
                 } elseif ($stStatus === 'rejected') {
                     $state = ($tab === 'ditarik' || $d['status'] === 'withdrawn') ? 'cancelled' : 'rejected';
                     $rejectedStep = $st;
-                } elseif ($stOrder === (int) $d['current_step'] && in_array($d['status'], ['in_verification', 'waiting_signature', 'checking_staff'], true)) {
+                } elseif ($isStepActive) {
                     $state = 'active';
                     $activeAction = $stAction === 'sign' ? 'sign' : 'verify';
                 }
@@ -740,6 +745,13 @@ class StaffSubmission extends Model {
             $isSign   = $stAction === 'sign';
 
             $state = 'pending';
+            $isCheckingStaff = ($d['status'] === 'checking_staff');
+            $isStepActive = $viewStatus === 'dalam_proses' && (
+                $isCheckingStaff
+                    ? (($st['role_type'] ?? '') === 'staff_tu' || $stOrder === 0)
+                    : ($stOrder === (int) $d['current_step'])
+            );
+
             if ($stStatus === 'approved') {
                 $state = 'done';
                 if ($isSign && $signedBy === null) {
@@ -752,7 +764,7 @@ class StaffSubmission extends Model {
                     'date'   => $st['action_at'] ? date('d M Y, H:i', strtotime($st['action_at'])) : date('d M Y', strtotime($d['updated_at'])),
                     'reason' => $st['rejection_reason'] ?: ($d['rejection_reason'] ?: 'Berkas perlu diperbaiki.'),
                 ];
-            } elseif ($stOrder === (int) $d['current_step'] && $viewStatus === 'dalam_proses') {
+            } elseif ($isStepActive) {
                 $state = 'active';
                 $activeApproverName = $st['role_label'];
                 $activeAction       = $isSign ? 'sign' : 'verify';

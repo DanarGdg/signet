@@ -361,8 +361,18 @@ $isInProgress  = in_array($status, ['in_verification', 'waiting_signature', 'sig
                         </div>
                     </div>
 
-                    <!-- Step 2: Diperiksa TU (hanya jika review_scope !== 'none') -->
-                    <?php if (($documentType['review_scope'] ?? 'tu') !== 'none'): ?>
+                    <!-- Step 2: Diperiksa TU (hanya jika review_scope prodi/jurusan dan belum ada di $steps) -->
+                    <?php
+                        $hasStaffTuInSteps = false;
+                        foreach ($steps as $st) {
+                            if (($st['role_type'] ?? '') === 'staff_tu') {
+                                $hasStaffTuInSteps = true;
+                                break;
+                            }
+                        }
+                        $showStaticTuNode = in_array($documentType['review_scope'] ?? 'prodi', ['prodi', 'jurusan'], true) && !$hasStaffTuInSteps;
+                    ?>
+                    <?php if ($showStaticTuNode): ?>
                     <?php 
                         $isTuActive = ($status === 'checking_staff' || $status === 'submitted');
                         $isTuDone = !in_array($status, ['submitted', 'checking_staff']);
@@ -1063,14 +1073,11 @@ $isInProgress  = in_array($status, ['in_verification', 'waiting_signature', 'sig
         }
 
         resetToDefault() {
-            const base = (this.defaultSteps && this.defaultSteps.length > 0)
+            const base = Array.isArray(this.defaultSteps)
                 ? JSON.parse(JSON.stringify(this.defaultSteps))
-                : [
-                    { role_label: 'Kaprodi', action_type: 'verify' },
-                    { role_label: 'Kajur', action_type: 'sign' }
-                ];
+                : [];
 
-            this.steps = base.map((s, idx) => {
+            this.steps = base.map((s) => {
                 const matched = this.positions.find(p => p.name.toLowerCase() === (s.role_label || '').toLowerCase());
                 let vId = s.verifier_id;
                 let vName = s.verifier_name || '';
@@ -1079,8 +1086,8 @@ $isInProgress  = in_array($status, ['in_verification', 'waiting_signature', 'sig
                     vName = matched.verifier_name;
                 }
                 return {
-                    role_label: s.role_label || (idx === 0 ? 'Kaprodi' : 'Kajur'),
-                    action_type: s.action_type || (idx === 0 ? 'verify' : 'sign'),
+                    role_label: s.role_label || 'Verifikator',
+                    action_type: s.action_type || 'verify',
                     verifier_id: vId ? parseInt(vId, 10) : null,
                     verifier_name: vName,
                     is_modified: false

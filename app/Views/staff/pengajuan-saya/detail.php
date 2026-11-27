@@ -258,25 +258,9 @@ if (!empty($submission['final'])) {
                     </div>
 
                     <div class="spd-timeline">
-                        <!-- Node unnumbered Diajukan -->
-                        <div class="spd-step">
-                            <div class="spd-step-main">
-                                <div class="spd-circle spd-circle--done">✓</div>
-                                <div class="spd-step-body">
-                                    <div class="spd-step-title-row">
-                                        <span class="spd-step-title">Diajukan</span>
-                                    </div>
-                                    <div class="spd-step-sub"><?= e($submission['diajukan_oleh'] ?? '-') ?></div>
-                                </div>
-                            </div>
-                            <?php if (!empty($submission['submitted_label'])): ?>
-                                <span class="spd-step-date"><?= e($submission['submitted_label']) ?></span>
-                            <?php endif; ?>
-                        </div>
-
                         <?php foreach ($timelineRows as $i => $step): ?>
                             <?php
-                                $n = $i + 1;
+                                $n = $i;
                                 $state = $step['state'];
                                 $isFinal = !empty($step['is_final']);
                                 $isPending = $state === 'pending';
