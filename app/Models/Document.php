@@ -752,6 +752,27 @@ class Document extends Model {
     }
 
     /**
+     * Klausa cakupan jenis dokumen untuk Staff TU Jurusan:
+     * mencakup review_scope 'jurusan' dan 'prodi' milik Jurusan itu sendiri, global (NULL), atau Prodi di bawahnya.
+     *
+     * @param array<string, int> $params
+     */
+    private function jurusanReviewScopeClause(int $jurusanUnitId, array &$params): string {
+        $params['scope_owner_unit']     = $jurusanUnitId;
+        $params['scope_dt_parent_unit'] = $jurusanUnitId;
+
+        return "dt.review_scope IN ('jurusan', 'prodi')
+                AND (
+                    dt.academic_unit_id = :scope_owner_unit
+                    OR dt.academic_unit_id IS NULL
+                    OR dt.academic_unit_id IN (
+                        SELECT child_dt.id FROM academic_units child_dt
+                        WHERE child_dt.parent_id = :scope_dt_parent_unit
+                    )
+                )";
+    }
+
+    /**
      * Predikat tunggal kewenangan Staff TU atas sebuah dokumen.
      *
      * Aturan (lihat review_scope pada document_types):
@@ -769,15 +790,8 @@ class Document extends Model {
 
         if (strtolower($unitType) === 'jurusan') {
             $params['scope_parent_unit'] = $academicUnitId;
-            return " AND dt.review_scope IN ('jurusan', 'prodi')
-                      AND (
-                          dt.academic_unit_id = :scope_owner_unit
-                          OR dt.academic_unit_id IS NULL
-                          OR dt.academic_unit_id IN (
-                              SELECT child_dt.id FROM academic_units child_dt
-                              WHERE child_dt.parent_id = :scope_parent_unit
-                          )
-                      )
+            $dtScopeClause = $this->jurusanReviewScopeClause($academicUnitId, $params);
+            return " AND {$dtScopeClause}
                       AND (
                           {$effectiveUnit} = :scope_applicant_unit
                           OR {$effectiveUnit} IN (
@@ -878,7 +892,6 @@ class Document extends Model {
 
         if (strtolower($unitType) === 'jurusan') {
             $params['scope_parent_unit'] = (int) $unitId;
-            $params['scope_owner_unit']  = (int) $unitId;
 
             $unitCondition = "(
                 {$effectiveUnit} = :scope_applicant_unit
@@ -888,17 +901,7 @@ class Document extends Model {
                 )
             )";
 
-            $studentReviewScopeCondition = "
-                dt.review_scope IN ('jurusan', 'prodi')
-                AND (
-                    dt.academic_unit_id = :scope_owner_unit
-                    OR dt.academic_unit_id IS NULL
-                    OR dt.academic_unit_id IN (
-                        SELECT child_dt.id FROM academic_units child_dt
-                        WHERE child_dt.parent_id = :scope_parent_unit
-                    )
-                )
-            ";
+            $studentReviewScopeCondition = $this->jurusanReviewScopeClause((int) $unitId, $params);
         } else {
             // prodi
             $params['scope_owner_unit']    = (int) $unitId;
