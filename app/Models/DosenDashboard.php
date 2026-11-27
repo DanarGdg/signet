@@ -482,15 +482,6 @@ class DosenDashboard extends Model {
             'action_type' => 'submit',
         ];
 
-        if ($doc['route_type'] === 'pejabat') {
-            $timeline[] = [
-                'label'       => 'Diperiksa TU',
-                'name'        => $doc['checked_by'] . (!empty($doc['checked_date']) ? ', ' . $doc['checked_date'] : ''),
-                'state'       => 'done',
-                'action_type' => 'verify_tu',
-            ];
-        }
-
         foreach ($allSteps as $st) {
             $state = 'pending';
             if ($st['status'] === 'approved') {

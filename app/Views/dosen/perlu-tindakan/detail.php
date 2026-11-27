@@ -207,14 +207,12 @@ $signerPosition = is_array($user ?? null)
                     <li class="is-<?= e($step['state']) ?>">
                         <div class="dptd-timeline-rail">
                             <span class="dptd-step-dot">
-                                <?php if ($isDoneState): ?>
+                                <?php if ($isDoneState || $isFinishNode): ?>
                                     <svg width="12" height="10" viewBox="0 0 10 8" fill="none" aria-hidden="true"><path d="M1 4.5L3.5 7L9 1" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
                                 <?php elseif ($isActiveState): ?>
                                     <span class="dptd-step-inner-dot"></span>
-                                <?php elseif ($isFinishNode): ?>
-                                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><line x1="4" y1="22" x2="4" y2="15"/></svg>
                                 <?php else: ?>
-                                    <?= (int) max(1, $i - ($isStudent ? 0 : 1)) ?>
+                                    <?= (int) $i ?>
                                 <?php endif; ?>
                             </span>
                             <?php if ($i < count($doc['timeline']) - 1): ?>
@@ -509,12 +507,12 @@ $signerPosition = is_array($user ?? null)
                 <li class="is-<?= e($step['state']) ?>">
                     <div class="dptd-timeline-rail">
                         <span class="dptd-step-dot">
-                            <?php if ($step['state'] === 'done'): ?>
+                            <?php if ($step['state'] === 'done' || ($step['action_type'] ?? '') === 'done'): ?>
                                 <svg width="12" height="10" viewBox="0 0 10 8" fill="none" aria-hidden="true"><path d="M1 4.5L3.5 7L9 1" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
                             <?php elseif ($step['state'] === 'active'): ?>
                                 <span class="dptd-step-inner-dot"></span>
                             <?php else: ?>
-                                <?= (int) ($i + 1) ?>
+                                <?= (int) $i ?>
                             <?php endif; ?>
                         </span>
                         <?php if ($i < count($doc['timeline']) - 1): ?>
