@@ -52,6 +52,8 @@ class TemplateControllerBackendScopingTest {
             'testInlinePreviewReturns404WhenPhysicalFileIsMissingOrOutOfScope',
             'testGetDetailsByIdParsesDatabaseRulesForLombaAndSbmWithoutHardcodedFallback',
             'testGetDetailsByIdPrioritizesVersionPlaceholdersFallsBackToDocumentTypeAndReturnsEmptyWhenUnset',
+            'testSbmSeederAndDetailControllerRouteStepsAvoidPejabatAndKaprodiKajurFallback',
+            'testDefaultRouteStepsReturnsNoHardcodedKaprodiKajurWhenApprovalRoutesEmpty',
         ];
 
         foreach ($methods as $method) {
@@ -513,6 +515,106 @@ PHP, '.tmp_tpl_stream_');
         } finally {
             $this->db->prepare('DELETE FROM document_template_versions WHERE template_id = :tid')->execute(['tid' => $tplId]);
             $this->db->prepare('DELETE FROM document_templates WHERE id = :tid')->execute(['tid' => $tplId]);
+            $this->db->prepare('DELETE FROM document_types WHERE id = :id')->execute(['id' => $typeId]);
+        }
+    }
+
+    /**
+     * Memastikan SBM-01 memiliki review_scope = 'none' di database & seeds.sql,
+     * DocumentTemplate::getDetailsById() menyertakan category & academic_unit_type,
+     * serta TemplateController::detail() meneruskan category secara akurat ke
+     * Submission::getDefaultRouteStepsForDisplay() untuk SBM-01 (ID 10), ACC-TA (ID 9), dan REC-LOMBA (ID 7).
+     */
+    public function testSbmSeederAndDetailControllerRouteStepsAvoidPejabatAndKaprodiKajurFallback(): void {
+        $seedsSql = file_get_contents(BASE_PATH . '/database/seeds.sql') ?: '';
+        if (!preg_match("/\(5,\s*'Surat Bebas Perpustakaan \/ Mandiri',\s*'SBM-01',\s*'tanda_tangan_mandiri',\s*'none'/i", $seedsSql)) {
+            throw new RuntimeException("database/seeds.sql harus menyetel review_scope = 'none' untuk SBM-01.");
+        }
+
+        $sbmDetail = $this->templateModel->getDetailsById(10, 2);
+        if (!$sbmDetail) {
+            throw new RuntimeException('Template SBM-01 (ID 10) harus ditemukan untuk Mahasiswa TI.');
+        }
+        if (($sbmDetail['review_scope'] ?? null) !== 'none') {
+            throw new RuntimeException("SBM-01 di database harus memiliki review_scope = 'none', didapat: " . var_export($sbmDetail['review_scope'] ?? null, true));
+        }
+        if (($sbmDetail['category'] ?? null) !== 'tanda_tangan_mandiri') {
+            throw new RuntimeException("DocumentTemplate::getDetailsById(10) harus menyertakan category = 'tanda_tangan_mandiri', didapat: " . var_export($sbmDetail['category'] ?? null, true));
+        }
+        if (($sbmDetail['academic_unit_type'] ?? null) !== 'jurusan') {
+            throw new RuntimeException("DocumentTemplate::getDetailsById(10) harus menyertakan academic_unit_type = 'jurusan'.");
+        }
+
+        $taDetail = $this->templateModel->getDetailsById(9, 2);
+        if (!$taDetail || ($taDetail['category'] ?? null) !== 'langsung_dosen') {
+            throw new RuntimeException("DocumentTemplate::getDetailsById(9) harus menyertakan category = 'langsung_dosen'.");
+        }
+
+        $_SESSION['user'] = [
+            'id'               => 1,
+            'role'             => 'mahasiswa',
+            'academic_unit_id' => 2,
+        ];
+
+        $capturedViewData = null;
+        $controller = new class($capturedViewData) extends TemplateController {
+            private $collector;
+            public function __construct(&$collector) {
+                $this->collector = &$collector;
+            }
+            public function render(string $view, array $data = [], string $layout = 'app'): void {
+                $this->collector = $data;
+            }
+        };
+
+        // 1. Template 10 (SBM-01): Tanda Tangan Mandiri -> Selesai
+        $controller->detail(new Request(), new Response(), '10');
+        $sbmLabels = array_column($capturedViewData['routeSteps'] ?? [], 'label');
+        if ($sbmLabels !== ['Tanda Tangan Mandiri', 'Selesai']) {
+            throw new RuntimeException('routeSteps SBM-01 (ID 10) harus [Tanda Tangan Mandiri, Selesai], didapat: ' . json_encode($sbmLabels));
+        }
+
+        // 2. Template 9 (ACC-TA): Dosen Tujuan -> Selesai
+        $capturedViewData = null;
+        $controller->detail(new Request(), new Response(), '9');
+        $taLabels = array_column($capturedViewData['routeSteps'] ?? [], 'label');
+        if ($taLabels !== ['Dosen Tujuan', 'Selesai']) {
+            throw new RuntimeException('routeSteps ACC-TA (ID 9) harus [Dosen Tujuan, Selesai], didapat: ' . json_encode($taLabels));
+        }
+
+        // 3. Template 7 (REC-LOMBA): Diperiksa TU -> Kajur -> Selesai
+        $capturedViewData = null;
+        $controller->detail(new Request(), new Response(), '7');
+        $lombaLabels = array_column($capturedViewData['routeSteps'] ?? [], 'label');
+        if ($lombaLabels !== ['Diperiksa TU', 'Kajur', 'Selesai']) {
+            throw new RuntimeException('routeSteps REC-LOMBA (ID 7) harus [Diperiksa TU, Kajur, Selesai], didapat: ' . json_encode($lombaLabels));
+        }
+    }
+
+    /**
+     * Memastikan Submission::getDefaultRouteStepsForDisplay() tidak menyuntikkan fallback
+     * hardcoded Kaprodi -> Kajur ketika approval_routes kosong untuk jenis dokumen pejabat.
+     */
+    public function testDefaultRouteStepsReturnsNoHardcodedKaprodiKajurWhenApprovalRoutesEmpty(): void {
+        $uniqueCode = 'TST-EMPTY-RT-' . substr(uniqid('', true), -5);
+        $this->db->prepare("
+            INSERT INTO document_types (name, code, category, review_scope, academic_unit_id, requires_letter_number, description, is_active)
+            VALUES ('Jenis Uji Tanpa Rute', :code, 'pejabat', 'prodi', 2, 0, 'Uji tanpa approval_routes', 1)
+        ")->execute(['code' => $uniqueCode]);
+        $typeId = (int) $this->db->lastInsertId();
+
+        try {
+            $submissionModel = new \App\Models\Submission();
+            $steps = $submissionModel->getDefaultRouteStepsForDisplay(
+                $typeId,
+                ['category' => 'pejabat', 'review_scope' => 'prodi'],
+                2
+            );
+            $labels = array_column($steps, 'label');
+            if ($labels !== ['Diperiksa TU', 'Selesai']) {
+                throw new RuntimeException('Saat approval_routes kosong, getDefaultRouteStepsForDisplay() tidak boleh fallback ke Kaprodi/Kajur; diharapkan [Diperiksa TU, Selesai], didapat: ' . json_encode($labels));
+            }
+        } finally {
             $this->db->prepare('DELETE FROM document_types WHERE id = :id')->execute(['id' => $typeId]);
         }
     }

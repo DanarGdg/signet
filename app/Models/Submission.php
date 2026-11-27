@@ -43,17 +43,17 @@ class Submission extends Model {
         return $steps;
     }
 
-    /**
-     * Menyiapkan array langkah alur untuk visualisasi stepper di antarmuka pengajuan (create.php).
-     */
-    public function getDefaultRouteStepsForDisplay(
-        int $documentTypeId,
-        ?array $docType = null,
-        ?int $academicUnitId = null,
-        ?array $assignedStaff = null
-    ): array {
-        $category = $docType['category'] ?? 'pejabat';
+    private static function extractCategory(?array $docType): string {
+        return strtolower(trim((string) ($docType['category'] ?? ($docType['type_category'] ?? 'pejabat'))));
+    }
 
+    /**
+     * Langkah tampilan standar untuk jalur non-pejabat (langsung_dosen / tanda_tangan_mandiri).
+     * Mengembalikan null untuk jalur pejabat agar diteruskan ke pembacaan approval_routes.
+     *
+     * @return array<int, array<string, mixed>>|null
+     */
+    private static function resolveNonPejabatDisplaySteps(string $category): ?array {
         if ($category === 'langsung_dosen') {
             return [
                 ['label' => 'Dosen Tujuan', 'sub' => 'Menunggu pemilihan dosen', 'type' => 'current', 'badge' => 'Tanda Tangan', 'is_dosen_target' => true],
@@ -68,79 +68,137 @@ class Submission extends Model {
             ];
         }
 
-        // Jalur pejabat (default)
-        $reviewScope = (string) ($docType['review_scope'] ?? 'prodi');
+        return null;
+    }
+
+    /**
+     * Menyusun langkah pemeriksaan awal Staff TU hanya untuk Lingkup Pemeriksaan prodi/jurusan.
+     *
+     * @return array<string, mixed>|null
+     */
+    private static function buildTuReviewStep(string $reviewScope, ?array $assignedStaff = null): ?array {
+        if (!in_array($reviewScope, ['prodi', 'jurusan'], true)) {
+            return null;
+        }
+
+        $examinerLabel = $reviewScope === 'jurusan' ? 'Admin Jurusan' : 'Admin Prodi';
+        if (!empty($assignedStaff['name'])) {
+            $staffUnit = !empty($assignedStaff['unit_name']) ? $assignedStaff['unit_name'] : $examinerLabel;
+            $staffSub  = $assignedStaff['name'] . "\n" . $staffUnit;
+        } else {
+            $staffSub = $examinerLabel;
+        }
+
+        return ['label' => 'Diperiksa TU', 'sub' => $staffSub, 'type' => 'current', 'badge' => 'Periksa'];
+    }
+
+    /**
+     * Membangun daftar langkah alur dari data Jenis Dokumen dan Rute Persetujuan Default
+     * tanpa query DB dan tanpa fallback hardcoded Kaprodi -> Kajur.
+     *
+     * @param array<string, mixed> $docType
+     * @param array<int, array<string, mixed>> $approvalRoutes
+     * @return array<int, array<string, mixed>>
+     */
+    public static function buildDisplayStepsFromApprovalRoutes(array $docType, array $approvalRoutes = []): array {
+        $nonPejabatSteps = self::resolveNonPejabatDisplaySteps(self::extractCategory($docType));
+        if ($nonPejabatSteps !== null) {
+            return $nonPejabatSteps;
+        }
+
+        $reviewScope = strtolower(trim((string) ($docType['review_scope'] ?? 'prodi')));
+        $unitName = trim((string) ($docType['academic_unit_name'] ?? $docType['unit_name'] ?? ''));
         $steps = [];
-        if ($reviewScope !== 'none') {
-            $examinerLabel = $reviewScope === 'jurusan' ? 'Admin Jurusan' : 'Admin Prodi';
-            if (!empty($assignedStaff['name'])) {
-                $staffUnit = !empty($assignedStaff['unit_name']) ? $assignedStaff['unit_name'] : $examinerLabel;
-                $staffSub  = $assignedStaff['name'] . "\n" . $staffUnit;
-            } else {
-                $staffSub = $examinerLabel;
+
+        $tuStep = self::buildTuReviewStep($reviewScope);
+        if ($tuStep !== null) {
+            $steps[] = $tuStep;
+        }
+
+        foreach ($approvalRoutes as $ar) {
+            if (($ar['role_type'] ?? '') === 'staff_tu') {
+                continue;
             }
-            $steps[] = ['label' => 'Diperiksa TU', 'sub' => $staffSub, 'type' => 'current', 'badge' => 'Periksa'];
+            $label = trim((string) ($ar['role_label'] ?? ''));
+            if ($label === '') {
+                continue;
+            }
+            $isSign = ($ar['action_type'] ?? '') === 'sign' || ($ar['role_type'] ?? '') === 'penandatangan';
+            $steps[] = [
+                'label' => $label,
+                'sub'   => (string) ($ar['sub'] ?? $unitName),
+                'type'  => $steps === [] ? 'current' : 'pending',
+                'badge' => $isSign ? 'Tanda Tangan' : 'Verifikasi',
+            ];
+        }
+
+        $steps[] = ['label' => 'Selesai', 'sub' => 'Dokumen dapat diunduh', 'type' => 'end', 'badge' => null];
+        return $steps;
+    }
+
+    /**
+     * Menyiapkan array langkah alur untuk visualisasi stepper di antarmuka pengajuan (create.php).
+     */
+    public function getDefaultRouteStepsForDisplay(
+        int $documentTypeId,
+        ?array $docType = null,
+        ?int $academicUnitId = null,
+        ?array $assignedStaff = null
+    ): array {
+        $nonPejabatSteps = self::resolveNonPejabatDisplaySteps(self::extractCategory($docType));
+        if ($nonPejabatSteps !== null) {
+            return $nonPejabatSteps;
+        }
+
+        // Jalur pejabat (default)
+        $reviewScope = strtolower(trim((string) ($docType['review_scope'] ?? 'prodi')));
+        $steps = [];
+        $tuStep = self::buildTuReviewStep($reviewScope, $assignedStaff);
+        if ($tuStep !== null) {
+            $steps[] = $tuStep;
         }
 
         $unitNames = $this->resolveAcademicUnitNames($academicUnitId, $docType);
         $approvalRoutes = $this->getDefaultApprovalRoutes($documentTypeId);
-        if (!empty($approvalRoutes)) {
-            foreach ($approvalRoutes as $ar) {
-                $roleLabel = (string) ($ar['role_label'] ?? '');
-                $roleType  = (string) ($ar['role_type'] ?? 'verifikator');
-                $isSign    = ($ar['action_type'] ?? '') === 'sign' || $roleType === 'penandatangan';
+        foreach ($approvalRoutes as $ar) {
+            $roleLabel = (string) ($ar['role_label'] ?? '');
+            $roleType  = (string) ($ar['role_type'] ?? 'verifikator');
+            $isSign    = ($ar['action_type'] ?? '') === 'sign' || $roleType === 'penandatangan';
 
-                if (stripos($roleLabel, 'kaprodi') !== false) {
-                    $unitScope = 'prodi';
-                    $officialRole = 'prodi';
-                } elseif (
-                    stripos($roleLabel, 'sekretaris jurusan') !== false
-                    || stripos($roleLabel, 'sekjur') !== false
-                ) {
-                    $unitScope = 'jurusan';
-                    $officialRole = 'sekjur';
-                } elseif (stripos($roleLabel, 'kajur') !== false) {
-                    $unitScope = 'jurusan';
-                    $officialRole = 'jurusan';
-                } else {
-                    $unitScope = $isSign ? 'jurusan' : ($reviewScope === 'jurusan' ? 'jurusan' : 'prodi');
-                    $officialRole = $unitScope;
-                }
-                $fallbackUnit = $unitScope === 'jurusan' ? $unitNames['jurusan_label'] : $unitNames['prodi_label'];
-
-                $official = $this->resolveOfficialForDisplay(
-                    $unitScope === 'jurusan' ? $unitNames['jurusan_id'] : $unitNames['prodi_id'],
-                    $officialRole,
-                    !empty($ar['approver_user_id']) ? (int) $ar['approver_user_id'] : null
-                );
-
-                $sub = $official !== null
-                    ? $official['name'] . "\n" . ($official['unit_name'] ?: $fallbackUnit)
-                    : $fallbackUnit;
-
-                $badge = ($ar['action_type'] === 'sign') ? 'Tanda Tangan' : 'Verifikasi';
-                $steps[] = [
-                    'label' => $ar['role_label'],
-                    'sub'   => $sub,
-                    'type'  => $steps === [] ? 'current' : 'pending',
-                    'badge' => $badge,
-                ];
+            if (stripos($roleLabel, 'kaprodi') !== false) {
+                $unitScope = 'prodi';
+                $officialRole = 'prodi';
+            } elseif (
+                stripos($roleLabel, 'sekretaris jurusan') !== false
+                || stripos($roleLabel, 'sekjur') !== false
+            ) {
+                $unitScope = 'jurusan';
+                $officialRole = 'sekjur';
+            } elseif (stripos($roleLabel, 'kajur') !== false) {
+                $unitScope = 'jurusan';
+                $officialRole = 'jurusan';
+            } else {
+                $unitScope = $isSign ? 'jurusan' : ($reviewScope === 'jurusan' ? 'jurusan' : 'prodi');
+                $officialRole = $unitScope;
             }
-        } else {
-            $kaprodi = $this->resolveOfficialForDisplay($unitNames['prodi_id'], 'prodi', null);
-            $kajur   = $this->resolveOfficialForDisplay($unitNames['jurusan_id'], 'jurusan', null);
+            $fallbackUnit = $unitScope === 'jurusan' ? $unitNames['jurusan_label'] : $unitNames['prodi_label'];
 
+            $official = $this->resolveOfficialForDisplay(
+                $unitScope === 'jurusan' ? $unitNames['jurusan_id'] : $unitNames['prodi_id'],
+                $officialRole,
+                !empty($ar['approver_user_id']) ? (int) $ar['approver_user_id'] : null
+            );
+
+            $sub = $official !== null
+                ? $official['name'] . "\n" . ($official['unit_name'] ?: $fallbackUnit)
+                : $fallbackUnit;
+
+            $badge = ($ar['action_type'] === 'sign') ? 'Tanda Tangan' : 'Verifikasi';
             $steps[] = [
-                'label' => 'Kaprodi',
-                'sub'   => $kaprodi !== null ? $kaprodi['name'] . "\n" . ($kaprodi['unit_name'] ?: $unitNames['prodi_label']) : $unitNames['prodi_label'],
+                'label' => $ar['role_label'],
+                'sub'   => $sub,
                 'type'  => $steps === [] ? 'current' : 'pending',
-                'badge' => 'Verifikasi',
-            ];
-            $steps[] = [
-                'label' => 'Kajur',
-                'sub'   => $kajur !== null ? $kajur['name'] . "\n" . ($kajur['unit_name'] ?: $unitNames['jurusan_label']) : $unitNames['jurusan_label'],
-                'type'  => 'pending',
-                'badge' => 'Tanda Tangan',
+                'badge' => $badge,
             ];
         }
 
@@ -152,12 +210,15 @@ class Submission extends Model {
     private function resolveAcademicUnitNames(?int $academicUnitId, ?array $docType): array {
         $prodiId = $academicUnitId && $academicUnitId > 0 ? $academicUnitId : 0;
         $jurusanId = 0;
+        $rawUnitName = trim((string) ($docType['academic_unit_name'] ?? ''));
         $prodiName = ($docType['academic_unit_type'] ?? '') === 'jurusan'
             ? 'Prodi Anda'
-            : ($docType['academic_unit_name'] ?? 'Prodi');
-        $jurusanName = ($docType['review_scope'] ?? '') === 'jurusan'
-            ? 'Jurusan ' . ($docType['academic_unit_name'] ?? '')
-            : 'Jurusan Anda';
+            : ($rawUnitName !== '' ? $rawUnitName : 'Prodi');
+        if (($docType['review_scope'] ?? '') === 'jurusan' && $rawUnitName !== '') {
+            $jurusanName = preg_match('/^jurusan\b/i', $rawUnitName) ? $rawUnitName : 'Jurusan ' . $rawUnitName;
+        } else {
+            $jurusanName = 'Jurusan Anda';
+        }
 
         if ($prodiId > 0) {
             $stmt = $this->db->prepare("SELECT id, name, type, parent_id FROM academic_units WHERE id = :id LIMIT 1");

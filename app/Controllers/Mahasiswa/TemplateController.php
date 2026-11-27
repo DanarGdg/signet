@@ -48,8 +48,9 @@ class TemplateController extends Controller {
         $submissionModel = new Submission();
         $docTypeId = (int) ($template['document_type_id'] ?? 1);
         $approvalRoutes = $submissionModel->getDefaultApprovalRoutes($docTypeId);
-        $routeSteps = $submissionModel->getDefaultRouteStepsForDisplay($docTypeId, $template);
+        $routeSteps = $submissionModel->getDefaultRouteStepsForDisplay($docTypeId, $template, $academicUnitId);
         $editingRules = DocumentType::resolveEditingRules($template, $approvalRoutes);
+        $flowSubtitle = DocumentTemplate::resolveFlowSubtitle($template);
 
         $this->render('mahasiswa.templates.detail', [
             'title'          => $template['name'],
@@ -57,6 +58,7 @@ class TemplateController extends Controller {
             'approvalRoutes' => $approvalRoutes,
             'routeSteps'     => $routeSteps,
             'editingRules'   => $editingRules,
+            'flowSubtitle'   => $flowSubtitle,
         ], 'app');
     }
 

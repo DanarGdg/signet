@@ -99,6 +99,48 @@ class DocumentTemplate extends Model {
     }
 
     /**
+     * Menyusun subjudul dinamis untuk kartu Alur Dokumen berdasarkan kategori,
+     * lingkup pemeriksaan, dan Unit Akademik pemilik tanpa mengulang prefiks unit.
+     */
+    public static function resolveFlowSubtitle(array $template): string {
+        $category = strtolower(trim((string) ($template['category'] ?? $template['type_category'] ?? '')));
+        if ($category === 'tanda_tangan_mandiri') {
+            return 'Tanda tangan mandiri oleh Anda';
+        }
+        if ($category === 'langsung_dosen') {
+            return 'Dosen tujuan dipilih saat pengajuan';
+        }
+
+        $reviewScope = strtolower(trim((string) ($template['review_scope'] ?? '')));
+        $unitType = strtolower(trim((string) ($template['academic_unit_type'] ?? '')));
+        $unitName = trim((string) ($template['academic_unit_name'] ?? $template['unit_name'] ?? ''));
+
+        $isGenericUnit = $unitName === ''
+            || in_array(strtolower($unitName), ['semua prodi', 'semua unit'], true);
+
+        if ($isGenericUnit) {
+            return match ($reviewScope) {
+                'jurusan' => 'Sesuai pengaturan Jurusan',
+                'prodi'   => 'Sesuai pengaturan Prodi',
+                default   => 'Sesuai pengaturan alur dokumen',
+            };
+        }
+
+        if (preg_match('/^(jurusan|prodi|program\s+studi)\b/i', $unitName)) {
+            return 'Sesuai pengaturan ' . $unitName;
+        }
+
+        $prefixSource = in_array($unitType, ['jurusan', 'prodi'], true) ? $unitType : $reviewScope;
+        $prefix = match ($prefixSource) {
+            'jurusan' => 'Jurusan ',
+            'prodi'   => 'Prodi ',
+            default   => '',
+        };
+
+        return 'Sesuai pengaturan ' . $prefix . $unitName;
+    }
+
+    /**
      * Peta tunggal ekstensi berkas template ke label format, MIME type, dan izin pratinjau inline.
      *
      * @return array{format_label: string, mime_type: string, inline_preview: bool}
@@ -353,6 +395,7 @@ class DocumentTemplate extends Model {
         $sql = "
             SELECT dt.*, 
                    dty.name AS type_name, 
+                   dty.category AS category,
                    dty.category AS type_category,
                    dty.review_scope,
                    dty.requires_letter_number,
@@ -363,6 +406,8 @@ class DocumentTemplate extends Model {
                    dty.system_placeholders AS type_system_placeholders,
                    COALESCE(st.name, lt.name, stu.name, u.email, 'Admin') AS uploader_name,
                    COALESCE(au.name, 'Semua Prodi') AS unit_name,
+                   au.name AS academic_unit_name,
+                   au.type AS academic_unit_type,
                    dtv.id AS current_version_id,
                    dtv.version_string,
                    dtv.file_name AS version_file_name,

@@ -53,8 +53,9 @@ class MahasiswaTemplateDetailRulesAndStepperTest {
             'testRulesCardRendersDatabaseRulesForSbmTandaTanganMandiriTemplate',
             'testRulesCardNoticeBoxFollowsLingkupPemeriksaanAndJenisDokumen',
             'testRulesCardHidesEmptySectionsWithoutHardcodedFallback',
-            'testFlowCardRendersDynamicStepperFromApprovalRoutes',
-            'testFlowCardHandlesDirectToLecturerAndFallbackApprovalFlows',
+            'testFlowCardSbm10RendersTandaTanganMandiriStepsChecklistAndActionButton',
+            'testFlowCardRecLomba7RendersTuAndKajurStepsAndDynamicJurusanSubtitle',
+            'testFlowCardDirectToLecturerAndOtherUnitsRenderDynamicSubtitlesAndNoFallback',
             'testStepperConnectorLinesAndResponsiveGridStyles',
         ];
 
@@ -139,13 +140,42 @@ class MahasiswaTemplateDetailRulesAndStepperTest {
             throw new RuntimeException("Template ID {$templateId} tidak ditemukan untuk Mahasiswa TI.");
         }
         $approvalRoutes = $this->submissionModel->getDefaultApprovalRoutes((int) $detail['document_type_id']);
-        $routeSteps = $this->submissionModel->getDefaultRouteStepsForDisplay((int) $detail['document_type_id'], $detail);
+        $routeSteps = $this->submissionModel->getDefaultRouteStepsForDisplay((int) $detail['document_type_id'], $detail, 2);
 
         return $this->renderDetailView([
             'template'       => $detail,
             'approvalRoutes' => $approvalRoutes,
             'routeSteps'     => $routeSteps,
         ]);
+    }
+
+    private function extractDocumentFlowCardHtml(string $html): string {
+        $start = strpos($html, 'data-section="document-flow"');
+        if ($start === false) {
+            throw new RuntimeException('Kartu Alur Dokumen (data-section="document-flow") tidak ditemukan pada hasil render detail template.');
+        }
+        return substr($html, $start);
+    }
+
+    /**
+     * Mengekstrak daftar nomor urut pada lingkaran stepper serta memverifikasi node Selesai
+     * menggunakan ikon checklist tanpa angka.
+     *
+     * @return string[]
+     */
+    private function extractNumberedCircleValues(string $flowCardHtml): array {
+        $matches = [];
+        preg_match_all('/<div class="figma-stepper-circle">\s*(\d+)\s*<\/div>/i', $flowCardHtml, $matches);
+        return $matches[1] ?? [];
+    }
+
+    private function assertChecklistFinalStepWithoutNumber(string $flowCardHtml, string $context): void {
+        if (!preg_match('/class="[^"]*figma-stepper-circle-done[^"]*"[^>]*>\s*<svg\b/i', $flowCardHtml)) {
+            throw new RuntimeException("{$context}: node Selesai harus menampilkan lingkaran ikon checklist SVG tanpa angka.");
+        }
+        if (str_contains($flowCardHtml, 'Diajukan')) {
+            throw new RuntimeException("{$context}: kartu Alur Dokumen tidak boleh menampilkan node 'Diajukan'.");
+        }
     }
 
     private function extractEditingRulesCardHtml(string $html): string {
@@ -361,55 +391,157 @@ class MahasiswaTemplateDetailRulesAndStepperTest {
     }
 
     /**
-     * Uji Stepper Alur Dokumen Dinamis Terhubung ke Rute Persetujuan
+     * /templates/10 (SBM-01: Surat Bebas Perpustakaan Mandiri) menampilkan:
+     * - Alur: 1. Tanda Tangan Mandiri -> Selesai (ikon checklist tanpa angka)
+     * - Tanpa Diajukan, Diperiksa TU, Kaprodi, atau Kajur
+     * - Subjudul: "Tanda tangan mandiri oleh Anda"
+     * - Header tetap menampilkan badge kategori, Versi, dan Diperbarui
+     * - Tombol aksi utama mengarah ke /self-sign/create berlabel "Tandatangani Sendiri"
      */
-    public function testFlowCardRendersDynamicStepperFromApprovalRoutes(): void {
-        $customRouteSteps = [
-            ['label' => 'Diperiksa TU', 'sub' => 'Admin Prodi TI', 'badge' => 'Periksa'],
-            ['label' => 'Dosen Pembimbing', 'sub' => 'Dosen Pembimbing Akademik', 'badge' => 'Verifikasi'],
-            ['label' => 'Ketua Jurusan', 'sub' => 'Jurusan TIK', 'badge' => 'Tanda Tangan'],
-            ['label' => 'Selesai', 'sub' => 'Dokumen dapat diunduh', 'badge' => null],
-        ];
+    public function testFlowCardSbm10RendersTandaTanganMandiriStepsChecklistAndActionButton(): void {
+        $html = $this->loadAndRenderTemplateFromDb(10);
+        $flowCardHtml = $this->extractDocumentFlowCardHtml($html);
 
-        $html = $this->renderDetailView([
-            'routeSteps' => $customRouteSteps,
-        ]);
+        $this->assertChecklistFinalStepWithoutNumber($flowCardHtml, 'SBM-01 (ID 10)');
+        if ($this->extractNumberedCircleValues($flowCardHtml) !== ['1']) {
+            throw new RuntimeException('SBM-01 (ID 10) harus hanya memiliki 1 langkah bernomor (1. Tanda Tangan Mandiri), didapat: ' . json_encode($this->extractNumberedCircleValues($flowCardHtml)));
+        }
+        foreach (['Alur Dokumen', 'Tanda tangan mandiri oleh Anda', 'Tanda Tangan Mandiri', 'Selesai'] as $expected) {
+            if (!str_contains($flowCardHtml, $expected)) {
+                throw new RuntimeException("SBM-01 (ID 10) harus menampilkan '{$expected}' pada kartu Alur Dokumen.");
+            }
+        }
+        foreach (['Diajukan', 'Diperiksa TU', 'Kaprodi', 'Kajur', 'Prodi Jurusan', 'Sesuai pengaturan'] as $forbidden) {
+            if (str_contains($flowCardHtml, $forbidden)) {
+                throw new RuntimeException("SBM-01 (ID 10) tidak boleh menampilkan '{$forbidden}' pada kartu Alur Dokumen.");
+            }
+        }
 
-        if (!str_contains($html, 'Alur Dokumen')) {
-            throw new RuntimeException("Header 'Alur Dokumen' tidak ditemukan.");
+        // Header badges tetap ada & tombol aksi utama mengarah ke /self-sign/create berlabel "Tandatangani Sendiri"
+        foreach (['Akademik', 'Versi v1.0', 'Diperbarui'] as $badge) {
+            if (!str_contains($html, $badge)) {
+                throw new RuntimeException("Header SBM-01 (ID 10) harus mempertahankan badge '{$badge}'.");
+            }
         }
-        if (!str_contains($html, 'Diajukan') || !str_contains($html, 'Anda')) {
-            throw new RuntimeException("Tahap 1 'Diajukan (Anda)' tidak ditemukan.");
+        if (!preg_match('/<a\s+href="[^"]*\/self-sign\/create"[^>]*class="btn-detail-submit"[^>]*>.*?Tandatangani Sendiri.*?<\/a>/is', $html)) {
+            throw new RuntimeException('Header SBM-01 (ID 10) harus menampilkan tombol "Tandatangani Sendiri" yang mengarah ke /self-sign/create.');
         }
-        if (!str_contains($html, 'Diperiksa TU') || !str_contains($html, 'Periksa')) {
-            throw new RuntimeException("Tahap Diperiksa TU dengan badge Periksa tidak ditemukan.");
-        }
-        if (!str_contains($html, 'Dosen Pembimbing') || !str_contains($html, 'Verifikasi')) {
-            throw new RuntimeException("Tahap dinamis Dosen Pembimbing dengan badge Verifikasi tidak ditemukan.");
-        }
-        if (!str_contains($html, 'Ketua Jurusan') || !str_contains($html, 'Tanda Tangan')) {
-            throw new RuntimeException("Tahap dinamis Ketua Jurusan dengan badge Tanda Tangan tidak ditemukan.");
-        }
-        if (!str_contains($html, 'Selesai') || !str_contains($html, 'Dokumen dapat diunduh')) {
-            throw new RuntimeException("Tahap akhir Selesai tidak ditemukan.");
+        if (str_contains($html, 'Ajukan dengan Jenis Ini')) {
+            throw new RuntimeException('Header SBM-01 (ID 10) tidak boleh menampilkan tombol "Ajukan dengan Jenis Ini".');
         }
     }
 
     /**
-     * Uji Stepper untuk Rute Langsung Dosen atau Mandiri
+     * /templates/7 (REC-LOMBA: Surat Rekomendasi Lomba JTIK) menampilkan:
+     * - Alur: 1. Diperiksa TU -> 2. Kajur -> Selesai (ikon checklist tanpa angka)
+     * - Subjudul: "Sesuai pengaturan Jurusan Teknik Informatika dan Komputer" (tanpa "Prodi Jurusan")
+     * - Tombol aksi utama tetap "Ajukan dengan Jenis Ini" -> /submissions/create?type=6
      */
-    public function testFlowCardHandlesDirectToLecturerAndFallbackApprovalFlows(): void {
-        $directSteps = [
-            ['label' => 'Dosen Tujuan', 'sub' => 'Menunggu pemilihan dosen', 'badge' => 'Tanda Tangan'],
-            ['label' => 'Selesai',      'sub' => 'Dokumen dapat diunduh',     'badge' => null],
-        ];
+    public function testFlowCardRecLomba7RendersTuAndKajurStepsAndDynamicJurusanSubtitle(): void {
+        $html = $this->loadAndRenderTemplateFromDb(7);
+        $flowCardHtml = $this->extractDocumentFlowCardHtml($html);
 
-        $html = $this->renderDetailView([
-            'routeSteps' => $directSteps,
+        $this->assertChecklistFinalStepWithoutNumber($flowCardHtml, 'REC-LOMBA (ID 7)');
+        if ($this->extractNumberedCircleValues($flowCardHtml) !== ['1', '2']) {
+            throw new RuntimeException('REC-LOMBA (ID 7) harus memiliki langkah bernomor [1, 2], didapat: ' . json_encode($this->extractNumberedCircleValues($flowCardHtml)));
+        }
+        foreach (['Sesuai pengaturan Jurusan Teknik Informatika dan Komputer', 'Diperiksa TU', 'Periksa', 'Kajur', 'Tanda Tangan', 'Selesai'] as $expected) {
+            if (!str_contains($flowCardHtml, $expected)) {
+                throw new RuntimeException("REC-LOMBA (ID 7) harus menampilkan '{$expected}' pada kartu Alur Dokumen.");
+            }
+        }
+        foreach (['Diajukan', 'Kaprodi', 'Prodi Jurusan', 'Jurusan Jurusan'] as $forbidden) {
+            if (str_contains($flowCardHtml, $forbidden)) {
+                throw new RuntimeException("REC-LOMBA (ID 7) tidak boleh menampilkan '{$forbidden}' pada kartu Alur Dokumen.");
+            }
+        }
+
+        foreach (['Kegiatan', 'Versi v1.0', 'Diperbarui'] as $badge) {
+            if (!str_contains($html, $badge)) {
+                throw new RuntimeException("Header REC-LOMBA (ID 7) harus mempertahankan badge '{$badge}'.");
+            }
+        }
+        if (!preg_match('/<a\s+href="[^"]*\/submissions\/create\?type=6"[^>]*class="btn-detail-submit"[^>]*>.*?Ajukan dengan Jenis Ini.*?<\/a>/is', $html)) {
+            throw new RuntimeException('Header REC-LOMBA (ID 7) harus mempertahankan tombol "Ajukan dengan Jenis Ini" menuju /submissions/create?type=6.');
+        }
+    }
+
+    /**
+     * Memverifikasi jalur langsung_dosen (ACC-TA ID 9), prodi (Magang TI ID 1),
+     * template jurusan dengan review_scope=prodi (ACC-MBKM ID 8), dan kasus approval_routes kosong
+     * tidak fallback ke Kaprodi -> Kajur dan tidak mengulang "Prodi Jurusan".
+     */
+    public function testFlowCardDirectToLecturerAndOtherUnitsRenderDynamicSubtitlesAndNoFallback(): void {
+        // 1. ACC-TA (ID 9, langsung_dosen)
+        $taHtml = $this->loadAndRenderTemplateFromDb(9);
+        $taFlowHtml = $this->extractDocumentFlowCardHtml($taHtml);
+        $this->assertChecklistFinalStepWithoutNumber($taFlowHtml, 'ACC-TA (ID 9)');
+        if ($this->extractNumberedCircleValues($taFlowHtml) !== ['1']) {
+            throw new RuntimeException('ACC-TA (ID 9) harus memiliki langkah bernomor [1], didapat: ' . json_encode($this->extractNumberedCircleValues($taFlowHtml)));
+        }
+        foreach (['Dosen tujuan dipilih saat pengajuan', 'Dosen Tujuan', 'Selesai'] as $expected) {
+            if (!str_contains($taFlowHtml, $expected)) {
+                throw new RuntimeException("ACC-TA (ID 9) harus menampilkan '{$expected}' pada kartu Alur Dokumen.");
+            }
+        }
+        foreach (['Diperiksa TU', 'Kaprodi', 'Kajur'] as $forbidden) {
+            if (str_contains($taFlowHtml, $forbidden)) {
+                throw new RuntimeException("ACC-TA (ID 9) tidak boleh menampilkan '{$forbidden}'.");
+            }
+        }
+        if (!preg_match('/<a\s+href="[^"]*\/submissions\/create\?type=4"[^>]*class="btn-detail-submit"[^>]*>.*?Ajukan dengan Jenis Ini.*?<\/a>/is', $taHtml)) {
+            throw new RuntimeException('Header ACC-TA (ID 9) harus mempertahankan tombol "Ajukan dengan Jenis Ini" menuju /submissions/create?type=4.');
+        }
+
+        // 2. SP-MAGANG-TI (ID 1, prodi)
+        $magangHtml = $this->loadAndRenderTemplateFromDb(1);
+        $magangFlowHtml = $this->extractDocumentFlowCardHtml($magangHtml);
+        $this->assertChecklistFinalStepWithoutNumber($magangFlowHtml, 'SP-MAGANG-TI (ID 1)');
+        if ($this->extractNumberedCircleValues($magangFlowHtml) !== ['1', '2', '3']) {
+            throw new RuntimeException('SP-MAGANG-TI (ID 1) harus memiliki langkah bernomor [1, 2, 3].');
+        }
+        if (!str_contains($magangFlowHtml, 'Sesuai pengaturan Prodi Teknik Informatika')) {
+            throw new RuntimeException('SP-MAGANG-TI (ID 1) harus menampilkan subjudul "Sesuai pengaturan Prodi Teknik Informatika".');
+        }
+
+        // 3. ACC-MBKM (ID 8, review_scope=prodi, unit=Jurusan TIK) -> tidak boleh "Prodi Jurusan"
+        $mbkmHtml = $this->loadAndRenderTemplateFromDb(8);
+        $mbkmFlowHtml = $this->extractDocumentFlowCardHtml($mbkmHtml);
+        $this->assertChecklistFinalStepWithoutNumber($mbkmFlowHtml, 'ACC-MBKM (ID 8)');
+        if ($this->extractNumberedCircleValues($mbkmFlowHtml) !== ['1', '2']) {
+            throw new RuntimeException('ACC-MBKM (ID 8) harus memiliki langkah bernomor [1, 2].');
+        }
+        if (!str_contains($mbkmFlowHtml, 'Sesuai pengaturan Jurusan Teknik Informatika dan Komputer')
+            || str_contains($mbkmFlowHtml, 'Prodi Jurusan')
+        ) {
+            throw new RuntimeException('ACC-MBKM (ID 8) harus menampilkan subjudul unit Jurusan tanpa mengulang "Prodi Jurusan".');
+        }
+
+        // 4. Fallback view saat routeSteps dan approvalRoutes kosong tidak boleh menyuntikkan Kaprodi -> Kajur
+        $emptyRouteHtml = $this->renderDetailView([
+            'template' => [
+                'id'                 => 88,
+                'name'               => 'Surat Uji Tanpa Rute Pejabat',
+                'document_type_id'   => 88,
+                'category'           => 'pejabat',
+                'type_category'      => 'pejabat',
+                'review_scope'       => 'prodi',
+                'version'            => 'v1.0',
+                'unit_name'          => 'Teknik Informatika',
+                'academic_unit_name' => 'Teknik Informatika',
+                'academic_unit_type' => 'prodi',
+                'file_path'          => 'storage/templates/template_surat_aktif_jtik.pdf',
+                'file_name'          => 'template_surat_aktif_jtik.pdf',
+            ],
+            'approvalRoutes' => [],
+            'routeSteps'     => [],
         ]);
-
-        if (!str_contains($html, 'Diajukan') || !str_contains($html, 'Dosen Tujuan') || !str_contains($html, 'Selesai')) {
-            throw new RuntimeException("Tahap dinamis langsung dosen tidak ter-render dengan benar.");
+        $emptyFlowHtml = $this->extractDocumentFlowCardHtml($emptyRouteHtml);
+        $this->assertChecklistFinalStepWithoutNumber($emptyFlowHtml, 'Template pejabat tanpa approval_routes');
+        foreach (['Kaprodi', 'Kajur'] as $forbidden) {
+            if (str_contains($emptyFlowHtml, $forbidden)) {
+                throw new RuntimeException("View detail tidak boleh fallback ke '{$forbidden}' saat routeSteps & approvalRoutes kosong.");
+            }
         }
     }
 

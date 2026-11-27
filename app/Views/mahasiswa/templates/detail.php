@@ -6,10 +6,18 @@ $user = auth_user();
 $templateId = (int) ($template['id'] ?? 1);
 $docTypeId = (int) ($template['document_type_id'] ?? 1);
 $templateName = (string) ($template['name'] ?? 'Detail Template');
-$typeCategory = (string) ($template['type_category'] ?? $template['category_badge'] ?? 'Magang');
+$docCategory = strtolower(trim((string) ($template['category'] ?? $template['type_category'] ?? '')));
+$categoryBadge = (string) ($template['category_badge'] ?? $template['type_category'] ?? 'Umum');
 $versionString = (string) ($template['version'] ?? '2.1');
 $updatedAt = !empty($template['updated_at']) ? date('d M Y', strtotime($template['updated_at'])) : '12 Agu 2026';
-$unitName = (string) ($template['unit_name'] ?? 'Teknik Informatika');
+
+$isTandaTanganMandiri = ($docCategory === 'tanda_tangan_mandiri');
+$primaryActionUrl = $isTandaTanganMandiri
+    ? base_url('/self-sign/create')
+    : base_url('/submissions/create?type=' . $docTypeId);
+$primaryActionLabel = $isTandaTanganMandiri
+    ? 'Tandatangani Sendiri'
+    : 'Ajukan dengan Jenis Ini';
 
 $hasResolvedMeta = array_key_exists('is_pdf', $template)
     && isset($template['file_format_label'], $template['file_size_formatted']);
@@ -55,84 +63,34 @@ $ruleListSections = [
 ];
 $hasUpperRuleSections = $editableRules !== [] || $restrictedRules !== [] || $placeholderItems !== [];
 
-// Membangun alur stepper lengkap: Step 1 (Diajukan - Anda) + Intermediate Steps + Step Akhir (Selesai)
+// Membangun alur stepper dinamis murni dari database: dimulai langsung dari langkah 1 (tanpa Diajukan) dan ditutup Selesai
+$flowSubtitle = $flowSubtitle ?? \App\Models\DocumentTemplate::resolveFlowSubtitle($template);
+$rawFlowSteps = !empty($routeSteps)
+    ? $routeSteps
+    : \App\Models\Submission::buildDisplayStepsFromApprovalRoutes($template, $approvalRoutes);
+
 $flowSteps = [];
-
-// Tahap 1: Selalu Diajukan (Anda)
-$flowSteps[] = [
-    'label' => 'Diajukan',
-    'sub'   => 'Anda',
-    'badge' => null,
-];
-
-if (!empty($routeSteps)) {
-    foreach ($routeSteps as $rs) {
-        $label = trim((string)($rs['label'] ?? ''));
-        // Hindari duplikasi jika routeSteps sudah memiliki Diajukan atau Selesai
-        if (strcasecmp($label, 'Diajukan') === 0) {
-            continue;
-        }
-        $flowSteps[] = [
-            'label' => $label,
-            'sub'   => (string)($rs['sub'] ?? ''),
-            'badge' => !empty($rs['badge']) ? (string)$rs['badge'] : null,
-        ];
+foreach ($rawFlowSteps as $rs) {
+    $label = trim((string) ($rs['label'] ?? ''));
+    if ($label === '' || strcasecmp($label, 'Diajukan') === 0) {
+        continue;
     }
-} elseif (!empty($approvalRoutes)) {
-    // Fallback jika hanya $approvalRoutes yang dikirim
-    $reviewScope = (string)($template['review_scope'] ?? 'prodi');
-    $examinerSub = $reviewScope === 'jurusan' ? 'Admin Jurusan' : 'Admin Prodi ' . ($template['unit_name'] ?? 'TI');
     $flowSteps[] = [
-        'label' => 'Diperiksa TU',
-        'sub'   => $examinerSub,
-        'badge' => 'Periksa',
-    ];
-
-    foreach ($approvalRoutes as $ar) {
-        $badge = (($ar['action_type'] ?? '') === 'sign') ? 'Tanda Tangan' : 'Verifikasi';
-        $flowSteps[] = [
-            'label' => (string)($ar['role_label'] ?? 'Pejabat'),
-            'sub'   => (string)($ar['sub'] ?? ($template['unit_name'] ?? 'JTIK')),
-            'badge' => $badge,
-        ];
-    }
-
-    $flowSteps[] = [
-        'label' => 'Selesai',
-        'sub'   => 'Dokumen dapat diunduh',
-        'badge' => null,
-    ];
-} else {
-    // Default 5 tahap standar Figma #2:2
-    $flowSteps[] = [
-        'label' => 'Diperiksa TU',
-        'sub'   => 'Admin Prodi TI',
-        'badge' => 'Periksa',
-    ];
-    $flowSteps[] = [
-        'label' => 'Kaprodi',
-        'sub'   => e($unitName),
-        'badge' => 'Tanda Tangan',
-    ];
-    $flowSteps[] = [
-        'label' => 'Kajur',
-        'sub'   => 'JTIK',
-        'badge' => 'Tanda Tangan',
-    ];
-    $flowSteps[] = [
-        'label' => 'Selesai',
-        'sub'   => 'Dokumen dapat diunduh',
-        'badge' => null,
+        'label' => $label,
+        'sub'   => (string) ($rs['sub'] ?? ''),
+        'badge' => !empty($rs['badge']) ? (string) $rs['badge'] : null,
+        'type'  => (string) ($rs['type'] ?? ''),
     ];
 }
 
 // Pastikan tahap terakhir adalah Selesai jika belum ada
 $lastStep = end($flowSteps);
-if (!$lastStep || strcasecmp((string)$lastStep['label'], 'Selesai') !== 0) {
+if (!$lastStep || strcasecmp((string) $lastStep['label'], 'Selesai') !== 0) {
     $flowSteps[] = [
         'label' => 'Selesai',
         'sub'   => 'Dokumen dapat diunduh',
         'badge' => null,
+        'type'  => 'end',
     ];
 }
 ?>
@@ -261,6 +219,10 @@ if (!$lastStep || strcasecmp((string)$lastStep['label'], 'Selesai') !== 0) {
         align-items: center !important;
         justify-content: center !important;
     }
+    .figma-stepper-circle-done {
+        background: #15803D !important;
+        color: #FFFFFF !important;
+    }
     .figma-stepper-line {
         flex: 1 !important;
         width: 2px !important;
@@ -331,7 +293,7 @@ if (!$lastStep || strcasecmp((string)$lastStep['label'], 'Selesai') !== 0) {
         </h1>
         <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 14px;">
             <span style="background: #CFF4FC; color: #0C7D9E; font-size: 14px; font-weight: 600; padding: 4px 12px; border-radius: 4px;">
-                <?= e($typeCategory) ?>
+                <?= e($categoryBadge) ?>
             </span>
             <span style="background: #E9EEF5; color: #64748B; font-size: 14px; font-weight: 600; padding: 4px 12px; border-radius: 4px;">
                 Versi <?= e($versionString) ?>
@@ -352,9 +314,9 @@ if (!$lastStep || strcasecmp((string)$lastStep['label'], 'Selesai') !== 0) {
             <span>Kembali</span>
         </a>
 
-        <!-- 2. Tombol Outline "Ajukan dengan Jenis Ini" -->
-        <a href="<?= base_url('/submissions/create?type=' . $docTypeId) ?>" class="btn-detail-submit">
-            <span>Ajukan dengan Jenis Ini</span>
+        <!-- 2. Tombol Aksi Utama -->
+        <a href="<?= e($primaryActionUrl) ?>" class="btn-detail-submit">
+            <span><?= e($primaryActionLabel) ?></span>
             <img src="<?= asset('assets/icons/icon_arrow_right.svg') ?>" style="width: 13px; height: 13px;" alt="">
         </a>
 
@@ -473,26 +435,40 @@ if (!$lastStep || strcasecmp((string)$lastStep['label'], 'Selesai') !== 0) {
     </div>
 
     <!-- Card Kanan: Alur Dokumen (Node #2:303, width: 374px) -->
-    <div class="card" style="width: 374px; flex-shrink: 0; background: #FFFFFF; border: 1px solid #DDE3EC; border-radius: 4px; padding: 24px; box-shadow: 0px 2px 4px rgba(0, 0, 0, 0.06); display: flex; flex-direction: column;">
+    <div class="card" data-section="document-flow" style="width: 374px; flex-shrink: 0; background: #FFFFFF; border: 1px solid #DDE3EC; border-radius: 4px; padding: 24px; box-shadow: 0px 2px 4px rgba(0, 0, 0, 0.06); display: flex; flex-direction: column;">
         <!-- Header -->
         <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 4px;">
             <img src="<?= asset('assets/icons/icon_flow_route.svg') ?>" style="width: 16px; height: 16px;" alt="">
             <span style="font-size: 20px; font-weight: 700; color: #191C1F;">Alur Dokumen</span>
         </div>
         <div style="font-size: 14px; color: #64748B; margin-bottom: 24px;">
-            Sesuai pengaturan Prodi <?= e($template['unit_name'] ?? 'Teknik Informatika') ?>
+            <?= e($flowSubtitle) ?>
         </div>
 
-        <!-- Stepper List Dinamis Sesuai Alur Dokumen & Figma #2:2 -->
+        <!-- Stepper List Dinamis Sesuai Alur Dokumen (mulai 1., ditutup Selesai berikon checklist) -->
         <div class="figma-stepper-container" style="display: flex; flex-direction: column; gap: 0;">
-            <?php foreach ($flowSteps as $idx => $step): 
-                $stepNumber = $idx + 1;
-                $isLast = ($idx === count($flowSteps) - 1);
+            <?php
+            $stepNumber = 0;
+            $lastIdx = count($flowSteps) - 1;
+            foreach ($flowSteps as $idx => $step):
+                $isLast = ($idx === $lastIdx);
+                $isFinal = ($step['type'] ?? '') === 'end' || strcasecmp((string) ($step['label'] ?? ''), 'Selesai') === 0;
+                if (!$isFinal) {
+                    $stepNumber++;
+                }
                 $badge = $step['badge'] ?? null;
             ?>
                 <div class="figma-stepper-row">
                     <div class="figma-stepper-axis">
-                        <div class="figma-stepper-circle"><?= $stepNumber ?></div>
+                        <?php if ($isFinal): ?>
+                            <div class="figma-stepper-circle figma-stepper-circle-done" aria-label="Selesai">
+                                <svg width="13" height="10" viewBox="0 0 13 10" fill="none" aria-hidden="true">
+                                    <path d="M1.5 5L4.8 8.3L11.5 1.7" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                                </svg>
+                            </div>
+                        <?php else: ?>
+                            <div class="figma-stepper-circle"><?= $stepNumber ?></div>
+                        <?php endif; ?>
                         <?php if (!$isLast): ?>
                             <div class="figma-stepper-line"></div>
                         <?php endif; ?>
@@ -500,7 +476,7 @@ if (!$lastStep || strcasecmp((string)$lastStep['label'], 'Selesai') !== 0) {
                     <div class="figma-stepper-content" style="display: flex; justify-content: space-between; align-items: center;">
                         <div>
                             <div style="font-size: 16px; font-weight: 600; color: #191C1F;"><?= e($step['label']) ?></div>
-                            <div style="font-size: 14px; color: #64748B;"><?= e($step['sub']) ?></div>
+                            <div style="font-size: 14px; color: #64748B; white-space: pre-line;"><?= e($step['sub']) ?></div>
                         </div>
                         <?php if (!empty($badge)): ?>
                             <?php if ($badge === 'Periksa'): ?>
