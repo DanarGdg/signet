@@ -6,9 +6,9 @@ namespace Tests\Unit;
 use App\Models\DocumentTemplate;
 use Core\Database;
 use RuntimeException;
-use Tests\Support\SeededTemplateRulesFixtures;
+use Tests\Support\SeededTemplateFixtures;
 
-require_once dirname(__DIR__) . '/Support/SeededTemplateRulesFixtures.php';
+require_once dirname(__DIR__) . '/Support/SeededTemplateFixtures.php';
 
 class StudentTemplateCatalogViewTest {
     private DocumentTemplate $templateModel;
@@ -301,7 +301,7 @@ class StudentTemplateCatalogViewTest {
             }
         }
 
-        foreach (SeededTemplateRulesFixtures::TI_CATALOG_EXPECTATIONS as $expected) {
+        foreach (SeededTemplateFixtures::TI_CATALOG_EXPECTATIONS as $expected) {
             $title = $expected['title'];
             $cardHtml = $this->extractCardHtmlByTitle($html, $title);
             $actualBadge = $this->extractCategoryBadge($cardHtml);

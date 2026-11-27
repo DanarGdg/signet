@@ -7,9 +7,9 @@ use App\Models\DocumentTemplate;
 use App\Models\Submission;
 use Core\Database;
 use RuntimeException;
-use Tests\Support\SeededTemplateRulesFixtures;
+use Tests\Support\SeededTemplateFixtures;
 
-require_once dirname(__DIR__) . '/Support/SeededTemplateRulesFixtures.php';
+require_once dirname(__DIR__) . '/Support/SeededTemplateFixtures.php';
 
 /**
  * Test Suite untuk Komponen Aturan Pengeditan Dinamis Berbasis Database & Stepper Alur Dokumen
@@ -219,10 +219,10 @@ class MahasiswaTemplateDetailRulesAndStepperTest {
 
         $expected = array_merge(
             ['Aturan Pengeditan', 'BOLEH DIUBAH', 'icon_check_green.svg', 'JANGAN DIUBAH', 'icon_ban_red.svg', 'PENANDA SISTEM', 'Format Standar', 'icon_warning_note.svg', 'admin jurusan'],
-            SeededTemplateRulesFixtures::REC_LOMBA['editable_rules'],
-            SeededTemplateRulesFixtures::REC_LOMBA['restricted_rules'],
-            SeededTemplateRulesFixtures::REC_LOMBA['format_rules'],
-            SeededTemplateRulesFixtures::REC_LOMBA['system_placeholders']
+            SeededTemplateFixtures::REC_LOMBA['editable_rules'],
+            SeededTemplateFixtures::REC_LOMBA['restricted_rules'],
+            SeededTemplateFixtures::REC_LOMBA['format_rules'],
+            SeededTemplateFixtures::REC_LOMBA['system_placeholders']
         );
         $this->assertAllPresent($rulesCardHtml, $expected, 'REC-LOMBA (ID 7)');
 
@@ -249,10 +249,10 @@ class MahasiswaTemplateDetailRulesAndStepperTest {
 
         $expected = array_merge(
             ['BOLEH DIUBAH', 'JANGAN DIUBAH', 'PENANDA SISTEM', 'Format Standar'],
-            SeededTemplateRulesFixtures::SBM_01['editable_rules'],
-            SeededTemplateRulesFixtures::SBM_01['restricted_rules'],
-            SeededTemplateRulesFixtures::SBM_01['format_rules'],
-            SeededTemplateRulesFixtures::SBM_01['system_placeholders']
+            SeededTemplateFixtures::SBM_01['editable_rules'],
+            SeededTemplateFixtures::SBM_01['restricted_rules'],
+            SeededTemplateFixtures::SBM_01['format_rules'],
+            SeededTemplateFixtures::SBM_01['system_placeholders']
         );
         $this->assertAllPresent($rulesCardHtml, $expected, 'SBM-01 (ID 10)');
 

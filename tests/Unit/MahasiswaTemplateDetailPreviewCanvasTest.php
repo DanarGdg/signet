@@ -6,6 +6,9 @@ namespace Tests\Unit;
 use App\Models\DocumentTemplate;
 use Core\Database;
 use RuntimeException;
+use Tests\Support\SeededTemplateFixtures;
+
+require_once dirname(__DIR__) . '/Support/SeededTemplateFixtures.php';
 
 class MahasiswaTemplateDetailPreviewCanvasTest {
     private DocumentTemplate $templateModel;
@@ -130,13 +133,7 @@ class MahasiswaTemplateDetailPreviewCanvasTest {
      * polos yang mengarah ke URL pratinjau inline beserta bilah info berkas aktual (nama, format PDF, ukuran nyata).
      */
     public function testPdfTemplatesRenderPlainNativeIframeAndRealFileInfoForMagangLombaAndSbm(): void {
-        $cases = [
-            1  => 'template_pengantar_magang_prodi_TI.pdf',
-            7  => 'template_rekomendasi_lomba_jtik.pdf',
-            10 => 'template_bebas_pustaka_mandiri.pdf',
-        ];
-
-        foreach ($cases as $templateId => $expectedFileName) {
+        foreach (SeededTemplateFixtures::SEEDED_PDF_TEMPLATES as $templateId => $expectedFileName) {
             $detail = $this->templateModel->getDetailsById($templateId, 2);
             if (!$detail) {
                 throw new RuntimeException("Template ID {$templateId} harus ditemukan untuk Mahasiswa TI (unit 2).");

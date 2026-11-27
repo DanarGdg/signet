@@ -13,11 +13,11 @@ use Core\Response;
 use PDO;
 use RuntimeException;
 use Tests\Support\IsolatedPhpRunner;
-use Tests\Support\SeededTemplateRulesFixtures;
+use Tests\Support\SeededTemplateFixtures;
 use Throwable;
 
 require_once dirname(__DIR__) . '/Support/IsolatedPhpRunner.php';
-require_once dirname(__DIR__) . '/Support/SeededTemplateRulesFixtures.php';
+require_once dirname(__DIR__) . '/Support/SeededTemplateFixtures.php';
 
 /**
  * Test Suite untuk Issue 01: Integrasi Data Backend & Scoping Controller Template
@@ -351,13 +351,8 @@ PHP, '.tmp_tpl_stream_');
         ];
 
         $controller = $this->createCapturingController();
-        $cases = [
-            1  => 'template_pengantar_magang_prodi_TI.pdf',
-            7  => 'template_rekomendasi_lomba_jtik.pdf',
-            10 => 'template_bebas_pustaka_mandiri.pdf',
-        ];
 
-        foreach ($cases as $templateId => $expectedFileName) {
+        foreach (SeededTemplateFixtures::SEEDED_PDF_TEMPLATES as $templateId => $expectedFileName) {
             $diskPath = BASE_PATH . '/storage/templates/' . $expectedFileName;
             $expectedBytes = file_get_contents($diskPath) ?: '';
             if (!str_starts_with($expectedBytes, '%PDF-')) {
@@ -438,8 +433,8 @@ PHP, '.tmp_tpl_stream_');
      */
     public function testGetDetailsByIdParsesDatabaseRulesForLombaAndSbmWithoutHardcodedFallback(): void {
         $cases = [
-            'REC-LOMBA (ID 7)' => [7, SeededTemplateRulesFixtures::REC_LOMBA],
-            'SBM-01 (ID 10)'   => [10, SeededTemplateRulesFixtures::SBM_01],
+            'REC-LOMBA (ID 7)' => [7, SeededTemplateFixtures::REC_LOMBA],
+            'SBM-01 (ID 10)'   => [10, SeededTemplateFixtures::SBM_01],
         ];
 
         foreach ($cases as $label => [$templateId, $expected]) {
@@ -646,7 +641,7 @@ PHP, '.tmp_tpl_stream_');
             $byId[(int) $row['id']] = $row;
         }
 
-        foreach (SeededTemplateRulesFixtures::TI_CATALOG_EXPECTATIONS as $tplId => $expected) {
+        foreach (SeededTemplateFixtures::TI_CATALOG_EXPECTATIONS as $tplId => $expected) {
             if (!isset($byId[$tplId])) {
                 throw new RuntimeException("Template ID {$tplId} harus tersedia untuk Mahasiswa TI.");
             }

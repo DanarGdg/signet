@@ -5,9 +5,20 @@ namespace Tests\Support;
 
 /**
  * Nilai referensi independen (sumber kebenaran dari database/seeds.sql) untuk pengujian
- * aturan pengeditan dan penanda sistem template REC-LOMBA (ID 7) dan SBM-01 (ID 10).
+ * pratinjau PDF, aturan pengeditan, penanda sistem, serta matriks katalog template Mahasiswa.
  */
-final class SeededTemplateRulesFixtures {
+final class SeededTemplateFixtures {
+    /**
+     * Berkas PDF fisik bawaan untuk Magang TI (ID 1), REC-LOMBA (ID 7), dan SBM-01 (ID 10).
+     *
+     * @var array<int, string>
+     */
+    public const SEEDED_PDF_TEMPLATES = [
+        1  => 'template_pengantar_magang_prodi_TI.pdf',
+        7  => 'template_rekomendasi_lomba_jtik.pdf',
+        10 => 'template_bebas_pustaka_mandiri.pdf',
+    ];
+
     public const STANDARD_FORMAT_RULES = [
         'Times New Roman 12 • Kertas A4',
         'Simpan dan unggah dalam format PDF maksimal 5 MB',

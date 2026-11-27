@@ -9,6 +9,7 @@ use Core\Response;
 use App\Models\DocumentTemplate;
 use App\Models\DocumentType;
 use App\Models\Submission;
+use App\Services\TemplateDetailPresenter;
 use App\Helpers\Session;
 use App\Helpers\Flash;
 
@@ -50,7 +51,7 @@ class TemplateController extends Controller {
         $approvalRoutes = $submissionModel->getDefaultApprovalRoutes($docTypeId);
         $routeSteps = $submissionModel->getDefaultRouteStepsForDisplay($docTypeId, $template, $academicUnitId);
         $editingRules = DocumentType::resolveEditingRules($template, $approvalRoutes);
-        $flowView = DocumentTemplate::resolveDetailFlowPresentation($template, $routeSteps);
+        $flowView = TemplateDetailPresenter::resolveDetailFlowPresentation($template, $routeSteps);
 
         $this->render('mahasiswa.templates.detail', [
             'title'          => $template['name'],

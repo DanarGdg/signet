@@ -5,18 +5,18 @@ $user = auth_user();
 // Resolusi properti template untuk header, info berkas aktual, dan pratinjau
 $templateId = (int) ($template['id'] ?? 1);
 $templateName = (string) ($template['name'] ?? 'Detail Template');
-$categoryBadge = (string) ($template['category_badge'] ?? $template['type_category'] ?? 'Umum');
+$categoryBadge = (string) ($template['category_badge'] ?? $template['category'] ?? $template['type_category'] ?? 'Umum');
 $versionString = (string) ($template['version'] ?? '2.1');
 $updatedAt = !empty($template['updated_at']) ? date('d M Y', strtotime($template['updated_at'])) : '12 Agu 2026';
 
-$hasResolvedMeta = array_key_exists('is_pdf', $template)
+$hasResolvedMeta = array_key_exists('can_preview_inline', $template)
     && isset($template['file_format_label'], $template['file_size_formatted']);
 $fileMeta = $hasResolvedMeta
     ? $template
     : \App\Models\DocumentTemplate::resolveFileMetadata($template);
 $fileName = (string) ($fileMeta['file_name'] ?? '');
 $fileFormatLabel = (string) ($fileMeta['file_format_label'] ?? 'Tidak diketahui');
-$isPdf = (bool) ($fileMeta['is_pdf'] ?? false);
+$canPreviewInline = (bool) ($fileMeta['can_preview_inline'] ?? false);
 $fileSizeLabel = (string) ($fileMeta['file_size_formatted'] ?? '');
 
 $previewUrl = base_url('/templates/' . $templateId . '/preview');
@@ -25,7 +25,7 @@ $downloadUrl = base_url('/templates/' . $templateId . '/download');
 // Resolusi data alur, CTA utama, dan aturan pengeditan murni dari model/controller
 $approvalRoutes = $approvalRoutes ?? [];
 $routeSteps = $routeSteps ?? [];
-$flowView = $flowView ?? \App\Models\DocumentTemplate::resolveDetailFlowPresentation($template, $routeSteps);
+$flowView = $flowView ?? \App\Services\TemplateDetailPresenter::resolveDetailFlowPresentation($template, $routeSteps);
 $primaryActionUrl = base_url($flowView['primary_action_path']);
 $primaryActionLabel = $flowView['primary_action_label'];
 $flowSubtitle = $flowView['subtitle'];
@@ -309,7 +309,7 @@ $hasUpperRuleSections = $editableRules !== [] || $restrictedRules !== [] || $pla
         </div>
     </div>
 
-    <?php if ($isPdf): ?>
+    <?php if ($canPreviewInline): ?>
         <iframe
             src="<?= e($previewUrl) ?>"
             title="Pratinjau <?= e($templateName) ?>"

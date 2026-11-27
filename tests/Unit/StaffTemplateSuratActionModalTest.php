@@ -41,6 +41,23 @@ class StaffTemplateSuratActionModalTest {
     }
 
     /**
+     * @param array<string, mixed> $overrides
+     * @return array<string, mixed>
+     */
+    private function buildSampleTemplate(array $overrides = []): array {
+        return array_merge([
+            'id'                   => 1,
+            'name'                 => 'Surat Pengantar Magang',
+            'file_name'            => 'template-surat-pengantar-magang-v2.1.docx',
+            'version'              => 'v2.1',
+            'category_badge'       => 'Magang',
+            'placeholders_count'   => 4,
+            'updated_at_formatted' => '12 Okt 2026',
+            'uploader_name'        => 'Dewi Lestari',
+        ], $overrides);
+    }
+
+    /**
      * Memastikan public/css/staff.css memuat aturan CSS untuk tombol aksi tabel dan floating modal
      */
     public function testStaffCssContainsActionButtonsAndFloatingModalRules(): void {
@@ -93,22 +110,8 @@ class StaffTemplateSuratActionModalTest {
      * Memastikan struktur view template memuat kelas aksi tabel, header trigger, dan dialog modal
      */
     public function testTemplateIndexViewActionButtonsAndModalStructure(): void {
-        $sampleTemplates = [
-            [
-                'id'                   => 1,
-                'name'                 => 'Surat Pengantar Magang',
-                'file_name'            => 'template-surat-pengantar-magang-v2.1.docx',
-                'version'              => 'v2.1',
-                'category_badge'       => 'Magang',
-                'placeholders_count'   => 4,
-                'updated_at_formatted' => '12 Okt 2026',
-                'uploader_name'        => 'Dewi Lestari',
-                'is_new'               => false,
-            ]
-        ];
-
         $html = $this->renderView([
-            'templates' => $sampleTemplates,
+            'templates' => [$this->buildSampleTemplate()],
             'category'  => 'Semua',
             'search'    => '',
         ]);
@@ -140,6 +143,13 @@ class StaffTemplateSuratActionModalTest {
         if (!str_contains($html, 'id="modal-upload-version" class="modal-signet-overlay"')) {
             throw new RuntimeException("Modal '#modal-upload-version' tidak menggunakan kelas 'modal-signet-overlay'.");
         }
+
+        foreach (\App\Models\DocumentTemplate::getStaffCategoryOptions() as $categoryOption) {
+            $expectedOption = 'value="' . htmlspecialchars($categoryOption, ENT_QUOTES, 'UTF-8') . '"';
+            if (substr_count($html, $expectedOption) < 2) {
+                throw new RuntimeException("Opsi kategori '{$categoryOption}' harus tersedia konsisten di filter daftar dan modal Tambah Template.");
+            }
+        }
     }
 
     /**
@@ -149,7 +159,7 @@ class StaffTemplateSuratActionModalTest {
     public function testTemplateIndexOmitsBaruDiperbaruiBadgeWhilePreservingVersionAndActionColumns(): void {
         $html = $this->renderView([
             'templates' => [
-                [
+                $this->buildSampleTemplate([
                     'id'                   => 7,
                     'name'                 => 'Surat Rekomendasi Lomba JTIK',
                     'file_name'            => 'template-rekomendasi-lomba-v1.2.pdf',
@@ -157,10 +167,9 @@ class StaffTemplateSuratActionModalTest {
                     'category_badge'       => 'Kegiatan',
                     'placeholders_count'   => 3,
                     'updated_at_formatted' => '21 Nov 2026',
-                    'uploader_name'        => 'Dewi Lestari',
                     'is_new'               => true,
                     'is_new_badge'         => true,
-                ],
+                ]),
             ],
             'category' => 'Semua',
             'search'   => '',

@@ -33,13 +33,12 @@ class DocumentTemplate extends Model {
     }
 
     /**
-     * Pilihan dropdown filter kategori fungsional pada daftar /staff/templates Staff TU.
+     * Daftar kategori fungsional template untuk form tambah & filter Staff TU.
      *
      * @return string[]
      */
-    public static function getStaffCatalogFilterOptions(): array {
+    public static function getStaffCategoryOptions(): array {
         return [
-            'Semua',
             self::BADGE_PEMINJAMAN,
             self::BADGE_UNDANGAN,
             self::BADGE_KEGIATAN,
@@ -51,6 +50,15 @@ class DocumentTemplate extends Model {
     }
 
     /**
+     * Pilihan dropdown filter kategori fungsional pada daftar /staff/templates Staff TU.
+     *
+     * @return string[]
+     */
+    public static function getStaffCatalogFilterOptions(): array {
+        return array_merge(['Semua'], self::getStaffCategoryOptions());
+    }
+
+    /**
      * Mengambil template dokumen yang aktif untuk unit akademik mahasiswa.
      * Mengisolasi data berdasarkan unit akademik (Boxing Jurusan).
      */
@@ -59,7 +67,6 @@ class DocumentTemplate extends Model {
             SELECT dt.*, 
                    dty.name AS type_name, 
                    dty.category AS category,
-                   dty.category AS type_category,
                    dty.review_scope,
                    dty.requires_letter_number,
                    dty.editable_rules,
@@ -203,109 +210,6 @@ class DocumentTemplate extends Model {
     }
 
     /**
-     * Menyusun subjudul dinamis untuk kartu Alur Dokumen berdasarkan kategori,
-     * lingkup pemeriksaan, dan Unit Akademik pemilik tanpa mengulang prefiks unit.
-     */
-    public static function resolveFlowSubtitle(array $template): string {
-        $category = DocumentType::resolveCategory($template);
-        if ($category === DocumentType::CATEGORY_TANDA_TANGAN_MANDIRI) {
-            return 'Tanda tangan mandiri oleh Anda';
-        }
-        if ($category === DocumentType::CATEGORY_LANGSUNG_DOSEN) {
-            return 'Dosen tujuan dipilih saat pengajuan';
-        }
-
-        $reviewScope = strtolower(trim((string) ($template['review_scope'] ?? '')));
-        $unitType = strtolower(trim((string) ($template['academic_unit_type'] ?? '')));
-        $unitName = trim((string) ($template['academic_unit_name'] ?? $template['unit_name'] ?? ''));
-
-        $isGenericUnit = $unitName === ''
-            || in_array(strtolower($unitName), ['semua prodi', 'semua unit'], true);
-
-        if ($isGenericUnit) {
-            return match ($reviewScope) {
-                DocumentType::REVIEW_SCOPE_JURUSAN => 'Sesuai pengaturan Jurusan',
-                DocumentType::REVIEW_SCOPE_PRODI   => 'Sesuai pengaturan Prodi',
-                default                            => 'Sesuai pengaturan alur dokumen',
-            };
-        }
-
-        if (preg_match('/^(jurusan|prodi|program\s+studi)\b/i', $unitName)) {
-            return 'Sesuai pengaturan ' . $unitName;
-        }
-
-        $prefixSource = in_array($unitType, [DocumentType::REVIEW_SCOPE_JURUSAN, DocumentType::REVIEW_SCOPE_PRODI], true)
-            ? $unitType
-            : $reviewScope;
-        $prefix = match ($prefixSource) {
-            DocumentType::REVIEW_SCOPE_JURUSAN => 'Jurusan ',
-            DocumentType::REVIEW_SCOPE_PRODI   => 'Prodi ',
-            default                            => '',
-        };
-
-        return 'Sesuai pengaturan ' . $prefix . $unitName;
-    }
-
-    /**
-     * Menyiapkan data tampilan alur dokumen dan tombol aksi utama untuk halaman detail template
-     * (subjudul dinamis, stepper mulai 1. tanpa Diajukan & tanpa fallback Kaprodi -> Kajur,
-     * ditutup node Selesai tanpa nomor urut, serta path & label CTA utama).
-     *
-     * @param array<string, mixed> $template
-     * @param array<int, array<string, mixed>> $routeSteps
-     * @return array{
-     *     subtitle: string,
-     *     steps: array<int, array{label: string, sub: string, badge: ?string, is_final: bool, number: ?int}>,
-     *     primary_action_path: string,
-     *     primary_action_label: string
-     * }
-     */
-    public static function resolveDetailFlowPresentation(array $template, array $routeSteps = []): array {
-        $category = DocumentType::resolveCategory($template);
-        $docTypeId = (int) ($template['document_type_id'] ?? 1);
-        $isTandaTanganMandiri = ($category === DocumentType::CATEGORY_TANDA_TANGAN_MANDIRI);
-
-        $steps = [];
-        $stepNumber = 0;
-        foreach ($routeSteps as $rs) {
-            $label = trim((string) ($rs['label'] ?? ''));
-            if ($label === '' || strcasecmp($label, 'Diajukan') === 0) {
-                continue;
-            }
-            $isFinal = ($rs['type'] ?? '') === 'end' || strcasecmp($label, 'Selesai') === 0;
-            $steps[] = [
-                'label'    => $label,
-                'sub'      => (string) ($rs['sub'] ?? ''),
-                'badge'    => !empty($rs['badge']) ? (string) $rs['badge'] : null,
-                'is_final' => $isFinal,
-                'number'   => $isFinal ? null : ++$stepNumber,
-            ];
-        }
-
-        $lastStep = end($steps);
-        if (!$lastStep || !$lastStep['is_final']) {
-            $steps[] = [
-                'label'    => 'Selesai',
-                'sub'      => 'Dokumen dapat diunduh',
-                'badge'    => null,
-                'is_final' => true,
-                'number'   => null,
-            ];
-        }
-
-        return [
-            'subtitle'             => self::resolveFlowSubtitle($template),
-            'steps'                => $steps,
-            'primary_action_path'  => $isTandaTanganMandiri
-                ? '/self-sign/create'
-                : '/submissions/create?type=' . $docTypeId,
-            'primary_action_label' => $isTandaTanganMandiri
-                ? 'Tandatangani Sendiri'
-                : 'Ajukan dengan Jenis Ini',
-        ];
-    }
-
-    /**
      * Peta tunggal ekstensi berkas template ke label format, MIME type, dan izin pratinjau inline.
      *
      * @return array{format_label: string, mime_type: string, inline_preview: bool}
@@ -333,12 +237,12 @@ class DocumentTemplate extends Model {
 
     /**
      * Menyelesaikan metadata berkas fisik/versi aktif template secara terpusat
-     * (nama berkas, label format aktual, flag PDF, dan ukuran aktual).
+     * (nama berkas, label format aktual, izin pratinjau inline, dan ukuran aktual).
      *
      * @return array{
      *     file_name: string,
      *     file_format_label: string,
-     *     is_pdf: bool,
+     *     can_preview_inline: bool,
      *     file_size_kb: int,
      *     file_size_formatted: string
      * }
@@ -367,7 +271,7 @@ class DocumentTemplate extends Model {
         return [
             'file_name'           => $fileName,
             'file_format_label'   => $descriptor['format_label'],
-            'is_pdf'              => $descriptor['inline_preview'],
+            'can_preview_inline'  => $descriptor['inline_preview'],
             'file_size_kb'        => $sizeBytes > 0 ? max(1, (int) round($sizeBytes / 1024)) : 0,
             'file_size_formatted' => $sizeBytes > 0 ? format_file_size($sizeBytes) : '',
         ];
@@ -560,7 +464,6 @@ class DocumentTemplate extends Model {
             SELECT dt.*, 
                    dty.name AS type_name, 
                    dty.category AS category,
-                   dty.category AS type_category,
                    dty.review_scope,
                    dty.requires_letter_number,
                    dty.description AS type_description,
@@ -625,7 +528,7 @@ class DocumentTemplate extends Model {
         $result = array_merge($result, self::resolveFileMetadata($result));
 
         $result['version'] = $result['version_string'] ?: ('v' . $result['version_number'] . '.0');
-        $result['category_badge'] = self::resolveCategoryBadge((string)$result['name'], (string)($result['type_category'] ?? ''));
+        $result['category_badge'] = self::resolveCategoryBadge((string) $result['name'], DocumentType::resolveCategory($result));
 
         $result = array_merge(
             $result,

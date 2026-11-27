@@ -210,12 +210,9 @@ $unitLabel = !empty($unitName) ? $unitName : 'Unit Akademik Anda';
                     </label>
                     <select id="input-add-category" name="category" required onchange="this.style.color = this.value ? '#0F172A' : '#94A3B8'; updateAddModalSubmitState();" style="width: 100%; padding: 12px 17px; border: 1px solid #CBD5E1; border-radius: 8px; font-size: 16px; color: #94A3B8; background: #FFFFFF; font-family: inherit; outline: none;">
                         <option value="" disabled selected style="color: #94A3B8;">Pilih kategori</option>
-                        <option value="Undangan" style="color: #0F172A;">Undangan</option>
-                        <option value="Peminjaman" style="color: #0F172A;">Peminjaman</option>
-                        <option value="Kegiatan" style="color: #0F172A;">Kegiatan</option>
-                        <option value="Internal" style="color: #0F172A;">Internal</option>
-                        <option value="Akademik" style="color: #0F172A;">Akademik</option>
-                        <option value="Magang" style="color: #0F172A;">Magang</option>
+                        <?php foreach (\App\Models\DocumentTemplate::getStaffCategoryOptions() as $categoryOption): ?>
+                            <option value="<?= e($categoryOption) ?>" style="color: #0F172A;"><?= e($categoryOption) ?></option>
+                        <?php endforeach; ?>
                     </select>
                 </div>
 

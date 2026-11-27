@@ -50,21 +50,8 @@ class Submission extends Model {
      * @return array<int, array<string, mixed>>|null
      */
     private static function resolveNonPejabatDisplaySteps(string $category): ?array {
-        if ($category === DocumentType::CATEGORY_LANGSUNG_DOSEN) {
-            return [
-                ['label' => DocumentType::FLOW_STEP_DOSEN_TUJUAN, 'sub' => 'Menunggu pemilihan dosen', 'type' => 'current', 'badge' => 'Tanda Tangan', 'is_dosen_target' => true],
-                ['label' => 'Selesai',                            'sub' => 'Dokumen dapat diunduh',     'type' => 'end',     'badge' => null],
-            ];
-        }
-
-        if ($category === DocumentType::CATEGORY_TANDA_TANGAN_MANDIRI) {
-            return [
-                ['label' => DocumentType::FLOW_STEP_TANDA_TANGAN_MANDIRI, 'sub' => 'Mahasiswa',                   'type' => 'current', 'badge' => 'Tanda Tangan'],
-                ['label' => 'Selesai',                                    'sub' => 'Dokumen sah bertanda tangan', 'type' => 'end',     'badge' => null],
-            ];
-        }
-
-        return null;
+        $meta = DocumentType::getNonPejabatCategoryMeta($category);
+        return $meta !== null ? $meta['display_steps'] : null;
     }
 
     /**
@@ -169,8 +156,8 @@ class Submission extends Model {
         $prodiName = ($docType['academic_unit_type'] ?? '') === 'jurusan'
             ? 'Prodi Anda'
             : ($rawUnitName !== '' ? $rawUnitName : 'Prodi');
-        if (($docType['review_scope'] ?? '') === 'jurusan' && $rawUnitName !== '') {
-            $jurusanName = preg_match('/^jurusan\b/i', $rawUnitName) ? $rawUnitName : 'Jurusan ' . $rawUnitName;
+        if (($docType['review_scope'] ?? '') === DocumentType::REVIEW_SCOPE_JURUSAN && $rawUnitName !== '') {
+            $jurusanName = AcademicUnit::formatDisplayLabel($rawUnitName, '', DocumentType::REVIEW_SCOPE_JURUSAN);
         } else {
             $jurusanName = 'Jurusan Anda';
         }

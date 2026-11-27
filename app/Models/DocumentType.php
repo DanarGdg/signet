@@ -30,6 +30,62 @@ class DocumentType extends Model {
     ];
 
     /**
+     * Definisi terpusat untuk kategori alur non-pejabat agar langkah katalog,
+     * stepper tampilan pengajuan/detail, subjudul, dan CTA selalu bersumber dari satu peta.
+     *
+     * @var array<string, array{
+     *     default_step_label: string,
+     *     prefer_route_labels: bool,
+     *     display_steps: array<int, array<string, mixed>>,
+     *     flow_subtitle: string,
+     *     primary_action_path: ?string,
+     *     primary_action_label: ?string
+     * }>
+     */
+    private const NON_PEJABAT_CATEGORY_META = [
+        self::CATEGORY_TANDA_TANGAN_MANDIRI => [
+            'default_step_label'   => self::FLOW_STEP_TANDA_TANGAN_MANDIRI,
+            'prefer_route_labels'  => false,
+            'display_steps'        => [
+                ['label' => self::FLOW_STEP_TANDA_TANGAN_MANDIRI, 'sub' => 'Mahasiswa',                   'type' => 'current', 'badge' => 'Tanda Tangan'],
+                ['label' => 'Selesai',                            'sub' => 'Dokumen sah bertanda tangan', 'type' => 'end',     'badge' => null],
+            ],
+            'flow_subtitle'        => 'Tanda tangan mandiri oleh Anda',
+            'primary_action_path'  => '/self-sign/create',
+            'primary_action_label' => 'Tandatangani Sendiri',
+        ],
+        self::CATEGORY_LANGSUNG_DOSEN => [
+            'default_step_label'   => self::FLOW_STEP_DOSEN_TUJUAN,
+            'prefer_route_labels'  => true,
+            'display_steps'        => [
+                ['label' => self::FLOW_STEP_DOSEN_TUJUAN, 'sub' => 'Menunggu pemilihan dosen', 'type' => 'current', 'badge' => 'Tanda Tangan', 'is_dosen_target' => true],
+                ['label' => 'Selesai',                    'sub' => 'Dokumen dapat diunduh',    'type' => 'end',     'badge' => null],
+            ],
+            'flow_subtitle'        => 'Dosen tujuan dipilih saat pengajuan',
+            'primary_action_path'  => null,
+            'primary_action_label' => null,
+        ],
+    ];
+
+    /**
+     * Mengembalikan definisi metadata alur untuk kategori non-pejabat,
+     * atau null untuk jalur pejabat (default).
+     *
+     * @return array{
+     *     default_step_label: string,
+     *     prefer_route_labels: bool,
+     *     display_steps: array<int, array<string, mixed>>,
+     *     flow_subtitle: string,
+     *     primary_action_path: ?string,
+     *     primary_action_label: ?string
+     * }|null
+     */
+    public static function getNonPejabatCategoryMeta(string $category): ?array {
+        $normalized = strtolower(trim($category));
+        return self::NON_PEJABAT_CATEGORY_META[$normalized] ?? null;
+    }
+
+    /**
      * Menyelesaikan kategori jalur Jenis Dokumen secara konsisten dari kunci 'category'
      * maupun alias 'type_category' (termasuk fallback aman saat bernilai string kosong '').
      *
@@ -89,13 +145,14 @@ class DocumentType extends Model {
      */
     public static function resolveDefaultFlowStepLabels(array $docType, array $routeLabels = []): array {
         $category = self::resolveCategory($docType, self::CATEGORY_PEJABAT);
-        if ($category === self::CATEGORY_TANDA_TANGAN_MANDIRI) {
-            return [self::FLOW_STEP_TANDA_TANGAN_MANDIRI];
-        }
-
         $cleanLabels = self::normalizeStepLabels($routeLabels);
-        if ($category === self::CATEGORY_LANGSUNG_DOSEN) {
-            return $cleanLabels !== [] ? $cleanLabels : [self::FLOW_STEP_DOSEN_TUJUAN];
+
+        $nonPejabatMeta = self::getNonPejabatCategoryMeta($category);
+        if ($nonPejabatMeta !== null) {
+            if ($nonPejabatMeta['prefer_route_labels'] && $cleanLabels !== []) {
+                return $cleanLabels;
+            }
+            return [$nonPejabatMeta['default_step_label']];
         }
 
         $steps = self::resolveTuReviewScope($docType) !== null ? [self::FLOW_STEP_DIPERIKSA_TU] : [];
