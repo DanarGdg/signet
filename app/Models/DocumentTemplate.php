@@ -103,11 +103,11 @@ class DocumentTemplate extends Model {
      * lingkup pemeriksaan, dan Unit Akademik pemilik tanpa mengulang prefiks unit.
      */
     public static function resolveFlowSubtitle(array $template): string {
-        $category = strtolower(trim((string) ($template['category'] ?? $template['type_category'] ?? '')));
-        if ($category === 'tanda_tangan_mandiri') {
+        $category = DocumentType::resolveCategory($template);
+        if ($category === DocumentType::CATEGORY_TANDA_TANGAN_MANDIRI) {
             return 'Tanda tangan mandiri oleh Anda';
         }
-        if ($category === 'langsung_dosen') {
+        if ($category === DocumentType::CATEGORY_LANGSUNG_DOSEN) {
             return 'Dosen tujuan dipilih saat pengajuan';
         }
 
@@ -120,9 +120,9 @@ class DocumentTemplate extends Model {
 
         if ($isGenericUnit) {
             return match ($reviewScope) {
-                'jurusan' => 'Sesuai pengaturan Jurusan',
-                'prodi'   => 'Sesuai pengaturan Prodi',
-                default   => 'Sesuai pengaturan alur dokumen',
+                DocumentType::REVIEW_SCOPE_JURUSAN => 'Sesuai pengaturan Jurusan',
+                DocumentType::REVIEW_SCOPE_PRODI   => 'Sesuai pengaturan Prodi',
+                default                            => 'Sesuai pengaturan alur dokumen',
             };
         }
 
@@ -130,14 +130,75 @@ class DocumentTemplate extends Model {
             return 'Sesuai pengaturan ' . $unitName;
         }
 
-        $prefixSource = in_array($unitType, ['jurusan', 'prodi'], true) ? $unitType : $reviewScope;
+        $prefixSource = in_array($unitType, [DocumentType::REVIEW_SCOPE_JURUSAN, DocumentType::REVIEW_SCOPE_PRODI], true)
+            ? $unitType
+            : $reviewScope;
         $prefix = match ($prefixSource) {
-            'jurusan' => 'Jurusan ',
-            'prodi'   => 'Prodi ',
-            default   => '',
+            DocumentType::REVIEW_SCOPE_JURUSAN => 'Jurusan ',
+            DocumentType::REVIEW_SCOPE_PRODI   => 'Prodi ',
+            default                            => '',
         };
 
         return 'Sesuai pengaturan ' . $prefix . $unitName;
+    }
+
+    /**
+     * Menyiapkan data tampilan alur dokumen dan tombol aksi utama untuk halaman detail template
+     * (subjudul dinamis, stepper mulai 1. tanpa Diajukan & tanpa fallback Kaprodi -> Kajur,
+     * ditutup node Selesai tanpa nomor urut, serta path & label CTA utama).
+     *
+     * @param array<string, mixed> $template
+     * @param array<int, array<string, mixed>> $routeSteps
+     * @return array{
+     *     subtitle: string,
+     *     steps: array<int, array{label: string, sub: string, badge: ?string, is_final: bool, number: ?int}>,
+     *     primary_action_path: string,
+     *     primary_action_label: string
+     * }
+     */
+    public static function resolveDetailFlowPresentation(array $template, array $routeSteps = []): array {
+        $category = DocumentType::resolveCategory($template);
+        $docTypeId = (int) ($template['document_type_id'] ?? 1);
+        $isTandaTanganMandiri = ($category === DocumentType::CATEGORY_TANDA_TANGAN_MANDIRI);
+
+        $steps = [];
+        $stepNumber = 0;
+        foreach ($routeSteps as $rs) {
+            $label = trim((string) ($rs['label'] ?? ''));
+            if ($label === '' || strcasecmp($label, 'Diajukan') === 0) {
+                continue;
+            }
+            $isFinal = ($rs['type'] ?? '') === 'end' || strcasecmp($label, 'Selesai') === 0;
+            $steps[] = [
+                'label'    => $label,
+                'sub'      => (string) ($rs['sub'] ?? ''),
+                'badge'    => !empty($rs['badge']) ? (string) $rs['badge'] : null,
+                'is_final' => $isFinal,
+                'number'   => $isFinal ? null : ++$stepNumber,
+            ];
+        }
+
+        $lastStep = end($steps);
+        if (!$lastStep || !$lastStep['is_final']) {
+            $steps[] = [
+                'label'    => 'Selesai',
+                'sub'      => 'Dokumen dapat diunduh',
+                'badge'    => null,
+                'is_final' => true,
+                'number'   => null,
+            ];
+        }
+
+        return [
+            'subtitle'             => self::resolveFlowSubtitle($template),
+            'steps'                => $steps,
+            'primary_action_path'  => $isTandaTanganMandiri
+                ? '/self-sign/create'
+                : '/submissions/create?type=' . $docTypeId,
+            'primary_action_label' => $isTandaTanganMandiri
+                ? 'Tandatangani Sendiri'
+                : 'Ajukan dengan Jenis Ini',
+        ];
     }
 
     /**

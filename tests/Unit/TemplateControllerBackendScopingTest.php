@@ -567,11 +567,24 @@ PHP, '.tmp_tpl_stream_');
             }
         };
 
-        // 1. Template 10 (SBM-01): Tanda Tangan Mandiri -> Selesai
+        // 1. Template 10 (SBM-01): Tanda Tangan Mandiri -> Selesai + flowView siap pakai
         $controller->detail(new Request(), new Response(), '10');
         $sbmLabels = array_column($capturedViewData['routeSteps'] ?? [], 'label');
         if ($sbmLabels !== ['Tanda Tangan Mandiri', 'Selesai']) {
             throw new RuntimeException('routeSteps SBM-01 (ID 10) harus [Tanda Tangan Mandiri, Selesai], didapat: ' . json_encode($sbmLabels));
+        }
+        $sbmFlowView = $capturedViewData['flowView'] ?? null;
+        if (!is_array($sbmFlowView)
+            || ($sbmFlowView['primary_action_path'] ?? '') !== '/self-sign/create'
+            || ($sbmFlowView['primary_action_label'] ?? '') !== 'Tandatangani Sendiri'
+            || ($sbmFlowView['subtitle'] ?? '') !== 'Tanda tangan mandiri oleh Anda'
+        ) {
+            throw new RuntimeException('TemplateController::detail(10) harus menyediakan flowView Tanda Tangan Mandiri yang lengkap.');
+        }
+
+        // Fallback aman saat category bernilai string kosong '' tetap jatuh ke type_category
+        if (\App\Models\DocumentType::resolveCategory(['category' => '', 'type_category' => 'tanda_tangan_mandiri']) !== 'tanda_tangan_mandiri') {
+            throw new RuntimeException("DocumentType::resolveCategory() harus fallback ke type_category saat category bernilai string kosong ''.");
         }
 
         // 2. Template 9 (ACC-TA): Dosen Tujuan -> Selesai

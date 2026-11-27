@@ -4,20 +4,10 @@ $user = auth_user();
 
 // Resolusi properti template untuk header, info berkas aktual, dan pratinjau
 $templateId = (int) ($template['id'] ?? 1);
-$docTypeId = (int) ($template['document_type_id'] ?? 1);
 $templateName = (string) ($template['name'] ?? 'Detail Template');
-$docCategory = strtolower(trim((string) ($template['category'] ?? $template['type_category'] ?? '')));
 $categoryBadge = (string) ($template['category_badge'] ?? $template['type_category'] ?? 'Umum');
 $versionString = (string) ($template['version'] ?? '2.1');
 $updatedAt = !empty($template['updated_at']) ? date('d M Y', strtotime($template['updated_at'])) : '12 Agu 2026';
-
-$isTandaTanganMandiri = ($docCategory === 'tanda_tangan_mandiri');
-$primaryActionUrl = $isTandaTanganMandiri
-    ? base_url('/self-sign/create')
-    : base_url('/submissions/create?type=' . $docTypeId);
-$primaryActionLabel = $isTandaTanganMandiri
-    ? 'Tandatangani Sendiri'
-    : 'Ajukan dengan Jenis Ini';
 
 $hasResolvedMeta = array_key_exists('is_pdf', $template)
     && isset($template['file_format_label'], $template['file_size_formatted']);
@@ -32,9 +22,14 @@ $fileSizeLabel = (string) ($fileMeta['file_size_formatted'] ?? '');
 $previewUrl = base_url('/templates/' . $templateId . '/preview');
 $downloadUrl = base_url('/templates/' . $templateId . '/download');
 
-// Resolusi alur langkah dokumen dinamis untuk kartu Alur Dokumen
+// Resolusi data alur, CTA utama, dan aturan pengeditan murni dari model/controller
 $approvalRoutes = $approvalRoutes ?? [];
 $routeSteps = $routeSteps ?? [];
+$flowView = $flowView ?? \App\Models\DocumentTemplate::resolveDetailFlowPresentation($template, $routeSteps);
+$primaryActionUrl = base_url($flowView['primary_action_path']);
+$primaryActionLabel = $flowView['primary_action_label'];
+$flowSubtitle = $flowView['subtitle'];
+$flowSteps = $flowView['steps'];
 
 // Resolusi aturan pengeditan 100% dari database (tanpa fallback hardcoded magang)
 $editingRules = $editingRules ?? \App\Models\DocumentType::resolveEditingRules($template, $approvalRoutes);
@@ -62,37 +57,6 @@ $ruleListSections = [
     ],
 ];
 $hasUpperRuleSections = $editableRules !== [] || $restrictedRules !== [] || $placeholderItems !== [];
-
-// Membangun alur stepper dinamis murni dari database: dimulai langsung dari langkah 1 (tanpa Diajukan) dan ditutup Selesai
-$flowSubtitle = $flowSubtitle ?? \App\Models\DocumentTemplate::resolveFlowSubtitle($template);
-$rawFlowSteps = !empty($routeSteps)
-    ? $routeSteps
-    : \App\Models\Submission::buildDisplayStepsFromApprovalRoutes($template, $approvalRoutes);
-
-$flowSteps = [];
-foreach ($rawFlowSteps as $rs) {
-    $label = trim((string) ($rs['label'] ?? ''));
-    if ($label === '' || strcasecmp($label, 'Diajukan') === 0) {
-        continue;
-    }
-    $flowSteps[] = [
-        'label' => $label,
-        'sub'   => (string) ($rs['sub'] ?? ''),
-        'badge' => !empty($rs['badge']) ? (string) $rs['badge'] : null,
-        'type'  => (string) ($rs['type'] ?? ''),
-    ];
-}
-
-// Pastikan tahap terakhir adalah Selesai jika belum ada
-$lastStep = end($flowSteps);
-if (!$lastStep || strcasecmp((string) $lastStep['label'], 'Selesai') !== 0) {
-    $flowSteps[] = [
-        'label' => 'Selesai',
-        'sub'   => 'Dokumen dapat diunduh',
-        'badge' => null,
-        'type'  => 'end',
-    ];
-}
 ?>
 
 <style>
@@ -448,26 +412,21 @@ if (!$lastStep || strcasecmp((string) $lastStep['label'], 'Selesai') !== 0) {
         <!-- Stepper List Dinamis Sesuai Alur Dokumen (mulai 1., ditutup Selesai berikon checklist) -->
         <div class="figma-stepper-container" style="display: flex; flex-direction: column; gap: 0;">
             <?php
-            $stepNumber = 0;
             $lastIdx = count($flowSteps) - 1;
             foreach ($flowSteps as $idx => $step):
                 $isLast = ($idx === $lastIdx);
-                $isFinal = ($step['type'] ?? '') === 'end' || strcasecmp((string) ($step['label'] ?? ''), 'Selesai') === 0;
-                if (!$isFinal) {
-                    $stepNumber++;
-                }
                 $badge = $step['badge'] ?? null;
             ?>
                 <div class="figma-stepper-row">
                     <div class="figma-stepper-axis">
-                        <?php if ($isFinal): ?>
+                        <?php if (!empty($step['is_final'])): ?>
                             <div class="figma-stepper-circle figma-stepper-circle-done" aria-label="Selesai">
                                 <svg width="13" height="10" viewBox="0 0 13 10" fill="none" aria-hidden="true">
                                     <path d="M1.5 5L4.8 8.3L11.5 1.7" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
                                 </svg>
                             </div>
                         <?php else: ?>
-                            <div class="figma-stepper-circle"><?= $stepNumber ?></div>
+                            <div class="figma-stepper-circle"><?= (int) $step['number'] ?></div>
                         <?php endif; ?>
                         <?php if (!$isLast): ?>
                             <div class="figma-stepper-line"></div>

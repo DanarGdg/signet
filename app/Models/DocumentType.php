@@ -9,7 +9,40 @@ use PDO;
 class DocumentType extends Model {
     protected string $table = 'document_types';
 
-    private const REVIEW_SCOPES = ['prodi', 'jurusan', 'none', 'dosen'];
+    public const CATEGORY_PEJABAT = 'pejabat';
+    public const CATEGORY_LANGSUNG_DOSEN = 'langsung_dosen';
+    public const CATEGORY_TANDA_TANGAN_MANDIRI = 'tanda_tangan_mandiri';
+
+    public const REVIEW_SCOPE_PRODI = 'prodi';
+    public const REVIEW_SCOPE_JURUSAN = 'jurusan';
+    public const REVIEW_SCOPE_NONE = 'none';
+    public const REVIEW_SCOPE_DOSEN = 'dosen';
+
+    private const REVIEW_SCOPES = [
+        self::REVIEW_SCOPE_PRODI,
+        self::REVIEW_SCOPE_JURUSAN,
+        self::REVIEW_SCOPE_NONE,
+        self::REVIEW_SCOPE_DOSEN,
+    ];
+
+    /**
+     * Menyelesaikan kategori jalur Jenis Dokumen secara konsisten dari kunci 'category'
+     * maupun alias 'type_category' (termasuk fallback aman saat bernilai string kosong '').
+     *
+     * @param array<string, mixed>|null $docType
+     */
+    public static function resolveCategory(?array $docType, string $default = ''): string {
+        if ($docType === null) {
+            return $default;
+        }
+        foreach (['category', 'type_category'] as $key) {
+            $value = strtolower(trim((string) ($docType[$key] ?? '')));
+            if ($value !== '') {
+                return $value;
+            }
+        }
+        return $default;
+    }
 
     /**
      * Menguraikan nilai aturan/penanda (JSON array atau string berpemisah baris/koma) menjadi array string bersih.
@@ -170,12 +203,12 @@ class DocumentType extends Model {
             ];
         }
 
-        $docCategory = strtolower(trim((string) ($docType['type_category'] ?? $docType['category'] ?? '')));
+        $docCategory = self::resolveCategory($docType);
         $reviewScope = strtolower(trim((string) ($docType['review_scope'] ?? '')));
 
         $tuReviewScope = null;
-        if (!in_array($docCategory, ['tanda_tangan_mandiri', 'langsung_dosen'], true)
-            && in_array($reviewScope, ['prodi', 'jurusan'], true)
+        if (!in_array($docCategory, [self::CATEGORY_TANDA_TANGAN_MANDIRI, self::CATEGORY_LANGSUNG_DOSEN], true)
+            && in_array($reviewScope, [self::REVIEW_SCOPE_PRODI, self::REVIEW_SCOPE_JURUSAN], true)
         ) {
             $tuReviewScope = $reviewScope;
         }
