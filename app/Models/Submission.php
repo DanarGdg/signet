@@ -92,20 +92,25 @@ class Submission extends Model {
 
                 if (stripos($roleLabel, 'kaprodi') !== false) {
                     $unitScope = 'prodi';
+                    $officialRole = 'prodi';
                 } elseif (
-                    stripos($roleLabel, 'kajur') !== false
-                    || stripos($roleLabel, 'sekretaris jurusan') !== false
+                    stripos($roleLabel, 'sekretaris jurusan') !== false
                     || stripos($roleLabel, 'sekjur') !== false
                 ) {
                     $unitScope = 'jurusan';
+                    $officialRole = 'sekjur';
+                } elseif (stripos($roleLabel, 'kajur') !== false) {
+                    $unitScope = 'jurusan';
+                    $officialRole = 'jurusan';
                 } else {
                     $unitScope = $isSign ? 'jurusan' : ($reviewScope === 'jurusan' ? 'jurusan' : 'prodi');
+                    $officialRole = $unitScope;
                 }
                 $fallbackUnit = $unitScope === 'jurusan' ? $unitNames['jurusan_label'] : $unitNames['prodi_label'];
 
                 $official = $this->resolveOfficialForDisplay(
                     $unitScope === 'jurusan' ? $unitNames['jurusan_id'] : $unitNames['prodi_id'],
-                    $unitScope,
+                    $officialRole,
                     !empty($ar['approver_user_id']) ? (int) $ar['approver_user_id'] : null
                 );
 
@@ -187,9 +192,16 @@ class Submission extends Model {
 
     private function resolveOfficialForDisplay(int $unitId, string $roleUnit, ?int $assignedUserId): ?array {
         if ($unitId > 0) {
-            $positionCondition = $roleUnit === 'prodi'
-                ? "(LOWER(l.position) LIKE '%kaprodi%' OR LOWER(l.position) LIKE '%ketua prodi%' OR LOWER(l.position) LIKE '%ketua program studi%')"
-                : "(LOWER(l.position) LIKE '%kajur%' OR LOWER(l.position) LIKE '%ketua jurusan%')";
+            if ($roleUnit === 'prodi') {
+                $positionCondition = "(LOWER(l.position) LIKE '%kaprodi%' OR LOWER(l.position) LIKE '%ketua prodi%' OR LOWER(l.position) LIKE '%ketua program studi%')";
+                $legacyPositionCondition = "(p.name LIKE '%Kaprodi%' OR p.name LIKE '%Ketua Program Studi%')";
+            } elseif ($roleUnit === 'sekjur') {
+                $positionCondition = "(LOWER(l.position) LIKE '%sekjur%' OR LOWER(l.position) LIKE '%sekretaris jurusan%')";
+                $legacyPositionCondition = "(p.name LIKE '%Sekjur%' OR p.name LIKE '%Sekretaris Jurusan%')";
+            } else {
+                $positionCondition = "(LOWER(l.position) LIKE '%kajur%' OR LOWER(l.position) LIKE '%ketua jurusan%')";
+                $legacyPositionCondition = "(p.name LIKE '%Kajur%' OR p.name LIKE '%Ketua Jurusan%')";
+            }
 
             $stmt = $this->db->prepare("
                 SELECT l.name, au.name AS unit_name
@@ -209,9 +221,6 @@ class Submission extends Model {
                 return ['name' => (string) $row['name'], 'unit_name' => (string) ($row['unit_name'] ?? '')];
             }
 
-            $legacyPositionCondition = $roleUnit === 'prodi'
-                ? "(p.name LIKE '%Kaprodi%' OR p.name LIKE '%Ketua Program Studi%')"
-                : "(p.name LIKE '%Kajur%' OR p.name LIKE '%Ketua Jurusan%')";
             $legacyStmt = $this->db->prepare("
                 SELECT l.name, au.name AS unit_name
                 FROM positions p

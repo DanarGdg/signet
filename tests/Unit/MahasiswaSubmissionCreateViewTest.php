@@ -27,6 +27,7 @@ class MahasiswaSubmissionCreateViewTest {
         $methods = [
             'testFindActiveTemplateIdRespectsUnitAndActiveFlag',
             'testGetDefaultRouteStepsForDisplayIncludesPersonnelAndUnit',
+            'testGetDefaultRouteStepsResolvesSekretarisJurusanDistinctFromKajur',
             'testCreateViewOmitsRemovedCardsAndRendersTemplateLink',
         ];
 
@@ -120,5 +121,40 @@ class MahasiswaSubmissionCreateViewTest {
         $this->assertTrue(!str_contains($content, '<p class="sf-card-heading">Diteruskan ke</p>'), 'Diteruskan ke card must be removed');
         $this->assertTrue(str_contains($content, '/templates/'), 'Template link must point to /templates/{id}');
         $this->assertTrue(str_contains($content, 'data-flow-dosen-sub'), 'Dosen Tujuan step must have live update target');
+    }
+
+    public function testGetDefaultRouteStepsResolvesSekretarisJurusanDistinctFromKajur(): void {
+        $submissionModel = new Submission();
+        $stmt = $this->db->query("
+            SELECT l.name AS sekjur_name, l.academic_unit_id AS jurusan_id
+            FROM lecturers l
+            JOIN users u ON u.id = l.user_id
+            WHERE u.role = 'dosen' AND u.is_active = 1
+              AND (LOWER(l.position) LIKE '%sekjur%' OR LOWER(l.position) LIKE '%sekretaris jurusan%')
+            LIMIT 1
+        ");
+        $sekjur = $stmt->fetch();
+        if (!$sekjur) {
+            // Skip gracefully if no sekjur seeded in active DB
+            return;
+        }
+
+        $jurusanId = (int) $sekjur['jurusan_id'];
+        $prodiStmt = $this->db->prepare("SELECT id FROM academic_units WHERE parent_id = :jid LIMIT 1");
+        $prodiStmt->execute(['jid' => $jurusanId]);
+        $prodiId = (int) ($prodiStmt->fetchColumn() ?: $jurusanId);
+
+        $dtStmt = $this->db->prepare("INSERT INTO document_types (name, code, category, is_active) VALUES ('Test Sekjur Route 16', 'TSR16', 'pejabat', 1)");
+        $dtStmt->execute();
+        $docTypeId = (int) $this->db->lastInsertId();
+        $this->cleanupIds[] = ['document_types', $docTypeId];
+
+        $arStmt = $this->db->prepare("INSERT INTO approval_routes (document_type_id, step_order, role_type, role_label, action_type) VALUES (:dt, 1, 'verifikator', 'Sekretaris Jurusan', 'verify')");
+        $arStmt->execute(['dt' => $docTypeId]);
+        $this->cleanupIds[] = ['approval_routes', (int) $this->db->lastInsertId()];
+
+        $steps = $submissionModel->getDefaultRouteStepsForDisplay($docTypeId, ['category' => 'pejabat', 'review_scope' => 'none'], $prodiId);
+        $this->assertSame('Sekretaris Jurusan', $steps[0]['label'], 'Step label should be Sekretaris Jurusan');
+        $this->assertTrue(str_contains($steps[0]['sub'], (string) $sekjur['sekjur_name']), 'Step sub should contain Sekretaris Jurusan name, not Kajur');
     }
 }

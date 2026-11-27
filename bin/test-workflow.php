@@ -93,6 +93,7 @@ $testSuites = [
     'Unit: UI Penyelarasan Katalog Template Dokumen Mahasiswa (StudentTemplateCatalogView)' => new \Tests\Unit\StudentTemplateCatalogViewTest(),
     'Unit: Pratinjau Kanvas Dokumen Template Mahasiswa (MahasiswaTemplateDetailPreviewCanvas)' => new \Tests\Unit\MahasiswaTemplateDetailPreviewCanvasTest(),
     'Unit: Aturan Pengeditan & Stepper Alur Dokumen Dinamis Mahasiswa (MahasiswaTemplateDetailRulesAndStepper)' => new \Tests\Unit\MahasiswaTemplateDetailRulesAndStepperTest(),
+    'Unit: Penyederhanaan Panel, Nama Alur & Tautan Template Pengajuan Mahasiswa (MahasiswaSubmissionCreateView)' => new \Tests\Unit\MahasiswaSubmissionCreateViewTest(),
 ];
 
 $filterArg = $argv[1] ?? null;
