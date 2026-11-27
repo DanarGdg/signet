@@ -45,6 +45,7 @@ $unitLabel = !empty($unitName) ? $unitName : 'Unit Akademik Anda';
                     <option value="Kegiatan" <?= $currentCategory === 'Kegiatan' ? 'selected' : '' ?>>Kegiatan</option>
                     <option value="Internal" <?= $currentCategory === 'Internal' ? 'selected' : '' ?>>Internal</option>
                     <option value="Akademik" <?= $currentCategory === 'Akademik' ? 'selected' : '' ?>>Akademik</option>
+                    <option value="Keterangan" <?= $currentCategory === 'Keterangan' ? 'selected' : '' ?>>Keterangan</option>
                     <option value="Magang" <?= $currentCategory === 'Magang' ? 'selected' : '' ?>>Magang</option>
                 </select>
             </div>

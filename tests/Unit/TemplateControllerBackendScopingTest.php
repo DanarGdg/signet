@@ -54,6 +54,8 @@ class TemplateControllerBackendScopingTest {
             'testGetDetailsByIdPrioritizesVersionPlaceholdersFallsBackToDocumentTypeAndReturnsEmptyWhenUnset',
             'testSbmSeederAndDetailControllerRouteStepsAvoidPejabatAndKaprodiKajurFallback',
             'testDefaultRouteStepsReturnsNoHardcodedKaprodiKajurWhenApprovalRoutesEmpty',
+            'testGetTemplatesForUserIncludesFunctionalBadgesCategoryFilteringAndDbApprovalFlows',
+            'testGetTemplatesForUserHandlesEmptyApprovalRoutesWithoutKaprodiKajurFallback',
         ];
 
         foreach ($methods as $method) {
@@ -629,6 +631,113 @@ PHP, '.tmp_tpl_stream_');
             }
         } finally {
             $this->db->prepare('DELETE FROM document_types WHERE id = :id')->execute(['id' => $typeId]);
+        }
+    }
+
+    /**
+     * Memastikan DocumentTemplate::getTemplatesForUser() menyertakan category_badge fungsional,
+     * selaras dengan filter pill kategori (magang, keterangan, kegiatan, akademik),
+     * serta membangun approval_flow_steps langsung dari database (document_types + approval_routes).
+     */
+    public function testGetTemplatesForUserIncludesFunctionalBadgesCategoryFilteringAndDbApprovalFlows(): void {
+        $templates = $this->templateModel->getTemplatesForUser(2);
+        $byId = [];
+        foreach ($templates as $row) {
+            $byId[(int) $row['id']] = $row;
+        }
+
+        foreach (SeededTemplateRulesFixtures::TI_CATALOG_EXPECTATIONS as $tplId => $expected) {
+            if (!isset($byId[$tplId])) {
+                throw new RuntimeException("Template ID {$tplId} harus tersedia untuk Mahasiswa TI.");
+            }
+            $row = $byId[$tplId];
+            if (($row['category_badge'] ?? null) !== $expected['badge']) {
+                throw new RuntimeException("category_badge template ID {$tplId} diharapkan '{$expected['badge']}', didapat: " . var_export($row['category_badge'] ?? null, true));
+            }
+            if (($row['approval_flow_steps'] ?? null) !== $expected['steps']) {
+                throw new RuntimeException("approval_flow_steps template ID {$tplId} diharapkan " . json_encode($expected['steps']) . ', didapat: ' . json_encode($row['approval_flow_steps'] ?? null));
+            }
+        }
+
+        // Verifikasi filter pill kategori selaras dengan category_badge fungsional
+        $expectedFilterIds = [
+            'magang'     => [1],
+            'keterangan' => [6],
+            'kegiatan'   => [7, 8],
+            'akademik'   => [9, 10],
+        ];
+        foreach ($expectedFilterIds as $filterKey => $expectedIds) {
+            $filtered = $this->templateModel->getTemplatesForUser(2, null, $filterKey);
+            $actualIds = array_map(static fn (array $r): int => (int) $r['id'], $filtered);
+            if ($actualIds !== $expectedIds) {
+                throw new RuntimeException("Filter kategori '{$filterKey}' diharapkan mengembalikan ID " . json_encode($expectedIds) . ', didapat: ' . json_encode($actualIds));
+            }
+        }
+    }
+
+    /**
+     * Memastikan getTemplatesForUser() tidak menyuntikkan fallback hardcoded Kaprodi -> Kajur
+     * saat approval_routes kosong untuk jalur pejabat (prodi/none), dan menggunakan 'Dosen Tujuan'
+     * untuk jalur langsung_dosen tanpa approval_routes.
+     */
+    public function testGetTemplatesForUserHandlesEmptyApprovalRoutesWithoutKaprodiKajurFallback(): void {
+        $suffix = substr(uniqid('', true), -5);
+        $createdTypeIds = [];
+        $createdTplIds = [];
+
+        $cases = [
+            'pejabat_prodi'  => ['code' => 'TST-CP-' . $suffix, 'category' => 'pejabat', 'scope' => 'prodi', 'expected' => ['Diperiksa TU']],
+            'pejabat_none'   => ['code' => 'TST-CN-' . $suffix, 'category' => 'pejabat', 'scope' => 'none', 'expected' => []],
+            'langsung_dosen' => ['code' => 'TST-CD-' . $suffix, 'category' => 'langsung_dosen', 'scope' => 'dosen', 'expected' => ['Dosen Tujuan']],
+        ];
+
+        try {
+            $tplIdsByCase = [];
+            foreach ($cases as $key => $cfg) {
+                $this->db->prepare("
+                    INSERT INTO document_types (name, code, category, review_scope, academic_unit_id, requires_letter_number, description, is_active)
+                    VALUES (:name, :code, :category, :scope, 2, 0, 'Uji katalog kosong', 1)
+                ")->execute([
+                    'name'     => 'Surat Uji Katalog ' . $key,
+                    'code'     => $cfg['code'],
+                    'category' => $cfg['category'],
+                    'scope'    => $cfg['scope'],
+                ]);
+                $typeId = (int) $this->db->lastInsertId();
+                $createdTypeIds[] = $typeId;
+
+                $this->db->prepare("
+                    INSERT INTO document_templates (document_type_id, academic_unit_id, name, description, file_path, version, uploaded_by, is_active)
+                    VALUES (:type_id, 2, :name, 'Uji katalog', 'storage/templates/template_bebas_pustaka_mandiri.pdf', 1, 2, 1)
+                ")->execute([
+                    'type_id' => $typeId,
+                    'name'    => 'Template Uji Katalog ' . $key,
+                ]);
+                $tplId = (int) $this->db->lastInsertId();
+                $createdTplIds[] = $tplId;
+                $tplIdsByCase[$key] = $tplId;
+            }
+
+            $rows = $this->templateModel->getTemplatesForUser(2);
+            $byId = [];
+            foreach ($rows as $r) {
+                $byId[(int) $r['id']] = $r;
+            }
+
+            foreach ($cases as $key => $cfg) {
+                $tplId = $tplIdsByCase[$key];
+                $actual = $byId[$tplId]['approval_flow_steps'] ?? null;
+                if ($actual !== $cfg['expected']) {
+                    throw new RuntimeException("Kasus {$key} diharapkan approval_flow_steps " . json_encode($cfg['expected']) . ', didapat: ' . json_encode($actual));
+                }
+            }
+        } finally {
+            foreach ($createdTplIds as $tid) {
+                $this->db->prepare('DELETE FROM document_templates WHERE id = :id')->execute(['id' => $tid]);
+            }
+            foreach ($createdTypeIds as $id) {
+                $this->db->prepare('DELETE FROM document_types WHERE id = :id')->execute(['id' => $id]);
+            }
         }
     }
 }

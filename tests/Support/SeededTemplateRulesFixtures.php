@@ -41,4 +41,41 @@ final class SeededTemplateRulesFixtures {
         'format_rules'        => self::STANDARD_FORMAT_RULES,
         'system_placeholders' => ['{{ttd_saya}}', '{{qr_verifikasi}}'],
     ];
+
+    /**
+     * Matriks ekspektasi katalog Mahasiswa TI (unit 2) dari database/seeds.sql:
+     * judul template, badge kategori fungsional, dan langkah ALUR PENGESAHAN.
+     */
+    public const TI_CATALOG_EXPECTATIONS = [
+        1 => [
+            'title' => 'Surat Pengantar Magang - D4 Teknik Informatika',
+            'badge' => 'Magang',
+            'steps' => ['Diperiksa TU', 'Kaprodi', 'Kajur'],
+        ],
+        6 => [
+            'title' => 'Surat Keterangan Mahasiswa Aktif JTIK',
+            'badge' => 'Keterangan',
+            'steps' => ['Diperiksa TU', 'Kajur'],
+        ],
+        7 => [
+            'title' => 'Surat Rekomendasi Lomba JTIK',
+            'badge' => 'Kegiatan',
+            'steps' => ['Diperiksa TU', 'Kajur'],
+        ],
+        8 => [
+            'title' => 'Surat Persetujuan MBKM JTIK',
+            'badge' => 'Kegiatan',
+            'steps' => ['Diperiksa TU', 'Kaprodi'],
+        ],
+        9 => [
+            'title' => 'Persetujuan Pembimbing Tugas Akhir JTIK',
+            'badge' => 'Akademik',
+            'steps' => ['Dosen Pembimbing'],
+        ],
+        10 => [
+            'title' => 'Surat Bebas Perpustakaan Mandiri',
+            'badge' => 'Akademik',
+            'steps' => ['Tanda Tangan Mandiri'],
+        ],
+    ];
 }

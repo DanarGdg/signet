@@ -4,12 +4,6 @@ $documentTypes = $documentTypes ?? [];
 $currentSearch = $currentSearch ?? '';
 $currentCategory = $currentCategory ?? 'semua';
 
-$bulanSingkat = [
-    '01' => 'Jan', '02' => 'Feb', '03' => 'Mar', '04' => 'Apr',
-    '05' => 'Mei', '06' => 'Jun', '07' => 'Jul', '08' => 'Agu',
-    '09' => 'Sep', '10' => 'Okt', '11' => 'Nov', '12' => 'Des',
-];
-
 $totalTemplatesCount = count($templates);
 ?>
 
@@ -81,7 +75,7 @@ $totalTemplatesCount = count($templates);
             'akademik'   => 'Akademik',
         ];
         foreach ($categories as $key => $label):
-            $isActive = ($currentCategory === $key);
+            $isActive = (strtolower($currentCategory) === $key);
         ?>
             <a href="<?= base_url('/templates?category=' . $key . (!empty($currentSearch) ? '&search=' . urlencode($currentSearch) : '')) ?>"
                class="pill-item <?= $isActive ? 'active' : '' ?>">
@@ -101,27 +95,27 @@ $totalTemplatesCount = count($templates);
     <div class="template-grid" style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px;">
         <?php foreach ($templates as $index => $tmpl): ?>
         <?php
-            $updatedTs    = strtotime($tmpl['updated_at'] ?? 'now');
-            $updatedLabel = date('j', $updatedTs) . ' ' . ($bulanSingkat[date('m', $updatedTs)] ?? date('M', $updatedTs)) . ' ' . date('Y', $updatedTs);
-            $isRecent     = (time() - $updatedTs) <= (30 * 86400);
-            $reviewScope  = $tmpl['review_scope'] ?? 'prodi';
+            $categoryBadge = !empty($tmpl['category_badge'])
+                ? (string) $tmpl['category_badge']
+                : \App\Models\DocumentTemplate::resolveCategoryBadge(
+                    (string) ($tmpl['name'] ?? ''),
+                    (string) ($tmpl['category'] ?? $tmpl['type_category'] ?? '')
+                );
+            $flowSteps = isset($tmpl['approval_flow_steps']) && is_array($tmpl['approval_flow_steps'])
+                ? $tmpl['approval_flow_steps']
+                : \App\Models\DocumentTemplate::resolveCatalogFlowSteps($tmpl);
         ?>
         <div class="template-card" data-card-index="<?= (int)$index ?>" style="background: #FFFFFF; border: 1px solid #DDE3EC; border-radius: 4px; padding: 20px; display: flex; flex-direction: column; justify-content: space-between; position: relative;">
             <div>
-                <!-- Baris Atas: Ikon kotak toska 40x40 (kiri) + Tags (kanan) -->
+                <!-- Baris Atas: Ikon kotak toska 40x40 (kiri) + Tag kategori (kanan) -->
                 <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 16px;">
                     <div style="width: 40px; height: 40px; background: #0B7A96; border-radius: 4px; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
                         <img src="<?= asset('assets/icons/icon-template-dokumen.svg') ?>" style="width: 20px; height: 25px; display: block;" alt="">
                     </div>
                     <div style="display: flex; align-items: center; gap: 6px;">
-                        <span style="font-size: 12px; font-weight: 600; color: #064559; background: #E6F4F8; padding: 5px 8px; border-radius: 4px;">
-                            <?= e($tmpl['type_category'] ?? 'Akademik') ?>
+                        <span data-category-badge style="font-size: 12px; font-weight: 600; color: #064559; background: #E6F4F8; padding: 5px 8px; border-radius: 4px;">
+                            <?= e($categoryBadge) ?>
                         </span>
-                        <?php if ($isRecent): ?>
-                        <span style="font-size: 12px; font-weight: 600; color: #15803D; background: #DCFCE7; padding: 5px 8px; border-radius: 4px;">
-                            Baru diperbarui
-                        </span>
-                        <?php endif; ?>
                     </div>
                 </div>
 
@@ -133,34 +127,23 @@ $totalTemplatesCount = count($templates);
                     <?= e($tmpl['description'] ?? 'Format resmi untuk keperluan administrasi akademik.') ?>
                 </p>
 
+                <?php if (!empty($flowSteps)): ?>
                 <!-- Alur Pengesahan -->
                 <div style="margin-bottom: 16px;">
                     <div style="font-size: 12px; font-weight: 700; color: #64748B; text-transform: uppercase; letter-spacing: 0.04em; margin-bottom: 8px;">ALUR PENGESAHAN</div>
                     <div style="display: flex; gap: 6px; align-items: center; flex-wrap: wrap;">
-                        <?php if ($reviewScope === 'dosen'): ?>
-                        <span style="font-size: 13px; font-weight: 600; background: #E8ECF2; padding: 5px 10px; border-radius: 4px; color: #34445C;">Dosen Tujuan</span>
-                        <?php else: ?>
-                        <span style="font-size: 13px; font-weight: 600; background: #E8ECF2; padding: 5px 10px; border-radius: 4px; color: #34445C;">Kaprodi</span>
-                        <span style="font-size: 13px; color: #94A3B8;">&rarr;</span>
-                        <span style="font-size: 13px; font-weight: 600; background: #E8ECF2; padding: 5px 10px; border-radius: 4px; color: #34445C;">Kajur</span>
-                        <?php endif; ?>
+                        <?php foreach (array_values($flowSteps) as $stepIdx => $stepLabel): ?>
+                            <?php if ($stepIdx > 0): ?>
+                            <span style="font-size: 13px; color: #94A3B8;">&rarr;</span>
+                            <?php endif; ?>
+                            <span data-flow-step style="font-size: 13px; font-weight: 600; background: #E8ECF2; padding: 5px 10px; border-radius: 4px; color: #34445C;"><?= e((string) $stepLabel) ?></span>
+                        <?php endforeach; ?>
                     </div>
                 </div>
+                <?php endif; ?>
             </div>
 
-            <div>
-                <!-- Pembatas Garis Horizontal & Metadata Pemeriksa Awal serta Versi / Tanggal -->
-                <div style="border-top: 1px solid #DDE3EC; padding-top: 12px; margin-bottom: 16px; display: flex; flex-direction: column; gap: 6px;">
-                    <div style="display: flex; align-items: center; gap: 8px; font-size: 13px; color: #64748B;">
-                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
-                        <span>Diperiksa: <?= $reviewScope === 'jurusan' ? 'Admin Jurusan' : ($reviewScope === 'dosen' ? 'Dosen tujuan' : 'Admin Prodi') ?></span>
-                    </div>
-                    <div style="display: flex; align-items: center; gap: 8px; font-size: 13px; color: #64748B;">
-                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
-                        <span>Versi <?= e((string)($tmpl['version'] ?? '1.0')) ?> &nbsp;&bull;&nbsp; Diperbarui <?= $updatedLabel ?></span>
-                    </div>
-                </div>
-
+            <div style="border-top: 1px solid #DDE3EC; padding-top: 14px;">
                 <!-- Tombol Aksi Ganda: Unduh Garis Luar & Lihat Detail Toska Muda -->
                 <div style="display: flex; gap: 10px;">
                     <a href="<?= base_url('/templates/' . $tmpl['id'] . '/download') ?>" class="btn btn-outline" style="flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 10px 12px; font-size: 15px; font-weight: 700; color: #064559; background: #FFFFFF; border: 1px solid #0B7A96; border-radius: 4px; text-decoration: none;">
@@ -210,7 +193,7 @@ $totalTemplatesCount = count($templates);
         templateCards.forEach(card => {
             const title = card.querySelector('h3')?.textContent.toLowerCase() || '';
             const description = card.querySelector('p')?.textContent.toLowerCase() || '';
-            const category = card.querySelector('span')?.textContent.toLowerCase() || '';
+            const category = card.querySelector('[data-category-badge]')?.textContent.toLowerCase() || '';
 
             const isMatch = searchTerm === '' || 
                             title.includes(searchTerm) || 

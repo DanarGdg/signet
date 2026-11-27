@@ -627,6 +627,51 @@ class DocumentType extends Model {
     }
 
     /**
+     * Mengambil label tahapan Rute Persetujuan Default (non-staff_tu) secara batch
+     * untuk sekumpulan Jenis Dokumen.
+     *
+     * @param int[] $documentTypeIds
+     * @return array<int, string[]>
+     */
+    public function getNonStaffApprovalRouteLabelsByTypeIds(array $documentTypeIds): array {
+        $ids = array_values(array_unique(array_filter(
+            array_map('intval', $documentTypeIds),
+            static fn (int $id): bool => $id > 0
+        )));
+        if ($ids === []) {
+            return [];
+        }
+
+        $placeholders = [];
+        $params = [];
+        foreach ($ids as $index => $docTypeId) {
+            $key = 'dt_' . $index;
+            $placeholders[] = ':' . $key;
+            $params[$key] = $docTypeId;
+        }
+
+        $stmt = $this->db->prepare("
+            SELECT document_type_id, role_label
+            FROM approval_routes
+            WHERE document_type_id IN (" . implode(', ', $placeholders) . ")
+              AND role_type != 'staff_tu'
+            ORDER BY document_type_id ASC, step_order ASC, id ASC
+        ");
+        $stmt->execute($params);
+
+        $grouped = [];
+        foreach ($stmt->fetchAll() as $route) {
+            $label = trim((string) ($route['role_label'] ?? ''));
+            if ($label === '') {
+                continue;
+            }
+            $grouped[(int) $route['document_type_id']][] = $label;
+        }
+
+        return $grouped;
+    }
+
+    /**
      * Mengambil daftar dosen tujuan yang valid untuk mahasiswa pada unit tertentu.
      * Mencakup Prodi mahasiswa dan Jurusan induknya; tidak memakai unit hard-code.
      */

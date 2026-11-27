@@ -16,6 +16,7 @@ class DocumentTemplate extends Model {
         $sql = "
             SELECT dt.*, 
                    dty.name AS type_name, 
+                   dty.category AS category,
                    dty.category AS type_category,
                    dty.review_scope,
                    dty.requires_letter_number,
@@ -53,17 +54,81 @@ class DocumentTemplate extends Model {
             $params['search_desc'] = "%{$search}%";
         }
 
-        if (!empty($category) && $category !== 'semua' && $category !== 'Semua') {
-            $sql .= " AND (dty.category = :category OR dt.name LIKE :cat_search)";
-            $params['category'] = $category;
-            $params['cat_search'] = "%{$category}%";
-        }
-
         $sql .= " ORDER BY dt.id ASC";
 
         $stmt = $this->db->prepare($sql);
         $stmt->execute($params);
-        return $stmt->fetchAll();
+        $rows = $stmt->fetchAll();
+
+        $normalizedCategory = strtolower(trim((string) ($category ?? '')));
+        $filterByCategory = $normalizedCategory !== '' && $normalizedCategory !== 'semua';
+
+        $filtered = [];
+        $docTypeIds = [];
+        foreach ($rows as $row) {
+            $badge = self::resolveCategoryBadge(
+                (string) ($row['name'] ?? ''),
+                (string) ($row['type_category'] ?? '')
+            );
+            if ($filterByCategory && strtolower($badge) !== $normalizedCategory) {
+                continue;
+            }
+            $row['category_badge'] = $badge;
+            $docTypeId = (int) ($row['document_type_id'] ?? 0);
+            if ($docTypeId > 0) {
+                $docTypeIds[$docTypeId] = $docTypeId;
+            }
+            $filtered[] = $row;
+        }
+
+        if ($filtered === []) {
+            return [];
+        }
+
+        $routeLabelsByType = (new DocumentType())->getNonStaffApprovalRouteLabelsByTypeIds(array_values($docTypeIds));
+        foreach ($filtered as &$row) {
+            $docTypeId = (int) ($row['document_type_id'] ?? 0);
+            $row['approval_flow_steps'] = self::resolveCatalogFlowSteps(
+                $row,
+                $routeLabelsByType[$docTypeId] ?? []
+            );
+        }
+        unset($row);
+
+        return $filtered;
+    }
+
+    /**
+     * Membangun ringkasan langkah ALUR PENGESAHAN untuk kartu katalog /templates Mahasiswa
+     * secara dinamis dari kategori Jenis Dokumen, Lingkup Pemeriksaan, dan Rute Persetujuan Default
+     * tanpa fallback hardcoded Kaprodi -> Kajur.
+     *
+     * @param array<string, mixed> $template
+     * @param string[] $routeLabels
+     * @return string[]
+     */
+    public static function resolveCatalogFlowSteps(array $template, array $routeLabels = []): array {
+        $category = DocumentType::resolveCategory($template, DocumentType::CATEGORY_PEJABAT);
+        if ($category === DocumentType::CATEGORY_TANDA_TANGAN_MANDIRI) {
+            return ['Tanda Tangan Mandiri'];
+        }
+
+        $cleanLabels = array_values(array_filter(array_map(
+            static fn ($label): string => trim((string) $label),
+            $routeLabels
+        ), static fn (string $label): bool => $label !== ''));
+
+        if ($category === DocumentType::CATEGORY_LANGSUNG_DOSEN) {
+            return $cleanLabels !== [] ? $cleanLabels : ['Dosen Tujuan'];
+        }
+
+        $reviewScope = strtolower(trim((string) ($template['review_scope'] ?? '')));
+        $steps = [];
+        if (in_array($reviewScope, [DocumentType::REVIEW_SCOPE_PRODI, DocumentType::REVIEW_SCOPE_JURUSAN], true)) {
+            $steps[] = 'Diperiksa TU';
+        }
+
+        return array_merge($steps, $cleanLabels);
     }
 
     /**
@@ -85,6 +150,9 @@ class DocumentTemplate extends Model {
         }
         if (str_contains($n, 'nota') || str_contains($n, 'internal')) {
             return 'Internal';
+        }
+        if (str_contains($n, 'keterangan')) {
+            return 'Keterangan';
         }
         if (str_contains($n, 'cuti') || str_contains($n, 'aktif') || str_contains($n, 'akademik') || str_contains($n, 'pkl') || str_contains($n, 'ta')) {
             return 'Akademik';
