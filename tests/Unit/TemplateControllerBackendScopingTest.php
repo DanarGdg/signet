@@ -41,6 +41,9 @@ class TemplateControllerBackendScopingTest {
             'testDetailControllerRedirectsWithFlashOnInvalidOrOutOfScopeTemplate',
             'testDetailControllerPassesDynamicApprovalRoutesAndActiveVersion',
             'testDownloadControllerStreamsValidPhysicalFileWithProperMimeType',
+            'testPreviewRouteIsRegisteredInWebRoutes',
+            'testInlinePreviewStreamsPdfIdenticalToDownloadForMagangLombaAndSbm',
+            'testInlinePreviewReturns404WhenPhysicalFileIsMissingOrOutOfScope',
         ];
 
         foreach ($methods as $method) {
@@ -234,6 +237,228 @@ class TemplateControllerBackendScopingTest {
         $candidatePath = BASE_PATH . '/' . ltrim($detail['file_path'], '/\\');
         if (!file_exists($candidatePath) || !is_readable($candidatePath)) {
             throw new RuntimeException("Berkas template fisik {$candidatePath} harus tersedia di server.");
+        }
+    }
+
+    /**
+     * Menjalankan potongan PHP secara terisolasi agar header()/exit() pada streaming controller dapat diuji penuh.
+     *
+     * @return array{code:int, stdout:string, stderr:string}
+     */
+    private function runIsolatedPhp(string $phpBody): array {
+        $bootstrap = <<<'PHP'
+define('BASE_PATH', dirname(__DIR__, 2));
+require_once BASE_PATH . '/app/Helpers/functions.php';
+spl_autoload_register(function ($class) {
+    $prefixes = [
+        'Core\\' => BASE_PATH . '/core/',
+        'App\\'  => BASE_PATH . '/app/',
+    ];
+    foreach ($prefixes as $prefix => $baseDir) {
+        if (strncmp($prefix, $class, strlen($prefix)) === 0) {
+            $file = $baseDir . str_replace('\\', '/', substr($class, strlen($prefix))) . '.php';
+            if (file_exists($file)) {
+                require_once $file;
+                return;
+            }
+        }
+    }
+});
+if (session_status() === PHP_SESSION_NONE) {
+    @session_start();
+}
+PHP;
+        $script = "<?php\n" . $bootstrap . "\n" . $phpBody . "\n";
+        $tmpFile = BASE_PATH . '/tests/Unit/.tmp_tpl_stream_' . uniqid() . '.php';
+        file_put_contents($tmpFile, $script);
+
+        try {
+            $descriptors = [
+                0 => ['pipe', 'r'],
+                1 => ['pipe', 'w'],
+                2 => ['pipe', 'w'],
+            ];
+            $proc = proc_open('php ' . escapeshellarg($tmpFile), $descriptors, $pipes, BASE_PATH);
+            if (!is_resource($proc)) {
+                throw new RuntimeException('Gagal menjalankan proses PHP terisolasi.');
+            }
+            fclose($pipes[0]);
+            $stdout = stream_get_contents($pipes[1]) ?: '';
+            $stderr = stream_get_contents($pipes[2]) ?: '';
+            fclose($pipes[1]);
+            fclose($pipes[2]);
+            $code = proc_close($proc);
+            return ['code' => $code, 'stdout' => $stdout, 'stderr' => $stderr];
+        } finally {
+            @unlink($tmpFile);
+        }
+    }
+
+    /**
+     * Helper terisolasi untuk memanggil aksi preview/download TemplateController dengan sesi Mahasiswa TI.
+     *
+     * @return array{code:int, stdout:string, stderr:string}
+     */
+    private function invokeTemplateEndpointIsolated(
+        string $method,
+        string $templateId,
+        array $query = [],
+        bool $captureStatus = false
+    ): array {
+        $queryExport = var_export($query, true);
+        $idExport = var_export($templateId, true);
+
+        if ($captureStatus) {
+            $callBlock = <<<PHP
+ob_start();
+\$controller->{$method}(new \Core\Request(), new \Core\Response(), {$idExport});
+\$out = ob_get_clean();
+echo "HTTP_CODE=" . http_response_code() . "\n" . \$out;
+PHP;
+        } else {
+            $callBlock = "\$controller->{$method}(new \\Core\\Request(), new \\Core\\Response(), {$idExport});";
+        }
+
+        return $this->runIsolatedPhp(<<<PHP
+\$_SERVER['REQUEST_METHOD'] = 'GET';
+\$_GET = {$queryExport};
+\App\Helpers\Session::set('user_id', 1);
+\App\Helpers\Session::set('user', ['id' => 1, 'role' => 'mahasiswa', 'academic_unit_id' => 2]);
+\$controller = new \App\Controllers\Mahasiswa\TemplateController();
+{$callBlock}
+PHP);
+    }
+
+    /**
+     * Memastikan rute /templates/{id}/preview terdaftar pada config/routes.php.
+     */
+    public function testPreviewRouteIsRegisteredInWebRoutes(): void {
+        $routesSource = file_get_contents(BASE_PATH . '/config/routes.php') ?: '';
+        if (!preg_match("#\\\$router->get\('/templates/\{id\}/preview',\s*\[TemplateController::class,\s*'preview'\],\s*\['auth'\]\)#", $routesSource)) {
+            throw new RuntimeException("Rute GET /templates/{id}/preview harus terdaftar pada config/routes.php.");
+        }
+    }
+
+    /**
+     * Memastikan pratinjau inline (/templates/{id}/preview dan ?inline=1) mengirim Content-Type: application/pdf,
+     * Content-Disposition: inline, dan byte berkas yang identik dengan berkas unduhan
+     * untuk Magang (ID 1), REC-LOMBA (ID 7), dan SBM-01 (ID 10).
+     */
+    public function testInlinePreviewStreamsPdfIdenticalToDownloadForMagangLombaAndSbm(): void {
+        $_SESSION['user'] = [
+            'id'               => 1,
+            'role'             => 'mahasiswa',
+            'academic_unit_id' => 2,
+        ];
+
+        $controller = new class extends TemplateController {
+            public array $capturedHeaders = [];
+            public string $capturedFilePath = '';
+            public string $capturedBytes = '';
+
+            protected function emitFileResponse(string $filePath, array $headers): void {
+                $this->capturedFilePath = $filePath;
+                $this->capturedHeaders = $headers;
+                $this->capturedBytes = file_get_contents($filePath) ?: '';
+            }
+        };
+
+        $cases = [
+            1  => 'template_pengantar_magang_prodi_TI.pdf',
+            7  => 'template_rekomendasi_lomba_jtik.pdf',
+            10 => 'template_bebas_pustaka_mandiri.pdf',
+        ];
+
+        foreach ($cases as $templateId => $expectedFileName) {
+            $diskPath = BASE_PATH . '/storage/templates/' . $expectedFileName;
+            $expectedBytes = file_get_contents($diskPath) ?: '';
+            if (!str_starts_with($expectedBytes, '%PDF-')) {
+                throw new RuntimeException("Berkas referensi {$expectedFileName} tidak valid.");
+            }
+
+            // 1. Endpoint /templates/{id}/preview
+            $_GET = [];
+            $_SERVER['REQUEST_METHOD'] = 'GET';
+            $controller->capturedHeaders = [];
+            $controller->capturedBytes = '';
+            $controller->preview(new Request(), new Response(), (string) $templateId);
+
+            $previewHeaders = implode("\n", $controller->capturedHeaders);
+            if (!str_contains($previewHeaders, 'Content-Type: application/pdf')) {
+                throw new RuntimeException("preview({$templateId}) harus mengirim Content-Type: application/pdf. Header: {$previewHeaders}");
+            }
+            if (!str_contains($previewHeaders, 'Content-Disposition: inline;')) {
+                throw new RuntimeException("preview({$templateId}) harus mengirim Content-Disposition: inline. Header: {$previewHeaders}");
+            }
+            if ($controller->capturedBytes !== $expectedBytes) {
+                throw new RuntimeException("Byte pratinjau preview({$templateId}) harus identik dengan berkas fisik {$expectedFileName}.");
+            }
+
+            // 2. Endpoint /templates/{id}/download?inline=1
+            $_GET = ['inline' => '1'];
+            $controller->capturedHeaders = [];
+            $controller->capturedBytes = '';
+            $controller->download(new Request(), new Response(), (string) $templateId);
+
+            $inlineDownloadHeaders = implode("\n", $controller->capturedHeaders);
+            if (!str_contains($inlineDownloadHeaders, 'Content-Type: application/pdf') || !str_contains($inlineDownloadHeaders, 'Content-Disposition: inline;')) {
+                throw new RuntimeException("download({$templateId}?inline=1) harus mengirim PDF inline. Header: {$inlineDownloadHeaders}");
+            }
+            if ($controller->capturedBytes !== $expectedBytes) {
+                throw new RuntimeException("Byte download({$templateId}?inline=1) harus identik dengan berkas fisik {$expectedFileName}.");
+            }
+
+            // 3. Endpoint /templates/{id}/download (attachment)
+            $_GET = [];
+            $controller->capturedHeaders = [];
+            $controller->capturedBytes = '';
+            $controller->download(new Request(), new Response(), (string) $templateId);
+
+            $downloadHeaders = implode("\n", $controller->capturedHeaders);
+            if (!str_contains($downloadHeaders, 'Content-Disposition: attachment;')) {
+                throw new RuntimeException("download({$templateId}) tanpa inline=1 harus mengirim Content-Disposition: attachment.");
+            }
+            if ($controller->capturedBytes !== $expectedBytes) {
+                throw new RuntimeException("Byte download({$templateId}) harus identik dengan berkas pratinjau.");
+            }
+        }
+
+        // 4. Verifikasi streaming stdout nyata end-to-end melalui proses PHP terisolasi untuk ID 7 (REC-LOMBA)
+        $resPreview = $this->invokeTemplateEndpointIsolated('preview', '7');
+        $resDownload = $this->invokeTemplateEndpointIsolated('download', '7');
+        if (!str_starts_with($resPreview['stdout'], '%PDF-') || $resPreview['stdout'] !== $resDownload['stdout']) {
+            throw new RuntimeException("Output byte streaming preview(7) harus valid PDF dan identik dengan download(7).");
+        }
+    }
+
+    /**
+     * Memastikan endpoint pratinjau inline mengembalikan HTTP 404 jika berkas fisik hilang atau di luar scoping.
+     */
+    public function testInlinePreviewReturns404WhenPhysicalFileIsMissingOrOutOfScope(): void {
+        $this->db->prepare("
+            INSERT INTO document_templates (document_type_id, academic_unit_id, name, description, file_path, is_active, uploaded_by, created_at)
+            VALUES (1, 2, 'Template Hilang Inline Uji', 'Deskripsi uji', 'storage/templates/file-hilang-preview.pdf', 1, 2, NOW())
+        ")->execute();
+        $tplId = (int) $this->db->lastInsertId();
+
+        try {
+            $resMissing = $this->invokeTemplateEndpointIsolated('preview', (string) $tplId, [], true);
+            if (!str_contains($resMissing['stdout'], 'HTTP_CODE=404')) {
+                throw new RuntimeException("preview() harus mengembalikan HTTP 404 saat berkas fisik hilang. Output: " . $resMissing['stdout']);
+            }
+
+            $resInlineMissing = $this->invokeTemplateEndpointIsolated('download', (string) $tplId, ['inline' => '1'], true);
+            if (!str_contains($resInlineMissing['stdout'], 'HTTP_CODE=404')) {
+                throw new RuntimeException("download(?inline=1) harus mengembalikan HTTP 404 saat berkas fisik hilang. Output: " . $resInlineMissing['stdout']);
+            }
+
+            // Out-of-scope (ID 2 = Prodi TMD untuk Mahasiswa TI unit 2)
+            $resOutOfScope = $this->invokeTemplateEndpointIsolated('preview', '2', [], true);
+            if (!str_contains($resOutOfScope['stdout'], 'HTTP_CODE=404')) {
+                throw new RuntimeException("preview() untuk template di luar scoping harus mengembalikan HTTP 404. Output: " . $resOutOfScope['stdout']);
+            }
+        } finally {
+            $this->db->prepare('DELETE FROM document_templates WHERE id = :id')->execute(['id' => $tplId]);
         }
     }
 }

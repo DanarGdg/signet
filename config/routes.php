@@ -32,6 +32,7 @@ $router->get('/dashboard', [DashboardController::class, 'index'], ['auth']);
 // === Template Dokumen (Fase 2) ===
 $router->get('/templates', [TemplateController::class, 'index'], ['auth']);
 $router->get('/templates/{id}', [TemplateController::class, 'detail'], ['auth']);
+$router->get('/templates/{id}/preview', [TemplateController::class, 'preview'], ['auth']);
 $router->get('/templates/{id}/download', [TemplateController::class, 'download'], ['auth']);
 
 // === Dokumen Saya — Role Mahasiswa (Fase 4 Modular) ===

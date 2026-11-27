@@ -2,22 +2,23 @@
 $template = $template ?? [];
 $user = auth_user();
 
-// Resolusi properti template untuk mockup dan aksi
+// Resolusi properti template untuk header, info berkas aktual, dan pratinjau
 $templateId = (int) ($template['id'] ?? 1);
 $docTypeId = (int) ($template['document_type_id'] ?? 1);
 $templateName = (string) ($template['name'] ?? 'Detail Template');
 $typeCategory = (string) ($template['type_category'] ?? $template['category_badge'] ?? 'Magang');
 $versionString = (string) ($template['version'] ?? '2.1');
 $updatedAt = !empty($template['updated_at']) ? date('d M Y', strtotime($template['updated_at'])) : '12 Agu 2026';
-$fileName = (string) ($template['file_name'] ?? 'template-surat-pengantar-magang-v2.1.docx');
-$fileSizeKb = (int) ($template['file_size_kb'] ?? 38);
 $unitName = (string) ($template['unit_name'] ?? 'Teknik Informatika');
 
-// Data spesifik jenis dokumen untuk mockup badan surat
-$prodiName = $unitName;
-if (!str_starts_with($prodiName, 'D4') && !str_starts_with($prodiName, 'D1') && !str_starts_with($prodiName, 'Jurusan')) {
-    $prodiName = 'D4 ' . $prodiName;
-}
+$fileMeta = \App\Models\DocumentTemplate::resolveFileMetadata($template);
+$fileName = $fileMeta['file_name'];
+$fileFormatLabel = $fileMeta['file_format_label'];
+$isPdf = $fileMeta['is_pdf'];
+$fileSizeLabel = $fileMeta['file_size_formatted'];
+
+$previewUrl = base_url('/templates/' . $templateId . '/preview');
+$downloadUrl = base_url('/templates/' . $templateId . '/download');
 
 // Resolusi alur langkah dokumen dinamis untuk kartu Alur Dokumen
 $approvalRoutes = $approvalRoutes ?? [];
@@ -174,264 +175,19 @@ if (!$lastStep || strcasecmp((string)$lastStep['label'], 'Selesai') !== 0) {
         color: #FFFFFF !important;
     }
 
-    /* Kanvas Dokumen Mockup A4 */
-    .document-preview-wrapper {
-        background: #EAEEF3;
-        border: 1px solid #DDE3EC;
-        border-radius: 8px;
-        padding: 32px 24px;
-        margin-bottom: 24px;
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        position: relative;
-        overflow-x: auto;
-    }
-
+    /* Bilah info berkas ringkas di atas pratinjau */
     .document-file-banner {
         width: 100%;
-        max-width: 820px;
         background: #FFFFFF;
         border: 1px solid #DCE3EC;
         border-radius: 6px;
         padding: 10px 16px;
-        margin-bottom: 20px;
+        margin-bottom: 12px;
         display: flex;
         justify-content: space-between;
         align-items: center;
         font-size: 14px;
-    }
-
-    .document-sheet-viewport {
-        display: flex;
-        justify-content: center;
-        width: 100%;
-        transition: transform 0.2s ease;
-        transform-origin: top center;
-    }
-
-    .document-sheet-a4 {
-        width: 794px;
-        min-height: 1123px;
-        background: #FFFFFF;
-        box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.1), 0 8px 10px -6px rgba(0, 0, 0, 0.05);
-        padding: 48px 56px;
         box-sizing: border-box;
-        color: #111827;
-        font-family: 'Times New Roman', Times, serif;
-        position: relative;
-    }
-
-    /* Kop Surat Resmi PNJ & JTIK */
-    .kop-container {
-        text-align: center;
-        margin-bottom: 14px;
-        position: relative;
-    }
-    .kop-instansi {
-        font-family: Arial, Helvetica, sans-serif;
-        font-size: 13.5px;
-        font-weight: 700;
-        letter-spacing: 0.5px;
-        color: #000000;
-        line-height: 1.3;
-        text-transform: uppercase;
-    }
-    .kop-kampus {
-        font-family: Arial, Helvetica, sans-serif;
-        font-size: 17px;
-        font-weight: 800;
-        letter-spacing: 0.8px;
-        color: #000000;
-        line-height: 1.3;
-        margin: 2px 0;
-        text-transform: uppercase;
-    }
-    .kop-jurusan {
-        font-family: Arial, Helvetica, sans-serif;
-        font-size: 14.5px;
-        font-weight: 700;
-        letter-spacing: 0.5px;
-        color: #000000;
-        line-height: 1.3;
-        text-transform: uppercase;
-    }
-    .kop-alamat {
-        font-family: Arial, Helvetica, sans-serif;
-        font-size: 11px;
-        color: #333333;
-        margin-top: 4px;
-        line-height: 1.4;
-    }
-    .kop-kontak {
-        font-family: Arial, Helvetica, sans-serif;
-        font-size: 10.5px;
-        color: #333333;
-        line-height: 1.4;
-    }
-    .kop-divider-double {
-        margin-top: 10px;
-        border: none;
-        border-top: 2.5px solid #000000;
-        border-bottom: 1px solid #000000;
-        height: 4px;
-    }
-
-    /* Konten Surat Mockup */
-    .doc-meta-table {
-        width: 100%;
-        margin-top: 18px;
-        font-size: 13px;
-        line-height: 1.6;
-    }
-    .doc-meta-table td {
-        vertical-align: top;
-        padding: 2px 0;
-    }
-
-    .doc-title-block {
-        text-align: center;
-        margin: 20px 0 16px 0;
-    }
-    .doc-title-text {
-        font-size: 15px;
-        font-weight: bold;
-        text-decoration: underline;
-        text-transform: uppercase;
-        letter-spacing: 0.5px;
-        display: inline-block;
-    }
-    .doc-nomor-surat {
-        font-size: 13px;
-        margin-top: 4px;
-        font-family: 'Courier New', Courier, monospace;
-        font-weight: bold;
-    }
-
-    .doc-body-paragraph {
-        font-size: 13px;
-        line-height: 1.7;
-        text-align: justify;
-        margin-bottom: 14px;
-    }
-
-    .doc-student-data-table {
-        width: 100%;
-        margin: 12px 0 16px 20px;
-        font-size: 13px;
-        line-height: 1.8;
-    }
-    .doc-student-data-table td {
-        vertical-align: middle;
-        padding: 3px 0;
-    }
-
-    /* Penanda Bidang Mahasiswa (Biru Lembut) */
-    .field-tag-student {
-        background: #E0F2FE;
-        color: #0369A1;
-        border: 1px dashed #7DD3FC;
-        padding: 2px 8px;
-        border-radius: 4px;
-        font-family: 'Times New Roman', Times, serif;
-        font-weight: 600;
-        font-size: 13px;
-        display: inline-block;
-    }
-
-    /* Penanda Sistem Kriptografis (Monospace Abu / Biru) */
-    .field-tag-system {
-        background: #F1F5F9;
-        color: #0C7D9E;
-        border: 1px solid #CBD5E1;
-        padding: 2px 8px;
-        border-radius: 4px;
-        font-family: 'Courier New', Courier, monospace;
-        font-weight: bold;
-        font-size: 12.5px;
-        display: inline-block;
-    }
-
-    /* Blok Penandatangan */
-    .doc-signature-grid {
-        display: flex;
-        justify-content: space-between;
-        margin-top: 28px;
-        font-size: 13px;
-        line-height: 1.4;
-    }
-    .signature-column {
-        width: 45%;
-    }
-
-    /* Bilah Kontrol Bawah & Legenda */
-    .preview-canvas-controls {
-        width: 100%;
-        max-width: 820px;
-        margin-top: 20px;
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        flex-wrap: wrap;
-        gap: 16px;
-        background: #FFFFFF;
-        border: 1px solid #DCE3EC;
-        border-radius: 6px;
-        padding: 10px 18px;
-    }
-
-    .canvas-legend-group {
-        display: flex;
-        align-items: center;
-        gap: 18px;
-        flex-wrap: wrap;
-        font-size: 13px;
-    }
-    .canvas-legend-item {
-        display: flex;
-        align-items: center;
-        gap: 8px;
-    }
-    .legend-color-box {
-        width: 14px;
-        height: 14px;
-        border-radius: 3px;
-    }
-
-    .canvas-zoom-group {
-        display: flex;
-        align-items: center;
-        gap: 6px;
-        background: #F8FAFC;
-        border: 1px solid #E2E8F0;
-        border-radius: 6px;
-        padding: 2px 6px;
-    }
-    .btn-zoom {
-        background: transparent;
-        border: none;
-        color: #475569;
-        width: 28px;
-        height: 28px;
-        font-size: 16px;
-        font-weight: 700;
-        cursor: pointer;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        border-radius: 4px;
-        transition: background 0.2s;
-    }
-    .btn-zoom:hover {
-        background: #E2E8F0;
-        color: #0F172A;
-    }
-    .zoom-level-text {
-        font-size: 13px;
-        font-weight: 600;
-        color: #334155;
-        min-width: 44px;
-        text-align: center;
     }
 
     /* Styling Aturan & Stepper Bawah */
@@ -572,211 +328,51 @@ if (!$lastStep || strcasecmp((string)$lastStep['label'], 'Selesai') !== 0) {
         </a>
 
         <!-- 3. Tombol Solid Primer Toska "Unduh Template" -->
-        <a href="<?= base_url('/templates/' . $templateId . '/download') ?>" class="btn-detail-download">
+        <a href="<?= e($downloadUrl) ?>" class="btn-detail-download">
             <img src="<?= asset('assets/icons/icon_unduh_btn.svg') ?>" style="width: 13px; height: 13px;" alt="">
             <span>Unduh Template</span>
         </a>
     </div>
 </div>
 
-<!-- Lembar Kanvas Pratinjau Dokumen Mockup A4 Resmi Sesuai Figma #2:2 -->
-<div class="document-preview-wrapper">
-
-    <!-- Bilah Informasi Berkas Asli -->
+<!-- Pratinjau Berkas Template Asli -->
+<div style="margin-bottom: 24px;">
+    <!-- Bilah Info Berkas Ringkas -->
     <div class="document-file-banner">
         <div style="display: flex; align-items: center; gap: 10px;">
-            <div style="width: 32px; height: 32px; background: #E0F2FE; border-radius: 6px; display: flex; align-items: center; justify-content: center;">
+            <div style="width: 32px; height: 32px; background: #E0F2FE; border-radius: 6px; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
                 <img src="<?= asset('assets/icons/figma_doc_mini_gray.svg') ?>" style="width: 14px; height: 16px;" alt="">
             </div>
             <div>
                 <div style="font-weight: 600; color: #0F172A;"><?= e($fileName) ?></div>
-                <div style="font-size: 12px; color: #64748B;">Format Microsoft Word (.docx) &bull; <?= e((string)$fileSizeKb) ?> KB &bull; Dilengkapi penanda otomatis</div>
+                <div style="font-size: 12px; color: #64748B;">
+                    Format <?= e($fileFormatLabel) ?><?= $fileSizeLabel !== '' ? ' &bull; ' . e($fileSizeLabel) : '' ?>
+                </div>
             </div>
         </div>
-        <div>
-            <a href="<?= base_url('/templates/' . $templateId . '/download') ?>" style="display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; color: #0C7D9E; text-decoration: none;">
-                <img src="<?= asset('assets/icons/icon_download.svg') ?>" style="width: 12px; height: 12px;" alt="">
-                <span>Unduh Berkas Mentah</span>
+    </div>
+
+    <?php if ($isPdf): ?>
+        <iframe
+            src="<?= e($previewUrl) ?>"
+            title="Pratinjau <?= e($templateName) ?>"
+            style="width: 100%; height: 80vh; min-height: 700px; border: 0; display: block;"
+        ></iframe>
+    <?php else: ?>
+        <div style="background: #FFFFFF; border: 1px solid #DDE3EC; border-radius: 6px; padding: 32px 24px; text-align: center;">
+            <div style="font-size: 16px; font-weight: 600; color: #0F172A; margin-bottom: 8px;">
+                Pratinjau langsung hanya tersedia untuk berkas PDF
+            </div>
+            <p style="font-size: 14px; color: #64748B; margin: 0 0 18px 0;">
+                Berkas template ini berformat <strong><?= e($fileFormatLabel) ?></strong> sehingga tidak dapat ditampilkan langsung di browser. Silakan unduh berkas untuk membukanya.
+            </p>
+            <a href="<?= e($downloadUrl) ?>" class="btn-detail-download">
+                <img src="<?= asset('assets/icons/icon_unduh_btn.svg') ?>" style="width: 13px; height: 13px;" alt="">
+                <span>Unduh Berkas <?= e($fileFormatLabel) ?></span>
             </a>
         </div>
-    </div>
-
-    <!-- Lembar Dokumen Mockup A4 Presisi -->
-    <div class="document-sheet-viewport" id="documentSheetViewport">
-        <div class="document-sheet-a4" id="documentSheetA4">
-
-            <!-- KOP RESMI PNJ & JTIK -->
-            <div class="kop-container">
-                <div class="kop-instansi">KEMENTERIAN PENDIDIKAN TINGGI, SAINS, DAN TEKNOLOGI</div>
-                <div class="kop-kampus">POLITEKNIK NEGERI JAKARTA</div>
-                <div class="kop-jurusan">JURUSAN TEKNIK INFORMATIKA DAN KOMPUTER</div>
-                <div class="kop-alamat">Jalan Prof. DR. G. A. Siwabessy, Kampus UI, Depok 16425</div>
-                <div class="kop-kontak">Telepon (021) 7270036, Laman: http://www.pnj.ac.id, Posel: humas@pnj.ac.id</div>
-                <hr class="kop-divider-double">
-            </div>
-
-            <!-- TABEL META SURAT (Nomor, Lampiran, Perihal & Tanggal) -->
-            <table class="doc-meta-table">
-                <tr>
-                    <td style="width: 90px;">Nomor</td>
-                    <td style="width: 15px;">:</td>
-                    <td><span class="field-tag-system">{{nomor_surat}}</span></td>
-                    <td style="text-align: right; width: 220px;">Depok, <?= date('d F Y') ?></td>
-                </tr>
-                <tr>
-                    <td>Lampiran</td>
-                    <td>:</td>
-                    <td>-</td>
-                    <td></td>
-                </tr>
-                <tr>
-                    <td>Perihal</td>
-                    <td>:</td>
-                    <td><strong>Permohonan Praktik Kerja Lapangan (PKL) / Magang</strong></td>
-                    <td></td>
-                </tr>
-            </table>
-
-            <!-- TUJUAN SURAT -->
-            <div style="margin: 20px 0 16px 0; font-size: 13px; line-height: 1.6;">
-                Yth. Pimpinan Perusahaan / Instansi Mitra<br>
-                <span class="field-tag-student">[Nama Instansi / Perusahaan Tujuan]</span><br>
-                di <span class="field-tag-student">[Kota Tujuan Magang]</span>
-            </div>
-
-            <!-- PARAGRAF PEMBUKA -->
-            <div class="doc-body-paragraph">
-                Dengan hormat, sehubungan dengan kurikulum akademik Politeknik Negeri Jakarta yang mewajibkan mahasiswa untuk melaksanakan Praktik Kerja Lapangan (PKL) / Magang industri guna mengaplikasikan keilmuan secara komprehensif, maka dengan ini kami mengajukan permohonan agar mahasiswa kami:
-            </div>
-
-            <!-- BLOK IDENTITAS MAHASISWA DENGAN PENANDA BIRU JELAS -->
-            <table class="doc-student-data-table">
-                <tr>
-                    <td style="width: 170px;">Nama Mahasiswa</td>
-                    <td style="width: 15px;">:</td>
-                    <td><span class="field-tag-student">[Nama Mahasiswa]</span></td>
-                </tr>
-                <tr>
-                    <td>Nomor Induk Mahasiswa (NIM)</td>
-                    <td>:</td>
-                    <td><span class="field-tag-student">[NIM]</span></td>
-                </tr>
-                <tr>
-                    <td>Program Studi</td>
-                    <td>:</td>
-                    <td><span class="field-tag-student">[Program Studi]</span></td>
-                </tr>
-                <tr>
-                    <td>Rencana Periode Pelaksanaan</td>
-                    <td>:</td>
-                    <td><span class="field-tag-student">[Periode Magang]</span></td>
-                </tr>
-            </table>
-
-            <!-- PARAGRAF PENUTUP -->
-            <div class="doc-body-paragraph">
-                dapat diberikan kesempatan untuk melaksanakan kegiatan magang pada instansi/perusahaan yang Bapak/Ibu pimpin. Demikian surat pengantar ini kami sampaikan, atas perhatian dan kerja sama yang baik kami ucapkan terima kasih.
-            </div>
-
-            <!-- BLOK TANDA TANGAN PEJABAT STRUKTURAL & VALIDASI QR -->
-            <div class="doc-signature-grid">
-                <!-- Tanda Tangan Kiri: Kaprodi -->
-                <div class="signature-column">
-                    <div>Mengetahui,</div>
-                    <div style="font-weight: bold; margin-bottom: 8px;">Kepala Program Studi <?= e($unitName) ?></div>
-                    <div style="height: 68px; display: flex; align-items: center; justify-content: flex-start;">
-                        <span class="field-tag-system">{{ttd_kaprodi}}</span>
-                    </div>
-                    <div style="font-weight: bold; text-decoration: underline; margin-top: 4px;">Bambang Warsuta, S.Kom., M.T.I.</div>
-                    <div style="font-size: 11.5px; color: #4B5563;">NIP 197300781002045008</div>
-                </div>
-
-                <!-- Tanda Tangan Kanan: Kajur JTIK -->
-                <div class="signature-column" style="text-align: left; padding-left: 20px;">
-                    <div>Mengesahkan,</div>
-                    <div style="font-weight: bold; margin-bottom: 8px;">Ketua Jurusan TIK</div>
-                    <div style="height: 68px; display: flex; align-items: center; justify-content: flex-start;">
-                        <span class="field-tag-system">{{ttd_kajur}}</span>
-                    </div>
-                    <div style="font-weight: bold; text-decoration: underline; margin-top: 4px;">Dr. Hata Maulana, S.Si., M.T.</div>
-                    <div style="font-size: 11.5px; color: #4B5563;">NIP 197905042006041002</div>
-                </div>
-            </div>
-
-            <!-- BLOK QR CODE VERIFIKASI KEABSAHAN (BAGIAN BAWAH) -->
-            <div style="margin-top: 40px; padding-top: 14px; border-top: 1px dashed #CBD5E1; display: flex; align-items: center; justify-content: space-between;">
-                <div style="font-size: 11px; color: #64748B; max-width: 460px; line-height: 1.4;">
-                    Dokumen ini diterbitkan secara elektronik melalui SIGNET Politeknik Negeri Jakarta. Validasi keaslian dokumen dapat dipindai melalui kode QR di samping atau mengunjungi tautan verifikasi resmi.
-                </div>
-                <div style="display: flex; flex-direction: column; align-items: center; gap: 4px;">
-                    <div style="width: 58px; height: 58px; border: 1px solid #CBD5E1; border-radius: 4px; display: flex; align-items: center; justify-content: center; background: #F8FAFC;">
-                        <img src="<?= asset('assets/icons/figma_qr_mockup.svg') ?>" style="width: 44px; height: 44px;" alt="QR Code">
-                    </div>
-                    <span class="field-tag-system" style="font-size: 10px; padding: 1px 4px;">{{qr_verifikasi}}</span>
-                </div>
-            </div>
-
-        </div>
-    </div>
-
-    <!-- Bilah Kontrol Bawah Kanvas: Legenda Warna & Zoom Controls -->
-    <div class="preview-canvas-controls">
-        <!-- Legenda Warna -->
-        <div class="canvas-legend-group">
-            <div class="canvas-legend-item">
-                <div class="legend-color-box" style="background: #E0F2FE; border: 1px dashed #7DD3FC;"></div>
-                <span style="color: #334155; font-weight: 500;">Bagian yang diisi mahasiswa (Edit di Word)</span>
-            </div>
-            <div class="canvas-legend-item">
-                <div class="legend-color-box" style="background: #F1F5F9; border: 1px solid #CBD5E1;"></div>
-                <span style="color: #334155; font-weight: 500;">Diisi Sistem (Jangan Dihapus / Diubah)</span>
-            </div>
-        </div>
-
-        <!-- Tombol Zoom (- / 100% / +) -->
-        <div class="canvas-zoom-group">
-            <button type="button" class="btn-zoom" id="btnZoomOut" title="Perkecil Kanvas" onclick="zoomCanvas(-0.1)">&minus;</button>
-            <span class="zoom-level-text" id="zoomLevelText">100%</span>
-            <button type="button" class="btn-zoom" id="btnZoomIn" title="Perbesar Kanvas" onclick="zoomCanvas(0.1)">&plus;</button>
-            <button type="button" class="btn-zoom" title="Reset Zoom" onclick="resetCanvasZoom()" style="font-size: 12px; width: auto; padding: 0 6px;">Reset</button>
-        </div>
-    </div>
-
+    <?php endif; ?>
 </div>
-
-<!-- Interactive Zoom Logic Script -->
-<script>
-    let currentScale = 1.0;
-    const minScale = 0.6;
-    const maxScale = 1.4;
-
-    function applyZoom() {
-        const viewport = document.getElementById('documentSheetViewport');
-        const zoomText = document.getElementById('zoomLevelText');
-        if (viewport) {
-            viewport.style.transform = `scale(${currentScale})`;
-            // Adjust margin bottom to avoid layout collapse when scaled
-            const extraHeight = (document.getElementById('documentSheetA4').offsetHeight * (currentScale - 1));
-            viewport.style.marginBottom = currentScale > 1 ? `${extraHeight}px` : '0px';
-        }
-        if (zoomText) {
-            zoomText.textContent = `${Math.round(currentScale * 100)}%`;
-        }
-    }
-
-    function zoomCanvas(delta) {
-        let newScale = Math.round((currentScale + delta) * 10) / 10;
-        if (newScale >= minScale && newScale <= maxScale) {
-            currentScale = newScale;
-            applyZoom();
-        }
-    }
-
-    function resetCanvasZoom() {
-        currentScale = 1.0;
-        applyZoom();
-    }
-</script>
 
 <!-- Bottom Row: 2-Column Cards (Figma Node #2:238) -->
 <div class="detail-bottom-grid" style="display: flex; gap: 24px; align-items: flex-start; margin-bottom: 32px;">

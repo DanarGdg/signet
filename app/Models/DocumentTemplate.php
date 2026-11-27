@@ -99,6 +99,75 @@ class DocumentTemplate extends Model {
     }
 
     /**
+     * Menyelesaikan metadata berkas fisik/versi aktif template secara terpusat
+     * (nama berkas, ekstensi aktual, label format, flag PDF, dan ukuran aktual).
+     *
+     * @return array{
+     *     file_name: string,
+     *     file_extension: string,
+     *     file_format_label: string,
+     *     is_pdf: bool,
+     *     file_size_bytes: int,
+     *     file_size_kb: int,
+     *     file_size_formatted: string
+     * }
+     */
+    public static function resolveFileMetadata(array $template): array {
+        $filePath = (string) ($template['file_path'] ?? '');
+        $resolvedFilePath = $filePath !== '' ? resolve_stored_file_path($filePath) : null;
+
+        $fileName = (string) ($template['version_file_name']
+            ?? $template['file_name']
+            ?? '');
+        if ($fileName === '') {
+            $fileName = $resolvedFilePath !== null
+                ? basename($resolvedFilePath)
+                : basename($filePath);
+        }
+
+        $fileExt = strtolower((string) ($template['file_extension'] ?? ''));
+        if ($fileExt === '') {
+            $extSource = $resolvedFilePath ?: ($filePath !== '' ? $filePath : $fileName);
+            $fileExt = strtolower(pathinfo((string) $extSource, PATHINFO_EXTENSION));
+        }
+
+        $formatLabel = match ($fileExt) {
+            'pdf'   => 'PDF',
+            'docx'  => 'DOCX',
+            ''      => 'Tidak diketahui',
+            default => strtoupper($fileExt),
+        };
+
+        $sizeBytes = 0;
+        $sizeKb = (int) ($template['file_size_kb'] ?? 0);
+        $sizeFormatted = '';
+
+        $diskBytes = ($resolvedFilePath !== null) ? @filesize($resolvedFilePath) : false;
+        if ($diskBytes !== false && $diskBytes > 0) {
+            $sizeBytes = (int) $diskBytes;
+            $sizeKb = max(1, (int) round($sizeBytes / 1024));
+            $sizeFormatted = format_file_size($sizeBytes);
+        } elseif (!empty($template['file_size_bytes']) && (int) $template['file_size_bytes'] > 0) {
+            $sizeBytes = (int) $template['file_size_bytes'];
+            $sizeKb = max(1, (int) round($sizeBytes / 1024));
+            $sizeFormatted = format_file_size($sizeBytes);
+        } elseif ($sizeKb > 0) {
+            $sizeBytes = $sizeKb * 1024;
+            $sizeFormatted = format_file_size($sizeBytes);
+        }
+
+        return [
+            'file_name'           => $fileName,
+            'file_extension'      => $fileExt,
+            'file_format_label'   => $formatLabel,
+            'is_pdf'              => $fileExt === 'pdf',
+            'file_size_bytes'     => $sizeBytes,
+            'file_size_kb'        => $sizeKb,
+            'file_size_formatted' => $sizeFormatted,
+        ];
+    }
+
+    /**
      * Memformat satu baris hasil query template Staff TU menjadi array terstruktur.
      */
     private function formatStaffTemplateRow(array $row): array {
@@ -340,7 +409,9 @@ class DocumentTemplate extends Model {
         $result['id'] = (int) $result['id'];
         $result['version_number'] = (int) ($result['version'] ?? 1);
         $result['current_version_id'] = !empty($result['current_version_id']) ? (int) $result['current_version_id'] : null;
-        $result['file_name'] = $result['version_file_name'] ?: basename((string)$result['file_path']);
+
+        $result = array_merge($result, self::resolveFileMetadata($result));
+
         $result['version'] = $result['version_string'] ?: ('v' . $result['version_number'] . '.0');
         $result['category_badge'] = self::resolveCategoryBadge((string)$result['name'], (string)($result['type_category'] ?? ''));
 
