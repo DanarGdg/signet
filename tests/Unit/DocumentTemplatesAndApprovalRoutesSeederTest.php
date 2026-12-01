@@ -101,7 +101,7 @@ class DocumentTemplatesAndApprovalRoutesSeederTest {
             5 => [
                 'code' => 'SBM-01',
                 'category' => 'tanda_tangan_mandiri',
-                'review_scope' => 'jurusan',
+                'review_scope' => 'none',
                 'academic_unit_id' => 1,
                 'requires_letter_number' => 0,
             ],

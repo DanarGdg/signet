@@ -8,19 +8,74 @@ use Core\Model;
 class DocumentTemplate extends Model {
     protected string $table = 'document_templates';
 
+    public const BADGE_MAGANG = 'Magang';
+    public const BADGE_UNDANGAN = 'Undangan';
+    public const BADGE_PEMINJAMAN = 'Peminjaman';
+    public const BADGE_KEGIATAN = 'Kegiatan';
+    public const BADGE_INTERNAL = 'Internal';
+    public const BADGE_KETERANGAN = 'Keterangan';
+    public const BADGE_AKADEMIK = 'Akademik';
+    public const BADGE_UMUM = 'Umum';
+
+    /**
+     * Pilihan pill filter kategori fungsional pada katalog /templates Mahasiswa.
+     *
+     * @return array<string, string>
+     */
+    public static function getStudentCatalogFilterOptions(): array {
+        return [
+            'semua'      => 'Semua',
+            'magang'     => self::BADGE_MAGANG,
+            'keterangan' => self::BADGE_KETERANGAN,
+            'kegiatan'   => self::BADGE_KEGIATAN,
+            'akademik'   => self::BADGE_AKADEMIK,
+        ];
+    }
+
+    /**
+     * Daftar kategori fungsional template untuk form tambah & filter Staff TU.
+     *
+     * @return string[]
+     */
+    public static function getStaffCategoryOptions(): array {
+        return [
+            self::BADGE_PEMINJAMAN,
+            self::BADGE_UNDANGAN,
+            self::BADGE_KEGIATAN,
+            self::BADGE_INTERNAL,
+            self::BADGE_AKADEMIK,
+            self::BADGE_KETERANGAN,
+            self::BADGE_MAGANG,
+        ];
+    }
+
+    /**
+     * Pilihan dropdown filter kategori fungsional pada daftar /staff/templates Staff TU.
+     *
+     * @return string[]
+     */
+    public static function getStaffCatalogFilterOptions(): array {
+        return array_merge(['Semua'], self::getStaffCategoryOptions());
+    }
+
     /**
      * Mengambil template dokumen yang aktif untuk unit akademik mahasiswa.
      * Mengisolasi data berdasarkan unit akademik (Boxing Jurusan).
      */
-    public function getTemplatesForUser(int $academicUnitId, ?string $search = null, ?string $category = null): array {
+    public function getTemplatesForUser(int $academicUnitId, ?string $search = null, ?string $categoryBadge = null): array {
         $sql = "
             SELECT dt.*, 
                    dty.name AS type_name, 
-                   dty.category AS type_category,
+                   dty.category AS category,
                    dty.review_scope,
                    dty.requires_letter_number,
+                   dty.editable_rules,
+                   dty.restricted_rules,
+                   dty.format_rules,
+                   dty.system_placeholders,
                    COALESCE(su.name, lu.name, stu.name, 'Admin') AS uploader_name,
-                   COALESCE(au.name, 'Semua Prodi') AS unit_name
+                   COALESCE(au.name, 'Semua Prodi') AS unit_name,
+                   au.type AS academic_unit_type
             FROM {$this->table} dt
             JOIN document_types dty ON dt.document_type_id = dty.id
             LEFT JOIN academic_units au ON dt.academic_unit_id = au.id
@@ -53,49 +108,173 @@ class DocumentTemplate extends Model {
             $params['search_desc'] = "%{$search}%";
         }
 
-        if (!empty($category) && $category !== 'semua' && $category !== 'Semua') {
-            $sql .= " AND (dty.category = :category OR dt.name LIKE :cat_search)";
-            $params['category'] = $category;
-            $params['cat_search'] = "%{$category}%";
-        }
-
         $sql .= " ORDER BY dt.id ASC";
 
         $stmt = $this->db->prepare($sql);
         $stmt->execute($params);
-        return $stmt->fetchAll();
+        $rows = $stmt->fetchAll();
+
+        $normalizedBadgeFilter = strtolower(trim((string) ($categoryBadge ?? '')));
+        $filterByBadge = $normalizedBadgeFilter !== '' && $normalizedBadgeFilter !== 'semua';
+
+        $filtered = [];
+        $docTypeIds = [];
+        foreach ($rows as $row) {
+            $badge = self::resolveCategoryBadge(
+                (string) ($row['name'] ?? ''),
+                DocumentType::resolveCategory($row)
+            );
+            if ($filterByBadge && strtolower($badge) !== $normalizedBadgeFilter) {
+                continue;
+            }
+            $row['category_badge'] = $badge;
+            $docTypeId = (int) ($row['document_type_id'] ?? 0);
+            if ($docTypeId > 0) {
+                $docTypeIds[$docTypeId] = $docTypeId;
+            }
+            $filtered[] = $row;
+        }
+
+        if ($filtered === []) {
+            return [];
+        }
+
+        $routeLabelsByType = (new DocumentType())->getNonStaffApprovalRouteLabelsByTypeIds(array_values($docTypeIds));
+        foreach ($filtered as &$row) {
+            $docTypeId = (int) ($row['document_type_id'] ?? 0);
+            $row = self::enrichCatalogRow($row, $routeLabelsByType[$docTypeId] ?? []);
+        }
+        unset($row);
+
+        return $filtered;
     }
 
     /**
-     * Memetakan nama/kategori template menjadi kategori badge untuk antarmuka.
+     * Melengkapi satu baris template katalog dengan badge kategori fungsional dan
+     * daftar langkah ALUR PENGESAHAN berbasis database.
+     *
+     * @param array<string, mixed> $row
+     * @param string[] $routeLabels
+     * @return array<string, mixed>
+     */
+    public static function enrichCatalogRow(array $row, array $routeLabels = []): array {
+        if (empty($row['category_badge'])) {
+            $row['category_badge'] = self::resolveCategoryBadge(
+                (string) ($row['name'] ?? ''),
+                DocumentType::resolveCategory($row)
+            );
+        }
+        if (!isset($row['approval_flow_steps']) || !is_array($row['approval_flow_steps'])) {
+            $row['approval_flow_steps'] = DocumentType::resolveDefaultFlowStepLabels($row, $routeLabels);
+        }
+        return $row;
+    }
+
+    /**
+     * Memetakan nama/kategori template menjadi kategori badge fungsional untuk antarmuka.
      */
     public static function resolveCategoryBadge(string $name, ?string $typeCategory = null): string {
         $n = strtolower($name);
         if (str_contains($n, 'magang')) {
-            return 'Magang';
+            return self::BADGE_MAGANG;
         }
         if (str_contains($n, 'undangan') || str_contains($n, 'narasumber')) {
-            return 'Undangan';
+            return self::BADGE_UNDANGAN;
         }
         if (str_contains($n, 'peminjaman') || str_contains($n, 'laboratorium') || str_contains($n, 'ruang')) {
-            return 'Peminjaman';
+            return self::BADGE_PEMINJAMAN;
         }
         if (str_contains($n, 'kegiatan') || str_contains($n, 'lomba') || str_contains($n, 'mbkm')) {
-            return 'Kegiatan';
+            return self::BADGE_KEGIATAN;
         }
         if (str_contains($n, 'nota') || str_contains($n, 'internal')) {
-            return 'Internal';
+            return self::BADGE_INTERNAL;
+        }
+        if (str_contains($n, 'keterangan')) {
+            return self::BADGE_KETERANGAN;
         }
         if (str_contains($n, 'cuti') || str_contains($n, 'aktif') || str_contains($n, 'akademik') || str_contains($n, 'pkl') || str_contains($n, 'ta')) {
-            return 'Akademik';
+            return self::BADGE_AKADEMIK;
         }
         if (!empty($typeCategory)) {
             $tc = strtolower($typeCategory);
-            if ($tc === 'pejabat') return 'Akademik';
-            if ($tc === 'langsung_dosen') return 'Akademik';
-            if ($tc === 'tanda_tangan_mandiri') return 'Akademik';
+            if (in_array($tc, [
+                DocumentType::CATEGORY_PEJABAT,
+                DocumentType::CATEGORY_LANGSUNG_DOSEN,
+                DocumentType::CATEGORY_TANDA_TANGAN_MANDIRI,
+            ], true)) {
+                return self::BADGE_AKADEMIK;
+            }
         }
-        return 'Umum';
+        return self::BADGE_UMUM;
+    }
+
+    /**
+     * Peta tunggal ekstensi berkas template ke label format, MIME type, dan izin pratinjau inline.
+     *
+     * @return array{format_label: string, mime_type: string, inline_preview: bool}
+     */
+    public static function describeFileExtension(string $extension): array {
+        $ext = strtolower(trim($extension));
+        return match ($ext) {
+            'pdf' => [
+                'format_label'   => 'PDF',
+                'mime_type'      => 'application/pdf',
+                'inline_preview' => true,
+            ],
+            'docx' => [
+                'format_label'   => 'DOCX',
+                'mime_type'      => 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+                'inline_preview' => false,
+            ],
+            default => [
+                'format_label'   => $ext !== '' ? strtoupper($ext) : 'Tidak diketahui',
+                'mime_type'      => 'application/octet-stream',
+                'inline_preview' => false,
+            ],
+        };
+    }
+
+    /**
+     * Menyelesaikan metadata berkas fisik/versi aktif template secara terpusat
+     * (nama berkas, label format aktual, izin pratinjau inline, dan ukuran aktual).
+     *
+     * @return array{
+     *     file_name: string,
+     *     file_format_label: string,
+     *     can_preview_inline: bool,
+     *     file_size_kb: int,
+     *     file_size_formatted: string
+     * }
+     */
+    public static function resolveFileMetadata(array $template): array {
+        $filePath = (string) ($template['file_path'] ?? '');
+        $resolvedFilePath = $filePath !== '' ? resolve_stored_file_path($filePath) : null;
+
+        $fileName = (string) ($template['version_file_name'] ?? $template['file_name'] ?? '');
+        if ($fileName === '') {
+            $fileName = $resolvedFilePath !== null
+                ? basename($resolvedFilePath)
+                : basename($filePath);
+        }
+
+        $extSource = $resolvedFilePath ?: ($filePath !== '' ? $filePath : $fileName);
+        $fileExt = strtolower(pathinfo((string) $extSource, PATHINFO_EXTENSION));
+        $descriptor = self::describeFileExtension($fileExt);
+
+        $diskBytes = ($resolvedFilePath !== null) ? @filesize($resolvedFilePath) : false;
+        $fallbackKb = (int) ($template['file_size_kb'] ?? 0);
+        $sizeBytes = ($diskBytes !== false && $diskBytes > 0)
+            ? (int) $diskBytes
+            : ($fallbackKb > 0 ? $fallbackKb * 1024 : 0);
+
+        return [
+            'file_name'           => $fileName,
+            'file_format_label'   => $descriptor['format_label'],
+            'can_preview_inline'  => $descriptor['inline_preview'],
+            'file_size_kb'        => $sizeBytes > 0 ? max(1, (int) round($sizeBytes / 1024)) : 0,
+            'file_size_formatted' => $sizeBytes > 0 ? format_file_size($sizeBytes) : '',
+        ];
     }
 
     /**
@@ -118,7 +297,6 @@ class DocumentTemplate extends Model {
             'document_type_id'     => (int) $row['document_type_id'],
             'name'                 => $row['name'],
             'category_badge'       => $catBadge,
-            'is_new'               => false,
             'file_name'            => $fileName,
             'file_path'            => $row['file_path'],
             'version'              => $verString,
@@ -285,17 +463,23 @@ class DocumentTemplate extends Model {
         $sql = "
             SELECT dt.*, 
                    dty.name AS type_name, 
-                   dty.category AS type_category,
+                   dty.category AS category,
                    dty.review_scope,
                    dty.requires_letter_number,
                    dty.description AS type_description,
+                   dty.editable_rules AS type_editable_rules,
+                   dty.restricted_rules AS type_restricted_rules,
+                   dty.format_rules AS type_format_rules,
+                   dty.system_placeholders AS type_system_placeholders,
                    COALESCE(st.name, lt.name, stu.name, u.email, 'Admin') AS uploader_name,
                    COALESCE(au.name, 'Semua Prodi') AS unit_name,
+                   au.name AS academic_unit_name,
+                   au.type AS academic_unit_type,
                    dtv.id AS current_version_id,
                    dtv.version_string,
                    dtv.file_name AS version_file_name,
                    dtv.file_size_kb,
-                   dtv.system_placeholders
+                   dtv.system_placeholders AS version_system_placeholders
             FROM {$this->table} dt
             LEFT JOIN document_types dty ON dt.document_type_id = dty.id
             LEFT JOIN academic_units au ON dt.academic_unit_id = au.id
@@ -340,23 +524,24 @@ class DocumentTemplate extends Model {
         $result['id'] = (int) $result['id'];
         $result['version_number'] = (int) ($result['version'] ?? 1);
         $result['current_version_id'] = !empty($result['current_version_id']) ? (int) $result['current_version_id'] : null;
-        $result['file_name'] = $result['version_file_name'] ?: basename((string)$result['file_path']);
-        $result['version'] = $result['version_string'] ?: ('v' . $result['version_number'] . '.0');
-        $result['category_badge'] = self::resolveCategoryBadge((string)$result['name'], (string)($result['type_category'] ?? ''));
 
-        $decodedPlaceholders = null;
-        if (!empty($result['system_placeholders'])) {
-            $decoded = json_decode((string)$result['system_placeholders'], true);
-            if (is_array($decoded)) {
-                $decodedPlaceholders = $decoded;
-            }
-        }
-        $result['system_placeholders'] = $decodedPlaceholders ?? [
-            '{{nomor_surat}}',
-            '{{ttd_kaprodi}}',
-            '{{ttd_kajur}}',
-            '{{qr_verifikasi}}',
-        ];
+        $result = array_merge($result, self::resolveFileMetadata($result));
+
+        $result['version'] = $result['version_string'] ?: ('v' . $result['version_number'] . '.0');
+        $result['category_badge'] = self::resolveCategoryBadge((string) $result['name'], DocumentType::resolveCategory($result));
+
+        $result = array_merge(
+            $result,
+            DocumentType::parseRuleColumns($result, 'type_', $result['version_system_placeholders'] ?? null)
+        );
+
+        unset(
+            $result['type_editable_rules'],
+            $result['type_restricted_rules'],
+            $result['type_format_rules'],
+            $result['type_system_placeholders'],
+            $result['version_system_placeholders']
+        );
 
         return $result;
     }

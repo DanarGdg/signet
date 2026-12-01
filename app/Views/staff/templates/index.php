@@ -39,13 +39,9 @@ $unitLabel = !empty($unitName) ? $unitName : 'Unit Akademik Anda';
             <div class="staff-filter-dropdown-wrapper" style="width: 264px;">
                 <span class="staff-filter-label" style="font-size: 14px; color: #5B6B82;">Kategori</span>
                 <select name="category" onchange="this.form.submit()" class="staff-filter-select" style="font-size: 14px; font-weight: 400; color: #0B1F3A;">
-                    <option value="Semua" <?= $currentCategory === 'Semua' ? 'selected' : '' ?>>Semua</option>
-                    <option value="Peminjaman" <?= $currentCategory === 'Peminjaman' ? 'selected' : '' ?>>Peminjaman</option>
-                    <option value="Undangan" <?= $currentCategory === 'Undangan' ? 'selected' : '' ?>>Undangan</option>
-                    <option value="Kegiatan" <?= $currentCategory === 'Kegiatan' ? 'selected' : '' ?>>Kegiatan</option>
-                    <option value="Internal" <?= $currentCategory === 'Internal' ? 'selected' : '' ?>>Internal</option>
-                    <option value="Akademik" <?= $currentCategory === 'Akademik' ? 'selected' : '' ?>>Akademik</option>
-                    <option value="Magang" <?= $currentCategory === 'Magang' ? 'selected' : '' ?>>Magang</option>
+                    <?php foreach (\App\Models\DocumentTemplate::getStaffCatalogFilterOptions() as $optionLabel): ?>
+                        <option value="<?= e($optionLabel) ?>" <?= $currentCategory === $optionLabel ? 'selected' : '' ?>><?= e($optionLabel) ?></option>
+                    <?php endforeach; ?>
                 </select>
             </div>
         </form>
@@ -80,7 +76,6 @@ $unitLabel = !empty($unitName) ? $unitName : 'Unit Akademik Anda';
                             $placeholdersCount = (int) ($t['placeholders_count'] ?? 0);
                             $updatedAt = $t['updated_at_formatted'] ?? ($t['updated_at'] ?? '-');
                             $updatedBy = $t['uploader_name'] ?? ($t['updated_by'] ?? '-');
-                            $isNewBadge = !empty($t['is_new']) || !empty($t['is_new_badge']);
                             $isLast = ($idx === count($templates) - 1);
                             ?>
                             <tr style="<?= $isLast ? 'border-bottom: none;' : 'border-bottom: 1px solid #DDE3EC;' ?>">
@@ -100,9 +95,6 @@ $unitLabel = !empty($unitName) ? $unitName : 'Unit Akademik Anda';
                                                 <a href="<?= base_url('/staff/templates/' . $tplId . '/versions') ?>" class="staff-template-name" style="text-decoration: none;">
                                                     <?= e($tplName) ?>
                                                 </a>
-                                                <?php if ($isNewBadge): ?>
-                                                    <span class="badge-new-updated">Baru diperbarui</span>
-                                                <?php endif; ?>
                                             </div>
                                             <div class="staff-template-sub-row">
                                                 <span class="badge-cat-pill"><?= e($categoryBadge) ?></span>
@@ -218,12 +210,9 @@ $unitLabel = !empty($unitName) ? $unitName : 'Unit Akademik Anda';
                     </label>
                     <select id="input-add-category" name="category" required onchange="this.style.color = this.value ? '#0F172A' : '#94A3B8'; updateAddModalSubmitState();" style="width: 100%; padding: 12px 17px; border: 1px solid #CBD5E1; border-radius: 8px; font-size: 16px; color: #94A3B8; background: #FFFFFF; font-family: inherit; outline: none;">
                         <option value="" disabled selected style="color: #94A3B8;">Pilih kategori</option>
-                        <option value="Undangan" style="color: #0F172A;">Undangan</option>
-                        <option value="Peminjaman" style="color: #0F172A;">Peminjaman</option>
-                        <option value="Kegiatan" style="color: #0F172A;">Kegiatan</option>
-                        <option value="Internal" style="color: #0F172A;">Internal</option>
-                        <option value="Akademik" style="color: #0F172A;">Akademik</option>
-                        <option value="Magang" style="color: #0F172A;">Magang</option>
+                        <?php foreach (\App\Models\DocumentTemplate::getStaffCategoryOptions() as $categoryOption): ?>
+                            <option value="<?= e($categoryOption) ?>" style="color: #0F172A;"><?= e($categoryOption) ?></option>
+                        <?php endforeach; ?>
                     </select>
                 </div>
 

@@ -12,7 +12,12 @@ use Core\Request;
 use Core\Response;
 use PDO;
 use RuntimeException;
+use Tests\Support\IsolatedPhpRunner;
+use Tests\Support\SeededTemplateFixtures;
 use Throwable;
+
+require_once dirname(__DIR__) . '/Support/IsolatedPhpRunner.php';
+require_once dirname(__DIR__) . '/Support/SeededTemplateFixtures.php';
 
 /**
  * Test Suite untuk Issue 01: Integrasi Data Backend & Scoping Controller Template
@@ -41,6 +46,16 @@ class TemplateControllerBackendScopingTest {
             'testDetailControllerRedirectsWithFlashOnInvalidOrOutOfScopeTemplate',
             'testDetailControllerPassesDynamicApprovalRoutesAndActiveVersion',
             'testDownloadControllerStreamsValidPhysicalFileWithProperMimeType',
+            'testPreviewRouteIsRegisteredInWebRoutes',
+            'testInlinePreviewStreamsPdfIdenticalToDownloadForMagangLombaAndSbm',
+            'testPreviewDoesNotMislabelNonPdfExtensionsAsInlinePdf',
+            'testInlinePreviewReturns404WhenPhysicalFileIsMissingOrOutOfScope',
+            'testGetDetailsByIdParsesDatabaseRulesForLombaAndSbmWithoutHardcodedFallback',
+            'testGetDetailsByIdPrioritizesVersionPlaceholdersFallsBackToDocumentTypeAndReturnsEmptyWhenUnset',
+            'testSbmSeederAndDetailControllerRouteStepsAvoidPejabatAndKaprodiKajurFallback',
+            'testDefaultRouteStepsReturnsNoHardcodedKaprodiKajurWhenApprovalRoutesEmpty',
+            'testGetTemplatesForUserIncludesFunctionalBadgesCategoryFilteringAndDbApprovalFlows',
+            'testGetTemplatesForUserHandlesEmptyApprovalRoutesWithoutKaprodiKajurFallback',
         ];
 
         foreach ($methods as $method) {
@@ -234,6 +249,495 @@ class TemplateControllerBackendScopingTest {
         $candidatePath = BASE_PATH . '/' . ltrim($detail['file_path'], '/\\');
         if (!file_exists($candidatePath) || !is_readable($candidatePath)) {
             throw new RuntimeException("Berkas template fisik {$candidatePath} harus tersedia di server.");
+        }
+    }
+
+    /**
+     * Helper terisolasi untuk memanggil aksi preview/download TemplateController dengan sesi Mahasiswa TI.
+     *
+     * @return array{code:int, stdout:string, stderr:string}
+     */
+    private function invokeTemplateEndpointIsolated(
+        string $method,
+        string $templateId,
+        bool $captureStatus = false
+    ): array {
+        $idExport = var_export($templateId, true);
+
+        if ($captureStatus) {
+            $callBlock = <<<PHP
+ob_start();
+\$controller->{$method}(new \Core\Request(), new \Core\Response(), {$idExport});
+\$out = ob_get_clean();
+echo "HTTP_CODE=" . http_response_code() . "\n" . \$out;
+PHP;
+        } else {
+            $callBlock = "\$controller->{$method}(new \\Core\\Request(), new \\Core\\Response(), {$idExport});";
+        }
+
+        return IsolatedPhpRunner::run(<<<PHP
+\$_SERVER['REQUEST_METHOD'] = 'GET';
+\App\Helpers\Session::set('user_id', 1);
+\App\Helpers\Session::set('user', ['id' => 1, 'role' => 'mahasiswa', 'academic_unit_id' => 2]);
+\$controller = new \App\Controllers\Mahasiswa\TemplateController();
+{$callBlock}
+PHP, '.tmp_tpl_stream_');
+    }
+
+    /**
+     * Membuat instance TemplateController yang menangkap header dan byte respons tanpa memanggil exit().
+     */
+    private function createCapturingController(): TemplateController {
+        return new class extends TemplateController {
+            public array $capturedHeaders = [];
+            public string $capturedBytes = '';
+
+            protected function emitFileResponse(string $filePath, array $headers): void {
+                $this->capturedHeaders = $headers;
+                $this->capturedBytes = file_get_contents($filePath) ?: '';
+            }
+        };
+    }
+
+    /**
+     * Memanggil aksi streaming controller dan memverifikasi Content-Type, Content-Disposition, serta kesamaan byte.
+     */
+    private function assertStreamResponse(
+        TemplateController $controller,
+        string $method,
+        string $templateId,
+        string $expectedMime,
+        string $expectedDisposition,
+        string $expectedBytes
+    ): void {
+        $_GET = [];
+        $_SERVER['REQUEST_METHOD'] = 'GET';
+        $controller->capturedHeaders = [];
+        $controller->capturedBytes = '';
+        $controller->$method(new Request(), new Response(), $templateId);
+
+        $headers = implode("\n", $controller->capturedHeaders);
+        if (!str_contains($headers, 'Content-Type: ' . $expectedMime)) {
+            throw new RuntimeException("{$method}({$templateId}) harus mengirim Content-Type: {$expectedMime}. Header: {$headers}");
+        }
+        if (!str_contains($headers, 'Content-Disposition: ' . $expectedDisposition . ';')) {
+            throw new RuntimeException("{$method}({$templateId}) harus mengirim Content-Disposition: {$expectedDisposition}. Header: {$headers}");
+        }
+        if ($controller->capturedBytes !== $expectedBytes) {
+            throw new RuntimeException("Byte respons {$method}({$templateId}) harus identik dengan berkas fisik.");
+        }
+    }
+
+    /**
+     * Memastikan rute /templates/{id}/preview terdaftar pada config/routes.php.
+     */
+    public function testPreviewRouteIsRegisteredInWebRoutes(): void {
+        $routesSource = file_get_contents(BASE_PATH . '/config/routes.php') ?: '';
+        if (!preg_match("#\\\$router->get\('/templates/\{id\}/preview',\s*\[TemplateController::class,\s*'preview'\],\s*\['auth'\]\)#", $routesSource)) {
+            throw new RuntimeException("Rute GET /templates/{id}/preview harus terdaftar pada config/routes.php.");
+        }
+    }
+
+    /**
+     * Memastikan pratinjau inline (/templates/{id}/preview) mengirim Content-Type: application/pdf,
+     * Content-Disposition: inline, dan byte berkas yang identik dengan berkas unduhan (/download)
+     * untuk Magang (ID 1), REC-LOMBA (ID 7), dan SBM-01 (ID 10).
+     */
+    public function testInlinePreviewStreamsPdfIdenticalToDownloadForMagangLombaAndSbm(): void {
+        $_SESSION['user'] = [
+            'id'               => 1,
+            'role'             => 'mahasiswa',
+            'academic_unit_id' => 2,
+        ];
+
+        $controller = $this->createCapturingController();
+
+        foreach (SeededTemplateFixtures::SEEDED_PDF_TEMPLATES as $templateId => $expectedFileName) {
+            $diskPath = BASE_PATH . '/storage/templates/' . $expectedFileName;
+            $expectedBytes = file_get_contents($diskPath) ?: '';
+            if (!str_starts_with($expectedBytes, '%PDF-')) {
+                throw new RuntimeException("Berkas referensi {$expectedFileName} tidak valid.");
+            }
+
+            $this->assertStreamResponse($controller, 'preview', (string) $templateId, 'application/pdf', 'inline', $expectedBytes);
+            $this->assertStreamResponse($controller, 'download', (string) $templateId, 'application/pdf', 'attachment', $expectedBytes);
+        }
+
+        // Verifikasi streaming stdout nyata end-to-end melalui proses PHP terisolasi untuk ID 7 (REC-LOMBA)
+        $resPreview = $this->invokeTemplateEndpointIsolated('preview', '7');
+        $resDownload = $this->invokeTemplateEndpointIsolated('download', '7');
+        if (!str_starts_with($resPreview['stdout'], '%PDF-') || $resPreview['stdout'] !== $resDownload['stdout']) {
+            throw new RuntimeException("Output byte streaming preview(7) harus valid PDF dan identik dengan download(7).");
+        }
+    }
+
+    /**
+     * Memastikan berkas non-PDF/non-DOCX pada endpoint preview tidak dilabeli sebagai application/pdf inline.
+     */
+    public function testPreviewDoesNotMislabelNonPdfExtensionsAsInlinePdf(): void {
+        $_SESSION['user'] = [
+            'id'               => 1,
+            'role'             => 'mahasiswa',
+            'academic_unit_id' => 2,
+        ];
+
+        $relPath = 'storage/templates/.tmp_non_pdf_' . uniqid() . '.txt';
+        $absPath = BASE_PATH . '/' . $relPath;
+        $payload = 'Contoh isi berkas bukan PDF';
+        file_put_contents($absPath, $payload);
+
+        $this->db->prepare("
+            INSERT INTO document_templates (document_type_id, academic_unit_id, name, description, file_path, is_active, uploaded_by, created_at)
+            VALUES (1, 2, 'Template Uji Non PDF', 'Deskripsi uji', :file_path, 1, 2, NOW())
+        ")->execute(['file_path' => $relPath]);
+        $tplId = (int) $this->db->lastInsertId();
+
+        try {
+            $controller = $this->createCapturingController();
+            $this->assertStreamResponse($controller, 'preview', (string) $tplId, 'application/octet-stream', 'attachment', $payload);
+        } finally {
+            $this->db->prepare('DELETE FROM document_templates WHERE id = :id')->execute(['id' => $tplId]);
+            @unlink($absPath);
+        }
+    }
+
+    /**
+     * Memastikan endpoint pratinjau inline mengembalikan HTTP 404 jika berkas fisik hilang atau di luar scoping.
+     */
+    public function testInlinePreviewReturns404WhenPhysicalFileIsMissingOrOutOfScope(): void {
+        $this->db->prepare("
+            INSERT INTO document_templates (document_type_id, academic_unit_id, name, description, file_path, is_active, uploaded_by, created_at)
+            VALUES (1, 2, 'Template Hilang Inline Uji', 'Deskripsi uji', 'storage/templates/file-hilang-preview.pdf', 1, 2, NOW())
+        ")->execute();
+        $tplId = (int) $this->db->lastInsertId();
+
+        try {
+            $resMissing = $this->invokeTemplateEndpointIsolated('preview', (string) $tplId, true);
+            if (!str_contains($resMissing['stdout'], 'HTTP_CODE=404')) {
+                throw new RuntimeException("preview() harus mengembalikan HTTP 404 saat berkas fisik hilang. Output: " . $resMissing['stdout']);
+            }
+
+            // Out-of-scope (ID 2 = Prodi TMD untuk Mahasiswa TI unit 2)
+            $resOutOfScope = $this->invokeTemplateEndpointIsolated('preview', '2', true);
+            if (!str_contains($resOutOfScope['stdout'], 'HTTP_CODE=404')) {
+                throw new RuntimeException("preview() untuk template di luar scoping harus mengembalikan HTTP 404. Output: " . $resOutOfScope['stdout']);
+            }
+        } finally {
+            $this->db->prepare('DELETE FROM document_templates WHERE id = :id')->execute(['id' => $tplId]);
+        }
+    }
+
+    /**
+     * Memastikan getDetailsById() menyertakan dan menguraikan editable_rules, restricted_rules,
+     * format_rules, serta system_placeholders murni dari database untuk REC-LOMBA (ID 7) dan SBM-01 (ID 10).
+     */
+    public function testGetDetailsByIdParsesDatabaseRulesForLombaAndSbmWithoutHardcodedFallback(): void {
+        $cases = [
+            'REC-LOMBA (ID 7)' => [7, SeededTemplateFixtures::REC_LOMBA],
+            'SBM-01 (ID 10)'   => [10, SeededTemplateFixtures::SBM_01],
+        ];
+
+        foreach ($cases as $label => [$templateId, $expected]) {
+            $detail = $this->templateModel->getDetailsById($templateId, 2);
+            if (!$detail) {
+                throw new RuntimeException("Template {$label} harus ditemukan untuk Mahasiswa TI.");
+            }
+            foreach ($expected as $field => $expectedValues) {
+                if (($detail[$field] ?? null) !== $expectedValues) {
+                    throw new RuntimeException("{$field} {$label} tidak sesuai database: " . json_encode($detail[$field] ?? null));
+                }
+            }
+        }
+    }
+
+    /**
+     * Memastikan getDetailsById() memprioritaskan system_placeholders versi aktif,
+     * fallback ke document_types.system_placeholders, dan mengembalikan [] bila keduanya kosong
+     * tanpa fallback penanda magang hardcoded.
+     */
+    public function testGetDetailsByIdPrioritizesVersionPlaceholdersFallsBackToDocumentTypeAndReturnsEmptyWhenUnset(): void {
+        $uniqueCode = 'TST-RULES-' . substr(uniqid('', true), -6);
+        $this->db->prepare("
+            INSERT INTO document_types (name, code, category, review_scope, academic_unit_id, requires_letter_number, description, editable_rules, restricted_rules, format_rules, system_placeholders, is_active)
+            VALUES ('Jenis Uji Aturan Kosong', :code, 'pejabat', 'none', 2, 0, 'Uji', NULL, NULL, NULL, :type_ph, 1)
+        ")->execute([
+            'code'    => $uniqueCode,
+            'type_ph' => json_encode(['{{ttd_fallback}}', '{{qr_verifikasi}}']),
+        ]);
+        $typeId = (int) $this->db->lastInsertId();
+
+        $this->db->prepare("
+            INSERT INTO document_templates (document_type_id, academic_unit_id, name, description, file_path, version, uploaded_by, is_active)
+            VALUES (:type_id, 2, 'Template Uji Aturan', 'Uji', 'storage/templates/template_bebas_pustaka_mandiri.pdf', 1, 2, 1)
+        ")->execute(['type_id' => $typeId]);
+        $tplId = (int) $this->db->lastInsertId();
+
+        $this->db->prepare("
+            INSERT INTO document_template_versions (template_id, version_string, version_number, file_path, file_name, file_size_kb, system_placeholders, is_active, uploaded_by)
+            VALUES (:tpl_id, 'v1.0', 1, 'storage/templates/template_bebas_pustaka_mandiri.pdf', 'template_bebas_pustaka_mandiri.pdf', 3, :ver_ph, 1, 2)
+        ")->execute([
+            'tpl_id' => $tplId,
+            'ver_ph' => json_encode(['{{ttd_khusus_versi}}']),
+        ]);
+        $verId = (int) $this->db->lastInsertId();
+
+        try {
+            // 1. Prioritas versi aktif
+            $detailWithVersion = $this->templateModel->getDetailsById($tplId, 2);
+            if (($detailWithVersion['system_placeholders'] ?? null) !== ['{{ttd_khusus_versi}}']) {
+                throw new RuntimeException('getDetailsById() harus memprioritaskan system_placeholders dari versi aktif.');
+            }
+            if (($detailWithVersion['editable_rules'] ?? null) !== []
+                || ($detailWithVersion['restricted_rules'] ?? null) !== []
+                || ($detailWithVersion['format_rules'] ?? null) !== []
+            ) {
+                throw new RuntimeException('Kolom aturan NULL harus terurai menjadi array kosong [].');
+            }
+
+            // 2. Fallback ke document_types.system_placeholders saat versi aktif NULL
+            $this->db->prepare('UPDATE document_template_versions SET system_placeholders = NULL WHERE id = :id')
+                ->execute(['id' => $verId]);
+            $detailFallbackType = $this->templateModel->getDetailsById($tplId, 2);
+            if (($detailFallbackType['system_placeholders'] ?? null) !== ['{{ttd_fallback}}', '{{qr_verifikasi}}']) {
+                throw new RuntimeException('getDetailsById() harus fallback ke document_types.system_placeholders saat versi aktif kosong.');
+            }
+
+            // 3. Keduanya kosong -> harus [] tanpa fallback magang hardcoded
+            $this->db->prepare('UPDATE document_types SET system_placeholders = NULL WHERE id = :id')
+                ->execute(['id' => $typeId]);
+            $detailBothEmpty = $this->templateModel->getDetailsById($tplId, 2);
+            if (($detailBothEmpty['system_placeholders'] ?? null) !== []) {
+                throw new RuntimeException('getDetailsById() harus mengembalikan [] saat system_placeholders kosong di versi maupun jenis dokumen, bukan fallback magang: ' . json_encode($detailBothEmpty['system_placeholders'] ?? null));
+            }
+        } finally {
+            $this->db->prepare('DELETE FROM document_template_versions WHERE template_id = :tid')->execute(['tid' => $tplId]);
+            $this->db->prepare('DELETE FROM document_templates WHERE id = :tid')->execute(['tid' => $tplId]);
+            $this->db->prepare('DELETE FROM document_types WHERE id = :id')->execute(['id' => $typeId]);
+        }
+    }
+
+    /**
+     * Memastikan SBM-01 memiliki review_scope = 'none' di database & seeds.sql,
+     * DocumentTemplate::getDetailsById() menyertakan category & academic_unit_type,
+     * serta TemplateController::detail() meneruskan category secara akurat ke
+     * Submission::getDefaultRouteStepsForDisplay() untuk SBM-01 (ID 10), ACC-TA (ID 9), dan REC-LOMBA (ID 7).
+     */
+    public function testSbmSeederAndDetailControllerRouteStepsAvoidPejabatAndKaprodiKajurFallback(): void {
+        $seedsSql = file_get_contents(BASE_PATH . '/database/seeds.sql') ?: '';
+        if (!preg_match("/\(5,\s*'Surat Bebas Perpustakaan \/ Mandiri',\s*'SBM-01',\s*'tanda_tangan_mandiri',\s*'none'/i", $seedsSql)) {
+            throw new RuntimeException("database/seeds.sql harus menyetel review_scope = 'none' untuk SBM-01.");
+        }
+
+        $sbmDetail = $this->templateModel->getDetailsById(10, 2);
+        if (!$sbmDetail) {
+            throw new RuntimeException('Template SBM-01 (ID 10) harus ditemukan untuk Mahasiswa TI.');
+        }
+        if (($sbmDetail['review_scope'] ?? null) !== 'none') {
+            throw new RuntimeException("SBM-01 di database harus memiliki review_scope = 'none', didapat: " . var_export($sbmDetail['review_scope'] ?? null, true));
+        }
+        if (($sbmDetail['category'] ?? null) !== 'tanda_tangan_mandiri') {
+            throw new RuntimeException("DocumentTemplate::getDetailsById(10) harus menyertakan category = 'tanda_tangan_mandiri', didapat: " . var_export($sbmDetail['category'] ?? null, true));
+        }
+        if (($sbmDetail['academic_unit_type'] ?? null) !== 'jurusan') {
+            throw new RuntimeException("DocumentTemplate::getDetailsById(10) harus menyertakan academic_unit_type = 'jurusan'.");
+        }
+
+        $taDetail = $this->templateModel->getDetailsById(9, 2);
+        if (!$taDetail || ($taDetail['category'] ?? null) !== 'langsung_dosen') {
+            throw new RuntimeException("DocumentTemplate::getDetailsById(9) harus menyertakan category = 'langsung_dosen'.");
+        }
+
+        $_SESSION['user'] = [
+            'id'               => 1,
+            'role'             => 'mahasiswa',
+            'academic_unit_id' => 2,
+        ];
+
+        $capturedViewData = null;
+        $controller = new class($capturedViewData) extends TemplateController {
+            private $collector;
+            public function __construct(&$collector) {
+                $this->collector = &$collector;
+            }
+            public function render(string $view, array $data = [], string $layout = 'app'): void {
+                $this->collector = $data;
+            }
+        };
+
+        // 1. Template 10 (SBM-01): Tanda Tangan Mandiri -> Selesai + flowView siap pakai
+        $controller->detail(new Request(), new Response(), '10');
+        $sbmLabels = array_column($capturedViewData['routeSteps'] ?? [], 'label');
+        if ($sbmLabels !== ['Tanda Tangan Mandiri', 'Selesai']) {
+            throw new RuntimeException('routeSteps SBM-01 (ID 10) harus [Tanda Tangan Mandiri, Selesai], didapat: ' . json_encode($sbmLabels));
+        }
+        $sbmFlowView = $capturedViewData['flowView'] ?? null;
+        if (!is_array($sbmFlowView)
+            || ($sbmFlowView['primary_action_path'] ?? '') !== '/self-sign/create'
+            || ($sbmFlowView['primary_action_label'] ?? '') !== 'Tandatangani Sendiri'
+            || ($sbmFlowView['subtitle'] ?? '') !== 'Tanda tangan mandiri oleh Anda'
+        ) {
+            throw new RuntimeException('TemplateController::detail(10) harus menyediakan flowView Tanda Tangan Mandiri yang lengkap.');
+        }
+
+        // Fallback aman saat category bernilai string kosong '' tetap jatuh ke type_category
+        if (\App\Models\DocumentType::resolveCategory(['category' => '', 'type_category' => 'tanda_tangan_mandiri']) !== 'tanda_tangan_mandiri') {
+            throw new RuntimeException("DocumentType::resolveCategory() harus fallback ke type_category saat category bernilai string kosong ''.");
+        }
+
+        // 2. Template 9 (ACC-TA): Dosen Tujuan -> Selesai
+        $capturedViewData = null;
+        $controller->detail(new Request(), new Response(), '9');
+        $taLabels = array_column($capturedViewData['routeSteps'] ?? [], 'label');
+        if ($taLabels !== ['Dosen Tujuan', 'Selesai']) {
+            throw new RuntimeException('routeSteps ACC-TA (ID 9) harus [Dosen Tujuan, Selesai], didapat: ' . json_encode($taLabels));
+        }
+
+        // 3. Template 7 (REC-LOMBA): Diperiksa TU -> Kajur -> Selesai
+        $capturedViewData = null;
+        $controller->detail(new Request(), new Response(), '7');
+        $lombaLabels = array_column($capturedViewData['routeSteps'] ?? [], 'label');
+        if ($lombaLabels !== ['Diperiksa TU', 'Kajur', 'Selesai']) {
+            throw new RuntimeException('routeSteps REC-LOMBA (ID 7) harus [Diperiksa TU, Kajur, Selesai], didapat: ' . json_encode($lombaLabels));
+        }
+    }
+
+    /**
+     * Memastikan Submission::getDefaultRouteStepsForDisplay() tidak menyuntikkan fallback
+     * hardcoded Kaprodi -> Kajur ketika approval_routes kosong untuk jenis dokumen pejabat.
+     */
+    public function testDefaultRouteStepsReturnsNoHardcodedKaprodiKajurWhenApprovalRoutesEmpty(): void {
+        $uniqueCode = 'TST-EMPTY-RT-' . substr(uniqid('', true), -5);
+        $this->db->prepare("
+            INSERT INTO document_types (name, code, category, review_scope, academic_unit_id, requires_letter_number, description, is_active)
+            VALUES ('Jenis Uji Tanpa Rute', :code, 'pejabat', 'prodi', 2, 0, 'Uji tanpa approval_routes', 1)
+        ")->execute(['code' => $uniqueCode]);
+        $typeId = (int) $this->db->lastInsertId();
+
+        try {
+            $submissionModel = new \App\Models\Submission();
+            $steps = $submissionModel->getDefaultRouteStepsForDisplay(
+                $typeId,
+                ['category' => 'pejabat', 'review_scope' => 'prodi'],
+                2
+            );
+            $labels = array_column($steps, 'label');
+            if ($labels !== ['Diperiksa TU', 'Selesai']) {
+                throw new RuntimeException('Saat approval_routes kosong, getDefaultRouteStepsForDisplay() tidak boleh fallback ke Kaprodi/Kajur; diharapkan [Diperiksa TU, Selesai], didapat: ' . json_encode($labels));
+            }
+        } finally {
+            $this->db->prepare('DELETE FROM document_types WHERE id = :id')->execute(['id' => $typeId]);
+        }
+    }
+
+    /**
+     * Memastikan DocumentTemplate::getTemplatesForUser() menyertakan category_badge fungsional,
+     * selaras dengan filter pill kategori (magang, keterangan, kegiatan, akademik),
+     * serta membangun approval_flow_steps langsung dari database (document_types + approval_routes).
+     */
+    public function testGetTemplatesForUserIncludesFunctionalBadgesCategoryFilteringAndDbApprovalFlows(): void {
+        $templates = $this->templateModel->getTemplatesForUser(2);
+        $byId = [];
+        foreach ($templates as $row) {
+            $byId[(int) $row['id']] = $row;
+        }
+
+        foreach (SeededTemplateFixtures::TI_CATALOG_EXPECTATIONS as $tplId => $expected) {
+            if (!isset($byId[$tplId])) {
+                throw new RuntimeException("Template ID {$tplId} harus tersedia untuk Mahasiswa TI.");
+            }
+            $row = $byId[$tplId];
+            if (($row['category_badge'] ?? null) !== $expected['badge']) {
+                throw new RuntimeException("category_badge template ID {$tplId} diharapkan '{$expected['badge']}', didapat: " . var_export($row['category_badge'] ?? null, true));
+            }
+            if (($row['approval_flow_steps'] ?? null) !== $expected['steps']) {
+                throw new RuntimeException("approval_flow_steps template ID {$tplId} diharapkan " . json_encode($expected['steps']) . ', didapat: ' . json_encode($row['approval_flow_steps'] ?? null));
+            }
+            foreach (['category', 'editable_rules', 'restricted_rules', 'format_rules', 'system_placeholders', 'academic_unit_type', 'unit_name'] as $requiredKey) {
+                if (!array_key_exists($requiredKey, $row)) {
+                    throw new RuntimeException("getTemplatesForUser() harus menyertakan kolom '{$requiredKey}' untuk template ID {$tplId}.");
+                }
+            }
+        }
+
+        // Verifikasi filter pill kategori selaras dengan category_badge fungsional
+        $expectedFilterIds = [
+            'magang'     => [1],
+            'keterangan' => [6],
+            'kegiatan'   => [7, 8],
+            'akademik'   => [9, 10],
+        ];
+        foreach ($expectedFilterIds as $filterKey => $expectedIds) {
+            $filtered = $this->templateModel->getTemplatesForUser(2, null, $filterKey);
+            $actualIds = array_map(static fn (array $r): int => (int) $r['id'], $filtered);
+            if ($actualIds !== $expectedIds) {
+                throw new RuntimeException("Filter kategori '{$filterKey}' diharapkan mengembalikan ID " . json_encode($expectedIds) . ', didapat: ' . json_encode($actualIds));
+            }
+        }
+    }
+
+    /**
+     * Memastikan getTemplatesForUser() tidak menyuntikkan fallback hardcoded Kaprodi -> Kajur
+     * saat approval_routes kosong untuk jalur pejabat (prodi/none), dan menggunakan 'Dosen Tujuan'
+     * untuk jalur langsung_dosen tanpa approval_routes.
+     */
+    public function testGetTemplatesForUserHandlesEmptyApprovalRoutesWithoutKaprodiKajurFallback(): void {
+        $suffix = substr(uniqid('', true), -5);
+        $createdTypeIds = [];
+        $createdTplIds = [];
+
+        $cases = [
+            'pejabat_prodi'  => ['code' => 'TST-CP-' . $suffix, 'category' => 'pejabat', 'scope' => 'prodi', 'expected' => ['Diperiksa TU']],
+            'pejabat_none'   => ['code' => 'TST-CN-' . $suffix, 'category' => 'pejabat', 'scope' => 'none', 'expected' => []],
+            'langsung_dosen' => ['code' => 'TST-CD-' . $suffix, 'category' => 'langsung_dosen', 'scope' => 'dosen', 'expected' => ['Dosen Tujuan']],
+        ];
+
+        try {
+            $tplIdsByCase = [];
+            foreach ($cases as $key => $cfg) {
+                $this->db->prepare("
+                    INSERT INTO document_types (name, code, category, review_scope, academic_unit_id, requires_letter_number, description, is_active)
+                    VALUES (:name, :code, :category, :scope, 2, 0, 'Uji katalog kosong', 1)
+                ")->execute([
+                    'name'     => 'Surat Uji Katalog ' . $key,
+                    'code'     => $cfg['code'],
+                    'category' => $cfg['category'],
+                    'scope'    => $cfg['scope'],
+                ]);
+                $typeId = (int) $this->db->lastInsertId();
+                $createdTypeIds[] = $typeId;
+
+                $this->db->prepare("
+                    INSERT INTO document_templates (document_type_id, academic_unit_id, name, description, file_path, version, uploaded_by, is_active)
+                    VALUES (:type_id, 2, :name, 'Uji katalog', 'storage/templates/template_bebas_pustaka_mandiri.pdf', 1, 2, 1)
+                ")->execute([
+                    'type_id' => $typeId,
+                    'name'    => 'Template Uji Katalog ' . $key,
+                ]);
+                $tplId = (int) $this->db->lastInsertId();
+                $createdTplIds[] = $tplId;
+                $tplIdsByCase[$key] = $tplId;
+            }
+
+            $rows = $this->templateModel->getTemplatesForUser(2);
+            $byId = [];
+            foreach ($rows as $r) {
+                $byId[(int) $r['id']] = $r;
+            }
+
+            foreach ($cases as $key => $cfg) {
+                $tplId = $tplIdsByCase[$key];
+                $actual = $byId[$tplId]['approval_flow_steps'] ?? null;
+                if ($actual !== $cfg['expected']) {
+                    throw new RuntimeException("Kasus {$key} diharapkan approval_flow_steps " . json_encode($cfg['expected']) . ', didapat: ' . json_encode($actual));
+                }
+            }
+        } finally {
+            foreach ($createdTplIds as $tid) {
+                $this->db->prepare('DELETE FROM document_templates WHERE id = :id')->execute(['id' => $tid]);
+            }
+            foreach ($createdTypeIds as $id) {
+                $this->db->prepare('DELETE FROM document_types WHERE id = :id')->execute(['id' => $id]);
+            }
         }
     }
 }

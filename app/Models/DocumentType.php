@@ -9,7 +9,155 @@ use PDO;
 class DocumentType extends Model {
     protected string $table = 'document_types';
 
-    private const REVIEW_SCOPES = ['prodi', 'jurusan', 'none', 'dosen'];
+    public const CATEGORY_PEJABAT = 'pejabat';
+    public const CATEGORY_LANGSUNG_DOSEN = 'langsung_dosen';
+    public const CATEGORY_TANDA_TANGAN_MANDIRI = 'tanda_tangan_mandiri';
+
+    public const REVIEW_SCOPE_PRODI = 'prodi';
+    public const REVIEW_SCOPE_JURUSAN = 'jurusan';
+    public const REVIEW_SCOPE_NONE = 'none';
+    public const REVIEW_SCOPE_DOSEN = 'dosen';
+
+    public const FLOW_STEP_DIPERIKSA_TU = 'Diperiksa TU';
+    public const FLOW_STEP_DOSEN_TUJUAN = 'Dosen Tujuan';
+    public const FLOW_STEP_TANDA_TANGAN_MANDIRI = 'Tanda Tangan Mandiri';
+
+    private const REVIEW_SCOPES = [
+        self::REVIEW_SCOPE_PRODI,
+        self::REVIEW_SCOPE_JURUSAN,
+        self::REVIEW_SCOPE_NONE,
+        self::REVIEW_SCOPE_DOSEN,
+    ];
+
+    /**
+     * Definisi terpusat untuk kategori alur non-pejabat agar langkah katalog,
+     * stepper tampilan pengajuan/detail, subjudul, dan CTA selalu bersumber dari satu peta.
+     *
+     * @var array<string, array{
+     *     default_step_label: string,
+     *     prefer_route_labels: bool,
+     *     display_steps: array<int, array<string, mixed>>,
+     *     flow_subtitle: string,
+     *     primary_action_path: ?string,
+     *     primary_action_label: ?string
+     * }>
+     */
+    private const NON_PEJABAT_CATEGORY_META = [
+        self::CATEGORY_TANDA_TANGAN_MANDIRI => [
+            'default_step_label'   => self::FLOW_STEP_TANDA_TANGAN_MANDIRI,
+            'prefer_route_labels'  => false,
+            'display_steps'        => [
+                ['label' => self::FLOW_STEP_TANDA_TANGAN_MANDIRI, 'sub' => 'Mahasiswa',                   'type' => 'current', 'badge' => 'Tanda Tangan'],
+                ['label' => 'Selesai',                            'sub' => 'Dokumen sah bertanda tangan', 'type' => 'end',     'badge' => null],
+            ],
+            'flow_subtitle'        => 'Tanda tangan mandiri oleh Anda',
+            'primary_action_path'  => '/self-sign/create',
+            'primary_action_label' => 'Tandatangani Sendiri',
+        ],
+        self::CATEGORY_LANGSUNG_DOSEN => [
+            'default_step_label'   => self::FLOW_STEP_DOSEN_TUJUAN,
+            'prefer_route_labels'  => true,
+            'display_steps'        => [
+                ['label' => self::FLOW_STEP_DOSEN_TUJUAN, 'sub' => 'Menunggu pemilihan dosen', 'type' => 'current', 'badge' => 'Tanda Tangan', 'is_dosen_target' => true],
+                ['label' => 'Selesai',                    'sub' => 'Dokumen dapat diunduh',    'type' => 'end',     'badge' => null],
+            ],
+            'flow_subtitle'        => 'Dosen tujuan dipilih saat pengajuan',
+            'primary_action_path'  => null,
+            'primary_action_label' => null,
+        ],
+    ];
+
+    /**
+     * Mengembalikan definisi metadata alur untuk kategori non-pejabat,
+     * atau null untuk jalur pejabat (default).
+     *
+     * @return array{
+     *     default_step_label: string,
+     *     prefer_route_labels: bool,
+     *     display_steps: array<int, array<string, mixed>>,
+     *     flow_subtitle: string,
+     *     primary_action_path: ?string,
+     *     primary_action_label: ?string
+     * }|null
+     */
+    public static function getNonPejabatCategoryMeta(string $category): ?array {
+        $normalized = strtolower(trim($category));
+        return self::NON_PEJABAT_CATEGORY_META[$normalized] ?? null;
+    }
+
+    /**
+     * Menyelesaikan kategori jalur Jenis Dokumen secara konsisten dari kunci 'category'
+     * maupun alias 'type_category' (termasuk fallback aman saat bernilai string kosong '').
+     *
+     * @param array<string, mixed>|null $docType
+     */
+    public static function resolveCategory(?array $docType, string $default = ''): string {
+        if ($docType === null) {
+            return $default;
+        }
+        foreach (['category', 'type_category'] as $key) {
+            $value = strtolower(trim((string) ($docType[$key] ?? '')));
+            if ($value !== '') {
+                return $value;
+            }
+        }
+        return $default;
+    }
+
+    /**
+     * Mengembalikan Lingkup Pemeriksaan Staff TU ('prodi' | 'jurusan') bila Jenis Dokumen
+     * melalui pemeriksaan TU, atau null untuk jalur non-pejabat / lingkup selain prodi/jurusan.
+     *
+     * @param array<string, mixed>|null $docType
+     */
+    public static function resolveTuReviewScope(?array $docType, string $defaultReviewScope = ''): ?string {
+        $docCategory = self::resolveCategory($docType);
+        if (in_array($docCategory, [self::CATEGORY_TANDA_TANGAN_MANDIRI, self::CATEGORY_LANGSUNG_DOSEN], true)) {
+            return null;
+        }
+
+        $reviewScope = strtolower(trim((string) ($docType['review_scope'] ?? $defaultReviewScope)));
+        return in_array($reviewScope, [self::REVIEW_SCOPE_PRODI, self::REVIEW_SCOPE_JURUSAN], true)
+            ? $reviewScope
+            : null;
+    }
+
+    /**
+     * Menyaring dan menormalisasi daftar label tahapan rute persetujuan.
+     *
+     * @param array<int, mixed> $labels
+     * @return string[]
+     */
+    private static function normalizeStepLabels(array $labels): array {
+        return array_values(array_filter(array_map(
+            static fn ($label): string => trim((string) $label),
+            $labels
+        ), static fn (string $label): bool => $label !== ''));
+    }
+
+    /**
+     * Membangun urutan label langkah alur pengesahan default berdasarkan kategori Jenis Dokumen,
+     * Lingkup Pemeriksaan, dan label Rute Persetujuan Default dari database (tanpa fallback Kaprodi -> Kajur).
+     *
+     * @param array<string, mixed> $docType
+     * @param string[] $routeLabels
+     * @return string[]
+     */
+    public static function resolveDefaultFlowStepLabels(array $docType, array $routeLabels = []): array {
+        $category = self::resolveCategory($docType, self::CATEGORY_PEJABAT);
+        $cleanLabels = self::normalizeStepLabels($routeLabels);
+
+        $nonPejabatMeta = self::getNonPejabatCategoryMeta($category);
+        if ($nonPejabatMeta !== null) {
+            if ($nonPejabatMeta['prefer_route_labels'] && $cleanLabels !== []) {
+                return $cleanLabels;
+            }
+            return [$nonPejabatMeta['default_step_label']];
+        }
+
+        $steps = self::resolveTuReviewScope($docType) !== null ? [self::FLOW_STEP_DIPERIKSA_TU] : [];
+        return array_merge($steps, $cleanLabels);
+    }
 
     /**
      * Menguraikan nilai aturan/penanda (JSON array atau string berpemisah baris/koma) menjadi array string bersih.
@@ -17,7 +165,7 @@ class DocumentType extends Model {
      * @return string[]
      */
     public function decodeTemplateRules(mixed $raw): array {
-        return $this->normalizeRuleItems($raw, true);
+        return self::parseRuleItems($raw, true);
     }
 
     /**
@@ -31,14 +179,14 @@ class DocumentType extends Model {
      * Menyandikan aturan per baris (tanpa memecah koma) menjadi JSON array atau NULL.
      */
     public function encodeRuleLines(mixed $raw): ?string {
-        return $this->encodeNormalized($this->normalizeRuleItems($raw, false));
+        return $this->encodeNormalized(self::parseRuleItems($raw, false));
     }
 
     /**
      * Menyandikan daftar penanda (dipisah baris baru atau koma) menjadi JSON array atau NULL.
      */
     public function encodeMarkerList(mixed $raw): ?string {
-        return $this->encodeNormalized($this->normalizeRuleItems($raw, true));
+        return $this->encodeNormalized(self::parseRuleItems($raw, true));
     }
 
     /**
@@ -69,9 +217,12 @@ class DocumentType extends Model {
     }
 
     /**
+     * Menguraikan nilai aturan/penanda (array, JSON array, atau string berpemisah baris/koma)
+     * menjadi daftar string bersih tanpa elemen kosong.
+     *
      * @return string[]
      */
-    private function normalizeRuleItems(mixed $raw, bool $splitByComma = true): array {
+    public static function parseRuleItems(mixed $raw, bool $splitByComma = true): array {
         if (is_array($raw)) {
             $items = $raw;
         } elseif (is_string($raw) && trim($raw) !== '') {
@@ -90,6 +241,90 @@ class DocumentType extends Model {
             static fn ($item): string => trim((string) $item),
             $items
         ), static fn (string $item): bool => $item !== ''));
+    }
+
+    /**
+     * Menguraikan keempat kolom aturan template (editable_rules, restricted_rules,
+     * format_rules, system_placeholders) dalam satu pintu.
+     *
+     * @param array<string, mixed> $row
+     * @return array{
+     *     editable_rules: string[],
+     *     restricted_rules: string[],
+     *     format_rules: string[],
+     *     system_placeholders: string[]
+     * }
+     */
+    public static function parseRuleColumns(array $row, string $prefix = '', mixed $overridePlaceholders = null): array {
+        $overrideList = self::parseRuleItems($overridePlaceholders, true);
+        $fallbackList = self::parseRuleItems($row[$prefix . 'system_placeholders'] ?? null, true);
+
+        return [
+            'editable_rules'      => self::parseRuleItems($row[$prefix . 'editable_rules'] ?? null, false),
+            'restricted_rules'    => self::parseRuleItems($row[$prefix . 'restricted_rules'] ?? null, false),
+            'format_rules'        => self::parseRuleItems($row[$prefix . 'format_rules'] ?? null, false),
+            'system_placeholders' => $overrideList !== [] ? $overrideList : $fallbackList,
+        ];
+    }
+
+    /**
+     * Menyiapkan data domain kartu Aturan Pengeditan murni dari basis data:
+     * daftar aturan terurai, daftar token penanda beserta label jabatan penandatangan
+     * (action_type = 'sign') dari approval_routes bila relevan, serta lingkup pemeriksaan TU
+     * ('prodi' | 'jurusan' | null) tanpa teks UI hardcoded.
+     *
+     * @param array<string, mixed> $docType
+     * @param array<int, array<string, mixed>> $approvalRoutes
+     * @return array{
+     *     editable_rules: string[],
+     *     restricted_rules: string[],
+     *     format_rules: string[],
+     *     placeholder_items: array<int, array{token: string, role_label: ?string}>,
+     *     tu_review_scope: ?string
+     * }
+     */
+    public static function resolveEditingRules(array $docType, array $approvalRoutes = []): array {
+        $rules = self::parseRuleColumns($docType);
+
+        $roleByToken = [];
+        $dosenRoleLabel = null;
+        foreach ($approvalRoutes as $route) {
+            if (($route['role_type'] ?? '') === 'staff_tu' || ($route['action_type'] ?? '') !== 'sign') {
+                continue;
+            }
+            $roleLabel = trim((string) ($route['role_label'] ?? ''));
+            if ($roleLabel === '') {
+                continue;
+            }
+            $marker = self::signatureMarkerForRole($roleLabel);
+            if (!isset($roleByToken[$marker])) {
+                $roleByToken[$marker] = $roleLabel;
+            }
+            if ($dosenRoleLabel === null && str_contains(strtolower($roleLabel), 'dosen')) {
+                $dosenRoleLabel = $roleLabel;
+            }
+        }
+
+        $placeholderItems = [];
+        foreach ($rules['system_placeholders'] as $token) {
+            $normalizedToken = strtolower($token);
+            $roleLabel = $roleByToken[$normalizedToken] ?? null;
+            if ($roleLabel === null && $normalizedToken === '{{ttd_dosen}}' && $dosenRoleLabel !== null) {
+                $roleLabel = $dosenRoleLabel;
+            }
+            $placeholderItems[] = [
+                'token'      => $token,
+                'role_label' => $roleLabel,
+            ];
+        }
+
+        return [
+            'editable_rules'    => $rules['editable_rules'],
+            'restricted_rules'  => $rules['restricted_rules'],
+            'format_rules'      => $rules['format_rules'],
+            'placeholder_items' => $placeholderItems,
+            'tu_review_scope'   => self::resolveTuReviewScope($docType),
+        ];
     }
 
     /**
@@ -490,10 +725,52 @@ class DocumentType extends Model {
         ");
         $stmt->execute(['dt_id' => $documentTypeId]);
         $rows = $stmt->fetchAll(PDO::FETCH_COLUMN) ?: [];
-        return array_values(array_filter(array_map(
-            static fn ($label): string => trim((string) $label),
-            $rows
-        ), static fn (string $label): bool => $label !== ''));
+        return self::normalizeStepLabels($rows);
+    }
+
+    /**
+     * Mengambil label tahapan Rute Persetujuan Default (non-staff_tu) secara batch
+     * untuk sekumpulan Jenis Dokumen.
+     *
+     * @param int[] $documentTypeIds
+     * @return array<int, string[]>
+     */
+    public function getNonStaffApprovalRouteLabelsByTypeIds(array $documentTypeIds): array {
+        $ids = array_values(array_unique(array_filter(
+            array_map('intval', $documentTypeIds),
+            static fn (int $id): bool => $id > 0
+        )));
+        if ($ids === []) {
+            return [];
+        }
+
+        $placeholders = [];
+        $params = [];
+        foreach ($ids as $index => $docTypeId) {
+            $key = 'dt_' . $index;
+            $placeholders[] = ':' . $key;
+            $params[$key] = $docTypeId;
+        }
+
+        $stmt = $this->db->prepare("
+            SELECT document_type_id, role_label
+            FROM approval_routes
+            WHERE document_type_id IN (" . implode(', ', $placeholders) . ")
+              AND role_type != 'staff_tu'
+            ORDER BY document_type_id ASC, step_order ASC, id ASC
+        ");
+        $stmt->execute($params);
+
+        $grouped = [];
+        foreach ($stmt->fetchAll() as $route) {
+            $label = trim((string) ($route['role_label'] ?? ''));
+            if ($label === '') {
+                continue;
+            }
+            $grouped[(int) $route['document_type_id']][] = $label;
+        }
+
+        return $grouped;
     }
 
     /**
@@ -1117,10 +1394,7 @@ class DocumentType extends Model {
     }
 
     private function hydrateRuleFields(array $row): array {
-        foreach (['editable_rules', 'restricted_rules', 'format_rules', 'system_placeholders'] as $field) {
-            $row[$field] = $this->decodeTemplateRules($row[$field] ?? null);
-        }
-        return $row;
+        return array_merge($row, self::parseRuleColumns($row));
     }
 
     private function assertScopeMatchesUnit(string $scope, array $unit): void {

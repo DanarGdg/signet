@@ -17,6 +17,7 @@ class StaffTemplateSuratActionModalTest {
         $methods = [
             'testStaffCssContainsActionButtonsAndFloatingModalRules',
             'testTemplateIndexViewActionButtonsAndModalStructure',
+            'testTemplateIndexOmitsBaruDiperbaruiBadgeWhilePreservingVersionAndActionColumns',
             'testJavascriptContainsEscapeKeyAndBackdropDismissal',
         ];
 
@@ -37,6 +38,23 @@ class StaffTemplateSuratActionModalTest {
         ob_start();
         include BASE_PATH . '/app/Views/staff/templates/index.php';
         return ob_get_clean() ?: '';
+    }
+
+    /**
+     * @param array<string, mixed> $overrides
+     * @return array<string, mixed>
+     */
+    private function buildSampleTemplate(array $overrides = []): array {
+        return array_merge([
+            'id'                   => 1,
+            'name'                 => 'Surat Pengantar Magang',
+            'file_name'            => 'template-surat-pengantar-magang-v2.1.docx',
+            'version'              => 'v2.1',
+            'category_badge'       => 'Magang',
+            'placeholders_count'   => 4,
+            'updated_at_formatted' => '12 Okt 2026',
+            'uploader_name'        => 'Dewi Lestari',
+        ], $overrides);
     }
 
     /**
@@ -92,22 +110,8 @@ class StaffTemplateSuratActionModalTest {
      * Memastikan struktur view template memuat kelas aksi tabel, header trigger, dan dialog modal
      */
     public function testTemplateIndexViewActionButtonsAndModalStructure(): void {
-        $sampleTemplates = [
-            [
-                'id'                   => 1,
-                'name'                 => 'Surat Pengantar Magang',
-                'file_name'            => 'template-surat-pengantar-magang-v2.1.docx',
-                'version'              => 'v2.1',
-                'category_badge'       => 'Magang',
-                'placeholders_count'   => 4,
-                'updated_at_formatted' => '12 Okt 2026',
-                'uploader_name'        => 'Dewi Lestari',
-                'is_new'               => false,
-            ]
-        ];
-
         $html = $this->renderView([
-            'templates' => $sampleTemplates,
+            'templates' => [$this->buildSampleTemplate()],
             'category'  => 'Semua',
             'search'    => '',
         ]);
@@ -138,6 +142,68 @@ class StaffTemplateSuratActionModalTest {
 
         if (!str_contains($html, 'id="modal-upload-version" class="modal-signet-overlay"')) {
             throw new RuntimeException("Modal '#modal-upload-version' tidak menggunakan kelas 'modal-signet-overlay'.");
+        }
+
+        foreach (\App\Models\DocumentTemplate::getStaffCategoryOptions() as $categoryOption) {
+            $expectedOption = 'value="' . htmlspecialchars($categoryOption, ENT_QUOTES, 'UTF-8') . '"';
+            if (substr_count($html, $expectedOption) < 2) {
+                throw new RuntimeException("Opsi kategori '{$categoryOption}' harus tersedia konsisten di filter daftar dan modal Tambah Template.");
+            }
+        }
+    }
+
+    /**
+     * Memastikan badge "Baru diperbarui" tidak dirender pada /staff/templates
+     * sementara kolom VERSI, PENANDA, DIPERBARUI, dan tombol aksi Staff TU tetap utuh.
+     */
+    public function testTemplateIndexOmitsBaruDiperbaruiBadgeWhilePreservingVersionAndActionColumns(): void {
+        $html = $this->renderView([
+            'templates' => [
+                $this->buildSampleTemplate([
+                    'id'                   => 7,
+                    'name'                 => 'Surat Rekomendasi Lomba JTIK',
+                    'file_name'            => 'template-rekomendasi-lomba-v1.2.pdf',
+                    'version'              => 'v1.2',
+                    'category_badge'       => 'Kegiatan',
+                    'placeholders_count'   => 3,
+                    'updated_at_formatted' => '21 Nov 2026',
+                    'is_new'               => true,
+                    'is_new_badge'         => true,
+                ]),
+            ],
+            'category' => 'Semua',
+            'search'   => '',
+            'unitName' => 'Jurusan Teknik Informatika dan Komputer',
+        ]);
+
+        if (stripos($html, 'Baru diperbarui') !== false) {
+            throw new RuntimeException("Teks badge 'Baru diperbarui' tidak boleh muncul pada daftar template Staff TU.");
+        }
+
+        if (str_contains($html, 'badge-new-updated')) {
+            throw new RuntimeException("Elemen '.badge-new-updated' tidak boleh muncul pada daftar template Staff TU.");
+        }
+
+        $requiredFragments = [
+            'VERSI',
+            'PENANDA',
+            'DIPERBARUI',
+            'AKSI',
+            'v1.2',
+            '3 penanda',
+            '21 Nov 2026',
+            'oleh Dewi Lestari',
+            '/staff/templates/7/download',
+            'Unduh',
+            'Unggah Versi Baru',
+            '/staff/templates/7/versions',
+            'Riwayat Versi Update',
+        ];
+
+        foreach ($requiredFragments as $fragment) {
+            if (!str_contains($html, $fragment)) {
+                throw new RuntimeException("Elemen wajib '{$fragment}' harus tetap dipertahankan pada tabel /staff/templates.");
+            }
         }
     }
 

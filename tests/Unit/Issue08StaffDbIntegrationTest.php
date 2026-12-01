@@ -191,6 +191,23 @@ class Issue08StaffDbIntegrationTest {
         if ($res['total'] >= 2 && count($res['items']) !== 2) {
             throw new RuntimeException("Paginasi perPage=2 tidak membatasi jumlah item.");
         }
+
+        $html = $this->renderView('app/Views/staff/templates/index.php', [
+            'templates'  => $res['items'],
+            'search'     => '',
+            'category'   => 'Semua',
+            'unitName'   => 'Jurusan Teknik Informatika dan Komputer',
+            'pagination' => $res,
+        ]);
+
+        if (stripos($html, 'Baru diperbarui') !== false || str_contains($html, 'badge-new-updated')) {
+            throw new RuntimeException("Render /staff/templates dengan data DB nyata tidak boleh memuat badge 'Baru diperbarui'.");
+        }
+        foreach (['VERSI', 'PENANDA', 'DIPERBARUI', 'AKSI', 'Unduh', 'Unggah Versi Baru'] as $expected) {
+            if (!str_contains($html, $expected)) {
+                throw new RuntimeException("Render /staff/templates dengan data DB nyata harus mempertahankan '{$expected}'.");
+            }
+        }
     }
 
     public function testPermintaanDosenIndexComputesUrgencyFromNeededByAndRemovesInlineDefaults(): void {

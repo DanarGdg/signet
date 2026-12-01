@@ -8,6 +8,35 @@ use Core\Model;
 class AcademicUnit extends Model {
     protected string $table = 'academic_units';
 
+    /**
+     * Memformat nama Unit Akademik dengan prefiks 'Jurusan '/'Prodi ' tanpa duplikasi
+     * bila nama unit sudah diawali 'Jurusan', 'Prodi', atau 'Program Studi'.
+     */
+    public static function formatDisplayLabel(string $unitName, string $unitType = '', string $fallbackScope = ''): string {
+        $cleanName = trim($unitName);
+        if ($cleanName === '') {
+            return '';
+        }
+
+        if (preg_match('/^(jurusan|prodi|program\s+studi)\b/i', $cleanName)) {
+            return $cleanName;
+        }
+
+        $normalizedType = strtolower(trim($unitType));
+        $normalizedScope = strtolower(trim($fallbackScope));
+        $prefixSource = in_array($normalizedType, [DocumentType::REVIEW_SCOPE_JURUSAN, DocumentType::REVIEW_SCOPE_PRODI], true)
+            ? $normalizedType
+            : $normalizedScope;
+
+        $prefix = match ($prefixSource) {
+            DocumentType::REVIEW_SCOPE_JURUSAN => 'Jurusan ',
+            DocumentType::REVIEW_SCOPE_PRODI   => 'Prodi ',
+            default                            => '',
+        };
+
+        return $prefix . $cleanName;
+    }
+
     public function getActiveUnits(): array {
         $stmt = $this->db->query("SELECT * FROM {$this->table} WHERE is_active = 1 ORDER BY type ASC, name ASC");
         return $stmt->fetchAll() ?: [];
