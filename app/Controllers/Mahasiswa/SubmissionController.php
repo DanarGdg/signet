@@ -12,6 +12,7 @@ use App\Services\DocumentWorkflow;
 use App\Helpers\Session;
 use App\Helpers\Flash;
 use App\Helpers\FileUpload;
+use App\Helpers\SubmissionIdempotency;
 
 /**
  * SubmissionController - Menangani pengajuan dokumen baru oleh mahasiswa.
@@ -94,6 +95,8 @@ class SubmissionController extends Controller {
             ? $this->docTypeModel->getSignersByUnit($academicUnitId)
             : [];
 
+        $submissionToken = SubmissionIdempotency::issue('mahasiswa');
+
         $this->render('mahasiswa.submissions.create', [
             'title'          => 'Ajukan Dokumen',
             'documentTypes'  => $documentTypes,
@@ -104,6 +107,7 @@ class SubmissionController extends Controller {
             'activeTemplateId'   => $activeTemplateId,
             'allSigners'     => $allSigners,
             'assignedStaff'  => $assignedStaff,
+            'submissionToken' => $submissionToken,
             'user'           => $user,
             'errors'         => Session::get('form_errors', []),
             'oldInput'       => Session::get('old_input', []),
@@ -185,8 +189,13 @@ class SubmissionController extends Controller {
         $academicUnitId = (int) (Session::get('academic_unit_id') ?? ($user['academic_unit_id'] ?? 0));
 
         // --- 1. Ambil input ---
-        $body           = $request->getBody();
-        $rawTypeId      = trim((string) ($body['document_type_id'] ?? ''));
+        $body            = $request->getBody();
+        $submissionToken = (string) ($body['submission_token'] ?? '');
+        if (SubmissionIdempotency::peekStatus('mahasiswa', $submissionToken) === 'duplicate') {
+            $this->redirect('/my-documents/in-progress');
+            return;
+        }
+        $rawTypeId       = trim((string) ($body['document_type_id'] ?? ''));
         $isLainnya      = ($rawTypeId === 'lainnya');
         $title          = trim((string) ($body['title'] ?? ''));
         $notes          = trim((string) ($body['notes'] ?? ''));
@@ -321,6 +330,11 @@ class SubmissionController extends Controller {
             'notes'                      => $notes ?: null,
             'ip_address'                 => $request->getIp() ?? '127.0.0.1',
         ];
+
+        if (SubmissionIdempotency::consume('mahasiswa', $submissionToken) === 'duplicate') {
+            $this->redirect('/my-documents/in-progress');
+            return;
+        }
 
         try {
             $documentId = DocumentWorkflow::createSubmission(

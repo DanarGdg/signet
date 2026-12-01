@@ -68,7 +68,7 @@
     display: flex; align-items: center; flex-wrap: wrap; gap: 16px;
     margin-bottom: 24px;
 }
-.dpt-search { position: relative; flex: 1 1 320px; min-width: 260px; }
+.dpt-search { position: relative; flex: 1 1 320px; min-width: 260px; margin: 0; }
 .dpt-search-icon {
     position: absolute; left: 16px; top: 50%; transform: translateY(-50%);
     width: 15px; height: 15px; opacity: 0.65; pointer-events: none;
@@ -661,6 +661,7 @@ body.has-selection-bar .content-area {
 }
 
 .dpt-modal-pin-section {
+    margin: 0;
     padding-top: 8px;
 }
 
@@ -706,6 +707,7 @@ body.has-selection-bar .content-area {
     font-weight: 700;
     color: #0F172A;
     box-sizing: border-box;
+    -webkit-text-security: disc;
     transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
 

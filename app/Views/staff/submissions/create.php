@@ -109,6 +109,7 @@ foreach (preg_split('/\s+/', trim((string) $staff['name'])) as $part) {
 
     <form id="staffSubmissionForm" method="POST" action="<?= e(base_url('/staff/submissions/store')) ?>" enctype="multipart/form-data" novalidate>
         <?= csrf_field() ?>
+        <input type="hidden" name="submission_token" value="<?= e($submissionToken ?? '') ?>">
         <input type="hidden" name="subject_type" id="subjectTypeInput" value="<?= e($subjectType) ?>">
         <input type="hidden" name="applicant_id" id="applicantIdInput" value="<?= e((string) ($selectedApplicant['id'] ?? '')) ?>">
         <input type="hidden" name="route_steps" id="routeStepsInput" value="<?= e(json_encode($stepsForInput)) ?>">

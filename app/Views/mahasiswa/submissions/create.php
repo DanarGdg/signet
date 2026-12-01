@@ -346,6 +346,7 @@ $placeholderSteps = [
               data-validate-upload-url="<?= e(base_url('/submissions/validate-upload')) ?>"
               enctype="multipart/form-data">
             <?= csrf_field() ?>
+            <input type="hidden" name="submission_token" value="<?= e($submissionToken ?? '') ?>">
 
             <!-- ---- BAGIAN 1: Jenis dokumen ---- -->
             <section class="sf-section">
@@ -902,6 +903,22 @@ function handleDocTypeChange(select) {
         };
         targetSignerSelect.addEventListener('change', syncDosenFlowSub);
         syncDosenFlowSub();
+    }
+
+    var submissionForm = document.getElementById('submissionForm');
+    var submitBtn = document.getElementById('submitBtn');
+    if (submissionForm) {
+        submissionForm.addEventListener('submit', function (e) {
+            if (submissionForm.dataset.submitting === 'true') {
+                e.preventDefault();
+                return;
+            }
+            submissionForm.dataset.submitting = 'true';
+            if (submitBtn) {
+                submitBtn.disabled = true;
+                submitBtn.textContent = 'Mengajukan...';
+            }
+        });
     }
 })();
 </script>

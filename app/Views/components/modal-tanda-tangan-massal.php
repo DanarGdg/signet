@@ -74,20 +74,6 @@ $calloutMsg   = $isAcc
                     <span id="dptModalCheckedCount">0</span> dari <span id="dptModalTotalCount">0</span> dokumen. Hapus centang untuk mengeluarkan dokumen dari <?= $defaultNoun ?>.
                 </p>
 
-                <!-- Pale Blue Info Callout Box (Figma Node 501:12218) -->
-                <div class="dpt-modal-callout">
-                    <div class="dpt-modal-callout-icon" aria-hidden="true">
-                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#035368" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                            <circle cx="12" cy="12" r="10"></circle>
-                            <line x1="12" y1="16" x2="12" y2="12"></line>
-                            <line x1="12" y1="8" x2="12.01" y2="8"></line>
-                        </svg>
-                    </div>
-                    <div class="dpt-modal-callout-text">
-                        <?= e($calloutMsg) ?>
-                    </div>
-                </div>
-
                 <!-- Confirmation Checkbox (Figma Node 501:12224) -->
                 <label class="dpt-modal-review-check" for="dptReviewCheckbox">
                     <input type="checkbox" id="dptReviewCheckbox" class="dpt-check">
@@ -95,7 +81,7 @@ $calloutMsg   = $isAcc
                 </label>
 
                 <!-- PIN Input Section (Figma Node 501:12230) -->
-                <div class="dpt-modal-pin-section">
+                <form class="dpt-modal-pin-section" autocomplete="off" onsubmit="return false;">
                     <div class="dpt-modal-pin-head">
                         <label class="dpt-modal-pin-label" for="dptPinBox0">Masukkan PIN</label>
                         <a href="<?= e(base_url('/dosen/pengaturan/keamanan-pin')) ?>" class="dpt-modal-pin-forgot" target="_blank" rel="noopener">Lupa PIN?</a>
@@ -105,14 +91,19 @@ $calloutMsg   = $isAcc
                     <div class="dpt-modal-pin-boxes" id="dptPinBoxesGroup">
                         <?php for ($i = 0; $i < 6; $i++): ?>
                             <input
-                                type="password"
+                                type="text"
                                 inputmode="numeric"
                                 pattern="[0-9]*"
                                 maxlength="1"
                                 class="dpt-pin-box"
                                 id="dptPinBox<?= $i ?>"
+                                name="pin_digit_<?= $i ?>"
                                 data-index="<?= $i ?>"
-                                autocomplete="off"
+                                autocomplete="one-time-code"
+                                autocorrect="off"
+                                autocapitalize="off"
+                                spellcheck="false"
+                                style="-webkit-text-security: disc;"
                                 aria-label="Digit PIN ke-<?= $i + 1 ?>"
                             >
                         <?php endfor; ?>
@@ -121,7 +112,7 @@ $calloutMsg   = $isAcc
                     <div class="dpt-modal-pin-error" id="dptPinError" hidden aria-live="polite">
                         PIN yang Anda masukkan salah. Silakan coba lagi.
                     </div>
-                </div>
+                </form>
             </div>
 
             <!-- Modal Footer (Figma Node 501:12250) -->

@@ -85,6 +85,71 @@ class Position extends Model {
     }
 
     /**
+     * Resolusi daftar ID unit akademik yang tercakup oleh suatu jabatan
+     * (unit sendiri + prodi anak jika jabatan berada di tingkat jurusan).
+     *
+     * @return int[]
+     */
+    private function resolveUnitScopeIds(int $unitId): array {
+        if ($unitId <= 0) {
+            return [];
+        }
+
+        $stmt = $this->db->prepare("SELECT id, type FROM academic_units WHERE id = :id LIMIT 1");
+        $stmt->execute(['id' => $unitId]);
+        $unit = $stmt->fetch();
+        if (!$unit) {
+            return [$unitId];
+        }
+
+        $unitIds = [(int) $unit['id']];
+        if (($unit['type'] ?? '') === 'jurusan') {
+            $childrenStmt = $this->db->prepare("SELECT id FROM academic_units WHERE parent_id = :pid");
+            $childrenStmt->execute(['pid' => (int) $unit['id']]);
+            foreach ($childrenStmt->fetchAll(\PDO::FETCH_COLUMN) as $childId) {
+                $unitIds[] = (int) $childId;
+            }
+        }
+
+        return array_values(array_unique($unitIds));
+    }
+
+    /**
+     * Bangun kondisi SQL + parameter LIKE untuk mencocokkan role_label langkah persetujuan
+     * dengan nama jabatan (termasuk padanan singkatan/lengkapnya).
+     *
+     * @return array{sql: string, params: string[]}
+     */
+    private function buildRoleLabelMatchClause(string $positionName, string $column = 'das.role_label'): array {
+        $trimmed = trim($positionName);
+        $lower = mb_strtolower($trimmed);
+        $patterns = [];
+
+        if ($trimmed !== '') {
+            $patterns[] = '%' . $trimmed . '%';
+        }
+
+        if (str_contains($lower, 'kaprodi') || str_contains($lower, 'ketua prodi') || str_contains($lower, 'ketua program studi')) {
+            $patterns = array_merge($patterns, ['%Kaprodi%', '%Ketua Prodi%', '%Ketua Program Studi%']);
+        } elseif (str_contains($lower, 'kajur') || str_contains($lower, 'ketua jurusan')) {
+            $patterns = array_merge($patterns, ['%Kajur%', '%Ketua Jurusan%']);
+        } elseif (str_contains($lower, 'sekjur') || str_contains($lower, 'sekretaris jurusan')) {
+            $patterns = array_merge($patterns, ['%Sekjur%', '%Sekretaris Jurusan%']);
+        }
+
+        $patterns = array_values(array_unique($patterns));
+        if (empty($patterns)) {
+            return ['sql' => '1=1', 'params' => []];
+        }
+
+        $likes = array_fill(0, count($patterns), "{$column} LIKE ?");
+        return [
+            'sql'    => '(' . implode(' OR ', $likes) . ')',
+            'params' => $patterns,
+        ];
+    }
+
+    /**
      * Hitung dampak dokumen yang sedang menunggu jika jabatan diubah
      */
     public function getImpactedDocuments(int $positionId): array {
@@ -92,6 +157,8 @@ class Position extends Model {
         if (!$pos) return [];
 
         $lecturerUserId = !empty($pos['lecturer_user_id']) ? (int) $pos['lecturer_user_id'] : null;
+        $unitIds = $this->resolveUnitScopeIds((int) ($pos['academic_unit_id'] ?? 0));
+        $roleMatch = $this->buildRoleLabelMatchClause((string) ($pos['name'] ?? ''), 'das.role_label');
 
         $sql = "
             SELECT d.id, d.submission_code, d.title, d.status, d.created_at,
@@ -104,13 +171,19 @@ class Position extends Model {
         ";
         $params = [];
 
+        if (!empty($unitIds)) {
+            $inClause = implode(',', array_fill(0, count($unitIds), '?'));
+            $sql .= " AND d.applicant_academic_unit_id IN ({$inClause})";
+            $params = array_merge($params, $unitIds);
+        }
+
         if ($lecturerUserId !== null) {
-            $sql .= " AND (das.approver_user_id = :uid OR das.role_label LIKE :pname)";
-            $params['uid'] = $lecturerUserId;
-            $params['pname'] = '%' . $pos['name'] . '%';
+            $sql .= " AND (das.approver_user_id = ? AND {$roleMatch['sql']})";
+            $params[] = $lecturerUserId;
+            $params = array_merge($params, $roleMatch['params']);
         } else {
-            $sql .= " AND das.role_label LIKE :pname";
-            $params['pname'] = '%' . $pos['name'] . '%';
+            $sql .= " AND das.approver_user_id IS NULL AND {$roleMatch['sql']}";
+            $params = array_merge($params, $roleMatch['params']);
         }
 
         $sql .= " ORDER BY das.id DESC LIMIT 15";
@@ -154,9 +227,14 @@ class Position extends Model {
         $impactedDocs = $this->getImpactedDocuments($positionId);
         $impactCount = count($impactedDocs);
 
+        $targetUnitId = (int) ($data['academic_unit_id'] ?? $current['academic_unit_id'] ?? 0);
+        $targetPosName = (string) ($data['name'] ?? $current['name'] ?? '');
+        $unitIds = $this->resolveUnitScopeIds($targetUnitId);
+        $roleMatch = $this->buildRoleLabelMatchClause($targetPosName, 'das.role_label');
+
         // Update data jabatan
         $this->update($positionId, [
-            'name'             => $data['name'] ?? $current['name'],
+            'name'             => $targetPosName,
             'academic_unit_id' => $data['academic_unit_id'] ?? $current['academic_unit_id'],
             'lecturer_id'      => $newLecturerId,
             'status'           => $newStatus,
@@ -164,22 +242,40 @@ class Position extends Model {
             'end_date'         => !empty($data['end_date']) ? $data['end_date'] : null,
         ]);
 
-        // Alihkan tahapan approval yang masih pending ke akun pejabat baru
+        // Alihkan tahapan approval pending yang benar-benar cocok unit & jabatan ke akun pejabat baru
         if ($newUserId !== null && $oldUserId !== null && $newUserId !== $oldUserId) {
-            $reassign = $this->db->prepare("
-                UPDATE document_approval_steps
-                SET approver_user_id = :new_user_id
-                WHERE approver_user_id = :old_user_id AND status = 'pending'
-            ");
-            $reassign->execute(['new_user_id' => $newUserId, 'old_user_id' => $oldUserId]);
+            $sqlReassign = "
+                UPDATE document_approval_steps das
+                JOIN documents d ON d.id = das.document_id
+                SET das.approver_user_id = ?
+                WHERE das.approver_user_id = ? AND das.status = 'pending'
+                  AND {$roleMatch['sql']}
+            ";
+            $reassignParams = array_merge([$newUserId, $oldUserId], $roleMatch['params']);
+            if (!empty($unitIds)) {
+                $inClause = implode(',', array_fill(0, count($unitIds), '?'));
+                $sqlReassign .= " AND d.applicant_academic_unit_id IN ({$inClause})";
+                $reassignParams = array_merge($reassignParams, $unitIds);
+            }
+            $reassign = $this->db->prepare($sqlReassign);
+            $reassign->execute($reassignParams);
         } elseif ($newUserId !== null && $oldUserId === null) {
-            // Jika sebelumnya posisi kosong, alihkan dokumen pending yang memiliki role_label serupa
-            $reassign = $this->db->prepare("
-                UPDATE document_approval_steps
-                SET approver_user_id = :new_user_id
-                WHERE approver_user_id IS NULL AND role_label LIKE CONCAT('%', :pname, '%') AND status = 'pending'
-            ");
-            $reassign->execute(['new_user_id' => $newUserId, 'pname' => $data['name'] ?? $current['name']]);
+            // Jika sebelumnya posisi kosong, alihkan dokumen pending pada unit & role_label terkait
+            $sqlReassign = "
+                UPDATE document_approval_steps das
+                JOIN documents d ON d.id = das.document_id
+                SET das.approver_user_id = ?
+                WHERE das.approver_user_id IS NULL AND das.status = 'pending'
+                  AND {$roleMatch['sql']}
+            ";
+            $reassignParams = array_merge([$newUserId], $roleMatch['params']);
+            if (!empty($unitIds)) {
+                $inClause = implode(',', array_fill(0, count($unitIds), '?'));
+                $sqlReassign .= " AND d.applicant_academic_unit_id IN ({$inClause})";
+                $reassignParams = array_merge($reassignParams, $unitIds);
+            }
+            $reassign = $this->db->prepare($sqlReassign);
+            $reassign->execute($reassignParams);
         }
 
         $stmt = $this->db->prepare("

@@ -39,7 +39,6 @@ $actionIconSvg = $actionIcon === 'check' ? $iconCheck : $iconPen;
         <?php $docCount = count($group['documents']); ?>
         <section class="dpt-group" data-group="<?= e($group['key']) ?>">
             <header class="dpt-group-head">
-                <input type="checkbox" class="dpt-check dpt-group-check" aria-label="Pilih semua dokumen <?= e($group['name']) ?>">
                 <h2 class="dpt-group-title">
                     <?= e($group['name']) ?> · <span class="dpt-group-count"><?= $docCount ?></span>
                 </h2>

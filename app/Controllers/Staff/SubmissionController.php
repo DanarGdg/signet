@@ -9,6 +9,7 @@ use Core\Response;
 use App\Helpers\FileUpload;
 use App\Helpers\Flash;
 use App\Helpers\Session;
+use App\Helpers\SubmissionIdempotency;
 use App\Models\StaffSubmission;
 
 /**
@@ -195,6 +196,8 @@ class SubmissionController extends Controller {
             'prodi_name' => (string) ($ctx['unit_name'] ?? 'Teknik Informatika'),
         ];
 
+        $submissionToken = SubmissionIdempotency::issue('staff');
+
         $this->render('staff.submissions.create', [
             'title'              => 'Ajukan Dokumen',
             'stylesheets'        => ['css/staff-submission.css'],
@@ -212,6 +215,7 @@ class SubmissionController extends Controller {
             'fromRequestId'      => $fromRequestId,
             'prefilledFile'      => $prefilledFile,
             'requestTicket'      => $requestTicket,
+            'submissionToken'    => $submissionToken,
             'old'                => $old,
             'errors'             => $errors,
         ], 'staff');
@@ -252,8 +256,13 @@ class SubmissionController extends Controller {
             return;
         }
 
-        $body        = $request->getBody();
-        $title       = trim((string) ($body['title'] ?? ''));
+        $body            = $request->getBody();
+        $submissionToken = (string) ($body['submission_token'] ?? '');
+        if (SubmissionIdempotency::peekStatus('staff', $submissionToken) === 'duplicate') {
+            $this->redirect(self::REDIRECT_AFTER_STORE);
+            return;
+        }
+        $title           = trim((string) ($body['title'] ?? ''));
         $notes       = trim((string) ($body['notes'] ?? ''));
         $subjectType = (string) ($body['subject_type'] ?? '');
         $typeId      = (int) ($body['document_type_id'] ?? 0);
@@ -376,6 +385,11 @@ class SubmissionController extends Controller {
             $status = 'waiting_signature';
         } elseif ($routeType === 'tanda_tangan_mandiri') {
             $status = 'signed';
+        }
+
+        if (SubmissionIdempotency::consume('staff', $submissionToken) === 'duplicate') {
+            $this->redirect(self::REDIRECT_AFTER_STORE);
+            return;
         }
 
         $result = $this->model->createDocument([

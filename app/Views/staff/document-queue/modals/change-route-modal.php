@@ -144,7 +144,7 @@
                 </button>
                 <div style="display: flex; align-items: center; gap: 12px;">
                     <button type="button" onclick="closeModal('modal-change-route')" style="background: #FFFFFF; border: 1px solid #CBD5E1; border-radius: 8px; padding: 8px 18px; font-size: 15px; color: #1E293B; cursor: pointer; font-weight: 400;">Batal</button>
-                    <button type="submit" id="btnSubmitChangeRoute" style="background: #0C7D9E; border: none; border-radius: 8px; padding: 10px 22px; font-size: 15px; font-weight: 500; color: #FFFFFF; cursor: pointer; box-shadow: 0px 1px 2px rgba(0, 0, 0, 0.05);">Simpan Alur</button>
+                    <button type="submit" id="btnSubmitChangeRoute" class="btn-change-route-submit" disabled>Simpan Alur</button>
                 </div>
             </div>
         </form>
