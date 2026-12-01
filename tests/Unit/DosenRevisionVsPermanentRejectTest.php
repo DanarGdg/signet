@@ -27,6 +27,7 @@ class DosenRevisionVsPermanentRejectTest {
             'testRequestRevisionNotifiesAuthorizedStaffTuAndApplicantAndLogsAudit',
             'testPermanentRejectLocksDocumentAsRejectedAndNotifiesApplicant',
             'testDosenDetailViewHasExplicitRevisionVsRejectChoice',
+            'testRevisionRestrictedToFirstApproverBeforeAnyDosenApproval',
         ];
 
         foreach ($methods as $method) {
@@ -181,6 +182,43 @@ class DosenRevisionVsPermanentRejectTest {
         $this->assertTrue(str_contains($content, 'value="reject"'), 'Modal penolakan harus menyediakan pilihan action=reject (Tolak Permanen).');
         $this->assertTrue(stripos($content, 'Minta Revisi') !== false, 'Label Minta Revisi harus ada pada modal.');
         $this->assertTrue(stripos($content, 'Tolak Permanen') !== false, 'Label Tolak Permanen harus ada pada modal.');
+    }
+
+    public function testRevisionRestrictedToFirstApproverBeforeAnyDosenApproval(): void {
+        $fx = $this->findFixtureIds();
+        $docId = $this->createDocumentInVerification($fx);
+
+        // Tambahkan step 2 (dosen tanda tangan) pada dokumen yang sama
+        $this->db->prepare("
+            INSERT INTO document_approval_steps (
+                document_id, step_order, approver_user_id, role_label, action_type, status, created_at
+            ) VALUES (?, 2, ?, 'Dekan', 'sign', 'pending', NOW())
+        ")->execute([$docId, $fx['dosen_id']]);
+
+        $dashboard = new \App\Models\DosenDashboard();
+        $detailStep1 = $dashboard->findDetailForUser('acc', $docId, $fx['dosen_id']);
+        $this->assertTrue($detailStep1 !== null, 'Detail step 1 harus ditemukan.');
+        $this->assertTrue(($detailStep1['can_request_revision'] ?? null) === true, 'Pejabat awal sebelum ada persetujuan dosen harus memiliki can_request_revision = true.');
+
+        // Simulasikan step 1 (Dosen) sudah approved dan dokumen masuk waiting_signature
+        $this->db->prepare("UPDATE document_approval_steps SET status = 'approved', action_at = NOW() WHERE document_id = ? AND step_order = 1")->execute([$docId]);
+        $this->db->prepare("UPDATE documents SET status = 'waiting_signature', current_step = 2 WHERE id = ?")->execute([$docId]);
+
+        $detailStep2 = $dashboard->findDetailForUser('tanda_tangan', $docId, $fx['dosen_id']);
+        $this->assertTrue($detailStep2 !== null, 'Detail step 2 harus ditemukan.');
+        $this->assertTrue(($detailStep2['can_request_revision'] ?? null) === false, 'Pejabat setelah ada persetujuan dosen harus memiliki can_request_revision = false.');
+
+        // Upaya requestRevisionByApprover pada step 2 harus ditolak tanpa mengubah status dokumen
+        $rejected = false;
+        try {
+            DocumentWorkflow::requestRevisionByApprover($docId, 2, $fx['dosen_id'], 'Coba revisi di langkah 2');
+        } catch (\InvalidArgumentException $e) {
+            $rejected = true;
+        }
+        $this->assertTrue($rejected, 'requestRevisionByApprover harus menolak permintaan revisi setelah ada langkah dosen yang approved.');
+
+        $docStatus = (string) $this->db->query("SELECT status FROM documents WHERE id = {$docId}")->fetchColumn();
+        $this->assertEquals('waiting_signature', $docStatus, 'Status dokumen tidak boleh berubah saat permintaan revisi ditolak.');
     }
 
     private function cleanup(): void {

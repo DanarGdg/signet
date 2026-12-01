@@ -1292,6 +1292,39 @@ class DocumentWorkflow {
                 throw new \InvalidArgumentException("Dokumen ID {$documentId} tidak ditemukan.");
             }
 
+            if (!in_array((string) ($doc['status'] ?? ''), ['in_verification', 'waiting_signature'], true)) {
+                throw new \InvalidArgumentException("Dokumen tidak dalam status aktif untuk diminta revisi.");
+            }
+
+            $stepStmt = $db->prepare("
+                SELECT id, status
+                FROM document_approval_steps
+                WHERE document_id = :id AND step_order = :order
+                FOR UPDATE
+            ");
+            $stepStmt->execute([
+                'id'    => $documentId,
+                'order' => $stepOrder,
+            ]);
+            $targetStep = $stepStmt->fetch(PDO::FETCH_ASSOC);
+            if (!$targetStep || ($targetStep['status'] ?? '') !== 'pending') {
+                throw new \InvalidArgumentException("Langkah persetujuan target sudah diproses dan tidak lagi berstatus pending.");
+            }
+
+            $approvedDosenStmt = $db->prepare("
+                SELECT COUNT(*)
+                FROM document_approval_steps das
+                LEFT JOIN users u ON u.id = das.approver_user_id
+                WHERE das.document_id = :id
+                  AND das.status = 'approved'
+                  AND COALESCE(u.role, '') <> 'staff_tu'
+                  AND LOWER(COALESCE(das.role_label, '')) <> 'staff tu'
+            ");
+            $approvedDosenStmt->execute(['id' => $documentId]);
+            if ((int) $approvedDosenStmt->fetchColumn() > 0) {
+                throw new \InvalidArgumentException("Permintaan revisi hanya dapat dilakukan oleh pejabat awal sebelum ada persetujuan dosen.");
+            }
+
             $updStep = $db->prepare("
                 UPDATE document_approval_steps
                 SET status = 'rejected', rejection_reason = :reason, action_at = NOW()

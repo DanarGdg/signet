@@ -414,6 +414,20 @@ class DosenDashboard extends Model {
         $doc['waiting_days'] = (int) $doc['waiting_days'];
         $doc['waiting_hours'] = (int) $doc['waiting_hours'];
 
+        $approvedDosenStmt = $this->db->prepare("
+            SELECT COUNT(*)
+            FROM document_approval_steps das
+            LEFT JOIN users u ON u.id = das.approver_user_id
+            WHERE das.document_id = :doc_id
+              AND das.status = 'approved'
+              AND COALESCE(u.role, '') <> 'staff_tu'
+              AND LOWER(COALESCE(das.role_label, '')) <> 'staff tu'
+        ");
+        $approvedDosenStmt->execute(['doc_id' => $documentId]);
+        $hasApprovedDosenStep = (int) $approvedDosenStmt->fetchColumn() > 0;
+        $doc['can_request_revision'] = in_array((string) ($doc['document_status'] ?? ''), ['in_verification', 'waiting_signature'], true)
+            && !$hasApprovedDosenStep;
+
         // Format tanggal Indonesia
         $doc['submitted_date'] = $this->formatIndoDate($doc['created_at']);
 

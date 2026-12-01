@@ -443,8 +443,10 @@ $signerPosition = is_array($user ?? null)
         <form method="post" action="<?= e(base_url('/dosen/perlu-tindakan/' . str_replace('_', '-', $mode) . '/' . (int) $doc['id'] . '/tindakan')) ?>">
             <?= csrf_field() ?>
 
+            <?php $canRequestRevision = (bool) ($doc['can_request_revision'] ?? true); ?>
             <div class="dptd-quick-header">PILIH KEPUTUSAN</div>
             <div class="dptd-decision-options" style="display:flex;gap:10px;margin-bottom:14px;">
+                <?php if ($canRequestRevision): ?>
                 <label class="dptd-decision-option" style="flex:1;display:flex;align-items:flex-start;gap:8px;padding:10px;border:1px solid #d1d5db;border-radius:8px;cursor:pointer;">
                     <input type="radio" name="action" value="revision" checked style="margin-top:3px;">
                     <span>
@@ -452,8 +454,9 @@ $signerPosition = is_array($user ?? null)
                         <small style="color:#6b7280;font-size:12px;">Kembalikan ke Staff TU untuk perbaikan berkas.</small>
                     </span>
                 </label>
+                <?php endif; ?>
                 <label class="dptd-decision-option" style="flex:1;display:flex;align-items:flex-start;gap:8px;padding:10px;border:1px solid #d1d5db;border-radius:8px;cursor:pointer;">
-                    <input type="radio" name="action" value="reject" style="margin-top:3px;">
+                    <input type="radio" name="action" value="reject" <?= !$canRequestRevision ? 'checked' : '' ?> style="margin-top:3px;">
                     <span>
                         <strong style="display:block;font-size:13px;">Tolak Permanen</strong>
                         <small style="color:#6b7280;font-size:12px;">Hentikan pengajuan secara final (tidak dapat diajukan ulang).</small>
