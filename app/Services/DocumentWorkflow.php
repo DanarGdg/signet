@@ -1313,7 +1313,30 @@ class DocumentWorkflow {
                 'id'     => $documentId,
             ]);
 
-            // Notifikasi ke pembuat dokumen
+            // Notifikasi ke seluruh Staff TU yang berwenang sesuai Jenis Dokumen dan unit pemohon
+            $applicantUnitId = (int) ($doc['applicant_academic_unit_id'] ?? 0);
+            if ($applicantUnitId > 0) {
+                $staffUserIds = self::resolveStaffRecipientsFromDb(
+                    $db,
+                    (int) $doc['document_type_id'],
+                    $applicantUnitId
+                );
+                if (!empty($staffUserIds)) {
+                    $stmtStaffNotif = $db->prepare("
+                        INSERT INTO notifications (user_id, document_id, title, message, created_at)
+                        VALUES (:uid, :doc_id, 'Dokumen Perlu Revisi', :msg, NOW())
+                    ");
+                    foreach (array_unique($staffUserIds) as $staffUid) {
+                        $stmtStaffNotif->execute([
+                            'uid'    => (int) $staffUid,
+                            'doc_id' => $documentId,
+                            'msg'    => "Pejabat/Dosen meminta revisi berkas: {$reason}",
+                        ]);
+                    }
+                }
+            }
+
+            // Notifikasi informatif ke pembuat dokumen bahwa berkas dikembalikan ke Staff TU
             $targetUserId = (int) ($doc['applicant_user_id'] ?: $doc['created_by']);
             $stmtNotif = $db->prepare("
                 INSERT INTO notifications (user_id, document_id, title, message, created_at)
@@ -1322,7 +1345,7 @@ class DocumentWorkflow {
             $stmtNotif->execute([
                 'uid'    => $targetUserId,
                 'doc_id' => $documentId,
-                'msg'    => "Pemeriksa meminta revisi: {$reason}",
+                'msg'    => "Berkas dikembalikan ke Staff TU untuk perbaikan. Catatan pemeriksa: {$reason}",
             ]);
 
             // Audit Log

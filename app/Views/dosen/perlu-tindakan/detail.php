@@ -442,7 +442,24 @@ $signerPosition = is_array($user ?? null)
 
         <form method="post" action="<?= e(base_url('/dosen/perlu-tindakan/' . str_replace('_', '-', $mode) . '/' . (int) $doc['id'] . '/tindakan')) ?>">
             <?= csrf_field() ?>
-            <input type="hidden" name="action" value="reject">
+
+            <div class="dptd-quick-header">PILIH KEPUTUSAN</div>
+            <div class="dptd-decision-options" style="display:flex;gap:10px;margin-bottom:14px;">
+                <label class="dptd-decision-option" style="flex:1;display:flex;align-items:flex-start;gap:8px;padding:10px;border:1px solid #d1d5db;border-radius:8px;cursor:pointer;">
+                    <input type="radio" name="action" value="revision" checked style="margin-top:3px;">
+                    <span>
+                        <strong style="display:block;font-size:13px;">Minta Revisi</strong>
+                        <small style="color:#6b7280;font-size:12px;">Kembalikan ke Staff TU untuk perbaikan berkas.</small>
+                    </span>
+                </label>
+                <label class="dptd-decision-option" style="flex:1;display:flex;align-items:flex-start;gap:8px;padding:10px;border:1px solid #d1d5db;border-radius:8px;cursor:pointer;">
+                    <input type="radio" name="action" value="reject" style="margin-top:3px;">
+                    <span>
+                        <strong style="display:block;font-size:13px;">Tolak Permanen</strong>
+                        <small style="color:#6b7280;font-size:12px;">Hentikan pengajuan secara final (tidak dapat diajukan ulang).</small>
+                    </span>
+                </label>
+            </div>
 
             <div class="dptd-quick-header">PILIH CEPAT</div>
             <div class="dptd-quick-options">
@@ -453,12 +470,6 @@ $signerPosition = is_array($user ?? null)
 
             <label for="dptd-reason" class="dptd-form-label">Alasan <b>*</b></label>
             <textarea id="dptd-reason" name="reason" rows="3" required placeholder="Tuliskan alasan penolakan..."></textarea>
-            <small class="dptd-form-hint">Alasan ditampilkan kepada pemohon dan dicatat di riwayat.</small>
-
-            <div class="dptd-modal-info dptd-modal-info--info">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
-                <span>Dokumen berhenti di langkah Anda dan tidak diteruskan ke langkah berikutnya.</span>
-            </div>
 
             <div class="dptd-modal-actions dptd-modal-actions--bordered">
                 <button type="button" class="dptd-btn dptd-btn--ghost" data-close-modal>Batal</button>
@@ -494,7 +505,6 @@ $signerPosition = is_array($user ?? null)
 
             <label for="dptd-note" class="dptd-form-label">Catatan <b>*</b></label>
             <textarea id="dptd-note" name="note" rows="3" required placeholder="Contoh: Logbook ini perlu disahkan Kaprodi."></textarea>
-            <small class="dptd-form-hint">Alasan ditampilkan kepada pemohon dan dicatat di riwayat.</small>
 
             <div class="dptd-modal-info dptd-modal-info--info">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
