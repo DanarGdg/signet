@@ -272,10 +272,21 @@ class MyDocumentController extends Controller {
      */
     public function reupload(Request $request, Response $response, string $id): void {
         $userId = (int) Session::get('user_id');
-        $document = $this->submissionModel->findDocumentForRevision((int) $id, $userId);
+        $document = $this->documentModel->getDetailById((int) $id, $userId)
+            ?? $this->submissionModel->findDocumentForRevision((int) $id, $userId);
 
-        if (!$document || ($document['status'] !== 'revision_needed' && ($document['raw_status'] ?? '') !== 'revision_needed')) {
+        $docStatus = $document['raw_status'] ?? $document['status'] ?? '';
+        $isApproverRevision = ($document['revision_origin'] ?? '') === 'revision_from_approver'
+            || !empty($document['has_rejected_step']);
+
+        if (!$document || $docStatus !== 'revision_needed') {
             Flash::set('danger', 'Dokumen tidak dapat direvisi atau bukan milik Anda.');
+            $this->redirect('/my-documents/revision');
+            return;
+        }
+
+        if ($isApproverRevision) {
+            Flash::set('danger', 'Revisi sedang ditinjau atau diperbaiki oleh Staff TU. Anda tidak dapat mengunggah ulang saat ini.');
             $this->redirect('/my-documents/revision');
             return;
         }

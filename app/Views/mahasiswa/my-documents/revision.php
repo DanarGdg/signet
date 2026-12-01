@@ -219,13 +219,31 @@ $thStyle = 'padding: 12px 24px; font-size: 12px; font-weight: 700; color: #64748
                                 </td>
 
                                 <!-- Aksi (Unggah Ulang & Lihat Detail) -->
+                                <?php
+                                    $isPermanentRejected = ($doc['status'] ?? '') === 'rejected'
+                                        || ($doc['revision_origin'] ?? '') === 'rejected';
+                                    $isApproverRevision = !$isPermanentRejected && (
+                                        ($doc['revision_origin'] ?? '') === 'revision_from_approver'
+                                        || !empty($doc['has_rejected_step'])
+                                    );
+                                ?>
                                 <td style="padding: 18px 24px; min-width: 136px; white-space: nowrap; text-align: center;">
                                     <!-- Tombol ikon saja, tersusun menyamping -->
                                     <div style="display: inline-flex; align-items: center; flex-direction: row; gap: 8px;">
-                                        <button type="button" title="Unggah Ulang" aria-label="Unggah Ulang" onclick="openRevisionModal(<?= $doc['id'] ?>, '<?= e(addslashes($doc['title'])) ?>', '<?= e(addslashes($doc['tracking_number'] ?? $doc['submission_code'] ?? '')) ?>', '<?= e(addslashes($doc['rejection_reason'] ?? '')) ?>', '<?= e(addslashes($doc['rejected_by_name'] ?? 'Kaprodi Teknik Informatika')) ?>')"
-                                                class="btn btn-primary" style="display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; padding: 0; border-radius: 4px; cursor: pointer; background: #F59E0B; border: 1px solid #F59E0B; transition: background 0.2s, border-color 0.2s;" onmouseover="this.style.background='#D97706'; this.style.borderColor='#D97706'" onmouseout="this.style.background='#F59E0B'; this.style.borderColor='#F59E0B'">
-                                            <img src="<?= asset('assets/icons/icon_upload_cloud.svg') ?>" alt="" style="width: 20px; height: 20px; filter: brightness(0) invert(1);">
-                                        </button>
+                                        <?php if ($isPermanentRejected): ?>
+                                            <span title="Ditolak Permanen" style="display: inline-flex; align-items: center; padding: 6px 10px; border-radius: 4px; background: #FEE2E2; color: #991B1B; font-size: 12px; font-weight: 600;">
+                                                Ditolak Permanen
+                                            </span>
+                                        <?php elseif ($isApproverRevision): ?>
+                                            <span title="Revisi sedang ditinjau atau diperbaiki oleh Staff TU" style="display: inline-flex; align-items: center; padding: 6px 10px; border-radius: 4px; background: #FEF3C7; color: #92400E; font-size: 12px; font-weight: 600;">
+                                                Ditinjau Staff TU
+                                            </span>
+                                        <?php else: ?>
+                                            <button type="button" title="Unggah Ulang" aria-label="Unggah Ulang" onclick="openRevisionModal(<?= $doc['id'] ?>, '<?= e(addslashes($doc['title'])) ?>', '<?= e(addslashes($doc['tracking_number'] ?? $doc['submission_code'] ?? '')) ?>', '<?= e(addslashes($doc['rejection_reason'] ?? '')) ?>', '<?= e(addslashes($doc['rejected_by_name'] ?? 'Kaprodi Teknik Informatika')) ?>')"
+                                                    class="btn btn-primary" style="display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; padding: 0; border-radius: 4px; cursor: pointer; background: #F59E0B; border: 1px solid #F59E0B; transition: background 0.2s, border-color 0.2s;" onmouseover="this.style.background='#D97706'; this.style.borderColor='#D97706'" onmouseout="this.style.background='#F59E0B'; this.style.borderColor='#F59E0B'">
+                                                <img src="<?= asset('assets/icons/icon_upload_cloud.svg') ?>" alt="" style="width: 20px; height: 20px; filter: brightness(0) invert(1);">
+                                            </button>
+                                        <?php endif; ?>
                                         <a href="<?= base_url('/my-documents/' . $doc['id']) ?>" title="Lihat Detail" aria-label="Lihat Detail"
                                            style="display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; background: #0C7D9E; border: 1px solid #0C7D9E; color: #FFFFFF; text-decoration: none; border-radius: 4px; transition: all 0.2s;" onmouseover="this.style.background='#096580'; this.style.borderColor='#096580'" onmouseout="this.style.background='#0C7D9E'; this.style.borderColor='#0C7D9E'">
                                             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">

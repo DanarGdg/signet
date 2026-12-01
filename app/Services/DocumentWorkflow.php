@@ -934,6 +934,17 @@ class DocumentWorkflow {
                 throw new \RuntimeException("Dokumen tidak dalam status revisi (status saat ini: {$doc['status']}).");
             }
 
+            $stmtRej = $db->prepare("
+                SELECT 1
+                FROM document_approval_steps
+                WHERE document_id = :id AND status = 'rejected'
+                LIMIT 1
+            ");
+            $stmtRej->execute(['id' => $documentId]);
+            if ($stmtRej->fetchColumn()) {
+                throw new \RuntimeException("Dokumen sedang ditinjau atau diperbaiki oleh Staff TU berdasarkan permintaan revisi pejabat.");
+            }
+
             // Hitung nomor versi berkas berikutnya (append-only)
             $stmtVer = $db->prepare("
                 SELECT COALESCE(MAX(version_number), 0) + 1

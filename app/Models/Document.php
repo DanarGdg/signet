@@ -525,6 +525,23 @@ class Document extends Model {
                    dt.category AS document_category,
                    d.status,
                    d.current_step,
+                   EXISTS(
+                       SELECT 1
+                       FROM document_approval_steps das_rev
+                       WHERE das_rev.document_id = d.id
+                         AND das_rev.status = 'rejected'
+                   ) AS has_rejected_step,
+                   CASE
+                       WHEN d.status = 'rejected' THEN 'rejected'
+                       WHEN d.status = 'revision_needed' AND EXISTS(
+                           SELECT 1
+                           FROM document_approval_steps das_rev
+                           WHERE das_rev.document_id = d.id
+                             AND das_rev.status = 'rejected'
+                       ) THEN 'revision_from_approver'
+                       WHEN d.status = 'revision_needed' THEN 'revision_from_staff'
+                       ELSE NULL
+                   END AS revision_origin,
                    {$progressSql},
                    (d.route_type = 'langsung_dosen') AS is_direct_to_lecturer,
                    {$assignedStaffSql},
@@ -628,6 +645,23 @@ class Document extends Model {
                    dt.name AS document_type_name,
                    d.status,
                    d.current_step,
+                   EXISTS(
+                       SELECT 1
+                       FROM document_approval_steps das_rev
+                       WHERE das_rev.document_id = d.id
+                         AND das_rev.status = 'rejected'
+                   ) AS has_rejected_step,
+                   CASE
+                       WHEN d.status = 'rejected' THEN 'rejected'
+                       WHEN d.status = 'revision_needed' AND EXISTS(
+                           SELECT 1
+                           FROM document_approval_steps das_rev
+                           WHERE das_rev.document_id = d.id
+                             AND das_rev.status = 'rejected'
+                       ) THEN 'revision_from_approver'
+                       WHEN d.status = 'revision_needed' THEN 'revision_from_staff'
+                       ELSE NULL
+                   END AS revision_origin,
                    {$progressSql},
                    COALESCE(lect_rej.name, staff_rej.name, das_rej.role_label, 'Admin Prodi') AS rejected_by_name,
                    COALESCE(lect_rej.name, staff_rej.name, das_rej.role_label, 'Admin Prodi') AS assigned_staff_name,
@@ -817,6 +851,23 @@ class Document extends Model {
                    dt.requires_letter_number,
                    d.status AS raw_status,
                    d.current_step,
+                   EXISTS(
+                       SELECT 1
+                       FROM document_approval_steps das_rev
+                       WHERE das_rev.document_id = d.id
+                         AND das_rev.status = 'rejected'
+                   ) AS has_rejected_step,
+                   CASE
+                       WHEN d.status = 'rejected' THEN 'rejected'
+                       WHEN d.status = 'revision_needed' AND EXISTS(
+                           SELECT 1
+                           FROM document_approval_steps das_rev
+                           WHERE das_rev.document_id = d.id
+                             AND das_rev.status = 'rejected'
+                       ) THEN 'revision_from_approver'
+                       WHEN d.status = 'revision_needed' THEN 'revision_from_staff'
+                       ELSE NULL
+                   END AS revision_origin,
                    COALESCE(ln.letter_number, d.letter_number) AS letter_number,
                    COALESCE(ln.letter_number, d.letter_number) AS document_number,
                    COALESCE(latest_ver.file_path, d.file_path) AS file_path,

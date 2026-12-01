@@ -386,13 +386,31 @@ $docNumber = $doc['document_number'] ?? null;
                 </div>
 
                 <?php if ($isRejected || $isWithdrawn): ?>
+                    <?php
+                        $isPermanentRejected = ($doc['raw_status'] ?? $doc['status'] ?? '') === 'rejected'
+                            || ($doc['revision_origin'] ?? '') === 'rejected';
+                        $isApproverRevision = !$isPermanentRejected && (
+                            ($doc['revision_origin'] ?? '') === 'revision_from_approver'
+                            || !empty($doc['has_rejected_step'])
+                        );
+                    ?>
                     <div style="border-top: 1px solid #DDE3EC; padding-top: 16px; display: flex; justify-content: flex-end;">
-                        <button type="button"
-                                onclick="openRevisionModal(<?= (int) $doc['id'] ?>, '<?= e(addslashes($doc['title'])) ?>', '<?= e(addslashes($doc['code'])) ?>', '<?= e(addslashes($doc['reject_reason'] ?? $doc['withdrawn_reason'] ?? '')) ?>', '<?= e(addslashes($rejectedByName)) ?>')"
-                                style="display: inline-flex; align-items: center; gap: 10px; height: 48px; padding: 0 22px; border-radius: 6px; border: none; background: #0C7D9E; color: #FFFFFF; font-family: var(--font-family); font-size: 16px; font-weight: 700; cursor: pointer; box-shadow: 0px 2px 4px -2px rgba(0, 99, 126, 0.2), 0px 4px 6px -1px rgba(0, 99, 126, 0.2);">
-                            <img src="<?= asset('assets/icons/icon_upload_white.svg') ?>" alt="" style="width: 18px; height: 13px;">
-                            <span>Unggah Ulang</span>
-                        </button>
+                        <?php if ($isPermanentRejected): ?>
+                            <div style="width: 100%; padding: 12px 16px; border-radius: 6px; background: #FEE2E2; border: 1px solid #FECACA; color: #991B1B; font-size: 14px; font-weight: 600;">
+                                Ditolak Permanen — Dokumen ini tidak dapat diunggah ulang.
+                            </div>
+                        <?php elseif ($isApproverRevision): ?>
+                            <div style="width: 100%; padding: 12px 16px; border-radius: 6px; background: #FEF3C7; border: 1px solid #FDE68A; color: #92400E; font-size: 14px; font-weight: 600;">
+                                Revisi sedang ditinjau atau diperbaiki oleh Staff TU. Unggah ulang dinonaktifkan sementara.
+                            </div>
+                        <?php else: ?>
+                            <button type="button"
+                                    onclick="openRevisionModal(<?= (int) $doc['id'] ?>, '<?= e(addslashes($doc['title'])) ?>', '<?= e(addslashes($doc['code'])) ?>', '<?= e(addslashes($doc['reject_reason'] ?? $doc['withdrawn_reason'] ?? '')) ?>', '<?= e(addslashes($rejectedByName)) ?>')"
+                                    style="display: inline-flex; align-items: center; gap: 10px; height: 48px; padding: 0 22px; border-radius: 6px; border: none; background: #0C7D9E; color: #FFFFFF; font-family: var(--font-family); font-size: 16px; font-weight: 700; cursor: pointer; box-shadow: 0px 2px 4px -2px rgba(0, 99, 126, 0.2), 0px 4px 6px -1px rgba(0, 99, 126, 0.2);">
+                                <img src="<?= asset('assets/icons/icon_upload_white.svg') ?>" alt="" style="width: 18px; height: 13px;">
+                                <span>Unggah Ulang</span>
+                            </button>
+                        <?php endif; ?>
                     </div>
                 <?php endif; ?>
             </div>
