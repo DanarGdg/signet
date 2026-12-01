@@ -75,7 +75,7 @@ $isInProgress  = in_array($status, ['in_verification', 'waiting_signature', 'sig
 
 $hasRejectedStepForStaff = false;
 foreach ($steps as $s) {
-    if (($s['status'] ?? '') === 'rejected') {
+    if (($s['status'] ?? '') === 'rejected' && ($s['role_type'] ?? '') !== 'staff_tu') {
         $hasRejectedStepForStaff = true;
         break;
     }
@@ -345,7 +345,7 @@ $canStaffHandle = $isNeedsReview || $isRevisionFromApprover;
                         <p class="card-subtitle">Alur verifikasi <?= e($documentTypeName) ?></p>
                     </div>
                     <?php if (!$isCompleted && (!$isRejected || $isRevisionFromApprover)): ?>
-                    <button type="button" class="btn-ubah-alur-figma" onclick="startForwardFlow(<?= $docId ?>, '<?= e(addslashes($trackingCode)) ?>', '<?= e(addslashes($docTitle)) ?>')">
+                    <button type="button" class="btn-ubah-alur-figma" onclick="startForwardFlow(<?= $docId ?>, '<?= e(addslashes($trackingCode)) ?>', '<?= e(addslashes($docTitle)) ?>', 'change-route')">
                         <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                             <polyline points="16 3 21 3 21 8"></polyline>
                             <line x1="4" y1="20" x2="21" y2="3"></line>
@@ -567,10 +567,20 @@ $canStaffHandle = $isNeedsReview || $isRevisionFromApprover;
                     <line x1="15" y1="9" x2="9" y2="15"></line>
                     <line x1="9" y1="9" x2="15" y2="15"></line>
                 </svg>
-                <span>Tolak Dokumen</span>
+                <span><?= $isRevisionFromApprover ? 'Kembalikan ke Mahasiswa' : 'Tolak Dokumen' ?></span>
             </button>
-            <button type="button" class="btn-decision-forward-figma" id="btnDecisionForward" onclick="startForwardFlow()" disabled title="Lengkapi seluruh kriteria kelayakan berkas awal sebelum meneruskan">
-                <span>Teruskan ke Kaprodi</span>
+            <?php
+                $firstNextStepLabel = '';
+                foreach ($steps as $st) {
+                    if (($st['role_type'] ?? '') !== 'staff_tu' && (int) ($st['step_order'] ?? 0) !== 0) {
+                        $firstNextStepLabel = trim((string) ($st['role_label'] ?? ''));
+                        break;
+                    }
+                }
+                $forwardBtnLabel = $firstNextStepLabel !== '' ? ('Teruskan ke ' . $firstNextStepLabel) : 'Teruskan Dokumen';
+            ?>
+            <button type="button" class="btn-decision-forward-figma" id="btnDecisionForward" disabled onclick="startForwardFlow(<?= $docId ?>, '<?= e(addslashes($trackingCode)) ?>', '<?= e(addslashes($docTitle)) ?>', 'forward')" title="Lengkapi seluruh kriteria kelayakan berkas awal sebelum meneruskan">
+                <span><?= e($forwardBtnLabel) ?></span>
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
                     <polyline points="9 18 15 12 9 6"></polyline>
                 </svg>
@@ -1335,9 +1345,10 @@ $canStaffHandle = $isNeedsReview || $isRevisionFromApprover;
         }
     }
 
-    // Alur Tombol Teruskan (Multi-Step Flow):
-    // 1. Klik 'Teruskan ke Kaprodi' / 'Ubah Alur' -> Muncul modal 'Ubah alur dokumen'
-    function startForwardFlow(docId, code, title) {
+    // Alur Tombol Teruskan / Ubah Alur:
+    // - mode 'forward': langsung buka modal konfirmasi 'Teruskan dokumen' (tanpa memaksa ubah alur)
+    // - mode 'change-route': buka modal 'Ubah alur dokumen' terlebih dahulu
+    function startForwardFlow(docId, code, title, mode = 'forward') {
         const chk1 = document.getElementById('chk1');
         const chk2 = document.getElementById('chk2');
         const chk3 = document.getElementById('chk3');
@@ -1354,7 +1365,11 @@ $canStaffHandle = $isNeedsReview || $isRevisionFromApprover;
             showChecklistRequiredWarning();
             return;
         }
-        openChangeRouteModal(docId, code, title);
+        if (mode === 'change-route') {
+            openChangeRouteModal(docId, code, title);
+        } else {
+            openForwardModal(docId, code, title);
+        }
     }
 
     // 2. Klik 'Simpan Alur' pada Ubah Alur -> Simpan konfigurasi alur & buka modal 'Teruskan dokumen'
@@ -1403,6 +1418,7 @@ $canStaffHandle = $isNeedsReview || $isRevisionFromApprover;
         }
 
         // Sinkronisasi data ke modal teruskan dan timeline detail
+        hasCustomizedRouteInSession = true;
         const currentSteps = savedSteps || window.signetFlowBuilder?.steps || [];
         renderForwardModalPreview(currentSteps, true);
         updateDetailTimeline(currentSteps);
@@ -1423,6 +1439,8 @@ $canStaffHandle = $isNeedsReview || $isRevisionFromApprover;
         openChangeRouteModal(docId, code, title);
     }
 
+    let hasCustomizedRouteInSession = <?= !empty($document['is_route_customized']) ? 'true' : 'false' ?>;
+
     function openForwardModal(docId, code, title) {
         const dId = docId || '<?= $docId ?>';
         const fId = document.getElementById('forwardDocId');
@@ -1437,6 +1455,12 @@ $canStaffHandle = $isNeedsReview || $isRevisionFromApprover;
         }
         const form = document.getElementById('formForwardDoc');
         if (form) form.action = `<?= base_url('/staff/documents/') ?>` + dId + '/forward';
+
+        const currentSteps = window.signetFlowBuilder?.steps || [];
+        if (currentSteps.length > 0) {
+            renderForwardModalPreview(currentSteps, hasCustomizedRouteInSession);
+        }
+
         openModal('modal-forward-doc');
     }
 

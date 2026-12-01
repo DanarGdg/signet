@@ -846,6 +846,8 @@ class DocumentWorkflow {
                 throw new \InvalidArgumentException("Dokumen ID {$documentId} tidak ditemukan.");
             }
 
+            $isFromApprover = self::isRevisionFromApprover($db, $documentId, (string) ($doc['status'] ?? ''));
+
             $updDoc = $db->prepare("
                 UPDATE documents
                 SET status = 'revision_needed', rejection_reason = :reason, updated_at = NOW()
@@ -856,11 +858,28 @@ class DocumentWorkflow {
                 'id'     => $documentId,
             ]);
 
-            $updStep = $db->prepare("
-                UPDATE document_approval_steps
-                SET status = 'rejected', rejection_reason = :reason, action_at = NOW()
-                WHERE document_id = :id AND role_type = 'staff_tu' AND status = 'pending'
-            ");
+            if ($isFromApprover) {
+                // Kembalikan langkah non-staff_tu yang sebelumnya rejected menjadi pending
+                $resetApproverSteps = $db->prepare("
+                    UPDATE document_approval_steps
+                    SET status = 'pending', rejection_reason = NULL, action_at = NULL
+                    WHERE document_id = :id AND role_type != 'staff_tu' AND status = 'rejected'
+                ");
+                $resetApproverSteps->execute(['id' => $documentId]);
+
+                // Tandai langkah staff_tu sebagai rejected dengan alasan baru
+                $updStep = $db->prepare("
+                    UPDATE document_approval_steps
+                    SET status = 'rejected', rejection_reason = :reason, action_at = NOW()
+                    WHERE document_id = :id AND role_type = 'staff_tu'
+                ");
+            } else {
+                $updStep = $db->prepare("
+                    UPDATE document_approval_steps
+                    SET status = 'rejected', rejection_reason = :reason, action_at = NOW()
+                    WHERE document_id = :id AND role_type = 'staff_tu' AND status = 'pending'
+                ");
+            }
             $updStep->execute([
                 'reason' => $reason,
                 'id'     => $documentId,
@@ -937,7 +956,7 @@ class DocumentWorkflow {
             $stmtRej = $db->prepare("
                 SELECT 1
                 FROM document_approval_steps
-                WHERE document_id = :id AND status = 'rejected'
+                WHERE document_id = :id AND role_type != 'staff_tu' AND status = 'rejected'
                 LIMIT 1
             ");
             $stmtRej->execute(['id' => $documentId]);
@@ -2115,7 +2134,7 @@ class DocumentWorkflow {
             SELECT COUNT(*)
             FROM document_approval_steps
             WHERE document_id = :id
-              AND (status = 'rejected' OR (role_type = 'staff_tu' AND status = 'approved'))
+              AND ((role_type != 'staff_tu' AND status = 'rejected') OR (role_type = 'staff_tu' AND status = 'approved'))
         ");
         $stmt->execute(['id' => $documentId]);
         return (int) $stmt->fetchColumn() > 0;

@@ -53,14 +53,14 @@ class DocumentActionController extends Controller {
         }
         if ($docStatus === 'revision_needed') {
             $steps = $this->documentModel->getVerificationSteps($docId);
-            $hasRejectedStep = false;
+            $hasRejectedApproverStep = false;
             foreach ($steps as $st) {
-                if (($st['status'] ?? '') === 'rejected') {
-                    $hasRejectedStep = true;
+                if (($st['status'] ?? '') === 'rejected' && ($st['role_type'] ?? '') !== 'staff_tu') {
+                    $hasRejectedApproverStep = true;
                     break;
                 }
             }
-            if (!$hasRejectedStep) {
+            if (!$hasRejectedApproverStep) {
                 $this->respond($request, $response, false, 'Dokumen sedang menunggu revisi dari mahasiswa.', 422);
                 return;
             }
@@ -117,14 +117,14 @@ class DocumentActionController extends Controller {
         }
         if ($docStatus === 'revision_needed') {
             $steps = $this->documentModel->getVerificationSteps($docId);
-            $hasRejectedStep = false;
+            $hasRejectedApproverStep = false;
             foreach ($steps as $st) {
-                if (($st['status'] ?? '') === 'rejected') {
-                    $hasRejectedStep = true;
+                if (($st['status'] ?? '') === 'rejected' && ($st['role_type'] ?? '') !== 'staff_tu') {
+                    $hasRejectedApproverStep = true;
                     break;
                 }
             }
-            if (!$hasRejectedStep) {
+            if (!$hasRejectedApproverStep) {
                 $this->respond($request, $response, false, 'Dokumen sedang menunggu revisi dari mahasiswa.', 422);
                 return;
             }
@@ -181,14 +181,14 @@ class DocumentActionController extends Controller {
         }
         if ($docStatus === 'revision_needed') {
             $steps = $this->documentModel->getVerificationSteps($docId);
-            $hasRejectedStep = false;
+            $hasRejectedApproverStep = false;
             foreach ($steps as $st) {
-                if (($st['status'] ?? '') === 'rejected') {
-                    $hasRejectedStep = true;
+                if (($st['status'] ?? '') === 'rejected' && ($st['role_type'] ?? '') !== 'staff_tu') {
+                    $hasRejectedApproverStep = true;
                     break;
                 }
             }
-            if (!$hasRejectedStep) {
+            if (!$hasRejectedApproverStep) {
                 $this->respond($request, $response, false, 'Dokumen sedang menunggu revisi dari mahasiswa.', 422);
                 return;
             }
@@ -330,14 +330,14 @@ class DocumentActionController extends Controller {
         }
         if ($docStatus === 'revision_needed') {
             $steps = $this->documentModel->getVerificationSteps($docId);
-            $hasRejectedStep = false;
+            $hasRejectedApproverStep = false;
             foreach ($steps as $st) {
-                if (($st['status'] ?? '') === 'rejected') {
-                    $hasRejectedStep = true;
+                if (($st['status'] ?? '') === 'rejected' && ($st['role_type'] ?? '') !== 'staff_tu') {
+                    $hasRejectedApproverStep = true;
                     break;
                 }
             }
-            if (!$hasRejectedStep) {
+            if (!$hasRejectedApproverStep) {
                 $this->respond($request, $response, false, 'Dokumen sedang menunggu revisi dari mahasiswa.', 422);
                 return;
             }
