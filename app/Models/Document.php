@@ -1151,6 +1151,12 @@ class Document extends Model {
                 COALESCE(au.name, 'Teknik Informatika') AS academic_unit_name,
                 COALESCE(ln.letter_number, d.letter_number, '-') AS letter_number,
                 d.rejection_reason,
+                EXISTS(
+                    SELECT 1
+                    FROM document_approval_steps das_rev
+                    WHERE das_rev.document_id = d.id
+                      AND das_rev.status = 'rejected'
+                ) AS has_rejected_step,
                 d.file_path,
                 d.created_at,
                 d.updated_at
@@ -1605,8 +1611,8 @@ class Document extends Model {
                 ];
             }
 
-            // Hapus langkah pending sebelumnya untuk dokumen ini (pertahankan baris staff_tu)
-            $delStmt = $db->prepare("DELETE FROM document_approval_steps WHERE document_id = :doc_id AND status = 'pending' AND role_type != 'staff_tu'");
+            // Hapus langkah pending atau rejected sebelumnya untuk dokumen ini (pertahankan baris staff_tu)
+            $delStmt = $db->prepare("DELETE FROM document_approval_steps WHERE document_id = :doc_id AND status IN ('pending', 'rejected') AND role_type != 'staff_tu'");
             $delStmt->execute(['doc_id' => $documentId]);
 
             // Masukkan langkah-langkah alur baru

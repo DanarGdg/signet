@@ -194,10 +194,26 @@ $tab = $currentTab ?? 'needs_review';
                                 </div>
                             </td>
                             <td style="text-align: center;">
-                                <div class="badge-status-pill badge-rejected-pill">
-                                    <span class="badge-dot-red"></span>
-                                    <span>Ditolak</span>
-                                </div>
+                                <?php
+                                    $rowStatus = (string) ($doc['status'] ?? '');
+                                    $rowHasRejectedStep = !empty($doc['has_rejected_step']);
+                                ?>
+                                <?php if ($rowStatus === 'revision_needed' && $rowHasRejectedStep): ?>
+                                    <div class="badge-status-pill" style="background: #FEF3C7; color: #B45309; border: 1px solid #FDE68A;">
+                                        <span style="width: 6px; height: 6px; border-radius: 9999px; background: #D97706; display: inline-block;"></span>
+                                        <span>Revisi dari Pejabat</span>
+                                    </div>
+                                <?php elseif ($rowStatus === 'revision_needed'): ?>
+                                    <div class="badge-status-pill" style="background: #F1F5F9; color: #475569; border: 1px solid #CBD5E1;">
+                                        <span style="width: 6px; height: 6px; border-radius: 9999px; background: #64748B; display: inline-block;"></span>
+                                        <span>Menunggu Revisi Mahasiswa</span>
+                                    </div>
+                                <?php else: ?>
+                                    <div class="badge-status-pill badge-rejected-pill">
+                                        <span class="badge-dot-red"></span>
+                                        <span>Ditolak Permanen</span>
+                                    </div>
+                                <?php endif; ?>
                             </td>
                         <?php endif; ?>
 

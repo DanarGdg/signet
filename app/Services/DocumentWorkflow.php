@@ -641,7 +641,8 @@ class DocumentWorkflow {
             if (!$doc) {
                 throw new \InvalidArgumentException("Dokumen ID {$documentId} tidak ditemukan.");
             }
-            if (!in_array($doc['status'], ['checking_staff', 'draft'], true)) {
+            $isRevisionFromApprover = self::isRevisionFromApprover($db, $documentId, (string) ($doc['status'] ?? ''));
+            if (!in_array($doc['status'], ['checking_staff', 'draft'], true) && !$isRevisionFromApprover) {
                 throw new \RuntimeException("Dokumen tidak dalam status checking_staff (status saat ini: {$doc['status']}).");
             }
 
@@ -659,7 +660,7 @@ class DocumentWorkflow {
             // Kustomisasi tahapan oleh Staff TU jika diberikan (ADR 0003)
             if ($customizedSteps !== null && !empty($customizedSteps)) {
                 $isCustomized = 1;
-                $del = $db->prepare("DELETE FROM document_approval_steps WHERE document_id = :id AND status = 'pending' AND role_type != 'staff_tu'");
+                $del = $db->prepare("DELETE FROM document_approval_steps WHERE document_id = :id AND status IN ('pending', 'rejected') AND role_type != 'staff_tu'");
                 $del->execute(['id' => $documentId]);
 
                 $ins = $db->prepare("
@@ -682,6 +683,15 @@ class DocumentWorkflow {
                 }
             }
 
+            if ($isRevisionFromApprover) {
+                $resetRejected = $db->prepare("
+                    UPDATE document_approval_steps
+                    SET status = 'pending', rejection_reason = NULL, action_at = NULL, updated_at = NOW()
+                    WHERE document_id = :id AND status = 'rejected'
+                ");
+                $resetRejected->execute(['id' => $documentId]);
+            }
+
             self::resolvePendingApprovalUsers($db, $doc);
 
             // Cari langkah pertama untuk menentukan status (in_verification vs waiting_signature)
@@ -699,7 +709,7 @@ class DocumentWorkflow {
 
             $upd = $db->prepare("
                 UPDATE documents
-                SET status = :status, current_step = 1, is_route_customized = :is_custom, updated_at = NOW()
+                SET status = :status, current_step = 1, is_route_customized = :is_custom, rejection_reason = NULL, updated_at = NOW()
                 WHERE id = :id
             ");
             $upd->execute([
@@ -1077,7 +1087,7 @@ class DocumentWorkflow {
             if (!$doc) {
                 throw new \InvalidArgumentException("Dokumen ID {$documentId} tidak ditemukan.");
             }
-            if (!in_array((string) $doc['status'], ['submitted', 'checking_staff'], true)) {
+            if (!in_array((string) $doc['status'], ['submitted', 'checking_staff'], true) && !self::isRevisionFromApprover($db, $documentId, (string) $doc['status'])) {
                 throw new \RuntimeException("Dokumen tidak dalam tahap pemeriksaan Staff TU (status saat ini: {$doc['status']}).");
             }
 
@@ -1165,6 +1175,15 @@ class DocumentWorkflow {
 
             if (!$doc) {
                 throw new \InvalidArgumentException("Dokumen ID {$documentId} tidak ditemukan.");
+            }
+
+            if ($isRevisionFromApprover) {
+                $resetRejected = $db->prepare("
+                    UPDATE document_approval_steps
+                    SET status = 'pending', rejection_reason = NULL, action_at = NULL, updated_at = NOW()
+                    WHERE document_id = :id AND status = 'rejected'
+                ");
+                $resetRejected->execute(['id' => $documentId]);
             }
 
             self::resolvePendingApprovalUsers($db, $doc);
@@ -1541,6 +1560,15 @@ class DocumentWorkflow {
 
             if (!$doc) {
                 throw new \InvalidArgumentException("Dokumen ID {$documentId} tidak ditemukan.");
+            }
+
+            if ($isRevisionFromApprover) {
+                $resetRejected = $db->prepare("
+                    UPDATE document_approval_steps
+                    SET status = 'pending', rejection_reason = NULL, action_at = NULL, updated_at = NOW()
+                    WHERE document_id = :id AND status = 'rejected'
+                ");
+                $resetRejected->execute(['id' => $documentId]);
             }
 
             self::resolvePendingApprovalUsers($db, $doc);
@@ -2068,6 +2096,20 @@ class DocumentWorkflow {
      *
      * @return array<int, array<string, mixed>>
      */
+    private static function isRevisionFromApprover(PDO $db, int $documentId, string $docStatus): bool {
+        if ($docStatus !== 'revision_needed') {
+            return false;
+        }
+        $stmt = $db->prepare("
+            SELECT COUNT(*)
+            FROM document_approval_steps
+            WHERE document_id = :id
+              AND (status = 'rejected' OR (role_type = 'staff_tu' AND status = 'approved'))
+        ");
+        $stmt->execute(['id' => $documentId]);
+        return (int) $stmt->fetchColumn() > 0;
+    }
+
     private static function fetchFlowStepsForAudit(PDO $db, int $documentId): array {
         $stmt = $db->prepare("
             SELECT role_label, action_type, approver_user_id

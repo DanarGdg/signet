@@ -46,6 +46,26 @@ class DocumentActionController extends Controller {
             return;
         }
 
+        $docStatus = (string) ($doc['status'] ?? '');
+        if ($docStatus === 'rejected') {
+            $this->respond($request, $response, false, 'Dokumen yang sudah ditolak permanen tidak dapat diubah alurnya.', 422);
+            return;
+        }
+        if ($docStatus === 'revision_needed') {
+            $steps = $this->documentModel->getVerificationSteps($docId);
+            $hasRejectedStep = false;
+            foreach ($steps as $st) {
+                if (($st['status'] ?? '') === 'rejected') {
+                    $hasRejectedStep = true;
+                    break;
+                }
+            }
+            if (!$hasRejectedStep) {
+                $this->respond($request, $response, false, 'Dokumen sedang menunggu revisi dari mahasiswa.', 422);
+                return;
+            }
+        }
+
         $userId = (int) Session::get('user_id');
         $note = trim((string) ($request->input('forward_note') ?? $request->input('decision_note') ?? ''));
         $rawSteps = $request->input('steps');
@@ -90,6 +110,26 @@ class DocumentActionController extends Controller {
             return;
         }
 
+        $docStatus = (string) ($doc['status'] ?? '');
+        if ($docStatus === 'rejected') {
+            $this->respond($request, $response, false, 'Dokumen yang sudah ditolak permanen tidak dapat diubah alurnya.', 422);
+            return;
+        }
+        if ($docStatus === 'revision_needed') {
+            $steps = $this->documentModel->getVerificationSteps($docId);
+            $hasRejectedStep = false;
+            foreach ($steps as $st) {
+                if (($st['status'] ?? '') === 'rejected') {
+                    $hasRejectedStep = true;
+                    break;
+                }
+            }
+            if (!$hasRejectedStep) {
+                $this->respond($request, $response, false, 'Dokumen sedang menunggu revisi dari mahasiswa.', 422);
+                return;
+            }
+        }
+
         $reason = trim((string) $request->input('rejection_reason', ''));
         $rejectType = (string) $request->input('reject_type', 'revision_needed'); // 'revision_needed' or 'rejected'
 
@@ -132,6 +172,26 @@ class DocumentActionController extends Controller {
         if (!$doc || $this->scopeDenied($docId)) {
             $this->respond($request, $response, false, 'Dokumen tidak ditemukan.', 404);
             return;
+        }
+
+        $docStatus = (string) ($doc['status'] ?? '');
+        if ($docStatus === 'rejected') {
+            $this->respond($request, $response, false, 'Dokumen yang sudah ditolak permanen tidak dapat diubah alurnya.', 422);
+            return;
+        }
+        if ($docStatus === 'revision_needed') {
+            $steps = $this->documentModel->getVerificationSteps($docId);
+            $hasRejectedStep = false;
+            foreach ($steps as $st) {
+                if (($st['status'] ?? '') === 'rejected') {
+                    $hasRejectedStep = true;
+                    break;
+                }
+            }
+            if (!$hasRejectedStep) {
+                $this->respond($request, $response, false, 'Dokumen sedang menunggu revisi dari mahasiswa.', 422);
+                return;
+            }
         }
 
         $reason = trim((string) $request->input('route_change_reason', ''));
@@ -261,6 +321,26 @@ class DocumentActionController extends Controller {
         if (!$doc || $this->scopeDenied($docId)) {
             $this->respond($request, $response, false, 'Dokumen tidak ditemukan.', 404);
             return;
+        }
+
+        $docStatus = (string) ($doc['status'] ?? '');
+        if ($docStatus === 'rejected') {
+            $this->respond($request, $response, false, 'Dokumen yang sudah ditolak permanen tidak dapat diubah alurnya.', 422);
+            return;
+        }
+        if ($docStatus === 'revision_needed') {
+            $steps = $this->documentModel->getVerificationSteps($docId);
+            $hasRejectedStep = false;
+            foreach ($steps as $st) {
+                if (($st['status'] ?? '') === 'rejected') {
+                    $hasRejectedStep = true;
+                    break;
+                }
+            }
+            if (!$hasRejectedStep) {
+                $this->respond($request, $response, false, 'Dokumen sedang menunggu revisi dari mahasiswa.', 422);
+                return;
+            }
         }
 
         $file = $_FILES['revision_file'] ?? null;

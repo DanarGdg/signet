@@ -72,9 +72,19 @@ $isNeedsReview = in_array($status, ['submitted', 'checking_staff']);
 $isCompleted   = in_array($status, ['completed', 'signed']);
 $isRejected    = in_array($status, ['rejected', 'revision_needed']);
 $isInProgress  = in_array($status, ['in_verification', 'waiting_signature', 'signed_by_kaprodi', 'in_progress', 'verified_by_staff']);
+
+$hasRejectedStepForStaff = false;
+foreach ($steps as $s) {
+    if (($s['status'] ?? '') === 'rejected') {
+        $hasRejectedStepForStaff = true;
+        break;
+    }
+}
+$isRevisionFromApprover = ($status === 'revision_needed' && $hasRejectedStepForStaff);
+$canStaffHandle = $isNeedsReview || $isRevisionFromApprover;
 ?>
 
-<div class="staff-detail-page-container <?= $isNeedsReview ? 'has-sticky-bar' : '' ?>">
+<div class="staff-detail-page-container <?= $canStaffHandle ? 'has-sticky-bar' : '' ?>">
     <!-- Header Dokumen & Tombol Kembali Sejajar di Kanan (Figma #230:896 - #230:913) -->
     <div class="staff-detail-header-row">
         <div class="staff-detail-header-left">
@@ -123,7 +133,7 @@ $isInProgress  = in_array($status, ['in_verification', 'waiting_signature', 'sig
                 <line x1="12" y1="16" x2="12.01" y2="16"></line>
             </svg>
             <div>
-                <strong>Alasan Penolakan / Catatan Revisi:</strong>
+                <strong><?= $isRevisionFromApprover ? 'Catatan Revisi dari Dosen / Pejabat:' : 'Alasan Penolakan / Catatan Revisi:' ?></strong>
                 <p style="margin: 4px 0 0 0;"><?= e($rejectionReason ?: 'Format tanggal dan nomor halaman belum sesuai template terbaru.') ?></p>
             </div>
         </div>
@@ -159,7 +169,7 @@ $isInProgress  = in_array($status, ['in_verification', 'waiting_signature', 'sig
         </div>
 
         <!-- Baris 2: Sub-actions Toolbar (Figma #230:931 - #230:942) -->
-        <?php if ($isNeedsReview): ?>
+        <?php if ($canStaffHandle): ?>
         <div class="doc-preview-sub-actions">
             <div class="doc-preview-action-buttons">
                 <a href="<?= base_url('/documents/download/' . $docId) ?>" class="btn-preview-outline-action" title="Unduh Berkas">
@@ -204,7 +214,7 @@ $isInProgress  = in_array($status, ['in_verification', 'waiting_signature', 'sig
         <!-- KOLOM KIRI: Checklist & Info Pengajuan     -->
         <!-- ========================================== -->
         <div class="meta-col-left">
-            <?php if ($isNeedsReview): ?>
+            <?php if ($canStaffHandle): ?>
             <!-- Card 1: Checklist Verifikasi (Figma #230:1063 - #230:1097) -->
             <div class="detail-sidebar-card" id="checklistCard">
                 <div class="card-header-flex">
@@ -334,7 +344,7 @@ $isInProgress  = in_array($status, ['in_verification', 'waiting_signature', 'sig
                         <h3 class="card-title">Alur dokumen</h3>
                         <p class="card-subtitle">Alur verifikasi <?= e($documentTypeName) ?></p>
                     </div>
-                    <?php if (!$isCompleted && !$isRejected): ?>
+                    <?php if (!$isCompleted && (!$isRejected || $isRevisionFromApprover)): ?>
                     <button type="button" class="btn-ubah-alur-figma" onclick="startForwardFlow(<?= $docId ?>, '<?= e(addslashes($trackingCode)) ?>', '<?= e(addslashes($docTitle)) ?>')">
                         <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                             <polyline points="16 3 21 3 21 8"></polyline>
@@ -540,7 +550,7 @@ $isInProgress  = in_array($status, ['in_verification', 'waiting_signature', 'sig
 <!-- SECTION 4: STICKY BOTTOM BAR KEPUTUSAN PEMERIKSAAN (100% WIDTH) -->
 <!-- HANYA DITAMPILKAN PADA DOKUMEN STATUS PERLU DIPERIKSA (Figma #230:1207) -->
 <!-- ============================================================== -->
-<?php if ($isNeedsReview): ?>
+<?php if ($canStaffHandle): ?>
     <div class="staff-decision-bar-sticky">
         <div class="decision-card-label">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#0C7D9E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
