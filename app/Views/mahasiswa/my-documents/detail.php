@@ -176,35 +176,105 @@ $docNumber = $doc['document_number'] ?? null;
     <!-- PDF Viewer -->
     <div style="background: var(--white); border: 1px solid var(--stroke); border-radius: 4px; padding: 24px; box-shadow: 0px 1px 2px rgba(0, 0, 0, 0.25);">
 
-        <?php if (!empty($hasAdminRevision) && !empty($adminVersion)): ?>
-            <?php
-                $activeVerNum    = (int) ($activeVersion['version_no'] ?? 1);
-                $studentVerNum   = (int) ($studentVersion['version_no'] ?? 1);
-                $adminVerNum     = (int) ($adminVersion['version_no'] ?? 2);
-                $isStudentActive = ($activeVerNum === $studentVerNum);
-            ?>
-            <div style="display: flex; justify-content: flex-end; margin-bottom: 16px;">
-                <div style="display: inline-flex; gap: 6px; padding: 4px; background: #F1F5F9; border-radius: 6px;">
-                    <a href="<?= base_url('/my-documents/' . $doc['id'] . '?v=' . $studentVerNum) ?>"
-                       style="display: inline-block; text-decoration: none; padding: 8px 16px; background: <?= $isStudentActive ? 'var(--primary)' : 'transparent' ?>; color: <?= $isStudentActive ? '#fff' : 'var(--text-secondary)' ?>; border-radius: 4px; font-size: 14px; font-weight: <?= $isStudentActive ? '600' : '500' ?>;">
-                        Berkas Anda (v<?= $studentVerNum ?>)
-                    </a>
-                    <a href="<?= base_url('/my-documents/' . $doc['id'] . '?v=' . $adminVerNum) ?>"
-                       style="display: inline-block; text-decoration: none; padding: 8px 16px; background: <?= !$isStudentActive ? 'var(--primary)' : 'transparent' ?>; color: <?= !$isStudentActive ? '#fff' : 'var(--text-secondary)' ?>; border-radius: 4px; font-size: 14px; font-weight: <?= !$isStudentActive ? '600' : '500' ?>;">
-                        Perbaikan TU (v<?= $adminVerNum ?>)
-                    </a>
+        <?php
+            $versions = $versions ?? [];
+            $studentVersionOptions = \App\Models\DocumentVersion::formatVersionOptions($versions);
+            $activeVerNum = (int) ($activeVersion['version_number'] ?? $activeVersion['version_no'] ?? 1);
+            $activeRawPath = !empty($activeVersion['file_path']) ? (string) $activeVersion['file_path'] : (string) ($doc['file_path'] ?? '');
+            $activeFileName = $activeRawPath !== '' ? basename($activeRawPath) : (($doc['title'] ?? 'dokumen') . '.pdf');
+            $activeFileSize = resolve_document_file_size($doc, $activeVersion ?? null);
+            $displayStudentFileInfo = $activeFileName . ' · ' . format_file_size($activeFileSize);
+            $studentVersionMap = [];
+            foreach ($studentVersionOptions as $opt) {
+                $vNo = (int) $opt['version_number'];
+                $vPath = (string) ($opt['file_path'] ?? '');
+                $vFileName = $vPath !== '' ? basename($vPath) : $activeFileName;
+                $vSize = resolve_document_file_size($doc, $opt);
+                $isTuRev = in_array($opt['uploader_role'], ['staff_tu', 'admin', 'master_admin'], true) && empty($opt['is_final']);
+                $studentVersionMap[$vNo] = [
+                    'url'        => base_url('/my-documents/' . $doc['id'] . '/download?inline=1&version=' . $vNo) . '#toolbar=1&navpanes=0',
+                    'info'       => $vFileName . ' · ' . format_file_size($vSize),
+                    'is_tu_rev'  => $isTuRev,
+                    'banner'     => $isTuRev
+                        ? trim(($opt['uploader_name'] ?: 'Staff TU') . ' ' . ($opt['note'] ?: 'memperbaiki format dokumen') . (!empty($opt['created_at']) ? ' pada ' . formatTanggalDetail($opt['created_at']) : '') . '.')
+                        : '',
+                ];
+            }
+            $activeVerMeta = $studentVersionMap[$activeVerNum] ?? null;
+        ?>
+
+        <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 16px; margin-bottom: 16px; padding-bottom: 14px; border-bottom: 1px solid #E2E8F0;">
+            <div style="display: flex; flex-direction: column; gap: 4px; min-width: 0;">
+                <div style="font-size: 11px; font-weight: 700; color: #5B6B82; letter-spacing: 0.06em; text-transform: uppercase;">
+                    PRATINJAU DOKUMEN
+                </div>
+                <div style="display: flex; align-items: center; gap: 6px; font-family: 'IBM Plex Mono', monospace; font-size: 13px; font-weight: 500; color: #1E293B; word-break: break-all;">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#0C7D9E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink: 0;">
+                        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                        <polyline points="14 2 14 8 20 8"></polyline>
+                    </svg>
+                    <span id="studentDocPreviewFileInfo"><?= e($displayStudentFileInfo) ?></span>
                 </div>
             </div>
 
-            <div style="background: #E6F4F8; border: 1px solid #BAE6FD; border-radius: 4px; padding: 14px 16px; font-size: 15px; color: #0369A1; margin-bottom: 16px; display: flex; align-items: center; gap: 10px;">
-                <img src="<?= asset('assets/icons/icon_info.svg') ?>" alt="" style="width: 20px; height: 20px; flex-shrink: 0;">
-                <span><?= e($adminVersion['uploader_name'] ?? 'Staff TU') ?> <?= !empty($adminVersion['note']) ? e($adminVersion['note']) : 'memperbaiki format dokumen' ?> pada <?= formatTanggalDetail($adminVersion['created_at'] ?? null) ?>.</span>
-            </div>
-        <?php endif; ?>
+            <?php if (count($studentVersionOptions) > 1): ?>
+                <div style="display: inline-flex; align-items: center; gap: 10px;">
+                    <label for="studentDocVersionSelect" style="font-size: 14px; font-weight: 600; color: #475569;">Versi berkas:</label>
+                    <select id="studentDocVersionSelect"
+                            onchange="switchStudentDocVersion(Number(this.value))"
+                            aria-label="Pilih versi dokumen"
+                            style="min-width: 240px; padding: 8px 12px; font-size: 14px; font-weight: 600; color: #1E293B; background: #FFFFFF; border: 1px solid #CBD5E1; border-radius: 6px; cursor: pointer; outline: none;">
+                        <?php foreach ($studentVersionOptions as $opt): ?>
+                            <option value="<?= (int) $opt['version_number'] ?>" <?= (int) $opt['version_number'] === $activeVerNum ? 'selected' : '' ?>>
+                                <?= e($opt['label']) ?>
+                            </option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
+            <?php endif; ?>
+        </div>
+
+        <div id="studentTuRevisionBanner" style="background: #E6F4F8; border: 1px solid #BAE6FD; border-radius: 4px; padding: 14px 16px; font-size: 15px; color: #0369A1; margin-bottom: 16px; display: <?= ($activeVerMeta && $activeVerMeta['is_tu_rev']) ? 'flex' : 'none' ?>; align-items: center; gap: 10px;">
+            <img src="<?= asset('assets/icons/icon_info.svg') ?>" alt="" style="width: 20px; height: 20px; flex-shrink: 0;">
+            <span id="studentTuRevisionBannerText"><?= e($activeVerMeta['banner'] ?? '') ?></span>
+        </div>
 
         <div style="width: 100%; height: 85vh; min-height: 720px; border: 1px solid var(--stroke); border-radius: 4px; overflow: hidden; background: #525659;">
-            <iframe src="<?= e($pdfUrl) ?>#toolbar=1&navpanes=0" style="width: 100%; height: 100%; border: none;" type="application/pdf"></iframe>
+            <iframe id="studentDocPreviewIframe" src="<?= e($pdfUrl) ?>#toolbar=1&navpanes=0" style="width: 100%; height: 100%; border: none;" type="application/pdf"></iframe>
         </div>
+
+        <?php if (count($studentVersionOptions) > 1): ?>
+            <script>
+            const studentDocVersionMap = <?= json_encode($studentVersionMap, JSON_UNESCAPED_SLASHES) ?>;
+            function switchStudentDocVersion(ver) {
+                const meta = studentDocVersionMap[ver];
+                if (!meta) return;
+                const iframe = document.getElementById('studentDocPreviewIframe');
+                if (iframe && meta.url) {
+                    iframe.src = meta.url;
+                }
+                const infoEl = document.getElementById('studentDocPreviewFileInfo');
+                if (infoEl && meta.info) {
+                    infoEl.textContent = meta.info;
+                }
+                const banner = document.getElementById('studentTuRevisionBanner');
+                const bannerText = document.getElementById('studentTuRevisionBannerText');
+                if (banner && bannerText) {
+                    if (meta.is_tu_rev && meta.banner) {
+                        bannerText.textContent = meta.banner;
+                        banner.style.display = 'flex';
+                    } else {
+                        banner.style.display = 'none';
+                    }
+                }
+                if (window.history && typeof window.history.replaceState === 'function') {
+                    const url = new URL(window.location.href);
+                    url.searchParams.set('v', String(ver));
+                    window.history.replaceState({}, '', url.toString());
+                }
+            }
+            </script>
+        <?php endif; ?>
 
         <div style="display: flex; justify-content: flex-start; align-items: center; padding-top: 16px; margin-top: 16px; border-top: 1px solid var(--stroke); flex-wrap: wrap; gap: 24px; font-size: 14px; color: #5B6B82;">
             <div style="display: flex; align-items: center; gap: 8px;">
@@ -417,7 +487,6 @@ $docNumber = $doc['document_number'] ?? null;
                                             <span style="<?= $chipStyle ?> background: #FEE2E2; color: #DC2626;">Ditolak</span>
                                         </div>
                                         <div style="font-size: 14px; color: #5B6B82; margin-top: 2px;"><?= e($r['sub']) ?></div>
-                                        <div style="font-size: 14px; font-weight: 600; color: #DC2626; margin-top: 4px;">Ditolak atau perlu perbaikan berkas</div>
                                     </div>
                                 </div>
                                 <span style="font-size: 14px; font-weight: 600; color: #991B1B; white-space: nowrap;"><?= e(formatTanggalDetail($r['date'] ?? $doc['updated_at'] ?? null, 'short')) ?></span>

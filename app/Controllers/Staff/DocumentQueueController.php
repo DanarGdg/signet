@@ -291,10 +291,13 @@ class DocumentQueueController extends Controller {
 
         // Ambil riwayat versi berkas dokumen
         $versions = $this->documentVersionModel->getByDocumentId($docId);
-        $hasVersion2 = false;
+        $hasTuRevision = false;
         foreach ($versions as $v) {
-            if ((int) ($v['version_number'] ?? $v['version_no'] ?? 0) === 2) {
-                $hasVersion2 = true;
+            if (
+                in_array($v['uploader_role'] ?? '', ['staff_tu', 'admin', 'master_admin'], true)
+                && empty($v['is_final'])
+            ) {
+                $hasTuRevision = true;
                 break;
             }
         }
@@ -324,7 +327,7 @@ class DocumentQueueController extends Controller {
             'backTab'       => $backTab,
             'pdfUrl'        => $pdfUrl,
             'versions'      => $versions,
-            'hasVersion2'   => $hasVersion2,
+            'hasTuRevision' => $hasTuRevision,
         ], 'staff');
     }
 
@@ -347,8 +350,16 @@ class DocumentQueueController extends Controller {
             return;
         }
 
-        // Periksa apakah berkas fisik PDF tersedia
-        $targetFilePath = resolve_stored_file_path($doc['file_path'] ?? null);
+        // Periksa apakah berkas fisik PDF tersedia (mendukung ?v= untuk versi spesifik)
+        $requestedVersion = (int) $request->input('v', 0);
+        $rawPath = $doc['file_path'] ?? null;
+        if ($requestedVersion > 0) {
+            $verRow = $this->documentVersionModel->getByDocumentIdAndVersion($docId, $requestedVersion);
+            if ($verRow && !empty($verRow['file_path'])) {
+                $rawPath = $verRow['file_path'];
+            }
+        }
+        $targetFilePath = resolve_stored_file_path($rawPath);
 
         if ($targetFilePath && str_ends_with(strtolower($targetFilePath), '.pdf')) {
             if (ob_get_level()) ob_end_clean();

@@ -1255,6 +1255,12 @@ body.modal-open #docIframeContainer {
     background: var(--primary-hover);
 }
 
+.btn-staff-submit-primary:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+    pointer-events: none;
+}
+
 .btn-staff-submit-danger {
     padding: 9px 20px;
     font-size: 13px;
@@ -1850,6 +1856,33 @@ body.modal-open #docIframeContainer {
     color: #DC2626;
 }
 
+.detail-alert-box {
+    display: flex;
+    align-items: flex-start;
+    gap: 14px;
+    padding: 16px 20px;
+    border-radius: 6px;
+    font-size: 14px;
+    line-height: 1.5;
+    border: 1px solid #E2E8F0;
+    background: #F8FAFC;
+    color: #334155;
+}
+
+.detail-alert-box.danger {
+    background: #FEF2F2;
+    border-color: #FECACA;
+    border-left: 4px solid #DC2626;
+    color: #7F1D1D;
+}
+
+.detail-alert-box.danger strong {
+    display: block;
+    font-size: 15px;
+    font-weight: 700;
+    color: #991B1B;
+}
+
 /* SECTION 2: Card Pratinjau Dokumen Full-Width (Figma #230:914 & #230:915) */
 .doc-preview-card-full {
     width: 100%;
@@ -1898,6 +1931,31 @@ body.modal-open #docIframeContainer {
 .doc-preview-version-pills {
     display: inline-flex;
     gap: 8px;
+}
+
+.doc-preview-version-select-wrap {
+    display: inline-flex;
+    align-items: center;
+}
+
+.staff-version-select {
+    min-width: 240px;
+    padding: 7px 12px;
+    font-size: 13px;
+    font-weight: 600;
+    color: #1E293B;
+    background: #FFFFFF;
+    border: 1px solid #CBD5E1;
+    border-radius: 6px;
+    cursor: pointer;
+    outline: none;
+    transition: border-color 0.15s, box-shadow 0.15s;
+}
+
+.staff-version-select:hover,
+.staff-version-select:focus {
+    border-color: #0C7D9E;
+    box-shadow: 0 0 0 3px rgba(12, 125, 158, 0.12);
 }
 
 .btn-version-pill {
@@ -2343,6 +2401,17 @@ body.modal-open #docIframeContainer {
     border: 1.5px solid #CBD5E1;
 }
 
+.step-circle.rejected {
+    background: #DC2626;
+    color: #FFFFFF;
+}
+
+.step-circle.stopped {
+    background: #F1F5F9;
+    border: 1.5px solid #CBD5E1;
+    color: #94A3B8;
+}
+
 .pulse-inner-dot {
     width: 10px;
     height: 10px;
@@ -2374,8 +2443,13 @@ body.modal-open #docIframeContainer {
 }
 
 .timeline-step-row.pending .step-title,
-.timeline-step-row.final .step-title {
+.timeline-step-row.final .step-title,
+.timeline-step-row.stopped .step-title {
     color: #64748B;
+}
+
+.timeline-step-row.rejected .step-title {
+    color: #991B1B;
 }
 
 .step-subtitle {
@@ -2385,7 +2459,8 @@ body.modal-open #docIframeContainer {
 }
 
 .timeline-step-row.pending .step-subtitle,
-.timeline-step-row.final .step-subtitle {
+.timeline-step-row.final .step-subtitle,
+.timeline-step-row.stopped .step-subtitle {
     color: #94A3B8;
 }
 
@@ -2414,6 +2489,16 @@ body.modal-open #docIframeContainer {
 .timeline-step-badge.pending-sign {
     background: #FEF3C7;
     color: #D97706;
+}
+
+.timeline-step-badge.rejected {
+    background: #FEE2E2;
+    color: #DC2626;
+}
+
+.timeline-step-badge.stopped {
+    background: #F1F5F9;
+    color: #64748B;
 }
 
 /* SECTION 4: Sticky Bottom Bar Keputusan Pemeriksaan (Figma #230:1207 / #230:846) */
@@ -2528,8 +2613,10 @@ body.modal-open #docIframeContainer {
     transition: background 0.15s;
 }
 
-.upload-dropzone-box:hover {
+.upload-dropzone-box:hover,
+.upload-dropzone-box.dragover {
     background: #E0F2FE;
+    border-color: #096A86;
 }/* ===================================================
    Tombol aksi tabel: ikon kotak 40x40 + tooltip hover
    =================================================== */

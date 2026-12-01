@@ -169,7 +169,7 @@ async function stampPdf() {
             if (hasMarkerNomor) {
                 const nomorMarker = markers.nomor_surat;
                 nomorPageObj = resolvePage(nomorMarker);
-                drawWhiteCover(nomorPageObj, nomorMarker, Math.max(0, nomorMarker.x - 4), nomorMarker.y - 4, 120, 16);
+                drawWhiteCover(nomorPageObj, nomorMarker, Math.max(0, nomorMarker.x - 2), nomorMarker.y - 4, 120, 16);
             }
 
             if (hasMarkerQr) {

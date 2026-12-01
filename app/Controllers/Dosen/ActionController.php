@@ -139,6 +139,8 @@ class ActionController extends Controller {
             'dari_mahasiswa' => 'dari-mahasiswa'
         ];
 
+        $versions = (new \App\Models\DocumentVersion())->getByDocumentId((int) $id);
+
         $this->render('dosen.perlu-tindakan.detail', [
             'title'       => $doc['title'],
             'user'        => $user,
@@ -147,6 +149,7 @@ class ActionController extends Controller {
             'listUrl'     => $modePaths[$mode] ?? '/dosen/beranda',
             'fileUrl'     => '/dosen/perlu-tindakan/' . ($modeSlugs[$mode] ?? 'acc') . '/' . (int) $id . '/pdf',
             'document'    => $doc,
+            'versions'    => $versions,
             'breadcrumbs' => [
                 ['label' => 'Perlu Tindakan', 'url' => $modePaths[$mode] ?? '/dosen/beranda'],
                 ['label' => $modeLabels[$mode] ?? 'Detail', 'url' => $modePaths[$mode] ?? '/dosen/beranda'],
@@ -202,7 +205,15 @@ class ActionController extends Controller {
             exit;
         }
 
-        $filePath = resolve_stored_file_path($doc['file_path'] ?? null);
+        $requestedVersion = (int) $request->input('v', 0);
+        $rawPath = $doc['file_path'] ?? null;
+        if ($requestedVersion > 0) {
+            $verRow = (new \App\Models\DocumentVersion())->getByDocumentIdAndVersion((int) $id, $requestedVersion);
+            if ($verRow && !empty($verRow['file_path'])) {
+                $rawPath = $verRow['file_path'];
+            }
+        }
+        $filePath = resolve_stored_file_path($rawPath);
 
         if (!$filePath) {
             $response->setStatusCode(404);

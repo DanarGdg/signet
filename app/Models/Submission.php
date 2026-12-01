@@ -273,11 +273,15 @@ class Submission extends Model {
             SELECT d.*, dt.name AS document_type_name
             FROM {$this->table} d
             JOIN document_types dt ON d.document_type_id = dt.id
-            WHERE d.id = :id AND (d.applicant_user_id = :user_id OR d.created_by = :user_id)
+            WHERE d.id = :id AND (d.applicant_user_id = :applicant_user_id OR d.created_by = :created_by)
             LIMIT 1
         ";
         $stmt = $this->db->prepare($sql);
-        $stmt->execute(['id' => $documentId, 'user_id' => $userId]);
+        $stmt->execute([
+            'id'                => $documentId,
+            'applicant_user_id' => $userId,
+            'created_by'        => $userId,
+        ]);
         $row = $stmt->fetch();
         return $row ?: null;
     }

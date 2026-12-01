@@ -110,6 +110,16 @@ class StaffQueueVerificationModalTest {
         if (strpos($view, 'startForwardFlow') === false) {
             throw new RuntimeException("Hook startForwardFlow tidak ditemukan dalam detail.php");
         }
+
+        // Pastikan kotak informasi "Verifikator / Penandatangan Definitif" tidak lagi dirender
+        if (strpos($view, '<span>Verifikator / Penandatangan</span>') !== false || strpos($view, '>Definitif<') !== false) {
+            throw new RuntimeException("Blok informasi 'Verifikator / Penandatangan Definitif' harus dihapus dari detail.php");
+        }
+
+        // Pastikan FlowBuilder menyaring langkah staff_tu / step_order = 0 agar tidak duplikat dengan Langkah 1 terkunci
+        if (strpos($view, "role_type || '') !== 'staff_tu'") === false || strpos($view, 'Number(s.step_order) !== 0') === false) {
+            throw new RuntimeException("FlowBuilder harus menyaring langkah staff_tu / step_order = 0 dari initialStepsData");
+        }
     }
 
     public function testDetailViewSeparatesDocumentTypeFromPerihal(): void {

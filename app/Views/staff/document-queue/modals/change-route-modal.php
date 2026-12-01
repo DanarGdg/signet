@@ -43,22 +43,26 @@
                             <!-- Inputs: Posisi & Aksi -->
                             <div style="display: flex; align-items: center; gap: 12px; flex: 1;">
                                 <!-- Posisi -->
-                                <div style="display: flex; flex-direction: column; gap: 4px;">
+                                <div style="display: flex; flex-direction: column; gap: 4px; flex: 1;">
                                     <label style="font-size: 12px; color: #64748B; margin: 0;">Posisi</label>
                                     <div style="position: relative;">
-                                        <select class="staff-flow-select" disabled style="padding: 6px 30px 6px 12px; background: #FFFFFF; border: 1px solid #CBD5E1; border-radius: 4px; font-size: 14px; color: #1E293B; outline: none; appearance: none; cursor: default;">
-                                            <option selected>Periksa</option>
+                                        <select class="staff-flow-select" disabled style="width: 100%; padding: 6px 30px 6px 12px; background: #FFFFFF; border: 1px solid #CBD5E1; border-radius: 4px; font-size: 14px; color: #1E293B; outline: none; appearance: none; cursor: default;">
+                                            <?php
+                                                $tuScopePrefix = (($documentType['review_scope'] ?? '') === 'jurusan') ? 'Staff TU Jurusan ' : 'Staff TU Program Studi ';
+                                                $tuUnitLabel = $tuScopePrefix . ($submitter['academic_unit_name'] ?? ($academicUnit['name'] ?? '-'));
+                                            ?>
+                                            <option selected><?= e($tuUnitLabel) ?></option>
                                         </select>
                                         <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#64748B" stroke-width="2" style="position: absolute; right: 10px; top: 50%; transform: translateY(-50%); pointer-events: none;"><polyline points="6 9 12 15 18 9"></polyline></svg>
                                     </div>
                                 </div>
 
                                 <!-- Aksi -->
-                                <div style="display: flex; flex-direction: column; gap: 4px; flex: 1;">
+                                <div style="display: flex; flex-direction: column; gap: 4px;">
                                     <label style="font-size: 12px; color: #64748B; margin: 0;">Aksi</label>
                                     <div style="position: relative;">
-                                        <select class="staff-flow-select" disabled style="width: 100%; padding: 6px 30px 6px 12px; background: #FFFFFF; border: 1px solid #CBD5E1; border-radius: 4px; font-size: 14px; color: #1E293B; outline: none; appearance: none; cursor: default;">
-                                            <option selected>Staff TU Program Studi <?= e($submitter['academic_unit_name'] ?? '-') ?></option>
+                                        <select class="staff-flow-select" disabled style="padding: 6px 30px 6px 12px; background: #FFFFFF; border: 1px solid #CBD5E1; border-radius: 4px; font-size: 14px; color: #1E293B; outline: none; appearance: none; cursor: default;">
+                                            <option selected>Periksa</option>
                                         </select>
                                         <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#64748B" stroke-width="2" style="position: absolute; right: 10px; top: 50%; transform: translateY(-50%); pointer-events: none;"><polyline points="6 9 12 15 18 9"></polyline></svg>
                                     </div>
@@ -103,14 +107,14 @@
                 </div>
 
                 <!-- Template Placeholder Warning Banner (Frame 517 #233:2698) -->
-                <div id="flowAlertWarning" style="background: #FFF7ED; border: 1px solid #FED7AA; border-radius: 8px; padding: 10px 14px; display: flex; align-items: flex-start; gap: 10px; margin-bottom: 16px;">
+                <div id="flowAlertWarning" style="background: #FFF7ED; border: 1px solid #FED7AA; border-radius: 8px; padding: 10px 14px; display: none; align-items: flex-start; gap: 10px; margin-bottom: 16px;">
                     <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#C2410C" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink: 0; margin-top: 1px;">
                         <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path>
                         <line x1="12" y1="9" x2="12" y2="13"></line>
                         <line x1="12" y1="17" x2="12.01" y2="17"></line>
                     </svg>
                     <div style="font-size: 13px; color: #1E293B; line-height: 1.5;">
-                        Penanda <span style="background: rgba(254, 243, 199, 0.8); padding: 1px 4px; border-radius: 4px; font-family: 'IBM Plex Mono', monospace; font-size: 12px; font-weight: 700; color: #1E293B;">{{ttd_kaprodi}}</span> di dokumen tidak akan terisi. Hapus penanda atau unggah perbaikan sebelum meneruskan.
+                        Penanda <span id="flowAlertWarningMarkers" style="background: rgba(254, 243, 199, 0.8); padding: 1px 4px; border-radius: 4px; font-family: 'IBM Plex Mono', monospace; font-size: 12px; font-weight: 700; color: #1E293B;">{{ttd_kaprodi}}</span> di dokumen tidak akan terisi. Hapus penanda atau unggah perbaikan sebelum meneruskan.
                     </div>
                 </div>
 
@@ -124,9 +128,8 @@
                         name="route_change_reason" 
                         rows="2" 
                         style="width: 100%; box-sizing: border-box; padding: 10px 12px; background: #FFFFFF; border: 1px solid #CBD5E1; border-radius: 8px; font-size: 14px; font-family: inherit; color: #1E293B; outline: none; resize: vertical;" 
-                        placeholder="Kaprodi hanya perlu menyetujui untuk dokumen ini." 
-                        required>Kaprodi hanya perlu menyetujui untuk dokumen ini.</textarea>
-                    <div style="font-size: 11px; color: #64748B; margin-top: 4px;">Dicatat dalam log: nama, waktu, dan alasan.</div>
+                        placeholder="Contoh: Kaprodi hanya perlu menyetujui untuk dokumen ini." 
+                        required></textarea>
                 </div>
             </div>
 

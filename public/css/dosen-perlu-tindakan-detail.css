@@ -209,8 +209,36 @@
 .dptd-file-header {
     padding: 24px 24px 18px 24px;
     display: flex;
-    flex-direction: column;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
     gap: 16px;
+}
+
+.dptd-version-select-wrap {
+    display: inline-flex;
+    align-items: center;
+}
+
+.dptd-version-select {
+    min-width: 240px;
+    padding: 8px 12px;
+    font-size: 13px;
+    font-weight: 600;
+    color: #1E293B;
+    background: #FFFFFF;
+    border: 1px solid #CBD5E1;
+    border-radius: 6px;
+    cursor: pointer;
+    outline: none;
+    transition: border-color 0.15s, box-shadow 0.15s;
+}
+
+.dptd-version-select:hover,
+.dptd-version-select:focus {
+    border-color: #0C7D9E;
+    box-shadow: 0 0 0 3px rgba(12, 125, 158, 0.12);
 }
 
 .dptd-file-info {
@@ -897,6 +925,15 @@ body.modal-open {
     margin: 10px 0 0;
     color: #475569;
     font-size: 13px;
+}
+
+.dptd-signature-preview-status.is-error {
+    padding: 8px 12px;
+    border: 1px solid #FECACA;
+    border-radius: 4px;
+    background: #FEF2F2;
+    color: #991B1B;
+    font-weight: 500;
 }
 
 /* Header Modal */

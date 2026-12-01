@@ -26,7 +26,10 @@
             signaturePreviewFrame.src = 'about:blank';
         }
         if (signaturePreviewConfirm) signaturePreviewConfirm.disabled = true;
-        if (signaturePreviewStatus) signaturePreviewStatus.textContent = 'Pratinjau belum dimuat.';
+        if (signaturePreviewStatus) {
+            signaturePreviewStatus.classList.remove('is-error');
+            signaturePreviewStatus.textContent = 'Pratinjau belum dimuat.';
+        }
     }
 
     function loadSignaturePreview() {
@@ -36,6 +39,7 @@
         var sourceUrl = signaturePreviewFrame.dataset.src;
         var separator = sourceUrl.indexOf('?') === -1 ? '?' : '&';
         signaturePreviewConfirm.disabled = true;
+        signaturePreviewStatus.classList.remove('is-error');
         signaturePreviewStatus.textContent = 'Menyiapkan pratinjau tanda tangan...';
 
         fetch(sourceUrl + separator + '_=' + Date.now(), {
@@ -63,6 +67,7 @@
             })
             .catch(function (error) {
                 if (requestId !== signaturePreviewRequest) return;
+                signaturePreviewStatus.classList.add('is-error');
                 signaturePreviewStatus.textContent = error.message || 'Pratinjau tanda tangan tidak dapat dibuat.';
             });
     }
@@ -247,53 +252,6 @@
             textarea.reportValidity();
         }
     });
-
-    var zoomOutBtn = document.getElementById('dptdZoomOut');
-    var zoomInBtn = document.getElementById('dptdZoomIn');
-    var zoomValEl = document.getElementById('dptdZoomVal');
-    var pdfFrame = document.querySelector('.dptd-pdf-frame');
-    var pdfPreviewWrap = document.querySelector('.dptd-preview');
-    var zoomLevels = [75, 100, 125, 150];
-    var zoomIndex = 1;
-
-    function applyPdfZoom() {
-        var pct = zoomLevels[zoomIndex] || 100;
-        if (zoomValEl) zoomValEl.textContent = pct + '%';
-        if (zoomOutBtn) zoomOutBtn.disabled = zoomIndex <= 0;
-        if (zoomInBtn) zoomInBtn.disabled = zoomIndex >= zoomLevels.length - 1;
-        if (pdfPreviewWrap) {
-            pdfPreviewWrap.style.overflow = pct === 100 ? 'hidden' : 'auto';
-            if (pct > 100) {
-                pdfPreviewWrap.style.alignItems = 'flex-start';
-                pdfPreviewWrap.style.justifyContent = 'flex-start';
-            } else {
-                pdfPreviewWrap.style.alignItems = 'center';
-                pdfPreviewWrap.style.justifyContent = 'center';
-            }
-        }
-        if (pdfFrame) {
-            pdfFrame.style.width = pct + '%';
-            pdfFrame.style.height = pct + '%';
-            pdfFrame.style.minWidth = pct > 100 ? pct + '%' : '0';
-            pdfFrame.style.minHeight = pct > 100 ? pct + '%' : '0';
-        }
-    }
-
-    if (zoomOutBtn && zoomInBtn && pdfFrame) {
-        applyPdfZoom();
-        zoomOutBtn.addEventListener('click', function () {
-            if (zoomIndex > 0) {
-                zoomIndex--;
-                applyPdfZoom();
-            }
-        });
-        zoomInBtn.addEventListener('click', function () {
-            if (zoomIndex < zoomLevels.length - 1) {
-                zoomIndex++;
-                applyPdfZoom();
-            }
-        });
-    }
 
     try {
         var params = new URLSearchParams(window.location.search);

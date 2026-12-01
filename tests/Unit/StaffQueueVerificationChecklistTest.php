@@ -143,6 +143,11 @@ class StaffQueueVerificationChecklistTest {
         if (!str_contains($content, 'failedCriteria') && !str_contains($content, 'rejection_reason')) {
             throw new RuntimeException("Logika openRejectModal harus memeriksa kriteria yang belum terpenuhi untuk mengisi alasan penolakan");
         }
+
+        // Verifikasi peringatan wajib checklist verifikasi saat tombol Ubah Alur ditekan sebelum 3/3 terpenuhi
+        if (!str_contains($content, 'id="checklistWarningAlert"') || !str_contains($content, 'showChecklistRequiredWarning')) {
+            throw new RuntimeException("detail.php harus memiliki elemen checklistWarningAlert dan fungsi showChecklistRequiredWarning untuk tombol Ubah Alur");
+        }
     }
 
     /**

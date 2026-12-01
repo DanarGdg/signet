@@ -81,49 +81,74 @@ $signerPosition = is_array($user ?? null)
     </header>
 
     <!-- Kartu Berkas & Preview (Frame 168 / Frame 443 di Figma) -->
+    <?php
+        $versions = $versions ?? [];
+        $dosenVersionOptions = \App\Models\DocumentVersion::formatVersionOptions($versions);
+        $dosenActiveVer = !empty($versions) ? $versions[0] : null;
+        $dosenActiveVerNum = (int) ($dosenActiveVer['version_number'] ?? $dosenActiveVer['version_no'] ?? 1);
+        $dosenFileName = !empty($dosenActiveVer['file_path']) ? basename((string) $dosenActiveVer['file_path']) : (($doc['title'] ?? 'dokumen') . '.pdf');
+        $dosenFileSizeText = $dosenActiveVer ? format_file_size((int) resolve_document_file_size($doc, $dosenActiveVer)) : '48 KB';
+        $dosenBaseFileUrl = base_url($fileUrl ?? '');
+        $dosenDefaultPdfSrc = !empty($versions)
+            ? $dosenBaseFileUrl . '?v=' . $dosenActiveVerNum . '#toolbar=1&navpanes=0'
+            : $dosenBaseFileUrl . '#toolbar=1&navpanes=0';
+        $dosenVersionMap = [];
+        foreach ($dosenVersionOptions as $opt) {
+            $vNo = (int) $opt['version_number'];
+            $vPath = (string) ($opt['file_path'] ?? '');
+            $vSize = (int) ($opt['file_size'] ?? 0);
+            $dosenVersionMap[$vNo] = [
+                'url'  => $dosenBaseFileUrl . '?v=' . $vNo . '#toolbar=1&navpanes=0',
+                'name' => $vPath !== '' ? basename($vPath) : $dosenFileName,
+                'size' => '· ' . ($vSize > 0 ? format_file_size($vSize) : $dosenFileSizeText),
+            ];
+        }
+    ?>
     <section class="dptd-file-card" aria-label="Pratinjau dokumen">
         <div class="dptd-file-header">
             <div class="dptd-file-info">
                 <h2 class="dptd-file-heading">Berkas yang diajukan</h2>
                 <div class="dptd-file-name">
                     <svg class="dptd-file-icon" width="14" height="16" viewBox="0 0 14 16" fill="none" aria-hidden="true"><path d="M1.5 1H8.5L12.5 5V14.5C12.5 14.7652 12.3946 15.0196 12.2071 15.2071C12.0196 15.3946 11.7652 15.5 11.5 15.5H1.5C1.23478 15.5 0.98043 15.3946 0.792893 15.2071C0.605357 15.0196 0.5 14.7652 0.5 14.5V2C0.5 1.73478 0.605357 1.48043 0.792893 1.29289C0.98043 1.10536 1.23478 1 1.5 1Z" stroke="currentColor" stroke-width="1.2"/><path d="M8 1V5.5H12.5" stroke="currentColor" stroke-width="1.2"/></svg>
-                    <span><?= e($doc['title']) ?>.pdf</span>
-                    <small>· 48 KB</small>
+                    <span id="dosenPreviewFileName"><?= e($dosenFileName) ?></span>
+                    <small id="dosenPreviewFileSize"><?= e(str_starts_with($dosenFileSizeText, '·') ? $dosenFileSizeText : '· ' . $dosenFileSizeText) ?></small>
                 </div>
             </div>
-
-            <!-- Banner Kondisional Berada di Dalam Kartu Berkas Sesuai Desain Figma -->
-            <div class="dptd-banner dptd-banner--<?= e($statusTone) ?>">
-                <svg class="dptd-info-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
-                <span><?= e($mainIntro) ?></span>
-            </div>
+            <?php if (count($dosenVersionOptions) > 1): ?>
+                <div class="dptd-version-select-wrap">
+                    <select id="dosenDocVersionSelect" class="dptd-version-select" onchange="switchDosenDocVersion(Number(this.value))" aria-label="Pilih versi dokumen">
+                        <?php foreach ($dosenVersionOptions as $opt): ?>
+                            <option value="<?= (int) $opt['version_number'] ?>" <?= (int) $opt['version_number'] === $dosenActiveVerNum ? 'selected' : '' ?>>
+                                <?= e($opt['label']) ?>
+                            </option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
+            <?php endif; ?>
         </div>
 
         <div class="dptd-preview">
-            <iframe class="dptd-pdf-frame" src="<?= e(base_url($fileUrl ?? '')) ?>#toolbar=1&amp;navpanes=0" type="application/pdf" title="Pratinjau PDF <?= e($doc['title']) ?>"></iframe>
-        </div>
-
-        <div class="dptd-preview-footer">
-            <div class="dptd-preview-legend">
-                <span class="dptd-legend-item">
-                    <span class="dptd-legend-swatch" aria-hidden="true"></span>
-                    <span>Bagian yang diisi mahasiswa</span>
-                </span>
-                <span class="dptd-legend-item">
-                    <span class="dptd-legend-code">{ }</span>
-                    <span>Diisi Sistem</span>
-                </span>
-            </div>
-            <div class="dptd-preview-controls">
-                <span class="dptd-preview-page">Halaman 1 dari 1</span>
-                <div class="dptd-preview-zoom">
-                    <button type="button" class="dptd-zoom-btn" id="dptdZoomOut" aria-label="Perkecil">−</button>
-                    <span class="dptd-zoom-val" id="dptdZoomVal">100%</span>
-                    <button type="button" class="dptd-zoom-btn" id="dptdZoomIn" aria-label="Perbesar">+</button>
-                </div>
-            </div>
+            <iframe id="dosenDocPreviewIframe" class="dptd-pdf-frame" src="<?= e($dosenDefaultPdfSrc) ?>" type="application/pdf" title="Pratinjau PDF <?= e($doc['title']) ?>"></iframe>
         </div>
     </section>
+
+    <?php if (count($dosenVersionOptions) > 1): ?>
+        <script>
+        const dosenDocVersionMap = <?= json_encode($dosenVersionMap, JSON_UNESCAPED_SLASHES) ?>;
+        function switchDosenDocVersion(ver) {
+            const meta = dosenDocVersionMap[ver];
+            if (!meta) return;
+            const iframe = document.getElementById('dosenDocPreviewIframe');
+            if (iframe && meta.url) {
+                iframe.src = meta.url;
+            }
+            const nameEl = document.getElementById('dosenPreviewFileName');
+            const sizeEl = document.getElementById('dosenPreviewFileSize');
+            if (nameEl && meta.name) nameEl.textContent = meta.name;
+            if (sizeEl && meta.size) sizeEl.textContent = meta.size;
+        }
+        </script>
+    <?php endif; ?>
 
     <!-- Grid 2 Kolom (Frame 443 / 2 Cards di Figma) -->
     <div class="dptd-columns">
@@ -169,7 +194,7 @@ $signerPosition = is_array($user ?? null)
                     </div>
                     <div>
                         <dt>Catatan Pemeriksaan</dt>
-                        <dd class="dptd-check-note">“<?= e($doc['check_note'] ?? '') ?>”</dd>
+                        <dd class="dptd-check-note"><?= !empty($doc['check_note']) ? '“' . e($doc['check_note']) . '”' : '—' ?></dd>
                     </div>
                 <?php endif; ?>
                 <div>
@@ -263,10 +288,6 @@ $signerPosition = is_array($user ?? null)
                         <span>Alihkan ke TU</span>
                     </button>
                 <?php endif; ?>
-                <span class="dptd-ready">
-                    <svg class="dptd-ready-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="9 12 11 14 15 10"/></svg>
-                    <span><?= $isAcc ? 'Persetujuan memerlukan PIN Anda' : 'Tanda tangan dan PIN siap' ?></span>
-                </span>
             </div>
             <div class="dptd-actionbar-right">
                 <button type="button" class="dptd-btn dptd-btn--danger dptd-danger" data-open-modal="reject">

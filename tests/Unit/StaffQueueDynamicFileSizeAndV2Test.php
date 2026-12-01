@@ -138,31 +138,23 @@ class StaffQueueDynamicFileSizeAndV2Test {
     }
 
     /**
-     * Seam 2: Tombol tab "Perbaikan Anda (v2)" dinonaktifkan ketika versi < 2
+     * Seam 2: Dropdown pemilih versi hanya tampil jika versi > 1 dan menyertakan label peran
      */
     public function testDetailViewDisablesV2TabWhenVersionsLessThanTwo(): void {
         $viewPath = BASE_PATH . '/app/Views/staff/document-queue/detail.php';
         $view = file_get_contents($viewPath);
 
-        // Pastikan tombol tabVersion2 memiliki logika penonaktifan (disabled) jika v2 belum ada
-        if (!preg_match('/id="tabVersion2"[^>]*<\?=[^>]*disabled/i', $view) && 
-            !preg_match('/<\?=[^>]*disabled[^>]*id="tabVersion2"/i', $view) &&
-            !preg_match('/id="tabVersion2"[^>]*\?:\s*[\'"][^\'"]*disabled/i', $view) &&
-            !preg_match('/id="tabVersion2"[^>]*<\?\s*if\s*\([^)]*\)\s*:\s*\?>\s*disabled/i', $view) &&
-            !str_contains($view, 'hasVersion2 ? \'\' : \'disabled\'') &&
-            !str_contains($view, '!$hasVersion2 ? \'disabled\' : \'\'') &&
-            !str_contains($view, 'count($versions) < 2 ? \'disabled\' : \'\'')) {
-            throw new RuntimeException("Tombol tabVersion2 tidak memiliki atribut disabled dinamis saat versi berkas kurang dari 2");
+        if (!str_contains($view, 'count($versionOptions) > 1') || !str_contains($view, 'id="docVersionSelect"')) {
+            throw new RuntimeException("detail.php harus merender select#docVersionSelect secara kondisional ketika jumlah versi > 1");
         }
 
-        // Pastikan fungsi switchDocVersion(ver) membatalkan aksi jika tabVersion2 disabled
-        if (!preg_match('/function\s+switchDocVersion\s*\([^)]*\)\s*\{[^}]*disabled[^}]*\}/s', $view)) {
-            throw new RuntimeException("Fungsi switchDocVersion() tidak memeriksa status disabled sebelum beralih versi");
+        if (!str_contains($view, 'function switchDocVersion(ver)')) {
+            throw new RuntimeException("Fungsi switchDocVersion(ver) harus tersedia pada detail.php");
         }
     }
 
     /**
-     * Seam 2: CSS styling .btn-version-pill:disabled
+     * Seam 2: CSS styling .staff-version-select (dan mempertahankan kompatibilitas .btn-version-pill:disabled)
      */
     public function testCssDisabledVersionPillStyle(): void {
         $cssPath = BASE_PATH . '/public/css/staff.css';
@@ -172,7 +164,10 @@ class StaffQueueDynamicFileSizeAndV2Test {
 
         $css = file_get_contents($cssPath);
 
-        // Harus ada definisi .btn-version-pill:disabled atau .btn-version-pill.disabled
+        if (!str_contains($css, '.staff-version-select')) {
+            throw new RuntimeException(".staff-version-select tidak ditemukan dalam staff.css");
+        }
+
         if (!preg_match('/\.btn-version-pill(?::disabled|\.disabled)\s*\{([^}]+)\}/s', $css, $matches)) {
             throw new RuntimeException(".btn-version-pill:disabled tidak ditemukan dalam staff.css");
         }
@@ -235,27 +230,32 @@ class StaffQueueDynamicFileSizeAndV2Test {
         if (!str_contains($htmlV1, 'surat_permohonan_v1.pdf') || !str_contains($htmlV1, '70 KB')) {
             throw new RuntimeException("HTML hasil render tidak memuat nama berkas riil dan ukuran riil (surat_permohonan_v1.pdf · 70 KB)");
         }
-        // tabVersion2 harus disabled
-        if (!preg_match('/<button[^>]*id="tabVersion2"[^>]*disabled/i', $htmlV1)) {
-            throw new RuntimeException("Tombol tabVersion2 harus memiliki atribut disabled pada dokumen 1 versi");
+        // Tanpa versi > 1, dropdown versi tidak dirender
+        if (str_contains($htmlV1, 'id="docVersionSelect"')) {
+            throw new RuntimeException("Dropdown versi tidak boleh dirender pada dokumen 1 versi");
         }
 
-        // 2. Render dengan 2 versi (v2 sudah diunggah)
-        $versions[] = [
-            'id' => 2,
-            'document_id' => 999,
-            'version_number' => 2,
-            'file_path' => 'storage/uploads/documents/surat_permohonan_v2.pdf',
-            'file_size' => 1572864, // 1.5 MB
+        // 2. Render dengan revisi TU (v2 non-final oleh staff_tu)
+        $versions = [
+            [
+                'id' => 2,
+                'document_id' => 999,
+                'version_number' => 2,
+                'file_path' => 'storage/uploads/documents/surat_permohonan_v2.pdf',
+                'file_size' => 1572864, // 1.5 MB
+                'uploader_role' => 'staff_tu',
+                'is_final' => 0,
+            ],
+            $versions[0],
         ];
-        $hasVersion2 = true;
+        $hasTuRevision = true;
 
         ob_start();
         include $viewPath;
         $htmlV2 = ob_get_clean();
 
-        if (preg_match('/<button[^>]*id="tabVersion2"[^>]*disabled/i', $htmlV2)) {
-            throw new RuntimeException("Tombol tabVersion2 tidak boleh disabled ketika versi 2 tersedia");
+        if (!str_contains($htmlV2, 'id="docVersionSelect"') || !str_contains($htmlV2, 'Perbaikan Staff TU')) {
+            throw new RuntimeException("Dropdown docVersionSelect dengan label peran harus dirender ketika versi > 1");
         }
     }
 }

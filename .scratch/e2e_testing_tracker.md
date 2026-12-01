@@ -36,11 +36,12 @@ Agar tidak bolak-balik Login & Logout saat mengetes alur estafet antar-role, gun
 | Peran Testing | Nama / Unit | Email Login | NIM / NIP | Catatan Penting |
 | :--- | :--- | :--- | :--- | :--- |
 | **Master Admin** | Aulia Rahma | `admin@politeknik.ac.id` | `198001012005011001` | Kelola Jurusan, Prodi, Pengguna, Log Audit |
-| **Staff TU Jurusan (JTIK)** | Agus Setiawan (JTIK) | `agus.setiawan@politeknik.ac.id` | `198802022014011002` | Kelola **Jenis Dokumen** & periksa dokumen `review_scope = jurusan` (`SP-MAGANG`, `SK-AKTIF`, `REC-LOMBA`) |
-| **Staff TU Prodi (TI)** | Admin Prodi TI | `stafftu@politeknik.ac.id` | `198501012010121001` | Periksa dokumen `review_scope = prodi` (`ACC-MBKM`), kelola Template Surat, Permintaan Dosen, Arsip, Pengajuan Massal |
+| **Staff TU Jurusan (JTIK)** | Agus Setiawan (JTIK) | `agus.setiawan@politeknik.ac.id` | `198802022014011002` | Kelola **Jenis Dokumen** & periksa dokumen `review_scope = jurusan` (`SK-AKTIF`, `REC-LOMBA`) |
+| **Staff TU Prodi (TI)** | Admin Prodi TI | `stafftu@politeknik.ac.id` | `198501012010121001` | Periksa dokumen `review_scope = prodi` (`SP-MAGANG-TI`, `ACC-MBKM`), kelola Template Surat, Permintaan Dosen, Arsip, Pengajuan Massal |
 | **Staff TU Nonaktif** | Fajar Nugroho (TMD) | `fajar.nugroho@politeknik.ac.id` | `199404042020011004` | Uji penolakan login akun nonaktif (`is_active = 0`) |
-| **Dosen (Kaprodi TI)** | Bambang Warsuta | `verifikator@politeknik.ac.id` | `197300781002045008` | Jabatan `Kaprodi` unit `TI` (cocok uji alur `ACC-MBKM` yang baru diteruskan Staff TU) |
-| **Dosen (Kajur JTIK)** | Dr. Hata Maulana | `dosen@politeknik.ac.id` | `197905042006041002` | Jabatan `Kajur` unit `JTIK` (banyak antrean ACC, TTD, & Dari Mahasiswa siap uji) |
+| **Dosen (Kaprodi TI)** | Bambang Warsuta | `verifikator@politeknik.ac.id` | `197300781002045008` | Jabatan `Kaprodi` unit `TI` (penandatangan/verifikator alur `SP-MAGANG-TI` & `ACC-MBKM`) |
+| **Dosen (Kajur JTIK)** | Dr. Hata Maulana | `dosen@politeknik.ac.id` | `197905042006041002` | Jabatan `Kajur` unit `JTIK` (penandatangan akhir JTIK; punya antrean ACC `TEST-PGJ-5016..5024`, TTD `TEST-PGJ-5001..5015`, & Dari Mahasiswa) |
+| **Dosen (Sekjur JTIK)** | Ir. Hendra Wijaya | `hendra.wijaya@politeknik.ac.id` | — | Jabatan `Sekretaris Jurusan` unit `JTIK` (bisa dipakai saat uji tambah langkah di fitur **Ubah Alur**) |
 | **Dosen Biasa (JTIK)** | Dr. Budi Santoso | `budi.santoso@politeknik.ac.id` | — | Tanpa jabatan Kaprodi/Kajur; punya 4 dokumen di **Dari Mahasiswa** (`TEST-DSN-5029..5031, 5043`) |
 | **Dosen Pemohon** | Dr. Rina Kartika | `rina.kartika@politeknik.ac.id` | — | Untuk uji **Minta Surat** ke Staff TU |
 | **Mahasiswa Utama (TI)** | Danar Mahasiswa | `mahasiswa@politeknik.ac.id` | `4332301001` | Pengajuan baru, Self-Sign, Pengaturan TTD/PIN |
@@ -50,7 +51,7 @@ Agar tidak bolak-balik Login & Logout saat mengetes alur estafet antar-role, gun
 
 > [!TIP]
 > **Aturan Scoping Staff TU (Penting!)**:
-> Berdasarkan [Document.php](file:///d:/kuliah/semester%203/PBL%20ETTD/codes/signet/app/Models/Document.php#L727-L765), antrean **Staff TU Prodi (`stafftu@`)** hanya menampilkan dokumen bertipe `review_scope = prodi` (contoh: **Surat Persetujuan MBKM / `ACC-MBKM`**), sedangkan dokumen bertipe `review_scope = jurusan` (**`SP-MAGANG`**, **`SK-AKTIF`**, **`REC-LOMBA`**) masuk ke antrean **Admin Jurusan (`agus.setiawan@`)**. Dan menu **Jenis Dokumen** hanya muncul untuk **Admin Jurusan**.
+> Berdasarkan [Document.php](file:///d:/kuliah/semester%203/PBL%20ETTD/codes/signet/app/Models/Document.php#L727-L765), antrean **Staff TU Prodi (`stafftu@`)** hanya menampilkan dokumen bertipe `review_scope = prodi` (contoh: **`SP-MAGANG-TI`**, **`ACC-MBKM`**), sedangkan dokumen bertipe `review_scope = jurusan` (**`SK-AKTIF`**, **`REC-LOMBA`**) masuk ke antrean **Admin Jurusan (`agus.setiawan@`)**. Dan menu **Jenis Dokumen** hanya muncul untuk **Admin Jurusan**.
 
 ---
 
@@ -97,69 +98,27 @@ Agar tidak bolak-balik Login & Logout saat mengetes alur estafet antar-role, gun
 - **Yang Sesuai:**
   - ...
 - **Yang Tidak Sesuai / Bug / UI Aneh:**
-  - Buat text "Menampilkan 5 dari 5 dokumen" menjadi dinamis jika hardcoded di halaman (http://localhost:8000/staff/document-types)
-  - Kenapa surat magang ada 5 data di halaman (http://localhost:8000/staff/document-types)
-  - buat apa ada UI yang punya text "Lainnya System Default Jenis bawaan sistem. Selalu langsung ke dosen dan tidak dapat diubah. TERKUNCI"? di halaman (http://localhost:8000/staff/document-types)
-  - apa bedanya tombol "+ tambah penandatangan" dan "+ tambah langkah" di halaman (http://localhost:8000/staff/document-types)
-  - peringatan teks "Penanda tidak cocok: {{ttd_kajur}} ada di template tetapi tidak ada langkah Tanda Tangan untuk Kajur." langsung hilang saat tekan tombol "+ tambah penandatangan" dan "+ tambah langkah". Padahal, dokumen belum diupload. Seharusnya sistem check dulu. di halaman (http://localhost:8000/staff/document-types)
+  - ...
 
 ---
 
-## 🔄 MODUL 2: Alur Inti Surat Resmi Pejabat (Estafet Hulu ke Hilir)
+## 🔄 MODUL 2: Alur Inti Surat Resmi Pejabat (6 Case Terpisah)
 
-**Tujuan:** Menguji jantung aplikasi SIGNET: pengajuan mahasiswa melalui template resmi → pemeriksaan awal Staff TU → verifikasi berjenjang (ACC) → tanda tangan digital pejabat → penerbitan nomor surat resmi atomik → arsip & verifikasi publik (termasuk siklus Revisi & Penolakan).
+> [!IMPORTANT]
+> Panduan langkah-demi-langkah berurutan beserta kolom catatan per langkah untuk **Modul 2** sudah dipisahkan ke dokumen khusus:
+> 👉 **[modul-2-surat-resmi-runbook.md](file:///d:/kuliah/semester%203/PBL%20ETTD/codes/signet/.scratch/modul-2-surat-resmi-runbook.md)**
 
-### Jalur Uji yang Direkomendasikan (2 Jalur Pelengkap)
-- **Jalur 2A — Baru dari Awal (`scope=prodi`, pakai `ACC-MBKM`)**:
-  `mahasiswa@politeknik.ac.id` → `stafftu@politeknik.ac.id` → `verifikator@politeknik.ac.id` (Kaprodi) → `dosen@politeknik.ac.id` (Kajur) → `/verification`
-- **Jalur 2B — Data Siap Uji (`scope=jurusan`, pakai seed JTIK)**:
-  `agus.setiawan@politeknik.ac.id` (proses `TEST-PGJ-5032` / `TEST-PGJ-5033`) → `dosen@politeknik.ac.id` (Kajur punya antrean **ACC** `TEST-PGJ-5016..5024` & **Tanda Tangan** `TEST-PGJ-5001..5015`) → `demo3@politeknik.ac.id` (uji upload revisi `TEST-PGJ-5036`).
+### Ringkasan Progress Case Modul 2
+- [ ] **Case 1:** Alur Lancar Jaya Multi-Tahap (`SP-MAGANG-TI`: Mahasiswa → Staff TU Prodi → Kaprodi → Kajur → Arsip & Verifikasi Publik)
+- [ ] **Case 2:** Siklus Revisi Staff TU → Unggah Ulang Mahasiswa (`v2`) → Diteruskan Sampai Sah (`SK-AKTIF`, `scope=jurusan`)
+- [ ] **Case 3:** Perubahan Alur (`Ubah Alur`) oleh Staff TU + Validasi Negatif & Cek Log Alur (`/staff/logs?tab=alur`)
+- [ ] **Case 4:** Uji PIN Salah (`000000`) & Penolakan Permanen oleh Dosen (`Tolak`)
+- [ ] **Case 5:** Tanda Tangan Massal Dosen + Filter, Pencarian & Tab Staff TU
+- [ ] **Case 6:** Uji Negatif Upload PDF (Tanpa Penanda `{{...}}` / Non-PDF) & `Setujui Massal (ACC)` Dosen
 
-### Checklist Fitur Utama
-- [ ] **1. Katalog Template & Ajukan Dokumen (`Mahasiswa`)**
-  - Buka `/templates`: cari/filter template, klik detail (`/templates/{id}`), cek pratinjau kanvas PDF, aturan pengeditan, stepper alur persetujuan, dan tombol **Unduh Template**.
-  - Buka `/submissions/create`: pilih **Surat Persetujuan MBKM (`ACC-MBKM`)** (Jalur 2A), perhatikan pratinjau alur & penanda wajib (`{{...}}`).
-  - Unggah PDF template valid (mis. `storage/templates/template_persetujuan_mbkm_jtik.pdf` atau template yang baru diunduh): cek validasi penanda PDF berjalan, lalu submit pengajuan.
-  - Pastikan dokumen muncul di `/my-documents/in-progress` dengan kode `PGJ-2026-xxxx` dan status awal `checking_staff` (Menunggu Pemeriksaan Staff TU).
-- [ ] **2. Pemeriksaan Awal Staff TU (`/staff/dashboard`, `/staff/queue/needs-review`, `/staff/queue/detail/{id}`)**
-  - Login `stafftu@politeknik.ac.id` (untuk `ACC-MBKM` Jalur 2A) dan `agus.setiawan@politeknik.ac.id` (untuk `TEST-PGJ-5032` / `TEST-PGJ-5033` Jalur 2B).
-  - Cek angka stat cards di `/staff/dashboard` & tabel *Terlama Menunggu Pemeriksaan* bertambah/sesuai DB.
-  - Buka detail dokumen: cek preview PDF di iframe, cek **Kriteria Kelayakan Berkas Awal**.
-  - Uji aksi **Ubah Rute** (modal ubah alur persetujuan) dan **Teruskan** ke pejabat verifikator/penandatangan.
-  - *(Cabang Revisi/Tolak)*: Pada salah satu dokumen uji lain (misal `PGJ-2026-0142` di `agus.setiawan@`), uji aksi **Minta Revisi / Tolak** dengan catatan alasan → cek pindah ke tab `/staff/queue/rejected`.
-- [ ] **3. Siklus Revisi oleh Mahasiswa (`demo3@politeknik.ac.id` / `Mahasiswa`)**
-  - Login `demo3@politeknik.ac.id`, buka `/my-documents/revision`, temukan `TEST-PGJ-5036` (dan dokumen yang baru dikembalikan pada langkah 2).
-  - Buka detail (`/my-documents/{id}`), cek catatan penolakan/revisi tampil jelas, lalu **Unggah Berkas Revisi (v2)**.
-  - Pastikan status dokumen kembali aktif ke antrean proses & versi berkas bertambah menjadi `v2`.
-- [ ] **4. Verifikasi Pejabat / ACC (`Dosen` → `/dosen/perlu-tindakan/acc`)**
-  - Login `verifikator@politeknik.ac.id` (untuk `ACC-MBKM` yang diteruskan di Jalur 2A) dan/atau `dosen@politeknik.ac.id` (`TEST-PGJ-5016..5024`).
-  - Buka `/dosen/perlu-tindakan/acc`: cek filter jabatan, buka detail `/dosen/perlu-tindakan/acc/{id}`, cek zoom preview PDF (`75%-150%`).
-  - Klik **Setujui (ACC)** dengan PIN `123456` (uji juga input PIN salah → harus gagal tanpa merusak status!).
-  - Uji **ACC Massal** pada beberapa dokumen sekaligus (misal `TEST-PGJ-5016` & `5017` di akun `dosen@`).
-  - Pastikan dokumen berpindah ke tahap **Menunggu Tanda Tangan** (`waiting_signature`).
-- [ ] **5. Pengesahan Tanda Tangan Digital (`Dosen` → `/dosen/perlu-tindakan/tanda-tangan`)**
-  - Login `dosen@politeknik.ac.id` (Kajur JTIK), buka `/dosen/perlu-tindakan/tanda-tangan`.
-  - Cek pagination `> 4` baris (*Tampilkan lainnya*) & badge *Mendesak*, lalu uji **Tanda Tangani** tunggal pada 1 dokumen (PIN `123456`) dan **TTD Massal** pada 2 dokumen (`TEST-PGJ-5001`, `5002`).
-  - Cek pratinjau TTD sebelum tanda tangan, lalu setelah ditandatangani pastikan status berubah menjadi `signed` dan **Nomor Surat Resmi** terbit otomatis (tidak duplikat/kosong).
-- [ ] **6. Selesai, Unduh PDF, Riwayat, Buku Besar Arsip, & Verifikasi Publik**
-  - Login kembali sebagai `Mahasiswa` (`/my-documents/completed`): dokumen berstatus Selesai, Nomor Surat Resmi tampil, tombol **Unduh** mengunduh PDF yang sudah ter-stamp TTD/QR.
-  - Cek di `Dosen` (`/dosen/riwayat`): dokumen yang baru ditandatangani/di-ACC muncul dengan filter default, tombol *Unduh* aktif untuk yang sudah sah & *Cek Verifikasi* mengarah ke kode yang benar.
-  - Cek di `Staff TU` (`/staff/archive`): dokumen muncul di Buku Besar Arsip (cek tab `Semua`, `Menunggu TTD`, `Selesai`, `Dibatalkan` dan drawer detail di kanan).
-  - Buka `/verification` (tanpa login / incognito): cek keaslian dengan **Kode Pengajuan** / **Nomor Surat** (misal `PNJ/TI/2026/0143` atau nomor surat baru) → status harus **Valid / Sah** beserta jejak approval; uji juga kode palsu `DOC-PALSU-999` → harus **Tidak Ditemukan**.
-  - Cek ikon lonceng **Notifikasi Topbar** di akun Mahasiswa/Staff/Dosen menerima notifikasi alur.
-
-### 📝 Scorecard Modul 2
+### 📝 Scorecard Ringkas Modul 2
 - **Status Modul:** `[ ] Lulus Penuh` / `[ ] Lulus dengan Catatan` / `[ ] Gagal`
-- **Yang Sesuai:**
-  - ...
-- **Yang Tidak Sesuai / Bug / UI Aneh:**
-  - hilangkan teks "Baru diperbarui" di halaman http://localhost:8000/templates
-  - UI untuk data template dokumen Surat Bebas Perpustakaan Mandiri aneh, kenapa alur pengesahan kaprodi -> kajur padahal ini surat untuk tandan tangan sendiri. di halaman detail template juga, preview dokumen tidak sama seperti file yang didownload, Samakan itu, preview dokumen juga seharusnya menunjukkan file sebenarnya dari file yang didownload, bukan ada tambahan UI atau css semacam itu, pakai iframe saja. Hapus teks "Dilengkapi penanda otomatis" di halaman detail. Hapus teks "
-Unduh Berkas Mentah" karena pemborosan.
-  - preview dokumen di halaman detail template dokumen tidak sesuai file asli. 
-  - Buat component Aturan Pengeditan dan Alur Dokumen
- informasinya benar-benar sesuai database bukan hardcode. untuk halaman detail template dokumen. kasusnya ini data http://localhost:8000/templates/10 Surat Bebas Perpustakaan Mandiri
- - buat feature yang benar-benar check dokumen yang diupload itu 
+- **Catatan Utama:** *(Detail catatan per langkah ada di [modul-2-surat-resmi-runbook.md](file:///d:/kuliah/semester%203/PBL%20ETTD/codes/signet/.scratch/modul-2-surat-resmi-runbook.md))*
 
 
 ---

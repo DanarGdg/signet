@@ -108,6 +108,7 @@ $router->post('/api/staff/documents/batch', [\App\Controllers\Staff\DocumentActi
 $router->post('/staff/documents/{id}/forward', [\App\Controllers\Staff\DocumentActionController::class, 'forward'], ['auth', 'role:staff_tu', 'csrf']);
 $router->post('/staff/documents/{id}/reject', [\App\Controllers\Staff\DocumentActionController::class, 'reject'], ['auth', 'role:staff_tu', 'csrf']);
 $router->post('/staff/documents/{id}/change-route', [\App\Controllers\Staff\DocumentActionController::class, 'changeRoute'], ['auth', 'role:staff_tu', 'csrf']);
+$router->post('/staff/documents/{id}/upload-revision', [\App\Controllers\Staff\DocumentActionController::class, 'uploadRevision'], ['auth', 'role:staff_tu', 'csrf']);
 $router->get('/staff/batch', [\App\Controllers\Staff\BatchSubmissionController::class, 'index'], ['auth', 'role:staff_tu']);
 $router->post('/staff/batch/validate', [\App\Controllers\Staff\BatchSubmissionController::class, 'validate'], ['auth', 'role:staff_tu', 'csrf']);
 $router->post('/staff/batch/upload', [\App\Controllers\Staff\BatchSubmissionController::class, 'upload'], ['auth', 'role:staff_tu', 'csrf']);

@@ -175,14 +175,24 @@ function drawTitleAndCode(page, width, height, fonts, title, hasNumber) {
     });
 
     if (hasNumber) {
-        const codeText = 'Nomor: ${{nomor_surat}}';
-        const codeWidth = courierBold.widthOfTextAtSize(codeText, 10.5);
-        page.drawText(codeText, {
-            x: (width - codeWidth) / 2,
+        const prefixText = 'Nomor: ';
+        const markerText = '${{nomor_surat}}';
+        const prefixWidth = helveticaBold.widthOfTextAtSize(prefixText, 10.5);
+        const markerWidth = courierBold.widthOfTextAtSize(markerText, 10.5);
+        const startX = (width - (prefixWidth + markerWidth)) / 2;
+        page.drawText(prefixText, {
+            x: startX,
+            y: height - 156,
+            size: 10.5,
+            font: helveticaBold,
+            color: rgb(0.06, 0.09, 0.16),
+        });
+        page.drawText(markerText, {
+            x: startX + prefixWidth,
             y: height - 156,
             size: 10.5,
             font: courierBold,
-            color: rgb(0.05, 0.49, 0.62),
+            color: rgb(0.06, 0.09, 0.16),
         });
     }
 }
@@ -252,33 +262,33 @@ async function generateSingleTemplate(t) {
         // Tanggal dan Blok Tanda Tangan Berdampingan
         page.drawText('Depok, 12 Agustus 2026', {
             x: width - 230,
-            y: 290,
+            y: 445,
             size: 9.5,
             font: helvetica,
             color: rgb(0.1, 0.1, 0.1),
         });
 
         // Kaprodi (Kiri)
-        page.drawText('Mengetahui,', { x: 60, y: 275, size: 9.5, font: helvetica, color: rgb(0.1, 0.1, 0.1) });
-        page.drawText(`Kepala Program Studi ${t.prodiName}`, { x: 60, y: 260, size: 9, font: helveticaBold, color: rgb(0.1, 0.1, 0.1), maxWidth: 220, lineHeight: 12 });
-        page.drawText('${{ttd_kaprodi}}', { x: 60, y: 200, size: 10, font: courierBold, color: rgb(0.08, 0.5, 0.24) });
-        page.drawText(t.kaprodiName, { x: 60, y: 145, size: 9.5, font: helveticaBold, color: rgb(0.1, 0.1, 0.1) });
-        page.drawText(`NIP ${t.kaprodiNip}`, { x: 60, y: 132, size: 8.5, font: helvetica, color: rgb(0.3, 0.3, 0.3) });
+        page.drawText('Mengetahui,', { x: 60, y: 430, size: 9.5, font: helvetica, color: rgb(0.1, 0.1, 0.1) });
+        page.drawText(`Kepala Program Studi ${t.prodiName}`, { x: 60, y: 415, size: 9, font: helveticaBold, color: rgb(0.1, 0.1, 0.1), maxWidth: 220, lineHeight: 12 });
+        page.drawText('${{ttd_kaprodi}}', { x: 60, y: 355, size: 10, font: courierBold, color: rgb(0.08, 0.5, 0.24) });
+        page.drawText(t.kaprodiName, { x: 60, y: 300, size: 9.5, font: helveticaBold, color: rgb(0.1, 0.1, 0.1) });
+        page.drawText(`NIP ${t.kaprodiNip}`, { x: 60, y: 287, size: 8.5, font: helvetica, color: rgb(0.3, 0.3, 0.3) });
 
         // Kajur (Kanan)
-        page.drawText('Ketua Jurusan Teknik Informatika dan Komputer', { x: width - 230, y: 260, size: 9, font: helveticaBold, color: rgb(0.1, 0.1, 0.1), maxWidth: 200, lineHeight: 12 });
-        page.drawText('${{ttd_kajur}}', { x: width - 230, y: 200, size: 10, font: courierBold, color: rgb(0.08, 0.5, 0.24) });
-        page.drawText(t.kajurName, { x: width - 230, y: 145, size: 9.5, font: helveticaBold, color: rgb(0.1, 0.1, 0.1) });
-        page.drawText(`NIP ${t.kajurNip}`, { x: width - 230, y: 132, size: 8.5, font: helvetica, color: rgb(0.3, 0.3, 0.3) });
+        page.drawText('Ketua Jurusan Teknik Informatika dan Komputer', { x: width - 230, y: 415, size: 9, font: helveticaBold, color: rgb(0.1, 0.1, 0.1), maxWidth: 200, lineHeight: 12 });
+        page.drawText('${{ttd_kajur}}', { x: width - 230, y: 355, size: 10, font: courierBold, color: rgb(0.08, 0.5, 0.24) });
+        page.drawText(t.kajurName, { x: width - 230, y: 300, size: 9.5, font: helveticaBold, color: rgb(0.1, 0.1, 0.1) });
+        page.drawText(`NIP ${t.kajurNip}`, { x: width - 230, y: 287, size: 8.5, font: helvetica, color: rgb(0.3, 0.3, 0.3) });
 
         // QR Verifikasi (Tengah Bawah)
         const qrHeader = 'Kode QR Verifikasi Keabsahan:';
         const qrHeaderW = helvetica.widthOfTextAtSize(qrHeader, 8);
-        page.drawText(qrHeader, { x: (width - qrHeaderW) / 2, y: 80, size: 8, font: helvetica, color: rgb(0.35, 0.35, 0.35) });
+        page.drawText(qrHeader, { x: (width - qrHeaderW) / 2, y: 242, size: 8, font: helvetica, color: rgb(0.35, 0.35, 0.35) });
 
         const qrText = '${{qr_verifikasi}}';
         const qrWidth = courierBold.widthOfTextAtSize(qrText, 10);
-        page.drawText(qrText, { x: (width - qrWidth) / 2, y: 64, size: 10, font: courierBold, color: rgb(0.05, 0.49, 0.62) });
+        page.drawText(qrText, { x: (width - qrWidth) / 2, y: 214, size: 10, font: courierBold, color: rgb(0.05, 0.49, 0.62) });
 
     } else if (t.type === 'dept_kajur') {
         // Surat Tingkat Jurusan (Kajur saja, tanpa Kaprodi)

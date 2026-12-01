@@ -708,7 +708,16 @@ LEFT JOIN (
         WHERE s2.document_id = s1.document_id
     )
 ) signer_u ON signer_u.document_id = d.id
-LEFT JOIN signatures sig ON sig.document_id = d.id AND sig.signature_type = 'digital'
+LEFT JOIN (
+    SELECT s3.document_id, s3.signed_at
+    FROM signatures s3
+    WHERE s3.id = (
+        SELECT MAX(s4.id)
+        FROM signatures s4
+        WHERE s4.document_id = s3.document_id
+          AND s4.signature_type = 'digital'
+    )
+) sig ON sig.document_id = d.id
 WHERE d.status IN ('signed', 'rejected', 'withdrawn', 'waiting_signature');
 
 SET FOREIGN_KEY_CHECKS = 1;

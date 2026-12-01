@@ -720,10 +720,8 @@ class DocumentWorkflow {
                 ]);
             }
 
-            // Catatan evaluasi kelayakan berkas awal (decision_note) pada tahapan staf (Tiket #06)
-            $evalNote = !empty($note)
-                ? $note
-                : 'Kriteria kelayakan berkas awal terpenuhi (3/3): Format & isi surat sesuai template institusi; Data pemohon & perihal surat valid; Penanda sistem terdeteksi lengkap.';
+            // Catatan evaluasi pemeriksaan berkas awal dari Staff TU (opsional)
+            $evalNote = ($note !== null && trim($note) !== '') ? trim($note) : null;
 
             $stmtCheckTu = $db->prepare("
                 SELECT id FROM document_approval_steps
@@ -794,7 +792,7 @@ class DocumentWorkflow {
             $stmtAudit->execute([
                 'uid'          => $staffUserId,
                 'doc_id'       => $documentId,
-                'desc'         => "Staff TU meneruskan dokumen: {$evalNote}",
+                'desc'         => $evalNote !== null ? "Staff TU meneruskan dokumen: {$evalNote}" : 'Staff TU meneruskan dokumen.',
                 'changes_json' => $changesJson,
             ]);
 
@@ -1042,6 +1040,97 @@ class DocumentWorkflow {
             }
 
             return true;
+        } catch (\Throwable $e) {
+            if (!$isNested && $db->inTransaction()) {
+                $db->rollBack();
+            }
+            throw $e;
+        }
+    }
+
+    /**
+     * Staff TU mengunggah versi perbaikan berkas (append-only ke document_versions)
+     * sebelum meneruskan dokumen ke tahap verifikasi/penandatanganan berikutnya.
+     */
+    public static function uploadStaffRevision(
+        int $documentId,
+        int $staffUserId,
+        string $filePath,
+        int $fileSize,
+        ?string $notes = null
+    ): int {
+        $db = Database::getInstance()->getConnection();
+        if ($db === null) {
+            throw new \RuntimeException("Koneksi database tidak tersedia.");
+        }
+
+        $isNested = $db->inTransaction();
+        if (!$isNested) {
+            $db->beginTransaction();
+        }
+
+        try {
+            $stmt = $db->prepare("SELECT * FROM documents WHERE id = :id FOR UPDATE");
+            $stmt->execute(['id' => $documentId]);
+            $doc = $stmt->fetch(PDO::FETCH_ASSOC);
+
+            if (!$doc) {
+                throw new \InvalidArgumentException("Dokumen ID {$documentId} tidak ditemukan.");
+            }
+            if (!in_array((string) $doc['status'], ['submitted', 'checking_staff'], true)) {
+                throw new \RuntimeException("Dokumen tidak dalam tahap pemeriksaan Staff TU (status saat ini: {$doc['status']}).");
+            }
+
+            $stmtVer = $db->prepare("
+                SELECT COALESCE(MAX(version_number), 0) + 1
+                FROM document_versions
+                WHERE document_id = :id
+            ");
+            $stmtVer->execute(['id' => $documentId]);
+            $nextVersion = (int) $stmtVer->fetchColumn();
+
+            $cleanNotes = $notes !== null ? trim($notes) : '';
+            $stmtInsVer = $db->prepare("
+                INSERT INTO document_versions (
+                    document_id, version_number, file_path, file_size, uploaded_by, change_notes, is_final, created_at
+                ) VALUES (
+                    :doc_id, :ver, :path, :size, :uploader, :notes, 0, NOW()
+                )
+            ");
+            $stmtInsVer->execute([
+                'doc_id'   => $documentId,
+                'ver'      => $nextVersion,
+                'path'     => $filePath,
+                'size'     => $fileSize,
+                'uploader' => $staffUserId,
+                'notes'    => $cleanNotes !== '' ? $cleanNotes : "Perbaikan berkas oleh Staff TU (v{$nextVersion})",
+            ]);
+
+            $updDoc = $db->prepare("
+                UPDATE documents
+                SET file_path = :path, updated_at = NOW()
+                WHERE id = :id
+            ");
+            $updDoc->execute([
+                'path' => $filePath,
+                'id'   => $documentId,
+            ]);
+
+            $stmtAudit = $db->prepare("
+                INSERT INTO audit_logs (user_id, document_id, action, description, created_at)
+                VALUES (:uid, :doc_id, 'STAFF_UPLOAD_REVISION', :desc, NOW())
+            ");
+            $stmtAudit->execute([
+                'uid'    => $staffUserId,
+                'doc_id' => $documentId,
+                'desc'   => "Staff TU mengunggah berkas perbaikan versi {$nextVersion}",
+            ]);
+
+            if (!$isNested) {
+                $db->commit();
+            }
+
+            return $nextVersion;
         } catch (\Throwable $e) {
             if (!$isNested && $db->inTransaction()) {
                 $db->rollBack();
@@ -1465,14 +1554,35 @@ class DocumentWorkflow {
                     ? 'waiting_signature'
                     : 'in_verification';
 
+                $workingFilePath = $doc['file_path'] ?? null;
+                $sourcePdfPath = self::resolveStoredFilePath((string) ($doc['file_path'] ?? ''));
+                if ($sourcePdfPath !== null) {
+                    $stampedIntermediate = DocumentStampingService::stampIntermediateDocument(
+                        $db,
+                        $doc,
+                        $step,
+                        $signerUserId,
+                        $sourcePdfPath
+                    );
+
+                    $db->prepare("UPDATE signatures SET signature_hash = :hash WHERE id = :sig_id")
+                        ->execute([
+                            'hash'   => $stampedIntermediate['sha256'],
+                            'sig_id' => $signatureId,
+                        ]);
+
+                    $workingFilePath = $stampedIntermediate['file_path'];
+                }
+
                 $updDoc = $db->prepare("
                     UPDATE documents
-                    SET status = :status, current_step = :next_step, updated_at = NOW()
+                    SET status = :status, current_step = :next_step, file_path = COALESCE(:fpath, file_path), updated_at = NOW()
                     WHERE id = :id
                 ");
                 $updDoc->execute([
                     'status'    => $nextStatus,
                     'next_step' => (int) $nextStep['step_order'],
+                    'fpath'     => $workingFilePath,
                     'id'        => $documentId,
                 ]);
             } else {
@@ -1819,19 +1929,9 @@ class DocumentWorkflow {
         }
 
         $stmtDoc = $db->prepare("
-            SELECT d.file_path, d.submission_code, d.current_step,
-                   COALESCE(
-                       (
-                           SELECT dtv.system_placeholders
-                           FROM document_templates tmpl
-                           JOIN document_template_versions dtv
-                             ON dtv.template_id = tmpl.id AND dtv.is_active = 1
-                           WHERE tmpl.document_type_id = dt.id AND tmpl.is_active = 1
-                           ORDER BY dtv.created_at DESC, dtv.id DESC
-                           LIMIT 1
-                       ),
-                       dt.system_placeholders
-                   ) AS system_placeholders,
+            SELECT d.id, d.file_path, d.submission_code, d.current_step,
+                   d.applicant_type, d.applicant_user_id, d.applicant_academic_unit_id, d.letter_number,
+                   dt.requires_letter_number,
                    das.role_label
             FROM documents d
             JOIN document_types dt ON dt.id = d.document_type_id
@@ -1850,38 +1950,9 @@ class DocumentWorkflow {
             throw new \InvalidArgumentException('Dokumen tidak lagi menunggu tanda tangan Anda.');
         }
 
-        $configuredMarkers = json_decode((string) ($doc['system_placeholders'] ?? ''), true);
-        if (!is_array($configuredMarkers)) {
-            $configuredMarkers = preg_split('/[\r\n,]+/', (string) ($doc['system_placeholders'] ?? '')) ?: [];
-        }
-        $configuredMarkers = array_values(array_filter(array_map(
-            static fn ($marker): string => trim((string) $marker),
-            $configuredMarkers
-        )));
-
-        $signatureMarker = \App\Models\DocumentType::signatureMarkerForRole((string) $doc['role_label']);
-        if (!in_array($signatureMarker, $configuredMarkers, true)) {
-            throw new \RuntimeException('Template dokumen tidak memiliki penanda tanda tangan ' . $signatureMarker . '.');
-        }
-
         $sourcePdfPath = self::resolveStoredFilePath((string) $doc['file_path']);
         if ($sourcePdfPath === null) {
             throw new \RuntimeException('Berkas PDF dokumen tidak ditemukan untuk pratinjau tanda tangan.');
-        }
-
-        $scan = \App\Helpers\PdfSigner::scanMarkers($sourcePdfPath, [$signatureMarker]);
-        if (($scan['status'] ?? '') !== 'success' || !empty($scan['missing'])) {
-            throw new \RuntimeException('Penanda PDF untuk pratinjau tidak ditemukan: ' . $signatureMarker . '.');
-        }
-
-        $credential = DocumentStampingService::fetchSignerCredential($db, $signerUserId);
-        if (empty($credential['signature_image'])) {
-            throw new \RuntimeException('Spesimen tanda tangan belum diatur oleh penandatangan.');
-        }
-
-        $signatureImagePath = self::resolveStoredFilePath((string) $credential['signature_image']);
-        if ($signatureImagePath === null) {
-            throw new \RuntimeException('Berkas spesimen tanda tangan penandatangan tidak ditemukan.');
         }
 
         $previewPath = tempnam(sys_get_temp_dir(), 'signet-sign-preview-');
@@ -1890,24 +1961,14 @@ class DocumentWorkflow {
         }
 
         try {
-            $stampError = null;
-            $stamped = \App\Helpers\PdfSigner::stamp(
+            DocumentStampingService::stampPreviewDocument(
+                $db,
+                $doc,
+                (string) $doc['role_label'],
+                $signerUserId,
                 $sourcePdfPath,
-                $previewPath,
-                [
-                    'signature_image' => $signatureImagePath,
-                    'signer_name'     => (string) $credential['signer_name'],
-                    'signer_nim'      => (string) $credential['signer_nip'],
-                    'tracking_code'   => (string) $doc['submission_code'],
-                    'position'        => 'bottom_left',
-                    'target_page'     => 'last',
-                    'markers'         => $scan['markers'],
-                ],
-                $stampError
+                $previewPath
             );
-            if (!$stamped) {
-                throw new \RuntimeException('Gagal membuat pratinjau tanda tangan: ' . ($stampError ?: 'kesalahan tidak diketahui.'));
-            }
 
             $pdfBytes = file_get_contents($previewPath);
             if ($pdfBytes === false || $pdfBytes === '') {

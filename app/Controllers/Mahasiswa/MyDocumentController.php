@@ -138,14 +138,14 @@ class MyDocumentController extends Controller {
         $studentUserId = (int) ($document['applicant_user_id'] ?? $document['created_by'] ?? $userId);
 
         foreach ($versions as $v) {
-            $isStaffOrAdmin = in_array($v['uploader_role'] ?? '', ['staff_tu', 'admin', 'verifikator', 'penandatangan'], true);
-            $isDiffUser = (int)($v['uploaded_by'] ?? 0) !== $studentUserId;
+            $isTuRevision = in_array($v['uploader_role'] ?? '', ['staff_tu', 'admin', 'master_admin'], true)
+                && empty($v['is_final']);
 
-            if ($isStaffOrAdmin || $isDiffUser) {
+            if ($isTuRevision) {
                 if ($adminVersion === null || $v['version_number'] > $adminVersion['version_number']) {
                     $adminVersion = $v;
                 }
-            } else {
+            } elseif ((int) ($v['uploaded_by'] ?? 0) === $studentUserId) {
                 if ($studentVersion === null || $v['version_number'] > $studentVersion['version_number']) {
                     $studentVersion = $v;
                 }

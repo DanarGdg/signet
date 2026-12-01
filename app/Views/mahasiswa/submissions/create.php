@@ -425,9 +425,6 @@ $placeholderSteps = [
                         <span class="sf-hint-text sf-hint-text--muted">Wajib dipilih</span>
                     <?php endif; ?>
                 </div>
-                <?php if ($isDocTypeSelected && !empty($selectedType['description'])): ?>
-                    <p class="sf-help"><?= e($selectedType['description']) ?></p>
-                <?php endif; ?>
 
                 <!-- Dosen tujuan: tampil hanya untuk kategori langsung_dosen / "Lainnya" -->
                 <div id="dosenTujuanSection"

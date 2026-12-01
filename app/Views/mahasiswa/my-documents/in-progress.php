@@ -242,7 +242,7 @@ $thStyle = 'padding: 12px 24px; font-size: 12px; font-weight: 700; color: #64748
                                 };
                                 // Sesuaikan nama field ini dengan kolom di database/model kamu
                                 $isDirect  = !empty($doc['is_direct_to_lecturer']);
-                                $staffName = $doc['assigned_staff_name'] ?? 'Admin Prodi TI';
+                                $staffName = $doc['assigned_staff_name'] ?? 'Admin Prodi';
                                 $signer    = $doc['target_signer_name'] ?? '-';
                             ?>
                             <tr style="border-bottom: 1px solid #F1F5F9;">

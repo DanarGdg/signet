@@ -108,16 +108,34 @@
         }
     }
 
-    function renderQueueTable(documents, total) {
-        const tbody = document.getElementById('queueTableBody');
-        const thead = document.querySelector('#staffQueueTable thead');
-        const tableContainer = document.getElementById('queueTableContainer');
-        const paginationInfo = document.getElementById('tablePaginationInfo');
+    function ensureQueueTableElements(tableContainer) {
+        let table = document.getElementById('staffQueueTable');
+        let tbody = document.getElementById('queueTableBody');
+        if (!table || !tbody) {
+            tableContainer.innerHTML = `
+                <div class="staff-table-card">
+                    <div class="table-responsive">
+                        <table class="staff-table" id="staffQueueTable">
+                            <thead></thead>
+                            <tbody id="queueTableBody"></tbody>
+                        </table>
+                    </div>
+                </div>
+            `;
+            table = document.getElementById('staffQueueTable');
+            tbody = document.getElementById('queueTableBody');
+        }
+        return {
+            tbody,
+            thead: table ? table.querySelector('thead') : null
+        };
+    }
 
-        if (!tbody || !tableContainer) return;
+    function renderQueueTable(documents, total) {
+        const tableContainer = document.getElementById('queueTableContainer');
+        if (!tableContainer) return;
 
         if (!documents || documents.length === 0) {
-            tbody.innerHTML = '';
             tableContainer.innerHTML = `
                 <div class="empty-state-card" style="background: var(--white); border: 1px solid var(--stroke); border-radius: 8px; padding: 60px 24px; text-align: center; margin-top: 16px;">
                     <div style="margin: 0 auto 16px; width: 64px; height: 64px; display: flex; align-items: center; justify-content: center; background: #F0F9FC; border-radius: 50%;">
@@ -136,6 +154,9 @@
             `;
             return;
         }
+
+        const { tbody, thead } = ensureQueueTableElements(tableContainer);
+        if (!tbody) return;
 
         // Render dynamic header based on current active tab
         if (thead) {

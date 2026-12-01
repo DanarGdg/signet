@@ -210,12 +210,6 @@ $thStyle = 'padding: 12px 24px; font-size: 12px; font-weight: 700; color: #64748
                                         <div title="<?= e($reason) ?>" style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
                                             <?= e($reason) ?>
                                         </div>
-                                        <div style="margin-top: 8px;">
-                                            <a href="<?= base_url('/templates') ?>" style="color: var(--primary); font-weight: 600; text-decoration: none; font-size: 14px; display: inline-flex; align-items: center; gap: 4px;">
-                                                <span>&rarr;</span>
-                                                <span>Unduh template terbaru</span>
-                                            </a>
-                                        </div>
                                     </div>
                                 </td>
 

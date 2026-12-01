@@ -454,7 +454,14 @@ class DosenDashboard extends Model {
 
         $doc['checked_by']   = $audit['name'] ?? 'Staff TU';
         $doc['checked_date'] = !empty($audit['created_at']) ? $this->formatIndoDate($audit['created_at']) : $doc['submitted_date'];
-        $doc['check_note']   = $audit['description'] ?? 'Format berkas lengkap dan sesuai.';
+        $rawAuditDesc = trim((string) ($audit['description'] ?? ''));
+        if ($rawAuditDesc === '' || $rawAuditDesc === 'Staff TU meneruskan dokumen.') {
+            $doc['check_note'] = '';
+        } elseif (str_starts_with($rawAuditDesc, 'Staff TU meneruskan dokumen: ')) {
+            $doc['check_note'] = trim(substr($rawAuditDesc, strlen('Staff TU meneruskan dokumen: ')));
+        } else {
+            $doc['check_note'] = $rawAuditDesc;
+        }
 
         // Timeline alur dokumen
         $allStepsStmt = $this->db->prepare("

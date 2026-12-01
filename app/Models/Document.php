@@ -40,10 +40,76 @@ class Document extends Model {
     }
 
     /**
+     * Helper SQL untuk menyusun ekspresi kolom `assigned_staff_name` ("Posisi Saat Ini")
+     * secara konsisten antara tabel Beranda, Dalam Proses, dan Detail Dokumen.
+     */
+    private function buildAssignedStaffNameSql(bool $includeRejectedStep = false): string {
+        $tuRoleLabelExpr = "
+            CASE
+                WHEN dt.review_scope = 'jurusan' THEN
+                    TRIM(CONCAT('Admin Jurusan ',
+                        CASE
+                            WHEN COALESCE(CASE WHEN au.type = 'jurusan' THEN au.name ELSE au_parent.name END, dt_au.name, au.name, '') LIKE 'Jurusan %'
+                            THEN SUBSTRING(COALESCE(CASE WHEN au.type = 'jurusan' THEN au.name ELSE au_parent.name END, dt_au.name, au.name, ''), 9)
+                            ELSE COALESCE(CASE WHEN au.type = 'jurusan' THEN au.name ELSE au_parent.name END, dt_au.name, au.name, '')
+                        END
+                    ))
+                ELSE
+                    TRIM(CONCAT('Admin Prodi ', COALESCE(au.name, dt_au.name, '')))
+            END
+        ";
+
+        if (!$includeRejectedStep) {
+            return "
+                CASE
+                    WHEN d.status = 'checking_staff' THEN {$tuRoleLabelExpr}
+                    ELSE COALESCE(lect_step.name, staff_step.name, step_cur.role_label, '-')
+                END AS assigned_staff_name
+            ";
+        }
+
+        return "
+            CASE
+                WHEN d.status = 'checking_staff' THEN {$tuRoleLabelExpr}
+                WHEN d.status IN ('revision_needed', 'rejected') THEN
+                    CASE
+                        WHEN step_rej.role_type = 'staff_tu' AND lect_rej.user_id IS NULL AND staff_rej.user_id IS NULL THEN {$tuRoleLabelExpr}
+                        ELSE COALESCE(lect_rej.name, staff_rej.name, step_rej.role_label, lect_step.name, staff_step.name, step_cur.role_label, '-')
+                    END
+                ELSE COALESCE(lect_step.name, staff_step.name, step_cur.role_label, '-')
+            END AS assigned_staff_name
+        ";
+    }
+
+    /**
+     * Membangun klausa LEFT JOIN subquery penandatangan teragregasi per dokumen
+     * agar dokumen dengan beberapa langkah TTD tidak terduplikasi pada daftar.
+     */
+    private function buildSignerInfoJoinSql(): string {
+        return "
+            LEFT JOIN (
+                SELECT das.document_id,
+                       GROUP_CONCAT(
+                           COALESCE(l.name, st.name)
+                           ORDER BY das.step_order ASC
+                           SEPARATOR ', '
+                       ) AS name
+                FROM document_approval_steps das
+                LEFT JOIN lecturers l ON das.approver_user_id = l.user_id
+                LEFT JOIN staff st ON das.approver_user_id = st.user_id
+                WHERE das.action_type = 'sign'
+                GROUP BY das.document_id
+            ) signer_info ON signer_info.document_id = d.id
+        ";
+    }
+
+    /**
      * Mengambil daftar dokumen terbaru yang diajukan oleh mahasiswa tertentu (Layar 2, Query 2.3).
      */
     public function getRecentByUser(int $userId, int $limit = 5): array {
         $progressSql = $this->buildProgressSelectSql();
+        $assignedStaffSql = $this->buildAssignedStaffNameSql(true);
+        $signerInfoSql = $this->buildSignerInfoJoinSql();
         $sql = "
             SELECT 
                 d.id,
@@ -56,27 +122,42 @@ class Document extends Model {
                 d.current_step,
                 {$progressSql},
                 COALESCE(ln.letter_number, d.letter_number, '-') AS letter_number,
-                current_step_info.role_label AS current_step_label,
-                current_step_info.action_type AS current_step_action,
-                COALESCE(current_approver.name, current_staff.name, current_step_info.role_label, '-') AS assigned_staff_name,
+                step_cur.role_label AS current_step_label,
+                step_cur.action_type AS current_step_action,
+                {$assignedStaffSql},
                 COALESCE(signer_info.name, '-') AS target_signer_name,
                 d.created_at,
                 d.updated_at
             FROM {$this->table} d
             JOIN document_types dt ON d.document_type_id = dt.id
-            LEFT JOIN document_approval_steps current_step_info 
-                ON current_step_info.document_id = d.id AND current_step_info.step_order = d.current_step
-            LEFT JOIN lecturers current_approver 
-                ON current_approver.user_id = current_step_info.approver_user_id
-            LEFT JOIN staff current_staff 
-                ON current_staff.user_id = current_step_info.approver_user_id
-            LEFT JOIN (
-                SELECT das.document_id, COALESCE(l.name, st.name) AS name
-                FROM document_approval_steps das
-                LEFT JOIN lecturers l ON das.approver_user_id = l.user_id
-                LEFT JOIN staff st ON das.approver_user_id = st.user_id
-                WHERE das.action_type = 'sign'
-            ) signer_info ON signer_info.document_id = d.id
+            LEFT JOIN users u_app ON d.applicant_user_id = u_app.id
+            LEFT JOIN students s_app ON u_app.id = s_app.user_id
+            LEFT JOIN lecturers l_app ON u_app.id = l_app.user_id
+            LEFT JOIN staff sf_app ON u_app.id = sf_app.user_id
+            LEFT JOIN academic_units au ON au.id = COALESCE(d.applicant_academic_unit_id, s_app.academic_unit_id, l_app.academic_unit_id, sf_app.academic_unit_id)
+            LEFT JOIN academic_units au_parent ON au.parent_id = au_parent.id
+            LEFT JOIN academic_units dt_au ON dt.academic_unit_id = dt_au.id
+            LEFT JOIN document_approval_steps step_cur 
+                ON step_cur.document_id = d.id
+               AND (
+                   (d.status = 'checking_staff' AND step_cur.step_order = 0)
+                   OR (d.status != 'checking_staff' AND step_cur.step_order = d.current_step)
+               )
+            LEFT JOIN lecturers lect_step 
+                ON lect_step.user_id = step_cur.approver_user_id
+            LEFT JOIN staff staff_step 
+                ON staff_step.user_id = step_cur.approver_user_id
+            LEFT JOIN document_approval_steps step_rej
+                ON step_rej.id = (
+                    SELECT das_r.id
+                    FROM document_approval_steps das_r
+                    WHERE das_r.document_id = d.id AND das_r.status = 'rejected'
+                    ORDER BY das_r.step_order ASC
+                    LIMIT 1
+                )
+            LEFT JOIN lecturers lect_rej ON lect_rej.user_id = step_rej.approver_user_id
+            LEFT JOIN staff staff_rej ON staff_rej.user_id = step_rej.approver_user_id
+            {$signerInfoSql}
             LEFT JOIN letter_numbers ln ON d.id = ln.document_id
             WHERE d.applicant_user_id = :user_id
             ORDER BY d.created_at DESC
@@ -332,11 +413,14 @@ class Document extends Model {
                 COALESCE(l.name, st.name) AS approver_name,
                 COALESCE(l.nip, st.nip) AS approver_nip,
                 l.position AS approver_position,
+                dt.review_scope,
                 das.decision_note,
                 das.rejection_reason,
                 das.action_at,
                 das.created_at
             FROM document_approval_steps das
+            JOIN documents d ON das.document_id = d.id
+            JOIN document_types dt ON d.document_type_id = dt.id
             LEFT JOIN lecturers l ON das.approver_user_id = l.user_id
             LEFT JOIN staff st ON das.approver_user_id = st.user_id
             WHERE das.document_id = :doc_id
@@ -382,6 +466,7 @@ class Document extends Model {
                 'step_order'    => (int) $st['step_order'],
                 'action'        => $action,
                 'status'        => $viewStatus,
+                'reviewer_type' => $isStaffTu ? (($st['review_scope'] ?? '') === 'jurusan' ? 'admin_jurusan' : 'admin_prodi') : null,
                 'role_label'    => $st['role_label'],
                 'position_name' => $st['role_label'],
                 'holder_name'   => $st['approver_name'],
@@ -429,6 +514,8 @@ class Document extends Model {
      */
     public function getInProgress(int $userId, string $status = 'all', ?string $search = null, ?int $typeId = null): array {
         $progressSql = $this->buildProgressSelectSql();
+        $assignedStaffSql = $this->buildAssignedStaffNameSql(false);
+        $signerInfoSql = $this->buildSignerInfoJoinSql();
         $sql = "
             SELECT d.id, 
                    d.submission_code,
@@ -440,23 +527,28 @@ class Document extends Model {
                    d.current_step,
                    {$progressSql},
                    (d.route_type = 'langsung_dosen') AS is_direct_to_lecturer,
-                   COALESCE(lect_step.name, staff_step.name, step_cur.role_label, 'Staff TU') AS assigned_staff_name,
+                   {$assignedStaffSql},
                    COALESCE(signer_info.name, '-') AS target_signer_name,
                    d.created_at,
                    d.updated_at
             FROM {$this->table} d
             JOIN document_types dt ON d.document_type_id = dt.id
+            LEFT JOIN users u_app ON d.applicant_user_id = u_app.id
+            LEFT JOIN students s_app ON u_app.id = s_app.user_id
+            LEFT JOIN lecturers l_app ON u_app.id = l_app.user_id
+            LEFT JOIN staff sf_app ON u_app.id = sf_app.user_id
+            LEFT JOIN academic_units au ON au.id = COALESCE(d.applicant_academic_unit_id, s_app.academic_unit_id, l_app.academic_unit_id, sf_app.academic_unit_id)
+            LEFT JOIN academic_units au_parent ON au.parent_id = au_parent.id
+            LEFT JOIN academic_units dt_au ON dt.academic_unit_id = dt_au.id
             LEFT JOIN document_approval_steps step_cur 
-                ON step_cur.document_id = d.id AND step_cur.step_order = d.current_step
+                ON step_cur.document_id = d.id
+               AND (
+                   (d.status = 'checking_staff' AND step_cur.step_order = 0)
+                   OR (d.status != 'checking_staff' AND step_cur.step_order = d.current_step)
+               )
             LEFT JOIN lecturers lect_step ON lect_step.user_id = step_cur.approver_user_id
             LEFT JOIN staff staff_step ON staff_step.user_id = step_cur.approver_user_id
-            LEFT JOIN (
-                SELECT das.document_id, COALESCE(l.name, st.name) AS name
-                FROM document_approval_steps das
-                LEFT JOIN lecturers l ON das.approver_user_id = l.user_id
-                LEFT JOIN staff st ON das.approver_user_id = st.user_id
-                WHERE das.action_type = 'sign'
-            ) signer_info ON signer_info.document_id = d.id
+            {$signerInfoSql}
             WHERE d.applicant_user_id = :user_id
               AND d.status IN ('checking_staff', 'in_verification', 'waiting_signature')
         ";
@@ -603,6 +695,7 @@ class Document extends Model {
      * Mengambil dokumen selesai / disahkan (Layar 3).
      */
     public function getCompleted(int $userId, ?string $category = 'semua', ?string $search = null, ?string $period = 'all', ?int $typeId = null): array {
+        $signerInfoSql = $this->buildSignerInfoJoinSql();
         $sql = "
             SELECT d.id, 
                    d.submission_code,
@@ -611,21 +704,23 @@ class Document extends Model {
                    dt.name AS document_type_name,
                    dt.category AS document_category,
                    COALESCE(ln.letter_number, d.letter_number, '-') AS letter_number,
-                   COALESCE(lect_ver.name, staff_ver.name, 'Admin Jurusan') AS assigned_staff_name,
-                   COALESCE(lect_sign.name, staff_sign.name, 'Ketua Jurusan') AS target_signer_name,
+                   COALESCE(verifier_info.name, 'Admin Jurusan') AS assigned_staff_name,
+                   COALESCE(signer_info.name, 'Ketua Jurusan') AS target_signer_name,
                    d.created_at,
                    d.updated_at
             FROM {$this->table} d
             JOIN document_types dt ON d.document_type_id = dt.id
             LEFT JOIN letter_numbers ln ON d.id = ln.document_id
-            LEFT JOIN document_approval_steps das_sign 
-                ON das_sign.document_id = d.id AND das_sign.action_type = 'sign'
-            LEFT JOIN lecturers lect_sign ON lect_sign.user_id = das_sign.approver_user_id
-            LEFT JOIN staff staff_sign ON staff_sign.user_id = das_sign.approver_user_id
-            LEFT JOIN document_approval_steps das_ver 
-                ON das_ver.document_id = d.id AND das_ver.action_type = 'verify' AND das_ver.step_order = 1
-            LEFT JOIN lecturers lect_ver ON lect_ver.user_id = das_ver.approver_user_id
-            LEFT JOIN staff staff_ver ON staff_ver.user_id = das_ver.approver_user_id
+            {$signerInfoSql}
+            LEFT JOIN (
+                SELECT das_v.document_id,
+                       COALESCE(MAX(lect_v.name), MAX(staff_v.name)) AS name
+                FROM document_approval_steps das_v
+                LEFT JOIN lecturers lect_v ON lect_v.user_id = das_v.approver_user_id
+                LEFT JOIN staff staff_v ON staff_v.user_id = das_v.approver_user_id
+                WHERE das_v.action_type = 'verify' AND das_v.step_order = 1
+                GROUP BY das_v.document_id
+            ) verifier_info ON verifier_info.document_id = d.id
             WHERE d.applicant_user_id = :user_id
               AND d.status = 'signed'
               AND d.route_type != 'tanda_tangan_mandiri'
@@ -746,6 +841,7 @@ class Document extends Model {
                    au.name AS prodi_name,
                    au.name AS unit_name,
                    au.name AS student_prodi,
+                   CASE WHEN au.type = 'jurusan' THEN au.name ELSE au_parent.name END AS jurusan_name,
                    COALESCE(sig.signed_at, d.updated_at) AS completed_at,
                    d.created_at,
                    d.created_at AS submitted_at,
@@ -757,6 +853,7 @@ class Document extends Model {
             LEFT JOIN lecturers l ON u.id = l.user_id
             LEFT JOIN staff sf ON u.id = sf.user_id
             LEFT JOIN academic_units au ON COALESCE(s.academic_unit_id, l.academic_unit_id, sf.academic_unit_id, d.applicant_academic_unit_id) = au.id
+            LEFT JOIN academic_units au_parent ON au.parent_id = au_parent.id
             LEFT JOIN letter_numbers ln ON d.id = ln.document_id
             LEFT JOIN signatures sig ON d.id = sig.document_id
             LEFT JOIN (
@@ -1086,11 +1183,13 @@ class Document extends Model {
         }
 
         if (!empty($search)) {
-            $sql .= " AND (d.title LIKE :s1 OR d.submission_code LIKE :s2 OR s.name LIKE :s3 OR l.name LIKE :s3 OR s.nim LIKE :s4 OR l.nip LIKE :s4)";
+            $sql .= " AND (d.title LIKE :s1 OR d.submission_code LIKE :s2 OR s.name LIKE :s3 OR l.name LIKE :s4 OR s.nim LIKE :s5 OR l.nip LIKE :s6)";
             $params['s1'] = "%{$search}%";
             $params['s2'] = "%{$search}%";
             $params['s3'] = "%{$search}%";
             $params['s4'] = "%{$search}%";
+            $params['s5'] = "%{$search}%";
+            $params['s6'] = "%{$search}%";
         }
 
         if (!empty($typeId)) {

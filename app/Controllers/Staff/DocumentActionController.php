@@ -252,6 +252,97 @@ class DocumentActionController extends Controller {
     }
 
     /**
+     * Staff TU mengunggah versi berkas perbaikan (v2/berikutnya) pada tahap pemeriksaan awal.
+     */
+    public function uploadRevision(Request $request, Response $response, string $id): void {
+        $docId = (int) $id;
+        $doc = $this->documentModel->find($docId);
+
+        if (!$doc || $this->scopeDenied($docId)) {
+            $this->respond($request, $response, false, 'Dokumen tidak ditemukan.', 404);
+            return;
+        }
+
+        $file = $_FILES['revision_file'] ?? null;
+        $note = trim((string) $request->input('revision_note', ''));
+
+        if (!$file || ($file['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK) {
+            $msg = 'Wajib memilih berkas PDF perbaikan.';
+            if ($request->isAjax()) {
+                $this->respond($request, $response, false, $msg, 422);
+            } else {
+                Flash::set('danger', $msg);
+                $this->redirect('/staff/queue/detail/' . $docId);
+            }
+            return;
+        }
+
+        $ext = strtolower(pathinfo((string) ($file['name'] ?? ''), PATHINFO_EXTENSION));
+        if ($ext !== 'pdf' || (int) ($file['size'] ?? 0) > 10 * 1024 * 1024) {
+            $msg = 'Format berkas harus PDF dengan ukuran maksimal 10 MB.';
+            if ($request->isAjax()) {
+                $this->respond($request, $response, false, $msg, 422);
+            } else {
+                Flash::set('danger', $msg);
+                $this->redirect('/staff/queue/detail/' . $docId);
+            }
+            return;
+        }
+
+        $uploadDir = BASE_PATH . '/storage/uploads/documents/';
+        if (!is_dir($uploadDir)) {
+            mkdir($uploadDir, 0755, true);
+        }
+        $destName = 'doc_' . $docId . '_staff_rev_' . time() . '_' . bin2hex(random_bytes(4)) . '.pdf';
+        $destPath = $uploadDir . $destName;
+        $relPath  = 'storage/uploads/documents/' . $destName;
+
+        if (!move_uploaded_file((string) $file['tmp_name'], $destPath)) {
+            $msg = 'Gagal menyimpan berkas unggahan perbaikan.';
+            if ($request->isAjax()) {
+                $this->respond($request, $response, false, $msg, 500);
+            } else {
+                Flash::set('danger', $msg);
+                $this->redirect('/staff/queue/detail/' . $docId);
+            }
+            return;
+        }
+
+        $userId = (int) Session::get('user_id');
+
+        try {
+            $newVersion = DocumentWorkflow::uploadStaffRevision(
+                $docId,
+                $userId,
+                $relPath,
+                (int) $file['size'],
+                $note !== '' ? $note : null
+            );
+
+            $msg = "Perbaikan berkas (v{$newVersion}) berhasil disimpan dan siap diteruskan.";
+            if ($request->isAjax()) {
+                $this->respond($request, $response, true, $msg, 200, [
+                    'document_id' => $docId,
+                    'version'     => $newVersion,
+                    'file_path'   => $relPath,
+                ]);
+            } else {
+                Flash::set('success', $msg);
+                $this->redirect('/staff/queue/detail/' . $docId);
+            }
+        } catch (\Throwable $e) {
+            @unlink($destPath);
+            $msg = 'Gagal menyimpan perbaikan berkas: ' . $e->getMessage();
+            if ($request->isAjax()) {
+                $this->respond($request, $response, false, $msg, 422);
+            } else {
+                Flash::set('danger', $msg);
+                $this->redirect('/staff/queue/detail/' . $docId);
+            }
+        }
+    }
+
+    /**
      * Batch Action: Proses banyak dokumen sekaligus (Teruskan / Tolak massal)
      */
     public function batchAction(Request $request, Response $response): void {

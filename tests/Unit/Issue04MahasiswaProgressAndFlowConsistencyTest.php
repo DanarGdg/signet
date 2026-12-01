@@ -25,6 +25,9 @@ class Issue04MahasiswaProgressAndFlowConsistencyTest {
             'testInProgressAndRevisionViewsUseCurrentStepDisplayWithoutHardcodedFallbacks',
             'testDetailViewRendersCheckingStaffAndClosingChecklistWithoutNumber',
             'testDetailViewRendersTandaTanganMandiriStepAndGreenChecklist',
+            'testModelResolvesCheckingStaffPositionAsAdminProdiOrJurusanNotStepOneLecturer',
+            'testMultiSignerDocumentDoesNotDuplicateRowsInInProgressRecentOrCompleted',
+            'testStaffQueueSearchAndCompletedVerifyLinkAndTuRevisionFilter',
         ];
 
         foreach ($methods as $method) {
@@ -242,6 +245,223 @@ class Issue04MahasiswaProgressAndFlowConsistencyTest {
         }
         if (!str_contains($html, 'Selesai &amp; Terbit')) {
             throw new RuntimeException('Detail view did not render Selesai & Terbit closing node.');
+        }
+    }
+
+    public function testModelResolvesCheckingStaffPositionAsAdminProdiOrJurusanNotStepOneLecturer(): void {
+        require_once BASE_PATH . '/core/Database.php';
+        require_once BASE_PATH . '/core/Model.php';
+        require_once BASE_PATH . '/app/Models/Document.php';
+
+        $db = \Core\Database::getInstance()->getConnection();
+        if ($db === null) {
+            throw new RuntimeException('Database connection is required for model consistency test.');
+        }
+
+        $model = new \App\Models\Document();
+        $db->beginTransaction();
+        try {
+            $prodiTypeId = (int) $db->query("SELECT id FROM document_types WHERE review_scope = 'prodi' AND is_active = 1 LIMIT 1")->fetchColumn();
+            $jurusanTypeId = (int) $db->query("SELECT id FROM document_types WHERE review_scope = 'jurusan' AND is_active = 1 LIMIT 1")->fetchColumn();
+            if ($prodiTypeId <= 0 || $jurusanTypeId <= 0) {
+                throw new RuntimeException('Active prodi and jurusan document_types fixtures are required.');
+            }
+
+            // 1. Dokumen checking_staff lingkup prodi (unit 2 = Teknik Informatika) dengan step_order=1 Kaprodi (user 3)
+            $insDoc = $db->prepare("
+                INSERT INTO documents (
+                    submission_code, title, subject, document_type_id, created_by,
+                    applicant_type, applicant_user_id, applicant_academic_unit_id,
+                    route_type, status, current_step, file_path, created_at, updated_at
+                ) VALUES (
+                    :code, :title, :subject, :type_id, 1,
+                    'mahasiswa', 1, 2,
+                    'pejabat', :status, 1, 'storage/uploads/test.pdf', NOW(), NOW()
+                )
+            ");
+            $insStep = $db->prepare("
+                INSERT INTO document_approval_steps (
+                    document_id, step_order, approver_user_id, role_type, role_label, action_type, status, created_at
+                ) VALUES (
+                    :doc_id, :step_order, :approver_uid, :role_type, :role_label, :action_type, :status, NOW()
+                )
+            ");
+
+            $prodiCode = 'TST-PRODI-' . random_int(1000, 9999);
+            $insDoc->execute([
+                'code' => $prodiCode,
+                'title' => 'Uji Konsistensi Prodi',
+                'subject' => 'Uji Konsistensi Prodi',
+                'type_id' => $prodiTypeId,
+                'status' => 'checking_staff',
+            ]);
+            $prodiDocId = (int) $db->lastInsertId();
+            $insStep->execute([
+                'doc_id' => $prodiDocId, 'step_order' => 0, 'approver_uid' => null,
+                'role_type' => 'staff_tu', 'role_label' => 'Staff TU (Pemeriksaan Awal)',
+                'action_type' => 'verify', 'status' => 'pending',
+            ]);
+            $insStep->execute([
+                'doc_id' => $prodiDocId, 'step_order' => 1, 'approver_uid' => 3,
+                'role_type' => 'penandatangan', 'role_label' => 'Kaprodi',
+                'action_type' => 'sign', 'status' => 'pending',
+            ]);
+
+            // 2. Dokumen checking_staff lingkup jurusan (unit 2 -> induk 1 = Jurusan Teknik Informatika dan Komputer)
+            $jurusanCode = 'TST-JUR-' . random_int(1000, 9999);
+            $insDoc->execute([
+                'code' => $jurusanCode,
+                'title' => 'Uji Konsistensi Jurusan',
+                'subject' => 'Uji Konsistensi Jurusan',
+                'type_id' => $jurusanTypeId,
+                'status' => 'checking_staff',
+            ]);
+            $jurusanDocId = (int) $db->lastInsertId();
+            $insStep->execute([
+                'doc_id' => $jurusanDocId, 'step_order' => 0, 'approver_uid' => null,
+                'role_type' => 'staff_tu', 'role_label' => 'Staff TU (Pemeriksaan Awal)',
+                'action_type' => 'verify', 'status' => 'pending',
+            ]);
+            $insStep->execute([
+                'doc_id' => $jurusanDocId, 'step_order' => 1, 'approver_uid' => 4,
+                'role_type' => 'penandatangan', 'role_label' => 'Kajur',
+                'action_type' => 'sign', 'status' => 'pending',
+            ]);
+
+            $inProgress = $model->getInProgress(1, 'all', null, null);
+            $byId = [];
+            foreach ($inProgress as $row) {
+                $byId[(int) $row['id']] = $row;
+            }
+
+            if (($byId[$prodiDocId]['assigned_staff_name'] ?? '') !== 'Admin Prodi Teknik Informatika') {
+                throw new RuntimeException('Expected Admin Prodi Teknik Informatika in getInProgress, got: ' . ($byId[$prodiDocId]['assigned_staff_name'] ?? 'NULL'));
+            }
+            if (($byId[$jurusanDocId]['assigned_staff_name'] ?? '') !== 'Admin Jurusan Teknik Informatika dan Komputer') {
+                throw new RuntimeException('Expected Admin Jurusan Teknik Informatika dan Komputer in getInProgress, got: ' . ($byId[$jurusanDocId]['assigned_staff_name'] ?? 'NULL'));
+            }
+
+            // Pastikan getRecentByUser konsisten
+            $recent = $model->getRecentByUser(1, 5);
+            $recentById = [];
+            foreach ($recent as $row) {
+                $recentById[(int) $row['id']] = $row;
+            }
+            if (($recentById[$prodiDocId]['assigned_staff_name'] ?? '') !== 'Admin Prodi Teknik Informatika') {
+                throw new RuntimeException('Expected Admin Prodi Teknik Informatika in getRecentByUser, got: ' . ($recentById[$prodiDocId]['assigned_staff_name'] ?? 'NULL'));
+            }
+
+            // Pastikan getApprovalSteps mengembalikan reviewer_type yang tepat
+            $prodiSteps = $model->getApprovalSteps($prodiDocId, 1, 'checking_staff');
+            $jurusanSteps = $model->getApprovalSteps($jurusanDocId, 1, 'checking_staff');
+            if (($prodiSteps[0]['reviewer_type'] ?? '') !== 'admin_prodi') {
+                throw new RuntimeException('Expected reviewer_type admin_prodi for prodi scope.');
+            }
+            if (($jurusanSteps[0]['reviewer_type'] ?? '') !== 'admin_jurusan') {
+                throw new RuntimeException('Expected reviewer_type admin_jurusan for jurusan scope.');
+            }
+
+            // Setelah diteruskan TU ke waiting_signature (current_step = 1), harus menampilkan nama pejabat langkah 1
+            $db->prepare("UPDATE documents SET status = 'waiting_signature' WHERE id = :id")->execute(['id' => $prodiDocId]);
+            $afterForward = $model->getInProgress(1, 'all', $prodiCode, null);
+            $lecturerName = (string) $db->query("SELECT name FROM lecturers WHERE user_id = 3 LIMIT 1")->fetchColumn();
+            if (($afterForward[0]['assigned_staff_name'] ?? '') !== $lecturerName) {
+                throw new RuntimeException("Expected {$lecturerName} after TU forward, got: " . ($afterForward[0]['assigned_staff_name'] ?? 'NULL'));
+            }
+        } finally {
+            if ($db->inTransaction()) {
+                $db->rollBack();
+            }
+        }
+    }
+
+    public function testMultiSignerDocumentDoesNotDuplicateRowsInInProgressRecentOrCompleted(): void {
+        $db = \Core\Database::getInstance()->getConnection();
+        if (!$db) {
+            throw new RuntimeException('DB connection unavailable.');
+        }
+
+        $lecturers = $db->query("SELECT user_id, name FROM lecturers ORDER BY id ASC LIMIT 2")->fetchAll(\PDO::FETCH_ASSOC);
+        if (count($lecturers) < 2) {
+            return;
+        }
+
+        $model = new \App\Models\Document();
+        $db->beginTransaction();
+        try {
+            $code = 'TST-MULTI-' . substr(uniqid('', true), -6);
+            $db->prepare("
+                INSERT INTO documents (
+                    submission_code, title, document_type_id, created_by,
+                    applicant_type, applicant_user_id, applicant_academic_unit_id,
+                    route_type, status, current_step, created_at, updated_at
+                ) VALUES (
+                    :code, 'Uji Multi Penandatangan', 2, 1,
+                    'mahasiswa', 1, 2,
+                    'pejabat', 'checking_staff', 1, NOW(), NOW()
+                )
+            ")->execute(['code' => $code]);
+            $docId = (int) $db->lastInsertId();
+
+            $stepStmt = $db->prepare("
+                INSERT INTO document_approval_steps (
+                    document_id, step_order, approver_user_id, role_type, role_label, action_type, status
+                ) VALUES (:doc_id, :ord, :uid, 'penandatangan', :lbl, 'sign', 'pending')
+            ");
+            $stepStmt->execute(['doc_id' => $docId, 'ord' => 1, 'uid' => (int) $lecturers[0]['user_id'], 'lbl' => 'Kaprodi']);
+            $stepStmt->execute(['doc_id' => $docId, 'ord' => 2, 'uid' => (int) $lecturers[1]['user_id'], 'lbl' => 'Kajur']);
+
+            $expectedSigner = $lecturers[0]['name'] . ', ' . $lecturers[1]['name'];
+
+            $inProgress = $model->getInProgress(1, 'all', $code, null);
+            if (count($inProgress) !== 1) {
+                throw new RuntimeException('Expected exactly 1 row in getInProgress, got ' . count($inProgress));
+            }
+            if (($inProgress[0]['target_signer_name'] ?? '') !== $expectedSigner) {
+                throw new RuntimeException("Expected '{$expectedSigner}' in getInProgress, got '" . ($inProgress[0]['target_signer_name'] ?? '') . "'");
+            }
+
+            $recent = array_values(array_filter(
+                $model->getRecentByUser(1, 20),
+                static fn (array $r): bool => (int) ($r['id'] ?? 0) === $docId
+            ));
+            if (count($recent) !== 1) {
+                throw new RuntimeException('Expected exactly 1 row in getRecentByUser, got ' . count($recent));
+            }
+
+            $db->prepare("UPDATE documents SET status = 'signed' WHERE id = :id")->execute(['id' => $docId]);
+            $completed = $model->getCompleted(1, 'semua', $code, 'all', null);
+            if (count($completed) !== 1) {
+                throw new RuntimeException('Expected exactly 1 row in getCompleted, got ' . count($completed));
+            }
+            if (($completed[0]['target_signer_name'] ?? '') !== $expectedSigner) {
+                throw new RuntimeException("Expected '{$expectedSigner}' in getCompleted, got '" . ($completed[0]['target_signer_name'] ?? '') . "'");
+            }
+        } finally {
+            if ($db->inTransaction()) {
+                $db->rollBack();
+            }
+        }
+    }
+
+    public function testStaffQueueSearchAndCompletedVerifyLinkAndTuRevisionFilter(): void {
+        $model = new \App\Models\Document();
+        $rows = $model->getStaffQueue(2, 'prodi', 'needs_review', 'PGJ-2026', null, null);
+        if (!is_array($rows)) {
+            throw new RuntimeException('getStaffQueue with search must return an array without PDO HY093 error.');
+        }
+
+        $completedView = file_get_contents(BASE_PATH . '/app/Views/mahasiswa/my-documents/completed.php');
+        if ($completedView === false || str_contains($completedView, "'/verify/'")) {
+            throw new RuntimeException('completed.php must not link to /verify/ (404).');
+        }
+        if (!str_contains($completedView, "'/verification?code='")) {
+            throw new RuntimeException('completed.php must link to /verification?code=.');
+        }
+
+        $dosenDetailView = file_get_contents(BASE_PATH . '/app/Views/dosen/perlu-tindakan/detail.php');
+        if ($dosenDetailView === false || str_contains($dosenDetailView, 'Bagian yang diisi mahasiswa') || str_contains($dosenDetailView, 'dptd-preview-footer') || str_contains($dosenDetailView, 'dptd-ready') || str_contains($dosenDetailView, 'dptd-banner')) {
+            throw new RuntimeException('dosen/perlu-tindakan/detail.php must omit removed footer, banner, and readiness elements.');
         }
     }
 }

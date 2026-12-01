@@ -38,6 +38,7 @@ class DocumentTypeMarkersAndSubmissionRecoveryTest {
         $methods = [
             'testGetActiveTemplateMarkersPrecedenceAndFallbacks',
             'testStudentAndStaffReadsDecodeRulesAndPlaceholders',
+            'testDocumentWorkflowSignaturePreviewSucceedsWhenSystemPlaceholdersNull',
             'testGetStaffByUnitPrefersServiceCategoryWithFallback',
             'testReviewScopeNoneOmitsStaffTuStepAndExaminer',
             'testSubmissionCreateRendersAllCategoriesWithoutFatalError',
@@ -388,5 +389,50 @@ class DocumentTypeMarkersAndSubmissionRecoveryTest {
 
         $pdfBytes = DocumentWorkflow::createSignaturePreviewPdf($docId, 4);
         $this->assertTrue(str_starts_with($pdfBytes, '%PDF-'), 'createSignaturePreviewPdf harus mengembalikan konten PDF biner yang valid.');
+    }
+
+    public function testDocumentWorkflowSignaturePreviewSucceedsWhenSystemPlaceholdersNull(): void {
+        $stmtType = $this->db->prepare("
+            INSERT INTO document_types (
+                name, code, category, review_scope, academic_unit_id, requires_letter_number,
+                description, system_placeholders, is_active
+            ) VALUES (
+                :name, :code, 'pejabat', 'jurusan', 1, 1,
+                'Test preview null placeholders', NULL, 1
+            )
+        ");
+        $stmtType->execute([
+            'name' => 'Test Preview Null Placeholder ' . uniqid(),
+            'code' => 'TMP-NUL-' . uniqid(),
+        ]);
+        $typeId = (int) $this->db->lastInsertId();
+        $this->cleanupTypeIds[] = $typeId;
+
+        $pdfRelPath = 'storage/templates/template_surat_aktif_jtik.pdf';
+        $this->assertTrue(is_file(BASE_PATH . '/' . $pdfRelPath), 'Berkas template PDF uji harus tersedia.');
+
+        $code = 'PRV-NULL-' . uniqid();
+        $this->db->prepare("
+            INSERT INTO documents (
+                submission_code, title, subject, document_type_id, created_by,
+                applicant_type, applicant_user_id, applicant_academic_unit_id,
+                route_type, status, current_step, file_path
+            ) VALUES (
+                ?, 'Uji Pratinjau Tanpa Metadata', 'Uji Pratinjau Tanpa Metadata', ?, 1,
+                'mahasiswa', 1, 2,
+                'pejabat', 'waiting_signature', 1, ?
+            )
+        ")->execute([$code, $typeId, $pdfRelPath]);
+        $docId = (int) $this->db->lastInsertId();
+        $this->cleanupDocIds[] = $docId;
+
+        $this->db->prepare("
+            INSERT INTO document_approval_steps (
+                document_id, step_order, approver_user_id, role_type, role_label, action_type, status
+            ) VALUES (?, 1, 4, 'penandatangan', 'Kajur', 'sign', 'pending')
+        ")->execute([$docId]);
+
+        $pdfBytes = DocumentWorkflow::createSignaturePreviewPdf($docId, 4);
+        $this->assertTrue(str_starts_with($pdfBytes, '%PDF-'), 'createSignaturePreviewPdf harus berhasil meskipun system_placeholders NULL.');
     }
 }

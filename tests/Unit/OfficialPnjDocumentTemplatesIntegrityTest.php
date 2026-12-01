@@ -25,6 +25,7 @@ class OfficialPnjDocumentTemplatesIntegrityTest {
             'testThesisApprovalHasThreeSignoffMarkers',
             'testSelfClearanceHasSelfSignatureAndQrMarkers',
             'testAllFiveProdiInternshipTemplatesHaveUniqueKaprodiAndSharedKajur',
+            'testInternshipTemplatesKeepAllMarkersOnPageOneWithSafeQrMargin',
         ];
 
         foreach ($methods as $method) {
@@ -241,6 +242,31 @@ class OfficialPnjDocumentTemplatesIntegrityTest {
             if (!str_contains($content, 'Hata Maulana') && !str_contains($content, '197905042006041002')) {
                 throw new RuntimeException("Template {$fileName} tidak memuat identitas Kajur Dr. Hata Maulana");
             }
+        }
+    }
+
+    /**
+     * Memastikan seluruh penanda pada template magang berada di halaman 1
+     * dan {{qr_verifikasi}} memiliki margin bawah yang aman (y >= 180).
+     */
+    public function testInternshipTemplatesKeepAllMarkersOnPageOneWithSafeQrMargin(): void {
+        $path = $this->templatesDir . '/template_pengantar_magang_prodi_TI.pdf';
+        $scan = \App\Helpers\PdfSigner::scanMarkers($path, ['{{nomor_surat}}', '{{ttd_kaprodi}}', '{{ttd_kajur}}', '{{qr_verifikasi}}']);
+        $markers = $scan['markers'] ?? [];
+
+        foreach (['nomor_surat', 'ttd_kaprodi', 'ttd_kajur', 'qr_verifikasi'] as $key) {
+            if (empty($markers[$key])) {
+                throw new RuntimeException("Marker {$key} tidak terdeteksi oleh PdfSigner::scanMarkers.");
+            }
+            $page = (int) ($markers[$key]['page'] ?? 0);
+            if ($page !== 1) {
+                throw new RuntimeException("Marker {$key} harus berada di halaman 1, didapat halaman {$page}.");
+            }
+        }
+
+        $qrY = (float) ($markers['qr_verifikasi']['y'] ?? 0);
+        if ($qrY < 180.0) {
+            throw new RuntimeException("Posisi Y {{qr_verifikasi}} terlalu rendah ({$qrY}), berisiko terdorong ke halaman 2.");
         }
     }
 }

@@ -285,7 +285,13 @@ function findToken(built, token) {
     const idx = compact.indexOf(token);
     if (idx < 0) return null;
 
-    const start = positions[idx];
+    // Sertakan awalan '$' opsional pada baris yang sama (pola template ${{...}})
+    const hasDollarPrefix = idx > 0
+        && compact[idx - 1] === '$'
+        && !/\n/.test(built.text.slice(positions[idx - 1], positions[idx]));
+    const effectiveIdx = hasDollarPrefix ? idx - 1 : idx;
+
+    const start = positions[effectiveIdx];
     const end = positions[idx + token.length - 1];
     if (start === undefined || end === undefined) return null;
 

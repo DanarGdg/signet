@@ -36,6 +36,7 @@ class DosenActionSigningCredentialTest {
             'testSignaturePreviewEndpointAndWorkflowMethod',
             'testSignaturePreviewModalAndButtonsInViews',
             'testDosenSignStepGeneratesValidSha256Hash',
+            'testSignaturePreviewIncludesLetterNumberQrAndCoversDollarPrefix',
         ];
 
         foreach ($methods as $method) {
@@ -286,6 +287,59 @@ class DosenActionSigningCredentialTest {
             $hash = (string) $sig['signature_hash'];
             $this->assertTrue($hash !== '', "signature_hash tidak boleh kosong");
             $this->assertTrue((bool) preg_match('/^[a-f0-9]{64}$/i', $hash), "signature_hash harus berupa hash SHA-256 heksadesimal 64 karakter valid");
+        }
+    }
+
+    /**
+     * 10. Memastikan pratinjau tanda tangan menstempel nomor surat (read-only), QR verifikasi,
+     *     dan kotak putih penutup mencakup awalan '$' pada penanda ${{...}}.
+     */
+    public function testSignaturePreviewIncludesLetterNumberQrAndCoversDollarPrefix(): void {
+        // 1. Verifikasi previewNextNumber tidak menambah baris di letter_numbers
+        $countBefore = (int) $this->db->query("SELECT COUNT(*) FROM letter_numbers")->fetchColumn();
+        $doc105 = $this->db->query("SELECT id, applicant_academic_unit_id FROM documents WHERE id = 105 LIMIT 1")->fetch(PDO::FETCH_ASSOC);
+        if ($doc105) {
+            $previewNum = \App\Services\LetterNumberService::previewNextNumber(
+                $this->db,
+                (int) $doc105['id'],
+                (int) ($doc105['applicant_academic_unit_id'] ?: 2)
+            );
+            $countAfter = (int) $this->db->query("SELECT COUNT(*) FROM letter_numbers")->fetchColumn();
+            $this->assertEquals($countBefore, $countAfter, "previewNextNumber tidak boleh menyisipkan baris ke letter_numbers");
+            $this->assertTrue($previewNum !== '' && str_contains($previewNum, '/'), "previewNextNumber harus menghasilkan format nomor surat valid");
+        }
+
+        // 2. Verifikasi scanMarkers mencakup awalan '$' pada template ${{...}} (cover_x bergeser ke kiri mencakup '$')
+        $templatePdf = BASE_PATH . '/public/storage/templates/template_persetujuan_mbkm_jtik.pdf';
+        if (is_file($templatePdf)) {
+            $scan = \App\Helpers\PdfSigner::scanMarkers($templatePdf, ['{{ttd_kaprodi}}', '{{nomor_surat}}', '{{qr_verifikasi}}']);
+            $this->assertEquals('success', $scan['status'] ?? '', "scanMarkers pada template MBKM harus berhasil");
+            $ttdMarker = $scan['markers']['ttd_kaprodi'] ?? null;
+            $nomorMarker = $scan['markers']['nomor_surat'] ?? null;
+            $qrMarker = $scan['markers']['qr_verifikasi'] ?? null;
+            $this->assertTrue(is_array($ttdMarker) && is_array($nomorMarker) && is_array($qrMarker), "Semua marker ttd_kaprodi, nomor_surat, qr_verifikasi harus terdeteksi");
+            $this->assertTrue(($ttdMarker['cover_x'] ?? 999) <= ($ttdMarker['x'] ?? 0), "cover_x ttd_kaprodi harus mencakup awal token termasuk '$'");
+        }
+
+        // 3. Verifikasi createSignaturePreviewPdf pada dokumen #105 bila tersedia & memiliki kredensial TTD
+        if ($doc105) {
+            $signerId = (int) $this->db->query("SELECT approver_user_id FROM document_approval_steps WHERE document_id = 105 AND action_type = 'sign' LIMIT 1")->fetchColumn();
+            $status105 = (string) $this->db->query("SELECT status FROM documents WHERE id = 105")->fetchColumn();
+            if ($signerId > 0 && $status105 === 'waiting_signature') {
+                $pdfBytes = \App\Services\DocumentWorkflow::createSignaturePreviewPdf(105, $signerId);
+                $this->assertTrue(str_starts_with($pdfBytes, '%PDF-'), "Hasil createSignaturePreviewPdf harus berupa berkas PDF valid");
+
+                $tmpOut = tempnam(sys_get_temp_dir(), 'signet-test-preview-');
+                file_put_contents($tmpOut, $pdfBytes);
+                try {
+                    $extracted = \App\Helpers\PdfSigner::extractText($tmpOut);
+                    $text = (string) ($extracted['text'] ?? '');
+                    $this->assertTrue(str_contains($text, 'Validasi PNJ TTE'), "PDF pratinjau harus memuat teks QR 'Validasi PNJ TTE'");
+                    $this->assertTrue(str_contains($text, '/TI/ACC-MBKM/'), "PDF pratinjau harus memuat nomor surat terformat");
+                } finally {
+                    @unlink($tmpOut);
+                }
+            }
         }
     }
 

@@ -119,6 +119,7 @@ class MahasiswaSubmissionCreateViewTest {
         $this->assertTrue(!str_contains($content, 'Aturan template'), 'Aturan template card must be removed');
         $this->assertTrue(!str_contains($content, 'Pemeriksa pertama. Dokumen Anda otomatis diarahkan sesuai prodi.'), 'Pemeriksa pertama card must be removed');
         $this->assertTrue(!str_contains($content, '<p class="sf-card-heading">Diteruskan ke</p>'), 'Diteruskan ke card must be removed');
+        $this->assertTrue(!str_contains($content, "\$selectedType['description']"), 'Document type description must not be rendered on submissions/create');
         $this->assertTrue(str_contains($content, '/templates/'), 'Template link must point to /templates/{id}');
         $this->assertTrue(str_contains($content, 'data-flow-dosen-sub'), 'Dosen Tujuan step must have live update target');
     }
