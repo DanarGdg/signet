@@ -449,6 +449,9 @@ PHP,
         ]);
         $this->assert(!str_contains($htmlRejected, 'openRevisionModal(201,'), 'Detail rejected permanen tidak boleh menampilkan tombol Unggah Ulang.');
         $this->assert(str_contains($htmlRejected, 'Ditolak Permanen'), 'Detail rejected permanen harus menampilkan keterangan penolakan permanen.');
+        $this->assert(str_contains($htmlRejected, 'Pengajuan ditolak permanen'), 'Alert atas detail rejected permanen harus menyatakan Pengajuan ditolak permanen.');
+        $this->assert(!str_contains($htmlRejected, 'Dokumen perlu direvisi'), 'Alert atas detail rejected permanen tidak boleh menyatakan Dokumen perlu direvisi.');
+        $this->assert(!str_contains($htmlRejected, '(Perlu revisi)'), 'Posisi saat ini detail rejected permanen tidak boleh menyatakan (Perlu revisi).');
     }
 }
 

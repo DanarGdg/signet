@@ -306,28 +306,30 @@ class DocumentQueueController extends Controller {
 
         $isReview = $docStatus === 'checking_staff';
         $pageTitle = $isReview ? 'Periksa Dokumen' : 'Detail Dokumen';
+        $isRevisionFromApprover = $this->documentModel->isRevisionFromApprover($docId, $docStatus);
 
         $this->render('staff.document-queue.detail', [
-            'title'         => $pageTitle,
-            'breadcrumbs'   => [
+            'title'                  => $pageTitle,
+            'breadcrumbs'            => [
                 'Antrean Dokumen' => '/staff/queue/' . $backTab,
                 $pageTitle        => null,
             ],
-            'user'          => $user,
-            'academicUnit'  => $academicUnit,
-            'unitType'      => $unitType,
-            'document'      => $doc,
-            'documentType'  => $documentType,
-            'submitter'     => $submitter,
-            'steps'         => $steps,
-            'defaultSteps'  => $defaultSteps,
-            'signatures'    => $signatures,
-            'lecturersList' => $lecturersList,
-            'positionsList' => $positionsList,
-            'backTab'       => $backTab,
-            'pdfUrl'        => $pdfUrl,
-            'versions'      => $versions,
-            'hasTuRevision' => $hasTuRevision,
+            'user'                   => $user,
+            'academicUnit'           => $academicUnit,
+            'unitType'               => $unitType,
+            'document'               => $doc,
+            'documentType'           => $documentType,
+            'submitter'              => $submitter,
+            'steps'                  => $steps,
+            'defaultSteps'           => $defaultSteps,
+            'signatures'             => $signatures,
+            'lecturersList'          => $lecturersList,
+            'positionsList'          => $positionsList,
+            'backTab'                => $backTab,
+            'pdfUrl'                 => $pdfUrl,
+            'versions'               => $versions,
+            'hasTuRevision'          => $hasTuRevision,
+            'isRevisionFromApprover' => $isRevisionFromApprover,
         ], 'staff');
     }
 

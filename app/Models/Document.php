@@ -514,19 +514,28 @@ class Document extends Model {
      */
     private function buildRevisionOriginSelectSql(bool $includeOriginColumn = true): string {
         $hasRejectedApproverExpr = "(
-            EXISTS(
-                SELECT 1
-                FROM document_approval_steps das_rev
-                WHERE das_rev.document_id = d.id
-                  AND das_rev.role_type != 'staff_tu'
-                  AND das_rev.status = 'rejected'
-            )
-            AND NOT EXISTS(
+            NOT EXISTS(
                 SELECT 1
                 FROM document_approval_steps das_tu
                 WHERE das_tu.document_id = d.id
                   AND das_tu.role_type = 'staff_tu'
                   AND das_tu.status = 'rejected'
+            )
+            AND (
+                EXISTS(
+                    SELECT 1
+                    FROM document_approval_steps das_rev
+                    WHERE das_rev.document_id = d.id
+                      AND das_rev.role_type != 'staff_tu'
+                      AND das_rev.status = 'rejected'
+                )
+                OR EXISTS(
+                    SELECT 1
+                    FROM document_approval_steps das_tu_app
+                    WHERE das_tu_app.document_id = d.id
+                      AND das_tu_app.role_type = 'staff_tu'
+                      AND das_tu_app.status = 'approved'
+                )
             )
         )";
 
@@ -1635,11 +1644,6 @@ class Document extends Model {
         }
 
         try {
-            $docRowStmt = $db->prepare("SELECT status FROM {$this->table} WHERE id = :doc_id LIMIT 1");
-            $docRowStmt->execute(['doc_id' => $documentId]);
-            $currentDocStatus = (string) ($docRowStmt->fetchColumn() ?: '');
-            $wasRevisionFromApprover = \App\Services\DocumentWorkflow::isRevisionFromApprover($db, $documentId, $currentDocStatus);
-
             // Ambil langkah alur sebelum diubah untuk jejak audit perbandingan
             $oldStepsStmt = $db->prepare("
                 SELECT role_label, action_type, status
@@ -1661,15 +1665,6 @@ class Document extends Model {
             // Hapus langkah pending atau rejected sebelumnya untuk dokumen ini (pertahankan baris staff_tu)
             $delStmt = $db->prepare("DELETE FROM document_approval_steps WHERE document_id = :doc_id AND status IN ('pending', 'rejected') AND role_type != 'staff_tu'");
             $delStmt->execute(['doc_id' => $documentId]);
-
-            if ($wasRevisionFromApprover) {
-                $resetTuStmt = $db->prepare("
-                    UPDATE document_approval_steps
-                    SET status = 'pending', rejection_reason = NULL, action_at = NULL
-                    WHERE document_id = :doc_id AND role_type = 'staff_tu'
-                ");
-                $resetTuStmt->execute(['doc_id' => $documentId]);
-            }
 
             // Masukkan langkah-langkah alur baru
             $insStmt = $db->prepare("
@@ -1697,13 +1692,11 @@ class Document extends Model {
                 ];
             }
 
-            // Update dokumen (jika sebelumnya revision_from_approver, kembalikan ke checking_staff agar siap diteruskan/ditangani Staff TU)
+            // Update dokumen
             $cleanReason = $reason !== '' ? $reason : 'Penyesuaian oleh Staff TU';
-            $statusUpdateClause = $wasRevisionFromApprover ? "status = 'checking_staff', current_step = 0," : '';
             $updDoc = $db->prepare("
                 UPDATE {$this->table}
                 SET is_route_customized = 1,
-                    {$statusUpdateClause}
                     notes = CASE WHEN notes IS NOT NULL AND notes != '' THEN CONCAT(notes, '\n[Alur Diubah]: ', :reason) ELSE CONCAT('[Alur Diubah]: ', :reason2) END,
                     updated_at = NOW()
                 WHERE id = :id

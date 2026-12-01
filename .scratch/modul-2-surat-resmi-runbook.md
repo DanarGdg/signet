@@ -36,6 +36,7 @@ Dokumen ini adalah panduan **klik-per-klik berurutan** khusus untuk menguji **Mo
 | **Case 4** | Uji PIN Salah & Penolakan Permanen oleh Dosen (`Tolak`) | `ACC-MBKM` | ⬜ |
 | **Case 5** | Tanda Tangan Massal Dosen + Filter, Pencarian & Tab Staff TU | `ACC-MBKM` (x2) | ✅ |
 | **Case 6** | Uji Negatif Upload PDF (Tanpa Penanda `{{...}}` / Non-PDF) & **Setujui Massal (ACC)** Dosen | `SP-MAGANG-TI` (x2) | ✅ |
+| **Case 7** | **Minta Revisi** Pejabat Awal (`revision_from_approver`): Diperbaiki Staff TU (`v2`) & Eskalasi **Kembalikan ke Mahasiswa** (`revision_from_staff`) | `ACC-MBKM` | ⬜ |
 
 ---
 
@@ -184,7 +185,6 @@ Dokumen ini adalah panduan **klik-per-klik berurutan** khusus untuk menguji **Mo
     5. Isi *Alasan perubahan alur*: `"Kaprodi dan Sekjur melakukan ACC draf sebelum ditandatangani Kajur"`, klik **Simpan Alur** → di modal *Teruskan dokumen*, pastikan tampil pill **`Alur disesuaikan`**, lalu klik **Teruskan**.
   - **Ekspektasi:** Dokumen masuk ke **Sedang Berjalan** (`/staff/queue/in-progress`) dengan alur baru (`Kaprodi` → `Sekjur` → `Kajur`).
   > **Catatan Langkah 3.2:**
-    -   disable button simpan alur, jika tidak memenuhi kriteria ![alt text](image.png)
 
 - [x] **Langkah 3.3 — Kaprodi TI Melihat Dokumen Masuk di Tab `ACC` (Bukan Tanda Tangan)**
   - **Window & Akun:** Window C1 — `verifikator@politeknik.ac.id` / `password123` (PIN: `123456`)
@@ -362,3 +362,36 @@ Dokumen ini adalah panduan **klik-per-klik berurutan** khusus untuk menguji **Mo
 - **Daftar Temuan / Bug untuk Diperbaiki (copy dari catatan langkah di atas):**
   1. `[Langkah X.Y - URL]` ...
   2. `[Langkah X.Y - URL]` ...
+
+---
+
+## 🔄 CASE 7: Minta Revisi Pejabat Awal (`revision_from_approver`) — Diperbaiki Staff TU & Eskalasi Kembalikan ke Mahasiswa
+
+> **Tujuan:** Memverifikasi alur **Minta Revisi** oleh pejabat awal (sebelum ada persetujuan Dosen lain), penanganan di tab **Ditolak** Staff TU (baik perbaikan langsung oleh Staff TU maupun eskalasi **Kembalikan ke Mahasiswa**), serta memastikan **Tolak Permanen** (Case 4) pada pejabat berikutnya tetap berjalan terpisah.
+
+- [ ] **Langkah 7.1 — Pejabat Awal Mengajukan `Minta Revisi`**
+  - **Prasyarat:** Dokumen `ACC-MBKM` telah diteruskan oleh Staff TU ke Kaprodi TI (belum ada persetujuan Dosen pada alur).
+  - **Aksi (Window C1 — `verifikator@politeknik.ac.id`):**
+    1. Buka detail dokumen pada `/dosen/perlu-tindakan/tanda-tangan`.
+    2. Klik tombol **Tolak** dan pastikan pilihan **Minta Revisi** tersedia (karena belum ada pejabat yang menyetujui).
+    3. Pilih **Minta Revisi**, isi catatan revisi (misal: `"Lampiran perlu disesuaikan format prodi."`), lalu kirim.
+  - **Ekspektasi:** Status dokumen menjadi `revision_needed` (`revision_from_approver`); Staff TU menerima notifikasi; pada sisi Mahasiswa (`Window A`), tombol **Unggah Ulang** terkunci dengan pesan bahwa revisi sedang ditangani Staff TU.
+
+- [ ] **Langkah 7.2A — Jalur Perbaikan Langsung oleh Staff TU (`Unggah Perbaikan`)**
+  - **Aksi (Window B1 — `stafftu@politeknik.ac.id`):**
+    1. Buka tab **Ditolak** pada `/staff/queue/rejected`, buka detail dokumen `revision_from_approver`.
+    2. Unggah berkas revisi `v2` melalui tombol **Unggah Perbaikan** (atau ubah alur jika diperlukan), centang **3/3 Checklist**, lalu klik **Teruskan ke Kaprodi**.
+  - **Ekspektasi:** Dokumen kembali ke antrean Kaprodi TI dengan versi `v2` dan dapat disahkan (`signed`).
+
+- [ ] **Langkah 7.2B — Jalur Eskalasi `Kembalikan ke Mahasiswa`**
+  - **Aksi (Window B1 — `stafftu@politeknik.ac.id`):**
+    1. Pada dokumen `revision_from_approver` lain, klik tombol **Kembalikan ke Mahasiswa** pada sticky bottom bar.
+    2. Isi alasan revisi wajib untuk pemohon pada modal, lalu klik **Kembalikan ke Mahasiswa**.
+  - **Ekspektasi:** Halaman detail Staff TU menjadi *read-only* (kontrol perbaikan/penerusan disembunyikan); status asal revisi berubah menjadi `revision_from_staff`; Mahasiswa menerima notifikasi *Permintaan Revisi Dokumen*; tombol **Unggah Ulang** di sisi Mahasiswa (`Window A`) otomatis aktif kembali.
+
+- [ ] **Langkah 7.3 — Mahasiswa Unggah Ulang `v2` → Staff TU Teruskan → Dosen Sahkan**
+  - **Aksi (Window A → Window B1 → Window C1):**
+    1. Di Window A (`mahasiswa@`), klik **Unggah Ulang** dan kirim berkas revisi `v2`.
+    2. Di Window B1 (`stafftu@`), verifikasi dokumen kembali ke tab **Perlu Diperiksa** (`checking_staff`), centang **3/3 Checklist**, lalu teruskan kembali ke Kaprodi TI.
+    3. Di Window C1 (`verifikator@`), sahkan dokumen hingga berstatus `signed`.
+  - **Ekspektasi:** Seluruh siklus eskalasi selesai hingga dokumen berstatus `signed` dan tercatat di riwayat/arsip.

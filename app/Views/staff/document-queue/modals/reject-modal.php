@@ -5,7 +5,7 @@
         <div class="staff-modal-header danger">
             <div class="staff-modal-header-text">
                 <h3 class="staff-modal-title" style="color: #0F172A;"><?= !empty($isRevisionFromApprover) ? 'Kembalikan ke Mahasiswa' : 'Tolak Dokumen' ?></h3>
-                <p class="staff-modal-subtitle"><?= !empty($isRevisionFromApprover) ? 'Pemohon akan menerima alasan perbaikan dan dapat mengunggah ulang versi baru.' : 'Pemohon akan menerima alasan penolakan dan dapat mengunggah ulang.' ?></p>
+                <p class="staff-modal-subtitle"><?= !empty($isRevisionFromApprover) ? 'Pemohon akan menerima alasan revisi dan dapat mengunggah ulang versi baru.' : 'Pemohon akan menerima alasan penolakan dan dapat mengunggah ulang.' ?></p>
             </div>
             <button type="button" class="btn-staff-modal-close" onclick="closeModal('modal-reject-doc')">&times;</button>
         </div>
@@ -25,7 +25,7 @@
                 <!-- Textarea Alasan Penolakan (Figma Frame #237:867 - #237:870) -->
                 <div class="form-group">
                     <label for="rejection_reason" class="staff-field-label">
-                        <?= !empty($isRevisionFromApprover) ? 'Alasan perbaikan untuk pemohon' : 'Alasan penolakan' ?> <span class="required">*</span>
+                        <?= !empty($isRevisionFromApprover) ? 'Alasan revisi untuk pemohon' : 'Alasan penolakan' ?> <span class="required">*</span>
                     </label>
                     <textarea 
                         id="rejection_reason" 

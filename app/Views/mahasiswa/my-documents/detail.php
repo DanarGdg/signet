@@ -84,6 +84,12 @@ $isCompleted = ($status === 'completed');
 $isRejected  = ($status === 'rejected');
 $isWithdrawn = ($status === 'withdrawn');
 $isClosed    = $isCompleted || $isRejected || $isWithdrawn;
+$isPermanentRejected = ($doc['raw_status'] ?? $status) === 'rejected'
+    || ($doc['revision_origin'] ?? '') === 'rejected';
+$isApproverRevision = !$isPermanentRejected && (
+    ($doc['revision_origin'] ?? '') === 'revision_from_approver'
+    || !empty($doc['has_rejected_step'])
+);
 $badge       = signetStatusBadge($status);
 $steps       = $steps ?? [];
 
@@ -299,9 +305,11 @@ $docNumber = $doc['document_number'] ?? null;
                     <img src="<?= asset('assets/icons/icon_bell_alert_red.svg') ?>" alt="" style="width: 22px; height: 22px; flex-shrink: 0; margin-top: 2px;">
                     <div style="display: flex; flex-direction: column; gap: 10px; width: 100%;">
                         <div>
-                            <div style="font-size: 16px; font-weight: 700; color: #991B1B; margin-bottom: 4px;">Dokumen perlu direvisi</div>
+                            <div style="font-size: 16px; font-weight: 700; color: #991B1B; margin-bottom: 4px;">
+                                <?= $isPermanentRejected ? 'Pengajuan ditolak permanen' : ($isApproverRevision ? 'Revisi sedang ditangani Staff TU' : 'Dokumen perlu direvisi') ?>
+                            </div>
                             <div style="font-size: 15px; color: #7F1D1D; line-height: 1.5;">
-                                <?= !empty($doc['reject_reason']) ? e($doc['reject_reason']) : 'Silakan perbaiki berkas sesuai catatan pemeriksa, lalu unggah ulang.' ?>
+                                <?= !empty($doc['reject_reason']) ? e($doc['reject_reason']) : ($isPermanentRejected ? 'Pengajuan ini telah ditolak secara permanen.' : 'Silakan revisi dokumen sesuai catatan pemeriksa, lalu unggah ulang.') ?>
                             </div>
                         </div>
                         <div style="display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 600; color: rgba(153, 27, 27, 0.85);">
@@ -351,7 +359,11 @@ $docNumber = $doc['document_number'] ?? null;
                         <span class="info-label">Posisi saat ini</span>
                         <?php
                             if ($isRejected) {
-                                $posText = 'Ditolak oleh ' . $rejectedByName . ' (Perlu revisi)';
+                                $posText = $isPermanentRejected
+                                    ? ('Ditolak permanen oleh ' . $rejectedByName)
+                                    : ($isApproverRevision
+                                        ? ('Ditolak oleh ' . $rejectedByName . ' (Ditangani Staff TU)')
+                                        : ('Ditolak oleh ' . $rejectedByName . ' (Perlu revisi)'));
                             } elseif ($isWithdrawn) {
                                 $posText = 'Pengajuan ditarik';
                             } elseif ($isCompleted) {
@@ -386,14 +398,6 @@ $docNumber = $doc['document_number'] ?? null;
                 </div>
 
                 <?php if ($isRejected || $isWithdrawn): ?>
-                    <?php
-                        $isPermanentRejected = ($doc['raw_status'] ?? $doc['status'] ?? '') === 'rejected'
-                            || ($doc['revision_origin'] ?? '') === 'rejected';
-                        $isApproverRevision = !$isPermanentRejected && (
-                            ($doc['revision_origin'] ?? '') === 'revision_from_approver'
-                            || !empty($doc['has_rejected_step'])
-                        );
-                    ?>
                     <div style="border-top: 1px solid #DDE3EC; padding-top: 16px; display: flex; justify-content: flex-end;">
                         <?php if ($isPermanentRejected): ?>
                             <div style="width: 100%; padding: 12px 16px; border-radius: 6px; background: #FEE2E2; border: 1px solid #FECACA; color: #991B1B; font-size: 14px; font-weight: 600;">

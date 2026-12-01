@@ -181,6 +181,11 @@ class StaffRevisionFromApproverTest {
         $this->assert(count($stepsAfterRoute) === 1, 'Langkah lama yang rejected harus dibersihkan saat ubah alur.');
         $this->assert(($stepsAfterRoute[0]['status'] ?? '') === 'pending', 'Langkah baru harus berstatus pending.');
 
+        // Pastikan dokumen tetap berada di tab Ditolak sebagai revision_from_approver sebelum diteruskan
+        $afterRouteDoc = $docModel->find($docId);
+        $this->assert(($afterRouteDoc['status'] ?? '') === 'revision_needed', 'Ubah alur sebelum Teruskan harus tetap mempertahankan status revision_needed.');
+        $this->assert($docModel->isRevisionFromApprover($docId, (string) ($afterRouteDoc['status'] ?? '')), 'Dokumen harus tetap terdeteksi sebagai revision_from_approver setelah Ubah Alur sebelum Teruskan.');
+
         // 6. Staff TU meneruskan kembali ke Dosen
         DocumentWorkflow::forwardByStaff($docId, $staffId);
         $afterForward = $docModel->find($docId);

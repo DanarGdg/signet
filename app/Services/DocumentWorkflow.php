@@ -867,7 +867,7 @@ class DocumentWorkflow {
                 $updStep = $db->prepare("
                     UPDATE document_approval_steps
                     SET status = 'rejected', rejection_reason = :reason, action_at = NOW()
-                    WHERE document_id = :id AND role_type = 'staff_tu' AND status = 'pending'
+                    WHERE document_id = :id AND role_type = 'staff_tu'
                 ");
             }
             $updStep->execute([
@@ -2084,27 +2084,30 @@ class DocumentWorkflow {
         if ($docStatus !== 'revision_needed') {
             return false;
         }
-        $stmt = $db->prepare("
-            SELECT COUNT(*)
-            FROM document_approval_steps
-            WHERE document_id = :id
-              AND role_type != 'staff_tu'
-              AND status = 'rejected'
-        ");
-        $stmt->execute(['id' => $documentId]);
-        if ((int) $stmt->fetchColumn() <= 0) {
-            return false;
-        }
 
-        $tuStmt = $db->prepare("
+        $tuRejectedStmt = $db->prepare("
             SELECT COUNT(*)
             FROM document_approval_steps
             WHERE document_id = :id
               AND role_type = 'staff_tu'
               AND status = 'rejected'
         ");
-        $tuStmt->execute(['id' => $documentId]);
-        return (int) $tuStmt->fetchColumn() === 0;
+        $tuRejectedStmt->execute(['id' => $documentId]);
+        if ((int) $tuRejectedStmt->fetchColumn() > 0) {
+            return false;
+        }
+
+        $stmt = $db->prepare("
+            SELECT COUNT(*)
+            FROM document_approval_steps
+            WHERE document_id = :id
+              AND (
+                  (role_type != 'staff_tu' AND status = 'rejected')
+                  OR (role_type = 'staff_tu' AND status = 'approved')
+              )
+        ");
+        $stmt->execute(['id' => $documentId]);
+        return (int) $stmt->fetchColumn() > 0;
     }
 
     /**
