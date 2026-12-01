@@ -74,13 +74,17 @@ $isRejected    = in_array($status, ['rejected', 'revision_needed']);
 $isInProgress  = in_array($status, ['in_verification', 'waiting_signature', 'signed_by_kaprodi', 'in_progress', 'verified_by_staff']);
 
 $hasRejectedStepForStaff = false;
+$hasRejectedTuStep = false;
 foreach ($steps as $s) {
-    if (($s['status'] ?? '') === 'rejected' && ($s['role_type'] ?? '') !== 'staff_tu') {
-        $hasRejectedStepForStaff = true;
-        break;
+    if (($s['status'] ?? '') === 'rejected') {
+        if (($s['role_type'] ?? '') === 'staff_tu') {
+            $hasRejectedTuStep = true;
+        } else {
+            $hasRejectedStepForStaff = true;
+        }
     }
 }
-$isRevisionFromApprover = ($status === 'revision_needed' && $hasRejectedStepForStaff);
+$isRevisionFromApprover = ($status === 'revision_needed' && $hasRejectedStepForStaff && !$hasRejectedTuStep);
 $canStaffHandle = $isNeedsReview || $isRevisionFromApprover;
 ?>
 
@@ -823,6 +827,7 @@ $canStaffHandle = $isNeedsReview || $isRevisionFromApprover;
             this.statusText = document.getElementById('flowStatusText');
             this.statusIcon = document.getElementById('flowStatusIcon');
             this.warningBanner = document.getElementById('flowAlertWarning');
+            this.reasonInput = document.getElementById('route_change_reason');
             this.submitBtn = document.getElementById('btnSubmitChangeRoute');
 
             const resolveStepData = (s, idx = 0) => {
@@ -868,8 +873,21 @@ $canStaffHandle = $isNeedsReview || $isRevisionFromApprover;
         }
 
         init() {
+            if (this.reasonInput && !this.reasonInput.dataset.boundValidation) {
+                this.reasonInput.dataset.boundValidation = '1';
+                this.reasonInput.addEventListener('input', () => this.updateValidation());
+                this.reasonInput.addEventListener('change', () => this.updateValidation());
+            }
             this.render();
             this.updateValidation();
+        }
+
+        isFunctionalStep(step) {
+            const roleLabel = (step?.role_label || '').toLowerCase();
+            const matchedPos = this.positions.find(p => p.name.toLowerCase() === roleLabel);
+            return matchedPos
+                ? Boolean(matchedPos.is_functional)
+                : (roleLabel.includes('pembimbing') || roleLabel.includes('penguji'));
         }
 
         render() {
@@ -1124,6 +1142,7 @@ $canStaffHandle = $isNeedsReview || $isRevisionFromApprover;
                 this.steps[index].verifier_name = verifierName || '';
                 this.steps[index].is_modified = true;
                 this.updateSerializedInput();
+                this.updateValidation();
             }
         }
 
@@ -1136,12 +1155,22 @@ $canStaffHandle = $isNeedsReview || $isRevisionFromApprover;
             }
         }
 
+        isFormValid() {
+            const signCount = this.steps.filter(s => s.action_type === 'sign').length;
+            const hasMissingFunctionalVerifier = this.steps.some(s => this.isFunctionalStep(s) && !s.verifier_id);
+            const reasonFilled = this.reasonInput ? this.reasonInput.value.trim().length > 0 : true;
+            return signCount >= 1 && !hasMissingFunctionalVerifier && reasonFilled;
+        }
+
         updateValidation() {
             const signCount = this.steps.filter(s => s.action_type === 'sign').length;
-            const isValid = signCount >= 1;
+            const hasMissingFunctionalVerifier = this.steps.some(s => this.isFunctionalStep(s) && !s.verifier_id);
+            const reasonFilled = this.reasonInput ? this.reasonInput.value.trim().length > 0 : true;
+            const isRouteValid = signCount >= 1 && !hasMissingFunctionalVerifier;
+            const canSubmit = isRouteValid && reasonFilled;
 
             if (this.statusBanner) {
-                if (isValid) {
+                if (isRouteValid) {
                     this.statusBanner.style.background = '#DCFCE7';
                     this.statusBanner.style.border = '1px solid #86EFAC';
                     this.statusText.textContent = `Alur valid: ada ${signCount} penandatangan.`;
@@ -1150,18 +1179,29 @@ $canStaffHandle = $isNeedsReview || $isRevisionFromApprover;
                         <polyline points="8 12 11 15 16 9" fill="none" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></polyline>
                     `;
                     this.statusIcon.setAttribute('fill', '#15803D');
-                    if (this.submitBtn) this.submitBtn.disabled = false;
                 } else {
                     this.statusBanner.style.background = '#FEE2E2';
                     this.statusBanner.style.border = '1px solid #FCA5A5';
-                    this.statusText.textContent = 'Alur tidak valid: harus ada minimal 1 penandatangan.';
+                    this.statusText.textContent = signCount < 1
+                        ? 'Alur tidak valid: harus ada minimal 1 penandatangan.'
+                        : 'Alur tidak valid: pilih dosen untuk semua peran fungsional.';
                     this.statusIcon.innerHTML = `
                         <circle cx="12" cy="12" r="10"></circle>
                         <line x1="12" y1="8" x2="12" y2="12" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round"></line>
                         <line x1="12" y1="16" x2="12.01" y2="16" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round"></line>
                     `;
                     this.statusIcon.setAttribute('fill', '#DC2626');
-                    if (this.submitBtn) this.submitBtn.disabled = true;
+                }
+            }
+
+            if (this.submitBtn) {
+                this.submitBtn.disabled = !canSubmit;
+                if (!isRouteValid) {
+                    this.submitBtn.title = this.statusText ? this.statusText.textContent : 'Alur belum memenuhi kriteria.';
+                } else if (!reasonFilled) {
+                    this.submitBtn.title = 'Isi alasan perubahan alur terlebih dahulu.';
+                } else {
+                    this.submitBtn.removeAttribute('title');
                 }
             }
 
@@ -1379,6 +1419,10 @@ $canStaffHandle = $isNeedsReview || $isRevisionFromApprover;
         const originalText = submitBtn ? submitBtn.textContent : '';
 
         if (window.signetFlowBuilder) {
+            if (!window.signetFlowBuilder.isFormValid()) {
+                window.signetFlowBuilder.updateValidation();
+                return;
+            }
             window.signetFlowBuilder.updateSerializedInput();
         }
 
@@ -1412,8 +1456,12 @@ $canStaffHandle = $isNeedsReview || $isRevisionFromApprover;
             } catch (err) {
                 console.warn('Gagal menyimpan alur dokumen:', err);
             } finally {
-                submitBtn.disabled = false;
                 submitBtn.textContent = originalText;
+                if (window.signetFlowBuilder) {
+                    window.signetFlowBuilder.updateValidation();
+                } else {
+                    submitBtn.disabled = false;
+                }
             }
         }
 
@@ -1519,6 +1567,9 @@ $canStaffHandle = $isNeedsReview || $isRevisionFromApprover;
         }
         const form = document.getElementById('formChangeRoute');
         if (form) form.action = `<?= base_url('/staff/documents/') ?>` + dId + '/change-route';
+        if (window.signetFlowBuilder) {
+            window.signetFlowBuilder.updateValidation();
+        }
         openModal('modal-change-route');
     }
 </script>

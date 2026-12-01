@@ -451,7 +451,7 @@ $signerPosition = is_array($user ?? null)
                     <input type="radio" name="action" value="revision" checked style="margin-top:3px;">
                     <span>
                         <strong style="display:block;font-size:13px;">Minta Revisi</strong>
-                        <small style="color:#6b7280;font-size:12px;">Kembalikan ke Staff TU untuk perbaikan berkas.</small>
+                        <small style="color:#6b7280;font-size:12px;">Kembalikan ke Staff TU untuk revisi dokumen.</small>
                     </span>
                 </label>
                 <?php endif; ?>

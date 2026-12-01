@@ -49,6 +49,7 @@ class StaffRevisionFromApproverTest {
         $methods = [
             'testFullCycleRevisionFromApproverUploadV2ChangeRouteForwardAndSign',
             'testRejectedAndRevisionFromStaffDocumentsAreBlockedFromUploadAndForward',
+            'testDocumentActionControllerBlocksRejectedAndRevisionFromStaffMutations',
             'testStaffQueueAndDetailViewContracts',
         ];
 
@@ -103,6 +104,11 @@ class StaffRevisionFromApproverTest {
             INSERT INTO document_versions (document_id, version_number, file_path, file_size, uploaded_by, change_notes, is_final, created_at)
             VALUES (:doc_id, 1, 'storage/uploads/documents/test_v1.pdf', 1024, :uid, 'Versi awal', 0, NOW())
         ")->execute(['doc_id' => $docId, 'uid' => $studentUserId]);
+
+        $this->db->prepare("
+            INSERT INTO document_approval_steps (document_id, step_order, approver_user_id, role_type, role_label, action_type, status, created_at, updated_at)
+            VALUES (:doc_id, 0, :staff_uid, 'staff_tu', 'Staff TU', 'verify', 'pending', NOW(), NOW())
+        ")->execute(['doc_id' => $docId, 'staff_uid' => $staffUserId]);
 
         $this->db->prepare("
             INSERT INTO document_approval_steps (document_id, step_order, approver_user_id, role_type, role_label, action_type, status, created_at, updated_at)
@@ -226,6 +232,43 @@ class StaffRevisionFromApproverTest {
             $forwardStaffRevBlocked = true;
         }
         $this->assert($forwardStaffRevBlocked, 'forwardByStaff harus menolak dokumen revision_from_staff.');
+    }
+
+    public function testDocumentActionControllerBlocksRejectedAndRevisionFromStaffMutations(): void {
+        [$studentId, $staffId, $dosenId] = $this->resolveActors();
+        $docRejected = $this->createTestDocument($studentId, $staffId, $dosenId);
+        $this->db->prepare("UPDATE documents SET status = 'rejected', rejection_reason = 'Permanen' WHERE id = :id")
+            ->execute(['id' => $docRejected]);
+
+        $docRevStaff = $this->createTestDocument($studentId, $staffId, $dosenId);
+        DocumentWorkflow::returnForRevisionByStaff($docRevStaff, $staffId, 'Revisi oleh mahasiswa');
+
+        require_once __DIR__ . '/../Support/IsolatedPhpRunner.php';
+        foreach ([$docRejected, $docRevStaff] as $targetDocId) {
+            foreach (['forward', 'reject', 'changeRoute', 'uploadRevision'] as $method) {
+                $res = \Tests\Support\IsolatedPhpRunner::run(
+                    sprintf(
+                        <<<'PHP'
+require_once BASE_PATH . '/config/app.php';
+$_SESSION['user_id'] = %d;
+$_SESSION['role'] = 'master_admin';
+$_SERVER['REQUEST_METHOD'] = 'POST';
+$_SERVER['HTTP_X_REQUESTED_WITH'] = 'XMLHttpRequest';
+$ctrl = new \App\Controllers\Staff\DocumentActionController();
+$ctrl->%s(new \Core\Request(), new \Core\Response(), '%d');
+PHP,
+                        $staffId,
+                        $method,
+                        $targetDocId
+                    )
+                );
+                $json = json_decode($res['stdout'], true);
+                $this->assert(
+                    is_array($json) && ($json['success'] ?? true) === false,
+                    "DocumentActionController::{$method} harus mengembalikan success=false untuk dokumen ID {$targetDocId}."
+                );
+            }
+        }
     }
 
     public function testStaffQueueAndDetailViewContracts(): void {

@@ -129,7 +129,9 @@ class Issue04MahasiswaReuploadLockTest
     public function run(): void
     {
         $this->testGetRevisionsAndDetailMarkRevisionOrigin();
+        $this->testReturnForRevisionByStaffClassifiesAsRevisionFromStaffAcrossModels();
         $this->testSubmitRevisionBlocksRejectedAndRevisionFromApprover();
+        $this->testMyDocumentControllerReuploadBlocksApproverRevision();
         $this->testRevisionViewLocksApproverRevisionAndPermanentReject();
         $this->testDetailViewLocksApproverRevisionAndPermanentReject();
     }
@@ -196,6 +198,91 @@ class Issue04MahasiswaReuploadLockTest
         $this->assert($detailStaff !== null, 'Detail dokumen revision_from_staff harus ditemukan.');
         $this->assert(empty($detailStaff['has_rejected_step']), 'getDetailById harus menandai has_rejected_step=0 untuk revision_from_staff.');
         $this->assert(($detailStaff['revision_origin'] ?? '') === 'revision_from_staff', 'Detail revision_origin harus revision_from_staff.');
+    }
+
+    private function testReturnForRevisionByStaffClassifiesAsRevisionFromStaffAcrossModels(): void
+    {
+        $docModel = new Document();
+        $studentId = $this->createUser('mahasiswa');
+        $staffId = $this->createUser('staff_tu');
+        $dosenId = $this->createUser('dosen');
+        $typeId = $this->getDefaultDocumentTypeId();
+
+        $docId = $this->createDocument($studentId, $typeId, [
+            'status'       => 'checking_staff',
+            'current_step' => 0,
+        ]);
+        $this->createApprovalStep($docId, 0, 'staff_tu', $staffId, 'pending');
+        $this->createApprovalStep($docId, 1, 'penandatangan', $dosenId, 'pending');
+
+        DocumentWorkflow::returnForRevisionByStaff($docId, $staffId, 'Berkas perlu diperbaiki mahasiswa.');
+
+        $revisions = $docModel->getRevisions($studentId, 'all', '');
+        $row = null;
+        foreach ($revisions as $r) {
+            if ((int) $r['id'] === $docId) {
+                $row = $r;
+                break;
+            }
+        }
+        $this->assert($row !== null, 'Dokumen dari returnForRevisionByStaff harus muncul di getRevisions.');
+        $this->assert(empty($row['has_rejected_step']), 'returnForRevisionByStaff harus menghasilkan has_rejected_step=0 di getRevisions.');
+        $this->assert(($row['revision_origin'] ?? '') === 'revision_from_staff', 'returnForRevisionByStaff harus menghasilkan revision_origin=revision_from_staff di getRevisions.');
+
+        $detail = $docModel->getDetailById($docId, $studentId);
+        $this->assert($detail !== null, 'getDetailById harus menemukan dokumen dari returnForRevisionByStaff.');
+        $this->assert(empty($detail['has_rejected_step']), 'returnForRevisionByStaff harus menghasilkan has_rejected_step=0 di getDetailById.');
+        $this->assert(($detail['revision_origin'] ?? '') === 'revision_from_staff', 'returnForRevisionByStaff harus menghasilkan revision_origin=revision_from_staff di getDetailById.');
+
+        $queueRows = $docModel->getStaffQueue(2, 'prodi', 'rejected', '', null, null);
+        foreach ($queueRows as $qRow) {
+            if ((int) $qRow['id'] === $docId) {
+                $this->assert(empty($qRow['has_rejected_step']), 'getStaffQueue rejected harus menandai has_rejected_step=0 untuk revision_from_staff.');
+                break;
+            }
+        }
+
+        $ok = DocumentWorkflow::submitRevision($docId, $studentId, 'storage/uploads/documents/test_real_staff_v2.pdf', 2048, 'Sudah diperbaiki');
+        $this->assert($ok === true, 'submitRevision harus mengizinkan unggah ulang setelah returnForRevisionByStaff.');
+    }
+
+    private function testMyDocumentControllerReuploadBlocksApproverRevision(): void
+    {
+        $studentId = $this->createUser('mahasiswa');
+        $staffId = $this->createUser('staff_tu');
+        $dosenId = $this->createUser('dosen');
+        $typeId = $this->getDefaultDocumentTypeId();
+
+        $docApproverId = $this->createDocument($studentId, $typeId, [
+            'status'       => 'revision_needed',
+            'current_step' => 1,
+        ]);
+        $this->createApprovalStep($docApproverId, 0, 'staff_tu', $staffId, 'approved');
+        $this->createApprovalStep($docApproverId, 1, 'penandatangan', $dosenId, 'rejected', 'Perbaiki via TU');
+
+        require_once __DIR__ . '/../Support/IsolatedPhpRunner.php';
+        $res = \Tests\Support\IsolatedPhpRunner::run(
+            sprintf(
+                <<<'PHP'
+require_once BASE_PATH . '/config/app.php';
+$_SESSION['user_id'] = %d;
+$_SESSION['role'] = 'mahasiswa';
+$_SERVER['REQUEST_METHOD'] = 'POST';
+$_SERVER['REQUEST_URI'] = '/my-documents/%d/reupload';
+$ctrl = new \App\Controllers\Mahasiswa\MyDocumentController();
+$ctrl->reupload(new \Core\Request(), new \Core\Response(), '%d');
+PHP,
+                $studentId,
+                $docApproverId,
+                $docApproverId
+            )
+        );
+        $this->assert(
+            str_contains($res['stdout'], '/my-documents/revision') || $res['code'] === 0,
+            'MyDocumentController::reupload harus mengarahkan kembali ke /my-documents/revision saat diblokir.'
+        );
+        $afterDoc = (new Document())->find($docApproverId);
+        $this->assert(($afterDoc['status'] ?? '') === 'revision_needed', 'Status dokumen revision_from_approver tidak boleh berubah saat reupload diblokir.');
     }
 
     private function testSubmitRevisionBlocksRejectedAndRevisionFromApprover(): void

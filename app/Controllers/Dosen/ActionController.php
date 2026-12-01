@@ -390,7 +390,7 @@ class ActionController extends Controller {
                         return;
                     }
                     DocumentWorkflow::requestRevisionByApprover((int) $id, (int) $doc['step_order'], $userId, $reason);
-                    Flash::set('success', 'Dokumen dikembalikan ke Staff TU untuk perbaikan.');
+                    Flash::set('success', 'Dokumen dikembalikan ke Staff TU untuk revisi.');
                     $this->redirect($listRedirect);
                     return;
 

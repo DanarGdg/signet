@@ -510,10 +510,53 @@ class Document extends Model {
     }
 
     /**
+     * Kolom SQL turunan untuk membedakan asal revisi (dari pejabat awal vs Staff TU).
+     */
+    private function buildRevisionOriginSelectSql(bool $includeOriginColumn = true): string {
+        $hasRejectedApproverExpr = "(
+            EXISTS(
+                SELECT 1
+                FROM document_approval_steps das_rev
+                WHERE das_rev.document_id = d.id
+                  AND das_rev.role_type != 'staff_tu'
+                  AND das_rev.status = 'rejected'
+            )
+            AND NOT EXISTS(
+                SELECT 1
+                FROM document_approval_steps das_tu
+                WHERE das_tu.document_id = d.id
+                  AND das_tu.role_type = 'staff_tu'
+                  AND das_tu.status = 'rejected'
+            )
+        )";
+
+        $sql = "{$hasRejectedApproverExpr} AS has_rejected_step";
+        if ($includeOriginColumn) {
+            $sql .= ",
+                   CASE
+                       WHEN d.status = 'rejected' THEN 'rejected'
+                       WHEN d.status = 'revision_needed' AND {$hasRejectedApproverExpr} THEN 'revision_from_approver'
+                       WHEN d.status = 'revision_needed' THEN 'revision_from_staff'
+                       ELSE NULL
+                   END AS revision_origin";
+        }
+
+        return $sql;
+    }
+
+    /**
+     * Mengecek apakah dokumen revision_needed berasal dari permintaan revisi pejabat dosen.
+     */
+    public function isRevisionFromApprover(int $documentId, string $docStatus): bool {
+        return \App\Services\DocumentWorkflow::isRevisionFromApprover($this->db, $documentId, $docStatus);
+    }
+
+    /**
      * Mengambil dokumen dalam proses (Layar 2).
      */
     public function getInProgress(int $userId, string $status = 'all', ?string $search = null, ?int $typeId = null): array {
         $progressSql = $this->buildProgressSelectSql();
+        $revisionOriginSql = $this->buildRevisionOriginSelectSql();
         $assignedStaffSql = $this->buildAssignedStaffNameSql(false);
         $signerInfoSql = $this->buildSignerInfoJoinSql();
         $sql = "
@@ -525,23 +568,7 @@ class Document extends Model {
                    dt.category AS document_category,
                    d.status,
                    d.current_step,
-                   EXISTS(
-                       SELECT 1
-                       FROM document_approval_steps das_rev
-                       WHERE das_rev.document_id = d.id
-                         AND das_rev.status = 'rejected'
-                   ) AS has_rejected_step,
-                   CASE
-                       WHEN d.status = 'rejected' THEN 'rejected'
-                       WHEN d.status = 'revision_needed' AND EXISTS(
-                           SELECT 1
-                           FROM document_approval_steps das_rev
-                           WHERE das_rev.document_id = d.id
-                             AND das_rev.status = 'rejected'
-                       ) THEN 'revision_from_approver'
-                       WHEN d.status = 'revision_needed' THEN 'revision_from_staff'
-                       ELSE NULL
-                   END AS revision_origin,
+                   {$revisionOriginSql},
                    {$progressSql},
                    (d.route_type = 'langsung_dosen') AS is_direct_to_lecturer,
                    {$assignedStaffSql},
@@ -637,6 +664,7 @@ class Document extends Model {
      */
     public function getRevisions(int $userId, ?string $filterRole = 'all', ?string $search = null): array {
         $progressSql = $this->buildProgressSelectSql();
+        $revisionOriginSql = $this->buildRevisionOriginSelectSql();
         $sql = "
             SELECT d.id, 
                    d.submission_code,
@@ -645,23 +673,7 @@ class Document extends Model {
                    dt.name AS document_type_name,
                    d.status,
                    d.current_step,
-                   EXISTS(
-                       SELECT 1
-                       FROM document_approval_steps das_rev
-                       WHERE das_rev.document_id = d.id
-                         AND das_rev.status = 'rejected'
-                   ) AS has_rejected_step,
-                   CASE
-                       WHEN d.status = 'rejected' THEN 'rejected'
-                       WHEN d.status = 'revision_needed' AND EXISTS(
-                           SELECT 1
-                           FROM document_approval_steps das_rev
-                           WHERE das_rev.document_id = d.id
-                             AND das_rev.status = 'rejected'
-                       ) THEN 'revision_from_approver'
-                       WHEN d.status = 'revision_needed' THEN 'revision_from_staff'
-                       ELSE NULL
-                   END AS revision_origin,
+                   {$revisionOriginSql},
                    {$progressSql},
                    COALESCE(lect_rej.name, staff_rej.name, das_rej.role_label, 'Admin Prodi') AS rejected_by_name,
                    COALESCE(lect_rej.name, staff_rej.name, das_rej.role_label, 'Admin Prodi') AS assigned_staff_name,
@@ -851,23 +863,7 @@ class Document extends Model {
                    dt.requires_letter_number,
                    d.status AS raw_status,
                    d.current_step,
-                   EXISTS(
-                       SELECT 1
-                       FROM document_approval_steps das_rev
-                       WHERE das_rev.document_id = d.id
-                         AND das_rev.status = 'rejected'
-                   ) AS has_rejected_step,
-                   CASE
-                       WHEN d.status = 'rejected' THEN 'rejected'
-                       WHEN d.status = 'revision_needed' AND EXISTS(
-                           SELECT 1
-                           FROM document_approval_steps das_rev
-                           WHERE das_rev.document_id = d.id
-                             AND das_rev.status = 'rejected'
-                       ) THEN 'revision_from_approver'
-                       WHEN d.status = 'revision_needed' THEN 'revision_from_staff'
-                       ELSE NULL
-                   END AS revision_origin,
+                   {$this->buildRevisionOriginSelectSql()},
                    COALESCE(ln.letter_number, d.letter_number) AS letter_number,
                    COALESCE(ln.letter_number, d.letter_number) AS document_number,
                    COALESCE(latest_ver.file_path, d.file_path) AS file_path,
@@ -1202,12 +1198,7 @@ class Document extends Model {
                 COALESCE(au.name, 'Teknik Informatika') AS academic_unit_name,
                 COALESCE(ln.letter_number, d.letter_number, '-') AS letter_number,
                 d.rejection_reason,
-                EXISTS(
-                    SELECT 1
-                    FROM document_approval_steps das_rev
-                    WHERE das_rev.document_id = d.id
-                      AND das_rev.status = 'rejected'
-                ) AS has_rejected_step,
+                {$this->buildRevisionOriginSelectSql(false)},
                 d.file_path,
                 d.created_at,
                 d.updated_at
@@ -1644,6 +1635,11 @@ class Document extends Model {
         }
 
         try {
+            $docRowStmt = $db->prepare("SELECT status FROM {$this->table} WHERE id = :doc_id LIMIT 1");
+            $docRowStmt->execute(['doc_id' => $documentId]);
+            $currentDocStatus = (string) ($docRowStmt->fetchColumn() ?: '');
+            $wasRevisionFromApprover = \App\Services\DocumentWorkflow::isRevisionFromApprover($db, $documentId, $currentDocStatus);
+
             // Ambil langkah alur sebelum diubah untuk jejak audit perbandingan
             $oldStepsStmt = $db->prepare("
                 SELECT role_label, action_type, status
@@ -1665,6 +1661,15 @@ class Document extends Model {
             // Hapus langkah pending atau rejected sebelumnya untuk dokumen ini (pertahankan baris staff_tu)
             $delStmt = $db->prepare("DELETE FROM document_approval_steps WHERE document_id = :doc_id AND status IN ('pending', 'rejected') AND role_type != 'staff_tu'");
             $delStmt->execute(['doc_id' => $documentId]);
+
+            if ($wasRevisionFromApprover) {
+                $resetTuStmt = $db->prepare("
+                    UPDATE document_approval_steps
+                    SET status = 'pending', rejection_reason = NULL, action_at = NULL
+                    WHERE document_id = :doc_id AND role_type = 'staff_tu'
+                ");
+                $resetTuStmt->execute(['doc_id' => $documentId]);
+            }
 
             // Masukkan langkah-langkah alur baru
             $insStmt = $db->prepare("
@@ -1692,11 +1697,13 @@ class Document extends Model {
                 ];
             }
 
-            // Update dokumen
+            // Update dokumen (jika sebelumnya revision_from_approver, kembalikan ke checking_staff agar siap diteruskan/ditangani Staff TU)
             $cleanReason = $reason !== '' ? $reason : 'Penyesuaian oleh Staff TU';
+            $statusUpdateClause = $wasRevisionFromApprover ? "status = 'checking_staff', current_step = 0," : '';
             $updDoc = $db->prepare("
                 UPDATE {$this->table}
                 SET is_route_customized = 1,
+                    {$statusUpdateClause}
                     notes = CASE WHEN notes IS NOT NULL AND notes != '' THEN CONCAT(notes, '\n[Alur Diubah]: ', :reason) ELSE CONCAT('[Alur Diubah]: ', :reason2) END,
                     updated_at = NOW()
                 WHERE id = :id

@@ -277,7 +277,7 @@ class MyDocumentController extends Controller {
 
         $docStatus = $document['raw_status'] ?? $document['status'] ?? '';
         $isApproverRevision = ($document['revision_origin'] ?? '') === 'revision_from_approver'
-            || !empty($document['has_rejected_step']);
+            || $this->documentModel->isRevisionFromApprover((int) $id, (string) $docStatus);
 
         if (!$document || $docStatus !== 'revision_needed') {
             Flash::set('danger', 'Dokumen tidak dapat direvisi atau bukan milik Anda.');

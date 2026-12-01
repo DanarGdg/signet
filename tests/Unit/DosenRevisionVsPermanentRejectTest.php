@@ -28,6 +28,9 @@ class DosenRevisionVsPermanentRejectTest {
             'testPermanentRejectLocksDocumentAsRejectedAndNotifiesApplicant',
             'testDosenDetailViewHasExplicitRevisionVsRejectChoice',
             'testRevisionRestrictedToFirstApproverBeforeAnyDosenApproval',
+            'testStaffTuApprovedStepDoesNotBlockInitialApproverRevision',
+            'testActionControllerRejectsRevisionAfterPriorDosenApprovalWithHttp422',
+            'testApproveAndSignEmitZeroPhpWarnings',
         ];
 
         foreach ($methods as $method) {
@@ -221,6 +224,88 @@ class DosenRevisionVsPermanentRejectTest {
         $this->assertEquals('waiting_signature', $docStatus, 'Status dokumen tidak boleh berubah saat permintaan revisi ditolak.');
     }
 
+    public function testStaffTuApprovedStepDoesNotBlockInitialApproverRevision(): void {
+        $fx = $this->findFixtureIds();
+        $docId = $this->createDocumentInVerification($fx);
+
+        // Simulasikan step 0 staff_tu yang disetujui dengan approver_user_id non-staff_tu
+        // dan role_label panjang seperti yang ditulis forwardByStaff()
+        $this->db->prepare("
+            INSERT INTO document_approval_steps (
+                document_id, step_order, approver_user_id, role_type, role_label, action_type, status, action_at, created_at
+            ) VALUES (?, 0, ?, 'staff_tu', 'Staff TU (Pemeriksaan Awal)', 'verify', 'approved', NOW(), NOW())
+        ")->execute([$docId, $fx['dosen_id']]);
+
+        $dashboard = new \App\Models\DosenDashboard();
+        $detailStep1 = $dashboard->findDetailForUser('acc', $docId, $fx['dosen_id']);
+        $this->assertTrue($detailStep1 !== null, 'Detail step 1 harus ditemukan.');
+        $this->assertTrue(($detailStep1['can_request_revision'] ?? null) === true, 'Step staff_tu approved dengan role_type=staff_tu tidak boleh menghalangi can_request_revision pada pejabat awal.');
+
+        $ok = DocumentWorkflow::requestRevisionByApprover($docId, 1, $fx['dosen_id'], 'Perlu revisi format');
+        $this->assertTrue($ok, 'requestRevisionByApprover harus tetap mengizinkan pejabat awal meski step staff_tu approved.');
+    }
+
+    public function testActionControllerRejectsRevisionAfterPriorDosenApprovalWithHttp422(): void {
+        $fx = $this->findFixtureIds();
+        $docId = $this->createDocumentInVerification($fx);
+
+        $this->db->prepare("
+            INSERT INTO document_approval_steps (
+                document_id, step_order, approver_user_id, role_label, action_type, status, created_at
+            ) VALUES (?, 2, ?, 'Dekan', 'sign', 'pending', NOW())
+        ")->execute([$docId, $fx['dosen_id']]);
+
+        $this->db->prepare("UPDATE document_approval_steps SET status = 'approved', action_at = NOW() WHERE document_id = ? AND step_order = 1")->execute([$docId]);
+        $this->db->prepare("UPDATE documents SET status = 'waiting_signature', current_step = 2 WHERE id = ?")->execute([$docId]);
+
+        require_once __DIR__ . '/../Support/IsolatedPhpRunner.php';
+        $res = \Tests\Support\IsolatedPhpRunner::run(
+            sprintf(
+                <<<'PHP'
+require_once BASE_PATH . '/config/app.php';
+$_SESSION['user_id'] = %d;
+$_SESSION['role'] = 'dosen';
+$_SERVER['REQUEST_METHOD'] = 'POST';
+$_SERVER['HTTP_X_REQUESTED_WITH'] = 'XMLHttpRequest';
+$_POST = ['action' => 'revision', 'reason' => 'Coba revisi step 2'];
+$ctrl = new \App\Controllers\Dosen\ActionController();
+$ctrl->submitDetailAction(new \Core\Request(), new \Core\Response(), 'tanda-tangan', '%d');
+PHP,
+                $fx['dosen_id'],
+                $docId
+            )
+        );
+        $json = json_decode($res['stdout'], true);
+        $this->assertTrue(is_array($json) && ($json['ok'] ?? true) === false, 'ActionController::submit harus mengembalikan JSON ok=false saat action=revision di langkah 2+.');
+
+        $docStatus = (string) $this->db->query("SELECT status FROM documents WHERE id = {$docId}")->fetchColumn();
+        $this->assertEquals('waiting_signature', $docStatus, 'Status dokumen tidak boleh berubah ketika ActionController menolak revision di langkah 2+.');
+    }
+
+    public function testApproveAndSignEmitZeroPhpWarnings(): void {
+        $fx = $this->findFixtureIds();
+        $docId = $this->createDocumentInVerification($fx);
+
+        $this->db->prepare("
+            INSERT INTO document_approval_steps (
+                document_id, step_order, approver_user_id, role_type, role_label, action_type, status, created_at
+            ) VALUES (?, 2, ?, 'penandatangan', 'Kajur', 'sign', 'pending', NOW())
+        ")->execute([$docId, $fx['dosen_id']]);
+
+        $warnings = [];
+        set_error_handler(static function (int $errno, string $errstr) use (&$warnings): bool {
+            $warnings[] = $errstr;
+            return true;
+        });
+        try {
+            $okApprove = DocumentWorkflow::approveStep($docId, 1, $fx['dosen_id'], 'ACC bersih');
+            $this->assertTrue($okApprove, 'approveStep harus berhasil.');
+        } finally {
+            restore_error_handler();
+        }
+        $this->assertTrue(empty($warnings), 'approveStep tidak boleh memunculkan PHP warning/notice: ' . implode('; ', $warnings));
+    }
+
     private function cleanup(): void {
         if (empty($this->cleanupDocIds)) {
             return;
@@ -232,4 +317,41 @@ class DosenRevisionVsPermanentRejectTest {
         $this->db->exec("DELETE FROM documents WHERE id IN ({$ids})");
         $this->cleanupDocIds = [];
     }
+}
+
+if (PHP_SAPI === 'cli' && realpath($_SERVER['SCRIPT_FILENAME'] ?? '') === __FILE__) {
+    if (!defined('BASE_PATH')) {
+        define('BASE_PATH', realpath(__DIR__ . '/../..'));
+    }
+    require_once BASE_PATH . '/config/app.php';
+    require_once BASE_PATH . '/app/Helpers/functions.php';
+    spl_autoload_register(static function (string $class): void {
+        $prefixes = [
+            'App\\'   => BASE_PATH . '/app/',
+            'Core\\'  => BASE_PATH . '/core/',
+            'Tests\\' => BASE_PATH . '/tests/',
+        ];
+        foreach ($prefixes as $prefix => $baseDir) {
+            if (str_starts_with($class, $prefix)) {
+                $file = $baseDir . str_replace('\\', '/', substr($class, strlen($prefix))) . '.php';
+                if (is_file($file)) {
+                    require_once $file;
+                    return;
+                }
+            }
+        }
+    });
+
+    $runner = new DosenRevisionVsPermanentRejectTest();
+    $results = $runner->runAll();
+    $failed = 0;
+    foreach ($results as $name => $res) {
+        if (!$res['passed']) {
+            $failed++;
+            fwrite(STDERR, "[FAIL] {$name}: {$res['error']}\n");
+        } else {
+            fwrite(STDOUT, "[PASS] {$name}\n");
+        }
+    }
+    exit($failed > 0 ? 1 : 0);
 }

@@ -684,12 +684,7 @@ class DocumentWorkflow {
             }
 
             if ($isRevisionFromApprover) {
-                $resetRejected = $db->prepare("
-                    UPDATE document_approval_steps
-                    SET status = 'pending', rejection_reason = NULL, action_at = NULL, updated_at = NOW()
-                    WHERE document_id = :id AND status = 'rejected'
-                ");
-                $resetRejected->execute(['id' => $documentId]);
+                self::resetRejectedApproverSteps($db, $documentId);
             }
 
             self::resolvePendingApprovalUsers($db, $doc);
@@ -860,12 +855,7 @@ class DocumentWorkflow {
 
             if ($isFromApprover) {
                 // Kembalikan langkah non-staff_tu yang sebelumnya rejected menjadi pending
-                $resetApproverSteps = $db->prepare("
-                    UPDATE document_approval_steps
-                    SET status = 'pending', rejection_reason = NULL, action_at = NULL
-                    WHERE document_id = :id AND role_type != 'staff_tu' AND status = 'rejected'
-                ");
-                $resetApproverSteps->execute(['id' => $documentId]);
+                self::resetRejectedApproverSteps($db, $documentId);
 
                 // Tandai langkah staff_tu sebagai rejected dengan alasan baru
                 $updStep = $db->prepare("
@@ -953,15 +943,8 @@ class DocumentWorkflow {
                 throw new \RuntimeException("Dokumen tidak dalam status revisi (status saat ini: {$doc['status']}).");
             }
 
-            $stmtRej = $db->prepare("
-                SELECT 1
-                FROM document_approval_steps
-                WHERE document_id = :id AND role_type != 'staff_tu' AND status = 'rejected'
-                LIMIT 1
-            ");
-            $stmtRej->execute(['id' => $documentId]);
-            if ($stmtRej->fetchColumn()) {
-                throw new \RuntimeException("Dokumen sedang ditinjau atau diperbaiki oleh Staff TU berdasarkan permintaan revisi pejabat.");
+            if (self::isRevisionFromApprover($db, $documentId, (string) $doc['status'])) {
+                throw new \RuntimeException("Dokumen sedang ditinjau atau direvisi oleh Staff TU berdasarkan permintaan revisi pejabat.");
             }
 
             // Hitung nomor versi berkas berikutnya (append-only)
@@ -1143,7 +1126,7 @@ class DocumentWorkflow {
                 'path'     => $filePath,
                 'size'     => $fileSize,
                 'uploader' => $staffUserId,
-                'notes'    => $cleanNotes !== '' ? $cleanNotes : "Perbaikan berkas oleh Staff TU (v{$nextVersion})",
+                'notes'    => $cleanNotes !== '' ? $cleanNotes : "Revisi dokumen oleh Staff TU (v{$nextVersion})",
             ]);
 
             $updDoc = $db->prepare("
@@ -1163,7 +1146,7 @@ class DocumentWorkflow {
             $stmtAudit->execute([
                 'uid'    => $staffUserId,
                 'doc_id' => $documentId,
-                'desc'   => "Staff TU mengunggah berkas perbaikan versi {$nextVersion}",
+                'desc'   => "Staff TU mengunggah versi revisi {$nextVersion}",
             ]);
 
             if (!$isNested) {
@@ -1205,15 +1188,6 @@ class DocumentWorkflow {
 
             if (!$doc) {
                 throw new \InvalidArgumentException("Dokumen ID {$documentId} tidak ditemukan.");
-            }
-
-            if ($isRevisionFromApprover) {
-                $resetRejected = $db->prepare("
-                    UPDATE document_approval_steps
-                    SET status = 'pending', rejection_reason = NULL, action_at = NULL, updated_at = NOW()
-                    WHERE document_id = :id AND status = 'rejected'
-                ");
-                $resetRejected->execute(['id' => $documentId]);
             }
 
             self::resolvePendingApprovalUsers($db, $doc);
@@ -1360,17 +1334,7 @@ class DocumentWorkflow {
                 throw new \InvalidArgumentException("Langkah persetujuan target sudah diproses dan tidak lagi berstatus pending.");
             }
 
-            $approvedDosenStmt = $db->prepare("
-                SELECT COUNT(*)
-                FROM document_approval_steps das
-                LEFT JOIN users u ON u.id = das.approver_user_id
-                WHERE das.document_id = :id
-                  AND das.status = 'approved'
-                  AND COALESCE(u.role, '') <> 'staff_tu'
-                  AND LOWER(COALESCE(das.role_label, '')) <> 'staff tu'
-            ");
-            $approvedDosenStmt->execute(['id' => $documentId]);
-            if ((int) $approvedDosenStmt->fetchColumn() > 0) {
+            if (self::hasApprovedNonStaffStep($db, $documentId)) {
                 throw new \InvalidArgumentException("Permintaan revisi hanya dapat dilakukan oleh pejabat awal sebelum ada persetujuan dosen.");
             }
 
@@ -1427,7 +1391,7 @@ class DocumentWorkflow {
             $stmtNotif->execute([
                 'uid'    => $targetUserId,
                 'doc_id' => $documentId,
-                'msg'    => "Berkas dikembalikan ke Staff TU untuk perbaikan. Catatan pemeriksa: {$reason}",
+                'msg'    => "Dokumen dikembalikan ke Staff TU untuk revisi. Catatan pemeriksa: {$reason}",
             ]);
 
             // Audit Log
@@ -1590,15 +1554,6 @@ class DocumentWorkflow {
 
             if (!$doc) {
                 throw new \InvalidArgumentException("Dokumen ID {$documentId} tidak ditemukan.");
-            }
-
-            if ($isRevisionFromApprover) {
-                $resetRejected = $db->prepare("
-                    UPDATE document_approval_steps
-                    SET status = 'pending', rejection_reason = NULL, action_at = NULL, updated_at = NOW()
-                    WHERE document_id = :id AND status = 'rejected'
-                ");
-                $resetRejected->execute(['id' => $documentId]);
             }
 
             self::resolvePendingApprovalUsers($db, $doc);
@@ -2122,11 +2077,10 @@ class DocumentWorkflow {
     }
 
     /**
-     * Mengambil daftar tahapan persetujuan dokumen untuk kebutuhan pencatatan metadata audit.
-     *
-     * @return array<int, array<string, mixed>>
+     * Menentukan apakah status revision_needed berasal dari permintaan revisi pejabat dosen
+     * (terdapat langkah non-staff_tu berstatus rejected dan langkah staff_tu tidak rejected).
      */
-    private static function isRevisionFromApprover(PDO $db, int $documentId, string $docStatus): bool {
+    public static function isRevisionFromApprover(PDO $db, int $documentId, string $docStatus): bool {
         if ($docStatus !== 'revision_needed') {
             return false;
         }
@@ -2134,12 +2088,60 @@ class DocumentWorkflow {
             SELECT COUNT(*)
             FROM document_approval_steps
             WHERE document_id = :id
-              AND ((role_type != 'staff_tu' AND status = 'rejected') OR (role_type = 'staff_tu' AND status = 'approved'))
+              AND role_type != 'staff_tu'
+              AND status = 'rejected'
+        ");
+        $stmt->execute(['id' => $documentId]);
+        if ((int) $stmt->fetchColumn() <= 0) {
+            return false;
+        }
+
+        $tuStmt = $db->prepare("
+            SELECT COUNT(*)
+            FROM document_approval_steps
+            WHERE document_id = :id
+              AND role_type = 'staff_tu'
+              AND status = 'rejected'
+        ");
+        $tuStmt->execute(['id' => $documentId]);
+        return (int) $tuStmt->fetchColumn() === 0;
+    }
+
+    /**
+     * Mengecek apakah sudah terdapat langkah persetujuan non-Staff TU yang berstatus approved.
+     */
+    public static function hasApprovedNonStaffStep(PDO $db, int $documentId): bool {
+        $stmt = $db->prepare("
+            SELECT COUNT(*)
+            FROM document_approval_steps das
+            LEFT JOIN users u ON u.id = das.approver_user_id
+            WHERE das.document_id = :id
+              AND das.status = 'approved'
+              AND das.role_type <> 'staff_tu'
+              AND COALESCE(u.role, '') <> 'staff_tu'
+              AND LOWER(COALESCE(das.role_label, '')) <> 'staff tu'
         ");
         $stmt->execute(['id' => $documentId]);
         return (int) $stmt->fetchColumn() > 0;
     }
 
+    /**
+     * Mengembalikan langkah persetujuan non-Staff TU yang sebelumnya rejected menjadi pending.
+     */
+    private static function resetRejectedApproverSteps(PDO $db, int $documentId): void {
+        $stmt = $db->prepare("
+            UPDATE document_approval_steps
+            SET status = 'pending', rejection_reason = NULL, action_at = NULL, updated_at = NOW()
+            WHERE document_id = :id AND role_type != 'staff_tu' AND status = 'rejected'
+        ");
+        $stmt->execute(['id' => $documentId]);
+    }
+
+    /**
+     * Mengambil daftar tahapan persetujuan dokumen untuk kebutuhan pencatatan metadata audit.
+     *
+     * @return array<int, array<string, mixed>>
+     */
     private static function fetchFlowStepsForAudit(PDO $db, int $documentId): array {
         $stmt = $db->prepare("
             SELECT role_label, action_type, approver_user_id

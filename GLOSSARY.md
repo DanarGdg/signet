@@ -98,12 +98,12 @@ _Avoid_: Checklist verifikasi, verifikasi berkas
 
 
 **Revisi Dokumen**:
-Kondisi pengembalian berkas kepada pembuat dokumen untuk perbaikan isi atau lampiran dengan kewajiban unggah ulang versi baru.
+Pengembalian berkas dari pemeriksa atau pejabat awal untuk perbaikan isi, lampiran, atau alur persetujuan tanpa menghentikan pengajuan, yang ditindaklanjuti oleh Staff TU atau diteruskan kepada Pembuat Dokumen untuk unggah ulang versi baru.
 _Avoid_: Perbaikan berkas, reupload, re-submit
 
 **Penolakan Dokumen**:
-Keputusan pemeriksa atau pejabat penandatangan untuk menghentikan siklus pengajuan aktif disertai alasan penolakan, yang mengembalikan berkas kepada Pembuat Dokumen untuk diperbaiki dan diajukan ulang melalui antrean perlu revisi.
-_Avoid_: Reject mutlak, pembatalan sistem
+Keputusan pemeriksa atau pejabat penandatangan untuk menghentikan siklus pengajuan secara permanen dan final disertai alasan penolakan, tanpa opsi unggah ulang.
+_Avoid_: Batal sementara, minta revisi
 
 **Penarikan Dokumen**:
 Tindakan pembatalan inisiatif pengajuan secara sepihak oleh Pembuat Dokumen sebelum seluruh tahapan persetujuan selesai, yang menghentikan alur proses berikutnya dan memindahkan berkas ke riwayat pengajuan ditarik.

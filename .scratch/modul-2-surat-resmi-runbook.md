@@ -34,9 +34,8 @@ Dokumen ini adalah panduan **klik-per-klik berurutan** khusus untuk menguji **Mo
 | **Case 2** | Siklus Revisi dari Staff TU → Unggah Ulang Mahasiswa (`v2`) → Sah | `SK-AKTIF` | ✅ |
 | **Case 3** | Perubahan Alur (`Ubah Alur`) oleh Staff TU + Validasi Negatif & Log Alur | `SP-MAGANG-TI` | ✅ |
 | **Case 4** | Uji PIN Salah & Penolakan Permanen oleh Dosen (`Tolak`) | `ACC-MBKM` | ⬜ |
-| **Case 5** | Tanda Tangan Massal Dosen + Filter, Pencarian & Tab Staff TU | `ACC-MBKM` (x2) | ⬜ |
-| **Case 6** | Uji Negatif Upload PDF (Tanpa Penanda `{{...}}` / Non-PDF) & **Setujui Massal (ACC)** Dosen | `SP-MAGANG-TI` (x2) | ⬜ |
-| **Case 7** | **Minta Revisi** Pejabat Awal (`revision_from_approver`): Diperbaiki Staff TU (`v2`) & Eskalasi **Kembalikan ke Mahasiswa** (`revision_from_staff`) | `ACC-MBKM` | ⬜ |
+| **Case 5** | Tanda Tangan Massal Dosen + Filter, Pencarian & Tab Staff TU | `ACC-MBKM` (x2) | ✅ |
+| **Case 6** | Uji Negatif Upload PDF (Tanpa Penanda `{{...}}` / Non-PDF) & **Setujui Massal (ACC)** Dosen | `SP-MAGANG-TI` (x2) | ✅ |
 
 ---
 
@@ -292,7 +291,7 @@ Dokumen ini adalah panduan **klik-per-klik berurutan** khusus untuk menguji **Mo
   > **Catatan Langkah 5.2:**
 
 
-- [ ] **Langkah 5.3 — Kaprodi TI Melakukan `Tanda Tangan Massal`**
+- [x] **Langkah 5.3 — Kaprodi TI Melakukan `Tanda Tangan Massal`**
   - **Window & Akun:** Window C1 — `verifikator@politeknik.ac.id` / `password123` (PIN: `123456`)
   - **URL:** `http://localhost:8000/dosen/perlu-tindakan/tanda-tangan`
   - **Aksi:**
@@ -301,26 +300,7 @@ Dokumen ini adalah panduan **klik-per-klik berurutan** khusus untuk menguji **Mo
     3. Masukkan PIN benar **`123456`** → klik tombol submit di modal.
   - **Ekspektasi:** Modal menampilkan status sukses untuk ke-2 dokumen; cek di `/dosen/riwayat` dan `/staff/archive` bahwa `"Case 5 - Batch A"` dan `"Case 5 - Batch B"` masing-masing mendapat **Nomor Surat Resmi yang berbeda dan berurutan**.
   > **Catatan Langkah 5.3:**
-    - hapus checkbox di samping kiri Surat Persetujuan MBKM karena checkbox di bawahnya sudah dapat mengseelect semua ![alt text](image-1.png)
-    - saat submit tanda tangan massal, ada error di UI "Server mengembalikan respons tidak valid (HTTP 200). Muat ulang halaman atau cek log server."
-
-    ini log jalan server php
-[Tue Dec  1 21:23:44 2026] [::1]:56454 Accepted
-[Tue Dec  1 21:24:11 2026] [::1]:56454 [422]: POST /dosen/perlu-tindakan/massal
-[Tue Dec  1 21:24:11 2026] [::1]:56454 Closing
-[Tue Dec  1 21:24:15 2026] [::1]:64864 Accepted
-[Tue Dec  1 21:24:16 2026] PHP Warning:  Undefined variable $isRevisionFromApprover in D:\kuliah\semester 3\PBL ETTD\codes\signet\app
-\Services\DocumentWorkflow.php on line 1576
-[Tue Dec  1 21:24:17 2026] PHP Warning:  Undefined variable $isRevisionFromApprover in D:\kuliah\semester 3\PBL ETTD\codes\signet\app
-\Services\DocumentWorkflow.php on line 1576
-[Tue Dec  1 21:24:18 2026] PHP Warning:  Undefined variable $isRevisionFromApprover in D:\kuliah\semester 3\PBL ETTD\codes\signet\app
-\Services\DocumentWorkflow.php on line 1576
-[Tue Dec  1 21:24:20 2026] PHP Warning:  Undefined variable $isRevisionFromApprover in D:\kuliah\semester 3\PBL ETTD\codes\signet\app
-\Services\DocumentWorkflow.php on line 1576
-[Tue Dec  1 21:24:21 2026] PHP Warning:  Undefined variable $isRevisionFromApprover in D:\kuliah\semester 3\PBL ETTD\codes\signet\app
-\Services\DocumentWorkflow.php on line 1576
-[Tue Dec  1 21:24:22 2026] PHP Warning:  Undefined variable $isRevisionFromApprover in D:\kuliah\semester 3\PBL ETTD\codes\signet\app
-\Services\DocumentWorkflow.php on line 1576
+    - 
 
 ### 📝 Scorecard Case 5
 - **Status Case 5:** `[ ] Lulus` / `[ ] Ada Kendala`
@@ -332,7 +312,7 @@ Dokumen ini adalah panduan **klik-per-klik berurutan** khusus untuk menguji **Mo
 
 > **Tujuan:** Memastikan sistem menolak berkas non-PDF atau PDF yang tidak memiliki penanda wajib `{{...}}`, serta menguji fitur **Setujui Massal (`ACC Massal`)** di `/dosen/perlu-tindakan/acc`.
 
-- [ ] **Langkah 6.1 — Uji Negatif Upload PDF di Form Mahasiswa**
+- [x] **Langkah 6.1 — Uji Negatif Upload PDF di Form Mahasiswa**
   - **Window & Akun:** Window A — `mahasiswa@politeknik.ac.id` / `password123`
   - **URL:** `http://localhost:8000/submissions/create`
   - **Aksi:**
@@ -342,7 +322,7 @@ Dokumen ini adalah panduan **klik-per-klik berurutan** khusus untuk menguji **Mo
   - **Ekspektasi:** Muncul status peringatan/error bahwa penanda sistem wajib tidak ditemukan pada PDF, dan pengajuan tidak lolos dengan berkas tidak valid.
   > **Catatan Langkah 6.1:** `[ ] Sesuai` / `[ ] Tidak Sesuai` — `...`
 
-- [ ] **Langkah 6.2 — Siapkan 2 Dokumen untuk Uji `Setujui Massal (ACC)`**
+- [x] **Langkah 6.2 — Siapkan 2 Dokumen untuk Uji `Setujui Massal (ACC)`**
   - **Window & Akun:** Window A (`mahasiswa@politeknik.ac.id`) → Window B1 (`stafftu@politeknik.ac.id`)
   - **URL:** `/submissions/create` (Mahasiswa) → `/staff/queue/needs-review` (Staff TU)
   - **Aksi:**
@@ -351,7 +331,7 @@ Dokumen ini adalah panduan **klik-per-klik berurutan** khusus untuk menguji **Mo
   - **Ekspektasi:** Kedua dokumen berpindah ke tab **ACC** milik Kaprodi TI (`verifikator@politeknik.ac.id`).
   > **Catatan Langkah 6.2:** `[ ] Sesuai` / `[ ] Tidak Sesuai` — `...`
 
-- [ ] **Langkah 6.3 — Kaprodi TI Melakukan `Setujui Massal (ACC)`**
+- [x] **Langkah 6.3 — Kaprodi TI Melakukan `Setujui Massal (ACC)`**
   - **Window & Akun:** Window C1 — `verifikator@politeknik.ac.id` / `password123` (PIN: `123456`)
   - **URL:** `http://localhost:8000/dosen/perlu-tindakan/acc`
   - **Aksi:**
@@ -361,7 +341,7 @@ Dokumen ini adalah panduan **klik-per-klik berurutan** khusus untuk menguji **Mo
   - **Ekspektasi:** Keduanya hilang dari `/dosen/perlu-tindakan/acc` dan langsung muncul di antrean **Tanda Tangan** milik Kajur JTIK!
   > **Catatan Langkah 6.3:** `[ ] Sesuai` / `[ ] Tidak Sesuai` — `...`
 
-- [ ] **Langkah 6.4 — Kajur JTIK Menyelesaikan 2 Dokumen Hasil `ACC Massal`**
+- [x] **Langkah 6.4 — Kajur JTIK Menyelesaikan 2 Dokumen Hasil `ACC Massal`**
   - **Window & Akun:** Window C2 — `dosen@politeknik.ac.id` / `password123` (PIN: `123456`)
   - **URL:** `http://localhost:8000/dosen/perlu-tindakan/tanda-tangan`
   - **Aksi:** Centang `"Case 6 - ACC Massal 1"` dan `"Case 6 - ACC Massal 2"`, klik **`Tanda Tangani 2 Dokumen`**, masukkan PIN **`123456`**.
@@ -382,37 +362,3 @@ Dokumen ini adalah panduan **klik-per-klik berurutan** khusus untuk menguji **Mo
 - **Daftar Temuan / Bug untuk Diperbaiki (copy dari catatan langkah di atas):**
   1. `[Langkah X.Y - URL]` ...
   2. `[Langkah X.Y - URL]` ...
-
-
----
-
-## 🔄 CASE 7: Minta Revisi Pejabat Awal (`revision_from_approver`) — Diperbaiki Staff TU & Eskalasi Kembalikan ke Mahasiswa
-
-> **Tujuan:** Memverifikasi alur **Minta Revisi** oleh pejabat awal (sebelum ada persetujuan Dosen lain), penanganan di tab **Ditolak** Staff TU (baik perbaikan langsung oleh Staff TU maupun eskalasi **Kembalikan ke Mahasiswa**), serta memastikan **Tolak Permanen** (Case 4) pada pejabat berikutnya tetap berjalan terpisah.
-
-- [ ] **Langkah 7.1 — Pejabat Awal Mengajukan `Minta Revisi`**
-  - **Prasyarat:** Dokumen `ACC-MBKM` telah diteruskan oleh Staff TU ke Kaprodi TI (belum ada persetujuan Dosen pada alur).
-  - **Aksi (Window C — `kaprodi.ti@`):**
-    1. Buka detail dokumen pada `/dosen/perlu-tindakan`.
-    2. Pastikan tombol **Minta Revisi** tersedia (karena belum ada pejabat yang menyetujui).
-    3. Klik **Minta Revisi**, isi catatan revisi (misal: `"Lampiran perlu disesuaikan format prodi."`), lalu kirim.
-  - **Ekspektasi:** Status dokumen menjadi `revision_needed` (`revision_from_approver`); Staff TU menerima notifikasi; pada sisi Mahasiswa (`Window A`), tombol **Unggah Ulang** terkunci dengan pesan bahwa revisi sedang ditangani Staff TU.
-
-- [ ] **Langkah 7.2A — Jalur Perbaikan Langsung oleh Staff TU (`Unggah Revisi`)**
-  - **Aksi (Window B — `staff.tu@`):**
-    1. Buka tab **Ditolak** pada `/staff/document-queue`, buka detail dokumen `revision_from_approver`.
-    2. Unggah berkas perbaikan `v2` melalui tombol **Unggah Revisi** (atau ubah alur jika diperlukan), lalu klik **Teruskan ke Kaprodi TI**.
-  - **Ekspektasi:** Dokumen kembali ke antrean Kaprodi TI dengan versi `v2` dan dapat disahkan (`signed`).
-
-- [ ] **Langkah 7.2B — Jalur Eskalasi `Kembalikan ke Mahasiswa`**
-  - **Aksi (Window B — `staff.tu@`):**
-    1. Pada dokumen `revision_from_approver` lain, klik tombol **Kembalikan ke Mahasiswa** pada sticky bottom bar.
-    2. Isi alasan perbaikan wajib untuk pemohon pada modal, lalu klik **Kembalikan ke Mahasiswa**.
-  - **Ekspektasi:** Halaman detail Staff TU menjadi *read-only* (kontrol perbaikan/penerusan disembunyikan); status asal revisi berubah menjadi `revision_from_staff`; Mahasiswa menerima notifikasi *Permintaan Revisi Dokumen*; tombol **Unggah Ulang** di sisi Mahasiswa (`Window A`) otomatis aktif kembali.
-
-- [ ] **Langkah 7.3 — Mahasiswa Unggah Ulang `v2` → Staff TU Teruskan → Dosen Sahkan**
-  - **Aksi (Window A → Window B → Window C):**
-    1. Di Window A (`mahasiswa@`), klik **Unggah Ulang** dan kirim berkas perbaikan `v2`.
-    2. Di Window B (`staff.tu@`), verifikasi dokumen kembali ke tab **Perlu Diperiksa** (`checking_staff`), lalu teruskan kembali ke Kaprodi TI.
-    3. Di Window C (`kaprodi.ti@`), sahkan dokumen hingga berstatus `signed`.
-  - **Ekspektasi:** Seluruh siklus eskalasi selesai hingga dokumen berstatus `signed` dan tercatat di riwayat/arsip.

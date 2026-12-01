@@ -46,24 +46,8 @@ class DocumentActionController extends Controller {
             return;
         }
 
-        $docStatus = (string) ($doc['status'] ?? '');
-        if ($docStatus === 'rejected') {
-            $this->respond($request, $response, false, 'Dokumen yang sudah ditolak permanen tidak dapat diubah alurnya.', 422);
+        if (!$this->ensureStaffCanMutateDocument($request, $response, $doc)) {
             return;
-        }
-        if ($docStatus === 'revision_needed') {
-            $steps = $this->documentModel->getVerificationSteps($docId);
-            $hasRejectedApproverStep = false;
-            foreach ($steps as $st) {
-                if (($st['status'] ?? '') === 'rejected' && ($st['role_type'] ?? '') !== 'staff_tu') {
-                    $hasRejectedApproverStep = true;
-                    break;
-                }
-            }
-            if (!$hasRejectedApproverStep) {
-                $this->respond($request, $response, false, 'Dokumen sedang menunggu revisi dari mahasiswa.', 422);
-                return;
-            }
         }
 
         $userId = (int) Session::get('user_id');
@@ -110,24 +94,8 @@ class DocumentActionController extends Controller {
             return;
         }
 
-        $docStatus = (string) ($doc['status'] ?? '');
-        if ($docStatus === 'rejected') {
-            $this->respond($request, $response, false, 'Dokumen yang sudah ditolak permanen tidak dapat diubah alurnya.', 422);
+        if (!$this->ensureStaffCanMutateDocument($request, $response, $doc)) {
             return;
-        }
-        if ($docStatus === 'revision_needed') {
-            $steps = $this->documentModel->getVerificationSteps($docId);
-            $hasRejectedApproverStep = false;
-            foreach ($steps as $st) {
-                if (($st['status'] ?? '') === 'rejected' && ($st['role_type'] ?? '') !== 'staff_tu') {
-                    $hasRejectedApproverStep = true;
-                    break;
-                }
-            }
-            if (!$hasRejectedApproverStep) {
-                $this->respond($request, $response, false, 'Dokumen sedang menunggu revisi dari mahasiswa.', 422);
-                return;
-            }
         }
 
         $reason = trim((string) $request->input('rejection_reason', ''));
@@ -174,24 +142,8 @@ class DocumentActionController extends Controller {
             return;
         }
 
-        $docStatus = (string) ($doc['status'] ?? '');
-        if ($docStatus === 'rejected') {
-            $this->respond($request, $response, false, 'Dokumen yang sudah ditolak permanen tidak dapat diubah alurnya.', 422);
+        if (!$this->ensureStaffCanMutateDocument($request, $response, $doc)) {
             return;
-        }
-        if ($docStatus === 'revision_needed') {
-            $steps = $this->documentModel->getVerificationSteps($docId);
-            $hasRejectedApproverStep = false;
-            foreach ($steps as $st) {
-                if (($st['status'] ?? '') === 'rejected' && ($st['role_type'] ?? '') !== 'staff_tu') {
-                    $hasRejectedApproverStep = true;
-                    break;
-                }
-            }
-            if (!$hasRejectedApproverStep) {
-                $this->respond($request, $response, false, 'Dokumen sedang menunggu revisi dari mahasiswa.', 422);
-                return;
-            }
         }
 
         $reason = trim((string) $request->input('route_change_reason', ''));
@@ -323,24 +275,8 @@ class DocumentActionController extends Controller {
             return;
         }
 
-        $docStatus = (string) ($doc['status'] ?? '');
-        if ($docStatus === 'rejected') {
-            $this->respond($request, $response, false, 'Dokumen yang sudah ditolak permanen tidak dapat diubah alurnya.', 422);
+        if (!$this->ensureStaffCanMutateDocument($request, $response, $doc)) {
             return;
-        }
-        if ($docStatus === 'revision_needed') {
-            $steps = $this->documentModel->getVerificationSteps($docId);
-            $hasRejectedApproverStep = false;
-            foreach ($steps as $st) {
-                if (($st['status'] ?? '') === 'rejected' && ($st['role_type'] ?? '') !== 'staff_tu') {
-                    $hasRejectedApproverStep = true;
-                    break;
-                }
-            }
-            if (!$hasRejectedApproverStep) {
-                $this->respond($request, $response, false, 'Dokumen sedang menunggu revisi dari mahasiswa.', 422);
-                return;
-            }
         }
 
         $file = $_FILES['revision_file'] ?? null;
@@ -463,6 +399,26 @@ class DocumentActionController extends Controller {
             'processed_count' => $processed,
             'action'          => $action,
         ]);
+    }
+
+    /**
+     * Memastikan dokumen tidak berstatus rejected permanen atau sedang menunggu revisi mahasiswa.
+     */
+    private function ensureStaffCanMutateDocument(Request $request, Response $response, array $doc): bool {
+        $docId = (int) ($doc['id'] ?? 0);
+        $docStatus = (string) ($doc['status'] ?? '');
+
+        if ($docStatus === 'rejected') {
+            $this->respond($request, $response, false, 'Dokumen yang sudah ditolak permanen tidak dapat diubah alurnya.', 422);
+            return false;
+        }
+
+        if ($docStatus === 'revision_needed' && !$this->documentModel->isRevisionFromApprover($docId, $docStatus)) {
+            $this->respond($request, $response, false, 'Dokumen sedang menunggu revisi dari mahasiswa.', 422);
+            return false;
+        }
+
+        return true;
     }
 
     /**
