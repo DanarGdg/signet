@@ -123,35 +123,22 @@ Agar tidak bolak-balik Login & Logout saat mengetes alur estafet antar-role, gun
 
 ---
 
-## 🎓 MODUL 3: Alur Pengajuan Langsung ke Dosen (`langsung_dosen`)
+## 🎓 MODUL 3: Alur Pengajuan Langsung ke Dosen (`langsung_dosen`) — 5 Case Terpisah
 
-**Tujuan:** Memastikan pengajuan mahasiswa yang ditujukan langsung ke dosen (bimbingan TA, logbook, atau jenis `Lainnya`) terpisah dari antrean TTD/ACC resmi pejabat, dan mendukung aksi Tinjau, Tanda Tangani, Tolak, serta Alihkan ke TU.
+> [!IMPORTANT]
+> Panduan langkah-demi-langkah berurutan beserta kolom catatan per langkah untuk **Modul 3** sudah dipisahkan ke dokumen khusus:
+> 👉 **[modul-3-langsung-dosen-runbook.md](file:///d:/kuliah/semester%203/PBL%20ETTD/codes/signet/.scratch/modul-3-langsung-dosen-runbook.md)**
 
-### Akun & Data Uji
-- `mahasiswa@politeknik.ac.id` (pengajuan baru)
-- `dosen@politeknik.ac.id` (`TEST-DSN-5025, 5026, 5039, 5040`)
-- `budi.santoso@politeknik.ac.id` (`TEST-DSN-5029, 5030, 5031, 5043` — Dosen Biasa)
-- `agus.setiawan@politeknik.ac.id` / `stafftu@politeknik.ac.id` (penerima alihan ke TU)
+### Ringkasan Progress Case Modul 3
+- [ ] **Case 1:** Alur Lancar Jaya `ACC-TA` ke Dosen Biasa (`budi.santoso@`) + Verifikasi Publik (Kode & Upload PDF)
+- [ ] **Case 2:** Jalur Bebas Template (`Lainnya`) ke Pejabat Struktural (`verifikator@`) + Tombol Cepat Kartu
+- [ ] **Case 3:** Pengalihan ke Staff TU (`Alihkan ke TU`) dari Dosen + Cek Antrean Staff TU
+- [ ] **Case 4:** Uji PIN Salah (`000000`) & Penolakan Permanen oleh Dosen (`Tolak`) + Validasi Modal
+- [ ] **Case 5:** Uji Negatif Lengkap (Form Mahasiswa, Isolasi Lintas-Dosen/IDOR, Filter/Search, Route Guard)
 
-### Checklist Fitur Utama
-- [ ] **Ajukan Langsung ke Dosen (`/submissions/create`)**
-  - Login `mahasiswa@politeknik.ac.id`, pilih jenis **Persetujuan Pembimbing Tugas Akhir (`ACC-TA`)** atau **Lainnya**.
-  - Cek dropdown **Dosen Tujuan** hanya berisi dosen dalam unit/jurusan mahasiswa (tidak bercampur jurusan lain).
-  - Pilih tujuan `Dr. Budi Santoso, M.T.` (atau `Dr. Hata Maulana`), unggah PDF, dan kirim.
-  - Pastikan muncul di `/my-documents/in-progress`.
-- [ ] **Antrean `Dari Mahasiswa` pada Akun Dosen (`/dosen/perlu-tindakan/dari-mahasiswa`)**
-  - Login `budi.santoso@politeknik.ac.id` (Dosen Biasa) & `dosen@politeknik.ac.id` (Kajur): pastikan dokumen hanya muncul di **Perlu Tindakan > Dari Mahasiswa** (tidak bocor ke tab Tanda Tangan / ACC).
-  - Uji aksi **Tinjau Detail** (`/dosen/perlu-tindakan/dari-mahasiswa/{id}`): cek PDF & zoom preview.
-  - Uji aksi **Tanda Tangani** (misal `TEST-DSN-5030` di Budi atau `TEST-DSN-5039` di Hata) dengan PIN `123456` → cek dokumen selesai di akun mahasiswa (`demo2@` / `demo3@`) dan di `/dosen/riwayat`.
-  - Uji aksi **Tolak** (misal `TEST-DSN-5043` di Budi) dengan alasan penolakan (cek validasi form saat submit kosong lalu isi alasan) → cek mahasiswa melihat status revisi/tolak.
-  - Uji aksi **Alihkan ke TU** (misal `TEST-DSN-5026` di Hata atau `TEST-DSN-5031` di Budi) → pastikan dokumen hilang dari antrean dosen dan masuk ke proses **Staff TU**.
-
-### 📝 Scorecard Modul 3
+### 📝 Scorecard Ringkas Modul 3
 - **Status Modul:** `[ ] Lulus Penuh` / `[ ] Lulus dengan Catatan` / `[ ] Gagal`
-- **Yang Sesuai:**
-  - ...
-- **Yang Tidak Sesuai / Bug / UI Aneh:**
-  - ...
+- **Catatan Utama:** *(Detail catatan per langkah ada di [modul-3-langsung-dosen-runbook.md](file:///d:/kuliah/semester%203/PBL%20ETTD/codes/signet/.scratch/modul-3-langsung-dosen-runbook.md))*
 
 ---
 
