@@ -83,12 +83,13 @@ class StaffRevisionFromApproverTest {
 
         $stmt = $this->db->prepare("
             INSERT INTO documents (
-                submission_code, document_type_id, title, applicant_type, applicant_user_id,
+                submission_code, document_type_id, title, route_type, applicant_type, applicant_user_id,
                 applicant_academic_unit_id, created_by, status, current_step, file_path, created_at, updated_at
             ) VALUES (
-                :code, :dt_id, 'Dokumen Uji Revisi Pejabat Awal', 'mahasiswa', :app_uid,
+                :code, :dt_id, 'Dokumen Uji Revisi Pejabat Awal', 'pejabat', 'mahasiswa', :app_uid,
                 :unit_id, :created_by, 'checking_staff', 0, 'storage/uploads/documents/test_v1.pdf', NOW(), NOW()
             )
+            RETURNING id
         ");
         $stmt->execute([
             'code'       => $code,
@@ -97,7 +98,7 @@ class StaffRevisionFromApproverTest {
             'unit_id'    => $unitId,
             'created_by' => $studentUserId,
         ]);
-        $docId = (int) $this->db->lastInsertId();
+        $docId = (int) $stmt->fetchColumn();
         $this->cleanupDocIds[] = $docId;
 
         $this->db->prepare("

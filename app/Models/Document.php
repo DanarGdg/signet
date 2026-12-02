@@ -89,10 +89,10 @@ class Document extends Model {
         return "
             LEFT JOIN (
                 SELECT das.document_id,
-                       GROUP_CONCAT(
-                           COALESCE(l.name, st.name)
+                       STRING_AGG(
+                           COALESCE(l.name, st.name),
+                           ', '
                            ORDER BY das.step_order ASC
-                           SEPARATOR ', '
                        ) AS name
                 FROM document_approval_steps das
                 LEFT JOIN lecturers l ON das.approver_user_id = l.user_id
@@ -621,7 +621,7 @@ class Document extends Model {
         }
 
         if (!empty($search)) {
-            $sql .= " AND (d.title LIKE :search_title OR d.submission_code LIKE :search_code)";
+            $sql .= " AND (d.title ILIKE :search_title OR d.submission_code ILIKE :search_code)";
             $params['search_title'] = "%{$search}%";
             $params['search_code']  = "%{$search}%";
         }
@@ -712,7 +712,7 @@ class Document extends Model {
         }
 
         if (!empty($search)) {
-            $sql .= " AND (d.title LIKE :search_title OR d.submission_code LIKE :search_code)";
+            $sql .= " AND (d.title ILIKE :search_title OR d.submission_code ILIKE :search_code)";
             $params['search_title'] = "%{$search}%";
             $params['search_code']  = "%{$search}%";
         }
@@ -783,16 +783,16 @@ class Document extends Model {
         $params = ['user_id' => $userId];
 
         if (!empty($category) && $category !== 'semua') {
-            $sql .= " AND (dt.category = :category OR dt.name LIKE :cat_search)";
+            $sql .= " AND (dt.category = :category OR dt.name ILIKE :cat_search)";
             $params['category'] = $category;
             $params['cat_search'] = "%{$category}%";
         }
 
         if (!empty($period) && $period !== 'all') {
             if ($period === '30_days') {
-                $sql .= " AND d.created_at >= DATE_SUB(NOW(), INTERVAL 30 DAY)";
+                $sql .= " AND d.created_at >= NOW() - INTERVAL '30 days'";
             } elseif ($period === 'older') {
-                $sql .= " AND d.created_at < DATE_SUB(NOW(), INTERVAL 30 DAY)";
+                $sql .= " AND d.created_at < NOW() - INTERVAL '30 days'";
             }
         }
 
@@ -802,7 +802,7 @@ class Document extends Model {
         }
 
         if (!empty($search)) {
-            $sql .= " AND (d.title LIKE :search_title OR d.submission_code LIKE :search_code OR d.letter_number LIKE :search_letter)";
+            $sql .= " AND (d.title ILIKE :search_title OR d.submission_code ILIKE :search_code OR d.letter_number ILIKE :search_letter)";
             $params['search_title']  = "%{$search}%";
             $params['search_code']   = "%{$search}%";
             $params['search_letter'] = "%{$search}%";
@@ -838,13 +838,13 @@ class Document extends Model {
         $params = ['user_id' => $userId];
 
         if ($period === '30_days') {
-            $sql .= " AND d.created_at >= DATE_SUB(NOW(), INTERVAL 30 DAY)";
+            $sql .= " AND d.created_at >= NOW() - INTERVAL '30 days'";
         } elseif ($period === 'older') {
-            $sql .= " AND d.created_at < DATE_SUB(NOW(), INTERVAL 30 DAY)";
+            $sql .= " AND d.created_at < NOW() - INTERVAL '30 days'";
         }
 
         if (!empty($search)) {
-            $sql .= " AND (d.title LIKE :search_title OR d.submission_code LIKE :search_code)";
+            $sql .= " AND (d.title ILIKE :search_title OR d.submission_code ILIKE :search_code)";
             $params['search_title'] = "%{$search}%";
             $params['search_code']  = "%{$search}%";
         }
@@ -1240,7 +1240,7 @@ class Document extends Model {
         }
 
         if (!empty($search)) {
-            $sql .= " AND (d.title LIKE :s1 OR d.submission_code LIKE :s2 OR s.name LIKE :s3 OR l.name LIKE :s4 OR s.nim LIKE :s5 OR l.nip LIKE :s6)";
+            $sql .= " AND (d.title ILIKE :s1 OR d.submission_code ILIKE :s2 OR s.name ILIKE :s3 OR l.name ILIKE :s4 OR s.nim ILIKE :s5 OR l.nip ILIKE :s6)";
             $params['s1'] = "%{$search}%";
             $params['s2'] = "%{$search}%";
             $params['s3'] = "%{$search}%";
@@ -1417,7 +1417,7 @@ class Document extends Model {
                 COUNT(CASE WHEN d.status IN ('in_verification', 'waiting_signature') THEN 1 END) AS count_in_process,
                 COUNT(CASE WHEN d.status = 'waiting_signature' THEN 1 END) AS count_waiting_signature,
                 COUNT(CASE WHEN d.status = 'signed' AND DATE(d.updated_at) = CURRENT_DATE THEN 1 END) AS count_signed_today,
-                COUNT(CASE WHEN d.status = 'checking_staff' AND d.created_at < DATE_SUB(NOW(), INTERVAL 2 DAY) THEN 1 END) AS count_waiting_over_2_days,
+                COUNT(CASE WHEN d.status = 'checking_staff' AND d.created_at < NOW() - INTERVAL '2 days' THEN 1 END) AS count_waiting_over_2_days,
                 (SELECT COUNT(*) FROM permintaan_dosen pd WHERE pd.status = 'baru') AS count_new_lecturer_requests
             FROM {$this->table} d
             JOIN document_types dt ON dt.id = d.document_type_id
@@ -1457,8 +1457,8 @@ class Document extends Model {
                 COALESCE(s.name, l.name, au.name, 'Pemohon') AS applicant_name,
                 COALESCE(s.nim, l.nip, '-') AS applicant_nim,
                 d.created_at,
-                TIMESTAMPDIFF(DAY, d.created_at, NOW()) AS waiting_days,
-                TIMESTAMPDIFF(HOUR, d.created_at, NOW()) AS waiting_hours
+                FLOOR(EXTRACT(EPOCH FROM (NOW() - d.created_at)) / 86400)::int AS waiting_days,
+                FLOOR(EXTRACT(EPOCH FROM (NOW() - d.created_at)) / 3600)::int AS waiting_hours
             FROM {$this->table} d
             JOIN document_types dt ON d.document_type_id = dt.id
             LEFT JOIN students s ON d.applicant_user_id = s.user_id AND d.applicant_type = 'mahasiswa'
@@ -1826,11 +1826,11 @@ class Document extends Model {
 
         // Filter periode
         if ($period === '30_days') {
-            $whereConditions[] = "t.sort_time >= DATE_SUB(NOW(), INTERVAL 30 DAY)";
+            $whereConditions[] = "t.sort_time >= NOW() - INTERVAL '30 days'";
         } elseif ($period === '3_months') {
-            $whereConditions[] = "t.sort_time >= DATE_SUB(NOW(), INTERVAL 3 MONTH)";
+            $whereConditions[] = "t.sort_time >= NOW() - INTERVAL '3 months'";
         } elseif ($period === 'this_year') {
-            $whereConditions[] = "YEAR(t.sort_time) = YEAR(NOW())";
+            $whereConditions[] = "EXTRACT(YEAR FROM t.sort_time) = EXTRACT(YEAR FROM NOW())";
         }
         // 'all' tidak membatasi rentang tanggal
 
@@ -1838,11 +1838,11 @@ class Document extends Model {
         if ($keyword !== null && trim($keyword) !== '') {
             $kw = '%' . trim($keyword) . '%';
             $whereConditions[] = "(
-                d.submission_code LIKE :kw1 
-                OR d.title LIKE :kw2 
-                OR d.letter_number LIKE :kw3 
-                OR s.name LIKE :kw4 
-                OR s.nim LIKE :kw5
+                d.submission_code ILIKE :kw1 
+                OR d.title ILIKE :kw2 
+                OR d.letter_number ILIKE :kw3 
+                OR s.name ILIKE :kw4 
+                OR s.nim ILIKE :kw5
             )";
             $params['kw1'] = $kw;
             $params['kw2'] = $kw;

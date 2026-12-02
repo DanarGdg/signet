@@ -111,6 +111,7 @@ class DocumentWorkflow {
                     :app_type, :app_uid, :unit_id,
                     :route_type, :status, :cur_step, :file_path, :notes, NOW(), NOW()
                 )
+                RETURNING id
             ");
             $stmtDoc->execute([
                 'sub_code'   => $submissionCode,
@@ -128,7 +129,7 @@ class DocumentWorkflow {
                 'notes'      => $documentData['notes'] ?? null,
             ]);
 
-            $documentId = (int) $db->lastInsertId();
+            $documentId = (int) $stmtDoc->fetchColumn();
 
             // 2. Simpan versi berkas awal (v1) secara append-only
             $stmtVer = $db->prepare("
@@ -754,10 +755,10 @@ class DocumentWorkflow {
                     ) VALUES (
                         :doc_id, 0, :uid, 'staff_tu', 'Staff TU (Pemeriksaan Awal)', 'verify', 'approved', :note, NOW(), NOW()
                     )
-                    ON DUPLICATE KEY UPDATE 
+                    ON CONFLICT (document_id, step_order) DO UPDATE SET
                         status = 'approved',
-                        decision_note = VALUES(decision_note),
-                        approver_user_id = VALUES(approver_user_id),
+                        decision_note = EXCLUDED.decision_note,
+                        approver_user_id = EXCLUDED.approver_user_id,
                         action_at = NOW()
                 ");
                 $stmtInsTu->execute([
@@ -1595,6 +1596,7 @@ class DocumentWorkflow {
                     :doc_id, :uid, :step_id, 'digital',
                     :hash, NOW(), :ip, :ua
                 )
+                RETURNING id
             ");
             $stmtSig->execute([
                 'doc_id'  => $documentId,
@@ -1604,7 +1606,7 @@ class DocumentWorkflow {
                 'ip'      => $requestMeta['ip_address'] ?? '127.0.0.1',
                 'ua'      => $requestMeta['user_agent'] ?? 'CLI/SIGNET',
             ]);
-            $signatureId = (int) $db->lastInsertId();
+            $signatureId = (int) $stmtSig->fetchColumn();
 
             // 5. Cek apakah ada langkah lanjutan berikutnya
             $stmtNext = $db->prepare("
@@ -1645,7 +1647,7 @@ class DocumentWorkflow {
 
                 $updDoc = $db->prepare("
                     UPDATE documents
-                    SET status = :status, current_step = :next_step, file_path = COALESCE(:fpath, file_path), updated_at = NOW()
+                    SET status = :status, current_step = :next_step, file_path = COALESCE(CAST(:fpath AS TEXT), file_path), updated_at = NOW()
                     WHERE id = :id
                 ");
                 $updDoc->execute([

@@ -105,14 +105,15 @@ class Issue05ReturnToStudentTest {
         $code = 'TEST-ISS05-' . bin2hex(random_bytes(4));
         $stmt = $this->db->prepare("
             INSERT INTO documents (
-                submission_code, title, document_type_id,
+                submission_code, title, route_type, document_type_id,
                 applicant_user_id, created_by, status, current_step,
                 rejection_reason, created_at, updated_at
             ) VALUES (
-                :code, 'Test Eskalasi Kembalikan ke Mahasiswa', :dt,
+                :code, 'Test Eskalasi Kembalikan ke Mahasiswa', 'pejabat', :dt,
                 :stu, :stu2, 'revision_needed', 1,
                 'Lampiran belum sesuai format prodi.', NOW(), NOW()
             )
+            RETURNING id
         ");
         $stmt->execute([
             'code' => $code,
@@ -120,7 +121,7 @@ class Issue05ReturnToStudentTest {
             'stu'  => $studentId,
             'stu2' => $studentId,
         ]);
-        $docId = (int) $this->db->lastInsertId();
+        $docId = (int) $stmt->fetchColumn();
         $this->cleanupDocIds[] = $docId;
 
         $this->db->prepare("
@@ -196,23 +197,25 @@ class Issue05ReturnToStudentTest {
         $docTypeId = (int) $this->db->query("SELECT id FROM document_types LIMIT 1")->fetchColumn();
 
         $code = 'TEST-E2E-05-' . bin2hex(random_bytes(4));
-        $this->db->prepare("
+        $stmtDoc2 = $this->db->prepare("
             INSERT INTO documents (
-                submission_code, title, document_type_id,
+                submission_code, title, route_type, document_type_id,
                 applicant_user_id, created_by, status, current_step,
                 created_at, updated_at
             ) VALUES (
-                :code, 'Test E2E Eskalasi Kembalikan ke Mahasiswa', :dt,
+                :code, 'Test E2E Eskalasi Kembalikan ke Mahasiswa', 'pejabat', :dt,
                 :stu, :stu2, 'in_verification', 1,
                 NOW(), NOW()
             )
-        ")->execute([
+            RETURNING id
+        ");
+        $stmtDoc2->execute([
             'code' => $code,
             'dt'   => $docTypeId,
             'stu'  => $studentId,
             'stu2' => $studentId,
         ]);
-        $docId = (int) $this->db->lastInsertId();
+        $docId = (int) $stmtDoc2->fetchColumn();
         $this->cleanupDocIds[] = $docId;
 
         $this->db->prepare("

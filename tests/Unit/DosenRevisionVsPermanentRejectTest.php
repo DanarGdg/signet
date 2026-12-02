@@ -99,12 +99,13 @@ class DosenRevisionVsPermanentRejectTest {
         $code = 'TEST-REV-' . uniqid();
         $stmt = $this->db->prepare("
             INSERT INTO documents (
-                submission_code, title, subject, document_type_id, created_by, applicant_user_id,
+                submission_code, title, subject, route_type, document_type_id, created_by, applicant_user_id,
                 applicant_academic_unit_id, status, created_at, updated_at
             ) VALUES (
-                :code, 'Uji Revisi vs Tolak', 'Subjek Uji', :type_id, :created_by, :applicant_id,
+                :code, 'Uji Revisi vs Tolak', 'Subjek Uji', 'pejabat', :type_id, :created_by, :applicant_id,
                 :unit_id, 'in_verification', NOW(), NOW()
             )
+            RETURNING id
         ");
         $stmt->execute([
             'code'         => $code,
@@ -113,7 +114,7 @@ class DosenRevisionVsPermanentRejectTest {
             'applicant_id' => $fx['applicant_id'],
             'unit_id'      => $fx['unit_id'],
         ]);
-        $docId = (int) $this->db->lastInsertId();
+        $docId = (int) $stmt->fetchColumn();
         $this->cleanupDocIds[] = $docId;
 
         $stmtStep = $this->db->prepare("
