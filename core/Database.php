@@ -13,13 +13,14 @@ class Database {
     private function __construct() {
         $config = require BASE_PATH . '/config/database.php';
 
+        $charset = $config['charset'] ?? 'UTF8';
         $dsn = sprintf(
-            '%s:host=%s;port=%d;dbname=%s;charset=%s',
+            "%s:host=%s;port=%d;dbname=%s;options='--client_encoding=%s'",
             $config['driver'],
             $config['host'],
             $config['port'],
             $config['database'],
-            $config['charset']
+            $charset
         );
 
         try {
