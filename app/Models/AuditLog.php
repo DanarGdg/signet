@@ -575,8 +575,16 @@ class AuditLog extends Model {
         ?string $changesJson = null
     ): bool {
         $stmt = $this->db->prepare("
-            INSERT INTO {$this->table} (user_id, document_id, action, description, ip_address, user_agent, changes_json, created_at)
-            VALUES (:user_id, :document_id, :action, :description, :ip_address, :user_agent, :changes_json, NOW())
+            CALL sp_log_audit(
+                p_action       => :action,
+                p_audit_id     => NULL,
+                p_description  => :description,
+                p_document_id  => :document_id,
+                p_user_id      => :user_id,
+                p_ip_address   => :ip_address,
+                p_changes_json => :changes_json,
+                p_user_agent   => :user_agent
+            )
         ");
         return $stmt->execute([
             'user_id'      => $userId,

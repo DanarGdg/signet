@@ -35,9 +35,9 @@ class AuditLogProcedureAndTriggerTest {
         foreach ($methods as $method) {
             try {
                 $this->$method();
-                $results[$method] = ['status' => 'PASS'];
+                $results[$method] = ['passed' => true];
             } catch (\Throwable $e) {
-                $results[$method] = ['status' => 'FAIL', 'error' => $e->getMessage()];
+                $results[$method] = ['passed' => false, 'error' => $e->getMessage()];
             }
         }
 
@@ -163,8 +163,26 @@ class AuditLogProcedureAndTriggerTest {
     public function testUpdatedAtTriggerUpdatesTimestampAutomatically(): void {
         $this->db->beginTransaction();
         try {
-            $docId = $this->createTestDocument();
-            $this->db->exec("UPDATE documents SET updated_at = TIMESTAMP '2000-01-01 00:00:00' WHERE id = {$docId}");
+            $userId = (int) $this->db->query('SELECT id FROM users ORDER BY id ASC LIMIT 1')->fetchColumn();
+            $unitId = (int) $this->db->query('SELECT id FROM academic_units ORDER BY id ASC LIMIT 1')->fetchColumn();
+            $typeId = (int) $this->db->query('SELECT id FROM document_types ORDER BY id ASC LIMIT 1')->fetchColumn();
+            $stmt = $this->db->prepare("
+                INSERT INTO documents (submission_code, title, applicant_user_id, applicant_academic_unit_id, document_type_id, status, created_by, route_type, updated_at)
+                VALUES (:code, 'Dokumen Uji Trigger', :uid, :unit, :tid, 'draft', :cby, 'langsung_dosen', TIMESTAMP '2000-01-01 00:00:00')
+                RETURNING id
+            ");
+            $stmt->execute([
+                'code' => 'TEST-UPD-' . uniqid(),
+                'uid'  => $userId,
+                'unit' => $unitId,
+                'tid'  => $typeId,
+                'cby'  => $userId,
+            ]);
+            $docId = (int) $stmt->fetchColumn();
+
+            $upd = $this->db->prepare("UPDATE documents SET notes = 'uji trigger' WHERE id = :id");
+            $upd->execute(['id' => $docId]);
+
             $after = (string) $this->db->query("SELECT updated_at FROM documents WHERE id = {$docId}")->fetchColumn();
             $this->assert(
                 substr($after, 0, 4) !== '2000',

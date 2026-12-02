@@ -588,6 +588,7 @@ class DosenDashboard extends Model {
         $isNested = $this->db->inTransaction();
         if (!$isNested) {
             $this->db->beginTransaction();
+            $this->db->exec("SELECT set_config('signet.audit_logged', '1', true)");
         }
 
         try {

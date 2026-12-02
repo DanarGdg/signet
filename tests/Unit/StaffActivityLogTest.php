@@ -171,7 +171,9 @@ class StaffActivityLogTest {
             }
         } finally {
             // Cleanup test row
+            $this->db->exec("SELECT set_config('signet.allow_maintenance', 'on', false)");
             $this->db->exec("DELETE FROM audit_logs WHERE id = {$insertedId}");
+            $this->db->exec("SELECT set_config('signet.allow_maintenance', '', false)");
         }
     }
 
@@ -370,7 +372,9 @@ class StaffActivityLogTest {
             }
         } finally {
             if (!empty($insertedIds)) {
+                $this->db->exec("SELECT set_config('signet.allow_maintenance', 'on', false)");
                 $this->db->exec("DELETE FROM audit_logs WHERE id IN (" . implode(',', $insertedIds) . ")");
+                $this->db->exec("SELECT set_config('signet.allow_maintenance', '', false)");
             }
         }
     }
@@ -546,12 +550,14 @@ class StaffActivityLogTest {
                         'rc' => $origDoc['is_route_customized'],
                         'id' => $docId,
                     ]);
-                    $this->db->exec("DELETE FROM notifications WHERE document_id = {$docId} AND title = 'Dokumen Masuk' AND created_at >= DATE_SUB(NOW(), INTERVAL 1 MINUTE)");
+                    $this->db->exec("DELETE FROM notifications WHERE document_id = {$docId} AND title = 'Dokumen Masuk' AND created_at >= NOW() - INTERVAL '1 minute'");
                 }
             }
         } finally {
             if (!empty($insertedIds)) {
+                $this->db->exec("SELECT set_config('signet.allow_maintenance', 'on', false)");
                 $this->db->exec("DELETE FROM audit_logs WHERE id IN (" . implode(',', $insertedIds) . ")");
+                $this->db->exec("SELECT set_config('signet.allow_maintenance', '', false)");
             }
         }
     }
@@ -628,8 +634,10 @@ class StaffActivityLogTest {
                 throw new RuntimeException("alasan pada update Jenis Dokumen harus terisi.");
             }
         } finally {
+            $this->db->exec("SELECT set_config('signet.allow_maintenance', 'on', false)");
             $delAudit = $this->db->prepare("DELETE FROM audit_logs WHERE description LIKE :desc");
             $delAudit->execute(['desc' => '%' . $uniqueName . '%']);
+            $this->db->exec("SELECT set_config('signet.allow_maintenance', '', false)");
             if ($createdTypeId > 0) {
                 $this->db->exec("DELETE FROM approval_routes WHERE document_type_id = {$createdTypeId}");
                 $this->db->exec("DELETE FROM document_types WHERE id = {$createdTypeId}");

@@ -497,6 +497,9 @@ $$;
 -- ============================================================================
 -- 8. Stored Procedure Log Audit Terpusat (sp_log_audit)
 -- ============================================================================
+DROP PROCEDURE IF EXISTS sp_log_audit(VARCHAR, TEXT, INT, INT, VARCHAR, INT, TEXT);
+DROP PROCEDURE IF EXISTS sp_log_audit(VARCHAR, INT, TEXT, INT, INT, VARCHAR, INT, TEXT);
+
 CREATE OR REPLACE PROCEDURE sp_log_audit(
     IN p_action VARCHAR(100),
     OUT p_audit_id INT,
@@ -505,7 +508,10 @@ CREATE OR REPLACE PROCEDURE sp_log_audit(
     IN p_user_id INT DEFAULT NULL,
     IN p_ip_address VARCHAR(45) DEFAULT NULL,
     IN p_academic_unit_id INT DEFAULT NULL,
-    IN p_changes_json TEXT DEFAULT NULL
+    IN p_changes_json TEXT DEFAULT NULL,
+    IN p_user_agent VARCHAR(255) DEFAULT NULL,
+    IN p_object_label VARCHAR(255) DEFAULT NULL,
+    IN p_from_fallback BOOLEAN DEFAULT FALSE
 )
 LANGUAGE plpgsql
 SECURITY DEFINER
@@ -517,7 +523,9 @@ BEGIN
         action,
         description,
         ip_address,
+        user_agent,
         academic_unit_id,
+        object_label,
         changes_json,
         created_at
     ) VALUES (
@@ -526,14 +534,18 @@ BEGIN
         p_action,
         p_description,
         LEFT(COALESCE(p_ip_address, ''), 45),
+        LEFT(COALESCE(p_user_agent, ''), 255),
         p_academic_unit_id,
+        LEFT(COALESCE(p_object_label, ''), 255),
         p_changes_json,
         CURRENT_TIMESTAMP
     )
     RETURNING id INTO p_audit_id;
 
-    -- Tandai sesi transaksi aktif agar trigger fallback tidak mencatat ganda
-    PERFORM set_config('signet.audit_logged', '1', true);
+    -- Tandai sesi transaksi aktif hanya jika dipanggil dari aplikasi (bukan fallback multi-baris)
+    IF NOT COALESCE(p_from_fallback, FALSE) THEN
+        PERFORM set_config('signet.audit_logged', '1', true);
+    END IF;
 END;
 $$;
 
@@ -633,37 +645,40 @@ BEGIN
     IF TG_OP = 'INSERT' THEN
         CALL sp_log_audit(
             p_action           => 'DB_INSERT_DOCUMENT',
+            p_audit_id         => v_audit_id,
             p_description      => 'Mutasi SQL langsung: dokumen baru dibuat (status: ' || COALESCE(NEW.status::TEXT, '') || ')',
             p_document_id      => NEW.id,
             p_user_id          => NEW.applicant_user_id,
             p_ip_address       => NULL,
             p_academic_unit_id => NEW.applicant_academic_unit_id,
             p_changes_json     => json_build_object('status', NEW.status)::TEXT,
-            p_audit_id         => v_audit_id
+            p_from_fallback    => TRUE
         );
     ELSIF TG_OP = 'UPDATE' THEN
         IF OLD.status IS DISTINCT FROM NEW.status THEN
             CALL sp_log_audit(
                 p_action           => 'DB_UPDATE_DOCUMENT_STATUS',
+                p_audit_id         => v_audit_id,
                 p_description      => 'Mutasi SQL langsung: status dokumen berubah dari ' || COALESCE(OLD.status::TEXT, '') || ' ke ' || COALESCE(NEW.status::TEXT, ''),
                 p_document_id      => NEW.id,
                 p_user_id          => NEW.applicant_user_id,
                 p_ip_address       => NULL,
                 p_academic_unit_id => NEW.applicant_academic_unit_id,
                 p_changes_json     => json_build_object('old_status', OLD.status, 'new_status', NEW.status)::TEXT,
-                p_audit_id         => v_audit_id
+                p_from_fallback    => TRUE
             );
         END IF;
     ELSIF TG_OP = 'DELETE' THEN
         CALL sp_log_audit(
             p_action           => 'DB_DELETE_DOCUMENT',
+            p_audit_id         => v_audit_id,
             p_description      => 'Mutasi SQL langsung: dokumen #' || OLD.id || ' dihapus (status terakhir: ' || COALESCE(OLD.status::TEXT, '') || ')',
             p_document_id      => NULL,
             p_user_id          => OLD.applicant_user_id,
             p_ip_address       => NULL,
             p_academic_unit_id => OLD.applicant_academic_unit_id,
             p_changes_json     => json_build_object('deleted_document_id', OLD.id, 'status', OLD.status)::TEXT,
-            p_audit_id         => v_audit_id
+            p_from_fallback    => TRUE
         );
     END IF;
 

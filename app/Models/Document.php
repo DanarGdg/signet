@@ -1641,6 +1641,7 @@ class Document extends Model {
         $isNested = $db->inTransaction();
         if (!$isNested) {
             $db->beginTransaction();
+            $db->exec("SELECT set_config('signet.audit_logged', '1', true)");
         }
 
         try {
