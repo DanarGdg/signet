@@ -120,7 +120,7 @@ $timelineSteps = array_values(array_filter($verificationSteps, static function (
     <div class="card" style="background: #FFFFFF; border: 1px solid #DDE3EC; border-radius: 6px; padding: 24px 28px; margin-bottom: 24px; box-shadow: 0 1px 2px rgba(0,0,0,0.04);">
 
         <!-- Tab Pilihan: Kode Verifikasi | Unggah PDF -->
-        <div style="display: flex; gap: 8px; margin-bottom: 18px;">
+        <div class="verif-tabs">
             <button type="button" id="tab-btn-code" onclick="switchVerifyTab('code')" style="padding: 10px 18px; font-family: var(--font-family); font-size: 14px; font-weight: 600; border-radius: 4px; cursor: pointer; transition: all 0.2s; <?= $activeTab === 'code' ? 'background: #0C7D9E; color: #FFFFFF; border: none;' : 'background: #FFFFFF; color: #5B6B82; border: 1px solid #DDE3EC;' ?>">
                 Kode verifikasi
             </button>
@@ -134,7 +134,7 @@ $timelineSteps = array_values(array_filter($verificationSteps, static function (
             <form action="<?= base_url('/verification/check') ?>" method="POST" id="verify-code-form" style="margin-bottom: 12px;">
                 <?= csrf_field() ?>
                 <input type="hidden" name="tab" value="code">
-                <div style="display: flex; gap: 12px; align-items: center;">
+                <div class="verif-search-row">
                     <!-- Input dengan Ikon QR di Kiri dan Indikator Error di Kanan jika Tidak Valid -->
                     <div style="position: relative; flex: 1;">
                         <!-- Ikon QR Code (Merah di State Tidak Valid, Abu-abu di Lainnya) -->
@@ -196,7 +196,7 @@ $timelineSteps = array_values(array_filter($verificationSteps, static function (
                 <input type="hidden" name="tab" value="upload">
                 <input type="file" name="document_file" id="pdf-file-upload-input" accept="application/pdf" style="display: none;" onchange="handlePdfSelected(this);">
 
-                <div style="display: flex; gap: 10px; align-items: center;">
+                <div class="verif-search-row verif-search-row--upload">
                     <!-- Kolom Input Tampilan Nama File PDF -->
                     <div style="position: relative; flex: 1;">
                         <input
@@ -302,7 +302,7 @@ $timelineSteps = array_values(array_filter($verificationSteps, static function (
         <!-- =================================================================== -->
         <!-- FOTO 1, 2, 3 BATCH 2: HASIL VERIFIKASI DOKUMEN                      -->
         <!-- =================================================================== -->
-        <div style="display: grid; grid-template-columns: 1fr 440px; gap: 24px; align-items: flex-start;">
+        <div class="verif-result-grid">
 
             <!-- KOLOM KIRI: KARTU DETAIL DOKUMEN ASLI / PERINGATAN BERKAS BERBEDA -->
             <div class="card" style="background: #FFFFFF; border: 1px solid #DDE3EC; border-radius: 6px; padding: 28px; box-shadow: 0 1px 2px rgba(0,0,0,0.04);">
@@ -425,7 +425,7 @@ $timelineSteps = array_values(array_filter($verificationSteps, static function (
                 <div style="height: 1px; background: #EDF2F7; margin-bottom: 24px;"></div>
 
                 <!-- Grid Informasi 2 Kolom -->
-                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px 24px; font-size: 13px;">
+                <div class="verif-meta-grid">
                     <!-- Baris 1 -->
                     <div>
                         <div style="font-size: 11px; font-weight: 700; color: #64748B; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 4px;">

@@ -210,9 +210,13 @@ class VerificationController extends Controller {
      */
     private function renderVerificationView(array $data): void {
         $userRole = (string) Session::get('role', 'guest');
-        $layout = $userRole === 'dosen'
-            ? 'dosen'
-            : ($userRole === 'staff_tu' ? 'staff' : 'app');
+        $layout = match ($userRole) {
+            'dosen'        => 'dosen',
+            'staff_tu'     => 'staff',
+            'master_admin' => 'admin',
+            'mahasiswa'    => 'app',
+            default        => 'public',
+        };
 
         $this->render('mahasiswa.verification.index', array_merge([
             'title'       => 'Verifikasi Dokumen',

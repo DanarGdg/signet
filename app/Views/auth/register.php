@@ -29,7 +29,7 @@ $formErrors = Session::get('form_errors', []);
             <?php endif; ?>
         </div>
 
-        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px;">
+        <div class="auth-form-grid">
             <div class="form-group">
                 <label class="form-label" for="nim">NIM</label>
                 <input 
@@ -90,7 +90,7 @@ $formErrors = Session::get('form_errors', []);
             >
         </div>
 
-        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px;">
+        <div class="auth-form-grid">
             <div class="form-group">
                 <label class="form-label" for="password">Kata Sandi</label>
                 <input 

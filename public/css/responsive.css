@@ -423,3 +423,147 @@
         padding: 0 !important;
     }
 }
+
+/* ==========================================================================
+   Tata Letak Publik, Halaman Galat, dan Verifikasi Dokumen Responsif
+   ========================================================================== */
+.public-layout {
+    background-color: var(--bg-content);
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+}
+
+.public-header {
+    background: #fff;
+    border-bottom: 1px solid var(--stroke);
+    padding: 16px 36px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+}
+
+.public-brand {
+    color: var(--primary);
+    font-size: 24px;
+    font-weight: 700;
+}
+
+.public-main {
+    flex: 1;
+    padding: 36px;
+    min-width: 0;
+}
+
+.public-footer {
+    text-align: center;
+    padding: 20px;
+    font-size: 13px;
+    color: var(--text-secondary);
+    border-top: 1px solid var(--stroke);
+    background: #fff;
+}
+
+.error-card {
+    padding: 48px 32px;
+}
+
+.error-code {
+    font-size: 64px;
+}
+
+.verif-tabs {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 18px;
+    flex-wrap: wrap;
+}
+
+.verif-search-row {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+}
+
+.verif-search-row--upload {
+    gap: 10px;
+}
+
+.verif-result-grid {
+    display: grid;
+    grid-template-columns: 1fr 440px;
+    gap: 24px;
+    align-items: flex-start;
+}
+
+.verif-result-grid > * {
+    min-width: 0;
+}
+
+.verif-meta-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 20px 24px;
+    font-size: 13px;
+}
+
+.verif-meta-grid > * {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+@media (max-width: 992px) {
+    .verif-result-grid {
+        grid-template-columns: 1fr;
+        gap: 20px;
+    }
+}
+
+@media (max-width: 576px) {
+    .public-header {
+        padding: 12px 16px;
+    }
+
+    .public-brand {
+        font-size: 20px;
+    }
+
+    .public-main {
+        padding: 16px;
+    }
+
+    .public-footer {
+        padding: 16px;
+        font-size: 12px;
+    }
+
+    .error-card {
+        padding: 32px 20px;
+    }
+
+    .error-code {
+        font-size: 48px;
+    }
+
+    .verif-tabs .btn,
+    .verif-tabs button {
+        flex: 1 1 auto;
+    }
+
+    .verif-search-row {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .verif-search-row > div,
+    .verif-search-row > button,
+    .verif-search-row > .btn {
+        width: 100%;
+    }
+
+    .verif-meta-grid {
+        grid-template-columns: 1fr;
+        gap: 14px;
+    }
+}
