@@ -37,6 +37,51 @@ $prefillUnitRadio = str_contains(strtolower($prefillDirectedTo), 'jurusan') ? 'j
 $prefillSignerRole = old('signer_role', is_array($reapply) ? (string) ($reapply['signer_role'] ?? 'Biar Staff TU yang menentukan') : 'Biar Staff TU yang menentukan');
 $prefillNote = old('requester_note', is_array($reapply) ? (string) ($reapply['requester_note'] ?? '') : '');
 ?>
+<style>
+@media (max-width: 992px) {
+    .minta-surat-form-col,
+    .minta-surat-help-col {
+        flex: 1 1 100% !important;
+        max-width: 100% !important;
+    }
+    .minta-surat-sticky-bar {
+        left: 0 !important;
+        padding: 14px 20px !important;
+    }
+    .buat-permintaan-container {
+        margin-bottom: 110px !important;
+    }
+}
+@media (max-width: 768px) {
+    .minta-surat-sticky-bar {
+        flex-direction: column !important;
+        align-items: stretch !important;
+        gap: 10px !important;
+        padding: 12px 16px !important;
+    }
+    .minta-surat-sticky-bar > div {
+        width: 100% !important;
+        justify-content: space-between !important;
+    }
+    .buat-permintaan-container {
+        margin-bottom: 140px !important;
+    }
+}
+@media (max-width: 576px) {
+    .minta-surat-form-col {
+        padding: 16px !important;
+    }
+    .minta-surat-sticky-bar > div {
+        flex-direction: column !important;
+        gap: 8px !important;
+    }
+    .minta-surat-sticky-bar button,
+    .minta-surat-sticky-bar a {
+        width: 100% !important;
+        justify-content: center !important;
+    }
+}
+</style>
 <div class="buat-permintaan-container" style="display: flex; flex-direction: column; gap: 24px; margin-bottom: 90px;">
 
     <!-- 1. Header Page (Figma #524:1466 & #525:2026) -->
@@ -65,7 +110,7 @@ $prefillNote = old('requester_note', is_array($reapply) ? (string) ($reapply['re
     <div style="display: flex; gap: 24px; align-items: flex-start; flex-wrap: wrap;">
         
         <!-- KOLOM KIRI: FORM UTAMA (Figma #524:1478, width: 690px) -->
-        <div style="flex: 1 1 640px; max-width: 690px; background: #FFFFFF; border: 1px solid #DDE3EC; border-radius: 4px; padding: 24px; box-shadow: 0px 1px 2px 0px rgba(0, 0, 0, 0.05); display: flex; flex-direction: column; gap: 24px;">
+        <div class="minta-surat-form-col" style="flex: 1 1 640px; max-width: 690px; background: #FFFFFF; border: 1px solid #DDE3EC; border-radius: 4px; padding: 24px; box-shadow: 0px 1px 2px 0px rgba(0, 0, 0, 0.05); display: flex; flex-direction: column; gap: 24px;">
             <form action="<?= base_url('/dosen/minta-surat/store') ?>" method="POST" enctype="multipart/form-data" id="form-buat-permintaan" style="display: flex; flex-direction: column; gap: 24px; margin: 0;">
                 <?= csrf_field() ?>
                 <input type="hidden" name="directed_to" id="input-directed-to" value="<?= e($prefillDirectedTo) ?>">
@@ -383,7 +428,7 @@ $prefillNote = old('requester_note', is_array($reapply) ? (string) ($reapply['re
         </div>
 
         <!-- KOLOM KANAN: INFORMASI BANTUAN (Figma #524:1623, width: 340px) -->
-        <div style="flex: 1 1 320px; max-width: 360px; display: flex; flex-direction: column; gap: 16px;">
+        <div class="minta-surat-help-col" style="flex: 1 1 320px; max-width: 360px; display: flex; flex-direction: column; gap: 16px;">
             
             <!-- CARD A: Alur Permintaan (Figma #530:3720) -->
             <div style="background: #FFFFFF; border: 1px solid #DDE3EC; border-radius: 4px; padding: 24px; box-shadow: 0px 1px 2px 0px rgba(0, 0, 0, 0.05); display: flex; flex-direction: column; gap: 20px;">
@@ -540,7 +585,7 @@ $prefillNote = old('requester_note', is_array($reapply) ? (string) ($reapply['re
 </div>
 
 <!-- 3. STICKY BOTTOM ACTION FOOTER BAR (Figma #524:1689 & #525:2010) -->
-<div id="sticky-footer-bar" 
+<div id="sticky-footer-bar" class="minta-surat-sticky-bar"
      style="position: fixed; bottom: 0; left: 266px; right: 0; background: #FFFFFF; border-top: 1px solid #DDE3EC; box-shadow: 0px -4px 16px 0px rgba(4, 48, 62, 0.06); padding: 18px 36px; display: flex; justify-content: space-between; align-items: center; z-index: 100;">
     
     <!-- Sisi Kiri: Pesan Info Pengiriman (Figma #524:1690) -->

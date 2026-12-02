@@ -15,6 +15,34 @@ $signerRole = $request['signer_role'] ?? 'Biar Staff TU yang menentukan';
 $attachments = $request['attachments'] ?? [];
 $requesterName = $request['requester_name'] ?? ($user['name'] ?? 'Dosen');
 ?>
+<style>
+@media (max-width: 992px) {
+    .minta-surat-detail-main {
+        flex: 1 1 100% !important;
+        max-width: 100% !important;
+    }
+    .minta-surat-detail-tracker {
+        flex: 1 1 100% !important;
+        width: 100% !important;
+    }
+}
+@media (max-width: 576px) {
+    .minta-surat-kv-row {
+        flex-direction: column !important;
+        align-items: flex-start !important;
+        gap: 4px !important;
+    }
+    .minta-surat-kv-row > span:first-child {
+        min-width: 0 !important;
+    }
+    .minta-surat-kv-row > *:last-child {
+        text-align: left !important;
+        align-items: flex-start !important;
+        justify-content: flex-start !important;
+        width: 100%;
+    }
+}
+</style>
 
 <div style="display: flex; flex-direction: column; gap: 20px; font-family: 'DM Sans', sans-serif;">
 
@@ -89,7 +117,7 @@ $requesterName = $request['requester_name'] ?? ($user['name'] ?? 'Dosen');
     <div style="display: flex; gap: 24px; align-items: flex-start; flex-wrap: wrap;">
 
         <!-- KOLOM KIRI: RINCIAN PERMINTAAN & LAMPIRAN (~674px) -->
-        <div style="flex: 1 1 620px; max-width: 674px; display: flex; flex-direction: column; gap: 24px;">
+        <div class="minta-surat-detail-main" style="flex: 1 1 620px; max-width: 674px; display: flex; flex-direction: column; gap: 24px;">
 
             <!-- Card: Rincian Permintaan (Figma #528:3209) -->
             <div style="background: #FFFFFF; border: 1px solid #DDE3EC; border-radius: 4px; padding: 24px; box-shadow: 0px 1px 2px 0px rgba(0, 0, 0, 0.05); display: flex; flex-direction: column; gap: 16px;">
@@ -99,7 +127,7 @@ $requesterName = $request['requester_name'] ?? ($user['name'] ?? 'Dosen');
 
                 <div style="display: flex; flex-direction: column;">
                     <!-- Row 1: Jenis Surat -->
-                    <div style="display: flex; justify-content: space-between; align-items: center; padding: 14px 0; border-bottom: 1px solid #E6EBF2; gap: 16px;">
+                    <div class="minta-surat-kv-row" style="display: flex; justify-content: space-between; align-items: center; padding: 14px 0; border-bottom: 1px solid #E6EBF2; gap: 16px;">
                         <span style="font-size: 14px; color: #5B6B82; flex-shrink: 0; min-width: 160px;">Jenis surat</span>
                         <div style="display: flex; align-items: center; gap: 10px; justify-content: flex-end; flex-wrap: wrap;">
                             <span style="font-size: 16px; font-weight: 500; color: #0B1F3A; text-align: right;">
@@ -114,7 +142,7 @@ $requesterName = $request['requester_name'] ?? ($user['name'] ?? 'Dosen');
                     </div>
 
                     <!-- Row 2: Tujuan Surat -->
-                    <div style="display: flex; justify-content: space-between; align-items: center; padding: 14px 0; border-bottom: 1px solid #E6EBF2; gap: 16px;">
+                    <div class="minta-surat-kv-row" style="display: flex; justify-content: space-between; align-items: center; padding: 14px 0; border-bottom: 1px solid #E6EBF2; gap: 16px;">
                         <span style="font-size: 14px; color: #5B6B82; flex-shrink: 0; min-width: 160px;">Tujuan surat</span>
                         <span style="font-size: 16px; font-weight: 500; color: #0B1F3A; text-align: right;">
                             <?= e($request['target_recipient'] ?? '-') ?>
@@ -122,7 +150,7 @@ $requesterName = $request['requester_name'] ?? ($user['name'] ?? 'Dosen');
                     </div>
 
                     <!-- Row 3: Keperluan -->
-                    <div style="display: flex; justify-content: space-between; align-items: flex-start; padding: 14px 0; border-bottom: 1px solid #E6EBF2; gap: 16px;">
+                    <div class="minta-surat-kv-row" style="display: flex; justify-content: space-between; align-items: flex-start; padding: 14px 0; border-bottom: 1px solid #E6EBF2; gap: 16px;">
                         <span style="font-size: 14px; color: #5B6B82; flex-shrink: 0; min-width: 160px; padding-top: 2px;">Keperluan</span>
                         <span style="font-size: 16px; color: #0B1F3A; text-align: right; max-width: 440px; line-height: 1.4;">
                             <?= e($request['purpose'] ?? '-') ?>
@@ -130,7 +158,7 @@ $requesterName = $request['requester_name'] ?? ($user['name'] ?? 'Dosen');
                     </div>
 
                     <!-- Row 4: Tanggal Kegiatan -->
-                    <div style="display: flex; justify-content: space-between; align-items: center; padding: 14px 0; border-bottom: 1px solid #E6EBF2; gap: 16px;">
+                    <div class="minta-surat-kv-row" style="display: flex; justify-content: space-between; align-items: center; padding: 14px 0; border-bottom: 1px solid #E6EBF2; gap: 16px;">
                         <span style="font-size: 14px; color: #5B6B82; flex-shrink: 0; min-width: 160px;">Tanggal kegiatan</span>
                         <span style="font-size: 16px; font-weight: 500; color: #0B1F3A; text-align: right;">
                             <?= !empty($request['activity_date']) ? date('j M Y', strtotime($request['activity_date'])) : '-' ?>
@@ -138,7 +166,7 @@ $requesterName = $request['requester_name'] ?? ($user['name'] ?? 'Dosen');
                     </div>
 
                     <!-- Row 5: Dibutuhkan Paling Lambat -->
-                    <div style="display: flex; justify-content: space-between; align-items: center; padding: 14px 0; border-bottom: 1px solid #E6EBF2; gap: 16px;">
+                    <div class="minta-surat-kv-row" style="display: flex; justify-content: space-between; align-items: center; padding: 14px 0; border-bottom: 1px solid #E6EBF2; gap: 16px;">
                         <span style="font-size: 14px; color: #5B6B82; flex-shrink: 0; min-width: 160px;">Dibutuhkan paling lambat</span>
                         <div style="display: flex; flex-direction: column; align-items: flex-end; gap: 2px;">
                             <span style="font-size: 16px; font-weight: 500; color: #0B1F3A;">
@@ -153,7 +181,7 @@ $requesterName = $request['requester_name'] ?? ($user['name'] ?? 'Dosen');
                     </div>
 
                     <!-- Row 6: Ditujukan Ke -->
-                    <div style="display: flex; justify-content: space-between; align-items: center; padding: 14px 0; border-bottom: 1px solid #E6EBF2; gap: 16px;">
+                    <div class="minta-surat-kv-row" style="display: flex; justify-content: space-between; align-items: center; padding: 14px 0; border-bottom: 1px solid #E6EBF2; gap: 16px;">
                         <span style="font-size: 14px; color: #5B6B82; flex-shrink: 0; min-width: 160px;">Ditujukan ke</span>
                         <span style="font-size: 16px; font-weight: 500; color: #0B1F3A; text-align: right;">
                             <?= e($request['directed_to'] ?? 'Admin Prodi Teknik Informatika') ?>
@@ -161,7 +189,7 @@ $requesterName = $request['requester_name'] ?? ($user['name'] ?? 'Dosen');
                     </div>
 
                     <!-- Row 7: Usulan Penandatangan -->
-                    <div style="display: flex; justify-content: space-between; align-items: center; padding: 14px 0; gap: 16px;">
+                    <div class="minta-surat-kv-row" style="display: flex; justify-content: space-between; align-items: center; padding: 14px 0; gap: 16px;">
                         <span style="font-size: 14px; color: #5B6B82; flex-shrink: 0; min-width: 160px;">Usulan Penandatangan</span>
                         <span style="font-size: 16px; color: #334155; text-align: right; <?= str_contains(strtolower($signerRole), 'biar') ? 'font-style: italic; color: #5B6B82;' : 'font-weight: 500;' ?>">
                             <?= e($signerRole) ?>
@@ -256,7 +284,7 @@ $requesterName = $request['requester_name'] ?? ($user['name'] ?? 'Dosen');
         </div>
 
         <!-- KOLOM KANAN: STATUS STEPPER & KARTU SURAT TERBIT (412px) -->
-        <div style="flex: 0 0 412px; width: 412px; max-width: 100%; display: flex; flex-direction: column; gap: 24px;">
+        <div class="minta-surat-detail-tracker" style="flex: 0 0 412px; width: 412px; max-width: 100%; display: flex; flex-direction: column; gap: 24px;">
 
             <!-- Card A: Status Permintaan (Vertical Stepper, Figma #531:3880) -->
             <div style="background: #FFFFFF; border: 1px solid #DDE3EC; border-radius: 4px; padding: 24px; box-shadow: 0px 1px 2px 0px rgba(0, 0, 0, 0.05); display: flex; flex-direction: column;">
