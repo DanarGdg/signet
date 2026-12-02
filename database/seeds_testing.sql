@@ -490,8 +490,8 @@ INSERT INTO signatures (
     id, document_id, user_id, document_approval_step_id, signature_type,
     signature_hash, signed_at, ip_address, user_agent
 ) VALUES
-(5001, 5034, 4, 5059, 'digital',   SHA2('TEST-PGJ-5034', 256), (NOW() - INTERVAL '3 DAY'), '127.0.0.1', 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)'),
-(5002, 5035, 102, NULL, 'self_sign', SHA2('TEST-MND-5035', 256), (NOW() - INTERVAL '2 DAY'), '127.0.0.1', 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)');
+(5001, 5034, 4, 5059, 'digital',   encode(sha256('TEST-PGJ-5034'::bytea), 'hex'), (NOW() - INTERVAL '3 DAY'), '127.0.0.1', 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)'),
+(5002, 5035, 102, NULL, 'self_sign', encode(sha256('TEST-MND-5035'::bytea), 'hex'), (NOW() - INTERVAL '2 DAY'), '127.0.0.1', 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)');
 
 INSERT INTO letter_numbers (
     id, document_id, academic_unit_id, letter_number, sequence_number, year, allocated_by, allocated_at
