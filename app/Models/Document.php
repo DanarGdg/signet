@@ -1906,7 +1906,7 @@ class Document extends Model {
             LEFT JOIN academic_units au ON d.applicant_academic_unit_id = au.id
             {$whereSql}
             ORDER BY t.sort_time DESC
-            LIMIT :offset, :per_page
+            LIMIT :per_page OFFSET :offset
         ";
 
         $itemsStmt = $this->db->prepare($itemsSql);

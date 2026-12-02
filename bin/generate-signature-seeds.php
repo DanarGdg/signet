@@ -102,7 +102,8 @@ function drawButteryStroke(\GdImage $im, array $points, array $inkRgb = [17, 24,
  */
 function generateStudentSignature(string $srcPath, string $outPath): void {
     if (!file_exists($srcPath)) {
-        throw new RuntimeException("Sumber gambar mahasiswa tidak ditemukan di: $srcPath");
+        echo "[INFO] Sumber gambar eksternal tidak ditemukan ($srcPath); spesimen bawaan seeds.sql dipertahankan.\n";
+        return;
     }
 
     $src = imagecreatefrompng($srcPath);

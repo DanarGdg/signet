@@ -10,25 +10,31 @@
 | :--- | :--- | :--- |
 | **Password Login (Semua Role)** | `password123` | Berlaku untuk seluruh akun pada `seeds.sql` & `seeds_testing.sql` |
 | **PIN Keamanan TTD / ACC (6 Digit)** | `123456` | Berlaku untuk User ID `1`–`10` dan `101`–`103` setelah impor `seeds_testing.sql` |
-| **Database Target (`config/database.php`)** | `signet_db` (`127.0.0.1:3306`, user `root`, password kosong) | Pastikan MySQL aktif |
+| **Database Target (`.env` / `config/database.php`)** | PostgreSQL `signet_db` (`127.0.0.1:5432`, user `postgres`) | Pastikan layanan PostgreSQL aktif & ekstensi `pdo_pgsql` / `pgsql` aktif |
 
 ### Perintah Impor / Reset Data Testing
 
-> **Catatan Windows PowerShell:** Operator `<` tidak didukung di PowerShell (`RedirectionNotSupported`). Gunakan perintah `source` atau `cmd /c` di bawah ini:
+Gunakan `psql` atau skrip seeder PHP bawaan (`bin/run-seeder.php`) dengan urutan wajib: **`schema.sql` → `plpgsql.sql` → `seeds.sql` → `seeds_testing.sql`**.
 
 ```powershell
-# PowerShell (direkomendasikan) — impor/reset data testing:
-mysql -u root signet_db -e "source database/seeds_testing.sql;"
+# Opsi 1 (Direkomendasikan) — Reset bersih otomatis via PHP seeder:
+php bin/run-seeder.php --fresh --with-testing
 
-# Atau jika mulai dari database kosong (opsional):
-mysql -u root signet_db -e "source database/schema.sql;"
-mysql -u root signet_db -e "source database/seeds.sql;"
-mysql -u root signet_db -e "source database/seeds_testing.sql;"
+# Opsi 2 — Manual melalui psql CLI:
+psql -U postgres -h 127.0.0.1 -p 5432 -d signet_db -f database/schema.sql
+psql -U postgres -h 127.0.0.1 -p 5432 -d signet_db -f database/plpgsql.sql
+psql -U postgres -h 127.0.0.1 -p 5432 -d signet_db -f database/seeds.sql
+psql -U postgres -h 127.0.0.1 -p 5432 -d signet_db -f database/seeds_testing.sql
 ```
 
-```cmd
-:: Alternatif via Command Prompt (cmd.exe) atau dari dalam PowerShell pakai cmd /c:
-cmd /c "mysql -u root signet_db < database/seeds_testing.sql"
+### Runner Pengujian Otomatis
+
+```powershell
+php bin/run-all-unit-tests.php
+php bin/test-workflow.php
+php bin/test-master-admin-routing.php
+php bin/test-dynamic-views.php
+php bin/smoke-test.php
 ```
 
 > **Sifat Idempoten:** Mengimpor ulang `database/seeds_testing.sql` hanya membersihkan dan mengisi ulang data ber-ID `>= 5000` atau berkode `TEST-%`, sehingga data dasar dari `seeds.sql` (`ID 1..17`) tetap utuh.

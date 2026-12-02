@@ -79,9 +79,9 @@ Konfigurasi pada [config/database.php](config/database.php) membaca variabel dar
    psql -U postgres -h 127.0.0.1 -p 5432 -d signet_db -f database/plpgsql.sql
    psql -U postgres -h 127.0.0.1 -p 5432 -d signet_db -f database/seeds.sql
    ```
-   Atau gunakan skrip seeder PHP bawaan setelah memuat `schema.sql` dan `plpgsql.sql`:
+   Atau gunakan skrip seeder PHP bawaan untuk reset & muat ulang bersih:
    ```bash
-   php bin/run-seeder.php
+   php bin/run-seeder.php --fresh
    ```
 
 #### Opsi B: Melalui Klien GUI Laragon (HeidiSQL)
