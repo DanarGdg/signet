@@ -62,9 +62,14 @@ class StaffPengajuanSayaIntegrationTest {
     private function cleanup(): void {
         if (!empty($this->createdDocIds)) {
             $marks = implode(',', array_fill(0, count($this->createdDocIds), '?'));
-            $this->db->prepare("DELETE FROM document_approval_steps WHERE document_id IN ({$marks})")->execute($this->createdDocIds);
-            $this->db->prepare("DELETE FROM document_versions WHERE document_id IN ({$marks})")->execute($this->createdDocIds);
-            $this->db->prepare("DELETE FROM documents WHERE id IN ({$marks})")->execute($this->createdDocIds);
+            $this->db->exec("SELECT set_config('signet.allow_maintenance', 'on', false)");
+            try {
+                $this->db->prepare("DELETE FROM document_approval_steps WHERE document_id IN ({$marks})")->execute($this->createdDocIds);
+                $this->db->prepare("DELETE FROM document_versions WHERE document_id IN ({$marks})")->execute($this->createdDocIds);
+                $this->db->prepare("DELETE FROM documents WHERE id IN ({$marks})")->execute($this->createdDocIds);
+            } finally {
+                $this->db->exec("SELECT set_config('signet.allow_maintenance', '', false)");
+            }
             $this->createdDocIds = [];
         }
     }
@@ -120,6 +125,7 @@ class StaffPengajuanSayaIntegrationTest {
                 :app_type, :app_uid, :app_unit,
                 'pejabat', :status, 1, :notes, NOW(), NOW()
             )
+            RETURNING id
         ");
         $stmt->execute([
             'code'       => $code,
@@ -132,7 +138,7 @@ class StaffPengajuanSayaIntegrationTest {
             'status'     => $status,
             'notes'      => $notes,
         ]);
-        $id = (int) $this->db->lastInsertId();
+        $id = (int) $stmt->fetchColumn();
         $this->createdDocIds[] = $id;
         return $id;
     }

@@ -175,6 +175,7 @@ class StudentPdfValidationAndBatchUploadTest {
             $stmt = $db->prepare("
                 INSERT INTO document_types (name, code, category, review_scope, academic_unit_id, requires_letter_number, is_active)
                 VALUES (:name, :code, :category, :scope, :unit_id, :req_num, 1)
+                RETURNING id
             ");
             $stmt->execute([
                 'name' => 'Fallback Tanpa Nomor',
@@ -184,7 +185,7 @@ class StudentPdfValidationAndBatchUploadTest {
                 'unit_id' => self::UNIT_TI_ID,
                 'req_num' => 0,
             ]);
-            $noNumId = (int) $db->lastInsertId();
+            $noNumId = (int) $stmt->fetchColumn();
             $cleanupIds[] = $noNumId;
 
             $noNumMarkers = $docTypeModel->resolveRequiredMarkers((array) $docTypeModel->find($noNumId), self::UNIT_TI_ID);
@@ -203,7 +204,7 @@ class StudentPdfValidationAndBatchUploadTest {
                 'unit_id' => self::UNIT_TI_ID,
                 'req_num' => 0,
             ]);
-            $mandiriId = (int) $db->lastInsertId();
+            $mandiriId = (int) $stmt->fetchColumn();
             $cleanupIds[] = $mandiriId;
 
             $mandiriMarkers = $docTypeModel->resolveRequiredMarkers((array) $docTypeModel->find($mandiriId), self::UNIT_TI_ID);
@@ -222,7 +223,7 @@ class StudentPdfValidationAndBatchUploadTest {
                 'unit_id' => self::UNIT_TI_ID,
                 'req_num' => 1,
             ]);
-            $withNumId = (int) $db->lastInsertId();
+            $withNumId = (int) $stmt->fetchColumn();
             $cleanupIds[] = $withNumId;
 
             $db->prepare("

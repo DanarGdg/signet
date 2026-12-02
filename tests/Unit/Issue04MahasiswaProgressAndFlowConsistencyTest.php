@@ -278,6 +278,7 @@ class Issue04MahasiswaProgressAndFlowConsistencyTest {
                     'mahasiswa', 1, 2,
                     'pejabat', :status, 1, 'storage/uploads/test.pdf', NOW(), NOW()
                 )
+                RETURNING id
             ");
             $insStep = $db->prepare("
                 INSERT INTO document_approval_steps (
@@ -295,7 +296,7 @@ class Issue04MahasiswaProgressAndFlowConsistencyTest {
                 'type_id' => $prodiTypeId,
                 'status' => 'checking_staff',
             ]);
-            $prodiDocId = (int) $db->lastInsertId();
+            $prodiDocId = (int) $insDoc->fetchColumn();
             $insStep->execute([
                 'doc_id' => $prodiDocId, 'step_order' => 0, 'approver_uid' => null,
                 'role_type' => 'staff_tu', 'role_label' => 'Staff TU (Pemeriksaan Awal)',
@@ -316,7 +317,7 @@ class Issue04MahasiswaProgressAndFlowConsistencyTest {
                 'type_id' => $jurusanTypeId,
                 'status' => 'checking_staff',
             ]);
-            $jurusanDocId = (int) $db->lastInsertId();
+            $jurusanDocId = (int) $insDoc->fetchColumn();
             $insStep->execute([
                 'doc_id' => $jurusanDocId, 'step_order' => 0, 'approver_uid' => null,
                 'role_type' => 'staff_tu', 'role_label' => 'Staff TU (Pemeriksaan Awal)',
@@ -390,7 +391,7 @@ class Issue04MahasiswaProgressAndFlowConsistencyTest {
         $db->beginTransaction();
         try {
             $code = 'TST-MULTI-' . substr(uniqid('', true), -6);
-            $db->prepare("
+            $stmtMultiDoc = $db->prepare("
                 INSERT INTO documents (
                     submission_code, title, document_type_id, created_by,
                     applicant_type, applicant_user_id, applicant_academic_unit_id,
@@ -400,8 +401,10 @@ class Issue04MahasiswaProgressAndFlowConsistencyTest {
                     'mahasiswa', 1, 2,
                     'pejabat', 'checking_staff', 1, NOW(), NOW()
                 )
-            ")->execute(['code' => $code]);
-            $docId = (int) $db->lastInsertId();
+                RETURNING id
+            ");
+            $stmtMultiDoc->execute(['code' => $code]);
+            $docId = (int) $stmtMultiDoc->fetchColumn();
 
             $stepStmt = $db->prepare("
                 INSERT INTO document_approval_steps (

@@ -146,11 +146,13 @@ PHP);
     }
 
     public function testTemplateUploadVersionRejectsEmptyUploadWithoutCreatingDummyFile(): void {
-        $this->db->prepare("
+        $stmtTpl1 = $this->db->prepare("
             INSERT INTO document_templates (document_type_id, academic_unit_id, name, description, file_path, is_active, uploaded_by, created_at)
             VALUES (1, 2, 'Template Versi Uji Kosong', 'Deskripsi uji', 'storage/templates/uji-kosong.docx', 1, 2, NOW())
-        ")->execute();
-        $tplId = (int) $this->db->lastInsertId();
+            RETURNING id
+        ");
+        $stmtTpl1->execute();
+        $tplId = (int) $stmtTpl1->fetchColumn();
         $uniqueNotes = 'Catatan versi uji ' . uniqid();
 
         try {
@@ -180,11 +182,13 @@ PHP);
 
     public function testPermintaanDosenSendRejectsEmptyUploadWithoutCreatingDummyFile(): void {
         $code = 'PMT-TEST-EMPTY-' . uniqid();
-        $this->db->prepare("
+        $stmtTicket1 = $this->db->prepare("
             INSERT INTO permintaan_dosen (request_code, title, document_type_id, requester_id, purpose, status, created_at)
             VALUES (:code, 'Uji Kirim Tanpa Berkas', 1, 7, 'Keperluan Pengujian', 'baru', NOW())
-        ")->execute(['code' => $code]);
-        $ticketId = (int) $this->db->lastInsertId();
+            RETURNING id
+        ");
+        $stmtTicket1->execute(['code' => $code]);
+        $ticketId = (int) $stmtTicket1->fetchColumn();
         $expectedDummy = BASE_PATH . '/public/uploads/permintaan_dosen/selesai/Uji_Kirim_Tanpa_Berkas_Final.pdf';
         @unlink($expectedDummy);
 
@@ -221,11 +225,13 @@ PHP);
 
     public function testDocumentQueuePreviewReturns404WithoutMockHtmlWhenFileMissing(): void {
         $code = 'TEST-MISSING-PREV-' . uniqid();
-        $this->db->prepare("
+        $stmtDoc1 = $this->db->prepare("
             INSERT INTO documents (submission_code, title, document_type_id, created_by, applicant_type, applicant_user_id, applicant_academic_unit_id, route_type, status, current_step, file_path, created_at, updated_at)
             VALUES (:code, 'Dokumen Hilang Preview', 1, 2, 'dosen', 3, 2, 'pejabat', 'in_verification', 1, 'storage/uploads/tidak-ada-sama-sekali.pdf', NOW(), NOW())
-        ")->execute(['code' => $code]);
-        $docId = (int) $this->db->lastInsertId();
+            RETURNING id
+        ");
+        $stmtDoc1->execute(['code' => $code]);
+        $docId = (int) $stmtDoc1->fetchColumn();
 
         try {
             $res = $this->runIsolatedPhp(<<<PHP
@@ -253,11 +259,13 @@ PHP);
 
     public function testDocumentQueueDownloadReturns404WithoutSampleFallbackWhenFileMissing(): void {
         $code = 'TEST-MISSING-DL-' . uniqid();
-        $this->db->prepare("
+        $stmtDoc2 = $this->db->prepare("
             INSERT INTO documents (submission_code, title, document_type_id, created_by, applicant_type, applicant_user_id, applicant_academic_unit_id, route_type, status, current_step, file_path, created_at, updated_at)
             VALUES (:code, 'Dokumen Hilang Download', 1, 2, 'dosen', 3, 2, 'pejabat', 'in_verification', 1, 'storage/uploads/tidak-ada-sama-sekali.pdf', NOW(), NOW())
-        ")->execute(['code' => $code]);
-        $docId = (int) $this->db->lastInsertId();
+            RETURNING id
+        ");
+        $stmtDoc2->execute(['code' => $code]);
+        $docId = (int) $stmtDoc2->fetchColumn();
 
         try {
             $res = $this->runIsolatedPhp(<<<PHP
@@ -284,17 +292,21 @@ PHP);
     }
 
     public function testTemplateDownloadsReturn404WithoutDummyTextWhenFileMissing(): void {
-        $this->db->prepare("
+        $stmtTpl2 = $this->db->prepare("
             INSERT INTO document_templates (document_type_id, academic_unit_id, name, description, file_path, is_active, uploaded_by, created_at)
             VALUES (1, 2, 'Template Hilang Uji', 'Deskripsi uji', 'storage/templates/tidak-ada-sama-sekali.docx', 1, 2, NOW())
-        ")->execute();
-        $tplId = (int) $this->db->lastInsertId();
+            RETURNING id
+        ");
+        $stmtTpl2->execute();
+        $tplId = (int) $stmtTpl2->fetchColumn();
 
-        $this->db->prepare("
+        $stmtVer2 = $this->db->prepare("
             INSERT INTO document_template_versions (template_id, version_number, version_string, file_path, file_name, file_size_kb, change_notes, is_active, uploaded_by, created_at)
             VALUES (:tid, 1, 'v1.0', 'storage/templates/tidak-ada-sama-sekali.docx', 'tidak-ada.docx', 10, 'Catatan uji', 1, 2, NOW())
-        ")->execute(['tid' => $tplId]);
-        $verId = (int) $this->db->lastInsertId();
+            RETURNING id
+        ");
+        $stmtVer2->execute(['tid' => $tplId]);
+        $verId = (int) $stmtVer2->fetchColumn();
 
         try {
             // Staff TemplateController::download
@@ -356,19 +368,23 @@ PHP);
     public function testMintaSuratAndMyDocumentAndDosenPreviewReturn404WhenFileMissing(): void {
         // 1. MintaSuratController::download
         $code = 'PMT-MISS-' . uniqid();
-        $this->db->prepare("
+        $stmtTicket2 = $this->db->prepare("
             INSERT INTO permintaan_dosen (request_code, title, document_type_id, requester_id, purpose, status, sent_file_path, sent_file_name, created_at)
             VALUES (:code, 'Tiket Hilang File', 1, 7, 'Uji', 'selesai', 'uploads/permintaan_dosen/selesai/tidak-ada.pdf', 'tidak-ada.pdf', NOW())
-        ")->execute(['code' => $code]);
-        $ticketId = (int) $this->db->lastInsertId();
+            RETURNING id
+        ");
+        $stmtTicket2->execute(['code' => $code]);
+        $ticketId = (int) $stmtTicket2->fetchColumn();
 
         // 2. MyDocumentController::download (mahasiswa user_id=4) & Dosen ActionController::preview (dosen user_id=3)
         $docCode = 'DOC-MISS-' . uniqid();
-        $this->db->prepare("
+        $stmtDoc3 = $this->db->prepare("
             INSERT INTO documents (submission_code, title, document_type_id, created_by, applicant_type, applicant_user_id, applicant_academic_unit_id, route_type, status, current_step, file_path, created_at, updated_at)
             VALUES (:code, 'Dokumen Hilang Mhs', 1, 4, 'mahasiswa', 4, 2, 'pejabat', 'in_verification', 1, 'storage/uploads/tidak-ada-mhs.pdf', NOW(), NOW())
-        ")->execute(['code' => $docCode]);
-        $docId = (int) $this->db->lastInsertId();
+            RETURNING id
+        ");
+        $stmtDoc3->execute(['code' => $docCode]);
+        $docId = (int) $stmtDoc3->fetchColumn();
 
         $this->db->prepare("
             INSERT INTO document_approval_steps (document_id, step_order, approver_user_id, role_type, role_label, action_type, status)
@@ -461,11 +477,13 @@ PHP);
 
     public function testValidExplicitSeederPathResolvesAndStreamsFile(): void {
         $code = 'TEST-VALID-SEED-' . uniqid();
-        $this->db->prepare("
+        $stmtDoc4 = $this->db->prepare("
             INSERT INTO documents (submission_code, title, document_type_id, created_by, applicant_type, applicant_user_id, applicant_academic_unit_id, route_type, status, current_step, file_path, created_at, updated_at)
             VALUES (:code, 'Dokumen Seeder Sah', 1, 2, 'dosen', 3, 2, 'pejabat', 'in_verification', 1, 'storage/templates/template_pengantar_magang_prodi_TI.pdf', NOW(), NOW())
-        ")->execute(['code' => $code]);
-        $docId = (int) $this->db->lastInsertId();
+            RETURNING id
+        ");
+        $stmtDoc4->execute(['code' => $code]);
+        $docId = (int) $stmtDoc4->fetchColumn();
 
         try {
             $res = $this->runIsolatedPhp(<<<PHP

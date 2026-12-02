@@ -66,7 +66,6 @@ $defaultRole = $defaultRole ?? '';
                             <span><?= e($card['nim']) ?></span>
                             <span class="dpm-sep" aria-hidden="true">•</span>
                             <span><?= e($card['class']) ?></span>
-                            <span class="dpm-route"><?= e($card['route_label']) ?></span>
                         </div>
 
                         <p class="dpm-date">Diajukan <?= e($card['submitted_label']) ?></p>

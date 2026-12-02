@@ -30,11 +30,16 @@ class StaffQueueVerificationChecklistTest {
     private function cleanup(): void {
         if (!empty($this->cleanupDocumentIds)) {
             $inClause = implode(',', array_map('intval', $this->cleanupDocumentIds));
-            $this->db->exec("DELETE FROM notifications WHERE document_id IN ({$inClause})");
-            $this->db->exec("DELETE FROM audit_logs WHERE document_id IN ({$inClause})");
-            $this->db->exec("DELETE FROM document_approval_steps WHERE document_id IN ({$inClause})");
-            $this->db->exec("DELETE FROM document_versions WHERE document_id IN ({$inClause})");
-            $this->db->exec("DELETE FROM documents WHERE id IN ({$inClause})");
+            $this->db->exec("SELECT set_config('signet.allow_maintenance', 'on', false)");
+            try {
+                $this->db->exec("DELETE FROM notifications WHERE document_id IN ({$inClause})");
+                $this->db->exec("DELETE FROM audit_logs WHERE document_id IN ({$inClause})");
+                $this->db->exec("DELETE FROM document_approval_steps WHERE document_id IN ({$inClause})");
+                $this->db->exec("DELETE FROM document_versions WHERE document_id IN ({$inClause})");
+                $this->db->exec("DELETE FROM documents WHERE id IN ({$inClause})");
+            } finally {
+                $this->db->exec("SELECT set_config('signet.allow_maintenance', '', false)");
+            }
             $this->cleanupDocumentIds = [];
         }
     }
@@ -166,9 +171,10 @@ class StaffQueueVerificationChecklistTest {
                 :code, 'Uji Checklist Gateway & Decision Note', 'Pengujian Unit Checklist',
                 1, 2, 'mahasiswa', 1, 2, 'pejabat', 'checking_staff', 1, 0
             )
+            RETURNING id
         ");
         $stmtDoc->execute(['code' => $subCode]);
-        $docId = (int) $this->db->lastInsertId();
+        $docId = (int) $stmtDoc->fetchColumn();
         $this->cleanupDocumentIds[] = $docId;
 
         // Siapkan tahapan persetujuan pejabat

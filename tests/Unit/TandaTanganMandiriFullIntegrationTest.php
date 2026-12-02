@@ -255,11 +255,16 @@ class TandaTanganMandiriFullIntegrationTest {
                 $this->assertEquals('self_sign', $sigRow['signature_type'], "Tipe tanda tangan harus self_sign.");
             }
         } finally {
-            foreach ($createdDocIds as $docId) {
-                $this->db->prepare("DELETE FROM signatures WHERE document_id = :id")->execute(['id' => $docId]);
-                $this->db->prepare("DELETE FROM audit_logs WHERE document_id = :id")->execute(['id' => $docId]);
-                $this->db->prepare("DELETE FROM document_versions WHERE document_id = :id")->execute(['id' => $docId]);
-                $this->db->prepare("DELETE FROM documents WHERE id = :id")->execute(['id' => $docId]);
+            $this->db->exec("SELECT set_config('signet.allow_maintenance', 'on', false)");
+            try {
+                foreach ($createdDocIds as $docId) {
+                    $this->db->prepare("DELETE FROM signatures WHERE document_id = :id")->execute(['id' => $docId]);
+                    $this->db->prepare("DELETE FROM audit_logs WHERE document_id = :id")->execute(['id' => $docId]);
+                    $this->db->prepare("DELETE FROM document_versions WHERE document_id = :id")->execute(['id' => $docId]);
+                    $this->db->prepare("DELETE FROM documents WHERE id = :id")->execute(['id' => $docId]);
+                }
+            } finally {
+                $this->db->exec("SELECT set_config('signet.allow_maintenance', '', false)");
             }
         }
     }

@@ -448,8 +448,9 @@ $placeholderSteps = [
                             <option value="">Pilih dosen tujuan...</option>
                             <?php foreach ($allSigners as $signer): ?>
                                 <option value="<?= e((string) $signer['id']) ?>"
+                                        data-unit="<?= e((string) ($signer['unit_name'] ?? '')) ?>"
                                         <?= (isset($oldInput['target_signer_id']) && $oldInput['target_signer_id'] == $signer['id']) ? 'selected' : '' ?>>
-                                    <?= e($signer['name'] . (!empty($signer['unit_name']) ? ' - ' . $signer['unit_name'] : '')) ?>
+                                    <?= e($signer['name']) ?>
                                 </option>
                             <?php endforeach; ?>
                         </select>

@@ -71,9 +71,9 @@ class MahasiswaSubmissionCreateViewTest {
 
         // Create a temporary document type
         $code = 'TST05_' . substr(uniqid('', true), -6);
-        $stmt = $this->db->prepare("INSERT INTO document_types (code, name, category, is_active) VALUES (:code, 'Test Doc Type 05', 'pejabat', 1)");
+        $stmt = $this->db->prepare("INSERT INTO document_types (code, name, category, is_active) VALUES (:code, 'Test Doc Type 05', 'pejabat', 1) RETURNING id");
         $stmt->execute(['code' => $code]);
-        $docTypeId = (int) $this->db->lastInsertId();
+        $docTypeId = (int) $stmt->fetchColumn();
         $this->cleanupIds[] = ['document_types', $docTypeId];
 
         // No template yet -> null
@@ -81,9 +81,9 @@ class MahasiswaSubmissionCreateViewTest {
 
         // Insert an active global template
         $uploaderId = (int) ($this->db->query("SELECT id FROM users LIMIT 1")->fetchColumn() ?: 1);
-        $stmt = $this->db->prepare("INSERT INTO document_templates (document_type_id, academic_unit_id, name, version, file_path, uploaded_by, is_active) VALUES (:dt, NULL, 'Global Template', 1, '/tmp/test.docx', :uid, 1)");
+        $stmt = $this->db->prepare("INSERT INTO document_templates (document_type_id, academic_unit_id, name, version, file_path, uploaded_by, is_active) VALUES (:dt, NULL, 'Global Template', 1, '/tmp/test.docx', :uid, 1) RETURNING id");
         $stmt->execute(['dt' => $docTypeId, 'uid' => $uploaderId]);
-        $globalTplId = (int) $this->db->lastInsertId();
+        $globalTplId = (int) $stmt->fetchColumn();
         $this->cleanupIds[] = ['document_templates', $globalTplId];
 
         $this->assertSame($globalTplId, $docTypeModel->findActiveTemplateId($docTypeId, 1), 'Expected global active template ID');
@@ -145,14 +145,14 @@ class MahasiswaSubmissionCreateViewTest {
         $prodiStmt->execute(['jid' => $jurusanId]);
         $prodiId = (int) ($prodiStmt->fetchColumn() ?: $jurusanId);
 
-        $dtStmt = $this->db->prepare("INSERT INTO document_types (name, code, category, is_active) VALUES ('Test Sekjur Route 16', 'TSR16', 'pejabat', 1)");
+        $dtStmt = $this->db->prepare("INSERT INTO document_types (name, code, category, is_active) VALUES ('Test Sekjur Route 16', 'TSR16', 'pejabat', 1) RETURNING id");
         $dtStmt->execute();
-        $docTypeId = (int) $this->db->lastInsertId();
+        $docTypeId = (int) $dtStmt->fetchColumn();
         $this->cleanupIds[] = ['document_types', $docTypeId];
 
-        $arStmt = $this->db->prepare("INSERT INTO approval_routes (document_type_id, step_order, role_type, role_label, action_type) VALUES (:dt, 1, 'verifikator', 'Sekretaris Jurusan', 'verify')");
+        $arStmt = $this->db->prepare("INSERT INTO approval_routes (document_type_id, step_order, role_type, role_label, action_type) VALUES (:dt, 1, 'verifikator', 'Sekretaris Jurusan', 'verify') RETURNING id");
         $arStmt->execute(['dt' => $docTypeId]);
-        $this->cleanupIds[] = ['approval_routes', (int) $this->db->lastInsertId()];
+        $this->cleanupIds[] = ['approval_routes', (int) $arStmt->fetchColumn()];
 
         $steps = $submissionModel->getDefaultRouteStepsForDisplay($docTypeId, ['category' => 'pejabat', 'review_scope' => 'none'], $prodiId);
         $this->assertSame('Sekretaris Jurusan', $steps[0]['label'], 'Step label should be Sekretaris Jurusan');

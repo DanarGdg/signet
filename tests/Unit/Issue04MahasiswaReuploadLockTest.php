@@ -74,8 +74,9 @@ class Issue04MahasiswaReuploadLockTest
     {
         $code = 'TEST-IS04-' . bin2hex(random_bytes(4));
         $stmt = $this->db->prepare("
-            INSERT INTO documents (submission_code, title, document_type_id, applicant_user_id, applicant_type, created_by, status, current_step, rejection_reason, file_path, created_at, updated_at)
-            VALUES (:code, :title, :type_id, :uid, 'mahasiswa', :created_by, :status, :step, :reason, 'storage/uploads/documents/dummy.pdf', NOW(), NOW())
+            INSERT INTO documents (submission_code, title, route_type, document_type_id, applicant_user_id, applicant_type, created_by, status, current_step, rejection_reason, file_path, created_at, updated_at)
+            VALUES (:code, :title, 'pejabat', :type_id, :uid, 'mahasiswa', :created_by, :status, :step, :reason, 'storage/uploads/documents/dummy.pdf', NOW(), NOW())
+            RETURNING id
         ");
         $stmt->execute([
             'code'       => $code,
@@ -87,7 +88,7 @@ class Issue04MahasiswaReuploadLockTest
             'step'       => $attrs['current_step'] ?? 1,
             'reason'     => $attrs['rejection_reason'] ?? null,
         ]);
-        $id = (int) $this->db->lastInsertId();
+        $id = (int) $stmt->fetchColumn();
         $this->createdDocIds[] = $id;
         return $id;
     }
@@ -119,10 +120,18 @@ class Issue04MahasiswaReuploadLockTest
 
     public function __destruct()
     {
-        foreach ($this->createdDocIds as $id) {
-            $this->db->prepare("DELETE FROM document_versions WHERE document_id = :id")->execute(['id' => $id]);
-            $this->db->prepare("DELETE FROM document_approval_steps WHERE document_id = :id")->execute(['id' => $id]);
-            $this->db->prepare("DELETE FROM documents WHERE id = :id")->execute(['id' => $id]);
+        if (empty($this->createdDocIds)) {
+            return;
+        }
+        $this->db->exec("SELECT set_config('signet.allow_maintenance', 'on', false)");
+        try {
+            foreach ($this->createdDocIds as $id) {
+                $this->db->prepare("DELETE FROM document_versions WHERE document_id = :id")->execute(['id' => $id]);
+                $this->db->prepare("DELETE FROM document_approval_steps WHERE document_id = :id")->execute(['id' => $id]);
+                $this->db->prepare("DELETE FROM documents WHERE id = :id")->execute(['id' => $id]);
+            }
+        } finally {
+            $this->db->exec("SELECT set_config('signet.allow_maintenance', '', false)");
         }
     }
 

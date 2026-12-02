@@ -41,7 +41,7 @@ Dokumen ini adalah panduan **klik-per-klik berurutan** khusus untuk menguji **Mo
 
 > **Tujuan:** Menguji jalur lengkap `ACC-TA` dari pemilihan dosen tujuan (terisolasi per jurusan/prodi mahasiswa), masuk eksklusif ke **Dari Mahasiswa**, penandatanganan oleh Dosen Biasa, hingga verifikasi publik.
 
-- [ ] **Langkah 1.1 — Mahasiswa Unduh Template `ACC-TA` & Mengajukan ke Dosen Biasa**
+- [x] **Langkah 1.1 — Mahasiswa Unduh Template `ACC-TA` & Mengajukan ke Dosen Biasa**
   - **Window & Akun:** Window A — `mahasiswa@politeknik.ac.id` / `password123`
   - **URL:** `http://localhost:8000/templates` → lalu `http://localhost:8000/submissions/create`
   - **Aksi:**
@@ -50,9 +50,10 @@ Dokumen ini adalah panduan **klik-per-klik berurutan** khusus untuk menguji **Mo
     3. Buka dropdown **DOSEN TUJUAN**: periksa bahwa daftar dosen hanya menampilkan dosen di lingkungan JTIK/TI (tidak ada dosen Teknik Mesin/Elektro/Akuntansi), lalu pilih **`Dr. Budi Santoso, M.T.`**.
     4. Unggah `template_persetujuan_ta_jtik.pdf` (pastikan badge penanda hijau lolos), isi Perihal `"Case 1 - ACC TA Lancar Jaya"`, pastikan checkbox disclaimer *"Dokumen ini tidak memerlukan tanda tangan pejabat atau cap institusi."* & deklarasi kebenaran tercentang, lalu klik **Ajukan Dokumen**.
   - **Ekspektasi:** Redirect ke `/my-documents/in-progress`; muncul `PGJ-2026-xxxx` dengan alur mengarah langsung ke `Dr. Budi Santoso, M.T.` tanpa langkah Staff TU. *(Catat Kode Pengajuannya: `________________`)*
-  > **Catatan Langkah 1.1:** `[ ] Sesuai` / `[ ] Tidak Sesuai` — `...`
+  > **Catatan Langkah 1.1:**
+    - 
 
-- [ ] **Langkah 1.2 — Cek Isolasi Antrean (Tidak Masuk Staff TU & Tidak Masuk Tab TTD/ACC Dosen)**
+- [x] **Langkah 1.2 — Cek Isolasi Antrean (Tidak Masuk Staff TU & Tidak Masuk Tab TTD/ACC Dosen)**
   - **Window & Akun:** Window B (`stafftu@politeknik.ac.id`) & Window C1 (`budi.santoso@politeknik.ac.id`)
   - **URL:** `/staff/queue/needs-review` (Staff TU) · `/dosen/beranda`, `/dosen/perlu-tindakan/tanda-tangan`, `/dosen/perlu-tindakan/acc`, `/dosen/perlu-tindakan/dari-mahasiswa` (Dosen)
   - **Aksi & Ekspektasi:**
@@ -61,9 +62,10 @@ Dokumen ini adalah panduan **klik-per-klik berurutan** khusus untuk menguji **Mo
        - Di `/dosen/beranda`: kartu metrik **Dari Mahasiswa** bertambah, sedangkan *Tanda Tangan* & *ACC* tidak ikut bertambah.
        - Di `/dosen/perlu-tindakan/tanda-tangan` dan `/dosen/perlu-tindakan/acc`: dokumen Case 1 **TIDAK** boleh muncul di kedua tab ini.
        - Di `/dosen/perlu-tindakan/dari-mahasiswa`: kartu `"Case 1 - ACC TA Lancar Jaya"` tampil dengan label `Langsung ke dosen` dan identitas mahasiswa `Danar Mahasiswa · 4332301001 · 5C`.
-  > **Catatan Langkah 1.2:** `[ ] Sesuai` / `[ ] Tidak Sesuai` — `...`
+  > **Catatan Langkah 1.2:**
+    - 
 
-- [ ] **Langkah 1.3 — Dosen Biasa Meninjau Detail, Zoom PDF, & Menandatangani**
+- [x] **Langkah 1.3 — Dosen Biasa Meninjau Detail, Zoom PDF, & Menandatangani**
   - **Window & Akun:** Window C1 — `budi.santoso@politeknik.ac.id` / `password123` (PIN: `123456`)
   - **URL:** `http://localhost:8000/dosen/perlu-tindakan/dari-mahasiswa`
   - **Aksi:**
@@ -72,9 +74,10 @@ Dokumen ini adalah panduan **klik-per-klik berurutan** khusus untuk menguji **Mo
     3. Klik **Tanda Tangani** → di modal **Pratinjau Hasil Tanda Tangan**, pastikan iframe preview PDF tertempel spesimen TTD Dr. Budi Santoso → klik **Konfirmasi, lanjut ke PIN**.
     4. Masukkan PIN **`123456`** → klik **Tanda Tangani**.
   - **Ekspektasi:** Muncul modal sukses *Dokumen berhasil ditandatangani*; setelah klik *Kembali ke Daftar*, dokumen hilang dari daftar `Dari Mahasiswa`.
-  > **Catatan Langkah 1.3:** `[ ] Sesuai` / `[ ] Tidak Sesuai` — `...`
+  > **Catatan Langkah 1.3:**
+    - 
 
-- [ ] **Langkah 1.4 — Verifikasi Hasil Akhir (`Mahasiswa`, `Dosen Riwayat`, `Publik Kode & Upload PDF`)**
+- [x] **Langkah 1.4 — Verifikasi Hasil Akhir (`Mahasiswa`, `Dosen Riwayat`, `Publik Kode & Upload PDF`)**
   - **Window & Akun:** Window A (`mahasiswa@politeknik.ac.id`), Window C1 (`budi.santoso@politeknik.ac.id`), Window D (Publik tanpa login)
   - **URL & Aksi:**
     1. **Window A (`mahasiswa@`)** di `/my-documents/completed`: dokumen `"Case 1 - ACC TA Lancar Jaya"` tampil berstatus Selesai; klik **Unduh** dan buka PDF-nya untuk memastikan tanda tangan Dr. Budi Santoso & QR tertempel di berkas.
@@ -95,7 +98,7 @@ Dokumen ini adalah panduan **klik-per-klik berurutan** khusus untuk menguji **Mo
 
 > **Tujuan:** Menguji opsi **"Pilih Lainnya"** (`/submissions/create?type=lainnya`) yang tidak mewajibkan penanda `{{...}}`, mengarahkannya ke pejabat struktural (**Kaprodi TI**), memastikan tidak tercampur ke antrean TTD pejabat, dan mengetes tombol cepat **Tanda Tangani** langsung dari kartu.
 
-- [ ] **Langkah 2.1 — Mahasiswa Mengajukan Dokumen via `Lainnya` (`PDF Bebas`)**
+- [x] **Langkah 2.1 — Mahasiswa Mengajukan Dokumen via `Lainnya` (`PDF Bebas`)**
   - **Window & Akun:** Window A — `mahasiswa@politeknik.ac.id` / `password123`
   - **URL:** `http://localhost:8000/submissions/create`
   - **Aksi:**
@@ -104,9 +107,10 @@ Dokumen ini adalah panduan **klik-per-klik berurutan** khusus untuk menguji **Mo
     3. Unggah PDF bebas tanpa penanda `{{...}}` (mis. `public/assets/docs/sample_template.pdf`) — perhatikan badge info menyatakan penanda template tidak diperiksa untuk jenis `Lainnya`.
     4. Isi Perihal `"Case 2 - Logbook Bimbingan Lainnya"`, centang deklarasi, dan klik **Ajukan Dokumen**.
   - **Ekspektasi:** Pengajuan berhasil masuk ke `/my-documents/in-progress` tanpa error penanda template yang hilang.
-  > **Catatan Langkah 2.1:** `[ ] Sesuai` / `[ ] Tidak Sesuai` — `...`
+  > **Catatan Langkah 2.1:**
+    
 
-- [ ] **Langkah 2.2 — Pejabat Struktural Cek Pemisahan Antrean & Filter Jabatan**
+- [x] **Langkah 2.2 — Pejabat Struktural Cek Pemisahan Antrean & Filter Jabatan**
   - **Window & Akun:** Window C2 — `verifikator@politeknik.ac.id` / `password123`
   - **URL:** `/dosen/perlu-tindakan/tanda-tangan` → `/dosen/perlu-tindakan/acc` → `/dosen/perlu-tindakan/dari-mahasiswa`
   - **Aksi & Ekspektasi:**

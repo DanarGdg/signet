@@ -60,13 +60,18 @@ class DocumentWorkflowTest {
     private function tearDown(): void {
         if (!empty($this->cleanupDocIds)) {
             $inClause = implode(',', array_map('intval', $this->cleanupDocIds));
-            $this->db->exec("DELETE FROM letter_numbers WHERE document_id IN ({$inClause})");
-            $this->db->exec("DELETE FROM document_versions WHERE document_id IN ({$inClause})");
-            $this->db->exec("DELETE FROM document_approval_steps WHERE document_id IN ({$inClause})");
-            $this->db->exec("DELETE FROM signatures WHERE document_id IN ({$inClause})");
-            $this->db->exec("DELETE FROM notifications WHERE document_id IN ({$inClause})");
-            $this->db->exec("DELETE FROM audit_logs WHERE document_id IN ({$inClause})");
-            $this->db->exec("DELETE FROM documents WHERE id IN ({$inClause})");
+            $this->db->exec("SELECT set_config('signet.allow_maintenance', 'on', false)");
+            try {
+                $this->db->exec("DELETE FROM letter_numbers WHERE document_id IN ({$inClause})");
+                $this->db->exec("DELETE FROM document_versions WHERE document_id IN ({$inClause})");
+                $this->db->exec("DELETE FROM document_approval_steps WHERE document_id IN ({$inClause})");
+                $this->db->exec("DELETE FROM signatures WHERE document_id IN ({$inClause})");
+                $this->db->exec("DELETE FROM notifications WHERE document_id IN ({$inClause})");
+                $this->db->exec("DELETE FROM audit_logs WHERE document_id IN ({$inClause})");
+                $this->db->exec("DELETE FROM documents WHERE id IN ({$inClause})");
+            } finally {
+                $this->db->exec("SELECT set_config('signet.allow_maintenance', '', false)");
+            }
             $this->cleanupDocIds = [];
         }
         foreach ($this->cleanupFiles as $file) {

@@ -312,10 +312,15 @@ PHP,
             return;
         }
         $ids = implode(',', array_map('intval', $this->cleanupDocIds));
-        $this->db->exec("DELETE FROM notifications WHERE document_id IN ({$ids})");
-        $this->db->exec("DELETE FROM audit_logs WHERE document_id IN ({$ids})");
-        $this->db->exec("DELETE FROM document_approval_steps WHERE document_id IN ({$ids})");
-        $this->db->exec("DELETE FROM documents WHERE id IN ({$ids})");
+        $this->db->exec("SELECT set_config('signet.allow_maintenance', 'on', false)");
+        try {
+            $this->db->exec("DELETE FROM notifications WHERE document_id IN ({$ids})");
+            $this->db->exec("DELETE FROM audit_logs WHERE document_id IN ({$ids})");
+            $this->db->exec("DELETE FROM document_approval_steps WHERE document_id IN ({$ids})");
+            $this->db->exec("DELETE FROM documents WHERE id IN ({$ids})");
+        } finally {
+            $this->db->exec("SELECT set_config('signet.allow_maintenance', '', false)");
+        }
         $this->cleanupDocIds = [];
     }
 }

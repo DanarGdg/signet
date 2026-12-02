@@ -1,16 +1,16 @@
-# 🚀 Panduan Setup Project SIGNET v2 (Setelah Clone)
+# 🚀 Panduan Setup Project SIGNET (PostgreSQL & Laragon)
 
-**SIGNET (Sistem Informasi Generasi & Tanda Tangan Elektronik Terintegrasi) — Generasi ke-2 (v2)**  
-Panduan instalasi, konfigurasi basis data `signet_v2`, kredensial seeder uji, dan tata cara pengujian otomatis alur persuratan digital institusi.
+**SIGNET (Sistem Informasi Generasi & Tanda Tangan Elektronik Terintegrasi)**  
+Panduan instalasi, konfigurasi basis data PostgreSQL `signet_db` di Laragon, kredensial seeder uji, dan tata cara pengujian otomatis alur persuratan digital institusi.
 
 ---
 
 ## 📋 Prasyarat Sistem (Prerequisites)
 
 Sebelum memulai, pastikan komputer Anda telah terinstal:
-- **PHP** versi 8.2 atau lebih baru (disarankan PHP 8.2 / 8.3 / 8.4)
-  - Ekstensi PHP yang aktif: `pdo_mysql`, `mbstring`, `fileinfo`, `gd`, `openssl`, `curl`
-- **MySQL** versi 8.0+ atau **MariaDB** versi 10.5+ (melalui Laragon, XAMPP, atau MySQL Server standalone)
+- **PHP** versi 8.2 atau lebih baru (disarankan PHP 8.2 / 8.3 / 8.4 melalui Laragon)
+  - Ekstensi PHP yang wajib aktif: `pdo_pgsql`, `pgsql`, `mbstring`, `fileinfo`, `gd`, `openssl`, `curl`
+- **PostgreSQL** versi 14+ (melalui Laragon PostgreSQL atau PostgreSQL Server standalone di port `5432`)
 - **Git**
 - Web Browser modern (Chrome, Edge, Firefox)
 
@@ -27,56 +27,82 @@ cd signet
 
 ---
 
-### Langkah 2: Konfigurasi Koneksi Database
-Buka file konfigurasi database di **`config/database.php`**:
-```php
-return [
-    'driver'    => 'mysql',
-    'host'      => '127.0.0.1',
-    'port'      => 3306,
-    'database'  => 'signet_v2', // Database SIGNET v2
-    'username'  => 'root',
-    'password'  => '', // Sesuaikan jika MySQL lokal Anda memiliki password
-    'charset'   => 'utf8mb4',
-    'collation' => 'utf8mb4_unicode_ci',
-    ...
-];
-```
-> [!NOTE]  
-> Jika menggunakan Laragon atau XAMPP default, username adalah `root` dan password kosong `''`. Pastikan nama database mengarah ke **`signet_v2`**.
-
----
-
-### Langkah 3: Membuat & Mengimpor Database `signet_v2`
-
-Sumber kebenaran tunggal (*single source of truth*) skema basis data institusi terpusat pada **`database/schema_v2.sql`** dan data awal pengujian pada **`database/seeds_v2.sql`**.
-
-#### Opsi A: Melalui Terminal / CLI (Cepat & Disarankan)
-1. Buka MySQL CLI dan buat database:
-   ```sql
-   CREATE DATABASE signet_v2 CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+### Langkah 2: Aktifkan Ekstensi `pdo_pgsql` dan `pgsql` di PHP Laragon
+1. Buka **Laragon** → klik **Menu** (ikon gerigi / klik kanan di panel Laragon) → **PHP** → **Extensions**.
+2. Pastikan **`pdo_pgsql`** dan **`pgsql`** tercentang (aktif).
+3. Alternatif manual: buka `php.ini` (via Laragon → **PHP** → **php.ini**), pastikan baris berikut tidak diberi tanda komentar (`;`):
+   ```ini
+   extension=pdo_pgsql
+   extension=pgsql
    ```
-2. Impor struktur tabel (**`schema_v2.sql`**) dan data awal (**`seeds_v2.sql`**):
+4. Verifikasi melalui terminal:
    ```bash
-   mysql -u root signet_v2 < database/schema_v2.sql
-   mysql -u root signet_v2 < database/seeds_v2.sql
+   php -m | findstr pgsql
    ```
-   *(Tambahkan `-p` jika MySQL Anda menggunakan password: `mysql -u root -p signet_v2 < ...`)*
-
-#### Opsi B: Melalui phpMyAdmin (Tampilan Grafis)
-1. Buka browser dan akses **`http://localhost/phpmyadmin`**.
-2. Klik tab **Databases / Basis data**, masukkan nama database: `signet_v2`, lalu klik **Create / Buat**.
-3. Pilih database `signet_v2` di bilah kiri.
-4. Klik tab **Import**:
-   - Pilih file `database/schema_v2.sql` -> klik tombol **Import** di bagian bawah.
-5. Ulangi untuk file seeder:
-   - Pilih tab **Import** kembali -> pilih file `database/seeds_v2.sql` -> klik **Import**.
+   Pastikan muncul `pdo_pgsql` dan `pgsql`.
 
 ---
 
-### Langkah 4: Menjalankan Server Lokal
+### Langkah 3: Konfigurasi `.env` & Koneksi Database
+Salin berkas `.env.example` menjadi `.env` di root direktori project:
+```bash
+copy .env.example .env
+```
+Sesuaikan isi `.env` untuk koneksi PostgreSQL lokal Anda:
+```dotenv
+DB_DRIVER=pgsql
+DB_HOST=127.0.0.1
+DB_PORT=5432
+DB_DATABASE=signet_db
+DB_USERNAME=postgres
+DB_PASSWORD=
+```
+Konfigurasi pada [config/database.php](config/database.php) membaca variabel dari `.env` secara otomatis.
 
-Aplikasi SIGNET dijalankan secara eksklusif menggunakan **PHP Built-in Server** dengan menunjuk direktori `public` sebagai document root.
+---
+
+### Langkah 4: Membuat & Memuat Database `signet_db` (Urutan Wajib)
+
+> [!IMPORTANT]  
+> Urutan pemuatan basis data PostgreSQL **wajib** mengikuti urutan:  
+> **1. Skema (`database/schema.sql`) → 2. Objek PL/pgSQL (`database/plpgsql.sql`) → 3. Seeder (`database/seeds.sql`, dll.)**.
+
+#### Opsi A: Melalui Terminal / `psql` CLI (Disarankan)
+1. Pastikan layanan **PostgreSQL** sudah berjalan di Laragon pada port **`5432`**.
+2. Buat basis data `signet_db`:
+   ```bash
+   psql -U postgres -h 127.0.0.1 -p 5432 -c "CREATE DATABASE signet_db;"
+   ```
+3. Muat skema, objek PL/pgSQL, dan seeder secara berurutan:
+   ```bash
+   psql -U postgres -h 127.0.0.1 -p 5432 -d signet_db -f database/schema.sql
+   psql -U postgres -h 127.0.0.1 -p 5432 -d signet_db -f database/plpgsql.sql
+   psql -U postgres -h 127.0.0.1 -p 5432 -d signet_db -f database/seeds.sql
+   ```
+   Atau gunakan skrip seeder PHP bawaan setelah memuat `schema.sql` dan `plpgsql.sql`:
+   ```bash
+   php bin/run-seeder.php
+   ```
+
+#### Opsi B: Melalui Klien GUI Laragon (HeidiSQL)
+1. Buka **HeidiSQL** dari panel Laragon (klik tombol **Database**).
+2. Buat sesi koneksi baru dengan pengaturan:
+   - **Network type**: `PostgreSQL (TCP/IP)`
+   - **Hostname / IP**: `127.0.0.1`
+   - **User**: `postgres`
+   - **Password**: *(kosongkan atau isi sesuai password PostgreSQL Anda)*
+   - **Port**: `5432`
+3. Klik **Open**, lalu buat database baru bernama **`signet_db`**.
+4. Pilih database `signet_db`, buka menu **File → Run SQL file...** dan jalankan secara berurutan:
+   1. `database/schema.sql`
+   2. `database/plpgsql.sql`
+   3. `database/seeds.sql`
+
+---
+
+### Langkah 5: Menjalankan Server Lokal
+
+Aplikasi SIGNET dijalankan menggunakan **PHP Built-in Server** dengan menunjuk direktori `public` sebagai document root.
 
 Buka terminal di root direktori project `signet`, lalu jalankan:
 ```bash
@@ -95,7 +121,7 @@ Akses aplikasi melalui web browser di:
 
 ## 🔑 Akun Uji Coba Default (Seeder Credentials)
 
-Berdasarkan Keputusan Arsitektur [ADR 0001](docs/adr/0001-harmonisasi-peran-pengguna-dan-pemisahan-tahapan-persetujuan.md), peran akun otentikasi diselaraskan menjadi 3 peran tunggal: **`mahasiswa`**, **`dosen`**, dan **`staff_tu`**. Tindakan verifikasi (ACC) dan tanda tangan digital ditangani oleh akun ber-role `dosen` berdasarkan penugasan tahapan dokumen.
+Berdasarkan Keputusan Arsitektur [ADR 0001](docs/adr/0001-harmonisasi-peran-pengguna-dan-pemisahan-tahapan-persetujuan.md), peran akun otentikasi diselaraskan menjadi **`mahasiswa`**, **`dosen`**, **`staff_tu`**, dan **`admin`**.
 
 - Kata sandi (*password*) default untuk seluruh akun: **`password123`**
 - PIN keamanan 6 digit tanda tangan default: **`123456`**
@@ -115,21 +141,32 @@ Berdasarkan Keputusan Arsitektur [ADR 0001](docs/adr/0001-harmonisasi-peran-peng
 
 ## 🧪 Pengujian Otomatis (Automated Testing)
 
-SIGNET v2 dilengkapi dengan runner pengujian mandiri untuk menjamin keandalan *state machine*, integritas alur dokumen, dan ketersediaan seluruh rute HTTP.
+SIGNET dilengkapi dengan runner pengujian mandiri di atas PostgreSQL `signet_db`:
 
-### 1. Pengujian State Machine & Alur Dokumen (`test-workflow.php`)
-Menguji siklus hidup dokumen penuh (pengajuan pejabat, persetujuan bertingkat, siklus revisi, penolakan & penarikan, rollback atomik saat kegagalan ttd, validasi PIN 6-digit, tanda tangan mandiri/self-sign, dan alokasi nomor surat resmi atomik):
+### 1. Seluruh Pengujian Unit & Integrasi (`run-all-unit-tests.php`)
+```bash
+php bin/run-all-unit-tests.php
+```
+
+### 2. Pengujian State Machine & Alur Dokumen (`test-workflow.php`)
 ```bash
 php bin/test-workflow.php
 ```
-*Ekspektasi: 10/10 skenario pengujian lolos (100% PASS).*
 
-### 2. Pengujian HTTP Route Smoke Test (`smoke-test.php`)
-Menguji seluruh 78 rute GET aplikasi di berbagai role pengguna (Guest, Mahasiswa, Staff TU, Dosen) untuk memastikan tidak ada rute yang mengalami kesalahan fatal (HTTP 500/Crash):
+### 3. Pengujian Perutean Master Admin (`test-master-admin-routing.php`)
+```bash
+php bin/test-master-admin-routing.php
+```
+
+### 4. Pengujian Tampilan Dinamis (`test-dynamic-views.php`)
+```bash
+php bin/test-dynamic-views.php
+```
+
+### 5. Pengujian HTTP Route Smoke Test (`smoke-test.php`)
 ```bash
 php bin/smoke-test.php
 ```
-*Ekspektasi: 78/78 rute berstatus HTTP 200 atau 302 yang valid (100% PASS, 0 FAIL).*
 
 ---
 
@@ -138,25 +175,31 @@ php bin/smoke-test.php
 ```
 signet/
 ├── app/
-│   ├── Controllers/       # Controller logika MVC (Auth, Mahasiswa, Staff, Dosen, dll)
+│   ├── Controllers/       # Controller logika MVC (Auth, Mahasiswa, Staff, Dosen, Admin, dll)
 │   ├── Helpers/           # Utility helpers (Session, Flash, Validator, functions.php)
-│   ├── Models/            # Model representasi data v2 (Document, User, StaffSubmission, dll)
+│   ├── Models/            # Model representasi data (Document, User, StaffSubmission, dll)
 │   ├── Services/          # Layanan bisnis inti (DocumentWorkflow, LetterNumberService, dll)
-│   └── Views/             # Tampilan PHP native preserved (auth, mahasiswa, staff, dosen, layouts)
+│   └── Views/             # Tampilan PHP native (auth, mahasiswa, staff, dosen, admin, layouts)
 ├── bin/
-│   ├── smoke-test.php     # Skrip pengujian mandiri 78 rute HTTP GET
-│   └── test-workflow.php  # Pengujian otomatis state machine alur dokumen & nomor surat
+│   ├── run-all-unit-tests.php         # Runner seluruh pengujian unit & integrasi
+│   ├── run-single-test.php            # Runner satu berkas pengujian unit
+│   ├── run-seeder.php                 # Runner seeder PostgreSQL
+│   ├── smoke-test.php                 # Skrip pengujian mandiri rute HTTP GET
+│   ├── test-dynamic-views.php         # Pengujian tampilan dinamis
+│   ├── test-master-admin-routing.php  # Pengujian perutean Master Admin
+│   └── test-workflow.php              # Pengujian otomatis state machine alur dokumen
 ├── config/
 │   ├── app.php            # Pengaturan umum aplikasi
-│   ├── database.php       # Konfigurasi koneksi MySQL (signet_v2)
+│   ├── database.php       # Konfigurasi koneksi PostgreSQL (membaca .env)
 │   └── routes.php         # Definisi jalur URL dan middleware route guard
 ├── core/                  # Core MVC Engine (App, Router, Controller, Model, Database PDO)
 ├── database/
-│   ├── schema_v2.sql      # Single source of truth skema DDL SIGNET v2 (16 tabel & views)
-│   └── seeds_v2.sql       # Data seeder komprehensif (unit, user, kredensial, dokumen uji, tiket)
+│   ├── schema.sql         # Single source of truth skema DDL PostgreSQL SIGNET
+│   ├── plpgsql.sql        # Stored procedures, functions, dan triggers PL/pgSQL
+│   └── seeds.sql          # Data seeder komprehensif (unit, user, kredensial, dokumen uji)
 ├── docs/
-│   ├── adr/               # Architecture Decision Records (ADR 0001 - 0009)
-│   └── db-redesign/       # Dokumentasi perancangan basis data v2 & migration map
+│   ├── adr/               # Architecture Decision Records (ADR)
+│   └── db-redesign/       # Dokumentasi perancangan basis data & migration map
 ├── public/                # Document root server (index.php, css, js, assets, qrcodes)
 └── storage/               # Direktori berkas dinamis (dokumen pengajuan, template, tanda tangan)
 ```
@@ -165,22 +208,19 @@ signet/
 
 ## ❓ Troubleshooting (Kendala Umum)
 
-### 1. Pesan "Database connection failed / SQLSTATE[HY000]"
-- Pastikan MySQL Service sudah berjalan di Laragon/XAMPP.
-- Periksa kembali host, port, username, dan password pada [config/database.php](config/database.php).
-- Pastikan basis data `signet_v2` sudah dibuat dan diimpor menggunakan `database/schema_v2.sql` dan `database/seeds_v2.sql`.
+### 1. Pesan `"could not find driver"` atau `"SQLSTATE[08006]"`
+- Pastikan ekstensi `pdo_pgsql` dan `pgsql` sudah aktif di PHP Laragon (`php -m | findstr pgsql`).
+- Pastikan layanan **PostgreSQL** sudah berjalan di Laragon pada port **`5432`**.
+- Periksa kembali `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME`, dan `DB_PASSWORD` pada berkas `.env`.
+- Pastikan basis data `signet_db` sudah dibuat dan dimuat berurutan: `database/schema.sql` → `database/plpgsql.sql` → `database/seeds.sql`.
 
 ### 2. Gagal Login dengan Kredensial Seeder Default
-- Pastikan Anda telah mengimpor berkas [database/seeds_v2.sql](database/seeds_v2.sql) versi terbaru.
-- Jika sebelumnya pernah memodifikasi data, impor ulang kedua berkas:
-  ```bash
-  mysql -u root signet_v2 < database/schema_v2.sql
-  mysql -u root signet_v2 < database/seeds_v2.sql
-  ```
+- Pastikan Anda telah memuat `database/seeds.sql` versi terbaru.
+- Jika perlu reset data, muat ulang `schema.sql`, `plpgsql.sql`, dan `seeds.sql`.
 
 ### 3. Tampilan CSS / Aset Tidak Muncul (404 Not Found)
 - Pastikan Anda menjalankan server tepat di root direktori project `signet` dengan menyertakan flag `-t public`:
   ```bash
   php -S localhost:8000 -t public
   ```
-- Jika dijalankan tanpa `-t public` (misal hanya `php -S localhost:8000`), berkas aset di dalam folder `public/` tidak akan terpanggil dan halaman akan kehilangan styling.
+- Jika dijalankan tanpa `-t public`, berkas aset di dalam folder `public/` tidak akan terpanggil dan halaman akan kehilangan styling.

@@ -61,6 +61,7 @@ class StaffDocumentPreviewAuthorizationTest {
                 :applicant_type, :applicant_user_id, :applicant_unit_id,
                 :route_type, :status, 1, :file_path, NOW(), NOW()
             )
+            RETURNING id
         ");
 
         $code = 'TEST-PREV-' . uniqid();
@@ -78,7 +79,7 @@ class StaffDocumentPreviewAuthorizationTest {
             'file_path'         => $attributes['file_path'] ?? 'storage/templates/template_pengantar_magang_prodi_TI.pdf',
         ]);
 
-        return (int) $this->db->lastInsertId();
+        return (int) $stmt->fetchColumn();
     }
 
     private function deleteDocument(int $docId): void {
@@ -119,9 +120,10 @@ class StaffDocumentPreviewAuthorizationTest {
         $userStmt = $this->db->prepare("
             INSERT INTO users (email, password, role, is_active, created_at, updated_at)
             VALUES (:email, 'secret', 'staff_tu', 1, NOW(), NOW())
+            RETURNING id
         ");
         $userStmt->execute(['email' => $testEmail]);
-        $unresolvedStaffUserId = (int) $this->db->lastInsertId();
+        $unresolvedStaffUserId = (int) $userStmt->fetchColumn();
 
         $docId = $this->createTemporaryDocument([
             'created_by'                 => $unresolvedStaffUserId,
