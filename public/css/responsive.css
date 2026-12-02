@@ -192,9 +192,20 @@
         color: var(--primary);
     }
 
-    .quick-action-grid {
+    .quick-action-grid,
+    .template-grid {
         grid-template-columns: repeat(2, 1fr) !important;
         gap: 14px !important;
+    }
+
+    .detail-bottom-grid {
+        flex-direction: column !important;
+    }
+
+    .detail-bottom-grid > [data-section="editing-rules"],
+    .detail-bottom-grid > [data-section="document-flow"] {
+        width: 100% !important;
+        min-width: 0 !important;
     }
 
     .topbar {
@@ -224,9 +235,15 @@
 
 /* 3. Breakpoint: Mobile Landscape / Portrait (<= 768px) */
 @media (max-width: 768px) {
-    .quick-action-grid {
+    .quick-action-grid,
+    .template-grid {
         grid-template-columns: 1fr !important;
         gap: 12px !important;
+    }
+
+    .template-preview-iframe {
+        height: 60vh !important;
+        min-height: 400px !important;
     }
 
     .dashboard-header h1 {

@@ -138,6 +138,38 @@
             margin-top: 40px;
             page-break-inside: avoid;
         }
+        @media (max-width: 768px) {
+            body {
+                padding: 12px 8px;
+            }
+            .a4-sheet {
+                padding: 24px 18px;
+                min-height: auto;
+                overflow-x: hidden;
+            }
+            .kop-header {
+                flex-direction: column;
+                text-align: center;
+                gap: 10px;
+            }
+            .kop-logo {
+                width: 60px;
+                height: 60px;
+            }
+            .signatures-grid {
+                grid-template-columns: 1fr;
+                gap: 20px;
+            }
+            .watermark {
+                font-size: 36px;
+            }
+            .doc-meta-table td.col-label {
+                width: 80px;
+            }
+            .doc-meta-table td {
+                word-break: break-word;
+            }
+        }
         .sig-box {
             display: flex;
             flex-direction: column;

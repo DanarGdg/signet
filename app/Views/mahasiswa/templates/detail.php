@@ -311,6 +311,7 @@ $hasUpperRuleSections = $editableRules !== [] || $restrictedRules !== [] || $pla
 
     <?php if ($canPreviewInline): ?>
         <iframe
+            class="template-preview-iframe"
             src="<?= e($previewUrl) ?>"
             title="Pratinjau <?= e($templateName) ?>"
             style="width: 100%; height: 80vh; min-height: 700px; border: 0; display: block;"
