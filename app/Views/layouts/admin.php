@@ -11,10 +11,10 @@
     <link rel="stylesheet" href="<?= asset('css/components.css') ?>">
     <link rel="stylesheet" href="<?= asset('css/staff.css') ?>">
     <link rel="stylesheet" href="<?= asset('css/admin-global.css') ?>">
-    <link rel="stylesheet" href="<?= asset('css/responsive.css') ?>">
     <?php foreach (($stylesheets ?? []) as $stylesheet): ?>
         <link rel="stylesheet" href="<?= asset($stylesheet) ?>">
     <?php endforeach; ?>
+    <link rel="stylesheet" href="<?= asset('css/responsive.css') ?>">
 </head>
 <body class="app-layout admin-layout">
     <!-- Mobile Sidebar Backdrop Overlay -->

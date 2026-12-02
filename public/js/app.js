@@ -3,20 +3,64 @@
  */
 
 document.addEventListener('DOMContentLoaded', function () {
-    // 1. Mobile Sidebar Toggle
+    // 1. Mobile Sidebar Toggle, Backdrop & Scroll Lock
     const toggleBtn = document.querySelector('.sidebar-toggle-btn');
     const sidebar = document.querySelector('.sidebar');
+    const backdrop = document.getElementById('sidebarBackdrop');
+
+    window.openMobileSidebar = function () {
+        if (!sidebar) return;
+        sidebar.classList.add('open');
+        if (backdrop) backdrop.classList.add('active');
+        document.body.classList.add('sidebar-open');
+        if (toggleBtn) toggleBtn.setAttribute('aria-expanded', 'true');
+    };
+
+    window.closeMobileSidebar = function () {
+        if (!sidebar) return;
+        sidebar.classList.remove('open');
+        if (backdrop) backdrop.classList.remove('active');
+        document.body.classList.remove('sidebar-open');
+        if (toggleBtn) toggleBtn.setAttribute('aria-expanded', 'false');
+    };
+
+    window.toggleMobileSidebar = function () {
+        if (!sidebar) return;
+        if (sidebar.classList.contains('open')) {
+            window.closeMobileSidebar();
+        } else {
+            window.openMobileSidebar();
+        }
+    };
 
     if (toggleBtn && sidebar) {
-        toggleBtn.addEventListener('click', function () {
-            sidebar.classList.toggle('open');
+        toggleBtn.setAttribute('aria-expanded', 'false');
+        toggleBtn.addEventListener('click', function (e) {
+            e.stopPropagation();
+            window.toggleMobileSidebar();
         });
 
         // Tutup sidebar saat klik di luar area mobile
         document.addEventListener('click', function (e) {
             if (!sidebar.contains(e.target) && !toggleBtn.contains(e.target) && sidebar.classList.contains('open')) {
-                sidebar.classList.remove('open');
+                window.closeMobileSidebar();
             }
+        });
+
+        // Tutup sidebar saat menekan tombol Escape
+        document.addEventListener('keydown', function (e) {
+            if (e.key === 'Escape' && sidebar.classList.contains('open')) {
+                window.closeMobileSidebar();
+            }
+        });
+
+        // Tutup sidebar saat memilih tautan menu pada viewport mobile
+        sidebar.querySelectorAll('a[href]').forEach(function (link) {
+            link.addEventListener('click', function () {
+                if (window.innerWidth <= 992 && sidebar.classList.contains('open')) {
+                    window.closeMobileSidebar();
+                }
+            });
         });
     }
 
