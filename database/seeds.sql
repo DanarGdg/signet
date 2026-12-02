@@ -785,7 +785,7 @@ INSERT INTO positions (id, name, academic_unit_id, lecturer_id, status, start_da
 (1104, 'Kajur', 104, 2104, 'definitif', '2024-01-01', NULL),
 (1105, 'Kajur', 105, 2105, 'definitif', '2024-01-01', NULL),
 (1106, 'Kajur', 106, 2106, 'definitif', '2024-01-01', NULL)
-ON CONFLICT (code) DO UPDATE SET
+ON CONFLICT (id) DO UPDATE SET
     name = EXCLUDED.name,
     academic_unit_id = EXCLUDED.academic_unit_id,
     lecturer_id = EXCLUDED.lecturer_id,
@@ -802,7 +802,7 @@ INSERT INTO positions (id, name, academic_unit_id, lecturer_id, status, start_da
 (2104, 'Sekretaris Jurusan', 104, 2154, 'definitif', '2024-01-01', NULL),
 (2105, 'Sekretaris Jurusan', 105, 2155, 'definitif', '2024-01-01', NULL),
 (2106, 'Sekretaris Jurusan', 106, 2156, 'definitif', '2024-01-01', NULL)
-ON CONFLICT (code) DO UPDATE SET
+ON CONFLICT (id) DO UPDATE SET
     name = EXCLUDED.name,
     academic_unit_id = EXCLUDED.academic_unit_id,
     lecturer_id = EXCLUDED.lecturer_id,
@@ -863,7 +863,7 @@ INSERT INTO positions (id, name, academic_unit_id, lecturer_id, status, start_da
 (3231, 'Kaprodi', 231, 2231, 'definitif', '2024-01-01', NULL),
 (3232, 'Kaprodi', 232, 2232, 'definitif', '2024-01-01', NULL),
 (3233, 'Kaprodi', 233, 2233, 'definitif', '2024-01-01', NULL)
-ON CONFLICT (code) DO UPDATE SET
+ON CONFLICT (id) DO UPDATE SET
     name = EXCLUDED.name,
     academic_unit_id = EXCLUDED.academic_unit_id,
     lecturer_id = EXCLUDED.lecturer_id,
@@ -922,6 +922,8 @@ ON CONFLICT (id) DO UPDATE SET
     format_rules = EXCLUDED.format_rules;
 
 -- Jenis sistem tersembunyi untuk pengajuan "Lainnya" langsung ke dosen
+SELECT setval(pg_get_serial_sequence('document_types', 'id'), COALESCE((SELECT MAX(id) FROM document_types), 1), (SELECT MAX(id) IS NOT NULL FROM document_types));
+
 INSERT INTO document_types (
     name, code, category, review_scope, academic_unit_id,
     requires_letter_number, description, is_active
