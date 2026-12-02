@@ -8,7 +8,7 @@
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
 }
 
-@media (max-width: 700px) {
+@media (max-width: 768px) {
     #modalEditProdi .admin-form-grid,
     #modalTambahProdi .admin-form-grid {
         grid-template-columns: 1fr;

@@ -795,7 +795,7 @@
     color: var(--admin-header);
 }
 
-@media (max-width: 900px) {
+@media (max-width: 768px) {
     .admin-form-grid {
         grid-template-columns: 1fr;
     }
@@ -807,5 +807,20 @@
 
     .admin-page-title {
         font-size: 26px;
+    }
+
+    .admin-page-header {
+        flex-wrap: wrap;
+        gap: 12px;
+    }
+}
+
+@media (max-width: 576px) {
+    .admin-page-title {
+        font-size: 22px;
+    }
+
+    .admin-page-desc {
+        font-size: 15px;
     }
 }

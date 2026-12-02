@@ -265,7 +265,7 @@
     font-size: 12px;
 }
 
-@media (max-width: 720px) {
+@media (max-width: 768px) {
     .admin-user-filter {
         align-items: stretch;
     }
@@ -273,6 +273,7 @@
     .admin-user-filter > label,
     .admin-user-filter .admin-user-search {
         flex: 1 1 100%;
+        min-width: 0;
     }
 
     .modal-signet-body .admin-form-grid {
@@ -281,6 +282,23 @@
 
     .admin-user-actions {
         min-width: 0;
+        flex-wrap: wrap;
     }
 
+    .admin-user-actions button,
+    .admin-user-actions a,
+    .admin-icon-btn {
+        min-width: 40px;
+        min-height: 40px;
+    }
+}
+
+@media (max-width: 576px) {
+    .admin-user-unit-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .modal-signet-footer {
+        flex-wrap: wrap;
+    }
 }
