@@ -237,7 +237,7 @@ CREATE OR REPLACE PROCEDURE sp_update_position_with_history(
     IN  p_end_date         DATE DEFAULT NULL,
     IN  p_notes            TEXT DEFAULT 'Perubahan pejabat penugasan oleh Master Admin.',
     IN  p_changed_by       INT DEFAULT NULL,
-    OUT p_affected_count   INT DEFAULT 0
+    INOUT p_affected_count INT DEFAULT 0
 )
 LANGUAGE plpgsql
 AS $$
@@ -557,3 +557,163 @@ DROP TRIGGER IF EXISTS trg_documents_audit_fallback ON documents;
 CREATE TRIGGER trg_documents_audit_fallback
     AFTER INSERT OR UPDATE OF status OR DELETE ON documents
     FOR EACH ROW EXECUTE FUNCTION fn_audit_documents_fallback();
+
+-- ============================================================================
+-- 11. Trigger Immutability Versi Berkas Final (document_versions)
+-- ============================================================================
+CREATE OR REPLACE FUNCTION fn_prevent_final_document_version_mutation()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+AS $$
+BEGIN
+    IF COALESCE(current_setting('signet.allow_maintenance', true), '') = 'on' THEN
+        RETURN COALESCE(NEW, OLD);
+    END IF;
+
+    RAISE EXCEPTION 'Versi berkas final (id=%, document_id=%) bersifat immutable dan tidak dapat diubah atau dihapus.',
+        OLD.id, OLD.document_id;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS trg_document_versions_immutable_final ON document_versions;
+CREATE TRIGGER trg_document_versions_immutable_final
+    BEFORE UPDATE OR DELETE ON document_versions
+    FOR EACH ROW
+    WHEN (OLD.is_final = 1)
+    EXECUTE FUNCTION fn_prevent_final_document_version_mutation();
+
+-- ============================================================================
+-- 12. Trigger Immutability Append-Only Log Audit (audit_logs)
+-- ============================================================================
+CREATE OR REPLACE FUNCTION fn_prevent_audit_log_mutation()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+AS $$
+BEGIN
+    IF COALESCE(current_setting('signet.allow_maintenance', true), '') = 'on' THEN
+        RETURN COALESCE(NEW, OLD);
+    END IF;
+
+    IF TG_OP = 'UPDATE' THEN
+        -- Izinkan pengosongan kolom referensi akibat ON DELETE SET NULL
+        IF NEW.id IS NOT DISTINCT FROM OLD.id
+           AND NEW.action IS NOT DISTINCT FROM OLD.action
+           AND NEW.description IS NOT DISTINCT FROM OLD.description
+           AND NEW.ip_address IS NOT DISTINCT FROM OLD.ip_address
+           AND NEW.user_agent IS NOT DISTINCT FROM OLD.user_agent
+           AND NEW.object_label IS NOT DISTINCT FROM OLD.object_label
+           AND NEW.changes_json IS NOT DISTINCT FROM OLD.changes_json
+           AND NEW.created_at IS NOT DISTINCT FROM OLD.created_at
+           AND (NEW.user_id IS NOT DISTINCT FROM OLD.user_id OR NEW.user_id IS NULL)
+           AND (NEW.document_id IS NOT DISTINCT FROM OLD.document_id OR NEW.document_id IS NULL)
+           AND (NEW.academic_unit_id IS NOT DISTINCT FROM OLD.academic_unit_id OR NEW.academic_unit_id IS NULL)
+        THEN
+            RETURN NEW;
+        END IF;
+
+        RAISE EXCEPTION 'Log audit (id=%) bersifat append-only dan tidak dapat diubah.', OLD.id;
+    END IF;
+
+    RAISE EXCEPTION 'Log audit (id=%) bersifat append-only dan tidak dapat dihapus.', OLD.id;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS trg_audit_logs_append_only ON audit_logs;
+CREATE TRIGGER trg_audit_logs_append_only
+    BEFORE UPDATE OR DELETE ON audit_logs
+    FOR EACH ROW
+    EXECUTE FUNCTION fn_prevent_audit_log_mutation();
+
+-- ============================================================================
+-- 13. Trigger Immutability Status Terminal Dokumen (documents)
+-- ============================================================================
+CREATE OR REPLACE FUNCTION fn_prevent_terminal_document_reopen()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+AS $$
+BEGIN
+    IF COALESCE(current_setting('signet.allow_maintenance', true), '') = 'on' THEN
+        RETURN NEW;
+    END IF;
+
+    RAISE EXCEPTION 'Dokumen (id=%) dengan status terminal (%) tidak dapat dibuka ulang ke status (%).',
+        OLD.id, OLD.status, NEW.status;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS trg_documents_terminal_status_immutable ON documents;
+CREATE TRIGGER trg_documents_terminal_status_immutable
+    BEFORE UPDATE OF status ON documents
+    FOR EACH ROW
+    WHEN (OLD.status IN ('signed', 'rejected', 'withdrawn') AND NEW.status IS DISTINCT FROM OLD.status)
+    EXECUTE FUNCTION fn_prevent_terminal_document_reopen();
+
+-- ============================================================================
+-- 14. Hak Akses Eksekusi Subprogram PL/pgSQL
+-- ============================================================================
+GRANT EXECUTE ON FUNCTION fn_roman_month TO PUBLIC;
+GRANT EXECUTE ON FUNCTION fn_format_letter_number TO PUBLIC;
+GRANT EXECUTE ON FUNCTION fn_applicant_display TO PUBLIC;
+GRANT EXECUTE ON FUNCTION fn_applicant_identifier TO PUBLIC;
+GRANT EXECUTE ON FUNCTION fn_set_updated_at TO PUBLIC;
+GRANT EXECUTE ON FUNCTION fn_audit_documents_fallback TO PUBLIC;
+GRANT EXECUTE ON FUNCTION fn_prevent_final_document_version_mutation TO PUBLIC;
+GRANT EXECUTE ON FUNCTION fn_prevent_audit_log_mutation TO PUBLIC;
+GRANT EXECUTE ON FUNCTION fn_prevent_terminal_document_reopen TO PUBLIC;
+
+GRANT EXECUTE ON PROCEDURE sp_normalize_letter_pattern TO PUBLIC;
+GRANT EXECUTE ON PROCEDURE sp_allocate_letter_number TO PUBLIC;
+GRANT EXECUTE ON PROCEDURE sp_update_position_with_history TO PUBLIC;
+GRANT EXECUTE ON PROCEDURE sp_log_audit TO PUBLIC;
+
+-- ============================================================================
+-- 15. View Inspeksi Katalog Subprogram dan Trigger PL/pgSQL
+-- ============================================================================
+CREATE OR REPLACE VIEW v_signet_plpgsql_routines AS
+SELECT
+    n.nspname AS schema_name,
+    p.proname AS routine_name,
+    CASE p.prokind
+        WHEN 'f' THEN 'FUNCTION'
+        WHEN 'p' THEN 'PROCEDURE'
+        ELSE p.prokind::TEXT
+    END AS routine_type,
+    pg_get_function_identity_arguments(p.oid) AS arguments,
+    r.data_type AS return_type,
+    p.prosecdef AS security_definer
+FROM pg_proc p
+JOIN pg_namespace n ON n.oid = p.pronamespace
+LEFT JOIN information_schema.routines r
+    ON r.routine_schema = n.nspname
+   AND r.routine_name = p.proname
+WHERE n.nspname = 'public'
+  AND (p.proname LIKE 'fn_%' OR p.proname LIKE 'sp_%');
+
+CREATE OR REPLACE VIEW v_signet_plpgsql_triggers AS
+SELECT
+    n.nspname AS schema_name,
+    c.relname AS table_name,
+    t.tgname AS trigger_name,
+    p.proname AS function_name,
+    CASE t.tgenabled
+        WHEN 'O' THEN 'ORIGIN'
+        WHEN 'D' THEN 'DISABLED'
+        WHEN 'R' THEN 'REPLICA'
+        WHEN 'A' THEN 'ALWAYS'
+        ELSE t.tgenabled::TEXT
+    END AS trigger_state,
+    it.event_manipulation,
+    it.action_timing
+FROM pg_trigger t
+JOIN pg_class c ON c.oid = t.tgrelid
+JOIN pg_namespace n ON n.oid = c.relnamespace
+JOIN pg_proc p ON p.oid = t.tgfoid
+LEFT JOIN information_schema.triggers it
+    ON it.trigger_schema = n.nspname
+   AND it.event_object_table = c.relname
+   AND it.trigger_name = t.tgname
+WHERE n.nspname = 'public'
+  AND NOT t.tgisinternal;
+
+GRANT SELECT ON v_signet_plpgsql_routines TO PUBLIC;
+GRANT SELECT ON v_signet_plpgsql_triggers TO PUBLIC;
