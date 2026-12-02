@@ -135,11 +135,11 @@ ON CONFLICT (id) DO UPDATE SET
 -- ----------------------------------------------------------------------------
 -- 6. Sinkronisasi Sequence PostgreSQL
 -- ----------------------------------------------------------------------------
-SELECT setval(pg_get_serial_sequence('academic_units', 'id'), COALESCE((SELECT MAX(id) FROM academic_units), 1));
-SELECT setval(pg_get_serial_sequence('users', 'id'), COALESCE((SELECT MAX(id) FROM users), 1));
-SELECT setval(pg_get_serial_sequence('staff', 'id'), COALESCE((SELECT MAX(id) FROM staff), 1));
-SELECT setval(pg_get_serial_sequence('students', 'id'), COALESCE((SELECT MAX(id) FROM students), 1));
-SELECT setval(pg_get_serial_sequence('lecturers', 'id'), COALESCE((SELECT MAX(id) FROM lecturers), 1));
-SELECT setval(pg_get_serial_sequence('lecturer_affiliations', 'id'), COALESCE((SELECT MAX(id) FROM lecturer_affiliations), 1));
-SELECT setval(pg_get_serial_sequence('document_types', 'id'), COALESCE((SELECT MAX(id) FROM document_types), 1));
-SELECT setval(pg_get_serial_sequence('approval_routes', 'id'), COALESCE((SELECT MAX(id) FROM approval_routes), 1));
+SELECT setval(pg_get_serial_sequence('academic_units', 'id'), COALESCE((SELECT MAX(id) FROM academic_units), 1), (SELECT MAX(id) IS NOT NULL FROM academic_units));
+SELECT setval(pg_get_serial_sequence('users', 'id'), COALESCE((SELECT MAX(id) FROM users), 1), (SELECT MAX(id) IS NOT NULL FROM users));
+SELECT setval(pg_get_serial_sequence('staff', 'id'), COALESCE((SELECT MAX(id) FROM staff), 1), (SELECT MAX(id) IS NOT NULL FROM staff));
+SELECT setval(pg_get_serial_sequence('students', 'id'), COALESCE((SELECT MAX(id) FROM students), 1), (SELECT MAX(id) IS NOT NULL FROM students));
+SELECT setval(pg_get_serial_sequence('lecturers', 'id'), COALESCE((SELECT MAX(id) FROM lecturers), 1), (SELECT MAX(id) IS NOT NULL FROM lecturers));
+SELECT setval(pg_get_serial_sequence('lecturer_affiliations', 'id'), COALESCE((SELECT MAX(id) FROM lecturer_affiliations), 1), (SELECT MAX(id) IS NOT NULL FROM lecturer_affiliations));
+SELECT setval(pg_get_serial_sequence('document_types', 'id'), COALESCE((SELECT MAX(id) FROM document_types), 1), (SELECT MAX(id) IS NOT NULL FROM document_types));
+SELECT setval(pg_get_serial_sequence('approval_routes', 'id'), COALESCE((SELECT MAX(id) FROM approval_routes), 1), (SELECT MAX(id) IS NOT NULL FROM approval_routes));

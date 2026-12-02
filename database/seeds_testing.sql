@@ -51,6 +51,10 @@
 --   8. Notifikasi & Audit Logs (Riwayat Dosen 30 hari & Log Aktivitas Staff).
 -- ============================================================================
 
+BEGIN;
+SET LOCAL signet.allow_maintenance = 'on';
+SET LOCAL signet.audit_logged = '1';
+
 -- ----------------------------------------------------------------------------
 -- 0. Pembersihan Data Testing Sebelumnya (Idempoten, tidak menyentuh data < 5000)
 -- ----------------------------------------------------------------------------
@@ -507,7 +511,7 @@ INSERT INTO permintaan_dosen (
 (5001, 'TEST-PMT-5001', 'Surat Tugas Pendampingan Lomba Gemastik', 6, 'Kegiatan',
  3, 2, 'Panitia Gemastik Kemendikbudristek',
  'Penugasan dosen pembimbing tim delegasi TI PNJ pada final kompetisi Gemastik',
- DATE_ADD(CURDATE(), INTERVAL 10 DAY), DATE_ADD(CURDATE(), INTERVAL 4 DAY),
+ (CURRENT_DATE + INTERVAL '10 days')::DATE, (CURRENT_DATE + INTERVAL '4 days')::DATE,
  'Admin Prodi Teknik Informatika', 'Kajur',
  'Mohon diproses untuk keberangkatan tim mahasiswa.',
  'baru', NULL, NULL, NULL, NULL, NULL, 0, NULL,
@@ -516,7 +520,7 @@ INSERT INTO permintaan_dosen (
 (5002, 'TEST-PMT-5002', 'Surat Pengantar Kerja Sama Riset Industri', 2, 'Penelitian',
  4, 2, 'PT Telkom Indonesia Digital Lab',
  'Pengantar inisiasi perjanjian kerja sama riset terapan Jurusan TIK tahun 2026',
- DATE_ADD(CURDATE(), INTERVAL 14 DAY), DATE_ADD(CURDATE(), INTERVAL 5 DAY),
+ (CURRENT_DATE + INTERVAL '14 days')::DATE, (CURRENT_DATE + INTERVAL '5 days')::DATE,
  'Admin Jurusan TIK', 'Kajur',
  'Mohon cantumkan daftar tim peneliti terlampir.',
  'diproses', NULL, NULL, NULL, NULL, NULL, 0, NULL,
@@ -525,7 +529,7 @@ INSERT INTO permintaan_dosen (
 (5003, 'TEST-PMT-5003', 'Surat Tugas Narasumber Workshop AI', 1, 'Kegiatan',
  5, 2, 'LPPM Politeknik Negeri Jakarta',
  'Surat tugas sebagai pemateri workshop kecerdasan buatan untuk dosen dan mahasiswa',
- DATE_SUB(CURDATE(), INTERVAL 1 DAY), CURDATE(),
+ (CURRENT_DATE - INTERVAL '1 day')::DATE, CURRENT_DATE,
  'Admin Prodi Teknik Informatika', 'Kajur',
  'Untuk kelengkapan laporan BKD semester ganjil.',
  'selesai', 'uploads/permintaan_dosen/selesai/Surat_Tugas_Pengabdian_Masyarakat_Final.pdf', 'surat_tugas_workshop_ai_budi.pdf', 124500,
@@ -536,7 +540,7 @@ INSERT INTO permintaan_dosen (
 (5004, 'TEST-PMT-5004', 'Surat Keterangan Mengajar Kelas Internasional', 1, 'Administrasi',
  3, 2, 'Bagian Kepegawaian PNJ',
  'Permohonan surat keterangan pengampu mata kuliah berbahasa Inggris',
- NULL, DATE_ADD(CURDATE(), INTERVAL 7 DAY),
+ NULL, (CURRENT_DATE + INTERVAL '7 days')::DATE,
  'Admin Prodi Teknik Informatika', 'Kajur',
  'Harap konfirmasi daftar mata kuliah yang dicantumkan.',
  'menunggu_info', NULL, NULL, NULL, NULL, NULL, 0, NULL,
@@ -545,7 +549,7 @@ INSERT INTO permintaan_dosen (
 (5005, 'TEST-PMT-5005', 'Surat Tugas Perjalanan Dinas Konferensi Internasional', 6, 'Kegiatan',
  3, 2, 'Panitia ICETAS Bali',
  'Permohonan surat tugas dinas luar kota untuk presentasi makalah konferensi internasional',
- DATE_ADD(CURDATE(), INTERVAL 18 DAY), DATE_ADD(CURDATE(), INTERVAL 10 DAY),
+ (CURRENT_DATE + INTERVAL '18 days')::DATE, (CURRENT_DATE + INTERVAL '10 days')::DATE,
  'Admin Prodi Teknik Informatika', 'Kajur',
  'Mohon diproses segera, jika wewenang Direktur siap diajukan ulang.',
  'dialihkan', NULL, NULL, NULL, NULL,
@@ -592,7 +596,7 @@ INSERT INTO documents (
     263, 'PGJ-2026-0263', 'Pengajuan Persetujuan MBKM & Tugas Akhir', 'Permohonan Dosen Pembimbing', 3, 1,
     'mahasiswa', 1, 2,
     'pejabat', 'in_verification', 1, 'storage/uploads/documents/surat_263.pdf', 1, (NOW() - INTERVAL '2 DAY'), NOW()
-) ON DUPLICATE KEY UPDATE status = 'in_verification', current_step = 1, document_type_id = 3;
+) ON CONFLICT (id) DO UPDATE SET status = 'in_verification', current_step = 1, document_type_id = 3;
 
 INSERT INTO document_approval_steps (
     id, document_id, step_order, approver_user_id, role_type, role_label, action_type, status, created_at
@@ -600,16 +604,14 @@ INSERT INTO document_approval_steps (
 (2631, 263, 1, 3, 'verifikator', 'Kaprodi',          'verify', 'pending', (NOW() - INTERVAL '2 DAY')),
 (2632, 263, 2, 5, 'verifikator', 'Dosen Pembimbing', 'verify', 'pending', (NOW() - INTERVAL '2 DAY')),
 (2633, 263, 3, 4, 'penandatangan', 'Kajur',           'sign',   'pending', (NOW() - INTERVAL '2 DAY'))
-ON DUPLICATE KEY UPDATE status = 'pending';
+ON CONFLICT (id) DO UPDATE SET status = 'pending';
 
 INSERT INTO document_versions (
     id, document_id, version_number, file_path, file_size, uploaded_by, change_notes, is_final, created_at
 ) VALUES
 (2631, 263, 1, 'storage/uploads/documents/surat_263.pdf', 124500, 1, 'Draf awal', 0, (NOW() - INTERVAL '2 DAY')),
 (2632, 263, 2, 'storage/uploads/documents/surat_263_v2.pdf', 135000, 1, 'Revisi draf', 0, (NOW() - INTERVAL '1 DAY'))
-ON DUPLICATE KEY UPDATE file_path = VALUES(file_path);
-
-SET FOREIGN_KEY_CHECKS = 1;
+ON CONFLICT (id) DO UPDATE SET file_path = EXCLUDED.file_path;
 
 -- Tahap 0: Staff TU (Pemeriksaan Awal) untuk seluruh dokumen pejabat testing
 INSERT INTO document_approval_steps (
@@ -644,17 +646,23 @@ INSERT INTO document_approval_steps (
 (5126, 5033, 0, 2, 'staff_tu', 'Staff TU (Pemeriksaan Awal)', 'verify', 'pending', NULL, NULL, NULL, (NOW() - INTERVAL '3 DAY')),
 (5127, 5034, 0, 2, 'staff_tu', 'Staff TU (Pemeriksaan Awal)', 'verify', 'approved', NULL, 'Berkas lengkap, diteruskan oleh Staff TU', (NOW() - INTERVAL '2 DAY'), (NOW() - INTERVAL '3 DAY')),
 (5128, 5036, 0, 2, 'staff_tu', 'Staff TU (Pemeriksaan Awal)', 'verify', 'approved', NULL, 'Berkas lengkap, diteruskan oleh Staff TU', (NOW() - INTERVAL '2 DAY'), (NOW() - INTERVAL '3 DAY')),
-(5129, 5037, 0, 2, 'staff_tu', 'Staff TU (Pemeriksaan Awal)', 'verify', 'approved', NULL, 'Berkas lengkap, diteruskan oleh Staff TU', (NOW() - INTERVAL '2 DAY'), (NOW() - INTERVAL '3 DAY'));
+(5129, 5037, 0, 2, 'staff_tu', 'Staff TU (Pemeriksaan Awal)', 'verify', 'approved', NULL, 'Berkas lengkap, diteruskan oleh Staff TU', (NOW() - INTERVAL '2 DAY'), (NOW() - INTERVAL '3 DAY'))
+ON CONFLICT (id) DO UPDATE SET
+    status = EXCLUDED.status,
+    decision_note = EXCLUDED.decision_note,
+    action_at = EXCLUDED.action_at;
 
 -- ----------------------------------------------------------------------------
 -- Sinkronisasi Sequence PostgreSQL
 -- ----------------------------------------------------------------------------
-SELECT setval(pg_get_serial_sequence('documents', 'id'), COALESCE((SELECT MAX(id) FROM documents), 1));
-SELECT setval(pg_get_serial_sequence('document_versions', 'id'), COALESCE((SELECT MAX(id) FROM document_versions), 1));
-SELECT setval(pg_get_serial_sequence('document_approval_steps', 'id'), COALESCE((SELECT MAX(id) FROM document_approval_steps), 1));
-SELECT setval(pg_get_serial_sequence('signatures', 'id'), COALESCE((SELECT MAX(id) FROM signatures), 1));
-SELECT setval(pg_get_serial_sequence('letter_numbers', 'id'), COALESCE((SELECT MAX(id) FROM letter_numbers), 1));
-SELECT setval(pg_get_serial_sequence('notifications', 'id'), COALESCE((SELECT MAX(id) FROM notifications), 1));
-SELECT setval(pg_get_serial_sequence('audit_logs', 'id'), COALESCE((SELECT MAX(id) FROM audit_logs), 1));
-SELECT setval(pg_get_serial_sequence('permintaan_dosen', 'id'), COALESCE((SELECT MAX(id) FROM permintaan_dosen), 1));
-SELECT setval(pg_get_serial_sequence('lampiran_permintaan_dosen', 'id'), COALESCE((SELECT MAX(id) FROM lampiran_permintaan_dosen), 1));
+SELECT setval(pg_get_serial_sequence('documents', 'id'), COALESCE((SELECT MAX(id) FROM documents), 1), (SELECT MAX(id) IS NOT NULL FROM documents));
+SELECT setval(pg_get_serial_sequence('document_versions', 'id'), COALESCE((SELECT MAX(id) FROM document_versions), 1), (SELECT MAX(id) IS NOT NULL FROM document_versions));
+SELECT setval(pg_get_serial_sequence('document_approval_steps', 'id'), COALESCE((SELECT MAX(id) FROM document_approval_steps), 1), (SELECT MAX(id) IS NOT NULL FROM document_approval_steps));
+SELECT setval(pg_get_serial_sequence('signatures', 'id'), COALESCE((SELECT MAX(id) FROM signatures), 1), (SELECT MAX(id) IS NOT NULL FROM signatures));
+SELECT setval(pg_get_serial_sequence('letter_numbers', 'id'), COALESCE((SELECT MAX(id) FROM letter_numbers), 1), (SELECT MAX(id) IS NOT NULL FROM letter_numbers));
+SELECT setval(pg_get_serial_sequence('notifications', 'id'), COALESCE((SELECT MAX(id) FROM notifications), 1), (SELECT MAX(id) IS NOT NULL FROM notifications));
+SELECT setval(pg_get_serial_sequence('audit_logs', 'id'), COALESCE((SELECT MAX(id) FROM audit_logs), 1), (SELECT MAX(id) IS NOT NULL FROM audit_logs));
+SELECT setval(pg_get_serial_sequence('permintaan_dosen', 'id'), COALESCE((SELECT MAX(id) FROM permintaan_dosen), 1), (SELECT MAX(id) IS NOT NULL FROM permintaan_dosen));
+SELECT setval(pg_get_serial_sequence('lampiran_permintaan_dosen', 'id'), COALESCE((SELECT MAX(id) FROM lampiran_permintaan_dosen), 1), (SELECT MAX(id) IS NOT NULL FROM lampiran_permintaan_dosen));
+
+COMMIT;
