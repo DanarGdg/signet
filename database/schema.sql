@@ -526,7 +526,7 @@ CREATE TABLE documents (
     applicant_type VARCHAR(20) NOT NULL DEFAULT 'mahasiswa' CHECK (applicant_type IN ('mahasiswa', 'dosen', 'unit_internal')),
     applicant_user_id INT NULL,
     applicant_academic_unit_id INT NULL,
-    route_type VARCHAR(30) NOT NULL CHECK (route_type IN ('pejabat', 'langsung_dosen', 'tanda_tangan_mandiri')),
+    route_type VARCHAR(30) NOT NULL DEFAULT 'pejabat' CHECK (route_type IN ('pejabat', 'langsung_dosen', 'tanda_tangan_mandiri')),
     status VARCHAR(30) NOT NULL DEFAULT 'draft' CHECK (status IN (
         'draft',
         'checking_staff',
@@ -900,18 +900,17 @@ SELECT
     d.applicant_user_id,
     stu.class_name,
     stu.semester,
-    fn_applicant_display(
-        d.applicant_type,
-        stu.name,
-        lect.name,
-        au_doc.name,
-        creator.email
-    ) AS applicant_name,
-    fn_applicant_identifier(
-        d.applicant_type,
-        stu.nim,
-        lect.nip
-    ) AS applicant_identifier,
+    CASE
+        WHEN d.applicant_type = 'mahasiswa' THEN stu.name
+        WHEN d.applicant_type = 'dosen' THEN lect.name
+        WHEN d.applicant_type = 'unit_internal' THEN au_doc.name
+        ELSE COALESCE(stu.name, lect.name, creator.email)
+    END AS applicant_name,
+    CASE
+        WHEN d.applicant_type = 'mahasiswa' THEN stu.nim
+        WHEN d.applicant_type = 'dosen' THEN lect.nip
+        ELSE '-'
+    END AS applicant_identifier,
     au_doc.name AS academic_unit_name,
     au_doc.code AS academic_unit_code,
     d.route_type,
