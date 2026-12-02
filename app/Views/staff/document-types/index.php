@@ -28,7 +28,7 @@ $currentStatus = $status ?? 'all';
     <div class="staff-card-wrapper">
         <!-- Single Horizontal Filter & Status Tabs Row inside Card (Figma #277:1342) -->
         <div style="display: flex; align-items: center; justify-content: space-between; gap: 24px; flex-wrap: wrap; margin-bottom: 24px;">
-            <form method="GET" action="<?= base_url('/staff/document-types') ?>" style="display: flex; align-items: center; gap: 16px; flex: 1; min-width: 320px; flex-wrap: wrap;">
+            <form method="GET" action="<?= base_url('/staff/document-types') ?>" style="display: flex; align-items: center; gap: 16px; flex: 1; min-width: 0; flex-wrap: wrap;">
                 <input type="hidden" name="status" value="<?= e($currentStatus) ?>">
 
                 <div class="staff-search-input-wrapper" style="flex: 1; min-width: 240px;">
