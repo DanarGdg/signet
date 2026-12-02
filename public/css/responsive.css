@@ -584,3 +584,33 @@
         gap: 14px;
     }
 }
+
+/* ===================================================
+   Staff TU: Tiket Permintaan Dosen
+   =================================================== */
+.permintaan-detail-row {
+    display: grid;
+    grid-template-columns: 180px 1fr;
+    gap: 16px;
+}
+
+.permintaan-detail-row--center {
+    align-items: center;
+}
+
+@media (max-width: 576px) {
+    .permintaan-filter-search,
+    .permintaan-filter-select,
+    .permintaan-filter-target {
+        width: 100%;
+        flex: 1 1 100% !important;
+        min-width: 0 !important;
+    }
+
+    .permintaan-detail-row,
+    .permintaan-detail-row--center {
+        grid-template-columns: 1fr;
+        gap: 4px;
+        align-items: start;
+    }
+}

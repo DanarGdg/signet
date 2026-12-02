@@ -23,7 +23,7 @@
     </div>
 
     <!-- 4 Stat Metric Cards (Foto 1) -->
-    <div class="staff-stats-grid" style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 24px;">
+    <div class="staff-stats-grid metric-grid" style="margin-bottom: 24px;">
         <!-- Card 1: BARU -->
         <div class="staff-stat-card" style="background: #FFFFFF; border: 1px solid #DDE3EC; border-radius: 6px; padding: 16px 20px; display: flex; justify-content: space-between; align-items: center;">
             <div class="staff-stat-info">
@@ -114,11 +114,11 @@
 
     <!-- Filter Bar (Search + Dropdown Jenis Dokumen + Ditujukan ke) -->
     <div class="staff-filter-bar" style="display: flex; gap: 12px; align-items: center; margin-bottom: 20px; flex-wrap: wrap;">
-        <form action="<?= base_url('/staff/permintaan-dosen') ?>" method="GET" style="display: flex; gap: 12px; width: 100%; margin: 0; flex-wrap: wrap;">
+        <form class="permintaan-filter-form" action="<?= base_url('/staff/permintaan-dosen') ?>" method="GET" style="display: flex; gap: 12px; width: 100%; margin: 0; flex-wrap: wrap;">
             <input type="hidden" name="tab" value="<?= e($tab) ?>">
 
             <!-- Search input -->
-            <div style="flex: 1; min-width: 260px; position: relative;">
+            <div class="permintaan-filter-search" style="flex: 1 1 260px; min-width: 0; position: relative;">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#94A3B8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="position: absolute; left: 14px; top: 50%; transform: translateY(-50%);">
                     <circle cx="11" cy="11" r="8"></circle>
                     <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
@@ -128,7 +128,7 @@
             </div>
 
             <!-- Dropdown Jenis Surat -->
-            <div style="min-width: 170px;">
+            <div class="permintaan-filter-select" style="min-width: 170px;">
                 <select name="doc_type" onchange="this.form.submit()" style="width: 100%; padding: 10px 14px; border: 1px solid #DDE3EC; border-radius: 4px; font-size: 13px; background: #FFFFFF; color: #475569; font-family: inherit; cursor: pointer;">
                     <option value="semua" <?= $docType === 'semua' ? 'selected' : '' ?>>Jenis surat: Semua</option>
                     <option value="pengantar" <?= $docType === 'pengantar' ? 'selected' : '' ?>>Surat Pengantar</option>
@@ -138,7 +138,7 @@
             </div>
 
             <!-- Filter Ditujukan ke -->
-            <div style="display: inline-flex; align-items: center; gap: 8px; padding: 10px 14px; border: 1px solid #DDE3EC; border-radius: 4px; background: #F8FAFC; font-size: 13px; color: #475569;">
+            <div class="permintaan-filter-target" style="display: inline-flex; align-items: center; gap: 8px; padding: 10px 14px; border: 1px solid #DDE3EC; border-radius: 4px; background: #F8FAFC; font-size: 13px; color: #475569;">
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                     <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
                     <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
@@ -163,7 +163,7 @@
         </div>
     <?php else: ?>
         <!-- Table Card (Foto 1) -->
-        <div class="staff-table-card" style="background: #FFFFFF; border: 1px solid #DDE3EC; border-radius: 4px; box-shadow: 0px 1px 2px rgba(0, 0, 0, 0.05); overflow-x: auto;">
+        <div class="staff-table-card table-responsive" style="background: #FFFFFF; border: 1px solid #DDE3EC; border-radius: 4px; box-shadow: 0px 1px 2px rgba(0, 0, 0, 0.05);">
             <table class="staff-table" style="width: 100%; min-width: 960px; border-collapse: collapse; text-align: left; font-size: 13px;">
                 <thead>
                     <tr style="background: #F8FAFC; border-bottom: 1px solid #E2E8F0; color: #64748B; font-size: 11px; font-weight: 700; letter-spacing: 0.5px;">
@@ -309,7 +309,7 @@
             </table>
 
             <!-- Pagination / Footer Bar -->
-            <div style="display: flex; justify-content: space-between; align-items: center; padding: 14px 18px; border-top: 1px solid #E2E8F0; font-size: 13px; color: #64748B;">
+            <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; padding: 14px 18px; border-top: 1px solid #E2E8F0; font-size: 13px; color: #64748B;">
                 <div>
                     Menampilkan <?= count($requests) ?> dari <?= count($requests) ?> dokumen
                 </div>

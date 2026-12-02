@@ -85,7 +85,7 @@ $attachments = $item['attachments'] ?? [];
     </div>
 
     <!-- Main 2-Column Grid Layout -->
-    <div style="display: grid; grid-template-columns: 1fr 340px; gap: 24px; align-items: start;">
+    <div class="layout-two-col">
         <!-- Left Column: Rincian Permintaan & Lampiran -->
         <div style="display: flex; flex-direction: column; gap: 20px;">
             <!-- Card 1: Rincian Permintaan -->
@@ -94,7 +94,7 @@ $attachments = $item['attachments'] ?? [];
 
                 <div style="display: flex; flex-direction: column; gap: 16px; font-size: 13px;">
                     <!-- Dosen -->
-                    <div style="display: grid; grid-template-columns: 180px 1fr; gap: 16px;">
+                    <div class="permintaan-detail-row">
                         <div style="color: #64748B;">Dosen</div>
                         <div>
                             <div style="font-weight: 600; color: #1E293B;"><?= e($requesterName) ?></div>
@@ -103,7 +103,7 @@ $attachments = $item['attachments'] ?? [];
                     </div>
 
                     <!-- Jenis surat -->
-                    <div style="display: grid; grid-template-columns: 180px 1fr; gap: 16px; align-items: center;">
+                    <div class="permintaan-detail-row permintaan-detail-row--center">
                         <div style="color: #64748B;">Jenis surat</div>
                         <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
                             <span style="font-weight: 600; color: #1E293B;"><?= e($title) ?></span>
@@ -116,27 +116,27 @@ $attachments = $item['attachments'] ?? [];
                     </div>
 
                     <!-- Tujuan surat -->
-                    <div style="display: grid; grid-template-columns: 180px 1fr; gap: 16px;">
+                    <div class="permintaan-detail-row">
                         <div style="color: #64748B;">Tujuan surat</div>
                         <div style="color: #1E293B;"><?= e($recipient) ?></div>
                     </div>
 
                     <!-- Keperluan -->
-                    <div style="display: grid; grid-template-columns: 180px 1fr; gap: 16px;">
+                    <div class="permintaan-detail-row">
                         <div style="color: #64748B;">Keperluan</div>
                         <div style="color: #1E293B; line-height: 1.5;"><?= e($purpose) ?></div>
                     </div>
 
                     <!-- Tanggal kegiatan -->
                     <?php if (!empty($activityDate)): ?>
-                        <div style="display: grid; grid-template-columns: 180px 1fr; gap: 16px;">
+                        <div class="permintaan-detail-row">
                             <div style="color: #64748B;">Tanggal kegiatan</div>
                             <div style="color: #1E293B;"><?= e($activityDate) ?></div>
                         </div>
                     <?php endif; ?>
 
                     <!-- Dibutuhkan paling lambat -->
-                    <div style="display: grid; grid-template-columns: 180px 1fr; gap: 16px;">
+                    <div class="permintaan-detail-row">
                         <div style="color: #64748B;">Dibutuhkan paling lambat</div>
                         <div>
                             <div style="color: #1E293B; font-weight: 500;"><?= e($neededBy) ?></div>
@@ -145,13 +145,13 @@ $attachments = $item['attachments'] ?? [];
                     </div>
 
                     <!-- Ditujukan ke -->
-                    <div style="display: grid; grid-template-columns: 180px 1fr; gap: 16px;">
+                    <div class="permintaan-detail-row">
                         <div style="color: #64748B;">Ditujukan ke</div>
                         <div style="color: #1E293B;"><?= e($directedTo) ?></div>
                     </div>
 
                     <!-- Penandatangan -->
-                    <div style="display: grid; grid-template-columns: 180px 1fr; gap: 16px;">
+                    <div class="permintaan-detail-row">
                         <div style="color: #64748B;">Penandatangan</div>
                         <div style="color: #1E293B;"><?= e($signerRole) ?></div>
                     </div>
@@ -509,19 +509,19 @@ $attachments = $item['attachments'] ?? [];
 $cleanTitle = preg_replace('/[^a-zA-Z0-9_-]/', '_', (string)($title ?? 'Surat_Permintaan_Dosen'));
 $defaultFinalName = trim($cleanTitle, '_') . '_Final.pdf';
 ?>
-<div id="sendModal" style="display: none; position: fixed; inset: 0; background: rgba(15, 23, 42, 0.5); z-index: 1000; align-items: center; justify-content: center; padding: 16px;">
-    <div style="background: #FFFFFF; border-radius: 8px; width: 520px; max-width: 100%; box-shadow: 0 20px 25px -5px rgba(0,0,0,0.1), 0 10px 10px -5px rgba(0,0,0,0.04); overflow: hidden;">
+<div id="sendModal" class="modal-overlay" style="display: none; position: fixed; inset: 0; background: rgba(15, 23, 42, 0.5); z-index: 1000; align-items: center; justify-content: center; padding: 16px;">
+    <div class="modal-dialog" style="background: #FFFFFF; border-radius: 8px; width: 520px; max-width: 100%; box-shadow: 0 20px 25px -5px rgba(0,0,0,0.1), 0 10px 10px -5px rgba(0,0,0,0.04);">
         <!-- Modal Header -->
-        <div style="display: flex; justify-content: space-between; align-items: center; padding: 18px 24px; border-bottom: 1px solid #E2E8F0;">
+        <div class="modal-header" style="display: flex; justify-content: space-between; align-items: center; padding: 18px 24px; border-bottom: 1px solid #E2E8F0;">
             <h3 style="font-size: 16px; font-weight: 700; color: #1E293B; margin: 0;">Kirim langsung ke dosen</h3>
             <button type="button" onclick="closeSendModal()" style="background: none; border: none; font-size: 20px; color: #94A3B8; cursor: pointer; padding: 0; line-height: 1;">&times;</button>
         </div>
 
-        <form action="<?= base_url('/staff/permintaan-dosen/' . ($item['id'] ?? 1) . '/send') ?>" method="POST" enctype="multipart/form-data" style="margin: 0;">
+        <form action="<?= base_url('/staff/permintaan-dosen/' . ($item['id'] ?? 1) . '/send') ?>" method="POST" enctype="multipart/form-data" style="margin: 0; display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0;">
             <?= csrf_field() ?>
 
             <!-- Modal Body -->
-            <div style="padding: 24px; display: flex; flex-direction: column; gap: 18px;">
+            <div class="modal-body" style="padding: 24px; display: flex; flex-direction: column; gap: 18px;">
                 <!-- Penerima Section -->
                 <div>
                     <div style="display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; color: #475569; margin-bottom: 10px;">
@@ -615,7 +615,7 @@ $defaultFinalName = trim($cleanTitle, '_') . '_Final.pdf';
             </div>
 
             <!-- Modal Footer -->
-            <div style="display: flex; justify-content: flex-end; align-items: center; gap: 12px; padding: 16px 24px; border-top: 1px solid #E2E8F0; background: #F8FAFC;">
+            <div class="modal-footer" style="display: flex; justify-content: flex-end; align-items: center; gap: 12px; padding: 16px 24px; border-top: 1px solid #E2E8F0; background: #F8FAFC;">
                 <button type="button" onclick="closeSendModal()"
                         style="padding: 9px 16px; background: transparent; border: none; font-size: 13px; font-weight: 500; color: #64748B; cursor: pointer; font-family: inherit;">
                     Batal
@@ -634,9 +634,9 @@ $defaultFinalName = trim($cleanTitle, '_') . '_Final.pdf';
 </div>
 
 <!-- Modal: Tolak Permintaan (Issue 03) -->
-<div id="rejectModal" style="display: none; position: fixed; inset: 0; background: rgba(15, 23, 42, 0.5); z-index: 1000; align-items: center; justify-content: center; padding: 16px;">
-    <div style="background: #FFFFFF; border-radius: 8px; width: 480px; max-width: 100%; box-shadow: 0 20px 25px -5px rgba(0,0,0,0.1), 0 10px 10px -5px rgba(0,0,0,0.04); overflow: hidden;">
-        <div style="display: flex; justify-content: space-between; align-items: center; padding: 18px 24px; border-bottom: 1px solid #E2E8F0;">
+<div id="rejectModal" class="modal-overlay" style="display: none; position: fixed; inset: 0; background: rgba(15, 23, 42, 0.5); z-index: 1000; align-items: center; justify-content: center; padding: 16px;">
+    <div class="modal-dialog" style="background: #FFFFFF; border-radius: 8px; width: 480px; max-width: 100%; box-shadow: 0 20px 25px -5px rgba(0,0,0,0.1), 0 10px 10px -5px rgba(0,0,0,0.04);">
+        <div class="modal-header" style="display: flex; justify-content: space-between; align-items: center; padding: 18px 24px; border-bottom: 1px solid #E2E8F0;">
             <h3 style="font-size: 16px; font-weight: 700; color: #DC2626; margin: 0; display: flex; align-items: center; gap: 8px;">
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                     <circle cx="12" cy="12" r="10"></circle>
@@ -647,9 +647,9 @@ $defaultFinalName = trim($cleanTitle, '_') . '_Final.pdf';
             </h3>
             <button type="button" onclick="closeRejectModal()" style="background: none; border: none; font-size: 20px; color: #94A3B8; cursor: pointer; padding: 0; line-height: 1;">&times;</button>
         </div>
-        <form action="<?= base_url('/staff/permintaan-dosen/' . ($item['id'] ?? 1) . '/reject') ?>" method="POST" style="margin: 0;">
+        <form action="<?= base_url('/staff/permintaan-dosen/' . ($item['id'] ?? 1) . '/reject') ?>" method="POST" style="margin: 0; display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0;">
             <?= csrf_field() ?>
-            <div style="padding: 24px; display: flex; flex-direction: column; gap: 16px;">
+            <div class="modal-body" style="padding: 24px; display: flex; flex-direction: column; gap: 16px;">
                 <p style="font-size: 13px; color: #475569; margin: 0; line-height: 1.5;">
                     Permintaan tiket <strong><?= e($code) ?></strong> akan dialihkan statusnya menjadi ditolak. Dosen pemohon akan menerima notifikasi in-app mengenai alasan penolakan ini.
                 </p>
@@ -661,7 +661,7 @@ $defaultFinalName = trim($cleanTitle, '_') . '_Final.pdf';
                               style="width: 100%; padding: 10px 14px; border: 1px solid #DDE3EC; border-radius: 4px; font-size: 13px; background: #FFFFFF; color: #1E293B; outline: none; font-family: inherit; resize: vertical; box-sizing: border-box;"></textarea>
                 </div>
             </div>
-            <div style="display: flex; justify-content: flex-end; align-items: center; gap: 12px; padding: 16px 24px; border-top: 1px solid #E2E8F0; background: #F8FAFC;">
+            <div class="modal-footer" style="display: flex; justify-content: flex-end; align-items: center; gap: 12px; padding: 16px 24px; border-top: 1px solid #E2E8F0; background: #F8FAFC;">
                 <button type="button" onclick="closeRejectModal()"
                         style="padding: 9px 16px; background: transparent; border: none; font-size: 13px; font-weight: 500; color: #64748B; cursor: pointer; font-family: inherit;">
                     Batal
