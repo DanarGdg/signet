@@ -85,7 +85,7 @@ class AuditLog {
             $params = [];
 
             if (!empty($search)) {
-                $sql .= " AND (al.action LIKE :s1 OR al.description LIKE :s2 OR s.name LIKE :s3 OR l.name LIKE :s4 OR st.name LIKE :s5 OR adm.name LIKE :s6 OR u.email LIKE :s7)";
+                $sql .= " AND (al.action ILIKE :s1 OR al.description ILIKE :s2 OR s.name ILIKE :s3 OR l.name ILIKE :s4 OR st.name ILIKE :s5 OR adm.name ILIKE :s6 OR u.email ILIKE :s7)";
                 for ($i = 1; $i <= 7; $i++) {
                     $params["s$i"] = "%$search%";
                 }

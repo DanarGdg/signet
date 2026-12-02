@@ -128,12 +128,13 @@ class StaffActivityLogTest {
         $stmt = $this->db->prepare("
             INSERT INTO audit_logs (user_id, document_id, action, description, changes_json, created_at)
             VALUES (1, :doc_id, 'CUSTOMIZE_APPROVAL_ROUTE', 'Penyesuaian alur uji coba', :json, NOW())
+            RETURNING id
         ");
         $stmt->execute([
             'doc_id' => $testDocId ?: null,
             'json'   => $sampleJson,
         ]);
-        $insertedId = (int)$this->db->lastInsertId();
+        $insertedId = (int)$stmt->fetchColumn();
 
         try {
             $alurLogs = $this->auditLogModel->getFilteredLogs([
@@ -276,39 +277,43 @@ class StaffActivityLogTest {
             $stmt1 = $this->db->prepare("
                 INSERT INTO audit_logs (user_id, document_id, action, description, created_at)
                 VALUES (NULL, NULL, :action, NULL, NOW())
+                RETURNING id
             ");
             $stmt1->execute(['action' => $marker . '_ACT']);
-            $idAct = (int)$this->db->lastInsertId();
+            $idAct = (int)$stmt1->fetchColumn();
             $insertedIds[] = $idAct;
 
             // 2. Entri alur tanpa flow_before dan tanpa alasan
             $stmt2 = $this->db->prepare("
                 INSERT INTO audit_logs (user_id, document_id, action, description, changes_json, created_at)
                 VALUES (NULL, NULL, 'UPDATE_FLOW', :desc, :json, NOW())
+                RETURNING id
             ");
             $stmt2->execute([
                 'desc' => $marker . '_ALUR',
                 'json' => json_encode(['flow_after' => [['name' => 'Kajur', 'status' => 'added']]]),
             ]);
-            $idAlur = (int)$this->db->lastInsertId();
+            $idAlur = (int)$stmt2->fetchColumn();
             $insertedIds[] = $idAlur;
 
             // 3. Entri dosen tanpa document_id / dosen_tujuan
             $stmt3 = $this->db->prepare("
                 INSERT INTO audit_logs (user_id, document_id, action, description, created_at)
                 VALUES (NULL, NULL, 'SUBMIT_LECTURER_REQUEST', :desc, NOW())
+                RETURNING id
             ");
             $stmt3->execute(['desc' => $marker . '_DOSEN']);
-            $idDosen = (int)$this->db->lastInsertId();
+            $idDosen = (int)$stmt3->fetchColumn();
             $insertedIds[] = $idDosen;
 
             // 4. Entri pengaturan tanpa alasan dan tanpa description
             $stmt4 = $this->db->prepare("
                 INSERT INTO audit_logs (user_id, document_id, action, description, created_at)
                 VALUES (NULL, NULL, :action, NULL, NOW())
+                RETURNING id
             ");
             $stmt4->execute(['action' => 'settings.' . $marker]);
-            $idPengaturan = (int)$this->db->lastInsertId();
+            $idPengaturan = (int)$stmt4->fetchColumn();
             $insertedIds[] = $idPengaturan;
 
             // Verifikasi tab aktivitas
