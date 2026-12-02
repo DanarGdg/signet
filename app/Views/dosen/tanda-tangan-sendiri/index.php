@@ -36,7 +36,7 @@ include __DIR__ . '/../../components/self-sign-credential-setup.php';
             <!-- Accent Line Horizontal -->
             <div style="width: 100px; height: 3px; background: #FFCC00; border-radius: 2px; margin-top: 4px;"></div>
         </div>
-        <div>
+        <div class="selfsign-header-action">
             <?php if ($isConfigured): ?>
             <!-- Configured State: CTA Enabled -->
             <a href="<?= base_url('/dosen/tanda-tangan-sendiri/create') ?>" class="btn-top-ajukan active" id="btnOpenWizard" style="display: inline-flex; align-items: center; justify-content: center; gap: 10px; height: 50px; box-sizing: border-box; padding: 0 28px; font-size: 16px; font-weight: 600; border-radius: 8px; white-space: nowrap; text-decoration: none; box-shadow: 0 2px 4px -2px rgba(0, 99, 126, 0.25), 0 4px 8px -2px rgba(0, 99, 126, 0.2);">
@@ -177,7 +177,7 @@ include __DIR__ . '/../../components/self-sign-credential-setup.php';
                     </div>
 
                     <!-- Pagination Footer -->
-                    <div style="display: flex; align-items: center; justify-content: space-between; width: 100%;">
+                    <div class="selfsign-pagination-footer">
                         <p style="font-size: 13px; font-weight: 400; color: #5B6B82; margin: 0; line-height: 20px;">
                             Menampilkan <strong style="font-weight: 600; color: #0B1F3A;"><?= count($recentSelfSigned) ?></strong> dari <strong style="font-weight: 600; color: #0B1F3A;"><?= $totalSelfSigned ?></strong> dokumen
                         </p>
@@ -220,7 +220,7 @@ include __DIR__ . '/../../components/self-sign-credential-setup.php';
         </div>
 
         <!-- RIGHT COLUMN: Card Tanda Tangan Saya -->
-        <div class="selfsign-right-col" style="width: 400px; flex-shrink: 0; display: flex; flex-direction: column; gap: 24px;">
+        <div class="selfsign-right-col">
             <?php include __DIR__ . '/../../components/self-sign-credential-card.php'; ?>
         </div>
     </div>
