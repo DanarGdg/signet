@@ -17,6 +17,7 @@ class StaffSidebarAndTopbarTest {
         $results = [];
         $methods = [
             'testStaffSidebarEliminatesFooterUserAndLogout',
+            'testAllRoleSidebarsEliminateFooterUserAndLogout',
             'testStaffSidebarPreservesAllNavigationItems',
             'testSidebarMenuHasCleanBottomSpacingCss',
             'testTopbarMaintainsUserProfileAndCsrfLogout',
@@ -77,6 +78,32 @@ class StaffSidebarAndTopbarTest {
 
         if (str_contains($html, '/logout')) {
             throw new RuntimeException("sidebar-staff.php masih memuat rute logout!");
+        }
+    }
+
+    /**
+     * Memastikan seluruh sidebar role (Mahasiswa, Dosen, Staff TU, Master Admin)
+     * tidak lagi memuat footer profil maupun form logout.
+     */
+    public function testAllRoleSidebarsEliminateFooterUserAndLogout(): void {
+        $sidebars = [
+            'sidebar.php'       => ['id' => 1, 'name' => 'Danar Mahasiswa', 'role' => 'mahasiswa'],
+            'sidebar-dosen.php' => ['id' => 3, 'name' => 'Bambang Warsuta', 'role' => 'dosen'],
+            'sidebar-staff.php' => ['id' => 2, 'name' => 'Staff TU', 'role' => 'staff_tu'],
+            'sidebar-admin.php' => ['id' => 9, 'name' => 'Master Admin', 'role' => 'master_admin'],
+        ];
+
+        foreach ($sidebars as $file => $user) {
+            Session::set('user', $user);
+            ob_start();
+            include BASE_PATH . '/app/Views/components/' . $file;
+            $html = ob_get_clean() ?: '';
+
+            foreach (['sidebar-footer', 'sidebar-user', 'sidebar-logout-form', '/logout'] as $forbidden) {
+                if (str_contains($html, $forbidden)) {
+                    throw new RuntimeException("{$file} masih memuat '{$forbidden}'!");
+                }
+            }
         }
     }
 

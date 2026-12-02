@@ -1,6 +1,5 @@
 <?php
 $currentPath = (new \Core\Request())->getPath();
-$currentUser = auth_user();
 
 // Status active untuk accordion
 $isDokumenSayaActive = str_starts_with($currentPath, '/my-documents');
@@ -102,25 +101,4 @@ $isPengaturanActive = str_starts_with($currentPath, '/settings');
             </a>
         </li>
     </ul>
-
-    <!-- Bagian Bawah Sidebar (Footer Sesuai Figma Node #52:50) -->
-    <div class="sidebar-footer">
-        <div class="sidebar-user">
-            <div class="sidebar-avatar">
-                <img src="<?= asset('assets/icons/icon_sidebar_user.svg') ?>" alt="" style="width: 14px; height: 14px; filter: brightness(0) invert(1);">
-            </div>
-            <div class="sidebar-user-info">
-                <div class="sidebar-user-name" title="<?= e($currentUser['name'] ?? 'Pengguna') ?>"><?= e($currentUser['name'] ?? 'Aulia Rahma') ?></div>
-                <div class="sidebar-user-nim"><?= e($currentUser['nim_nip'] ?? '250741110') ?></div>
-                <div class="sidebar-user-prodi"><?= e($currentUser['unit_name'] ?? 'Teknik Informatika') ?></div>
-            </div>
-        </div>
-        <form action="<?= base_url('/logout') ?>" method="POST" class="sidebar-logout-form">
-            <?= csrf_field() ?>
-            <button type="submit" class="sidebar-logout-btn">
-                <img src="<?= asset('assets/icons/icon_logout.svg') ?>" alt="" style="width: 16px; height: 16px; opacity: 0.7;">
-                <span>Keluar</span>
-            </button>
-        </form>
-    </div>
 </aside>

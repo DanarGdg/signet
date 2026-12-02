@@ -79,10 +79,21 @@ Konfigurasi pada [config/database.php](config/database.php) membaca variabel dar
    psql -U postgres -h 127.0.0.1 -p 5432 -d signet_db -f database/plpgsql.sql
    psql -U postgres -h 127.0.0.1 -p 5432 -d signet_db -f database/seeds.sql
    ```
-   Atau gunakan skrip seeder PHP bawaan untuk reset & muat ulang bersih:
+   Atau gunakan skrip seeder PHP bawaan (`bin/run-seeder.php`):
    ```bash
+   # Reset bersih hanya dengan data master minimal (tanpa dokumen/log demo, cocok untuk testing manual dari nol):
+   php bin/run-seeder.php --fresh --master
+
+   # Reset bersih lengkap dengan data master + data transaksional demo:
    php bin/run-seeder.php --fresh
+
+   # Reset bersih lengkap + data skenario unit test (seeds_testing.sql):
+   php bin/run-seeder.php --fresh --with-testing
+
+   # Tambah data transaksional demo di atas data master yang sudah ada:
+   php bin/run-seeder.php --demo
    ```
+   *(Jalankan `php bin/run-seeder.php --help` untuk melihat seluruh opsi CLI).*
 
 #### Opsi B: Melalui Klien GUI Laragon (HeidiSQL)
 1. Buka **HeidiSQL** dari panel Laragon (klik tombol **Database**).
