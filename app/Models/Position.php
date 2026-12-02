@@ -196,102 +196,44 @@ class Position extends Model {
     }
 
     /**
-     * Update jabatan dan catat riwayat dampak
+     * Update jabatan dan catat riwayat dampak melalui stored procedure PostgreSQL
      */
     public function updateWithHistory(int $positionId, array $data, ?int $changedBy = null): bool {
         $current = $this->find($positionId);
         if (!$current) return false;
 
-        $previousLecturerId = $current['lecturer_id'] ? (int)$current['lecturer_id'] : null;
-        $newLecturerId = !empty($data['lecturer_id']) ? (int)$data['lecturer_id'] : null;
+        $newLecturerId = !empty($data['lecturer_id']) ? (int) $data['lecturer_id'] : null;
         $newStatus = $data['status'] ?? 'definitif';
-
-        // Ambil user_id dosen lama dan baru untuk mutasi document_approval_steps
-        $oldUserId = null;
-        if ($previousLecturerId !== null) {
-            $stmtOld = $this->db->prepare("SELECT user_id FROM lecturers WHERE id = :lid");
-            $stmtOld->execute(['lid' => $previousLecturerId]);
-            $val = $stmtOld->fetchColumn();
-            $oldUserId = ($val !== false) ? (int) $val : null;
-        }
-
-        $newUserId = null;
-        if ($newLecturerId !== null) {
-            $stmtNew = $this->db->prepare("SELECT user_id FROM lecturers WHERE id = :lid");
-            $stmtNew->execute(['lid' => $newLecturerId]);
-            $val = $stmtNew->fetchColumn();
-            $newUserId = ($val !== false) ? (int) $val : null;
-        }
-
-        // Catat ke position_history
-        $impactedDocs = $this->getImpactedDocuments($positionId);
-        $impactCount = count($impactedDocs);
-
         $targetUnitId = (int) ($data['academic_unit_id'] ?? $current['academic_unit_id'] ?? 0);
         $targetPosName = (string) ($data['name'] ?? $current['name'] ?? '');
-        $unitIds = $this->resolveUnitScopeIds($targetUnitId);
-        $roleMatch = $this->buildRoleLabelMatchClause($targetPosName, 'das.role_label');
-
-        // Update data jabatan
-        $this->update($positionId, [
-            'name'             => $targetPosName,
-            'academic_unit_id' => $data['academic_unit_id'] ?? $current['academic_unit_id'],
-            'lecturer_id'      => $newLecturerId,
-            'status'           => $newStatus,
-            'start_date'       => !empty($data['start_date']) ? $data['start_date'] : null,
-            'end_date'         => !empty($data['end_date']) ? $data['end_date'] : null,
-        ]);
-
-        // Alihkan tahapan approval pending yang benar-benar cocok unit & jabatan ke akun pejabat baru
-        if ($newUserId !== null && $oldUserId !== null && $newUserId !== $oldUserId) {
-            $sqlReassign = "
-                UPDATE document_approval_steps das
-                JOIN documents d ON d.id = das.document_id
-                SET das.approver_user_id = ?
-                WHERE das.approver_user_id = ? AND das.status = 'pending'
-                  AND {$roleMatch['sql']}
-            ";
-            $reassignParams = array_merge([$newUserId, $oldUserId], $roleMatch['params']);
-            if (!empty($unitIds)) {
-                $inClause = implode(',', array_fill(0, count($unitIds), '?'));
-                $sqlReassign .= " AND d.applicant_academic_unit_id IN ({$inClause})";
-                $reassignParams = array_merge($reassignParams, $unitIds);
-            }
-            $reassign = $this->db->prepare($sqlReassign);
-            $reassign->execute($reassignParams);
-        } elseif ($newUserId !== null && $oldUserId === null) {
-            // Jika sebelumnya posisi kosong, alihkan dokumen pending pada unit & role_label terkait
-            $sqlReassign = "
-                UPDATE document_approval_steps das
-                JOIN documents d ON d.id = das.document_id
-                SET das.approver_user_id = ?
-                WHERE das.approver_user_id IS NULL AND das.status = 'pending'
-                  AND {$roleMatch['sql']}
-            ";
-            $reassignParams = array_merge([$newUserId], $roleMatch['params']);
-            if (!empty($unitIds)) {
-                $inClause = implode(',', array_fill(0, count($unitIds), '?'));
-                $sqlReassign .= " AND d.applicant_academic_unit_id IN ({$inClause})";
-                $reassignParams = array_merge($reassignParams, $unitIds);
-            }
-            $reassign = $this->db->prepare($sqlReassign);
-            $reassign->execute($reassignParams);
-        }
+        $startDate = !empty($data['start_date']) ? $data['start_date'] : null;
+        $endDate = !empty($data['end_date']) ? $data['end_date'] : null;
+        $notes = $data['notes'] ?? 'Perubahan pejabat penugasan oleh Master Admin.';
 
         $stmt = $this->db->prepare("
-            INSERT INTO position_history (position_id, previous_lecturer_id, new_lecturer_id, status, start_date, end_date, affected_documents_count, notes, changed_by)
-            VALUES (:pid, :prev_l, :new_l, :status, :start_d, :end_d, :affected, :notes, :changed_by)
+            CALL sp_update_position_with_history(
+                :position_id,
+                :name,
+                :academic_unit_id,
+                :lecturer_id,
+                :status,
+                :start_date,
+                :end_date,
+                :notes,
+                :changed_by,
+                NULL
+            )
         ");
         $stmt->execute([
-            'pid'        => $positionId,
-            'prev_l'     => $previousLecturerId,
-            'new_l'      => $newLecturerId,
-            'status'     => $newStatus,
-            'start_d'    => !empty($data['start_date']) ? $data['start_date'] : null,
-            'end_d'      => !empty($data['end_date']) ? $data['end_date'] : null,
-            'affected'   => $impactCount,
-            'notes'      => $data['notes'] ?? 'Perubahan pejabat penugasan oleh Master Admin.',
-            'changed_by' => $changedBy,
+            'position_id'      => $positionId,
+            'name'             => $targetPosName,
+            'academic_unit_id' => $targetUnitId,
+            'lecturer_id'      => $newLecturerId,
+            'status'           => $newStatus,
+            'start_date'       => $startDate,
+            'end_date'         => $endDate,
+            'notes'            => $notes,
+            'changed_by'       => $changedBy,
         ]);
 
         return true;

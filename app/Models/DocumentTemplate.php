@@ -103,7 +103,7 @@ class DocumentTemplate extends Model {
         $params = ['student_unit_id' => $academicUnitId];
 
         if (!empty($search)) {
-            $sql .= " AND (dt.name LIKE :search_name OR dt.description LIKE :search_desc)";
+            $sql .= " AND (dt.name ILIKE :search_name OR dt.description ILIKE :search_desc)";
             $params['search_name'] = "%{$search}%";
             $params['search_desc'] = "%{$search}%";
         }
@@ -322,7 +322,7 @@ class DocumentTemplate extends Model {
             $params['unit_id'] = $unitId;
         }
         if (!empty($search)) {
-            $where .= " AND (dt.name LIKE :search_name OR dt.description LIKE :search_desc OR dt.file_path LIKE :search_file)";
+            $where .= " AND (dt.name ILIKE :search_name OR dt.description ILIKE :search_desc OR dt.file_path ILIKE :search_file)";
             $params['search_name'] = "%{$search}%";
             $params['search_desc'] = "%{$search}%";
             $params['search_file'] = "%{$search}%";

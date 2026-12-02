@@ -223,3 +223,155 @@ BEGIN
     WHERE id = p_document_id;
 END;
 $$;
+
+-- ----------------------------------------------------------------------------
+-- 6. sp_update_position_with_history: Suksesi Jabatan Struktural & Riwayat
+-- ----------------------------------------------------------------------------
+CREATE OR REPLACE PROCEDURE sp_update_position_with_history(
+    IN  p_position_id      INT,
+    IN  p_name             TEXT,
+    IN  p_academic_unit_id INT,
+    IN  p_lecturer_id      INT DEFAULT NULL,
+    IN  p_status           TEXT DEFAULT 'definitif',
+    IN  p_start_date       DATE DEFAULT NULL,
+    IN  p_end_date         DATE DEFAULT NULL,
+    IN  p_notes            TEXT DEFAULT 'Perubahan pejabat penugasan oleh Master Admin.',
+    IN  p_changed_by       INT DEFAULT NULL,
+    OUT p_affected_count   INT DEFAULT 0
+)
+LANGUAGE plpgsql
+AS $$
+DECLARE
+    v_previous_lecturer_id INT;
+    v_current_unit_id      INT;
+    v_current_name         TEXT;
+    v_target_unit_id       INT;
+    v_target_pos_name      TEXT;
+    v_target_status        TEXT;
+    v_old_user_id          INT;
+    v_new_user_id          INT;
+    v_unit_type            TEXT;
+    v_unit_ids             INT[];
+    v_lower_name           TEXT;
+    v_role_patterns        TEXT[];
+BEGIN
+    SELECT lecturer_id, academic_unit_id, name
+    INTO v_previous_lecturer_id, v_current_unit_id, v_current_name
+    FROM positions
+    WHERE id = p_position_id
+    FOR UPDATE;
+
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'Jabatan tidak ditemukan: %', p_position_id
+            USING ERRCODE = 'P0002';
+    END IF;
+
+    v_target_unit_id := COALESCE(p_academic_unit_id, v_current_unit_id, 0);
+    v_target_pos_name := COALESCE(NULLIF(BTRIM(p_name), ''), v_current_name, '');
+    v_target_status := COALESCE(NULLIF(BTRIM(p_status), ''), 'definitif');
+
+    IF v_previous_lecturer_id IS NOT NULL THEN
+        SELECT user_id INTO v_old_user_id
+        FROM lecturers
+        WHERE id = v_previous_lecturer_id
+        LIMIT 1;
+    END IF;
+
+    IF p_lecturer_id IS NOT NULL THEN
+        SELECT user_id INTO v_new_user_id
+        FROM lecturers
+        WHERE id = p_lecturer_id
+        LIMIT 1;
+    END IF;
+
+    IF v_target_unit_id > 0 THEN
+        SELECT type INTO v_unit_type
+        FROM academic_units
+        WHERE id = v_target_unit_id
+        LIMIT 1;
+
+        IF v_unit_type = 'jurusan' THEN
+            SELECT ARRAY[v_target_unit_id] || COALESCE(ARRAY(
+                SELECT id FROM academic_units WHERE parent_id = v_target_unit_id
+            ), ARRAY[]::INT[])
+            INTO v_unit_ids;
+        ELSE
+            v_unit_ids := ARRAY[v_target_unit_id];
+        END IF;
+    ELSE
+        v_unit_ids := ARRAY[]::INT[];
+    END IF;
+
+    v_lower_name := LOWER(v_target_pos_name);
+    v_role_patterns := ARRAY[]::TEXT[];
+    IF v_target_pos_name <> '' THEN
+        v_role_patterns := array_append(v_role_patterns, '%' || v_target_pos_name || '%');
+    END IF;
+
+    IF v_lower_name LIKE '%kaprodi%' OR v_lower_name LIKE '%ketua prodi%' OR v_lower_name LIKE '%ketua program studi%' THEN
+        v_role_patterns := v_role_patterns || ARRAY['%Kaprodi%', '%Ketua Prodi%', '%Ketua Program Studi%'];
+    ELSIF v_lower_name LIKE '%kajur%' OR v_lower_name LIKE '%ketua jurusan%' THEN
+        v_role_patterns := v_role_patterns || ARRAY['%Kajur%', '%Ketua Jurusan%'];
+    ELSIF v_lower_name LIKE '%sekjur%' OR v_lower_name LIKE '%sekretaris jurusan%' THEN
+        v_role_patterns := v_role_patterns || ARRAY['%Sekjur%', '%Sekretaris Jurusan%'];
+    END IF;
+
+    UPDATE positions
+    SET name             = v_target_pos_name,
+        academic_unit_id = v_target_unit_id,
+        lecturer_id      = p_lecturer_id,
+        status           = v_target_status,
+        start_date       = p_start_date,
+        end_date         = p_end_date,
+        updated_at       = NOW()
+    WHERE id = p_position_id;
+
+    p_affected_count := 0;
+
+    IF v_new_user_id IS NOT NULL AND v_old_user_id IS NOT NULL AND v_new_user_id <> v_old_user_id THEN
+        UPDATE document_approval_steps das
+        SET approver_user_id = v_new_user_id
+        FROM documents d
+        WHERE d.id = das.document_id
+          AND das.approver_user_id = v_old_user_id
+          AND das.status = 'pending'
+          AND (COALESCE(array_length(v_unit_ids, 1), 0) = 0 OR d.applicant_academic_unit_id = ANY(v_unit_ids))
+          AND (COALESCE(array_length(v_role_patterns, 1), 0) = 0 OR das.role_label ILIKE ANY(v_role_patterns));
+
+        GET DIAGNOSTICS p_affected_count = ROW_COUNT;
+    ELSIF v_new_user_id IS NOT NULL AND v_old_user_id IS NULL THEN
+        UPDATE document_approval_steps das
+        SET approver_user_id = v_new_user_id
+        FROM documents d
+        WHERE d.id = das.document_id
+          AND das.approver_user_id IS NULL
+          AND das.status = 'pending'
+          AND (COALESCE(array_length(v_unit_ids, 1), 0) = 0 OR d.applicant_academic_unit_id = ANY(v_unit_ids))
+          AND (COALESCE(array_length(v_role_patterns, 1), 0) = 0 OR das.role_label ILIKE ANY(v_role_patterns));
+
+        GET DIAGNOSTICS p_affected_count = ROW_COUNT;
+    END IF;
+
+    INSERT INTO position_history (
+        position_id,
+        previous_lecturer_id,
+        new_lecturer_id,
+        status,
+        start_date,
+        end_date,
+        affected_documents_count,
+        notes,
+        changed_by
+    ) VALUES (
+        p_position_id,
+        v_previous_lecturer_id,
+        p_lecturer_id,
+        v_target_status,
+        p_start_date,
+        p_end_date,
+        COALESCE(p_affected_count, 0),
+        COALESCE(NULLIF(BTRIM(p_notes), ''), 'Perubahan pejabat penugasan oleh Master Admin.'),
+        p_changed_by
+    );
+END;
+$$;

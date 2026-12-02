@@ -570,9 +570,10 @@ class DocumentType extends Model {
 
     /**
      * Jenis sistem tersembunyi untuk pengajuan "Lainnya" langsung ke dosen.
+     * Bila belum tersedia pada database, otomatis dibuatkan secara idempoten.
      */
     public function findActiveFallbackDosenType(): ?array {
-        $stmt = $this->db->prepare("
+        $selectSql = "
             SELECT dt.*, au.name AS academic_unit_name, au.type AS academic_unit_type
             FROM {$this->table} dt
             LEFT JOIN academic_units au ON au.id = dt.academic_unit_id
@@ -580,7 +581,40 @@ class DocumentType extends Model {
               AND dt.is_active = 1
               AND dt.review_scope = 'dosen'
             LIMIT 1
+        ";
+
+        $stmt = $this->db->prepare($selectSql);
+        $stmt->execute();
+        $row = $stmt->fetch(PDO::FETCH_ASSOC);
+        if ($row) {
+            return $this->hydrateRuleFields($row);
+        }
+
+        $provision = $this->db->prepare("
+            INSERT INTO {$this->table} (
+                name, code, category, review_scope, academic_unit_id,
+                requires_letter_number, description, is_active
+            ) VALUES (
+                'Pengajuan Lainnya ke Dosen',
+                'SYS-LAINNYA-DOSEN',
+                'langsung_dosen',
+                'dosen',
+                NULL,
+                0,
+                'Jenis sistem untuk pengajuan mahasiswa langsung kepada dosen tujuan.',
+                1
+            )
+            ON CONFLICT (code) DO UPDATE SET
+                name = EXCLUDED.name,
+                category = EXCLUDED.category,
+                review_scope = EXCLUDED.review_scope,
+                academic_unit_id = NULL,
+                requires_letter_number = 0,
+                description = EXCLUDED.description,
+                is_active = 1
         ");
+        $provision->execute();
+
         $stmt->execute();
         $row = $stmt->fetch(PDO::FETCH_ASSOC);
         return $row ? $this->hydrateRuleFields($row) : null;
@@ -900,7 +934,7 @@ class DocumentType extends Model {
             FROM academic_units
             WHERE id IN (" . implode(', ', $placeholders) . ")
               AND is_active = 1
-            ORDER BY FIELD(type, 'jurusan', 'prodi'), name ASC
+            ORDER BY CASE type WHEN 'jurusan' THEN 1 WHEN 'prodi' THEN 2 ELSE 3 END, name ASC
         ");
         $stmt->execute($params);
         return $stmt->fetchAll();
