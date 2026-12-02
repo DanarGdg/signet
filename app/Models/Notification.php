@@ -68,6 +68,7 @@ class Notification extends Model {
         $stmt = $this->db->prepare("
             INSERT INTO {$this->table} (user_id, document_id, title, message, is_read, created_at)
             VALUES (:user_id, :document_id, :title, :message, 0, NOW())
+            RETURNING id
         ");
         $stmt->execute([
             'user_id'     => $userId,
@@ -75,6 +76,6 @@ class Notification extends Model {
             'title'       => $title,
             'message'     => $message,
         ]);
-        return (int) $this->db->lastInsertId();
+        return (int) $stmt->fetchColumn();
     }
 }

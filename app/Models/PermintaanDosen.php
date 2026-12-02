@@ -72,12 +72,12 @@ class PermintaanDosen extends Model {
 
         // Filter tipe dokumen
         if (!empty($docType) && $docType !== 'semua') {
-            $sql .= " AND (dt.name LIKE :docType OR pd.title LIKE :docTypeTitle)";
+            $sql .= " AND (dt.name ILIKE :docType OR pd.title ILIKE :docTypeTitle)";
             $params['docType'] = "%{$docType}%";
             $params['docTypeTitle'] = "%{$docType}%";
         }
 
-        $sql .= " GROUP BY pd.id ORDER BY FIELD(pd.status, 'baru', 'diproses', 'menunggu_info', 'selesai', 'dialihkan'), pd.created_at ASC";
+        $sql .= " GROUP BY pd.id ORDER BY CASE pd.status WHEN 'baru' THEN 1 WHEN 'diproses' THEN 2 WHEN 'menunggu_info' THEN 3 WHEN 'selesai' THEN 4 WHEN 'dialihkan' THEN 5 ELSE 6 END, pd.created_at ASC";
 
         $stmt = $this->db->prepare($sql);
         $stmt->execute($params);
@@ -97,8 +97,8 @@ class PermintaanDosen extends Model {
                 COUNT(CASE WHEN status = 'dialihkan' THEN 1 END) AS dialihkan,
                 COUNT(CASE WHEN status IN ('baru', 'diproses', 'menunggu_info') THEN 1 END) AS semua_aktif,
                 COUNT(CASE WHEN status = 'selesai' AND (
-                    (sent_at IS NOT NULL AND MONTH(sent_at) = MONTH(CURRENT_DATE) AND YEAR(sent_at) = YEAR(CURRENT_DATE))
-                    OR (sent_at IS NULL AND MONTH(updated_at) = MONTH(CURRENT_DATE) AND YEAR(updated_at) = YEAR(CURRENT_DATE))
+                    (sent_at IS NOT NULL AND EXTRACT(MONTH FROM sent_at) = EXTRACT(MONTH FROM CURRENT_DATE) AND EXTRACT(YEAR FROM sent_at) = EXTRACT(YEAR FROM CURRENT_DATE))
+                    OR (sent_at IS NULL AND EXTRACT(MONTH FROM updated_at) = EXTRACT(MONTH FROM CURRENT_DATE) AND EXTRACT(YEAR FROM updated_at) = EXTRACT(YEAR FROM CURRENT_DATE))
                 ) THEN 1 END) AS selesai_bulan_ini
             FROM {$this->table}
         ";
@@ -223,7 +223,7 @@ class PermintaanDosen extends Model {
         }
 
         if (!empty($search)) {
-            $sql .= " AND (pd.title LIKE :search1 OR pd.request_code LIKE :search2)";
+            $sql .= " AND (pd.title ILIKE :search1 OR pd.request_code ILIKE :search2)";
             $params['search1'] = "%{$search}%";
             $params['search2'] = "%{$search}%";
         }
@@ -307,6 +307,7 @@ class PermintaanDosen extends Model {
                 :activity_date, :needed_by, :directed_to, :signer_role, :requester_note,
                 'baru', NOW(), NOW()
             )
+            RETURNING id
         ";
 
         $stmt = $this->db->prepare($sql);
@@ -326,7 +327,7 @@ class PermintaanDosen extends Model {
             'requester_note'         => $data['requester_note'] ?? null,
         ]);
 
-        $newId = (int) $this->db->lastInsertId();
+        $newId = (int) $stmt->fetchColumn();
 
         // Cari staff TU penerima notifikasi default (users.id = 2)
         $staffStmt = $this->db->query("SELECT user_id FROM staff LIMIT 1");

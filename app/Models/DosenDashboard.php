@@ -43,8 +43,8 @@ class DosenDashboard extends Model {
             SELECT COUNT(*) 
             FROM signatures 
             WHERE user_id = :uid 
-              AND MONTH(signed_at) = MONTH(CURRENT_DATE) 
-              AND YEAR(signed_at) = YEAR(CURRENT_DATE)
+              AND EXTRACT(MONTH FROM signed_at) = EXTRACT(MONTH FROM CURRENT_DATE) 
+              AND EXTRACT(YEAR FROM signed_at) = EXTRACT(YEAR FROM CURRENT_DATE)
         ");
         $signedStmt->execute(['uid' => $userId]);
         $signedThisMonth = (int) $signedStmt->fetchColumn();
@@ -68,7 +68,7 @@ class DosenDashboard extends Model {
                 CASE WHEN das.action_type = 'verify' THEN 'ACC' ELSE 'Tanda tangan' END AS action_label,
                 das.action_type,
                 d.created_at,
-                TIMESTAMPDIFF(DAY, d.created_at, NOW()) AS waiting_days
+                FLOOR(EXTRACT(EPOCH FROM (NOW() - d.created_at)) / 86400)::int AS waiting_days
             FROM document_approval_steps das
             JOIN documents d ON das.document_id = d.id
             LEFT JOIN users u ON d.applicant_user_id = u.id
@@ -125,7 +125,7 @@ class DosenDashboard extends Model {
                       )
                   )
               )
-              AND d.created_at < DATE_SUB(NOW(), INTERVAL 2 DAY)
+              AND d.created_at < NOW() - INTERVAL '2 days'
         ");
         $olderStmt->execute(['uid' => $userId]);
         $olderCount = (int) $olderStmt->fetchColumn();
@@ -162,7 +162,7 @@ class DosenDashboard extends Model {
                 d.current_step,
                 d.status,
                 d.created_at,
-                TIMESTAMPDIFF(DAY, d.created_at, NOW()) AS waiting_days
+                FLOOR(EXTRACT(EPOCH FROM (NOW() - d.created_at)) / 86400)::int AS waiting_days
             FROM document_approval_steps das
             JOIN documents d ON das.document_id = d.id
             JOIN document_types dt ON d.document_type_id = dt.id
@@ -210,7 +210,7 @@ class DosenDashboard extends Model {
                 d.current_step,
                 d.status,
                 d.created_at,
-                TIMESTAMPDIFF(DAY, d.created_at, NOW()) AS waiting_days
+                FLOOR(EXTRACT(EPOCH FROM (NOW() - d.created_at)) / 86400)::int AS waiting_days
             FROM document_approval_steps das
             JOIN documents d ON das.document_id = d.id
             JOIN document_types dt ON d.document_type_id = dt.id
@@ -322,7 +322,7 @@ class DosenDashboard extends Model {
                 COALESCE(s.class_name, 'TI') AS class,
                 'Langsung ke dosen' AS route_label,
                 d.created_at,
-                TIMESTAMPDIFF(HOUR, d.created_at, NOW()) AS waiting_hours,
+                FLOOR(EXTRACT(EPOCH FROM (NOW() - d.created_at)) / 3600)::int AS waiting_hours,
                 das.role_label AS role,
                 das.step_order,
                 d.current_step
@@ -388,8 +388,8 @@ class DosenDashboard extends Model {
                 das.action_type,
                 das.status AS step_status,
                 das.decision_note,
-                TIMESTAMPDIFF(DAY, d.created_at, NOW()) AS waiting_days,
-                TIMESTAMPDIFF(HOUR, d.created_at, NOW()) AS waiting_hours
+                FLOOR(EXTRACT(EPOCH FROM (NOW() - d.created_at)) / 86400)::int AS waiting_days,
+                FLOOR(EXTRACT(EPOCH FROM (NOW() - d.created_at)) / 3600)::int AS waiting_hours
             FROM documents d
             JOIN document_types dt ON d.document_type_id = dt.id
             JOIN document_approval_steps das ON das.document_id = d.id
