@@ -64,12 +64,17 @@ class PublicVerificationIntegrationTest {
     }
 
     private function tearDown(): void {
-        foreach ($this->cleanupDocIds as $docId) {
-            $this->db->prepare("DELETE FROM signatures WHERE document_id = :id")->execute(['id' => $docId]);
-            $this->db->prepare("DELETE FROM letter_numbers WHERE document_id = :id")->execute(['id' => $docId]);
-            $this->db->prepare("DELETE FROM document_approval_steps WHERE document_id = :id")->execute(['id' => $docId]);
-            $this->db->prepare("DELETE FROM document_versions WHERE document_id = :id")->execute(['id' => $docId]);
-            $this->db->prepare("DELETE FROM documents WHERE id = :id")->execute(['id' => $docId]);
+        $this->db->exec("SELECT set_config('signet.allow_maintenance', 'on', false)");
+        try {
+            foreach ($this->cleanupDocIds as $docId) {
+                $this->db->prepare("DELETE FROM signatures WHERE document_id = :id")->execute(['id' => $docId]);
+                $this->db->prepare("DELETE FROM letter_numbers WHERE document_id = :id")->execute(['id' => $docId]);
+                $this->db->prepare("DELETE FROM document_approval_steps WHERE document_id = :id")->execute(['id' => $docId]);
+                $this->db->prepare("DELETE FROM document_versions WHERE document_id = :id")->execute(['id' => $docId]);
+                $this->db->prepare("DELETE FROM documents WHERE id = :id")->execute(['id' => $docId]);
+            }
+        } finally {
+            $this->db->exec("SELECT set_config('signet.allow_maintenance', 'off', false)");
         }
         $this->cleanupDocIds = [];
 
@@ -202,6 +207,7 @@ class PublicVerificationIntegrationTest {
                 :created_by, 'mahasiswa', :app_uid, :unit_id,
                 :route_type, 'signed', 2, :fpath, '2026-04-02 09:15:00', '2026-04-05 14:30:00'
             )
+            RETURNING id
         ");
         $stmtDoc->execute([
             'code'       => $submissionCode,
@@ -215,7 +221,7 @@ class PublicVerificationIntegrationTest {
             'route_type' => $routeType,
             'fpath'      => $signedRelPath,
         ]);
-        $docId = (int) $this->db->lastInsertId();
+        $docId = (int) $stmtDoc->fetchColumn();
         $this->cleanupDocIds[] = $docId;
 
         $this->db->prepare("
@@ -374,12 +380,17 @@ class PublicVerificationIntegrationTest {
 
         // Hapus berkas fisik referensi dan kosongkan hash SHA-256 64-hex untuk mensimulasikan data legacy tanpa referensi
         @unlink($fx['signed_abs_path']);
-        $this->db->prepare("UPDATE documents SET file_path = 'storage/uploads/documents/missing_nonexistent.pdf' WHERE id = :id")
-            ->execute(['id' => $fx['doc_id']]);
-        $this->db->prepare("UPDATE document_versions SET file_path = 'storage/uploads/documents/missing_nonexistent.pdf' WHERE document_id = :id")
-            ->execute(['id' => $fx['doc_id']]);
-        $this->db->prepare("UPDATE signatures SET signature_hash = 'legacy-non-sha256' WHERE document_id = :id")
-            ->execute(['id' => $fx['doc_id']]);
+        $this->db->exec("SELECT set_config('signet.allow_maintenance', 'on', false)");
+        try {
+            $this->db->prepare("UPDATE documents SET file_path = 'storage/uploads/documents/missing_nonexistent.pdf' WHERE id = :id")
+                ->execute(['id' => $fx['doc_id']]);
+            $this->db->prepare("UPDATE document_versions SET file_path = 'storage/uploads/documents/missing_nonexistent.pdf' WHERE document_id = :id")
+                ->execute(['id' => $fx['doc_id']]);
+            $this->db->prepare("UPDATE signatures SET signature_hash = 'legacy-non-sha256' WHERE document_id = :id")
+                ->execute(['id' => $fx['doc_id']]);
+        } finally {
+            $this->db->exec("SELECT set_config('signet.allow_maintenance', 'off', false)");
+        }
 
         $dummyPdf = $this->findAnyExistingPdf();
         $uploadTmp = sys_get_temp_dir() . '/verify_noref_' . uniqid() . '.pdf';

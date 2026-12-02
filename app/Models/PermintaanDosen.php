@@ -42,14 +42,13 @@ class PermintaanDosen extends Model {
                 pd.is_sent_without_official,
                 pd.created_at,
                 pd.updated_at,
-                COUNT(lpd.id) AS attachments_count,
+                (SELECT COUNT(*) FROM lampiran_permintaan_dosen lpd WHERE lpd.request_id = pd.id) AS attachments_count,
                 (SELECT lpd2.file_name FROM lampiran_permintaan_dosen lpd2 WHERE lpd2.request_id = pd.id ORDER BY lpd2.id ASC LIMIT 1) AS first_attachment_name
             FROM {$this->table} pd
             JOIN document_types dt ON pd.document_type_id = dt.id
             JOIN lecturers l ON pd.requester_id = l.user_id
             LEFT JOIN academic_units au ON l.academic_unit_id = au.id
             LEFT JOIN staff st ON pd.assigned_staff_id = st.user_id
-            LEFT JOIN lampiran_permintaan_dosen lpd ON lpd.request_id = pd.id
             WHERE 1=1
         ";
         $params = [];
@@ -64,7 +63,7 @@ class PermintaanDosen extends Model {
 
         // Pencarian judul, kode tiket, atau nama dosen
         if (!empty($search)) {
-            $sql .= " AND (pd.title LIKE :search1 OR pd.request_code LIKE :search2 OR l.name LIKE :search3)";
+            $sql .= " AND (pd.title ILIKE :search1 OR pd.request_code ILIKE :search2 OR l.name ILIKE :search3)";
             $params['search1'] = "%{$search}%";
             $params['search2'] = "%{$search}%";
             $params['search3'] = "%{$search}%";
@@ -77,7 +76,7 @@ class PermintaanDosen extends Model {
             $params['docTypeTitle'] = "%{$docType}%";
         }
 
-        $sql .= " GROUP BY pd.id ORDER BY CASE pd.status WHEN 'baru' THEN 1 WHEN 'diproses' THEN 2 WHEN 'menunggu_info' THEN 3 WHEN 'selesai' THEN 4 WHEN 'dialihkan' THEN 5 ELSE 6 END, pd.created_at ASC";
+        $sql .= " ORDER BY CASE pd.status WHEN 'baru' THEN 1 WHEN 'diproses' THEN 2 WHEN 'menunggu_info' THEN 3 WHEN 'selesai' THEN 4 WHEN 'dialihkan' THEN 5 ELSE 6 END, pd.created_at ASC";
 
         $stmt = $this->db->prepare($sql);
         $stmt->execute($params);
@@ -201,7 +200,7 @@ class PermintaanDosen extends Model {
                 st.name AS assigned_staff_name,
                 NULLIF(rd.letter_number, '') AS document_number,
                 NULLIF(rd.submission_code, '') AS related_submission_code,
-                COUNT(lpd.id) AS attachments_count,
+                (SELECT COUNT(*) FROM lampiran_permintaan_dosen lpd WHERE lpd.request_id = pd.id) AS attachments_count,
                 (SELECT lpd2.file_name FROM lampiran_permintaan_dosen lpd2 WHERE lpd2.request_id = pd.id ORDER BY lpd2.id ASC LIMIT 1) AS first_attachment_name
             FROM {$this->table} pd
             JOIN document_types dt ON pd.document_type_id = dt.id
@@ -209,7 +208,6 @@ class PermintaanDosen extends Model {
             LEFT JOIN academic_units au ON l.academic_unit_id = au.id
             LEFT JOIN staff st ON pd.assigned_staff_id = st.user_id
             LEFT JOIN documents rd ON pd.related_document_id = rd.id
-            LEFT JOIN lampiran_permintaan_dosen lpd ON lpd.request_id = pd.id
             WHERE pd.requester_id = :requester_id
         ";
         $params = ['requester_id' => $requesterId];
@@ -228,7 +226,7 @@ class PermintaanDosen extends Model {
             $params['search2'] = "%{$search}%";
         }
 
-        $sql .= " GROUP BY pd.id ORDER BY pd.created_at DESC";
+        $sql .= " ORDER BY pd.created_at DESC";
 
         $stmt = $this->db->prepare($sql);
         $stmt->execute($params);
