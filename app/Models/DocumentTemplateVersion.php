@@ -151,6 +151,7 @@ class DocumentTemplateVersion extends Model {
                 :template_id, :version_string, :version_number, :file_path, :file_name,
                 :file_size_kb, :change_notes, :system_placeholders, :is_active, :uploaded_by, NOW()
             )
+            RETURNING id
         ";
         $stmt = $this->db->prepare($sql);
         $stmt->execute([
@@ -166,6 +167,6 @@ class DocumentTemplateVersion extends Model {
             'uploaded_by'         => $uploadedBy,
         ]);
 
-        return (int) $this->db->lastInsertId();
+        return (int) $stmt->fetchColumn();
     }
 }

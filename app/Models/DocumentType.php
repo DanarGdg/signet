@@ -1175,6 +1175,7 @@ class DocumentType extends Model {
                     :description, :editable_rules, :restricted_rules, :format_rules, :system_placeholders,
                     1, NOW(), NOW()
                 )
+                RETURNING id
             ");
             $stmt->execute(array_merge([
                 'name'                   => $name,
@@ -1186,7 +1187,7 @@ class DocumentType extends Model {
                 'description'            => $description,
             ], $ruleColumns));
 
-            $newId = (int) $this->db->lastInsertId();
+            $newId = (int) $stmt->fetchColumn();
 
             // Jika alur pejabat / antrean TU, simpan approval_routes dari payload atau fallback standar
             if ($categoryEnum === 'pejabat') {

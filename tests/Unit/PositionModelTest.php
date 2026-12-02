@@ -126,9 +126,10 @@ class PositionModelTest {
         $posStmt = $this->db->prepare("
             INSERT INTO positions (name, academic_unit_id, lecturer_id, status, start_date)
             VALUES ('Ketua Uji Suksesi TDD', 2, :lid, 'definitif', '2026-01-01')
+        RETURNING id
         ");
         $posStmt->execute(['lid' => (int) $lectOld['id']]);
-        $posId = (int) $this->db->lastInsertId();
+        $posId = (int) $posStmt->fetchColumn();
         $this->cleanupPositionIds[] = $posId;
 
         // Buat dummy document dengan pending step untuk user_id dosen lama
@@ -141,9 +142,10 @@ class PositionModelTest {
                 'TEST-SUKSESI-" . bin2hex(random_bytes(3)) . "', 'Dokumen Suksesi Test', 'Uji Reassign Approval', 1, 1,
                 'mahasiswa', 1, 2, 'pejabat', 'checking_staff', 1
             )
+        RETURNING id
         ");
         $docStmt->execute();
-        $docId = (int) $this->db->lastInsertId();
+        $docId = (int) $docStmt->fetchColumn();
         $this->cleanupDocumentIds[] = $docId;
 
         // Buat approval step berstatus pending untuk dosen lama (user_id)
@@ -153,12 +155,13 @@ class PositionModelTest {
             ) VALUES (
                 :doc_id, 1, 'Ketua Uji Suksesi TDD', :uid, 'verify', 'pending'
             )
+        RETURNING id
         ");
         $stepStmt->execute([
             'doc_id' => $docId,
             'uid'    => (int) $lectOld['user_id'],
         ]);
-        $stepId = (int) $this->db->lastInsertId();
+        $stepId = (int) $stepStmt->fetchColumn();
 
         // Lakukan suksesi ke dosen baru via updateWithHistory
         $adminUserId = 1; // atau admin id
@@ -210,9 +213,10 @@ class PositionModelTest {
         $posStmt = $this->db->prepare("
             INSERT INTO positions (name, academic_unit_id, lecturer_id, status, start_date)
             VALUES (:name, 2, :lid, 'definitif', '2026-01-01')
+        RETURNING id
         ");
         $posStmt->execute(['name' => $posName, 'lid' => (int) $lectOld['id']]);
-        $posId = (int) $this->db->lastInsertId();
+        $posId = (int) $posStmt->fetchColumn();
         $this->cleanupPositionIds[] = $posId;
 
         $docStmt = $this->db->prepare("
@@ -224,9 +228,10 @@ class PositionModelTest {
                 :code, 'Dokumen Kaprodi Terpisah', 'Uji Isolasi Jabatan', 3, 1,
                 'mahasiswa', 1, 2, 'pejabat', 'waiting_signature', 1
             )
+        RETURNING id
         ");
         $docStmt->execute(['code' => 'TEST-ISO-' . bin2hex(random_bytes(3))]);
-        $docId = (int) $this->db->lastInsertId();
+        $docId = (int) $docStmt->fetchColumn();
         $this->cleanupDocumentIds[] = $docId;
 
         $stepStmt = $this->db->prepare("
@@ -235,9 +240,10 @@ class PositionModelTest {
             ) VALUES (
                 :doc_id, 1, 'Kaprodi', 'penandatangan', :uid, 'sign', 'pending'
             )
+        RETURNING id
         ");
         $stepStmt->execute(['doc_id' => $docId, 'uid' => (int) $lectOld['user_id']]);
-        $kaprodiStepId = (int) $this->db->lastInsertId();
+        $kaprodiStepId = (int) $stepStmt->fetchColumn();
 
         $this->positionModel->updateWithHistory($posId, [
             'name'             => $posName,

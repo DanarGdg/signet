@@ -390,7 +390,7 @@ PHP, '.tmp_tpl_stream_');
             INSERT INTO document_templates (document_type_id, academic_unit_id, name, description, file_path, is_active, uploaded_by, created_at)
             VALUES (1, 2, 'Template Uji Non PDF', 'Deskripsi uji', :file_path, 1, 2, NOW())
         ")->execute(['file_path' => $relPath]);
-        $tplId = (int) $this->db->lastInsertId();
+        $tplId = (int) $stmt->fetchColumn();
 
         try {
             $controller = $this->createCapturingController();
@@ -409,7 +409,7 @@ PHP, '.tmp_tpl_stream_');
             INSERT INTO document_templates (document_type_id, academic_unit_id, name, description, file_path, is_active, uploaded_by, created_at)
             VALUES (1, 2, 'Template Hilang Inline Uji', 'Deskripsi uji', 'storage/templates/file-hilang-preview.pdf', 1, 2, NOW())
         ")->execute();
-        $tplId = (int) $this->db->lastInsertId();
+        $tplId = (int) $stmt->fetchColumn();
 
         try {
             $resMissing = $this->invokeTemplateEndpointIsolated('preview', (string) $tplId, true);
@@ -464,13 +464,13 @@ PHP, '.tmp_tpl_stream_');
             'code'    => $uniqueCode,
             'type_ph' => json_encode(['{{ttd_fallback}}', '{{qr_verifikasi}}']),
         ]);
-        $typeId = (int) $this->db->lastInsertId();
+        $typeId = (int) $stmt->fetchColumn();
 
         $this->db->prepare("
             INSERT INTO document_templates (document_type_id, academic_unit_id, name, description, file_path, version, uploaded_by, is_active)
             VALUES (:type_id, 2, 'Template Uji Aturan', 'Uji', 'storage/templates/template_bebas_pustaka_mandiri.pdf', 1, 2, 1)
         ")->execute(['type_id' => $typeId]);
-        $tplId = (int) $this->db->lastInsertId();
+        $tplId = (int) $stmt->fetchColumn();
 
         $this->db->prepare("
             INSERT INTO document_template_versions (template_id, version_string, version_number, file_path, file_name, file_size_kb, system_placeholders, is_active, uploaded_by)
@@ -479,7 +479,7 @@ PHP, '.tmp_tpl_stream_');
             'tpl_id' => $tplId,
             'ver_ph' => json_encode(['{{ttd_khusus_versi}}']),
         ]);
-        $verId = (int) $this->db->lastInsertId();
+        $verId = (int) $stmt->fetchColumn();
 
         try {
             // 1. Prioritas versi aktif
@@ -611,7 +611,7 @@ PHP, '.tmp_tpl_stream_');
             INSERT INTO document_types (name, code, category, review_scope, academic_unit_id, requires_letter_number, description, is_active)
             VALUES ('Jenis Uji Tanpa Rute', :code, 'pejabat', 'prodi', 2, 0, 'Uji tanpa approval_routes', 1)
         ")->execute(['code' => $uniqueCode]);
-        $typeId = (int) $this->db->lastInsertId();
+        $typeId = (int) $stmt->fetchColumn();
 
         try {
             $submissionModel = new \App\Models\Submission();
@@ -703,7 +703,7 @@ PHP, '.tmp_tpl_stream_');
                     'category' => $cfg['category'],
                     'scope'    => $cfg['scope'],
                 ]);
-                $typeId = (int) $this->db->lastInsertId();
+                $typeId = (int) $stmt->fetchColumn();
                 $createdTypeIds[] = $typeId;
 
                 $this->db->prepare("
@@ -713,7 +713,7 @@ PHP, '.tmp_tpl_stream_');
                     'type_id' => $typeId,
                     'name'    => 'Template Uji Katalog ' . $key,
                 ]);
-                $tplId = (int) $this->db->lastInsertId();
+                $tplId = (int) $stmt->fetchColumn();
                 $createdTplIds[] = $tplId;
                 $tplIdsByCase[$key] = $tplId;
             }

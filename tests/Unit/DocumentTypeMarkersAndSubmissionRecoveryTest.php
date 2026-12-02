@@ -110,13 +110,14 @@ class DocumentTypeMarkersAndSubmissionRecoveryTest {
                 :name, :code, 'pejabat', 'prodi', 1, 1,
                 'Test doc type', :placeholders, 1
             )
+        RETURNING id
         ");
         $stmt->execute([
             'name' => 'Test Marker Precedence',
             'code' => 'TMP-MRK-' . uniqid(),
             'placeholders' => json_encode(['{{fallback_master}}', '{{qr_verifikasi}}']),
         ]);
-        $docTypeId = (int) $this->db->lastInsertId();
+        $docTypeId = (int) $stmt->fetchColumn();
         $this->cleanupTypeIds[] = $docTypeId;
 
         // 1. No templates exist -> fallback to document_types.system_placeholders
@@ -128,7 +129,7 @@ class DocumentTypeMarkersAndSubmissionRecoveryTest {
             INSERT INTO document_templates (document_type_id, academic_unit_id, name, file_path, version, uploaded_by, is_active)
             VALUES (?, 1, 'Template Jurusan', 'storage/templates/test_j.pdf', 1, 2, 1)
         ")->execute([$docTypeId]);
-        $jurusanTmplId = (int) $this->db->lastInsertId();
+        $jurusanTmplId = (int) $stmt->fetchColumn();
         $this->db->prepare("
             INSERT INTO document_template_versions (template_id, version_string, version_number, file_path, system_placeholders, is_active, uploaded_by)
             VALUES (?, 'v1.0', 1, 'storage/templates/test_j.pdf', '{{jurusan_marker}}, {{qr_verifikasi}}', 1, 2)
@@ -142,7 +143,7 @@ class DocumentTypeMarkersAndSubmissionRecoveryTest {
             INSERT INTO document_templates (document_type_id, academic_unit_id, name, file_path, version, uploaded_by, is_active)
             VALUES (?, 2, 'Template Prodi TI', 'storage/templates/test_ti.pdf', 1, 2, 1)
         ")->execute([$docTypeId]);
-        $tiTmplId = (int) $this->db->lastInsertId();
+        $tiTmplId = (int) $stmt->fetchColumn();
         $this->db->prepare("
             INSERT INTO document_template_versions (template_id, version_string, version_number, file_path, system_placeholders, is_active, uploaded_by)
             VALUES (?, 'v1.0', 1, 'storage/templates/test_ti.pdf', ?, 1, 2)
@@ -161,6 +162,7 @@ class DocumentTypeMarkersAndSubmissionRecoveryTest {
                 :name, :code, 'pejabat', 'prodi', 2, 1,
                 'Test rules', :editable, :restricted, :format, :placeholders, 1
             )
+        RETURNING id
         ");
         $stmt->execute([
             'name' => 'Test Decoded Rules',
@@ -170,7 +172,7 @@ class DocumentTypeMarkersAndSubmissionRecoveryTest {
             'format' => json_encode(['PDF maksimal 5 MB']),
             'placeholders' => json_encode(['{{nomor_surat}}', '{{qr_verifikasi}}']),
         ]);
-        $docTypeId = (int) $this->db->lastInsertId();
+        $docTypeId = (int) $stmt->fetchColumn();
         $this->cleanupTypeIds[] = $docTypeId;
 
         $foundStudent = $this->docTypeModel->findActiveTypeForStudent($docTypeId, 2);
@@ -293,12 +295,13 @@ class DocumentTypeMarkersAndSubmissionRecoveryTest {
                 :name, :code, 'pejabat', 'jurusan', NULL, 1,
                 'Jenis global lingkup jurusan', 1
             )
+        RETURNING id
         ");
         $stmt->execute([
             'name' => 'Surat Global Jurusan ' . uniqid(),
             'code' => 'TMP-GLB-' . uniqid(),
         ]);
-        $globalTypeId = (int) $this->db->lastInsertId();
+        $globalTypeId = (int) $stmt->fetchColumn();
         $this->cleanupTypeIds[] = $globalTypeId;
 
         $html = $this->renderSubmissionCreate(2, (string) $globalTypeId);
@@ -353,13 +356,14 @@ class DocumentTypeMarkersAndSubmissionRecoveryTest {
                 :name, :code, 'pejabat', 'jurusan', 1, 1,
                 'Test preview placeholders', :placeholders, 1
             )
+        RETURNING id
         ");
         $stmtType->execute([
             'name' => 'Test Preview Placeholder ' . uniqid(),
             'code' => 'TMP-PRV-' . uniqid(),
             'placeholders' => json_encode(['{{nomor_surat}}', '{{ttd_kajur}}', '{{qr_verifikasi}}']),
         ]);
-        $typeId = (int) $this->db->lastInsertId();
+        $typeId = (int) $stmtType->fetchColumn();
         $this->cleanupTypeIds[] = $typeId;
 
         $pdfRelPath = 'storage/templates/template_surat_aktif_jtik.pdf';
@@ -377,7 +381,7 @@ class DocumentTypeMarkersAndSubmissionRecoveryTest {
                 'pejabat', 'waiting_signature', 1, ?
             )
         ")->execute([$code, $typeId, $pdfRelPath]);
-        $docId = (int) $this->db->lastInsertId();
+        $docId = (int) $stmtType->fetchColumn();
         $this->cleanupDocIds[] = $docId;
 
         // User ID 4 = Dr. Hata Maulana (Kajur JTIK, memiliki spesimen TTD)
@@ -400,12 +404,13 @@ class DocumentTypeMarkersAndSubmissionRecoveryTest {
                 :name, :code, 'pejabat', 'jurusan', 1, 1,
                 'Test preview null placeholders', NULL, 1
             )
+        RETURNING id
         ");
         $stmtType->execute([
             'name' => 'Test Preview Null Placeholder ' . uniqid(),
             'code' => 'TMP-NUL-' . uniqid(),
         ]);
-        $typeId = (int) $this->db->lastInsertId();
+        $typeId = (int) $stmtType->fetchColumn();
         $this->cleanupTypeIds[] = $typeId;
 
         $pdfRelPath = 'storage/templates/template_surat_aktif_jtik.pdf';
@@ -423,7 +428,7 @@ class DocumentTypeMarkersAndSubmissionRecoveryTest {
                 'pejabat', 'waiting_signature', 1, ?
             )
         ")->execute([$code, $typeId, $pdfRelPath]);
-        $docId = (int) $this->db->lastInsertId();
+        $docId = (int) $stmtType->fetchColumn();
         $this->cleanupDocIds[] = $docId;
 
         $this->db->prepare("

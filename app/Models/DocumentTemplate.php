@@ -569,6 +569,7 @@ class DocumentTemplate extends Model {
                     :doc_type_id, :unit_id, :name, :description, :file_path,
                     1, :uploaded_by, 1, NOW(), NOW()
                 )
+                RETURNING id
             ");
             $stmt->execute([
                 'doc_type_id' => $docTypeId,
@@ -579,7 +580,7 @@ class DocumentTemplate extends Model {
                 'uploaded_by' => $uploadedBy,
             ]);
 
-            $templateId = (int) $this->db->lastInsertId();
+            $templateId = (int) $stmt->fetchColumn();
 
             // Masukkan versi v1.0 aktif perdana
             $stmtVer = $this->db->prepare("

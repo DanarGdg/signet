@@ -63,6 +63,7 @@ class StaffJurusanGlobalDocTypeQueueTest {
                 :created_by, 'mahasiswa', :applicant_user_id, :unit_id,
                 'pejabat', 'checking_staff', 1, 0, 'storage/templates/template_pengantar_magang_prodi_TI.pdf', 'Catatan uji', NOW(), NOW()
             )
+        RETURNING id
         ");
         $code = 'TEST-GLOBAL-' . uniqid();
         $stmt->execute([
@@ -72,7 +73,7 @@ class StaffJurusanGlobalDocTypeQueueTest {
             'applicant_user_id' => $applicantUserId,
             'unit_id' => $applicantUnitId,
         ]);
-        return (int) $this->db->lastInsertId();
+        return (int) $stmt->fetchColumn();
     }
 
     private function createGlobalJurusanDocType(): int {
@@ -82,10 +83,11 @@ class StaffJurusanGlobalDocTypeQueueTest {
             ) VALUES (
                 'Surat Uji Global Jurusan', :code, 'pejabat', 'jurusan', NULL, 1, 'Deskripsi uji global', 1
             )
+        RETURNING id
         ");
         $code = 'TEST-GLB-' . uniqid();
         $stmt->execute(['code' => $code]);
-        return (int) $this->db->lastInsertId();
+        return (int) $stmt->fetchColumn();
     }
 
     private function cleanup(array $docIds, array $typeIds): void {
