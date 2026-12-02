@@ -7,8 +7,9 @@ if (!defined('BASE_PATH')) {
 
 spl_autoload_register(function (string $class) {
     $prefixes = [
-        'App\\'  => BASE_PATH . '/app/',
-        'Core\\' => BASE_PATH . '/core/',
+        'App\\'   => BASE_PATH . '/app/',
+        'Core\\'  => BASE_PATH . '/core/',
+        'Tests\\' => BASE_PATH . '/tests/',
     ];
 
     foreach ($prefixes as $prefix => $baseDir) {
@@ -44,7 +45,14 @@ require_once dirname(__DIR__) . '/' . ltrim($testClassFile, '/\\');
 $className = 'Tests\\Unit\\' . pathinfo($testClassFile, PATHINFO_FILENAME);
 
 $test = new $className();
-$results = $test->runAll();
+if (method_exists($test, 'runAll')) {
+    $results = $test->runAll();
+} elseif (method_exists($test, 'run')) {
+    $test->run();
+    $results = ['run' => ['passed' => true]];
+} else {
+    throw new RuntimeException("Test class {$className} has neither runAll() nor run().");
+}
 
 $allPassed = true;
 echo "\n=== Running Test: {$className} ===\n";

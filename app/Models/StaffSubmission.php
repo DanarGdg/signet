@@ -282,7 +282,7 @@ class StaffSubmission extends Model {
 
         if ($q !== '') {
             $like      = '%' . addcslashes($q, '%_\\') . '%';
-            $sql      .= " AND (t.name LIKE ? OR t.identity LIKE ?)";
+            $sql      .= " AND (t.name ILIKE ? OR t.identity ILIKE ?)";
             $params[]  = $like;
             $params[]  = $like;
         }
@@ -444,7 +444,7 @@ class StaffSubmission extends Model {
 
         if ($search !== '') {
             $like     = '%' . addcslashes($search, '%_\\') . '%';
-            $where   .= " AND (d.title LIKE ? OR d.submission_code LIKE ?)";
+            $where   .= " AND (d.title ILIKE ? OR d.submission_code ILIKE ?)";
             $params[] = $like;
             $params[] = $like;
         }

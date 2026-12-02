@@ -464,6 +464,8 @@ PHP,
     }
 }
 
-$test = new Issue04MahasiswaReuploadLockTest();
-$test->run();
-echo "All tests passed!\n";
+if (PHP_SAPI === 'cli' && realpath($_SERVER['SCRIPT_FILENAME'] ?? '') === __FILE__) {
+    $test = new Issue04MahasiswaReuploadLockTest();
+    $test->run();
+    echo "All tests passed!\n";
+}

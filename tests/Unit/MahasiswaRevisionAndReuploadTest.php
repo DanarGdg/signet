@@ -542,7 +542,7 @@ PHP, $docId), '.tmp_staff_upload_rev_');
     }
 
     public function testArchiveViewDeduplicatesMultiSignerDocuments(): void {
-        $dups = $this->db->query("SELECT document_id, COUNT(*) AS cnt FROM v_buku_besar_arsip GROUP BY document_id HAVING cnt > 1")->fetchAll(PDO::FETCH_ASSOC);
+        $dups = $this->db->query("SELECT document_id, COUNT(*) AS cnt FROM v_buku_besar_arsip GROUP BY document_id HAVING COUNT(*) > 1")->fetchAll(PDO::FETCH_ASSOC);
         if (!empty($dups)) {
             throw new RuntimeException('Ditemukan baris duplikat di v_buku_besar_arsip: ' . json_encode($dups));
         }

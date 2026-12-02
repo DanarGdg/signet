@@ -6,39 +6,43 @@
 
 **Status:** done
 
-- [x] Kueri rantai tahapan persetujuan pada model dokumen menggunakan `STRING_AGG` dengan pengurutan langkah yang eksplisit serta mematuhi aturan `GROUP BY` PostgreSQL.
-- [x] Seluruh filter rentang waktu dan umur tunggu dokumen pada antrean **Staff TU**, riwayat pengajuan, dan laporan menggunakan aritmetika `INTERVAL` serta `EXTRACT(YEAR/MONTH ...)` standar PostgreSQL.
-- [x] Operasi *upsert* langkah persetujuan pada layanan alur dokumen menggunakan `ON CONFLICT DO UPDATE`, seluruh penyisipan dokumen dan **Versi Berkas** di model/layanan mengambil ID baru via `RETURNING`, serta pencarian teks pada antrean dan daftar dokumen menggunakan `ILIKE`.
-- [x] Pengujian otomatis untuk siklus hidup alur dokumen, antrean & kustomisasi alur **Staff TU**, pengajuan batch, siklus revisi lintas peran, dan **Tanda Tangan Mandiri** lulus 100% di atas PostgreSQL `signet_db`.
+- [x] Kueri rantai tahapan persetujuan pada model dokumen menggunakan `STRING_AGG` serta filter waktu menggunakan `INTERVAL` dan `EXTRACT`.
+- [x] Parameter terikat di dalam fungsi variadik `CONCAT(...)` pada kustomisasi alur dokumen di-cast eksplisit ke `TEXT` (menghindari `SQLSTATE[42P18]: Indeterminate datatype`), dan pencarian pada model pengajuan **Staff TU** menggunakan `ILIKE`.
+- [x] Autoloader runner pengujian mendukung namespace `Tests\` dan kueri `HAVING` pada pengujian revisi menggunakan fungsi agregat standar PostgreSQL (`HAVING COUNT(*) > 1`).
+- [x] Seluruh pengujian siklus alur dokumen, kustomisasi rute, dan revisi lintas peran lulus 100%.
 
 ## Comments
 
-### Hasil Code Review & Cara Penyelesaian
-Konversi pada `app/Models/Document.php` dan `app/Services/DocumentWorkflow.php` (commit `c5ab3c9`) sudah berjalan baik, **tetapi mayoritas file pengujian alur dokumen & antrean masih gagal karena pemanggilan `$this->db->lastInsertId()` tanpa `RETURNING id`** (yang tertimpa oleh `audit_logs.id` dari trigger `AFTER INSERT ON documents`):
+### Hasil Code Review Putaran 2 & Cara Penyelesaian
+Ditemukan **4 bug kecil namun krusial** yang menyebabkan kegagalan pengujian di cakupan tiket ini:
 
-1. **Ganti `$this->db->lastInsertId()` menjadi `RETURNING id` + `(int) $stmt->fetchColumn()` pada Test Alur & Antrean**:
-   - `tests/Unit/Issue04MahasiswaProgressAndFlowConsistencyTest.php` (3 lokasi)
-   - `tests/Unit/Issue04MahasiswaReuploadLockTest.php` (1 lokasi; sertakan juga `route_type` `'pejabat'` pada `INSERT INTO documents` baris 77)
-   - `tests/Unit/MahasiswaSubmissionCreateViewTest.php` (4 lokasi)
-   - `tests/Unit/PhysicalFileIntegrityAndDeMockTest.php` (9 lokasi)
-   - `tests/Unit/StaffDocumentPreviewAuthorizationTest.php` (2 lokasi)
-   - `tests/Unit/StaffPengajuanSayaIntegrationTest.php` (1 lokasi)
-   - `tests/Unit/StaffQueueVerificationChecklistTest.php` (1 lokasi)
-   - `tests/Unit/StudentPdfValidationAndBatchUploadTest.php` (3 lokasi)
+1. **Error `SQLSTATE[42P18]: Indeterminate datatype` pada `app/Models/Document.php` (baris 1701)**:
+   - **Masalah**: Saat `PDO::ATTR_EMULATE_PREPARES => false` di PostgreSQL, fungsi variadik `CONCAT('[Alur Diubah]: ', :reason2)` gagal menebak tipe parameter `$1` (`could not determine data type of parameter $1`), yang mematahkan `ChangeRouteDatabasePositionsTest` dan `StaffRevisionFromApproverTest`.
+   - **Cara Penyelesaian**: Ubah baris 1701 di `app/Models/Document.php` dengan memberi `CAST(... AS TEXT)` eksplisit pada parameter terikat:
+     ```sql
+     notes = CASE WHEN notes IS NOT NULL AND notes != '' THEN CONCAT(notes, E'\n[Alur Diubah]: ', CAST(:reason AS TEXT)) ELSE CONCAT('[Alur Diubah]: ', CAST(:reason2 AS TEXT)) END,
+     ```
 
-2. **Aktifkan `signet.allow_maintenance` pada Blok Cleanup / `tearDown()` Test Alur Dokumen**:
-   - **Penting di PostgreSQL**: `SET LOCAL` di luar blok transaksi (`BEGIN ... COMMIT`) langsung hangus setelah 1 statement! Gunakan `SELECT set_config('signet.allow_maintenance', 'on', false)` sebelum query `DELETE FROM audit_logs` / `DELETE FROM document_versions` / `DELETE FROM documents`, lalu wajib reset `SELECT set_config('signet.allow_maintenance', '', false)` pada blok `finally` di dalam `tearDown()` untuk file-file berikut:
-     - `tests/Unit/DocumentWorkflowTest.php`
-     - `tests/Unit/DosenRevisionVsPermanentRejectTest.php`
-     - `tests/Unit/Issue04MahasiswaReuploadLockTest.php`
-     - `tests/Unit/Issue05ReturnToStudentTest.php`
-     - `tests/Unit/JtikTemplateVisibilityAndWorkflowE2ETest.php`
-     - `tests/Unit/MahasiswaRevisionAndReuploadTest.php`
-     - `tests/Unit/PhysicalFileIntegrityAndDeMockTest.php`
-     - `tests/Unit/StaffPengajuanSayaIntegrationTest.php`
-     - `tests/Unit/StaffQueueVerificationChecklistTest.php`
-     - `tests/Unit/StaffRevisionFromApproverTest.php`
-     - `tests/Unit/TandaTanganMandiriFullIntegrationTest.php`
+2. **Pencarian `LIKE` yang Terlewat di `app/Models/StaffSubmission.php` (baris 285 & 447)**:
+   - Ubah `(t.name LIKE ? OR t.identity LIKE ?)` pada baris 285 dan `(d.title LIKE ? OR d.submission_code LIKE ?)` pada baris 447 menjadi `ILIKE`.
 
-3. **Verifikasi Wajib**:
-   - Jalankan seluruh unit test di atas serta `php bin/test-workflow.php` dan pastikan keluar dengan kode `0` (`[SUKSES]`), lalu set `**Status:** done`.
+3. **Alias `HAVING cnt > 1` Tidak Valid di PostgreSQL pada `tests/Unit/MahasiswaRevisionAndReuploadTest.php` (baris 545)**:
+   - **Masalah**: PostgreSQL tidak mengizinkan alias kolom `SELECT` di dalam klausa `HAVING` (`SQLSTATE[42703]: column "cnt" does not exist`).
+   - **Cara Penyelesaian**: Ubah `HAVING cnt > 1` pada baris 545 menjadi `HAVING COUNT(*) > 1`.
+
+4. **Autoload Namespace `Tests\` & Metode `run()` pada `bin/run-single-test.php` / `Issue04MahasiswaReuploadLockTest.php`**:
+   - **Masalah**:
+     - `MahasiswaRevisionAndReuploadTest.php` gagal memuat `Tests\Support\IsolatedPhpRunner` saat dijalankan lewat `bin/run-single-test.php` karena autoloader `bin/run-single-test.php` (baris 9–12) hanya mendaftarkan `'App\\'` dan `'Core\\'`.
+     - `tests/Unit/Issue04MahasiswaReuploadLockTest.php` hanya memiliki metode `run(): void` (tanpa `runAll(): array`) sehingga melempar `Call to undefined method ...::runAll()` di `bin/run-single-test.php:47`.
+   - **Cara Penyelesaian**:
+     - Tambahkan `'Tests\\' => BASE_PATH . '/tests/',` pada array `$prefixes` di `bin/run-single-test.php` (baris 9–12).
+     - Tambahkan metode `public function runAll(): array` pada `tests/Unit/Issue04MahasiswaReuploadLockTest.php` (atau dukung `method_exists($test, 'runAll')` vs `$test->run()` di `bin/run-single-test.php`, serta pastikan blok eksekusi langsung di bagian paling bawah `Issue04MahasiswaReuploadLockTest.php` dibungkus `if (PHP_SAPI === 'cli' && realpath($_SERVER['SCRIPT_FILENAME'] ?? '') === __FILE__)`).
+
+5. **Verifikasi Wajib**:
+   - Jalankan:
+     - `php bin/run-single-test.php tests/Unit/ChangeRouteDatabasePositionsTest.php`
+     - `php bin/run-single-test.php tests/Unit/StaffRevisionFromApproverTest.php`
+     - `php bin/run-single-test.php tests/Unit/MahasiswaRevisionAndReuploadTest.php`
+     - `php bin/run-single-test.php tests/Unit/Issue04MahasiswaReuploadLockTest.php`
+     - `php bin/test-workflow.php`
+   - Pastikan semuanya lulus (`>>> ALL TESTS PASSED!`), lalu set `**Status:** done`.

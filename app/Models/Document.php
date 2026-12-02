@@ -1698,7 +1698,7 @@ class Document extends Model {
             $updDoc = $db->prepare("
                 UPDATE {$this->table}
                 SET is_route_customized = 1,
-                    notes = CASE WHEN notes IS NOT NULL AND notes != '' THEN CONCAT(notes, '\n[Alur Diubah]: ', :reason) ELSE CONCAT('[Alur Diubah]: ', :reason2) END,
+                    notes = CASE WHEN notes IS NOT NULL AND notes != '' THEN CONCAT(notes, E'\n[Alur Diubah]: ', CAST(:reason AS TEXT)) ELSE CONCAT('[Alur Diubah]: ', CAST(:reason2 AS TEXT)) END,
                     updated_at = NOW()
                 WHERE id = :id
             ");
