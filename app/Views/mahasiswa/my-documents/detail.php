@@ -112,6 +112,11 @@ $docNumber = $doc['document_number'] ?? null;
 <style>
     .detail-grid { display: grid; grid-template-columns: 1.2fr 1fr; gap: 24px; align-items: start; }
     @media (max-width: 1100px) { .detail-grid { grid-template-columns: 1fr; } }
+    @media (max-width: 576px) {
+        .student-doc-version-wrap { width: 100%; flex-direction: column; align-items: stretch !important; }
+        #studentDocVersionSelect { min-width: 0 !important; width: 100% !important; }
+        .student-doc-preview-box { height: 55dvh !important; min-height: 360px !important; }
+    }
 
     .info-row {
         display: flex; justify-content: space-between; align-items: center; gap: 24px;
@@ -224,7 +229,7 @@ $docNumber = $doc['document_number'] ?? null;
             </div>
 
             <?php if (count($studentVersionOptions) > 1): ?>
-                <div style="display: inline-flex; align-items: center; gap: 10px;">
+                <div class="student-doc-version-wrap" style="display: inline-flex; align-items: center; gap: 10px;">
                     <label for="studentDocVersionSelect" style="font-size: 14px; font-weight: 600; color: #475569;">Versi berkas:</label>
                     <select id="studentDocVersionSelect"
                             onchange="switchStudentDocVersion(Number(this.value))"
@@ -245,7 +250,7 @@ $docNumber = $doc['document_number'] ?? null;
             <span id="studentTuRevisionBannerText"><?= e($activeVerMeta['banner'] ?? '') ?></span>
         </div>
 
-        <div style="width: 100%; height: 85vh; min-height: 720px; border: 1px solid var(--stroke); border-radius: 4px; overflow: hidden; background: #525659;">
+        <div class="student-doc-preview-box" style="width: 100%; height: 85vh; min-height: 720px; border: 1px solid var(--stroke); border-radius: 4px; overflow: hidden; background: #525659;">
             <iframe id="studentDocPreviewIframe" src="<?= e($pdfUrl) ?>#toolbar=1&navpanes=0" style="width: 100%; height: 100%; border: none;" type="application/pdf"></iframe>
         </div>
 

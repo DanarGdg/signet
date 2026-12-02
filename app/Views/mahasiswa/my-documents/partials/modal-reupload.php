@@ -1,6 +1,6 @@
 <!-- Modal Unggah Ulang Dokumen (Presisi Figma Node #24:2700) -->
-<div id="revisionModal" style="display: none; position: fixed; inset: 0; background: rgba(4, 48, 62, 0.55); backdrop-filter: blur(1px); -webkit-backdrop-filter: blur(1px); z-index: 9999; align-items: center; justify-content: center; padding: 16px;">
-    <div style="background: #FFFFFF; border-radius: 4px; max-width: 640px; width: 100%; box-shadow: 0px 25px 50px 0px rgba(0, 0, 0, 0.25); display: flex; flex-direction: column; gap: 20px; padding: 24px; box-sizing: border-box; animation: modalFadeIn 0.2s ease-out;">
+<div id="revisionModal" class="modal-overlay" style="display: none; position: fixed; inset: 0; background: rgba(4, 48, 62, 0.55); backdrop-filter: blur(1px); -webkit-backdrop-filter: blur(1px); z-index: 9999; align-items: center; justify-content: center; padding: 16px; max-height: 100dvh; overflow-y: auto;">
+    <div class="modal-dialog" style="background: #FFFFFF; border-radius: 4px; max-width: 640px; width: 100%; max-height: calc(100dvh - 32px); overflow-y: auto; box-shadow: 0px 25px 50px 0px rgba(0, 0, 0, 0.25); display: flex; flex-direction: column; gap: 20px; padding: 24px; box-sizing: border-box; animation: modalFadeIn 0.2s ease-out;">
 
         <!-- Header Modal (Figma #24:2936) -->
         <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 16px;">

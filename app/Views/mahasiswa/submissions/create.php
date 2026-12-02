@@ -316,6 +316,29 @@ $placeholderSteps = [
     }
     .sf-flow-badge--sign { background: #FFEDD5; color: #9A3412; }
     .sf-flow-badge--pending { opacity: 0.5; }
+
+    /* ===== Responsif ===== */
+    @media (max-width: 992px) {
+        .sf-layout { flex-direction: column; align-items: stretch; }
+        .sf-side { width: 100%; }
+    }
+
+    @media (max-width: 576px) {
+        .sf-header-title { font-size: 24px; }
+        .sf-header-sub { font-size: 14px; }
+        .sf-form { padding: 20px 16px; gap: 20px; }
+        .sf-combo--has-badge .sf-combo-input { padding-right: 132px; }
+        .sf-combo-tag {
+            right: 34px; max-width: 92px; padding: 3px 6px;
+            font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+        }
+        .sf-hint-row { flex-direction: column; align-items: flex-start; gap: 6px; }
+        .sf-dropzone { padding: 20px 16px; }
+        .sf-file-side { width: 100%; justify-content: space-between; gap: 12px; }
+        .sf-footer { flex-direction: column-reverse; align-items: stretch; }
+        .sf-btn-cancel,
+        .sf-btn-submit { width: 100%; justify-content: center; }
+    }
 </style>
 
 <div class="sf-page">
