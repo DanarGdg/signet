@@ -65,7 +65,7 @@ $thStyle = 'padding: 12px 24px; font-size: 12px; font-weight: 700; color: #64748
     </div>
 
     <!-- Aksi cepat -->
-    <div class="quick-action-grid" style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-bottom: 24px;">
+    <div class="quick-action-grid staff-quick-action-grid" style="gap: 16px; margin-bottom: 24px;">
         <?php foreach ($quickActions as $action): ?>
             <a href="<?= e($action['href']) ?>" class="quick-action-card" style="position: relative; gap: 16px; min-height: 160px;">
                 <?php if ($action['count'] !== null): ?>
@@ -96,7 +96,7 @@ $thStyle = 'padding: 12px 24px; font-size: 12px; font-weight: 700; color: #64748
     <?php if (!empty($banners)): ?>
         <div style="display: flex; flex-direction: column; gap: 8px; margin-bottom: 24px;">
             <?php foreach ($banners as $banner): ?>
-                <div style="background: #FFF7ED; border-radius: 4px; padding: 12px 16px; display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap;">
+                <div class="staff-beranda-banner" style="background: #FFF7ED; border-radius: 4px; padding: 12px 16px; display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap;">
                     <div style="display: flex; align-items: center; gap: 10px; min-width: 0;">
                         <img src="<?= asset('assets/icons/' . $banner['icon']) ?>" alt="" style="width: 20px; height: 20px; object-fit: contain; flex-shrink: 0;">
                         <span style="font-size: 16px; font-weight: 500; color: #C2410C; line-height: 22px;"><?= e($banner['text']) ?></span>

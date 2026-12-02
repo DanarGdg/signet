@@ -3923,3 +3923,146 @@ body.modal-open #docIframeContainer {
 
 
 
+
+/* ============================================================================
+   Issue 11: Staff TU Beranda & Antrean Dokumen Responsive (<=992px, <=768px, <=576px)
+   ============================================================================ */
+.staff-quick-action-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+}
+
+@media (max-width: 992px) {
+    .staff-quick-action-grid {
+        grid-template-columns: repeat(2, 1fr);
+    }
+
+    .staff-page-header {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 14px;
+    }
+
+    .staff-header-actions {
+        width: 100%;
+        flex-wrap: wrap;
+    }
+
+    .staff-filter-form {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 12px;
+    }
+
+    .staff-search-input-wrapper,
+    .staff-filter-dropdown-wrapper,
+    .staff-filter-select {
+        width: 100%;
+        max-width: none;
+        min-width: 0;
+    }
+
+    .staff-detail-header-row {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 14px;
+    }
+
+    .staff-detail-header-right {
+        width: 100%;
+        flex-wrap: wrap;
+    }
+
+    .staff-detail-meta-row {
+        grid-template-columns: 1fr;
+        flex-direction: column;
+    }
+
+    .meta-col-left,
+    .meta-col-right,
+    .alur-dokumen-card {
+        width: 100%;
+        max-width: none;
+        min-width: 0;
+    }
+}
+
+@media (max-width: 768px) {
+    .doc-preview-top-row,
+    .doc-preview-sub-actions {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 10px;
+    }
+
+    .doc-preview-action-buttons {
+        width: 100%;
+        flex-wrap: wrap;
+    }
+
+    .doc-iframe-container-full,
+    .doc-preview-iframe-full {
+        height: 460px;
+        min-height: 420px;
+        max-height: 500px;
+    }
+
+    .staff-decision-bar-sticky {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 10px;
+        padding: 12px 16px;
+    }
+
+    .staff-decision-bar-sticky .decision-bar-actions,
+    .staff-decision-bar-sticky .sticky-bar-actions {
+        width: 100%;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+    }
+
+    .staff-decision-bar-sticky .decision-bar-actions > *,
+    .staff-decision-bar-sticky .sticky-bar-actions > * {
+        flex: 1 1 auto;
+        justify-content: center;
+    }
+
+    .staff-detail-page-container.has-sticky-bar {
+        padding-bottom: 140px;
+    }
+
+    .modal-dialog,
+    .staff-modal-dialog {
+        max-height: 90vh;
+        overflow-y: auto;
+    }
+}
+
+@media (max-width: 576px) {
+    .staff-quick-action-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .staff-beranda-banner {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 10px;
+    }
+
+    .detail-info-row-figma {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 4px;
+    }
+
+    .detail-info-row-figma .info-row-value {
+        text-align: left;
+    }
+
+    .staff-pagination-wrapper {
+        flex-direction: column;
+        align-items: center;
+        gap: 10px;
+    }
+}
