@@ -218,7 +218,7 @@ class AcademicUnit extends Model {
             JOIN {$this->table} j ON p.parent_id = j.id
             LEFT JOIN students s ON s.academic_unit_id = p.id
             WHERE p.parent_id = :jurusan_id AND p.type = 'prodi' AND p.is_active = 1
-            GROUP BY p.id
+            GROUP BY p.id, j.name, j.code
             ORDER BY p.id ASC
         ");
         $stmt->execute(['jurusan_id' => $jurusanId]);

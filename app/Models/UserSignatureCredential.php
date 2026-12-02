@@ -71,7 +71,7 @@ class UserSignatureCredential extends Model {
         $stmt = $this->db->prepare("
             INSERT INTO {$this->table} (user_id, pin_hash, updated_at)
             VALUES (:uid, :hash, NOW())
-            ON DUPLICATE KEY UPDATE pin_hash = VALUES(pin_hash), updated_at = NOW()
+            ON CONFLICT (user_id) DO UPDATE SET pin_hash = EXCLUDED.pin_hash, updated_at = NOW()
         ");
 
         return $stmt->execute([
@@ -133,7 +133,7 @@ class UserSignatureCredential extends Model {
         $stmt = $this->db->prepare("
             INSERT INTO {$this->table} (user_id, signature_image, updated_at)
             VALUES (:uid, :sig, NOW())
-            ON DUPLICATE KEY UPDATE signature_image = VALUES(signature_image), updated_at = NOW()
+            ON CONFLICT (user_id) DO UPDATE SET signature_image = EXCLUDED.signature_image, updated_at = NOW()
         ");
 
         return $stmt->execute([

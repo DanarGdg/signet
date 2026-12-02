@@ -254,7 +254,7 @@ class User extends Model {
         }
 
         if (!empty($search)) {
-            $sql .= " AND (s.name LIKE :s1 OR s.nim LIKE :s2 OR u.email LIKE :s3 OR s.class_name LIKE :s4)";
+            $sql .= " AND (s.name ILIKE :s1 OR s.nim ILIKE :s2 OR u.email ILIKE :s3 OR s.class_name ILIKE :s4)";
             $params['s1'] = "%{$search}%";
             $params['s2'] = "%{$search}%";
             $params['s3'] = "%{$search}%";
@@ -302,36 +302,44 @@ class User extends Model {
                    l.id AS lecturer_id,
                    st.id AS staff_id,
                    (
-                       SELECT GROUP_CONCAT(DISTINCT
-                           CASE
-                               WHEN la.is_primary = 1 OR au2.type = 'jurusan' THEN au2.name
-                               ELSE parent_affiliation.name
-                           END
-                           ORDER BY la.is_primary DESC SEPARATOR '\n')
-                       FROM lecturer_affiliations la
-                       JOIN academic_units au2 ON la.academic_unit_id = au2.id
-                       LEFT JOIN academic_units parent_affiliation
-                           ON parent_affiliation.id = au2.parent_id
-                          AND parent_affiliation.type = 'jurusan'
-                       WHERE la.lecturer_id = l.id
-                         AND au2.is_active = 1
-                         AND (la.is_primary = 1 OR au2.type = 'jurusan' OR parent_affiliation.is_active = 1)
+                       SELECT STRING_AGG(unit_label, E'\n' ORDER BY max_primary DESC, unit_label ASC)
+                       FROM (
+                           SELECT
+                               CASE
+                                   WHEN la.is_primary = 1 OR au2.type = 'jurusan' THEN au2.name
+                                   ELSE parent_affiliation.name
+                               END AS unit_label,
+                               MAX(la.is_primary) AS max_primary
+                           FROM lecturer_affiliations la
+                           JOIN academic_units au2 ON la.academic_unit_id = au2.id
+                           LEFT JOIN academic_units parent_affiliation
+                               ON parent_affiliation.id = au2.parent_id
+                              AND parent_affiliation.type = 'jurusan'
+                           WHERE la.lecturer_id = l.id
+                             AND au2.is_active = 1
+                             AND (la.is_primary = 1 OR au2.type = 'jurusan' OR parent_affiliation.is_active = 1)
+                           GROUP BY 1
+                       ) sub_aff
                    ) AS lecturer_affiliations_text,
                    (
-                       SELECT GROUP_CONCAT(DISTINCT
-                           CASE
-                               WHEN la.is_primary = 1 OR au2.type = 'jurusan' THEN au2.id
-                               ELSE parent_affiliation.id
-                           END
-                           ORDER BY la.is_primary DESC SEPARATOR ',')
-                       FROM lecturer_affiliations la
-                       JOIN academic_units au2 ON la.academic_unit_id = au2.id
-                       LEFT JOIN academic_units parent_affiliation
-                           ON parent_affiliation.id = au2.parent_id
-                          AND parent_affiliation.type = 'jurusan'
-                       WHERE la.lecturer_id = l.id
-                         AND au2.is_active = 1
-                         AND (la.is_primary = 1 OR au2.type = 'jurusan' OR parent_affiliation.is_active = 1)
+                       SELECT STRING_AGG(unit_id::text, ',' ORDER BY max_primary DESC, unit_id ASC)
+                       FROM (
+                           SELECT
+                               CASE
+                                   WHEN la.is_primary = 1 OR au2.type = 'jurusan' THEN au2.id
+                                   ELSE parent_affiliation.id
+                               END AS unit_id,
+                               MAX(la.is_primary) AS max_primary
+                           FROM lecturer_affiliations la
+                           JOIN academic_units au2 ON la.academic_unit_id = au2.id
+                           LEFT JOIN academic_units parent_affiliation
+                               ON parent_affiliation.id = au2.parent_id
+                              AND parent_affiliation.type = 'jurusan'
+                           WHERE la.lecturer_id = l.id
+                             AND au2.is_active = 1
+                             AND (la.is_primary = 1 OR au2.type = 'jurusan' OR parent_affiliation.is_active = 1)
+                           GROUP BY 1
+                       ) sub_aff_ids
                    ) AS lecturer_affiliation_ids,
                    au.type AS academic_unit_type,
                    au.parent_id AS parent_unit_id,
@@ -401,7 +409,7 @@ class User extends Model {
         }
 
         if (!empty($search)) {
-            $sql .= " AND (s.name LIKE :s1 OR l.name LIKE :s2 OR st.name LIKE :s3 OR adm.name LIKE :s4 OR u.email LIKE :s5 OR s.nim LIKE :s6 OR l.nip LIKE :s7 OR st.nip LIKE :s8 OR adm.nip LIKE :s9 OR l.nidn LIKE :s10)";
+            $sql .= " AND (s.name ILIKE :s1 OR l.name ILIKE :s2 OR st.name ILIKE :s3 OR adm.name ILIKE :s4 OR u.email ILIKE :s5 OR s.nim ILIKE :s6 OR l.nip ILIKE :s7 OR st.nip ILIKE :s8 OR adm.nip ILIKE :s9 OR l.nidn ILIKE :s10)";
             for ($i = 1; $i <= 10; $i++) {
                 $params["s$i"] = "%$search%";
             }
@@ -512,6 +520,7 @@ class User extends Model {
             $stmt = $this->db->prepare("
                 INSERT INTO users (email, password, role, is_active)
                 VALUES (:email, :password, :role, :is_active)
+                RETURNING id
             ");
             $stmt->execute([
                 'email' => $data['email'],
@@ -519,7 +528,7 @@ class User extends Model {
                 'role' => $role,
                 'is_active' => isset($data['is_active']) ? (int) $data['is_active'] : 1,
             ]);
-            $userId = (int) $this->db->lastInsertId();
+            $userId = (int) $stmt->fetchColumn();
 
             $name = $data['name'];
             $identifier = $data['nim_nip'];
@@ -545,6 +554,7 @@ class User extends Model {
                 $stmt = $this->db->prepare("
                     INSERT INTO lecturers (user_id, nip, nidn, name, academic_unit_id, position, phone)
                     VALUES (:uid, :identifier, :nidn, :name, :unit, :position, :phone)
+                    RETURNING id
                 ");
                 $stmt->execute([
                     'uid' => $userId,
@@ -555,8 +565,9 @@ class User extends Model {
                     'position' => $data['position'] ?? 'Dosen Pengajar',
                     'phone' => $phone,
                 ]);
+                $lecturerId = (int) $stmt->fetchColumn();
                 $this->syncLecturerAffiliations(
-                    (int) $this->db->lastInsertId(),
+                    $lecturerId,
                     $affiliationUnitIds,
                     (int) $unitId
                 );
