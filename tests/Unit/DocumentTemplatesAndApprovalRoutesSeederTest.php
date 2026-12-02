@@ -411,12 +411,12 @@ class DocumentTemplatesAndApprovalRoutesSeederTest {
      * document_templates, document_template_versions, dan approval_routes.
      */
     public function testSeedsSqlHasCleanSeederDefinitions(): void {
-        // 1. Memastikan INSERT document_types memiliki klausa ON DUPLICATE KEY UPDATE yang mengupdate academic_unit_id
+        // 1. Memastikan INSERT document_types memiliki klausa ON CONFLICT (id) DO UPDATE SET yang mengupdate academic_unit_id
         if (!preg_match('/INSERT\s+INTO\s+document_types\b([^;]+);/i', $this->seedsSqlContent, $mDocTypes)) {
             throw new RuntimeException("Statement INSERT INTO document_types tidak ditemukan di seeds.sql.");
         }
-        if (!str_contains($mDocTypes[1], 'academic_unit_id = VALUES(academic_unit_id)')) {
-            throw new RuntimeException("ON DUPLICATE KEY UPDATE document_types harus memperbarui academic_unit_id.");
+        if (!str_contains($mDocTypes[1], 'academic_unit_id = EXCLUDED.academic_unit_id')) {
+            throw new RuntimeException("ON CONFLICT (id) DO UPDATE SET document_types harus memperbarui academic_unit_id.");
         }
 
         // 2. Memastikan INSERT document_templates memuat 10 template

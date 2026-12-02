@@ -12,7 +12,6 @@
 -- 7. 6 Tiket permintaan dosen dan 12 berkas lampiran tersinkronisasi penuh (ADR 0007)
 -- ============================================================================
 
-SET FOREIGN_KEY_CHECKS = 0;
 
 -- ----------------------------------------------------------------------------
 -- 1. Unit Akademik (Jurusan & Program Studi)
@@ -76,14 +75,14 @@ INSERT INTO academic_units (id, name, code, type, parent_id, letter_format, degr
 (231, 'Desain Grafis', 'D4-DG', 'prodi', 106, '{urut}/JTGP/{jenis}/{bulan}/{tahun}', 'D4', 1),
 (232, 'Teknologi Industri Cetak Kemasan', 'D4-TICK', 'prodi', 106, '{urut}/JTGP/{jenis}/{bulan}/{tahun}', 'D4', 1),
 (233, 'Teknologi Rekayasa Cetak Dan Grafis 3 Dimensi', 'D4-TRCG3D', 'prodi', 106, '{urut}/JTGP/{jenis}/{bulan}/{tahun}', 'D4', 1)
-ON DUPLICATE KEY UPDATE 
-    name = VALUES(name), 
-    code = VALUES(code),
-    type = VALUES(type),
-    parent_id = VALUES(parent_id),
-    letter_format = VALUES(letter_format),
-    degree_level = VALUES(degree_level),
-    is_active = VALUES(is_active);
+ON CONFLICT (id) DO UPDATE SET 
+    name = EXCLUDED.name, 
+    code = EXCLUDED.code,
+    type = EXCLUDED.type,
+    parent_id = EXCLUDED.parent_id,
+    letter_format = EXCLUDED.letter_format,
+    degree_level = EXCLUDED.degree_level,
+    is_active = EXCLUDED.is_active;
 
 -- ----------------------------------------------------------------------------
 -- 2. Pengguna Sistem (Akun Otentikasi Murni)
@@ -313,11 +312,11 @@ INSERT INTO users (id, email, password, role, is_active) VALUES
 
 -- Master Admin
 (900, 'admin@politeknik.ac.id', '$2y$10$viMBaya3zaXaaCpLBJebPuJusVuZVOUAd8BFaGCd37q0DVfDMcJWa', 'master_admin', 1)
-ON DUPLICATE KEY UPDATE 
-    email = VALUES(email), 
-    password = VALUES(password), 
-    role = VALUES(role), 
-    is_active = VALUES(is_active);
+ON CONFLICT (id) DO UPDATE SET 
+    email = EXCLUDED.email, 
+    password = EXCLUDED.password, 
+    role = EXCLUDED.role, 
+    is_active = EXCLUDED.is_active;
 
 -- ----------------------------------------------------------------------------
 -- 3. Kredensial Penandatanganan Pengguna (Spesimen Tanda Tangan & PIN 6 Digit)
@@ -473,9 +472,9 @@ INSERT INTO user_signature_credentials (user_id, signature_image, pin_hash) VALU
 (2604, 'assets/signatures/sample_kaprodi_sig.png', '$2y$10$viMBaya3zaXaaCpLBJebPuJusVuZVOUAd8BFaGCd37q0DVfDMcJWa'),
 (2605, 'assets/signatures/sample_kaprodi_sig.png', '$2y$10$viMBaya3zaXaaCpLBJebPuJusVuZVOUAd8BFaGCd37q0DVfDMcJWa'),
 (2606, 'assets/signatures/sample_kaprodi_sig.png', '$2y$10$viMBaya3zaXaaCpLBJebPuJusVuZVOUAd8BFaGCd37q0DVfDMcJWa')
-ON DUPLICATE KEY UPDATE 
-    signature_image = VALUES(signature_image), 
-    pin_hash = VALUES(pin_hash);
+ON CONFLICT (user_id) DO UPDATE SET 
+    signature_image = EXCLUDED.signature_image, 
+    pin_hash = EXCLUDED.pin_hash;
 
 -- ----------------------------------------------------------------------------
 -- 4. Profil Mahasiswa
@@ -563,12 +562,12 @@ INSERT INTO students (id, user_id, nim, name, academic_unit_id, semester, class_
 (5232, 5232, '202423202', 'Nunung Sanjaya', 232, 5, '5A', 2024, '081200005232'),
 (4233, 4233, '202423301', 'Cak Lontong Pancawati', 233, 3, '3A', 2024, '081200004233'),
 (5233, 5233, '202423302', 'Soimah Pratama', 233, 5, '5A', 2024, '081200005233')
-ON DUPLICATE KEY UPDATE 
-    name = VALUES(name), 
-    academic_unit_id = VALUES(academic_unit_id),
-    semester = VALUES(semester), 
-    class_name = VALUES(class_name), 
-    phone = VALUES(phone);
+ON CONFLICT (id) DO UPDATE SET 
+    name = EXCLUDED.name, 
+    academic_unit_id = EXCLUDED.academic_unit_id,
+    semester = EXCLUDED.semester, 
+    class_name = EXCLUDED.class_name, 
+    phone = EXCLUDED.phone;
 
 -- ----------------------------------------------------------------------------
 -- 5. Profil Staff Tata Usaha
@@ -640,11 +639,11 @@ INSERT INTO staff (id, user_id, nip, name, academic_unit_id, service_category, p
 (1231, 1231, '199001012024011231', 'Staff TU Desain Grafis', 231, 'Admin Prodi', '081200001231'),
 (1232, 1232, '199001012024011232', 'Staff TU Teknologi Industri Cetak Kemasan', 232, 'Admin Prodi', '081200001232'),
 (1233, 1233, '199001012024011233', 'Staff TU Teknologi Rekayasa Cetak Dan Grafis 3 Dimensi', 233, 'Admin Prodi', '081200001233')
-ON DUPLICATE KEY UPDATE 
-    name = VALUES(name), 
-    academic_unit_id = VALUES(academic_unit_id),
-    service_category = VALUES(service_category), 
-    phone = VALUES(phone);
+ON CONFLICT (id) DO UPDATE SET 
+    name = EXCLUDED.name, 
+    academic_unit_id = EXCLUDED.academic_unit_id,
+    service_category = EXCLUDED.service_category, 
+    phone = EXCLUDED.phone;
 
 -- ----------------------------------------------------------------------------
 -- 6. Profil Dosen
@@ -718,23 +717,23 @@ INSERT INTO lecturers (id, user_id, nip, nidn, name, academic_unit_id, position,
 (2604, 2604, '198804042013012604', '0004048864', 'Sri Wahyuni, S.E., M.Ak.', 104, 'Dosen Pengajar Akuntansi', '081200002604'),
 (2605, 2605, '198905052014011605', '0005058965', 'Rudi Permana, S.Sos., M.M.', 105, 'Dosen Pengajar Administrasi Niaga', '081200002605'),
 (2606, 2606, '199006062015011606', '0006069066', 'Surya Saputra, S.Sn., M.Ds.', 106, 'Dosen Pengajar Grafika', '081200002606')
-ON DUPLICATE KEY UPDATE 
-    nip = VALUES(nip),
-    name = VALUES(name), 
-    nidn = VALUES(nidn),
-    academic_unit_id = VALUES(academic_unit_id),
-    position = VALUES(position), 
-    phone = VALUES(phone);
+ON CONFLICT (id) DO UPDATE SET 
+    nip = EXCLUDED.nip,
+    name = EXCLUDED.name, 
+    nidn = EXCLUDED.nidn,
+    academic_unit_id = EXCLUDED.academic_unit_id,
+    position = EXCLUDED.position, 
+    phone = EXCLUDED.phone;
 
 -- ----------------------------------------------------------------------------
 -- 6a. Profil Master Admin
 -- ----------------------------------------------------------------------------
 INSERT INTO admins (id, user_id, nip, name, phone) VALUES
 (900, 900, '198001012005011001', 'Aulia Rahma', '081200000900')
-ON DUPLICATE KEY UPDATE
-    nip = VALUES(nip),
-    name = VALUES(name),
-    phone = VALUES(phone);
+ON CONFLICT (id) DO UPDATE SET
+    nip = EXCLUDED.nip,
+    name = EXCLUDED.name,
+    phone = EXCLUDED.phone;
 
 -- ----------------------------------------------------------------------------
 -- 6b. Pemetaan Admin Unit Akademik (Staff TU Jurusan & Program Studi)
@@ -752,20 +751,23 @@ UPDATE academic_units SET admin_user_id = 1000 + id WHERE id IN (
 -- ----------------------------------------------------------------------------
 -- 6c. Afiliasi Dosen ke Unit Akademik (Multi-Unit Assignment)
 -- ----------------------------------------------------------------------------
-INSERT IGNORE INTO lecturer_affiliations (lecturer_id, academic_unit_id, is_primary)
+INSERT INTO lecturer_affiliations (lecturer_id, academic_unit_id, is_primary)
 SELECT l.id, l.academic_unit_id, 1
 FROM lecturers l
-WHERE l.academic_unit_id IS NOT NULL;
+WHERE l.academic_unit_id IS NOT NULL
+ON CONFLICT DO NOTHING;
 
-INSERT IGNORE INTO lecturer_affiliations (lecturer_id, academic_unit_id, is_primary)
-SELECT 1, 3, 0 FROM DUAL
+INSERT INTO lecturer_affiliations (lecturer_id, academic_unit_id, is_primary)
+SELECT 1, 3, 0
 WHERE EXISTS (SELECT 1 FROM lecturers WHERE id = 1)
-  AND EXISTS (SELECT 1 FROM academic_units WHERE id = 3);
+  AND EXISTS (SELECT 1 FROM academic_units WHERE id = 3)
+ON CONFLICT DO NOTHING;
 
-INSERT IGNORE INTO lecturer_affiliations (lecturer_id, academic_unit_id, is_primary)
-SELECT 3, 5, 0 FROM DUAL
+INSERT INTO lecturer_affiliations (lecturer_id, academic_unit_id, is_primary)
+SELECT 3, 5, 0
 WHERE EXISTS (SELECT 1 FROM lecturers WHERE id = 3)
-  AND EXISTS (SELECT 1 FROM academic_units WHERE id = 5);
+  AND EXISTS (SELECT 1 FROM academic_units WHERE id = 5)
+ON CONFLICT DO NOTHING;
 
 -- ----------------------------------------------------------------------------
 -- 6d. Jabatan Struktural Akademik
@@ -779,13 +781,13 @@ INSERT INTO positions (id, name, academic_unit_id, lecturer_id, status, start_da
 (1104, 'Kajur', 104, 2104, 'definitif', '2024-01-01', NULL),
 (1105, 'Kajur', 105, 2105, 'definitif', '2024-01-01', NULL),
 (1106, 'Kajur', 106, 2106, 'definitif', '2024-01-01', NULL)
-ON DUPLICATE KEY UPDATE
-    name = VALUES(name),
-    academic_unit_id = VALUES(academic_unit_id),
-    lecturer_id = VALUES(lecturer_id),
-    status = VALUES(status),
-    start_date = VALUES(start_date),
-    end_date = VALUES(end_date);
+ON CONFLICT (id) DO UPDATE SET
+    name = EXCLUDED.name,
+    academic_unit_id = EXCLUDED.academic_unit_id,
+    lecturer_id = EXCLUDED.lecturer_id,
+    status = EXCLUDED.status,
+    start_date = EXCLUDED.start_date,
+    end_date = EXCLUDED.end_date;
 
 -- 2. Jabatan Sekretaris Jurusan (7 Jurusan)
 INSERT INTO positions (id, name, academic_unit_id, lecturer_id, status, start_date, end_date) VALUES
@@ -796,13 +798,13 @@ INSERT INTO positions (id, name, academic_unit_id, lecturer_id, status, start_da
 (2104, 'Sekretaris Jurusan', 104, 2154, 'definitif', '2024-01-01', NULL),
 (2105, 'Sekretaris Jurusan', 105, 2155, 'definitif', '2024-01-01', NULL),
 (2106, 'Sekretaris Jurusan', 106, 2156, 'definitif', '2024-01-01', NULL)
-ON DUPLICATE KEY UPDATE
-    name = VALUES(name),
-    academic_unit_id = VALUES(academic_unit_id),
-    lecturer_id = VALUES(lecturer_id),
-    status = VALUES(status),
-    start_date = VALUES(start_date),
-    end_date = VALUES(end_date);
+ON CONFLICT (id) DO UPDATE SET
+    name = EXCLUDED.name,
+    academic_unit_id = EXCLUDED.academic_unit_id,
+    lecturer_id = EXCLUDED.lecturer_id,
+    status = EXCLUDED.status,
+    start_date = EXCLUDED.start_date,
+    end_date = EXCLUDED.end_date;
 
 -- 3. Jabatan Kaprodi (Seluruh Program Studi)
 INSERT INTO positions (id, name, academic_unit_id, lecturer_id, status, start_date, end_date) VALUES
@@ -857,13 +859,13 @@ INSERT INTO positions (id, name, academic_unit_id, lecturer_id, status, start_da
 (3231, 'Kaprodi', 231, 2231, 'definitif', '2024-01-01', NULL),
 (3232, 'Kaprodi', 232, 2232, 'definitif', '2024-01-01', NULL),
 (3233, 'Kaprodi', 233, 2233, 'definitif', '2024-01-01', NULL)
-ON DUPLICATE KEY UPDATE
-    name = VALUES(name),
-    academic_unit_id = VALUES(academic_unit_id),
-    lecturer_id = VALUES(lecturer_id),
-    status = VALUES(status),
-    start_date = VALUES(start_date),
-    end_date = VALUES(end_date);
+ON CONFLICT (id) DO UPDATE SET
+    name = EXCLUDED.name,
+    academic_unit_id = EXCLUDED.academic_unit_id,
+    lecturer_id = EXCLUDED.lecturer_id,
+    status = EXCLUDED.status,
+    start_date = EXCLUDED.start_date,
+    end_date = EXCLUDED.end_date;
 
 -- ----------------------------------------------------------------------------
 -- 6e. Riwayat Suksesi Jabatan & Snapshot Dampak Dokumen
@@ -904,16 +906,39 @@ INSERT INTO document_types (id, name, code, category, review_scope, academic_uni
 (8, 'Surat Pengantar Magang — TMJ', 'SP-MAGANG-TMJ', 'pejabat', 'prodi', 4, 1, 'Surat pengantar resmi permohonan pelaksanaan Praktik Kerja Lapangan / Magang Industri Program Studi D4 Teknik Multimedia dan Jaringan.', '["Nama, NIM, dan program studi","Nama instansi/perusahaan dan alamat tujuan","Periode pelaksanaan magang","Tanggal surat"]', '["Kop surat resmi dan logo PNJ","Susunan paragraf dan kalimat penutup","Blok tanda tangan pejabat dan penanda sistem"]', '["Times New Roman 12 • Kertas A4","Simpan dan unggah dalam format PDF maksimal 5 MB"]', 1),
 (9, 'Surat Pengantar Magang — RKS', 'SP-MAGANG-RKS', 'pejabat', 'prodi', 5, 1, 'Surat pengantar resmi permohonan pelaksanaan Praktik Kerja Lapangan / Magang Industri Program Studi D4 Rekayasa Keamanan Siber.', '["Nama, NIM, dan program studi","Nama instansi/perusahaan dan alamat tujuan","Periode pelaksanaan magang","Tanggal surat"]', '["Kop surat resmi dan logo PNJ","Susunan paragraf dan kalimat penutup","Blok tanda tangan pejabat dan penanda sistem"]', '["Times New Roman 12 • Kertas A4","Simpan dan unggah dalam format PDF maksimal 5 MB"]', 1),
 (10, 'Surat Pengantar Magang — TKJ', 'SP-MAGANG-TKJ', 'pejabat', 'prodi', 6, 1, 'Surat pengantar resmi permohonan pelaksanaan Praktik Kerja Lapangan / Magang Industri Program Studi D1 Teknik Komputer dan Jaringan.', '["Nama, NIM, dan program studi","Nama instansi/perusahaan dan alamat tujuan","Periode pelaksanaan magang","Tanggal surat"]', '["Kop surat resmi dan logo PNJ","Susunan paragraf dan kalimat penutup","Blok tanda tangan pejabat dan penanda sistem"]', '["Times New Roman 12 • Kertas A4","Simpan dan unggah dalam format PDF maksimal 5 MB"]', 1)
-ON DUPLICATE KEY UPDATE 
-    name = VALUES(name), 
-    category = VALUES(category), 
-    review_scope = VALUES(review_scope),
-    academic_unit_id = VALUES(academic_unit_id),
-    requires_letter_number = VALUES(requires_letter_number),
-    description = VALUES(description),
-    editable_rules = VALUES(editable_rules),
-    restricted_rules = VALUES(restricted_rules),
-    format_rules = VALUES(format_rules);
+ON CONFLICT (id) DO UPDATE SET 
+    name = EXCLUDED.name, 
+    category = EXCLUDED.category, 
+    review_scope = EXCLUDED.review_scope,
+    academic_unit_id = EXCLUDED.academic_unit_id,
+    requires_letter_number = EXCLUDED.requires_letter_number,
+    description = EXCLUDED.description,
+    editable_rules = EXCLUDED.editable_rules,
+    restricted_rules = EXCLUDED.restricted_rules,
+    format_rules = EXCLUDED.format_rules;
+
+-- Jenis sistem tersembunyi untuk pengajuan "Lainnya" langsung ke dosen
+INSERT INTO document_types (
+    name, code, category, review_scope, academic_unit_id,
+    requires_letter_number, description, is_active
+) VALUES (
+    'Pengajuan Lainnya ke Dosen',
+    'SYS-LAINNYA-DOSEN',
+    'langsung_dosen',
+    'dosen',
+    NULL,
+    0,
+    'Jenis sistem untuk pengajuan mahasiswa langsung kepada dosen tujuan.',
+    1
+)
+ON CONFLICT (id) DO UPDATE SET
+    name = EXCLUDED.name,
+    category = EXCLUDED.category,
+    review_scope = EXCLUDED.review_scope,
+    academic_unit_id = NULL,
+    requires_letter_number = 0,
+    description = EXCLUDED.description,
+    is_active = 1;
 
 -- ----------------------------------------------------------------------------
 -- 8. Master Template Dokumen & Riwayat Versi Resmi
@@ -935,15 +960,15 @@ INSERT INTO document_templates (id, document_type_id, academic_unit_id, name, de
 (8, 3, 1, 'Surat Persetujuan MBKM JTIK', 'Surat persetujuan resmi keikutsertaan program Merdeka Belajar Kampus Merdeka (MBKM / MSIB) di lingkungan Jurusan TIK.', 'storage/templates/template_persetujuan_mbkm_jtik.pdf', 1, 2, 1),
 (9, 4, 1, 'Persetujuan Pembimbing Tugas Akhir JTIK', 'Lembar pengesahan dan persetujuan naskah Tugas Akhir / Skripsi yang ditandatangani oleh mahasiswa dan dosen pembimbing.', 'storage/templates/template_persetujuan_ta_jtik.pdf', 1, 2, 1),
 (10, 5, 1, 'Surat Bebas Perpustakaan Mandiri', 'Dokumen pernyataan bebas pinjaman dan tanggungan perpustakaan mandiri oleh mahasiswa.', 'storage/templates/template_bebas_pustaka_mandiri.pdf', 1, 2, 1)
-ON DUPLICATE KEY UPDATE 
-    document_type_id = VALUES(document_type_id),
-    academic_unit_id = VALUES(academic_unit_id),
-    name = VALUES(name),
-    description = VALUES(description),
-    file_path = VALUES(file_path), 
-    version = VALUES(version),
-    uploaded_by = VALUES(uploaded_by),
-    is_active = VALUES(is_active);
+ON CONFLICT (id) DO UPDATE SET 
+    document_type_id = EXCLUDED.document_type_id,
+    academic_unit_id = EXCLUDED.academic_unit_id,
+    name = EXCLUDED.name,
+    description = EXCLUDED.description,
+    file_path = EXCLUDED.file_path, 
+    version = EXCLUDED.version,
+    uploaded_by = EXCLUDED.uploaded_by,
+    is_active = EXCLUDED.is_active;
 
 -- INSERT INTO document_template_versions (id, template_id, version_string, version_number, file_path, file_name, file_size_kb, change_notes, system_placeholders, is_active, uploaded_by, created_at) VALUES
 -- (1, 1, 'v1.0', 1, 'storage/templates/template_pengantar_magang_prodi_TI.pdf', 'template_pengantar_magang_prodi_TI.pdf', 4, 'Versi rilis perdana template resmi PNJ', '[\"{{nomor_surat}}\",\"{{ttd_kaprodi}}\",\"{{ttd_kajur}}\",\"{{qr_verifikasi}}\"]', 1, 2, '2026-11-24 08:00:00'),
@@ -1013,11 +1038,11 @@ INSERT INTO approval_routes (id, document_type_id, step_order, role_type, role_l
 (20, 10, 1, 'staff_tu', 'Staff TU (Pemeriksaan Awal)', 'verify', NULL),
 (21, 10, 2, 'penandatangan', 'Kaprodi', 'sign', 2006),
 (22, 10, 3, 'penandatangan', 'Kajur', 'sign', 4)
-ON DUPLICATE KEY UPDATE 
-    role_type = VALUES(role_type),
-    role_label = VALUES(role_label), 
-    action_type = VALUES(action_type),
-    assigned_user_id = VALUES(assigned_user_id);
+ON CONFLICT (id) DO UPDATE SET 
+    role_type = EXCLUDED.role_type,
+    role_label = EXCLUDED.role_label, 
+    action_type = EXCLUDED.action_type,
+    assigned_user_id = EXCLUDED.assigned_user_id;
 
 -- ----------------------------------------------------------------------------
 -- 10. Dokumen Transaksi Utama (17 Dokumen Preserved dari seeds.sql)
@@ -1482,4 +1507,16 @@ ON DUPLICATE KEY UPDATE
 -- FROM DUAL
 -- WHERE NOT EXISTS (SELECT 1 FROM audit_logs WHERE action = 'staff.user_update' AND description = 'Memperbarui data admin prodi Teknik Multimedia Digital');
 
--- SET FOREIGN_KEY_CHECKS = 1;
+-- ----------------------------------------------------------------------------
+-- 19. Sinkronisasi Sequence Identitas PostgreSQL
+-- ----------------------------------------------------------------------------
+SELECT setval(pg_get_serial_sequence('academic_units', 'id'), COALESCE(MAX(id), 1), MAX(id) IS NOT NULL) FROM academic_units;
+SELECT setval(pg_get_serial_sequence('users', 'id'), COALESCE(MAX(id), 1), MAX(id) IS NOT NULL) FROM users;
+SELECT setval(pg_get_serial_sequence('students', 'id'), COALESCE(MAX(id), 1), MAX(id) IS NOT NULL) FROM students;
+SELECT setval(pg_get_serial_sequence('staff', 'id'), COALESCE(MAX(id), 1), MAX(id) IS NOT NULL) FROM staff;
+SELECT setval(pg_get_serial_sequence('lecturers', 'id'), COALESCE(MAX(id), 1), MAX(id) IS NOT NULL) FROM lecturers;
+SELECT setval(pg_get_serial_sequence('admins', 'id'), COALESCE(MAX(id), 1), MAX(id) IS NOT NULL) FROM admins;
+SELECT setval(pg_get_serial_sequence('positions', 'id'), COALESCE(MAX(id), 1), MAX(id) IS NOT NULL) FROM positions;
+SELECT setval(pg_get_serial_sequence('document_types', 'id'), COALESCE(MAX(id), 1), MAX(id) IS NOT NULL) FROM document_types;
+SELECT setval(pg_get_serial_sequence('document_templates', 'id'), COALESCE(MAX(id), 1), MAX(id) IS NOT NULL) FROM document_templates;
+SELECT setval(pg_get_serial_sequence('approval_routes', 'id'), COALESCE(MAX(id), 1), MAX(id) IS NOT NULL) FROM approval_routes;

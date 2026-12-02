@@ -64,14 +64,14 @@ class DepartmentStructuralPositionsAndLecturersSeederTest {
      * Verifikasi statis file seeds.sql untuk idempotensi dan struktur pejabat.
      */
     public function testSeedsSqlContainsStructuralPositionsAndIdempotency(): void {
-        // Cek tabel positions memiliki ON DUPLICATE KEY UPDATE
-        if (!preg_match('/INSERT\s+INTO\s+positions\b[\s\S]+?ON\s+DUPLICATE\s+KEY\s+UPDATE/i', $this->seedsSqlContent)) {
-            throw new RuntimeException("Tabel positions tidak memiliki penanganan ON DUPLICATE KEY UPDATE pada seeds.sql.");
+        // Cek tabel positions memiliki ON CONFLICT (id) DO UPDATE SET
+        if (!preg_match('/INSERT\s+INTO\s+positions\b[\s\S]+?ON\s+CONFLICT\s*\(\s*id\s*\)\s+DO\s+UPDATE\s+SET/i', $this->seedsSqlContent)) {
+            throw new RuntimeException("Tabel positions tidak memiliki penanganan ON CONFLICT (id) DO UPDATE SET pada seeds.sql.");
         }
 
-        // Cek tabel lecturers memiliki ON DUPLICATE KEY UPDATE
-        if (!preg_match('/INSERT\s+INTO\s+lecturers\b[\s\S]+?ON\s+DUPLICATE\s+KEY\s+UPDATE/i', $this->seedsSqlContent)) {
-            throw new RuntimeException("Tabel lecturers tidak memiliki penanganan ON DUPLICATE KEY UPDATE pada seeds.sql.");
+        // Cek tabel lecturers memiliki ON CONFLICT (id) DO UPDATE SET
+        if (!preg_match('/INSERT\s+INTO\s+lecturers\b[\s\S]+?ON\s+CONFLICT\s*\(\s*id\s*\)\s+DO\s+UPDATE\s+SET/i', $this->seedsSqlContent)) {
+            throw new RuntimeException("Tabel lecturers tidak memiliki penanganan ON CONFLICT (id) DO UPDATE SET pada seeds.sql.");
         }
 
         // Cek bahwa posisi tidak lagi menggunakan modulo TIK (au.id % 4) + 1
