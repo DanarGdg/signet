@@ -27,10 +27,20 @@ try {
 }
 
 // Check columns and values
-$stmt = $pdo->query("SHOW COLUMNS FROM document_types LIKE 'review_scope'");
+$stmt = $pdo->query("
+    SELECT data_type, character_maximum_length, column_default
+    FROM information_schema.columns
+    WHERE table_schema = 'public'
+      AND table_name = 'document_types'
+      AND column_name = 'review_scope'
+");
 $col = $stmt->fetch();
 if ($col) {
-    echo "Column review_scope exists: {$col['Type']}, default: {$col['Default']}\n";
+    $type = $col['data_type'];
+    if (!empty($col['character_maximum_length'])) {
+        $type .= '(' . $col['character_maximum_length'] . ')';
+    }
+    echo "Column review_scope exists: {$type}, default: {$col['column_default']}\n";
 } else {
     echo "Warning: column review_scope was not found!\n";
 }

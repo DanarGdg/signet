@@ -24,24 +24,24 @@
 -- ----------------------------------------------------------------------------
 -- 1. Fixture academic units (Jurusan + two child Prodi)
 -- ----------------------------------------------------------------------------
-INSERT INTO `academic_units`
-    (`id`, `name`, `code`, `type`, `parent_id`, `letter_format`, `degree_level`, `is_active`)
+INSERT INTO academic_units
+    (id, name, code, type, parent_id, letter_format, degree_level, is_active)
 VALUES
     (501,  'Jurusan Teknik Kimia', 'JTK', 'jurusan', NULL, '{urut}/JTK/{jenis}/{bulan}/{tahun}', NULL, 1),
     (5011, 'D4 Teknologi Kimia Industri', 'TK01', 'prodi', 501, '{urut}/TK01/{jenis}/{bulan}/{tahun}', 'D4', 1),
     (5012, 'D3 Teknik Kimia', 'TK02', 'prodi', 501, '{urut}/TK02/{jenis}/{bulan}/{tahun}', 'D3', 1)
-ON DUPLICATE KEY UPDATE
-    `name` = VALUES(`name`),
-    `type` = VALUES(`type`),
-    `parent_id` = VALUES(`parent_id`),
-    `letter_format` = VALUES(`letter_format`),
-    `degree_level` = VALUES(`degree_level`),
-    `is_active` = VALUES(`is_active`);
+ON CONFLICT (id) DO UPDATE SET
+    name = EXCLUDED.name,
+    type = EXCLUDED.type,
+    parent_id = EXCLUDED.parent_id,
+    letter_format = EXCLUDED.letter_format,
+    degree_level = EXCLUDED.degree_level,
+    is_active = EXCLUDED.is_active;
 
 -- ----------------------------------------------------------------------------
 -- 2. Fixture authentication accounts (password: password123)
 -- ----------------------------------------------------------------------------
-INSERT INTO `users` (`id`, `email`, `password`, `role`, `is_active`)
+INSERT INTO users (id, email, password, role, is_active)
 VALUES
     (950, 'fixture.staff.jurusan@politeknik.ac.id', '$2y$10$viMBaya3zaXaaCpLBJebPuJusVuZVOUAd8BFaGCd37q0DVfDMcJWa', 'staff_tu', 1),
     (951, 'fixture.staff.tk01@politeknik.ac.id',     '$2y$10$viMBaya3zaXaaCpLBJebPuJusVuZVOUAd8BFaGCd37q0DVfDMcJWa', 'staff_tu', 1),
@@ -49,76 +49,76 @@ VALUES
     (960, 'fixture.mhs.tk01@politeknik.ac.id',       '$2y$10$viMBaya3zaXaaCpLBJebPuJusVuZVOUAd8BFaGCd37q0DVfDMcJWa', 'mahasiswa', 1),
     (961, 'fixture.mhs.tk02@politeknik.ac.id',       '$2y$10$viMBaya3zaXaaCpLBJebPuJusVuZVOUAd8BFaGCd37q0DVfDMcJWa', 'mahasiswa', 1),
     (970, 'fixture.dosen.tk01@politeknik.ac.id',     '$2y$10$viMBaya3zaXaaCpLBJebPuJusVuZVOUAd8BFaGCd37q0DVfDMcJWa', 'dosen', 1)
-ON DUPLICATE KEY UPDATE
-    `id` = `id`;
+ON CONFLICT (id) DO NOTHING;
 
 -- ----------------------------------------------------------------------------
 -- 3. Fixture role profiles
 -- ----------------------------------------------------------------------------
-INSERT INTO `staff` (`id`, `user_id`, `nip`, `name`, `academic_unit_id`, `service_category`, `phone`)
+INSERT INTO staff (id, user_id, nip, name, academic_unit_id, service_category, phone)
 VALUES
     (950, 950, '199001012020011950', 'Fixture Staff TU Jurusan JTK', 501,  'Admin Jurusan', '081200000950'),
     (951, 951, '199001012020011951', 'Fixture Staff TU Prodi TK01',   5011, 'Admin Prodi',   '081200000951'),
     (952, 952, '199001012020011952', 'Fixture Staff TU Prodi TK02',   5012, 'Admin Prodi',   '081200000952')
-ON DUPLICATE KEY UPDATE
-    `name` = VALUES(`name`),
-    `academic_unit_id` = VALUES(`academic_unit_id`),
-    `service_category` = VALUES(`service_category`),
-    `phone` = VALUES(`phone`);
+ON CONFLICT (id) DO UPDATE SET
+    name = EXCLUDED.name,
+    academic_unit_id = EXCLUDED.academic_unit_id,
+    service_category = EXCLUDED.service_category,
+    phone = EXCLUDED.phone;
 
-INSERT INTO `students` (`id`, `user_id`, `nim`, `name`, `academic_unit_id`, `semester`, `class_name`, `entry_year`, `phone`)
+INSERT INTO students (id, user_id, nim, name, academic_unit_id, semester, class_name, entry_year, phone)
 VALUES
     (960, 960, '4332501501', 'Fixture Mahasiswa TK01', 5011, 3, '3A', 2025, '081200000960'),
     (961, 961, '4332501502', 'Fixture Mahasiswa TK02', 5012, 3, '3A', 2025, '081200000961')
-ON DUPLICATE KEY UPDATE
-    `name` = VALUES(`name`),
-    `academic_unit_id` = VALUES(`academic_unit_id`),
-    `semester` = VALUES(`semester`),
-    `class_name` = VALUES(`class_name`),
-    `entry_year` = VALUES(`entry_year`),
-    `phone` = VALUES(`phone`);
+ON CONFLICT (id) DO UPDATE SET
+    name = EXCLUDED.name,
+    academic_unit_id = EXCLUDED.academic_unit_id,
+    semester = EXCLUDED.semester,
+    class_name = EXCLUDED.class_name,
+    entry_year = EXCLUDED.entry_year,
+    phone = EXCLUDED.phone;
 
-INSERT INTO `lecturers` (`id`, `user_id`, `nip`, `nidn`, `name`, `academic_unit_id`, `position`, `phone`)
+INSERT INTO lecturers (id, user_id, nip, nidn, name, academic_unit_id, position, phone)
 VALUES
     (970, 970, '199001012020011970', '0020019001', 'Fixture Dosen TK01, M.T.', 5011, 'Dosen Pengajar', '081200000970')
-ON DUPLICATE KEY UPDATE
-    `name` = VALUES(`name`),
-    `nidn` = VALUES(`nidn`),
-    `academic_unit_id` = VALUES(`academic_unit_id`),
-    `position` = VALUES(`position`),
-    `phone` = VALUES(`phone`);
+ON CONFLICT (id) DO UPDATE SET
+    name = EXCLUDED.name,
+    nidn = EXCLUDED.nidn,
+    academic_unit_id = EXCLUDED.academic_unit_id,
+    position = EXCLUDED.position,
+    phone = EXCLUDED.phone;
 
-INSERT IGNORE INTO `lecturer_affiliations` (`lecturer_id`, `academic_unit_id`, `is_primary`)
-VALUES (970, 5011, 1);
+INSERT INTO lecturer_affiliations (lecturer_id, academic_unit_id, is_primary)
+VALUES (970, 5011, 1)
+ON CONFLICT (lecturer_id, academic_unit_id) DO NOTHING;
 
 -- ----------------------------------------------------------------------------
 -- 4. Fixture unit ownership (Prodi/Jurusan responsible staff)
 -- ----------------------------------------------------------------------------
-UPDATE `academic_units` SET `admin_user_id` = 950 WHERE `id` = 501;
-UPDATE `academic_units` SET `admin_user_id` = 951 WHERE `id` = 5011;
-UPDATE `academic_units` SET `admin_user_id` = 952 WHERE `id` = 5012;
+UPDATE academic_units SET admin_user_id = 950 WHERE id = 501;
+UPDATE academic_units SET admin_user_id = 951 WHERE id = 5011;
+UPDATE academic_units SET admin_user_id = 952 WHERE id = 5012;
 
 -- ----------------------------------------------------------------------------
 -- 5. Fixture document types covering every explicit review scope
 -- ----------------------------------------------------------------------------
-INSERT INTO `document_types`
-    (`id`, `name`, `code`, `category`, `review_scope`, `academic_unit_id`, `requires_letter_number`, `description`, `is_active`)
+INSERT INTO document_types
+    (id, name, code, category, review_scope, academic_unit_id, requires_letter_number, description, is_active)
 VALUES
     (9501, 'Fixture Surat Keterangan Prodi TK01', 'FIX-PRODI-TK01', 'pejabat', 'prodi', 5011, 0, 'Routing fixture: reviewed initially by Staff TU Prodi TK01.', 1),
     (9502, 'Fixture Surat Keterangan Jurusan JTK', 'FIX-JURUSAN-JTK', 'pejabat', 'jurusan', 501, 0, 'Routing fixture: reviewed initially by Staff TU Jurusan JTK.', 1),
     (9503, 'Fixture Persetujuan Dosen TK01', 'FIX-DOSEN-TK01', 'langsung_dosen', 'dosen', 5011, 0, 'Routing fixture: sent directly to a chosen Dosen.', 1)
-ON DUPLICATE KEY UPDATE
-    `name` = VALUES(`name`),
-    `category` = VALUES(`category`),
-    `review_scope` = VALUES(`review_scope`),
-    `academic_unit_id` = VALUES(`academic_unit_id`),
-    `requires_letter_number` = VALUES(`requires_letter_number`),
-    `description` = VALUES(`description`),
-    `is_active` = VALUES(`is_active`);
+ON CONFLICT (id) DO UPDATE SET
+    name = EXCLUDED.name,
+    category = EXCLUDED.category,
+    review_scope = EXCLUDED.review_scope,
+    academic_unit_id = EXCLUDED.academic_unit_id,
+    requires_letter_number = EXCLUDED.requires_letter_number,
+    description = EXCLUDED.description,
+    is_active = EXCLUDED.is_active;
 
 -- Pejabat fixtures keep a blueprint after the initial Staff TU review.
-INSERT INTO `approval_routes`
-    (`id`, `document_type_id`, `step_order`, `role_type`, `role_label`, `action_type`, `assigned_user_id`)
+INSERT INTO approval_routes
+    (id, document_type_id, step_order, role_type, role_label, action_type, assigned_user_id)
 VALUES
     (9501, 9501, 1, 'staff_tu', 'Staff TU (Pemeriksaan Awal)', 'verify', NULL),
     (9502, 9501, 2, 'verifikator', 'Ketua Program Studi', 'verify', 970),
@@ -126,8 +126,20 @@ VALUES
     (9504, 9502, 1, 'staff_tu', 'Staff TU (Pemeriksaan Awal)', 'verify', NULL),
     (9505, 9502, 2, 'verifikator', 'Ketua Program Studi', 'verify', 970),
     (9506, 9502, 3, 'penandatangan', 'Ketua Jurusan', 'sign', 970)
-ON DUPLICATE KEY UPDATE
-    `role_type` = VALUES(`role_type`),
-    `role_label` = VALUES(`role_label`),
-    `action_type` = VALUES(`action_type`),
-    `assigned_user_id` = VALUES(`assigned_user_id`);
+ON CONFLICT (id) DO UPDATE SET
+    role_type = EXCLUDED.role_type,
+    role_label = EXCLUDED.role_label,
+    action_type = EXCLUDED.action_type,
+    assigned_user_id = EXCLUDED.assigned_user_id;
+
+-- ----------------------------------------------------------------------------
+-- 6. Sinkronisasi Sequence PostgreSQL
+-- ----------------------------------------------------------------------------
+SELECT setval(pg_get_serial_sequence('academic_units', 'id'), COALESCE((SELECT MAX(id) FROM academic_units), 1));
+SELECT setval(pg_get_serial_sequence('users', 'id'), COALESCE((SELECT MAX(id) FROM users), 1));
+SELECT setval(pg_get_serial_sequence('staff', 'id'), COALESCE((SELECT MAX(id) FROM staff), 1));
+SELECT setval(pg_get_serial_sequence('students', 'id'), COALESCE((SELECT MAX(id) FROM students), 1));
+SELECT setval(pg_get_serial_sequence('lecturers', 'id'), COALESCE((SELECT MAX(id) FROM lecturers), 1));
+SELECT setval(pg_get_serial_sequence('lecturer_affiliations', 'id'), COALESCE((SELECT MAX(id) FROM lecturer_affiliations), 1));
+SELECT setval(pg_get_serial_sequence('document_types', 'id'), COALESCE((SELECT MAX(id) FROM document_types), 1));
+SELECT setval(pg_get_serial_sequence('approval_routes', 'id'), COALESCE((SELECT MAX(id) FROM approval_routes), 1));
