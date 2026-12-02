@@ -386,10 +386,12 @@ PHP, '.tmp_tpl_stream_');
         $payload = 'Contoh isi berkas bukan PDF';
         file_put_contents($absPath, $payload);
 
-        $this->db->prepare("
+        $stmt = $this->db->prepare("
             INSERT INTO document_templates (document_type_id, academic_unit_id, name, description, file_path, is_active, uploaded_by, created_at)
             VALUES (1, 2, 'Template Uji Non PDF', 'Deskripsi uji', :file_path, 1, 2, NOW())
-        ")->execute(['file_path' => $relPath]);
+            RETURNING id
+        ");
+        $stmt->execute(['file_path' => $relPath]);
         $tplId = (int) $stmt->fetchColumn();
 
         try {
@@ -405,10 +407,12 @@ PHP, '.tmp_tpl_stream_');
      * Memastikan endpoint pratinjau inline mengembalikan HTTP 404 jika berkas fisik hilang atau di luar scoping.
      */
     public function testInlinePreviewReturns404WhenPhysicalFileIsMissingOrOutOfScope(): void {
-        $this->db->prepare("
+        $stmt = $this->db->prepare("
             INSERT INTO document_templates (document_type_id, academic_unit_id, name, description, file_path, is_active, uploaded_by, created_at)
             VALUES (1, 2, 'Template Hilang Inline Uji', 'Deskripsi uji', 'storage/templates/file-hilang-preview.pdf', 1, 2, NOW())
-        ")->execute();
+            RETURNING id
+        ");
+        $stmt->execute();
         $tplId = (int) $stmt->fetchColumn();
 
         try {
@@ -457,29 +461,35 @@ PHP, '.tmp_tpl_stream_');
      */
     public function testGetDetailsByIdPrioritizesVersionPlaceholdersFallsBackToDocumentTypeAndReturnsEmptyWhenUnset(): void {
         $uniqueCode = 'TST-RULES-' . substr(uniqid('', true), -6);
-        $this->db->prepare("
+        $stmtType = $this->db->prepare("
             INSERT INTO document_types (name, code, category, review_scope, academic_unit_id, requires_letter_number, description, editable_rules, restricted_rules, format_rules, system_placeholders, is_active)
             VALUES ('Jenis Uji Aturan Kosong', :code, 'pejabat', 'none', 2, 0, 'Uji', NULL, NULL, NULL, :type_ph, 1)
-        ")->execute([
+            RETURNING id
+        ");
+        $stmtType->execute([
             'code'    => $uniqueCode,
             'type_ph' => json_encode(['{{ttd_fallback}}', '{{qr_verifikasi}}']),
         ]);
-        $typeId = (int) $stmt->fetchColumn();
+        $typeId = (int) $stmtType->fetchColumn();
 
-        $this->db->prepare("
+        $stmtTpl = $this->db->prepare("
             INSERT INTO document_templates (document_type_id, academic_unit_id, name, description, file_path, version, uploaded_by, is_active)
             VALUES (:type_id, 2, 'Template Uji Aturan', 'Uji', 'storage/templates/template_bebas_pustaka_mandiri.pdf', 1, 2, 1)
-        ")->execute(['type_id' => $typeId]);
-        $tplId = (int) $stmt->fetchColumn();
+            RETURNING id
+        ");
+        $stmtTpl->execute(['type_id' => $typeId]);
+        $tplId = (int) $stmtTpl->fetchColumn();
 
-        $this->db->prepare("
+        $stmtVer = $this->db->prepare("
             INSERT INTO document_template_versions (template_id, version_string, version_number, file_path, file_name, file_size_kb, system_placeholders, is_active, uploaded_by)
             VALUES (:tpl_id, 'v1.0', 1, 'storage/templates/template_bebas_pustaka_mandiri.pdf', 'template_bebas_pustaka_mandiri.pdf', 3, :ver_ph, 1, 2)
-        ")->execute([
+            RETURNING id
+        ");
+        $stmtVer->execute([
             'tpl_id' => $tplId,
             'ver_ph' => json_encode(['{{ttd_khusus_versi}}']),
         ]);
-        $verId = (int) $stmt->fetchColumn();
+        $verId = (int) $stmtVer->fetchColumn();
 
         try {
             // 1. Prioritas versi aktif
@@ -607,10 +617,12 @@ PHP, '.tmp_tpl_stream_');
      */
     public function testDefaultRouteStepsReturnsNoHardcodedKaprodiKajurWhenApprovalRoutesEmpty(): void {
         $uniqueCode = 'TST-EMPTY-RT-' . substr(uniqid('', true), -5);
-        $this->db->prepare("
+        $stmt = $this->db->prepare("
             INSERT INTO document_types (name, code, category, review_scope, academic_unit_id, requires_letter_number, description, is_active)
             VALUES ('Jenis Uji Tanpa Rute', :code, 'pejabat', 'prodi', 2, 0, 'Uji tanpa approval_routes', 1)
-        ")->execute(['code' => $uniqueCode]);
+            RETURNING id
+        ");
+        $stmt->execute(['code' => $uniqueCode]);
         $typeId = (int) $stmt->fetchColumn();
 
         try {
@@ -694,26 +706,30 @@ PHP, '.tmp_tpl_stream_');
         try {
             $tplIdsByCase = [];
             foreach ($cases as $key => $cfg) {
-                $this->db->prepare("
+                $stmtType = $this->db->prepare("
                     INSERT INTO document_types (name, code, category, review_scope, academic_unit_id, requires_letter_number, description, is_active)
                     VALUES (:name, :code, :category, :scope, 2, 0, 'Uji katalog kosong', 1)
-                ")->execute([
+                    RETURNING id
+                ");
+                $stmtType->execute([
                     'name'     => 'Surat Uji Katalog ' . $key,
                     'code'     => $cfg['code'],
                     'category' => $cfg['category'],
                     'scope'    => $cfg['scope'],
                 ]);
-                $typeId = (int) $stmt->fetchColumn();
+                $typeId = (int) $stmtType->fetchColumn();
                 $createdTypeIds[] = $typeId;
 
-                $this->db->prepare("
+                $stmtTpl = $this->db->prepare("
                     INSERT INTO document_templates (document_type_id, academic_unit_id, name, description, file_path, version, uploaded_by, is_active)
                     VALUES (:type_id, 2, :name, 'Uji katalog', 'storage/templates/template_bebas_pustaka_mandiri.pdf', 1, 2, 1)
-                ")->execute([
+                    RETURNING id
+                ");
+                $stmtTpl->execute([
                     'type_id' => $typeId,
                     'name'    => 'Template Uji Katalog ' . $key,
                 ]);
-                $tplId = (int) $stmt->fetchColumn();
+                $tplId = (int) $stmtTpl->fetchColumn();
                 $createdTplIds[] = $tplId;
                 $tplIdsByCase[$key] = $tplId;
             }

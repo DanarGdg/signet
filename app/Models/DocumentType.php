@@ -977,7 +977,7 @@ class DocumentType extends Model {
 
         $params = [];
         if (!empty($search)) {
-            $sql .= " AND (dt.name LIKE :search_name OR dt.code LIKE :search_code OR dt.description LIKE :search_desc)";
+            $sql .= " AND (dt.name ILIKE :search_name OR dt.code ILIKE :search_code OR dt.description ILIKE :search_desc)";
             $params['search_name'] = "%{$search}%";
             $params['search_code'] = "%{$search}%";
             $params['search_desc'] = "%{$search}%";
@@ -1302,13 +1302,20 @@ class DocumentType extends Model {
                             'dt_id' => $id,
                         ]);
                     } else {
-                        $shiftRoutes = $this->db->prepare("
+                        $shiftNeg = $this->db->prepare("
                             UPDATE approval_routes
-                            SET step_order = step_order + 1
+                            SET step_order = -(step_order + 1)
                             WHERE document_type_id = :dt_id
-                            ORDER BY step_order DESC
                         ");
-                        $shiftRoutes->execute(['dt_id' => $id]);
+                        $shiftNeg->execute(['dt_id' => $id]);
+
+                        $shiftPos = $this->db->prepare("
+                            UPDATE approval_routes
+                            SET step_order = -step_order
+                            WHERE document_type_id = :dt_id
+                              AND step_order < 0
+                        ");
+                        $shiftPos->execute(['dt_id' => $id]);
 
                         $insTu = $this->db->prepare("
                             INSERT INTO approval_routes (
@@ -1341,7 +1348,7 @@ class DocumentType extends Model {
     public function toggleStatus(int $id, ?array $managedUnitIds = null): bool {
         $sql = "
             UPDATE {$this->table}
-            SET is_active = NOT is_active,
+            SET is_active = CASE WHEN is_active = 1 THEN 0 ELSE 1 END,
                 updated_at = NOW()
             WHERE id = :id
         ";

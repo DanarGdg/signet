@@ -125,11 +125,13 @@ class DocumentTypeMarkersAndSubmissionRecoveryTest {
         $this->assertEquals(['{{fallback_master}}', '{{qr_verifikasi}}'], $markers, 'Harus fallback ke system_placeholders master.');
 
         // 2. Add global/jurusan template (unit 1) with delimited string placeholders
-        $this->db->prepare("
+        $stmtJur = $this->db->prepare("
             INSERT INTO document_templates (document_type_id, academic_unit_id, name, file_path, version, uploaded_by, is_active)
             VALUES (?, 1, 'Template Jurusan', 'storage/templates/test_j.pdf', 1, 2, 1)
-        ")->execute([$docTypeId]);
-        $jurusanTmplId = (int) $stmt->fetchColumn();
+            RETURNING id
+        ");
+        $stmtJur->execute([$docTypeId]);
+        $jurusanTmplId = (int) $stmtJur->fetchColumn();
         $this->db->prepare("
             INSERT INTO document_template_versions (template_id, version_string, version_number, file_path, system_placeholders, is_active, uploaded_by)
             VALUES (?, 'v1.0', 1, 'storage/templates/test_j.pdf', '{{jurusan_marker}}, {{qr_verifikasi}}', 1, 2)
@@ -139,11 +141,13 @@ class DocumentTypeMarkersAndSubmissionRecoveryTest {
         $this->assertEquals(['{{jurusan_marker}}', '{{qr_verifikasi}}'], $markersJurusan, 'Prodi anak harus memakai template Jurusan induk jika belum punya template unit tepat.');
 
         // 3. Add exact unit template (unit 2) with JSON placeholders -> must take precedence over unit 1
-        $this->db->prepare("
+        $stmtTi = $this->db->prepare("
             INSERT INTO document_templates (document_type_id, academic_unit_id, name, file_path, version, uploaded_by, is_active)
             VALUES (?, 2, 'Template Prodi TI', 'storage/templates/test_ti.pdf', 1, 2, 1)
-        ")->execute([$docTypeId]);
-        $tiTmplId = (int) $stmt->fetchColumn();
+            RETURNING id
+        ");
+        $stmtTi->execute([$docTypeId]);
+        $tiTmplId = (int) $stmtTi->fetchColumn();
         $this->db->prepare("
             INSERT INTO document_template_versions (template_id, version_string, version_number, file_path, system_placeholders, is_active, uploaded_by)
             VALUES (?, 'v1.0', 1, 'storage/templates/test_ti.pdf', ?, 1, 2)
@@ -370,7 +374,7 @@ class DocumentTypeMarkersAndSubmissionRecoveryTest {
         $this->assertTrue(is_file(BASE_PATH . '/' . $pdfRelPath), 'Berkas template PDF uji harus tersedia.');
 
         $code = 'PRV-TEST-' . uniqid();
-        $this->db->prepare("
+        $stmtDoc = $this->db->prepare("
             INSERT INTO documents (
                 submission_code, title, subject, document_type_id, created_by,
                 applicant_type, applicant_user_id, applicant_academic_unit_id,
@@ -380,8 +384,10 @@ class DocumentTypeMarkersAndSubmissionRecoveryTest {
                 'mahasiswa', 1, 2,
                 'pejabat', 'waiting_signature', 1, ?
             )
-        ")->execute([$code, $typeId, $pdfRelPath]);
-        $docId = (int) $stmtType->fetchColumn();
+            RETURNING id
+        ");
+        $stmtDoc->execute([$code, $typeId, $pdfRelPath]);
+        $docId = (int) $stmtDoc->fetchColumn();
         $this->cleanupDocIds[] = $docId;
 
         // User ID 4 = Dr. Hata Maulana (Kajur JTIK, memiliki spesimen TTD)
@@ -417,7 +423,7 @@ class DocumentTypeMarkersAndSubmissionRecoveryTest {
         $this->assertTrue(is_file(BASE_PATH . '/' . $pdfRelPath), 'Berkas template PDF uji harus tersedia.');
 
         $code = 'PRV-NULL-' . uniqid();
-        $this->db->prepare("
+        $stmtDoc = $this->db->prepare("
             INSERT INTO documents (
                 submission_code, title, subject, document_type_id, created_by,
                 applicant_type, applicant_user_id, applicant_academic_unit_id,
@@ -427,8 +433,10 @@ class DocumentTypeMarkersAndSubmissionRecoveryTest {
                 'mahasiswa', 1, 2,
                 'pejabat', 'waiting_signature', 1, ?
             )
-        ")->execute([$code, $typeId, $pdfRelPath]);
-        $docId = (int) $stmtType->fetchColumn();
+            RETURNING id
+        ");
+        $stmtDoc->execute([$code, $typeId, $pdfRelPath]);
+        $docId = (int) $stmtDoc->fetchColumn();
         $this->cleanupDocIds[] = $docId;
 
         $this->db->prepare("

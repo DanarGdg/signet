@@ -23,7 +23,7 @@ class Position extends Model {
                        SELECT COUNT(das.id) 
                        FROM document_approval_steps das 
                        WHERE (p.lecturer_id IS NOT NULL AND das.approver_user_id = l.user_id AND das.status = 'pending')
-                          OR (p.lecturer_id IS NULL AND das.role_label LIKE CONCAT('%', p.name, '%') AND das.status = 'pending')
+                          OR (p.lecturer_id IS NULL AND das.role_label ILIKE ('%' || p.name || '%') AND das.status = 'pending')
                    ) AS db_pending_count
             FROM {$this->table} p
             JOIN academic_units au ON p.academic_unit_id = au.id
@@ -44,7 +44,7 @@ class Position extends Model {
         }
 
         if (!empty($positionName)) {
-            $sql .= " AND p.name LIKE :pname";
+            $sql .= " AND p.name ILIKE :pname";
             $params['pname'] = "%$positionName%";
         }
 
@@ -142,7 +142,7 @@ class Position extends Model {
             return ['sql' => '1=1', 'params' => []];
         }
 
-        $likes = array_fill(0, count($patterns), "{$column} LIKE ?");
+        $likes = array_fill(0, count($patterns), "{$column} ILIKE ?");
         return [
             'sql'    => '(' . implode(' OR ', $likes) . ')',
             'params' => $patterns,
