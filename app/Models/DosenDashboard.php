@@ -599,8 +599,8 @@ class DosenDashboard extends Model {
                     current_step = 1,
                     notes = CASE 
                         WHEN notes IS NOT NULL AND notes != '' 
-                        THEN CONCAT(notes, '\n[Dialihkan ke TU oleh Dosen]: ', :note) 
-                        ELSE CONCAT('[Dialihkan ke TU oleh Dosen]: ', :note2) 
+                        THEN CONCAT(notes, E'\n[Dialihkan ke TU oleh Dosen]: ', CAST(:note AS TEXT)) 
+                        ELSE CONCAT('[Dialihkan ke TU oleh Dosen]: ', CAST(:note2 AS TEXT)) 
                     END,
                     updated_at = NOW()
                 WHERE id = :id
