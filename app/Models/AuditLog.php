@@ -202,7 +202,7 @@ class AuditLog extends Model {
 
         // 2. Filter Pencarian Bebas
         if ($search !== '') {
-            $where[] = "(d.title LIKE :s1 OR d.submission_code LIKE :s2 OR d.letter_number LIKE :s3 OR a.description LIKE :s4 OR COALESCE(st.name, l.name, s.name, adm.name, u.email) LIKE :s5 OR a.action LIKE :s6)";
+            $where[] = "(d.title ILIKE :s1 OR d.submission_code ILIKE :s2 OR d.letter_number ILIKE :s3 OR a.description ILIKE :s4 OR COALESCE(st.name, l.name, s.name, adm.name, u.email) ILIKE :s5 OR a.action ILIKE :s6)";
             for ($i = 1; $i <= 6; $i++) {
                 $bindings["s{$i}"] = "%{$search}%";
             }
@@ -217,7 +217,7 @@ class AuditLog extends Model {
         // 4. Filter Periode Waktu
         if ($periode !== 'semua') {
             $days = ($periode === '7') ? 7 : (($periode === '90') ? 90 : 30);
-            $where[] = "a.created_at >= DATE_SUB(NOW(), INTERVAL {$days} DAY)";
+            $where[] = "a.created_at >= NOW() - INTERVAL '{$days} days'";
         }
 
         $whereSql = !empty($where) ? 'WHERE ' . implode(' AND ', $where) : '';

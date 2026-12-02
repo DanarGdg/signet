@@ -36,8 +36,16 @@ class AuditLog {
                 : null;
 
             $stmt = $db->prepare("
-                INSERT INTO audit_logs (user_id, document_id, action, description, ip_address, academic_unit_id, changes_json, created_at)
-                VALUES (:user_id, :doc_id, :action, :desc, :ip, :unit_id, :changes_json, NOW())
+                CALL sp_log_audit(
+                    p_action           => :action,
+                    p_audit_id         => NULL,
+                    p_description      => :desc,
+                    p_document_id      => :doc_id,
+                    p_user_id          => :user_id,
+                    p_ip_address       => :ip,
+                    p_academic_unit_id => :unit_id,
+                    p_changes_json     => :changes_json
+                )
             ");
             $stmt->execute([
                 'user_id'      => $effectiveUserId,

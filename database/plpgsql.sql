@@ -375,3 +375,185 @@ BEGIN
     );
 END;
 $$;
+
+-- ============================================================================
+-- 8. Stored Procedure Log Audit Terpusat (sp_log_audit)
+-- ============================================================================
+CREATE OR REPLACE PROCEDURE sp_log_audit(
+    IN p_action VARCHAR(100),
+    OUT p_audit_id INT,
+    IN p_description TEXT DEFAULT NULL,
+    IN p_document_id INT DEFAULT NULL,
+    IN p_user_id INT DEFAULT NULL,
+    IN p_ip_address VARCHAR(45) DEFAULT NULL,
+    IN p_academic_unit_id INT DEFAULT NULL,
+    IN p_changes_json TEXT DEFAULT NULL
+)
+LANGUAGE plpgsql
+SECURITY DEFINER
+AS $$
+BEGIN
+    INSERT INTO audit_logs (
+        user_id,
+        document_id,
+        action,
+        description,
+        ip_address,
+        academic_unit_id,
+        changes_json,
+        created_at
+    ) VALUES (
+        p_user_id,
+        p_document_id,
+        p_action,
+        p_description,
+        LEFT(COALESCE(p_ip_address, ''), 45),
+        p_academic_unit_id,
+        p_changes_json,
+        CURRENT_TIMESTAMP
+    )
+    RETURNING id INTO p_audit_id;
+
+    -- Tandai sesi transaksi aktif agar trigger fallback tidak mencatat ganda
+    PERFORM set_config('signet.audit_logged', '1', true);
+END;
+$$;
+
+-- ============================================================================
+-- 9. Trigger Otomatis updated_at untuk Seluruh Tabel Terkait
+-- ============================================================================
+CREATE OR REPLACE FUNCTION fn_set_updated_at()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+AS $$
+BEGIN
+    NEW.updated_at := CURRENT_TIMESTAMP;
+    RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS trg_academic_units_updated_at ON academic_units;
+CREATE TRIGGER trg_academic_units_updated_at
+    BEFORE UPDATE ON academic_units
+    FOR EACH ROW EXECUTE FUNCTION fn_set_updated_at();
+
+DROP TRIGGER IF EXISTS trg_users_updated_at ON users;
+CREATE TRIGGER trg_users_updated_at
+    BEFORE UPDATE ON users
+    FOR EACH ROW EXECUTE FUNCTION fn_set_updated_at();
+
+DROP TRIGGER IF EXISTS trg_user_signature_credentials_updated_at ON user_signature_credentials;
+CREATE TRIGGER trg_user_signature_credentials_updated_at
+    BEFORE UPDATE ON user_signature_credentials
+    FOR EACH ROW EXECUTE FUNCTION fn_set_updated_at();
+
+DROP TRIGGER IF EXISTS trg_students_updated_at ON students;
+CREATE TRIGGER trg_students_updated_at
+    BEFORE UPDATE ON students
+    FOR EACH ROW EXECUTE FUNCTION fn_set_updated_at();
+
+DROP TRIGGER IF EXISTS trg_lecturers_updated_at ON lecturers;
+CREATE TRIGGER trg_lecturers_updated_at
+    BEFORE UPDATE ON lecturers
+    FOR EACH ROW EXECUTE FUNCTION fn_set_updated_at();
+
+DROP TRIGGER IF EXISTS trg_staff_updated_at ON staff;
+CREATE TRIGGER trg_staff_updated_at
+    BEFORE UPDATE ON staff
+    FOR EACH ROW EXECUTE FUNCTION fn_set_updated_at();
+
+DROP TRIGGER IF EXISTS trg_admins_updated_at ON admins;
+CREATE TRIGGER trg_admins_updated_at
+    BEFORE UPDATE ON admins
+    FOR EACH ROW EXECUTE FUNCTION fn_set_updated_at();
+
+DROP TRIGGER IF EXISTS trg_positions_updated_at ON positions;
+CREATE TRIGGER trg_positions_updated_at
+    BEFORE UPDATE ON positions
+    FOR EACH ROW EXECUTE FUNCTION fn_set_updated_at();
+
+DROP TRIGGER IF EXISTS trg_document_types_updated_at ON document_types;
+CREATE TRIGGER trg_document_types_updated_at
+    BEFORE UPDATE ON document_types
+    FOR EACH ROW EXECUTE FUNCTION fn_set_updated_at();
+
+DROP TRIGGER IF EXISTS trg_document_templates_updated_at ON document_templates;
+CREATE TRIGGER trg_document_templates_updated_at
+    BEFORE UPDATE ON document_templates
+    FOR EACH ROW EXECUTE FUNCTION fn_set_updated_at();
+
+DROP TRIGGER IF EXISTS trg_documents_updated_at ON documents;
+CREATE TRIGGER trg_documents_updated_at
+    BEFORE UPDATE ON documents
+    FOR EACH ROW EXECUTE FUNCTION fn_set_updated_at();
+
+DROP TRIGGER IF EXISTS trg_document_approval_steps_updated_at ON document_approval_steps;
+CREATE TRIGGER trg_document_approval_steps_updated_at
+    BEFORE UPDATE ON document_approval_steps
+    FOR EACH ROW EXECUTE FUNCTION fn_set_updated_at();
+
+DROP TRIGGER IF EXISTS trg_permintaan_dosen_updated_at ON permintaan_dosen;
+CREATE TRIGGER trg_permintaan_dosen_updated_at
+    BEFORE UPDATE ON permintaan_dosen
+    FOR EACH ROW EXECUTE FUNCTION fn_set_updated_at();
+
+-- ============================================================================
+-- 10. Trigger Audit Fallback untuk Mutasi Langsung Tabel documents
+-- ============================================================================
+CREATE OR REPLACE FUNCTION fn_audit_documents_fallback()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+SECURITY DEFINER
+AS $$
+DECLARE
+    v_audit_id INT;
+BEGIN
+    IF COALESCE(current_setting('signet.audit_logged', true), '') = '1' THEN
+        RETURN COALESCE(NEW, OLD);
+    END IF;
+
+    IF TG_OP = 'INSERT' THEN
+        CALL sp_log_audit(
+            p_action           => 'DB_INSERT_DOCUMENT',
+            p_description      => 'Mutasi SQL langsung: dokumen baru dibuat (status: ' || COALESCE(NEW.status::TEXT, '') || ')',
+            p_document_id      => NEW.id,
+            p_user_id          => NEW.applicant_user_id,
+            p_ip_address       => NULL,
+            p_academic_unit_id => NEW.applicant_academic_unit_id,
+            p_changes_json     => json_build_object('status', NEW.status)::TEXT,
+            p_audit_id         => v_audit_id
+        );
+    ELSIF TG_OP = 'UPDATE' THEN
+        IF OLD.status IS DISTINCT FROM NEW.status THEN
+            CALL sp_log_audit(
+                p_action           => 'DB_UPDATE_DOCUMENT_STATUS',
+                p_description      => 'Mutasi SQL langsung: status dokumen berubah dari ' || COALESCE(OLD.status::TEXT, '') || ' ke ' || COALESCE(NEW.status::TEXT, ''),
+                p_document_id      => NEW.id,
+                p_user_id          => NEW.applicant_user_id,
+                p_ip_address       => NULL,
+                p_academic_unit_id => NEW.applicant_academic_unit_id,
+                p_changes_json     => json_build_object('old_status', OLD.status, 'new_status', NEW.status)::TEXT,
+                p_audit_id         => v_audit_id
+            );
+        END IF;
+    ELSIF TG_OP = 'DELETE' THEN
+        CALL sp_log_audit(
+            p_action           => 'DB_DELETE_DOCUMENT',
+            p_description      => 'Mutasi SQL langsung: dokumen #' || OLD.id || ' dihapus (status terakhir: ' || COALESCE(OLD.status::TEXT, '') || ')',
+            p_document_id      => NULL,
+            p_user_id          => OLD.applicant_user_id,
+            p_ip_address       => NULL,
+            p_academic_unit_id => OLD.applicant_academic_unit_id,
+            p_changes_json     => json_build_object('deleted_document_id', OLD.id, 'status', OLD.status)::TEXT,
+            p_audit_id         => v_audit_id
+        );
+    END IF;
+
+    RETURN COALESCE(NEW, OLD);
+END;
+$$;
+
+DROP TRIGGER IF EXISTS trg_documents_audit_fallback ON documents;
+CREATE TRIGGER trg_documents_audit_fallback
+    AFTER INSERT OR UPDATE OF status OR DELETE ON documents
+    FOR EACH ROW EXECUTE FUNCTION fn_audit_documents_fallback();
