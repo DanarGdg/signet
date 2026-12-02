@@ -93,9 +93,10 @@ class LetterNumberService {
                     p_document_id      => :doc_id,
                     p_academic_unit_id => :unit_id,
                     p_allocated_by     => :alloc_by,
+                    p_letter_number    => NULL,
+                    p_sequence_number  => NULL,
                     p_year             => :year,
-                    p_month            => :month,
-                    p_letter_number    => NULL
+                    p_month            => :month
                 )
             ");
             $stmt->execute([
@@ -106,7 +107,8 @@ class LetterNumberService {
                 'month'    => $month,
             ]);
 
-            $fullNumber = trim((string) ($stmt->fetchColumn() ?: ''));
+            $row = $stmt->fetch(PDO::FETCH_ASSOC);
+            $fullNumber = trim((string) ($row['p_letter_number'] ?? ''));
             if ($fullNumber === '') {
                 throw new \RuntimeException("Stored procedure sp_allocate_letter_number tidak mengembalikan nomor surat.");
             }

@@ -53,21 +53,26 @@ class LetterNumberServiceTest {
     }
 
     private function tearDown(): void {
-        if (!empty($this->cleanupDocIds)) {
-            $inClause = implode(',', array_map('intval', $this->cleanupDocIds));
-            $this->db->exec("DELETE FROM letter_numbers WHERE document_id IN ({$inClause})");
-            $this->db->exec("DELETE FROM document_versions WHERE document_id IN ({$inClause})");
-            $this->db->exec("DELETE FROM document_approval_steps WHERE document_id IN ({$inClause})");
-            $this->db->exec("DELETE FROM signatures WHERE document_id IN ({$inClause})");
-            $this->db->exec("DELETE FROM notifications WHERE document_id IN ({$inClause})");
-            $this->db->exec("DELETE FROM audit_logs WHERE document_id IN ({$inClause})");
-            $this->db->exec("DELETE FROM documents WHERE id IN ({$inClause})");
-            $this->cleanupDocIds = [];
-        }
-        if (!empty($this->cleanupUnitIds)) {
-            $inUnits = implode(',', array_map('intval', $this->cleanupUnitIds));
-            $this->db->exec("DELETE FROM academic_units WHERE id IN ({$inUnits})");
-            $this->cleanupUnitIds = [];
+        $this->db->exec("SELECT set_config('signet.allow_maintenance', 'on', false)");
+        try {
+            if (!empty($this->cleanupDocIds)) {
+                $inClause = implode(',', array_map('intval', $this->cleanupDocIds));
+                $this->db->exec("DELETE FROM letter_numbers WHERE document_id IN ({$inClause})");
+                $this->db->exec("DELETE FROM document_versions WHERE document_id IN ({$inClause})");
+                $this->db->exec("DELETE FROM document_approval_steps WHERE document_id IN ({$inClause})");
+                $this->db->exec("DELETE FROM signatures WHERE document_id IN ({$inClause})");
+                $this->db->exec("DELETE FROM notifications WHERE document_id IN ({$inClause})");
+                $this->db->exec("DELETE FROM audit_logs WHERE document_id IN ({$inClause})");
+                $this->db->exec("DELETE FROM documents WHERE id IN ({$inClause})");
+                $this->cleanupDocIds = [];
+            }
+            if (!empty($this->cleanupUnitIds)) {
+                $inUnits = implode(',', array_map('intval', $this->cleanupUnitIds));
+                $this->db->exec("DELETE FROM academic_units WHERE id IN ({$inUnits})");
+                $this->cleanupUnitIds = [];
+            }
+        } finally {
+            $this->db->exec("SELECT set_config('signet.allow_maintenance', '', false)");
         }
     }
 
@@ -75,13 +80,14 @@ class LetterNumberServiceTest {
         $stmt = $this->db->prepare("
             INSERT INTO academic_units (name, code, type, parent_id, letter_format, degree_level, is_active)
             VALUES (:name, :code, 'prodi', 1, :format, 'D4', 1)
+            RETURNING id
         ");
         $stmt->execute([
             'name'   => 'Unit Uji ' . $code,
             'code'   => $code,
             'format' => $letterFormat,
         ]);
-        $id = (int) $this->db->lastInsertId();
+        $id = (int) $stmt->fetchColumn();
         $this->cleanupUnitIds[] = $id;
         return $id;
     }
@@ -96,9 +102,10 @@ class LetterNumberServiceTest {
                 :code, 'Dummy Dokumen Test', 'Keperluan Uji Unit', 1, 1,
                 'mahasiswa', 1, :unit_id, 'pejabat', 'checking_staff', 1
             )
+            RETURNING id
         ");
         $stmt->execute(['code' => $code, 'unit_id' => $unitId]);
-        $id = (int) $this->db->lastInsertId();
+        $id = (int) $stmt->fetchColumn();
         $this->cleanupDocIds[] = $id;
         return $id;
     }
