@@ -88,36 +88,28 @@ class LetterNumberService {
         }
 
         try {
-            $resolved = self::resolveNextSequenceAndFormat($db, $documentId, $academicUnitId, $year, $month, true);
-            $nextSeq = $resolved['next_seq'];
-            $fullNumber = $resolved['full_number'];
-
-            // 4. Masukkan ke tabel letter_numbers skema v2 (kolom: letter_number)
-            $stmtIns = $db->prepare("
-                INSERT INTO letter_numbers
-                    (document_id, academic_unit_id, letter_number, sequence_number, year, allocated_by, allocated_at)
-                VALUES
-                    (:doc_id, :unit_id, :let_num, :seq, :year, :alloc_by, NOW())
+            $stmt = $db->prepare("
+                CALL sp_allocate_letter_number(
+                    p_document_id      => :doc_id,
+                    p_academic_unit_id => :unit_id,
+                    p_allocated_by     => :alloc_by,
+                    p_year             => :year,
+                    p_month            => :month,
+                    p_letter_number    => NULL
+                )
             ");
-            $stmtIns->execute([
+            $stmt->execute([
                 'doc_id'   => $documentId,
                 'unit_id'  => $academicUnitId,
-                'let_num'  => $fullNumber,
-                'seq'      => $nextSeq,
-                'year'     => $year,
                 'alloc_by' => $allocatedBy,
+                'year'     => $year,
+                'month'    => $month,
             ]);
 
-            // 5. Update kolom letter_number pada tabel documents
-            $stmtDoc = $db->prepare("
-                UPDATE documents
-                SET letter_number = :let_num, updated_at = NOW()
-                WHERE id = :id
-            ");
-            $stmtDoc->execute([
-                'let_num' => $fullNumber,
-                'id'      => $documentId,
-            ]);
+            $fullNumber = trim((string) ($stmt->fetchColumn() ?: ''));
+            if ($fullNumber === '') {
+                throw new \RuntimeException("Stored procedure sp_allocate_letter_number tidak mengembalikan nomor surat.");
+            }
 
             if (!$isNested) {
                 $db->commit();

@@ -43,19 +43,19 @@ class Archive extends Model {
         if (!empty($docType) && $docType !== 'semua') {
             $docLower = strtolower($docType);
             if ($docLower === 'keterangan') {
-                $where .= " AND (LOWER(a.document_title) LIKE '%keterangan%' OR LOWER(a.document_type_name) LIKE '%keterangan%')";
+                $where .= " AND (a.document_title ILIKE '%keterangan%' OR a.document_type_name ILIKE '%keterangan%')";
             } elseif ($docLower === 'pengantar') {
-                $where .= " AND (LOWER(a.document_title) LIKE '%pengantar%' OR LOWER(a.document_type_name) LIKE '%pengantar%')";
+                $where .= " AND (a.document_title ILIKE '%pengantar%' OR a.document_type_name ILIKE '%pengantar%')";
             } elseif ($docLower === 'rekomendasi') {
-                $where .= " AND (LOWER(a.document_title) LIKE '%rekomendasi%' OR LOWER(a.document_type_name) LIKE '%rekomendasi%')";
+                $where .= " AND (a.document_title ILIKE '%rekomendasi%' OR a.document_type_name ILIKE '%rekomendasi%')";
             } elseif ($docLower === 'mbkm') {
-                $where .= " AND (LOWER(a.document_title) LIKE '%mbkm%' OR LOWER(a.document_type_name) LIKE '%mbkm%')";
+                $where .= " AND (a.document_title ILIKE '%mbkm%' OR a.document_type_name ILIKE '%mbkm%')";
             } elseif ($docLower === 'internal') {
-                $where .= " AND (LOWER(a.document_title) LIKE '%laboratorium%' OR LOWER(a.document_title) LIKE '%peminjaman%' OR LOWER(a.document_type_category) = 'internal')";
+                $where .= " AND (a.document_title ILIKE '%laboratorium%' OR a.document_title ILIKE '%peminjaman%' OR a.document_type_category = 'internal')";
             } elseif ($docLower === 'akademik') {
-                $where .= " AND (LOWER(a.document_title) LIKE '%lulus%' OR LOWER(a.document_type_category) = 'akademik')";
+                $where .= " AND (a.document_title ILIKE '%lulus%' OR a.document_type_category = 'akademik')";
             } else {
-                $where .= " AND LOWER(CONCAT_WS(' ', a.document_title, a.document_type_name)) LIKE :docType";
+                $where .= " AND CONCAT_WS(' ', a.document_title, a.document_type_name) ILIKE :docType";
                 $params['docType'] = '%' . $docLower . '%';
             }
         }
@@ -64,20 +64,20 @@ class Archive extends Model {
         if (!empty($prodi) && $prodi !== 'semua') {
             $prodiLower = strtolower($prodi);
             if ($prodiLower === 'ti') {
-                $where .= " AND (a.academic_unit_code = 'TI' OR LOWER(a.academic_unit_name) LIKE '%informatika%')";
+                $where .= " AND (a.academic_unit_code = 'TI' OR a.academic_unit_name ILIKE '%informatika%')";
             } elseif ($prodiLower === 'tmd') {
-                $where .= " AND (a.academic_unit_code = 'TMD' OR LOWER(a.academic_unit_name) LIKE '%multimedia%')";
+                $where .= " AND (a.academic_unit_code = 'TMD' OR a.academic_unit_name ILIKE '%multimedia%')";
             } elseif ($prodiLower === 'rks') {
-                $where .= " AND (a.academic_unit_code = 'RKS' OR LOWER(a.academic_unit_name) LIKE '%keamanan%')";
+                $where .= " AND (a.academic_unit_code = 'RKS' OR a.academic_unit_name ILIKE '%keamanan%')";
             } else {
-                $where .= " AND LOWER(CONCAT_WS(' ', a.academic_unit_name, a.academic_unit_code)) LIKE :prodi";
+                $where .= " AND CONCAT_WS(' ', a.academic_unit_name, a.academic_unit_code) ILIKE :prodi";
                 $params['prodi'] = '%' . $prodiLower . '%';
             }
         }
 
         // 5. Search keyword filter
         if (!empty($search)) {
-            $where .= " AND LOWER(CONCAT_WS(' ', a.document_title, a.letter_number, a.submission_code, a.applicant_name, a.applicant_identifier, a.document_subject)) LIKE :search";
+            $where .= " AND CONCAT_WS(' ', a.document_title, a.letter_number, a.submission_code, a.applicant_name, a.applicant_identifier, a.document_subject) ILIKE :search";
             $params['search'] = '%' . strtolower($search) . '%';
         }
 
@@ -150,7 +150,7 @@ class Archive extends Model {
         $yearFilter = (!empty($year) && $year !== 'semua') ? (int)$year : null;
 
         $totalSql = "SELECT COUNT(*) FROM {$this->table}";
-        $monthSql = "SELECT COUNT(*) FROM {$this->table} WHERE (MONTH(finalized_at) = MONTH(CURRENT_DATE()) AND YEAR(finalized_at) = YEAR(CURRENT_DATE())) OR (finalized_at IS NULL AND MONTH(submitted_at) = MONTH(CURRENT_DATE()) AND YEAR(submitted_at) = YEAR(CURRENT_DATE()))";
+        $monthSql = "SELECT COUNT(*) FROM {$this->table} WHERE (EXTRACT(MONTH FROM finalized_at) = EXTRACT(MONTH FROM CURRENT_DATE) AND EXTRACT(YEAR FROM finalized_at) = EXTRACT(YEAR FROM CURRENT_DATE)) OR (finalized_at IS NULL AND EXTRACT(MONTH FROM submitted_at) = EXTRACT(MONTH FROM CURRENT_DATE) AND EXTRACT(YEAR FROM submitted_at) = EXTRACT(YEAR FROM CURRENT_DATE))";
         $cancelSql = "SELECT COUNT(*) FROM {$this->table} WHERE document_status IN ('rejected', 'withdrawn')";
         $waitingSql = "SELECT COUNT(*) FROM {$this->table} WHERE document_status = 'waiting_signature'";
 
@@ -216,7 +216,7 @@ class Archive extends Model {
                     d.submission_code,
                     COALESCE(ln.letter_number, d.letter_number, '-') AS letter_number,
                     ln.sequence_number,
-                    COALESCE(ln.year, YEAR(d.created_at)) AS letter_year,
+                    COALESCE(ln.year, EXTRACT(YEAR FROM d.created_at)::INT) AS letter_year,
                     d.title AS document_title,
                     d.subject AS document_subject,
                     dt.name AS document_type_name,
