@@ -393,7 +393,7 @@ class AcademicUnit extends Model {
             $typeMarks = $this->idPlaceholders($typeIds);
 
             $stmt = $this->db->prepare("
-                SELECT DISTINCT d.id
+                SELECT d.id
                 FROM documents d
                 WHERE d.applicant_academic_unit_id IN ({$unitMarks})
                    OR d.document_type_id IN ({$typeMarks})
@@ -433,7 +433,7 @@ class AcademicUnit extends Model {
             $documentMarks = $this->idPlaceholders($documentIds);
 
             $stmt = $this->db->prepare("
-                SELECT DISTINCT dt.id
+                SELECT dt.id
                 FROM document_templates dt
                 WHERE dt.academic_unit_id IN ({$unitMarks})
                    OR dt.document_type_id IN ({$typeMarks})
@@ -478,9 +478,14 @@ class AcademicUnit extends Model {
             $this->deleteRows('documents', 'id', $documentIds);
             $this->deleteRows('document_types', 'id', $typeIds);
             $this->deleteRows('positions', 'academic_unit_id', $unitIds);
-            $this->deleteRows('audit_logs', 'academic_unit_id', $unitIds);
-            $this->deleteRows('audit_logs', 'document_id', $documentIds);
-            $this->deleteRows('audit_logs', 'user_id', $userIds);
+            $this->db->exec("SELECT set_config('signet.allow_maintenance', 'on', true)");
+            try {
+                $this->deleteRows('audit_logs', 'academic_unit_id', $unitIds);
+                $this->deleteRows('audit_logs', 'document_id', $documentIds);
+                $this->deleteRows('audit_logs', 'user_id', $userIds);
+            } finally {
+                $this->db->exec("SELECT set_config('signet.allow_maintenance', '', true)");
+            }
             $this->deleteRows('admin_import_batches', 'created_by', $userIds);
             $this->deleteRows('user_signature_credentials', 'user_id', $userIds);
             $this->deleteRows('students', 'user_id', $userIds);

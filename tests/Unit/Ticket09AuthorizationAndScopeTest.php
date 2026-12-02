@@ -180,11 +180,13 @@ PHP);
     public function testDocumentQueueDownloadAndPreviewDenyUnrelatedMahasiswaAndDosen(): void {
         // Dokumen milik mahasiswa user_id = 4, dengan step approval hanya untuk dosen user_id = 3
         $code = 'TEST-AUTHZ-' . uniqid();
-        $this->db->prepare("
+        $docStmt = $this->db->prepare("
             INSERT INTO documents (submission_code, title, document_type_id, created_by, applicant_type, applicant_user_id, applicant_academic_unit_id, route_type, status, current_step, file_path, created_at, updated_at)
             VALUES (:code, 'Dokumen Rahasia Mhs 4', 1, 4, 'mahasiswa', 4, 2, 'pejabat', 'in_verification', 1, 'storage/templates/template_pengantar_magang_prodi_TI.pdf', NOW(), NOW())
-        ")->execute(['code' => $code]);
-        $docId = (int) $this->db->lastInsertId();
+            RETURNING id
+        ");
+        $docStmt->execute(['code' => $code]);
+        $docId = (int) $docStmt->fetchColumn();
 
         $this->db->prepare("
             INSERT INTO document_approval_steps (document_id, step_order, approver_user_id, role_type, role_label, action_type, status)
@@ -224,18 +226,25 @@ PHP);
                 throw new RuntimeException('Dosen yang tidak terlibat pada dokumen dapat mengunduh dokumen.');
             }
         } finally {
-            $this->db->prepare('DELETE FROM document_approval_steps WHERE document_id = :did')->execute(['did' => $docId]);
-            $this->db->prepare('DELETE FROM documents WHERE id = :id')->execute(['id' => $docId]);
+            $this->db->exec("SELECT set_config('signet.allow_maintenance', 'on', false)");
+            try {
+                $this->db->prepare('DELETE FROM document_approval_steps WHERE document_id = :did')->execute(['did' => $docId]);
+                $this->db->prepare('DELETE FROM documents WHERE id = :id')->execute(['id' => $docId]);
+            } finally {
+                $this->db->exec("SELECT set_config('signet.allow_maintenance', '', false)");
+            }
         }
     }
 
     public function testDocumentQueueDownloadAllowsOwnerMahasiswaAndAssignedDosen(): void {
         $code = 'TEST-AUTHZ-OK-' . uniqid();
-        $this->db->prepare("
+        $docStmt = $this->db->prepare("
             INSERT INTO documents (submission_code, title, document_type_id, created_by, applicant_type, applicant_user_id, applicant_academic_unit_id, route_type, status, current_step, file_path, created_at, updated_at)
             VALUES (:code, 'Dokumen Sah Mhs 4', 1, 4, 'mahasiswa', 4, 2, 'pejabat', 'in_verification', 1, 'storage/templates/template_pengantar_magang_prodi_TI.pdf', NOW(), NOW())
-        ")->execute(['code' => $code]);
-        $docId = (int) $this->db->lastInsertId();
+            RETURNING id
+        ");
+        $docStmt->execute(['code' => $code]);
+        $docId = (int) $docStmt->fetchColumn();
 
         $this->db->prepare("
             INSERT INTO document_approval_steps (document_id, step_order, approver_user_id, role_type, role_label, action_type, status)
@@ -263,8 +272,13 @@ PHP);
                 throw new RuntimeException('Dosen penanggung jawab approval step gagal mengunduh dokumen.');
             }
         } finally {
-            $this->db->prepare('DELETE FROM document_approval_steps WHERE document_id = :did')->execute(['did' => $docId]);
-            $this->db->prepare('DELETE FROM documents WHERE id = :id')->execute(['id' => $docId]);
+            $this->db->exec("SELECT set_config('signet.allow_maintenance', 'on', false)");
+            try {
+                $this->db->prepare('DELETE FROM document_approval_steps WHERE document_id = :did')->execute(['did' => $docId]);
+                $this->db->prepare('DELETE FROM documents WHERE id = :id')->execute(['id' => $docId]);
+            } finally {
+                $this->db->exec("SELECT set_config('signet.allow_maintenance', '', false)");
+            }
         }
     }
 
@@ -276,11 +290,13 @@ PHP);
 
         // Tiket milik user_id = 7, diakses oleh dosen lain user_id = 3 -> ditolak (tidak stream %PDF-)
         $code = 'PMT-OWN-' . uniqid();
-        $this->db->prepare("
+        $ticketStmt = $this->db->prepare("
             INSERT INTO permintaan_dosen (request_code, title, document_type_id, requester_id, purpose, status, sent_file_path, sent_file_name, created_at)
             VALUES (:code, 'Tiket Dosen 7', 1, 7, 'Uji', 'selesai', 'storage/templates/template_pengantar_magang_prodi_TI.pdf', 'sample.pdf', NOW())
-        ")->execute(['code' => $code]);
-        $ticketId = (int) $this->db->lastInsertId();
+            RETURNING id
+        ");
+        $ticketStmt->execute(['code' => $code]);
+        $ticketId = (int) $ticketStmt->fetchColumn();
 
         try {
             $res = $this->runIsolatedPhp(<<<PHP

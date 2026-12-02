@@ -66,21 +66,34 @@ class AuthenticationAndUserTest {
     }
 
     private function tearDown(): void {
-        if (!empty($this->cleanupUserIds)) {
-            $inClause = implode(',', array_map('intval', $this->cleanupUserIds));
-            $this->db->exec("DELETE FROM students WHERE user_id IN ({$inClause})");
-            $this->db->exec("DELETE FROM lecturers WHERE user_id IN ({$inClause})");
-            $this->db->exec("DELETE FROM staff WHERE user_id IN ({$inClause})");
-            $this->db->exec("DELETE FROM admins WHERE user_id IN ({$inClause})");
-            $this->db->exec("DELETE FROM user_signature_credentials WHERE user_id IN ({$inClause})");
-            $this->db->exec("DELETE FROM users WHERE id IN ({$inClause})");
-            $this->cleanupUserIds = [];
+        $this->db->exec("SELECT set_config('signet.allow_maintenance', 'on', false)");
+        try {
+            if (!empty($this->cleanupUserIds)) {
+                $inClause = implode(',', array_map('intval', $this->cleanupUserIds));
+                $this->db->exec("DELETE FROM letter_numbers WHERE document_id IN (SELECT id FROM documents WHERE created_by IN ({$inClause}) OR applicant_user_id IN ({$inClause}))");
+                $this->db->exec("DELETE FROM signatures WHERE document_id IN (SELECT id FROM documents WHERE created_by IN ({$inClause}) OR applicant_user_id IN ({$inClause}))");
+                $this->db->exec("DELETE FROM document_versions WHERE document_id IN (SELECT id FROM documents WHERE created_by IN ({$inClause}) OR applicant_user_id IN ({$inClause}))");
+                $this->db->exec("DELETE FROM document_approval_steps WHERE document_id IN (SELECT id FROM documents WHERE created_by IN ({$inClause}) OR applicant_user_id IN ({$inClause}))");
+                $this->db->exec("DELETE FROM documents WHERE created_by IN ({$inClause}) OR applicant_user_id IN ({$inClause})");
+                $this->db->exec("DELETE FROM document_templates WHERE uploaded_by IN ({$inClause})");
+                $this->db->exec("DELETE FROM lampiran_permintaan_dosen WHERE request_id IN (SELECT id FROM permintaan_dosen WHERE requester_id IN ({$inClause}) OR assigned_staff_id IN ({$inClause}))");
+                $this->db->exec("DELETE FROM permintaan_dosen WHERE requester_id IN ({$inClause}) OR assigned_staff_id IN ({$inClause})");
+                $this->db->exec("DELETE FROM students WHERE user_id IN ({$inClause})");
+                $this->db->exec("DELETE FROM lecturers WHERE user_id IN ({$inClause})");
+                $this->db->exec("DELETE FROM staff WHERE user_id IN ({$inClause})");
+                $this->db->exec("DELETE FROM admins WHERE user_id IN ({$inClause})");
+                $this->db->exec("DELETE FROM user_signature_credentials WHERE user_id IN ({$inClause})");
+                $this->db->exec("DELETE FROM users WHERE id IN ({$inClause})");
+                $this->cleanupUserIds = [];
+            }
+            foreach (array_reverse($this->cleanupUnitIds) as $unitId) {
+                $stmt = $this->db->prepare('DELETE FROM academic_units WHERE id = :id');
+                $stmt->execute(['id' => $unitId]);
+            }
+            $this->cleanupUnitIds = [];
+        } finally {
+            $this->db->exec("SELECT set_config('signet.allow_maintenance', '', false)");
         }
-        foreach (array_reverse($this->cleanupUnitIds) as $unitId) {
-            $stmt = $this->db->prepare('DELETE FROM academic_units WHERE id = :id');
-            $stmt->execute(['id' => $unitId]);
-        }
-        $this->cleanupUnitIds = [];
     }
 
     /**
@@ -791,24 +804,26 @@ class AuthenticationAndUserTest {
         $typeStmt = $this->db->prepare("
             INSERT INTO document_types (name, code, category, review_scope, academic_unit_id, description, is_active)
             VALUES (:name, :code, 'pejabat', 'prodi', :unit_id, 'Permanent delete test.', 1)
+            RETURNING id
         ");
         $typeStmt->execute([
             'name' => 'Jenis Hapus ' . $suffix,
             'code' => 'DEL-' . $suffix,
             'unit_id' => $prodiId,
         ]);
-        $prodiTypeId = (int) $this->db->lastInsertId();
+        $prodiTypeId = (int) $typeStmt->fetchColumn();
         $typeStmt->execute([
             'name' => 'Jenis Jurusan ' . $suffix,
             'code' => 'DELJ-' . $suffix,
             'unit_id' => $jurusanId,
         ]);
-        $jurusanTypeId = (int) $this->db->lastInsertId();
+        $jurusanTypeId = (int) $typeStmt->fetchColumn();
 
         $templateStmt = $this->db->prepare("
             INSERT INTO document_templates
                 (document_type_id, academic_unit_id, name, file_path, uploaded_by, is_active)
             VALUES (:type_id, :unit_id, :name, :path, :uploader, 1)
+            RETURNING id
         ");
         $templateStmt->execute([
             'type_id' => $prodiTypeId,
@@ -817,7 +832,7 @@ class AuthenticationAndUserTest {
             'path' => 'storage/templates/delete-' . strtolower($suffix) . '.docx',
             'uploader' => $staffId,
         ]);
-        $prodiTemplateId = (int) $this->db->lastInsertId();
+        $prodiTemplateId = (int) $templateStmt->fetchColumn();
         $templateStmt->execute([
             'type_id' => $jurusanTypeId,
             'unit_id' => $jurusanId,
@@ -825,13 +840,14 @@ class AuthenticationAndUserTest {
             'path' => 'storage/templates/delete-jurusan-' . strtolower($suffix) . '.docx',
             'uploader' => $staffId,
         ]);
-        $jurusanTemplateId = (int) $this->db->lastInsertId();
+        $jurusanTemplateId = (int) $templateStmt->fetchColumn();
 
         $documentStmt = $this->db->prepare("
             INSERT INTO documents (
                 submission_code, title, document_type_id, created_by, applicant_type,
                 applicant_user_id, applicant_academic_unit_id, route_type, status, current_step
             ) VALUES (:code, :title, :type_id, :creator, 'mahasiswa', :applicant, :unit_id, 'pejabat', 'signed', 1)
+            RETURNING id
         ");
         $documentStmt->execute([
             'code' => 'DEL-' . $suffix,
@@ -841,7 +857,7 @@ class AuthenticationAndUserTest {
             'applicant' => $studentId,
             'unit_id' => $prodiId,
         ]);
-        $prodiDocumentId = (int) $this->db->lastInsertId();
+        $prodiDocumentId = (int) $documentStmt->fetchColumn();
         $documentStmt->execute([
             'code' => 'DELJ-' . $suffix,
             'title' => 'Dokumen Hapus Jurusan ' . $suffix,
@@ -850,13 +866,15 @@ class AuthenticationAndUserTest {
             'applicant' => $siblingStudentId,
             'unit_id' => $siblingProdiId,
         ]);
-        $jurusanDocumentId = (int) $this->db->lastInsertId();
+        $jurusanDocumentId = (int) $documentStmt->fetchColumn();
 
-        $this->db->prepare("
+        $stepStmt = $this->db->prepare("
             INSERT INTO document_approval_steps (document_id, step_order, approver_user_id, role_label, status)
             VALUES (:document_id, 1, :approver, 'Kaprodi', 'approved')
-        ")->execute(['document_id' => $prodiDocumentId, 'approver' => $lecturerId]);
-        $stepId = (int) $this->db->lastInsertId();
+            RETURNING id
+        ");
+        $stepStmt->execute(['document_id' => $prodiDocumentId, 'approver' => $lecturerId]);
+        $stepId = (int) $stepStmt->fetchColumn();
         $this->db->prepare("
             INSERT INTO signatures (document_id, user_id, document_approval_step_id, signature_type)
             VALUES (:document_id, :user_id, :step_id, 'digital')
@@ -876,6 +894,7 @@ class AuthenticationAndUserTest {
             INSERT INTO permintaan_dosen
                 (request_code, title, document_type_id, requester_id, assigned_staff_id, purpose)
             VALUES (:code, :title, :type_id, :requester, :staff, 'Permanent delete test.')
+            RETURNING id
         ");
         $requestStmt->execute([
             'code' => 'DEL-' . $suffix,
@@ -884,7 +903,7 @@ class AuthenticationAndUserTest {
             'requester' => $lecturerId,
             'staff' => $staffId,
         ]);
-        $requestId = (int) $this->db->lastInsertId();
+        $requestId = (int) $requestStmt->fetchColumn();
         $this->db->prepare("
             INSERT INTO lampiran_permintaan_dosen (request_id, file_name, file_path, file_size)
             VALUES (:request_id, 'fixture.docx', :path, 100)
