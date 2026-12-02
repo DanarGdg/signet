@@ -210,3 +210,36 @@ select.filter-control:hover { border-color: #0C7D9E; }
     font-size: 13px;
     color: #8A95A5;
 }
+
+@media (max-width: 768px) {
+    .queue-banner {
+        padding: 14px 16px;
+        gap: 12px;
+    }
+    .queue-banner__body {
+        flex: 1 1 100%;
+    }
+    .queue-banner__link {
+        white-space: normal;
+        padding: 4px 0;
+    }
+    .revision-card {
+        padding: 16px;
+    }
+}
+
+@media (max-width: 576px) {
+    .queue-banner__text {
+        font-size: 14px;
+    }
+    .queue-banner__link {
+        font-size: 14px;
+    }
+    .revision-reason {
+        padding: 12px;
+        gap: 10px;
+    }
+    .revision-reason__text {
+        font-size: 14px;
+    }
+}

@@ -433,4 +433,5 @@ body.ss-modal-open { overflow: hidden; }
     .ss-file-side { width: 100%; justify-content: space-between; gap: 16px; }
     .ss-footer { flex-direction: column-reverse; }
     .ss-btn-cancel, .ss-btn-submit { width: 100%; }
+    .ss-detail { grid-template-columns: 1fr; gap: 4px; }
 }

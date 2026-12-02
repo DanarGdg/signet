@@ -125,6 +125,14 @@ if (!empty($submission['final'])) {
             <div class="spd-preview">
                 <iframe class="spd-preview-frame" src="<?= base_url('/documents/preview/' . (int) ($submission['id'] ?? 0)) ?>#toolbar=1&navpanes=0" title="Pratinjau berkas"></iframe>
             </div>
+            <div class="spd-preview-actions">
+                <a href="<?= base_url('/documents/preview/' . (int) ($submission['id'] ?? 0)) ?>" target="_blank" rel="noopener noreferrer" class="spd-btn-outline spd-btn-sm">
+                    Buka PDF
+                </a>
+                <a href="<?= base_url('/documents/download/' . (int) ($submission['id'] ?? 0)) ?>" class="spd-btn-outline spd-btn-sm">
+                    Unduh
+                </a>
+            </div>
 
             <div class="spd-toolbar">
                 <div class="spd-legend">
