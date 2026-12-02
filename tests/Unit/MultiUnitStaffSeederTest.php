@@ -201,15 +201,15 @@ class MultiUnitStaffSeederTest {
     }
 
     /**
-     * Kriteria 4: Script bersifat idempoten dengan penanganan ON DUPLICATE KEY UPDATE.
+     * Kriteria 4: Script bersifat idempoten dengan penanganan ON CONFLICT DO UPDATE SET.
      */
     public function testSeederIdempotencyWithOnDuplicateKeyUpdate(): void {
-        if (!preg_match('/INSERT\s+INTO\s+users\b[\s\S]+?ON\s+DUPLICATE\s+KEY\s+UPDATE/i', $this->seedsSqlContent)) {
-            throw new RuntimeException("Tabel users tidak memiliki penanganan ON DUPLICATE KEY UPDATE pada seeds.sql.");
+        if (!preg_match('/INSERT\s+INTO\s+users\b[\s\S]+?ON\s+CONFLICT\s*\([^)]+\)\s*DO\s+UPDATE\s+SET/i', $this->seedsSqlContent)) {
+            throw new RuntimeException("Tabel users tidak memiliki penanganan ON CONFLICT DO UPDATE SET pada seeds.sql.");
         }
 
-        if (!preg_match('/INSERT\s+INTO\s+staff\b[\s\S]+?ON\s+DUPLICATE\s+KEY\s+UPDATE/i', $this->seedsSqlContent)) {
-            throw new RuntimeException("Tabel staff tidak memiliki penanganan ON DUPLICATE KEY UPDATE pada seeds.sql.");
+        if (!preg_match('/INSERT\s+INTO\s+staff\b[\s\S]+?ON\s+CONFLICT\s*\([^)]+\)\s*DO\s+UPDATE\s+SET/i', $this->seedsSqlContent)) {
+            throw new RuntimeException("Tabel staff tidak memiliki penanganan ON CONFLICT DO UPDATE SET pada seeds.sql.");
         }
     }
 }

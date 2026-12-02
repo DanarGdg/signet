@@ -293,15 +293,15 @@ class MultiUnitStudentProfilesAndGlobalDocTypesTest {
     }
 
     /**
-     * Kriteria 6: Skrip seeds.sql mendukung idempotensi (ON DUPLICATE KEY UPDATE) untuk users, students, user_signature_credentials, dan document_types.
+     * Kriteria 6: Skrip seeds.sql mendukung idempotensi (ON CONFLICT DO UPDATE SET) untuk users, students, user_signature_credentials, dan document_types.
      */
     public function testSeedsSqlIdempotency(): void {
-        if (!preg_match('/INSERT\s+INTO\s+document_types.*?ON\s+DUPLICATE\s+KEY\s+UPDATE\s+.*?academic_unit_id\s*=\s*VALUES\(academic_unit_id\)/is', $this->seedsSqlContent)) {
-            throw new RuntimeException("seeds.sql harus memuat ON DUPLICATE KEY UPDATE academic_unit_id = VALUES(academic_unit_id) pada tabel document_types.");
+        if (!preg_match('/INSERT\s+INTO\s+document_types.*?ON\s+CONFLICT\s*\([^)]+\)\s*DO\s+UPDATE\s+SET\s+.*?academic_unit_id\s*=\s*EXCLUDED\.academic_unit_id/is', $this->seedsSqlContent)) {
+            throw new RuntimeException("seeds.sql harus memuat ON CONFLICT (...) DO UPDATE SET academic_unit_id = EXCLUDED.academic_unit_id pada tabel document_types.");
         }
 
-        if (!preg_match('/INSERT\s+INTO\s+students.*?ON\s+DUPLICATE\s+KEY\s+UPDATE/is', $this->seedsSqlContent)) {
-            throw new RuntimeException("seeds.sql harus memuat ON DUPLICATE KEY UPDATE pada tabel students.");
+        if (!preg_match('/INSERT\s+INTO\s+students.*?ON\s+CONFLICT\s*\([^)]+\)\s*DO\s+UPDATE\s+SET/is', $this->seedsSqlContent)) {
+            throw new RuntimeException("seeds.sql harus memuat ON CONFLICT (...) DO UPDATE SET pada tabel students.");
         }
     }
 }

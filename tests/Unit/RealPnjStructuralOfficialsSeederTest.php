@@ -64,11 +64,11 @@ class RealPnjStructuralOfficialsSeederTest {
             throw new RuntimeException("Statement INSERT INTO lecturers tidak ditemukan di seeds.sql.");
         }
         $lecturersBlock = $matches[1];
-        if (!preg_match('/ON\s+DUPLICATE\s+KEY\s+UPDATE/i', $lecturersBlock)) {
-            throw new RuntimeException("Tabel lecturers tidak memiliki ON DUPLICATE KEY UPDATE.");
+        if (!preg_match('/ON\s+CONFLICT\s*\([^)]+\)\s*DO\s+UPDATE\s+SET/i', $lecturersBlock)) {
+            throw new RuntimeException("Tabel lecturers tidak memiliki ON CONFLICT (...) DO UPDATE SET.");
         }
-        if (!preg_match('/nip\s*=\s*VALUES\s*\(\s*nip\s*\)/i', $lecturersBlock)) {
-            throw new RuntimeException("Klausa ON DUPLICATE KEY UPDATE pada tabel lecturers di seeds.sql belum mengupdate kolom nip.");
+        if (!preg_match('/nip\s*=\s*EXCLUDED\.nip/i', $lecturersBlock)) {
+            throw new RuntimeException("Klausa ON CONFLICT (...) DO UPDATE SET pada tabel lecturers di seeds.sql belum mengupdate kolom nip.");
         }
     }
 
