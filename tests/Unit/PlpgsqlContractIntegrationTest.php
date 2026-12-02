@@ -38,9 +38,9 @@ class PlpgsqlContractIntegrationTest {
         foreach ($methods as $method) {
             try {
                 $this->$method();
-                $results[$method] = ['status' => 'PASS'];
+                $results[$method] = ['passed' => true];
             } catch (\Throwable $e) {
-                $results[$method] = ['status' => 'FAIL', 'error' => $e->getMessage()];
+                $results[$method] = ['passed' => false, 'error' => $e->getMessage()];
             }
         }
 
@@ -113,8 +113,8 @@ class PlpgsqlContractIntegrationTest {
             'fn_roman_month(13) harus membangkitkan EXCEPTION.'
         );
 
-        $formatted = $this->db->query("SELECT fn_format_letter_number('TIK', 2026, 7, '{SEQ}/{UNIT}/{ROMAN}/{YEAR}', 'SRT', 12)")->fetchColumn();
-        $this->assert(is_string($formatted) && strlen($formatted) > 0, 'fn_format_letter_number harus memformat nomor surat.');
+        $formatted = $this->db->query("SELECT fn_format_letter_number('TIK', 2026, 7, '{urut}/{code}/{bulan}/{tahun}', 'SRT', 12)")->fetchColumn();
+        $this->assert(is_string($formatted) && str_contains($formatted, '007/TIK/XII/2026'), 'fn_format_letter_number harus memformat nomor surat dengan token {urut}/{code}/{bulan}/{tahun}.');
 
         $display = $this->db->query("SELECT fn_applicant_display('mahasiswa', 'Budi', NULL, NULL, NULL)")->fetchColumn();
         $this->assert(str_contains((string) $display, 'Budi'), 'fn_applicant_display harus memuat nama pemohon.');
@@ -128,10 +128,17 @@ class PlpgsqlContractIntegrationTest {
         try {
             // 1. INOUT positional
             $stmt = $this->db->prepare("CALL sp_normalize_letter_pattern(?)");
-            $pattern = '  {seq} / {roman}  ';
+            $pattern = '  {urut}/{code}/{tahun}  ';
             $stmt->bindParam(1, $pattern, PDO::PARAM_STR | PDO::PARAM_INPUT_OUTPUT, 255);
             $stmt->execute();
-            $this->assert(is_string($pattern) && strlen($pattern) > 0, 'sp_normalize_letter_pattern INOUT harus mengembalikan string.');
+            $this->assert(is_string($pattern) && str_contains($pattern, '{urut}'), 'sp_normalize_letter_pattern INOUT harus mengembalikan pola valid.');
+
+            $this->assertThrowsPdoException(function () {
+                $bad = '{code}/{tahun}';
+                $stmtBad = $this->db->prepare("CALL sp_normalize_letter_pattern(?)");
+                $stmtBad->bindParam(1, $bad, PDO::PARAM_STR | PDO::PARAM_INPUT_OUTPUT, 255);
+                $stmtBad->execute();
+            }, 'sp_normalize_letter_pattern tanpa token {urut} harus membangkitkan EXCEPTION.');
 
             // 2. Named notation (=>) dengan DEFAULT
             $userId = $this->getAnyUserId();
@@ -146,6 +153,20 @@ class PlpgsqlContractIntegrationTest {
             $stmt2->execute(['uid' => $userId]);
             $row = $stmt2->fetch(PDO::FETCH_ASSOC);
             $this->assert(!empty($row['p_audit_id']), 'sp_log_audit named notation harus mengembalikan p_audit_id.');
+
+            // 3. Combination notation (positional + named =>)
+            $docId = $this->createTempDocument('draft');
+            $unitId = $this->getAnyUnitId();
+            $stmt3 = $this->db->prepare(
+                "CALL sp_allocate_letter_number(:doc_id, :unit_id, :alloc_by, p_letter_number => NULL, p_sequence_number => NULL)"
+            );
+            $stmt3->execute([
+                'doc_id'   => $docId,
+                'unit_id'  => $unitId,
+                'alloc_by' => $userId,
+            ]);
+            $row3 = $stmt3->fetch(PDO::FETCH_ASSOC);
+            $this->assert(!empty($row3['p_letter_number']) && !empty($row3['p_sequence_number']), 'sp_allocate_letter_number notasi kombinasi harus mengembalikan nomor & urutan surat.');
         } finally {
             $this->db->rollBack();
         }
@@ -268,10 +289,12 @@ class PlpgsqlContractIntegrationTest {
 
     public function testCatalogViewsReadability(): void {
         $routines = $this->db->query("SELECT routine_name FROM v_signet_plpgsql_routines")->fetchAll(PDO::FETCH_COLUMN);
+        $this->assert(count($routines) === count(array_unique($routines)), 'View v_signet_plpgsql_routines tidak boleh memiliki baris duplikat.');
         $this->assert(in_array('fn_roman_month', $routines, true), 'View v_signet_plpgsql_routines harus memuat fn_roman_month.');
         $this->assert(in_array('sp_log_audit', $routines, true), 'View v_signet_plpgsql_routines harus memuat sp_log_audit.');
 
         $triggers = $this->db->query("SELECT trigger_name FROM v_signet_plpgsql_triggers")->fetchAll(PDO::FETCH_COLUMN);
+        $this->assert(count($triggers) === count(array_unique($triggers)), 'View v_signet_plpgsql_triggers tidak boleh memiliki baris duplikat.');
         $this->assert(in_array('trg_document_versions_immutable_final', $triggers, true), 'View v_signet_plpgsql_triggers harus memuat trg_document_versions_immutable_final.');
         $this->assert(in_array('trg_audit_logs_append_only', $triggers, true), 'View v_signet_plpgsql_triggers harus memuat trg_audit_logs_append_only.');
         $this->assert(in_array('trg_documents_terminal_status_immutable', $triggers, true), 'View v_signet_plpgsql_triggers harus memuat trg_documents_terminal_status_immutable.');
@@ -301,7 +324,7 @@ if (PHP_SAPI === 'cli' && realpath($_SERVER['SCRIPT_FILENAME'] ?? '') === __FILE
     $results = $test->runAll();
     echo json_encode($results, JSON_PRETTY_PRINT) . PHP_EOL;
     foreach ($results as $result) {
-        if ($result['status'] !== 'PASS') {
+        if (empty($result['passed'])) {
             exit(1);
         }
     }

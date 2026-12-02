@@ -802,8 +802,9 @@ GRANT EXECUTE ON PROCEDURE sp_log_audit TO PUBLIC;
 -- ============================================================================
 -- 15. View Inspeksi Katalog Subprogram dan Trigger PL/pgSQL
 -- ============================================================================
+DROP VIEW IF EXISTS v_signet_plpgsql_routines;
 CREATE OR REPLACE VIEW v_signet_plpgsql_routines AS
-SELECT
+SELECT DISTINCT ON (n.nspname, p.proname)
     n.nspname AS schema_name,
     p.proname AS routine_name,
     CASE p.prokind
@@ -812,16 +813,18 @@ SELECT
         ELSE p.prokind::TEXT
     END AS routine_type,
     pg_get_function_identity_arguments(p.oid) AS arguments,
-    r.data_type AS return_type,
+    CASE
+        WHEN p.prokind = 'f' THEN pg_get_function_result(p.oid)
+        ELSE NULL
+    END AS return_type,
     p.prosecdef AS security_definer
 FROM pg_proc p
 JOIN pg_namespace n ON n.oid = p.pronamespace
-LEFT JOIN information_schema.routines r
-    ON r.routine_schema = n.nspname
-   AND r.routine_name = p.proname
 WHERE n.nspname = 'public'
-  AND (p.proname LIKE 'fn_%' OR p.proname LIKE 'sp_%');
+  AND (p.proname LIKE 'fn_%' OR p.proname LIKE 'sp_%')
+ORDER BY n.nspname, p.proname, p.oid;
 
+DROP VIEW IF EXISTS v_signet_plpgsql_triggers;
 CREATE OR REPLACE VIEW v_signet_plpgsql_triggers AS
 SELECT
     n.nspname AS schema_name,
@@ -835,8 +838,8 @@ SELECT
         WHEN 'A' THEN 'ALWAYS'
         ELSE t.tgenabled::TEXT
     END AS trigger_state,
-    it.event_manipulation,
-    it.action_timing
+    STRING_AGG(DISTINCT it.event_manipulation, ', ' ORDER BY it.event_manipulation) AS event_manipulation,
+    MAX(it.action_timing) AS action_timing
 FROM pg_trigger t
 JOIN pg_class c ON c.oid = t.tgrelid
 JOIN pg_namespace n ON n.oid = c.relnamespace
@@ -846,7 +849,8 @@ LEFT JOIN information_schema.triggers it
    AND it.event_object_table = c.relname
    AND it.trigger_name = t.tgname
 WHERE n.nspname = 'public'
-  AND NOT t.tgisinternal;
+  AND NOT t.tgisinternal
+GROUP BY n.nspname, c.relname, t.tgname, p.proname, t.tgenabled;
 
 GRANT SELECT ON v_signet_plpgsql_routines TO PUBLIC;
 GRANT SELECT ON v_signet_plpgsql_triggers TO PUBLIC;
