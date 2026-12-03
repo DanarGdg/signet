@@ -4059,7 +4059,7 @@ body.modal-open #docIframeContainer {
         gap: 8px;
     }
 
-    .route-step-select {
+    .route-pill-select {
         width: 100%;
         min-width: 0;
     }
@@ -4076,7 +4076,7 @@ body.modal-open #docIframeContainer {
         gap: 12px;
     }
 
-    .version-file-actions {
+    .version-actions-row {
         width: 100%;
         flex-wrap: wrap;
         gap: 8px;
@@ -4115,7 +4115,7 @@ body.modal-open #docIframeContainer {
         justify-content: center;
     }
 
-    .version-file-actions > * {
+    .version-actions-row > * {
         flex: 1 1 auto;
         justify-content: center;
     }

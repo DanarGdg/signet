@@ -93,7 +93,7 @@ $currentStatus = $status ?? 'all';
             </div>
         <?php else: ?>
             <!-- Table Container (Figma #277:1371) -->
-            <div style="border: 1px solid #DDE3EC; border-radius: 4px; overflow-x: auto; background: #FFFFFF;">
+            <div class="table-responsive" style="border: 1px solid #DDE3EC; border-radius: 4px; overflow-x: auto; background: #FFFFFF;">
                 <table class="staff-table" style="min-width: 100%; width: 100%;">
                     <thead>
                         <tr style="background: #F1F5FA; border-bottom: 1px solid #DDE3EC;">

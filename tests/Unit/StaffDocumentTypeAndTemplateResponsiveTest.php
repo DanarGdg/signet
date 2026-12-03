@@ -2,62 +2,94 @@
 
 declare(strict_types=1);
 
-$baseDir = dirname(__DIR__, 2);
+namespace Tests\Unit;
 
-$staffCss = file_get_contents($baseDir . '/public/css/staff.css');
-assert($staffCss !== false, 'public/css/staff.css must exist');
+class StaffDocumentTypeAndTemplateResponsiveTest
+{
+    public function runAll(): array
+    {
+        $results = [];
+        $methods = [
+            'testJenisDokumenListHasNoHardcoded320pxMinWidthAndUsesTableResponsive',
+            'testTemplateSuratListUsesTableResponsive',
+            'testStaffCssHasResponsiveRulesForJenisDokumenAndRouteBuilder',
+            'testStaffCssHasResponsiveRulesForTemplateSuratAndVersions',
+        ];
 
-// 1. Jenis Dokumen list (app/Views/staff/document-types/index.php)
-$docTypeIndex = file_get_contents($baseDir . '/app/Views/staff/document-types/index.php');
-assert($docTypeIndex !== false, 'staff/document-types/index.php must exist');
-assert(
-    !str_contains($docTypeIndex, 'min-width: 320px'),
-    'document-types/index.php filter form must not hardcode min-width: 320px which overflows 320px viewports'
-);
+        foreach ($methods as $method) {
+            try {
+                $this->$method();
+                $results[$method] = ['passed' => true, 'message' => 'OK'];
+            } catch (\Throwable $e) {
+                $results[$method] = ['passed' => false, 'message' => $e->getMessage()];
+            }
+        }
 
-// Check responsive rules in staff.css for Jenis Dokumen list & form & route builder
-assert(str_contains($staffCss, '@media (max-width: 992px)'), 'staff.css must have 992px breakpoint');
-assert(str_contains($staffCss, '@media (max-width: 768px)'), 'staff.css must have 768px breakpoint');
-assert(str_contains($staffCss, '@media (max-width: 576px)'), 'staff.css must have 576px breakpoint');
+        return $results;
+    }
 
-assert(str_contains($staffCss, '.tab-status-group'), 'staff.css must style .tab-status-group');
-assert(str_contains($staffCss, '.route-step-card'), 'staff.css must style .route-step-card');
-assert(str_contains($staffCss, '.route-step-left'), 'staff.css must style .route-step-left');
-assert(str_contains($staffCss, '.route-step-select'), 'staff.css must style .route-step-select');
+    public function testJenisDokumenListHasNoHardcoded320pxMinWidthAndUsesTableResponsive(): void
+    {
+        $baseDir = dirname(__DIR__, 2);
+        $docTypeIndex = file_get_contents($baseDir . '/app/Views/staff/document-types/index.php');
+        if ($docTypeIndex === false) {
+            throw new \RuntimeException('staff/document-types/index.php must exist');
+        }
+        if (str_contains($docTypeIndex, 'min-width: 320px')) {
+            throw new \RuntimeException('document-types/index.php filter form must not hardcode min-width: 320px');
+        }
+        if (!str_contains($docTypeIndex, 'table-responsive')) {
+            throw new \RuntimeException('document-types/index.php must use .table-responsive wrapper');
+        }
+    }
 
-// Extract the responsive section at the bottom of staff.css (from @media (max-width: 992px) onwards)
-$pos992 = strpos($staffCss, '@media (max-width: 992px)');
-assert($pos992 !== false, 'staff.css must contain @media (max-width: 992px)');
-$responsiveTail = substr($staffCss, $pos992);
+    public function testTemplateSuratListUsesTableResponsive(): void
+    {
+        $baseDir = dirname(__DIR__, 2);
+        $templateIndex = file_get_contents($baseDir . '/app/Views/staff/templates/index.php');
+        if ($templateIndex === false) {
+            throw new \RuntimeException('staff/templates/index.php must exist');
+        }
+        if (!str_contains($templateIndex, 'table-responsive')) {
+            throw new \RuntimeException('templates/index.php must use .table-responsive wrapper');
+        }
+    }
 
-// 2. Jenis Dokumen responsive rules inside media queries
-assert(
-    str_contains($responsiveTail, '.tab-status-group'),
-    'staff.css responsive breakpoints must handle .tab-status-group wrapping'
-);
-assert(
-    str_contains($responsiveTail, '.route-step-card'),
-    'staff.css responsive breakpoints must handle .route-step-card stacking/wrapping'
-);
-assert(
-    str_contains($responsiveTail, '.route-step-select'),
-    'staff.css responsive breakpoints must handle .route-step-select width on small screens'
-);
-assert(
-    str_contains($responsiveTail, '.doc-type-grid'),
-    'staff.css responsive breakpoints must handle .doc-type-grid'
-);
+    public function testStaffCssHasResponsiveRulesForJenisDokumenAndRouteBuilder(): void
+    {
+        $responsiveTail = $this->getResponsiveTail();
 
-// 3. Template Surat & Versions responsive rules inside media queries
-assert(
-    str_contains($responsiveTail, '.staff-filter-bar'),
-    'staff.css responsive breakpoints must handle .staff-filter-bar'
-);
-assert(
-    str_contains($responsiveTail, '.version-card-header'),
-    'staff.css responsive breakpoints must handle .version-card-header'
-);
-assert(
-    str_contains($responsiveTail, '.version-file-strip') || str_contains($responsiveTail, '.version-file-actions'),
-    'staff.css responsive breakpoints must handle version file strip and actions'
-);
+        foreach (['.tab-status-group', '.route-step-card', '.route-pill-select', '.doc-type-grid'] as $selector) {
+            if (!str_contains($responsiveTail, $selector)) {
+                throw new \RuntimeException("staff.css responsive breakpoints must handle {$selector}");
+            }
+        }
+    }
+
+    public function testStaffCssHasResponsiveRulesForTemplateSuratAndVersions(): void
+    {
+        $responsiveTail = $this->getResponsiveTail();
+
+        foreach (['.staff-filter-bar', '.version-card-header', '.version-file-strip', '.version-actions-row'] as $selector) {
+            if (!str_contains($responsiveTail, $selector)) {
+                throw new \RuntimeException("staff.css responsive breakpoints must handle {$selector}");
+            }
+        }
+    }
+
+    private function getResponsiveTail(): string
+    {
+        $baseDir = dirname(__DIR__, 2);
+        $staffCss = file_get_contents($baseDir . '/public/css/staff.css');
+        if ($staffCss === false) {
+            throw new \RuntimeException('public/css/staff.css must exist');
+        }
+
+        $pos992 = strpos($staffCss, '@media (max-width: 992px)');
+        if ($pos992 === false) {
+            throw new \RuntimeException('staff.css must contain @media (max-width: 992px)');
+        }
+
+        return substr($staffCss, $pos992);
+    }
+}

@@ -47,7 +47,7 @@ $unitLabel = !empty($unitName) ? $unitName : 'Unit Akademik Anda';
         </form>
 
         <!-- Table Rounded Container (Figma #276:519) -->
-        <div style="border: 1px solid #DDE3EC; border-radius: 4px; overflow-x: auto; background: #FFFFFF;">
+        <div class="table-responsive" style="border: 1px solid #DDE3EC; border-radius: 4px; overflow-x: auto; background: #FFFFFF;">
             <table class="staff-table" style="min-width: 100%; width: 100%;">
                 <thead>
                     <tr style="background: #F1F5FA; border-bottom: 1px solid #DDE3EC;">
