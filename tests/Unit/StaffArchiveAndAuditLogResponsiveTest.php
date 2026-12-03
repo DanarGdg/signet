@@ -2,43 +2,87 @@
 
 declare(strict_types=1);
 
-$baseDir = dirname(__DIR__, 2);
+namespace Tests\Unit;
 
-// 1. Buku Besar Arsip (app/Views/staff/archive/index.php)
-$archiveView = file_get_contents($baseDir . '/app/Views/staff/archive/index.php');
-assert($archiveView !== false, 'staff/archive/index.php must exist');
+class StaffArchiveAndAuditLogResponsiveTest
+{
+    public function runAll(): array
+    {
+        $results = [];
+        $methods = [
+            'testBukuBesarArsipAndDrawerResponsive',
+            'testLogAuditStaffTuResponsive',
+        ];
 
-// 4 -> 2 -> 1 metric grid
-assert(str_contains($archiveView, '@media (max-width: 992px)'), 'Archive view must have 992px breakpoint');
-assert(str_contains($archiveView, '@media (max-width: 576px)'), 'Archive view must have 576px breakpoint');
-assert(str_contains($archiveView, '.staff-stats-grid'), 'Archive view must style .staff-stats-grid');
+        foreach ($methods as $method) {
+            try {
+                $this->$method();
+                $results[$method] = ['passed' => true, 'message' => 'OK'];
+            } catch (\Throwable $e) {
+                $results[$method] = ['passed' => false, 'message' => $e->getMessage()];
+            }
+        }
 
-// Safe scroll wrapper for archive table
-assert(
-    str_contains($archiveView, 'class="table-responsive"') || str_contains($archiveView, 'overflow-x: auto'),
-    'Archive table must be in a safe horizontal scroll wrapper'
-);
+        return $results;
+    }
 
-// Drawer responsiveness: 100vw & 100dvh at <= 576px, key-value stacking, footer button wrapping
-assert(str_contains($archiveView, '100vw'), 'Archive drawer must use 100vw on <= 576px');
-assert(str_contains($archiveView, '100dvh'), 'Archive drawer must use 100dvh');
-assert(str_contains($archiveView, 'archive-kv-row'), 'Archive drawer key-value rows must use .archive-kv-row class for responsive stacking');
-assert(str_contains($archiveView, 'archive-drawer-footer-actions'), 'Archive drawer footer actions must use .archive-drawer-footer-actions class');
+    public function testBukuBesarArsipAndDrawerResponsive(): void
+    {
+        $baseDir = dirname(__DIR__, 2);
 
-// 2. Log Audit Staff TU (public/css/activity-logs.css & app/Views/staff/activity-logs/index.php)
-$activityCss = file_get_contents($baseDir . '/public/css/activity-logs.css');
-assert($activityCss !== false, 'public/css/activity-logs.css must exist');
+        $archiveView = file_get_contents($baseDir . '/app/Views/staff/archive/index.php');
+        if ($archiveView === false) {
+            throw new \RuntimeException('staff/archive/index.php must exist');
+        }
+        if (!str_contains($archiveView, '<div class="table-responsive">')) {
+            throw new \RuntimeException('Tabel Buku Besar Arsip harus dibungkus dalam <div class="table-responsive">');
+        }
+        if (!str_contains($archiveView, 'archive-stats-grid')) {
+            throw new \RuntimeException('Grid metrik Buku Besar Arsip harus memakai kelas .archive-stats-grid');
+        }
+        if (!str_contains($archiveView, 'archive-kv-row')) {
+            throw new \RuntimeException('Baris kunci-nilai drawer arsip harus memakai kelas .archive-kv-row');
+        }
+        if (!str_contains($archiveView, 'archive-drawer-footer-actions')) {
+            throw new \RuntimeException('Tombol footer drawer arsip harus memakai kelas .archive-drawer-footer-actions');
+        }
 
-assert(str_contains($activityCss, '@media (max-width: 992px)'), 'activity-logs.css must have 992px breakpoint');
-assert(str_contains($activityCss, '@media (max-width: 576px)'), 'activity-logs.css must have 576px breakpoint');
-assert(str_contains($activityCss, '.activity-main-tabs'), 'activity-logs.css must style .activity-main-tabs');
-assert(str_contains($activityCss, 'min(280px, 100%)') || str_contains($activityCss, 'min-width: 0'), 'activity-logs.css filter inputs must be flexible on mobile');
+        $staffCss = file_get_contents($baseDir . '/public/css/staff.css');
+        if ($staffCss === false) {
+            throw new \RuntimeException('public/css/staff.css must exist');
+        }
+        if (!str_contains($staffCss, '@media (max-width: 992px)') || !str_contains($staffCss, '@media (max-width: 576px)')) {
+            throw new \RuntimeException('staff.css harus memiliki breakpoint 992px dan 576px untuk Buku Besar Arsip');
+        }
+        if (!str_contains($staffCss, '100vw') || !str_contains($staffCss, '100dvh')) {
+            throw new \RuntimeException('Drawer Buku Besar Arsip harus menggunakan 100vw dan 100dvh pada layar sempit');
+        }
+    }
 
-$activityView = file_get_contents($baseDir . '/app/Views/staff/activity-logs/index.php');
-assert($activityView !== false, 'staff/activity-logs/index.php must exist');
-assert(
-    str_contains($activityView, 'table-responsive') || str_contains($activityCss, 'overflow-x: auto'),
-    'Activity logs table must be wrapped in a safe scroll container'
-);
+    public function testLogAuditStaffTuResponsive(): void
+    {
+        $baseDir = dirname(__DIR__, 2);
 
-echo "ALL_ASSERTIONS_PASSED\n";
+        $auditCss = file_get_contents($baseDir . '/public/css/activity-logs.css');
+        if ($auditCss === false) {
+            throw new \RuntimeException('public/css/activity-logs.css must exist');
+        }
+        if (!str_contains($auditCss, '@media (max-width: 992px)') || !str_contains($auditCss, '@media (max-width: 576px)')) {
+            throw new \RuntimeException('activity-logs.css harus memiliki breakpoint 992px dan 576px untuk Log Audit');
+        }
+        if (!str_contains($auditCss, '.activity-main-tabs')) {
+            throw new \RuntimeException('activity-logs.css harus menata .activity-main-tabs');
+        }
+        if (!str_contains($auditCss, 'min-width: 0')) {
+            throw new \RuntimeException('Bilah filter Log Audit harus fleksibel pada ponsel (min-width: 0)');
+        }
+
+        $auditView = file_get_contents($baseDir . '/app/Views/staff/activity-logs/index.php');
+        if ($auditView === false) {
+            throw new \RuntimeException('staff/activity-logs/index.php must exist');
+        }
+        if (!str_contains($auditView, 'table-responsive') && !str_contains($auditCss, 'overflow-x: auto')) {
+            throw new \RuntimeException('Tabel Log Audit harus berada dalam kontainer gulir aman');
+        }
+    }
+}

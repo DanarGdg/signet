@@ -18,41 +18,6 @@
  */
 ?>
 
-<style>
-@media (max-width: 992px) {
-    .staff-stats-grid {
-        grid-template-columns: repeat(2, 1fr) !important;
-    }
-}
-@media (max-width: 576px) {
-    .staff-queue-container {
-        padding: 16px 12px !important;
-    }
-    .staff-stats-grid {
-        grid-template-columns: 1fr !important;
-    }
-    .archive-filter-row {
-        flex-direction: column !important;
-    }
-    .archive-filter-row > div {
-        width: 100% !important;
-        min-width: 0 !important;
-    }
-    #archiveDrawer {
-        width: 100vw !important;
-        max-width: 100vw !important;
-        height: 100dvh !important;
-    }
-    .archive-kv-row {
-        grid-template-columns: 1fr !important;
-        gap: 4px !important;
-    }
-    .archive-drawer-footer-actions {
-        grid-template-columns: 1fr !important;
-    }
-}
-</style>
-
 <div class="staff-queue-container" style="max-width: 1200px; margin: 0 auto; padding: 24px 20px;">
     <!-- Header Section -->
     <div class="staff-page-header" style="margin-bottom: 24px;">
@@ -63,7 +28,7 @@
     </div>
 
     <!-- 4 Stat Metric Cards (Foto 1) -->
-    <div class="staff-stats-grid" style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 24px;">
+    <div class="staff-stats-grid archive-stats-grid">
         <!-- Card 1: TOTAL SURAT -->
         <div class="staff-stat-card" style="background: #FFFFFF; border: 1px solid #DDE3EC; border-radius: 6px; padding: 16px 20px; display: flex; justify-content: space-between; align-items: center;">
             <div class="staff-stat-info">
@@ -139,7 +104,7 @@
             </div>
 
             <!-- Secondary filter row (Tahun, Jenis Dokumen, Prodi, Tanggal) -->
-            <div class="archive-filter-row" style="display: flex; gap: 12px; flex-wrap: wrap;">
+            <div class="archive-filter-row">
                 <!-- Tahun: 2026 -->
                 <div style="min-width: 130px;">
                     <select name="year" onchange="this.form.submit()" style="width: 100%; padding: 9px 12px; border: 1px solid #DDE3EC; border-radius: 4px; font-size: 13px; background: #FFFFFF; color: #475569; font-family: inherit; cursor: pointer;">
@@ -240,7 +205,8 @@
         </div>
     <?php else: ?>
         <!-- Table Card (Foto 1) -->
-        <div class="staff-table-card" style="background: #FFFFFF; border: 1px solid #DDE3EC; border-radius: 4px; box-shadow: 0px 1px 2px rgba(0, 0, 0, 0.05); overflow-x: auto;">
+        <div class="staff-table-card" style="background: #FFFFFF; border: 1px solid #DDE3EC; border-radius: 4px; box-shadow: 0px 1px 2px rgba(0, 0, 0, 0.05);">
+            <div class="table-responsive">
             <table class="staff-table" style="width: 100%; min-width: 1000px; border-collapse: collapse; text-align: left; font-size: 13px;">
                 <thead>
                     <tr style="background: #F8FAFC; border-bottom: 1px solid #E2E8F0; color: #64748B; font-size: 11px; font-weight: 700; letter-spacing: 0.5px;">
@@ -397,6 +363,7 @@
                     <?php endforeach; ?>
                 </tbody>
             </table>
+            </div>
 
             <!-- Pagination / Footer Bar -->
             <?php
@@ -421,8 +388,8 @@
      style="display: none; position: fixed; inset: 0; background: rgba(15, 23, 42, 0.45); z-index: 1040; backdrop-filter: blur(1px); transition: opacity 0.2s;">
 </div>
 
-<div id="archiveDrawer"
-     style="position: fixed; top: 0; right: -460px; width: 440px; max-width: 90vw; height: 100vh; height: 100dvh; background: #FFFFFF; z-index: 1050; box-shadow: -4px 0 25px rgba(0,0,0,0.15); display: flex; flex-direction: column; transition: right 0.25s cubic-bezier(0.4, 0, 0.2, 1); box-sizing: border-box;">
+<div id="archiveDrawer" class="archive-drawer"
+     style="right: -460px;">
     
     <!-- Drawer Header -->
     <div style="padding: 20px 24px; border-bottom: 1px solid #E2E8F0; display: flex; justify-content: space-between; align-items: flex-start;">
@@ -455,37 +422,37 @@
     <div style="flex: 1; overflow-y: auto; padding: 24px; display: flex; flex-direction: column; gap: 20px;">
         <!-- Key-Value Metadata List -->
         <div style="display: flex; flex-direction: column; gap: 14px; font-size: 13px;">
-            <div class="archive-kv-row" style="display: grid; grid-template-columns: 130px 1fr; gap: 12px;">
+            <div class="archive-kv-row">
                 <div style="color: #64748B;">Perihal</div>
                 <div id="dSubject" style="color: #1E293B; font-weight: 500;">-</div>
             </div>
 
-            <div class="archive-kv-row" style="display: grid; grid-template-columns: 130px 1fr; gap: 12px;">
+            <div class="archive-kv-row">
                 <div style="color: #64748B;">Pemohon</div>
                 <div id="dCreator" style="color: #1E293B; font-weight: 500;">-</div>
             </div>
 
-            <div class="archive-kv-row" style="display: grid; grid-template-columns: 130px 1fr; gap: 12px;">
+            <div class="archive-kv-row">
                 <div style="color: #64748B;">Prodi</div>
                 <div id="dProdi" style="color: #1E293B;">-</div>
             </div>
 
-            <div class="archive-kv-row" style="display: grid; grid-template-columns: 130px 1fr; gap: 12px;">
+            <div class="archive-kv-row">
                 <div style="color: #64748B;">Kelas & SMT</div>
                 <div id="dClass" style="color: #1E293B;">-</div>
             </div>
 
-            <div class="archive-kv-row" style="display: grid; grid-template-columns: 130px 1fr; gap: 12px;">
+            <div class="archive-kv-row">
                 <div style="color: #64748B;">Diperiksa oleh</div>
                 <div id="dCheckedBy" style="color: #1E293B;">-</div>
             </div>
 
-            <div class="archive-kv-row" style="display: grid; grid-template-columns: 130px 1fr; gap: 12px;">
+            <div class="archive-kv-row">
                 <div style="color: #64748B;">Nomor diambil</div>
                 <div id="dNumberTaken" style="color: #1E293B; line-height: 1.4;">-</div>
             </div>
 
-            <div class="archive-kv-row" style="display: grid; grid-template-columns: 130px 1fr; gap: 12px;">
+            <div class="archive-kv-row">
                 <div style="color: #64748B;">Berkas</div>
                 <div id="dFile" style="color: #0C7D9E; font-weight: 500;">-</div>
             </div>
@@ -517,7 +484,7 @@
 
     <!-- Drawer Footer -->
     <div style="padding: 16px 24px; border-top: 1px solid #E2E8F0; background: #FFFFFF; display: flex; flex-direction: column; gap: 12px;">
-        <div class="archive-drawer-footer-actions" style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+        <div class="archive-drawer-footer-actions">
             <!-- Unduh Dokumen Sah / Pratinjau Draf -->
             <a id="dDownloadBtn" href="#" target="_blank"
                style="display: flex; align-items: center; justify-content: center; gap: 6px; padding: 10px 12px; background: #0C7D9E; color: #FFFFFF; font-size: 13px; font-weight: 600; border-radius: 4px; text-decoration: none; font-family: inherit;">

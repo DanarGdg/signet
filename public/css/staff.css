@@ -4120,3 +4120,84 @@ body.modal-open #docIframeContainer {
         justify-content: center;
     }
 }
+
+
+/* ==========================================================================
+   Buku Besar Arsip & Drawer (Responsive)
+   ========================================================================== */
+.archive-stats-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 16px;
+    margin-bottom: 24px;
+}
+
+.archive-filter-row {
+    display: flex;
+    gap: 12px;
+    flex-wrap: wrap;
+}
+
+.archive-drawer {
+    position: fixed;
+    top: 0;
+    width: 440px;
+    max-width: 90vw;
+    height: 100vh;
+    height: 100dvh;
+    background: #FFFFFF;
+    z-index: 1050;
+    box-shadow: -4px 0 25px rgba(0, 0, 0, 0.15);
+    display: flex;
+    flex-direction: column;
+    transition: right 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+    box-sizing: border-box;
+}
+
+.archive-kv-row {
+    display: grid;
+    grid-template-columns: 130px 1fr;
+    gap: 12px;
+}
+
+.archive-drawer-footer-actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+}
+
+@media (max-width: 992px) {
+    .archive-stats-grid {
+        grid-template-columns: repeat(2, 1fr);
+    }
+}
+
+@media (max-width: 576px) {
+    .archive-stats-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .archive-filter-row {
+        flex-direction: column;
+    }
+
+    .archive-filter-row > div {
+        width: 100%;
+        min-width: 0;
+    }
+
+    .archive-drawer {
+        width: 100vw;
+        max-width: 100vw;
+        height: 100dvh;
+    }
+
+    .archive-kv-row {
+        grid-template-columns: 1fr;
+        gap: 4px;
+    }
+
+    .archive-drawer-footer-actions {
+        grid-template-columns: 1fr;
+    }
+}
