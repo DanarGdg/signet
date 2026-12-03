@@ -130,6 +130,10 @@ $signerPosition = is_array($user ?? null)
         <div class="dptd-preview">
             <iframe id="dosenDocPreviewIframe" class="dptd-pdf-frame" src="<?= e($dosenDefaultPdfSrc) ?>" type="application/pdf" title="Pratinjau PDF <?= e($doc['title']) ?>"></iframe>
         </div>
+        <div class="dptd-pdf-mobile-actions">
+            <a id="dosenPdfOpenBtn" href="<?= e($dosenDefaultPdfSrc) ?>" target="_blank" rel="noopener noreferrer" class="dptd-btn dptd-btn-outline">Buka PDF</a>
+            <a id="dosenPdfDownloadBtn" href="<?= e($dosenDefaultPdfSrc) ?>" download class="dptd-btn dptd-btn-primary">Unduh PDF</a>
+        </div>
     </section>
 
     <?php if (count($dosenVersionOptions) > 1): ?>
@@ -141,6 +145,14 @@ $signerPosition = is_array($user ?? null)
             const iframe = document.getElementById('dosenDocPreviewIframe');
             if (iframe && meta.url) {
                 iframe.src = meta.url;
+            }
+            const openBtn = document.getElementById('dosenPdfOpenBtn');
+            if (openBtn && meta.url) {
+                openBtn.href = meta.url;
+            }
+            const downloadBtn = document.getElementById('dosenPdfDownloadBtn');
+            if (downloadBtn && meta.url) {
+                downloadBtn.href = meta.url;
             }
             const nameEl = document.getElementById('dosenPreviewFileName');
             const sizeEl = document.getElementById('dosenPreviewFileSize');

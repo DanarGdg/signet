@@ -60,7 +60,7 @@ $formatIndoDateTime = function (?string $dateStr): array {
     <!-- 2. Filter Bar (Pencarian & Periode - Figma Frame #537:5253) -->
     <div style="display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap;">
         <!-- Input Pencarian -->
-        <form method="GET" action="<?= base_url('/dosen/riwayat') ?>" style="flex: 1; min-width: 280px; display: flex; align-items: center; position: relative;">
+        <form method="GET" action="<?= base_url('/dosen/riwayat') ?>" class="dosen-riwayat-search-form">
             <input type="hidden" name="periode" value="<?= e($period) ?>">
             <svg width="15" height="15" viewBox="0 0 15 15" fill="none" xmlns="http://www.w3.org/2000/svg" style="position: absolute; left: 16px; pointer-events: none;">
                 <path d="M13.8333 15L8.58333 9.75C8.16667 10.0833 7.6875 10.3472 7.14583 10.5417C6.60417 10.7361 6.02778 10.8333 5.41667 10.8333C3.90278 10.8333 2.62153 10.309 1.57292 9.26042C0.524305 8.21181 0 6.93056 0 5.41667C0 3.90278 0.524305 2.62153 1.57292 1.57292C2.62153 0.524305 3.90278 0 5.41667 0C6.93056 0 8.21181 0.524305 9.26042 1.57292C10.309 2.62153 10.8333 3.90278 10.8333 5.41667C10.8333 6.02778 10.7361 6.60417 10.5417 7.14583C10.3472 7.6875 10.0833 8.16667 9.75 8.58333L15 13.8333L13.8333 15V15M5.41667 9.16667C6.45833 9.16667 7.34375 8.80208 8.07292 8.07292C8.80208 7.34375 9.16667 6.45833 9.16667 5.41667C9.16667 4.375 8.80208 3.48958 8.07292 2.76042C7.34375 2.03125 6.45833 1.66667 5.41667 1.66667C4.375 1.66667 3.48958 2.03125 2.76042 2.76042C2.03125 3.48958 1.66667 4.375 1.66667 5.41667C1.66667 6.45833 2.03125 7.34375 2.76042 8.07292C3.48958 8.80208 4.375 9.16667 5.41667 9.16667V9.16667" fill="#5B6B82"/>
@@ -73,7 +73,7 @@ $formatIndoDateTime = function (?string $dateStr): array {
         </form>
 
         <!-- Dropdown Periode (lebar 264px - Figma #537:5258) -->
-        <form method="GET" action="<?= base_url('/dosen/riwayat') ?>" id="periodForm" style="width: 264px; position: relative;">
+        <form method="GET" action="<?= base_url('/dosen/riwayat') ?>" id="periodForm" class="dosen-riwayat-period-form">
             <?php if (!empty($search)): ?>
                 <input type="hidden" name="q" value="<?= e($search) ?>">
             <?php endif; ?>
@@ -98,7 +98,7 @@ $formatIndoDateTime = function (?string $dateStr): array {
     <!-- 3. Tabel Riwayat / Empty State -->
     <?php if (empty($items)): ?>
         <!-- Empty State Display (Figma Frame #537:6428 & #537:6005) -->
-        <div style="background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 8px; padding: 80px 24px; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; min-height: 420px; box-sizing: border-box;">
+        <div class="dosen-riwayat-empty" style="background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 8px; padding: 80px 24px; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; min-height: 420px; box-sizing: border-box;">
             <!-- Circle Container 80x80 #E6F4F8 -->
             <div style="width: 80px; height: 80px; border-radius: 50%; background: #E6F4F8; display: flex; align-items: center; justify-content: center; margin-bottom: 24px;">
                 <svg width="40" height="40" viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg">
@@ -116,7 +116,7 @@ $formatIndoDateTime = function (?string $dateStr): array {
         </div>
     <?php else: ?>
         <div style="background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 8px; overflow: hidden; box-shadow: 0 1px 3px rgba(0,0,0,0.02);">
-            <div style="overflow-x: auto;">
+            <div class="table-responsive">
                 <table style="width: 100%; border-collapse: collapse; text-align: left;">
                     <thead>
                         <tr style="background-color: #F8FAFC; border-bottom: 1px solid #E2E8F0; height: 48px;">
@@ -300,7 +300,7 @@ $formatIndoDateTime = function (?string $dateStr): array {
             </div>
 
             <!-- Tombol Halaman Kanan -->
-            <div style="display: flex; align-items: center; gap: 6px;">
+            <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
                 <?php
                 $buildPageUrl = function (int $p) use ($search, $period): string {
                     $query = ['page' => $p, 'periode' => $period];

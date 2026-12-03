@@ -93,3 +93,30 @@
     font-weight: 500;
     color: var(--primary-dark);
 }
+
+/* Riwayat Dosen */
+.dosen-riwayat-search-form {
+    flex: 1;
+    min-width: min(280px, 100%);
+    display: flex;
+    align-items: center;
+    position: relative;
+}
+
+.dosen-riwayat-period-form {
+    width: 264px;
+    position: relative;
+}
+
+@media (max-width: 576px) {
+    .dosen-riwayat-search-form,
+    .dosen-riwayat-period-form {
+        width: 100%;
+        min-width: 0;
+        flex: 1 1 100%;
+    }
+    .dosen-riwayat-empty {
+        padding: 40px 16px;
+        min-height: 300px;
+    }
+}

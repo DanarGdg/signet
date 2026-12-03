@@ -1048,7 +1048,7 @@ body.has-selection-bar .content-area {
     text-decoration: underline;
 }
 
-@media (max-width: 600px) {
+@media (max-width: 576px) {
     .dpt-modal-pin-boxes {
         gap: 6px;
     }

@@ -48,18 +48,19 @@
 .dosen-open-document { display: inline-flex; min-width: 54px; height: 27px; align-items: center; justify-content: center; border-radius: 3px; background: #0c7d9e; color: #fff; font-size: 10px; font-weight: 600; text-decoration: none; }
 .dosen-open-document:hover { background: #086a88; }
 
-@media (max-width: 900px) {
+@media (max-width: 992px) {
     .dosen-quick-actions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .dosen-stat-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
-@media (max-width: 600px) {
+@media (max-width: 576px) {
     .dosen-dashboard-header { margin-bottom: 20px; }
     .dosen-quick-actions { grid-template-columns: 1fr; gap: 10px; }
     .dosen-quick-card { min-height: 100px; }
-    .dosen-stat-grid { gap: 8px; }
+    .dosen-stat-grid { grid-template-columns: 1fr; gap: 8px; }
     .dosen-stat-card { gap: 8px; padding: 10px; }
     .dosen-stat-label { font-size: 8px; white-space: normal; }
     .dosen-dashboard-warning { align-items: flex-start; flex-wrap: wrap; }
     .dosen-dashboard-warning a { width: 100%; margin-left: 27px; }
     .dosen-waiting-card { padding: 16px; }
+    .dosen-waiting-header { flex-wrap: wrap; gap: 8px; }
 }
