@@ -24,38 +24,6 @@ $formatIndoDate = function (?string $dateStr): string {
     return "{$day} {$month} {$year}";
 };
 ?>
-<style>
-@media (max-width: 768px) {
-    .minta-surat-tabs {
-        overflow-x: auto;
-        -webkit-overflow-scrolling: touch;
-        padding: 0 4px !important;
-    }
-    .minta-surat-tabs a {
-        white-space: nowrap;
-        padding: 10px 14px !important;
-        font-size: 14px !important;
-    }
-    .minta-surat-status-col {
-        align-items: flex-start !important;
-        min-width: 0 !important;
-        width: 100%;
-    }
-}
-@media (max-width: 576px) {
-    .minta-surat-header > div:last-child,
-    .minta-surat-header > div:last-child a {
-        width: 100%;
-        justify-content: center;
-    }
-    .minta-surat-empty {
-        padding: 28px 16px !important;
-    }
-    .minta-surat-card {
-        padding: 16px !important;
-    }
-}
-</style>
 <div class="minta-surat-container" style="display: flex; flex-direction: column; gap: 24px;">
 
     <!-- 1. Header Page (Figma #521:1097 & #518:90) -->
@@ -81,7 +49,7 @@ $formatIndoDate = function (?string $dateStr): string {
     </div>
 
     <!-- 2. Navigasi Tab Status (Figma #521:1109 & #518:102 & #520:348) -->
-    <div class="minta-surat-tabs" style="display: flex; align-items: center; gap: 4px; padding: 0 12px; border-bottom: 1px solid #DDE3EC;">
+    <div class="minta-surat-tabs">
         <!-- Tab Aktif -->
         <a href="<?= base_url('/dosen/minta-surat?tab=aktif') ?>" 
            style="display: inline-flex; align-items: center; gap: 6px; padding: 12px 20px; font-family: 'DM Sans', sans-serif; font-size: 16px; font-weight: 700; text-decoration: none; border-radius: 4px 4px 0 0; transition: all 0.2s ease; <?= ($tab === 'aktif') ? 'background-color: #0C7D9E; color: #FFFFFF;' : 'background-color: transparent; color: #3F484D;' ?>">
@@ -113,7 +81,7 @@ $formatIndoDate = function (?string $dateStr): string {
     <!-- 3. Daftar Kartu / Empty State -->
     <?php if (empty($requests)): ?>
         <!-- Empty State (Figma #522:1254) -->
-        <div class="minta-surat-empty" style="background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 12px; padding: 48px; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; box-shadow: 0px 1px 2px 0px rgba(0, 0, 0, 0.05); margin-top: 8px;">
+        <div class="minta-surat-empty">
             <div style="max-width: 531px; display: flex; flex-direction: column; align-items: center; gap: 16px;">
                 <!-- Icon Lingkaran Teal 70px -->
                 <div style="width: 70px; height: 70px; border-radius: 9999px; background: #ECFEFF; display: flex; align-items: center; justify-content: center;">
@@ -286,7 +254,7 @@ $formatIndoDate = function (?string $dateStr): string {
                     </div>
 
                     <!-- Horizontal Progress Stepper 4 Tahap (Figma #518:141 & #520:508) -->
-                    <div style="display: flex; align-items: flex-start; justify-content: space-between; position: relative; width: 100%; margin-top: 4px;">
+                    <div class="minta-surat-stepper" style="width: 100%; margin-top: 4px;">
                         
                         <!-- Step 1: Diminta -->
                         <div style="display: flex; flex-direction: column; align-items: flex-start; gap: 7px; flex: 1;">
@@ -383,7 +351,7 @@ $formatIndoDate = function (?string $dateStr): string {
                         </div>
 
                         <!-- Step 4: Terkirim ke Anda -->
-                        <div class="minta-surat-status-col" style="display: flex; flex-direction: column; align-items: flex-end; gap: 7px; flex-shrink: 0; min-width: 120px;">
+                        <div class="minta-surat-status-col">
                             <div style="display: flex; align-items: center; justify-content: flex-end; width: 100%;">
                                 <!-- Circle 4 -->
                                 <?php if ($step4 === 'completed'): ?>
