@@ -2,58 +2,106 @@
 
 declare(strict_types=1);
 
-$baseDir = dirname(__DIR__, 2);
+namespace Tests\Unit;
 
-// 1. Beranda Master Admin (public/css/admin-beranda.css & app/Views/admin/beranda.php)
-$berandaCss = file_get_contents($baseDir . '/public/css/admin-beranda.css');
-assert($berandaCss !== false, 'public/css/admin-beranda.css must exist');
-assert(str_contains($berandaCss, '@media (max-width: 992px)'), 'admin-beranda.css must have 992px breakpoint');
-assert(str_contains($berandaCss, '@media (max-width: 768px)'), 'admin-beranda.css must have 768px breakpoint');
-assert(str_contains($berandaCss, '@media (max-width: 576px)'), 'admin-beranda.css must have 576px breakpoint');
-assert(str_contains($berandaCss, 'repeat(2,'), 'admin-beranda.css .admin-stats-grid must drop to 2 columns at <= 992px');
-assert(str_contains($berandaCss, '.admin-attention-item'), 'admin-beranda.css must style .admin-attention-item');
+use RuntimeException;
 
-$berandaView = file_get_contents($baseDir . '/app/Views/admin/beranda.php');
-assert($berandaView !== false, 'app/Views/admin/beranda.php must exist');
-assert(str_contains($berandaView, 'admin-table-responsive'), 'beranda.php summary table must be wrapped in .admin-table-responsive');
+class MasterAdminResponsiveTest
+{
+    private string $baseDir;
 
-// 2. Unit Akademik: Jurusan & Program Studi (admin-jurusan.css, admin-prodi.css, admin-global.css)
-$jurusanCss = file_get_contents($baseDir . '/public/css/admin-jurusan.css');
-assert($jurusanCss !== false, 'public/css/admin-jurusan.css must exist');
-assert(str_contains($jurusanCss, '@media (max-width: 768px)'), 'admin-jurusan.css must have 768px breakpoint');
+    public function __construct()
+    {
+        $this->baseDir = defined('BASE_PATH') ? BASE_PATH : dirname(__DIR__, 2);
+    }
 
-$prodiCss = file_get_contents($baseDir . '/public/css/admin-prodi.css');
-assert($prodiCss !== false, 'public/css/admin-prodi.css must exist');
-assert(str_contains($prodiCss, '@media (max-width: 768px)'), 'admin-prodi.css must have 768px breakpoint');
+    public function runAll(): array
+    {
+        $results = [];
+        $methods = [
+            'testBerandaMasterAdminResponsive',
+            'testUnitAkademikResponsive',
+            'testPenggunaResponsive',
+            'testLogAuditMasterAdminResponsive',
+        ];
 
-$jurusanView = file_get_contents($baseDir . '/app/Views/admin/jurusan-prodi.php');
-assert($jurusanView !== false, 'app/Views/admin/jurusan-prodi.php must exist');
-assert(str_contains($jurusanView, 'admin-table-responsive'), 'jurusan-prodi.php table must be wrapped in .admin-table-responsive');
+        foreach ($methods as $method) {
+            try {
+                $this->$method();
+                $results[$method] = ['passed' => true, 'error' => null];
+            } catch (\Throwable $e) {
+                $results[$method] = ['passed' => false, 'error' => $e->getMessage()];
+            }
+        }
 
-$prodiView = file_get_contents($baseDir . '/app/Views/admin/program-studi.php');
-assert($prodiView !== false, 'app/Views/admin/program-studi.php must exist');
-assert(str_contains($prodiView, 'admin-table-responsive'), 'program-studi.php table must be wrapped in .admin-table-responsive');
+        return $results;
+    }
 
-// 3. Pengguna: Mahasiswa, Dosen, Staff TU (public/css/admin-pengguna.css & public/css/admin-global.css)
-$penggunaCss = file_get_contents($baseDir . '/public/css/admin-pengguna.css');
-assert($penggunaCss !== false, 'public/css/admin-pengguna.css must exist');
-assert(str_contains($penggunaCss, '@media (max-width: 768px)'), 'admin-pengguna.css must have 768px breakpoint');
-assert(str_contains($penggunaCss, '@media (max-width: 576px)'), 'admin-pengguna.css must have 576px breakpoint');
-assert(str_contains($penggunaCss, 'min-width: 40px') || str_contains($penggunaCss, 'min-height: 40px'), 'admin-pengguna.css action buttons must have >= 40px touch target');
+    private function assertContains(string $haystack, string $needle, string $message): void
+    {
+        if (!str_contains($haystack, $needle)) {
+            throw new RuntimeException($message);
+        }
+    }
 
-$globalCss = file_get_contents($baseDir . '/public/css/admin-global.css');
-assert($globalCss !== false, 'public/css/admin-global.css must exist');
-assert(str_contains($globalCss, '@media (max-width: 768px)'), 'admin-global.css must have 768px breakpoint');
-assert(str_contains($globalCss, '@media (max-width: 576px)'), 'admin-global.css must have 576px breakpoint');
+    private function readFileOrFail(string $relativePath): string
+    {
+        $content = file_get_contents($this->baseDir . '/' . $relativePath);
+        if ($content === false) {
+            throw new RuntimeException("File not found: {$relativePath}");
+        }
+        return $content;
+    }
 
-// 4. Log Audit Master Admin (public/css/admin-audit.css & app/Views/admin/log-audit.php)
-$auditCss = file_get_contents($baseDir . '/public/css/admin-audit.css');
-assert($auditCss !== false, 'public/css/admin-audit.css must exist');
-assert(str_contains($auditCss, '@media (max-width: 768px)'), 'admin-audit.css must have 768px breakpoint');
-assert(str_contains($auditCss, '@media (max-width: 576px)'), 'admin-audit.css must have 576px breakpoint');
+    public function testBerandaMasterAdminResponsive(): void
+    {
+        $berandaCss = $this->readFileOrFail('public/css/admin-beranda.css');
+        $this->assertContains($berandaCss, '@media (max-width: 992px)', 'admin-beranda.css must have 992px breakpoint');
+        $this->assertContains($berandaCss, '@media (max-width: 768px)', 'admin-beranda.css must have 768px breakpoint');
+        $this->assertContains($berandaCss, '@media (max-width: 576px)', 'admin-beranda.css must have 576px breakpoint');
+        $this->assertContains($berandaCss, 'repeat(2,', 'admin-beranda.css .admin-stats-grid must drop to 2 columns at <= 992px');
+        $this->assertContains($berandaCss, '.admin-attention-item', 'admin-beranda.css must style .admin-attention-item');
 
-$auditView = file_get_contents($baseDir . '/app/Views/admin/log-audit.php');
-assert($auditView !== false, 'app/Views/admin/log-audit.php must exist');
-assert(str_contains($auditView, 'admin-table-responsive'), 'log-audit.php table must be wrapped in .admin-table-responsive');
+        $berandaView = $this->readFileOrFail('app/Views/admin/beranda.php');
+        $this->assertContains($berandaView, 'admin-table-responsive', 'beranda.php summary table must be wrapped in .admin-table-responsive');
+    }
 
-echo "ALL_ASSERTIONS_PASSED\n";
+    public function testUnitAkademikResponsive(): void
+    {
+        $jurusanCss = $this->readFileOrFail('public/css/admin-jurusan.css');
+        $this->assertContains($jurusanCss, '@media (max-width: 768px)', 'admin-jurusan.css must have 768px breakpoint');
+
+        $prodiCss = $this->readFileOrFail('public/css/admin-prodi.css');
+        $this->assertContains($prodiCss, '@media (max-width: 768px)', 'admin-prodi.css must have 768px breakpoint');
+
+        $jurusanView = $this->readFileOrFail('app/Views/admin/jurusan-prodi.php');
+        $this->assertContains($jurusanView, 'admin-table-responsive', 'jurusan-prodi.php table must be wrapped in .admin-table-responsive');
+
+        $prodiView = $this->readFileOrFail('app/Views/admin/program-studi.php');
+        $this->assertContains($prodiView, 'admin-table-responsive', 'program-studi.php table must be wrapped in .admin-table-responsive');
+    }
+
+    public function testPenggunaResponsive(): void
+    {
+        $penggunaCss = $this->readFileOrFail('public/css/admin-pengguna.css');
+        $this->assertContains($penggunaCss, '@media (max-width: 768px)', 'admin-pengguna.css must have 768px breakpoint');
+        $this->assertContains($penggunaCss, '@media (max-width: 576px)', 'admin-pengguna.css must have 576px breakpoint');
+        if (!str_contains($penggunaCss, 'min-width: 40px') && !str_contains($penggunaCss, 'min-height: 40px')) {
+            throw new RuntimeException('admin-pengguna.css action buttons must have >= 40px touch target');
+        }
+
+        $globalCss = $this->readFileOrFail('public/css/admin-global.css');
+        $this->assertContains($globalCss, '@media (max-width: 768px)', 'admin-global.css must have 768px breakpoint');
+        $this->assertContains($globalCss, '@media (max-width: 576px)', 'admin-global.css must have 576px breakpoint');
+    }
+
+    public function testLogAuditMasterAdminResponsive(): void
+    {
+        $auditCss = $this->readFileOrFail('public/css/admin-audit.css');
+        $this->assertContains($auditCss, '@media (max-width: 768px)', 'admin-audit.css must have 768px breakpoint');
+        $this->assertContains($auditCss, '@media (max-width: 576px)', 'admin-audit.css must have 576px breakpoint');
+
+        $auditView = $this->readFileOrFail('app/Views/admin/log-audit.php');
+        $this->assertContains($auditView, 'admin-table-responsive', 'log-audit.php table must be wrapped in .admin-table-responsive');
+    }
+}
