@@ -135,7 +135,7 @@ $openPinModalOnLoad = (isset($_GET['modal']) && $_GET['modal'] === 'pin');
                     </div>
 
                     <!-- Tombol Aksi Bawah Tahap 1 -->
-                    <div style="display: flex; justify-content: flex-end; align-items: center; gap: 12px;">
+                    <div class="wizard-step1-actions" style="display: flex; justify-content: flex-end; align-items: center; gap: 12px; flex-wrap: wrap;">
                         <a href="<?= base_url('/self-sign') ?>" style="display: inline-flex; align-items: center; gap: 8px; padding: 12px 24px; border-radius: 4px; font-size: 14px; font-weight: 700; color: #0C7D9E; text-decoration: none;">
                             <img src="<?= asset('assets/icons/figma_arrow_back_teal.svg?v=2') ?>" alt="" style="width: 8px; height: 8px; display: block;">
                             <span>Batal</span>

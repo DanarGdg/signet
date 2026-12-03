@@ -1331,6 +1331,10 @@
         padding: 20px 16px;
         min-height: auto;
     }
+
+    .position-options-grid {
+        grid-template-columns: 1fr;
+    }
 }
 
 @media (max-width: 576px) {
