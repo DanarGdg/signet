@@ -32,7 +32,7 @@ $currentOwner  = $currentOwner ?? 'all';
     <!-- Pencarian & filter -->
     <form id="filterForm" action="<?= base_url('/staff/pengajuan-saya/perlu-revisi') ?>" method="GET"
           style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin: 0;">
-        <div style="position: relative; min-width: 280px; flex: 1 1 280px;">
+        <div style="position: relative; min-width: min(280px, 100%); flex: 1 1 280px;">
             <img src="<?= asset('assets/icons/icon_search.svg') ?>" alt="" style="position: absolute; left: 14px; top: 50%; transform: translateY(-50%); width: 18px; height: 18px; opacity: 0.5;">
             <input type="text" name="search" value="<?= e($currentSearch) ?>" placeholder="Cari nama dokumen atau kode pengajuan"
                    class="filter-control" style="width: 100%; padding: 0 14px 0 44px;">

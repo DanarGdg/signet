@@ -1310,13 +1310,13 @@
 }
 
 @media (max-width: 768px) {
-    .batch-main-col,
-    .batch-side-col {
+    .batch-left-column,
+    .batch-right-column {
         min-width: 0;
         width: 100%;
     }
-    .batch-table-wrap,
-    .batch-result-table-wrap {
+    .batch-table-container,
+    .batch-table-responsive {
         overflow-x: auto;
         -webkit-overflow-scrolling: touch;
         max-width: 100%;
@@ -1328,17 +1328,13 @@
 }
 
 @media (max-width: 576px) {
-    .batch-footer-actions,
-    .batch-form-footer,
-    .batch-modal-actions,
+    .batch-modal-footer,
     .batch-success-actions {
         flex-direction: column-reverse;
         align-items: stretch;
         gap: 10px;
     }
-    .batch-footer-actions > *,
-    .batch-form-footer > *,
-    .batch-modal-actions > *,
+    .batch-modal-footer > *,
     .batch-success-actions > * {
         width: 100%;
         justify-content: center;
