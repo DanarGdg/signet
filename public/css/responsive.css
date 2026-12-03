@@ -16,10 +16,8 @@
    Shared Responsive Primitives & Utility Classes
    - .metric-grid: 4 cols (>1200px) -> 2 cols (<=1200px) -> 1 col (<=576px)
    - .layout-two-col: main + sidebar (>1200px) -> stacked (<=1200px)
-   - .detail-kv-row: key-value row -> stacked (<=576px)
-   - .pdf-preview-wrapper / .pdf-preview-frame / .pdf-preview-actions
    - .table-responsive: isolated horizontal scroll + touch-safe tooltips
-   - .modal-dialog / .notification-drawer: 100vw & 100dvh safe bounds
+   - .modal-dialog / .drawer: 100vw & 100dvh safe bounds
    =================================================== */
 .metric-grid {
     display: grid;
@@ -32,36 +30,6 @@
     grid-template-columns: minmax(0, 1fr) 360px;
     gap: 24px;
     align-items: start;
-}
-
-.detail-kv-row {
-    display: flex;
-    justify-content: space-between;
-    align-items: baseline;
-    gap: 12px;
-}
-
-.pdf-preview-wrapper {
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-    width: 100%;
-    max-width: 100%;
-}
-
-.pdf-preview-frame {
-    width: 100%;
-    height: 600px;
-    border: 1px solid var(--stroke, #E2E8F0);
-    border-radius: 6px;
-    background: #F8FAFC;
-}
-
-.pdf-preview-actions {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 10px;
 }
 
 .table-responsive {
@@ -95,7 +63,6 @@
     min-height: 0;
 }
 
-.notification-drawer,
 .drawer {
     max-width: 100vw;
     max-height: 100dvh;
@@ -280,17 +247,6 @@
         font-size: 13px !important;
     }
 
-    .pdf-preview-frame {
-        height: 420px;
-    }
-
-    .pdf-preview-actions > a,
-    .pdf-preview-actions > button {
-        flex: 1 1 auto;
-        min-height: 40px;
-        justify-content: center;
-    }
-
     /* Penyesuaian Modal Dialog di Layar Ponsel */
     .modal-dialog {
         margin: 16px !important;
@@ -372,12 +328,6 @@
     .metric-grid {
         grid-template-columns: 1fr;
         gap: 12px;
-    }
-
-    .detail-kv-row {
-        flex-direction: column;
-        align-items: flex-start;
-        gap: 4px;
     }
 
     /* PIN 6-Digit: muat di layar 320px-360px tanpa luapan horizontal */
