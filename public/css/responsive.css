@@ -348,6 +348,13 @@
         font-size: 18px !important;
         padding: 0 !important;
     }
+
+    .template-detail-header .btn-detail-back,
+    .template-detail-header .btn-detail-submit,
+    .template-detail-header .btn-detail-download {
+        width: 100%;
+        justify-content: center;
+    }
 }
 
 /* ==========================================================================

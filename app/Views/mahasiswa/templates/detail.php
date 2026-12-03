@@ -316,6 +316,15 @@ $hasUpperRuleSections = $editableRules !== [] || $restrictedRules !== [] || $pla
             title="Pratinjau <?= e($templateName) ?>"
             style="width: 100%; height: 80vh; min-height: 700px; border: 0; display: block;"
         ></iframe>
+        <div class="pdf-preview-actions" style="display: flex; gap: 10px; flex-wrap: wrap; margin-top: 12px;">
+            <a href="<?= e($previewUrl) ?>" target="_blank" rel="noopener noreferrer" class="btn-detail-back" style="flex: 1 1 160px;">
+                <span>Buka PDF</span>
+            </a>
+            <a href="<?= e($downloadUrl) ?>" class="btn-detail-download" style="flex: 1 1 160px;">
+                <img src="<?= asset('assets/icons/icon_unduh_btn.svg') ?>" style="width: 13px; height: 13px;" alt="">
+                <span>Unduh PDF</span>
+            </a>
+        </div>
     <?php else: ?>
         <div style="background: #FFFFFF; border: 1px solid #DDE3EC; border-radius: 6px; padding: 32px 24px; text-align: center;">
             <div style="font-size: 16px; font-weight: 600; color: #0F172A; margin-bottom: 8px;">
