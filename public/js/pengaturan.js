@@ -53,13 +53,35 @@
             if (!canvas || !ctx) return;
             const rect = canvas.getBoundingClientRect();
             if (rect.width === 0) return;
-            canvas.width = rect.width * 2;
-            canvas.height = 250 * 2;
+
+            const targetWidth = Math.round(rect.width * 2);
+            const targetHeight = 250 * 2;
+            if (canvas.width === targetWidth && canvas.height === targetHeight) {
+                return;
+            }
+
+            let snapshot = null;
+            if (hasDrawn && canvas.width > 0 && canvas.height > 0) {
+                snapshot = document.createElement('canvas');
+                snapshot.width = canvas.width;
+                snapshot.height = canvas.height;
+                const snapCtx = snapshot.getContext('2d');
+                if (snapCtx) {
+                    snapCtx.drawImage(canvas, 0, 0);
+                }
+            }
+
+            canvas.width = targetWidth;
+            canvas.height = targetHeight;
             ctx.scale(2, 2);
             ctx.lineCap = 'round';
             ctx.lineJoin = 'round';
             ctx.strokeStyle = '#0B1F3A';
             ctx.lineWidth = 2.5;
+
+            if (snapshot) {
+                ctx.drawImage(snapshot, 0, 0, rect.width, 250);
+            }
         }
 
         function getPos(e) {

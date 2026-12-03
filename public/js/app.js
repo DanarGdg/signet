@@ -54,9 +54,20 @@ document.addEventListener('DOMContentLoaded', function () {
             }
         });
 
-        // Tutup sidebar saat memilih tautan menu pada viewport mobile
+        // Tutup sidebar saat memilih tautan menu pada viewport mobile (kecuali toggle submenu/accordion)
         sidebar.querySelectorAll('a[href]').forEach(function (link) {
             link.addEventListener('click', function () {
+                const href = (link.getAttribute('href') || '').trim();
+                const onclickAttr = link.getAttribute('onclick') || '';
+                const isSubmenuToggle =
+                    href === '#' ||
+                    href.startsWith('javascript:') ||
+                    onclickAttr.includes('toggleSidebarSubmenu');
+
+                if (isSubmenuToggle) {
+                    return;
+                }
+
                 if (window.innerWidth <= 992 && sidebar.classList.contains('open')) {
                     window.closeMobileSidebar();
                 }
