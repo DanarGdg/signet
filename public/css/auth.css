@@ -244,24 +244,35 @@
     gap: 16px;
 }
 
+.auth-container:has(.auth-card[style*="520px"]) {
+    max-width: 520px;
+}
+
 @media (max-width: 576px) {
-    .auth-page-container {
+    .auth-wrapper {
         padding: 20px 14px;
     }
 
-    .auth-wrapper {
+    .auth-container,
+    .auth-container:has(.auth-card[style*="520px"]) {
         max-width: 100%;
     }
 
-    .auth-card-header {
+    .auth-logo-header {
         padding: 24px 20px 18px;
     }
 
-    .auth-card-body {
+    .auth-body {
         padding: 20px 20px 24px;
     }
 
+    .auth-actions-row {
+        flex-wrap: wrap;
+        gap: 10px;
+    }
+
     .auth-card-footer {
+        flex-wrap: wrap;
         padding: 14px 16px;
     }
 
