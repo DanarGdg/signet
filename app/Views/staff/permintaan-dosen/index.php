@@ -163,8 +163,9 @@
         </div>
     <?php else: ?>
         <!-- Table Card (Foto 1) -->
-        <div class="staff-table-card table-responsive" style="background: #FFFFFF; border: 1px solid #DDE3EC; border-radius: 4px; box-shadow: 0px 1px 2px rgba(0, 0, 0, 0.05);">
-            <table class="staff-table" style="width: 100%; min-width: 960px; border-collapse: collapse; text-align: left; font-size: 13px;">
+        <div class="staff-table-card" style="background: #FFFFFF; border: 1px solid #DDE3EC; border-radius: 4px; box-shadow: 0px 1px 2px rgba(0, 0, 0, 0.05);">
+            <div class="table-responsive">
+                <table class="staff-table" style="width: 100%; min-width: 960px; border-collapse: collapse; text-align: left; font-size: 13px;">
                 <thead>
                     <tr style="background: #F8FAFC; border-bottom: 1px solid #E2E8F0; color: #64748B; font-size: 11px; font-weight: 700; letter-spacing: 0.5px;">
                         <th style="padding: 14px 18px;">PERMINTAAN</th>
@@ -306,7 +307,8 @@
                         </tr>
                     <?php endforeach; ?>
                 </tbody>
-            </table>
+                </table>
+            </div>
 
             <!-- Pagination / Footer Bar -->
             <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; padding: 14px 18px; border-top: 1px solid #E2E8F0; font-size: 13px; color: #64748B;">
