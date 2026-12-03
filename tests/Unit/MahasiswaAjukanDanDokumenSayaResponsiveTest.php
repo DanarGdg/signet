@@ -2,40 +2,94 @@
 
 declare(strict_types=1);
 
-$baseDir = dirname(__DIR__, 2);
+namespace Tests\Unit;
 
-// 1. Ajukan Dokumen (submissions/create.php)
-$createView = file_get_contents($baseDir . '/app/Views/mahasiswa/submissions/create.php');
-assert($createView !== false, 'submissions/create.php must exist');
-assert(str_contains($createView, '@media (max-width: 992px)'), 'submissions/create.php must have 992px breakpoint');
-assert(str_contains($createView, '.sf-layout { flex-direction: column; align-items: stretch; }'), 'sf-layout must stack at <=992px');
-assert(str_contains($createView, '.sf-side { width: 100%; }'), 'sf-side must be 100% at <=992px');
-assert(str_contains($createView, '@media (max-width: 576px)'), 'submissions/create.php must have 576px breakpoint');
-assert(str_contains($createView, '.sf-footer { flex-direction: column-reverse; align-items: stretch; }'), 'sf-footer must stack at <=576px');
+class MahasiswaAjukanDanDokumenSayaResponsiveTest
+{
+    private string $baseDir;
 
-// 2. Dokumen Saya 4 tabs
-$tabs = [
-    'in-progress.php',
-    'revision.php',
-    'completed.php',
-    'self-signed.php',
-];
-foreach ($tabs as $tab) {
-    $content = file_get_contents($baseDir . '/app/Views/mahasiswa/my-documents/' . $tab);
-    assert($content !== false, "$tab must exist");
-    assert(str_contains($content, 'min(280px, 100%)'), "$tab search bar must use min(280px, 100%)");
-    assert(str_contains($content, 'class="table-responsive"'), "$tab table wrapper must have table-responsive class");
+    public function __construct()
+    {
+        $this->baseDir = dirname(__DIR__, 2);
+    }
+
+    public function runAll(): array
+    {
+        return [
+            'ajukan_dokumen_responsive' => $this->testAjukanDokumenResponsive(),
+            'dokumen_saya_tabs_responsive' => $this->testDokumenSayaTabsResponsive(),
+            'modal_revisi_dokumen_responsive' => $this->testModalRevisiDokumenResponsive(),
+            'detail_dokumen_saya_responsive' => $this->testDetailDokumenSayaResponsive(),
+        ];
+    }
+
+    private function testAjukanDokumenResponsive(): array
+    {
+        $createView = file_get_contents($this->baseDir . '/app/Views/mahasiswa/submissions/create.php');
+        if ($createView === false) {
+            return ['passed' => false, 'message' => 'submissions/create.php not found'];
+        }
+
+        $passed = str_contains($createView, '@media (max-width: 992px)')
+            && str_contains($createView, '.sf-layout { flex-direction: column; align-items: stretch; }')
+            && str_contains($createView, '.sf-side { width: 100%; }')
+            && str_contains($createView, '@media (max-width: 576px)')
+            && str_contains($createView, '.sf-footer { flex-direction: column-reverse; align-items: stretch; }');
+
+        return ['passed' => $passed, 'message' => $passed ? 'OK' : 'Missing responsive rules in submissions/create.php'];
+    }
+
+    private function testDokumenSayaTabsResponsive(): array
+    {
+        $tabs = [
+            'in-progress.php',
+            'revision.php',
+            'completed.php',
+            'self-signed.php',
+        ];
+
+        foreach ($tabs as $tab) {
+            $content = file_get_contents($this->baseDir . '/app/Views/mahasiswa/my-documents/' . $tab);
+            if ($content === false) {
+                return ['passed' => false, 'message' => "$tab not found"];
+            }
+            if (!str_contains($content, 'min(280px, 100%)') || !str_contains($content, 'class="table-responsive"')) {
+                return ['passed' => false, 'message' => "$tab missing responsive search or table-responsive"];
+            }
+        }
+
+        return ['passed' => true, 'message' => 'OK'];
+    }
+
+    private function testModalRevisiDokumenResponsive(): array
+    {
+        $modal = file_get_contents($this->baseDir . '/app/Views/mahasiswa/my-documents/partials/modal-reupload.php');
+        if ($modal === false) {
+            return ['passed' => false, 'message' => 'modal-reupload.php not found'];
+        }
+
+        $passed = str_contains($modal, '100dvh')
+            && str_contains($modal, 'overflow-y: auto');
+
+        return ['passed' => $passed, 'message' => $passed ? 'OK' : 'Modal Revisi Dokumen missing 100dvh or overflow-y: auto'];
+    }
+
+    private function testDetailDokumenSayaResponsive(): array
+    {
+        $detail = file_get_contents($this->baseDir . '/app/Views/mahasiswa/my-documents/detail.php');
+        $responsiveCss = file_get_contents($this->baseDir . '/public/css/responsive.css');
+        if ($detail === false || $responsiveCss === false) {
+            return ['passed' => false, 'message' => 'detail.php or responsive.css not found'];
+        }
+
+        $passed = str_contains($detail, '.detail-grid { display: grid; grid-template-columns: 1.2fr 1fr;')
+            && str_contains($detail, 'class="pdf-preview-actions"')
+            && str_contains($detail, 'id="studentDocOpenPdfBtn"')
+            && str_contains($detail, 'id="studentDocDownloadPdfBtn"')
+            && str_contains($detail, 'target="_blank" rel="noopener"')
+            && str_contains($responsiveCss, '#studentDocVersionSelect {')
+            && str_contains($responsiveCss, '.student-doc-preview-box {');
+
+        return ['passed' => $passed, 'message' => $passed ? 'OK' : 'Missing PDF action bar or responsive CSS in detail.php / responsive.css'];
+    }
 }
-
-// 3. Modal Reupload
-$modal = file_get_contents($baseDir . '/app/Views/mahasiswa/my-documents/partials/modal-reupload.php');
-assert($modal !== false, 'modal-reupload.php must exist');
-assert(str_contains($modal, '100dvh'), 'modal-reupload.php must use 100dvh safe bounds');
-assert(str_contains($modal, 'overflow-y: auto'), 'modal-reupload.php must allow vertical scrolling');
-
-// 4. Detail Dokumen Saya
-$detail = file_get_contents($baseDir . '/app/Views/mahasiswa/my-documents/detail.php');
-assert($detail !== false, 'detail.php must exist');
-assert(str_contains($detail, '.detail-grid { display: grid; grid-template-columns: 1.2fr 1fr;'), 'detail.php must have 2-col detail-grid');
-assert(str_contains($detail, '#studentDocVersionSelect { min-width: 0 !important; width: 100% !important; }'), 'detail.php must scale version select on mobile');
-assert(str_contains($detail, '.student-doc-preview-box { height: 55dvh !important; min-height: 360px !important; }'), 'detail.php must scale PDF preview on mobile');

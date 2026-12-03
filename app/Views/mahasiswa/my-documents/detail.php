@@ -112,11 +112,6 @@ $docNumber = $doc['document_number'] ?? null;
 <style>
     .detail-grid { display: grid; grid-template-columns: 1.2fr 1fr; gap: 24px; align-items: start; }
     @media (max-width: 1100px) { .detail-grid { grid-template-columns: 1fr; } }
-    @media (max-width: 576px) {
-        .student-doc-version-wrap { width: 100%; flex-direction: column; align-items: stretch !important; }
-        #studentDocVersionSelect { min-width: 0 !important; width: 100% !important; }
-        .student-doc-preview-box { height: 55dvh !important; min-height: 360px !important; }
-    }
 
     .info-row {
         display: flex; justify-content: space-between; align-items: center; gap: 24px;
@@ -250,6 +245,11 @@ $docNumber = $doc['document_number'] ?? null;
             <span id="studentTuRevisionBannerText"><?= e($activeVerMeta['banner'] ?? '') ?></span>
         </div>
 
+        <div class="pdf-preview-actions" style="margin-bottom: 12px;">
+            <a id="studentDocOpenPdfBtn" href="<?= e($pdfUrl) ?>" target="_blank" rel="noopener" class="btn btn-outline btn-sm">Buka PDF</a>
+            <a id="studentDocDownloadPdfBtn" href="<?= e($pdfUrl) ?>" download class="btn btn-outline btn-sm">Unduh PDF</a>
+        </div>
+
         <div class="student-doc-preview-box" style="width: 100%; height: 85vh; min-height: 720px; border: 1px solid var(--stroke); border-radius: 4px; overflow: hidden; background: #525659;">
             <iframe id="studentDocPreviewIframe" src="<?= e($pdfUrl) ?>#toolbar=1&navpanes=0" style="width: 100%; height: 100%; border: none;" type="application/pdf"></iframe>
         </div>
@@ -263,6 +263,14 @@ $docNumber = $doc['document_number'] ?? null;
                 const iframe = document.getElementById('studentDocPreviewIframe');
                 if (iframe && meta.url) {
                     iframe.src = meta.url;
+                }
+                const openPdfBtn = document.getElementById('studentDocOpenPdfBtn');
+                if (openPdfBtn && meta.url) {
+                    openPdfBtn.href = meta.url;
+                }
+                const downloadPdfBtn = document.getElementById('studentDocDownloadPdfBtn');
+                if (downloadPdfBtn && meta.url) {
+                    downloadPdfBtn.href = meta.url;
                 }
                 const infoEl = document.getElementById('studentDocPreviewFileInfo');
                 if (infoEl && meta.info) {
