@@ -4019,22 +4019,21 @@ body.modal-open #docIframeContainer {
     }
 
     .staff-decision-bar-sticky {
+        left: 0;
         flex-direction: column;
         align-items: stretch;
         gap: 10px;
         padding: 12px 16px;
     }
 
-    .staff-decision-bar-sticky .decision-bar-actions,
-    .staff-decision-bar-sticky .sticky-bar-actions {
+    .staff-decision-bar-sticky .decision-card-actions {
         width: 100%;
         display: flex;
         flex-wrap: wrap;
         gap: 8px;
     }
 
-    .staff-decision-bar-sticky .decision-bar-actions > *,
-    .staff-decision-bar-sticky .sticky-bar-actions > * {
+    .staff-decision-bar-sticky .decision-card-actions > * {
         flex: 1 1 auto;
         justify-content: center;
     }
@@ -4043,10 +4042,9 @@ body.modal-open #docIframeContainer {
         padding-bottom: 140px;
     }
 
-    .modal-dialog,
     .staff-modal-dialog {
-        max-height: 90vh;
-        overflow-y: auto;
+        max-height: calc(100dvh - 24px);
+        margin: 12px auto;
     }
 
     .route-step-card {
@@ -4106,9 +4104,9 @@ body.modal-open #docIframeContainer {
         text-align: left;
     }
 
-    .staff-pagination-wrapper {
+    .staff-table-footer {
         flex-direction: column;
-        align-items: center;
+        align-items: flex-start;
         gap: 10px;
     }
 
