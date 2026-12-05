@@ -114,6 +114,8 @@ class ArchiveController extends Controller {
             'datePreset'       => $dateFilter['preset'],
             'dateFrom'         => $dateFilter['input_from'],
             'dateTo'           => $dateFilter['input_to'],
+            'dateResolvedFrom' => (string) ($dateFilter['from'] ?? ''),
+            'dateResolvedTo'   => (string) ($dateFilter['to'] ?? ''),
             'documentTypes'    => $documentTypes,
             'prodiOptions'     => $prodiOptions,
             'showProdiFilter'  => $isJurusan,

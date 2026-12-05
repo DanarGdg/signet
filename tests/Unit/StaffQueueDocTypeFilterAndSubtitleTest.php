@@ -369,16 +369,21 @@ PHP, '.tmp_queue_scope_');
             RETURNING id
         ");
 
-        // Tekan trigger fallback audit saat menyiapkan fixture uji agar tidak membocorkan baris audit_logs
-        $this->db->exec("SELECT set_config('signet.audit_logged', '1', false)");
+        // Tekan trigger fallback audit secara transaction-local (ADR-0012) saat menyiapkan fixture uji
+        $this->db->beginTransaction();
         try {
+            $this->db->exec("SELECT set_config('signet.audit_logged', '1', true)");
             $insert->execute(['code' => $codeMagang, 'title' => "Uji Filter Magang {$suffix}", 'type_id' => 2]);
             $docMagangId = (int) $insert->fetchColumn();
 
             $insert->execute(['code' => $codeMbkm, 'title' => "Uji Filter MBKM {$suffix}", 'type_id' => 3]);
             $docMbkmId = (int) $insert->fetchColumn();
-        } finally {
-            $this->db->exec("SELECT set_config('signet.audit_logged', '', false)");
+            $this->db->commit();
+        } catch (\Throwable $e) {
+            if ($this->db->inTransaction()) {
+                $this->db->rollBack();
+            }
+            throw $e;
         }
 
         try {
@@ -420,17 +425,22 @@ PHP, '.tmp_queue_scope_');
                 throw new RuntimeException('apiQueue Staff TU Jurusan JTM TIDAK BOLEH membocorkan dokumen JTIK meski parameter type=2 dikirim.');
             }
         } finally {
-            $this->db->exec("SELECT set_config('signet.allow_maintenance', 'on', false)");
-            $this->db->exec("SELECT set_config('signet.audit_logged', '1', false)");
+            $this->db->beginTransaction();
             try {
+                $this->db->exec("SELECT set_config('signet.allow_maintenance', 'on', true)");
+                $this->db->exec("SELECT set_config('signet.audit_logged', '1', true)");
+
                 $auditStmt = $this->db->prepare('DELETE FROM audit_logs WHERE document_id IN (:id1, :id2)');
                 $auditStmt->execute(['id1' => $docMagangId, 'id2' => $docMbkmId]);
 
                 $stmt = $this->db->prepare('DELETE FROM documents WHERE id IN (:id1, :id2)');
                 $stmt->execute(['id1' => $docMagangId, 'id2' => $docMbkmId]);
-            } finally {
-                $this->db->exec("SELECT set_config('signet.audit_logged', '', false)");
-                $this->db->exec("SELECT set_config('signet.allow_maintenance', '', false)");
+                $this->db->commit();
+            } catch (\Throwable $e) {
+                if ($this->db->inTransaction()) {
+                    $this->db->rollBack();
+                }
+                throw $e;
             }
         }
     }

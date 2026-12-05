@@ -632,13 +632,18 @@ PHP, '.tmp_archive_dt_');
             throw new RuntimeException('Tombol Terapkan dan Reset tidak ditemukan pada popover Tanggal.');
         }
 
-        // 2. Uji label ringkas untuk preset cepat (7d) & propagasi ke 4 tab
+        // 2. Uji label ringkas untuk preset cepat (7d) & propagasi ke 4 tab + atribut rentang teresolusi
         $html7d = $this->renderArchiveIndexHtml(1002, [
             'year'        => '2026',
             'date_preset' => '7d',
         ]);
         if (!preg_match('/<button[^>]*id="archiveDateTrigger"[^>]*>.*?Tanggal:\s*7 hari terakhir.*?<\/button>/si', $html7d)) {
             throw new RuntimeException('Label pemicu #archiveDateTrigger harus mencerminkan "Tanggal: 7 hari terakhir" saat date_preset=7d.');
+        }
+        $resolved7d = Archive::resolveDateFilter('7d');
+        if (!str_contains($html7d, 'data-resolved-from="' . $resolved7d['from'] . '"')
+            || !str_contains($html7d, 'data-resolved-to="' . $resolved7d['to'] . '"')) {
+            throw new RuntimeException('Input tersembunyi #archiveDatePresetInput harus mengekspos data-resolved-from dan data-resolved-to agar pergantian Tahun tidak mereset preset tahun berjalan yang tidak berkonflik.');
         }
         foreach (['semua', 'menunggu_ttd', 'selesai', 'dibatalkan'] as $tabKey) {
             if (!preg_match('/href="[^"]*\/staff\/archive\?[^"]*date_preset=7d[^"]*tab=' . $tabKey . '[^"]*"/i', $html7d)

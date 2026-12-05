@@ -37,6 +37,8 @@ if (!in_array($datePreset, ['semua', 'today', '7d', '30d', 'this_month', 'custom
 }
 $dateFrom = trim((string) ($dateFrom ?? ''));
 $dateTo = trim((string) ($dateTo ?? ''));
+$dateResolvedFrom = trim((string) ($dateResolvedFrom ?? $dateFrom));
+$dateResolvedTo = trim((string) ($dateResolvedTo ?? $dateTo));
 if ($datePreset === 'custom' && $dateFrom === '' && $dateTo === '') {
     $datePreset = 'semua';
 }
@@ -175,7 +177,7 @@ if ($unitType === 'jurusan' && $academicUnitName !== '') {
     <div style="background: transparent; margin-bottom: 20px;">
         <form id="archiveFilterForm" action="<?= base_url('/staff/archive') ?>" method="GET" style="margin: 0; display: flex; flex-direction: column; gap: 12px;">
             <input type="hidden" name="tab" value="<?= e($tab) ?>">
-            <input type="hidden" name="date_preset" id="archiveDatePresetInput" value="<?= e($datePreset) ?>">
+            <input type="hidden" name="date_preset" id="archiveDatePresetInput" value="<?= e($datePreset) ?>" data-resolved-from="<?= e($dateResolvedFrom) ?>" data-resolved-to="<?= e($dateResolvedTo) ?>">
 
             <!-- Search input bar -->
             <div style="position: relative; width: 100%;">
@@ -887,13 +889,13 @@ function showToast(message) {
             const chosenYear = (yearSelect.value || '').trim();
             const activePreset = (presetInput.value || 'semua').trim();
             if (chosenYear !== 'semua' && activePreset !== 'semua') {
-                let conflicts = true;
-                if (activePreset === 'custom') {
-                    const f = (fromInput.getAttribute('data-initial-value') || '').trim();
-                    const t = (toInput.getAttribute('data-initial-value') || '').trim();
-                    conflicts = !(f !== '' && t !== '' && f.slice(0, 4) === chosenYear && t.slice(0, 4) === chosenYear);
-                }
-                if (conflicts) {
+                const resolvedFrom = (presetInput.getAttribute('data-resolved-from') || '').trim();
+                const resolvedTo = (presetInput.getAttribute('data-resolved-to') || '').trim();
+                const fitsChosenYear = resolvedFrom !== ''
+                    && resolvedTo !== ''
+                    && resolvedFrom.slice(0, 4) === chosenYear
+                    && resolvedTo.slice(0, 4) === chosenYear;
+                if (!fitsChosenYear) {
                     presetInput.value = 'semua';
                     fromInput.value = '';
                     toInput.value = '';
