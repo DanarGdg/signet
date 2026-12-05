@@ -491,18 +491,36 @@ class DocumentType extends Model {
         return array_values(array_unique($markers));
     }
 
+    /**
+     * Mengklasifikasikan label jabatan struktural ke token kanonis ('kajur' | 'kaprodi' | 'sekjur' | null).
+     */
+    public static function classifyStructuralRole(string $role): ?string {
+        $normalized = strtolower(trim($role));
+        if (str_contains($normalized, 'kajur')
+            || str_contains($normalized, 'ketua jurusan')
+            || str_contains($normalized, 'kepala jurusan')) {
+            return 'kajur';
+        }
+        if (str_contains($normalized, 'kaprodi')
+            || str_contains($normalized, 'ketua prodi')
+            || str_contains($normalized, 'ketua program studi')
+            || str_contains($normalized, 'kepala prodi')
+            || str_contains($normalized, 'kepala program studi')) {
+            return 'kaprodi';
+        }
+        if (str_contains($normalized, 'sekjur')
+            || str_contains($normalized, 'sekretaris jurusan')) {
+            return 'sekjur';
+        }
+        return null;
+    }
+
     public static function signatureMarkerForRole(string $role): string {
-        $normalizedRole = strtolower($role);
-        if (str_contains($normalizedRole, 'kajur')
-            || str_contains($normalizedRole, 'ketua jurusan')
-            || str_contains($normalizedRole, 'kepala jurusan')) {
+        $structuralRole = self::classifyStructuralRole($role);
+        if ($structuralRole === 'kajur') {
             return '{{ttd_kajur}}';
         }
-        if (str_contains($normalizedRole, 'kaprodi')
-            || str_contains($normalizedRole, 'ketua prodi')
-            || str_contains($normalizedRole, 'ketua program studi')
-            || str_contains($normalizedRole, 'kepala prodi')
-            || str_contains($normalizedRole, 'kepala program studi')) {
+        if ($structuralRole === 'kaprodi') {
             return '{{ttd_kaprodi}}';
         }
 

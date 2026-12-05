@@ -217,7 +217,7 @@ class StaffSubmission extends Model {
                 $position = 'Dosen';
             }
 
-            $isSigner = self::isKajurRole(strtolower($position));
+            $isSigner = DocumentType::classifyStructuralRole($position) === 'kajur';
 
             return [
                 'id'               => (int) $r['id'],
@@ -286,7 +286,7 @@ class StaffSubmission extends Model {
                 && $preferredUnitId > 0
                 && $jurusanId !== null
                 && $preferredUnitId !== $jurusanId
-                && self::isKaprodiRole(strtolower(trim($roleLabelRaw)))
+                && DocumentType::classifyStructuralRole($roleLabelRaw) === 'kaprodi'
                 && $lecturerUnitId !== $preferredUnitId;
 
             if ($lecturerId <= 0 || !$isActive || !$inScope || $needsProdiMatch) {
@@ -346,27 +346,15 @@ class StaffSubmission extends Model {
         ?int $preferredUnitId,
         ?int $jurusanId
     ): ?array {
-        $normalized      = strtolower(trim($roleLabel));
-        $kaprodiPatterns = ['%kaprodi%', '%ketua prodi%', '%ketua program studi%', '%kepala prodi%', '%kepala program studi%'];
-        $kajurPatterns   = ['%kajur%', '%ketua jurusan%', '%kepala jurusan%'];
-        $sekjurPatterns  = ['%sekjur%', '%sekretaris jurusan%'];
-
-        if (self::isKaprodiRole($normalized)) {
-            $patterns     = $kaprodiPatterns;
-            $priorityUnit = $preferredUnitId;
-        } elseif (self::isKajurRole($normalized)) {
-            $patterns     = $kajurPatterns;
-            $priorityUnit = $jurusanId ?? $preferredUnitId;
-        } elseif (preg_match('/sekjur|sekretaris jurusan/', $normalized) === 1) {
-            $patterns     = $sekjurPatterns;
-            $priorityUnit = $jurusanId ?? $preferredUnitId;
-        } elseif ($roleType === 'penandatangan') {
-            $patterns     = $kajurPatterns;
-            $priorityUnit = $jurusanId ?? $preferredUnitId;
-        } else {
-            $patterns     = $kaprodiPatterns;
-            $priorityUnit = $preferredUnitId;
-        }
+        $roleKey = DocumentType::classifyStructuralRole($roleLabel)
+            ?? ($roleType === 'penandatangan' ? 'kajur' : 'kaprodi');
+        $patternsByRole = [
+            'kaprodi' => ['%kaprodi%', '%ketua prodi%', '%ketua program studi%', '%kepala prodi%', '%kepala program studi%'],
+            'kajur'   => ['%kajur%', '%ketua jurusan%', '%kepala jurusan%'],
+            'sekjur'  => ['%sekjur%', '%sekretaris jurusan%'],
+        ];
+        $patterns     = $patternsByRole[$roleKey];
+        $priorityUnit = $roleKey === 'kaprodi' ? $preferredUnitId : ($jurusanId ?? $preferredUnitId);
 
         $likeClauses = implode(' OR ', array_fill(0, count($patterns), 'LOWER(l.position) LIKE ?'));
         $sql = "SELECT l.id, l.user_id, l.name, l.position, l.academic_unit_id, au.name AS unit_name
@@ -1160,12 +1148,21 @@ class StaffSubmission extends Model {
     /**
      * Resolusi langkah persetujuan per mahasiswa untuk Pengajuan Massal berdasarkan unit akademik mahasiswa.
      *
+     * Ketika $remapKaprodiByStudentUnit bernilai true (mis. Staff TU Jurusan mengelola banyak prodi dalam satu batch),
+     * langkah Kaprodi dipetakan otomatis ke Kaprodi prodi masing-masing mahasiswa. Ketika false (Staff TU Program Studi),
+     * pilihan pejabat Kaprodi eksplisit dari Staff TU dipertahankan tanpa ditimpa diam-diam.
+     *
      * @param array<int, array<string, mixed>> $routeSteps
      * @param array<int, array<string, mixed>> $positions map position_id => position row (wajib menyertakan academic_unit_id)
      * @param array<string, mixed> $student
      * @return array<int, array<string, mixed>>
      */
-    public function resolveRouteForStudent(array $routeSteps, array $positions, array $student): array {
+    public function resolveRouteForStudent(
+        array $routeSteps,
+        array $positions,
+        array $student,
+        bool $remapKaprodiByStudentUnit = true
+    ): array {
         $studentUnitId = (int) ($student['academic_unit_id'] ?? 0);
         $studentUnit = $studentUnitId > 0
             ? $this->one("SELECT id, type, parent_id FROM academic_units WHERE id = ? LIMIT 1", [$studentUnitId])
@@ -1176,14 +1173,15 @@ class StaffSubmission extends Model {
 
         $resolvedSteps = [];
         foreach ($routeSteps as $step) {
-            $role = strtolower((string) ($step['role_label'] ?? ''));
+            $roleLabel = (string) ($step['role_label'] ?? '');
+            $roleKey   = DocumentType::classifyStructuralRole($roleLabel);
             $targetUnitId = null;
-            if (self::isKaprodiRole($role)) {
+            if ($roleKey === 'kaprodi' && $remapKaprodiByStudentUnit) {
                 if (($studentUnit['type'] ?? '') !== 'prodi') {
                     throw new \RuntimeException('Prodi mahasiswa tidak tersedia untuk menentukan Kaprodi.');
                 }
                 $targetUnitId = $studentUnitId;
-            } elseif (self::isKajurRole($role)) {
+            } elseif ($roleKey === 'kajur') {
                 $targetUnitId = ($studentUnit['type'] ?? '') === 'jurusan'
                     ? $studentUnitId
                     : (int) ($studentUnit['parent_id'] ?? 0);
@@ -1195,10 +1193,10 @@ class StaffSubmission extends Model {
                     $positions,
                     static fn(array $candidate): bool =>
                         (int) ($candidate['academic_unit_id'] ?? 0) === $targetUnitId
-                        && self::positionMatchesRole((string) ($step['role_label'] ?? ''), (string) ($candidate['short_role'] ?? ''))
+                        && self::positionMatchesRole($roleLabel, (string) ($candidate['short_role'] ?? ''))
                 ));
                 if (count($matchingPositions) !== 1) {
-                    throw new \RuntimeException('pejabat aktif ' . ($step['role_label'] ?? '') . ' tidak tersedia pada unit mahasiswa.');
+                    throw new \RuntimeException('pejabat aktif ' . $roleLabel . ' tidak tersedia pada unit mahasiswa.');
                 }
                 $position = $matchingPositions[0];
             }
@@ -1231,24 +1229,12 @@ class StaffSubmission extends Model {
         )));
     }
 
-    private static function isKaprodiRole(string $normalizedRole): bool {
-        return preg_match('/kaprodi|ketua prodi|ketua program studi|kepala prodi|kepala program studi/', $normalizedRole) === 1;
-    }
-
-    private static function isKajurRole(string $normalizedRole): bool {
-        return preg_match('/kajur|ketua jurusan|kepala jurusan/', $normalizedRole) === 1;
-    }
-
     private static function positionMatchesRole(string $role, string $position): bool {
-        $role = strtolower(trim($role));
-        $position = strtolower(trim($position));
-        if (self::isKaprodiRole($role)) {
-            return self::isKaprodiRole($position);
+        $roleKey = DocumentType::classifyStructuralRole($role);
+        if ($roleKey !== null) {
+            return DocumentType::classifyStructuralRole($position) === $roleKey;
         }
-        if (self::isKajurRole($role)) {
-            return self::isKajurRole($position);
-        }
-        return $role === $position;
+        return strtolower(trim($role)) === strtolower(trim($position));
     }
 
     /**

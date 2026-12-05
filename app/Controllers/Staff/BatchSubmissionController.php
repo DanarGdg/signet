@@ -409,7 +409,13 @@ class BatchSubmissionController extends Controller {
             }
 
             try {
-                $studentRouteSteps = $this->staffSubmissionModel->resolveRouteForStudent($routeSteps, $positions, $student);
+                $remapKaprodiByStudentUnit = strtolower(trim((string) ($context['unit_type'] ?? ''))) === 'jurusan';
+                $studentRouteSteps = $this->staffSubmissionModel->resolveRouteForStudent(
+                    $routeSteps,
+                    $positions,
+                    $student,
+                    $remapKaprodiByStudentUnit
+                );
             } catch (\RuntimeException $e) {
                 $fileResult['error'] = $e->getMessage();
                 $errors[] = $fileName . ': ' . $fileResult['error'];

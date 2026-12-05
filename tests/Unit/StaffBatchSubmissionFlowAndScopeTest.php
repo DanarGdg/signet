@@ -585,13 +585,43 @@ PHP, '.tmp_staff_batch_val_');
             );
         }
 
-        $resolvedForTi = $model->resolveRouteForStudent($routeTemplate, $positions, $tiOwn);
+        $resolvedForTi = $model->resolveRouteForStudent($routeTemplate, $positions, $tiOwn, true);
         if ((int) ($resolvedForTi[0]['position_id'] ?? 0) !== 1
             || (int) ($resolvedForTi[0]['approver_user_id'] ?? 0) !== 3
             || (int) ($resolvedForTi[1]['position_id'] ?? 0) !== 2) {
             throw new RuntimeException(
                 'Resolusi rute untuk mahasiswa TI harus memetakan Kaprodi ke Kaprodi TI (1) dan Kajur ke Kajur JTIK (2), didapat: '
                 . json_encode($resolvedForTi)
+            );
+        }
+
+        // Staff TU Program Studi (remapKaprodiByStudentUnit = false) yang secara eksplisit memilih Kaprodi prodi saudara (RKS 2005)
+        // untuk mahasiswa TI harus mempertahankan pilihan tersebut tanpa ditimpa diam-diam ke Kaprodi TI (1)
+        $explicitSiblingRoute = [
+            [
+                'step_order'       => 1,
+                'position_id'      => 2005,
+                'approver_user_id' => 2005,
+                'role_type'        => 'verifikator',
+                'role_label'       => (string) $positions[2005]['short_role'],
+                'action_type'      => 'verify',
+            ],
+            [
+                'step_order'       => 2,
+                'position_id'      => 2,
+                'approver_user_id' => 4,
+                'role_type'        => 'penandatangan',
+                'role_label'       => (string) $positions[2]['short_role'],
+                'action_type'      => 'sign',
+            ],
+        ];
+        $resolvedExplicitForProdiStaff = $model->resolveRouteForStudent($explicitSiblingRoute, $positions, $tiOwn, false);
+        if ((int) ($resolvedExplicitForProdiStaff[0]['position_id'] ?? 0) !== 2005
+            || (int) ($resolvedExplicitForProdiStaff[0]['approver_user_id'] ?? 0) !== 2005
+            || (int) ($resolvedExplicitForProdiStaff[1]['position_id'] ?? 0) !== 2) {
+            throw new RuntimeException(
+                'Staff TU Program Studi yang memilih Kaprodi prodi saudara (2005) secara eksplisit tidak boleh ditimpa diam-diam ke Kaprodi TI, didapat: '
+                . json_encode($resolvedExplicitForProdiStaff)
             );
         }
 
