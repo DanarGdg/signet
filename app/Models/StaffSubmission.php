@@ -304,10 +304,16 @@ class StaffSubmission extends Model {
     }
 
     /**
-     * Pencarian pemohon dalam cakupan jurusan Staff TU.
+     * Pencarian pemohon dalam cakupan unit Staff TU (ADR-0013).
      * @param string $type mahasiswa|dosen|internal
      */
-    public function searchApplicants(string $type, array $unitIds, string $q = '', int $limit = 20): array {
+    public function searchApplicants(
+        string $type,
+        array $unitIds,
+        string $q = '',
+        int $limit = 20,
+        ?string $unitLabelOverride = null
+    ): array {
         if ($type === 'internal') {
             return [];
         }
@@ -315,33 +321,34 @@ class StaffSubmission extends Model {
         [$sql, $params] = $this->applicantQuery($type, $unitIds);
 
         if ($q !== '') {
-            $like      = '%' . addcslashes($q, '%_\\') . '%';
-            $sql      .= " AND (t.name ILIKE ? OR t.identity ILIKE ?)";
-            $params[]  = $like;
-            $params[]  = $like;
+            $like     = '%' . addcslashes($q, '%_\\') . '%';
+            $sql     .= " AND (t.name ILIKE ? OR t.identity ILIKE ? OR (t.secondary_identity <> '' AND t.secondary_identity ILIKE ?))";
+            $params[] = $like;
+            $params[] = $like;
+            $params[] = $like;
         }
 
         $sql .= " ORDER BY t.name ASC LIMIT " . max(1, min(100, $limit));
         $rows = $this->rows($sql, $params);
 
-        return array_map(static fn(array $r): array => [
-            'id'               => (int) $r['user_id'],
-            'user_id'          => (int) $r['user_id'],
-            'name'             => (string) $r['name'],
-            'meta'             => (string) $r['identity'] . (($r['unit_name'] ?? '') !== '' ? ' — ' . $r['unit_name'] : ''),
-            'type'             => $type,
-            'academic_unit_id' => (int) $r['academic_unit_id'],
-        ], $rows);
+        return array_map(
+            fn(array $r): array => $this->formatApplicantRow($r, $type, $unitLabelOverride),
+            $rows
+        );
     }
 
-    public function findApplicant(int $id, string $type, array $unitIds): ?array {
+    public function findApplicant(
+        int $id,
+        string $type,
+        array $unitIds,
+        ?string $unitLabelOverride = null
+    ): ?array {
         if ($id <= 0 || !in_array($type, ['mahasiswa', 'dosen'], true)) {
             return null;
         }
 
         [$sql, $params] = $this->applicantQuery($type, $unitIds);
-        $sql   .= " AND (t.user_id = ? OR t.id = ?) LIMIT 1";
-        $params[] = $id;
+        $sql     .= " AND t.user_id = ? LIMIT 1";
         $params[] = $id;
 
         $row = $this->one($sql, $params);
@@ -349,11 +356,54 @@ class StaffSubmission extends Model {
             return null;
         }
 
+        return $this->formatApplicantRow($row, $type, $unitLabelOverride);
+    }
+
+    /**
+     * Cakupan ID unit pemohon dari staffContext sesuai ADR-0013.
+     *
+     * @param array<string, mixed> $ctx
+     * @return int[]
+     */
+    public function applicantScopeForContext(array $ctx, string $subjectType): array {
+        return $subjectType === 'mahasiswa'
+            ? (array) ($ctx['student_unit_ids'] ?? [])
+            : (array) ($ctx['jurusan_unit_ids'] ?? []);
+    }
+
+    /**
+     * Label unit pengganti untuk subtitle dropdown pemohon sesuai ADR-0013:
+     *   - Staff TU Program Studi pada subjek Dosen: nama Jurusan induk
+     *   - Staff TU Jurusan atau subjek selain Dosen: null (tampilkan nama Unit Akademik asli)
+     *
+     * @param array<string, mixed> $ctx
+     */
+    public function applicantUnitLabelForContext(array $ctx, string $subjectType): ?string {
+        if ($subjectType !== 'dosen') {
+            return null;
+        }
+        if (strtolower(trim((string) ($ctx['unit_type'] ?? ''))) === 'jurusan') {
+            return null;
+        }
+        $jurusanName = trim((string) ($ctx['jurusan_name'] ?? ''));
+        return $jurusanName !== '' ? $jurusanName : null;
+    }
+
+    /**
+     * @param array<string, mixed> $row
+     * @return array{id:int, user_id:int, name:string, meta:string, type:string, academic_unit_id:int}
+     */
+    private function formatApplicantRow(array $row, string $type, ?string $unitLabelOverride): array {
+        $override  = ($unitLabelOverride !== null && trim($unitLabelOverride) !== '')
+            ? trim($unitLabelOverride)
+            : null;
+        $unitLabel = $override ?? (string) ($row['unit_name'] ?? '');
+
         return [
             'id'               => (int) $row['user_id'],
             'user_id'          => (int) $row['user_id'],
             'name'             => (string) $row['name'],
-            'meta'             => (string) $row['identity'] . (($row['unit_name'] ?? '') !== '' ? ' — ' . $row['unit_name'] : ''),
+            'meta'             => (string) $row['identity'] . ($unitLabel !== '' ? ' — ' . $unitLabel : ''),
             'type'             => $type,
             'academic_unit_id' => (int) $row['academic_unit_id'],
         ];
@@ -366,23 +416,31 @@ class StaffSubmission extends Model {
 
         if ($type === 'dosen') {
             return [
-                "SELECT t.id, t.user_id, t.name, t.identity, t.academic_unit_id, au.name AS unit_name
+                "SELECT t.id, t.user_id, t.name, t.identity, t.secondary_identity, t.academic_unit_id, au.name AS unit_name
                    FROM (
-                        SELECT l.id, l.user_id, l.name, l.nip AS identity, l.academic_unit_id
+                        SELECT l.id, l.user_id, l.name, l.nip AS identity, COALESCE(l.nidn, '') AS secondary_identity, l.academic_unit_id
                           FROM lecturers l
                           JOIN users u ON u.id = l.user_id
                          WHERE u.is_active = 1
                    ) t
                    JOIN academic_units au ON au.id = t.academic_unit_id
-                  WHERE t.academic_unit_id IN ($in)",
-                $units,
+                  WHERE (
+                        t.academic_unit_id IN ($in)
+                        OR EXISTS (
+                            SELECT 1
+                              FROM lecturer_affiliations la
+                             WHERE la.lecturer_id = t.id
+                               AND la.academic_unit_id IN ($in)
+                        )
+                  )",
+                array_merge($units, $units),
             ];
         }
 
         return [
-            "SELECT t.id, t.user_id, t.name, t.identity, t.academic_unit_id, au.name AS unit_name
+            "SELECT t.id, t.user_id, t.name, t.identity, t.secondary_identity, t.academic_unit_id, au.name AS unit_name
                FROM (
-                    SELECT s.id, s.user_id, s.name, s.nim AS identity, s.academic_unit_id
+                    SELECT s.id, s.user_id, s.name, s.nim AS identity, '' AS secondary_identity, s.academic_unit_id
                       FROM students s
                       JOIN users u ON u.id = s.user_id
                      WHERE u.is_active = 1

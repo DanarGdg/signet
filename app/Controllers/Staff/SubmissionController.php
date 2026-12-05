@@ -158,19 +158,22 @@ class SubmissionController extends Controller {
 
         $selectedApplicant = null;
         if ($subjectType !== 'internal' && !empty($old['applicant_id'])) {
+            $unitLabelOverride = $this->model->applicantUnitLabelForContext($ctx, $subjectType);
             $selectedApplicant = $this->model->findApplicant(
                 (int) $old['applicant_id'],
                 $subjectType,
-                $ctx['unit_ids']
+                $this->model->applicantScopeForContext($ctx, $subjectType),
+                $unitLabelOverride
             );
             if ($selectedApplicant === null && $requestTicket && (int) $old['applicant_id'] === (int) $requestTicket['requester_id']) {
+                $ticketUnitLabel = $unitLabelOverride ?? (string) ($requestTicket['requester_unit'] ?? '');
                 $selectedApplicant = [
                     'id'               => (int) $requestTicket['requester_id'],
                     'user_id'          => (int) $requestTicket['requester_id'],
                     'name'             => (string) ($requestTicket['requester_name'] ?? 'Dosen Pemohon'),
-                    'meta'             => (string) (($requestTicket['requester_nip'] ?? '') . ' — ' . ($requestTicket['requester_unit'] ?? '')),
+                    'meta'             => (string) ($requestTicket['requester_nip'] ?? '') . ($ticketUnitLabel !== '' ? ' — ' . $ticketUnitLabel : ''),
                     'type'             => 'dosen',
-                    'academic_unit_id' => (int) ($requestTicket['academic_unit_id'] ?? $ctx['unit_id'] ?? 1),
+                    'academic_unit_id' => (int) ($ctx['jurusan_id'] ?? $requestTicket['academic_unit_id'] ?? $ctx['unit_id'] ?? 1),
                 ];
             }
         }
@@ -238,7 +241,13 @@ class SubmissionController extends Controller {
         }
 
         $q     = trim((string) $request->input('q'));
-        $items = $this->model->searchApplicants($type, $ctx['unit_ids'], $q, 20);
+        $items = $this->model->searchApplicants(
+            $type,
+            $this->model->applicantScopeForContext($ctx, $type),
+            $q,
+            20,
+            $this->model->applicantUnitLabelForContext($ctx, $type)
+        );
 
         $this->json(['items' => $items]);
     }
@@ -299,9 +308,16 @@ class SubmissionController extends Controller {
 
         // --- 3. Validasi pemohon ---
         $applicantId = (int) ($body['applicant_id'] ?? 0);
+        $applicant   = null;
         if ($subjectType === 'mahasiswa' || $subjectType === 'dosen') {
-            if ($applicantId <= 0
-                || $this->model->findApplicant($applicantId, $subjectType, $ctx['unit_ids']) === null) {
+            $applicant = $applicantId > 0
+                ? $this->model->findApplicant(
+                    $applicantId,
+                    $subjectType,
+                    $this->model->applicantScopeForContext($ctx, $subjectType)
+                )
+                : null;
+            if ($applicant === null) {
                 $errors['applicant_id'] = 'Pemohon wajib dipilih dari daftar.';
             }
         } else {
@@ -357,12 +373,11 @@ class SubmissionController extends Controller {
 
         if ($applicantType === 'unit_internal') {
             $applicantUnitId = (int) $ctx['unit_id'];
-        } else {
-            $applicant = $this->model->findApplicant($applicantId, $subjectType, $ctx['unit_ids']);
-            if ($applicant) {
-                $applicantUserId = (int) $applicant['user_id'];
-                $applicantUnitId = (int) ($applicant['academic_unit_id'] ?? $ctx['unit_id']);
-            }
+        } elseif ($applicant !== null) {
+            $applicantUserId = (int) $applicant['user_id'];
+            $applicantUnitId = $applicantType === 'dosen'
+                ? (int) $ctx['jurusan_id']
+                : (int) ($applicant['academic_unit_id'] ?? $ctx['unit_id']);
         }
 
         // Bangun langkah persetujuan
