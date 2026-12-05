@@ -5,6 +5,7 @@
  */
 
 /**
+ * @var array<string, mixed>|null       $academicUnit   data Unit Akademik Staff TU yang sedang login
  * @var string                          $unitType       'prodi' atau 'jurusan'
  * @var string                          $tab            needs_review|in_progress|completed|rejected
  * @var string                          $search         kata kunci pencarian
@@ -13,6 +14,7 @@
  * @var array<int, array<string, mixed>> $documents
  * @var array<string, int>              $counts
  */
+$academicUnit  = $academicUnit ?? null;
 $unitType      = $unitType ?? 'prodi';
 $tab           = $tab ?? 'needs_review';
 $search        = $search ?? '';
@@ -21,10 +23,10 @@ $documentTypes = $documentTypes ?? [];
 $documents     = $documents ?? [];
 $counts        = $counts ?? [];
 
-$unitTitle = ($unitType === 'jurusan') ? 'Jurusan' : 'Teknik Informatika';
+$unitName = trim((string) ($academicUnit['name'] ?? ''));
 $descText = ($unitType === 'jurusan')
-    ? 'Periksa dan teruskan dokumen yang diajukan mahasiswa seluruh program studi di bawah Jurusan.'
-    : 'Periksa dan teruskan dokumen yang diajukan mahasiswa Teknik Informatika.';
+    ? 'Periksa dan teruskan dokumen yang diajukan mahasiswa seluruh program studi di bawah ' . ($unitName !== '' ? $unitName : 'Jurusan') . '.'
+    : 'Periksa dan teruskan dokumen yang diajukan mahasiswa ' . ($unitName !== '' ? $unitName : 'Program Studi') . '.';
 ?>
 
 <div class="staff-queue-container">

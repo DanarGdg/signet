@@ -18,6 +18,8 @@ class DocumentType extends Model {
     public const REVIEW_SCOPE_NONE = 'none';
     public const REVIEW_SCOPE_DOSEN = 'dosen';
 
+    public const CODE_LAINNYA_DOSEN = 'SYS-LAINNYA-DOSEN';
+
     public const FLOW_STEP_DIPERIKSA_TU = 'Diperiksa TU';
     public const FLOW_STEP_DOSEN_TUJUAN = 'Dosen Tujuan';
     public const FLOW_STEP_TANDA_TANGAN_MANDIRI = 'Tanda Tangan Mandiri';
@@ -512,6 +514,60 @@ class DocumentType extends Model {
         }
         $stmt = $this->db->query("SELECT * FROM {$this->table} WHERE is_active = 1 AND code <> 'SYS-LAINNYA-DOSEN' ORDER BY name ASC");
         return array_map([$this, 'hydrateRuleFields'], $stmt->fetchAll());
+    }
+
+    /**
+     * Mengambil daftar Jenis Dokumen aktif untuk dropdown filter Antrean Dokumen Staff TU,
+     * diselaraskan dengan Lingkup Pemeriksaan (review_scope) dan Unit Akademik akun Staff TU.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    public function getActiveTypesForStaffQueue(int $academicUnitId, string $unitType = 'prodi'): array {
+        if ($academicUnitId <= 0) {
+            return [];
+        }
+
+        $normalizedUnitType = strtolower(trim($unitType));
+        $params = [
+            'category'      => self::CATEGORY_PEJABAT,
+            'excluded_code' => self::CODE_LAINNYA_DOSEN,
+            'unit_id'       => $academicUnitId,
+        ];
+
+        if ($normalizedUnitType === 'jurusan') {
+            $scopeClause = 'dt.review_scope IN (:scope_jurusan, :scope_prodi)';
+            $params['scope_jurusan'] = self::REVIEW_SCOPE_JURUSAN;
+            $params['scope_prodi'] = self::REVIEW_SCOPE_PRODI;
+            $unitPredicate = 'dt.academic_unit_id IS NULL OR dt.academic_unit_id = :unit_id OR dt.academic_unit_id IN (SELECT child.id FROM academic_units child WHERE child.parent_id = :parent_unit_id)';
+            $params['parent_unit_id'] = $academicUnitId;
+        } else {
+            $parentJurusanId = $this->resolveParentJurusanId($academicUnitId);
+            $scopeClause = 'dt.review_scope = :scope_prodi';
+            $params['scope_prodi'] = self::REVIEW_SCOPE_PRODI;
+            $unitPredicate = 'dt.academic_unit_id IS NULL OR dt.academic_unit_id = :unit_id';
+            if ($parentJurusanId !== null) {
+                $unitPredicate .= ' OR dt.academic_unit_id = :parent_jurusan_id';
+                $params['parent_jurusan_id'] = $parentJurusanId;
+            }
+        }
+
+        $sql = "
+            SELECT dt.*,
+                   au.name AS academic_unit_name,
+                   au.type AS academic_unit_type
+            FROM {$this->table} dt
+            LEFT JOIN academic_units au ON au.id = dt.academic_unit_id
+            WHERE dt.is_active = 1
+              AND dt.category = :category
+              AND dt.code <> :excluded_code
+              AND {$scopeClause}
+              AND ({$unitPredicate})
+            ORDER BY dt.name ASC
+        ";
+
+        $stmt = $this->db->prepare($sql);
+        $stmt->execute($params);
+        return array_map([$this, 'hydrateRuleFields'], $stmt->fetchAll(PDO::FETCH_ASSOC));
     }
 
     /**
