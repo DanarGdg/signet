@@ -15,7 +15,37 @@
  * @var string $year
  * @var string $docType
  * @var string $prodi
+ * @var array<int, array{id:int, name:string, code?:string}> $documentTypes
+ * @var array<int, array{id:int, code:string, name:string}> $prodiOptions
+ * @var bool $showProdiFilter
+ * @var string $unitType
+ * @var string $academicUnitName
+ * @var string $jurusanName
  */
+$documentTypes = is_array($documentTypes ?? null) ? $documentTypes : [];
+$prodiOptions = is_array($prodiOptions ?? null) ? $prodiOptions : [];
+$showProdiFilter = (bool) ($showProdiFilter ?? false);
+$unitType = strtolower(trim((string) ($unitType ?? 'prodi')));
+$academicUnitName = trim((string) ($academicUnitName ?? ''));
+$jurusanName = trim((string) ($jurusanName ?? ''));
+
+$formatJurusanLabel = static function (string $name): string {
+    return preg_match('/^jurusan\b/i', $name) ? $name : 'Jurusan ' . $name;
+};
+
+if ($unitType === 'jurusan' && $academicUnitName !== '') {
+    $archiveSubtitle = 'Kelola dan telusuri arsip surat resmi di lingkungan ' . $formatJurusanLabel($academicUnitName) . '.';
+} elseif ($academicUnitName !== '') {
+    $prodiDisplay = preg_match('/^(program\s+studi|prodi)\b/i', $academicUnitName)
+        ? $academicUnitName
+        : 'Program Studi ' . $academicUnitName;
+    $jurusanDisplay = $jurusanName !== '' ? $formatJurusanLabel($jurusanName) : '';
+    $archiveSubtitle = 'Kelola dan telusuri arsip surat resmi mahasiswa ' . $prodiDisplay
+        . ($jurusanDisplay !== '' && strcasecmp($jurusanDisplay, $prodiDisplay) !== 0 ? ' serta dosen ' . $jurusanDisplay : '')
+        . '.';
+} else {
+    $archiveSubtitle = 'Kelola dan telusuri arsip surat resmi di lingkungan Unit Akademik Anda.';
+}
 ?>
 
 <div class="staff-queue-container" style="max-width: 1200px; margin: 0 auto; padding: 24px 20px;">
@@ -23,7 +53,7 @@
     <div class="staff-page-header" style="margin-bottom: 24px;">
         <div>
             <h1 class="staff-page-title" style="font-size: 22px; font-weight: 700; color: #1E293B; margin: 0 0 6px 0;">Arsip Surat</h1>
-            <p class="staff-page-subtitle" style="font-size: 13px; color: #64748B; margin: 0;">Periksa dan teruskan dokumen yang diajukan mahasiswa Teknik Informatika.</p>
+            <p class="staff-page-subtitle" style="font-size: 13px; color: #64748B; margin: 0;"><?= e($archiveSubtitle) ?></p>
         </div>
     </div>
 
@@ -117,25 +147,30 @@
                 <!-- Jenis dokumen: Semua -->
                 <div style="min-width: 170px;">
                     <select name="doc_type" onchange="this.form.submit()" style="width: 100%; padding: 9px 12px; border: 1px solid #DDE3EC; border-radius: 4px; font-size: 13px; background: #FFFFFF; color: #475569; font-family: inherit; cursor: pointer;">
-                        <option value="semua" <?= $docType === 'semua' ? 'selected' : '' ?>>Jenis dokumen: Semua</option>
-                        <option value="keterangan" <?= $docType === 'keterangan' ? 'selected' : '' ?>>Surat Keterangan</option>
-                        <option value="pengantar" <?= $docType === 'pengantar' ? 'selected' : '' ?>>Surat Pengantar</option>
-                        <option value="rekomendasi" <?= $docType === 'rekomendasi' ? 'selected' : '' ?>>Surat Rekomendasi</option>
-                        <option value="mbkm" <?= $docType === 'mbkm' ? 'selected' : '' ?>>Surat MBKM</option>
-                        <option value="internal" <?= $docType === 'internal' ? 'selected' : '' ?>>Surat Peminjaman Ruang</option>
-                        <option value="akademik" <?= $docType === 'akademik' ? 'selected' : '' ?>>Surat Keterangan Lulus</option>
+                        <option value="semua" <?= (string) $docType === 'semua' ? 'selected' : '' ?>>Jenis dokumen: Semua</option>
+                        <?php foreach ($documentTypes as $dtOption): ?>
+                            <?php $dtId = (string) ($dtOption['id'] ?? ''); ?>
+                            <option value="<?= e($dtId) ?>" <?= (string) $docType === $dtId ? 'selected' : '' ?>><?= e((string) ($dtOption['name'] ?? '')) ?></option>
+                        <?php endforeach; ?>
                     </select>
                 </div>
 
-                <!-- Prodi: Semua prodi -->
+                <?php if ($showProdiFilter): ?>
+                <!-- Prodi: Semua prodi (khusus Staff TU Jurusan) -->
                 <div style="min-width: 160px;">
                     <select name="prodi" onchange="this.form.submit()" style="width: 100%; padding: 9px 12px; border: 1px solid #DDE3EC; border-radius: 4px; font-size: 13px; background: #FFFFFF; color: #475569; font-family: inherit; cursor: pointer;">
-                        <option value="semua" <?= $prodi === 'semua' ? 'selected' : '' ?>>Prodi: Semua prodi</option>
-                        <option value="ti" <?= $prodi === 'ti' ? 'selected' : '' ?>>Teknik Informatika</option>
-                        <option value="tmd" <?= $prodi === 'tmd' ? 'selected' : '' ?>>Teknik Multimedia Digital</option>
-                        <option value="rks" <?= $prodi === 'rks' ? 'selected' : '' ?>>Rekayasa Keamanan Siber</option>
+                        <option value="semua" <?= (string) $prodi === 'semua' ? 'selected' : '' ?>>Prodi: Semua prodi</option>
+                        <?php foreach ($prodiOptions as $po): ?>
+                            <?php
+                                $poId = (string) ($po['id'] ?? '');
+                                $poCode = (string) ($po['code'] ?? '');
+                                $isProdiSelected = ((string) $prodi === $poId) || ($poCode !== '' && strcasecmp((string) $prodi, $poCode) === 0);
+                            ?>
+                            <option value="<?= e($poId) ?>" <?= $isProdiSelected ? 'selected' : '' ?>><?= e((string) ($po['name'] ?? '')) ?></option>
+                        <?php endforeach; ?>
                     </select>
                 </div>
+                <?php endif; ?>
 
                 <!-- Tanggal: Semua -->
                 <div style="min-width: 160px;">
@@ -163,7 +198,7 @@
             if (!empty($search)) $tabQuery['search'] = $search;
             if (!empty($year) && $year !== '2026') $tabQuery['year'] = $year;
             if (!empty($docType) && $docType !== 'semua') $tabQuery['doc_type'] = $docType;
-            if (!empty($prodi) && $prodi !== 'semua') $tabQuery['prodi'] = $prodi;
+            if ($showProdiFilter && !empty($prodi) && $prodi !== 'semua') $tabQuery['prodi'] = $prodi;
 
             $tabs = [
                 'semua'        => ['label' => 'Semua',        'count' => $counts['tab_semua'] ?? 0],
@@ -198,7 +233,7 @@
                 </svg>
             </div>
             <h3 style="font-size: 16px; font-weight: 700; color: #1E293B; margin: 0 0 6px 0;">Nomor tidak ditemukan.</h3>
-            <p style="font-size: 13px; color: #64748B; margin: 0 0 16px 0;">Periksa penulisan nomor atau ubah filter tahun dan prodi.</p>
+            <p style="font-size: 13px; color: #64748B; margin: 0 0 16px 0;"><?= $showProdiFilter ? 'Periksa penulisan nomor atau ubah filter tahun, jenis dokumen, dan prodi.' : 'Periksa penulisan nomor atau ubah filter tahun dan jenis dokumen.' ?></p>
             <a href="<?= base_url('/staff/archive') ?>" style="font-size: 13px; font-weight: 600; color: #0C7D9E; text-decoration: underline;">
                 Hapus semua filter
             </a>

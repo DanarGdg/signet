@@ -7,6 +7,7 @@ use Core\Controller;
 use Core\Request;
 use Core\Response;
 use App\Models\Archive;
+use App\Models\StaffSubmission;
 use App\Models\User;
 use App\Helpers\Session;
 
@@ -21,11 +22,35 @@ use App\Helpers\Session;
  */
 class ArchiveController extends Controller {
     private Archive $archiveModel;
+    private StaffSubmission $staffSubmissionModel;
     private User $userModel;
 
     public function __construct() {
         $this->archiveModel = new Archive();
+        $this->staffSubmissionModel = new StaffSubmission();
         $this->userModel = new User();
+    }
+
+    /**
+     * Mengambil konteks unit Staff TU (fail-closed bila tidak terpetakan ke Unit Akademik).
+     *
+     * @param array<string, mixed> $user
+     * @return array<string, mixed>
+     */
+    private function resolveUnitScope(array $user): array {
+        $ctx = $this->staffSubmissionModel->staffContext((int) ($user['id'] ?? 0));
+        if ($ctx !== null) {
+            return $ctx;
+        }
+
+        return [
+            'unit_type'         => 'prodi',
+            'unit_id'           => 0,
+            'unit_name'         => '',
+            'jurusan_id'        => 0,
+            'jurusan_name'      => '',
+            'doc_type_unit_ids' => [],
+        ];
     }
 
     /**
@@ -37,33 +62,56 @@ class ArchiveController extends Controller {
             return;
         }
 
+        $unitScope = $this->resolveUnitScope($user);
+        $isJurusan = strtolower(trim((string) ($unitScope['unit_type'] ?? ''))) === 'jurusan';
+
         $tab = (string) $request->input('tab', 'semua');
         $search = trim((string) $request->input('search', ''));
         $year = (string) $request->input('year', '2026');
-        $docType = (string) $request->input('doc_type', 'semua');
-        $prodi = (string) $request->input('prodi', 'semua');
+        $docType = trim((string) $request->input('doc_type', 'semua'));
+        if ($docType === '') {
+            $docType = 'semua';
+        }
+        $prodi = $isJurusan ? trim((string) $request->input('prodi', 'semua')) : 'semua';
+        if ($prodi === '') {
+            $prodi = 'semua';
+        }
         $page = max(1, (int) $request->input('page', 1));
         $perPage = 10;
 
-        $totalItems = $this->archiveModel->countArchives($tab, $search, $year, $docType, $prodi);
+        $docTypeUnitIds = (array) ($unitScope['doc_type_unit_ids'] ?? []);
+        $documentTypes = $docTypeUnitIds !== []
+            ? $this->staffSubmissionModel->documentTypes($docTypeUnitIds)
+            : [];
+        $prodiOptions = $isJurusan
+            ? $this->archiveModel->getActiveProdiByJurusan((int) ($unitScope['jurusan_id'] ?? 0))
+            : [];
+
+        $totalItems = $this->archiveModel->countArchives($tab, $search, $year, $docType, $prodi, $unitScope);
         $totalPages = max(1, (int) ceil($totalItems / $perPage));
         $page = min($page, $totalPages);
         $offset = ($page - 1) * $perPage;
 
-        $archives = $this->archiveModel->getArchives($tab, $search, $year, $docType, $prodi, $perPage, $offset);
-        $counts = $this->archiveModel->getCounts($year, $docType, $prodi, $search);
+        $archives = $this->archiveModel->getArchives($tab, $search, $year, $docType, $prodi, $perPage, $offset, $unitScope);
+        $counts = $this->archiveModel->getCounts($year, $docType, $prodi, $search, $unitScope);
 
         $this->render('staff.archive.index', [
-            'title'      => 'Arsip Surat',
-            'archives'   => $archives,
-            'counts'     => $counts,
-            'tab'        => $tab,
-            'search'     => $search,
-            'year'       => $year,
-            'docType'    => $docType,
-            'prodi'      => $prodi,
-            'user'       => $user,
-            'pagination' => [
+            'title'            => 'Arsip Surat',
+            'archives'         => $archives,
+            'counts'           => $counts,
+            'tab'              => $tab,
+            'search'           => $search,
+            'year'             => $year,
+            'docType'          => $docType,
+            'prodi'            => $prodi,
+            'documentTypes'    => $documentTypes,
+            'prodiOptions'     => $prodiOptions,
+            'showProdiFilter'  => $isJurusan,
+            'unitType'         => (string) ($unitScope['unit_type'] ?? 'prodi'),
+            'academicUnitName' => (string) ($unitScope['unit_name'] ?? ''),
+            'jurusanName'      => (string) ($unitScope['jurusan_name'] ?? ''),
+            'user'             => $user,
+            'pagination'       => [
                 'page'        => $page,
                 'per_page'    => $perPage,
                 'total'       => $totalItems,
@@ -81,9 +129,19 @@ class ArchiveController extends Controller {
             return;
         }
 
-        $detail = $this->archiveModel->getDetail($id);
+        $unitScope = $this->resolveUnitScope($user);
+        $detail = $this->archiveModel->getDetail($id, $unitScope);
+        if ($detail === null) {
+            $response->json([
+                'success' => false,
+                'message' => 'Dokumen arsip tidak ditemukan atau berada di luar cakupan unit Anda.',
+                'data'    => null,
+            ], 404);
+            return;
+        }
+
         $response->json([
-            'success' => $detail !== null,
+            'success' => true,
             'data'    => $detail,
         ]);
     }
