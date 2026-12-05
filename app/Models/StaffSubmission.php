@@ -41,18 +41,26 @@ class StaffSubmission extends Model {
     }
 
     /**
-     * Konteks Staff TU: data staff, unit, dan cakupan (jurusan + prodi di bawahnya).
+     * Konteks Staff TU: data staff, unit, dan pemisahan cakupan unit sesuai ADR-0013:
+     *   - doc_type_unit_ids: prodi sendiri + jurusan induk (Staff TU Program Studi) atau jurusan + semua prodi anak (Staff TU Jurusan)
+     *   - student_unit_ids:  prodi sendiri saja (Staff TU Program Studi) atau jurusan + semua prodi anak (Staff TU Jurusan)
+     *   - jurusan_unit_ids:  jurusan induk + seluruh prodi anak (bersama untuk kedua tingkat Staff TU)
+     *   - unit_ids:          alias kompatibilitas mundur untuk jurusan_unit_ids
      *
      * @return array{staff_id:int, name:string, nip:string, service_category:?string,
      *               unit_id:int, unit_name:string, unit_type:string,
-     *               jurusan_id:int, unit_ids:int[]}|null
+     *               jurusan_id:int, jurusan_name:string,
+     *               doc_type_unit_ids:int[], student_unit_ids:int[],
+     *               jurusan_unit_ids:int[], unit_ids:int[]}|null
      */
     public function staffContext(int $userId): ?array {
         $a = $this->one(
             "SELECT st.id AS staff_id, COALESCE(st.name, u.email) AS name, COALESCE(st.nip, '-') AS nip, st.service_category,
-                    au.id AS unit_id, au.name AS unit_name, au.type AS unit_type, au.parent_id
+                    au.id AS unit_id, au.name AS unit_name, au.type AS unit_type, au.parent_id,
+                    parent_au.name AS parent_unit_name
                FROM staff st
                JOIN academic_units au ON au.id = st.academic_unit_id
+               LEFT JOIN academic_units parent_au ON parent_au.id = au.parent_id
                JOIN users u ON u.id = st.user_id
               WHERE st.user_id = ?
               LIMIT 1",
@@ -65,8 +73,10 @@ class StaffSubmission extends Model {
                         COALESCE(st.name, adm.name, l.name, s.name, u.email) AS name,
                         COALESCE(st.nip, adm.nip, l.nip, s.nim, '-') AS nip,
                         COALESCE(st.service_category, 'prodi') AS service_category,
-                        au.id AS unit_id, au.name AS unit_name, au.type AS unit_type, au.parent_id
+                        au.id AS unit_id, au.name AS unit_name, au.type AS unit_type, au.parent_id,
+                        parent_au.name AS parent_unit_name
                    FROM academic_units au
+                   LEFT JOIN academic_units parent_au ON parent_au.id = au.parent_id
                    JOIN users u ON au.admin_user_id = u.id
                    LEFT JOIN staff st ON st.user_id = u.id
                    LEFT JOIN admins adm ON adm.user_id = u.id
@@ -84,13 +94,15 @@ class StaffSubmission extends Model {
                         COALESCE(st.name, adm.name, l.name, s.name, u.email) AS name,
                         COALESCE(st.nip, adm.nip, l.nip, s.nim, '-') AS nip,
                         COALESCE(st.service_category, 'jurusan') AS service_category,
-                        au.id AS unit_id, au.name AS unit_name, au.type AS unit_type, au.parent_id
+                        au.id AS unit_id, au.name AS unit_name, au.type AS unit_type, au.parent_id,
+                        parent_au.name AS parent_unit_name
                    FROM users u
                    LEFT JOIN staff st ON st.user_id = u.id
                    LEFT JOIN admins adm ON adm.user_id = u.id
                    LEFT JOIN lecturers l ON l.user_id = u.id
                    LEFT JOIN students s ON s.user_id = u.id
                    JOIN academic_units au ON au.id = COALESCE(st.academic_unit_id, l.academic_unit_id, s.academic_unit_id)
+                   LEFT JOIN academic_units parent_au ON parent_au.id = au.parent_id
                   WHERE u.id = ?
                   LIMIT 1",
                 [$userId]
@@ -100,34 +112,56 @@ class StaffSubmission extends Model {
             return null;
         }
 
-        $jurusanId = $a['unit_type'] === 'jurusan' ? (int) $a['unit_id'] : (int) ($a['parent_id'] ?? $a['unit_id']);
-        $unitIds   = [$jurusanId];
-        foreach ($this->rows("SELECT id FROM academic_units WHERE parent_id = ?", [$jurusanId]) as $r) {
-            $unitIds[] = (int) $r['id'];
+        $unitId      = (int) $a['unit_id'];
+        $unitType    = (string) $a['unit_type'];
+        $isJurusan   = strtolower(trim($unitType)) === 'jurusan';
+        $jurusanId   = $isJurusan ? $unitId : (int) ($a['parent_id'] ?? $unitId);
+        $jurusanName = $isJurusan
+            ? (string) $a['unit_name']
+            : (string) ($a['parent_unit_name'] ?? $a['unit_name']);
+
+        $jurusanUnitIds = [$jurusanId];
+        foreach ($this->rows("SELECT id FROM academic_units WHERE parent_id = ? ORDER BY id ASC", [$jurusanId]) as $r) {
+            $jurusanUnitIds[] = (int) $r['id'];
         }
+        $jurusanUnitIds = array_values(array_unique($jurusanUnitIds));
+
+        $docTypeUnitIds = $isJurusan
+            ? $jurusanUnitIds
+            : array_values(array_unique([$unitId, $jurusanId]));
+        $studentUnitIds = $isJurusan
+            ? $jurusanUnitIds
+            : [$unitId];
 
         return [
-            'staff_id'         => (int) $a['staff_id'],
-            'name'             => (string) $a['name'],
-            'nip'              => (string) $a['nip'],
-            'service_category' => $a['service_category'] !== null ? (string) $a['service_category'] : null,
-            'unit_id'          => (int) $a['unit_id'],
-            'unit_name'        => (string) $a['unit_name'],
-            'unit_type'        => (string) $a['unit_type'],
-            'jurusan_id'       => $jurusanId,
-            'unit_ids'         => array_values(array_unique($unitIds)),
+            'staff_id'          => (int) $a['staff_id'],
+            'name'              => (string) $a['name'],
+            'nip'               => (string) $a['nip'],
+            'service_category'  => $a['service_category'] !== null ? (string) $a['service_category'] : null,
+            'unit_id'           => $unitId,
+            'unit_name'         => (string) $a['unit_name'],
+            'unit_type'         => $unitType,
+            'jurusan_id'        => $jurusanId,
+            'jurusan_name'      => $jurusanName,
+            'doc_type_unit_ids' => $docTypeUnitIds,
+            'student_unit_ids'  => $studentUnitIds,
+            'jurusan_unit_ids'  => $jurusanUnitIds,
+            'unit_ids'          => $jurusanUnitIds,
         ];
     }
 
-    /** Jenis dokumen aktif dalam cakupan unit Staff TU. */
+    /** Jenis dokumen aktif berkategori pejabat dalam cakupan unit Staff TU (ADR-0013). */
     public function documentTypes(array $unitIds): array {
         $units = $unitIds ?: [0];
         $rows  = $this->rows(
             "SELECT id, name, code, category
                FROM document_types
-              WHERE is_active = 1 AND (academic_unit_id IS NULL OR academic_unit_id IN (" . self::marks($units) . "))
+              WHERE is_active = 1
+                AND category = ?
+                AND COALESCE(code, '') <> ?
+                AND (academic_unit_id IS NULL OR academic_unit_id IN (" . self::marks($units) . "))
               ORDER BY name ASC",
-            $units
+            array_merge([DocumentType::CATEGORY_PEJABAT, DocumentType::CODE_LAINNYA_DOSEN], $units)
         );
 
         return array_map(static fn(array $r): array => [

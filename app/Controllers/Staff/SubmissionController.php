@@ -135,7 +135,7 @@ class SubmissionController extends Controller {
             ? (string) $old['subject_type']
             : 'mahasiswa';
 
-        $documentTypes = $this->model->documentTypes($ctx['unit_ids']);
+        $documentTypes = $this->model->documentTypes($ctx['doc_type_unit_ids']);
 
         $selectedTypeId = (int) ($old['document_type_id'] ?? $request->query('type', 0));
         if ($selectedTypeId <= 0 && $requestTicket && !empty($requestTicket['document_type_id'])) {
@@ -154,7 +154,7 @@ class SubmissionController extends Controller {
             $defaultStepsByType[$typeId] = $this->model->defaultStepsFor($typeId);
         }
 
-        $positions = $this->model->positionsFor($ctx['unit_ids']);
+        $positions = $this->model->positionsFor($ctx['jurusan_unit_ids']);
 
         $selectedApplicant = null;
         if ($subjectType !== 'internal' && !empty($old['applicant_id'])) {
@@ -286,7 +286,7 @@ class SubmissionController extends Controller {
         }
 
         // --- 2. Validasi jenis dokumen ---
-        $documentTypes = $this->model->documentTypes($ctx['unit_ids']);
+        $documentTypes = $this->model->documentTypes($ctx['doc_type_unit_ids']);
         $typeById      = [];
         foreach ($documentTypes as $type) {
             $typeById[(int) $type['id']] = $type;
@@ -310,7 +310,7 @@ class SubmissionController extends Controller {
 
         // --- 4. Validasi alur (verification_steps) ---
         $positions = [];
-        foreach ($this->model->positionsFor($ctx['unit_ids']) as $position) {
+        foreach ($this->model->positionsFor($ctx['jurusan_unit_ids']) as $position) {
             $positions[(int) $position['id']] = $position;
         }
 
