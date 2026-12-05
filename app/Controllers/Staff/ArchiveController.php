@@ -76,6 +76,13 @@ class ArchiveController extends Controller {
         if ($prodi === '') {
             $prodi = 'semua';
         }
+        $dateFilter = Archive::resolveDateFilter(
+            (string) $request->input('date_preset', ''),
+            (string) $request->input('date_from', ''),
+            (string) $request->input('date_to', '')
+        );
+        $year = Archive::adjustYearForDateFilter($year, $dateFilter);
+
         $page = max(1, (int) $request->input('page', 1));
         $perPage = 10;
 
@@ -87,13 +94,13 @@ class ArchiveController extends Controller {
             ? $this->archiveModel->getActiveProdiByJurusan((int) ($unitScope['jurusan_id'] ?? 0))
             : [];
 
-        $totalItems = $this->archiveModel->countArchives($tab, $search, $year, $docType, $prodi, $unitScope);
+        $totalItems = $this->archiveModel->countArchives($tab, $search, $year, $docType, $prodi, $unitScope, $dateFilter);
         $totalPages = max(1, (int) ceil($totalItems / $perPage));
         $page = min($page, $totalPages);
         $offset = ($page - 1) * $perPage;
 
-        $archives = $this->archiveModel->getArchives($tab, $search, $year, $docType, $prodi, $perPage, $offset, $unitScope);
-        $counts = $this->archiveModel->getCounts($year, $docType, $prodi, $search, $unitScope);
+        $archives = $this->archiveModel->getArchives($tab, $search, $year, $docType, $prodi, $perPage, $offset, $unitScope, $dateFilter);
+        $counts = $this->archiveModel->getCounts($year, $docType, $prodi, $search, $unitScope, $dateFilter);
 
         $this->render('staff.archive.index', [
             'title'            => 'Arsip Surat',
@@ -104,6 +111,9 @@ class ArchiveController extends Controller {
             'year'             => $year,
             'docType'          => $docType,
             'prodi'            => $prodi,
+            'datePreset'       => $dateFilter['preset'],
+            'dateFrom'         => $dateFilter['input_from'],
+            'dateTo'           => $dateFilter['input_to'],
             'documentTypes'    => $documentTypes,
             'prodiOptions'     => $prodiOptions,
             'showProdiFilter'  => $isJurusan,

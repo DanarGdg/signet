@@ -4,6 +4,8 @@ declare(strict_types=1);
 namespace App\Models;
 
 use Core\Model;
+use DateTimeImmutable;
+use DateTimeZone;
 use PDO;
 
 class Archive extends Model {
@@ -64,9 +66,189 @@ class Archive extends Model {
     }
 
     /**
+     * Menormalisasi parameter filter tanggal (preset cepat atau rentang kustom YYYY-MM-DD)
+     * menjadi struktur kanonik siap pakai oleh kueri model dan tampilan.
+     *
+     * @return array{preset:string, from:?string, to:?string, input_from:string, input_to:string}
+     */
+    public static function resolveDateFilter(
+        ?string $preset = 'semua',
+        ?string $dateFrom = null,
+        ?string $dateTo = null,
+        ?DateTimeImmutable $referenceDate = null
+    ): array {
+        $tz = new DateTimeZone('Asia/Jakarta');
+        $today = ($referenceDate ?? new DateTimeImmutable('today', $tz))->setTimezone($tz);
+
+        $parseYmd = static function (?string $value) use ($tz): ?string {
+            $trimmed = trim((string) ($value ?? ''));
+            if ($trimmed === '' || !preg_match('/^\d{4}-\d{2}-\d{2}$/', $trimmed)) {
+                return null;
+            }
+            $dt = DateTimeImmutable::createFromFormat('!Y-m-d', $trimmed, $tz);
+            if ($dt === false || $dt->format('Y-m-d') !== $trimmed) {
+                return null;
+            }
+            return $trimmed;
+        };
+
+        $validFrom = $parseYmd($dateFrom);
+        $validTo = $parseYmd($dateTo);
+        $rawPreset = strtolower(trim((string) ($preset ?? '')));
+
+        $allowedPresets = ['semua', 'today', '7d', '30d', 'this_month', 'custom'];
+        if ($rawPreset === '') {
+            $effectivePreset = ($validFrom !== null || $validTo !== null) ? 'custom' : 'semua';
+        } elseif (in_array($rawPreset, $allowedPresets, true)) {
+            $effectivePreset = $rawPreset;
+        } else {
+            $effectivePreset = 'semua';
+        }
+
+        if ($effectivePreset === 'today') {
+            $d = $today->format('Y-m-d');
+            return [
+                'preset'     => 'today',
+                'from'       => $d,
+                'to'         => $d,
+                'input_from' => '',
+                'input_to'   => '',
+            ];
+        }
+
+        if ($effectivePreset === '7d') {
+            return [
+                'preset'     => '7d',
+                'from'       => $today->modify('-6 days')->format('Y-m-d'),
+                'to'         => $today->format('Y-m-d'),
+                'input_from' => '',
+                'input_to'   => '',
+            ];
+        }
+
+        if ($effectivePreset === '30d') {
+            return [
+                'preset'     => '30d',
+                'from'       => $today->modify('-29 days')->format('Y-m-d'),
+                'to'         => $today->format('Y-m-d'),
+                'input_from' => '',
+                'input_to'   => '',
+            ];
+        }
+
+        if ($effectivePreset === 'this_month') {
+            return [
+                'preset'     => 'this_month',
+                'from'       => $today->format('Y-m-01'),
+                'to'         => $today->format('Y-m-t'),
+                'input_from' => '',
+                'input_to'   => '',
+            ];
+        }
+
+        if ($effectivePreset === 'custom') {
+            if ($validFrom === null && $validTo === null) {
+                return [
+                    'preset'     => 'semua',
+                    'from'       => null,
+                    'to'         => null,
+                    'input_from' => '',
+                    'input_to'   => '',
+                ];
+            }
+            if ($validFrom !== null && $validTo !== null && $validFrom > $validTo) {
+                [$validFrom, $validTo] = [$validTo, $validFrom];
+            }
+            return [
+                'preset'     => 'custom',
+                'from'       => $validFrom,
+                'to'         => $validTo,
+                'input_from' => $validFrom ?? '',
+                'input_to'   => $validTo ?? '',
+            ];
+        }
+
+        return [
+            'preset'     => 'semua',
+            'from'       => null,
+            'to'         => null,
+            'input_from' => '',
+            'input_to'   => '',
+        ];
+    }
+
+    /**
+     * Menyesuaikan filter Tahun ke 'semua' bila rentang tanggal aktif melintasi >1 tahun,
+     * bersifat batas terbuka (hanya Dari atau hanya Sampai), atau berada di luar Tahun aktif.
+     *
+     * @param array{preset?:string, from?:?string, to?:?string} $dateFilter
+     */
+    public static function adjustYearForDateFilter(string $year, array $dateFilter): string {
+        if ($year === 'semua' || !ctype_digit($year)) {
+            return $year;
+        }
+
+        $from = is_string($dateFilter['from'] ?? null) && $dateFilter['from'] !== '' ? $dateFilter['from'] : null;
+        $to = is_string($dateFilter['to'] ?? null) && $dateFilter['to'] !== '' ? $dateFilter['to'] : null;
+
+        if ($from === null && $to === null) {
+            return $year;
+        }
+
+        // Rentang terbuka (hanya Dari atau hanya Sampai) secara inheren dapat melintasi batas tahun
+        if ($from === null || $to === null) {
+            return 'semua';
+        }
+
+        $activeYear = (int) $year;
+        $fromYear = (int) substr($from, 0, 4);
+        $toYear = (int) substr($to, 0, 4);
+
+        if ($fromYear !== $toYear || $fromYear !== $activeYear || $toYear !== $activeYear) {
+            return 'semua';
+        }
+
+        return $year;
+    }
+
+    /**
+     * Membangun predikat tanggal efektif arsip:
+     * DATE(COALESCE(a.finalized_at, a.allocated_at, a.updated_at, a.submitted_at)).
+     *
+     * @param array{preset?:string, from?:?string, to?:?string}|null $dateFilter
+     * @param array<string, mixed> $params
+     */
+    private function buildDateFilterClause(?array $dateFilter, array &$params): string {
+        if ($dateFilter === null || $dateFilter === []) {
+            return '';
+        }
+
+        $from = is_string($dateFilter['from'] ?? null) && $dateFilter['from'] !== '' ? $dateFilter['from'] : null;
+        $to = is_string($dateFilter['to'] ?? null) && $dateFilter['to'] !== '' ? $dateFilter['to'] : null;
+
+        if ($from === null && $to === null) {
+            return '';
+        }
+
+        $effectiveDateExpr = 'DATE(COALESCE(a.finalized_at, a.allocated_at, a.updated_at, a.submitted_at))';
+        $clause = '';
+        if ($from !== null) {
+            $clause .= " AND {$effectiveDateExpr} >= CAST(:date_from AS DATE)";
+            $params['date_from'] = $from;
+        }
+        if ($to !== null) {
+            $clause .= " AND {$effectiveDateExpr} <= CAST(:date_to AS DATE)";
+            $params['date_to'] = $to;
+        }
+
+        return $clause;
+    }
+
+    /**
      * Membangun klausa WHERE dan parameter filter untuk query arsip.
      *
      * @param array<string, mixed>|null $unitScope
+     * @param array<string, mixed>|null $dateFilter
      * @return array{where: string, params: array<string, mixed>}
      */
     private function buildFilterWhere(
@@ -75,7 +257,8 @@ class Archive extends Model {
         ?string $year = '2026',
         ?string $docType = 'semua',
         ?string $prodi = 'semua',
-        ?array $unitScope = null
+        ?array $unitScope = null,
+        ?array $dateFilter = null
     ): array {
         $where = " WHERE 1=1";
         $params = [];
@@ -141,6 +324,9 @@ class Archive extends Model {
             $params['search'] = '%' . strtolower($search) . '%';
         }
 
+        // 6. Effective date filter (preset atau rentang kustom)
+        $where .= $this->buildDateFilterClause($dateFilter, $params);
+
         return ['where' => $where, 'params' => $params];
     }
 
@@ -176,6 +362,7 @@ class Archive extends Model {
      * Menghitung total arsip surat berdasarkan filter aktif untuk paginasi server.
      *
      * @param array<string, mixed>|null $unitScope
+     * @param array<string, mixed>|null $dateFilter
      */
     public function countArchives(
         string $tab = 'semua',
@@ -183,9 +370,10 @@ class Archive extends Model {
         ?string $year = '2026',
         ?string $docType = 'semua',
         ?string $prodi = 'semua',
-        ?array $unitScope = null
+        ?array $unitScope = null,
+        ?array $dateFilter = null
     ): int {
-        $filter = $this->buildFilterWhere($tab, $search, $year, $docType, $prodi, $unitScope);
+        $filter = $this->buildFilterWhere($tab, $search, $year, $docType, $prodi, $unitScope, $dateFilter);
         $sql = "SELECT COUNT(*) FROM {$this->table} a" . $this->archiveScopeJoins() . $filter['where'];
         $stmt = $this->db->prepare($sql);
         $stmt->execute($filter['params']);
@@ -196,6 +384,7 @@ class Archive extends Model {
      * Mengambil daftar arsip surat berdasarkan filter yang aktif dari database view v_buku_besar_arsip
      *
      * @param array<string, mixed>|null $unitScope
+     * @param array<string, mixed>|null $dateFilter
      */
     public function getArchives(
         string $tab = 'semua',
@@ -205,9 +394,10 @@ class Archive extends Model {
         ?string $prodi = 'semua',
         ?int $limit = null,
         int $offset = 0,
-        ?array $unitScope = null
+        ?array $unitScope = null,
+        ?array $dateFilter = null
     ): array {
-        $filter = $this->buildFilterWhere($tab, $search, $year, $docType, $prodi, $unitScope);
+        $filter = $this->buildFilterWhere($tab, $search, $year, $docType, $prodi, $unitScope, $dateFilter);
         $sql = "SELECT a.*, stu.class_name, stu.semester
                 FROM {$this->table} a"
             . $this->archiveScopeJoins()
@@ -229,19 +419,21 @@ class Archive extends Model {
      * Menghitung metrik ringkasan kartu dan tab arsip dari database v2
      *
      * @param array<string, mixed>|null $unitScope
+     * @param array<string, mixed>|null $dateFilter
      */
     public function getCounts(
         ?string $year = '2026',
         ?string $docType = 'semua',
         ?string $prodi = 'semua',
         ?string $search = null,
-        ?array $unitScope = null
+        ?array $unitScope = null,
+        ?array $dateFilter = null
     ): array {
-        // Tab counts dihitung berdasarkan filter dropdown/search aktif + cakupan unit
-        $tabSemua = $this->countArchives('semua', $search, $year, $docType, $prodi, $unitScope);
-        $tabMenunggu = $this->countArchives('menunggu_ttd', $search, $year, $docType, $prodi, $unitScope);
-        $tabSelesai = $this->countArchives('selesai', $search, $year, $docType, $prodi, $unitScope);
-        $tabDibatalkan = $this->countArchives('dibatalkan', $search, $year, $docType, $prodi, $unitScope);
+        // Tab counts dihitung berdasarkan filter dropdown/search/tanggal aktif + cakupan unit
+        $tabSemua = $this->countArchives('semua', $search, $year, $docType, $prodi, $unitScope, $dateFilter);
+        $tabMenunggu = $this->countArchives('menunggu_ttd', $search, $year, $docType, $prodi, $unitScope, $dateFilter);
+        $tabSelesai = $this->countArchives('selesai', $search, $year, $docType, $prodi, $unitScope, $dateFilter);
+        $tabDibatalkan = $this->countArchives('dibatalkan', $search, $year, $docType, $prodi, $unitScope, $dateFilter);
 
         // Card statistics (berdasarkan filter tahun aktif + cakupan unit)
         $yearFilter = (!empty($year) && $year !== 'semua') ? (int) $year : null;
