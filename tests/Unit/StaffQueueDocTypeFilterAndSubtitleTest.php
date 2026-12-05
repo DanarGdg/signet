@@ -157,23 +157,50 @@ PHP, '.tmp_queue_scope_');
         return trim(html_entity_decode(strip_tags($m[1]), ENT_QUOTES | ENT_HTML5, 'UTF-8'));
     }
 
-    public function testStaffProdiDropdownOnlyShowsOwnProdiParentJurusanAndGlobalLingkupPemeriksaanProdi(): void {
-        // Tambahkan sementara satu Jenis Dokumen global berlingkup pemeriksaan prodi aktif dan satu tipe prodi TI nonaktif
-        $suffix = uniqid();
-        $globalName = "Surat Uji Global Prodi {$suffix}";
-        $inactiveName = "Surat Uji Nonaktif TI {$suffix}";
-
+    /**
+     * Menyisipkan beberapa baris Jenis Dokumen sementara untuk keperluan uji.
+     *
+     * @param array<string, array{name:string, code:string, scope:string, unit_id:?int, is_active:int}> $fixtures
+     * @return array<string, int>
+     */
+    private function insertTempDocumentTypes(array $fixtures): array {
         $insert = $this->db->prepare("
             INSERT INTO document_types (name, code, category, review_scope, academic_unit_id, requires_letter_number, description, is_active)
-            VALUES (:name, :code, 'pejabat', 'prodi', :unit_id, 1, 'Uji otomatis', :is_active)
+            VALUES (:name, :code, 'pejabat', :scope, :unit_id, 1, 'Uji otomatis', :is_active)
             RETURNING id
         ");
 
-        $insert->execute(['name' => $globalName, 'code' => "TEST-GLB-PRODI-{$suffix}", 'unit_id' => null, 'is_active' => 1]);
-        $globalId = (int) $insert->fetchColumn();
+        $createdIds = [];
+        foreach ($fixtures as $key => $row) {
+            $insert->execute($row);
+            $createdIds[$key] = (int) $insert->fetchColumn();
+        }
 
-        $insert->execute(['name' => $inactiveName, 'code' => "TEST-INACTIVE-TI-{$suffix}", 'unit_id' => 2, 'is_active' => 0]);
-        $inactiveId = (int) $insert->fetchColumn();
+        return $createdIds;
+    }
+
+    /**
+     * Menghapus baris Jenis Dokumen sementara yang dibuat selama uji.
+     *
+     * @param int[] $ids
+     */
+    private function deleteTempDocumentTypes(array $ids): void {
+        if ($ids === []) {
+            return;
+        }
+        $placeholders = implode(',', array_fill(0, count($ids), '?'));
+        $stmt = $this->db->prepare("DELETE FROM document_types WHERE id IN ({$placeholders})");
+        $stmt->execute(array_values($ids));
+    }
+
+    public function testStaffProdiDropdownOnlyShowsOwnProdiParentJurusanAndGlobalLingkupPemeriksaanProdi(): void {
+        // Tambahkan sementara satu Jenis Dokumen global berlingkup pemeriksaan prodi aktif dan satu tipe prodi TI nonaktif
+        $suffix = uniqid();
+        $fixtures = [
+            'global'   => ['name' => "Surat Uji Global Prodi {$suffix}", 'code' => "TEST-GLB-PRODI-{$suffix}",   'scope' => 'prodi', 'unit_id' => null, 'is_active' => 1],
+            'inactive' => ['name' => "Surat Uji Nonaktif TI {$suffix}",  'code' => "TEST-INACTIVE-TI-{$suffix}", 'scope' => 'prodi', 'unit_id' => 2,    'is_active' => 0],
+        ];
+        $createdIds = $this->insertTempDocumentTypes($fixtures);
 
         try {
             // Staff TU Program Studi Teknik Informatika (user 1002, unit 2, parent JTIK 1)
@@ -182,7 +209,7 @@ PHP, '.tmp_queue_scope_');
             $this->assertOptionsPresent($labels, [
                 'Surat Pengantar Magang — TI',
                 'Surat Persetujuan MBKM',
-                $globalName,
+                $fixtures['global']['name'],
             ], 'Staff TU Program Studi TI');
 
             $this->assertOptionsAbsent($labels, [
@@ -195,22 +222,15 @@ PHP, '.tmp_queue_scope_');
                 'Persetujuan Pembimbing Tugas Akhir',
                 'Surat Bebas Perpustakaan / Mandiri',
                 'Pengajuan Lainnya ke Dosen',
-                $inactiveName,
+                $fixtures['inactive']['name'],
             ], 'Staff TU Program Studi TI');
         } finally {
-            $stmt = $this->db->prepare('DELETE FROM document_types WHERE id IN (:id1, :id2)');
-            $stmt->execute(['id1' => $globalId, 'id2' => $inactiveId]);
+            $this->deleteTempDocumentTypes(array_values($createdIds));
         }
     }
 
     public function testStaffJurusanAndCrossJurusanDropdownRespectUnitAndLingkupPemeriksaan(): void {
         $suffix = uniqid();
-        $insert = $this->db->prepare("
-            INSERT INTO document_types (name, code, category, review_scope, academic_unit_id, requires_letter_number, description, is_active)
-            VALUES (:name, :code, 'pejabat', :scope, :unit_id, 1, 'Uji otomatis', :is_active)
-            RETURNING id
-        ");
-
         $fixtures = [
             'global_jurusan' => ['name' => "Surat Uji Global Jurusan {$suffix}", 'code' => "TEST-GLB-JUR-{$suffix}",  'scope' => 'jurusan', 'unit_id' => null, 'is_active' => 1],
             'global_prodi'   => ['name' => "Surat Uji Global Prodi {$suffix}",   'code' => "TEST-GLB-PRD-{$suffix}",  'scope' => 'prodi',   'unit_id' => null, 'is_active' => 1],
@@ -218,12 +238,7 @@ PHP, '.tmp_queue_scope_');
             'jtm_prodi'      => ['name' => "Surat Uji D3TM Prodi {$suffix}",     'code' => "TEST-D3TM-PRD-{$suffix}", 'scope' => 'prodi',   'unit_id' => 201,  'is_active' => 1],
             'jtik_inactive'  => ['name' => "Surat Uji JTIK Nonaktif {$suffix}",  'code' => "TEST-JTIK-OFF-{$suffix}", 'scope' => 'jurusan', 'unit_id' => 1,    'is_active' => 0],
         ];
-
-        $createdIds = [];
-        foreach ($fixtures as $key => $row) {
-            $insert->execute($row);
-            $createdIds[$key] = (int) $insert->fetchColumn();
-        }
+        $createdIds = $this->insertTempDocumentTypes($fixtures);
 
         try {
             // 1. Staff TU Jurusan JTIK (user 1001, unit 1)
@@ -283,9 +298,7 @@ PHP, '.tmp_queue_scope_');
                 'Surat Persetujuan MBKM',
             ], 'Staff TU Program Studi Teknik Mesin');
         } finally {
-            $placeholders = implode(',', array_fill(0, count($createdIds), '?'));
-            $stmt = $this->db->prepare("DELETE FROM document_types WHERE id IN ({$placeholders})");
-            $stmt->execute(array_values($createdIds));
+            $this->deleteTempDocumentTypes(array_values($createdIds));
         }
     }
 
@@ -356,11 +369,17 @@ PHP, '.tmp_queue_scope_');
             RETURNING id
         ");
 
-        $insert->execute(['code' => $codeMagang, 'title' => "Uji Filter Magang {$suffix}", 'type_id' => 2]);
-        $docMagangId = (int) $insert->fetchColumn();
+        // Tekan trigger fallback audit saat menyiapkan fixture uji agar tidak membocorkan baris audit_logs
+        $this->db->exec("SELECT set_config('signet.audit_logged', '1', false)");
+        try {
+            $insert->execute(['code' => $codeMagang, 'title' => "Uji Filter Magang {$suffix}", 'type_id' => 2]);
+            $docMagangId = (int) $insert->fetchColumn();
 
-        $insert->execute(['code' => $codeMbkm, 'title' => "Uji Filter MBKM {$suffix}", 'type_id' => 3]);
-        $docMbkmId = (int) $insert->fetchColumn();
+            $insert->execute(['code' => $codeMbkm, 'title' => "Uji Filter MBKM {$suffix}", 'type_id' => 3]);
+            $docMbkmId = (int) $insert->fetchColumn();
+        } finally {
+            $this->db->exec("SELECT set_config('signet.audit_logged', '', false)");
+        }
 
         try {
             // 1. Full page load dengan ?type=2 untuk Staff TU Program Studi TI (user 1002)
@@ -402,10 +421,15 @@ PHP, '.tmp_queue_scope_');
             }
         } finally {
             $this->db->exec("SELECT set_config('signet.allow_maintenance', 'on', false)");
+            $this->db->exec("SELECT set_config('signet.audit_logged', '1', false)");
             try {
+                $auditStmt = $this->db->prepare('DELETE FROM audit_logs WHERE document_id IN (:id1, :id2)');
+                $auditStmt->execute(['id1' => $docMagangId, 'id2' => $docMbkmId]);
+
                 $stmt = $this->db->prepare('DELETE FROM documents WHERE id IN (:id1, :id2)');
                 $stmt->execute(['id1' => $docMagangId, 'id2' => $docMbkmId]);
             } finally {
+                $this->db->exec("SELECT set_config('signet.audit_logged', '', false)");
                 $this->db->exec("SELECT set_config('signet.allow_maintenance', '', false)");
             }
         }
