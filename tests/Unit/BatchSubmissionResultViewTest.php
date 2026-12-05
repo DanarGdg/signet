@@ -193,7 +193,7 @@ class BatchSubmissionResultViewTest {
         $this->assertStringContains("\$_FILES['documents']", $controller, 'Controller harus membaca file PDF yang benar-benar diunggah.');
         $this->assertStringContains('normalizeUploadedFiles($rawFiles)', $controller, 'File unggahan harus dinormalisasi sebelum divalidasi.');
         $this->assertStringContains('FileUpload::scanPdfMarkers', $controller, 'Penanda harus divalidasi dari isi PDF server-side.');
-        $this->assertStringContains('findStudentByNim($nim, $context[\'scope_unit_ids\'])', $controller, 'Mahasiswa harus dicari di cakupan unit staff.');
+        $this->assertStringContains('findStudentByNim($nim, $context[\'student_unit_ids\'])', $controller, 'Mahasiswa harus dicari di cakupan unit staff.');
         $this->assertStringContains('filenameStudentIdentity', $controller, 'Format nama file NIM_Nama harus diverifikasi pada server.');
         $this->assertStringContains('normalizeStudentName($fileIdentity[\'name\'])', $controller, 'Nama pada file harus cocok dengan nama mahasiswa di database.');
         $this->assertStringContains('normalizeStudentName(match[2])', $view, 'UI harus mengecek NIM dan nama file sebelum autofill pemohon.');

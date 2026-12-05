@@ -493,10 +493,16 @@ class DocumentType extends Model {
 
     public static function signatureMarkerForRole(string $role): string {
         $normalizedRole = strtolower($role);
-        if (str_contains($normalizedRole, 'kajur') || str_contains($normalizedRole, 'ketua jurusan')) {
+        if (str_contains($normalizedRole, 'kajur')
+            || str_contains($normalizedRole, 'ketua jurusan')
+            || str_contains($normalizedRole, 'kepala jurusan')) {
             return '{{ttd_kajur}}';
         }
-        if (str_contains($normalizedRole, 'kaprodi') || str_contains($normalizedRole, 'ketua prodi') || str_contains($normalizedRole, 'ketua program studi')) {
+        if (str_contains($normalizedRole, 'kaprodi')
+            || str_contains($normalizedRole, 'ketua prodi')
+            || str_contains($normalizedRole, 'ketua program studi')
+            || str_contains($normalizedRole, 'kepala prodi')
+            || str_contains($normalizedRole, 'kepala program studi')) {
             return '{{ttd_kaprodi}}';
         }
 

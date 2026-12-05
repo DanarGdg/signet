@@ -6,7 +6,6 @@ namespace App\Controllers\Staff;
 use App\Helpers\FileUpload;
 use App\Helpers\Flash;
 use App\Helpers\Session;
-use App\Models\AcademicUnit;
 use App\Models\DocumentType;
 use App\Models\StaffSubmission;
 use App\Models\User;
@@ -21,13 +20,11 @@ class BatchSubmissionController extends Controller {
     private const MAX_STEPS = 8;
     private const MAX_FILES = 50;
 
-    private AcademicUnit $academicUnitModel;
     private DocumentType $documentTypeModel;
     private User $userModel;
     private StaffSubmission $staffSubmissionModel;
 
     public function __construct() {
-        $this->academicUnitModel = new AcademicUnit();
         $this->documentTypeModel = new DocumentType();
         $this->userModel = new User();
         $this->staffSubmissionModel = new StaffSubmission();
@@ -36,7 +33,7 @@ class BatchSubmissionController extends Controller {
     public function index(Request $request, Response $response): void {
         $userId = (int) Session::get('user_id');
         $currentUser = $this->userModel->find($userId) ?? Session::get('user');
-        $context = $this->batchContext($userId);
+        $context = $this->staffSubmissionModel->staffContext($userId);
 
         if ($context === null) {
             Flash::set('error', 'Data Staff TU tidak ditemukan atau belum terhubung ke unit akademik.');
@@ -44,9 +41,10 @@ class BatchSubmissionController extends Controller {
             return;
         }
 
-        $unitIds = $context['scope_unit_ids'];
-        $documentTypes = $this->staffSubmissionModel->documentTypes($unitIds);
-        $positions = $this->staffSubmissionModel->positionsFor($unitIds);
+        $docTypeUnitIds  = $context['doc_type_unit_ids'];
+        $positionUnitIds = $context['jurusan_unit_ids'];
+        $documentTypes   = $this->staffSubmissionModel->documentTypes($docTypeUnitIds);
+        $positions       = $this->staffSubmissionModel->positionsFor($positionUnitIds);
         $students = array_map(static fn(array $student): array => [
             'name'      => (string) $student['name'],
             'nim_nip'   => (string) $student['nim_nip'],
@@ -58,7 +56,7 @@ class BatchSubmissionController extends Controller {
             $typeId = (int) $type['id'];
             $defaultRoutesByType[$typeId] = $this->staffSubmissionModel->defaultStepsFor(
                 $typeId,
-                $unitIds,
+                $positionUnitIds,
                 (int) $context['unit_id'],
                 (int) $context['jurusan_id']
             );
@@ -82,7 +80,7 @@ class BatchSubmissionController extends Controller {
 
     public function validate(Request $request, Response $response): void {
         $userId = (int) Session::get('user_id');
-        $context = $this->batchContext($userId);
+        $context = $this->staffSubmissionModel->staffContext($userId);
         if ($context === null) {
             $response->status(403)->json([
                 'success' => false,
@@ -113,7 +111,7 @@ class BatchSubmissionController extends Controller {
 
     public function upload(Request $request, Response $response): void {
         $userId = (int) Session::get('user_id');
-        $context = $this->batchContext($userId);
+        $context = $this->staffSubmissionModel->staffContext($userId);
         if ($context === null) {
             if ($request->isAjax()) {
                 $response->status(403)->json([
@@ -285,7 +283,7 @@ class BatchSubmissionController extends Controller {
     private function prepareBatchSubmission(array $body, array $context, array $rawFiles): array {
         $typeId = filter_var($body['document_type_id'] ?? null, FILTER_VALIDATE_INT);
         $docType = null;
-        foreach ($this->staffSubmissionModel->documentTypes($context['scope_unit_ids']) as $type) {
+        foreach ($this->staffSubmissionModel->documentTypes($context['doc_type_unit_ids']) as $type) {
             if ((int) $type['id'] === (int) $typeId) {
                 $docType = $type;
                 break;
@@ -296,7 +294,7 @@ class BatchSubmissionController extends Controller {
         }
 
         $positions = [];
-        foreach ($this->staffSubmissionModel->positionsFor($context['scope_unit_ids']) as $position) {
+        foreach ($this->staffSubmissionModel->positionsFor($context['jurusan_unit_ids']) as $position) {
             $positions[(int) $position['id']] = $position;
         }
 
@@ -385,7 +383,7 @@ class BatchSubmissionController extends Controller {
 
             $nim = trim((string) ($metadata['nim'] ?? ''));
             $student = $nim !== ''
-                ? $this->staffSubmissionModel->findStudentByNim($nim, $context['scope_unit_ids'])
+                ? $this->staffSubmissionModel->findStudentByNim($nim, $context['student_unit_ids'])
                 : null;
             if ($student === null) {
                 $fileResult['error'] = 'Mahasiswa tidak ditemukan dalam cakupan unit Anda.';
@@ -411,7 +409,7 @@ class BatchSubmissionController extends Controller {
             }
 
             try {
-                $studentRouteSteps = $this->resolveRouteForStudent($routeSteps, $positions, $student);
+                $studentRouteSteps = $this->staffSubmissionModel->resolveRouteForStudent($routeSteps, $positions, $student);
             } catch (\RuntimeException $e) {
                 $fileResult['error'] = $e->getMessage();
                 $errors[] = $fileName . ': ' . $fileResult['error'];
@@ -491,23 +489,6 @@ class BatchSubmissionController extends Controller {
         ], 'staff');
     }
 
-    private function batchContext(int $userId): ?array {
-        $context = $this->staffSubmissionModel->staffContext($userId);
-        if ($context === null) {
-            return null;
-        }
-
-        $scopeUnitIds = $context['unit_type'] === 'jurusan'
-            ? $context['unit_ids']
-            : [(int) $context['jurusan_id'], (int) $context['unit_id']];
-
-        $context['scope_unit_ids'] = array_values(array_unique(array_filter(
-            array_map('intval', $scopeUnitIds),
-            static fn(int $id): bool => $id > 0
-        )));
-        return $context;
-    }
-
     private function normalizeUploadedFiles(array $files): array {
         if (!isset($files['name']) || !is_array($files['name'])) {
             return [];
@@ -553,70 +534,6 @@ class BatchSubmissionController extends Controller {
         $normalized = str_replace('_', ' ', trim($name));
         $normalized = preg_replace('/\s+/', ' ', $normalized) ?? $normalized;
         return mb_strtolower($normalized, 'UTF-8');
-    }
-
-    private function resolveRouteForStudent(array $routeSteps, array $positions, array $student): array {
-        $studentUnitId = (int) ($student['academic_unit_id'] ?? 0);
-        $studentUnit = $this->academicUnitModel->find($studentUnitId);
-        if ($studentUnit === null) {
-            throw new \RuntimeException('unit akademik mahasiswa tidak ditemukan.');
-        }
-
-        $resolvedSteps = [];
-        foreach ($routeSteps as $step) {
-            $role = strtolower((string) $step['role_label']);
-            $targetUnitId = null;
-            if (preg_match('/kaprodi|ketua prodi|ketua program studi/', $role) === 1) {
-                if (($studentUnit['type'] ?? '') !== 'prodi') {
-                    throw new \RuntimeException('Prodi mahasiswa tidak tersedia untuk menentukan Kaprodi.');
-                }
-                $targetUnitId = $studentUnitId;
-            } elseif (preg_match('/kajur|ketua jurusan/', $role) === 1) {
-                $targetUnitId = ($studentUnit['type'] ?? '') === 'jurusan'
-                    ? $studentUnitId
-                    : (int) ($studentUnit['parent_id'] ?? 0);
-            }
-
-            $position = $positions[(int) $step['position_id']] ?? null;
-            if ($targetUnitId !== null) {
-                $matchingPositions = array_values(array_filter(
-                    $positions,
-                    static fn(array $candidate): bool =>
-                        (int) $candidate['academic_unit_id'] === $targetUnitId
-                        && self::positionMatchesRole((string) $step['role_label'], (string) $candidate['short_role'])
-                ));
-                if (count($matchingPositions) !== 1) {
-                    throw new \RuntimeException('pejabat aktif ' . $step['role_label'] . ' tidak tersedia pada unit mahasiswa.');
-                }
-                $position = $matchingPositions[0];
-            }
-
-            if ($position === null) {
-                throw new \RuntimeException('pejabat alur tidak tersedia dalam cakupan unit Anda.');
-            }
-
-            $resolvedSteps[] = [
-                'step_order'       => (int) $step['step_order'],
-                'position_id'      => (int) $position['id'],
-                'approver_user_id' => (int) $position['holder_user_id'],
-                'role_type'        => (string) $step['role_type'],
-                'role_label'       => (string) $position['short_role'],
-                'action_type'      => (string) $step['action_type'],
-            ];
-        }
-        return $resolvedSteps;
-    }
-
-    private static function positionMatchesRole(string $role, string $position): bool {
-        $role = strtolower(trim($role));
-        $position = strtolower(trim($position));
-        if (preg_match('/kaprodi|ketua prodi|ketua program studi/', $role) === 1) {
-            return preg_match('/kaprodi|ketua prodi|ketua program studi/', $position) === 1;
-        }
-        if (preg_match('/kajur|ketua jurusan/', $role) === 1) {
-            return preg_match('/kajur|ketua jurusan/', $position) === 1;
-        }
-        return $role === $position;
     }
 
     private function removeStoredFiles(array $relativePaths): void {
