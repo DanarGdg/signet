@@ -340,6 +340,21 @@ $docNumber = $doc['document_number'] ?? null;
                         Anda dapat mengajukan ulang dari halaman Dokumen Perlu Revisi.
                     </div>
                 </div>
+            <?php elseif (!empty($doc['redirected_to_tu'])): ?>
+                <div style="background: #E6F4F8; border-left: 3px solid #0C7D9E; border-radius: 4px; padding: 16px 18px; display: flex; gap: 14px; align-items: flex-start; box-shadow: 0px 1px 2px rgba(0, 0, 0, 0.05);">
+                    <img src="<?= asset('assets/icons/icon_info.svg') ?>" alt="" style="width: 22px; height: 22px; flex-shrink: 0; margin-top: 2px;">
+                    <div style="display: flex; flex-direction: column; gap: 6px; width: 100%;">
+                        <div style="font-size: 16px; font-weight: 700; color: #064559;">Pengajuan dialihkan ke Staff TU</div>
+                        <div style="font-size: 15px; color: #0C4A6E; line-height: 1.5;">
+                            <?= !empty($doc['redirect_reason']) ? e($doc['redirect_reason']) : 'Dokumen dialihkan oleh dosen ke loket pemeriksaan Staff TU untuk diproses melalui alur resmi.' ?>
+                        </div>
+                        <?php if (!empty($doc['redirect_actor_name']) || !empty($doc['redirected_at'])): ?>
+                            <div style="font-size: 14px; font-weight: 600; color: #0369A1;">
+                                <?= e($doc['redirect_actor_name'] ?? 'Dosen') ?><?= !empty($doc['redirected_at']) ? ' · ' . formatTanggalDetail($doc['redirected_at'], 'shortyear') : '' ?>
+                            </div>
+                        <?php endif; ?>
+                    </div>
+                </div>
             <?php endif; ?>
 
             <!-- Informasi Pengajuan -->
@@ -385,7 +400,7 @@ $docNumber = $doc['document_number'] ?? null;
                                 $info    = signetStepInfo($activeStep, $doc);
                                 $who     = $info['name'] . (!empty($info['sub']) && $activeStep['action'] !== 'review' ? ' · ' . $info['sub'] : '');
                                 $posText = $activeStep['action'] === 'review'
-                                    ? 'Staf TU (' . strtolower($info['active']) . ')'
+                                    ? (!empty($doc['redirected_to_tu']) ? 'Staf TU (sedang diperiksa · dialihkan oleh Dosen)' : 'Staf TU (' . strtolower($info['active']) . ')')
                                     : $who . ' (' . strtolower($info['active']) . ')';
                             } else {
                                 $posText = $badge['label'];

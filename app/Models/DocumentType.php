@@ -456,6 +456,10 @@ class DocumentType extends Model {
             return array_values(array_unique($activeMarkers));
         }
 
+        if (($docType['code'] ?? '') === 'SYS-LAINNYA-DOSEN') {
+            return ['{{ttd_dosen}}'];
+        }
+
         $markers = [];
         if (!empty($docType['requires_letter_number'])) {
             $markers[] = '{{nomor_surat}}';
@@ -490,15 +494,18 @@ class DocumentType extends Model {
     }
 
     public static function signatureMarkerForRole(string $role): string {
-        $normalizedRole = strtolower($role);
+        $normalizedRole = strtolower(trim($role));
         if (str_contains($normalizedRole, 'kajur') || str_contains($normalizedRole, 'ketua jurusan')) {
             return '{{ttd_kajur}}';
         }
         if (str_contains($normalizedRole, 'kaprodi') || str_contains($normalizedRole, 'ketua prodi') || str_contains($normalizedRole, 'ketua program studi')) {
             return '{{ttd_kaprodi}}';
         }
+        if ($normalizedRole === 'dosen' || str_contains($normalizedRole, 'dosen tujuan') || str_contains($normalizedRole, 'dosen pembimbing')) {
+            return '{{ttd_dosen}}';
+        }
 
-        $slug = strtolower((string) preg_replace('/[^a-zA-Z0-9]+/', '_', trim($role)));
+        $slug = strtolower((string) preg_replace('/[^a-zA-Z0-9]+/', '_', $normalizedRole));
         return '{{ttd_' . trim($slug, '_') . '}}';
     }
 

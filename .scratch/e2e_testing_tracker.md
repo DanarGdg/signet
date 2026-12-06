@@ -132,7 +132,7 @@ Agar tidak bolak-balik Login & Logout saat mengetes alur estafet antar-role, gun
 ### Ringkasan Progress Case Modul 3
 - [ ] **Case 1:** Alur Lancar Jaya `ACC-TA` ke Dosen Biasa (`budi.santoso@`) + Verifikasi Publik (Kode & Upload PDF)
 - [ ] **Case 2:** Jalur Bebas Template (`Lainnya`) ke Pejabat Struktural (`verifikator@`) + Tombol Cepat Kartu
-- [ ] **Case 3:** Pengalihan ke Staff TU (`Alihkan ke TU`) dari Dosen + Cek Antrean Staff TU
+- [ ] **Case 3:** Pengalihan ke Staff TU (`Alihkan ke TU`) → Staff TU `Ubah Alur` (`Dosen Pembimbing` ACC → `Kajur` TTD) → Selesai & Log Alur
 - [ ] **Case 4:** Uji PIN Salah (`000000`) & Penolakan Permanen oleh Dosen (`Tolak`) + Validasi Modal
 - [ ] **Case 5:** Uji Negatif Lengkap (Form Mahasiswa, Isolasi Lintas-Dosen/IDOR, Filter/Search, Route Guard)
 
@@ -142,65 +142,51 @@ Agar tidak bolak-balik Login & Logout saat mengetes alur estafet antar-role, gun
 
 ---
 
-## ✍️ MODUL 4: Tanda Tangan Mandiri (Self-Sign)
+## ✍️ MODUL 4: Tanda Tangan Mandiri (*Self-Sign*) — 9 Case Terpisah
 
-**Tujuan:** Memastikan baik Mahasiswa maupun Dosen dapat menandatangani dokumen PDF secara mandiri tanpa alur verifikasi pihak lain, hasilnya bisa diunduh, dan terverifikasi sebagai tanda tangan mandiri di layanan publik.
+> [!IMPORTANT]
+> Panduan langkah-demi-langkah berurutan beserta kolom catatan per langkah untuk **Modul 4** sudah dipisahkan ke dokumen khusus:
+> 👉 **[modul-4-self-sign-runbook.md](file:///d:/kuliah/semester%203/PBL%20ETTD/codes/signet/.scratch/modul-4-self-sign-runbook.md)**
 
-### Akun & Data Uji
-- `mahasiswa@politeknik.ac.id` (atau `demo2@politeknik.ac.id` yang sudah memiliki `TEST-MND-5035`)
-- `dosen@politeknik.ac.id`
+### Ringkasan Progress Case Modul 4
+- [ ] **Case 1:** Mahasiswa Happy Path (`MND-...`), Unduh, `/my-documents/self-signed`, & Verifikasi Publik (Kode & Upload PDF)
+- [ ] **Case 2:** Mahasiswa *Unconfigured* (`/register`) → Blokir Wizard → Setup Parsial TTD Kanvas → Ganti Upload Gambar → Buat PIN → TTD Pertama
+- [ ] **Case 3:** Dosen Self-Sign (`/dosen/tanda-tangan-sendiri`), `/dosen/riwayat`, & Verifikasi Publik Penandatangan Dosen
+- [ ] **Case 4:** Pagination `Riwayat Terbaru` (> 4 / 4 baris per halaman) & Filter Pencarian/Periode `/my-documents/self-signed`
+- [ ] **Case 5:** Pengaturan Ubah TTD (Validasi Format & > 2 MB) & Ubah PIN (PIN Lama Salah, PIN Lemah `111111`, PIN Sama, PIN Baru Aktif)
+- [ ] **Case 6:** Uji Negatif Upload Wizard: Non-PDF, PDF > 10 MB, PDF Rusak/Password, Tanpa Penanda & Hanya 1 Penanda (`{{ttd_saya}}` / `{{qr_verifikasi}}`)
+- [ ] **Case 7:** Uji Negatif Modal PIN (< 6 Digit, Checkbox Hukum Unchecked, PIN Salah) & Bypass Step 2 Tanpa Draft (`new=1`)
+- [ ] **Case 8:** Uji Negatif Verifikasi Publik (`not_found`), Upload PDF Mentah, & Upload PDF Hasil Modifikasi (*Tampered* / `Isi berkas berbeda`)
+- [ ] **Case 9:** Isolasi Cross-Role Guard (`Mahasiswa` ↔ `Dosen` ↔ `Staff TU` ↔ `Master Admin`) & Uji IDOR Download/Detail
 
-### Checklist Fitur Utama
-- [ ] **Self-Sign Mahasiswa (`/self-sign` → `/self-sign/create`)**
-  - Buka `/self-sign`: pastikan panel kanan menampilkan spesimen tanda tangan asli milik akun dan tanggal pembaruan yang valid.
-  - Jalankan wizard **Tanda Tangan Sendiri** (`/self-sign/create`): isi judul/kode, unggah berkas PDF, atur posisi tanda tangan, masukkan PIN `123456`, dan selesaikan penandatanganan.
-  - Pastikan dokumen baru tampil di tabel `/self-sign` dan `/my-documents/self-signed`.
-  - Klik tombol **Unduh** (file PDF terunduh valid) dan klik **Verifikasi** → menuju `/verification?code=...` dengan status **Tanda Tangan Mandiri Sah**.
-- [ ] **Self-Sign Dosen (`/dosen/tanda-tangan-sendiri` → `/dosen/tanda-tangan-sendiri/create`)**
-  - Login `dosen@politeknik.ac.id`, buka `/dosen/tanda-tangan-sendiri`, lakukan 1 kali tanda tangan mandiri penuh hingga selesai dan unduh hasilnya.
-  - Cek kode pelacakan dokumen hasil self-sign dosen di `/verification`.
-
-### 📝 Scorecard Modul 4
+### 📝 Scorecard Ringkas Modul 4
 - **Status Modul:** `[ ] Lulus Penuh` / `[ ] Lulus dengan Catatan` / `[ ] Gagal`
-- **Yang Sesuai:**
-  - ...
-- **Yang Tidak Sesuai / Bug / UI Aneh:**
-  - ...
+- **Catatan Utama:** *(Detail catatan per langkah ada di [modul-4-self-sign-runbook.md](file:///d:/kuliah/semester%203/PBL%20ETTD/codes/signet/.scratch/modul-4-self-sign-runbook.md))*
 
 ---
 
-## 📨 MODUL 5: Permintaan Surat Dinas Dosen & Pengajuan Staff TU
+## 📨 MODUL 5: Permintaan Surat Dinas Dosen & Pengajuan Staff TU — 11 Case Terpisah
 
-**Tujuan:** Menguji alur layanan Staff TU sebagai pembuat/pengelola surat dinas: permintaan surat dari dosen ke TU, pengajuan atas nama pihak lain oleh Staff TU, pengajuan massal (batch), serta penarikan pengajuan dan audit log.
+> [!IMPORTANT]
+> Panduan langkah-demi-langkah berurutan beserta kolom catatan per langkah dan titik amatan rawan bug untuk **Modul 5** sudah dipisahkan ke dokumen khusus:
+> 👉 **[modul-5-permintaan-dan-pengajuan-tu-runbook.md](file:///d:/kuliah/semester%203/PBL%20ETTD/codes/signet/.scratch/modul-5-permintaan-dan-pengajuan-tu-runbook.md)**
 
-### Akun & Data Uji
-- `rina.kartika@politeknik.ac.id` & `verifikator@politeknik.ac.id` (Dosen pemohon)
-- `stafftu@politeknik.ac.id` (Staff TU Prodi TI)
-- `agus.setiawan@politeknik.ac.id` (Staff TU Jurusan JTIK)
+### Ringkasan Progress Case Modul 5
+- [ ] **Case 1:** Dosen Minta Surat (`PMT-...` + Lampiran) → Staff TU **Kirim Langsung ke Dosen** → Dosen Unduh Hasil
+- [ ] **Case 2:** Dosen Minta Surat Opsi `Lainnya` → Staff TU **Buat Surat** Resmi (`?from_request={id}`) → TTD Kajur → Sinkronisasi `Selesai`
+- [ ] **Case 3:** Staff TU **Tolak Permintaan** → Dosen **Ajukan Ulang** (`?reapply={id}`) + **Batalkan Permintaan** Tiket `Baru` vs Blokir Tiket `Selesai`
+- [ ] **Case 4:** Staff TU **Ajukan Dokumen Atas Nama** 3 Subjek (`Mahasiswa`, `Dosen`, `Surat internal jurusan`), Lewati Pemeriksaan TU, & Filter `Atas Nama`
+- [ ] **Case 5:** **Tarik Pengajuan** (`/tarik` Sebelum vs Sesudah TTD Pertama) & Siklus **Perlu Revisi** → **Perbaiki dan Ajukan Ulang** (`?from={id}`)
+- [ ] **Case 6:** **Pengajuan Massal (*Batch*)**: Auto-Match `NIM_Nama.pdf` + Pilih Pemohon Manual → `/staff/batch/result`
+- [ ] **Case 7:** **Arsip Surat + Drawer Detail** (`/staff/archive`) & **Riwayat/Log Aktivitas 4 Tab** (`/staff/logs` + Modal Detail)
+- [ ] **Case 8:** Uji Negatif Form **Minta Surat Dosen** (Opsi `Lainnya` Kosong, Tanggal Lampau, Lampiran Salah) & Modal **Permintaan Dosen TU**
+- [ ] **Case 9:** Uji Negatif **Ajukan Dokumen Staff TU** (Field Kosong, Aturan Builder Alur, PDF Tanpa Penanda) & **Tarik Tanpa Alasan**
+- [ ] **Case 10:** Uji Negatif **Batch** (*All-or-Nothing*, Format Nama Salah, NIM Fiktif/Luar Unit, Tanpa Penanda, & Akses Langsung `/staff/batch/result`)
+- [ ] **Case 11:** Security IDOR Antar-Dosen, IDOR Antar-Staff TU, Isolasi Lintas-Jurusan (`tu.jtm@`), & *Cross-Role Route Guard*
 
-### Checklist Fitur Utama
-- [ ] **Dosen Minta Surat (`/dosen/minta-surat` → `/dosen/minta-surat/create`)**
-  - Login `rina.kartika@politeknik.ac.id`, buat permintaan surat baru lengkap dengan lampiran pendukung (PDF/DOCX/XLSX) dan pilih unit tujuan penanganan.
-  - Cek daftar di `/dosen/minta-surat`: cek tab status (`baru`, `diproses`, `menunggu_info`, `selesai`, `dialihkan`), uji tombol **Ajukan Ulang** (`?reapply` pada tiket `dialihkan`, misal di `verifikator@` pada `TEST-PMT-5005`), dan uji tombol **Batalkan** pada tiket baru jika tersedia.
-- [ ] **Pemrosesan di Staff TU (`/staff/permintaan-dosen`)**
-  - Login `stafftu@politeknik.ac.id`, buka `/staff/permintaan-dosen`, cek tiket baru dari dosen muncul + lampiran bisa diunduh.
-  - Uji jalur **Kirim Surat Langsung** (unggah/kirim file final) → cek di sisi Dosen status menjadi `selesai` dan tombol *Unduh Surat Sah* berfungsi (`/dosen/minta-surat/{id}/download`).
-  - Uji jalur **Buat Pengajuan Resmi dari Tiket** (`/staff/submissions/create?from_request={id}`) → pastikan form otomatis terisi data & lampiran tiket dosen!
-  - Uji aksi **Tolak / Alihkan** pada 1 tiket uji dengan alasan.
-- [ ] **Ajukan Dokumen Atas Nama & Pengajuan Saya (`Staff TU`)**
-  - Buka `/staff/submissions/create`: uji pencarian pemohon (`/staff/submissions/applicants`) untuk subjek **Mahasiswa**, **Dosen**, dan **Internal Unit**. Submit 1 pengajuan.
-  - Buka `/staff/pengajuan-saya/dalam-proses`, `/perlu-revisi`, `/selesai`, `/ditarik`: cek pengajuan yang dibuat sendiri oleh Staff TU muncul di sini (bukan di antrean pemeriksaan staf lain jika sesuai aturan), lalu uji aksi **Tarik Pengajuan** (`/staff/pengajuan/{id}/tarik`) → pastikan berpindah ke tab **Ditarik**.
-- [ ] **Pengajuan Massal (`/staff/batch`)**
-  - Buka `/staff/batch`: pilih jenis dokumen, unggah beberapa PDF sekaligus (`2-3` file), jalankan validasi & upload massal → cek halaman hasil `/staff/batch/result` menampilkan status per file secara jelas.
-- [ ] **Riwayat & Log Aktivitas Staff TU (`/staff/logs`)**
-  - Buka `/staff/logs`: cek ke-4 tab (`Aktivitas`, `Log Alur`, `Dokumen Langsung ke Dosen`, `Pengaturan`) beserta filter pelaku & pencarian berfungsi dengan data nyata.
-
-### 📝 Scorecard Modul 5
+### 📝 Scorecard Ringkas Modul 5
 - **Status Modul:** `[ ] Lulus Penuh` / `[ ] Lulus dengan Catatan` / `[ ] Gagal`
-- **Yang Sesuai:**
-  - ...
-- **Yang Tidak Sesuai / Bug / UI Aneh:**
-  - ...
+- **Catatan Utama:** *(Detail catatan per langkah ada di [modul-5-permintaan-dan-pengajuan-tu-runbook.md](file:///d:/kuliah/semester%203/PBL%20ETTD/codes/signet/.scratch/modul-5-permintaan-dan-pengajuan-tu-runbook.md))*
 
 ---
 

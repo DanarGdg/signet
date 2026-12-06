@@ -38,6 +38,10 @@ _Avoid_: Pemeriksa berkas (khusus untuk Staff TU)
 Peran penugasan pada tahapan akhir persetujuan dokumen yang diemban oleh Dosen atau Pejabat Struktural untuk mengesahkan surat dengan tanda tangan digital resmi.
 _Avoid_: Signer, eksekutor tanda tangan
 
+**Dosen Pembimbing**:
+Peran penugasan fungsional pada Tahapan Persetujuan Dokumen yang diemban oleh Dosen terpilih secara dinamis per dokumen, tanpa terikat jabatan struktural unit akademik.
+_Avoid_: Pembimbing luar alur, dosen bebas, verifikator fungsional
+
 **Subjek Pemohon**:
 Pihak berkepentingan yang namanya diwakili oleh dokumen resmi, mencakup Mahasiswa, Dosen, atau Unit Kelembagaan.
 _Avoid_: Pemohon tunggal, target pemohon
@@ -69,7 +73,7 @@ _Avoid_: Review scope, filter TU, batasan verifikasi, antrean lokal
 
 
 **Kode Pengajuan**:
-Pengenal alfanumerik unik yang diterbitkan saat draf dokumen pertama kali diajukan untuk pelacakan alur antrean persetujuan.
+Pengenal alfanumerik unik yang diterbitkan untuk pelacakan alur persetujuan draf surat maupun sebagai kode identifikasi dan verifikasi pada dokumen **Tanda Tangan Mandiri**.
 _Avoid_: Tracking number, submission code, kode registrasi
 
 **Nomor Surat Resmi**:
@@ -77,7 +81,7 @@ Nomor urut legal instansi yang dialokasikan secara atomik per unit dan per tahun
 _Avoid_: Nomor surat palsu, fallback number, draft number
 
 **Kredensial Penandatanganan**:
-Data otentikasi lapis kedua milik pengguna berupa spesimen tanda tangan visual dan kode PIN keamanan 6 digit terenkripsi.
+Data otentikasi lapis kedua milik **Mahasiswa** atau **Dosen** berupa spesimen tanda tangan visual dan kode PIN keamanan 6 digit terenkripsi.
 _Avoid_: TTD akun, PIN mahasiswa, PIN dosen
 
 **Tanda Tangan Digital**:
@@ -85,8 +89,9 @@ Pengesahan berkas dokumen secara elektronik oleh pejabat penandatangan melalui a
 _Avoid_: Digital signature, stempel pejabat
 
 **Tanda Tangan Mandiri**:
-Pembubuhan tanda tangan langsung pada dokumen PDF oleh pengguna tanpa melalui tahapan verifikasi pihak lain.
-_Avoid_: Self sign, tanda tangan sendiri
+Pembubuhan tanda tangan langsung pada dokumen PDF pribadi oleh **Mahasiswa** atau **Dosen** tanpa melalui tahapan verifikasi pihak lain dan di luar arsip surat resmi institusi.
+_Catatan Kompatibilitas_: Label navigasi dan judul antarmuka pengguna tetap mempertahankan teks `Tanda Tangan Sendiri` serta `Ditandatangani Sendiri` demi kesesuaian desain Figma, sedangkan model domain, dokumentasi arsitektur, dan pengujian menggunakan **Tanda Tangan Mandiri**.
+_Avoid_: Self sign, tanda tangan sendiri (sebagai istilah domain)
 
 **Verifikasi Dokumen**:
 Layanan publik untuk menguji keaslian fisik maupun digital dokumen melalui pemindaian kode QR atau input kode pelacakan.
@@ -95,6 +100,22 @@ _Avoid_: Validasi berkas, cek keabsahan surat
 **Kriteria Kelayakan Berkas Awal**:
 Daftar periksa administratif wajib yang dievaluasi oleh Staff TU (mencakup kesesuaian format template baku institusi, validitas data pemohon, dan kelengkapan penanda tanda tangan/QR) sebelum dokumen dapat diteruskan ke tahapan persetujuan pejabat verifikator.
 _Avoid_: Checklist verifikasi, verifikasi berkas
+
+**Penanda Sistem**:
+Token teks berformat khusus pada berkas dokumen yang menentukan titik penempatan otomatis tanda tangan, nomor surat resmi, atau kode QR verifikasi.
+_Avoid_: Placeholder, tag template, variabel PDF
+
+**Pengajuan Langsung ke Dosen**:
+Jalur pengajuan dokumen dari Mahasiswa yang ditujukan langsung kepada Dosen pilihan tanpa melalui pemeriksaan awal Staff TU.
+_Avoid_: Direct lecturer, jalur dosen langsung
+
+**Pengajuan Bebas Template**:
+Pengajuan Langsung ke Dosen untuk berkas di luar daftar Jenis Dokumen bertemplate resmi, yang tetap mewajibkan penyematan Penanda Sistem tanda tangan dosen.
+_Avoid_: Dokumen lainnya, custom upload, bebas penanda
+
+**Pengalihan ke Staff TU**:
+Tindakan Dosen memindahkan pengajuan dari jalur Pengajuan Langsung ke Dosen ke antrean pemeriksaan Staff TU disertai catatan alasan agar diproses melalui alur resmi pejabat.
+_Avoid_: Forward ke TU, oper ke TU, eskalasi TU
 
 
 **Revisi Dokumen**:
@@ -122,7 +143,7 @@ Berkas bukti pendukung (seperti Term of Reference/TOR, surat undangan, atau daft
 _Avoid_: Attachment dosen, berkas tambahan
 
 **Buku Besar Arsip**:
-Tampilan terintegrasi dari seluruh dokumen resmi institusi—mencakup dokumen yang telah disahkan (`signed`), dokumen yang sedang dalam antrean penandatanganan pejabat (`waiting_signature`), serta dokumen yang dibatalkan (`rejected`, `withdrawn`)—beserta nomor surat, jejak persetujuan, dan kredensial penandatangannya.
+Tampilan terintegrasi dari seluruh dokumen resmi institusi—mencakup dokumen yang telah disahkan (`signed`), dokumen yang sedang dalam antrean penandatanganan pejabat (`waiting_signature`), serta dokumen yang dibatalkan (`rejected`, `withdrawn`), tidak termasuk dokumen **Tanda Tangan Mandiri**—beserta nomor surat, jejak persetujuan, dan kredensial penandatangannya.
 _Avoid_: Tabel arsip fisik, tabel duplikat arsip, database arsip terpisah
 
 **Log Audit**:

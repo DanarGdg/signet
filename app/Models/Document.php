@@ -944,6 +944,37 @@ class Document extends Model {
         ];
         $doc['status'] = $statusMap[$doc['raw_status']] ?? $doc['raw_status'];
 
+        $redirectStmt = $this->db->prepare("
+            SELECT COALESCE(l.name, u.email, 'Dosen') AS actor_name,
+                   al.description,
+                   al.created_at
+            FROM audit_logs al
+            JOIN users u ON u.id = al.user_id
+            LEFT JOIN lecturers l ON l.user_id = u.id
+            WHERE al.document_id = :doc_id
+              AND al.action = 'FORWARD_DOCUMENT'
+              AND u.role = 'dosen'
+            ORDER BY al.id DESC
+            LIMIT 1
+        ");
+        $redirectStmt->execute(['doc_id' => $documentId]);
+        $redirectRow = $redirectStmt->fetch(\PDO::FETCH_ASSOC);
+
+        if ($redirectRow) {
+            $desc = (string) ($redirectRow['description'] ?? '');
+            $prefix = 'Dosen mengalihkan dokumen ke Staff TU: ';
+            $reason = str_starts_with($desc, $prefix) ? trim(substr($desc, strlen($prefix))) : $desc;
+            $doc['redirected_to_tu']    = true;
+            $doc['redirect_actor_name'] = (string) ($redirectRow['actor_name'] ?? 'Dosen');
+            $doc['redirect_reason']     = $reason;
+            $doc['redirected_at']       = $redirectRow['created_at'] ?? null;
+        } elseif (str_contains((string) ($doc['notes'] ?? ''), '[Dialihkan ke TU oleh Dosen]:')) {
+            $doc['redirected_to_tu'] = true;
+            if (preg_match('/\[Dialihkan ke TU oleh Dosen\]:\s*(.+)$/m', (string) $doc['notes'], $m)) {
+                $doc['redirect_reason'] = trim($m[1]);
+            }
+        }
+
         return $doc;
     }
 
@@ -964,14 +995,46 @@ class Document extends Model {
         $params['scope_owner_unit']     = $jurusanUnitId;
         $params['scope_dt_parent_unit'] = $jurusanUnitId;
 
-        return "dt.review_scope IN ('jurusan', 'prodi')
-                AND (
-                    dt.academic_unit_id = :scope_owner_unit
-                    OR dt.academic_unit_id IS NULL
-                    OR dt.academic_unit_id IN (
-                        SELECT child_dt.id FROM academic_units child_dt
-                        WHERE child_dt.parent_id = :scope_dt_parent_unit
+        return "(
+                    (
+                        dt.review_scope IN ('jurusan', 'prodi')
+                        AND (
+                            dt.academic_unit_id = :scope_owner_unit
+                            OR dt.academic_unit_id IS NULL
+                            OR dt.academic_unit_id IN (
+                                SELECT child_dt.id FROM academic_units child_dt
+                                WHERE child_dt.parent_id = :scope_dt_parent_unit
+                            )
+                        )
                     )
+                    OR (d.route_type = 'pejabat' AND dt.review_scope = 'dosen')
+                )";
+    }
+
+    /**
+     * Klausa cakupan jenis dokumen untuk Staff TU Program Studi:
+     * mencakup review_scope 'prodi' milik Prodi itu sendiri, global (NULL), Jurusan induknya,
+     * serta dokumen Pengajuan Langsung ke Dosen yang dialihkan ke Staff TU.
+     *
+     * @param array<string, int> $params
+     */
+    private function prodiReviewScopeClause(int $prodiUnitId, array &$params): string {
+        $params['scope_owner_unit']    = $prodiUnitId;
+        $params['scope_parent_lookup'] = $prodiUnitId;
+
+        return "(
+                    (
+                        dt.review_scope = 'prodi'
+                        AND (
+                            dt.academic_unit_id = :scope_owner_unit
+                            OR dt.academic_unit_id IS NULL
+                            OR dt.academic_unit_id = (
+                                SELECT parent_id FROM academic_units
+                                WHERE id = :scope_parent_lookup AND type = 'prodi'
+                            )
+                        )
+                    )
+                    OR (d.route_type = 'pejabat' AND dt.review_scope = 'dosen')
                 )";
     }
 
@@ -981,7 +1044,7 @@ class Document extends Model {
      * Aturan (lihat review_scope pada document_types):
      * - prodi  : hanya dokumen mahasiswa Prodi tersebut, dengan jenis milik Prodi/Jurusan induknya/global.
      * - jurusan: hanya jenis milik Jurusan tersebut, untuk mahasiswa Jurusan itu atau Prodi anaknya.
-     * - dosen  : tidak pernah menjadi kewenangan Staff TU.
+     * - dosen  : tidak pernah menjadi kewenangan Staff TU (kecuali bila sudah dialihkan oleh dosen ke jalur pejabat).
      *
      * @param array<string, int> $params
      */
@@ -989,7 +1052,6 @@ class Document extends Model {
         $effectiveUnit = 'COALESCE(d.applicant_academic_unit_id, s.academic_unit_id)';
 
         $params['scope_applicant_unit'] = $academicUnitId;
-        $params['scope_owner_unit'] = $academicUnitId;
 
         if (strtolower($unitType) === 'jurusan') {
             $params['scope_parent_unit'] = $academicUnitId;
@@ -1004,17 +1066,9 @@ class Document extends Model {
                       )";
         }
 
-        $params['scope_parent_lookup'] = $academicUnitId;
-        return " AND dt.review_scope = 'prodi'
-                  AND {$effectiveUnit} = :scope_applicant_unit
-                  AND (
-                      dt.academic_unit_id = :scope_owner_unit
-                      OR dt.academic_unit_id IS NULL
-                      OR dt.academic_unit_id = (
-                          SELECT parent_id FROM academic_units
-                          WHERE id = :scope_parent_lookup AND type = 'prodi'
-                      )
-                  )";
+        $dtScopeClause = $this->prodiReviewScopeClause($academicUnitId, $params);
+        return " AND {$dtScopeClause}
+                  AND {$effectiveUnit} = :scope_applicant_unit";
     }
 
     /**
@@ -1107,22 +1161,8 @@ class Document extends Model {
             $studentReviewScopeCondition = $this->jurusanReviewScopeClause((int) $unitId, $params);
         } else {
             // prodi
-            $params['scope_owner_unit']    = (int) $unitId;
-            $params['scope_parent_lookup'] = (int) $unitId;
-
             $unitCondition = "{$effectiveUnit} = :scope_applicant_unit";
-
-            $studentReviewScopeCondition = "
-                dt.review_scope = 'prodi'
-                AND (
-                    dt.academic_unit_id = :scope_owner_unit
-                    OR dt.academic_unit_id IS NULL
-                    OR dt.academic_unit_id = (
-                        SELECT parent_id FROM academic_units
-                        WHERE id = :scope_parent_lookup AND type = 'prodi'
-                    )
-                )
-            ";
+            $studentReviewScopeCondition = $this->prodiReviewScopeClause((int) $unitId, $params);
         }
 
         $sql = "

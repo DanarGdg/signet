@@ -702,7 +702,11 @@ class DocumentWorkflow {
             $stmtStep1->execute(['id' => $documentId]);
             $step1 = $stmtStep1->fetch(PDO::FETCH_ASSOC);
 
-            $nextStatus = ($step1 && ($step1['action_type'] ?? '') === 'sign')
+            if (!$step1) {
+                throw new \RuntimeException('Tentukan minimal satu pejabat verifikator atau penandatangan melalui Ubah Alur sebelum meneruskan dokumen.');
+            }
+
+            $nextStatus = (($step1['action_type'] ?? '') === 'sign')
                 ? 'waiting_signature'
                 : 'in_verification';
 

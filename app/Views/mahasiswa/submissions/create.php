@@ -563,7 +563,12 @@ $placeholderSteps = [
 
                 <div id="markerBadge" class="sf-marker sf-marker-result" role="status" aria-live="polite" style="display: none; margin-top: 12px;"></div>
 
-                <?php if ($isDocTypeSelected && $systemPlaceholders !== []): ?>
+                <?php if ($selectedTypeId === 'lainnya'): ?>
+                    <div class="sf-marker sf-marker-result" data-state="error" role="alert" style="display: block; margin-top: 12px;">
+                        <strong>Peringatan Pengajuan Bebas Template (Lainnya):</strong>
+                        Berkas PDF wajib menyematkan penanda sistem <code>{{ttd_dosen}}</code> agar tanda tangan dosen dapat dipratinjau dan dibubuhkan. Penanda <code>{{qr_verifikasi}}</code> bersifat opsional.
+                    </div>
+                <?php elseif ($isDocTypeSelected && $systemPlaceholders !== []): ?>
                     <div class="sf-marker" style="display: block; margin-top: 12px;">
                         <strong>Penanda sistem template:</strong>
                         <?= e(implode(', ', $systemPlaceholders)) ?>
@@ -619,16 +624,6 @@ $placeholderSteps = [
                         <span style="color: #0C7D9E;">Pemeriksa dapat memperbaiki format kecil sebelum dokumen diteruskan.</span>
                     </div>
                 </div>
-
-                <!-- Disclaimer jalur langsung_dosen -->
-                <?php if ($isDirectDosen): ?>
-                    <div class="sf-check-group sf-check-group--tight">
-                        <div class="sf-check sf-check--top">
-                            <input type="checkbox" name="declaration_no_stamp" id="decNoStamp" checked>
-                            <label for="decNoStamp" style="font-size: 16px;">Dokumen ini tidak memerlukan tanda tangan pejabat atau cap institusi.</label>
-                        </div>
-                    </div>
-                <?php endif; ?>
 
                 <!-- Deklarasi utama -->
                 <div class="sf-check-group">
