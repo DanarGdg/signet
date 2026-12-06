@@ -2,10 +2,13 @@
 $currentPath = (new \Core\Request())->getPath();
 $currentUser = auth_user();
 
-// Tentukan apakah user adalah Admin Jurusan
+// Tentukan apakah user adalah Staff TU Jurusan (konsisten dengan DocumentTypeController::checkAccess)
 $serviceCat = (string) ($currentUser['service_category'] ?? $currentUser['staff_service_category'] ?? '');
-$unitType = $currentUser['academic_unit_type'] ?? 'prodi';
-$isJurusanAdmin = (stripos($serviceCat, 'Jurusan') !== false || ($unitType === 'jurusan' && stripos($serviceCat, 'Prodi') === false));
+$unitType = (string) ($currentUser['academic_unit_type'] ?? 'prodi');
+$isKeuangan = stripos($serviceCat, 'Keuangan') !== false;
+$isProdi = stripos($serviceCat, 'Prodi') !== false;
+$isJurusanAdmin = !$isKeuangan && !$isProdi
+    && (stripos($serviceCat, 'Jurusan') !== false || $unitType === 'jurusan');
 ?>
 <aside class="sidebar">
     <div class="sidebar-logo">
@@ -122,8 +125,8 @@ $isJurusanAdmin = (stripos($serviceCat, 'Jurusan') !== false || ($unitType === '
             </a>
         </li>
 
-        <!-- 9. Jenis Dokumen (Khusus Admin Jurusan) -->
         <?php if ($isJurusanAdmin): ?>
+        <!-- 9. Jenis Dokumen (Khusus Staff TU Jurusan non-Keuangan) -->
         <li class="sidebar-item <?= str_starts_with($currentPath, '/staff/document-types') ? 'active' : '' ?>">
             <a href="<?= base_url('/staff/document-types') ?>">
                 <svg class="sidebar-svg-icon" width="17" height="15" viewBox="0 0 17 15" fill="none" xmlns="http://www.w3.org/2000/svg">

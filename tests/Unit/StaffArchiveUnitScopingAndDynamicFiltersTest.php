@@ -575,14 +575,14 @@ PHP, '.tmp_archive_drw_');
                 }
             }
 
-            // 2. Staff TU Jurusan JTIK (1001): boleh mhs_tmd & fallback_tmd, ditolak mhs_jtm & dosen_jtm
-            foreach (['mhs_ti' => $ids['mhs_ti'], 'mhs_tmd' => $ids['mhs_tmd'], 'fallback_tmd' => $fallbackDocId] as $label => $docId) {
+            // 2. Staff TU Jurusan JTIK (1001): boleh mhs_ti & mhs_tmd (berstatus arsip), ditolak fallback_tmd (non-arsip in_verification per ADR-0008/Tiket 07) serta mhs_jtm & dosen_jtm
+            foreach (['mhs_ti' => $ids['mhs_ti'], 'mhs_tmd' => $ids['mhs_tmd']] as $label => $docId) {
                 $resp = $this->fetchDrawerJson(1001, $docId);
                 if ($resp['status'] !== 200 || ($resp['payload']['success'] ?? false) !== true) {
                     throw new RuntimeException("Staff TU Jurusan JTIK seharusnya diizinkan membuka drawer '{$label}', didapat: " . json_encode($resp));
                 }
             }
-            foreach (['mhs_jtm' => $ids['mhs_jtm'], 'dosen_jtm' => $ids['dosen_jtm']] as $label => $docId) {
+            foreach (['fallback_tmd' => $fallbackDocId, 'mhs_jtm' => $ids['mhs_jtm'], 'dosen_jtm' => $ids['dosen_jtm']] as $label => $docId) {
                 $resp = $this->fetchDrawerJson(1001, $docId);
                 if (($resp['payload']['success'] ?? true) !== false || ($resp['payload']['data'] ?? null) !== null || $resp['status'] < 400) {
                     throw new RuntimeException("Drawer seharusnya menolak akses Staff TU Jurusan JTIK ke '{$label}', didapat: " . json_encode($resp));

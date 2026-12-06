@@ -14,9 +14,11 @@ class Notification extends Model {
      */
     public function getRecentByUser(int $userId, int $limit = 10): array {
         $stmt = $this->db->prepare("
-            SELECT * FROM {$this->table}
-            WHERE user_id = :user_id
-            ORDER BY created_at DESC
+            SELECT n.*, d.created_by AS document_created_by
+            FROM {$this->table} n
+            LEFT JOIN documents d ON d.id = n.document_id
+            WHERE n.user_id = :user_id
+            ORDER BY n.created_at DESC, n.id DESC
             LIMIT :limit
         ");
         $stmt->bindValue(':user_id', $userId, PDO::PARAM_INT);
@@ -41,12 +43,15 @@ class Notification extends Model {
      * Menandai satu notifikasi telah dibaca
      */
     public function markAsRead(int $id, int $userId): bool {
+        if ($id <= 0 || $userId <= 0) {
+            return false;
+        }
         $stmt = $this->db->prepare("
             UPDATE {$this->table} 
             SET is_read = 1
             WHERE id = :id AND user_id = :user_id
         ");
-        return $stmt->execute(['id' => $id, 'user_id' => $userId]);
+        return $stmt->execute(['id' => $id, 'user_id' => $userId]) && $stmt->rowCount() > 0;
     }
 
     /**

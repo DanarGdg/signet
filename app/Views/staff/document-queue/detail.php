@@ -605,6 +605,7 @@ $canStaffHandle = $isNeedsReview || $isRevisionFromApprover;
                 </svg>
             </button>
         </div>
+    </div>
 <?php endif; ?>
 
 <!-- Include Modals Sesuai Alur Figma -->
@@ -807,7 +808,9 @@ $canStaffHandle = $isNeedsReview || $isRevisionFromApprover;
             if (m) {
                 m.style.display = 'none';
                 m.classList.remove('active');
-                document.body.classList.remove('modal-open');
+                if (!document.querySelector('.modal-overlay.active, .staff-modal-backdrop.active')) {
+                    document.body.classList.remove('modal-open');
+                }
             }
         }
     }

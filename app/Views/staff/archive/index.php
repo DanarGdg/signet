@@ -488,7 +488,18 @@ if ($unitType === 'jurusan' && $academicUnitName !== '') {
                                         </a>
 
                                         <!-- Verification Icon -->
-                                        <a href="<?= base_url('/verification?code=' . urlencode($row['letter_number'])) ?>" title="Verifikasi Keabsahan"
+                                        <?php
+                                            $rowVerifyCode = trim((string) ($row['verification_code'] ?? ''));
+                                            if ($rowVerifyCode === '' || $rowVerifyCode === '-') {
+                                                $rowLetterNum = trim((string) ($row['letter_number'] ?? ''));
+                                                $rowSubCode = trim((string) ($row['submission_code'] ?? ''));
+                                                $rowVerifyCode = ($rowLetterNum !== '' && $rowLetterNum !== '-') ? $rowLetterNum : $rowSubCode;
+                                            }
+                                            $rowVerifyUrl = $rowVerifyCode !== ''
+                                                ? base_url('/verification?code=' . urlencode($rowVerifyCode))
+                                                : base_url('/verification');
+                                        ?>
+                                        <a href="<?= e($rowVerifyUrl) ?>" title="Verifikasi Keabsahan"
                                            style="width: 32px; height: 32px; border: 1px solid #DDE3EC; border-radius: 4px; background: #FFFFFF; color: #0C7D9E; display: inline-flex; align-items: center; justify-content: center; text-decoration: none;">
                                             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                                                 <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
@@ -726,7 +737,15 @@ function openArchiveDrawer(id) {
 }
 
 function populateDrawer(item) {
-    currentDrawerNumber = item.letter_number && item.letter_number !== '-' ? item.letter_number : '';
+    const hasOfficialNumber = Boolean(item.letter_number && String(item.letter_number).trim() !== '' && String(item.letter_number).trim() !== '-');
+    const submissionCode = (item.submission_code && String(item.submission_code).trim() !== '' && String(item.submission_code).trim() !== '-')
+        ? String(item.submission_code).trim()
+        : '';
+    const verificationCode = (item.verification_code && String(item.verification_code).trim() !== '' && String(item.verification_code).trim() !== '-')
+        ? String(item.verification_code).trim()
+        : (hasOfficialNumber ? String(item.letter_number).trim() : submissionCode);
+
+    currentDrawerNumber = hasOfficialNumber ? String(item.letter_number).trim() : '';
     document.getElementById('dLetterNumber').textContent = item.letter_number || '-';
 
     const badgeEl = document.getElementById('dStatusBadge');
@@ -735,7 +754,7 @@ function populateDrawer(item) {
     const downloadLabel = document.getElementById('dDownloadLabel');
 
     const downloadUrl = item.download_url || ('<?= base_url('/documents/download') ?>/' + item.id);
-    downloadBtn.href = downloadUrl;
+    const previewUrl = item.preview_url || ('<?= base_url('/documents/preview') ?>/' + item.id);
 
     if (item.status === 'dibatalkan') {
         badgeEl.innerHTML = '&oslash; Dibatalkan';
@@ -745,6 +764,7 @@ function populateDrawer(item) {
         document.getElementById('dCancelReason').textContent = item.cancel_reason || 'Pengajuan ditolak atau dibatalkan.';
         document.getElementById('dCancelBy').textContent = (item.cancelled_by ? 'Dibatalkan oleh ' + item.cancelled_by : 'Dibatalkan') + (item.cancelled_at ? ' · ' + item.cancelled_at : '');
         document.getElementById('dHeaderSub').textContent = item.title + (item.cancelled_at ? ' · ' + item.cancelled_at : '');
+        downloadBtn.href = downloadUrl;
         downloadLabel.textContent = 'Unduh Berkas';
     } else if (item.status === 'menunggu_ttd') {
         badgeEl.innerHTML = '&#9998; Menunggu TTD';
@@ -752,6 +772,10 @@ function populateDrawer(item) {
         badgeEl.style.color = '#B45309';
         cancelBox.style.display = 'none';
         document.getElementById('dHeaderSub').textContent = item.title + ' · ' + (item.number_taken_info || 'Menunggu TTD Pejabat');
+        downloadBtn.href = previewUrl;
+        downloadBtn.removeAttribute('download');
+        downloadBtn.setAttribute('target', '_blank');
+        downloadBtn.setAttribute('rel', 'noopener');
         downloadLabel.textContent = 'Pratinjau Draf';
     } else {
         badgeEl.innerHTML = '&#10003; Selesai';
@@ -759,6 +783,7 @@ function populateDrawer(item) {
         badgeEl.style.color = '#16A34A';
         cancelBox.style.display = 'none';
         document.getElementById('dHeaderSub').textContent = item.title + (item.published_at ? ' · Terbit ' + item.published_at : '');
+        downloadBtn.href = downloadUrl;
         downloadLabel.textContent = 'Unduh Dokumen Sah';
     }
 
@@ -770,7 +795,9 @@ function populateDrawer(item) {
     document.getElementById('dCheckedBy').textContent = item.checked_by || 'Staff TU';
     document.getElementById('dNumberTaken').textContent = item.number_taken_info || '-';
     document.getElementById('dFile').textContent = (item.file_name || 'dokumen.pdf') + ' · ' + (item.file_size || '0 KB');
-    document.getElementById('dVerifyBtn').href = '<?= base_url('/verification') ?>?code=' + encodeURIComponent(currentDrawerNumber);
+    document.getElementById('dVerifyBtn').href = verificationCode
+        ? ('<?= base_url('/verification') ?>?code=' + encodeURIComponent(verificationCode))
+        : '<?= base_url('/verification') ?>';
 
     // Render timeline
     const timelineEl = document.getElementById('dTimeline');

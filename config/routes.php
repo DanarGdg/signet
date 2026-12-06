@@ -72,6 +72,7 @@ $router->post('/settings/pin/save', [SettingsController::class, 'savePin'], ['au
 // === API Notifikasi Topbar (Phase C) ===
 $router->get('/api/notifications', [\App\Controllers\NotificationController::class, 'index'], ['auth']);
 $router->post('/api/notifications/read-all', [\App\Controllers\NotificationController::class, 'markAllRead'], ['auth', 'csrf']);
+$router->post('/api/notifications/{id}/read', [\App\Controllers\NotificationController::class, 'markRead'], ['auth', 'csrf']);
 
 // === Modul Staff TU (Rute Terdaftar untuk 4 Developer) ===
 $router->get('/staff/queue', [\App\Controllers\Staff\DocumentQueueController::class, 'index'], ['auth', 'role:staff_tu']);

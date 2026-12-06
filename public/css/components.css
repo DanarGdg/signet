@@ -99,11 +99,20 @@
 
 .topbar-bell-badge {
     position: absolute;
-    top: -2px;
-    right: -2px;
-    width: 8px;
-    height: 8px;
+    top: -6px;
+    right: -7px;
+    min-width: 18px;
+    height: 18px;
+    padding: 0 5px;
+    box-sizing: border-box;
+    display: none;
+    align-items: center;
+    justify-content: center;
     background-color: var(--danger);
+    color: var(--white);
+    font-size: 10px;
+    font-weight: 700;
+    line-height: 1;
     border-radius: 9999px;
     border: 2px solid var(--white);
 }

@@ -12,6 +12,19 @@
     let selectedDocIds = new Set();
     const currentTab = new URLSearchParams(window.location.search).get('tab') || getTabFromPath() || 'needs_review';
 
+    function appUrl(path) {
+        if (typeof window.buildAppUrl === 'function') {
+            return window.buildAppUrl(path);
+        }
+        if (/^https?:\/\//i.test(String(path || ''))) {
+            return String(path);
+        }
+        const meta = document.querySelector('meta[name="base-url"]');
+        const base = (meta ? (meta.getAttribute('content') || '') : (window.SIGNET_BASE_URL || '')).replace(/\/$/, '');
+        const normalized = String(path || '').startsWith('/') ? String(path) : `/${String(path || '')}`;
+        return `${base}${normalized}`;
+    }
+
     function getTabFromPath() {
         const path = window.location.pathname;
         if (path.includes('needs-review')) return 'needs_review';
@@ -84,7 +97,7 @@
         }
 
         try {
-            const res = await fetch(`/api/staff/queue?${params.toString()}`, {
+            const res = await fetch(appUrl(`/api/staff/queue?${params.toString()}`), {
                 headers: {
                     'Accept': 'application/json',
                     'X-Requested-With': 'XMLHttpRequest'
@@ -119,6 +132,24 @@
                             <thead></thead>
                             <tbody id="queueTableBody"></tbody>
                         </table>
+                    </div>
+                    <div class="staff-table-footer">
+                        <div class="staff-table-info" id="tablePaginationInfo">
+                            Menampilkan 0 dari 0 dokumen
+                        </div>
+                        <div class="staff-pagination-controls">
+                            <button type="button" class="btn-pagination-nav" disabled id="btnPrevPage" title="Halaman Sebelumnya">
+                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                    <polyline points="15 18 9 12 15 6"></polyline>
+                                </svg>
+                            </button>
+                            <span class="pagination-page-number active">1</span>
+                            <button type="button" class="btn-pagination-nav" disabled id="btnNextPage" title="Halaman Berikutnya">
+                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                    <polyline points="9 18 15 12 9 6"></polyline>
+                                </svg>
+                            </button>
+                        </div>
                     </div>
                 </div>
             `;
@@ -190,28 +221,32 @@
                     <th style="width: 160px; text-align: center;">STATUS</th>
                 `;
             }
-            headerCols += `<th style="width: 180px; text-align: center;">AKSI</th>`;
+            headerCols += `<th style="width: ${currentTab === 'completed' ? 170 : 100}px; text-align: center;">AKSI</th>`;
             thead.innerHTML = `<tr>${headerCols}</tr>`;
         }
 
-        // Render Rows
+        // Render Rows (selaras 1-to-1 dengan app/Views/components/data-table.php)
         tbody.innerHTML = documents.map(doc => {
-            const docId = doc.id;
+            const docId = Number(doc.id);
+            const rawDocCode = String(doc.tracking_number || doc.submission_code || '-');
             const docTitle = escapeHtml(doc.title || doc.document_type_name || 'Dokumen Tanpa Judul');
-            const docCode = escapeHtml(doc.tracking_number || doc.submission_code || '-');
+            const docCode = escapeHtml(rawDocCode);
             const studentName = escapeHtml(doc.student_name || 'Mahasiswa');
             const studentNim = escapeHtml(doc.student_nim || '-');
-            const studentProdi = escapeHtml(doc.student_prodi || 'Teknik Informatika');
-            const studentSemester = doc.student_semester || 5;
-            const studentClass = escapeHtml(doc.student_class || '5C');
+            const studentProdi = escapeHtml(doc.student_prodi || '-');
+            const studentClass = escapeHtml(doc.student_class || '-');
             const docCat = escapeHtml(doc.document_type_name || '');
             const createdAt = formatDate(doc.created_at);
             const updatedAt = formatDate(doc.updated_at || doc.created_at);
-            const letterNumber = escapeHtml(doc.letter_number || docCode);
+            const letterNumber = escapeHtml(doc.letter_number && doc.letter_number !== '-' ? doc.letter_number : '-');
             const rejectionReason = escapeHtml(doc.rejection_reason || 'Dokumen perlu diperbaiki.');
+            const detailUrl = appUrl(`/staff/queue/detail/${docId}`);
+            const downloadUrl = appUrl(`/documents/download/${docId}`);
+            const verifyUrl = appUrl(`/verification?code=${encodeURIComponent(rawDocCode)}`);
 
             const steps = Array.isArray(doc.steps) ? doc.steps : (Array.isArray(doc.approval_steps) ? doc.approval_steps : []);
-            const hasStaffTuStep = Boolean(doc.has_staff_tu_step);
+            const hasStaffTuStep = doc.has_staff_tu_step === undefined ? true : Boolean(doc.has_staff_tu_step);
+            const hasRejectedStep = Boolean(doc.has_rejected_step) && doc.has_rejected_step !== 'f' && doc.has_rejected_step !== '0' && doc.has_rejected_step !== 0;
 
             let tabCols = '';
             if (currentTab === 'needs_review') {
@@ -294,6 +329,31 @@
                     </td>
                 `;
             } else if (currentTab === 'rejected') {
+                const rowStatus = String(doc.status || '');
+                let rejectedBadgeHtml = '';
+                if (rowStatus === 'revision_needed' && hasRejectedStep) {
+                    rejectedBadgeHtml = `
+                        <div class="badge-status-pill" style="background: #FEF3C7; color: #B45309; border: 1px solid #FDE68A;">
+                            <span style="width: 6px; height: 6px; border-radius: 9999px; background: #D97706; display: inline-block;"></span>
+                            <span>Revisi dari Pejabat</span>
+                        </div>
+                    `;
+                } else if (rowStatus === 'revision_needed') {
+                    rejectedBadgeHtml = `
+                        <div class="badge-status-pill" style="background: #F1F5F9; color: #475569; border: 1px solid #CBD5E1;">
+                            <span style="width: 6px; height: 6px; border-radius: 9999px; background: #64748B; display: inline-block;"></span>
+                            <span>Menunggu Revisi Mahasiswa</span>
+                        </div>
+                    `;
+                } else {
+                    rejectedBadgeHtml = `
+                        <div class="badge-status-pill badge-rejected-pill">
+                            <span class="badge-dot-red"></span>
+                            <span>Ditolak Permanen</span>
+                        </div>
+                    `;
+                }
+
                 tabCols = `
                     <td>
                         <div class="staff-rejection-box" title="${rejectionReason}">
@@ -301,10 +361,7 @@
                         </div>
                     </td>
                     <td style="text-align: center;">
-                        <div class="badge-status-pill badge-rejected-pill">
-                            <span class="badge-dot-red"></span>
-                            <span>Ditolak</span>
-                        </div>
+                        ${rejectedBadgeHtml}
                     </td>
                 `;
             }
@@ -312,47 +369,56 @@
             let aksiCol = '';
             if (currentTab === 'completed') {
                 aksiCol = `
-                    <div class="table-action-group">
-                        <a href="/documents/download/${docId}" class="btn-action-download" title="Unduh Dokumen Sah">
-                            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <div class="staff-icon-action-group">
+                        <a href="${downloadUrl}"
+                           class="staff-icon-action staff-icon-action--tip-top"
+                           data-tooltip="Unduh Dokumen Sah" aria-label="Unduh Dokumen Sah">
+                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                                 <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
                                 <polyline points="7 10 12 15 17 10"></polyline>
                                 <line x1="12" y1="15" x2="12" y2="3"></line>
                             </svg>
-                            <span>Unduh</span>
                         </a>
-                        <a href="/verification?code=${encodeURIComponent(docCode)}" class="btn-action-verifikasi" title="Verifikasi Keaslian Dokumen">
-                            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <a href="${verifyUrl}"
+                           class="staff-icon-action staff-icon-action--outline staff-icon-action--tip-top"
+                           data-tooltip="Verifikasi Keaslian" aria-label="Verifikasi Keaslian Dokumen">
+                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                                 <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+                                <path d="m9 12 2 2 4-4"></path>
                             </svg>
-                            <span>Verifikasi</span>
                         </a>
-                        <a href="/staff/queue/detail/${docId}" class="btn-action-detail" title="Lihat Detail">
-                            <span>Detail</span>
+                        <a href="${detailUrl}"
+                           class="staff-icon-action staff-icon-action--outline staff-icon-action--tip-top"
+                           data-tooltip="Lihat Detail" aria-label="Lihat Detail">
+                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7z"></path>
+                                <circle cx="12" cy="12" r="3"></circle>
+                            </svg>
                         </a>
                     </div>
                 `;
             } else if (currentTab === 'needs_review') {
                 aksiCol = `
-                    <div class="table-action-group">
-                        <a href="/staff/queue/detail/${docId}" class="btn-action-periksa" title="Periksa Dokumen Lengkap">
-                            <span>Periksa</span>
-                            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-                                <polyline points="9 18 15 12 9 6"></polyline>
-                            </svg>
-                        </a>
-                    </div>
+                    <a href="${detailUrl}"
+                       class="staff-icon-action"
+                       data-tooltip="Periksa Dokumen" aria-label="Periksa Dokumen">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"></path>
+                            <rect x="8" y="2" width="8" height="4" rx="1" ry="1"></rect>
+                            <path d="m9 14 2 2 4-4"></path>
+                        </svg>
+                    </a>
                 `;
             } else {
                 aksiCol = `
-                    <div class="table-action-group">
-                        <a href="/staff/queue/detail/${docId}" class="btn-action-periksa" title="Lihat Detail Dokumen">
-                            <span>Lihat</span>
-                            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-                                <polyline points="9 18 15 12 9 6"></polyline>
-                            </svg>
-                        </a>
-                    </div>
+                    <a href="${detailUrl}"
+                       class="staff-icon-action"
+                       data-tooltip="Lihat Detail" aria-label="Lihat Detail Dokumen">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7z"></path>
+                            <circle cx="12" cy="12" r="3"></circle>
+                        </svg>
+                    </a>
                 `;
             }
 
@@ -360,7 +426,7 @@
                 <tr id="doc-row-${docId}" data-doc-id="${docId}">
                     <td>
                         <div class="staff-doc-title">
-                            <a href="/staff/queue/detail/${docId}" class="doc-title-link">
+                            <a href="${detailUrl}" class="doc-title-link">
                                 ${docTitle}
                             </a>
                         </div>
@@ -383,8 +449,7 @@
                         <div class="staff-user-unit">${studentProdi}</div>
                     </td>
                     <td style="text-align: center;">
-                        <div class="staff-class-badge">${studentClass}</div>
-                        <div class="staff-sub-semester">Semester ${studentSemester}</div>
+                        <div>${studentClass}</div>
                     </td>
                     ${tabCols}
                     <td style="text-align: center;">
@@ -408,10 +473,32 @@
             const v2 = cards[1].querySelector('.staff-stat-value');
             const v3 = cards[2].querySelector('.staff-stat-value');
             const v4 = cards[3].querySelector('.staff-stat-value');
-            if (v1) v1.textContent = counts.needs_review || 0;
-            if (v2) v2.textContent = counts.in_progress || 0;
-            if (v3) v3.textContent = counts.waiting_signature || 0;
-            if (v4) v4.textContent = counts.completed_today || 0;
+            if (v1) v1.textContent = String(counts.needs_review || 0);
+            if (v2) v2.textContent = String(counts.in_progress || 0);
+            if (v3) v3.textContent = String(counts.waiting_signature || 0);
+            if (v4) v4.textContent = String(counts.completed_today || 0);
+        }
+
+        const orderedTabKeys = ['needs_review', 'in_progress', 'completed', 'rejected'];
+        const tabItems = document.querySelectorAll('.staff-tab-item');
+        if (tabItems.length > 0) {
+            tabItems.forEach((tabEl, idx) => {
+                const badge = tabEl.querySelector('.staff-tab-badge');
+                if (!badge) return;
+                const key = (tabEl.dataset && tabEl.dataset.tab)
+                    || (tabEl.getAttribute && tabEl.getAttribute('data-tab'))
+                    || orderedTabKeys[idx];
+                if (key && Object.prototype.hasOwnProperty.call(counts, key)) {
+                    badge.textContent = String(counts[key] || 0);
+                }
+            });
+        } else {
+            const tabBadges = document.querySelectorAll('.staff-tab-badge');
+            orderedTabKeys.forEach((key, idx) => {
+                if (tabBadges[idx] && Object.prototype.hasOwnProperty.call(counts, key)) {
+                    tabBadges[idx].textContent = String(counts[key] || 0);
+                }
+            });
         }
     }
 
@@ -419,8 +506,44 @@
     // 3. Navigation to Detail
     // ==========================================
     window.openDocumentPreview = function (docId) {
-        window.location.href = `/staff/queue/detail/${docId}`;
+        window.location.href = appUrl(`/staff/queue/detail/${docId}`);
     };
+
+    function openUnifiedModal(modalId) {
+        if (window.SignetModal && typeof window.SignetModal.open === 'function') {
+            window.SignetModal.open(modalId);
+            return;
+        }
+        if (typeof window.openModal === 'function') {
+            window.openModal(modalId);
+            return;
+        }
+        const modal = typeof modalId === 'string' ? document.getElementById(modalId) : modalId;
+        if (modal) {
+            modal.style.display = 'flex';
+            modal.classList.add('active');
+            document.body.classList.add('modal-open');
+        }
+    }
+
+    function closeUnifiedModal(modalId) {
+        if (window.SignetModal && typeof window.SignetModal.close === 'function') {
+            window.SignetModal.close(modalId);
+            return;
+        }
+        if (typeof window.closeModal === 'function') {
+            window.closeModal(modalId);
+            return;
+        }
+        const modal = typeof modalId === 'string' ? document.getElementById(modalId) : modalId;
+        if (modal) {
+            modal.style.display = 'none';
+            modal.classList.remove('active');
+            if (!document.querySelector('.modal-overlay.active, .staff-modal-backdrop.active')) {
+                document.body.classList.remove('modal-open');
+            }
+        }
+    }
 
     window.openForwardModal = function (docId, code, title) {
         currentActiveDocId = docId;
@@ -430,9 +553,9 @@
         document.getElementById('forwardDocId').value = docId;
         document.getElementById('forwardModalDocCode').textContent = code;
         document.getElementById('forwardModalDocTitle').textContent = title;
-        document.getElementById('formForwardDoc').action = `/staff/documents/${docId}/forward`;
+        document.getElementById('formForwardDoc').action = appUrl(`/staff/documents/${docId}/forward`);
 
-        modal.style.display = 'flex';
+        openUnifiedModal(modal);
     };
 
     window.openRejectModal = function (docId, code, title) {
@@ -444,9 +567,9 @@
         document.getElementById('rejectModalDocCode').textContent = code;
         document.getElementById('rejectModalDocTitle').textContent = title;
         document.getElementById('rejection_reason').value = '';
-        document.getElementById('formRejectDoc').action = `/staff/documents/${docId}/reject`;
+        document.getElementById('formRejectDoc').action = appUrl(`/staff/documents/${docId}/reject`);
 
-        modal.style.display = 'flex';
+        openUnifiedModal(modal);
     };
 
     window.openChangeRouteModal = function (docId, code, title) {
@@ -458,18 +581,13 @@
         document.getElementById('changeRouteModalDocCode').textContent = code;
         document.getElementById('changeRouteModalDocTitle').textContent = title;
         document.getElementById('route_change_reason').value = '';
-        document.getElementById('formChangeRoute').action = `/staff/documents/${docId}/change-route`;
+        document.getElementById('formChangeRoute').action = appUrl(`/staff/documents/${docId}/change-route`);
 
-        modal.style.display = 'flex';
-    };
-
-    window.closeModal = function (modalId) {
-        const modal = document.getElementById(modalId);
-        if (modal) modal.style.display = 'none';
+        openUnifiedModal(modal);
     };
 
     window.switchFromForwardToChangeRoute = function () {
-        closeModal('modal-forward-doc');
+        closeUnifiedModal('modal-forward-doc');
         if (currentActiveDocId) {
             const title = document.getElementById('forwardModalDocTitle').textContent;
             const code = document.getElementById('forwardModalDocCode').textContent;
@@ -514,19 +632,7 @@
             if (!e.target.closest('.table-dropdown-container')) {
                 document.querySelectorAll('.table-action-menu').forEach(m => m.style.display = 'none');
             }
-            // Close modal when clicking backdrop
-            if (e.target.classList.contains('staff-modal-backdrop')) {
-                if (typeof closeModal === 'function') {
-                    closeModal(e.target.id);
-                } else if (window.SignetModal && typeof window.SignetModal.close === 'function') {
-                    window.SignetModal.close(e.target);
-                } else {
-                    e.target.style.display = 'none';
-                    e.target.classList.remove('active');
-                    document.body.classList.remove('modal-open');
-                }
-            }
-            // Close drawer when clicking backdrop
+            // Close drawer when clicking backdrop (penutupan .staff-modal-backdrop dikelola tunggal oleh modal.js)
             if (e.target.classList.contains('staff-drawer-backdrop')) {
                 e.target.style.display = 'none';
             }
@@ -557,7 +663,8 @@
                     const data = await res.json();
                     if (data.success) {
                         showToastNotification(data.message, 'success');
-                        closeModal(form.closest('.staff-modal-backdrop').id);
+                        const modalBackdrop = form.closest('.staff-modal-backdrop');
+                        if (modalBackdrop) closeUnifiedModal(modalBackdrop);
                         fetchQueueData();
                     } else {
                         showToastNotification(data.message || 'Gagal memproses aksi.', 'danger');
