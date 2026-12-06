@@ -507,12 +507,13 @@ class DocumentTemplate extends Model {
     }
 
     /**
-     * Mengambil daftar user_id rekan Staff TU aktif dalam satu jurusan induk (jurusan + seluruh prodi anak),
-     * mengecualikan akun pelaku agar notifikasi pembaruan template tepat sasaran.
+     * Mengambil daftar user_id rekan Staff TU aktif yang berhak melihat template pada unit target:
+     * - Template milik Prodi: rekan se-Prodi tersebut dan Staff TU Jurusan induknya (tidak bocor ke Prodi saudara).
+     * - Template milik Jurusan: Staff TU Jurusan tersebut dan seluruh Prodi anak di bawahnya.
      *
      * @return int[]
      */
-    public function getStaffUserIdsInJurusanScope(int $academicUnitId, int $excludeUserId = 0): array {
+    public function getStaffUserIdsInTemplateNotificationScope(int $academicUnitId, int $excludeUserId = 0): array {
         if ($academicUnitId <= 0) {
             return [];
         }
@@ -524,9 +525,24 @@ class DocumentTemplate extends Model {
             return [];
         }
 
-        $jurusanId = (strtolower((string) ($unit['type'] ?? '')) === 'prodi' && !empty($unit['parent_id']))
-            ? (int) $unit['parent_id']
-            : (int) $unit['id'];
+        $unitType = strtolower(trim((string) ($unit['type'] ?? '')));
+        $params = ['exclude_user_id' => $excludeUserId];
+
+        if ($unitType === 'prodi') {
+            $params['prodi_id'] = (int) $unit['id'];
+            $parentId = !empty($unit['parent_id']) ? (int) $unit['parent_id'] : 0;
+            if ($parentId > 0) {
+                $unitCondition = '(au.id = :prodi_id OR au.id = :parent_jurusan_id)';
+                $params['parent_jurusan_id'] = $parentId;
+            } else {
+                $unitCondition = 'au.id = :prodi_id';
+            }
+        } else {
+            $jurusanId = (int) $unit['id'];
+            $unitCondition = '(au.id = :jurusan_id OR au.parent_id = :jurusan_parent_id)';
+            $params['jurusan_id'] = $jurusanId;
+            $params['jurusan_parent_id'] = $jurusanId;
+        }
 
         $stmt = $this->db->prepare("
             SELECT DISTINCT st.user_id
@@ -536,14 +552,10 @@ class DocumentTemplate extends Model {
             WHERE u.role = 'staff_tu'
               AND u.is_active = 1
               AND st.user_id <> :exclude_user_id
-              AND (au.id = :jurusan_id OR au.parent_id = :jurusan_parent_id)
+              AND {$unitCondition}
             ORDER BY st.user_id ASC
         ");
-        $stmt->execute([
-            'exclude_user_id'   => $excludeUserId,
-            'jurusan_id'        => $jurusanId,
-            'jurusan_parent_id' => $jurusanId,
-        ]);
+        $stmt->execute($params);
 
         return array_map('intval', $stmt->fetchAll(\PDO::FETCH_COLUMN) ?: []);
     }
@@ -894,12 +906,7 @@ class DocumentTemplate extends Model {
                 : null;
             $uploadedBy = (int) ($data['uploaded_by'] ?? (auth_user()['id'] ?? 1));
 
-            $stmtDeactivate = $this->db->prepare("
-                UPDATE document_template_versions
-                SET is_active = 0
-                WHERE template_id = :tid
-            ");
-            $stmtDeactivate->execute(['tid' => $templateId]);
+            $this->deactivateTemplateVersions($templateId);
 
             $stmtInsert = $this->db->prepare("
                 INSERT INTO document_template_versions (
@@ -924,20 +931,7 @@ class DocumentTemplate extends Model {
             ]);
             $versionId = (int) $stmtInsert->fetchColumn();
 
-            $stmtUpdateMaster = $this->db->prepare("
-                UPDATE {$this->table}
-                SET file_path = :file_path,
-                    version = :version_number,
-                    uploaded_by = :uploaded_by,
-                    updated_at = NOW()
-                WHERE id = :tid
-            ");
-            $stmtUpdateMaster->execute([
-                'file_path'      => $filePath,
-                'version_number' => $nextNum,
-                'uploaded_by'    => $uploadedBy,
-                'tid'            => $templateId,
-            ]);
+            $this->syncMasterTemplatePointer($templateId, $filePath, $nextNum, $uploadedBy);
 
             $this->db->commit();
             return [
@@ -973,12 +967,7 @@ class DocumentTemplate extends Model {
             }
 
             // 2. Nonaktifkan seluruh versi untuk template ini
-            $stmtDeactivate = $this->db->prepare("
-                UPDATE document_template_versions
-                SET is_active = 0
-                WHERE template_id = :tid
-            ");
-            $stmtDeactivate->execute(['tid' => $templateId]);
+            $this->deactivateTemplateVersions($templateId);
 
             // 3. Aktifkan versi yang dipilih
             $stmtActivate = $this->db->prepare("
@@ -989,20 +978,12 @@ class DocumentTemplate extends Model {
             $stmtActivate->execute(['vid' => $versionId, 'tid' => $templateId]);
 
             // 4. Perbarui pointer versi aktif dan pengunggah terbaru pada master document_templates
-            $stmtUpdateMaster = $this->db->prepare("
-                UPDATE {$this->table}
-                SET file_path = :file_path,
-                    version = :version_number,
-                    uploaded_by = :uploaded_by,
-                    updated_at = NOW()
-                WHERE id = :tid
-            ");
-            $stmtUpdateMaster->execute([
-                'file_path'      => $ver['file_path'],
-                'version_number' => $ver['version_number'],
-                'uploaded_by'    => (int) $ver['uploaded_by'],
-                'tid'            => $templateId,
-            ]);
+            $this->syncMasterTemplatePointer(
+                $templateId,
+                (string) $ver['file_path'],
+                (int) $ver['version_number'],
+                (int) $ver['uploaded_by']
+            );
 
             $this->db->commit();
             return true;
@@ -1010,5 +991,31 @@ class DocumentTemplate extends Model {
             $this->db->rollBack();
             throw $e;
         }
+    }
+
+    private function deactivateTemplateVersions(int $templateId): void {
+        $stmt = $this->db->prepare("
+            UPDATE document_template_versions
+            SET is_active = 0
+            WHERE template_id = :tid
+        ");
+        $stmt->execute(['tid' => $templateId]);
+    }
+
+    private function syncMasterTemplatePointer(int $templateId, string $filePath, int $versionNumber, int $uploadedBy): void {
+        $stmt = $this->db->prepare("
+            UPDATE {$this->table}
+            SET file_path = :file_path,
+                version = :version_number,
+                uploaded_by = :uploaded_by,
+                updated_at = NOW()
+            WHERE id = :tid
+        ");
+        $stmt->execute([
+            'file_path'      => $filePath,
+            'version_number' => $versionNumber,
+            'uploaded_by'    => $uploadedBy,
+            'tid'            => $templateId,
+        ]);
     }
 }

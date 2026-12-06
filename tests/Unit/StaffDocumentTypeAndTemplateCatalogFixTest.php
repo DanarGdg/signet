@@ -52,6 +52,7 @@ class StaffDocumentTypeAndTemplateCatalogFixTest {
             'testStaffTemplateDownloadSendsAccurateMimeExtensionAndSanitizedDisposition',
             'testTemplateCategoryBadgeFixesTaSubstringBugPersistsCategoryAndScopesDocTypeMatching',
             'testTemplateUploadVersionIsAtomicUpdatesUploaderStoresPlaceholdersAndHonorsNotifyStaff',
+            'testProdiLocalTemplateNotifyStaffDoesNotLeakToSiblingProdis',
             'testStaffCssDefinesAllCatalogAndModalClassesLoadedByStaffLayout',
             'testTemplateCatalogAndVersionsModalsRemoveDummyDataWrongLabelVersionMismatchAndMarkerContradiction',
         ];
@@ -1036,6 +1037,41 @@ PHP, '.tmp_t06_tpl_ver_up_');
             }
             @unlink($docxV2);
             @rmdir($tmpDir);
+        }
+    }
+
+    /**
+     * Review fix: notify_staff=1 pada template lokal Prodi (unit 2 TI) hanya mengirim notifikasi
+     * ke rekan se-prodi TI dan Jurusan induk JTIK (unit 1), tidak bocor ke Prodi saudara (TMD/TMJ/dll).
+     */
+    public function testProdiLocalTemplateNotifyStaffDoesNotLeakToSiblingProdis(): void {
+        $tplModel = new DocumentTemplate();
+        $recipients = $tplModel->getStaffUserIdsInTemplateNotificationScope(2, 2);
+
+        // Staff TU Jurusan induk JTIK (unit 1, mis. user 911) harus termasuk penerima
+        $this->assertTrue(
+            in_array(911, $recipients, true),
+            'Notifikasi template lokal Prodi TI harus tetap dikirim ke Staff TU Jurusan induk JTIK (911). Penerima: ' . json_encode($recipients)
+        );
+        // Pelaku (user 2) tidak boleh menerima notifikasi sendiri
+        $this->assertTrue(
+            !in_array(2, $recipients, true),
+            'Pengunggah sendiri (user 2) tidak boleh masuk daftar penerima notifikasi.'
+        );
+
+        // Pastikan tidak ada satu pun penerima yang berasal dari prodi saudara di bawah JTIK (unit <> 1 dan unit <> 2)
+        if ($recipients !== []) {
+            $in = implode(',', array_map('intval', $recipients));
+            $leakedUnits = $this->db->query("
+                SELECT DISTINCT academic_unit_id
+                FROM staff
+                WHERE user_id IN ({$in})
+                  AND academic_unit_id NOT IN (1, 2)
+            ")->fetchAll(PDO::FETCH_COLUMN);
+            $this->assertTrue(
+                $leakedUnits === [],
+                'Notifikasi template lokal Prodi TI tidak boleh bocor ke Staff TU Prodi saudara. Unit bocor: ' . json_encode($leakedUnits)
+            );
         }
     }
 

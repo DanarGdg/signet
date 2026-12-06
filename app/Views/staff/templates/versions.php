@@ -205,7 +205,7 @@ $suggestedNextVersion = 'v' . ($maxVerNum > 0 ? ($maxVerNum + 1) . '.0' : '1.0')
                         Catatan perubahan <span style="color: #DC2626;">*</span>
                     </label>
                     <textarea name="change_notes" rows="3" required placeholder="Jelaskan perubahan template pada versi ini..." style="width: 100%; padding: 10px 14px; border: 1px solid #DDE3EC; border-radius: 6px; font-size: 13px; color: #0F172A; font-family: inherit; outline: none; resize: vertical;"></textarea>
-                    <div style="font-size: 11px; color: #94A3B8; margin-top: 4px;">Catatan ditampilkan di riwayat dan dikirim ke Staff TU lain.</div>
+                    <div style="font-size: 11px; color: #94A3B8; margin-top: 4px;">Catatan ditampilkan di riwayat dan dikirim ke Staff TU lain bila opsi pemberitahuan dicentang.</div>
                 </div>
 
                 <!-- Checkbox Beri Tahu -->

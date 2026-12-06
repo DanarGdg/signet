@@ -125,22 +125,11 @@ class TemplateController extends Controller {
             return;
         }
 
-        $requestedDocTypeId = (int) $request->input('document_type_id', 0);
         $docTypeId = 0;
-        if ($requestedDocTypeId > 0) {
-            foreach ($scopedTypes as $dt) {
-                if ((int) $dt['id'] === $requestedDocTypeId) {
-                    $docTypeId = $requestedDocTypeId;
-                    break;
-                }
-            }
-        }
-        if ($docTypeId <= 0) {
-            foreach ($scopedTypes as $dt) {
-                if (stripos((string) $dt['name'], $name) !== false || stripos($name, (string) $dt['name']) !== false) {
-                    $docTypeId = (int) $dt['id'];
-                    break;
-                }
+        foreach ($scopedTypes as $dt) {
+            if (stripos((string) $dt['name'], $name) !== false || stripos($name, (string) $dt['name']) !== false) {
+                $docTypeId = (int) $dt['id'];
+                break;
             }
         }
         if ($docTypeId <= 0) {
@@ -181,7 +170,7 @@ class TemplateController extends Controller {
         }
 
         if ((string) $request->input('notify_staff', '') === '1') {
-            $this->notifyJurusanStaff(
+            $this->notifyTemplateScopeStaff(
                 $templateModel,
                 $academicUnitId,
                 $userId,
@@ -252,7 +241,7 @@ class TemplateController extends Controller {
                 ? (int) $template['academic_unit_id']
                 : (int) $resolved['staff_unit_id'];
             $tplDisplayName = trim((string) ($template['name'] ?? 'Template Surat'));
-            $this->notifyJurusanStaff(
+            $this->notifyTemplateScopeStaff(
                 $templateModel,
                 $notifyUnitId,
                 $userId,
@@ -495,9 +484,9 @@ class TemplateController extends Controller {
     }
 
     /**
-     * Mengirim notifikasi in-app ke rekan Staff TU se-jurusan ketika checkbox notify_staff aktif.
+     * Mengirim notifikasi in-app ke rekan Staff TU dalam lingkup akses template ketika checkbox notify_staff aktif.
      */
-    private function notifyJurusanStaff(
+    private function notifyTemplateScopeStaff(
         DocumentTemplate $templateModel,
         int $academicUnitId,
         int $actorUserId,
@@ -505,7 +494,7 @@ class TemplateController extends Controller {
         string $message
     ): void {
         try {
-            $recipientIds = $templateModel->getStaffUserIdsInJurusanScope($academicUnitId, $actorUserId);
+            $recipientIds = $templateModel->getStaffUserIdsInTemplateNotificationScope($academicUnitId, $actorUserId);
             if ($recipientIds === []) {
                 return;
             }
@@ -514,7 +503,7 @@ class TemplateController extends Controller {
                 $notifModel->createNotification($recipientId, $title, $message, null);
             }
         } catch (\Throwable $e) {
-            error_log('[TemplateController::notifyJurusanStaff] ' . $e->getMessage());
+            error_log('[TemplateController::notifyTemplateScopeStaff] ' . $e->getMessage());
         }
     }
 

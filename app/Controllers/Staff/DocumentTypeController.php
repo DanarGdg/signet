@@ -186,16 +186,9 @@ class DocumentTypeController extends Controller {
             return;
         }
 
-        $templateFile = $_FILES['template_file'] ?? null;
-        $hasTemplateUploadAttempt = is_array($templateFile)
-            && (int) ($templateFile['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_NO_FILE;
-        if ($hasTemplateUploadAttempt) {
-            $templateValidation = FileUpload::validateTemplateUpload($templateFile, ['docx']);
-            if (!$templateValidation['success']) {
-                Flash::set('danger', (string) ($templateValidation['error'] ?? 'Berkas template tidak valid.'));
-                $this->redirect('/staff/document-types/create');
-                return;
-            }
+        $templateUpload = $this->validateAndStageOptionalDocxTemplate('/staff/document-types/create');
+        if ($templateUpload['aborted']) {
+            return;
         }
 
         $workflowValidationError = $this->validateWorkflowStepsAndMarkers($request);
@@ -205,14 +198,9 @@ class DocumentTypeController extends Controller {
             return;
         }
 
-        $uploadedTemplate = null;
-        if ($hasTemplateUploadAttempt) {
-            $uploadedTemplate = FileUpload::handleTemplateUpload($templateFile, ['docx']);
-            if (!$uploadedTemplate['success']) {
-                Flash::set('danger', (string) ($uploadedTemplate['error'] ?? 'Gagal menyimpan berkas template ke penyimpanan.'));
-                $this->redirect('/staff/document-types/create');
-                return;
-            }
+        $uploadedTemplate = $this->persistStagedDocxTemplate($templateUpload['file'], '/staff/document-types/create');
+        if ($templateUpload['file'] !== null && $uploadedTemplate === null) {
+            return;
         }
 
         try {
@@ -347,44 +335,22 @@ class DocumentTypeController extends Controller {
             return;
         }
 
-        $templateFile = $_FILES['template_file'] ?? null;
-        $hasTemplateUploadAttempt = is_array($templateFile)
-            && (int) ($templateFile['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_NO_FILE;
-        $requireUploadedFile = PHP_SAPI !== 'cli';
-        if ($hasTemplateUploadAttempt) {
-            $templateValidation = FileUpload::validateTemplateUpload(
-                $templateFile,
-                ['docx'],
-                FileUpload::MAX_TEMPLATE_SIZE_BYTES,
-                $requireUploadedFile
-            );
-            if (!$templateValidation['success']) {
-                Flash::set('danger', (string) ($templateValidation['error'] ?? 'Berkas template tidak valid.'));
-                $this->redirect('/staff/document-types/' . $typeId . '/edit');
-                return;
-            }
+        $editUrl = '/staff/document-types/' . $typeId . '/edit';
+        $templateUpload = $this->validateAndStageOptionalDocxTemplate($editUrl);
+        if ($templateUpload['aborted']) {
+            return;
         }
 
         $workflowValidationError = $this->validateWorkflowStepsAndMarkers($request);
         if ($workflowValidationError !== null) {
             Flash::set('danger', $workflowValidationError);
-            $this->redirect('/staff/document-types/' . $typeId . '/edit');
+            $this->redirect($editUrl);
             return;
         }
 
-        $uploadedTemplate = null;
-        if ($hasTemplateUploadAttempt) {
-            $uploadedTemplate = FileUpload::handleTemplateUpload(
-                $templateFile,
-                ['docx'],
-                FileUpload::MAX_TEMPLATE_SIZE_BYTES,
-                $requireUploadedFile
-            );
-            if (!$uploadedTemplate['success']) {
-                Flash::set('danger', (string) ($uploadedTemplate['error'] ?? 'Gagal menyimpan berkas template ke penyimpanan.'));
-                $this->redirect('/staff/document-types/' . $typeId . '/edit');
-                return;
-            }
+        $uploadedTemplate = $this->persistStagedDocxTemplate($templateUpload['file'], $editUrl);
+        if ($templateUpload['file'] !== null && $uploadedTemplate === null) {
+            return;
         }
 
         try {
@@ -682,6 +648,60 @@ class DocumentTypeController extends Controller {
 
         $result = $this->extractTemplateUploadPayload();
         $response->json($result['payload'], $result['status']);
+    }
+
+    /**
+     * Memvalidasi unggahan opsional $_FILES['template_file'] (.docx) sebelum mutasi Jenis Dokumen.
+     *
+     * @return array{aborted: bool, file: array<string, mixed>|null}
+     */
+    private function validateAndStageOptionalDocxTemplate(string $redirectUrl): array {
+        $templateFile = $_FILES['template_file'] ?? null;
+        $hasAttempt = is_array($templateFile)
+            && (int) ($templateFile['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_NO_FILE;
+        if (!$hasAttempt) {
+            return ['aborted' => false, 'file' => null];
+        }
+
+        $validation = FileUpload::validateTemplateUpload(
+            $templateFile,
+            ['docx'],
+            FileUpload::MAX_TEMPLATE_SIZE_BYTES,
+            PHP_SAPI !== 'cli'
+        );
+        if (!$validation['success']) {
+            Flash::set('danger', (string) ($validation['error'] ?? 'Berkas template tidak valid.'));
+            $this->redirect($redirectUrl);
+            return ['aborted' => true, 'file' => null];
+        }
+
+        return ['aborted' => false, 'file' => $templateFile];
+    }
+
+    /**
+     * Menyimpan berkas template .docx yang telah tervalidasi ke penyimpanan non-publik.
+     *
+     * @param array<string, mixed>|null $templateFile
+     * @return array<string, mixed>|null
+     */
+    private function persistStagedDocxTemplate(?array $templateFile, string $redirectUrl): ?array {
+        if ($templateFile === null) {
+            return null;
+        }
+
+        $uploaded = FileUpload::handleTemplateUpload(
+            $templateFile,
+            ['docx'],
+            FileUpload::MAX_TEMPLATE_SIZE_BYTES,
+            PHP_SAPI !== 'cli'
+        );
+        if (!$uploaded['success']) {
+            Flash::set('danger', (string) ($uploaded['error'] ?? 'Gagal menyimpan berkas template ke penyimpanan.'));
+            $this->redirect($redirectUrl);
+            return null;
+        }
+
+        return $uploaded;
     }
 
     /**
