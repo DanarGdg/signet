@@ -40,7 +40,7 @@ class StaffUnitIsolationCrossMenuTest {
         $results = [];
         $methods = [
             'testStaffCanAccessDocumentAlignsWithAdr0013ArchiveWhileKeepingQueueIsolated',
-            'testDocumentPreviewAndDownloadEndpointsHonorAdr0013ForProdiJurusanAndOtherDept',
+            'testDocumentPreviewAndDownloadEndpointsHonorAdr0013ForProdiJurusanAndOtherJurusan',
             'testDocumentTemplateCatalogRemovesHardcodedUnit1AndScopesJurusanAndProdiProperly',
             'testTemplateControllerAllowsProdiReadParentJurusanAndBlocksProdiMutatingGlobalOrParent',
             'testSubmissionCreateTemplateDropdownUsesDocTypeUnitIdsWithoutSiblingProdiLeak',
@@ -283,7 +283,7 @@ class StaffUnitIsolationCrossMenuTest {
      * Slice 1b: Endpoint DocumentQueueController::preview() mengizinkan Staff TU Prodi mempratinjau
      * arsip Dosen JTIK dan Mahasiswa TI tanpa 403, serta menolak akses lintas prodi/jurusan dengan 403.
      */
-    public function testDocumentPreviewAndDownloadEndpointsHonorAdr0013ForProdiJurusanAndOtherDept(): void {
+    public function testDocumentPreviewAndDownloadEndpointsHonorAdr0013ForProdiJurusanAndOtherJurusan(): void {
         $suffix = strtoupper(bin2hex(random_bytes(3)));
         $docIds = [];
         $typeIds = [];
@@ -523,12 +523,20 @@ PHP, '.tmp_t02_mut_prodi_');
             $this->assertTrue(!in_array($tTm['id'], $jtikVisible, true), 'Staff TU Jurusan JTIK tidak boleh melihat template prodi TM.');
 
             // 2. Staff TU Prodi TI (unit 2): melihat Global, JTIK (induk), TI; tidak melihat TMD (saudara), JTM, TM
-            $tiVisible = $idsOf($tplModel->getStaffTemplates($suffix, null, 2));
+            $tiRows = $tplModel->getStaffTemplates($suffix, null, 2);
+            $tiVisible = $idsOf($tiRows);
             $this->assertTrue(in_array($tGlobal['id'], $tiVisible, true), 'Staff TU Prodi TI harus melihat template global.');
             $this->assertTrue(in_array($tJtik['id'], $tiVisible, true), 'Staff TU Prodi TI harus melihat template Jurusan induk JTIK.');
             $this->assertTrue(in_array($tTi['id'], $tiVisible, true), 'Staff TU Prodi TI harus melihat template prodi TI.');
             $this->assertTrue(!in_array($tTmd['id'], $tiVisible, true), 'Staff TU Prodi TI tidak boleh melihat template prodi saudara TMD.');
             $this->assertTrue(!in_array($tJtm['id'], $tiVisible, true), 'Staff TU Prodi TI tidak boleh melihat template JTM.');
+            foreach ($tiRows as $r) {
+                if ((int) $r['id'] === $tGlobal['id'] || (int) $r['id'] === $tJtik['id']) {
+                    $this->assertTrue(($r['can_manage'] ?? true) === false, 'can_manage harus false pada template global/jurusan induk untuk Staff TU Prodi TI.');
+                } elseif ((int) $r['id'] === $tTi['id']) {
+                    $this->assertTrue(($r['can_manage'] ?? false) === true, 'can_manage harus true pada template prodi sendiri untuk Staff TU Prodi TI.');
+                }
+            }
 
             // 3. Staff TU Jurusan JTM (unit 101): melihat Global, JTM, TM; TIDAK bocor template JTIK (unit 1)!
             $jtmVisible = $idsOf($tplModel->getStaffTemplates($suffix, null, 101));
@@ -923,6 +931,13 @@ PHP, '.tmp_t02_sub_jur_');
                 'description'      => "{$tag}_DOSEN_JTIK_REQ",
                 'academic_unit_id' => 1,
             ]);
+            $idDosenJtikRejectReq = $this->insertTempAuditLog([
+                'user_id'          => 1001,
+                'document_id'      => null,
+                'action'           => 'REJECT_LECTURER_REQUEST',
+                'description'      => "{$tag}_DOSEN_JTIK_REJECT_REQ",
+                'academic_unit_id' => 1,
+            ]);
             $idDosenJtmDoc = $this->insertTempAuditLog([
                 'user_id'          => 1101,
                 'document_id'      => $docDosenJtm,
@@ -966,7 +981,7 @@ PHP, '.tmp_t02_sub_jur_');
                 'academic_unit_id' => 3,
             ]);
             $auditIds = [
-                $idMhsTi, $idMhsTmd, $idDosenJtikDoc, $idDosenJtikReq,
+                $idMhsTi, $idMhsTmd, $idDosenJtikDoc, $idDosenJtikReq, $idDosenJtikRejectReq,
                 $idDosenJtmDoc, $idMasterAdmin, $idOtherPin, $idOtherSig, $idJtmUnit, $idInternalTmd,
             ];
 
@@ -994,6 +1009,7 @@ PHP, '.tmp_t02_logs_');
             $this->assertTrue(str_contains($htmlProdiAkt, "{$tag}_MHS_TI"), 'Staff TU Prodi TI harus melihat log dokumen Mahasiswa TI.');
             $this->assertTrue(str_contains($htmlProdiAkt, "{$tag}_DOSEN_JTIK_DOC"), 'Staff TU Prodi TI harus melihat log dokumen Dosen Jurusan induk JTIK.');
             $this->assertTrue(str_contains($htmlProdiAkt, "{$tag}_DOSEN_JTIK_REQ"), 'Staff TU Prodi TI harus melihat log permintaan Dosen Jurusan induk JTIK.');
+            $this->assertTrue(str_contains($htmlProdiAkt, "{$tag}_DOSEN_JTIK_REJECT_REQ"), 'Staff TU Prodi TI harus melihat log REJECT_LECTURER_REQUEST Jurusan induk JTIK.');
             $this->assertTrue(!str_contains($htmlProdiAkt, "{$tag}_MHS_TMD"), 'Staff TU Prodi TI TIDAK BOLEH melihat log dokumen Mahasiswa prodi saudara TMD.');
             $this->assertTrue(!str_contains($htmlProdiAkt, "{$tag}_INTERNAL_TMD"), 'Staff TU Prodi TI TIDAK BOLEH melihat log dokumen unit_internal prodi saudara TMD.');
             $this->assertTrue(!str_contains($htmlProdiAkt, "{$tag}_DOSEN_JTM_DOC"), 'Staff TU Prodi TI TIDAK BOLEH melihat log dokumen Dosen jurusan lain JTM.');
@@ -1020,6 +1036,7 @@ PHP, '.tmp_t02_logs_');
             $this->assertTrue(str_contains($htmlJtmAkt, "{$tag}_JTM_LOGIN"), 'Staff TU Jurusan JTM harus melihat log aktivitas JTM.');
             $this->assertTrue(!str_contains($htmlJtmAkt, "{$tag}_MHS_TI"), 'Staff TU Jurusan JTM TIDAK BOLEH melihat log Mahasiswa TI.');
             $this->assertTrue(!str_contains($htmlJtmAkt, "{$tag}_DOSEN_JTIK_DOC"), 'Staff TU Jurusan JTM TIDAK BOLEH melihat log Dosen JTIK.');
+            $this->assertTrue(!str_contains($htmlJtmAkt, "{$tag}_DOSEN_JTIK_REJECT_REQ"), 'Staff TU Jurusan JTM TIDAK BOLEH melihat log REJECT_LECTURER_REQUEST JTIK.');
             $this->assertTrue(!str_contains($htmlJtmAkt, "{$tag}_MASTER_ADMIN"), 'Staff TU Jurusan JTM TIDAK BOLEH melihat log Master Admin.');
 
             // 4. Dropdown Pelaku (getDistinctActors) tidak membocorkan Master Admin

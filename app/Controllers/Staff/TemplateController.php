@@ -43,15 +43,11 @@ class TemplateController extends Controller {
         }
 
         $paginated = $templateModel->getStaffTemplatesPaginated($search, $category, $unitId, $page, $perPage);
-        $templates = array_map(static function (array $tpl) use ($templateModel, $unitId): array {
-            $tpl['can_manage'] = $templateModel->staffCanManageTemplate((int) ($tpl['id'] ?? 0), $unitId);
-            return $tpl;
-        }, $paginated['items']);
 
         $this->render('staff.templates.index', [
             'title'       => 'Template Surat',
             'breadcrumbs' => ['Template Surat' => null],
-            'templates'   => $templates,
+            'templates'   => $paginated['items'],
             'search'      => $search,
             'category'    => $category ?? 'Semua',
             'unitName'    => $unitName,

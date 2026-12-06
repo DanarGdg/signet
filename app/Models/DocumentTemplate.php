@@ -278,7 +278,7 @@ class DocumentTemplate extends Model {
     /**
      * Memformat satu baris hasil query template Staff TU menjadi array terstruktur.
      */
-    private function formatStaffTemplateRow(array $row): array {
+    private function formatStaffTemplateRow(array $row, ?int $staffUnitId = null, ?string $staffUnitType = null): array {
         $catBadge = self::resolveCategoryBadge((string) $row['name'], (string) ($row['document_type_category'] ?? ''));
         $fileName = $row['version_file_name'] ?: basename((string) $row['file_path']);
         $verString = $row['version_string'] ?: ('v' . ($row['version'] ?? 1) . '.0');
@@ -290,10 +290,13 @@ class DocumentTemplate extends Model {
         $decodedPlaceholders = $rawPlaceholders !== '' ? json_decode($rawPlaceholders, true) : null;
         $placeholdersCount = is_array($decodedPlaceholders) ? count($decodedPlaceholders) : 0;
 
-        return [
+        $templateUnitId = isset($row['academic_unit_id']) ? (int) $row['academic_unit_id'] : null;
+        $templateParentId = isset($row['academic_unit_parent_id']) ? (int) $row['academic_unit_parent_id'] : null;
+
+        $formatted = [
             'id'                   => (int) $row['id'],
             'document_type_id'     => (int) $row['document_type_id'],
-            'academic_unit_id'     => isset($row['academic_unit_id']) ? (int) $row['academic_unit_id'] : null,
+            'academic_unit_id'     => $templateUnitId,
             'name'                 => $row['name'],
             'category_badge'       => $catBadge,
             'file_name'            => $fileName,
@@ -306,6 +309,58 @@ class DocumentTemplate extends Model {
             'uploader_name'        => $row['uploader_name'],
             'is_active'            => (int) ($row['is_active'] ?? 1),
         ];
+
+        if ($staffUnitId !== null) {
+            $formatted['can_manage'] = self::evaluateCanManage(
+                $templateUnitId,
+                $templateParentId,
+                $staffUnitId,
+                $staffUnitType ?? ''
+            );
+        }
+
+        return $formatted;
+    }
+
+    /**
+     * Mengevaluasi hak mutasi template tanpa query tambahan.
+     */
+    private static function evaluateCanManage(
+        ?int $templateUnitId,
+        ?int $templateParentId,
+        int $staffUnitId,
+        string $staffUnitType
+    ): bool {
+        if ($staffUnitId <= 0) {
+            return false;
+        }
+        $tplUnitId = $templateUnitId ?? 0;
+        $normalizedType = strtolower(trim($staffUnitType));
+
+        if ($normalizedType === 'jurusan') {
+            return $tplUnitId === 0
+                || $tplUnitId === $staffUnitId
+                || ($templateParentId ?? 0) === $staffUnitId;
+        }
+
+        if ($normalizedType === 'prodi') {
+            return $tplUnitId > 0 && $tplUnitId === $staffUnitId;
+        }
+
+        return false;
+    }
+
+    /**
+     * Mengambil tipe Unit Akademik ('prodi'|'jurusan') sekali saja untuk penghitungan can_manage tanpa N+1.
+     */
+    private function resolveUnitTypeById(?int $unitId): ?string {
+        if ($unitId === null || $unitId <= 0) {
+            return null;
+        }
+        $stmt = $this->db->prepare("SELECT type FROM academic_units WHERE id = :id LIMIT 1");
+        $stmt->execute(['id' => $unitId]);
+        $type = $stmt->fetchColumn();
+        return $type !== false ? strtolower(trim((string) $type)) : null;
     }
 
     /**
@@ -356,6 +411,7 @@ class DocumentTemplate extends Model {
                    dty.system_placeholders AS type_system_placeholders,
                    COALESCE(st.name, lt.name, stu.name, u.email, 'Staff TU') AS uploader_name,
                    COALESCE(au.name, 'Semua Unit') AS unit_name,
+                   au.parent_id AS academic_unit_parent_id,
                    dtv.id AS current_version_id,
                    dtv.version_string,
                    dtv.file_name AS version_file_name,
@@ -387,10 +443,11 @@ class DocumentTemplate extends Model {
     public function getStaffTemplates(?string $search = null, ?string $category = null, ?int $unitId = null): array {
         $filter = $this->buildStaffTemplateWhere($search, $unitId);
         $rows = $this->queryStaffTemplateRows($filter['where'], $filter['params']);
+        $staffUnitType = $this->resolveUnitTypeById($unitId);
 
         $items = [];
         foreach ($rows as $row) {
-            $item = $this->formatStaffTemplateRow($row);
+            $item = $this->formatStaffTemplateRow($row, $unitId, $staffUnitType);
             if (!empty($category) && $category !== 'semua' && $category !== 'Semua') {
                 if (strtolower($item['category_badge']) !== strtolower($category)) {
                     continue;
@@ -452,7 +509,8 @@ class DocumentTemplate extends Model {
         $offset = ($page - 1) * $perPage;
 
         $rows = $this->queryStaffTemplateRows($filter['where'], $filter['params'], $perPage, $offset);
-        $items = array_map(fn($row) => $this->formatStaffTemplateRow($row), $rows);
+        $staffUnitType = $this->resolveUnitTypeById($unitId);
+        $items = array_map(fn($row) => $this->formatStaffTemplateRow($row, $unitId, $staffUnitType), $rows);
 
         return [
             'items'       => $items,
@@ -664,20 +722,12 @@ class DocumentTemplate extends Model {
             return false;
         }
 
-        $tplUnitId = isset($row['academic_unit_id']) ? (int) $row['academic_unit_id'] : 0;
-        $staffUnitType = strtolower((string) ($row['staff_unit_type'] ?? ''));
-
-        if ($staffUnitType === 'jurusan') {
-            return $tplUnitId === 0
-                || $tplUnitId === $staffUnitId
-                || (int) ($row['tpl_parent_id'] ?? 0) === $staffUnitId;
-        }
-
-        if ($staffUnitType === 'prodi') {
-            return $tplUnitId > 0 && $tplUnitId === $staffUnitId;
-        }
-
-        return false;
+        return self::evaluateCanManage(
+            isset($row['academic_unit_id']) ? (int) $row['academic_unit_id'] : null,
+            isset($row['tpl_parent_id']) ? (int) $row['tpl_parent_id'] : null,
+            $staffUnitId,
+            (string) ($row['staff_unit_type'] ?? '')
+        );
     }
 
     /**

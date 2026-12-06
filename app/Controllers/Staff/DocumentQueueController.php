@@ -219,7 +219,7 @@ class DocumentQueueController extends Controller {
         $doc = $this->documentModel->find($docId);
         $user = Session::get('user') ?? $this->userModel->find((int) Session::get('user_id')) ?? [];
 
-        if (!$doc || $this->staffScopeDenied($docId, $user, true)) {
+        if (!$doc || $this->staffScopeDenied($docId, $user, enforceQueueScope: true)) {
             $response->status(404)->json([
                 'success' => false,
                 'message' => 'Dokumen tidak ditemukan.',
@@ -258,7 +258,7 @@ class DocumentQueueController extends Controller {
         $docId = (int) $id;
         $doc = $this->documentModel->find($docId);
 
-        if (!$doc || $this->staffScopeDenied($docId, $user, true)) {
+        if (!$doc || $this->staffScopeDenied($docId, $user, enforceQueueScope: true)) {
             $this->flash('danger', 'Dokumen tidak ditemukan.');
             $this->redirect('/staff/queue');
             return;

@@ -53,11 +53,18 @@ class AuditLog extends Model {
             LEFT JOIN lecturers l ON u.id = l.user_id
             LEFT JOIN staff s ON u.id = s.user_id
             LEFT JOIN admins adm ON u.id = adm.user_id
+            LEFT JOIN LATERAL (
+                SELECT au_adm.id
+                FROM academic_units au_adm
+                WHERE au_adm.admin_user_id = u.id
+                ORDER BY au_adm.id ASC
+                LIMIT 1
+            ) au_admin ON true
             LEFT JOIN documents d ON a.document_id = d.id
             LEFT JOIN students d_stu ON d.applicant_user_id = d_stu.user_id AND d.applicant_type = 'mahasiswa'
             LEFT JOIN lecturers d_lect ON d.applicant_user_id = d_lect.user_id AND d.applicant_type = 'dosen'
             LEFT JOIN academic_units au_doc ON au_doc.id = COALESCE(d.applicant_academic_unit_id, d_stu.academic_unit_id, d_lect.academic_unit_id)
-            LEFT JOIN academic_units au_log ON au_log.id = COALESCE(a.academic_unit_id, st.academic_unit_id, l.academic_unit_id, s.academic_unit_id)
+            LEFT JOIN academic_units au_log ON au_log.id = COALESCE(a.academic_unit_id, st.academic_unit_id, l.academic_unit_id, s.academic_unit_id, au_admin.id)
         ";
     }
 
@@ -86,25 +93,66 @@ class AuditLog extends Model {
             if ($jurusanId <= 0) {
                 return '1 = 0';
             }
-            $bindings['scope_j_doc_1'] = $jurusanId;
-            $bindings['scope_j_doc_2'] = $jurusanId;
-            $bindings['scope_j_log_1'] = $jurusanId;
-            $bindings['scope_j_log_2'] = $jurusanId;
+            $bindings['scope_j_doc_1']     = $jurusanId;
+            $bindings['scope_j_doc_2']     = $jurusanId;
+            $bindings['scope_j_doc_aff_1'] = $jurusanId;
+            $bindings['scope_j_doc_aff_2'] = $jurusanId;
+            $bindings['scope_j_log_1']     = $jurusanId;
+            $bindings['scope_j_log_2']     = $jurusanId;
+            $bindings['scope_j_log_aff_1'] = $jurusanId;
+            $bindings['scope_j_log_aff_2'] = $jurusanId;
 
             $unitClause = "(
-                (a.document_id IS NOT NULL AND (au_doc.id = :scope_j_doc_1 OR au_doc.parent_id = :scope_j_doc_2))
-                OR (a.document_id IS NULL AND (au_log.id = :scope_j_log_1 OR au_log.parent_id = :scope_j_log_2))
+                (
+                    a.document_id IS NOT NULL
+                    AND (
+                        au_doc.id = :scope_j_doc_1
+                        OR au_doc.parent_id = :scope_j_doc_2
+                        OR (
+                            d.applicant_type = 'dosen'
+                            AND d_lect.id IS NOT NULL
+                            AND EXISTS (
+                                SELECT 1
+                                FROM lecturer_affiliations la_doc
+                                JOIN academic_units lau_doc ON lau_doc.id = la_doc.academic_unit_id
+                                WHERE la_doc.lecturer_id = d_lect.id
+                                  AND (lau_doc.id = :scope_j_doc_aff_1 OR lau_doc.parent_id = :scope_j_doc_aff_2)
+                            )
+                        )
+                    )
+                )
+                OR (
+                    a.document_id IS NULL
+                    AND (
+                        au_log.id = :scope_j_log_1
+                        OR au_log.parent_id = :scope_j_log_2
+                        OR (
+                            l.id IS NOT NULL
+                            AND EXISTS (
+                                SELECT 1
+                                FROM lecturer_affiliations la_log
+                                JOIN academic_units lau_log ON lau_log.id = la_log.academic_unit_id
+                                WHERE la_log.lecturer_id = l.id
+                                  AND (lau_log.id = :scope_j_log_aff_1 OR lau_log.parent_id = :scope_j_log_aff_2)
+                            )
+                        )
+                    )
+                )
             )";
         } else {
             if ($unitId <= 0 || $jurusanId <= 0) {
                 return '1 = 0';
             }
-            $bindings['scope_p_doc_unit'] = $unitId;
-            $bindings['scope_p_doc_j1']   = $jurusanId;
-            $bindings['scope_p_doc_j2']   = $jurusanId;
-            $bindings['scope_p_log_unit'] = $unitId;
-            $bindings['scope_p_log_j1']   = $jurusanId;
-            $bindings['scope_p_log_j2']   = $jurusanId;
+            $bindings['scope_p_doc_unit']  = $unitId;
+            $bindings['scope_p_doc_j1']    = $jurusanId;
+            $bindings['scope_p_doc_j2']    = $jurusanId;
+            $bindings['scope_p_doc_aff_1'] = $jurusanId;
+            $bindings['scope_p_doc_aff_2'] = $jurusanId;
+            $bindings['scope_p_log_unit']  = $unitId;
+            $bindings['scope_p_log_j1']    = $jurusanId;
+            $bindings['scope_p_log_j2']    = $jurusanId;
+            $bindings['scope_p_log_aff_1'] = $jurusanId;
+            $bindings['scope_p_log_aff_2'] = $jurusanId;
 
             $unitClause = "(
                 (
@@ -113,7 +161,20 @@ class AuditLog extends Model {
                         (d.applicant_type IN ('mahasiswa', 'unit_internal') AND au_doc.id = :scope_p_doc_unit)
                         OR (
                             d.applicant_type = 'dosen'
-                            AND (au_doc.id = :scope_p_doc_j1 OR au_doc.parent_id = :scope_p_doc_j2)
+                            AND (
+                                au_doc.id = :scope_p_doc_j1
+                                OR au_doc.parent_id = :scope_p_doc_j2
+                                OR (
+                                    d_lect.id IS NOT NULL
+                                    AND EXISTS (
+                                        SELECT 1
+                                        FROM lecturer_affiliations la_doc
+                                        JOIN academic_units lau_doc ON lau_doc.id = la_doc.academic_unit_id
+                                        WHERE la_doc.lecturer_id = d_lect.id
+                                          AND (lau_doc.id = :scope_p_doc_aff_1 OR lau_doc.parent_id = :scope_p_doc_aff_2)
+                                    )
+                                )
+                            )
                         )
                     )
                 )
@@ -122,8 +183,21 @@ class AuditLog extends Model {
                     AND (
                         au_log.id = :scope_p_log_unit
                         OR (
-                            a.action IN ('SUBMIT_LECTURER_REQUEST', 'CANCEL_LECTURER_REQUEST', 'FULFILL_LECTURER_REQUEST')
-                            AND (au_log.id = :scope_p_log_j1 OR au_log.parent_id = :scope_p_log_j2)
+                            a.action IN ('SUBMIT_LECTURER_REQUEST', 'CANCEL_LECTURER_REQUEST', 'FULFILL_LECTURER_REQUEST', 'REJECT_LECTURER_REQUEST')
+                            AND (
+                                au_log.id = :scope_p_log_j1
+                                OR au_log.parent_id = :scope_p_log_j2
+                                OR (
+                                    l.id IS NOT NULL
+                                    AND EXISTS (
+                                        SELECT 1
+                                        FROM lecturer_affiliations la_log
+                                        JOIN academic_units lau_log ON lau_log.id = la_log.academic_unit_id
+                                        WHERE la_log.lecturer_id = l.id
+                                          AND (lau_log.id = :scope_p_log_aff_1 OR lau_log.parent_id = :scope_p_log_aff_2)
+                                    )
+                                )
+                            )
                         )
                     )
                 )
@@ -176,7 +250,7 @@ class AuditLog extends Model {
 
                 COUNT(CASE WHEN (
                     d.route_type = 'langsung_dosen'
-                    OR a.action IN ('SUBMIT_LECTURER_REQUEST', 'CANCEL_LECTURER_REQUEST', 'FULFILL_LECTURER_REQUEST')
+                    OR a.action IN ('SUBMIT_LECTURER_REQUEST', 'CANCEL_LECTURER_REQUEST', 'FULFILL_LECTURER_REQUEST', 'REJECT_LECTURER_REQUEST')
                 ) THEN 1 END) AS count_dosen,
 
                 COUNT(CASE WHEN (
@@ -329,7 +403,7 @@ class AuditLog extends Model {
                 $where[] = "(a.document_id IS NULL AND (a.changes_json IS NULL OR a.changes_json NOT LIKE '%per_dokumen%'))";
             }
         } elseif ($tab === 'dosen') {
-            $where[] = "(d.route_type = 'langsung_dosen' OR a.action IN ('SUBMIT_LECTURER_REQUEST', 'CANCEL_LECTURER_REQUEST', 'FULFILL_LECTURER_REQUEST'))";
+            $where[] = "(d.route_type = 'langsung_dosen' OR a.action IN ('SUBMIT_LECTURER_REQUEST', 'CANCEL_LECTURER_REQUEST', 'FULFILL_LECTURER_REQUEST', 'REJECT_LECTURER_REQUEST'))";
         } elseif ($tab === 'pengaturan') {
             $where[] = "(a.action LIKE 'settings.%' OR a.action LIKE 'dosen.settings.%' OR a.action LIKE '%config%' OR a.action LIKE '%setting%' OR a.action LIKE '%format%' OR a.action LIKE '%position%' OR a.action LIKE '%template%' OR a.action IN ('UPDATE_LETTER_FORMAT', 'UPDATE_SLA', 'POSITION_CHANGED', 'CHANGE_POSITION', 'UPDATE_POSITION', 'TEMPLATE_UPDATED'))";
         }
