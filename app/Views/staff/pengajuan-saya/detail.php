@@ -11,9 +11,10 @@ $submission     = $submission ?? [];
 $status         = $submission['status'] ?? 'dalam_proses';
 $isDalamProses  = $status === 'dalam_proses';
 $isPerluRevisi  = $status === 'perlu_revisi';
+$isDitolak      = $status === 'ditolak';
 $isSelesai      = $status === 'selesai';
 $isDitarik      = $status === 'ditarik';
-$hasBody        = $isDalamProses || $isPerluRevisi || $isSelesai || $isDitarik;
+$hasBody        = $isDalamProses || $isPerluRevisi || $isDitolak || $isSelesai || $isDitarik;
 $isVerify       = ($submission['active']['action'] ?? 'sign') === 'verify';
 $backUrl        = base_url($submission['list_url'] ?? '/staff/pengajuan-saya/dalam-proses');
 $ajukanUlangUrl = base_url('/staff/submissions/create?from=' . (int) ($submission['id'] ?? 0));
@@ -23,7 +24,8 @@ $badge = match ($status) {
     'dalam_proses' => $isVerify
         ? ['label' => 'Menunggu Verifikasi', 'tone' => 'verify']
         : ['label' => 'Menunggu TTD', 'tone' => 'warn'],
-    'perlu_revisi' => ['label' => 'Ditolak', 'tone' => 'danger'],
+    'perlu_revisi' => ['label' => 'Perlu Revisi', 'tone' => 'warn'],
+    'ditolak'      => ['label' => 'Ditolak Permanen', 'tone' => 'danger'],
     'selesai'      => ['label' => 'Selesai', 'tone' => 'success'],
     'ditarik'      => ['label' => 'Ditarik', 'tone' => 'muted'],
     default        => ['label' => 'Tidak diketahui', 'tone' => 'muted'],
@@ -84,10 +86,10 @@ if (!empty($submission['final'])) {
                     <span>Unduh Berkas Saya</span>
                 </a>
             <?php elseif ($isPerluRevisi): ?>
-                <a href="<?= $ajukanUlangUrl ?>" class="spd-btn spd-btn--primary">
+                <button type="button" class="spd-btn spd-btn--primary" onclick="openModal('modal-revisi-pengajuan')">
                     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 17.929H6c-1.105 0-2-.895-2-2V7c0-1.105.895-2 2-2h12c1.105 0 2 .895 2 2v8.929c0 1.105-.895 2-2 2h-2"/><path d="M12 15V3M8 7l4-4 4 4"/></svg>
-                    <span>Ajukan Ulang</span>
-                </a>
+                    <span>Unggah Perbaikan &amp; Teruskan Ulang</span>
+                </button>
             <?php elseif ($isSelesai): ?>
                 <!-- Verifikasi: menuju halaman Verifikasi Dokumen yang sudah ada -->
                 <a href="<?= base_url('/verification') ?>" class="spd-btn spd-btn--outline-teal">
@@ -155,16 +157,16 @@ if (!empty($submission['final'])) {
             </div>
         </div>
 
-        <!-- Alasan penolakan (perlu_revisi) -->
-        <?php if ($isPerluRevisi): ?>
-            <div class="spd-reason">
+        <!-- Catatan revisi (perlu_revisi) atau Alasan penolakan permanen (ditolak) -->
+        <?php if ($isPerluRevisi || $isDitolak): ?>
+            <div class="spd-reason<?= $isPerluRevisi ? ' spd-reason--warn' : '' ?>">
                 <img src="<?= asset('assets/icons/icon_bell_alert_red.svg') ?>" alt="" class="spd-reason-icon">
                 <div class="spd-reason-body">
-                    <div class="spd-reason-title">Alasan Penolakan</div>
+                    <div class="spd-reason-title"><?= $isPerluRevisi ? 'Catatan Revisi Dokumen' : 'Alasan Penolakan Permanen' ?></div>
                     <div class="spd-reason-text"><?= e($submission['rejected']['reason']) ?></div>
                     <div class="spd-reason-meta">
                         <img src="<?= asset('assets/icons/icon_user_red.svg') ?>" alt="" class="spd-reason-meta-icon">
-                        <span><?= e($submission['rejected']['by']) ?> · <?= e($submission['rejected']['date']) ?></span>
+                        <span><?= ($isPerluRevisi ? 'Diminta revisi oleh ' : 'Ditolak oleh ') . e($submission['rejected']['by']) ?> · <?= e($submission['rejected']['date']) ?></span>
                     </div>
                 </div>
             </div>
@@ -215,9 +217,14 @@ if (!empty($submission['final'])) {
                         <div class="spd-info-row">
                             <span class="spd-info-label">Posisi saat ini</span>
                             <?php if ($isPerluRevisi): ?>
+                                <span class="spd-badge spd-badge--warn">
+                                    <span class="spd-dot spd-dot--warn"></span>
+                                    <span><?= e('Perlu revisi dari ' . $submission['rejected']['by']) ?></span>
+                                </span>
+                            <?php elseif ($isDitolak): ?>
                                 <span class="spd-badge spd-badge--danger">
                                     <span class="spd-dot spd-dot--danger"></span>
-                                    <span><?= e('Ditolak oleh ' . $submission['rejected']['by'] . ' (Perlu revisi)') ?></span>
+                                    <span><?= e('Ditolak permanen oleh ' . $submission['rejected']['by']) ?></span>
                                 </span>
                             <?php elseif ($isSelesai): ?>
                                 <span class="spd-badge spd-badge--success">
@@ -248,10 +255,10 @@ if (!empty($submission['final'])) {
 
                     <?php if ($isPerluRevisi): ?>
                         <div class="spd-card-footer">
-                            <a href="<?= $ajukanUlangUrl ?>" class="spd-btn spd-btn--primary">
+                            <button type="button" class="spd-btn spd-btn--primary" onclick="openModal('modal-revisi-pengajuan')">
                                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 17.929H6c-1.105 0-2-.895-2-2V7c0-1.105.895-2 2-2h12c1.105 0 2 .895 2 2v8.929c0 1.105-.895 2-2 2h-2"/><path d="M12 15V3M8 7l4-4 4 4"/></svg>
-                                <span>Unggah Ulang</span>
-                            </a>
+                                <span>Unggah Perbaikan &amp; Teruskan Ulang</span>
+                            </button>
                         </div>
                     <?php endif; ?>
                 </div>
@@ -307,7 +314,7 @@ if (!empty($submission['final'])) {
                                             <?php if ($state === 'active' && !empty($step['chip'])): ?>
                                                 <span class="spd-chip spd-chip--active"><?= e($step['chip']) ?></span>
                                             <?php elseif ($isRejected && !$isDitarik): ?>
-                                                <span class="spd-chip spd-chip--danger">Ditolak</span>
+                                                <span class="spd-chip <?= $isPerluRevisi ? 'spd-chip--active' : 'spd-chip--danger' ?>"><?= $isPerluRevisi ? 'Perlu Revisi' : 'Ditolak' ?></span>
                                             <?php elseif ($isStopped): ?>
                                                 <span class="spd-chip spd-chip--stopped">Dihentikan</span>
                                             <?php elseif ($state === 'done' && !empty($step['signed'])): ?>
@@ -318,7 +325,7 @@ if (!empty($submission['final'])) {
                                         <?php if ($state === 'active'): ?>
                                             <div class="spd-step-status"><?= ($step['chip'] ?? '') === 'Verifikasi' ? 'Sedang menunggu verifikasi' : 'Sedang menunggu tanda tangan digital' ?></div>
                                         <?php elseif ($isRejected && !$isDitarik): ?>
-                                            <div class="spd-step-status spd-step-status--danger">Ditolak atau perlu perbaikan berkas</div>
+                                            <div class="spd-step-status <?= $isPerluRevisi ? '' : 'spd-step-status--danger' ?>"><?= $isPerluRevisi ? 'Dikembalikan untuk revisi dokumen' : 'Ditolak secara permanen' ?></div>
                                         <?php endif; ?>
                                     </div>
                                 </div>
@@ -345,6 +352,84 @@ if (!empty($submission['final'])) {
     <?php endif; ?>
 
 </div>
+
+<?php if ($isPerluRevisi): ?>
+    <?php $nextVersion = (int) ($submission['next_version'] ?? 2); ?>
+    <!-- Modal "Unggah Perbaikan & Teruskan Ulang" (Revisi In-Place) -->
+    <div id="modal-revisi-pengajuan" class="modal-overlay">
+        <div class="modal-dialog">
+            <form method="POST" action="<?= base_url('/staff/pengajuan/' . (int) $submission['id'] . '/revisi') ?>" enctype="multipart/form-data" id="formRevisiPengajuan" novalidate>
+                <?= csrf_field() ?>
+
+                <div class="modal-header">
+                    <h3 class="modal-title">Unggah Perbaikan &amp; Teruskan Ulang</h3>
+                    <button type="button" class="modal-close" onclick="closeModal('modal-revisi-pengajuan')" aria-label="Tutup">&times;</button>
+                </div>
+
+                <div class="modal-body">
+                    <p class="spd-modal-text">Unggah berkas PDF perbaikan sebagai Versi Berkas baru (v<?= $nextVersion ?>). Kode Pengajuan dan tautan tiket terkait tetap dipertahankan, lalu dokumen diteruskan ulang ke pejabat pemeriksa.</p>
+
+                    <div class="spd-modal-summary">
+                        <div class="spd-modal-summary-name"><?= e($submission['title']) ?></div>
+                        <div class="spd-modal-summary-code"><?= e($submission['code']) ?></div>
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label" for="berkasRevisi">Berkas PDF Perbaikan <span class="spd-required">*</span></label>
+                        <input type="file" id="berkasRevisi" name="revision_file" accept=".pdf,application/pdf" class="form-control" required aria-describedby="berkasRevisiError">
+                        <div id="berkasRevisiError" class="form-error" hidden>Wajib memilih berkas PDF perbaikan.</div>
+                        <div class="spd-modal-hint">Format PDF, ukuran maksimal 10 MB.</div>
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label" for="catatanRevisi">Catatan Revisi (Opsional)</label>
+                        <textarea id="catatanRevisi" name="revision_note" rows="3" class="form-control spd-modal-textarea" placeholder="Tuliskan ringkasan revisi dokumen..."></textarea>
+                    </div>
+                </div>
+
+                <div class="modal-footer">
+                    <button type="button" class="spd-btn-text" onclick="closeModal('modal-revisi-pengajuan')">Batal</button>
+                    <button type="submit" class="spd-btn spd-btn--primary">
+                        <span>Unggah Perbaikan &amp; Teruskan Ulang</span>
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        (function () {
+            var modal = document.getElementById('modal-revisi-pengajuan');
+            var form = document.getElementById('formRevisiPengajuan');
+            var fileInput = document.getElementById('berkasRevisi');
+            var errorEl = document.getElementById('berkasRevisiError');
+            if (!modal || !form || !fileInput) return;
+
+            function clearError() {
+                fileInput.classList.remove('is-invalid');
+                errorEl.hidden = true;
+            }
+
+            modal.addEventListener('modal:closed', function () {
+                form.reset();
+                clearError();
+            });
+
+            fileInput.addEventListener('change', function () {
+                if (fileInput.files && fileInput.files.length > 0) clearError();
+            });
+
+            form.addEventListener('submit', function (event) {
+                if (!fileInput.files || fileInput.files.length === 0) {
+                    event.preventDefault();
+                    fileInput.classList.add('is-invalid');
+                    errorEl.hidden = false;
+                    fileInput.focus();
+                }
+            });
+        })();
+    </script>
+<?php endif; ?>
 
 <?php if ($isDalamProses): ?>
     <!-- Modal "Tarik pengajuan". Markup mengikuti components/modal.php; buka/tutup lewat modal.js. -->

@@ -154,7 +154,7 @@ class StaffSubmission extends Model {
     public function documentTypes(array $unitIds): array {
         $units = $unitIds ?: [0];
         $rows  = $this->rows(
-            "SELECT id, name, code, category
+            "SELECT id, name, code, category, requires_letter_number
                FROM document_types
               WHERE is_active = 1
                 AND category = ?
@@ -165,10 +165,11 @@ class StaffSubmission extends Model {
         );
 
         return array_map(static fn(array $r): array => [
-            'id'       => (int) $r['id'],
-            'name'     => (string) $r['name'],
-            'code'     => (string) $r['code'],
-            'category' => (string) $r['category'],
+            'id'                     => (int) $r['id'],
+            'name'                   => (string) $r['name'],
+            'code'                   => (string) $r['code'],
+            'category'               => (string) $r['category'],
+            'requires_letter_number' => (int) ($r['requires_letter_number'] ?? 1),
         ], $rows);
     }
 
@@ -849,9 +850,10 @@ class StaffSubmission extends Model {
 
         // Ambil versi berkas terbaru
         $ver = $this->one(
-            "SELECT file_path, file_size FROM document_versions WHERE document_id = ? ORDER BY version_number DESC LIMIT 1",
+            "SELECT version_number, file_path, file_size FROM document_versions WHERE document_id = ? ORDER BY version_number DESC LIMIT 1",
             [$id]
         );
+        $currentVersion = (int) ($ver['version_number'] ?? 1);
         $filePath = $ver['file_path'] ?? ($d['file_path'] ?? '');
         $fileSize = (int) ($ver['file_size'] ?? 48000);
 
@@ -866,12 +868,13 @@ class StaffSubmission extends Model {
             [$id]
         );
 
-        // Petakan status view
+        // Petakan status view (pisahkan tegas revision_needed non-terminal vs rejected terminal — ADR-0006)
         $viewStatus = match ($d['status']) {
-            'revision_needed', 'rejected' => 'perlu_revisi',
-            'signed'                      => 'selesai',
-            'withdrawn'                   => 'ditarik',
-            default                       => 'dalam_proses',
+            'revision_needed' => 'perlu_revisi',
+            'rejected'        => 'ditolak',
+            'signed'          => 'selesai',
+            'withdrawn'       => 'ditarik',
+            default           => 'dalam_proses',
         };
 
         $ownerType = match ($d['applicant_type']) {
@@ -952,11 +955,27 @@ class StaffSubmission extends Model {
             ];
         }
 
-        if ($rejectedData === null && $viewStatus === 'perlu_revisi') {
+        if ($signedBy === null) {
+            $sigRow = $this->one(
+                "SELECT COALESCE(l.position, l.name, u.email, 'Penandatangan') AS signer_label
+                   FROM signatures sig
+                   LEFT JOIN lecturers l ON l.user_id = sig.user_id
+                   LEFT JOIN users u ON u.id = sig.user_id
+                  WHERE sig.document_id = ?
+                  ORDER BY sig.signed_at ASC, sig.id ASC
+                  LIMIT 1",
+                [$id]
+            );
+            if ($sigRow !== null && !empty($sigRow['signer_label'])) {
+                $signedBy = (string) $sigRow['signer_label'];
+            }
+        }
+
+        if ($rejectedData === null && in_array($viewStatus, ['perlu_revisi', 'ditolak'], true)) {
             $rejectedData = [
                 'by'     => 'Pemeriksa Dokumen',
                 'date'   => date('d M Y, H:i', strtotime($d['updated_at'])),
-                'reason' => $d['rejection_reason'] ?: 'Berkas perlu diperbaiki.',
+                'reason' => $d['rejection_reason'] ?: ($viewStatus === 'ditolak' ? 'Pengajuan ditolak secara permanen.' : 'Berkas perlu diperbaiki.'),
             ];
         }
 
@@ -973,15 +992,18 @@ class StaffSubmission extends Model {
                 || stripos((string)($d['title'] ?? ''), ' — ') !== false);
 
         $slug = match ($viewStatus) {
-            'perlu_revisi' => 'perlu-revisi',
-            'selesai'      => 'selesai',
-            'ditarik'      => 'ditarik',
-            default        => 'dalam-proses',
+            'perlu_revisi', 'ditolak' => 'perlu-revisi',
+            'selesai'                 => 'selesai',
+            'ditarik'                 => 'ditarik',
+            default                   => 'dalam-proses',
         };
 
         return [
             'id'              => (int) $d['id'],
             'status'          => $viewStatus,
+            'raw_status'      => (string) $d['status'],
+            'version_number'  => $currentVersion,
+            'next_version'    => $currentVersion + 1,
             'title'           => $d['title'],
             'code'            => $d['code'],
             'mass'            => $isMass,
@@ -1029,7 +1051,7 @@ class StaffSubmission extends Model {
         $doc = $this->one(
             "SELECT id, title, document_type_id, applicant_type, applicant_user_id, notes
                FROM documents
-              WHERE id = ? AND created_by = ? AND status IN ('revision_needed', 'rejected', 'withdrawn')
+              WHERE id = ? AND created_by = ? AND status IN ('revision_needed', 'withdrawn')
               LIMIT 1",
             [$documentId, $staffUserId]
         );

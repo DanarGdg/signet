@@ -98,6 +98,7 @@ $router->get('/staff/pengajuan-saya/perlu-revisi', [\App\Controllers\Staff\Penga
 $router->get('/staff/pengajuan-saya/selesai', [\App\Controllers\Staff\PengajuanSayaController::class, 'completed'], ['auth', 'role:staff_tu']);
 $router->get('/staff/pengajuan-saya/ditarik', [\App\Controllers\Staff\PengajuanSayaController::class, 'withdrawn'], ['auth', 'role:staff_tu']);
 $router->get('/staff/pengajuan/{id}', [\App\Controllers\Staff\PengajuanSayaController::class, 'detail'], ['auth', 'role:staff_tu']);
+$router->post('/staff/pengajuan/{id}/revisi', [\App\Controllers\Staff\PengajuanSayaController::class, 'submitRevision'], ['auth', 'role:staff_tu', 'csrf']);
 $router->post('/staff/pengajuan/{id}/tarik', [\App\Controllers\Staff\PengajuanSayaController::class, 'withdraw'], ['auth', 'role:staff_tu', 'csrf']);
 
 // API Endpoints for interactive staff queue

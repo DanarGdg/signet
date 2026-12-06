@@ -377,8 +377,8 @@ class StaffArchiveAndBatchResultTest {
         }
 
         // 4. Tombol aksi
-        if (!str_contains($html, 'Lihat di Antrean') || !str_contains($html, 'Ajukan Massal Lagi')) {
-            throw new RuntimeException("Tombol aksi 'Lihat di Antrean' atau 'Ajukan Massal Lagi' tidak ditemukan.");
+        if (!str_contains($html, 'Lihat Pengajuan Saya') || !str_contains($html, '/staff/pengajuan-saya/dalam-proses') || !str_contains($html, 'Ajukan Massal Lagi')) {
+            throw new RuntimeException("Tombol aksi 'Lihat Pengajuan Saya' (/staff/pengajuan-saya/dalam-proses) atau 'Ajukan Massal Lagi' tidak ditemukan.");
         }
 
         // 5. Header kolom tabel

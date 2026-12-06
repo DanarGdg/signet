@@ -6,6 +6,7 @@ namespace App\Controllers\Staff;
 use Core\Controller;
 use Core\Request;
 use Core\Response;
+use App\Helpers\FileUpload;
 use App\Helpers\Flash;
 use App\Helpers\Session;
 use App\Models\User;
@@ -21,6 +22,7 @@ use App\Services\DocumentWorkflow;
  *   GET  /staff/pengajuan-saya/selesai      → completed()
  *   GET  /staff/pengajuan-saya/ditarik      → withdrawn()
  *   GET  /staff/pengajuan/{id}              → detail()
+ *   POST /staff/pengajuan/{id}/revisi       → submitRevision()
  *   POST /staff/pengajuan/{id}/tarik        → withdraw()
  */
 class PengajuanSayaController extends Controller {
@@ -173,6 +175,99 @@ class PengajuanSayaController extends Controller {
             ],
             'stylesheets'   => ['css/staff-pengajuan-detail.css'],
         ], 'staff');
+    }
+
+    public function submitRevision(Request $request, Response $response, string $id): void {
+        $user = $this->requireAuthenticatedRole($request, $response, 'staff_tu');
+        if ($user === null) {
+            return;
+        }
+        $userId = (int) $user['id'];
+        $docId  = (int) $id;
+        $detailUrl = '/staff/pengajuan/' . $docId;
+
+        $submission = $this->submissionModel->findSubmissionDetail($docId, $userId);
+        if (!$submission) {
+            $this->respondRevisionResult($request, $response, false, 'Pengajuan tidak ditemukan.', 404, '/staff/pengajuan-saya/dalam-proses');
+            return;
+        }
+
+        $rawStatus = (string) ($submission['raw_status'] ?? '');
+        if ($rawStatus !== 'revision_needed') {
+            $msg = $rawStatus === 'rejected'
+                ? 'Dokumen yang ditolak permanen tidak dapat diunggah ulang.'
+                : 'Pengajuan ini tidak dalam status perlu revisi.';
+            $this->respondRevisionResult($request, $response, false, $msg, 422, $detailUrl);
+            return;
+        }
+
+        $file = $_FILES['revision_file'] ?? null;
+        if (!is_array($file) || (int) ($file['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_NO_FILE) {
+            $this->respondRevisionResult($request, $response, false, 'Wajib memilih berkas PDF revisi dokumen.', 422, $detailUrl);
+            return;
+        }
+
+        $upload = FileUpload::handlePdfUpload($file);
+        if (!$upload['success'] || empty($upload['path']) || empty($upload['size'])) {
+            $msg = (string) ($upload['error'] ?? 'Berkas revisi dokumen harus berupa PDF yang valid (maksimal 10 MB).');
+            $this->respondRevisionResult($request, $response, false, $msg, 422, $detailUrl);
+            return;
+        }
+
+        $note = trim((string) $request->input('revision_note', ''));
+
+        try {
+            $newVersion = DocumentWorkflow::resubmitByStaffCreator(
+                $docId,
+                $userId,
+                (string) $upload['path'],
+                (int) $upload['size'],
+                $note !== '' ? $note : null
+            );
+
+            $this->respondRevisionResult(
+                $request,
+                $response,
+                true,
+                "Revisi dokumen (v{$newVersion}) berhasil diunggah dan diteruskan ulang.",
+                200,
+                $detailUrl,
+                ['document_id' => $docId, 'version' => $newVersion]
+            );
+        } catch (\InvalidArgumentException | \RuntimeException $e) {
+            FileUpload::deleteStoredFile((string) $upload['path']);
+            FileUpload::deleteStoredFile('public/' . ltrim((string) $upload['path'], '/'));
+            $this->respondRevisionResult($request, $response, false, 'Gagal mengunggah revisi dokumen: ' . $e->getMessage(), 422, $detailUrl);
+        } catch (\Throwable $e) {
+            FileUpload::deleteStoredFile((string) $upload['path']);
+            FileUpload::deleteStoredFile('public/' . ltrim((string) $upload['path'], '/'));
+            error_log('[PengajuanSayaController::submitRevision] ' . $e->getMessage());
+            $this->respondRevisionResult($request, $response, false, 'Terjadi kesalahan sistem saat menyimpan revisi dokumen. Silakan coba lagi.', 500, $detailUrl);
+        }
+    }
+
+    /**
+     * @param array<string, mixed> $extra
+     */
+    private function respondRevisionResult(
+        Request $request,
+        Response $response,
+        bool $success,
+        string $message,
+        int $statusCode,
+        string $redirectUrl,
+        array $extra = []
+    ): void {
+        if ($request->isAjax()) {
+            $response->status($statusCode)->json(array_merge([
+                'success' => $success,
+                'message' => $message,
+            ], $extra));
+            return;
+        }
+
+        Flash::set($success ? 'success' : 'danger', $message);
+        $this->redirect($redirectUrl);
     }
 
     public function withdraw(Request $request, Response $response, string $id): void {
