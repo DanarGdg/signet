@@ -174,7 +174,7 @@ class DocumentQueueController extends Controller {
         // Ambil data antrean dan counts (kecualikan dokumen yang diajukan sendiri oleh staf)
         $documents = $this->documentModel->getStaffQueue($unitId, $unitType, $tab, $search, $typeId, (int) $user['id']);
         $counts = $this->documentModel->getStaffQueueCounts($unitId, $unitType, (int) $user['id']);
-        $documentTypes = $this->documentTypeModel->getActiveTypes();
+        $documentTypes = $this->documentTypeModel->getActiveTypesForStaffQueue($unitId, $unitType);
 
         $this->render('staff.document-queue.index', [
             'title'         => 'Antrean Dokumen',

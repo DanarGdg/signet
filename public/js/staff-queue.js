@@ -394,6 +394,7 @@
             `;
         }).join('');
 
+        const paginationInfo = document.getElementById('tablePaginationInfo');
         if (paginationInfo) {
             paginationInfo.textContent = `Menampilkan ${documents.length} dari ${total} dokumen`;
         }

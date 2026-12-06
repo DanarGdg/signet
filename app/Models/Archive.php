@@ -4,14 +4,251 @@ declare(strict_types=1);
 namespace App\Models;
 
 use Core\Model;
+use DateTimeImmutable;
+use DateTimeZone;
 use PDO;
 
 class Archive extends Model {
     protected string $table = 'v_buku_besar_arsip';
 
     /**
+     * Join standar untuk menautkan proyeksi Buku Besar Arsip ke dokumen dan Unit Akademik efektif.
+     */
+    private function archiveScopeJoins(): string {
+        return " JOIN documents d ON d.id = a.document_id
+                 LEFT JOIN students stu ON a.applicant_user_id = stu.user_id AND a.applicant_type = 'mahasiswa'
+                 LEFT JOIN lecturers lect_scope ON d.applicant_user_id = lect_scope.user_id AND d.applicant_type = 'dosen'
+                 LEFT JOIN academic_units au_scope ON au_scope.id = COALESCE(d.applicant_academic_unit_id, stu.academic_unit_id, lect_scope.academic_unit_id)";
+    }
+
+    /**
+     * Predikat isolasi Unit Akademik Staff TU sesuai ADR-0013:
+     * - null: tidak membatasi unit (kompatibilitas mundur untuk pemanggilan model tanpa cakupan)
+     * - jurusan: seluruh pemohon dalam jurusan & seluruh prodi anaknya
+     * - prodi: mahasiswa ketat pada prodi sendiri; dosen & unit_internal dalam cakupan jurusan induk
+     *
+     * @param array<string, mixed>|null $unitScope
+     * @param array<string, mixed> $params
+     */
+    private function buildUnitScopeClause(?array $unitScope, array &$params): string {
+        if ($unitScope === null) {
+            return '';
+        }
+
+        $unitType = strtolower(trim((string) ($unitScope['unit_type'] ?? 'prodi')));
+        $unitId = (int) ($unitScope['unit_id'] ?? 0);
+        $jurusanId = (int) ($unitScope['jurusan_id'] ?? ($unitType === 'jurusan' ? $unitId : 0));
+
+        if ($unitType === 'jurusan') {
+            if ($jurusanId <= 0) {
+                return ' AND 1 = 0';
+            }
+            $params['scope_jurusan_id_1'] = $jurusanId;
+            $params['scope_jurusan_id_2'] = $jurusanId;
+            return ' AND (au_scope.id = :scope_jurusan_id_1 OR au_scope.parent_id = :scope_jurusan_id_2)';
+        }
+
+        if ($unitId <= 0 || $jurusanId <= 0) {
+            return ' AND 1 = 0';
+        }
+
+        $params['scope_unit_id'] = $unitId;
+        $params['scope_jurusan_id_1'] = $jurusanId;
+        $params['scope_jurusan_id_2'] = $jurusanId;
+
+        return " AND (
+            (d.applicant_type = 'mahasiswa' AND au_scope.id = :scope_unit_id)
+            OR (
+                d.applicant_type IN ('dosen', 'unit_internal')
+                AND (au_scope.id = :scope_jurusan_id_1 OR au_scope.parent_id = :scope_jurusan_id_2)
+            )
+        )";
+    }
+
+    /**
+     * Menormalisasi parameter filter tanggal (preset cepat atau rentang kustom YYYY-MM-DD)
+     * menjadi struktur kanonik siap pakai oleh kueri model dan tampilan.
+     *
+     * @return array{preset:string, from:?string, to:?string, input_from:string, input_to:string}
+     */
+    public static function resolveDateFilter(
+        ?string $preset = 'semua',
+        ?string $dateFrom = null,
+        ?string $dateTo = null,
+        ?DateTimeImmutable $referenceDate = null
+    ): array {
+        $tz = new DateTimeZone('Asia/Jakarta');
+        $today = ($referenceDate ?? new DateTimeImmutable('today', $tz))->setTimezone($tz);
+
+        $parseYmd = static function (?string $value) use ($tz): ?string {
+            $trimmed = trim((string) ($value ?? ''));
+            if ($trimmed === '' || !preg_match('/^\d{4}-\d{2}-\d{2}$/', $trimmed)) {
+                return null;
+            }
+            $dt = DateTimeImmutable::createFromFormat('!Y-m-d', $trimmed, $tz);
+            if ($dt === false || $dt->format('Y-m-d') !== $trimmed) {
+                return null;
+            }
+            return $trimmed;
+        };
+
+        $validFrom = $parseYmd($dateFrom);
+        $validTo = $parseYmd($dateTo);
+        $rawPreset = strtolower(trim((string) ($preset ?? '')));
+
+        $allowedPresets = ['semua', 'today', '7d', '30d', 'this_month', 'custom'];
+        if ($rawPreset === '') {
+            $effectivePreset = ($validFrom !== null || $validTo !== null) ? 'custom' : 'semua';
+        } elseif (in_array($rawPreset, $allowedPresets, true)) {
+            $effectivePreset = $rawPreset;
+        } else {
+            $effectivePreset = 'semua';
+        }
+
+        if ($effectivePreset === 'today') {
+            $d = $today->format('Y-m-d');
+            return [
+                'preset'     => 'today',
+                'from'       => $d,
+                'to'         => $d,
+                'input_from' => '',
+                'input_to'   => '',
+            ];
+        }
+
+        if ($effectivePreset === '7d') {
+            return [
+                'preset'     => '7d',
+                'from'       => $today->modify('-6 days')->format('Y-m-d'),
+                'to'         => $today->format('Y-m-d'),
+                'input_from' => '',
+                'input_to'   => '',
+            ];
+        }
+
+        if ($effectivePreset === '30d') {
+            return [
+                'preset'     => '30d',
+                'from'       => $today->modify('-29 days')->format('Y-m-d'),
+                'to'         => $today->format('Y-m-d'),
+                'input_from' => '',
+                'input_to'   => '',
+            ];
+        }
+
+        if ($effectivePreset === 'this_month') {
+            return [
+                'preset'     => 'this_month',
+                'from'       => $today->format('Y-m-01'),
+                'to'         => $today->format('Y-m-t'),
+                'input_from' => '',
+                'input_to'   => '',
+            ];
+        }
+
+        if ($effectivePreset === 'custom') {
+            if ($validFrom === null && $validTo === null) {
+                return [
+                    'preset'     => 'semua',
+                    'from'       => null,
+                    'to'         => null,
+                    'input_from' => '',
+                    'input_to'   => '',
+                ];
+            }
+            if ($validFrom !== null && $validTo !== null && $validFrom > $validTo) {
+                [$validFrom, $validTo] = [$validTo, $validFrom];
+            }
+            return [
+                'preset'     => 'custom',
+                'from'       => $validFrom,
+                'to'         => $validTo,
+                'input_from' => $validFrom ?? '',
+                'input_to'   => $validTo ?? '',
+            ];
+        }
+
+        return [
+            'preset'     => 'semua',
+            'from'       => null,
+            'to'         => null,
+            'input_from' => '',
+            'input_to'   => '',
+        ];
+    }
+
+    /**
+     * Menyesuaikan filter Tahun ke 'semua' bila rentang tanggal aktif melintasi >1 tahun,
+     * bersifat batas terbuka (hanya Dari atau hanya Sampai), atau berada di luar Tahun aktif.
+     *
+     * @param array{preset?:string, from?:?string, to?:?string} $dateFilter
+     */
+    public static function adjustYearForDateFilter(string $year, array $dateFilter): string {
+        if ($year === 'semua' || !ctype_digit($year)) {
+            return $year;
+        }
+
+        $from = is_string($dateFilter['from'] ?? null) && $dateFilter['from'] !== '' ? $dateFilter['from'] : null;
+        $to = is_string($dateFilter['to'] ?? null) && $dateFilter['to'] !== '' ? $dateFilter['to'] : null;
+
+        if ($from === null && $to === null) {
+            return $year;
+        }
+
+        // Rentang terbuka (hanya Dari atau hanya Sampai) secara inheren dapat melintasi batas tahun
+        if ($from === null || $to === null) {
+            return 'semua';
+        }
+
+        $activeYear = (int) $year;
+        $fromYear = (int) substr($from, 0, 4);
+        $toYear = (int) substr($to, 0, 4);
+
+        if ($fromYear !== $toYear || $fromYear !== $activeYear || $toYear !== $activeYear) {
+            return 'semua';
+        }
+
+        return $year;
+    }
+
+    /**
+     * Membangun predikat tanggal efektif arsip:
+     * DATE(COALESCE(a.finalized_at, a.allocated_at, a.updated_at, a.submitted_at)).
+     *
+     * @param array{preset?:string, from?:?string, to?:?string}|null $dateFilter
+     * @param array<string, mixed> $params
+     */
+    private function buildDateFilterClause(?array $dateFilter, array &$params): string {
+        if ($dateFilter === null || $dateFilter === []) {
+            return '';
+        }
+
+        $from = is_string($dateFilter['from'] ?? null) && $dateFilter['from'] !== '' ? $dateFilter['from'] : null;
+        $to = is_string($dateFilter['to'] ?? null) && $dateFilter['to'] !== '' ? $dateFilter['to'] : null;
+
+        if ($from === null && $to === null) {
+            return '';
+        }
+
+        $effectiveDateExpr = 'DATE(COALESCE(a.finalized_at, a.allocated_at, a.updated_at, a.submitted_at))';
+        $clause = '';
+        if ($from !== null) {
+            $clause .= " AND {$effectiveDateExpr} >= CAST(:date_from AS DATE)";
+            $params['date_from'] = $from;
+        }
+        if ($to !== null) {
+            $clause .= " AND {$effectiveDateExpr} <= CAST(:date_to AS DATE)";
+            $params['date_to'] = $to;
+        }
+
+        return $clause;
+    }
+
+    /**
      * Membangun klausa WHERE dan parameter filter untuk query arsip.
      *
+     * @param array<string, mixed>|null $unitScope
+     * @param array<string, mixed>|null $dateFilter
      * @return array{where: string, params: array<string, mixed>}
      */
     private function buildFilterWhere(
@@ -19,10 +256,15 @@ class Archive extends Model {
         ?string $search = null,
         ?string $year = '2026',
         ?string $docType = 'semua',
-        ?string $prodi = 'semua'
+        ?string $prodi = 'semua',
+        ?array $unitScope = null,
+        ?array $dateFilter = null
     ): array {
         $where = " WHERE 1=1";
         $params = [];
+
+        // 0. Isolasi Unit Akademik Staff TU (ADR-0013)
+        $where .= $this->buildUnitScopeClause($unitScope, $params);
 
         // 1. Tab filter
         if ($tab === 'selesai') {
@@ -39,39 +281,40 @@ class Archive extends Model {
             $params['year'] = (int) $year;
         }
 
-        // 3. Document Type filter
-        if (!empty($docType) && $docType !== 'semua') {
-            $docLower = strtolower($docType);
-            if ($docLower === 'keterangan') {
-                $where .= " AND (a.document_title ILIKE '%keterangan%' OR a.document_type_name ILIKE '%keterangan%')";
-            } elseif ($docLower === 'pengantar') {
-                $where .= " AND (a.document_title ILIKE '%pengantar%' OR a.document_type_name ILIKE '%pengantar%')";
-            } elseif ($docLower === 'rekomendasi') {
-                $where .= " AND (a.document_title ILIKE '%rekomendasi%' OR a.document_type_name ILIKE '%rekomendasi%')";
-            } elseif ($docLower === 'mbkm') {
-                $where .= " AND (a.document_title ILIKE '%mbkm%' OR a.document_type_name ILIKE '%mbkm%')";
-            } elseif ($docLower === 'internal') {
-                $where .= " AND (a.document_title ILIKE '%laboratorium%' OR a.document_title ILIKE '%peminjaman%' OR a.document_type_category = 'internal')";
-            } elseif ($docLower === 'akademik') {
-                $where .= " AND (a.document_title ILIKE '%lulus%' OR a.document_type_category = 'akademik')";
+        // 3. Document Type filter (presisi berdasarkan document_type_id + fallback string lama)
+        if ($docType !== null && $docType !== '' && $docType !== 'semua') {
+            if (ctype_digit($docType)) {
+                $where .= " AND d.document_type_id = :doc_type_id";
+                $params['doc_type_id'] = (int) $docType;
             } else {
-                $where .= " AND CONCAT_WS(' ', a.document_title, a.document_type_name) ILIKE :docType";
-                $params['docType'] = '%' . $docLower . '%';
+                $docLower = strtolower($docType);
+                if ($docLower === 'keterangan') {
+                    $where .= " AND (a.document_title ILIKE '%keterangan%' OR a.document_type_name ILIKE '%keterangan%')";
+                } elseif ($docLower === 'pengantar') {
+                    $where .= " AND (a.document_title ILIKE '%pengantar%' OR a.document_type_name ILIKE '%pengantar%')";
+                } elseif ($docLower === 'rekomendasi') {
+                    $where .= " AND (a.document_title ILIKE '%rekomendasi%' OR a.document_type_name ILIKE '%rekomendasi%')";
+                } elseif ($docLower === 'mbkm') {
+                    $where .= " AND (a.document_title ILIKE '%mbkm%' OR a.document_type_name ILIKE '%mbkm%')";
+                } elseif ($docLower === 'internal') {
+                    $where .= " AND (a.document_title ILIKE '%laboratorium%' OR a.document_title ILIKE '%peminjaman%' OR a.document_type_category = 'internal')";
+                } elseif ($docLower === 'akademik') {
+                    $where .= " AND (a.document_title ILIKE '%lulus%' OR a.document_type_category = 'akademik')";
+                } else {
+                    $where .= " AND CONCAT_WS(' ', a.document_title, a.document_type_name) ILIKE :docType";
+                    $params['docType'] = '%' . addcslashes($docLower, '%_\\') . '%';
+                }
             }
         }
 
-        // 4. Academic Unit / Prodi filter
-        if (!empty($prodi) && $prodi !== 'semua') {
-            $prodiLower = strtolower($prodi);
-            if ($prodiLower === 'ti') {
-                $where .= " AND (a.academic_unit_code = 'TI' OR a.academic_unit_name ILIKE '%informatika%')";
-            } elseif ($prodiLower === 'tmd') {
-                $where .= " AND (a.academic_unit_code = 'TMD' OR a.academic_unit_name ILIKE '%multimedia%')";
-            } elseif ($prodiLower === 'rks') {
-                $where .= " AND (a.academic_unit_code = 'RKS' OR a.academic_unit_name ILIKE '%keamanan%')";
+        // 4. Academic Unit / Prodi filter (presisi berdasarkan ID unit atau kode unit eksak)
+        if ($prodi !== null && $prodi !== '' && $prodi !== 'semua') {
+            if (ctype_digit($prodi)) {
+                $where .= " AND au_scope.id = :prodi_unit_id";
+                $params['prodi_unit_id'] = (int) $prodi;
             } else {
-                $where .= " AND CONCAT_WS(' ', a.academic_unit_name, a.academic_unit_code) ILIKE :prodi";
-                $params['prodi'] = '%' . $prodiLower . '%';
+                $where .= " AND LOWER(COALESCE(au_scope.code, a.academic_unit_code, '')) = :prodi_code";
+                $params['prodi_code'] = strtolower($prodi);
             }
         }
 
@@ -81,21 +324,57 @@ class Archive extends Model {
             $params['search'] = '%' . strtolower($search) . '%';
         }
 
+        // 6. Effective date filter (preset atau rentang kustom)
+        $where .= $this->buildDateFilterClause($dateFilter, $params);
+
         return ['where' => $where, 'params' => $params];
     }
 
     /**
+     * Mengambil daftar seluruh program studi aktif di bawah jurusan untuk dropdown filter Prodi.
+     *
+     * @return array<int, array{id:int, code:string, name:string}>
+     */
+    public function getActiveProdiByJurusan(int $jurusanId): array {
+        if ($jurusanId <= 0) {
+            return [];
+        }
+
+        $stmt = $this->db->prepare("
+            SELECT id, code, name
+            FROM academic_units
+            WHERE type = 'prodi'
+              AND parent_id = :jurusan_id
+              AND is_active = 1
+            ORDER BY name ASC
+        ");
+        $stmt->execute(['jurusan_id' => $jurusanId]);
+        $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
+
+        return array_map(static fn(array $r): array => [
+            'id'   => (int) $r['id'],
+            'code' => (string) $r['code'],
+            'name' => (string) $r['name'],
+        ], $rows);
+    }
+
+    /**
      * Menghitung total arsip surat berdasarkan filter aktif untuk paginasi server.
+     *
+     * @param array<string, mixed>|null $unitScope
+     * @param array<string, mixed>|null $dateFilter
      */
     public function countArchives(
         string $tab = 'semua',
         ?string $search = null,
         ?string $year = '2026',
         ?string $docType = 'semua',
-        ?string $prodi = 'semua'
+        ?string $prodi = 'semua',
+        ?array $unitScope = null,
+        ?array $dateFilter = null
     ): int {
-        $filter = $this->buildFilterWhere($tab, $search, $year, $docType, $prodi);
-        $sql = "SELECT COUNT(*) FROM {$this->table} a" . $filter['where'];
+        $filter = $this->buildFilterWhere($tab, $search, $year, $docType, $prodi, $unitScope, $dateFilter);
+        $sql = "SELECT COUNT(*) FROM {$this->table} a" . $this->archiveScopeJoins() . $filter['where'];
         $stmt = $this->db->prepare($sql);
         $stmt->execute($filter['params']);
         return (int) $stmt->fetchColumn();
@@ -103,6 +382,9 @@ class Archive extends Model {
 
     /**
      * Mengambil daftar arsip surat berdasarkan filter yang aktif dari database view v_buku_besar_arsip
+     *
+     * @param array<string, mixed>|null $unitScope
+     * @param array<string, mixed>|null $dateFilter
      */
     public function getArchives(
         string $tab = 'semua',
@@ -111,12 +393,14 @@ class Archive extends Model {
         ?string $docType = 'semua',
         ?string $prodi = 'semua',
         ?int $limit = null,
-        int $offset = 0
+        int $offset = 0,
+        ?array $unitScope = null,
+        ?array $dateFilter = null
     ): array {
-        $filter = $this->buildFilterWhere($tab, $search, $year, $docType, $prodi);
-        $sql = "SELECT a.*, stu.class_name, stu.semester 
-                FROM {$this->table} a
-                LEFT JOIN students stu ON a.applicant_user_id = stu.user_id AND a.applicant_type = 'mahasiswa'"
+        $filter = $this->buildFilterWhere($tab, $search, $year, $docType, $prodi, $unitScope, $dateFilter);
+        $sql = "SELECT a.*, stu.class_name, stu.semester
+                FROM {$this->table} a"
+            . $this->archiveScopeJoins()
             . $filter['where']
             . " ORDER BY a.letter_year DESC, a.sequence_number DESC, a.finalized_at DESC, a.document_id DESC";
 
@@ -133,57 +417,60 @@ class Archive extends Model {
 
     /**
      * Menghitung metrik ringkasan kartu dan tab arsip dari database v2
+     *
+     * @param array<string, mixed>|null $unitScope
+     * @param array<string, mixed>|null $dateFilter
      */
     public function getCounts(
         ?string $year = '2026',
         ?string $docType = 'semua',
         ?string $prodi = 'semua',
-        ?string $search = null
+        ?string $search = null,
+        ?array $unitScope = null,
+        ?array $dateFilter = null
     ): array {
-        // Tab counts dihitung berdasarkan filter dropdown/search aktif
-        $tabSemua = $this->countArchives('semua', $search, $year, $docType, $prodi);
-        $tabMenunggu = $this->countArchives('menunggu_ttd', $search, $year, $docType, $prodi);
-        $tabSelesai = $this->countArchives('selesai', $search, $year, $docType, $prodi);
-        $tabDibatalkan = $this->countArchives('dibatalkan', $search, $year, $docType, $prodi);
+        // Tab counts dihitung berdasarkan filter dropdown/search/tanggal aktif + cakupan unit
+        $tabSemua = $this->countArchives('semua', $search, $year, $docType, $prodi, $unitScope, $dateFilter);
+        $tabMenunggu = $this->countArchives('menunggu_ttd', $search, $year, $docType, $prodi, $unitScope, $dateFilter);
+        $tabSelesai = $this->countArchives('selesai', $search, $year, $docType, $prodi, $unitScope, $dateFilter);
+        $tabDibatalkan = $this->countArchives('dibatalkan', $search, $year, $docType, $prodi, $unitScope, $dateFilter);
 
-        // Card statistics (berdasarkan filter tahun aktif)
-        $yearFilter = (!empty($year) && $year !== 'semua') ? (int)$year : null;
-
-        $totalSql = "SELECT COUNT(*) FROM {$this->table}";
-        $monthSql = "SELECT COUNT(*) FROM {$this->table} WHERE (EXTRACT(MONTH FROM finalized_at) = EXTRACT(MONTH FROM CURRENT_DATE) AND EXTRACT(YEAR FROM finalized_at) = EXTRACT(YEAR FROM CURRENT_DATE)) OR (finalized_at IS NULL AND EXTRACT(MONTH FROM submitted_at) = EXTRACT(MONTH FROM CURRENT_DATE) AND EXTRACT(YEAR FROM submitted_at) = EXTRACT(YEAR FROM CURRENT_DATE))";
-        $cancelSql = "SELECT COUNT(*) FROM {$this->table} WHERE document_status IN ('rejected', 'withdrawn')";
-        $waitingSql = "SELECT COUNT(*) FROM {$this->table} WHERE document_status = 'waiting_signature'";
-
+        // Card statistics (berdasarkan filter tahun aktif + cakupan unit)
+        $yearFilter = (!empty($year) && $year !== 'semua') ? (int) $year : null;
         $params = [];
+        $cardWhere = ' WHERE 1=1' . $this->buildUnitScopeClause($unitScope, $params);
         if ($yearFilter !== null) {
-            $totalSql .= " WHERE letter_year = :year";
-            $monthSql .= " AND letter_year = :year";
-            $cancelSql .= " AND letter_year = :year";
-            $waitingSql .= " AND letter_year = :year";
+            $cardWhere .= ' AND a.letter_year = :year';
             $params['year'] = $yearFilter;
         }
 
-        $stmtTotal = $this->db->prepare($totalSql);
-        $stmtTotal->execute($params);
-        $totalSurat = (int)$stmtTotal->fetchColumn();
+        $cardSql = "SELECT
+                        COUNT(*) AS total_surat,
+                        COUNT(*) FILTER (
+                            WHERE (
+                                EXTRACT(MONTH FROM a.finalized_at) = EXTRACT(MONTH FROM CURRENT_DATE)
+                                AND EXTRACT(YEAR FROM a.finalized_at) = EXTRACT(YEAR FROM CURRENT_DATE)
+                            ) OR (
+                                a.finalized_at IS NULL
+                                AND EXTRACT(MONTH FROM a.submitted_at) = EXTRACT(MONTH FROM CURRENT_DATE)
+                                AND EXTRACT(YEAR FROM a.submitted_at) = EXTRACT(YEAR FROM CURRENT_DATE)
+                            )
+                        ) AS bulan_ini,
+                        COUNT(*) FILTER (WHERE a.document_status = 'waiting_signature') AS menunggu_ttd,
+                        COUNT(*) FILTER (WHERE a.document_status IN ('rejected', 'withdrawn')) AS dibatalkan
+                    FROM {$this->table} a"
+            . $this->archiveScopeJoins()
+            . $cardWhere;
 
-        $stmtMonth = $this->db->prepare($monthSql);
-        $stmtMonth->execute($params);
-        $bulanIni = (int)$stmtMonth->fetchColumn();
-
-        $stmtCancel = $this->db->prepare($cancelSql);
-        $stmtCancel->execute($params);
-        $dibatalkan = (int)$stmtCancel->fetchColumn();
-
-        $stmtWaiting = $this->db->prepare($waitingSql);
-        $stmtWaiting->execute($params);
-        $menungguTtd = (int)$stmtWaiting->fetchColumn();
+        $stmtCards = $this->db->prepare($cardSql);
+        $stmtCards->execute($params);
+        $cardRow = $stmtCards->fetch(PDO::FETCH_ASSOC) ?: [];
 
         return [
-            'total_surat'      => $totalSurat,
-            'bulan_ini'        => $bulanIni,
-            'menunggu_ttd'     => $menungguTtd,
-            'dibatalkan'       => $dibatalkan,
+            'total_surat'      => (int) ($cardRow['total_surat'] ?? 0),
+            'bulan_ini'        => (int) ($cardRow['bulan_ini'] ?? 0),
+            'menunggu_ttd'     => (int) ($cardRow['menunggu_ttd'] ?? 0),
+            'dibatalkan'       => (int) ($cardRow['dibatalkan'] ?? 0),
             'tab_semua'        => $tabSemua,
             'tab_menunggu_ttd' => $tabMenunggu,
             'tab_selesai'      => $tabSelesai,
@@ -192,24 +479,30 @@ class Archive extends Model {
     }
 
     /**
-     * Mengambil rincian arsip surat untuk panel drawer
+     * Mengambil rincian arsip surat untuk panel drawer.
+     *
+     * @param array<string, mixed>|null $unitScope
      */
-    public function getDetail(int|string $id): ?array {
-        $docId = (int)$id;
+    public function getDetail(int|string $id, ?array $unitScope = null): ?array {
+        $docId = (int) $id;
 
-        // 1. Ambil proyeksi utama dari v_buku_besar_arsip digabung dengan data mahasiswa
+        // 1. Ambil proyeksi utama dari v_buku_besar_arsip digabung dengan data mahasiswa & cakupan unit
+        $primaryParams = ['id' => $docId];
+        $primaryScopeClause = $this->buildUnitScopeClause($unitScope, $primaryParams);
         $stmt = $this->db->prepare("
-            SELECT a.*, stu.class_name, stu.semester 
+            SELECT a.*, stu.class_name, stu.semester
             FROM {$this->table} a
-            LEFT JOIN students stu ON a.applicant_user_id = stu.user_id AND a.applicant_type = 'mahasiswa'
-            WHERE a.document_id = :id 
+            {$this->archiveScopeJoins()}
+            WHERE a.document_id = :id{$primaryScopeClause}
             LIMIT 1
         ");
-        $stmt->execute(['id' => $docId]);
+        $stmt->execute($primaryParams);
         $row = $stmt->fetch(PDO::FETCH_ASSOC);
 
         // Jika dokumen belum masuk status final atau query view tidak menemukan, fallback ke tabel documents langsung
         if (!$row) {
+            $fallbackParams = ['id' => $docId];
+            $fallbackScopeClause = $this->buildUnitScopeClause($unitScope, $fallbackParams);
             $stmtFallback = $this->db->prepare("
                 SELECT 
                     d.id AS document_id,
@@ -252,8 +545,9 @@ class Archive extends Model {
                 LEFT JOIN document_types dt ON d.document_type_id = dt.id
                 LEFT JOIN academic_units au_doc ON d.applicant_academic_unit_id = au_doc.id
                 LEFT JOIN users creator ON d.created_by = creator.id
-                LEFT JOIN students stu ON d.applicant_user_id = stu.user_id
-                LEFT JOIN lecturers lect ON d.applicant_user_id = lect.user_id
+                LEFT JOIN students stu ON d.applicant_user_id = stu.user_id AND d.applicant_type = 'mahasiswa'
+                LEFT JOIN lecturers lect ON d.applicant_user_id = lect.user_id AND d.applicant_type = 'dosen'
+                LEFT JOIN academic_units au_scope ON au_scope.id = COALESCE(d.applicant_academic_unit_id, stu.academic_unit_id, lect.academic_unit_id)
                 LEFT JOIN letter_numbers ln ON ln.document_id = d.id
                 LEFT JOIN (
                     SELECT s1.document_id, s1.user_id, s1.signed_at, l.name, l.nip
@@ -266,10 +560,10 @@ class Archive extends Model {
                     )
                 ) signer_u ON signer_u.document_id = d.id
                 LEFT JOIN signatures sig ON sig.document_id = d.id AND sig.signature_type = 'digital'
-                WHERE d.id = :id
+                WHERE d.id = :id{$fallbackScopeClause}
                 LIMIT 1
             ");
-            $stmtFallback->execute(['id' => $docId]);
+            $stmtFallback->execute($fallbackParams);
             $row = $stmtFallback->fetch(PDO::FETCH_ASSOC);
         }
 
@@ -618,7 +912,7 @@ class Archive extends Model {
             'creator_role'      => $creatorRole,
             'creator_nim'       => $row['applicant_identifier'] ?? '-',
             'class_smt'         => $classSmt,
-            'prodi'             => $row['academic_unit_name'] ?? 'Teknik Informatika',
+            'prodi'             => $row['academic_unit_name'] ?? '-',
             'checked_by'        => $checkedBy,
             'signers'           => $signers,
             'published_at'      => $formattedPublishedAt,

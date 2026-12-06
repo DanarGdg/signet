@@ -104,7 +104,7 @@ $unitTitle = (string) ($unitName ?? '');
                         </div>
 
                         <!-- Langkah Dinamis Pejabat diisi lewat JS renderWorkflowSteps() -->
-                        <div id="dynamicStepsContainer" style="display: flex; flex-direction: column; gap: 12px;"></div>
+                        <div id="dynamicStepsContainer" style="display: flex; flex-direction: column; gap: 12px; min-width: 0;"></div>
 
                         <!-- Tombol Tambah Langkah -->
                         <button type="button" class="btn-add-step" onclick="openAddStepModal()">
@@ -392,6 +392,7 @@ const MASTER_DOC_TYPES = <?= json_encode($documentTypes ?? [], JSON_HEX_TAG | JS
 const MASTER_POSITIONS = <?= json_encode($positions ?? [], JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT) ?>;
 const DEFAULT_ROUTES_BY_TYPE = <?= json_encode($defaultRoutesByType ?? [], JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT) ?>;
 const UNIT_NAME = <?= json_encode($unitTitle, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT) ?>;
+const UNIT_TYPE = <?= json_encode((string) ($unitType ?? ''), JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT) ?>;
 const MAX_FILE_BYTES = 10 * 1024 * 1024;
 const MAX_FILES = <?= (int) ($maxFiles ?? 20) ?>;
 
@@ -434,14 +435,22 @@ function handleDocTypeChange(value) {
     revalidateAllFiles();
 }
 
+function isKaprodiRole(role) {
+    return /kaprodi|ketua prodi|ketua program studi|kepala prodi|kepala program studi/.test(String(role || '').toLowerCase());
+}
+
+function isKajurRole(role) {
+    return /kajur|ketua jurusan|kepala jurusan/.test(String(role || '').toLowerCase());
+}
+
 function roleMatchesPosition(role, position) {
     const normalizedRole = String(role || '').toLowerCase();
     const normalizedPosition = String(position || '').toLowerCase();
-    if (/kaprodi|ketua prodi|ketua program studi/.test(normalizedRole)) {
-        return /kaprodi|ketua prodi|ketua program studi/.test(normalizedPosition);
+    if (isKaprodiRole(normalizedRole)) {
+        return isKaprodiRole(normalizedPosition);
     }
-    if (/kajur|ketua jurusan/.test(normalizedRole)) {
-        return /kajur|ketua jurusan/.test(normalizedPosition);
+    if (isKajurRole(normalizedRole)) {
+        return isKajurRole(normalizedPosition);
     }
     return normalizedRole === normalizedPosition;
 }
@@ -460,7 +469,7 @@ function renderWorkflowSteps() {
         const candidates = candidatesForStep(step);
         const options = ['<option value="">Pilih pejabat dalam unit Anda</option>'].concat(candidates.map(position => {
             const selected = Number(step.positionId) === Number(position.id) ? ' selected' : '';
-            const label = `${position.short_role} - ${position.holder_name} (${position.unit_name})`;
+            const label = String(position.holder_name || '');
             return `<option value="${Number(position.id)}"${selected}>${escapeHtml(label)}</option>`;
         })).join('');
         const stepDiv = document.createElement('div');
@@ -475,7 +484,7 @@ function renderWorkflowSteps() {
                     <div class="batch-step-role-title">${escapeHtml(step.role)}</div>
                     <div class="batch-step-user-row">
                         <svg class="batch-step-user-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>
-                        <select class="batch-step-action-select" aria-label="Pejabat langkah ${stepNum}" onchange="updateStepPosition(${index}, this.value)">${options}</select>
+                        <select class="batch-step-action-select batch-step-position-select" aria-label="Pejabat langkah ${stepNum}" onchange="updateStepPosition(${index}, this.value)">${options}</select>
                     </div>
                 </div>
             </div>
@@ -940,17 +949,15 @@ function renderTimelinePreview() {
     currentWorkflowSteps.forEach((step, index) => {
         const position = MASTER_POSITIONS.find(item => Number(item.id) === Number(step.positionId));
         const candidateUnits = new Set(candidatesForStep(step).map(item => item.unit_name));
-        const dynamicSigner = candidateUnits.size > 1
-            && /kaprodi|ketua prodi|ketua program studi/.test(String(step.role || '').toLowerCase());
+        const dynamicSigner = UNIT_TYPE === 'jurusan' && candidateUnits.size > 1 && isKaprodiRole(step.role);
         const node = document.createElement('div');
         node.className = 'batch-flow-node';
         const signerText = dynamicSigner ? 'Kaprodi sesuai unit mahasiswa' : (position ? position.holder_name : 'Pejabat belum dipilih');
         node.innerHTML = `<div class="batch-flow-node-marker"><div class="batch-flow-circle">${index + 2}</div><div class="batch-flow-line"></div></div><div class="batch-flow-content"><div class="batch-flow-step-title">${escapeHtml(step.role)}</div><div class="batch-flow-step-sub">${escapeHtml(signerText)}</div><div class="batch-flow-action-badge"><span>${step.action === 'sign' ? 'Tanda Tangan' : 'ACC / Verifikasi'}</span></div></div>`;
         container.appendChild(node);
     });
-    const hasUnitBasedApprover = currentWorkflowSteps.some(step =>
-        /kaprodi|ketua prodi|ketua program studi|kajur|ketua jurusan/.test(String(step.role || '').toLowerCase())
-    );
+    const hasUnitBasedApprover = UNIT_TYPE === 'jurusan'
+        && currentWorkflowSteps.some(step => isKaprodiRole(step.role) || isKajurRole(step.role));
     document.getElementById('batchFlowNote').textContent = hasUnitBasedApprover
         ? 'Kaprodi dan Kajur ditetapkan berdasarkan unit akademik setiap mahasiswa.'
         : 'Pemeriksaan TU dilewati karena diajukan oleh Staff TU.';

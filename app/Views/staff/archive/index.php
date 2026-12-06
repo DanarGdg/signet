@@ -15,7 +15,92 @@
  * @var string $year
  * @var string $docType
  * @var string $prodi
+ * @var string $datePreset
+ * @var string $dateFrom
+ * @var string $dateTo
+ * @var array<int, array{id:int, name:string, code?:string}> $documentTypes
+ * @var array<int, array{id:int, code:string, name:string}> $prodiOptions
+ * @var bool $showProdiFilter
+ * @var string $unitType
+ * @var string $academicUnitName
+ * @var string $jurusanName
  */
+$documentTypes = is_array($documentTypes ?? null) ? $documentTypes : [];
+$prodiOptions = is_array($prodiOptions ?? null) ? $prodiOptions : [];
+$showProdiFilter = (bool) ($showProdiFilter ?? false);
+$unitType = strtolower(trim((string) ($unitType ?? 'prodi')));
+$academicUnitName = trim((string) ($academicUnitName ?? ''));
+$jurusanName = trim((string) ($jurusanName ?? ''));
+$datePreset = strtolower(trim((string) ($datePreset ?? 'semua')));
+if (!in_array($datePreset, ['semua', 'today', '7d', '30d', 'this_month', 'custom'], true)) {
+    $datePreset = 'semua';
+}
+$dateFrom = trim((string) ($dateFrom ?? ''));
+$dateTo = trim((string) ($dateTo ?? ''));
+$dateResolvedFrom = trim((string) ($dateResolvedFrom ?? $dateFrom));
+$dateResolvedTo = trim((string) ($dateResolvedTo ?? $dateTo));
+if ($datePreset === 'custom' && $dateFrom === '' && $dateTo === '') {
+    $datePreset = 'semua';
+}
+
+$formatShortDateId = static function (string $ymd, bool $includeYear = true): string {
+    if (!preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $ymd, $m)) {
+        return $ymd;
+    }
+    $months = [
+        '01' => 'Jan', '02' => 'Feb', '03' => 'Mar', '04' => 'Apr',
+        '05' => 'Mei', '06' => 'Jun', '07' => 'Jul', '08' => 'Agu',
+        '09' => 'Sep', '10' => 'Okt', '11' => 'Nov', '12' => 'Des',
+    ];
+    $mon = $months[$m[2]] ?? $m[2];
+    return $includeYear ? "{$m[3]} {$mon} {$m[1]}" : "{$m[3]} {$mon}";
+};
+
+$datePresetLabels = [
+    'semua'      => 'Semua',
+    'today'      => 'Hari ini',
+    '7d'         => '7 hari terakhir',
+    '30d'        => '30 hari terakhir',
+    'this_month' => 'Bulan ini',
+];
+
+if ($datePreset === 'custom') {
+    if ($dateFrom !== '' && $dateTo !== '') {
+        if ($dateFrom === $dateTo) {
+            $dateTriggerText = $formatShortDateId($dateFrom, true);
+        } elseif (substr($dateFrom, 0, 4) === substr($dateTo, 0, 4)) {
+            $dateTriggerText = $formatShortDateId($dateFrom, false) . ' – ' . $formatShortDateId($dateTo, true);
+        } else {
+            $dateTriggerText = $formatShortDateId($dateFrom, true) . ' – ' . $formatShortDateId($dateTo, true);
+        }
+    } elseif ($dateFrom !== '') {
+        $dateTriggerText = 'Mulai ' . $formatShortDateId($dateFrom, true);
+    } else {
+        $dateTriggerText = 'Sampai ' . $formatShortDateId($dateTo, true);
+    }
+} else {
+    $dateTriggerText = $datePresetLabels[$datePreset] ?? 'Semua';
+}
+$dateTriggerLabel = 'Tanggal: ' . $dateTriggerText;
+$isDateFilterActive = ($datePreset !== 'semua');
+
+$formatJurusanLabel = static function (string $name): string {
+    return preg_match('/^jurusan\b/i', $name) ? $name : 'Jurusan ' . $name;
+};
+
+if ($unitType === 'jurusan' && $academicUnitName !== '') {
+    $archiveSubtitle = 'Kelola dan telusuri arsip surat resmi di lingkungan ' . $formatJurusanLabel($academicUnitName) . '.';
+} elseif ($academicUnitName !== '') {
+    $prodiDisplay = preg_match('/^(program\s+studi|prodi)\b/i', $academicUnitName)
+        ? $academicUnitName
+        : 'Program Studi ' . $academicUnitName;
+    $jurusanDisplay = $jurusanName !== '' ? $formatJurusanLabel($jurusanName) : '';
+    $archiveSubtitle = 'Kelola dan telusuri arsip surat resmi mahasiswa ' . $prodiDisplay
+        . ($jurusanDisplay !== '' && strcasecmp($jurusanDisplay, $prodiDisplay) !== 0 ? ' serta dosen ' . $jurusanDisplay : '')
+        . '.';
+} else {
+    $archiveSubtitle = 'Kelola dan telusuri arsip surat resmi di lingkungan Unit Akademik Anda.';
+}
 ?>
 
 <div class="staff-queue-container" style="max-width: 1200px; margin: 0 auto; padding: 24px 20px;">
@@ -23,7 +108,7 @@
     <div class="staff-page-header" style="margin-bottom: 24px;">
         <div>
             <h1 class="staff-page-title" style="font-size: 22px; font-weight: 700; color: #1E293B; margin: 0 0 6px 0;">Arsip Surat</h1>
-            <p class="staff-page-subtitle" style="font-size: 13px; color: #64748B; margin: 0;">Periksa dan teruskan dokumen yang diajukan mahasiswa Teknik Informatika.</p>
+            <p class="staff-page-subtitle" style="font-size: 13px; color: #64748B; margin: 0;"><?= e($archiveSubtitle) ?></p>
         </div>
     </div>
 
@@ -92,6 +177,7 @@
     <div style="background: transparent; margin-bottom: 20px;">
         <form id="archiveFilterForm" action="<?= base_url('/staff/archive') ?>" method="GET" style="margin: 0; display: flex; flex-direction: column; gap: 12px;">
             <input type="hidden" name="tab" value="<?= e($tab) ?>">
+            <input type="hidden" name="date_preset" id="archiveDatePresetInput" value="<?= e($datePreset) ?>" data-resolved-from="<?= e($dateResolvedFrom) ?>" data-resolved-to="<?= e($dateResolvedTo) ?>">
 
             <!-- Search input bar -->
             <div style="position: relative; width: 100%;">
@@ -107,7 +193,7 @@
             <div class="archive-filter-row">
                 <!-- Tahun: 2026 -->
                 <div style="min-width: 130px;">
-                    <select name="year" onchange="this.form.submit()" style="width: 100%; padding: 9px 12px; border: 1px solid #DDE3EC; border-radius: 4px; font-size: 13px; background: #FFFFFF; color: #475569; font-family: inherit; cursor: pointer;">
+                    <select id="archiveYearSelect" name="year" style="width: 100%; padding: 9px 12px; border: 1px solid #DDE3EC; border-radius: 4px; font-size: 13px; background: #FFFFFF; color: #475569; font-family: inherit; cursor: pointer;">
                         <option value="2026" <?= $year === '2026' ? 'selected' : '' ?>>Tahun: 2026</option>
                         <option value="2025" <?= $year === '2025' ? 'selected' : '' ?>>Tahun: 2025</option>
                         <option value="semua" <?= $year === 'semua' ? 'selected' : '' ?>>Tahun: Semua</option>
@@ -117,39 +203,93 @@
                 <!-- Jenis dokumen: Semua -->
                 <div style="min-width: 170px;">
                     <select name="doc_type" onchange="this.form.submit()" style="width: 100%; padding: 9px 12px; border: 1px solid #DDE3EC; border-radius: 4px; font-size: 13px; background: #FFFFFF; color: #475569; font-family: inherit; cursor: pointer;">
-                        <option value="semua" <?= $docType === 'semua' ? 'selected' : '' ?>>Jenis dokumen: Semua</option>
-                        <option value="keterangan" <?= $docType === 'keterangan' ? 'selected' : '' ?>>Surat Keterangan</option>
-                        <option value="pengantar" <?= $docType === 'pengantar' ? 'selected' : '' ?>>Surat Pengantar</option>
-                        <option value="rekomendasi" <?= $docType === 'rekomendasi' ? 'selected' : '' ?>>Surat Rekomendasi</option>
-                        <option value="mbkm" <?= $docType === 'mbkm' ? 'selected' : '' ?>>Surat MBKM</option>
-                        <option value="internal" <?= $docType === 'internal' ? 'selected' : '' ?>>Surat Peminjaman Ruang</option>
-                        <option value="akademik" <?= $docType === 'akademik' ? 'selected' : '' ?>>Surat Keterangan Lulus</option>
+                        <option value="semua" <?= (string) $docType === 'semua' ? 'selected' : '' ?>>Jenis dokumen: Semua</option>
+                        <?php foreach ($documentTypes as $dtOption): ?>
+                            <?php $dtId = (string) ($dtOption['id'] ?? ''); ?>
+                            <option value="<?= e($dtId) ?>" <?= (string) $docType === $dtId ? 'selected' : '' ?>><?= e((string) ($dtOption['name'] ?? '')) ?></option>
+                        <?php endforeach; ?>
                     </select>
                 </div>
 
-                <!-- Prodi: Semua prodi -->
+                <?php if ($showProdiFilter): ?>
+                <!-- Prodi: Semua prodi (khusus Staff TU Jurusan) -->
                 <div style="min-width: 160px;">
                     <select name="prodi" onchange="this.form.submit()" style="width: 100%; padding: 9px 12px; border: 1px solid #DDE3EC; border-radius: 4px; font-size: 13px; background: #FFFFFF; color: #475569; font-family: inherit; cursor: pointer;">
-                        <option value="semua" <?= $prodi === 'semua' ? 'selected' : '' ?>>Prodi: Semua prodi</option>
-                        <option value="ti" <?= $prodi === 'ti' ? 'selected' : '' ?>>Teknik Informatika</option>
-                        <option value="tmd" <?= $prodi === 'tmd' ? 'selected' : '' ?>>Teknik Multimedia Digital</option>
-                        <option value="rks" <?= $prodi === 'rks' ? 'selected' : '' ?>>Rekayasa Keamanan Siber</option>
+                        <option value="semua" <?= (string) $prodi === 'semua' ? 'selected' : '' ?>>Prodi: Semua prodi</option>
+                        <?php foreach ($prodiOptions as $po): ?>
+                            <?php
+                                $poId = (string) ($po['id'] ?? '');
+                                $poCode = (string) ($po['code'] ?? '');
+                                $isProdiSelected = ((string) $prodi === $poId) || ($poCode !== '' && strcasecmp((string) $prodi, $poCode) === 0);
+                            ?>
+                            <option value="<?= e($poId) ?>" <?= $isProdiSelected ? 'selected' : '' ?>><?= e((string) ($po['name'] ?? '')) ?></option>
+                        <?php endforeach; ?>
                     </select>
                 </div>
+                <?php endif; ?>
 
-                <!-- Tanggal: Semua -->
-                <div style="min-width: 160px;">
-                    <div style="display: flex; align-items: center; gap: 6px; padding: 8px 12px; border: 1px solid #DDE3EC; border-radius: 4px; background: #FFFFFF; font-size: 13px; color: #475569;">
-                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <!-- Tanggal: Popover Preset Cepat & Rentang Kustom -->
+                <div class="archive-date-filter" id="archiveDateFilterWrapper">
+                    <button type="button"
+                            id="archiveDateTrigger"
+                            class="archive-date-trigger<?= $isDateFilterActive ? ' is-active' : '' ?>"
+                            aria-haspopup="dialog"
+                            aria-expanded="false"
+                            aria-controls="archiveDatePopover">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink: 0;">
                             <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
                             <line x1="16" y1="2" x2="16" y2="6"></line>
                             <line x1="8" y1="2" x2="8" y2="6"></line>
                             <line x1="3" y1="10" x2="21" y2="10"></line>
                         </svg>
-                        <span>Tanggal: Semua</span>
-                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="margin-left: auto;">
+                        <span class="archive-date-trigger-label"><?= e($dateTriggerLabel) ?></span>
+                        <svg class="archive-date-chevron" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="margin-left: auto; flex-shrink: 0;">
                             <polyline points="6 9 12 15 18 9"></polyline>
                         </svg>
+                    </button>
+
+                    <div id="archiveDatePopover" class="archive-date-popover" role="dialog" aria-label="Filter Tanggal Arsip" hidden>
+                        <div class="archive-date-section-title">Preset Cepat</div>
+                        <div class="archive-date-presets">
+                            <?php foreach ($datePresetLabels as $presetKey => $presetLabel): ?>
+                                <?php $isPresetSelected = ($datePreset === $presetKey); ?>
+                                <button type="button"
+                                        class="archive-date-preset-btn<?= $isPresetSelected ? ' is-selected' : '' ?>"
+                                        data-date-preset="<?= e($presetKey) ?>"
+                                        aria-pressed="<?= $isPresetSelected ? 'true' : 'false' ?>">
+                                    <span><?= e($presetLabel) ?></span>
+                                    <?php if ($isPresetSelected): ?>
+                                        <span class="archive-date-preset-check" aria-hidden="true">&#10003;</span>
+                                    <?php endif; ?>
+                                </button>
+                            <?php endforeach; ?>
+                        </div>
+
+                        <div class="archive-date-divider"></div>
+
+                        <div class="archive-date-section-title">Rentang Kustom</div>
+                        <div class="archive-date-custom-grid">
+                            <div class="archive-date-field">
+                                <label for="archiveDateFrom">Dari</label>
+                                <input type="date"
+                                       id="archiveDateFrom"
+                                       name="date_from"
+                                       value="<?= e($dateFrom) ?>"
+                                       data-initial-value="<?= e($dateFrom) ?>">
+                            </div>
+                            <div class="archive-date-field">
+                                <label for="archiveDateTo">Sampai</label>
+                                <input type="date"
+                                       id="archiveDateTo"
+                                       name="date_to"
+                                       value="<?= e($dateTo) ?>"
+                                       data-initial-value="<?= e($dateTo) ?>">
+                            </div>
+                        </div>
+                        <div class="archive-date-actions">
+                            <button type="button" id="archiveDateResetBtn" class="archive-date-btn-reset">Reset</button>
+                            <button type="button" id="archiveDateApplyBtn" class="archive-date-btn-apply">Terapkan</button>
+                        </div>
                     </div>
                 </div>
             </div>
@@ -163,7 +303,14 @@
             if (!empty($search)) $tabQuery['search'] = $search;
             if (!empty($year) && $year !== '2026') $tabQuery['year'] = $year;
             if (!empty($docType) && $docType !== 'semua') $tabQuery['doc_type'] = $docType;
-            if (!empty($prodi) && $prodi !== 'semua') $tabQuery['prodi'] = $prodi;
+            if ($showProdiFilter && !empty($prodi) && $prodi !== 'semua') $tabQuery['prodi'] = $prodi;
+            if ($datePreset !== 'semua') {
+                $tabQuery['date_preset'] = $datePreset;
+                if ($datePreset === 'custom') {
+                    if ($dateFrom !== '') $tabQuery['date_from'] = $dateFrom;
+                    if ($dateTo !== '') $tabQuery['date_to'] = $dateTo;
+                }
+            }
 
             $tabs = [
                 'semua'        => ['label' => 'Semua',        'count' => $counts['tab_semua'] ?? 0],
@@ -177,7 +324,7 @@
                 $isActive = ($tab === $key);
                 $tabUrl = base_url('/staff/archive?' . http_build_query(array_merge($tabQuery, ['tab' => $key])));
             ?>
-            <a href="<?= $tabUrl ?>"
+            <a href="<?= e($tabUrl) ?>"
                style="display: inline-flex; align-items: center; gap: 8px; padding: 8px 16px; border-radius: 4px; font-size: 13px; font-weight: 500; text-decoration: none; white-space: nowrap; transition: all 0.15s; <?= $isActive ? 'background: #0C7D9E; color: #FFFFFF;' : 'color: #64748B; background: transparent;' ?>">
                 <span><?= e($t['label']) ?></span>
                 <span style="font-size: 11px; font-weight: 600; padding: 1px 7px; border-radius: 10px; <?= $isActive ? 'background: rgba(255,255,255,0.25); color: #FFFFFF;' : 'background: #E2E8F0; color: #475569;' ?>">
@@ -198,7 +345,7 @@
                 </svg>
             </div>
             <h3 style="font-size: 16px; font-weight: 700; color: #1E293B; margin: 0 0 6px 0;">Nomor tidak ditemukan.</h3>
-            <p style="font-size: 13px; color: #64748B; margin: 0 0 16px 0;">Periksa penulisan nomor atau ubah filter tahun dan prodi.</p>
+            <p style="font-size: 13px; color: #64748B; margin: 0 0 16px 0;"><?= $showProdiFilter ? 'Periksa penulisan nomor atau ubah filter tahun, jenis dokumen, prodi, dan tanggal.' : 'Periksa penulisan nomor atau ubah filter tahun, jenis dokumen, dan tanggal.' ?></p>
             <a href="<?= base_url('/staff/archive') ?>" style="font-size: 13px; font-weight: 600; color: #0C7D9E; text-decoration: underline;">
                 Hapus semua filter
             </a>
@@ -720,4 +867,145 @@ function showToast(message) {
         }, 2200);
     }
 }
+
+(function initArchiveDatePopover() {
+    const wrapper = document.getElementById('archiveDateFilterWrapper');
+    const trigger = document.getElementById('archiveDateTrigger');
+    const popover = document.getElementById('archiveDatePopover');
+    const form = document.getElementById('archiveFilterForm');
+    const presetInput = document.getElementById('archiveDatePresetInput');
+    const fromInput = document.getElementById('archiveDateFrom');
+    const toInput = document.getElementById('archiveDateTo');
+    const applyBtn = document.getElementById('archiveDateApplyBtn');
+    const resetBtn = document.getElementById('archiveDateResetBtn');
+    const yearSelect = document.getElementById('archiveYearSelect');
+
+    if (!wrapper || !trigger || !popover || !form || !presetInput || !fromInput || !toInput) {
+        return;
+    }
+
+    if (yearSelect) {
+        yearSelect.addEventListener('change', function () {
+            const chosenYear = (yearSelect.value || '').trim();
+            const activePreset = (presetInput.value || 'semua').trim();
+            if (chosenYear !== 'semua' && activePreset !== 'semua') {
+                const resolvedFrom = (presetInput.getAttribute('data-resolved-from') || '').trim();
+                const resolvedTo = (presetInput.getAttribute('data-resolved-to') || '').trim();
+                const fitsChosenYear = resolvedFrom !== ''
+                    && resolvedTo !== ''
+                    && resolvedFrom.slice(0, 4) === chosenYear
+                    && resolvedTo.slice(0, 4) === chosenYear;
+                if (!fitsChosenYear) {
+                    presetInput.value = 'semua';
+                    fromInput.value = '';
+                    toInput.value = '';
+                }
+            }
+            form.submit();
+        });
+    }
+
+    function restoreUnappliedInputs() {
+        fromInput.value = fromInput.getAttribute('data-initial-value') || '';
+        toInput.value = toInput.getAttribute('data-initial-value') || '';
+    }
+
+    function positionPopover() {
+        popover.classList.remove('align-right');
+        const rect = popover.getBoundingClientRect();
+        if (rect.right > window.innerWidth - 16) {
+            popover.classList.add('align-right');
+        }
+    }
+
+    function openPopover() {
+        popover.hidden = false;
+        trigger.setAttribute('aria-expanded', 'true');
+        trigger.classList.add('is-open');
+        positionPopover();
+    }
+
+    function closePopover(restoreInputs) {
+        if (popover.hidden) return;
+        popover.hidden = true;
+        trigger.setAttribute('aria-expanded', 'false');
+        trigger.classList.remove('is-open');
+        if (restoreInputs) {
+            restoreUnappliedInputs();
+        }
+    }
+
+    function submitWithDate(preset, fromVal, toVal) {
+        presetInput.value = preset;
+        fromInput.value = fromVal;
+        toInput.value = toVal;
+        fromInput.setAttribute('data-initial-value', fromVal);
+        toInput.setAttribute('data-initial-value', toVal);
+        closePopover(false);
+        form.submit();
+    }
+
+    function applyCustomRange() {
+        let fromVal = (fromInput.value || '').trim();
+        let toVal = (toInput.value || '').trim();
+        if (!fromVal && !toVal) {
+            submitWithDate('semua', '', '');
+            return;
+        }
+        if (fromVal && toVal && fromVal > toVal) {
+            const tmp = fromVal;
+            fromVal = toVal;
+            toVal = tmp;
+        }
+        submitWithDate('custom', fromVal, toVal);
+    }
+
+    trigger.addEventListener('click', function (e) {
+        e.stopPropagation();
+        if (popover.hidden) {
+            openPopover();
+        } else {
+            closePopover(true);
+        }
+    });
+
+    popover.querySelectorAll('[data-date-preset]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+            const preset = btn.getAttribute('data-date-preset') || 'semua';
+            submitWithDate(preset, '', '');
+        });
+    });
+
+    if (applyBtn) {
+        applyBtn.addEventListener('click', applyCustomRange);
+    }
+
+    if (resetBtn) {
+        resetBtn.addEventListener('click', function () {
+            submitWithDate('semua', '', '');
+        });
+    }
+
+    [fromInput, toInput].forEach(function (input) {
+        input.addEventListener('keydown', function (e) {
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                applyCustomRange();
+            }
+        });
+    });
+
+    document.addEventListener('click', function (e) {
+        if (!popover.hidden && !wrapper.contains(e.target)) {
+            closePopover(true);
+        }
+    });
+
+    document.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape' && !popover.hidden) {
+            closePopover(true);
+            trigger.focus();
+        }
+    });
+})();
 </script>
