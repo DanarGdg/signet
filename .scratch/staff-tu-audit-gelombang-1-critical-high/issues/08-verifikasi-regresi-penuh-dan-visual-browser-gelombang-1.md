@@ -1,0 +1,12 @@
+# 08: Verifikasi Regresi Penuh dan Pemeriksaan Visual Browser — Gelombang 1
+
+**What to build:** Seluruh perbaikan **Gelombang 1 (Critical & High)** dari Tiket 01 sampai Tiket 07 terverifikasi lulus 100% melalui suite pengujian otomatis terhadap PostgreSQL nyata (tanpa meninggalkan data uji yatim) serta pemeriksaan visual dan interaksi langsung di browser untuk seluruh varian peran **Staff TU**.
+
+**Blocked by:** 04: Revisi In-Place & Penarikan pada Pengajuan Saya serta Perbaikan Pengajuan Massal, 05: Isolasi Jurusan, Modal Aktif, State Machine, & Unduh Aman pada Permintaan Dosen, 06: Perbaikan Route Builder, CRUD Jenis Dokumen, & Katalog Template Surat, 07: Perbaikan Buku Besar Arsip, UI/AJAX Antrean Dokumen, & Komponen Global Staff TU
+
+**Status:** ready-for-agent
+
+- [ ] Seluruh pengujian otomatis baru untuk Tiket 01–07 serta seluruh suite regresi Staff TU eksisting lulus 100% terhadap PostgreSQL nyata dengan jumlah baris tabel identik sebelum dan sesudah eksekusi.
+- [ ] Pemeriksaan visual & interaksi browser saat login sebagai **Staff TU Program Studi** mengonfirmasi: topbar menampilkan unit prodi yang benar, label `NIP:`, dan tanpa `"Pengaturan Akun"`; notifikasi topbar dapat diklik; **Beranda** sinkron dengan **Antrean Dokumen**; modal **Antrean Dokumen** terbuka di atas sidebar dan menutup dengan `Escape`; **Pengajuan Saya** dapat melakukan **Unggah Perbaikan & Teruskan Ulang** *in-place*; **Permintaan Dosen** modalnya tampil dan `menunggu_info` tersembunyi; **Buku Besar Arsip** mengunduh arsip dosen/unit internal tanpa `403` dan membuka pratinjau draf inline; serta **Riwayat & Log** terisolasi ke unit prodi + dokumen dosen jurusan.
+- [ ] Pemeriksaan visual & interaksi browser saat login sebagai **Staff TU Jurusan** mengonfirmasi: **Jenis Dokumen** mendukung rute `langsung_dosen` dan non-Kajur, tombol toggle status berfungsi, **Ubah Alur** dapat memilih Kaprodi prodi spesifik, **Template Surat** tampil utuh tanpa CSS pecah dan mengunduh PDF dengan tipe yang benar, dan **Riwayat & Log** hanya mencakup jurusan terkait tanpa log **Master Admin**.
+- [ ] Pemeriksaan saat login sebagai **Admin Keuangan** dan akun **Staff TU** jurusan lain mengonfirmasi: menu **Jenis Dokumen** tersembunyi dan endpoint `validate-template` ditolak bagi non-admin-jurusan, serta isolasi lintas jurusan berlaku pada **Permintaan Dosen**, **Template Surat**, **Buku Besar Arsip**, dan **Riwayat & Log** dengan nol console/JS error.
