@@ -1,0 +1,16 @@
+# 06: Perbaikan Route Builder, CRUD Jenis Dokumen, & Katalog Template Surat
+
+**What to build:** Pengelolaan **Jenis Dokumen** oleh **Staff TU Jurusan** berjalan mulus untuk seluruh tipe alur (termasuk `langsung_dosen`, non-Kajur, `tanda_tangan_mandiri`, unggah template saat edit, toggle status di UI, dan cek FK sebelum hapus) tanpa konflik JS global, sementara **Template Surat** menyajikan unduhan dengan MIME yang akurat, pembaruan versi yang atomik, kategori yang benar, serta katalog dan modal dengan CSS utuh tanpa data dummy.
+
+**Blocked by:** 01: Keamanan Unggah Berkas, Path Traversal, Validasi PDF, & HTTP Status JSON, 02: Isolasi Unit Akademik Lintas Menu (Arsip, Template Surat, Riwayat & Log, Beranda)
+
+**Status:** ready-for-agent
+
+- [ ] Pada **Jenis Dokumen** (`document-types/create.php` dan `edit.php`), fungsi JS duplikat yang menimpa `_route-builder.php` dihapus sehingga jenis beralur `langsung_dosen` maupun tanpa jabatan Kajur dapat disimpan, perubahan `review_scope` ke `jurusan` atau `none` memperbarui langkah pertama dengan benar, banner `#route-valid-banner` tampil akurat di edit, dan validasi gagal tidak memicu `alert()` ganda.
+- [ ] `DocumentTypeController::update()` memproses berkas `.docx` baru yang diunggah pada form edit ke `document_templates` / `document_template_versions` dengan validasi aman; `DocumentType::updateType()` mempertahankan kategori `tanda_tangan_mandiri` (tidak menimpanya menjadi `pejabat`); `DocumentType::hasTransactions()` dan `destroy()` turut memeriksa relasi pada `permintaan_dosen` serta menangani exception DB secara ramah tanpa HTTP 500; dan UI daftar/edit menyediakan tombol **Toggle Status** (Aktif/Nonaktif) menuju `/staff/document-types/{id}/toggle-status`.
+- [ ] Pada **Template Surat**:
+  - Endpoint unduhan (`streamDocxFile()` serta fallback nama berkas di `download()`/`downloadVersion()`) mengirim `Content-Type` dan ekstensi berkas yang sesuai dengan berkas aktual (`.pdf` vs `.docx`) serta membersihkan header `Content-Disposition`.
+  - Input kategori saat unggah template baru disimpan/dipetakan secara akurat tanpa bug substring `'ta'` yang salah mengklasifikasikan *"pengantar"* / *"permintaan"* menjadi *Akademik*, dan pencocokan `document_type_id` dibatasi pada unit/jurusan Staff TU yang login.
+  - `uploadVersion()` berjalan atomik dalam satu transaksi (tidak menyisakan dua versi `is_active = 1`), dan `activateVersion()` memperbarui pengunggah terbaru pada `document_templates.uploaded_by` (serta menindaklanjuti atau membersihkan perilaku `notify_staff` & `system_placeholders` secara konsisten).
+  - Seluruh 15 class CSS katalog dan modal (`.staff-card-wrapper`, `.staff-doc-icon-box`, `.staff-template-*`, `.staff-version-pill`, `.staff-penanda-badge`, `.staff-updated-*`, `.modal-signet-*`) didefinisikan/dimuat pada layout Staff TU, dan data dummy pada modal (`v2.2.docx` / `51 KB` palsu saat file kosong, teks catatan pre-filled, label salah `BERKAS TEMPLATE`, ketidakkonsistenan penomoran `v1.1` vs `v2.0`, dan kontradiksi penanda) dibersihkan.
+- [ ] Pengujian otomatis memverifikasi skenario CRUD **Jenis Dokumen** (`langsung_dosen`, `tanda_tangan_mandiri`, edit template, toggle status, blokir hapus terpakai `permintaan_dosen`) serta MIME unduhan, atomisitas versi, kategori, dan kontrak CSS/DOM **Template Surat**.
