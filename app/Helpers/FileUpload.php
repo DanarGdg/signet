@@ -65,6 +65,27 @@ class FileUpload {
     }
 
     /**
+     * Mengekstrak penanda sistem ({{...}}) dari berkas DOCX tersimpan (path relatif terhadap BASE_PATH)
+     * menjadi JSON array string, atau null jika bukan DOCX / tidak ada penanda.
+     */
+    public static function extractDocxPlaceholdersJson(string $relativePath): ?string {
+        if (strtolower(pathinfo($relativePath, PATHINFO_EXTENSION)) !== 'docx') {
+            return null;
+        }
+        $absPath = rtrim(BASE_PATH, '/\\') . '/' . ltrim(str_replace('\\', '/', $relativePath), '/');
+        if (!is_file($absPath)) {
+            return null;
+        }
+        try {
+            $detected = self::extractDocxMarkers($absPath);
+            return $detected !== [] ? json_encode($detected, JSON_UNESCAPED_UNICODE) : null;
+        } catch (\Throwable $e) {
+            error_log('[FileUpload::extractDocxPlaceholdersJson] ' . $e->getMessage());
+            return null;
+        }
+    }
+
+    /**
      * Menghapus berkas tersimpan berdasarkan path relatif terhadap BASE_PATH secara aman.
      */
     public static function deleteStoredFile(?string $relativePath): void {

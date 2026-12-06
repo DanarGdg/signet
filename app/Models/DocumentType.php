@@ -529,6 +529,74 @@ class DocumentType extends Model {
     }
 
     /**
+     * Mengambil daftar jenis dokumen aktif yang berada dalam lingkup Unit Akademik Staff TU
+     * (milik unit sendiri, prodi anak bagi Staff TU Jurusan, jurusan induk bagi Staff TU Program Studi,
+     * serta jenis global NULL sebagai fallback terakhir).
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    public function getActiveTypesForStaffUnit(int $staffUnitId): array {
+        if ($staffUnitId <= 0) {
+            return [];
+        }
+
+        $unit = $this->findAcademicUnit($staffUnitId);
+        if ($unit === null) {
+            return [];
+        }
+
+        $unitType = strtolower(trim((string) ($unit['type'] ?? '')));
+        $params = [
+            'excluded_code' => self::CODE_LAINNYA_DOSEN,
+            'own_unit_id'   => $staffUnitId,
+        ];
+
+        if ($unitType === 'jurusan') {
+            $scopeWhere = "(
+                dt.academic_unit_id = :own_unit_id
+                OR dt.academic_unit_id IN (SELECT child.id FROM academic_units child WHERE child.parent_id = :jurusan_parent_id)
+                OR dt.academic_unit_id IS NULL
+            )";
+            $params['jurusan_parent_id'] = $staffUnitId;
+            $orderExpr = "CASE WHEN dt.academic_unit_id = :order_own_id THEN 0 WHEN dt.academic_unit_id IS NOT NULL THEN 1 ELSE 2 END ASC";
+            $params['order_own_id'] = $staffUnitId;
+        } else {
+            $parentId = isset($unit['parent_id']) && $unit['parent_id'] !== null ? (int) $unit['parent_id'] : null;
+            if ($parentId !== null && $parentId > 0) {
+                $scopeWhere = "(
+                    dt.academic_unit_id = :own_unit_id
+                    OR dt.academic_unit_id = :parent_jurusan_id
+                    OR dt.academic_unit_id IS NULL
+                )";
+                $params['parent_jurusan_id'] = $parentId;
+                $orderExpr = "CASE WHEN dt.academic_unit_id = :order_own_id THEN 0 WHEN dt.academic_unit_id = :order_parent_id THEN 1 ELSE 2 END ASC";
+                $params['order_own_id'] = $staffUnitId;
+                $params['order_parent_id'] = $parentId;
+            } else {
+                $scopeWhere = "(dt.academic_unit_id = :own_unit_id OR dt.academic_unit_id IS NULL)";
+                $orderExpr = "CASE WHEN dt.academic_unit_id = :order_own_id THEN 0 ELSE 1 END ASC";
+                $params['order_own_id'] = $staffUnitId;
+            }
+        }
+
+        $sql = "
+            SELECT dt.*,
+                   au.name AS academic_unit_name,
+                   au.type AS academic_unit_type
+            FROM {$this->table} dt
+            LEFT JOIN academic_units au ON au.id = dt.academic_unit_id
+            WHERE dt.is_active = 1
+              AND dt.code <> :excluded_code
+              AND {$scopeWhere}
+            ORDER BY {$orderExpr}, dt.id ASC
+        ";
+
+        $stmt = $this->db->prepare($sql);
+        $stmt->execute($params);
+        return array_map([$this, 'hydrateRuleFields'], $stmt->fetchAll(PDO::FETCH_ASSOC));
+    }
+
+    /**
      * Mengambil daftar seluruh jenis dokumen yang aktif.
      * Bila unit diberikan, gunakan aturan visibilitas mahasiswa (Prodi + Jurusan induk).
      */
@@ -1230,8 +1298,8 @@ class DocumentType extends Model {
         $reviewScope = $this->resolveReviewScope($data, $unit);
         $this->assertScopeMatchesUnit($reviewScope, $unit);
 
-        $categoryEnum = $reviewScope === 'dosen' ? 'langsung_dosen' : 'pejabat';
-        $requiresLetterNumber = $categoryEnum === 'pejabat' ? 1 : 0;
+        $categoryEnum = $reviewScope === 'dosen' ? self::CATEGORY_LANGSUNG_DOSEN : self::CATEGORY_PEJABAT;
+        $requiresLetterNumber = $categoryEnum === self::CATEGORY_PEJABAT ? 1 : 0;
 
         // Buat kode alfanumerik unik jika tidak disediakan
         $code = trim((string) ($data['code'] ?? ''));
@@ -1316,11 +1384,18 @@ class DocumentType extends Model {
             throw new \InvalidArgumentException('Unit pemilik jenis dokumen tidak ditemukan.');
         }
 
-        $reviewScope = $this->resolveReviewScope($data, $unit);
-        $this->assertScopeMatchesUnit($reviewScope, $unit);
+        $currentCategory = strtolower(trim((string) ($current['category'] ?? '')));
+        if ($currentCategory === self::CATEGORY_TANDA_TANGAN_MANDIRI) {
+            $reviewScope = self::REVIEW_SCOPE_NONE;
+            $categoryEnum = self::CATEGORY_TANDA_TANGAN_MANDIRI;
+            $requiresLetterNumber = 0;
+        } else {
+            $reviewScope = $this->resolveReviewScope($data, $unit);
+            $this->assertScopeMatchesUnit($reviewScope, $unit);
 
-        $categoryEnum = $reviewScope === 'dosen' ? 'langsung_dosen' : 'pejabat';
-        $requiresLetterNumber = $categoryEnum === 'pejabat' ? 1 : 0;
+            $categoryEnum = $reviewScope === 'dosen' ? self::CATEGORY_LANGSUNG_DOSEN : self::CATEGORY_PEJABAT;
+            $requiresLetterNumber = $categoryEnum === self::CATEGORY_PEJABAT ? 1 : 0;
+        }
 
         $ruleColumns = $this->encodeRuleColumns($data, $current);
 
@@ -1353,7 +1428,10 @@ class DocumentType extends Model {
 
             // Sesuaikan approval_routes
             $workflowSteps = is_array($data['workflow_steps'] ?? null) ? array_values(array_filter(array_map('trim', $data['workflow_steps']))) : [];
-            if ($reviewScope === 'dosen' || !empty($workflowSteps)) {
+            if ($categoryEnum === self::CATEGORY_TANDA_TANGAN_MANDIRI) {
+                $delRoute = $this->db->prepare("DELETE FROM approval_routes WHERE document_type_id = :dt_id");
+                $delRoute->execute(['dt_id' => $id]);
+            } elseif ($reviewScope === 'dosen' || !empty($workflowSteps)) {
                 $workflowActions = is_array($data['workflow_actions'] ?? null) ? $data['workflow_actions'] : [];
                 $this->syncApprovalRoutes($id, $reviewScope, $workflowSteps, $workflowActions);
             } elseif ($categoryEnum === 'pejabat') {
@@ -1442,12 +1520,18 @@ class DocumentType extends Model {
     }
 
     /**
-     * Memeriksa apakah jenis dokumen telah digunakan pada transaksi dokumen.
+     * Memeriksa apakah jenis dokumen telah digunakan pada transaksi dokumen atau tiket permintaan dosen.
      */
     public function hasTransactions(int $id): bool {
-        $stmt = $this->db->prepare("SELECT COUNT(*) FROM documents WHERE document_type_id = :id");
+        $stmt = $this->db->prepare("SELECT 1 FROM documents WHERE document_type_id = :id LIMIT 1");
         $stmt->execute(['id' => $id]);
-        return ((int) $stmt->fetchColumn()) > 0;
+        if ($stmt->fetchColumn() !== false) {
+            return true;
+        }
+
+        $stmtReq = $this->db->prepare("SELECT 1 FROM permintaan_dosen WHERE document_type_id = :id LIMIT 1");
+        $stmtReq->execute(['id' => $id]);
+        return $stmtReq->fetchColumn() !== false;
     }
 
     /**

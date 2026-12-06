@@ -173,18 +173,64 @@ foreach ($initialRouteSteps as $step) {
 <script>
 const STRUCTURAL_ROLES = <?= json_encode(array_values($structuralRoles), JSON_UNESCAPED_UNICODE) ?>;
 
+function handleFlowChoiceChange(choice) {
+    const scopeInput = document.getElementById('input-review-scope');
+    if (scopeInput) {
+        if (choice === 'dosen') {
+            scopeInput.value = 'dosen';
+        } else if (scopeInput.value === 'dosen') {
+            scopeInput.value = 'prodi';
+        }
+    }
+    syncReviewScope();
+}
+
 function getSelectedReviewScope() {
     const checked = document.querySelector('input[name="review_scope"]:checked');
     if (checked) return checked.value;
-    const select = document.querySelector('select[name="review_scope"]');
+    const select = document.getElementById('input-review-scope') || document.querySelector('select[name="review_scope"]');
     return select ? select.value : 'prodi';
 }
 
 function syncReviewScope() {
     const scope = getSelectedReviewScope();
     const isDirectDosen = scope === 'dosen';
-    const examinerWrapper = document.getElementById('examiner-input-wrapper');
-    const examinerDisplay = document.getElementById('examiner-display-input');
+    const unitSelect = document.getElementById('input-academic-unit');
+    const tuScopeWrapper = document.getElementById('tu-scope-wrapper');
+    const cardTu = document.getElementById('card-option-tu');
+    const cardDosen = document.getElementById('card-option-dosen');
+    const radioTu = document.getElementById('flow-choice-tu');
+    const radioDosen = document.getElementById('flow-choice-dosen');
+    const examinerWrapper = document.getElementById('examiner-field-wrapper') || document.getElementById('examiner-input-wrapper');
+    const examinerDisplay = document.getElementById('examiner-display') || document.getElementById('examiner-display-input');
+
+    if (cardTu && cardDosen && radioTu && radioDosen) {
+        if (isDirectDosen) {
+            cardTu.classList.remove('active');
+            cardDosen.classList.add('active');
+            radioDosen.checked = true;
+            if (tuScopeWrapper) tuScopeWrapper.style.display = 'none';
+        } else {
+            cardDosen.classList.remove('active');
+            cardTu.classList.add('active');
+            radioTu.checked = true;
+            if (tuScopeWrapper) tuScopeWrapper.style.display = '';
+        }
+    }
+
+    if (unitSelect) {
+        const requiredUnitType = scope === 'jurusan' ? 'jurusan' : null;
+        let selectedOption = unitSelect.options[unitSelect.selectedIndex];
+        for (const option of unitSelect.options) {
+            option.disabled = requiredUnitType !== null && option.dataset.type !== requiredUnitType;
+        }
+        if (requiredUnitType !== null && (!selectedOption || selectedOption.disabled)) {
+            const firstAllowed = Array.from(unitSelect.options).find(option => !option.disabled);
+            if (firstAllowed) {
+                unitSelect.value = firstAllowed.value;
+            }
+        }
+    }
 
     if (examinerWrapper) {
         examinerWrapper.style.display = isDirectDosen ? 'none' : 'flex';
@@ -402,6 +448,9 @@ function checkTemplateMismatch() {
     let missingRoleLabel = null;
     for (const tag of ttdMatches) {
         const slug = tag.slice(6, -2); // strip {{ttd_ and }}
+        if (slug === 'saya' || slug === 'dosen') {
+            continue;
+        }
         const roleLabel = roleMap[slug] || slug.replace(/_/g, ' ');
         const hasSigner = signerRoles.some(r => r.includes(roleLabel.toLowerCase()));
         if (!hasSigner) {
@@ -471,6 +520,7 @@ function validateWorkflow() {
             validBanner.style.display = 'flex';
             if (validText) validText.textContent = 'Alur valid: langsung ke Dosen Tujuan (dipilih mahasiswa).';
         }
+        if (typeof syncSubmitButtonState === 'function') syncSubmitButtonState();
         return true;
     }
 
@@ -490,6 +540,7 @@ function validateWorkflow() {
         }
     }
 
+    if (typeof syncSubmitButtonState === 'function') syncSubmitButtonState();
     return !hasDuplicate && !hasMismatch;
 }
 

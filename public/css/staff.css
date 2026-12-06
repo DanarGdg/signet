@@ -2707,6 +2707,147 @@ body.modal-open #docIframeContainer {
 .staff-icon-action-group { display: inline-flex; align-items: center; gap: 8px; }
 
 /* ===================================================
+   Katalog Template Surat & Kartu Utama Staff TU (Figma #276:414 & #277:1341)
+   =================================================== */
+.staff-card-wrapper {
+    background: #FFFFFF;
+    border: 1px solid #DDE3EC;
+    border-radius: 8px;
+    padding: 24px;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+}
+
+.staff-doc-icon-box {
+    width: 40px;
+    height: 40px;
+    min-width: 40px;
+    background: #E6F4F8;
+    border: 1px solid #CDE8F0;
+    border-radius: 8px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+
+.staff-template-meta {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    min-width: 0;
+}
+
+.staff-template-title-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.staff-template-name {
+    font-size: 14px;
+    font-weight: 600;
+    color: #0B1F3A;
+    line-height: 1.35;
+    transition: color 0.15s ease;
+}
+
+.staff-template-name:hover {
+    color: #0C7D9E;
+}
+
+.staff-template-sub-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.staff-template-filename {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 12px;
+    color: #64748B;
+    word-break: break-word;
+}
+
+.staff-version-pill {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 3px 10px;
+    border-radius: 999px;
+    background: #F1F5F9;
+    border: 1px solid #DDE3EC;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 12px;
+    font-weight: 600;
+    color: #0F172A;
+    white-space: nowrap;
+}
+
+.staff-penanda-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding: 4px 10px;
+    border-radius: 6px;
+    background: #F8FAFC;
+    border: 1px solid #E2E8F0;
+    font-size: 12px;
+    font-weight: 500;
+    color: #334155;
+    white-space: nowrap;
+}
+
+.staff-updated-time {
+    font-size: 13px;
+    font-weight: 600;
+    color: #0F172A;
+    line-height: 1.35;
+    white-space: nowrap;
+}
+
+.staff-updated-uploader {
+    font-size: 12px;
+    color: #64748B;
+    margin-top: 2px;
+    line-height: 1.35;
+}
+
+.btn-toggle-status-outline {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 6px 10px;
+    border-radius: 6px;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    background: #FFFFFF;
+    transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+    white-space: nowrap;
+}
+
+.btn-toggle-status-outline.is-deactivate {
+    border: 1px solid #F59E0B;
+    color: #B45309;
+}
+
+.btn-toggle-status-outline.is-deactivate:hover {
+    background: #FFFBEB;
+}
+
+.btn-toggle-status-outline.is-activate {
+    border: 1px solid #16A34A;
+    color: #15803D;
+}
+
+.btn-toggle-status-outline.is-activate:hover {
+    background: #F0FDF4;
+}
+
+/* ===================================================
    Tombol Aksi Katalog Template Surat (Figma #276:414)
    =================================================== */
 .staff-actions-group {
@@ -2806,10 +2947,63 @@ body.modal-open #docIframeContainer {
 .modal-signet-dialog {
     background: #FFFFFF;
     border-radius: 8px;
+    width: 100%;
     max-height: 90vh;
     overflow-y: auto;
     position: relative;
     box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
+}
+
+.modal-signet-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 16px;
+}
+
+.modal-signet-title {
+    margin: 0;
+    font-size: 20px;
+    font-weight: 700;
+    color: #0F172A;
+    line-height: 1.3;
+}
+
+.modal-signet-subtitle {
+    margin: 4px 0 0;
+    font-size: 13px;
+    font-weight: 400;
+    color: #64748B;
+    line-height: 1.4;
+}
+
+.modal-signet-close {
+    background: transparent;
+    border: none;
+    color: #64748B;
+    font-size: 22px;
+    line-height: 1;
+    width: 32px;
+    height: 32px;
+    border-radius: 6px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: background 0.15s ease, color 0.15s ease;
+}
+
+.modal-signet-close:hover {
+    background: #F1F5F9;
+    color: #0F172A;
+}
+
+.modal-signet-footer {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 10px;
 }
 
 /* ===================================================

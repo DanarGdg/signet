@@ -242,14 +242,16 @@ class DocumentTypeController extends Controller {
             try {
                 $tmplModel = new DocumentTemplate();
                 $tmplModel->createTemplate([
-                    'document_type_id' => $newId,
-                    'academic_unit_id' => $academicUnitId,
-                    'name'             => $name,
-                    'description'      => $description,
-                    'file_path'        => (string) $uploadedTemplate['rel_path'],
-                    'file_name'        => (string) $uploadedTemplate['file_name'],
-                    'file_size_kb'     => (int) $uploadedTemplate['file_size_kb'],
-                    'uploaded_by'      => (int) ($user['user_id'] ?? $user['id'] ?? 1),
+                    'document_type_id'    => $newId,
+                    'academic_unit_id'    => $academicUnitId,
+                    'name'                => $name,
+                    'category_label'      => DocumentTemplate::resolveExplicitCategoryBadge((string) $request->input('category', '')),
+                    'description'         => $description,
+                    'file_path'           => (string) $uploadedTemplate['rel_path'],
+                    'file_name'           => (string) $uploadedTemplate['file_name'],
+                    'file_size_kb'        => (int) $uploadedTemplate['file_size_kb'],
+                    'system_placeholders' => FileUpload::extractDocxPlaceholdersJson((string) $uploadedTemplate['rel_path']),
+                    'uploaded_by'         => (int) ($user['user_id'] ?? $user['id'] ?? 1),
                 ]);
             } catch (\Throwable $e) {
                 $this->cleanupStoredTemplate($uploadedTemplate);
@@ -345,11 +347,44 @@ class DocumentTypeController extends Controller {
             return;
         }
 
+        $templateFile = $_FILES['template_file'] ?? null;
+        $hasTemplateUploadAttempt = is_array($templateFile)
+            && (int) ($templateFile['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_NO_FILE;
+        $requireUploadedFile = PHP_SAPI !== 'cli';
+        if ($hasTemplateUploadAttempt) {
+            $templateValidation = FileUpload::validateTemplateUpload(
+                $templateFile,
+                ['docx'],
+                FileUpload::MAX_TEMPLATE_SIZE_BYTES,
+                $requireUploadedFile
+            );
+            if (!$templateValidation['success']) {
+                Flash::set('danger', (string) ($templateValidation['error'] ?? 'Berkas template tidak valid.'));
+                $this->redirect('/staff/document-types/' . $typeId . '/edit');
+                return;
+            }
+        }
+
         $workflowValidationError = $this->validateWorkflowStepsAndMarkers($request);
         if ($workflowValidationError !== null) {
             Flash::set('danger', $workflowValidationError);
             $this->redirect('/staff/document-types/' . $typeId . '/edit');
             return;
+        }
+
+        $uploadedTemplate = null;
+        if ($hasTemplateUploadAttempt) {
+            $uploadedTemplate = FileUpload::handleTemplateUpload(
+                $templateFile,
+                ['docx'],
+                FileUpload::MAX_TEMPLATE_SIZE_BYTES,
+                $requireUploadedFile
+            );
+            if (!$uploadedTemplate['success']) {
+                Flash::set('danger', (string) ($uploadedTemplate['error'] ?? 'Gagal menyimpan berkas template ke penyimpanan.'));
+                $this->redirect('/staff/document-types/' . $typeId . '/edit');
+                return;
+            }
         }
 
         try {
@@ -362,14 +397,56 @@ class DocumentTypeController extends Controller {
                 'workflow_actions' => (array) $request->input('workflow_actions', []),
             ], $this->extractRulesPayload($request)), $managedUnitIds);
         } catch (\InvalidArgumentException $e) {
+            $this->cleanupStoredTemplate($uploadedTemplate);
             Flash::set('danger', $e->getMessage());
             $this->redirect('/staff/document-types/' . $typeId . '/edit');
             return;
         } catch (\Throwable $e) {
+            $this->cleanupStoredTemplate($uploadedTemplate);
             error_log('[DocumentTypeController::update] ' . $e->getMessage());
             Flash::set('danger', 'Perubahan jenis dokumen gagal disimpan.');
             $this->redirect('/staff/document-types/' . $typeId . '/edit');
             return;
+        }
+
+        if ($uploadedTemplate !== null) {
+            $extractedPlaceholders = FileUpload::extractDocxPlaceholdersJson((string) $uploadedTemplate['rel_path']);
+
+            try {
+                $tmplModel = new DocumentTemplate();
+                $uploaderId = (int) ($user['user_id'] ?? $user['id'] ?? 1);
+                $existingTemplateId = isset($beforeType['active_template']['id']) ? (int) $beforeType['active_template']['id'] : 0;
+                if ($existingTemplateId > 0) {
+                    $tmplModel->addAndActivateVersion($existingTemplateId, [
+                        'file_path'           => (string) $uploadedTemplate['rel_path'],
+                        'file_name'           => (string) $uploadedTemplate['file_name'],
+                        'file_size_kb'        => (int) $uploadedTemplate['file_size_kb'],
+                        'change_notes'        => 'Diperbarui melalui halaman edit Jenis Dokumen',
+                        'system_placeholders' => $extractedPlaceholders,
+                        'uploaded_by'         => $uploaderId,
+                    ]);
+                } else {
+                    $tmplModel->createTemplate([
+                        'document_type_id'    => $typeId,
+                        'academic_unit_id'    => $academicUnitId,
+                        'name'                => $name,
+                        'category_label'      => DocumentTemplate::resolveExplicitCategoryBadge((string) $request->input('category', '')),
+                        'description'         => $description,
+                        'file_path'           => (string) $uploadedTemplate['rel_path'],
+                        'file_name'           => (string) $uploadedTemplate['file_name'],
+                        'file_size_kb'        => (int) $uploadedTemplate['file_size_kb'],
+                        'change_notes'        => 'Diunggah melalui halaman edit Jenis Dokumen',
+                        'system_placeholders' => $extractedPlaceholders,
+                        'uploaded_by'         => $uploaderId,
+                    ]);
+                }
+            } catch (\Throwable $e) {
+                $this->cleanupStoredTemplate($uploadedTemplate);
+                error_log('[DocumentTypeController::update:saveTemplate] ' . $e->getMessage());
+                Flash::set('danger', 'Perubahan jenis dokumen tersimpan, tetapi berkas template baru gagal disimpan.');
+                $this->redirect('/staff/document-types/' . $typeId . '/edit');
+                return;
+            }
         }
 
         $workflowSteps = array_values(array_filter(array_map('trim', (array) $request->input('workflow_steps', []))));
@@ -435,16 +512,21 @@ class DocumentTypeController extends Controller {
         }
 
         if ($typeModel->hasTransactions($typeId)) {
-            Flash::set('danger', 'Jenis dokumen tidak dapat dihapus karena telah digunakan pada dokumen transaksi.');
+            Flash::set('danger', 'Jenis dokumen tidak dapat dihapus karena telah digunakan pada transaksi dokumen atau tiket permintaan dosen.');
             $this->redirect('/staff/document-types');
             return;
         }
 
-        $deleted = $typeModel->deleteType($typeId, $managedUnitIds);
-        if ($deleted) {
-            Flash::set('success', 'Jenis dokumen berhasil dihapus.');
-        } else {
-            Flash::set('danger', 'Gagal menghapus jenis dokumen.');
+        try {
+            $deleted = $typeModel->deleteType($typeId, $managedUnitIds);
+            if ($deleted) {
+                Flash::set('success', 'Jenis dokumen berhasil dihapus.');
+            } else {
+                Flash::set('danger', 'Gagal menghapus jenis dokumen.');
+            }
+        } catch (\Throwable $e) {
+            error_log('[DocumentTypeController::destroy] ' . $e->getMessage());
+            Flash::set('danger', 'Jenis dokumen tidak dapat dihapus karena masih memiliki keterkaitan data pada sistem.');
         }
 
         $this->redirect('/staff/document-types');
@@ -483,9 +565,10 @@ class DocumentTypeController extends Controller {
             }
         }
 
-        if (!empty($_FILES['template_file']['tmp_name']) && is_uploaded_file($_FILES['template_file']['tmp_name'])) {
+        $tmpTemplatePath = (string) ($_FILES['template_file']['tmp_name'] ?? '');
+        if ($tmpTemplatePath !== '' && (PHP_SAPI === 'cli' ? is_file($tmpTemplatePath) : is_uploaded_file($tmpTemplatePath))) {
             try {
-                $fileMarkers = FileUpload::extractDocxMarkers($_FILES['template_file']['tmp_name']);
+                $fileMarkers = FileUpload::extractDocxMarkers($tmpTemplatePath);
                 $markersList = array_values(array_unique(array_merge($markersList, $fileMarkers)));
             } catch (\InvalidArgumentException | \RuntimeException $e) {
                 return $e->getMessage();
@@ -493,14 +576,18 @@ class DocumentTypeController extends Controller {
         }
 
         $workflowActions = (array) $request->input('workflow_actions', []);
-        if (!empty($workflowSteps)) {
+        $effectiveWorkflowSteps = array_values(array_filter(
+            array_map(static fn($s): string => trim((string) $s), $workflowSteps),
+            static fn(string $s): bool => $s !== '' && $s !== 'Tanpa Pemeriksaan TU'
+        ));
+        if (!empty($effectiveWorkflowSteps)) {
             foreach ($markersList as $marker) {
                 $normalized = mb_strtolower(trim((string) $marker, "{}\t\n\r "));
                 if (!str_starts_with($normalized, 'ttd_')) {
                     continue;
                 }
                 $roleSlug = substr($normalized, 4);
-                if ($roleSlug === '') {
+                if ($roleSlug === '' || $roleSlug === 'saya' || $roleSlug === 'dosen') {
                     continue;
                 }
                 $expectedRole = self::TTD_MARKER_ROLE_MAP[$roleSlug] ?? ucwords(str_replace('_', ' ', $roleSlug));

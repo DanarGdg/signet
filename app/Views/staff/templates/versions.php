@@ -50,13 +50,13 @@ $suggestedNextVersion = 'v' . ($maxVerNum > 0 ? ($maxVerNum + 1) . '.0' : '1.0')
         <?php foreach ($versions as $v): ?>
             <?php
             $isActive = (int) ($v['is_active'] ?? 0) === 1;
-            $verString = $v['version_string'] ?? ('v' . ($v['version_number'] ?? '2.1'));
-            $createdDate = $v['created_at_formatted'] ?? ($v['created_at'] ?? '12 Oktober 2026');
-            $uploader = $v['uploader_name'] ?? 'Dewi Lestari';
-            $notes = $v['change_notes'] ?? 'Nomor surat memakai penanda sistem dan blok tanda tangan Kaprodi ditambahkan.';
-            $fileName = $v['file_name'] ?? 'template-surat-pengantar-magang-v2.1.docx';
-            $fileSize = $v['file_size_kb'] ?? 48;
-            $versionId = (int) ($v['id'] ?? 101);
+            $verString = $v['version_string'] ?? ('v' . ($v['version_number'] ?? '1') . '.0');
+            $createdDate = $v['created_at_formatted'] ?? ($v['created_at'] ?? '-');
+            $uploader = $v['uploader_name'] ?? 'Staff TU';
+            $notes = $v['change_notes'] ?? '-';
+            $fileName = $v['file_name'] ?? '-';
+            $fileSize = (int) ($v['file_size_kb'] ?? 0);
+            $versionId = (int) ($v['id'] ?? 0);
             ?>
 
             <div class="<?= $isActive ? 'version-card-active' : 'version-card-inactive' ?>">
@@ -146,46 +146,49 @@ $suggestedNextVersion = 'v' . ($maxVerNum > 0 ? ($maxVerNum + 1) . '.0' : '1.0')
             <div style="display: flex; flex-direction: column; gap: 16px;">
                 <!-- File Box -->
                 <div style="border: 1px solid #E2E8F0; border-radius: 8px; padding: 12px 16px; display: flex; align-items: center; justify-content: space-between; gap: 12px; background: #FFFFFF;">
-                    <div style="display: flex; align-items: center; gap: 12px;">
-                        <div class="staff-doc-icon-box" style="width: 36px; height: 36px; background: #E6F4F8; border-radius: 8px;">
+                    <div style="display: flex; align-items: center; gap: 12px; min-width: 0;">
+                        <div class="staff-doc-icon-box" style="width: 36px; height: 36px; min-width: 36px; background: #E6F4F8; border-radius: 8px;">
                             <svg width="14" height="17" viewBox="0 0 14 17" fill="none" xmlns="http://www.w3.org/2000/svg">
                                 <path d="M8.5 1H2.5C1.4 1 0.5 1.9 0.5 3V14.3333C0.5 15.4333 1.4 16.3333 2.5 16.3333H11.1667C12.2667 16.3333 13.1667 15.4333 13.1667 14.3333V5.66667L8.5 1Z" stroke="#00637E" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>
                                 <path d="M8.5 1V5.66667H13.1667" stroke="#00637E" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>
                             </svg>
                         </div>
-                        <div>
-                            <div id="version-page-file-name" style="font-size: 13px; font-weight: 600; color: #0F172A;">template-surat-v2.docx</div>
-                            <div style="font-size: 11px; color: #94A3B8; margin-top: 2px;">Ukuran berkas akan dideteksi otomatis saat dipilih</div>
+                        <div style="min-width: 0;">
+                            <div id="version-page-file-name" style="font-size: 13px; font-weight: 600; color: #0F172A; word-break: break-word;">Belum ada berkas dipilih</div>
+                            <div id="version-page-file-size" style="font-size: 11px; color: #94A3B8; margin-top: 2px;">Format DOCX atau PDF, maksimal 5 MB</div>
                         </div>
                     </div>
-                    <div>
+                    <div style="flex-shrink: 0;">
                         <button type="button" onclick="document.getElementById('input-file-version-page').click()" style="background: none; border: none; color: #0C7D9E; font-size: 12px; font-weight: 600; cursor: pointer; padding: 0;">
-                            Ganti berkas
+                            Pilih berkas
                         </button>
-                        <input type="file" id="input-file-version-page" name="template_file" accept=".docx" style="display: none;" onchange="handleFileVersionSelectPage(this)">
+                        <input type="file" id="input-file-version-page" name="template_file" accept=".docx,.pdf" style="display: none;" onchange="handleFileVersionSelectPage(this)">
                     </div>
                 </div>
 
-                <!-- Penanda sistem terdeteksi -->
+                <!-- Penanda sistem versi aktif -->
+                <?php $currentPlaceholders = is_array($template['system_placeholders'] ?? null) ? $template['system_placeholders'] : []; ?>
                 <div>
-                    <div style="font-size: 12px; font-weight: 600; color: #334155; margin-bottom: 8px;">Penanda sistem terdeteksi</div>
-                    <div style="display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px;">
-                        <?php foreach (['{{nomor_surat}}', '{{ttd_kaprodi}}', '{{ttd_kajur}}', '{{qr_verifikasi}}'] as $tag): ?>
-                            <span style="display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; background: #F1F5FA; border-radius: 4px; font-family: 'IBM Plex Mono', monospace; font-size: 12px; color: #334155;">
-                                <svg width="10" height="12" viewBox="0 0 10 12" fill="none" xmlns="http://www.w3.org/2000/svg">
-                                    <rect x="1" y="5" width="8" height="6" rx="1" stroke="#475569" stroke-width="1.2"/>
-                                    <path d="M2.8 5V3.4C2.8 2.18 3.78 1.2 5 1.2C6.22 1.2 7.2 2.18 7.2 3.4V5" stroke="#475569" stroke-width="1.2"/>
-                                </svg>
-                                <span><?= $tag ?></span>
-                            </span>
-                        <?php endforeach; ?>
-                    </div>
-                    <div style="background: #ECFDF5; border: 1px solid #A7F3D0; border-radius: 6px; padding: 9px 12px; display: flex; align-items: center; gap: 8px; font-size: 12px; color: #15803D;">
-                        <svg width="14" height="14" viewBox="0 0 14 14" fill="none" xmlns="http://www.w3.org/2000/svg">
-                            <circle cx="7" cy="7" r="6" stroke="#15803D" stroke-width="1.2"/>
-                            <path d="M4.5 7L6.2 8.7L9.5 5.3" stroke="#15803D" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
+                    <div style="font-size: 12px; font-weight: 600; color: #334155; margin-bottom: 8px;">Penanda sistem versi aktif</div>
+                    <?php if (!empty($currentPlaceholders)): ?>
+                        <div style="display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px;">
+                            <?php foreach ($currentPlaceholders as $tag): ?>
+                                <span style="display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; background: #F1F5FA; border-radius: 4px; font-family: 'IBM Plex Mono', monospace; font-size: 12px; color: #334155;">
+                                    <svg width="10" height="12" viewBox="0 0 10 12" fill="none" xmlns="http://www.w3.org/2000/svg">
+                                        <rect x="1" y="5" width="8" height="6" rx="1" stroke="#475569" stroke-width="1.2"/>
+                                        <path d="M2.8 5V3.4C2.8 2.18 3.78 1.2 5 1.2C6.22 1.2 7.2 2.18 7.2 3.4V5" stroke="#475569" stroke-width="1.2"/>
+                                    </svg>
+                                    <span><?= e((string) $tag) ?></span>
+                                </span>
+                            <?php endforeach; ?>
+                        </div>
+                    <?php endif; ?>
+                    <div style="background: #F0F9FC; border: 1px solid #BAE6FD; border-radius: 6px; padding: 9px 12px; display: flex; align-items: center; gap: 8px; font-size: 12px; color: #0C5068;">
+                        <svg width="14" height="14" viewBox="0 0 14 14" fill="none" xmlns="http://www.w3.org/2000/svg" style="flex-shrink: 0;">
+                            <circle cx="7" cy="7" r="6" stroke="#0C7D9E" stroke-width="1.2"/>
+                            <path d="M7 6.3V9.8M7 4.4H7.007" stroke="#0C7D9E" stroke-width="1.2" stroke-linecap="round"/>
                         </svg>
-                        <span>Penanda sama dengan versi sebelumnya (3 dari 3).</span>
+                        <span>Penanda sistem pada berkas DOCX versi baru akan dipindai otomatis saat diunggah.</span>
                     </div>
                 </div>
 
@@ -260,7 +263,12 @@ function handleFileVersionSelectPage(input) {
     if (input.files && input.files[0]) {
         const file = input.files[0];
         const nameEl = document.getElementById('version-page-file-name');
+        const sizeEl = document.getElementById('version-page-file-size');
         if (nameEl) nameEl.textContent = file.name;
+        if (sizeEl) {
+            const kb = Math.max(1, Math.round(file.size / 1024));
+            sizeEl.textContent = kb + ' KB';
+        }
     }
 }
 </script>

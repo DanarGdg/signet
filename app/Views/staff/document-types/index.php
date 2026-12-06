@@ -208,8 +208,17 @@ $currentStatus = $status ?? 'all';
 
                                 <!-- Column 6: AKSI -->
                                 <td style="padding: 18px 16px; vertical-align: middle; text-align: center;">
-                                    <div style="display: inline-flex; align-items: center; gap: 6px; justify-content: center;">
+                                    <div style="display: inline-flex; align-items: center; gap: 6px; justify-content: center; flex-wrap: wrap;">
                                         <a href="<?= base_url('/staff/document-types/' . $id . '/edit') ?>" class="btn-edit-outline">Edit</a>
+                                        <form method="POST" action="<?= base_url('/staff/document-types/' . $id . '/toggle-status') ?>" style="display: inline; margin: 0;">
+                                            <?= csrf_field() ?>
+                                            <button type="submit"
+                                                    class="btn-toggle-status-outline <?= $isActive ? 'is-deactivate' : 'is-activate' ?>"
+                                                    title="<?= $isActive ? 'Nonaktifkan jenis dokumen' : 'Aktifkan jenis dokumen' ?>"
+                                                    aria-label="<?= $isActive ? 'Nonaktifkan' : 'Aktifkan' ?>">
+                                                <?= $isActive ? 'Nonaktifkan' : 'Aktifkan' ?>
+                                            </button>
+                                        </form>
                                         <form method="POST" action="<?= base_url('/staff/document-types/' . $id . '/delete') ?>" style="display: inline; margin: 0;" onsubmit="return confirm('Apakah Anda yakin ingin menghapus jenis dokumen ini?');">
                                             <?= csrf_field() ?>
                                             <button type="submit" title="Hapus" aria-label="Hapus" style="width: 32px; height: 32px; background: transparent; border: none; border-radius: 4px; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; color: #EF4444;">
