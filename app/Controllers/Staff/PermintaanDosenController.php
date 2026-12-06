@@ -7,24 +7,24 @@ use Core\Controller;
 use Core\Request;
 use Core\Response;
 use App\Models\PermintaanDosen;
-use App\Models\User;
-use App\Helpers\Session;
+use App\Models\StaffSubmission;
 use App\Helpers\Flash;
 
 class PermintaanDosenController extends Controller {
+    private const MAX_INT32 = 2147483647;
     private PermintaanDosen $requestModel;
-    private User $userModel;
+    private StaffSubmission $staffSubmissionModel;
 
     public function __construct() {
         $this->requestModel = new PermintaanDosen();
-        $this->userModel = new User();
+        $this->staffSubmissionModel = new StaffSubmission();
     }
 
     /**
-     * Memastikan ID tiket valid dan data Tiket Permintaan Dosen tersedia.
+     * Memastikan ID tiket valid (INT32 PostgreSQL) dan data Tiket Permintaan Dosen tersedia.
      */
     private function findTicketOrRedirect(string $id): ?array {
-        if (!ctype_digit($id) || (int) $id <= 0) {
+        if (!ctype_digit($id) || (int) $id <= 0 || (int) $id > self::MAX_INT32) {
             Flash::set('danger', 'Tiket Permintaan Dosen tidak ditemukan.');
             $this->redirect('/staff/permintaan-dosen');
             return null;
@@ -47,21 +47,48 @@ class PermintaanDosenController extends Controller {
             return;
         }
 
-        $tab = (string) $request->input('tab', 'semua_aktif');
+        $tab = PermintaanDosen::normalizeTab((string) $request->input('tab', 'semua_aktif'));
         $search = trim((string) $request->input('search', ''));
-        $docType = (string) $request->input('doc_type', 'semua');
+        $docType = trim((string) $request->input('doc_type', 'semua'));
+        if ($docType === '') {
+            $docType = 'semua';
+        }
 
-        $requests = $this->requestModel->getList($tab, $search, $docType);
+        $page = max(1, (int) $request->input('page', 1));
+        $perPage = 10;
+
+        $totalItems = $this->requestModel->countList($tab, $search, $docType);
+        $totalPages = max(1, (int) ceil($totalItems / $perPage));
+        $page = min($page, $totalPages);
+        $offset = ($page - 1) * $perPage;
+
+        $requests = $this->requestModel->getList($tab, $search, $docType, $perPage, $offset);
         $counts = $this->requestModel->getCounts();
+        $documentTypes = $this->requestModel->getAvailableDocumentTypes();
+
+        $staffCtx = $this->staffSubmissionModel->staffContext((int) ($user['id'] ?? 0));
+        $unitName = trim((string) ($staffCtx['unit_name'] ?? ''));
+        $unitType = trim((string) ($staffCtx['unit_type'] ?? 'prodi'));
+        $targetUnitLabel = $unitName !== ''
+            ? format_staff_tu_unit_label($unitName, $unitType)
+            : 'Unit Belum Terpetakan';
 
         $this->render('staff.permintaan-dosen.index', [
-            'title'     => 'Permintaan Dosen',
-            'requests'  => $requests,
-            'counts'    => $counts,
-            'tab'       => $tab,
-            'search'    => $search,
-            'docType'   => $docType,
-            'user'      => $user,
+            'title'           => 'Permintaan Dosen',
+            'requests'        => $requests,
+            'counts'          => $counts,
+            'documentTypes'   => $documentTypes,
+            'targetUnitLabel' => $targetUnitLabel,
+            'tab'             => $tab,
+            'search'          => $search,
+            'docType'         => $docType,
+            'user'            => $user,
+            'pagination'      => [
+                'page'        => $page,
+                'per_page'    => $perPage,
+                'total'       => $totalItems,
+                'total_pages' => $totalPages,
+            ],
         ], 'staff');
     }
 
@@ -74,18 +101,20 @@ class PermintaanDosenController extends Controller {
             return;
         }
 
-        $item = $this->requestModel->getDetail($id);
-
-        if (!$item) {
-            $this->redirect('/staff/permintaan-dosen');
+        $item = $this->findTicketOrRedirect($id);
+        if ($item === null) {
             return;
         }
 
         $this->render('staff.permintaan-dosen.detail', [
-            'title'     => 'Detail Permintaan Dosen',
-            'item'      => $item,
-            'requestId' => $id,
-            'user'      => $user,
+            'title'       => 'Detail Permintaan Dosen',
+            'item'        => $item,
+            'requestId'   => $id,
+            'user'        => $user,
+            'breadcrumbs' => [
+                ['label' => 'Permintaan Dosen', 'url' => '/staff/permintaan-dosen'],
+                ['label' => 'Detail Permintaan'],
+            ],
         ], 'staff');
     }
 

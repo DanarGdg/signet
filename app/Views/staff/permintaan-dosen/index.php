@@ -10,7 +10,16 @@
  * @var string $tab
  * @var string $search
  * @var string $docType
+ * @var array<int, array{id:int, name:string}> $documentTypes
+ * @var string $targetUnitLabel
+ * @var array{page?:int, per_page?:int, total?:int, total_pages?:int} $pagination
  */
+$documentTypes = is_array($documentTypes ?? null) ? $documentTypes : [];
+$targetUnitLabel = trim((string) ($targetUnitLabel ?? 'Unit Belum Terpetakan'));
+if ($targetUnitLabel === '') {
+    $targetUnitLabel = 'Unit Belum Terpetakan';
+}
+$tzJakarta = new DateTimeZone('Asia/Jakarta');
 ?>
 
 <div class="staff-queue-container" style="max-width: 1200px; margin: 0 auto; padding: 24px 20px;">
@@ -89,6 +98,13 @@
     <!-- Tabs Bar -->
     <div class="staff-tabs-container" style="display: flex; gap: 8px; margin-bottom: 20px; border-bottom: 1px solid #E2E8F0; padding-bottom: 4px; overflow-x: auto;">
         <?php
+            $tabBaseQuery = [];
+            if (!empty($search)) {
+                $tabBaseQuery['search'] = $search;
+            }
+            if (!empty($docType) && $docType !== 'semua') {
+                $tabBaseQuery['doc_type'] = $docType;
+            }
             $tabs = [
                 'semua_aktif'   => ['label' => 'Semua Aktif',   'count' => $counts['semua_aktif'] ?? 0],
                 'baru'          => ['label' => 'Baru',          'count' => $counts['baru'] ?? 0],
@@ -99,8 +115,11 @@
             ];
         ?>
         <?php foreach ($tabs as $key => $t): ?>
-            <?php $isActive = ($tab === $key); ?>
-            <a href="<?= base_url('/staff/permintaan-dosen?tab=' . $key . (!empty($search) ? '&search=' . urlencode($search) : '')) ?>"
+            <?php
+                $isActive = ($tab === $key);
+                $tabHref = base_url('/staff/permintaan-dosen?' . http_build_query(array_merge($tabBaseQuery, ['tab' => $key])));
+            ?>
+            <a href="<?= e($tabHref) ?>"
                style="display: inline-flex; align-items: center; gap: 8px; padding: 8px 16px; border-radius: 4px; font-size: 13px; font-weight: 500; text-decoration: none; white-space: nowrap; transition: all 0.15s; <?= $isActive ? 'background: #0C7D9E; color: #FFFFFF;' : 'color: #64748B; background: transparent;' ?>">
                 <span><?= e($t['label']) ?></span>
                 <?php if ($t['count'] !== null): ?>
@@ -127,13 +146,14 @@
                        style="width: 100%; padding: 10px 16px 10px 40px; border: 1px solid #DDE3EC; border-radius: 4px; font-size: 13px; background: #FFFFFF; color: #1E293B; outline: none; font-family: inherit;">
             </div>
 
-            <!-- Dropdown Jenis Surat -->
+            <!-- Dropdown Jenis Surat (Dinamis) -->
             <div class="permintaan-filter-select" style="min-width: 170px;">
                 <select name="doc_type" onchange="this.form.submit()" style="width: 100%; padding: 10px 14px; border: 1px solid #DDE3EC; border-radius: 4px; font-size: 13px; background: #FFFFFF; color: #475569; font-family: inherit; cursor: pointer;">
-                    <option value="semua" <?= $docType === 'semua' ? 'selected' : '' ?>>Jenis surat: Semua</option>
-                    <option value="pengantar" <?= $docType === 'pengantar' ? 'selected' : '' ?>>Surat Pengantar</option>
-                    <option value="permohonan" <?= $docType === 'permohonan' ? 'selected' : '' ?>>Surat Permohonan</option>
-                    <option value="undangan" <?= $docType === 'undangan' ? 'selected' : '' ?>>Surat Undangan</option>
+                    <option value="semua" <?= (string) $docType === 'semua' ? 'selected' : '' ?>>Jenis surat: Semua</option>
+                    <?php foreach ($documentTypes as $dtOpt): ?>
+                        <?php $dtId = (string) ($dtOpt['id'] ?? ''); ?>
+                        <option value="<?= e($dtId) ?>" <?= (string) $docType === $dtId ? 'selected' : '' ?>><?= e((string) ($dtOpt['name'] ?? '')) ?></option>
+                    <?php endforeach; ?>
                 </select>
             </div>
 
@@ -143,7 +163,7 @@
                     <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
                     <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
                 </svg>
-                <span>Ditujukan ke: Admin Prodi</span>
+                <span>Ditujukan ke: <?= e($targetUnitLabel) ?></span>
             </div>
         </form>
     </div>
@@ -180,8 +200,8 @@
                     <?php foreach ($requests as $req): ?>
                         <?php
                             $code = $req['request_code'] ?? '-';
-                            $createdAtStr = !empty($req['created_at']) ? date('j M Y', strtotime((string) $req['created_at'])) : '-';
-                            $neededByStr = !empty($req['needed_by']) ? date('j F Y', strtotime((string) $req['needed_by'])) : '-';
+                            $createdAtStr = !empty($req['created_at']) ? format_indo_date((string) $req['created_at'], false, true) : '-';
+                            $neededByStr = !empty($req['needed_by']) ? format_indo_date((string) $req['needed_by'], false, false) : '-';
                             $attCount = (int) ($req['attachments_count'] ?? 0);
                             $firstAtt = (string) ($req['first_attachment_name'] ?? '');
                             $st = strtolower((string) ($req['status'] ?? 'baru'));
@@ -189,9 +209,9 @@
                             $isUrgent = false;
                             $daysLeftText = '-';
                             if (!empty($req['needed_by'])) {
-                                $targetTs = strtotime(date('Y-m-d', strtotime((string) $req['needed_by'])));
-                                $todayTs = strtotime(date('Y-m-d'));
-                                $daysLeft = (int) round(($targetTs - $todayTs) / 86400);
+                                $targetDt = (new DateTimeImmutable((string) $req['needed_by'], $tzJakarta))->setTime(0, 0);
+                                $todayDt = new DateTimeImmutable('today', $tzJakarta);
+                                $daysLeft = (int) $todayDt->diff($targetDt)->format('%r%a');
                                 $isUrgent = $daysLeft <= 3;
                                 if ($daysLeft < 0) {
                                     $daysLeftText = 'Terlambat ' . abs($daysLeft) . ' hari';
@@ -311,16 +331,17 @@
             </div>
 
             <!-- Pagination / Footer Bar -->
-            <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; padding: 14px 18px; border-top: 1px solid #E2E8F0; font-size: 13px; color: #64748B;">
-                <div>
-                    Menampilkan <?= count($requests) ?> dari <?= count($requests) ?> dokumen
-                </div>
-                <div style="display: flex; gap: 6px; align-items: center;">
-                    <span style="display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; border: 1px solid #DDE3EC; border-radius: 4px; color: #CBD5E1;">&lt;</span>
-                    <span style="display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; background: #0C7D9E; color: #FFFFFF; border-radius: 4px; font-weight: 600;">1</span>
-                    <span style="display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; border: 1px solid #DDE3EC; border-radius: 4px; color: #CBD5E1;">&gt;</span>
-                </div>
-            </div>
+            <?php
+                $pg = $pagination ?? [];
+                $itemCount = count($requests);
+                $filteredCount = (int) ($pg['total'] ?? $itemCount);
+                $currentPage = max(1, (int) ($pg['page'] ?? 1));
+                $totalPages = max(1, (int) ($pg['total_pages'] ?? 1));
+                $paginationPath = '/staff/permintaan-dosen';
+                $queryParams = array_merge($tabBaseQuery, ['tab' => $tab]);
+                $wrapperStyle = 'display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; padding: 14px 18px; border-top: 1px solid #E2E8F0; font-size: 13px; color: #64748B;';
+                include BASE_PATH . '/app/Views/staff/pengajuan-saya/partials/pagination.php';
+            ?>
         </div>
     <?php endif; ?>
 </div>

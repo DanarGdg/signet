@@ -31,6 +31,10 @@ $showProdiFilter = (bool) ($showProdiFilter ?? false);
 $unitType = strtolower(trim((string) ($unitType ?? 'prodi')));
 $academicUnitName = trim((string) ($academicUnitName ?? ''));
 $jurusanName = trim((string) ($jurusanName ?? ''));
+$archiveBasePath = (string) ($archiveBasePath ?? '/staff/archive');
+$defaultYear = (string) ($defaultYear ?? (new DateTimeImmutable('now', new DateTimeZone('Asia/Jakarta')))->format('Y'));
+$yearOptions = is_array($yearOptions ?? null) && $yearOptions !== [] ? $yearOptions : [$defaultYear];
+$isUnitUnmapped = (bool) ($isUnitUnmapped ?? false);
 $datePreset = strtolower(trim((string) ($datePreset ?? 'semua')));
 if (!in_array($datePreset, ['semua', 'today', '7d', '30d', 'this_month', 'custom'], true)) {
     $datePreset = 'semua';
@@ -112,6 +116,12 @@ if ($unitType === 'jurusan' && $academicUnitName !== '') {
         </div>
     </div>
 
+    <?php if ($isUnitUnmapped): ?>
+        <div role="alert" style="margin-bottom: 20px; padding: 14px 16px; border-radius: 6px; background: #FFFBEB; border: 1px solid #FDE68A; color: #92400E; font-size: 13px; line-height: 1.5;">
+            <strong>Unit Akademik Belum Terpetakan:</strong> Akun Staff TU Anda belum terhubung ke Unit Akademik. Hubungi Master Admin untuk pemetaan unit agar data arsip dapat ditampilkan.
+        </div>
+    <?php endif; ?>
+
     <!-- 4 Stat Metric Cards (Foto 1) -->
     <div class="staff-stats-grid archive-stats-grid">
         <!-- Card 1: TOTAL SURAT -->
@@ -175,7 +185,7 @@ if ($unitType === 'jurusan' && $academicUnitName !== '') {
 
     <!-- Filter Bar & Dropdowns (Foto 1) -->
     <div style="background: transparent; margin-bottom: 20px;">
-        <form id="archiveFilterForm" action="<?= base_url('/staff/archive') ?>" method="GET" style="margin: 0; display: flex; flex-direction: column; gap: 12px;">
+        <form id="archiveFilterForm" action="<?= base_url($archiveBasePath) ?>" method="GET" style="margin: 0; display: flex; flex-direction: column; gap: 12px;">
             <input type="hidden" name="tab" value="<?= e($tab) ?>">
             <input type="hidden" name="date_preset" id="archiveDatePresetInput" value="<?= e($datePreset) ?>" data-resolved-from="<?= e($dateResolvedFrom) ?>" data-resolved-to="<?= e($dateResolvedTo) ?>">
 
@@ -191,12 +201,14 @@ if ($unitType === 'jurusan' && $academicUnitName !== '') {
 
             <!-- Secondary filter row (Tahun, Jenis Dokumen, Prodi, Tanggal) -->
             <div class="archive-filter-row">
-                <!-- Tahun: 2026 -->
+                <!-- Tahun (Dinamis) -->
                 <div style="min-width: 130px;">
                     <select id="archiveYearSelect" name="year" style="width: 100%; padding: 9px 12px; border: 1px solid #DDE3EC; border-radius: 4px; font-size: 13px; background: #FFFFFF; color: #475569; font-family: inherit; cursor: pointer;">
-                        <option value="2026" <?= $year === '2026' ? 'selected' : '' ?>>Tahun: 2026</option>
-                        <option value="2025" <?= $year === '2025' ? 'selected' : '' ?>>Tahun: 2025</option>
-                        <option value="semua" <?= $year === 'semua' ? 'selected' : '' ?>>Tahun: Semua</option>
+                        <?php foreach ($yearOptions as $yOpt): ?>
+                            <?php $yStr = (string) $yOpt; ?>
+                            <option value="<?= e($yStr) ?>" <?= (string) $year === $yStr ? 'selected' : '' ?>>Tahun: <?= e($yStr) ?></option>
+                        <?php endforeach; ?>
+                        <option value="semua" <?= (string) $year === 'semua' ? 'selected' : '' ?>>Tahun: Semua</option>
                     </select>
                 </div>
 
@@ -301,7 +313,7 @@ if ($unitType === 'jurusan' && $academicUnitName !== '') {
         <?php
             $tabQuery = [];
             if (!empty($search)) $tabQuery['search'] = $search;
-            if (!empty($year) && $year !== '2026') $tabQuery['year'] = $year;
+            if (!empty($year) && $year !== $defaultYear) $tabQuery['year'] = $year;
             if (!empty($docType) && $docType !== 'semua') $tabQuery['doc_type'] = $docType;
             if ($showProdiFilter && !empty($prodi) && $prodi !== 'semua') $tabQuery['prodi'] = $prodi;
             if ($datePreset !== 'semua') {
@@ -322,7 +334,7 @@ if ($unitType === 'jurusan' && $academicUnitName !== '') {
         <?php foreach ($tabs as $key => $t): ?>
             <?php
                 $isActive = ($tab === $key);
-                $tabUrl = base_url('/staff/archive?' . http_build_query(array_merge($tabQuery, ['tab' => $key])));
+                $tabUrl = base_url($archiveBasePath . '?' . http_build_query(array_merge($tabQuery, ['tab' => $key])));
             ?>
             <a href="<?= e($tabUrl) ?>"
                style="display: inline-flex; align-items: center; gap: 8px; padding: 8px 16px; border-radius: 4px; font-size: 13px; font-weight: 500; text-decoration: none; white-space: nowrap; transition: all 0.15s; <?= $isActive ? 'background: #0C7D9E; color: #FFFFFF;' : 'color: #64748B; background: transparent;' ?>">
@@ -336,6 +348,14 @@ if ($unitType === 'jurusan' && $academicUnitName !== '') {
 
     <!-- Table Card OR Empty State -->
     <?php if (empty($archives)): ?>
+        <?php
+            $hasActiveFilter = ($tab !== 'semua')
+                || ($search !== '')
+                || ((string) $year !== $defaultYear)
+                || ((string) $docType !== 'semua')
+                || ($showProdiFilter && (string) $prodi !== 'semua')
+                || $isDateFilterActive;
+        ?>
         <!-- Empty / Not Found State (Foto 5) -->
         <div class="staff-table-card" style="background: #FFFFFF; border: 1px solid #DDE3EC; border-radius: 4px; padding: 80px 20px; text-align: center;">
             <div style="width: 64px; height: 64px; border-radius: 50%; background: #E6F4F8; color: #0C7D9E; display: inline-flex; align-items: center; justify-content: center; margin-bottom: 16px;">
@@ -344,11 +364,16 @@ if ($unitType === 'jurusan' && $academicUnitName !== '') {
                     <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
                 </svg>
             </div>
-            <h3 style="font-size: 16px; font-weight: 700; color: #1E293B; margin: 0 0 6px 0;">Nomor tidak ditemukan.</h3>
-            <p style="font-size: 13px; color: #64748B; margin: 0 0 16px 0;"><?= $showProdiFilter ? 'Periksa penulisan nomor atau ubah filter tahun, jenis dokumen, prodi, dan tanggal.' : 'Periksa penulisan nomor atau ubah filter tahun, jenis dokumen, dan tanggal.' ?></p>
-            <a href="<?= base_url('/staff/archive') ?>" style="font-size: 13px; font-weight: 600; color: #0C7D9E; text-decoration: underline;">
-                Hapus semua filter
-            </a>
+            <?php if ($hasActiveFilter): ?>
+                <h3 style="font-size: 16px; font-weight: 700; color: #1E293B; margin: 0 0 6px 0;">Arsip tidak ditemukan.</h3>
+                <p style="font-size: 13px; color: #64748B; margin: 0 0 16px 0;"><?= $showProdiFilter ? 'Periksa kata kunci atau ubah filter tahun, jenis dokumen, prodi, dan tanggal.' : 'Periksa kata kunci atau ubah filter tahun, jenis dokumen, dan tanggal.' ?></p>
+                <a href="<?= base_url($archiveBasePath) ?>" style="font-size: 13px; font-weight: 600; color: #0C7D9E; text-decoration: underline;">
+                    Hapus semua filter
+                </a>
+            <?php else: ?>
+                <h3 style="font-size: 16px; font-weight: 700; color: #1E293B; margin: 0 0 6px 0;">Belum ada arsip surat.</h3>
+                <p style="font-size: 13px; color: #64748B; margin: 0;">Arsip surat resmi yang diterbitkan, menunggu tanda tangan, atau dibatalkan akan muncul di sini.</p>
+            <?php endif; ?>
         </div>
     <?php else: ?>
         <!-- Table Card (Foto 1) -->
@@ -379,7 +404,7 @@ if ($unitType === 'jurusan' && $academicUnitName !== '') {
                                     <span style="font-family: monospace; font-weight: 600; color: #1E293B; font-size: 13px;">
                                         <?= e($row['letter_number']) ?>
                                     </span>
-                                    <button type="button" onclick="event.stopPropagation(); copyToClipboard('<?= e($row['letter_number']) ?>')" title="Salin nomor surat"
+                                    <button type="button" class="js-copy-letter-btn" data-letter-number="<?= e($row['letter_number']) ?>" title="Salin nomor surat"
                                             style="background: none; border: none; padding: 2px; cursor: pointer; color: #94A3B8; display: inline-flex; align-items: center;">
                                         <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                                             <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
@@ -416,17 +441,21 @@ if ($unitType === 'jurusan' && $academicUnitName !== '') {
 
                             <!-- PENANDATANGAN -->
                             <td style="padding: 16px 18px; vertical-align: middle;">
-                                <div style="display: flex; gap: 6px; flex-wrap: wrap;">
-                                    <?php foreach ($row['signers'] as $signer): ?>
-                                        <span style="display: inline-flex; align-items: center; gap: 4px; padding: 3px 8px; border-radius: 4px; font-size: 11px; font-weight: 500; background: #F0FDF4; color: #166534; border: 1px solid #DCFCE7;">
-                                            <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                                                <path d="M12 20h9"></path>
-                                                <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path>
-                                            </svg>
-                                            <span><?= e($signer) ?></span>
-                                        </span>
-                                    <?php endforeach; ?>
-                                </div>
+                                <?php if (empty($row['signers'])): ?>
+                                    <span style="color: #94A3B8; font-size: 12px;">-</span>
+                                <?php else: ?>
+                                    <div style="display: flex; gap: 6px; flex-wrap: wrap;">
+                                        <?php foreach ($row['signers'] as $signer): ?>
+                                            <span style="display: inline-flex; align-items: center; gap: 4px; padding: 3px 8px; border-radius: 4px; font-size: 11px; font-weight: 500; background: #F0FDF4; color: #166534; border: 1px solid #DCFCE7;">
+                                                <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                                    <path d="M12 20h9"></path>
+                                                    <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path>
+                                                </svg>
+                                                <span><?= e($signer) ?></span>
+                                            </span>
+                                        <?php endforeach; ?>
+                                    </div>
+                                <?php endif; ?>
                             </td>
 
                             <!-- TANGGAL TERBIT -->
@@ -451,7 +480,7 @@ if ($unitType === 'jurusan' && $academicUnitName !== '') {
                                                 <circle cx="12" cy="12" r="10"></circle>
                                                 <line x1="4.93" y1="4.93" x2="19.07" y2="19.07"></line>
                                             </svg>
-                                            <span>Dibatalkan</span>
+                                            <span><?= e($row['status_label'] ?? 'Dibatalkan') ?></span>
                                         </span>
                                         <?php if (!empty($row['cancel_reason'])): ?>
                                             <div style="font-size: 11px; color: #94A3B8; margin-top: 3px;">
@@ -471,12 +500,6 @@ if ($unitType === 'jurusan' && $academicUnitName !== '') {
 
                             <!-- AKSI -->
                             <td style="padding: 16px 18px; vertical-align: middle; text-align: right;" onclick="event.stopPropagation()">
-                                <?php if (!empty($row['has_action_btn'])): ?>
-                                    <button type="button" onclick="openArchiveDrawer(<?= (int)$rowId ?>)"
-                                            style="padding: 7px 16px; background: #0C7D9E; color: #FFFFFF; font-size: 13px; font-weight: 600; border-radius: 4px; border: none; cursor: pointer; font-family: inherit;">
-                                        Periksa
-                                    </button>
-                                <?php else: ?>
                                     <div style="display: inline-flex; align-items: center; gap: 8px;">
                                         <!-- Unduh Doc Icon -->
                                         <a href="<?= base_url('/documents/download/' . (int)$rowId) ?>" download title="Unduh Dokumen"
@@ -504,7 +527,6 @@ if ($unitType === 'jurusan' && $academicUnitName !== '') {
                                             </svg>
                                         </button>
                                     </div>
-                                <?php endif; ?>
                             </td>
                         </tr>
                     <?php endforeach; ?>
@@ -519,7 +541,7 @@ if ($unitType === 'jurusan' && $academicUnitName !== '') {
                 $filteredCount = (int) ($pg['total'] ?? $itemCount);
                 $currentPage = max(1, (int) ($pg['page'] ?? 1));
                 $totalPages = max(1, (int) ($pg['total_pages'] ?? 1));
-                $paginationPath = '/staff/archive';
+                $paginationPath = $archiveBasePath;
                 $queryParams = array_merge($tabQuery, ['tab' => $tab]);
                 $wrapperStyle = 'display: flex; justify-content: space-between; align-items: center; padding: 14px 18px; border-top: 1px solid #E2E8F0; font-size: 13px; color: #64748B; flex-wrap: wrap; gap: 12px;';
                 include BASE_PATH . '/app/Views/staff/pengajuan-saya/partials/pagination.php';
@@ -674,9 +696,30 @@ if ($unitType === 'jurusan' && $academicUnitName !== '') {
 
 <script>
 let currentDrawerNumber = '';
+let activeDrawerRequestSeq = 0;
+let toastTimer = null;
+
+document.addEventListener('click', function (e) {
+    const copyBtn = e.target.closest('.js-copy-letter-btn');
+    if (copyBtn) {
+        e.stopPropagation();
+        copyToClipboard(copyBtn.getAttribute('data-letter-number') || '');
+    }
+});
+
+document.addEventListener('keydown', function (e) {
+    if (e.key !== 'Escape') return;
+    const popover = document.getElementById('archiveDatePopover');
+    if (popover && !popover.hidden) return;
+    const overlay = document.getElementById('drawerOverlay');
+    if (overlay && overlay.style.display === 'block') {
+        closeArchiveDrawer();
+    }
+});
 
 function openArchiveDrawer(id) {
     if (!id) return;
+    const requestSeq = ++activeDrawerRequestSeq;
 
     // Reset drawer state with loading indication
     currentDrawerNumber = '';
@@ -687,6 +730,11 @@ function openArchiveDrawer(id) {
     badgeEl.style.background = '#F1F5F9';
     badgeEl.style.color = '#64748B';
     document.getElementById('dCancelBox').style.display = 'none';
+    document.getElementById('dCancelReason').textContent = '-';
+    document.getElementById('dCancelBy').textContent = '-';
+    document.getElementById('dDownloadBtn').href = '#';
+    document.getElementById('dDownloadLabel').textContent = 'Unduh Dokumen Sah';
+    document.getElementById('dVerifyBtn').href = '<?= base_url('/verification') ?>';
 
     document.getElementById('dSubject').textContent = '...';
     document.getElementById('dCreator').textContent = '...';
@@ -701,7 +749,7 @@ function openArchiveDrawer(id) {
     document.getElementById('drawerOverlay').style.display = 'block';
     document.getElementById('archiveDrawer').style.right = '0';
 
-    fetch('<?= base_url('/staff/archive') ?>/' + id + '/drawer', {
+    fetch('<?= base_url($archiveBasePath) ?>/' + encodeURIComponent(String(id)) + '/drawer', {
         headers: {
             'Accept': 'application/json',
             'X-Requested-With': 'XMLHttpRequest'
@@ -712,12 +760,14 @@ function openArchiveDrawer(id) {
         return res.json();
     })
     .then(json => {
+        if (requestSeq !== activeDrawerRequestSeq) return;
         if (!json || !json.success || !json.data) {
             throw new Error('Data dokumen tidak ditemukan');
         }
         populateDrawer(json.data);
     })
     .catch(err => {
+        if (requestSeq !== activeDrawerRequestSeq) return;
         console.error('Gagal mengambil data drawer:', err);
         document.getElementById('dLetterNumber').textContent = '-';
         document.getElementById('dHeaderSub').textContent = 'Gagal memuat rincian arsip.';
@@ -738,12 +788,13 @@ function populateDrawer(item) {
     downloadBtn.href = downloadUrl;
 
     if (item.status === 'dibatalkan') {
-        badgeEl.innerHTML = '&oslash; Dibatalkan';
+        const statusText = item.status_label || 'Dibatalkan';
+        badgeEl.textContent = '\u2298 ' + statusText;
         badgeEl.style.background = '#F1F5F9';
         badgeEl.style.color = '#475569';
         cancelBox.style.display = 'block';
         document.getElementById('dCancelReason').textContent = item.cancel_reason || 'Pengajuan ditolak atau dibatalkan.';
-        document.getElementById('dCancelBy').textContent = (item.cancelled_by ? 'Dibatalkan oleh ' + item.cancelled_by : 'Dibatalkan') + (item.cancelled_at ? ' · ' + item.cancelled_at : '');
+        document.getElementById('dCancelBy').textContent = (item.cancelled_by ? statusText + ' oleh ' + item.cancelled_by : statusText) + (item.cancelled_at ? ' · ' + item.cancelled_at : '');
         document.getElementById('dHeaderSub').textContent = item.title + (item.cancelled_at ? ' · ' + item.cancelled_at : '');
         downloadLabel.textContent = 'Unduh Berkas';
     } else if (item.status === 'menunggu_ttd') {
@@ -767,7 +818,7 @@ function populateDrawer(item) {
     document.getElementById('dCreator').textContent = item.creator_name + (item.creator_nim && item.creator_nim !== '-' ? ' (' + item.creator_nim + ')' : '');
     document.getElementById('dProdi').textContent = item.prodi || '-';
     document.getElementById('dClass').textContent = item.class_smt || '-';
-    document.getElementById('dCheckedBy').textContent = item.checked_by || 'Staff TU';
+    document.getElementById('dCheckedBy').textContent = item.checked_by || '-';
     document.getElementById('dNumberTaken').textContent = item.number_taken_info || '-';
     document.getElementById('dFile').textContent = (item.file_name || 'dokumen.pdf') + ' · ' + (item.file_size || '0 KB');
     document.getElementById('dVerifyBtn').href = '<?= base_url('/verification') ?>?code=' + encodeURIComponent(currentDrawerNumber);
@@ -860,10 +911,15 @@ function copyDrawerNumber() {
 function showToast(message) {
     const toast = document.getElementById('copyToast');
     if (toast) {
+        if (toastTimer) {
+            clearTimeout(toastTimer);
+            toastTimer = null;
+        }
         if (message) toast.textContent = message;
         toast.style.display = 'block';
-        setTimeout(() => {
+        toastTimer = setTimeout(() => {
             toast.style.display = 'none';
+            toastTimer = null;
         }, 2200);
     }
 }

@@ -244,6 +244,52 @@ class Archive extends Model {
         return $clause;
     }
 
+    public const ALLOWED_TABS = ['semua', 'menunggu_ttd', 'selesai', 'dibatalkan'];
+
+    /**
+     * Menormalisasi parameter tab ke whitelist yang valid.
+     */
+    public static function normalizeTab(?string $tab): string {
+        $normalized = strtolower(trim((string) ($tab ?? '')));
+        return in_array($normalized, self::ALLOWED_TABS, true) ? $normalized : 'semua';
+    }
+
+    /**
+     * Memformat tanggal/waktu ke bahasa Indonesia (zona Asia/Jakarta) secara aman.
+     */
+    public static function formatIndoDate(?string $dateStr, bool $withTime = false, bool $shortMonth = false): string {
+        return format_indo_date($dateStr, $withTime, $shortMonth);
+    }
+
+    /**
+     * Mengambil daftar tahun arsip yang tersedia di basis data (selalu menyertakan tahun berjalan).
+     *
+     * @param array<string, mixed>|null $unitScope
+     * @return array<int, string>
+     */
+    public function getAvailableYears(?array $unitScope = null): array {
+        $params = [];
+        $scopeClause = $this->buildUnitScopeClause($unitScope, $params);
+        $sql = "
+            SELECT DISTINCT a.letter_year
+            FROM {$this->table} a
+            {$this->archiveScopeJoins()}
+            WHERE COALESCE(a.route_type, '') NOT IN ('tanda_tangan_mandiri', 'langsung_dosen')
+              AND a.letter_year IS NOT NULL
+              {$scopeClause}
+            ORDER BY a.letter_year DESC
+        ";
+        $stmt = $this->db->prepare($sql);
+        $stmt->execute($params);
+        $dbYears = array_map('intval', $stmt->fetchAll(PDO::FETCH_COLUMN) ?: []);
+
+        $currentYear = (int) (new DateTimeImmutable('now', new DateTimeZone('Asia/Jakarta')))->format('Y');
+        $years = array_values(array_unique(array_merge([$currentYear], $dbYears)));
+        rsort($years, SORT_NUMERIC);
+
+        return array_map('strval', $years);
+    }
+
     /**
      * Membangun klausa WHERE dan parameter filter untuk query arsip.
      *
@@ -254,13 +300,14 @@ class Archive extends Model {
     private function buildFilterWhere(
         string $tab = 'semua',
         ?string $search = null,
-        ?string $year = '2026',
+        ?string $year = null,
         ?string $docType = 'semua',
         ?string $prodi = 'semua',
         ?array $unitScope = null,
         ?array $dateFilter = null
     ): array {
-        $where = " WHERE 1=1";
+        $tab = self::normalizeTab($tab);
+        $where = " WHERE COALESCE(a.route_type, '') NOT IN ('tanda_tangan_mandiri', 'langsung_dosen')";
         $params = [];
 
         // 0. Isolasi Unit Akademik Staff TU (ADR-0013)
@@ -275,10 +322,11 @@ class Archive extends Model {
             $where .= " AND a.document_status = 'waiting_signature'";
         }
 
-        // 2. Year filter
-        if (!empty($year) && $year !== 'semua') {
+        // 2. Year filter (hanya 4-digit numerik yang valid)
+        $yearStr = trim((string) ($year ?? ''));
+        if ($yearStr !== '' && strtolower($yearStr) !== 'semua' && preg_match('/^\d{4}$/', $yearStr)) {
             $where .= " AND a.letter_year = :year";
-            $params['year'] = (int) $year;
+            $params['year'] = (int) $yearStr;
         }
 
         // 3. Document Type filter (presisi berdasarkan document_type_id + fallback string lama)
@@ -321,7 +369,7 @@ class Archive extends Model {
         // 5. Search keyword filter
         if (!empty($search)) {
             $where .= " AND CONCAT_WS(' ', a.document_title, a.letter_number, a.submission_code, a.applicant_name, a.applicant_identifier, a.document_subject) ILIKE :search";
-            $params['search'] = '%' . strtolower($search) . '%';
+            $params['search'] = '%' . addcslashes(strtolower($search), '%_\\') . '%';
         }
 
         // 6. Effective date filter (preset atau rentang kustom)
@@ -436,25 +484,28 @@ class Archive extends Model {
         $tabDibatalkan = $this->countArchives('dibatalkan', $search, $year, $docType, $prodi, $unitScope, $dateFilter);
 
         // Card statistics (berdasarkan filter tahun aktif + cakupan unit)
-        $yearFilter = (!empty($year) && $year !== 'semua') ? (int) $year : null;
-        $params = [];
-        $cardWhere = ' WHERE 1=1' . $this->buildUnitScopeClause($unitScope, $params);
+        $yearStr = trim((string) ($year ?? ''));
+        $yearFilter = ($yearStr !== '' && strtolower($yearStr) !== 'semua' && preg_match('/^\d{4}$/', $yearStr))
+            ? (int) $yearStr
+            : null;
+        $thisMonth = self::resolveDateFilter('this_month');
+        $params = [
+            'month_from' => $thisMonth['from'],
+            'month_to'   => $thisMonth['to'],
+        ];
+        $cardWhere = " WHERE COALESCE(a.route_type, '') NOT IN ('tanda_tangan_mandiri', 'langsung_dosen')"
+            . $this->buildUnitScopeClause($unitScope, $params);
         if ($yearFilter !== null) {
             $cardWhere .= ' AND a.letter_year = :year';
             $params['year'] = $yearFilter;
         }
 
+        $effectiveDateExpr = 'DATE(COALESCE(a.finalized_at, a.allocated_at, a.updated_at, a.submitted_at))';
         $cardSql = "SELECT
                         COUNT(*) AS total_surat,
                         COUNT(*) FILTER (
-                            WHERE (
-                                EXTRACT(MONTH FROM a.finalized_at) = EXTRACT(MONTH FROM CURRENT_DATE)
-                                AND EXTRACT(YEAR FROM a.finalized_at) = EXTRACT(YEAR FROM CURRENT_DATE)
-                            ) OR (
-                                a.finalized_at IS NULL
-                                AND EXTRACT(MONTH FROM a.submitted_at) = EXTRACT(MONTH FROM CURRENT_DATE)
-                                AND EXTRACT(YEAR FROM a.submitted_at) = EXTRACT(YEAR FROM CURRENT_DATE)
-                            )
+                            WHERE {$effectiveDateExpr} >= CAST(:month_from AS DATE)
+                              AND {$effectiveDateExpr} <= CAST(:month_to AS DATE)
                         ) AS bulan_ini,
                         COUNT(*) FILTER (WHERE a.document_status = 'waiting_signature') AS menunggu_ttd,
                         COUNT(*) FILTER (WHERE a.document_status IN ('rejected', 'withdrawn')) AS dibatalkan
@@ -560,7 +611,8 @@ class Archive extends Model {
                     )
                 ) signer_u ON signer_u.document_id = d.id
                 LEFT JOIN signatures sig ON sig.document_id = d.id AND sig.signature_type = 'digital'
-                WHERE d.id = :id{$fallbackScopeClause}
+                WHERE d.id = :id
+                  AND COALESCE(d.route_type, '') NOT IN ('tanda_tangan_mandiri', 'langsung_dosen'){$fallbackScopeClause}
                 LIMIT 1
             ");
             $stmtFallback->execute($fallbackParams);
@@ -590,7 +642,7 @@ class Archive extends Model {
         $timeline = [];
 
         // Tahap Diajukan
-        $subDate = !empty($row['submitted_at']) ? date('j M Y, H.i', strtotime($row['submitted_at'])) : '-';
+        $subDate = !empty($row['submitted_at']) ? self::formatIndoDate((string) $row['submitted_at'], true, true) : '-';
         $timeline[] = [
             'title'  => 'Diajukan',
             'desc'   => ($row['applicant_name'] ?? 'Pemohon') . ' · ' . $subDate,
@@ -608,7 +660,7 @@ class Archive extends Model {
             }
 
             // Jika belum ada record eksplisit staff_tu tapi dokumen sudah masuk proses verifikasi/selesai
-            if (!$hasStaffTuStep && $row['document_status'] !== 'checking_staff' && $row['document_status'] !== 'draft') {
+            if (!$hasStaffTuStep && $row['document_status'] !== 'checking_staff' && $row['document_status'] !== 'draft' && $formatted['checked_by'] !== '-') {
                 $timeline[] = [
                     'title'  => 'Diperiksa TU',
                     'desc'   => $formatted['checked_by'] . ' · Pemeriksaan berkas',
@@ -619,7 +671,7 @@ class Archive extends Model {
             foreach ($steps as $step) {
                 // Tampilkan langkah staff_tu
                 if (($step['role_type'] === 'staff_tu' || (int)$step['step_order'] === 0) && $hasStaffTuStep) {
-                    $timeText = !empty($step['action_at']) ? ' · ' . date('j M Y, H.i', strtotime($step['action_at'])) : '';
+                    $timeText = !empty($step['action_at']) ? ' · ' . self::formatIndoDate((string) $step['action_at'], true, true) : '';
                     $noteText = !empty($step['decision_note']) ? ' · "' . $step['decision_note'] . '"' : '';
                     $timeline[] = [
                         'title'  => 'Diperiksa TU',
@@ -630,7 +682,7 @@ class Archive extends Model {
                 }
 
                 $actLabel = ($step['action_type'] === 'sign') ? 'Tanda Tangan' : 'Verifikasi/ACC';
-                $timeText = !empty($step['action_at']) ? ' · ' . date('j M Y, H.i', strtotime($step['action_at'])) : '';
+                $timeText = !empty($step['action_at']) ? ' · ' . self::formatIndoDate((string) $step['action_at'], true, true) : '';
                 $noteText = !empty($step['decision_note']) ? ' · "' . $step['decision_note'] . '"' : '';
 
                 $stepStatus = match ($step['status']) {
@@ -653,11 +705,13 @@ class Archive extends Model {
             }
         } else {
             // Dokumen riwayat lama tanpa document_approval_steps: Reconstruct from signatures table & staff TU!
-            $timeline[] = [
-                'title'  => 'Diperiksa TU',
-                'desc'   => $formatted['checked_by'] . ' · Pemeriksaan berkas',
-                'status' => 'done',
-            ];
+            if ($formatted['checked_by'] !== '-') {
+                $timeline[] = [
+                    'title'  => 'Diperiksa TU',
+                    'desc'   => $formatted['checked_by'] . ' · Pemeriksaan berkas',
+                    'status' => 'done',
+                ];
+            }
 
             $stmtSigs = $this->db->prepare("
                 SELECT sig.*, 
@@ -681,16 +735,16 @@ class Archive extends Model {
             if (!empty($signatures)) {
                 foreach ($signatures as $sig) {
                     $sigTitle = $sig['position_name'] ?: ($sig['signature_type'] === 'self_sign' ? 'Tanda Tangan Mandiri' : 'Penandatangan');
-                    $sigDate = !empty($sig['signed_at']) ? ' · ' . date('j M Y, H.i', strtotime($sig['signed_at'])) : '';
+                    $sigDate = !empty($sig['signed_at']) ? ' · ' . self::formatIndoDate((string) $sig['signed_at'], true, true) : '';
                     $timeline[] = [
                         'title'  => $sigTitle,
                         'desc'   => $sig['signer_name'] . ' · Tanda Tangan' . $sigDate,
                         'status' => 'done',
                     ];
                 }
-            } elseif ($row['document_status'] === 'signed') {
-                $signerName = $row['final_signer_name'] ?? 'Pejabat Penandatangan';
-                $finDate = !empty($row['finalized_at']) ? ' · ' . date('j M Y, H.i', strtotime($row['finalized_at'])) : '';
+            } elseif ($row['document_status'] === 'signed' && !empty($row['final_signer_name'])) {
+                $signerName = $row['final_signer_name'];
+                $finDate = !empty($row['finalized_at']) ? ' · ' . self::formatIndoDate((string) $row['finalized_at'], true, true) : '';
                 $timeline[] = [
                     'title'  => 'Penandatangan',
                     'desc'   => $signerName . ' · Tanda Tangan' . $finDate,
@@ -701,9 +755,9 @@ class Archive extends Model {
 
         // Tahap Akhir
         if ($row['document_status'] === 'signed') {
-            $finDate = !empty($row['finalized_at']) 
-                ? date('j M Y, H.i', strtotime($row['finalized_at'])) 
-                : (!empty($row['updated_at']) ? date('j M Y, H.i', strtotime($row['updated_at'])) : '-');
+            $finDate = !empty($row['finalized_at'])
+                ? self::formatIndoDate((string) $row['finalized_at'], true, true)
+                : (!empty($row['updated_at']) ? self::formatIndoDate((string) $row['updated_at'], true, true) : '-');
             $timeline[] = [
                 'title'  => 'Selesai',
                 'desc'   => $finDate,
@@ -711,7 +765,7 @@ class Archive extends Model {
             ];
         } elseif (in_array($row['document_status'], ['rejected', 'withdrawn'], true)) {
             $timeline[] = [
-                'title'  => 'Dibatalkan',
+                'title'  => $row['document_status'] === 'withdrawn' ? 'Ditarik' : 'Dibatalkan',
                 'desc'   => ($formatted['cancel_reason'] ?: 'Pengajuan ditolak/dibatalkan') . (!empty($formatted['cancelled_at']) ? ' · ' . $formatted['cancelled_at'] : ''),
                 'status' => 'rejected',
             ];
@@ -749,16 +803,14 @@ class Archive extends Model {
 
         $formattedPublishedAt = null;
         if (!empty($row['finalized_at'])) {
-            $formattedPublishedAt = date('j F Y', strtotime($row['finalized_at']));
+            $formattedPublishedAt = self::formatIndoDate((string) $row['finalized_at'], false, false);
         } elseif (!empty($row['allocated_at'])) {
-            $formattedPublishedAt = date('j F Y', strtotime($row['allocated_at']));
+            $formattedPublishedAt = self::formatIndoDate((string) $row['allocated_at'], false, false);
         }
 
         $signers = [];
         if (!empty($row['final_signer_name'])) {
             $signers[] = $row['final_signer_name'];
-        } else {
-            $signers[] = 'Staff TU';
         }
 
         $fileName = !empty($row['file_path']) ? basename($row['file_path']) : 'dokumen.pdf';
@@ -789,7 +841,7 @@ class Archive extends Model {
 
         $numberTakenInfo = '-';
         if (!empty($row['allocated_at'])) {
-            $numberTakenInfo = date('j F Y', strtotime($row['allocated_at'])) . ' WIB oleh sistem';
+            $numberTakenInfo = self::formatIndoDate((string) $row['allocated_at'], false, false) . ' oleh sistem';
         } elseif ($row['document_status'] === 'waiting_signature') {
             $numberTakenInfo = 'Menunggu penyelesaian tanda tangan';
         } elseif (in_array($row['document_status'], ['rejected', 'withdrawn'], true)) {
@@ -801,8 +853,14 @@ class Archive extends Model {
         // Resolusi Kelas & Semester riil (Eager loaded dari view v_buku_besar_arsip)
         $classSmt = '-';
         if (($row['applicant_type'] ?? '') === 'mahasiswa') {
-            if (!empty($row['class_name'])) {
-                $classSmt = (string)$row['class_name'];
+            $className = trim((string) ($row['class_name'] ?? ''));
+            $semester = trim((string) ($row['semester'] ?? ''));
+            if ($className !== '' && $semester !== '') {
+                $classSmt = $className . ' · Semester ' . $semester;
+            } elseif ($className !== '') {
+                $classSmt = $className;
+            } elseif ($semester !== '') {
+                $classSmt = 'Semester ' . $semester;
             } else {
                 $classSmt = 'Mahasiswa';
             }
@@ -812,8 +870,8 @@ class Archive extends Model {
             $classSmt = 'Unit Internal';
         }
 
-        // Resolusi Nama Staff TU Pemeriksa Awal (Eager loaded dari view v_buku_besar_arsip)
-        $checkedBy = !empty($row['initial_checked_by']) ? $row['initial_checked_by'] : null;
+        // Resolusi Nama Staff TU Pemeriksa Awal (hanya dari jejak pemeriksaan TU autentik)
+        $checkedBy = !empty($row['initial_checked_by']) ? (string) $row['initial_checked_by'] : null;
         if (empty($checkedBy) && !empty($row['document_id'])) {
             $stmtCheckTu = $this->db->prepare("
                 SELECT COALESCE(s.name, u.email, das.role_label) AS staff_name
@@ -827,27 +885,11 @@ class Archive extends Model {
             $stmtCheckTu->execute(['doc_id' => (int)$row['document_id']]);
             $tuStep = $stmtCheckTu->fetch(PDO::FETCH_ASSOC);
             if (!empty($tuStep['staff_name'])) {
-                $checkedBy = $tuStep['staff_name'];
-            } else {
-                $stmtUnitStaff = $this->db->prepare("
-                    SELECT s.name 
-                    FROM staff s 
-                    JOIN documents d ON d.applicant_academic_unit_id = s.academic_unit_id 
-                    WHERE d.id = :doc_id 
-                    LIMIT 1
-                ");
-                $stmtUnitStaff->execute(['doc_id' => (int)$row['document_id']]);
-                $unitStaff = $stmtUnitStaff->fetch(PDO::FETCH_ASSOC);
-                if (!empty($unitStaff['name'])) {
-                    $checkedBy = $unitStaff['name'];
-                }
+                $checkedBy = (string) $tuStep['staff_name'];
             }
         }
-
         if (empty($checkedBy)) {
-            $stmtDefStaff = $this->db->query("SELECT name FROM staff ORDER BY id ASC LIMIT 1");
-            $defStaff = $stmtDefStaff->fetch(PDO::FETCH_ASSOC);
-            $checkedBy = $defStaff['name'] ?? 'Staff TU';
+            $checkedBy = '-';
         }
 
         // Resolusi Data Pembatalan / Penolakan
@@ -858,7 +900,7 @@ class Archive extends Model {
         if (in_array($row['document_status'], ['rejected', 'withdrawn'], true)) {
             if ($row['document_status'] === 'withdrawn') {
                 $cancelledBy = $row['applicant_name'] ?? 'Pemohon';
-                $cancelledAt = !empty($row['updated_at']) ? date('j M Y', strtotime($row['updated_at'])) : date('j M Y');
+                $cancelledAt = !empty($row['updated_at']) ? self::formatIndoDate((string) $row['updated_at'], false, true) : self::formatIndoDate('now', false, true);
                 if (empty($cancelReason)) {
                     $cancelReason = 'Ditarik kembali oleh pemohon.';
                 }
@@ -878,19 +920,19 @@ class Archive extends Model {
                     $stmtRejector->execute(['doc_id' => (int)$row['document_id']]);
                     $rej = $stmtRejector->fetch(PDO::FETCH_ASSOC);
                     
-                    $cancelledBy = $rej['rejector_name'] ?? $checkedBy;
+                    $cancelledBy = $rej['rejector_name'] ?? ($checkedBy !== '-' ? $checkedBy : null);
                     $cancelledAt = !empty($rej['action_at']) 
-                        ? date('j M Y', strtotime($rej['action_at'])) 
-                        : (!empty($row['updated_at']) ? date('j M Y', strtotime($row['updated_at'])) : date('j M Y'));
+                        ? self::formatIndoDate((string) $rej['action_at'], false, true)
+                        : (!empty($row['updated_at']) ? self::formatIndoDate((string) $row['updated_at'], false, true) : self::formatIndoDate('now', false, true));
                     if (!empty($rej['rejection_reason'])) {
                         $cancelReason = $rej['rejection_reason'];
                     }
                 }
-                if (empty($cancelledBy)) {
+                if (empty($cancelledBy) && $checkedBy !== '-') {
                     $cancelledBy = $checkedBy;
                 }
                 if (empty($cancelledAt)) {
-                    $cancelledAt = !empty($row['updated_at']) ? date('j M Y', strtotime($row['updated_at'])) : date('j M Y');
+                    $cancelledAt = !empty($row['updated_at']) ? self::formatIndoDate((string) $row['updated_at'], false, true) : self::formatIndoDate('now', false, true);
                 }
             }
         }
@@ -926,7 +968,6 @@ class Archive extends Model {
             'file_size'         => $fileSize,
             'file_path'         => $row['file_path'],
             'download_url'      => base_url('/documents/download/' . $row['document_id']),
-            'has_action_btn'    => false,
         ];
     }
 }
