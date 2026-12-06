@@ -610,7 +610,7 @@ $canStaffHandle = $isNeedsReview || $isRevisionFromApprover;
                     <line x1="15" y1="9" x2="9" y2="15"></line>
                     <line x1="9" y1="9" x2="15" y2="15"></line>
                 </svg>
-                <span><?= $isRevisionFromApprover ? 'Kembalikan ke Mahasiswa' : 'Tolak Dokumen' ?></span>
+                <span><?= $isRevisionFromApprover ? ('Kembalikan ke ' . e(\App\Models\Document::applicantRoleLabel((string) ($document['applicant_type'] ?? 'mahasiswa')))) : 'Tolak Dokumen' ?></span>
             </button>
             <?php
                 $firstNextStepLabel = '';

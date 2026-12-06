@@ -147,6 +147,10 @@
                             <tbody id="queueTableBody"></tbody>
                         </table>
                     </div>
+                    <div class="staff-table-footer">
+                        <div class="staff-table-info" id="tablePaginationInfo">Menampilkan 0 dari 0 dokumen</div>
+                        <div class="staff-pagination-controls" id="staffPaginationControls"></div>
+                    </div>
                 </div>
             `;
             table = document.getElementById('staffQueueTable');

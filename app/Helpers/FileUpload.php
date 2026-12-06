@@ -33,7 +33,8 @@ class FileUpload {
         }
 
         $tmpName = (string) ($file['tmp_name'] ?? '');
-        if ($tmpName === '' || !is_uploaded_file($tmpName)) {
+        $isReadableSource = $tmpName !== '' && (is_uploaded_file($tmpName) || (PHP_SAPI === 'cli' && is_file($tmpName) && is_readable($tmpName)));
+        if (!$isReadableSource) {
             return ['success' => false, 'error' => 'Berkas unggahan tidak dapat dibaca. Silakan pilih ulang berkas.'];
         }
 
@@ -60,10 +61,15 @@ class FileUpload {
         }
         $mimeType = finfo_file($finfo, $tmpName);
         finfo_close($finfo);
-        if ($mimeType !== 'application/pdf') {
+        $handle = @fopen($tmpName, 'rb');
+        $magicBytes = $handle !== false ? (string) fread($handle, 5) : '';
+        if ($handle !== false) {
+            fclose($handle);
+        }
+        if ($mimeType !== 'application/pdf' || $magicBytes !== '%PDF-') {
             return [
                 'success' => false,
-                'error' => 'Berkas yang diunggah bukan PDF. Pastikan format file adalah .pdf.',
+                'error' => 'Berkas yang diunggah bukan PDF yang valid (MIME/header PDF tidak sesuai).',
             ];
         }
 

@@ -37,6 +37,7 @@ class Issue02BerandaAndQueueTest {
             'testUploadRevisionValidatesSizeMimeAndMagicBytes',
             'testRejectModalOptionsPreserveTextareaAndDynamicApplicantMessage',
             'testDetailCssTuStepDomIntegrityAndScriptCleanliness',
+            'testCodeReviewRevisionsPaginationFooterRejectStepIlikeEscapeAndFileUpload',
         ];
 
         foreach ($methods as $method) {
@@ -434,7 +435,7 @@ echo ob_get_clean();
 PHP, '.tmp_up_empty_');
             $jsonEmpty = json_decode($resEmpty['stdout'], true);
             $this->assert(
-                is_array($jsonEmpty) && ($jsonEmpty['success'] ?? true) === false && str_contains((string) ($jsonEmpty['message'] ?? ''), 'tidak kosong'),
+                is_array($jsonEmpty) && ($jsonEmpty['success'] ?? true) === false && str_contains((string) ($jsonEmpty['message'] ?? ''), 'kosong'),
                 'uploadRevision harus menolak berkas berukuran 0 byte dengan pesan validasi ukuran'
             );
 
@@ -651,5 +652,144 @@ PHP, '.tmp_rej_dosen_');
             substr_count($stickySegment, '<div') === substr_count($stickySegment, '</div>'),
             'Blok staff-decision-bar-sticky di detail.php harus memiliki jumlah tag <div> dan </div> yang seimbang'
         );
+    }
+
+    public function testCodeReviewRevisionsPaginationFooterRejectStepIlikeEscapeAndFileUpload(): void {
+        // 1. staff-queue.js: ensureQueueTableElements() harus menyertakan .staff-table-footer
+        $jsSrc = file_get_contents(BASE_PATH . '/public/js/staff-queue.js') ?: '';
+        $fnStart = strpos($jsSrc, 'function ensureQueueTableElements');
+        $fnEnd = strpos($jsSrc, 'function renderQueueTable');
+        $this->assert($fnStart !== false && $fnEnd !== false, 'ensureQueueTableElements harus ada di staff-queue.js');
+        $ensureFn = substr($jsSrc, $fnStart, $fnEnd - $fnStart);
+        $this->assert(
+            str_contains($ensureFn, 'staff-table-footer') && str_contains($ensureFn, 'tablePaginationInfo') && str_contains($ensureFn, 'staffPaginationControls'),
+            'ensureQueueTableElements() di staff-queue.js harus membangun ulang .staff-table-footer beserta #tablePaginationInfo dan #staffPaginationControls'
+        );
+
+        // 2. reject-modal.php & detail.php: label $isRevisionFromApprover harus dinamis sesuai jenis pemohon
+        $docId = 456;
+        $isRevisionFromApprover = true;
+        $docTitle = 'Surat Dosen';
+        $trackingCode = 'DOSEN-456';
+        $document = ['id' => $docId, 'applicant_type' => 'dosen'];
+        ob_start();
+        include BASE_PATH . '/app/Views/staff/document-queue/modals/reject-modal.php';
+        $modalDosenHtml = ob_get_clean() ?: '';
+        $this->assert(
+            str_contains($modalDosenHtml, 'Kembalikan ke Dosen') && !str_contains($modalDosenHtml, 'Kembalikan ke Mahasiswa'),
+            'reject-modal.php tidak boleh hardcoded "Kembalikan ke Mahasiswa" jika applicant_type adalah dosen'
+        );
+
+        // 3. DocumentActionController::reject() saat status revision_needed & reject_type=rejected -> step 0, bukan current_step pejabat
+        //    dan Document::buildStaffQueueWhere() meng-escape wildcard ILIKE (% dan _)
+        $staffRow = $this->db->query("
+            SELECT u.id, s.academic_unit_id
+            FROM users u
+            JOIN staff s ON u.id = s.user_id
+            JOIN academic_units au ON s.academic_unit_id = au.id
+            WHERE u.role = 'staff_tu' AND au.type = 'prodi'
+            LIMIT 1
+        ")->fetch(PDO::FETCH_ASSOC);
+        $dosenRow = $this->db->query("SELECT user_id FROM lecturers LIMIT 1")->fetch(PDO::FETCH_ASSOC);
+        $studentRow = $this->db->query("SELECT user_id FROM students WHERE academic_unit_id = " . (int) $staffRow['academic_unit_id'] . " LIMIT 1")->fetch(PDO::FETCH_ASSOC)
+            ?: $this->db->query("SELECT user_id FROM students LIMIT 1")->fetch(PDO::FETCH_ASSOC);
+        $docTypeRow = $this->db->query("SELECT id FROM document_types WHERE is_active = 1 AND review_scope = 'prodi' AND (academic_unit_id = " . (int) $staffRow['academic_unit_id'] . " OR academic_unit_id IS NULL) LIMIT 1")->fetch(PDO::FETCH_ASSOC);
+        $this->assert($staffRow !== false && $dosenRow !== false && $studentRow !== false && $docTypeRow !== false, 'Data uji tidak lengkap.');
+
+        $staffUserId = (int) $staffRow['id'];
+        $unitId = (int) $staffRow['academic_unit_id'];
+        $revDocId = 0;
+        $wildDocId = 0;
+
+        try {
+            $ins = $this->db->prepare("
+                INSERT INTO documents (submission_code, title, document_type_id, applicant_user_id, applicant_type, applicant_academic_unit_id, created_by, status, route_type, current_step)
+                VALUES (:code, :title, :dt_id, :app_id, :app_type, :unit_id, :created_by, :status, 'pejabat', :cur_step)
+                RETURNING id
+            ");
+
+            // 3a. Dokumen revision_needed dengan current_step = 1 (langkah pejabat)
+            $ins->execute([
+                'code' => 'TEST-REVPERM-' . bin2hex(random_bytes(3)),
+                'title' => 'Dokumen Uji Tolak Permanen Dari Revisi',
+                'dt_id' => (int) $docTypeRow['id'],
+                'app_id' => (int) $dosenRow['user_id'],
+                'app_type' => 'dosen',
+                'unit_id' => $unitId,
+                'created_by' => (int) $dosenRow['user_id'],
+                'status' => 'revision_needed',
+                'cur_step' => 1,
+            ]);
+            $revDocId = (int) $ins->fetchColumn();
+
+            $stepIns = $this->db->prepare("
+                INSERT INTO document_approval_steps (document_id, step_order, approver_user_id, role_type, role_label, action_type, status, rejection_reason)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+            ");
+            $stepIns->execute([$revDocId, 0, $staffUserId, 'staff_tu', 'Staff TU', 'verify', 'approved', null]);
+            $stepIns->execute([$revDocId, 1, (int) $dosenRow['user_id'], 'verifikator', 'Kaprodi', 'verify', 'rejected', 'Catatan asli Kaprodi']);
+
+            $rejRes = \Tests\Support\IsolatedPhpRunner::run(<<<PHP
+\$_SERVER['REQUEST_METHOD'] = 'POST';
+\$_SERVER['HTTP_X_REQUESTED_WITH'] = 'XMLHttpRequest';
+\$_POST = ['rejection_reason' => 'Ditolak permanen oleh TU', 'reject_type' => 'rejected'];
+\$_REQUEST = \$_POST;
+\\App\\Helpers\\Session::set('user_id', {$staffUserId});
+\\App\\Helpers\\Session::set('role', 'staff_tu');
+\$controller = new \\App\\Controllers\\Staff\\DocumentActionController();
+ob_start();
+\$controller->reject(new \\Core\\Request(), new \\Core\\Response(), '{$revDocId}');
+echo ob_get_clean();
+PHP, '.tmp_rev_perm_');
+            $json = json_decode($rejRes['stdout'], true);
+            $this->assert(is_array($json) && !empty($json['success']), 'Tolak permanen atas revision_needed harus berhasil: ' . $rejRes['stdout']);
+
+            $stepRows = $this->db->prepare("SELECT step_order, status, rejection_reason FROM document_approval_steps WHERE document_id = ? ORDER BY step_order ASC");
+            $stepRows->execute([$revDocId]);
+            $stepsAfter = $stepRows->fetchAll(PDO::FETCH_ASSOC);
+            $this->assert(
+                ($stepsAfter[0]['status'] ?? '') === 'rejected' && ($stepsAfter[0]['rejection_reason'] ?? '') === 'Ditolak permanen oleh TU',
+                'Tolak permanen oleh TU atas revision_needed harus mencatat penolakan pada step 0 (staff_tu)'
+            );
+            $this->assert(
+                ($stepsAfter[1]['rejection_reason'] ?? '') === 'Catatan asli Kaprodi',
+                'Tolak permanen oleh TU tidak boleh menimpa rejection_reason pada langkah pejabat (step 1)'
+            );
+
+            // 3b. ILIKE wildcard escaping di Document::buildStaffQueueWhere()
+            $ins->execute([
+                'code' => 'TEST-WILD-' . bin2hex(random_bytes(3)),
+                'title' => 'Surat Khusus LiteralABC',
+                'dt_id' => (int) $docTypeRow['id'],
+                'app_id' => (int) $studentRow['user_id'],
+                'app_type' => 'mahasiswa',
+                'unit_id' => $unitId,
+                'created_by' => (int) $studentRow['user_id'],
+                'status' => 'checking_staff',
+                'cur_step' => 0,
+            ]);
+            $wildDocId = (int) $ins->fetchColumn();
+
+            $wildcardHits = $this->documentModel->getStaffQueue($unitId, 'prodi', 'needs_review', 'Khusus %Literal', null, $staffUserId);
+            foreach ($wildcardHits as $hit) {
+                $this->assert((int) $hit['id'] !== $wildDocId, 'Karakter % pada search tidak boleh bertindak sebagai wildcard ILIKE');
+            }
+
+            // 4. DocumentActionController::uploadRevision() harus menggunakan FileUpload::validatePdfUpload
+            $actionCtrlSrc = file_get_contents(BASE_PATH . '/app/Controllers/Staff/DocumentActionController.php') ?: '';
+            $this->assert(
+                str_contains($actionCtrlSrc, 'FileUpload::validatePdfUpload'),
+                'DocumentActionController::uploadRevision() harus menggunakan FileUpload::validatePdfUpload()'
+            );
+        } finally {
+            foreach (array_filter([$revDocId, $wildDocId]) as $id) {
+                $this->db->prepare("DELETE FROM document_approval_steps WHERE document_id = ?")->execute([$id]);
+                try {
+                    $this->db->prepare("DELETE FROM documents WHERE id = ?")->execute([$id]);
+                } catch (\Throwable $e) {
+                    $this->db->prepare("UPDATE documents SET status = 'withdrawn' WHERE id = ?")->execute([$id]);
+                }
+            }
+        }
     }
 }

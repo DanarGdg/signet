@@ -1,10 +1,13 @@
 <!-- Modal Tolak Dokumen (Slicing Presisi Figma Node #237:454 & Frame #237:857 - #237:878) -->
+<?php
+    $returnActionLabel = 'Kembalikan ke ' . \App\Models\Document::applicantRoleLabel((string) ($document['applicant_type'] ?? 'mahasiswa'));
+?>
 <div id="modal-reject-doc" class="staff-modal-backdrop">
     <div class="staff-modal-dialog">
         <!-- Header -->
         <div class="staff-modal-header danger">
             <div class="staff-modal-header-text">
-                <h3 class="staff-modal-title" style="color: #0F172A;"><?= !empty($isRevisionFromApprover) ? 'Kembalikan ke Mahasiswa' : 'Tolak Dokumen' ?></h3>
+                <h3 class="staff-modal-title" style="color: #0F172A;"><?= !empty($isRevisionFromApprover) ? e($returnActionLabel) : 'Tolak Dokumen' ?></h3>
                 <p class="staff-modal-subtitle"><?= !empty($isRevisionFromApprover) ? 'Pemohon akan menerima alasan revisi dan dapat mengunggah ulang versi baru.' : 'Pemohon akan menerima alasan penolakan dan dapat mengunggah ulang.' ?></p>
             </div>
             <button type="button" class="btn-staff-modal-close" onclick="closeModal('modal-reject-doc')">&times;</button>
@@ -65,7 +68,7 @@
                         <line x1="18" y1="6" x2="6" y2="18"></line>
                         <line x1="6" y1="6" x2="18" y2="18"></line>
                     </svg>
-                    <span><?= !empty($isRevisionFromApprover) ? 'Kembalikan ke Mahasiswa' : 'Tolak Dokumen' ?></span>
+                    <span><?= !empty($isRevisionFromApprover) ? e($returnActionLabel) : 'Tolak Dokumen' ?></span>
                 </button>
             </div>
         </form>

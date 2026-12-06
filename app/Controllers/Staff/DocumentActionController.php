@@ -8,6 +8,7 @@ use Core\Request;
 use Core\Response;
 use App\Helpers\Session;
 use App\Helpers\Flash;
+use App\Helpers\FileUpload;
 use App\Models\Document;
 use App\Services\DocumentWorkflow;
 
@@ -110,17 +111,14 @@ class DocumentActionController extends Controller {
 
         try {
             if ($rejectType === 'rejected') {
-                $activeStep = (($doc['status'] ?? '') === 'checking_staff') ? 0 : (int) ($doc['current_step'] ?? 1);
+                $activeStep = in_array(($doc['status'] ?? ''), ['checking_staff', 'revision_needed'], true)
+                    ? 0
+                    : (int) ($doc['current_step'] ?? 1);
                 DocumentWorkflow::rejectDocument($docId, $userId, $reason, $activeStep);
                 $msg = "Dokumen #{$doc['submission_code']} telah ditolak.";
             } else {
                 DocumentWorkflow::returnForRevisionByStaff($docId, $userId, $reason);
-                $applicantType = (string) ($doc['applicant_type'] ?? 'mahasiswa');
-                $applicantLabel = match ($applicantType) {
-                    'dosen'     => 'dosen',
-                    'mahasiswa' => 'mahasiswa',
-                    default     => 'pemohon',
-                };
+                $applicantLabel = strtolower(Document::applicantRoleLabel((string) ($doc['applicant_type'] ?? 'mahasiswa')));
                 $msg = "Dokumen #{$doc['submission_code']} telah dikembalikan untuk revisi {$applicantLabel}.";
             }
 
@@ -299,32 +297,9 @@ class DocumentActionController extends Controller {
             return;
         }
 
-        $ext = strtolower(pathinfo((string) ($file['name'] ?? ''), PATHINFO_EXTENSION));
-        $fileSize = (int) ($file['size'] ?? 0);
-        $tmpName = (string) ($file['tmp_name'] ?? '');
-        $validationError = null;
-
-        if ($ext !== 'pdf' || $fileSize <= 0 || $fileSize > 10 * 1024 * 1024) {
-            $validationError = 'Format berkas harus PDF tidak kosong dengan ukuran maksimal 10 MB.';
-        } elseif ($tmpName === '' || !is_readable($tmpName)) {
-            $validationError = 'Berkas unggahan tidak dapat dibaca.';
-        } else {
-            $finfo = finfo_open(FILEINFO_MIME_TYPE);
-            $mimeType = $finfo !== false ? finfo_file($finfo, $tmpName) : false;
-            if ($finfo !== false) {
-                finfo_close($finfo);
-            }
-            $handle = @fopen($tmpName, 'rb');
-            $magicBytes = $handle !== false ? (string) fread($handle, 5) : '';
-            if ($handle !== false) {
-                fclose($handle);
-            }
-            if ($mimeType !== 'application/pdf' || $magicBytes !== '%PDF-') {
-                $validationError = 'Berkas bukan PDF yang valid (MIME/header PDF tidak sesuai).';
-            }
-        }
-
-        if ($validationError !== null) {
+        $validation = FileUpload::validatePdfUpload($file);
+        if (!$validation['success']) {
+            $validationError = (string) ($validation['error'] ?? 'Berkas tidak valid.');
             if ($request->isAjax()) {
                 $this->respond($request, $response, false, $validationError, 422);
             } else {

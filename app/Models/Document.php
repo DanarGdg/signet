@@ -1221,6 +1221,17 @@ class Document extends Model {
     }
 
     /**
+     * Label peran pemohon yang ramah pengguna berdasarkan applicant_type.
+     */
+    public static function applicantRoleLabel(string $applicantType): string {
+        return match ($applicantType) {
+            'dosen'     => 'Dosen',
+            'mahasiswa' => 'Mahasiswa',
+            default     => 'Pemohon',
+        };
+    }
+
+    /**
      * Menormalisasi parameter tab antrean Staff TU ke daftar whitelist yang sah.
      */
     public static function normalizeStaffQueueTab(string $tab): string {
@@ -1255,14 +1266,15 @@ class Document extends Model {
             $sql .= " AND d.status IN ('rejected', 'revision_needed')";
         }
 
-        if (!empty($search)) {
+        if ($search !== null && trim($search) !== '') {
+            $escapedSearch = '%' . addcslashes(trim($search), '%_\\') . '%';
             $sql .= " AND (d.title ILIKE :s1 OR d.submission_code ILIKE :s2 OR s.name ILIKE :s3 OR l.name ILIKE :s4 OR s.nim ILIKE :s5 OR l.nip ILIKE :s6)";
-            $params['s1'] = "%{$search}%";
-            $params['s2'] = "%{$search}%";
-            $params['s3'] = "%{$search}%";
-            $params['s4'] = "%{$search}%";
-            $params['s5'] = "%{$search}%";
-            $params['s6'] = "%{$search}%";
+            $params['s1'] = $escapedSearch;
+            $params['s2'] = $escapedSearch;
+            $params['s3'] = $escapedSearch;
+            $params['s4'] = $escapedSearch;
+            $params['s5'] = $escapedSearch;
+            $params['s6'] = $escapedSearch;
         }
 
         if (!empty($typeId)) {
