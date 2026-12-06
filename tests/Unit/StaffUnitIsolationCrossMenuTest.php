@@ -1054,9 +1054,9 @@ PHP, '.tmp_t02_logs_');
         } finally {
             if ($auditIds !== []) {
                 $in = implode(',', array_map('intval', $auditIds));
-                $this->db->exec("SELECT set_config('signet.allow_maintenance', 'on', false)");
-                $this->db->exec("DELETE FROM audit_logs WHERE id IN ({$in})");
-                $this->db->exec("SELECT set_config('signet.allow_maintenance', '', false)");
+                TestDbCleanup::runInMaintenance($this->db, static function (PDO $pdo) use ($in): void {
+                    $pdo->exec("DELETE FROM audit_logs WHERE id IN ({$in})");
+                }, false);
             }
             $this->deleteTempDocuments($docIds);
         }

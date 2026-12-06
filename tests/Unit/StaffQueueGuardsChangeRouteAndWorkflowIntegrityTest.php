@@ -248,7 +248,35 @@ PHP, '.tmp_t03_cr_');
                 );
             }
 
-            // 3. batchAction('reject') dengan campuran dokumen terlindungi + 1 dokumen checking_staff -> hanya checking_staff yang diproses
+            // 3a. batchAction('reject') ketika SEMUA dokumen berstatus terlindungi -> harus ditolak HTTP 422 & success=false
+            $resBatchAllBlocked = IsolatedPhpRunner::run(<<<PHP
+\$_SERVER['REQUEST_METHOD'] = 'POST';
+\$_SERVER['HTTP_X_REQUESTED_WITH'] = 'XMLHttpRequest';
+\$_POST = [
+    'action' => 'reject',
+    'rejection_reason' => 'Revisi massal ditolak semua',
+    'document_ids' => ['{$signedId}', '{$withdrawnId}', '{$inVerifId}', '{$waitingSignId}'],
+];
+\\App\\Helpers\\Session::set('user_id', 1002);
+\\App\\Helpers\\Session::set('role', 'staff_tu');
+register_shutdown_function(static function (): void {
+    fwrite(STDERR, 'HTTP_CODE=' . http_response_code() . "\\n");
+});
+\$c = new \\App\\Controllers\\Staff\\DocumentActionController();
+\$c->batchAction(new \\Core\\Request(), new \\Core\\Response());
+PHP, '.tmp_t03_batch_all_blocked_');
+
+            $blockedJson = json_decode(trim($resBatchAllBlocked['stdout']), true);
+            $this->assertTrue(
+                is_array($blockedJson)
+                    && str_contains($resBatchAllBlocked['stderr'], 'HTTP_CODE=422')
+                    && ($blockedJson['success'] ?? true) === false
+                    && (int) ($blockedJson['processed_count'] ?? -1) === 0
+                    && (int) ($blockedJson['skipped_count'] ?? 0) === 4,
+                'batchAction harus mengembalikan HTTP 422 & success=false saat seluruh dokumen ditolak guard status/cakupan. Out: ' . $resBatchAllBlocked['stdout'] . ' Err: ' . $resBatchAllBlocked['stderr']
+            );
+
+            // 3b. batchAction('reject') dengan campuran dokumen terlindungi + 1 dokumen checking_staff -> hanya checking_staff yang diproses
             $resBatch = IsolatedPhpRunner::run(<<<PHP
 \$_SERVER['REQUEST_METHOD'] = 'POST';
 \$_SERVER['HTTP_X_REQUESTED_WITH'] = 'XMLHttpRequest';

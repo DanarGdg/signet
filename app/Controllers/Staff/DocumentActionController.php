@@ -445,12 +445,24 @@ class DocumentActionController extends Controller {
 
         $userId = (int) Session::get('user_id');
         $processed = 0;
+        $skipped = 0;
+        $firstDenialReason = null;
 
         foreach ($ids as $rawId) {
             $docId = (int) $rawId;
             $doc = $this->documentModel->find($docId);
-            if (!$doc || $this->scopeDenied($docId)) continue;
-            if ($this->resolveStaffMutationDenialReason($doc, false) !== null) continue;
+            if (!$doc || $this->scopeDenied($docId)) {
+                $skipped++;
+                $firstDenialReason ??= 'Dokumen tidak ditemukan atau berada di luar cakupan unit Anda.';
+                continue;
+            }
+
+            $denialReason = $this->resolveStaffMutationDenialReason($doc, false);
+            if ($denialReason !== null) {
+                $skipped++;
+                $firstDenialReason ??= $denialReason;
+                continue;
+            }
 
             try {
                 if ($action === 'forward') {
@@ -462,14 +474,26 @@ class DocumentActionController extends Controller {
                     $processed++;
                 }
             } catch (\Throwable $e) {
-                // Lewati dokumen yang gagal diproses dalam batch
+                $skipped++;
+                $firstDenialReason ??= $e->getMessage();
             }
+        }
+
+        if ($processed === 0) {
+            $msg = $firstDenialReason ?: 'Tidak ada dokumen yang memenuhi syarat untuk diproses.';
+            $this->respond($request, $response, false, $msg, 422, [
+                'processed_count' => 0,
+                'skipped_count'   => $skipped,
+                'action'          => $action,
+            ], 'error');
+            return;
         }
 
         $msg = "{$processed} dokumen berhasil diproses.";
 
         $this->respond($request, $response, true, $msg, 200, [
             'processed_count' => $processed,
+            'skipped_count'   => $skipped,
             'action'          => $action,
         ], 'success');
     }

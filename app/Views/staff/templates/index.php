@@ -333,7 +333,7 @@ $unitLabel = !empty($unitName) ? $unitName : 'Unit Akademik Anda';
                             <circle cx="8" cy="8" r="6.8" fill="#0C7D9E"/>
                             <path d="M8 7.2V11.2M8 5H8.008" stroke="white" stroke-width="1.5" stroke-linecap="round"/>
                         </svg>
-                        <span>Semua Staff TU di jurusan ini, termasuk admin prodi, dapat melihat, mengunduh, dan memperbarui template ini.</span>
+                        <span>Semua Staff TU dalam cakupan jurusan dapat melihat dan mengunduh template ini; pembaruan versi hanya dapat dilakukan oleh Staff TU unit pemilik atau Staff TU Jurusan.</span>
                     </div>
                 </div>
             </div>
