@@ -15,7 +15,7 @@ $currentStatus = strtolower((string) ($item['status'] ?? 'baru'));
 $isSentDirectly = !empty($item['is_sent_without_official']);
 $isCompleted = ($currentStatus === 'selesai');
 $isCompletedOfficial = $isCompleted && !$isSentDirectly;
-$isFinal = in_array($currentStatus, ['selesai', 'dialihkan'], true);
+$isFinal = \App\Models\PermintaanDosen::isFinalStatus($currentStatus);
 $code = $item['request_code'] ?? '-';
 $title = $item['title'] ?? '-';
 $category = $item['document_type_category'] ?? ($item['document_type_name'] ?? 'Umum');
@@ -687,7 +687,7 @@ $attachments = $item['attachments'] ?? [];
 
                 <!-- Agreement Checkbox -->
                 <div style="display: flex; align-items: flex-start; gap: 8px;">
-                    <input type="checkbox" id="agreeCheckbox" required onchange="toggleSubmitBtn(this.checked)"
+                    <input type="checkbox" id="agreeCheckbox" required onchange="updateSendSubmitState()"
                            style="margin-top: 3px; cursor: pointer; accent-color: #0C7D9E;">
                     <label for="agreeCheckbox" style="font-size: 12px; color: #1E293B; cursor: pointer; line-height: 1.4;">
                         Saya memahami surat ini dikirim tanpa tanda tangan pejabat.
@@ -757,53 +757,43 @@ $attachments = $item['attachments'] ?? [];
 </div>
 
 <script>
-function openSendModal() {
-    const modal = document.getElementById('sendModal');
+function togglePermintaanModal(modalId, shouldOpen) {
+    const modal = document.getElementById(modalId);
     if (!modal) return;
-    if (window.SignetModal && typeof window.SignetModal.open === 'function') {
-        window.SignetModal.open(modal);
+    if (shouldOpen) {
+        if (window.SignetModal && typeof window.SignetModal.open === 'function') {
+            window.SignetModal.open(modal);
+        } else {
+            modal.style.display = 'flex';
+            modal.classList.add('active');
+            document.body.classList.add('modal-open');
+        }
     } else {
-        modal.style.display = 'flex';
-        modal.classList.add('active');
-        document.body.classList.add('modal-open');
+        if (window.SignetModal && typeof window.SignetModal.close === 'function') {
+            window.SignetModal.close(modal);
+        } else {
+            modal.classList.remove('active');
+            modal.style.display = 'none';
+            document.body.classList.remove('modal-open');
+        }
     }
+}
+
+function openSendModal() {
+    togglePermintaanModal('sendModal', true);
     updateSendSubmitState();
 }
 
 function closeSendModal() {
-    const modal = document.getElementById('sendModal');
-    if (!modal) return;
-    if (window.SignetModal && typeof window.SignetModal.close === 'function') {
-        window.SignetModal.close(modal);
-    } else {
-        modal.classList.remove('active');
-        modal.style.display = 'none';
-        document.body.classList.remove('modal-open');
-    }
+    togglePermintaanModal('sendModal', false);
 }
 
 function openRejectModal() {
-    const modal = document.getElementById('rejectModal');
-    if (!modal) return;
-    if (window.SignetModal && typeof window.SignetModal.open === 'function') {
-        window.SignetModal.open(modal);
-    } else {
-        modal.style.display = 'flex';
-        modal.classList.add('active');
-        document.body.classList.add('modal-open');
-    }
+    togglePermintaanModal('rejectModal', true);
 }
 
 function closeRejectModal() {
-    const modal = document.getElementById('rejectModal');
-    if (!modal) return;
-    if (window.SignetModal && typeof window.SignetModal.close === 'function') {
-        window.SignetModal.close(modal);
-    } else {
-        modal.classList.remove('active');
-        modal.style.display = 'none';
-        document.body.classList.remove('modal-open');
-    }
+    togglePermintaanModal('rejectModal', false);
 }
 
 function updateSendSubmitState() {
@@ -823,10 +813,6 @@ function updateSendSubmitState() {
         btn.style.background = '#94A3B8';
         btn.style.cursor = 'not-allowed';
     }
-}
-
-function toggleSubmitBtn() {
-    updateSendSubmitState();
 }
 
 function handleModalFileSelect(input) {

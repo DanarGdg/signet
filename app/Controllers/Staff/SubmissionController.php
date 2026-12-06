@@ -83,7 +83,7 @@ class SubmissionController extends Controller {
             }
         }
 
-        // Deteksi parameter from_request dari tiket permohonan dosen (ADR-0007, isolasi Jurusan induk & status aktif)
+        // Deteksi parameter from_request dari Tiket Permintaan Dosen (ADR-0007, isolasi Jurusan induk & status aktif)
         $rawFromRequest = $request->input('from_request') ?? $request->query('from_request', $old['from_request_id'] ?? 0);
         $fromRequestId = is_numeric($rawFromRequest) ? (int) $rawFromRequest : 0;
         $requestTicket = null;
@@ -92,7 +92,11 @@ class SubmissionController extends Controller {
         if ($fromRequestId > 0) {
             $reqModel = new PermintaanDosen();
             $candidateTicket = $reqModel->getDetail($fromRequestId, (array) ($ctx['jurusan_unit_ids'] ?? []));
-            if ($candidateTicket !== null && PermintaanDosen::isActiveStatus((string) ($candidateTicket['status'] ?? ''))) {
+            $isProcessable = $candidateTicket !== null
+                && PermintaanDosen::isActiveStatus((string) ($candidateTicket['status'] ?? ''))
+                && !PermintaanDosen::hasActiveLinkedDocument($candidateTicket);
+
+            if ($isProcessable) {
                 $requestTicket = $candidateTicket;
                 if (empty($old['title'])) {
                     $old['title'] = (string) ($requestTicket['title'] ?? '');
@@ -129,11 +133,15 @@ class SubmissionController extends Controller {
                     }
                 }
             } else {
-                // Tolak prefill untuk tiket jurusan lain atau berstatus final (selesai/dialihkan)
-                if ($candidateTicket !== null) {
-                    Flash::set('danger', 'Tiket Permintaan Dosen sudah berstatus final (' . $candidateTicket['status'] . ') dan tidak dapat diproses ulang.');
-                } elseif (empty($errors)) {
-                    Flash::set('danger', 'Tiket Permintaan Dosen tidak ditemukan atau berada di luar cakupan jurusan Anda.');
+                // Tolak prefill untuk tiket jurusan lain, berstatus final, atau sudah tertaut dokumen resmi aktif
+                if (empty($errors)) {
+                    if ($candidateTicket !== null && !PermintaanDosen::isActiveStatus((string) ($candidateTicket['status'] ?? ''))) {
+                        Flash::set('danger', 'Tiket Permintaan Dosen sudah berstatus final (' . $candidateTicket['status'] . ') dan tidak dapat diproses ulang.');
+                    } elseif ($candidateTicket !== null && PermintaanDosen::hasActiveLinkedDocument($candidateTicket)) {
+                        Flash::set('danger', 'Tiket Permintaan Dosen ini sudah memiliki dokumen resmi yang sedang diproses.');
+                    } else {
+                        Flash::set('danger', 'Tiket Permintaan Dosen tidak ditemukan atau berada di luar cakupan jurusan Anda.');
+                    }
                 }
                 $fromRequestId = 0;
                 $requestTicket = null;
@@ -349,12 +357,14 @@ class SubmissionController extends Controller {
                 $errors['general'] = 'Tiket Permintaan Dosen tidak ditemukan atau berada di luar cakupan jurusan Anda.';
             } elseif (!PermintaanDosen::isActiveStatus((string) ($candidateTicket['status'] ?? ''))) {
                 $errors['general'] = 'Tiket Permintaan Dosen sudah berstatus final (' . $candidateTicket['status'] . ') dan tidak dapat diproses ulang.';
+            } elseif (PermintaanDosen::hasActiveLinkedDocument($candidateTicket)) {
+                $errors['general'] = 'Tiket Permintaan Dosen ini sudah tertaut ke dokumen resmi yang sedang diproses.';
             } else {
                 $linkedTicket = $candidateTicket;
                 $expectedRequesterId = (int) ($linkedTicket['requester_id'] ?? 0);
                 if ($subjectType !== 'dosen' || $applicant === null || (int) $applicant['user_id'] !== $expectedRequesterId) {
                     $requesterLabel = (string) ($linkedTicket['requester_name'] ?? 'Dosen Pemohon');
-                    $errors['applicant_id'] = 'Pemohon dokumen resmi harus sesuai dengan dosen pemohon pada tiket permintaan (' . $requesterLabel . ').';
+                    $errors['applicant_id'] = 'Pemohon dokumen resmi harus sesuai dengan dosen pemohon pada Tiket Permintaan Dosen (' . $requesterLabel . ').';
                 }
             }
         }
@@ -413,7 +423,8 @@ class SubmissionController extends Controller {
         }
 
         if (!empty($errors)) {
-            $this->backWithErrors($errors, $body);
+            $preserveFromRequest = $linkedTicket !== null ? $fromRequestId : null;
+            $this->backWithErrors($errors, $body, $preserveFromRequest);
             return;
         }
 
@@ -463,7 +474,7 @@ class SubmissionController extends Controller {
             return;
         }
 
-        $result = $this->model->createDocument([
+        $docPayload = [
             'title'                      => $title,
             'subject'                    => null,
             'document_type_id'           => $typeId,
@@ -475,13 +486,66 @@ class SubmissionController extends Controller {
             'current_step'               => 1,
             'notes'                      => $notes !== '' ? $notes : null,
             'submitter_user_id'          => $userId,
-        ], $steps, [
+        ];
+        $versionPayload = [
             'file_path' => (string) $upload['path'],
             'file_size' => (int) $upload['size'],
             'note'      => 'Pengajuan Staff TU atas nama ' . ($subjectType === 'internal' ? 'Unit Internal' : ucfirst($subjectType)),
-        ]);
+        ];
+
+        $result = null;
+        if ($linkedTicket !== null && $fromRequestId > 0) {
+            // Bungkus pembuatan dokumen + penautan Tiket Permintaan Dosen dalam satu transaksi atomik
+            // agar perubahan status tiket bersamaan (TOCTOU) tidak meninggalkan dokumen yatim.
+            $db = \Core\Database::getInstance()->getConnection();
+            $reqModel = new PermintaanDosen();
+            if ($db !== null) {
+                $startedTx = !$db->inTransaction();
+                if ($startedTx) {
+                    $db->beginTransaction();
+                    $db->exec("SELECT set_config('signet.audit_logged', '1', true)");
+                }
+                try {
+                    $result = $this->model->createDocument($docPayload, $steps, $versionPayload);
+                    if ($result === null) {
+                        throw new \RuntimeException('Gagal membuat dokumen resmi.');
+                    }
+                    $linkedOk = $reqModel->linkOfficialDocument(
+                        $fromRequestId,
+                        (int) $result['id'],
+                        $title,
+                        (string) $result['code'],
+                        $userId,
+                        (array) ($ctx['jurusan_unit_ids'] ?? []),
+                        $status
+                    );
+                    if (!$linkedOk) {
+                        if ($startedTx && $db->inTransaction()) {
+                            $db->rollBack();
+                        }
+                        FileUpload::deleteStoredFile((string) $upload['path']);
+                        FileUpload::deleteStoredFile('public/' . ltrim((string) $upload['path'], '/'));
+                        Flash::set('danger', 'Tiket Permintaan Dosen sudah berstatus final atau tertaut ke dokumen resmi lain sehingga pengajuan dibatalkan.');
+                        $this->redirect('/staff/permintaan-dosen/' . $fromRequestId);
+                        return;
+                    }
+                    if ($startedTx) {
+                        $db->commit();
+                    }
+                } catch (\Throwable $e) {
+                    if ($startedTx && $db->inTransaction()) {
+                        $db->rollBack();
+                    }
+                    $result = null;
+                }
+            }
+        } else {
+            $result = $this->model->createDocument($docPayload, $steps, $versionPayload);
+        }
 
         if ($result === null) {
+            FileUpload::deleteStoredFile((string) $upload['path']);
+            FileUpload::deleteStoredFile('public/' . ltrim((string) $upload['path'], '/'));
             Flash::set('error', 'Terjadi kesalahan saat menyimpan pengajuan. Silakan coba lagi.');
             $retryUrl = '/staff/submissions/create';
             if ($linkedTicket !== null && $fromRequestId > 0) {
@@ -489,36 +553,6 @@ class SubmissionController extends Controller {
             }
             $this->redirect($retryUrl);
             return;
-        }
-
-        // Tautkan dokumen resmi ke tiket permintaan dosen jika diajukan dari permohonan aktif yang sah dalam cakupan jurusan (ADR 0007)
-        if ($linkedTicket !== null && $fromRequestId > 0) {
-            $db = \Core\Database::getInstance()->getConnection();
-            if ($db) {
-                $updStmt = $db->prepare("
-                    UPDATE permintaan_dosen
-                    SET related_document_id = :doc_id,
-                        status = 'diproses',
-                        assigned_staff_id = :staff_id,
-                        updated_at = NOW()
-                    WHERE id = :id
-                      AND status NOT IN ('selesai', 'dialihkan')
-                ");
-                $updStmt->execute([
-                    'doc_id'   => $result['id'],
-                    'staff_id' => $userId,
-                    'id'       => $fromRequestId,
-                ]);
-
-                if ($updStmt->rowCount() > 0) {
-                    $db->prepare("INSERT INTO notifications (user_id, document_id, title, message) VALUES (:uid, :doc_id, 'Dokumen Resmi Dibuat', :msg)")
-                       ->execute([
-                           'uid'    => (int) $linkedTicket['requester_id'],
-                           'doc_id' => $result['id'],
-                           'msg'    => "Staff TU telah membuat draf dokumen resmi '{$title}' ({$result['code']}) untuk tiket permohonan {$linkedTicket['request_code']}.",
-                       ]);
-                }
-            }
         }
 
         \App\Helpers\AuditLog::log(
@@ -536,13 +570,12 @@ class SubmissionController extends Controller {
     // Pembantu
     // =========================================================================
 
-    private function backWithErrors(array $errors, array $body): void {
+    private function backWithErrors(array $errors, array $body, ?int $preserveFromRequestId = null): void {
         Session::set('form_errors', $errors);
         Session::set('old_input', $body);
         $url = '/staff/submissions/create';
-        $fromRequestId = (int) ($body['from_request_id'] ?? 0);
-        if ($fromRequestId > 0) {
-            $url .= '?from_request=' . $fromRequestId;
+        if ($preserveFromRequestId !== null && $preserveFromRequestId > 0) {
+            $url .= '?from_request=' . $preserveFromRequestId;
         }
         $this->redirect($url);
     }

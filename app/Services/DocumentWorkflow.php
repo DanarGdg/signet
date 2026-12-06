@@ -2091,6 +2091,9 @@ class DocumentWorkflow {
                 'id2' => $documentId,
             ]);
 
+            // Sinkronisasi proaktif status Tiket Permintaan Dosen tertaut bila ada (ADR-0007)
+            self::completeLinkedLecturerRequests($db, $documentId, $doc, null, $userId);
+
             // Audit Log
             $stmtAudit = $db->prepare("
                 INSERT INTO audit_logs (user_id, document_id, action, description, ip_address, user_agent, created_at)
@@ -2517,11 +2520,6 @@ class DocumentWorkflow {
     }
 
     /**
-     * Mengambil daftar tahapan persetujuan dokumen untuk kebutuhan pencatatan metadata audit.
-     *
-     * @return array<int, array<string, mixed>>
-     */
-    /**
      * Memperbarui secara proaktif seluruh Tiket Permintaan Dosen yang tertaut ke dokumen resmi
      * menjadi status 'selesai' (is_sent_without_official = 0) saat dokumen disahkan ('signed') sesuai ADR-0007.
      *
@@ -2562,11 +2560,11 @@ class DocumentWorkflow {
 
         $stmtNotif = $db->prepare("
             INSERT INTO notifications (user_id, document_id, title, message, created_at)
-            VALUES (:uid, :doc_id, 'Permintaan Surat Selesai', :msg, NOW())
+            VALUES (:uid, :doc_id, 'Tiket Permintaan Dosen Selesai', :msg, NOW())
         ");
 
         foreach ($tickets as $ticket) {
-            if (in_array((string) ($ticket['status'] ?? ''), ['selesai', 'dialihkan'], true)) {
+            if (\App\Models\PermintaanDosen::isFinalStatus((string) ($ticket['status'] ?? ''))) {
                 continue;
             }
             $stmtUpdate->execute(['ticket_id' => (int) $ticket['id']]);
@@ -2576,13 +2574,18 @@ class DocumentWorkflow {
                     $stmtNotif->execute([
                         'uid'    => $requesterId,
                         'doc_id' => $documentId,
-                        'msg'    => "Tiket permintaan {$ticket['request_code']} ('{$docTitle}') telah selesai disahkan{$numberLabel} dan siap diunduh.",
+                        'msg'    => "Tiket Permintaan Dosen {$ticket['request_code']} ('{$docTitle}') telah selesai disahkan{$numberLabel} dan siap diunduh.",
                     ]);
                 }
             }
         }
     }
 
+    /**
+     * Mengambil daftar tahapan persetujuan dokumen untuk kebutuhan pencatatan metadata audit.
+     *
+     * @return array<int, array<string, mixed>>
+     */
     private static function fetchFlowStepsForAudit(PDO $db, int $documentId): array {
         $stmt = $db->prepare("
             SELECT role_label, action_type, approver_user_id

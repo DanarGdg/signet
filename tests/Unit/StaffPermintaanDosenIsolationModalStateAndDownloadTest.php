@@ -487,6 +487,67 @@ PHP);
             $finalAfter['status'] === 'selesai' && empty($finalAfter['related_document_id']),
             'store() tidak boleh menimpa status tiket yang sudah selesai.'
         );
+
+        // 6. Tiket yang sudah tertaut ke dokumen resmi aktif (in_verification) tidak boleh ditimpa
+        $existingDocId = DocumentWorkflow::createSubmission(
+            [
+                'title'                      => 'Dokumen Resmi Aktif Awal',
+                'document_type_id'           => $docTypeId,
+                'created_by'                 => $jtikStaffId,
+                'applicant_type'             => 'dosen',
+                'applicant_user_id'          => $fx['jtik_lecturer_uid'],
+                'applicant_academic_unit_id' => (int) $jtikCtx['jurusan_id'],
+                'route_type'                 => 'pejabat',
+                'status'                     => 'in_verification',
+                'current_step'               => 1,
+            ],
+            [
+                [
+                    'step_order'       => 1,
+                    'approver_user_id' => 4,
+                    'role_type'        => 'penandatangan',
+                    'role_label'       => 'Kajur',
+                    'action_type'      => 'sign',
+                ],
+            ],
+            $jtikStaffId,
+            'storage/templates/template_pengantar_magang_prodi_TI.pdf',
+            10000
+        );
+        $this->createdDocIds[] = $existingDocId;
+
+        $linkedActiveTicketId = $this->insertTempTicket([
+            'title'               => 'LINKED_ACTIVE_REQ_' . bin2hex(random_bytes(3)),
+            'document_type_id'    => $docTypeId,
+            'requester_id'        => $fx['jtik_lecturer_uid'],
+            'status'              => 'diproses',
+            'related_document_id' => $existingDocId,
+        ]);
+        $this->insertTempAttachment($linkedActiveTicketId, 'tor_kegiatan.pdf', 'uploads/permintaan_dosen/tor_kegiatan.pdf');
+
+        $resOverwriteLinked = IsolatedPhpRunner::run(<<<PHP
+\$_SERVER['REQUEST_METHOD'] = 'POST';
+\$_POST = [
+    'title'               => 'Coba Timpa Tiket Tertaut Aktif',
+    'subject_type'        => 'dosen',
+    'applicant_id'        => '{$fx['jtik_lecturer_uid']}',
+    'document_type_id'    => '{$docTypeId}',
+    'route_steps'         => '{$stepsJson}',
+    'declaration'         => '1',
+    'from_request_id'     => '{$linkedActiveTicketId}',
+    'prefilled_file_path' => 'uploads/permintaan_dosen/tor_kegiatan.pdf',
+];
+\\App\\Helpers\\Session::set('user_id', {$jtikStaffId});
+\\App\\Helpers\\Session::set('role', 'staff_tu');
+\\App\\Helpers\\Session::set('user', ['id' => {$jtikStaffId}, 'role' => 'staff_tu', 'name' => 'Staff TI']);
+register_shutdown_function(function () {
+    echo 'ERRORS=' . json_encode(\\App\\Helpers\\Session::get('form_errors', [])) . PHP_EOL;
+});
+(new \\App\\Controllers\\Staff\\SubmissionController())->store(new \\Core\\Request(), new \\Core\\Response());
+PHP);
+        $this->assertTrue(str_contains($resOverwriteLinked['stdout'], 'general'), 'store() harus menolak menimpa tiket yang sudah tertaut ke dokumen resmi aktif.');
+        $linkedAfter = $this->db->query("SELECT related_document_id FROM permintaan_dosen WHERE id = {$linkedActiveTicketId}")->fetch(PDO::FETCH_ASSOC);
+        $this->assertTrue((int) ($linkedAfter['related_document_id'] ?? 0) === $existingDocId, 'related_document_id tiket aktif tidak boleh tertimpa.');
     }
 
     public function testTicketStateMachineBlocksSendAndRejectOnFinalStatuses(): void {

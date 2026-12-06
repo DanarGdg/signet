@@ -24,6 +24,54 @@ class PermintaanDosen extends Model {
     }
 
     /**
+     * Memeriksa apakah tiket sudah tertaut ke dokumen resmi yang masih berjalan atau telah disahkan
+     * (bukan withdrawn/rejected), sehingga tidak boleh ditimpa dengan dokumen resmi baru.
+     *
+     * @param array<string, mixed> $ticket
+     */
+    public static function hasActiveLinkedDocument(array $ticket): bool {
+        if (empty($ticket['related_document_id'])) {
+            return false;
+        }
+        $relStatus = strtolower(trim((string) ($ticket['related_document']['status'] ?? $ticket['related_document_status'] ?? '')));
+        if ($relStatus === '') {
+            return true;
+        }
+        return !in_array($relStatus, ['withdrawn', 'rejected'], true);
+    }
+
+    /**
+     * Mengunci baris Tiket Permintaan Dosen aktif yang terotorisasi dalam transaksi aktif.
+     * Mengembalikan null jika tiket tidak ditemukan, di luar cakupan Jurusan, atau sudah final.
+     *
+     * @param int[]|null $jurusanUnitIds
+     * @return array<string, mixed>|null
+     */
+    private function lockAuthorizedActiveTicket(int $id, ?array $jurusanUnitIds = null): ?array {
+        $params = ['id' => $id];
+        $scopeSql = $this->buildJurusanScopeSql($jurusanUnitIds, $params, 'l') ?? '';
+
+        $detailStmt = $this->db->prepare("
+            SELECT pd.id, pd.request_code, pd.title, pd.requester_id, pd.assigned_staff_id, pd.status,
+                   pd.related_document_id, rd.status AS related_document_status
+            FROM {$this->table} pd
+            JOIN lecturers l ON pd.requester_id = l.user_id
+            LEFT JOIN documents rd ON pd.related_document_id = rd.id
+            WHERE pd.id = :id
+            {$scopeSql}
+            FOR UPDATE OF pd
+        ");
+        $detailStmt->execute($params);
+        $ticket = $detailStmt->fetch(PDO::FETCH_ASSOC);
+
+        if (!$ticket || self::isFinalStatus((string) ($ticket['status'] ?? ''))) {
+            return null;
+        }
+
+        return $ticket;
+    }
+
+    /**
      * Memeriksa keberadaan tiket berdasarkan ID tanpa filter cakupan unit (untuk membedakan 403 vs 404).
      */
     public function existsById(int $id): bool {
@@ -487,6 +535,83 @@ class PermintaanDosen extends Model {
     }
 
     /**
+     * Menautkan dokumen resmi baru ke Tiket Permintaan Dosen secara atomik dan terkunci (ADR-0007).
+     * Menolak penimpaan bila tiket sudah final atau sudah tertaut ke dokumen resmi aktif.
+     *
+     * @param int[]|null $jurusanUnitIds
+     */
+    public function linkOfficialDocument(
+        int $ticketId,
+        int $documentId,
+        string $documentTitle,
+        string $submissionCode,
+        int $staffUserId,
+        ?array $jurusanUnitIds = null,
+        string $documentStatus = 'in_verification'
+    ): bool {
+        $isNested = $this->db->inTransaction();
+        if (!$isNested) {
+            $this->db->beginTransaction();
+        }
+
+        try {
+            $ticket = $this->lockAuthorizedActiveTicket($ticketId, $jurusanUnitIds);
+            if ($ticket === null || self::hasActiveLinkedDocument($ticket)) {
+                if (!$isNested && $this->db->inTransaction()) {
+                    $this->db->rollBack();
+                }
+                return false;
+            }
+
+            $nextTicketStatus = $documentStatus === 'signed' ? 'selesai' : 'diproses';
+
+            $updStmt = $this->db->prepare("
+                UPDATE {$this->table}
+                SET related_document_id = :doc_id,
+                    status = :next_status,
+                    is_sent_without_official = 0,
+                    assigned_staff_id = :staff_id,
+                    updated_at = NOW()
+                WHERE id = :id
+                  AND status NOT IN ('selesai', 'dialihkan')
+            ");
+            $ok = $updStmt->execute([
+                'doc_id'      => $documentId,
+                'next_status' => $nextTicketStatus,
+                'staff_id'    => $staffUserId,
+                'id'          => $ticketId,
+            ]);
+
+            if (!$ok || $updStmt->rowCount() <= 0) {
+                if (!$isNested && $this->db->inTransaction()) {
+                    $this->db->rollBack();
+                }
+                return false;
+            }
+
+            $this->db->prepare("
+                INSERT INTO notifications (user_id, document_id, title, message)
+                VALUES (:uid, :doc_id, 'Dokumen Resmi Dibuat', :msg)
+            ")->execute([
+                'uid'    => (int) $ticket['requester_id'],
+                'doc_id' => $documentId,
+                'msg'    => "Staff TU telah membuat draf dokumen resmi '{$documentTitle}' ({$submissionCode}) untuk Tiket Permintaan Dosen {$ticket['request_code']}.",
+            ]);
+
+            if (!$isNested) {
+                $this->db->commit();
+            }
+
+            return true;
+        } catch (\Throwable $e) {
+            if (!$isNested && $this->db->inTransaction()) {
+                $this->db->rollBack();
+            }
+            throw $e;
+        }
+    }
+
+    /**
      * Menyelesaikan tiket permohonan dosen dan mengirimkan berkas jadi langsung
      * Rujukan Skenario C.5 (04-screen-queries.sql baris 986-1002)
      *
@@ -499,21 +624,8 @@ class PermintaanDosen extends Model {
         }
 
         try {
-            $params = ['id' => $id];
-            $scopeSql = $this->buildJurusanScopeSql($jurusanUnitIds, $params, 'l') ?? '';
-
-            $detailStmt = $this->db->prepare("
-                SELECT pd.id, pd.request_code, pd.title, pd.requester_id, pd.assigned_staff_id, pd.status
-                FROM {$this->table} pd
-                JOIN lecturers l ON pd.requester_id = l.user_id
-                WHERE pd.id = :id
-                {$scopeSql}
-                FOR UPDATE OF pd
-            ");
-            $detailStmt->execute($params);
-            $ticket = $detailStmt->fetch(PDO::FETCH_ASSOC);
-
-            if (!$ticket || self::isFinalStatus((string) ($ticket['status'] ?? ''))) {
+            $ticket = $this->lockAuthorizedActiveTicket($id, $jurusanUnitIds);
+            if ($ticket === null) {
                 if (!$isNested && $this->db->inTransaction()) {
                     $this->db->rollBack();
                 }
@@ -596,21 +708,8 @@ class PermintaanDosen extends Model {
         }
 
         try {
-            $params = ['id' => $id];
-            $scopeSql = $this->buildJurusanScopeSql($jurusanUnitIds, $params, 'l') ?? '';
-
-            $detailStmt = $this->db->prepare("
-                SELECT pd.id, pd.request_code, pd.title, pd.requester_id, pd.assigned_staff_id, pd.status
-                FROM {$this->table} pd
-                JOIN lecturers l ON pd.requester_id = l.user_id
-                WHERE pd.id = :id
-                {$scopeSql}
-                FOR UPDATE OF pd
-            ");
-            $detailStmt->execute($params);
-            $ticket = $detailStmt->fetch(PDO::FETCH_ASSOC);
-
-            if (!$ticket || self::isFinalStatus((string) ($ticket['status'] ?? ''))) {
+            $ticket = $this->lockAuthorizedActiveTicket($id, $jurusanUnitIds);
+            if ($ticket === null) {
                 if (!$isNested && $this->db->inTransaction()) {
                     $this->db->rollBack();
                 }
