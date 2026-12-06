@@ -175,16 +175,15 @@ class DocumentActionController extends Controller {
             }
         }
 
-        // ADR-0013 §3: Resolusi dosen/pejabat aktif terbatas pada Jurusan induk yang sama (tanpa fallback unit 2 / user 3)
+        // ADR-0013 §3: Resolusi dosen/pejabat aktif terbatas pada Jurusan induk yang sama (fail-closed, tanpa fallback unit 2 / user 3)
         $userId = (int) Session::get('user_id');
         $staffCtx = (new \App\Models\StaffSubmission())->staffContext($userId);
         $submitter = $this->documentModel->resolveSubmitter($doc);
         $docUnitId = (int) ($doc['applicant_academic_unit_id'] ?? ($submitter['academic_unit_id'] ?? ($staffCtx['unit_id'] ?? 0)));
         $staffUnitId = (int) ($staffCtx['unit_id'] ?? 0);
-        $parentJurusanId = $this->documentModel->resolveParentJurusanId($staffUnitId > 0 ? $staffUnitId : $docUnitId);
-        $positionsScopeUnitId = $parentJurusanId > 0 ? $parentJurusanId : $docUnitId;
+        $positionsScopeUnitId = $this->documentModel->resolveOfficialScopeJurusanId($doc, $staffUnitId, $submitter);
 
-        $lecturers = $this->documentModel->getAvailableLecturers($positionsScopeUnitId);
+        $lecturers = $positionsScopeUnitId > 0 ? $this->documentModel->getAvailableLecturers($positionsScopeUnitId) : [];
         $positionModel = new \App\Models\Position();
         $dbPositions = $positionsScopeUnitId > 0 ? $positionModel->getPositionsForDocumentUnit($positionsScopeUnitId) : [];
 
@@ -252,7 +251,7 @@ class DocumentActionController extends Controller {
                     ? (int) $st['verifier_id']
                     : (!empty($st['approver_user_id']) ? (int) $st['approver_user_id'] : null);
 
-                $matchedPos = $this->matchStructuralPosition($dbPositions, $positionId, $stepUnitId, $roleLabel, $docUnitId);
+                $matchedPos = $positionModel->matchStructuralPosition($dbPositions, $positionId, $stepUnitId, $roleLabel, $docUnitId);
                 $verifierId = null;
 
                 // Bila position_id eksplisit diberikan tetapi tidak ditemukan di cakupan Jurusan -> tolak tegas (jangan fallback ke nama!)
@@ -299,12 +298,12 @@ class DocumentActionController extends Controller {
         }
 
         if (empty($normalizedSteps)) {
-            $this->respond($request, $response, false, 'Alur tidak valid: Harus terdapat minimal 1 langkah persetujuan aktif.', 422);
+            $this->respond($request, $response, false, 'Alur tidak valid: Harus terdapat minimal 1 langkah persetujuan aktif.', 422, [], 'danger', '/staff/queue/detail/' . $docId);
             return;
         }
 
         if (!$hasSigner) {
-            $this->respond($request, $response, false, 'Alur tidak valid: Harus terdapat minimal 1 penandatangan.', 422);
+            $this->respond($request, $response, false, 'Alur tidak valid: Harus terdapat minimal 1 penandatangan.', 422, [], 'danger', '/staff/queue/detail/' . $docId);
             return;
         }
 
@@ -473,90 +472,6 @@ class DocumentActionController extends Controller {
             'processed_count' => $processed,
             'action'          => $action,
         ], 'success');
-    }
-
-    /**
-     * Mencocokkan langkah Ubah Alur ke master posisi struktural berdasarkan
-     * position_id, academic_unit_id, kode unit pada label, atau nama posisi.
-     *
-     * @param array<int, array<string, mixed>> $dbPositions
-     * @return array<string, mixed>|null
-     */
-    private function matchStructuralPosition(
-        array $dbPositions,
-        int $positionId,
-        int $stepUnitId,
-        string $roleLabel,
-        int $preferredUnitId
-    ): ?array {
-        $structural = array_values(array_filter(
-            $dbPositions,
-            static fn(array $p): bool => empty($p['is_functional'])
-        ));
-
-        // 1. Cocokkan langsung berdasarkan position_id (jika eksplisit diberikan, jangan fallback ke nama!)
-        if ($positionId > 0) {
-            foreach ($structural as $pos) {
-                if ((int) ($pos['position_id'] ?? 0) === $positionId) {
-                    return $pos;
-                }
-            }
-            return null;
-        }
-
-        // Ekstrak nama dasar dan kode unit opsional, misal "Kaprodi (TMD)"
-        $baseLabel = $roleLabel;
-        $labelUnitCode = '';
-        if (preg_match('/^(.+?)\s*\(([^)]+)\)\s*$/', $roleLabel, $m)) {
-            $baseLabel = trim($m[1]);
-            $labelUnitCode = strtolower(trim($m[2]));
-        }
-        $lowerBase = strtolower($baseLabel);
-        $lowerFull = strtolower($roleLabel);
-
-        // 2. Cocokkan berdasarkan academic_unit_id + nama posisi (jika eksplisit diberikan, jangan fallback ke unit lain!)
-        if ($stepUnitId > 0) {
-            foreach ($structural as $pos) {
-                $posName = strtolower((string) ($pos['name'] ?? ''));
-                if ((int) ($pos['academic_unit_id'] ?? 0) === $stepUnitId
-                    && ($posName === $lowerBase || $posName === $lowerFull || str_contains($posName, $lowerBase) || str_contains($lowerBase, $posName))) {
-                    return $pos;
-                }
-            }
-            return null;
-        }
-
-        // 3. Cocokkan berdasarkan nama posisi + kode unit dari label "Kaprodi (TMD)"
-        if ($labelUnitCode !== '') {
-            foreach ($structural as $pos) {
-                $posName = strtolower((string) ($pos['name'] ?? ''));
-                $posCode = strtolower((string) ($pos['unit_code'] ?? ''));
-                if ($posCode === $labelUnitCode && ($posName === $lowerBase || str_contains($posName, $lowerBase) || str_contains($lowerBase, $posName))) {
-                    return $pos;
-                }
-            }
-        }
-
-        // 4. Cocokkan nama posisi eksak (prioritaskan unit dokumen jika ada beberapa Kaprodi)
-        $exactMatches = [];
-        foreach ($structural as $pos) {
-            $posName = strtolower((string) ($pos['name'] ?? ''));
-            if ($posName === $lowerBase || $posName === $lowerFull) {
-                $exactMatches[] = $pos;
-            }
-        }
-        if (!empty($exactMatches)) {
-            if ($preferredUnitId > 0) {
-                foreach ($exactMatches as $pos) {
-                    if ((int) ($pos['academic_unit_id'] ?? 0) === $preferredUnitId) {
-                        return $pos;
-                    }
-                }
-            }
-            return $exactMatches[0];
-        }
-
-        return null;
     }
 
     /**

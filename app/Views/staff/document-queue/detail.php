@@ -829,7 +829,6 @@ $canStaffHandle = $isNeedsReview || $isRevisionFromApprover;
     const defaultStepsData = <?= json_encode($defaultSteps ?? [], JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP) ?>;
     const lecturersData = <?= json_encode($lecturersList ?? [], JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP) ?>;
     const positionsData = <?= json_encode($positionsList ?? [], JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP) ?>;
-    const currentDocumentStatus = <?= json_encode($status, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP) ?>;
     const canStaffHandleDocument = <?= $canStaffHandle ? 'true' : 'false' ?>;
     const documentAcademicUnitId = <?= (int) ($document['applicant_academic_unit_id'] ?? ($submitter['academic_unit_id'] ?? 0)) ?>;
     const staffUnitFallbackName = <?= json_encode(
@@ -1062,7 +1061,7 @@ $canStaffHandle = $isNeedsReview || $isRevisionFromApprover;
                     roleOptionsHtml += `<option value="custom:${escapeHtml(step.role_label)}" data-functional="0" selected>${escapeHtml(step.role_label)}</option>`;
                 }
 
-                const isFunctional = matchedPos ? Boolean(matchedPos.is_functional) : (step.role_label && (step.role_label.toLowerCase().includes('pembimbing') || step.role_label.toLowerCase().includes('penguji')));
+                const isFunctional = this.isFunctionalStep(step);
 
                 // Sisi Verifikator / Penandatangan:
                 let verifierControlHtml = '';

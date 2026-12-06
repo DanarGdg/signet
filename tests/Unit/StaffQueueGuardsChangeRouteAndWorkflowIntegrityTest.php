@@ -441,6 +441,19 @@ PHP, '.tmp_t03_batch_');
             $this->assertTrue(in_array(2101, $jtmUids, true), 'Daftar dosen JTM harus mencakup Kajur JTM (2101).');
             $this->assertTrue(!in_array(3, $jtmUids, true) && !in_array(4, $jtmUids, true), 'Daftar dosen JTM TIDAK BOLEH mencakup dosen JTIK (3/4).');
 
+            // 2b. Fail-closed pada unitId = 0 dan unitId tidak dikenal (tidak boleh membocorkan dosen/posisi lintas jurusan)
+            $this->assertTrue($this->documentModel->getAvailableLecturers(0) === [], 'getAvailableLecturers(0) harus fail-closed ([]).');
+            $this->assertTrue($this->documentModel->getAvailableLecturers(999999) === [], 'getAvailableLecturers(999999) harus fail-closed ([]).');
+            $posModel = new Position();
+            foreach ([0, 999999] as $invalidUnitId) {
+                $invalidPositions = $posModel->getPositionsForDocumentUnit($invalidUnitId);
+                $structuralLeak = array_filter($invalidPositions, static fn(array $p): bool => empty($p['is_functional']));
+                $this->assertTrue(
+                    count($structuralLeak) === 0,
+                    "Position::getPositionsForDocumentUnit({$invalidUnitId}) harus fail-closed tanpa posisi struktural lintas jurusan."
+                );
+            }
+
             // 3. Dokumen di tingkat Jurusan JTIK (unit 1, review_scope='jurusan', SK-AKTIF type 1)
             $jurDocId = $this->insertTempDocument([
                 'document_type_id'           => 1, // SK-AKTIF (jurusan, unit 1)

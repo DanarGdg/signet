@@ -1759,24 +1759,22 @@ class Document extends Model {
     }
 
     /**
-     * Ambil daftar dosen/pejabat aktif yang tersedia untuk dropdown penyesuaian rute.
-     * Bila $unitId diberikan, daftar dibatasi hanya pada Dosen aktif dalam Jurusan induk yang sama
-     * (termasuk afiliasi lintas prodi di bawah jurusan tersebut) dan fail-closed bila unit tidak valid.
+     * Menyelesaikan ID unit cakupan Jurusan induk untuk daftar pejabat Ubah Alur (ADR-0013 §3).
+     * Fail-closed (mengembalikan 0) bila unit tidak terhubung ke Jurusan yang valid.
      */
-    public function getAvailableLecturers(?int $unitId = null): array {
-        if ($unitId === null) {
-            $stmt = $this->db->query("
-                SELECT l.id, l.user_id, l.name, l.position, l.academic_unit_id, au.name AS academic_unit_name
-                FROM lecturers l
-                JOIN users u ON u.id = l.user_id
-                LEFT JOIN academic_units au ON l.academic_unit_id = au.id
-                WHERE u.role = 'dosen'
-                  AND u.is_active = 1
-                ORDER BY l.id ASC
-            ");
-            return $stmt ? $stmt->fetchAll(\PDO::FETCH_ASSOC) : [];
-        }
+    public function resolveOfficialScopeJurusanId(array $doc, ?int $staffUnitId = null, ?array $submitter = null): int {
+        $resolvedSubmitter = $submitter ?? $this->resolveSubmitter($doc);
+        $docUnitId = (int) ($doc['applicant_academic_unit_id'] ?? ($resolvedSubmitter['academic_unit_id'] ?? 0));
+        $primaryUnitId = ($staffUnitId !== null && $staffUnitId > 0) ? $staffUnitId : $docUnitId;
+        return $this->resolveParentJurusanId($primaryUnitId);
+    }
 
+    /**
+     * Ambil daftar dosen/pejabat aktif yang tersedia untuk dropdown penyesuaian rute.
+     * Selalu dibatasi pada Dosen aktif dalam Jurusan induk yang sama (termasuk afiliasi lintas prodi)
+     * dan fail-closed (mengembalikan []) bila $unitId <= 0 atau tidak valid.
+     */
+    public function getAvailableLecturers(int $unitId = 0): array {
         $jurusanId = $this->resolveParentJurusanId($unitId);
         if ($jurusanId <= 0) {
             return [];
