@@ -226,6 +226,11 @@ select.filter-control:hover { border-color: #0C7D9E; }
     .revision-card {
         padding: 16px;
     }
+    .revision-card .flow-chain {
+        max-width: 100%;
+        flex-wrap: wrap;
+        padding-bottom: 4px;
+    }
 }
 
 @media (max-width: 576px) {

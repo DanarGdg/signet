@@ -57,11 +57,14 @@ $currentOwner  = $currentOwner ?? 'all';
                     <!-- Judul, badge, dan meta -->
                     <div style="display: flex; align-items: flex-start; justify-content: space-between; gap: 16px;">
                         <div style="min-width: 0;">
+                            <?php if (!empty($doc['mass'])): ?>
+                                <span style="display: inline-block; margin-bottom: 6px; padding: 2px 8px; border-radius: 4px; font-size: 12px; font-weight: 600; background: #0C7D9E; color: #fff; white-space: nowrap;">Pengajuan Massal</span><br>
+                            <?php endif; ?>
                             <div style="font-size: 18px; font-weight: 700; color: #1E293B; line-height: 1.4;"><?= e($doc['title']) ?></div>
                             <div style="margin-top: 4px; font-size: 14px; color: #64748B; line-height: 1.5;">
                                 <span style="font-family: 'IBM Plex Mono', monospace;"><?= e($doc['code']) ?></span>
                                 · Diajukan <?= e($doc['date_label']) ?>
-                                · <?php if ($doc['owner'] === 'internal'): ?>Surat internal jurusan<?php elseif ($doc['owner'] === 'lecturer'): ?>Dosen: <?= e($doc['owner_name']) ?><?php else: ?>Mahasiswa: <?= e($doc['owner_name']) ?> (<?= e($doc['owner_nim']) ?>)<?php endif; ?>
+                                · <?php if ($doc['owner'] === 'internal'): ?>Surat internal jurusan<?php elseif ($doc['owner'] === 'lecturer'): ?>Dosen: <?= e($doc['owner_name']) ?><?php else: ?>Mahasiswa: <?= e($doc['owner_name']) ?><?= !empty($doc['owner_nim']) ? ' (' . e($doc['owner_nim']) . ')' : '' ?><?php endif; ?>
                             </div>
                         </div>
                         <span style="display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0; padding: 4px 10px; border-radius: 4px; font-size: 13px; font-weight: 600; white-space: nowrap; background: #FEE2E2; color: #B91C1C; border: 1px solid #FECACA;">

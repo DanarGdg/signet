@@ -67,6 +67,30 @@ class Middleware {
         }
 
         if ($middlewareName === 'csrf') {
+            if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST' && empty($_POST) && empty($_FILES)) {
+                $contentLength = (int) ($_SERVER['CONTENT_LENGTH'] ?? 0);
+                $postMaxBytes = self::parseIniBytes((string) ini_get('post_max_size'));
+                if ($contentLength > 0 && $postMaxBytes > 0 && $contentLength > $postMaxBytes) {
+                    $sizeMsg = 'Ukuran total unggahan melebihi batas maksimal server (' . ini_get('post_max_size') . '). Kurangi jumlah atau ukuran berkas lalu coba lagi.';
+                    if (self::isAjaxRequest()) {
+                        http_response_code(413);
+                        header('Content-Type: application/json; charset=utf-8');
+                        echo json_encode([
+                            'ok'      => false,
+                            'success' => false,
+                            'status'  => 'error',
+                            'error'   => $sizeMsg,
+                            'message' => $sizeMsg,
+                        ]);
+                        exit;
+                    }
+                    Flash::set('danger', $sizeMsg);
+                    $referer = $_SERVER['HTTP_REFERER'] ?? '/dashboard';
+                    (new Response())->redirect($referer);
+                    exit;
+                }
+            }
+
             $token = $_POST['_csrf_token']
                 ?? $_SERVER['HTTP_X_CSRF_TOKEN']
                 ?? null;
@@ -102,5 +126,20 @@ class Middleware {
                 exit;
             }
         }
+    }
+
+    private static function parseIniBytes(string $val): int {
+        $val = trim($val);
+        if ($val === '' || $val === '0') {
+            return 0;
+        }
+        $unit = strtolower(substr($val, -1));
+        $num  = (int) $val;
+        return match ($unit) {
+            'g' => $num * 1024 * 1024 * 1024,
+            'm' => $num * 1024 * 1024,
+            'k' => $num * 1024,
+            default => $num,
+        };
     }
 }

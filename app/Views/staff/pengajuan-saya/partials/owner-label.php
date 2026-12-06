@@ -30,7 +30,9 @@ $ownerNim  = (string) ($doc['owner_nim'] ?? '');
         </svg>
         <div>
             <div style="white-space: nowrap;">Mahasiswa: <?= e($ownerName) ?></div>
-            <div style="font-size: 13px; color: #94A3B8; font-family: 'IBM Plex Mono', monospace;"><?= e($ownerNim) ?></div>
+            <?php if ($ownerNim !== ''): ?>
+                <div style="font-size: 13px; color: #94A3B8; font-family: 'IBM Plex Mono', monospace;"><?= e($ownerNim) ?></div>
+            <?php endif; ?>
         </div>
     <?php endif; ?>
 </div>

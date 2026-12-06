@@ -81,6 +81,7 @@ $router->get('/staff/queue/completed', [\App\Controllers\Staff\DocumentQueueCont
 $router->get('/staff/queue/rejected', [\App\Controllers\Staff\DocumentQueueController::class, 'rejected'], ['auth', 'role:staff_tu']);
 $router->get('/staff/dashboard', [\App\Controllers\Staff\BerandaController::class, 'index'], ['auth', 'role:staff_tu']);
 $router->get('/staff/submissions/create', [\App\Controllers\Staff\SubmissionController::class, 'create'], ['auth', 'role:staff_tu']);
+$router->post('/staff/submissions/validate-pdf', [\App\Controllers\Staff\SubmissionController::class, 'validatePdf'], ['auth', 'role:staff_tu', 'csrf']);
 $router->post('/staff/submissions/store', [\App\Controllers\Staff\SubmissionController::class, 'store'], ['auth', 'role:staff_tu', 'csrf']);
 $router->get('/staff/submissions/applicants', [\App\Controllers\Staff\SubmissionController::class, 'applicants'], ['auth', 'role:staff_tu']);
 

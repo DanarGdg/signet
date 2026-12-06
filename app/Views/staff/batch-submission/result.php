@@ -10,7 +10,6 @@ $totalDocs = (int) ($batch['total_submitted'] ?? count($batch['documents'] ?? []
 $docTypeName = $batch['doc_type_name'] ?? '-';
 $submittedAt = $batch['submitted_at'] ?? '-';
 $documents = $batch['documents'] ?? [];
-$excludedDocuments = $batch['excluded_documents'] ?? $batch['excluded_files'] ?? [];
 ?>
 
 <div class="batch-submission-container">
@@ -134,63 +133,6 @@ $excludedDocuments = $batch['excluded_documents'] ?? $batch['excluded_files'] ??
             </table>
         </div>
     </div>
-
-    <!-- Excluded / Skipped Files Warning (Conditional) -->
-    <?php if (!empty($excludedDocuments)): ?>
-        <div class="batch-excluded-card">
-            <div class="batch-excluded-header">
-                <div class="batch-excluded-icon">
-                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                        <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path>
-                        <line x1="12" y1="9" x2="12" y2="13"></line>
-                        <line x1="12" y1="17" x2="12.01" y2="17"></line>
-                    </svg>
-                </div>
-                <div style="flex: 1;">
-                    <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; flex-wrap: wrap; gap: 8px;">
-                        <h4 style="margin: 0; font-size: 15px; font-weight: 700; color: #92400E;">
-                            Berkas Dikeluarkan / Gagal Diajukan (<?= count($excludedDocuments) ?> berkas)
-                        </h4>
-                        <span style="font-size: 12px; color: #B45309; font-weight: 600; background: #FEF3C7; padding: 2px 8px; border-radius: 4px; border: 1px solid #FDE68A;">
-                            Perlu Tindakan Lanjutan
-                        </span>
-                    </div>
-                    <p style="margin: 0 0 14px 0; font-size: 13px; color: #B45309; line-height: 1.5;">
-                        Berkas di bawah ini dilewati selama proses unggah massal karena data tidak valid, NIM tidak ditemukan, atau format berkas tidak sesuai.
-                    </p>
-                    <div class="batch-table-responsive">
-                        <table style="width: 100%; border-collapse: collapse; font-size: 12px; background: #FFFFFF; border: 1px solid #FDE68A; border-radius: 4px; overflow: hidden;">
-                            <thead>
-                                <tr style="background: #FEF3C7; color: #92400E; text-align: left; font-size: 11px; font-weight: 700; text-transform: uppercase;">
-                                    <th style="padding: 10px 12px;">Nama Berkas</th>
-                                    <th style="padding: 10px 12px;">Mahasiswa / NIM</th>
-                                    <th style="padding: 10px 12px;">Alasan Pengeluaran</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                <?php foreach ($excludedDocuments as $exDoc): ?>
-                                    <tr style="border-top: 1px solid #FEF3C7;">
-                                        <td style="padding: 10px 12px; font-family: monospace; color: #78350F; font-weight: 500;">
-                                            <?= e($exDoc['fileName'] ?? 'dokumen.pdf') ?>
-                                        </td>
-                                        <td style="padding: 10px 12px; color: #92400E;">
-                                            <strong><?= e($exDoc['studentName'] ?? '-') ?></strong>
-                                            <?php if (!empty($exDoc['nim']) && $exDoc['nim'] !== '-'): ?>
-                                                <span style="font-family: monospace; color: #B45309;">(<?= e($exDoc['nim']) ?>)</span>
-                                            <?php endif; ?>
-                                        </td>
-                                        <td style="padding: 10px 12px; color: #DC2626; font-weight: 500;">
-                                            <?= e($exDoc['reason'] ?? 'Format berkas tidak sesuai') ?>
-                                        </td>
-                                    </tr>
-                                <?php endforeach; ?>
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
-            </div>
-        </div>
-    <?php endif; ?>
 
     <!-- Quick Navigation Bottom -->
     <div style="display: flex; justify-content: space-between; align-items: center; padding: 20px 0;">

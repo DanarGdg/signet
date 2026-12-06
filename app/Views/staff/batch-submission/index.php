@@ -469,7 +469,7 @@ function renderWorkflowSteps() {
         const candidates = candidatesForStep(step);
         const options = ['<option value="">Pilih pejabat dalam unit Anda</option>'].concat(candidates.map(position => {
             const selected = Number(step.positionId) === Number(position.id) ? ' selected' : '';
-            const label = String(position.holder_name || '');
+            const label = String(position.holder_name || '') + (position.unit_name ? ' (' + position.unit_name + ')' : '');
             return `<option value="${Number(position.id)}"${selected}>${escapeHtml(label)}</option>`;
         })).join('');
         const stepDiv = document.createElement('div');
@@ -493,8 +493,8 @@ function renderWorkflowSteps() {
                     <option value="verify" ${step.action === 'verify' ? 'selected' : ''}>ACC</option>
                     <option value="sign" ${step.action === 'sign' ? 'selected' : ''}>Tanda Tangan</option>
                 </select>
-                <button type="button" class="batch-btn-icon" onclick="moveStepItem(${index}, -1)" title="Pindah ke Atas">Up</button>
-                <button type="button" class="batch-btn-icon" onclick="moveStepItem(${index}, 1)" title="Pindah ke Bawah">Down</button>
+                <button type="button" class="batch-btn-icon" onclick="moveStepItem(${index}, -1)" title="Pindah ke Atas" aria-label="Pindah ke Atas"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="18 15 12 9 6 15"></polyline></svg></button>
+                <button type="button" class="batch-btn-icon" onclick="moveStepItem(${index}, 1)" title="Pindah ke Bawah" aria-label="Pindah ke Bawah"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="6 9 12 15 18 9"></polyline></svg></button>
                 <button type="button" class="batch-btn-icon danger" onclick="deleteStepItem(${index})" title="Hapus Langkah"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg></button>
             </div>`;
         container.appendChild(stepDiv);
@@ -632,12 +632,15 @@ function handleFiles(files) {
             expectedMarkers: [],
             foundMarkers: [],
             missingMarkers: [],
+            clientInvalid: false,
             errorMsg: ''
         };
         if (!file.name.toLowerCase().endsWith('.pdf')) {
-            item.errorMsg = 'Ekstensi file harus PDF.';
+            item.clientInvalid = true;
+            item.errorMsg = 'Ekstensi berkas harus PDF.';
         } else if (file.size <= 0 || file.size > MAX_FILE_BYTES) {
-            item.errorMsg = 'Ukuran file harus lebih dari 0 dan maksimal 10 MB.';
+            item.clientInvalid = true;
+            item.errorMsg = 'Ukuran berkas harus lebih dari 0 dan maksimal 10 MB.';
         } else {
             const match = file.name.match(/^(\d{8,12})_(.+)\.pdf$/i);
             const student = match ? MASTER_STUDENTS.find(entry =>
@@ -863,9 +866,11 @@ function renderTable() {
             ? `Wajib: ${file.expectedMarkers.join(', ')}${file.missingMarkers.length ? `; belum ada: ${file.missingMarkers.join(', ')}` : ''}`
             : 'Penanda akan diperiksa dari isi PDF oleh server.';
         const tr = document.createElement('tr');
-        const studentContent = file.studentName && file.nim
-            ? `<div class="batch-student-cell"><div class="batch-student-name">${escapeHtml(file.studentName)}</div><div class="batch-student-nim">${escapeHtml(file.nim)}</div><div class="batch-student-unit-tag">${escapeHtml(file.unit)}</div><div class="batch-detected-tag">${file.manualSelection ? 'Pemohon dipilih manual' : 'NIM dan nama cocok dengan database'}</div>${file.manualSelection ? `<button type="button" class="btn-select-student" data-student-index="${index}">Ubah pemohon</button>` : ''}</div>`
-            : `<div class="batch-student-cell"><button type="button" class="btn-select-student" data-student-index="${index}"><span>Pilih pemohon</span><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"></polyline></svg></button></div>`;
+        const studentContent = file.clientInvalid
+            ? `<div class="batch-student-cell"><span class="batch-client-invalid-hint">Perbaiki berkas terlebih dahulu</span></div>`
+            : (file.studentName && file.nim
+                ? `<div class="batch-student-cell"><div class="batch-student-name">${escapeHtml(file.studentName)}</div><div class="batch-student-nim">${escapeHtml(file.nim)}</div><div class="batch-student-unit-tag">${escapeHtml(file.unit)}</div><div class="batch-detected-tag">${file.manualSelection ? 'Pemohon dipilih manual' : 'NIM dan nama cocok dengan database'}</div>${file.manualSelection ? `<button type="button" class="btn-select-student" data-student-index="${index}">Ubah pemohon</button>` : ''}</div>`
+                : `<div class="batch-student-cell"><button type="button" class="btn-select-student" data-student-index="${index}"><span>Pilih pemohon</span><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"></polyline></svg></button></div>`);
         tr.innerHTML = `
             <td><div class="batch-file-cell"><div class="batch-pdf-tag"><span>PDF</span></div><div class="batch-file-info"><div class="batch-file-name" title="${escapeHtml(file.fileName)}">${escapeHtml(file.fileName)}</div><div class="batch-file-size">${escapeHtml(file.fileSize)}</div></div></div></td>
             <td>${studentContent}</td>
@@ -1024,18 +1029,20 @@ function renderStudentModalList(students) {
 
 function selectStudentForFile(student) {
     const file = batchFiles[activeStudentFileIndex];
-    if (file) {
-        file.nim = String(student.nim_nip);
-        file.studentName = String(student.name);
-        file.unit = String(student.unit_name || '');
-        file.manualSelection = true;
-        file.status = 'pending';
-        file.markerValid = false;
-        file.expectedMarkers = [];
-        file.foundMarkers = [];
-        file.missingMarkers = [];
-        file.errorMsg = '';
+    if (!file || file.clientInvalid) {
+        closeSelectStudentModal();
+        return;
     }
+    file.nim = String(student.nim_nip);
+    file.studentName = String(student.name);
+    file.unit = String(student.unit_name || '');
+    file.manualSelection = true;
+    file.status = 'pending';
+    file.markerValid = false;
+    file.expectedMarkers = [];
+    file.foundMarkers = [];
+    file.missingMarkers = [];
+    file.errorMsg = '';
     closeSelectStudentModal();
     renderAll();
     validatePendingFiles();
@@ -1087,11 +1094,17 @@ function handleFormSubmit(event) {
         modal.style.display = 'none';
         submitButton.disabled = false;
         updateValidationResults(result && Array.isArray(result.files) ? result.files : [], readyFiles);
+        renderAll();
         alert((result && result.message) || 'Pengajuan gagal diproses. Silakan periksa kembali alur dan variabel PDF.');
     };
     xhr.onerror = () => {
         modal.style.display = 'none';
         submitButton.disabled = false;
+        readyFiles.forEach(file => {
+            file.status = 'attention';
+            file.errorMsg = 'Koneksi terputus saat mengunggah berkas. Silakan coba kembali.';
+        });
+        renderAll();
         alert('Koneksi terputus saat mengunggah berkas. Silakan coba kembali.');
     };
     xhr.send(formData);

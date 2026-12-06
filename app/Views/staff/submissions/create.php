@@ -59,6 +59,7 @@ $jsConfig = [
     'templatesByType'    => $templatesByType,
     'defaultStepsByType' => $defaultStepsByType,
     'applicants'         => base_url('/staff/submissions/applicants'),
+    'validatePdf'        => base_url('/staff/submissions/validate-pdf'),
     'templateDownload'   => base_url('/staff/templates'),
     'maxSteps'           => 8,
     'maxFileMb'          => 10,
@@ -168,7 +169,7 @@ foreach (preg_split('/\s+/', trim((string) $staff['name'])) as $part) {
                     <div class="ss-field">
                         <label class="ss-label" for="ssTitle">Perihal <span class="ss-required">*</span></label>
                         <input type="text" name="title" id="ssTitle" class="ss-input<?= empty($errors['title']) ? '' : ' is-invalid' ?>"
-                               maxlength="200" placeholder="Contoh: Surat Permohonan Kunjungan Industri"
+                               maxlength="255" placeholder="Contoh: Surat Permohonan Kunjungan Industri"
                                value="<?= e($old['title'] ?? '') ?>">
                         <p class="ss-error" id="ssTitleError"<?= empty($errors['title']) ? ' hidden' : '' ?>><?= e($errors['title'] ?? '') ?></p>
                     </div>
@@ -215,7 +216,7 @@ foreach (preg_split('/\s+/', trim((string) $staff['name'])) as $part) {
                     <div class="ss-radio-grid" id="ssSubjectCards">
                         <?php foreach ($subjects as $key => [$name, $desc]): $on = $subjectType === $key; ?>
                             <label class="ss-radio-card<?= $on ? ' is-checked' : '' ?>" data-subject="<?= e($key) ?>">
-                                <input type="radio" value="<?= e($key) ?>"<?= $on ? ' checked' : '' ?>>
+                                <input type="radio" name="subject_type_choice" value="<?= e($key) ?>"<?= $on ? ' checked' : '' ?>>
                                 <span class="ss-radio-top">
                                     <span class="ss-radio-icon"><?= $key === 'internal' ? $iconBuilding : ($key === 'mahasiswa' ? $iconCap : $iconUser) ?></span>
                                     <span class="ss-radio-circle"></span>
@@ -299,10 +300,10 @@ foreach (preg_split('/\s+/', trim((string) $staff['name'])) as $part) {
                             <div class="ss-file-icon"><?= $iconPdf ?></div>
                             <div class="ss-file-info">
                                 <p class="ss-file-name" id="ssFileName"><?= e($prefilledFile['file_name'] ?? '') ?></p>
-                                <p class="ss-file-size" id="ssFileSize"><?= !empty($prefilledFile['file_size']) ? round($prefilledFile['file_size'] / 1024) . ' KB' : '198 KB' ?></p>
+                                <p class="ss-file-size" id="ssFileSize"><?= !empty($prefilledFile['file_size']) ? round($prefilledFile['file_size'] / 1024) . ' KB' : '—' ?></p>
                             </div>
                             <div class="ss-file-side">
-                                <span class="ss-file-ok"><?= !empty($prefilledFile) ? 'Lampiran dari Permintaan' : 'Berkas sesuai' ?></span>
+                                <span class="ss-file-ok" id="ssFileBadge"><?= !empty($prefilledFile) ? 'Lampiran dari Permintaan' : 'Berkas sesuai' ?></span>
                                 <button type="button" class="ss-file-replace" id="ssFileReplace">Ganti berkas</button>
                                 <button type="button" class="ss-file-remove" id="ssFileRemove" aria-label="Hapus berkas"><?= $iconClose ?></button>
                             </div>

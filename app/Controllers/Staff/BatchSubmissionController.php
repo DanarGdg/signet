@@ -262,7 +262,6 @@ class BatchSubmissionController extends Controller {
             'total_submitted'    => count($createdDocuments),
             'submitted_at'       => date('d M Y, H:i') . ' WIB',
             'documents'          => $createdDocuments,
-            'excluded_documents' => [],
         ]);
         Flash::set('success', count($createdDocuments) . ' dokumen berhasil diajukan secara massal.');
         if ($request->isAjax()) {
@@ -329,6 +328,10 @@ class BatchSubmissionController extends Controller {
             ];
         }
 
+        if (!in_array('sign', array_column($routeSteps, 'action_type'), true)) {
+            return $this->invalidBatchPayload('Alur harus memiliki minimal 1 langkah Tanda Tangan.');
+        }
+
         $documentsPayload = json_decode((string) ($body['documents_data'] ?? ''), true);
         $uploadedFiles = $this->normalizeUploadedFiles($rawFiles);
         $maxFiles = $this->maxUploadedFiles();
@@ -350,10 +353,13 @@ class BatchSubmissionController extends Controller {
         $validatedDocuments = [];
         $fileResults = [];
         $errors = [];
+        $seenFileNames = [];
+        $seenNims = [];
 
         foreach ($uploadedFiles as $index => $file) {
             $metadata = $documentsPayload[$index] ?? null;
             $fileName = (string) ($file['name'] ?? 'Berkas ke-' . ($index + 1));
+            $normalizedFileName = mb_strtolower(trim($fileName), 'UTF-8');
             $fileResult = [
                 'index' => $index,
                 'file_name' => $fileName,
@@ -365,6 +371,14 @@ class BatchSubmissionController extends Controller {
                 'missing_markers' => $baseRequiredMarkers,
                 'error' => null,
             ];
+
+            if (isset($seenFileNames[$normalizedFileName])) {
+                $fileResult['error'] = 'Berkas duplikat dalam satu batch (' . $fileName . ').';
+                $errors[] = $fileName . ': ' . $fileResult['error'];
+                $fileResults[] = $fileResult;
+                continue;
+            }
+            $seenFileNames[$normalizedFileName] = true;
 
             if (!is_array($metadata)) {
                 $fileResult['error'] = 'Metadata pemohon tidak valid.';
@@ -394,6 +408,14 @@ class BatchSubmissionController extends Controller {
 
             $fileResult['student_name'] = (string) $student['name'];
             $fileResult['nim'] = (string) $student['nim'];
+            $studentNim = (string) $student['nim'];
+            if (isset($seenNims[$studentNim])) {
+                $fileResult['error'] = 'NIM ganda (' . $studentNim . ') untuk jenis dokumen yang sama dalam satu batch.';
+                $errors[] = $fileName . ': ' . $fileResult['error'];
+                $fileResults[] = $fileResult;
+                continue;
+            }
+            $seenNims[$studentNim] = true;
             $manualSelection = filter_var($metadata['manual'] ?? false, FILTER_VALIDATE_BOOLEAN);
             if (!$manualSelection) {
                 $fileIdentity = $this->filenameStudentIdentity($fileName);
@@ -484,7 +506,6 @@ class BatchSubmissionController extends Controller {
             return;
         }
 
-        Session::remove('batch_result');
         $this->render('staff.batch-submission.result', [
             'title'       => 'Hasil Pengajuan Massal',
             'batchResult' => $batchResult,
@@ -543,11 +564,26 @@ class BatchSubmissionController extends Controller {
     }
 
     private function removeStoredFiles(array $relativePaths): void {
+        $protectedDirs = [
+            realpath(BASE_PATH . '/public/uploads') ?: (BASE_PATH . '/public/uploads'),
+            realpath(BASE_PATH . '/public/uploads/documents') ?: (BASE_PATH . '/public/uploads/documents'),
+            realpath(BASE_PATH . '/uploads') ?: (BASE_PATH . '/uploads'),
+            realpath(BASE_PATH . '/uploads/documents') ?: (BASE_PATH . '/uploads/documents'),
+        ];
+
         foreach ($relativePaths as $relativePath) {
             $relativePath = ltrim(str_replace('\\', '/', (string) $relativePath), '/');
             foreach ([BASE_PATH . '/' . $relativePath, BASE_PATH . '/public/' . $relativePath] as $path) {
                 if (is_file($path)) {
-                    unlink($path);
+                    @unlink($path);
+                    $dir = dirname($path);
+                    $realDir = realpath($dir) ?: $dir;
+                    if (is_dir($dir) && !in_array($realDir, $protectedDirs, true)) {
+                        $entries = @scandir($dir);
+                        if (is_array($entries) && count(array_diff($entries, ['.', '..'])) === 0) {
+                            @rmdir($dir);
+                        }
+                    }
                 }
             }
         }

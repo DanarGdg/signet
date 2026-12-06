@@ -151,9 +151,7 @@ class BatchSubmissionResultViewTest {
         ];
 
         $htmlWithExcluded = $this->renderView(['batchResult' => $batchResultWithExcluded]);
-        $this->assertStringContains('2507419999_Unknown.pdf', $htmlWithExcluded, 'Berkas dikeluarkan harus tampil di warning');
-        $this->assertStringContains('NIM tidak ditemukan di basis data', $htmlWithExcluded, 'Alasan pengeluaran harus tampil');
-        $this->assertStringContains('batch-excluded-card', $htmlWithExcluded, 'Komponen peringatan berkas dikeluarkan harus tampil');
+        $this->assertStringNotContains('batch-excluded-card', $htmlWithExcluded, 'Blok dead code excluded_documents harus sudah dibersihkan.');
 
         // Kasus 2: Tidak ada berkas yang dilewati/dikeluarkan
         $batchResultClean = [

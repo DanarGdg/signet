@@ -7,6 +7,7 @@ $currentOwner  = $currentOwner ?? 'all';
 $statusBadges = [
     'waiting_signature'    => ['label' => 'Menunggu TTD',        'style' => 'background: #FFEDD5; color: #C2410C;'],
     'waiting_verification' => ['label' => 'Menunggu Verifikasi', 'style' => 'background: #E0F2FE; color: #0369A1;'],
+    'draft'                => ['label' => 'Draf',                'style' => 'background: #F1F5F9; color: #475569;'],
 ];
 
 $thStyle = 'padding: 12px 24px; font-size: 12px; font-weight: 700; color: #64748B; text-transform: uppercase; white-space: nowrap;';

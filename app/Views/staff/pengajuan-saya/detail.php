@@ -90,7 +90,7 @@ if (!empty($submission['final'])) {
                 </a>
             <?php elseif ($isSelesai): ?>
                 <!-- Verifikasi: menuju halaman Verifikasi Dokumen yang sudah ada -->
-                <a href="<?= base_url('/verification') ?>" class="spd-btn spd-btn--outline-teal">
+                <a href="<?= base_url('/verification?code=' . urlencode((string) ($submission['code'] ?? ''))) ?>" class="spd-btn spd-btn--outline-teal">
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><polyline points="9 12 11 14 15 10"/></svg>
                     <span>Verifikasi</span>
                 </a>
@@ -122,14 +122,14 @@ if (!empty($submission['final'])) {
                 <span><?= e($submission['file']['name']) ?> · <?= e($submission['file']['size']) ?></span>
             </div>
 
-            <div class="spd-preview">
-                <iframe class="spd-preview-frame" src="<?= base_url('/documents/preview/' . (int) ($submission['id'] ?? 0)) ?>#toolbar=1&navpanes=0" title="Pratinjau berkas"></iframe>
+            <div class="spd-preview" id="spdPreviewWrap">
+                <iframe id="spdPreviewFrame" class="spd-preview-frame" src="<?= base_url('/documents/preview/' . (int) ($submission['id'] ?? 0)) ?>#toolbar=1&navpanes=0" title="Pratinjau berkas"></iframe>
             </div>
             <div class="spd-preview-actions">
-                <a href="<?= base_url('/documents/preview/' . (int) ($submission['id'] ?? 0)) ?>" target="_blank" rel="noopener noreferrer" class="spd-btn-outline spd-btn-sm">
+                <a href="<?= base_url('/documents/preview/' . (int) ($submission['id'] ?? 0)) ?>" target="_blank" rel="noopener noreferrer" class="spd-btn spd-btn--outline spd-btn-sm">
                     Buka PDF
                 </a>
-                <a href="<?= base_url('/documents/download/' . (int) ($submission['id'] ?? 0)) ?>" class="spd-btn-outline spd-btn-sm">
+                <a href="<?= base_url('/documents/download/' . (int) ($submission['id'] ?? 0)) ?>" class="spd-btn spd-btn--outline spd-btn-sm">
                     Unduh
                 </a>
             </div>
@@ -143,16 +143,49 @@ if (!empty($submission['final'])) {
                     <span class="spd-legend-sys">{}</span>
                     <span>Diisi Sistem</span>
                 </div>
-                <!-- TODO: Navigasi halaman dan zoom masih tampilan statis. -->
                 <div class="spd-pager">
                     <span>Halaman 1 dari 1</span>
-                    <div class="spd-zoom">
-                        <button type="button" class="spd-zoom-btn" disabled>−</button>
-                        <span>100%</span>
-                        <button type="button" class="spd-zoom-btn">+</button>
+                    <div class="spd-zoom" aria-label="Kontrol zoom pratinjau PDF">
+                        <button type="button" id="spdZoomOut" class="spd-zoom-btn" aria-label="Perkecil zoom">−</button>
+                        <span id="spdZoomLabel">100%</span>
+                        <button type="button" id="spdZoomIn" class="spd-zoom-btn" aria-label="Perbesar zoom">+</button>
                     </div>
                 </div>
             </div>
+            <script>
+                (function () {
+                    var wrap = document.getElementById('spdPreviewWrap');
+                    var frame = document.getElementById('spdPreviewFrame');
+                    var zoomOut = document.getElementById('spdZoomOut');
+                    var zoomIn = document.getElementById('spdZoomIn');
+                    var zoomLabel = document.getElementById('spdZoomLabel');
+                    if (!wrap || !frame || !zoomOut || !zoomIn || !zoomLabel) return;
+
+                    var levels = [75, 100, 125, 150];
+                    var idx = 1;
+
+                    function applyZoom() {
+                        var pct = levels[idx];
+                        var scale = pct / 100;
+                        zoomLabel.textContent = pct + '%';
+                        zoomOut.disabled = idx <= 0;
+                        zoomIn.disabled = idx >= levels.length - 1;
+                        wrap.style.overflow = scale > 1 ? 'auto' : 'hidden';
+                        frame.style.transformOrigin = 'top left';
+                        frame.style.transform = scale === 1 ? '' : 'scale(' + scale + ')';
+                        frame.style.width = scale === 1 ? '100%' : (100 / scale) + '%';
+                        frame.style.height = scale === 1 ? '100%' : (100 / scale) + '%';
+                    }
+
+                    zoomOut.addEventListener('click', function () {
+                        if (idx > 0) { idx--; applyZoom(); }
+                    });
+                    zoomIn.addEventListener('click', function () {
+                        if (idx < levels.length - 1) { idx++; applyZoom(); }
+                    });
+                    applyZoom();
+                })();
+            </script>
         </div>
 
         <!-- Alasan penolakan (perlu_revisi) -->

@@ -233,8 +233,13 @@
             box.classList.add('is-error');
             box.textContent = 'Jabatan ' + positionById[missing[0].position_id].label + ' belum memiliki pemegang.';
         } else {
+            var signCount = state.steps.filter(function (s) { return s.action === 'sign'; }).length;
+            var approveCount = state.steps.length - signCount;
+            var parts = [];
+            if (approveCount > 0) parts.push(approveCount + ' ACC');
+            if (signCount > 0) parts.push(signCount + ' penandatangan');
             withIcon(box, ICON.okCircle);
-            box.appendChild(el('span', null, 'Alur valid: ' + state.steps.length + ' penandatangan.'));
+            box.appendChild(el('span', null, 'Alur valid: ' + parts.join(', ') + '.'));
         }
     }
 
@@ -273,22 +278,142 @@
         node({ num: total, label: 'Selesai', sub: 'Dokumen dapat diunduh.', muted: true, last: true });
     }
 
+    var markerScanState = {
+        status: 'idle', // 'idle' | 'pending' | 'done' | 'error'
+        found: [],
+        missing: [],
+        error: ''
+    };
+    var markerScanCtl = null;
+
+    function expectedMarkersList() {
+        var markers = ['{{nomor_surat}}'];
+        state.steps.forEach(function (s) {
+            var pos = positionById[s.position_id];
+            if (s.action === 'sign' && pos && pos.marker) {
+                var tag = pos.marker.indexOf('{{') === 0 ? pos.marker : '{{' + pos.marker + '}}';
+                if (markers.indexOf(tag) === -1) {
+                    markers.push(tag);
+                }
+            }
+        });
+        markers.push('{{qr_verifikasi}}');
+        return markers;
+    }
+
+    function scanUploadedPdf(file) {
+        if (!file || !cfg.validatePdf) {
+            markerScanState = { status: 'idle', found: [], missing: [], error: '' };
+            renderMarkers();
+            return;
+        }
+        if (markerScanCtl) markerScanCtl.abort();
+        markerScanCtl = window.AbortController ? new AbortController() : null;
+
+        var expected = expectedMarkersList();
+        markerScanState = { status: 'pending', found: [], missing: [], error: '' };
+        renderMarkers();
+
+        var fd = new FormData();
+        fd.append('document', file);
+        fd.append('markers', JSON.stringify(expected));
+        var csrfInput = form ? form.querySelector('input[name="_csrf_token"]') : null;
+        if (csrfInput && csrfInput.value) {
+            fd.append('_csrf_token', csrfInput.value);
+        }
+
+        fetch(cfg.validatePdf, {
+            method: 'POST',
+            body: fd,
+            headers: {
+                'Accept': 'application/json',
+                'X-Requested-With': 'XMLHttpRequest',
+                'X-CSRF-TOKEN': csrfInput ? csrfInput.value : ''
+            },
+            credentials: 'same-origin',
+            signal: markerScanCtl ? markerScanCtl.signal : undefined
+        })
+            .then(function (r) {
+                return r.json().catch(function () { return {}; }).then(function (data) {
+                    return { ok: r.ok, data: data };
+                });
+            })
+            .then(function (res) {
+                var data = res.data || {};
+                var found = Array.isArray(data.markers) ? data.markers : [];
+                var missing = Array.isArray(data.missing) ? data.missing : [];
+                if (res.ok && data.verified) {
+                    markerScanState = { status: 'done', found: found, missing: [], error: '' };
+                } else {
+                    markerScanState = {
+                        status: 'error',
+                        found: found,
+                        missing: missing,
+                        error: data.error || 'Penanda sistem pada PDF belum lengkap.'
+                    };
+                }
+                renderMarkers();
+            })
+            .catch(function (err) {
+                if (err && err.name === 'AbortError') return;
+                markerScanState = {
+                    status: 'error',
+                    found: [],
+                    missing: expected,
+                    error: 'Gagal memindai penanda PDF. Coba unggah ulang.'
+                };
+                renderMarkers();
+            });
+    }
+
     function renderMarkers() {
         var box = $('ssMarkerBox');
         var tags = $('ssMarkerTags');
         tags.innerHTML = '';
-        var markers = ['{{nomor_surat}}'];
-        state.steps.forEach(function (s) {
-            var pos = positionById[s.position_id];
-            if (s.action === 'sign' && pos.marker && markers.indexOf('{{' + pos.marker + '}}') === -1) {
-                markers.push('{{' + pos.marker + '}}');
-            }
+        box.classList.remove('is-pending', 'is-error');
+
+        var hasCard = !$('ssFileCard').hidden;
+        if (!hasCard || (!state.steps.length && requiresSteps())) {
+            box.hidden = true;
+            return;
+        }
+
+        var expected = expectedMarkersList();
+        box.hidden = false;
+
+        if (markerScanState.status === 'pending') {
+            box.classList.add('is-pending');
+            $('ssMarkerTitle').textContent = 'Memindai penanda sistem pada PDF...';
+            return;
+        }
+
+        if (markerScanState.status === 'done') {
+            var foundCount = markerScanState.found.length;
+            $('ssMarkerTitle').textContent = 'Penanda sistem ditemukan (' + foundCount + ' dari ' + expected.length + ')';
+            markerScanState.found.forEach(function (m) {
+                tags.appendChild(el('span', 'ss-marker-tag', m));
+            });
+            return;
+        }
+
+        if (markerScanState.status === 'error') {
+            box.classList.add('is-error');
+            $('ssMarkerTitle').textContent = markerScanState.error || ('Penanda sistem belum lengkap (' + markerScanState.found.length + ' dari ' + expected.length + ' ditemukan)');
+            markerScanState.found.forEach(function (m) {
+                tags.appendChild(el('span', 'ss-marker-tag', m));
+            });
+            markerScanState.missing.forEach(function (m) {
+                tags.appendChild(el('span', 'ss-marker-tag is-missing', 'Kurang: ' + m));
+            });
+            return;
+        }
+
+        // Prefilled file dari permintaan dosen (belum di-upload ulang di browser): tampilkan daftar penanda yang diharapkan tanpa klaim ditemukan.
+        box.classList.add('is-pending');
+        $('ssMarkerTitle').textContent = 'Penanda sistem yang diperlukan alur (' + expected.length + '):';
+        expected.forEach(function (m) {
+            tags.appendChild(el('span', 'ss-marker-tag', m));
         });
-        markers.push('{{qr_verifikasi}}');
-        markers.forEach(function (m) { tags.appendChild(el('span', 'ss-marker-tag', m)); });
-        // TODO: "ditemukan" sementara sama dengan jumlah penanda yang diharapkan dari alur; hitung penanda nyata setelah backend membaca PDF.
-        $('ssMarkerTitle').textContent = 'Penanda sistem ditemukan (' + markers.length + ' dari ' + markers.length + ')';
-        box.hidden = !state.steps.length || $('ssFileCard').hidden;
     }
 
     function refresh() {
@@ -297,7 +422,11 @@
         }));
         renderSteps();
         renderTimeline();
-        renderMarkers();
+        if (fileInput && fileInput.files && fileInput.files[0]) {
+            scanUploadedPdf(fileInput.files[0]);
+        } else {
+            renderMarkers();
+        }
         if (state.steps.length) setFlowError('');
     }
 
@@ -373,8 +502,13 @@
             opt.dataset.version = 'v' + (tpl.version || 1);
             select.appendChild(opt);
         });
-        if (previous && select.querySelector('option[value="' + previous + '"]')) {
-            select.value = previous;
+        if (previous) {
+            var hasPrevious = Array.prototype.some.call(select.options, function (opt) {
+                return opt.value === String(previous);
+            });
+            if (hasPrevious) {
+                select.value = previous;
+            }
         }
         syncTemplateDisplay();
     }
@@ -588,16 +722,19 @@
     function showFile(file) {
         $('ssFileName').textContent = file.name;
         $('ssFileSize').textContent = formatSize(file.size);
+        var badge = $('ssFileBadge');
+        if (badge) badge.textContent = 'Berkas sesuai';
         $('ssFileCard').hidden = false;
         dropzone.hidden = true;
         setFileError('');
-        renderMarkers();
+        scanUploadedPdf(file);
     }
 
     function clearFile() {
         fileInput.value = '';
         var prefilled = $('ssPrefilledFilePath');
         if (prefilled) prefilled.value = '';
+        markerScanState = { status: 'idle', found: [], missing: [], error: '' };
         $('ssFileCard').hidden = true;
         dropzone.hidden = false;
         renderMarkers();
