@@ -235,15 +235,18 @@ class PengajuanSayaController extends Controller {
                 ['document_id' => $docId, 'version' => $newVersion]
             );
         } catch (\InvalidArgumentException | \RuntimeException $e) {
-            FileUpload::deleteStoredFile((string) $upload['path']);
-            FileUpload::deleteStoredFile('public/' . ltrim((string) $upload['path'], '/'));
+            $this->cleanupUploadedRevisionFile((string) $upload['path']);
             $this->respondRevisionResult($request, $response, false, 'Gagal mengunggah revisi dokumen: ' . $e->getMessage(), 422, $detailUrl);
         } catch (\Throwable $e) {
-            FileUpload::deleteStoredFile((string) $upload['path']);
-            FileUpload::deleteStoredFile('public/' . ltrim((string) $upload['path'], '/'));
+            $this->cleanupUploadedRevisionFile((string) $upload['path']);
             error_log('[PengajuanSayaController::submitRevision] ' . $e->getMessage());
             $this->respondRevisionResult($request, $response, false, 'Terjadi kesalahan sistem saat menyimpan revisi dokumen. Silakan coba lagi.', 500, $detailUrl);
         }
+    }
+
+    private function cleanupUploadedRevisionFile(string $relativePath): void {
+        FileUpload::deleteStoredFile($relativePath);
+        FileUpload::deleteStoredFile('public/' . ltrim($relativePath, '/'));
     }
 
     /**

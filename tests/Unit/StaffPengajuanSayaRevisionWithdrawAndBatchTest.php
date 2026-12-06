@@ -566,6 +566,17 @@ PHP, '.tmp_pengajuan_revisi_tab_');
         $this->assertTrue($rejDetail !== null && $rejDetail['status'] === 'ditolak' && $rejDetail['raw_status'] === 'rejected', 'Dokumen rejected harus dipetakan ke view status ditolak (terpisah dari perlu_revisi).');
         $this->assertTrue($model->findResubmissionSource($rejDocId, $staffUserId) === null, 'findResubmissionSource harus menolak dokumen berstatus rejected (terminal).');
 
+        // Pastikan fallback alasan pada dokumen rejected terminal dengan step alasan kosong tidak berbunyi "Berkas perlu diperbaiki."
+        $this->db->prepare("UPDATE documents SET rejection_reason = NULL WHERE id = ?")->execute([$rejDocId]);
+        $this->db->prepare("UPDATE document_approval_steps SET rejection_reason = NULL WHERE document_id = ? AND step_order = 1")->execute([$rejDocId]);
+        $rejEmptyDetail = $model->findSubmissionDetail($rejDocId, $staffUserId);
+        $this->assertTrue(
+            $rejEmptyDetail !== null && ($rejEmptyDetail['rejected']['reason'] ?? '') === 'Pengajuan ditolak secara permanen.',
+            'Fallback alasan dokumen rejected terminal dengan step alasan kosong harus "Pengajuan ditolak secara permanen.", didapat: ' . (string) ($rejEmptyDetail['rejected']['reason'] ?? '')
+        );
+        $this->db->prepare("UPDATE documents SET rejection_reason = 'Kegiatan tidak memenuhi syarat pengesahan.' WHERE id = ?")->execute([$rejDocId]);
+        $this->db->prepare("UPDATE document_approval_steps SET rejection_reason = 'Kegiatan tidak memenuhi syarat pengesahan.' WHERE document_id = ? AND step_order = 1")->execute([$rejDocId]);
+
         // 2. Detail view dokumen rejected (konten utama .spd-page) tidak boleh menampilkan tombol unggah ulang maupun label "Perlu revisi"
         $rejHtml = $this->renderDetailHtml($rejDocId, $staffUserId);
         $rejPagePos = strpos($rejHtml, '<div class="spd-page">');

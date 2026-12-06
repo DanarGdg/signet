@@ -910,6 +910,10 @@ class StaffSubmission extends Model {
         $signedBy = null;
         $rejectedData = null;
 
+        $defaultRejectionFallback = $viewStatus === 'ditolak'
+            ? 'Pengajuan ditolak secara permanen.'
+            : 'Dokumen perlu direvisi.';
+
         foreach ($steps as $st) {
             $stOrder  = (int) $st['step_order'];
             $stStatus = (string) $st['status'];
@@ -934,7 +938,7 @@ class StaffSubmission extends Model {
                 $rejectedData = [
                     'by'     => $st['role_label'] . ($st['unit_name'] ? ' ' . $st['unit_name'] : ''),
                     'date'   => $st['action_at'] ? date('d M Y, H:i', strtotime($st['action_at'])) : date('d M Y', strtotime($d['updated_at'])),
-                    'reason' => $st['rejection_reason'] ?: ($d['rejection_reason'] ?: 'Berkas perlu diperbaiki.'),
+                    'reason' => $st['rejection_reason'] ?: ($d['rejection_reason'] ?: $defaultRejectionFallback),
                 ];
             } elseif ($isStepActive) {
                 $state = 'active';
@@ -975,7 +979,7 @@ class StaffSubmission extends Model {
             $rejectedData = [
                 'by'     => 'Pemeriksa Dokumen',
                 'date'   => date('d M Y, H:i', strtotime($d['updated_at'])),
-                'reason' => $d['rejection_reason'] ?: ($viewStatus === 'ditolak' ? 'Pengajuan ditolak secara permanen.' : 'Berkas perlu diperbaiki.'),
+                'reason' => $d['rejection_reason'] ?: $defaultRejectionFallback,
             ];
         }
 

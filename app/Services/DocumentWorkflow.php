@@ -1189,7 +1189,7 @@ class DocumentWorkflow {
     }
 
     /**
-     * Staff TU pembuat dokumen mengunggah perbaikan berkas PDF secara in-place pada Pengajuan Saya
+     * Staff TU pembuat dokumen mengunggah revisi dokumen PDF secara in-place pada Pengajuan Saya
      * (khusus status revision_needed), mereset tahapan yang ditolak menjadi pending, dan meneruskan
      * ulang dokumen tanpa mengubah Kode Pengajuan maupun memutus relasi permintaan_dosen.
      */
