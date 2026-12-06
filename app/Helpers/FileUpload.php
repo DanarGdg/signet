@@ -21,6 +21,9 @@ class FileUpload {
     /** Direktori penyimpanan berkas template relatif dari BASE_PATH (di luar public/) */
     const TEMPLATE_UPLOAD_DIR = 'storage/templates';
 
+    /** Direktori penyimpanan berkas surat terkirim langsung pada Tiket Permintaan Dosen (di luar public/) */
+    const LECTURER_SENT_UPLOAD_DIR = 'storage/uploads/permintaan_dosen/selesai';
+
     /** MIME type yang diterima untuk dokumen Word (.docx) sebelum verifikasi struktur arsip */
     private const ALLOWED_DOCX_MIMES = [
         'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
@@ -28,6 +31,18 @@ class FileUpload {
         'application/x-zip-compressed',
         'application/octet-stream',
     ];
+
+    /** MIME type yang diterima untuk dokumen Word legacy (.doc) sebelum verifikasi header OLE2 */
+    private const ALLOWED_DOC_MIMES = [
+        'application/msword',
+        'application/vnd.ms-office',
+        'application/octet-stream',
+        'application/cdfv2',
+        'application/x-ole-storage',
+    ];
+
+    /** Magic bytes 8-byte OLE2 Compound File Binary Format (.doc) */
+    private const OLE2_MAGIC_HEADER = "\xD0\xCF\x11\xE0\xA1\xB1\x1A\xE1";
 
     /**
      * Memetakan kode error PHP upload ($_FILES['...']['error']) ke pesan ramah pengguna.
@@ -385,6 +400,245 @@ class FileUpload {
             'file_size_kb' => max(1, (int) ceil($size / 1024)),
             'error'        => null,
         ];
+    }
+
+    /**
+     * Memvalidasi unggahan berkas surat hasil kirim langsung untuk Tiket Permintaan Dosen:
+     * error PHP, ekstensi (PDF/DOC/DOCX), ukuran maksimal 10 MB, MIME nyata, dan struktur/magic bytes berkas.
+     *
+     * @param array<string, mixed> $file Entry dari $_FILES
+     * @return array{success: bool, extension: ?string, size: ?int, error: ?string}
+     */
+    public static function validateLecturerSentFileUpload(
+        array $file,
+        int $maxSizeBytes = self::MAX_SIZE_BYTES,
+        bool $requireUploadedFile = true
+    ): array {
+        $uploadError = (int) ($file['error'] ?? UPLOAD_ERR_NO_FILE);
+        if ($uploadError !== UPLOAD_ERR_OK) {
+            $maxMbLabel = self::formatMaxMbLabel($maxSizeBytes) . ' MB';
+            $errorMsg = $uploadError === UPLOAD_ERR_NO_FILE
+                ? 'Berkas surat hasil wajib diunggah sebelum dikirim ke dosen.'
+                : self::mapUploadError($uploadError, 'berkas surat hasil', $maxMbLabel);
+            return [
+                'success'   => false,
+                'extension' => null,
+                'size'      => null,
+                'error'     => $errorMsg,
+            ];
+        }
+
+        $origName = basename(str_replace('\\', '/', (string) ($file['name'] ?? '')));
+        $extension = strtolower(pathinfo($origName, PATHINFO_EXTENSION));
+        if (!in_array($extension, ['pdf', 'docx', 'doc'], true)) {
+            return [
+                'success'   => false,
+                'extension' => null,
+                'size'      => null,
+                'error'     => 'Format berkas surat hasil harus berupa PDF, DOC, atau DOCX.',
+            ];
+        }
+
+        $tmpName = (string) ($file['tmp_name'] ?? '');
+        if ($tmpName === '' || !is_file($tmpName)) {
+            return ['success' => false, 'extension' => null, 'size' => null, 'error' => 'Berkas surat hasil tidak ditemukan atau tidak dapat dibaca.'];
+        }
+        if ($requireUploadedFile && !is_uploaded_file($tmpName)) {
+            return ['success' => false, 'extension' => null, 'size' => null, 'error' => 'Berkas unggahan tidak valid. Silakan pilih ulang berkas.'];
+        }
+        $probe = @fopen($tmpName, 'rb');
+        if ($probe === false) {
+            return ['success' => false, 'extension' => null, 'size' => null, 'error' => 'Berkas surat hasil tidak dapat dibaca.'];
+        }
+        fclose($probe);
+
+        $actualSize = @filesize($tmpName);
+        $size = ($actualSize !== false) ? (int) $actualSize : (int) ($file['size'] ?? 0);
+        if ($size <= 0) {
+            return ['success' => false, 'extension' => null, 'size' => null, 'error' => 'Berkas surat hasil kosong atau tidak dapat dibaca.'];
+        }
+        if ($size > $maxSizeBytes) {
+            $maxMbLabel = self::formatMaxMbLabel($maxSizeBytes);
+            return [
+                'success'   => false,
+                'extension' => null,
+                'size'      => null,
+                'error'     => "Ukuran berkas surat hasil melebihi batas maksimal {$maxMbLabel} MB.",
+            ];
+        }
+
+        if ($extension === 'pdf') {
+            $pdfCheck = self::validatePdfFile($tmpName, $origName, $size, $maxSizeBytes);
+            if (!$pdfCheck['success']) {
+                return [
+                    'success'   => false,
+                    'extension' => null,
+                    'size'      => null,
+                    'error'     => $pdfCheck['error'] ?? 'Berkas yang diunggah bukan PDF yang valid.',
+                ];
+            }
+        } elseif ($extension === 'docx') {
+            $mimeType = self::detectFileMimeType($tmpName);
+            if ($mimeType === null) {
+                return ['success' => false, 'extension' => null, 'size' => null, 'error' => 'Pemeriksaan format berkas tidak tersedia pada server.'];
+            }
+            if (!in_array(strtolower($mimeType), self::ALLOWED_DOCX_MIMES, true)) {
+                return [
+                    'success'   => false,
+                    'extension' => null,
+                    'size'      => null,
+                    'error'     => 'Berkas yang diunggah bukan dokumen Word (.docx) yang valid.',
+                ];
+            }
+            try {
+                self::extractDocxMarkers($tmpName);
+            } catch (\InvalidArgumentException | \RuntimeException $e) {
+                return [
+                    'success'   => false,
+                    'extension' => null,
+                    'size'      => null,
+                    'error'     => 'Berkas yang diunggah bukan dokumen Word (.docx) yang valid.',
+                ];
+            }
+        } elseif ($extension === 'doc') {
+            $mimeType = self::detectFileMimeType($tmpName);
+            if ($mimeType === null) {
+                return ['success' => false, 'extension' => null, 'size' => null, 'error' => 'Pemeriksaan format berkas tidak tersedia pada server.'];
+            }
+            $header = (string) @file_get_contents($tmpName, false, null, 0, 8);
+            if (!in_array(strtolower($mimeType), self::ALLOWED_DOC_MIMES, true) || $header !== self::OLE2_MAGIC_HEADER) {
+                return [
+                    'success'   => false,
+                    'extension' => null,
+                    'size'      => null,
+                    'error'     => 'Berkas yang diunggah bukan dokumen Word (.doc) yang valid.',
+                ];
+            }
+        }
+
+        return [
+            'success'   => true,
+            'extension' => $extension,
+            'size'      => $size,
+            'error'     => null,
+        ];
+    }
+
+    /**
+     * Memvalidasi dan menyimpan berkas surat kirim langsung ke storage/uploads/permintaan_dosen/selesai
+     * (di luar public/) dengan izin direktori aman 0755 dan nama berkas unik.
+     *
+     * @param array<string, mixed> $file Entry dari $_FILES
+     * @return array{success: bool, rel_path: ?string, file_name: ?string, file_size: ?int, error: ?string}
+     */
+    public static function handleLecturerSentFileUpload(
+        array $file,
+        bool $requireUploadedFile = true
+    ): array {
+        $validation = self::validateLecturerSentFileUpload($file, self::MAX_SIZE_BYTES, $requireUploadedFile);
+        if (!$validation['success']) {
+            return [
+                'success'   => false,
+                'rel_path'  => null,
+                'file_name' => null,
+                'file_size' => null,
+                'error'     => $validation['error'],
+            ];
+        }
+
+        $ext = (string) $validation['extension'];
+        $size = (int) $validation['size'];
+        $origName = basename(str_replace('\\', '/', (string) ($file['name'] ?? '')));
+        $displayFileName = self::safeFileName($origName);
+        if (strtolower(pathinfo($displayFileName, PATHINFO_EXTENSION)) !== $ext) {
+            $displayFileName = pathinfo($displayFileName, PATHINFO_FILENAME) . '.' . $ext;
+        }
+
+        $stemSlug = strtolower((string) preg_replace('/[^a-zA-Z0-9_-]+/', '-', pathinfo($displayFileName, PATHINFO_FILENAME)));
+        $stemSlug = trim(substr($stemSlug, 0, 80), '-_');
+        if ($stemSlug === '') {
+            $stemSlug = 'surat_hasil';
+        }
+        $storedFileName = $stemSlug . '_' . date('Ymd_His') . '_' . bin2hex(random_bytes(6)) . '.' . $ext;
+
+        $uploadDir = rtrim(BASE_PATH, '/\\') . '/' . self::LECTURER_SENT_UPLOAD_DIR;
+        if (!is_dir($uploadDir) && !mkdir($uploadDir, 0755, true) && !is_dir($uploadDir)) {
+            return [
+                'success'   => false,
+                'rel_path'  => null,
+                'file_name' => null,
+                'file_size' => null,
+                'error'     => 'Direktori penyimpanan berkas surat hasil tidak dapat dibuat.',
+            ];
+        }
+
+        $targetPath = $uploadDir . '/' . $storedFileName;
+        $tmpName = (string) $file['tmp_name'];
+        $moved = $requireUploadedFile ? @move_uploaded_file($tmpName, $targetPath) : @copy($tmpName, $targetPath);
+        if (!$moved) {
+            return [
+                'success'   => false,
+                'rel_path'  => null,
+                'file_name' => null,
+                'file_size' => null,
+                'error'     => 'Gagal menyimpan berkas surat hasil ke penyimpanan.',
+            ];
+        }
+
+        return [
+            'success'   => true,
+            'rel_path'  => self::LECTURER_SENT_UPLOAD_DIR . '/' . $storedFileName,
+            'file_name' => $displayFileName,
+            'file_size' => (int) (filesize($targetPath) ?: $size),
+            'error'     => null,
+        ];
+    }
+
+    /**
+     * Menyelesaikan jalur berkas fisik yang terkurung secara kanonik di dalam direktori yang diizinkan.
+     * Menolak path absolut, null byte, maupun segmen traversal (..).
+     *
+     * @param string[] $allowedDirectories Daftar direktori absolut yang diizinkan
+     */
+    public static function resolveContainedFilePath(?string $storedPath, array $allowedDirectories): ?string {
+        $rawPath = trim((string) $storedPath);
+        if ($rawPath === '' || str_contains($rawPath, "\0")) {
+            return null;
+        }
+        if (
+            preg_match('/^[a-zA-Z]:[\\\\\/]/', $rawPath) === 1
+            || str_starts_with($rawPath, '\\\\')
+            || preg_match('~(^|[\\\\/])\.\.($|[\\\\/])~', $rawPath) === 1
+        ) {
+            return null;
+        }
+
+        $allowedRoots = self::resolveCanonicalDirectories($allowedDirectories);
+        if ($allowedRoots === []) {
+            return null;
+        }
+
+        $cleanPath = ltrim(str_replace('\\', '/', $rawPath), '/');
+        $base = rtrim(BASE_PATH, '/\\');
+        $candidates = [
+            $base . '/' . $cleanPath,
+            $base . '/public/' . $cleanPath,
+            $base . '/storage/' . $cleanPath,
+        ];
+
+        foreach ($candidates as $candidate) {
+            $realCandidate = realpath($candidate);
+            if (
+                $realCandidate !== false
+                && is_file($realCandidate)
+                && is_readable($realCandidate)
+                && self::isPathInsideAllowedRoots($realCandidate, $allowedRoots)
+            ) {
+                return $realCandidate;
+            }
+        }
+
+        return null;
     }
 
     private static function detectFileMimeType(string $filePath): ?string {

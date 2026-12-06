@@ -991,7 +991,8 @@ PHP, '.tmp_dt_php_');
 
             $basePost = [
                 'title'            => 'Uji Keamanan Ajukan ' . bin2hex(random_bytes(3)),
-                'subject_type'     => 'internal',
+                'subject_type'     => 'dosen',
+                'applicant_id'     => (string) $jtikLecturer['user_id'],
                 'document_type_id' => (string) $docTypeId,
                 'declaration'      => '1',
                 'route_steps'      => json_encode([['position_id' => $signerPositionId, 'action' => 'sign']]),

@@ -153,8 +153,8 @@ class StaffPermintaanTemplateJenisDokumenIntegrationTest {
             throw new RuntimeException("Metrik 'selesai_bulan_ini' harus minimal 1 berdasarkan seeder. Aktual: " . $metrics['selesai_bulan_ini']);
         }
 
-        // 3. Verifikasi filter tab status pada view
-        $expectedTabs = ['semua_aktif', 'baru', 'diproses', 'menunggu_info', 'selesai', 'dialihkan'];
+        // 3. Verifikasi filter tab status pada view (menunggu_info disembunyikan sesuai keputusan desain)
+        $expectedTabs = ['semua_aktif', 'baru', 'diproses', 'selesai', 'dialihkan'];
         foreach ($expectedTabs as $tab) {
             if (stripos($viewContent, "status={$tab}") === false && stripos($viewContent, "'{$tab}'") === false && stripos($viewContent, "\"{$tab}\"") === false) {
                 throw new RuntimeException("Tab filter '{$tab}' tidak ditemukan pada view index permintaan dosen.");

@@ -1148,6 +1148,33 @@ class Document extends Model {
             ";
         }
 
+        // Rekan Staff TU dalam Jurusan induk yang sama dapat mengakses/pratinjau dokumen resmi
+        // yang tertaut ke Tiket Permintaan Dosen (tidak berlaku untuk lingkup antrean pemeriksaan ketat).
+        if (!$enforceQueueScope && $jurusanId > 0) {
+            $params['linked_req_jurusan_1'] = $jurusanId;
+            $params['linked_req_jurusan_2'] = $jurusanId;
+            $params['linked_req_jurusan_3'] = $jurusanId;
+            $params['linked_req_jurusan_4'] = $jurusanId;
+            $accessPredicate = "({$accessPredicate}) OR EXISTS (
+                SELECT 1
+                FROM permintaan_dosen pd
+                JOIN lecturers req_l ON req_l.user_id = pd.requester_id
+                LEFT JOIN academic_units req_au ON req_au.id = req_l.academic_unit_id
+                WHERE pd.related_document_id = d.id
+                  AND (
+                      req_au.id = :linked_req_jurusan_1
+                      OR req_au.parent_id = :linked_req_jurusan_2
+                      OR EXISTS (
+                          SELECT 1
+                          FROM lecturer_affiliations req_la
+                          JOIN academic_units req_lau ON req_lau.id = req_la.academic_unit_id
+                          WHERE req_la.lecturer_id = req_l.id
+                            AND (req_lau.id = :linked_req_jurusan_3 OR req_lau.parent_id = :linked_req_jurusan_4)
+                      )
+                  )
+            )";
+        }
+
         $sql = "
             SELECT d.id
             FROM {$this->table} d

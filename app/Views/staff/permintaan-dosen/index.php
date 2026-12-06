@@ -22,8 +22,8 @@
         </div>
     </div>
 
-    <!-- 4 Stat Metric Cards (Foto 1) -->
-    <div class="staff-stats-grid metric-grid" style="margin-bottom: 24px;">
+    <!-- 3 Stat Metric Cards (menunggu_info disembunyikan sesuai keputusan desain) -->
+    <div class="staff-stats-grid" style="margin-bottom: 24px;">
         <!-- Card 1: BARU -->
         <div class="staff-stat-card" style="background: #FFFFFF; border: 1px solid #DDE3EC; border-radius: 6px; padding: 16px 20px; display: flex; justify-content: space-between; align-items: center;">
             <div class="staff-stat-info">
@@ -58,20 +58,7 @@
             </div>
         </div>
 
-        <!-- Card 3: MENUNGGU INFO DOSEN -->
-        <div class="staff-stat-card" style="background: #FFFFFF; border: 1px solid #DDE3EC; border-radius: 6px; padding: 16px 20px; display: flex; justify-content: space-between; align-items: center;">
-            <div class="staff-stat-info">
-                <span class="staff-stat-label" style="display: block; font-size: 11px; font-weight: 700; color: #64748B; letter-spacing: 0.5px; margin-bottom: 6px;">MENUNGGU INFO DOSEN</span>
-                <span class="staff-stat-value" style="font-size: 24px; font-weight: 700; color: #0C7D9E;"><?= (int) ($counts['menunggu_info'] ?? 0) ?></span>
-            </div>
-            <div class="staff-stat-icon-wrapper" style="width: 44px; height: 44px; border-radius: 8px; background: #E6F4F8; display: flex; align-items: center; justify-content: center; color: #0C7D9E;">
-                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                    <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
-                </svg>
-            </div>
-        </div>
-
-        <!-- Card 4: SELESAI BULAN INI -->
+        <!-- Card 3: SELESAI BULAN INI -->
         <div class="staff-stat-card" style="background: #FFFFFF; border: 1px solid #DDE3EC; border-radius: 6px; padding: 16px 20px; display: flex; justify-content: space-between; align-items: center;">
             <div class="staff-stat-info">
                 <span class="staff-stat-label" style="display: block; font-size: 11px; font-weight: 700; color: #64748B; letter-spacing: 0.5px; margin-bottom: 6px;">SELESAI BULAN INI</span>
@@ -86,16 +73,15 @@
         </div>
     </div>
 
-    <!-- Tabs Bar -->
+    <!-- Tabs Bar (menunggu_info disembunyikan sesuai keputusan desain) -->
     <div class="staff-tabs-container" style="display: flex; gap: 8px; margin-bottom: 20px; border-bottom: 1px solid #E2E8F0; padding-bottom: 4px; overflow-x: auto;">
         <?php
             $tabs = [
-                'semua_aktif'   => ['label' => 'Semua Aktif',   'count' => $counts['semua_aktif'] ?? 0],
-                'baru'          => ['label' => 'Baru',          'count' => $counts['baru'] ?? 0],
-                'diproses'      => ['label' => 'Diproses',      'count' => $counts['diproses'] ?? 0],
-                'menunggu_info' => ['label' => 'Menunggu Info', 'count' => $counts['menunggu_info'] ?? 0],
-                'selesai'       => ['label' => 'Selesai',       'count' => null],
-                'dialihkan'     => ['label' => 'Dialihkan',     'count' => $counts['dialihkan'] ?? 0],
+                'semua_aktif' => ['label' => 'Semua Aktif', 'count' => $counts['semua_aktif'] ?? 0],
+                'baru'        => ['label' => 'Baru',        'count' => $counts['baru'] ?? 0],
+                'diproses'    => ['label' => 'Diproses',    'count' => $counts['diproses'] ?? 0],
+                'selesai'     => ['label' => 'Selesai',     'count' => null],
+                'dialihkan'   => ['label' => 'Dialihkan',   'count' => $counts['dialihkan'] ?? 0],
             ];
         ?>
         <?php foreach ($tabs as $key => $t): ?>

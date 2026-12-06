@@ -9,11 +9,86 @@ use PDO;
 class PermintaanDosen extends Model {
     protected string $table = 'permintaan_dosen';
 
+    /** Status tiket yang masih aktif dan dapat diproses oleh Staff TU. */
+    public const ACTIVE_STATUSES = ['baru', 'diproses', 'menunggu_info'];
+
+    /** Status tiket final yang tidak boleh ditimpa lagi oleh aksi mutasi. */
+    public const FINAL_STATUSES = ['selesai', 'dialihkan'];
+
+    public static function isFinalStatus(?string $status): bool {
+        return in_array(strtolower(trim((string) $status)), self::FINAL_STATUSES, true);
+    }
+
+    public static function isActiveStatus(?string $status): bool {
+        return in_array(strtolower(trim((string) $status)), self::ACTIVE_STATUSES, true);
+    }
+
+    /**
+     * Memeriksa keberadaan tiket berdasarkan ID tanpa filter cakupan unit (untuk membedakan 403 vs 404).
+     */
+    public function existsById(int $id): bool {
+        if ($id <= 0) {
+            return false;
+        }
+        $stmt = $this->db->prepare("SELECT 1 FROM {$this->table} WHERE id = :id LIMIT 1");
+        $stmt->execute(['id' => $id]);
+        return $stmt->fetchColumn() !== false;
+    }
+
+    /**
+     * Membangun klausa filter cakupan Jurusan induk (unit jurusan + seluruh prodi anak + afiliasi dosen).
+     * Mengembalikan null jika $jurusanUnitIds === null (tidak difilter; kompatibilitas mundur/dosen),
+     * dan ' AND 1=0' (fail-closed) jika array cakupan kosong.
+     *
+     * @param int[]|null $jurusanUnitIds
+     * @param array<string, mixed> $params
+     */
+    private function buildJurusanScopeSql(?array $jurusanUnitIds, array &$params, string $lecturerAlias = 'l'): ?string {
+        if ($jurusanUnitIds === null) {
+            return null;
+        }
+
+        $units = array_values(array_unique(array_filter(
+            array_map('intval', $jurusanUnitIds),
+            static fn(int $id): bool => $id > 0
+        )));
+
+        if ($units === []) {
+            return ' AND 1=0';
+        }
+
+        $unitPlaceholders = [];
+        $affPlaceholders = [];
+        foreach ($units as $idx => $unitId) {
+            $uKey = 'jur_unit_' . $idx;
+            $aKey = 'jur_aff_' . $idx;
+            $unitPlaceholders[] = ':' . $uKey;
+            $affPlaceholders[] = ':' . $aKey;
+            $params[$uKey] = $unitId;
+            $params[$aKey] = $unitId;
+        }
+
+        $uIn = implode(', ', $unitPlaceholders);
+        $aIn = implode(', ', $affPlaceholders);
+
+        return " AND ({$lecturerAlias}.academic_unit_id IN ({$uIn}) OR EXISTS ("
+            . "SELECT 1 FROM lecturer_affiliations la "
+            . "WHERE la.lecturer_id = {$lecturerAlias}.id AND la.academic_unit_id IN ({$aIn})"
+            . "))";
+    }
+
     /**
      * Mengambil daftar tiket antrean permintaan dosen untuk sisi Staff TU
      * Rujukan Query: 04-screen-queries.sql Layar 9.2 (baris 677-705)
+     *
+     * @param int[]|null $jurusanUnitIds Cakupan unit Jurusan induk Staff TU (null = tanpa filter unit)
      */
-    public function getList(string $tab = 'semua_aktif', ?string $search = null, ?string $docType = null): array {
+    public function getList(
+        string $tab = 'semua_aktif',
+        ?string $search = null,
+        ?string $docType = null,
+        ?array $jurusanUnitIds = null
+    ): array {
         $sql = "
             SELECT 
                 pd.id,
@@ -53,10 +128,15 @@ class PermintaanDosen extends Model {
         ";
         $params = [];
 
+        $scopeSql = $this->buildJurusanScopeSql($jurusanUnitIds, $params, 'l');
+        if ($scopeSql !== null) {
+            $sql .= $scopeSql;
+        }
+
         // Tab filter
         if ($tab === 'semua_aktif') {
             $sql .= " AND pd.status IN ('baru', 'diproses', 'menunggu_info')";
-        } elseif (in_array($tab, ['baru', 'diproses', 'menunggu_info', 'selesai', 'dialihkan'])) {
+        } elseif (in_array($tab, ['baru', 'diproses', 'menunggu_info', 'selesai', 'dialihkan'], true)) {
             $sql .= " AND pd.status = :tab";
             $params['tab'] = $tab;
         }
@@ -85,23 +165,32 @@ class PermintaanDosen extends Model {
 
     /**
      * Mengambil counter untuk metric cards dan tabs pada antarmuka Staff TU
+     *
+     * @param int[]|null $jurusanUnitIds Cakupan unit Jurusan induk Staff TU (null = tanpa filter unit)
      */
-    public function getCounts(): array {
+    public function getCounts(?array $jurusanUnitIds = null): array {
+        $params = [];
+        $scopeSql = $this->buildJurusanScopeSql($jurusanUnitIds, $params, 'l') ?? '';
+
         $sql = "
             SELECT 
-                COUNT(CASE WHEN status = 'baru' THEN 1 END) AS baru,
-                COUNT(CASE WHEN status = 'diproses' THEN 1 END) AS diproses,
-                COUNT(CASE WHEN status = 'menunggu_info' THEN 1 END) AS menunggu_info,
-                COUNT(CASE WHEN status = 'selesai' THEN 1 END) AS selesai,
-                COUNT(CASE WHEN status = 'dialihkan' THEN 1 END) AS dialihkan,
-                COUNT(CASE WHEN status IN ('baru', 'diproses', 'menunggu_info') THEN 1 END) AS semua_aktif,
-                COUNT(CASE WHEN status = 'selesai' AND (
-                    (sent_at IS NOT NULL AND EXTRACT(MONTH FROM sent_at) = EXTRACT(MONTH FROM CURRENT_DATE) AND EXTRACT(YEAR FROM sent_at) = EXTRACT(YEAR FROM CURRENT_DATE))
-                    OR (sent_at IS NULL AND EXTRACT(MONTH FROM updated_at) = EXTRACT(MONTH FROM CURRENT_DATE) AND EXTRACT(YEAR FROM updated_at) = EXTRACT(YEAR FROM CURRENT_DATE))
+                COUNT(CASE WHEN pd.status = 'baru' THEN 1 END) AS baru,
+                COUNT(CASE WHEN pd.status = 'diproses' THEN 1 END) AS diproses,
+                COUNT(CASE WHEN pd.status = 'menunggu_info' THEN 1 END) AS menunggu_info,
+                COUNT(CASE WHEN pd.status = 'selesai' THEN 1 END) AS selesai,
+                COUNT(CASE WHEN pd.status = 'dialihkan' THEN 1 END) AS dialihkan,
+                COUNT(CASE WHEN pd.status IN ('baru', 'diproses', 'menunggu_info') THEN 1 END) AS semua_aktif,
+                COUNT(CASE WHEN pd.status = 'selesai' AND (
+                    (pd.sent_at IS NOT NULL AND EXTRACT(MONTH FROM pd.sent_at) = EXTRACT(MONTH FROM CURRENT_DATE) AND EXTRACT(YEAR FROM pd.sent_at) = EXTRACT(YEAR FROM CURRENT_DATE))
+                    OR (pd.sent_at IS NULL AND EXTRACT(MONTH FROM pd.updated_at) = EXTRACT(MONTH FROM CURRENT_DATE) AND EXTRACT(YEAR FROM pd.updated_at) = EXTRACT(YEAR FROM CURRENT_DATE))
                 ) THEN 1 END) AS selesai_bulan_ini
-            FROM {$this->table}
+            FROM {$this->table} pd
+            JOIN lecturers l ON pd.requester_id = l.user_id
+            WHERE 1=1
+            {$scopeSql}
         ";
-        $stmt = $this->db->query($sql);
+        $stmt = $this->db->prepare($sql);
+        $stmt->execute($params);
         $res = $stmt->fetch(PDO::FETCH_ASSOC);
 
         return [
@@ -117,8 +206,16 @@ class PermintaanDosen extends Model {
 
     /**
      * Mengambil rincian detail tiket permintaan berdasarkan ID atau Request Code
+     *
+     * @param int[]|null $jurusanUnitIds Cakupan unit Jurusan induk Staff TU (null = tanpa filter unit)
      */
-    public function getDetail(int|string $id): ?array {
+    public function getDetail(int|string $id, ?array $jurusanUnitIds = null): ?array {
+        $params = [
+            'id'   => is_numeric($id) ? (int) $id : 0,
+            'code' => (string) $id,
+        ];
+        $scopeSql = $this->buildJurusanScopeSql($jurusanUnitIds, $params, 'l') ?? '';
+
         $sql = "
             SELECT 
                 pd.*,
@@ -135,14 +232,12 @@ class PermintaanDosen extends Model {
             LEFT JOIN academic_units au ON l.academic_unit_id = au.id
             LEFT JOIN staff st ON pd.assigned_staff_id = st.user_id
             LEFT JOIN documents rd ON pd.related_document_id = rd.id
-            WHERE pd.id = :id OR pd.request_code = :code
+            WHERE (pd.id = :id OR pd.request_code = :code)
+            {$scopeSql}
             LIMIT 1
         ";
         $stmt = $this->db->prepare($sql);
-        $stmt->execute([
-            'id'   => is_numeric($id) ? (int)$id : 0,
-            'code' => (string)$id,
-        ]);
+        $stmt->execute($params);
         $item = $stmt->fetch(PDO::FETCH_ASSOC);
 
         if (!$item) {
@@ -394,45 +489,73 @@ class PermintaanDosen extends Model {
     /**
      * Menyelesaikan tiket permohonan dosen dan mengirimkan berkas jadi langsung
      * Rujukan Skenario C.5 (04-screen-queries.sql baris 986-1002)
+     *
+     * @param int[]|null $jurusanUnitIds Cakupan unit Jurusan induk Staff TU (null = tanpa filter unit)
      */
-    public function sendDirectly(int $id, array $data, ?int $staffUserId = null): bool {
-        $detailStmt = $this->db->prepare("SELECT id, request_code, title, requester_id, assigned_staff_id FROM {$this->table} WHERE id = :id LIMIT 1");
-        $detailStmt->execute(['id' => $id]);
-        $ticket = $detailStmt->fetch(PDO::FETCH_ASSOC);
-
-        if (!$ticket) {
-            return false;
+    public function sendDirectly(int $id, array $data, ?int $staffUserId = null, ?array $jurusanUnitIds = null): bool {
+        $isNested = $this->db->inTransaction();
+        if (!$isNested) {
+            $this->db->beginTransaction();
         }
 
-        $staffId = $staffUserId ?: (int) ($ticket['assigned_staff_id'] ?? 2) ?: 2;
-        $requesterId = (int) $ticket['requester_id'];
+        try {
+            $params = ['id' => $id];
+            $scopeSql = $this->buildJurusanScopeSql($jurusanUnitIds, $params, 'l') ?? '';
 
-        $sql = "
-            UPDATE {$this->table}
-            SET status = 'selesai',
-                assigned_staff_id = :staff_id,
-                is_sent_without_official = :is_sent_without_official,
-                sent_file_name = :file_name,
-                sent_file_path = :file_path,
-                sent_file_size = :file_size,
-                sent_note = :sent_note,
-                sent_at = NOW(),
-                updated_at = NOW()
-            WHERE id = :id
-        ";
+            $detailStmt = $this->db->prepare("
+                SELECT pd.id, pd.request_code, pd.title, pd.requester_id, pd.assigned_staff_id, pd.status
+                FROM {$this->table} pd
+                JOIN lecturers l ON pd.requester_id = l.user_id
+                WHERE pd.id = :id
+                {$scopeSql}
+                FOR UPDATE OF pd
+            ");
+            $detailStmt->execute($params);
+            $ticket = $detailStmt->fetch(PDO::FETCH_ASSOC);
 
-        $stmt = $this->db->prepare($sql);
-        $ok = $stmt->execute([
-            'id'                       => $id,
-            'staff_id'                 => $staffId,
-            'is_sent_without_official' => (int) ($data['is_sent_without_official'] ?? 1),
-            'file_name'                => $data['file_name'] ?? 'Surat_Dinas_Final.pdf',
-            'file_path'                => $data['file_path'] ?? 'uploads/permintaan_dosen/selesai/Surat_Dinas_Final.pdf',
-            'file_size'                => (int) ($data['file_size'] ?? 198000),
-            'sent_note'                => $data['sent_note'] ?? null,
-        ]);
+            if (!$ticket || self::isFinalStatus((string) ($ticket['status'] ?? ''))) {
+                if (!$isNested && $this->db->inTransaction()) {
+                    $this->db->rollBack();
+                }
+                return false;
+            }
 
-        if ($ok) {
+            $staffId = $staffUserId ?: (int) ($ticket['assigned_staff_id'] ?? 2) ?: 2;
+            $requesterId = (int) $ticket['requester_id'];
+
+            $sql = "
+                UPDATE {$this->table}
+                SET status = 'selesai',
+                    assigned_staff_id = :staff_id,
+                    is_sent_without_official = :is_sent_without_official,
+                    sent_file_name = :file_name,
+                    sent_file_path = :file_path,
+                    sent_file_size = :file_size,
+                    sent_note = :sent_note,
+                    sent_at = NOW(),
+                    updated_at = NOW()
+                WHERE id = :id
+                  AND status NOT IN ('selesai', 'dialihkan')
+            ";
+
+            $stmt = $this->db->prepare($sql);
+            $ok = $stmt->execute([
+                'id'                       => $id,
+                'staff_id'                 => $staffId,
+                'is_sent_without_official' => (int) ($data['is_sent_without_official'] ?? 1),
+                'file_name'                => $data['file_name'] ?? 'Surat_Dinas_Final.pdf',
+                'file_path'                => $data['file_path'] ?? 'uploads/permintaan_dosen/selesai/Surat_Dinas_Final.pdf',
+                'file_size'                => (int) ($data['file_size'] ?? 198000),
+                'sent_note'                => $data['sent_note'] ?? null,
+            ]);
+
+            if (!$ok || $stmt->rowCount() <= 0) {
+                if (!$isNested && $this->db->inTransaction()) {
+                    $this->db->rollBack();
+                }
+                return false;
+            }
+
             // Notifikasi ke Dosen Pemohon
             $notifSql = "INSERT INTO notifications (user_id, document_id, title, message) VALUES (:uid, NULL, :title, :msg)";
             $this->db->prepare($notifSql)->execute([
@@ -447,43 +570,80 @@ class PermintaanDosen extends Model {
                 'uid'  => $staffId,
                 'desc' => "Staff TU menyelesaikan tiket {$ticket['request_code']} dan mengirim berkas jadi ke dosen",
             ]);
-        }
 
-        return $ok;
+            if (!$isNested) {
+                $this->db->commit();
+            }
+
+            return true;
+        } catch (\Throwable $e) {
+            if (!$isNested && $this->db->inTransaction()) {
+                $this->db->rollBack();
+            }
+            throw $e;
+        }
     }
 
     /**
      * Menolak/mengalihkan tiket permintaan dosen dengan alasan tertentu
+     *
+     * @param int[]|null $jurusanUnitIds Cakupan unit Jurusan induk Staff TU (null = tanpa filter unit)
      */
-    public function rejectRequest(int $id, string $reason, ?int $staffUserId = null): bool {
-        $detailStmt = $this->db->prepare("SELECT id, request_code, title, requester_id, assigned_staff_id FROM {$this->table} WHERE id = :id LIMIT 1");
-        $detailStmt->execute(['id' => $id]);
-        $ticket = $detailStmt->fetch(PDO::FETCH_ASSOC);
-
-        if (!$ticket) {
-            return false;
+    public function rejectRequest(int $id, string $reason, ?int $staffUserId = null, ?array $jurusanUnitIds = null): bool {
+        $isNested = $this->db->inTransaction();
+        if (!$isNested) {
+            $this->db->beginTransaction();
         }
 
-        $staffId = $staffUserId ?: (int) ($ticket['assigned_staff_id'] ?? 2) ?: 2;
-        $requesterId = (int) $ticket['requester_id'];
+        try {
+            $params = ['id' => $id];
+            $scopeSql = $this->buildJurusanScopeSql($jurusanUnitIds, $params, 'l') ?? '';
 
-        $sql = "
-            UPDATE {$this->table}
-            SET status = 'dialihkan',
-                assigned_staff_id = :staff_id,
-                cancel_reason = :reason,
-                updated_at = NOW()
-            WHERE id = :id
-        ";
+            $detailStmt = $this->db->prepare("
+                SELECT pd.id, pd.request_code, pd.title, pd.requester_id, pd.assigned_staff_id, pd.status
+                FROM {$this->table} pd
+                JOIN lecturers l ON pd.requester_id = l.user_id
+                WHERE pd.id = :id
+                {$scopeSql}
+                FOR UPDATE OF pd
+            ");
+            $detailStmt->execute($params);
+            $ticket = $detailStmt->fetch(PDO::FETCH_ASSOC);
 
-        $stmt = $this->db->prepare($sql);
-        $ok = $stmt->execute([
-            'id'       => $id,
-            'staff_id' => $staffId,
-            'reason'   => $reason,
-        ]);
+            if (!$ticket || self::isFinalStatus((string) ($ticket['status'] ?? ''))) {
+                if (!$isNested && $this->db->inTransaction()) {
+                    $this->db->rollBack();
+                }
+                return false;
+            }
 
-        if ($ok) {
+            $staffId = $staffUserId ?: (int) ($ticket['assigned_staff_id'] ?? 2) ?: 2;
+            $requesterId = (int) $ticket['requester_id'];
+
+            $sql = "
+                UPDATE {$this->table}
+                SET status = 'dialihkan',
+                    assigned_staff_id = :staff_id,
+                    cancel_reason = :reason,
+                    updated_at = NOW()
+                WHERE id = :id
+                  AND status NOT IN ('selesai', 'dialihkan')
+            ";
+
+            $stmt = $this->db->prepare($sql);
+            $ok = $stmt->execute([
+                'id'       => $id,
+                'staff_id' => $staffId,
+                'reason'   => $reason,
+            ]);
+
+            if (!$ok || $stmt->rowCount() <= 0) {
+                if (!$isNested && $this->db->inTransaction()) {
+                    $this->db->rollBack();
+                }
+                return false;
+            }
+
             // Notifikasi in-app ke dosen pemohon
             $notifSql = "INSERT INTO notifications (user_id, document_id, title, message) VALUES (:uid, NULL, :title, :msg)";
             $this->db->prepare($notifSql)->execute([
@@ -498,9 +658,18 @@ class PermintaanDosen extends Model {
                 'uid'  => $staffId,
                 'desc' => "Staff TU menolak tiket {$ticket['request_code']}: {$reason}",
             ]);
-        }
 
-        return $ok;
+            if (!$isNested) {
+                $this->db->commit();
+            }
+
+            return true;
+        } catch (\Throwable $e) {
+            if (!$isNested && $this->db->inTransaction()) {
+                $this->db->rollBack();
+            }
+            throw $e;
+        }
     }
 
     /**

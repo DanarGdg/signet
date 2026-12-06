@@ -807,8 +807,48 @@ class StaffSubmission extends Model {
 
     /**
      * Ambil data lengkap satu pengajuan untuk halaman detail (/staff/pengajuan/{id}).
+     *
+     * Secara default hanya pembuat dokumen (`created_by`) yang diizinkan.
+     * Bila `$colleagueJurusanUnitIds` diberikan (mis. halaman detail read-only untuk rekan Staff TU),
+     * rekan Staff TU dalam cakupan Jurusan induk yang sama juga dapat membuka pengajuan resmi
+     * yang tertaut ke Tiket Permintaan Dosen (`permintaan_dosen.related_document_id`).
+     *
+     * @param int[]|null $colleagueJurusanUnitIds
      */
-    public function findSubmissionDetail(int $id, int $staffUserId): ?array {
+    public function findSubmissionDetail(
+        int $id,
+        int $staffUserId,
+        ?array $colleagueJurusanUnitIds = null
+    ): ?array {
+        $whereClause = 'd.id = ? AND d.created_by = ?';
+        $params = [$id, $staffUserId];
+
+        if ($colleagueJurusanUnitIds !== null) {
+            $units = self::normalizeUnitIds($colleagueJurusanUnitIds);
+            if ($units !== []) {
+                $marks = self::marks($units);
+                $whereClause = "d.id = ? AND (
+                    d.created_by = ?
+                    OR EXISTS (
+                        SELECT 1
+                          FROM permintaan_dosen pd
+                          JOIN lecturers req_l ON req_l.user_id = pd.requester_id
+                         WHERE pd.related_document_id = d.id
+                           AND (
+                               req_l.academic_unit_id IN ({$marks})
+                               OR EXISTS (
+                                   SELECT 1
+                                     FROM lecturer_affiliations la
+                                    WHERE la.lecturer_id = req_l.id
+                                      AND la.academic_unit_id IN ({$marks})
+                               )
+                           )
+                    )
+                )";
+                $params = array_merge([$id, $staffUserId], $units, $units);
+            }
+        }
+
         $d = $this->one(
             "SELECT 
                 d.id,
@@ -839,9 +879,9 @@ class StaffSubmission extends Model {
             LEFT JOIN students s ON s.user_id = d.applicant_user_id AND d.applicant_type = 'mahasiswa'
             LEFT JOIN lecturers l ON l.user_id = d.applicant_user_id AND d.applicant_type = 'dosen'
             LEFT JOIN staff stf ON stf.user_id = d.created_by
-            WHERE d.id = ? AND d.created_by = ?
+            WHERE {$whereClause}
             LIMIT 1",
-            [$id, $staffUserId]
+            $params
         );
 
         if (!$d) {
@@ -1002,42 +1042,55 @@ class StaffSubmission extends Model {
             default                   => 'dalam-proses',
         };
 
+        $isCreator = ((int) $d['created_by'] === $staffUserId);
+        $linkedReqRow = $this->one(
+            "SELECT id FROM permintaan_dosen WHERE related_document_id = ? ORDER BY id DESC LIMIT 1",
+            [$id]
+        );
+        $linkedRequestId = $linkedReqRow !== null ? (int) $linkedReqRow['id'] : null;
+
+        $listUrl = (!$isCreator && $linkedRequestId !== null)
+            ? '/staff/permintaan-dosen/' . $linkedRequestId
+            : '/staff/pengajuan-saya/' . $slug;
+
         return [
-            'id'              => (int) $d['id'],
-            'status'          => $viewStatus,
-            'raw_status'      => (string) $d['status'],
-            'version_number'  => $currentVersion,
-            'next_version'    => $currentVersion + 1,
-            'title'           => $d['title'],
-            'code'            => $d['code'],
-            'mass'            => $isMass,
-            'submitted_label' => date('d F Y', strtotime($d['created_at'])),
-            'file'            => [
+            'id'                => (int) $d['id'],
+            'is_creator'        => $isCreator,
+            'linked_request_id' => $linkedRequestId,
+            'status'            => $viewStatus,
+            'raw_status'        => (string) $d['status'],
+            'version_number'    => $currentVersion,
+            'next_version'      => $currentVersion + 1,
+            'title'             => $d['title'],
+            'code'              => $d['code'],
+            'mass'              => $isMass,
+            'submitted_label'   => date('d F Y', strtotime($d['created_at'])),
+            'file'              => [
                 'name' => basename($filePath),
                 'size' => round($fileSize / 1024) . ' KB',
                 'path' => $filePath,
             ],
-            'template'        => $d['document_type_name'],
-            'jenis'           => $jenis,
-            'atas_nama'       => $atasNama,
-            'diajukan_oleh'   => $staffName,
-            'nomor_sah'       => $d['official_no'],
-            'active'          => [
+            'template'          => $d['document_type_name'],
+            'jenis'             => $jenis,
+            'atas_nama'         => $atasNama,
+            'diajukan_oleh'     => $staffName,
+            'nomor_sah'         => $d['official_no'],
+            'active'            => [
                 'name'   => $activeApproverName,
                 'action' => $activeAction,
             ],
-            'steps'           => $timelineSteps,
-            'final'           => [
+            'steps'             => $timelineSteps,
+            'final'             => [
                 'label' => 'Selesai & Terbit',
                 'sub'   => 'Dokumen resmi siap untuk diunduh',
                 'state' => $viewStatus === 'selesai' ? 'done' : 'pending',
                 'date'  => $viewStatus === 'selesai' ? date('d M Y, H.i', strtotime($d['updated_at'])) : null,
             ],
-            'signed_by'       => $signedBy,
-            'rejected'        => $rejectedData,
-            'withdrawn'       => $withdrawnData,
-            'sidebar'         => $slug,
-            'list_url'        => '/staff/pengajuan-saya/' . $slug,
+            'signed_by'         => $signedBy,
+            'rejected'          => $rejectedData,
+            'withdrawn'         => $withdrawnData,
+            'sidebar'           => $isCreator ? $slug : 'permintaan-dosen',
+            'list_url'          => $listUrl,
         ];
     }
 

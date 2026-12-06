@@ -140,10 +140,14 @@ $router->get('/staff/arsip-surat', [\App\Controllers\Staff\ArchiveController::cl
 $router->get('/staff/arsip-surat/{id}/drawer', [\App\Controllers\Staff\ArchiveController::class, 'drawer'], ['auth', 'role:staff_tu']);
 // 9. Permintaan Dosen
 $router->get('/staff/permintaan-dosen', [\App\Controllers\Staff\PermintaanDosenController::class, 'index'], ['auth', 'role:staff_tu']);
+$router->get('/staff/permintaan-dosen/{id}/lampiran/{attachmentId}/download', [\App\Controllers\Staff\PermintaanDosenController::class, 'downloadAttachment'], ['auth', 'role:staff_tu']);
+$router->get('/staff/permintaan-dosen/{id}/sent-file/download', [\App\Controllers\Staff\PermintaanDosenController::class, 'downloadSentFile'], ['auth', 'role:staff_tu']);
 $router->get('/staff/permintaan-dosen/{id}', [\App\Controllers\Staff\PermintaanDosenController::class, 'detail'], ['auth', 'role:staff_tu']);
 $router->post('/staff/permintaan-dosen/{id}/send', [\App\Controllers\Staff\PermintaanDosenController::class, 'send'], ['auth', 'role:staff_tu', 'csrf']);
 $router->post('/staff/permintaan-dosen/{id}/reject', [\App\Controllers\Staff\PermintaanDosenController::class, 'reject'], ['auth', 'role:staff_tu', 'csrf']);
 $router->get('/staff/lecturer-requests', [\App\Controllers\Staff\PermintaanDosenController::class, 'index'], ['auth', 'role:staff_tu']);
+$router->get('/staff/lecturer-requests/{id}/lampiran/{attachmentId}/download', [\App\Controllers\Staff\PermintaanDosenController::class, 'downloadAttachment'], ['auth', 'role:staff_tu']);
+$router->get('/staff/lecturer-requests/{id}/sent-file/download', [\App\Controllers\Staff\PermintaanDosenController::class, 'downloadSentFile'], ['auth', 'role:staff_tu']);
 $router->get('/staff/lecturer-requests/{id}', [\App\Controllers\Staff\PermintaanDosenController::class, 'detail'], ['auth', 'role:staff_tu']);
 $router->post('/staff/lecturer-requests/{id}/send', [\App\Controllers\Staff\PermintaanDosenController::class, 'send'], ['auth', 'role:staff_tu', 'csrf']);
 $router->post('/staff/lecturer-requests/{id}/reject', [\App\Controllers\Staff\PermintaanDosenController::class, 'reject'], ['auth', 'role:staff_tu', 'csrf']);

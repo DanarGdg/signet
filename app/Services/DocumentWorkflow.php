@@ -1437,6 +1437,8 @@ class DocumentWorkflow {
                     WHERE id = :id
                 ");
                 $updDoc->execute(['id' => $documentId]);
+
+                self::completeLinkedLecturerRequests($db, $documentId, $doc, null, null);
             }
 
             // Audit Log
@@ -1966,6 +1968,9 @@ class DocumentWorkflow {
                     'uid'    => $targetUserId,
                     'doc_id' => $documentId,
                 ]);
+
+                // Sinkronisasi proaktif status Tiket Permintaan Dosen tertaut ke 'selesai' (ADR-0007)
+                self::completeLinkedLecturerRequests($db, $documentId, $doc, $allocatedLetterNumber, $targetUserId);
             }
 
             // Audit Log
@@ -2516,6 +2521,68 @@ class DocumentWorkflow {
      *
      * @return array<int, array<string, mixed>>
      */
+    /**
+     * Memperbarui secara proaktif seluruh Tiket Permintaan Dosen yang tertaut ke dokumen resmi
+     * menjadi status 'selesai' (is_sent_without_official = 0) saat dokumen disahkan ('signed') sesuai ADR-0007.
+     *
+     * @param array<string, mixed> $doc
+     */
+    private static function completeLinkedLecturerRequests(
+        PDO $db,
+        int $documentId,
+        array $doc,
+        ?string $letterNumber = null,
+        ?int $alreadyNotifiedUserId = null
+    ): void {
+        $stmtTickets = $db->prepare("
+            SELECT id, request_code, title, requester_id, status
+            FROM permintaan_dosen
+            WHERE related_document_id = :doc_id
+            FOR UPDATE
+        ");
+        $stmtTickets->execute(['doc_id' => $documentId]);
+        $tickets = $stmtTickets->fetchAll(PDO::FETCH_ASSOC) ?: [];
+        if ($tickets === []) {
+            return;
+        }
+
+        $stmtUpdate = $db->prepare("
+            UPDATE permintaan_dosen
+            SET status = 'selesai',
+                is_sent_without_official = 0,
+                updated_at = NOW()
+            WHERE id = :ticket_id
+              AND status NOT IN ('selesai', 'dialihkan')
+        ");
+
+        $docTitle = (string) ($doc['title'] ?? 'Dokumen Resmi');
+        $numberLabel = ($letterNumber !== null && trim($letterNumber) !== '')
+            ? ' (Nomor: ' . trim($letterNumber) . ')'
+            : '';
+
+        $stmtNotif = $db->prepare("
+            INSERT INTO notifications (user_id, document_id, title, message, created_at)
+            VALUES (:uid, :doc_id, 'Permintaan Surat Selesai', :msg, NOW())
+        ");
+
+        foreach ($tickets as $ticket) {
+            if (in_array((string) ($ticket['status'] ?? ''), ['selesai', 'dialihkan'], true)) {
+                continue;
+            }
+            $stmtUpdate->execute(['ticket_id' => (int) $ticket['id']]);
+            if ($stmtUpdate->rowCount() > 0) {
+                $requesterId = (int) ($ticket['requester_id'] ?? 0);
+                if ($requesterId > 0 && $requesterId !== $alreadyNotifiedUserId) {
+                    $stmtNotif->execute([
+                        'uid'    => $requesterId,
+                        'doc_id' => $documentId,
+                        'msg'    => "Tiket permintaan {$ticket['request_code']} ('{$docTitle}') telah selesai disahkan{$numberLabel} dan siap diunduh.",
+                    ]);
+                }
+            }
+        }
+    }
+
     private static function fetchFlowStepsForAudit(PDO $db, int $documentId): array {
         $stmt = $db->prepare("
             SELECT role_label, action_type, approver_user_id

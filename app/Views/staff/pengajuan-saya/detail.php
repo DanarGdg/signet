@@ -8,6 +8,7 @@
  *                         withdrawn (by, date, reason), steps, final (label, sub, state, date), list_url
  */
 $submission     = $submission ?? [];
+$isCreator      = (bool) ($submission['is_creator'] ?? true);
 $status         = $submission['status'] ?? 'dalam_proses';
 $isDalamProses  = $status === 'dalam_proses';
 $isPerluRevisi  = $status === 'perlu_revisi';
@@ -74,18 +75,20 @@ if (!empty($submission['final'])) {
             </a>
 
             <?php if ($isDalamProses): ?>
-                <!-- Membuka modal "Tarik pengajuan" (lihat di bawah). Form-nya ada di dalam modal. -->
-                <button type="button" class="spd-btn spd-btn--danger" onclick="openModal('modal-tarik-pengajuan')">
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M15 9l-6 6M9 9l6 6"/></svg>
-                    <span>Tarik Pengajuan</span>
-                </button>
+                <?php if ($isCreator): ?>
+                    <!-- Membuka modal "Tarik pengajuan" (lihat di bawah). Form-nya ada di dalam modal. -->
+                    <button type="button" class="spd-btn spd-btn--danger" onclick="openModal('modal-tarik-pengajuan')">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M15 9l-6 6M9 9l6 6"/></svg>
+                        <span>Tarik Pengajuan</span>
+                    </button>
+                <?php endif; ?>
 
                 <!-- Hubungkan ke unduhan berkas -->
                 <a href="<?= base_url('/documents/download/' . (int) ($submission['id'] ?? 0)) ?>" class="spd-btn spd-btn--primary">
                     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-                    <span>Unduh Berkas Saya</span>
+                    <span><?= $isCreator ? 'Unduh Berkas Saya' : 'Unduh Berkas' ?></span>
                 </a>
-            <?php elseif ($isPerluRevisi): ?>
+            <?php elseif ($isPerluRevisi && $isCreator): ?>
                 <button type="button" class="spd-btn spd-btn--primary" onclick="openModal('modal-revisi-pengajuan')">
                     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 17.929H6c-1.105 0-2-.895-2-2V7c0-1.105.895-2 2-2h12c1.105 0 2 .895 2 2v8.929c0 1.105-.895 2-2 2h-2"/><path d="M12 15V3M8 7l4-4 4 4"/></svg>
                     <span>Unggah Perbaikan &amp; Teruskan Ulang</span>
@@ -102,7 +105,7 @@ if (!empty($submission['final'])) {
                     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
                     <span>Unduh Dokumen Sah</span>
                 </a>
-            <?php elseif ($isDitarik): ?>
+            <?php elseif ($isDitarik && $isCreator): ?>
                 <a href="<?= $ajukanUlangUrl ?>" class="spd-btn spd-btn--primary">
                     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 17.929H6c-1.105 0-2-.895-2-2V7c0-1.105.895-2 2-2h12c1.105 0 2 .895 2 2v8.929c0 1.105-.895 2-2 2h-2"/><path d="M12 15V3M8 7l4-4 4 4"/></svg>
                     <span>Ajukan Ulang</span>
@@ -253,7 +256,7 @@ if (!empty($submission['final'])) {
                         </div>
                     </div>
 
-                    <?php if ($isPerluRevisi): ?>
+                    <?php if ($isPerluRevisi && $isCreator): ?>
                         <div class="spd-card-footer">
                             <button type="button" class="spd-btn spd-btn--primary" onclick="openModal('modal-revisi-pengajuan')">
                                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 17.929H6c-1.105 0-2-.895-2-2V7c0-1.105.895-2 2-2h12c1.105 0 2 .895 2 2v8.929c0 1.105-.895 2-2 2h-2"/><path d="M12 15V3M8 7l4-4 4 4"/></svg>
@@ -353,7 +356,7 @@ if (!empty($submission['final'])) {
 
 </div>
 
-<?php if ($isPerluRevisi): ?>
+<?php if ($isPerluRevisi && $isCreator): ?>
     <?php $nextVersion = (int) ($submission['next_version'] ?? 2); ?>
     <!-- Modal "Unggah Perbaikan & Teruskan Ulang" (Revisi In-Place) -->
     <div id="modal-revisi-pengajuan" class="modal-overlay">
@@ -431,7 +434,7 @@ if (!empty($submission['final'])) {
     </script>
 <?php endif; ?>
 
-<?php if ($isDalamProses): ?>
+<?php if ($isDalamProses && $isCreator): ?>
     <!-- Modal "Tarik pengajuan". Markup mengikuti components/modal.php; buka/tutup lewat modal.js. -->
     <div id="modal-tarik-pengajuan" class="modal-overlay">
         <div class="modal-dialog">

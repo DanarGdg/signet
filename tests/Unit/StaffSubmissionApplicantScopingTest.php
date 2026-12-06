@@ -633,8 +633,17 @@ PHP, '.tmp_staff_sub_create_');
                 );
             }
 
+            $syncFixtureTicketRequester = function (int $requesterUid) use ($fixtureTicketId): void {
+                $this->db->prepare("
+                    UPDATE permintaan_dosen
+                    SET requester_id = ?, status = 'baru', related_document_id = NULL
+                    WHERE id = ?
+                ")->execute([$requesterUid, $fixtureTicketId]);
+            };
+
             // 3. Simpan nyata atas nama Dosen prodi saudara (Mira Rosalina, user 2003, homebase unit 3 TMD)
             //    oleh Staff TU Program Studi TI (1002), dengan langkah alur memakai pejabat prodi saudara (2005) & Kajur (2)
+            $syncFixtureTicketRequester(2003);
             $createdDocIds[] = $this->storeAndAssertPersistedApplicant(
                 1002,
                 $skAktifId,
@@ -650,6 +659,7 @@ PHP, '.tmp_staff_sub_create_');
             );
 
             // 4. Simpan nyata atas nama Dosen user_id=3 (Bambang Warsuta, lecturers.id=1) yang bertabrakan dengan lecturers.id=3 (Dr. Budi Santoso)
+            $syncFixtureTicketRequester(3);
             $createdDocIds[] = $this->storeAndAssertPersistedApplicant(
                 1002,
                 $skAktifId,
@@ -666,6 +676,7 @@ PHP, '.tmp_staff_sub_create_');
 
             // 5. Simpan nyata atas nama Dosen terafiliasi sekunder (Ir. Gatot Subroto, user 2201, homebase unit 201 JTM)
             //    oleh Staff TU Jurusan JTIK (1001) -> tersimpan pada Jurusan induk JTIK (1)
+            $syncFixtureTicketRequester(2201);
             $createdDocIds[] = $this->storeAndAssertPersistedApplicant(
                 1001,
                 $skAktifId,
@@ -681,20 +692,53 @@ PHP, '.tmp_staff_sub_create_');
             );
 
             // 6. Simpan nyata atas nama Mahasiswa prodi RKS (4005) oleh Staff TU Jurusan JTIK (1001)
-            //    -> mempertahankan applicant_academic_unit_id prodi asli mahasiswa (5 = RKS)
-            $createdDocIds[] = $this->storeAndAssertPersistedApplicant(
-                1001,
-                $skAktifId,
-                'mahasiswa',
-                4005,
-                json_encode([['position_id' => 2, 'action' => 'sign']]),
-                $tempPdfRel,
-                $fixtureTicketId,
-                'mahasiswa',
-                4005,
-                5,
-                'Mahasiswa RKS oleh Staff TU Jurusan JTIK'
-            );
+            //    -> mempertahankan applicant_academic_unit_id prodi asli mahasiswa (5 = RKS) tanpa menautkan tiket permintaan dosen
+            $staffSubModel = new \App\Models\StaffSubmission();
+            $jtikJurusanCtx = $staffSubModel->staffContext(1001);
+            $studentApplicant = $jtikJurusanCtx !== null
+                ? $staffSubModel->findApplicant(4005, 'mahasiswa', $staffSubModel->applicantScopeForContext($jtikJurusanCtx, 'mahasiswa'))
+                : null;
+            if ($studentApplicant === null) {
+                throw new RuntimeException('Mahasiswa RKS (4005) harus ditemukan dalam cakupan Staff TU Jurusan JTIK.');
+            }
+            $mhsTitle = 'Uji Simpan Issue 03 ' . uniqid();
+            $mhsCreated = $staffSubModel->createDocument([
+                'title'                      => $mhsTitle,
+                'subject'                    => null,
+                'document_type_id'           => $skAktifId,
+                'applicant_type'             => 'mahasiswa',
+                'applicant_user_id'          => (int) $studentApplicant['user_id'],
+                'applicant_academic_unit_id' => (int) $studentApplicant['academic_unit_id'],
+                'route_type'                 => 'pejabat',
+                'status'                     => 'waiting_signature',
+                'current_step'               => 1,
+                'notes'                      => null,
+                'submitter_user_id'          => 1001,
+            ], [
+                [
+                    'approver_user_id' => 4,
+                    'role_label'       => 'Kajur',
+                    'role_type'        => 'penandatangan',
+                    'action_type'      => 'sign',
+                ],
+            ], [
+                'file_path' => $tempPdfRel,
+                'file_size' => (int) filesize(BASE_PATH . '/' . $tempPdfRel),
+                'note'      => 'Pengajuan Staff TU atas nama Mahasiswa',
+            ]);
+            if ($mhsCreated === null) {
+                throw new RuntimeException("Penyimpanan skenario 'Mahasiswa RKS oleh Staff TU Jurusan JTIK' gagal.");
+            }
+            $mhsDoc = $this->findDocumentByTitle($mhsTitle);
+            if ((string) $mhsDoc['applicant_type'] !== 'mahasiswa'
+                || (int) $mhsDoc['applicant_user_id'] !== 4005
+                || (int) $mhsDoc['applicant_academic_unit_id'] !== 5) {
+                throw new RuntimeException(
+                    "Skenario 'Mahasiswa RKS oleh Staff TU Jurusan JTIK' diharapkan menyimpan applicant_type=mahasiswa, applicant_user_id=4005, applicant_academic_unit_id=5, didapat: "
+                    . json_encode($mhsDoc)
+                );
+            }
+            $createdDocIds[] = (int) $mhsDoc['id'];
         } finally {
             $this->cleanupCreatedDocuments($createdDocIds);
             $this->db->prepare('DELETE FROM lampiran_permintaan_dosen WHERE request_id = ?')->execute([$fixtureTicketId]);

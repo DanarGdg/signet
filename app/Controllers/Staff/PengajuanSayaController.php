@@ -155,8 +155,10 @@ class PengajuanSayaController extends Controller {
         }
         $userId = (int) $user['id'];
         $docId  = (int) $id;
+        $ctx    = $this->submissionModel->staffContext($userId);
+        $jurusanUnitIds = $ctx !== null ? (array) ($ctx['jurusan_unit_ids'] ?? []) : [];
 
-        $submission = $this->submissionModel->findSubmissionDetail($docId, $userId);
+        $submission = $this->submissionModel->findSubmissionDetail($docId, $userId, $jurusanUnitIds);
 
         if (!$submission) {
             Flash::set('danger', 'Pengajuan tidak ditemukan.');
@@ -164,15 +166,24 @@ class PengajuanSayaController extends Controller {
             return;
         }
 
+        $isCreator = (bool) ($submission['is_creator'] ?? true);
+        $breadcrumbs = (!$isCreator && !empty($submission['linked_request_id']))
+            ? [
+                'Permintaan Dosen'   => '/staff/permintaan-dosen',
+                'Detail Permintaan'  => '/staff/permintaan-dosen/' . (int) $submission['linked_request_id'],
+                $submission['title'] => null,
+            ]
+            : [
+                'Pengajuan Saya'     => $submission['list_url'],
+                $submission['title'] => null,
+            ];
+
         $this->render('staff.pengajuan-saya.detail', [
             'title'         => $submission['title'],
             'user'          => $user,
             'submission'    => $submission,
             'sidebarActive' => $submission['sidebar'],
-            'breadcrumbs'   => [
-                'Pengajuan Saya'       => $submission['list_url'],
-                $submission['title']   => null,
-            ],
+            'breadcrumbs'   => $breadcrumbs,
             'stylesheets'   => ['css/staff-pengajuan-detail.css'],
         ], 'staff');
     }
