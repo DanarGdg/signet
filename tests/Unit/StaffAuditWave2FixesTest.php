@@ -280,10 +280,25 @@ class StaffAuditWave2FixesTest {
                         @unlink($abs);
                     }
                 }
-                $this->db->prepare("DELETE FROM document_approval_steps WHERE document_id = ?")->execute([$createdDocId]);
-                $this->db->prepare("DELETE FROM document_versions WHERE document_id = ?")->execute([$createdDocId]);
-                $this->db->prepare("DELETE FROM notifications WHERE document_id = ?")->execute([$createdDocId]);
-                $this->db->prepare("DELETE FROM documents WHERE id = ?")->execute([$createdDocId]);
+                $this->db->beginTransaction();
+                try {
+                    $this->db->exec("SET LOCAL signet.allow_maintenance = 'on'");
+                    foreach ([
+                        'DELETE FROM document_approval_steps WHERE document_id = ?',
+                        'DELETE FROM document_versions WHERE document_id = ?',
+                        'DELETE FROM notifications WHERE document_id = ?',
+                        'DELETE FROM audit_logs WHERE document_id = ?',
+                        'DELETE FROM documents WHERE id = ?',
+                    ] as $sql) {
+                        $this->db->prepare($sql)->execute([$createdDocId]);
+                    }
+                    $this->db->commit();
+                } catch (\Throwable $e) {
+                    if ($this->db->inTransaction()) {
+                        $this->db->rollBack();
+                    }
+                    throw $e;
+                }
             }
         }
     }

@@ -218,9 +218,10 @@ class AuditLog extends Model {
 
         // 2. Filter Pencarian Bebas
         if ($search !== '') {
+            $escapedSearch = '%' . addcslashes(trim($search), '%_\\') . '%';
             $where[] = "(d.title ILIKE :s1 OR d.submission_code ILIKE :s2 OR d.letter_number ILIKE :s3 OR a.description ILIKE :s4 OR COALESCE(st.name, l.name, s.name, adm.name, u.email) ILIKE :s5 OR a.action ILIKE :s6 OR a.changes_json ILIKE :s7)";
             for ($i = 1; $i <= 7; $i++) {
-                $bindings["s{$i}"] = "%{$search}%";
+                $bindings["s{$i}"] = $escapedSearch;
             }
         }
 

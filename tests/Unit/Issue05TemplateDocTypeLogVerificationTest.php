@@ -270,6 +270,15 @@ class Issue05TemplateDocTypeLogVerificationTest {
             $this->assertTrue(count($alurLogs['logs']) >= 1, 'Log Alur Default harus ditemukan.');
             $this->assertSame('Surat Uji Alur 05', $alurLogs['logs'][0]['dokumen_title'], 'Alur Default harus menampilkan nama jenis dokumen dari changes_json.');
 
+            // Pastikan wildcard ILIKE (% dan _) pada pencarian log di-escape dengan aman
+            $wildcardLogs = $auditModel->getFilteredLogs([
+                'tab'     => 'alur',
+                'subtab'  => 'alur_default',
+                'periode' => '30',
+                'search'  => 'Surat %Uji',
+            ]);
+            $this->assertSame(0, count($wildcardLogs['logs']), 'Karakter % pada pencarian AuditLog tidak boleh bertindak sebagai wildcard ILIKE.');
+
             // Pastikan settings.pin dengan changes_json tidak masuk ke tab alur
             $pinInAlur = $auditModel->getFilteredLogs([
                 'tab'     => 'alur',
@@ -406,6 +415,7 @@ class Issue05TemplateDocTypeLogVerificationTest {
 
         $this->assertTrue(str_contains($verifHtml, 'Dokumen ditarik'), 'Verification view harus menampilkan status "Dokumen ditarik" untuk status withdrawn.');
         $this->assertTrue(str_contains($verifHtml, 'Ditolak'), 'Tahapan berstatus rejected harus menampilkan keterangan "Ditolak" (bukan "Menunggu").');
+        $this->assertTrue(str_contains($verifHtml, 'Nama disamarkan'), 'Verification view harus menampilkan badge "Nama disamarkan" di samping nama pemohon yang disamarkan.');
         $this->assertTrue(str_contains($verifHtml, "const uploadSection = document.getElementById('verify-upload-section')"), 'focusSearchInput() harus mendukung tab upload.');
 
         // Sidebar Staff TU menyorot /verifikasi

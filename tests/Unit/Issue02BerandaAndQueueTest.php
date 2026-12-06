@@ -548,16 +548,7 @@ PHP, '.tmp_rej_dosen_');
                 "Pesan sukses revisi dokumen dosen harus menyebut dosen (bukan mahasiswa), didapat: {$msg}"
             );
         } finally {
-            if ($dosenDocId > 0) {
-                $this->db->prepare("DELETE FROM document_approval_steps WHERE document_id = ?")->execute([$dosenDocId]);
-                try {
-                    $this->db->prepare("DELETE FROM documents WHERE id = ?")->execute([$dosenDocId]);
-                } catch (\Throwable $e) {
-                    // audit_logs append-only constraint may prevent deleting referenced document;
-                    // withdraw it so it never pollutes active queue/dashboard queries
-                    $this->db->prepare("UPDATE documents SET status = 'withdrawn' WHERE id = ?")->execute([$dosenDocId]);
-                }
-            }
+            $this->cleanupTestDocument($dosenDocId);
         }
     }
 
@@ -783,13 +774,29 @@ PHP, '.tmp_rev_perm_');
             );
         } finally {
             foreach (array_filter([$revDocId, $wildDocId]) as $id) {
-                $this->db->prepare("DELETE FROM document_approval_steps WHERE document_id = ?")->execute([$id]);
-                try {
-                    $this->db->prepare("DELETE FROM documents WHERE id = ?")->execute([$id]);
-                } catch (\Throwable $e) {
-                    $this->db->prepare("UPDATE documents SET status = 'withdrawn' WHERE id = ?")->execute([$id]);
-                }
+                $this->cleanupTestDocument((int) $id);
             }
+        }
+    }
+
+    private function cleanupTestDocument(int $docId): void {
+        if ($docId <= 0) {
+            return;
+        }
+        $this->db->beginTransaction();
+        try {
+            $this->db->exec("SET LOCAL signet.allow_maintenance = 'on'");
+            $this->db->prepare("DELETE FROM document_approval_steps WHERE document_id = ?")->execute([$docId]);
+            $this->db->prepare("DELETE FROM document_versions WHERE document_id = ?")->execute([$docId]);
+            $this->db->prepare("DELETE FROM notifications WHERE document_id = ?")->execute([$docId]);
+            $this->db->prepare("DELETE FROM audit_logs WHERE document_id = ?")->execute([$docId]);
+            $this->db->prepare("DELETE FROM documents WHERE id = ?")->execute([$docId]);
+            $this->db->commit();
+        } catch (\Throwable $e) {
+            if ($this->db->inTransaction()) {
+                $this->db->rollBack();
+            }
+            throw $e;
         }
     }
 }

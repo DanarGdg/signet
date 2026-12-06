@@ -24,6 +24,7 @@ class Issue03UnifiedRouteBuilderAndPersistenceTest {
             'testControllerRejectsDuplicateRolesCaseInsensitively',
             'testCreateAndUpdatePersistCustomApprovalRoutesInDatabase',
             'testEditViewRendersLoadedApprovalRoutesAndActiveTemplateMetadata',
+            'testClientSubmissionRouteRejectsRouteWithoutSignStep',
         ];
 
         foreach ($methods as $method) {
@@ -196,6 +197,19 @@ class Issue03UnifiedRouteBuilderAndPersistenceTest {
         }
         if (strpos($html, 'Sekretaris Jurusan') === false) {
             throw new RuntimeException('Langkah approval_routes dari database tidak dirender di edit.php.');
+        }
+    }
+
+    public function testClientSubmissionRouteRejectsRouteWithoutSignStep(): void {
+        $jsPath = BASE_PATH . '/public/js/staff-submission.js';
+        $js = file_get_contents($jsPath);
+        if ($js === false) {
+            throw new RuntimeException('public/js/staff-submission.js tidak ditemukan.');
+        }
+
+        if (strpos($js, "state.steps.some(function (s) { return s.action === 'sign'; })") === false
+            || strpos($js, 'Tambahkan minimal 1 langkah Tanda Tangan.') === false) {
+            throw new RuntimeException('Validasi klien pada staff-submission.js harus menolak alur tanpa langkah Tanda Tangan.');
         }
     }
 }
