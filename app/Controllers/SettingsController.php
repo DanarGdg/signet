@@ -101,13 +101,25 @@ class SettingsController extends Controller {
             }
         }
         // 2. Opsi Unggah Berkas Gambar (PNG / JPG / WEBP)
-        elseif ($method === 'upload' && isset($_FILES['signature_file']) && $_FILES['signature_file']['error'] === UPLOAD_ERR_OK) {
+        elseif ($method === 'upload' && isset($_FILES['signature_file'])) {
+            $uploadError = (int) ($_FILES['signature_file']['error'] ?? UPLOAD_ERR_NO_FILE);
+            if ($uploadError === UPLOAD_ERR_INI_SIZE || $uploadError === UPLOAD_ERR_FORM_SIZE) {
+                Flash::set('danger', 'Ukuran berkas melebihi batas maksimal 2MB.');
+                $this->redirect('/settings/signature');
+                return;
+            }
+            if ($uploadError !== UPLOAD_ERR_OK) {
+                Flash::set('warning', 'Harap pilih berkas gambar tanda tangan yang valid.');
+                $this->redirect('/settings/signature');
+                return;
+            }
+
             $file = $_FILES['signature_file'];
             $allowedTypes = ['image/png', 'image/jpeg', 'image/jpg', 'image/webp'];
             $fileMime = mime_content_type($file['tmp_name']);
 
-            if (!in_array($fileMime, $allowedTypes, true)) {
-                Flash::set('danger', 'Format berkas tidak didukung. Harap unggah gambar PNG atau JPG/JPEG.');
+            if (!in_array($fileMime, $allowedTypes, true) || @getimagesize($file['tmp_name']) === false) {
+                Flash::set('danger', 'Format berkas tidak didukung atau gambar rusak. Harap unggah gambar PNG, JPG/JPEG, atau WEBP.');
                 $this->redirect('/settings/signature');
                 return;
             }

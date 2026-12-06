@@ -197,20 +197,24 @@ window.toggleNotificationDropdown = function(event) {
     }
 };
 
+function updateNotificationBadge(unreadCount) {
+    const badge = document.getElementById('notifBadge');
+    if (!badge) return;
+    const count = Number(unreadCount) || 0;
+    badge.textContent = '';
+    badge.style.display = count > 0 ? 'block' : 'none';
+    const wrapper = badge.closest('.topbar-notification');
+    if (wrapper) {
+        wrapper.setAttribute('title', count > 0 ? `${count} notifikasi belum dibaca` : 'Notifikasi');
+    }
+}
+
 window.loadNotificationCount = async function() {
     try {
         const res = await fetch('/api/notifications');
         if (!res.ok) return;
         const data = await res.json();
-        const badge = document.getElementById('notifBadge');
-        if (badge) {
-            if (data.unread_count > 0) {
-                badge.textContent = data.unread_count > 9 ? '9+' : data.unread_count;
-                badge.style.display = 'flex';
-            } else {
-                badge.style.display = 'none';
-            }
-        }
+        updateNotificationBadge(data.unread_count);
     } catch (e) {
         // Silently fail for background check
     }
@@ -225,15 +229,7 @@ window.fetchNotificationsList = async function() {
         if (!res.ok) throw new Error('Gagal memuat notifikasi');
         const data = await res.json();
 
-        const badge = document.getElementById('notifBadge');
-        if (badge) {
-            if (data.unread_count > 0) {
-                badge.textContent = data.unread_count > 9 ? '9+' : data.unread_count;
-                badge.style.display = 'flex';
-            } else {
-                badge.style.display = 'none';
-            }
-        }
+        updateNotificationBadge(data.unread_count);
 
         if (!data.notifications || data.notifications.length === 0) {
             container.innerHTML = `

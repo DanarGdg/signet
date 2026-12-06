@@ -104,7 +104,7 @@ class AuthController extends Controller {
         }
 
         $unitModel = new AcademicUnit();
-        $units = $unitModel->all();
+        $units = $unitModel->getActiveProdis();
 
         $this->render('auth.register', [
             'title' => 'Pendaftaran Akun Mahasiswa',
@@ -128,6 +128,15 @@ class AuthController extends Controller {
         if (!$validator->validate($data, $rules)) {
             Session::set('old_input', $data);
             Session::set('form_errors', $validator->getErrors());
+            Flash::set('danger', 'Mohon lengkapi formulir dengan benar.');
+            $this->redirect('/register');
+        }
+
+        $unitModel = new AcademicUnit();
+        $selectedUnit = $unitModel->find((int) ($data['academic_unit_id'] ?? 0));
+        if (!$selectedUnit || ($selectedUnit['type'] ?? '') !== 'prodi' || (int) ($selectedUnit['is_active'] ?? 0) !== 1) {
+            Session::set('old_input', $data);
+            Session::set('form_errors', ['academic_unit_id' => 'Program studi yang dipilih tidak valid atau tidak aktif.']);
             Flash::set('danger', 'Mohon lengkapi formulir dengan benar.');
             $this->redirect('/register');
         }

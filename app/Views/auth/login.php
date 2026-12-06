@@ -7,7 +7,7 @@
 
     <!-- Teal Sub-Header Strip (Figma Node #93:12) -->
     <div class="auth-instruction-strip">
-        <span>Masukkan NIM/NIP dan password anda</span>
+        <span>Masukkan Email, NIM, atau NIP dan password anda</span>
     </div>
 
     <!-- Form Area (Figma Node #93:14) -->
@@ -17,7 +17,7 @@
         <form action="<?= base_url('/login') ?>" method="POST">
             <?= csrf_field() ?>
 
-            <!-- Input NIM / NIP -->
+            <!-- Input Email / NIM / NIP -->
             <div class="form-group">
                 <div class="auth-input-wrapper">
                     <input 
@@ -25,7 +25,7 @@
                         id="identifier" 
                         name="identifier" 
                         class="auth-input-control" 
-                        placeholder="NIM / NIP" 
+                        placeholder="Email / NIM / NIP" 
                         value="<?= e(old('identifier')) ?>" 
                         required 
                         autofocus

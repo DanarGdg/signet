@@ -42,6 +42,16 @@ class AcademicUnit extends Model {
         return $stmt->fetchAll() ?: [];
     }
 
+    public function getActiveProdis(): array {
+        $stmt = $this->db->query("
+            SELECT *
+            FROM {$this->table}
+            WHERE type = 'prodi' AND is_active = 1
+            ORDER BY name ASC
+        ");
+        return $stmt->fetchAll() ?: [];
+    }
+
     /**
      * Active homebase units with the current Kajur/Kaprodi occupancy state.
      */

@@ -42,8 +42,12 @@
         if (all) all.textContent = notifications.length;
         if (unread) unread.textContent = unreadCount;
         if (badge) {
-            badge.textContent = unreadCount > 9 ? '9+' : unreadCount;
-            badge.style.display = unreadCount > 0 ? 'flex' : 'none';
+            badge.textContent = '';
+            badge.style.display = unreadCount > 0 ? 'block' : 'none';
+            const wrapper = badge.closest('.topbar-notification');
+            if (wrapper) {
+                wrapper.setAttribute('title', unreadCount > 0 ? `${unreadCount} notifikasi belum dibaca` : 'Notifikasi');
+            }
         }
     };
 

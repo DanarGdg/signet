@@ -249,8 +249,12 @@ class SelfSignService {
         $sizeKb = max(1, (int) round($bytes / 1024));
 
         $scanResult = PdfSigner::scanMarkers($destPath);
-        $hasBothMarkers = !empty($scanResult['has_markers']);
-        $missing = $scanResult['missing'] ?? [];
+        $hasTtd = !empty($scanResult['has_ttd']);
+        $hasQr = !empty($scanResult['has_qr']);
+        $missing = [];
+        if (!$hasTtd) {
+            $missing[] = '{{ttd_saya}}';
+        }
 
         $kodePengajuan = $this->generateKodePengajuan();
         $draft = [
@@ -262,22 +266,21 @@ class SelfSignService {
             'tracking_code'   => $kodePengajuan,
             'page'            => 1,
             'position'        => 'bottom_left',
-            'has_marker'      => $hasBothMarkers,
-            'has_ttd'         => !empty($scanResult['has_ttd']),
-            'has_qr'          => !empty($scanResult['has_qr']),
+            'has_marker'      => $hasTtd,
+            'has_ttd'         => $hasTtd,
+            'has_qr'          => $hasQr,
             'markers'         => $scanResult['markers'] ?? [],
             'missing_markers' => $missing,
             'total_pages'     => $scanResult['total_pages'] ?? 1,
-            'uploaded'        => $hasBothMarkers,
+            'uploaded'        => $hasTtd,
         ];
 
-        if (!$hasBothMarkers) {
-            $missingText = !empty($missing) ? implode(' dan ', $missing) : '{{ttd_saya}} atau {{qr_verifikasi}}';
+        if (!$hasTtd) {
             return [
                 'ok'          => false,
                 'http_status' => 422,
                 'error_code'  => 'invalid_markers',
-                'message'     => "Dokumen tidak valid. Penanda {$missingText} tidak ditemukan.",
+                'message'     => 'Dokumen tidak valid. Penanda {{ttd_saya}} tidak ditemukan.',
                 'missing'     => $missing,
                 'scan'        => $scanResult,
                 'draft'       => $draft,
