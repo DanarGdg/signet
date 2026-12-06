@@ -283,6 +283,7 @@ class StaffAuditWave2FixesTest {
                 $this->db->prepare("DELETE FROM document_approval_steps WHERE document_id = ?")->execute([$createdDocId]);
                 $this->db->prepare("DELETE FROM document_versions WHERE document_id = ?")->execute([$createdDocId]);
                 $this->db->prepare("DELETE FROM notifications WHERE document_id = ?")->execute([$createdDocId]);
+                $this->db->prepare("DELETE FROM documents WHERE id = ?")->execute([$createdDocId]);
             }
         }
     }
