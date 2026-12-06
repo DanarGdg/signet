@@ -8,7 +8,6 @@ use PDO;
 
 class DocumentType extends Model {
     protected string $table = 'document_types';
-    private static bool $functionalCategoryColumnEnsured = false;
 
     public const CATEGORY_PEJABAT = 'pejabat';
     public const CATEGORY_LANGSUNG_DOSEN = 'langsung_dosen';
@@ -773,7 +772,6 @@ class DocumentType extends Model {
      * Jika $managedUnitIds diberikan, tipe di luar unit tersebut dianggap tidak ada.
      */
     public function getTypeWithRoute(int $id, ?array $managedUnitIds = null): ?array {
-        $this->ensureFunctionalCategoryColumn();
         $sql = "
             SELECT dt.*,
                    au.name AS academic_unit_name,
@@ -797,9 +795,7 @@ class DocumentType extends Model {
         $res['is_active'] = (int) ($res['is_active'] ?? 1);
         $res['academic_unit_id'] = isset($res['academic_unit_id']) ? (int) $res['academic_unit_id'] : null;
         $res['review_scope'] = (string) ($res['review_scope'] ?? 'prodi');
-        $res['category_badge'] = !empty($res['functional_category'])
-            ? (string) $res['functional_category']
-            : DocumentTemplate::resolveCategoryBadge((string) $res['name'], (string) $res['category']);
+        $res['category_badge'] = $this->resolveFunctionalCategoryBadge($res);
         $res['flow_type'] = $this->isDirectFlow($res) ? 'direct_lecturer' : 'steps';
         $res['examiner'] = ($res['flow_type'] === 'direct_lecturer' || $res['review_scope'] === 'none')
             ? '-'
@@ -1042,7 +1038,6 @@ class DocumentType extends Model {
         ?string $status = null,
         ?array $managedUnitIds = null
     ): array {
-        $this->ensureFunctionalCategoryColumn();
         $sql = "
             SELECT dt.*,
                    au.name AS unit_name,
@@ -1096,9 +1091,7 @@ class DocumentType extends Model {
         foreach ($rows as $row) {
             $docId = (int) $row['id'];
             $name = (string) $row['name'];
-            $catBadge = !empty($row['functional_category'])
-                ? (string) $row['functional_category']
-                : DocumentTemplate::resolveCategoryBadge($name, (string) $row['category']);
+            $catBadge = $this->resolveFunctionalCategoryBadge($row);
 
             if (!empty($category) && $category !== 'semua' && $category !== 'Semua') {
                 if (strtolower($catBadge) !== strtolower($category)) {
@@ -1252,7 +1245,6 @@ class DocumentType extends Model {
         $reviewScope = $this->resolveReviewScope($data, $unit);
         $this->assertScopeMatchesUnit($reviewScope, $unit);
 
-        $this->ensureFunctionalCategoryColumn();
         $categoryEnum = $reviewScope === 'dosen' ? 'langsung_dosen' : 'pejabat';
         $requiresLetterNumber = $categoryEnum === 'pejabat' ? 1 : 0;
         $functionalCategory = $this->normalizeFunctionalCategory($data['functional_category'] ?? null);
@@ -1344,7 +1336,6 @@ class DocumentType extends Model {
         $reviewScope = $this->resolveReviewScope($data, $unit);
         $this->assertScopeMatchesUnit($reviewScope, $unit);
 
-        $this->ensureFunctionalCategoryColumn();
         $categoryEnum = $reviewScope === 'dosen' ? 'langsung_dosen' : 'pejabat';
         $requiresLetterNumber = $categoryEnum === 'pejabat' ? 1 : 0;
         $functionalCategory = array_key_exists('functional_category', $data)
@@ -1696,16 +1687,14 @@ class DocumentType extends Model {
         return (int) $stmt->fetchColumn() > 0;
     }
 
-    private function ensureFunctionalCategoryColumn(): void {
-        if (self::$functionalCategoryColumnEnsured) {
-            return;
+    private function resolveFunctionalCategoryBadge(array $row): string {
+        if (!empty($row['functional_category'])) {
+            return (string) $row['functional_category'];
         }
-        try {
-            $this->db->exec("ALTER TABLE {$this->table} ADD COLUMN IF NOT EXISTS functional_category VARCHAR(50) NULL");
-        } catch (\Throwable $e) {
-            // Abaikan bila hak DDL dibatasi; kolom sudah tersedia via schema.sql
-        }
-        self::$functionalCategoryColumnEnsured = true;
+        return DocumentTemplate::resolveCategoryBadge(
+            (string) ($row['name'] ?? ''),
+            (string) ($row['category'] ?? '')
+        );
     }
 
     private function normalizeFunctionalCategory(mixed $value): ?string {

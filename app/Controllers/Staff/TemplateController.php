@@ -65,16 +65,11 @@ class TemplateController extends Controller {
      * Tampilkan riwayat versi update template surat (Figma #268:794)
      */
     public function versions(Request $request, Response $response, string $id): void {
-        $templateId = $this->parsePositiveInt32Id($id);
-        if ($templateId === null) {
-            Flash::set('danger', 'ID template tidak valid.');
-            $this->redirect('/staff/templates');
-            return;
-        }
-        $resolved = $this->resolveAuthorizedTemplate($request, $response, $templateId);
+        $resolved = $this->resolveAuthorizedTemplate($request, $response, $id);
         if ($resolved === null) {
             return;
         }
+        $templateId = $resolved['templateId'];
         $template = $resolved['template'];
 
         $versions = (new DocumentTemplate())->getVersions($templateId);
@@ -159,16 +154,11 @@ class TemplateController extends Controller {
      * Unggah versi baru template surat (Modal Unggah Versi Baru - Figma #281:4669)
      */
     public function uploadVersion(Request $request, Response $response, string $id): void {
-        $templateId = $this->parsePositiveInt32Id($id);
-        if ($templateId === null) {
-            Flash::set('danger', 'ID template tidak valid.');
-            $this->redirect('/staff/templates');
-            return;
-        }
-        $resolved = $this->resolveAuthorizedTemplate($request, $response, $templateId);
+        $resolved = $this->resolveAuthorizedTemplate($request, $response, $id);
         if ($resolved === null) {
             return;
         }
+        $templateId = $resolved['templateId'];
         $user = $resolved['user'];
         $template = $resolved['template'];
 
@@ -223,16 +213,11 @@ class TemplateController extends Controller {
      * Jadikan versi tertentu sebagai versi aktif (Figma #268:936)
      */
     public function activateVersion(Request $request, Response $response, string $id, string $versionId): void {
-        $templateId = $this->parsePositiveInt32Id($id);
-        if ($templateId === null) {
-            Flash::set('danger', 'ID template tidak valid.');
-            $this->redirect('/staff/templates');
-            return;
-        }
-        $resolved = $this->resolveAuthorizedTemplate($request, $response, $templateId);
+        $resolved = $this->resolveAuthorizedTemplate($request, $response, $id);
         if ($resolved === null) {
             return;
         }
+        $templateId = $resolved['templateId'];
 
         $verId = $this->parsePositiveInt32Id($versionId);
         if ($verId === null) {
@@ -257,13 +242,7 @@ class TemplateController extends Controller {
      * Download template berkas aktif
      */
     public function download(Request $request, Response $response, string $id): void {
-        $templateId = $this->parsePositiveInt32Id($id);
-        if ($templateId === null) {
-            $response->setStatusCode(404);
-            $this->render('errors.404', [], 'none');
-            return;
-        }
-        $resolved = $this->resolveAuthorizedTemplate($request, $response, $templateId, true);
+        $resolved = $this->resolveAuthorizedTemplate($request, $response, $id, true);
         if ($resolved === null) {
             return;
         }
@@ -277,15 +256,15 @@ class TemplateController extends Controller {
      * Download versi template tertentu
      */
     public function downloadVersion(Request $request, Response $response, string $id, string $versionId): void {
-        $templateId = $this->parsePositiveInt32Id($id);
-        $verId = $this->parsePositiveInt32Id($versionId);
-        if ($templateId === null || $verId === null) {
-            $response->setStatusCode(404);
-            $this->render('errors.404', [], 'none');
+        $resolved = $this->resolveAuthorizedTemplate($request, $response, $id, true);
+        if ($resolved === null) {
             return;
         }
-        $resolved = $this->resolveAuthorizedTemplate($request, $response, $templateId, true);
-        if ($resolved === null) {
+        $templateId = $resolved['templateId'];
+        $verId = $this->parsePositiveInt32Id($versionId);
+        if ($verId === null) {
+            $response->setStatusCode(404);
+            $this->render('errors.404', [], 'none');
             return;
         }
 
@@ -303,13 +282,25 @@ class TemplateController extends Controller {
     }
 
     /**
-     * Memastikan pengguna berhak mengakses template dalam lingkup unit akademiknya (ADR-0010).
+     * Memastikan ID template valid (INT32) dan pengguna berhak mengaksesnya dalam lingkup unit akademiknya (ADR-0010).
      *
-     * @return array{user: array<string, mixed>, template: array<string, mixed>}|null
+     * @return array{user: array<string, mixed>, template: array<string, mixed>, templateId: int}|null
      */
-    private function resolveAuthorizedTemplate(Request $request, Response $response, int $templateId, bool $isDownload = false): ?array {
+    private function resolveAuthorizedTemplate(Request $request, Response $response, string $rawId, bool $isDownload = false): ?array {
         $user = $this->requireAuthenticatedRole($request, $response, 'staff_tu');
         if ($user === null) {
+            return null;
+        }
+
+        $templateId = $this->parsePositiveInt32Id($rawId);
+        if ($templateId === null) {
+            if ($isDownload) {
+                $response->setStatusCode(404);
+                $this->render('errors.404', [], 'none');
+            } else {
+                Flash::set('danger', 'ID template tidak valid.');
+                $this->redirect('/staff/templates');
+            }
             return null;
         }
 
@@ -339,8 +330,9 @@ class TemplateController extends Controller {
         }
 
         return [
-            'user'     => $user,
-            'template' => $template,
+            'user'       => $user,
+            'template'   => $template,
+            'templateId' => $templateId,
         ];
     }
 

@@ -8,6 +8,7 @@ use PDO;
 
 class AuditLog extends Model {
     protected string $table = 'audit_logs';
+    private const FLOW_MUTATION_ACTIONS_SQL = "('CUSTOMIZE_APPROVAL_ROUTE', 'customize_approval_route', 'UPDATE_FLOW', 'update_flow', 'WORKFLOW_CHANGE', 'workflow_change', 'FORWARD_DOCUMENT', 'forward_document')";
 
     /**
      * Membaca rekam jejak aktivitas audit sistem dari tabel audit_logs dengan relasi lengkap
@@ -53,6 +54,8 @@ class AuditLog extends Model {
             $periodeWhere = "WHERE a.created_at >= NOW() - INTERVAL '{$days} days'";
         }
 
+        $flowActionsSql = self::FLOW_MUTATION_ACTIONS_SQL;
+
         $sql = "
             SELECT 
                 COUNT(CASE WHEN (
@@ -60,7 +63,7 @@ class AuditLog extends Model {
                 ) THEN 1 END) AS count_pengaturan,
 
                 COUNT(CASE WHEN (
-                    a.action IN ('CUSTOMIZE_APPROVAL_ROUTE', 'customize_approval_route', 'UPDATE_FLOW', 'update_flow', 'WORKFLOW_CHANGE', 'workflow_change', 'FORWARD_DOCUMENT', 'forward_document')
+                    a.action IN {$flowActionsSql}
                 ) THEN 1 END) AS count_alur,
 
                 COUNT(CASE WHEN (
@@ -88,12 +91,12 @@ class AuditLog extends Model {
                 ) THEN 1 END) AS count_sub_alur,
 
                 COUNT(CASE WHEN (
-                    a.action IN ('CUSTOMIZE_APPROVAL_ROUTE', 'customize_approval_route', 'UPDATE_FLOW', 'update_flow', 'WORKFLOW_CHANGE', 'workflow_change', 'FORWARD_DOCUMENT', 'forward_document')
+                    a.action IN {$flowActionsSql}
                     AND (a.document_id IS NOT NULL OR a.changes_json LIKE '%per_dokumen%')
                 ) THEN 1 END) AS count_alur_per_dokumen,
 
                 COUNT(CASE WHEN (
-                    a.action IN ('CUSTOMIZE_APPROVAL_ROUTE', 'customize_approval_route', 'UPDATE_FLOW', 'update_flow', 'WORKFLOW_CHANGE', 'workflow_change', 'FORWARD_DOCUMENT', 'forward_document')
+                    a.action IN {$flowActionsSql}
                     AND (a.document_id IS NULL AND (a.changes_json IS NULL OR a.changes_json NOT LIKE '%per_dokumen%'))
                 ) THEN 1 END) AS count_alur_default
 
@@ -200,7 +203,7 @@ class AuditLog extends Model {
                 $where[] = "LOWER(a.action) NOT IN ('batch_submit_document', 'submit_document', 'batch_submission', 'create_submission_on_behalf', 'self_sign', 'self_sign.signed', 'withdraw_document', 'cancel_lecturer_request', 'submit_lecturer_request', 'sign_digital', 'allocate_number', 'update_flow', 'workflow_change', 'customize_approval_route', 'forward_document')";
             }
         } elseif ($tab === 'alur') {
-            $where[] = "a.action IN ('CUSTOMIZE_APPROVAL_ROUTE', 'customize_approval_route', 'UPDATE_FLOW', 'update_flow', 'WORKFLOW_CHANGE', 'workflow_change', 'FORWARD_DOCUMENT', 'forward_document')";
+            $where[] = "a.action IN " . self::FLOW_MUTATION_ACTIONS_SQL;
 
             if ($subtab === 'per_dokumen') {
                 $where[] = "(a.document_id IS NOT NULL OR a.changes_json LIKE '%per_dokumen%')";
