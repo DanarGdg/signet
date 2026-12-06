@@ -1183,8 +1183,8 @@ vm.runInThisContext(fs.readFileSync(process.argv[2], 'utf8'), { filename: 'app.j
     if (!calls[0] || calls[0].url !== '/signet/api/notifications') {
         throw new Error('fetchNotificationsList tidak memakai base_url /signet: ' + JSON.stringify(calls[0]));
     }
-    if (!container.innerHTML.includes('/signet/staff/queue/detail/88') || !container.innerHTML.includes('markNotificationRead')) {
-        throw new Error('Item notifikasi tidak menautkan ke target_url dokumen atau tidak mendukung markNotificationRead satuan: ' + container.innerHTML);
+    if (!container.innerHTML.includes('/signet/staff/queue/detail/88') || !container.innerHTML.includes('markNotificationRead') || !container.innerHTML.includes("this.getAttribute('href')")) {
+        throw new Error('Item notifikasi tidak menautkan ke target_url dokumen, tidak memakai this.getAttribute(href), atau tidak mendukung markNotificationRead satuan: ' + container.innerHTML);
     }
 
     await window.markNotificationRead(55);

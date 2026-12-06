@@ -26,6 +26,24 @@ class DocumentTypeController extends Controller {
     ];
 
     /**
+     * Predikat tunggal apakah profil Staff TU berwenang atas menu Jenis Dokumen (Staff TU Jurusan non-Keuangan).
+     * Dipakai bersama oleh evaluasi otorisasi controller dan visibilitas menu sidebar-staff.php.
+     *
+     * @param array<string, mixed>|null $user
+     */
+    public static function isJurusanStaffCategory(?array $user): bool {
+        if (!is_array($user)) {
+            return false;
+        }
+        $serviceCat = (string) ($user['service_category'] ?? $user['staff_service_category'] ?? '');
+        $unitType = (string) ($user['academic_unit_type'] ?? '');
+        $isKeuangan = stripos($serviceCat, 'Keuangan') !== false;
+        $isProdi = stripos($serviceCat, 'Prodi') !== false;
+        return !$isKeuangan && !$isProdi
+            && ((stripos($serviceCat, 'Jurusan') !== false) || $unitType === 'jurusan');
+    }
+
+    /**
      * Mengevaluasi hak akses Staff TU Jurusan untuk seluruh aksi Jenis Dokumen (HTML & AJAX).
      *
      * @return array{allowed: bool, status: int, message: string, user: array<string, mixed>|null}
@@ -50,14 +68,7 @@ class DocumentTypeController extends Controller {
             ];
         }
 
-        $serviceCat = (string) ($user['service_category'] ?? $user['staff_service_category'] ?? '');
-        $unitType = (string) ($user['academic_unit_type'] ?? '');
-        $isKeuangan = stripos($serviceCat, 'Keuangan') !== false;
-        $isProdi = stripos($serviceCat, 'Prodi') !== false;
-        $isJurusanAdmin = !$isKeuangan && !$isProdi
-            && ((stripos($serviceCat, 'Jurusan') !== false) || $unitType === 'jurusan');
-
-        if (!$isJurusanAdmin) {
+        if (!self::isJurusanStaffCategory($user)) {
             return [
                 'allowed' => false,
                 'status'  => 403,

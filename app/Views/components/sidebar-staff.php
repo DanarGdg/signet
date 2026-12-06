@@ -2,13 +2,8 @@
 $currentPath = (new \Core\Request())->getPath();
 $currentUser = auth_user();
 
-// Tentukan apakah user adalah Staff TU Jurusan (konsisten dengan DocumentTypeController::checkAccess)
-$serviceCat = (string) ($currentUser['service_category'] ?? $currentUser['staff_service_category'] ?? '');
-$unitType = (string) ($currentUser['academic_unit_type'] ?? 'prodi');
-$isKeuangan = stripos($serviceCat, 'Keuangan') !== false;
-$isProdi = stripos($serviceCat, 'Prodi') !== false;
-$isJurusanAdmin = !$isKeuangan && !$isProdi
-    && (stripos($serviceCat, 'Jurusan') !== false || $unitType === 'jurusan');
+// Tentukan apakah user adalah Staff TU Jurusan (predikat bersama dengan DocumentTypeController::checkAccess)
+$isJurusanAdmin = \App\Controllers\Staff\DocumentTypeController::isJurusanStaffCategory($currentUser);
 ?>
 <aside class="sidebar">
     <div class="sidebar-logo">

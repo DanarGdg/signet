@@ -354,7 +354,6 @@ window.fetchNotificationsList = async function() {
             const isRead = Number(n.is_read) === 1 || n.is_read === true;
             const targetUrl = n.target_url ? String(n.target_url) : '';
             const safeTargetUrl = escapeHtml(targetUrl);
-            const safeTargetArg = targetUrl.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
             const bgColor = isRead ? '#FFFFFF' : '#F0F9FC';
             const titleWeight = isRead ? '500' : '700';
 
@@ -367,14 +366,14 @@ window.fetchNotificationsList = async function() {
             `;
 
             const bodyLinkHtml = targetUrl
-                ? `<a href="${safeTargetUrl}" class="notif-item-link" onclick="return handleNotificationItemClick(event, ${notifId}, '${safeTargetArg}', ${isRead ? 'true' : 'false'})" style="display: block; text-decoration: none; color: inherit;">${headerHtml}</a>`
+                ? `<a href="${safeTargetUrl}" class="notif-item-link" onclick="return handleNotificationItemClick(event, ${notifId}, this.getAttribute('href'), ${isRead ? 'true' : 'false'})" style="display: block; text-decoration: none; color: inherit;">${headerHtml}</a>`
                 : `<div>${headerHtml}</div>`;
 
             const actionRowHtml = `
                 <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 4px;">
                     <span style="font-size: 11px; color: var(--text-muted);">${escapeHtml(n.created_at || '')}</span>
                     <div style="display: inline-flex; align-items: center; gap: 10px;">
-                        ${targetUrl ? `<a href="${safeTargetUrl}" onclick="return handleNotificationItemClick(event, ${notifId}, '${safeTargetArg}', ${isRead ? 'true' : 'false'})" style="font-size: 11px; font-weight: 600; color: var(--primary); text-decoration: none;">Lihat Detail</a>` : ''}
+                        ${targetUrl ? `<a href="${safeTargetUrl}" onclick="return handleNotificationItemClick(event, ${notifId}, this.getAttribute('href'), ${isRead ? 'true' : 'false'})" style="font-size: 11px; font-weight: 600; color: var(--primary); text-decoration: none;">Lihat Detail</a>` : ''}
                         ${!isRead ? `<button type="button" onclick="markNotificationRead(${notifId}, event)" style="background: none; border: none; padding: 0; font-size: 11px; font-weight: 600; color: #5B6B82; cursor: pointer;">Tandai dibaca</button>` : ''}
                     </div>
                 </div>
