@@ -147,7 +147,7 @@ class SubmissionController extends Controller {
         $defaultStepsByType = [];
         foreach ($documentTypes as $type) {
             $typeId = (int) $type['id'];
-            $templatesByType[$typeId]    = $this->model->templatesFor($typeId, $ctx['unit_ids']);
+            $templatesByType[$typeId]    = $this->model->templatesFor($typeId, $ctx['doc_type_unit_ids']);
             $defaultStepsByType[$typeId] = $this->model->defaultStepsFor(
                 $typeId,
                 $ctx['jurusan_unit_ids'],

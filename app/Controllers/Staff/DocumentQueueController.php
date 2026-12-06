@@ -44,8 +44,8 @@ class DocumentQueueController extends Controller {
         $user   = Session::get('user') ?? $this->userModel->find($userId) ?? [];
         $ctx    = $this->staffSubmissionModel->staffContext($userId);
 
-        $unitId = (int) ($ctx['unit_id'] ?? ($user['academic_unit_id'] ?? 1));
-        $academicUnit = $this->academicUnitModel->find($unitId);
+        $unitId = (int) ($ctx['unit_id'] ?? ($user['academic_unit_id'] ?? 0));
+        $academicUnit = $unitId > 0 ? $this->academicUnitModel->find($unitId) : null;
         if (!$academicUnit && $ctx !== null) {
             $academicUnit = [
                 'id'   => $unitId,
@@ -83,14 +83,14 @@ class DocumentQueueController extends Controller {
     /**
      * Menolak akses lintas unit untuk Staff TU.
      */
-    private function staffScopeDenied(int $documentId, array $user): bool {
+    private function staffScopeDenied(int $documentId, array $user, bool $enforceQueueScope = false): bool {
         $role = (string) ($user['role'] ?? Session::get('role') ?? '');
         if ($role !== 'staff_tu') {
             return false;
         }
 
         $userId = (int) ($user['id'] ?? Session::get('user_id') ?? 0);
-        return !$this->documentModel->staffCanAccessDocument($documentId, $userId);
+        return !$this->documentModel->staffCanAccessDocument($documentId, $userId, $enforceQueueScope);
     }
 
     /**
@@ -219,7 +219,7 @@ class DocumentQueueController extends Controller {
         $doc = $this->documentModel->find($docId);
         $user = Session::get('user') ?? $this->userModel->find((int) Session::get('user_id')) ?? [];
 
-        if (!$doc || $this->staffScopeDenied($docId, $user)) {
+        if (!$doc || $this->staffScopeDenied($docId, $user, true)) {
             $response->status(404)->json([
                 'success' => false,
                 'message' => 'Dokumen tidak ditemukan.',
@@ -258,7 +258,7 @@ class DocumentQueueController extends Controller {
         $docId = (int) $id;
         $doc = $this->documentModel->find($docId);
 
-        if (!$doc || $this->staffScopeDenied($docId, $user)) {
+        if (!$doc || $this->staffScopeDenied($docId, $user, true)) {
             $this->flash('danger', 'Dokumen tidak ditemukan.');
             $this->redirect('/staff/queue');
             return;

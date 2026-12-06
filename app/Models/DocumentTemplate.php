@@ -88,13 +88,11 @@ class DocumentTemplate extends Model {
               AND dty.is_active = 1
               AND (
                   dt.academic_unit_id IS NULL
-                  OR dt.academic_unit_id = 1
                   OR dt.academic_unit_id = student_unit.id
                   OR (student_unit.type = 'prodi' AND dt.academic_unit_id = student_unit.parent_id)
               )
               AND (
                   dty.academic_unit_id IS NULL
-                  OR dty.academic_unit_id = 1
                   OR dty.academic_unit_id = student_unit.id
                   OR (student_unit.type = 'prodi' AND dty.academic_unit_id = student_unit.parent_id)
               )
@@ -295,6 +293,7 @@ class DocumentTemplate extends Model {
         return [
             'id'                   => (int) $row['id'],
             'document_type_id'     => (int) $row['document_type_id'],
+            'academic_unit_id'     => isset($row['academic_unit_id']) ? (int) $row['academic_unit_id'] : null,
             'name'                 => $row['name'],
             'category_badge'       => $catBadge,
             'file_name'            => $fileName,
@@ -317,9 +316,25 @@ class DocumentTemplate extends Model {
     private function buildStaffTemplateWhere(?string $search = null, ?int $unitId = null): array {
         $where = " WHERE dt.is_active = 1";
         $params = [];
-        if ($unitId !== null && $unitId > 0) {
-            $where .= " AND (dt.academic_unit_id IS NULL OR dt.academic_unit_id = :unit_id OR dt.academic_unit_id = 1)";
-            $params['unit_id'] = $unitId;
+        if ($unitId !== null) {
+            if ($unitId <= 0) {
+                $where .= " AND 1 = 0";
+            } else {
+                $where .= " AND EXISTS (
+                    SELECT 1 FROM academic_units sau
+                    WHERE sau.id = :scope_staff_unit_id
+                      AND (
+                          dt.academic_unit_id IS NULL
+                          OR dt.academic_unit_id = sau.id
+                          OR (LOWER(sau.type) = 'prodi' AND dt.academic_unit_id = sau.parent_id)
+                          OR (LOWER(sau.type) = 'jurusan' AND dt.academic_unit_id IN (
+                              SELECT child_au.id FROM academic_units child_au
+                              WHERE child_au.parent_id = sau.id
+                          ))
+                      )
+                )";
+                $params['scope_staff_unit_id'] = $unitId;
+            }
         }
         if (!empty($search)) {
             $where .= " AND (dt.name ILIKE :search_name OR dt.description ILIKE :search_desc OR dt.file_path ILIKE :search_file)";
@@ -498,13 +513,11 @@ class DocumentTemplate extends Model {
                   AND dty.is_active = 1
                   AND (
                       dt.academic_unit_id IS NULL
-                      OR dt.academic_unit_id = 1
                       OR dt.academic_unit_id = student_unit.id
                       OR (student_unit.type = 'prodi' AND dt.academic_unit_id = student_unit.parent_id)
                   )
                   AND (
                       dty.academic_unit_id IS NULL
-                      OR dty.academic_unit_id = 1
                       OR dty.academic_unit_id = student_unit.id
                       OR (student_unit.type = 'prodi' AND dty.academic_unit_id = student_unit.parent_id)
                   )
@@ -610,11 +623,69 @@ class DocumentTemplate extends Model {
     }
 
     /**
-     * Memeriksa apakah template berada dalam lingkup unit akademik Staff TU (ADR-0010).
+     * Memeriksa apakah Staff TU berhak membaca/mengunduh template dalam lingkup unit akademiknya (ADR-0010 & ADR-0013).
+     * - Staff TU Jurusan: global (NULL), unit jurusannya, dan seluruh prodi anak di bawah jurusannya.
+     * - Staff TU Program Studi: global (NULL), unit prodi-nya sendiri, dan Jurusan induknya.
      */
     public function staffCanAccessTemplate(int $templateId, int $staffUnitId): bool {
-        if ($templateId <= 0 || $staffUnitId <= 0) {
+        $row = $this->fetchTemplateUnitRelation($templateId, $staffUnitId);
+        if ($row === null) {
             return false;
+        }
+
+        $tplUnitId = isset($row['academic_unit_id']) ? (int) $row['academic_unit_id'] : 0;
+        if ($tplUnitId === 0 || $tplUnitId === $staffUnitId) {
+            return true;
+        }
+
+        $staffUnitType = strtolower((string) ($row['staff_unit_type'] ?? ''));
+
+        // Staff TU Jurusan dapat mengakses template prodi di bawah jurusannya
+        if ($staffUnitType === 'jurusan' && (int) ($row['tpl_parent_id'] ?? 0) === $staffUnitId) {
+            return true;
+        }
+
+        // Staff TU Program Studi dapat membaca/mengunduh template Jurusan induknya
+        if ($staffUnitType === 'prodi' && $tplUnitId > 0 && $tplUnitId === (int) ($row['staff_parent_id'] ?? 0)) {
+            return true;
+        }
+
+        return false;
+    }
+
+    /**
+     * Memeriksa apakah Staff TU berhak memodifikasi/mengaktifkan versi template (mutasi).
+     * - Staff TU Jurusan: global (NULL), unit jurusannya, dan seluruh prodi anak di bawah jurusannya.
+     * - Staff TU Program Studi: hanya template milik unit prodi-nya sendiri (diblokir untuk global NULL maupun Jurusan induk).
+     */
+    public function staffCanManageTemplate(int $templateId, int $staffUnitId): bool {
+        $row = $this->fetchTemplateUnitRelation($templateId, $staffUnitId);
+        if ($row === null) {
+            return false;
+        }
+
+        $tplUnitId = isset($row['academic_unit_id']) ? (int) $row['academic_unit_id'] : 0;
+        $staffUnitType = strtolower((string) ($row['staff_unit_type'] ?? ''));
+
+        if ($staffUnitType === 'jurusan') {
+            return $tplUnitId === 0
+                || $tplUnitId === $staffUnitId
+                || (int) ($row['tpl_parent_id'] ?? 0) === $staffUnitId;
+        }
+
+        if ($staffUnitType === 'prodi') {
+            return $tplUnitId > 0 && $tplUnitId === $staffUnitId;
+        }
+
+        return false;
+    }
+
+    /**
+     * @return array<string, mixed>|null
+     */
+    private function fetchTemplateUnitRelation(int $templateId, int $staffUnitId): ?array {
+        if ($templateId <= 0 || $staffUnitId <= 0) {
+            return null;
         }
 
         $stmt = $this->db->prepare("
@@ -628,21 +699,7 @@ class DocumentTemplate extends Model {
         ");
         $stmt->execute(['tid' => $templateId, 'staff_unit_id' => $staffUnitId]);
         $row = $stmt->fetch(\PDO::FETCH_ASSOC);
-        if (!$row) {
-            return false;
-        }
-
-        $tplUnitId = isset($row['academic_unit_id']) ? (int) $row['academic_unit_id'] : 0;
-        if ($tplUnitId === 0 || $tplUnitId === $staffUnitId) {
-            return true;
-        }
-
-        // Staff TU Jurusan dapat mengakses template prodi di bawah jurusannya
-        if (strtolower((string) ($row['staff_unit_type'] ?? '')) === 'jurusan' && (int) ($row['tpl_parent_id'] ?? 0) === $staffUnitId) {
-            return true;
-        }
-
-        return false;
+        return $row ?: null;
     }
 
     /**

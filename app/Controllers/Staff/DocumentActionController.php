@@ -32,7 +32,7 @@ class DocumentActionController extends Controller {
             return false;
         }
 
-        return !$this->documentModel->staffCanAccessDocument($documentId, (int) Session::get('user_id'));
+        return !$this->documentModel->staffCanAccessDocument($documentId, (int) Session::get('user_id'), true);
     }
 
     /**

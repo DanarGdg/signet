@@ -44,9 +44,125 @@ class AuditLog extends Model {
     }
 
     /**
-     * Menghitung total rekam jejak audit nyata per tab dan per sub-filter kategori.
+     * Join standar untuk menautkan log audit ke aktor, dokumen, dan Unit Akademik efektif.
      */
-    public function getActivityLogCounts(): array {
+    private function buildStaffScopeJoins(): string {
+        return "
+            LEFT JOIN users u ON a.user_id = u.id
+            LEFT JOIN students st ON u.id = st.user_id
+            LEFT JOIN lecturers l ON u.id = l.user_id
+            LEFT JOIN staff s ON u.id = s.user_id
+            LEFT JOIN admins adm ON u.id = adm.user_id
+            LEFT JOIN documents d ON a.document_id = d.id
+            LEFT JOIN students d_stu ON d.applicant_user_id = d_stu.user_id AND d.applicant_type = 'mahasiswa'
+            LEFT JOIN lecturers d_lect ON d.applicant_user_id = d_lect.user_id AND d.applicant_type = 'dosen'
+            LEFT JOIN academic_units au_doc ON au_doc.id = COALESCE(d.applicant_academic_unit_id, d_stu.academic_unit_id, d_lect.academic_unit_id)
+            LEFT JOIN academic_units au_log ON au_log.id = COALESCE(a.academic_unit_id, st.academic_unit_id, l.academic_unit_id, s.academic_unit_id)
+        ";
+    }
+
+    /**
+     * Predikat isolasi Unit Akademik, peran, dan privasi untuk Riwayat & Log Staff TU:
+     * - Mengecualikan seluruh log Master Admin (role maupun prefix action master_admin.*).
+     * - Mengecualikan aktivitas privat PIN & spesimen TTD pengguna lain.
+     * - Staff TU Jurusan: seluruh unit dalam Jurusan induknya.
+     * - Staff TU Program Studi: unit prodi-nya + log alur dokumen/permintaan Dosen dalam Jurusan induknya.
+     * - Fail-closed bila unit tidak valid (0).
+     *
+     * @param array<string, mixed>|null $unitScope
+     * @param array<string, mixed> $bindings
+     */
+    private function buildStaffScopeWhere(?array $unitScope, array &$bindings): ?string {
+        if ($unitScope === null) {
+            return null;
+        }
+
+        $unitType = strtolower(trim((string) ($unitScope['unit_type'] ?? 'prodi')));
+        $unitId = (int) ($unitScope['unit_id'] ?? 0);
+        $jurusanId = (int) ($unitScope['jurusan_id'] ?? ($unitType === 'jurusan' ? $unitId : 0));
+        $viewerUserId = (int) ($unitScope['viewer_user_id'] ?? $unitScope['user_id'] ?? 0);
+
+        if ($unitType === 'jurusan') {
+            if ($jurusanId <= 0) {
+                return '1 = 0';
+            }
+            $bindings['scope_j_doc_1'] = $jurusanId;
+            $bindings['scope_j_doc_2'] = $jurusanId;
+            $bindings['scope_j_log_1'] = $jurusanId;
+            $bindings['scope_j_log_2'] = $jurusanId;
+
+            $unitClause = "(
+                (a.document_id IS NOT NULL AND (au_doc.id = :scope_j_doc_1 OR au_doc.parent_id = :scope_j_doc_2))
+                OR (a.document_id IS NULL AND (au_log.id = :scope_j_log_1 OR au_log.parent_id = :scope_j_log_2))
+            )";
+        } else {
+            if ($unitId <= 0 || $jurusanId <= 0) {
+                return '1 = 0';
+            }
+            $bindings['scope_p_doc_unit'] = $unitId;
+            $bindings['scope_p_doc_j1']   = $jurusanId;
+            $bindings['scope_p_doc_j2']   = $jurusanId;
+            $bindings['scope_p_log_unit'] = $unitId;
+            $bindings['scope_p_log_j1']   = $jurusanId;
+            $bindings['scope_p_log_j2']   = $jurusanId;
+
+            $unitClause = "(
+                (
+                    a.document_id IS NOT NULL
+                    AND (
+                        (d.applicant_type IN ('mahasiswa', 'unit_internal') AND au_doc.id = :scope_p_doc_unit)
+                        OR (
+                            d.applicant_type = 'dosen'
+                            AND (au_doc.id = :scope_p_doc_j1 OR au_doc.parent_id = :scope_p_doc_j2)
+                        )
+                    )
+                )
+                OR (
+                    a.document_id IS NULL
+                    AND (
+                        au_log.id = :scope_p_log_unit
+                        OR (
+                            a.action IN ('SUBMIT_LECTURER_REQUEST', 'CANCEL_LECTURER_REQUEST', 'FULFILL_LECTURER_REQUEST')
+                            AND (au_log.id = :scope_p_log_j1 OR au_log.parent_id = :scope_p_log_j2)
+                        )
+                    )
+                )
+            )";
+        }
+
+        $bindings['scope_viewer_uid_1'] = $viewerUserId;
+        $bindings['scope_viewer_uid_2'] = $viewerUserId;
+
+        $excludeMasterAdmin = "COALESCE(u.role, '') <> 'master_admin' AND LOWER(COALESCE(a.action, '')) NOT LIKE 'master_admin.%'";
+        $excludeOtherPrivateCredentials = "NOT (
+            (
+                LOWER(COALESCE(a.action, '')) IN (
+                    'settings.pin_updated',
+                    'settings.signature_updated',
+                    'dosen.settings.pin_updated',
+                    'dosen.settings.signature_updated'
+                )
+                OR LOWER(COALESCE(a.action, '')) LIKE 'settings.%pin%'
+                OR LOWER(COALESCE(a.action, '')) LIKE 'settings.%signature%'
+                OR LOWER(COALESCE(a.action, '')) LIKE 'dosen.settings.%pin%'
+                OR LOWER(COALESCE(a.action, '')) LIKE 'dosen.settings.%signature%'
+            )
+            AND (:scope_viewer_uid_1 <= 0 OR a.user_id IS NULL OR a.user_id <> :scope_viewer_uid_2)
+        )";
+
+        return "({$excludeMasterAdmin}) AND ({$excludeOtherPrivateCredentials}) AND ({$unitClause})";
+    }
+
+    /**
+     * Menghitung total rekam jejak audit nyata per tab dan per sub-filter kategori.
+     *
+     * @param array<string, mixed>|null $unitScope
+     */
+    public function getActivityLogCounts(?array $unitScope = null): array {
+        $bindings = [];
+        $scopeWhere = $this->buildStaffScopeWhere($unitScope, $bindings);
+        $whereSql = $scopeWhere !== null ? " WHERE {$scopeWhere}" : '';
+
         $sql = "
             SELECT 
                 COUNT(CASE WHEN (
@@ -93,10 +209,16 @@ class AuditLog extends Model {
                 ) THEN 1 END) AS count_alur_default
 
             FROM {$this->table} a
-            LEFT JOIN documents d ON a.document_id = d.id
+            {$this->buildStaffScopeJoins()}
+            {$whereSql}
         ";
 
-        $res = $this->db->query($sql)->fetch(PDO::FETCH_ASSOC) ?: [];
+        $stmt = $this->db->prepare($sql);
+        foreach ($bindings as $key => $val) {
+            $stmt->bindValue(":{$key}", $val);
+        }
+        $stmt->execute();
+        $res = $stmt->fetch(PDO::FETCH_ASSOC) ?: [];
 
         $countAktivitas = (int)($res['count_aktivitas'] ?? 0);
         $countPengajuan = (int)($res['count_pengajuan'] ?? 0);
@@ -127,21 +249,27 @@ class AuditLog extends Model {
 
     /**
      * Mengambil daftar pelaku nyata yang tercatat dalam audit_logs untuk dropdown filter.
+     *
+     * @param array<string, mixed>|null $unitScope
      */
-    public function getDistinctActors(): array {
-        $stmt = $this->db->query("
+    public function getDistinctActors(?array $unitScope = null): array {
+        $bindings = [];
+        $scopeWhere = $this->buildStaffScopeWhere($unitScope, $bindings);
+        $whereSql = 'WHERE u.id IS NOT NULL' . ($scopeWhere !== null ? " AND ({$scopeWhere})" : '');
+
+        $stmt = $this->db->prepare("
             SELECT DISTINCT
                 COALESCE(st.name, l.name, s.name, adm.name, u.email, 'Sistem') AS name,
                 u.role
             FROM {$this->table} a
-            LEFT JOIN users u ON a.user_id = u.id
-            LEFT JOIN students st ON u.id = st.user_id
-            LEFT JOIN lecturers l ON u.id = l.user_id
-            LEFT JOIN staff s ON u.id = s.user_id
-            LEFT JOIN admins adm ON u.id = adm.user_id
-            WHERE u.id IS NOT NULL
+            {$this->buildStaffScopeJoins()}
+            {$whereSql}
             ORDER BY name ASC
         ");
+        foreach ($bindings as $key => $val) {
+            $stmt->bindValue(":{$key}", $val);
+        }
+        $stmt->execute();
 
         $actors = $stmt->fetchAll(PDO::FETCH_ASSOC) ?: [];
         $result = [];
@@ -172,6 +300,12 @@ class AuditLog extends Model {
 
         $where = [];
         $bindings = [];
+        $unitScope = isset($params['unitScope']) && is_array($params['unitScope']) ? $params['unitScope'] : null;
+
+        $scopeWhere = $this->buildStaffScopeWhere($unitScope, $bindings);
+        if ($scopeWhere !== null) {
+            $where[] = $scopeWhere;
+        }
 
         // 1. Klausa Tab & Subfilter
         if ($tab === 'aktivitas') {
@@ -223,15 +357,11 @@ class AuditLog extends Model {
         $whereSql = !empty($where) ? 'WHERE ' . implode(' AND ', $where) : '';
 
         // Hitung total baris terfilter
+        $joinsSql = $this->buildStaffScopeJoins();
         $countSql = "
             SELECT COUNT(a.id)
             FROM {$this->table} a
-            LEFT JOIN users u ON a.user_id = u.id
-            LEFT JOIN students st ON u.id = st.user_id
-            LEFT JOIN lecturers l ON u.id = l.user_id
-            LEFT JOIN staff s ON u.id = s.user_id
-            LEFT JOIN admins adm ON u.id = adm.user_id
-            LEFT JOIN documents d ON a.document_id = d.id
+            {$joinsSql}
             {$whereSql}
         ";
         $stmtCount = $this->db->prepare($countSql);
@@ -265,12 +395,7 @@ class AuditLog extends Model {
                 d.status AS doc_status,
                 (SELECT l2.name FROM document_approval_steps das2 JOIN users u2 ON das2.approver_user_id = u2.id JOIN lecturers l2 ON u2.id = l2.user_id WHERE das2.document_id = d.id AND (das2.action_type = 'sign' OR das2.step_order = 1) LIMIT 1) AS dosen_tujuan
             FROM {$this->table} a
-            LEFT JOIN users u ON a.user_id = u.id
-            LEFT JOIN students st ON u.id = st.user_id
-            LEFT JOIN lecturers l ON u.id = l.user_id
-            LEFT JOIN staff s ON u.id = s.user_id
-            LEFT JOIN admins adm ON u.id = adm.user_id
-            LEFT JOIN documents d ON a.document_id = d.id
+            {$joinsSql}
             {$whereSql}
             ORDER BY a.created_at DESC, a.id DESC
             LIMIT :limit OFFSET :offset

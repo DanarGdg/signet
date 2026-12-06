@@ -1,6 +1,7 @@
 <?php
 $tplName = $template['name'] ?? 'Surat Pengantar Magang';
 $tplId = (int) ($template['id'] ?? $templateId);
+$canManage = isset($canManageTemplate) ? (bool) $canManageTemplate : true;
 
 $activeVersion = null;
 $maxVerNum = 0;
@@ -33,12 +34,14 @@ $suggestedNextVersion = 'v' . ($maxVerNum > 0 ? ($maxVerNum + 1) . '.0' : '1.0')
                 </svg>
                 <span>Kembali</span>
             </a>
+            <?php if ($canManage): ?>
             <button type="button" class="btn-staff-primary" id="btn-open-upload-version-page">
                 <svg width="12" height="12" viewBox="0 0 13 13" fill="none" xmlns="http://www.w3.org/2000/svg">
                     <path d="M6.5 9V1.5M6.5 1.5L3.5 4.5M6.5 1.5L9.5 4.5M1.5 11.5H11.5" stroke="white" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
                 </svg>
                 <span>Unggah Versi Baru</span>
             </button>
+            <?php endif; ?>
         </div>
     </div>
 
@@ -99,7 +102,7 @@ $suggestedNextVersion = 'v' . ($maxVerNum > 0 ? ($maxVerNum + 1) . '.0' : '1.0')
                     </div>
 
                     <div class="version-actions-row">
-                        <?php if (!$isActive): ?>
+                        <?php if (!$isActive && $canManage): ?>
                             <form method="POST" action="<?= base_url('/staff/templates/' . $tplId . '/versions/' . $versionId . '/activate') ?>" style="margin: 0;">
                                 <?= csrf_field() ?>
                                 <button type="submit" class="btn-activate-version">

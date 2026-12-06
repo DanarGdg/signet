@@ -137,6 +137,8 @@ $unitLabel = !empty($unitName) ? $unitName : 'Unit Akademik Anda';
                                             <span>Unduh</span>
                                         </a>
 
+                                        <?php $canManageRow = !array_key_exists('can_manage', $t) || !empty($t['can_manage']); ?>
+                                        <?php if ($canManageRow): ?>
                                         <!-- Unggah Versi Baru -->
                                         <button type="button" class="btn-unggah-outline btn-open-upload-modal"
                                                 data-id="<?= $tplId ?>"
@@ -148,6 +150,7 @@ $unitLabel = !empty($unitName) ? $unitName : 'Unit Akademik Anda';
                                             </svg>
                                             <span>Unggah Versi Baru</span>
                                         </button>
+                                        <?php endif; ?>
 
                                         <!-- Riwayat Versi Icon Button -->
                                         <a href="<?= base_url('/staff/templates/' . $tplId . '/versions') ?>" class="btn-icon-square" title="Riwayat Versi Update">

@@ -9,6 +9,7 @@ use Core\Response;
 use App\Models\DocumentTemplate;
 use App\Models\DocumentTemplateVersion;
 use App\Models\DocumentType;
+use App\Models\StaffSubmission;
 use App\Helpers\FileUpload;
 use App\Helpers\Flash;
 
@@ -33,22 +34,24 @@ class TemplateController extends Controller {
         $page = max(1, (int) $request->input('page', 1));
         $perPage = 10;
 
-        $unitId = isset($user['academic_unit_id']) && (int) $user['academic_unit_id'] > 0
-            ? (int) $user['academic_unit_id']
-            : null;
+        $unitId = $this->resolveStaffUnitId($user);
 
         $templateModel = new DocumentTemplate();
         $unitName = trim((string) ($user['unit_name'] ?? $user['academic_unit_name'] ?? ''));
-        if ($unitName === '' && $unitId !== null) {
+        if ($unitName === '' && $unitId > 0) {
             $unitName = $templateModel->getAcademicUnitNameById($unitId) ?? '';
         }
 
         $paginated = $templateModel->getStaffTemplatesPaginated($search, $category, $unitId, $page, $perPage);
+        $templates = array_map(static function (array $tpl) use ($templateModel, $unitId): array {
+            $tpl['can_manage'] = $templateModel->staffCanManageTemplate((int) ($tpl['id'] ?? 0), $unitId);
+            return $tpl;
+        }, $paginated['items']);
 
         $this->render('staff.templates.index', [
             'title'       => 'Template Surat',
             'breadcrumbs' => ['Template Surat' => null],
-            'templates'   => $paginated['items'],
+            'templates'   => $templates,
             'search'      => $search,
             'category'    => $category ?? 'Semua',
             'unitName'    => $unitName,
@@ -71,18 +74,20 @@ class TemplateController extends Controller {
             return;
         }
         $template = $resolved['template'];
-
-        $versions = (new DocumentTemplate())->getVersions($templateId);
+        $templateModel = new DocumentTemplate();
+        $versions = $templateModel->getVersions($templateId);
+        $canManageTemplate = $templateModel->staffCanManageTemplate($templateId, $resolved['staff_unit_id']);
 
         $this->render('staff.templates.versions', [
-            'title'       => 'Riwayat Versi',
-            'breadcrumbs' => [
+            'title'             => 'Riwayat Versi',
+            'breadcrumbs'       => [
                 ['label' => 'Template Surat', 'url' => '/staff/templates'],
                 ['label' => 'Riwayat Versi', 'url' => null],
             ],
-            'template'    => $template,
-            'versions'    => $versions,
-            'templateId'  => $templateId,
+            'template'          => $template,
+            'versions'          => $versions,
+            'templateId'        => $templateId,
+            'canManageTemplate' => $canManageTemplate,
         ], 'staff');
     }
 
@@ -106,7 +111,7 @@ class TemplateController extends Controller {
         }
 
         $userId = (int) $user['id'];
-        $academicUnitId = isset($user['academic_unit_id']) ? (int) $user['academic_unit_id'] : 0;
+        $academicUnitId = $this->resolveStaffUnitId($user);
         if ($academicUnitId <= 0) {
             Flash::set('danger', 'Unit akademik akun Staff TU belum terkonfigurasi.');
             $this->redirect('/staff/templates');
@@ -163,7 +168,7 @@ class TemplateController extends Controller {
      */
     public function uploadVersion(Request $request, Response $response, string $id): void {
         $templateId = (int) $id;
-        $resolved = $this->resolveAuthorizedTemplate($request, $response, $templateId);
+        $resolved = $this->resolveAuthorizedTemplate($request, $response, $templateId, isDownload: false, requireManage: true);
         if ($resolved === null) {
             return;
         }
@@ -230,7 +235,7 @@ class TemplateController extends Controller {
      */
     public function activateVersion(Request $request, Response $response, string $id, string $versionId): void {
         $templateId = (int) $id;
-        $resolved = $this->resolveAuthorizedTemplate($request, $response, $templateId);
+        $resolved = $this->resolveAuthorizedTemplate($request, $response, $templateId, isDownload: false, requireManage: true);
         if ($resolved === null) {
             return;
         }
@@ -288,11 +293,31 @@ class TemplateController extends Controller {
     }
 
     /**
-     * Memastikan pengguna berhak mengakses template dalam lingkup unit akademiknya (ADR-0010).
+     * Menyelesaikan ID Unit Akademik Staff TU (fail-closed: 0 jika belum terhubung).
      *
-     * @return array{user: array<string, mixed>, template: array<string, mixed>}|null
+     * @param array<string, mixed> $user
      */
-    private function resolveAuthorizedTemplate(Request $request, Response $response, int $templateId, bool $isDownload = false): ?array {
+    private function resolveStaffUnitId(array $user): int {
+        $unitId = isset($user['academic_unit_id']) ? (int) $user['academic_unit_id'] : 0;
+        if ($unitId > 0) {
+            return $unitId;
+        }
+        $ctx = (new StaffSubmission())->staffContext((int) ($user['id'] ?? 0));
+        return (int) ($ctx['unit_id'] ?? 0);
+    }
+
+    /**
+     * Memastikan pengguna berhak mengakses/mengelola template dalam lingkup unit akademiknya (ADR-0010 & ADR-0013).
+     *
+     * @return array{user: array<string, mixed>, template: array<string, mixed>, staff_unit_id: int}|null
+     */
+    private function resolveAuthorizedTemplate(
+        Request $request,
+        Response $response,
+        int $templateId,
+        bool $isDownload = false,
+        bool $requireManage = false
+    ): ?array {
         $user = $this->requireAuthenticatedRole($request, $response, 'staff_tu');
         if ($user === null) {
             return null;
@@ -311,21 +336,31 @@ class TemplateController extends Controller {
             return null;
         }
 
-        $staffUnitId = isset($user['academic_unit_id']) ? (int) $user['academic_unit_id'] : 0;
-        if (!$templateModel->staffCanAccessTemplate($templateId, $staffUnitId)) {
+        $staffUnitId = $this->resolveStaffUnitId($user);
+        $allowed = $requireManage
+            ? $templateModel->staffCanManageTemplate($templateId, $staffUnitId)
+            : $templateModel->staffCanAccessTemplate($templateId, $staffUnitId);
+
+        if (!$allowed) {
             $response->setStatusCode(403);
             if ($isDownload) {
                 $this->render('errors.403', [], 'none');
             } else {
-                Flash::set('danger', 'Akses ditolak: Template berada di luar lingkup unit akademik Anda.');
+                Flash::set(
+                    'danger',
+                    $requireManage
+                        ? 'Akses ditolak: Anda tidak berwenang memodifikasi atau mengaktifkan versi template ini.'
+                        : 'Akses ditolak: Template berada di luar lingkup unit akademik Anda.'
+                );
                 $this->redirect('/staff/templates');
             }
             return null;
         }
 
         return [
-            'user'     => $user,
-            'template' => $template,
+            'user'          => $user,
+            'template'      => $template,
+            'staff_unit_id' => $staffUnitId,
         ];
     }
 

@@ -986,6 +986,10 @@ class Document extends Model {
      * @param array<string, int> $params
      */
     private function staffScopePredicate(string $unitType, int $academicUnitId, array &$params): string {
+        if ($academicUnitId <= 0) {
+            return ' AND 1 = 0';
+        }
+
         $effectiveUnit = 'COALESCE(d.applicant_academic_unit_id, s.academic_unit_id)';
 
         $params['scope_applicant_unit'] = $academicUnitId;
@@ -1035,9 +1039,17 @@ class Document extends Model {
 
     /**
      * Memeriksa apakah dokumen berada dalam kewenangan Staff TU yang login.
-     * Menggunakan predikat yang sama dengan antrean, counter, dan dashboard.
+     *
+     * Selaras dengan ADR-0010, ADR-0013, dan Archive::buildUnitScopeClause():
+     * - Pembuat dokumen (created_by) selalu diizinkan (early return).
+     * - Untuk pratinjau/unduhan ($enforceQueueScope = false):
+     *   - Dokumen arsip (signed/rejected/withdrawn/waiting_signature) dengan Subjek Pemohon Dosen
+     *     atau unit_internal dalam Jurusan induk, maupun Subjek Pemohon Mahasiswa prodi sendiri
+     *     (atau prodi anak bagi Staff TU Jurusan), dapat diakses tanpa dibatasi review_scope.
+     * - Untuk pemeriksaan/mutasi antrean ($enforceQueueScope = true) atau status non-arsip:
+     *   - Isolasi unit prodi dan predikat review_scope tetap ditegakkan secara ketat.
      */
-    public function staffCanAccessDocument(int $documentId, int $staffUserId): bool {
+    public function staffCanAccessDocument(int $documentId, int $staffUserId, bool $enforceQueueScope = false): bool {
         if ($documentId <= 0 || $staffUserId <= 0) {
             return false;
         }
@@ -1053,66 +1065,47 @@ class Document extends Model {
             return true;
         }
 
-        $unitType = $this->resolveStaffUnitType($staffUserId);
-        if ($unitType === null) {
+        $unitInfo = $this->resolveStaffUnitInfo($staffUserId);
+        if ($unitInfo === null) {
             return false;
         }
 
-        $stmt = $this->db->prepare("
-            SELECT st.academic_unit_id
-            FROM staff st
-            JOIN users u ON u.id = st.user_id
-            WHERE st.user_id = :uid AND u.role = 'staff_tu' AND u.is_active = 1
-            LIMIT 1
-        ");
-        $stmt->execute(['uid' => $staffUserId]);
-        $unitId = $stmt->fetchColumn();
+        $unitType  = $unitInfo['unit_type'];
+        $unitId    = $unitInfo['unit_id'];
+        $jurusanId = $unitInfo['jurusan_id'];
 
-        if ($unitId === false) {
-            // Dukungan ADR 0009: unit dapat menunjuk admin_user_id tanpa baris staff.
-            $stmt = $this->db->prepare("
-                SELECT au.id
-                FROM academic_units au
-                JOIN users u ON u.id = au.admin_user_id
-                WHERE au.admin_user_id = :uid AND u.role = 'staff_tu' AND u.is_active = 1
-                LIMIT 1
-            ");
-            $stmt->execute(['uid' => $staffUserId]);
-            $unitId = $stmt->fetchColumn();
-        }
+        $params = ['doc_id' => $documentId];
+        $archiveStatusesSql = "d.status IN ('signed', 'rejected', 'withdrawn', 'waiting_signature')";
 
-        if ($unitId === false) {
-            return false;
-        }
+        if ($unitType === 'jurusan') {
+            if ($jurusanId <= 0) {
+                return false;
+            }
+            $params['scope_jurusan_id_1'] = $jurusanId;
+            $params['scope_jurusan_id_2'] = $jurusanId;
 
-        // 2. Evaluasi kewenangan unit staf atas dokumen pemohon dosen, internal, atau mahasiswa
-        $params = [
-            'doc_id'               => $documentId,
-            'scope_applicant_unit' => (int) $unitId,
-        ];
+            $jurusanReviewScope = $this->jurusanReviewScopeClause($jurusanId, $params);
+            $studentCondition = $enforceQueueScope
+                ? $jurusanReviewScope
+                : "({$archiveStatusesSql} OR ({$jurusanReviewScope}))";
 
-        $effectiveUnit = 'COALESCE(d.applicant_academic_unit_id, s.academic_unit_id, l.academic_unit_id)';
-
-        if (strtolower($unitType) === 'jurusan') {
-            $params['scope_parent_unit'] = (int) $unitId;
-
-            $unitCondition = "(
-                {$effectiveUnit} = :scope_applicant_unit
-                OR {$effectiveUnit} IN (
-                    SELECT child.id FROM academic_units child
-                    WHERE child.parent_id = :scope_parent_unit
+            $accessPredicate = "
+                (au_scope.id = :scope_jurusan_id_1 OR au_scope.parent_id = :scope_jurusan_id_2)
+                AND (
+                    d.applicant_type IN ('dosen', 'unit_internal')
+                    OR (d.applicant_type = 'mahasiswa' AND ({$studentCondition}))
                 )
-            )";
-
-            $studentReviewScopeCondition = $this->jurusanReviewScopeClause((int) $unitId, $params);
+            ";
         } else {
-            // prodi
-            $params['scope_owner_unit']    = (int) $unitId;
-            $params['scope_parent_lookup'] = (int) $unitId;
+            if ($unitId <= 0 || $jurusanId <= 0) {
+                return false;
+            }
 
-            $unitCondition = "{$effectiveUnit} = :scope_applicant_unit";
+            $params['scope_unit_id']       = $unitId;
+            $params['scope_owner_unit']    = $unitId;
+            $params['scope_parent_lookup'] = $unitId;
 
-            $studentReviewScopeCondition = "
+            $prodiReviewScope = "
                 dt.review_scope = 'prodi'
                 AND (
                     dt.academic_unit_id = :scope_owner_unit
@@ -1123,6 +1116,36 @@ class Document extends Model {
                     )
                 )
             ";
+
+            if ($enforceQueueScope) {
+                $params['scope_non_mhs_unit_id'] = $unitId;
+                $nonStudentCondition = "d.applicant_type IN ('dosen', 'unit_internal') AND au_scope.id = :scope_non_mhs_unit_id";
+                $studentCondition = $prodiReviewScope;
+            } else {
+                $params['scope_non_mhs_unit_id'] = $unitId;
+                $params['scope_jurusan_id_1']    = $jurusanId;
+                $params['scope_jurusan_id_2']    = $jurusanId;
+                $nonStudentCondition = "
+                    d.applicant_type IN ('dosen', 'unit_internal')
+                    AND (
+                        au_scope.id = :scope_non_mhs_unit_id
+                        OR (
+                            {$archiveStatusesSql}
+                            AND (au_scope.id = :scope_jurusan_id_1 OR au_scope.parent_id = :scope_jurusan_id_2)
+                        )
+                    )
+                ";
+                $studentCondition = "({$archiveStatusesSql} OR ({$prodiReviewScope}))";
+            }
+
+            $accessPredicate = "
+                ({$nonStudentCondition})
+                OR (
+                    d.applicant_type = 'mahasiswa'
+                    AND au_scope.id = :scope_unit_id
+                    AND ({$studentCondition})
+                )
+            ";
         }
 
         $sql = "
@@ -1131,12 +1154,9 @@ class Document extends Model {
             JOIN document_types dt ON dt.id = d.document_type_id
             LEFT JOIN students s ON s.user_id = d.applicant_user_id AND d.applicant_type = 'mahasiswa'
             LEFT JOIN lecturers l ON l.user_id = d.applicant_user_id AND d.applicant_type = 'dosen'
+            LEFT JOIN academic_units au_scope ON au_scope.id = COALESCE(d.applicant_academic_unit_id, s.academic_unit_id, l.academic_unit_id)
             WHERE d.id = :doc_id
-              AND {$unitCondition}
-              AND (
-                  d.applicant_type IN ('dosen', 'unit_internal')
-                  OR (d.applicant_type = 'mahasiswa' AND {$studentReviewScopeCondition})
-              )
+              AND ({$accessPredicate})
             LIMIT 1
         ";
 
@@ -1146,11 +1166,13 @@ class Document extends Model {
     }
 
     /**
-     * Menentukan tipe unit efektif Staff TU (prodi/jurusan), atau null bila tidak valid.
+     * Menyelesaikan unit efektif dan Jurusan induk Staff TU, atau null bila tidak terhubung/tidak aktif.
+     *
+     * @return array{unit_id:int, unit_type:string, jurusan_id:int}|null
      */
-    private function resolveStaffUnitType(int $staffUserId): ?string {
+    private function resolveStaffUnitInfo(int $staffUserId): ?array {
         $stmt = $this->db->prepare("
-            SELECT au.type
+            SELECT au.id AS unit_id, au.type AS unit_type, au.parent_id
             FROM staff st
             JOIN users u ON u.id = st.user_id
             JOIN academic_units au ON au.id = st.academic_unit_id
@@ -1158,26 +1180,38 @@ class Document extends Model {
             LIMIT 1
         ");
         $stmt->execute(['uid' => $staffUserId]);
-        $type = $stmt->fetchColumn();
+        $row = $stmt->fetch(\PDO::FETCH_ASSOC);
 
-        if ($type === false) {
+        if (!$row) {
+            // Dukungan ADR 0009: unit dapat menunjuk admin_user_id tanpa baris staff.
             $stmt = $this->db->prepare("
-                SELECT au.type
+                SELECT au.id AS unit_id, au.type AS unit_type, au.parent_id
                 FROM academic_units au
                 JOIN users u ON u.id = au.admin_user_id
                 WHERE au.admin_user_id = :uid AND u.role = 'staff_tu' AND u.is_active = 1
                 LIMIT 1
             ");
             $stmt->execute(['uid' => $staffUserId]);
-            $type = $stmt->fetchColumn();
+            $row = $stmt->fetch(\PDO::FETCH_ASSOC);
         }
 
-        if ($type === false) {
+        if (!$row) {
             return null;
         }
 
-        $type = strtolower((string) $type);
-        return in_array($type, ['prodi', 'jurusan'], true) ? $type : null;
+        $unitType = strtolower(trim((string) ($row['unit_type'] ?? '')));
+        if (!in_array($unitType, ['prodi', 'jurusan'], true)) {
+            return null;
+        }
+
+        $unitId = (int) ($row['unit_id'] ?? 0);
+        $jurusanId = $unitType === 'jurusan' ? $unitId : (int) ($row['parent_id'] ?? 0);
+
+        return [
+            'unit_id'    => $unitId,
+            'unit_type'  => $unitType,
+            'jurusan_id' => $jurusanId,
+        ];
     }
 
     /**
@@ -1406,10 +1440,76 @@ class Document extends Model {
 
     /**
      * Ringkasan Dashboard Staff TU (Layar 7, Query 7.1).
+     * Mengecualikan dokumen buatan sendiri ($excludeCreatedBy) agar sinkron dengan Antrean Dokumen,
+     * menghitung Tiket Permintaan Dosen baru hanya untuk Jurusan induk, dan fail-closed bila unit <= 0.
      */
-    public function getStaffDashboardStats(int $academicUnitId, string $unitType = 'prodi'): array {
+    public function getStaffDashboardStats(
+        int $academicUnitId,
+        string $unitType = 'prodi',
+        ?int $excludeCreatedBy = null,
+        ?int $jurusanId = null
+    ): array {
+        $zeroStats = [
+            'count_checking_staff'        => 0,
+            'count_in_process'            => 0,
+            'count_waiting_signature'     => 0,
+            'count_signed_today'          => 0,
+            'count_waiting_over_2_days'   => 0,
+            'count_new_lecturer_requests' => 0,
+        ];
+
+        if ($academicUnitId <= 0) {
+            return $zeroStats;
+        }
+
+        $effectiveJurusanId = 0;
+        if ($jurusanId !== null && $jurusanId > 0) {
+            $effectiveJurusanId = $jurusanId;
+        } elseif (strtolower(trim($unitType)) === 'jurusan') {
+            $effectiveJurusanId = $academicUnitId;
+        } else {
+            $stmtParent = $this->db->prepare("SELECT parent_id FROM academic_units WHERE id = :uid LIMIT 1");
+            $stmtParent->execute(['uid' => $academicUnitId]);
+            $parentVal = $stmtParent->fetchColumn();
+            if ($parentVal !== false && (int) $parentVal > 0) {
+                $effectiveJurusanId = (int) $parentVal;
+            }
+        }
+
         $params = [];
         $scopeSql = $this->staffScopePredicate($unitType, $academicUnitId, $params);
+        $excludeCreatedSql = '';
+        if ($excludeCreatedBy !== null && $excludeCreatedBy > 0) {
+            $excludeCreatedSql = ' AND (d.created_by IS NULL OR d.created_by != :exclude_created_by)';
+            $params['exclude_created_by'] = $excludeCreatedBy;
+        }
+
+        if ($effectiveJurusanId > 0) {
+            $params['req_jurusan_id_1'] = $effectiveJurusanId;
+            $params['req_jurusan_id_2'] = $effectiveJurusanId;
+            $params['req_jurusan_id_3'] = $effectiveJurusanId;
+            $params['req_jurusan_id_4'] = $effectiveJurusanId;
+            $lecturerRequestsSql = "(
+                SELECT COUNT(*)
+                FROM permintaan_dosen pd
+                JOIN lecturers req_l ON req_l.user_id = pd.requester_id
+                LEFT JOIN academic_units req_au ON req_au.id = req_l.academic_unit_id
+                WHERE pd.status = 'baru'
+                  AND (
+                      req_au.id = :req_jurusan_id_1
+                      OR req_au.parent_id = :req_jurusan_id_2
+                      OR EXISTS (
+                          SELECT 1
+                          FROM lecturer_affiliations req_la
+                          JOIN academic_units req_lau ON req_lau.id = req_la.academic_unit_id
+                          WHERE req_la.lecturer_id = req_l.id
+                            AND (req_lau.id = :req_jurusan_id_3 OR req_lau.parent_id = :req_jurusan_id_4)
+                      )
+                  )
+            )";
+        } else {
+            $lecturerRequestsSql = '0';
+        }
 
         $sql = "
             SELECT 
@@ -1418,11 +1518,12 @@ class Document extends Model {
                 COUNT(CASE WHEN d.status = 'waiting_signature' THEN 1 END) AS count_waiting_signature,
                 COUNT(CASE WHEN d.status = 'signed' AND DATE(d.updated_at) = CURRENT_DATE THEN 1 END) AS count_signed_today,
                 COUNT(CASE WHEN d.status = 'checking_staff' AND d.created_at < NOW() - INTERVAL '2 days' THEN 1 END) AS count_waiting_over_2_days,
-                (SELECT COUNT(*) FROM permintaan_dosen pd WHERE pd.status = 'baru') AS count_new_lecturer_requests
+                {$lecturerRequestsSql} AS count_new_lecturer_requests
             FROM {$this->table} d
             JOIN document_types dt ON dt.id = d.document_type_id
             LEFT JOIN students s ON d.applicant_user_id = s.user_id AND d.applicant_type = 'mahasiswa'
             WHERE 1=1
+            {$excludeCreatedSql}
             {$scopeSql}
         ";
         $stmt = $this->db->prepare($sql);
@@ -1431,20 +1532,35 @@ class Document extends Model {
 
         return [
             'count_checking_staff'        => (int) ($res['count_checking_staff'] ?? 0),
-            'count_in_process'           => (int) ($res['count_in_process'] ?? 0),
-            'count_waiting_signature'    => (int) ($res['count_waiting_signature'] ?? 0),
-            'count_signed_today'         => (int) ($res['count_signed_today'] ?? 0),
-            'count_waiting_over_2_days'  => (int) ($res['count_waiting_over_2_days'] ?? 0),
+            'count_in_process'            => (int) ($res['count_in_process'] ?? 0),
+            'count_waiting_signature'     => (int) ($res['count_waiting_signature'] ?? 0),
+            'count_signed_today'          => (int) ($res['count_signed_today'] ?? 0),
+            'count_waiting_over_2_days'   => (int) ($res['count_waiting_over_2_days'] ?? 0),
             'count_new_lecturer_requests' => (int) ($res['count_new_lecturer_requests'] ?? 0),
         ];
     }
 
     /**
      * Tabel Dokumen Terlama Menunggu Pemeriksaan Staff TU (Layar 7, Query 7.2).
+     * Mengecualikan dokumen buatan sendiri ($excludeCreatedBy) dan fail-closed bila unit <= 0.
      */
-    public function getOldestStaffQueueDocuments(int $academicUnitId, string $unitType = 'prodi', int $limit = 5): array {
+    public function getOldestStaffQueueDocuments(
+        int $academicUnitId,
+        string $unitType = 'prodi',
+        int $limit = 5,
+        ?int $excludeCreatedBy = null
+    ): array {
+        if ($academicUnitId <= 0) {
+            return [];
+        }
+
         $params = [];
         $scopeSql = $this->staffScopePredicate($unitType, $academicUnitId, $params);
+        $excludeCreatedSql = '';
+        if ($excludeCreatedBy !== null && $excludeCreatedBy > 0) {
+            $excludeCreatedSql = ' AND (d.created_by IS NULL OR d.created_by != :exclude_created_by)';
+            $params['exclude_created_by'] = $excludeCreatedBy;
+        }
 
         $sql = "
             SELECT 
@@ -1465,6 +1581,7 @@ class Document extends Model {
             LEFT JOIN lecturers l ON d.applicant_user_id = l.user_id AND d.applicant_type = 'dosen'
             LEFT JOIN academic_units au ON d.applicant_academic_unit_id = au.id
             WHERE d.status = 'checking_staff'
+            {$excludeCreatedSql}
             {$scopeSql}
             ORDER BY d.created_at ASC
             LIMIT :lim
