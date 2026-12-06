@@ -163,17 +163,47 @@ class DocumentQueueController extends Controller {
     }
 
     /**
+     * Resolusi parameter filter/paginasi dan pengambilan data antrean untuk renderQueue() serta apiQueue().
+     *
+     * @return array<string, mixed>
+     */
+    private function fetchStaffQueuePayload(string $tab, Request $request, int $unitId, string $unitType, int $excludeId): array {
+        $normalizedTab = Document::normalizeStaffQueueTab($tab);
+        $search = trim((string) $request->input('search', ''));
+        $typeId = $request->input('type') ? (int) $request->input('type') : null;
+        $sort = ((string) $request->input('sort', 'newest')) === 'oldest' ? 'oldest' : 'newest';
+        $perPage = max(1, min(50, (int) $request->input('per_page', 15)));
+        $requestedPage = max(1, (int) $request->input('page', 1));
+
+        $total = $this->documentModel->countStaffQueue($unitId, $unitType, $normalizedTab, $search, $typeId, $excludeId);
+        $totalPages = max(1, (int) ceil($total / $perPage));
+        $page = min($requestedPage, $totalPages);
+        $offset = ($page - 1) * $perPage;
+
+        $documents = $this->documentModel->getStaffQueue($unitId, $unitType, $normalizedTab, $search, $typeId, $excludeId, $perPage, $offset, $sort);
+        $counts = $this->documentModel->getStaffQueueCounts($unitId, $unitType, $excludeId);
+
+        return [
+            'tab'        => $normalizedTab,
+            'search'     => $search,
+            'typeId'     => $typeId,
+            'sort'       => $sort,
+            'page'       => $page,
+            'perPage'    => $perPage,
+            'total'      => $total,
+            'totalPages' => $totalPages,
+            'documents'  => $documents,
+            'counts'     => $counts,
+        ];
+    }
+
+    /**
      * Render antrean dokumen berdasarkan tab aktif
      */
     private function renderQueue(string $tab, Request $request): void {
         [$user, $unitId, $unitType, $academicUnit] = $this->resolveStaffContext();
-
-        $search = trim((string) $request->input('search', ''));
-        $typeId = $request->input('type') ? (int) $request->input('type') : null;
-
-        // Ambil data antrean dan counts (kecualikan dokumen yang diajukan sendiri oleh staf)
-        $documents = $this->documentModel->getStaffQueue($unitId, $unitType, $tab, $search, $typeId, (int) $user['id']);
-        $counts = $this->documentModel->getStaffQueueCounts($unitId, $unitType, (int) $user['id']);
+        $excludeId = (int) ($user['id'] ?? 0);
+        $q = $this->fetchStaffQueuePayload($tab, $request, $unitId, $unitType, $excludeId);
         $documentTypes = $this->documentTypeModel->getActiveTypesForStaffQueue($unitId, $unitType);
 
         $this->render('staff.document-queue.index', [
@@ -181,12 +211,17 @@ class DocumentQueueController extends Controller {
             'user'          => $user,
             'academicUnit'  => $academicUnit,
             'unitType'      => $unitType,
-            'tab'           => $tab,
-            'documents'     => $documents,
-            'counts'        => $counts,
+            'tab'           => $q['tab'],
+            'documents'     => $q['documents'],
+            'counts'        => $q['counts'],
             'documentTypes' => $documentTypes,
-            'search'        => $search,
-            'typeId'        => $typeId,
+            'search'        => $q['search'],
+            'typeId'        => $q['typeId'],
+            'sort'          => $q['sort'],
+            'page'          => $q['page'],
+            'perPage'       => $q['perPage'],
+            'total'         => $q['total'],
+            'totalPages'    => $q['totalPages'],
         ], 'staff');
     }
 
@@ -195,19 +230,18 @@ class DocumentQueueController extends Controller {
      */
     public function apiQueue(Request $request, Response $response): void {
         [$user, $unitId, $unitType] = $this->resolveStaffContext();
-
-        $tab = (string) $request->input('tab', 'needs_review');
-        $search = trim((string) $request->input('search', ''));
-        $typeId = $request->input('type') ? (int) $request->input('type') : null;
-
-        $documents = $this->documentModel->getStaffQueue($unitId, $unitType, $tab, $search, $typeId, (int) $user['id']);
-        $counts = $this->documentModel->getStaffQueueCounts($unitId, $unitType, (int) $user['id']);
+        $q = $this->fetchStaffQueuePayload((string) $request->input('tab', 'needs_review'), $request, $unitId, $unitType, (int) ($user['id'] ?? 0));
 
         $response->json([
-            'success' => true,
-            'data'    => $documents,
-            'counts'  => $counts,
-            'total'   => count($documents),
+            'success'     => true,
+            'data'        => $q['documents'],
+            'counts'      => $q['counts'],
+            'total'       => $q['total'],
+            'page'        => $q['page'],
+            'per_page'    => $q['perPage'],
+            'total_pages' => $q['totalPages'],
+            'tab'         => $q['tab'],
+            'sort'        => $q['sort'],
         ]);
     }
 
@@ -304,9 +338,9 @@ class DocumentQueueController extends Controller {
 
         $pdfUrl = base_url('/documents/preview/' . $docId);
 
-        $isReview = $docStatus === 'checking_staff';
-        $pageTitle = $isReview ? 'Periksa Dokumen' : 'Detail Dokumen';
         $isRevisionFromApprover = $this->documentModel->isRevisionFromApprover($docId, $docStatus);
+        $isReview = ($docStatus === 'checking_staff') || $isRevisionFromApprover;
+        $pageTitle = $isReview ? 'Periksa Dokumen' : 'Detail Dokumen';
 
         $this->render('staff.document-queue.detail', [
             'title'                  => $pageTitle,
@@ -397,7 +431,19 @@ class DocumentQueueController extends Controller {
             return;
         }
 
-        $targetFilePath = resolve_stored_file_path($doc['file_path'] ?? null);
+        $requestedVersion = (int) $request->input('v', 0);
+        $rawPath = $doc['file_path'] ?? null;
+        if ($requestedVersion > 0) {
+            $verRow = $this->documentVersionModel->getByDocumentIdAndVersion($docId, $requestedVersion);
+            if (!$verRow || empty($verRow['file_path'])) {
+                $response->setStatusCode(404);
+                $this->render('errors.404', [], 'none');
+                return;
+            }
+            $rawPath = $verRow['file_path'];
+        }
+
+        $targetFilePath = resolve_stored_file_path($rawPath);
 
         if (!$targetFilePath) {
             $response->setStatusCode(404);

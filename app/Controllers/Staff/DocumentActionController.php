@@ -115,7 +115,13 @@ class DocumentActionController extends Controller {
                 $msg = "Dokumen #{$doc['submission_code']} telah ditolak.";
             } else {
                 DocumentWorkflow::returnForRevisionByStaff($docId, $userId, $reason);
-                $msg = "Dokumen #{$doc['submission_code']} telah dikembalikan untuk revisi mahasiswa.";
+                $applicantType = (string) ($doc['applicant_type'] ?? 'mahasiswa');
+                $applicantLabel = match ($applicantType) {
+                    'dosen'     => 'dosen',
+                    'mahasiswa' => 'mahasiswa',
+                    default     => 'pemohon',
+                };
+                $msg = "Dokumen #{$doc['submission_code']} telah dikembalikan untuk revisi {$applicantLabel}.";
             }
 
             Flash::set('warning', $msg);
@@ -294,12 +300,35 @@ class DocumentActionController extends Controller {
         }
 
         $ext = strtolower(pathinfo((string) ($file['name'] ?? ''), PATHINFO_EXTENSION));
-        if ($ext !== 'pdf' || (int) ($file['size'] ?? 0) > 10 * 1024 * 1024) {
-            $msg = 'Format berkas harus PDF dengan ukuran maksimal 10 MB.';
+        $fileSize = (int) ($file['size'] ?? 0);
+        $tmpName = (string) ($file['tmp_name'] ?? '');
+        $validationError = null;
+
+        if ($ext !== 'pdf' || $fileSize <= 0 || $fileSize > 10 * 1024 * 1024) {
+            $validationError = 'Format berkas harus PDF tidak kosong dengan ukuran maksimal 10 MB.';
+        } elseif ($tmpName === '' || !is_readable($tmpName)) {
+            $validationError = 'Berkas unggahan tidak dapat dibaca.';
+        } else {
+            $finfo = finfo_open(FILEINFO_MIME_TYPE);
+            $mimeType = $finfo !== false ? finfo_file($finfo, $tmpName) : false;
+            if ($finfo !== false) {
+                finfo_close($finfo);
+            }
+            $handle = @fopen($tmpName, 'rb');
+            $magicBytes = $handle !== false ? (string) fread($handle, 5) : '';
+            if ($handle !== false) {
+                fclose($handle);
+            }
+            if ($mimeType !== 'application/pdf' || $magicBytes !== '%PDF-') {
+                $validationError = 'Berkas bukan PDF yang valid (MIME/header PDF tidak sesuai).';
+            }
+        }
+
+        if ($validationError !== null) {
             if ($request->isAjax()) {
-                $this->respond($request, $response, false, $msg, 422);
+                $this->respond($request, $response, false, $validationError, 422);
             } else {
-                Flash::set('danger', $msg);
+                Flash::set('danger', $validationError);
                 $this->redirect('/staff/queue/detail/' . $docId);
             }
             return;
@@ -356,49 +385,6 @@ class DocumentActionController extends Controller {
                 $this->redirect('/staff/queue/detail/' . $docId);
             }
         }
-    }
-
-    /**
-     * Batch Action: Proses banyak dokumen sekaligus (Teruskan / Tolak massal)
-     */
-    public function batchAction(Request $request, Response $response): void {
-        $action = (string) $request->input('action', 'forward');
-        $ids = $request->input('document_ids', []);
-
-        if (!is_array($ids) || empty($ids)) {
-            $this->respond($request, $response, false, 'Pilih setidaknya satu dokumen.', 422);
-            return;
-        }
-
-        $userId = (int) Session::get('user_id');
-        $processed = 0;
-
-        foreach ($ids as $rawId) {
-            $docId = (int) $rawId;
-            $doc = $this->documentModel->find($docId);
-            if (!$doc || $this->scopeDenied($docId)) continue;
-
-            try {
-                if ($action === 'forward') {
-                    DocumentWorkflow::forwardByStaff($docId, $userId, null, 'Aksi massal oleh Staff TU');
-                    $processed++;
-                } elseif ($action === 'reject') {
-                    $reason = trim((string) $request->input('rejection_reason', 'Ditolak / diminta revisi dalam peninjauan massal.'));
-                    DocumentWorkflow::returnForRevisionByStaff($docId, $userId, $reason);
-                    $processed++;
-                }
-            } catch (\Throwable $e) {
-                // Lewati dokumen yang gagal diproses dalam batch
-            }
-        }
-
-        $msg = "{$processed} dokumen berhasil diproses.";
-        Flash::set('success', $msg);
-
-        $this->respond($request, $response, true, $msg, 200, [
-            'processed_count' => $processed,
-            'action'          => $action,
-        ]);
     }
 
     /**

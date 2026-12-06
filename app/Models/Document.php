@@ -1221,10 +1221,85 @@ class Document extends Model {
     }
 
     /**
+     * Menormalisasi parameter tab antrean Staff TU ke daftar whitelist yang sah.
+     */
+    public static function normalizeStaffQueueTab(string $tab): string {
+        $allowed = ['needs_review', 'in_progress', 'completed', 'rejected'];
+        return in_array($tab, $allowed, true) ? $tab : 'needs_review';
+    }
+
+    /**
+     * Membangun klausa WHERE bersama dan parameter untuk getStaffQueue() serta countStaffQueue().
+     *
+     * @return array{sql: string, params: array<string, mixed>}
+     */
+    private function buildStaffQueueWhere(int $academicUnitId, string $unitType, string $tab, ?string $search, ?int $typeId, ?int $excludeCreatedBy): array {
+        $normalizedTab = self::normalizeStaffQueueTab($tab);
+        $sql = '';
+        $params = [];
+
+        if ($excludeCreatedBy !== null) {
+            $sql .= " AND (d.created_by IS NULL OR d.created_by != :exclude_created_by)";
+            $params['exclude_created_by'] = $excludeCreatedBy;
+        }
+
+        $sql .= $this->staffScopePredicate($unitType, $academicUnitId, $params);
+
+        if ($normalizedTab === 'needs_review') {
+            $sql .= " AND d.status = 'checking_staff'";
+        } elseif ($normalizedTab === 'in_progress') {
+            $sql .= " AND d.status IN ('in_verification', 'waiting_signature')";
+        } elseif ($normalizedTab === 'completed') {
+            $sql .= " AND d.status = 'signed'";
+        } elseif ($normalizedTab === 'rejected') {
+            $sql .= " AND d.status IN ('rejected', 'revision_needed')";
+        }
+
+        if (!empty($search)) {
+            $sql .= " AND (d.title ILIKE :s1 OR d.submission_code ILIKE :s2 OR s.name ILIKE :s3 OR l.name ILIKE :s4 OR s.nim ILIKE :s5 OR l.nip ILIKE :s6)";
+            $params['s1'] = "%{$search}%";
+            $params['s2'] = "%{$search}%";
+            $params['s3'] = "%{$search}%";
+            $params['s4'] = "%{$search}%";
+            $params['s5'] = "%{$search}%";
+            $params['s6'] = "%{$search}%";
+        }
+
+        if (!empty($typeId)) {
+            $sql .= " AND d.document_type_id = :type_id";
+            $params['type_id'] = $typeId;
+        }
+
+        return ['sql' => $sql, 'params' => $params];
+    }
+
+    /**
+     * Menghitung total antrean dokumen untuk paginasi Staff TU.
+     */
+    public function countStaffQueue(int $academicUnitId, string $unitType = 'prodi', string $tab = 'needs_review', ?string $search = null, ?int $typeId = null, ?int $excludeCreatedBy = null): int {
+        $where = $this->buildStaffQueueWhere($academicUnitId, $unitType, $tab, $search, $typeId, $excludeCreatedBy);
+        $sql = "
+            SELECT COUNT(*)
+            FROM {$this->table} d
+            JOIN document_types dt ON d.document_type_id = dt.id
+            LEFT JOIN students s ON d.applicant_user_id = s.user_id AND d.applicant_type = 'mahasiswa'
+            LEFT JOIN lecturers l ON d.applicant_user_id = l.user_id AND d.applicant_type = 'dosen'
+            WHERE 1=1
+            {$where['sql']}
+        ";
+        $stmt = $this->db->prepare($sql);
+        $stmt->execute($where['params']);
+        return (int) $stmt->fetchColumn();
+    }
+
+    /**
      * Mengambil antrean dokumen untuk Staff TU berdasarkan unit akademik & tab status (v2).
      */
-    public function getStaffQueue(int $academicUnitId, string $unitType = 'prodi', string $tab = 'needs_review', ?string $search = null, ?int $typeId = null, ?int $excludeCreatedBy = null): array {
+    public function getStaffQueue(int $academicUnitId, string $unitType = 'prodi', string $tab = 'needs_review', ?string $search = null, ?int $typeId = null, ?int $excludeCreatedBy = null, ?int $limit = null, int $offset = 0, string $sort = 'newest'): array {
         $progressSql = $this->buildProgressSelectSql();
+        $where = $this->buildStaffQueueWhere($academicUnitId, $unitType, $tab, $search, $typeId, $excludeCreatedBy);
+        $orderDir = ($sort === 'oldest') ? 'ASC' : 'DESC';
+
         $sql = "
             SELECT 
                 d.id,
@@ -1258,45 +1333,24 @@ class Document extends Model {
             LEFT JOIN academic_units au ON d.applicant_academic_unit_id = au.id
             LEFT JOIN letter_numbers ln ON d.id = ln.document_id
             WHERE 1=1
+            {$where['sql']}
+            ORDER BY d.created_at {$orderDir}, d.id {$orderDir}
         ";
-        $params = [];
 
-        if ($excludeCreatedBy !== null) {
-            $sql .= " AND (d.created_by IS NULL OR d.created_by != :exclude_created_by)";
-            $params['exclude_created_by'] = $excludeCreatedBy;
+        $params = $where['params'];
+        if ($limit !== null && $limit > 0) {
+            $sql .= " LIMIT :q_limit OFFSET :q_offset";
         }
 
-        $sql .= $this->staffScopePredicate($unitType, $academicUnitId, $params);
-
-
-        if ($tab === 'needs_review') {
-            $sql .= " AND d.status = 'checking_staff'";
-        } elseif ($tab === 'in_progress') {
-            $sql .= " AND d.status IN ('in_verification', 'waiting_signature')";
-        } elseif ($tab === 'completed') {
-            $sql .= " AND d.status = 'signed'";
-        } elseif ($tab === 'rejected') {
-            $sql .= " AND d.status IN ('rejected', 'revision_needed')";
-        }
-
-        if (!empty($search)) {
-            $sql .= " AND (d.title ILIKE :s1 OR d.submission_code ILIKE :s2 OR s.name ILIKE :s3 OR l.name ILIKE :s4 OR s.nim ILIKE :s5 OR l.nip ILIKE :s6)";
-            $params['s1'] = "%{$search}%";
-            $params['s2'] = "%{$search}%";
-            $params['s3'] = "%{$search}%";
-            $params['s4'] = "%{$search}%";
-            $params['s5'] = "%{$search}%";
-            $params['s6'] = "%{$search}%";
-        }
-
-        if (!empty($typeId)) {
-            $sql .= " AND d.document_type_id = :type_id";
-            $params['type_id'] = $typeId;
-        }
-
-        $sql .= " ORDER BY d.created_at DESC";
         $stmt = $this->db->prepare($sql);
-        $stmt->execute($params);
+        foreach ($params as $key => $val) {
+            $stmt->bindValue(':' . $key, $val, is_int($val) ? \PDO::PARAM_INT : \PDO::PARAM_STR);
+        }
+        if ($limit !== null && $limit > 0) {
+            $stmt->bindValue(':q_limit', $limit, \PDO::PARAM_INT);
+            $stmt->bindValue(':q_offset', max(0, $offset), \PDO::PARAM_INT);
+        }
+        $stmt->execute();
         $documents = $stmt->fetchAll(\PDO::FETCH_ASSOC);
 
         if (empty($documents)) {

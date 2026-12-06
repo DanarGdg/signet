@@ -1839,12 +1839,15 @@ body.modal-open #docIframeContainer {
     color: #0C7D9E;
 }
 
+.badge-status-detail.in-verification,
+.badge-status-detail.waiting-signature,
 .badge-status-detail.verified-by-staff,
 .badge-status-detail.signed-by-kaprodi {
     background: #FEF3C7;
     color: #D97706;
 }
 
+.badge-status-detail.signed,
 .badge-status-detail.completed {
     background: #ECFDF5;
     color: #059669;

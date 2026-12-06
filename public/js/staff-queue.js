@@ -9,8 +9,10 @@
     // State Variables
     let currentActiveDocId = null;
     let searchDebounceTimer = null;
-    let selectedDocIds = new Set();
-    const currentTab = new URLSearchParams(window.location.search).get('tab') || getTabFromPath() || 'needs_review';
+    const urlParamsInit = new URLSearchParams(window.location.search);
+    let currentPage = Math.max(1, parseInt(urlParamsInit.get('page') || '1', 10) || 1);
+    const currentSort = urlParamsInit.get('sort') === 'oldest' ? 'oldest' : 'newest';
+    const currentTab = urlParamsInit.get('tab') || getTabFromPath() || 'needs_review';
 
     function getTabFromPath() {
         const path = window.location.pathname;
@@ -23,6 +25,7 @@
 
     document.addEventListener('DOMContentLoaded', function () {
         initSearchAndFilter();
+        bindPaginationControls();
         initGlobalClickCloser();
     });
 
@@ -43,6 +46,7 @@
 
                 clearTimeout(searchDebounceTimer);
                 searchDebounceTimer = setTimeout(() => {
+                    currentPage = 1;
                     fetchQueueData();
                 }, 300);
             });
@@ -52,15 +56,35 @@
             clearBtn.addEventListener('click', function () {
                 searchInput.value = '';
                 clearBtn.style.display = 'none';
+                currentPage = 1;
                 fetchQueueData();
             });
         }
 
         if (typeSelect) {
             typeSelect.addEventListener('change', function () {
+                currentPage = 1;
                 fetchQueueData();
             });
         }
+    }
+
+    function bindPaginationControls() {
+        [
+            { el: document.getElementById('btnPrevPage'), fallback: currentPage - 1 },
+            { el: document.getElementById('btnNextPage'), fallback: currentPage + 1 }
+        ].forEach(({ el, fallback }) => {
+            if (!el) return;
+            el.addEventListener('click', function (e) {
+                if (this.disabled) return;
+                e.preventDefault();
+                const target = parseInt(this.dataset.page || String(fallback), 10);
+                if (target >= 1) {
+                    currentPage = target;
+                    fetchQueueData();
+                }
+            });
+        });
     }
 
     async function fetchQueueData() {
@@ -72,7 +96,9 @@
         const params = new URLSearchParams({
             tab: currentTab,
             search: search,
-            type: typeId
+            type: typeId,
+            page: String(currentPage),
+            sort: currentSort
         });
 
         // Show skeleton shimmer
@@ -95,7 +121,8 @@
             const data = await res.json();
 
             if (data.success) {
-                renderQueueTable(data.data, data.total);
+                currentPage = data.page || 1;
+                renderQueueTable(data.data, data.total, currentPage, data.total_pages || 1);
                 updateMetricCounts(data.counts);
             }
         } catch (error) {
@@ -131,7 +158,7 @@
         };
     }
 
-    function renderQueueTable(documents, total) {
+    function renderQueueTable(documents, total, page = 1, totalPages = 1) {
         const tableContainer = document.getElementById('queueTableContainer');
         if (!tableContainer) return;
 
@@ -198,7 +225,8 @@
         tbody.innerHTML = documents.map(doc => {
             const docId = doc.id;
             const docTitle = escapeHtml(doc.title || doc.document_type_name || 'Dokumen Tanpa Judul');
-            const docCode = escapeHtml(doc.tracking_number || doc.submission_code || '-');
+            const rawDocCode = doc.tracking_number || doc.submission_code || '-';
+            const docCode = escapeHtml(rawDocCode);
             const studentName = escapeHtml(doc.student_name || 'Mahasiswa');
             const studentNim = escapeHtml(doc.student_nim || '-');
             const studentProdi = escapeHtml(doc.student_prodi || 'Teknik Informatika');
@@ -321,7 +349,7 @@
                             </svg>
                             <span>Unduh</span>
                         </a>
-                        <a href="/verification?code=${encodeURIComponent(docCode)}" class="btn-action-verifikasi" title="Verifikasi Keaslian Dokumen">
+                        <a href="/verification?code=${encodeURIComponent(rawDocCode)}" class="btn-action-verifikasi" title="Verifikasi Keaslian Dokumen">
                             <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                                 <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
                             </svg>
@@ -397,6 +425,26 @@
         const paginationInfo = document.getElementById('tablePaginationInfo');
         if (paginationInfo) {
             paginationInfo.textContent = `Menampilkan ${documents.length} dari ${total} dokumen`;
+        }
+
+        const paginationControls = document.getElementById('staffPaginationControls');
+        if (paginationControls) {
+            const hasPrev = page > 1;
+            const hasNext = page < totalPages;
+            paginationControls.innerHTML = `
+                <button type="button" class="btn-pagination-nav" ${hasPrev ? '' : 'disabled'} id="btnPrevPage" data-page="${page - 1}" title="Halaman Sebelumnya" aria-label="Halaman Sebelumnya">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <polyline points="15 18 9 12 15 6"></polyline>
+                    </svg>
+                </button>
+                <span class="pagination-page-number active" id="currentPageLabel">${page} / ${totalPages}</span>
+                <button type="button" class="btn-pagination-nav" ${hasNext ? '' : 'disabled'} id="btnNextPage" data-page="${page + 1}" title="Halaman Berikutnya" aria-label="Halaman Berikutnya">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <polyline points="9 18 15 12 9 6"></polyline>
+                    </svg>
+                </button>
+            `;
+            bindPaginationControls();
         }
     }
 

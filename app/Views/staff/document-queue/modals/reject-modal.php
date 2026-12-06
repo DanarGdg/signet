@@ -13,13 +13,33 @@
         <form id="formRejectDoc" action="<?= base_url('/staff/documents/' . $docId . '/reject') ?>" method="POST">
             <?= csrf_field() ?>
             <input type="hidden" id="rejectDocId" name="document_id" value="<?= $docId ?>">
-            <input type="hidden" name="reject_type" value="revision_needed">
 
             <div class="staff-modal-body">
                 <!-- Info Dokumen Singkat -->
                 <div class="modal-doc-summary-box" style="margin-bottom: 16px;">
                     <div style="font-weight: 600; font-size: 14px; color: var(--text-primary);" id="rejectModalDocTitle"><?= e($docTitle ?? '-') ?></div>
                     <div style="font-size: 12px; color: #5B6B82; font-family: monospace; margin-top: 2px;" id="rejectModalDocCode"><?= e($trackingCode ?? '-') ?></div>
+                </div>
+
+                <!-- Pilihan Tindakan: Minta Revisi vs Tolak Permanen -->
+                <div class="form-group" style="margin-bottom: 16px;">
+                    <span class="staff-field-label" style="display: block; margin-bottom: 8px;">Tindakan <span class="required">*</span></span>
+                    <div style="display: flex; flex-direction: column; gap: 8px;">
+                        <label style="display: flex; align-items: flex-start; gap: 10px; padding: 10px 12px; border: 1px solid #CBD5E1; border-radius: 6px; cursor: pointer; background: #FFFFFF;">
+                            <input type="radio" name="reject_type" value="revision_needed" checked style="margin-top: 3px;">
+                            <div>
+                                <div style="font-size: 13px; font-weight: 600; color: #0F172A;">Minta Revisi</div>
+                                <div style="font-size: 12px; color: #64748B;">Kembalikan ke pemohon agar berkas dapat diperbaiki dan diunggah ulang.</div>
+                            </div>
+                        </label>
+                        <label style="display: flex; align-items: flex-start; gap: 10px; padding: 10px 12px; border: 1px solid #FECACA; border-radius: 6px; cursor: pointer; background: #FEF2F2;">
+                            <input type="radio" name="reject_type" value="rejected" style="margin-top: 3px;">
+                            <div>
+                                <div style="font-size: 13px; font-weight: 600; color: #991B1B;">Tolak Permanen</div>
+                                <div style="font-size: 12px; color: #B91C1C;">Hentikan pengajuan secara permanen tanpa opsi unggah ulang.</div>
+                            </div>
+                        </label>
+                    </div>
                 </div>
 
                 <!-- Textarea Alasan Penolakan (Figma Frame #237:867 - #237:870) -->

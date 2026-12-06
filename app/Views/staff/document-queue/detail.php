@@ -145,7 +145,7 @@ $canStaffHandle = $isNeedsReview || $isRevisionFromApprover;
             </svg>
             <div>
                 <strong><?= $isRevisionFromApprover ? 'Catatan Revisi dari Dosen / Pejabat:' : 'Alasan Penolakan / Catatan Revisi:' ?></strong>
-                <p style="margin: 4px 0 0 0;"><?= e($rejectionReason ?: 'Format tanggal dan nomor halaman belum sesuai template terbaru.') ?></p>
+                <p style="margin: 4px 0 0 0;"><?= e($rejectionReason !== '' ? $rejectionReason : '-') ?></p>
             </div>
         </div>
     <?php endif; ?>
@@ -180,10 +180,14 @@ $canStaffHandle = $isNeedsReview || $isRevisionFromApprover;
         </div>
 
         <!-- Baris 2: Sub-actions Toolbar (Figma #230:931 - #230:942) -->
-        <?php if ($canStaffHandle): ?>
+        <?php
+            $initialDownloadUrl = !empty($versions)
+                ? base_url('/documents/download/' . $docId . '?v=' . $activeVersionNumber)
+                : base_url('/documents/download/' . $docId);
+        ?>
         <div class="doc-preview-sub-actions">
             <div class="doc-preview-action-buttons">
-                <a href="<?= e($iframePreviewUrl) ?>" target="_blank" rel="noopener" class="btn-preview-outline-action" title="Buka Pratinjau di Tab Baru">
+                <a href="<?= e($iframePreviewUrl) ?>" id="btnPreviewOpen" target="_blank" rel="noopener" class="btn-preview-outline-action" title="Buka Pratinjau di Tab Baru">
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                         <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path>
                         <polyline points="15 3 21 3 21 9"></polyline>
@@ -191,7 +195,7 @@ $canStaffHandle = $isNeedsReview || $isRevisionFromApprover;
                     </svg>
                     <span>Buka</span>
                 </a>
-                <a href="<?= base_url('/documents/download/' . $docId) ?>" class="btn-preview-outline-action" title="Unduh Berkas">
+                <a href="<?= e($initialDownloadUrl) ?>" id="btnPreviewDownload" class="btn-preview-outline-action" title="Unduh Berkas">
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                         <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
                         <polyline points="7 10 12 15 17 10"></polyline>
@@ -199,6 +203,7 @@ $canStaffHandle = $isNeedsReview || $isRevisionFromApprover;
                     </svg>
                     <span>Unduh Dokumen</span>
                 </a>
+                <?php if ($canStaffHandle): ?>
                 <button type="button" class="btn-preview-outline-action" onclick="openModal('modal-upload-revision')" title="Unggah Perbaikan">
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                         <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
@@ -207,12 +212,14 @@ $canStaffHandle = $isNeedsReview || $isRevisionFromApprover;
                     </svg>
                     <span>Unggah Perbaikan</span>
                 </button>
+                <?php endif; ?>
             </div>
+            <?php if ($canStaffHandle): ?>
             <div class="doc-preview-disclaimer">
                 <span>Perbaikan disimpan sebagai versi baru. Berkas asli tetap tersimpan.</span>
             </div>
+            <?php endif; ?>
         </div>
-        <?php endif; ?>
 
         <!-- Pratinjau Dokumen 1 Halaman Penuh Memakai Iframe (Figma #230:943) -->
         <div class="doc-iframe-container-full" id="docIframeContainer">
@@ -374,7 +381,7 @@ $canStaffHandle = $isNeedsReview || $isRevisionFromApprover;
                         <p class="card-subtitle">Alur verifikasi <?= e($documentTypeName) ?></p>
                     </div>
                     <?php if (!$isCompleted && (!$isRejected || $isRevisionFromApprover)): ?>
-                    <button type="button" class="btn-ubah-alur-figma" onclick="startForwardFlow(<?= $docId ?>, '<?= e(addslashes($trackingCode)) ?>', '<?= e(addslashes($docTitle)) ?>', 'change-route')">
+                    <button type="button" class="btn-ubah-alur-figma" onclick="startForwardFlow(<?= $docId ?>, <?= e(json_encode((string) $trackingCode, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP)) ?>, <?= e(json_encode((string) $docTitle, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP)) ?>, 'change-route')">
                         <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                             <polyline points="16 3 21 3 21 8"></polyline>
                             <line x1="4" y1="20" x2="21" y2="3"></line>
@@ -408,6 +415,14 @@ $canStaffHandle = $isNeedsReview || $isRevisionFromApprover;
 
                     <!-- Step 2: Diperiksa TU (hanya jika review_scope prodi/jurusan dan belum ada di $steps) -->
                     <?php
+                        $tuScope = (string) ($documentType['review_scope'] ?? ($academicUnit['type'] ?? 'prodi'));
+                        $resolvedTuUnitName = ($tuScope === 'prodi' && !empty($submitter['academic_unit_name']) && ($academicUnit['type'] ?? '') === 'jurusan')
+                            ? trim((string) $submitter['academic_unit_name'])
+                            : trim((string) ($academicUnit['name'] ?? ($submitter['academic_unit_name'] ?? '')));
+                        $resolvedTuUnitLabel = $resolvedTuUnitName !== '' && $resolvedTuUnitName !== '-'
+                            ? format_staff_tu_unit_label($resolvedTuUnitName, $tuScope)
+                            : 'Staff TU';
+
                         $hasStaffTuInSteps = false;
                         foreach ($steps as $st) {
                             if (($st['role_type'] ?? '') === 'staff_tu') {
@@ -448,7 +463,7 @@ $canStaffHandle = $isNeedsReview || $isRevisionFromApprover;
                         </div>
                         <div class="timeline-step-info">
                             <div class="step-title">Diperiksa TU</div>
-                            <div class="step-subtitle"><?= e(format_staff_tu_unit_label((string) ($academicUnit['name'] ?? '-'), (string) ($documentType['review_scope'] ?? ($academicUnit['type'] ?? 'prodi')))) ?></div>
+                            <div class="step-subtitle"><?= e($resolvedTuUnitLabel) ?></div>
                         </div>
                         <div class="timeline-step-badge <?= $isTuRejected ? 'rejected' : ($isTuDone ? 'done' : ($isTuActive ? 'active' : 'pending-sign')) ?>">
                             <?php if ($isTuRejected): ?>
@@ -477,7 +492,10 @@ $canStaffHandle = $isNeedsReview || $isRevisionFromApprover;
                                 $isStaffTuStep = ($s['role_type'] ?? '') === 'staff_tu';
                                 $isStepDone = ($stepStatus === 'approved');
                                 $isStepRejected = ($stepStatus === 'rejected');
-                                $isStepActive = !$isRejected && !$hasRejectedStep && ($status !== 'checking_staff') && ($stepStatus === 'active' || ($status === 'in_verification' && $idx === 0 && !$isStepDone));
+                                $isStepActive = !$isRejected && !$hasRejectedStep && (
+                                    ($isStaffTuStep && in_array($status, ['checking_staff', 'submitted'], true))
+                                    || ($status !== 'checking_staff' && ($stepStatus === 'active' || ($status === 'in_verification' && $idx === 0 && !$isStepDone)))
+                                );
                                 $isStepStopped = !$isStepDone && !$isStepRejected && ($isRejected || $hasRejectedStep || $stepStatus === 'stopped');
                                 if ($isStepRejected) {
                                     $hasRejectedStep = true;
@@ -494,20 +512,16 @@ $canStaffHandle = $isNeedsReview || $isRevisionFromApprover;
                                 if ($rawVerifier !== '' && $rawVerifier !== '-') {
                                     $actorName = $rawVerifier;
                                 } elseif ($isStaffTuStep) {
-                                    $tuUnitName = trim((string) ($academicUnit['name'] ?? ''));
-                                    if ($tuUnitName === '' && ($documentType['review_scope'] ?? 'prodi') === 'prodi') {
-                                        $tuUnitName = trim((string) ($submitter['academic_unit_name'] ?? ''));
-                                    }
-                                    $actorName = $tuUnitName !== '' && $tuUnitName !== '-' ? 'Staff TU ' . $tuUnitName : 'Staff TU';
+                                    $actorName = $resolvedTuUnitLabel;
                                 } else {
                                     $actorName = 'Menunggu penetapan Dosen';
                                 }
 
                                 $rowStateClass = $isStepRejected ? 'rejected' : ($isStepDone ? 'done' : ($isStepActive ? 'active' : ($isStepStopped ? 'stopped' : 'pending')));
-                                $badgeClass = $isStepRejected ? 'rejected' : ($isStepDone ? 'done' : ($isStepStopped ? 'stopped' : 'pending-sign'));
+                                $badgeClass = $isStepRejected ? 'rejected' : ($isStepDone ? 'done' : ($isStepStopped ? 'stopped' : (($isStaffTuStep && $isStepActive) ? 'active' : 'pending-sign')));
                                 $badgeText = $isStepRejected
                                     ? ($status === 'revision_needed' ? 'Perlu Revisi' : 'Ditolak')
-                                    : ($isStepDone ? 'Selesai' : ($isStepStopped ? 'Dihentikan' : $actionLabel));
+                                    : ($isStepDone ? 'Selesai' : ($isStepStopped ? 'Dihentikan' : (($isStaffTuStep && $isStepActive) ? 'Sedang Periksa' : $actionLabel)));
                             ?>
                             <div class="timeline-step-row <?= $rowStateClass ?>">
                                 <div class="timeline-step-indicator">
@@ -608,13 +622,14 @@ $canStaffHandle = $isNeedsReview || $isRevisionFromApprover;
                 }
                 $forwardBtnLabel = $firstNextStepLabel !== '' ? ('Teruskan ke ' . $firstNextStepLabel) : 'Teruskan Dokumen';
             ?>
-            <button type="button" class="btn-decision-forward-figma" id="btnDecisionForward" disabled onclick="startForwardFlow(<?= $docId ?>, '<?= e(addslashes($trackingCode)) ?>', '<?= e(addslashes($docTitle)) ?>', 'forward')" title="Lengkapi seluruh kriteria kelayakan berkas awal sebelum meneruskan">
+            <button type="button" class="btn-decision-forward-figma" id="btnDecisionForward" disabled onclick="startForwardFlow(<?= $docId ?>, <?= e(json_encode((string) $trackingCode, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP)) ?>, <?= e(json_encode((string) $docTitle, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP)) ?>, 'forward')" title="Lengkapi seluruh kriteria kelayakan berkas awal sebelum meneruskan">
                 <span><?= e($forwardBtnLabel) ?></span>
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
                     <polyline points="9 18 15 12 9 6"></polyline>
                 </svg>
             </button>
         </div>
+    </div>
 <?php endif; ?>
 
 <!-- Include Modals Sesuai Alur Figma -->
@@ -633,8 +648,9 @@ $canStaffHandle = $isNeedsReview || $isRevisionFromApprover;
         $vPath = (string) ($vRow['file_path'] ?? '');
         $vSize = resolve_document_file_size($document, $vRow);
         $versionPreviewMap[$vNo] = [
-            'url'  => base_url('/documents/preview/' . $docId . '?v=' . $vNo),
-            'info' => ($vPath !== '' ? basename($vPath) : $actualFileName) . ' · ' . format_file_size($vSize),
+            'url'          => base_url('/documents/preview/' . $docId . '?v=' . $vNo),
+            'download_url' => base_url('/documents/download/' . $docId . '?v=' . $vNo),
+            'info'         => ($vPath !== '' ? basename($vPath) : $actualFileName) . ' · ' . format_file_size($vSize),
         ];
     }
     $tuLatestVerNum = $tuRevisionVersion ? (int) ($tuRevisionVersion['version_number'] ?? $tuRevisionVersion['version_no'] ?? 2) : 2;
@@ -652,6 +668,14 @@ $canStaffHandle = $isNeedsReview || $isRevisionFromApprover;
             const iframe = document.getElementById('docPreviewIframe');
             if (iframe && meta.url) {
                 iframe.src = meta.url;
+            }
+            const openBtn = document.getElementById('btnPreviewOpen');
+            if (openBtn && meta.url) {
+                openBtn.href = meta.url;
+            }
+            const downloadBtn = document.getElementById('btnPreviewDownload');
+            if (downloadBtn && meta.download_url) {
+                downloadBtn.href = meta.download_url;
             }
             const infoEl = document.getElementById('docPreviewFileInfo');
             if (infoEl && meta.info) {
@@ -984,7 +1008,7 @@ $canStaffHandle = $isNeedsReview || $isRevisionFromApprover;
                 card.innerHTML = `
                     <div style="display: flex; align-items: center; gap: 12px; flex: 1; flex-wrap: wrap;">
                         <!-- Drag Handle -->
-                        <div style="color: #94A3B8; cursor: grab; line-height: 1; display: flex; align-items: center; flex-shrink: 0;">
+                        <div style="color: #94A3B8; line-height: 1; display: flex; align-items: center; flex-shrink: 0;">
                             <svg width="10" height="15" viewBox="0 0 10 16" fill="currentColor">
                                 <circle cx="3" cy="3" r="1.5"></circle>
                                 <circle cx="7" cy="3" r="1.5"></circle>
@@ -1048,10 +1072,10 @@ $canStaffHandle = $isNeedsReview || $isRevisionFromApprover;
 
                     <!-- Right: Action Buttons (Up, Down, Delete) -->
                     <div style="display: flex; align-items: center; gap: 4px; flex-shrink: 0; margin-top: 18px;">
-                        <button type="button" title="Pindah ke Atas" onclick="window.signetFlowBuilder.moveUp(${index})" ${index === 0 ? 'disabled style="opacity: 0.35; cursor: not-allowed;"' : 'style="cursor: pointer;"'} class="btn-step-move-up" style="width: 28px; height: 28px; background: #FFFFFF; border: 1px solid #CBD5E1; border-radius: 4px; display: inline-flex; align-items: center; justify-content: center; color: #64748B; padding: 0;">
+                        <button type="button" title="Pindah ke Atas" onclick="window.signetFlowBuilder.moveUp(${index})" ${index === 0 ? 'disabled' : ''} class="btn-step-move-up" style="width: 28px; height: 28px; background: #FFFFFF; border: 1px solid #CBD5E1; border-radius: 4px; display: inline-flex; align-items: center; justify-content: center; color: #64748B; padding: 0; ${index === 0 ? 'opacity: 0.35; cursor: not-allowed;' : 'cursor: pointer;'}">
                             <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="18 15 12 9 6 15"></polyline></svg>
                         </button>
-                        <button type="button" title="Pindah ke Bawah" onclick="window.signetFlowBuilder.moveDown(${index})" ${index === this.steps.length - 1 ? 'disabled style="opacity: 0.35; cursor: not-allowed;"' : 'style="cursor: pointer;"'} class="btn-step-move-down" style="width: 28px; height: 28px; background: #FFFFFF; border: 1px solid #CBD5E1; border-radius: 4px; display: inline-flex; align-items: center; justify-content: center; color: #64748B; padding: 0;">
+                        <button type="button" title="Pindah ke Bawah" onclick="window.signetFlowBuilder.moveDown(${index})" ${index === this.steps.length - 1 ? 'disabled' : ''} class="btn-step-move-down" style="width: 28px; height: 28px; background: #FFFFFF; border: 1px solid #CBD5E1; border-radius: 4px; display: inline-flex; align-items: center; justify-content: center; color: #64748B; padding: 0; ${index === this.steps.length - 1 ? 'opacity: 0.35; cursor: not-allowed;' : 'cursor: pointer;'}">
                             <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="6 9 12 15 18 9"></polyline></svg>
                         </button>
                         <button type="button" title="Hapus Langkah" onclick="window.signetFlowBuilder.removeStep(${index})" class="btn-step-delete" style="width: 28px; height: 28px; background: #FFFFFF; border: 1px solid #CBD5E1; border-radius: 4px; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; color: #DC2626; padding: 0;">
@@ -1381,16 +1405,6 @@ $canStaffHandle = $isNeedsReview || $isRevisionFromApprover;
         container.innerHTML = html;
     }
 
-    function escapeHtml(text) {
-        if (!text) return '';
-        return String(text)
-            .replace(/&/g, '&amp;')
-            .replace(/</g, '&lt;')
-            .replace(/>/g, '&gt;')
-            .replace(/"/g, '&quot;')
-            .replace(/'/g, '&#039;');
-    }
-
     function showChecklistRequiredWarning() {
         const msg = 'Harap centang seluruh kriteria kelayakan berkas awal (3/3) terlebih dahulu sebelum mengubah alur atau meneruskan dokumen.';
         const warnEl = document.getElementById('checklistWarningAlert');
@@ -1498,8 +1512,8 @@ $canStaffHandle = $isNeedsReview || $isRevisionFromApprover;
 
         closeModal('modal-change-route');
         const docId = document.getElementById('changeRouteDocId')?.value || '<?= $docId ?>';
-        const code = document.getElementById('changeRouteModalDocCode')?.textContent || '<?= e(addslashes($trackingCode)) ?>';
-        const title = document.getElementById('changeRouteModalDocTitle')?.textContent || '<?= e(addslashes($docTitle)) ?>';
+        const code = document.getElementById('changeRouteModalDocCode')?.textContent || <?= json_encode((string) $trackingCode, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP) ?>;
+        const title = document.getElementById('changeRouteModalDocTitle')?.textContent || <?= json_encode((string) $docTitle, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP) ?>;
         openForwardModal(docId, code, title);
     }
 
@@ -1507,12 +1521,13 @@ $canStaffHandle = $isNeedsReview || $isRevisionFromApprover;
     function switchFromForwardToChangeRoute() {
         closeModal('modal-forward-doc');
         const docId = document.getElementById('forwardDocId')?.value || '<?= $docId ?>';
-        const code = document.getElementById('forwardModalDocCode')?.textContent || '<?= e(addslashes($trackingCode)) ?>';
-        const title = document.getElementById('forwardModalDocTitle')?.textContent || '<?= e(addslashes($docTitle)) ?>';
+        const code = document.getElementById('forwardModalDocCode')?.textContent || <?= json_encode((string) $trackingCode, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP) ?>;
+        const title = document.getElementById('forwardModalDocTitle')?.textContent || <?= json_encode((string) $docTitle, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP) ?>;
         openChangeRouteModal(docId, code, title);
     }
 
     let hasCustomizedRouteInSession = <?= !empty($document['is_route_customized']) ? 'true' : 'false' ?>;
+    const isRevisionFromApprover = <?= $isRevisionFromApprover ? 'true' : 'false' ?>;
 
     function openForwardModal(docId, code, title) {
         const dId = docId || '<?= $docId ?>';
@@ -1565,7 +1580,7 @@ $canStaffHandle = $isNeedsReview || $isRevisionFromApprover;
         }
 
         const reasonTextarea = document.getElementById('rejection_reason');
-        if (reasonTextarea) {
+        if (reasonTextarea && !isRevisionFromApprover) {
             if (failedCriteria.length > 0) {
                 reasonTextarea.value = "Kriteria kelayakan berkas awal belum terpenuhi:\n" +
                     failedCriteria.map(item => "- " + item).join("\n") +

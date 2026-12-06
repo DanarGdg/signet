@@ -103,7 +103,6 @@ $router->post('/staff/pengajuan/{id}/tarik', [\App\Controllers\Staff\PengajuanSa
 // API Endpoints for interactive staff queue
 $router->get('/api/staff/queue', [\App\Controllers\Staff\DocumentQueueController::class, 'apiQueue'], ['auth', 'role:staff_tu']);
 $router->get('/api/staff/documents/{id}', [\App\Controllers\Staff\DocumentQueueController::class, 'apiDetail'], ['auth', 'role:staff_tu']);
-$router->post('/api/staff/documents/batch', [\App\Controllers\Staff\DocumentActionController::class, 'batchAction'], ['auth', 'role:staff_tu', 'csrf']);
 
 $router->post('/staff/documents/{id}/forward', [\App\Controllers\Staff\DocumentActionController::class, 'forward'], ['auth', 'role:staff_tu', 'csrf']);
 $router->post('/staff/documents/{id}/reject', [\App\Controllers\Staff\DocumentActionController::class, 'reject'], ['auth', 'role:staff_tu', 'csrf']);
