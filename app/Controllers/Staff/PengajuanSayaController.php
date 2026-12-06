@@ -231,19 +231,18 @@ class PengajuanSayaController extends Controller {
     }
 
     private function formatTanggalIndo(?string $date, string $style): string {
-        if ($date === null || trim($date) === '') {
+        $formatted = format_indo_date($date, false, $style === 'pendek');
+        if ($formatted === '-') {
             return '-';
         }
-        $ts = strtotime($date);
-        if ($ts === false) {
-            return '-';
+        if ($style === 'hari') {
+            $ts = strtotime((string) $date);
+            if ($ts === false) {
+                return '-';
+            }
+            $hari = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
+            return $hari[(int) date('w', $ts)] . ', ' . $formatted;
         }
-        $hari = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
-        $bulan = $style === 'pendek'
-            ? [1 => 'Jan', 2 => 'Feb', 3 => 'Mar', 4 => 'Apr', 5 => 'Mei', 6 => 'Jun', 7 => 'Jul', 8 => 'Agu', 9 => 'Sep', 10 => 'Okt', 11 => 'Nov', 12 => 'Des']
-            : [1 => 'Januari', 2 => 'Februari', 3 => 'Maret', 4 => 'April', 5 => 'Mei', 6 => 'Juni', 7 => 'Juli', 8 => 'Agustus', 9 => 'September', 10 => 'Oktober', 11 => 'November', 12 => 'Desember'];
-
-        $formatted = date('d', $ts) . ' ' . $bulan[(int) date('n', $ts)] . ' ' . date('Y', $ts);
-        return $style === 'hari' ? $hari[(int) date('w', $ts)] . ', ' . $formatted : $formatted;
+        return $formatted;
     }
 }

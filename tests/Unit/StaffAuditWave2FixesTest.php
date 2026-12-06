@@ -43,6 +43,7 @@ class StaffAuditWave2FixesTest {
             'testPositionsForUsesCanonicalSignatureMarkers',
             'testValidatePdfEndpointScansRealPdfMarkers',
             'testUnitInternalSubmissionUsesJurusanIdAndSingleAuditLog',
+            'testStoreCleansUpUploadedPdfOnValidationFailure',
             'testPengajuanSayaDateFormattingGuardsNullAndPopulatesSignedChip',
             'testPengajuanSayaMassBadgeAndStatusMapping',
             'testStaffContextVerifiesActiveAndStaffTuRole',
@@ -300,6 +301,71 @@ class StaffAuditWave2FixesTest {
                     throw $e;
                 }
             }
+        }
+    }
+
+    public function testStoreCleansUpUploadedPdfOnValidationFailure(): void {
+        $ctx = $this->model->staffContext(1002);
+        $this->assertTrue($ctx !== null, 'Staff context 1002 harus ada.');
+        $docTypes = $this->model->documentTypes($ctx['doc_type_unit_ids']);
+        $typeId = (int) $docTypes[0]['id'];
+        $positions = $this->model->positionsFor($ctx['jurusan_unit_ids']);
+        $posId = (int) $positions[0]['id'];
+
+        $pdfPath = $this->createMinimalPdfWithText('Uji Cleanup {{nomor_surat}} {{qr_verifikasi}}');
+        $storageRoot = BASE_PATH . '/storage/uploads/documents';
+        $beforeDirs = is_dir($storageRoot) ? scandir($storageRoot) : [];
+
+        try {
+            $pdfLiteral = var_export($pdfPath, true);
+            $res = $this->runWithUploadMock(
+                <<<PHP
+                \$pdfPath = {$pdfLiteral};
+                \\App\\Helpers\\Session::set('user_id', 1002);
+                \\App\\Helpers\\Session::set('role', 'staff_tu');
+                \\App\\Helpers\\Session::set('user', ['id' => 1002, 'role' => 'staff_tu', 'name' => 'Staff TI']);
+                \$token = \\App\\Helpers\\SubmissionIdempotency::issue('staff');
+
+                \$_POST = [
+                    'submission_token' => \$token,
+                    'title'            => 'Judul Uji Cleanup',
+                    'notes'            => '',
+                    'subject_type'     => 'internal',
+                    'document_type_id' => {$typeId},
+                    'declaration'      => '',
+                    'route_steps'      => json_encode([['position_id' => {$posId}, 'action' => 'sign']]),
+                ];
+                \$_FILES = [
+                    'document' => [
+                        'name'     => 'cleanup_test.pdf',
+                        'type'     => 'application/pdf',
+                        'tmp_name' => \$pdfPath,
+                        'error'    => UPLOAD_ERR_OK,
+                        'size'     => filesize(\$pdfPath),
+                    ],
+                ];
+                \$_SERVER['REQUEST_METHOD'] = 'POST';
+
+                register_shutdown_function(function () {
+                    echo json_encode([
+                        'old_title' => \\App\\Helpers\\Session::get('old_input')['title'] ?? null,
+                        'err_decl'  => \\App\\Helpers\\Session::get('form_errors')['declaration'] ?? null,
+                    ]);
+                });
+
+                (new \\App\\Controllers\\Staff\\SubmissionController())->store(new \\Core\\Request(), new \\Core\\Response());
+                PHP
+            );
+
+            $data = json_decode($res['stdout'], true);
+            $this->assertSame('Judul Uji Cleanup', $data['old_title'] ?? null, 'old_input harus dipertahankan saat validasi gagal.');
+            $this->assertTrue(!empty($data['err_decl']), 'Error declaration harus tercatat.');
+
+            $afterDirs = is_dir($storageRoot) ? scandir($storageRoot) : [];
+            $newDirs = array_diff($afterDirs ?: [], $beforeDirs ?: []);
+            $this->assertSame([], array_values($newDirs), 'Berkas dan folder unggahan tidak boleh tertinggal (orphan) saat validasi store() gagal.');
+        } finally {
+            @unlink($pdfPath);
         }
     }
 

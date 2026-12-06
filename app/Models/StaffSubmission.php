@@ -978,9 +978,9 @@ class StaffSubmission extends Model {
         $withdrawnData = null;
         if ($viewStatus === 'ditarik') {
             $withdrawnData = [
-                'by'     => $staffName . ' (Pemohon)',
+                'by'     => $staffName . ' (Pembuat Dokumen)',
                 'date'   => $this->formatIndoDate($d['updated_at'] ?? null, 'long_date') ?? '-',
-                'reason' => $d['rejection_reason'] ?: 'Ditarik oleh pengaju.',
+                'reason' => $d['rejection_reason'] ?: 'Ditarik oleh pembuat dokumen.',
             ];
         }
 
@@ -1302,22 +1302,12 @@ class StaffSubmission extends Model {
     }
 
     /**
-     * Format tanggal ke bahasa Indonesia ('long_date' | 'short_date' | 'short_datetime').
+     * Format tanggal ke bahasa Indonesia ('long_date' | 'short_date' | 'short_datetime') via format_indo_date().
      */
     private function formatIndoDate(?string $date, string $style = 'long_date'): ?string {
-        $ts = $this->safeTimestamp($date);
-        if ($ts === null) {
-            return null;
-        }
-        $isShort = $style === 'short_date' || $style === 'short_datetime';
-        $months = $isShort
-            ? [1 => 'Jan', 2 => 'Feb', 3 => 'Mar', 4 => 'Apr', 5 => 'Mei', 6 => 'Jun', 7 => 'Jul', 8 => 'Agu', 9 => 'Sep', 10 => 'Okt', 11 => 'Nov', 12 => 'Des']
-            : [1 => 'Januari', 2 => 'Februari', 3 => 'Maret', 4 => 'April', 5 => 'Mei', 6 => 'Juni', 7 => 'Juli', 8 => 'Agustus', 9 => 'September', 10 => 'Oktober', 11 => 'November', 12 => 'Desember'];
-
-        $formatted = date('d', $ts) . ' ' . $months[(int) date('n', $ts)] . ' ' . date('Y', $ts);
-        if ($style === 'short_datetime') {
-            $formatted .= ', ' . date('H.i', $ts);
-        }
-        return $formatted;
+        $withTime   = $style === 'short_datetime';
+        $shortMonth = $style === 'short_date' || $style === 'short_datetime';
+        $formatted  = format_indo_date($date, $withTime, $shortMonth);
+        return $formatted === '-' ? null : $formatted;
     }
 }

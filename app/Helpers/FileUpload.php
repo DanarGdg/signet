@@ -362,10 +362,12 @@ class FileUpload {
         }
 
         $protectedDirs = [
+            realpath(BASE_PATH . '/public/storage/uploads') ?: (BASE_PATH . '/public/storage/uploads'),
+            realpath(BASE_PATH . '/public/storage/uploads/documents') ?: (BASE_PATH . '/public/storage/uploads/documents'),
+            realpath(BASE_PATH . '/storage/uploads') ?: (BASE_PATH . '/storage/uploads'),
+            realpath(BASE_PATH . '/storage/uploads/documents') ?: (BASE_PATH . '/storage/uploads/documents'),
             realpath(BASE_PATH . '/public/uploads') ?: (BASE_PATH . '/public/uploads'),
             realpath(BASE_PATH . '/public/uploads/documents') ?: (BASE_PATH . '/public/uploads/documents'),
-            realpath(BASE_PATH . '/uploads') ?: (BASE_PATH . '/uploads'),
-            realpath(BASE_PATH . '/uploads/documents') ?: (BASE_PATH . '/uploads/documents'),
         ];
 
         foreach ([BASE_PATH . '/' . $normalized, BASE_PATH . '/public/' . $normalized] as $absPath) {

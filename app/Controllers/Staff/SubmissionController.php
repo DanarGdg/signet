@@ -48,7 +48,7 @@ class SubmissionController extends Controller {
         $ctx    = $this->model->staffContext($userId);
 
         if ($ctx === null) {
-            Flash::set('error', 'Data Staff TU tidak ditemukan. Hubungi administrator.');
+            Flash::set('error', 'Data Staff TU tidak ditemukan. Hubungi Master Admin.');
             $this->redirect('/staff/dashboard');
             return;
         }
@@ -268,7 +268,7 @@ class SubmissionController extends Controller {
             $response->status(403)->json([
                 'success' => false,
                 'verified' => false,
-                'error' => 'Data Staff TU tidak ditemukan. Hubungi administrator.',
+                'error' => 'Data Staff TU tidak ditemukan. Hubungi Master Admin.',
             ]);
             return;
         }
@@ -333,7 +333,7 @@ class SubmissionController extends Controller {
         $ctx    = $this->model->staffContext($userId);
 
         if ($ctx === null) {
-            Flash::set('error', 'Data Staff TU tidak ditemukan. Hubungi administrator.');
+            Flash::set('error', 'Data Staff TU tidak ditemukan. Hubungi Master Admin.');
             $this->redirect('/staff/dashboard');
             return;
         }
@@ -430,6 +430,9 @@ class SubmissionController extends Controller {
         }
 
         if (!empty($errors)) {
+            if (!empty($upload['path'])) {
+                FileUpload::deleteStoredFile((string) $upload['path'], true);
+            }
             $this->backWithErrors($errors, $body);
             return;
         }
