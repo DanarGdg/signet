@@ -4136,6 +4136,213 @@ body.modal-open #docIframeContainer {
     display: flex;
     gap: 12px;
     flex-wrap: wrap;
+    align-items: center;
+}
+
+.archive-date-filter {
+    position: relative;
+    min-width: 175px;
+}
+
+.archive-date-trigger {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 12px;
+    border: 1px solid #DDE3EC;
+    border-radius: 4px;
+    background: #FFFFFF;
+    font-size: 13px;
+    color: #475569;
+    font-family: inherit;
+    cursor: pointer;
+    line-height: 1.4;
+    transition: border-color 0.15s ease, background-color 0.15s ease, color 0.15s ease;
+    box-sizing: border-box;
+    text-align: left;
+}
+
+.archive-date-trigger:hover {
+    border-color: #94A3B8;
+}
+
+.archive-date-trigger.is-active {
+    border-color: #0C7D9E;
+    background: #F0F9FC;
+    color: #0C7D9E;
+    font-weight: 500;
+}
+
+.archive-date-trigger.is-open {
+    border-color: #0C7D9E;
+    box-shadow: 0 0 0 2px rgba(12, 125, 158, 0.14);
+}
+
+.archive-date-trigger-label {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.archive-date-chevron {
+    transition: transform 0.15s ease;
+}
+
+.archive-date-trigger.is-open .archive-date-chevron {
+    transform: rotate(180deg);
+}
+
+.archive-date-popover {
+    position: absolute;
+    top: calc(100% + 6px);
+    left: 0;
+    z-index: 60;
+    width: 312px;
+    max-width: calc(100vw - 32px);
+    background: #FFFFFF;
+    border: 1px solid #DDE3EC;
+    border-radius: 6px;
+    box-shadow: 0 10px 25px rgba(15, 23, 42, 0.12), 0 2px 6px rgba(15, 23, 42, 0.06);
+    padding: 12px;
+    box-sizing: border-box;
+}
+
+.archive-date-popover.align-right {
+    left: auto;
+    right: 0;
+}
+
+.archive-date-section-title {
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+    color: #64748B;
+    margin-bottom: 6px;
+}
+
+.archive-date-presets {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.archive-date-preset-btn {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 7px 10px;
+    border: none;
+    border-radius: 4px;
+    background: transparent;
+    color: #334155;
+    font-size: 13px;
+    font-family: inherit;
+    text-align: left;
+    cursor: pointer;
+    transition: background-color 0.12s ease, color 0.12s ease;
+}
+
+.archive-date-preset-btn:hover {
+    background: #F1F5F9;
+}
+
+.archive-date-preset-btn.is-selected {
+    background: #E6F4F8;
+    color: #0C7D9E;
+    font-weight: 600;
+}
+
+.archive-date-preset-check {
+    font-size: 12px;
+    font-weight: 700;
+}
+
+.archive-date-divider {
+    height: 1px;
+    background: #E2E8F0;
+    margin: 10px 0;
+}
+
+.archive-date-custom-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+}
+
+.archive-date-field {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+}
+
+.archive-date-field label {
+    font-size: 11px;
+    font-weight: 600;
+    color: #475569;
+}
+
+.archive-date-field input[type="date"] {
+    width: 100%;
+    min-width: 0;
+    padding: 6px 8px;
+    border: 1px solid #CBD5E1;
+    border-radius: 4px;
+    font-size: 12px;
+    font-family: inherit;
+    color: #1E293B;
+    background: #FFFFFF;
+    box-sizing: border-box;
+}
+
+.archive-date-field input[type="date"]:focus {
+    outline: none;
+    border-color: #0C7D9E;
+    box-shadow: 0 0 0 2px rgba(12, 125, 158, 0.14);
+}
+
+.archive-date-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+    margin-top: 12px;
+}
+
+.archive-date-btn-reset {
+    padding: 6px 12px;
+    border: 1px solid #CBD5E1;
+    border-radius: 4px;
+    background: #FFFFFF;
+    color: #475569;
+    font-size: 12px;
+    font-weight: 600;
+    font-family: inherit;
+    cursor: pointer;
+}
+
+.archive-date-btn-reset:hover {
+    background: #F8FAFC;
+    color: #1E293B;
+}
+
+.archive-date-btn-apply {
+    padding: 6px 14px;
+    border: 1px solid #0C7D9E;
+    border-radius: 4px;
+    background: #0C7D9E;
+    color: #FFFFFF;
+    font-size: 12px;
+    font-weight: 600;
+    font-family: inherit;
+    cursor: pointer;
+}
+
+.archive-date-btn-apply:hover {
+    background: #096682;
+    border-color: #096682;
 }
 
 .archive-drawer {
@@ -4184,6 +4391,17 @@ body.modal-open #docIframeContainer {
     .archive-filter-row > div {
         width: 100%;
         min-width: 0;
+    }
+
+    .archive-date-popover {
+        width: 100%;
+        max-width: 100%;
+        left: 0;
+        right: 0;
+    }
+
+    .archive-date-custom-grid {
+        grid-template-columns: 1fr;
     }
 
     .archive-drawer {

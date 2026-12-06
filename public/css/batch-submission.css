@@ -71,6 +71,14 @@
     align-items: start;
 }
 
+.batch-left-column {
+    min-width: 0;
+}
+
+.batch-right-column {
+    min-width: 0;
+}
+
 @media (max-width: 1024px) {
     .batch-main-grid {
         grid-template-columns: 1fr;
@@ -91,6 +99,7 @@
     display: flex;
     flex-direction: column;
     gap: 16px;
+    min-width: 0;
 }
 
 .batch-card-header {
@@ -202,6 +211,7 @@
     display: flex;
     flex-direction: column;
     gap: 12px;
+    min-width: 0;
 }
 
 .batch-step-item {
@@ -211,6 +221,7 @@
     align-items: center;
     justify-content: space-between;
     gap: 12px;
+    min-width: 0;
     background: #FFFFFF;
     border: 1px solid #E2E8F0;
     transition: all 0.2s;
@@ -231,6 +242,7 @@
     align-items: center;
     gap: 12px;
     flex: 1;
+    min-width: 0;
 }
 
 .batch-grip-icon {
@@ -241,6 +253,7 @@
     justify-content: center;
     align-items: center;
     gap: 2px;
+    flex-shrink: 0;
     cursor: grab;
     opacity: 0.6;
 }
@@ -264,6 +277,7 @@
     flex-direction: column;
     gap: 4px;
     flex: 1;
+    min-width: 0;
 }
 
 .batch-step-role-title {
@@ -271,12 +285,18 @@
     font-weight: 500;
     color: #1E293B;
     line-height: 20px;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 
 .batch-step-user-row {
     display: flex;
     align-items: center;
     gap: 6px;
+    min-width: 0;
+    max-width: 100%;
     color: #64748B;
     font-size: 13px;
     font-family: 'Plus Jakarta Sans', sans-serif;
@@ -285,6 +305,7 @@
 .batch-step-user-icon {
     width: 13px;
     height: 13px;
+    flex-shrink: 0;
     opacity: 0.8;
 }
 
@@ -292,6 +313,7 @@
     display: flex;
     align-items: center;
     gap: 10px;
+    flex-shrink: 0;
 }
 
 .batch-auto-badge {
@@ -317,6 +339,17 @@
     display: inline-flex;
     align-items: center;
     gap: 6px;
+}
+
+.batch-step-user-row .batch-step-action-select,
+.batch-step-position-select {
+    display: block;
+    max-width: 100%;
+    min-width: 0;
+    flex: 0 1 auto;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 
 .batch-step-action-select:focus {
