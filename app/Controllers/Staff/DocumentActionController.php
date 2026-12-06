@@ -6,6 +6,7 @@ namespace App\Controllers\Staff;
 use Core\Controller;
 use Core\Request;
 use Core\Response;
+use App\Helpers\FileUpload;
 use App\Helpers\Session;
 use App\Helpers\Flash;
 use App\Models\Document;
@@ -282,7 +283,7 @@ class DocumentActionController extends Controller {
         $file = $_FILES['revision_file'] ?? null;
         $note = trim((string) $request->input('revision_note', ''));
 
-        if (!$file || ($file['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK) {
+        if (!is_array($file) || (int) ($file['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_NO_FILE) {
             $msg = 'Wajib memilih berkas PDF perbaikan.';
             if ($request->isAjax()) {
                 $this->respond($request, $response, false, $msg, 422);
@@ -293,9 +294,9 @@ class DocumentActionController extends Controller {
             return;
         }
 
-        $ext = strtolower(pathinfo((string) ($file['name'] ?? ''), PATHINFO_EXTENSION));
-        if ($ext !== 'pdf' || (int) ($file['size'] ?? 0) > 10 * 1024 * 1024) {
-            $msg = 'Format berkas harus PDF dengan ukuran maksimal 10 MB.';
+        $pdfCheck = FileUpload::validatePdfUpload($file);
+        if (!$pdfCheck['success']) {
+            $msg = (string) ($pdfCheck['error'] ?? 'Format berkas harus PDF dengan ukuran maksimal 10 MB.');
             if ($request->isAjax()) {
                 $this->respond($request, $response, false, $msg, 422);
             } else {

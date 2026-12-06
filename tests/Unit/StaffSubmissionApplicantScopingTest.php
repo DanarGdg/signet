@@ -198,6 +198,7 @@ PHP, '.tmp_staff_sub_create_');
         try {
             $this->db->exec("SET LOCAL signet.allow_maintenance = 'on'");
             $this->db->exec("SET LOCAL signet.audit_logged = '1'");
+            $this->db->prepare("UPDATE permintaan_dosen SET related_document_id = NULL WHERE related_document_id IN ({$placeholders})")->execute($documentIds);
             $this->db->prepare("DELETE FROM audit_logs WHERE document_id IN ({$placeholders})")->execute($documentIds);
             $this->db->prepare("DELETE FROM notifications WHERE document_id IN ({$placeholders})")->execute($documentIds);
             $this->db->prepare("DELETE FROM document_approval_steps WHERE document_id IN ({$placeholders})")->execute($documentIds);
@@ -564,6 +565,25 @@ PHP, '.tmp_staff_sub_create_');
         $tempPdfRel = $this->createTempPdfFixture();
         $createdDocIds = [];
 
+        // Buat tiket Permintaan Dosen JTIK sementara agar prefilled_file_path sah sesuai validasi kepemilikan lampiran
+        $fixtureReqCode = 'PMT-TEST-SCOPE-' . strtoupper(bin2hex(random_bytes(3)));
+        $stmtTicket = $this->db->prepare("
+            INSERT INTO permintaan_dosen (request_code, title, document_type_id, requester_id, purpose, status, created_at, updated_at)
+            VALUES (:code, 'Tiket Fixture Scoping Applicant', :dt, 3, 'Uji otomatis scoping pemohon', 'baru', NOW(), NOW())
+            RETURNING id
+        ");
+        $stmtTicket->execute(['code' => $fixtureReqCode, 'dt' => $skAktifId]);
+        $fixtureTicketId = (int) $stmtTicket->fetchColumn();
+        $this->db->prepare("
+            INSERT INTO lampiran_permintaan_dosen (request_id, file_name, file_path, file_size, file_type, uploaded_at)
+            VALUES (:rid, :fname, :fpath, :fsize, 'pdf', NOW())
+        ")->execute([
+            'rid'   => $fixtureTicketId,
+            'fname' => basename($tempPdfRel),
+            'fpath' => $tempPdfRel,
+            'fsize' => (int) filesize(BASE_PATH . '/' . $tempPdfRel),
+        ]);
+
         // Tambahkan afiliasi sementara dosen JTM (lecturer_id=2201, user_id=2201) ke TI (unit 2)
         $this->db->prepare("
             INSERT INTO lecturer_affiliations (lecturer_id, academic_unit_id, is_primary)
@@ -622,6 +642,7 @@ PHP, '.tmp_staff_sub_create_');
                 2003,
                 json_encode([['position_id' => 2005, 'action' => 'approve'], ['position_id' => 2, 'action' => 'sign']]),
                 $tempPdfRel,
+                $fixtureTicketId,
                 'dosen',
                 2003,
                 1,
@@ -636,6 +657,7 @@ PHP, '.tmp_staff_sub_create_');
                 3,
                 json_encode([['position_id' => 2, 'action' => 'sign']]),
                 $tempPdfRel,
+                $fixtureTicketId,
                 'dosen',
                 3,
                 1,
@@ -651,6 +673,7 @@ PHP, '.tmp_staff_sub_create_');
                 2201,
                 json_encode([['position_id' => 2, 'action' => 'sign']]),
                 $tempPdfRel,
+                $fixtureTicketId,
                 'dosen',
                 2201,
                 1,
@@ -666,6 +689,7 @@ PHP, '.tmp_staff_sub_create_');
                 4005,
                 json_encode([['position_id' => 2, 'action' => 'sign']]),
                 $tempPdfRel,
+                $fixtureTicketId,
                 'mahasiswa',
                 4005,
                 5,
@@ -673,6 +697,8 @@ PHP, '.tmp_staff_sub_create_');
             );
         } finally {
             $this->cleanupCreatedDocuments($createdDocIds);
+            $this->db->prepare('DELETE FROM lampiran_permintaan_dosen WHERE request_id = ?')->execute([$fixtureTicketId]);
+            $this->db->prepare('DELETE FROM permintaan_dosen WHERE id = ?')->execute([$fixtureTicketId]);
             $this->db->prepare('DELETE FROM lecturer_affiliations WHERE lecturer_id = 2201 AND academic_unit_id = 2 AND is_primary = 0')->execute();
             $absTempPdf = BASE_PATH . '/' . $tempPdfRel;
             if (is_file($absTempPdf)) {
@@ -689,6 +715,7 @@ PHP, '.tmp_staff_sub_create_');
         int $applicantId,
         string $routeStepsJson,
         string $tempPdfRel,
+        int $fromRequestId,
         string $expectedApplicantType,
         int $expectedApplicantUserId,
         int $expectedAcademicUnitId,
@@ -702,6 +729,7 @@ PHP, '.tmp_staff_sub_create_');
             'document_type_id'    => (string) $documentTypeId,
             'declaration'         => '1',
             'route_steps'         => $routeStepsJson,
+            'from_request_id'     => (string) $fromRequestId,
             'prefilled_file_path' => $tempPdfRel,
         ]);
         if ($errors !== []) {

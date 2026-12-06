@@ -9,6 +9,7 @@ use Core\Response;
 use App\Models\DocumentTemplate;
 use App\Models\DocumentTemplateVersion;
 use App\Models\DocumentType;
+use App\Helpers\FileUpload;
 use App\Helpers\Flash;
 
 /**
@@ -133,17 +134,25 @@ class TemplateController extends Controller {
         }
 
         $templateModel = new DocumentTemplate();
-        $templateModel->createTemplate([
-            'document_type_id' => $docTypeId,
-            'academic_unit_id' => $academicUnitId,
-            'name'             => $name,
-            'description'      => $notes ?: 'Petunjuk pengisian untuk ' . $name,
-            'file_path'        => $uploaded['rel_path'],
-            'file_name'        => $uploaded['file_name'],
-            'file_size_kb'     => $uploaded['file_size_kb'],
-            'change_notes'     => $notes ?: 'Versi rilis perdana',
-            'uploaded_by'      => $userId,
-        ]);
+        try {
+            $templateModel->createTemplate([
+                'document_type_id' => $docTypeId,
+                'academic_unit_id' => $academicUnitId,
+                'name'             => $name,
+                'description'      => $notes ?: 'Petunjuk pengisian untuk ' . $name,
+                'file_path'        => $uploaded['rel_path'],
+                'file_name'        => $uploaded['file_name'],
+                'file_size_kb'     => $uploaded['file_size_kb'],
+                'change_notes'     => $notes ?: 'Versi rilis perdana',
+                'uploaded_by'      => $userId,
+            ]);
+        } catch (\Throwable $e) {
+            @unlink(BASE_PATH . '/' . ltrim($uploaded['rel_path'], '/\\'));
+            error_log('[TemplateController::upload] ' . $e->getMessage());
+            Flash::set('danger', 'Gagal menyimpan metadata template surat.');
+            $this->redirect('/staff/templates');
+            return;
+        }
 
         Flash::set('success', 'Template surat "' . $name . '" (v1.0) berhasil ditambahkan.');
         $this->redirect('/staff/templates');
@@ -189,20 +198,28 @@ class TemplateController extends Controller {
         }
 
         // Simpan versi baru dan jadikan aktif
-        $newVersionId = $verModel->createVersion([
-            'template_id'    => $templateId,
-            'version_string' => $versionString,
-            'version_number' => $nextNum,
-            'file_path'      => $uploaded['rel_path'],
-            'file_name'      => $uploaded['file_name'],
-            'file_size_kb'   => $uploaded['file_size_kb'],
-            'change_notes'   => $notes,
-            'is_active'      => 1,
-            'uploaded_by'    => $userId,
-        ]);
+        try {
+            $newVersionId = $verModel->createVersion([
+                'template_id'    => $templateId,
+                'version_string' => $versionString,
+                'version_number' => $nextNum,
+                'file_path'      => $uploaded['rel_path'],
+                'file_name'      => $uploaded['file_name'],
+                'file_size_kb'   => $uploaded['file_size_kb'],
+                'change_notes'   => $notes,
+                'is_active'      => 1,
+                'uploaded_by'    => $userId,
+            ]);
 
-        // Aktifkan versi ini di master template
-        $templateModel->activateVersion($templateId, $newVersionId);
+            // Aktifkan versi ini di master template
+            $templateModel->activateVersion($templateId, $newVersionId);
+        } catch (\Throwable $e) {
+            @unlink(BASE_PATH . '/' . ltrim($uploaded['rel_path'], '/\\'));
+            error_log('[TemplateController::uploadVersion] ' . $e->getMessage());
+            Flash::set('danger', 'Gagal menyimpan versi template baru.');
+            $this->redirect('/staff/templates/' . $templateId . '/versions');
+            return;
+        }
 
         Flash::set('success', 'Versi baru (' . $versionString . ') berhasil diunggah dan dijadikan versi aktif.');
         $this->redirect('/staff/templates/' . $templateId . '/versions');
@@ -313,38 +330,30 @@ class TemplateController extends Controller {
     }
 
     /**
-     * Memvalidasi dan menyimpan berkas template unggahan ke penyimpanan publik.
+     * Memvalidasi dan menyimpan berkas template unggahan (.docx / .pdf) ke penyimpanan non-publik
+     * dengan nama berkas unik yang aman.
      *
      * @return array{rel_path:string, file_name:string, file_size_kb:int}|null
      */
     private function storeUploadedTemplateFile(string $redirectUrl, string $emptyMsg, string $failMsg): ?array {
-        if (
-            empty($_FILES['template_file']['tmp_name'])
-            || ($_FILES['template_file']['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK
-            || !is_uploaded_file($_FILES['template_file']['tmp_name'])
-        ) {
+        $file = $_FILES['template_file'] ?? null;
+        if (!is_array($file) || (int) ($file['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_NO_FILE) {
             Flash::set('danger', $emptyMsg);
             $this->redirect($redirectUrl);
             return null;
         }
 
-        $uploadDir = __DIR__ . '/../../../public/storage/templates';
-        if (!is_dir($uploadDir)) {
-            @mkdir($uploadDir, 0777, true);
-        }
-
-        $fileName = basename((string) $_FILES['template_file']['name']);
-        $targetPath = $uploadDir . '/' . $fileName;
-        if (!move_uploaded_file($_FILES['template_file']['tmp_name'], $targetPath)) {
-            Flash::set('danger', $failMsg);
+        $uploaded = FileUpload::handleTemplateUpload($file, ['docx', 'pdf']);
+        if (!$uploaded['success']) {
+            Flash::set('danger', (string) ($uploaded['error'] ?? $failMsg));
             $this->redirect($redirectUrl);
             return null;
         }
 
         return [
-            'rel_path'     => 'storage/templates/' . $fileName,
-            'file_name'    => $fileName,
-            'file_size_kb' => max(1, (int) ceil((int) filesize($targetPath) / 1024)),
+            'rel_path'     => (string) $uploaded['rel_path'],
+            'file_name'    => (string) $uploaded['file_name'],
+            'file_size_kb' => (int) $uploaded['file_size_kb'],
         ];
     }
 

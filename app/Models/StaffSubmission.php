@@ -1264,4 +1264,75 @@ class StaffSubmission extends Model {
 
         return $grouped;
     }
+
+    /**
+     * Memastikan Tiket Permintaan Dosen ada dan berasal dari dosen dalam cakupan Jurusan Staff TU.
+     *
+     * @param int[] $jurusanUnitIds
+     */
+    public function isAuthorizedLecturerRequest(int $requestId, array $jurusanUnitIds): bool {
+        if ($requestId <= 0) {
+            return false;
+        }
+
+        $units = array_values(array_unique(array_filter(
+            array_map('intval', $jurusanUnitIds),
+            static fn(int $id): bool => $id > 0
+        )));
+        if ($units === []) {
+            return false;
+        }
+
+        $marks = self::marks($units);
+        $row = $this->one(
+            "SELECT pd.id
+               FROM permintaan_dosen pd
+               JOIN lecturers l ON l.user_id = pd.requester_id
+              WHERE pd.id = ?
+                AND (
+                    l.academic_unit_id IN ({$marks})
+                    OR EXISTS (
+                        SELECT 1
+                          FROM lecturer_affiliations la
+                         WHERE la.lecturer_id = l.id
+                           AND la.academic_unit_id IN ({$marks})
+                    )
+                )
+              LIMIT 1",
+            array_merge([$requestId], $units, $units)
+        );
+
+        return $row !== null;
+    }
+
+    /**
+     * Memverifikasi bahwa prefilled_file_path terdaftar sebagai Lampiran Permintaan Dosen
+     * milik tiket yang sah dalam cakupan Jurusan Staff TU, lalu mengembalikan path kanonik DB.
+     *
+     * @param int[] $jurusanUnitIds
+     */
+    public function findAuthorizedRequestAttachmentPath(
+        int $requestId,
+        string $requestedPath,
+        array $jurusanUnitIds
+    ): ?string {
+        $normalizedRequested = ltrim(str_replace('\\', '/', trim($requestedPath)), '/');
+        if ($normalizedRequested === '' || !$this->isAuthorizedLecturerRequest($requestId, $jurusanUnitIds)) {
+            return null;
+        }
+
+        $rows = $this->rows(
+            'SELECT file_path FROM lampiran_permintaan_dosen WHERE request_id = ?',
+            [$requestId]
+        );
+        foreach ($rows as $row) {
+            $storedPath = (string) ($row['file_path'] ?? '');
+            $normalizedStored = ltrim(str_replace('\\', '/', trim($storedPath)), '/');
+            if ($normalizedStored !== '' && hash_equals($normalizedStored, $normalizedRequested)) {
+                return $storedPath;
+            }
+        }
+
+        return null;
+    }
 }

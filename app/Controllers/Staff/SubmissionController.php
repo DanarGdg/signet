@@ -124,9 +124,6 @@ class SubmissionController extends Controller {
                             break;
                         }
                     }
-                    if (!$prefilledFile && !empty($requestTicket['attachments'][0])) {
-                        $prefilledFile = $requestTicket['attachments'][0];
-                    }
                 }
             }
         }
@@ -351,11 +348,31 @@ class SubmissionController extends Controller {
 
         // --- 5. Validasi berkas ---
         $upload = ['success' => false, 'path' => null, 'size' => null, 'error' => 'Harap unggah dokumen terlebih dahulu.'];
-        if (!empty($_FILES['document']['tmp_name'])) {
-            $upload = FileUpload::handlePdfUpload($_FILES['document']);
+        $docFile = $_FILES['document'] ?? null;
+        $hasDocumentUploadAttempt = is_array($docFile)
+            && (int) ($docFile['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_NO_FILE;
+        $fromRequestId = (int) ($body['from_request_id'] ?? 0);
+
+        if ($hasDocumentUploadAttempt) {
+            // Jika pengguna mencoba mengunggah berkas baru (termasuk bila melebihi batas PHP seperti UPLOAD_ERR_INI_SIZE),
+            // jangan pernah diam-diam mundur ke lampiran praisi lama.
+            $upload = FileUpload::handlePdfUpload($docFile);
         } elseif (!empty($body['prefilled_file_path'])) {
-            // Gunakan berkas lampiran yang sudah dilampirkan dari tiket permintaan dosen
-            $upload = FileUpload::copyExistingFileToDocumentStorage((string) $body['prefilled_file_path']);
+            $verifiedAttachmentPath = $this->model->findAuthorizedRequestAttachmentPath(
+                $fromRequestId,
+                (string) $body['prefilled_file_path'],
+                (array) ($ctx['jurusan_unit_ids'] ?? [])
+            );
+            if ($verifiedAttachmentPath === null) {
+                $upload = [
+                    'success' => false,
+                    'path'    => null,
+                    'size'    => null,
+                    'error'   => 'Berkas lampiran praisi tidak valid atau bukan milik tiket permintaan dosen yang sah.',
+                ];
+            } else {
+                $upload = FileUpload::copyExistingFileToDocumentStorage($verifiedAttachmentPath);
+            }
         }
         if (!$upload['success']) {
             $errors['document'] = $upload['error'] ?? 'Berkas tidak valid.';
@@ -436,9 +453,8 @@ class SubmissionController extends Controller {
             return;
         }
 
-        // Tautkan dokumen resmi ke tiket permintaan dosen jika diajukan dari permohonan (ADR 0007)
-        $fromRequestId = (int) ($body['from_request_id'] ?? 0);
-        if ($fromRequestId > 0) {
+        // Tautkan dokumen resmi ke tiket permintaan dosen jika diajukan dari permohonan yang sah dalam cakupan jurusan (ADR 0007)
+        if ($fromRequestId > 0 && $this->model->isAuthorizedLecturerRequest($fromRequestId, (array) ($ctx['jurusan_unit_ids'] ?? []))) {
             $db = \Core\Database::getInstance()->getConnection();
             if ($db) {
                 $updStmt = $db->prepare("

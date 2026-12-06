@@ -26,36 +26,77 @@ class DocumentTypeController extends Controller {
     ];
 
     /**
-     * Memeriksa hak akses: Hanya Staff TU berkategori Admin Jurusan yang boleh mengakses.
+     * Mengevaluasi hak akses Staff TU Jurusan untuk seluruh aksi Jenis Dokumen (HTML & AJAX).
      *
-     * @return array<string, mixed>
+     * @return array{allowed: bool, status: int, message: string, user: array<string, mixed>|null}
      */
-    private function checkAccess(): array {
+    private function evaluateJurusanStaffAccess(): array {
         $user = auth_user();
+        if (!is_array($user) || empty($user)) {
+            return [
+                'allowed' => false,
+                'status'  => 401,
+                'message' => 'Sesi Anda telah berakhir. Silakan masuk kembali.',
+                'user'    => null,
+            ];
+        }
+
         if (($user['role'] ?? '') !== 'staff_tu') {
-            Flash::set('danger', 'Akses ditolak: Menu Jenis Dokumen hanya dapat diakses oleh Staff TU.');
-            $this->redirect('/staff/dashboard');
-            exit;
+            return [
+                'allowed' => false,
+                'status'  => 403,
+                'message' => 'Akses ditolak: Menu Jenis Dokumen hanya dapat diakses oleh Staff TU.',
+                'user'    => null,
+            ];
         }
 
         $serviceCat = (string) ($user['service_category'] ?? $user['staff_service_category'] ?? '');
         $unitType = (string) ($user['academic_unit_type'] ?? '');
-        $isJurusanAdmin = (stripos($serviceCat, 'Jurusan') !== false)
-            || ($unitType === 'jurusan' && stripos($serviceCat, 'Keuangan') === false && stripos($serviceCat, 'Prodi') === false);
+        $isKeuangan = stripos($serviceCat, 'Keuangan') !== false;
+        $isProdi = stripos($serviceCat, 'Prodi') !== false;
+        $isJurusanAdmin = !$isKeuangan && !$isProdi
+            && ((stripos($serviceCat, 'Jurusan') !== false) || $unitType === 'jurusan');
 
         if (!$isJurusanAdmin) {
-            Flash::set('danger', 'Akses ditolak: Menu Jenis Dokumen hanya dapat dikelola oleh Admin Jurusan.');
-            $this->redirect('/staff/dashboard');
-            exit;
+            return [
+                'allowed' => false,
+                'status'  => 403,
+                'message' => 'Akses ditolak: Menu Jenis Dokumen hanya dapat dikelola oleh Staff TU Jurusan.',
+                'user'    => null,
+            ];
         }
 
         if (empty($user['academic_unit_id'])) {
-            Flash::set('danger', 'Akses ditolak: Akun Staff TU belum terhubung ke unit akademik.');
+            return [
+                'allowed' => false,
+                'status'  => 403,
+                'message' => 'Akses ditolak: Akun Staff TU belum terhubung ke unit akademik.',
+                'user'    => null,
+            ];
+        }
+
+        return [
+            'allowed' => true,
+            'status'  => 200,
+            'message' => '',
+            'user'    => $user,
+        ];
+    }
+
+    /**
+     * Memeriksa hak akses: Hanya Staff TU Jurusan yang boleh mengakses.
+     *
+     * @return array<string, mixed>
+     */
+    private function checkAccess(): array {
+        $access = $this->evaluateJurusanStaffAccess();
+        if (!$access['allowed'] || $access['user'] === null) {
+            Flash::set('danger', $access['message']);
             $this->redirect('/staff/dashboard');
             exit;
         }
 
-        return $user;
+        return $access['user'];
     }
 
     /**
@@ -145,11 +186,33 @@ class DocumentTypeController extends Controller {
             return;
         }
 
+        $templateFile = $_FILES['template_file'] ?? null;
+        $hasTemplateUploadAttempt = is_array($templateFile)
+            && (int) ($templateFile['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_NO_FILE;
+        if ($hasTemplateUploadAttempt) {
+            $templateValidation = FileUpload::validateTemplateUpload($templateFile, ['docx']);
+            if (!$templateValidation['success']) {
+                Flash::set('danger', (string) ($templateValidation['error'] ?? 'Berkas template tidak valid.'));
+                $this->redirect('/staff/document-types/create');
+                return;
+            }
+        }
+
         $workflowValidationError = $this->validateWorkflowStepsAndMarkers($request);
         if ($workflowValidationError !== null) {
             Flash::set('danger', $workflowValidationError);
             $this->redirect('/staff/document-types/create');
             return;
+        }
+
+        $uploadedTemplate = null;
+        if ($hasTemplateUploadAttempt) {
+            $uploadedTemplate = FileUpload::handleTemplateUpload($templateFile, ['docx']);
+            if (!$uploadedTemplate['success']) {
+                Flash::set('danger', (string) ($uploadedTemplate['error'] ?? 'Gagal menyimpan berkas template ke penyimpanan.'));
+                $this->redirect('/staff/document-types/create');
+                return;
+            }
         }
 
         try {
@@ -162,40 +225,36 @@ class DocumentTypeController extends Controller {
                 'workflow_actions' => (array) $request->input('workflow_actions', []),
             ], $this->extractRulesPayload($request)));
         } catch (\InvalidArgumentException $e) {
+            $this->cleanupStoredTemplate($uploadedTemplate);
             Flash::set('danger', $e->getMessage());
             $this->redirect('/staff/document-types/create');
             return;
         } catch (\Throwable $e) {
+            $this->cleanupStoredTemplate($uploadedTemplate);
             error_log('[DocumentTypeController::store] ' . $e->getMessage());
             Flash::set('danger', 'Jenis dokumen gagal disimpan. Silakan periksa kembali data Anda.');
             $this->redirect('/staff/document-types/create');
             return;
         }
 
-        // Jika ada berkas template awal yang diunggah
-        if (!empty($_FILES['template_file']['tmp_name']) && is_uploaded_file($_FILES['template_file']['tmp_name'])) {
-            $slug = strtolower((string) preg_replace('/[^a-zA-Z0-9]+/', '-', $name));
-            $origName = basename((string) $_FILES['template_file']['name']);
-            $fileName = $origName ?: ('template-' . $slug . '-v1.0.docx');
-            $uploadDir = __DIR__ . '/../../../public/storage/templates';
-            if (!is_dir($uploadDir)) {
-                @mkdir($uploadDir, 0777, true);
+        // Jika ada berkas template awal yang diunggah dan valid
+        if ($uploadedTemplate !== null) {
+            try {
+                $tmplModel = new DocumentTemplate();
+                $tmplModel->createTemplate([
+                    'document_type_id' => $newId,
+                    'academic_unit_id' => $academicUnitId,
+                    'name'             => $name,
+                    'description'      => $description,
+                    'file_path'        => (string) $uploadedTemplate['rel_path'],
+                    'file_name'        => (string) $uploadedTemplate['file_name'],
+                    'file_size_kb'     => (int) $uploadedTemplate['file_size_kb'],
+                    'uploaded_by'      => (int) ($user['user_id'] ?? $user['id'] ?? 1),
+                ]);
+            } catch (\Throwable $e) {
+                $this->cleanupStoredTemplate($uploadedTemplate);
+                error_log('[DocumentTypeController::store:createTemplate] ' . $e->getMessage());
             }
-            $targetPath = $uploadDir . '/' . $fileName;
-            move_uploaded_file($_FILES['template_file']['tmp_name'], $targetPath);
-            $fileSizeKb = (int) ceil(filesize($targetPath) / 1024);
-
-            $tmplModel = new DocumentTemplate();
-            $tmplModel->createTemplate([
-                'document_type_id' => $newId,
-                'academic_unit_id' => $academicUnitId,
-                'name'             => $name,
-                'description'      => $description,
-                'file_path'        => 'storage/templates/' . $fileName,
-                'file_name'        => $fileName,
-                'file_size_kb'     => $fileSizeKb ?: 45,
-                'uploaded_by'      => (int) ($user['user_id'] ?? $user['id'] ?? 1),
-            ]);
         }
 
         $workflowSteps = array_values(array_filter(array_map('trim', (array) $request->input('workflow_steps', []))));
@@ -473,7 +532,8 @@ class DocumentTypeController extends Controller {
      * @return array{status: int, payload: array<string, mixed>}
      */
     public function extractTemplateUploadPayload(): array {
-        if (empty($_FILES['template_file']) || ($_FILES['template_file']['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK) {
+        $file = $_FILES['template_file'] ?? null;
+        if (!is_array($file) || (int) ($file['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_NO_FILE) {
             return [
                 'status'  => 422,
                 'payload' => [
@@ -483,21 +543,24 @@ class DocumentTypeController extends Controller {
             ];
         }
 
-        $tmpPath = (string) ($_FILES['template_file']['tmp_name'] ?? '');
-        $origName = (string) ($_FILES['template_file']['name'] ?? '');
-        $ext = strtolower(pathinfo($origName, PATHINFO_EXTENSION));
-        if ($ext !== 'docx') {
+        $validation = FileUpload::validateTemplateUpload(
+            $file,
+            ['docx'],
+            FileUpload::MAX_TEMPLATE_SIZE_BYTES,
+            PHP_SAPI !== 'cli'
+        );
+        if (!$validation['success']) {
             return [
                 'status'  => 422,
                 'payload' => [
                     'success' => false,
-                    'error'   => 'Format berkas harus .docx.',
+                    'error'   => (string) ($validation['error'] ?? 'Format berkas harus .docx.'),
                 ],
             ];
         }
 
         try {
-            $markers = FileUpload::extractDocxMarkers($tmpPath);
+            $markers = FileUpload::extractDocxMarkers((string) ($file['tmp_name'] ?? ''));
             return [
                 'status'  => 200,
                 'payload' => [
@@ -520,8 +583,27 @@ class DocumentTypeController extends Controller {
      * Endpoint AJAX untuk memindai berkas .docx yang diunggah dan mengembalikan daftar penanda sistem.
      */
     public function validateTemplateUpload(Request $request, Response $response): void {
+        $access = $this->evaluateJurusanStaffAccess();
+        if (!$access['allowed']) {
+            $response->status($access['status'])->json([
+                'success' => false,
+                'error'   => $access['message'],
+                'message' => $access['message'],
+            ]);
+            return;
+        }
+
         $result = $this->extractTemplateUploadPayload();
         $response->json($result['payload'], $result['status']);
+    }
+
+    /**
+     * @param array<string, mixed>|null $uploadedTemplate
+     */
+    private function cleanupStoredTemplate(?array $uploadedTemplate): void {
+        if ($uploadedTemplate !== null && !empty($uploadedTemplate['rel_path'])) {
+            @unlink(BASE_PATH . '/' . ltrim((string) $uploadedTemplate['rel_path'], '/\\'));
+        }
     }
 
     /**

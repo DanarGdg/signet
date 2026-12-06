@@ -6,6 +6,7 @@ namespace App\Controllers;
 use Core\Controller;
 use Core\Request;
 use Core\Response;
+use App\Helpers\FileUpload;
 use App\Helpers\Session;
 use App\Helpers\Flash;
 use App\Helpers\PdfSigner;
@@ -72,28 +73,52 @@ class VerificationController extends Controller {
         $pdfFilename = '';
         $isFileVerified = false;
         $uploadedSha256 = null;
-        $hasUpload = isset($_FILES['document_file']) && ($_FILES['document_file']['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_OK;
+        $uploadError = isset($_FILES['document_file'])
+            ? (int) ($_FILES['document_file']['error'] ?? UPLOAD_ERR_NO_FILE)
+            : UPLOAD_ERR_NO_FILE;
+        if ($uploadError !== UPLOAD_ERR_NO_FILE && $uploadError !== UPLOAD_ERR_OK) {
+            $errMsg = match ($uploadError) {
+                UPLOAD_ERR_INI_SIZE, UPLOAD_ERR_FORM_SIZE => 'Ukuran berkas PDF melebihi batas maksimal 10 MB.',
+                UPLOAD_ERR_PARTIAL                        => 'Berkas PDF hanya terunggah sebagian. Silakan coba lagi.',
+                default                                   => 'Gagal mengunggah berkas PDF untuk verifikasi.',
+            };
+            Flash::set('danger', $errMsg);
+            $this->redirect('/verification');
+            return;
+        }
+        $hasUpload = isset($_FILES['document_file']) && $uploadError === UPLOAD_ERR_OK;
 
-        $documentModel = new Document();
         $document = null;
 
         if ($hasUpload) {
             $file = $_FILES['document_file'];
+            $pdfCheck = FileUpload::validatePdfFile(
+                (string) ($file['tmp_name'] ?? ''),
+                (string) ($file['name'] ?? ''),
+                (int) ($file['size'] ?? 0),
+                FileUpload::MAX_SIZE_BYTES
+            );
+            if (!$pdfCheck['success']) {
+                $errMsg = str_contains(strtolower((string) ($pdfCheck['error'] ?? '')), 'ukuran')
+                    ? 'Ukuran berkas PDF melebihi batas maksimal 10 MB.'
+                    : 'Hanya berkas berformat PDF yang dapat diverifikasi keasliannya.';
+                Flash::set('danger', $errMsg);
+                $this->redirect('/verification');
+                return;
+            }
+        }
+
+        if ($code === '' && !$hasUpload) {
+            Flash::set('warning', 'Harap masukkan Kode Pengajuan, kode QR, Nomor Surat Resmi, atau unggah berkas dokumen PDF.');
+            $this->redirect('/verification');
+            return;
+        }
+
+        $documentModel = new Document();
+
+        if ($hasUpload) {
+            $file = $_FILES['document_file'];
             $tmpPath = (string) ($file['tmp_name'] ?? '');
-            $fileMime = $tmpPath !== '' && is_file($tmpPath) ? (string) @mime_content_type($tmpPath) : '';
-
-            if ($fileMime !== 'application/pdf' && !str_ends_with(strtolower((string) ($file['name'] ?? '')), '.pdf')) {
-                Flash::set('danger', 'Hanya berkas berformat PDF yang dapat diverifikasi keasliannya.');
-                $this->redirect('/verification');
-                return;
-            }
-
-            if ((int) ($file['size'] ?? 0) > 10 * 1024 * 1024) {
-                Flash::set('danger', 'Ukuran berkas PDF melebihi batas maksimal 10 MB.');
-                $this->redirect('/verification');
-                return;
-            }
-
             $tab = 'upload';
             $pdfFilename = basename((string) ($file['name'] ?? ''));
             $uploadedSha256 = hash_file('sha256', $tmpPath) ?: null;
@@ -118,12 +143,6 @@ class VerificationController extends Controller {
                     }
                 }
             }
-        }
-
-        if ($code === '' && !$hasUpload) {
-            Flash::set('warning', 'Harap masukkan Kode Pengajuan, kode QR, Nomor Surat Resmi, atau unggah berkas dokumen PDF.');
-            $this->redirect('/verification');
-            return;
         }
 
         if ($document === null && $code !== '') {
