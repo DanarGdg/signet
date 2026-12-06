@@ -8,6 +8,9 @@ use App\Models\Document;
 use Core\Database;
 use PDO;
 use RuntimeException;
+use Tests\Support\TestDbCleanup;
+
+require_once dirname(__DIR__) . '/Support/TestDbCleanup.php';
 
 class ChangeRouteDatabasePositionsTest {
     private PDO $db;
@@ -54,9 +57,7 @@ class ChangeRouteDatabasePositionsTest {
 
     private function tearDown(): void {
         if (!empty($this->cleanupDocumentIds)) {
-            $inClause = implode(',', array_map('intval', $this->cleanupDocumentIds));
-            $this->db->exec("DELETE FROM document_approval_steps WHERE document_id IN ({$inClause})");
-            $this->db->exec("DELETE FROM documents WHERE id IN ({$inClause})");
+            TestDbCleanup::deleteDocuments($this->db, $this->cleanupDocumentIds);
         }
     }
 

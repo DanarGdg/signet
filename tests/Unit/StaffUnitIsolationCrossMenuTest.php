@@ -11,9 +11,11 @@ use Core\Database;
 use PDO;
 use RuntimeException;
 use Tests\Support\IsolatedPhpRunner;
+use Tests\Support\TestDbCleanup;
 use Throwable;
 
 require_once dirname(__DIR__) . '/Support/IsolatedPhpRunner.php';
+require_once dirname(__DIR__) . '/Support/TestDbCleanup.php';
 
 /**
  * Pengujian Tiket 02:
@@ -118,6 +120,10 @@ class StaffUnitIsolationCrossMenuTest {
             'is_active'    => $attrs['is_active'] ?? 1,
         ]);
         return (int) $stmt->fetchColumn();
+    }
+
+    private function deleteTempDocuments(array $docIds): void {
+        TestDbCleanup::deleteDocuments($this->db, $docIds);
     }
 
     /**
@@ -268,10 +274,7 @@ class StaffUnitIsolationCrossMenuTest {
                 'Staff TU Jurusan JTM harus dapat mengakses dokumen Dosen JTM.'
             );
         } finally {
-            if ($docIds !== []) {
-                $in = implode(',', array_map('intval', $docIds));
-                $this->db->exec("DELETE FROM documents WHERE id IN ({$in})");
-            }
+            $this->deleteTempDocuments($docIds);
             if ($typeIds !== []) {
                 $in = implode(',', array_map('intval', $typeIds));
                 $this->db->exec("DELETE FROM document_types WHERE id IN ({$in})");
@@ -421,10 +424,7 @@ PHP, '.tmp_t02_mut_prodi_');
                 'Staff TU Prodi TI tidak boleh lolos cek antrean/mutasi atas dokumen Dosen milik Jurusan yang bukan buatannya.'
             );
         } finally {
-            if ($docIds !== []) {
-                $in = implode(',', array_map('intval', $docIds));
-                $this->db->exec("DELETE FROM documents WHERE id IN ({$in})");
-            }
+            $this->deleteTempDocuments($docIds);
             if ($typeIds !== []) {
                 $in = implode(',', array_map('intval', $typeIds));
                 $this->db->exec("DELETE FROM document_types WHERE id IN ({$in})");
@@ -1058,10 +1058,7 @@ PHP, '.tmp_t02_logs_');
                 $this->db->exec("DELETE FROM audit_logs WHERE id IN ({$in})");
                 $this->db->exec("SELECT set_config('signet.allow_maintenance', '', false)");
             }
-            if ($docIds !== []) {
-                $in = implode(',', array_map('intval', $docIds));
-                $this->db->exec("DELETE FROM documents WHERE id IN ({$in})");
-            }
+            $this->deleteTempDocuments($docIds);
         }
     }
 
@@ -1274,10 +1271,7 @@ PHP, '.tmp_t02_beranda_');
                 $in = implode(',', array_map('intval', $ticketIds));
                 $this->db->exec("DELETE FROM permintaan_dosen WHERE id IN ({$in})");
             }
-            if ($docIds !== []) {
-                $in = implode(',', array_map('intval', $docIds));
-                $this->db->exec("DELETE FROM documents WHERE id IN ({$in})");
-            }
+            $this->deleteTempDocuments($docIds);
         }
     }
 

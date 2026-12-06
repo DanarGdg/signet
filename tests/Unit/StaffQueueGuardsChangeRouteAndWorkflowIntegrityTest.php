@@ -10,9 +10,11 @@ use Core\Database;
 use PDO;
 use RuntimeException;
 use Tests\Support\IsolatedPhpRunner;
+use Tests\Support\TestDbCleanup;
 use Throwable;
 
 require_once dirname(__DIR__) . '/Support/IsolatedPhpRunner.php';
+require_once dirname(__DIR__) . '/Support/TestDbCleanup.php';
 
 /**
  * Pengujian Tiket 03:
@@ -101,20 +103,7 @@ class StaffQueueGuardsChangeRouteAndWorkflowIntegrityTest {
     }
 
     private function cleanupDocuments(array $docIds): void {
-        if ($docIds === []) {
-            return;
-        }
-        $in = implode(',', array_map('intval', $docIds));
-        $this->db->exec("SELECT set_config('signet.allow_maintenance', 'on', false)");
-        try {
-            $this->db->exec("DELETE FROM notifications WHERE document_id IN ({$in})");
-            $this->db->exec("DELETE FROM audit_logs WHERE document_id IN ({$in})");
-            $this->db->exec("DELETE FROM document_versions WHERE document_id IN ({$in})");
-            $this->db->exec("DELETE FROM document_approval_steps WHERE document_id IN ({$in})");
-            $this->db->exec("DELETE FROM documents WHERE id IN ({$in})");
-        } finally {
-            $this->db->exec("SELECT set_config('signet.allow_maintenance', '', false)");
-        }
+        TestDbCleanup::deleteDocuments($this->db, $docIds);
     }
 
     private function insertStep(int $docId, int $order, ?int $approverUid, string $roleType, string $roleLabel, string $actionType, string $status): void {

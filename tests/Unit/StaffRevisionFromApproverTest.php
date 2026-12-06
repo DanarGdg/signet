@@ -8,7 +8,10 @@ use App\Services\DocumentWorkflow;
 use Core\Database;
 use PDO;
 use RuntimeException;
+use Tests\Support\TestDbCleanup;
 use Throwable;
+
+require_once dirname(__DIR__) . '/Support/TestDbCleanup.php';
 
 if (!defined('BASE_PATH')) {
     define('BASE_PATH', realpath(__DIR__ . '/../..'));
@@ -300,17 +303,7 @@ PHP,
         if (empty($this->cleanupDocIds)) {
             return;
         }
-        $placeholders = implode(',', array_fill(0, count($this->cleanupDocIds), '?'));
-        $this->db->exec("SELECT set_config('signet.allow_maintenance', 'on', false)");
-        try {
-            $this->db->prepare("DELETE FROM notifications WHERE document_id IN ($placeholders)")->execute($this->cleanupDocIds);
-            $this->db->prepare("DELETE FROM audit_logs WHERE document_id IN ($placeholders)")->execute($this->cleanupDocIds);
-            $this->db->prepare("DELETE FROM document_versions WHERE document_id IN ($placeholders)")->execute($this->cleanupDocIds);
-            $this->db->prepare("DELETE FROM document_approval_steps WHERE document_id IN ($placeholders)")->execute($this->cleanupDocIds);
-            $this->db->prepare("DELETE FROM documents WHERE id IN ($placeholders)")->execute($this->cleanupDocIds);
-        } finally {
-            $this->db->exec("SELECT set_config('signet.allow_maintenance', '', false)");
-        }
+        TestDbCleanup::deleteDocuments($this->db, $this->cleanupDocIds);
         $this->cleanupDocIds = [];
     }
 }

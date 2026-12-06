@@ -11,9 +11,11 @@ use DOMXPath;
 use PDO;
 use RuntimeException;
 use Tests\Support\IsolatedPhpRunner;
+use Tests\Support\TestDbCleanup;
 use Throwable;
 
 require_once dirname(__DIR__) . '/Support/IsolatedPhpRunner.php';
+require_once dirname(__DIR__) . '/Support/TestDbCleanup.php';
 
 /**
  * Pengujian Tiket 07:
@@ -542,20 +544,7 @@ JS;
     }
 
     private function cleanupTempDocuments(array $docIds): void {
-        $docIds = array_values(array_filter(array_map('intval', $docIds), static fn(int $id): bool => $id > 0));
-        if ($docIds === []) {
-            return;
-        }
-        $placeholders = implode(',', array_fill(0, count($docIds), '?'));
-        $this->db->prepare("DELETE FROM letter_numbers WHERE document_id IN ({$placeholders})")->execute($docIds);
-        $this->db->prepare("DELETE FROM signatures WHERE document_id IN ({$placeholders})")->execute($docIds);
-        $this->db->exec("SELECT set_config('signet.allow_maintenance', 'on', false)");
-        try {
-            $this->db->prepare("DELETE FROM audit_logs WHERE document_id IN ({$placeholders})")->execute($docIds);
-            $this->db->prepare("DELETE FROM documents WHERE id IN ({$placeholders})")->execute($docIds);
-        } finally {
-            $this->db->exec("SELECT set_config('signet.allow_maintenance', '', false)");
-        }
+        TestDbCleanup::deleteDocuments($this->db, $docIds);
     }
 
     /**

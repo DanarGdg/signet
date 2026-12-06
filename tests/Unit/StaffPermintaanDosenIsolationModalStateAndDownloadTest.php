@@ -17,9 +17,11 @@ use Core\Response;
 use PDO;
 use RuntimeException;
 use Tests\Support\IsolatedPhpRunner;
+use Tests\Support\TestDbCleanup;
 use Throwable;
 
 require_once dirname(__DIR__) . '/Support/IsolatedPhpRunner.php';
+require_once dirname(__DIR__) . '/Support/TestDbCleanup.php';
 
 /**
  * Pengujian Tiket 05:
@@ -87,44 +89,35 @@ class StaffPermintaanDosenIsolationModalStateAndDownloadTest {
     }
 
     private function cleanup(): void {
-        $this->db->exec("SELECT set_config('signet.allow_maintenance', 'on', false)");
-        try {
+        TestDbCleanup::runInMaintenance($this->db, function (PDO $db): void {
             if (!empty($this->createdRequestIds)) {
                 $marks = implode(',', array_fill(0, count($this->createdRequestIds), '?'));
-                $stmtCodes = $this->db->prepare("SELECT request_code FROM permintaan_dosen WHERE id IN ({$marks})");
+                $stmtCodes = $db->prepare("SELECT request_code FROM permintaan_dosen WHERE id IN ({$marks})");
                 $stmtCodes->execute($this->createdRequestIds);
                 foreach ($stmtCodes->fetchAll(PDO::FETCH_COLUMN) as $code) {
                     if (is_string($code) && $code !== '') {
-                        $this->db->prepare("DELETE FROM notifications WHERE message LIKE ?")->execute(["%{$code}%"]);
-                        $this->db->prepare("DELETE FROM audit_logs WHERE description LIKE ?")->execute(["%{$code}%"]);
+                        $db->prepare("DELETE FROM notifications WHERE message LIKE ?")->execute(["%{$code}%"]);
+                        $db->prepare("DELETE FROM audit_logs WHERE description LIKE ?")->execute(["%{$code}%"]);
                     }
                 }
-                $this->db->prepare("DELETE FROM lampiran_permintaan_dosen WHERE request_id IN ({$marks})")->execute($this->createdRequestIds);
-                $this->db->prepare("DELETE FROM permintaan_dosen WHERE id IN ({$marks})")->execute($this->createdRequestIds);
+                $db->prepare("DELETE FROM lampiran_permintaan_dosen WHERE request_id IN ({$marks})")->execute($this->createdRequestIds);
+                $db->prepare("DELETE FROM permintaan_dosen WHERE id IN ({$marks})")->execute($this->createdRequestIds);
                 $this->createdRequestIds = [];
             }
 
             if (!empty($this->createdDocIds)) {
                 $marks = implode(',', array_fill(0, count($this->createdDocIds), '?'));
-                $stmtPaths = $this->db->prepare("SELECT file_path FROM document_versions WHERE document_id IN ({$marks})");
+                $stmtPaths = $db->prepare("SELECT file_path FROM document_versions WHERE document_id IN ({$marks})");
                 $stmtPaths->execute($this->createdDocIds);
                 foreach ($stmtPaths->fetchAll(PDO::FETCH_COLUMN) as $relPath) {
                     if (is_string($relPath) && str_contains($relPath, 'storage/uploads/documents/')) {
                         $this->trackStoredRelativeFile($relPath);
                     }
                 }
-                $this->db->prepare("DELETE FROM notifications WHERE document_id IN ({$marks})")->execute($this->createdDocIds);
-                $this->db->prepare("DELETE FROM audit_logs WHERE document_id IN ({$marks})")->execute($this->createdDocIds);
-                $this->db->prepare("DELETE FROM signatures WHERE document_id IN ({$marks})")->execute($this->createdDocIds);
-                $this->db->prepare("DELETE FROM letter_numbers WHERE document_id IN ({$marks})")->execute($this->createdDocIds);
-                $this->db->prepare("DELETE FROM document_versions WHERE document_id IN ({$marks})")->execute($this->createdDocIds);
-                $this->db->prepare("DELETE FROM document_approval_steps WHERE document_id IN ({$marks})")->execute($this->createdDocIds);
-                $this->db->prepare("DELETE FROM documents WHERE id IN ({$marks})")->execute($this->createdDocIds);
+                TestDbCleanup::deleteDocuments($db, $this->createdDocIds);
                 $this->createdDocIds = [];
             }
-        } finally {
-            $this->db->exec("SELECT set_config('signet.allow_maintenance', '', false)");
-        }
+        });
 
         foreach ($this->createdFiles as $file) {
             if (is_file($file)) {

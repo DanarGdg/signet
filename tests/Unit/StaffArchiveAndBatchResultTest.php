@@ -7,6 +7,9 @@ use App\Models\Archive;
 use Core\Database;
 use PDO;
 use RuntimeException;
+use Tests\Support\TestDbCleanup;
+
+require_once dirname(__DIR__) . '/Support/TestDbCleanup.php';
 
 /**
  * SIGNET — Staff Archive & Batch Result Integration Test (Ticket #05)
@@ -48,11 +51,14 @@ class StaffArchiveAndBatchResultTest {
         ];
 
         foreach ($methods as $method) {
+            $maxAuditId = (int) $this->db->query('SELECT COALESCE(MAX(id), 0) FROM audit_logs')->fetchColumn();
             try {
                 $this->$method();
                 $results[$method] = ['passed' => true, 'error' => null];
             } catch (\Throwable $e) {
                 $results[$method] = ['passed' => false, 'error' => $e->getMessage()];
+            } finally {
+                TestDbCleanup::deleteAuditLogsAfter($this->db, $maxAuditId);
             }
         }
 

@@ -12,9 +12,11 @@ use Core\Response;
 use PDO;
 use RuntimeException;
 use Tests\Support\IsolatedPhpRunner;
+use Tests\Support\TestDbCleanup;
 use Throwable;
 
 require_once dirname(__DIR__) . '/Support/IsolatedPhpRunner.php';
+require_once dirname(__DIR__) . '/Support/TestDbCleanup.php';
 
 /**
  * Pengujian Tiket 04:
@@ -22,6 +24,7 @@ require_once dirname(__DIR__) . '/Support/IsolatedPhpRunner.php';
  */
 class StaffPengajuanSayaRevisionWithdrawAndBatchTest {
     private PDO $db;
+    private ?int $maxAuditLogIdBeforeMethod = null;
     /** @var int[] */
     private array $createdDocIds = [];
     /** @var int[] */
@@ -57,6 +60,7 @@ class StaffPengajuanSayaRevisionWithdrawAndBatchTest {
         ];
 
         foreach ($methods as $method) {
+            $this->maxAuditLogIdBeforeMethod = (int) $this->db->query('SELECT COALESCE(MAX(id), 0) FROM audit_logs')->fetchColumn();
             try {
                 $this->$method();
                 $results[$method] = ['passed' => true, 'error' => null];
@@ -80,50 +84,46 @@ class StaffPengajuanSayaRevisionWithdrawAndBatchTest {
     }
 
     private function cleanup(): void {
-        $this->db->exec("SELECT set_config('signet.allow_maintenance', 'on', false)");
-        try {
+        TestDbCleanup::runInMaintenance($this->db, function (PDO $db): void {
             if (!empty($this->createdRequestIds)) {
                 $reqMarks = implode(',', array_fill(0, count($this->createdRequestIds), '?'));
-                $this->db->prepare("DELETE FROM lampiran_permintaan_dosen WHERE request_id IN ({$reqMarks})")->execute($this->createdRequestIds);
-                $this->db->prepare("DELETE FROM permintaan_dosen WHERE id IN ({$reqMarks})")->execute($this->createdRequestIds);
+                $db->prepare("DELETE FROM lampiran_permintaan_dosen WHERE request_id IN ({$reqMarks})")->execute($this->createdRequestIds);
+                $db->prepare("DELETE FROM permintaan_dosen WHERE id IN ({$reqMarks})")->execute($this->createdRequestIds);
                 $this->createdRequestIds = [];
             }
 
             if (!empty($this->createdDocIds)) {
                 $docMarks = implode(',', array_fill(0, count($this->createdDocIds), '?'));
-                $stmtPaths = $this->db->prepare("SELECT file_path FROM document_versions WHERE document_id IN ({$docMarks})");
+                $stmtPaths = $db->prepare("SELECT file_path FROM document_versions WHERE document_id IN ({$docMarks})");
                 $stmtPaths->execute($this->createdDocIds);
                 foreach ($stmtPaths->fetchAll(PDO::FETCH_COLUMN) as $relPath) {
                     if (is_string($relPath) && str_contains($relPath, 'storage/uploads/documents/')) {
                         $this->trackStoredRelativeFile($relPath);
                     }
                 }
-                $this->db->prepare("DELETE FROM notifications WHERE document_id IN ({$docMarks})")->execute($this->createdDocIds);
-                $this->db->prepare("DELETE FROM audit_logs WHERE document_id IN ({$docMarks})")->execute($this->createdDocIds);
-                $this->db->prepare("DELETE FROM signatures WHERE document_id IN ({$docMarks})")->execute($this->createdDocIds);
-                $this->db->prepare("DELETE FROM letter_numbers WHERE document_id IN ({$docMarks})")->execute($this->createdDocIds);
-                $this->db->prepare("DELETE FROM document_versions WHERE document_id IN ({$docMarks})")->execute($this->createdDocIds);
-                $this->db->prepare("DELETE FROM document_approval_steps WHERE document_id IN ({$docMarks})")->execute($this->createdDocIds);
-                $this->db->prepare("DELETE FROM documents WHERE id IN ({$docMarks})")->execute($this->createdDocIds);
+                TestDbCleanup::deleteDocuments($db, $this->createdDocIds);
                 $this->createdDocIds = [];
             }
 
             if (!empty($this->createdTemplateIds)) {
                 $tplMarks = implode(',', array_fill(0, count($this->createdTemplateIds), '?'));
-                $this->db->prepare("DELETE FROM document_template_versions WHERE template_id IN ({$tplMarks})")->execute($this->createdTemplateIds);
-                $this->db->prepare("DELETE FROM document_templates WHERE id IN ({$tplMarks})")->execute($this->createdTemplateIds);
+                $db->prepare("DELETE FROM document_template_versions WHERE template_id IN ({$tplMarks})")->execute($this->createdTemplateIds);
+                $db->prepare("DELETE FROM document_templates WHERE id IN ({$tplMarks})")->execute($this->createdTemplateIds);
                 $this->createdTemplateIds = [];
             }
 
             if (!empty($this->createdDocTypeIds)) {
                 $dtMarks = implode(',', array_fill(0, count($this->createdDocTypeIds), '?'));
-                $this->db->prepare("DELETE FROM approval_routes WHERE document_type_id IN ({$dtMarks})")->execute($this->createdDocTypeIds);
-                $this->db->prepare("DELETE FROM document_types WHERE id IN ({$dtMarks})")->execute($this->createdDocTypeIds);
+                $db->prepare("DELETE FROM approval_routes WHERE document_type_id IN ({$dtMarks})")->execute($this->createdDocTypeIds);
+                $db->prepare("DELETE FROM document_types WHERE id IN ({$dtMarks})")->execute($this->createdDocTypeIds);
                 $this->createdDocTypeIds = [];
             }
-        } finally {
-            $this->db->exec("SELECT set_config('signet.allow_maintenance', '', false)");
-        }
+
+            if ($this->maxAuditLogIdBeforeMethod !== null) {
+                $db->prepare('DELETE FROM audit_logs WHERE id > ?')->execute([$this->maxAuditLogIdBeforeMethod]);
+                $this->maxAuditLogIdBeforeMethod = null;
+            }
+        });
 
         foreach (array_unique($this->createdFiles) as $path) {
             if (is_file($path)) {

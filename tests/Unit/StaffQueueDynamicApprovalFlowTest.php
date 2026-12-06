@@ -7,6 +7,9 @@ use App\Models\Document;
 use Core\Database;
 use PDO;
 use RuntimeException;
+use Tests\Support\TestDbCleanup;
+
+require_once dirname(__DIR__) . '/Support/TestDbCleanup.php';
 
 class StaffQueueDynamicApprovalFlowTest {
     private PDO $db;
@@ -25,7 +28,7 @@ class StaffQueueDynamicApprovalFlowTest {
         $results = [];
         $methods = [
             'testStaffQueueEagerLoadsApprovalStepsForDocuments',
-            'testDoc263ApprovalStepsContainDosenPembimbing',
+            'testCustomApprovalStepsContainDosenPembimbing',
             'testDataTableComponentRendersDynamicFlowPillsForInProgressTab',
             'testDataTableComponentRendersDynamicFlowPillsForNeedsReviewTab',
             'testStaffQueueJsConsumesDocStepsAndEliminatesStaticPills',
@@ -70,54 +73,49 @@ class StaffQueueDynamicApprovalFlowTest {
     }
 
     /**
-     * Seam 1b: Dokumen #263 harus memiliki 3 steps: Kaprodi, Dosen Pembimbing, Kajur
+     * Seam 1b: Dokumen kustom alur harus memiliki 3 steps: Kaprodi, Dosen Pembimbing, Kajur
      */
-    public function testDoc263ApprovalStepsContainDosenPembimbing(): void {
-        $docs = $this->documentModel->getStaffQueue(2, 'prodi', 'in_progress');
-        $doc263 = null;
-        foreach ($docs as $d) {
-            if ((int)$d['id'] === 263) {
-                $doc263 = $d;
-                break;
-            }
-        }
+    public function testCustomApprovalStepsContainDosenPembimbing(): void {
+        $docId = TestDbCleanup::createQueueDocWithDosenPembimbing($this->db, 'T-FLOW');
 
-        if (!$doc263) {
-            // Coba unit jurusan
-            $docs = $this->documentModel->getStaffQueue(1, 'jurusan', 'in_progress');
+        try {
+            $docs = $this->documentModel->getStaffQueue(2, 'prodi', 'in_progress');
+            $targetDoc = null;
             foreach ($docs as $d) {
-                if ((int)$d['id'] === 263) {
-                    $doc263 = $d;
+                if ((int) $d['id'] === $docId) {
+                    $targetDoc = $d;
                     break;
                 }
             }
-        }
 
-        if (!$doc263) {
-            throw new RuntimeException("Dokumen #263 tidak ditemukan dalam antrean in_progress");
-        }
+            if (!$targetDoc) {
+                throw new RuntimeException("Dokumen uji #{$docId} tidak ditemukan dalam antrean in_progress");
+            }
 
-        $steps = $doc263['steps'] ?? [];
-        if (count($steps) < 3) {
-            throw new RuntimeException("Dokumen #263 diharapkan memiliki minimal 3 tahapan, ditemukan: " . count($steps));
-        }
+            $steps = $targetDoc['steps'] ?? [];
+            if (count($steps) < 3) {
+                throw new RuntimeException("Dokumen uji diharapkan memiliki minimal 3 tahapan, ditemukan: " . count($steps));
+            }
 
-        $labels = array_map(fn($s) => $s['role_label'] ?? '', $steps);
-        if ($labels[0] !== 'Kaprodi') {
-            throw new RuntimeException("Langkah 1 Dokumen #263 harus Kaprodi, ditemukan: {$labels[0]}");
-        }
-        if ($labels[1] !== 'Dosen Pembimbing') {
-            throw new RuntimeException("Langkah 2 Dokumen #263 harus Dosen Pembimbing, ditemukan: {$labels[1]}");
-        }
-        if ($labels[2] !== 'Kajur') {
-            throw new RuntimeException("Langkah 3 Dokumen #263 harus Kajur, ditemukan: {$labels[2]}");
-        }
+            $labels = array_map(fn($s) => $s['role_label'] ?? '', $steps);
+            if ($labels[0] !== 'Kaprodi') {
+                throw new RuntimeException("Langkah 1 dokumen uji harus Kaprodi, ditemukan: {$labels[0]}");
+            }
+            if ($labels[1] !== 'Dosen Pembimbing') {
+                throw new RuntimeException("Langkah 2 dokumen uji harus Dosen Pembimbing, ditemukan: {$labels[1]}");
+            }
+            if ($labels[2] !== 'Kajur') {
+                throw new RuntimeException("Langkah 3 dokumen uji harus Kajur, ditemukan: {$labels[2]}");
+            }
 
-        if ($steps[0]['status'] !== 'active') {
-            throw new RuntimeException("Langkah 1 (Kaprodi) pada doc 263 harus berstatus 'active', ditemukan: " . ($steps[0]['status'] ?? 'null'));
-        }
-        if ($steps[1]['status'] !== 'pending') {
-            throw new RuntimeException("Langkah 2 (Dosen Pembimbing) pada doc 263 harus berstatus 'pending', ditemukan: " . ($steps[1]['status'] ?? 'null'));
+            if ($steps[0]['status'] !== 'active') {
+                throw new RuntimeException("Langkah 1 (Kaprodi) harus berstatus 'active', ditemukan: " . ($steps[0]['status'] ?? 'null'));
+            }
+            if ($steps[1]['status'] !== 'pending') {
+                throw new RuntimeException("Langkah 2 (Dosen Pembimbing) harus berstatus 'pending', ditemukan: " . ($steps[1]['status'] ?? 'null'));
+            }
+        } finally {
+            TestDbCleanup::deleteDocuments($this->db, [$docId]);
         }
     }
 

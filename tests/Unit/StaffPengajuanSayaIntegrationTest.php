@@ -11,6 +11,9 @@ use Core\Request;
 use Core\Response;
 use PDO;
 use RuntimeException;
+use Tests\Support\TestDbCleanup;
+
+require_once dirname(__DIR__) . '/Support/TestDbCleanup.php';
 
 /**
  * Pengujian Integrasi Modul Pengajuan Saya Staff TU (Ticket 07):
@@ -61,15 +64,7 @@ class StaffPengajuanSayaIntegrationTest {
 
     private function cleanup(): void {
         if (!empty($this->createdDocIds)) {
-            $marks = implode(',', array_fill(0, count($this->createdDocIds), '?'));
-            $this->db->exec("SELECT set_config('signet.allow_maintenance', 'on', false)");
-            try {
-                $this->db->prepare("DELETE FROM document_approval_steps WHERE document_id IN ({$marks})")->execute($this->createdDocIds);
-                $this->db->prepare("DELETE FROM document_versions WHERE document_id IN ({$marks})")->execute($this->createdDocIds);
-                $this->db->prepare("DELETE FROM documents WHERE id IN ({$marks})")->execute($this->createdDocIds);
-            } finally {
-                $this->db->exec("SELECT set_config('signet.allow_maintenance', '', false)");
-            }
+            TestDbCleanup::deleteDocuments($this->db, $this->createdDocIds);
             $this->createdDocIds = [];
         }
     }

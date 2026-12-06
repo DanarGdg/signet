@@ -11,6 +11,9 @@ use Core\Request;
 use Core\Response;
 use PDO;
 use RuntimeException;
+use Tests\Support\TestDbCleanup;
+
+require_once dirname(__DIR__) . '/Support/TestDbCleanup.php';
 
 class StaffDocumentPreviewAuthorizationTest {
     private PDO $db;
@@ -83,8 +86,7 @@ class StaffDocumentPreviewAuthorizationTest {
     }
 
     private function deleteDocument(int $docId): void {
-        $stmt = $this->db->prepare("DELETE FROM documents WHERE id = :id");
-        $stmt->execute(['id' => $docId]);
+        TestDbCleanup::deleteDocuments($this->db, [$docId]);
     }
 
     /**

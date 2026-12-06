@@ -5,9 +5,11 @@ namespace Tests\Unit;
 
 use RuntimeException;
 use Tests\Support\IsolatedPhpRunner;
+use Tests\Support\TestDbCleanup;
 use Throwable;
 
 require_once dirname(__DIR__) . '/Support/IsolatedPhpRunner.php';
+require_once dirname(__DIR__) . '/Support/TestDbCleanup.php';
 
 /**
  * Ticket 01: Keamanan Unggah Berkas, Path Traversal, Validasi PDF, & HTTP Status JSON
@@ -649,15 +651,7 @@ PHP, '.tmp_action_rev_422_');
                 "DocumentActionController::uploadRevision() AJAX untuk .php harus mengembalikan HTTP 422 dengan pesan ekstensi .pdf. Dapat: {$resRev422['http_code']} ({$resRev422['body']})"
             );
         } finally {
-            $db->exec("SELECT set_config('signet.allow_maintenance', 'on', false)");
-            try {
-                $db->prepare('DELETE FROM audit_logs WHERE document_id = ?')->execute([$docId]);
-                $db->prepare('DELETE FROM document_approval_steps WHERE document_id = ?')->execute([$docId]);
-                $db->prepare('DELETE FROM document_versions WHERE document_id = ?')->execute([$docId]);
-                $db->prepare('DELETE FROM documents WHERE id = ?')->execute([$docId]);
-            } finally {
-                $db->exec("SELECT set_config('signet.allow_maintenance', 'off', false)");
-            }
+            TestDbCleanup::deleteDocuments($db, [$docId]);
         }
     }
 
@@ -1100,33 +1094,23 @@ PHP, '.tmp_sub_sec_');
                 $createdDocIds[] = (int) $strayId;
             }
             $createdDocIds = array_values(array_unique($createdDocIds));
-            $db->exec("SELECT set_config('signet.allow_maintenance', 'on', false)");
-            try {
-                foreach ($createdDocIds as $docId) {
-                    $verStmt = $db->prepare('SELECT file_path FROM document_versions WHERE document_id = ?');
-                    $verStmt->execute([$docId]);
-                    foreach ($verStmt->fetchAll(\PDO::FETCH_COLUMN) as $vp) {
-                        $rel = ltrim((string) $vp, '/\\');
-                        if ($rel !== '') {
-                            @unlink(BASE_PATH . '/' . $rel);
-                            @rmdir(dirname(BASE_PATH . '/' . $rel));
-                            @unlink(BASE_PATH . '/public/' . $rel);
-                            @rmdir(dirname(BASE_PATH . '/public/' . $rel));
-                        }
+            foreach ($createdDocIds as $docId) {
+                $verStmt = $db->prepare('SELECT file_path FROM document_versions WHERE document_id = ?');
+                $verStmt->execute([$docId]);
+                foreach ($verStmt->fetchAll(\PDO::FETCH_COLUMN) as $vp) {
+                    $rel = ltrim((string) $vp, '/\\');
+                    if ($rel !== '') {
+                        @unlink(BASE_PATH . '/' . $rel);
+                        @rmdir(dirname(BASE_PATH . '/' . $rel));
+                        @unlink(BASE_PATH . '/public/' . $rel);
+                        @rmdir(dirname(BASE_PATH . '/public/' . $rel));
                     }
-                    $db->prepare('UPDATE permintaan_dosen SET related_document_id = NULL WHERE related_document_id = ?')->execute([$docId]);
-                    $db->prepare('DELETE FROM notifications WHERE document_id = ?')->execute([$docId]);
-                    $db->prepare('DELETE FROM audit_logs WHERE document_id = ?')->execute([$docId]);
-                    $db->prepare('DELETE FROM document_approval_steps WHERE document_id = ?')->execute([$docId]);
-                    $db->prepare('DELETE FROM document_versions WHERE document_id = ?')->execute([$docId]);
-                    $db->prepare('DELETE FROM documents WHERE id = ?')->execute([$docId]);
                 }
-                foreach ($createdTicketIds as $tid) {
-                    $db->prepare('DELETE FROM lampiran_permintaan_dosen WHERE request_id = ?')->execute([$tid]);
-                    $db->prepare('DELETE FROM permintaan_dosen WHERE id = ?')->execute([$tid]);
-                }
-            } finally {
-                $db->exec("SELECT set_config('signet.allow_maintenance', 'off', false)");
+            }
+            TestDbCleanup::deleteDocuments($db, $createdDocIds, true);
+            foreach ($createdTicketIds as $tid) {
+                $db->prepare('DELETE FROM lampiran_permintaan_dosen WHERE request_id = ?')->execute([$tid]);
+                $db->prepare('DELETE FROM permintaan_dosen WHERE id = ?')->execute([$tid]);
             }
             @unlink($validPdfAbs);
             @unlink($nonPdfAbs);
