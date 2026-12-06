@@ -373,25 +373,19 @@ class BatchSubmissionController extends Controller {
             ];
 
             if (isset($seenFileNames[$normalizedFileName])) {
-                $fileResult['error'] = 'Berkas duplikat dalam satu batch (' . $fileName . ').';
-                $errors[] = $fileName . ': ' . $fileResult['error'];
-                $fileResults[] = $fileResult;
+                $this->rejectBatchFile($fileResult, 'Berkas duplikat dalam satu batch (' . $fileName . ').', $errors, $fileResults);
                 continue;
             }
             $seenFileNames[$normalizedFileName] = true;
 
             if (!is_array($metadata)) {
-                $fileResult['error'] = 'Metadata pemohon tidak valid.';
-                $errors[] = $fileName . ': ' . $fileResult['error'];
-                $fileResults[] = $fileResult;
+                $this->rejectBatchFile($fileResult, 'Metadata pemohon tidak valid.', $errors, $fileResults);
                 continue;
             }
 
             $fileValidation = FileUpload::validatePdfUpload($file);
             if (!$fileValidation['success']) {
-                $fileResult['error'] = (string) ($fileValidation['error'] ?? 'Berkas PDF tidak valid.');
-                $errors[] = $fileName . ': ' . $fileResult['error'];
-                $fileResults[] = $fileResult;
+                $this->rejectBatchFile($fileResult, (string) ($fileValidation['error'] ?? 'Berkas PDF tidak valid.'), $errors, $fileResults);
                 continue;
             }
 
@@ -400,9 +394,7 @@ class BatchSubmissionController extends Controller {
                 ? $this->staffSubmissionModel->findStudentByNim($nim, $context['student_unit_ids'])
                 : null;
             if ($student === null) {
-                $fileResult['error'] = 'Mahasiswa tidak ditemukan dalam cakupan unit Anda.';
-                $errors[] = $fileName . ': ' . $fileResult['error'];
-                $fileResults[] = $fileResult;
+                $this->rejectBatchFile($fileResult, 'Mahasiswa tidak ditemukan dalam cakupan unit Anda.', $errors, $fileResults);
                 continue;
             }
 
@@ -410,9 +402,7 @@ class BatchSubmissionController extends Controller {
             $fileResult['nim'] = (string) $student['nim'];
             $studentNim = (string) $student['nim'];
             if (isset($seenNims[$studentNim])) {
-                $fileResult['error'] = 'NIM ganda (' . $studentNim . ') untuk jenis dokumen yang sama dalam satu batch.';
-                $errors[] = $fileName . ': ' . $fileResult['error'];
-                $fileResults[] = $fileResult;
+                $this->rejectBatchFile($fileResult, 'NIM ganda (' . $studentNim . ') untuk jenis dokumen yang sama dalam satu batch.', $errors, $fileResults);
                 continue;
             }
             $seenNims[$studentNim] = true;
@@ -423,9 +413,7 @@ class BatchSubmissionController extends Controller {
                     && $fileIdentity['nim'] === (string) $student['nim']
                     && $this->normalizeStudentName($fileIdentity['name']) === $this->normalizeStudentName((string) $student['name']);
                 if (!$fileNameMatchesStudent) {
-                    $fileResult['error'] = 'Gunakan format NIM_Nama.pdf yang cocok, atau pilih pemohon secara manual.';
-                    $errors[] = $fileName . ': ' . $fileResult['error'];
-                    $fileResults[] = $fileResult;
+                    $this->rejectBatchFile($fileResult, 'Gunakan format NIM_Nama.pdf yang cocok, atau pilih pemohon secara manual.', $errors, $fileResults);
                     continue;
                 }
             }
@@ -439,9 +427,7 @@ class BatchSubmissionController extends Controller {
                     $remapKaprodiByStudentUnit
                 );
             } catch (\RuntimeException $e) {
-                $fileResult['error'] = $e->getMessage();
-                $errors[] = $fileName . ': ' . $fileResult['error'];
-                $fileResults[] = $fileResult;
+                $this->rejectBatchFile($fileResult, $e->getMessage(), $errors, $fileResults);
                 continue;
             }
 
@@ -454,9 +440,7 @@ class BatchSubmissionController extends Controller {
             $fileResult['found_markers'] = (array) ($markerScan['markers'] ?? []);
             $fileResult['missing_markers'] = (array) ($markerScan['missing'] ?? $requiredMarkers);
             if (!$markerScan['success']) {
-                $fileResult['error'] = (string) ($markerScan['error'] ?? 'Penanda dokumen tidak lengkap.');
-                $errors[] = $fileName . ': ' . $fileResult['error'];
-                $fileResults[] = $fileResult;
+                $this->rejectBatchFile($fileResult, (string) ($markerScan['error'] ?? 'Penanda dokumen tidak lengkap.'), $errors, $fileResults);
                 continue;
             }
 
@@ -563,29 +547,15 @@ class BatchSubmissionController extends Controller {
         return mb_strtolower($normalized, 'UTF-8');
     }
 
-    private function removeStoredFiles(array $relativePaths): void {
-        $protectedDirs = [
-            realpath(BASE_PATH . '/public/uploads') ?: (BASE_PATH . '/public/uploads'),
-            realpath(BASE_PATH . '/public/uploads/documents') ?: (BASE_PATH . '/public/uploads/documents'),
-            realpath(BASE_PATH . '/uploads') ?: (BASE_PATH . '/uploads'),
-            realpath(BASE_PATH . '/uploads/documents') ?: (BASE_PATH . '/uploads/documents'),
-        ];
+    private function rejectBatchFile(array $fileResult, string $message, array &$errors, array &$fileResults): void {
+        $fileResult['error'] = $message;
+        $errors[] = (string) ($fileResult['file_name'] ?? 'Berkas') . ': ' . $message;
+        $fileResults[] = $fileResult;
+    }
 
+    private function removeStoredFiles(array $relativePaths): void {
         foreach ($relativePaths as $relativePath) {
-            $relativePath = ltrim(str_replace('\\', '/', (string) $relativePath), '/');
-            foreach ([BASE_PATH . '/' . $relativePath, BASE_PATH . '/public/' . $relativePath] as $path) {
-                if (is_file($path)) {
-                    @unlink($path);
-                    $dir = dirname($path);
-                    $realDir = realpath($dir) ?: $dir;
-                    if (is_dir($dir) && !in_array($realDir, $protectedDirs, true)) {
-                        $entries = @scandir($dir);
-                        if (is_array($entries) && count(array_diff($entries, ['.', '..'])) === 0) {
-                            @rmdir($dir);
-                        }
-                    }
-                }
-            }
+            FileUpload::deleteStoredFile((string) $relativePath, true);
         }
     }
 }

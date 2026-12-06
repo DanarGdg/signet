@@ -499,7 +499,7 @@ class SubmissionController extends Controller {
         ]);
 
         if ($result === null) {
-            $this->removeUploadedFile((string) ($upload['path'] ?? ''));
+            FileUpload::deleteStoredFile((string) ($upload['path'] ?? ''), true);
             $this->backWithErrors([
                 'general' => 'Terjadi kesalahan saat menyimpan pengajuan. Silakan coba lagi.',
             ], $body);
@@ -547,18 +547,6 @@ class SubmissionController extends Controller {
     // =========================================================================
     // Pembantu
     // =========================================================================
-
-    private function removeUploadedFile(string $relativePath): void {
-        $relativePath = ltrim(str_replace('\\', '/', $relativePath), '/');
-        if ($relativePath === '') {
-            return;
-        }
-        foreach ([BASE_PATH . '/public/' . $relativePath, BASE_PATH . '/' . $relativePath] as $absPath) {
-            if (is_file($absPath)) {
-                @unlink($absPath);
-            }
-        }
-    }
 
     private function backWithErrors(array $errors, array $body): void {
         Session::set('form_errors', $errors);

@@ -911,7 +911,7 @@ class StaffSubmission extends Model {
             'state' => 'done',
             'sub'   => $staffName . ' (Staff TU)',
             'chip'  => null,
-            'date'  => $this->formatIndoDate($d['created_at'] ?? null, false) ?? '-',
+            'date'  => $this->formatIndoDate($d['created_at'] ?? null, 'long_date') ?? '-',
         ]];
 
         $activeApproverName = 'Pejabat Terkait';
@@ -942,8 +942,8 @@ class StaffSubmission extends Model {
                 $state = 'rejected';
                 $rejectedData = [
                     'by'     => format_position_with_unit((string) $st['role_label'], (string) ($st['unit_name'] ?? '')),
-                    'date'   => $this->formatIndoDate($st['action_at'] ?? null, true, true)
-                        ?? $this->formatIndoDate($d['updated_at'] ?? null, true)
+                    'date'   => $this->formatIndoDate($st['action_at'] ?? null, 'short_datetime')
+                        ?? $this->formatIndoDate($d['updated_at'] ?? null, 'short_date')
                         ?? '-',
                     'reason' => $st['rejection_reason'] ?: ($d['rejection_reason'] ?: 'Berkas perlu diperbaiki.'),
                 ];
@@ -963,14 +963,14 @@ class StaffSubmission extends Model {
                 'sub'    => !empty($st['unit_name']) ? format_unit_label((string) $st['unit_name'], ($st['unit_type'] ?? '') === 'jurusan' ? 'Jurusan' : 'Prodi') : $st['role_label'],
                 'chip'   => $isSign ? 'Tanda Tangan' : 'Verifikasi',
                 'signed' => $isSign && $stStatus === 'approved',
-                'date'   => $this->formatIndoDate($st['action_at'] ?? null, false),
+                'date'   => $this->formatIndoDate($st['action_at'] ?? null, 'long_date'),
             ];
         }
 
         if ($rejectedData === null && $viewStatus === 'perlu_revisi') {
             $rejectedData = [
                 'by'     => 'Pemeriksa Dokumen',
-                'date'   => $this->formatIndoDate($d['updated_at'] ?? null, true, true) ?? '-',
+                'date'   => $this->formatIndoDate($d['updated_at'] ?? null, 'short_datetime') ?? '-',
                 'reason' => $d['rejection_reason'] ?: 'Berkas perlu diperbaiki.',
             ];
         }
@@ -979,7 +979,7 @@ class StaffSubmission extends Model {
         if ($viewStatus === 'ditarik') {
             $withdrawnData = [
                 'by'     => $staffName . ' (Pemohon)',
-                'date'   => $this->formatIndoDate($d['updated_at'] ?? null, false) ?? '-',
+                'date'   => $this->formatIndoDate($d['updated_at'] ?? null, 'long_date') ?? '-',
                 'reason' => $d['rejection_reason'] ?: 'Ditarik oleh pengaju.',
             ];
         }
@@ -999,7 +999,7 @@ class StaffSubmission extends Model {
             'title'           => $d['title'],
             'code'            => $d['code'],
             'mass'            => $isMass,
-            'submitted_label' => $this->formatIndoDate($d['created_at'] ?? null, false) ?? '-',
+            'submitted_label' => $this->formatIndoDate($d['created_at'] ?? null, 'long_date') ?? '-',
             'file'            => [
                 'name' => basename($filePath),
                 'size' => round($fileSize / 1024) . ' KB',
@@ -1019,7 +1019,7 @@ class StaffSubmission extends Model {
                 'label' => 'Selesai & Terbit',
                 'sub'   => 'Dokumen resmi siap untuk diunduh',
                 'state' => $viewStatus === 'selesai' ? 'done' : 'pending',
-                'date'  => $viewStatus === 'selesai' ? $this->formatIndoDate($d['updated_at'] ?? null, true, true) : null,
+                'date'  => $viewStatus === 'selesai' ? $this->formatIndoDate($d['updated_at'] ?? null, 'short_datetime') : null,
             ],
             'signed_by'       => $signedBy,
             'rejected'        => $rejectedData,
@@ -1301,17 +1301,21 @@ class StaffSubmission extends Model {
         return $ts === false ? null : $ts;
     }
 
-    private function formatIndoDate(?string $date, bool $shortMonth = false, bool $withTime = false): ?string {
+    /**
+     * Format tanggal ke bahasa Indonesia ('long_date' | 'short_date' | 'short_datetime').
+     */
+    private function formatIndoDate(?string $date, string $style = 'long_date'): ?string {
         $ts = $this->safeTimestamp($date);
         if ($ts === null) {
             return null;
         }
-        $months = $shortMonth
+        $isShort = $style === 'short_date' || $style === 'short_datetime';
+        $months = $isShort
             ? [1 => 'Jan', 2 => 'Feb', 3 => 'Mar', 4 => 'Apr', 5 => 'Mei', 6 => 'Jun', 7 => 'Jul', 8 => 'Agu', 9 => 'Sep', 10 => 'Okt', 11 => 'Nov', 12 => 'Des']
             : [1 => 'Januari', 2 => 'Februari', 3 => 'Maret', 4 => 'April', 5 => 'Mei', 6 => 'Juni', 7 => 'Juli', 8 => 'Agustus', 9 => 'September', 10 => 'Oktober', 11 => 'November', 12 => 'Desember'];
 
         $formatted = date('d', $ts) . ' ' . $months[(int) date('n', $ts)] . ' ' . date('Y', $ts);
-        if ($withTime) {
+        if ($style === 'short_datetime') {
             $formatted .= ', ' . date('H.i', $ts);
         }
         return $formatted;

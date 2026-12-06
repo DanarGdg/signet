@@ -351,5 +351,39 @@ class FileUpload {
 
         return self::extractMarkers($text);
     }
+
+    /**
+     * Hapus berkas tersimpan dari disk (baik di BASE_PATH maupun public/) dan opsional bersihkan subfolder kosong.
+     */
+    public static function deleteStoredFile(string $relativePath, bool $pruneEmptySubdir = false): void {
+        $normalized = ltrim(str_replace('\\', '/', trim($relativePath)), '/');
+        if ($normalized === '') {
+            return;
+        }
+
+        $protectedDirs = [
+            realpath(BASE_PATH . '/public/uploads') ?: (BASE_PATH . '/public/uploads'),
+            realpath(BASE_PATH . '/public/uploads/documents') ?: (BASE_PATH . '/public/uploads/documents'),
+            realpath(BASE_PATH . '/uploads') ?: (BASE_PATH . '/uploads'),
+            realpath(BASE_PATH . '/uploads/documents') ?: (BASE_PATH . '/uploads/documents'),
+        ];
+
+        foreach ([BASE_PATH . '/' . $normalized, BASE_PATH . '/public/' . $normalized] as $absPath) {
+            if (!is_file($absPath)) {
+                continue;
+            }
+            @unlink($absPath);
+            if ($pruneEmptySubdir) {
+                $dir = dirname($absPath);
+                $realDir = realpath($dir) ?: $dir;
+                if (is_dir($dir) && !in_array($realDir, $protectedDirs, true)) {
+                    $entries = @scandir($dir);
+                    if (is_array($entries) && count(array_diff($entries, ['.', '..'])) === 0) {
+                        @rmdir($dir);
+                    }
+                }
+            }
+        }
+    }
 }
 
