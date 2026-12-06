@@ -366,6 +366,15 @@
     color: var(--text-secondary);
 }
 
+/* Outer Card Wrapper */
+.staff-card-wrapper {
+    background: #FFFFFF;
+    border: 1px solid var(--stroke);
+    border-radius: 6px;
+    padding: 24px;
+    box-shadow: 0px 1px 2px rgba(0, 0, 0, 0.04);
+}
+
 /* Table Card */
 .staff-table-card {
     background: #FFFFFF;
@@ -3700,6 +3709,15 @@ body.modal-open #docIframeContainer {
 .badge-timeline-acc {
     background: #E6F4F8;
     color: #0C7D9E;
+    font-size: 11px;
+    font-weight: 700;
+    padding: 2px 8px;
+    border-radius: 4px;
+}
+
+.badge-timeline-ttd {
+    background: #DCFCE7;
+    color: #15803D;
     font-size: 11px;
     font-weight: 700;
     padding: 2px 8px;

@@ -17,6 +17,7 @@ use App\Helpers\Flash;
  * Sesuai Desain Figma Wrapper #276:414 & #268:794, ADR 0003, dan ADR 0008.
  */
 class TemplateController extends Controller {
+    private const MAX_INT32 = 2147483647;
 
     /**
      * Katalog template surat Staff TU (Figma #276:414)
@@ -64,7 +65,12 @@ class TemplateController extends Controller {
      * Tampilkan riwayat versi update template surat (Figma #268:794)
      */
     public function versions(Request $request, Response $response, string $id): void {
-        $templateId = (int) $id;
+        $templateId = $this->parsePositiveInt32Id($id);
+        if ($templateId === null) {
+            Flash::set('danger', 'ID template tidak valid.');
+            $this->redirect('/staff/templates');
+            return;
+        }
         $resolved = $this->resolveAuthorizedTemplate($request, $response, $templateId);
         if ($resolved === null) {
             return;
@@ -153,7 +159,12 @@ class TemplateController extends Controller {
      * Unggah versi baru template surat (Modal Unggah Versi Baru - Figma #281:4669)
      */
     public function uploadVersion(Request $request, Response $response, string $id): void {
-        $templateId = (int) $id;
+        $templateId = $this->parsePositiveInt32Id($id);
+        if ($templateId === null) {
+            Flash::set('danger', 'ID template tidak valid.');
+            $this->redirect('/staff/templates');
+            return;
+        }
         $resolved = $this->resolveAuthorizedTemplate($request, $response, $templateId);
         if ($resolved === null) {
             return;
@@ -212,13 +223,23 @@ class TemplateController extends Controller {
      * Jadikan versi tertentu sebagai versi aktif (Figma #268:936)
      */
     public function activateVersion(Request $request, Response $response, string $id, string $versionId): void {
-        $templateId = (int) $id;
+        $templateId = $this->parsePositiveInt32Id($id);
+        if ($templateId === null) {
+            Flash::set('danger', 'ID template tidak valid.');
+            $this->redirect('/staff/templates');
+            return;
+        }
         $resolved = $this->resolveAuthorizedTemplate($request, $response, $templateId);
         if ($resolved === null) {
             return;
         }
 
-        $verId = (int) $versionId;
+        $verId = $this->parsePositiveInt32Id($versionId);
+        if ($verId === null) {
+            Flash::set('danger', 'ID versi template tidak valid.');
+            $this->redirect('/staff/templates/' . $templateId . '/versions');
+            return;
+        }
 
         $templateModel = new DocumentTemplate();
         $success = $templateModel->activateVersion($templateId, $verId);
@@ -236,7 +257,12 @@ class TemplateController extends Controller {
      * Download template berkas aktif
      */
     public function download(Request $request, Response $response, string $id): void {
-        $templateId = (int) $id;
+        $templateId = $this->parsePositiveInt32Id($id);
+        if ($templateId === null) {
+            $response->setStatusCode(404);
+            $this->render('errors.404', [], 'none');
+            return;
+        }
         $resolved = $this->resolveAuthorizedTemplate($request, $response, $templateId, true);
         if ($resolved === null) {
             return;
@@ -251,14 +277,20 @@ class TemplateController extends Controller {
      * Download versi template tertentu
      */
     public function downloadVersion(Request $request, Response $response, string $id, string $versionId): void {
-        $templateId = (int) $id;
+        $templateId = $this->parsePositiveInt32Id($id);
+        $verId = $this->parsePositiveInt32Id($versionId);
+        if ($templateId === null || $verId === null) {
+            $response->setStatusCode(404);
+            $this->render('errors.404', [], 'none');
+            return;
+        }
         $resolved = $this->resolveAuthorizedTemplate($request, $response, $templateId, true);
         if ($resolved === null) {
             return;
         }
 
         $verModel = new DocumentTemplateVersion();
-        $ver = $verModel->findById((int) $versionId);
+        $ver = $verModel->findById($verId);
 
         if (!$ver || (int) ($ver['template_id'] ?? 0) !== $templateId) {
             $response->setStatusCode(404);
@@ -282,7 +314,7 @@ class TemplateController extends Controller {
         }
 
         $templateModel = new DocumentTemplate();
-        $template = $templateModel->getDetailsById($templateId);
+        $template = $templateModel->getDetailsById($templateId, null, true);
         if (!$template) {
             if ($isDownload) {
                 $response->setStatusCode(404);
@@ -310,6 +342,18 @@ class TemplateController extends Controller {
             'user'     => $user,
             'template' => $template,
         ];
+    }
+
+    private function parsePositiveInt32Id(string $raw): ?int {
+        $trimmed = trim($raw);
+        if ($trimmed === '' || !ctype_digit($trimmed)) {
+            return null;
+        }
+        $val = (int) $trimmed;
+        if ($val <= 0 || $val > self::MAX_INT32) {
+            return null;
+        }
+        return $val;
     }
 
     /**

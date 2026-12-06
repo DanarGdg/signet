@@ -375,6 +375,7 @@ CREATE TABLE document_types (
     name VARCHAR(150) NOT NULL,
     code VARCHAR(30) NOT NULL UNIQUE,
     category VARCHAR(30) NOT NULL CHECK (category IN ('pejabat', 'langsung_dosen', 'tanda_tangan_mandiri')),
+    functional_category VARCHAR(50) NULL,
     review_scope VARCHAR(20) NOT NULL DEFAULT 'prodi' CHECK (review_scope IN ('prodi', 'jurusan', 'none', 'dosen')),
     academic_unit_id INT NULL,
     requires_letter_number SMALLINT NOT NULL DEFAULT 0 CHECK (requires_letter_number IN (0, 1)),

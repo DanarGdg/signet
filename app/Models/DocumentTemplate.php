@@ -459,7 +459,7 @@ class DocumentTemplate extends Model {
     /**
      * Mengambil detail template berdasarkan ID.
      */
-    public function getDetailsById(int $id, ?int $academicUnitId = null): ?array {
+    public function getDetailsById(int $id, ?int $academicUnitId = null, bool $onlyActive = false): ?array {
         $sql = "
             SELECT dt.*, 
                    dty.name AS type_name, 
@@ -512,6 +512,9 @@ class DocumentTemplate extends Model {
             $params['student_unit_id'] = $academicUnitId;
         } else {
             $sql .= " WHERE dt.id = :id";
+            if ($onlyActive) {
+                $sql .= " AND dt.is_active = 1";
+            }
         }
         $sql .= " LIMIT 1";
         $stmt = $this->db->prepare($sql);

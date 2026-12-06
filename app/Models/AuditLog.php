@@ -46,7 +46,13 @@ class AuditLog extends Model {
     /**
      * Menghitung total rekam jejak audit nyata per tab dan per sub-filter kategori.
      */
-    public function getActivityLogCounts(): array {
+    public function getActivityLogCounts(string $periode = '30'): array {
+        $periodeWhere = '';
+        if ($periode !== 'semua') {
+            $days = ($periode === '7') ? 7 : (($periode === '90') ? 90 : 30);
+            $periodeWhere = "WHERE a.created_at >= NOW() - INTERVAL '{$days} days'";
+        }
+
         $sql = "
             SELECT 
                 COUNT(CASE WHEN (
@@ -55,7 +61,6 @@ class AuditLog extends Model {
 
                 COUNT(CASE WHEN (
                     a.action IN ('CUSTOMIZE_APPROVAL_ROUTE', 'customize_approval_route', 'UPDATE_FLOW', 'update_flow', 'WORKFLOW_CHANGE', 'workflow_change', 'FORWARD_DOCUMENT', 'forward_document')
-                    OR (a.changes_json IS NOT NULL AND a.changes_json != '')
                 ) THEN 1 END) AS count_alur,
 
                 COUNT(CASE WHEN (
@@ -83,17 +88,18 @@ class AuditLog extends Model {
                 ) THEN 1 END) AS count_sub_alur,
 
                 COUNT(CASE WHEN (
-                    (a.action IN ('CUSTOMIZE_APPROVAL_ROUTE', 'customize_approval_route', 'UPDATE_FLOW', 'update_flow', 'WORKFLOW_CHANGE', 'workflow_change', 'FORWARD_DOCUMENT', 'forward_document') OR (a.changes_json IS NOT NULL AND a.changes_json != ''))
+                    a.action IN ('CUSTOMIZE_APPROVAL_ROUTE', 'customize_approval_route', 'UPDATE_FLOW', 'update_flow', 'WORKFLOW_CHANGE', 'workflow_change', 'FORWARD_DOCUMENT', 'forward_document')
                     AND (a.document_id IS NOT NULL OR a.changes_json LIKE '%per_dokumen%')
                 ) THEN 1 END) AS count_alur_per_dokumen,
 
                 COUNT(CASE WHEN (
-                    (a.action IN ('CUSTOMIZE_APPROVAL_ROUTE', 'customize_approval_route', 'UPDATE_FLOW', 'update_flow', 'WORKFLOW_CHANGE', 'workflow_change', 'FORWARD_DOCUMENT', 'forward_document') OR (a.changes_json IS NOT NULL AND a.changes_json != ''))
+                    a.action IN ('CUSTOMIZE_APPROVAL_ROUTE', 'customize_approval_route', 'UPDATE_FLOW', 'update_flow', 'WORKFLOW_CHANGE', 'workflow_change', 'FORWARD_DOCUMENT', 'forward_document')
                     AND (a.document_id IS NULL AND (a.changes_json IS NULL OR a.changes_json NOT LIKE '%per_dokumen%'))
                 ) THEN 1 END) AS count_alur_default
 
             FROM {$this->table} a
             LEFT JOIN documents d ON a.document_id = d.id
+            {$periodeWhere}
         ";
 
         $res = $this->db->query($sql)->fetch(PDO::FETCH_ASSOC) ?: [];
@@ -132,12 +138,15 @@ class AuditLog extends Model {
         $stmt = $this->db->query("
             SELECT DISTINCT
                 COALESCE(st.name, l.name, s.name, adm.name, u.email, 'Sistem') AS name,
-                u.role
+                u.role,
+                s.service_category AS staff_service_category,
+                s_au.type AS staff_unit_type
             FROM {$this->table} a
             LEFT JOIN users u ON a.user_id = u.id
             LEFT JOIN students st ON u.id = st.user_id
             LEFT JOIN lecturers l ON u.id = l.user_id
             LEFT JOIN staff s ON u.id = s.user_id
+            LEFT JOIN academic_units s_au ON s.academic_unit_id = s_au.id
             LEFT JOIN admins adm ON u.id = adm.user_id
             WHERE u.id IS NOT NULL
             ORDER BY name ASC
@@ -152,7 +161,11 @@ class AuditLog extends Model {
             }
             $result[] = [
                 'name'       => $name,
-                'role_label' => self::formatRole($act['role'] ?? 'staff_tu'),
+                'role_label' => self::formatRole(
+                    $act['role'] ?? 'staff_tu',
+                    $act['staff_unit_type'] ?? null,
+                    $act['staff_service_category'] ?? null
+                ),
             ];
         }
         return $result;
@@ -187,7 +200,7 @@ class AuditLog extends Model {
                 $where[] = "LOWER(a.action) NOT IN ('batch_submit_document', 'submit_document', 'batch_submission', 'create_submission_on_behalf', 'self_sign', 'self_sign.signed', 'withdraw_document', 'cancel_lecturer_request', 'submit_lecturer_request', 'sign_digital', 'allocate_number', 'update_flow', 'workflow_change', 'customize_approval_route', 'forward_document')";
             }
         } elseif ($tab === 'alur') {
-            $where[] = "(a.action IN ('CUSTOMIZE_APPROVAL_ROUTE', 'customize_approval_route', 'UPDATE_FLOW', 'update_flow', 'WORKFLOW_CHANGE', 'workflow_change', 'FORWARD_DOCUMENT', 'forward_document') OR (a.changes_json IS NOT NULL AND a.changes_json != ''))";
+            $where[] = "a.action IN ('CUSTOMIZE_APPROVAL_ROUTE', 'customize_approval_route', 'UPDATE_FLOW', 'update_flow', 'WORKFLOW_CHANGE', 'workflow_change', 'FORWARD_DOCUMENT', 'forward_document')";
 
             if ($subtab === 'per_dokumen') {
                 $where[] = "(a.document_id IS NOT NULL OR a.changes_json LIKE '%per_dokumen%')";
@@ -202,8 +215,8 @@ class AuditLog extends Model {
 
         // 2. Filter Pencarian Bebas
         if ($search !== '') {
-            $where[] = "(d.title ILIKE :s1 OR d.submission_code ILIKE :s2 OR d.letter_number ILIKE :s3 OR a.description ILIKE :s4 OR COALESCE(st.name, l.name, s.name, adm.name, u.email) ILIKE :s5 OR a.action ILIKE :s6)";
-            for ($i = 1; $i <= 6; $i++) {
+            $where[] = "(d.title ILIKE :s1 OR d.submission_code ILIKE :s2 OR d.letter_number ILIKE :s3 OR a.description ILIKE :s4 OR COALESCE(st.name, l.name, s.name, adm.name, u.email) ILIKE :s5 OR a.action ILIKE :s6 OR a.changes_json ILIKE :s7)";
+            for ($i = 1; $i <= 7; $i++) {
                 $bindings["s{$i}"] = "%{$search}%";
             }
         }
@@ -258,17 +271,20 @@ class AuditLog extends Model {
                 a.created_at,
                 COALESCE(st.name, l.name, s.name, adm.name, u.email, 'Sistem') AS user_name,
                 u.role AS user_role,
+                s.service_category AS staff_service_category,
+                s_au.type AS staff_unit_type,
                 d.title AS doc_title,
                 d.submission_code,
                 d.letter_number,
                 d.route_type,
                 d.status AS doc_status,
-                (SELECT l2.name FROM document_approval_steps das2 JOIN users u2 ON das2.approver_user_id = u2.id JOIN lecturers l2 ON u2.id = l2.user_id WHERE das2.document_id = d.id AND (das2.action_type = 'sign' OR das2.step_order = 1) LIMIT 1) AS dosen_tujuan
+                (SELECT l2.name FROM document_approval_steps das2 JOIN users u2 ON das2.approver_user_id = u2.id JOIN lecturers l2 ON u2.id = l2.user_id WHERE das2.document_id = d.id AND (das2.action_type = 'sign' OR das2.step_order = 1) ORDER BY (CASE WHEN das2.action_type = 'sign' THEN 0 ELSE 1 END) ASC, das2.step_order ASC, das2.id ASC LIMIT 1) AS dosen_tujuan
             FROM {$this->table} a
             LEFT JOIN users u ON a.user_id = u.id
             LEFT JOIN students st ON u.id = st.user_id
             LEFT JOIN lecturers l ON u.id = l.user_id
             LEFT JOIN staff s ON u.id = s.user_id
+            LEFT JOIN academic_units s_au ON s.academic_unit_id = s_au.id
             LEFT JOIN admins adm ON u.id = adm.user_id
             LEFT JOIN documents d ON a.document_id = d.id
             {$whereSql}
@@ -290,17 +306,28 @@ class AuditLog extends Model {
             $dtInfo = self::formatIndonesianDate($row['created_at'] ?? '');
             $actInfo = self::mapAction($row['action'] ?? '', $row['description'] ?? '');
 
+            $cData = !empty($row['changes_json']) ? json_decode($row['changes_json'], true) : null;
+            $fallbackDocTitle = (is_array($cData) && !empty($cData['name']))
+                ? (string) $cData['name']
+                : ((is_array($cData) && !empty($cData['document_type_name'])) ? (string) $cData['document_type_name'] : '-');
+
             $item = [
                 'id'                    => (int)$row['id'],
                 'waktu_tanggal'         => $dtInfo['date'],
                 'waktu_jam'             => $dtInfo['time'],
                 'created_at'            => $row['created_at'] ?? '',
                 'pelaku_name'           => !empty($row['user_name']) ? $row['user_name'] : 'Sistem',
-                'pelaku_role'           => !empty($row['user_role']) ? self::formatRole($row['user_role']) : 'Sistem',
+                'pelaku_role'           => !empty($row['user_role'])
+                    ? self::formatRole(
+                        $row['user_role'],
+                        $row['staff_unit_type'] ?? null,
+                        $row['staff_service_category'] ?? null
+                    )
+                    : 'Sistem',
                 'aktivitas_label'       => $actInfo['label'],
                 'aktivitas_badge_class' => $actInfo['class'],
                 'kategori'              => $actInfo['category'],
-                'dokumen_title'         => !empty($row['doc_title']) ? $row['doc_title'] : '-',
+                'dokumen_title'         => !empty($row['doc_title']) ? $row['doc_title'] : $fallbackDocTitle,
                 'no_dokumen'            => !empty($row['letter_number']) ? $row['letter_number'] : (!empty($row['submission_code']) ? $row['submission_code'] : '-'),
                 'catatan'               => !empty($row['description']) ? $row['description'] : '-',
                 'ip_address'            => !empty($row['ip_address']) ? $row['ip_address'] : '-',
@@ -367,6 +394,9 @@ class AuditLog extends Model {
                         'signed'            => ['status' => 'Selesai', 'class' => 'badge-revision'],
                         'waiting_signature' => ['status' => 'Menunggu TTD', 'class' => 'badge-flow-change'],
                         'in_verification'   => ['status' => 'Terkirim', 'class' => 'badge-forward'],
+                        'rejected'          => ['status' => 'Ditolak', 'class' => 'badge-reject'],
+                        'revision_needed'   => ['status' => 'Perlu Revisi', 'class' => 'badge-revision'],
+                        'withdrawn'         => ['status' => 'Ditarik', 'class' => 'badge-submit'],
                         default             => ['status' => 'Diproses', 'class' => 'badge-submit'],
                     };
                     $item['status'] = $statusMap['status'];
@@ -416,15 +446,24 @@ class AuditLog extends Model {
     /**
      * Memetakan peran pengguna ke sebutan peran UI yang konsisten.
      */
-    public static function formatRole(string $role): string {
-        return match (strtolower($role)) {
-            'staff_tu'      => 'Admin Prodi',
-            'admin'         => 'Admin Jurusan',
-            'verifikator'   => 'Kaprodi',
-            'penandatangan' => 'Pimpinan Jurusan',
-            'mahasiswa'     => 'Mahasiswa',
-            'dosen'         => 'Dosen',
-            default         => ucwords(str_replace('_', ' ', $role)),
+    public static function formatRole(string $role, ?string $unitType = null, ?string $serviceCategory = null): string {
+        $normalizedRole = strtolower(trim($role));
+        if ($normalizedRole === 'staff_tu') {
+            $cat = strtolower(trim((string) ($serviceCategory ?? '')));
+            $uType = strtolower(trim((string) ($unitType ?? '')));
+            if (str_contains($cat, 'jurusan') || ($uType === 'jurusan' && !str_contains($cat, 'prodi'))) {
+                return 'Staff TU Jurusan';
+            }
+            return 'Staff TU Program Studi';
+        }
+
+        return match ($normalizedRole) {
+            'master_admin', 'admin' => 'Master Admin',
+            'verifikator'           => 'Kaprodi',
+            'penandatangan'         => 'Pimpinan Jurusan',
+            'mahasiswa'             => 'Mahasiswa',
+            'dosen'                 => 'Dosen',
+            default                 => ucwords(str_replace('_', ' ', $role)),
         };
     }
 

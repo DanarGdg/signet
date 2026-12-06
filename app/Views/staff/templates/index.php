@@ -33,7 +33,7 @@ $unitLabel = !empty($unitName) ? $unitName : 'Unit Akademik Anda';
                     <path d="M6.875 11.875C9.63642 11.875 11.875 9.63642 11.875 6.875C11.875 4.11358 9.63642 1.875 6.875 1.875C4.11358 1.875 1.875 4.11358 1.875 6.875C1.875 9.63642 4.11358 11.875 6.875 11.875Z" stroke="#5B6B82" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
                     <path d="M13.125 13.125L10.4062 10.4062" stroke="#5B6B82" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
                 </svg>
-                <input type="text" name="search" value="<?= e($searchQuery) ?>" placeholder="Cari nama dokumen atau kode pengajuan" class="staff-search-input">
+                <input type="text" name="search" value="<?= e($searchQuery) ?>" placeholder="Cari nama atau berkas template" class="staff-search-input">
             </div>
 
             <div class="staff-filter-dropdown-wrapper" style="width: 264px;">
@@ -173,6 +173,7 @@ $unitLabel = !empty($unitName) ? $unitName : 'Unit Akademik Anda';
             $currentPage = max(1, (int) ($pg['page'] ?? 1));
             $totalPages = max(1, (int) ($pg['total_pages'] ?? 1));
             $paginationPath = '/staff/templates';
+            $itemLabel = 'template';
             $queryParams = [];
             if (!empty($searchQuery)) $queryParams['search'] = $searchQuery;
             if (!empty($currentCategory) && $currentCategory !== 'Semua') $queryParams['category'] = $currentCategory;
@@ -375,7 +376,7 @@ $unitLabel = !empty($unitName) ? $unitName : 'Unit Akademik Anda';
             <button type="button" class="modal-signet-close" data-close-modal aria-label="Tutup">&times;</button>
         </div>
 
-        <form id="form-upload-version" method="POST" action="<?= base_url('/staff/templates/1/upload-version') ?>" enctype="multipart/form-data">
+        <form id="form-upload-version" method="POST" action="<?= base_url('/staff/templates/1/versions/upload') ?>" enctype="multipart/form-data">
             <?= csrf_field() ?>
             <div style="display: flex; flex-direction: column; gap: 16px;">
                 <!-- File Box -->
@@ -493,7 +494,7 @@ document.addEventListener('DOMContentLoaded', function() {
             }
 
             if (formUploadVersion) {
-                formUploadVersion.action = '<?= base_url('/staff/templates/') ?>' + id + '/upload-version';
+                formUploadVersion.action = '<?= base_url('/staff/templates/') ?>' + id + '/versions/upload';
             }
             if (subtitleEl) {
                 subtitleEl.textContent = name + ' · versi aktif saat ini ' + currentVer;

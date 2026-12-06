@@ -43,8 +43,8 @@ class ActivityLogController extends Controller {
         $page = max(1, (int)$request->get('page', 1));
         $perPage = 7;
 
-        // Ambil data agregasi jumlah baris riil dari basis data
-        $counts = $this->auditLogModel->getActivityLogCounts();
+        // Ambil data agregasi jumlah baris riil dari basis data sesuai filter periode
+        $counts = $this->auditLogModel->getActivityLogCounts($periode);
         $badgeCounts = $counts['badgeCounts'];
         $subfilterCountsAktivitas = $counts['subfilterCountsAktivitas'];
         $subfilterCountsAlur = $counts['subfilterCountsAlur'];

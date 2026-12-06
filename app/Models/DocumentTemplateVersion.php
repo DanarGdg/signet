@@ -13,7 +13,7 @@ class DocumentTemplateVersion extends Model {
      */
     public static function formatIndonesianDate(?string $timestamp): string {
         if (empty($timestamp)) {
-            return date('d F Y');
+            return '-';
         }
         $time = strtotime($timestamp);
         if ($time === false) {

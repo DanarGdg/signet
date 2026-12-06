@@ -756,12 +756,12 @@
         -webkit-overflow-scrolling: touch;
     }
 
-    .log-detail-row {
+    .log-detail-grid {
         grid-template-columns: 1fr;
         gap: 4px;
     }
 
-    .log-modal-card {
+    .log-modal-box {
         width: calc(100vw - 24px);
         max-height: 90dvh;
     }

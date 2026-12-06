@@ -84,13 +84,13 @@ class VerificationController extends Controller {
 
             if ($fileMime !== 'application/pdf' && !str_ends_with(strtolower((string) ($file['name'] ?? '')), '.pdf')) {
                 Flash::set('danger', 'Hanya berkas berformat PDF yang dapat diverifikasi keasliannya.');
-                $this->redirect('/verification');
+                $this->redirect('/verification?tab=upload');
                 return;
             }
 
             if ((int) ($file['size'] ?? 0) > 10 * 1024 * 1024) {
                 Flash::set('danger', 'Ukuran berkas PDF melebihi batas maksimal 10 MB.');
-                $this->redirect('/verification');
+                $this->redirect('/verification?tab=upload');
                 return;
             }
 
@@ -122,7 +122,7 @@ class VerificationController extends Controller {
 
         if ($code === '' && !$hasUpload) {
             Flash::set('warning', 'Harap masukkan Kode Pengajuan, kode QR, Nomor Surat Resmi, atau unggah berkas dokumen PDF.');
-            $this->redirect('/verification');
+            $this->redirect($tab === 'upload' ? '/verification?tab=upload' : '/verification');
             return;
         }
 
@@ -254,6 +254,10 @@ class VerificationController extends Controller {
 
         if ($status === 'rejected') {
             return 'rejected';
+        }
+
+        if ($status === 'withdrawn') {
+            return 'withdrawn';
         }
 
         return 'not_found';

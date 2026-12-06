@@ -150,7 +150,7 @@ $isJurusanAdmin = (stripos($serviceCat, 'Jurusan') !== false || ($unitType === '
         </li>
 
         <!-- 11. Verifikasi Dokumen (Figma #301:19280 — Shield Checkmark Icon) -->
-        <li class="sidebar-item <?= str_starts_with($currentPath, '/verification') ? 'active' : '' ?>">
+        <li class="sidebar-item <?= (str_starts_with($currentPath, '/verification') || str_starts_with($currentPath, '/verifikasi')) ? 'active' : '' ?>">
             <a href="<?= base_url('/verification') ?>">
                 <svg class="sidebar-svg-icon" width="15" height="17" viewBox="0 0 15 17" fill="none" xmlns="http://www.w3.org/2000/svg">
                     <path d="M7.5 1.5L1.5 3.8V8.2C1.5 11.9 4.05 14.95 7.5 15.8C10.95 14.95 13.5 11.9 13.5 8.2V3.8L7.5 1.5Z" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
