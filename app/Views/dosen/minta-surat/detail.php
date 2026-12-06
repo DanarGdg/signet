@@ -206,7 +206,9 @@ $requesterName = $request['requester_name'] ?? ($user['name'] ?? 'Dosen');
                             $ext = strtolower($att['file_type'] ?? pathinfo($att['file_name'] ?? '', PATHINFO_EXTENSION));
                             $isPdf = ($ext === 'pdf');
                             $sizeKb = round(($att['file_size'] ?? 0) / 1024);
-                            $downloadUrl = !empty($att['file_path']) ? base_url(ltrim($att['file_path'], '/')) : '#';
+                            $downloadUrl = (!empty($request['id']) && !empty($att['id']))
+                                ? base_url('/dosen/minta-surat/' . (int) $request['id'] . '/lampiran/' . (int) $att['id'] . '/download')
+                                : '#';
                             ?>
                             <div style="display: flex; justify-content: space-between; align-items: center; padding: 12px 16px; border: 1px solid #E2E8F0; border-radius: 6px; background: #FFFFFF;">
                                 <div style="display: flex; align-items: center; gap: 14px; min-width: 0;">

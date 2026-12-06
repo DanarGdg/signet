@@ -879,6 +879,47 @@ echo 'LEAKED=' . (str_contains(\$body, 'DB_PASS') || str_contains(\$body, 'DB_HO
 PHP);
         $this->assertTrue(str_contains($resTraversal['stdout'], 'STATUS=404'), 'Path traversal lampiran harus mengembalikan 404. Output: ' . $resTraversal['stdout']);
         $this->assertTrue(str_contains($resTraversal['stdout'], 'LEAKED=0'), 'Path traversal lampiran tidak boleh membocorkan berkas .env.');
+
+        // 5. public/.htaccess wajib memblokir akses statis langsung ke uploads/permintaan_dosen dan uploads/lr
+        $htaccess = (string) file_get_contents(BASE_PATH . '/public/.htaccess');
+        $this->assertTrue(
+            str_contains($htaccess, 'RewriteRule ^uploads/(permintaan_dosen|lr)(/|$) - [F,L]'),
+            'public/.htaccess harus memblokir akses statis langsung ke uploads/permintaan_dosen dan uploads/lr.'
+        );
+
+        // 6. MintaSuratController::store tidak lagi menyimpan lampiran baru ke public/ atau memakai izin 0777
+        $dosenCtrlSrc = (string) file_get_contents(BASE_PATH . '/app/Controllers/Dosen/MintaSuratController.php');
+        $storeStart = strpos($dosenCtrlSrc, 'public function store(');
+        $detailStart = strpos($dosenCtrlSrc, 'public function detail(');
+        $storeBody = ($storeStart !== false && $detailStart !== false && $detailStart > $storeStart)
+            ? substr($dosenCtrlSrc, $storeStart, $detailStart - $storeStart)
+            : $dosenCtrlSrc;
+        $this->assertTrue(!str_contains($storeBody, '/public/uploads/permintaan_dosen'), 'MintaSuratController::store tidak boleh menyimpan lampiran baru ke public/uploads/permintaan_dosen.');
+        $this->assertTrue(!str_contains($dosenCtrlSrc, '0777'), 'MintaSuratController tidak boleh menggunakan izin direktori 0777.');
+
+        // 7. Endpoint unduh lampiran sisi Dosen: pemohon sah -> PDF; dosen lain -> 403
+        $ownerDosenId = $fx['jtik_lecturer_uid'];
+        $otherDosenId = $fx['other_lecturer_uid'];
+        $resDosenOwner = IsolatedPhpRunner::run(<<<PHP
+\\App\\Helpers\\Session::set('user_id', {$ownerDosenId});
+\\App\\Helpers\\Session::set('role', 'dosen');
+\\App\\Helpers\\Session::set('user', ['id' => {$ownerDosenId}, 'role' => 'dosen', 'name' => 'Dosen Pemohon']);
+(new \\App\\Controllers\\Dosen\\MintaSuratController())->downloadAttachment(new \\Core\\Request(), new \\Core\\Response(), '{$ticketId}', '{$attId}');
+PHP);
+        $this->assertTrue(str_starts_with($resDosenOwner['stdout'], '%PDF-'), 'Dosen pemohon sah harus dapat mengunduh lampiran tiket miliknya.');
+
+        $resDosenOther = IsolatedPhpRunner::run(<<<PHP
+\\App\\Helpers\\Session::set('user_id', {$otherDosenId});
+\\App\\Helpers\\Session::set('role', 'dosen');
+\\App\\Helpers\\Session::set('user', ['id' => {$otherDosenId}, 'role' => 'dosen', 'name' => 'Dosen Lain']);
+\$resp = new \\Core\\Response();
+ob_start();
+(new \\App\\Controllers\\Dosen\\MintaSuratController())->downloadAttachment(new \\Core\\Request(), \$resp, '{$ticketId}', '{$attId}');
+\$body = ob_get_clean();
+echo 'STATUS=' . \$resp->getStatusCode() . PHP_EOL;
+echo 'HAS_PDF=' . (str_starts_with(\$body, '%PDF-') ? '1' : '0') . PHP_EOL;
+PHP);
+        $this->assertTrue(str_contains($resDosenOther['stdout'], 'STATUS=403') && str_contains($resDosenOther['stdout'], 'HAS_PDF=0'), 'Dosen lain harus ditolak 403 saat mengunduh lampiran tiket bukan miliknya.');
     }
 
     public function testSameUnitColleagueCanOpenLinkedOfficialSubmissionWhileOtherJurusanIsDenied(): void {

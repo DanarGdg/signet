@@ -176,6 +176,7 @@ $router->post('/dosen/perlu-tindakan/massal', [DosenActionController::class, 'su
 // 3. Minta Surat (Tiket 01 - 06)
 $router->get('/dosen/minta-surat', [MintaSuratController::class, 'index'], ['auth', 'role:dosen']);
 $router->get('/dosen/minta-surat/create', [MintaSuratController::class, 'create'], ['auth', 'role:dosen']);
+$router->get('/dosen/minta-surat/{id}/lampiran/{attachmentId}/download', [MintaSuratController::class, 'downloadAttachment'], ['auth', 'role:dosen']);
 $router->get('/dosen/minta-surat/{id}/download', [MintaSuratController::class, 'download'], ['auth', 'role:dosen']);
 $router->get('/dosen/minta-surat/{id}', [MintaSuratController::class, 'detail'], ['auth', 'role:dosen']);
 $router->post('/dosen/minta-surat', [MintaSuratController::class, 'store'], ['auth', 'role:dosen', 'csrf']);
