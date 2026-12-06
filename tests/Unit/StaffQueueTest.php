@@ -237,42 +237,59 @@ class StaffQueueTest {
         $backTab = 'in-progress';
         $pdfUrl = '/documents/preview/263';
 
-        // Kasus 1: Versi kedua belum ada
+        // Kasus 1: Belum ada revisi TU (hanya v1) -> tab versi tidak dirender
         $versions = [
             [
                 'id' => 1,
                 'document_id' => 263,
                 'version_number' => 1,
                 'file_path' => 'storage/uploads/documents/surat_263.pdf',
-                'file_size' => 71213
+                'file_size' => 71213,
+                'uploader_role' => 'mahasiswa',
+                'is_final' => 0,
             ]
         ];
-        $hasVersion2 = false;
+        $hasTuRevision = false;
 
         ob_start();
         include $viewPath;
         $html1 = ob_get_clean();
 
-        if (!preg_match('/<button[^>]*id="tabVersion2"[^>]*disabled/i', $html1)) {
-            throw new RuntimeException("Tombol tabVersion2 harus memiliki atribut 'disabled' saat versi 2 belum diunggah");
+        if (str_contains($html1, 'doc-preview-version-pills') || str_contains($html1, 'id="tabVersion2"')) {
+            throw new RuntimeException("Tab versi tidak boleh dirender saat belum ada revisi dari Staff TU");
+        }
+        if (str_contains($html1, 'doc-canvas-footer-toolbar')) {
+            throw new RuntimeException("Toolbar footer zoom/halaman harus sudah dihapus dari detail.php");
         }
 
-        // Kasus 2: Versi kedua tersedia
+        // Kasus 2: Revisi TU tersedia (v2 non-final oleh staff_tu) -> tab versi dirender aktif
         $versions[] = [
             'id' => 2,
             'document_id' => 263,
             'version_number' => 2,
             'file_path' => 'storage/uploads/documents/surat_263_v2.pdf',
-            'file_size' => 75000
+            'file_size' => 75000,
+            'uploader_role' => 'staff_tu',
+            'is_final' => 0,
         ];
-        $hasVersion2 = true;
+        $hasTuRevision = true;
 
         ob_start();
         include $viewPath;
         $html2 = ob_get_clean();
 
-        if (preg_match('/<button[^>]*id="tabVersion2"[^>]*disabled/i', $html2)) {
-            throw new RuntimeException("Tombol tabVersion2 tidak boleh memiliki atribut 'disabled' saat versi 2 tersedia");
+        if (!str_contains($html2, 'tabVersion2') || preg_match('/<button[^>]*id="tabVersion2"[^>]*disabled/i', $html2)) {
+            throw new RuntimeException("Tombol tabVersion2 harus dirender aktif saat revisi TU tersedia");
+        }
+
+        // Kasus 3: Dokumen selesai (signed) -> sub-actions & Ubah Alur tidak dirender
+        $document['status'] = 'signed';
+        ob_start();
+        include $viewPath;
+        $htmlSigned = ob_get_clean();
+
+        if (str_contains($htmlSigned, 'doc-preview-sub-actions') || str_contains($htmlSigned, 'btn-ubah-alur-figma')) {
+            throw new RuntimeException("Toolbar Unduh/Unggah Perbaikan dan tombol Ubah Alur tidak boleh tampil saat dokumen sudah selesai");
         }
     }
 

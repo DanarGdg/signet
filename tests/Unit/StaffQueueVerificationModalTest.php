@@ -110,6 +110,30 @@ class StaffQueueVerificationModalTest {
         if (strpos($view, 'startForwardFlow') === false) {
             throw new RuntimeException("Hook startForwardFlow tidak ditemukan dalam detail.php");
         }
+
+        // Pastikan kotak informasi "Verifikator / Penandatangan Definitif" tidak lagi dirender
+        if (strpos($view, '<span>Verifikator / Penandatangan</span>') !== false || strpos($view, '>Definitif<') !== false) {
+            throw new RuntimeException("Blok informasi 'Verifikator / Penandatangan Definitif' harus dihapus dari detail.php");
+        }
+
+        // Pastikan FlowBuilder menyaring langkah staff_tu / step_order = 0 agar tidak duplikat dengan Langkah 1 terkunci
+        if (strpos($view, "role_type || '') !== 'staff_tu'") === false || strpos($view, 'Number(s.step_order) !== 0') === false) {
+            throw new RuntimeException("FlowBuilder harus menyaring langkah staff_tu / step_order = 0 dari initialStepsData");
+        }
+
+        // Pastikan tombol Simpan Alur memiliki state disabled default, styling :disabled, dan validasi kriteria lengkap
+        $modalPath = BASE_PATH . '/app/Views/staff/document-queue/modals/change-route-modal.php';
+        $modalHtml = file_get_contents($modalPath);
+        if (!is_string($modalHtml) || !preg_match('/<button[^>]*id="btnSubmitChangeRoute"[^>]*disabled/i', $modalHtml)) {
+            throw new RuntimeException("Tombol Simpan Alur (#btnSubmitChangeRoute) harus memiliki class .btn-change-route-submit dan atribut disabled bawaan");
+        }
+        $css = file_get_contents(BASE_PATH . '/public/css/staff.css');
+        if (!is_string($css) || strpos($css, '.btn-change-route-submit:disabled') === false) {
+            throw new RuntimeException("staff.css harus mendefinisikan gaya .btn-change-route-submit:disabled");
+        }
+        if (strpos($view, 'hasMissingFunctionalVerifier') === false || strpos($view, 'reasonFilled') === false) {
+            throw new RuntimeException("FlowBuilder::updateValidation() harus memeriksa penandatangan, verifikator fungsional, dan alasan perubahan alur");
+        }
     }
 
     public function testDetailViewSeparatesDocumentTypeFromPerihal(): void {

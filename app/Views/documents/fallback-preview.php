@@ -138,6 +138,38 @@
             margin-top: 40px;
             page-break-inside: avoid;
         }
+        @media (max-width: 768px) {
+            body {
+                padding: 12px 8px;
+            }
+            .a4-sheet {
+                padding: 24px 18px;
+                min-height: auto;
+                overflow-x: hidden;
+            }
+            .kop-header {
+                flex-direction: column;
+                text-align: center;
+                gap: 10px;
+            }
+            .kop-logo {
+                width: 60px;
+                height: 60px;
+            }
+            .signatures-grid {
+                grid-template-columns: 1fr;
+                gap: 20px;
+            }
+            .watermark {
+                font-size: 36px;
+            }
+            .doc-meta-table td.col-label {
+                width: 80px;
+            }
+            .doc-meta-table td {
+                word-break: break-word;
+            }
+        }
         .sig-box {
             display: flex;
             flex-direction: column;
@@ -298,13 +330,13 @@
                         </svg>
                         <span>QR ACC</span>
                     </div>
-                    <span class="sig-name">Dr. Siti, S.Kom., M.Kom.</span>
-                    <span class="sig-nip">NIP. 197505052003122002</span>
+                    <span class="sig-name">Bambang Warsuta, S.Kom., M.T.I.</span>
+                    <span class="sig-nip">NIP. 197300781002045008</span>
                 </div>
 
                 <!-- Kolom Kanan: Pengesahan Kajur -->
                 <div class="sig-box">
-                    <span>Menyetujui,<br>Ketua Jurusan TIK</span>
+                    <span>Menyetujui,<br>Ketua Jurusan Teknik Informatika dan Komputer</span>
                     <div class="sig-qr-mock">
                         <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#0C7D9E" stroke-width="2">
                             <rect x="3" y="3" width="7" height="7"></rect>
@@ -314,8 +346,8 @@
                         </svg>
                         <span>QR TTD</span>
                     </div>
-                    <span class="sig-name">Prof. Ahmad, S.T., M.Kom.</span>
-                    <span class="sig-nip">NIP. 197002021998031001</span>
+                    <span class="sig-name">Dr. Hata Maulana, S.Si., M.T.</span>
+                    <span class="sig-nip">NIP. 197905042006041002</span>
                 </div>
             </div>
         </div>

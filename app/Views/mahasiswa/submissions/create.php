@@ -4,6 +4,7 @@ $documentTypes  = $documentTypes  ?? [];
 $selectedTypeId = $selectedTypeId ?? null;
 $selectedType   = $selectedType   ?? null;
 $routeSteps     = $routeSteps     ?? [];
+$systemPlaceholders = $systemPlaceholders ?? [];
 $allSigners     = $allSigners     ?? [];
 $assignedStaff  = $assignedStaff  ?? null;
 $errors         = $errors         ?? [];
@@ -16,10 +17,12 @@ $reviewScope       = (string) ($selectedType['review_scope'] ?? ($isDirectDosen 
 $ownerUnitName     = (string) ($selectedType['academic_unit_name'] ?? '');
 $routeDescription  = match ($reviewScope) {
     'jurusan' => 'Diperiksa Admin Jurusan ' . ($ownerUnitName !== '' ? $ownerUnitName : 'Anda'),
+    'none' => 'Tanpa pemeriksaan TU; pengajuan langsung ke pejabat pertama pada alur.',
     'prodi' => ($selectedType['academic_unit_type'] ?? '') === 'jurusan'
         ? 'Diperiksa Admin Prodi sesuai Prodi Anda (jenis milik ' . $ownerUnitName . ')'
         : ($ownerUnitName !== '' ? 'Diperiksa Admin Prodi ' . $ownerUnitName : 'Diperiksa Admin Prodi di Prodi Anda'),
-    default => 'Dosen tujuan dipilih oleh mahasiswa',
+    'dosen' => 'Dosen tujuan dipilih oleh mahasiswa',
+    default => 'Pemeriksaan dan persetujuan mengikuti alur jenis dokumen.',
 };
 
 $catLabel = '';
@@ -152,6 +155,13 @@ $placeholderSteps = [
         display: flex; flex-direction: column; align-items: center; justify-content: center;
         gap: 20px; cursor: pointer; transition: all 0.2s;
     }
+    .sf-dropzone:hover,
+    .sf-dropzone.is-drag-over {
+        border-color: var(--primary);
+        background: #E6F4F8;
+        box-shadow: 0 0 0 4px rgba(12, 125, 158, 0.14);
+        transform: translateY(-1px);
+    }
     .sf-dropzone-text { text-align: center; }
     .sf-dropzone-title { font-size: 16px; font-weight: 500; color: var(--text-primary); margin: 0 0 6px; }
     .sf-dropzone-title span { color: var(--primary); font-weight: 700; text-decoration: underline; }
@@ -185,6 +195,9 @@ $placeholderSteps = [
         background: var(--success-light); border-radius: 4px;
         font-size: 14px; font-weight: 600; color: #15803D;
     }
+    .sf-file-ok.is-pending { background: #E6F4F8; color: #0C7D9E; }
+    .sf-file-ok.is-unverified { background: #F1F5F9; color: #475569; }
+    .sf-file-ok.is-error { background: #FFF7ED; color: #9A3412; }
     .sf-file-actions { display: flex; align-items: center; gap: 16px; }
     .sf-file-replace {
         font-size: 14px; font-weight: 500; color: var(--primary);
@@ -198,6 +211,10 @@ $placeholderSteps = [
         margin-top: 8px; padding: 10px 16px; border-radius: 4px;
         align-items: center; justify-content: space-between; gap: 12px;
     }
+    .sf-marker-result { border: 1px solid #CBD5E1; background: #F8FAFC; color: #475569; }
+    .sf-marker-result[data-state="success"] { border-color: #86EFAC; background: #F0FDF4; color: #166534; }
+    .sf-marker-result[data-state="error"] { border-color: #FDBA74; background: #FFF7ED; color: #9A3412; }
+    .sf-marker-result[data-state="pending"] { border-color: #9DD3E3; background: #F0F9FC; color: #0C7D9E; }
     .sf-help { font-size: 14px; color: var(--text-secondary); margin: 8px 0 0; }
 
     /* ===== Checkbox dan tombol ===== */
@@ -299,6 +316,29 @@ $placeholderSteps = [
     }
     .sf-flow-badge--sign { background: #FFEDD5; color: #9A3412; }
     .sf-flow-badge--pending { opacity: 0.5; }
+
+    /* ===== Responsif ===== */
+    @media (max-width: 992px) {
+        .sf-layout { flex-direction: column; align-items: stretch; }
+        .sf-side { width: 100%; }
+    }
+
+    @media (max-width: 576px) {
+        .sf-header-title { font-size: 24px; }
+        .sf-header-sub { font-size: 14px; }
+        .sf-form { padding: 20px 16px; gap: 20px; }
+        .sf-combo--has-badge .sf-combo-input { padding-right: 132px; }
+        .sf-combo-tag {
+            right: 34px; max-width: 92px; padding: 3px 6px;
+            font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+        }
+        .sf-hint-row { flex-direction: column; align-items: flex-start; gap: 6px; }
+        .sf-dropzone { padding: 20px 16px; }
+        .sf-file-side { width: 100%; justify-content: space-between; gap: 12px; }
+        .sf-footer { flex-direction: column-reverse; align-items: stretch; }
+        .sf-btn-cancel,
+        .sf-btn-submit { width: 100%; justify-content: center; }
+    }
 </style>
 
 <div class="sf-page">
@@ -326,8 +366,10 @@ $placeholderSteps = [
               class="sf-form"
               method="POST"
               action="<?= base_url('/submissions/store') ?>"
+              data-validate-upload-url="<?= e(base_url('/submissions/validate-upload')) ?>"
               enctype="multipart/form-data">
             <?= csrf_field() ?>
+            <input type="hidden" name="submission_token" value="<?= e($submissionToken ?? '') ?>">
 
             <!-- ---- BAGIAN 1: Jenis dokumen ---- -->
             <section class="sf-section">
@@ -387,12 +429,12 @@ $placeholderSteps = [
                 <!-- Link template dan hint -->
                 <div class="sf-hint-row">
                     <div class="sf-hint-left">
-                        <?php if ($isDocTypeSelected): ?>
+                        <?php if ($isDocTypeSelected && !empty($activeTemplateId)): ?>
                             <svg width="12" height="12" viewBox="0 0 12 12" fill="none">
                                 <path d="M6 2V8M6 8L4 6M6 8L8 6M2 10H10" stroke="#0C7D9E" stroke-width="1.5" stroke-linecap="round"/>
                             </svg>
-                            <a href="<?= base_url('/templates') ?>" class="sf-link">Unduh template untuk jenis ini</a>
-                        <?php else: ?>
+                            <a href="<?= base_url('/templates/' . (int) $activeTemplateId) ?>" class="sf-link">Unduh template untuk jenis ini</a>
+                        <?php elseif (!$isDocTypeSelected): ?>
                             <a href="<?= base_url('/submissions/create?type=lainnya') ?>" class="sf-link">
                                 Tidak menemukan jenis dokumen? <span class="sf-link--strong">Pilih Lainnya.</span>
                             </a>
@@ -429,8 +471,9 @@ $placeholderSteps = [
                             <option value="">Pilih dosen tujuan...</option>
                             <?php foreach ($allSigners as $signer): ?>
                                 <option value="<?= e((string) $signer['id']) ?>"
+                                        data-unit="<?= e((string) ($signer['unit_name'] ?? '')) ?>"
                                         <?= (isset($oldInput['target_signer_id']) && $oldInput['target_signer_id'] == $signer['id']) ? 'selected' : '' ?>>
-                                    <?= e($signer['name'] . (!empty($signer['unit_name']) ? ' - ' . $signer['unit_name'] : '')) ?>
+                                    <?= e($signer['name']) ?>
                                 </option>
                             <?php endforeach; ?>
                         </select>
@@ -459,6 +502,7 @@ $placeholderSteps = [
                 <div id="dropZone"
                      class="sf-dropzone"
                      onclick="document.getElementById('fileInput').click()"
+                     ondragenter="onDragEnter(event)"
                      ondragover="onDragOver(event)"
                      ondragleave="onDragLeave(event)"
                      ondrop="onDrop(event)">
@@ -481,6 +525,7 @@ $placeholderSteps = [
                        name="document"
                        class="sf-file-input"
                        accept="application/pdf,.pdf"
+                       required
                        onchange="onFileSelected(this)">
 
                 <!-- Preview file (state terisi, display diatur oleh JS) -->
@@ -500,10 +545,10 @@ $placeholderSteps = [
 
                     <div class="sf-file-side">
                         <span id="fileBadgeOk" class="sf-file-ok" style="display: none;">
-                            <svg width="12" height="12" viewBox="0 0 12 12" fill="none" style="vertical-align: middle;">
+                            <svg id="fileStatusIcon" width="12" height="12" viewBox="0 0 12 12" fill="none" style="vertical-align: middle;">
                                 <path d="M2 6L5 9L10 3" stroke="#15803D" stroke-width="1.5" stroke-linecap="round"/>
                             </svg>
-                            Berkas sesuai
+                            <span id="fileStatusText">Memeriksa penanda...</span>
                         </span>
                         <div class="sf-file-actions">
                             <label for="fileInput" class="sf-file-replace">Ganti berkas</label>
@@ -516,8 +561,19 @@ $placeholderSteps = [
                     </div>
                 </div>
 
-                <!-- Badge penanda template (diisi JS, hanya untuk kategori pejabat) -->
-                <div id="markerBadge" class="sf-marker" style="display: none;"></div>
+                <div id="markerBadge" class="sf-marker sf-marker-result" role="status" aria-live="polite" style="display: none; margin-top: 12px;"></div>
+
+                <?php if ($selectedTypeId === 'lainnya'): ?>
+                    <div class="sf-marker sf-marker-result" data-state="error" role="alert" style="display: block; margin-top: 12px;">
+                        <strong>Peringatan Pengajuan Bebas Template (Lainnya):</strong>
+                        Berkas PDF wajib menyematkan penanda sistem <code>{{ttd_dosen}}</code> agar tanda tangan dosen dapat dipratinjau dan dibubuhkan. Penanda <code>{{qr_verifikasi}}</code> bersifat opsional.
+                    </div>
+                <?php elseif ($isDocTypeSelected && $systemPlaceholders !== []): ?>
+                    <div class="sf-marker" style="display: block; margin-top: 12px;">
+                        <strong>Penanda sistem template:</strong>
+                        <?= e(implode(', ', $systemPlaceholders)) ?>
+                    </div>
+                <?php endif; ?>
 
                 <?php if (!empty($errors['document'])): ?>
                     <p class="sf-error" style="margin-top: 8px;"><?= e($errors['document']) ?></p>
@@ -568,16 +624,6 @@ $placeholderSteps = [
                         <span style="color: #0C7D9E;">Pemeriksa dapat memperbaiki format kecil sebelum dokumen diteruskan.</span>
                     </div>
                 </div>
-
-                <!-- Disclaimer jalur langsung_dosen -->
-                <?php if ($isDirectDosen): ?>
-                    <div class="sf-check-group sf-check-group--tight">
-                        <div class="sf-check sf-check--top">
-                            <input type="checkbox" name="declaration_no_stamp" id="decNoStamp" checked>
-                            <label for="decNoStamp" style="font-size: 16px;">Dokumen ini tidak memerlukan tanda tangan pejabat atau cap institusi.</label>
-                        </div>
-                    </div>
-                <?php endif; ?>
 
                 <!-- Deklarasi utama -->
                 <div class="sf-check-group">
@@ -684,7 +730,7 @@ $placeholderSteps = [
                                 <div class="sf-flow-body sf-flow-body--split">
                                     <div>
                                         <p class="sf-flow-label<?= $isMuted ? ' sf-flow-label--pending' : '' ?>"><?= e($step['label']) ?></p>
-                                        <p class="sf-flow-sub<?= $isMuted ? ' sf-flow-sub--pending' : '' ?>"><?= e($step['sub']) ?></p>
+                                        <p class="sf-flow-sub<?= $isMuted ? ' sf-flow-sub--pending' : '' ?>"<?= !empty($step['is_dosen_target']) ? ' data-flow-dosen-sub' : '' ?>><?= nl2br(e($step['sub'])) ?></p>
                                     </div>
                                     <?php if (!empty($step['badge'])): ?>
                                         <span class="sf-flow-badge<?= $step['badge'] === 'Tanda Tangan' ? ' sf-flow-badge--sign' : '' ?><?= $stepType === 'pending' ? ' sf-flow-badge--pending' : '' ?>">
@@ -697,42 +743,6 @@ $placeholderSteps = [
                     <?php endif; ?>
                 </div>
             </div>
-
-            <!-- Card: Pemeriksa pertama (jalur pejabat) -->
-            <?php if ($isDocTypeSelected && $isPejabat && $assignedStaff): ?>
-                <div class="sf-card sf-card-row">
-                    <div class="sf-card-icon">
-                        <svg width="20" height="10" viewBox="0 0 20 10" fill="none">
-                            <path d="M10 1L18 5L10 9L2 5L10 1Z" fill="#0C7D9E"/>
-                        </svg>
-                    </div>
-                    <div>
-                        <p class="sf-card-name"><?= e($assignedStaff['name']) ?></p>
-                        <p class="sf-card-desc">Pemeriksa pertama. Dokumen Anda otomatis diarahkan sesuai prodi.</p>
-                    </div>
-                </div>
-            <?php endif; ?>
-
-            <!-- Card: Diteruskan ke dosen (jalur langsung) -->
-            <?php if ($isDocTypeSelected && $isDirectDosen): ?>
-                <div class="sf-card">
-                    <p class="sf-card-heading">Diteruskan ke</p>
-                    <div class="sf-card-row">
-                        <div class="sf-card-icon">
-                            <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
-                                <circle cx="8" cy="6" r="3" fill="#0C7D9E"/>
-                                <path d="M2 14c0-3 2.7-5 6-5s6 2 6 5" stroke="#0C7D9E" stroke-width="1.5"/>
-                            </svg>
-                        </div>
-                        <div>
-                            <p class="sf-card-name sf-card-name--lg">Dosen tujuan Anda</p>
-                            <p class="sf-card-desc sf-card-desc--lg">
-                                Dokumen tidak melalui pemeriksaan TU. Dosen dapat mengalihkannya ke TU bila diperlukan.
-                            </p>
-                        </div>
-                    </div>
-                </div>
-            <?php endif; ?>
 
             <!-- Callout info -->
             <div class="sf-callout">
@@ -893,5 +903,41 @@ function handleDocTypeChange(select) {
     }
 
     document.querySelectorAll('[data-combo]').forEach(initCombo);
+
+    var targetSignerSelect = document.querySelector('select[name="target_signer_id"]');
+    var dosenFlowSub = document.querySelector('[data-flow-dosen-sub]');
+    if (targetSignerSelect && dosenFlowSub) {
+        var syncDosenFlowSub = function () {
+            var opt = targetSignerSelect.options[targetSignerSelect.selectedIndex];
+            if (opt && opt.value !== '') {
+                var parts = opt.text.split(' - ');
+                dosenFlowSub.textContent = parts[0].trim();
+                if (parts.length > 1) {
+                    dosenFlowSub.appendChild(document.createElement('br'));
+                    dosenFlowSub.appendChild(document.createTextNode(parts.slice(1).join(' - ').trim()));
+                }
+            } else {
+                dosenFlowSub.textContent = 'Menunggu pemilihan dosen';
+            }
+        };
+        targetSignerSelect.addEventListener('change', syncDosenFlowSub);
+        syncDosenFlowSub();
+    }
+
+    var submissionForm = document.getElementById('submissionForm');
+    var submitBtn = document.getElementById('submitBtn');
+    if (submissionForm) {
+        submissionForm.addEventListener('submit', function (e) {
+            if (submissionForm.dataset.submitting === 'true') {
+                e.preventDefault();
+                return;
+            }
+            submissionForm.dataset.submitting = 'true';
+            if (submitBtn) {
+                submitBtn.disabled = true;
+                submitBtn.textContent = 'Mengajukan...';
+            }
+        });
+    }
 })();
 </script>

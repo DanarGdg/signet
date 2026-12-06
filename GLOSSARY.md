@@ -16,6 +16,15 @@ _Avoid_: Pengajar, guru, pejabat (sebagai role akun)
 Tenaga kependidikan pengelola tata usaha pada tingkat jurusan atau program studi yang memeriksa kelayakan berkas awal dan mengelola administrasi persuratan.
 _Avoid_: Admin, operator, staf administrasi
 
+**Staff TU Jurusan**:
+Tenaga kependidikan pengelola tata usaha pada tingkat jurusan yang berwenang memeriksa berkas dokumen tingkat jurusan dan mengelola persuratan lintas program studi di bawah jurusan terkait. Dalam percakapan operasional sering diistilahkan sebagai "Admin Jurusan".
+_Avoid_: Operator jurusan, admin jurusan (sebagai peran sistem)
+
+**Staff TU Program Studi**:
+Tenaga kependidikan pengelola tata usaha pada tingkat program studi yang berwenang memeriksa berkas dokumen spesifik program studi mahasiswa. Dalam percakapan operasional sering diistilahkan sebagai "Admin Prodi".
+_Catatan Kompatibilitas_: Label `Admin Prodi` dan `Admin Jurusan` dipertahankan pada `approval_routes.role_label` (**Rute Persetujuan Default**) untuk kompatibilitas tampilan alur dan pengujian.
+_Avoid_: Operator prodi, admin prodi (sebagai peran sistem)
+
 **Master Admin**:
 Pengguna sistem tingkat institusi dengan hak akses istimewa tertinggi untuk mengelola konfigurasi global, struktur unit kelembagaan, serta akun pengguna di seluruh sistem.
 _Avoid_: Super admin, administrator, root, admin sistem
@@ -28,6 +37,10 @@ _Avoid_: Pemeriksa berkas (khusus untuk Staff TU)
 **Penandatangan**:
 Peran penugasan pada tahapan akhir persetujuan dokumen yang diemban oleh Dosen atau Pejabat Struktural untuk mengesahkan surat dengan tanda tangan digital resmi.
 _Avoid_: Signer, eksekutor tanda tangan
+
+**Dosen Pembimbing**:
+Peran penugasan fungsional pada Tahapan Persetujuan Dokumen yang diemban oleh Dosen terpilih secara dinamis per dokumen, tanpa terikat jabatan struktural unit akademik.
+_Avoid_: Pembimbing luar alur, dosen bebas, verifikator fungsional
 
 **Subjek Pemohon**:
 Pihak berkepentingan yang namanya diwakili oleh dokumen resmi, mencakup Mahasiswa, Dosen, atau Unit Kelembagaan.
@@ -60,7 +73,7 @@ _Avoid_: Review scope, filter TU, batasan verifikasi, antrean lokal
 
 
 **Kode Pengajuan**:
-Pengenal alfanumerik unik yang diterbitkan saat draf dokumen pertama kali diajukan untuk pelacakan alur antrean persetujuan.
+Pengenal alfanumerik unik yang diterbitkan untuk pelacakan alur persetujuan draf surat maupun sebagai kode identifikasi dan verifikasi pada dokumen **Tanda Tangan Mandiri**.
 _Avoid_: Tracking number, submission code, kode registrasi
 
 **Nomor Surat Resmi**:
@@ -68,7 +81,7 @@ Nomor urut legal instansi yang dialokasikan secara atomik per unit dan per tahun
 _Avoid_: Nomor surat palsu, fallback number, draft number
 
 **Kredensial Penandatanganan**:
-Data otentikasi lapis kedua milik pengguna berupa spesimen tanda tangan visual dan kode PIN keamanan 6 digit terenkripsi.
+Data otentikasi lapis kedua milik **Mahasiswa** atau **Dosen** berupa spesimen tanda tangan visual dan kode PIN keamanan 6 digit terenkripsi.
 _Avoid_: TTD akun, PIN mahasiswa, PIN dosen
 
 **Tanda Tangan Digital**:
@@ -76,8 +89,9 @@ Pengesahan berkas dokumen secara elektronik oleh pejabat penandatangan melalui a
 _Avoid_: Digital signature, stempel pejabat
 
 **Tanda Tangan Mandiri**:
-Pembubuhan tanda tangan langsung pada dokumen PDF oleh pengguna tanpa melalui tahapan verifikasi pihak lain.
-_Avoid_: Self sign, tanda tangan sendiri
+Pembubuhan tanda tangan langsung pada dokumen PDF pribadi oleh **Mahasiswa** atau **Dosen** tanpa melalui tahapan verifikasi pihak lain dan di luar arsip surat resmi institusi.
+_Catatan Kompatibilitas_: Label navigasi dan judul antarmuka pengguna tetap mempertahankan teks `Tanda Tangan Sendiri` serta `Ditandatangani Sendiri` demi kesesuaian desain Figma, sedangkan model domain, dokumentasi arsitektur, dan pengujian menggunakan **Tanda Tangan Mandiri**.
+_Avoid_: Self sign, tanda tangan sendiri (sebagai istilah domain)
 
 **Verifikasi Dokumen**:
 Layanan publik untuk menguji keaslian fisik maupun digital dokumen melalui pemindaian kode QR atau input kode pelacakan.
@@ -87,14 +101,30 @@ _Avoid_: Validasi berkas, cek keabsahan surat
 Daftar periksa administratif wajib yang dievaluasi oleh Staff TU (mencakup kesesuaian format template baku institusi, validitas data pemohon, dan kelengkapan penanda tanda tangan/QR) sebelum dokumen dapat diteruskan ke tahapan persetujuan pejabat verifikator.
 _Avoid_: Checklist verifikasi, verifikasi berkas
 
+**Penanda Sistem**:
+Token teks berformat khusus pada berkas dokumen yang menentukan titik penempatan otomatis tanda tangan, nomor surat resmi, atau kode QR verifikasi.
+_Avoid_: Placeholder, tag template, variabel PDF
+
+**Pengajuan Langsung ke Dosen**:
+Jalur pengajuan dokumen dari Mahasiswa yang ditujukan langsung kepada Dosen pilihan tanpa melalui pemeriksaan awal Staff TU.
+_Avoid_: Direct lecturer, jalur dosen langsung
+
+**Pengajuan Bebas Template**:
+Pengajuan Langsung ke Dosen untuk berkas di luar daftar Jenis Dokumen bertemplate resmi, yang tetap mewajibkan penyematan Penanda Sistem tanda tangan dosen.
+_Avoid_: Dokumen lainnya, custom upload, bebas penanda
+
+**Pengalihan ke Staff TU**:
+Tindakan Dosen memindahkan pengajuan dari jalur Pengajuan Langsung ke Dosen ke antrean pemeriksaan Staff TU disertai catatan alasan agar diproses melalui alur resmi pejabat.
+_Avoid_: Forward ke TU, oper ke TU, eskalasi TU
+
 
 **Revisi Dokumen**:
-Kondisi pengembalian berkas kepada pembuat dokumen untuk perbaikan isi atau lampiran dengan kewajiban unggah ulang versi baru.
+Pengembalian berkas dari pemeriksa atau pejabat awal untuk perbaikan isi, lampiran, atau alur persetujuan tanpa menghentikan pengajuan, yang ditindaklanjuti oleh Staff TU atau diteruskan kepada Pembuat Dokumen untuk unggah ulang versi baru.
 _Avoid_: Perbaikan berkas, reupload, re-submit
 
 **Penolakan Dokumen**:
-Keputusan pemeriksa atau pejabat penandatangan untuk menghentikan siklus pengajuan aktif disertai alasan penolakan, yang mengembalikan berkas kepada Pembuat Dokumen untuk diperbaiki dan diajukan ulang melalui antrean perlu revisi.
-_Avoid_: Reject mutlak, pembatalan sistem
+Keputusan pemeriksa atau pejabat penandatangan untuk menghentikan siklus pengajuan secara permanen dan final disertai alasan penolakan, tanpa opsi unggah ulang.
+_Avoid_: Batal sementara, minta revisi
 
 **Penarikan Dokumen**:
 Tindakan pembatalan inisiatif pengajuan secara sepihak oleh Pembuat Dokumen sebelum seluruh tahapan persetujuan selesai, yang menghentikan alur proses berikutnya dan memindahkan berkas ke riwayat pengajuan ditarik.
@@ -113,7 +143,7 @@ Berkas bukti pendukung (seperti Term of Reference/TOR, surat undangan, atau daft
 _Avoid_: Attachment dosen, berkas tambahan
 
 **Buku Besar Arsip**:
-Tampilan terintegrasi dari seluruh dokumen resmi institusi—mencakup dokumen yang telah disahkan (`signed`), dokumen yang sedang dalam antrean penandatanganan pejabat (`waiting_signature`), serta dokumen yang dibatalkan (`rejected`, `withdrawn`)—beserta nomor surat, jejak persetujuan, dan kredensial penandatangannya.
+Tampilan terintegrasi dari seluruh dokumen resmi institusi—mencakup dokumen yang telah disahkan (`signed`), dokumen yang sedang dalam antrean penandatanganan pejabat (`waiting_signature`), serta dokumen yang dibatalkan (`rejected`, `withdrawn`), tidak termasuk dokumen **Tanda Tangan Mandiri**—beserta nomor surat, jejak persetujuan, dan kredensial penandatangannya.
 _Avoid_: Tabel arsip fisik, tabel duplikat arsip, database arsip terpisah
 
 **Log Audit**:

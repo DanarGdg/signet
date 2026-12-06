@@ -28,7 +28,7 @@ $currentStatus = $status ?? 'all';
     <div class="staff-card-wrapper">
         <!-- Single Horizontal Filter & Status Tabs Row inside Card (Figma #277:1342) -->
         <div style="display: flex; align-items: center; justify-content: space-between; gap: 24px; flex-wrap: wrap; margin-bottom: 24px;">
-            <form method="GET" action="<?= base_url('/staff/document-types') ?>" style="display: flex; align-items: center; gap: 16px; flex: 1; min-width: 320px; flex-wrap: wrap;">
+            <form method="GET" action="<?= base_url('/staff/document-types') ?>" style="display: flex; align-items: center; gap: 16px; flex: 1; min-width: 0; flex-wrap: wrap;">
                 <input type="hidden" name="status" value="<?= e($currentStatus) ?>">
 
                 <div class="staff-search-input-wrapper" style="flex: 1; min-width: 240px;">
@@ -36,7 +36,7 @@ $currentStatus = $status ?? 'all';
                         <path d="M6.875 11.875C9.63642 11.875 11.875 9.63642 11.875 6.875C11.875 4.11358 9.63642 1.875 6.875 1.875C4.11358 1.875 1.875 4.11358 1.875 6.875C1.875 9.63642 4.11358 11.875 6.875 11.875Z" stroke="#5B6B82" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
                         <path d="M13.125 13.125L10.4062 10.4062" stroke="#5B6B82" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
                     </svg>
-                    <input type="text" name="search" value="<?= e($searchQuery) ?>" placeholder="Cari nama dokumen atau kode pengajuan" class="staff-search-input">
+                    <input type="text" name="search" value="<?= e($searchQuery) ?>" placeholder="Cari nama atau kode jenis dokumen" class="staff-search-input">
                 </div>
 
                 <div class="staff-filter-dropdown-wrapper" style="width: 264px;">
@@ -47,6 +47,7 @@ $currentStatus = $status ?? 'all';
                         <option value="Keterangan" <?= $currentCategory === 'Keterangan' ? 'selected' : '' ?>>Keterangan</option>
                         <option value="Kegiatan" <?= $currentCategory === 'Kegiatan' ? 'selected' : '' ?>>Kegiatan</option>
                         <option value="Akademik" <?= $currentCategory === 'Akademik' ? 'selected' : '' ?>>Akademik</option>
+                        <option value="Undangan" <?= $currentCategory === 'Undangan' ? 'selected' : '' ?>>Undangan</option>
                     </select>
                 </div>
             </form>
@@ -93,7 +94,7 @@ $currentStatus = $status ?? 'all';
             </div>
         <?php else: ?>
             <!-- Table Container (Figma #277:1371) -->
-            <div style="border: 1px solid #DDE3EC; border-radius: 4px; overflow-x: auto; background: #FFFFFF;">
+            <div class="table-responsive" style="border: 1px solid #DDE3EC; border-radius: 4px; overflow-x: auto; background: #FFFFFF;">
                 <table class="staff-table" style="min-width: 100%; width: 100%;">
                     <thead>
                         <tr style="background: #F1F5FA; border-bottom: 1px solid #DDE3EC;">
@@ -115,8 +116,8 @@ $currentStatus = $status ?? 'all';
                             $flowType = $doc['flow_type'] ?? 'steps';
                             $flowSteps = is_array($doc['flow_steps'] ?? null) ? $doc['flow_steps'] : [];
                             $flowSubtext = $doc['flow_subtext'] ?? ((int)($doc['signatures_count'] ?? 1) . ' tanda tangan');
-                            $templateVer = $doc['template_version'] ?? 'v2.1';
-                            $templateDate = $doc['template_date'] ?? '12 Oktober 2026';
+                            $templateVer = $doc['template_version'] ?? '-';
+                            $templateDate = $doc['template_date'] ?? '-';
                             $isActive = (int) ($doc['is_active'] ?? 1) === 1;
                             $isLast = ($idx === count($types) - 1);
                             ?>
@@ -227,42 +228,19 @@ $currentStatus = $status ?? 'all';
             </div>
         <?php endif; ?>
 
-        <!-- System Locked Row Box below Table (Figma #277:1647) -->
-        <div class="system-locked-row" style="margin-top: 16px;">
-            <div class="system-locked-left">
-                <div class="system-locked-icon">
-                    <svg width="12" height="15" viewBox="0 0 12 15" fill="none" xmlns="http://www.w3.org/2000/svg">
-                        <rect x="1.5" y="6.5" width="9" height="7" rx="1.2" stroke="#6F787E" stroke-width="1.3"/>
-                        <path d="M3.5 6.5V4.5C3.5 3.11929 4.61929 2 6 2C7.38071 2 8.5 3.11929 8.5 4.5V6.5" stroke="#6F787E" stroke-width="1.3"/>
-                        <circle cx="6" cy="10" r="1" fill="#6F787E"/>
-                    </svg>
-                </div>
-                <span class="system-locked-name">Lainnya</span>
-                <span class="badge-system-default">System Default</span>
-                <span style="color: #6F787E; font-size: 13px;">—</span>
-                <span class="system-locked-desc">Jenis bawaan sistem. Selalu langsung ke dosen dan tidak dapat diubah.</span>
-            </div>
-            <div class="system-locked-tag">TERKUNCI</div>
-        </div>
-
-        <!-- Pagination Bar (Figma #277:1663) -->
-        <div class="staff-pagination-bar">
-            <div class="staff-pagination-info">
-                Menampilkan 5 dari 5 dokumen
-            </div>
-            <div class="staff-pagination-controls">
-                <button type="button" class="staff-page-btn" disabled style="opacity: 0.6; cursor: default;">
-                    <svg width="6" height="10" viewBox="0 0 6 10" fill="none" xmlns="http://www.w3.org/2000/svg">
-                        <path d="M5 9L1 5L5 1" stroke="#94A3B8" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-                    </svg>
-                </button>
-                <button type="button" class="staff-page-btn active">1</button>
-                <button type="button" class="staff-page-btn" disabled style="opacity: 0.6; cursor: default;">
-                    <svg width="6" height="10" viewBox="0 0 6 10" fill="none" xmlns="http://www.w3.org/2000/svg">
-                        <path d="M1 9L5 5L1 1" stroke="#94A3B8" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-                    </svg>
-                </button>
-            </div>
-        </div>
+        <?php
+        $itemCount      = count($types);
+        $filteredCount  = $filteredCount ?? $itemCount;
+        $currentPage    = $currentPage ?? 1;
+        $totalPages     = $totalPages ?? 1;
+        $paginationPath = '/staff/document-types';
+        $queryParams    = [
+            'search'   => $search ?? '',
+            'category' => (($category ?? 'Semua') !== 'Semua') ? $category : '',
+            'status'   => (($status ?? 'all') !== 'all') ? $status : '',
+        ];
+        $wrapperStyle   = '';
+        include BASE_PATH . '/app/Views/staff/pengajuan-saya/partials/pagination.php';
+        ?>
     </div>
 </div>

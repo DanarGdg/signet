@@ -45,11 +45,12 @@ spl_autoload_register(function (string $class): void {
     }
 });
 
-$host = getenv('SIGNET_TEST_DB_HOST') ?: '127.0.0.1';
-$port = getenv('SIGNET_TEST_DB_PORT') ?: '3306';
-$user = getenv('SIGNET_TEST_DB_USER') ?: 'root';
+$dbConfig = file_exists(BASE_PATH . '/config/database.php') ? require BASE_PATH . '/config/database.php' : [];
+$host = getenv('SIGNET_TEST_DB_HOST') ?: ($dbConfig['host'] ?? '127.0.0.1');
+$port = getenv('SIGNET_TEST_DB_PORT') ?: (string) ($dbConfig['port'] ?? '5432');
+$user = getenv('SIGNET_TEST_DB_USER') ?: ($dbConfig['username'] ?? 'postgres');
 $pass = getenv('SIGNET_TEST_DB_PASS');
-$pass = $pass === false ? '' : $pass;
+$pass = $pass === false ? ($dbConfig['password'] ?? '') : $pass;
 $keep = getenv('SIGNET_TEST_DB_KEEP') === '1';
 
 $dbName = $argv[1] ?? (getenv('SIGNET_TEST_DB_NAME') ?: 'signet_test_routing_' . getmypid());
@@ -64,6 +65,7 @@ if (stripos($dbName, 'test') === false) {
 
 $files = [
     'schema' => BASE_PATH . '/database/schema.sql',
+    'plpgsql' => BASE_PATH . '/database/plpgsql.sql',
     'baseline seeds' => BASE_PATH . '/database/seeds.sql',
     'student class migration' => BASE_PATH . '/database/migration_student_class_format.sql',
     'migration' => BASE_PATH . '/database/master_admin.sql',
@@ -133,22 +135,32 @@ function runSqlFile(PDO $pdo, string $path, string $label): void
 }
 
 $pdo = null;
+$adminPdo = null;
 try {
-    $pdo = new PDO(
-        "mysql:host={$host};port={$port};charset=utf8mb4",
+    $pdoOptions = [
+        PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
+        PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
+        PDO::ATTR_EMULATE_PREPARES => false,
+    ];
+    $adminPdo = new PDO(
+        "pgsql:host={$host};port={$port};dbname=postgres",
         $user,
         $pass,
-        [
-            PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
-            PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
-            PDO::ATTR_EMULATE_PREPARES => false,
-        ]
+        $pdoOptions
     );
 
-    $pdo->exec("CREATE DATABASE `{$dbName}` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci");
-    $pdo->exec("USE `{$dbName}`");
+    $adminPdo->exec("DROP DATABASE IF EXISTS \"{$dbName}\" WITH (FORCE)");
+    $adminPdo->exec("CREATE DATABASE \"{$dbName}\" ENCODING 'UTF8'");
+
+    $pdo = new PDO(
+        "pgsql:host={$host};port={$port};dbname={$dbName}",
+        $user,
+        $pass,
+        $pdoOptions
+    );
     echo "[1/4] Importing baseline schema and seeds\n";
     runSqlFile($pdo, $files['schema'], 'schema.sql');
+    runSqlFile($pdo, $files['plpgsql'], 'plpgsql.sql');
     runSqlFile($pdo, $files['baseline seeds'], 'seeds.sql');
     runSqlFile($pdo, $files['student class migration'], 'student class migration round 1');
 
@@ -164,43 +176,53 @@ try {
     echo "[4/4] Asserting schema, fixtures, and idempotence\n";
 
     $column = $pdo->query("
-        SELECT DATA_TYPE, COLUMN_TYPE, IS_NULLABLE, COLUMN_DEFAULT
-        FROM information_schema.COLUMNS
-        WHERE TABLE_SCHEMA = DATABASE()
-          AND TABLE_NAME = 'document_types'
-          AND COLUMN_NAME = 'review_scope'
+        SELECT data_type, is_nullable, column_default
+        FROM information_schema.columns
+        WHERE table_schema = 'public'
+          AND table_name = 'document_types'
+          AND column_name = 'review_scope'
     ")->fetch();
 
     check($column !== false, 'document_types.review_scope column exists');
     if ($column !== false) {
-        $type = strtolower((string) $column['DATA_TYPE']);
-        $columnType = strtolower((string) $column['COLUMN_TYPE']);
+        $type = strtolower((string) $column['data_type']);
+        $checkDef = (string) ($pdo->query("
+            SELECT pg_get_constraintdef(c.oid)
+            FROM pg_constraint c
+            JOIN pg_class t ON c.conrelid = t.oid
+            JOIN pg_namespace n ON t.relnamespace = n.oid
+            WHERE n.nspname = 'public'
+              AND t.relname = 'document_types'
+              AND c.contype = 'c'
+              AND pg_get_constraintdef(c.oid) ILIKE '%review_scope%'
+            LIMIT 1
+        ")->fetchColumn() ?: '');
         check(
-            $type === 'enum' || $type === 'varchar',
-            'review_scope uses an enum (or safe varchar) type',
+            str_contains($type, 'character') || $type === 'text' || $type === 'user-defined',
+            'review_scope uses a safe character/enum type',
             "got {$type}"
         );
         check(
-            str_contains($columnType, 'prodi')
-                && str_contains($columnType, 'jurusan')
-                && str_contains($columnType, 'dosen'),
+            str_contains($checkDef, 'prodi')
+                && str_contains($checkDef, 'jurusan')
+                && str_contains($checkDef, 'dosen'),
             'review_scope restricts values to prodi|jurusan|dosen',
-            "got {$columnType}"
+            "got {$checkDef}"
         );
-        check($column['IS_NULLABLE'] === 'NO', 'review_scope is NOT NULL');
+        check($column['is_nullable'] === 'NO', 'review_scope is NOT NULL');
         check(
-            strtolower((string) $column['COLUMN_DEFAULT']) === 'prodi',
+            str_contains(strtolower((string) $column['column_default']), 'prodi'),
             'review_scope defaults to prodi',
-            'got ' . (string) $column['COLUMN_DEFAULT']
+            'got ' . (string) $column['column_default']
         );
     }
 
     $classColumn = $pdo->query("
-        SELECT CHARACTER_MAXIMUM_LENGTH
-        FROM information_schema.COLUMNS
-        WHERE TABLE_SCHEMA = DATABASE()
-          AND TABLE_NAME = 'students'
-          AND COLUMN_NAME = 'class_name'
+        SELECT character_maximum_length
+        FROM information_schema.columns
+        WHERE table_schema = 'public'
+          AND table_name = 'students'
+          AND column_name = 'class_name'
     ")->fetchColumn();
     check((int) $classColumn >= 50, 'student class_name can store the formatted Prodi and collaboration path');
 
@@ -471,9 +493,10 @@ try {
                 :type_id, 501, 'Fixture Template Jurusan JTK', 'Jurusan-scoped template visibility fixture.',
                 'storage/templates/fixture-jtk.docx', 1, 950, 1
             )
+            RETURNING id
         ");
         $templateInsert->execute(['type_id' => $jurusanOwnedProdiTypeId]);
-        $jurusanTemplateId = (int) $pdo->lastInsertId();
+        $jurusanTemplateId = (int) $templateInsert->fetchColumn();
         $templateModel = new \App\Models\DocumentTemplate();
         $tk01TemplateIds = array_map('intval', array_column($templateModel->getTemplatesForUser(5011), 'id'));
         $tk02TemplateIds = array_map('intval', array_column($templateModel->getTemplatesForUser(5012), 'id'));
@@ -527,13 +550,13 @@ try {
     check($toggleRefused, 'Staff cannot toggle a type outside the managed units');
     check((int) $scope("SELECT is_active FROM document_types WHERE id = 9502") === 1, 'refused toggle leaves the type unchanged');
 
-    $pdo->exec("
+    $ownershipId = (int) $pdo->query("
         INSERT INTO document_types
             (name, code, category, review_scope, academic_unit_id, requires_letter_number, description, is_active)
         VALUES
             ('Fixture Ownership Test', 'FIX-OWNERSHIP-TEST', 'pejabat', 'prodi', 5011, 0, 'Ownership fixture.', 1)
-    ");
-    $ownershipId = (int) $pdo->lastInsertId();
+        RETURNING id
+    ")->fetchColumn();
     try {
         $typeModel->updateType($ownershipId, [
             'name' => 'Hijacked By Foreign Staff',
@@ -578,6 +601,7 @@ try {
                 'mahasiswa', :applicant_user_id, :applicant_unit_id,
                 :route_type, :status, 1, NOW(), NOW()
             )
+            RETURNING id
         ");
         $stmt->execute([
             'code' => $code,
@@ -590,7 +614,7 @@ try {
             'route_type' => $routeType,
             'status' => $status,
         ]);
-        return (int) $pdo->lastInsertId();
+        return (int) $stmt->fetchColumn();
     };
 
     $prodiDocId = $insertDocument($pdo, 'FIX-DOC-PRODI-TK01', 9501, 960, 5011, 'pejabat', 'checking_staff');
@@ -847,18 +871,19 @@ try {
     echo "RESULT: FAIL (harness aborted)\n";
     $exitCode = 1;
 } finally {
-    if ($pdo instanceof PDO) {
+    $pdo = null;
+    if ($adminPdo instanceof PDO) {
         if ($keep) {
             echo "Temporary database kept: {$dbName}\n";
         } else {
             try {
-                $pdo->exec("USE `mysql`");
-                $pdo->exec("DROP DATABASE IF EXISTS `{$dbName}`");
+                $adminPdo->exec("DROP DATABASE IF EXISTS \"{$dbName}\" WITH (FORCE)");
             } catch (Throwable $e) {
                 echo "[WARN] Could not drop temporary database {$dbName}: " . $e->getMessage() . "\n";
             }
         }
     }
+    $adminPdo = null;
 }
 
 exit($exitCode ?? 1);

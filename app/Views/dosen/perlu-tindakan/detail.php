@@ -4,11 +4,24 @@ $isStudent = $mode === 'dari_mahasiswa';
 $isAcc = $mode === 'acc';
 $mainAction = $isStudent ? 'sign' : ($isAcc ? 'approve' : 'sign');
 $mainLabel = $isStudent || !$isAcc ? 'Tanda Tangani' : 'Setujui (ACC)';
+$reviewerLabel = match ((string) ($doc['review_scope'] ?? 'prodi')) {
+    'jurusan' => 'Admin Jurusan',
+    'none' => 'Tanpa pemeriksaan TU',
+    'dosen' => 'Dosen',
+    default => 'Admin Prodi',
+};
 $mainIntro = $isAcc
     ? 'Persetujuan Anda tercatat pada halaman verifikasi.'
     : ($isStudent
         ? 'Tanda tangani dokumen yang diajukan langsung oleh mahasiswa.'
-        : 'Berkas sudah diperiksa Admin Prodi Teknik Informatika.');
+        : ((string) ($doc['review_scope'] ?? 'prodi') === 'none'
+            ? 'Dokumen ini tidak memerlukan pemeriksaan TU.'
+            : 'Dokumen ini sudah diperiksa ' . $reviewerLabel . '.'));
+$flowIntro = $isStudent
+    ? 'Alur tanda tangan langsung oleh dosen.'
+    : ((string) ($doc['review_scope'] ?? 'prodi') === 'none'
+        ? 'Pemeriksaan TU tidak diperlukan.'
+        : 'Sesuai pengaturan ' . $reviewerLabel);
 
 $meta = (string) ($doc['applicant_meta'] ?? '');
 $pieces = preg_split('/\s*[·|]\s*/u', $meta);
@@ -68,49 +81,86 @@ $signerPosition = is_array($user ?? null)
     </header>
 
     <!-- Kartu Berkas & Preview (Frame 168 / Frame 443 di Figma) -->
+    <?php
+        $versions = $versions ?? [];
+        $dosenVersionOptions = \App\Models\DocumentVersion::formatVersionOptions($versions);
+        $dosenActiveVer = !empty($versions) ? $versions[0] : null;
+        $dosenActiveVerNum = (int) ($dosenActiveVer['version_number'] ?? $dosenActiveVer['version_no'] ?? 1);
+        $dosenFileName = !empty($dosenActiveVer['file_path']) ? basename((string) $dosenActiveVer['file_path']) : (($doc['title'] ?? 'dokumen') . '.pdf');
+        $dosenFileSizeText = $dosenActiveVer ? format_file_size((int) resolve_document_file_size($doc, $dosenActiveVer)) : '48 KB';
+        $dosenBaseFileUrl = base_url($fileUrl ?? '');
+        $dosenDefaultPdfSrc = !empty($versions)
+            ? $dosenBaseFileUrl . '?v=' . $dosenActiveVerNum . '#toolbar=1&navpanes=0'
+            : $dosenBaseFileUrl . '#toolbar=1&navpanes=0';
+        $dosenVersionMap = [];
+        foreach ($dosenVersionOptions as $opt) {
+            $vNo = (int) $opt['version_number'];
+            $vPath = (string) ($opt['file_path'] ?? '');
+            $vSize = (int) ($opt['file_size'] ?? 0);
+            $dosenVersionMap[$vNo] = [
+                'url'  => $dosenBaseFileUrl . '?v=' . $vNo . '#toolbar=1&navpanes=0',
+                'name' => $vPath !== '' ? basename($vPath) : $dosenFileName,
+                'size' => '· ' . ($vSize > 0 ? format_file_size($vSize) : $dosenFileSizeText),
+            ];
+        }
+    ?>
     <section class="dptd-file-card" aria-label="Pratinjau dokumen">
         <div class="dptd-file-header">
             <div class="dptd-file-info">
                 <h2 class="dptd-file-heading">Berkas yang diajukan</h2>
                 <div class="dptd-file-name">
                     <svg class="dptd-file-icon" width="14" height="16" viewBox="0 0 14 16" fill="none" aria-hidden="true"><path d="M1.5 1H8.5L12.5 5V14.5C12.5 14.7652 12.3946 15.0196 12.2071 15.2071C12.0196 15.3946 11.7652 15.5 11.5 15.5H1.5C1.23478 15.5 0.98043 15.3946 0.792893 15.2071C0.605357 15.0196 0.5 14.7652 0.5 14.5V2C0.5 1.73478 0.605357 1.48043 0.792893 1.29289C0.98043 1.10536 1.23478 1 1.5 1Z" stroke="currentColor" stroke-width="1.2"/><path d="M8 1V5.5H12.5" stroke="currentColor" stroke-width="1.2"/></svg>
-                    <span><?= e($doc['title']) ?>.pdf</span>
-                    <small>· 48 KB</small>
+                    <span id="dosenPreviewFileName"><?= e($dosenFileName) ?></span>
+                    <small id="dosenPreviewFileSize"><?= e(str_starts_with($dosenFileSizeText, '·') ? $dosenFileSizeText : '· ' . $dosenFileSizeText) ?></small>
                 </div>
             </div>
-
-            <!-- Banner Kondisional Berada di Dalam Kartu Berkas Sesuai Desain Figma -->
-            <div class="dptd-banner dptd-banner--<?= e($statusTone) ?>">
-                <svg class="dptd-info-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
-                <span><?= e($mainIntro) ?></span>
-            </div>
+            <?php if (count($dosenVersionOptions) > 1): ?>
+                <div class="dptd-version-select-wrap">
+                    <select id="dosenDocVersionSelect" class="dptd-version-select" onchange="switchDosenDocVersion(Number(this.value))" aria-label="Pilih versi dokumen">
+                        <?php foreach ($dosenVersionOptions as $opt): ?>
+                            <option value="<?= (int) $opt['version_number'] ?>" <?= (int) $opt['version_number'] === $dosenActiveVerNum ? 'selected' : '' ?>>
+                                <?= e($opt['label']) ?>
+                            </option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
+            <?php endif; ?>
         </div>
 
         <div class="dptd-preview">
-            <iframe class="dptd-pdf-frame" src="<?= e(base_url($fileUrl)) ?>#toolbar=1&amp;navpanes=0" type="application/pdf" title="Pratinjau PDF <?= e($doc['title']) ?>"></iframe>
+            <iframe id="dosenDocPreviewIframe" class="dptd-pdf-frame" src="<?= e($dosenDefaultPdfSrc) ?>" type="application/pdf" title="Pratinjau PDF <?= e($doc['title']) ?>"></iframe>
         </div>
-
-        <div class="dptd-preview-footer">
-            <div class="dptd-preview-legend">
-                <span class="dptd-legend-item">
-                    <span class="dptd-legend-swatch" aria-hidden="true"></span>
-                    <span>Bagian yang diisi mahasiswa</span>
-                </span>
-                <span class="dptd-legend-item">
-                    <span class="dptd-legend-code">{ }</span>
-                    <span>Diisi Sistem</span>
-                </span>
-            </div>
-            <div class="dptd-preview-controls">
-                <span class="dptd-preview-page">Halaman 1 dari 1</span>
-                <div class="dptd-preview-zoom">
-                    <button type="button" class="dptd-zoom-btn" id="dptdZoomOut" aria-label="Perkecil">−</button>
-                    <span class="dptd-zoom-val" id="dptdZoomVal">100%</span>
-                    <button type="button" class="dptd-zoom-btn" id="dptdZoomIn" aria-label="Perbesar">+</button>
-                </div>
-            </div>
+        <div class="dptd-pdf-mobile-actions">
+            <a id="dosenPdfOpenBtn" href="<?= e($dosenDefaultPdfSrc) ?>" target="_blank" rel="noopener noreferrer" class="dptd-btn dptd-btn-outline">Buka PDF</a>
+            <a id="dosenPdfDownloadBtn" href="<?= e($dosenDefaultPdfSrc) ?>" download class="dptd-btn dptd-btn-primary">Unduh PDF</a>
         </div>
     </section>
+
+    <?php if (count($dosenVersionOptions) > 1): ?>
+        <script>
+        const dosenDocVersionMap = <?= json_encode($dosenVersionMap, JSON_UNESCAPED_SLASHES) ?>;
+        function switchDosenDocVersion(ver) {
+            const meta = dosenDocVersionMap[ver];
+            if (!meta) return;
+            const iframe = document.getElementById('dosenDocPreviewIframe');
+            if (iframe && meta.url) {
+                iframe.src = meta.url;
+            }
+            const openBtn = document.getElementById('dosenPdfOpenBtn');
+            if (openBtn && meta.url) {
+                openBtn.href = meta.url;
+            }
+            const downloadBtn = document.getElementById('dosenPdfDownloadBtn');
+            if (downloadBtn && meta.url) {
+                downloadBtn.href = meta.url;
+            }
+            const nameEl = document.getElementById('dosenPreviewFileName');
+            const sizeEl = document.getElementById('dosenPreviewFileSize');
+            if (nameEl && meta.name) nameEl.textContent = meta.name;
+            if (sizeEl && meta.size) sizeEl.textContent = meta.size;
+        }
+        </script>
+    <?php endif; ?>
 
     <!-- Grid 2 Kolom (Frame 443 / 2 Cards di Figma) -->
     <div class="dptd-columns">
@@ -131,7 +181,7 @@ $signerPosition = is_array($user ?? null)
                 </div>
                 <div>
                     <dt>Prodi</dt>
-                    <dd><?= e($doc['prodi_name'] ?: '—') ?></dd>
+                    <dd><?= e(($doc['prodi_name'] ?? '') ?: '—') ?></dd>
                 </div>
                 <div>
                     <dt>Kelas &amp; Semester</dt>
@@ -139,11 +189,11 @@ $signerPosition = is_array($user ?? null)
                 </div>
                 <div>
                     <dt>Jenis dokumen</dt>
-                    <dd><?= e($doc['document_type']) ?></dd>
+                    <dd><?= e($doc['document_type'] ?? '') ?></dd>
                 </div>
                 <div>
                     <dt>Perihal</dt>
-                    <dd><?= e($doc['subject'] ?: '—') ?></dd>
+                    <dd><?= e(($doc['subject'] ?? '') ?: '—') ?></dd>
                 </div>
                 <div>
                     <dt>Diajukan</dt>
@@ -156,7 +206,7 @@ $signerPosition = is_array($user ?? null)
                     </div>
                     <div>
                         <dt>Catatan Pemeriksaan</dt>
-                        <dd class="dptd-check-note">“<?= e($doc['check_note']) ?>”</dd>
+                        <dd class="dptd-check-note"><?= !empty($doc['check_note']) ? '“' . e($doc['check_note']) . '”' : '—' ?></dd>
                     </div>
                 <?php endif; ?>
                 <div>
@@ -180,7 +230,7 @@ $signerPosition = is_array($user ?? null)
                         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#064559" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="6" height="6" rx="1"/><rect x="15" y="15" width="6" height="6" rx="1"/><path d="M6 9v6a3 3 0 0 0 3 3h6"/></svg>
                         <h2>Alur dokumen</h2>
                     </div>
-                    <p>Sesuai pengaturan Prodi <?= e($doc['prodi_name'] ?: 'Teknik Informatika') ?></p>
+                    <p><?= e($flowIntro) ?></p>
                 </div>
             </header>
             <ol class="dptd-timeline">
@@ -194,14 +244,12 @@ $signerPosition = is_array($user ?? null)
                     <li class="is-<?= e($step['state']) ?>">
                         <div class="dptd-timeline-rail">
                             <span class="dptd-step-dot">
-                                <?php if ($isDoneState): ?>
+                                <?php if ($isDoneState || $isFinishNode): ?>
                                     <svg width="12" height="10" viewBox="0 0 10 8" fill="none" aria-hidden="true"><path d="M1 4.5L3.5 7L9 1" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
                                 <?php elseif ($isActiveState): ?>
                                     <span class="dptd-step-inner-dot"></span>
-                                <?php elseif ($isFinishNode): ?>
-                                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><line x1="4" y1="22" x2="4" y2="15"/></svg>
                                 <?php else: ?>
-                                    <?= (int) max(1, $i - ($isStudent ? 0 : 1)) ?>
+                                    <?= (int) $i ?>
                                 <?php endif; ?>
                             </span>
                             <?php if ($i < count($doc['timeline']) - 1): ?>
@@ -252,17 +300,13 @@ $signerPosition = is_array($user ?? null)
                         <span>Alihkan ke TU</span>
                     </button>
                 <?php endif; ?>
-                <span class="dptd-ready">
-                    <svg class="dptd-ready-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="9 12 11 14 15 10"/></svg>
-                    <span><?= $isAcc ? 'Persetujuan memerlukan PIN Anda' : 'Tanda tangan dan PIN siap' ?></span>
-                </span>
             </div>
             <div class="dptd-actionbar-right">
                 <button type="button" class="dptd-btn dptd-btn--danger dptd-danger" data-open-modal="reject">
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
                     <span>Tolak</span>
                 </button>
-                <button type="button" class="dptd-btn dptd-btn--primary dptd-primary" data-open-modal="pin" data-action="<?= e($mainAction) ?>">
+                <button type="button" class="dptd-btn dptd-btn--primary dptd-primary" data-open-modal="<?= $isAcc ? 'confirm' : 'signature-preview' ?>" data-action="<?= e($mainAction) ?>">
                     <?php if ($isAcc): ?>
                         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
                     <?php else: ?>
@@ -274,6 +318,49 @@ $signerPosition = is_array($user ?? null)
         </footer>
     <?php endif; ?>
 </div>
+
+<!-- Konfirmasi untuk persetujuan ACC -->
+<div class="dptd-modal" id="dptd-confirm" aria-hidden="true">
+    <section class="dptd-dialog" role="dialog" aria-modal="true" aria-labelledby="dptd-confirm-title">
+        <div class="dptd-dialog-header">
+            <h2 id="dptd-confirm-title">Konfirmasi <?= $isAcc ? 'Persetujuan' : 'Tanda Tangan' ?></h2>
+            <button type="button" class="dptd-x" data-close-modal aria-label="Tutup">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+            </button>
+        </div>
+        <p>Pastikan pratinjau dokumen di halaman ini sudah benar. Setelah konfirmasi, Anda akan diminta memasukkan PIN keamanan.</p>
+        <div class="dptd-modal-actions">
+            <a class="dptd-btn dptd-btn--outline" href="<?= e(base_url($fileUrl ?? '')) ?>" target="_blank" rel="noopener">Buka pratinjau PDF</a>
+            <button type="button" class="dptd-btn dptd-btn--primary" id="dptd-confirm-action">
+                Lanjut ke PIN
+            </button>
+        </div>
+    </section>
+</div>
+
+<?php if (!$isAcc): ?>
+<div class="dptd-modal" id="dptd-signature-preview" aria-hidden="true">
+    <section class="dptd-dialog dptd-signature-preview-dialog" role="dialog" aria-modal="true" aria-labelledby="dptd-signature-preview-title">
+        <div class="dptd-dialog-header">
+            <h2 id="dptd-signature-preview-title">Pratinjau Hasil Tanda Tangan</h2>
+            <button type="button" class="dptd-x" data-close-modal aria-label="Tutup">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+            </button>
+        </div>
+        <p>Periksa posisi tanda tangan pada dokumen. Jika sudah sesuai, konfirmasi untuk melanjutkan ke PIN.</p>
+        <div class="dptd-signature-preview-frame">
+            <iframe id="dptd-signature-preview-frame" title="Pratinjau dokumen setelah tanda tangan dibubuhkan" data-src="<?= e(base_url(($fileUrl ?? '') . '?signature_preview=1')) ?>"></iframe>
+        </div>
+        <p class="dptd-signature-preview-status" id="dptd-signature-preview-status" role="status">Pratinjau belum dimuat.</p>
+        <div class="dptd-modal-actions">
+            <button type="button" class="dptd-btn dptd-btn--pin-cancel" data-close-modal>Batal</button>
+            <button type="button" class="dptd-btn dptd-btn--primary" id="dptd-signature-preview-confirm" disabled>
+                Konfirmasi, lanjut ke PIN
+            </button>
+        </div>
+    </section>
+</div>
+<?php endif; ?>
 
 <!-- Modal 1: PIN Tanda Tangan / Persetujuan (MODAL PIN & MODAL ACC di Figma) -->
 <div class="dptd-modal" id="dptd-pin" aria-hidden="true">
@@ -367,7 +454,27 @@ $signerPosition = is_array($user ?? null)
 
         <form method="post" action="<?= e(base_url('/dosen/perlu-tindakan/' . str_replace('_', '-', $mode) . '/' . (int) $doc['id'] . '/tindakan')) ?>">
             <?= csrf_field() ?>
-            <input type="hidden" name="action" value="reject">
+
+            <?php $canRequestRevision = (bool) ($doc['can_request_revision'] ?? true); ?>
+            <div class="dptd-quick-header">PILIH KEPUTUSAN</div>
+            <div class="dptd-decision-options" style="display:flex;gap:10px;margin-bottom:14px;">
+                <?php if ($canRequestRevision): ?>
+                <label class="dptd-decision-option" style="flex:1;display:flex;align-items:flex-start;gap:8px;padding:10px;border:1px solid #d1d5db;border-radius:8px;cursor:pointer;">
+                    <input type="radio" name="action" value="revision" checked style="margin-top:3px;">
+                    <span>
+                        <strong style="display:block;font-size:13px;">Minta Revisi</strong>
+                        <small style="color:#6b7280;font-size:12px;">Kembalikan ke Staff TU untuk revisi dokumen.</small>
+                    </span>
+                </label>
+                <?php endif; ?>
+                <label class="dptd-decision-option" style="flex:1;display:flex;align-items:flex-start;gap:8px;padding:10px;border:1px solid #d1d5db;border-radius:8px;cursor:pointer;">
+                    <input type="radio" name="action" value="reject" <?= !$canRequestRevision ? 'checked' : '' ?> style="margin-top:3px;">
+                    <span>
+                        <strong style="display:block;font-size:13px;">Tolak Permanen</strong>
+                        <small style="color:#6b7280;font-size:12px;">Hentikan pengajuan secara final (tidak dapat diajukan ulang).</small>
+                    </span>
+                </label>
+            </div>
 
             <div class="dptd-quick-header">PILIH CEPAT</div>
             <div class="dptd-quick-options">
@@ -378,12 +485,6 @@ $signerPosition = is_array($user ?? null)
 
             <label for="dptd-reason" class="dptd-form-label">Alasan <b>*</b></label>
             <textarea id="dptd-reason" name="reason" rows="3" required placeholder="Tuliskan alasan penolakan..."></textarea>
-            <small class="dptd-form-hint">Alasan ditampilkan kepada pemohon dan dicatat di riwayat.</small>
-
-            <div class="dptd-modal-info dptd-modal-info--info">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
-                <span>Dokumen berhenti di langkah Anda dan tidak diteruskan ke langkah berikutnya.</span>
-            </div>
 
             <div class="dptd-modal-actions dptd-modal-actions--bordered">
                 <button type="button" class="dptd-btn dptd-btn--ghost" data-close-modal>Batal</button>
@@ -419,11 +520,10 @@ $signerPosition = is_array($user ?? null)
 
             <label for="dptd-note" class="dptd-form-label">Catatan <b>*</b></label>
             <textarea id="dptd-note" name="note" rows="3" required placeholder="Contoh: Logbook ini perlu disahkan Kaprodi."></textarea>
-            <small class="dptd-form-hint">Alasan ditampilkan kepada pemohon dan dicatat di riwayat.</small>
 
             <div class="dptd-modal-info dptd-modal-info--info">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
-                <span>Dokumen dikirim ke Admin Prodi <?= e($doc['prodi_name'] ?: 'Teknik Informatika') ?> dan diproses sesuai alur surat resmi. Mahasiswa diberi tahu.</span>
+                <span>Dokumen dikirim ke Admin Prodi <?= e(($doc['prodi_name'] ?? '') ?: 'Teknik Informatika') ?> dan diproses sesuai alur surat resmi. Mahasiswa diberi tahu.</span>
             </div>
 
             <div class="dptd-modal-actions dptd-modal-actions--bordered">
@@ -453,12 +553,12 @@ $signerPosition = is_array($user ?? null)
                 <li class="is-<?= e($step['state']) ?>">
                     <div class="dptd-timeline-rail">
                         <span class="dptd-step-dot">
-                            <?php if ($step['state'] === 'done'): ?>
+                            <?php if ($step['state'] === 'done' || ($step['action_type'] ?? '') === 'done'): ?>
                                 <svg width="12" height="10" viewBox="0 0 10 8" fill="none" aria-hidden="true"><path d="M1 4.5L3.5 7L9 1" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
                             <?php elseif ($step['state'] === 'active'): ?>
                                 <span class="dptd-step-inner-dot"></span>
                             <?php else: ?>
-                                <?= (int) ($i + 1) ?>
+                                <?= (int) $i ?>
                             <?php endif; ?>
                         </span>
                         <?php if ($i < count($doc['timeline']) - 1): ?>

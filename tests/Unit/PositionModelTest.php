@@ -30,6 +30,7 @@ class PositionModelTest {
             'testGetAllWithDetailsPendingCount',
             'testGetImpactedDocumentsV2',
             'testUpdateWithHistoryAndReassignPendingApprovalSteps',
+            'testUpdateWithHistoryDoesNotMutateUnrelatedPositionSteps',
         ];
 
         foreach ($methods as $method) {
@@ -125,9 +126,10 @@ class PositionModelTest {
         $posStmt = $this->db->prepare("
             INSERT INTO positions (name, academic_unit_id, lecturer_id, status, start_date)
             VALUES ('Ketua Uji Suksesi TDD', 2, :lid, 'definitif', '2026-01-01')
+        RETURNING id
         ");
         $posStmt->execute(['lid' => (int) $lectOld['id']]);
-        $posId = (int) $this->db->lastInsertId();
+        $posId = (int) $posStmt->fetchColumn();
         $this->cleanupPositionIds[] = $posId;
 
         // Buat dummy document dengan pending step untuk user_id dosen lama
@@ -140,9 +142,10 @@ class PositionModelTest {
                 'TEST-SUKSESI-" . bin2hex(random_bytes(3)) . "', 'Dokumen Suksesi Test', 'Uji Reassign Approval', 1, 1,
                 'mahasiswa', 1, 2, 'pejabat', 'checking_staff', 1
             )
+        RETURNING id
         ");
         $docStmt->execute();
-        $docId = (int) $this->db->lastInsertId();
+        $docId = (int) $docStmt->fetchColumn();
         $this->cleanupDocumentIds[] = $docId;
 
         // Buat approval step berstatus pending untuk dosen lama (user_id)
@@ -152,12 +155,13 @@ class PositionModelTest {
             ) VALUES (
                 :doc_id, 1, 'Ketua Uji Suksesi TDD', :uid, 'verify', 'pending'
             )
+        RETURNING id
         ");
         $stepStmt->execute([
             'doc_id' => $docId,
             'uid'    => (int) $lectOld['user_id'],
         ]);
-        $stepId = (int) $this->db->lastInsertId();
+        $stepId = (int) $stepStmt->fetchColumn();
 
         // Lakukan suksesi ke dosen baru via updateWithHistory
         $adminUserId = 1; // atau admin id
@@ -190,6 +194,74 @@ class PositionModelTest {
         $stepRow = $stepCheck->fetch();
         $this->assertEquals((int) $lectNew['user_id'], (int) $stepRow['approver_user_id'], "approver_user_id pada pending step harus beralih ke user_id dosen baru");
         $this->assertEquals('pending', $stepRow['status'], "status approval step harus tetap pending");
+    }
+
+    /**
+     * 4. Pastikan mutasi jabatan hanya menyentuh step pada jabatan & unit terkait,
+     *    tidak mengubah pending step jabatan lain milik dosen yang sama.
+     */
+    public function testUpdateWithHistoryDoesNotMutateUnrelatedPositionSteps(): void {
+        $stmtLect = $this->db->query("SELECT id, user_id FROM lecturers ORDER BY id ASC LIMIT 2");
+        $lecturers = $stmtLect->fetchAll();
+        if (count($lecturers) < 2) {
+            throw new RuntimeException("Dibutuhkan minimal 2 dosen pada database");
+        }
+        $lectOld = $lecturers[0];
+        $lectNew = $lecturers[1];
+
+        $posName = 'Jabatan Terisolasi TDD ' . bin2hex(random_bytes(3));
+        $posStmt = $this->db->prepare("
+            INSERT INTO positions (name, academic_unit_id, lecturer_id, status, start_date)
+            VALUES (:name, 2, :lid, 'definitif', '2026-01-01')
+        RETURNING id
+        ");
+        $posStmt->execute(['name' => $posName, 'lid' => (int) $lectOld['id']]);
+        $posId = (int) $posStmt->fetchColumn();
+        $this->cleanupPositionIds[] = $posId;
+
+        $docStmt = $this->db->prepare("
+            INSERT INTO documents (
+                submission_code, title, subject, document_type_id, created_by,
+                applicant_type, applicant_user_id, applicant_academic_unit_id,
+                route_type, status, current_step
+            ) VALUES (
+                :code, 'Dokumen Kaprodi Terpisah', 'Uji Isolasi Jabatan', 3, 1,
+                'mahasiswa', 1, 2, 'pejabat', 'waiting_signature', 1
+            )
+        RETURNING id
+        ");
+        $docStmt->execute(['code' => 'TEST-ISO-' . bin2hex(random_bytes(3))]);
+        $docId = (int) $docStmt->fetchColumn();
+        $this->cleanupDocumentIds[] = $docId;
+
+        $stepStmt = $this->db->prepare("
+            INSERT INTO document_approval_steps (
+                document_id, step_order, role_label, role_type, approver_user_id, action_type, status
+            ) VALUES (
+                :doc_id, 1, 'Kaprodi', 'penandatangan', :uid, 'sign', 'pending'
+            )
+        RETURNING id
+        ");
+        $stepStmt->execute(['doc_id' => $docId, 'uid' => (int) $lectOld['user_id']]);
+        $kaprodiStepId = (int) $stepStmt->fetchColumn();
+
+        $this->positionModel->updateWithHistory($posId, [
+            'name'             => $posName,
+            'academic_unit_id' => 2,
+            'lecturer_id'      => (int) $lectNew['id'],
+            'status'           => 'definitif',
+            'start_date'       => '2026-02-01',
+            'notes'            => 'Uji isolasi suksesi.',
+        ], 1);
+
+        $check = $this->db->prepare("SELECT approver_user_id FROM document_approval_steps WHERE id = :sid");
+        $check->execute(['sid' => $kaprodiStepId]);
+        $actualUid = (int) $check->fetchColumn();
+        $this->assertEquals(
+            (int) $lectOld['user_id'],
+            $actualUid,
+            "Pending step untuk jabatan 'Kaprodi' tidak boleh berubah saat jabatan lain milik dosen yang sama dimutasi"
+        );
     }
 
     private function assertEquals($expected, $actual, string $message = ''): void {

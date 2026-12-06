@@ -147,7 +147,7 @@
 }
 
 .selfsign-right-col {
-    width: 324px;
+    width: 400px;
     flex-shrink: 0;
     display: flex;
     flex-direction: column;
@@ -1123,5 +1123,283 @@
     display: flex;
     flex-direction: column;
     gap: 16px;
+}
+
+.selfsign-pagination-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    gap: 12px;
+    flex-wrap: wrap;
+}
+
+/* === Responsive Breakpoints (Tanda Tangan Mandiri Beranda) === */
+@media (max-width: 992px) {
+    .selfsign-layout-grid {
+        flex-direction: column;
+    }
+
+    .selfsign-left-col {
+        width: 100%;
+    }
+
+    .selfsign-right-col {
+        width: 100%;
+        flex-shrink: 1;
+    }
+}
+
+@media (max-width: 768px) {
+    .selfsign-header {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 16px;
+    }
+
+    .selfsign-title-group {
+        flex: none !important;
+        width: 100%;
+    }
+
+    .selfsign-header-action {
+        width: 100%;
+    }
+
+    .btn-top-ajukan {
+        width: 100%;
+        justify-content: center;
+        box-sizing: border-box;
+    }
+
+    .selfsign-warning-banner {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 12px;
+        padding: 14px 16px;
+    }
+
+    .btn-banner-action {
+        width: 100%;
+        justify-content: center;
+        box-sizing: border-box;
+    }
+
+    .cara-kerja-steps {
+        flex-direction: column;
+        gap: 16px;
+    }
+
+    .cara-kerja-step {
+        width: 100%;
+    }
+
+    .cara-kerja-step:not(:first-child) {
+        border-left: none;
+        padding-left: 0;
+        border-top: 1px solid #DDE3EC;
+        padding-top: 16px;
+    }
+}
+
+@media (max-width: 576px) {
+    .selfsign-title {
+        font-size: 24px !important;
+    }
+
+    .selfsign-subtitle {
+        font-size: 15px !important;
+    }
+
+    .selfsign-card {
+        padding: 16px !important;
+    }
+
+    .selfsign-pagination-footer {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 10px;
+    }
+}
+
+/* === Responsive Breakpoints (Wizard 3-Tahap Tanda Tangan Mandiri) === */
+.wizard-pdf-mobile-bar {
+    display: none;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+.wizard-pdf-mobile-btn {
+    flex: 1;
+    min-width: 140px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 10px 14px;
+    border-radius: 8px;
+    font-size: 13px;
+    font-weight: 700;
+    text-decoration: none;
+    box-sizing: border-box;
+}
+
+.wizard-pdf-mobile-btn--primary {
+    background: #0C7D9E;
+    color: #FFFFFF;
+}
+
+.wizard-pdf-mobile-btn--secondary {
+    background: #F2F3F7;
+    color: #0C7D9E;
+    border: 1px solid #DDE3EC;
+}
+
+@media (max-width: 992px) {
+    .wizard-step1-layout,
+    .wizard-step3-layout {
+        flex-direction: column !important;
+    }
+
+    .wizard-step1-main,
+    .wizard-step1-sidebar,
+    .wizard-step3-preview,
+    .wizard-step3-details {
+        width: 100% !important;
+        flex-shrink: 1 !important;
+    }
+}
+
+@media (max-width: 768px) {
+    .wizard-stepper-card {
+        padding: 16px;
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+    }
+
+    .stepper-step {
+        min-width: 96px;
+    }
+
+    .stepper-circle {
+        width: 38px;
+        height: 38px;
+        font-size: 14px;
+    }
+
+    .stepper-label-title {
+        font-size: 14px;
+    }
+
+    .stepper-label-sub {
+        font-size: 11px;
+    }
+
+    .wizard-preview-header {
+        flex-direction: column !important;
+        align-items: stretch !important;
+    }
+
+    .wizard-preview-actions {
+        width: 100%;
+        flex-direction: column !important;
+        align-items: stretch !important;
+    }
+
+    .wizard-preview-actions > button,
+    .wizard-preview-actions > a {
+        width: 100%;
+        justify-content: center;
+        box-sizing: border-box;
+    }
+
+    .pdf-viewer-frame {
+        height: 460px !important;
+        min-height: 420px !important;
+    }
+
+    .wizard-pdf-mobile-bar {
+        display: flex;
+    }
+
+    .preview-canvas-wrapper {
+        padding: 12px;
+        min-height: 360px;
+    }
+
+    .preview-document-sheet {
+        padding: 20px 16px;
+        min-height: auto;
+    }
+
+    .position-options-grid {
+        grid-template-columns: 1fr;
+    }
+}
+
+@media (max-width: 576px) {
+    .wizard-stepper-card {
+        padding: 14px 12px;
+    }
+
+    .stepper-step {
+        min-width: 86px;
+    }
+
+    .stepper-circle {
+        width: 34px;
+        height: 34px;
+        font-size: 13px;
+    }
+
+    .stepper-label-title {
+        font-size: 13px;
+    }
+
+    #step1FileCard {
+        flex-direction: column !important;
+        align-items: flex-start !important;
+        gap: 16px;
+        padding: 16px !important;
+    }
+
+    #pinConfirmModal {
+        padding: 12px !important;
+    }
+
+    .wizard-pin-modal-dialog {
+        padding: 20px 16px !important;
+        gap: 16px !important;
+    }
+
+    .wizard-pin-boxes,
+    .pin-boxes-container {
+        gap: 6px !important;
+    }
+
+    .modal-pin-digit,
+    .pin-digit-box {
+        width: 38px !important;
+        height: 46px !important;
+        font-size: 18px !important;
+        flex: 1;
+        min-width: 0;
+        max-width: 44px;
+    }
+
+    .wizard-legal-attestation {
+        padding: 10px !important;
+        gap: 8px !important;
+    }
+
+    .wizard-pin-modal-footer {
+        flex-direction: column-reverse !important;
+        align-items: stretch !important;
+    }
+
+    .wizard-pin-modal-footer > button {
+        width: 100%;
+        justify-content: center;
+    }
 }
 

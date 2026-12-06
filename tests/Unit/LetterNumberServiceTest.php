@@ -11,6 +11,7 @@ use RuntimeException;
 class LetterNumberServiceTest {
     private PDO $db;
     private array $cleanupDocIds = [];
+    private array $cleanupUnitIds = [];
 
     public function __construct() {
         $db = Database::getInstance()->getConnection();
@@ -24,8 +25,10 @@ class LetterNumberServiceTest {
         $results = [];
         $methods = [
             'testFormatStringGeneration',
+            'testAllocationReadsUnitLetterFormatFromDatabase',
+            'testAllocationFallbackWhenUnitLetterFormatIsEmpty',
             'testAllocationFormatAndSequenceIncrement',
-            'testMultipleAcademicUnits',
+            'testMultipleAcademicUnitsAndYearsSequenceIsolation',
             'testDocumentLetterNumberColumnUpdated',
         ];
 
@@ -46,20 +49,47 @@ class LetterNumberServiceTest {
 
     private function setUp(): void {
         $this->cleanupDocIds = [];
+        $this->cleanupUnitIds = [];
     }
 
     private function tearDown(): void {
-        if (!empty($this->cleanupDocIds)) {
-            $inClause = implode(',', array_map('intval', $this->cleanupDocIds));
-            $this->db->exec("DELETE FROM letter_numbers WHERE document_id IN ({$inClause})");
-            $this->db->exec("DELETE FROM document_versions WHERE document_id IN ({$inClause})");
-            $this->db->exec("DELETE FROM document_approval_steps WHERE document_id IN ({$inClause})");
-            $this->db->exec("DELETE FROM signatures WHERE document_id IN ({$inClause})");
-            $this->db->exec("DELETE FROM notifications WHERE document_id IN ({$inClause})");
-            $this->db->exec("DELETE FROM audit_logs WHERE document_id IN ({$inClause})");
-            $this->db->exec("DELETE FROM documents WHERE id IN ({$inClause})");
-            $this->cleanupDocIds = [];
+        $this->db->exec("SELECT set_config('signet.allow_maintenance', 'on', false)");
+        try {
+            if (!empty($this->cleanupDocIds)) {
+                $inClause = implode(',', array_map('intval', $this->cleanupDocIds));
+                $this->db->exec("DELETE FROM letter_numbers WHERE document_id IN ({$inClause})");
+                $this->db->exec("DELETE FROM document_versions WHERE document_id IN ({$inClause})");
+                $this->db->exec("DELETE FROM document_approval_steps WHERE document_id IN ({$inClause})");
+                $this->db->exec("DELETE FROM signatures WHERE document_id IN ({$inClause})");
+                $this->db->exec("DELETE FROM notifications WHERE document_id IN ({$inClause})");
+                $this->db->exec("DELETE FROM audit_logs WHERE document_id IN ({$inClause})");
+                $this->db->exec("DELETE FROM documents WHERE id IN ({$inClause})");
+                $this->cleanupDocIds = [];
+            }
+            if (!empty($this->cleanupUnitIds)) {
+                $inUnits = implode(',', array_map('intval', $this->cleanupUnitIds));
+                $this->db->exec("DELETE FROM academic_units WHERE id IN ({$inUnits})");
+                $this->cleanupUnitIds = [];
+            }
+        } finally {
+            $this->db->exec("SELECT set_config('signet.allow_maintenance', '', false)");
         }
+    }
+
+    private function createTestUnit(string $code, ?string $letterFormat): int {
+        $stmt = $this->db->prepare("
+            INSERT INTO academic_units (name, code, type, parent_id, letter_format, degree_level, is_active)
+            VALUES (:name, :code, 'prodi', 1, :format, 'D4', 1)
+            RETURNING id
+        ");
+        $stmt->execute([
+            'name'   => 'Unit Uji ' . $code,
+            'code'   => $code,
+            'format' => $letterFormat,
+        ]);
+        $id = (int) $stmt->fetchColumn();
+        $this->cleanupUnitIds[] = $id;
+        return $id;
     }
 
     private function createDummyDocument(string $code, int $unitId = 2): int {
@@ -72,72 +102,95 @@ class LetterNumberServiceTest {
                 :code, 'Dummy Dokumen Test', 'Keperluan Uji Unit', 1, 1,
                 'mahasiswa', 1, :unit_id, 'pejabat', 'checking_staff', 1
             )
+            RETURNING id
         ");
         $stmt->execute(['code' => $code, 'unit_id' => $unitId]);
-        $id = (int) $this->db->lastInsertId();
+        $id = (int) $stmt->fetchColumn();
         $this->cleanupDocIds[] = $id;
         return $id;
     }
 
     /**
-     * Uji format string nomor surat standar PNJ/{UNIT_CODE}/{YEAR}/{4_DIGIT_SEQUENCE}
+     * Uji format string nomor surat dinamis berdasarkan pola token {urut}, {code}, {jenis}, {bulan}, {tahun}
      */
     public function testFormatStringGeneration(): void {
-        $formatted1 = LetterNumberService::format('TI', 2026, 1);
-        $this->assertEquals('PNJ/TI/2026/0001', $formatted1, "Format sequence 1 harus 4 digit padding");
+        $formatted1 = LetterNumberService::format('TI', 2026, 1, '{urut}/{code}/{jenis}/{bulan}/{tahun}', 'SK-AKTIF', 11);
+        $this->assertEquals('0001/TI/SK-AKTIF/XI/2026', $formatted1, "Format sequence 1 harus mengevaluasi seluruh token");
 
-        $formatted42 = LetterNumberService::format('TRPL', 2026, 42);
-        $this->assertEquals('PNJ/TRPL/2026/0042', $formatted42, "Format sequence 42 harus 4 digit padding");
+        $formattedCustom = LetterNumberService::format('TRPL', 2026, 42, 'B-{urut}/PNJ-{code}/{jenis}/{bulan}/{tahun}', 'SP-MAGANG', 3);
+        $this->assertEquals('B-0042/PNJ-TRPL/SP-MAGANG/III/2026', $formattedCustom, "Format kustom harus mengevaluasi seluruh token");
 
-        $formatted9999 = LetterNumberService::format('JTIK', 2026, 9999);
-        $this->assertEquals('PNJ/JTIK/2026/9999', $formatted9999, "Format sequence 9999 harus sesuai");
+        $formattedDefault = LetterNumberService::format('JTIK', 2026, 9999, '', 'REC-LOMBA', 1);
+        $this->assertEquals('9999/JTIK/REC-LOMBA/I/2026', $formattedDefault, "Format kosong harus fallback ke pola default institusi");
     }
 
     /**
-     * Uji alokasi nomor surat: format sesuai regex dan sequence nomor bertambah konsisten
+     * Uji alokasi membaca pola letter_format dari tabel academic_units di basis data
+     */
+    public function testAllocationReadsUnitLetterFormatFromDatabase(): void {
+        $unitCode = 'U' . strtoupper(bin2hex(random_bytes(3)));
+        $unitId = $this->createTestUnit($unitCode, 'B-{urut}/PL27.{code}/{jenis}/{bulan}/{tahun}');
+
+        $docCode = 'TEST-LNS-FMT-' . bin2hex(random_bytes(4));
+        $docId = $this->createDummyDocument($docCode, $unitId);
+
+        $allocated = LetterNumberService::allocate($docId, $unitId, 4, 2026, 11);
+        $this->assertEquals("B-0001/PL27.{$unitCode}/SK-AKTIF/XI/2026", $allocated, "Nomor surat harus mengikuti letter_format milik Unit Akademik");
+    }
+
+    /**
+     * Uji alokasi fallback ke pola default institusi hanya ketika letter_format di basis data kosong
+     */
+    public function testAllocationFallbackWhenUnitLetterFormatIsEmpty(): void {
+        $unitCode = 'E' . strtoupper(bin2hex(random_bytes(3)));
+        $unitId = $this->createTestUnit($unitCode, null);
+
+        $docCode = 'TEST-LNS-EMP-' . bin2hex(random_bytes(4));
+        $docId = $this->createDummyDocument($docCode, $unitId);
+
+        $allocated = LetterNumberService::allocate($docId, $unitId, 4, 2026, 5);
+        $this->assertEquals("0001/{$unitCode}/SK-AKTIF/V/2026", $allocated, "Nomor surat dengan letter_format NULL harus fallback ke pola default institusi");
+    }
+
+    /**
+     * Uji alokasi nomor surat: format sesuai pola unit dan sequence nomor bertambah konsisten
      */
     public function testAllocationFormatAndSequenceIncrement(): void {
         $year = (int) date('Y');
+        $unitCode = 'S' . strtoupper(bin2hex(random_bytes(3)));
+        $unitId = $this->createTestUnit($unitCode, '{urut}/{code}/{jenis}/{bulan}/{tahun}');
+
         $code1 = 'TEST-LNS-' . bin2hex(random_bytes(4));
-        $docId1 = $this->createDummyDocument($code1, 2);
+        $docId1 = $this->createDummyDocument($code1, $unitId);
+        $allocated1 = LetterNumberService::allocate($docId1, $unitId, 4, $year, 11);
+        $this->assertEquals("0001/{$unitCode}/SK-AKTIF/XI/{$year}", $allocated1, "Nomor surat pertama harus berurutan 0001");
 
-        $allocated1 = LetterNumberService::allocate($docId1, 2, 4, $year);
-
-        // Validasi format PNJ/{UNIT}/{YEAR}/{0000}
-        $pattern = "/^PNJ\/TI\/{$year}\/\d{4}$/";
-        $this->assertRegExp($pattern, $allocated1, "Nomor surat pertama harus sesuai format regex");
-
-        // Ambil sequence ke-1
-        $parts1 = explode('/', $allocated1);
-        $seq1 = (int) end($parts1);
-
-        // Buat dokumen ke-2 di unit yang sama
         $code2 = 'TEST-LNS-' . bin2hex(random_bytes(4));
-        $docId2 = $this->createDummyDocument($code2, 2);
-
-        $allocated2 = LetterNumberService::allocate($docId2, 2, 4, $year);
-        $parts2 = explode('/', $allocated2);
-        $seq2 = (int) end($parts2);
-
-        $this->assertEquals($seq1 + 1, $seq2, "Sequence dokumen kedua harus sequence dokumen pertama + 1");
+        $docId2 = $this->createDummyDocument($code2, $unitId);
+        $allocated2 = LetterNumberService::allocate($docId2, $unitId, 4, $year, 11);
+        $this->assertEquals("0002/{$unitCode}/SK-AKTIF/XI/{$year}", $allocated2, "Sequence dokumen kedua harus bertambah menjadi 0002");
     }
 
     /**
-     * Uji alokasi nomor surat untuk unit akademik berbeda (TI vs TRPL vs GEO)
+     * Uji keunikan urutan atomik antar Unit Akademik dan antar tahun kalender
      */
-    public function testMultipleAcademicUnits(): void {
-        $year = (int) date('Y');
-        // Unit 3 = TRPL
-        $codeTrpl = 'TEST-LNS-TRPL-' . bin2hex(random_bytes(4));
-        $docIdTrpl = $this->createDummyDocument($codeTrpl, 3);
-        $numTrpl = LetterNumberService::allocate($docIdTrpl, 3, 4, $year);
-        $this->assertStringContains('PNJ/TRPL/', $numTrpl, "Nomor surat unit TRPL harus mengandung kode unit TRPL");
+    public function testMultipleAcademicUnitsAndYearsSequenceIsolation(): void {
+        $unitCodeA = 'A' . strtoupper(bin2hex(random_bytes(3)));
+        $unitCodeB = 'B' . strtoupper(bin2hex(random_bytes(3)));
+        $unitA = $this->createTestUnit($unitCodeA, '{urut}/{code}/{jenis}/{bulan}/{tahun}');
+        $unitB = $this->createTestUnit($unitCodeB, '{urut}/PNJ-{code}/{jenis}/{bulan}/{tahun}');
 
-        // Unit 4 = GEO
-        $codeGeo = 'TEST-LNS-GEO-' . bin2hex(random_bytes(4));
-        $docIdGeo = $this->createDummyDocument($codeGeo, 4);
-        $numGeo = LetterNumberService::allocate($docIdGeo, 4, 4, $year);
-        $this->assertStringContains('PNJ/GEO/', $numGeo, "Nomor surat unit GEO harus mengandung kode unit GEO");
+        $docA2026 = $this->createDummyDocument('TEST-LNS-A26-' . bin2hex(random_bytes(4)), $unitA);
+        $docB2026 = $this->createDummyDocument('TEST-LNS-B26-' . bin2hex(random_bytes(4)), $unitB);
+        $docA2027 = $this->createDummyDocument('TEST-LNS-A27-' . bin2hex(random_bytes(4)), $unitA);
+
+        $numA2026 = LetterNumberService::allocate($docA2026, $unitA, 4, 2026, 12);
+        $numB2026 = LetterNumberService::allocate($docB2026, $unitB, 4, 2026, 12);
+        $numA2027 = LetterNumberService::allocate($docA2027, $unitA, 4, 2027, 1);
+
+        $this->assertEquals("0001/{$unitCodeA}/SK-AKTIF/XII/2026", $numA2026, "Unit A tahun 2026 harus mulai dari 0001");
+        $this->assertEquals("0001/PNJ-{$unitCodeB}/SK-AKTIF/XII/2026", $numB2026, "Unit B tahun 2026 harus mulai dari 0001 terpisah dari Unit A");
+        $this->assertEquals("0001/{$unitCodeA}/SK-AKTIF/I/2027", $numA2027, "Unit A tahun 2027 harus reset ke 0001 terpisah dari tahun 2026");
     }
 
     /**

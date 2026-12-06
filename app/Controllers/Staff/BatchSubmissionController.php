@@ -3,222 +3,559 @@ declare(strict_types=1);
 
 namespace App\Controllers\Staff;
 
+use App\Helpers\FileUpload;
+use App\Helpers\Flash;
+use App\Helpers\Session;
+use App\Models\DocumentType;
+use App\Models\StaffSubmission;
+use App\Models\User;
+use App\Services\DocumentWorkflow;
 use Core\Controller;
+use Core\Database;
 use Core\Request;
 use Core\Response;
-use App\Models\DocumentType;
-use App\Models\AcademicUnit;
-use App\Models\User;
-use App\Models\StaffSubmission;
-use App\Services\DocumentWorkflow;
-use App\Helpers\Session;
-use App\Helpers\Flash;
+use PDO;
 
-/**
- * Controller Pengajuan Massal (Batch Submission).
- * Sesuai Desain Figma Wrapper #289:10643 & #293:13600 dan ADR 0002.
- */
 class BatchSubmissionController extends Controller {
+    private const MAX_STEPS = 8;
+    private const MAX_FILES = 50;
 
     private DocumentType $documentTypeModel;
-    private AcademicUnit $academicUnitModel;
     private User $userModel;
     private StaffSubmission $staffSubmissionModel;
 
     public function __construct() {
-        $this->documentTypeModel    = new DocumentType();
-        $this->academicUnitModel    = new AcademicUnit();
-        $this->userModel            = new User();
+        $this->documentTypeModel = new DocumentType();
+        $this->userModel = new User();
         $this->staffSubmissionModel = new StaffSubmission();
     }
 
-    /**
-     * Halaman form pengajuan masal & dropzone file
-     */
     public function index(Request $request, Response $response): void {
         $userId = (int) Session::get('user_id');
         $currentUser = $this->userModel->find($userId) ?? Session::get('user');
+        $context = $this->staffSubmissionModel->staffContext($userId);
 
-        $unitId = (int) ($currentUser['academic_unit_id'] ?? 1);
-        $academicUnit = $this->academicUnitModel->find($unitId);
-        $unitType = (string) ($academicUnit['type'] ?? 'prodi');
+        if ($context === null) {
+            Flash::set('error', 'Data Staff TU tidak ditemukan atau belum terhubung ke unit akademik.');
+            $this->redirect('/staff/dashboard');
+            return;
+        }
 
-        // Mengambil daftar jenis dokumen, pejabat, dan mahasiswa
-        $documentTypes = $this->documentTypeModel->getActiveTypes();
-        $signers = $this->userModel->getSignersAndVerifiers();
-        $students = $this->userModel->getStudents();
+        $docTypeUnitIds  = $context['doc_type_unit_ids'];
+        $positionUnitIds = $context['jurusan_unit_ids'];
+        $documentTypes   = $this->staffSubmissionModel->documentTypes($docTypeUnitIds);
+        $positions       = $this->staffSubmissionModel->positionsFor($positionUnitIds);
+        $students = array_map(static fn(array $student): array => [
+            'name'      => (string) $student['name'],
+            'nim_nip'   => (string) $student['nim_nip'],
+            'unit_name' => (string) ($student['unit_name'] ?? ''),
+        ], $this->userModel->getStudents((int) $context['unit_id']));
+        $defaultRoutesByType = [];
+
+        foreach ($documentTypes as $type) {
+            $typeId = (int) $type['id'];
+            $defaultRoutesByType[$typeId] = $this->staffSubmissionModel->defaultStepsFor(
+                $typeId,
+                $positionUnitIds,
+                (int) $context['unit_id'],
+                (int) $context['jurusan_id']
+            );
+        }
 
         $this->render('staff.batch-submission.index', [
-            'title'         => 'Pengajuan Massal',
-            'user'          => $currentUser,
-            'academicUnit'  => $academicUnit,
-            'unitType'      => $unitType,
-            'documentTypes' => $documentTypes,
-            'signers'       => $signers,
-            'students'      => $students,
-            'breadcrumbs'   => [
-                ['label' => 'Pengajuan masal', 'url' => '/staff/batch']
-            ]
+            'title'               => 'Pengajuan Massal',
+            'user'                => $currentUser,
+            'unitName'            => $context['unit_name'],
+            'unitType'            => $context['unit_type'],
+            'documentTypes'       => $documentTypes,
+            'positions'           => $positions,
+            'defaultRoutesByType' => $defaultRoutesByType,
+            'maxFiles'            => $this->maxUploadedFiles(),
+            'students'            => $students,
+            'breadcrumbs'         => [
+                ['label' => 'Pengajuan Massal', 'url' => '/staff/batch'],
+            ],
         ], 'staff');
     }
 
-    /**
-     * Proses batch upload berkas & penerbitan dokumen melalui DocumentWorkflow (ADR 0002, 0004)
-     */
+    public function validate(Request $request, Response $response): void {
+        $userId = (int) Session::get('user_id');
+        $context = $this->staffSubmissionModel->staffContext($userId);
+        if ($context === null) {
+            $response->status(403)->json([
+                'success' => false,
+                'message' => 'Data Staff TU tidak ditemukan atau belum terhubung ke unit akademik.',
+            ]);
+            return;
+        }
+
+        $prepared = $this->prepareBatchSubmission(
+            $request->getBody(),
+            $context,
+            $_FILES['documents'] ?? []
+        );
+        if (!$prepared['success']) {
+            $response->status(422)->json([
+                'success' => false,
+                'message' => $prepared['message'],
+                'files' => $prepared['files'],
+            ]);
+            return;
+        }
+
+        $response->json([
+            'success' => true,
+            'files' => $prepared['files'],
+        ]);
+    }
+
     public function upload(Request $request, Response $response): void {
         $userId = (int) Session::get('user_id');
-
-        $rawDocTypeId = $request->input('document_type_id');
-        $docTypeId = (!empty($rawDocTypeId) && is_numeric($rawDocTypeId) && (int) $rawDocTypeId > 0)
-            ? (int) $rawDocTypeId
-            : 1;
-
-        $docType = $this->documentTypeModel->find($docTypeId);
-        $docTypeName = $docType['name'] ?? 'Surat Keterangan Mahasiswa Aktif';
-
-        // Baca payload dokumen dari JSON atau form
-        $documentsPayload = $request->input('documents_data');
-        $documents = [];
-        if (!empty($documentsPayload)) {
-            $documents = json_decode((string) $documentsPayload, true) ?: [];
+        $context = $this->staffSubmissionModel->staffContext($userId);
+        if ($context === null) {
+            if ($request->isAjax()) {
+                $response->status(403)->json([
+                    'success' => false,
+                    'message' => 'Data Staff TU tidak ditemukan atau belum terhubung ke unit akademik.',
+                ]);
+                return;
+            }
+            Flash::set('error', 'Data Staff TU tidak ditemukan atau belum terhubung ke unit akademik.');
+            $this->redirect('/staff/dashboard');
+            return;
         }
 
-        // Jika tidak ada data JSON, siapkan batch default dari file atau mock
-        if (empty($documents)) {
-            $documents = [
-                ['fileName' => '2507411087_Rani_Maharani.pdf', 'fileSize' => '236 KB', 'studentName' => 'Rani Maharani', 'nim' => '2507411087', 'status' => 'ready'],
-                ['fileName' => '2507411112_Dimas_Prakoso.pdf', 'fileSize' => '236 KB', 'studentName' => 'Dimas Prakoso', 'nim' => '2507411112', 'status' => 'ready'],
-                ['fileName' => '2507411105_Intan_Permata.pdf', 'fileSize' => '236 KB', 'studentName' => 'Intan Permata', 'nim' => '2507411105', 'status' => 'ready'],
-                ['fileName' => '2507411093_Salsabila_Putri.pdf', 'fileSize' => '236 KB', 'studentName' => 'Salsabila Putri', 'nim' => '2507411093', 'status' => 'ready'],
-                ['fileName' => '2507411058_Tika_Anggraini.pdf', 'fileSize' => '236 KB', 'studentName' => 'Tika Anggraini', 'nim' => '2507411058', 'status' => 'ready'],
-            ];
+        $prepared = $this->prepareBatchSubmission(
+            $request->getBody(),
+            $context,
+            $_FILES['documents'] ?? []
+        );
+        if (!$prepared['success']) {
+            if ($request->isAjax()) {
+                $response->status(422)->json([
+                    'success' => false,
+                    'message' => $prepared['message'],
+                    'files' => $prepared['files'],
+                ]);
+                return;
+            }
+            Flash::set('danger', $prepared['message']);
+            $this->redirect('/staff/batch');
+            return;
         }
 
-        $rawTargetSignerId = (int) ($request->input('target_signer_id') ?: 4);
-        $signerInfo = $this->staffSubmissionModel->resolveSignerUser($rawTargetSignerId);
+        $typeId = $prepared['type_id'];
+        $docType = $prepared['doc_type'];
+        $positions = $prepared['positions'];
+        $validatedDocuments = $prepared['validated_documents'];
+        $db = Database::getInstance()->getConnection();
+        if (!$db instanceof PDO) {
+            if ($request->isAjax()) {
+                $response->status(503)->json([
+                    'success' => false,
+                    'message' => 'Koneksi database tidak tersedia. Tidak ada dokumen yang diajukan.',
+                ]);
+                return;
+            }
+            Flash::set('danger', 'Koneksi database tidak tersedia. Tidak ada dokumen yang diajukan.');
+            $this->redirect('/staff/batch');
+            return;
+        }
 
+        $storedPaths = [];
         $createdDocuments = [];
-        $excludedDocuments = [];
 
         try {
-            foreach ($documents as $doc) {
-                if (($doc['status'] ?? 'ready') !== 'ready') {
-                    $excludedDocuments[] = [
-                        'fileName'    => trim((string) ($doc['fileName'] ?? 'dokumen.pdf')),
-                        'studentName' => trim((string) ($doc['studentName'] ?? '-')),
-                        'nim'         => trim((string) ($doc['nim'] ?? '-')),
-                        'reason'      => $doc['errorMessage'] ?? $doc['error'] ?? $doc['reason'] ?? 'Status berkas tidak siap atau dilewati',
-                    ];
-                    continue;
+            $db->beginTransaction();
+            foreach ($validatedDocuments as $document) {
+                $file = $document['file'];
+                $student = $document['student'];
+                $studentRouteSteps = $document['route_steps'];
+                $initialStatus = $studentRouteSteps[0]['action_type'] === 'sign'
+                    ? 'waiting_signature'
+                    : 'in_verification';
+                $upload = FileUpload::handlePdfUpload($file);
+                if (!$upload['success'] || empty($upload['path']) || empty($upload['size'])) {
+                    throw new \RuntimeException((string) ($upload['error'] ?? 'Gagal menyimpan salah satu berkas.'));
                 }
+                $storedPaths[] = (string) $upload['path'];
 
-                $nim = trim((string) ($doc['nim'] ?? ''));
-                $studentName = trim((string) ($doc['studentName'] ?? 'Mahasiswa'));
-                $fileName = trim((string) ($doc['fileName'] ?? 'dokumen.pdf'));
-
-                // Cari ID mahasiswa dari NIM jika ada, fallback ke profil mahasiswa default
-                $student = !empty($nim) ? $this->staffSubmissionModel->findStudentByNim($nim) : null;
-                $studentUserId = $student ? (int) $student['user_id'] : 1;
-                $studentUnitId = $student ? (int) ($student['academic_unit_id'] ?? 2) : 2;
-
-                $routeSteps = [
-                    [
-                        'step_order'       => 1,
-                        'approver_user_id' => $signerInfo['user_id'],
-                        'role_type'        => 'penandatangan',
-                        'role_label'       => $signerInfo['role_label'],
-                        'action_type'      => 'sign',
-                    ]
-                ];
-
-                $docData = [
-                    'title'                      => $docTypeName . ' — ' . $studentName,
-                    'subject'                    => 'Penerbitan Pengajuan Massal',
-                    'document_type_id'           => $docTypeId,
+                $title = (string) $docType['name'] . ' — ' . (string) $student['name'];
+                $documentId = DocumentWorkflow::createSubmission([
+                    'title'                      => $title,
+                    'subject'                    => 'Pengajuan Massal',
+                    'document_type_id'           => (int) $typeId,
                     'created_by'                 => $userId,
                     'applicant_type'             => 'mahasiswa',
-                    'applicant_user_id'          => $studentUserId,
-                    'applicant_academic_unit_id' => $studentUnitId,
+                    'applicant_user_id'          => (int) $student['user_id'],
+                    'applicant_academic_unit_id' => (int) $student['academic_unit_id'],
                     'route_type'                 => 'pejabat',
-                    'status'                     => 'waiting_signature',
+                    'status'                     => $initialStatus,
                     'current_step'               => 1,
-                    'notes'                      => 'Pengajuan Massal oleh Staff TU (Pemeriksaan TU dilewati otomatis)',
+                    'notes'                      => 'Pengajuan massal oleh Staff TU. Pemeriksaan TU dilewati.',
                     'change_notes'               => 'Pengajuan massal berkas PDF',
-                ];
+                ], $studentRouteSteps, $userId, (string) $upload['path'], (int) $upload['size']);
 
-                $docId = DocumentWorkflow::createSubmission(
-                    $docData,
-                    $routeSteps,
-                    $userId,
-                    'storage/uploads/documents/' . $fileName,
-                    241664
-                );
+                $firstRouteStep = $studentRouteSteps[0];
+                $persistedFirstStep = $db->prepare("
+                    SELECT d.status, d.current_step, das.approver_user_id, das.action_type
+                    FROM documents d
+                    JOIN document_approval_steps das
+                      ON das.document_id = d.id AND das.step_order = 1
+                    WHERE d.id = :document_id
+                    LIMIT 1
+                ");
+                $persistedFirstStep->execute(['document_id' => $documentId]);
+                $persisted = $persistedFirstStep->fetch(PDO::FETCH_ASSOC);
+                if (
+                    !$persisted
+                    || (int) $persisted['current_step'] !== 1
+                    || (int) $persisted['approver_user_id'] !== (int) $firstRouteStep['approver_user_id']
+                    || (string) $persisted['action_type'] !== (string) $firstRouteStep['action_type']
+                    || (string) $persisted['status'] !== $initialStatus
+                ) {
+                    throw new \RuntimeException('Langkah pertama alur tidak tersimpan sesuai pejabat tujuan.');
+                }
+
+                $codeQuery = $db->prepare('SELECT submission_code FROM documents WHERE id = ? LIMIT 1');
+                $codeQuery->execute([$documentId]);
+                $submissionCode = (string) $codeQuery->fetchColumn();
+                $firstPosition = $positions[(int) $studentRouteSteps[0]['position_id']] ?? null;
+                $firstRole = (string) $studentRouteSteps[0]['role_label'];
+                $firstSigner = $firstPosition['holder_name'] ?? $firstRole;
 
                 $createdDocuments[] = [
-                    'id'              => $docId,
-                    'submission_code' => sprintf('PGJ-%s-%04d', date('Y'), $docId),
-                    'title'           => $docTypeName,
-                    'fileName'        => $fileName,
-                    'studentName'     => $studentName,
-                    'nim'             => $nim,
-                    'status'          => 'waiting_signature',
-                    'targetSigner'    => $signerInfo['name'] . ' (' . $signerInfo['role_label'] . ')',
+                    'id'              => $documentId,
+                    'submission_code' => $submissionCode,
+                    'title'           => (string) $docType['name'],
+                    'fileName'        => (string) $file['name'],
+                    'studentName'     => (string) $student['name'],
+                    'nim'             => (string) $student['nim'],
+                    'status'          => $initialStatus,
+                    'targetSigner'    => $firstSigner . ' (' . $firstRole . ')',
                     'createdAt'       => date('d M Y, H:i') . ' WIB',
                 ];
             }
-
-            // Simpan ringkasan hasil batch ke Session
-            Session::set('batch_result', [
-                'batch_id'           => 'BATCH-' . date('Ymd-His'),
-                'document_type_id'   => $docTypeId,
-                'doc_type_name'      => $docTypeName,
-                'total_submitted'    => count($createdDocuments),
-                'submitted_at'       => date('d M Y, H:i') . ' WIB',
-                'documents'          => $createdDocuments,
-                'excluded_documents' => $excludedDocuments,
-            ]);
-
-            Flash::set('success', count($createdDocuments) . ' dokumen berhasil diajukan secara massal.');
-            $this->redirect('/staff/batch/result');
-
+            $db->commit();
         } catch (\Throwable $e) {
-            error_log('[BatchSubmissionController::upload] Error: ' . $e->getMessage());
-            Flash::set('danger', 'Terjadi kesalahan saat memproses pengajuan massal: ' . $e->getMessage());
+            if ($db->inTransaction()) {
+                $db->rollBack();
+            }
+            $this->removeStoredFiles($storedPaths);
+            error_log('[BatchSubmissionController::upload] ' . $e->getMessage());
+            if ($request->isAjax()) {
+                $response->status(500)->json([
+                    'success' => false,
+                    'message' => 'Pengajuan massal gagal disimpan. Tidak ada dokumen yang diajukan; periksa konfigurasi alur dan coba lagi.',
+                ]);
+                return;
+            }
+            Flash::set('danger', 'Pengajuan massal gagal disimpan. Tidak ada dokumen yang diajukan; periksa konfigurasi alur dan coba lagi.');
             $this->redirect('/staff/batch');
+            return;
         }
+
+        Session::set('batch_result', [
+            'batch_id'           => 'BATCH-' . date('Ymd-His'),
+            'document_type_id'   => (int) $typeId,
+            'doc_type_name'      => (string) $docType['name'],
+            'total_submitted'    => count($createdDocuments),
+            'submitted_at'       => date('d M Y, H:i') . ' WIB',
+            'documents'          => $createdDocuments,
+        ]);
+        Flash::set('success', count($createdDocuments) . ' dokumen berhasil diajukan secara massal.');
+        if ($request->isAjax()) {
+            $response->json([
+                'success' => true,
+                'redirect' => base_url('/staff/batch/result'),
+            ]);
+            return;
+        }
+        $this->redirect('/staff/batch/result');
     }
 
     /**
-     * Halaman laporan hasil batch upload
+     * Validasi satu batch tanpa memindahkan berkas atau membuat pengajuan.
+     *
+     * @return array<string, mixed>
      */
+    private function prepareBatchSubmission(array $body, array $context, array $rawFiles): array {
+        $typeId = filter_var($body['document_type_id'] ?? null, FILTER_VALIDATE_INT);
+        $docType = null;
+        foreach ($this->staffSubmissionModel->documentTypes($context['doc_type_unit_ids']) as $type) {
+            if ((int) $type['id'] === (int) $typeId) {
+                $docType = $type;
+                break;
+            }
+        }
+        if ($typeId === false || $typeId <= 0 || $docType === null) {
+            return $this->invalidBatchPayload('Jenis dokumen tidak valid atau tidak tersedia untuk unit Anda.');
+        }
+
+        $positions = [];
+        foreach ($this->staffSubmissionModel->positionsFor($context['jurusan_unit_ids']) as $position) {
+            $positions[(int) $position['id']] = $position;
+        }
+
+        $rawSteps = json_decode((string) ($body['route_steps'] ?? ''), true);
+        if (!is_array($rawSteps) || $rawSteps === [] || count($rawSteps) > self::MAX_STEPS) {
+            return $this->invalidBatchPayload('Alur dokumen harus memiliki 1 sampai ' . self::MAX_STEPS . ' langkah yang valid.');
+        }
+
+        $routeSteps = [];
+        foreach (array_values($rawSteps) as $index => $rawStep) {
+            if (!is_array($rawStep)) {
+                return $this->invalidBatchPayload('Format alur dokumen tidak valid.');
+            }
+            $positionId = filter_var($rawStep['position_id'] ?? null, FILTER_VALIDATE_INT);
+            $actionType = (string) ($rawStep['action_type'] ?? '');
+            if (
+                $positionId === false
+                || !isset($positions[(int) $positionId])
+                || !in_array($actionType, ['sign', 'verify'], true)
+            ) {
+                return $this->invalidBatchPayload('Pejabat atau tindakan pada alur tidak valid untuk cakupan unit Anda.');
+            }
+
+            $position = $positions[(int) $positionId];
+            $routeSteps[] = [
+                'step_order'       => $index + 1,
+                'position_id'      => (int) $position['id'],
+                'approver_user_id' => (int) $position['holder_user_id'],
+                'role_type'        => $actionType === 'sign' ? 'penandatangan' : 'verifikator',
+                'role_label'       => (string) $position['short_role'],
+                'action_type'      => $actionType,
+            ];
+        }
+
+        if (!in_array('sign', array_column($routeSteps, 'action_type'), true)) {
+            return $this->invalidBatchPayload('Alur harus memiliki minimal 1 langkah Tanda Tangan.');
+        }
+
+        $documentsPayload = json_decode((string) ($body['documents_data'] ?? ''), true);
+        $uploadedFiles = $this->normalizeUploadedFiles($rawFiles);
+        $maxFiles = $this->maxUploadedFiles();
+        if (
+            !is_array($documentsPayload)
+            || $uploadedFiles === []
+            || count($uploadedFiles) > $maxFiles
+            || count($uploadedFiles) !== count($documentsPayload)
+        ) {
+            return $this->invalidBatchPayload(
+                'Pilih 1 sampai ' . $maxFiles . ' berkas PDF untuk setiap pemeriksaan atau pengajuan.'
+            );
+        }
+
+        $baseRequiredMarkers = array_values(array_unique(array_merge(
+            ['{{nomor_surat}}', '{{qr_verifikasi}}'],
+            $this->documentTypeModel->getActiveTemplateMarkers((int) $typeId)
+        )));
+        $validatedDocuments = [];
+        $fileResults = [];
+        $errors = [];
+        $seenFileNames = [];
+        $seenNims = [];
+
+        foreach ($uploadedFiles as $index => $file) {
+            $metadata = $documentsPayload[$index] ?? null;
+            $fileName = (string) ($file['name'] ?? 'Berkas ke-' . ($index + 1));
+            $normalizedFileName = mb_strtolower(trim($fileName), 'UTF-8');
+            $fileResult = [
+                'index' => $index,
+                'file_name' => $fileName,
+                'student_name' => '',
+                'nim' => '',
+                'success' => false,
+                'expected_markers' => $baseRequiredMarkers,
+                'found_markers' => [],
+                'missing_markers' => $baseRequiredMarkers,
+                'error' => null,
+            ];
+
+            if (isset($seenFileNames[$normalizedFileName])) {
+                $this->rejectBatchFile($fileResult, 'Berkas duplikat dalam satu batch (' . $fileName . ').', $errors, $fileResults);
+                continue;
+            }
+            $seenFileNames[$normalizedFileName] = true;
+
+            if (!is_array($metadata)) {
+                $this->rejectBatchFile($fileResult, 'Metadata pemohon tidak valid.', $errors, $fileResults);
+                continue;
+            }
+
+            $fileValidation = FileUpload::validatePdfUpload($file);
+            if (!$fileValidation['success']) {
+                $this->rejectBatchFile($fileResult, (string) ($fileValidation['error'] ?? 'Berkas PDF tidak valid.'), $errors, $fileResults);
+                continue;
+            }
+
+            $nim = trim((string) ($metadata['nim'] ?? ''));
+            $student = $nim !== ''
+                ? $this->staffSubmissionModel->findStudentByNim($nim, $context['student_unit_ids'])
+                : null;
+            if ($student === null) {
+                $this->rejectBatchFile($fileResult, 'Mahasiswa tidak ditemukan dalam cakupan unit Anda.', $errors, $fileResults);
+                continue;
+            }
+
+            $fileResult['student_name'] = (string) $student['name'];
+            $fileResult['nim'] = (string) $student['nim'];
+            $studentNim = (string) $student['nim'];
+            if (isset($seenNims[$studentNim])) {
+                $this->rejectBatchFile($fileResult, 'NIM ganda (' . $studentNim . ') untuk jenis dokumen yang sama dalam satu batch.', $errors, $fileResults);
+                continue;
+            }
+            $seenNims[$studentNim] = true;
+            $manualSelection = filter_var($metadata['manual'] ?? false, FILTER_VALIDATE_BOOLEAN);
+            if (!$manualSelection) {
+                $fileIdentity = $this->filenameStudentIdentity($fileName);
+                $fileNameMatchesStudent = $fileIdentity !== null
+                    && $fileIdentity['nim'] === (string) $student['nim']
+                    && $this->normalizeStudentName($fileIdentity['name']) === $this->normalizeStudentName((string) $student['name']);
+                if (!$fileNameMatchesStudent) {
+                    $this->rejectBatchFile($fileResult, 'Gunakan format NIM_Nama.pdf yang cocok, atau pilih pemohon secara manual.', $errors, $fileResults);
+                    continue;
+                }
+            }
+
+            try {
+                $remapKaprodiByStudentUnit = strtolower(trim((string) ($context['unit_type'] ?? ''))) === 'jurusan';
+                $studentRouteSteps = $this->staffSubmissionModel->resolveRouteForStudent(
+                    $routeSteps,
+                    $positions,
+                    $student,
+                    $remapKaprodiByStudentUnit
+                );
+            } catch (\RuntimeException $e) {
+                $this->rejectBatchFile($fileResult, $e->getMessage(), $errors, $fileResults);
+                continue;
+            }
+
+            $requiredMarkers = array_values(array_unique(array_merge(
+                $baseRequiredMarkers,
+                $this->signatureMarkersForRoute($studentRouteSteps)
+            )));
+            $fileResult['expected_markers'] = $requiredMarkers;
+            $markerScan = FileUpload::scanPdfMarkers((string) $file['tmp_name'], $requiredMarkers);
+            $fileResult['found_markers'] = (array) ($markerScan['markers'] ?? []);
+            $fileResult['missing_markers'] = (array) ($markerScan['missing'] ?? $requiredMarkers);
+            if (!$markerScan['success']) {
+                $this->rejectBatchFile($fileResult, (string) ($markerScan['error'] ?? 'Penanda dokumen tidak lengkap.'), $errors, $fileResults);
+                continue;
+            }
+
+            $fileResult['success'] = true;
+            $fileResults[] = $fileResult;
+            $validatedDocuments[] = [
+                'file' => $file,
+                'student' => $student,
+                'nim' => (string) $student['nim'],
+                'route_steps' => $studentRouteSteps,
+            ];
+        }
+
+        return [
+            'success' => $errors === [] && count($validatedDocuments) === count($uploadedFiles),
+            'message' => $errors === []
+                ? 'Semua berkas lolos pemeriksaan.'
+                : implode(' ', array_slice($errors, 0, 5)),
+            'files' => $fileResults,
+            'type_id' => (int) $typeId,
+            'doc_type' => $docType,
+            'positions' => $positions,
+            'route_steps' => $routeSteps,
+            'validated_documents' => $validatedDocuments,
+        ];
+    }
+
+    private function invalidBatchPayload(string $message): array {
+        return [
+            'success' => false,
+            'message' => $message,
+            'files' => [],
+            'validated_documents' => [],
+        ];
+    }
+
+    private function maxUploadedFiles(): int {
+        $configuredLimit = filter_var(ini_get('max_file_uploads'), FILTER_VALIDATE_INT);
+        return min(self::MAX_FILES, $configuredLimit !== false && $configuredLimit > 0 ? $configuredLimit : self::MAX_FILES);
+    }
+
     public function result(Request $request, Response $response): void {
         $batchResult = Session::get('batch_result');
-
-        // Jika tidak ada session (kunjungan langsung), sediakan data default realistis
-        if (!$batchResult) {
-            $batchResult = [
-                'batch_id'         => 'BATCH-' . date('Ymd') . '-0142',
-                'doc_type_name'    => 'Surat Keterangan Mahasiswa Aktif',
-                'total_submitted'  => 10,
-                'submitted_at'     => date('d M Y, H:i') . ' WIB',
-                'documents'        => [
-                    ['submission_code' => 'PGJ-2026-0241', 'fileName' => '2507411087_Rani_Maharani.pdf', 'studentName' => 'Rani Maharani', 'nim' => '2507411087', 'targetSigner' => 'Kajur JTIK', 'status' => 'waiting_signature', 'createdAt' => date('d M Y, H:i') . ' WIB'],
-                    ['submission_code' => 'PGJ-2026-0242', 'fileName' => '2507411112_Dimas_Prakoso.pdf', 'studentName' => 'Dimas Prakoso', 'nim' => '2507411112', 'targetSigner' => 'Kajur JTIK', 'status' => 'waiting_signature', 'createdAt' => date('d M Y, H:i') . ' WIB'],
-                    ['submission_code' => 'PGJ-2026-0243', 'fileName' => '2507411105_Intan_Permata.pdf', 'studentName' => 'Intan Permata', 'nim' => '2507411105', 'targetSigner' => 'Kajur JTIK', 'status' => 'waiting_signature', 'createdAt' => date('d M Y, H:i') . ' WIB'],
-                    ['submission_code' => 'PGJ-2026-0244', 'fileName' => '2507411093_Salsabila_Putri.pdf', 'studentName' => 'Salsabila Putri', 'nim' => '2507411093', 'targetSigner' => 'Kajur JTIK', 'status' => 'waiting_signature', 'createdAt' => date('d M Y, H:i') . ' WIB'],
-                    ['submission_code' => 'PGJ-2026-0245', 'fileName' => '2507411058_Tika_Anggraini.pdf', 'studentName' => 'Tika Anggraini', 'nim' => '2507411058', 'targetSigner' => 'Kajur JTIK', 'status' => 'waiting_signature', 'createdAt' => date('d M Y, H:i') . ' WIB'],
-                ],
-                'excluded_documents' => []
-            ];
+        if (!is_array($batchResult)) {
+            Flash::set('error', 'Hasil pengajuan massal tidak ditemukan. Silakan ajukan dokumen terlebih dahulu.');
+            $this->redirect('/staff/batch');
+            return;
         }
 
         $this->render('staff.batch-submission.result', [
             'title'       => 'Hasil Pengajuan Massal',
             'batchResult' => $batchResult,
             'breadcrumbs' => [
-                ['label' => 'Pengajuan masal', 'url' => '/staff/batch'],
-                ['label' => 'Hasil Pengajuan', 'url' => '']
-            ]
+                ['label' => 'Pengajuan Massal', 'url' => '/staff/batch'],
+                ['label' => 'Hasil Pengajuan', 'url' => ''],
+            ],
         ], 'staff');
+    }
+
+    private function normalizeUploadedFiles(array $files): array {
+        if (!isset($files['name']) || !is_array($files['name'])) {
+            return [];
+        }
+
+        $normalized = [];
+        foreach ($files['name'] as $index => $name) {
+            $normalized[(int) $index] = [
+                'name'     => (string) $name,
+                'type'     => (string) ($files['type'][$index] ?? ''),
+                'tmp_name' => (string) ($files['tmp_name'][$index] ?? ''),
+                'error'    => (int) ($files['error'][$index] ?? UPLOAD_ERR_NO_FILE),
+                'size'     => (int) ($files['size'][$index] ?? 0),
+            ];
+        }
+        ksort($normalized);
+        return array_values($normalized);
+    }
+
+    private function signatureMarkersForRoute(array $routeSteps): array {
+        $markers = [];
+        foreach ($routeSteps as $step) {
+            if (($step['action_type'] ?? '') === 'sign') {
+                $markers[] = DocumentType::signatureMarkerForRole((string) $step['role_label']);
+            }
+        }
+        return $markers;
+    }
+
+    private function filenameStudentIdentity(string $fileName): ?array {
+        $baseName = basename(str_replace('\\', '/', $fileName));
+        if (preg_match('/^(\d{8,12})_(.+)\.pdf$/iu', $baseName, $matches) !== 1) {
+            return null;
+        }
+
+        return [
+            'nim' => (string) $matches[1],
+            'name' => str_replace('_', ' ', trim((string) $matches[2])),
+        ];
+    }
+
+    private function normalizeStudentName(string $name): string {
+        $normalized = str_replace('_', ' ', trim($name));
+        $normalized = preg_replace('/\s+/', ' ', $normalized) ?? $normalized;
+        return mb_strtolower($normalized, 'UTF-8');
+    }
+
+    private function rejectBatchFile(array $fileResult, string $message, array &$errors, array &$fileResults): void {
+        $fileResult['error'] = $message;
+        $errors[] = (string) ($fileResult['file_name'] ?? 'Berkas') . ': ' . $message;
+        $fileResults[] = $fileResult;
+    }
+
+    private function removeStoredFiles(array $relativePaths): void {
+        foreach ($relativePaths as $relativePath) {
+            FileUpload::deleteStoredFile((string) $relativePath, true);
+        }
     }
 }

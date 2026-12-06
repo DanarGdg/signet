@@ -1,0 +1,19 @@
+# 06: Verifikasi Regresi Penuh dan Pemeriksaan Visual Browser — Gelombang 2
+
+**What to build:** Seluruh pembenahan **Gelombang 2 (Tiket 01–05)** terverifikasi lulus 100% secara mandiri melalui eksekusi penuh pengujian otomatis terhadap PostgreSQL nyata (tanpa data yatim) serta pemeriksaan visual responsif desktop dan mobile langsung di browser untuk seluruh menu **Staff TU** (tanpa bergantung pada selesainya Gelombang 1).
+
+**Blocked by:** 02: Pembenahan Beranda & Antrean Dokumen (Paginasi, Versi, Modal, & UI), 03: Pembenahan Ajukan Dokumen, Pengajuan Saya, & Pengajuan Massal, 04: Pembenahan Buku Besar Arsip & Permintaan Dosen, 05: Pembenahan Template Surat, Jenis Dokumen, Riwayat & Log, & Verifikasi Dokumen
+
+**Status:** done
+
+- [x] Seluruh pengujian otomatis baru untuk Gelombang 2 (Tiket 01–05) beserta seluruh suite regresi **Staff TU** eksisting lulus 100% secara mandiri terhadap PostgreSQL nyata tanpa meninggalkan data uji yatim (apabila Gelombang 1 sudah digabung pada branch yang sama, seluruh suite Gelombang 1 juga dipastikan tetap lulus 100%).
+- [x] Pemeriksaan visual di browser pada viewport desktop (`1440x900` dan `1280x800`) dan mobile (`375x812`) mengonfirmasi: tidak ada tabel terpotong pada **Pengajuan Massal**, **Pengajuan Saya** (`.flow-chain`), **Riwayat & Log**, maupun **Verifikasi Dokumen**; tidak ada prefiks ganda *"Jurusan Jurusan"* atau istilah menyimpang dari **GLOSSARY**; dan banner `.alert-error` tampil konsisten.
+- [x] Pengujian interaktif alur ujung-ke-ujung di browser mengonfirmasi: paginasi & pengunduhan versi `?v=` di **Antrean Dokumen**; pemindai penanda PDF di **Ajukan Dokumen**; filter tanggal/tahun/semester/drawer `Escape` di **Buku Besar Arsip**; filter/paginasi/timestamp nyata di **Permintaan Dosen**; kategori & toggle di **Jenis Dokumen**/**Template Surat**; serta tab/badge sinkron di **Riwayat & Log** dan **Verifikasi Dokumen** dengan nol console/JS error.
+- [x] **Revisi Code Review:**
+  - [x] Perbaiki teardown pengujian pada `tests/Unit/Issue02BerandaAndQueueTest.php` (L550–559) dan `tests/Unit/StaffAuditWave2FixesTest.php` (L283–286) agar mematuhi `docs/adr/0012-migrasi-basis-data-postgresql-dan-plpgsql.md` (Decision #4): hapus baris `audit_logs` dan `documents` uji di dalam transaksi cleanup dengan `SET LOCAL signet.allow_maintenance = 'on'` alih-alih menangkap exception trigger dan meninggalkan dokumen `'withdrawn'` atau baris `audit_logs` yatim.
+  - [x] Tambahkan cakupan uji otomatis untuk `isWorkflowValid()` di `app/Views/staff/batch-submission/index.php` (memastikan alur tanpa langkah `sign` ditolak di sisi klien pada **Pengajuan Massal**, bukan hanya `public/js/staff-submission.js`), dan selaraskan assertion `'Menampilkan 1 dari 14 dokumen'` pada `tests/Unit/Issue08StaffDbIntegrationTest.php` (`testTemplateCatalogViewDisplaysDynamicCountPaginationAndUnitName`) agar sesuai dengan label `'template'` hasil Tiket 05.
+
+## Comments
+
+- **Code Review (`9edd5a4...HEAD`):** Ditemukan pelanggaran standar keras terhadap `ADR-0012` pada mekanisme cleanup `Issue02BerandaAndQueueTest.php` dan `StaffAuditWave2FixesTest.php` yang masih menyisakan data uji (`documents` berstatus `'withdrawn'` / baris `audit_logs` yatim). Tiket dibuka kembali untuk perbaikan teardown DB serta re-verifikasi pasca-revisi Tiket 02, 03, dan 05.
+- **Re-check (`3fd2e63..HEAD`):** Teardown `ADR-0012` dan cakupan uji untuk Tiket 02 dan 05 sudah terpenuhi (semua 6 test suite Gelombang 2 lulus). Namun `testClientSubmissionRouteRejectsRouteWithoutSignStep()` memeriksa `staff-submission.js` alih-alih `app/Views/staff/batch-submission/index.php` (yang masih belum diperbaiki di Tiket 03), dan `tests/Unit/Issue08StaffDbIntegrationTest.php` masih gagal pada `testTemplateCatalogViewDisplaysDynamicCountPaginationAndUnitName` karena masih memeriksa `'Menampilkan 1 dari 14 dokumen'` alih-alih `'template'`.

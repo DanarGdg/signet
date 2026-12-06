@@ -9,9 +9,72 @@
     var pinError = document.querySelector('.dptd-form-error');
     var pinSubmit = document.getElementById('dptd-pin-submit');
     var successOverlay = document.getElementById('dptd-success');
+    var signaturePreviewFrame = document.getElementById('dptd-signature-preview-frame');
+    var signaturePreviewStatus = document.getElementById('dptd-signature-preview-status');
+    var signaturePreviewConfirm = document.getElementById('dptd-signature-preview-confirm');
+    var signaturePreviewRequest = 0;
+    var signaturePreviewUrl = null;
+
+    function resetSignaturePreview() {
+        signaturePreviewRequest++;
+        if (signaturePreviewUrl) {
+            window.URL.revokeObjectURL(signaturePreviewUrl);
+            signaturePreviewUrl = null;
+        }
+        if (signaturePreviewFrame) {
+            signaturePreviewFrame.onload = null;
+            signaturePreviewFrame.src = 'about:blank';
+        }
+        if (signaturePreviewConfirm) signaturePreviewConfirm.disabled = true;
+        if (signaturePreviewStatus) {
+            signaturePreviewStatus.classList.remove('is-error');
+            signaturePreviewStatus.textContent = 'Pratinjau belum dimuat.';
+        }
+    }
+
+    function loadSignaturePreview() {
+        if (!signaturePreviewFrame || !signaturePreviewConfirm || !signaturePreviewStatus) return;
+
+        var requestId = ++signaturePreviewRequest;
+        var sourceUrl = signaturePreviewFrame.dataset.src;
+        var separator = sourceUrl.indexOf('?') === -1 ? '?' : '&';
+        signaturePreviewConfirm.disabled = true;
+        signaturePreviewStatus.classList.remove('is-error');
+        signaturePreviewStatus.textContent = 'Menyiapkan pratinjau tanda tangan...';
+
+        fetch(sourceUrl + separator + '_=' + Date.now(), {
+            credentials: 'same-origin',
+            headers: { Accept: 'application/pdf' }
+        })
+            .then(function (response) {
+                var contentType = response.headers.get('Content-Type') || '';
+                if (!response.ok || contentType.toLowerCase().indexOf('application/pdf') === -1) {
+                    return response.text().then(function (message) {
+                        throw new Error(message || 'Pratinjau tanda tangan tidak dapat dibuat.');
+                    });
+                }
+                return response.blob();
+            })
+            .then(function (blob) {
+                if (requestId !== signaturePreviewRequest) return;
+                signaturePreviewUrl = window.URL.createObjectURL(blob);
+                signaturePreviewFrame.onload = function () {
+                    if (requestId !== signaturePreviewRequest) return;
+                    signaturePreviewConfirm.disabled = false;
+                    signaturePreviewStatus.textContent = 'Periksa posisi tanda tangan pada dokumen sebelum melanjutkan.';
+                };
+                signaturePreviewFrame.src = signaturePreviewUrl;
+            })
+            .catch(function (error) {
+                if (requestId !== signaturePreviewRequest) return;
+                signaturePreviewStatus.classList.add('is-error');
+                signaturePreviewStatus.textContent = error.message || 'Pratinjau tanda tangan tidak dapat dibuat.';
+            });
+    }
 
     function closeModal(restore) {
         if (!activeModal) return;
+        if (activeModal.id === 'dptd-signature-preview') resetSignaturePreview();
         activeModal.classList.remove('is-open');
         activeModal.setAttribute('aria-hidden', 'true');
         activeModal = null;
@@ -28,6 +91,7 @@
         modal.classList.add('is-open');
         modal.setAttribute('aria-hidden', 'false');
         document.body.classList.add('modal-open');
+        if (name === 'signature-preview') loadSignaturePreview();
         var focusable = modal.querySelector('input:not([type=hidden]), textarea, button:not([disabled])');
         if (focusable) window.setTimeout(function () { focusable.focus(); }, 20);
     }
@@ -40,6 +104,13 @@
     });
     document.querySelectorAll('[data-close-modal]').forEach(function (button) {
         button.addEventListener('click', function () { closeModal(); });
+    });
+    var confirmAction = document.getElementById('dptd-confirm-action');
+    if (confirmAction) confirmAction.addEventListener('click', function () {
+        openModal('pin', confirmAction);
+    });
+    if (signaturePreviewConfirm) signaturePreviewConfirm.addEventListener('click', function () {
+        openModal('pin', signaturePreviewConfirm);
     });
     overlays.forEach(function (overlay) {
         overlay.addEventListener('click', function (event) { if (event.target === overlay) closeModal(); });
@@ -182,56 +253,13 @@
         }
     });
 
-    var zoomOutBtn = document.getElementById('dptdZoomOut');
-    var zoomInBtn = document.getElementById('dptdZoomIn');
-    var zoomValEl = document.getElementById('dptdZoomVal');
-    var pdfFrame = document.querySelector('.dptd-pdf-frame');
-    var pdfPreviewWrap = document.querySelector('.dptd-preview');
-    var zoomLevels = [75, 100, 125, 150];
-    var zoomIndex = 1;
-
-    function applyPdfZoom() {
-        var pct = zoomLevels[zoomIndex] || 100;
-        if (zoomValEl) zoomValEl.textContent = pct + '%';
-        if (zoomOutBtn) zoomOutBtn.disabled = zoomIndex <= 0;
-        if (zoomInBtn) zoomInBtn.disabled = zoomIndex >= zoomLevels.length - 1;
-        if (pdfPreviewWrap) {
-            pdfPreviewWrap.style.overflow = pct === 100 ? 'hidden' : 'auto';
-            if (pct > 100) {
-                pdfPreviewWrap.style.alignItems = 'flex-start';
-                pdfPreviewWrap.style.justifyContent = 'flex-start';
-            } else {
-                pdfPreviewWrap.style.alignItems = 'center';
-                pdfPreviewWrap.style.justifyContent = 'center';
-            }
-        }
-        if (pdfFrame) {
-            pdfFrame.style.width = pct + '%';
-            pdfFrame.style.height = pct + '%';
-            pdfFrame.style.minWidth = pct > 100 ? pct + '%' : '0';
-            pdfFrame.style.minHeight = pct > 100 ? pct + '%' : '0';
-        }
-    }
-
-    if (zoomOutBtn && zoomInBtn && pdfFrame) {
-        applyPdfZoom();
-        zoomOutBtn.addEventListener('click', function () {
-            if (zoomIndex > 0) {
-                zoomIndex--;
-                applyPdfZoom();
-            }
-        });
-        zoomInBtn.addEventListener('click', function () {
-            if (zoomIndex < zoomLevels.length - 1) {
-                zoomIndex++;
-                applyPdfZoom();
-            }
-        });
-    }
-
     try {
         var params = new URLSearchParams(window.location.search);
         var modalParam = params.get('modal');
+        if (modalParam === 'pin' && pinForm) {
+            var pendingAction = pinForm.querySelector('[name="action"]');
+            if (pendingAction && pendingAction.value === 'sign') modalParam = 'signature-preview';
+        }
         if (modalParam && document.getElementById('dptd-' + modalParam)) {
             openModal(modalParam);
             if (window.history && window.history.replaceState) {

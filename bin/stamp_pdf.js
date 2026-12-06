@@ -44,7 +44,19 @@ async function stampPdf() {
         process.exit(1);
     }
 
-    const [sourcePdfPath, outputPdfPath, sigImagePath, signerName, signerNim, trackingCode, position, targetPage, markerJson] = args;
+    const [
+        sourcePdfPath,
+        outputPdfPath,
+        sigImagePath,
+        signerName,
+        signerNim,
+        trackingCode,
+        position,
+        targetPage,
+        markerJson,
+        letterNumber = '',
+        verifyUrlArg = '',
+    ] = args;
 
     try {
         const existingPdfBytes = fs.readFileSync(sourcePdfPath);
@@ -64,7 +76,7 @@ async function stampPdf() {
                     jsonStr = Buffer.from(jsonStr.substring(7), 'base64').toString('utf8');
                 }
                 const parsed = JSON.parse(jsonStr);
-                if (parsed && (parsed.ttd_saya || parsed.qr_verifikasi)) {
+                if (parsed && typeof parsed === 'object' && Object.values(parsed).some((m) => m && typeof m.x === 'number')) {
                     markers = parsed;
                 }
             } catch (e) {
@@ -86,8 +98,11 @@ async function stampPdf() {
             } catch (err) {}
         }
 
-        // Generate real, dynamic QR code linking to verification URL
-        const verifyUrl = `http://localhost:8000/verification?code=${encodeURIComponent(trackingCode)}`;
+        // Generate real, dynamic QR code linking to verification URL from app config
+        const qrIdentifier = (letterNumber && letterNumber.trim() !== '') ? letterNumber.trim() : trackingCode;
+        const verifyUrl = (verifyUrlArg && verifyUrlArg.trim() !== '')
+            ? verifyUrlArg.trim()
+            : `/verification?code=${encodeURIComponent(qrIdentifier)}`;
         let qrImage = null;
         try {
             const qrPngBuffer = await QRCode.toBuffer(verifyUrl, {
@@ -111,75 +126,73 @@ async function stampPdf() {
             }
         }
 
-        const hasMarkerTtd = markers && markers.ttd_saya && typeof markers.ttd_saya.x === 'number';
-        const hasMarkerQr = markers && markers.qr_verifikasi && typeof markers.qr_verifikasi.x === 'number';
+        const ttdMarkerKeys = markers
+            ? Object.keys(markers).filter((k) => k.startsWith('ttd_') && markers[k] && typeof markers[k].x === 'number')
+            : [];
+        const hasMarkerTtd = ttdMarkerKeys.length > 0;
+        const hasMarkerNomor = Boolean(letterNumber && letterNumber.trim() !== '' && markers && markers.nomor_surat && typeof markers.nomor_surat.x === 'number');
+        const hasMarkerQr = Boolean(markers && markers.qr_verifikasi && typeof markers.qr_verifikasi.x === 'number');
 
-        if (hasMarkerTtd || hasMarkerQr) {
+        const resolvePage = (marker) => {
+            const pIdx = Math.max(0, Math.min(pageCount - 1, (marker.pageIndex ?? (marker.page - 1)) || 0));
+            return pages[pIdx];
+        };
+
+        const drawWhiteCover = (pageObj, marker, fallbackX, fallbackY, fallbackW, fallbackH) => {
+            pageObj.drawRectangle({
+                x: typeof marker.cover_x === 'number' ? marker.cover_x : fallbackX,
+                y: typeof marker.cover_y === 'number' ? marker.cover_y : fallbackY,
+                width: typeof marker.cover_w === 'number' ? marker.cover_w : fallbackW,
+                height: typeof marker.cover_h === 'number' ? marker.cover_h : fallbackH,
+                color: rgb(1, 1, 1),
+            });
+        };
+
+        if (hasMarkerTtd || hasMarkerNomor || hasMarkerQr) {
             // ==========================================
             // MODE A: PENEMPATAN BERDASARKAN PENANDA (MARKER)
             // ==========================================
 
             // TAHAP 1: GAMBAR SEMUA KOTAK PENUTUP PUTIH TERLEBIH DAHULU
-            // Agar kotak putih TIDAK AKAN PERNAH menimpa gambar stempel / QR
-            let ttdPageObj = null;
+            // Agar kotak putih TIDAK AKAN PERNAH menimpa gambar stempel / QR / nomor surat
+            const ttdTargets = [];
+            let nomorPageObj = null;
             let qrPageObj = null;
 
-            if (hasMarkerTtd) {
-                const m = markers.ttd_saya;
-                const pIdx = Math.max(0, Math.min(pageCount - 1, (m.pageIndex ?? (m.page - 1)) || 0));
-                ttdPageObj = pages[pIdx];
+            for (const key of ttdMarkerKeys) {
+                const marker = markers[key];
+                const pageObj = resolvePage(marker);
+                ttdTargets.push({ marker, pageObj });
+                drawWhiteCover(pageObj, marker, Math.max(0, marker.x - 14), marker.y - 15, 85, 20);
+            }
 
-                // Tutupi teks {{ttd_saya}} secara presisi (lebar maks 85pt agar tidak berlebih)
-                const coverX = Math.max(0, m.x - 14);
-                const coverY = m.y - 15;
-                const coverW = 85;
-                const coverH = 20;
-
-                ttdPageObj.drawRectangle({
-                    x: coverX,
-                    y: coverY,
-                    width: coverW,
-                    height: coverH,
-                    color: rgb(1, 1, 1),
-                });
+            if (hasMarkerNomor) {
+                const nomorMarker = markers.nomor_surat;
+                nomorPageObj = resolvePage(nomorMarker);
+                drawWhiteCover(nomorPageObj, nomorMarker, Math.max(0, nomorMarker.x - 2), nomorMarker.y - 4, 120, 16);
             }
 
             if (hasMarkerQr) {
-                const q = markers.qr_verifikasi;
-                const pIdx = Math.max(0, Math.min(pageCount - 1, (q.pageIndex ?? (q.page - 1)) || 0));
-                qrPageObj = pages[pIdx];
-
-                // Tutupi teks [{{qr_verifikasi}}] secara presisi (lebar maks 88pt, tidak melewati batas kolom)
-                const coverX = Math.max(0, q.x - 4);
-                const coverY = q.y - 15;
-                const coverW = 88;
-                const coverH = 20;
-
-                qrPageObj.drawRectangle({
-                    x: coverX,
-                    y: coverY,
-                    width: coverW,
-                    height: coverH,
-                    color: rgb(1, 1, 1),
-                });
+                const qrMarker = markers.qr_verifikasi;
+                qrPageObj = resolvePage(qrMarker);
+                drawWhiteCover(qrPageObj, qrMarker, Math.max(0, qrMarker.x - 4), qrMarker.y - 15, 88, 20);
             }
 
             // TAHAP 2: GAMBAR TANDA TANGAN (DI ATAS AREA PUTIH)
-            if (hasMarkerTtd && ttdPageObj) {
-                const m = markers.ttd_saya;
+            for (const { marker, pageObj: ttdPageObj } of ttdTargets) {
                 if (sigImage) {
                     const sigW = 95;
-                    const sigH = sigW * (sigImage.height / sigImage.width);
+                    const sigH = Math.min(50, sigW * (sigImage.height / sigImage.width));
                     ttdPageObj.drawImage(sigImage, {
-                        x: m.x - 12,
-                        y: 262, // Tepat di atas baris teks nama penandatangan
+                        x: Math.max(20, marker.x - 10),
+                        y: Math.max(20, marker.y - (sigH / 2) + 4),
                         width: sigW,
                         height: sigH,
                     });
                 } else {
                     ttdPageObj.drawText(signerName, {
-                        x: m.x,
-                        y: m.y - 8,
+                        x: marker.x,
+                        y: marker.y,
                         size: 10,
                         font: helveticaBold,
                         color: rgb(0.05, 0.49, 0.62),
@@ -187,12 +200,25 @@ async function stampPdf() {
                 }
             }
 
-            // TAHAP 3: GAMBAR QR CODE & TEKS VERIFIKASI (DI ATAS AREA PUTIH)
+            // TAHAP 3: GAMBAR NOMOR SURAT RESMI (BILA PENANDA TERSEDIA)
+            if (hasMarkerNomor && nomorPageObj) {
+                const nomorMarker = markers.nomor_surat;
+                nomorPageObj.drawText(letterNumber.trim(), {
+                    x: nomorMarker.x,
+                    y: nomorMarker.y,
+                    size: nomorMarker.font_size || 10.5,
+                    font: helveticaBold,
+                    color: rgb(0.06, 0.09, 0.16),
+                });
+            }
+
+            // TAHAP 4: GAMBAR QR CODE & TEKS VERIFIKASI (DI ATAS AREA PUTIH)
             if (hasMarkerQr && qrPageObj) {
-                const q = markers.qr_verifikasi;
+                const qrMarker = markers.qr_verifikasi;
                 const qrSize = 52;
-                const qrX = q.x + 18;
-                const qrY = q.y - 32;
+                const qrX = qrMarker.x + 18;
+                const qrY = qrMarker.y - 32;
+                const displayCode = (letterNumber && letterNumber.trim() !== '') ? letterNumber.trim() : trackingCode;
 
                 if (qrImage) {
                     qrPageObj.drawImage(qrImage, {
@@ -212,8 +238,8 @@ async function stampPdf() {
                         color: rgb(0.05, 0.49, 0.62),
                     });
 
-                    const codeW = helvetica.widthOfTextAtSize(trackingCode, 6.5);
-                    qrPageObj.drawText(trackingCode, {
+                    const codeW = helvetica.widthOfTextAtSize(displayCode, 6.5);
+                    qrPageObj.drawText(displayCode, {
                         x: qrX + (qrSize - codeW) / 2,
                         y: qrY - 17,
                         size: 6.5,
@@ -317,6 +343,17 @@ async function stampPdf() {
                 });
             }
 
+            const fallbackDisplayCode = (letterNumber && letterNumber.trim() !== '') ? letterNumber.trim() : trackingCode;
+            if (letterNumber && letterNumber.trim() !== '') {
+                page.drawText(`No: ${letterNumber.trim()}`, {
+                    x: sigX + 10,
+                    y: sigY + sigBoxH + 4,
+                    size: 8.5,
+                    font: helveticaBold,
+                    color: rgb(0.06, 0.09, 0.16),
+                });
+            }
+
             page.drawText('Validasi PNJ TTE', {
                 x: qrX + 8,
                 y: qrY + 12,
@@ -325,7 +362,7 @@ async function stampPdf() {
                 color: rgb(0.05, 0.49, 0.62),
             });
 
-            page.drawText(trackingCode, {
+            page.drawText(fallbackDisplayCode, {
                 x: qrX + 10,
                 y: qrY + 2,
                 size: 7,

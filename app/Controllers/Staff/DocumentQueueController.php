@@ -81,8 +81,7 @@ class DocumentQueueController extends Controller {
     }
 
     /**
-     * Menolak akses lintas unit untuk Staff TU. Peran lain dilewatkan apa adanya
-     * karena controller ini juga melayani pratinjau/unduh lintas peran.
+     * Menolak akses lintas unit untuk Staff TU.
      */
     private function staffScopeDenied(int $documentId, array $user): bool {
         $role = (string) ($user['role'] ?? Session::get('role') ?? '');
@@ -92,6 +91,52 @@ class DocumentQueueController extends Controller {
 
         $userId = (int) ($user['id'] ?? Session::get('user_id') ?? 0);
         return !$this->documentModel->staffCanAccessDocument($documentId, $userId);
+    }
+
+    /**
+     * Memvalidasi hak akses pratinjau/unduhan dokumen untuk seluruh peran:
+     * - staff_tu: sesuai lingkup unit akademik atau pembuat dokumen
+     * - mahasiswa: hanya dokumen miliknya (created_by / applicant_user_id)
+     * - dosen: dokumen yang diajukan olehnya atau menugaskannya pada tahapan persetujuan
+     * - master_admin: diizinkan
+     */
+    private function documentAccessDenied(int $documentId, array $doc, array $user): bool {
+        $userId = (int) ($user['id'] ?? Session::get('user_id') ?? 0);
+        $role   = (string) ($user['role'] ?? Session::get('role') ?? '');
+        if ($userId <= 0 || $role === '') {
+            return true;
+        }
+
+        if ($role === 'staff_tu') {
+            return $this->staffScopeDenied($documentId, $user);
+        }
+
+        if ($role === 'master_admin') {
+            return false;
+        }
+
+        if ((int) ($doc['created_by'] ?? 0) === $userId || (int) ($doc['applicant_user_id'] ?? 0) === $userId) {
+            return false;
+        }
+
+        if ($role === 'dosen') {
+            return !$this->documentModel->userIsAssignedApprover($documentId, $userId);
+        }
+
+        return true;
+    }
+
+    /**
+     * Mengambil data pengguna yang sedang login dari sesi dan basis data.
+     *
+     * @return array<string, mixed>
+     */
+    private function resolveCurrentUser(): array {
+        $userId = (int) Session::get('user_id');
+        if ($userId <= 0) {
+            return [];
+        }
+        return $this->userModel->find($userId) ?? Session::get('user') ?? [];
     }
 
     /**
@@ -118,30 +163,65 @@ class DocumentQueueController extends Controller {
     }
 
     /**
+     * Resolusi parameter filter/paginasi dan pengambilan data antrean untuk renderQueue() serta apiQueue().
+     *
+     * @return array<string, mixed>
+     */
+    private function fetchStaffQueuePayload(string $tab, Request $request, int $unitId, string $unitType, int $excludeId): array {
+        $normalizedTab = Document::normalizeStaffQueueTab($tab);
+        $search = trim((string) $request->input('search', ''));
+        $typeId = $request->input('type') ? (int) $request->input('type') : null;
+        $sort = ((string) $request->input('sort', 'newest')) === 'oldest' ? 'oldest' : 'newest';
+        $perPage = max(1, min(50, (int) $request->input('per_page', 15)));
+        $requestedPage = max(1, (int) $request->input('page', 1));
+
+        $total = $this->documentModel->countStaffQueue($unitId, $unitType, $normalizedTab, $search, $typeId, $excludeId);
+        $totalPages = max(1, (int) ceil($total / $perPage));
+        $page = min($requestedPage, $totalPages);
+        $offset = ($page - 1) * $perPage;
+
+        $documents = $this->documentModel->getStaffQueue($unitId, $unitType, $normalizedTab, $search, $typeId, $excludeId, $perPage, $offset, $sort);
+        $counts = $this->documentModel->getStaffQueueCounts($unitId, $unitType, $excludeId);
+
+        return [
+            'tab'        => $normalizedTab,
+            'search'     => $search,
+            'typeId'     => $typeId,
+            'sort'       => $sort,
+            'page'       => $page,
+            'perPage'    => $perPage,
+            'total'      => $total,
+            'totalPages' => $totalPages,
+            'documents'  => $documents,
+            'counts'     => $counts,
+        ];
+    }
+
+    /**
      * Render antrean dokumen berdasarkan tab aktif
      */
     private function renderQueue(string $tab, Request $request): void {
         [$user, $unitId, $unitType, $academicUnit] = $this->resolveStaffContext();
-
-        $search = trim((string) $request->input('search', ''));
-        $typeId = $request->input('type') ? (int) $request->input('type') : null;
-
-        // Ambil data antrean dan counts (kecualikan dokumen yang diajukan sendiri oleh staf)
-        $documents = $this->documentModel->getStaffQueue($unitId, $unitType, $tab, $search, $typeId, (int) $user['id']);
-        $counts = $this->documentModel->getStaffQueueCounts($unitId, $unitType, (int) $user['id']);
-        $documentTypes = $this->documentTypeModel->getActiveTypes();
+        $excludeId = (int) ($user['id'] ?? 0);
+        $q = $this->fetchStaffQueuePayload($tab, $request, $unitId, $unitType, $excludeId);
+        $documentTypes = $this->documentTypeModel->getActiveTypesForStaffQueue($unitId, $unitType);
 
         $this->render('staff.document-queue.index', [
             'title'         => 'Antrean Dokumen',
             'user'          => $user,
             'academicUnit'  => $academicUnit,
             'unitType'      => $unitType,
-            'tab'           => $tab,
-            'documents'     => $documents,
-            'counts'        => $counts,
+            'tab'           => $q['tab'],
+            'documents'     => $q['documents'],
+            'counts'        => $q['counts'],
             'documentTypes' => $documentTypes,
-            'search'        => $search,
-            'typeId'        => $typeId,
+            'search'        => $q['search'],
+            'typeId'        => $q['typeId'],
+            'sort'          => $q['sort'],
+            'page'          => $q['page'],
+            'perPage'       => $q['perPage'],
+            'total'         => $q['total'],
+            'totalPages'    => $q['totalPages'],
         ], 'staff');
     }
 
@@ -150,19 +230,18 @@ class DocumentQueueController extends Controller {
      */
     public function apiQueue(Request $request, Response $response): void {
         [$user, $unitId, $unitType] = $this->resolveStaffContext();
-
-        $tab = (string) $request->input('tab', 'needs_review');
-        $search = trim((string) $request->input('search', ''));
-        $typeId = $request->input('type') ? (int) $request->input('type') : null;
-
-        $documents = $this->documentModel->getStaffQueue($unitId, $unitType, $tab, $search, $typeId, (int) $user['id']);
-        $counts = $this->documentModel->getStaffQueueCounts($unitId, $unitType, (int) $user['id']);
+        $q = $this->fetchStaffQueuePayload((string) $request->input('tab', 'needs_review'), $request, $unitId, $unitType, (int) ($user['id'] ?? 0));
 
         $response->json([
-            'success' => true,
-            'data'    => $documents,
-            'counts'  => $counts,
-            'total'   => count($documents),
+            'success'     => true,
+            'data'        => $q['documents'],
+            'counts'      => $q['counts'],
+            'total'       => $q['total'],
+            'page'        => $q['page'],
+            'per_page'    => $q['perPage'],
+            'total_pages' => $q['totalPages'],
+            'tab'         => $q['tab'],
+            'sort'        => $q['sort'],
         ]);
     }
 
@@ -187,7 +266,7 @@ class DocumentQueueController extends Controller {
         $documentType = $this->attachDocumentTypeName($doc);
         $submitter = $this->resolveSubmitter($doc);
         $submitterUnit = $submitter ? [
-            'name' => $submitter['academic_unit_name'] ?? 'Teknik Informatika',
+            'name' => $submitter['academic_unit_name'] ?? null,
             'code' => $submitter['academic_unit_code'] ?? null,
         ] : null;
 
@@ -228,11 +307,6 @@ class DocumentQueueController extends Controller {
         // Ambil rute default berdasarkan document_type_id untuk keperluan reset di modal
         $defaultSteps = $this->documentModel->getDefaultApprovalSteps((int) ($doc['document_type_id'] ?? 2));
 
-        // Jika tahapan verifikasi belum diisi, ambil default dari approval_routes
-        if (empty($steps)) {
-            $steps = $defaultSteps;
-        }
-
         // Ambil daftar verifikator / dosen yang tersedia untuk modal ubah alur
         $lecturersList = $this->documentModel->getAvailableLecturers();
 
@@ -251,40 +325,45 @@ class DocumentQueueController extends Controller {
 
         // Ambil riwayat versi berkas dokumen
         $versions = $this->documentVersionModel->getByDocumentId($docId);
-        $hasVersion2 = false;
+        $hasTuRevision = false;
         foreach ($versions as $v) {
-            if ((int) ($v['version_number'] ?? $v['version_no'] ?? 0) === 2) {
-                $hasVersion2 = true;
+            if (
+                in_array($v['uploader_role'] ?? '', ['staff_tu', 'admin', 'master_admin'], true)
+                && empty($v['is_final'])
+            ) {
+                $hasTuRevision = true;
                 break;
             }
         }
 
         $pdfUrl = base_url('/documents/preview/' . $docId);
 
-        $isReview = $docStatus === 'checking_staff';
+        $isRevisionFromApprover = $this->documentModel->isRevisionFromApprover($docId, $docStatus);
+        $isReview = ($docStatus === 'checking_staff') || $isRevisionFromApprover;
         $pageTitle = $isReview ? 'Periksa Dokumen' : 'Detail Dokumen';
 
         $this->render('staff.document-queue.detail', [
-            'title'         => $pageTitle,
-            'breadcrumbs'   => [
+            'title'                  => $pageTitle,
+            'breadcrumbs'            => [
                 'Antrean Dokumen' => '/staff/queue/' . $backTab,
                 $pageTitle        => null,
             ],
-            'user'          => $user,
-            'academicUnit'  => $academicUnit,
-            'unitType'      => $unitType,
-            'document'      => $doc,
-            'documentType'  => $documentType,
-            'submitter'     => $submitter,
-            'steps'         => $steps,
-            'defaultSteps'  => $defaultSteps,
-            'signatures'    => $signatures,
-            'lecturersList' => $lecturersList,
-            'positionsList' => $positionsList,
-            'backTab'       => $backTab,
-            'pdfUrl'        => $pdfUrl,
-            'versions'      => $versions,
-            'hasVersion2'   => $hasVersion2,
+            'user'                   => $user,
+            'academicUnit'           => $academicUnit,
+            'unitType'               => $unitType,
+            'document'               => $doc,
+            'documentType'           => $documentType,
+            'submitter'              => $submitter,
+            'steps'                  => $steps,
+            'defaultSteps'           => $defaultSteps,
+            'signatures'             => $signatures,
+            'lecturersList'          => $lecturersList,
+            'positionsList'          => $positionsList,
+            'backTab'                => $backTab,
+            'pdfUrl'                 => $pdfUrl,
+            'versions'               => $versions,
+            'hasTuRevision'          => $hasTuRevision,
+            'isRevisionFromApprover' => $isRevisionFromApprover,
         ], 'staff');
     }
 
@@ -294,28 +373,31 @@ class DocumentQueueController extends Controller {
     public function preview(Request $request, Response $response, string $id): void {
         $docId = (int) $id;
         $doc = $this->documentModel->find($docId);
-        $user = Session::get('user') ?? $this->userModel->find((int) Session::get('user_id')) ?? [];
-
-        if (!$doc || $this->staffScopeDenied($docId, $user)) {
-            http_response_code(404);
+        if (!$doc) {
+            $response->setStatusCode(404);
             echo "Dokumen tidak ditemukan.";
-            exit;
+            return;
         }
 
-        // Periksa apakah berkas fisik PDF tersedia
-        $targetFilePath = null;
-        if (!empty($doc['file_path'])) {
-            $relPath = ltrim($doc['file_path'], '/\\');
-            $candidate1 = BASE_PATH . '/' . $relPath;
-            $candidate2 = BASE_PATH . '/public/' . $relPath;
-            if (file_exists($candidate1) && is_readable($candidate1)) {
-                $targetFilePath = $candidate1;
-            } elseif (file_exists($candidate2) && is_readable($candidate2)) {
-                $targetFilePath = $candidate2;
+        $user = $this->resolveCurrentUser();
+        if ($this->documentAccessDenied($docId, $doc, $user)) {
+            $response->setStatusCode(403);
+            echo "Akses ditolak.";
+            return;
+        }
+
+        // Periksa apakah berkas fisik PDF tersedia (mendukung ?v= untuk versi spesifik)
+        $requestedVersion = (int) $request->input('v', 0);
+        $rawPath = $doc['file_path'] ?? null;
+        if ($requestedVersion > 0) {
+            $verRow = $this->documentVersionModel->getByDocumentIdAndVersion($docId, $requestedVersion);
+            if ($verRow && !empty($verRow['file_path'])) {
+                $rawPath = $verRow['file_path'];
             }
         }
+        $targetFilePath = resolve_stored_file_path($rawPath);
 
-        if ($targetFilePath && file_exists($targetFilePath) && str_ends_with(strtolower($targetFilePath), '.pdf')) {
+        if ($targetFilePath && str_ends_with(strtolower($targetFilePath), '.pdf')) {
             if (ob_get_level()) ob_end_clean();
             header('Content-Type: application/pdf');
             header('Content-Disposition: inline; filename="' . basename($targetFilePath) . '"');
@@ -326,11 +408,8 @@ class DocumentQueueController extends Controller {
             exit;
         }
 
-        // Fallback: Render tampilan surat resmi PNJ yang responsif di dalam iframe
-        $submitter = $this->resolveSubmitter($doc) ?? [];
-
-        include BASE_PATH . '/app/Views/documents/fallback-preview.php';
-        exit;
+        $response->setStatusCode(404);
+        $this->render('errors.404', [], 'none');
     }
 
     /**
@@ -339,29 +418,37 @@ class DocumentQueueController extends Controller {
     public function download(Request $request, Response $response, string $id): void {
         $docId = (int) $id;
         $doc = $this->documentModel->find($docId);
-        $user = Session::get('user') ?? $this->userModel->find((int) Session::get('user_id')) ?? [];
-
-        if (!$doc || $this->staffScopeDenied($docId, $user)) {
-            $this->flash('danger', 'Dokumen tidak ditemukan.');
-            $this->redirect('/staff/queue');
+        if (!$doc) {
+            $response->setStatusCode(404);
+            $this->render('errors.404', [], 'none');
             return;
         }
 
-        $targetFilePath = null;
-        if (!empty($doc['file_path'])) {
-            $relPath = ltrim($doc['file_path'], '/\\');
-            $candidate1 = BASE_PATH . '/' . $relPath;
-            $candidate2 = BASE_PATH . '/public/' . $relPath;
-            if (file_exists($candidate1) && is_readable($candidate1)) {
-                $targetFilePath = $candidate1;
-            } elseif (file_exists($candidate2) && is_readable($candidate2)) {
-                $targetFilePath = $candidate2;
-            }
+        $user = $this->resolveCurrentUser();
+        if ($this->documentAccessDenied($docId, $doc, $user)) {
+            $response->setStatusCode(403);
+            $this->render('errors.403', [], 'none');
+            return;
         }
 
-        // Fallback aman jika berkas fisik belum ada
-        if (!$targetFilePath || !file_exists($targetFilePath)) {
-            $targetFilePath = BASE_PATH . '/public/assets/docs/sample_template.pdf';
+        $requestedVersion = (int) $request->input('v', 0);
+        $rawPath = $doc['file_path'] ?? null;
+        if ($requestedVersion > 0) {
+            $verRow = $this->documentVersionModel->getByDocumentIdAndVersion($docId, $requestedVersion);
+            if (!$verRow || empty($verRow['file_path'])) {
+                $response->setStatusCode(404);
+                $this->render('errors.404', [], 'none');
+                return;
+            }
+            $rawPath = $verRow['file_path'];
+        }
+
+        $targetFilePath = resolve_stored_file_path($rawPath);
+
+        if (!$targetFilePath) {
+            $response->setStatusCode(404);
+            $this->render('errors.404', [], 'none');
+            return;
         }
 
         $safeTitle = preg_replace('/[^a-zA-Z0-9_\-\.]/', '_', (string) ($doc['title'] ?? 'Dokumen'));

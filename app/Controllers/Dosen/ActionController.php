@@ -139,6 +139,8 @@ class ActionController extends Controller {
             'dari_mahasiswa' => 'dari-mahasiswa'
         ];
 
+        $versions = (new \App\Models\DocumentVersion())->getByDocumentId((int) $id);
+
         $this->render('dosen.perlu-tindakan.detail', [
             'title'       => $doc['title'],
             'user'        => $user,
@@ -147,6 +149,7 @@ class ActionController extends Controller {
             'listUrl'     => $modePaths[$mode] ?? '/dosen/beranda',
             'fileUrl'     => '/dosen/perlu-tindakan/' . ($modeSlugs[$mode] ?? 'acc') . '/' . (int) $id . '/pdf',
             'document'    => $doc,
+            'versions'    => $versions,
             'breadcrumbs' => [
                 ['label' => 'Perlu Tindakan', 'url' => $modePaths[$mode] ?? '/dosen/beranda'],
                 ['label' => $modeLabels[$mode] ?? 'Detail', 'url' => $modePaths[$mode] ?? '/dosen/beranda'],
@@ -178,29 +181,41 @@ class ActionController extends Controller {
             return;
         }
 
-        $filePath = null;
-        if (!empty($doc['file_path'])) {
-            $relPath = ltrim($doc['file_path'], '/\\');
-            $candidates = [
-                BASE_PATH . '/' . $relPath,
-                BASE_PATH . '/public/' . $relPath,
-                BASE_PATH . '/storage/' . $relPath,
-                BASE_PATH . '/public/assets/docs/sample_template.pdf',
-            ];
-            foreach ($candidates as $cand) {
-                if (file_exists($cand) && is_readable($cand)) {
-                    $filePath = $cand;
-                    break;
-                }
+        if ((string) $request->input('signature_preview', '') === '1') {
+            try {
+                $pdfBytes = DocumentWorkflow::createSignaturePreviewPdf((int) $id, $userId);
+            } catch (\RuntimeException | \InvalidArgumentException $e) {
+                $response->setStatusCode(422);
+                header('Content-Type: text/plain; charset=utf-8');
+                header('Cache-Control: no-store');
+                echo $e->getMessage();
+                return;
             }
-        } else {
-            $defaultCandidate = BASE_PATH . '/public/assets/docs/sample_template.pdf';
-            if (file_exists($defaultCandidate)) {
-                $filePath = $defaultCandidate;
+
+            if (ob_get_level()) {
+                ob_end_clean();
             }
+
+            header('Content-Type: application/pdf');
+            header('Content-Disposition: inline; filename="pratinjau-tanda-tangan.pdf"');
+            header('Content-Length: ' . strlen($pdfBytes));
+            header('Cache-Control: no-store, private');
+            header('X-Content-Type-Options: nosniff');
+            echo $pdfBytes;
+            exit;
         }
 
-        if (!$filePath || !file_exists($filePath)) {
+        $requestedVersion = (int) $request->input('v', 0);
+        $rawPath = $doc['file_path'] ?? null;
+        if ($requestedVersion > 0) {
+            $verRow = (new \App\Models\DocumentVersion())->getByDocumentIdAndVersion((int) $id, $requestedVersion);
+            if ($verRow && !empty($verRow['file_path'])) {
+                $rawPath = $verRow['file_path'];
+            }
+        }
+        $filePath = resolve_stored_file_path($rawPath);
+
+        if (!$filePath) {
             $response->setStatusCode(404);
             $this->render('errors.404', [], 'none');
             return;
@@ -375,7 +390,7 @@ class ActionController extends Controller {
                         return;
                     }
                     DocumentWorkflow::requestRevisionByApprover((int) $id, (int) $doc['step_order'], $userId, $reason);
-                    Flash::set('success', 'Dokumen dikembalikan ke pemohon untuk perbaikan berkas.');
+                    Flash::set('success', 'Dokumen dikembalikan ke Staff TU untuk revisi.');
                     $this->redirect($listRedirect);
                     return;
 

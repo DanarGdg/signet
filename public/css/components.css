@@ -98,6 +98,7 @@
 }
 
 .topbar-bell-badge {
+    display: none;
     position: absolute;
     top: -2px;
     right: -2px;
@@ -264,7 +265,8 @@
     color: #166534;
 }
 
-.alert-danger {
+.alert-danger,
+.alert-error {
     background-color: var(--danger-light);
     border-left: 4px solid var(--danger);
     color: #991b1b;

@@ -8,6 +8,8 @@ use Core\Request;
 use Core\Response;
 use App\Models\DocumentTemplate;
 use App\Models\DocumentType;
+use App\Models\Submission;
+use App\Services\TemplateDetailPresenter;
 use App\Helpers\Session;
 use App\Helpers\Flash;
 
@@ -231,13 +233,32 @@ class TemplateController extends Controller {
             }
         }
 
+        $submissionModel = new Submission();
+        $docTypeId = (int) ($template['document_type_id'] ?? 1);
+        $approvalRoutes = $submissionModel->getDefaultApprovalRoutes($docTypeId);
+        $routeSteps = $submissionModel->getDefaultRouteStepsForDisplay($docTypeId, $template, $academicUnitId);
+        $editingRules = DocumentType::resolveEditingRules($template, $approvalRoutes);
+        $flowView = TemplateDetailPresenter::resolveDetailFlowPresentation($template, $routeSteps);
+
         $this->render('mahasiswa.templates.detail', [
-            'title'    => $template['name'],
-            'template' => $template,
+            'title'          => $template['name'],
+            'template'       => $template,
+            'approvalRoutes' => $approvalRoutes,
+            'routeSteps'     => $routeSteps,
+            'editingRules'   => $editingRules,
+            'flowView'       => $flowView,
         ], 'app');
     }
 
+    public function preview(Request $request, Response $response, string $id): void {
+        $this->streamTemplateFile($response, $id, true);
+    }
+
     public function download(Request $request, Response $response, string $id): void {
+        $this->streamTemplateFile($response, $id, false);
+    }
+
+    private function streamTemplateFile(Response $response, string $id, bool $inline): void {
         $templateModel = new DocumentTemplate();
         $user = Session::get('user');
         $academicUnitId = (int) ($user['academic_unit_id'] ?? 2);
@@ -249,6 +270,7 @@ class TemplateController extends Controller {
         }
 
         if (!$template) {
+            
             $standards = $this->getStandardTemplates();
             if (isset($standards[(int) $id])) {
                 $template = $standards[(int) $id];
@@ -259,59 +281,43 @@ class TemplateController extends Controller {
             }
         }
 
-        $targetFilePath = null;
-        if (!empty($template['file_path'])) {
-            $relPath = ltrim($template['file_path'], '/\\');
-            $candidate1 = BASE_PATH . '/' . $relPath;
-            $candidate2 = BASE_PATH . '/public/' . $relPath;
+        $targetFilePath = resolve_stored_file_path($template['file_path'] ?? null);
 
-            if (file_exists($candidate1) && is_readable($candidate1)) {
-                $targetFilePath = $candidate1;
-            } elseif (file_exists($candidate2) && is_readable($candidate2)) {
-                $targetFilePath = $candidate2;
-            }
+        if (!$targetFilePath) {
+            $response->setStatusCode(404);
+            $this->render('errors.404', [], 'none');
+            return;
         }
 
-        if (!$targetFilePath || !file_exists($targetFilePath)) {
-            $fallback = BASE_PATH . '/public/assets/docs/sample_template.pdf';
-            if (file_exists($fallback)) {
-                $targetFilePath = $fallback;
-            }
-        }
+        $fileName = str_replace(['"', "\r", "\n"], '', basename($targetFilePath));
+        $ext = strtolower(pathinfo($fileName, PATHINFO_EXTENSION));
+        $descriptor = DocumentTemplate::describeFileExtension($ext);
+        $mimeType = $descriptor['mime_type'];
+        $disposition = ($inline && $descriptor['inline_preview']) ? 'inline' : 'attachment';
 
-        // Fallback teks jika berkas fisik PDF belum tersedia
-        if (!$targetFilePath || !file_exists($targetFilePath)) {
-            $safeName = preg_replace('/[^a-zA-Z0-9_-]/', '_', $template['name']) . '_v' . ($template['version'] ?? '1') . '.txt';
-            header('Content-Type: text/plain; charset=utf-8');
-            header('Content-Disposition: attachment; filename="' . $safeName . '"');
-            echo "========================================================\n";
-            echo "POLITEKNIK NEGERI BATAM - TEMPLATE RESMI ELEKTRONIK\n";
-            echo "========================================================\n\n";
-            echo "Nama Dokumen  : " . $template['name'] . "\n";
-            echo "Versi         : v" . ($template['version'] ?? '1.0') . "\n";
-            echo "Unit Akademik : " . ($template['unit_name'] ?? 'Teknik Informatika') . "\n";
-            echo "Kategori      : " . ($template['type_category'] ?? 'Akademik') . "\n\n";
-            echo "INSTRUKSI PENGGUNAAN:\n";
-            echo "1. Isi bagian bertanda [ ] dengan identitas Anda.\n";
-            echo "2. JANGAN mengubah format penanda {{nomor_surat}}, {{ttd_kaprodi}}, dan {{qr_verifikasi}}.\n";
-            echo "3. Simpan dokumen sebagai format PDF sebelum diajukan ke SIGNET.\n";
-            exit;
+        $headers = [];
+        if ($disposition === 'attachment') {
+            $headers[] = 'Content-Description: File Transfer';
         }
-
-        $fileName = basename($targetFilePath);
-        if (!str_ends_with(strtolower($fileName), '.pdf') && !str_ends_with(strtolower($fileName), '.docx')) {
-            $fileName .= '.pdf';
+        $headers[] = 'Content-Type: ' . $mimeType;
+        $headers[] = 'Content-Disposition: ' . $disposition . '; filename="' . $fileName . '"';
+        $headers[] = 'Cache-Control: private, max-age=0, must-revalidate';
+        if ($disposition === 'inline') {
+            $headers[] = 'Pragma: public';
         }
+        $headers[] = 'Content-Length: ' . filesize($targetFilePath);
 
-        header('Content-Description: File Transfer');
-        header('Content-Type: application/pdf');
-        header('Content-Disposition: attachment; filename="' . $fileName . '"');
-        header('Cache-Control: private, max-age=0, must-revalidate');
-        header('Content-Length: ' . filesize($targetFilePath));
+        $this->emitFileResponse($targetFilePath, $headers);
+    }
+
+    protected function emitFileResponse(string $filePath, array $headers): void {
+        foreach ($headers as $header) {
+            header($header);
+        }
         if (ob_get_level()) {
             ob_end_clean();
         }
-        readfile($targetFilePath);
+        readfile($filePath);
         exit;
     }
 }

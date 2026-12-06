@@ -10,6 +10,9 @@ class BatchSubmissionResultViewTest {
             'testSubmissionSuccessCardRendersAndOldMetricsEliminated',
             'testBatchResultTableHorizontalScrollContainerAndColumnOrder',
             'testExcludedFilesWarningConditionalRendering',
+            'testEmptyResultDoesNotRenderExampleData',
+            'testBatchSubmissionUsesUploadedFilesAndScopedValidation',
+            'testBatchFilesMustPassServerPreflightAndPersistFirstApprover',
         ];
 
         foreach ($methods as $method) {
@@ -148,9 +151,7 @@ class BatchSubmissionResultViewTest {
         ];
 
         $htmlWithExcluded = $this->renderView(['batchResult' => $batchResultWithExcluded]);
-        $this->assertStringContains('2507419999_Unknown.pdf', $htmlWithExcluded, 'Berkas dikeluarkan harus tampil di warning');
-        $this->assertStringContains('NIM tidak ditemukan di basis data', $htmlWithExcluded, 'Alasan pengeluaran harus tampil');
-        $this->assertStringContains('batch-excluded-card', $htmlWithExcluded, 'Komponen peringatan berkas dikeluarkan harus tampil');
+        $this->assertStringNotContains('batch-excluded-card', $htmlWithExcluded, 'Blok dead code excluded_documents harus sudah dibersihkan.');
 
         // Kasus 2: Tidak ada berkas yang dilewati/dikeluarkan
         $batchResultClean = [
@@ -174,6 +175,47 @@ class BatchSubmissionResultViewTest {
 
         $htmlClean = $this->renderView(['batchResult' => $batchResultClean]);
         $this->assertStringNotContains('batch-excluded-card', $htmlClean, 'Komponen peringatan tidak boleh tampil jika tidak ada berkas dikeluarkan');
+    }
+
+    public function testEmptyResultDoesNotRenderExampleData(): void {
+        $html = $this->renderView(['batchResult' => []]);
+        $this->assertStringContains('0 dokumen berhasil diajukan', $html, 'Hasil kosong harus menampilkan nol dokumen.');
+        $this->assertStringNotContains('PGJ-2026-0000', $html, 'Hasil kosong tidak boleh membuat kode pengajuan contoh.');
+        $this->assertStringNotContains('Kajur JTIK', $html, 'Hasil kosong tidak boleh menampilkan pejabat contoh.');
+        $this->assertStringNotContains('Surat Keterangan Mahasiswa Aktif', $html, 'Hasil kosong tidak boleh menampilkan jenis dokumen contoh.');
+    }
+
+    public function testBatchSubmissionUsesUploadedFilesAndScopedValidation(): void {
+        $controller = file_get_contents(BASE_PATH . '/app/Controllers/Staff/BatchSubmissionController.php');
+        $view = file_get_contents(BASE_PATH . '/app/Views/staff/batch-submission/index.php');
+        $this->assertStringContains("\$_FILES['documents']", $controller, 'Controller harus membaca file PDF yang benar-benar diunggah.');
+        $this->assertStringContains('normalizeUploadedFiles($rawFiles)', $controller, 'File unggahan harus dinormalisasi sebelum divalidasi.');
+        $this->assertStringContains('FileUpload::scanPdfMarkers', $controller, 'Penanda harus divalidasi dari isi PDF server-side.');
+        $this->assertStringContains('findStudentByNim($nim, $context[\'student_unit_ids\'])', $controller, 'Mahasiswa harus dicari di cakupan unit staff.');
+        $this->assertStringContains('filenameStudentIdentity', $controller, 'Format nama file NIM_Nama harus diverifikasi pada server.');
+        $this->assertStringContains('normalizeStudentName($fileIdentity[\'name\'])', $controller, 'Nama pada file harus cocok dengan nama mahasiswa di database.');
+        $this->assertStringContains('normalizeStudentName(match[2])', $view, 'UI harus mengecek NIM dan nama file sebelum autofill pemohon.');
+        $this->assertStringContains('manual: file.manualSelection === true', $view, 'Pemilihan manual harus diteruskan ke validasi server.');
+        $this->assertStringNotContains('DEFAULT_ROUTES_MAP', $view, 'UI tidak boleh memakai alur contoh yang di-hardcode.');
+        $this->assertStringNotContains('FIGMA_PRESET_FILES', $view, 'UI tidak boleh menampilkan berkas demo.');
+        $this->assertStringContains('documents[]', $view, 'UI harus mengirim berkas PDF aktual.');
+    }
+
+    public function testBatchFilesMustPassServerPreflightAndPersistFirstApprover(): void {
+        $controller = file_get_contents(BASE_PATH . '/app/Controllers/Staff/BatchSubmissionController.php');
+        $routes = file_get_contents(BASE_PATH . '/config/routes.php');
+        $view = file_get_contents(BASE_PATH . '/app/Views/staff/batch-submission/index.php');
+        $this->assertStringContains('public function validate(', $controller, 'Berkas harus dapat diperiksa sebelum dibuat sebagai pengajuan.');
+        $this->assertStringContains('FileUpload::scanPdfMarkers', $controller, 'Pemeriksaan harus membaca isi PDF pada server.');
+        $this->assertStringContains('expected_markers', $controller, 'UI harus mendapat daftar penanda wajib untuk setiap berkas.');
+        $this->assertStringContains('das.approver_user_id', $controller, 'Approver langkah pertama harus tersimpan pada dokumen.');
+        $this->assertStringContains("'applicant_user_id'          => (int) \$student['user_id']", $controller, 'Dokumen massal harus terhubung ke akun mahasiswa pemohon.');
+        $this->assertStringContains("'current_step'               => 1", $controller, 'Pengajuan harus dimulai dari langkah pertama alur.');
+        $this->assertStringContains("'/staff/batch/validate'", $routes, 'Endpoint pemeriksaan awal harus terdaftar.');
+        $this->assertStringContains('validatePendingFiles()', $view, 'UI harus menjalankan preflight saat berkas atau alur berubah.');
+        $this->assertStringContains('readyCount === batchFiles.length', $view, 'Pengajuan hanya dapat dikirim jika semua berkas lolos pemeriksaan.');
+        $this->assertStringContains('batchValidationBanner', $view, 'Status pemeriksaan semua berkas harus terlihat.');
+        $this->assertStringNotContains('Diperiksa saat pengajuan', $view, 'Status penanda tidak boleh ditunda sampai tombol ajukan ditekan.');
     }
 
     // Helper assertions

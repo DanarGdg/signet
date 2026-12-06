@@ -14,10 +14,10 @@ $defaultRole = $defaultRole ?? '';
 <!-- Pencarian dan filter -->
 <!-- TODO: Pencarian, filter jabatan, dan urutan dijalankan di sisi klien (pada data dummy). Saat data dari database, kirim parameter search, role, dan sort ke server. -->
 <div class="dpt-toolbar">
-    <div class="dpt-search">
+    <form class="dpt-search" role="search" autocomplete="off" onsubmit="return false;">
         <img src="<?= asset('assets/icons/icon_search.svg') ?>" alt="" class="dpt-search-icon">
-        <input type="search" id="dptSearch" class="filter-control dpt-search-input" placeholder="Cari nama dokumen atau Pemohon" autocomplete="off" aria-label="Cari nama dokumen, NIM, atau nomor pengajuan">
-    </div>
+        <input type="search" id="dptSearch" name="dpt_search" class="filter-control dpt-search-input" placeholder="Cari nama dokumen atau Pemohon" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" aria-label="Cari nama dokumen, NIM, atau nomor pengajuan">
+    </form>
 
     <div class="dpt-filter-group">
         <select id="dptRole" class="filter-control dpt-select" aria-label="Jabatan">

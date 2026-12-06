@@ -128,7 +128,17 @@ function formatTanggalIndo($date) {
                         <td style="padding: 18px 24px; color: #475569; font-size: 16px; white-space: nowrap; min-width: 150px;"><?= formatTanggalIndo($doc['created_at']) ?></td>
                         <td style="padding: 18px 24px; color: #475569; font-size: 16px; min-width: 150px;"><?= e($doc['assigned_staff_name'] ?? 'Admin Prodi') ?></td>
                         <td style="padding: 18px 24px; color: #475569; font-size: 16px; min-width: 150px;"><?= e($doc['target_signer_name'] ?? 'Kaprodi') ?></td>
-                        <td style="padding: 18px 24px; color: #475569; font-size: 16px; white-space: nowrap; min-width: 120px;">Langkah <?= (int)($doc['current_step'] ?? 1) ?> dari 4</td>
+                        <?php
+                            $docStatus = (string) ($doc['status'] ?? 'checking_staff');
+                            $curr = (int) ($doc['current_step_display'] ?? $doc['current_step'] ?? 1);
+                            $tot  = max(1, (int) ($doc['total_steps'] ?? 1));
+                            $progressText = match (true) {
+                                $docStatus === 'signed' => "Selesai ($tot dari $tot)",
+                                in_array($docStatus, ['revision_needed', 'rejected', 'withdrawn'], true) => "Berhenti di langkah $curr dari $tot",
+                                default => "Langkah $curr dari $tot",
+                            };
+                        ?>
+                        <td style="padding: 18px 24px; color: #475569; font-size: 16px; white-space: nowrap; min-width: 120px;"><?= e($progressText) ?></td>
                         <td style="padding: 18px 24px; min-width: 120px;">
                             <?php
                                 $status = $doc['status'] ?? 'checking_staff';

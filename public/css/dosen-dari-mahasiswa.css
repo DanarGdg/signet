@@ -41,10 +41,6 @@
 }
 .dpm-applicant-name { font-weight: 600; color: #1E293B; }
 .dpm-sep { color: #5B6B82; }
-.dpm-route {
-    margin-left: 0; padding: 3px 9px; border: 1px solid #DDE3EC; border-radius: 4px;
-    background: #F1F5FA; font-size: 14px; font-weight: 500; color: #5B6B82; white-space: nowrap;
-}
 
 .dpm-date { margin: 16px 0 0; font-size: 14px; color: #0C7D9E; }
 

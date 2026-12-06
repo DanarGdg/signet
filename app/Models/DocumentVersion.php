@@ -73,4 +73,61 @@ class DocumentVersion extends Model {
         $res = $stmt->fetch();
         return $res ?: null;
     }
+
+    /**
+     * Memformat daftar versi berkas menjadi opsi dropdown berlabel peran yang seragam
+     * untuk portal Staff, Mahasiswa, dan Dosen.
+     *
+     * @param array<int, array<string, mixed>> $versions
+     * @return array<int, array<string, mixed>>
+     */
+    public static function formatVersionOptions(array $versions): array {
+        if (empty($versions)) {
+            return [];
+        }
+
+        $latestVer = 0;
+        foreach ($versions as $v) {
+            $num = (int) ($v['version_number'] ?? $v['version_no'] ?? 1);
+            if ($num > $latestVer) {
+                $latestVer = $num;
+            }
+        }
+
+        $options = [];
+        foreach ($versions as $v) {
+            $verNum = (int) ($v['version_number'] ?? $v['version_no'] ?? 1);
+            $role = strtolower(trim((string) ($v['uploader_role'] ?? '')));
+            $isFinal = !empty($v['is_final']);
+
+            if ($isFinal) {
+                $roleLabel = 'Dokumen Sah (Final)';
+            } elseif (in_array($role, ['staff_tu', 'admin', 'master_admin'], true)) {
+                $roleLabel = 'Perbaikan Staff TU';
+            } elseif ($verNum === 1) {
+                $roleLabel = 'Pengajuan Awal';
+            } elseif ($role === 'dosen') {
+                $roleLabel = 'Revisi Dosen';
+            } else {
+                $roleLabel = 'Revisi Pemohon';
+            }
+
+            $isLatest = ($verNum === $latestVer);
+            $options[] = [
+                'version_number' => $verNum,
+                'label'          => "v{$verNum} — {$roleLabel}" . ($isLatest ? ' (Terbaru)' : ''),
+                'role_label'     => $roleLabel,
+                'is_latest'      => $isLatest,
+                'is_final'       => $isFinal,
+                'file_path'      => (string) ($v['file_path'] ?? ''),
+                'file_size'      => (int) ($v['file_size'] ?? 0),
+                'uploader_role'  => $role,
+                'uploader_name'  => (string) ($v['uploader_name'] ?? ''),
+                'note'           => (string) ($v['note'] ?? $v['change_notes'] ?? ''),
+                'created_at'     => (string) ($v['created_at'] ?? ''),
+            ];
+        }
+
+        return $options;
+    }
 }

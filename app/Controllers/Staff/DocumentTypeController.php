@@ -10,6 +10,7 @@ use App\Models\DocumentType;
 use App\Models\DocumentTemplate;
 use App\Helpers\Flash;
 use App\Helpers\FileUpload;
+use App\Helpers\AuditLog;
 
 /**
  * Controller untuk Staff TU:
@@ -17,6 +18,12 @@ use App\Helpers\FileUpload;
  * Sesuai Desain Figma Wrapper #277:1250, #244:2, & #255:1344, ADR 0003, dan ADR 0008.
  */
 class DocumentTypeController extends Controller {
+    public const TTD_MARKER_ROLE_MAP = [
+        'kajur' => 'Kajur',
+        'kaprodi' => 'Kaprodi',
+        'sekjur' => 'Sekretaris Jurusan',
+        'sekretaris_jurusan' => 'Sekretaris Jurusan',
+    ];
 
     /**
      * Memeriksa hak akses: Hanya Staff TU berkategori Admin Jurusan yang boleh mengakses.
@@ -61,15 +68,16 @@ class DocumentTypeController extends Controller {
         $search = $request->input('search');
         $category = $request->input('category');
         $status = $request->input('status', 'all');
+        $perPage = 10;
+        $requestedPage = max(1, (int) $request->input('page', 1));
 
         $typeModel = new DocumentType();
-        if ($request->input('empty') === '1' || $status === 'empty') {
-            $types = [];
-            $counts = ['total' => 0, 'active' => 0, 'inactive' => 0];
-        } else {
-            $types = $typeModel->getStaffDocumentTypes($search, $category, $status, $managedUnitIds);
-            $counts = $typeModel->getStaffCounts($search, $category, $managedUnitIds);
-        }
+        $allFilteredTypes = $typeModel->getStaffDocumentTypes($search, $category, $status, $managedUnitIds);
+        $filteredCount = count($allFilteredTypes);
+        $totalPages = max(1, (int) ceil($filteredCount / $perPage));
+        $currentPage = min($requestedPage, $totalPages);
+        $types = array_slice($allFilteredTypes, ($currentPage - 1) * $perPage, $perPage);
+        $counts = $typeModel->getStaffCounts($search, $category, $managedUnitIds);
 
         $this->render('staff.document-types.index', [
             'title'         => 'Jenis Dokumen',
@@ -81,6 +89,10 @@ class DocumentTypeController extends Controller {
             'totalCount'    => $counts['total'],
             'activeCount'   => $counts['active'],
             'inactiveCount' => $counts['inactive'],
+            'filteredCount' => $filteredCount,
+            'currentPage'   => $currentPage,
+            'totalPages'    => $totalPages,
+            'perPage'       => $perPage,
         ], 'staff');
     }
 
@@ -100,6 +112,7 @@ class DocumentTypeController extends Controller {
             'units'            => $typeModel->getManagedUnits((int) $user['academic_unit_id']),
             'defaultUnitId'    => (int) $user['academic_unit_id'],
             'defaultUnitType'  => (string) ($user['academic_unit_type'] ?? 'jurusan'),
+            'structuralRoles'  => $typeModel->getStructuralRoleOptions(),
         ], 'staff');
     }
 
@@ -140,12 +153,15 @@ class DocumentTypeController extends Controller {
         }
 
         try {
-            $newId = $typeModel->createType([
-                'name'             => $name,
-                'description'      => $description,
-                'review_scope'     => $reviewScope,
-                'academic_unit_id' => $academicUnitId,
-            ]);
+            $newId = $typeModel->createType(array_merge([
+                'name'                => $name,
+                'functional_category' => trim((string) $request->input('category', '')),
+                'description'         => $description,
+                'review_scope'        => $reviewScope,
+                'academic_unit_id'    => $academicUnitId,
+                'workflow_steps'      => (array) $request->input('workflow_steps', []),
+                'workflow_actions'    => (array) $request->input('workflow_actions', []),
+            ], $this->extractRulesPayload($request)));
         } catch (\InvalidArgumentException $e) {
             Flash::set('danger', $e->getMessage());
             $this->redirect('/staff/document-types/create');
@@ -183,6 +199,26 @@ class DocumentTypeController extends Controller {
             ]);
         }
 
+        $workflowSteps = array_values(array_filter(array_map('trim', (array) $request->input('workflow_steps', []))));
+        $savedSteps = $typeModel->getApprovalRouteStepLabels($newId);
+        $effectiveAfter = !empty($savedSteps) ? $savedSteps : $workflowSteps;
+        $flowAfter = array_map(static fn(string $step): array => ['name' => $step, 'status' => 'added'], $effectiveAfter);
+        AuditLog::log(
+            'UPDATE_FLOW',
+            "Menambahkan jenis dokumen & rute persetujuan default: {$name}",
+            null,
+            (int) ($user['user_id'] ?? $user['id'] ?? 0) ?: null,
+            $academicUnitId,
+            [
+                'subtab'           => 'alur_default',
+                'document_type_id' => $newId,
+                'name'             => $name,
+                'flow_before'      => [],
+                'flow_after'       => $flowAfter,
+                'alasan'           => 'Penambahan master jenis dokumen dan rute persetujuan default',
+            ]
+        );
+
         Flash::set('success', 'Jenis dokumen "' . $name . '" berhasil ditambahkan.');
         $this->redirect('/staff/document-types');
     }
@@ -211,8 +247,9 @@ class DocumentTypeController extends Controller {
                 ['label' => 'Jenis Dokumen', 'url' => '/staff/document-types'],
                 ['label' => $docName, 'url' => null],
             ],
-            'type'        => $type,
-            'units'       => $typeModel->getManagedUnits((int) $user['academic_unit_id']),
+            'type'            => $type,
+            'units'           => $typeModel->getManagedUnits((int) $user['academic_unit_id']),
+            'structuralRoles' => $typeModel->getStructuralRoleOptions(),
         ], 'staff');
     }
 
@@ -225,11 +262,13 @@ class DocumentTypeController extends Controller {
         $typeModel = new DocumentType();
         $managedUnitIds = $typeModel->getManagedUnitIds((int) $user['academic_unit_id']);
 
-        if ($typeModel->getTypeWithRoute($typeId, $managedUnitIds) === null) {
+        $beforeType = $typeModel->getTypeWithRoute($typeId, $managedUnitIds);
+        if ($beforeType === null) {
             Flash::set('danger', 'Jenis dokumen tidak ditemukan atau berada di luar kewenangan Anda.');
             $this->redirect('/staff/document-types');
             return;
         }
+        $beforeStepLabels = $typeModel->getApprovalRouteStepLabels($typeId);
 
         $name = trim((string) $request->input('name', ''));
         $description = trim((string) $request->input('description', ''));
@@ -256,12 +295,15 @@ class DocumentTypeController extends Controller {
         }
 
         try {
-            $typeModel->updateType($typeId, [
-                'name'             => $name,
-                'description'      => $description,
-                'review_scope'     => $reviewScope,
-                'academic_unit_id' => $academicUnitId,
-            ], $managedUnitIds);
+            $typeModel->updateType($typeId, array_merge([
+                'name'                => $name,
+                'functional_category' => trim((string) $request->input('category', '')),
+                'description'         => $description,
+                'review_scope'        => $reviewScope,
+                'academic_unit_id'    => $academicUnitId,
+                'workflow_steps'      => (array) $request->input('workflow_steps', []),
+                'workflow_actions'    => (array) $request->input('workflow_actions', []),
+            ], $this->extractRulesPayload($request)), $managedUnitIds);
         } catch (\InvalidArgumentException $e) {
             Flash::set('danger', $e->getMessage());
             $this->redirect('/staff/document-types/' . $typeId . '/edit');
@@ -272,6 +314,30 @@ class DocumentTypeController extends Controller {
             $this->redirect('/staff/document-types/' . $typeId . '/edit');
             return;
         }
+
+        $workflowSteps = array_values(array_filter(array_map('trim', (array) $request->input('workflow_steps', []))));
+        $savedAfterSteps = $typeModel->getApprovalRouteStepLabels($typeId);
+        $effectiveAfter = !empty($savedAfterSteps) ? $savedAfterSteps : $workflowSteps;
+        $beforeSteps = array_map(
+            static fn(string $label): array => ['name' => $label, 'status' => 'normal'],
+            $beforeStepLabels
+        );
+        $afterSteps = array_map(static fn(string $step): array => ['name' => $step, 'status' => 'modified'], $effectiveAfter);
+        AuditLog::log(
+            'UPDATE_FLOW',
+            "Memperbarui jenis dokumen & rute persetujuan default: {$name}",
+            null,
+            (int) ($user['user_id'] ?? $user['id'] ?? 0) ?: null,
+            $academicUnitId,
+            [
+                'subtab'           => 'alur_default',
+                'document_type_id' => $typeId,
+                'name'             => $name,
+                'flow_before'      => $beforeSteps,
+                'flow_after'       => $afterSteps,
+                'alasan'           => 'Pembaruan konfigurasi jenis dokumen dan rute persetujuan default',
+            ]
+        );
 
         Flash::set('success', 'Perubahan jenis dokumen "' . $name . '" berhasil disimpan.');
         $this->redirect('/staff/document-types');
@@ -304,7 +370,8 @@ class DocumentTypeController extends Controller {
         $typeModel = new DocumentType();
         $managedUnitIds = $typeModel->getManagedUnitIds((int) $user['academic_unit_id']);
 
-        if ($typeModel->getTypeWithRoute($typeId, $managedUnitIds) === null) {
+        $beforeType = $typeModel->getTypeWithRoute($typeId, $managedUnitIds);
+        if ($beforeType === null) {
             Flash::set('danger', 'Jenis dokumen tidak ditemukan atau berada di luar kewenangan Anda.');
             $this->redirect('/staff/document-types');
             return;
@@ -336,12 +403,17 @@ class DocumentTypeController extends Controller {
     public function validateWorkflowStepsAndMarkers(Request $request): ?string {
         $workflowSteps = (array) $request->input('workflow_steps', []);
         if (!empty($workflowSteps)) {
-            $normalizedSteps = array_filter(array_map('trim', $workflowSteps));
-            $roleCounts = array_count_values($normalizedSteps);
-            foreach ($roleCounts as $role => $count) {
-                if ($count > 1) {
+            $seen = [];
+            foreach ($workflowSteps as $rawStep) {
+                $role = trim((string) $rawStep);
+                if ($role === '') {
+                    continue;
+                }
+                $key = mb_strtolower($role);
+                if (isset($seen[$key])) {
                     return 'Alur tidak valid: jabatan ganda. Jabatan "' . $role . '" sudah ada di alur ini.';
                 }
+                $seen[$key] = true;
             }
         }
 
@@ -355,25 +427,114 @@ class DocumentTypeController extends Controller {
         }
 
         if (!empty($_FILES['template_file']['tmp_name']) && is_uploaded_file($_FILES['template_file']['tmp_name'])) {
-            $content = @file_get_contents($_FILES['template_file']['tmp_name']) ?: '';
-            $fileMarkers = FileUpload::extractMarkers($content);
-            $markersList = array_values(array_unique(array_merge($markersList, $fileMarkers)));
+            try {
+                $fileMarkers = FileUpload::extractDocxMarkers($_FILES['template_file']['tmp_name']);
+                $markersList = array_values(array_unique(array_merge($markersList, $fileMarkers)));
+            } catch (\InvalidArgumentException | \RuntimeException $e) {
+                return $e->getMessage();
+            }
         }
 
-        if (in_array('{{ttd_kajur}}', $markersList, true) || in_array('ttd_kajur', $markersList, true)) {
-            $hasKajurSigner = false;
-            foreach ($workflowSteps as $step) {
-                if (stripos($step, 'Kajur') !== false) {
-                    $hasKajurSigner = true;
-                    break;
+        $workflowActions = (array) $request->input('workflow_actions', []);
+        if (!empty($workflowSteps)) {
+            foreach ($markersList as $marker) {
+                $normalized = mb_strtolower(trim((string) $marker, "{}\t\n\r "));
+                if (!str_starts_with($normalized, 'ttd_')) {
+                    continue;
                 }
-            }
-            // Jika ada langkah yang ditentukan dan tidak ada langkah Tanda Tangan Kajur
-            if (!empty($workflowSteps) && !$hasKajurSigner) {
-                return 'Penanda tidak cocok: {{ttd_kajur}} ada di template tetapi tidak ada langkah Tanda Tangan untuk Kajur.';
+                $roleSlug = substr($normalized, 4);
+                if ($roleSlug === '') {
+                    continue;
+                }
+                $expectedRole = self::TTD_MARKER_ROLE_MAP[$roleSlug] ?? ucwords(str_replace('_', ' ', $roleSlug));
+
+                $hasSigner = false;
+                foreach ($workflowSteps as $idx => $step) {
+                    $action = strtolower(trim((string) ($workflowActions[$idx] ?? 'sign')));
+                    if ($action !== 'sign') {
+                        continue;
+                    }
+                    if (stripos((string) $step, $expectedRole) !== false) {
+                        $hasSigner = true;
+                        break;
+                    }
+                }
+                if (!$hasSigner) {
+                    $formattedMarker = '{{' . $normalized . '}}';
+                    return 'Penanda tidak cocok: ' . $formattedMarker . ' ada di template tetapi tidak ada langkah Tanda Tangan untuk ' . $expectedRole . '.';
+                }
             }
         }
 
         return null;
+    }
+
+    /**
+     * Memindai berkas .docx yang diunggah dan mengembalikan status HTTP beserta payload JSON.
+     *
+     * @return array{status: int, payload: array<string, mixed>}
+     */
+    public function extractTemplateUploadPayload(): array {
+        if (empty($_FILES['template_file']) || ($_FILES['template_file']['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK) {
+            return [
+                'status'  => 422,
+                'payload' => [
+                    'success' => false,
+                    'error'   => 'Berkas template .docx tidak ditemukan atau gagal diunggah.',
+                ],
+            ];
+        }
+
+        $tmpPath = (string) ($_FILES['template_file']['tmp_name'] ?? '');
+        $origName = (string) ($_FILES['template_file']['name'] ?? '');
+        $ext = strtolower(pathinfo($origName, PATHINFO_EXTENSION));
+        if ($ext !== 'docx') {
+            return [
+                'status'  => 422,
+                'payload' => [
+                    'success' => false,
+                    'error'   => 'Format berkas harus .docx.',
+                ],
+            ];
+        }
+
+        try {
+            $markers = FileUpload::extractDocxMarkers($tmpPath);
+            return [
+                'status'  => 200,
+                'payload' => [
+                    'success' => true,
+                    'markers' => $markers,
+                ],
+            ];
+        } catch (\InvalidArgumentException | \RuntimeException $e) {
+            return [
+                'status'  => 422,
+                'payload' => [
+                    'success' => false,
+                    'error'   => $e->getMessage(),
+                ],
+            ];
+        }
+    }
+
+    /**
+     * Endpoint AJAX untuk memindai berkas .docx yang diunggah dan mengembalikan daftar penanda sistem.
+     */
+    public function validateTemplateUpload(Request $request, Response $response): void {
+        $result = $this->extractTemplateUploadPayload();
+        $response->json($result['payload'], $result['status']);
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function extractRulesPayload(Request $request): array {
+        return [
+            'editable_rules'      => $request->input('editable_rules', ''),
+            'restricted_rules'    => $request->input('restricted_rules', ''),
+            'format_rules'        => $request->input('format_rules', ''),
+            'system_placeholders' => $request->input('template_markers', ''),
+        ];
     }
 }

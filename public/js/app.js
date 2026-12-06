@@ -3,20 +3,75 @@
  */
 
 document.addEventListener('DOMContentLoaded', function () {
-    // 1. Mobile Sidebar Toggle
+    // 1. Mobile Sidebar Toggle, Backdrop & Scroll Lock
     const toggleBtn = document.querySelector('.sidebar-toggle-btn');
     const sidebar = document.querySelector('.sidebar');
+    const backdrop = document.getElementById('sidebarBackdrop');
+
+    window.openMobileSidebar = function () {
+        if (!sidebar) return;
+        sidebar.classList.add('open');
+        if (backdrop) backdrop.classList.add('active');
+        document.body.classList.add('sidebar-open');
+        if (toggleBtn) toggleBtn.setAttribute('aria-expanded', 'true');
+    };
+
+    window.closeMobileSidebar = function () {
+        if (!sidebar) return;
+        sidebar.classList.remove('open');
+        if (backdrop) backdrop.classList.remove('active');
+        document.body.classList.remove('sidebar-open');
+        if (toggleBtn) toggleBtn.setAttribute('aria-expanded', 'false');
+    };
+
+    window.toggleMobileSidebar = function () {
+        if (!sidebar) return;
+        if (sidebar.classList.contains('open')) {
+            window.closeMobileSidebar();
+        } else {
+            window.openMobileSidebar();
+        }
+    };
 
     if (toggleBtn && sidebar) {
-        toggleBtn.addEventListener('click', function () {
-            sidebar.classList.toggle('open');
+        toggleBtn.setAttribute('aria-expanded', 'false');
+        toggleBtn.addEventListener('click', function (e) {
+            e.stopPropagation();
+            window.toggleMobileSidebar();
         });
 
         // Tutup sidebar saat klik di luar area mobile
         document.addEventListener('click', function (e) {
             if (!sidebar.contains(e.target) && !toggleBtn.contains(e.target) && sidebar.classList.contains('open')) {
-                sidebar.classList.remove('open');
+                window.closeMobileSidebar();
             }
+        });
+
+        // Tutup sidebar saat menekan tombol Escape
+        document.addEventListener('keydown', function (e) {
+            if (e.key === 'Escape' && sidebar.classList.contains('open')) {
+                window.closeMobileSidebar();
+            }
+        });
+
+        // Tutup sidebar saat memilih tautan menu pada viewport mobile (kecuali toggle submenu/accordion)
+        sidebar.querySelectorAll('a[href]').forEach(function (link) {
+            link.addEventListener('click', function () {
+                const href = (link.getAttribute('href') || '').trim();
+                const onclickAttr = link.getAttribute('onclick') || '';
+                const isSubmenuToggle =
+                    href === '#' ||
+                    href.startsWith('javascript:') ||
+                    onclickAttr.includes('toggleSidebarSubmenu');
+
+                if (isSubmenuToggle) {
+                    return;
+                }
+
+                if (window.innerWidth <= 992 && sidebar.classList.contains('open')) {
+                    window.closeMobileSidebar();
+                }
+            });
         });
     }
 
@@ -110,14 +165,13 @@ window.showLoading = function(message = 'Memproses berkas dokumen...') {
         overlay.className = 'signet-loading-overlay';
         overlay.innerHTML = `
             <div class="signet-spinner-large"></div>
-            <p id="globalLoadingMessage" style="font-size: 15px; font-weight: 600; margin: 0; letter-spacing: 0.02em;">${message}</p>
+            <p id="globalLoadingMessage" style="font-size: 15px; font-weight: 600; margin: 0; letter-spacing: 0.02em;"></p>
             <p style="font-size: 12px; color: rgba(255, 255, 255, 0.75); margin: 0;">Mohon jangan menutup atau memuat ulang halaman.</p>
         `;
         document.body.appendChild(overlay);
-    } else {
-        const msgEl = document.getElementById('globalLoadingMessage');
-        if (msgEl) msgEl.textContent = message;
     }
+    const msgEl = document.getElementById('globalLoadingMessage');
+    if (msgEl) msgEl.textContent = String(message ?? '');
     overlay.classList.add('active');
 };
 
@@ -126,21 +180,6 @@ window.hideLoading = function() {
     if (overlay) {
         overlay.classList.remove('active');
     }
-};
-
-// Kontrol Toggle Sidebar Mobile
-window.toggleMobileSidebar = function() {
-    const sidebar = document.querySelector('.sidebar');
-    const backdrop = document.getElementById('sidebarBackdrop');
-    if (sidebar) sidebar.classList.toggle('open');
-    if (backdrop) backdrop.classList.toggle('active');
-};
-
-window.closeMobileSidebar = function() {
-    const sidebar = document.querySelector('.sidebar');
-    const backdrop = document.getElementById('sidebarBackdrop');
-    if (sidebar) sidebar.classList.remove('open');
-    if (backdrop) backdrop.classList.remove('active');
 };
 
 // Kontrol Dropdown Notifikasi Topbar
@@ -158,20 +197,24 @@ window.toggleNotificationDropdown = function(event) {
     }
 };
 
+function updateNotificationBadge(unreadCount) {
+    const badge = document.getElementById('notifBadge');
+    if (!badge) return;
+    const count = Number(unreadCount) || 0;
+    badge.textContent = '';
+    badge.style.display = count > 0 ? 'block' : 'none';
+    const wrapper = badge.closest('.topbar-notification');
+    if (wrapper) {
+        wrapper.setAttribute('title', count > 0 ? `${count} notifikasi belum dibaca` : 'Notifikasi');
+    }
+}
+
 window.loadNotificationCount = async function() {
     try {
         const res = await fetch('/api/notifications');
         if (!res.ok) return;
         const data = await res.json();
-        const badge = document.getElementById('notifBadge');
-        if (badge) {
-            if (data.unread_count > 0) {
-                badge.textContent = data.unread_count > 9 ? '9+' : data.unread_count;
-                badge.style.display = 'flex';
-            } else {
-                badge.style.display = 'none';
-            }
-        }
+        updateNotificationBadge(data.unread_count);
     } catch (e) {
         // Silently fail for background check
     }
@@ -186,15 +229,7 @@ window.fetchNotificationsList = async function() {
         if (!res.ok) throw new Error('Gagal memuat notifikasi');
         const data = await res.json();
 
-        const badge = document.getElementById('notifBadge');
-        if (badge) {
-            if (data.unread_count > 0) {
-                badge.textContent = data.unread_count > 9 ? '9+' : data.unread_count;
-                badge.style.display = 'flex';
-            } else {
-                badge.style.display = 'none';
-            }
-        }
+        updateNotificationBadge(data.unread_count);
 
         if (!data.notifications || data.notifications.length === 0) {
             container.innerHTML = `

@@ -9,7 +9,533 @@ use PDO;
 class DocumentType extends Model {
     protected string $table = 'document_types';
 
-    private const REVIEW_SCOPES = ['prodi', 'jurusan', 'dosen'];
+    public const CATEGORY_PEJABAT = 'pejabat';
+    public const CATEGORY_LANGSUNG_DOSEN = 'langsung_dosen';
+    public const CATEGORY_TANDA_TANGAN_MANDIRI = 'tanda_tangan_mandiri';
+
+    public const REVIEW_SCOPE_PRODI = 'prodi';
+    public const REVIEW_SCOPE_JURUSAN = 'jurusan';
+    public const REVIEW_SCOPE_NONE = 'none';
+    public const REVIEW_SCOPE_DOSEN = 'dosen';
+
+    public const CODE_LAINNYA_DOSEN = 'SYS-LAINNYA-DOSEN';
+
+    public const FLOW_STEP_DIPERIKSA_TU = 'Diperiksa TU';
+    public const FLOW_STEP_DOSEN_TUJUAN = 'Dosen Tujuan';
+    public const FLOW_STEP_TANDA_TANGAN_MANDIRI = 'Tanda Tangan Mandiri';
+
+    private const REVIEW_SCOPES = [
+        self::REVIEW_SCOPE_PRODI,
+        self::REVIEW_SCOPE_JURUSAN,
+        self::REVIEW_SCOPE_NONE,
+        self::REVIEW_SCOPE_DOSEN,
+    ];
+
+    /**
+     * Definisi terpusat untuk kategori alur non-pejabat agar langkah katalog,
+     * stepper tampilan pengajuan/detail, subjudul, dan CTA selalu bersumber dari satu peta.
+     *
+     * @var array<string, array{
+     *     default_step_label: string,
+     *     prefer_route_labels: bool,
+     *     display_steps: array<int, array<string, mixed>>,
+     *     flow_subtitle: string,
+     *     primary_action_path: ?string,
+     *     primary_action_label: ?string
+     * }>
+     */
+    private const NON_PEJABAT_CATEGORY_META = [
+        self::CATEGORY_TANDA_TANGAN_MANDIRI => [
+            'default_step_label'   => self::FLOW_STEP_TANDA_TANGAN_MANDIRI,
+            'prefer_route_labels'  => false,
+            'display_steps'        => [
+                ['label' => self::FLOW_STEP_TANDA_TANGAN_MANDIRI, 'sub' => 'Mahasiswa',                   'type' => 'current', 'badge' => 'Tanda Tangan'],
+                ['label' => 'Selesai',                            'sub' => 'Dokumen sah bertanda tangan', 'type' => 'end',     'badge' => null],
+            ],
+            'flow_subtitle'        => 'Tanda tangan mandiri oleh Anda',
+            'primary_action_path'  => '/self-sign/create',
+            'primary_action_label' => 'Tandatangani Sendiri',
+        ],
+        self::CATEGORY_LANGSUNG_DOSEN => [
+            'default_step_label'   => self::FLOW_STEP_DOSEN_TUJUAN,
+            'prefer_route_labels'  => true,
+            'display_steps'        => [
+                ['label' => self::FLOW_STEP_DOSEN_TUJUAN, 'sub' => 'Menunggu pemilihan dosen', 'type' => 'current', 'badge' => 'Tanda Tangan', 'is_dosen_target' => true],
+                ['label' => 'Selesai',                    'sub' => 'Dokumen dapat diunduh',    'type' => 'end',     'badge' => null],
+            ],
+            'flow_subtitle'        => 'Dosen tujuan dipilih saat pengajuan',
+            'primary_action_path'  => null,
+            'primary_action_label' => null,
+        ],
+    ];
+
+    /**
+     * Mengembalikan definisi metadata alur untuk kategori non-pejabat,
+     * atau null untuk jalur pejabat (default).
+     *
+     * @return array{
+     *     default_step_label: string,
+     *     prefer_route_labels: bool,
+     *     display_steps: array<int, array<string, mixed>>,
+     *     flow_subtitle: string,
+     *     primary_action_path: ?string,
+     *     primary_action_label: ?string
+     * }|null
+     */
+    public static function getNonPejabatCategoryMeta(string $category): ?array {
+        $normalized = strtolower(trim($category));
+        return self::NON_PEJABAT_CATEGORY_META[$normalized] ?? null;
+    }
+
+    /**
+     * Menyelesaikan kategori jalur Jenis Dokumen secara konsisten dari kunci 'category'
+     * maupun alias 'type_category' (termasuk fallback aman saat bernilai string kosong '').
+     *
+     * @param array<string, mixed>|null $docType
+     */
+    public static function resolveCategory(?array $docType, string $default = ''): string {
+        if ($docType === null) {
+            return $default;
+        }
+        foreach (['category', 'type_category'] as $key) {
+            $value = strtolower(trim((string) ($docType[$key] ?? '')));
+            if ($value !== '') {
+                return $value;
+            }
+        }
+        return $default;
+    }
+
+    /**
+     * Mengembalikan Lingkup Pemeriksaan Staff TU ('prodi' | 'jurusan') bila Jenis Dokumen
+     * melalui pemeriksaan TU, atau null untuk jalur non-pejabat / lingkup selain prodi/jurusan.
+     *
+     * @param array<string, mixed>|null $docType
+     */
+    public static function resolveTuReviewScope(?array $docType, string $defaultReviewScope = ''): ?string {
+        $docCategory = self::resolveCategory($docType);
+        if (in_array($docCategory, [self::CATEGORY_TANDA_TANGAN_MANDIRI, self::CATEGORY_LANGSUNG_DOSEN], true)) {
+            return null;
+        }
+
+        $reviewScope = strtolower(trim((string) ($docType['review_scope'] ?? $defaultReviewScope)));
+        return in_array($reviewScope, [self::REVIEW_SCOPE_PRODI, self::REVIEW_SCOPE_JURUSAN], true)
+            ? $reviewScope
+            : null;
+    }
+
+    /**
+     * Menyaring dan menormalisasi daftar label tahapan rute persetujuan.
+     *
+     * @param array<int, mixed> $labels
+     * @return string[]
+     */
+    private static function normalizeStepLabels(array $labels): array {
+        return array_values(array_filter(array_map(
+            static fn ($label): string => trim((string) $label),
+            $labels
+        ), static fn (string $label): bool => $label !== ''));
+    }
+
+    /**
+     * Membangun urutan label langkah alur pengesahan default berdasarkan kategori Jenis Dokumen,
+     * Lingkup Pemeriksaan, dan label Rute Persetujuan Default dari database (tanpa fallback Kaprodi -> Kajur).
+     *
+     * @param array<string, mixed> $docType
+     * @param string[] $routeLabels
+     * @return string[]
+     */
+    public static function resolveDefaultFlowStepLabels(array $docType, array $routeLabels = []): array {
+        $category = self::resolveCategory($docType, self::CATEGORY_PEJABAT);
+        $cleanLabels = self::normalizeStepLabels($routeLabels);
+
+        $nonPejabatMeta = self::getNonPejabatCategoryMeta($category);
+        if ($nonPejabatMeta !== null) {
+            if ($nonPejabatMeta['prefer_route_labels'] && $cleanLabels !== []) {
+                return $cleanLabels;
+            }
+            return [$nonPejabatMeta['default_step_label']];
+        }
+
+        $steps = self::resolveTuReviewScope($docType) !== null ? [self::FLOW_STEP_DIPERIKSA_TU] : [];
+        return array_merge($steps, $cleanLabels);
+    }
+
+    /**
+     * Menguraikan nilai aturan/penanda (JSON array atau string berpemisah baris/koma) menjadi array string bersih.
+     *
+     * @return string[]
+     */
+    public function decodeTemplateRules(mixed $raw): array {
+        return self::parseRuleItems($raw, true);
+    }
+
+    /**
+     * Menyandikan daftar aturan/penanda menjadi JSON array string, atau NULL jika kosong.
+     */
+    public function encodeTemplateRules(mixed $raw): ?string {
+        return $this->encodeMarkerList($raw);
+    }
+
+    /**
+     * Menyandikan aturan per baris (tanpa memecah koma) menjadi JSON array atau NULL.
+     */
+    public function encodeRuleLines(mixed $raw): ?string {
+        return $this->encodeNormalized(self::parseRuleItems($raw, false));
+    }
+
+    /**
+     * Menyandikan daftar penanda (dipisah baris baru atau koma) menjadi JSON array atau NULL.
+     */
+    public function encodeMarkerList(mixed $raw): ?string {
+        return $this->encodeNormalized(self::parseRuleItems($raw, true));
+    }
+
+    /**
+     * @param string[] $items
+     */
+    private function encodeNormalized(array $items): ?string {
+        return $items === [] ? null : json_encode($items, JSON_UNESCAPED_UNICODE);
+    }
+
+    /**
+     * @param array<string, mixed> $data
+     * @param array<string, mixed>|null $fallback
+     * @return array<string, ?string>
+     */
+    private function encodeRuleColumns(array $data, ?array $fallback = null): array {
+        $lineColumns = ['editable_rules', 'restricted_rules', 'format_rules'];
+        $encoded = [];
+        foreach ($lineColumns as $col) {
+            $encoded[$col] = array_key_exists($col, $data)
+                ? $this->encodeRuleLines($data[$col])
+                : ($fallback[$col] ?? null);
+        }
+        $encoded['system_placeholders'] = array_key_exists('system_placeholders', $data)
+            ? $this->encodeMarkerList($data['system_placeholders'])
+            : ($fallback['system_placeholders'] ?? null);
+
+        return $encoded;
+    }
+
+    /**
+     * Menguraikan nilai aturan/penanda (array, JSON array, atau string berpemisah baris/koma)
+     * menjadi daftar string bersih tanpa elemen kosong.
+     *
+     * @return string[]
+     */
+    public static function parseRuleItems(mixed $raw, bool $splitByComma = true): array {
+        if (is_array($raw)) {
+            $items = $raw;
+        } elseif (is_string($raw) && trim($raw) !== '') {
+            $decoded = json_decode($raw, true);
+            if (is_array($decoded)) {
+                $items = $decoded;
+            } else {
+                $pattern = $splitByComma ? '/[\r\n,]+/' : '/[\r\n]+/';
+                $items = preg_split($pattern, $raw) ?: [];
+            }
+        } else {
+            return [];
+        }
+
+        return array_values(array_filter(array_map(
+            static fn ($item): string => trim((string) $item),
+            $items
+        ), static fn (string $item): bool => $item !== ''));
+    }
+
+    /**
+     * Menguraikan keempat kolom aturan template (editable_rules, restricted_rules,
+     * format_rules, system_placeholders) dalam satu pintu.
+     *
+     * @param array<string, mixed> $row
+     * @return array{
+     *     editable_rules: string[],
+     *     restricted_rules: string[],
+     *     format_rules: string[],
+     *     system_placeholders: string[]
+     * }
+     */
+    public static function parseRuleColumns(array $row, string $prefix = '', mixed $overridePlaceholders = null): array {
+        $overrideList = self::parseRuleItems($overridePlaceholders, true);
+        $fallbackList = self::parseRuleItems($row[$prefix . 'system_placeholders'] ?? null, true);
+
+        return [
+            'editable_rules'      => self::parseRuleItems($row[$prefix . 'editable_rules'] ?? null, false),
+            'restricted_rules'    => self::parseRuleItems($row[$prefix . 'restricted_rules'] ?? null, false),
+            'format_rules'        => self::parseRuleItems($row[$prefix . 'format_rules'] ?? null, false),
+            'system_placeholders' => $overrideList !== [] ? $overrideList : $fallbackList,
+        ];
+    }
+
+    /**
+     * Menyiapkan data domain kartu Aturan Pengeditan murni dari basis data:
+     * daftar aturan terurai, daftar token penanda beserta label jabatan penandatangan
+     * (action_type = 'sign') dari approval_routes bila relevan, serta lingkup pemeriksaan TU
+     * ('prodi' | 'jurusan' | null) tanpa teks UI hardcoded.
+     *
+     * @param array<string, mixed> $docType
+     * @param array<int, array<string, mixed>> $approvalRoutes
+     * @return array{
+     *     editable_rules: string[],
+     *     restricted_rules: string[],
+     *     format_rules: string[],
+     *     placeholder_items: array<int, array{token: string, role_label: ?string}>,
+     *     tu_review_scope: ?string
+     * }
+     */
+    public static function resolveEditingRules(array $docType, array $approvalRoutes = []): array {
+        $rules = self::parseRuleColumns($docType);
+
+        $roleByToken = [];
+        $dosenRoleLabel = null;
+        foreach ($approvalRoutes as $route) {
+            if (($route['role_type'] ?? '') === 'staff_tu' || ($route['action_type'] ?? '') !== 'sign') {
+                continue;
+            }
+            $roleLabel = trim((string) ($route['role_label'] ?? ''));
+            if ($roleLabel === '') {
+                continue;
+            }
+            $marker = self::signatureMarkerForRole($roleLabel);
+            if (!isset($roleByToken[$marker])) {
+                $roleByToken[$marker] = $roleLabel;
+            }
+            if ($dosenRoleLabel === null && str_contains(strtolower($roleLabel), 'dosen')) {
+                $dosenRoleLabel = $roleLabel;
+            }
+        }
+
+        $placeholderItems = [];
+        foreach ($rules['system_placeholders'] as $token) {
+            $normalizedToken = strtolower($token);
+            $roleLabel = $roleByToken[$normalizedToken] ?? null;
+            if ($roleLabel === null && $normalizedToken === '{{ttd_dosen}}' && $dosenRoleLabel !== null) {
+                $roleLabel = $dosenRoleLabel;
+            }
+            $placeholderItems[] = [
+                'token'      => $token,
+                'role_label' => $roleLabel,
+            ];
+        }
+
+        return [
+            'editable_rules'    => $rules['editable_rules'],
+            'restricted_rules'  => $rules['restricted_rules'],
+            'format_rules'      => $rules['format_rules'],
+            'placeholder_items' => $placeholderItems,
+            'tu_review_scope'   => self::resolveTuReviewScope($docType),
+        ];
+    }
+
+    /**
+     * Mengembalikan ID versi template aktif yang paling sesuai dengan Unit Akademik,
+     * atau null jika tidak ada template aktif.
+     */
+    public function findActiveTemplateId(int $documentTypeId, ?int $academicUnitId = null): ?int {
+        if ($documentTypeId <= 0) {
+            return null;
+        }
+
+        $params = ['document_type_id' => $documentTypeId];
+        if ($academicUnitId !== null && $academicUnitId > 0) {
+            $parentJurusanId = $this->resolveParentJurusanId($academicUnitId);
+            $params['exact_unit_id'] = $academicUnitId;
+            if ($parentJurusanId !== null) {
+                $params['parent_jurusan_id'] = $parentJurusanId;
+                $unitOrderSql = "
+                    CASE
+                        WHEN tmpl.academic_unit_id = :exact_unit_id THEN 0
+                        WHEN tmpl.academic_unit_id = :parent_jurusan_id THEN 1
+                        WHEN tmpl.academic_unit_id IS NULL THEN 2
+                        ELSE 3
+                    END ASC,
+                ";
+            } else {
+                $unitOrderSql = "
+                    CASE
+                        WHEN tmpl.academic_unit_id = :exact_unit_id THEN 0
+                        WHEN tmpl.academic_unit_id IS NULL THEN 1
+                        ELSE 2
+                    END ASC,
+                ";
+            }
+        } else {
+            $unitOrderSql = '';
+        }
+
+        $sql = "
+            SELECT tmpl.id
+            FROM document_templates tmpl
+            WHERE tmpl.document_type_id = :document_type_id
+              AND tmpl.is_active = 1
+            ORDER BY {$unitOrderSql} tmpl.id DESC
+            LIMIT 1
+        ";
+        $stmt = $this->db->prepare($sql);
+        $stmt->execute($params);
+        $id = $stmt->fetchColumn();
+
+        return $id !== false ? (int) $id : null;
+    }
+
+    /**
+     * Membaca daftar penanda sistem dari versi template aktif yang paling sesuai dengan Unit Akademik,
+     * lalu fallback ke versi template aktif lain, lalu kolom system_placeholders pada master document_types.
+     *
+     * @return string[]
+     */
+    public function getActiveTemplateMarkers(int $documentTypeId, ?int $academicUnitId = null): array {
+        if ($documentTypeId <= 0) {
+            return [];
+        }
+
+        $params = ['document_type_id' => $documentTypeId];
+        if ($academicUnitId !== null && $academicUnitId > 0) {
+            $parentJurusanId = $this->resolveParentJurusanId($academicUnitId);
+            $params['exact_unit_id'] = $academicUnitId;
+            if ($parentJurusanId !== null) {
+                $params['parent_jurusan_id'] = $parentJurusanId;
+                $unitOrderSql = "
+                    CASE
+                        WHEN tmpl.academic_unit_id = :exact_unit_id THEN 0
+                        WHEN tmpl.academic_unit_id = :parent_jurusan_id THEN 1
+                        WHEN tmpl.academic_unit_id IS NULL THEN 2
+                        ELSE 3
+                    END ASC,
+                ";
+            } else {
+                $unitOrderSql = "
+                    CASE
+                        WHEN tmpl.academic_unit_id = :exact_unit_id THEN 0
+                        WHEN tmpl.academic_unit_id IS NULL THEN 1
+                        ELSE 2
+                    END ASC,
+                ";
+            }
+        } else {
+            $unitOrderSql = '';
+        }
+
+        $stmt = $this->db->prepare("
+            SELECT dtv.system_placeholders
+            FROM document_templates tmpl
+            JOIN document_template_versions dtv
+              ON dtv.template_id = tmpl.id
+             AND dtv.is_active = 1
+            WHERE tmpl.document_type_id = :document_type_id
+              AND tmpl.is_active = 1
+            ORDER BY {$unitOrderSql} dtv.created_at DESC, dtv.id DESC
+        ");
+        $stmt->execute($params);
+
+        foreach ($stmt->fetchAll(PDO::FETCH_COLUMN) as $rawPlaceholders) {
+            $markers = $this->decodeTemplateRules($rawPlaceholders);
+            if ($markers !== []) {
+                return $markers;
+            }
+        }
+
+        $stmtType = $this->db->prepare("SELECT system_placeholders FROM {$this->table} WHERE id = :id LIMIT 1");
+        $stmtType->execute(['id' => $documentTypeId]);
+        $masterPlaceholders = $stmtType->fetchColumn();
+
+        return $this->decodeTemplateRules($masterPlaceholders !== false ? $masterPlaceholders : null);
+    }
+
+    /**
+     * Tentukan daftar penanda sistem wajib untuk jenis dokumen & unit akademik mahasiswa.
+     * Memprioritaskan penanda dari template aktif, lalu fallback ke aturan jenis dokumen & Rute Persetujuan Default.
+     *
+     * @param array<string, mixed> $docType
+     * @return string[]
+     */
+    public function resolveRequiredMarkers(array $docType, ?int $academicUnitId = null): array {
+        $documentTypeId = (int) ($docType['id'] ?? 0);
+        $activeMarkers = $this->getActiveTemplateMarkers($documentTypeId, $academicUnitId);
+        if ($activeMarkers !== []) {
+            return array_values(array_unique($activeMarkers));
+        }
+
+        if (($docType['code'] ?? '') === 'SYS-LAINNYA-DOSEN') {
+            return ['{{ttd_dosen}}'];
+        }
+
+        $markers = [];
+        if (!empty($docType['requires_letter_number'])) {
+            $markers[] = '{{nomor_surat}}';
+        }
+        $markers[] = '{{qr_verifikasi}}';
+
+        if (($docType['review_scope'] ?? '') === 'dosen') {
+            $markers[] = '{{ttd_saya}}';
+            $markers[] = '{{ttd_dosen}}';
+            return array_values(array_unique($markers));
+        }
+
+        if (($docType['category'] ?? '') === 'tanda_tangan_mandiri') {
+            $markers[] = '{{ttd_saya}}';
+            return array_values(array_unique($markers));
+        }
+
+        if ($documentTypeId > 0) {
+            $stmt = $this->db->prepare("
+                SELECT role_label
+                FROM approval_routes
+                WHERE document_type_id = :dt_id AND action_type = 'sign'
+                ORDER BY step_order ASC
+            ");
+            $stmt->execute(['dt_id' => $documentTypeId]);
+            foreach ($stmt->fetchAll(PDO::FETCH_COLUMN) as $roleLabel) {
+                $markers[] = self::signatureMarkerForRole((string) ($roleLabel ?: 'Penandatangan'));
+            }
+        }
+
+        return array_values(array_unique($markers));
+    }
+
+    /**
+     * Mengklasifikasikan label jabatan struktural ke token kanonis ('kajur' | 'kaprodi' | 'sekjur' | null).
+     */
+    public static function classifyStructuralRole(string $role): ?string {
+        $normalized = strtolower(trim($role));
+        if (str_contains($normalized, 'kajur')
+            || str_contains($normalized, 'ketua jurusan')
+            || str_contains($normalized, 'kepala jurusan')) {
+            return 'kajur';
+        }
+        if (str_contains($normalized, 'kaprodi')
+            || str_contains($normalized, 'ketua prodi')
+            || str_contains($normalized, 'ketua program studi')
+            || str_contains($normalized, 'kepala prodi')
+            || str_contains($normalized, 'kepala program studi')) {
+            return 'kaprodi';
+        }
+        if (str_contains($normalized, 'sekjur')
+            || str_contains($normalized, 'sekretaris jurusan')) {
+            return 'sekjur';
+        }
+        return null;
+    }
+
+    public static function signatureMarkerForRole(string $role): string {
+        $structuralRole = self::classifyStructuralRole($role);
+        if ($structuralRole === 'kajur') {
+            return '{{ttd_kajur}}';
+        }
+        if ($structuralRole === 'kaprodi') {
+            return '{{ttd_kaprodi}}';
+        }
+
+        $normalizedRole = strtolower(trim($role));
+        if ($normalizedRole === 'dosen' || str_contains($normalizedRole, 'dosen tujuan') || str_contains($normalizedRole, 'dosen pembimbing')) {
+            return '{{ttd_dosen}}';
+        }
+
+        $slug = strtolower((string) preg_replace('/[^a-zA-Z0-9]+/', '_', $normalizedRole));
+        return '{{ttd_' . trim($slug, '_') . '}}';
+    }
 
     /**
      * Mengambil daftar seluruh jenis dokumen yang aktif.
@@ -20,7 +546,61 @@ class DocumentType extends Model {
             return $this->getActiveTypesForStudent($academicUnitId);
         }
         $stmt = $this->db->query("SELECT * FROM {$this->table} WHERE is_active = 1 AND code <> 'SYS-LAINNYA-DOSEN' ORDER BY name ASC");
-        return $stmt->fetchAll();
+        return array_map([$this, 'hydrateRuleFields'], $stmt->fetchAll());
+    }
+
+    /**
+     * Mengambil daftar Jenis Dokumen aktif untuk dropdown filter Antrean Dokumen Staff TU,
+     * diselaraskan dengan Lingkup Pemeriksaan (review_scope) dan Unit Akademik akun Staff TU.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    public function getActiveTypesForStaffQueue(int $academicUnitId, string $unitType = 'prodi'): array {
+        if ($academicUnitId <= 0) {
+            return [];
+        }
+
+        $normalizedUnitType = strtolower(trim($unitType));
+        $params = [
+            'category'      => self::CATEGORY_PEJABAT,
+            'excluded_code' => self::CODE_LAINNYA_DOSEN,
+            'unit_id'       => $academicUnitId,
+        ];
+
+        if ($normalizedUnitType === 'jurusan') {
+            $scopeClause = 'dt.review_scope IN (:scope_jurusan, :scope_prodi)';
+            $params['scope_jurusan'] = self::REVIEW_SCOPE_JURUSAN;
+            $params['scope_prodi'] = self::REVIEW_SCOPE_PRODI;
+            $unitPredicate = 'dt.academic_unit_id IS NULL OR dt.academic_unit_id = :unit_id OR dt.academic_unit_id IN (SELECT child.id FROM academic_units child WHERE child.parent_id = :parent_unit_id)';
+            $params['parent_unit_id'] = $academicUnitId;
+        } else {
+            $parentJurusanId = $this->resolveParentJurusanId($academicUnitId);
+            $scopeClause = 'dt.review_scope = :scope_prodi';
+            $params['scope_prodi'] = self::REVIEW_SCOPE_PRODI;
+            $unitPredicate = 'dt.academic_unit_id IS NULL OR dt.academic_unit_id = :unit_id';
+            if ($parentJurusanId !== null) {
+                $unitPredicate .= ' OR dt.academic_unit_id = :parent_jurusan_id';
+                $params['parent_jurusan_id'] = $parentJurusanId;
+            }
+        }
+
+        $sql = "
+            SELECT dt.*,
+                   au.name AS academic_unit_name,
+                   au.type AS academic_unit_type
+            FROM {$this->table} dt
+            LEFT JOIN academic_units au ON au.id = dt.academic_unit_id
+            WHERE dt.is_active = 1
+              AND dt.category = :category
+              AND dt.code <> :excluded_code
+              AND {$scopeClause}
+              AND ({$unitPredicate})
+            ORDER BY dt.name ASC
+        ";
+
+        $stmt = $this->db->prepare($sql);
+        $stmt->execute($params);
+        return array_map([$this, 'hydrateRuleFields'], $stmt->fetchAll(PDO::FETCH_ASSOC));
     }
 
     /**
@@ -36,7 +616,7 @@ class DocumentType extends Model {
 
         $stmt = $this->db->prepare($visibility['sql'] . " ORDER BY dt.name ASC");
         $stmt->execute($visibility['params']);
-        return $stmt->fetchAll();
+        return array_map([$this, 'hydrateRuleFields'], $stmt->fetchAll());
     }
 
     /**
@@ -56,14 +636,33 @@ class DocumentType extends Model {
         $stmt = $this->db->prepare($sql);
         $stmt->execute($params);
         $row = $stmt->fetch(PDO::FETCH_ASSOC);
-        return $row ?: null;
+        return $row ? $this->hydrateRuleFields($row) : null;
+    }
+
+    /**
+     * Mengambil satu jenis dokumen aktif berkategori tanda_tangan_mandiri.
+     */
+    public function findActiveSelfSignType(): ?array {
+        $stmt = $this->db->prepare("
+            SELECT dt.*, au.name AS academic_unit_name, au.type AS academic_unit_type
+            FROM {$this->table} dt
+            LEFT JOIN academic_units au ON au.id = dt.academic_unit_id
+            WHERE dt.category = 'tanda_tangan_mandiri'
+              AND dt.is_active = 1
+            ORDER BY dt.id ASC
+            LIMIT 1
+        ");
+        $stmt->execute();
+        $row = $stmt->fetch(PDO::FETCH_ASSOC);
+        return $row ? $this->hydrateRuleFields($row) : null;
     }
 
     /**
      * Jenis sistem tersembunyi untuk pengajuan "Lainnya" langsung ke dosen.
+     * Bila belum tersedia pada database, otomatis dibuatkan secara idempoten.
      */
     public function findActiveFallbackDosenType(): ?array {
-        $stmt = $this->db->prepare("
+        $selectSql = "
             SELECT dt.*, au.name AS academic_unit_name, au.type AS academic_unit_type
             FROM {$this->table} dt
             LEFT JOIN academic_units au ON au.id = dt.academic_unit_id
@@ -71,10 +670,43 @@ class DocumentType extends Model {
               AND dt.is_active = 1
               AND dt.review_scope = 'dosen'
             LIMIT 1
-        ");
+        ";
+
+        $stmt = $this->db->prepare($selectSql);
         $stmt->execute();
         $row = $stmt->fetch(PDO::FETCH_ASSOC);
-        return $row ?: null;
+        if ($row) {
+            return $this->hydrateRuleFields($row);
+        }
+
+        $provision = $this->db->prepare("
+            INSERT INTO {$this->table} (
+                name, code, category, review_scope, academic_unit_id,
+                requires_letter_number, description, is_active
+            ) VALUES (
+                'Pengajuan Lainnya ke Dosen',
+                'SYS-LAINNYA-DOSEN',
+                'langsung_dosen',
+                'dosen',
+                NULL,
+                0,
+                'Jenis sistem untuk pengajuan mahasiswa langsung kepada dosen tujuan.',
+                1
+            )
+            ON CONFLICT (code) DO UPDATE SET
+                name = EXCLUDED.name,
+                category = EXCLUDED.category,
+                review_scope = EXCLUDED.review_scope,
+                academic_unit_id = NULL,
+                requires_letter_number = 0,
+                description = EXCLUDED.description,
+                is_active = 1
+        ");
+        $provision->execute();
+
+        $stmt->execute();
+        $row = $stmt->fetch(PDO::FETCH_ASSOC);
+        return $row ? $this->hydrateRuleFields($row) : null;
     }
 
     /**
@@ -108,7 +740,7 @@ class DocumentType extends Model {
         return ['sql' => $sql, 'params' => $params];
     }
 
-    private function resolveParentJurusanId(int $prodiId): ?int {
+    public function resolveParentJurusanId(int $prodiId): ?int {
         if ($prodiId <= 0) {
             return null;
         }
@@ -123,6 +755,16 @@ class DocumentType extends Model {
         $parentId = $stmt->fetchColumn();
 
         return ($parentId !== false && $parentId !== null) ? (int) $parentId : null;
+    }
+
+    public function getAcademicUnitName(int $unitId): ?string {
+        if ($unitId <= 0) {
+            return null;
+        }
+        $stmt = $this->db->prepare("SELECT name FROM academic_units WHERE id = :id LIMIT 1");
+        $stmt->execute(['id' => $unitId]);
+        $name = $stmt->fetchColumn();
+        return ($name !== false && $name !== null && trim((string) $name) !== '') ? (string) $name : null;
     }
 
     /**
@@ -153,13 +795,105 @@ class DocumentType extends Model {
         $res['is_active'] = (int) ($res['is_active'] ?? 1);
         $res['academic_unit_id'] = isset($res['academic_unit_id']) ? (int) $res['academic_unit_id'] : null;
         $res['review_scope'] = (string) ($res['review_scope'] ?? 'prodi');
-        $res['category_badge'] = DocumentTemplate::resolveCategoryBadge((string) $res['name'], (string) $res['category']);
+        $res['category_badge'] = $this->resolveFunctionalCategoryBadge($res);
         $res['flow_type'] = $this->isDirectFlow($res) ? 'direct_lecturer' : 'steps';
-        $res['examiner'] = $res['flow_type'] === 'direct_lecturer'
+        $res['examiner'] = ($res['flow_type'] === 'direct_lecturer' || $res['review_scope'] === 'none')
             ? '-'
             : ($res['review_scope'] === 'jurusan' ? 'Admin Jurusan' : 'Admin Prodi');
 
-        return $res;
+        $routeStmt = $this->db->prepare("
+            SELECT id, step_order, role_type, role_label, action_type, assigned_user_id
+            FROM approval_routes
+            WHERE document_type_id = :dt_id
+            ORDER BY step_order ASC, id ASC
+        ");
+        $routeStmt->execute(['dt_id' => $id]);
+        $res['approval_routes'] = $routeStmt->fetchAll() ?: [];
+
+        $tmplStmt = $this->db->prepare("
+            SELECT dt.id,
+                   dt.name,
+                   dtv.file_name,
+                   dtv.file_path,
+                   dtv.file_size_kb,
+                   dtv.version_string,
+                   dt.updated_at,
+                   dt.created_at
+            FROM document_templates dt
+            LEFT JOIN document_template_versions dtv ON dtv.template_id = dt.id AND dtv.is_active = 1
+            WHERE dt.document_type_id = :dt_id
+            ORDER BY dt.id DESC
+            LIMIT 1
+        ");
+        $tmplStmt->execute(['dt_id' => $id]);
+        $res['active_template'] = $tmplStmt->fetch() ?: null;
+
+        return $this->hydrateRuleFields($res);
+    }
+
+    /**
+     * Mengambil daftar label tahapan rute persetujuan default dari tabel approval_routes.
+     *
+     * @return string[]
+     */
+    public function getApprovalRouteStepLabels(int $documentTypeId): array {
+        if ($documentTypeId <= 0) {
+            return [];
+        }
+        $stmt = $this->db->prepare("
+            SELECT role_label
+            FROM approval_routes
+            WHERE document_type_id = :dt_id
+            ORDER BY step_order ASC, id ASC
+        ");
+        $stmt->execute(['dt_id' => $documentTypeId]);
+        $rows = $stmt->fetchAll(PDO::FETCH_COLUMN) ?: [];
+        return self::normalizeStepLabels($rows);
+    }
+
+    /**
+     * Mengambil label tahapan Rute Persetujuan Default (non-staff_tu) secara batch
+     * untuk sekumpulan Jenis Dokumen.
+     *
+     * @param int[] $documentTypeIds
+     * @return array<int, string[]>
+     */
+    public function getNonStaffApprovalRouteLabelsByTypeIds(array $documentTypeIds): array {
+        $ids = array_values(array_unique(array_filter(
+            array_map('intval', $documentTypeIds),
+            static fn (int $id): bool => $id > 0
+        )));
+        if ($ids === []) {
+            return [];
+        }
+
+        $placeholders = [];
+        $params = [];
+        foreach ($ids as $index => $docTypeId) {
+            $key = 'dt_' . $index;
+            $placeholders[] = ':' . $key;
+            $params[$key] = $docTypeId;
+        }
+
+        $stmt = $this->db->prepare("
+            SELECT document_type_id, role_label
+            FROM approval_routes
+            WHERE document_type_id IN (" . implode(', ', $placeholders) . ")
+              AND role_type != 'staff_tu'
+            ORDER BY document_type_id ASC, step_order ASC, id ASC
+        ");
+        $stmt->execute($params);
+
+        $grouped = [];
+        foreach ($stmt->fetchAll() as $route) {
+            $label = trim((string) ($route['role_label'] ?? ''));
+            if ($label === '') {
+                continue;
+            }
+            $grouped[(int) $route['document_type_id']][] = $label;
+        }
+
+        return $grouped;
     }
 
     /**
@@ -217,23 +951,32 @@ class DocumentType extends Model {
     }
 
     /**
-     * Mengambil Staff TU aktif yang bertugas tepat pada unit pemeriksa.
+     * Mengambil Staff TU aktif yang bertugas pada unit pemeriksa,
+     * memprioritaskan service_category jika diberikan.
      */
-    public function getStaffByUnit(int $academicUnitId): ?array {
+    public function getStaffByUnit(int $academicUnitId, ?string $serviceCategory = null): ?array {
+        $params = ['unit_exact' => $academicUnitId];
+        $orderSql = 'st.id ASC';
+        $normalizedCategory = $serviceCategory !== null ? trim($serviceCategory) : '';
+        if ($normalizedCategory !== '') {
+            $params['service_category'] = $normalizedCategory;
+            $orderSql = 'CASE WHEN st.service_category = :service_category THEN 0 ELSE 1 END ASC, st.id ASC';
+        }
+
         $sql = "
             SELECT st.id, st.user_id, st.name, st.nip AS nim_nip, st.academic_unit_id,
-                   au.name AS unit_name
+                   st.service_category, au.name AS unit_name
             FROM staff st
             JOIN users u ON u.id = st.user_id
             LEFT JOIN academic_units au ON au.id = st.academic_unit_id
             WHERE u.role = 'staff_tu'
               AND u.is_active = 1
               AND st.academic_unit_id = :unit_exact
-            ORDER BY st.id ASC
+            ORDER BY {$orderSql}
             LIMIT 1
         ";
         $stmt = $this->db->prepare($sql);
-        $stmt->execute(['unit_exact' => $academicUnitId]);
+        $stmt->execute($params);
         $res = $stmt->fetch();
         return $res ?: null;
     }
@@ -280,7 +1023,7 @@ class DocumentType extends Model {
             FROM academic_units
             WHERE id IN (" . implode(', ', $placeholders) . ")
               AND is_active = 1
-            ORDER BY FIELD(type, 'jurusan', 'prodi'), name ASC
+            ORDER BY CASE type WHEN 'jurusan' THEN 1 WHEN 'prodi' THEN 2 ELSE 3 END, name ASC
         ");
         $stmt->execute($params);
         return $stmt->fetchAll();
@@ -306,14 +1049,24 @@ class DocumentType extends Model {
                    dtv.version_string AS template_version_string
             FROM {$this->table} dt
             LEFT JOIN academic_units au ON dt.academic_unit_id = au.id
-            LEFT JOIN document_templates tmpl ON tmpl.document_type_id = dt.id AND tmpl.is_active = 1
-            LEFT JOIN document_template_versions dtv ON dtv.template_id = tmpl.id AND dtv.is_active = 1
+            LEFT JOIN document_templates tmpl ON tmpl.id = (
+                SELECT t2.id FROM document_templates t2
+                WHERE t2.document_type_id = dt.id AND t2.is_active = 1
+                ORDER BY t2.id ASC
+                LIMIT 1
+            )
+            LEFT JOIN document_template_versions dtv ON dtv.id = (
+                SELECT v2.id FROM document_template_versions v2
+                WHERE v2.template_id = tmpl.id AND v2.is_active = 1
+                ORDER BY v2.id DESC
+                LIMIT 1
+            )
             WHERE 1=1
         ";
 
         $params = [];
         if (!empty($search)) {
-            $sql .= " AND (dt.name LIKE :search_name OR dt.code LIKE :search_code OR dt.description LIKE :search_desc)";
+            $sql .= " AND (dt.name ILIKE :search_name OR dt.code ILIKE :search_code OR dt.description ILIKE :search_desc)";
             $params['search_name'] = "%{$search}%";
             $params['search_code'] = "%{$search}%";
             $params['search_desc'] = "%{$search}%";
@@ -338,7 +1091,7 @@ class DocumentType extends Model {
         foreach ($rows as $row) {
             $docId = (int) $row['id'];
             $name = (string) $row['name'];
-            $catBadge = DocumentTemplate::resolveCategoryBadge($name, (string) $row['category']);
+            $catBadge = $this->resolveFunctionalCategoryBadge($row);
 
             if (!empty($category) && $category !== 'semua' && $category !== 'Semua') {
                 if (strtolower($catBadge) !== strtolower($category)) {
@@ -398,26 +1151,40 @@ class DocumentType extends Model {
                     $flowSubtext = '';
                 }
             } else {
-                $examiner = $reviewScope === 'jurusan' ? 'Admin Jurusan' : 'Admin Prodi';
-                $flowSteps = [
-                    ['label' => 'Periksa', 'type' => 'periksa'],
-                    ['label' => 'Kaprodi', 'type' => 'acc'],
-                    ['label' => 'Kajur', 'type' => 'ttd'],
-                ];
+                if ($reviewScope === 'none') {
+                    $examiner = '-';
+                    $flowSteps = [
+                        ['label' => 'Kaprodi', 'type' => 'acc'],
+                        ['label' => 'Kajur', 'type' => 'ttd'],
+                    ];
+                } else {
+                    $examiner = $reviewScope === 'jurusan' ? 'Admin Jurusan' : 'Admin Prodi';
+                    $flowSteps = [
+                        ['label' => 'Periksa', 'type' => 'periksa'],
+                        ['label' => 'Kaprodi', 'type' => 'acc'],
+                        ['label' => 'Kajur', 'type' => 'ttd'],
+                    ];
+                }
                 $flowSubtext = '1 tanda tangan • 1 ACC';
                 $signaturesCount = 1;
             }
 
             // Template info
-            $templateVer = $row['template_version_string'] ?: (!empty($row['template_version_num']) ? 'v' . $row['template_version_num'] . '.0' : 'v2.1');
-            $templateDate = DocumentTemplateVersion::formatIndonesianDate($row['template_updated_at'] ?? $row['created_at']);
+            $hasTemplate = !empty($row['template_id']);
+            $templateVer = $hasTemplate
+                ? ($row['template_version_string'] ?: (!empty($row['template_version_num']) ? 'v' . $row['template_version_num'] . '.0' : '-'))
+                : '-';
+            $templateDate = $hasTemplate
+                ? DocumentTemplateVersion::formatIndonesianDate($row['template_updated_at'] ?? $row['created_at'])
+                : 'Belum ada template';
 
             $items[] = [
-                'id'               => $docId,
-                'name'             => $name,
-                'code'             => $row['code'],
-                'category'         => $row['category'],
-                'category_badge'   => $catBadge,
+                'id'                  => $docId,
+                'name'                => $name,
+                'code'                => $row['code'],
+                'category'            => $row['category'],
+                'functional_category' => $row['functional_category'] ?? null,
+                'category_badge'      => $catBadge,
                 'review_scope'     => $reviewScope,
                 'academic_unit_id' => isset($row['academic_unit_id']) ? (int) $row['academic_unit_id'] : null,
                 'unit_name'        => $row['unit_name'] ?? null,
@@ -480,6 +1247,7 @@ class DocumentType extends Model {
 
         $categoryEnum = $reviewScope === 'dosen' ? 'langsung_dosen' : 'pejabat';
         $requiresLetterNumber = $categoryEnum === 'pejabat' ? 1 : 0;
+        $functionalCategory = $this->normalizeFunctionalCategory($data['functional_category'] ?? null);
 
         // Buat kode alfanumerik unik jika tidak disediakan
         $code = trim((string) ($data['code'] ?? ''));
@@ -489,32 +1257,44 @@ class DocumentType extends Model {
             $code = $prefix . '-' . rand(100, 999);
         }
 
+        $ruleColumns = $this->encodeRuleColumns($data);
+
         $this->db->beginTransaction();
         try {
             $stmt = $this->db->prepare("
                 INSERT INTO {$this->table} (
-                    name, code, category, review_scope, academic_unit_id, requires_letter_number,
-                    description, is_active, created_at, updated_at
+                    name, code, category, functional_category, review_scope, academic_unit_id, requires_letter_number,
+                    description, editable_rules, restricted_rules, format_rules, system_placeholders,
+                    is_active, created_at, updated_at
                 ) VALUES (
-                    :name, :code, :category, :review_scope, :academic_unit_id, :requires_letter_number,
-                    :description, 1, NOW(), NOW()
+                    :name, :code, :category, :functional_category, :review_scope, :academic_unit_id, :requires_letter_number,
+                    :description, :editable_rules, :restricted_rules, :format_rules, :system_placeholders,
+                    1, NOW(), NOW()
                 )
+                RETURNING id
             ");
-            $stmt->execute([
+            $stmt->execute(array_merge([
                 'name'                   => $name,
                 'code'                   => $code,
                 'category'               => $categoryEnum,
+                'functional_category'    => $functionalCategory,
                 'review_scope'           => $reviewScope,
                 'academic_unit_id'       => $academicUnitId,
                 'requires_letter_number' => $requiresLetterNumber,
                 'description'            => $description,
-            ]);
+            ], $ruleColumns));
 
-            $newId = (int) $this->db->lastInsertId();
+            $newId = (int) $stmt->fetchColumn();
 
-            // Jika alur pejabat / antrean TU, pasang approval_routes standar
+            // Jika alur pejabat / antrean TU, simpan approval_routes dari payload atau fallback standar
             if ($categoryEnum === 'pejabat') {
-                $this->insertDefaultRoutes($newId, $reviewScope);
+                $workflowSteps = is_array($data['workflow_steps'] ?? null) ? $data['workflow_steps'] : [];
+                $workflowActions = is_array($data['workflow_actions'] ?? null) ? $data['workflow_actions'] : [];
+                if (!empty($workflowSteps)) {
+                    $this->syncApprovalRoutes($newId, $reviewScope, $workflowSteps, $workflowActions);
+                } else {
+                    $this->insertDefaultRoutes($newId, $reviewScope);
+                }
             }
 
             $this->db->commit();
@@ -558,6 +1338,11 @@ class DocumentType extends Model {
 
         $categoryEnum = $reviewScope === 'dosen' ? 'langsung_dosen' : 'pejabat';
         $requiresLetterNumber = $categoryEnum === 'pejabat' ? 1 : 0;
+        $functionalCategory = array_key_exists('functional_category', $data)
+            ? $this->normalizeFunctionalCategory($data['functional_category'])
+            : ($current['functional_category'] ?? null);
+
+        $ruleColumns = $this->encodeRuleColumns($data, $current);
 
         $this->db->beginTransaction();
         try {
@@ -565,39 +1350,85 @@ class DocumentType extends Model {
                 UPDATE {$this->table}
                 SET name = :name,
                     category = :category,
+                    functional_category = :functional_category,
                     review_scope = :review_scope,
                     academic_unit_id = :academic_unit_id,
                     requires_letter_number = :requires_letter_number,
                     description = :description,
+                    editable_rules = :editable_rules,
+                    restricted_rules = :restricted_rules,
+                    format_rules = :format_rules,
+                    system_placeholders = :system_placeholders,
                     updated_at = NOW()
                 WHERE id = :id
             ");
-            $stmt->execute([
+            $stmt->execute(array_merge([
                 'name'                   => $name,
                 'category'               => $categoryEnum,
+                'functional_category'    => $functionalCategory,
                 'review_scope'           => $reviewScope,
                 'academic_unit_id'       => $academicUnitId,
                 'requires_letter_number' => $requiresLetterNumber,
                 'description'            => $description,
                 'id'                     => $id,
-            ]);
+            ], $ruleColumns));
 
             // Sesuaikan approval_routes
-            if ($categoryEnum === 'pejabat') {
+            $workflowSteps = is_array($data['workflow_steps'] ?? null) ? array_values(array_filter(array_map('trim', $data['workflow_steps']))) : [];
+            if ($reviewScope === 'dosen' || !empty($workflowSteps)) {
+                $workflowActions = is_array($data['workflow_actions'] ?? null) ? $data['workflow_actions'] : [];
+                $this->syncApprovalRoutes($id, $reviewScope, $workflowSteps, $workflowActions);
+            } elseif ($categoryEnum === 'pejabat') {
                 $chk = $this->db->prepare("SELECT COUNT(*) FROM approval_routes WHERE document_type_id = :dt_id");
                 $chk->execute(['dt_id' => $id]);
                 if ((int) $chk->fetchColumn() === 0) {
                     $this->insertDefaultRoutes($id, $reviewScope);
+                } elseif ($reviewScope === 'none') {
+                    $delTu = $this->db->prepare("DELETE FROM approval_routes WHERE document_type_id = :dt_id AND role_type = 'staff_tu'");
+                    $delTu->execute(['dt_id' => $id]);
+                    if ($delTu->rowCount() > 0) {
+                        $this->resequenceApprovalRoutes($id);
+                    }
                 } else {
-                    $updRoute = $this->db->prepare("
-                        UPDATE approval_routes
-                        SET role_label = :examiner
-                        WHERE document_type_id = :dt_id AND role_type = 'staff_tu'
-                    ");
-                    $updRoute->execute([
-                        'examiner' => $reviewScope === 'jurusan' ? 'Admin Jurusan' : 'Admin Prodi',
-                        'dt_id' => $id,
-                    ]);
+                    $examinerLabel = $reviewScope === 'jurusan' ? 'Admin Jurusan' : 'Admin Prodi';
+                    $chkTu = $this->db->prepare("SELECT COUNT(*) FROM approval_routes WHERE document_type_id = :dt_id AND role_type = 'staff_tu'");
+                    $chkTu->execute(['dt_id' => $id]);
+                    if ((int) $chkTu->fetchColumn() > 0) {
+                        $updRoute = $this->db->prepare("
+                            UPDATE approval_routes
+                            SET role_label = :examiner
+                            WHERE document_type_id = :dt_id AND role_type = 'staff_tu'
+                        ");
+                        $updRoute->execute([
+                            'examiner' => $examinerLabel,
+                            'dt_id' => $id,
+                        ]);
+                    } else {
+                        $shiftNeg = $this->db->prepare("
+                            UPDATE approval_routes
+                            SET step_order = -(step_order + 1)
+                            WHERE document_type_id = :dt_id
+                        ");
+                        $shiftNeg->execute(['dt_id' => $id]);
+
+                        $shiftPos = $this->db->prepare("
+                            UPDATE approval_routes
+                            SET step_order = -step_order
+                            WHERE document_type_id = :dt_id
+                              AND step_order < 0
+                        ");
+                        $shiftPos->execute(['dt_id' => $id]);
+
+                        $insTu = $this->db->prepare("
+                            INSERT INTO approval_routes (
+                                document_type_id, step_order, role_type, role_label, action_type, assigned_user_id
+                            ) VALUES (:dt_id, 1, 'staff_tu', :examiner, 'verify', NULL)
+                        ");
+                        $insTu->execute([
+                            'dt_id' => $id,
+                            'examiner' => $examinerLabel,
+                        ]);
+                    }
                 }
             } else {
                 // Hapus route jika beralih ke langsung_dosen
@@ -619,7 +1450,7 @@ class DocumentType extends Model {
     public function toggleStatus(int $id, ?array $managedUnitIds = null): bool {
         $sql = "
             UPDATE {$this->table}
-            SET is_active = NOT is_active,
+            SET is_active = CASE WHEN is_active = 1 THEN 0 ELSE 1 END,
                 updated_at = NOW()
             WHERE id = :id
         ";
@@ -700,10 +1531,14 @@ class DocumentType extends Model {
         }
 
         if (!in_array($scope, self::REVIEW_SCOPES, true)) {
-            throw new \InvalidArgumentException('Tujuan pemeriksaan harus prodi, jurusan, atau dosen.');
+            throw new \InvalidArgumentException('Tujuan pemeriksaan harus prodi, jurusan, none, atau dosen.');
         }
 
         return $scope;
+    }
+
+    private function hydrateRuleFields(array $row): array {
+        return array_merge($row, self::parseRuleColumns($row));
     }
 
     private function assertScopeMatchesUnit(string $scope, array $unit): void {
@@ -716,22 +1551,108 @@ class DocumentType extends Model {
         }
     }
 
+    /**
+     * Mengambil daftar nama jabatan struktural dari master tabel positions.
+     *
+     * @return string[]
+     */
+    public function getStructuralRoleOptions(): array {
+        try {
+            $stmt = $this->db->query("
+                SELECT DISTINCT name
+                FROM positions
+                WHERE name IS NOT NULL AND TRIM(name) != ''
+                ORDER BY name ASC
+            ");
+            $rows = $stmt ? ($stmt->fetchAll(PDO::FETCH_COLUMN) ?: []) : [];
+            $roles = array_values(array_filter(array_map('trim', $rows)));
+            if (!empty($roles)) {
+                return $roles;
+            }
+        } catch (\Throwable $e) {
+            // Fallback ke daftar standar jika tabel positions belum tersedia
+        }
+        return ['Kaprodi', 'Kajur', 'Sekretaris Jurusan'];
+    }
+
+    private function syncApprovalRoutes(int $typeId, string $reviewScope, array $workflowSteps, array $workflowActions): void {
+        $delStmt = $this->db->prepare("DELETE FROM approval_routes WHERE document_type_id = :dt_id");
+        $delStmt->execute(['dt_id' => $typeId]);
+
+        if ($reviewScope === 'dosen') {
+            return;
+        }
+
+        $cleanSteps = [];
+        foreach (array_values($workflowSteps) as $idx => $rawStep) {
+            $label = trim((string) $rawStep);
+            if ($label === '' || $label === 'Tanpa Pemeriksaan TU') {
+                continue;
+            }
+            $rawAction = strtolower(trim((string) ($workflowActions[$idx] ?? '')));
+            if ($rawAction !== 'verify' && $rawAction !== 'sign') {
+                $rawAction = in_array($label, ['Admin Prodi', 'Admin Jurusan', 'Staff TU', 'Kaprodi'], true)
+                    ? 'verify'
+                    : 'sign';
+            }
+            $cleanSteps[] = ['label' => $label, 'action' => $rawAction];
+        }
+
+        if (empty($cleanSteps)) {
+            $this->insertDefaultRoutes($typeId, $reviewScope);
+            return;
+        }
+
+        $routeStmt = $this->db->prepare("
+            INSERT INTO approval_routes (
+                document_type_id, step_order, role_type, role_label, action_type, assigned_user_id
+            ) VALUES (?, ?, ?, ?, ?, ?)
+        ");
+
+        $order = 1;
+        foreach ($cleanSteps as $step) {
+            $label = $step['label'];
+            $action = $step['action'];
+            if (in_array($label, ['Admin Prodi', 'Admin Jurusan', 'Staff TU'], true)) {
+                $roleType = 'staff_tu';
+            } elseif ($action === 'sign') {
+                $roleType = 'penandatangan';
+            } else {
+                $roleType = 'verifikator';
+            }
+            $routeStmt->execute([$typeId, $order++, $roleType, $label, $action, null]);
+        }
+    }
+
     private function insertDefaultRoutes(int $typeId, string $reviewScope): void {
         $routeStmt = $this->db->prepare("
             INSERT INTO approval_routes (
                 document_type_id, step_order, role_type, role_label, action_type, assigned_user_id
             ) VALUES (?, ?, ?, ?, ?, ?)
         ");
-        $routeStmt->execute([
-            $typeId,
-            1,
-            'staff_tu',
-            $reviewScope === 'jurusan' ? 'Admin Jurusan' : 'Admin Prodi',
-            'verify',
-            null,
-        ]);
-        $routeStmt->execute([$typeId, 2, 'verifikator', 'Kaprodi', 'verify', null]);
-        $routeStmt->execute([$typeId, 3, 'penandatangan', 'Kajur', 'sign', null]);
+        $order = 1;
+        if ($reviewScope !== 'none') {
+            $routeStmt->execute([
+                $typeId,
+                $order++,
+                'staff_tu',
+                $reviewScope === 'jurusan' ? 'Admin Jurusan' : 'Admin Prodi',
+                'verify',
+                null,
+            ]);
+        }
+        $routeStmt->execute([$typeId, $order++, 'verifikator', 'Kaprodi', 'verify', null]);
+        $routeStmt->execute([$typeId, $order, 'penandatangan', 'Kajur', 'sign', null]);
+    }
+
+    private function resequenceApprovalRoutes(int $typeId): void {
+        $stmt = $this->db->prepare("SELECT id FROM approval_routes WHERE document_type_id = :dt_id ORDER BY step_order ASC, id ASC");
+        $stmt->execute(['dt_id' => $typeId]);
+        $upd = $this->db->prepare("UPDATE approval_routes SET step_order = :step_order WHERE id = :id");
+        $order = 1;
+        foreach ($stmt->fetchAll(PDO::FETCH_COLUMN) as $routeId) {
+            $upd->execute(['step_order' => $order++, 'id' => (int) $routeId]);
+        }
     }
 
     /**
@@ -764,5 +1685,29 @@ class DocumentType extends Model {
         $stmt = $this->db->prepare("SELECT COUNT(*) FROM {$this->table} WHERE id = :id" . $filter);
         $stmt->execute($params);
         return (int) $stmt->fetchColumn() > 0;
+    }
+
+    private function resolveFunctionalCategoryBadge(array $row): string {
+        if (!empty($row['functional_category'])) {
+            return (string) $row['functional_category'];
+        }
+        return DocumentTemplate::resolveCategoryBadge(
+            (string) ($row['name'] ?? ''),
+            (string) ($row['category'] ?? '')
+        );
+    }
+
+    private function normalizeFunctionalCategory(mixed $value): ?string {
+        $trimmed = trim((string) ($value ?? ''));
+        if ($trimmed === '') {
+            return null;
+        }
+        $allowed = array_merge(DocumentTemplate::getStaffCategoryOptions(), [DocumentTemplate::BADGE_UMUM]);
+        foreach ($allowed as $option) {
+            if (strcasecmp($trimmed, $option) === 0) {
+                return $option;
+            }
+        }
+        return null;
     }
 }

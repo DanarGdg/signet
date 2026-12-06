@@ -92,6 +92,7 @@
                         <select name="review_scope" id="input-review-scope" class="form-control-signet" onchange="syncReviewScope()">
                             <option value="prodi" selected>Diperiksa Staff TU Program Studi</option>
                             <option value="jurusan">Diperiksa Staff TU Jurusan</option>
+                            <option value="none">Tanpa Pemeriksaan TU</option>
                             <option value="dosen" style="display: none;">Langsung ke Dosen (tanpa Staff TU)</option>
                         </select>
                         <div class="form-field-subtext">Pemeriksaan Prodi otomatis diarahkan ke Admin Prodi mahasiswa. Pemeriksaan Jurusan diarahkan ke Admin Jurusan pemilik.</div>
@@ -138,190 +139,24 @@
                     </div>
                 </div>
 
-                <!-- Card 4: Aturan Template Tags -->
-                <div class="form-section-card" style="margin-bottom: 0;">
-                    <h2 class="form-section-title">Template</h2>
-
-                    <!-- BOLEH DIUBAH -->
-                    <div class="rules-row">
-                        <div class="rules-label-col">BOLEH DIUBAH</div>
-                        <div class="rules-chips-col">
-                            <span class="rule-chip">Nama, NIM, dan program studi</span>
-                            <span class="rule-chip">Nama perusahaan dan kota tujuan</span>
-                            <span class="rule-chip">Periode magang</span>
-                            <span class="rule-chip">Tanggal surat</span>
-                            <button type="button" class="btn-rule-add">
-                                <svg width="12" height="12" viewBox="0 0 12 12" fill="none" xmlns="http://www.w3.org/2000/svg">
-                                    <path d="M6 2V10M2 6H10" stroke="#0C7D9E" stroke-width="1.5" stroke-linecap="round"/>
-                                </svg>
-                                <span>Tambah</span>
-                            </button>
-                        </div>
-                    </div>
-
-                    <!-- JANGAN DIUBAH -->
-                    <div class="rules-row">
-                        <div class="rules-label-col">JANGAN DIUBAH</div>
-                        <div class="rules-chips-col" style="flex-direction: column; align-items: flex-start;">
-                            <span class="rule-chip">Kop Surat dan logo</span>
-                            <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
-                                <span class="rule-chip">Susunan parafraf dan kalimat penutup</span>
-                                <button type="button" class="btn-rule-add">
-                                    <svg width="12" height="12" viewBox="0 0 12 12" fill="none" xmlns="http://www.w3.org/2000/svg">
-                                        <path d="M6 2V10M2 6H10" stroke="#0C7D9E" stroke-width="1.5" stroke-linecap="round"/>
-                                    </svg>
-                                    <span>Tambah</span>
-                                </button>
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- FORMAT -->
-                    <div class="rules-row" style="margin-bottom: 16px;">
-                        <div class="rules-label-col">FORMAT</div>
-                        <div class="rules-chips-col">
-                            <span class="rule-chip" style="line-height: 1.45; padding: 6px 12px;">
-                                Times New Roman 12 • Kertas A4 • Simpan sebagai PDF<br>sebelum diunggah
-                            </span>
-                        </div>
-                    </div>
-
-                    <div style="border-top: 1px solid #DDE3EC; padding-top: 12px;">
-                        <div class="form-field-subtext" style="margin-top: 0;">Ditampilkan di halaman detail template mahasiswa.</div>
-                    </div>
-                </div>
+                <?php
+                $editableRulesText = '';
+                $restrictedRulesText = '';
+                $formatRulesText = '';
+                $templateMarkersText = '';
+                $markersSubtext = 'Pisahkan penanda dengan koma atau baris baru. Ditampilkan di halaman pengajuan mahasiswa.';
+                require __DIR__ . '/_rules-card.php';
+                ?>
             </div>
 
             <!-- RIGHT COLUMN -->
             <div>
-                <!-- Card 1: Alur default -->
-                <div class="form-section-card">
-                    <h2 class="form-section-title" style="font-size: 22px; color: #1E293B;">Alur default</h2>
-
-                    <div id="route-steps-list" style="margin-bottom: 16px;">
-                        <!-- Step 1: Periksa Admin Prodi -->
-                        <div class="route-step-card" id="step-card-1" style="padding: 13px 25px;">
-                            <input type="hidden" name="workflow_steps[]" value="Admin Prodi" class="step-role-input">
-                            <div class="route-step-left">
-                                <svg width="8" height="14" viewBox="0 0 8 14" fill="none" xmlns="http://www.w3.org/2000/svg">
-                                    <circle cx="2" cy="2.5" r="1.2" fill="#64748B"/>
-                                    <circle cx="6" cy="2.5" r="1.2" fill="#64748B"/>
-                                    <circle cx="2" cy="7" r="1.2" fill="#64748B"/>
-                                    <circle cx="6" cy="7" r="1.2" fill="#64748B"/>
-                                    <circle cx="2" cy="11.5" r="1.2" fill="#64748B"/>
-                                    <circle cx="6" cy="11.5" r="1.2" fill="#64748B"/>
-                                </svg>
-                                <span class="route-step-badge-num">1</span>
-                                <span class="route-pill-item">Periksa</span>
-                                <span class="route-pill-item" id="step-1-examiner-label">Admin Prodi</span>
-                                <svg width="12" height="16" viewBox="0 0 12 16" fill="none" xmlns="http://www.w3.org/2000/svg">
-                                    <rect x="1.5" y="6.5" width="9" height="7.5" rx="1.2" stroke="#64748B" stroke-width="1.3"/>
-                                    <path d="M3.5 6.5V4.5C3.5 3.12 4.62 2 6 2C7.38 2 8.5 3.12 8.5 4.5V6.5" stroke="#64748B" stroke-width="1.3"/>
-                                </svg>
-                            </div>
-                            <div class="route-step-error-msg" id="step-1-error" style="display: none;">Jabatan sudah ada di alur ini.</div>
-                        </div>
-                    </div>
-
-                    <button type="button" class="btn-route-add-signer" onclick="addDefaultSignerStep()">
-                        <svg width="11" height="11" viewBox="0 0 11 11" fill="none" xmlns="http://www.w3.org/2000/svg">
-                            <path d="M5.5 1V10M1 5.5H10" stroke="#475569" stroke-width="1.5" stroke-linecap="round"/>
-                        </svg>
-                        <span>Tambah Penandatangan</span>
-                    </button>
-
-                    <button type="button" class="btn-route-add-step" onclick="addNewStepPrompt()">
-                        <svg width="11" height="11" viewBox="0 0 11 11" fill="none" xmlns="http://www.w3.org/2000/svg">
-                            <path d="M5.5 1V10M1 5.5H10" stroke="#0C7D9E" stroke-width="1.5" stroke-linecap="round"/>
-                        </svg>
-                        <span>Tambah Langkah</span>
-                    </button>
-
-                    <div class="route-warning-banner" id="route-warning-box">
-                        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
-                            <path d="M8 2L14.5 13.5H1.5L8 2Z" fill="#D97706"/>
-                            <path d="M8 6.5V9.2M8 11.2H8.007" stroke="white" stroke-width="1.4" stroke-linecap="round"/>
-                        </svg>
-                        <span id="route-warning-text">Alur belum memiliki penandatangan.</span>
-                    </div>
-
-                    <!-- Figma Frame #257:1820 — Banner Peringatan Penanda Tidak Cocok -->
-                    <div class="route-mismatch-banner" id="route-mismatch-box">
-                        <svg width="18" height="18" viewBox="0 0 18 18" fill="none" xmlns="http://www.w3.org/2000/svg" style="flex-shrink: 0;">
-                            <path d="M9 2L16.5 15H1.5L9 2Z" fill="#F59E0B"/>
-                            <path d="M9 7V10M9 12.5H9.008" stroke="white" stroke-width="1.6" stroke-linecap="round"/>
-                        </svg>
-                        <div>
-                            <strong>Penanda tidak cocok:</strong> <code>{{ttd_kajur}}</code> ada di template tetapi tidak ada langkah Tanda Tangan untuk Kajur.
-                        </div>
-                    </div>
-
-                    <!-- Figma Frame #257:1924 — Banner Status Alur Tidak Valid -->
-                    <div class="route-invalid-banner" id="route-invalid-banner" style="display: none;">
-                        <span class="badge-route-error">Error</span>
-                        <span>Alur tidak valid: jabatan ganda.</span>
-                    </div>
-                    <input type="hidden" name="template_markers" id="input-template-markers" value="{{nomor_surat}},{{ttd_kajur}}">
-                </div>
-
-                <!-- Card 2: Pratinjau untuk mahasiswa -->
-                <div class="form-section-card" style="margin-bottom: 0;">
-                    <h2 class="form-section-title" style="color: #064559; padding-bottom: 8px; border-bottom: 1px solid #DDE3EC;">Pratinjau untuk mahasiswa</h2>
-
-                    <div class="preview-timeline-container">
-                        <!-- Node 1: Diajukan -->
-                        <div class="preview-timeline-node">
-                            <div class="preview-timeline-indicator"></div>
-                            <div class="preview-timeline-content">
-                                <div>
-                                    <div class="preview-timeline-title">Diajukan</div>
-                                    <div class="preview-timeline-sub">Dimas Prakoso (Pemohon)</div>
-                                </div>
-                            </div>
-                        </div>
-
-                        <!-- Node 2: Diperiksa TU -->
-                        <div class="preview-timeline-node">
-                            <div class="preview-timeline-indicator"></div>
-                            <div class="preview-timeline-content">
-                                <div>
-                                    <div class="preview-timeline-title">Diperiksa TU</div>
-                                    <div class="preview-timeline-sub">Admin Prodi</div>
-                                </div>
-                            </div>
-                        </div>
-
-                        <!-- Node 3: Kaprodi ACC -->
-                        <div class="preview-timeline-node">
-                            <div class="preview-timeline-indicator dashed"></div>
-                            <div class="preview-timeline-content">
-                                <div class="preview-timeline-title" style="color: #5B6B82;">Kaprodi</div>
-                                <span class="badge-timeline-acc">ACC</span>
-                            </div>
-                        </div>
-
-                        <!-- Node 4: Penandatangan (Belum diatur) -->
-                        <div class="preview-timeline-node">
-                            <div class="preview-timeline-indicator"></div>
-                            <div class="preview-timeline-content">
-                                <div class="preview-timeline-title" id="preview-signer-label" style="font-style: italic; font-weight: 500; color: #5B6B82;">Penandatangan (Belum diatur)</div>
-                                <span class="badge-timeline-wait" id="preview-signer-badge">Menunggu</span>
-                            </div>
-                        </div>
-
-                        <!-- Node 5: Selesai -->
-                        <div class="preview-timeline-node">
-                            <div class="preview-timeline-indicator finish">
-                                <svg width="14" height="14" viewBox="0 0 14 14" fill="none" xmlns="http://www.w3.org/2000/svg">
-                                    <path d="M3 7L5.8 9.8L11 4.5" stroke="#0C7D9E" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
-                                </svg>
-                            </div>
-                            <div class="preview-timeline-content">
-                                <div class="preview-timeline-title" style="color: #94A3B8;">Selesai</div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
+                <?php
+                $initialRouteSteps = [];
+                $initialReviewScope = 'prodi';
+                $formId = 'form-create-doctype';
+                require __DIR__ . '/_route-builder.php';
+                ?>
             </div>
         </div>
 
@@ -426,7 +261,15 @@ function syncReviewScope() {
         examinerWrapper.style.display = isDirectDosen ? 'none' : 'flex';
     }
     if (examinerDisplay) {
-        examinerDisplay.value = scope === 'jurusan' ? 'Admin Jurusan' : 'Admin Prodi sesuai Prodi mahasiswa';
+        examinerDisplay.value = scope === 'none'
+            ? '-'
+            : (scope === 'jurusan' ? 'Admin Jurusan' : 'Admin Prodi sesuai Prodi mahasiswa');
+    }
+    const step1Label = document.getElementById('step-1-examiner-label');
+    if (step1Label) {
+        step1Label.textContent = scope === 'none'
+            ? 'Tanpa Pemeriksaan TU'
+            : (scope === 'jurusan' ? 'Admin Jurusan' : 'Admin Prodi');
     }
 }
 
@@ -436,7 +279,13 @@ function handleDocxDropzone(input) {
     if (input.files && input.files[0]) {
         const display = document.getElementById('dropzone-filename-display');
         if (display) {
-            display.innerHTML = '<span style="color: #0C7D9E;">' + input.files[0].name + '</span>';
+            const span = document.createElement('span');
+            span.style.color = '#0C7D9E';
+            span.textContent = input.files[0].name;
+            display.replaceChildren(span);
+        }
+        if (typeof scanDocxTemplateMarkers === 'function') {
+            scanDocxTemplateMarkers(input.files[0]);
         }
     }
 }
@@ -675,7 +524,8 @@ document.addEventListener('DOMContentLoaded', function() {
                 if (hasDuplicate) {
                     alert('Tidak dapat menyimpan: Alur tidak valid (jabatan ganda).');
                 } else if (hasMismatch) {
-                    alert('Tidak dapat menyimpan: Penanda template {{ttd_kajur}} tidak cocok dengan alur penandatangan.');
+                    const markersLabel = (window.__mismatchedTtdMarkers && window.__mismatchedTtdMarkers.length > 0) ? window.__mismatchedTtdMarkers.join(', ') : 'penanda tanda tangan';
+                    alert('Tidak dapat menyimpan: Penanda template ' + markersLabel + ' tidak cocok dengan alur penandatangan.');
                 }
                 return false;
             }

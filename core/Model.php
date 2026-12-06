@@ -51,11 +51,12 @@ abstract class Model {
         if (!$this->db) return 0;
         $columns = implode(', ', array_keys($data));
         $placeholders = ':' . implode(', :', array_keys($data));
-        $sql = "INSERT INTO {$this->table} ({$columns}) VALUES ({$placeholders})";
+        $sql = "INSERT INTO {$this->table} ({$columns}) VALUES ({$placeholders}) RETURNING {$this->primaryKey}";
 
         $stmt = $this->db->prepare($sql);
         $stmt->execute($data);
-        return $this->db->lastInsertId();
+        $id = $stmt->fetchColumn();
+        return $id !== false ? $id : 0;
     }
 
     public function update(int|string $id, array $data): bool {

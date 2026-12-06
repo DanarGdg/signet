@@ -9,6 +9,7 @@ use Core\Response;
 use App\Helpers\FileUpload;
 use App\Helpers\Flash;
 use App\Helpers\Session;
+use App\Helpers\SubmissionIdempotency;
 use App\Models\StaffSubmission;
 
 /**
@@ -47,13 +48,39 @@ class SubmissionController extends Controller {
         $ctx    = $this->model->staffContext($userId);
 
         if ($ctx === null) {
-            Flash::set('error', 'Data Staff TU tidak ditemukan. Hubungi administrator.');
+            Flash::set('error', 'Data Staff TU tidak ditemukan. Hubungi Master Admin.');
             $this->redirect('/staff/dashboard');
             return;
         }
 
         $old    = Session::get('old_input', []);
         $errors = Session::get('form_errors', []);
+
+        // Deteksi parameter ?from=<id> dari tombol Ajukan Ulang / Unggah Ulang pada Pengajuan Saya (Ticket 07)
+        $fromDocId = (int) ($request->input('from') ?? $request->query('from', 0));
+        if ($fromDocId > 0) {
+            $resubmitSource = $this->model->findResubmissionSource($fromDocId, $userId);
+            if ($resubmitSource !== null) {
+                if (empty($old['title'])) {
+                    $old['title'] = $resubmitSource['title'];
+                }
+                if (empty($old['document_type_id']) && $resubmitSource['document_type_id'] > 0) {
+                    $old['document_type_id'] = $resubmitSource['document_type_id'];
+                }
+                if (empty($old['subject_type'])) {
+                    $old['subject_type'] = $resubmitSource['subject_type'];
+                }
+                if (empty($old['applicant_id']) && $resubmitSource['applicant_id'] > 0) {
+                    $old['applicant_id'] = $resubmitSource['applicant_id'];
+                }
+                if ((!isset($old['notes']) || $old['notes'] === '') && $resubmitSource['notes'] !== '') {
+                    $old['notes'] = $resubmitSource['notes'];
+                }
+                if (empty($old['route_steps']) && !empty($resubmitSource['route_steps'])) {
+                    $old['route_steps'] = json_encode($resubmitSource['route_steps']);
+                }
+            }
+        }
 
         // Deteksi parameter from_request dari tiket permohonan dosen (Issue 03 / ADR 0007)
         $fromRequestId = (int) ($request->input('from_request') ?? $request->query('from_request', 0));
@@ -108,7 +135,7 @@ class SubmissionController extends Controller {
             ? (string) $old['subject_type']
             : 'mahasiswa';
 
-        $documentTypes = $this->model->documentTypes($ctx['unit_ids']);
+        $documentTypes = $this->model->documentTypes($ctx['doc_type_unit_ids']);
 
         $selectedTypeId = (int) ($old['document_type_id'] ?? $request->query('type', 0));
         if ($selectedTypeId <= 0 && $requestTicket && !empty($requestTicket['document_type_id'])) {
@@ -124,26 +151,34 @@ class SubmissionController extends Controller {
         foreach ($documentTypes as $type) {
             $typeId = (int) $type['id'];
             $templatesByType[$typeId]    = $this->model->templatesFor($typeId, $ctx['unit_ids']);
-            $defaultStepsByType[$typeId] = $this->model->defaultStepsFor($typeId);
+            $defaultStepsByType[$typeId] = $this->model->defaultStepsFor(
+                $typeId,
+                $ctx['jurusan_unit_ids'],
+                (int) $ctx['unit_id'],
+                (int) $ctx['jurusan_id']
+            );
         }
 
-        $positions = $this->model->positionsFor($ctx['unit_ids']);
+        $positions = $this->model->positionsFor($ctx['jurusan_unit_ids']);
 
         $selectedApplicant = null;
         if ($subjectType !== 'internal' && !empty($old['applicant_id'])) {
+            $unitLabelOverride = $this->model->applicantUnitLabelForContext($ctx, $subjectType);
             $selectedApplicant = $this->model->findApplicant(
                 (int) $old['applicant_id'],
                 $subjectType,
-                $ctx['unit_ids']
+                $this->model->applicantScopeForContext($ctx, $subjectType),
+                $unitLabelOverride
             );
             if ($selectedApplicant === null && $requestTicket && (int) $old['applicant_id'] === (int) $requestTicket['requester_id']) {
+                $ticketUnitLabel = $unitLabelOverride ?? (string) ($requestTicket['requester_unit'] ?? '');
                 $selectedApplicant = [
                     'id'               => (int) $requestTicket['requester_id'],
                     'user_id'          => (int) $requestTicket['requester_id'],
                     'name'             => (string) ($requestTicket['requester_name'] ?? 'Dosen Pemohon'),
-                    'meta'             => (string) (($requestTicket['requester_nip'] ?? '') . ' — ' . ($requestTicket['requester_unit'] ?? '')),
+                    'meta'             => (string) ($requestTicket['requester_nip'] ?? '') . ($ticketUnitLabel !== '' ? ' — ' . $ticketUnitLabel : ''),
                     'type'             => 'dosen',
-                    'academic_unit_id' => (int) ($requestTicket['academic_unit_id'] ?? $ctx['unit_id'] ?? 1),
+                    'academic_unit_id' => (int) ($ctx['jurusan_id'] ?? $requestTicket['academic_unit_id'] ?? $ctx['unit_id'] ?? 1),
                 ];
             }
         }
@@ -169,6 +204,8 @@ class SubmissionController extends Controller {
             'prodi_name' => (string) ($ctx['unit_name'] ?? 'Teknik Informatika'),
         ];
 
+        $submissionToken = SubmissionIdempotency::issue('staff');
+
         $this->render('staff.submissions.create', [
             'title'              => 'Ajukan Dokumen',
             'stylesheets'        => ['css/staff-submission.css'],
@@ -186,6 +223,7 @@ class SubmissionController extends Controller {
             'fromRequestId'      => $fromRequestId,
             'prefilledFile'      => $prefilledFile,
             'requestTicket'      => $requestTicket,
+            'submissionToken'    => $submissionToken,
             'old'                => $old,
             'errors'             => $errors,
         ], 'staff');
@@ -208,9 +246,83 @@ class SubmissionController extends Controller {
         }
 
         $q     = trim((string) $request->input('q'));
-        $items = $this->model->searchApplicants($type, $ctx['unit_ids'], $q, 20);
+        $items = $this->model->searchApplicants(
+            $type,
+            $this->model->applicantScopeForContext($ctx, $type),
+            $q,
+            20,
+            $this->model->applicantUnitLabelForContext($ctx, $type)
+        );
 
         $this->json(['items' => $items]);
+    }
+
+    // =========================================================================
+    // POST /staff/submissions/validate-pdf  (JSON, pindai penanda PDF nyata)
+    // =========================================================================
+    public function validatePdf(Request $request, Response $response): void {
+        $userId = (int) Session::get('user_id');
+        $ctx    = $this->model->staffContext($userId);
+
+        if ($ctx === null) {
+            $response->status(403)->json([
+                'success' => false,
+                'verified' => false,
+                'error' => 'Data Staff TU tidak ditemukan. Hubungi Master Admin.',
+            ]);
+            return;
+        }
+
+        $file = $_FILES['document'] ?? [];
+        $validation = FileUpload::validatePdfUpload(is_array($file) ? $file : []);
+        if (!$validation['success']) {
+            $response->status(422)->json([
+                'success' => false,
+                'verified' => false,
+                'error' => $validation['error'],
+            ]);
+            return;
+        }
+
+        $rawMarkers = $request->input('markers', '');
+        $decodedMarkers = is_string($rawMarkers) ? json_decode($rawMarkers, true) : $rawMarkers;
+        $expectedMarkers = [];
+        if (is_array($decodedMarkers)) {
+            foreach ($decodedMarkers as $marker) {
+                $m = trim((string) $marker);
+                if ($m !== '') {
+                    $expectedMarkers[] = $m;
+                }
+            }
+        }
+        if ($expectedMarkers === []) {
+            $expectedMarkers = ['{{nomor_surat}}', '{{qr_verifikasi}}'];
+        }
+        $expectedMarkers = array_values(array_unique($expectedMarkers));
+
+        $scan = FileUpload::scanPdfMarkers((string) $file['tmp_name'], $expectedMarkers);
+        if (!$scan['success']) {
+            $response->status(422)->json([
+                'success'  => false,
+                'verified' => false,
+                'required' => $expectedMarkers,
+                'markers'  => $scan['markers'],
+                'missing'  => $scan['missing'],
+                'hidden'   => $scan['hidden'],
+                'error'    => $scan['error'],
+            ]);
+            return;
+        }
+
+        $response->json([
+            'success'  => true,
+            'verified' => true,
+            'required' => $expectedMarkers,
+            'markers'  => $scan['markers'],
+            'missing'  => [],
+            'hidden'   => [],
+            'message'  => 'Semua penanda wajib ditemukan pada PDF.',
+        ]);
     }
 
     // =========================================================================
@@ -221,13 +333,18 @@ class SubmissionController extends Controller {
         $ctx    = $this->model->staffContext($userId);
 
         if ($ctx === null) {
-            Flash::set('error', 'Data Staff TU tidak ditemukan. Hubungi administrator.');
+            Flash::set('error', 'Data Staff TU tidak ditemukan. Hubungi Master Admin.');
             $this->redirect('/staff/dashboard');
             return;
         }
 
-        $body        = $request->getBody();
-        $title       = trim((string) ($body['title'] ?? ''));
+        $body            = $request->getBody();
+        $submissionToken = (string) ($body['submission_token'] ?? '');
+        if (SubmissionIdempotency::peekStatus('staff', $submissionToken) === 'duplicate') {
+            $this->redirect(self::REDIRECT_AFTER_STORE);
+            return;
+        }
+        $title           = trim((string) ($body['title'] ?? ''));
         $notes       = trim((string) ($body['notes'] ?? ''));
         $subjectType = (string) ($body['subject_type'] ?? '');
         $typeId      = (int) ($body['document_type_id'] ?? 0);
@@ -251,7 +368,7 @@ class SubmissionController extends Controller {
         }
 
         // --- 2. Validasi jenis dokumen ---
-        $documentTypes = $this->model->documentTypes($ctx['unit_ids']);
+        $documentTypes = $this->model->documentTypes($ctx['doc_type_unit_ids']);
         $typeById      = [];
         foreach ($documentTypes as $type) {
             $typeById[(int) $type['id']] = $type;
@@ -264,9 +381,16 @@ class SubmissionController extends Controller {
 
         // --- 3. Validasi pemohon ---
         $applicantId = (int) ($body['applicant_id'] ?? 0);
+        $applicant   = null;
         if ($subjectType === 'mahasiswa' || $subjectType === 'dosen') {
-            if ($applicantId <= 0
-                || $this->model->findApplicant($applicantId, $subjectType, $ctx['unit_ids']) === null) {
+            $applicant = $applicantId > 0
+                ? $this->model->findApplicant(
+                    $applicantId,
+                    $subjectType,
+                    $this->model->applicantScopeForContext($ctx, $subjectType)
+                )
+                : null;
+            if ($applicant === null) {
                 $errors['applicant_id'] = 'Pemohon wajib dipilih dari daftar.';
             }
         } else {
@@ -275,7 +399,7 @@ class SubmissionController extends Controller {
 
         // --- 4. Validasi alur (verification_steps) ---
         $positions = [];
-        foreach ($this->model->positionsFor($ctx['unit_ids']) as $position) {
+        foreach ($this->model->positionsFor($ctx['jurusan_unit_ids']) as $position) {
             $positions[(int) $position['id']] = $position;
         }
 
@@ -306,6 +430,9 @@ class SubmissionController extends Controller {
         }
 
         if (!empty($errors)) {
+            if (!empty($upload['path'])) {
+                FileUpload::deleteStoredFile((string) $upload['path'], true);
+            }
             $this->backWithErrors($errors, $body);
             return;
         }
@@ -321,13 +448,12 @@ class SubmissionController extends Controller {
         $applicantUnitId = null;
 
         if ($applicantType === 'unit_internal') {
-            $applicantUnitId = (int) $ctx['unit_id'];
-        } else {
-            $applicant = $this->model->findApplicant($applicantId, $subjectType, $ctx['unit_ids']);
-            if ($applicant) {
-                $applicantUserId = (int) $applicant['user_id'];
-                $applicantUnitId = (int) ($applicant['academic_unit_id'] ?? $ctx['unit_id']);
-            }
+            $applicantUnitId = (int) $ctx['jurusan_id'];
+        } elseif ($applicant !== null) {
+            $applicantUserId = (int) $applicant['user_id'];
+            $applicantUnitId = $applicantType === 'dosen'
+                ? (int) $ctx['jurusan_id']
+                : (int) ($applicant['academic_unit_id'] ?? $ctx['unit_id']);
         }
 
         // Bangun langkah persetujuan
@@ -352,6 +478,11 @@ class SubmissionController extends Controller {
             $status = 'signed';
         }
 
+        if (SubmissionIdempotency::consume('staff', $submissionToken) === 'duplicate') {
+            $this->redirect(self::REDIRECT_AFTER_STORE);
+            return;
+        }
+
         $result = $this->model->createDocument([
             'title'                      => $title,
             'subject'                    => null,
@@ -371,8 +502,10 @@ class SubmissionController extends Controller {
         ]);
 
         if ($result === null) {
-            Flash::set('error', 'Terjadi kesalahan saat menyimpan pengajuan. Silakan coba lagi.');
-            $this->redirect('/staff/submissions/create');
+            FileUpload::deleteStoredFile((string) ($upload['path'] ?? ''), true);
+            $this->backWithErrors([
+                'general' => 'Terjadi kesalahan saat menyimpan pengajuan. Silakan coba lagi.',
+            ], $body);
             return;
         }
 
@@ -409,13 +542,6 @@ class SubmissionController extends Controller {
                 }
             }
         }
-
-        \App\Helpers\AuditLog::log(
-            'document.submitted',
-            "Staff TU mengajukan dokumen: '{$title}' ({$result['code']})",
-            $result['id'],
-            $userId
-        );
 
         Flash::set('success', 'Pengajuan "' . $title . '" berhasil disimpan dengan nomor ' . $result['code'] . '.');
         $this->redirect(self::REDIRECT_AFTER_STORE);

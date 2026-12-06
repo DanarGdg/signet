@@ -167,10 +167,25 @@ class MahasiswaSelfSignTest {
             $emptyHtml,
             "Empty state harus muncul saat recentSelfSigned kosong"
         );
-        $this->assertStringContains(
+        $this->assertStringNotContains(
             'Diperbarui 17 Nov 2026',
             $emptyHtml,
-            "Tanggal pembaruan spesimen tanda tangan harus dinamis dari signature_updated_at"
+            "Teks tanggal pembaruan tidak boleh tampil setelah penyederhanaan kartu"
+        );
+        $this->assertStringNotContains(
+            'Ketentuan Pengguna',
+            $emptyHtml,
+            "Kartu Ketentuan Pengguna harus dihapus"
+        );
+        $this->assertStringNotContains(
+            'Tanda tangan tersimpan',
+            $emptyHtml,
+            "Baris status Tanda tangan tersimpan harus dihapus"
+        );
+        $this->assertStringNotContains(
+            'PIN aktif',
+            $emptyHtml,
+            "Baris status PIN aktif harus dihapus"
         );
         $this->assertStringNotContains(
             'Surat_Pernyataan_Kesanggupan.pdf',

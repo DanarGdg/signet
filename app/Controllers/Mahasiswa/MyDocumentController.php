@@ -138,14 +138,14 @@ class MyDocumentController extends Controller {
         $studentUserId = (int) ($document['applicant_user_id'] ?? $document['created_by'] ?? $userId);
 
         foreach ($versions as $v) {
-            $isStaffOrAdmin = in_array($v['uploader_role'] ?? '', ['staff_tu', 'admin', 'verifikator', 'penandatangan'], true);
-            $isDiffUser = (int)($v['uploaded_by'] ?? 0) !== $studentUserId;
+            $isTuRevision = in_array($v['uploader_role'] ?? '', ['staff_tu', 'admin', 'master_admin'], true)
+                && empty($v['is_final']);
 
-            if ($isStaffOrAdmin || $isDiffUser) {
+            if ($isTuRevision) {
                 if ($adminVersion === null || $v['version_number'] > $adminVersion['version_number']) {
                     $adminVersion = $v;
                 }
-            } else {
+            } elseif ((int) ($v['uploaded_by'] ?? 0) === $studentUserId) {
                 if ($studentVersion === null || $v['version_number'] > $studentVersion['version_number']) {
                     $studentVersion = $v;
                 }
@@ -234,35 +234,13 @@ class MyDocumentController extends Controller {
             $targetVersion = $this->versionModel->getLatestByDocumentId((int) $id);
         }
 
-        $targetFilePath = null;
+        $targetFilePath = resolve_stored_file_path($targetVersion['file_path'] ?? null)
+            ?? resolve_stored_file_path($document['file_path'] ?? null);
 
-        if ($targetVersion && !empty($targetVersion['file_path'])) {
-            $relPath = ltrim($targetVersion['file_path'], '/\\');
-            $candidate1 = BASE_PATH . '/' . $relPath;
-            $candidate2 = BASE_PATH . '/public/' . $relPath;
-
-            if (file_exists($candidate1) && is_readable($candidate1)) {
-                $targetFilePath = $candidate1;
-            } elseif (file_exists($candidate2) && is_readable($candidate2)) {
-                $targetFilePath = $candidate2;
-            }
-        }
-
-        if (!$targetFilePath && !empty($document['file_path'])) {
-            $relPath = ltrim($document['file_path'], '/\\');
-            $candidate1 = BASE_PATH . '/' . $relPath;
-            $candidate2 = BASE_PATH . '/public/' . $relPath;
-
-            if (file_exists($candidate1) && is_readable($candidate1)) {
-                $targetFilePath = $candidate1;
-            } elseif (file_exists($candidate2) && is_readable($candidate2)) {
-                $targetFilePath = $candidate2;
-            }
-        }
-
-        // Fallback aman jika berkas fisik belum ada
-        if (!$targetFilePath || !file_exists($targetFilePath)) {
-            $targetFilePath = BASE_PATH . '/public/assets/docs/sample_template.pdf';
+        if (!$targetFilePath) {
+            $response->setStatusCode(404);
+            $this->render('errors.404', [], 'none');
+            return;
         }
 
         $safeTitle = preg_replace('/[^a-zA-Z0-9_\-\.]/', '_', $document['title']);
@@ -294,10 +272,21 @@ class MyDocumentController extends Controller {
      */
     public function reupload(Request $request, Response $response, string $id): void {
         $userId = (int) Session::get('user_id');
-        $document = $this->submissionModel->findDocumentForRevision((int) $id, $userId);
+        $document = $this->documentModel->getDetailById((int) $id, $userId)
+            ?? $this->submissionModel->findDocumentForRevision((int) $id, $userId);
 
-        if (!$document || ($document['status'] !== 'revision_needed' && ($document['raw_status'] ?? '') !== 'revision_needed')) {
+        $docStatus = $document['raw_status'] ?? $document['status'] ?? '';
+        $isApproverRevision = ($document['revision_origin'] ?? '') === 'revision_from_approver'
+            || $this->documentModel->isRevisionFromApprover((int) $id, (string) $docStatus);
+
+        if (!$document || $docStatus !== 'revision_needed') {
             Flash::set('danger', 'Dokumen tidak dapat direvisi atau bukan milik Anda.');
+            $this->redirect('/my-documents/revision');
+            return;
+        }
+
+        if ($isApproverRevision) {
+            Flash::set('danger', 'Revisi sedang ditinjau atau diperbaiki oleh Staff TU. Anda tidak dapat mengunggah ulang saat ini.');
             $this->redirect('/my-documents/revision');
             return;
         }

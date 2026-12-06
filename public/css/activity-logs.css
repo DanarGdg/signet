@@ -282,7 +282,7 @@
 }
 
 /* Table Card & Scrollable Table */
-.staff-table-card {
+.staff-activity-logs-page .staff-table-card {
     background: #FFFFFF;
     border: 1px solid var(--stroke, #DDE3EC);
     border-radius: 4px;
@@ -315,7 +315,7 @@
 }
 
 /* Standard Staff Table Typography & Sizing */
-.staff-table {
+.staff-activity-logs-page .staff-table {
     width: 100%;
     border-collapse: collapse;
     text-align: left;
@@ -323,7 +323,7 @@
     font-family: 'DM Sans', sans-serif;
 }
 
-.staff-table thead tr {
+.staff-activity-logs-page .staff-table thead tr {
     background: #F1F5FA;
     border-bottom: 1px solid var(--stroke, #DDE3EC);
     color: #5B6B82;
@@ -334,27 +334,27 @@
     font-family: 'DM Sans', sans-serif;
 }
 
-.staff-table th {
+.staff-activity-logs-page .staff-table th {
     padding: 14px 16px;
     white-space: nowrap;
 }
 
-.staff-table tbody tr {
+.staff-activity-logs-page .staff-table tbody tr {
     border-bottom: 1px solid #EEF2F6;
     transition: background 0.15s;
 }
 
-.staff-table tbody tr:hover {
+.staff-activity-logs-page .staff-table tbody tr:hover {
     background: #F8FAFC;
 }
 
-.staff-table td {
+.staff-activity-logs-page .staff-table td {
     padding: 14px 16px;
     vertical-align: middle;
 }
 
 /* Specific Cell Elements (Matching Antrean Dokumen) */
-.staff-doc-title {
+.staff-activity-logs-page .staff-doc-title {
     font-weight: 600;
     color: var(--text-primary, #0B1F3A);
     font-size: 14px;
@@ -370,14 +370,14 @@
     overflow-wrap: break-word;
 }
 
-.staff-doc-subtext {
+.staff-activity-logs-page .staff-doc-subtext {
     font-size: 12px;
     color: var(--text-secondary, #5B6B82);
     font-family: 'DM Sans', sans-serif;
     white-space: nowrap;
 }
 
-.staff-doc-code {
+.staff-activity-logs-page .staff-doc-code {
     font-size: 12px;
     color: #5B6B82;
     font-family: 'IBM Plex Mono', monospace;
@@ -385,20 +385,20 @@
     white-space: nowrap;
 }
 
-.staff-date-primary {
+.staff-activity-logs-page .staff-date-primary {
     font-size: 13px;
     color: var(--text-primary, #0B1F3A);
     font-weight: 500;
     white-space: nowrap;
 }
 
-.staff-date-secondary {
+.staff-activity-logs-page .staff-date-secondary {
     font-size: 12px;
     color: var(--text-secondary, #5B6B82);
     white-space: nowrap;
 }
 
-.staff-user-name {
+.staff-activity-logs-page .staff-user-name {
     font-weight: 600;
     color: var(--text-primary, #0B1F3A);
     font-size: 14px;
@@ -406,14 +406,14 @@
     white-space: nowrap;
 }
 
-.staff-user-nim {
+.staff-activity-logs-page .staff-user-nim {
     font-size: 12px;
     color: var(--text-secondary, #5B6B82);
     font-family: 'DM Sans', sans-serif;
     white-space: nowrap;
 }
 
-.staff-table-note {
+.staff-activity-logs-page .staff-table-note {
     font-size: 13px;
     color: #1E293B;
     font-family: 'DM Sans', sans-serif;
@@ -714,4 +714,59 @@
     padding: 14px 20px;
     border-top: 1px solid var(--stroke, #DDE3EC);
     background: #F8FAFC;
+}
+
+
+/* ==========================================================================
+   Responsive Rules (4-Tier Breakpoint System)
+   ========================================================================== */
+@media (max-width: 992px) {
+    .activity-header-top {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 12px;
+    }
+
+    .activity-main-tabs {
+        flex-wrap: nowrap;
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+    }
+
+    .activity-filter-bar {
+        flex-wrap: wrap;
+    }
+}
+
+@media (max-width: 576px) {
+    .activity-filter-bar {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .activity-search-wrapper,
+    .activity-filter-bar > * {
+        min-width: 0;
+        width: 100%;
+    }
+
+    .activity-subfilter-bar {
+        flex-wrap: nowrap;
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+    }
+
+    .log-detail-grid {
+        grid-template-columns: 1fr;
+        gap: 4px;
+    }
+
+    .log-modal-box {
+        width: calc(100vw - 24px);
+        max-height: 90dvh;
+    }
+
+    .log-modal-footer {
+        flex-wrap: wrap;
+    }
 }

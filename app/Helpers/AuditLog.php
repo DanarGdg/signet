@@ -18,7 +18,8 @@ class AuditLog {
         ?string $description = null,
         ?int $documentId = null,
         ?int $userId = null,
-        ?int $academicUnitId = null
+        ?int $academicUnitId = null,
+        ?array $changes = null
     ): void {
         try {
             $db = Database::getInstance()->getConnection();
@@ -30,17 +31,30 @@ class AuditLog {
                 $ipAddress = trim(explode(',', $ipAddress)[0]);
             }
 
+            $changesJson = $changes !== null
+                ? json_encode($changes, JSON_UNESCAPED_UNICODE)
+                : null;
+
             $stmt = $db->prepare("
-                INSERT INTO audit_logs (user_id, document_id, action, description, ip_address, academic_unit_id, created_at)
-                VALUES (:user_id, :doc_id, :action, :desc, :ip, :unit_id, NOW())
+                CALL sp_log_audit(
+                    p_action           => :action,
+                    p_audit_id         => NULL,
+                    p_description      => :desc,
+                    p_document_id      => :doc_id,
+                    p_user_id          => :user_id,
+                    p_ip_address       => :ip,
+                    p_academic_unit_id => :unit_id,
+                    p_changes_json     => :changes_json
+                )
             ");
             $stmt->execute([
-                'user_id' => $effectiveUserId,
-                'doc_id'  => $documentId,
-                'action'  => $action,
-                'desc'    => $description,
-                'ip'      => substr($ipAddress, 0, 45),
-                'unit_id' => $academicUnitId,
+                'user_id'      => $effectiveUserId,
+                'doc_id'       => $documentId,
+                'action'       => $action,
+                'desc'         => $description,
+                'ip'           => substr($ipAddress, 0, 45),
+                'unit_id'      => $academicUnitId,
+                'changes_json' => $changesJson,
             ]);
         } catch (\Throwable $e) {
             error_log("[SIGNET AuditLog Error] " . $e->getMessage());
@@ -71,7 +85,7 @@ class AuditLog {
             $params = [];
 
             if (!empty($search)) {
-                $sql .= " AND (al.action LIKE :s1 OR al.description LIKE :s2 OR s.name LIKE :s3 OR l.name LIKE :s4 OR st.name LIKE :s5 OR adm.name LIKE :s6 OR u.email LIKE :s7)";
+                $sql .= " AND (al.action ILIKE :s1 OR al.description ILIKE :s2 OR s.name ILIKE :s3 OR l.name ILIKE :s4 OR st.name ILIKE :s5 OR adm.name ILIKE :s6 OR u.email ILIKE :s7)";
                 for ($i = 1; $i <= 7; $i++) {
                     $params["s$i"] = "%$search%";
                 }

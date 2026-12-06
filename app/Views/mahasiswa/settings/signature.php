@@ -88,9 +88,11 @@ $identityNumber  = $user['identity_number'] ?? $user['nim_nip'] ?? '2507411110';
                         <div class="sig-dropzone-title">
                             Tarik gambar tanda tangan kesini atau <span class="sig-dropzone-link">Pilih Berkas</span>
                         </div>
-                        <div class="sig-dropzone-hint">PNG atau JPG, maksimal 2 MB. Latar putih atau transparan</div>
-                        <input type="file" name="signature_file" id="signature_file" class="sig-file-input" accept="image/png, image/jpeg, image/jpg">
+                        <div class="sig-dropzone-hint">PNG, JPG, atau WEBP, maksimal 2 MB. Latar putih atau transparan</div>
+                        <input type="file" name="signature_file" id="signature_file" class="sig-file-input" accept="image/png, image/jpeg, image/jpg, image/webp">
                     </div>
+
+                    <div id="upload-error-message" class="sig-upload-error" role="alert" hidden></div>
 
                     <!-- Pratinjau berkas yang dipilih -->
                     <div id="upload-preview-container" class="sig-upload-preview">
@@ -114,16 +116,8 @@ $identityNumber  = $user['identity_number'] ?? $user['nim_nip'] ?? '2507411110';
                     </div>
                 </div>
 
-                <!-- Keterangan & Tombol Aksi -->
+                <!-- Tombol Aksi -->
                 <div class="pengaturan-form-footer">
-                    <div class="pengaturan-lock-note">
-                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#64748B" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                            <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/>
-                            <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
-                        </svg>
-                        <span>Anda akan diminta memasukkan PIN untuk menyimpan perubahan.</span>
-                    </div>
-
                     <div class="pengaturan-form-actions">
                         <a href="<?= base_url('/dashboard') ?>" class="sig-btn sig-btn-outline">Batal</a>
                         <button type="submit" id="btn-submit-sig" class="sig-btn sig-btn-primary">
@@ -174,9 +168,6 @@ $identityNumber  = $user['identity_number'] ?? $user['nim_nip'] ?? '2507411110';
                         <div class="sig-doc-signer-id"><?= e($identityNumber) ?></div>
                     </div>
                 </div>
-                <p class="sig-doc-caption">
-                    Nama dan tanggal dapat ditampilkan di bawah tanda tangan.
-                </p>
             </div>
 
             <?php else: ?>

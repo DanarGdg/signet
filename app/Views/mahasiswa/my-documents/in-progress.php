@@ -139,7 +139,7 @@ $thStyle = 'padding: 12px 24px; font-size: 12px; font-weight: 700; color: #64748
                 <?php endif; ?>
 
                 <!-- Search Input -->
-                <div style="position: relative; min-width: 280px; flex: 1 1 280px;">
+                <div style="position: relative; min-width: min(280px, 100%); flex: 1 1 280px;">
                     <img src="<?= asset('assets/icons/icon_search.svg') ?>" alt="" style="position: absolute; left: 14px; top: 50%; transform: translateY(-50%); width: 18px; height: 18px; opacity: 0.5;">
                     <input type="text" name="search" value="<?= e($currentSearch) ?>" placeholder="Cari nama dokumen atau kode pengajuan"
                            class="filter-control" style="width: 100%; padding: 0 14px 0 44px;">
@@ -202,7 +202,7 @@ $thStyle = 'padding: 12px 24px; font-size: 12px; font-weight: 700; color: #64748
     <?php else: ?>
         <div class="card" style="padding: 24px; border-radius: 4px; background: #FFFFFF; border: 1px solid #E2E8F0; box-shadow: 0 1px 3px rgba(0,0,0,0.02);">
             <!-- Scroll horizontal, sama seperti Beranda -->
-            <div style="overflow-x: auto; -webkit-overflow-scrolling: touch;">
+            <div class="table-responsive" style="overflow-x: auto; -webkit-overflow-scrolling: touch;">
                 <table class="table-signet table-docs" style="border-collapse: collapse; text-align: left;">
                     <!-- Lebar kolom dikunci di sini. Total = 1580px (samakan dengan min-width di CSS) -->
                     <colgroup>
@@ -230,8 +230,8 @@ $thStyle = 'padding: 12px 24px; font-size: 12px; font-weight: 700; color: #64748
                     <tbody>
                         <?php foreach ($documents as $doc): ?>
                             <?php
-                                $curr = (int) ($doc['current_step'] ?? 1);
-                                $tot  = (int) ($doc['total_steps'] ?? 5);
+                                $curr = (int) ($doc['current_step_display'] ?? $doc['current_step'] ?? 1);
+                                $tot  = max(1, (int) ($doc['total_steps'] ?? 1));
                                 $status = $doc['status'] ?? 'checking_staff';
                                 $badge = match($status) {
                                     'submitted'         => ['label' => 'Diajukan',            'style' => 'background: #E8ECF4; color: #334155;'],
@@ -242,7 +242,7 @@ $thStyle = 'padding: 12px 24px; font-size: 12px; font-weight: 700; color: #64748
                                 };
                                 // Sesuaikan nama field ini dengan kolom di database/model kamu
                                 $isDirect  = !empty($doc['is_direct_to_lecturer']);
-                                $staffName = $doc['assigned_staff_name'] ?? 'Admin Prodi TI';
+                                $staffName = $doc['assigned_staff_name'] ?? 'Admin Prodi';
                                 $signer    = $doc['target_signer_name'] ?? '-';
                             ?>
                             <tr style="border-bottom: 1px solid #F1F5F9;">

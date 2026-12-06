@@ -8,6 +8,7 @@ use Core\Request;
 use Core\Response;
 use App\Helpers\Session;
 use App\Helpers\Flash;
+use App\Helpers\FileUpload;
 use App\Models\Document;
 use App\Services\DocumentWorkflow;
 
@@ -43,6 +44,10 @@ class DocumentActionController extends Controller {
 
         if (!$doc || $this->scopeDenied($docId)) {
             $this->respond($request, $response, false, 'Dokumen tidak ditemukan.', 404);
+            return;
+        }
+
+        if (!$this->ensureStaffCanMutateDocument($request, $response, $doc)) {
             return;
         }
 
@@ -90,6 +95,10 @@ class DocumentActionController extends Controller {
             return;
         }
 
+        if (!$this->ensureStaffCanMutateDocument($request, $response, $doc)) {
+            return;
+        }
+
         $reason = trim((string) $request->input('rejection_reason', ''));
         $rejectType = (string) $request->input('reject_type', 'revision_needed'); // 'revision_needed' or 'rejected'
 
@@ -102,11 +111,15 @@ class DocumentActionController extends Controller {
 
         try {
             if ($rejectType === 'rejected') {
-                DocumentWorkflow::rejectDocument($docId, $userId, $reason);
+                $activeStep = in_array(($doc['status'] ?? ''), ['checking_staff', 'revision_needed'], true)
+                    ? 0
+                    : (int) ($doc['current_step'] ?? 1);
+                DocumentWorkflow::rejectDocument($docId, $userId, $reason, $activeStep);
                 $msg = "Dokumen #{$doc['submission_code']} telah ditolak.";
             } else {
                 DocumentWorkflow::returnForRevisionByStaff($docId, $userId, $reason);
-                $msg = "Dokumen #{$doc['submission_code']} telah dikembalikan untuk revisi mahasiswa.";
+                $applicantLabel = strtolower(Document::applicantRoleLabel((string) ($doc['applicant_type'] ?? 'mahasiswa')));
+                $msg = "Dokumen #{$doc['submission_code']} telah dikembalikan untuk revisi {$applicantLabel}.";
             }
 
             Flash::set('warning', $msg);
@@ -130,6 +143,10 @@ class DocumentActionController extends Controller {
 
         if (!$doc || $this->scopeDenied($docId)) {
             $this->respond($request, $response, false, 'Dokumen tidak ditemukan.', 404);
+            return;
+        }
+
+        if (!$this->ensureStaffCanMutateDocument($request, $response, $doc)) {
             return;
         }
 
@@ -251,46 +268,118 @@ class DocumentActionController extends Controller {
     }
 
     /**
-     * Batch Action: Proses banyak dokumen sekaligus (Teruskan / Tolak massal)
+     * Staff TU mengunggah versi berkas perbaikan (v2/berikutnya) pada tahap pemeriksaan awal.
      */
-    public function batchAction(Request $request, Response $response): void {
-        $action = (string) $request->input('action', 'forward');
-        $ids = $request->input('document_ids', []);
+    public function uploadRevision(Request $request, Response $response, string $id): void {
+        $docId = (int) $id;
+        $doc = $this->documentModel->find($docId);
 
-        if (!is_array($ids) || empty($ids)) {
-            $this->respond($request, $response, false, 'Pilih setidaknya satu dokumen.', 422);
+        if (!$doc || $this->scopeDenied($docId)) {
+            $this->respond($request, $response, false, 'Dokumen tidak ditemukan.', 404);
+            return;
+        }
+
+        if (!$this->ensureStaffCanMutateDocument($request, $response, $doc)) {
+            return;
+        }
+
+        $file = $_FILES['revision_file'] ?? null;
+        $note = trim((string) $request->input('revision_note', ''));
+
+        if (!$file || ($file['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK) {
+            $msg = 'Wajib memilih berkas PDF perbaikan.';
+            if ($request->isAjax()) {
+                $this->respond($request, $response, false, $msg, 422);
+            } else {
+                Flash::set('danger', $msg);
+                $this->redirect('/staff/queue/detail/' . $docId);
+            }
+            return;
+        }
+
+        $validation = FileUpload::validatePdfUpload($file);
+        if (!$validation['success']) {
+            $validationError = (string) ($validation['error'] ?? 'Berkas tidak valid.');
+            if ($request->isAjax()) {
+                $this->respond($request, $response, false, $validationError, 422);
+            } else {
+                Flash::set('danger', $validationError);
+                $this->redirect('/staff/queue/detail/' . $docId);
+            }
+            return;
+        }
+
+        $uploadDir = BASE_PATH . '/storage/uploads/documents/';
+        if (!is_dir($uploadDir)) {
+            mkdir($uploadDir, 0755, true);
+        }
+        $destName = 'doc_' . $docId . '_staff_rev_' . time() . '_' . bin2hex(random_bytes(4)) . '.pdf';
+        $destPath = $uploadDir . $destName;
+        $relPath  = 'storage/uploads/documents/' . $destName;
+
+        if (!move_uploaded_file((string) $file['tmp_name'], $destPath)) {
+            $msg = 'Gagal menyimpan berkas unggahan perbaikan.';
+            if ($request->isAjax()) {
+                $this->respond($request, $response, false, $msg, 500);
+            } else {
+                Flash::set('danger', $msg);
+                $this->redirect('/staff/queue/detail/' . $docId);
+            }
             return;
         }
 
         $userId = (int) Session::get('user_id');
-        $processed = 0;
 
-        foreach ($ids as $rawId) {
-            $docId = (int) $rawId;
-            $doc = $this->documentModel->find($docId);
-            if (!$doc || $this->scopeDenied($docId)) continue;
+        try {
+            $newVersion = DocumentWorkflow::uploadStaffRevision(
+                $docId,
+                $userId,
+                $relPath,
+                (int) $file['size'],
+                $note !== '' ? $note : null
+            );
 
-            try {
-                if ($action === 'forward') {
-                    DocumentWorkflow::forwardByStaff($docId, $userId, null, 'Aksi massal oleh Staff TU');
-                    $processed++;
-                } elseif ($action === 'reject') {
-                    $reason = trim((string) $request->input('rejection_reason', 'Ditolak / diminta revisi dalam peninjauan massal.'));
-                    DocumentWorkflow::returnForRevisionByStaff($docId, $userId, $reason);
-                    $processed++;
-                }
-            } catch (\Throwable $e) {
-                // Lewati dokumen yang gagal diproses dalam batch
+            $msg = "Perbaikan berkas (v{$newVersion}) berhasil disimpan dan siap diteruskan.";
+            if ($request->isAjax()) {
+                $this->respond($request, $response, true, $msg, 200, [
+                    'document_id' => $docId,
+                    'version'     => $newVersion,
+                    'file_path'   => $relPath,
+                ]);
+            } else {
+                Flash::set('success', $msg);
+                $this->redirect('/staff/queue/detail/' . $docId);
+            }
+        } catch (\Throwable $e) {
+            @unlink($destPath);
+            $msg = 'Gagal menyimpan perbaikan berkas: ' . $e->getMessage();
+            if ($request->isAjax()) {
+                $this->respond($request, $response, false, $msg, 422);
+            } else {
+                Flash::set('danger', $msg);
+                $this->redirect('/staff/queue/detail/' . $docId);
             }
         }
+    }
 
-        $msg = "{$processed} dokumen berhasil diproses.";
-        Flash::set('success', $msg);
+    /**
+     * Memastikan dokumen tidak berstatus rejected permanen atau sedang menunggu revisi mahasiswa.
+     */
+    private function ensureStaffCanMutateDocument(Request $request, Response $response, array $doc): bool {
+        $docId = (int) ($doc['id'] ?? 0);
+        $docStatus = (string) ($doc['status'] ?? '');
 
-        $this->respond($request, $response, true, $msg, 200, [
-            'processed_count' => $processed,
-            'action'          => $action,
-        ]);
+        if ($docStatus === 'rejected') {
+            $this->respond($request, $response, false, 'Dokumen yang sudah ditolak permanen tidak dapat diubah alurnya.', 422);
+            return false;
+        }
+
+        if ($docStatus === 'revision_needed' && !$this->documentModel->isRevisionFromApprover($docId, $docStatus)) {
+            $this->respond($request, $response, false, 'Dokumen sedang menunggu revisi dari mahasiswa.', 422);
+            return false;
+        }
+
+        return true;
     }
 
     /**

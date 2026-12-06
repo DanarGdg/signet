@@ -66,7 +66,6 @@ if (!function_exists('signetStepInfo')) {
         if ($s['action'] === 'review') {
             $sub = match ($s['reviewer_type'] ?? '') {
                 'admin_jurusan'  => 'Admin Jurusan ' . ($doc['unit_name'] ?? ''),
-                'admin_keuangan' => 'Admin Keuangan',
                 default          => 'Admin Prodi ' . $unit,
             };
             return ['name' => 'Diperiksa TU', 'sub' => $s['actor_name'] ?? $sub,
@@ -85,6 +84,12 @@ $isCompleted = ($status === 'completed');
 $isRejected  = ($status === 'rejected');
 $isWithdrawn = ($status === 'withdrawn');
 $isClosed    = $isCompleted || $isRejected || $isWithdrawn;
+$isPermanentRejected = ($doc['raw_status'] ?? $status) === 'rejected'
+    || ($doc['revision_origin'] ?? '') === 'rejected';
+$isApproverRevision = !$isPermanentRejected && (
+    ($doc['revision_origin'] ?? '') === 'revision_from_approver'
+    || !empty($doc['has_rejected_step'])
+);
 $badge       = signetStatusBadge($status);
 $steps       = $steps ?? [];
 
@@ -177,35 +182,118 @@ $docNumber = $doc['document_number'] ?? null;
     <!-- PDF Viewer -->
     <div style="background: var(--white); border: 1px solid var(--stroke); border-radius: 4px; padding: 24px; box-shadow: 0px 1px 2px rgba(0, 0, 0, 0.25);">
 
-        <?php if (!empty($hasAdminRevision) && !empty($adminVersion)): ?>
-            <?php
-                $activeVerNum    = (int) ($activeVersion['version_no'] ?? 1);
-                $studentVerNum   = (int) ($studentVersion['version_no'] ?? 1);
-                $adminVerNum     = (int) ($adminVersion['version_no'] ?? 2);
-                $isStudentActive = ($activeVerNum === $studentVerNum);
-            ?>
-            <div style="display: flex; justify-content: flex-end; margin-bottom: 16px;">
-                <div style="display: inline-flex; gap: 6px; padding: 4px; background: #F1F5F9; border-radius: 6px;">
-                    <a href="<?= base_url('/my-documents/' . $doc['id'] . '?v=' . $studentVerNum) ?>"
-                       style="display: inline-block; text-decoration: none; padding: 8px 16px; background: <?= $isStudentActive ? 'var(--primary)' : 'transparent' ?>; color: <?= $isStudentActive ? '#fff' : 'var(--text-secondary)' ?>; border-radius: 4px; font-size: 14px; font-weight: <?= $isStudentActive ? '600' : '500' ?>;">
-                        Berkas Anda (v<?= $studentVerNum ?>)
-                    </a>
-                    <a href="<?= base_url('/my-documents/' . $doc['id'] . '?v=' . $adminVerNum) ?>"
-                       style="display: inline-block; text-decoration: none; padding: 8px 16px; background: <?= !$isStudentActive ? 'var(--primary)' : 'transparent' ?>; color: <?= !$isStudentActive ? '#fff' : 'var(--text-secondary)' ?>; border-radius: 4px; font-size: 14px; font-weight: <?= !$isStudentActive ? '600' : '500' ?>;">
-                        Perbaikan TU (v<?= $adminVerNum ?>)
-                    </a>
+        <?php
+            $versions = $versions ?? [];
+            $studentVersionOptions = \App\Models\DocumentVersion::formatVersionOptions($versions);
+            $activeVerNum = (int) ($activeVersion['version_number'] ?? $activeVersion['version_no'] ?? 1);
+            $activeRawPath = !empty($activeVersion['file_path']) ? (string) $activeVersion['file_path'] : (string) ($doc['file_path'] ?? '');
+            $activeFileName = $activeRawPath !== '' ? basename($activeRawPath) : (($doc['title'] ?? 'dokumen') . '.pdf');
+            $activeFileSize = resolve_document_file_size($doc, $activeVersion ?? null);
+            $displayStudentFileInfo = $activeFileName . ' · ' . format_file_size($activeFileSize);
+            $studentVersionMap = [];
+            foreach ($studentVersionOptions as $opt) {
+                $vNo = (int) $opt['version_number'];
+                $vPath = (string) ($opt['file_path'] ?? '');
+                $vFileName = $vPath !== '' ? basename($vPath) : $activeFileName;
+                $vSize = resolve_document_file_size($doc, $opt);
+                $isTuRev = in_array($opt['uploader_role'], ['staff_tu', 'admin', 'master_admin'], true) && empty($opt['is_final']);
+                $studentVersionMap[$vNo] = [
+                    'url'        => base_url('/my-documents/' . $doc['id'] . '/download?inline=1&version=' . $vNo) . '#toolbar=1&navpanes=0',
+                    'info'       => $vFileName . ' · ' . format_file_size($vSize),
+                    'is_tu_rev'  => $isTuRev,
+                    'banner'     => $isTuRev
+                        ? trim(($opt['uploader_name'] ?: 'Staff TU') . ' ' . ($opt['note'] ?: 'memperbaiki format dokumen') . (!empty($opt['created_at']) ? ' pada ' . formatTanggalDetail($opt['created_at']) : '') . '.')
+                        : '',
+                ];
+            }
+            $activeVerMeta = $studentVersionMap[$activeVerNum] ?? null;
+        ?>
+
+        <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 16px; margin-bottom: 16px; padding-bottom: 14px; border-bottom: 1px solid #E2E8F0;">
+            <div style="display: flex; flex-direction: column; gap: 4px; min-width: 0;">
+                <div style="font-size: 11px; font-weight: 700; color: #5B6B82; letter-spacing: 0.06em; text-transform: uppercase;">
+                    PRATINJAU DOKUMEN
+                </div>
+                <div style="display: flex; align-items: center; gap: 6px; font-family: 'IBM Plex Mono', monospace; font-size: 13px; font-weight: 500; color: #1E293B; word-break: break-all;">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#0C7D9E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink: 0;">
+                        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                        <polyline points="14 2 14 8 20 8"></polyline>
+                    </svg>
+                    <span id="studentDocPreviewFileInfo"><?= e($displayStudentFileInfo) ?></span>
                 </div>
             </div>
 
-            <div style="background: #E6F4F8; border: 1px solid #BAE6FD; border-radius: 4px; padding: 14px 16px; font-size: 15px; color: #0369A1; margin-bottom: 16px; display: flex; align-items: center; gap: 10px;">
-                <img src="<?= asset('assets/icons/icon_info.svg') ?>" alt="" style="width: 20px; height: 20px; flex-shrink: 0;">
-                <span><?= e($adminVersion['uploader_name'] ?? 'Staff TU') ?> <?= !empty($adminVersion['note']) ? e($adminVersion['note']) : 'memperbaiki format dokumen' ?> pada <?= formatTanggalDetail($adminVersion['created_at'] ?? null) ?>.</span>
-            </div>
-        <?php endif; ?>
-
-        <div style="width: 100%; height: 85vh; min-height: 720px; border: 1px solid var(--stroke); border-radius: 4px; overflow: hidden; background: #525659;">
-            <iframe src="<?= e($pdfUrl) ?>#toolbar=1&navpanes=0" style="width: 100%; height: 100%; border: none;" type="application/pdf"></iframe>
+            <?php if (count($studentVersionOptions) > 1): ?>
+                <div class="student-doc-version-wrap" style="display: inline-flex; align-items: center; gap: 10px;">
+                    <label for="studentDocVersionSelect" style="font-size: 14px; font-weight: 600; color: #475569;">Versi berkas:</label>
+                    <select id="studentDocVersionSelect"
+                            onchange="switchStudentDocVersion(Number(this.value))"
+                            aria-label="Pilih versi dokumen"
+                            style="min-width: 240px; padding: 8px 12px; font-size: 14px; font-weight: 600; color: #1E293B; background: #FFFFFF; border: 1px solid #CBD5E1; border-radius: 6px; cursor: pointer; outline: none;">
+                        <?php foreach ($studentVersionOptions as $opt): ?>
+                            <option value="<?= (int) $opt['version_number'] ?>" <?= (int) $opt['version_number'] === $activeVerNum ? 'selected' : '' ?>>
+                                <?= e($opt['label']) ?>
+                            </option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
+            <?php endif; ?>
         </div>
+
+        <div id="studentTuRevisionBanner" style="background: #E6F4F8; border: 1px solid #BAE6FD; border-radius: 4px; padding: 14px 16px; font-size: 15px; color: #0369A1; margin-bottom: 16px; display: <?= ($activeVerMeta && $activeVerMeta['is_tu_rev']) ? 'flex' : 'none' ?>; align-items: center; gap: 10px;">
+            <img src="<?= asset('assets/icons/icon_info.svg') ?>" alt="" style="width: 20px; height: 20px; flex-shrink: 0;">
+            <span id="studentTuRevisionBannerText"><?= e($activeVerMeta['banner'] ?? '') ?></span>
+        </div>
+
+        <div class="pdf-preview-actions" style="margin-bottom: 12px;">
+            <a id="studentDocOpenPdfBtn" href="<?= e($pdfUrl) ?>" target="_blank" rel="noopener" class="btn btn-outline btn-sm">Buka PDF</a>
+            <a id="studentDocDownloadPdfBtn" href="<?= e($pdfUrl) ?>" download class="btn btn-outline btn-sm">Unduh PDF</a>
+        </div>
+
+        <div class="student-doc-preview-box" style="width: 100%; height: 85vh; min-height: 720px; border: 1px solid var(--stroke); border-radius: 4px; overflow: hidden; background: #525659;">
+            <iframe id="studentDocPreviewIframe" src="<?= e($pdfUrl) ?>#toolbar=1&navpanes=0" style="width: 100%; height: 100%; border: none;" type="application/pdf"></iframe>
+        </div>
+
+        <?php if (count($studentVersionOptions) > 1): ?>
+            <script>
+            const studentDocVersionMap = <?= json_encode($studentVersionMap, JSON_UNESCAPED_SLASHES) ?>;
+            function switchStudentDocVersion(ver) {
+                const meta = studentDocVersionMap[ver];
+                if (!meta) return;
+                const iframe = document.getElementById('studentDocPreviewIframe');
+                if (iframe && meta.url) {
+                    iframe.src = meta.url;
+                }
+                const openPdfBtn = document.getElementById('studentDocOpenPdfBtn');
+                if (openPdfBtn && meta.url) {
+                    openPdfBtn.href = meta.url;
+                }
+                const downloadPdfBtn = document.getElementById('studentDocDownloadPdfBtn');
+                if (downloadPdfBtn && meta.url) {
+                    downloadPdfBtn.href = meta.url;
+                }
+                const infoEl = document.getElementById('studentDocPreviewFileInfo');
+                if (infoEl && meta.info) {
+                    infoEl.textContent = meta.info;
+                }
+                const banner = document.getElementById('studentTuRevisionBanner');
+                const bannerText = document.getElementById('studentTuRevisionBannerText');
+                if (banner && bannerText) {
+                    if (meta.is_tu_rev && meta.banner) {
+                        bannerText.textContent = meta.banner;
+                        banner.style.display = 'flex';
+                    } else {
+                        banner.style.display = 'none';
+                    }
+                }
+                if (window.history && typeof window.history.replaceState === 'function') {
+                    const url = new URL(window.location.href);
+                    url.searchParams.set('v', String(ver));
+                    window.history.replaceState({}, '', url.toString());
+                }
+            }
+            </script>
+        <?php endif; ?>
 
         <div style="display: flex; justify-content: flex-start; align-items: center; padding-top: 16px; margin-top: 16px; border-top: 1px solid var(--stroke); flex-wrap: wrap; gap: 24px; font-size: 14px; color: #5B6B82;">
             <div style="display: flex; align-items: center; gap: 8px;">
@@ -230,9 +318,11 @@ $docNumber = $doc['document_number'] ?? null;
                     <img src="<?= asset('assets/icons/icon_bell_alert_red.svg') ?>" alt="" style="width: 22px; height: 22px; flex-shrink: 0; margin-top: 2px;">
                     <div style="display: flex; flex-direction: column; gap: 10px; width: 100%;">
                         <div>
-                            <div style="font-size: 16px; font-weight: 700; color: #991B1B; margin-bottom: 4px;">Dokumen perlu direvisi</div>
+                            <div style="font-size: 16px; font-weight: 700; color: #991B1B; margin-bottom: 4px;">
+                                <?= $isPermanentRejected ? 'Pengajuan ditolak permanen' : ($isApproverRevision ? 'Revisi sedang ditangani Staff TU' : 'Dokumen perlu direvisi') ?>
+                            </div>
                             <div style="font-size: 15px; color: #7F1D1D; line-height: 1.5;">
-                                <?= !empty($doc['reject_reason']) ? e($doc['reject_reason']) : 'Silakan perbaiki berkas sesuai catatan pemeriksa, lalu unggah ulang.' ?>
+                                <?= !empty($doc['reject_reason']) ? e($doc['reject_reason']) : ($isPermanentRejected ? 'Pengajuan ini telah ditolak secara permanen.' : 'Silakan revisi dokumen sesuai catatan pemeriksa, lalu unggah ulang.') ?>
                             </div>
                         </div>
                         <div style="display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 600; color: rgba(153, 27, 27, 0.85);">
@@ -248,6 +338,21 @@ $docNumber = $doc['document_number'] ?? null;
                         Ditarik pada <?= formatTanggalDetail($doc['withdrawn_at'] ?? null, 'shortyear') ?>.
                         <?= !empty($doc['withdrawn_reason']) ? e($doc['withdrawn_reason']) : '' ?>
                         Anda dapat mengajukan ulang dari halaman Dokumen Perlu Revisi.
+                    </div>
+                </div>
+            <?php elseif (!empty($doc['redirected_to_tu'])): ?>
+                <div style="background: #E6F4F8; border-left: 3px solid #0C7D9E; border-radius: 4px; padding: 16px 18px; display: flex; gap: 14px; align-items: flex-start; box-shadow: 0px 1px 2px rgba(0, 0, 0, 0.05);">
+                    <img src="<?= asset('assets/icons/icon_info.svg') ?>" alt="" style="width: 22px; height: 22px; flex-shrink: 0; margin-top: 2px;">
+                    <div style="display: flex; flex-direction: column; gap: 6px; width: 100%;">
+                        <div style="font-size: 16px; font-weight: 700; color: #064559;">Pengajuan dialihkan ke Staff TU</div>
+                        <div style="font-size: 15px; color: #0C4A6E; line-height: 1.5;">
+                            <?= !empty($doc['redirect_reason']) ? e($doc['redirect_reason']) : 'Dokumen dialihkan oleh dosen ke loket pemeriksaan Staff TU untuk diproses melalui alur resmi.' ?>
+                        </div>
+                        <?php if (!empty($doc['redirect_actor_name']) || !empty($doc['redirected_at'])): ?>
+                            <div style="font-size: 14px; font-weight: 600; color: #0369A1;">
+                                <?= e($doc['redirect_actor_name'] ?? 'Dosen') ?><?= !empty($doc['redirected_at']) ? ' · ' . formatTanggalDetail($doc['redirected_at'], 'shortyear') : '' ?>
+                            </div>
+                        <?php endif; ?>
                     </div>
                 </div>
             <?php endif; ?>
@@ -282,7 +387,11 @@ $docNumber = $doc['document_number'] ?? null;
                         <span class="info-label">Posisi saat ini</span>
                         <?php
                             if ($isRejected) {
-                                $posText = 'Ditolak oleh ' . $rejectedByName . ' (Perlu revisi)';
+                                $posText = $isPermanentRejected
+                                    ? ('Ditolak permanen oleh ' . $rejectedByName)
+                                    : ($isApproverRevision
+                                        ? ('Ditolak oleh ' . $rejectedByName . ' (Ditangani Staff TU)')
+                                        : ('Ditolak oleh ' . $rejectedByName . ' (Perlu revisi)'));
                             } elseif ($isWithdrawn) {
                                 $posText = 'Pengajuan ditarik';
                             } elseif ($isCompleted) {
@@ -291,7 +400,7 @@ $docNumber = $doc['document_number'] ?? null;
                                 $info    = signetStepInfo($activeStep, $doc);
                                 $who     = $info['name'] . (!empty($info['sub']) && $activeStep['action'] !== 'review' ? ' · ' . $info['sub'] : '');
                                 $posText = $activeStep['action'] === 'review'
-                                    ? 'Staf TU (' . strtolower($info['active']) . ')'
+                                    ? (!empty($doc['redirected_to_tu']) ? 'Staf TU (sedang diperiksa · dialihkan oleh Dosen)' : 'Staf TU (' . strtolower($info['active']) . ')')
                                     : $who . ' (' . strtolower($info['active']) . ')';
                             } else {
                                 $posText = $badge['label'];
@@ -318,12 +427,22 @@ $docNumber = $doc['document_number'] ?? null;
 
                 <?php if ($isRejected || $isWithdrawn): ?>
                     <div style="border-top: 1px solid #DDE3EC; padding-top: 16px; display: flex; justify-content: flex-end;">
-                        <button type="button"
-                                onclick="openRevisionModal(<?= (int) $doc['id'] ?>, '<?= e(addslashes($doc['title'])) ?>', '<?= e(addslashes($doc['code'])) ?>', '<?= e(addslashes($doc['reject_reason'] ?? $doc['withdrawn_reason'] ?? '')) ?>', '<?= e(addslashes($rejectedByName)) ?>')"
-                                style="display: inline-flex; align-items: center; gap: 10px; height: 48px; padding: 0 22px; border-radius: 6px; border: none; background: #0C7D9E; color: #FFFFFF; font-family: var(--font-family); font-size: 16px; font-weight: 700; cursor: pointer; box-shadow: 0px 2px 4px -2px rgba(0, 99, 126, 0.2), 0px 4px 6px -1px rgba(0, 99, 126, 0.2);">
-                            <img src="<?= asset('assets/icons/icon_upload_white.svg') ?>" alt="" style="width: 18px; height: 13px;">
-                            <span>Unggah Ulang</span>
-                        </button>
+                        <?php if ($isPermanentRejected): ?>
+                            <div style="width: 100%; padding: 12px 16px; border-radius: 6px; background: #FEE2E2; border: 1px solid #FECACA; color: #991B1B; font-size: 14px; font-weight: 600;">
+                                Ditolak Permanen — Dokumen ini tidak dapat diunggah ulang.
+                            </div>
+                        <?php elseif ($isApproverRevision): ?>
+                            <div style="width: 100%; padding: 12px 16px; border-radius: 6px; background: #FEF3C7; border: 1px solid #FDE68A; color: #92400E; font-size: 14px; font-weight: 600;">
+                                Revisi sedang ditinjau atau diperbaiki oleh Staff TU. Unggah ulang dinonaktifkan sementara.
+                            </div>
+                        <?php else: ?>
+                            <button type="button"
+                                    onclick="openRevisionModal(<?= (int) $doc['id'] ?>, '<?= e(addslashes($doc['title'])) ?>', '<?= e(addslashes($doc['code'])) ?>', '<?= e(addslashes($doc['reject_reason'] ?? $doc['withdrawn_reason'] ?? '')) ?>', '<?= e(addslashes($rejectedByName)) ?>')"
+                                    style="display: inline-flex; align-items: center; gap: 10px; height: 48px; padding: 0 22px; border-radius: 6px; border: none; background: #0C7D9E; color: #FFFFFF; font-family: var(--font-family); font-size: 16px; font-weight: 700; cursor: pointer; box-shadow: 0px 2px 4px -2px rgba(0, 99, 126, 0.2), 0px 4px 6px -1px rgba(0, 99, 126, 0.2);">
+                                <img src="<?= asset('assets/icons/icon_upload_white.svg') ?>" alt="" style="width: 18px; height: 13px;">
+                                <span>Unggah Ulang</span>
+                            </button>
+                        <?php endif; ?>
                     </div>
                 <?php endif; ?>
             </div>
@@ -338,20 +457,31 @@ $docNumber = $doc['document_number'] ?? null;
 
                     // Baris-baris timeline: semua langkah + satu langkah penutup "Selesai & Terbit"
                     $rows = [];
-                    foreach ($steps as $st) {
-                        if ($st['status'] === 'skipped') continue;
-                        $info   = signetStepInfo($st, $doc);
+                    if (($doc['route_type'] ?? '') === 'tanda_tangan_mandiri') {
                         $rows[] = [
-                            'state' => $st['status'], // pending|active|done|rejected|stopped
-                            'name'  => $info['name'],
-                            'sub'   => $info['sub'],
-                            'chip'  => $info['chip'],
-                            'activeLabel' => $info['active'],
-                            'date'  => $st['acted_at'] ?? null,
+                            'state'       => $isCompleted ? 'done' : 'active',
+                            'name'        => 'Tanda Tangan Mandiri',
+                            'sub'         => $doc['student_name'] ?? $doc['submitter_name'] ?? 'Pemohon',
+                            'chip'        => null,
+                            'activeLabel' => 'Menunggu TTD Mandiri',
+                            'date'        => $isCompleted ? ($doc['completed_at'] ?? $doc['updated_at'] ?? null) : null,
                         ];
+                    } else {
+                        foreach ($steps as $st) {
+                            if ($st['status'] === 'skipped') continue;
+                            $info   = signetStepInfo($st, $doc);
+                            $rows[] = [
+                                'state' => $st['status'], // pending|active|done|rejected|stopped
+                                'name'  => $info['name'],
+                                'sub'   => $info['sub'],
+                                'chip'  => $info['chip'],
+                                'activeLabel' => $info['active'],
+                                'date'  => $st['acted_at'] ?? null,
+                            ];
+                        }
                     }
                     $rows[] = [
-                        'state' => $isCompleted ? 'final' : 'pending',
+                        'state' => $isCompleted ? 'final' : 'final_pending',
                         'name'  => 'Selesai & Terbit',
                         'sub'   => 'Dokumen resmi siap untuk diunduh',
                         'chip'  => null, 'activeLabel' => null,
@@ -374,16 +504,25 @@ $docNumber = $doc['document_number'] ?? null;
                     <div style="position: absolute; left: 15px; top: 16px; bottom: 16px; width: 2px; background: #CBD5E1;"></div>
 
                     <?php foreach ($rows as $i => $r): $n = $i + 1; ?>
-                        <?php if ($r['state'] === 'final'): ?>
+                        <?php if ($r['state'] === 'final' || $r['state'] === 'final_pending'): ?>
+                            <?php $isFinalDone = ($r['state'] === 'final'); ?>
                             <div style="position: relative; z-index: 1; display: flex; align-items: center; justify-content: space-between; gap: 12px;">
                                 <div style="display: flex; align-items: center; gap: 14px;">
-                                    <div style="<?= $circleBase ?> background: #15803D; color: #fff; font-size: 15px; font-weight: 700;">✓</div>
+                                    <?php if ($isFinalDone): ?>
+                                        <div style="<?= $circleBase ?> background: #15803D; color: #fff; font-size: 15px; font-weight: 700;">✓</div>
+                                    <?php else: ?>
+                                        <div style="<?= $circleBase ?> background: #F1F5F9; color: #94A3B8; border: 1px solid #CBD5E1; font-size: 15px; font-weight: 700;">✓</div>
+                                    <?php endif; ?>
                                     <div>
-                                        <div style="font-size: 17px; font-weight: 600; color: #15803D;"><?= e($r['name']) ?></div>
-                                        <div style="font-size: 14px; color: #5B6B82;"><?= e($r['sub']) ?></div>
+                                        <div style="font-size: 17px; font-weight: <?= $isFinalDone ? '600' : '500' ?>; color: <?= $isFinalDone ? '#15803D' : '#5B6B82' ?>;"><?= e($r['name']) ?></div>
+                                        <div style="font-size: 14px; color: <?= $isFinalDone ? '#5B6B82' : '#8A95A5' ?>;"><?= e($r['sub']) ?></div>
                                     </div>
                                 </div>
-                                <span style="font-size: 14px; color: #15803D; font-weight: 600; white-space: nowrap;"><?= $r['date'] ? e(formatTanggalDetail($r['date'], 'short')) : 'Selesai' ?></span>
+                                <?php if ($isFinalDone): ?>
+                                    <span style="font-size: 14px; color: #15803D; font-weight: 600; white-space: nowrap;"><?= $r['date'] ? e(formatTanggalDetail($r['date'], 'short')) : 'Selesai' ?></span>
+                                <?php else: ?>
+                                    <span style="font-size: 14px; color: #94A3B8; white-space: nowrap;">Menunggu</span>
+                                <?php endif; ?>
                             </div>
 
                         <?php elseif ($r['state'] === 'rejected'): ?>
@@ -398,7 +537,6 @@ $docNumber = $doc['document_number'] ?? null;
                                             <span style="<?= $chipStyle ?> background: #FEE2E2; color: #DC2626;">Ditolak</span>
                                         </div>
                                         <div style="font-size: 14px; color: #5B6B82; margin-top: 2px;"><?= e($r['sub']) ?></div>
-                                        <div style="font-size: 14px; font-weight: 600; color: #DC2626; margin-top: 4px;">Ditolak atau perlu perbaikan berkas</div>
                                     </div>
                                 </div>
                                 <span style="font-size: 14px; font-weight: 600; color: #991B1B; white-space: nowrap;"><?= e(formatTanggalDetail($r['date'] ?? $doc['updated_at'] ?? null, 'short')) ?></span>

@@ -151,7 +151,7 @@ $thStyle = 'padding: 12px 24px; font-size: 12px; font-weight: 700; color: #64748
                 <?php endif; ?>
 
                 <!-- Search Input -->
-                <div style="position: relative; min-width: 280px; flex: 1 1 280px;">
+                <div style="position: relative; min-width: min(280px, 100%); flex: 1 1 280px;">
                     <img src="<?= asset('assets/icons/icon_search.svg') ?>" alt="" style="position: absolute; left: 14px; top: 50%; transform: translateY(-50%); width: 18px; height: 18px; opacity: 0.5;">
                     <input type="text" name="search" value="<?= e($currentSearch) ?>" placeholder="Cari nama dokumen atau kode pengajuan"
                            class="filter-control" style="width: 100%; padding: 0 14px 0 44px;">
@@ -227,7 +227,7 @@ $thStyle = 'padding: 12px 24px; font-size: 12px; font-weight: 700; color: #64748
     <?php else: ?>
         <div class="card" style="padding: 24px; border-radius: 4px; background: #FFFFFF; border: 1px solid #E2E8F0; box-shadow: 0 1px 3px rgba(0,0,0,0.02);">
             <!-- Scroll horizontal, sama seperti Beranda -->
-            <div style="overflow-x: auto; -webkit-overflow-scrolling: touch;">
+            <div class="table-responsive" style="overflow-x: auto; -webkit-overflow-scrolling: touch;">
                 <table class="table-signet table-docs" style="width: max-content; min-width: 100%; border-collapse: collapse; text-align: left;">
                     <thead>
                         <tr style="border-bottom: 2px solid #EDF2F7; background: #FAFAFA;">
@@ -290,7 +290,7 @@ $thStyle = 'padding: 12px 24px; font-size: 12px; font-weight: 700; color: #64748
                                            class="action-btn action-btn--primary">
                                             <img src="<?= asset('assets/icons/icon_unduh_btn.svg') ?>" alt="" style="width: 18px; height: 18px;">
                                         </a>
-                                        <a href="<?= base_url('/verify/' . ($doc['tracking_number'] ?? $doc['submission_code'])) ?>" title="Verifikasi Dokumen" aria-label="Verifikasi Dokumen"
+                                        <a href="<?= base_url('/verification?code=' . urlencode((!empty($doc['letter_number']) && $doc['letter_number'] !== '-') ? $doc['letter_number'] : ($doc['tracking_number'] ?? $doc['submission_code']))) ?>" title="Verifikasi Dokumen" aria-label="Verifikasi Dokumen"
                                            class="action-btn action-btn--ghost">
                                             <img src="<?= asset('assets/icons/icon_btn_action2.svg') ?>" alt="" style="width: 20px; height: 20px;">
                                         </a>

@@ -159,9 +159,10 @@ class ChangeRouteDatabasePositionsTest {
                 'TEST-ROUTE-04', 'Uji Kustomisasi Rute Posisi Dinamis', 'Keperluan Pengujian Unit',
                 1, 2, 'mahasiswa', 1, 2, 'pejabat', 'checking_staff', 1, 0
             )
+        RETURNING id
         ");
         $stmtDoc->execute();
-        $docId = (int) $this->db->lastInsertId();
+        $docId = (int) $stmtDoc->fetchColumn();
         $this->cleanupDocumentIds[] = $docId;
 
         // Siapkan langkah dinamis:

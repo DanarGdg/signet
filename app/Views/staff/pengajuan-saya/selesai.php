@@ -34,7 +34,7 @@ $thStyle = 'padding: 12px 24px; font-size: 12px; font-weight: 700; color: #64748
     <!-- Pencarian & filter -->
     <form id="filterForm" action="<?= base_url('/staff/pengajuan-saya/selesai') ?>" method="GET"
           style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin: 0;">
-        <div style="position: relative; min-width: 280px; flex: 1 1 280px;">
+        <div style="position: relative; min-width: min(280px, 100%); flex: 1 1 280px;">
             <img src="<?= asset('assets/icons/icon_search.svg') ?>" alt="" style="position: absolute; left: 14px; top: 50%; transform: translateY(-50%); width: 18px; height: 18px; opacity: 0.5;">
             <input type="text" name="search" value="<?= e($currentSearch) ?>" placeholder="Cari nama dokumen atau kode pengajuan"
                    class="filter-control" style="width: 100%; padding: 0 14px 0 44px;">
@@ -54,12 +54,12 @@ $thStyle = 'padding: 12px 24px; font-size: 12px; font-weight: 700; color: #64748
         </div>
     <?php else: ?>
         <div class="card" style="padding: 24px; border-radius: 4px; background: #FFFFFF; border: 1px solid #E2E8F0; box-shadow: 0 1px 3px rgba(0,0,0,0.02);">
-            <div style="overflow-x: auto; -webkit-overflow-scrolling: touch;">
+            <div class="table-responsive">
                 <table class="table-signet table-docs" style="width: 100%; min-width: 1480px; border-collapse: collapse; text-align: left;">
                     <thead>
                         <tr style="border-bottom: 2px solid #EDF2F7; background: #FAFAFA;">
                             <th style="<?= $thStyle ?> min-width: 280px;">Dokumen</th>
-                            <th style="<?= $thStyle ?>">No. Pengajuan</th>
+                            <th style="<?= $thStyle ?>">Kode Pengajuan</th>
                             <th style="<?= $thStyle ?>">Tanggal Ajuan</th>
                             <th style="<?= $thStyle ?>">Atas Nama</th>
                             <th style="<?= $thStyle ?>">No. Dokumen Resmi</th>
@@ -74,12 +74,12 @@ $thStyle = 'padding: 12px 24px; font-size: 12px; font-weight: 700; color: #64748
                                 <!-- Dokumen -->
                                 <td style="padding: 18px 24px; font-weight: 600; color: #1E293B; font-size: 16px;">
                                     <?php if (!empty($doc['mass'])): ?>
-                                        <span style="display: inline-block; margin-bottom: 6px; padding: 2px 8px; border-radius: 4px; font-size: 12px; font-weight: 600; background: #0C7D9E; color: #fff; white-space: nowrap;">Pengajuan Masal</span><br>
+                                        <span style="display: inline-block; margin-bottom: 6px; padding: 2px 8px; border-radius: 4px; font-size: 12px; font-weight: 600; background: #0C7D9E; color: #fff; white-space: nowrap;">Pengajuan Massal</span><br>
                                     <?php endif; ?>
                                     <div class="cell-2line" title="<?= e($doc['title']) ?>"><?= e($doc['title']) ?></div>
                                 </td>
 
-                                <!-- No. Pengajuan -->
+                                <!-- Kode Pengajuan -->
                                 <td style="padding: 18px 24px; color: #64748B; font-family: 'IBM Plex Mono', monospace; font-size: 16px; white-space: nowrap;">
                                     <?= e($doc['code']) ?>
                                 </td>
@@ -119,12 +119,11 @@ $thStyle = 'padding: 12px 24px; font-size: 12px; font-weight: 700; color: #64748
                                 <!-- Aksi -->
                                 <td style="padding: 18px 24px; white-space: nowrap; text-align: center;">
                                     <div class="icon-action-group">
-                                        <!-- TODO: Hubungkan ke fitur unduh dokumen resmi setelah tersedia. -->
-                                        <a href="#" class="icon-action icon-action--tip-top" data-tooltip="Unduh" aria-label="Unduh <?= e($doc['code']) ?>">
+                                        <a href="<?= base_url('/documents/download/' . (int) $doc['id']) ?>" class="icon-action icon-action--tip-top" data-tooltip="Unduh" aria-label="Unduh <?= e($doc['code']) ?>">
                                             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
                                         </a>
                                         <!-- Verifikasi: menuju halaman Verifikasi Dokumen yang sudah ada -->
-                                        <a href="<?= base_url('/verification') ?>" class="icon-action icon-action--outline icon-action--tip-top" data-tooltip="Verifikasi" aria-label="Verifikasi <?= e($doc['code']) ?>">
+                                        <a href="<?= base_url('/verification?code=' . urlencode((string) ($doc['code'] ?? ''))) ?>" class="icon-action icon-action--outline icon-action--tip-top" data-tooltip="Verifikasi" aria-label="Verifikasi <?= e($doc['code']) ?>">
                                             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M8 12.5l2.5 2.5L16 9.5"/></svg>
                                         </a>
                                         <!-- Detail: satu halaman detail untuk semua status -->
@@ -140,15 +139,7 @@ $thStyle = 'padding: 12px 24px; font-size: 12px; font-weight: 700; color: #64748
             </div>
 
             <!-- Footer -->
-            <div style="margin-top: 16px; padding-top: 16px; border-top: 1px solid #F1F5F9; display: flex; justify-content: space-between; align-items: center; font-size: 16px; color: var(--text-secondary); flex-wrap: wrap; gap: 12px;">
-                <div>Menampilkan <?= count($documents) ?> dari <?= (int) $totalCount ?> dokumen</div>
-                <!-- TODO: Ganti dengan pagination asli saat data sudah dari database. -->
-                <div style="display: flex; gap: 4px;">
-                    <button type="button" class="btn" style="padding: 6px 12px; font-size: 14px; background: var(--white); border: 1px solid var(--stroke);" disabled>&larr;</button>
-                    <button type="button" class="btn btn-primary" style="padding: 6px 12px; font-size: 14px;">1</button>
-                    <button type="button" class="btn" style="padding: 6px 12px; font-size: 14px; background: var(--white); border: 1px solid var(--stroke);" disabled>&rarr;</button>
-                </div>
-            </div>
+            <?php include BASE_PATH . '/app/Views/staff/pengajuan-saya/partials/pagination.php'; ?>
         </div>
     <?php endif; ?>
 </div>

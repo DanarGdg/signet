@@ -214,3 +214,44 @@
 
 /* Kartu kosong untuk status yang belum punya tampilan */
 .spd-empty { text-align: center; color: #5B6B82; font-size: 16px; padding: 40px 24px; }
+
+.spd-preview-actions {
+    display: none;
+    gap: 10px;
+    margin-top: 12px;
+    flex-wrap: wrap;
+}
+.spd-btn-sm {
+    height: 38px;
+    padding: 0 14px;
+    font-size: 14px;
+}
+
+@media (max-width: 768px) {
+    .spd-preview-actions {
+        display: flex;
+    }
+    .spd-preview-frame {
+        min-height: 360px;
+    }
+}
+
+@media (max-width: 576px) {
+    .spd-info-row {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 6px;
+        padding: 14px 12px;
+    }
+    .spd-info-value,
+    .spd-info-placeholder {
+        text-align: left;
+    }
+    .spd-preview-frame {
+        min-height: 280px;
+    }
+    .spd-preview-actions > a {
+        flex: 1 1 0;
+        justify-content: center;
+    }
+}

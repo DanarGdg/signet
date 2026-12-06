@@ -39,7 +39,6 @@ $actionIconSvg = $actionIcon === 'check' ? $iconCheck : $iconPen;
         <?php $docCount = count($group['documents']); ?>
         <section class="dpt-group" data-group="<?= e($group['key']) ?>">
             <header class="dpt-group-head">
-                <input type="checkbox" class="dpt-check dpt-group-check" aria-label="Pilih semua dokumen <?= e($group['name']) ?>">
                 <h2 class="dpt-group-title">
                     <?= e($group['name']) ?> · <span class="dpt-group-count"><?= $docCount ?></span>
                 </h2>
@@ -128,7 +127,7 @@ $actionIconSvg = $actionIcon === 'check' ? $iconCheck : $iconPen;
                                         <a href="<?= e(base_url($detailPath . (int) $doc['id'])) ?>" class="dpt-btn dpt-btn-review">
                                             Tinjau
                                         </a>
-                                        <a href="<?= e(base_url($detailPath . (int) $doc['id'] . '?modal=pin')) ?>" class="btn btn-primary dpt-btn dpt-btn-sign dpt-detail-action" data-id="<?= (int) $doc['id'] ?>">
+                                        <a href="<?= e(base_url($detailPath . (int) $doc['id'] . '?modal=signature-preview')) ?>" class="btn btn-primary dpt-btn dpt-btn-sign dpt-detail-action" data-id="<?= (int) $doc['id'] ?>">
                                             <?= $actionIconSvg ?>
                                             <span><?= e($actionLabel) ?></span>
                                         </a>

@@ -1,16 +1,149 @@
 <?php
 $template = $template ?? [];
 $user = auth_user();
+
+// Resolusi properti template untuk header, info berkas aktual, dan pratinjau
+$templateId = (int) ($template['id'] ?? 1);
+$templateName = (string) ($template['name'] ?? 'Detail Template');
+$categoryBadge = (string) ($template['category_badge'] ?? $template['category'] ?? $template['type_category'] ?? 'Umum');
+$versionString = (string) ($template['version'] ?? '2.1');
+$updatedAt = !empty($template['updated_at']) ? date('d M Y', strtotime($template['updated_at'])) : '12 Agu 2026';
+
+$hasResolvedMeta = array_key_exists('can_preview_inline', $template)
+    && isset($template['file_format_label'], $template['file_size_formatted']);
+$fileMeta = $hasResolvedMeta
+    ? $template
+    : \App\Models\DocumentTemplate::resolveFileMetadata($template);
+$fileName = (string) ($fileMeta['file_name'] ?? '');
+$fileFormatLabel = (string) ($fileMeta['file_format_label'] ?? 'Tidak diketahui');
+$canPreviewInline = (bool) ($fileMeta['can_preview_inline'] ?? false);
+$fileSizeLabel = (string) ($fileMeta['file_size_formatted'] ?? '');
+
+$previewUrl = base_url('/templates/' . $templateId . '/preview');
+$downloadUrl = base_url('/templates/' . $templateId . '/download');
+
+// Resolusi data alur, CTA utama, dan aturan pengeditan murni dari model/controller
+$approvalRoutes = $approvalRoutes ?? [];
+$routeSteps = $routeSteps ?? [];
+$flowView = $flowView ?? \App\Services\TemplateDetailPresenter::resolveDetailFlowPresentation($template, $routeSteps);
+$primaryActionUrl = base_url($flowView['primary_action_path']);
+$primaryActionLabel = $flowView['primary_action_label'];
+$flowSubtitle = $flowView['subtitle'];
+$flowSteps = $flowView['steps'];
+
+// Resolusi aturan pengeditan 100% dari database (tanpa fallback hardcoded magang)
+$editingRules = $editingRules ?? \App\Models\DocumentType::resolveEditingRules($template, $approvalRoutes);
+$editableRules = $editingRules['editable_rules'] ?? [];
+$restrictedRules = $editingRules['restricted_rules'] ?? [];
+$formatRules = $editingRules['format_rules'] ?? [];
+$placeholderItems = $editingRules['placeholder_items'] ?? [];
+$tuNoticeRole = match ($editingRules['tu_review_scope'] ?? null) {
+    'prodi'   => 'admin prodi',
+    'jurusan' => 'admin jurusan',
+    default   => null,
+};
+$ruleListSections = [
+    [
+        'title' => 'BOLEH DIUBAH',
+        'items' => $editableRules,
+        'icon'  => 'assets/icons/icon_check_green.svg',
+        'size'  => 'width: 12px; height: 10px;',
+    ],
+    [
+        'title' => 'JANGAN DIUBAH',
+        'items' => $restrictedRules,
+        'icon'  => 'assets/icons/icon_ban_red.svg',
+        'size'  => 'width: 11px; height: 11px;',
+    ],
+];
+$hasUpperRuleSections = $editableRules !== [] || $restrictedRules !== [] || $placeholderItems !== [];
 ?>
 
 <style>
-    .btn-detail-outline,
-    .btn-detail-primary {
-        font-size: 16px !important;
-        padding: 10px 20px !important;
-        background-color: #0C7D9E;
-        color: #FFFFFF;
+    /* Styling Navigasi & Tombol Header Sesuai Figma #2:2 */
+    .btn-detail-back {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        height: 44px;
+        padding: 0 18px !important;
+        background: #FFFFFF !important;
+        border: 1.5px solid #0C7D9E !important;
+        color: #0C7D9E !important;
+        border-radius: 8px !important;
+        font-weight: 600 !important;
+        font-size: 15px !important;
+        text-decoration: none !important;
+        transition: all 0.2s ease !important;
     }
+    .btn-detail-back:hover {
+        background: #F0F9FF !important;
+        border-color: #096A86 !important;
+        color: #096A86 !important;
+    }
+
+    .btn-detail-submit {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        height: 44px;
+        padding: 0 20px !important;
+        background: #FFFFFF !important;
+        border: 1.5px solid #0C7D9E !important;
+        color: #0C7D9E !important;
+        border-radius: 8px !important;
+        font-weight: 600 !important;
+        font-size: 15px !important;
+        text-decoration: none !important;
+        transition: all 0.2s ease !important;
+    }
+    .btn-detail-submit:hover {
+        background: #F0F9FF !important;
+        border-color: #096A86 !important;
+        color: #096A86 !important;
+    }
+
+    .btn-detail-download {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        height: 44px;
+        padding: 0 22px !important;
+        background: #0C7D9E !important;
+        border: 1.5px solid #0C7D9E !important;
+        color: #FFFFFF !important;
+        border-radius: 8px !important;
+        font-weight: 600 !important;
+        font-size: 15px !important;
+        text-decoration: none !important;
+        box-shadow: 0 2px 4px rgba(12, 125, 158, 0.2) !important;
+        transition: all 0.2s ease !important;
+    }
+    .btn-detail-download:hover {
+        background: #096A86 !important;
+        border-color: #096A86 !important;
+        color: #FFFFFF !important;
+    }
+
+    /* Bilah info berkas ringkas di atas pratinjau */
+    .document-file-banner {
+        width: 100%;
+        background: #FFFFFF;
+        border: 1px solid #DCE3EC;
+        border-radius: 6px;
+        padding: 10px 16px;
+        margin-bottom: 12px;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        font-size: 14px;
+        box-sizing: border-box;
+    }
+
+    /* Styling Aturan & Stepper Bawah */
     .rule-title {
         font-size: 14px !important;
         color: #064559 !important;
@@ -50,6 +183,10 @@ $user = auth_user();
         align-items: center !important;
         justify-content: center !important;
     }
+    .figma-stepper-circle-done {
+        background: #15803D !important;
+        color: #FFFFFF !important;
+    }
     .figma-stepper-line {
         flex: 1 !important;
         width: 2px !important;
@@ -65,236 +202,267 @@ $user = auth_user();
     .figma-stepper-row:last-child .figma-stepper-content {
         padding-bottom: 0 !important;
     }
+
+    .figma-stepper-badge {
+        display: inline-flex !important;
+        align-items: center !important;
+        gap: 6px !important;
+        background: #E6F4F8 !important;
+        color: #064559 !important;
+        font-size: 12px !important;
+        font-weight: 600 !important;
+        padding: 4px 10px !important;
+        border-radius: 4px !important;
+    }
+    .figma-stepper-badge-sign {
+        display: inline-flex !important;
+        align-items: center !important;
+        gap: 6px !important;
+        background: #FFEDD5 !important;
+        color: #9A3412 !important;
+        font-size: 12px !important;
+        font-weight: 600 !important;
+        padding: 4px 10px !important;
+        border-radius: 4px !important;
+    }
+    .figma-stepper-badge-sign img {
+        filter: invert(27%) sepia(85%) saturate(1478%) hue-rotate(357deg) brightness(94%) contrast(92%);
+    }
+
+    @media (max-width: 900px) {
+        .detail-bottom-grid {
+            flex-direction: column !important;
+        }
+        .detail-bottom-grid > div {
+            width: 100% !important;
+        }
+    }
 </style>
 
-<!-- Top Header Section -->
+<!-- Breadcrumb Navigasi Sesuai Figma -->
+<nav style="display: flex; align-items: center; gap: 8px; font-size: 14px; margin-bottom: 16px; color: #64748B;">
+    <a href="<?= base_url('/dashboard') ?>" style="color: #64748B; text-decoration: none;">Home</a>
+    <span>/</span>
+    <a href="<?= base_url('/templates') ?>" style="color: #64748B; text-decoration: none;">Template Dokumen</a>
+    <span>/</span>
+    <span style="color: #0C7D9E; font-weight: 600;"><?= e($templateName) ?></span>
+</nav>
+
+<!-- Top Header Section: Judul, Badges & 3 Tombol Aksi Lengkap Sesuai Figma #2:2 -->
 <div class="template-detail-header" style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 24px; flex-wrap: wrap; gap: 20px;">
-    <!-- Title, Metadata Badges & Accent Line -->
+    <!-- Sisi Kiri: Judul, Metadata Badges & Accent Line -->
     <div style="min-width: 0; flex: 1 1 420px;">
         <h1 style="font-size: 32px; font-weight: 700; color: #0B1F3A; margin: 0 0 12px 0; letter-spacing: -0.01em; line-height: 1.2;">
-            <?= e($template['name'] ?? 'Detail Template') ?>
+            <?= e($templateName) ?>
         </h1>
         <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 14px;">
             <span style="background: #CFF4FC; color: #0C7D9E; font-size: 14px; font-weight: 600; padding: 4px 12px; border-radius: 4px;">
-                <?= e($template['type_category'] ?? 'Magang') ?>
+                <?= e($categoryBadge) ?>
             </span>
             <span style="background: #E9EEF5; color: #64748B; font-size: 14px; font-weight: 600; padding: 4px 12px; border-radius: 4px;">
-                Versi <?= e((string)($template['version'] ?? '2.1')) ?>
+                Versi <?= e($versionString) ?>
             </span>
             <span style="background: #E9EEF5; color: #64748B; font-size: 14px; font-weight: 600; padding: 4px 12px; border-radius: 4px;">
-                Diperbarui <?= date('d M Y', strtotime($template['updated_at'] ?? 'now')) ?>
+                Diperbarui <?= e($updatedAt) ?>
             </span>
         </div>
-        <!-- Accent Line Horizontal -->
+        <!-- Accent Line Horizontal Emas -->
         <div style="width: 100px; height: 3px; background: #FFCC00; border-radius: 2px; margin-top: 4px;"></div>
     </div>
 
-    <!-- Action Button -->
-    <a href="<?= base_url('/submissions/create?template_id=' . ($template['id'] ?? 1)) ?>" class="btn-detail-outline"
-       style="display: inline-flex; align-items: center; justify-content: center; gap: 10px; height: 50px; box-sizing: border-box; padding: 0 28px !important; font-weight: 600; border-radius: 8px; white-space: nowrap; text-decoration: none; background: #0C7D9E; box-shadow: 0 2px 4px -2px rgba(0, 99, 126, 0.25), 0 4px 8px -2px rgba(0, 99, 126, 0.2); transition: background 0.2s;"
-       onmouseover="this.style.background='#096A86'" onmouseout="this.style.background='#0C7D9E'">
-        <span>Ajukan dengan Jenis Ini</span>
-        <img src="<?= asset('assets/icons/icon_arrow_right.svg') ?>" style="width: 14px; height: 14px;" alt="">
-    </a>
-</div>
+    <!-- Sisi Kanan: 3 Tombol Aksi Lengkap -->
+    <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+        <!-- 1. Tombol Outline "Kembali" -->
+        <a href="<?= base_url('/templates') ?>" class="btn-detail-back">
+            <img src="<?= asset('assets/icons/icon_arrow_left.svg') ?>" style="width: 13px; height: 13px;" alt="">
+            <span>Kembali</span>
+        </a>
 
-<div class="card" style="background: #FFFFFF; border: 1px solid #DDE3EC; border-radius: 4px; padding: 20px; box-shadow: 0px 2px 4px rgba(0, 0, 0, 0.06); margin-bottom: 24px;">
-    <iframe
-        src="<?= asset('assets/docs/sample_template.pdf') ?>#toolbar=1&navpanes=0"
-        style="width: 100%; height: 650px; border: 1px solid #DDE3EC; border-radius: 4px; background: #525659;"
-        type="application/pdf"
-    ></iframe>
-    <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 10px; font-size: 14px; color: #64748B;">
-        <span>Pratinjau Dokumen Resmi SIGNET (Format PDF)</span>
-        <a href="<?= asset('assets/docs/sample_template.pdf') ?>" target="_blank" style="color: #0C7D9E; font-weight: 500; font-size: 14px">
-            Buka di jendela penuh &nearr;
+        <!-- 2. Tombol Aksi Utama -->
+        <a href="<?= e($primaryActionUrl) ?>" class="btn-detail-submit">
+            <span><?= e($primaryActionLabel) ?></span>
+            <img src="<?= asset('assets/icons/icon_arrow_right.svg') ?>" style="width: 13px; height: 13px;" alt="">
+        </a>
+
+        <!-- 3. Tombol Solid Primer Toska "Unduh Template" -->
+        <a href="<?= e($downloadUrl) ?>" class="btn-detail-download">
+            <img src="<?= asset('assets/icons/icon_unduh_btn.svg') ?>" style="width: 13px; height: 13px;" alt="">
+            <span>Unduh Template</span>
         </a>
     </div>
+</div>
+
+<!-- Pratinjau Berkas Template Asli -->
+<div style="margin-bottom: 24px;">
+    <!-- Bilah Info Berkas Ringkas -->
+    <div class="document-file-banner">
+        <div style="display: flex; align-items: center; gap: 10px;">
+            <div style="width: 32px; height: 32px; background: #E0F2FE; border-radius: 6px; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
+                <img src="<?= asset('assets/icons/figma_doc_mini_gray.svg') ?>" style="width: 14px; height: 16px;" alt="">
+            </div>
+            <div>
+                <div style="font-weight: 600; color: #0F172A;"><?= e($fileName) ?></div>
+                <div style="font-size: 12px; color: #64748B;">
+                    Format <?= e($fileFormatLabel) ?><?= $fileSizeLabel !== '' ? ' &bull; ' . e($fileSizeLabel) : '' ?>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <?php if ($canPreviewInline): ?>
+        <iframe
+            class="template-preview-iframe"
+            src="<?= e($previewUrl) ?>"
+            title="Pratinjau <?= e($templateName) ?>"
+            style="width: 100%; height: 80vh; min-height: 700px; border: 0; display: block;"
+        ></iframe>
+        <div class="pdf-preview-actions" style="display: flex; gap: 10px; flex-wrap: wrap; margin-top: 12px;">
+            <a href="<?= e($previewUrl) ?>" target="_blank" rel="noopener noreferrer" class="btn-detail-back" style="flex: 1 1 160px;">
+                <span>Buka PDF</span>
+            </a>
+            <a href="<?= e($downloadUrl) ?>" class="btn-detail-download" style="flex: 1 1 160px;">
+                <img src="<?= asset('assets/icons/icon_unduh_btn.svg') ?>" style="width: 13px; height: 13px;" alt="">
+                <span>Unduh PDF</span>
+            </a>
+        </div>
+    <?php else: ?>
+        <div style="background: #FFFFFF; border: 1px solid #DDE3EC; border-radius: 6px; padding: 32px 24px; text-align: center;">
+            <div style="font-size: 16px; font-weight: 600; color: #0F172A; margin-bottom: 8px;">
+                Pratinjau langsung hanya tersedia untuk berkas PDF
+            </div>
+            <p style="font-size: 14px; color: #64748B; margin: 0 0 18px 0;">
+                Berkas template ini berformat <strong><?= e($fileFormatLabel) ?></strong> sehingga tidak dapat ditampilkan langsung di browser. Silakan unduh berkas untuk membukanya.
+            </p>
+            <a href="<?= e($downloadUrl) ?>" class="btn-detail-download">
+                <img src="<?= asset('assets/icons/icon_unduh_btn.svg') ?>" style="width: 13px; height: 13px;" alt="">
+                <span>Unduh Berkas <?= e($fileFormatLabel) ?></span>
+            </a>
+        </div>
+    <?php endif; ?>
 </div>
 
 <!-- Bottom Row: 2-Column Cards (Figma Node #2:238) -->
 <div class="detail-bottom-grid" style="display: flex; gap: 24px; align-items: flex-start; margin-bottom: 32px;">
 
     <!-- Card Kiri: Aturan Pengeditan (Node #2:239, flex: 1) -->
-    <div class="card" style="flex: 1; background: #FFFFFF; border: 1px solid #DDE3EC; border-radius: 4px; padding: 24px; box-shadow: 0px 2px 4px rgba(0, 0, 0, 0.06);">
+    <div class="card" data-section="editing-rules" style="flex: 1; background: #FFFFFF; border: 1px solid #DDE3EC; border-radius: 4px; padding: 24px; box-shadow: 0px 2px 4px rgba(0, 0, 0, 0.06);">
         <!-- Title -->
         <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 24px;">
             <img src="<?= asset('assets/icons/icon_rules_edit.svg') ?>" style="width: 18px; height: 18px;" alt="">
             <span style="font-size: 24px; font-weight: 700; color: #191C1F;">Aturan Pengeditan</span>
         </div>
 
-        <!-- Section 1: BOLEH DIUBAH -->
-        <div style="margin-bottom: 24px;">
-            <div class="rule-title">
-                BOLEH DIUBAH
-            </div>
-            <div style="display: flex; flex-direction: column; gap: 12px;">
-                <div class="rule-desc" style="display: flex; align-items: center; gap: 10px;">
-                    <img src="<?= asset('assets/icons/icon_check_green.svg') ?>" style="width: 12px; height: 10px; flex-shrink: 0;" alt="">
-                    <span>Nama, NIM, dan program studi pemohon</span>
+        <?php foreach ($ruleListSections as $ruleSection): ?>
+            <?php if ($ruleSection['items'] === []) continue; ?>
+            <div style="margin-bottom: 24px;">
+                <div class="rule-title">
+                    <?= e($ruleSection['title']) ?>
                 </div>
-                <div class="rule-desc" style="display: flex; align-items: center; gap: 10px;">
-                    <img src="<?= asset('assets/icons/icon_check_green.svg') ?>" style="width: 12px; height: 10px; flex-shrink: 0;" alt="">
-                    <span>Nama perusahaan/instansi mitra dan kota tujuan magang</span>
-                </div>
-                <div class="rule-desc" style="display: flex; align-items: center; gap: 10px;">
-                    <img src="<?= asset('assets/icons/icon_check_green.svg') ?>" style="width: 12px; height: 10px; flex-shrink: 0;" alt="">
-                    <span>Rentang periode tanggal pelaksanaan magang</span>
-                </div>
-                <div class="rule-desc" style="display: flex; align-items: center; gap: 10px;">
-                    <img src="<?= asset('assets/icons/icon_check_green.svg') ?>" style="width: 12px; height: 10px; flex-shrink: 0;" alt="">
-                    <span>Tanggal pembuatan surat pengantar</span>
+                <div style="display: flex; flex-direction: column; gap: 12px;">
+                    <?php foreach ($ruleSection['items'] as $rule): ?>
+                        <div class="rule-desc" style="display: flex; align-items: center; gap: 10px;">
+                            <img src="<?= asset($ruleSection['icon']) ?>" style="<?= $ruleSection['size'] ?> flex-shrink: 0;" alt="">
+                            <span><?= e($rule) ?></span>
+                        </div>
+                    <?php endforeach; ?>
                 </div>
             </div>
-        </div>
+        <?php endforeach; ?>
 
-        <!-- Section 2: JANGAN DIUBAH -->
-        <div style="margin-bottom: 24px;">
-            <div class="rule-title">
-                JANGAN DIUBAH
-            </div>
-            <div style="display: flex; flex-direction: column; gap: 12px;">
-                <div class="rule-desc" style="display: flex; align-items: center; gap: 10px;">
-                    <img src="<?= asset('assets/icons/icon_ban_red.svg') ?>" style="width: 11px; height: 11px; flex-shrink: 0;" alt="">
-                    <span>Kop surat kementerian, logo kampus, dan pembatas resmi institusi</span>
+        <?php if ($placeholderItems !== []): ?>
+            <!-- Section 3: PENANDA SISTEM -->
+            <div style="margin-bottom: 24px;">
+                <div class="rule-title" style="display: flex; align-items: center; gap: 6px;">
+                    <img src="<?= asset('assets/icons/icon_system_tag.svg') ?>" style="width: 18px; height: 10px;" alt="">
+                    <span>PENANDA SISTEM (JANGAN DIHAPUS ATAU DIUBAH)</span>
                 </div>
-                <div class="rule-desc" style="display: flex; align-items: center; gap: 10px;">
-                    <img src="<?= asset('assets/icons/icon_ban_red.svg') ?>" style="width: 11px; height: 11px; flex-shrink: 0;" alt="">
-                    <span>Susunan struktur paragraf permohonan dan klausul penutup baku</span>
+                <div style="display: flex; flex-wrap: wrap; gap: 10px; background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 4px; padding: 14px 16px;">
+                    <?php foreach ($placeholderItems as $placeholder): ?>
+                        <div style="display: inline-flex; align-items: center; gap: 6px; background: #FFFFFF; border: 1px solid #DCE3EC; border-radius: 4px; padding: 4px 10px;">
+                            <code style="background: #F1F5F9; color: #0C7D9E; padding: 2px 6px; border-radius: 4px; font-family: monospace; font-size: 14px;"><?= e($placeholder['token']) ?></code>
+                            <?php if (!empty($placeholder['role_label'])): ?>
+                                <span style="font-size: 13px; color: #475569; font-weight: 500;"><?= e($placeholder['role_label']) ?></span>
+                            <?php endif; ?>
+                        </div>
+                    <?php endforeach; ?>
                 </div>
             </div>
-        </div>
+        <?php endif; ?>
 
-        <!-- Section 3: PENANDA SISTEM -->
-        <div style="margin-bottom: 24px;">
-            <div class="rule-title" style="display: flex; align-items: center; gap: 6px;">
-                <img src="<?= asset('assets/icons/icon_system_tag.svg') ?>" style="width: 18px; height: 10px;" alt="">
-                <span>PENANDA SISTEM (JANGAN DIHAPUS ATAU DIUBAH)</span>
+        <?php if ($formatRules !== []): ?>
+            <!-- Format Standar -->
+            <div class="rule-desc" style="<?= $hasUpperRuleSections ? 'border-top: 1px solid #DDE3EC; padding-top: 14px; ' : '' ?><?= $tuNoticeRole !== null ? 'margin-bottom: 16px; ' : '' ?>display: flex; align-items: center; gap: 8px;">
+                <img src="<?= asset('assets/icons/icon_doc_standard.svg') ?>" style="width: 14px; height: 18px; flex-shrink: 0;" alt="">
+                <span><strong>Format Standar:</strong> <?= implode(' &bull; ', array_map(static fn (string $rule): string => e($rule), $formatRules)) ?></span>
             </div>
-            <div style="display: flex; flex-direction: column; gap: 12px; background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 4px; padding: 14px 16px;">
-                <div class="rule-desc" style="display: grid; grid-template-columns: 150px 1fr; column-gap: 12px; align-items: center;">
-                    <div><code style="background: #F1F5F9; color: #0C7D9E; padding: 2px 6px; border-radius: 4px; font-family: monospace; font-size: 14px;">{{nomor_surat}}</code></div>
-                    <span>Diisi otomatis oleh sistem TU setelah disetujui</span>
-                </div>
-                <div class="rule-desc" style="display: grid; grid-template-columns: 150px 1fr; column-gap: 12px; align-items: center;">
-                    <div><code style="background: #F1F5F9; color: #0C7D9E; padding: 2px 6px; border-radius: 4px; font-family: monospace; font-size: 14px;">{{ttd_kaprodi}}</code></div>
-                    <span>Terisi tanda tangan digital saat Ketua Prodi menyetujui</span>
-                </div>
-                <div class="rule-desc" style="display: grid; grid-template-columns: 150px 1fr; column-gap: 12px; align-items: center;">
-                    <div><code style="background: #F1F5F9; color: #0C7D9E; padding: 2px 6px; border-radius: 4px; font-family: monospace; font-size: 14px;">{{ttd_kajur}}</code></div>
-                    <span>Terisi tanda tangan digital saat Ketua Jurusan menyetujui</span>
-                </div>
-                <div class="rule-desc" style="display: grid; grid-template-columns: 150px 1fr; column-gap: 12px; align-items: center;">
-                    <div><code style="background: #F1F5F9; color: #0C7D9E; padding: 2px 6px; border-radius: 4px; font-family: monospace; font-size: 14px;">{{qr_verifikasi}}</code></div>
-                    <span>QR code kriptografis untuk validasi publik di SIGNET</span>
-                </div>
+        <?php endif; ?>
+
+        <?php if ($tuNoticeRole !== null): ?>
+            <!-- Yellow Notice Warning Box (Node #2:299) -->
+            <div style="background: rgba(255, 224, 139, 0.25); border: 1px solid #FDE68A; border-radius: 4px; padding: 12px 14px; display: flex; gap: 10px; align-items: flex-start;">
+                <img src="<?= asset('assets/icons/icon_warning_note.svg') ?>" style="width: 18px; height: 16px; flex-shrink: 0; margin-top: 2px;" alt="">
+                <span style="font-size: 14px; color: #745B00; line-height: 1.5;">
+                    Jika ada kesalahan format kecil saat pengajuan, <?= e($tuNoticeRole) ?> dapat memperbaikinya terlebih dahulu sebelum berkas diteruskan ke tahap selanjutnya.
+                </span>
             </div>
-        </div>
-
-        <!-- Divider Line -->
-        <div class="rule-desc" style="border-top: 1px solid #DDE3EC; padding-top: 14px; margin-bottom: 16px; display: flex; align-items: center; gap: 8px;">
-            <img src="<?= asset('assets/icons/icon_doc_standard.svg') ?>" style="width: 14px; height: 18px;" alt="">
-            <span><strong>Format Standar:</strong> Times New Roman 12 &bull; Kertas A4 &bull; Simpan sebagai PDF</span>
-        </div>
-
-        <!-- Yellow Notice Warning Box (Node #2:299) -->
-        <div style="background: rgba(255, 224, 139, 0.25); border: 1px solid #FDE68A; border-radius: 4px; padding: 12px 14px; display: flex; gap: 10px; align-items: flex-start;">
-            <img src="<?= asset('assets/icons/icon_warning_note.svg') ?>" style="width: 18px; height: 16px; flex-shrink: 0; margin-top: 2px;" alt="">
-            <span style="font-size: 14px; color: #745B00; line-height: 1.5;">
-                Jika ada kesalahan format kecil saat pengajuan, admin prodi dapat memperbaikinya terlebih dahulu sebelum berkas diteruskan ke tahap selanjutnya.
-            </span>
-        </div>
+        <?php endif; ?>
     </div>
 
     <!-- Card Kanan: Alur Dokumen (Node #2:303, width: 374px) -->
-    <div class="card" style="width: 374px; flex-shrink: 0; background: #FFFFFF; border: 1px solid #DDE3EC; border-radius: 4px; padding: 24px; box-shadow: 0px 2px 4px rgba(0, 0, 0, 0.06); display: flex; flex-direction: column;">
+    <div class="card" data-section="document-flow" style="width: 374px; flex-shrink: 0; background: #FFFFFF; border: 1px solid #DDE3EC; border-radius: 4px; padding: 24px; box-shadow: 0px 2px 4px rgba(0, 0, 0, 0.06); display: flex; flex-direction: column;">
         <!-- Header -->
         <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 4px;">
             <img src="<?= asset('assets/icons/icon_flow_route.svg') ?>" style="width: 16px; height: 16px;" alt="">
             <span style="font-size: 20px; font-weight: 700; color: #191C1F;">Alur Dokumen</span>
         </div>
         <div style="font-size: 14px; color: #64748B; margin-bottom: 24px;">
-            Sesuai pengaturan Prodi <?= e($template['unit_name'] ?? 'Teknik Informatika') ?>
+            <?= e($flowSubtitle) ?>
         </div>
 
-        <!-- 5-Step Stepper List (Node #2:310 - #2:371) -->
+        <!-- Stepper List Dinamis Sesuai Alur Dokumen (mulai 1., ditutup Selesai berikon checklist) -->
         <div class="figma-stepper-container" style="display: flex; flex-direction: column; gap: 0;">
-
-            <div class="figma-stepper-row">
-                <div class="figma-stepper-axis">
-                    <div class="figma-stepper-circle">1</div>
-                    <div class="figma-stepper-line"></div>
-                </div>
-                <div class="figma-stepper-content">
-                    <div style="font-size: 16px; font-weight: 600; color: #191C1F;">Diajukan</div>
-                    <div style="font-size: 14px; color: #64748B;">Anda</div>
-                </div>
-            </div>
-
-            <div class="figma-stepper-row">
-                <div class="figma-stepper-axis">
-                    <div class="figma-stepper-circle">2</div>
-                    <div class="figma-stepper-line"></div>
-                </div>
-                <div class="figma-stepper-content" style="display: flex; justify-content: space-between; align-items: center;">
-                    <div>
-                        <div style="font-size: 16px; font-weight: 600; color: #191C1F;">Diperiksa TU</div>
-                        <div style="font-size: 14px; color: #64748B;">Admin Prodi TI</div>
+            <?php
+            $lastIdx = count($flowSteps) - 1;
+            foreach ($flowSteps as $idx => $step):
+                $isLast = ($idx === $lastIdx);
+                $badge = $step['badge'] ?? null;
+            ?>
+                <div class="figma-stepper-row">
+                    <div class="figma-stepper-axis">
+                        <?php if (!empty($step['is_final'])): ?>
+                            <div class="figma-stepper-circle figma-stepper-circle-done" aria-label="Selesai">
+                                <svg width="13" height="10" viewBox="0 0 13 10" fill="none" aria-hidden="true">
+                                    <path d="M1.5 5L4.8 8.3L11.5 1.7" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                                </svg>
+                            </div>
+                        <?php else: ?>
+                            <div class="figma-stepper-circle"><?= (int) $step['number'] ?></div>
+                        <?php endif; ?>
+                        <?php if (!$isLast): ?>
+                            <div class="figma-stepper-line"></div>
+                        <?php endif; ?>
                     </div>
-                    <div class="figma-stepper-badge">
-                        <img src="<?= asset('assets/icons/icon_check_tu.svg') ?>" style="width: 10px; height: 11px;" alt="">
-                        <span>Periksa</span>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Step 3: Kaprodi -->
-            <div class="figma-stepper-row">
-                <div class="figma-stepper-axis">
-                    <div class="figma-stepper-circle">3</div>
-                    <div class="figma-stepper-line"></div>
-                </div>
-                <div class="figma-stepper-content" style="display: flex; justify-content: space-between; align-items: center;">
-                    <div>
-                        <div style="font-size: 16px; font-weight: 600; color: #191C1F;">Kaprodi</div>
-                        <div style="font-size: 14px; color: #64748B;">Teknik Informatika</div>
-                    </div>
-                    <div class="figma-stepper-badge-sign">
-                        <img src="<?= asset('assets/icons/icon_sign_badge.svg') ?>" style="width: 11px; height: 10px;" alt="">
-                        <span>Tanda Tangan</span>
+                    <div class="figma-stepper-content" style="display: flex; justify-content: space-between; align-items: center;">
+                        <div>
+                            <div style="font-size: 16px; font-weight: 600; color: #191C1F;"><?= e($step['label']) ?></div>
+                            <div style="font-size: 14px; color: #64748B; white-space: pre-line;"><?= e($step['sub']) ?></div>
+                        </div>
+                        <?php if (!empty($badge)): ?>
+                            <?php if ($badge === 'Periksa'): ?>
+                                <div class="figma-stepper-badge">
+                                    <img src="<?= asset('assets/icons/icon_check_tu.svg') ?>" style="width: 10px; height: 11px;" alt="">
+                                    <span><?= e($badge) ?></span>
+                                </div>
+                            <?php else: ?>
+                                <div class="figma-stepper-badge-sign">
+                                    <img src="<?= asset('assets/icons/icon_sign_badge.svg') ?>" style="width: 11px; height: 10px;" alt="">
+                                    <span><?= e($badge) ?></span>
+                                </div>
+                            <?php endif; ?>
+                        <?php endif; ?>
                     </div>
                 </div>
-            </div>
-
-            <!-- Step 4: Kajur -->
-            <div class="figma-stepper-row">
-                <div class="figma-stepper-axis">
-                    <div class="figma-stepper-circle">4</div>
-                    <div class="figma-stepper-line"></div>
-                </div>
-                <div class="figma-stepper-content" style="display: flex; justify-content: space-between; align-items: center;">
-                    <div>
-                        <div style="font-size: 16px; font-weight: 600; color: #191C1F;">Kajur</div>
-                        <div style="font-size: 14px; color: #64748B;">JTIK</div>
-                    </div>
-                    <div class="figma-stepper-badge-sign">
-                        <img src="<?= asset('assets/icons/icon_sign_badge.svg') ?>" style="width: 11px; height: 10px;" alt="">
-                        <span>Tanda Tangan</span>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Step 5: Selesai -->
-            <div class="figma-stepper-row">
-                <div class="figma-stepper-axis">
-                    <div class="figma-stepper-circle">5</div>
-                </div>
-                <div class="figma-stepper-content">
-                    <div style="font-size: 16px; font-weight: 600; color: #191C1F;">Selesai</div>
-                    <div style="font-size: 14px; color: #64748B;">Dokumen dapat diunduh</div>
-                </div>
-            </div>
-
+            <?php endforeach; ?>
         </div>
     </div>
 

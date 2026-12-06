@@ -5,15 +5,14 @@
  * FULL, POV, KONDISI KOSONG, & SEDANG MENGUNGGAH
  */
 
-$unitTitle = ($unitType === 'jurusan') ? 'Teknik Informatika & Komputer' : 'Teknik Informatika';
-$unitCode = ($unitType === 'jurusan') ? 'JTIK' : 'TI';
+$unitTitle = (string) ($unitName ?? '');
 ?>
 
 <div class="batch-submission-container">
     <!-- Page Header (Figma #289:10644) -->
     <div class="batch-page-header">
         <h1 class="batch-page-title">Pengajuan Massal</h1>
-        <p class="batch-page-subtitle">Ajukan banyak dokumen sejenis sekaligus. Setiap berkas menjadi satu pengajuan dengan nomor sendiri.</p>
+        <p class="batch-page-subtitle">Unggah berkas sejenis sekaligus. Setiap file akan diperiksa sebelum dibuat sebagai pengajuan tersendiri.</p>
     </div>
 
     <!-- Alert / Notice Box (Figma #289:10647) -->
@@ -26,16 +25,16 @@ $unitCode = ($unitType === 'jurusan') ? 'JTIK' : 'TI';
             </svg>
         </div>
         <div class="batch-notice-text">
-            Dokumen sejenis akan tampil berkelompok di daftar pejabat sehingga dapat ditandatangani sekaligus.
+            Semua berkas harus memiliki nomor surat, QR verifikasi, dan penanda tanda tangan sesuai alur sebelum dapat diajukan.
         </div>
     </div>
 
     <!-- Form Pengajuan Massal -->
-    <form id="batchSubmissionForm" action="<?= base_url('/staff/batch/upload') ?>" method="POST" onsubmit="return handleFormSubmit(event)">
+    <form id="batchSubmissionForm" action="<?= base_url('/staff/batch/upload') ?>" method="POST" enctype="multipart/form-data" onsubmit="return handleFormSubmit(event)">
         <?= csrf_field() ?>
         <input type="hidden" name="document_type_id" id="hiddenDocTypeId" value="">
         <input type="hidden" name="documents_data" id="hiddenDocumentsData" value="">
-        <input type="hidden" name="target_signer_id" id="hiddenTargetSignerId" value="4">
+        <input type="hidden" name="route_steps" id="hiddenRouteSteps" value="">
 
         <!-- Two-Column Layout (Figma #289:10650) -->
         <div class="batch-main-grid">
@@ -65,9 +64,7 @@ $unitCode = ($unitType === 'jurusan') ? 'JTIK' : 'TI';
                                         </option>
                                     <?php endforeach; ?>
                                 <?php else: ?>
-                                    <option value="1">Surat Keterangan Mahasiswa Aktif</option>
-                                    <option value="2">Surat Pengantar Magang</option>
-                                    <option value="3">Surat Persetujuan MBKM</option>
+                                    <option value="" disabled>Tidak ada jenis dokumen aktif untuk unit ini</option>
                                 <?php endif; ?>
                             </select>
                             <div class="batch-select-chevron">
@@ -107,7 +104,7 @@ $unitCode = ($unitType === 'jurusan') ? 'JTIK' : 'TI';
                         </div>
 
                         <!-- Langkah Dinamis Pejabat diisi lewat JS renderWorkflowSteps() -->
-                        <div id="dynamicStepsContainer" style="display: flex; flex-direction: column; gap: 12px;"></div>
+                        <div id="dynamicStepsContainer" style="display: flex; flex-direction: column; gap: 12px; min-width: 0;"></div>
 
                         <!-- Tombol Tambah Langkah -->
                         <button type="button" class="btn-add-step" onclick="openAddStepModal()">
@@ -118,7 +115,7 @@ $unitCode = ($unitType === 'jurusan') ? 'JTIK' : 'TI';
                         <!-- Banner Status Validasi Alur -->
                         <div class="batch-step-validation" id="stepValidationBanner">
                             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#059669" stroke-width="2.5"><polyline points="20 6 9 17 4 12"></polyline></svg>
-                            <span id="stepValidationText">Alur valid: 2 penandatangan.</span>
+                            <span id="stepValidationText">Pilih jenis dokumen untuk memuat alur yang tersedia.</span>
                         </div>
                     </div>
                 </div>
@@ -132,7 +129,7 @@ $unitCode = ($unitType === 'jurusan') ? 'JTIK' : 'TI';
 
                     <!-- Area Dropzone -->
                     <div class="batch-dropzone" id="batchDropzone" onclick="triggerFilePicker()">
-                        <input type="file" id="batchFileInput" multiple accept=".pdf" style="display: none;" onchange="handleFileSelect(event)">
+                        <input type="file" id="batchFileInput" multiple accept=".pdf" style="display: none;" onclick="event.stopPropagation()" onchange="handleFileSelect(event)">
                         <div class="batch-dropzone-icon">
                             <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#0C7D9E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                                 <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
@@ -145,14 +142,14 @@ $unitCode = ($unitType === 'jurusan') ? 'JTIK' : 'TI';
                             <span class="batch-dropzone-link">pilih dari komputer</span>
                         </div>
                         <div class="batch-dropzone-sub">
-                            Format PDF, maksimal 10 MB per berkas, hingga 50 berkas sekaligus.
+                            Format PDF, maksimal 10 MB per berkas, hingga <?= (int) ($maxFiles ?? 20) ?> berkas sekaligus.
                         </div>
                     </div>
 
                     <!-- Hint / Tips Penamaan Berkas -->
                     <div class="batch-hint-banner">
                         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#0C7D9E" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg>
-                        <span>Beri nama berkas <strong>NIM_Nama.pdf</strong> agar pemohon terdeteksi otomatis.</span>
+                        <span>Nama <strong>NIM_Nama.pdf</strong> membantu deteksi pemohon. Variabel PDF tetap diperiksa langsung dari isi setiap berkas.</span>
                     </div>
                 </div>
 
@@ -164,7 +161,7 @@ $unitCode = ($unitType === 'jurusan') ? 'JTIK' : 'TI';
                             <div>
                                 <h2 class="batch-card-title">Daftar pengajuan</h2>
                                 <div class="batch-file-count-summary" id="fileCountSummary">
-                                    0 berkas · 0 siap · 0 perlu perhatian
+                                    0 berkas · 0 lolos cek awal · 0 perlu perhatian
                                 </div>
                             </div>
                         </div>
@@ -172,6 +169,8 @@ $unitCode = ($unitType === 'jurusan') ? 'JTIK' : 'TI';
                             Hapus semua
                         </button>
                     </div>
+
+                    <div class="batch-validation-banner" id="batchValidationBanner" role="status" aria-live="polite" style="display: none;"></div>
 
                     <!-- KONDISI KOSONG (Empty State Figma) -->
                     <div class="batch-empty-state" id="batchEmptyState">
@@ -263,7 +262,7 @@ $unitCode = ($unitType === 'jurusan') ? 'JTIK' : 'TI';
                     <!-- Catatan Otomatisasi Staff TU -->
                     <div class="batch-tu-note">
                         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#0C7D9E" stroke-width="2" style="flex-shrink: 0; margin-top: 1px;"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg>
-                        <span>Pemeriksaan TU dilewati karena diajukan oleh Staff TU.</span>
+                        <span id="batchFlowNote">Pemeriksaan TU dilewati karena diajukan oleh Staff TU.</span>
                     </div>
                 </div>
 
@@ -295,29 +294,21 @@ $unitCode = ($unitType === 'jurusan') ? 'JTIK' : 'TI';
         </div>
         <div class="batch-modal-body">
             <div class="batch-form-group">
-                <label class="batch-form-label">Jabatan / Peran</label>
-                <select id="modalRoleSelect" class="batch-form-input">
-                    <option value="Kaprodi Teknik Informatika">Kaprodi Teknik Informatika</option>
-                    <option value="Kajur JTIK">Kajur JTIK</option>
-                    <option value="Sekretaris Jurusan">Sekretaris Jurusan</option>
-                    <option value="Dosen Pembimbing">Dosen Pembimbing</option>
-                </select>
-            </div>
-            <div class="batch-form-group">
-                <label class="batch-form-label">Pejabat / Penandatangan</label>
-                <select id="modalSignerSelect" class="batch-form-input">
-                    <option value="Ir. Hendra Wijaya, M.T.">Ir. Hendra Wijaya, M.T. (Kaprodi)</option>
-                    <option value="Ir. Malik, M. Kom" selected>Ir. Malik, M. Kom (Kajur)</option>
-                    <option value="Prof. Ahmad">Prof. Ahmad</option>
-                    <option value="Dr. Siti">Dr. Siti</option>
-                    <option value="Dr. Budi Santoso, M.T.">Dr. Budi Santoso, M.T.</option>
+                <label class="batch-form-label">Pejabat / Peran</label>
+                <select id="modalPositionSelect" class="batch-form-input">
+                    <option value="">Pilih pejabat dalam unit Anda</option>
+                    <?php foreach ($positions as $position): ?>
+                        <option value="<?= (int) $position['id'] ?>">
+                            <?= e($position['short_role'] . ' — ' . $position['holder_name'] . ' (' . $position['unit_name'] . ')') ?>
+                        </option>
+                    <?php endforeach; ?>
                 </select>
             </div>
             <div class="batch-form-group">
                 <label class="batch-form-label">Tindakan</label>
                 <select id="modalActionSelect" class="batch-form-input">
-                    <option value="ACC">ACC / Verifikasi</option>
-                    <option value="Tanda Tangan" selected>Tanda Tangan</option>
+                    <option value="verify">ACC / Verifikasi</option>
+                    <option value="sign">Tanda Tangan</option>
                 </select>
             </div>
         </div>
@@ -396,304 +387,173 @@ $unitCode = ($unitType === 'jurusan') ? 'JTIK' : 'TI';
 </style>
 
 <script>
-// Data Master dari Controller
-const MASTER_STUDENTS = <?= json_encode($students ?? []) ?>;
-const MASTER_DOC_TYPES = <?= json_encode($documentTypes ?? []) ?>;
-const UNIT_NAME = <?= json_encode($unitTitle) ?>;
+const MASTER_STUDENTS = <?= json_encode($students ?? [], JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT) ?>;
+const MASTER_DOC_TYPES = <?= json_encode($documentTypes ?? [], JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT) ?>;
+const MASTER_POSITIONS = <?= json_encode($positions ?? [], JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT) ?>;
+const DEFAULT_ROUTES_BY_TYPE = <?= json_encode($defaultRoutesByType ?? [], JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT) ?>;
+const UNIT_NAME = <?= json_encode($unitTitle, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT) ?>;
+const UNIT_TYPE = <?= json_encode((string) ($unitType ?? ''), JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT) ?>;
+const MAX_FILE_BYTES = 10 * 1024 * 1024;
+const MAX_FILES = <?= (int) ($maxFiles ?? 20) ?>;
 
-// State Data Berkas & Alur (DEFAULT KOSONG)
 let selectedDocTypeId = null;
 let currentWorkflowSteps = [];
 let batchFiles = [];
 let currentPage = 1;
 const pageSize = 7;
 let activeStudentFileIndex = null;
+let validationRequest = null;
+let validationSequence = 0;
+let isValidatingFiles = false;
 
-// Template Alur Masuk Akal Sesuai Jenis Dokumen
-const DEFAULT_ROUTES_MAP = {
-    // 1: Surat Keterangan Mahasiswa Aktif -> Cukup Kajur tanda tangan
-    '1': [
-        { role: 'Kajur JTIK', signer: 'Ir. Malik, M. Kom', action: 'Tanda Tangan', highlighted: true }
-    ],
-    // 2: Surat Pengantar Magang -> Kaprodi ACC, lalu Kajur tanda tangan
-    '2': [
-        { role: 'Kaprodi Teknik Informatika', signer: 'Ir. Hendra Wijaya, M.T.', action: 'ACC', highlighted: false },
-        { role: 'Kajur JTIK', signer: 'Ir. Malik, M. Kom', action: 'Tanda Tangan', highlighted: true }
-    ],
-    // 3: Surat Persetujuan MBKM -> Kaprodi ACC, lalu Kajur tanda tangan
-    '3': [
-        { role: 'Kaprodi Teknik Informatika', signer: 'Ir. Hendra Wijaya, M.T.', action: 'ACC', highlighted: false },
-        { role: 'Kajur JTIK', signer: 'Ir. Malik, M. Kom', action: 'Tanda Tangan', highlighted: true }
-    ],
-    // 4: Tugas Akhir -> Dosen Pembimbing ACC, Kajur tanda tangan
-    '4': [
-        { role: 'Dosen Pembimbing', signer: 'Dr. Budi Santoso, M.T.', action: 'ACC', highlighted: false },
-        { role: 'Kajur JTIK', signer: 'Ir. Malik, M. Kom', action: 'Tanda Tangan', highlighted: true }
-    ],
-    // Default fallback
-    'default': [
-        { role: 'Kaprodi Teknik Informatika', signer: 'Ir. Hendra Wijaya, M.T.', action: 'ACC', highlighted: false },
-        { role: 'Kajur JTIK', signer: 'Ir. Malik, M. Kom', action: 'Tanda Tangan', highlighted: true }
-    ]
-};
-
-// Preset 12 Berkas Sesuai Desain Figma Wrapper #289:10643
-const FIGMA_PRESET_FILES = [
-    {
-        fileName: '2507411087_Rani_Maharani.pdf',
-        fileSize: '236 KB',
-        studentName: 'Rani Maharani',
-        nim: '2507411087',
-        unit: 'Teknik Informatika',
-        markersFound: 3,
-        markersTotal: 3,
-        status: 'ready',
-        errorMsg: ''
-    },
-    {
-        fileName: '2507411112_Dimas_Prakoso.pdf',
-        fileSize: '236 KB',
-        studentName: 'Dimas Prakoso',
-        nim: '2507411112',
-        unit: 'Teknik Informatika',
-        markersFound: 3,
-        markersTotal: 3,
-        status: 'ready',
-        errorMsg: ''
-    },
-    {
-        fileName: '2507411105_Intan_Permata.pdf',
-        fileSize: '236 KB',
-        studentName: 'Intan Permata',
-        nim: '2507411105',
-        unit: 'Teknik Informatika',
-        markersFound: 3,
-        markersTotal: 3,
-        status: 'ready',
-        errorMsg: ''
-    },
-    {
-        fileName: 'surat_mahasiswa_aktif_final.pdf',
-        fileSize: '236 KB',
-        studentName: null,
-        nim: null,
-        unit: 'Teknik Informatika',
-        markersFound: 3,
-        markersTotal: 3,
-        status: 'attention',
-        errorMsg: 'Pemohon belum dipilih'
-    },
-    {
-        fileName: '2507411064_Fikri_Alamsyah.pdf',
-        fileSize: '236 KB',
-        studentName: 'Fikri Alamsyah',
-        nim: '2507411064',
-        unit: 'Teknik Informatika',
-        markersFound: 2,
-        markersTotal: 3,
-        status: 'attention',
-        errorMsg: 'Penanda {{ttd_kajur}} tidak ditemukan'
-    },
-    {
-        fileName: '2507411093_Salsabila_Putri.pdf',
-        fileSize: '236 KB',
-        studentName: 'Salsabila Putri',
-        nim: '2507411093',
-        unit: 'Teknik Informatika',
-        markersFound: 3,
-        markersTotal: 3,
-        status: 'ready',
-        errorMsg: ''
-    },
-    {
-        fileName: '2507411058_Tika_Anggraini.pdf',
-        fileSize: '236 KB',
-        studentName: 'Tika Anggraini',
-        nim: '2507411058',
-        unit: 'Teknik Informatika',
-        markersFound: 3,
-        markersTotal: 3,
-        status: 'ready',
-        errorMsg: ''
-    },
-    {
-        fileName: '2507411071_Bagus_Setiawan.pdf',
-        fileSize: '236 KB',
-        studentName: 'Bagus Setiawan',
-        nim: '2507411071',
-        unit: 'Teknik Informatika',
-        markersFound: 3,
-        markersTotal: 3,
-        status: 'ready',
-        errorMsg: ''
-    },
-    {
-        fileName: '2507411082_Nabila_Khairunnisa.pdf',
-        fileSize: '236 KB',
-        studentName: 'Nabila Khairunnisa',
-        nim: '2507411082',
-        unit: 'Teknik Informatika',
-        markersFound: 3,
-        markersTotal: 3,
-        status: 'ready',
-        errorMsg: ''
-    },
-    {
-        fileName: '2507411099_Rizky_Maulana.pdf',
-        fileSize: '236 KB',
-        studentName: 'Rizky Maulana',
-        nim: '2507411099',
-        unit: 'Teknik Informatika',
-        markersFound: 3,
-        markersTotal: 3,
-        status: 'ready',
-        errorMsg: ''
-    },
-    {
-        fileName: '2507411044_Farhan_Ramadhan.pdf',
-        fileSize: '236 KB',
-        studentName: 'Farhan Ramadhan',
-        nim: '2507411044',
-        unit: 'Teknik Informatika',
-        markersFound: 3,
-        markersTotal: 3,
-        status: 'ready',
-        errorMsg: ''
-    },
-    {
-        fileName: '2507411033_Anisa_Fitria.pdf',
-        fileSize: '236 KB',
-        studentName: 'Anisa Fitria',
-        nim: '2507411033',
-        unit: 'Teknik Informatika',
-        markersFound: 3,
-        markersTotal: 3,
-        status: 'ready',
-        errorMsg: ''
-    }
-];
-
-// Inisialisasi: Start dengan KONDISI KOSONG (Empty Slate)
-document.addEventListener('DOMContentLoaded', function() {
+ document.addEventListener('DOMContentLoaded', function() {
     setupDragAndDrop();
-    // Render tampilan kondisi kosong awal
     renderAll();
 });
 
-// Trigger picker file (cek apakah jenis dokumen sudah dipilih)
 function triggerFilePicker() {
     if (!selectedDocTypeId) {
-        alert('Silakan pilih jenis dokumen terlebih dahulu pada Langkah 1.');
+        alert('Pilih jenis dokumen terlebih dahulu.');
         document.getElementById('docTypeSelect').focus();
         return;
     }
     document.getElementById('batchFileInput').click();
 }
 
-// Handler Perubahan Jenis Dokumen (Langkah 1)
-function handleDocTypeChange(val) {
-    selectedDocTypeId = String(val);
-    document.getElementById('hiddenDocTypeId').value = val;
-
-    // Muat alur default yang masuk akal sesuai jenis dokumen
-    const templateSteps = DEFAULT_ROUTES_MAP[selectedDocTypeId] || DEFAULT_ROUTES_MAP['default'];
-    currentWorkflowSteps = JSON.parse(JSON.stringify(templateSteps));
-
-    // Update UI Langkah 1
+function handleDocTypeChange(value) {
+    selectedDocTypeId = String(value || '');
+    document.getElementById('hiddenDocTypeId').value = selectedDocTypeId;
+    const route = DEFAULT_ROUTES_BY_TYPE[selectedDocTypeId] || [];
+    currentWorkflowSteps = route.map(step => ({
+        positionId: Number(step.position_id) || 0,
+        role: String(step.role_label || step.short_role || 'Pejabat'),
+        signer: String(step.holder_name || ''),
+        action: step.action_type === 'sign' ? 'sign' : 'verify'
+    }));
     document.getElementById('step1PromptEmpty').style.display = 'none';
     document.getElementById('workflowStepsList').style.display = 'flex';
-
-    renderWorkflowSteps();
-    renderAll();
+    revalidateAllFiles();
 }
 
-// Render Elemen Langkah 1 (Alur Dokumen)
+function isKaprodiRole(role) {
+    return /kaprodi|ketua prodi|ketua program studi|kepala prodi|kepala program studi/.test(String(role || '').toLowerCase());
+}
+
+function isKajurRole(role) {
+    return /kajur|ketua jurusan|kepala jurusan/.test(String(role || '').toLowerCase());
+}
+
+function roleMatchesPosition(role, position) {
+    const normalizedRole = String(role || '').toLowerCase();
+    const normalizedPosition = String(position || '').toLowerCase();
+    if (isKaprodiRole(normalizedRole)) {
+        return isKaprodiRole(normalizedPosition);
+    }
+    if (isKajurRole(normalizedRole)) {
+        return isKajurRole(normalizedPosition);
+    }
+    return normalizedRole === normalizedPosition;
+}
+
+function candidatesForStep(step) {
+    const candidates = MASTER_POSITIONS.filter(position => roleMatchesPosition(step.role, position.short_role));
+    return candidates.length ? candidates : MASTER_POSITIONS;
+}
+
 function renderWorkflowSteps() {
     const container = document.getElementById('dynamicStepsContainer');
     container.innerHTML = '';
 
-    currentWorkflowSteps.forEach((step, idx) => {
-        const stepNum = idx + 2; // Step 1 adalah Staff TU
+    currentWorkflowSteps.forEach((step, index) => {
+        const stepNum = index + 2;
+        const candidates = candidatesForStep(step);
+        const options = ['<option value="">Pilih pejabat dalam unit Anda</option>'].concat(candidates.map(position => {
+            const selected = Number(step.positionId) === Number(position.id) ? ' selected' : '';
+            const label = String(position.holder_name || '') + (position.unit_name ? ' (' + position.unit_name + ')' : '');
+            return `<option value="${Number(position.id)}"${selected}>${escapeHtml(label)}</option>`;
+        })).join('');
         const stepDiv = document.createElement('div');
-        stepDiv.className = `batch-step-item ${step.highlighted ? 'highlighted' : ''}`;
-        stepDiv.id = `stepItem${stepNum}`;
-
+        stepDiv.className = 'batch-step-item';
         stepDiv.innerHTML = `
             <div class="batch-step-left">
                 <div class="batch-grip-icon" title="Urutan ke-${stepNum}">
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="#94A3B8">
-                        <circle cx="9" cy="6" r="2"></circle><circle cx="15" cy="6" r="2"></circle>
-                        <circle cx="9" cy="12" r="2"></circle><circle cx="15" cy="12" r="2"></circle>
-                        <circle cx="9" cy="18" r="2"></circle><circle cx="15" cy="18" r="2"></circle>
-                    </svg>
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="#94A3B8"><circle cx="9" cy="6" r="2"></circle><circle cx="15" cy="6" r="2"></circle><circle cx="9" cy="12" r="2"></circle><circle cx="15" cy="12" r="2"></circle><circle cx="9" cy="18" r="2"></circle><circle cx="15" cy="18" r="2"></circle></svg>
                 </div>
                 <div class="batch-step-num">${stepNum}</div>
                 <div class="batch-step-info">
                     <div class="batch-step-role-title">${escapeHtml(step.role)}</div>
                     <div class="batch-step-user-row">
                         <svg class="batch-step-user-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>
-                        <span>${escapeHtml(step.signer)}</span>
+                        <select class="batch-step-action-select batch-step-position-select" aria-label="Pejabat langkah ${stepNum}" onchange="updateStepPosition(${index}, this.value)">${options}</select>
                     </div>
                 </div>
             </div>
             <div class="batch-step-right">
-                <select class="batch-step-action-select" onchange="updateStepAction(${idx}, this.value)">
-                    <option value="ACC" ${step.action === 'ACC' ? 'selected' : ''}>ACC</option>
-                    <option value="Tanda Tangan" ${step.action === 'Tanda Tangan' ? 'selected' : ''}>Tanda Tangan</option>
+                <select class="batch-step-action-select" aria-label="Tindakan langkah ${stepNum}" onchange="updateStepAction(${index}, this.value)">
+                    <option value="verify" ${step.action === 'verify' ? 'selected' : ''}>ACC</option>
+                    <option value="sign" ${step.action === 'sign' ? 'selected' : ''}>Tanda Tangan</option>
                 </select>
-                <button type="button" class="batch-btn-icon" onclick="moveStepItem(${idx}, -1)" title="Pindah ke Atas">▲</button>
-                <button type="button" class="batch-btn-icon" onclick="moveStepItem(${idx}, 1)" title="Pindah ke Bawah">▼</button>
-                <button type="button" class="batch-btn-icon danger" onclick="deleteStepItem(${idx})" title="Hapus Langkah">
-                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
-                </button>
-            </div>
-        `;
-
+                <button type="button" class="batch-btn-icon" onclick="moveStepItem(${index}, -1)" title="Pindah ke Atas" aria-label="Pindah ke Atas"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="18 15 12 9 6 15"></polyline></svg></button>
+                <button type="button" class="batch-btn-icon" onclick="moveStepItem(${index}, 1)" title="Pindah ke Bawah" aria-label="Pindah ke Bawah"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="6 9 12 15 18 9"></polyline></svg></button>
+                <button type="button" class="batch-btn-icon danger" onclick="deleteStepItem(${index})" title="Hapus Langkah"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg></button>
+            </div>`;
         container.appendChild(stepDiv);
     });
 
-    const signersCount = currentWorkflowSteps.length;
-    document.getElementById('stepValidationText').textContent = `Alur valid: ${signersCount} pejabat/penandatangan.`;
+    const valid = isWorkflowValid();
+    const hasSignStep = currentWorkflowSteps.some(step => step.action === 'sign');
+    document.getElementById('stepValidationText').textContent = valid
+        ? `Alur berisi ${currentWorkflowSteps.length} langkah dari pejabat unit yang tersedia.`
+        : (!hasSignStep && currentWorkflowSteps.length > 0
+            ? 'Tambahkan minimal 1 langkah Tanda Tangan pada alur pengajuan.'
+            : 'Lengkapi pejabat aktif untuk setiap langkah alur.');
+    document.getElementById('stepValidationBanner').classList.toggle('invalid', !valid);
 }
 
-// Update Tindakan pada Langkah
-function updateStepAction(index, actionVal) {
+function isWorkflowValid() {
+    return currentWorkflowSteps.length > 0
+        && currentWorkflowSteps.length <= 8
+        && currentWorkflowSteps.every(step => Number(step.positionId) > 0 && ['sign', 'verify'].includes(step.action))
+        && currentWorkflowSteps.some(step => step.action === 'sign');
+}
+
+function updateStepPosition(index, positionId) {
+    const step = currentWorkflowSteps[index];
+    const position = MASTER_POSITIONS.find(item => Number(item.id) === Number(positionId));
+    if (!step) return;
+    step.positionId = position ? Number(position.id) : 0;
+    if (position) step.role = position.short_role;
+    step.signer = position ? position.holder_name : '';
+    revalidateAllFiles();
+}
+
+function updateStepAction(index, action) {
     if (currentWorkflowSteps[index]) {
-        currentWorkflowSteps[index].action = actionVal;
-        renderTimelinePreview();
+        currentWorkflowSteps[index].action = action;
+        revalidateAllFiles();
     }
 }
 
-// Pindahkan Urutan Langkah
 function moveStepItem(index, direction) {
-    const targetIdx = index + direction;
-    if (targetIdx < 0 || targetIdx >= currentWorkflowSteps.length) return;
-    const temp = currentWorkflowSteps[index];
-    currentWorkflowSteps[index] = currentWorkflowSteps[targetIdx];
-    currentWorkflowSteps[targetIdx] = temp;
-    renderWorkflowSteps();
-    renderTimelinePreview();
+    const target = index + direction;
+    if (target < 0 || target >= currentWorkflowSteps.length) return;
+    [currentWorkflowSteps[index], currentWorkflowSteps[target]] = [currentWorkflowSteps[target], currentWorkflowSteps[index]];
+    revalidateAllFiles();
 }
 
-// Hapus Langkah
 function deleteStepItem(index) {
-    if (currentWorkflowSteps.length <= 1) {
-        alert('Minimal harus memiliki 1 pejabat penandatangan.');
-        return;
-    }
-    if (confirm('Hapus langkah ini dari alur persetujuan?')) {
-        currentWorkflowSteps.splice(index, 1);
-        renderWorkflowSteps();
-        renderTimelinePreview();
-    }
+    if (!confirm('Hapus langkah ini dari alur pengajuan massal?')) return;
+    currentWorkflowSteps.splice(index, 1);
+    revalidateAllFiles();
 }
 
-// Modal Tambah Langkah
 function openAddStepModal() {
     if (!selectedDocTypeId) {
-        alert('Silakan pilih jenis dokumen terlebih dahulu.');
+        alert('Pilih jenis dokumen terlebih dahulu.');
         return;
     }
+    const select = document.getElementById('modalPositionSelect');
+    select.value = '';
     document.getElementById('addStepModal').style.display = 'flex';
 }
 
@@ -702,439 +562,440 @@ function closeAddStepModal() {
 }
 
 function confirmAddStep() {
-    const role = document.getElementById('modalRoleSelect').value;
-    const signer = document.getElementById('modalSignerSelect').value;
-    const action = document.getElementById('modalActionSelect').value;
-
+    const positionId = Number(document.getElementById('modalPositionSelect').value);
+    const position = MASTER_POSITIONS.find(item => Number(item.id) === positionId);
+    if (!position) {
+        alert('Pilih pejabat aktif dari unit yang tersedia.');
+        return;
+    }
+    if (currentWorkflowSteps.length >= 8) {
+        alert('Maksimal 8 langkah alur.');
+        return;
+    }
     currentWorkflowSteps.push({
-        role: role,
-        signer: signer,
-        action: action,
-        highlighted: (action === 'Tanda Tangan')
+        positionId: positionId,
+        role: position.short_role,
+        signer: position.holder_name,
+        action: document.getElementById('modalActionSelect').value
     });
-
-    renderWorkflowSteps();
-    renderTimelinePreview();
     closeAddStepModal();
+    revalidateAllFiles();
 }
 
 function clearAllFiles() {
+    cancelValidationRequest();
     batchFiles = [];
     currentPage = 1;
+    document.getElementById('batchFileInput').value = '';
     renderAll();
 }
 
-// Drag & Drop Setup
 function setupDragAndDrop() {
     const dropzone = document.getElementById('batchDropzone');
     if (!dropzone) return;
-
-    ['dragenter', 'dragover'].forEach(eventName => {
-        dropzone.addEventListener(eventName, (e) => {
-            e.preventDefault();
-            e.stopPropagation();
-            dropzone.classList.add('dragover');
-        }, false);
-    });
-
-    ['dragleave', 'drop'].forEach(eventName => {
-        dropzone.addEventListener(eventName, (e) => {
-            e.preventDefault();
-            e.stopPropagation();
-            dropzone.classList.remove('dragover');
-        }, false);
-    });
-
-    dropzone.addEventListener('drop', (e) => {
-        const dt = e.dataTransfer;
-        const files = dt.files;
-        handleFiles(files);
-    });
+    ['dragenter', 'dragover'].forEach(name => dropzone.addEventListener(name, event => {
+        event.preventDefault();
+        event.stopPropagation();
+        dropzone.classList.add('dragover');
+    }));
+    ['dragleave', 'drop'].forEach(name => dropzone.addEventListener(name, event => {
+        event.preventDefault();
+        event.stopPropagation();
+        dropzone.classList.remove('dragover');
+    }));
+    dropzone.addEventListener('drop', event => handleFiles(event.dataTransfer.files));
 }
 
-function handleFileSelect(e) {
-    const files = e.target.files;
-    handleFiles(files);
+function handleFileSelect(event) {
+    handleFiles(event.target.files);
+    event.target.value = '';
 }
 
 function handleFiles(files) {
     if (!files || files.length === 0) return;
-
     if (!selectedDocTypeId) {
-        alert('Silakan pilih jenis dokumen terlebih dahulu pada Langkah 1 sebelum mengunggah berkas.');
-        document.getElementById('docTypeSelect').focus();
+        alert('Pilih jenis dokumen terlebih dahulu.');
+        return;
+    }
+    if (batchFiles.length + files.length > MAX_FILES) {
+        alert(`Maksimal ${MAX_FILES} berkas dalam satu pengajuan.`);
         return;
     }
 
-    for (let i = 0; i < files.length; i++) {
-        const file = files[i];
-        if (file.type !== 'application/pdf' && !file.name.toLowerCase().endsWith('.pdf')) {
-            alert(`Berkas "${file.name}" bukan berformat PDF.`);
-            continue;
-        }
-
-        const sizeKb = Math.round(file.size / 1024);
-        const sizeStr = (sizeKb >= 1024) ? (sizeKb / 1024).toFixed(1) + ' MB' : sizeKb + ' KB';
-
-        // Deteksi pola NIM_Nama.pdf
-        const match = file.name.match(/^(\d{8,12})_([A-Za-z0-9_]+)\.pdf$/i);
-        let studentName = null;
-        let nim = null;
-        let status = 'ready';
-        let errorMsg = '';
-
-        if (match) {
-            nim = match[1];
-            studentName = match[2].replace(/_/g, ' ');
-            const found = MASTER_STUDENTS.find(s => s.nim_nip === nim);
-            if (found) {
-                studentName = found.name;
-            }
-        } else {
-            status = 'attention';
-            errorMsg = 'Pemohon belum dipilih';
-        }
-
-        batchFiles.push({
+    Array.from(files).forEach(file => {
+        const item = {
+            file: file,
             fileName: file.name,
-            fileSize: sizeStr,
-            studentName: studentName,
-            nim: nim,
-            unit: 'Teknik Informatika',
-            markersFound: 3,
-            markersTotal: 3,
-            status: status,
-            errorMsg: errorMsg
-        });
-    }
-
+            fileSize: formatSize(file.size),
+            studentName: null,
+            nim: null,
+            unit: '',
+            manualSelection: false,
+            status: 'attention',
+            markerValid: false,
+            expectedMarkers: [],
+            foundMarkers: [],
+            missingMarkers: [],
+            clientInvalid: false,
+            errorMsg: ''
+        };
+        if (!file.name.toLowerCase().endsWith('.pdf')) {
+            item.clientInvalid = true;
+            item.errorMsg = 'Ekstensi berkas harus PDF.';
+        } else if (file.size <= 0 || file.size > MAX_FILE_BYTES) {
+            item.clientInvalid = true;
+            item.errorMsg = 'Ukuran berkas harus lebih dari 0 dan maksimal 10 MB.';
+        } else {
+            const match = file.name.match(/^(\d{8,12})_(.+)\.pdf$/i);
+            const student = match ? MASTER_STUDENTS.find(entry =>
+                String(entry.nim_nip) === match[1]
+                && normalizeStudentName(entry.name) === normalizeStudentName(match[2])
+            ) : null;
+            if (student) {
+                item.nim = String(student.nim_nip);
+                item.studentName = String(student.name);
+                item.unit = String(student.unit_name || '');
+                item.status = 'pending';
+            } else {
+                item.errorMsg = match
+                    ? 'NIM dan nama file tidak cocok dengan data unit; pilih pemohon secara manual.'
+                    : 'Format file harus NIM_Nama.pdf; pilih pemohon secara manual.';
+            }
+        }
+        batchFiles.push(item);
+    });
     currentPage = 1;
     renderAll();
+    validatePendingFiles();
 }
 
-// Render Seluruh Elemen
 function renderAll() {
+    renderWorkflowSteps();
     renderTable();
     renderSummary();
     renderTimelinePreview();
     renderActionButtons();
+    renderValidationBanner();
 }
 
-// Render Tabel Pengajuan
+function cancelValidationRequest() {
+    validationSequence++;
+    if (validationRequest) {
+        validationRequest.abort();
+        validationRequest = null;
+    }
+    isValidatingFiles = false;
+}
+
+function revalidateAllFiles() {
+    cancelValidationRequest();
+    batchFiles.forEach(file => {
+        file.markerValid = false;
+        file.expectedMarkers = [];
+        file.foundMarkers = [];
+        file.missingMarkers = [];
+        if (file.studentName && file.nim && file.file) {
+            file.status = 'pending';
+            file.errorMsg = '';
+        }
+    });
+    renderAll();
+    validatePendingFiles();
+}
+
+function createBatchFormData(form, files) {
+    document.getElementById('hiddenDocumentsData').value = JSON.stringify(files.map(file => ({
+        nim: file.nim,
+        manual: file.manualSelection === true
+    })));
+    document.getElementById('hiddenRouteSteps').value = JSON.stringify(currentWorkflowSteps.map(step => ({
+        position_id: Number(step.positionId),
+        action_type: step.action
+    })));
+
+    const formData = new FormData(form);
+    files.forEach(file => formData.append('documents[]', file.file, file.fileName));
+    return formData;
+}
+
+function validatePendingFiles() {
+    const pendingFiles = batchFiles.filter(file => file.status === 'pending');
+    if (pendingFiles.length === 0) {
+        renderAll();
+        return;
+    }
+    if (!selectedDocTypeId || !isWorkflowValid()) {
+        pendingFiles.forEach(file => {
+            file.status = 'attention';
+            file.errorMsg = 'Pilih jenis dokumen dan lengkapi alur pejabat sebelum memeriksa berkas.';
+        });
+        renderAll();
+        return;
+    }
+
+    cancelValidationRequest();
+    const sequence = ++validationSequence;
+    const requestFiles = [...pendingFiles];
+    const formData = createBatchFormData(document.getElementById('batchSubmissionForm'), requestFiles);
+    const xhr = new XMLHttpRequest();
+    validationRequest = xhr;
+    isValidatingFiles = true;
+    renderAll();
+    xhr.open('POST', '<?= base_url('/staff/batch/validate') ?>', true);
+    xhr.setRequestHeader('X-Requested-With', 'XMLHttpRequest');
+    xhr.onload = () => {
+        if (sequence !== validationSequence) return;
+        validationRequest = null;
+        isValidatingFiles = false;
+        const result = parseJsonResponse(xhr.responseText);
+        if (result && Array.isArray(result.files)) {
+            updateValidationResults(result.files, requestFiles);
+        }
+        if (xhr.status < 200 || xhr.status >= 300 || !result || !result.success) {
+            const message = (result && result.message) || 'Pemeriksaan berkas gagal. Silakan coba lagi.';
+            requestFiles.forEach(file => {
+                if (file.status === 'pending') {
+                    file.status = 'attention';
+                    file.errorMsg = message;
+                }
+            });
+        }
+        renderAll();
+    };
+    xhr.onerror = () => {
+        if (sequence !== validationSequence) return;
+        validationRequest = null;
+        isValidatingFiles = false;
+        requestFiles.forEach(file => {
+            if (file.status === 'pending') {
+                file.status = 'attention';
+                file.errorMsg = 'Koneksi terputus saat memeriksa PDF. Coba pilih ulang berkas.';
+            }
+        });
+        renderAll();
+    };
+    xhr.onabort = () => {
+        if (sequence !== validationSequence) return;
+        validationRequest = null;
+        isValidatingFiles = false;
+    };
+    xhr.send(formData);
+}
+
+function parseJsonResponse(body) {
+    try {
+        return JSON.parse(body);
+    } catch (error) {
+        return null;
+    }
+}
+
+function updateValidationResults(results, requestFiles) {
+    results.forEach(result => {
+        const file = requestFiles[Number(result.index)];
+        if (!file) return;
+        file.expectedMarkers = Array.isArray(result.expected_markers) ? result.expected_markers : [];
+        file.foundMarkers = Array.isArray(result.found_markers) ? result.found_markers : [];
+        file.missingMarkers = Array.isArray(result.missing_markers) ? result.missing_markers : [];
+        file.markerValid = result.success === true;
+        file.status = result.success === true ? 'ready' : 'attention';
+        file.errorMsg = result.error || '';
+        if (result.nim) file.nim = String(result.nim);
+        if (result.student_name) file.studentName = String(result.student_name);
+    });
+}
+
+function renderValidationBanner() {
+    const banner = document.getElementById('batchValidationBanner');
+    if (!banner) return;
+    if (batchFiles.length === 0) {
+        banner.style.display = 'none';
+        return;
+    }
+
+    const readyCount = batchFiles.filter(file => file.status === 'ready' && file.markerValid).length;
+    const attentionCount = batchFiles.filter(file => file.status === 'attention').length;
+    const pendingCount = batchFiles.length - readyCount - attentionCount;
+    banner.style.display = 'flex';
+    banner.className = 'batch-validation-banner';
+    if (isValidatingFiles || pendingCount > 0) {
+        banner.classList.add('pending');
+        banner.textContent = isValidatingFiles
+            ? `Sedang memeriksa isi PDF dan variabel pada ${pendingCount || batchFiles.length} berkas...`
+            : 'Pemeriksaan menunggu alur dokumen yang valid.';
+    } else if (readyCount === batchFiles.length) {
+        banner.classList.add('success');
+        banner.textContent = `${readyCount} berkas lolos pemeriksaan. Setiap PDF memiliki nomor surat, QR verifikasi, dan penanda sesuai alur.`;
+    } else {
+        banner.classList.add('warning');
+        banner.textContent = `${attentionCount} berkas perlu diperbaiki. Pengajuan akan terbuka setelah semua berkas lolos pemeriksaan.`;
+    }
+}
+
 function renderTable() {
     const emptyState = document.getElementById('batchEmptyState');
     const tableContainer = document.getElementById('batchTableContainer');
     const tbody = document.getElementById('batchTableBody');
     const countSummary = document.getElementById('fileCountSummary');
-    const clearBtn = document.getElementById('btnClearAll');
-
+    const clearButton = document.getElementById('btnClearAll');
     if (batchFiles.length === 0) {
         emptyState.style.display = 'flex';
         tableContainer.style.display = 'none';
-        countSummary.textContent = '0 berkas · 0 siap · 0 perlu perhatian';
-        clearBtn.style.display = 'none';
+        countSummary.textContent = '0 berkas · 0 lolos pemeriksaan · 0 perlu perhatian';
+        clearButton.style.display = 'none';
         return;
     }
 
     emptyState.style.display = 'none';
     tableContainer.style.display = 'block';
-    clearBtn.style.display = 'block';
+    clearButton.style.display = 'block';
+    const ready = batchFiles.filter(file => file.status === 'ready').length;
+    const attention = batchFiles.filter(file => file.status === 'attention').length;
+    const pending = batchFiles.length - ready - attention;
+    countSummary.textContent = `${batchFiles.length} berkas · ${ready} lolos cek · ${pending} diperiksa · ${attention} perlu perhatian`;
 
-    const total = batchFiles.length;
-    const ready = batchFiles.filter(f => f.status === 'ready').length;
-    const attention = batchFiles.filter(f => f.status === 'attention').length;
-    countSummary.textContent = `${total} berkas · ${ready} siap · ${attention} perlu perhatian`;
-
-    // Pagination
-    const totalPages = Math.ceil(total / pageSize);
-    if (currentPage > totalPages) currentPage = totalPages;
-    const startIdx = (currentPage - 1) * pageSize;
-    const endIdx = Math.min(startIdx + pageSize, total);
-    const visibleFiles = batchFiles.slice(startIdx, endIdx);
-
+    const totalPages = Math.ceil(batchFiles.length / pageSize);
+    currentPage = Math.min(currentPage, totalPages);
+    const start = (currentPage - 1) * pageSize;
+    const end = Math.min(start + pageSize, batchFiles.length);
     tbody.innerHTML = '';
-    visibleFiles.forEach((file, index) => {
-        const realIdx = startIdx + index;
+    batchFiles.slice(start, end).forEach((file, offset) => {
+        const index = start + offset;
+        const ready = file.status === 'ready' && file.markerValid;
+        const markerClass = file.markerValid ? 'success' : (file.status === 'pending' ? 'pending' : 'warning');
+        const markerLabel = file.markerValid
+            ? 'Lengkap'
+            : (file.status === 'pending' ? 'Memeriksa' : (file.expectedMarkers.length ? 'Tidak lengkap' : 'Belum dicek'));
+        const markerTitle = file.expectedMarkers.length
+            ? `Wajib: ${file.expectedMarkers.join(', ')}${file.missingMarkers.length ? `; belum ada: ${file.missingMarkers.join(', ')}` : ''}`
+            : 'Penanda akan diperiksa dari isi PDF oleh server.';
         const tr = document.createElement('tr');
-
-        // Kolom 1: Berkas
-        const tdBerkas = `
-            <td>
-                <div class="batch-file-cell">
-                    <div class="batch-pdf-tag">
-                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#0C7D9E" stroke-width="2">
-                            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
-                            <polyline points="14 2 14 8 20 8"></polyline>
-                        </svg>
-                        <span>PDF</span>
-                    </div>
-                    <div class="batch-file-info">
-                        <div class="batch-file-name" title="${escapeHtml(file.fileName)}">${escapeHtml(file.fileName)}</div>
-                        <div class="batch-file-size">${escapeHtml(file.fileSize)}</div>
-                    </div>
-                </div>
-            </td>
-        `;
-
-        // Kolom 2: Pemohon
-        let tdPemohonContent = '';
-        if (file.studentName && file.nim) {
-            tdPemohonContent = `
-                <div class="batch-student-cell">
-                    <div class="batch-student-name">${escapeHtml(file.studentName)}</div>
-                    <div class="batch-student-nim">${escapeHtml(file.nim)}</div>
-                    <div class="batch-student-unit-tag">${escapeHtml(file.unit || 'Teknik Informatika')}</div>
-                    <div class="batch-detected-tag">Terdeteksi dari nama berkas</div>
-                </div>
-            `;
-        } else {
-            tdPemohonContent = `
-                <div class="batch-student-cell">
-                    <button type="button" class="btn-select-student" onclick="openSelectStudentModal(${realIdx})">
-                        <span>Pilih pemohon</span>
-                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"></polyline></svg>
-                    </button>
-                </div>
-            `;
-        }
-        const tdPemohon = `<td>${tdPemohonContent}</td>`;
-
-        // Kolom 3: Penanda
-        const isMarkersFull = (file.markersFound >= file.markersTotal);
-        const markerClass = isMarkersFull ? 'success' : 'warning';
-        const markerIcon = isMarkersFull
-            ? `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#15803D" stroke-width="2.5"><polyline points="20 6 9 17 4 12"></polyline></svg>`
-            : `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#B45309" stroke-width="2.5"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg>`;
-
-        const tdPenanda = `
-            <td>
-                <div class="batch-badge ${markerClass}">
-                    ${markerIcon}
-                    <span>${file.markersFound} dari ${file.markersTotal}</span>
-                </div>
-            </td>
-        `;
-
-        // Kolom 4: Status
-        const isReady = (file.status === 'ready');
-        const statusBadgeClass = isReady ? 'success' : 'warning';
-        const statusText = isReady ? 'Siap' : 'Perlu perhatian';
-        const statusIcon = isReady
-            ? `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#15803D" stroke-width="2.5"><polyline points="20 6 9 17 4 12"></polyline></svg>`
-            : `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#B45309" stroke-width="2.5"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg>`;
-
-        const tdStatus = `
-            <td>
-                <div class="batch-status-cell">
-                    <div class="batch-badge ${statusBadgeClass}">
-                        ${statusIcon}
-                        <span>${statusText}</span>
-                    </div>
-                    ${file.errorMsg ? `<div class="batch-status-error-msg">${escapeHtml(file.errorMsg)}</div>` : ''}
-                </div>
-            </td>
-        `;
-
-        // Kolom 5: Action (Hapus Row)
-        const tdAction = `
-            <td style="text-align: center;">
-                <button type="button" class="batch-btn-icon" onclick="deleteFile(${realIdx})" title="Hapus Berkas">
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#737780" stroke-width="2"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
-                </button>
-            </td>
-        `;
-
-        tr.innerHTML = tdBerkas + tdPemohon + tdPenanda + tdStatus + tdAction;
+        const studentContent = file.clientInvalid
+            ? `<div class="batch-student-cell"><span class="batch-client-invalid-hint">Perbaiki berkas terlebih dahulu</span></div>`
+            : (file.studentName && file.nim
+                ? `<div class="batch-student-cell"><div class="batch-student-name">${escapeHtml(file.studentName)}</div><div class="batch-student-nim">${escapeHtml(file.nim)}</div><div class="batch-student-unit-tag">${escapeHtml(file.unit)}</div><div class="batch-detected-tag">${file.manualSelection ? 'Pemohon dipilih manual' : 'NIM dan nama cocok dengan database'}</div>${file.manualSelection ? `<button type="button" class="btn-select-student" data-student-index="${index}">Ubah pemohon</button>` : ''}</div>`
+                : `<div class="batch-student-cell"><button type="button" class="btn-select-student" data-student-index="${index}"><span>Pilih pemohon</span><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"></polyline></svg></button></div>`);
+        tr.innerHTML = `
+            <td><div class="batch-file-cell"><div class="batch-pdf-tag"><span>PDF</span></div><div class="batch-file-info"><div class="batch-file-name" title="${escapeHtml(file.fileName)}">${escapeHtml(file.fileName)}</div><div class="batch-file-size">${escapeHtml(file.fileSize)}</div></div></div></td>
+            <td>${studentContent}</td>
+            <td><div class="batch-status-cell"><div class="batch-badge ${markerClass}" title="${escapeHtml(markerTitle)}"><span>${markerLabel}</span></div><div class="batch-marker-details">${file.foundMarkers.length}/${file.expectedMarkers.length || '—'} penanda</div></div></td>
+            <td><div class="batch-status-cell"><div class="batch-badge ${ready ? 'success' : (file.status === 'pending' ? 'pending' : 'warning')}"><span>${ready ? 'Siap diajukan' : (file.status === 'pending' ? 'Memeriksa' : 'Perlu perhatian')}</span></div>${file.errorMsg ? `<div class="batch-status-error-msg">${escapeHtml(file.errorMsg)}</div>` : ''}</div></td>
+            <td style="text-align:center"><button type="button" class="batch-btn-icon" data-delete-index="${index}" title="Hapus Berkas"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#737780" stroke-width="2"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg></button></td>`;
         tbody.appendChild(tr);
     });
-
-    renderPagination(total, startIdx, endIdx, totalPages);
+    tbody.querySelectorAll('[data-student-index]').forEach(button => button.addEventListener('click', () => openSelectStudentModal(Number(button.dataset.studentIndex))));
+    tbody.querySelectorAll('[data-delete-index]').forEach(button => button.addEventListener('click', () => deleteFile(Number(button.dataset.deleteIndex))));
+    renderPagination(batchFiles.length, start, end, totalPages);
 }
 
-// Render Kontrol Pagination
-function renderPagination(total, startIdx, endIdx, totalPages) {
+function renderPagination(total, start, end, totalPages) {
     const info = document.getElementById('batchPaginationInfo');
     const controls = document.getElementById('batchPaginationControls');
-
-    info.textContent = `Menampilkan ${endIdx - startIdx} dari ${total} berkas`;
+    info.textContent = `Menampilkan ${end - start} dari ${total} berkas`;
     controls.innerHTML = '';
-
-    // Tombol Prev <
-    const btnPrev = document.createElement('button');
-    btnPrev.type = 'button';
-    btnPrev.className = 'batch-page-btn';
-    btnPrev.innerHTML = '&lt;';
-    btnPrev.disabled = (currentPage <= 1);
-    btnPrev.onclick = () => { if (currentPage > 1) { currentPage--; renderTable(); } };
-    controls.appendChild(btnPrev);
-
-    // Nomor Halaman
-    for (let p = 1; p <= totalPages; p++) {
-        const btnPage = document.createElement('button');
-        btnPage.type = 'button';
-        btnPage.className = `batch-page-btn ${p === currentPage ? 'active' : ''}`;
-        btnPage.textContent = p;
-        btnPage.onclick = () => { currentPage = p; renderTable(); };
-        controls.appendChild(btnPage);
+    const previous = document.createElement('button');
+    previous.type = 'button';
+    previous.className = 'batch-page-btn';
+    previous.textContent = '<';
+    previous.disabled = currentPage <= 1;
+    previous.onclick = () => { if (currentPage > 1) { currentPage--; renderTable(); } };
+    controls.appendChild(previous);
+    for (let page = 1; page <= totalPages; page++) {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = `batch-page-btn ${page === currentPage ? 'active' : ''}`;
+        button.textContent = page;
+        button.onclick = () => { currentPage = page; renderTable(); };
+        controls.appendChild(button);
     }
-
-    // Tombol Next >
-    const btnNext = document.createElement('button');
-    btnNext.type = 'button';
-    btnNext.className = 'batch-page-btn';
-    btnNext.innerHTML = '&gt;';
-    btnNext.disabled = (currentPage >= totalPages);
-    btnNext.onclick = () => { if (currentPage < totalPages) { currentPage++; renderTable(); } };
-    controls.appendChild(btnNext);
+    const next = document.createElement('button');
+    next.type = 'button';
+    next.className = 'batch-page-btn';
+    next.textContent = '>';
+    next.disabled = currentPage >= totalPages;
+    next.onclick = () => { if (currentPage < totalPages) { currentPage++; renderTable(); } };
+    controls.appendChild(next);
 }
 
 function deleteFile(index) {
+    cancelValidationRequest();
     batchFiles.splice(index, 1);
     renderAll();
+    validatePendingFiles();
 }
 
-// Render Panel Kanan: Ringkasan
 function renderSummary() {
-    const summaryCard = document.getElementById('sideSummaryCard');
-    const total = batchFiles.length;
-    const ready = batchFiles.filter(f => f.status === 'ready').length;
-    const attention = batchFiles.filter(f => f.status === 'attention').length;
-
-    // KONDISI KOSONG AWAL (Figma Frame PENGAJUAN MASAL - KONDISI KOSONG)
-    if (!selectedDocTypeId && total === 0) {
-        summaryCard.innerHTML = `
-            <div style="margin-bottom: 16px;">
-                <h3 class="batch-side-title" style="margin: 0;">Alur dokumen</h3>
-            </div>
-            <div style="height: 220px; padding: 24px; background: #F8FBFD; border-radius: 4px; border: 1px solid #DDE3EC; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 14px; text-align: center;">
-                <div class="batch-empty-icon-circle" style="width: 72px; height: 72px;">
-                    <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#0C7D9E" stroke-width="2">
-                        <line x1="6" y1="3" x2="6" y2="15"></line>
-                        <circle cx="18" cy="6" r="3"></circle>
-                        <circle cx="6" cy="18" r="3"></circle>
-                        <path d="M18 9a9 9 0 0 1-9 9"></path>
-                    </svg>
-                </div>
-                <div style="color: #0B1F3A; font-size: 16px; font-weight: 600; line-height: 22px;">
-                    Alur akan tampil setelah jenis dokumen dipilih.
-                </div>
-            </div>
-        `;
+    const summary = document.getElementById('sideSummaryCard');
+    const ready = batchFiles.filter(file => file.status === 'ready' && file.markerValid).length;
+    const attention = batchFiles.filter(file => file.status === 'attention').length;
+    const pending = batchFiles.filter(file => file.status === 'pending').length;
+    if (!selectedDocTypeId && batchFiles.length === 0) {
+        summary.innerHTML = '<h3 class="batch-side-title">Alur dokumen</h3><div style="height:220px;padding:24px;background:#F8FBFD;border-radius:4px;border:1px solid #DDE3EC;display:flex;align-items:center;justify-content:center;text-align:center;color:#0B1F3A">Alur akan tampil setelah jenis dokumen dipilih.</div>';
         return;
     }
-
-    // Tampilan Berisi (Figma FULL / POV)
-    const selectElem = document.getElementById('docTypeSelect');
-    const selectedDocName = selectElem && selectElem.selectedIndex > 0 ? selectElem.options[selectElem.selectedIndex].text : 'Belum dipilih';
-
-    let alurSummaryText = 'Belum diatur';
-    if (currentWorkflowSteps.length > 0) {
-        const lastStep = currentWorkflowSteps[currentWorkflowSteps.length - 1];
-        alurSummaryText = `${lastStep.role.split(' ')[0]} (${currentWorkflowSteps.length} alur)`;
-    }
-
-    summaryCard.innerHTML = `
-        <h3 class="batch-side-title">Ringkasan</h3>
-        <div class="batch-summary-rows">
-            <div class="batch-summary-row">
-                <span class="batch-summary-label">Total berkas</span>
-                <span class="batch-summary-value">${total}</span>
-            </div>
-            <div class="batch-summary-row">
-                <span class="batch-summary-label">Siap diajukan</span>
-                <span class="batch-summary-value success">${ready}</span>
-            </div>
-            <div class="batch-summary-row">
-                <span class="batch-summary-label">Perlu perhatian</span>
-                <span class="batch-summary-value warning">${attention}</span>
-            </div>
-            <div class="batch-summary-row">
-                <span class="batch-summary-label">Alur</span>
-                <span class="batch-summary-value text-sm">${escapeHtml(alurSummaryText)}</span>
-            </div>
-            <div class="batch-summary-row">
-                <span class="batch-summary-label">Prodi</span>
-                <span class="batch-summary-value text-sm">${escapeHtml(UNIT_NAME)}</span>
-            </div>
-        </div>
-    `;
+    const selectedType = MASTER_DOC_TYPES.find(type => String(type.id) === selectedDocTypeId);
+    summary.innerHTML = `<h3 class="batch-side-title">Ringkasan</h3><div class="batch-summary-rows">
+        <div class="batch-summary-row"><span class="batch-summary-label">Total berkas</span><span class="batch-summary-value">${batchFiles.length}</span></div>
+        <div class="batch-summary-row"><span class="batch-summary-label">Lolos pemeriksaan</span><span class="batch-summary-value success">${ready}</span></div>
+        <div class="batch-summary-row"><span class="batch-summary-label">Sedang diperiksa</span><span class="batch-summary-value text-sm">${pending}</span></div>
+        <div class="batch-summary-row"><span class="batch-summary-label">Perlu perhatian</span><span class="batch-summary-value warning">${attention}</span></div>
+        <div class="batch-summary-row"><span class="batch-summary-label">Alur</span><span class="batch-summary-value text-sm">${currentWorkflowSteps.length} langkah</span></div>
+        <div class="batch-summary-row"><span class="batch-summary-label">Unit staff</span><span class="batch-summary-value text-sm">${escapeHtml(UNIT_NAME || '-')}</span></div>
+        <div class="batch-summary-row"><span class="batch-summary-label">Jenis dokumen</span><span class="batch-summary-value text-sm">${escapeHtml(selectedType ? selectedType.name : '-')}</span></div>
+        </div>`;
 }
 
-// Render Pratinjau Alur Vertikal
 function renderTimelinePreview() {
-    const sideFlowCard = document.getElementById('sideFlowCard');
+    const card = document.getElementById('sideFlowCard');
     const container = document.getElementById('previewDynamicFlowNodes');
-    const finalStepNum = document.getElementById('previewFinalStepNum');
-
+    const finalNumber = document.getElementById('previewFinalStepNum');
     if (!selectedDocTypeId) {
-        sideFlowCard.style.display = 'none';
+        card.style.display = 'none';
         return;
     }
-
-    sideFlowCard.style.display = 'block';
+    card.style.display = 'block';
     container.innerHTML = '';
-
-    currentWorkflowSteps.forEach((step, idx) => {
-        const stepNum = idx + 2;
+    currentWorkflowSteps.forEach((step, index) => {
+        const position = MASTER_POSITIONS.find(item => Number(item.id) === Number(step.positionId));
+        const candidateUnits = new Set(candidatesForStep(step).map(item => item.unit_name));
+        const dynamicSigner = UNIT_TYPE === 'jurusan' && candidateUnits.size > 1 && isKaprodiRole(step.role);
         const node = document.createElement('div');
         node.className = 'batch-flow-node';
-
-        node.innerHTML = `
-            <div class="batch-flow-node-marker">
-                <div class="batch-flow-circle">${stepNum}</div>
-                <div class="batch-flow-line"></div>
-            </div>
-            <div class="batch-flow-content">
-                <div class="batch-flow-step-title">${escapeHtml(step.role)}</div>
-                <div class="batch-flow-step-sub">${escapeHtml(step.signer)}</div>
-                <div class="batch-flow-action-badge">
-                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"></path><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path></svg>
-                    <span>${escapeHtml(step.action)}</span>
-                </div>
-            </div>
-        `;
+        const signerText = dynamicSigner ? 'Kaprodi sesuai unit mahasiswa' : (position ? position.holder_name : 'Pejabat belum dipilih');
+        node.innerHTML = `<div class="batch-flow-node-marker"><div class="batch-flow-circle">${index + 2}</div><div class="batch-flow-line"></div></div><div class="batch-flow-content"><div class="batch-flow-step-title">${escapeHtml(step.role)}</div><div class="batch-flow-step-sub">${escapeHtml(signerText)}</div><div class="batch-flow-action-badge"><span>${step.action === 'sign' ? 'Tanda Tangan' : 'ACC / Verifikasi'}</span></div></div>`;
         container.appendChild(node);
     });
-
-    if (finalStepNum) {
-        finalStepNum.textContent = currentWorkflowSteps.length + 2;
-    }
+    const hasUnitBasedApprover = UNIT_TYPE === 'jurusan'
+        && currentWorkflowSteps.some(step => isKaprodiRole(step.role) || isKajurRole(step.role));
+    document.getElementById('batchFlowNote').textContent = hasUnitBasedApprover
+        ? 'Kaprodi dan Kajur ditetapkan berdasarkan unit akademik setiap mahasiswa.'
+        : 'Pemeriksaan TU dilewati karena diajukan oleh Staff TU.';
+    finalNumber.textContent = String(currentWorkflowSteps.length + 2);
 }
 
-// Render Tombol Aksi
 function renderActionButtons() {
-    const btnSubmit = document.getElementById('btnBatchSubmit');
-    const btnText = document.getElementById('btnBatchSubmitText');
+    const button = document.getElementById('btnBatchSubmit');
+    const text = document.getElementById('btnBatchSubmitText');
     const subtext = document.getElementById('batchActionSubtext');
-
-    const total = batchFiles.length;
-    const ready = batchFiles.filter(f => f.status === 'ready').length;
-    const attention = batchFiles.filter(f => f.status === 'attention').length;
-
-    if (ready > 0 && selectedDocTypeId) {
-        btnSubmit.disabled = false;
-        btnSubmit.classList.remove('disabled');
-        btnText.textContent = `Ajukan ${ready} Dokumen`;
-
-        if (attention > 0) {
-            subtext.style.display = 'block';
-            subtext.textContent = `${attention} dokumen yang perlu perhatian tidak ikut diajukan.`;
-        } else {
-            subtext.style.display = 'none';
-        }
-    } else {
-        btnSubmit.disabled = true;
-        btnSubmit.classList.add('disabled');
-        btnText.textContent = 'Ajukan Dokumen';
-        subtext.style.display = 'none';
-    }
+    const readyCount = batchFiles.filter(file => file.status === 'ready' && file.markerValid).length;
+    const attentionCount = batchFiles.length - readyCount;
+    const canSubmit = readyCount > 0
+        && readyCount === batchFiles.length
+        && !isValidatingFiles
+        && selectedDocTypeId
+        && isWorkflowValid();
+    button.disabled = !canSubmit;
+    button.classList.toggle('disabled', !canSubmit);
+    text.textContent = canSubmit ? `Ajukan ${readyCount} Dokumen` : 'Ajukan Dokumen';
+    subtext.style.display = attentionCount > 0 || isValidatingFiles ? 'block' : 'none';
+    subtext.textContent = isValidatingFiles
+        ? 'Tunggu sampai pemeriksaan variabel pada semua PDF selesai.'
+        : (attentionCount > 0 ? `${attentionCount} berkas belum lolos. Perbaiki atau hapus sebelum mengajukan.` : '');
 }
 
-// Modal Pilih Mahasiswa Pemohon
-function openSelectStudentModal(fileIndex) {
-    activeStudentFileIndex = fileIndex;
-    const file = batchFiles[fileIndex];
-    document.getElementById('modalFileNameSpan').textContent = file.fileName;
+function openSelectStudentModal(index) {
+    activeStudentFileIndex = index;
+    document.getElementById('modalFileNameSpan').textContent = batchFiles[index].fileName;
     document.getElementById('modalStudentSearch').value = '';
     renderStudentModalList(MASTER_STUDENTS);
     document.getElementById('selectStudentModal').style.display = 'flex';
@@ -1146,107 +1007,124 @@ function closeSelectStudentModal() {
 }
 
 function filterStudentList(keyword) {
-    const q = keyword.toLowerCase().trim();
-    if (!q) {
-        renderStudentModalList(MASTER_STUDENTS);
-        return;
-    }
-    const filtered = MASTER_STUDENTS.filter(s => 
-        (s.name && s.name.toLowerCase().includes(q)) || 
-        (s.nim_nip && s.nim_nip.toLowerCase().includes(q))
-    );
+    const query = keyword.toLowerCase().trim();
+    const filtered = MASTER_STUDENTS.filter(student => !query
+        || String(student.name || '').toLowerCase().includes(query)
+        || String(student.nim_nip || '').toLowerCase().includes(query));
     renderStudentModalList(filtered);
 }
 
 function renderStudentModalList(students) {
     const container = document.getElementById('modalStudentListContainer');
-    if (!students || students.length === 0) {
-        container.innerHTML = '<div style="padding: 16px; text-align: center; color: #5B6B82; font-size: 13px;">Tidak ada mahasiswa ditemukan.</div>';
+    container.innerHTML = '';
+    if (!students.length) {
+        container.innerHTML = '<div style="padding:16px;text-align:center;color:#5B6B82;font-size:13px">Tidak ada mahasiswa pada unit yang dikelola.</div>';
         return;
     }
-
-    container.innerHTML = students.map(s => `
-        <div style="padding: 10px 14px; border-bottom: 1px solid #EEF2F6; display: flex; align-items: center; justify-content: space-between; cursor: pointer; transition: background 0.15s;" 
-             onmouseover="this.style.background='#F8FAFC'" 
-             onmouseout="this.style.background='#FFFFFF'"
-             onclick="selectStudentForFile('${escapeHtml(s.name)}', '${escapeHtml(s.nim_nip)}')">
-            <div>
-                <div style="font-weight: 600; font-size: 13px; color: #0B1F3A;">${escapeHtml(s.name)}</div>
-                <div style="font-size: 11px; color: #5B6B82; font-family: monospace;">${escapeHtml(s.nim_nip)}</div>
-            </div>
-            <button type="button" class="btn-staff-secondary" style="padding: 4px 10px; font-size: 11px;">Pilih</button>
-        </div>
-    `).join('');
+    students.forEach(student => {
+        const row = document.createElement('button');
+        row.type = 'button';
+        row.style.cssText = 'width:100%;padding:10px 14px;border:0;border-bottom:1px solid #EEF2F6;background:#FFFFFF;text-align:left;cursor:pointer';
+        row.innerHTML = `<div style="font-weight:600;font-size:13px;color:#0B1F3A">${escapeHtml(student.name)}</div><div style="font-size:11px;color:#5B6B82;font-family:monospace">${escapeHtml(student.nim_nip)} - ${escapeHtml(student.unit_name || '')}</div>`;
+        row.addEventListener('click', () => selectStudentForFile(student));
+        container.appendChild(row);
+    });
 }
 
-function selectStudentForFile(name, nim) {
-    if (activeStudentFileIndex !== null && batchFiles[activeStudentFileIndex]) {
-        batchFiles[activeStudentFileIndex].studentName = name;
-        batchFiles[activeStudentFileIndex].nim = nim;
-        batchFiles[activeStudentFileIndex].status = 'ready';
-        batchFiles[activeStudentFileIndex].errorMsg = '';
+function selectStudentForFile(student) {
+    const file = batchFiles[activeStudentFileIndex];
+    if (!file || file.clientInvalid) {
         closeSelectStudentModal();
-        renderAll();
+        return;
     }
+    file.nim = String(student.nim_nip);
+    file.studentName = String(student.name);
+    file.unit = String(student.unit_name || '');
+    file.manualSelection = true;
+    file.status = 'pending';
+    file.markerValid = false;
+    file.expectedMarkers = [];
+    file.foundMarkers = [];
+    file.missingMarkers = [];
+    file.errorMsg = '';
+    closeSelectStudentModal();
+    renderAll();
+    validatePendingFiles();
 }
 
-// Submit Form dengan Animasi SEDANG MENGUNGGAH
-function handleFormSubmit(e) {
-    e.preventDefault();
-
-    if (!selectedDocTypeId) {
-        alert('Pilih jenis dokumen terlebih dahulu pada Langkah 1.');
+function handleFormSubmit(event) {
+    event.preventDefault();
+    if (!selectedDocTypeId || !isWorkflowValid()) {
+        alert('Pilih jenis dokumen dan lengkapi alur dengan pejabat aktif dari unit Anda.');
+        return false;
+    }
+    const readyFiles = batchFiles.filter(file => file.status === 'ready' && file.markerValid);
+    if (readyFiles.length === 0 || readyFiles.length !== batchFiles.length || isValidatingFiles) {
+        alert('Tunggu pemeriksaan seluruh berkas selesai dan perbaiki semua berkas yang belum lolos.');
         return false;
     }
 
-    const readyFiles = batchFiles.filter(f => f.status === 'ready');
-    if (readyFiles.length === 0) {
-        alert('Tidak ada berkas yang siap diajukan. Silakan unggah berkas PDF terlebih dahulu.');
-        return false;
-    }
+    const form = document.getElementById('batchSubmissionForm');
+    const formData = createBatchFormData(form, readyFiles);
+    const modal = document.getElementById('uploadProgressModal');
+    const bar = document.getElementById('progressBarFill');
+    const percentage = document.getElementById('progressPercentageText');
+    const list = document.getElementById('progressFileList');
+    modal.style.display = 'flex';
+    bar.style.width = '0%';
+    percentage.textContent = '0%';
+    list.innerHTML = readyFiles.map(file => `<div class="batch-progress-item"><span style="font-family:monospace">${escapeHtml(file.fileName)}</span><span style="color:#0C7D9E;font-size:11px">Menyimpan dan meneruskan ke alur...</span></div>`).join('');
 
-    document.getElementById('hiddenDocumentsData').value = JSON.stringify(readyFiles);
-
-    // Buka Modal Progress: SEDANG MENGUNGGAH
-    const progressModal = document.getElementById('uploadProgressModal');
-    const barFill = document.getElementById('progressBarFill');
-    const percentText = document.getElementById('progressPercentageText');
-    const fileListContainer = document.getElementById('progressFileList');
-    progressModal.style.display = 'flex';
-
-    fileListContainer.innerHTML = readyFiles.map(f => `
-        <div class="batch-progress-item">
-            <span style="font-family: monospace;">${escapeHtml(f.fileName)}</span>
-            <span style="color: #0C7D9E; font-size: 11px;">Menerbitkan nomor...</span>
-        </div>
-    `).join('');
-
-    // Animasi Progress Bar
-    let currentPct = 0;
-    const interval = setInterval(() => {
-        currentPct += 20;
-        barFill.style.width = currentPct + '%';
-        percentText.textContent = currentPct + '%';
-
-        if (currentPct >= 100) {
-            clearInterval(interval);
-            setTimeout(() => {
-                document.getElementById('batchSubmissionForm').submit();
-            }, 300);
+    const xhr = new XMLHttpRequest();
+    const submitButton = document.getElementById('btnBatchSubmit');
+    submitButton.disabled = true;
+    xhr.open('POST', form.action, true);
+    xhr.setRequestHeader('X-Requested-With', 'XMLHttpRequest');
+    xhr.setRequestHeader('Accept', 'application/json');
+    xhr.upload.onprogress = event => {
+        if (!event.lengthComputable) return;
+        const percent = Math.min(95, Math.round((event.loaded / event.total) * 100));
+        bar.style.width = `${percent}%`;
+        percentage.textContent = `${percent}%`;
+    };
+    xhr.onload = () => {
+        const result = parseJsonResponse(xhr.responseText);
+        if (xhr.status >= 200 && xhr.status < 300 && result && result.success) {
+            bar.style.width = '100%';
+            percentage.textContent = '100%';
+            window.location.href = result.redirect || '/staff/batch/result';
+            return;
         }
-    }, 120);
-
+        modal.style.display = 'none';
+        submitButton.disabled = false;
+        updateValidationResults(result && Array.isArray(result.files) ? result.files : [], readyFiles);
+        renderAll();
+        alert((result && result.message) || 'Pengajuan gagal diproses. Silakan periksa kembali alur dan variabel PDF.');
+    };
+    xhr.onerror = () => {
+        modal.style.display = 'none';
+        submitButton.disabled = false;
+        readyFiles.forEach(file => {
+            file.status = 'attention';
+            file.errorMsg = 'Koneksi terputus saat mengunggah berkas. Silakan coba kembali.';
+        });
+        renderAll();
+        alert('Koneksi terputus saat mengunggah berkas. Silakan coba kembali.');
+    };
+    xhr.send(formData);
     return false;
 }
 
-// Utility: Escape HTML
-function escapeHtml(str) {
-    if (!str) return '';
-    return String(str)
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;')
-        .replace(/'/g, '&#039;');
+function formatSize(bytes) {
+    if (bytes >= 1024 * 1024) return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
+    return `${Math.round(bytes / 1024)} KB`;
+}
+
+function normalizeStudentName(name) {
+    return String(name || '').replace(/_/g, ' ').trim().replace(/\s+/g, ' ').toLowerCase();
+}
+
+function escapeHtml(value) {
+    return String(value || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#039;');
 }
 </script>

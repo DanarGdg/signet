@@ -67,7 +67,8 @@ class BerandaController extends Controller {
                 'icon'  => 'icon_cta_ajukan.svg',
                 'text'  => 'Saya ingin mengajukan dokumen untuk ditandatangani',
                 'count' => null,
-                'subtext' => 'atau ajukan banyak sekaligus',
+                'subtext'      => 'atau ajukan banyak sekaligus',
+                'subtext_href' => base_url('/staff/batch'),
             ],
         ];
 
@@ -76,7 +77,7 @@ class BerandaController extends Controller {
             $banners[] = [
                 'icon'      => 'figma_banner_warn.svg',
                 'text'      => $dashboardStats['count_waiting_over_2_days'] . ' dokumen sudah menunggu lebih dari 2 hari.',
-                'link'      => base_url('/staff/queue/needs-review'),
+                'link'      => base_url('/staff/queue/needs-review?sort=oldest'),
                 'link_text' => 'Lihat dokumen terlama',
             ];
         }

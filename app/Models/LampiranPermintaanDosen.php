@@ -19,6 +19,7 @@ class LampiranPermintaanDosen extends Model {
             ) VALUES (
                 :request_id, :file_name, :file_path, :file_size, :file_type, NOW()
             )
+            RETURNING id
         ";
         $stmt = $this->db->prepare($sql);
         $stmt->execute([
@@ -28,7 +29,7 @@ class LampiranPermintaanDosen extends Model {
             'file_size'  => (int) ($fileData['file_size'] ?? 0),
             'file_type'  => $fileData['file_type'] ?? 'pdf',
         ]);
-        return (int) $this->db->lastInsertId();
+        return (int) $stmt->fetchColumn();
     }
 
     /**

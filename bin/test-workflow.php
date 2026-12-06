@@ -56,6 +56,8 @@ $testSuites = [
     'Unit: Dashboard Staff TU & Antrean Terlama (StaffDashboard)' => new \Tests\Unit\StaffDashboardTest(),
     'Unit: Log Aktivitas & Riwayat Staff TU (StaffActivityLog)' => new \Tests\Unit\StaffActivityLogTest(),
     'Unit: Tanda Tangan Mandiri Mahasiswa & De-mock (MahasiswaSelfSign)' => new \Tests\Unit\MahasiswaSelfSignTest(),
+    'Unit: Banner Kontekstual & Penyederhanaan Kartu Tanda Tangan Mandiri (Issue06)' => new \Tests\Unit\Issue06TandaTanganMandiriContextualBannerTest(),
+    'Integrasi: Tanda Tangan Mandiri Mahasiswa & Dosen (TandaTanganMandiriFullIntegration)' => new \Tests\Unit\TandaTanganMandiriFullIntegrationTest(),
     'Unit: Kinerja Modal Antrean Staff TU & Isolasi Iframe (StaffQueueVerificationModal)' => new \Tests\Unit\StaffQueueVerificationModalTest(),
     'Unit: Ukuran Berkas Dinamis & Disable Tab v2 (StaffQueueDynamicFileSizeAndV2)' => new \Tests\Unit\StaffQueueDynamicFileSizeAndV2Test(),
     'Unit: Posisi Berbasis Database pada Modal Ubah Alur (ChangeRouteDatabasePositions)' => new \Tests\Unit\ChangeRouteDatabasePositionsTest(),
@@ -72,6 +74,8 @@ $testSuites = [
     'Unit: Pemulihan CSS Komponen Kunci Index Jenis Dokumen (StaffDocumentTypeCssAndKeyComponents)' => new \Tests\Unit\StaffDocumentTypeCssAndKeyComponentsTest(),
     'Unit: Styling Form Tambah & Edit Jenis Dokumen (StaffDocumentTypeFormStylingAndInteractivity)' => new \Tests\Unit\StaffDocumentTypeFormStylingAndInteractivityTest(),
     'Unit: Validasi Alur & Penanda Mismatch Jenis Dokumen (StaffDocumentTypeValidationAndMismatch)' => new \Tests\Unit\StaffDocumentTypeValidationAndMismatchTest(),
+    'Unit: Penyatuan Editor Alur Default & Persistensi Rute (Issue03UnifiedRouteBuilderAndPersistence)' => new \Tests\Unit\Issue03UnifiedRouteBuilderAndPersistenceTest(),
+    'Unit: Validasi Penanda Template Berbasis DOCX (Issue04DocxMarkerValidation)' => new \Tests\Unit\Issue04DocxMarkerValidationTest(),
     'Unit: Helper Duplikasi Berkas & Ekstraksi Penanda Sistem (FileUpload)' => new \Tests\Unit\FileUploadTest(),
     'Integrasi: Pengujian Terintegrasi Arsip Surat & Hasil Pengajuan Massal (StaffArchiveAndBatchResult)' => new \Tests\Unit\StaffArchiveAndBatchResultTest(),
     'Integrasi: Verifikasi Terintegrasi Tiga Modul Staff TU (StaffPermintaanTemplateJenisDokumenIntegration)' => new \Tests\Unit\StaffPermintaanTemplateJenisDokumenIntegrationTest(),
@@ -80,7 +84,29 @@ $testSuites = [
     'Unit: Riwayat Versi & Modal Upload Template Surat Sesuai Figma (StaffTemplateVersionsFigmaAlignment)' => new \Tests\Unit\StaffTemplateVersionsFigmaAlignmentTest(),
     'Unit: Otorisasi Pratinjau Dokumen Surat Dosen Staff TU (StaffDocumentPreviewAuthorization)' => new \Tests\Unit\StaffDocumentPreviewAuthorizationTest(),
     'Unit: Resolusi Kredensial Penandatanganan Dosen (DosenActionSigningCredential)' => new \Tests\Unit\DosenActionSigningCredentialTest(),
+    'Unit: Seeder Staff TU Seluruh Unit Akademik (MultiUnitStaffSeeder)' => new \Tests\Unit\MultiUnitStaffSeederTest(),
+    'Unit: Seeder Pejabat Struktural & Dosen Lintas Jurusan (DepartmentStructuralPositionsAndLecturersSeeder)' => new \Tests\Unit\DepartmentStructuralPositionsAndLecturersSeederTest(),
+    'Unit: Penegakan Isolasi Dosen pada Pengajuan Mahasiswa (MahasiswaSubmissionScoping)' => new \Tests\Unit\MahasiswaSubmissionScopingTest(),
+    'Unit: Seeder Mahasiswa 33 Prodi & Jenis Dokumen Institusi (MultiUnitStudentProfilesAndGlobalDocTypes)' => new \Tests\Unit\MultiUnitStudentProfilesAndGlobalDocTypesTest(),
+    'Unit: Transaksi Sampel Multi-Jurusan & Integritas Seeder (MultiDepartmentSampleTransactionsAndIntegrity)' => new \Tests\Unit\MultiDepartmentSampleTransactionsAndIntegrityTest(),
+    'Unit: Seeder Pejabat Riil PNJ di JTIK (RealPnjStructuralOfficialsSeeder)' => new \Tests\Unit\RealPnjStructuralOfficialsSeederTest(),
+    'Unit: Generator Berkas Fisik Template PDF Resmi PNJ (OfficialPnjDocumentTemplatesIntegrity)' => new \Tests\Unit\OfficialPnjDocumentTemplatesIntegrityTest(),
+    'Unit: Validasi Penanda PDF & Unggah Massal Staf (StudentPdfValidationAndBatchUpload)' => new \Tests\Unit\StudentPdfValidationAndBatchUploadTest(),
+    'Unit: Scoping Controller & Berkas Template Mahasiswa (TemplateControllerBackendScoping)' => new \Tests\Unit\TemplateControllerBackendScopingTest(),
+    'Unit: UI Penyelarasan Katalog Template Dokumen Mahasiswa (StudentTemplateCatalogView)' => new \Tests\Unit\StudentTemplateCatalogViewTest(),
+    'Unit: Pratinjau Kanvas Dokumen Template Mahasiswa (MahasiswaTemplateDetailPreviewCanvas)' => new \Tests\Unit\MahasiswaTemplateDetailPreviewCanvasTest(),
+    'Unit: Aturan Pengeditan & Stepper Alur Dokumen Dinamis Mahasiswa (MahasiswaTemplateDetailRulesAndStepper)' => new \Tests\Unit\MahasiswaTemplateDetailRulesAndStepperTest(),
+    'Unit: Penyederhanaan Panel, Nama Alur & Tautan Template Pengajuan Mahasiswa (MahasiswaSubmissionCreateView)' => new \Tests\Unit\MahasiswaSubmissionCreateViewTest(),
 ];
+
+$filterArg = $argv[1] ?? null;
+if ($filterArg !== null) {
+    $testSuites = array_filter(
+        $testSuites,
+        fn ($key) => stripos($key, $filterArg) !== false,
+        ARRAY_FILTER_USE_KEY
+    );
+}
 
 foreach ($testSuites as $suiteTitle => $suiteInstance) {
     echo ">> [SUITE] {$suiteTitle}\n";

@@ -10,25 +10,31 @@
 | :--- | :--- | :--- |
 | **Password Login (Semua Role)** | `password123` | Berlaku untuk seluruh akun pada `seeds.sql` & `seeds_testing.sql` |
 | **PIN Keamanan TTD / ACC (6 Digit)** | `123456` | Berlaku untuk User ID `1`–`10` dan `101`–`103` setelah impor `seeds_testing.sql` |
-| **Database Target (`config/database.php`)** | `signet_db` (`127.0.0.1:3306`, user `root`, password kosong) | Pastikan MySQL aktif |
+| **Database Target (`.env` / `config/database.php`)** | PostgreSQL `signet_db` (`127.0.0.1:5432`, user `postgres`) | Pastikan layanan PostgreSQL aktif & ekstensi `pdo_pgsql` / `pgsql` aktif |
 
 ### Perintah Impor / Reset Data Testing
 
-> **Catatan Windows PowerShell:** Operator `<` tidak didukung di PowerShell (`RedirectionNotSupported`). Gunakan perintah `source` atau `cmd /c` di bawah ini:
+Gunakan `psql` atau skrip seeder PHP bawaan (`bin/run-seeder.php`) dengan urutan wajib: **`schema.sql` → `plpgsql.sql` → `seeds.sql` → `seeds_testing.sql`**.
 
 ```powershell
-# PowerShell (direkomendasikan) — impor/reset data testing:
-mysql -u root signet_db -e "source database/seeds_testing.sql;"
+# Opsi 1 (Direkomendasikan) — Reset bersih otomatis via PHP seeder:
+php bin/run-seeder.php --fresh --with-testing
 
-# Atau jika mulai dari database kosong (opsional):
-mysql -u root signet_db -e "source database/schema.sql;"
-mysql -u root signet_db -e "source database/seeds.sql;"
-mysql -u root signet_db -e "source database/seeds_testing.sql;"
+# Opsi 2 — Manual melalui psql CLI:
+psql -U postgres -h 127.0.0.1 -p 5432 -d signet_db -f database/schema.sql
+psql -U postgres -h 127.0.0.1 -p 5432 -d signet_db -f database/plpgsql.sql
+psql -U postgres -h 127.0.0.1 -p 5432 -d signet_db -f database/seeds.sql
+psql -U postgres -h 127.0.0.1 -p 5432 -d signet_db -f database/seeds_testing.sql
 ```
 
-```cmd
-:: Alternatif via Command Prompt (cmd.exe) atau dari dalam PowerShell pakai cmd /c:
-cmd /c "mysql -u root signet_db < database/seeds_testing.sql"
+### Runner Pengujian Otomatis
+
+```powershell
+php bin/run-all-unit-tests.php
+php bin/test-workflow.php
+php bin/test-master-admin-routing.php
+php bin/test-dynamic-views.php
+php bin/smoke-test.php
 ```
 
 > **Sifat Idempoten:** Mengimpor ulang `database/seeds_testing.sql` hanya membersihkan dan mengisi ulang data ber-ID `>= 5000` atau berkode `TEST-%`, sehingga data dasar dari `seeds.sql` (`ID 1..17`) tetap utuh.
@@ -41,8 +47,8 @@ cmd /c "mysql -u root signet_db < database/seeds_testing.sql"
 
 | User ID | Nama Lengkap | Email Login | Jabatan / Unit Akademik | Jabatan Struktural (`positions`) | Fokus Skenario Testing |
 | :---: | :--- | :--- | :--- | :--- | :--- |
-| **3** | `Dr. Siti - Kaprodi TI` | `verifikator@politeknik.ac.id` | Ketua Program Studi Teknik Informatika (Unit `2` / TI) | **Kaprodi TI** (`pos 3002`) | TTD 8 dok (6 SP-Magang + 2 Lomba -> pagination `> 4` baris & TTD Massal), ACC 7 dok (+ base seed), Dari Mahasiswa 4 dok (`5025, 5026, 5039, 5040`) |
-| **4** | `Prof. Ahmad - Kajur JTIK` | `dosen@politeknik.ac.id` | Ketua Jurusan TIK (Unit `1` / JTIK) | **Kajur JTIK** (`pos 1001`) | TTD 7 dok (5 SK-Aktif + 2 MBKM -> pagination `> 4` baris & TTD Massal), ACC 2 dok, Dari Mahasiswa 4 dok (`5027, 5028, 5041, 5042`) |
+| **3** | `Bambang Warsuta, S.Kom., M.T.I.` | `verifikator@politeknik.ac.id` | Kepala Program Studi Teknik Informatika (Unit `2` / TI) | **Kaprodi TI** (`pos 3002`) | TTD 8 dok (6 SP-Magang + 2 Lomba -> pagination `> 4` baris & TTD Massal), ACC 7 dok (+ base seed), Dari Mahasiswa 4 dok (`5025, 5026, 5039, 5040`) |
+| **4** | `Dr. Hata Maulana, S.Si., M.T.` | `dosen@politeknik.ac.id` | Ketua Jurusan TIK (Unit `1` / JTIK) | **Kajur JTIK** (`pos 1001`) | TTD 7 dok (5 SK-Aktif + 2 MBKM -> pagination `> 4` baris & TTD Massal), ACC 2 dok, Dari Mahasiswa 4 dok (`5027, 5028, 5041, 5042`) |
 | **5** | `Dr. Budi Santoso, M.T.` | `budi.santoso@politeknik.ac.id` | Dosen Penguji / Pembimbing (Unit `1` / JTIK) | *Tidak ada jabatan Kaprodi/Kajur di Unit `1`* | **Dari Mahasiswa** 4 dok (`TEST-DSN-5029..5031, 5043`), uji dropdown jabatan akun dosen biasa |
 | **6** | `Ir. Hendra Wijaya, M.T.` | `hendra.wijaya@politeknik.ac.id` | Sekretaris Jurusan (Unit `1` / JTIK) | Sekretaris Jurusan (`pos 2001` tercatat di `lect 3` pada base seed, profil `lect 4`) | Akun dosen tambahan (`PIN 123456` aktif) |
 | **7** | `Dr. Rina Kartika, M.Kom.` | `rina.kartika@politeknik.ac.id` | Dosen Jurusan TIK (Unit `1` / JTIK) | — | Akun dosen pengaju permintaan surat base seed |
@@ -75,12 +81,73 @@ cmd /c "mysql -u root signet_db < database/seeds_testing.sql"
 ### D. Role Master Admin (`master_admin`)
 
 | User ID | Nama | NIP | Email Login | Status |
-| :---: | :--- | :--- | :--- | :---: |
+| :---: | :--- | :--- | :--- | :--- | :---: |
 | **900** | `Aulia Rahma` | `198001012005011001` | `admin@politeknik.ac.id` | Aktif |
 
 ---
 
-## 3. Peta Skenario Uji (`database/seeds_testing.sql`)
+## 3. Direktori Akun Uji Lintas Jurusan (7 Jurusan & 33 Program Studi)
+
+Sistem SIGNET mendukung penuh isolasi persuratan antardepartemen di seluruh **7 Jurusan dan 33 Program Studi** PNJ dengan kredensial terstandarisasi:
+- **Password Global**: `password123` untuk seluruh akun.
+- **PIN Keamanan Global**: `123456` untuk seluruh Dosen dan Mahasiswa.
+- **Skema Penomoran ID Deterministik**:
+  - Staff TU: ID `1000 + unit_id` (Email: `tu.<kode_unit>@politeknik.ac.id`)
+  - Kajur: ID `2000 + jurusan_id` (Email: `dosen.<kode_jurusan>@politeknik.ac.id`)
+  - Sekjur: ID `2000 + 50 + jurusan_id` (Email: `sekjur.<kode_jurusan>@politeknik.ac.id`)
+  - Kaprodi: ID `2000 + prodi_id` (Email: `kaprodi.<kode_prodi>@politeknik.ac.id`)
+  - Dosen Pengajar: ID `2600 + index` (Email: `dosen.<nama>@politeknik.ac.id`)
+  - Mahasiswa: ID `4000 + unit_id` (Mhs 1) / `5000 + unit_id` (Mhs 2) (Email: `mhs.<kode_prodi>@politeknik.ac.id`)
+
+### A. Tabel Akun Utama Perwakilan Lintas Jurusan
+
+| Jurusan / Program Studi | Role | User ID | Nama Akun | Email Login | PIN / Akses |
+| :--- | :--- | :---: | :--- | :--- | :---: |
+| **Teknik Mesin (JTM - 101)** | Staff TU Jurusan | **1101** | Staff TU Jurusan Teknik Mesin | `tu.jtm@politeknik.ac.id` | — |
+| | Kajur | **2101** | Dr. Ir. Budi Santoso, M.T. | `kajur.jtm@politeknik.ac.id` | `123456` |
+| | Sekjur | **2151** | Ir. Agus Suryanto, M.T. | `sekjur.jtm@politeknik.ac.id` | `123456` |
+| | Dosen Pengajar | **2601** | Ir. Tri Mulyono, M.T. | `dosen.jtm@politeknik.ac.id` | `123456` |
+| **D3 Teknik Mesin (201)** | Staff TU Prodi | **1201** | Staff TU D3 Teknik Mesin | `tu.d3-tm@politeknik.ac.id` | — |
+| | Kaprodi | **2201** | Dr. Eng. Ahmad Fauzi, S.T., M.Eng. | `kaprodi.d3-tm@politeknik.ac.id` | `123456` |
+| | Mahasiswa 1 | **4201** | Arif Rahman (NIM: 2024020101) | `mhs.d3-tm@politeknik.ac.id` | `123456` |
+| | Mahasiswa 2 | **5201** | Bunga Lestari (NIM: 2024020102) | `mhs2.d3-tm@politeknik.ac.id` | `123456` |
+| **Teknik Elektro (JTE - 103)** | Staff TU Jurusan | **1103** | Staff TU Jurusan Teknik Elektro | `tu.jte@politeknik.ac.id` | — |
+| | Kajur | **2103** | Ir. Bambang Sugiarto, M.T. | `kajur.jte@politeknik.ac.id` | `123456` |
+| | Sekjur | **2153** | Ir. Dwi Cahyono, M.T. | `sekjur.jte@politeknik.ac.id` | `123456` |
+| | Dosen Pengajar | **2603** | Teguh Wibowo, S.T., M.T. | `dosen.jte@politeknik.ac.id` | `123456` |
+| **D3 Elektronika Industri (212)** | Staff TU Prodi | **1212** | Staff TU D3 Elektronika Industri | `tu.d3-ei@politeknik.ac.id` | — |
+| | Kaprodi | **2212** | Ir. Haryanto, M.T. | `kaprodi.d3-ei@politeknik.ac.id` | `123456` |
+| | Mahasiswa 1 | **4212** | Doni Pratama (NIM: 2024021201) | `mhs.d3-ei@politeknik.ac.id` | `123456` |
+| **Akuntansi (JAK - 104)** | Staff TU Jurusan | **1104** | Staff TU Jurusan Akuntansi | `tu.jak@politeknik.ac.id` | — |
+| | Kajur | **2104** | Dra. Siti Aminah, M.Ak., Ak., CA | `kajur.jak@politeknik.ac.id` | `123456` |
+| | Sekjur | **2154** | Drs. Mulyadi, M.M., Ak. | `sekjur.jak@politeknik.ac.id` | `123456` |
+| | Dosen Pengajar | **2604** | Sri Wahyuni, S.E., M.Ak. | `dosen.jak@politeknik.ac.id` | `123456` |
+| **D3 Akuntansi (218)** | Staff TU Prodi | **1218** | Staff TU D3 Akuntansi | `tu.d3-ak@politeknik.ac.id` | — |
+| | Kaprodi | **2218** | Dra. Endang Sulistiyowati, M.Ak. | `kaprodi.d3-ak@politeknik.ac.id` | `123456` |
+| | Mahasiswa 1 | **4218** | Fajar Nugraha (NIM: 2024021801) | `mhs.d3-ak@politeknik.ac.id` | `123456` |
+| **Teknik Sipil (JTS - 102)** | Kajur | **2102** | Dr. Ir. Wahyu Wibowo, M.T. | `kajur.jts@politeknik.ac.id` | `123456` |
+| | Staff TU Jurusan | **1102** | Staff TU Jurusan Teknik Sipil | `tu.jts@politeknik.ac.id` | — |
+| **Administrasi Niaga (JAN - 105)** | Kajur | **2105** | Dr. Farida Hanum, M.Si. | `kajur.jan@politeknik.ac.id` | `123456` |
+| | Staff TU Jurusan | **1105** | Staff TU Jurusan Administrasi Niaga | `tu.jan@politeknik.ac.id` | — |
+| **Teknik Grafika & Penerbitan (JTGP - 106)** | Kajur | **2106** | Drs. Supriyadi, M.Si. | `kajur.jtgp@politeknik.ac.id` | `123456` |
+| | Staff TU Jurusan | **1106** | Staff TU Jurusan Teknik Grafika dan Penerbitan | `tu.jtgp@politeknik.ac.id` | — |
+
+---
+
+## 4. Skenario Fokus Testing Isolasi Antarjurusan & Sampel Transaksi
+
+| Skenario | Akun Login Penguji | Dokumen / Tiket Uji | Prosedur & Hal yang Divalidasi |
+| :--- | :--- | :--- | :--- |
+| **1. Isolasi Antrean Staff TU Antarjurusan** | `tu.jtm@politeknik.ac.id`<br>(Staff TU Mesin, ID 1101) | Dokumen #101 (`PGJ-2026-0301`) | 1. Login sebagai Staff TU Mesin.<br>2. Buka menu **Antrean Verifikasi**.<br>3. **Hasil Valid**: Dokumen #101 dari mahasiswa D3-TM muncul di tabel antrean.<br>4. **Hasil Isolasi**: Dokumen TIK (misal #1 `PGJ-2026-0142`) **sama sekali tidak tampil** (Isolasi Antrean berhasil). |
+| **2. Pembatasan Dropdown Dosen Tujuan** | `mhs.d3-tm@politeknik.ac.id`<br>(Mahasiswa Mesin, ID 4201) | Formulir Pengajuan Dokumen Langsung | 1. Login sebagai Mahasiswa D3-TM.<br>2. Buka halaman pengajuan surat langsung ke Dosen.<br>3. Klik dropdown *Dosen Tujuan*.<br>4. **Hasil Valid**: Hanya dosen di lingkungan Teknik Mesin (Ir. Tri Mulyono `dosen.jtm@politeknik.ac.id`, Dr. Ir. Budi Santoso, Dr. Eng. Ahmad Fauzi, dkk) yang tampil.<br>5. **Hasil Isolasi**: Dosen TIK maupun Elektro tidak dapat dipilih oleh mahasiswa Mesin. |
+| **3. Verifikasi Bertingkat Kaprodi Mesin** | `kaprodi.d3-tm@politeknik.ac.id`<br>(Kaprodi D3-TM, ID 2201) | Dokumen #102 (`PGJ-2026-0302`, status `in_verification`) | 1. Login sebagai Kaprodi D3-TM.<br>2. Masuk ke tab **Perlu Tindakan > ACC**.<br>3. Verifikasi berkas surat beasiswa mahasiswa Bunga Lestari dengan PIN `123456`.<br>4. Status dokumen berhasil berubah ke `waiting_signature` untuk diteruskan ke Kajur Mesin. |
+| **4. Pengesahan & TTD Digital Kajur Elektro** | `kajur.jte@politeknik.ac.id`<br>(Kajur Elektro, ID 2103) | Dokumen #103 (`PGJ-2026-0303`, status `waiting_signature`) | 1. Login sebagai Kajur Elektro.<br>2. Buka menu **Perlu Tindakan > Tanda Tangan**.<br>3. Tinjau surat permohonan visa robotika Doni Pratama.<br>4. Masukkan PIN `123456` dan tandatangani secara digital.<br>5. Dokumen sah terbit dan siap diunduh. |
+| **5. Dokumen Resmi Selesai di Akuntansi** | `mhs.d3-ak@politeknik.ac.id`<br>(Mahasiswa Akuntansi, ID 4218) | Dokumen #104 (`PGJ-2026-0304`, status `signed`) | 1. Login sebagai Mahasiswa Akuntansi.<br>2. Buka menu **Riwayat Pengajuan**.<br>3. Dokumen #104 berstatus `signed` dengan nomor resmi `015/PL27.14/PK/2026`.<br>4. Tombol *Unduh Dokumen* aktif dan QR validasi publik mengarah ke instansi resmi. |
+| **6. Permintaan Dinas Dosen Non-TIK** | `tu.jtm@politeknik.ac.id`<br>& `tu.jak@politeknik.ac.id` | Tiket #7 (`PMT-2026-0901`) & Tiket #8 (`PMT-2026-0902`) | 1. Login sebagai Staff TU Mesin -> periksa tiket #7 (Tugas Kunjungan Industri Manufaktur dari Ir. Tri Mulyono).<br>2. Login sebagai Staff TU Akuntansi -> periksa tiket #8 (Pengantar Observasi Audit Lapangan dari Sri Wahyuni).<br>3. Lampiran berkas PDF dan XLSX dapat diunduh tanpa error 404. |
+
+---
+
+## 5. Peta Skenario Uji Eksisting (`database/seeds_testing.sql`)
 
 | Fitur / Halaman | Akun Login Uji | ID / Kode Dokumen Uji | Hal yang Diuji |
 | :--- | :--- | :--- | :--- |
@@ -118,7 +185,7 @@ Seluruh 12 dokumen di bawah ini menggunakan `route_type = 'langsung_dosen'` sehi
 
 ## 4. Catatan Penting Saat Testing
 
-1. **Berkas Fisik PDF & Spesimen TTD:** Seluruh dokumen dummy mengarah ke berkas nyata [public/assets/docs/sample_template.pdf](file:///d:/Mata%20Kuliah%20Semester%203/signet/public/assets/docs/sample_template.pdf) dan spesimen TTD [public/assets/images/contoh-tanda-tangan-resmi.png](file:///d:/Mata%20Kuliah%20Semester%203/signet/public/assets/images/contoh-tanda-tangan-resmi.png) agar pratinjau PDF/TTD tidak 404.
+1. **Berkas Fisik PDF & Spesimen TTD:** Seluruh dokumen dummy mengarah ke berkas template resmi di direktori [storage/templates/](file:///d:/kuliah/semester%203/PBL%20ETTD/codes/signet/storage/templates/) (seperti `storage/templates/template_pengantar_magang_prodi_TI.pdf`) dan spesimen TTD [public/assets/images/contoh-tanda-tangan-resmi.png](file:///d:/kuliah/semester%203/PBL%20ETTD/codes/signet/public/assets/images/contoh-tanda-tangan-resmi.png) agar pratinjau PDF/TTD tidak 404.
 2. **Jangan Campur Kode `PGJ-*` dengan `TEST-*` Saat Cek:** Data bawaan `seeds.sql` menggunakan ID `1`–`17` (beberapa timestamp bertanggal Oktober 2026), sedangkan data testing menggunakan ID `5001`–`5043` dengan timestamp relatif `DATE_SUB(NOW(), ...)` agar badge umur dan filter 30 hari selalu sinkron.
 
 ---

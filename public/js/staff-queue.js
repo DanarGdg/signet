@@ -9,8 +9,10 @@
     // State Variables
     let currentActiveDocId = null;
     let searchDebounceTimer = null;
-    let selectedDocIds = new Set();
-    const currentTab = new URLSearchParams(window.location.search).get('tab') || getTabFromPath() || 'needs_review';
+    const urlParamsInit = new URLSearchParams(window.location.search);
+    let currentPage = Math.max(1, parseInt(urlParamsInit.get('page') || '1', 10) || 1);
+    const currentSort = urlParamsInit.get('sort') === 'oldest' ? 'oldest' : 'newest';
+    const currentTab = urlParamsInit.get('tab') || getTabFromPath() || 'needs_review';
 
     function getTabFromPath() {
         const path = window.location.pathname;
@@ -23,6 +25,7 @@
 
     document.addEventListener('DOMContentLoaded', function () {
         initSearchAndFilter();
+        bindPaginationControls();
         initGlobalClickCloser();
     });
 
@@ -43,6 +46,7 @@
 
                 clearTimeout(searchDebounceTimer);
                 searchDebounceTimer = setTimeout(() => {
+                    currentPage = 1;
                     fetchQueueData();
                 }, 300);
             });
@@ -52,15 +56,35 @@
             clearBtn.addEventListener('click', function () {
                 searchInput.value = '';
                 clearBtn.style.display = 'none';
+                currentPage = 1;
                 fetchQueueData();
             });
         }
 
         if (typeSelect) {
             typeSelect.addEventListener('change', function () {
+                currentPage = 1;
                 fetchQueueData();
             });
         }
+    }
+
+    function bindPaginationControls() {
+        [
+            { el: document.getElementById('btnPrevPage'), fallback: currentPage - 1 },
+            { el: document.getElementById('btnNextPage'), fallback: currentPage + 1 }
+        ].forEach(({ el, fallback }) => {
+            if (!el) return;
+            el.addEventListener('click', function (e) {
+                if (this.disabled) return;
+                e.preventDefault();
+                const target = parseInt(this.dataset.page || String(fallback), 10);
+                if (target >= 1) {
+                    currentPage = target;
+                    fetchQueueData();
+                }
+            });
+        });
     }
 
     async function fetchQueueData() {
@@ -72,7 +96,9 @@
         const params = new URLSearchParams({
             tab: currentTab,
             search: search,
-            type: typeId
+            type: typeId,
+            page: String(currentPage),
+            sort: currentSort
         });
 
         // Show skeleton shimmer
@@ -95,7 +121,8 @@
             const data = await res.json();
 
             if (data.success) {
-                renderQueueTable(data.data, data.total);
+                currentPage = data.page || 1;
+                renderQueueTable(data.data, data.total, currentPage, data.total_pages || 1);
                 updateMetricCounts(data.counts);
             }
         } catch (error) {
@@ -108,16 +135,38 @@
         }
     }
 
-    function renderQueueTable(documents, total) {
-        const tbody = document.getElementById('queueTableBody');
-        const thead = document.querySelector('#staffQueueTable thead');
-        const tableContainer = document.getElementById('queueTableContainer');
-        const paginationInfo = document.getElementById('tablePaginationInfo');
+    function ensureQueueTableElements(tableContainer) {
+        let table = document.getElementById('staffQueueTable');
+        let tbody = document.getElementById('queueTableBody');
+        if (!table || !tbody) {
+            tableContainer.innerHTML = `
+                <div class="staff-table-card">
+                    <div class="table-responsive">
+                        <table class="staff-table" id="staffQueueTable">
+                            <thead></thead>
+                            <tbody id="queueTableBody"></tbody>
+                        </table>
+                    </div>
+                    <div class="staff-table-footer">
+                        <div class="staff-table-info" id="tablePaginationInfo">Menampilkan 0 dari 0 dokumen</div>
+                        <div class="staff-pagination-controls" id="staffPaginationControls"></div>
+                    </div>
+                </div>
+            `;
+            table = document.getElementById('staffQueueTable');
+            tbody = document.getElementById('queueTableBody');
+        }
+        return {
+            tbody,
+            thead: table ? table.querySelector('thead') : null
+        };
+    }
 
-        if (!tbody || !tableContainer) return;
+    function renderQueueTable(documents, total, page = 1, totalPages = 1) {
+        const tableContainer = document.getElementById('queueTableContainer');
+        if (!tableContainer) return;
 
         if (!documents || documents.length === 0) {
-            tbody.innerHTML = '';
             tableContainer.innerHTML = `
                 <div class="empty-state-card" style="background: var(--white); border: 1px solid var(--stroke); border-radius: 8px; padding: 60px 24px; text-align: center; margin-top: 16px;">
                     <div style="margin: 0 auto 16px; width: 64px; height: 64px; display: flex; align-items: center; justify-content: center; background: #F0F9FC; border-radius: 50%;">
@@ -137,11 +186,14 @@
             return;
         }
 
+        const { tbody, thead } = ensureQueueTableElements(tableContainer);
+        if (!tbody) return;
+
         // Render dynamic header based on current active tab
         if (thead) {
             let headerCols = `
                 <th style="min-width: 280px;">DOKUMEN</th>
-                <th style="width: 180px; text-align: center;">NO. PENGAJUAN</th>
+                <th style="width: 180px; text-align: center;">KODE PENGAJUAN</th>
             `;
             if (currentTab === 'completed') {
                 headerCols += `<th style="width: 200px; text-align: center;">NO. DOKUMEN SAH</th>`;
@@ -177,7 +229,8 @@
         tbody.innerHTML = documents.map(doc => {
             const docId = doc.id;
             const docTitle = escapeHtml(doc.title || doc.document_type_name || 'Dokumen Tanpa Judul');
-            const docCode = escapeHtml(doc.tracking_number || doc.submission_code || '-');
+            const rawDocCode = doc.tracking_number || doc.submission_code || '-';
+            const docCode = escapeHtml(rawDocCode);
             const studentName = escapeHtml(doc.student_name || 'Mahasiswa');
             const studentNim = escapeHtml(doc.student_nim || '-');
             const studentProdi = escapeHtml(doc.student_prodi || 'Teknik Informatika');
@@ -190,89 +243,66 @@
             const rejectionReason = escapeHtml(doc.rejection_reason || 'Dokumen perlu diperbaiki.');
 
             const steps = Array.isArray(doc.steps) ? doc.steps : (Array.isArray(doc.approval_steps) ? doc.approval_steps : []);
+            const hasStaffTuStep = Boolean(doc.has_staff_tu_step);
 
             let tabCols = '';
             if (currentTab === 'needs_review') {
-                let stepsHtml = '';
-                if (steps.length > 0) {
-                    stepsHtml = steps.map(step => {
-                        const roleLabel = escapeHtml(step.role_label || 'Verifikator');
-                        return `
-                            <span class="flow-arrow-figma">→</span>
-                            <span class="staff-flow-pill-pending">${roleLabel}</span>
-                        `;
-                    }).join('');
-                } else {
-                    stepsHtml = `
-                        <span class="flow-arrow-figma">→</span>
-                        <span class="staff-flow-pill-pending">Kaprodi</span>
-                    `;
+                const pills = [];
+                if (hasStaffTuStep) {
+                    pills.push('<span class="staff-flow-pill-active">Periksa</span>');
                 }
+                steps.forEach(step => {
+                    const roleLabel = escapeHtml(step.role_label || 'Verifikator');
+                    pills.push(`<span class="staff-flow-pill-pending">${roleLabel}</span>`);
+                });
                 tabCols = `
                     <td style="text-align: center;">
                         <div class="staff-flow-chain-figma">
-                            <span class="staff-flow-pill-active">Periksa</span>
-                            ${stepsHtml}
+                            ${pills.join('<span class="flow-arrow-figma">→</span>')}
                         </div>
                     </td>
                 `;
             } else if (currentTab === 'in_progress') {
                 const isWaitingSig = doc.status === 'waiting_signature';
-                let stepsHtml = '';
-                if (steps.length > 0) {
-                    stepsHtml = steps.map(step => {
-                        const roleLabel = escapeHtml(step.role_label || 'Verifikator');
-                        const status = step.status || 'pending';
-                        let pill = '';
-                        if (status === 'approved') {
-                            pill = `
-                                <span class="staff-flow-pill-done">
-                                    <svg width="10" height="8" viewBox="0 0 10 8" fill="none">
-                                        <path d="M1 4L3.8 7L9 1" stroke="#15803D" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-                                    </svg>
-                                    <span>${roleLabel}</span>
-                                </span>
-                            `;
-                        } else if (status === 'active') {
-                            pill = `<span class="staff-flow-pill-active">${roleLabel}</span>`;
-                        } else {
-                            pill = `<span class="staff-flow-pill-pending">${roleLabel}</span>`;
-                        }
-                        return `
-                            <span class="flow-arrow-figma">→</span>
-                            ${pill}
-                        `;
-                    }).join('');
-                } else {
-                    stepsHtml = `
-                        <span class="flow-arrow-figma">→</span>
-                        ${isWaitingSig ? `
-                            <span class="staff-flow-pill-done">
-                                <svg width="10" height="8" viewBox="0 0 10 8" fill="none">
-                                    <path d="M1 4L3.8 7L9 1" stroke="#15803D" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-                                </svg>
-                                <span>Kaprodi</span>
-                            </span>
-                            <span class="flow-arrow-figma">→</span>
-                            <span class="staff-flow-pill-active">Kajur</span>
-                        ` : `
-                            <span class="staff-flow-pill-active">Kaprodi</span>
-                            <span class="flow-arrow-figma">→</span>
-                            <span class="staff-flow-pill-pending">Kajur</span>
-                        `}
-                    `;
-                }
-
-                tabCols = `
-                    <td style="text-align: center;">
-                        <div class="staff-flow-chain-figma">
+                const isCheckingStaff = doc.status === 'checking_staff';
+                const pills = [];
+                if (hasStaffTuStep) {
+                    if (isCheckingStaff) {
+                        pills.push('<span class="staff-flow-pill-active">Periksa</span>');
+                    } else {
+                        pills.push(`
                             <span class="staff-flow-pill-done">
                                 <svg width="10" height="8" viewBox="0 0 10 8" fill="none">
                                     <path d="M1 4L3.8 7L9 1" stroke="#15803D" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
                                 </svg>
                                 <span>Periksa</span>
                             </span>
-                            ${stepsHtml}
+                        `);
+                    }
+                }
+                steps.forEach(step => {
+                    const roleLabel = escapeHtml(step.role_label || 'Verifikator');
+                    const status = isCheckingStaff ? 'pending' : (step.status || 'pending');
+                    if (status === 'approved') {
+                        pills.push(`
+                            <span class="staff-flow-pill-done">
+                                <svg width="10" height="8" viewBox="0 0 10 8" fill="none">
+                                    <path d="M1 4L3.8 7L9 1" stroke="#15803D" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                                </svg>
+                                <span>${roleLabel}</span>
+                            </span>
+                        `);
+                    } else if (status === 'active') {
+                        pills.push(`<span class="staff-flow-pill-active">${roleLabel}</span>`);
+                    } else {
+                        pills.push(`<span class="staff-flow-pill-pending">${roleLabel}</span>`);
+                    }
+                });
+
+                tabCols = `
+                    <td style="text-align: center;">
+                        <div class="staff-flow-chain-figma">
+                            ${pills.join('<span class="flow-arrow-figma">→</span>')}
                         </div>
                     </td>
                     <td style="text-align: center;">
@@ -323,7 +353,7 @@
                             </svg>
                             <span>Unduh</span>
                         </a>
-                        <a href="/verification?code=${encodeURIComponent(docCode)}" class="btn-action-verifikasi" title="Verifikasi Keaslian Dokumen">
+                        <a href="/verification?code=${encodeURIComponent(rawDocCode)}" class="btn-action-verifikasi" title="Verifikasi Keaslian Dokumen">
                             <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                                 <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
                             </svg>
@@ -396,8 +426,29 @@
             `;
         }).join('');
 
+        const paginationInfo = document.getElementById('tablePaginationInfo');
         if (paginationInfo) {
             paginationInfo.textContent = `Menampilkan ${documents.length} dari ${total} dokumen`;
+        }
+
+        const paginationControls = document.getElementById('staffPaginationControls');
+        if (paginationControls) {
+            const hasPrev = page > 1;
+            const hasNext = page < totalPages;
+            paginationControls.innerHTML = `
+                <button type="button" class="btn-pagination-nav" ${hasPrev ? '' : 'disabled'} id="btnPrevPage" data-page="${page - 1}" title="Halaman Sebelumnya" aria-label="Halaman Sebelumnya">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <polyline points="15 18 9 12 15 6"></polyline>
+                    </svg>
+                </button>
+                <span class="pagination-page-number active" id="currentPageLabel">${page} / ${totalPages}</span>
+                <button type="button" class="btn-pagination-nav" ${hasNext ? '' : 'disabled'} id="btnNextPage" data-page="${page + 1}" title="Halaman Berikutnya" aria-label="Halaman Berikutnya">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <polyline points="9 18 15 12 9 6"></polyline>
+                    </svg>
+                </button>
+            `;
+            bindPaginationControls();
         }
     }
 

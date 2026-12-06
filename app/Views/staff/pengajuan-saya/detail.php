@@ -84,14 +84,13 @@ if (!empty($submission['final'])) {
                     <span>Unduh Berkas Saya</span>
                 </a>
             <?php elseif ($isPerluRevisi): ?>
-                <!-- TODO: Halaman Ajukan Dokumen belum membaca parameter "from"; isi ulang form dari pengajuan ini nanti. -->
                 <a href="<?= $ajukanUlangUrl ?>" class="spd-btn spd-btn--primary">
                     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 17.929H6c-1.105 0-2-.895-2-2V7c0-1.105.895-2 2-2h12c1.105 0 2 .895 2 2v8.929c0 1.105-.895 2-2 2h-2"/><path d="M12 15V3M8 7l4-4 4 4"/></svg>
                     <span>Ajukan Ulang</span>
                 </a>
             <?php elseif ($isSelesai): ?>
                 <!-- Verifikasi: menuju halaman Verifikasi Dokumen yang sudah ada -->
-                <a href="<?= base_url('/verification') ?>" class="spd-btn spd-btn--outline-teal">
+                <a href="<?= base_url('/verification?code=' . urlencode((string) ($submission['code'] ?? ''))) ?>" class="spd-btn spd-btn--outline-teal">
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><polyline points="9 12 11 14 15 10"/></svg>
                     <span>Verifikasi</span>
                 </a>
@@ -102,7 +101,6 @@ if (!empty($submission['final'])) {
                     <span>Unduh Dokumen Sah</span>
                 </a>
             <?php elseif ($isDitarik): ?>
-                <!-- TODO: Halaman Ajukan Dokumen belum membaca parameter "from"; isi ulang form dari pengajuan ini nanti. -->
                 <a href="<?= $ajukanUlangUrl ?>" class="spd-btn spd-btn--primary">
                     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 17.929H6c-1.105 0-2-.895-2-2V7c0-1.105.895-2 2-2h12c1.105 0 2 .895 2 2v8.929c0 1.105-.895 2-2 2h-2"/><path d="M12 15V3M8 7l4-4 4 4"/></svg>
                     <span>Ajukan Ulang</span>
@@ -124,8 +122,16 @@ if (!empty($submission['final'])) {
                 <span><?= e($submission['file']['name']) ?> · <?= e($submission['file']['size']) ?></span>
             </div>
 
-            <div class="spd-preview">
-                <iframe class="spd-preview-frame" src="<?= base_url('/documents/preview/' . (int) ($submission['id'] ?? 0)) ?>#toolbar=1&navpanes=0" title="Pratinjau berkas"></iframe>
+            <div class="spd-preview" id="spdPreviewWrap">
+                <iframe id="spdPreviewFrame" class="spd-preview-frame" src="<?= base_url('/documents/preview/' . (int) ($submission['id'] ?? 0)) ?>#toolbar=1&navpanes=0" title="Pratinjau berkas"></iframe>
+            </div>
+            <div class="spd-preview-actions">
+                <a href="<?= base_url('/documents/preview/' . (int) ($submission['id'] ?? 0)) ?>" target="_blank" rel="noopener noreferrer" class="spd-btn spd-btn--outline spd-btn-sm">
+                    Buka PDF
+                </a>
+                <a href="<?= base_url('/documents/download/' . (int) ($submission['id'] ?? 0)) ?>" class="spd-btn spd-btn--outline spd-btn-sm">
+                    Unduh
+                </a>
             </div>
 
             <div class="spd-toolbar">
@@ -137,16 +143,16 @@ if (!empty($submission['final'])) {
                     <span class="spd-legend-sys">{}</span>
                     <span>Diisi Sistem</span>
                 </div>
-                <!-- TODO: Navigasi halaman dan zoom masih tampilan statis. -->
                 <div class="spd-pager">
                     <span>Halaman 1 dari 1</span>
-                    <div class="spd-zoom">
-                        <button type="button" class="spd-zoom-btn" disabled>−</button>
-                        <span>100%</span>
-                        <button type="button" class="spd-zoom-btn">+</button>
+                    <div class="spd-zoom" aria-label="Kontrol zoom pratinjau PDF">
+                        <button type="button" id="spdZoomOut" class="spd-zoom-btn" aria-label="Perkecil zoom">−</button>
+                        <span id="spdZoomLabel">100%</span>
+                        <button type="button" id="spdZoomIn" class="spd-zoom-btn" aria-label="Perbesar zoom">+</button>
                     </div>
                 </div>
             </div>
+            <script src="<?= e(asset('js/staff-pengajuan-detail.js')) ?>"></script>
         </div>
 
         <!-- Alasan penolakan (perlu_revisi) -->
@@ -241,7 +247,6 @@ if (!empty($submission['final'])) {
                     </div>
 
                     <?php if ($isPerluRevisi): ?>
-                        <!-- TODO: Halaman Ajukan Dokumen belum membaca parameter "from"; isi ulang form dari pengajuan ini nanti. -->
                         <div class="spd-card-footer">
                             <a href="<?= $ajukanUlangUrl ?>" class="spd-btn spd-btn--primary">
                                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 17.929H6c-1.105 0-2-.895-2-2V7c0-1.105.895-2 2-2h12c1.105 0 2 .895 2 2v8.929c0 1.105-.895 2-2 2h-2"/><path d="M12 15V3M8 7l4-4 4 4"/></svg>
@@ -263,7 +268,7 @@ if (!empty($submission['final'])) {
                     <div class="spd-timeline">
                         <?php foreach ($timelineRows as $i => $step): ?>
                             <?php
-                                $n = $i + 1;
+                                $n = $i;
                                 $state = $step['state'];
                                 $isFinal = !empty($step['is_final']);
                                 $isPending = $state === 'pending';
@@ -272,7 +277,15 @@ if (!empty($submission['final'])) {
                             ?>
                             <div class="spd-step<?= ($isDitarik && $isFinal) ? ' spd-step--dimmed' : '' ?>">
                                 <div class="spd-step-main">
-                                    <?php if ($state === 'done'): ?>
+                                    <?php if ($isFinal): ?>
+                                        <?php if ($state === 'done'): ?>
+                                            <div class="spd-circle spd-circle--done">✓</div>
+                                        <?php else: ?>
+                                            <div class="spd-circle spd-circle--final-stopped">
+                                                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#94A3B8" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+                                            </div>
+                                        <?php endif; ?>
+                                    <?php elseif ($state === 'done'): ?>
                                         <div class="spd-circle spd-circle--done">✓</div>
                                     <?php elseif ($state === 'active'): ?>
                                         <div class="spd-circle spd-circle--active"><?= $n ?></div>
@@ -283,10 +296,6 @@ if (!empty($submission['final'])) {
                                     <?php elseif ($isStopped): ?>
                                         <div class="spd-circle spd-circle--stopped">
                                             <svg width="12" height="12" viewBox="0 0 12 12" fill="none"><path d="M1.2 12L0 10.8L4.8 6L0 1.2L1.2 0L6 4.8L10.8 0L12 1.2L7.2 6L12 10.8L10.8 12L6 7.2L1.2 12Z" fill="#94A3B8"/></svg>
-                                        </div>
-                                    <?php elseif ($isFinal && $isDitarik): ?>
-                                        <div class="spd-circle spd-circle--final-stopped">
-                                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#5B6B82" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
                                         </div>
                                     <?php else: ?>
                                         <div class="spd-circle spd-circle--pending"><?= $n ?></div>

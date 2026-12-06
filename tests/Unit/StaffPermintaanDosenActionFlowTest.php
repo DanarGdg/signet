@@ -161,12 +161,14 @@ class StaffPermintaanDosenActionFlowTest {
     public function testRejectPermintaanDosenUpdatesStatusAndCreatesNotification(): void {
         // Buat tiket uji sementara
         $testCode = 'PMT-TEST-REJECT-' . time();
-        $this->db->prepare("
+        $stmtTicket = $this->db->prepare("
             INSERT INTO permintaan_dosen (request_code, title, document_type_id, requester_id, purpose, status, created_at)
             VALUES (:code, 'Uji Penolakan Tiket', 1, 7, 'Keperluan Pengujian', 'baru', NOW())
-        ")->execute(['code' => $testCode]);
+            RETURNING id
+        ");
+        $stmtTicket->execute(['code' => $testCode]);
 
-        $ticketId = (int)$this->db->lastInsertId();
+        $ticketId = (int) $stmtTicket->fetchColumn();
 
         $reqModel = new PermintaanDosen();
         $reason = "Dokumen pendukung proposal belum lengkap dan tidak sesuai format.";
@@ -199,9 +201,14 @@ class StaffPermintaanDosenActionFlowTest {
         }
 
         // Hapus tiket uji
-        $this->db->prepare("DELETE FROM notifications WHERE message LIKE :pattern")->execute(['pattern' => "%{$testCode}%"]);
-        $this->db->prepare("DELETE FROM audit_logs WHERE description LIKE :pattern")->execute(['pattern' => "%{$testCode}%"]);
-        $this->db->prepare("DELETE FROM permintaan_dosen WHERE id = :id")->execute(['id' => $ticketId]);
+        $this->db->exec("SELECT set_config('signet.allow_maintenance', 'on', false)");
+        try {
+            $this->db->prepare("DELETE FROM notifications WHERE message LIKE :pattern")->execute(['pattern' => "%{$testCode}%"]);
+            $this->db->prepare("DELETE FROM audit_logs WHERE description LIKE :pattern")->execute(['pattern' => "%{$testCode}%"]);
+            $this->db->prepare("DELETE FROM permintaan_dosen WHERE id = :id")->execute(['id' => $ticketId]);
+        } finally {
+            $this->db->exec("SELECT set_config('signet.allow_maintenance', 'off', false)");
+        }
     }
 
     /**

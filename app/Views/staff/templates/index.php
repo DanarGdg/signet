@@ -1,6 +1,7 @@
 <?php
 $currentCategory = $category ?? 'Semua';
 $searchQuery = $search ?? '';
+$unitLabel = !empty($unitName) ? $unitName : 'Unit Akademik Anda';
 ?>
 
 <div class="staff-queue-container" style="padding-bottom: 48px;">
@@ -9,7 +10,7 @@ $searchQuery = $search ?? '';
         <div style="display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap;">
             <div>
                 <h1 class="staff-page-title">Template Surat</h1>
-                <p class="staff-page-subtitle" style="margin-bottom: 0;">Format surat yang dipakai Staff TU saat pengajuan dokumen. Dibagikan ke semua Staff TU jurusan anda.</p>
+                <p class="staff-page-subtitle" style="margin-bottom: 0;">Format surat yang dipakai Staff TU saat pengajuan dokumen. Dibagikan ke semua Staff TU <?= e($unitLabel) ?>.</p>
             </div>
             <div class="staff-header-actions">
                 <button type="button" class="btn-staff-primary" id="btn-open-add-template">
@@ -32,25 +33,21 @@ $searchQuery = $search ?? '';
                     <path d="M6.875 11.875C9.63642 11.875 11.875 9.63642 11.875 6.875C11.875 4.11358 9.63642 1.875 6.875 1.875C4.11358 1.875 1.875 4.11358 1.875 6.875C1.875 9.63642 4.11358 11.875 6.875 11.875Z" stroke="#5B6B82" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
                     <path d="M13.125 13.125L10.4062 10.4062" stroke="#5B6B82" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
                 </svg>
-                <input type="text" name="search" value="<?= e($searchQuery) ?>" placeholder="Cari nama dokumen atau kode pengajuan" class="staff-search-input">
+                <input type="text" name="search" value="<?= e($searchQuery) ?>" placeholder="Cari nama atau berkas template" class="staff-search-input">
             </div>
 
             <div class="staff-filter-dropdown-wrapper" style="width: 264px;">
                 <span class="staff-filter-label" style="font-size: 14px; color: #5B6B82;">Kategori</span>
                 <select name="category" onchange="this.form.submit()" class="staff-filter-select" style="font-size: 14px; font-weight: 400; color: #0B1F3A;">
-                    <option value="Semua" <?= $currentCategory === 'Semua' ? 'selected' : '' ?>>Semua</option>
-                    <option value="Peminjaman" <?= $currentCategory === 'Peminjaman' ? 'selected' : '' ?>>Peminjaman</option>
-                    <option value="Undangan" <?= $currentCategory === 'Undangan' ? 'selected' : '' ?>>Undangan</option>
-                    <option value="Kegiatan" <?= $currentCategory === 'Kegiatan' ? 'selected' : '' ?>>Kegiatan</option>
-                    <option value="Internal" <?= $currentCategory === 'Internal' ? 'selected' : '' ?>>Internal</option>
-                    <option value="Akademik" <?= $currentCategory === 'Akademik' ? 'selected' : '' ?>>Akademik</option>
-                    <option value="Magang" <?= $currentCategory === 'Magang' ? 'selected' : '' ?>>Magang</option>
+                    <?php foreach (\App\Models\DocumentTemplate::getStaffCatalogFilterOptions() as $optionLabel): ?>
+                        <option value="<?= e($optionLabel) ?>" <?= $currentCategory === $optionLabel ? 'selected' : '' ?>><?= e($optionLabel) ?></option>
+                    <?php endforeach; ?>
                 </select>
             </div>
         </form>
 
         <!-- Table Rounded Container (Figma #276:519) -->
-        <div style="border: 1px solid #DDE3EC; border-radius: 4px; overflow-x: auto; background: #FFFFFF;">
+        <div class="table-responsive" style="border: 1px solid #DDE3EC; border-radius: 4px; overflow-x: auto; background: #FFFFFF;">
             <table class="staff-table" style="min-width: 100%; width: 100%;">
                 <thead>
                     <tr style="background: #F1F5FA; border-bottom: 1px solid #DDE3EC;">
@@ -72,14 +69,13 @@ $searchQuery = $search ?? '';
                         <?php foreach ($templates as $idx => $t): ?>
                             <?php
                             $tplId = (int) ($t['id'] ?? ($idx + 1));
-                            $tplName = $t['name'] ?? 'Template Dokumen';
-                            $fileName = $t['file_name'] ?? 'template-surat-v2.1.docx';
-                            $version = $t['version'] ?? 'v2.1';
+                            $tplName = $t['name'] ?? '-';
+                            $fileName = $t['file_name'] ?? '-';
+                            $version = $t['version'] ?? '-';
                             $categoryBadge = $t['category_badge'] ?? 'Umum';
-                            $placeholdersCount = (int) ($t['placeholders_count'] ?? 3);
-                            $updatedAt = $t['updated_at_formatted'] ?? ($t['updated_at'] ?? '12 Oktober 2026');
-                            $updatedBy = $t['uploader_name'] ?? ($t['updated_by'] ?? 'Dewi Lestari');
-                            $isNewBadge = !empty($t['is_new']) || !empty($t['is_new_badge']);
+                            $placeholdersCount = (int) ($t['placeholders_count'] ?? 0);
+                            $updatedAt = $t['updated_at_formatted'] ?? ($t['updated_at'] ?? '-');
+                            $updatedBy = $t['uploader_name'] ?? ($t['updated_by'] ?? '-');
                             $isLast = ($idx === count($templates) - 1);
                             ?>
                             <tr style="<?= $isLast ? 'border-bottom: none;' : 'border-bottom: 1px solid #DDE3EC;' ?>">
@@ -99,9 +95,6 @@ $searchQuery = $search ?? '';
                                                 <a href="<?= base_url('/staff/templates/' . $tplId . '/versions') ?>" class="staff-template-name" style="text-decoration: none;">
                                                     <?= e($tplName) ?>
                                                 </a>
-                                                <?php if ($isNewBadge): ?>
-                                                    <span class="badge-new-updated">Baru diperbarui</span>
-                                                <?php endif; ?>
                                             </div>
                                             <div class="staff-template-sub-row">
                                                 <span class="badge-cat-pill"><?= e($categoryBadge) ?></span>
@@ -173,24 +166,19 @@ $searchQuery = $search ?? '';
         </div>
 
         <!-- Pagination Bar (Figma #276:814) -->
-        <div class="staff-pagination-bar">
-            <div class="staff-pagination-info">
-                Menampilkan 5 dari 5 dokumen
-            </div>
-            <div class="staff-pagination-controls">
-                <button type="button" class="staff-page-btn" disabled style="opacity: 0.6; cursor: default;">
-                    <svg width="6" height="10" viewBox="0 0 6 10" fill="none" xmlns="http://www.w3.org/2000/svg">
-                        <path d="M5 9L1 5L5 1" stroke="#94A3B8" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-                    </svg>
-                </button>
-                <button type="button" class="staff-page-btn active">1</button>
-                <button type="button" class="staff-page-btn" disabled style="opacity: 0.6; cursor: default;">
-                    <svg width="6" height="10" viewBox="0 0 6 10" fill="none" xmlns="http://www.w3.org/2000/svg">
-                        <path d="M1 9L5 5L1 1" stroke="#94A3B8" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-                    </svg>
-                </button>
-            </div>
-        </div>
+        <?php
+            $pg = $pagination ?? [];
+            $itemCount = count($templates);
+            $filteredCount = (int) ($pg['total'] ?? $itemCount);
+            $currentPage = max(1, (int) ($pg['page'] ?? 1));
+            $totalPages = max(1, (int) ($pg['total_pages'] ?? 1));
+            $paginationPath = '/staff/templates';
+            $itemLabel = 'template';
+            $queryParams = [];
+            if (!empty($searchQuery)) $queryParams['search'] = $searchQuery;
+            if (!empty($currentCategory) && $currentCategory !== 'Semua') $queryParams['category'] = $currentCategory;
+            include BASE_PATH . '/app/Views/staff/pengajuan-saya/partials/pagination.php';
+        ?>
     </div>
 </div>
 
@@ -200,7 +188,7 @@ $searchQuery = $search ?? '';
         <div class="modal-signet-header" style="margin-bottom: 24px; align-items: flex-start; justify-content: space-between;">
             <div style="max-width: 553px;">
                 <h3 class="modal-signet-title" style="font-size: 20px; font-weight: 700; color: #0F172A; line-height: 1.3;">Tambah template</h3>
-                <p class="modal-signet-subtitle" style="font-size: 14px; font-weight: 400; color: #64748B; margin-top: 4px; line-height: 1.35;">Template ini dibagikan ke semua Staff TU di Jurusan Teknik Informatika dan Komputer.</p>
+                <p class="modal-signet-subtitle" style="font-size: 14px; font-weight: 400; color: #64748B; margin-top: 4px; line-height: 1.35;">Template ini dibagikan ke semua Staff TU di <?= e($unitLabel) ?>.</p>
             </div>
             <button type="button" class="modal-signet-close" data-close-modal aria-label="Tutup" style="width: 20px; height: 20px; padding: 0; display: inline-flex; align-items: center; justify-content: center; color: #64748B; font-size: 22px; line-height: 1;">&times;</button>
         </div>
@@ -223,12 +211,9 @@ $searchQuery = $search ?? '';
                     </label>
                     <select id="input-add-category" name="category" required onchange="this.style.color = this.value ? '#0F172A' : '#94A3B8'; updateAddModalSubmitState();" style="width: 100%; padding: 12px 17px; border: 1px solid #CBD5E1; border-radius: 8px; font-size: 16px; color: #94A3B8; background: #FFFFFF; font-family: inherit; outline: none;">
                         <option value="" disabled selected style="color: #94A3B8;">Pilih kategori</option>
-                        <option value="Undangan" style="color: #0F172A;">Undangan</option>
-                        <option value="Peminjaman" style="color: #0F172A;">Peminjaman</option>
-                        <option value="Kegiatan" style="color: #0F172A;">Kegiatan</option>
-                        <option value="Internal" style="color: #0F172A;">Internal</option>
-                        <option value="Akademik" style="color: #0F172A;">Akademik</option>
-                        <option value="Magang" style="color: #0F172A;">Magang</option>
+                        <?php foreach (\App\Models\DocumentTemplate::getStaffCategoryOptions() as $categoryOption): ?>
+                            <option value="<?= e($categoryOption) ?>" style="color: #0F172A;"><?= e($categoryOption) ?></option>
+                        <?php endforeach; ?>
                     </select>
                 </div>
 
@@ -391,7 +376,7 @@ $searchQuery = $search ?? '';
             <button type="button" class="modal-signet-close" data-close-modal aria-label="Tutup">&times;</button>
         </div>
 
-        <form id="form-upload-version" method="POST" action="<?= base_url('/staff/templates/1/upload-version') ?>" enctype="multipart/form-data">
+        <form id="form-upload-version" method="POST" action="<?= base_url('/staff/templates/1/versions/upload') ?>" enctype="multipart/form-data">
             <?= csrf_field() ?>
             <div style="display: flex; flex-direction: column; gap: 16px;">
                 <!-- File Box -->
@@ -509,7 +494,7 @@ document.addEventListener('DOMContentLoaded', function() {
             }
 
             if (formUploadVersion) {
-                formUploadVersion.action = '<?= base_url('/staff/templates/') ?>' + id + '/upload-version';
+                formUploadVersion.action = '<?= base_url('/staff/templates/') ?>' + id + '/versions/upload';
             }
             if (subtitleEl) {
                 subtitleEl.textContent = name + ' · versi aktif saat ini ' + currentVer;

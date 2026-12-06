@@ -1,5 +1,5 @@
 <!-- Halaman Riwayat & Log (Diselaraskan dengan Referensi Antrean Dokumen) -->
-<div class="staff-queue-container">
+<div class="staff-queue-container staff-activity-logs-page">
     
     <!-- Page Header -->
     <div class="activity-header">
@@ -69,12 +69,12 @@
         </div>
     <?php elseif ($tab === 'alur'): ?>
         <div class="activity-subfilter-bar">
-            <a href="<?= base_url('/staff/logs?tab=alur&subtab=per_dokumen' . ($search ? '&q=' . urlencode($search) : '') . ($periode ? '&periode=' . urlencode($periode) : '')) ?>" 
+            <a href="<?= base_url('/staff/logs?tab=alur&subtab=per_dokumen' . ($search ? '&q=' . urlencode($search) : '') . ($periode ? '&periode=' . urlencode($periode) : '') . ($pelaku ? '&pelaku=' . urlencode($pelaku) : '')) ?>" 
                class="activity-subfilter-pill <?= $subtab === 'per_dokumen' ? 'active' : '' ?>">
                 <span>Per Dokumen</span>
                 <span class="activity-subfilter-count"><?= $subfilterCountsAlur['per_dokumen'] ?></span>
             </a>
-            <a href="<?= base_url('/staff/logs?tab=alur&subtab=alur_default' . ($search ? '&q=' . urlencode($search) : '') . ($periode ? '&periode=' . urlencode($periode) : '')) ?>" 
+            <a href="<?= base_url('/staff/logs?tab=alur&subtab=alur_default' . ($search ? '&q=' . urlencode($search) : '') . ($periode ? '&periode=' . urlencode($periode) : '') . ($pelaku ? '&pelaku=' . urlencode($pelaku) : '')) ?>" 
                class="activity-subfilter-pill <?= $subtab === 'alur_default' ? 'active' : '' ?>">
                 <span>Alur Default</span>
                 <span class="activity-subfilter-count"><?= $subfilterCountsAlur['alur_default'] ?></span>
@@ -134,7 +134,7 @@
                     <tr>
                         <?php if ($tab === 'aktivitas'): ?>
                             <th style="width: 240px;">DOKUMEN</th>
-                            <th style="width: 140px; text-align: center;">NO. PENGAJUAN</th>
+                            <th style="width: 140px; text-align: center;">KODE PENGAJUAN</th>
                             <th style="width: 140px;">TANGGAL & WAKTU</th>
                             <th style="width: 150px;">PELAKU</th>
                             <th style="width: 140px;">AKTIVITAS</th>
@@ -142,7 +142,7 @@
                             <th style="width: 90px; text-align: center;">AKSI</th>
                         <?php elseif ($tab === 'alur'): ?>
                             <th style="width: 240px;">DOKUMEN</th>
-                            <th style="width: 140px; text-align: center;">NO. PENGAJUAN</th>
+                            <th style="width: 140px; text-align: center;">KODE PENGAJUAN</th>
                             <th style="width: 140px;">TANGGAL & WAKTU</th>
                             <th style="width: 150px;">PELAKU</th>
                             <th style="width: 320px;">PERUBAHAN ALUR</th>
@@ -150,7 +150,7 @@
                             <th style="width: 90px; text-align: center;">AKSI</th>
                         <?php elseif ($tab === 'dosen'): ?>
                             <th style="width: 240px;">DOKUMEN</th>
-                            <th style="width: 140px; text-align: center;">NO. PENGAJUAN</th>
+                            <th style="width: 140px; text-align: center;">KODE PENGAJUAN</th>
                             <th style="width: 140px;">TANGGAL & WAKTU</th>
                             <th style="width: 150px;">PELAKU</th>
                             <th style="width: 180px;">DOSEN TUJUAN</th>
@@ -169,8 +169,15 @@
                 </thead>
                 <tbody>
                     <?php if (empty($logs)): ?>
+                        <?php
+                        $emptyColspan = match ($tab) {
+                            'dosen'      => 8,
+                            'pengaturan' => 6,
+                            default      => 7,
+                        };
+                        ?>
                         <tr>
-                            <td colspan="7" style="padding: 40px; text-align: center; color: var(--text-secondary);">
+                            <td colspan="<?= $emptyColspan ?>" style="padding: 40px; text-align: center; color: var(--text-secondary);">
                                 <img src="<?= asset('assets/icons/figma_empty_doc.svg') ?>" style="width: 48px; height: 48px; opacity: 0.5; margin-bottom: 12px;" alt=""><br>
                                 <strong style="font-size: 14px; color: var(--text-primary);">Tidak ada catatan log ditemukan</strong><br>
                                 <span style="font-size: 13px;">Silakan sesuaikan kata kunci pencarian atau ubah filter di atas.</span>
@@ -182,7 +189,7 @@
                                 <?php if ($tab === 'aktivitas'): ?>
                                     <!-- 1. Dokumen -->
                                     <td>
-                                        <div class="staff-doc-title"><?= e($log['dokumen_title'] ?? 'Dokumen Pengajuan') ?></div>
+                                        <div class="staff-doc-title"><?= e($log['dokumen_title'] ?? '-') ?></div>
                                         <div class="staff-doc-subtext">Pengajuan Dokumen</div>
                                     </td>
 
@@ -199,8 +206,8 @@
 
                                     <!-- 4. Pelaku -->
                                     <td>
-                                        <div class="staff-user-name"><?= e($log['pelaku_name'] ?? 'Staff TU') ?></div>
-                                        <div class="staff-user-nim"><?= e($log['pelaku_role'] ?? 'Admin Prodi') ?></div>
+                                        <div class="staff-user-name"><?= e($log['pelaku_name'] ?? '-') ?></div>
+                                        <div class="staff-user-nim"><?= e($log['pelaku_role'] ?? '-') ?></div>
                                     </td>
 
                                     <!-- 5. Aktivitas Badge -->
@@ -235,8 +242,8 @@
 
                                     <!-- 4. Pelaku -->
                                     <td>
-                                        <div class="staff-user-name"><?= e($log['pelaku_name'] ?? 'Staff TU') ?></div>
-                                        <div class="staff-user-nim"><?= e($log['pelaku_role'] ?? 'Admin Prodi') ?></div>
+                                        <div class="staff-user-name"><?= e($log['pelaku_name'] ?? '-') ?></div>
+                                        <div class="staff-user-nim"><?= e($log['pelaku_role'] ?? '-') ?></div>
                                     </td>
 
                                     <!-- 5. Perubahan Alur (Sebelum & Sesudah Berjejer Rapi) -->
@@ -248,13 +255,16 @@
                                                 <div class="staff-flow-chain">
                                                     <?php 
                                                     $bSteps = $log['flow_before'] ?? [];
-                                                    foreach ($bSteps as $idx => $step): 
+                                                    if (empty($bSteps)): ?>
+                                                        <span class="staff-flow-step pending">-</span>
+                                                    <?php else:
+                                                        foreach ($bSteps as $idx => $step): 
                                                     ?>
                                                         <span class="staff-flow-step pending"><?= e($step['name'] ?? '') ?></span>
                                                         <?php if ($idx < count($bSteps) - 1): ?>
                                                             <span style="color: var(--stroke); font-size: 10px;">→</span>
                                                         <?php endif; ?>
-                                                    <?php endforeach; ?>
+                                                    <?php endforeach; endif; ?>
                                                 </div>
                                             </div>
 
@@ -264,14 +274,17 @@
                                                 <div class="staff-flow-chain">
                                                     <?php 
                                                     $aSteps = $log['flow_after'] ?? [];
-                                                    foreach ($aSteps as $idx => $step): 
-                                                        $status = $step['status'] ?? 'normal';
-                                                        $stepClass = match($status) {
-                                                            'modified' => 'modified',
-                                                            'added'    => 'added',
-                                                            'removed'  => 'removed',
-                                                            default    => 'normal',
-                                                        };
+                                                    if (empty($aSteps)): ?>
+                                                        <span class="staff-flow-step normal">-</span>
+                                                    <?php else:
+                                                        foreach ($aSteps as $idx => $step): 
+                                                            $status = $step['status'] ?? 'normal';
+                                                            $stepClass = match($status) {
+                                                                'modified' => 'modified',
+                                                                'added'    => 'added',
+                                                                'removed'  => 'removed',
+                                                                default    => 'normal',
+                                                            };
                                                     ?>
                                                         <span class="staff-flow-step <?= $stepClass ?>">
                                                             <?php if ($status === 'modified'): ?>
@@ -282,7 +295,7 @@
                                                         <?php if ($idx < count($aSteps) - 1): ?>
                                                             <span style="color: var(--stroke); font-size: 10px;">→</span>
                                                         <?php endif; ?>
-                                                    <?php endforeach; ?>
+                                                    <?php endforeach; endif; ?>
                                                 </div>
                                             </div>
                                         </div>
@@ -315,8 +328,8 @@
 
                                     <!-- 4. Pelaku -->
                                     <td>
-                                        <div class="staff-user-name"><?= e($log['pelaku_name'] ?? 'Staff TU') ?></div>
-                                        <div class="staff-user-nim"><?= e($log['pelaku_role'] ?? 'Admin Prodi') ?></div>
+                                        <div class="staff-user-name"><?= e($log['pelaku_name'] ?? '-') ?></div>
+                                        <div class="staff-user-nim"><?= e($log['pelaku_role'] ?? '-') ?></div>
                                     </td>
 
                                     <!-- 5. Dosen Tujuan -->
@@ -327,7 +340,7 @@
                                     <!-- 6. Status -->
                                     <td>
                                         <span class="action-badge <?= e($log['status_class'] ?? 'badge-forward') ?>">
-                                            <?= e($log['status'] ?? 'Terkirim') ?>
+                                            <?= e($log['status'] ?? '-') ?>
                                         </span>
                                     </td>
 
@@ -351,8 +364,8 @@
 
                                     <!-- 3. Pelaku -->
                                     <td>
-                                        <div class="staff-user-name"><?= e($log['pelaku_name'] ?? 'Staff TU') ?></div>
-                                        <div class="staff-user-nim"><?= e($log['pelaku_role'] ?? 'Admin Jurusan') ?></div>
+                                        <div class="staff-user-name"><?= e($log['pelaku_name'] ?? '-') ?></div>
+                                        <div class="staff-user-nim"><?= e($log['pelaku_role'] ?? '-') ?></div>
                                     </td>
 
                                     <!-- 4. Perubahan -->
@@ -404,15 +417,20 @@
                     <?php endif; ?>
 
                     <!-- Nomor Halaman -->
+                    <?php $lastRendered = 0; ?>
                     <?php for ($p = 1; $p <= $totalPages; $p++): ?>
-                        <?php if ($p === $currentPage): ?>
-                            <span class="page-btn active"><?= $p ?></span>
-                        <?php elseif ($p <= 3 || $p === $totalPages || abs($p - $currentPage) <= 1): ?>
-                            <a href="<?= base_url('/staff/logs?tab=' . e($tab) . ($subtab ? '&subtab=' . e($subtab) : '') . ($search ? '&q=' . urlencode($search) : '') . ($periode ? '&periode=' . urlencode($periode) : '') . ($pelaku ? '&pelaku=' . urlencode($pelaku) : '') . '&page=' . $p) ?>" class="page-btn">
-                                <?= $p ?>
-                            </a>
-                        <?php elseif ($p === 4 && $totalPages > 5): ?>
-                            <span class="page-btn" style="border: none; background: transparent;">...</span>
+                        <?php if ($p === 1 || $p === $totalPages || abs($p - $currentPage) <= 1): ?>
+                            <?php if ($p - $lastRendered > 1): ?>
+                                <span class="page-btn" style="border: none; background: transparent;">...</span>
+                            <?php endif; ?>
+                            <?php if ($p === $currentPage): ?>
+                                <span class="page-btn active"><?= $p ?></span>
+                            <?php else: ?>
+                                <a href="<?= base_url('/staff/logs?tab=' . e($tab) . ($subtab ? '&subtab=' . e($subtab) : '') . ($search ? '&q=' . urlencode($search) : '') . ($periode ? '&periode=' . urlencode($periode) : '') . ($pelaku ? '&pelaku=' . urlencode($pelaku) : '') . '&page=' . $p) ?>" class="page-btn">
+                                    <?= $p ?>
+                                </a>
+                            <?php endif; ?>
+                            <?php $lastRendered = $p; ?>
                         <?php endif; ?>
                     <?php endfor; ?>
 
@@ -483,37 +501,47 @@
 function openLogDetailModal(log) {
     if (!log) return;
 
-    document.getElementById('modalWaktu').innerText = (log.waktu_tanggal || '') + ', ' + (log.waktu_jam || '') + ' WIB';
-    document.getElementById('modalPelaku').innerText = (log.pelaku_name || 'Staff TU') + ' (' + (log.pelaku_role || 'Admin Prodi') + ')';
-    document.getElementById('modalAktivitas').innerHTML = '<span class="action-badge ' + (log.aktivitas_badge_class || 'badge-submit') + '">' + (log.aktivitas_label || log.komponen || 'Aktivitas') + '</span>';
+    document.getElementById('modalWaktu').innerText = (log.waktu_tanggal || '-') + ', ' + (log.waktu_jam || '-') + ' WIB';
+    document.getElementById('modalPelaku').innerText = (log.pelaku_name || '-') + ' (' + (log.pelaku_role || '-') + ')';
+    document.getElementById('modalAktivitas').innerHTML = '<span class="action-badge ' + (log.aktivitas_badge_class || 'badge-submit') + '">' + (log.aktivitas_label || log.komponen || '-') + '</span>';
     document.getElementById('modalDokumen').innerText = log.dokumen_title || log.komponen || '-';
     document.getElementById('modalKode').innerHTML = '<span class="staff-doc-code">' + (log.no_dokumen || '-') + '</span>';
-    document.getElementById('modalIp').innerText = log.ip_address || '127.0.0.1';
+    document.getElementById('modalIp').innerText = log.ip_address || '-';
     document.getElementById('modalCatatan').innerText = log.catatan || log.alasan || log.perubahan || '-';
 
     // Bagian alur verifikasi
     const flowSec = document.getElementById('modalFlowSection');
     const flowContent = document.getElementById('modalFlowContent');
-    if (log.flow_before && log.flow_after) {
+    if (log.flow_before || log.flow_after) {
         flowSec.style.display = 'block';
+        const bList = Array.isArray(log.flow_before) ? log.flow_before : [];
+        const aList = Array.isArray(log.flow_after) ? log.flow_after : [];
         
         let beforeHtml = '<div style="display: flex; align-items: center; gap: 6px; margin-bottom: 8px;"><span style="font-size: 12px; font-weight: 600; width: 65px; color: #5B6B82;">Sebelum:</span><div class="staff-flow-chain">';
-        log.flow_before.forEach((s, idx) => {
-            beforeHtml += '<span class="staff-flow-step pending">' + s.name + '</span>';
-            if (idx < log.flow_before.length - 1) beforeHtml += '<span style="color: var(--stroke); font-size: 10px;">→</span>';
-        });
+        if (bList.length === 0) {
+            beforeHtml += '<span class="staff-flow-step pending">-</span>';
+        } else {
+            bList.forEach((s, idx) => {
+                beforeHtml += '<span class="staff-flow-step pending">' + s.name + '</span>';
+                if (idx < bList.length - 1) beforeHtml += '<span style="color: var(--stroke); font-size: 10px;">→</span>';
+            });
+        }
         beforeHtml += '</div></div>';
 
         let afterHtml = '<div style="display: flex; align-items: center; gap: 6px;"><span style="font-size: 12px; font-weight: 600; width: 65px; color: #5B6B82;">Sesudah:</span><div class="staff-flow-chain">';
-        log.flow_after.forEach((s, idx) => {
-            let cls = 'normal';
-            let dot = '';
-            if (s.status === 'modified') { cls = 'modified'; dot = '<span class="flow-step-dot"></span> '; }
-            else if (s.status === 'added') { cls = 'added'; }
-            else if (s.status === 'removed') { cls = 'removed'; }
-            afterHtml += '<span class="staff-flow-step ' + cls + '">' + dot + s.name + '</span>';
-            if (idx < log.flow_after.length - 1) afterHtml += '<span style="color: var(--stroke); font-size: 10px;">→</span>';
-        });
+        if (aList.length === 0) {
+            afterHtml += '<span class="staff-flow-step normal">-</span>';
+        } else {
+            aList.forEach((s, idx) => {
+                let cls = 'normal';
+                let dot = '';
+                if (s.status === 'modified') { cls = 'modified'; dot = '<span class="flow-step-dot"></span> '; }
+                else if (s.status === 'added') { cls = 'added'; }
+                else if (s.status === 'removed') { cls = 'removed'; }
+                afterHtml += '<span class="staff-flow-step ' + cls + '">' + dot + s.name + '</span>';
+                if (idx < aList.length - 1) afterHtml += '<span style="color: var(--stroke); font-size: 10px;">→</span>';
+            });
+        }
         afterHtml += '</div></div>';
 
         flowContent.innerHTML = beforeHtml + afterHtml;

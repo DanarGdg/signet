@@ -2,16 +2,16 @@
 $user = $user ?? auth_user();
 $step = (int) ($step ?? 1);
 $docDraft = $docDraft ?? [
-    'file_name'  => 'Surat_Pernyataan_Kesanggupan_Magang.pdf',
-    'file_size'  => '245 KB',
-    'file_url'   => '/assets/docs/sample_template.pdf',
+    'file_name'  => '',
+    'file_size'  => '',
+    'file_url'   => '',
     'uploaded'   => false,
 ];
 
-$pdfUrl = base_url($docDraft['file_url'] ?? '/assets/docs/sample_template.pdf');
+$pdfUrl = !empty($docDraft['file_url']) ? base_url($docDraft['file_url']) : '';
 $finalPdfUrl = !empty($docDraft['final_pdf_url']) ? $docDraft['final_pdf_url'] : (!empty($docDraft['signed_pdf_url']) ? base_url($docDraft['signed_pdf_url']) : $pdfUrl);
 $step2PdfUrl = !empty($docDraft['final_pdf_url']) ? $docDraft['final_pdf_url'] : (!empty($docDraft['signed_pdf_url']) ? base_url($docDraft['signed_pdf_url']) : $pdfUrl);
-$trackingCode = $_GET['code'] ?? ($docDraft['tracking_code'] ?? 'TS/' . date('Y') . '/0413');
+$trackingCode = $_GET['code'] ?? ($docDraft['tracking_code'] ?? '');
 $isUploaded = !empty($docDraft['uploaded']);
 $openPinModalOnLoad = (isset($_GET['modal']) && $_GET['modal'] === 'pin');
 ?>
@@ -74,9 +74,9 @@ $openPinModalOnLoad = (isset($_GET['modal']) && $_GET['modal'] === 'pin');
             <?= csrf_field() ?>
             <input type="file" name="document_file" id="inputPdfFile" accept="application/pdf,.pdf" style="display: none;" onchange="handleFileChange(event)">
 
-            <div style="display: flex; gap: 24px; align-items: flex-start; width: 100%;">
+            <div class="wizard-step1-layout" style="display: flex; gap: 24px; align-items: flex-start; width: 100%;">
                 <!-- Kolom Kiri: Card Unggah Dokumen + Tombol Bawah -->
-                <div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 20px;">
+                <div class="wizard-step1-main" style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 20px;">
                     <div class="selfsign-card" style="padding: 24px; display: flex; flex-direction: column; gap: 24px;">
                         <h2 class="selfsign-card-title" style="margin: 0; font-size: 20px;">Unggah dokumen</h2>
 
@@ -135,7 +135,7 @@ $openPinModalOnLoad = (isset($_GET['modal']) && $_GET['modal'] === 'pin');
                     </div>
 
                     <!-- Tombol Aksi Bawah Tahap 1 -->
-                    <div style="display: flex; justify-content: flex-end; align-items: center; gap: 12px;">
+                    <div class="wizard-step1-actions" style="display: flex; justify-content: flex-end; align-items: center; gap: 12px; flex-wrap: wrap;">
                         <a href="<?= base_url('/dosen/tanda-tangan-sendiri') ?>" style="display: inline-flex; align-items: center; gap: 8px; padding: 12px 24px; border-radius: 4px; font-size: 14px; font-weight: 700; color: #0C7D9E; text-decoration: none;">
                             <img src="<?= asset('assets/icons/figma_arrow_back_teal.svg?v=2') ?>" alt="" style="width: 8px; height: 8px; display: block;">
                             <span>Batal</span>
@@ -148,7 +148,7 @@ $openPinModalOnLoad = (isset($_GET['modal']) && $_GET['modal'] === 'pin');
                 </div>
 
                 <!-- Kolom Kanan (Width 301.53px): Tips & Ketentuan Berkas -->
-                <div style="width: 301.53px; flex-shrink: 0; display: flex; flex-direction: column; gap: 16px;">
+                <div class="wizard-step1-sidebar" style="width: 301.53px; flex-shrink: 0; display: flex; flex-direction: column; gap: 16px;">
                     <!-- CARD 1: Tips Posisi Tanda Tangan -->
                     <div class="selfsign-card" style="padding: 20px; display: flex; flex-direction: column; gap: 12px;">
                         <div style="display: flex; align-items: center; gap: 10px;">
@@ -189,18 +189,18 @@ $openPinModalOnLoad = (isset($_GET['modal']) && $_GET['modal'] === 'pin');
     <div id="wizardStepPanel2" class="wizard-step-panel" style="<?= $step === 2 ? 'display: block;' : 'display: none;' ?> width: 100%;">
         <div class="selfsign-card" style="padding: 24px; display: flex; flex-direction: column; gap: 20px; width: 100%; box-sizing: border-box;">
             <!-- Header Card: Pratinjau dokumen + Tombol Aksi -->
-            <div style="border-bottom: 1px solid #DDE3EC; padding-bottom: 16px; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px;">
+            <div class="wizard-preview-header" style="border-bottom: 1px solid #DDE3EC; padding-bottom: 16px; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px;">
                 <div style="display: flex; flex-direction: column; gap: 6px;">
                     <h2 class="selfsign-card-title" style="margin: 0; font-size: 20px;">Pratinjau dokumen</h2>
                     <div style="display: flex; align-items: center; gap: 8px;">
                         <img src="<?= asset('assets/icons/figma_doc_mini_gray.svg?v=2') ?>" alt="" style="width: 12px; height: 15px; display: block;">
                         <span class="pdf-meta-label" style="font-family: 'IBM Plex Mono', monospace; font-size: 14px; color: #6F787E;">
-                            <?= e($docDraft['file_name'] ?? 'Surat_Pernyataan_Kesanggupan_Magang.pdf') ?> · <?= e($docDraft['file_size'] ?? '245 KB') ?>
+                            <?= e($docDraft['file_name'] ?? '') ?><?= !empty($docDraft['file_size']) ? ' · ' . e($docDraft['file_size']) : '' ?>
                         </span>
                     </div>
                 </div>
 
-                <div style="display: flex; align-items: center; gap: 12px;">
+                <div class="wizard-preview-actions" style="display: flex; align-items: center; gap: 12px;">
                     <button type="button" onclick="goToWizardStep(1)" style="display: inline-flex; align-items: center; gap: 8px; padding: 12px 20px; border-radius: 8px; font-size: 14px; font-weight: 700; color: #0C7D9E; background: transparent; border: 1px solid #0C7D9E; cursor: pointer;">
                         <img src="<?= asset('assets/icons/figma_arrow_back_teal.svg?v=2') ?>" alt="" style="width: 8px; height: 8px; display: block;">
                         <span>Ganti Berkas / Kembali</span>
@@ -212,42 +212,11 @@ $openPinModalOnLoad = (isset($_GET['modal']) && $_GET['modal'] === 'pin');
                 </div>
             </div>
 
-            <!-- Banner Indikator Deteksi Variabel Penanda -->
-            <?php
-                $hasMarker = !empty($docDraft['has_marker']);
-                $hasTtd = !empty($docDraft['has_ttd']);
-                $hasQr = !empty($docDraft['has_qr']);
-                $ttdPage = $docDraft['markers']['ttd_saya']['page'] ?? 1;
-                $qrPage = $docDraft['markers']['qr_verifikasi']['page'] ?? 1;
-            ?>
-            <div id="markerStatusBanner" style="border-radius: 8px; padding: 14px 18px; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; <?= $hasMarker ? 'background: #E8F7F0; border: 1px solid #B8E6D0;' : 'background: #FFFBEB; border: 1px solid #FDE68A;' ?>">
-                <div style="display: flex; align-items: center; gap: 12px;">
-                    <div style="width: 32px; height: 32px; border-radius: 50%; display: flex; align-items: center; justify-content: center; flex-shrink: 0; <?= $hasMarker ? 'background: #10B981; color: #FFFFFF;' : 'background: #F59E0B; color: #FFFFFF;' ?>">
-                        <?php if ($hasMarker): ?>
-                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
-                        <?php else: ?>
-                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg>
-                        <?php endif; ?>
-                    </div>
-                    <div>
-                        <div id="markerBannerTitle" style="font-size: 14px; font-weight: 700; <?= $hasMarker ? 'color: #065F46;' : 'color: #92400E;' ?>">
-                            <?= $hasMarker ? 'Penanda Posisi Otomatis Terdeteksi' : 'Penanda Variabel Tidak Lengkap' ?>
-                        </div>
-                        <div id="markerBannerDesc" style="font-size: 13px; line-height: 18px; <?= $hasMarker ? 'color: #047857;' : 'color: #B45309;' ?>">
-                            <?php if ($hasMarker): ?>
-                                Variabel <code style="font-family: monospace; font-weight: 700; background: rgba(255,255,255,0.7); padding: 1px 4px; border-radius: 3px;">{{ttd_saya}}</code> (Hal. <?= $ttdPage ?>) dan <code style="font-family: monospace; font-weight: 700; background: rgba(255,255,255,0.7); padding: 1px 4px; border-radius: 3px;">{{qr_verifikasi}}</code> (Hal. <?= $qrPage ?>) berhasil ditemukan. Tanda tangan dan QR code akan dibubuhkan tepat di posisi tersebut.
-                            <?php else: ?>
-                                Dokumen ini tidak memuat lengkap <code style="font-family: monospace; font-weight: 700; background: rgba(255,255,255,0.7); padding: 1px 4px; border-radius: 3px;">{{ttd_saya}}</code> atau <code style="font-family: monospace; font-weight: 700; background: rgba(255,255,255,0.7); padding: 1px 4px; border-radius: 3px;">{{qr_verifikasi}}</code>. Tanda tangan &amp; QR akan ditempatkan di posisi standar (sudut bawah dokumen).
-                            <?php endif; ?>
-                        </div>
-                    </div>
-                </div>
-                <div id="markerBannerBadge" style="font-size: 12px; font-weight: 600; padding: 4px 10px; border-radius: 20px; <?= $hasMarker ? 'background: #D1FAE5; color: #065F46;' : 'background: #FEF3C7; color: #92400E;' ?>">
-                    <?= $hasMarker ? 'Pratinjau Bertanda Tangan' : 'Mode Fallback Otomatis' ?>
-                </div>
-            </div>
-
             <!-- PDF Viewer Frame Besar Bersih Tanpa Background Abu-Abu -->
+            <div class="wizard-pdf-mobile-bar">
+                <a href="<?= e($step2PdfUrl) ?>" target="_blank" rel="noopener noreferrer" class="wizard-pdf-mobile-btn wizard-pdf-mobile-btn--secondary">Buka PDF</a>
+                <a href="<?= e($step2PdfUrl) ?>" download class="wizard-pdf-mobile-btn wizard-pdf-mobile-btn--primary">Unduh PDF</a>
+            </div>
             <div style="width: 100%; background: #FFFFFF; border: 1px solid #DDE3EC; border-radius: 8px; overflow: hidden; box-shadow: 0px 1px 3px rgba(0, 0, 0, 0.08); box-sizing: border-box;">
                 <iframe id="pdfFrameStep2" src="<?= e($step2PdfUrl) ?>" type="application/pdf" class="pdf-viewer-frame" style="width: 100%; height: 850px; min-height: 750px; border: none; display: block;"></iframe>
             </div>
@@ -258,7 +227,7 @@ $openPinModalOnLoad = (isset($_GET['modal']) && $_GET['modal'] === 'pin');
     <!-- MODAL DIALOG KONFIRMASI PIN                                       -->
     <!-- ================================================================= -->
     <div id="pinConfirmModal" style="<?= ($step === 2 && $openPinModalOnLoad) ? 'display: flex;' : 'display: none;' ?> position: fixed; inset: 0; background: rgba(11, 31, 58, 0.6); align-items: center; justify-content: center; z-index: 9999; padding: 20px; box-sizing: border-box;">
-        <div style="background: #FFFFFF; border-radius: 4px; box-shadow: 0px 20px 50px 0px rgba(11, 31, 58, 0.3); width: 520px; max-width: 100%; padding: 32px; display: flex; flex-direction: column; gap: 24px; box-sizing: border-box;">
+        <div class="wizard-pin-modal-dialog" style="background: #FFFFFF; border-radius: 4px; box-shadow: 0px 20px 50px 0px rgba(11, 31, 58, 0.3); width: 520px; max-width: 100%; padding: 32px; display: flex; flex-direction: column; gap: 24px; box-sizing: border-box;">
             <!-- Header Modal -->
             <div style="display: flex; align-items: center; justify-content: space-between;">
                 <h2 style="font-size: 20px; font-weight: 700; color: #064559; margin: 0;">Konfirmasi PIN Tanda Tangan</h2>
@@ -267,20 +236,10 @@ $openPinModalOnLoad = (isset($_GET['modal']) && $_GET['modal'] === 'pin');
                 </button>
             </div>
 
-            <!-- Document Summary Box -->
-            <div style="background: #F2F3F7; padding: 14px; border-radius: 8px; display: flex; align-items: center; gap: 12px;">
-                <div style="background: #FFFFFF; width: 36px; height: 36px; border-radius: 8px; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
-                    <img src="<?= asset('assets/icons/figma_modal_doc_teal.svg?v=2') ?>" alt="" style="width: 12px; height: 15px; display: block;">
-                </div>
-                <p style="font-size: 14px; color: #0B1F3A; line-height: 20px; margin: 0;">
-                    Anda akan menandatangani <strong class="pdf-name-label" style="font-weight: 700;"><?= e($docDraft['file_name'] ?? 'Surat_Pernyataan_Kesanggupan_Magang.pdf') ?></strong> sebagai <strong style="font-weight: 700;"><?= e($user['name'] ?? 'Dosen') ?></strong>.
-                </p>
-            </div>
-
             <!-- PIN Input Section -->
             <div style="display: flex; flex-direction: column; gap: 12px;">
                 <label style="font-size: 14px; font-weight: 700; color: #0B1F3A; text-align: center; display: block;">Masukkan 6-Digit PIN Anda</label>
-                <div id="modalPinBoxes" style="display: flex; gap: 10px; justify-content: center; padding: 4px 0;">
+                <div id="modalPinBoxes" class="wizard-pin-boxes" style="display: flex; gap: 10px; justify-content: center; padding: 4px 0;">
                     <?php for ($i = 0; $i < 6; $i++): ?>
                     <input type="password" inputmode="numeric" maxlength="1" class="modal-pin-digit" data-pin-idx="<?= $i ?>"
                            oninput="handleModalPinInput(event, <?= $i ?>)"
@@ -294,18 +253,8 @@ $openPinModalOnLoad = (isset($_GET['modal']) && $_GET['modal'] === 'pin');
                 </div>
             </div>
 
-            <!-- Legal Attestation Checkbox Box -->
-            <label onclick="toggleLegalCheck(event)" style="background: #F2F3F7; padding: 12px; border-radius: 8px; display: flex; align-items: flex-start; gap: 10px; cursor: pointer;">
-                <span id="modalLegalCheckbox" data-checked="1" style="width: 18px; height: 18px; border-radius: 4px; background: #0C7D9E; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; margin-top: 1px;">
-                    <img id="modalLegalCheckIcon" src="<?= asset('assets/icons/figma_checkbox_tick.svg?v=2') ?>" alt="" style="width: 12px; height: 12px; display: block;">
-                </span>
-                <span style="font-size: 12px; color: #0B1F3A; line-height: 19.2px;">
-                    Saya menyatakan menandatangani dokumen ini atas nama sendiri dan memahami bahwa ini bukan tanda tangan pejabat institusi.
-                </span>
-            </label>
-
             <!-- Footer Buttons -->
-            <div style="display: flex; align-items: center; justify-content: flex-end; gap: 12px; padding-top: 8px;">
+            <div class="wizard-pin-modal-footer" style="display: flex; align-items: center; justify-content: flex-end; gap: 12px; padding-top: 8px;">
                 <button type="button" onclick="closePinConfirmModal()" style="background: #F2F3F7; color: #0C7D9E; padding: 12px 24px; border-radius: 8px; font-size: 14px; font-weight: 700; border: none; cursor: pointer;">
                     Batal
                 </button>
@@ -336,27 +285,31 @@ $openPinModalOnLoad = (isset($_GET['modal']) && $_GET['modal'] === 'pin');
         </div>
 
         <!-- Bottom 2-Column Layout: Pratinjau Dokumen & Detail Dokumen -->
-        <div style="display: flex; gap: 24px; align-items: flex-start; width: 100%;">
+        <div class="wizard-step3-layout" style="display: flex; gap: 24px; align-items: flex-start; width: 100%;">
             <!-- Left Card: Pratinjau Dokumen -->
-            <div class="selfsign-card" style="flex: 1; min-width: 0; padding: 24px; display: flex; flex-direction: column; gap: 16px; box-sizing: border-box;">
+            <div class="selfsign-card wizard-step3-preview" style="flex: 1; min-width: 0; padding: 24px; display: flex; flex-direction: column; gap: 16px; box-sizing: border-box;">
                 <div style="border-bottom: 1px solid #DDE3EC; padding-bottom: 16px; display: flex; flex-direction: column; gap: 6px;">
                     <h3 class="selfsign-card-title" style="margin: 0; font-size: 20px;">Pratinjau dokumen</h3>
                     <div style="display: flex; align-items: center; gap: 8px;">
                         <img src="<?= asset('assets/icons/figma_doc_mini_gray.svg?v=2') ?>" alt="" style="width: 12px; height: 15px; display: block;">
                         <span class="pdf-meta-label" style="font-family: 'IBM Plex Mono', monospace; font-size: 14px; color: #6F787E;">
-                            <?= e($docDraft['file_name'] ?? 'Surat_Pernyataan_Kesanggupan_Magang.pdf') ?> · <?= e($docDraft['file_size'] ?? '245 KB') ?>
+                            <?= e($docDraft['file_name'] ?? '') ?><?= !empty($docDraft['file_size']) ? ' · ' . e($docDraft['file_size']) : '' ?>
                         </span>
                     </div>
                 </div>
 
                 <!-- PDF Viewer Besar Tanpa Background Abu-Abu -->
+                <div class="wizard-pdf-mobile-bar">
+                    <a href="<?= e($finalPdfUrl) ?>" target="_blank" rel="noopener noreferrer" class="wizard-pdf-mobile-btn wizard-pdf-mobile-btn--secondary">Buka PDF</a>
+                    <a href="<?= e($finalPdfUrl) ?>" download class="wizard-pdf-mobile-btn wizard-pdf-mobile-btn--primary">Unduh PDF</a>
+                </div>
                 <div style="width: 100%; background: #FFFFFF; border: 1px solid #DDE3EC; border-radius: 8px; overflow: hidden; box-shadow: 0px 1px 3px rgba(0, 0, 0, 0.08); box-sizing: border-box;">
                     <iframe id="pdfFrameStep3" src="<?= e($finalPdfUrl) ?>" type="application/pdf" class="pdf-viewer-frame" style="width: 100%; height: 850px; min-height: 750px; border: none; display: block;"></iframe>
                 </div>
             </div>
 
             <!-- Right Column: Detail Dokumen -->
-            <div style="width: 389.33px; flex-shrink: 0; display: flex; flex-direction: column; gap: 16px;">
+            <div class="wizard-step3-details" style="width: 389.33px; flex-shrink: 0; display: flex; flex-direction: column; gap: 16px;">
                 <!-- Card 1: Detail dokumen -->
                 <div style="background: #FFFFFF; border-radius: 12px; box-shadow: 0px 1px 1px 0px rgba(0, 0, 0, 0.25); padding: 24px; display: flex; flex-direction: column; gap: 14px; box-sizing: border-box;">
                     <h3 style="font-size: 16px; font-weight: 700; color: #064559; margin: 0;">Detail dokumen</h3>
@@ -429,8 +382,8 @@ const ARROW_NEXT_DISABLED = '<?= asset('assets/icons/figma_arrow_next_disabled.s
 
 let wizardState = {
     step: <?= $step ?>,
-    fileName: '<?= addslashes($docDraft['file_name'] ?? 'Surat_Pernyataan_Kesanggupan_Magang.pdf') ?>',
-    fileSize: '<?= addslashes($docDraft['file_size'] ?? '245 KB') ?>',
+    fileName: '<?= addslashes($docDraft['file_name'] ?? '') ?>',
+    fileSize: '<?= addslashes($docDraft['file_size'] ?? '') ?>',
     pageCount: 1,
     pdfBlobUrl: null
 };
@@ -719,7 +672,14 @@ async function processSelectedPdf(file) {
 
             noteEl.style.display = 'block';
             noteEl.style.color = '#047857';
-            noteEl.textContent = 'Penanda {{ttd_saya}} dan {{qr_verifikasi}} terdeteksi.';
+            noteEl.textContent = (data.draft && data.draft.has_qr)
+                ? 'Penanda {{ttd_saya}} dan {{qr_verifikasi}} terdeteksi.'
+                : 'Penanda {{ttd_saya}} terdeteksi.';
+
+            if (data.warning) {
+                noteEl.style.color = '#B45309';
+                noteEl.textContent = 'Penanda terdeteksi, tetapi pratinjau tanda tangan gagal dibuat: ' + data.warning;
+            }
 
             // Aktifkan tombol Lanjut
             nextBtn.disabled = false;
@@ -742,24 +702,27 @@ async function processSelectedPdf(file) {
                 const codeEl = document.getElementById('step4TrackingCode');
                 if (codeEl) codeEl.textContent = data.tracking_code;
             }
-
-            if (data.scan) {
-                updateMarkerBanner(data.scan);
-            }
         } else {
             isDocumentValid = false;
             const missingVars = (data && data.missing && data.missing.length > 0)
                 ? data.missing.join(' dan ')
-                : '{{ttd_saya}} atau {{qr_verifikasi}}';
+                : '{{ttd_saya}}';
+            const scanFailed = !!(data && data.scan && data.scan.status === 'error');
 
             // Badge Tidak Valid
             badge.style.background = '#FEE2E2';
             badgeText.style.color = '#DC2626';
-            badgeText.textContent = 'Berkas tidak valid';
+            badgeText.textContent = scanFailed ? 'Gagal memindai berkas' : 'Berkas tidak valid';
 
             noteEl.style.display = 'block';
             noteEl.style.color = '#DC2626';
-            noteEl.textContent = `Penanda ${missingVars} tidak ditemukan. Dokumen wajib memuat variabel {{ttd_saya}} dan {{qr_verifikasi}}.`;
+            if (scanFailed && data.message) {
+                // Tampilkan penyebab teknis yang sebenarnya (dependensi Node.js
+                // belum terpasang, PDF rusak, dsb.) agar bisa langsung diperbaiki.
+                noteEl.textContent = data.message;
+            } else {
+                noteEl.textContent = `Penanda ${missingVars} tidak ditemukan. Dokumen wajib memuat variabel {{ttd_saya}}.`;
+            }
 
             // Tetap kunci tombol Lanjut
             nextBtn.disabled = true;
@@ -767,10 +730,6 @@ async function processSelectedPdf(file) {
             nextBtn.style.color = '#8A97AB';
             nextBtn.style.cursor = 'not-allowed';
             if (nextIcon) nextIcon.src = ARROW_NEXT_DISABLED;
-
-            if (data && data.scan) {
-                updateMarkerBanner(data.scan);
-            }
         }
     } catch (e) {
         badge.style.background = '#FEE2E2';
@@ -779,43 +738,6 @@ async function processSelectedPdf(file) {
         noteEl.style.display = 'block';
         noteEl.style.color = '#DC2626';
         noteEl.textContent = 'Terjadi kesalahan koneksi saat memeriksa dokumen.';
-    }
-}
-
-function updateMarkerBanner(scan) {
-    const banner = document.getElementById('markerStatusBanner');
-    const title = document.getElementById('markerBannerTitle');
-    const desc = document.getElementById('markerBannerDesc');
-    const badge = document.getElementById('markerBannerBadge');
-    if (!banner || !title || !desc) return;
-
-    if (scan.has_markers) {
-        banner.style.background = '#E8F7F0';
-        banner.style.border = '1px solid #B8E6D0';
-        title.style.color = '#065F46';
-        title.textContent = 'Penanda Posisi Otomatis Terdeteksi';
-        const ttdP = scan.markers?.ttd_saya?.page || 1;
-        const qrP = scan.markers?.qr_verifikasi?.page || 1;
-        desc.style.color = '#047857';
-        desc.innerHTML = `Pratinjau tanda tangan digital dan QR code verifikasi telah dibubuhkan tepat pada posisi penanda <code style="font-family: monospace; font-weight: 700; background: rgba(255,255,255,0.7); padding: 1px 4px; border-radius: 3px;">{{ttd_saya}}</code> (Hal. ${ttdP}) dan <code style="font-family: monospace; font-weight: 700; background: rgba(255,255,255,0.7); padding: 1px 4px; border-radius: 3px;">{{qr_verifikasi}}</code> (Hal. ${qrP}).`;
-        if (badge) {
-            badge.style.background = '#D1FAE5';
-            badge.style.color = '#065F46';
-            badge.textContent = 'Pratinjau Bertanda Tangan';
-        }
-    } else {
-        banner.style.background = '#FFFBEB';
-        banner.style.border = '1px solid #FDE68A';
-        title.style.color = '#92400E';
-        title.textContent = 'Penanda Variabel Tidak Lengkap';
-        desc.style.color = '#B45309';
-        const missingText = (scan.missing && scan.missing.length > 0) ? scan.missing.join(' dan ') : '{{ttd_saya}} atau {{qr_verifikasi}}';
-        desc.innerHTML = `Dokumen ini tidak memuat lengkap <code style="font-family: monospace; font-weight: 700; background: rgba(255,255,255,0.7); padding: 1px 4px; border-radius: 3px;">${missingText}</code>. Dokumen wajib memuat variabel <code style="font-family: monospace; font-weight: 700; background: rgba(255,255,255,0.7); padding: 1px 4px; border-radius: 3px;">{{ttd_saya}}</code> dan <code style="font-family: monospace; font-weight: 700; background: rgba(255,255,255,0.7); padding: 1px 4px; border-radius: 3px;">{{qr_verifikasi}}</code>.`;
-        if (badge) {
-            badge.style.background = '#FEF3C7';
-            badge.style.color = '#92400E';
-            badge.textContent = 'Mode Fallback Otomatis';
-        }
     }
 }
 
@@ -838,7 +760,7 @@ function clearSelectedFile() {
 function handleStep1Submit(e) {
     e.preventDefault();
     if (!isDocumentValid) {
-        alert('Dokumen tidak valid. Harap unggah dokumen yang memuat penanda {{ttd_saya}} dan {{qr_verifikasi}}.');
+        alert('Dokumen tidak valid. Harap unggah dokumen yang memuat penanda {{ttd_saya}}.');
         return false;
     }
     goToWizardStep(2);
@@ -899,40 +821,15 @@ document.querySelectorAll('.modal-pin-digit').forEach(inp => {
     });
 });
 
-function toggleLegalCheck(e) {
-    e.preventDefault();
-    const box = document.getElementById('modalLegalCheckbox');
-    const icon = document.getElementById('modalLegalCheckIcon');
-    const isChecked = box.getAttribute('data-checked') === '1';
-    if (isChecked) {
-        box.setAttribute('data-checked', '0');
-        box.style.background = '#FFFFFF';
-        box.style.border = '1px solid #CBD5E1';
-        icon.style.display = 'none';
-    } else {
-        box.setAttribute('data-checked', '1');
-        box.style.background = '#0C7D9E';
-        box.style.border = 'none';
-        icon.style.display = 'block';
-    }
-}
-
 async function handleFinalSign() {
     const digits = Array.from(document.querySelectorAll('.modal-pin-digit')).map(el => el.value).join('');
     const errEl = document.getElementById('signingPinError');
     const btn = document.getElementById('btnSubmitSign');
     const btnLbl = document.getElementById('btnSubmitSignLabel');
-    const legalBox = document.getElementById('modalLegalCheckbox');
     errEl.style.display = 'none';
 
     if (digits.length !== 6) {
         errEl.textContent = 'Silakan masukkan 6 digit PIN keamanan Anda.';
-        errEl.style.display = 'block';
-        return;
-    }
-
-    if (legalBox && legalBox.getAttribute('data-checked') !== '1') {
-        errEl.textContent = 'Harap centang pernyataan persetujuan terlebih dahulu.';
         errEl.style.display = 'block';
         return;
     }
@@ -993,15 +890,16 @@ async function handleFinalSign() {
 }
 
 function copyTrackingCode() {
-    const code = document.getElementById('step4TrackingCode')?.textContent || 'TS/2026/0413';
-    if (navigator.clipboard) {
+    const code = document.getElementById('step4TrackingCode')?.textContent || '';
+    if (code && navigator.clipboard) {
         navigator.clipboard.writeText(code);
     }
 }
 
 function copyVerifyLink() {
-    const code = document.getElementById('step4TrackingCode')?.textContent || 'TS/2026/0413';
-    const link = window.location.origin + '<?= base_url('/verification') ?>?code=' + encodeURIComponent(code);
+    const code = document.getElementById('step4TrackingCode')?.textContent || '';
+    if (!code) return;
+    const link = '<?= base_url('/verification') ?>?code=' + encodeURIComponent(code);
     if (navigator.clipboard) {
         navigator.clipboard.writeText(link);
     }

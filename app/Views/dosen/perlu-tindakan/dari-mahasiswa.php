@@ -66,7 +66,6 @@ $defaultRole = $defaultRole ?? '';
                             <span><?= e($card['nim']) ?></span>
                             <span class="dpm-sep" aria-hidden="true">•</span>
                             <span><?= e($card['class']) ?></span>
-                            <span class="dpm-route"><?= e($card['route_label']) ?></span>
                         </div>
 
                         <p class="dpm-date">Diajukan <?= e($card['submitted_label']) ?></p>
@@ -99,7 +98,7 @@ $defaultRole = $defaultRole ?? '';
                                     <span>Alihkan ke TU</span>
                                 </a>
                                 <a href="<?= e(base_url('/dosen/perlu-tindakan/dari-mahasiswa/' . (int) $card['id'])) ?>" class="dpt-btn dpt-btn-review">Tinjau</a>
-                                <a href="<?= e(base_url('/dosen/perlu-tindakan/dari-mahasiswa/' . (int) $card['id'] . '?modal=pin')) ?>" class="btn btn-primary dpt-btn dpt-btn-sign dpm-detail-action">
+                                <a href="<?= e(base_url('/dosen/perlu-tindakan/dari-mahasiswa/' . (int) $card['id'] . '?modal=signature-preview')) ?>" class="btn btn-primary dpt-btn dpt-btn-sign dpm-detail-action">
                                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>
                                     <span>Tanda Tangani</span>
                                 </a>

@@ -1,14 +1,8 @@
 <?php
 $currentPath = (new \Core\Request())->getPath();
-$currentUser = auth_user();
 
 $isPerluTindakanActive = str_starts_with($currentPath, '/dosen/perlu-tindakan') || str_starts_with($currentPath, '/dosen/action');
 $isPengaturanActive = str_starts_with($currentPath, '/dosen/pengaturan') || str_starts_with($currentPath, '/settings');
-
-// Resolusi profil Dosen untuk footer
-$userName = $currentUser['name'] ?? 'Ir. Hendra Wijaya, M.T.';
-$unitName = $currentUser['unit_name'] ?? 'Kaprodi TI';
-$roleSubtitle = 'Dosen · ' . $unitName;
 ?>
 <aside class="sidebar">
     <div class="sidebar-logo">
@@ -107,24 +101,4 @@ $roleSubtitle = 'Dosen · ' . $unitName;
             </a>
         </li>
     </ul>
-
-    <!-- Footer Profil Dosen (Figma Node #479:1001 - #479:1012) -->
-    <div class="sidebar-footer">
-        <div class="sidebar-user">
-            <div class="sidebar-avatar">
-                <img src="<?= asset('assets/icons/icon_sidebar_user.svg') ?>" alt="" style="width: 14px; height: 14px; filter: brightness(0) invert(1);">
-            </div>
-            <div class="sidebar-user-info">
-                <div class="sidebar-user-name" title="<?= e($userName) ?>"><?= e($userName) ?></div>
-                <div class="sidebar-user-prodi" style="color: #F6FBFF; font-size: 12px;"><?= e($roleSubtitle) ?></div>
-            </div>
-        </div>
-        <form action="<?= base_url('/logout') ?>" method="POST" class="sidebar-logout-form">
-            <?= csrf_field() ?>
-            <button type="submit" class="sidebar-logout-btn">
-                <img src="<?= asset('assets/icons/icon_logout.svg') ?>" alt="" style="width: 16px; height: 16px; opacity: 0.7;">
-                <span>Keluar</span>
-            </button>
-        </form>
-    </div>
 </aside>

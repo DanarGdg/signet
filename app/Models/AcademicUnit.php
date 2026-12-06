@@ -8,8 +8,47 @@ use Core\Model;
 class AcademicUnit extends Model {
     protected string $table = 'academic_units';
 
+    /**
+     * Memformat nama Unit Akademik dengan prefiks 'Jurusan '/'Prodi ' tanpa duplikasi
+     * bila nama unit sudah diawali 'Jurusan', 'Prodi', atau 'Program Studi'.
+     */
+    public static function formatDisplayLabel(string $unitName, string $unitType = '', string $fallbackScope = ''): string {
+        $cleanName = trim($unitName);
+        if ($cleanName === '') {
+            return '';
+        }
+
+        if (preg_match('/^(jurusan|prodi|program\s+studi)\b/i', $cleanName)) {
+            return $cleanName;
+        }
+
+        $normalizedType = strtolower(trim($unitType));
+        $normalizedScope = strtolower(trim($fallbackScope));
+        $prefixSource = in_array($normalizedType, [DocumentType::REVIEW_SCOPE_JURUSAN, DocumentType::REVIEW_SCOPE_PRODI], true)
+            ? $normalizedType
+            : $normalizedScope;
+
+        $prefix = match ($prefixSource) {
+            DocumentType::REVIEW_SCOPE_JURUSAN => 'Jurusan ',
+            DocumentType::REVIEW_SCOPE_PRODI   => 'Prodi ',
+            default                            => '',
+        };
+
+        return $prefix . $cleanName;
+    }
+
     public function getActiveUnits(): array {
         $stmt = $this->db->query("SELECT * FROM {$this->table} WHERE is_active = 1 ORDER BY type ASC, name ASC");
+        return $stmt->fetchAll() ?: [];
+    }
+
+    public function getActiveProdis(): array {
+        $stmt = $this->db->query("
+            SELECT *
+            FROM {$this->table}
+            WHERE type = 'prodi' AND is_active = 1
+            ORDER BY name ASC
+        ");
         return $stmt->fetchAll() ?: [];
     }
 
@@ -24,9 +63,10 @@ class AcademicUnit extends Model {
                        FROM lecturers l
                        WHERE l.academic_unit_id = au.id
                          AND (
-                             LOWER(TRIM(l.position)) IN ('kajur', 'ketua jurusan')
+                             LOWER(TRIM(l.position)) IN ('kajur', 'ketua jurusan', 'kepala jurusan')
                              OR LOWER(TRIM(l.position)) LIKE 'kajur %'
                              OR LOWER(TRIM(l.position)) LIKE 'ketua jurusan %'
+                             OR LOWER(TRIM(l.position)) LIKE 'kepala jurusan %'
                          )
                    ) THEN 1 ELSE 0 END AS has_kajur,
                    CASE WHEN au.type = 'prodi' AND EXISTS (
@@ -34,10 +74,12 @@ class AcademicUnit extends Model {
                        FROM lecturers l
                        WHERE l.academic_unit_id = au.id
                          AND (
-                             LOWER(TRIM(l.position)) IN ('kaprodi', 'ketua prodi', 'ketua program studi')
+                             LOWER(TRIM(l.position)) IN ('kaprodi', 'ketua prodi', 'ketua program studi', 'kepala prodi', 'kepala program studi')
                              OR LOWER(TRIM(l.position)) LIKE 'kaprodi %'
                              OR LOWER(TRIM(l.position)) LIKE 'ketua prodi %'
                              OR LOWER(TRIM(l.position)) LIKE 'ketua program studi %'
+                             OR LOWER(TRIM(l.position)) LIKE 'kepala prodi %'
+                             OR LOWER(TRIM(l.position)) LIKE 'kepala program studi %'
                          )
                    ) THEN 1 ELSE 0 END AS has_kaprodi
             FROM {$this->table} au
@@ -186,7 +228,7 @@ class AcademicUnit extends Model {
             JOIN {$this->table} j ON p.parent_id = j.id
             LEFT JOIN students s ON s.academic_unit_id = p.id
             WHERE p.parent_id = :jurusan_id AND p.type = 'prodi' AND p.is_active = 1
-            GROUP BY p.id
+            GROUP BY p.id, j.name, j.code
             ORDER BY p.id ASC
         ");
         $stmt->execute(['jurusan_id' => $jurusanId]);
@@ -361,7 +403,7 @@ class AcademicUnit extends Model {
             $typeMarks = $this->idPlaceholders($typeIds);
 
             $stmt = $this->db->prepare("
-                SELECT DISTINCT d.id
+                SELECT d.id
                 FROM documents d
                 WHERE d.applicant_academic_unit_id IN ({$unitMarks})
                    OR d.document_type_id IN ({$typeMarks})
@@ -401,7 +443,7 @@ class AcademicUnit extends Model {
             $documentMarks = $this->idPlaceholders($documentIds);
 
             $stmt = $this->db->prepare("
-                SELECT DISTINCT dt.id
+                SELECT dt.id
                 FROM document_templates dt
                 WHERE dt.academic_unit_id IN ({$unitMarks})
                    OR dt.document_type_id IN ({$typeMarks})
@@ -446,10 +488,16 @@ class AcademicUnit extends Model {
             $this->deleteRows('documents', 'id', $documentIds);
             $this->deleteRows('document_types', 'id', $typeIds);
             $this->deleteRows('positions', 'academic_unit_id', $unitIds);
-            $this->deleteRows('audit_logs', 'academic_unit_id', $unitIds);
-            $this->deleteRows('audit_logs', 'document_id', $documentIds);
-            $this->deleteRows('audit_logs', 'user_id', $userIds);
+            $this->db->exec("SELECT set_config('signet.allow_maintenance', 'on', true)");
+            try {
+                $this->deleteRows('audit_logs', 'academic_unit_id', $unitIds);
+                $this->deleteRows('audit_logs', 'document_id', $documentIds);
+                $this->deleteRows('audit_logs', 'user_id', $userIds);
+            } finally {
+                $this->db->exec("SELECT set_config('signet.allow_maintenance', '', true)");
+            }
             $this->deleteRows('admin_import_batches', 'created_by', $userIds);
+            $this->deleteRows('user_signature_credentials', 'user_id', $userIds);
             $this->deleteRows('students', 'user_id', $userIds);
             $this->deleteRows('lecturers', 'user_id', $userIds);
             $this->deleteRows('staff', 'user_id', $userIds);

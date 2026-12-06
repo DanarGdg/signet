@@ -35,23 +35,13 @@ class RiwayatController extends Controller {
         $perPage = 10;
 
         // Ambil data riwayat audit
-        if ($request->input('empty') === '1') {
-            $history = [
-                'items'       => [],
-                'total'       => 0,
-                'page'        => 1,
-                'per_page'    => $perPage,
-                'total_pages' => 1,
-            ];
-        } else {
-            $history = $this->documentModel->getAuditHistoryForLecturer(
-                $userId,
-                $search !== '' ? $search : null,
-                $period,
-                $page,
-                $perPage
-            );
-        }
+        $history = $this->documentModel->getAuditHistoryForLecturer(
+            $userId,
+            $search !== '' ? $search : null,
+            $period,
+            $page,
+            $perPage
+        );
 
         $this->render('dosen.riwayat.index', [
             'title'       => 'Riwayat',

@@ -43,8 +43,8 @@ class DosenDashboard extends Model {
             SELECT COUNT(*) 
             FROM signatures 
             WHERE user_id = :uid 
-              AND MONTH(signed_at) = MONTH(CURRENT_DATE) 
-              AND YEAR(signed_at) = YEAR(CURRENT_DATE)
+              AND EXTRACT(MONTH FROM signed_at) = EXTRACT(MONTH FROM CURRENT_DATE) 
+              AND EXTRACT(YEAR FROM signed_at) = EXTRACT(YEAR FROM CURRENT_DATE)
         ");
         $signedStmt->execute(['uid' => $userId]);
         $signedThisMonth = (int) $signedStmt->fetchColumn();
@@ -68,7 +68,7 @@ class DosenDashboard extends Model {
                 CASE WHEN das.action_type = 'verify' THEN 'ACC' ELSE 'Tanda tangan' END AS action_label,
                 das.action_type,
                 d.created_at,
-                TIMESTAMPDIFF(DAY, d.created_at, NOW()) AS waiting_days
+                FLOOR(EXTRACT(EPOCH FROM (NOW() - d.created_at)) / 86400)::int AS waiting_days
             FROM document_approval_steps das
             JOIN documents d ON das.document_id = d.id
             LEFT JOIN users u ON d.applicant_user_id = u.id
@@ -125,7 +125,7 @@ class DosenDashboard extends Model {
                       )
                   )
               )
-              AND d.created_at < DATE_SUB(NOW(), INTERVAL 2 DAY)
+              AND d.created_at < NOW() - INTERVAL '2 days'
         ");
         $olderStmt->execute(['uid' => $userId]);
         $olderCount = (int) $olderStmt->fetchColumn();
@@ -162,7 +162,7 @@ class DosenDashboard extends Model {
                 d.current_step,
                 d.status,
                 d.created_at,
-                TIMESTAMPDIFF(DAY, d.created_at, NOW()) AS waiting_days
+                FLOOR(EXTRACT(EPOCH FROM (NOW() - d.created_at)) / 86400)::int AS waiting_days
             FROM document_approval_steps das
             JOIN documents d ON das.document_id = d.id
             JOIN document_types dt ON d.document_type_id = dt.id
@@ -210,7 +210,7 @@ class DosenDashboard extends Model {
                 d.current_step,
                 d.status,
                 d.created_at,
-                TIMESTAMPDIFF(DAY, d.created_at, NOW()) AS waiting_days
+                FLOOR(EXTRACT(EPOCH FROM (NOW() - d.created_at)) / 86400)::int AS waiting_days
             FROM document_approval_steps das
             JOIN documents d ON das.document_id = d.id
             JOIN document_types dt ON d.document_type_id = dt.id
@@ -322,7 +322,7 @@ class DosenDashboard extends Model {
                 COALESCE(s.class_name, 'TI') AS class,
                 'Langsung ke dosen' AS route_label,
                 d.created_at,
-                TIMESTAMPDIFF(HOUR, d.created_at, NOW()) AS waiting_hours,
+                FLOOR(EXTRACT(EPOCH FROM (NOW() - d.created_at)) / 3600)::int AS waiting_hours,
                 das.role_label AS role,
                 das.step_order,
                 d.current_step
@@ -388,8 +388,8 @@ class DosenDashboard extends Model {
                 das.action_type,
                 das.status AS step_status,
                 das.decision_note,
-                TIMESTAMPDIFF(DAY, d.created_at, NOW()) AS waiting_days,
-                TIMESTAMPDIFF(HOUR, d.created_at, NOW()) AS waiting_hours
+                FLOOR(EXTRACT(EPOCH FROM (NOW() - d.created_at)) / 86400)::int AS waiting_days,
+                FLOOR(EXTRACT(EPOCH FROM (NOW() - d.created_at)) / 3600)::int AS waiting_hours
             FROM documents d
             JOIN document_types dt ON d.document_type_id = dt.id
             JOIN document_approval_steps das ON das.document_id = d.id
@@ -413,6 +413,10 @@ class DosenDashboard extends Model {
         $doc['id'] = (int) $doc['id'];
         $doc['waiting_days'] = (int) $doc['waiting_days'];
         $doc['waiting_hours'] = (int) $doc['waiting_hours'];
+
+        $hasApprovedDosenStep = \App\Services\DocumentWorkflow::hasApprovedNonStaffStep($this->db, $documentId);
+        $doc['can_request_revision'] = in_array((string) ($doc['document_status'] ?? ''), ['in_verification', 'waiting_signature'], true)
+            && !$hasApprovedDosenStep;
 
         // Format tanggal Indonesia
         $doc['submitted_date'] = $this->formatIndoDate($doc['created_at']);
@@ -454,7 +458,14 @@ class DosenDashboard extends Model {
 
         $doc['checked_by']   = $audit['name'] ?? 'Staff TU';
         $doc['checked_date'] = !empty($audit['created_at']) ? $this->formatIndoDate($audit['created_at']) : $doc['submitted_date'];
-        $doc['check_note']   = $audit['description'] ?? 'Format berkas lengkap dan sesuai.';
+        $rawAuditDesc = trim((string) ($audit['description'] ?? ''));
+        if ($rawAuditDesc === '' || $rawAuditDesc === 'Staff TU meneruskan dokumen.') {
+            $doc['check_note'] = '';
+        } elseif (str_starts_with($rawAuditDesc, 'Staff TU meneruskan dokumen: ')) {
+            $doc['check_note'] = trim(substr($rawAuditDesc, strlen('Staff TU meneruskan dokumen: ')));
+        } else {
+            $doc['check_note'] = $rawAuditDesc;
+        }
 
         // Timeline alur dokumen
         $allStepsStmt = $this->db->prepare("
@@ -481,15 +492,6 @@ class DosenDashboard extends Model {
             'state'       => 'done',
             'action_type' => 'submit',
         ];
-
-        if ($doc['route_type'] === 'pejabat') {
-            $timeline[] = [
-                'label'       => 'Diperiksa TU',
-                'name'        => $doc['checked_by'] . (!empty($doc['checked_date']) ? ', ' . $doc['checked_date'] : ''),
-                'state'       => 'done',
-                'action_type' => 'verify_tu',
-            ];
-        }
 
         foreach ($allSteps as $st) {
             $state = 'pending';
@@ -586,18 +588,40 @@ class DosenDashboard extends Model {
         $isNested = $this->db->inTransaction();
         if (!$isNested) {
             $this->db->beginTransaction();
+            $this->db->exec("SELECT set_config('signet.audit_logged', '1', true)");
         }
 
         try {
+            $docStmt = $this->db->prepare("
+                SELECT d.id, d.applicant_user_id, d.created_by, d.applicant_academic_unit_id,
+                       COALESCE(s.academic_unit_id, d.applicant_academic_unit_id) AS effective_unit_id
+                FROM documents d
+                LEFT JOIN students s ON s.user_id = d.applicant_user_id
+                WHERE d.id = :id
+                LIMIT 1
+            ");
+            $docStmt->execute(['id' => $documentId]);
+            $docRow = $docStmt->fetch(PDO::FETCH_ASSOC) ?: [];
+
+            $actorStmt = $this->db->prepare("
+                SELECT COALESCE(l.name, u.email, 'Dosen') AS actor_name
+                FROM users u
+                LEFT JOIN lecturers l ON l.user_id = u.id
+                WHERE u.id = :uid
+                LIMIT 1
+            ");
+            $actorStmt->execute(['uid' => $actorUserId]);
+            $actorName = (string) ($actorStmt->fetchColumn() ?: 'Dosen');
+
             $upd = $this->db->prepare("
                 UPDATE documents 
                 SET route_type = 'pejabat',
                     status = 'checking_staff',
-                    current_step = 1,
+                    current_step = 0,
                     notes = CASE 
                         WHEN notes IS NOT NULL AND notes != '' 
-                        THEN CONCAT(notes, '\n[Dialihkan ke TU oleh Dosen]: ', :note) 
-                        ELSE CONCAT('[Dialihkan ke TU oleh Dosen]: ', :note2) 
+                        THEN CONCAT(notes, E'\n[Dialihkan ke TU oleh Dosen]: ', CAST(:note AS TEXT)) 
+                        ELSE CONCAT('[Dialihkan ke TU oleh Dosen]: ', CAST(:note2 AS TEXT)) 
                     END,
                     updated_at = NOW()
                 WHERE id = :id
@@ -607,6 +631,24 @@ class DosenDashboard extends Model {
                 'note2' => $note,
                 'id'    => $documentId,
             ]);
+
+            // Hapus langkah dosen tujuan lama dan sisipkan langkah aktif Staff TU (step_order = 0)
+            $this->db->prepare("DELETE FROM document_approval_steps WHERE document_id = :id AND role_type != 'staff_tu'")
+                ->execute(['id' => $documentId]);
+
+            $this->db->prepare("
+                INSERT INTO document_approval_steps (
+                    document_id, step_order, approver_user_id, role_type, role_label, action_type, status, created_at
+                ) VALUES (
+                    :doc_id, 0, NULL, 'staff_tu', 'Staff TU (Pemeriksaan Awal)', 'verify', 'pending', NOW()
+                )
+                ON CONFLICT (document_id, step_order) DO UPDATE SET
+                    status = 'pending',
+                    approver_user_id = NULL,
+                    rejection_reason = NULL,
+                    decision_note = NULL,
+                    action_at = NULL
+            ")->execute(['doc_id' => $documentId]);
 
             // Audit log
             $audit = $this->db->prepare("
@@ -619,17 +661,57 @@ class DosenDashboard extends Model {
                 'desc'   => "Dosen mengalihkan dokumen ke Staff TU: {$note}",
             ]);
 
-            // Notifikasi ke Staff TU
-            $staffUsers = $this->db->query("SELECT user_id FROM staff LIMIT 3")->fetchAll(PDO::FETCH_ASSOC);
+            // Notifikasi ke Staff TU Prodi pemohon & Jurusan induknya
+            $unitId = (int) ($docRow['effective_unit_id'] ?? 0);
+            $staffUserIds = [];
+            if ($unitId > 0) {
+                $staffStmt = $this->db->prepare("
+                    SELECT st.user_id
+                    FROM staff st
+                    JOIN users u ON u.id = st.user_id
+                    WHERE u.role = 'staff_tu'
+                      AND u.is_active = 1
+                      AND (
+                          st.academic_unit_id = :unit_id
+                          OR st.academic_unit_id = (
+                              SELECT parent_id FROM academic_units WHERE id = :unit_parent_id AND type = 'prodi' LIMIT 1
+                          )
+                      )
+                ");
+                $staffStmt->execute([
+                    'unit_id'        => $unitId,
+                    'unit_parent_id' => $unitId,
+                ]);
+                $staffUserIds = array_map('intval', $staffStmt->fetchAll(PDO::FETCH_COLUMN));
+            }
+            if ($staffUserIds === []) {
+                $staffUserIds = array_map('intval', $this->db->query("
+                    SELECT st.user_id FROM staff st JOIN users u ON u.id = st.user_id
+                    WHERE u.role = 'staff_tu' AND u.is_active = 1 LIMIT 3
+                ")->fetchAll(PDO::FETCH_COLUMN));
+            }
+
             $notif = $this->db->prepare("
                 INSERT INTO notifications (user_id, document_id, title, message, created_at)
-                VALUES (:uid, :doc_id, 'Dokumen Masuk dari Pengalihan Dosen', :msg, NOW())
+                VALUES (:uid, :doc_id, :title, :msg, NOW())
             ");
-            foreach ($staffUsers as $stf) {
+            foreach (array_unique($staffUserIds) as $stfUid) {
                 $notif->execute([
-                    'uid'    => (int) $stf['user_id'],
+                    'uid'    => $stfUid,
                     'doc_id' => $documentId,
-                    'msg'    => "Dokumen dialihkan ke loket Staff TU: {$note}",
+                    'title'  => 'Dokumen Masuk dari Pengalihan Dosen',
+                    'msg'    => "Dokumen dialihkan ke loket Staff TU oleh {$actorName}: {$note}",
+                ]);
+            }
+
+            // Notifikasi ke Mahasiswa (pemohon / pembuat dokumen)
+            $applicantUid = (int) ($docRow['applicant_user_id'] ?? $docRow['created_by'] ?? 0);
+            if ($applicantUid > 0) {
+                $notif->execute([
+                    'uid'    => $applicantUid,
+                    'doc_id' => $documentId,
+                    'title'  => 'Dokumen Dialihkan ke Staff TU',
+                    'msg'    => "Pengajuan Anda dialihkan ke Staff TU oleh {$actorName}: {$note}",
                 ]);
             }
 

@@ -1,9 +1,5 @@
 <?php
-/** @var array $currentUser */
 $currentPath = (new \Core\Request())->getPath();
-$currentUser = auth_user();
-$adminName = $currentUser['name'] ?? 'Aulia Rahma';
-$adminNip = $currentUser['nim_nip'] ?? '-';
 $isPenggunaActive = str_starts_with($currentPath, '/admin/pengguna');
 ?>
 <aside class="sidebar">
@@ -78,33 +74,4 @@ $isPenggunaActive = str_starts_with($currentPath, '/admin/pengguna');
             </a>
         </li>
     </ul>
-
-    <!-- Footer Sidebar: Akun Master Admin & Keluar (Figma #395:51) -->
-    <div class="sidebar-footer">
-        <div class="sidebar-user">
-            <div class="sidebar-avatar">
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                    <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
-                    <circle cx="12" cy="7" r="4"></circle>
-                </svg>
-            </div>
-            <div class="sidebar-user-info">
-                <span class="sidebar-user-name"><?= e($adminName) ?></span>
-                <span class="sidebar-user-nim"><?= e($adminNip) ?></span>
-                <span class="sidebar-user-prodi">Master Admin · Seluruh jurusan</span>
-            </div>
-        </div>
-
-        <form action="<?= base_url('/logout') ?>" method="POST" class="sidebar-logout-form">
-            <?= csrf_field() ?>
-            <button type="submit" class="sidebar-logout-btn">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                    <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path>
-                    <polyline points="16 17 21 12 16 7"></polyline>
-                    <line x1="21" y1="12" x2="9" y2="12"></line>
-                </svg>
-                <span>Keluar</span>
-            </button>
-        </form>
-    </div>
 </aside>

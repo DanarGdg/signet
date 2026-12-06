@@ -12,6 +12,7 @@ use Throwable;
 class DocumentWorkflowTest {
     private PDO $db;
     private array $cleanupDocIds = [];
+    private array $cleanupFiles = [];
 
     public function __construct() {
         $db = Database::getInstance()->getConnection();
@@ -25,11 +26,15 @@ class DocumentWorkflowTest {
         $results = [];
         $methods = [
             'testPejabatSubmissionCycleAndFinalization',
+            'testFinalDigitalSignStampsPdfRecordsFinalVersionAndActualSha256Hash',
+            'testFinalDigitalSignRejectsMissingAcademicUnitWithoutFallback',
+            'testCliQrVerificationUrlUsesConfiguredBaseUrlNotLocalhost',
             'testRevisionCycle',
             'testRejectionAndWithdrawal',
             'testAtomicRollbackOnSignatureFailure',
             'testInvalidPinRejection',
             'testSelfSignCycle',
+            'testStaffTuStepPersistedOnPejabatSubmissionAndNotOnNonStaffScopes',
         ];
 
         foreach ($methods as $method) {
@@ -49,20 +54,32 @@ class DocumentWorkflowTest {
 
     private function setUp(): void {
         $this->cleanupDocIds = [];
+        $this->cleanupFiles = [];
     }
 
     private function tearDown(): void {
         if (!empty($this->cleanupDocIds)) {
             $inClause = implode(',', array_map('intval', $this->cleanupDocIds));
-            $this->db->exec("DELETE FROM letter_numbers WHERE document_id IN ({$inClause})");
-            $this->db->exec("DELETE FROM document_versions WHERE document_id IN ({$inClause})");
-            $this->db->exec("DELETE FROM document_approval_steps WHERE document_id IN ({$inClause})");
-            $this->db->exec("DELETE FROM signatures WHERE document_id IN ({$inClause})");
-            $this->db->exec("DELETE FROM notifications WHERE document_id IN ({$inClause})");
-            $this->db->exec("DELETE FROM audit_logs WHERE document_id IN ({$inClause})");
-            $this->db->exec("DELETE FROM documents WHERE id IN ({$inClause})");
+            $this->db->exec("SELECT set_config('signet.allow_maintenance', 'on', false)");
+            try {
+                $this->db->exec("DELETE FROM letter_numbers WHERE document_id IN ({$inClause})");
+                $this->db->exec("DELETE FROM document_versions WHERE document_id IN ({$inClause})");
+                $this->db->exec("DELETE FROM document_approval_steps WHERE document_id IN ({$inClause})");
+                $this->db->exec("DELETE FROM signatures WHERE document_id IN ({$inClause})");
+                $this->db->exec("DELETE FROM notifications WHERE document_id IN ({$inClause})");
+                $this->db->exec("DELETE FROM audit_logs WHERE document_id IN ({$inClause})");
+                $this->db->exec("DELETE FROM documents WHERE id IN ({$inClause})");
+            } finally {
+                $this->db->exec("SELECT set_config('signet.allow_maintenance', '', false)");
+            }
             $this->cleanupDocIds = [];
         }
+        foreach ($this->cleanupFiles as $file) {
+            if (is_file($file)) {
+                @unlink($file);
+            }
+        }
+        $this->cleanupFiles = [];
     }
 
     /**
@@ -157,7 +174,7 @@ class DocumentWorkflowTest {
         );
 
         $this->assertNotEmpty($letterNumber, "Nomor surat resmi harus dialokasikan");
-        $this->assertRegExp('/^PNJ\/TI\/\d{4}\/\d{4}$/', $letterNumber, "Format nomor surat resmi harus sesuai");
+        $this->assertRegExp('/^\d{4}\/TI\/SK-AKTIF\/[IVX]+\/\d{4}$/', $letterNumber, "Format nomor surat resmi harus mengikuti letter_format unit TI");
 
         // Verifikasi dokumen final
         $doc = $this->getDocument($docId);
@@ -174,6 +191,173 @@ class DocumentWorkflowTest {
         $this->assertEquals('digital', $sig['signature_type'], "signature_type harus 'digital'");
         $this->assertEquals(4, (int)$sig['user_id'], "user_id penandatangan harus 4");
         $this->assertEquals($sigHash, $sig['signature_hash'], "signature_hash harus sesuai");
+    }
+
+    /**
+     * Uji pengesahan akhir Tanda Tangan Digital dengan berkas PDF fisik:
+     * menstempel PDF, mencatat versi final di document_versions, dan menyimpan hash SHA-256 aktual.
+     */
+    public function testFinalDigitalSignStampsPdfRecordsFinalVersionAndActualSha256Hash(): void {
+        $subCode = 'TEST-WF-PDF-' . bin2hex(random_bytes(4));
+        $relDraftPath = 'storage/uploads/documents/test_draft_' . $subCode . '.pdf';
+        $absDraftPath = BASE_PATH . '/public/' . $relDraftPath;
+        if (!is_dir(dirname($absDraftPath))) {
+            mkdir(dirname($absDraftPath), 0777, true);
+        }
+        $this->cleanupFiles[] = $absDraftPath;
+
+        // Buat PDF uji dengan penanda {{nomor_surat}}, {{ttd_kajur}}, dan {{qr_verifikasi}}
+        $pdfLibPath = str_replace('\\', '/', BASE_PATH . '/node_modules/pdf-lib');
+        $nodeScript = <<<JS
+const fs = require('fs');
+const { PDFDocument, StandardFonts } = require('{$pdfLibPath}');
+(async () => {
+    const doc = await PDFDocument.create();
+    const page = doc.addPage([595, 842]);
+    const font = await doc.embedFont(StandardFonts.Helvetica);
+    page.drawText('Nomor: {{nomor_surat}}', { x: 100, y: 700, size: 11, font });
+    page.drawText('{{ttd_kajur}}', { x: 360, y: 200, size: 10, font });
+    page.drawText('{{qr_verifikasi}}', { x: 80, y: 120, size: 10, font });
+    fs.writeFileSync(process.argv[2], await doc.save());
+})();
+JS;
+        $tmpJs = sys_get_temp_dir() . '/gen_test_pdf_' . bin2hex(random_bytes(4)) . '.js';
+        file_put_contents($tmpJs, $nodeScript);
+        $this->cleanupFiles[] = $tmpJs;
+        $cmd = 'node ' . escapeshellarg($tmpJs) . ' ' . escapeshellarg($absDraftPath) . ' 2>&1';
+        exec($cmd, $out, $code);
+        if ($code !== 0 || !is_file($absDraftPath)) {
+            throw new RuntimeException('Gagal membuat PDF uji: ' . implode("\n", $out));
+        }
+
+        $routeSteps = [
+            [
+                'step_order'       => 1,
+                'approver_user_id' => 4, // Kajur
+                'role_type'        => 'penandatangan',
+                'role_label'       => 'Kajur',
+                'action_type'      => 'sign',
+            ],
+        ];
+
+        $docId = DocumentWorkflow::createSubmission(
+            [
+                'submission_code'            => $subCode,
+                'title'                      => 'Uji Stempel PDF Final & SHA-256',
+                'subject'                    => 'Verifikasi Hash SHA-256',
+                'document_type_id'           => 1,
+                'created_by'                 => 1,
+                'applicant_type'             => 'mahasiswa',
+                'applicant_user_id'          => 1,
+                'applicant_academic_unit_id' => 2,
+                'route_type'                 => 'pejabat',
+                'status'                     => 'draft',
+            ],
+            $routeSteps,
+            1,
+            $relDraftPath,
+            (int) filesize($absDraftPath)
+        );
+        $this->cleanupDocIds[] = $docId;
+
+        DocumentWorkflow::submitDraft($docId, 1);
+        DocumentWorkflow::forwardByStaff($docId, 2, null, 'Diteruskan ke Kajur');
+
+        $placeholderHash = hash('sha256', $subCode . '-PLACEHOLDER');
+        $letterNumber = DocumentWorkflow::signStep(
+            $docId,
+            1,
+            4,
+            'password123',
+            $placeholderHash,
+            ['decision_note' => 'Disahkan final']
+        );
+
+        $this->assertRegExp('/^\d{4}\/TI\/SK-AKTIF\/[IVX]+\/\d{4}$/', $letterNumber, "Nomor surat resmi harus mengikuti pola unit TI");
+
+        $doc = $this->getDocument($docId);
+        $this->assertEquals('signed', $doc['status'], "Status dokumen harus 'signed'");
+        $this->assertTrue($doc['file_path'] !== $relDraftPath, "file_path harus diperbarui ke berkas PDF final terstempel");
+
+        $absFinalPath = BASE_PATH . '/public/' . ltrim((string) $doc['file_path'], '/');
+        if (is_file($absFinalPath)) {
+            $this->cleanupFiles[] = $absFinalPath;
+        }
+        $this->assertTrue(is_file($absFinalPath) && filesize($absFinalPath) > 0, "Berkas PDF final terstempel harus ada di disk");
+
+        $actualSha256 = hash_file('sha256', $absFinalPath);
+        $sig = $this->getSignature($docId);
+        $this->assertNotNull($sig, "Bukti tanda tangan harus tercatat");
+        $this->assertEquals($actualSha256, $sig['signature_hash'], "signature_hash wajib menyimpan hash SHA-256 aktual dari berkas PDF final");
+        $this->assertTrue($sig['signature_hash'] !== $placeholderHash, "signature_hash tidak boleh memakai hash placeholder");
+
+        $ver = $this->getLatestVersion($docId);
+        $this->assertEquals(2, (int) $ver['version_number'], "Versi berkas final harus tercatat sebagai versi baru (2)");
+        $this->assertEquals(1, (int) $ver['is_final'], "Versi berkas final wajib memiliki is_final = 1");
+        $this->assertEquals($doc['file_path'], $ver['file_path'], "Versi berkas final harus menunjuk ke berkas PDF final");
+
+        $stampJs = file_get_contents(BASE_PATH . '/bin/stamp_pdf.js') ?: '';
+        $this->assertTrue(strpos($stampJs, 'http://localhost:8000') === false, "bin/stamp_pdf.js tidak boleh meng-hardcode http://localhost:8000");
+    }
+
+    /**
+     * Uji bahwa finalisasi mewajibkan Unit Akademik penerbit tanpa fallback statis ID 2.
+     */
+    public function testFinalDigitalSignRejectsMissingAcademicUnitWithoutFallback(): void {
+        $subCode = 'TEST-WF-NOUNIT-' . bin2hex(random_bytes(4));
+        $routeSteps = [
+            [
+                'step_order'       => 1,
+                'approver_user_id' => 4,
+                'role_type'        => 'penandatangan',
+                'role_label'       => 'Kajur',
+                'action_type'      => 'sign',
+            ],
+        ];
+
+        $docId = DocumentWorkflow::createSubmission(
+            [
+                'submission_code'            => $subCode,
+                'title'                      => 'Uji Penolakan Tanpa Unit Akademik',
+                'subject'                    => 'Validasi Unit Penerbit',
+                'document_type_id'           => 1,
+                'created_by'                 => 4,
+                'applicant_type'             => 'mahasiswa',
+                'applicant_user_id'          => null,
+                'applicant_academic_unit_id' => 2,
+                'route_type'                 => 'pejabat',
+                'status'                     => 'draft',
+            ],
+            $routeSteps,
+            4,
+            'uploads/missing_unit_test.pdf',
+            1024
+        );
+        $this->cleanupDocIds[] = $docId;
+
+        DocumentWorkflow::submitDraft($docId, 4);
+        DocumentWorkflow::forwardByStaff($docId, 2, null, 'Diteruskan');
+
+        // Kosongkan unit akademik dokumen sebelum finalisasi untuk menguji penolakan tanpa fallback statis ID 2
+        $this->db->prepare("UPDATE documents SET applicant_academic_unit_id = NULL WHERE id = :id")
+            ->execute(['id' => $docId]);
+
+        $caught = false;
+        try {
+            DocumentWorkflow::signStep($docId, 1, 4, 'password123', hash('sha256', $subCode));
+        } catch (\RuntimeException $e) {
+            $caught = trim($e->getMessage()) !== '';
+        }
+        $this->assertTrue($caught, "Finalisasi tanpa Unit Akademik penerbit harus melempar RuntimeException tanpa fallback ID 2");
+    }
+
+    /**
+     * Uji bahwa URL QR verifikasi dokumen pada CLI memakai canonical base URL konfigurasi, bukan localhost.
+     */
+    public function testCliQrVerificationUrlUsesConfiguredBaseUrlNotLocalhost(): void {
+        $url = \App\Helpers\QrCodeHelper::formatQrPayload('PGJ-2026-0001', '0001/TI/SK-AKTIF/XI/2026');
+        $this->assertTrue(strpos($url, 'localhost') === false, "URL QR CLI tidak boleh mengarah ke localhost ({$url})");
+        $this->assertTrue(str_contains($url, '/verification?code='), "URL QR harus mengarah ke endpoint verifikasi");
     }
 
     /**
@@ -562,6 +746,85 @@ class DocumentWorkflowTest {
     private function assertRegExp(string $pattern, string $string, string $message = ''): void {
         if (!preg_match($pattern, $string)) {
             throw new RuntimeException($message . " (String '{$string}' tidak cocok dengan regex '{$pattern}')");
+        }
+    }
+
+    public function testStaffTuStepPersistedOnPejabatSubmissionAndNotOnNonStaffScopes(): void {
+        $subCode = 'TEST-WF-TU-' . bin2hex(random_bytes(4));
+        $docId = DocumentWorkflow::createSubmission(
+            [
+                'submission_code'            => $subCode,
+                'title'                      => 'Uji Persistensi Langkah Staff TU',
+                'subject'                    => 'Permohonan Magang Industri',
+                'document_type_id'           => 1,
+                'created_by'                 => 1,
+                'applicant_type'             => 'mahasiswa',
+                'applicant_user_id'          => 1,
+                'applicant_academic_unit_id' => 2,
+                'route_type'                 => 'pejabat',
+                'status'                     => 'checking_staff',
+            ],
+            [
+                [
+                    'step_order'       => 1,
+                    'approver_user_id' => 3,
+                    'role_type'        => 'verifikator',
+                    'role_label'       => 'Kaprodi',
+                    'action_type'      => 'verify',
+                ],
+                [
+                    'step_order'       => 2,
+                    'approver_user_id' => 4,
+                    'role_type'        => 'penandatangan',
+                    'role_label'       => 'Kajur',
+                    'action_type'      => 'sign',
+                ],
+            ],
+            1,
+            'uploads/test_tu_step.pdf',
+            1024
+        );
+        $this->cleanupDocIds[] = $docId;
+
+        $stmt = $this->db->prepare("SELECT * FROM document_approval_steps WHERE document_id = :id ORDER BY step_order ASC");
+        $stmt->execute(['id' => $docId]);
+        $steps = $stmt->fetchAll(PDO::FETCH_ASSOC);
+
+        if (count($steps) !== 3) {
+            throw new RuntimeException('Harus ada 3 baris tahapan (staff_tu + 2 pejabat), ditemukan ' . count($steps));
+        }
+        if ((int) $steps[0]['step_order'] !== 0 || $steps[0]['role_type'] !== 'staff_tu') {
+            throw new RuntimeException('Baris pertama harus step_order = 0 dan role_type = staff_tu.');
+        }
+        if ($steps[0]['role_label'] !== 'Staff TU (Pemeriksaan Awal)' || $steps[0]['action_type'] !== 'verify' || $steps[0]['status'] !== 'pending') {
+            throw new RuntimeException('Atribut baris staff_tu tidak sesuai.');
+        }
+
+        $subCodeSelf = 'TEST-WF-SELF-TU-' . bin2hex(random_bytes(4));
+        $selfDocId = DocumentWorkflow::createSubmission(
+            [
+                'submission_code'            => $subCodeSelf,
+                'title'                      => 'Uji Non-TU Mandiri',
+                'subject'                    => 'Surat Pernyataan',
+                'document_type_id'           => 8,
+                'created_by'                 => 1,
+                'applicant_type'             => 'mahasiswa',
+                'applicant_user_id'          => 1,
+                'applicant_academic_unit_id' => 2,
+                'route_type'                 => 'tanda_tangan_mandiri',
+                'status'                     => 'draft',
+            ],
+            [],
+            1,
+            'uploads/test_self_no_tu.pdf',
+            1024
+        );
+        $this->cleanupDocIds[] = $selfDocId;
+
+        $stmtSelf = $this->db->prepare("SELECT COUNT(*) FROM document_approval_steps WHERE document_id = :id AND role_type = 'staff_tu'");
+        $stmtSelf->execute(['id' => $selfDocId]);
+        if ((int) $stmtSelf->fetchColumn() !== 0) {
+            throw new RuntimeException('Tanda tangan mandiri tidak boleh membuat baris staff_tu.');
         }
     }
 }

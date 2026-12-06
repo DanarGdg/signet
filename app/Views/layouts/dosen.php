@@ -11,10 +11,10 @@
     <link rel="stylesheet" href="<?= asset('css/dosen.css') ?>">
     <link rel="stylesheet" href="<?= asset('css/dosen-dashboard.css') ?>">
     <link rel="stylesheet" href="<?= asset('css/dosen-notification-drawer.css') ?>">
-    <link rel="stylesheet" href="<?= asset('css/responsive.css') ?>">
     <?php foreach (($stylesheets ?? []) as $stylesheet): ?>
         <link rel="stylesheet" href="<?= asset($stylesheet) ?>">
     <?php endforeach; ?>
+    <link rel="stylesheet" href="<?= asset('css/responsive.css') ?>">
 </head>
 <body class="app-layout">
     <!-- Mobile Sidebar Backdrop Overlay -->

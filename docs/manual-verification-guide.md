@@ -1,6 +1,6 @@
 # Panduan Verifikasi Pengujian Manual Antarmuka Bebas Data Hardcoded
 
-Dokumen ini menyediakan panduan verifikasi klik manual langkah-demi-langkah bagi pengembang dan penguji untuk memvalidasi bahwa seluruh data pada antarmuka **Beranda Staff TU**, **Tanda Tangan Mandiri Mahasiswa**, dan **Riwayat & Log Audit Staff TU** telah 100% dinamis terintegrasi ke basis data MySQL `signet_v2` tanpa ada string fiktif atau data tiruan hardcoded.
+Dokumen ini menyediakan panduan verifikasi klik manual langkah-demi-langkah bagi pengembang dan penguji untuk memvalidasi bahwa seluruh data pada antarmuka **Beranda Staff TU**, **Tanda Tangan Mandiri Mahasiswa**, dan **Riwayat & Log Audit Staff TU** telah 100% dinamis terintegrasi ke basis data PostgreSQL `signet_db` tanpa ada string fiktif atau data tiruan hardcoded.
 
 ---
 
@@ -10,8 +10,8 @@ Dokumen ini menyediakan panduan verifikasi klik manual langkah-demi-langkah bagi
    ```bash
    php -S localhost:8000 -t public
    ```
-2. **Pastikan Basis Data MySQL Aktif:**
-   - Basis data: `signet_v2`
+2. **Pastikan Basis Data PostgreSQL Aktif:**
+   - Basis data: `signet_db` (port `5432`)
    - Kredensial akun uji:
      * **Staff TU**: `stafftu@politeknik.ac.id` / `password123`
      * **Mahasiswa**: `mahasiswa@politeknik.ac.id` / `password123`
@@ -37,7 +37,7 @@ Dokumen ini menyediakan panduan verifikasi klik manual langkah-demi-langkah bagi
      * **Menunggu Pejabat**
      * **Pengajuan dalam Proses**
      * **Permintaan Dosen**
-     mencerminkan jumlah baris nyata pada basis data `signet_v2` sesuai lingkup unit akademik staf.
+     mencerminkan jumlah baris nyata pada basis data `signet_db` sesuai lingkup unit akademik staf.
 6. **Verifikasi Banner Peringatan Tertunda:**
    - [x] Jika tidak ada dokumen berstatus `checking_staff` yang berumur > 48 jam, banner peringatan tidak muncul (bebas *false alarm*).
    - [x] Jika ada dokumen tertunda > 2 hari, banner peringatan muncul dengan jumlah dokumen yang tepat.

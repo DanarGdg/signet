@@ -14,6 +14,11 @@
         let currentSigMethod = 'canvas';
         let isDrawing = false;
         let hasDrawn = false;
+        let isUploadValid = false;
+
+        const ALLOWED_SIG_TYPES = ['image/png', 'image/jpeg', 'image/jpg', 'image/webp'];
+        const ALLOWED_SIG_EXTS = ['png', 'jpg', 'jpeg', 'webp'];
+        const MAX_SIG_SIZE_BYTES = 2 * 1024 * 1024;
 
         const methodInput = document.getElementById('signature_method');
         const dataInput = document.getElementById('signature_data');
@@ -31,12 +36,14 @@
         const previewImg = document.getElementById('upload-preview-img');
         const previewName = document.getElementById('upload-filename');
         const previewSize = document.getElementById('upload-filesize');
+        const uploadErrorEl = document.getElementById('upload-error-message');
 
         function switchSignatureTab(method) {
             currentSigMethod = method;
             if (methodInput) methodInput.value = method;
 
             if (method === 'canvas') {
+                clearUploadError();
                 if (canvasBtn) canvasBtn.classList.add('is-active');
                 if (uploadBtn) uploadBtn.classList.remove('is-active');
                 if (sectionCanvas) sectionCanvas.classList.remove('is-hidden');
@@ -53,13 +60,35 @@
             if (!canvas || !ctx) return;
             const rect = canvas.getBoundingClientRect();
             if (rect.width === 0) return;
-            canvas.width = rect.width * 2;
-            canvas.height = 250 * 2;
+
+            const targetWidth = Math.round(rect.width * 2);
+            const targetHeight = 250 * 2;
+            if (canvas.width === targetWidth && canvas.height === targetHeight) {
+                return;
+            }
+
+            let snapshot = null;
+            if (hasDrawn && canvas.width > 0 && canvas.height > 0) {
+                snapshot = document.createElement('canvas');
+                snapshot.width = canvas.width;
+                snapshot.height = canvas.height;
+                const snapCtx = snapshot.getContext('2d');
+                if (snapCtx) {
+                    snapCtx.drawImage(canvas, 0, 0);
+                }
+            }
+
+            canvas.width = targetWidth;
+            canvas.height = targetHeight;
             ctx.scale(2, 2);
             ctx.lineCap = 'round';
             ctx.lineJoin = 'round';
             ctx.strokeStyle = '#0B1F3A';
             ctx.lineWidth = 2.5;
+
+            if (snapshot) {
+                ctx.drawImage(snapshot, 0, 0, rect.width, 250);
+            }
         }
 
         function getPos(e) {
@@ -103,18 +132,80 @@
             if (dataInput) dataInput.value = '';
         }
 
+        function clearUploadError() {
+            if (uploadErrorEl) {
+                uploadErrorEl.textContent = '';
+                uploadErrorEl.hidden = true;
+            }
+        }
+
+        function showUploadError(message) {
+            isUploadValid = false;
+            if (fileInput) fileInput.value = '';
+            if (previewImg) previewImg.src = '';
+            if (previewContainer) previewContainer.classList.remove('is-visible');
+            if (uploadErrorEl) {
+                uploadErrorEl.textContent = message;
+                uploadErrorEl.hidden = false;
+            } else {
+                alert(message);
+            }
+        }
+
+        function validateSignatureFile(file) {
+            if (!file) {
+                return 'Harap pilih berkas gambar tanda tangan terlebih dahulu.';
+            }
+            const ext = (file.name.split('.').pop() || '').toLowerCase();
+            const mime = (file.type || '').toLowerCase();
+            const typeValid = mime ? ALLOWED_SIG_TYPES.includes(mime) : ALLOWED_SIG_EXTS.includes(ext);
+            if (!typeValid || !ALLOWED_SIG_EXTS.includes(ext)) {
+                return 'Format berkas tidak didukung. Harap unggah gambar PNG, JPG/JPEG, atau WEBP.';
+            }
+            if (file.size <= 0) {
+                return 'Berkas gambar kosong atau rusak.';
+            }
+            if (file.size > MAX_SIG_SIZE_BYTES) {
+                return 'Ukuran berkas melebihi batas maksimal 2 MB.';
+            }
+            return null;
+        }
+
         function previewUploadedImage(input) {
-            if (input.files && input.files[0]) {
-                const file = input.files[0];
-                const reader = new FileReader();
-                reader.onload = function (e) {
-                    if (previewImg) previewImg.src = e.target.result;
+            if (!input || !input.files || !input.files[0]) {
+                isUploadValid = false;
+                if (previewContainer) previewContainer.classList.remove('is-visible');
+                return;
+            }
+
+            const file = input.files[0];
+            const errorMsg = validateSignatureFile(file);
+            if (errorMsg) {
+                showUploadError(errorMsg);
+                return;
+            }
+
+            clearUploadError();
+            const reader = new FileReader();
+            reader.onerror = function () {
+                showUploadError('Gagal membaca berkas gambar. Silakan pilih berkas lain.');
+            };
+            reader.onload = function (e) {
+                const dataUrl = e.target.result;
+                const testImg = new Image();
+                testImg.onload = function () {
+                    isUploadValid = true;
+                    if (previewImg) previewImg.src = dataUrl;
                     if (previewName) previewName.textContent = file.name;
-                    if (previewSize) previewSize.textContent = (file.size / 1024).toFixed(0) + ' KB';
+                    if (previewSize) previewSize.textContent = Math.max(1, Math.round(file.size / 1024)) + ' KB';
                     if (previewContainer) previewContainer.classList.add('is-visible');
                 };
-                reader.readAsDataURL(file);
-            }
+                testImg.onerror = function () {
+                    showUploadError('Berkas gambar rusak atau tidak dapat dibaca.');
+                };
+                testImg.src = dataUrl;
+            };
+            reader.readAsDataURL(file);
         }
 
         if (canvasBtn) {
@@ -164,6 +255,11 @@
             dropzone.addEventListener('drop', (e) => {
                 const files = e.dataTransfer && e.dataTransfer.files;
                 if (files && files.length > 0) {
+                    const errorMsg = validateSignatureFile(files[0]);
+                    if (errorMsg) {
+                        showUploadError(errorMsg);
+                        return;
+                    }
                     fileInput.files = files;
                     previewUploadedImage(fileInput);
                 }
@@ -189,8 +285,8 @@
                     dataInput.value = canvas.toDataURL('image/png');
                 }
             } else {
-                if (!fileInput || !fileInput.files || fileInput.files.length === 0) {
-                    alert('Harap pilih berkas gambar tanda tangan terlebih dahulu.');
+                if (!isUploadValid || !fileInput || !fileInput.files || fileInput.files.length === 0) {
+                    showUploadError('Harap pilih berkas gambar tanda tangan yang valid terlebih dahulu.');
                     e.preventDefault();
                 }
             }

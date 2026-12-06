@@ -100,13 +100,25 @@ class SettingsController extends Controller {
             }
         }
         // 2. Opsi Unggah Berkas Gambar (PNG / JPG / WEBP)
-        elseif ($method === 'upload' && isset($_FILES['signature_file']) && $_FILES['signature_file']['error'] === UPLOAD_ERR_OK) {
+        elseif ($method === 'upload' && isset($_FILES['signature_file'])) {
+            $uploadError = (int) ($_FILES['signature_file']['error'] ?? UPLOAD_ERR_NO_FILE);
+            if ($uploadError === UPLOAD_ERR_INI_SIZE || $uploadError === UPLOAD_ERR_FORM_SIZE) {
+                Flash::set('danger', 'Ukuran berkas melebihi batas maksimal 2MB.');
+                $this->redirect('/dosen/pengaturan/tanda-tangan');
+                return;
+            }
+            if ($uploadError !== UPLOAD_ERR_OK) {
+                Flash::set('warning', 'Harap pilih berkas gambar tanda tangan yang valid.');
+                $this->redirect('/dosen/pengaturan/tanda-tangan');
+                return;
+            }
+
             $file = $_FILES['signature_file'];
             $allowedTypes = ['image/png', 'image/jpeg', 'image/jpg', 'image/webp'];
             $fileMime = mime_content_type($file['tmp_name']);
 
-            if (!in_array($fileMime, $allowedTypes, true)) {
-                Flash::set('danger', 'Format berkas tidak didukung. Harap unggah gambar PNG atau JPG/JPEG.');
+            if (!in_array($fileMime, $allowedTypes, true) || @getimagesize($file['tmp_name']) === false) {
+                Flash::set('danger', 'Format berkas tidak didukung atau gambar rusak. Harap unggah gambar PNG, JPG/JPEG, atau WEBP.');
                 $this->redirect('/dosen/pengaturan/tanda-tangan');
                 return;
             }
@@ -158,7 +170,17 @@ class SettingsController extends Controller {
             Session::set('user', $sessionUser);
         }
 
-        \App\Helpers\AuditLog::log('dosen.settings.signature_updated', "Dosen memperbarui spesimen tanda tangan digital", null, $userId);
+        \App\Helpers\AuditLog::log(
+            'dosen.settings.signature_updated',
+            "Dosen memperbarui spesimen tanda tangan digital",
+            null,
+            $userId,
+            null,
+            [
+                'komponen'  => 'Spesimen Tanda Tangan Digital',
+                'perubahan' => 'Spesimen tanda tangan digital dosen diperbarui',
+            ]
+        );
 
         Flash::set('success', 'Spesimen tanda tangan digital dosen berhasil disimpan!');
         $this->redirect('/dosen/pengaturan/tanda-tangan');
@@ -307,7 +329,17 @@ class SettingsController extends Controller {
         $freshUser = $userModel->find($userId);
         Session::set('user', $freshUser);
 
-        \App\Helpers\AuditLog::log('dosen.settings.pin_updated', "Dosen memperbarui kode PIN keamanan 6 digit", null, $userId);
+        \App\Helpers\AuditLog::log(
+            'dosen.settings.pin_updated',
+            "Dosen memperbarui kode PIN keamanan 6 digit",
+            null,
+            $userId,
+            null,
+            [
+                'komponen'  => 'PIN Keamanan Pengguna',
+                'perubahan' => 'Kredensial PIN keamanan 6 digit diperbarui',
+            ]
+        );
 
         $actionText = $hasPin ? 'diperbarui' : 'dibuat';
         Flash::set('success', "PIN keamanan 6-digit Anda berhasil {$actionText}!");
