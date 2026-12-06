@@ -829,6 +829,18 @@ $canStaffHandle = $isNeedsReview || $isRevisionFromApprover;
     const defaultStepsData = <?= json_encode($defaultSteps ?? [], JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP) ?>;
     const lecturersData = <?= json_encode($lecturersList ?? [], JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP) ?>;
     const positionsData = <?= json_encode($positionsList ?? [], JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP) ?>;
+    const currentDocumentStatus = <?= json_encode($status, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP) ?>;
+    const canStaffHandleDocument = <?= $canStaffHandle ? 'true' : 'false' ?>;
+    const documentAcademicUnitId = <?= (int) ($document['applicant_academic_unit_id'] ?? ($submitter['academic_unit_id'] ?? 0)) ?>;
+    const staffUnitFallbackName = <?= json_encode(
+        trim((string) ($academicUnit['name'] ?? '')) !== ''
+            ? ('Staff TU ' . trim((string) ($academicUnit['name'] ?? '')))
+            : (trim((string) ($submitter['academic_unit_name'] ?? '')) !== '' ? ('Staff TU ' . trim((string) ($submitter['academic_unit_name'] ?? ''))) : 'Staff TU'),
+        JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP
+    ) ?>;
+    const initialStaffTuStep = Array.isArray(initialStepsData)
+        ? (initialStepsData.find(s => (s.role_type || '') === 'staff_tu' || Number(s.step_order) === 0) || null)
+        : null;
 
     class FlowBuilder {
         constructor() {
@@ -845,44 +857,120 @@ $canStaffHandle = $isNeedsReview || $isRevisionFromApprover;
             this.reasonInput = document.getElementById('route_change_reason');
             this.submitBtn = document.getElementById('btnSubmitChangeRoute');
 
-            const resolveStepData = (s, idx = 0) => {
-                const roleLabel = s.role_label || 'Verifikator';
-                const matchedPos = this.positions.find(p => p.name.toLowerCase() === roleLabel.toLowerCase());
-                let verifierId = s.verifier_id;
-                let verifierName = s.verifier_name || '';
+            this.loadFromServerSteps(initialStepsData);
+        }
 
-                if (matchedPos && !matchedPos.is_functional) {
-                    // Posisi struktural: otomatis mengunci ke Dosen definitif
-                    verifierId = matchedPos.verifier_id || verifierId;
-                    verifierName = matchedPos.verifier_name || verifierName;
-                } else if (!verifierId && this.lecturers.length > 0) {
-                    verifierId = parseInt(this.lecturers[0].user_id, 10);
-                    verifierName = this.lecturers[0].name;
+        getPositionKey(pos) {
+            if (!pos) return '';
+            if (pos.position_id) {
+                return `pos:${pos.position_id}`;
+            }
+            return `func:${(pos.name || '').toLowerCase()}`;
+        }
+
+        findPositionForStep(step) {
+            if (!step) return null;
+            if (step.position_id) {
+                const byId = this.positions.find(p => Number(p.position_id) === Number(step.position_id));
+                if (byId) return byId;
+            }
+            const rawLabel = String(step.role_label || '').trim();
+            const labelMatch = rawLabel.match(/^(.+?)\s*\(([^)]+)\)\s*$/);
+            const baseLabel = (labelMatch ? labelMatch[1] : rawLabel).trim().toLowerCase();
+            const labelUnitCode = labelMatch ? labelMatch[2].trim().toLowerCase() : '';
+            const verifierId = step.verifier_id ? parseInt(step.verifier_id, 10) : null;
+            const stepUnitId = step.academic_unit_id ? parseInt(step.academic_unit_id, 10) : 0;
+
+            if (verifierId) {
+                const byVerifierAndName = this.positions.find(p =>
+                    !p.is_functional
+                    && Number(p.verifier_id) === verifierId
+                    && (p.name || '').toLowerCase() === baseLabel
+                );
+                if (byVerifierAndName) return byVerifierAndName;
+            }
+            if (stepUnitId > 0) {
+                const byUnitAndName = this.positions.find(p =>
+                    !p.is_functional
+                    && Number(p.academic_unit_id) === stepUnitId
+                    && (p.name || '').toLowerCase() === baseLabel
+                );
+                if (byUnitAndName) return byUnitAndName;
+            }
+            if (labelUnitCode) {
+                const byCodeAndName = this.positions.find(p =>
+                    !p.is_functional
+                    && (p.unit_code || '').toLowerCase() === labelUnitCode
+                    && (p.name || '').toLowerCase() === baseLabel
+                );
+                if (byCodeAndName) return byCodeAndName;
+            }
+            const nameMatches = this.positions.filter(p => (p.name || '').toLowerCase() === baseLabel);
+            if (nameMatches.length > 0) {
+                if (documentAcademicUnitId > 0) {
+                    const preferred = nameMatches.find(p => Number(p.academic_unit_id) === documentAcademicUnitId);
+                    if (preferred) return preferred;
                 }
+                return nameMatches[0];
+            }
+            return null;
+        }
 
-                return {
-                    role_label: roleLabel,
-                    action_type: s.action_type || (idx === 0 ? 'verify' : 'sign'),
-                    verifier_id: verifierId ? parseInt(verifierId, 10) : null,
-                    verifier_name: verifierName,
-                    is_modified: false
-                };
+        formatPositionRoleLabel(pos) {
+            if (!pos) return 'Verifikator';
+            const sameNameCount = this.positions.filter(p => !p.is_functional && (p.name || '').toLowerCase() === (pos.name || '').toLowerCase()).length;
+            if (!pos.is_functional && sameNameCount > 1 && pos.unit_code) {
+                return `${pos.name} (${pos.unit_code})`;
+            }
+            return pos.name;
+        }
+
+        resolveStepData(s, idx = 0) {
+            const roleLabel = s.role_label || 'Verifikator';
+            const matchedPos = this.findPositionForStep(s);
+            const rawStatus = s.raw_status || s.status || 'pending';
+            const isLocked = rawStatus === 'approved' || Boolean(s.is_locked);
+            let verifierId = s.verifier_id;
+            let verifierName = s.verifier_name || '';
+
+            if (matchedPos && !matchedPos.is_functional && !isLocked) {
+                // Posisi struktural: otomatis mengunci ke Dosen definitif pada posisi/unit tersebut
+                verifierId = matchedPos.verifier_id || verifierId;
+                verifierName = matchedPos.verifier_name || verifierName;
+            } else if (!verifierId && !isLocked && this.lecturers.length > 0) {
+                verifierId = parseInt(this.lecturers[0].user_id, 10);
+                verifierName = this.lecturers[0].name;
+            }
+
+            return {
+                id: s.id ? parseInt(s.id, 10) : null,
+                role_label: roleLabel,
+                position_id: matchedPos && matchedPos.position_id ? parseInt(matchedPos.position_id, 10) : (s.position_id ? parseInt(s.position_id, 10) : null),
+                academic_unit_id: matchedPos && matchedPos.academic_unit_id ? parseInt(matchedPos.academic_unit_id, 10) : (s.academic_unit_id ? parseInt(s.academic_unit_id, 10) : null),
+                action_type: s.action_type || (idx === 0 ? 'verify' : 'sign'),
+                verifier_id: verifierId ? parseInt(verifierId, 10) : null,
+                verifier_name: verifierName,
+                status: rawStatus,
+                is_locked: isLocked,
+                is_modified: false
             };
+        }
 
+        loadFromServerSteps(rawSteps) {
             // Inisialisasi data langkah awal (kecualikan langkah Staff TU karena sudah terkunci sebagai Langkah 1 di modal)
-            const editableInitialSteps = Array.isArray(initialStepsData)
-                ? initialStepsData.filter(s => (s.role_type || '') !== 'staff_tu' && Number(s.step_order) !== 0)
+            const editableInitialSteps = Array.isArray(rawSteps)
+                ? rawSteps.filter(s => (s.role_type || '') !== 'staff_tu' && Number(s.step_order) !== 0)
                 : [];
             if (editableInitialSteps.length > 0) {
-                this.steps = JSON.parse(JSON.stringify(editableInitialSteps)).map((s, idx) => resolveStepData(s, idx));
+                this.steps = JSON.parse(JSON.stringify(editableInitialSteps)).map((s, idx) => this.resolveStepData(s, idx));
             } else if (this.defaultSteps.length > 0) {
-                this.steps = JSON.parse(JSON.stringify(this.defaultSteps)).map((s, idx) => resolveStepData(s, idx));
+                this.steps = JSON.parse(JSON.stringify(this.defaultSteps)).map((s, idx) => this.resolveStepData(s, idx));
             } else {
-                const defaultPos1 = this.positions[0] || { name: 'Kaprodi', verifier_id: null, verifier_name: '' };
-                const defaultPos2 = this.positions[1] || { name: 'Kajur', verifier_id: null, verifier_name: '' };
+                const defaultPos1 = this.positions[0] || { name: 'Kaprodi', position_id: null, academic_unit_id: null, verifier_id: null, verifier_name: '' };
+                const defaultPos2 = this.positions[1] || { name: 'Kajur', position_id: null, academic_unit_id: null, verifier_id: null, verifier_name: '' };
                 this.steps = [
-                    { role_label: defaultPos1.name, action_type: 'verify', verifier_id: defaultPos1.verifier_id, verifier_name: defaultPos1.verifier_name, is_modified: false },
-                    { role_label: defaultPos2.name, action_type: 'sign', verifier_id: defaultPos2.verifier_id, verifier_name: defaultPos2.verifier_name, is_modified: false }
+                    { role_label: defaultPos1.name, position_id: defaultPos1.position_id || null, academic_unit_id: defaultPos1.academic_unit_id || null, action_type: 'verify', verifier_id: defaultPos1.verifier_id, verifier_name: defaultPos1.verifier_name, status: 'pending', is_locked: false, is_modified: false },
+                    { role_label: defaultPos2.name, position_id: defaultPos2.position_id || null, academic_unit_id: defaultPos2.academic_unit_id || null, action_type: 'sign', verifier_id: defaultPos2.verifier_id, verifier_name: defaultPos2.verifier_name, status: 'pending', is_locked: false, is_modified: false }
                 ];
             }
         }
@@ -898,27 +986,31 @@ $canStaffHandle = $isNeedsReview || $isRevisionFromApprover;
         }
 
         isFunctionalStep(step) {
+            const matchedPos = this.findPositionForStep(step);
+            if (matchedPos) {
+                return Boolean(matchedPos.is_functional);
+            }
             const roleLabel = (step?.role_label || '').toLowerCase();
-            const matchedPos = this.positions.find(p => p.name.toLowerCase() === roleLabel);
-            return matchedPos
-                ? Boolean(matchedPos.is_functional)
-                : (roleLabel.includes('pembimbing') || roleLabel.includes('penguji'));
+            return roleLabel.includes('pembimbing') || roleLabel.includes('penguji');
         }
 
         render() {
             if (!this.container) return;
             this.container.innerHTML = '';
 
+            const firstEditableIndex = this.steps.findIndex(s => !s.is_locked);
+
             this.steps.forEach((step, index) => {
                 const stepNum = index + 2; // Step 1 adalah Staff TU
                 const isSign = step.action_type === 'sign';
+                const isLocked = Boolean(step.is_locked);
 
                 const card = document.createElement('div');
                 card.className = 'flow-step-card-517';
                 card.style.cssText = `
-                    background: #FFFFFF; 
-                    border: 1px solid #DDE3EC; 
-                    ${isSign ? 'border-left: 4px solid #FFCC00;' : ''} 
+                    background: ${isLocked ? '#F1F5F9' : '#FFFFFF'}; 
+                    border: 1px solid ${isLocked ? '#CBD5E1' : '#DDE3EC'}; 
+                    ${!isLocked && isSign ? 'border-left: 4px solid #FFCC00;' : ''} 
                     border-radius: 4px; 
                     padding: 12px 16px; 
                     display: flex; 
@@ -928,18 +1020,46 @@ $canStaffHandle = $isNeedsReview || $isRevisionFromApprover;
                     box-shadow: 0px 1px 2px rgba(0, 0, 0, 0.03);
                 `;
 
-                // Options untuk Posisi dari data database
+                if (isLocked) {
+                    const lockedActionLabel = isSign ? 'Tanda Tangan' : 'ACC';
+                    const lockedActor = step.verifier_name ? ` — ${step.verifier_name}` : '';
+                    card.innerHTML = `
+                        <div style="display: flex; align-items: center; gap: 12px; flex: 1;">
+                            <div style="width: 28px; height: 28px; border-radius: 9999px; background: #10B981; color: #FFFFFF; font-weight: 700; font-size: 13px; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
+                                ${stepNum}
+                            </div>
+                            <div style="display: flex; flex-direction: column; gap: 2px; flex: 1;">
+                                <div style="font-size: 13px; font-weight: 600; color: #1E293B;">${escapeHtml(step.role_label)}${escapeHtml(lockedActor)}</div>
+                                <div style="font-size: 12px; color: #64748B;">${escapeHtml(lockedActionLabel)} · Sudah disetujui (terkunci)</div>
+                            </div>
+                        </div>
+                        <div style="padding: 2px 8px; background: #DCFCE7; border: 1px solid #86EFAC; border-radius: 4px; font-size: 11px; color: #15803D; font-weight: 600; flex-shrink: 0;">
+                            Selesai
+                        </div>
+                    `;
+                    this.container.appendChild(card);
+                    if (index < this.steps.length - 1) {
+                        const conn = document.createElement('div');
+                        conn.style.cssText = 'padding-left: 60px; height: 16px; display: flex; align-items: center;';
+                        conn.innerHTML = '<div style="width: 1px; height: 100%; background: #CBD5E1;"></div>';
+                        this.container.appendChild(conn);
+                    }
+                    return;
+                }
+
+                // Options untuk Posisi dari data database dengan kunci unik position_id
                 let roleOptionsHtml = '';
-                let matchedPos = null;
+                const matchedPos = this.findPositionForStep(step);
+                const matchedKey = matchedPos ? this.getPositionKey(matchedPos) : '';
                 this.positions.forEach(pos => {
-                    const selected = (pos.name.toLowerCase() === (step.role_label || '').toLowerCase());
-                    if (selected) matchedPos = pos;
+                    const posKey = this.getPositionKey(pos);
+                    const selected = matchedKey !== '' && posKey === matchedKey;
                     const unitSuffix = pos.unit_type === 'prodi' && pos.unit_code ? ` (${pos.unit_code})` : '';
-                    roleOptionsHtml += `<option value="${escapeHtml(pos.name)}" data-functional="${pos.is_functional ? '1' : '0'}" ${selected ? 'selected' : ''}>${escapeHtml(pos.name)}${unitSuffix}</option>`;
+                    roleOptionsHtml += `<option value="${escapeHtml(posKey)}" data-position-id="${pos.position_id || ''}" data-unit-id="${pos.academic_unit_id || ''}" data-functional="${pos.is_functional ? '1' : '0'}" ${selected ? 'selected' : ''}>${escapeHtml(pos.name)}${unitSuffix}</option>`;
                 });
 
                 if (!matchedPos && step.role_label) {
-                    roleOptionsHtml += `<option value="${escapeHtml(step.role_label)}" data-functional="0" selected>${escapeHtml(step.role_label)}</option>`;
+                    roleOptionsHtml += `<option value="custom:${escapeHtml(step.role_label)}" data-functional="0" selected>${escapeHtml(step.role_label)}</option>`;
                 }
 
                 const isFunctional = matchedPos ? Boolean(matchedPos.is_functional) : (step.role_label && (step.role_label.toLowerCase().includes('pembimbing') || step.role_label.toLowerCase().includes('penguji')));
@@ -947,7 +1067,7 @@ $canStaffHandle = $isNeedsReview || $isRevisionFromApprover;
                 // Sisi Verifikator / Penandatangan:
                 let verifierControlHtml = '';
                 if (isFunctional) {
-                    // Peran fungsional: Pilihan bebas dari daftar seluruh dosen aktif
+                    // Peran fungsional: Pilihan bebas dari daftar dosen aktif dalam Jurusan induk
                     let lecturerOptionsHtml = '<option value="">-- Pilih Dosen Aktif --</option>';
                     this.lecturers.forEach(l => {
                         const lUserId = parseInt(l.user_id, 10);
@@ -970,6 +1090,9 @@ $canStaffHandle = $isNeedsReview || $isRevisionFromApprover;
                         </div>
                     `;
                 }
+
+                const canMoveUp = index > firstEditableIndex;
+                const canMoveDown = index < this.steps.length - 1;
 
                 card.innerHTML = `
                     <div style="display: flex; align-items: center; gap: 12px; flex: 1; flex-wrap: wrap;">
@@ -1038,10 +1161,10 @@ $canStaffHandle = $isNeedsReview || $isRevisionFromApprover;
 
                     <!-- Right: Action Buttons (Up, Down, Delete) -->
                     <div style="display: flex; align-items: center; gap: 4px; flex-shrink: 0; margin-top: 18px;">
-                        <button type="button" title="Pindah ke Atas" onclick="window.signetFlowBuilder.moveUp(${index})" ${index === 0 ? 'disabled style="opacity: 0.35; cursor: not-allowed;"' : 'style="cursor: pointer;"'} class="btn-step-move-up" style="width: 28px; height: 28px; background: #FFFFFF; border: 1px solid #CBD5E1; border-radius: 4px; display: inline-flex; align-items: center; justify-content: center; color: #64748B; padding: 0;">
+                        <button type="button" title="Pindah ke Atas" onclick="window.signetFlowBuilder.moveUp(${index})" ${!canMoveUp ? 'disabled' : ''} class="btn-step-move-up" style="width: 28px; height: 28px; background: #FFFFFF; border: 1px solid #CBD5E1; border-radius: 4px; display: inline-flex; align-items: center; justify-content: center; color: #64748B; padding: 0; ${!canMoveUp ? 'opacity: 0.35; cursor: not-allowed;' : 'cursor: pointer;'}">
                             <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="18 15 12 9 6 15"></polyline></svg>
                         </button>
-                        <button type="button" title="Pindah ke Bawah" onclick="window.signetFlowBuilder.moveDown(${index})" ${index === this.steps.length - 1 ? 'disabled style="opacity: 0.35; cursor: not-allowed;"' : 'style="cursor: pointer;"'} class="btn-step-move-down" style="width: 28px; height: 28px; background: #FFFFFF; border: 1px solid #CBD5E1; border-radius: 4px; display: inline-flex; align-items: center; justify-content: center; color: #64748B; padding: 0;">
+                        <button type="button" title="Pindah ke Bawah" onclick="window.signetFlowBuilder.moveDown(${index})" ${!canMoveDown ? 'disabled' : ''} class="btn-step-move-down" style="width: 28px; height: 28px; background: #FFFFFF; border: 1px solid #CBD5E1; border-radius: 4px; display: inline-flex; align-items: center; justify-content: center; color: #64748B; padding: 0; ${!canMoveDown ? 'opacity: 0.35; cursor: not-allowed;' : 'cursor: pointer;'}">
                             <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="6 9 12 15 18 9"></polyline></svg>
                         </button>
                         <button type="button" title="Hapus Langkah" onclick="window.signetFlowBuilder.removeStep(${index})" class="btn-step-delete" style="width: 28px; height: 28px; background: #FFFFFF; border: 1px solid #CBD5E1; border-radius: 4px; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; color: #DC2626; padding: 0;">
@@ -1065,11 +1188,16 @@ $canStaffHandle = $isNeedsReview || $isRevisionFromApprover;
         }
 
         addStep() {
-            const currentRoles = this.steps.map(s => (s.role_label || '').toLowerCase());
-            let candidate = this.positions.find(p => !currentRoles.includes(p.name.toLowerCase()));
+            const usedPositionKeys = new Set(this.steps.map(s => {
+                const pos = this.findPositionForStep(s);
+                return pos ? this.getPositionKey(pos) : '';
+            }));
+            let candidate = this.positions.find(p => !usedPositionKeys.has(this.getPositionKey(p)));
             if (!candidate) {
                 candidate = this.positions.find(p => p.is_functional) || this.positions[0] || {
                     name: 'Dosen Pembimbing',
+                    position_id: null,
+                    academic_unit_id: null,
                     is_functional: true,
                     verifier_id: this.lecturers[0] ? this.lecturers[0].user_id : null,
                     verifier_name: this.lecturers[0] ? this.lecturers[0].name : ''
@@ -1085,10 +1213,15 @@ $canStaffHandle = $isNeedsReview || $isRevisionFromApprover;
                 : (candidate.verifier_name || '');
 
             this.steps.push({
-                role_label: candidate.name,
+                id: null,
+                role_label: this.formatPositionRoleLabel(candidate),
+                position_id: candidate.position_id ? parseInt(candidate.position_id, 10) : null,
+                academic_unit_id: candidate.academic_unit_id ? parseInt(candidate.academic_unit_id, 10) : null,
                 action_type: hasSigner ? 'verify' : 'sign',
                 verifier_id: defaultVerifierId,
                 verifier_name: defaultVerifierName,
+                status: 'pending',
+                is_locked: false,
                 is_modified: true
             });
 
@@ -1097,8 +1230,12 @@ $canStaffHandle = $isNeedsReview || $isRevisionFromApprover;
         }
 
         removeStep(index) {
-            if (this.steps.length <= 1) {
-                alert('Dokumen harus memiliki setidaknya 1 langkah persetujuan/tanda tangan.');
+            if (!this.steps[index] || this.steps[index].is_locked) {
+                return;
+            }
+            const editableCount = this.steps.filter(s => !s.is_locked).length;
+            if (editableCount <= 1) {
+                alert('Dokumen harus memiliki setidaknya 1 langkah persetujuan/tanda tangan aktif.');
                 return;
             }
             this.steps.splice(index, 1);
@@ -1107,7 +1244,7 @@ $canStaffHandle = $isNeedsReview || $isRevisionFromApprover;
         }
 
         moveUp(index) {
-            if (index <= 0) return;
+            if (index <= 0 || !this.steps[index] || this.steps[index].is_locked || this.steps[index - 1].is_locked) return;
             const temp = this.steps[index];
             this.steps[index] = this.steps[index - 1];
             this.steps[index - 1] = temp;
@@ -1118,7 +1255,7 @@ $canStaffHandle = $isNeedsReview || $isRevisionFromApprover;
         }
 
         moveDown(index) {
-            if (index >= this.steps.length - 1) return;
+            if (index >= this.steps.length - 1 || !this.steps[index] || this.steps[index].is_locked) return;
             const temp = this.steps[index];
             this.steps[index] = this.steps[index + 1];
             this.steps[index + 1] = temp;
@@ -1128,31 +1265,38 @@ $canStaffHandle = $isNeedsReview || $isRevisionFromApprover;
             this.updateValidation();
         }
 
-        onRoleChange(index, newRole) {
-            if (this.steps[index]) {
-                this.steps[index].role_label = newRole;
-                const matched = this.positions.find(p => p.name.toLowerCase() === newRole.toLowerCase());
-                if (matched) {
-                    if (!matched.is_functional) {
-                        // Posisi struktural: otomatis mengunci ke Dosen definitif
-                        this.steps[index].verifier_id = matched.verifier_id ? parseInt(matched.verifier_id, 10) : null;
-                        this.steps[index].verifier_name = matched.verifier_name || '';
-                    } else {
-                        // Peran fungsional: jika belum ada verifier_id atau dari struktural, gunakan dosen pertama aktif
-                        if (!this.steps[index].verifier_id && this.lecturers.length > 0) {
-                            this.steps[index].verifier_id = parseInt(this.lecturers[0].user_id, 10);
-                            this.steps[index].verifier_name = this.lecturers[0].name;
-                        }
+        onRoleChange(index, selectedKey) {
+            if (!this.steps[index] || this.steps[index].is_locked) {
+                return;
+            }
+            const matched = this.positions.find(p => this.getPositionKey(p) === selectedKey);
+            if (matched) {
+                this.steps[index].role_label = this.formatPositionRoleLabel(matched);
+                this.steps[index].position_id = matched.position_id ? parseInt(matched.position_id, 10) : null;
+                this.steps[index].academic_unit_id = matched.academic_unit_id ? parseInt(matched.academic_unit_id, 10) : null;
+                if (!matched.is_functional) {
+                    // Posisi struktural: otomatis mengunci ke Dosen definitif pada posisi/unit yang dipilih
+                    this.steps[index].verifier_id = matched.verifier_id ? parseInt(matched.verifier_id, 10) : null;
+                    this.steps[index].verifier_name = matched.verifier_name || '';
+                } else {
+                    if (!this.steps[index].verifier_id && this.lecturers.length > 0) {
+                        this.steps[index].verifier_id = parseInt(this.lecturers[0].user_id, 10);
+                        this.steps[index].verifier_name = this.lecturers[0].name;
                     }
                 }
-                this.steps[index].is_modified = true;
-                this.render();
-                this.updateValidation();
+            } else {
+                const cleanRole = String(selectedKey || '').replace(/^custom:/, '');
+                this.steps[index].role_label = cleanRole || 'Verifikator';
+                this.steps[index].position_id = null;
+                this.steps[index].academic_unit_id = null;
             }
+            this.steps[index].is_modified = true;
+            this.render();
+            this.updateValidation();
         }
 
         onVerifierChange(index, verifierId, verifierName) {
-            if (this.steps[index]) {
+            if (this.steps[index] && !this.steps[index].is_locked) {
                 this.steps[index].verifier_id = verifierId ? parseInt(verifierId, 10) : null;
                 this.steps[index].verifier_name = verifierName || '';
                 this.steps[index].is_modified = true;
@@ -1162,7 +1306,7 @@ $canStaffHandle = $isNeedsReview || $isRevisionFromApprover;
         }
 
         onActionChange(index, newAction) {
-            if (this.steps[index]) {
+            if (this.steps[index] && !this.steps[index].is_locked) {
                 this.steps[index].action_type = newAction;
                 this.steps[index].is_modified = true;
                 this.render();
@@ -1170,19 +1314,28 @@ $canStaffHandle = $isNeedsReview || $isRevisionFromApprover;
             }
         }
 
-        isFormValid() {
+        getValidationState() {
+            const editableSteps = this.steps.filter(s => !s.is_locked);
             const signCount = this.steps.filter(s => s.action_type === 'sign').length;
-            const hasMissingFunctionalVerifier = this.steps.some(s => this.isFunctionalStep(s) && !s.verifier_id);
+            const hasMissingFunctionalVerifier = editableSteps.some(s => this.isFunctionalStep(s) && !s.verifier_id);
             const reasonFilled = this.reasonInput ? this.reasonInput.value.trim().length > 0 : true;
-            return signCount >= 1 && !hasMissingFunctionalVerifier && reasonFilled;
+            const isRouteValid = editableSteps.length >= 1 && signCount >= 1 && !hasMissingFunctionalVerifier;
+            return {
+                editableSteps,
+                signCount,
+                hasMissingFunctionalVerifier,
+                reasonFilled,
+                isRouteValid,
+                canSubmit: isRouteValid && reasonFilled
+            };
+        }
+
+        isFormValid() {
+            return this.getValidationState().canSubmit;
         }
 
         updateValidation() {
-            const signCount = this.steps.filter(s => s.action_type === 'sign').length;
-            const hasMissingFunctionalVerifier = this.steps.some(s => this.isFunctionalStep(s) && !s.verifier_id);
-            const reasonFilled = this.reasonInput ? this.reasonInput.value.trim().length > 0 : true;
-            const isRouteValid = signCount >= 1 && !hasMissingFunctionalVerifier;
-            const canSubmit = isRouteValid && reasonFilled;
+            const { signCount, reasonFilled, isRouteValid, canSubmit } = this.getValidationState();
 
             if (this.statusBanner) {
                 if (isRouteValid) {
@@ -1252,9 +1405,12 @@ $canStaffHandle = $isNeedsReview || $isRevisionFromApprover;
 
         updateSerializedInput() {
             if (this.serializedInput) {
-                this.serializedInput.value = JSON.stringify(this.steps.map((s, i) => ({
+                const editableSteps = this.steps.filter(s => !s.is_locked);
+                this.serializedInput.value = JSON.stringify(editableSteps.map((s, i) => ({
                     step_order: i + 1,
                     role_label: s.role_label,
+                    position_id: s.position_id || null,
+                    academic_unit_id: s.academic_unit_id || null,
                     verifier_id: s.verifier_id || null,
                     action_type: s.action_type
                 })));
@@ -1262,26 +1418,19 @@ $canStaffHandle = $isNeedsReview || $isRevisionFromApprover;
         }
 
         resetToDefault() {
+            const lockedSteps = this.steps.filter(s => s.is_locked);
             const base = Array.isArray(this.defaultSteps)
                 ? JSON.parse(JSON.stringify(this.defaultSteps))
                 : [];
 
-            this.steps = base.map((s) => {
-                const matched = this.positions.find(p => p.name.toLowerCase() === (s.role_label || '').toLowerCase());
-                let vId = s.verifier_id;
-                let vName = s.verifier_name || '';
-                if (matched && !matched.is_functional && matched.verifier_id) {
-                    vId = matched.verifier_id;
-                    vName = matched.verifier_name;
-                }
-                return {
-                    role_label: s.role_label || 'Verifikator',
-                    action_type: s.action_type || 'verify',
-                    verifier_id: vId ? parseInt(vId, 10) : null,
-                    verifier_name: vName,
-                    is_modified: false
-                };
+            const restored = base.map((s, idx) => {
+                const resolved = this.resolveStepData(s, idx);
+                resolved.is_locked = false;
+                resolved.status = 'pending';
+                return resolved;
             });
+
+            this.steps = [...lockedSteps, ...restored];
 
             const reasonInput = document.getElementById('route_change_reason');
             if (reasonInput) reasonInput.value = 'Kembali ke alur default standar jurusan.';
@@ -1297,15 +1446,52 @@ $canStaffHandle = $isNeedsReview || $isRevisionFromApprover;
         updateChecklistCount();
     });
 
+    function filterNonStaffSteps(steps) {
+        if (!Array.isArray(steps)) return [];
+        return steps.filter(s => (s.role_type || '') !== 'staff_tu' && Number(s.step_order) !== 0);
+    }
+
+    function updateForwardButtonLabel(steps) {
+        const forwardBtnSpan = document.querySelector('#btnDecisionForward span');
+        if (!forwardBtnSpan) return;
+        const approverSteps = filterNonStaffSteps(steps);
+        const firstNext = approverSteps.find(s => (s.raw_status || s.status || 'pending') !== 'approved') || approverSteps[0];
+        if (firstNext && firstNext.role_label) {
+            forwardBtnSpan.textContent = `Teruskan ke ${firstNext.role_label}`;
+        } else {
+            forwardBtnSpan.textContent = 'Teruskan Dokumen';
+        }
+    }
+
+    function updateHeaderStatusBadge(newStatus) {
+        if (!newStatus) return;
+        const badge = document.querySelector('.badge-status-detail');
+        if (!badge) return;
+        const labels = {
+            submitted: 'Perlu Diperiksa',
+            checking_staff: 'Diperiksa TU',
+            in_verification: 'Menunggu Verifikator',
+            waiting_signature: 'Menunggu Penandatangan',
+            signed: 'Selesai & Sah',
+            revision_needed: 'Perlu Revisi',
+            rejected: 'Ditolak'
+        };
+        if (labels[newStatus]) {
+            badge.className = 'badge-status-detail ' + String(newStatus).replace(/_/g, '-');
+            badge.textContent = labels[newStatus];
+        }
+    }
+
     // Helper untuk update live preview di Modal Teruskan (Frame 521)
     function renderForwardModalPreview(steps, isCustom = true) {
+        const approverSteps = filterNonStaffSteps(steps);
         const badgesContainer = document.getElementById('forwardModalRouteBadges');
         const customPill = document.getElementById('forwardModalCustomBadge');
         if (customPill) customPill.style.display = isCustom ? 'inline-flex' : 'none';
 
-        if (badgesContainer && steps && steps.length > 0) {
+        if (badgesContainer && approverSteps.length > 0) {
             let html = '';
-            steps.forEach((s, idx) => {
+            approverSteps.forEach((s, idx) => {
                 const isSign = (s.action_type === 'sign');
                 const actionLabel = isSign ? '' : ' (ACC)';
                 const iconSvg = isSign 
@@ -1319,37 +1505,56 @@ $canStaffHandle = $isNeedsReview || $isRevisionFromApprover;
                     </div>
                 `;
 
-                if (idx < steps.length - 1) {
+                if (idx < approverSteps.length - 1) {
                     html += `<span style="color: #8A97AB; font-size: 14px; font-weight: 500;">&rarr;</span>`;
                 }
             });
             badgesContainer.innerHTML = html;
         }
 
-        // Update teks subtitle target teruskan
+        // Update teks subtitle target teruskan & label tombol teruskan
         const subtitle = document.querySelector('#modal-forward-doc .staff-modal-subtitle');
-        if (subtitle && steps && steps.length > 0) {
-            subtitle.textContent = `Dokumen akan diteruskan ke ${steps[0].role_label}.`;
+        if (subtitle && approverSteps.length > 0) {
+            subtitle.textContent = `Dokumen akan diteruskan ke ${approverSteps[0].role_label}.`;
         }
+        updateForwardButtonLabel(approverSteps);
     }
 
-    // Helper untuk update live timeline di sidebar kanan
+    // Helper untuk update live timeline di sidebar kanan (mempertahankan node Staff TU)
     function updateDetailTimeline(steps) {
         const container = document.getElementById('sidebarTimelineDynamicSteps');
-        if (!container || !steps || steps.length === 0) return;
+        if (!container || !Array.isArray(steps) || steps.length === 0) return;
+
+        const hasStaffTuNode = steps.some(s => (s.role_type || '') === 'staff_tu' || Number(s.step_order) === 0);
+        const timelineSteps = (!hasStaffTuNode && initialStaffTuStep)
+            ? [initialStaffTuStep, ...steps]
+            : steps;
 
         let html = '';
-        steps.forEach((s, idx) => {
-            const isDone = s.status === 'approved';
-            const actionLabel = s.action_type === 'verify' ? 'ACC (Persetujuan)' : 'Tanda Tangan';
-            const roleTitle = s.role_label || 'Verifikator';
-            const actorName = s.verifier_name || 'Menunggu penetapan Dosen';
+        timelineSteps.forEach((s) => {
+            const stepStatus = String(s.status || 'pending');
+            const isStaffTuStep = (s.role_type || '') === 'staff_tu' || Number(s.step_order) === 0;
+            const isDone = stepStatus === 'approved';
+            const isActive = stepStatus === 'active';
+            const isRejected = stepStatus === 'rejected';
+            const actionLabel = isStaffTuStep
+                ? 'Periksa'
+                : (s.action_type === 'verify' ? 'ACC (Persetujuan)' : 'Tanda Tangan');
+            const roleTitle = s.role_label || (isStaffTuStep ? 'Staff TU (Pemeriksaan Awal)' : 'Verifikator');
+            const rawVerifier = String(s.verifier_name || '').trim();
+            const actorName = (rawVerifier !== '' && rawVerifier !== '-')
+                ? rawVerifier
+                : (isStaffTuStep ? staffUnitFallbackName : 'Menunggu penetapan Dosen');
+
+            const rowClass = isRejected ? 'rejected' : (isDone ? 'done' : (isActive ? 'active' : 'pending'));
+            const badgeClass = isRejected ? 'rejected' : (isDone ? 'done' : 'pending-sign');
+            const badgeText = isRejected ? 'Ditolak' : (isDone ? 'Selesai' : actionLabel);
 
             html += `
-                <div class="timeline-step-row ${isDone ? 'done' : 'pending'}">
+                <div class="timeline-step-row ${rowClass}">
                     <div class="timeline-step-indicator">
-                        <div class="step-circle ${isDone ? 'done' : 'pending'}">
-                            ${isDone ? `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="3"><polyline points="20 6 9 17 4 12"></polyline></svg>` : ''}
+                        <div class="step-circle ${rowClass}">
+                            ${isDone ? `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="3"><polyline points="20 6 9 17 4 12"></polyline></svg>` : (isActive ? `<div class="pulse-inner-dot"></div>` : '')}
                         </div>
                         <div class="step-line ${isDone ? 'active' : ''}"></div>
                     </div>
@@ -1357,28 +1562,18 @@ $canStaffHandle = $isNeedsReview || $isRevisionFromApprover;
                         <div class="step-title">${escapeHtml(roleTitle)}</div>
                         <div class="step-subtitle">${escapeHtml(actorName)}</div>
                     </div>
-                    <div class="timeline-step-badge ${isDone ? 'done' : 'pending-sign'}">
-                        ${s.action_type === 'sign' ? `
+                    <div class="timeline-step-badge ${badgeClass}">
+                        ${!isStaffTuStep && !isDone && !isRejected && s.action_type === 'sign' ? `
                             <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                                 <path d="M12 19l7-7 3 3-7 7-3-3z"></path><path d="M18 13l-1.5-7.5L2 2l3.5 14.5L13 18l5-5z"></path>
                             </svg>
                         ` : ''}
-                        <span>${escapeHtml(isDone ? 'Selesai' : actionLabel)}</span>
+                        <span>${escapeHtml(badgeText)}</span>
                     </div>
                 </div>
             `;
         });
         container.innerHTML = html;
-    }
-
-    function escapeHtml(text) {
-        if (!text) return '';
-        return String(text)
-            .replace(/&/g, '&amp;')
-            .replace(/</g, '&lt;')
-            .replace(/>/g, '&gt;')
-            .replace(/"/g, '&quot;')
-            .replace(/'/g, '&#039;');
     }
 
     function showChecklistRequiredWarning() {
@@ -1427,7 +1622,7 @@ $canStaffHandle = $isNeedsReview || $isRevisionFromApprover;
         }
     }
 
-    // 2. Klik 'Simpan Alur' pada Ubah Alur -> Simpan konfigurasi alur & buka modal 'Teruskan dokumen'
+    // 2. Klik 'Simpan Alur' pada Ubah Alur -> Simpan konfigurasi alur & buka modal 'Teruskan dokumen' hanya jika dokumen masih di tahap TU
     async function proceedFromChangeRouteToForward() {
         const form = document.getElementById('formChangeRoute');
         const submitBtn = document.getElementById('btnSubmitChangeRoute');
@@ -1442,6 +1637,7 @@ $canStaffHandle = $isNeedsReview || $isRevisionFromApprover;
         }
 
         let savedSteps = null;
+        let updatedStatus = null;
 
         if (form && submitBtn) {
             submitBtn.disabled = true;
@@ -1453,23 +1649,25 @@ $canStaffHandle = $isNeedsReview || $isRevisionFromApprover;
                     method: 'POST',
                     body: formData,
                     headers: {
-                        'Accept': 'application/json'
+                        'Accept': 'application/json',
+                        'X-Requested-With': 'XMLHttpRequest'
                     }
                 });
                 const resJson = await resp.json();
-                if (resJson && resJson.success) {
-                    savedSteps = resJson.data?.steps || window.signetFlowBuilder?.steps;
+                if (resp.ok && resJson && resJson.success) {
+                    savedSteps = resJson.steps || resJson.data?.steps || window.signetFlowBuilder?.steps;
+                    updatedStatus = resJson.new_status || resJson.data?.new_status || null;
                     if (window.showToastNotification) {
                         window.showToastNotification(resJson.message || 'Alur verifikasi berhasil diperbarui.', 'success');
                     }
                 } else {
-                    alert(resJson.message || 'Gagal menyimpan perubahan alur dokumen.');
-                    submitBtn.disabled = false;
-                    submitBtn.textContent = originalText;
+                    alert((resJson && resJson.message) ? resJson.message : 'Gagal menyimpan perubahan alur dokumen.');
                     return;
                 }
             } catch (err) {
                 console.warn('Gagal menyimpan alur dokumen:', err);
+                alert('Terjadi kesalahan jaringan saat menyimpan perubahan alur dokumen. Silakan coba lagi.');
+                return;
             } finally {
                 submitBtn.textContent = originalText;
                 if (window.signetFlowBuilder) {
@@ -1480,17 +1678,28 @@ $canStaffHandle = $isNeedsReview || $isRevisionFromApprover;
             }
         }
 
-        // Sinkronisasi data ke modal teruskan dan timeline detail
+        // Sinkronisasi data ke FlowBuilder, modal teruskan, label tombol teruskan, status header, dan timeline detail
         hasCustomizedRouteInSession = true;
         const currentSteps = savedSteps || window.signetFlowBuilder?.steps || [];
+        if (window.signetFlowBuilder && Array.isArray(savedSteps) && savedSteps.length > 0) {
+            window.signetFlowBuilder.loadFromServerSteps(savedSteps);
+            window.signetFlowBuilder.render();
+            window.signetFlowBuilder.updateValidation();
+        }
         renderForwardModalPreview(currentSteps, true);
         updateDetailTimeline(currentSteps);
+        updateForwardButtonLabel(currentSteps);
+        if (updatedStatus) {
+            updateHeaderStatusBadge(updatedStatus);
+        }
 
         closeModal('modal-change-route');
-        const docId = document.getElementById('changeRouteDocId')?.value || '<?= $docId ?>';
-        const code = document.getElementById('changeRouteModalDocCode')?.textContent || '<?= e(addslashes($trackingCode)) ?>';
-        const title = document.getElementById('changeRouteModalDocTitle')?.textContent || '<?= e(addslashes($docTitle)) ?>';
-        openForwardModal(docId, code, title);
+        if (canStaffHandleDocument) {
+            const docId = document.getElementById('changeRouteDocId')?.value || '<?= $docId ?>';
+            const code = document.getElementById('changeRouteModalDocCode')?.textContent || '<?= e(addslashes($trackingCode)) ?>';
+            const title = document.getElementById('changeRouteModalDocTitle')?.textContent || '<?= e(addslashes($docTitle)) ?>';
+            openForwardModal(docId, code, title);
+        }
     }
 
     // 3. Pada modal 'Teruskan dokumen', klik 'Ubah alur' -> Kembali ke modal 'Ubah alur dokumen'

@@ -273,12 +273,12 @@ class DocumentQueueController extends Controller {
         // Ambil rute default berdasarkan document_type_id untuk keperluan reset di modal
         $defaultSteps = $this->documentModel->getDefaultApprovalSteps((int) ($doc['document_type_id'] ?? 2));
 
-        // Ambil daftar verifikator / dosen yang tersedia untuk modal ubah alur
-        $lecturersList = $this->documentModel->getAvailableLecturers();
-
-        // Ambil master posisi struktural & fungsional untuk modal ubah alur
+        // ADR-0013 §3: Staff TU Prodi & Staff TU Jurusan berbagi cakupan pilihan pejabat Jurusan induk yang sama
         $docUnitId = (int) ($doc['applicant_academic_unit_id'] ?? ($submitter['academic_unit_id'] ?? $unitId));
-        $positionsList = $this->positionModel->getPositionsForDocumentUnit($docUnitId);
+        $parentJurusanId = $this->documentModel->resolveParentJurusanId($unitId > 0 ? $unitId : $docUnitId);
+        $positionsScopeUnitId = $parentJurusanId > 0 ? $parentJurusanId : $docUnitId;
+        $lecturersList = $this->documentModel->getAvailableLecturers($positionsScopeUnitId);
+        $positionsList = $this->positionModel->getPositionsForDocumentUnit($positionsScopeUnitId);
 
         // Tentukan tab asal untuk tombol kembali
         $docStatus = (string) ($doc['status'] ?? 'checking_staff');

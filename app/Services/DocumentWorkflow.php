@@ -95,13 +95,10 @@ class DocumentWorkflow {
                 ? (int) $documentData['current_step']
                 : (in_array($status, ['checking_staff', 'in_verification', 'waiting_signature'], true) ? 1 : 0);
 
-            $submissionCode = $documentData['submission_code'] ?? null;
-            if (empty($submissionCode)) {
-                $prefix = ($routeType === 'tanda_tangan_mandiri') ? 'MND' : 'PGJ';
-                $submissionCode = sprintf('%s-%s-%04d', $prefix, date('Y'), random_int(1000, 9999));
-            }
+            $explicitSubmissionCode = !empty($documentData['submission_code']) ? (string) $documentData['submission_code'] : null;
+            $prefix = ($routeType === 'tanda_tangan_mandiri') ? 'MND' : 'PGJ';
 
-            // 1. Simpan dokumen transaksi utama
+            // 1. Simpan dokumen transaksi utama (dengan retry SAVEPOINT aman bila Kode Pengajuan otomatis bertabrakan)
             $stmtDoc = $db->prepare("
                 INSERT INTO documents (
                     submission_code, title, subject, document_type_id, created_by,
@@ -114,23 +111,60 @@ class DocumentWorkflow {
                 )
                 RETURNING id
             ");
-            $stmtDoc->execute([
-                'sub_code'   => $submissionCode,
-                'title'      => $documentData['title'] ?? 'Surat Permohonan',
-                'subject'    => $documentData['subject'] ?? null,
-                'type_id'    => $typeId,
-                'created_by' => $createdBy,
-                'app_type'   => $applicantType,
-                'app_uid'    => $applicantUserId,
-                'unit_id'    => $academicUnitId,
-                'route_type' => $routeType,
-                'status'     => $status,
-                'cur_step'   => $currentStep,
-                'file_path'  => $filePath,
-                'notes'      => $documentData['notes'] ?? null,
-            ]);
 
-            $documentId = (int) $stmtDoc->fetchColumn();
+            $documentId = 0;
+            $submissionCode = '';
+            $maxAttempts = $explicitSubmissionCode !== null ? 1 : 10;
+
+            for ($attempt = 0; $attempt < $maxAttempts; $attempt++) {
+                if ($explicitSubmissionCode !== null) {
+                    $submissionCode = $explicitSubmissionCode;
+                } elseif ($attempt < 5) {
+                    $submissionCode = sprintf('%s-%s-%04d', $prefix, date('Y'), random_int(1000, 9999));
+                } else {
+                    $submissionCode = sprintf('%s-%s-%s', $prefix, date('Y'), strtoupper(bin2hex(random_bytes(3))));
+                }
+
+                $useSavepoint = ($explicitSubmissionCode === null);
+                if ($useSavepoint) {
+                    $db->exec('SAVEPOINT sp_insert_doc_code');
+                }
+
+                try {
+                    $stmtDoc->execute([
+                        'sub_code'   => $submissionCode,
+                        'title'      => $documentData['title'] ?? 'Surat Permohonan',
+                        'subject'    => $documentData['subject'] ?? null,
+                        'type_id'    => $typeId,
+                        'created_by' => $createdBy,
+                        'app_type'   => $applicantType,
+                        'app_uid'    => $applicantUserId,
+                        'unit_id'    => $academicUnitId,
+                        'route_type' => $routeType,
+                        'status'     => $status,
+                        'cur_step'   => $currentStep,
+                        'file_path'  => $filePath,
+                        'notes'      => $documentData['notes'] ?? null,
+                    ]);
+                    $documentId = (int) $stmtDoc->fetchColumn();
+                    if ($useSavepoint) {
+                        $db->exec('RELEASE SAVEPOINT sp_insert_doc_code');
+                    }
+                    break;
+                } catch (\PDOException $pdoEx) {
+                    if ($useSavepoint) {
+                        $db->exec('ROLLBACK TO SAVEPOINT sp_insert_doc_code');
+                        $db->exec('RELEASE SAVEPOINT sp_insert_doc_code');
+                    }
+                    $isCodeCollision = $useSavepoint
+                        && $pdoEx->getCode() === '23505'
+                        && (str_contains($pdoEx->getMessage(), 'submission_code') || str_contains($pdoEx->getMessage(), 'documents_submission_code_key'));
+                    if ($isCodeCollision && $attempt < $maxAttempts - 1) {
+                        continue;
+                    }
+                    throw $pdoEx;
+                }
+            }
 
             // 2. Simpan versi berkas awal (v1) secara append-only
             $stmtVer = $db->prepare("
@@ -152,7 +186,8 @@ class DocumentWorkflow {
             $stmtScope = $db->prepare("SELECT review_scope FROM document_types WHERE id = :id LIMIT 1");
             $stmtScope->execute(['id' => $typeId]);
             $reviewScope = (string) ($stmtScope->fetchColumn() ?: 'none');
-            $hasStaffTuStep = in_array($reviewScope, ['prodi', 'jurusan'], true)
+            $hasStaffTuStep = in_array($status, ['checking_staff', 'draft'], true)
+                && in_array($reviewScope, ['prodi', 'jurusan'], true)
                 && !in_array($routeType, ['langsung_dosen', 'tanda_tangan_mandiri'], true);
 
             if (empty($routeSteps) && $routeType !== 'tanda_tangan_mandiri') {
@@ -160,21 +195,19 @@ class DocumentWorkflow {
                     SELECT step_order, assigned_user_id AS approver_user_id, role_type, role_label, action_type
                     FROM approval_routes
                     WHERE document_type_id = :type_id
+                      AND role_type != 'staff_tu'
+                    ORDER BY step_order ASC
                 ";
-                if ($hasStaffTuStep) {
-                    $sqlBlueprint .= " AND role_type != 'staff_tu'";
-                }
-                $sqlBlueprint .= " ORDER BY step_order ASC";
                 $stmtBlueprint = $db->prepare($sqlBlueprint);
                 $stmtBlueprint->execute(['type_id' => $typeId]);
                 $routeSteps = $stmtBlueprint->fetchAll(PDO::FETCH_ASSOC);
-                if ($hasStaffTuStep && !empty($routeSteps)) {
+                if (!empty($routeSteps)) {
                     foreach ($routeSteps as $idx => &$rStep) {
                         $rStep['step_order'] = $idx + 1;
                     }
                     unset($rStep);
                 }
-            } elseif ($hasStaffTuStep && !empty($routeSteps)) {
+            } elseif (!empty($routeSteps)) {
                 $routeSteps = array_values(array_filter(
                     $routeSteps,
                     static fn(array $s): bool => ($s['role_type'] ?? '') !== 'staff_tu'
@@ -525,9 +558,6 @@ class DocumentWorkflow {
         if ($roleUnit === null) {
             return $currentUserId > 0 ? $currentUserId : null;
         }
-        if (in_array($currentUserId, [3, 4], true)) {
-            $currentUserId = 0;
-        }
         if ($currentUserId > 0) {
             return $currentUserId;
         }
@@ -846,7 +876,11 @@ class DocumentWorkflow {
                 throw new \InvalidArgumentException("Dokumen ID {$documentId} tidak ditemukan.");
             }
 
-            $isFromApprover = self::isRevisionFromApprover($db, $documentId, (string) ($doc['status'] ?? ''));
+            $docStatus = (string) ($doc['status'] ?? '');
+            $isFromApprover = self::isRevisionFromApprover($db, $documentId, $docStatus);
+            if (!in_array($docStatus, ['checking_staff', 'submitted'], true) && !$isFromApprover) {
+                throw new \RuntimeException("Dokumen tidak dapat dikembalikan untuk revisi oleh Staff TU (status saat ini: {$docStatus}).");
+            }
 
             $updDoc = $db->prepare("
                 UPDATE documents
@@ -1454,6 +1488,41 @@ class DocumentWorkflow {
 
             if (!$doc) {
                 throw new \InvalidArgumentException("Dokumen ID {$documentId} tidak ditemukan.");
+            }
+
+            $docStatus = (string) ($doc['status'] ?? '');
+            if (in_array($docStatus, ['signed', 'withdrawn', 'rejected', 'draft'], true)) {
+                throw new \RuntimeException("Dokumen berstatus '{$docStatus}' tidak dapat ditolak.");
+            }
+
+            $isFromApprover = self::isRevisionFromApprover($db, $documentId, $docStatus);
+            if ($docStatus === 'revision_needed' && !$isFromApprover) {
+                throw new \RuntimeException("Dokumen sedang menunggu revisi pemohon dan tidak dapat ditolak.");
+            }
+
+            if (in_array($docStatus, ['in_verification', 'waiting_signature'], true)) {
+                $stmtRole = $db->prepare("SELECT role FROM users WHERE id = :uid LIMIT 1");
+                $stmtRole->execute(['uid' => $actorUserId]);
+                $actorRole = (string) ($stmtRole->fetchColumn() ?: '');
+                if ($actorRole === 'staff_tu') {
+                    throw new \RuntimeException("Dokumen yang sudah berada pada tahap persetujuan pejabat tidak dapat ditolak oleh Staff TU.");
+                }
+
+                if ($stepOrder === null || $stepOrder <= 0) {
+                    throw new \RuntimeException("Langkah persetujuan aktif wajib disertakan saat menolak dokumen pada tahap pejabat.");
+                }
+
+                $stmtTargetStep = $db->prepare("
+                    SELECT id, status, role_type
+                    FROM document_approval_steps
+                    WHERE document_id = :id AND step_order = :order
+                    FOR UPDATE
+                ");
+                $stmtTargetStep->execute(['id' => $documentId, 'order' => $stepOrder]);
+                $targetStep = $stmtTargetStep->fetch(PDO::FETCH_ASSOC);
+                if (!$targetStep || ($targetStep['status'] ?? '') !== 'pending' || ($targetStep['role_type'] ?? '') === 'staff_tu') {
+                    throw new \RuntimeException("Langkah persetujuan target sudah diproses atau tidak valid untuk penolakan.");
+                }
             }
 
             if ($stepOrder !== null) {

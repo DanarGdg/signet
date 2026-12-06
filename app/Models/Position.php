@@ -279,13 +279,14 @@ class Position extends Model {
                    au.name AS unit_name,
                    au.code AS unit_code,
                    au.type AS unit_type,
-                   l.id AS lecturer_id,
-                   l.user_id AS lecturer_user_id,
-                   l.name AS lecturer_name,
-                   l.nip AS lecturer_nip
+                   CASE WHEN u.id IS NOT NULL THEN l.id ELSE NULL END AS lecturer_id,
+                   CASE WHEN u.id IS NOT NULL THEN l.user_id ELSE NULL END AS lecturer_user_id,
+                   CASE WHEN u.id IS NOT NULL THEN l.name ELSE '' END AS lecturer_name,
+                   CASE WHEN u.id IS NOT NULL THEN l.nip ELSE '' END AS lecturer_nip
             FROM {$this->table} p
             JOIN academic_units au ON p.academic_unit_id = au.id
             LEFT JOIN lecturers l ON p.lecturer_id = l.id
+            LEFT JOIN users u ON u.id = l.user_id AND u.role = 'dosen' AND u.is_active = 1
         ";
 
         if (!empty($targetUnitIds)) {

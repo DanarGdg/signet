@@ -1654,6 +1654,8 @@ class Document extends Model {
 
     /**
      * Resolusi profil subjek pemohon dokumen (Mahasiswa, Dosen, atau Unit Internal).
+     * Mencocokkan tepat berdasarkan users.id tanpa tabrakan primary key tabel profil (s.id / l.id)
+     * serta selalu menyertakan academic_unit_id.
      */
     public function resolveSubmitter(array $doc): array {
         $applicantType = $doc['applicant_type'] ?? 'mahasiswa';
@@ -1662,16 +1664,16 @@ class Document extends Model {
         if ($applicantType === 'mahasiswa' && $applicantUserId > 0) {
             $stmt = $this->db->prepare("
                 SELECT s.id, s.user_id, s.name, s.nim, s.entry_year, s.class_name,
-                       s.class_name AS class, s.semester, s.phone, u.email,
+                       s.class_name AS class, s.semester, s.phone, s.academic_unit_id, u.email,
                        au.name AS academic_unit_name, au.code AS academic_unit_code,
                        'student' AS owner_type
                 FROM students s
                 JOIN users u ON s.user_id = u.id
                 LEFT JOIN academic_units au ON s.academic_unit_id = au.id
-                WHERE s.user_id = :uid OR s.id = :sid
+                WHERE s.user_id = :uid
                 LIMIT 1
             ");
-            $stmt->execute(['uid' => $applicantUserId, 'sid' => $applicantUserId]);
+            $stmt->execute(['uid' => $applicantUserId]);
             $row = $stmt->fetch(\PDO::FETCH_ASSOC);
             if ($row) {
                 return $row;
@@ -1681,16 +1683,16 @@ class Document extends Model {
         if ($applicantType === 'dosen' && $applicantUserId > 0) {
             $stmt = $this->db->prepare("
                 SELECT l.id, l.user_id, l.name, l.nip AS nim, l.nip, l.position,
-                       '-' AS class, '-' AS class_name, u.email,
+                       l.academic_unit_id, '-' AS class, '-' AS class_name, u.email,
                        au.name AS academic_unit_name, au.code AS academic_unit_code,
                        'lecturer' AS owner_type
                 FROM lecturers l
                 LEFT JOIN users u ON l.user_id = u.id
                 LEFT JOIN academic_units au ON l.academic_unit_id = au.id
-                WHERE l.user_id = :uid OR l.id = :lid
+                WHERE l.user_id = :uid
                 LIMIT 1
             ");
-            $stmt->execute(['uid' => $applicantUserId, 'lid' => $applicantUserId]);
+            $stmt->execute(['uid' => $applicantUserId]);
             $row = $stmt->fetch(\PDO::FETCH_ASSOC);
             if ($row) {
                 return $row;
@@ -1713,6 +1715,7 @@ class Document extends Model {
             'class'              => '-',
             'class_name'         => '-',
             'email'              => null,
+            'academic_unit_id'   => $unitId > 0 ? $unitId : null,
             'academic_unit_name' => $unitRow['name'] ?? null,
             'academic_unit_code' => $unitRow['code'] ?? null,
             'owner_type'         => 'internal',
@@ -1738,20 +1741,80 @@ class Document extends Model {
     }
 
     /**
-     * Ambil daftar seluruh dosen/pejabat yang tersedia untuk dropdown penyesuaian rute.
+     * Resolusi ID Jurusan induk dari suatu unit akademik (jurusan itu sendiri atau parent_id prodi).
      */
-    public function getAvailableLecturers(): array {
-        $stmt = $this->db->query("
-            SELECT l.id, l.user_id, l.name, l.position, au.name AS academic_unit_name
+    public function resolveParentJurusanId(int $unitId): int {
+        if ($unitId <= 0) {
+            return 0;
+        }
+        $stmt = $this->db->prepare("SELECT id, type, parent_id FROM academic_units WHERE id = :id LIMIT 1");
+        $stmt->execute(['id' => $unitId]);
+        $unit = $stmt->fetch(\PDO::FETCH_ASSOC);
+        if (!$unit) {
+            return 0;
+        }
+        return strtolower((string) ($unit['type'] ?? '')) === 'jurusan'
+            ? (int) $unit['id']
+            : (int) ($unit['parent_id'] ?? 0);
+    }
+
+    /**
+     * Ambil daftar dosen/pejabat aktif yang tersedia untuk dropdown penyesuaian rute.
+     * Bila $unitId diberikan, daftar dibatasi hanya pada Dosen aktif dalam Jurusan induk yang sama
+     * (termasuk afiliasi lintas prodi di bawah jurusan tersebut) dan fail-closed bila unit tidak valid.
+     */
+    public function getAvailableLecturers(?int $unitId = null): array {
+        if ($unitId === null) {
+            $stmt = $this->db->query("
+                SELECT l.id, l.user_id, l.name, l.position, l.academic_unit_id, au.name AS academic_unit_name
+                FROM lecturers l
+                JOIN users u ON u.id = l.user_id
+                LEFT JOIN academic_units au ON l.academic_unit_id = au.id
+                WHERE u.role = 'dosen'
+                  AND u.is_active = 1
+                ORDER BY l.id ASC
+            ");
+            return $stmt ? $stmt->fetchAll(\PDO::FETCH_ASSOC) : [];
+        }
+
+        $jurusanId = $this->resolveParentJurusanId($unitId);
+        if ($jurusanId <= 0) {
+            return [];
+        }
+
+        $stmt = $this->db->prepare("
+            SELECT DISTINCT l.id, l.user_id, l.name, l.position, l.academic_unit_id, au.name AS academic_unit_name
             FROM lecturers l
+            JOIN users u ON u.id = l.user_id
             LEFT JOIN academic_units au ON l.academic_unit_id = au.id
+            WHERE u.role = 'dosen'
+              AND u.is_active = 1
+              AND (
+                  au.id = :jid1
+                  OR au.parent_id = :jid2
+                  OR EXISTS (
+                      SELECT 1
+                      FROM lecturer_affiliations la
+                      JOIN academic_units lau ON lau.id = la.academic_unit_id
+                      WHERE la.lecturer_id = l.id
+                        AND (lau.id = :jid3 OR lau.parent_id = :jid4)
+                  )
+              )
             ORDER BY l.id ASC
         ");
-        return $stmt ? $stmt->fetchAll(\PDO::FETCH_ASSOC) : [];
+        $stmt->execute([
+            'jid1' => $jurusanId,
+            'jid2' => $jurusanId,
+            'jid3' => $jurusanId,
+            'jid4' => $jurusanId,
+        ]);
+        return $stmt->fetchAll(\PDO::FETCH_ASSOC) ?: [];
     }
 
     /**
      * Kustomisasi alur persetujuan dokumen secara dinamis oleh Staff TU (ADR 0003).
+     * Menjaga langkah yang sudah berstatus approved tanpa tabrakan unique constraint (SQLSTATE 23505),
+     * serta menyinkronkan status dokumen (in_verification <-> waiting_signature) saat dokumen sedang berjalan.
      */
     public function customizeApprovalRoute(int $documentId, int $actorUserId, array $normalizedSteps, string $reason): void {
         $db = $this->db;
@@ -1762,29 +1825,115 @@ class Document extends Model {
         }
 
         try {
-            // Ambil langkah alur sebelum diubah untuk jejak audit perbandingan
+            $docStmt = $db->prepare("SELECT * FROM {$this->table} WHERE id = :id FOR UPDATE");
+            $docStmt->execute(['id' => $documentId]);
+            $doc = $docStmt->fetch(\PDO::FETCH_ASSOC);
+            if (!$doc) {
+                throw new \InvalidArgumentException("Dokumen ID {$documentId} tidak ditemukan.");
+            }
+
+            $docStatus = (string) ($doc['status'] ?? '');
+            $isRunning = in_array($docStatus, ['in_verification', 'waiting_signature'], true);
+            $isAllowed = in_array($docStatus, ['checking_staff', 'submitted'], true)
+                || $isRunning
+                || ($docStatus === 'revision_needed' && \App\Services\DocumentWorkflow::isRevisionFromApprover($db, $documentId, $docStatus));
+            if (!$isAllowed) {
+                throw new \RuntimeException("Dokumen berstatus '{$docStatus}' tidak dapat diubah alurnya.");
+            }
+
+            // Ambil langkah alur sebelum diubah (terkunci) untuk menjaga langkah approved & jejak audit
             $oldStepsStmt = $db->prepare("
-                SELECT role_label, action_type, status
+                SELECT id, step_order, approver_user_id, role_type, role_label, action_type, status
                 FROM document_approval_steps
                 WHERE document_id = :doc_id
                 ORDER BY step_order ASC
+                FOR UPDATE
             ");
             $oldStepsStmt->execute(['doc_id' => $documentId]);
             $rawOldSteps = $oldStepsStmt->fetchAll(\PDO::FETCH_ASSOC) ?: [];
 
             $flowBefore = [];
+            $approvedSteps = [];
+            $approvedStepIds = [];
+            $maxApprovedOrder = 0;
+            $hasApprovedSigner = false;
+            $hasStaffTuStep = false;
+            $staffTuLabel = 'Staff TU (Pemeriksaan Awal)';
+
             foreach ($rawOldSteps as $st) {
                 $flowBefore[] = [
                     'name'   => $st['role_label'] ?? 'Pemeriksa',
                     'status' => 'normal',
                 ];
+                $stRoleType = (string) ($st['role_type'] ?? '');
+                $stOrder = (int) ($st['step_order'] ?? 0);
+                if ($stRoleType === 'staff_tu' || $stOrder === 0) {
+                    $hasStaffTuStep = true;
+                    $staffTuLabel = (string) ($st['role_label'] ?? $staffTuLabel);
+                    continue;
+                }
+                if (($st['status'] ?? '') === 'approved') {
+                    $approvedSteps[] = $st;
+                    $approvedStepIds[(int) $st['id']] = true;
+                    if ($stOrder > $maxApprovedOrder) {
+                        $maxApprovedOrder = $stOrder;
+                    }
+                    if (($st['action_type'] ?? '') === 'sign') {
+                        $hasApprovedSigner = true;
+                    }
+                }
             }
 
-            // Hapus langkah pending atau rejected sebelumnya untuk dokumen ini (pertahankan baris staff_tu)
+            // Saring hanya langkah pending baru yang akan disisipkan setelah langkah approved
+            $pendingSteps = [];
+            $hasPendingSigner = false;
+            foreach ($normalizedSteps as $nStep) {
+                if (!is_array($nStep)) {
+                    continue;
+                }
+                if (($nStep['role_type'] ?? '') === 'staff_tu') {
+                    continue;
+                }
+                if (array_key_exists('step_order', $nStep) && (int) $nStep['step_order'] === 0) {
+                    continue;
+                }
+                if (($nStep['status'] ?? '') === 'approved' || !empty($nStep['is_locked'])) {
+                    continue;
+                }
+                if (!empty($nStep['id']) && isset($approvedStepIds[(int) $nStep['id']])) {
+                    continue;
+                }
+
+                $actionType = strtolower(trim((string) ($nStep['action_type'] ?? 'verify')));
+                if (!in_array($actionType, ['verify', 'sign'], true)) {
+                    $actionType = 'verify';
+                }
+                if ($actionType === 'sign') {
+                    $hasPendingSigner = true;
+                }
+
+                $pendingSteps[] = [
+                    'verifier_id' => !empty($nStep['verifier_id'])
+                        ? (int) $nStep['verifier_id']
+                        : (!empty($nStep['approver_user_id']) ? (int) $nStep['approver_user_id'] : null),
+                    'role_type'   => $nStep['role_type'] ?? ($actionType === 'sign' ? 'penandatangan' : 'verifikator'),
+                    'role_label'  => trim((string) ($nStep['role_label'] ?? '')) !== '' ? trim((string) $nStep['role_label']) : 'Pemeriksa',
+                    'action_type' => $actionType,
+                ];
+            }
+
+            if (empty($pendingSteps)) {
+                throw new \InvalidArgumentException('Alur tidak valid: Harus terdapat minimal 1 langkah persetujuan aktif.');
+            }
+            if (!$hasPendingSigner && !$hasApprovedSigner) {
+                throw new \InvalidArgumentException('Alur tidak valid: Harus terdapat minimal 1 penandatangan.');
+            }
+
+            // Hapus langkah pending atau rejected sebelumnya untuk dokumen ini (pertahankan baris staff_tu & approved)
             $delStmt = $db->prepare("DELETE FROM document_approval_steps WHERE document_id = :doc_id AND status IN ('pending', 'rejected') AND role_type != 'staff_tu'");
             $delStmt->execute(['doc_id' => $documentId]);
 
-            // Masukkan langkah-langkah alur baru
+            // Masukkan langkah-langkah pending baru mulai setelah max step_order yang sudah approved
             $insStmt = $db->prepare("
                 INSERT INTO document_approval_steps (
                     document_id, step_order, approver_user_id, role_type, role_label, action_type, status, created_at, updated_at
@@ -1794,41 +1943,60 @@ class Document extends Model {
             ");
 
             $flowAfter = [];
-            foreach ($normalizedSteps as $nStep) {
+            if ($hasStaffTuStep) {
+                $flowAfter[] = ['name' => $staffTuLabel, 'status' => 'normal'];
+            }
+            foreach ($approvedSteps as $apStep) {
+                $flowAfter[] = ['name' => $apStep['role_label'] ?? 'Pemeriksa', 'status' => 'normal'];
+            }
+
+            $nextOrder = $maxApprovedOrder + 1;
+            $firstPendingOrder = $nextOrder;
+            foreach ($pendingSteps as $pStep) {
                 $insStmt->execute([
                     'doc_id'       => $documentId,
-                    'step_order'   => (int) $nStep['step_order'],
-                    'approver_uid' => !empty($nStep['verifier_id']) ? (int) $nStep['verifier_id'] : null,
-                    'role_type'    => $nStep['role_type'] ?? 'verifikator',
-                    'role_label'   => $nStep['role_label'] ?? 'Pemeriksa',
-                    'action_type'  => $nStep['action_type'] ?? 'verify',
+                    'step_order'   => $nextOrder++,
+                    'approver_uid' => $pStep['verifier_id'],
+                    'role_type'    => $pStep['role_type'],
+                    'role_label'   => $pStep['role_label'],
+                    'action_type'  => $pStep['action_type'],
                 ]);
 
                 $flowAfter[] = [
-                    'name'   => $nStep['role_label'] ?? 'Pemeriksa',
+                    'name'   => $pStep['role_label'],
                     'status' => 'normal',
                 ];
             }
 
-            // Update dokumen
+            // Update dokumen dan sinkronkan status bila dokumen sedang berjalan (in_verification <-> waiting_signature)
             $cleanReason = $reason !== '' ? $reason : 'Penyesuaian oleh Staff TU';
+            $targetStatus = $isRunning
+                ? (($pendingSteps[0]['action_type'] === 'sign') ? 'waiting_signature' : 'in_verification')
+                : $docStatus;
+            $targetStep = $isRunning ? $firstPendingOrder : (int) ($doc['current_step'] ?? 1);
+
             $updDoc = $db->prepare("
                 UPDATE {$this->table}
-                SET is_route_customized = 1,
+                SET status = :target_status,
+                    current_step = :target_step,
+                    is_route_customized = 1,
                     notes = CASE WHEN notes IS NOT NULL AND notes != '' THEN CONCAT(notes, E'\n[Alur Diubah]: ', CAST(:reason AS TEXT)) ELSE CONCAT('[Alur Diubah]: ', CAST(:reason2 AS TEXT)) END,
                     updated_at = NOW()
                 WHERE id = :id
             ");
             $updDoc->execute([
-                'reason'  => $cleanReason,
-                'reason2' => $cleanReason,
-                'id'      => $documentId,
+                'target_status' => $targetStatus,
+                'target_step'   => $targetStep,
+                'reason'        => $cleanReason,
+                'reason2'       => $cleanReason,
+                'id'            => $documentId,
             ]);
 
             // Catat di audit_logs beserta changes_json
+            $allForDesc = array_merge($approvedSteps, $pendingSteps);
             $stepDesc = implode(' -> ', array_map(function ($s) {
                 return ($s['role_label'] ?? 'Pemeriksa') . ' (' . (($s['action_type'] ?? 'verify') === 'sign' ? 'Tanda Tangan' : 'ACC') . ')';
-            }, $normalizedSteps));
+            }, $allForDesc));
 
             $changesJson = json_encode([
                 'flow_before' => $flowBefore,
