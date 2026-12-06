@@ -333,7 +333,7 @@ foreach (preg_split('/\s+/', trim((string) $staff['name'])) as $part) {
             <aside class="ss-side">
                 <div class="ss-card ss-card--flow">
                     <h3 class="ss-card-title">Pratinjau Alur</h3>
-                    <p class="ss-card-sub">Sesuai pengaturan Prodi <?= e($prodiName) ?></p>
+                    <p class="ss-card-sub">Sesuai pengaturan <?= e(format_unit_label($prodiName, ($staff['unit_type'] ?? 'prodi') === 'jurusan' ? 'Jurusan' : 'Prodi')) ?></p>
                     <div class="ss-timeline" id="ssTimeline"></div>
                 </div>
 

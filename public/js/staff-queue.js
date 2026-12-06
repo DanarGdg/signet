@@ -162,7 +162,7 @@
         if (thead) {
             let headerCols = `
                 <th style="min-width: 280px;">DOKUMEN</th>
-                <th style="width: 180px; text-align: center;">NO. PENGAJUAN</th>
+                <th style="width: 180px; text-align: center;">KODE PENGAJUAN</th>
             `;
             if (currentTab === 'completed') {
                 headerCols += `<th style="width: 200px; text-align: center;">NO. DOKUMEN SAH</th>`;

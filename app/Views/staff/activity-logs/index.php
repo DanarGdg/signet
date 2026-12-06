@@ -1,5 +1,5 @@
 <!-- Halaman Riwayat & Log (Diselaraskan dengan Referensi Antrean Dokumen) -->
-<div class="staff-queue-container">
+<div class="staff-queue-container staff-activity-logs-page">
     
     <!-- Page Header -->
     <div class="activity-header">
@@ -134,7 +134,7 @@
                     <tr>
                         <?php if ($tab === 'aktivitas'): ?>
                             <th style="width: 240px;">DOKUMEN</th>
-                            <th style="width: 140px; text-align: center;">NO. PENGAJUAN</th>
+                            <th style="width: 140px; text-align: center;">KODE PENGAJUAN</th>
                             <th style="width: 140px;">TANGGAL & WAKTU</th>
                             <th style="width: 150px;">PELAKU</th>
                             <th style="width: 140px;">AKTIVITAS</th>
@@ -142,7 +142,7 @@
                             <th style="width: 90px; text-align: center;">AKSI</th>
                         <?php elseif ($tab === 'alur'): ?>
                             <th style="width: 240px;">DOKUMEN</th>
-                            <th style="width: 140px; text-align: center;">NO. PENGAJUAN</th>
+                            <th style="width: 140px; text-align: center;">KODE PENGAJUAN</th>
                             <th style="width: 140px;">TANGGAL & WAKTU</th>
                             <th style="width: 150px;">PELAKU</th>
                             <th style="width: 320px;">PERUBAHAN ALUR</th>
@@ -150,7 +150,7 @@
                             <th style="width: 90px; text-align: center;">AKSI</th>
                         <?php elseif ($tab === 'dosen'): ?>
                             <th style="width: 240px;">DOKUMEN</th>
-                            <th style="width: 140px; text-align: center;">NO. PENGAJUAN</th>
+                            <th style="width: 140px; text-align: center;">KODE PENGAJUAN</th>
                             <th style="width: 140px;">TANGGAL & WAKTU</th>
                             <th style="width: 150px;">PELAKU</th>
                             <th style="width: 180px;">DOSEN TUJUAN</th>

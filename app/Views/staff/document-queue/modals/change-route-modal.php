@@ -48,8 +48,10 @@
                                     <div style="position: relative;">
                                         <select class="staff-flow-select" disabled style="width: 100%; padding: 6px 30px 6px 12px; background: #FFFFFF; border: 1px solid #CBD5E1; border-radius: 4px; font-size: 14px; color: #1E293B; outline: none; appearance: none; cursor: default;">
                                             <?php
-                                                $tuScopePrefix = (($documentType['review_scope'] ?? '') === 'jurusan') ? 'Staff TU Jurusan ' : 'Staff TU Program Studi ';
-                                                $tuUnitLabel = $tuScopePrefix . ($submitter['academic_unit_name'] ?? ($academicUnit['name'] ?? '-'));
+                                                $tuUnitLabel = format_staff_tu_unit_label(
+                                                    (string) ($submitter['academic_unit_name'] ?? ($academicUnit['name'] ?? '-')),
+                                                    (string) ($documentType['review_scope'] ?? 'prodi')
+                                                );
                                             ?>
                                             <option selected><?= e($tuUnitLabel) ?></option>
                                         </select>

@@ -6,7 +6,7 @@
  * - Header & Tombol Kembali ke Antrean (#230:896 - #230:913)
  * - Card Pratinjau Dokumen Full-Width (#230:914 - #230:1060)
  * - 2-Kolom Metadata Bawah (#230:1061)
- *   - Kolom Kiri: Checklist Verifikasi (#230:1063) & Informasi Pengajuan (#230:1098)
+ *   - Kolom Kiri: Kriteria Kelayakan Berkas Awal (#230:1063) & Informasi Pengajuan (#230:1098)
  *   - Kolom Kanan: Alur Dokumen (#230:1135, Lebar 483px, Tinggi 474px)
  * - Sticky Bottom Bar Keputusan Pemeriksaan 100% Width (#230:1207 / #230:846)
  */
@@ -234,14 +234,14 @@ $canStaffHandle = $isNeedsReview || $isRevisionFromApprover;
         <!-- ========================================== -->
         <div class="meta-col-left">
             <?php if ($canStaffHandle): ?>
-            <!-- Card 1: Checklist Verifikasi (Figma #230:1063 - #230:1097) -->
+            <!-- Card 1: Kriteria Kelayakan Berkas Awal (Figma #230:1063 - #230:1097) -->
             <div class="detail-sidebar-card" id="checklistCard">
                 <div class="card-header-flex">
-                    <h3 class="card-title">Checklist verifikasi</h3>
+                    <h3 class="card-title">Kriteria Kelayakan Berkas Awal</h3>
                     <span class="checklist-badge-figma" id="checklistBadge" style="background: #FEF3C7; color: #D97706;">0/3 Terpenuhi</span>
                 </div>
                 <div id="checklistWarningAlert" role="alert" style="display: none; background: #FEF2F2; border: 1px solid #FECACA; border-left: 3px solid #DC2626; border-radius: 6px; padding: 10px 12px; margin-bottom: 12px; font-size: 13px; color: #991B1B; line-height: 1.45;">
-                    Harap centang seluruh checklist verifikasi (3/3) terlebih dahulu sebelum mengubah alur atau meneruskan dokumen.
+                    Harap centang seluruh kriteria kelayakan berkas awal (3/3) terlebih dahulu sebelum mengubah alur atau meneruskan dokumen.
                 </div>
 
                 <div class="checklist-clean-list">
@@ -310,23 +310,33 @@ $canStaffHandle = $isNeedsReview || $isRevisionFromApprover;
                 </div>
 
                 <!-- List Baris Rata Kanan Sesuai Figma #230:1104 - #230:1128 -->
+                <?php
+                $isDosenApplicant = (($document['applicant_type'] ?? '') === 'dosen') || (($submitter['owner_type'] ?? '') === 'lecturer');
+                $isUnitInternalApplicant = (($document['applicant_type'] ?? '') === 'unit_internal');
+                $identifierLabel = $isDosenApplicant ? 'NIP' : 'NIM';
+                $unitFieldLabel = $isDosenApplicant ? 'Unit Akademik' : 'Program studi';
+                ?>
                 <div class="detail-info-list-figma">
                     <div class="detail-info-row-figma">
                         <span class="info-row-label">Pemohon</span>
                         <span class="info-row-value"><?= e($studentName) ?></span>
                     </div>
+                    <?php if (!$isUnitInternalApplicant): ?>
                     <div class="detail-info-row-figma">
-                        <span class="info-row-label">NIM</span>
+                        <span class="info-row-label"><?= e($identifierLabel) ?></span>
                         <span class="info-row-value font-mono"><?= e($studentNim) ?></span>
                     </div>
+                    <?php endif; ?>
                     <div class="detail-info-row-figma">
-                        <span class="info-row-label">Program studi</span>
+                        <span class="info-row-label"><?= e($unitFieldLabel) ?></span>
                         <span class="info-row-value"><?= e($studentProdi) ?></span>
                     </div>
+                    <?php if (!$isDosenApplicant && !$isUnitInternalApplicant): ?>
                     <div class="detail-info-row-figma">
                         <span class="info-row-label">Kelas</span>
                         <span class="info-row-value"><?= e($studentClass) ?></span>
                     </div>
+                    <?php endif; ?>
                     <div class="detail-info-row-figma">
                         <span class="info-row-label">Jenis dokumen</span>
                         <span class="info-row-value"><?= e($documentTypeName) ?></span>
@@ -438,7 +448,7 @@ $canStaffHandle = $isNeedsReview || $isRevisionFromApprover;
                         </div>
                         <div class="timeline-step-info">
                             <div class="step-title">Diperiksa TU</div>
-                            <div class="step-subtitle">Staff TU Program Studi <?= e($academicUnit['name'] ?? '-') ?></div>
+                            <div class="step-subtitle"><?= e(format_staff_tu_unit_label((string) ($academicUnit['name'] ?? '-'), (string) ($documentType['review_scope'] ?? ($academicUnit['type'] ?? 'prodi')))) ?></div>
                         </div>
                         <div class="timeline-step-badge <?= $isTuRejected ? 'rejected' : ($isTuDone ? 'done' : ($isTuActive ? 'active' : 'pending-sign')) ?>">
                             <?php if ($isTuRejected): ?>
@@ -1382,7 +1392,7 @@ $canStaffHandle = $isNeedsReview || $isRevisionFromApprover;
     }
 
     function showChecklistRequiredWarning() {
-        const msg = 'Harap centang seluruh checklist verifikasi (3/3) terlebih dahulu sebelum mengubah alur atau meneruskan dokumen.';
+        const msg = 'Harap centang seluruh kriteria kelayakan berkas awal (3/3) terlebih dahulu sebelum mengubah alur atau meneruskan dokumen.';
         const warnEl = document.getElementById('checklistWarningAlert');
         if (warnEl) {
             warnEl.textContent = msg;

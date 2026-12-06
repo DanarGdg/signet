@@ -59,7 +59,7 @@ $thStyle = 'padding: 12px 24px; font-size: 12px; font-weight: 700; color: #64748
             Selamat datang, <?= e($firstName) ?>
         </h1>
         <p style="color: #5B6B82; font-size: 17px; margin: 0 0 14px 0; line-height: 1.5; max-width: 640px;">
-            Ringkasan pekerjaan Anda di <?= e($unitLabel . ' ' . $unitName) ?>.
+            Ringkasan pekerjaan Anda di <?= e(format_unit_label($unitName, $unitLabel)) ?>.
         </p>
         <div style="width: 100px; height: 3px; background: #FFCC00; border-radius: 2px; margin-top: 4px;"></div>
     </div>
@@ -142,10 +142,10 @@ $thStyle = 'padding: 12px 24px; font-size: 12px; font-weight: 700; color: #64748
             <table class="table-signet table-docs" style="width: max-content; min-width: 100%; border-collapse: collapse; text-align: left;">
                 <thead>
                     <tr style="border-bottom: 2px solid #EDF2F7; background: #FAFAFA;">
-                        <th style="<?= $thStyle ?> min-width: 190px;">No. Pengajuan</th>
+                        <th style="<?= $thStyle ?> min-width: 190px;">Kode Pengajuan</th>
                         <th style="<?= $thStyle ?> min-width: 300px;">Nama Dokumen</th>
                         <th style="<?= $thStyle ?> min-width: 200px;">Pemohon</th>
-                        <th style="<?= $thStyle ?> min-width: 170px;">NIM</th>
+                        <th style="<?= $thStyle ?> min-width: 170px;">NIM / NIP</th>
                         <th style="<?= $thStyle ?> min-width: 290px;">Alur</th>
                         <th style="<?= $thStyle ?> min-width: 150px;">Menunggu</th>
                         <th style="<?= $thStyle ?> min-width: 150px; text-align: center;">Aksi</th>
@@ -171,7 +171,7 @@ $thStyle = 'padding: 12px 24px; font-size: 12px; font-weight: 700; color: #64748
                     <?php else: ?>
                         <?php foreach ($oldestDocuments as $doc): ?>
                             <tr style="border-bottom: 1px solid #F1F5F9;">
-                                <!-- No. Pengajuan -->
+                                <!-- Kode Pengajuan -->
                                 <td style="padding: 18px 24px; min-width: 190px; color: #64748B; font-family: 'IBM Plex Mono', monospace; font-size: 16px; white-space: nowrap;">
                                     <?= e($doc['code']) ?>
                                 </td>

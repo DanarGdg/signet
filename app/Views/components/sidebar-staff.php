@@ -79,7 +79,7 @@ $isJurusanAdmin = (stripos($serviceCat, 'Jurusan') !== false || ($unitType === '
             </div>
         </li>
 
-        <!-- 5. Pengajuan Masal (Figma #301:19258 — Stacked Layers Icon) -->
+        <!-- 5. Pengajuan Massal (Figma #301:19258 — Stacked Layers Icon) -->
         <li class="sidebar-item <?= str_starts_with($currentPath, '/staff/batch') ? 'active' : '' ?>">
             <a href="<?= base_url('/staff/batch') ?>">
                 <svg class="sidebar-svg-icon" width="17" height="18" viewBox="0 0 17 18" fill="none" xmlns="http://www.w3.org/2000/svg">
@@ -87,7 +87,7 @@ $isJurusanAdmin = (stripos($serviceCat, 'Jurusan') !== false || ($unitType === '
                     <path d="M1.5 9.5L8.5 13.3L15.5 9.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
                     <path d="M1.5 13.2L8.5 17L15.5 13.2" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
                 </svg>
-                <span>Pengajuan Masal</span>
+                <span>Pengajuan Massal</span>
             </a>
         </li>
 

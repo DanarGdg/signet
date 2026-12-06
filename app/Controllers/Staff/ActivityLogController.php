@@ -81,6 +81,7 @@ class ActivityLogController extends Controller {
 
         $this->render('staff.activity-logs.index', [
             'title'                    => 'Riwayat dan Log',
+            'stylesheets'              => ['css/activity-logs.css'],
             'tab'                      => $tab,
             'subtab'                   => $subtab,
             'search'                   => $search,

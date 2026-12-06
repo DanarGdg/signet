@@ -165,14 +165,13 @@ window.showLoading = function(message = 'Memproses berkas dokumen...') {
         overlay.className = 'signet-loading-overlay';
         overlay.innerHTML = `
             <div class="signet-spinner-large"></div>
-            <p id="globalLoadingMessage" style="font-size: 15px; font-weight: 600; margin: 0; letter-spacing: 0.02em;">${message}</p>
+            <p id="globalLoadingMessage" style="font-size: 15px; font-weight: 600; margin: 0; letter-spacing: 0.02em;"></p>
             <p style="font-size: 12px; color: rgba(255, 255, 255, 0.75); margin: 0;">Mohon jangan menutup atau memuat ulang halaman.</p>
         `;
         document.body.appendChild(overlay);
-    } else {
-        const msgEl = document.getElementById('globalLoadingMessage');
-        if (msgEl) msgEl.textContent = message;
     }
+    const msgEl = document.getElementById('globalLoadingMessage');
+    if (msgEl) msgEl.textContent = String(message ?? '');
     overlay.classList.add('active');
 };
 
@@ -181,21 +180,6 @@ window.hideLoading = function() {
     if (overlay) {
         overlay.classList.remove('active');
     }
-};
-
-// Kontrol Toggle Sidebar Mobile
-window.toggleMobileSidebar = function() {
-    const sidebar = document.querySelector('.sidebar');
-    const backdrop = document.getElementById('sidebarBackdrop');
-    if (sidebar) sidebar.classList.toggle('open');
-    if (backdrop) backdrop.classList.toggle('active');
-};
-
-window.closeMobileSidebar = function() {
-    const sidebar = document.querySelector('.sidebar');
-    const backdrop = document.getElementById('sidebarBackdrop');
-    if (sidebar) sidebar.classList.remove('open');
-    if (backdrop) backdrop.classList.remove('active');
 };
 
 // Kontrol Dropdown Notifikasi Topbar

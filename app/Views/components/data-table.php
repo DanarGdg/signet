@@ -20,7 +20,7 @@ $tab = $currentTab ?? 'needs_review';
             <thead>
                 <tr>
                     <th style="min-width: 280px;">DOKUMEN</th>
-                    <th style="width: 180px; text-align: center;">NO. PENGAJUAN</th>
+                    <th style="width: 180px; text-align: center;">KODE PENGAJUAN</th>
 
                     <?php if ($tab === 'completed'): ?>
                         <th style="width: 200px; text-align: center;">NO. DOKUMEN SAH</th>

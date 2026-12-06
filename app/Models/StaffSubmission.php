@@ -221,7 +221,7 @@ class StaffSubmission extends Model {
 
             return [
                 'id'               => (int) $r['id'],
-                'label'            => $position . ' ' . $r['unit_name'],
+                'label'            => format_position_with_unit($position, (string) $r['unit_name']),
                 'short_role'       => $position,
                 'unit_name'        => (string) $r['unit_name'],
                 'academic_unit_id' => (int) $r['academic_unit_id'],
@@ -317,7 +317,7 @@ class StaffSubmission extends Model {
             $steps[] = [
                 'position_id'      => $lecturerId,
                 'verifier_id'      => $lecturerId,
-                'label'            => $label . (($r['lecturer_unit'] ?? '') !== '' ? ' ' . $r['lecturer_unit'] : ''),
+                'label'            => format_position_with_unit($label, (string) ($r['lecturer_unit'] ?? '')),
                 'short_role'       => $label,
                 'unit_name'        => (string) ($r['lecturer_unit'] ?? ''),
                 'academic_unit_id' => $lecturerUnitId,
@@ -857,7 +857,7 @@ class StaffSubmission extends Model {
 
         // Ambil langkah-langkah approval
         $steps = $this->rows(
-            "SELECT das.*, l.name AS approver_name, au.name AS unit_name
+            "SELECT das.*, l.name AS approver_name, au.name AS unit_name, au.type AS unit_type
                FROM document_approval_steps das
                LEFT JOIN lecturers l ON l.user_id = das.approver_user_id
                LEFT JOIN academic_units au ON au.id = l.academic_unit_id
@@ -929,7 +929,7 @@ class StaffSubmission extends Model {
             } elseif ($stStatus === 'rejected') {
                 $state = 'rejected';
                 $rejectedData = [
-                    'by'     => $st['role_label'] . ($st['unit_name'] ? ' ' . $st['unit_name'] : ''),
+                    'by'     => format_position_with_unit((string) $st['role_label'], (string) ($st['unit_name'] ?? '')),
                     'date'   => $st['action_at'] ? date('d M Y, H:i', strtotime($st['action_at'])) : date('d M Y', strtotime($d['updated_at'])),
                     'reason' => $st['rejection_reason'] ?: ($d['rejection_reason'] ?: 'Berkas perlu diperbaiki.'),
                 ];
@@ -946,7 +946,7 @@ class StaffSubmission extends Model {
             $timelineSteps[] = [
                 'label' => $st['role_label'],
                 'state' => $state,
-                'sub'   => $st['unit_name'] ? 'Jurusan ' . $st['unit_name'] : $st['role_label'],
+                'sub'   => !empty($st['unit_name']) ? format_unit_label((string) $st['unit_name'], ($st['unit_type'] ?? '') === 'jurusan' ? 'Jurusan' : 'Prodi') : $st['role_label'],
                 'chip'  => $isSign ? 'Tanda Tangan' : 'Verifikasi',
                 'date'  => $st['action_at'] ? date('d F Y', strtotime($st['action_at'])) : null,
             ];
