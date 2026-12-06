@@ -4,7 +4,9 @@ declare(strict_types=1);
 namespace App\Helpers;
 
 /**
- * FileUpload Helper — Menangani validasi & penyimpanan file PDF yang diunggah mahasiswa.
+ * FileUpload Helper — Validasi dan penyimpanan terpusat untuk unggahan berkas PDF dokumen,
+ * template surat (.docx/.pdf), ekstraksi penanda sistem, serta penyalinan berkas praisi
+ * dengan pembatasan direktori kanonik (realpath containment).
  */
 class FileUpload {
     /** Ukuran maksimum berkas PDF dokumen dalam byte (10 MB) */
@@ -28,27 +30,66 @@ class FileUpload {
     ];
 
     /**
+     * Memetakan kode error PHP upload ($_FILES['...']['error']) ke pesan ramah pengguna.
+     */
+    public static function mapUploadError(
+        int $uploadError,
+        string $subject = 'berkas',
+        ?string $maxSizeHint = null
+    ): string {
+        $sizeMsg = $maxSizeHint !== null
+            ? "Ukuran {$subject} melebihi batas maksimal {$maxSizeHint}."
+            : "Ukuran {$subject} melebihi batas maksimum.";
+
+        return match ($uploadError) {
+            UPLOAD_ERR_INI_SIZE, UPLOAD_ERR_FORM_SIZE => $sizeMsg,
+            UPLOAD_ERR_PARTIAL                        => ucfirst($subject) . ' hanya terunggah sebagian. Coba lagi.',
+            UPLOAD_ERR_NO_FILE                        => "Tidak ada {$subject} yang dipilih.",
+            default                                   => "Terjadi kesalahan saat mengunggah {$subject}.",
+        };
+    }
+
+    /**
+     * Menghapus berkas tersimpan berdasarkan path relatif terhadap BASE_PATH secara aman.
+     */
+    public static function deleteStoredFile(?string $relativePath): void {
+        $clean = ltrim(str_replace('\\', '/', trim((string) $relativePath)), '/');
+        if ($clean === '' || str_contains($clean, '..')) {
+            return;
+        }
+        $absPath = rtrim(BASE_PATH, '/\\') . '/' . $clean;
+        if (is_file($absPath)) {
+            @unlink($absPath);
+        }
+    }
+
+    /**
      * Validate an uploaded PDF without moving it, so callers can inspect its
      * template markers before persisting the file.
      *
      * @param array<string, mixed> $file
-     * @return array{success: bool, error: string|null}
+     * @return array{success: bool, error: string|null, error_code?: string|null}
      */
     public static function validatePdfUpload(array $file): array {
         $uploadError = (int) ($file['error'] ?? UPLOAD_ERR_NO_FILE);
         if ($uploadError !== UPLOAD_ERR_OK) {
-            $msg = match($uploadError) {
-                UPLOAD_ERR_INI_SIZE, UPLOAD_ERR_FORM_SIZE => 'Ukuran file melebihi batas maksimum.',
-                UPLOAD_ERR_PARTIAL                        => 'File hanya terunggah sebagian. Coba lagi.',
-                UPLOAD_ERR_NO_FILE                        => 'Tidak ada berkas yang dipilih.',
-                default                                   => 'Terjadi kesalahan saat mengunggah berkas.',
-            };
-            return ['success' => false, 'error' => $msg];
+            return [
+                'success'    => false,
+                'error'      => self::mapUploadError($uploadError, 'file'),
+                'error_code' => in_array($uploadError, [UPLOAD_ERR_INI_SIZE, UPLOAD_ERR_FORM_SIZE], true)
+                    ? 'size_exceeded'
+                    : 'upload_error',
+            ];
+        }
+
+        $extension = strtolower(pathinfo(basename(str_replace('\\', '/', (string) ($file['name'] ?? ''))), PATHINFO_EXTENSION));
+        if ($extension !== 'pdf') {
+            return ['success' => false, 'error' => 'Ekstensi file harus .pdf.', 'error_code' => 'invalid_extension'];
         }
 
         $tmpName = (string) ($file['tmp_name'] ?? '');
         if ($tmpName === '' || !is_uploaded_file($tmpName)) {
-            return ['success' => false, 'error' => 'Berkas unggahan tidak dapat dibaca. Silakan pilih ulang berkas.'];
+            return ['success' => false, 'error' => 'Berkas unggahan tidak dapat dibaca. Silakan pilih ulang berkas.', 'error_code' => 'unreadable'];
         }
 
         return self::validatePdfFile(
@@ -62,7 +103,7 @@ class FileUpload {
     /**
      * Memvalidasi berkas fisik PDF (ekstensi .pdf, ukuran, tipe MIME nyata, dan header %PDF-).
      *
-     * @return array{success: bool, size: ?int, error: ?string}
+     * @return array{success: bool, size: ?int, error: ?string, error_code: ?string}
      */
     public static function validatePdfFile(
         string $filePath,
@@ -70,46 +111,47 @@ class FileUpload {
         int $reportedSize = 0,
         int $maxSizeBytes = self::MAX_SIZE_BYTES
     ): array {
+        $extension = strtolower(pathinfo(basename(str_replace('\\', '/', $originalName)), PATHINFO_EXTENSION));
+        if ($extension !== 'pdf') {
+            return ['success' => false, 'size' => null, 'error' => 'Ekstensi file harus .pdf.', 'error_code' => 'invalid_extension'];
+        }
+
         if ($filePath === '' || !is_file($filePath)) {
-            return ['success' => false, 'size' => null, 'error' => 'Berkas PDF tidak ditemukan atau tidak dapat dibaca.'];
+            return ['success' => false, 'size' => null, 'error' => 'Berkas PDF tidak ditemukan atau tidak dapat dibaca.', 'error_code' => 'unreadable'];
         }
 
         $actualSize = @filesize($filePath);
         $size = ($actualSize !== false && $actualSize > 0) ? (int) $actualSize : $reportedSize;
         if ($size <= 0) {
-            return ['success' => false, 'size' => null, 'error' => 'Berkas PDF kosong atau tidak dapat dibaca.'];
+            return ['success' => false, 'size' => null, 'error' => 'Berkas PDF kosong atau tidak dapat dibaca.', 'error_code' => 'empty'];
         }
         if ($size > $maxSizeBytes) {
             $sizeMb = round($size / 1024 / 1024, 1);
-            $maxMb = $maxSizeBytes / (1024 * 1024);
-            $maxMbLabel = (floor($maxMb) == $maxMb) ? (string) (int) $maxMb : number_format($maxMb, 1);
+            $maxMbLabel = self::formatMaxMbLabel($maxSizeBytes);
             return [
-                'success' => false,
-                'size'    => null,
-                'error'   => "Ukuran file ({$sizeMb} MB) melebihi batas maksimum {$maxMbLabel} MB.",
+                'success'    => false,
+                'size'       => null,
+                'error'      => "Ukuran file ({$sizeMb} MB) melebihi batas maksimum {$maxMbLabel} MB.",
+                'error_code' => 'size_exceeded',
             ];
-        }
-
-        $extension = strtolower(pathinfo(basename(str_replace('\\', '/', $originalName)), PATHINFO_EXTENSION));
-        if ($extension !== 'pdf') {
-            return ['success' => false, 'size' => null, 'error' => 'Ekstensi file harus .pdf.'];
         }
 
         $mimeType = self::detectFileMimeType($filePath);
         if ($mimeType === null) {
-            return ['success' => false, 'size' => null, 'error' => 'Pemeriksaan format PDF tidak tersedia pada server.'];
+            return ['success' => false, 'size' => null, 'error' => 'Pemeriksaan format PDF tidak tersedia pada server.', 'error_code' => 'server_error'];
         }
 
         $header = (string) @file_get_contents($filePath, false, null, 0, 5);
         if ($mimeType !== 'application/pdf' || $header !== '%PDF-') {
             return [
-                'success' => false,
-                'size'    => null,
-                'error'   => 'Berkas yang diunggah bukan PDF. Pastikan format file adalah .pdf.',
+                'success'    => false,
+                'size'       => null,
+                'error'      => 'Berkas yang diunggah bukan PDF. Pastikan format file adalah .pdf.',
+                'error_code' => 'invalid_mime',
             ];
         }
 
-        return ['success' => true, 'size' => $size, 'error' => null];
+        return ['success' => true, 'size' => $size, 'error' => null, 'error_code' => null];
     }
 
     /**
@@ -173,27 +215,13 @@ class FileUpload {
     ): array {
         $uploadError = (int) ($file['error'] ?? UPLOAD_ERR_NO_FILE);
         if ($uploadError !== UPLOAD_ERR_OK) {
-            $msg = match ($uploadError) {
-                UPLOAD_ERR_INI_SIZE, UPLOAD_ERR_FORM_SIZE => 'Ukuran berkas template melebihi batas maksimum yang diizinkan.',
-                UPLOAD_ERR_PARTIAL                        => 'Berkas template hanya terunggah sebagian. Silakan coba lagi.',
-                UPLOAD_ERR_NO_FILE                        => 'Berkas template wajib diunggah.',
-                default                                   => 'Terjadi kesalahan saat mengunggah berkas template.',
-            };
-            return ['success' => false, 'extension' => null, 'size' => null, 'error' => $msg];
+            return [
+                'success'   => false,
+                'extension' => null,
+                'size'      => null,
+                'error'     => self::mapUploadError($uploadError, 'berkas template'),
+            ];
         }
-
-        $tmpName = (string) ($file['tmp_name'] ?? '');
-        if ($tmpName === '' || !is_file($tmpName)) {
-            return ['success' => false, 'extension' => null, 'size' => null, 'error' => 'Berkas template unggahan tidak ditemukan atau tidak dapat dibaca.'];
-        }
-        if ($requireUploadedFile && !is_uploaded_file($tmpName)) {
-            return ['success' => false, 'extension' => null, 'size' => null, 'error' => 'Berkas template unggahan tidak valid. Silakan pilih ulang berkas.'];
-        }
-        $probe = @fopen($tmpName, 'rb');
-        if ($probe === false) {
-            return ['success' => false, 'extension' => null, 'size' => null, 'error' => 'Berkas template unggahan tidak dapat dibaca.'];
-        }
-        fclose($probe);
 
         $normalizedAllowed = array_values(array_unique(array_filter(array_map(
             static fn(string $ext): string => ltrim(strtolower(trim($ext)), '.'),
@@ -215,14 +243,26 @@ class FileUpload {
             ];
         }
 
+        $tmpName = (string) ($file['tmp_name'] ?? '');
+        if ($tmpName === '' || !is_file($tmpName)) {
+            return ['success' => false, 'extension' => null, 'size' => null, 'error' => 'Berkas template unggahan tidak ditemukan atau tidak dapat dibaca.'];
+        }
+        if ($requireUploadedFile && !is_uploaded_file($tmpName)) {
+            return ['success' => false, 'extension' => null, 'size' => null, 'error' => 'Berkas template unggahan tidak valid. Silakan pilih ulang berkas.'];
+        }
+        $probe = @fopen($tmpName, 'rb');
+        if ($probe === false) {
+            return ['success' => false, 'extension' => null, 'size' => null, 'error' => 'Berkas template unggahan tidak dapat dibaca.'];
+        }
+        fclose($probe);
+
         $actualSize = @filesize($tmpName);
         $size = ($actualSize !== false) ? (int) $actualSize : (int) ($file['size'] ?? 0);
         if ($size <= 0) {
             return ['success' => false, 'extension' => null, 'size' => null, 'error' => 'Berkas template kosong atau tidak dapat dibaca.'];
         }
         if ($size > $maxSizeBytes) {
-            $maxMb = $maxSizeBytes / (1024 * 1024);
-            $maxMbLabel = (floor($maxMb) == $maxMb) ? (string) (int) $maxMb : number_format($maxMb, 1);
+            $maxMbLabel = self::formatMaxMbLabel($maxSizeBytes);
             return [
                 'success'   => false,
                 'extension' => null,
@@ -523,6 +563,11 @@ class FileUpload {
         ];
     }
 
+    private static function formatMaxMbLabel(int $maxSizeBytes): string {
+        $maxMb = $maxSizeBytes / (1024 * 1024);
+        return (floor($maxMb) == $maxMb) ? (string) (int) $maxMb : number_format($maxMb, 1);
+    }
+
     /**
      * Daftar direktori kanonik yang diizinkan sebagai sumber penyalinan berkas praisi.
      *
@@ -530,20 +575,12 @@ class FileUpload {
      */
     private static function allowedExistingStorageRoots(): array {
         $base = rtrim(BASE_PATH, '/\\');
-        $rawRoots = [
+        return self::resolveCanonicalDirectories([
             $base . '/storage/uploads',
             $base . '/public/storage/uploads',
             $base . '/public/uploads/permintaan_dosen',
             $base . '/public/uploads/lr',
-        ];
-        $roots = [];
-        foreach ($rawRoots as $dir) {
-            $real = realpath($dir);
-            if ($real !== false && is_dir($real)) {
-                $roots[] = rtrim(str_replace('\\', '/', $real), '/') . '/';
-            }
-        }
-        return array_values(array_unique($roots));
+        ]);
     }
 
     /**
@@ -554,12 +591,19 @@ class FileUpload {
      */
     private static function excludedExistingStorageRoots(): array {
         $base = rtrim(BASE_PATH, '/\\');
-        $rawRoots = [
+        return self::resolveCanonicalDirectories([
             $base . '/' . self::UPLOAD_DIR,
             $base . '/public/' . self::UPLOAD_DIR,
-        ];
+        ]);
+    }
+
+    /**
+     * @param string[] $directories
+     * @return string[]
+     */
+    private static function resolveCanonicalDirectories(array $directories): array {
         $roots = [];
-        foreach ($rawRoots as $dir) {
+        foreach ($directories as $dir) {
             $real = realpath($dir);
             if ($real !== false && is_dir($real)) {
                 $roots[] = rtrim(str_replace('\\', '/', $real), '/') . '/';

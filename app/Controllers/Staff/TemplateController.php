@@ -147,7 +147,7 @@ class TemplateController extends Controller {
                 'uploaded_by'      => $userId,
             ]);
         } catch (\Throwable $e) {
-            @unlink(BASE_PATH . '/' . ltrim($uploaded['rel_path'], '/\\'));
+            FileUpload::deleteStoredFile($uploaded['rel_path']);
             error_log('[TemplateController::upload] ' . $e->getMessage());
             Flash::set('danger', 'Gagal menyimpan metadata template surat.');
             $this->redirect('/staff/templates');
@@ -214,7 +214,7 @@ class TemplateController extends Controller {
             // Aktifkan versi ini di master template
             $templateModel->activateVersion($templateId, $newVersionId);
         } catch (\Throwable $e) {
-            @unlink(BASE_PATH . '/' . ltrim($uploaded['rel_path'], '/\\'));
+            FileUpload::deleteStoredFile($uploaded['rel_path']);
             error_log('[TemplateController::uploadVersion] ' . $e->getMessage());
             Flash::set('danger', 'Gagal menyimpan versi template baru.');
             $this->redirect('/staff/templates/' . $templateId . '/versions');

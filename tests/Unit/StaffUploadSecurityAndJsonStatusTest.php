@@ -77,6 +77,47 @@ PHP;
         ];
     }
 
+    private function staffJurusanSessionPhp(bool $ajax = false): string {
+        $ajaxHeaders = $ajax
+            ? "\$_SERVER['HTTP_ACCEPT'] = 'application/json';\n\$_SERVER['HTTP_X_REQUESTED_WITH'] = 'XMLHttpRequest';\n"
+            : '';
+        return $ajaxHeaders . <<<'PHP'
+\App\Helpers\Session::set('user_id', 1001);
+\App\Helpers\Session::set('role', 'staff_tu');
+\App\Helpers\Session::set('user', [
+    'id'                 => 1001,
+    'role'               => 'staff_tu',
+    'service_category'   => 'Admin Jurusan',
+    'academic_unit_id'   => 1,
+    'academic_unit_type' => 'jurusan',
+]);
+PHP;
+    }
+
+    /**
+     * @param array<string, string> $entries
+     */
+    private function createZipArchive(string $path, array $entries): void {
+        if (class_exists(\ZipArchive::class)) {
+            $zip = new \ZipArchive();
+            if ($zip->open($path, \ZipArchive::CREATE | \ZipArchive::OVERWRITE) !== true) {
+                throw new RuntimeException('Gagal membuat arsip ZIP uji.');
+            }
+            foreach ($entries as $entryPath => $content) {
+                $zip->addFromString($entryPath, $content);
+            }
+            $zip->close();
+            return;
+        }
+        $zipBase = $path . '.zip';
+        $phar = new \PharData($zipBase);
+        foreach ($entries as $entryPath => $content) {
+            $phar->addFromString($entryPath, $content);
+        }
+        unset($phar);
+        rename($zipBase, $path);
+    }
+
     public function testResponseJsonPreservesHttpStatusSetViaStatusAndSetStatusCode(): void {
         $res404 = $this->captureJsonEndpointResponse(
             "(new \\Core\\Response())->status(404)->json(['success' => false, 'message' => 'Dokumen tidak ditemukan.']);",
@@ -169,21 +210,10 @@ PHP, '.tmp_verif_fake_pdf_');
         $docXml = '<?xml version="1.0" encoding="UTF-8"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>'
             . $bodyXml
             . '</w:body></w:document>';
-        if (class_exists(\ZipArchive::class)) {
-            $zip = new \ZipArchive();
-            if ($zip->open($path, \ZipArchive::CREATE | \ZipArchive::OVERWRITE) !== true) {
-                throw new RuntimeException('Gagal membuat berkas DOCX uji.');
-            }
-            $zip->addFromString('[Content_Types].xml', '<?xml version="1.0" encoding="UTF-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"></Types>');
-            $zip->addFromString('word/document.xml', $docXml);
-            $zip->close();
-            return;
-        }
-        $zipBase = $path . '.zip';
-        $phar = new \PharData($zipBase);
-        $phar->addFromString('word/document.xml', $docXml);
-        unset($phar);
-        rename($zipBase, $path);
+        $this->createZipArchive($path, [
+            '[Content_Types].xml' => '<?xml version="1.0" encoding="UTF-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"></Types>',
+            'word/document.xml'   => $docXml,
+        ]);
     }
 
     public function testValidateTemplateEndpointEnforcesStaffTuJurusanAuthorization(): void {
@@ -321,18 +351,7 @@ PHP, '.tmp_val_tpl_allow_');
         $this->createMinimalDocx($validDocxTmp);
 
         $plainZipDocx = $tmpDir . '/plain_zip.docx';
-        if (class_exists(\ZipArchive::class)) {
-            $z = new \ZipArchive();
-            $z->open($plainZipDocx, \ZipArchive::CREATE | \ZipArchive::OVERWRITE);
-            $z->addFromString('hello.txt', 'no word/document.xml here');
-            $z->close();
-        } else {
-            $zBase = $plainZipDocx . '.zip';
-            $p = new \PharData($zBase);
-            $p->addFromString('hello.txt', 'no word/document.xml here');
-            unset($p);
-            rename($zBase, $plainZipDocx);
-        }
+        $this->createZipArchive($plainZipDocx, ['hello.txt' => 'no word/document.xml here']);
 
         try {
             // 1. .php ditolak
@@ -554,21 +573,8 @@ PHP, '.tmp_val_tpl_allow_');
     }
 
     public function testApiDetailAndQueueActionReturnAccurateHttpErrorJsonStatus(): void {
-        $this->connectDb();
-
-        $staffSession = <<<'PHP'
-$_SERVER['HTTP_ACCEPT'] = 'application/json';
-$_SERVER['HTTP_X_REQUESTED_WITH'] = 'XMLHttpRequest';
-\App\Helpers\Session::set('user_id', 1001);
-\App\Helpers\Session::set('role', 'staff_tu');
-\App\Helpers\Session::set('user', [
-    'id'                 => 1001,
-    'role'               => 'staff_tu',
-    'service_category'   => 'Admin Jurusan',
-    'academic_unit_id'   => 1,
-    'academic_unit_type' => 'jurusan',
-]);
-PHP;
+        $db = $this->connectDb();
+        $staffSession = $this->staffJurusanSessionPhp(true);
 
         // 1. /api/staff/documents/{id} mengembalikan HTTP 404 saat dokumen tidak ditemukan
         $resDetail404 = $this->captureJsonEndpointResponse(<<<PHP
@@ -596,6 +602,63 @@ PHP, '.tmp_action_reject_404_');
             $resAction404['http_code'] === 404 && is_array($resAction404['json']) && ($resAction404['json']['success'] ?? true) === false,
             "DocumentActionController::reject() AJAX untuk dokumen tidak ditemukan harus mengembalikan HTTP 404 JSON. Dapat: {$resAction404['http_code']} ({$resAction404['body']})"
         );
+
+        // 3. DocumentActionController::uploadRevision() AJAX menolak berkas .php dengan HTTP 422 JSON
+        $subCode = 'TEST-SEC-REV-' . strtoupper(bin2hex(random_bytes(3)));
+        $docId = \App\Services\DocumentWorkflow::createSubmission(
+            [
+                'submission_code'            => $subCode,
+                'title'                      => 'Uji Keamanan Upload Revision',
+                'subject'                    => 'Uji Upload Revision',
+                'document_type_id'           => 2,
+                'created_by'                 => 1,
+                'applicant_type'             => 'mahasiswa',
+                'applicant_user_id'          => 1,
+                'applicant_academic_unit_id' => 2,
+                'route_type'                 => 'pejabat',
+                'status'                     => 'checking_staff',
+            ],
+            [],
+            1,
+            'storage/uploads/test_rev_sec_v1.pdf',
+            1024
+        );
+
+        try {
+            $resRev422 = $this->captureJsonEndpointResponse(<<<PHP
+\$_SERVER['REQUEST_METHOD'] = 'POST';
+\$_FILES = [
+    'revision_file' => [
+        'name'     => 'evil.php',
+        'type'     => 'application/x-php',
+        'tmp_name' => '',
+        'error'    => UPLOAD_ERR_OK,
+        'size'     => 24,
+    ],
+];
+{$staffSession}
+\$controller = new \\App\\Controllers\\Staff\\DocumentActionController();
+\$controller->uploadRevision(new \\Core\\Request(), new \\Core\\Response(), '{$docId}');
+PHP, '.tmp_action_rev_422_');
+
+            $this->assertTrue(
+                $resRev422['http_code'] === 422
+                    && is_array($resRev422['json'])
+                    && ($resRev422['json']['success'] ?? true) === false
+                    && str_contains(strtolower((string) ($resRev422['json']['message'] ?? '')), '.pdf'),
+                "DocumentActionController::uploadRevision() AJAX untuk .php harus mengembalikan HTTP 422 dengan pesan ekstensi .pdf. Dapat: {$resRev422['http_code']} ({$resRev422['body']})"
+            );
+        } finally {
+            $db->exec("SELECT set_config('signet.allow_maintenance', 'on', false)");
+            try {
+                $db->prepare('DELETE FROM audit_logs WHERE document_id = ?')->execute([$docId]);
+                $db->prepare('DELETE FROM document_approval_steps WHERE document_id = ?')->execute([$docId]);
+                $db->prepare('DELETE FROM document_versions WHERE document_id = ?')->execute([$docId]);
+                $db->prepare('DELETE FROM documents WHERE id = ?')->execute([$docId]);
+            } finally {
+                $db->exec("SELECT set_config('signet.allow_maintenance', 'off', false)");
+            }
+        }
     }
 
     public function testControllersRejectMaliciousAndOversizedTemplateUploadsWithoutOrphanRecordsOrFiles(): void {
@@ -608,13 +671,42 @@ PHP, '.tmp_action_reject_404_');
         $tplName = 'Uji Tolak PHP Template ' . bin2hex(random_bytes(3));
         $docTypeName = 'Uji Tolak PHP JenisDok ' . bin2hex(random_bytes(3));
         $versionTplId = 0;
+        $staffSession = $this->staffJurusanSessionPhp(false);
 
         try {
             $phpExport = var_export($phpPayload, true);
             $size = (int) filesize($phpPayload);
-
-            // 1. TemplateController::upload() menolak .php dan UPLOAD_ERR_INI_SIZE tanpa record/berkas yatim
             $tplNameExport = var_export($tplName, true);
+            $dtNameExport = var_export($docTypeName, true);
+
+            // 1a. TemplateController::upload() menolak payload .php dengan pesan format tidak diizinkan
+            $resTplPhp = IsolatedPhpRunner::run(<<<PHP
+\$_SERVER['REQUEST_METHOD'] = 'POST';
+\$_POST = ['name' => {$tplNameExport}, 'category' => 'Undangan', 'notes' => 'Uji keamanan PHP'];
+\$_FILES = [
+    'template_file' => [
+        'name'     => 'shell_test.php',
+        'type'     => 'application/x-php',
+        'tmp_name' => {$phpExport},
+        'error'    => UPLOAD_ERR_OK,
+        'size'     => {$size},
+    ],
+];
+{$staffSession}
+register_shutdown_function(static function (): void {
+    echo json_encode(['flash' => \\App\\Helpers\\Flash::get('danger')], JSON_UNESCAPED_UNICODE);
+});
+\$c = new \\App\\Controllers\\Staff\\TemplateController();
+\$c->upload(new \\Core\\Request(), new \\Core\\Response());
+PHP, '.tmp_tpl_php_');
+
+            $tplPhpFlash = (string) (json_decode(trim($resTplPhp['stdout']), true)['flash'] ?? '');
+            $this->assertTrue(
+                str_contains(strtolower($tplPhpFlash), 'tidak diizinkan'),
+                'TemplateController::upload() harus menolak .php dengan pesan format tidak diizinkan. Flash: ' . $tplPhpFlash
+            );
+
+            // 1b. TemplateController::upload() menolak UPLOAD_ERR_INI_SIZE dengan pesan batas ukuran
             $resTplOversize = IsolatedPhpRunner::run(<<<PHP
 \$_SERVER['REQUEST_METHOD'] = 'POST';
 \$_POST = ['name' => {$tplNameExport}, 'category' => 'Undangan', 'notes' => 'Uji keamanan'];
@@ -627,15 +719,7 @@ PHP, '.tmp_action_reject_404_');
         'size'     => 0,
     ],
 ];
-\\App\\Helpers\\Session::set('user_id', 1001);
-\\App\\Helpers\\Session::set('role', 'staff_tu');
-\\App\\Helpers\\Session::set('user', [
-    'id'                 => 1001,
-    'role'               => 'staff_tu',
-    'service_category'   => 'Admin Jurusan',
-    'academic_unit_id'   => 1,
-    'academic_unit_type' => 'jurusan',
-]);
+{$staffSession}
 register_shutdown_function(static function (): void {
     echo json_encode(['flash' => \\App\\Helpers\\Flash::get('danger')], JSON_UNESCAPED_UNICODE);
 });
@@ -643,9 +727,9 @@ register_shutdown_function(static function (): void {
 \$c->upload(new \\Core\\Request(), new \\Core\\Response());
 PHP, '.tmp_tpl_oversize_');
 
-            $tplFlash = json_decode(trim($resTplOversize['stdout']), true)['flash'] ?? '';
+            $tplFlash = (string) (json_decode(trim($resTplOversize['stdout']), true)['flash'] ?? '');
             $this->assertTrue(
-                str_contains(strtolower((string) $tplFlash), 'ukuran'),
+                str_contains(strtolower($tplFlash), 'ukuran'),
                 'TemplateController::upload() harus menolak UPLOAD_ERR_INI_SIZE dengan pesan batas ukuran. Flash: ' . $tplFlash
             );
 
@@ -655,8 +739,12 @@ PHP, '.tmp_tpl_oversize_');
                 $stmtTpl->fetchColumn() === false,
                 'TemplateController::upload tidak boleh menyimpan record DB saat template_file ditolak.'
             );
+            $this->assertTrue(
+                !file_exists(BASE_PATH . '/public/storage/templates/shell_test.php'),
+                'TemplateController::upload tidak boleh menulis shell_test.php ke public/storage/templates/.'
+            );
 
-            // 2. TemplateController::uploadVersion() menolak UPLOAD_ERR_INI_SIZE tanpa menambah versi baru
+            // 2. TemplateController::uploadVersion() menolak .php dan UPLOAD_ERR_INI_SIZE tanpa menambah versi baru
             $stmtCreateTpl = $db->prepare("
                 INSERT INTO document_templates (document_type_id, academic_unit_id, name, description, file_path, is_active, uploaded_by, created_at)
                 VALUES (1, 1, :name, 'Uji uploadVersion', 'storage/templates/template_surat_aktif.pdf', 1, 1001, NOW())
@@ -664,6 +752,32 @@ PHP, '.tmp_tpl_oversize_');
             ");
             $stmtCreateTpl->execute(['name' => $tplName . ' Ver']);
             $versionTplId = (int) $stmtCreateTpl->fetchColumn();
+
+            $resVerPhp = IsolatedPhpRunner::run(<<<PHP
+\$_SERVER['REQUEST_METHOD'] = 'POST';
+\$_POST = ['change_notes' => 'Uji tolak PHP versi', 'version_string' => 'v2.0'];
+\$_FILES = [
+    'template_file' => [
+        'name'     => 'shell_test.php',
+        'type'     => 'application/x-php',
+        'tmp_name' => {$phpExport},
+        'error'    => UPLOAD_ERR_OK,
+        'size'     => {$size},
+    ],
+];
+{$staffSession}
+register_shutdown_function(static function (): void {
+    echo json_encode(['flash' => \\App\\Helpers\\Flash::get('danger')], JSON_UNESCAPED_UNICODE);
+});
+\$c = new \\App\\Controllers\\Staff\\TemplateController();
+\$c->uploadVersion(new \\Core\\Request(), new \\Core\\Response(), '{$versionTplId}');
+PHP, '.tmp_tpl_ver_php_');
+
+            $verPhpFlash = (string) (json_decode(trim($resVerPhp['stdout']), true)['flash'] ?? '');
+            $this->assertTrue(
+                str_contains(strtolower($verPhpFlash), 'tidak diizinkan'),
+                'TemplateController::uploadVersion() harus menolak .php dengan pesan format tidak diizinkan. Flash: ' . $verPhpFlash
+            );
 
             $resVerOversize = IsolatedPhpRunner::run(<<<PHP
 \$_SERVER['REQUEST_METHOD'] = 'POST';
@@ -677,15 +791,7 @@ PHP, '.tmp_tpl_oversize_');
         'size'     => 0,
     ],
 ];
-\\App\\Helpers\\Session::set('user_id', 1001);
-\\App\\Helpers\\Session::set('role', 'staff_tu');
-\\App\\Helpers\\Session::set('user', [
-    'id'                 => 1001,
-    'role'               => 'staff_tu',
-    'service_category'   => 'Admin Jurusan',
-    'academic_unit_id'   => 1,
-    'academic_unit_type' => 'jurusan',
-]);
+{$staffSession}
 register_shutdown_function(static function (): void {
     echo json_encode(['flash' => \\App\\Helpers\\Flash::get('danger')], JSON_UNESCAPED_UNICODE);
 });
@@ -693,16 +799,15 @@ register_shutdown_function(static function (): void {
 \$c->uploadVersion(new \\Core\\Request(), new \\Core\\Response(), '{$versionTplId}');
 PHP, '.tmp_tpl_ver_oversize_');
 
-            $verFlash = json_decode(trim($resVerOversize['stdout']), true)['flash'] ?? '';
+            $verFlash = (string) (json_decode(trim($resVerOversize['stdout']), true)['flash'] ?? '');
             $this->assertTrue(
-                str_contains(strtolower((string) $verFlash), 'ukuran'),
+                str_contains(strtolower($verFlash), 'ukuran'),
                 'TemplateController::uploadVersion() harus menolak UPLOAD_ERR_INI_SIZE dengan pesan batas ukuran. Flash: ' . $verFlash
             );
             $verCount = (int) $db->query("SELECT COUNT(*) FROM document_template_versions WHERE template_id = {$versionTplId}")->fetchColumn();
             $this->assertTrue($verCount === 0, 'TemplateController::uploadVersion() tidak boleh membuat baris versi baru saat unggahan gagal.');
 
-            // 3. DocumentTypeController::store() menolak .php dan UPLOAD_ERR_INI_SIZE tanpa meninggalkan record document_types yatim
-            $dtNameExport = var_export($docTypeName, true);
+            // 3. DocumentTypeController::store() menolak UPLOAD_ERR_INI_SIZE dan .php tanpa meninggalkan record document_types yatim
             $resDtOversize = IsolatedPhpRunner::run(<<<PHP
 \$_SERVER['REQUEST_METHOD'] = 'POST';
 \$_POST = [
@@ -722,15 +827,7 @@ PHP, '.tmp_tpl_ver_oversize_');
         'size'     => 0,
     ],
 ];
-\\App\\Helpers\\Session::set('user_id', 1001);
-\\App\\Helpers\\Session::set('role', 'staff_tu');
-\\App\\Helpers\\Session::set('user', [
-    'id'                 => 1001,
-    'role'               => 'staff_tu',
-    'service_category'   => 'Admin Jurusan',
-    'academic_unit_id'   => 1,
-    'academic_unit_type' => 'jurusan',
-]);
+{$staffSession}
 register_shutdown_function(static function (): void {
     echo json_encode(['flash' => \\App\\Helpers\\Flash::get('danger')], JSON_UNESCAPED_UNICODE);
 });
@@ -738,13 +835,13 @@ register_shutdown_function(static function (): void {
 \$c->store(new \\Core\\Request(), new \\Core\\Response());
 PHP, '.tmp_dt_oversize_');
 
-            $dtFlash = json_decode(trim($resDtOversize['stdout']), true)['flash'] ?? '';
+            $dtFlash = (string) (json_decode(trim($resDtOversize['stdout']), true)['flash'] ?? '');
             $this->assertTrue(
-                str_contains(strtolower((string) $dtFlash), 'ukuran'),
+                str_contains(strtolower($dtFlash), 'ukuran'),
                 'DocumentTypeController::store() harus menolak UPLOAD_ERR_INI_SIZE dengan pesan batas ukuran. Flash: ' . $dtFlash
             );
 
-            IsolatedPhpRunner::run(<<<PHP
+            $resDtPhp = IsolatedPhpRunner::run(<<<PHP
 \$_SERVER['REQUEST_METHOD'] = 'POST';
 \$_POST = [
     'name'             => {$dtNameExport},
@@ -763,18 +860,19 @@ PHP, '.tmp_dt_oversize_');
         'size'     => {$size},
     ],
 ];
-\\App\\Helpers\\Session::set('user_id', 1001);
-\\App\\Helpers\\Session::set('role', 'staff_tu');
-\\App\\Helpers\\Session::set('user', [
-    'id'                 => 1001,
-    'role'               => 'staff_tu',
-    'service_category'   => 'Admin Jurusan',
-    'academic_unit_id'   => 1,
-    'academic_unit_type' => 'jurusan',
-]);
+{$staffSession}
+register_shutdown_function(static function (): void {
+    echo json_encode(['flash' => \\App\\Helpers\\Flash::get('danger')], JSON_UNESCAPED_UNICODE);
+});
 \$c = new \\App\\Controllers\\Staff\\DocumentTypeController();
 \$c->store(new \\Core\\Request(), new \\Core\\Response());
 PHP, '.tmp_dt_php_');
+
+            $dtPhpFlash = (string) (json_decode(trim($resDtPhp['stdout']), true)['flash'] ?? '');
+            $this->assertTrue(
+                str_contains(strtolower($dtPhpFlash), 'tidak diizinkan'),
+                'DocumentTypeController::store() harus menolak .php dengan pesan format tidak diizinkan. Flash: ' . $dtPhpFlash
+            );
 
             $stmtDt = $db->prepare('SELECT id FROM document_types WHERE name = ?');
             $stmtDt->execute([$docTypeName]);

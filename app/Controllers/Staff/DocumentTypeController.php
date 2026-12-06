@@ -602,7 +602,7 @@ class DocumentTypeController extends Controller {
      */
     private function cleanupStoredTemplate(?array $uploadedTemplate): void {
         if ($uploadedTemplate !== null && !empty($uploadedTemplate['rel_path'])) {
-            @unlink(BASE_PATH . '/' . ltrim((string) $uploadedTemplate['rel_path'], '/\\'));
+            FileUpload::deleteStoredFile((string) $uploadedTemplate['rel_path']);
         }
     }
 

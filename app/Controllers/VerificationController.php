@@ -77,12 +77,7 @@ class VerificationController extends Controller {
             ? (int) ($_FILES['document_file']['error'] ?? UPLOAD_ERR_NO_FILE)
             : UPLOAD_ERR_NO_FILE;
         if ($uploadError !== UPLOAD_ERR_NO_FILE && $uploadError !== UPLOAD_ERR_OK) {
-            $errMsg = match ($uploadError) {
-                UPLOAD_ERR_INI_SIZE, UPLOAD_ERR_FORM_SIZE => 'Ukuran berkas PDF melebihi batas maksimal 10 MB.',
-                UPLOAD_ERR_PARTIAL                        => 'Berkas PDF hanya terunggah sebagian. Silakan coba lagi.',
-                default                                   => 'Gagal mengunggah berkas PDF untuk verifikasi.',
-            };
-            Flash::set('danger', $errMsg);
+            Flash::set('danger', FileUpload::mapUploadError($uploadError, 'berkas PDF', '10 MB'));
             $this->redirect('/verification');
             return;
         }
@@ -99,7 +94,7 @@ class VerificationController extends Controller {
                 FileUpload::MAX_SIZE_BYTES
             );
             if (!$pdfCheck['success']) {
-                $errMsg = str_contains(strtolower((string) ($pdfCheck['error'] ?? '')), 'ukuran')
+                $errMsg = ($pdfCheck['error_code'] ?? '') === 'size_exceeded'
                     ? 'Ukuran berkas PDF melebihi batas maksimal 10 MB.'
                     : 'Hanya berkas berformat PDF yang dapat diverifikasi keasliannya.';
                 Flash::set('danger', $errMsg);
