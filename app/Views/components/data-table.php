@@ -20,7 +20,7 @@ $tab = $currentTab ?? 'needs_review';
             <thead>
                 <tr>
                     <th style="min-width: 280px;">DOKUMEN</th>
-                    <th style="width: 180px; text-align: center;">NO. PENGAJUAN</th>
+                    <th style="width: 180px; text-align: center;">KODE PENGAJUAN</th>
 
                     <?php if ($tab === 'completed'): ?>
                         <th style="width: 200px; text-align: center;">NO. DOKUMEN SAH</th>
@@ -274,22 +274,65 @@ $tab = $currentTab ?? 'needs_review';
     </div>
 
     <!-- Table Footer / Pagination (Figma Node #151:381 - #151:387) -->
-    <div class="staff-table-footer">
+    <?php
+        $currentPage = max(1, (int) ($page ?? 1));
+        $totalDocs = max(count($documents), (int) ($total ?? count($documents)));
+        $totalPageCount = max(1, (int) ($totalPages ?? 1));
+        $pageBaseQuery = array_filter([
+            'search' => ($search ?? '') !== '' ? (string) $search : null,
+            'type'   => !empty($typeId) ? (int) $typeId : null,
+            'sort'   => (($sort ?? 'newest') === 'oldest') ? 'oldest' : null,
+        ], static fn($v) => $v !== null && $v !== '');
+        $tabUrlMap = [
+            'needs_review' => base_url('/staff/queue/needs-review'),
+            'in_progress'  => base_url('/staff/queue/in-progress'),
+            'completed'    => base_url('/staff/queue/completed'),
+            'rejected'     => base_url('/staff/queue/rejected'),
+        ];
+        $currentBaseUrl = $tabUrlMap[$tab] ?? base_url('/staff/queue/needs-review');
+        $buildPageUrl = static function (int $targetPage) use ($currentBaseUrl, $pageBaseQuery): string {
+            $q = $pageBaseQuery;
+            if ($targetPage > 1) {
+                $q['page'] = $targetPage;
+            }
+            $qs = http_build_query($q);
+            return $currentBaseUrl . ($qs !== '' ? '?' . $qs : '');
+        };
+    ?>
+    <div class="staff-table-footer" data-current-page="<?= $currentPage ?>" data-total-pages="<?= $totalPageCount ?>">
         <div class="staff-table-info" id="tablePaginationInfo">
-            Menampilkan <?= count($documents) ?> dari <?= count($documents) ?> dokumen
+            Menampilkan <?= count($documents) ?> dari <?= $totalDocs ?> dokumen
         </div>
-        <div class="staff-pagination-controls">
-            <button type="button" class="btn-pagination-nav" disabled id="btnPrevPage" title="Halaman Sebelumnya">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                    <polyline points="15 18 9 12 15 6"></polyline>
-                </svg>
-            </button>
-            <span class="pagination-page-number active">1</span>
-            <button type="button" class="btn-pagination-nav" disabled id="btnNextPage" title="Halaman Berikutnya">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                    <polyline points="9 18 15 12 9 6"></polyline>
-                </svg>
-            </button>
+        <div class="staff-pagination-controls" id="staffPaginationControls">
+            <?php if ($currentPage > 1): ?>
+                <a href="<?= e($buildPageUrl($currentPage - 1)) ?>" class="btn-pagination-nav" id="btnPrevPage" data-page="<?= $currentPage - 1 ?>" title="Halaman Sebelumnya" aria-label="Halaman Sebelumnya">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <polyline points="15 18 9 12 15 6"></polyline>
+                    </svg>
+                </a>
+            <?php else: ?>
+                <button type="button" class="btn-pagination-nav" disabled id="btnPrevPage" title="Halaman Sebelumnya" aria-label="Halaman Sebelumnya">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <polyline points="15 18 9 12 15 6"></polyline>
+                    </svg>
+                </button>
+            <?php endif; ?>
+
+            <span class="pagination-page-number active" id="currentPageLabel"><?= $currentPage ?> / <?= $totalPageCount ?></span>
+
+            <?php if ($currentPage < $totalPageCount): ?>
+                <a href="<?= e($buildPageUrl($currentPage + 1)) ?>" class="btn-pagination-nav" id="btnNextPage" data-page="<?= $currentPage + 1 ?>" title="Halaman Berikutnya" aria-label="Halaman Berikutnya">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <polyline points="9 18 15 12 9 6"></polyline>
+                    </svg>
+                </a>
+            <?php else: ?>
+                <button type="button" class="btn-pagination-nav" disabled id="btnNextPage" title="Halaman Berikutnya" aria-label="Halaman Berikutnya">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <polyline points="9 18 15 12 9 6"></polyline>
+                    </svg>
+                </button>
+            <?php endif; ?>
         </div>
     </div>
 </div>

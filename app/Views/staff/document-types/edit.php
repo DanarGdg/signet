@@ -2,7 +2,9 @@
 $id = (int) ($type['id'] ?? 0);
 $isActive = (int) ($type['is_active'] ?? 1) === 1;
 $name = $type['name'] ?? 'Surat Pengantar Magang';
-$category = $type['category_badge'] ?? ($type['category'] ?? 'Magang');
+$category = !empty($type['functional_category'])
+    ? (string) $type['functional_category']
+    : (string) ($type['category_badge'] ?? ($type['category'] ?? 'Magang'));
 $description = $type['description'] ?? 'Dipakai untuk mengajukan permohonan magang ke perusahaan atau instansi tujuan. Ajukan setelah Anda memperoleh calon tempat magang dan sebelum kegiatan dimulai.';
 $reviewScope = (string) ($type['review_scope'] ?? 'prodi');
 $ownershipUnitId = (int) ($type['academic_unit_id'] ?? 0);

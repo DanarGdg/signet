@@ -294,12 +294,15 @@
     color: #15803D; font-size: 14px; line-height: 1.5;
 }
 .ss-marker[hidden] { display: none; }
+.ss-marker.is-pending { border-color: #CBD5E1; background: #F8FAFC; color: #334155; }
+.ss-marker.is-error { border-color: #FECACA; background: #FEF2F2; color: #B91C1C; }
 .ss-marker-title { margin: 0; font-size: 14px; font-weight: 500; }
 .ss-marker-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
 .ss-marker-tag {
     padding: 3px 6px; border: 1px solid #86EFAC; border-radius: 4px; background: #FFFFFF;
     color: #15803D; font-family: 'IBM Plex Mono', 'Roboto Mono', monospace; font-size: 12px; font-weight: 500;
 }
+.ss-marker-tag.is-missing { border-color: #FCA5A5; color: #B91C1C; }
 
 /* ===== Deklarasi dan tombol ===== */
 .ss-check {

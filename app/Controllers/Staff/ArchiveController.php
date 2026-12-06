@@ -8,8 +8,8 @@ use Core\Request;
 use Core\Response;
 use App\Models\Archive;
 use App\Models\StaffSubmission;
-use App\Models\User;
-use App\Helpers\Session;
+use DateTimeImmutable;
+use DateTimeZone;
 
 /**
  * Controller untuk Halaman Arsip Surat Staff TU & Panel Drawer Detail
@@ -23,12 +23,10 @@ use App\Helpers\Session;
 class ArchiveController extends Controller {
     private Archive $archiveModel;
     private StaffSubmission $staffSubmissionModel;
-    private User $userModel;
 
     public function __construct() {
         $this->archiveModel = new Archive();
         $this->staffSubmissionModel = new StaffSubmission();
-        $this->userModel = new User();
     }
 
     /**
@@ -64,10 +62,22 @@ class ArchiveController extends Controller {
 
         $unitScope = $this->resolveUnitScope($user);
         $isJurusan = strtolower(trim((string) ($unitScope['unit_type'] ?? ''))) === 'jurusan';
+        $isUnitUnmapped = ((int) ($unitScope['unit_id'] ?? 0)) <= 0;
 
-        $tab = (string) $request->input('tab', 'semua');
+        $requestPath = $request->getPath();
+        $archiveBasePath = str_contains($requestPath, '/staff/arsip-surat') ? '/staff/arsip-surat' : '/staff/archive';
+
+        $tab = Archive::normalizeTab((string) $request->input('tab', 'semua'));
         $search = trim((string) $request->input('search', ''));
-        $year = (string) $request->input('year', '2026');
+        $defaultYear = (new DateTimeImmutable('now', new DateTimeZone('Asia/Jakarta')))->format('Y');
+        $rawYear = trim((string) $request->input('year', $defaultYear));
+        if (strtolower($rawYear) === 'semua') {
+            $year = 'semua';
+        } elseif (preg_match('/^\d{4}$/', $rawYear)) {
+            $year = $rawYear;
+        } else {
+            $year = $defaultYear;
+        }
         $docType = trim((string) $request->input('doc_type', 'semua'));
         if ($docType === '') {
             $docType = 'semua';
@@ -101,6 +111,11 @@ class ArchiveController extends Controller {
 
         $archives = $this->archiveModel->getArchives($tab, $search, $year, $docType, $prodi, $perPage, $offset, $unitScope, $dateFilter);
         $counts = $this->archiveModel->getCounts($year, $docType, $prodi, $search, $unitScope, $dateFilter);
+        $yearOptions = $this->archiveModel->getAvailableYears($unitScope);
+        if ($year !== 'semua' && !in_array($year, $yearOptions, true)) {
+            $yearOptions[] = $year;
+            rsort($yearOptions, SORT_NUMERIC);
+        }
 
         $this->render('staff.archive.index', [
             'title'            => 'Arsip Surat',
@@ -109,6 +124,10 @@ class ArchiveController extends Controller {
             'tab'              => $tab,
             'search'           => $search,
             'year'             => $year,
+            'defaultYear'      => $defaultYear,
+            'yearOptions'      => $yearOptions,
+            'archiveBasePath'  => $archiveBasePath,
+            'isUnitUnmapped'   => $isUnitUnmapped,
             'docType'          => $docType,
             'prodi'            => $prodi,
             'datePreset'       => $dateFilter['preset'],

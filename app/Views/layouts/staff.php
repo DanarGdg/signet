@@ -11,7 +11,6 @@
     <link rel="stylesheet" href="<?= asset('css/components.css') ?>">
     <link rel="stylesheet" href="<?= asset('css/staff.css') ?>">
     <link rel="stylesheet" href="<?= asset('css/batch-submission.css') ?>">
-    <link rel="stylesheet" href="<?= asset('css/activity-logs.css') ?>">
     <?php foreach (($stylesheets ?? []) as $stylesheet): ?>
         <link rel="stylesheet" href="<?= asset($stylesheet) ?>">
     <?php endforeach; ?>
@@ -38,5 +37,8 @@
 
     <script src="<?= asset('js/app.js') ?>"></script>
     <script src="<?= asset('js/modal.js') ?>"></script>
+    <?php foreach (($scripts ?? []) as $script): ?>
+        <script src="<?= asset($script) ?>"></script>
+    <?php endforeach; ?>
 </body>
 </html>

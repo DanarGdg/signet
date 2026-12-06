@@ -12,6 +12,7 @@ $currentSearch  = (string) ($currentSearch ?? '');
 $currentOwner   = (string) ($currentOwner ?? 'all');
 $paginationPath = (string) ($paginationPath ?? '/staff/pengajuan-saya/dalam-proses');
 $queryParams    = $queryParams ?? null;
+$itemLabel      = (string) ($itemLabel ?? 'dokumen');
 $wrapperStyle   = (string) ($wrapperStyle ?? 'margin-top: 16px; padding-top: 16px; border-top: 1px solid #F1F5F9; display: flex; justify-content: space-between; align-items: center; font-size: 14px; color: var(--text-secondary, #64748B); flex-wrap: wrap; gap: 12px;');
 
 $buildPageUrl = static function (int $page) use ($paginationPath, $currentSearch, $currentOwner, $queryParams): string {
@@ -34,7 +35,7 @@ $btnLinkStyle   = $btnStyle . ' text-decoration: none;';
 $btnActiveStyle = 'padding: 6px 12px; font-size: 14px; background: #0C7D9E; color: #FFFFFF; border-radius: 4px; font-weight: 600; border: 1px solid #0C7D9E;';
 ?>
 <div class="staff-pagination-bar" style="<?= $wrapperStyle ?>">
-    <div class="staff-pagination-info">Menampilkan <?= $itemCount ?> dari <?= (int) $filteredCount ?> dokumen</div>
+    <div class="staff-pagination-info">Menampilkan <?= $itemCount ?> dari <?= (int) $filteredCount ?> <?= e($itemLabel) ?></div>
     <div class="staff-pagination-controls" style="display: flex; gap: 4px; align-items: center;">
         <?php if ($currentPage > 1): ?>
             <a href="<?= e($buildPageUrl($currentPage - 1)) ?>" class="btn staff-page-btn" style="<?= $btnLinkStyle ?>" aria-label="Halaman sebelumnya">&larr;</a>

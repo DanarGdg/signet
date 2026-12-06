@@ -60,8 +60,8 @@ class ActivityLogController extends Controller {
         $page = max(1, (int)$request->get('page', 1));
         $perPage = 7;
 
-        // Ambil data agregasi jumlah baris riil dari basis data sesuai cakupan unit & peran
-        $counts = $this->auditLogModel->getActivityLogCounts($unitScope);
+        // Ambil data agregasi jumlah baris riil dari basis data sesuai cakupan unit, peran, dan filter periode
+        $counts = $this->auditLogModel->getActivityLogCounts($unitScope, $periode);
         $badgeCounts = $counts['badgeCounts'];
         $subfilterCountsAktivitas = $counts['subfilterCountsAktivitas'];
         $subfilterCountsAlur = $counts['subfilterCountsAlur'];
@@ -98,6 +98,7 @@ class ActivityLogController extends Controller {
 
         $this->render('staff.activity-logs.index', [
             'title'                    => 'Riwayat dan Log',
+            'stylesheets'              => ['css/activity-logs.css'],
             'tab'                      => $tab,
             'subtab'                   => $subtab,
             'search'                   => $search,

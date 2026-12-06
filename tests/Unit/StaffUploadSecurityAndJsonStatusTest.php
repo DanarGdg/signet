@@ -191,7 +191,7 @@ PHP, '.tmp_verif_fake_pdf_');
             $decoded = json_decode(trim($res['stdout']), true);
             $this->assertTrue(is_array($decoded), 'Output JSON VerificationController::check tidak valid: ' . $res['stdout']);
             $this->assertTrue(
-                ($decoded['redirected_to'] ?? '') === '/verification',
+                in_array($decoded['redirected_to'] ?? '', ['/verification', '/verification?tab=upload'], true),
                 'Berkas non-PDF berekstensi .pdf harus ditolak dan diarahkan ke /verification sebelum ekstraksi kode. Output: ' . $res['stdout']
             );
             $this->assertTrue(

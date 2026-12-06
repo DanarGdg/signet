@@ -592,11 +592,32 @@ class DosenDashboard extends Model {
         }
 
         try {
+            $docStmt = $this->db->prepare("
+                SELECT d.id, d.applicant_user_id, d.created_by, d.applicant_academic_unit_id,
+                       COALESCE(s.academic_unit_id, d.applicant_academic_unit_id) AS effective_unit_id
+                FROM documents d
+                LEFT JOIN students s ON s.user_id = d.applicant_user_id
+                WHERE d.id = :id
+                LIMIT 1
+            ");
+            $docStmt->execute(['id' => $documentId]);
+            $docRow = $docStmt->fetch(PDO::FETCH_ASSOC) ?: [];
+
+            $actorStmt = $this->db->prepare("
+                SELECT COALESCE(l.name, u.email, 'Dosen') AS actor_name
+                FROM users u
+                LEFT JOIN lecturers l ON l.user_id = u.id
+                WHERE u.id = :uid
+                LIMIT 1
+            ");
+            $actorStmt->execute(['uid' => $actorUserId]);
+            $actorName = (string) ($actorStmt->fetchColumn() ?: 'Dosen');
+
             $upd = $this->db->prepare("
                 UPDATE documents 
                 SET route_type = 'pejabat',
                     status = 'checking_staff',
-                    current_step = 1,
+                    current_step = 0,
                     notes = CASE 
                         WHEN notes IS NOT NULL AND notes != '' 
                         THEN CONCAT(notes, E'\n[Dialihkan ke TU oleh Dosen]: ', CAST(:note AS TEXT)) 
@@ -611,6 +632,24 @@ class DosenDashboard extends Model {
                 'id'    => $documentId,
             ]);
 
+            // Hapus langkah dosen tujuan lama dan sisipkan langkah aktif Staff TU (step_order = 0)
+            $this->db->prepare("DELETE FROM document_approval_steps WHERE document_id = :id AND role_type != 'staff_tu'")
+                ->execute(['id' => $documentId]);
+
+            $this->db->prepare("
+                INSERT INTO document_approval_steps (
+                    document_id, step_order, approver_user_id, role_type, role_label, action_type, status, created_at
+                ) VALUES (
+                    :doc_id, 0, NULL, 'staff_tu', 'Staff TU (Pemeriksaan Awal)', 'verify', 'pending', NOW()
+                )
+                ON CONFLICT (document_id, step_order) DO UPDATE SET
+                    status = 'pending',
+                    approver_user_id = NULL,
+                    rejection_reason = NULL,
+                    decision_note = NULL,
+                    action_at = NULL
+            ")->execute(['doc_id' => $documentId]);
+
             // Audit log
             $audit = $this->db->prepare("
                 INSERT INTO audit_logs (user_id, document_id, action, description, created_at)
@@ -622,17 +661,57 @@ class DosenDashboard extends Model {
                 'desc'   => "Dosen mengalihkan dokumen ke Staff TU: {$note}",
             ]);
 
-            // Notifikasi ke Staff TU
-            $staffUsers = $this->db->query("SELECT user_id FROM staff LIMIT 3")->fetchAll(PDO::FETCH_ASSOC);
+            // Notifikasi ke Staff TU Prodi pemohon & Jurusan induknya
+            $unitId = (int) ($docRow['effective_unit_id'] ?? 0);
+            $staffUserIds = [];
+            if ($unitId > 0) {
+                $staffStmt = $this->db->prepare("
+                    SELECT st.user_id
+                    FROM staff st
+                    JOIN users u ON u.id = st.user_id
+                    WHERE u.role = 'staff_tu'
+                      AND u.is_active = 1
+                      AND (
+                          st.academic_unit_id = :unit_id
+                          OR st.academic_unit_id = (
+                              SELECT parent_id FROM academic_units WHERE id = :unit_parent_id AND type = 'prodi' LIMIT 1
+                          )
+                      )
+                ");
+                $staffStmt->execute([
+                    'unit_id'        => $unitId,
+                    'unit_parent_id' => $unitId,
+                ]);
+                $staffUserIds = array_map('intval', $staffStmt->fetchAll(PDO::FETCH_COLUMN));
+            }
+            if ($staffUserIds === []) {
+                $staffUserIds = array_map('intval', $this->db->query("
+                    SELECT st.user_id FROM staff st JOIN users u ON u.id = st.user_id
+                    WHERE u.role = 'staff_tu' AND u.is_active = 1 LIMIT 3
+                ")->fetchAll(PDO::FETCH_COLUMN));
+            }
+
             $notif = $this->db->prepare("
                 INSERT INTO notifications (user_id, document_id, title, message, created_at)
-                VALUES (:uid, :doc_id, 'Dokumen Masuk dari Pengalihan Dosen', :msg, NOW())
+                VALUES (:uid, :doc_id, :title, :msg, NOW())
             ");
-            foreach ($staffUsers as $stf) {
+            foreach (array_unique($staffUserIds) as $stfUid) {
                 $notif->execute([
-                    'uid'    => (int) $stf['user_id'],
+                    'uid'    => $stfUid,
                     'doc_id' => $documentId,
-                    'msg'    => "Dokumen dialihkan ke loket Staff TU: {$note}",
+                    'title'  => 'Dokumen Masuk dari Pengalihan Dosen',
+                    'msg'    => "Dokumen dialihkan ke loket Staff TU oleh {$actorName}: {$note}",
+                ]);
+            }
+
+            // Notifikasi ke Mahasiswa (pemohon / pembuat dokumen)
+            $applicantUid = (int) ($docRow['applicant_user_id'] ?? $docRow['created_by'] ?? 0);
+            if ($applicantUid > 0) {
+                $notif->execute([
+                    'uid'    => $applicantUid,
+                    'doc_id' => $documentId,
+                    'title'  => 'Dokumen Dialihkan ke Staff TU',
+                    'msg'    => "Pengajuan Anda dialihkan ke Staff TU oleh {$actorName}: {$note}",
                 ]);
             }
 

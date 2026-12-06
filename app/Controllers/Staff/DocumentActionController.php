@@ -110,12 +110,15 @@ class DocumentActionController extends Controller {
 
         try {
             if ($rejectType === 'rejected') {
-                $activeStep = (($doc['status'] ?? '') === 'checking_staff') ? 0 : (int) ($doc['current_step'] ?? 1);
+                $activeStep = in_array(($doc['status'] ?? ''), ['checking_staff', 'revision_needed'], true)
+                    ? 0
+                    : (int) ($doc['current_step'] ?? 1);
                 DocumentWorkflow::rejectDocument($docId, $userId, $reason, $activeStep);
                 $msg = "Dokumen #{$doc['submission_code']} telah ditolak.";
             } else {
                 DocumentWorkflow::returnForRevisionByStaff($docId, $userId, $reason);
-                $msg = "Dokumen #{$doc['submission_code']} telah dikembalikan untuk revisi mahasiswa.";
+                $applicantLabel = strtolower(Document::applicantRoleLabel((string) ($doc['applicant_type'] ?? 'mahasiswa')));
+                $msg = "Dokumen #{$doc['submission_code']} telah dikembalikan untuk revisi {$applicantLabel}.";
             }
 
             $this->respond($request, $response, true, $msg, 200, [
@@ -361,13 +364,13 @@ class DocumentActionController extends Controller {
             return;
         }
 
-        $pdfCheck = FileUpload::validatePdfUpload($file);
-        if (!$pdfCheck['success']) {
-            $msg = (string) ($pdfCheck['error'] ?? 'Format berkas harus PDF dengan ukuran maksimal 10 MB.');
+        $validation = FileUpload::validatePdfUpload($file);
+        if (!$validation['success']) {
+            $validationError = (string) ($validation['error'] ?? 'Format berkas harus PDF dengan ukuran maksimal 10 MB.');
             if ($request->isAjax()) {
-                $this->respond($request, $response, false, $msg, 422);
+                $this->respond($request, $response, false, $validationError, 422);
             } else {
-                Flash::set('danger', $msg);
+                Flash::set('danger', $validationError);
                 $this->redirect('/staff/queue/detail/' . $docId);
             }
             return;
@@ -424,78 +427,6 @@ class DocumentActionController extends Controller {
                 $this->redirect('/staff/queue/detail/' . $docId);
             }
         }
-    }
-
-    /**
-     * Batch Action: Proses banyak dokumen sekaligus (Teruskan / Tolak massal)
-     */
-    public function batchAction(Request $request, Response $response): void {
-        $action = (string) $request->input('action', 'forward');
-        $ids = $request->input('document_ids', []);
-
-        if (!is_array($ids) || empty($ids)) {
-            $this->respond($request, $response, false, 'Pilih setidaknya satu dokumen.', 422);
-            return;
-        }
-
-        if (!in_array($action, ['forward', 'reject'], true)) {
-            $this->respond($request, $response, false, 'Aksi massal tidak valid.', 422);
-            return;
-        }
-
-        $userId = (int) Session::get('user_id');
-        $processed = 0;
-        $skipped = 0;
-        $firstDenialReason = null;
-
-        foreach ($ids as $rawId) {
-            $docId = (int) $rawId;
-            $doc = $this->documentModel->find($docId);
-            if (!$doc || $this->scopeDenied($docId)) {
-                $skipped++;
-                $firstDenialReason ??= 'Dokumen tidak ditemukan atau berada di luar cakupan unit Anda.';
-                continue;
-            }
-
-            $denialReason = $this->resolveStaffMutationDenialReason($doc, false);
-            if ($denialReason !== null) {
-                $skipped++;
-                $firstDenialReason ??= $denialReason;
-                continue;
-            }
-
-            try {
-                if ($action === 'forward') {
-                    DocumentWorkflow::forwardByStaff($docId, $userId, null, 'Aksi massal oleh Staff TU');
-                    $processed++;
-                } elseif ($action === 'reject') {
-                    $reason = trim((string) $request->input('rejection_reason', 'Ditolak / diminta revisi dalam peninjauan massal.'));
-                    DocumentWorkflow::returnForRevisionByStaff($docId, $userId, $reason);
-                    $processed++;
-                }
-            } catch (\Throwable $e) {
-                $skipped++;
-                $firstDenialReason ??= $e->getMessage();
-            }
-        }
-
-        if ($processed === 0) {
-            $msg = $firstDenialReason ?: 'Tidak ada dokumen yang memenuhi syarat untuk diproses.';
-            $this->respond($request, $response, false, $msg, 422, [
-                'processed_count' => 0,
-                'skipped_count'   => $skipped,
-                'action'          => $action,
-            ], 'error');
-            return;
-        }
-
-        $msg = "{$processed} dokumen berhasil diproses.";
-
-        $this->respond($request, $response, true, $msg, 200, [
-            'processed_count' => $processed,
-            'skipped_count'   => $skipped,
-            'action'          => $action,
-        ], 'success');
     }
 
     /**

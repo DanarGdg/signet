@@ -79,6 +79,9 @@ $descText = ($unitType === 'jurusan')
             $formAction = $tabUrls[$tab] ?? base_url('/staff/queue/needs-review');
         ?>
         <form id="staffFilterForm" action="<?= $formAction ?>" method="GET" class="staff-filter-form">
+            <?php if (($sort ?? 'newest') === 'oldest'): ?>
+                <input type="hidden" name="sort" value="oldest">
+            <?php endif; ?>
             <!-- Search input with Instant Debounce -->
             <div class="staff-search-input-wrapper">
                 <input type="text"

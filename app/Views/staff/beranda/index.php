@@ -7,7 +7,7 @@ $firstName = $fullName !== '' ? explode(' ', $fullName)[0] : 'Staff TU';
 $unitType = (string) ($user['academic_unit_type'] ?? 'prodi');
 $unitLabel = $unitType === 'jurusan' ? 'Jurusan' : 'Prodi';
 $unitName = trim((string) ($user['unit_name'] ?? ''));
-$unitDisplay = $unitName !== '' ? ($unitLabel . ' ' . $unitName) : 'Unit Akademik belum ditetapkan';
+$unitDisplay = $unitName !== '' ? format_unit_label($unitName, $unitLabel) : 'Unit Akademik belum ditetapkan';
 
 $stats           = $stats ?? [];
 $quickActions    = $quickActions ?? [];
@@ -67,6 +67,32 @@ $thStyle = 'padding: 12px 24px; font-size: 12px; font-weight: 700; color: #64748
     <!-- Aksi cepat -->
     <div class="quick-action-grid staff-quick-action-grid" style="gap: 16px; margin-bottom: 24px;">
         <?php foreach ($quickActions as $action): ?>
+            <?php $hasSubtextLink = !empty($action['subtext']) && !empty($action['subtext_href']); ?>
+            <?php if ($hasSubtextLink): ?>
+            <div class="quick-action-card" style="position: relative; gap: 16px; min-height: 160px;">
+                <a href="<?= e($action['href']) ?>" style="position: absolute; inset: 0; z-index: 1;" aria-label="<?= e($action['text']) ?>"></a>
+                <?php if ($action['count'] !== null): ?>
+                    <span style="position: absolute; top: 12px; right: 12px; background: #FFCC00; color: #064559; font-size: 15px; font-weight: 700; line-height: 20px; padding: 2px 10px; border-radius: 4px; box-shadow: 0 1px 1px rgba(0, 0, 0, 0.05);">
+                        <?= (int) $action['count'] ?>
+                    </span>
+                <?php endif; ?>
+                <div class="action-icon-box" style="width: 64px; height: 64px;">
+                    <span class="mask-icon" aria-hidden="true"
+                          style="width: 44px; height: 44px; color: #00637E; -webkit-mask-image: url('<?= e(asset('assets/icons/' . $action['icon'])) ?>'); mask-image: url('<?= e(asset('assets/icons/' . $action['icon'])) ?>');"></span>
+                </div>
+                <div class="action-card-text" style="font-size: 17px; font-weight: 600; line-height: 1.4; color: #0B1F3A;">
+                    <?= e($action['text']) ?>
+                    <div style="margin-top: 8px;">
+                        <a href="<?= e($action['subtext_href']) ?>" style="position: relative; z-index: 2; display: inline-flex; align-items: center; justify-content: center; gap: 6px; font-size: 14px; font-weight: 600; color: #0C7D9E; text-decoration: none;">
+                            <span><?= e($action['subtext']) ?></span>
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <polyline points="9 18 15 12 9 6"></polyline>
+                            </svg>
+                        </a>
+                    </div>
+                </div>
+            </div>
+            <?php else: ?>
             <a href="<?= e($action['href']) ?>" class="quick-action-card" style="position: relative; gap: 16px; min-height: 160px;">
                 <?php if ($action['count'] !== null): ?>
                     <span style="position: absolute; top: 12px; right: 12px; background: #FFCC00; color: #064559; font-size: 15px; font-weight: 700; line-height: 20px; padding: 2px 10px; border-radius: 4px; box-shadow: 0 1px 1px rgba(0, 0, 0, 0.05);">
@@ -89,6 +115,7 @@ $thStyle = 'padding: 12px 24px; font-size: 12px; font-weight: 700; color: #64748
                     <?php endif; ?>
                 </div>
             </a>
+            <?php endif; ?>
         <?php endforeach; ?>
     </div>
 
@@ -142,10 +169,10 @@ $thStyle = 'padding: 12px 24px; font-size: 12px; font-weight: 700; color: #64748
             <table class="table-signet table-docs" style="width: max-content; min-width: 100%; border-collapse: collapse; text-align: left;">
                 <thead>
                     <tr style="border-bottom: 2px solid #EDF2F7; background: #FAFAFA;">
-                        <th style="<?= $thStyle ?> min-width: 190px;">No. Pengajuan</th>
+                        <th style="<?= $thStyle ?> min-width: 190px;">Kode Pengajuan</th>
                         <th style="<?= $thStyle ?> min-width: 300px;">Nama Dokumen</th>
                         <th style="<?= $thStyle ?> min-width: 200px;">Pemohon</th>
-                        <th style="<?= $thStyle ?> min-width: 170px;">NIM</th>
+                        <th style="<?= $thStyle ?> min-width: 170px;">NIM / NIP</th>
                         <th style="<?= $thStyle ?> min-width: 290px;">Alur</th>
                         <th style="<?= $thStyle ?> min-width: 150px;">Menunggu</th>
                         <th style="<?= $thStyle ?> min-width: 150px; text-align: center;">Aksi</th>
@@ -171,7 +198,7 @@ $thStyle = 'padding: 12px 24px; font-size: 12px; font-weight: 700; color: #64748
                     <?php else: ?>
                         <?php foreach ($oldestDocuments as $doc): ?>
                             <tr style="border-bottom: 1px solid #F1F5F9;">
-                                <!-- No. Pengajuan -->
+                                <!-- Kode Pengajuan -->
                                 <td style="padding: 18px 24px; min-width: 190px; color: #64748B; font-family: 'IBM Plex Mono', monospace; font-size: 16px; white-space: nowrap;">
                                     <?= e($doc['code']) ?>
                                 </td>
@@ -197,18 +224,22 @@ $thStyle = 'padding: 12px 24px; font-size: 12px; font-weight: 700; color: #64748
                                 <!-- Alur -->
                                 <td style="padding: 18px 24px; min-width: 290px;">
                                     <div class="staff-flow-chain">
-                                        <?php foreach ($doc['flow'] as $index => $step): ?>
-                                            <?php if ($index > 0): ?>
-                                                <span style="color: #94A3B8; font-size: 14px;">&rarr;</span>
-                                            <?php endif; ?>
-                                            <?php
-                                                $label = is_array($step) ? ($step['label'] ?? '') : (string) $step;
-                                                $isCurrent = is_array($step) ? (!empty($step['is_current'])) : ($index === 0);
-                                            ?>
-                                            <span class="staff-flow-step <?= $isCurrent ? 'current' : 'pending' ?>" style="<?= $isCurrent ? 'background: #0C7D9E; color: #FFFFFF;' : '' ?>">
-                                                <?= e($label) ?>
-                                            </span>
-                                        <?php endforeach; ?>
+                                        <?php if (empty($doc['flow'])): ?>
+                                            -
+                                        <?php else: ?>
+                                            <?php foreach ($doc['flow'] as $index => $step): ?>
+                                                <?php if ($index > 0): ?>
+                                                    <span style="color: #94A3B8; font-size: 14px;">&rarr;</span>
+                                                <?php endif; ?>
+                                                <?php
+                                                    $label = is_array($step) ? ($step['label'] ?? '') : (string) $step;
+                                                    $isCurrent = is_array($step) ? (!empty($step['is_current'])) : ($index === 0);
+                                                ?>
+                                                <span class="staff-flow-step <?= $isCurrent ? 'current' : 'pending' ?>" style="<?= $isCurrent ? 'background: #0C7D9E; color: #FFFFFF;' : '' ?>">
+                                                    <?= e($label) ?>
+                                                </span>
+                                            <?php endforeach; ?>
+                                        <?php endif; ?>
                                     </div>
                                 </td>
 

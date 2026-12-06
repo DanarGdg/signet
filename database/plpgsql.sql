@@ -155,22 +155,13 @@ SELECT
     d.route_type,
     d.status AS document_status,
     d.file_path,
-    COALESCE(
-        (
-            SELECT COALESCE(stf.name, u.email, das.role_label)
-            FROM document_approval_steps das
-            LEFT JOIN users u ON das.approver_user_id = u.id
-            LEFT JOIN staff stf ON das.approver_user_id = stf.user_id
-            WHERE das.document_id = d.id AND (das.role_type = 'staff_tu' OR das.step_order = 0)
-            LIMIT 1
-        ),
-        (
-            SELECT stf.name
-            FROM staff stf
-            WHERE stf.academic_unit_id = d.applicant_academic_unit_id
-            LIMIT 1
-        ),
-        'Admin Prodi Teknik Informatika'
+    (
+        SELECT COALESCE(stf.name, u.email, das.role_label)
+        FROM document_approval_steps das
+        LEFT JOIN users u ON das.approver_user_id = u.id
+        LEFT JOIN staff stf ON das.approver_user_id = stf.user_id
+        WHERE das.document_id = d.id AND (das.role_type = 'staff_tu' OR das.step_order = 0)
+        LIMIT 1
     ) AS initial_checked_by,
     COALESCE(
         signer_u.name,
@@ -226,7 +217,8 @@ LEFT JOIN (
           AND s4.signature_type = 'digital'
     )
 ) sig ON sig.document_id = d.id
-WHERE d.status IN ('signed', 'rejected', 'withdrawn', 'waiting_signature');
+WHERE d.status IN ('signed', 'rejected', 'withdrawn', 'waiting_signature')
+  AND COALESCE(d.route_type, '') NOT IN ('tanda_tangan_mandiri', 'langsung_dosen');
 
 -- ----------------------------------------------------------------------------
 -- 5. sp_normalize_letter_pattern: Normalisasi pola format nomor surat (INOUT)
@@ -891,22 +883,13 @@ SELECT
     d.route_type,
     d.status AS document_status,
     d.file_path,
-    COALESCE(
-        (
-            SELECT COALESCE(stf.name, u.email, das.role_label)
-            FROM document_approval_steps das
-            LEFT JOIN users u ON das.approver_user_id = u.id
-            LEFT JOIN staff stf ON das.approver_user_id = stf.user_id
-            WHERE das.document_id = d.id AND (das.role_type = 'staff_tu' OR das.step_order = 0)
-            LIMIT 1
-        ),
-        (
-            SELECT stf.name
-            FROM staff stf
-            WHERE stf.academic_unit_id = d.applicant_academic_unit_id
-            LIMIT 1
-        ),
-        'Admin Prodi Teknik Informatika'
+    (
+        SELECT COALESCE(stf.name, u.email, das.role_label)
+        FROM document_approval_steps das
+        LEFT JOIN users u ON das.approver_user_id = u.id
+        LEFT JOIN staff stf ON das.approver_user_id = stf.user_id
+        WHERE das.document_id = d.id AND (das.role_type = 'staff_tu' OR das.step_order = 0)
+        LIMIT 1
     ) AS initial_checked_by,
     COALESCE(
         signer_u.name,
@@ -962,4 +945,5 @@ LEFT JOIN (
           AND s4.signature_type = 'digital'
     )
 ) sig ON sig.document_id = d.id
-WHERE d.status IN ('signed', 'rejected', 'withdrawn', 'waiting_signature');
+WHERE d.status IN ('signed', 'rejected', 'withdrawn', 'waiting_signature')
+  AND COALESCE(d.route_type, '') NOT IN ('tanda_tangan_mandiri', 'langsung_dosen');

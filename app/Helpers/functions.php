@@ -208,3 +208,110 @@ if (!function_exists('resolve_stored_file_path')) {
     }
 }
 
+if (!function_exists('strip_unit_prefix')) {
+    /**
+     * Menghapus prefiks unit ('Staff TU', 'Jurusan', 'Program Studi', 'Prodi') di awal nama unit.
+     */
+    function strip_unit_prefix(string $unitName): string {
+        $stripped = preg_replace('/^(staff\s+tu\s+)?(jurusan|program\s+studi|prodi)\s+/i', '', trim($unitName));
+        return trim((string) ($stripped !== null ? $stripped : $unitName));
+    }
+}
+
+if (!function_exists('format_unit_label')) {
+    /**
+     * Memformat nama unit akademik dengan prefiks opsional (mis. 'Jurusan' atau 'Prodi')
+     * tanpa menggandakan prefiks jika nama unit sudah memuat 'Jurusan', 'Program Studi', atau 'Prodi'.
+     */
+    function format_unit_label(string $unitName, string $prefix = ''): string {
+        $unit = trim($unitName);
+        if ($unit === '') {
+            return '';
+        }
+
+        $cleanPrefix = trim($prefix);
+        if ($cleanPrefix === '' || strip_unit_prefix($unit) !== $unit) {
+            return $unit;
+        }
+
+        return $cleanPrefix . ' ' . $unit;
+    }
+}
+
+if (!function_exists('format_staff_tu_unit_label')) {
+    /**
+     * Memformat label unit Staff TU ('Staff TU Jurusan ...' atau 'Staff TU Program Studi ...')
+     * tanpa menggandakan kata 'Jurusan' atau 'Program Studi'/'Prodi' di depan nama unit.
+     */
+    function format_staff_tu_unit_label(string $unitName, string $scope = 'prodi'): string {
+        $scopePrefix = (strtolower(trim($scope)) === 'jurusan')
+            ? 'Staff TU Jurusan'
+            : 'Staff TU Program Studi';
+
+        $unit = trim($unitName);
+        if ($unit === '' || $unit === '-') {
+            return $scopePrefix . ($unit === '-' ? ' -' : '');
+        }
+
+        $cleanUnit = strip_unit_prefix($unit);
+        return $scopePrefix . ' ' . ($cleanUnit !== '' ? $cleanUnit : $unit);
+    }
+}
+
+if (!function_exists('format_position_with_unit')) {
+    /**
+     * Menggabungkan label jabatan dengan nama unit tanpa menggandakan nama unit
+     * maupun prefiks tingkat unit ('Jurusan', 'Program Studi', 'Prodi') yang tumpang tindih.
+     */
+    function format_position_with_unit(string $position, string $unitName): string {
+        $pos = trim($position);
+        $unit = trim($unitName);
+        if ($pos === '') {
+            return $unit;
+        }
+        if ($unit === '') {
+            return $pos;
+        }
+
+        $unitBase = strip_unit_prefix($unit);
+        if (stripos($pos, $unit) !== false || ($unitBase !== '' && stripos($pos, $unitBase) !== false)) {
+            return $pos;
+        }
+
+        if ($unitBase !== '' && $unitBase !== $unit && preg_match('/\b(jurusan|program\s+studi|prodi)\s*$/i', $pos) === 1) {
+            return $pos . ' ' . $unitBase;
+        }
+
+        return $pos . ' ' . $unit;
+    }
+}
+
+if (!function_exists('format_indo_date')) {
+    /**
+     * Memformat tanggal/waktu ke bahasa Indonesia (zona Asia/Jakarta) secara aman.
+     */
+    function format_indo_date(?string $dateStr, bool $withTime = false, bool $shortMonth = false): string {
+        $trimmed = trim((string) ($dateStr ?? ''));
+        if ($trimmed === '') {
+            return '-';
+        }
+        $ts = strtotime($trimmed);
+        if ($ts === false) {
+            return '-';
+        }
+        $tz = new DateTimeZone('Asia/Jakarta');
+        $dt = (new DateTimeImmutable('@' . $ts))->setTimezone($tz);
+        $months = $shortMonth
+            ? [1 => 'Jan', 2 => 'Feb', 3 => 'Mar', 4 => 'Apr', 5 => 'Mei', 6 => 'Jun', 7 => 'Jul', 8 => 'Agu', 9 => 'Sep', 10 => 'Okt', 11 => 'Nov', 12 => 'Des']
+            : [1 => 'Januari', 2 => 'Februari', 3 => 'Maret', 4 => 'April', 5 => 'Mei', 6 => 'Juni', 7 => 'Juli', 8 => 'Agustus', 9 => 'September', 10 => 'Oktober', 11 => 'November', 12 => 'Desember'];
+        $day = $dt->format('j');
+        $mon = $months[(int) $dt->format('n')] ?? $dt->format('M');
+        $year = $dt->format('Y');
+        if ($withTime) {
+            return "{$day} {$mon} {$year}, " . $dt->format('H.i');
+        }
+        return "{$day} {$mon} {$year}";
+    }
+}
+
+

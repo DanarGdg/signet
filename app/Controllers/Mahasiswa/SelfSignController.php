@@ -191,10 +191,13 @@ class SelfSignController extends Controller {
         Session::set('self_sign_draft', $result['draft']);
 
         if ($isAjax) {
+            $hasQr = !empty($result['draft']['has_qr']);
             $this->json([
                 'status'         => 'success',
                 'valid'          => true,
-                'message'        => 'Dokumen valid. Penanda {{ttd_saya}} dan {{qr_verifikasi}} berhasil ditemukan.',
+                'message'        => $hasQr
+                    ? 'Dokumen valid. Penanda {{ttd_saya}} dan {{qr_verifikasi}} berhasil ditemukan.'
+                    : 'Dokumen valid. Penanda {{ttd_saya}} berhasil ditemukan.',
                 'draft'          => $result['draft'],
                 'scan'           => $result['scan'],
                 'signed_pdf_url' => $result['signed_pdf_url'],

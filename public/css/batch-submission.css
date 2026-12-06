@@ -254,7 +254,6 @@
     align-items: center;
     gap: 2px;
     flex-shrink: 0;
-    cursor: grab;
     opacity: 0.6;
 }
 
@@ -421,6 +420,11 @@
     font-size: 12px;
     font-weight: 500;
 }
+.batch-step-validation.invalid {
+    background: #FEF2F2;
+    border-color: #FECACA;
+    color: #B91C1C;
+}
 
 /* Step 2 Dropzone */
 .batch-dropzone {
@@ -524,7 +528,14 @@
 .batch-table-container {
     border: 1px solid #DDE3EC;
     border-radius: 4px;
-    overflow: hidden;
+    overflow-x: auto;
+    max-width: 100%;
+    -webkit-overflow-scrolling: touch;
+}
+.batch-client-invalid-hint {
+    font-size: 12px;
+    color: #B91C1C;
+    font-weight: 500;
 }
 
 .batch-table {

@@ -185,8 +185,10 @@ function handleDocxDropzone(input) {
     if (input.files && input.files[0]) {
         const display = document.getElementById('dropzone-filename-display');
         if (display) {
-            display.textContent = input.files[0].name;
-            display.style.color = '#0C7D9E';
+            const span = document.createElement('span');
+            span.style.color = '#0C7D9E';
+            span.textContent = input.files[0].name;
+            display.replaceChildren(span);
         }
         if (typeof scanDocxTemplateMarkers === 'function') {
             scanDocxTemplateMarkers(input.files[0]);

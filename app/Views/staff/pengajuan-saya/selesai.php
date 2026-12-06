@@ -59,7 +59,7 @@ $thStyle = 'padding: 12px 24px; font-size: 12px; font-weight: 700; color: #64748
                     <thead>
                         <tr style="border-bottom: 2px solid #EDF2F7; background: #FAFAFA;">
                             <th style="<?= $thStyle ?> min-width: 280px;">Dokumen</th>
-                            <th style="<?= $thStyle ?>">No. Pengajuan</th>
+                            <th style="<?= $thStyle ?>">Kode Pengajuan</th>
                             <th style="<?= $thStyle ?>">Tanggal Ajuan</th>
                             <th style="<?= $thStyle ?>">Atas Nama</th>
                             <th style="<?= $thStyle ?>">No. Dokumen Resmi</th>
@@ -74,12 +74,12 @@ $thStyle = 'padding: 12px 24px; font-size: 12px; font-weight: 700; color: #64748
                                 <!-- Dokumen -->
                                 <td style="padding: 18px 24px; font-weight: 600; color: #1E293B; font-size: 16px;">
                                     <?php if (!empty($doc['mass'])): ?>
-                                        <span style="display: inline-block; margin-bottom: 6px; padding: 2px 8px; border-radius: 4px; font-size: 12px; font-weight: 600; background: #0C7D9E; color: #fff; white-space: nowrap;">Pengajuan Masal</span><br>
+                                        <span style="display: inline-block; margin-bottom: 6px; padding: 2px 8px; border-radius: 4px; font-size: 12px; font-weight: 600; background: #0C7D9E; color: #fff; white-space: nowrap;">Pengajuan Massal</span><br>
                                     <?php endif; ?>
                                     <div class="cell-2line" title="<?= e($doc['title']) ?>"><?= e($doc['title']) ?></div>
                                 </td>
 
-                                <!-- No. Pengajuan -->
+                                <!-- Kode Pengajuan -->
                                 <td style="padding: 18px 24px; color: #64748B; font-family: 'IBM Plex Mono', monospace; font-size: 16px; white-space: nowrap;">
                                     <?= e($doc['code']) ?>
                                 </td>
@@ -123,7 +123,7 @@ $thStyle = 'padding: 12px 24px; font-size: 12px; font-weight: 700; color: #64748
                                             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
                                         </a>
                                         <!-- Verifikasi: menuju halaman Verifikasi Dokumen yang sudah ada -->
-                                        <a href="<?= base_url('/verification') ?>" class="icon-action icon-action--outline icon-action--tip-top" data-tooltip="Verifikasi" aria-label="Verifikasi <?= e($doc['code']) ?>">
+                                        <a href="<?= base_url('/verification?code=' . urlencode((string) ($doc['code'] ?? ''))) ?>" class="icon-action icon-action--outline icon-action--tip-top" data-tooltip="Verifikasi" aria-label="Verifikasi <?= e($doc['code']) ?>">
                                             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M8 12.5l2.5 2.5L16 9.5"/></svg>
                                         </a>
                                         <!-- Detail: satu halaman detail untuk semua status -->

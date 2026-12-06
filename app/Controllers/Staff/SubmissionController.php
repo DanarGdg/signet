@@ -49,7 +49,7 @@ class SubmissionController extends Controller {
         $ctx    = $this->model->staffContext($userId);
 
         if ($ctx === null) {
-            Flash::set('error', 'Data Staff TU tidak ditemukan. Hubungi administrator.');
+            Flash::set('error', 'Data Staff TU tidak ditemukan. Hubungi Master Admin.');
             $this->redirect('/staff/dashboard');
             return;
         }
@@ -276,6 +276,74 @@ class SubmissionController extends Controller {
     }
 
     // =========================================================================
+    // POST /staff/submissions/validate-pdf  (JSON, pindai penanda PDF nyata)
+    // =========================================================================
+    public function validatePdf(Request $request, Response $response): void {
+        $userId = (int) Session::get('user_id');
+        $ctx    = $this->model->staffContext($userId);
+
+        if ($ctx === null) {
+            $response->status(403)->json([
+                'success' => false,
+                'verified' => false,
+                'error' => 'Data Staff TU tidak ditemukan. Hubungi Master Admin.',
+            ]);
+            return;
+        }
+
+        $file = $_FILES['document'] ?? [];
+        $validation = FileUpload::validatePdfUpload(is_array($file) ? $file : []);
+        if (!$validation['success']) {
+            $response->status(422)->json([
+                'success' => false,
+                'verified' => false,
+                'error' => $validation['error'],
+            ]);
+            return;
+        }
+
+        $rawMarkers = $request->input('markers', '');
+        $decodedMarkers = is_string($rawMarkers) ? json_decode($rawMarkers, true) : $rawMarkers;
+        $expectedMarkers = [];
+        if (is_array($decodedMarkers)) {
+            foreach ($decodedMarkers as $marker) {
+                $m = trim((string) $marker);
+                if ($m !== '') {
+                    $expectedMarkers[] = $m;
+                }
+            }
+        }
+        if ($expectedMarkers === []) {
+            $expectedMarkers = ['{{nomor_surat}}', '{{qr_verifikasi}}'];
+        }
+        $expectedMarkers = array_values(array_unique($expectedMarkers));
+
+        $scan = FileUpload::scanPdfMarkers((string) $file['tmp_name'], $expectedMarkers);
+        if (!$scan['success']) {
+            $response->status(422)->json([
+                'success'  => false,
+                'verified' => false,
+                'required' => $expectedMarkers,
+                'markers'  => $scan['markers'],
+                'missing'  => $scan['missing'],
+                'hidden'   => $scan['hidden'],
+                'error'    => $scan['error'],
+            ]);
+            return;
+        }
+
+        $response->json([
+            'success'  => true,
+            'verified' => true,
+            'required' => $expectedMarkers,
+            'markers'  => $scan['markers'],
+            'missing'  => [],
+            'hidden'   => [],
+            'message'  => 'Semua penanda wajib ditemukan pada PDF.',
+        ]);
+    }
+
+    // =========================================================================
     // POST /staff/submissions/store
     // =========================================================================
     public function store(Request $request, Response $response): void {
@@ -283,7 +351,7 @@ class SubmissionController extends Controller {
         $ctx    = $this->model->staffContext($userId);
 
         if ($ctx === null) {
-            Flash::set('error', 'Data Staff TU tidak ditemukan. Hubungi administrator.');
+            Flash::set('error', 'Data Staff TU tidak ditemukan. Hubungi Master Admin.');
             $this->redirect('/staff/dashboard');
             return;
         }
@@ -423,6 +491,9 @@ class SubmissionController extends Controller {
         }
 
         if (!empty($errors)) {
+            if (!empty($upload['path'])) {
+                FileUpload::deleteStoredFile((string) $upload['path'], true);
+            }
             $preserveFromRequest = $linkedTicket !== null ? $fromRequestId : null;
             $this->backWithErrors($errors, $body, $preserveFromRequest);
             return;
@@ -439,7 +510,7 @@ class SubmissionController extends Controller {
         $applicantUnitId = null;
 
         if ($applicantType === 'unit_internal') {
-            $applicantUnitId = (int) $ctx['unit_id'];
+            $applicantUnitId = (int) $ctx['jurusan_id'];
         } elseif ($applicant !== null) {
             $applicantUserId = (int) $applicant['user_id'];
             $applicantUnitId = $applicantType === 'dosen'
@@ -523,8 +594,7 @@ class SubmissionController extends Controller {
                         if ($startedTx && $db->inTransaction()) {
                             $db->rollBack();
                         }
-                        FileUpload::deleteStoredFile((string) $upload['path']);
-                        FileUpload::deleteStoredFile('public/' . ltrim((string) $upload['path'], '/'));
+                        FileUpload::deleteStoredFile((string) $upload['path'], true);
                         Flash::set('danger', 'Tiket Permintaan Dosen sudah berstatus final atau tertaut ke dokumen resmi lain sehingga pengajuan dibatalkan.');
                         $this->redirect('/staff/permintaan-dosen/' . $fromRequestId);
                         return;
@@ -544,8 +614,7 @@ class SubmissionController extends Controller {
         }
 
         if ($result === null) {
-            FileUpload::deleteStoredFile((string) $upload['path']);
-            FileUpload::deleteStoredFile('public/' . ltrim((string) $upload['path'], '/'));
+            FileUpload::deleteStoredFile((string) ($upload['path'] ?? ''), true);
             Flash::set('error', 'Terjadi kesalahan saat menyimpan pengajuan. Silakan coba lagi.');
             $retryUrl = '/staff/submissions/create';
             if ($linkedTicket !== null && $fromRequestId > 0) {
@@ -554,13 +623,6 @@ class SubmissionController extends Controller {
             $this->redirect($retryUrl);
             return;
         }
-
-        \App\Helpers\AuditLog::log(
-            'document.submitted',
-            "Staff TU mengajukan dokumen: '{$title}' ({$result['code']})",
-            $result['id'],
-            $userId
-        );
 
         Flash::set('success', 'Pengajuan "' . $title . '" berhasil disimpan dengan nomor ' . $result['code'] . '.');
         $this->redirect(self::REDIRECT_AFTER_STORE);

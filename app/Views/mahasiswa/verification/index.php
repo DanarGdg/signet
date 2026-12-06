@@ -85,6 +85,7 @@ $isUnverifiableIntegrity = ($statusType === 'unverifiable_integrity');
 $isInProgress = ($statusType === 'in_progress');
 $isRevisionNeeded = ($statusType === 'revision_needed');
 $isRejected = ($statusType === 'rejected');
+$isWithdrawn = ($statusType === 'withdrawn');
 $isSelfSign = (($document['route_type'] ?? '') === 'tanda_tangan_mandiri' || $statusType === 'valid_self_sign');
 $isLecturer = (($document['route_type'] ?? '') === 'langsung_dosen' || $statusType === 'valid_lecturer');
 $isOfficial = (!$isNotFound && !$isSelfSign && !$isLecturer);
@@ -202,15 +203,16 @@ $timelineSteps = array_values(array_filter($verificationSteps, static function (
                         <input
                             type="text"
                             id="pdf-filename-display"
+                            class="verif-pdf-filename-input"
                             value="<?= e($pdfFilename) ?>"
                             placeholder="Pilih berkas PDF..."
                             readonly
-                            style="width: 100%; padding: 12px 180px 12px 16px; border: 1.5px solid #CBD5E1; border-radius: 6px; font-size: 14px; font-family: inherit; font-weight: 500; color: #0B1F3A; background: #FFFFFF; outline: none; transition: border-color 0.2s;"
+                            style="width: 100%; border: 1.5px solid #CBD5E1; border-radius: 6px; font-size: 14px; font-family: inherit; font-weight: 500; color: #0B1F3A; background: #FFFFFF; outline: none; transition: border-color 0.2s;"
                         >
 
                         <!-- Badge Hijau: Berkas Selesai Diperiksa (Tampil di Foto 1 & 2 Tab Unggah PDF) -->
                         <?php if ($isFileVerified && !$isTampered && !$isNotFound): ?>
-                        <div id="pdf-verified-badge" style="position: absolute; right: 14px; top: 50%; transform: translateY(-50%); pointer-events: none; display: flex; align-items: center; gap: 4px; font-size: 11px; font-weight: 600; color: #15803D; background: #DCFCE7; padding: 3px 8px; border-radius: 4px;">
+                        <div id="pdf-verified-badge" class="verif-pdf-verified-badge" style="position: absolute; right: 14px; top: 50%; transform: translateY(-50%); pointer-events: none; display: flex; align-items: center; gap: 4px; font-size: 11px; font-weight: 600; color: #15803D; background: #DCFCE7; padding: 3px 8px; border-radius: 4px;">
                             <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
                                 <polyline points="20 6 9 17 4 12"/>
                             </svg>
@@ -351,24 +353,56 @@ $timelineSteps = array_values(array_filter($verificationSteps, static function (
                     </div>
                 </div>
 
-                <?php elseif ($isInProgress || $isRevisionNeeded || $isRejected): ?>
+                <?php elseif ($isInProgress || $isRevisionNeeded || $isRejected || $isWithdrawn): ?>
                 <!-- =============================================================== -->
-                <!-- HEADER STATE: BELUM SELESAI / REVISI / DITOLAK                  -->
+                <!-- HEADER STATE: BELUM SELESAI / REVISI / DITOLAK / DITARIK        -->
                 <!-- =============================================================== -->
+                <?php
+                    $statusMeta = match (true) {
+                        $isRejected => [
+                            'bg'        => '#FEE2E2',
+                            'color'     => '#DC2626',
+                            'iconColor' => '#DC2626',
+                            'heading'   => 'Dokumen ditolak',
+                            'desc'      => 'Pengajuan dokumen ini telah ditolak dan belum disahkan.',
+                        ],
+                        $isWithdrawn => [
+                            'bg'        => '#F1F5F9',
+                            'color'     => '#475569',
+                            'iconColor' => '#475569',
+                            'heading'   => 'Dokumen ditarik',
+                            'desc'      => 'Pengajuan dokumen ini telah ditarik oleh pembuat dokumen dan tidak lagi berlaku.',
+                        ],
+                        $isRevisionNeeded => [
+                            'bg'        => '#FEF3C7',
+                            'color'     => '#B45309',
+                            'iconColor' => '#D97706',
+                            'heading'   => 'Dokumen memerlukan revisi',
+                            'desc'      => 'Dokumen sedang dikembalikan kepada pembuat dokumen untuk diperbaiki.',
+                        ],
+                        default => [
+                            'bg'        => '#FEF3C7',
+                            'color'     => '#B45309',
+                            'iconColor' => '#D97706',
+                            'heading'   => 'Dokumen masih dalam proses persetujuan',
+                            'desc'      => 'Dokumen terdaftar di sistem, namun proses penandatanganan digital belum selesai.',
+                        ],
+                    };
+                ?>
                 <div style="display: flex; align-items: center; gap: 16px; margin-bottom: 20px;">
-                    <div style="width: 44px; height: 44px; border-radius: 8px; background: <?= $isRejected ? '#FEE2E2' : '#FEF3C7' ?>; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
-                        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="<?= $isRejected ? '#DC2626' : '#D97706' ?>" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <div style="width: 44px; height: 44px; border-radius: 8px; background: <?= $statusMeta['bg'] ?>; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
+                        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="<?= $statusMeta['iconColor'] ?>" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                             <circle cx="12" cy="12" r="10"/>
                             <line x1="12" y1="8" x2="12" y2="12"/>
                             <line x1="12" y1="16" x2="12.01" y2="16"/>
                         </svg>
                     </div>
                     <div>
-                        <h2 style="font-size: 18px; font-weight: 700; color: <?= $isRejected ? '#DC2626' : '#B45309' ?>; margin: 0 0 2px 0;">
-                            <?= $isRejected ? 'Dokumen ditolak' : ($isRevisionNeeded ? 'Dokumen memerlukan revisi' : 'Dokumen masih dalam proses persetujuan') ?>
+                        <h2 style="font-size: 18px; font-weight: 700; color: <?= $statusMeta['color'] ?>; margin: 0 0 2px 0;">
+                            <?= $statusMeta['heading'] ?>
                         </h2>
                         <p style="font-size: 13px; color: #5B6B82; margin: 0; line-height: 1.4;">
-                            <?= $isRejected ? 'Pengajuan dokumen ini telah ditolak dan belum disahkan.' : ($isRevisionNeeded ? 'Dokumen sedang dikembalikan kepada pembuat dokumen untuk diperbaiki.' : 'Dokumen terdaftar di sistem, namun proses penandatanganan digital belum selesai.') ?>
+                            <?= $statusMeta['desc'] ?>
                         </p>
                     </div>
                 </div>
@@ -470,8 +504,9 @@ $timelineSteps = array_values(array_filter($verificationSteps, static function (
                         <div style="color: #0B1F3A; display: flex; align-items: center; gap: 6px;">
                             <span style="font-weight: 600;"><?= e(maskStudentName($document['submitter_name'] ?? '')) ?></span>
                             <span style="font-size: 11px; color: #8A95A5; display: inline-flex; align-items: center; gap: 3px;">
-                                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                                    <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/>
+                                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/>
+                                    <path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/>
                                     <line x1="1" y1="1" x2="23" y2="23"/>
                                 </svg>
                                 <i>Nama disamarkan</i>
@@ -534,12 +569,37 @@ $timelineSteps = array_values(array_filter($verificationSteps, static function (
                             $stepName = (string) ($step['verifier_name'] ?? '-');
                             $stepRole = !empty($step['role_label']) ? (string) $step['role_label'] : (string) ($step['verifier_position'] ?? '-');
                             $isSignStep = ($step['action_type'] ?? '') === 'sign';
-                            $stepDone = ($step['raw_status'] ?? $step['status'] ?? '') === 'approved';
-                            $stepTime = $stepDone ? formatIndoDate($step['action_at'] ?? null, true) : 'Menunggu';
+                            $stepRawStatus = (string) ($step['raw_status'] ?? $step['status'] ?? '');
+                            $stepMeta = match ($stepRawStatus) {
+                                'approved' => [
+                                    'time'        => formatIndoDate($step['action_at'] ?? null, true),
+                                    'circleColor' => '#0C7D9E',
+                                    'textColor'   => '#0C7D9E',
+                                    'iconColor'   => '#0C7D9E',
+                                    'timeColor'   => '#64748B',
+                                    'timeWeight'  => '400',
+                                ],
+                                'rejected' => [
+                                    'time'        => !empty($step['action_at']) ? 'Ditolak · ' . formatIndoDate($step['action_at'], true) : 'Ditolak',
+                                    'circleColor' => '#DC2626',
+                                    'textColor'   => '#DC2626',
+                                    'iconColor'   => '#DC2626',
+                                    'timeColor'   => '#DC2626',
+                                    'timeWeight'  => '600',
+                                ],
+                                default => [
+                                    'time'        => 'Menunggu',
+                                    'circleColor' => '#CBD5E1',
+                                    'textColor'   => '#64748B',
+                                    'iconColor'   => '#94A3B8',
+                                    'timeColor'   => '#64748B',
+                                    'timeWeight'  => '400',
+                                ],
+                            };
                         ?>
                         <div style="display: flex; align-items: flex-start; justify-content: space-between; position: relative;">
                             <div style="display: flex; align-items: center; gap: 12px;">
-                                <div style="width: 26px; height: 26px; border-radius: 50%; border: 2px solid <?= $stepDone ? '#0C7D9E' : '#CBD5E1' ?>; background: #FFFFFF; color: <?= $stepDone ? '#0C7D9E' : '#64748B' ?>; font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center; flex-shrink: 0; z-index: 2;">
+                                <div style="width: 26px; height: 26px; border-radius: 50%; border: 2px solid <?= $stepMeta['circleColor'] ?>; background: #FFFFFF; color: <?= $stepMeta['textColor'] ?>; font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center; flex-shrink: 0; z-index: 2;">
                                     <?= $stepNum ?>
                                 </div>
                                 <div>
@@ -553,22 +613,22 @@ $timelineSteps = array_values(array_filter($verificationSteps, static function (
                             </div>
                             <div style="text-align: right;">
                                 <?php if ($isSignStep): ?>
-                                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="<?= $stepDone ? '#0C7D9E' : '#94A3B8' ?>" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="margin-bottom: 2px;">
+                                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="<?= $stepMeta['iconColor'] ?>" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="margin-bottom: 2px;">
                                     <path d="M12 20h9"/>
                                     <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/>
                                 </svg>
                                 <?php else: ?>
-                                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="<?= $stepDone ? '#0C7D9E' : '#94A3B8' ?>" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="margin-bottom: 2px;">
+                                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="<?= $stepMeta['iconColor'] ?>" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="margin-bottom: 2px;">
                                     <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
                                     <path d="m9 12 2 2 4-4"/>
                                 </svg>
                                 <?php endif; ?>
-                                <div style="font-size: 11px; color: #64748B;"><?= e($stepTime) ?></div>
+                                <div style="font-size: 11px; color: <?= $stepMeta['timeColor'] ?>; font-weight: <?= $stepMeta['timeWeight'] ?>;"><?= e($stepMeta['time']) ?></div>
                             </div>
                         </div>
 
                         <?php if ($idx < $totalSteps - 1): ?>
-                        <div style="width: 2px; height: 28px; background: <?= $stepDone ? '#0C7D9E' : '#CBD5E1' ?>; margin-left: 12px; margin-top: 2px; margin-bottom: 2px;"></div>
+                        <div style="width: 2px; height: 28px; background: <?= $stepMeta['circleColor'] ?>; margin-left: 12px; margin-top: 2px; margin-bottom: 2px;"></div>
                         <?php endif; ?>
                         <?php endforeach; ?>
                     </div>
@@ -695,6 +755,20 @@ function handlePdfSelected(input) {
 }
 
 function focusSearchInput() {
+    const uploadSection = document.getElementById('verify-upload-section');
+    const isUploadActive = uploadSection && uploadSection.style.display !== 'none';
+    if (isUploadActive) {
+        const display = document.getElementById('pdf-filename-display');
+        if (display) {
+            display.focus();
+        }
+        const fileInput = document.getElementById('pdf-file-upload-input');
+        if (fileInput) {
+            fileInput.click();
+        }
+        return;
+    }
+
     const input = document.getElementById('verify-code-input');
     if (input) {
         input.focus();

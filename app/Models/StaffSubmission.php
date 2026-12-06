@@ -63,6 +63,8 @@ class StaffSubmission extends Model {
                LEFT JOIN academic_units parent_au ON parent_au.id = au.parent_id
                JOIN users u ON u.id = st.user_id
               WHERE st.user_id = ?
+                AND u.is_active = 1
+                AND u.role = 'staff_tu'
               LIMIT 1",
             [$userId]
         );
@@ -83,6 +85,8 @@ class StaffSubmission extends Model {
                    LEFT JOIN lecturers l ON l.user_id = u.id
                    LEFT JOIN students s ON s.user_id = u.id
                   WHERE u.id = ?
+                    AND u.is_active = 1
+                    AND u.role = 'staff_tu'
                   LIMIT 1",
                 [$userId]
             );
@@ -104,6 +108,8 @@ class StaffSubmission extends Model {
                    JOIN academic_units au ON au.id = COALESCE(st.academic_unit_id, l.academic_unit_id, s.academic_unit_id)
                    LEFT JOIN academic_units parent_au ON parent_au.id = au.parent_id
                   WHERE u.id = ?
+                    AND u.is_active = 1
+                    AND u.role = 'staff_tu'
                   LIMIT 1",
                 [$userId]
             );
@@ -222,14 +228,14 @@ class StaffSubmission extends Model {
 
             return [
                 'id'               => (int) $r['id'],
-                'label'            => $position . ' ' . $r['unit_name'],
+                'label'            => format_position_with_unit($position, (string) $r['unit_name']),
                 'short_role'       => $position,
                 'unit_name'        => (string) $r['unit_name'],
                 'academic_unit_id' => (int) $r['academic_unit_id'],
                 'holder_name'      => (string) $r['name'],
                 'holder_user_id'   => (int) $r['user_id'],
                 'action_hint'      => $isSigner ? 'sign' : 'verify',
-                'marker'           => 'ttd_' . preg_replace('/[^a-z0-9]+/', '_', strtolower($position)),
+                'marker'           => trim(DocumentType::signatureMarkerForRole($position), '{}'),
             ];
         }, $rows);
     }
@@ -318,7 +324,7 @@ class StaffSubmission extends Model {
             $steps[] = [
                 'position_id'      => $lecturerId,
                 'verifier_id'      => $lecturerId,
-                'label'            => $label . (($r['lecturer_unit'] ?? '') !== '' ? ' ' . $r['lecturer_unit'] : ''),
+                'label'            => format_position_with_unit($label, (string) ($r['lecturer_unit'] ?? '')),
                 'short_role'       => $label,
                 'unit_name'        => (string) ($r['lecturer_unit'] ?? ''),
                 'academic_unit_id' => $lecturerUnitId,
@@ -706,8 +712,7 @@ class StaffSubmission extends Model {
                 default         => 'student',
             };
 
-            $isMass = (stripos((string)($d['notes'] ?? ''), 'massal') !== false
-                    || stripos((string)($d['title'] ?? ''), ' — ') !== false);
+            $isMass = $this->isMassSubmission($d);
 
             // Susun steps alur
             $stepsFormatted = [];
@@ -762,14 +767,21 @@ class StaffSubmission extends Model {
             // Tentukan status badge
             $statusKey = $d['status'];
             if ($tab === 'dalam_proses') {
-                $statusKey = ($activeAction === 'sign') ? 'waiting_signature' : 'waiting_verification';
+                if ($d['status'] === 'draft') {
+                    $statusKey = 'draft';
+                } elseif ($d['status'] === 'waiting_signature') {
+                    $statusKey = 'waiting_signature';
+                } else {
+                    $statusKey = ($activeAction === 'sign') ? 'waiting_signature' : 'waiting_verification';
+                }
             }
 
+            $createdTs = $this->safeTimestamp($d['created_at'] ?? null);
             $item = [
                 'id'                 => $id,
                 'title'              => $d['title'],
                 'code'               => $d['code'],
-                'date'               => $d['date'] ?: date('Y-m-d', strtotime($d['created_at'])),
+                'date'               => $d['date'] ?: ($createdTs !== null ? date('Y-m-d', $createdTs) : ''),
                 'mass'               => $isMass,
                 'owner'              => $owner,
                 'owner_name'         => $d['applicant_name'],
@@ -899,7 +911,7 @@ class StaffSubmission extends Model {
 
         // Ambil langkah-langkah approval
         $steps = $this->rows(
-            "SELECT das.*, l.name AS approver_name, au.name AS unit_name
+            "SELECT das.*, l.name AS approver_name, au.name AS unit_name, au.type AS unit_type
                FROM document_approval_steps das
                LEFT JOIN lecturers l ON l.user_id = das.approver_user_id
                LEFT JOIN academic_units au ON au.id = l.academic_unit_id
@@ -942,7 +954,7 @@ class StaffSubmission extends Model {
             'state' => 'done',
             'sub'   => $staffName . ' (Staff TU)',
             'chip'  => null,
-            'date'  => date('d F Y', strtotime($d['created_at'])),
+            'date'  => $this->formatIndoDate($d['created_at'] ?? null, 'long_date') ?? '-',
         ]];
 
         $activeApproverName = 'Pejabat Terkait';
@@ -976,8 +988,10 @@ class StaffSubmission extends Model {
             } elseif ($stStatus === 'rejected') {
                 $state = 'rejected';
                 $rejectedData = [
-                    'by'     => $st['role_label'] . ($st['unit_name'] ? ' ' . $st['unit_name'] : ''),
-                    'date'   => $st['action_at'] ? date('d M Y, H:i', strtotime($st['action_at'])) : date('d M Y', strtotime($d['updated_at'])),
+                    'by'     => format_position_with_unit((string) $st['role_label'], (string) ($st['unit_name'] ?? '')),
+                    'date'   => $this->formatIndoDate($st['action_at'] ?? null, 'short_datetime')
+                        ?? $this->formatIndoDate($d['updated_at'] ?? null, 'short_date')
+                        ?? '-',
                     'reason' => $st['rejection_reason'] ?: ($d['rejection_reason'] ?: $defaultRejectionFallback),
                 ];
             } elseif ($isStepActive) {
@@ -991,11 +1005,12 @@ class StaffSubmission extends Model {
             }
 
             $timelineSteps[] = [
-                'label' => $st['role_label'],
-                'state' => $state,
-                'sub'   => $st['unit_name'] ? 'Jurusan ' . $st['unit_name'] : $st['role_label'],
-                'chip'  => $isSign ? 'Tanda Tangan' : 'Verifikasi',
-                'date'  => $st['action_at'] ? date('d F Y', strtotime($st['action_at'])) : null,
+                'label'  => $st['role_label'],
+                'state'  => $state,
+                'sub'    => !empty($st['unit_name']) ? format_unit_label((string) $st['unit_name'], ($st['unit_type'] ?? '') === 'jurusan' ? 'Jurusan' : 'Prodi') : $st['role_label'],
+                'chip'   => $isSign ? 'Tanda Tangan' : 'Verifikasi',
+                'signed' => $isSign && $stStatus === 'approved',
+                'date'   => $this->formatIndoDate($st['action_at'] ?? null, 'long_date'),
             ];
         }
 
@@ -1018,7 +1033,7 @@ class StaffSubmission extends Model {
         if ($rejectedData === null && in_array($viewStatus, ['perlu_revisi', 'ditolak'], true)) {
             $rejectedData = [
                 'by'     => 'Pemeriksa Dokumen',
-                'date'   => date('d M Y, H:i', strtotime($d['updated_at'])),
+                'date'   => $this->formatIndoDate($d['updated_at'] ?? null, 'short_datetime') ?? '-',
                 'reason' => $d['rejection_reason'] ?: $defaultRejectionFallback,
             ];
         }
@@ -1026,14 +1041,13 @@ class StaffSubmission extends Model {
         $withdrawnData = null;
         if ($viewStatus === 'ditarik') {
             $withdrawnData = [
-                'by'     => $staffName . ' (Pemohon)',
-                'date'   => date('d F Y', strtotime($d['updated_at'])),
-                'reason' => $d['rejection_reason'] ?: 'Ditarik oleh pengaju.',
+                'by'     => $staffName . ' (Pembuat Dokumen)',
+                'date'   => $this->formatIndoDate($d['updated_at'] ?? null, 'long_date') ?? '-',
+                'reason' => $d['rejection_reason'] ?: 'Ditarik oleh pembuat dokumen.',
             ];
         }
 
-        $isMass = (stripos((string)($d['notes'] ?? ''), 'massal') !== false
-                || stripos((string)($d['title'] ?? ''), ' — ') !== false);
+        $isMass = $this->isMassSubmission($d);
 
         $slug = match ($viewStatus) {
             'perlu_revisi', 'ditolak' => 'perlu-revisi',
@@ -1064,7 +1078,7 @@ class StaffSubmission extends Model {
             'title'             => $d['title'],
             'code'              => $d['code'],
             'mass'              => $isMass,
-            'submitted_label'   => date('d F Y', strtotime($d['created_at'])),
+            'submitted_label'   => $this->formatIndoDate($d['created_at'] ?? null, 'long_date') ?? '-',
             'file'              => [
                 'name' => basename($filePath),
                 'size' => round($fileSize / 1024) . ' KB',
@@ -1084,7 +1098,7 @@ class StaffSubmission extends Model {
                 'label' => 'Selesai & Terbit',
                 'sub'   => 'Dokumen resmi siap untuk diunduh',
                 'state' => $viewStatus === 'selesai' ? 'done' : 'pending',
-                'date'  => $viewStatus === 'selesai' ? date('d M Y, H.i', strtotime($d['updated_at'])) : null,
+                'date'  => $viewStatus === 'selesai' ? $this->formatIndoDate($d['updated_at'] ?? null, 'short_datetime') : null,
             ],
             'signed_by'         => $signedBy,
             'rejected'          => $rejectedData,
@@ -1413,5 +1427,37 @@ class StaffSubmission extends Model {
         }
 
         return null;
+    }
+
+    /**
+     * Deteksi eksplisit pengajuan massal berdasarkan subject atau catatan batch (bukan em-dash judul).
+     *
+     * @param array<string, mixed> $doc
+     */
+    private function isMassSubmission(array $doc): bool {
+        if (trim((string) ($doc['subject'] ?? '')) === 'Pengajuan Massal') {
+            return true;
+        }
+
+        $notes = trim((string) ($doc['notes'] ?? ''));
+        return str_starts_with($notes, 'Pengajuan massal oleh Staff TU');
+    }
+
+    private function safeTimestamp(?string $date): ?int {
+        if ($date === null || trim($date) === '') {
+            return null;
+        }
+        $ts = strtotime($date);
+        return $ts === false ? null : $ts;
+    }
+
+    /**
+     * Format tanggal ke bahasa Indonesia ('long_date' | 'short_date' | 'short_datetime') via format_indo_date().
+     */
+    private function formatIndoDate(?string $date, string $style = 'long_date'): ?string {
+        $withTime   = $style === 'short_datetime';
+        $shortMonth = $style === 'short_date' || $style === 'short_datetime';
+        $formatted  = format_indo_date($date, $withTime, $shortMonth);
+        return $formatted === '-' ? null : $formatted;
     }
 }

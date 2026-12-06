@@ -95,7 +95,7 @@ if (!empty($submission['final'])) {
                 </button>
             <?php elseif ($isSelesai): ?>
                 <!-- Verifikasi: menuju halaman Verifikasi Dokumen yang sudah ada -->
-                <a href="<?= base_url('/verification') ?>" class="spd-btn spd-btn--outline-teal">
+                <a href="<?= base_url('/verification?code=' . urlencode((string) ($submission['code'] ?? ''))) ?>" class="spd-btn spd-btn--outline-teal">
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><polyline points="9 12 11 14 15 10"/></svg>
                     <span>Verifikasi</span>
                 </a>
@@ -127,14 +127,14 @@ if (!empty($submission['final'])) {
                 <span><?= e($submission['file']['name']) ?> · <?= e($submission['file']['size']) ?></span>
             </div>
 
-            <div class="spd-preview">
-                <iframe class="spd-preview-frame" src="<?= base_url('/documents/preview/' . (int) ($submission['id'] ?? 0)) ?>#toolbar=1&navpanes=0" title="Pratinjau berkas"></iframe>
+            <div class="spd-preview" id="spdPreviewWrap">
+                <iframe id="spdPreviewFrame" class="spd-preview-frame" src="<?= base_url('/documents/preview/' . (int) ($submission['id'] ?? 0)) ?>#toolbar=1&navpanes=0" title="Pratinjau berkas"></iframe>
             </div>
             <div class="spd-preview-actions">
-                <a href="<?= base_url('/documents/preview/' . (int) ($submission['id'] ?? 0)) ?>" target="_blank" rel="noopener noreferrer" class="spd-btn-outline spd-btn-sm">
+                <a href="<?= base_url('/documents/preview/' . (int) ($submission['id'] ?? 0)) ?>" target="_blank" rel="noopener noreferrer" class="spd-btn spd-btn--outline spd-btn-sm">
                     Buka PDF
                 </a>
-                <a href="<?= base_url('/documents/download/' . (int) ($submission['id'] ?? 0)) ?>" class="spd-btn-outline spd-btn-sm">
+                <a href="<?= base_url('/documents/download/' . (int) ($submission['id'] ?? 0)) ?>" class="spd-btn spd-btn--outline spd-btn-sm">
                     Unduh
                 </a>
             </div>
@@ -148,16 +148,16 @@ if (!empty($submission['final'])) {
                     <span class="spd-legend-sys">{}</span>
                     <span>Diisi Sistem</span>
                 </div>
-                <!-- TODO: Navigasi halaman dan zoom masih tampilan statis. -->
                 <div class="spd-pager">
                     <span>Halaman 1 dari 1</span>
-                    <div class="spd-zoom">
-                        <button type="button" class="spd-zoom-btn" disabled>−</button>
-                        <span>100%</span>
-                        <button type="button" class="spd-zoom-btn">+</button>
+                    <div class="spd-zoom" aria-label="Kontrol zoom pratinjau PDF">
+                        <button type="button" id="spdZoomOut" class="spd-zoom-btn" aria-label="Perkecil zoom">−</button>
+                        <span id="spdZoomLabel">100%</span>
+                        <button type="button" id="spdZoomIn" class="spd-zoom-btn" aria-label="Perbesar zoom">+</button>
                     </div>
                 </div>
             </div>
+            <script src="<?= e(asset('js/staff-pengajuan-detail.js')) ?>"></script>
         </div>
 
         <!-- Catatan revisi (perlu_revisi) atau Alasan penolakan permanen (ditolak) -->

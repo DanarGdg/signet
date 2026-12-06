@@ -47,14 +47,6 @@ $totalTemplatesCount = count($templates);
     <div style="width: 100px; height: 3px; background: #FFCC00; border-radius: 2px; margin-top: 4px;"></div>
 </div>
 
-<!-- Info Alert Strip (Figma #1:3610) -->
-<div class="info-banner-strip" style="background: #F0F9FF; border: 1px solid #BAE6FD; border-radius: 8px; padding: 12px 18px; display: flex; align-items: center; gap: 12px; margin-bottom: 24px;">
-    <img src="<?= asset('assets/icons/icon_info.svg') ?>" style="width: 18px; height: 18px;" alt="Info">
-    <span style="font-size: 14px; color: #0369A1; font-weight: 500;">
-        Template diperbarui oleh Admin Jurusan atau Admin Prodi sesuai cakupan jenis dokumennya. Unduh ulang jika Anda menyimpan versi lama.
-    </span>
-</div>
-
 <!-- Search & Filter Bar -->
 <div class="filter-wrapper" style="display: flex; flex-direction: column; gap: 16px; margin-bottom: 28px;">
     <div style="display: flex; gap: 12px; width: 100%;">

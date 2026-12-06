@@ -423,6 +423,11 @@
     gap: 10px;
 }
 
+.verif-pdf-filename-input,
+#pdf-filename-display {
+    padding: 12px 180px 12px 16px;
+}
+
 .verif-result-grid {
     display: grid;
     grid-template-columns: 1fr 440px;
@@ -493,6 +498,19 @@
     .verif-search-row > button,
     .verif-search-row > .btn {
         width: 100%;
+    }
+
+    .verif-pdf-filename-input,
+    #pdf-filename-display {
+        padding: 12px 16px !important;
+    }
+
+    .verif-pdf-verified-badge,
+    #pdf-verified-badge {
+        position: static !important;
+        transform: none !important;
+        margin-top: 8px;
+        display: inline-flex !important;
     }
 
     .verif-meta-grid {

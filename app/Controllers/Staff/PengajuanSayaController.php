@@ -9,7 +9,6 @@ use Core\Response;
 use App\Helpers\FileUpload;
 use App\Helpers\Flash;
 use App\Helpers\Session;
-use App\Models\User;
 use App\Models\StaffSubmission;
 use App\Services\DocumentWorkflow;
 
@@ -30,11 +29,9 @@ class PengajuanSayaController extends Controller {
     private const PER_PAGE = 10;
 
     private StaffSubmission $submissionModel;
-    private User $userModel;
 
     public function __construct() {
         $this->submissionModel = new StaffSubmission();
-        $this->userModel       = new User();
     }
 
     public function inProgress(Request $request, Response $response): void {
@@ -55,8 +52,8 @@ class PengajuanSayaController extends Controller {
             'breadcrumb' => 'Perlu Revisi',
             'basePath'   => '/staff/pengajuan-saya/perlu-revisi',
             'mapper'     => function (array $doc): array {
-                $doc['date_label']        = $this->formatTanggalIndoPendek($doc['date']);
-                $doc['rejected_at_label'] = $this->formatTanggalIndoPanjang((string) $doc['rejected_at']);
+                $doc['date_label']        = $this->formatTanggalIndoPendek($doc['date'] ?? null);
+                $doc['rejected_at_label'] = $this->formatTanggalIndoPanjang($doc['rejected_at'] ?? null);
                 return $doc;
             },
         ]);
@@ -68,8 +65,8 @@ class PengajuanSayaController extends Controller {
             'breadcrumb' => 'Selesai',
             'basePath'   => '/staff/pengajuan-saya/selesai',
             'mapper'     => function (array $doc): array {
-                $doc['date_label']      = $this->formatTanggalIndoHari($doc['date']);
-                $doc['completed_label'] = $this->formatTanggalIndoHari((string) $doc['completed_at']);
+                $doc['date_label']      = $this->formatTanggalIndoHari($doc['date'] ?? null);
+                $doc['completed_label'] = $this->formatTanggalIndoHari($doc['completed_at'] ?? null);
                 return $doc;
             },
         ]);
@@ -81,8 +78,8 @@ class PengajuanSayaController extends Controller {
             'breadcrumb' => 'Ditarik',
             'basePath'   => '/staff/pengajuan-saya/ditarik',
             'mapper'     => function (array $doc): array {
-                $doc['date_label']      = $this->formatTanggalIndoHari($doc['date']);
-                $doc['withdrawn_label'] = $this->formatTanggalIndoHari((string) $doc['withdrawn_at']);
+                $doc['date_label']      = $this->formatTanggalIndoHari($doc['date'] ?? null);
+                $doc['withdrawn_label'] = $this->formatTanggalIndoHari($doc['withdrawn_at'] ?? null);
                 return $doc;
             },
         ]);
@@ -330,42 +327,31 @@ class PengajuanSayaController extends Controller {
         }
     }
 
-    private function formatTanggalWaktu(string $datetime): string {
-        $bulan = [
-            1 => 'Jan', 2 => 'Feb', 3 => 'Mar', 4 => 'Apr', 5 => 'Mei', 6 => 'Jun',
-            7 => 'Jul', 8 => 'Agu', 9 => 'Sep', 10 => 'Okt', 11 => 'Nov', 12 => 'Des',
-        ];
-        $ts = strtotime($datetime);
-        return date('d', $ts) . ' ' . $bulan[(int) date('n', $ts)] . ', ' . date('H.i', $ts);
+    private function formatTanggalIndoHari(?string $date): string {
+        return $this->formatTanggalIndo($date, 'hari');
     }
 
-    private function formatTanggalIndoHari(string $date): string {
-        $hari  = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
-        $bulan = [
-            1 => 'Januari', 2 => 'Februari', 3 => 'Maret', 4 => 'April',
-            5 => 'Mei', 6 => 'Juni', 7 => 'Juli', 8 => 'Agustus',
-            9 => 'September', 10 => 'Oktober', 11 => 'November', 12 => 'Desember',
-        ];
-        $ts = strtotime($date);
-        return $hari[(int) date('w', $ts)] . ', ' . date('d', $ts) . ' ' . $bulan[(int) date('n', $ts)] . ' ' . date('Y', $ts);
+    private function formatTanggalIndoPendek(?string $date): string {
+        return $this->formatTanggalIndo($date, 'pendek');
     }
 
-    private function formatTanggalIndoPendek(string $date): string {
-        $bulan = [
-            1 => 'Jan', 2 => 'Feb', 3 => 'Mar', 4 => 'Apr', 5 => 'Mei', 6 => 'Jun',
-            7 => 'Jul', 8 => 'Agu', 9 => 'Sep', 10 => 'Okt', 11 => 'Nov', 12 => 'Des',
-        ];
-        $ts = strtotime($date);
-        return date('d', $ts) . ' ' . $bulan[(int) date('n', $ts)] . ' ' . date('Y', $ts);
+    private function formatTanggalIndoPanjang(?string $date): string {
+        return $this->formatTanggalIndo($date, 'panjang');
     }
 
-    private function formatTanggalIndoPanjang(string $date): string {
-        $bulan = [
-            1 => 'Januari', 2 => 'Februari', 3 => 'Maret', 4 => 'April',
-            5 => 'Mei', 6 => 'Juni', 7 => 'Juli', 8 => 'Agustus',
-            9 => 'September', 10 => 'Oktober', 11 => 'November', 12 => 'Desember',
-        ];
-        $ts = strtotime($date);
-        return date('d', $ts) . ' ' . $bulan[(int) date('n', $ts)] . ' ' . date('Y', $ts);
+    private function formatTanggalIndo(?string $date, string $style): string {
+        $formatted = format_indo_date($date, false, $style === 'pendek');
+        if ($formatted === '-') {
+            return '-';
+        }
+        if ($style === 'hari') {
+            $ts = strtotime((string) $date);
+            if ($ts === false) {
+                return '-';
+            }
+            $hari = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
+            return $hari[(int) date('w', $ts)] . ', ' . $formatted;
+        }
+        return $formatted;
     }
 }

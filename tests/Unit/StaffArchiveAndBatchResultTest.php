@@ -412,8 +412,8 @@ class StaffArchiveAndBatchResultTest {
         ];
 
         $htmlWithExcluded = $this->renderBatchResultView(['batchResult' => $batchResultWithExcluded]);
-        if (!str_contains($htmlWithExcluded, 'batch-excluded-card') || !str_contains($htmlWithExcluded, 'corrupted_file.pdf') || !str_contains($htmlWithExcluded, 'Berkas Dikeluarkan')) {
-            throw new RuntimeException("Peringatan berkas dikeluarkan tidak tampil ketika excluded_documents berisi berkas.");
+        if (str_contains($htmlWithExcluded, 'batch-excluded-card')) {
+            throw new RuntimeException("Blok dead code excluded_documents seharusnya sudah dibersihkan.");
         }
     }
 

@@ -659,14 +659,19 @@ PHP, '.tmp_staff_batch_val_');
             }
         }
 
-        // 2. Baris langkah Alur Dokumen (renderWorkflowSteps) hanya menampilkan nama dosen saja (holder_name)
+        // 2. Baris langkah Alur Dokumen (renderWorkflowSteps) menampilkan nama dosen + nama unit (bukan short_role)
         if (!preg_match('/function\s+renderWorkflowSteps\s*\(\s*\)\s*\{(.*?)\n\}/s', $html, $renderFn)) {
             throw new RuntimeException('Fungsi JS renderWorkflowSteps() tidak ditemukan pada view Pengajuan Massal.');
         }
         $fnBody = $renderFn[1];
-        if (str_contains($fnBody, 'position.short_role') || str_contains($fnBody, 'position.unit_name')) {
+        if (str_contains($fnBody, 'position.short_role')) {
             throw new RuntimeException(
-                'Dropdown pejabat pada baris langkah Alur Dokumen hanya boleh menampilkan nama dosen saja (holder_name), bukan short_role/unit_name.'
+                'Dropdown pejabat pada baris langkah Alur Dokumen tidak boleh menampilkan short_role.'
+            );
+        }
+        if (!str_contains($fnBody, 'position.unit_name')) {
+            throw new RuntimeException(
+                'Dropdown pejabat pada baris langkah Alur Dokumen wajib menampilkan nama unit (position.unit_name).'
             );
         }
         if (!str_contains($fnBody, 'position.holder_name')) {

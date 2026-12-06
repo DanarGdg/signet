@@ -86,20 +86,6 @@ class FileUpload {
     }
 
     /**
-     * Menghapus berkas tersimpan berdasarkan path relatif terhadap BASE_PATH secara aman.
-     */
-    public static function deleteStoredFile(?string $relativePath): void {
-        $clean = ltrim(str_replace('\\', '/', trim((string) $relativePath)), '/');
-        if ($clean === '' || str_contains($clean, '..')) {
-            return;
-        }
-        $absPath = rtrim(BASE_PATH, '/\\') . '/' . $clean;
-        if (is_file($absPath)) {
-            @unlink($absPath);
-        }
-    }
-
-    /**
      * Validate an uploaded PDF without moving it, so callers can inspect its
      * template markers before persisting the file.
      *
@@ -124,7 +110,8 @@ class FileUpload {
         }
 
         $tmpName = (string) ($file['tmp_name'] ?? '');
-        if ($tmpName === '' || !is_uploaded_file($tmpName)) {
+        $isReadableSource = $tmpName !== '' && (is_uploaded_file($tmpName) || (PHP_SAPI === 'cli' && is_file($tmpName) && is_readable($tmpName)));
+        if (!$isReadableSource) {
             return ['success' => false, 'error' => 'Berkas unggahan tidak dapat dibaca. Silakan pilih ulang berkas.', 'error_code' => 'unreadable'];
         }
 
@@ -155,7 +142,6 @@ class FileUpload {
         if ($filePath === '' || !is_file($filePath)) {
             return ['success' => false, 'size' => null, 'error' => 'Berkas PDF tidak ditemukan atau tidak dapat dibaca.', 'error_code' => 'unreadable'];
         }
-
         $actualSize = @filesize($filePath);
         $size = ($actualSize !== false && $actualSize > 0) ? (int) $actualSize : $reportedSize;
         if ($size <= 0) {
@@ -182,7 +168,7 @@ class FileUpload {
             return [
                 'success'    => false,
                 'size'       => null,
-                'error'      => 'Berkas yang diunggah bukan PDF. Pastikan format file adalah .pdf.',
+                'error'      => 'Berkas yang diunggah bukan PDF yang valid (MIME/header PDF tidak sesuai).',
                 'error_code' => 'invalid_mime',
             ];
         }
@@ -1049,6 +1035,49 @@ class FileUpload {
         $text = html_entity_decode($text, ENT_QUOTES | ENT_XML1, 'UTF-8');
 
         return self::extractMarkers($text);
+    }
+
+    /**
+     * Hapus berkas tersimpan dari disk (baik di BASE_PATH maupun public/) secara aman
+     * dan opsional bersihkan subfolder kosong.
+     */
+    public static function deleteStoredFile(?string $relativePath, bool $pruneEmptySubdir = false): void {
+        $normalized = ltrim(str_replace('\\', '/', trim((string) $relativePath)), '/');
+        if ($normalized === '' || str_contains($normalized, '..')) {
+            return;
+        }
+
+        $base = rtrim(BASE_PATH, '/\\');
+        $protectedDirs = [
+            realpath($base . '/public/storage/uploads') ?: ($base . '/public/storage/uploads'),
+            realpath($base . '/public/storage/uploads/documents') ?: ($base . '/public/storage/uploads/documents'),
+            realpath($base . '/storage/uploads') ?: ($base . '/storage/uploads'),
+            realpath($base . '/storage/uploads/documents') ?: ($base . '/storage/uploads/documents'),
+            realpath($base . '/public/uploads') ?: ($base . '/public/uploads'),
+            realpath($base . '/public/uploads/documents') ?: ($base . '/public/uploads/documents'),
+        ];
+
+        $paths = [$base . '/' . $normalized];
+        if (!str_starts_with($normalized, 'public/')) {
+            $paths[] = $base . '/public/' . $normalized;
+        }
+
+        foreach ($paths as $absPath) {
+            if (!is_file($absPath)) {
+                continue;
+            }
+            @unlink($absPath);
+            if ($pruneEmptySubdir) {
+                $dir = dirname($absPath);
+                $realDir = realpath($dir) ?: $dir;
+                if (is_dir($dir) && !in_array($realDir, $protectedDirs, true)) {
+                    $entries = @scandir($dir);
+                    if (is_array($entries) && count(array_diff($entries, ['.', '..'])) === 0) {
+                        @rmdir($dir);
+                    }
+                }
+            }
+        }
     }
 }
 

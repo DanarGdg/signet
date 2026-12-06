@@ -58,6 +58,27 @@
     color: var(--primary);
 }
 
+.auth-header {
+    padding: 28px 28px 20px;
+    border-bottom: 1px solid var(--stroke);
+    background-color: var(--white);
+}
+
+.auth-brand {
+    margin: 0 0 6px;
+    font-size: 22px;
+    font-weight: 700;
+    color: var(--text-primary);
+    line-height: 1.25;
+}
+
+.auth-subtitle {
+    margin: 0;
+    font-size: 13.5px;
+    color: var(--text-muted);
+    line-height: 1.5;
+}
+
 /* 2. Teal Instruction Strip */
 .auth-instruction-strip {
     background-color: var(--primary);
@@ -262,6 +283,10 @@
         padding: 24px 20px 18px;
     }
 
+    .auth-header {
+        padding: 22px 20px 16px;
+    }
+
     .auth-body {
         padding: 20px 20px 24px;
     }
@@ -280,4 +305,90 @@
         grid-template-columns: 1fr;
         gap: 0;
     }
+}
+
+/* 7. Searchable Select (Register Program Studi) */
+.auth-select-search {
+    position: relative;
+}
+
+.auth-select-native {
+    position: absolute;
+    opacity: 0;
+    pointer-events: none;
+    width: 1px;
+    height: 1px;
+    margin: 0;
+    padding: 0;
+}
+
+.auth-select-input {
+    padding-right: 34px;
+    cursor: text;
+}
+
+.auth-select-chevron {
+    position: absolute;
+    right: 12px;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 14px;
+    height: 14px;
+    color: var(--text-muted);
+    pointer-events: none;
+    transition: transform 0.15s ease;
+}
+
+.auth-select-search.is-open .auth-select-chevron {
+    transform: translateY(-50%) rotate(180deg);
+}
+
+.auth-select-dropdown {
+    display: none;
+    position: absolute;
+    top: calc(100% + 4px);
+    left: 0;
+    right: 0;
+    max-height: 220px;
+    overflow-y: auto;
+    margin: 0;
+    padding: 4px;
+    list-style: none;
+    background-color: var(--white);
+    border: 1px solid var(--stroke);
+    border-radius: 6px;
+    box-shadow: 0 10px 25px rgba(11, 31, 58, 0.12);
+    z-index: 50;
+}
+
+.auth-select-search.is-open .auth-select-dropdown {
+    display: block;
+}
+
+.auth-select-option {
+    padding: 9px 12px;
+    font-size: 13.5px;
+    color: var(--text-primary);
+    border-radius: 4px;
+    cursor: pointer;
+    line-height: 1.4;
+}
+
+.auth-select-option:hover,
+.auth-select-option.is-active {
+    background-color: #F0F9FF;
+    color: var(--primary);
+}
+
+.auth-select-option.is-selected {
+    background-color: rgba(12, 125, 158, 0.1);
+    color: var(--primary);
+    font-weight: 600;
+}
+
+.auth-select-empty {
+    padding: 10px 12px;
+    font-size: 13px;
+    color: var(--text-muted);
+    text-align: center;
 }

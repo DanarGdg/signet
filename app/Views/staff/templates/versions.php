@@ -1,5 +1,5 @@
 <?php
-$tplName = $template['name'] ?? 'Surat Pengantar Magang';
+$tplName = $template['name'] ?? '-';
 $tplId = (int) ($template['id'] ?? $templateId);
 $canManage = isset($canManageTemplate) ? (bool) $canManageTemplate : true;
 
@@ -47,14 +47,20 @@ $suggestedNextVersion = 'v' . ($maxVerNum > 0 ? ($maxVerNum + 1) . '.0' : '1.0')
 
     <!-- Version Cards Stack (Figma #268:794) -->
     <div class="version-cards-stack">
+        <?php if (empty($versions)): ?>
+            <div class="version-card-inactive" style="text-align: center; padding: 40px 24px;">
+                <p style="font-size: 15px; font-weight: 600; color: #0B1F3A; margin: 0 0 6px 0;">Belum ada riwayat versi</p>
+                <p style="font-size: 13px; color: #6F787E; margin: 0;">Unggah versi pertama berkas template untuk mulai melacak pembaruan.</p>
+            </div>
+        <?php else: ?>
         <?php foreach ($versions as $v): ?>
             <?php
             $isActive = (int) ($v['is_active'] ?? 0) === 1;
             $verString = $v['version_string'] ?? ('v' . ($v['version_number'] ?? '1') . '.0');
-            $createdDate = $v['created_at_formatted'] ?? ($v['created_at'] ?? '-');
-            $uploader = $v['uploader_name'] ?? 'Staff TU';
+            $createdDate = $v['created_at_formatted'] ?? \App\Models\DocumentTemplateVersion::formatIndonesianDate($v['created_at'] ?? null);
+            $uploader = !empty($v['uploader_name']) ? $v['uploader_name'] : '-';
             $notes = $v['change_notes'] ?? '-';
-            $fileName = $v['file_name'] ?? '-';
+            $fileName = !empty($v['file_name']) ? $v['file_name'] : '-';
             $fileSize = (int) ($v['file_size_kb'] ?? 0);
             $versionId = (int) ($v['id'] ?? 0);
             ?>
@@ -125,6 +131,7 @@ $suggestedNextVersion = 'v' . ($maxVerNum > 0 ? ($maxVerNum + 1) . '.0' : '1.0')
                 </div>
             </div>
         <?php endforeach; ?>
+        <?php endif; ?>
     </div>
 </div>
 

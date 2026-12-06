@@ -60,6 +60,10 @@ class SubmissionController extends Controller {
             ];
             $routeSteps = $this->submissionModel->getDefaultRouteStepsForDisplay(0, $selectedType, $academicUnitId);
             $assignedStaff = null;
+            $systemPlaceholders = $this->docTypeModel->resolveRequiredMarkers([
+                'code' => 'SYS-LAINNYA-DOSEN',
+                'review_scope' => 'dosen',
+            ], $academicUnitId);
         } elseif (!empty($selectedTypeParam) && is_numeric($selectedTypeParam)) {
             $selectedTypeId = (int) $selectedTypeParam;
             $selectedType   = $academicUnitId > 0
@@ -124,7 +128,14 @@ class SubmissionController extends Controller {
         $docType = null;
         $documentTypeId = 0;
 
-        if ($rawTypeId !== 'lainnya') {
+        if ($rawTypeId === 'lainnya') {
+            $docType = $this->docTypeModel->findActiveFallbackDosenType();
+            if ($docType === null) {
+                $this->json(['success' => false, 'error' => 'Jenis sistem "Lainnya" belum tersedia. Hubungi administrator.'], 422);
+                return;
+            }
+            $documentTypeId = (int) $docType['id'];
+        } else {
             if ($academicUnitId <= 0 || !ctype_digit($rawTypeId)) {
                 $this->json(['success' => false, 'error' => 'Pilih jenis dokumen sebelum memeriksa penanda PDF.'], 422);
                 return;
@@ -141,17 +152,6 @@ class SubmissionController extends Controller {
         $validation = FileUpload::validatePdfUpload(is_array($file) ? $file : []);
         if (!$validation['success']) {
             $this->json(['success' => false, 'error' => $validation['error']], 422);
-            return;
-        }
-
-        if ($docType === null) {
-            $this->json([
-                'success' => true,
-                'verified' => false,
-                'required' => [],
-                'missing' => [],
-                'message' => 'Format PDF sesuai. Penanda template tidak diperiksa untuk jenis Lainnya.',
-            ]);
             return;
         }
 
@@ -268,14 +268,12 @@ class SubmissionController extends Controller {
                 return;
             }
 
-            if (!$isLainnya) {
-                $requiredMarkers = $this->docTypeModel->resolveRequiredMarkers($docType, $academicUnitId);
-                $markerScan = FileUpload::scanPdfMarkers((string) $_FILES['document']['tmp_name'], $requiredMarkers);
-                if (!$markerScan['success']) {
-                    $errors['document'] = $markerScan['error'];
-                    $this->returnWithSubmissionErrors($errors, $body, $rawTypeId);
-                    return;
-                }
+            $requiredMarkers = $this->docTypeModel->resolveRequiredMarkers($docType, $academicUnitId);
+            $markerScan = FileUpload::scanPdfMarkers((string) $_FILES['document']['tmp_name'], $requiredMarkers);
+            if (!$markerScan['success']) {
+                $errors['document'] = $markerScan['error'];
+                $this->returnWithSubmissionErrors($errors, $body, $rawTypeId);
+                return;
             }
 
             $uploadResult = FileUpload::handlePdfUpload($_FILES['document']);

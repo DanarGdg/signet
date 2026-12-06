@@ -944,6 +944,37 @@ class Document extends Model {
         ];
         $doc['status'] = $statusMap[$doc['raw_status']] ?? $doc['raw_status'];
 
+        $redirectStmt = $this->db->prepare("
+            SELECT COALESCE(l.name, u.email, 'Dosen') AS actor_name,
+                   al.description,
+                   al.created_at
+            FROM audit_logs al
+            JOIN users u ON u.id = al.user_id
+            LEFT JOIN lecturers l ON l.user_id = u.id
+            WHERE al.document_id = :doc_id
+              AND al.action = 'FORWARD_DOCUMENT'
+              AND u.role = 'dosen'
+            ORDER BY al.id DESC
+            LIMIT 1
+        ");
+        $redirectStmt->execute(['doc_id' => $documentId]);
+        $redirectRow = $redirectStmt->fetch(\PDO::FETCH_ASSOC);
+
+        if ($redirectRow) {
+            $desc = (string) ($redirectRow['description'] ?? '');
+            $prefix = 'Dosen mengalihkan dokumen ke Staff TU: ';
+            $reason = str_starts_with($desc, $prefix) ? trim(substr($desc, strlen($prefix))) : $desc;
+            $doc['redirected_to_tu']    = true;
+            $doc['redirect_actor_name'] = (string) ($redirectRow['actor_name'] ?? 'Dosen');
+            $doc['redirect_reason']     = $reason;
+            $doc['redirected_at']       = $redirectRow['created_at'] ?? null;
+        } elseif (str_contains((string) ($doc['notes'] ?? ''), '[Dialihkan ke TU oleh Dosen]:')) {
+            $doc['redirected_to_tu'] = true;
+            if (preg_match('/\[Dialihkan ke TU oleh Dosen\]:\s*(.+)$/m', (string) $doc['notes'], $m)) {
+                $doc['redirect_reason'] = trim($m[1]);
+            }
+        }
+
         return $doc;
     }
 
@@ -964,14 +995,46 @@ class Document extends Model {
         $params['scope_owner_unit']     = $jurusanUnitId;
         $params['scope_dt_parent_unit'] = $jurusanUnitId;
 
-        return "dt.review_scope IN ('jurusan', 'prodi')
-                AND (
-                    dt.academic_unit_id = :scope_owner_unit
-                    OR dt.academic_unit_id IS NULL
-                    OR dt.academic_unit_id IN (
-                        SELECT child_dt.id FROM academic_units child_dt
-                        WHERE child_dt.parent_id = :scope_dt_parent_unit
+        return "(
+                    (
+                        dt.review_scope IN ('jurusan', 'prodi')
+                        AND (
+                            dt.academic_unit_id = :scope_owner_unit
+                            OR dt.academic_unit_id IS NULL
+                            OR dt.academic_unit_id IN (
+                                SELECT child_dt.id FROM academic_units child_dt
+                                WHERE child_dt.parent_id = :scope_dt_parent_unit
+                            )
+                        )
                     )
+                    OR (d.route_type = 'pejabat' AND dt.review_scope = 'dosen')
+                )";
+    }
+
+    /**
+     * Klausa cakupan jenis dokumen untuk Staff TU Program Studi:
+     * mencakup review_scope 'prodi' milik Prodi itu sendiri, global (NULL), Jurusan induknya,
+     * serta dokumen Pengajuan Langsung ke Dosen yang dialihkan ke Staff TU.
+     *
+     * @param array<string, int> $params
+     */
+    private function prodiReviewScopeClause(int $prodiUnitId, array &$params): string {
+        $params['scope_owner_unit']    = $prodiUnitId;
+        $params['scope_parent_lookup'] = $prodiUnitId;
+
+        return "(
+                    (
+                        dt.review_scope = 'prodi'
+                        AND (
+                            dt.academic_unit_id = :scope_owner_unit
+                            OR dt.academic_unit_id IS NULL
+                            OR dt.academic_unit_id = (
+                                SELECT parent_id FROM academic_units
+                                WHERE id = :scope_parent_lookup AND type = 'prodi'
+                            )
+                        )
+                    )
+                    OR (d.route_type = 'pejabat' AND dt.review_scope = 'dosen')
                 )";
     }
 
@@ -981,7 +1044,7 @@ class Document extends Model {
      * Aturan (lihat review_scope pada document_types):
      * - prodi  : hanya dokumen mahasiswa Prodi tersebut, dengan jenis milik Prodi/Jurusan induknya/global.
      * - jurusan: hanya jenis milik Jurusan tersebut, untuk mahasiswa Jurusan itu atau Prodi anaknya.
-     * - dosen  : tidak pernah menjadi kewenangan Staff TU.
+     * - dosen  : tidak pernah menjadi kewenangan Staff TU (kecuali bila sudah dialihkan oleh dosen ke jalur pejabat).
      *
      * @param array<string, int> $params
      */
@@ -993,7 +1056,6 @@ class Document extends Model {
         $effectiveUnit = 'COALESCE(d.applicant_academic_unit_id, s.academic_unit_id)';
 
         $params['scope_applicant_unit'] = $academicUnitId;
-        $params['scope_owner_unit'] = $academicUnitId;
 
         if (strtolower($unitType) === 'jurusan') {
             $params['scope_parent_unit'] = $academicUnitId;
@@ -1008,17 +1070,9 @@ class Document extends Model {
                       )";
         }
 
-        $params['scope_parent_lookup'] = $academicUnitId;
-        return " AND dt.review_scope = 'prodi'
-                  AND {$effectiveUnit} = :scope_applicant_unit
-                  AND (
-                      dt.academic_unit_id = :scope_owner_unit
-                      OR dt.academic_unit_id IS NULL
-                      OR dt.academic_unit_id = (
-                          SELECT parent_id FROM academic_units
-                          WHERE id = :scope_parent_lookup AND type = 'prodi'
-                      )
-                  )";
+        $dtScopeClause = $this->prodiReviewScopeClause($academicUnitId, $params);
+        return " AND {$dtScopeClause}
+                  AND {$effectiveUnit} = :scope_applicant_unit";
     }
 
     /**
@@ -1101,21 +1155,8 @@ class Document extends Model {
                 return false;
             }
 
-            $params['scope_unit_id']       = $unitId;
-            $params['scope_owner_unit']    = $unitId;
-            $params['scope_parent_lookup'] = $unitId;
-
-            $prodiReviewScope = "
-                dt.review_scope = 'prodi'
-                AND (
-                    dt.academic_unit_id = :scope_owner_unit
-                    OR dt.academic_unit_id IS NULL
-                    OR dt.academic_unit_id = (
-                        SELECT parent_id FROM academic_units
-                        WHERE id = :scope_parent_lookup AND type = 'prodi'
-                    )
-                )
-            ";
+            $params['scope_unit_id'] = $unitId;
+            $prodiReviewScope = $this->prodiReviewScopeClause($unitId, $params);
 
             if ($enforceQueueScope) {
                 $params['scope_non_mhs_unit_id'] = $unitId;
@@ -1242,10 +1283,97 @@ class Document extends Model {
     }
 
     /**
+     * Label peran pemohon yang ramah pengguna berdasarkan applicant_type.
+     */
+    public static function applicantRoleLabel(string $applicantType): string {
+        return match ($applicantType) {
+            'dosen'     => 'Dosen',
+            'mahasiswa' => 'Mahasiswa',
+            default     => 'Pemohon',
+        };
+    }
+
+    /**
+     * Menormalisasi parameter tab antrean Staff TU ke daftar whitelist yang sah.
+     */
+    public static function normalizeStaffQueueTab(string $tab): string {
+        $allowed = ['needs_review', 'in_progress', 'completed', 'rejected'];
+        return in_array($tab, $allowed, true) ? $tab : 'needs_review';
+    }
+
+    /**
+     * Membangun klausa WHERE bersama dan parameter untuk getStaffQueue() serta countStaffQueue().
+     *
+     * @return array{sql: string, params: array<string, mixed>}
+     */
+    private function buildStaffQueueWhere(int $academicUnitId, string $unitType, string $tab, ?string $search, ?int $typeId, ?int $excludeCreatedBy): array {
+        $normalizedTab = self::normalizeStaffQueueTab($tab);
+        $sql = '';
+        $params = [];
+
+        if ($excludeCreatedBy !== null) {
+            $sql .= " AND (d.created_by IS NULL OR d.created_by != :exclude_created_by)";
+            $params['exclude_created_by'] = $excludeCreatedBy;
+        }
+
+        $sql .= $this->staffScopePredicate($unitType, $academicUnitId, $params);
+
+        if ($normalizedTab === 'needs_review') {
+            $sql .= " AND d.status = 'checking_staff'";
+        } elseif ($normalizedTab === 'in_progress') {
+            $sql .= " AND d.status IN ('in_verification', 'waiting_signature')";
+        } elseif ($normalizedTab === 'completed') {
+            $sql .= " AND d.status = 'signed'";
+        } elseif ($normalizedTab === 'rejected') {
+            $sql .= " AND d.status IN ('rejected', 'revision_needed')";
+        }
+
+        if ($search !== null && trim($search) !== '') {
+            $escapedSearch = '%' . addcslashes(trim($search), '%_\\') . '%';
+            $sql .= " AND (d.title ILIKE :s1 OR d.submission_code ILIKE :s2 OR s.name ILIKE :s3 OR l.name ILIKE :s4 OR s.nim ILIKE :s5 OR l.nip ILIKE :s6)";
+            $params['s1'] = $escapedSearch;
+            $params['s2'] = $escapedSearch;
+            $params['s3'] = $escapedSearch;
+            $params['s4'] = $escapedSearch;
+            $params['s5'] = $escapedSearch;
+            $params['s6'] = $escapedSearch;
+        }
+
+        if (!empty($typeId)) {
+            $sql .= " AND d.document_type_id = :type_id";
+            $params['type_id'] = $typeId;
+        }
+
+        return ['sql' => $sql, 'params' => $params];
+    }
+
+    /**
+     * Menghitung total antrean dokumen untuk paginasi Staff TU.
+     */
+    public function countStaffQueue(int $academicUnitId, string $unitType = 'prodi', string $tab = 'needs_review', ?string $search = null, ?int $typeId = null, ?int $excludeCreatedBy = null): int {
+        $where = $this->buildStaffQueueWhere($academicUnitId, $unitType, $tab, $search, $typeId, $excludeCreatedBy);
+        $sql = "
+            SELECT COUNT(*)
+            FROM {$this->table} d
+            JOIN document_types dt ON d.document_type_id = dt.id
+            LEFT JOIN students s ON d.applicant_user_id = s.user_id AND d.applicant_type = 'mahasiswa'
+            LEFT JOIN lecturers l ON d.applicant_user_id = l.user_id AND d.applicant_type = 'dosen'
+            WHERE 1=1
+            {$where['sql']}
+        ";
+        $stmt = $this->db->prepare($sql);
+        $stmt->execute($where['params']);
+        return (int) $stmt->fetchColumn();
+    }
+
+    /**
      * Mengambil antrean dokumen untuk Staff TU berdasarkan unit akademik & tab status (v2).
      */
-    public function getStaffQueue(int $academicUnitId, string $unitType = 'prodi', string $tab = 'needs_review', ?string $search = null, ?int $typeId = null, ?int $excludeCreatedBy = null): array {
+    public function getStaffQueue(int $academicUnitId, string $unitType = 'prodi', string $tab = 'needs_review', ?string $search = null, ?int $typeId = null, ?int $excludeCreatedBy = null, ?int $limit = null, int $offset = 0, string $sort = 'newest'): array {
         $progressSql = $this->buildProgressSelectSql();
+        $where = $this->buildStaffQueueWhere($academicUnitId, $unitType, $tab, $search, $typeId, $excludeCreatedBy);
+        $orderDir = ($sort === 'oldest') ? 'ASC' : 'DESC';
+
         $sql = "
             SELECT 
                 d.id,
@@ -1279,45 +1407,24 @@ class Document extends Model {
             LEFT JOIN academic_units au ON d.applicant_academic_unit_id = au.id
             LEFT JOIN letter_numbers ln ON d.id = ln.document_id
             WHERE 1=1
+            {$where['sql']}
+            ORDER BY d.created_at {$orderDir}, d.id {$orderDir}
         ";
-        $params = [];
 
-        if ($excludeCreatedBy !== null) {
-            $sql .= " AND (d.created_by IS NULL OR d.created_by != :exclude_created_by)";
-            $params['exclude_created_by'] = $excludeCreatedBy;
+        $params = $where['params'];
+        if ($limit !== null && $limit > 0) {
+            $sql .= " LIMIT :q_limit OFFSET :q_offset";
         }
 
-        $sql .= $this->staffScopePredicate($unitType, $academicUnitId, $params);
-
-
-        if ($tab === 'needs_review') {
-            $sql .= " AND d.status = 'checking_staff'";
-        } elseif ($tab === 'in_progress') {
-            $sql .= " AND d.status IN ('in_verification', 'waiting_signature')";
-        } elseif ($tab === 'completed') {
-            $sql .= " AND d.status = 'signed'";
-        } elseif ($tab === 'rejected') {
-            $sql .= " AND d.status IN ('rejected', 'revision_needed')";
-        }
-
-        if (!empty($search)) {
-            $sql .= " AND (d.title ILIKE :s1 OR d.submission_code ILIKE :s2 OR s.name ILIKE :s3 OR l.name ILIKE :s4 OR s.nim ILIKE :s5 OR l.nip ILIKE :s6)";
-            $params['s1'] = "%{$search}%";
-            $params['s2'] = "%{$search}%";
-            $params['s3'] = "%{$search}%";
-            $params['s4'] = "%{$search}%";
-            $params['s5'] = "%{$search}%";
-            $params['s6'] = "%{$search}%";
-        }
-
-        if (!empty($typeId)) {
-            $sql .= " AND d.document_type_id = :type_id";
-            $params['type_id'] = $typeId;
-        }
-
-        $sql .= " ORDER BY d.created_at DESC";
         $stmt = $this->db->prepare($sql);
-        $stmt->execute($params);
+        foreach ($params as $key => $val) {
+            $stmt->bindValue(':' . $key, $val, is_int($val) ? \PDO::PARAM_INT : \PDO::PARAM_STR);
+        }
+        if ($limit !== null && $limit > 0) {
+            $stmt->bindValue(':q_limit', $limit, \PDO::PARAM_INT);
+            $stmt->bindValue(':q_offset', max(0, $offset), \PDO::PARAM_INT);
+        }
+        $stmt->execute();
         $documents = $stmt->fetchAll(\PDO::FETCH_ASSOC);
 
         if (empty($documents)) {

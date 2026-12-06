@@ -24,6 +24,7 @@ class Issue03UnifiedRouteBuilderAndPersistenceTest {
             'testControllerRejectsDuplicateRolesCaseInsensitively',
             'testCreateAndUpdatePersistCustomApprovalRoutesInDatabase',
             'testEditViewRendersLoadedApprovalRoutesAndActiveTemplateMetadata',
+            'testClientSubmissionRouteRejectsRouteWithoutSignStep',
         ];
 
         foreach ($methods as $method) {
@@ -196,6 +197,30 @@ class Issue03UnifiedRouteBuilderAndPersistenceTest {
         }
         if (strpos($html, 'Sekretaris Jurusan') === false) {
             throw new RuntimeException('Langkah approval_routes dari database tidak dirender di edit.php.');
+        }
+    }
+
+    public function testClientSubmissionRouteRejectsRouteWithoutSignStep(): void {
+        $jsPath = BASE_PATH . '/public/js/staff-submission.js';
+        $js = file_get_contents($jsPath);
+        if ($js === false) {
+            throw new RuntimeException('public/js/staff-submission.js tidak ditemukan.');
+        }
+
+        if (strpos($js, "state.steps.some(function (s) { return s.action === 'sign'; })") === false
+            || strpos($js, 'Tambahkan minimal 1 langkah Tanda Tangan.') === false) {
+            throw new RuntimeException('Validasi klien pada staff-submission.js harus menolak alur tanpa langkah Tanda Tangan.');
+        }
+
+        $batchViewPath = BASE_PATH . '/app/Views/staff/batch-submission/index.php';
+        $batchView = file_get_contents($batchViewPath);
+        if ($batchView === false) {
+            throw new RuntimeException('app/Views/staff/batch-submission/index.php tidak ditemukan.');
+        }
+
+        if (!preg_match('/function\s+isWorkflowValid\s*\(\)\s*\{[^}]*currentWorkflowSteps\.some\(\s*step\s*=>\s*step\.action\s*===\s*[\'"]sign[\'"]\s*\)/s', $batchView)
+            || strpos($batchView, 'Tambahkan minimal 1 langkah Tanda Tangan pada alur pengajuan.') === false) {
+            throw new RuntimeException('isWorkflowValid() dan banner validasi di batch-submission/index.php harus menolak alur tanpa langkah sign.');
         }
     }
 }

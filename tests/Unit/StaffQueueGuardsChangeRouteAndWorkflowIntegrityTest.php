@@ -248,59 +248,21 @@ PHP, '.tmp_t03_cr_');
                 );
             }
 
-            // 3a. batchAction('reject') ketika SEMUA dokumen berstatus terlindungi -> harus ditolak HTTP 422 & success=false
-            $resBatchAllBlocked = IsolatedPhpRunner::run(<<<PHP
-\$_SERVER['REQUEST_METHOD'] = 'POST';
-\$_SERVER['HTTP_X_REQUESTED_WITH'] = 'XMLHttpRequest';
-\$_POST = [
-    'action' => 'reject',
-    'rejection_reason' => 'Revisi massal ditolak semua',
-    'document_ids' => ['{$signedId}', '{$withdrawnId}', '{$inVerifId}', '{$waitingSignId}'],
-];
-\\App\\Helpers\\Session::set('user_id', 1002);
-\\App\\Helpers\\Session::set('role', 'staff_tu');
-register_shutdown_function(static function (): void {
-    fwrite(STDERR, 'HTTP_CODE=' . http_response_code() . "\\n");
-});
-\$c = new \\App\\Controllers\\Staff\\DocumentActionController();
-\$c->batchAction(new \\Core\\Request(), new \\Core\\Response());
-PHP, '.tmp_t03_batch_all_blocked_');
-
-            $blockedJson = json_decode(trim($resBatchAllBlocked['stdout']), true);
+            // 3. Endpoint & method mati batchAction telah dihapus (Wave 2 Issue 02) sehingga tidak ada permukaan mutasi massal tanpa guard
             $this->assertTrue(
-                is_array($blockedJson)
-                    && str_contains($resBatchAllBlocked['stderr'], 'HTTP_CODE=422')
-                    && ($blockedJson['success'] ?? true) === false
-                    && (int) ($blockedJson['processed_count'] ?? -1) === 0
-                    && (int) ($blockedJson['skipped_count'] ?? 0) === 4,
-                'batchAction harus mengembalikan HTTP 422 & success=false saat seluruh dokumen ditolak guard status/cakupan. Out: ' . $resBatchAllBlocked['stdout'] . ' Err: ' . $resBatchAllBlocked['stderr']
+                !method_exists(\App\Controllers\Staff\DocumentActionController::class, 'batchAction'),
+                'Method mati DocumentActionController::batchAction() harus dihapus agar tidak menyisakan permukaan mutasi massal.'
             );
-
-            // 3b. batchAction('reject') dengan campuran dokumen terlindungi + 1 dokumen checking_staff -> hanya checking_staff yang diproses
-            $resBatch = IsolatedPhpRunner::run(<<<PHP
-\$_SERVER['REQUEST_METHOD'] = 'POST';
-\$_SERVER['HTTP_X_REQUESTED_WITH'] = 'XMLHttpRequest';
-\$_POST = [
-    'action' => 'reject',
-    'rejection_reason' => 'Revisi massal uji',
-    'document_ids' => ['{$signedId}', '{$withdrawnId}', '{$inVerifId}', '{$waitingSignId}', '{$checkingId}'],
-];
-\\App\\Helpers\\Session::set('user_id', 1002);
-\\App\\Helpers\\Session::set('role', 'staff_tu');
-\$c = new \\App\\Controllers\\Staff\\DocumentActionController();
-\$c->batchAction(new \\Core\\Request(), new \\Core\\Response());
-PHP, '.tmp_t03_batch_');
-
-            $batchJson = json_decode(trim($resBatch['stdout']), true);
+            $routesSrc = file_get_contents(BASE_PATH . '/config/routes.php') ?: '';
             $this->assertTrue(
-                is_array($batchJson) && (int) ($batchJson['processed_count'] ?? -1) === 1,
-                'batchAction hanya boleh memproses 1 dokumen checking_staff dan melewati dokumen signed/withdrawn/in_verification/waiting_signature. Out: ' . $resBatch['stdout']
+                !str_contains($routesSrc, '/api/staff/documents/batch'),
+                'Rute mati /api/staff/documents/batch harus dihapus dari config/routes.php.'
             );
-            $this->assertTrue((string) $this->db->query("SELECT status FROM documents WHERE id = {$signedId}")->fetchColumn() === 'signed', 'Dokumen signed tidak boleh berubah oleh batchAction.');
-            $this->assertTrue((string) $this->db->query("SELECT status FROM documents WHERE id = {$withdrawnId}")->fetchColumn() === 'withdrawn', 'Dokumen withdrawn tidak boleh berubah oleh batchAction.');
-            $this->assertTrue((string) $this->db->query("SELECT status FROM documents WHERE id = {$inVerifId}")->fetchColumn() === 'in_verification', 'Dokumen in_verification tidak boleh berubah oleh batchAction.');
-            $this->assertTrue((string) $this->db->query("SELECT status FROM documents WHERE id = {$waitingSignId}")->fetchColumn() === 'waiting_signature', 'Dokumen waiting_signature tidak boleh berubah oleh batchAction.');
-            $this->assertTrue((string) $this->db->query("SELECT status FROM documents WHERE id = {$checkingId}")->fetchColumn() === 'revision_needed', 'Dokumen checking_staff harus berubah ke revision_needed oleh batchAction.');
+            $this->assertTrue((string) $this->db->query("SELECT status FROM documents WHERE id = {$signedId}")->fetchColumn() === 'signed', 'Dokumen signed tidak boleh berubah.');
+            $this->assertTrue((string) $this->db->query("SELECT status FROM documents WHERE id = {$withdrawnId}")->fetchColumn() === 'withdrawn', 'Dokumen withdrawn tidak boleh berubah.');
+            $this->assertTrue((string) $this->db->query("SELECT status FROM documents WHERE id = {$inVerifId}")->fetchColumn() === 'in_verification', 'Dokumen in_verification tidak boleh berubah.');
+            $this->assertTrue((string) $this->db->query("SELECT status FROM documents WHERE id = {$waitingSignId}")->fetchColumn() === 'waiting_signature', 'Dokumen waiting_signature tidak boleh berubah.');
+            $this->assertTrue((string) $this->db->query("SELECT status FROM documents WHERE id = {$checkingId}")->fetchColumn() === 'checking_staff', 'Dokumen checking_staff harus tetap utuh.');
         } finally {
             $this->cleanupDocuments($docIds);
         }

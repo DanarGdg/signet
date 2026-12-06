@@ -62,7 +62,7 @@ $thStyle = 'padding: 12px 24px; font-size: 12px; font-weight: 700; color: #64748
                     <thead>
                         <tr style="border-bottom: 2px solid #EDF2F7; background: #FAFAFA;">
                             <th style="<?= $thStyle ?> min-width: 280px;">Dokumen</th>
-                            <th style="<?= $thStyle ?>">No. Pengajuan</th>
+                            <th style="<?= $thStyle ?>">Kode Pengajuan</th>
                             <th style="<?= $thStyle ?>">Tanggal Ajuan</th>
                             <th style="<?= $thStyle ?>">Atas Nama</th>
                             <th style="<?= $thStyle ?>">Alur</th>
@@ -76,12 +76,12 @@ $thStyle = 'padding: 12px 24px; font-size: 12px; font-weight: 700; color: #64748
                                 <!-- Dokumen -->
                                 <td style="padding: 18px 24px; font-weight: 600; color: #1E293B; font-size: 16px;">
                                     <?php if (!empty($doc['mass'])): ?>
-                                        <span style="display: inline-block; margin-bottom: 6px; padding: 2px 8px; border-radius: 4px; font-size: 12px; font-weight: 600; background: #0C7D9E; color: #fff; white-space: nowrap;">Pengajuan Masal</span><br>
+                                        <span style="display: inline-block; margin-bottom: 6px; padding: 2px 8px; border-radius: 4px; font-size: 12px; font-weight: 600; background: #0C7D9E; color: #fff; white-space: nowrap;">Pengajuan Massal</span><br>
                                     <?php endif; ?>
                                     <div class="cell-2line" title="<?= e($doc['title']) ?>"><?= e($doc['title']) ?></div>
                                 </td>
 
-                                <!-- No. Pengajuan -->
+                                <!-- Kode Pengajuan -->
                                 <td style="padding: 18px 24px; color: #64748B; font-family: 'IBM Plex Mono', monospace; font-size: 16px; white-space: nowrap;">
                                     <?= e($doc['code']) ?>
                                 </td>

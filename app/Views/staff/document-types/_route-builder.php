@@ -272,6 +272,15 @@ function syncReviewScope() {
     renderPreviewTimeline();
 }
 
+function escapeHtml(str) {
+    return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+}
+
 function addRouteStep(defaultRole, defaultAction) {
     const list = document.getElementById('route-steps-list');
     if (!list) return;
@@ -467,7 +476,16 @@ function checkTemplateMismatch() {
         if (hasMismatch) {
             const textDiv = mismatchBox.querySelector('div');
             if (textDiv) {
-                textDiv.innerHTML = '<strong>Penanda tidak cocok:</strong> <code>' + missingMarkers[0] + '</code> ada di template tetapi tidak ada langkah Tanda Tangan untuk ' + missingRoleLabel + '.';
+                const strongEl = document.createElement('strong');
+                strongEl.textContent = 'Penanda tidak cocok:';
+                const codeEl = document.createElement('code');
+                codeEl.textContent = missingMarkers[0];
+                textDiv.replaceChildren(
+                    strongEl,
+                    document.createTextNode(' '),
+                    codeEl,
+                    document.createTextNode(' ada di template tetapi tidak ada langkah Tanda Tangan untuk ' + missingRoleLabel + '.')
+                );
             }
             mismatchBox.style.display = 'flex';
         } else {
@@ -486,7 +504,7 @@ function scanDocxTemplateMarkers(file) {
         formData.append('_csrf_token', csrfInput.value);
     }
 
-    fetch('/staff/document-types/validate-template', {
+    fetch('<?= base_url('/staff/document-types/validate-template') ?>', {
         method: 'POST',
         body: formData,
         headers: { 'X-Requested-With': 'XMLHttpRequest' }
@@ -581,12 +599,14 @@ function renderPreviewTimeline() {
             if (idx === 0 && scope === 'none') {
                 return;
             }
+            const titleText = idx === 0 ? 'Diperiksa TU' : role;
+            const safeRole = escapeHtml(role);
+            const safeTitleText = escapeHtml(titleText);
             const badgeHtml = idx === 0
-                ? `<div class="preview-timeline-sub">${role}</div>`
+                ? `<div class="preview-timeline-sub">${safeRole}</div>`
                 : (action === 'sign'
                     ? `<span class="badge-timeline-ttd">Tanda Tangan</span>`
                     : `<span class="badge-timeline-acc">ACC</span>`);
-            const titleText = idx === 0 ? 'Diperiksa TU' : role;
             const indicatorClass = idx === 0 ? 'preview-timeline-indicator' : 'preview-timeline-indicator dashed';
 
             html += `
@@ -594,7 +614,7 @@ function renderPreviewTimeline() {
                     <div class="${indicatorClass}"></div>
                     <div class="preview-timeline-content">
                         <div>
-                            <div class="preview-timeline-title" style="${idx > 0 ? 'color: #5B6B82;' : ''}">${titleText}</div>
+                            <div class="preview-timeline-title" style="${idx > 0 ? 'color: #5B6B82;' : ''}">${safeTitleText}</div>
                             ${idx === 0 ? badgeHtml : ''}
                         </div>
                         ${idx > 0 ? badgeHtml : ''}

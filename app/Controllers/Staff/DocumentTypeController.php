@@ -216,12 +216,13 @@ class DocumentTypeController extends Controller {
 
         try {
             $newId = $typeModel->createType(array_merge([
-                'name'             => $name,
-                'description'      => $description,
-                'review_scope'     => $reviewScope,
-                'academic_unit_id' => $academicUnitId,
-                'workflow_steps'   => (array) $request->input('workflow_steps', []),
-                'workflow_actions' => (array) $request->input('workflow_actions', []),
+                'name'                => $name,
+                'functional_category' => trim((string) $request->input('category', '')),
+                'description'         => $description,
+                'review_scope'        => $reviewScope,
+                'academic_unit_id'    => $academicUnitId,
+                'workflow_steps'      => (array) $request->input('workflow_steps', []),
+                'workflow_actions'    => (array) $request->input('workflow_actions', []),
             ], $this->extractRulesPayload($request)));
         } catch (\InvalidArgumentException $e) {
             $this->cleanupStoredTemplate($uploadedTemplate);
@@ -366,12 +367,13 @@ class DocumentTypeController extends Controller {
 
         try {
             $typeModel->updateType($typeId, array_merge([
-                'name'             => $name,
-                'description'      => $description,
-                'review_scope'     => $reviewScope,
-                'academic_unit_id' => $academicUnitId,
-                'workflow_steps'   => (array) $request->input('workflow_steps', []),
-                'workflow_actions' => (array) $request->input('workflow_actions', []),
+                'name'                => $name,
+                'functional_category' => trim((string) $request->input('category', '')),
+                'description'         => $description,
+                'review_scope'        => $reviewScope,
+                'academic_unit_id'    => $academicUnitId,
+                'workflow_steps'      => (array) $request->input('workflow_steps', []),
+                'workflow_actions'    => (array) $request->input('workflow_actions', []),
             ], $this->extractRulesPayload($request)), $managedUnitIds);
         } catch (\InvalidArgumentException $e) {
             $this->cleanupStoredTemplate($uploadedTemplate);

@@ -1,5 +1,5 @@
 <!-- Halaman Riwayat & Log (Diselaraskan dengan Referensi Antrean Dokumen) -->
-<div class="staff-queue-container">
+<div class="staff-queue-container staff-activity-logs-page">
     
     <!-- Page Header -->
     <div class="activity-header">
@@ -69,12 +69,12 @@
         </div>
     <?php elseif ($tab === 'alur'): ?>
         <div class="activity-subfilter-bar">
-            <a href="<?= base_url('/staff/logs?tab=alur&subtab=per_dokumen' . ($search ? '&q=' . urlencode($search) : '') . ($periode ? '&periode=' . urlencode($periode) : '')) ?>" 
+            <a href="<?= base_url('/staff/logs?tab=alur&subtab=per_dokumen' . ($search ? '&q=' . urlencode($search) : '') . ($periode ? '&periode=' . urlencode($periode) : '') . ($pelaku ? '&pelaku=' . urlencode($pelaku) : '')) ?>" 
                class="activity-subfilter-pill <?= $subtab === 'per_dokumen' ? 'active' : '' ?>">
                 <span>Per Dokumen</span>
                 <span class="activity-subfilter-count"><?= $subfilterCountsAlur['per_dokumen'] ?></span>
             </a>
-            <a href="<?= base_url('/staff/logs?tab=alur&subtab=alur_default' . ($search ? '&q=' . urlencode($search) : '') . ($periode ? '&periode=' . urlencode($periode) : '')) ?>" 
+            <a href="<?= base_url('/staff/logs?tab=alur&subtab=alur_default' . ($search ? '&q=' . urlencode($search) : '') . ($periode ? '&periode=' . urlencode($periode) : '') . ($pelaku ? '&pelaku=' . urlencode($pelaku) : '')) ?>" 
                class="activity-subfilter-pill <?= $subtab === 'alur_default' ? 'active' : '' ?>">
                 <span>Alur Default</span>
                 <span class="activity-subfilter-count"><?= $subfilterCountsAlur['alur_default'] ?></span>
@@ -134,7 +134,7 @@
                     <tr>
                         <?php if ($tab === 'aktivitas'): ?>
                             <th style="width: 240px;">DOKUMEN</th>
-                            <th style="width: 140px; text-align: center;">NO. PENGAJUAN</th>
+                            <th style="width: 140px; text-align: center;">KODE PENGAJUAN</th>
                             <th style="width: 140px;">TANGGAL & WAKTU</th>
                             <th style="width: 150px;">PELAKU</th>
                             <th style="width: 140px;">AKTIVITAS</th>
@@ -142,7 +142,7 @@
                             <th style="width: 90px; text-align: center;">AKSI</th>
                         <?php elseif ($tab === 'alur'): ?>
                             <th style="width: 240px;">DOKUMEN</th>
-                            <th style="width: 140px; text-align: center;">NO. PENGAJUAN</th>
+                            <th style="width: 140px; text-align: center;">KODE PENGAJUAN</th>
                             <th style="width: 140px;">TANGGAL & WAKTU</th>
                             <th style="width: 150px;">PELAKU</th>
                             <th style="width: 320px;">PERUBAHAN ALUR</th>
@@ -150,7 +150,7 @@
                             <th style="width: 90px; text-align: center;">AKSI</th>
                         <?php elseif ($tab === 'dosen'): ?>
                             <th style="width: 240px;">DOKUMEN</th>
-                            <th style="width: 140px; text-align: center;">NO. PENGAJUAN</th>
+                            <th style="width: 140px; text-align: center;">KODE PENGAJUAN</th>
                             <th style="width: 140px;">TANGGAL & WAKTU</th>
                             <th style="width: 150px;">PELAKU</th>
                             <th style="width: 180px;">DOSEN TUJUAN</th>
@@ -169,8 +169,15 @@
                 </thead>
                 <tbody>
                     <?php if (empty($logs)): ?>
+                        <?php
+                        $emptyColspan = match ($tab) {
+                            'dosen'      => 8,
+                            'pengaturan' => 6,
+                            default      => 7,
+                        };
+                        ?>
                         <tr>
-                            <td colspan="7" style="padding: 40px; text-align: center; color: var(--text-secondary);">
+                            <td colspan="<?= $emptyColspan ?>" style="padding: 40px; text-align: center; color: var(--text-secondary);">
                                 <img src="<?= asset('assets/icons/figma_empty_doc.svg') ?>" style="width: 48px; height: 48px; opacity: 0.5; margin-bottom: 12px;" alt=""><br>
                                 <strong style="font-size: 14px; color: var(--text-primary);">Tidak ada catatan log ditemukan</strong><br>
                                 <span style="font-size: 13px;">Silakan sesuaikan kata kunci pencarian atau ubah filter di atas.</span>
@@ -410,15 +417,20 @@
                     <?php endif; ?>
 
                     <!-- Nomor Halaman -->
+                    <?php $lastRendered = 0; ?>
                     <?php for ($p = 1; $p <= $totalPages; $p++): ?>
-                        <?php if ($p === $currentPage): ?>
-                            <span class="page-btn active"><?= $p ?></span>
-                        <?php elseif ($p <= 3 || $p === $totalPages || abs($p - $currentPage) <= 1): ?>
-                            <a href="<?= base_url('/staff/logs?tab=' . e($tab) . ($subtab ? '&subtab=' . e($subtab) : '') . ($search ? '&q=' . urlencode($search) : '') . ($periode ? '&periode=' . urlencode($periode) : '') . ($pelaku ? '&pelaku=' . urlencode($pelaku) : '') . '&page=' . $p) ?>" class="page-btn">
-                                <?= $p ?>
-                            </a>
-                        <?php elseif ($p === 4 && $totalPages > 5): ?>
-                            <span class="page-btn" style="border: none; background: transparent;">...</span>
+                        <?php if ($p === 1 || $p === $totalPages || abs($p - $currentPage) <= 1): ?>
+                            <?php if ($p - $lastRendered > 1): ?>
+                                <span class="page-btn" style="border: none; background: transparent;">...</span>
+                            <?php endif; ?>
+                            <?php if ($p === $currentPage): ?>
+                                <span class="page-btn active"><?= $p ?></span>
+                            <?php else: ?>
+                                <a href="<?= base_url('/staff/logs?tab=' . e($tab) . ($subtab ? '&subtab=' . e($subtab) : '') . ($search ? '&q=' . urlencode($search) : '') . ($periode ? '&periode=' . urlencode($periode) : '') . ($pelaku ? '&pelaku=' . urlencode($pelaku) : '') . '&page=' . $p) ?>" class="page-btn">
+                                    <?= $p ?>
+                                </a>
+                            <?php endif; ?>
+                            <?php $lastRendered = $p; ?>
                         <?php endif; ?>
                     <?php endfor; ?>
 

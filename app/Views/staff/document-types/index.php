@@ -36,7 +36,7 @@ $currentStatus = $status ?? 'all';
                         <path d="M6.875 11.875C9.63642 11.875 11.875 9.63642 11.875 6.875C11.875 4.11358 9.63642 1.875 6.875 1.875C4.11358 1.875 1.875 4.11358 1.875 6.875C1.875 9.63642 4.11358 11.875 6.875 11.875Z" stroke="#5B6B82" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
                         <path d="M13.125 13.125L10.4062 10.4062" stroke="#5B6B82" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
                     </svg>
-                    <input type="text" name="search" value="<?= e($searchQuery) ?>" placeholder="Cari nama dokumen atau kode pengajuan" class="staff-search-input">
+                    <input type="text" name="search" value="<?= e($searchQuery) ?>" placeholder="Cari nama atau kode jenis dokumen" class="staff-search-input">
                 </div>
 
                 <div class="staff-filter-dropdown-wrapper" style="width: 264px;">
@@ -47,6 +47,7 @@ $currentStatus = $status ?? 'all';
                         <option value="Keterangan" <?= $currentCategory === 'Keterangan' ? 'selected' : '' ?>>Keterangan</option>
                         <option value="Kegiatan" <?= $currentCategory === 'Kegiatan' ? 'selected' : '' ?>>Kegiatan</option>
                         <option value="Akademik" <?= $currentCategory === 'Akademik' ? 'selected' : '' ?>>Akademik</option>
+                        <option value="Undangan" <?= $currentCategory === 'Undangan' ? 'selected' : '' ?>>Undangan</option>
                     </select>
                 </div>
             </form>
@@ -115,8 +116,8 @@ $currentStatus = $status ?? 'all';
                             $flowType = $doc['flow_type'] ?? 'steps';
                             $flowSteps = is_array($doc['flow_steps'] ?? null) ? $doc['flow_steps'] : [];
                             $flowSubtext = $doc['flow_subtext'] ?? ((int)($doc['signatures_count'] ?? 1) . ' tanda tangan');
-                            $templateVer = $doc['template_version'] ?? 'v2.1';
-                            $templateDate = $doc['template_date'] ?? '12 Oktober 2026';
+                            $templateVer = $doc['template_version'] ?? '-';
+                            $templateDate = $doc['template_date'] ?? '-';
                             $isActive = (int) ($doc['is_active'] ?? 1) === 1;
                             $isLast = ($idx === count($types) - 1);
                             ?>

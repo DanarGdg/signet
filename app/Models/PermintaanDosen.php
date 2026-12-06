@@ -8,6 +8,110 @@ use PDO;
 
 class PermintaanDosen extends Model {
     protected string $table = 'permintaan_dosen';
+    private const MAX_INT32 = 2147483647;
+    public const ALLOWED_TABS = ['semua_aktif', 'baru', 'diproses', 'menunggu_info', 'selesai', 'dialihkan', 'semua'];
+
+    public static function normalizeTab(?string $tab): string {
+        $normalized = strtolower(trim((string) ($tab ?? '')));
+        return in_array($normalized, self::ALLOWED_TABS, true) ? $normalized : 'semua_aktif';
+    }
+
+    /**
+     * Membangun klausa WHERE dan parameter filter untuk daftar Permintaan Dosen.
+     *
+     * @param int[]|null $jurusanUnitIds
+     * @return array{where: string, params: array<string, mixed>}
+     */
+    private function buildListWhere(
+        string $tab = 'semua_aktif',
+        ?string $search = null,
+        ?string $docType = null,
+        ?array $jurusanUnitIds = null
+    ): array {
+        $tab = self::normalizeTab($tab);
+        $where = ' WHERE 1=1';
+        $params = [];
+
+        $scopeSql = $this->buildJurusanScopeSql($jurusanUnitIds, $params, 'l');
+        if ($scopeSql !== null) {
+            $where .= $scopeSql;
+        }
+
+        if ($tab === 'semua_aktif') {
+            $where .= " AND pd.status IN ('baru', 'diproses', 'menunggu_info')";
+        } elseif ($tab !== 'semua') {
+            $where .= ' AND pd.status = :tab';
+            $params['tab'] = $tab;
+        }
+
+        if ($search !== null && trim($search) !== '') {
+            $escaped = '%' . addcslashes(trim($search), '%_\\') . '%';
+            $where .= ' AND (pd.title ILIKE :search1 OR pd.request_code ILIKE :search2 OR l.name ILIKE :search3)';
+            $params['search1'] = $escaped;
+            $params['search2'] = $escaped;
+            $params['search3'] = $escaped;
+        }
+
+        if ($docType !== null && trim($docType) !== '' && strtolower(trim($docType)) !== 'semua') {
+            $docTypeTrimmed = trim($docType);
+            if (ctype_digit($docTypeTrimmed) && (int) $docTypeTrimmed > 0 && (int) $docTypeTrimmed <= self::MAX_INT32) {
+                $where .= ' AND pd.document_type_id = :doc_type_id';
+                $params['doc_type_id'] = (int) $docTypeTrimmed;
+            } else {
+                $escapedDoc = '%' . addcslashes($docTypeTrimmed, '%_\\') . '%';
+                $where .= ' AND (dt.name ILIKE :docType OR pd.title ILIKE :docTypeTitle)';
+                $params['docType'] = $escapedDoc;
+                $params['docTypeTitle'] = $escapedDoc;
+            }
+        }
+
+        return ['where' => $where, 'params' => $params];
+    }
+
+    /**
+     * Mengambil daftar jenis dokumen relevan untuk dropdown filter Permintaan Dosen.
+     *
+     * @return array<int, array{id:int, name:string}>
+     */
+    public function getAvailableDocumentTypes(): array {
+        $sql = "
+            SELECT DISTINCT dt.id, dt.name
+            FROM document_types dt
+            WHERE (dt.is_active = 1 AND COALESCE(dt.category, '') NOT IN ('tanda_tangan_mandiri', 'langsung_dosen'))
+               OR EXISTS (SELECT 1 FROM {$this->table} pd WHERE pd.document_type_id = dt.id)
+            ORDER BY dt.name ASC
+        ";
+        $stmt = $this->db->query($sql);
+        $rows = $stmt ? ($stmt->fetchAll(PDO::FETCH_ASSOC) ?: []) : [];
+        return array_map(static fn(array $r): array => [
+            'id'   => (int) $r['id'],
+            'name' => (string) $r['name'],
+        ], $rows);
+    }
+
+    /**
+     * Menghitung total tiket permintaan dosen untuk paginasi basis data nyata.
+     *
+     * @param int[]|null $jurusanUnitIds
+     */
+    public function countList(
+        string $tab = 'semua_aktif',
+        ?string $search = null,
+        ?string $docType = null,
+        ?array $jurusanUnitIds = null
+    ): int {
+        $filter = $this->buildListWhere($tab, $search, $docType, $jurusanUnitIds);
+        $sql = "
+            SELECT COUNT(*)
+            FROM {$this->table} pd
+            JOIN document_types dt ON pd.document_type_id = dt.id
+            JOIN lecturers l ON pd.requester_id = l.user_id
+        " . $filter['where'];
+
+        $stmt = $this->db->prepare($sql);
+        $stmt->execute($filter['params']);
+        return (int) $stmt->fetchColumn();
+    }
 
     /** Status tiket yang masih aktif dan dapat diproses oleh Staff TU. */
     public const ACTIVE_STATUSES = ['baru', 'diproses', 'menunggu_info'];
@@ -135,8 +239,19 @@ class PermintaanDosen extends Model {
         string $tab = 'semua_aktif',
         ?string $search = null,
         ?string $docType = null,
-        ?array $jurusanUnitIds = null
+        array|int|null $jurusanUnitIdsOrLimit = null,
+        ?int $limitOrOffset = null,
+        int $offset = 0
     ): array {
+        if (is_int($jurusanUnitIdsOrLimit)) {
+            $jurusanUnitIds = null;
+            $limit = $jurusanUnitIdsOrLimit;
+            $offset = (int) ($limitOrOffset ?? 0);
+        } else {
+            $jurusanUnitIds = $jurusanUnitIdsOrLimit;
+            $limit = $limitOrOffset;
+        }
+        $filter = $this->buildListWhere($tab, $search, $docType, $jurusanUnitIds);
         $sql = "
             SELECT 
                 pd.id,
@@ -172,42 +287,16 @@ class PermintaanDosen extends Model {
             JOIN lecturers l ON pd.requester_id = l.user_id
             LEFT JOIN academic_units au ON l.academic_unit_id = au.id
             LEFT JOIN staff st ON pd.assigned_staff_id = st.user_id
-            WHERE 1=1
+            {$filter['where']}
+            ORDER BY CASE pd.status WHEN 'baru' THEN 1 WHEN 'diproses' THEN 2 WHEN 'menunggu_info' THEN 3 WHEN 'selesai' THEN 4 WHEN 'dialihkan' THEN 5 ELSE 6 END, pd.created_at ASC
         ";
-        $params = [];
 
-        $scopeSql = $this->buildJurusanScopeSql($jurusanUnitIds, $params, 'l');
-        if ($scopeSql !== null) {
-            $sql .= $scopeSql;
+        if ($limit !== null && $limit > 0) {
+            $sql .= ' LIMIT ' . (int) $limit . ' OFFSET ' . max(0, (int) $offset);
         }
-
-        // Tab filter
-        if ($tab === 'semua_aktif') {
-            $sql .= " AND pd.status IN ('baru', 'diproses', 'menunggu_info')";
-        } elseif (in_array($tab, ['baru', 'diproses', 'menunggu_info', 'selesai', 'dialihkan'], true)) {
-            $sql .= " AND pd.status = :tab";
-            $params['tab'] = $tab;
-        }
-
-        // Pencarian judul, kode tiket, atau nama dosen
-        if (!empty($search)) {
-            $sql .= " AND (pd.title ILIKE :search1 OR pd.request_code ILIKE :search2 OR l.name ILIKE :search3)";
-            $params['search1'] = "%{$search}%";
-            $params['search2'] = "%{$search}%";
-            $params['search3'] = "%{$search}%";
-        }
-
-        // Filter tipe dokumen
-        if (!empty($docType) && $docType !== 'semua') {
-            $sql .= " AND (dt.name ILIKE :docType OR pd.title ILIKE :docTypeTitle)";
-            $params['docType'] = "%{$docType}%";
-            $params['docTypeTitle'] = "%{$docType}%";
-        }
-
-        $sql .= " ORDER BY CASE pd.status WHEN 'baru' THEN 1 WHEN 'diproses' THEN 2 WHEN 'menunggu_info' THEN 3 WHEN 'selesai' THEN 4 WHEN 'dialihkan' THEN 5 ELSE 6 END, pd.created_at ASC";
 
         $stmt = $this->db->prepare($sql);
-        $stmt->execute($params);
+        $stmt->execute($filter['params']);
         return $stmt->fetchAll(PDO::FETCH_ASSOC) ?: [];
     }
 
@@ -258,10 +347,25 @@ class PermintaanDosen extends Model {
      * @param int[]|null $jurusanUnitIds Cakupan unit Jurusan induk Staff TU (null = tanpa filter unit)
      */
     public function getDetail(int|string $id, ?array $jurusanUnitIds = null): ?array {
-        $params = [
-            'id'   => is_numeric($id) ? (int) $id : 0,
-            'code' => (string) $id,
-        ];
+        $idStr = trim((string) $id);
+        if ($idStr === '') {
+            return null;
+        }
+        $isNumeric = is_int($id) || ctype_digit($idStr);
+        if ($isNumeric) {
+            $numId = (int) $idStr;
+            if ($numId <= 0 || $numId > self::MAX_INT32) {
+                return null;
+            }
+            $whereClause = 'pd.id = :id';
+            $params = ['id' => $numId];
+        } else {
+            if (is_numeric($idStr)) {
+                return null;
+            }
+            $whereClause = 'pd.request_code = :code';
+            $params = ['code' => $idStr];
+        }
         $scopeSql = $this->buildJurusanScopeSql($jurusanUnitIds, $params, 'l') ?? '';
 
         $sql = "
@@ -280,7 +384,7 @@ class PermintaanDosen extends Model {
             LEFT JOIN academic_units au ON l.academic_unit_id = au.id
             LEFT JOIN staff st ON pd.assigned_staff_id = st.user_id
             LEFT JOIN documents rd ON pd.related_document_id = rd.id
-            WHERE (pd.id = :id OR pd.request_code = :code)
+            WHERE {$whereClause}
             {$scopeSql}
             LIMIT 1
         ";
@@ -364,9 +468,10 @@ class PermintaanDosen extends Model {
         }
 
         if (!empty($search)) {
+            $escaped = '%' . addcslashes(trim($search), '%_\\') . '%';
             $sql .= " AND (pd.title ILIKE :search1 OR pd.request_code ILIKE :search2)";
-            $params['search1'] = "%{$search}%";
-            $params['search2'] = "%{$search}%";
+            $params['search1'] = $escaped;
+            $params['search2'] = $escaped;
         }
 
         $sql .= " ORDER BY pd.created_at DESC";

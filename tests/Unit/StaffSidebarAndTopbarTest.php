@@ -127,7 +127,7 @@ class StaffSidebarAndTopbarTest {
             'Antrean Dokumen',
             'Ajukan Dokumen',
             'Pengajuan Saya',
-            'Pengajuan Masal',
+            'Pengajuan Massal',
             'Arsip Surat',
             'Permintaan Dosen',
             'Template Surat',

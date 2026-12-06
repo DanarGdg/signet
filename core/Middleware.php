@@ -17,15 +17,12 @@ class Middleware {
         if ($middlewareName === 'auth') {
             if (!Session::has('user')) {
                 if (self::isAjaxRequest()) {
-                    http_response_code(401);
-                    header('Content-Type: application/json; charset=utf-8');
-                    echo json_encode([
+                    self::jsonError(401, [
                         'ok'      => false,
                         'status'  => 'error',
                         'error'   => 'Sesi Anda telah berakhir. Silakan muat ulang halaman dan masuk kembali.',
                         'message' => 'Sesi Anda telah berakhir. Silakan muat ulang halaman dan masuk kembali.',
                     ]);
-                    exit;
                 }
                 Flash::set('warning', 'Silakan masuk terlebih dahulu untuk mengakses halaman tersebut.');
                 (new Response())->redirect('/login');
@@ -45,15 +42,12 @@ class Middleware {
 
             if (!in_array($userRole, $requiredRoles, true)) {
                 if (self::isAjaxRequest()) {
-                    http_response_code(403);
-                    header('Content-Type: application/json; charset=utf-8');
-                    echo json_encode([
+                    self::jsonError(403, [
                         'ok'      => false,
                         'status'  => 'error',
                         'error'   => 'Anda tidak memiliki hak akses untuk tindakan ini.',
                         'message' => 'Anda tidak memiliki hak akses untuk tindakan ini.',
                     ]);
-                    exit;
                 }
                 http_response_code(403);
                 $viewPath = BASE_PATH . '/app/Views/errors/403.php';
@@ -67,6 +61,27 @@ class Middleware {
         }
 
         if ($middlewareName === 'csrf') {
+            if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST' && empty($_POST) && empty($_FILES)) {
+                $contentLength = (int) ($_SERVER['CONTENT_LENGTH'] ?? 0);
+                $postMaxBytes = self::parseIniBytes((string) ini_get('post_max_size'));
+                if ($contentLength > 0 && $postMaxBytes > 0 && $contentLength > $postMaxBytes) {
+                    $sizeMsg = 'Ukuran total unggahan melebihi batas maksimal server (' . ini_get('post_max_size') . '). Kurangi jumlah atau ukuran berkas lalu coba lagi.';
+                    if (self::isAjaxRequest()) {
+                        self::jsonError(413, [
+                            'ok'      => false,
+                            'success' => false,
+                            'status'  => 'error',
+                            'error'   => $sizeMsg,
+                            'message' => $sizeMsg,
+                        ]);
+                    }
+                    Flash::set('danger', $sizeMsg);
+                    $referer = $_SERVER['HTTP_REFERER'] ?? '/dashboard';
+                    (new Response())->redirect($referer);
+                    exit;
+                }
+            }
+
             $token = $_POST['_csrf_token']
                 ?? $_SERVER['HTTP_X_CSRF_TOKEN']
                 ?? null;
@@ -85,15 +100,12 @@ class Middleware {
 
             if (empty($sessionToken) || empty($token) || !hash_equals($sessionToken, (string) $token)) {
                 if (self::isAjaxRequest()) {
-                    http_response_code(403);
-                    header('Content-Type: application/json; charset=utf-8');
-                    echo json_encode([
+                    self::jsonError(403, [
                         'ok'      => false,
                         'status'  => 'error',
                         'error'   => 'Token keamanan (CSRF) kedaluwarsa. Silakan muat ulang halaman lalu coba lagi.',
                         'message' => 'Token CSRF tidak valid atau sesi Anda telah berakhir. Silakan muat ulang halaman.',
                     ]);
-                    exit;
                 }
 
                 Flash::set('danger', 'Validasi keamanan formulir gagal (CSRF mismatch). Silakan coba kembali.');
@@ -102,5 +114,28 @@ class Middleware {
                 exit;
             }
         }
+    }
+
+    /** @param array<string, mixed> $payload */
+    private static function jsonError(int $status, array $payload): never {
+        http_response_code($status);
+        header('Content-Type: application/json; charset=utf-8');
+        echo json_encode($payload);
+        exit;
+    }
+
+    private static function parseIniBytes(string $val): int {
+        $val = trim($val);
+        if ($val === '' || $val === '0') {
+            return 0;
+        }
+        $unit = strtolower(substr($val, -1));
+        $num  = (int) $val;
+        return match ($unit) {
+            'g' => $num * 1024 * 1024 * 1024,
+            'm' => $num * 1024 * 1024,
+            'k' => $num * 1024,
+            default => $num,
+        };
     }
 }

@@ -82,6 +82,7 @@ $router->get('/staff/queue/completed', [\App\Controllers\Staff\DocumentQueueCont
 $router->get('/staff/queue/rejected', [\App\Controllers\Staff\DocumentQueueController::class, 'rejected'], ['auth', 'role:staff_tu']);
 $router->get('/staff/dashboard', [\App\Controllers\Staff\BerandaController::class, 'index'], ['auth', 'role:staff_tu']);
 $router->get('/staff/submissions/create', [\App\Controllers\Staff\SubmissionController::class, 'create'], ['auth', 'role:staff_tu']);
+$router->post('/staff/submissions/validate-pdf', [\App\Controllers\Staff\SubmissionController::class, 'validatePdf'], ['auth', 'role:staff_tu', 'csrf']);
 $router->post('/staff/submissions/store', [\App\Controllers\Staff\SubmissionController::class, 'store'], ['auth', 'role:staff_tu', 'csrf']);
 $router->get('/staff/submissions/applicants', [\App\Controllers\Staff\SubmissionController::class, 'applicants'], ['auth', 'role:staff_tu']);
 
@@ -105,7 +106,6 @@ $router->post('/staff/pengajuan/{id}/tarik', [\App\Controllers\Staff\PengajuanSa
 // API Endpoints for interactive staff queue
 $router->get('/api/staff/queue', [\App\Controllers\Staff\DocumentQueueController::class, 'apiQueue'], ['auth', 'role:staff_tu']);
 $router->get('/api/staff/documents/{id}', [\App\Controllers\Staff\DocumentQueueController::class, 'apiDetail'], ['auth', 'role:staff_tu']);
-$router->post('/api/staff/documents/batch', [\App\Controllers\Staff\DocumentActionController::class, 'batchAction'], ['auth', 'role:staff_tu', 'csrf']);
 
 $router->post('/staff/documents/{id}/forward', [\App\Controllers\Staff\DocumentActionController::class, 'forward'], ['auth', 'role:staff_tu', 'csrf']);
 $router->post('/staff/documents/{id}/reject', [\App\Controllers\Staff\DocumentActionController::class, 'reject'], ['auth', 'role:staff_tu', 'csrf']);
@@ -129,6 +129,7 @@ $router->get('/staff/templates', [\App\Controllers\Staff\TemplateController::cla
 $router->post('/staff/templates/upload', [\App\Controllers\Staff\TemplateController::class, 'upload'], ['auth', 'role:staff_tu', 'csrf']);
 $router->get('/staff/templates/{id}/versions', [\App\Controllers\Staff\TemplateController::class, 'versions'], ['auth', 'role:staff_tu']);
 $router->post('/staff/templates/{id}/versions/upload', [\App\Controllers\Staff\TemplateController::class, 'uploadVersion'], ['auth', 'role:staff_tu', 'csrf']);
+// Alias kompatibilitas untuk rute kanonik /staff/templates/{id}/versions/upload
 $router->post('/staff/templates/{id}/upload-version', [\App\Controllers\Staff\TemplateController::class, 'uploadVersion'], ['auth', 'role:staff_tu', 'csrf']);
 $router->post('/staff/templates/{id}/versions/{versionId}/activate', [\App\Controllers\Staff\TemplateController::class, 'activateVersion'], ['auth', 'role:staff_tu', 'csrf']);
 $router->get('/staff/templates/{id}/download', [\App\Controllers\Staff\TemplateController::class, 'download'], ['auth', 'role:staff_tu']);
