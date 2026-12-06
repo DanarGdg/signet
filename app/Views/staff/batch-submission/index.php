@@ -501,16 +501,20 @@ function renderWorkflowSteps() {
     });
 
     const valid = isWorkflowValid();
+    const hasSignStep = currentWorkflowSteps.some(step => step.action === 'sign');
     document.getElementById('stepValidationText').textContent = valid
         ? `Alur berisi ${currentWorkflowSteps.length} langkah dari pejabat unit yang tersedia.`
-        : 'Lengkapi pejabat aktif untuk setiap langkah alur.';
+        : (!hasSignStep && currentWorkflowSteps.length > 0
+            ? 'Tambahkan minimal 1 langkah Tanda Tangan pada alur pengajuan.'
+            : 'Lengkapi pejabat aktif untuk setiap langkah alur.');
     document.getElementById('stepValidationBanner').classList.toggle('invalid', !valid);
 }
 
 function isWorkflowValid() {
     return currentWorkflowSteps.length > 0
         && currentWorkflowSteps.length <= 8
-        && currentWorkflowSteps.every(step => Number(step.positionId) > 0 && ['sign', 'verify'].includes(step.action));
+        && currentWorkflowSteps.every(step => Number(step.positionId) > 0 && ['sign', 'verify'].includes(step.action))
+        && currentWorkflowSteps.some(step => step.action === 'sign');
 }
 
 function updateStepPosition(index, positionId) {

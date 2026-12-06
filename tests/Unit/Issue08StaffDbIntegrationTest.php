@@ -165,8 +165,8 @@ class Issue08StaffDbIntegrationTest {
         if (str_contains($html, 'Menampilkan 5 dari 5 dokumen')) {
             throw new RuntimeException("Jumlah templat statis 'Menampilkan 5 dari 5 dokumen' masih ada.");
         }
-        if (!str_contains($html, 'Menampilkan 1 dari 14 dokumen')) {
-            throw new RuntimeException("Jumlah templat dinamis 'Menampilkan 1 dari 14 dokumen' tidak ditemukan.");
+        if (!str_contains($html, 'Menampilkan 1 dari 14 template')) {
+            throw new RuntimeException("Jumlah templat dinamis 'Menampilkan 1 dari 14 template' tidak ditemukan.");
         }
         if (str_contains($html, 'Jurusan Teknik Informatika dan Komputer')) {
             throw new RuntimeException("Nama unit akademik hardcoded 'Jurusan Teknik Informatika dan Komputer' masih ada.");
