@@ -332,7 +332,7 @@ try {
     if ($lecturerRow !== false) {
         check($lecturerRow['role'] === 'dosen', 'fixture Dosen TK01 authenticates as dosen');
         check((string) $lecturerRow['nip'] === '199001012020011970', 'fixture Dosen TK01 has the expected NIP');
-        check((int) $lecturerRow['academic_unit_id'] === 5011, 'fixture Dosen TK01 belongs to Prodi TK01');
+        check((int) $lecturerRow['academic_unit_id'] === 501, 'fixture Dosen TK01 belongs to Jurusan JTK');
     }
 
     // Fixture document types exercise all three explicit review scopes.

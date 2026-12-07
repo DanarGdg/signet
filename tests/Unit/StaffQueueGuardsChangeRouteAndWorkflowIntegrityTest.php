@@ -399,7 +399,7 @@ PHP, '.tmp_t03_cr_');
 
             $stmtL = $this->db->prepare("
                 INSERT INTO lecturers (user_id, nip, name, position, academic_unit_id, created_at, updated_at)
-                VALUES (:uid, :nip, :name, 'Dosen Nonaktif Uji', 2, NOW(), NOW())
+                VALUES (:uid, :nip, :name, 'Dosen Nonaktif Uji', 1, NOW(), NOW())
             ");
             $stmtL->execute([
                 'uid'  => $inactiveDosenUid,
@@ -1014,7 +1014,7 @@ PHP, '.tmp_t03_nover_');
             'applicant_user_id' => 3,
         ]);
         $this->assertTrue((int) ($dsn['user_id'] ?? 0) === 3, 'resolveSubmitter dosen user_id=3 harus mengembalikan user_id=3 (bukan l.id=3). Got: ' . json_encode($dsn));
-        $this->assertTrue(array_key_exists('academic_unit_id', $dsn) && (int) $dsn['academic_unit_id'] === 2, 'resolveSubmitter dosen harus menyertakan academic_unit_id=2.');
+        $this->assertTrue(array_key_exists('academic_unit_id', $dsn) && (int) $dsn['academic_unit_id'] === 1, 'resolveSubmitter dosen harus menyertakan academic_unit_id=1.');
 
         // 3. Tabrakan l.id = 1 (user_id = 3): ketika applicant_user_id = 1 (bukan dosen) dicari sebagai dosen,
         //    tidak boleh mengembalikan baris lecturers dengan l.id = 1 (user_id = 3)

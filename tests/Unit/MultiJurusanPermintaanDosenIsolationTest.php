@@ -322,7 +322,7 @@ class MultiJurusanPermintaanDosenIsolationTest {
     private function createStaffFixture(int $jurusanUnitId): array {
         $suffix = bin2hex(random_bytes(4));
         $email = "test.staff.{$suffix}@politeknik.ac.id";
-        $nip = '8888' . substr((string) time(), -6) . rand(10, 99);
+        $nip = '8888' . str_pad((string) random_int(0, 9999999999), 10, '0', STR_PAD_LEFT);
 
         $stmtUser = $this->db->prepare("INSERT INTO users (email, password, role, is_active) VALUES (:email, 'hash', 'staff_tu', 1) RETURNING id");
         $stmtUser->execute(['email' => $email]);
