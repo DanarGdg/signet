@@ -725,7 +725,7 @@ async function main() {
     const payload = {
         status: 'success',
         has_markers: missing.length === 0,
-        has_ttd: TOKENS.some(([key]) => key.startsWith('ttd_') && !!markers[key]),
+        has_ttd: TOKENS.some(([key]) => (key === 'ttd' || key.startsWith('ttd_')) && !!markers[key]),
         has_qr: !!markers.qr_verifikasi,
         markers,
         missing,

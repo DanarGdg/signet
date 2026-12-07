@@ -501,6 +501,7 @@ CREATE TABLE approval_routes (
     role_label VARCHAR(100) NOT NULL,
     action_type VARCHAR(20) NOT NULL DEFAULT 'verify' CHECK (action_type IN ('verify', 'sign')),
     assigned_user_id INT NULL,
+    signature_marker VARCHAR(50) NULL,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT fk_approval_routes_type FOREIGN KEY (document_type_id)
         REFERENCES document_types(id) ON DELETE CASCADE ON UPDATE CASCADE,
@@ -518,6 +519,7 @@ COMMENT ON COLUMN approval_routes.role_type IS 'Peran fungsional alur';
 COMMENT ON COLUMN approval_routes.role_label IS 'Label sebutan (Staff TU, Kaprodi, Kajur)';
 COMMENT ON COLUMN approval_routes.action_type IS 'Aksi: ACC atau Tanda Tangan';
 COMMENT ON COLUMN approval_routes.assigned_user_id IS 'Akun dosen/pejabat default (users.id)';
+COMMENT ON COLUMN approval_routes.signature_marker IS 'Slot penanda tanda tangan eksplisit untuk langkah sign (mis. {{ttd_1}}, {{ttd_2}}, {{ttd}})';
 
 -- ----------------------------------------------------------------------------
 -- 16. Dokumen Transaksi Utama
@@ -630,6 +632,7 @@ CREATE TABLE document_approval_steps (
     role_type VARCHAR(20) NOT NULL DEFAULT 'verifikator' CHECK (role_type IN ('staff_tu', 'verifikator', 'penandatangan')),
     role_label VARCHAR(100) NOT NULL,
     action_type VARCHAR(20) NOT NULL DEFAULT 'verify' CHECK (action_type IN ('verify', 'sign')),
+    signature_marker VARCHAR(50) NULL,
     status VARCHAR(20) NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'approved', 'rejected')),
     rejection_reason TEXT NULL,
     decision_note TEXT NULL,
@@ -653,6 +656,7 @@ COMMENT ON COLUMN document_approval_steps.approver_user_id IS 'Akun dosen/pejaba
 COMMENT ON COLUMN document_approval_steps.role_type IS 'Peran alur';
 COMMENT ON COLUMN document_approval_steps.role_label IS 'Label jabatan pejabat (Staff TU, Kaprodi, Kajur)';
 COMMENT ON COLUMN document_approval_steps.action_type IS 'Aksi: ACC atau Tanda Tangan';
+COMMENT ON COLUMN document_approval_steps.signature_marker IS 'Slot penanda tanda tangan eksplisit untuk langkah sign (mis. {{ttd_1}}, {{ttd_2}}, {{ttd}})';
 COMMENT ON COLUMN document_approval_steps.status IS 'Status tahapan ini';
 COMMENT ON COLUMN document_approval_steps.rejection_reason IS 'Alasan penolakan / koreksi revisi jika ditolak';
 COMMENT ON COLUMN document_approval_steps.decision_note IS 'Catatan persetujuan opsional dari verifikator';

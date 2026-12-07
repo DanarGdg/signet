@@ -2346,7 +2346,8 @@ class DocumentWorkflow {
             SELECT d.id, d.file_path, d.submission_code, d.current_step,
                    d.applicant_type, d.applicant_user_id, d.applicant_academic_unit_id, d.letter_number,
                    dt.requires_letter_number,
-                   das.role_label
+                   das.role_label,
+                   das.signature_marker
             FROM documents d
             JOIN document_types dt ON dt.id = d.document_type_id
             JOIN document_approval_steps das
@@ -2381,7 +2382,9 @@ class DocumentWorkflow {
                 (string) $doc['role_label'],
                 $signerUserId,
                 $sourcePdfPath,
-                $previewPath
+                $previewPath,
+                '',
+                isset($doc['signature_marker']) ? (string) $doc['signature_marker'] : null
             );
 
             $pdfBytes = file_get_contents($previewPath);

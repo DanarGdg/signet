@@ -37,7 +37,8 @@ class DocumentStampingService {
             $sourcePdfPath,
             $outputAbsPath,
             $allocatedLetterNumber,
-            'final'
+            'final',
+            isset($step['signature_marker']) ? (string) $step['signature_marker'] : null
         );
 
         $finalSha256 = hash_file('sha256', $outputAbsPath);
@@ -78,7 +79,8 @@ class DocumentStampingService {
             $sourcePdfPath,
             $outputAbsPath,
             '',
-            'intermediate'
+            'intermediate',
+            isset($step['signature_marker']) ? (string) $step['signature_marker'] : null
         );
 
         $sha256 = hash_file('sha256', $outputAbsPath);
@@ -104,8 +106,10 @@ class DocumentStampingService {
         int $signerUserId,
         string $sourcePdfPath,
         string $outputAbsPath,
-        string $previewLetterNumber = ''
+        string $previewLetterNumber = '',
+        ?string $explicitSignatureMarker = null
     ): void {
+        $resolvedExplicit = $explicitSignatureMarker ?? (isset($doc['signature_marker']) ? (string) $doc['signature_marker'] : null);
         self::stampToOutputPath(
             $db,
             $doc,
@@ -114,12 +118,13 @@ class DocumentStampingService {
             $sourcePdfPath,
             $outputAbsPath,
             '',
-            'preview'
+            'preview',
+            $resolvedExplicit
         );
     }
 
     /**
-     * Helper bersama untuk pemindaian marker ({{ttd_*}}, {{qr_verifikasi}}, {{nomor_surat}})
+     * Helper bersama untuk pemindaian marker ({{ttd}}, {{ttd_*}}, {{qr_verifikasi}}, {{nomor_surat}})
      * dan penempelan stempel PDF melalui PdfSigner::stamp().
      *
      * @param 'preview'|'intermediate'|'final' $mode
@@ -132,10 +137,14 @@ class DocumentStampingService {
         string $sourcePdfPath,
         string $outputAbsPath,
         string $letterNumber,
-        string $mode
+        string $mode,
+        ?string $explicitSignatureMarker = null
     ): void {
         $isPreview = ($mode === 'preview');
-        $signatureMarker = DocumentType::signatureMarkerForRole($roleLabel);
+        $trimmedExplicit = trim((string) ($explicitSignatureMarker ?? ''));
+        $signatureMarker = $trimmedExplicit !== ''
+            ? $trimmedExplicit
+            : DocumentType::signatureMarkerForRole($roleLabel);
         $expectedMarkers = [$signatureMarker];
         if ($mode === 'final') {
             $expectedMarkers[] = '{{qr_verifikasi}}';
