@@ -19,12 +19,6 @@ use App\Helpers\AuditLog;
  * Sesuai Desain Figma Wrapper #277:1250, #244:2, & #255:1344, ADR 0003, dan ADR 0008.
  */
 class DocumentTypeController extends Controller {
-    public const TTD_MARKER_ROLE_MAP = [
-        'kajur' => 'Kajur',
-        'kaprodi' => 'Kaprodi',
-        'sekjur' => 'Sekretaris Jurusan',
-        'sekretaris_jurusan' => 'Sekretaris Jurusan',
-    ];
 
     /**
      * Mengevaluasi hak akses Staff TU Jurusan untuk seluruh aksi Jenis Dokumen (HTML & AJAX).
@@ -153,7 +147,7 @@ class DocumentTypeController extends Controller {
             'units'            => $typeModel->getManagedUnits((int) $user['academic_unit_id']),
             'defaultUnitId'    => (int) $user['academic_unit_id'],
             'defaultUnitType'  => (string) ($user['academic_unit_type'] ?? 'jurusan'),
-            'structuralRoles'  => $typeModel->getStructuralRoleOptions(),
+            'structuralRoles'  => $typeModel->getRouteRoleOptions(),
         ], 'staff');
     }
 
@@ -212,6 +206,7 @@ class DocumentTypeController extends Controller {
                 'academic_unit_id'    => $academicUnitId,
                 'workflow_steps'      => (array) $request->input('workflow_steps', []),
                 'workflow_actions'    => (array) $request->input('workflow_actions', []),
+                'workflow_markers'    => (array) $request->input('workflow_markers', []),
             ], $this->extractRulesPayload($request)));
         } catch (\InvalidArgumentException $e) {
             $this->cleanupStoredTemplate($uploadedTemplate);
@@ -298,7 +293,7 @@ class DocumentTypeController extends Controller {
             ],
             'type'            => $type,
             'units'           => $typeModel->getManagedUnits((int) $user['academic_unit_id']),
-            'structuralRoles' => $typeModel->getStructuralRoleOptions(),
+            'structuralRoles' => $typeModel->getRouteRoleOptions(),
         ], 'staff');
     }
 
@@ -363,6 +358,7 @@ class DocumentTypeController extends Controller {
                 'academic_unit_id'    => $academicUnitId,
                 'workflow_steps'      => (array) $request->input('workflow_steps', []),
                 'workflow_actions'    => (array) $request->input('workflow_actions', []),
+                'workflow_markers'    => (array) $request->input('workflow_markers', []),
             ], $this->extractRulesPayload($request)), $managedUnitIds);
         } catch (\InvalidArgumentException $e) {
             $this->cleanupStoredTemplate($uploadedTemplate);
@@ -501,22 +497,35 @@ class DocumentTypeController extends Controller {
     }
 
     /**
-     * Validasi alur persetujuan dan kompatibilitas penanda template (Figma Frame #257:1637).
-     * Mencegah penyimpanan jika terdapat jabatan ganda atau konflik penanda template.
+     * Validasi alur persetujuan dan kecocokan ketat 1-ke-1 penanda tanda tangan template.
+     * - Mengizinkan multi-langkah peran `Dosen` (verifikator maupun penandatangan), menolak duplikasi jabatan struktural.
+     * - Memvalidasi keunikan slot `signature_marker` per langkah `Tanda Tangan`.
+     * - Memblokir jika himpunan penanda tanda tangan pada berkas `.docx` / `template_markers`
+     *   tidak cocok 1-ke-1 dengan himpunan `signature_marker` langkah `Tanda Tangan` (atau `{{ttd}}` untuk jalur `dosen`).
      *
      * @param Request $request
      * @return string|null Pesan error jika tidak valid, null jika valid.
      */
     public function validateWorkflowStepsAndMarkers(Request $request): ?string {
-        $workflowSteps = (array) $request->input('workflow_steps', []);
-        if (!empty($workflowSteps)) {
+        $reviewScope = strtolower(trim((string) $request->input('review_scope', '')));
+        $isDirectDosen = $reviewScope === DocumentType::REVIEW_SCOPE_DOSEN;
+
+        $workflowSteps = array_values((array) $request->input('workflow_steps', []));
+        $workflowActions = array_values((array) $request->input('workflow_actions', []));
+        $workflowMarkers = array_values((array) $request->input('workflow_markers', []));
+
+        // 1. Validasi duplikasi jabatan struktural (kecualikan peran generik 'Dosen')
+        if (!$isDirectDosen && !empty($workflowSteps)) {
             $seen = [];
             foreach ($workflowSteps as $rawStep) {
                 $role = trim((string) $rawStep);
-                if ($role === '') {
+                if ($role === '' || $role === DocumentType::NO_TU_REVIEW_LABEL) {
                     continue;
                 }
                 $key = mb_strtolower($role);
+                if ($key === mb_strtolower(DocumentType::ROLE_DOSEN)) {
+                    continue;
+                }
                 if (isset($seen[$key])) {
                     return 'Alur tidak valid: jabatan ganda. Jabatan "' . $role . '" sudah ada di alur ini.';
                 }
@@ -524,58 +533,69 @@ class DocumentTypeController extends Controller {
             }
         }
 
-        // Periksa penanda template (markers) menggunakan FileUpload::extractMarkers
-        $templateMarkers = trim((string) $request->input('template_markers', ''));
-        $markersList = FileUpload::extractMarkers($templateMarkers);
-        foreach (array_filter(array_map('trim', explode(',', $templateMarkers))) as $rawMarker) {
-            if (!in_array($rawMarker, $markersList, true)) {
-                $markersList[] = $rawMarker;
+        // 2. Hitung himpunan slot signature_marker yang diharapkan oleh rute melalui domain helper
+        if ($isDirectDosen) {
+            $expectedMarkers = [DocumentType::MARKER_SINGLE_TTD];
+        } else {
+            $normalized = DocumentType::normalizeWorkflowRouteSteps($workflowSteps, $workflowActions, $workflowMarkers);
+            if ($normalized['error'] !== null) {
+                return $normalized['error'];
             }
+            $expectedMarkers = $normalized['expected_markers'];
         }
 
+        // 3. Pindai penanda pada berkas .docx yang diunggah (atau input template_markers)
+        $hasUploadedDocx = false;
+        $sourceMarkers = [];
         $tmpTemplatePath = (string) ($_FILES['template_file']['tmp_name'] ?? '');
         if ($tmpTemplatePath !== '' && (PHP_SAPI === 'cli' ? is_file($tmpTemplatePath) : is_uploaded_file($tmpTemplatePath))) {
+            $hasUploadedDocx = true;
             try {
-                $fileMarkers = FileUpload::extractDocxMarkers($tmpTemplatePath);
-                $markersList = array_values(array_unique(array_merge($markersList, $fileMarkers)));
+                $sourceMarkers = FileUpload::extractDocxMarkers($tmpTemplatePath);
             } catch (\InvalidArgumentException | \RuntimeException $e) {
                 return $e->getMessage();
             }
         }
 
-        $workflowActions = (array) $request->input('workflow_actions', []);
-        $effectiveWorkflowSteps = array_values(array_filter(
-            array_map(static fn($s): string => trim((string) $s), $workflowSteps),
-            static fn(string $s): bool => $s !== '' && $s !== 'Tanpa Pemeriksaan TU'
-        ));
-        if (!empty($effectiveWorkflowSteps)) {
-            foreach ($markersList as $marker) {
-                $normalized = mb_strtolower(trim((string) $marker, "{}\t\n\r "));
-                if (!str_starts_with($normalized, 'ttd_')) {
-                    continue;
-                }
-                $roleSlug = substr($normalized, 4);
-                if ($roleSlug === '' || $roleSlug === 'saya' || $roleSlug === 'dosen') {
-                    continue;
-                }
-                $expectedRole = self::TTD_MARKER_ROLE_MAP[$roleSlug] ?? ucwords(str_replace('_', ' ', $roleSlug));
-
-                $hasSigner = false;
-                foreach ($workflowSteps as $idx => $step) {
-                    $action = strtolower(trim((string) ($workflowActions[$idx] ?? 'sign')));
-                    if ($action !== 'sign') {
-                        continue;
-                    }
-                    if (stripos((string) $step, $expectedRole) !== false) {
-                        $hasSigner = true;
-                        break;
-                    }
-                }
-                if (!$hasSigner) {
-                    $formattedMarker = '{{' . $normalized . '}}';
-                    return 'Penanda tidak cocok: ' . $formattedMarker . ' ada di template tetapi tidak ada langkah Tanda Tangan untuk ' . $expectedRole . '.';
+        $templateMarkersInput = trim((string) $request->input('template_markers', ''));
+        if (!$hasUploadedDocx && $templateMarkersInput !== '') {
+            $sourceMarkers = FileUpload::extractMarkers($templateMarkersInput);
+            foreach (array_filter(array_map('trim', explode(',', $templateMarkersInput))) as $rawMarker) {
+                if (!in_array($rawMarker, $sourceMarkers, true)) {
+                    $sourceMarkers[] = $rawMarker;
                 }
             }
+        }
+
+        if (!$hasUploadedDocx && $templateMarkersInput === '') {
+            return null;
+        }
+
+        $actualSigMarkers = [];
+        foreach ($sourceMarkers as $marker) {
+            $normalizedMarker = strtolower(trim((string) $marker));
+            if (preg_match(DocumentType::ANY_TTD_PATTERN, $normalizedMarker) === 1) {
+                if (!in_array($normalizedMarker, $actualSigMarkers, true)) {
+                    $actualSigMarkers[] = $normalizedMarker;
+                }
+            }
+        }
+
+        if (!$isDirectDosen && empty($workflowSteps) && empty($expectedMarkers)) {
+            $expectedMarkers = ['{{ttd_1}}'];
+        }
+
+        $unexpectedMarkers = array_values(array_diff($actualSigMarkers, $expectedMarkers));
+        if (!empty($unexpectedMarkers)) {
+            return 'Penanda tidak cocok: ' . implode(', ', $unexpectedMarkers)
+                . ' ada di template tetapi tidak sesuai dengan slot langkah Tanda Tangan pada alur ('
+                . (empty($expectedMarkers) ? 'tidak ada langkah Tanda Tangan' : implode(', ', $expectedMarkers)) . ').';
+        }
+
+        $missingMarkers = array_values(array_diff($expectedMarkers, $actualSigMarkers));
+        if (!empty($missingMarkers)) {
+            return 'Penanda tidak cocok: slot ' . implode(', ', $missingMarkers)
+                . ' wajib ada di template sesuai langkah Tanda Tangan pada alur.';
         }
 
         return null;

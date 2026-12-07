@@ -202,8 +202,26 @@ class DocumentWorkflow {
                 $stmtBlueprint->execute(['type_id' => $typeId]);
                 $routeSteps = $stmtBlueprint->fetchAll(PDO::FETCH_ASSOC);
                 if (!empty($routeSteps)) {
+                    $signRawMarkers = [];
+                    if ($routeType === 'pejabat') {
+                        foreach ($routeSteps as $rStep) {
+                            if (($rStep['action_type'] ?? '') === 'sign') {
+                                $signRawMarkers[] = $rStep['signature_marker'] ?? null;
+                            }
+                        }
+                    }
+                    $resolvedBlueprintMarkers = $routeType === 'pejabat'
+                        ? \App\Models\DocumentType::assignNumberedSignatureMarkers($signRawMarkers)
+                        : [];
+                    $blueprintSignIdx = 0;
+
                     foreach ($routeSteps as $idx => &$rStep) {
                         $rStep['step_order'] = $idx + 1;
+                        if ($routeType === 'pejabat') {
+                            $rStep['signature_marker'] = (($rStep['action_type'] ?? '') === 'sign')
+                                ? ($resolvedBlueprintMarkers[$blueprintSignIdx++] ?? null)
+                                : null;
+                        }
                     }
                     unset($rStep);
                 }
@@ -243,8 +261,11 @@ class DocumentWorkflow {
                     $approverUid = self::resolveApprovalStepUserId($db, $step, $applicantUnits, false);
 
                     $step['approver_user_id'] = $approverUid;
+                    $actionType = (string) ($step['action_type'] ?? 'verify');
+                    $rawMarker = isset($step['signature_marker']) ? strtolower(trim((string) $step['signature_marker'])) : '';
+                    $signatureMarker = ($actionType === 'sign' && $rawMarker !== '') ? $rawMarker : null;
+                    $step['signature_marker'] = $signatureMarker;
 
-                    $actionType = $step['action_type'] ?? 'verify';
                     $stmtStep->execute([
                         'doc_id'           => $documentId,
                         'order'            => (int) $step['step_order'],
@@ -252,7 +273,7 @@ class DocumentWorkflow {
                         'role_type'        => $step['role_type'] ?? 'verifikator',
                         'role_label'       => $step['role_label'] ?? 'Pemeriksa',
                         'action_type'      => $actionType,
-                        'signature_marker' => $actionType === 'sign' ? ($step['signature_marker'] ?? null) : null,
+                        'signature_marker' => $signatureMarker,
                     ]);
                 }
                 unset($step);
@@ -835,10 +856,10 @@ class DocumentWorkflow {
                     throw new \RuntimeException("Tahap {$stLabel} (langkah {$stOrder}) belum memiliki personil Dosen/Pejabat konkret. Pilih personil melalui Ubah Alur sebelum meneruskan dokumen.");
                 }
                 if (($st['action_type'] ?? '') === 'sign') {
-                    $marker = trim((string) ($st['signature_marker'] ?? ''));
-                    if ($marker === '') {
-                        $marker = \App\Models\DocumentType::signatureMarkerForRole($stLabel);
-                    }
+                    $marker = \App\Models\DocumentType::assertValidSignatureMarker(
+                        isset($st['signature_marker']) ? (string) $st['signature_marker'] : null,
+                        "Tahap {$stLabel} (langkah {$stOrder}) belum memiliki slot penanda yang valid"
+                    );
                     if (in_array($marker, $allSignMarkers, true)) {
                         throw new \RuntimeException("Slot penanda {$marker} tidak boleh digunakan oleh lebih dari satu langkah tanda tangan.");
                     }
@@ -1928,6 +1949,11 @@ class DocumentWorkflow {
                 throw new \InvalidArgumentException("Langkah persetujuan urutan {$stepOrder} tidak ditemukan.");
             }
 
+            \App\Models\DocumentType::assertValidSignatureMarker(
+                isset($step['signature_marker']) ? (string) $step['signature_marker'] : null,
+                "Langkah tanda tangan urutan {$stepOrder} tidak memiliki slot penanda yang valid"
+            );
+
             // 3. Mutasi status tahapan persetujuan menjadi approved
             $updStep = $db->prepare("
                 UPDATE document_approval_steps
@@ -2503,6 +2529,11 @@ class DocumentWorkflow {
             throw new \InvalidArgumentException('Dokumen tidak lagi menunggu tanda tangan Anda.');
         }
 
+        \App\Models\DocumentType::assertValidSignatureMarker(
+            isset($doc['signature_marker']) ? (string) $doc['signature_marker'] : null,
+            'Pratinjau tanda tangan ditolak'
+        );
+
         $sourcePdfPath = self::resolveStoredFilePath((string) $doc['file_path']);
         if ($sourcePdfPath === null) {
             throw new \RuntimeException('Berkas PDF dokumen tidak ditemukan untuk pratinjau tanda tangan.');
@@ -2517,7 +2548,6 @@ class DocumentWorkflow {
             DocumentStampingService::stampPreviewDocument(
                 $db,
                 $doc,
-                (string) $doc['role_label'],
                 $signerUserId,
                 $sourcePdfPath,
                 $previewPath

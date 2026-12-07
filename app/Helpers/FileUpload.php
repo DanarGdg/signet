@@ -916,7 +916,7 @@ class FileUpload {
      * Ekstraksi seluruh tag penanda sistem ({{marker_name}}) dari konten string atau berkas.
      *
      * @param string $content Konten teks atau string
-     * @return array Daftar unik tag penanda yang ditemukan (e.g. ['{{nomor_surat}}', '{{ttd_kajur}}'])
+     * @return array Daftar unik tag penanda yang ditemukan (e.g. ['{{nomor_surat}}', '{{ttd_1}}'])
      */
     public static function extractMarkers(string $content): array {
         if (empty($content)) {

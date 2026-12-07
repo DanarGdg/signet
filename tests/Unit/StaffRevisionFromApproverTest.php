@@ -90,7 +90,7 @@ class StaffRevisionFromApproverTest {
                 applicant_academic_unit_id, created_by, status, current_step, file_path, created_at, updated_at
             ) VALUES (
                 :code, :dt_id, 'Dokumen Uji Revisi Pejabat Awal', 'pejabat', 'mahasiswa', :app_uid,
-                :unit_id, :created_by, 'checking_staff', 0, 'storage/uploads/documents/test_v1.pdf', NOW(), NOW()
+                :unit_id, :created_by, 'checking_staff', 0, 'storage/templates/template_surat_aktif_jtik.pdf', NOW(), NOW()
             )
             RETURNING id
         ");
@@ -106,17 +106,17 @@ class StaffRevisionFromApproverTest {
 
         $this->db->prepare("
             INSERT INTO document_versions (document_id, version_number, file_path, file_size, uploaded_by, change_notes, is_final, created_at)
-            VALUES (:doc_id, 1, 'storage/uploads/documents/test_v1.pdf', 1024, :uid, 'Versi awal', 0, NOW())
+            VALUES (:doc_id, 1, 'storage/templates/template_surat_aktif_jtik.pdf', 1024, :uid, 'Versi awal', 0, NOW())
         ")->execute(['doc_id' => $docId, 'uid' => $studentUserId]);
 
         $this->db->prepare("
-            INSERT INTO document_approval_steps (document_id, step_order, approver_user_id, role_type, role_label, action_type, status, created_at, updated_at)
-            VALUES (:doc_id, 0, :staff_uid, 'staff_tu', 'Staff TU', 'verify', 'pending', NOW(), NOW())
+            INSERT INTO document_approval_steps (document_id, step_order, approver_user_id, role_type, role_label, action_type, signature_marker, status, created_at, updated_at)
+            VALUES (:doc_id, 0, :staff_uid, 'staff_tu', 'Staff TU', 'verify', NULL, 'pending', NOW(), NOW())
         ")->execute(['doc_id' => $docId, 'staff_uid' => $staffUserId]);
 
         $this->db->prepare("
-            INSERT INTO document_approval_steps (document_id, step_order, approver_user_id, role_type, role_label, action_type, status, created_at, updated_at)
-            VALUES (:doc_id, 1, :app_uid, 'penandatangan', 'Kaprodi', 'sign', 'pending', NOW(), NOW())
+            INSERT INTO document_approval_steps (document_id, step_order, approver_user_id, role_type, role_label, action_type, signature_marker, status, created_at, updated_at)
+            VALUES (:doc_id, 1, :app_uid, 'penandatangan', 'Kaprodi', 'sign', '{{ttd_1}}', 'pending', NOW(), NOW())
         ")->execute(['doc_id' => $docId, 'app_uid' => $approverUserId]);
 
         return $docId;
@@ -165,17 +165,18 @@ class StaffRevisionFromApproverTest {
         $this->assert(!empty($queue[0]['has_rejected_step']), 'has_rejected_step harus bernilai truthy untuk revision_from_approver.');
 
         // 4. Staff TU mengunggah perbaikan v2 (append-only)
-        $v2 = DocumentWorkflow::uploadStaffRevision($docId, $staffId, 'storage/uploads/documents/test_v2.pdf', 2048, 'Perbaikan kop surat oleh Staff TU');
+        $v2 = DocumentWorkflow::uploadStaffRevision($docId, $staffId, 'storage/templates/template_surat_aktif_jtik.pdf', 2048, 'Perbaikan kop surat oleh Staff TU');
         $this->assert($v2 === 2, 'Versi perbaikan Staff TU harus menjadi v2.');
 
         // 5. Staff TU mengubah alur (membersihkan langkah rejected sebelumnya)
         $docModel->customizeApprovalRoute($docId, $staffId, [[
-            'step_order'  => 1,
-            'verifier_id' => $dosenId,
-            'role_type'   => 'penandatangan',
-            'role_label'  => 'Kaprodi',
-            'action_type' => 'sign',
-            'status'      => 'pending',
+            'step_order'       => 1,
+            'verifier_id'      => $dosenId,
+            'role_type'        => 'penandatangan',
+            'role_label'       => 'Kaprodi',
+            'action_type'      => 'sign',
+            'signature_marker' => '{{ttd_1}}',
+            'status'           => 'pending',
         ]], 'Penyesuaian alur setelah revisi');
 
         $stepsAfterRoute = array_values(array_filter(

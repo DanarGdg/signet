@@ -104,6 +104,7 @@ class DocumentWorkflowTest {
                 'role_type'         => 'penandatangan',
                 'role_label'        => 'Kajur',
                 'action_type'       => 'sign',
+                'signature_marker'  => '{{ttd_1}}',
             ]
         ];
 
@@ -123,7 +124,7 @@ class DocumentWorkflowTest {
             ],
             $routeSteps,
             1,
-            'uploads/test_draft.pdf',
+            'storage/templates/template_surat_aktif_jtik.pdf',
             120000
         );
         $this->cleanupDocIds[] = $docId;
@@ -184,13 +185,18 @@ class DocumentWorkflowTest {
         // Verifikasi versi berkas ditandai is_final = 1
         $ver = $this->getLatestVersion($docId);
         $this->assertEquals(1, (int)$ver['is_final'], "Versi berkas dokumen final wajib memiliki is_final = 1");
+        $finalAbsPath = BASE_PATH . '/public/' . ltrim((string) ($ver['file_path'] ?? ''), '/');
+        if (is_file($finalAbsPath) && str_contains($finalAbsPath, 'signed_')) {
+            $this->cleanupFiles[] = $finalAbsPath;
+        }
 
-        // Verifikasi rekaman tabel signatures
+        // Verifikasi rekaman tabel signatures (hash SHA-256 aktual berkas PDF final hasil stempel)
         $sig = $this->getSignature($docId);
         $this->assertNotNull($sig, "Rekaman pada tabel signatures wajib ada");
         $this->assertEquals('digital', $sig['signature_type'], "signature_type harus 'digital'");
         $this->assertEquals(4, (int)$sig['user_id'], "user_id penandatangan harus 4");
-        $this->assertEquals($sigHash, $sig['signature_hash'], "signature_hash harus sesuai");
+        $expectedHash = is_file($finalAbsPath) ? (string) hash_file('sha256', $finalAbsPath) : $sigHash;
+        $this->assertEquals($expectedHash, $sig['signature_hash'], "signature_hash harus sesuai dengan SHA-256 berkas PDF final");
     }
 
     /**
@@ -206,7 +212,7 @@ class DocumentWorkflowTest {
         }
         $this->cleanupFiles[] = $absDraftPath;
 
-        // Buat PDF uji dengan penanda {{nomor_surat}}, {{ttd_kajur}}, dan {{qr_verifikasi}}
+        // Buat PDF uji dengan penanda {{nomor_surat}}, {{ttd_1}}, dan {{qr_verifikasi}}
         $pdfLibPath = str_replace('\\', '/', BASE_PATH . '/node_modules/pdf-lib');
         $nodeScript = <<<JS
 const fs = require('fs');
@@ -216,7 +222,7 @@ const { PDFDocument, StandardFonts } = require('{$pdfLibPath}');
     const page = doc.addPage([595, 842]);
     const font = await doc.embedFont(StandardFonts.Helvetica);
     page.drawText('Nomor: {{nomor_surat}}', { x: 100, y: 700, size: 11, font });
-    page.drawText('{{ttd_kajur}}', { x: 360, y: 200, size: 10, font });
+    page.drawText('{{ttd_1}}', { x: 360, y: 200, size: 10, font });
     page.drawText('{{qr_verifikasi}}', { x: 80, y: 120, size: 10, font });
     fs.writeFileSync(process.argv[2], await doc.save());
 })();
@@ -237,6 +243,7 @@ JS;
                 'role_type'        => 'penandatangan',
                 'role_label'       => 'Kajur',
                 'action_type'      => 'sign',
+                'signature_marker' => '{{ttd_1}}',
             ],
         ];
 
@@ -312,6 +319,7 @@ JS;
                 'role_type'        => 'penandatangan',
                 'role_label'       => 'Kajur',
                 'action_type'      => 'sign',
+                'signature_marker' => '{{ttd_1}}',
             ],
         ];
 
@@ -330,7 +338,7 @@ JS;
             ],
             $routeSteps,
             4,
-            'uploads/missing_unit_test.pdf',
+            'storage/templates/template_surat_aktif_jtik.pdf',
             1024
         );
         $this->cleanupDocIds[] = $docId;
@@ -508,6 +516,7 @@ JS;
                     'role_type'         => 'penandatangan',
                     'role_label'        => 'Kajur',
                     'action_type'       => 'sign',
+                    'signature_marker'  => '{{ttd_1}}',
                 ]
             ],
             1,
@@ -580,6 +589,7 @@ JS;
                     'role_type'         => 'penandatangan',
                     'role_label'        => 'Kajur',
                     'action_type'       => 'sign',
+                    'signature_marker'  => '{{ttd_1}}',
                 ]
             ],
             1,

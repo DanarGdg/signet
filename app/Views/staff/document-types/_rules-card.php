@@ -28,7 +28,7 @@ $markersSubtext = $markersSubtext ?? 'Pisahkan penanda dengan koma atau baris ba
 
     <div class="form-field-group" style="margin-bottom: 0;">
         <label class="form-field-label" for="input-template-markers">PENANDA TEMPLATE</label>
-        <textarea name="template_markers" id="input-template-markers" rows="2" placeholder="Contoh: {{nomor_surat}}, {{ttd_kajur}}, {{qr_verifikasi}}" class="form-control-signet" style="resize: vertical; font-family: 'IBM Plex Mono', monospace; font-size: 13px;"><?= e($templateMarkersText) ?></textarea>
+        <textarea name="template_markers" id="input-template-markers" rows="2" placeholder="Contoh: {{nomor_surat}}, {{ttd_1}}, {{ttd_2}}, {{qr_verifikasi}} (atau {{ttd}} untuk langsung ke dosen)" class="form-control-signet" style="resize: vertical; font-family: 'IBM Plex Mono', monospace; font-size: 13px;"><?= e($templateMarkersText) ?></textarea>
         <div class="form-field-subtext"><?= e($markersSubtext) ?></div>
     </div>
 </div>

@@ -104,7 +104,7 @@ class StaffDocumentTypeAndTemplateCatalogFixTest {
             'academic_unit_name'  => 'Jurusan Teknik Informatika dan Komputer',
             'is_active'           => 1,
             'approval_routes'     => [],
-            'system_placeholders' => ['{{ttd_saya}}', '{{qr_verifikasi}}'],
+            'system_placeholders' => ['{{ttd}}', '{{qr_verifikasi}}'],
         ], $typeOverrides);
         $units = [
             ['id' => 1, 'name' => 'Jurusan Teknik Informatika dan Komputer', 'code' => 'JTIK', 'type' => 'jurusan'],
@@ -134,7 +134,7 @@ class StaffDocumentTypeAndTemplateCatalogFixTest {
         return ob_get_clean() ?: '';
     }
 
-    private function createMinimalDocx(string $path, string $bodyText = 'Nomor {{nomor_surat}} {{ttd_kajur}} {{qr_verifikasi}}'): void {
+    private function createMinimalDocx(string $path, string $bodyText = 'Nomor {{nomor_surat}} {{ttd_1}} {{qr_verifikasi}}'): void {
         $files = [
             '[Content_Types].xml' => '<?xml version="1.0" encoding="UTF-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>',
             '_rels/.rels'         => '<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>',
@@ -384,8 +384,8 @@ PHP, '.tmp_t06_dt_toggle_on_');
         $docxV1 = $tmpDir . '/template_v1.docx';
         $docxV2 = $tmpDir . '/template_v2.docx';
         $phpFile = $tmpDir . '/evil.php';
-        $this->createMinimalDocx($docxV1, 'Nomor {{nomor_surat}} {{ttd_kajur}}');
-        $this->createMinimalDocx($docxV2, 'Nomor {{nomor_surat}} {{ttd_kajur}} {{qr_verifikasi}}');
+        $this->createMinimalDocx($docxV1, 'Nomor {{nomor_surat}} {{ttd_1}}');
+        $this->createMinimalDocx($docxV2, 'Nomor {{nomor_surat}} {{ttd_1}} {{qr_verifikasi}}');
         file_put_contents($phpFile, '<?php echo "pwn"; ?>');
 
         $storedPaths = [];
@@ -931,7 +931,7 @@ PHP, '.tmp_t06_tpl_cat_');
         $tmpDir = sys_get_temp_dir() . '/signet_t06_ver_' . uniqid();
         mkdir($tmpDir, 0755, true);
         $docxV2 = $tmpDir . '/versi2.docx';
-        $this->createMinimalDocx($docxV2, 'Halo {{nomor_surat}} {{ttd_kajur}} {{qr_verifikasi}}');
+        $this->createMinimalDocx($docxV2, 'Halo {{nomor_surat}} {{ttd_1}} {{qr_verifikasi}}');
         $storedPaths = [];
         $notifMarker = 'Template Uji Atomik Versi';
 
@@ -1000,7 +1000,7 @@ PHP, '.tmp_t06_tpl_ver_up_');
 
             $savedPh = json_decode((string) ($activeVers[0]['system_placeholders'] ?? ''), true);
             $this->assertTrue(
-                is_array($savedPh) && in_array('{{nomor_surat}}', $savedPh, true) && in_array('{{ttd_kajur}}', $savedPh, true),
+                is_array($savedPh) && in_array('{{nomor_surat}}', $savedPh, true) && in_array('{{ttd_1}}', $savedPh, true),
                 'uploadVersion() harus menyimpan system_placeholders aktual dari berkas DOCX. Didapat: ' . var_export($activeVers[0]['system_placeholders'] ?? null, true)
             );
 
@@ -1151,7 +1151,7 @@ PHP, '.tmp_t06_tpl_ver_up_');
         $template = [
             'id'                  => 7,
             'name'                => 'Surat Rekomendasi Lomba JTIK',
-            'system_placeholders' => ['{{nomor_surat}}', '{{ttd_kajur}}', '{{qr_verifikasi}}'],
+            'system_placeholders' => ['{{nomor_surat}}', '{{ttd_1}}', '{{qr_verifikasi}}'],
         ];
         $templateId = 7;
         $canManageTemplate = true;

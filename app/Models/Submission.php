@@ -20,7 +20,7 @@ class Submission extends Model {
      */
     public function getDefaultApprovalRoutes(int $documentTypeId): array {
         $sql = "
-            SELECT step_order, assigned_user_id AS approver_user_id, role_type, role_label, action_type
+            SELECT step_order, assigned_user_id AS approver_user_id, role_type, role_label, action_type, signature_marker
             FROM approval_routes
             WHERE document_type_id = :type_id AND role_type != 'staff_tu'
             ORDER BY step_order ASC
@@ -29,15 +29,26 @@ class Submission extends Model {
         $stmt->execute(['type_id' => $documentTypeId]);
         $rows = $stmt->fetchAll();
 
+        $signRawMarkers = [];
+        foreach ($rows as $r) {
+            if (($r['action_type'] ?? 'verify') === 'sign') {
+                $signRawMarkers[] = $r['signature_marker'] ?? null;
+            }
+        }
+        $resolvedSignMarkers = DocumentType::assignNumberedSignatureMarkers($signRawMarkers);
+        $signMarkerIdx = 0;
+
         $steps = [];
         $order = 1;
         foreach ($rows as $r) {
+            $actionType = (string) ($r['action_type'] ?? 'verify');
             $steps[] = [
                 'step_order'       => $order++,
                 'approver_user_id' => !empty($r['approver_user_id']) ? (int) $r['approver_user_id'] : null,
                 'role_type'        => $r['role_type'] ?? 'verifikator',
                 'role_label'       => $r['role_label'] ?? 'Pemeriksa',
-                'action_type'      => $r['action_type'] ?? 'verify',
+                'action_type'      => $actionType,
+                'signature_marker' => $actionType === 'sign' ? ($resolvedSignMarkers[$signMarkerIdx++] ?? null) : null,
             ];
         }
         return $steps;

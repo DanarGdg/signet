@@ -228,14 +228,23 @@ class MultiUnitStudentProfilesAndGlobalDocTypesTest {
             throw new RuntimeException("Jenis dokumen 'SK-AKTIF' harus memiliki academic_unit_id = 1 (saat ini: {$skAktif['academic_unit_id']}).");
         }
 
-        // Periksa SP-MAGANG
-        $stmt->execute(['SP-MAGANG']);
-        $spMagang = $stmt->fetch(PDO::FETCH_ASSOC);
-        if (!$spMagang) {
-            throw new RuntimeException("Jenis dokumen 'SP-MAGANG' tidak ditemukan di basis data.");
-        }
-        if ((int)$spMagang['academic_unit_id'] !== 1) {
-            throw new RuntimeException("Jenis dokumen 'SP-MAGANG' harus memiliki academic_unit_id = 1 (saat ini: {$spMagang['academic_unit_id']}).");
+        // Periksa SP-MAGANG per prodi JTIK (unit 2..6)
+        $prodiMagangMap = [
+            2 => 'SP-MAGANG-TI',
+            3 => 'SP-MAGANG-TMD',
+            4 => 'SP-MAGANG-TMJ',
+            5 => 'SP-MAGANG-RKS',
+            6 => 'SP-MAGANG-TKJ',
+        ];
+        foreach ($prodiMagangMap as $expectedUnitId => $magangCode) {
+            $stmt->execute([$magangCode]);
+            $spMagang = $stmt->fetch(PDO::FETCH_ASSOC);
+            if (!$spMagang) {
+                throw new RuntimeException("Jenis dokumen '{$magangCode}' tidak ditemukan di basis data.");
+            }
+            if ((int) $spMagang['academic_unit_id'] !== $expectedUnitId) {
+                throw new RuntimeException("Jenis dokumen '{$magangCode}' harus memiliki academic_unit_id = {$expectedUnitId} (saat ini: {$spMagang['academic_unit_id']}).");
+            }
         }
     }
 
@@ -246,17 +255,23 @@ class MultiUnitStudentProfilesAndGlobalDocTypesTest {
         $docTypeModel = new DocumentType();
 
         // Uji untuk prodi di bawah JTIK (unit 2 s.d. 6)
-        $jtikProdiIds = [2, 3, 4, 5, 6];
+        $jtikProdiMagang = [
+            2 => 'SP-MAGANG-TI',
+            3 => 'SP-MAGANG-TMD',
+            4 => 'SP-MAGANG-TMJ',
+            5 => 'SP-MAGANG-RKS',
+            6 => 'SP-MAGANG-TKJ',
+        ];
 
-        foreach ($jtikProdiIds as $prodiId) {
+        foreach ($jtikProdiMagang as $prodiId => $expectedMagangCode) {
             $types = $docTypeModel->getActiveTypesForStudent($prodiId);
             $codes = array_column($types, 'code');
 
             if (!in_array('SK-AKTIF', $codes, true)) {
                 throw new RuntimeException("Mahasiswa unit {$prodiId} tidak dapat melihat jenis dokumen 'SK-AKTIF'.");
             }
-            if (!in_array('SP-MAGANG', $codes, true)) {
-                throw new RuntimeException("Mahasiswa unit {$prodiId} tidak dapat melihat jenis dokumen 'SP-MAGANG'.");
+            if (!in_array($expectedMagangCode, $codes, true)) {
+                throw new RuntimeException("Mahasiswa unit {$prodiId} tidak dapat melihat jenis dokumen '{$expectedMagangCode}'.");
             }
         }
     }

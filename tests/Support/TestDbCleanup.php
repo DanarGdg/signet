@@ -80,9 +80,9 @@ final class TestDbCleanup {
 
     /**
      * Membuat dokumen uji sementara berstatus in_verification dengan 3 tahap alur:
-     * Kaprodi -> Dosen Pembimbing -> Kajur (untuk pengujian tampilan alur antrean dinamis).
+     * Kaprodi -> Dosen -> Kajur (untuk pengujian tampilan alur antrean dinamis).
      */
-    public static function createQueueDocWithDosenPembimbing(PDO $db, string $codePrefix = 'T-SQ'): int {
+    public static function createQueueDocWithDosen(PDO $db, string $codePrefix = 'T-SQ'): int {
         $code = $codePrefix . '-' . strtoupper(bin2hex(random_bytes(3)));
         $stmtDoc = $db->prepare("
             INSERT INTO documents (
@@ -90,7 +90,7 @@ final class TestDbCleanup {
                 applicant_type, applicant_user_id, applicant_academic_unit_id,
                 route_type, status, current_step, file_path, created_at, updated_at
             ) VALUES (
-                :code, 'Uji Alur Dinamis Dosen Pembimbing', 'Perihal Uji', 2, 1,
+                :code, 'Uji Alur Dinamis Dosen', 'Perihal Uji', 2, 1,
                 'mahasiswa', 1, 2,
                 'pejabat', 'in_verification', 1, 'storage/templates/template_pengantar_magang_prodi_TI.pdf', NOW(), NOW()
             )
@@ -101,12 +101,12 @@ final class TestDbCleanup {
 
         $insStep = $db->prepare("
             INSERT INTO document_approval_steps (
-                document_id, step_order, approver_user_id, role_type, role_label, action_type, status, created_at, updated_at
-            ) VALUES (:doc_id, :ord, :uid, :rtype, :rlabel, :act, :st, NOW(), NOW())
+                document_id, step_order, approver_user_id, role_type, role_label, action_type, signature_marker, status, created_at, updated_at
+            ) VALUES (:doc_id, :ord, :uid, :rtype, :rlabel, :act, :marker, :st, NOW(), NOW())
         ");
-        $insStep->execute(['doc_id' => $docId, 'ord' => 1, 'uid' => 3, 'rtype' => 'verifikator', 'rlabel' => 'Kaprodi', 'act' => 'verify', 'st' => 'pending']);
-        $insStep->execute(['doc_id' => $docId, 'ord' => 2, 'uid' => 5, 'rtype' => 'verifikator', 'rlabel' => 'Dosen Pembimbing', 'act' => 'verify', 'st' => 'pending']);
-        $insStep->execute(['doc_id' => $docId, 'ord' => 3, 'uid' => 4, 'rtype' => 'penandatangan', 'rlabel' => 'Kajur', 'act' => 'sign', 'st' => 'pending']);
+        $insStep->execute(['doc_id' => $docId, 'ord' => 1, 'uid' => 3, 'rtype' => 'verifikator', 'rlabel' => 'Kaprodi', 'act' => 'verify', 'marker' => null, 'st' => 'pending']);
+        $insStep->execute(['doc_id' => $docId, 'ord' => 2, 'uid' => 5, 'rtype' => 'verifikator', 'rlabel' => 'Dosen', 'act' => 'verify', 'marker' => null, 'st' => 'pending']);
+        $insStep->execute(['doc_id' => $docId, 'ord' => 3, 'uid' => 4, 'rtype' => 'penandatangan', 'rlabel' => 'Kajur', 'act' => 'sign', 'marker' => '{{ttd_1}}', 'st' => 'pending']);
         return $docId;
     }
 }

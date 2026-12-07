@@ -930,9 +930,28 @@ PHP, '.tmp_dt_php_');
 
         $tmpUploadDir = BASE_PATH . '/storage/uploads/tmp_sec_sub_' . bin2hex(random_bytes(4));
         mkdir($tmpUploadDir, 0755, true);
+        $stream = "BT\n/F1 12 Tf\n72 720 Td\n(Lampiran Tiket {{nomor_surat}} {{ttd_1}} {{qr_verifikasi}}) Tj\nET\n";
+        $len = strlen($stream);
+        $scannablePdf = "%PDF-1.4\n"
+            . "1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj\n"
+            . "2 0 obj << /Type /Pages /Kids [3 0 R] /Count 1 >> endobj\n"
+            . "3 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >> endobj\n"
+            . "4 0 obj << /Length {$len} >> stream\n{$stream}endstream endobj\n"
+            . "5 0 obj << /Type /Font /Subtype /Type1 /BaseFont /Helvetica >> endobj\n";
+        $xrefPos = strlen($scannablePdf);
+        $scannablePdf .= "xref\n0 6\n"
+            . "0000000000 65535 f \n"
+            . "0000000009 00000 n \n"
+            . "0000000058 00000 n \n"
+            . "0000000115 00000 n \n"
+            . "0000000241 00000 n \n"
+            . "0000000350 00000 n \n"
+            . "trailer << /Size 6 /Root 1 0 R >>\n"
+            . "startxref\n{$xrefPos}\n%%EOF\n";
+
         $validPdfRel = 'storage/uploads/' . basename($tmpUploadDir) . '/lampiran_tiket.pdf';
         $validPdfAbs = BASE_PATH . '/' . $validPdfRel;
-        file_put_contents($validPdfAbs, "%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n");
+        file_put_contents($validPdfAbs, $scannablePdf);
 
         $nonPdfRel = 'storage/uploads/' . basename($tmpUploadDir) . '/lampiran_excel.xlsx';
         $nonPdfAbs = BASE_PATH . '/' . $nonPdfRel;
@@ -940,7 +959,7 @@ PHP, '.tmp_dt_php_');
 
         $otherPdfRel = 'storage/uploads/' . basename($tmpUploadDir) . '/lampiran_jurusan_lain.pdf';
         $otherPdfAbs = BASE_PATH . '/' . $otherPdfRel;
-        file_put_contents($otherPdfAbs, "%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n");
+        file_put_contents($otherPdfAbs, $scannablePdf);
 
         $createdTicketIds = [];
         $createdDocIds = [];

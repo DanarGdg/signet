@@ -625,12 +625,12 @@ PHP, '.tmp_staff_batch_val_');
             );
         }
 
-        // 3. Penanda tanda tangan untuk posisi "Kepala Program Studi ..." dan "Kepala Jurusan ..."
-        if (\App\Models\DocumentType::signatureMarkerForRole('Kepala Program Studi Rekayasa Keamanan Siber') !== '{{ttd_kaprodi}}') {
-            throw new RuntimeException('signatureMarkerForRole untuk Kepala Program Studi harus mengembalikan {{ttd_kaprodi}}.');
+        // 3. Klasifikasi jabatan struktural untuk posisi "Kepala Program Studi ..." dan "Kepala Jurusan ..."
+        if (\App\Models\DocumentType::classifyStructuralRole('Kepala Program Studi Rekayasa Keamanan Siber') !== 'kaprodi') {
+            throw new RuntimeException('classifyStructuralRole untuk Kepala Program Studi harus mengembalikan kaprodi.');
         }
-        if (\App\Models\DocumentType::signatureMarkerForRole('Kepala Jurusan Teknik Mesin') !== '{{ttd_kajur}}') {
-            throw new RuntimeException('signatureMarkerForRole untuk Kepala Jurusan harus mengembalikan {{ttd_kajur}}.');
+        if (\App\Models\DocumentType::classifyStructuralRole('Kepala Jurusan Teknik Mesin') !== 'kajur') {
+            throw new RuntimeException('classifyStructuralRole untuk Kepala Jurusan harus mengembalikan kajur.');
         }
     }
 

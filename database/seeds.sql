@@ -894,17 +894,17 @@ WHERE NOT EXISTS (SELECT 1 FROM admin_import_batches WHERE id = 1);
 -- ----------------------------------------------------------------------------
 -- 7. Master Jenis Dokumen
 -- ----------------------------------------------------------------------------
-INSERT INTO document_types (id, name, code, category, review_scope, academic_unit_id, requires_letter_number, description, editable_rules, restricted_rules, format_rules, is_active) VALUES
-(1, 'Surat Keterangan Mahasiswa Aktif', 'SK-AKTIF', 'pejabat', 'jurusan', 1, 1, 'Surat keterangan resmi status keaktifan mahasiswa di lingkungan Jurusan Teknik Informatika dan Komputer.', '["Nama lengkap, NIM, dan program studi","Semester dan tahun akademik berjalan","Keperluan pengajuan surat"]', '["Kop surat resmi dan logo PNJ","Susunan paragraf pernyataan aktif","Blok tanda tangan pejabat dan penanda sistem"]', '["Times New Roman 12 • Kertas A4","Simpan dan unggah dalam format PDF maksimal 5 MB"]', 1),
-(2, 'Surat Pengantar Magang — TI', 'SP-MAGANG-TI', 'pejabat', 'prodi', 2, 1, 'Surat pengantar resmi permohonan pelaksanaan Praktik Kerja Lapangan / Magang Industri Program Studi D4 Teknik Informatika.', '["Nama, NIM, dan program studi","Nama instansi/perusahaan dan alamat tujuan","Periode pelaksanaan magang","Tanggal surat"]', '["Kop surat resmi dan logo PNJ","Susunan paragraf dan kalimat penutup","Blok tanda tangan pejabat dan penanda sistem"]', '["Times New Roman 12 • Kertas A4","Simpan dan unggah dalam format PDF maksimal 5 MB"]', 1),
-(3, 'Surat Persetujuan MBKM', 'ACC-MBKM', 'pejabat', 'prodi', 1, 1, 'Surat persetujuan resmi partisipasi program Merdeka Belajar Kampus Merdeka dari Program Studi.', '["Nama, NIM, dan program studi","Nama program dan mitra MBKM","Periode dan konversi SKS yang diajukan"]', '["Kop surat resmi dan logo PNJ","Klausul persetujuan program studi","Blok tanda tangan Kaprodi dan penanda sistem"]', '["Times New Roman 12 • Kertas A4","Simpan dan unggah dalam format PDF maksimal 5 MB"]', 1),
-(4, 'Persetujuan Pembimbing Tugas Akhir', 'ACC-TA', 'langsung_dosen', 'dosen', 1, 0, 'Lembar pengesahan dan persetujuan naskah Tugas Akhir / Skripsi oleh dosen pembimbing.', '["Nama, NIM, dan program studi","Judul Tugas Akhir / Skripsi","Nama dosen pembimbing dan tanggal persetujuan"]', '["Header lembar pengesahan resmi","Teks pernyataan persetujuan naskah","Penanda tanda tangan mahasiswa, dosen, dan QR verifikasi"]', '["Times New Roman 12 • Kertas A4","Simpan dan unggah dalam format PDF maksimal 5 MB"]', 1),
-(5, 'Surat Bebas Perpustakaan / Mandiri', 'SBM-01', 'tanda_tangan_mandiri', 'none', 1, 0, 'Dokumen pernyataan bebas pinjaman dan tanggungan perpustakaan yang ditandatangani mandiri oleh mahasiswa.', '["Nama lengkap, NIM, dan program studi","Tanggal pernyataan bebas pustaka"]', '["Kop dan judul surat pernyataan","Isi pernyataan bebas pinjaman perpustakaan","Penanda tanda tangan mandiri dan QR verifikasi"]', '["Times New Roman 12 • Kertas A4","Simpan dan unggah dalam format PDF maksimal 5 MB"]', 1),
-(6, 'Surat Rekomendasi Lomba', 'REC-LOMBA', 'pejabat', 'jurusan', 1, 1, 'Surat rekomendasi resmi dari pimpinan jurusan untuk delegasi dan partisipasi kompetisi mahasiswa.', '["Nama, NIM, dan program studi peserta","Nama kompetisi, penyelenggara, dan tanggal pelaksanaan","Judul karya atau kategori lomba"]', '["Kop surat resmi dan logo PNJ","Susunan paragraf rekomendasi pimpinan","Blok tanda tangan Kajur dan penanda sistem"]', '["Times New Roman 12 • Kertas A4","Simpan dan unggah dalam format PDF maksimal 5 MB"]', 1),
-(7, 'Surat Pengantar Magang — TMD', 'SP-MAGANG-TMD', 'pejabat', 'prodi', 3, 1, 'Surat pengantar resmi permohonan pelaksanaan Praktik Kerja Lapangan / Magang Industri Program Studi D4 Teknik Multimedia Digital.', '["Nama, NIM, dan program studi","Nama instansi/perusahaan dan alamat tujuan","Periode pelaksanaan magang","Tanggal surat"]', '["Kop surat resmi dan logo PNJ","Susunan paragraf dan kalimat penutup","Blok tanda tangan pejabat dan penanda sistem"]', '["Times New Roman 12 • Kertas A4","Simpan dan unggah dalam format PDF maksimal 5 MB"]', 1),
-(8, 'Surat Pengantar Magang — TMJ', 'SP-MAGANG-TMJ', 'pejabat', 'prodi', 4, 1, 'Surat pengantar resmi permohonan pelaksanaan Praktik Kerja Lapangan / Magang Industri Program Studi D4 Teknik Multimedia dan Jaringan.', '["Nama, NIM, dan program studi","Nama instansi/perusahaan dan alamat tujuan","Periode pelaksanaan magang","Tanggal surat"]', '["Kop surat resmi dan logo PNJ","Susunan paragraf dan kalimat penutup","Blok tanda tangan pejabat dan penanda sistem"]', '["Times New Roman 12 • Kertas A4","Simpan dan unggah dalam format PDF maksimal 5 MB"]', 1),
-(9, 'Surat Pengantar Magang — RKS', 'SP-MAGANG-RKS', 'pejabat', 'prodi', 5, 1, 'Surat pengantar resmi permohonan pelaksanaan Praktik Kerja Lapangan / Magang Industri Program Studi D4 Rekayasa Keamanan Siber.', '["Nama, NIM, dan program studi","Nama instansi/perusahaan dan alamat tujuan","Periode pelaksanaan magang","Tanggal surat"]', '["Kop surat resmi dan logo PNJ","Susunan paragraf dan kalimat penutup","Blok tanda tangan pejabat dan penanda sistem"]', '["Times New Roman 12 • Kertas A4","Simpan dan unggah dalam format PDF maksimal 5 MB"]', 1),
-(10, 'Surat Pengantar Magang — TKJ', 'SP-MAGANG-TKJ', 'pejabat', 'prodi', 6, 1, 'Surat pengantar resmi permohonan pelaksanaan Praktik Kerja Lapangan / Magang Industri Program Studi D1 Teknik Komputer dan Jaringan.', '["Nama, NIM, dan program studi","Nama instansi/perusahaan dan alamat tujuan","Periode pelaksanaan magang","Tanggal surat"]', '["Kop surat resmi dan logo PNJ","Susunan paragraf dan kalimat penutup","Blok tanda tangan pejabat dan penanda sistem"]', '["Times New Roman 12 • Kertas A4","Simpan dan unggah dalam format PDF maksimal 5 MB"]', 1)
+INSERT INTO document_types (id, name, code, category, review_scope, academic_unit_id, requires_letter_number, description, editable_rules, restricted_rules, format_rules, system_placeholders, is_active) VALUES
+(1, 'Surat Keterangan Mahasiswa Aktif', 'SK-AKTIF', 'pejabat', 'jurusan', 1, 1, 'Surat keterangan resmi status keaktifan mahasiswa di lingkungan Jurusan Teknik Informatika dan Komputer.', '["Nama lengkap, NIM, dan program studi","Semester dan tahun akademik berjalan","Keperluan pengajuan surat"]', '["Kop surat resmi dan logo PNJ","Susunan paragraf pernyataan aktif","Blok tanda tangan pejabat dan penanda sistem"]', '["Times New Roman 12 • Kertas A4","Simpan dan unggah dalam format PDF maksimal 5 MB"]', '["{{nomor_surat}}","{{ttd_1}}","{{qr_verifikasi}}"]', 1),
+(2, 'Surat Pengantar Magang — TI', 'SP-MAGANG-TI', 'pejabat', 'prodi', 2, 1, 'Surat pengantar resmi permohonan pelaksanaan Praktik Kerja Lapangan / Magang Industri Program Studi D4 Teknik Informatika.', '["Nama, NIM, dan program studi","Nama instansi/perusahaan dan alamat tujuan","Periode pelaksanaan magang","Tanggal surat"]', '["Kop surat resmi dan logo PNJ","Susunan paragraf dan kalimat penutup","Blok tanda tangan pejabat dan penanda sistem"]', '["Times New Roman 12 • Kertas A4","Simpan dan unggah dalam format PDF maksimal 5 MB"]', '["{{nomor_surat}}","{{ttd_1}}","{{ttd_2}}","{{qr_verifikasi}}"]', 1),
+(3, 'Surat Persetujuan MBKM', 'ACC-MBKM', 'pejabat', 'prodi', 1, 1, 'Surat persetujuan resmi partisipasi program Merdeka Belajar Kampus Merdeka dari Program Studi.', '["Nama, NIM, dan program studi","Nama program dan mitra MBKM","Periode dan konversi SKS yang diajukan"]', '["Kop surat resmi dan logo PNJ","Klausul persetujuan program studi","Blok tanda tangan Kaprodi dan penanda sistem"]', '["Times New Roman 12 • Kertas A4","Simpan dan unggah dalam format PDF maksimal 5 MB"]', '["{{nomor_surat}}","{{ttd_1}}","{{qr_verifikasi}}"]', 1),
+(4, 'Persetujuan Pembimbing Tugas Akhir', 'ACC-TA', 'langsung_dosen', 'dosen', 1, 0, 'Lembar pengesahan dan persetujuan naskah Tugas Akhir / Skripsi oleh dosen pembimbing.', '["Nama, NIM, dan program studi","Judul Tugas Akhir / Skripsi","Nama dosen pembimbing dan tanggal persetujuan"]', '["Header lembar pengesahan resmi","Teks pernyataan persetujuan naskah","Penanda tanda tangan dosen dan QR verifikasi"]', '["Times New Roman 12 • Kertas A4","Simpan dan unggah dalam format PDF maksimal 5 MB"]', '["{{ttd}}","{{qr_verifikasi}}"]', 1),
+(5, 'Surat Bebas Perpustakaan / Mandiri', 'SBM-01', 'tanda_tangan_mandiri', 'none', 1, 0, 'Dokumen pernyataan bebas pinjaman dan tanggungan perpustakaan yang ditandatangani mandiri oleh mahasiswa.', '["Nama lengkap, NIM, dan program studi","Tanggal pernyataan bebas pustaka"]', '["Kop dan judul surat pernyataan","Isi pernyataan bebas pinjaman perpustakaan","Penanda tanda tangan mandiri dan QR verifikasi"]', '["Times New Roman 12 • Kertas A4","Simpan dan unggah dalam format PDF maksimal 5 MB"]', '["{{ttd}}","{{qr_verifikasi}}"]', 1),
+(6, 'Surat Rekomendasi Lomba', 'REC-LOMBA', 'pejabat', 'jurusan', 1, 1, 'Surat rekomendasi resmi dari pimpinan jurusan untuk delegasi dan partisipasi kompetisi mahasiswa.', '["Nama, NIM, dan program studi peserta","Nama kompetisi, penyelenggara, dan tanggal pelaksanaan","Judul karya atau kategori lomba"]', '["Kop surat resmi dan logo PNJ","Susunan paragraf rekomendasi pimpinan","Blok tanda tangan Kajur dan penanda sistem"]', '["Times New Roman 12 • Kertas A4","Simpan dan unggah dalam format PDF maksimal 5 MB"]', '["{{nomor_surat}}","{{ttd_1}}","{{qr_verifikasi}}"]', 1),
+(7, 'Surat Pengantar Magang — TMD', 'SP-MAGANG-TMD', 'pejabat', 'prodi', 3, 1, 'Surat pengantar resmi permohonan pelaksanaan Praktik Kerja Lapangan / Magang Industri Program Studi D4 Teknik Multimedia Digital.', '["Nama, NIM, dan program studi","Nama instansi/perusahaan dan alamat tujuan","Periode pelaksanaan magang","Tanggal surat"]', '["Kop surat resmi dan logo PNJ","Susunan paragraf dan kalimat penutup","Blok tanda tangan pejabat dan penanda sistem"]', '["Times New Roman 12 • Kertas A4","Simpan dan unggah dalam format PDF maksimal 5 MB"]', '["{{nomor_surat}}","{{ttd_1}}","{{ttd_2}}","{{qr_verifikasi}}"]', 1),
+(8, 'Surat Pengantar Magang — TMJ', 'SP-MAGANG-TMJ', 'pejabat', 'prodi', 4, 1, 'Surat pengantar resmi permohonan pelaksanaan Praktik Kerja Lapangan / Magang Industri Program Studi D4 Teknik Multimedia dan Jaringan.', '["Nama, NIM, dan program studi","Nama instansi/perusahaan dan alamat tujuan","Periode pelaksanaan magang","Tanggal surat"]', '["Kop surat resmi dan logo PNJ","Susunan paragraf dan kalimat penutup","Blok tanda tangan pejabat dan penanda sistem"]', '["Times New Roman 12 • Kertas A4","Simpan dan unggah dalam format PDF maksimal 5 MB"]', '["{{nomor_surat}}","{{ttd_1}}","{{ttd_2}}","{{qr_verifikasi}}"]', 1),
+(9, 'Surat Pengantar Magang — RKS', 'SP-MAGANG-RKS', 'pejabat', 'prodi', 5, 1, 'Surat pengantar resmi permohonan pelaksanaan Praktik Kerja Lapangan / Magang Industri Program Studi D4 Rekayasa Keamanan Siber.', '["Nama, NIM, dan program studi","Nama instansi/perusahaan dan alamat tujuan","Periode pelaksanaan magang","Tanggal surat"]', '["Kop surat resmi dan logo PNJ","Susunan paragraf dan kalimat penutup","Blok tanda tangan pejabat dan penanda sistem"]', '["Times New Roman 12 • Kertas A4","Simpan dan unggah dalam format PDF maksimal 5 MB"]', '["{{nomor_surat}}","{{ttd_1}}","{{ttd_2}}","{{qr_verifikasi}}"]', 1),
+(10, 'Surat Pengantar Magang — TKJ', 'SP-MAGANG-TKJ', 'pejabat', 'prodi', 6, 1, 'Surat pengantar resmi permohonan pelaksanaan Praktik Kerja Lapangan / Magang Industri Program Studi D1 Teknik Komputer dan Jaringan.', '["Nama, NIM, dan program studi","Nama instansi/perusahaan dan alamat tujuan","Periode pelaksanaan magang","Tanggal surat"]', '["Kop surat resmi dan logo PNJ","Susunan paragraf dan kalimat penutup","Blok tanda tangan pejabat dan penanda sistem"]', '["Times New Roman 12 • Kertas A4","Simpan dan unggah dalam format PDF maksimal 5 MB"]', '["{{nomor_surat}}","{{ttd_1}}","{{ttd_2}}","{{qr_verifikasi}}"]', 1)
 ON CONFLICT (id) DO UPDATE SET 
     name = EXCLUDED.name, 
     category = EXCLUDED.category, 
@@ -914,14 +914,15 @@ ON CONFLICT (id) DO UPDATE SET
     description = EXCLUDED.description,
     editable_rules = EXCLUDED.editable_rules,
     restricted_rules = EXCLUDED.restricted_rules,
-    format_rules = EXCLUDED.format_rules;
+    format_rules = EXCLUDED.format_rules,
+    system_placeholders = EXCLUDED.system_placeholders;
 
 -- Jenis sistem tersembunyi untuk pengajuan "Lainnya" langsung ke dosen
 SELECT setval(pg_get_serial_sequence('document_types', 'id'), COALESCE((SELECT MAX(id) FROM document_types), 1), (SELECT MAX(id) IS NOT NULL FROM document_types));
 
 INSERT INTO document_types (
     name, code, category, review_scope, academic_unit_id,
-    requires_letter_number, description, is_active
+    requires_letter_number, description, system_placeholders, is_active
 ) VALUES (
     'Pengajuan Lainnya ke Dosen',
     'SYS-LAINNYA-DOSEN',
@@ -930,6 +931,7 @@ INSERT INTO document_types (
     NULL,
     0,
     'Jenis sistem untuk pengajuan mahasiswa langsung kepada dosen tujuan.',
+    '["{{ttd}}"]',
     1
 )
 ON CONFLICT (code) DO UPDATE SET
@@ -939,6 +941,7 @@ ON CONFLICT (code) DO UPDATE SET
     academic_unit_id = NULL,
     requires_letter_number = 0,
     description = EXCLUDED.description,
+    system_placeholders = EXCLUDED.system_placeholders,
     is_active = 1;
 
 -- ----------------------------------------------------------------------------
@@ -959,7 +962,7 @@ INSERT INTO document_templates (id, document_type_id, academic_unit_id, name, de
 (6, 1, 1, 'Surat Keterangan Mahasiswa Aktif JTIK', 'Bukti status mahasiswa aktif kuliah di Jurusan Teknik Informatika dan Komputer untuk keperluan beasiswa, tunjangan, atau instansi luar.', 'storage/templates/template_surat_aktif_jtik.pdf', 1, 2, 1),
 (7, 6, 1, 'Surat Rekomendasi Lomba JTIK', 'Surat rekomendasi dan delegasi resmi mahasiswa dari pimpinan Jurusan TIK untuk partisipasi kegiatan perlombaan atau kompetisi.', 'storage/templates/template_rekomendasi_lomba_jtik.pdf', 1, 2, 1),
 (8, 3, 1, 'Surat Persetujuan MBKM JTIK', 'Surat persetujuan resmi keikutsertaan program Merdeka Belajar Kampus Merdeka (MBKM / MSIB) di lingkungan Jurusan TIK.', 'storage/templates/template_persetujuan_mbkm_jtik.pdf', 1, 2, 1),
-(9, 4, 1, 'Persetujuan Pembimbing Tugas Akhir JTIK', 'Lembar pengesahan dan persetujuan naskah Tugas Akhir / Skripsi yang ditandatangani oleh mahasiswa dan dosen pembimbing.', 'storage/templates/template_persetujuan_ta_jtik.pdf', 1, 2, 1),
+(9, 4, 1, 'Persetujuan Pembimbing Tugas Akhir JTIK', 'Lembar pengesahan dan persetujuan naskah Tugas Akhir / Skripsi yang ditandatangani oleh dosen pembimbing.', 'storage/templates/template_persetujuan_ta_jtik.pdf', 1, 2, 1),
 (10, 5, 1, 'Surat Bebas Perpustakaan Mandiri', 'Dokumen pernyataan bebas pinjaman dan tanggungan perpustakaan mandiri oleh mahasiswa.', 'storage/templates/template_bebas_pustaka_mandiri.pdf', 1, 2, 1)
 ON CONFLICT (id) DO UPDATE SET 
     document_type_id = EXCLUDED.document_type_id,
@@ -972,16 +975,16 @@ ON CONFLICT (id) DO UPDATE SET
     is_active = EXCLUDED.is_active;
 
 INSERT INTO document_template_versions (id, template_id, version_string, version_number, file_path, file_name, file_size_kb, change_notes, system_placeholders, is_active, uploaded_by, created_at) VALUES
-(1, 1, 'v1.0', 1, 'storage/templates/template_pengantar_magang_prodi_TI.pdf', 'template_pengantar_magang_prodi_TI.pdf', 4, 'Versi rilis perdana template resmi PNJ', '["{{nomor_surat}}","{{ttd_kaprodi}}","{{ttd_kajur}}","{{qr_verifikasi}}"]', 1, 2, '2026-11-24 08:00:00'),
-(2, 2, 'v1.0', 1, 'storage/templates/template_pengantar_magang_prodi_TMD.pdf', 'template_pengantar_magang_prodi_TMD.pdf', 4, 'Versi rilis perdana template resmi PNJ', '["{{nomor_surat}}","{{ttd_kaprodi}}","{{ttd_kajur}}","{{qr_verifikasi}}"]', 1, 2, '2026-11-24 08:00:00'),
-(3, 3, 'v1.0', 1, 'storage/templates/template_pengantar_magang_prodi_TMJ.pdf', 'template_pengantar_magang_prodi_TMJ.pdf', 4, 'Versi rilis perdana template resmi PNJ', '["{{nomor_surat}}","{{ttd_kaprodi}}","{{ttd_kajur}}","{{qr_verifikasi}}"]', 1, 2, '2026-11-24 08:00:00'),
-(4, 4, 'v1.0', 1, 'storage/templates/template_pengantar_magang_prodi_RKS.pdf', 'template_pengantar_magang_prodi_RKS.pdf', 4, 'Versi rilis perdana template resmi PNJ', '["{{nomor_surat}}","{{ttd_kaprodi}}","{{ttd_kajur}}","{{qr_verifikasi}}"]', 1, 2, '2026-11-24 08:00:00'),
-(5, 5, 'v1.0', 1, 'storage/templates/template_pengantar_magang_prodi_TKJ.pdf', 'template_pengantar_magang_prodi_TKJ.pdf', 4, 'Versi rilis perdana template resmi PNJ', '["{{nomor_surat}}","{{ttd_kaprodi}}","{{ttd_kajur}}","{{qr_verifikasi}}"]', 1, 2, '2026-11-24 08:00:00'),
-(6, 6, 'v1.0', 1, 'storage/templates/template_surat_aktif_jtik.pdf', 'template_surat_aktif_jtik.pdf', 3, 'Versi rilis perdana template resmi PNJ', '["{{nomor_surat}}","{{ttd_kajur}}","{{qr_verifikasi}}"]', 1, 2, '2026-11-24 08:00:00'),
-(7, 7, 'v1.0', 1, 'storage/templates/template_rekomendasi_lomba_jtik.pdf', 'template_rekomendasi_lomba_jtik.pdf', 3, 'Versi rilis perdana template resmi PNJ', '["{{nomor_surat}}","{{ttd_kajur}}","{{qr_verifikasi}}"]', 1, 2, '2026-11-24 08:00:00'),
-(8, 8, 'v1.0', 1, 'storage/templates/template_persetujuan_mbkm_jtik.pdf', 'template_persetujuan_mbkm_jtik.pdf', 3, 'Versi rilis perdana template resmi PNJ', '["{{nomor_surat}}","{{ttd_kaprodi}}","{{qr_verifikasi}}"]', 1, 2, '2026-11-24 08:00:00'),
-(9, 9, 'v1.0', 1, 'storage/templates/template_persetujuan_ta_jtik.pdf', 'template_persetujuan_ta_jtik.pdf', 3, 'Versi rilis perdana template resmi PNJ', '["{{ttd_saya}}","{{ttd_dosen}}","{{qr_verifikasi}}"]', 1, 2, '2026-11-24 08:00:00'),
-(10, 10, 'v1.0', 1, 'storage/templates/template_bebas_pustaka_mandiri.pdf', 'template_bebas_pustaka_mandiri.pdf', 3, 'Versi rilis perdana template resmi PNJ', '["{{ttd_saya}}","{{qr_verifikasi}}"]', 1, 2, '2026-11-24 08:00:00')
+(1, 1, 'v1.0', 1, 'storage/templates/template_pengantar_magang_prodi_TI.pdf', 'template_pengantar_magang_prodi_TI.pdf', 4, 'Versi rilis perdana template resmi PNJ', '["{{nomor_surat}}","{{ttd_1}}","{{ttd_2}}","{{qr_verifikasi}}"]', 1, 2, '2026-11-24 08:00:00'),
+(2, 2, 'v1.0', 1, 'storage/templates/template_pengantar_magang_prodi_TMD.pdf', 'template_pengantar_magang_prodi_TMD.pdf', 4, 'Versi rilis perdana template resmi PNJ', '["{{nomor_surat}}","{{ttd_1}}","{{ttd_2}}","{{qr_verifikasi}}"]', 1, 2, '2026-11-24 08:00:00'),
+(3, 3, 'v1.0', 1, 'storage/templates/template_pengantar_magang_prodi_TMJ.pdf', 'template_pengantar_magang_prodi_TMJ.pdf', 4, 'Versi rilis perdana template resmi PNJ', '["{{nomor_surat}}","{{ttd_1}}","{{ttd_2}}","{{qr_verifikasi}}"]', 1, 2, '2026-11-24 08:00:00'),
+(4, 4, 'v1.0', 1, 'storage/templates/template_pengantar_magang_prodi_RKS.pdf', 'template_pengantar_magang_prodi_RKS.pdf', 4, 'Versi rilis perdana template resmi PNJ', '["{{nomor_surat}}","{{ttd_1}}","{{ttd_2}}","{{qr_verifikasi}}"]', 1, 2, '2026-11-24 08:00:00'),
+(5, 5, 'v1.0', 1, 'storage/templates/template_pengantar_magang_prodi_TKJ.pdf', 'template_pengantar_magang_prodi_TKJ.pdf', 4, 'Versi rilis perdana template resmi PNJ', '["{{nomor_surat}}","{{ttd_1}}","{{ttd_2}}","{{qr_verifikasi}}"]', 1, 2, '2026-11-24 08:00:00'),
+(6, 6, 'v1.0', 1, 'storage/templates/template_surat_aktif_jtik.pdf', 'template_surat_aktif_jtik.pdf', 3, 'Versi rilis perdana template resmi PNJ', '["{{nomor_surat}}","{{ttd_1}}","{{qr_verifikasi}}"]', 1, 2, '2026-11-24 08:00:00'),
+(7, 7, 'v1.0', 1, 'storage/templates/template_rekomendasi_lomba_jtik.pdf', 'template_rekomendasi_lomba_jtik.pdf', 3, 'Versi rilis perdana template resmi PNJ', '["{{nomor_surat}}","{{ttd_1}}","{{qr_verifikasi}}"]', 1, 2, '2026-11-24 08:00:00'),
+(8, 8, 'v1.0', 1, 'storage/templates/template_persetujuan_mbkm_jtik.pdf', 'template_persetujuan_mbkm_jtik.pdf', 3, 'Versi rilis perdana template resmi PNJ', '["{{nomor_surat}}","{{ttd_1}}","{{qr_verifikasi}}"]', 1, 2, '2026-11-24 08:00:00'),
+(9, 9, 'v1.0', 1, 'storage/templates/template_persetujuan_ta_jtik.pdf', 'template_persetujuan_ta_jtik.pdf', 3, 'Versi rilis perdana template resmi PNJ', '["{{ttd}}","{{qr_verifikasi}}"]', 1, 2, '2026-11-24 08:00:00'),
+(10, 10, 'v1.0', 1, 'storage/templates/template_bebas_pustaka_mandiri.pdf', 'template_bebas_pustaka_mandiri.pdf', 3, 'Versi rilis perdana template resmi PNJ', '["{{ttd}}","{{qr_verifikasi}}"]', 1, 2, '2026-11-24 08:00:00')
 ON CONFLICT (id) DO UPDATE SET 
     template_id = EXCLUDED.template_id,
     version_string = EXCLUDED.version_string,
@@ -999,50 +1002,51 @@ ON CONFLICT (id) DO UPDATE SET
 -- ----------------------------------------------------------------------------
 DELETE FROM approval_routes WHERE document_type_id IN (1, 2, 3, 4, 5, 6, 7, 8, 9, 10);
 
-INSERT INTO approval_routes (id, document_type_id, step_order, role_type, role_label, action_type, assigned_user_id) VALUES
+INSERT INTO approval_routes (id, document_type_id, step_order, role_type, role_label, action_type, signature_marker, assigned_user_id) VALUES
 -- SP-MAGANG-TI (type 2): Staff TU (verify) -> Kaprodi TI (sign, user 3) -> Kajur JTIK (sign, user 4)
-(1, 2, 1, 'staff_tu', 'Staff TU (Pemeriksaan Awal)', 'verify', NULL),
-(2, 2, 2, 'penandatangan', 'Kaprodi', 'sign', 3),
-(3, 2, 3, 'penandatangan', 'Kajur', 'sign', 4),
+(1, 2, 1, 'staff_tu', 'Staff TU (Pemeriksaan Awal)', 'verify', NULL, NULL),
+(2, 2, 2, 'penandatangan', 'Kaprodi', 'sign', '{{ttd_1}}', 3),
+(3, 2, 3, 'penandatangan', 'Kajur', 'sign', '{{ttd_2}}', 4),
 
 -- SK-AKTIF (type 1): Staff TU (verify) -> Kajur (sign, user 4)
-(4, 1, 1, 'staff_tu', 'Staff TU (Pemeriksaan Awal)', 'verify', NULL),
-(5, 1, 2, 'penandatangan', 'Kajur', 'sign', 4),
+(4, 1, 1, 'staff_tu', 'Staff TU (Pemeriksaan Awal)', 'verify', NULL, NULL),
+(5, 1, 2, 'penandatangan', 'Kajur', 'sign', '{{ttd_1}}', 4),
 
 -- ACC-MBKM (type 3): Staff TU (verify) -> Kaprodi (sign, user 3)
-(6, 3, 1, 'staff_tu', 'Staff TU (Pemeriksaan Awal)', 'verify', NULL),
-(7, 3, 2, 'penandatangan', 'Kaprodi', 'sign', 3),
+(6, 3, 1, 'staff_tu', 'Staff TU (Pemeriksaan Awal)', 'verify', NULL, NULL),
+(7, 3, 2, 'penandatangan', 'Kaprodi', 'sign', '{{ttd_1}}', 3),
 
--- ACC-TA (type 4): Dosen Pembimbing (sign, dinamis)
-(8, 4, 1, 'penandatangan', 'Dosen Pembimbing', 'sign', NULL),
+-- ACC-TA (type 4): Dosen (sign, dinamis, jalur tunggal {{ttd}})
+(8, 4, 1, 'penandatangan', 'Dosen', 'sign', '{{ttd}}', NULL),
 
 -- REC-LOMBA (type 6): Staff TU (verify) -> Kajur (sign, user 4)
-(9, 6, 1, 'staff_tu', 'Staff TU (Pemeriksaan Awal)', 'verify', NULL),
-(10, 6, 2, 'penandatangan', 'Kajur', 'sign', 4),
+(9, 6, 1, 'staff_tu', 'Staff TU (Pemeriksaan Awal)', 'verify', NULL, NULL),
+(10, 6, 2, 'penandatangan', 'Kajur', 'sign', '{{ttd_1}}', 4),
 
 -- SP-MAGANG-TMD (type 7): Staff TU (verify) -> Kaprodi TMD (sign, user 2003) -> Kajur JTIK (sign, user 4)
-(11, 7, 1, 'staff_tu', 'Staff TU (Pemeriksaan Awal)', 'verify', NULL),
-(12, 7, 2, 'penandatangan', 'Kaprodi', 'sign', 2003),
-(13, 7, 3, 'penandatangan', 'Kajur', 'sign', 4),
+(11, 7, 1, 'staff_tu', 'Staff TU (Pemeriksaan Awal)', 'verify', NULL, NULL),
+(12, 7, 2, 'penandatangan', 'Kaprodi', 'sign', '{{ttd_1}}', 2003),
+(13, 7, 3, 'penandatangan', 'Kajur', 'sign', '{{ttd_2}}', 4),
 
 -- SP-MAGANG-TMJ (type 8): Staff TU (verify) -> Kaprodi TMJ (sign, user 2004) -> Kajur JTIK (sign, user 4)
-(14, 8, 1, 'staff_tu', 'Staff TU (Pemeriksaan Awal)', 'verify', NULL),
-(15, 8, 2, 'penandatangan', 'Kaprodi', 'sign', 2004),
-(16, 8, 3, 'penandatangan', 'Kajur', 'sign', 4),
+(14, 8, 1, 'staff_tu', 'Staff TU (Pemeriksaan Awal)', 'verify', NULL, NULL),
+(15, 8, 2, 'penandatangan', 'Kaprodi', 'sign', '{{ttd_1}}', 2004),
+(16, 8, 3, 'penandatangan', 'Kajur', 'sign', '{{ttd_2}}', 4),
 
 -- SP-MAGANG-RKS (type 9): Staff TU (verify) -> Kaprodi RKS (sign, user 2005) -> Kajur JTIK (sign, user 4)
-(17, 9, 1, 'staff_tu', 'Staff TU (Pemeriksaan Awal)', 'verify', NULL),
-(18, 9, 2, 'penandatangan', 'Kaprodi', 'sign', 2005),
-(19, 9, 3, 'penandatangan', 'Kajur', 'sign', 4),
+(17, 9, 1, 'staff_tu', 'Staff TU (Pemeriksaan Awal)', 'verify', NULL, NULL),
+(18, 9, 2, 'penandatangan', 'Kaprodi', 'sign', '{{ttd_1}}', 2005),
+(19, 9, 3, 'penandatangan', 'Kajur', 'sign', '{{ttd_2}}', 4),
 
 -- SP-MAGANG-TKJ (type 10): Staff TU (verify) -> Kaprodi TKJ (sign, user 2006) -> Kajur JTIK (sign, user 4)
-(20, 10, 1, 'staff_tu', 'Staff TU (Pemeriksaan Awal)', 'verify', NULL),
-(21, 10, 2, 'penandatangan', 'Kaprodi', 'sign', 2006),
-(22, 10, 3, 'penandatangan', 'Kajur', 'sign', 4)
+(20, 10, 1, 'staff_tu', 'Staff TU (Pemeriksaan Awal)', 'verify', NULL, NULL),
+(21, 10, 2, 'penandatangan', 'Kaprodi', 'sign', '{{ttd_1}}', 2006),
+(22, 10, 3, 'penandatangan', 'Kajur', 'sign', '{{ttd_2}}', 4)
 ON CONFLICT (id) DO UPDATE SET 
     role_type = EXCLUDED.role_type,
     role_label = EXCLUDED.role_label, 
     action_type = EXCLUDED.action_type,
+    signature_marker = EXCLUDED.signature_marker,
     assigned_user_id = EXCLUDED.assigned_user_id;
 
 -- ----------------------------------------------------------------------------
@@ -1196,96 +1200,97 @@ ON CONFLICT (id) DO UPDATE SET file_path = EXCLUDED.file_path;
 
 -- ----------------------------------------------------------------------------
 -- 12. Tahapan Persetujuan Dokumen (Instansiasi Alur Konkret)
--- Approver: user 3 (Kaprodi), user 4 (Kajur), user 5 (Dosen Pembimbing)
+-- Approver: user 3 (Kaprodi), user 4 (Kajur), user 5 (Dosen)
 -- ----------------------------------------------------------------------------
-INSERT INTO document_approval_steps (id, document_id, step_order, approver_user_id, role_type, role_label, action_type, status, rejection_reason, decision_note, action_at) VALUES
+INSERT INTO document_approval_steps (id, document_id, step_order, approver_user_id, role_type, role_label, action_type, signature_marker, status, rejection_reason, decision_note, action_at) VALUES
 -- Dokumen 1 (PGJ-2026-0142: Sedang Diperiksa TU)
-(13, 1, 0, 2, 'staff_tu', 'Staff TU (Pemeriksaan Awal)', 'verify', 'pending', NULL, NULL, NULL),
-(1, 1, 1, 3, 'verifikator', 'Kaprodi', 'verify', 'pending', NULL, NULL, NULL),
-(2, 1, 2, 4, 'penandatangan', 'Kajur', 'sign', 'pending', NULL, NULL, NULL),
+(13, 1, 0, 2, 'staff_tu', 'Staff TU (Pemeriksaan Awal)', 'verify', NULL, 'pending', NULL, NULL, NULL),
+(1, 1, 1, 3, 'verifikator', 'Kaprodi', 'verify', NULL, 'pending', NULL, NULL, NULL),
+(2, 1, 2, 4, 'penandatangan', 'Kajur', 'sign', '{{ttd_1}}', 'pending', NULL, NULL, NULL),
 
 -- Dokumen 2 (PGJ-2026-0153: Menunggu TTD Kajur)
-(14, 2, 0, 2, 'staff_tu', 'Staff TU (Pemeriksaan Awal)', 'verify', 'approved', NULL, 'Berkas lengkap, diteruskan ke Kaprodi', '2026-10-22 15:00:00'),
-(3, 2, 1, 3, 'verifikator', 'Kaprodi', 'verify', 'approved', NULL, 'Dokumen lengkap dan memenuhi syarat beasiswa', '2026-10-23 09:00:00'),
-(4, 2, 2, 4, 'penandatangan', 'Kajur', 'sign', 'pending', NULL, NULL, NULL),
+(14, 2, 0, 2, 'staff_tu', 'Staff TU (Pemeriksaan Awal)', 'verify', NULL, 'approved', NULL, 'Berkas lengkap, diteruskan ke Kaprodi', '2026-10-22 15:00:00'),
+(3, 2, 1, 3, 'verifikator', 'Kaprodi', 'verify', NULL, 'approved', NULL, 'Dokumen lengkap dan memenuhi syarat beasiswa', '2026-10-23 09:00:00'),
+(4, 2, 2, 4, 'penandatangan', 'Kajur', 'sign', '{{ttd_1}}', 'pending', NULL, NULL, NULL),
 
 -- Dokumen 3 (PGJ-2026-0117: Perlu Revisi dari Kaprodi)
-(15, 3, 0, 2, 'staff_tu', 'Staff TU (Pemeriksaan Awal)', 'verify', 'approved', NULL, 'Diteruskan ke Kaprodi', '2026-10-20 11:00:00'),
-(16, 3, 1, 3, 'verifikator', 'Kaprodi', 'verify', 'rejected', 'Nama kompetisi dan tanggal pelaksanaan belum sesuai dengan surat undangan penyelenggara. Mohon sesuaikan lalu unggah ulang.', NULL, '2026-10-27 15:30:00'),
-(17, 3, 2, 4, 'penandatangan', 'Kajur', 'sign', 'pending', NULL, NULL, NULL),
+(15, 3, 0, 2, 'staff_tu', 'Staff TU (Pemeriksaan Awal)', 'verify', NULL, 'approved', NULL, 'Diteruskan ke Kaprodi', '2026-10-20 11:00:00'),
+(16, 3, 1, 3, 'verifikator', 'Kaprodi', 'verify', NULL, 'rejected', 'Nama kompetisi dan tanggal pelaksanaan belum sesuai dengan surat undangan penyelenggara. Mohon sesuaikan lalu unggah ulang.', NULL, '2026-10-27 15:30:00'),
+(17, 3, 2, 4, 'penandatangan', 'Kajur', 'sign', '{{ttd_1}}', 'pending', NULL, NULL, NULL),
 
 -- Dokumen 4 (PGJ-2026-0098: Ditolak di Staff TU)
-(18, 4, 0, 2, 'staff_tu', 'Staff TU (Pemeriksaan Awal)', 'verify', 'rejected', 'Berkas yang diunggah berupa foto dan sulit dibaca. Unggah ulang dalam format PDF yang jelas sesuai template.', NULL, '2026-10-22 11:20:00'),
-(19, 4, 1, 3, 'verifikator', 'Kaprodi', 'verify', 'pending', NULL, NULL, NULL),
-(20, 4, 2, 4, 'penandatangan', 'Kajur', 'sign', 'pending', NULL, NULL, NULL),
+(18, 4, 0, 2, 'staff_tu', 'Staff TU (Pemeriksaan Awal)', 'verify', NULL, 'rejected', 'Berkas yang diunggah berupa foto dan sulit dibaca. Unggah ulang dalam format PDF yang jelas sesuai template.', NULL, '2026-10-22 11:20:00'),
+(19, 4, 1, 3, 'verifikator', 'Kaprodi', 'verify', NULL, 'pending', NULL, NULL, NULL),
+(20, 4, 2, 4, 'penandatangan', 'Kajur', 'sign', '{{ttd_1}}', 'pending', NULL, NULL, NULL),
 
 -- Dokumen 5 (PGJ-2026-0084: Perlu Revisi dari Kaprodi)
-(21, 5, 0, 2, 'staff_tu', 'Staff TU (Pemeriksaan Awal)', 'verify', 'approved', NULL, 'Diteruskan ke Kaprodi', '2026-10-21 14:00:00'),
-(22, 5, 1, 3, 'verifikator', 'Kaprodi', 'verify', 'rejected', 'Nama mitra kegiatan belum tercantum lengkap pada bagian perihal.', NULL, '2026-10-25 16:40:00'),
-(23, 5, 2, 4, 'penandatangan', 'Kajur', 'sign', 'pending', NULL, NULL, NULL),
+(21, 5, 0, 2, 'staff_tu', 'Staff TU (Pemeriksaan Awal)', 'verify', NULL, 'approved', NULL, 'Diteruskan ke Kaprodi', '2026-10-21 14:00:00'),
+(22, 5, 1, 3, 'verifikator', 'Kaprodi', 'verify', NULL, 'rejected', 'Nama mitra kegiatan belum tercantum lengkap pada bagian perihal.', NULL, '2026-10-25 16:40:00'),
+(23, 5, 2, 4, 'penandatangan', 'Kajur', 'sign', '{{ttd_1}}', 'pending', NULL, NULL, NULL),
 
 -- Dokumen 6 (PGJ-2026-0232: Diperiksa TU - Rute Default REC-LOMBA: Staff TU -> Kajur, tanpa Kaprodi)
-(5, 6, 0, 2, 'staff_tu', 'Staff TU (Pemeriksaan Awal)', 'verify', 'pending', NULL, NULL, NULL),
-(6, 6, 1, 4, 'penandatangan', 'Kajur', 'sign', 'pending', NULL, NULL, NULL),
+(5, 6, 0, 2, 'staff_tu', 'Staff TU (Pemeriksaan Awal)', 'verify', NULL, 'pending', NULL, NULL, NULL),
+(6, 6, 1, 4, 'penandatangan', 'Kajur', 'sign', '{{ttd_1}}', 'pending', NULL, NULL, NULL),
 
 -- Dokumen 7 (PGJ-2026-0188: Sedang di Meja Kaprodi)
-(24, 7, 0, 2, 'staff_tu', 'Staff TU (Pemeriksaan Awal)', 'verify', 'approved', NULL, 'Diteruskan ke Kaprodi', '2026-10-21 12:00:00'),
-(7, 7, 1, 3, 'verifikator', 'Kaprodi', 'verify', 'pending', NULL, NULL, NULL),
-(8, 7, 2, 4, 'penandatangan', 'Kajur', 'sign', 'pending', NULL, NULL, NULL),
+(24, 7, 0, 2, 'staff_tu', 'Staff TU (Pemeriksaan Awal)', 'verify', NULL, 'approved', NULL, 'Diteruskan ke Kaprodi', '2026-10-21 12:00:00'),
+(7, 7, 1, 3, 'verifikator', 'Kaprodi', 'verify', NULL, 'pending', NULL, NULL, NULL),
+(8, 7, 2, 4, 'penandatangan', 'Kajur', 'sign', '{{ttd_1}}', 'pending', NULL, NULL, NULL),
 
 -- Dokumen 8 (PGJ-2026-0112: Selesai & Disahkan)
-(25, 8, 0, 2, 'staff_tu', 'Staff TU (Pemeriksaan Awal)', 'verify', 'approved', NULL, 'Berkas lengkap', '2026-10-18 10:00:00'),
-(26, 8, 1, 3, 'verifikator', 'Kaprodi', 'verify', 'approved', NULL, 'Disetujui Kaprodi', '2026-10-19 11:00:00'),
-(27, 8, 2, 4, 'penandatangan', 'Kajur', 'sign', 'approved', NULL, 'Disahkan Kajur', '2026-10-22 16:30:00'),
+(25, 8, 0, 2, 'staff_tu', 'Staff TU (Pemeriksaan Awal)', 'verify', NULL, 'approved', NULL, 'Berkas lengkap', '2026-10-18 10:00:00'),
+(26, 8, 1, 3, 'verifikator', 'Kaprodi', 'verify', NULL, 'approved', NULL, 'Disetujui Kaprodi', '2026-10-19 11:00:00'),
+(27, 8, 2, 4, 'penandatangan', 'Kajur', 'sign', '{{ttd_1}}', 'approved', NULL, 'Disahkan Kajur', '2026-10-22 16:30:00'),
 
 -- Dokumen 9 (PGJ-2026-0095: Selesai & Disahkan)
-(28, 9, 0, 2, 'staff_tu', 'Staff TU (Pemeriksaan Awal)', 'verify', 'approved', NULL, 'Berkas lengkap', '2026-10-15 11:00:00'),
-(29, 9, 1, 3, 'verifikator', 'Kaprodi', 'verify', 'approved', NULL, 'Disetujui Kaprodi', '2026-10-16 10:00:00'),
-(30, 9, 2, 4, 'penandatangan', 'Kajur', 'sign', 'approved', NULL, 'Disahkan Kajur', '2026-10-19 14:00:00'),
+(28, 9, 0, 2, 'staff_tu', 'Staff TU (Pemeriksaan Awal)', 'verify', NULL, 'approved', NULL, 'Berkas lengkap', '2026-10-15 11:00:00'),
+(29, 9, 1, 3, 'verifikator', 'Kaprodi', 'verify', NULL, 'approved', NULL, 'Disetujui Kaprodi', '2026-10-16 10:00:00'),
+(30, 9, 2, 4, 'penandatangan', 'Kajur', 'sign', '{{ttd_1}}', 'approved', NULL, 'Disahkan Kajur', '2026-10-19 14:00:00'),
 
 -- Dokumen 10 (PGJ-2026-0081: Selesai & Disahkan)
-(31, 10, 0, 2, 'staff_tu', 'Staff TU (Pemeriksaan Awal)', 'verify', 'approved', NULL, 'Berkas lengkap', '2026-10-12 12:00:00'),
-(32, 10, 1, 3, 'verifikator', 'Kaprodi', 'verify', 'approved', NULL, 'Disetujui Kaprodi', '2026-10-13 09:00:00'),
-(33, 10, 2, 4, 'penandatangan', 'Kajur', 'sign', 'approved', NULL, 'Disahkan Kajur', '2026-10-16 15:45:00'),
+(31, 10, 0, 2, 'staff_tu', 'Staff TU (Pemeriksaan Awal)', 'verify', NULL, 'approved', NULL, 'Berkas lengkap', '2026-10-12 12:00:00'),
+(32, 10, 1, 3, 'verifikator', 'Kaprodi', 'verify', NULL, 'approved', NULL, 'Disetujui Kaprodi', '2026-10-13 09:00:00'),
+(33, 10, 2, 4, 'penandatangan', 'Kajur', 'sign', '{{ttd_1}}', 'approved', NULL, 'Disahkan Kajur', '2026-10-16 15:45:00'),
 
 -- Dokumen 14 (PGJ-2026-0117-MBKM: Selesai & Disahkan)
-(34, 14, 0, 2, 'staff_tu', 'Staff TU (Pemeriksaan Awal)', 'verify', 'approved', NULL, 'Berkas lengkap', '2026-10-12 09:30:00'),
-(9, 14, 1, 3, 'verifikator', 'Kaprodi', 'verify', 'approved', NULL, 'ACC Prodi', '2026-10-15 10:05:00'),
-(10, 14, 2, 4, 'penandatangan', 'Kajur', 'sign', 'approved', NULL, 'Disahkan', '2026-10-15 14:00:00'),
+(34, 14, 0, 2, 'staff_tu', 'Staff TU (Pemeriksaan Awal)', 'verify', NULL, 'approved', NULL, 'Berkas lengkap', '2026-10-12 09:30:00'),
+(9, 14, 1, 3, 'verifikator', 'Kaprodi', 'verify', NULL, 'approved', NULL, 'ACC Prodi', '2026-10-15 10:05:00'),
+(10, 14, 2, 4, 'penandatangan', 'Kajur', 'sign', '{{ttd_1}}', 'approved', NULL, 'Disahkan', '2026-10-15 14:00:00'),
 
 -- Dokumen 16 (PNJ-TI-2026-0118-DOSEN: Jalur Langsung Dosen)
-(35, 16, 1, 5, 'penandatangan', 'Dosen Pembimbing', 'sign', 'approved', NULL, 'Disetujui dosen pembimbing akademik', '2026-10-12 14:00:00'),
+(35, 16, 1, 5, 'penandatangan', 'Dosen', 'sign', '{{ttd}}', 'approved', NULL, 'Disetujui dosen pembimbing akademik', '2026-10-12 14:00:00'),
 
 -- Dokumen 17 (PGJ-2026-0101: Selesai & Disahkan)
-(36, 17, 0, 2, 'staff_tu', 'Staff TU (Pemeriksaan Awal)', 'verify', 'approved', NULL, 'Berkas lengkap', '2026-10-15 09:00:00'),
-(11, 17, 1, 3, 'verifikator', 'Kaprodi', 'verify', 'approved', NULL, 'Disetujui', '2026-10-15 11:00:00'),
-(12, 17, 2, 4, 'penandatangan', 'Kajur', 'sign', 'approved', NULL, 'Ditandatangani secara digital', '2026-10-16 09:15:00'),
+(36, 17, 0, 2, 'staff_tu', 'Staff TU (Pemeriksaan Awal)', 'verify', NULL, 'approved', NULL, 'Berkas lengkap', '2026-10-15 09:00:00'),
+(11, 17, 1, 3, 'verifikator', 'Kaprodi', 'verify', NULL, 'approved', NULL, 'Disetujui', '2026-10-15 11:00:00'),
+(12, 17, 2, 4, 'penandatangan', 'Kajur', 'sign', '{{ttd_1}}', 'approved', NULL, 'Ditandatangani secara digital', '2026-10-16 09:15:00'),
 
 -- Dokumen 101 (PGJ-2026-0301: Sedang Diperiksa TU Mesin)
-(109, 101, 0, NULL, 'staff_tu', 'Staff TU (Pemeriksaan Awal)', 'verify', 'pending', NULL, NULL, NULL),
-(101, 101, 1, 2201, 'verifikator', 'Kaprodi', 'verify', 'pending', NULL, NULL, NULL),
-(102, 101, 2, 2101, 'penandatangan', 'Kajur', 'sign', 'pending', NULL, NULL, NULL),
+(109, 101, 0, NULL, 'staff_tu', 'Staff TU (Pemeriksaan Awal)', 'verify', NULL, 'pending', NULL, NULL, NULL),
+(101, 101, 1, 2201, 'verifikator', 'Kaprodi', 'verify', NULL, 'pending', NULL, NULL, NULL),
+(102, 101, 2, 2101, 'penandatangan', 'Kajur', 'sign', '{{ttd_1}}', 'pending', NULL, NULL, NULL),
 
 -- Dokumen 102 (PGJ-2026-0302: Sedang di Meja Kaprodi Mesin)
-(110, 102, 0, 1201, 'staff_tu', 'Staff TU (Pemeriksaan Awal)', 'verify', 'approved', NULL, 'Diteruskan ke Kaprodi Mesin', '2026-11-19 11:00:00'),
-(103, 102, 1, 2201, 'verifikator', 'Kaprodi', 'verify', 'pending', NULL, NULL, NULL),
-(104, 102, 2, 2101, 'penandatangan', 'Kajur', 'sign', 'pending', NULL, NULL, NULL),
+(110, 102, 0, 1201, 'staff_tu', 'Staff TU (Pemeriksaan Awal)', 'verify', NULL, 'approved', NULL, 'Diteruskan ke Kaprodi Mesin', '2026-11-19 11:00:00'),
+(103, 102, 1, 2201, 'verifikator', 'Kaprodi', 'verify', NULL, 'pending', NULL, NULL, NULL),
+(104, 102, 2, 2101, 'penandatangan', 'Kajur', 'sign', '{{ttd_1}}', 'pending', NULL, NULL, NULL),
 
 -- Dokumen 103 (PGJ-2026-0303: Menunggu TTD Kajur Elektro)
-(111, 103, 0, 1212, 'staff_tu', 'Staff TU (Pemeriksaan Awal)', 'verify', 'approved', NULL, 'Diteruskan ke Kaprodi Elektro', '2026-11-18 12:00:00'),
-(105, 103, 1, 2212, 'verifikator', 'Kaprodi', 'verify', 'approved', NULL, 'Berkas lengkap dan rekomendasi lomba valid', '2026-11-21 13:45:00'),
-(106, 103, 2, 2103, 'penandatangan', 'Kajur', 'sign', 'pending', NULL, NULL, NULL),
+(111, 103, 0, 1212, 'staff_tu', 'Staff TU (Pemeriksaan Awal)', 'verify', NULL, 'approved', NULL, 'Diteruskan ke Kaprodi Elektro', '2026-11-18 12:00:00'),
+(105, 103, 1, 2212, 'verifikator', 'Kaprodi', 'verify', NULL, 'approved', NULL, 'Berkas lengkap dan rekomendasi lomba valid', '2026-11-21 13:45:00'),
+(106, 103, 2, 2103, 'penandatangan', 'Kajur', 'sign', '{{ttd_1}}', 'pending', NULL, NULL, NULL),
 
 -- Dokumen 104 (PGJ-2026-0304: Selesai Disahkan Kajur Akuntansi)
-(112, 104, 0, 1218, 'staff_tu', 'Staff TU (Pemeriksaan Awal)', 'verify', 'approved', NULL, 'Berkas lengkap', '2026-11-15 10:00:00'),
-(107, 104, 1, 2218, 'verifikator', 'Kaprodi', 'verify', 'approved', NULL, 'Disetujui untuk penempatan magang KAP', '2026-11-17 10:15:00'),
-(108, 104, 2, 2104, 'penandatangan', 'Kajur', 'sign', 'approved', NULL, 'Ditandatangani secara digital oleh Kajur Akuntansi', '2026-11-18 16:30:00')
+(112, 104, 0, 1218, 'staff_tu', 'Staff TU (Pemeriksaan Awal)', 'verify', NULL, 'approved', NULL, 'Berkas lengkap', '2026-11-15 10:00:00'),
+(107, 104, 1, 2218, 'verifikator', 'Kaprodi', 'verify', NULL, 'approved', NULL, 'Disetujui untuk penempatan magang KAP', '2026-11-17 10:15:00'),
+(108, 104, 2, 2104, 'penandatangan', 'Kajur', 'sign', '{{ttd_1}}', 'approved', NULL, 'Ditandatangani secara digital oleh Kajur Akuntansi', '2026-11-18 16:30:00')
 ON CONFLICT (id) DO UPDATE SET
     step_order = EXCLUDED.step_order,
     approver_user_id = EXCLUDED.approver_user_id,
     role_type = EXCLUDED.role_type,
     role_label = EXCLUDED.role_label,
     action_type = EXCLUDED.action_type,
+    signature_marker = EXCLUDED.signature_marker,
     status = EXCLUDED.status,
     rejection_reason = EXCLUDED.rejection_reason,
     decision_note = EXCLUDED.decision_note,

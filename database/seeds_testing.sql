@@ -391,97 +391,97 @@ INSERT INTO document_versions (
 -- ----------------------------------------------------------------------------
 INSERT INTO document_approval_steps (
     id, document_id, step_order, approver_user_id, role_type, role_label,
-    action_type, status, rejection_reason, decision_note, action_at, created_at
+    action_type, signature_marker, status, rejection_reason, decision_note, action_at, created_at
 ) VALUES
 -- Dokumen 5001..5004: TTD Kaprodi (1 tahap final, agar uji TTD Massal langsung menerbitkan surat selesai)
-(5001, 5001, 1, 3, 'penandatangan', 'Kaprodi', 'sign', 'pending', NULL, NULL, NULL, (NOW() - INTERVAL '7 DAY')),
-(5002, 5002, 1, 3, 'penandatangan', 'Kaprodi', 'sign', 'pending', NULL, NULL, NULL, (NOW() - INTERVAL '5 DAY')),
-(5003, 5003, 1, 3, 'penandatangan', 'Kaprodi', 'sign', 'pending', NULL, NULL, NULL, (NOW() - INTERVAL '3 DAY')),
-(5004, 5004, 1, 3, 'penandatangan', 'Kaprodi', 'sign', 'pending', NULL, NULL, NULL, (NOW() - INTERVAL '2 DAY')),
+(5001, 5001, 1, 3, 'penandatangan', 'Kaprodi', 'sign', '{{ttd_1}}', 'pending', NULL, NULL, NULL, (NOW() - INTERVAL '7 DAY')),
+(5002, 5002, 1, 3, 'penandatangan', 'Kaprodi', 'sign', '{{ttd_1}}', 'pending', NULL, NULL, NULL, (NOW() - INTERVAL '5 DAY')),
+(5003, 5003, 1, 3, 'penandatangan', 'Kaprodi', 'sign', '{{ttd_1}}', 'pending', NULL, NULL, NULL, (NOW() - INTERVAL '3 DAY')),
+(5004, 5004, 1, 3, 'penandatangan', 'Kaprodi', 'sign', '{{ttd_1}}', 'pending', NULL, NULL, NULL, (NOW() - INTERVAL '2 DAY')),
 
 -- Dokumen 5005..5006: TTD Kaprodi step 1 -> TTD Kajur step 2 (uji estafet 2 penandatangan)
-(5005, 5005, 1, 3, 'penandatangan', 'Kaprodi', 'sign', 'pending', NULL, NULL, NULL, (NOW() - INTERVAL '1 DAY')),
-(5006, 5005, 2, 4, 'penandatangan', 'Kajur',   'sign', 'pending', NULL, NULL, NULL, (NOW() - INTERVAL '1 DAY')),
-(5007, 5006, 1, 3, 'penandatangan', 'Kaprodi', 'sign', 'pending', NULL, NULL, NULL, (NOW() - INTERVAL '6 HOUR')),
-(5008, 5006, 2, 4, 'penandatangan', 'Kajur',   'sign', 'pending', NULL, NULL, NULL, (NOW() - INTERVAL '6 HOUR')),
+(5005, 5005, 1, 3, 'penandatangan', 'Kaprodi', 'sign', '{{ttd_1}}', 'pending', NULL, NULL, NULL, (NOW() - INTERVAL '1 DAY')),
+(5006, 5005, 2, 4, 'penandatangan', 'Kajur',   'sign', '{{ttd_2}}', 'pending', NULL, NULL, NULL, (NOW() - INTERVAL '1 DAY')),
+(5007, 5006, 1, 3, 'penandatangan', 'Kaprodi', 'sign', '{{ttd_1}}', 'pending', NULL, NULL, NULL, (NOW() - INTERVAL '6 HOUR')),
+(5008, 5006, 2, 4, 'penandatangan', 'Kajur',   'sign', '{{ttd_2}}', 'pending', NULL, NULL, NULL, (NOW() - INTERVAL '6 HOUR')),
 
--- Dokumen 5007..5008: Grup 2 Kaprodi TTD (step 1 Kajur/Pembimbing ACC approved -> step 2 Kaprodi sign pending)
-(5009, 5007, 1, 5, 'verifikator',   'Dosen Pembimbing', 'verify', 'approved', NULL, 'Proposal lomba layak', (NOW() - INTERVAL '5 DAY'), (NOW() - INTERVAL '6 DAY')),
-(5010, 5007, 2, 3, 'penandatangan', 'Kaprodi',          'sign',   'pending',  NULL, NULL,                   NULL,                         (NOW() - INTERVAL '6 DAY')),
-(5011, 5008, 1, 5, 'verifikator',   'Dosen Pembimbing', 'verify', 'approved', NULL, 'Berkas tim lengkap',   (NOW() - INTERVAL '8 HOUR'), (NOW() - INTERVAL '10 HOUR')),
-(5012, 5008, 2, 3, 'penandatangan', 'Kaprodi',          'sign',   'pending',  NULL, NULL,                   NULL,                         (NOW() - INTERVAL '10 HOUR')),
+-- Dokumen 5007..5008: Grup 2 Kaprodi TTD (step 1 Dosen ACC approved -> step 2 Kaprodi sign pending)
+(5009, 5007, 1, 5, 'verifikator',   'Dosen',   'verify', NULL,        'approved', NULL, 'Proposal lomba layak', (NOW() - INTERVAL '5 DAY'), (NOW() - INTERVAL '6 DAY')),
+(5010, 5007, 2, 3, 'penandatangan', 'Kaprodi', 'sign',   '{{ttd_1}}', 'pending',  NULL, NULL,                   NULL,                         (NOW() - INTERVAL '6 DAY')),
+(5011, 5008, 1, 5, 'verifikator',   'Dosen',   'verify', NULL,        'approved', NULL, 'Berkas tim lengkap',   (NOW() - INTERVAL '8 HOUR'), (NOW() - INTERVAL '10 HOUR')),
+(5012, 5008, 2, 3, 'penandatangan', 'Kaprodi', 'sign',   '{{ttd_1}}', 'pending',  NULL, NULL,                   NULL,                         (NOW() - INTERVAL '10 HOUR')),
 
 -- Dokumen 5009..5015: Antrean TTD Kajur (User 4) (step 1 Kaprodi approved -> step 2 Kajur sign pending)
-(5013, 5009, 1, 3, 'verifikator',   'Kaprodi', 'verify', 'approved', NULL, 'ACC Kaprodi TI', (NOW() - INTERVAL '6 DAY'),  (NOW() - INTERVAL '8 DAY')),
-(5014, 5009, 2, 4, 'penandatangan', 'Kajur',   'sign',   'pending',  NULL, NULL,             NULL,                          (NOW() - INTERVAL '8 DAY')),
-(5015, 5010, 1, 3, 'verifikator',   'Kaprodi', 'verify', 'approved', NULL, 'ACC Kaprodi TI', (NOW() - INTERVAL '5 DAY'),  (NOW() - INTERVAL '6 DAY')),
-(5016, 5010, 2, 4, 'penandatangan', 'Kajur',   'sign',   'pending',  NULL, NULL,             NULL,                          (NOW() - INTERVAL '6 DAY')),
-(5017, 5011, 1, 3, 'verifikator',   'Kaprodi', 'verify', 'approved', NULL, 'ACC Kaprodi TI', (NOW() - INTERVAL '2 DAY'),  (NOW() - INTERVAL '2 DAY')),
-(5018, 5011, 2, 4, 'penandatangan', 'Kajur',   'sign',   'pending',  NULL, NULL,             NULL,                          (NOW() - INTERVAL '2 DAY')),
-(5019, 5012, 1, 3, 'verifikator',   'Kaprodi', 'verify', 'approved', NULL, 'ACC Kaprodi TI', (NOW() - INTERVAL '1 DAY'),  (NOW() - INTERVAL '1 DAY')),
-(5020, 5012, 2, 4, 'penandatangan', 'Kajur',   'sign',   'pending',  NULL, NULL,             NULL,                          (NOW() - INTERVAL '1 DAY')),
-(5021, 5013, 1, 3, 'verifikator',   'Kaprodi', 'verify', 'approved', NULL, 'ACC Kaprodi TI', (NOW() - INTERVAL '3 HOUR'), (NOW() - INTERVAL '4 HOUR')),
-(5022, 5013, 2, 4, 'penandatangan', 'Kajur',   'sign',   'pending',  NULL, NULL,             NULL,                          (NOW() - INTERVAL '4 HOUR')),
-(5023, 5014, 1, 3, 'verifikator',   'Kaprodi', 'verify', 'approved', NULL, 'Konversi SKS sesuai', (NOW() - INTERVAL '4 DAY'), (NOW() - INTERVAL '5 DAY')),
-(5024, 5014, 2, 4, 'penandatangan', 'Kajur',   'sign',   'pending',  NULL, NULL,                  NULL,                         (NOW() - INTERVAL '5 DAY')),
-(5025, 5015, 1, 3, 'verifikator',   'Kaprodi', 'verify', 'approved', NULL, 'Konversi SKS sesuai', (NOW() - INTERVAL '12 HOUR'), (NOW() - INTERVAL '14 HOUR')),
-(5026, 5015, 2, 4, 'penandatangan', 'Kajur',   'sign',   'pending',  NULL, NULL,                  NULL,                         (NOW() - INTERVAL '14 HOUR')),
+(5013, 5009, 1, 3, 'verifikator',   'Kaprodi', 'verify', NULL,        'approved', NULL, 'ACC Kaprodi TI', (NOW() - INTERVAL '6 DAY'),  (NOW() - INTERVAL '8 DAY')),
+(5014, 5009, 2, 4, 'penandatangan', 'Kajur',   'sign',   '{{ttd_1}}', 'pending',  NULL, NULL,             NULL,                          (NOW() - INTERVAL '8 DAY')),
+(5015, 5010, 1, 3, 'verifikator',   'Kaprodi', 'verify', NULL,        'approved', NULL, 'ACC Kaprodi TI', (NOW() - INTERVAL '5 DAY'),  (NOW() - INTERVAL '6 DAY')),
+(5016, 5010, 2, 4, 'penandatangan', 'Kajur',   'sign',   '{{ttd_1}}', 'pending',  NULL, NULL,             NULL,                          (NOW() - INTERVAL '6 DAY')),
+(5017, 5011, 1, 3, 'verifikator',   'Kaprodi', 'verify', NULL,        'approved', NULL, 'ACC Kaprodi TI', (NOW() - INTERVAL '2 DAY'),  (NOW() - INTERVAL '2 DAY')),
+(5018, 5011, 2, 4, 'penandatangan', 'Kajur',   'sign',   '{{ttd_1}}', 'pending',  NULL, NULL,             NULL,                          (NOW() - INTERVAL '2 DAY')),
+(5019, 5012, 1, 3, 'verifikator',   'Kaprodi', 'verify', NULL,        'approved', NULL, 'ACC Kaprodi TI', (NOW() - INTERVAL '1 DAY'),  (NOW() - INTERVAL '1 DAY')),
+(5020, 5012, 2, 4, 'penandatangan', 'Kajur',   'sign',   '{{ttd_1}}', 'pending',  NULL, NULL,             NULL,                          (NOW() - INTERVAL '1 DAY')),
+(5021, 5013, 1, 3, 'verifikator',   'Kaprodi', 'verify', NULL,        'approved', NULL, 'ACC Kaprodi TI', (NOW() - INTERVAL '3 HOUR'), (NOW() - INTERVAL '4 HOUR')),
+(5022, 5013, 2, 4, 'penandatangan', 'Kajur',   'sign',   '{{ttd_1}}', 'pending',  NULL, NULL,             NULL,                          (NOW() - INTERVAL '4 HOUR')),
+(5023, 5014, 1, 3, 'verifikator',   'Kaprodi', 'verify', NULL,        'approved', NULL, 'Konversi SKS sesuai', (NOW() - INTERVAL '4 DAY'), (NOW() - INTERVAL '5 DAY')),
+(5024, 5014, 2, 4, 'penandatangan', 'Kajur',   'sign',   '{{ttd_1}}', 'pending',  NULL, NULL,                  NULL,                         (NOW() - INTERVAL '5 DAY')),
+(5025, 5015, 1, 3, 'verifikator',   'Kaprodi', 'verify', NULL,        'approved', NULL, 'Konversi SKS sesuai', (NOW() - INTERVAL '12 HOUR'), (NOW() - INTERVAL '14 HOUR')),
+(5026, 5015, 2, 4, 'penandatangan', 'Kajur',   'sign',   '{{ttd_1}}', 'pending',  NULL, NULL,                  NULL,                         (NOW() - INTERVAL '14 HOUR')),
 
 -- Dokumen 5016..5022: Antrean ACC Kaprodi (User 3) step 1 verify -> step 2 Kajur (User 4) sign
-(5027, 5016, 1, 3, 'verifikator',   'Kaprodi', 'verify', 'pending', NULL, NULL, NULL, (NOW() - INTERVAL '6 DAY')),
-(5028, 5016, 2, 4, 'penandatangan', 'Kajur',   'sign',   'pending', NULL, NULL, NULL, (NOW() - INTERVAL '6 DAY')),
-(5029, 5017, 1, 3, 'verifikator',   'Kaprodi', 'verify', 'pending', NULL, NULL, NULL, (NOW() - INTERVAL '4 DAY')),
-(5030, 5017, 2, 4, 'penandatangan', 'Kajur',   'sign',   'pending', NULL, NULL, NULL, (NOW() - INTERVAL '4 DAY')),
-(5031, 5018, 1, 3, 'verifikator',   'Kaprodi', 'verify', 'pending', NULL, NULL, NULL, (NOW() - INTERVAL '2 DAY')),
-(5032, 5018, 2, 4, 'penandatangan', 'Kajur',   'sign',   'pending', NULL, NULL, NULL, (NOW() - INTERVAL '2 DAY')),
-(5033, 5019, 1, 3, 'verifikator',   'Kaprodi', 'verify', 'pending', NULL, NULL, NULL, (NOW() - INTERVAL '1 DAY')),
-(5034, 5019, 2, 4, 'penandatangan', 'Kajur',   'sign',   'pending', NULL, NULL, NULL, (NOW() - INTERVAL '1 DAY')),
-(5035, 5020, 1, 3, 'verifikator',   'Kaprodi', 'verify', 'pending', NULL, NULL, NULL, (NOW() - INTERVAL '5 HOUR')),
-(5036, 5020, 2, 4, 'penandatangan', 'Kajur',   'sign',   'pending', NULL, NULL, NULL, (NOW() - INTERVAL '5 HOUR')),
-(5037, 5021, 1, 3, 'verifikator',   'Kaprodi', 'verify', 'pending', NULL, NULL, NULL, (NOW() - INTERVAL '5 DAY')),
-(5038, 5021, 2, 4, 'penandatangan', 'Kajur',   'sign',   'pending', NULL, NULL, NULL, (NOW() - INTERVAL '5 DAY')),
-(5039, 5022, 1, 3, 'verifikator',   'Kaprodi', 'verify', 'pending', NULL, NULL, NULL, (NOW() - INTERVAL '3 HOUR')),
-(5040, 5022, 2, 4, 'penandatangan', 'Kajur',   'sign',   'pending', NULL, NULL, NULL, (NOW() - INTERVAL '3 HOUR')),
+(5027, 5016, 1, 3, 'verifikator',   'Kaprodi', 'verify', NULL,        'pending', NULL, NULL, NULL, (NOW() - INTERVAL '6 DAY')),
+(5028, 5016, 2, 4, 'penandatangan', 'Kajur',   'sign',   '{{ttd_1}}', 'pending', NULL, NULL, NULL, (NOW() - INTERVAL '6 DAY')),
+(5029, 5017, 1, 3, 'verifikator',   'Kaprodi', 'verify', NULL,        'pending', NULL, NULL, NULL, (NOW() - INTERVAL '4 DAY')),
+(5030, 5017, 2, 4, 'penandatangan', 'Kajur',   'sign',   '{{ttd_1}}', 'pending', NULL, NULL, NULL, (NOW() - INTERVAL '4 DAY')),
+(5031, 5018, 1, 3, 'verifikator',   'Kaprodi', 'verify', NULL,        'pending', NULL, NULL, NULL, (NOW() - INTERVAL '2 DAY')),
+(5032, 5018, 2, 4, 'penandatangan', 'Kajur',   'sign',   '{{ttd_1}}', 'pending', NULL, NULL, NULL, (NOW() - INTERVAL '2 DAY')),
+(5033, 5019, 1, 3, 'verifikator',   'Kaprodi', 'verify', NULL,        'pending', NULL, NULL, NULL, (NOW() - INTERVAL '1 DAY')),
+(5034, 5019, 2, 4, 'penandatangan', 'Kajur',   'sign',   '{{ttd_1}}', 'pending', NULL, NULL, NULL, (NOW() - INTERVAL '1 DAY')),
+(5035, 5020, 1, 3, 'verifikator',   'Kaprodi', 'verify', NULL,        'pending', NULL, NULL, NULL, (NOW() - INTERVAL '5 HOUR')),
+(5036, 5020, 2, 4, 'penandatangan', 'Kajur',   'sign',   '{{ttd_1}}', 'pending', NULL, NULL, NULL, (NOW() - INTERVAL '5 HOUR')),
+(5037, 5021, 1, 3, 'verifikator',   'Kaprodi', 'verify', NULL,        'pending', NULL, NULL, NULL, (NOW() - INTERVAL '5 DAY')),
+(5038, 5021, 2, 4, 'penandatangan', 'Kajur',   'sign',   '{{ttd_1}}', 'pending', NULL, NULL, NULL, (NOW() - INTERVAL '5 DAY')),
+(5039, 5022, 1, 3, 'verifikator',   'Kaprodi', 'verify', NULL,        'pending', NULL, NULL, NULL, (NOW() - INTERVAL '3 HOUR')),
+(5040, 5022, 2, 4, 'penandatangan', 'Kajur',   'sign',   '{{ttd_1}}', 'pending', NULL, NULL, NULL, (NOW() - INTERVAL '3 HOUR')),
 
 -- Dokumen 5023..5024: Antrean ACC Kajur (User 4) step 2 verify (step 1 Kaprodi approved) -> step 3 Sekretaris/Kajur sign
-(5041, 5023, 1, 3, 'verifikator',   'Kaprodi', 'verify', 'approved', NULL, 'Berkas delegasi sesuai', (NOW() - INTERVAL '4 DAY'), (NOW() - INTERVAL '5 DAY')),
-(5042, 5023, 2, 4, 'verifikator',   'Kajur',   'verify', 'pending',  NULL, NULL,                     NULL,                         (NOW() - INTERVAL '5 DAY')),
-(5043, 5023, 3, 4, 'penandatangan', 'Kajur',   'sign',   'pending',  NULL, NULL,                     NULL,                         (NOW() - INTERVAL '5 DAY')),
-(5044, 5024, 1, 3, 'verifikator',   'Kaprodi', 'verify', 'approved', NULL, 'Berkas delegasi sesuai', (NOW() - INTERVAL '16 HOUR'), (NOW() - INTERVAL '18 HOUR')),
-(5045, 5024, 2, 4, 'verifikator',   'Kajur',   'verify', 'pending',  NULL, NULL,                     NULL,                         (NOW() - INTERVAL '18 HOUR')),
-(5046, 5024, 3, 4, 'penandatangan', 'Kajur',   'sign',   'pending',  NULL, NULL,                     NULL,                         (NOW() - INTERVAL '18 HOUR')),
+(5041, 5023, 1, 3, 'verifikator',   'Kaprodi', 'verify', NULL,        'approved', NULL, 'Berkas delegasi sesuai', (NOW() - INTERVAL '4 DAY'), (NOW() - INTERVAL '5 DAY')),
+(5042, 5023, 2, 4, 'verifikator',   'Kajur',   'verify', NULL,        'pending',  NULL, NULL,                     NULL,                         (NOW() - INTERVAL '5 DAY')),
+(5043, 5023, 3, 4, 'penandatangan', 'Kajur',   'sign',   '{{ttd_1}}', 'pending',  NULL, NULL,                     NULL,                         (NOW() - INTERVAL '5 DAY')),
+(5044, 5024, 1, 3, 'verifikator',   'Kaprodi', 'verify', NULL,        'approved', NULL, 'Berkas delegasi sesuai', (NOW() - INTERVAL '16 HOUR'), (NOW() - INTERVAL '18 HOUR')),
+(5045, 5024, 2, 4, 'verifikator',   'Kajur',   'verify', NULL,        'pending',  NULL, NULL,                     NULL,                         (NOW() - INTERVAL '18 HOUR')),
+(5046, 5024, 3, 4, 'penandatangan', 'Kajur',   'sign',   '{{ttd_1}}', 'pending',  NULL, NULL,                     NULL,                         (NOW() - INTERVAL '18 HOUR')),
 
--- Dokumen 5025..5031 & 5039..5043: Dari Mahasiswa (langsung_dosen)
-(5047, 5025, 1, 3, 'penandatangan', 'Kaprodi',          'sign', 'pending', NULL, NULL, NULL, (NOW() - INTERVAL '6 HOUR')),
-(5048, 5026, 1, 3, 'penandatangan', 'Kaprodi',          'sign', 'pending', NULL, NULL, NULL, (NOW() - INTERVAL '2 DAY')),
-(5049, 5027, 1, 4, 'penandatangan', 'Kajur',            'sign', 'pending', NULL, NULL, NULL, (NOW() - INTERVAL '12 HOUR')),
-(5050, 5028, 1, 4, 'penandatangan', 'Kajur',            'sign', 'pending', NULL, NULL, NULL, (NOW() - INTERVAL '3 DAY')),
-(5051, 5029, 1, 5, 'penandatangan', 'Dosen Pembimbing', 'sign', 'pending', NULL, NULL, NULL, (NOW() - INTERVAL '5 DAY')),
-(5052, 5030, 1, 5, 'penandatangan', 'Dosen Pembimbing', 'sign', 'pending', NULL, NULL, NULL, (NOW() - INTERVAL '18 HOUR')),
-(5053, 5031, 1, 5, 'penandatangan', 'Dosen Pembimbing', 'sign', 'pending', NULL, NULL, NULL, (NOW() - INTERVAL '4 HOUR')),
-(5064, 5039, 1, 3, 'penandatangan', 'Dosen Pembimbing', 'sign', 'pending', NULL, NULL, NULL, (NOW() - INTERVAL '1 DAY')),
-(5065, 5040, 1, 3, 'penandatangan', 'Dosen Pembimbing', 'sign', 'pending', NULL, NULL, NULL, (NOW() - INTERVAL '5 DAY')),
-(5066, 5041, 1, 4, 'penandatangan', 'Dosen Pembimbing', 'sign', 'pending', NULL, NULL, NULL, (NOW() - INTERVAL '1 DAY')),
-(5067, 5042, 1, 4, 'penandatangan', 'Dosen Pembimbing', 'sign', 'pending', NULL, NULL, NULL, (NOW() - INTERVAL '4 DAY')),
-(5068, 5043, 1, 5, 'penandatangan', 'Dosen Pembimbing', 'sign', 'pending', NULL, NULL, NULL, (NOW() - INTERVAL '2 DAY')),
+-- Dokumen 5025..5031 & 5039..5043: Dari Mahasiswa (langsung_dosen, jalur tunggal {{ttd}})
+(5047, 5025, 1, 3, 'penandatangan', 'Kaprodi', 'sign', '{{ttd}}', 'pending', NULL, NULL, NULL, (NOW() - INTERVAL '6 HOUR')),
+(5048, 5026, 1, 3, 'penandatangan', 'Kaprodi', 'sign', '{{ttd}}', 'pending', NULL, NULL, NULL, (NOW() - INTERVAL '2 DAY')),
+(5049, 5027, 1, 4, 'penandatangan', 'Kajur',   'sign', '{{ttd}}', 'pending', NULL, NULL, NULL, (NOW() - INTERVAL '12 HOUR')),
+(5050, 5028, 1, 4, 'penandatangan', 'Kajur',   'sign', '{{ttd}}', 'pending', NULL, NULL, NULL, (NOW() - INTERVAL '3 DAY')),
+(5051, 5029, 1, 5, 'penandatangan', 'Dosen',   'sign', '{{ttd}}', 'pending', NULL, NULL, NULL, (NOW() - INTERVAL '5 DAY')),
+(5052, 5030, 1, 5, 'penandatangan', 'Dosen',   'sign', '{{ttd}}', 'pending', NULL, NULL, NULL, (NOW() - INTERVAL '18 HOUR')),
+(5053, 5031, 1, 5, 'penandatangan', 'Dosen',   'sign', '{{ttd}}', 'pending', NULL, NULL, NULL, (NOW() - INTERVAL '4 HOUR')),
+(5064, 5039, 1, 3, 'penandatangan', 'Dosen',   'sign', '{{ttd}}', 'pending', NULL, NULL, NULL, (NOW() - INTERVAL '1 DAY')),
+(5065, 5040, 1, 3, 'penandatangan', 'Dosen',   'sign', '{{ttd}}', 'pending', NULL, NULL, NULL, (NOW() - INTERVAL '5 DAY')),
+(5066, 5041, 1, 4, 'penandatangan', 'Dosen',   'sign', '{{ttd}}', 'pending', NULL, NULL, NULL, (NOW() - INTERVAL '1 DAY')),
+(5067, 5042, 1, 4, 'penandatangan', 'Dosen',   'sign', '{{ttd}}', 'pending', NULL, NULL, NULL, (NOW() - INTERVAL '4 DAY')),
+(5068, 5043, 1, 5, 'penandatangan', 'Dosen',   'sign', '{{ttd}}', 'pending', NULL, NULL, NULL, (NOW() - INTERVAL '2 DAY')),
 
 -- Dokumen 5032..5033: Antrean Staff TU (checking_staff -> siap masuk step 1 saat diteruskan)
-(5054, 5032, 1, 3, 'verifikator',   'Kaprodi', 'verify', 'pending', NULL, NULL, NULL, (NOW() - INTERVAL '1 DAY')),
-(5055, 5032, 2, 4, 'penandatangan', 'Kajur',   'sign',   'pending', NULL, NULL, NULL, (NOW() - INTERVAL '1 DAY')),
-(5056, 5033, 1, 3, 'verifikator',   'Kaprodi', 'verify', 'pending', NULL, NULL, NULL, (NOW() - INTERVAL '2 DAY')),
-(5057, 5033, 2, 4, 'penandatangan', 'Kajur',   'sign',   'pending', NULL, NULL, NULL, (NOW() - INTERVAL '2 DAY')),
+(5054, 5032, 1, 3, 'verifikator',   'Kaprodi', 'verify', NULL,        'pending', NULL, NULL, NULL, (NOW() - INTERVAL '1 DAY')),
+(5055, 5032, 2, 4, 'penandatangan', 'Kajur',   'sign',   '{{ttd_1}}', 'pending', NULL, NULL, NULL, (NOW() - INTERVAL '1 DAY')),
+(5056, 5033, 1, 3, 'verifikator',   'Kaprodi', 'verify', NULL,        'pending', NULL, NULL, NULL, (NOW() - INTERVAL '2 DAY')),
+(5057, 5033, 2, 4, 'penandatangan', 'Kajur',   'sign',   '{{ttd_1}}', 'pending', NULL, NULL, NULL, (NOW() - INTERVAL '2 DAY')),
 
 -- Dokumen 5034: Selesai disahkan resmi
-(5058, 5034, 1, 3, 'verifikator',   'Kaprodi', 'verify', 'approved', NULL, 'Disetujui Kaprodi TI', (NOW() - INTERVAL '4 DAY'), (NOW() - INTERVAL '6 DAY')),
-(5059, 5034, 2, 4, 'penandatangan', 'Kajur',   'sign',   'approved', NULL, 'Ditandatangani secara digital', (NOW() - INTERVAL '3 DAY'), (NOW() - INTERVAL '6 DAY')),
+(5058, 5034, 1, 3, 'verifikator',   'Kaprodi', 'verify', NULL,        'approved', NULL, 'Disetujui Kaprodi TI', (NOW() - INTERVAL '4 DAY'), (NOW() - INTERVAL '6 DAY')),
+(5059, 5034, 2, 4, 'penandatangan', 'Kajur',   'sign',   '{{ttd_1}}', 'approved', NULL, 'Ditandatangani secara digital', (NOW() - INTERVAL '3 DAY'), (NOW() - INTERVAL '6 DAY')),
 
 -- Dokumen 5036: Revisi oleh Kaprodi
-(5060, 5036, 1, 3, 'verifikator',   'Kaprodi', 'verify', 'rejected', 'Lampiran KRS semester berjalan belum terbaca jelas. Silakan unggah ulang berkas PDF dengan resolusi lebih tajam.', NULL, (NOW() - INTERVAL '4 DAY'), (NOW() - INTERVAL '5 DAY')),
-(5061, 5036, 2, 4, 'penandatangan', 'Kajur',   'sign',   'pending',  NULL, NULL, NULL, (NOW() - INTERVAL '5 DAY')),
+(5060, 5036, 1, 3, 'verifikator',   'Kaprodi', 'verify', NULL,        'rejected', 'Lampiran KRS semester berjalan belum terbaca jelas. Silakan unggah ulang berkas PDF dengan resolusi lebih tajam.', NULL, (NOW() - INTERVAL '4 DAY'), (NOW() - INTERVAL '5 DAY')),
+(5061, 5036, 2, 4, 'penandatangan', 'Kajur',   'sign',   '{{ttd_1}}', 'pending',  NULL, NULL, NULL, (NOW() - INTERVAL '5 DAY')),
 
 -- Dokumen 5037: Ditolak Permanen oleh Kajur
-(5062, 5037, 1, 3, 'verifikator',   'Kaprodi', 'verify', 'approved', NULL, 'Diteruskan ke Kajur', (NOW() - INTERVAL '6 DAY'), (NOW() - INTERVAL '7 DAY')),
-(5063, 5037, 2, 4, 'penandatangan', 'Kajur',   'sign',   'rejected', 'Surat undangan resmi dari penyelenggara kompetisi tidak dilampirkan.', NULL, (NOW() - INTERVAL '5 DAY'), (NOW() - INTERVAL '7 DAY'));
+(5062, 5037, 1, 3, 'verifikator',   'Kaprodi', 'verify', NULL,        'approved', NULL, 'Diteruskan ke Kajur', (NOW() - INTERVAL '6 DAY'), (NOW() - INTERVAL '7 DAY')),
+(5063, 5037, 2, 4, 'penandatangan', 'Kajur',   'sign',   '{{ttd_1}}', 'rejected', 'Surat undangan resmi dari penyelenggara kompetisi tidak dilampirkan.', NULL, (NOW() - INTERVAL '5 DAY'), (NOW() - INTERVAL '7 DAY'));
 
 -- ----------------------------------------------------------------------------
 -- 5. Bukti Tanda Tangan & Alokasi Nomor Surat (untuk Dokumen 5034 & 5035)
@@ -599,12 +599,15 @@ INSERT INTO documents (
 ) ON CONFLICT (id) DO UPDATE SET status = 'in_verification', current_step = 1, document_type_id = 3;
 
 INSERT INTO document_approval_steps (
-    id, document_id, step_order, approver_user_id, role_type, role_label, action_type, status, created_at
+    id, document_id, step_order, approver_user_id, role_type, role_label, action_type, signature_marker, status, created_at
 ) VALUES
-(2631, 263, 1, 3, 'verifikator', 'Kaprodi',          'verify', 'pending', (NOW() - INTERVAL '2 DAY')),
-(2632, 263, 2, 5, 'verifikator', 'Dosen Pembimbing', 'verify', 'pending', (NOW() - INTERVAL '2 DAY')),
-(2633, 263, 3, 4, 'penandatangan', 'Kajur',           'sign',   'pending', (NOW() - INTERVAL '2 DAY'))
-ON CONFLICT (id) DO UPDATE SET status = 'pending';
+(2631, 263, 1, 3, 'verifikator',   'Kaprodi', 'verify', NULL,        'pending', (NOW() - INTERVAL '2 DAY')),
+(2632, 263, 2, 5, 'verifikator',   'Dosen',   'verify', NULL,        'pending', (NOW() - INTERVAL '2 DAY')),
+(2633, 263, 3, 4, 'penandatangan', 'Kajur',   'sign',   '{{ttd_1}}', 'pending', (NOW() - INTERVAL '2 DAY'))
+ON CONFLICT (id) DO UPDATE SET
+    role_label = EXCLUDED.role_label,
+    signature_marker = EXCLUDED.signature_marker,
+    status = 'pending';
 
 INSERT INTO document_versions (
     id, document_id, version_number, file_path, file_size, uploaded_by, change_notes, is_final, created_at

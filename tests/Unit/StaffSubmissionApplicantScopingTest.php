@@ -175,7 +175,24 @@ PHP, '.tmp_staff_sub_create_');
         }
         $relPath = $relDir . '/fixture_' . uniqid() . '.pdf';
         $absPath = BASE_PATH . '/' . $relPath;
-        $minimalPdf = "%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n";
+        $stream = "BT\n/F1 12 Tf\n72 720 Td\n(Dokumen Uji {{nomor_surat}} {{ttd_1}} {{qr_verifikasi}}) Tj\nET\n";
+        $len = strlen($stream);
+        $minimalPdf = "%PDF-1.4\n"
+            . "1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj\n"
+            . "2 0 obj << /Type /Pages /Kids [3 0 R] /Count 1 >> endobj\n"
+            . "3 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >> endobj\n"
+            . "4 0 obj << /Length {$len} >> stream\n{$stream}endstream endobj\n"
+            . "5 0 obj << /Type /Font /Subtype /Type1 /BaseFont /Helvetica >> endobj\n";
+        $xrefPos = strlen($minimalPdf);
+        $minimalPdf .= "xref\n0 6\n"
+            . "0000000000 65535 f \n"
+            . "0000000009 00000 n \n"
+            . "0000000058 00000 n \n"
+            . "0000000115 00000 n \n"
+            . "0000000241 00000 n \n"
+            . "0000000350 00000 n \n"
+            . "trailer << /Size 6 /Root 1 0 R >>\n"
+            . "startxref\n{$xrefPos}\n%%EOF\n";
         file_put_contents($absPath, $minimalPdf);
         return $relPath;
     }

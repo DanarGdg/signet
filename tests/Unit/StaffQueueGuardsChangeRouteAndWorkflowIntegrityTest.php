@@ -631,7 +631,7 @@ PHP, '.tmp_t03_legacyfb_');
             $stepsCross = json_encode([
                 [
                     'step_order'  => 1,
-                    'role_label'  => 'Dosen Pembimbing',
+                    'role_label'  => 'Dosen',
                     'verifier_id' => 2101, // JTM
                     'action_type' => 'sign',
                 ],
@@ -662,7 +662,7 @@ PHP, '.tmp_t03_cross_lec_');
             $stepsNoVerifier = json_encode([
                 [
                     'step_order'  => 1,
-                    'role_label'  => 'Dosen Pembimbing',
+                    'role_label'  => 'Dosen',
                     'action_type' => 'sign',
                 ],
             ]);

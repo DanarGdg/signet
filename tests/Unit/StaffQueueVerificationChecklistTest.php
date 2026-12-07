@@ -46,7 +46,7 @@ class StaffQueueVerificationChecklistTest {
         $this->cleanupFiles = [];
     }
 
-    private function createTestPdfWithMarker(string $marker = '{{ttd_kajur}}'): string {
+    private function createTestPdfWithMarker(string $marker = '{{ttd_1}}'): string {
         $rel = 'storage/uploads/documents/test_chk_' . bin2hex(random_bytes(4)) . '.pdf';
         $abs = BASE_PATH . '/public/' . $rel;
         if (!is_dir(dirname($abs))) {
@@ -210,7 +210,7 @@ JS;
      * ke decision_note dan mencatat konfirmasi kelayakan beserta catatan pemeriksa ke audit_logs.
      */
     public function testForwardByStaffSavesChecklistDecisionNoteAndEligibilityAuditLog(): void {
-        $pdfRel = $this->createTestPdfWithMarker('{{ttd_kajur}}');
+        $pdfRel = $this->createTestPdfWithMarker('{{ttd_1}}');
 
         // 1. Buat dokumen uji dalam status checking_staff
         $subCode = 'TEST-CHK-' . bin2hex(random_bytes(4));
@@ -232,13 +232,13 @@ JS;
         $docId = (int) $stmtDoc->fetchColumn();
         $this->cleanupDocumentIds[] = $docId;
 
-        // Siapkan tahapan persetujuan pejabat (sesuai marker {{ttd_kajur}} atau {{ttd}} di test_draft.pdf)
+        // Siapkan tahapan persetujuan pejabat (sesuai penanda bernomor ADR-0016 {{ttd_1}})
         $stmtStep = $this->db->prepare("
             INSERT INTO document_approval_steps (
                 document_id, step_order, approver_user_id, role_type, role_label, action_type, signature_marker, status
             ) VALUES 
             (:doc_id1, 1, 3, 'verifikator', 'Kaprodi', 'verify', NULL, 'pending'),
-            (:doc_id2, 2, 4, 'penandatangan', 'Kajur', 'sign', '{{ttd_kajur}}', 'pending')
+            (:doc_id2, 2, 4, 'penandatangan', 'Kajur', 'sign', '{{ttd_1}}', 'pending')
         ");
         $stmtStep->execute(['doc_id1' => $docId, 'doc_id2' => $docId]);
 
@@ -295,7 +295,7 @@ JS;
      * jika Kriteria Kelayakan Berkas Awal tidak dikirim lengkap 3/3 (HTTP 422).
      */
     public function testForwardEndpointRejectsIncompleteEligibilityCriteria(): void {
-        $pdfRel = $this->createTestPdfWithMarker('{{ttd_kajur}}');
+        $pdfRel = $this->createTestPdfWithMarker('{{ttd_1}}');
         $subCode = 'TEST-FWD-VAL-' . bin2hex(random_bytes(4));
         $stmtDoc = $this->db->prepare("
             INSERT INTO documents (
@@ -317,7 +317,7 @@ JS;
                 document_id, step_order, approver_user_id, role_type, role_label, action_type, signature_marker, status
             ) VALUES 
             (:doc_id1, 1, 3, 'verifikator', 'Kaprodi', 'verify', NULL, 'pending'),
-            (:doc_id2, 2, 4, 'penandatangan', 'Kajur', 'sign', '{{ttd_kajur}}', 'pending')
+            (:doc_id2, 2, 4, 'penandatangan', 'Kajur', 'sign', '{{ttd_1}}', 'pending')
         ");
         $stmtStep->execute(['doc_id1' => $docId, 'doc_id2' => $docId]);
 
@@ -361,7 +361,7 @@ PHP, '.tmp_t04_fwd_inv_');
      * meneruskan dokumen ke in_verification, dan mencatat konfirmasi kelayakan + catatan ke Log Audit.
      */
     public function testForwardEndpointAcceptsCompleteEligibilityCriteriaAndLogsAudit(): void {
-        $pdfRel = $this->createTestPdfWithMarker('{{ttd_kajur}}');
+        $pdfRel = $this->createTestPdfWithMarker('{{ttd_1}}');
         $subCode = 'TEST-FWD-OK-' . bin2hex(random_bytes(4));
         $stmtDoc = $this->db->prepare("
             INSERT INTO documents (
@@ -383,7 +383,7 @@ PHP, '.tmp_t04_fwd_inv_');
                 document_id, step_order, approver_user_id, role_type, role_label, action_type, signature_marker, status
             ) VALUES 
             (:doc_id1, 1, 3, 'verifikator', 'Kaprodi', 'verify', NULL, 'pending'),
-            (:doc_id2, 2, 4, 'penandatangan', 'Kajur', 'sign', '{{ttd_kajur}}', 'pending')
+            (:doc_id2, 2, 4, 'penandatangan', 'Kajur', 'sign', '{{ttd_1}}', 'pending')
         ");
         $stmtStep->execute(['doc_id1' => $docId, 'doc_id2' => $docId]);
 
