@@ -106,10 +106,8 @@ class DocumentStampingService {
         int $signerUserId,
         string $sourcePdfPath,
         string $outputAbsPath,
-        string $previewLetterNumber = '',
-        ?string $explicitSignatureMarker = null
+        string $previewLetterNumber = ''
     ): void {
-        $resolvedExplicit = $explicitSignatureMarker ?? (isset($doc['signature_marker']) ? (string) $doc['signature_marker'] : null);
         self::stampToOutputPath(
             $db,
             $doc,
@@ -119,7 +117,7 @@ class DocumentStampingService {
             $outputAbsPath,
             '',
             'preview',
-            $resolvedExplicit
+            isset($doc['signature_marker']) ? (string) $doc['signature_marker'] : null
         );
     }
 

@@ -284,11 +284,21 @@ class SignatureMarkerSlotSigningTest {
         $this->cleanupFiles[] = $finalAbsPath;
         $finalInspectTtd1 = $this->inspectStampedPdf($finalAbsPath, 520.0);
         $finalInspectQr = $this->inspectStampedPdf($finalAbsPath, 140.0);
+        $finalInspectNomor = $this->inspectStampedPdf($finalAbsPath, 720.0);
         if (empty($finalInspectTtd1['hasWhiteCoverNearY'])) {
             throw new RuntimeException('Stempel tahap final gagal menempel presisi pada {{ttd_1}} (y=520).');
         }
         if (empty($finalInspectQr['hasWhiteCoverNearY'])) {
             throw new RuntimeException('QR verifikasi gagal menempel presisi pada {{qr_verifikasi}} (y=140).');
+        }
+        if (empty($finalInspectNomor['hasWhiteCoverNearY'])) {
+            throw new RuntimeException('Nomor surat resmi gagal menempel presisi pada {{nomor_surat}} (y=720).');
+        }
+        $finalExtractedText = $this->extractPdfText($finalAbsPath);
+        $compactText = preg_replace('/\s+/', '', $finalExtractedText) ?? $finalExtractedText;
+        $compactLetterNumber = preg_replace('/\s+/', '', $letterNumber) ?? $letterNumber;
+        if (!str_contains($compactText, $compactLetterNumber)) {
+            throw new RuntimeException('Teks nomor surat resmi (' . $letterNumber . ') tidak ditemukan pada PDF final. Extracted: ' . substr($finalExtractedText, 0, 300));
         }
     }
 
@@ -448,14 +458,9 @@ const { PDFDocument, StandardFonts } = require('{$pdfLibPath}');
     fs.writeFileSync('{$outEsc}', await doc.save());
 })().catch((err) => { console.error(err); process.exit(1); });
 JS;
-        $tmpJs = sys_get_temp_dir() . '/signet_gen_pdf_' . bin2hex(random_bytes(4)) . '.js';
-        $this->cleanupFiles[] = $tmpJs;
-        file_put_contents($tmpJs, $js);
-        $out = [];
-        $code = 0;
-        exec('node ' . escapeshellarg($tmpJs) . ' 2>&1', $out, $code);
-        if ($code !== 0 || !is_file($outputPath)) {
-            throw new RuntimeException('Gagal membuat PDF uji: ' . implode("\n", $out));
+        $this->runNodeScript($js, 'Gagal membuat PDF uji');
+        if (!is_file($outputPath)) {
+            throw new RuntimeException('Gagal membuat PDF uji: berkas keluaran tidak terbentuk.');
         }
     }
 
@@ -478,14 +483,9 @@ for (let y = 0; y < png.height; y++) {
 }
 fs.writeFileSync('{$outEsc}', PNG.sync.write(png));
 JS;
-        $tmpJs = sys_get_temp_dir() . '/signet_gen_png_' . bin2hex(random_bytes(4)) . '.js';
-        $this->cleanupFiles[] = $tmpJs;
-        file_put_contents($tmpJs, $js);
-        $out = [];
-        $code = 0;
-        exec('node ' . escapeshellarg($tmpJs) . ' 2>&1', $out, $code);
-        if ($code !== 0 || !is_file($outputPath)) {
-            throw new RuntimeException('Gagal membuat PNG uji: ' . implode("\n", $out));
+        $this->runNodeScript($js, 'Gagal membuat PNG uji');
+        if (!is_file($outputPath)) {
+            throw new RuntimeException('Gagal membuat PNG uji: berkas keluaran tidak terbentuk.');
         }
     }
 
@@ -518,7 +518,6 @@ const { PDFDocument, PDFName, PDFRawStream } = require('__PDF_LIB__');
     const xObj = resources ? resources.lookup(PDFName.of('XObject')) : null;
     const imageCount = xObj && xObj.dict ? xObj.dict.size : 0;
 
-    const hasCornerBadge = text.includes('Ditandatangani') || text.includes('Dokumen ini telah');
     // pdf-lib draws rectangles using cm translation + 0 0 w h re OR m/l/h
     const rectMatches = [...text.matchAll(/([\d.-]+)\s+([\d.-]+)\s+([\d.-]+)\s+([\d.-]+)\s+re/g)];
     const cmMatches = [...text.matchAll(/1\s+0\s+0\s+1\s+([\d.-]+)\s+([\d.-]+)\s+cm/g)];
@@ -529,7 +528,7 @@ const { PDFDocument, PDFName, PDFRawStream } = require('__PDF_LIB__');
         cmMatches.some((m) => nearY(m[2])) ||
         moveMatches.some((m) => nearY(m[2]));
 
-    console.log(JSON.stringify({ imageCount, hasCornerBadge, hasWhiteCoverNearY }));
+    console.log(JSON.stringify({ imageCount, hasWhiteCoverNearY }));
 })().catch((err) => { console.error(err); process.exit(1); });
 JS;
         $js = str_replace(
@@ -537,19 +536,47 @@ JS;
             [$pdfLibPath, $pdfEsc, (string) $expectedY],
             $template
         );
-        $tmpJs = sys_get_temp_dir() . '/signet_inspect_' . bin2hex(random_bytes(4)) . '.js';
+        $stdout = $this->runNodeScript($js, 'Gagal menginspeksi PDF hasil stempel');
+        $decoded = json_decode($stdout, true);
+        if (!is_array($decoded)) {
+            throw new RuntimeException('Output inspeksi PDF tidak valid: ' . $stdout);
+        }
+
+        $extractedText = $this->extractPdfText($pdfPath);
+        $decoded['hasCornerBadge'] =
+            str_contains($extractedText, 'Yang menyatakan,')
+            || str_contains($extractedText, 'NIM. ');
+
+        return $decoded;
+    }
+
+    private function extractPdfText(string $pdfPath): string {
+        $script = BASE_PATH . '/bin/extract_pdf_text.js';
+        $out = [];
+        $code = 0;
+        exec('node ' . escapeshellarg($script) . ' ' . escapeshellarg($pdfPath), $out, $code);
+        if ($code !== 0) {
+            throw new RuntimeException('Gagal mengekstrak teks PDF: ' . implode("\n", $out));
+        }
+        foreach (array_reverse($out) as $line) {
+            $decoded = json_decode(trim($line), true);
+            if (is_array($decoded) && isset($decoded['text'])) {
+                return (string) $decoded['text'];
+            }
+        }
+        return '';
+    }
+
+    private function runNodeScript(string $js, string $errorPrefix): string {
+        $tmpJs = sys_get_temp_dir() . '/signet_node_' . bin2hex(random_bytes(4)) . '.js';
         $this->cleanupFiles[] = $tmpJs;
         file_put_contents($tmpJs, $js);
         $out = [];
         $code = 0;
         exec('node ' . escapeshellarg($tmpJs) . ' 2>&1', $out, $code);
         if ($code !== 0) {
-            throw new RuntimeException('Gagal menginspeksi PDF hasil stempel: ' . implode("\n", $out));
+            throw new RuntimeException($errorPrefix . ': ' . implode("\n", $out));
         }
-        $decoded = json_decode(implode("\n", $out), true);
-        if (!is_array($decoded)) {
-            throw new RuntimeException('Output inspeksi PDF tidak valid: ' . implode("\n", $out));
-        }
-        return $decoded;
+        return implode("\n", $out);
     }
 }

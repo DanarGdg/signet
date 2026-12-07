@@ -2382,9 +2382,7 @@ class DocumentWorkflow {
                 (string) $doc['role_label'],
                 $signerUserId,
                 $sourcePdfPath,
-                $previewPath,
-                '',
-                isset($doc['signature_marker']) ? (string) $doc['signature_marker'] : null
+                $previewPath
             );
 
             $pdfBytes = file_get_contents($previewPath);
