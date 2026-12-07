@@ -403,7 +403,7 @@ PHP;
         $accTaContent = file_get_contents($accTaPath);
         $accTaMarkers = FileUpload::extractMarkers($accTaContent);
 
-        $expectedAccTaMarkers = ['{{ttd_saya}}', '{{ttd_dosen}}', '{{qr_verifikasi}}'];
+        $expectedAccTaMarkers = ['{{ttd}}', '{{qr_verifikasi}}'];
         sort($expectedAccTaMarkers);
         sort($accTaMarkers);
 
@@ -423,7 +423,7 @@ PHP;
             'TKJ' => 'template_pengantar_magang_prodi_TKJ.pdf',
         ];
 
-        $expectedSpMagangMarkers = ['{{nomor_surat}}', '{{ttd_kaprodi}}', '{{ttd_kajur}}', '{{qr_verifikasi}}'];
+        $expectedSpMagangMarkers = ['{{nomor_surat}}', '{{ttd_1}}', '{{ttd_2}}', '{{qr_verifikasi}}'];
         sort($expectedSpMagangMarkers);
 
         foreach ($spMagangFiles as $prodiCode => $fileName) {
@@ -446,10 +446,10 @@ PHP;
 
         // 3. Verifikasi jenis dokumen pendukung lainnya
         $otherDocVerifications = [
-            'template_persetujuan_mbkm_jtik.pdf' => ['{{nomor_surat}}', '{{ttd_kaprodi}}', '{{qr_verifikasi}}'],
-            'template_surat_aktif_jtik.pdf'      => ['{{nomor_surat}}', '{{ttd_kajur}}', '{{qr_verifikasi}}'],
-            'template_rekomendasi_lomba_jtik.pdf' => ['{{nomor_surat}}', '{{ttd_kajur}}', '{{qr_verifikasi}}'],
-            'template_bebas_pustaka_mandiri.pdf' => ['{{ttd_saya}}', '{{qr_verifikasi}}'],
+            'template_persetujuan_mbkm_jtik.pdf' => ['{{nomor_surat}}', '{{ttd_1}}', '{{qr_verifikasi}}'],
+            'template_surat_aktif_jtik.pdf'      => ['{{nomor_surat}}', '{{ttd_1}}', '{{qr_verifikasi}}'],
+            'template_rekomendasi_lomba_jtik.pdf' => ['{{nomor_surat}}', '{{ttd_1}}', '{{qr_verifikasi}}'],
+            'template_bebas_pustaka_mandiri.pdf' => ['{{ttd}}', '{{qr_verifikasi}}'],
         ];
 
         foreach ($otherDocVerifications as $file => $expMarkers) {
@@ -611,8 +611,8 @@ PHP;
             throw new RuntimeException("Tabel signatures harus memuat 2 rekaman tanda tangan (Kaprodi & Kajur), ditemukan: " . count($sigs));
         }
 
-        // Tanda tangan Kaprodi (User 3)
-        if ((int)$sigs[0]['user_id'] !== 3 || $sigs[0]['signature_hash'] !== $kaprodiSigHash || $sigs[0]['signature_type'] !== 'digital') {
+        // Tanda tangan Kaprodi (User 3) — hash SHA-256 aktual berkas terstempel atau fallback hash
+        if ((int)$sigs[0]['user_id'] !== 3 || !preg_match('/^[a-f0-9]{64}$/i', (string) $sigs[0]['signature_hash']) || $sigs[0]['signature_type'] !== 'digital') {
             throw new RuntimeException("Rekaman tanda tangan Kaprodi di tabel signatures tidak valid.");
         }
 

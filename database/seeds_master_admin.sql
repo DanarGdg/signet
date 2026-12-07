@@ -102,11 +102,11 @@ UPDATE academic_units SET admin_user_id = 952 WHERE id = 5012;
 -- 5. Fixture document types covering every explicit review scope
 -- ----------------------------------------------------------------------------
 INSERT INTO document_types
-    (id, name, code, category, review_scope, academic_unit_id, requires_letter_number, description, is_active)
+    (id, name, code, category, review_scope, academic_unit_id, requires_letter_number, description, system_placeholders, is_active)
 VALUES
-    (9501, 'Fixture Surat Keterangan Prodi TK01', 'FIX-PRODI-TK01', 'pejabat', 'prodi', 5011, 0, 'Routing fixture: reviewed initially by Staff TU Prodi TK01.', 1),
-    (9502, 'Fixture Surat Keterangan Jurusan JTK', 'FIX-JURUSAN-JTK', 'pejabat', 'jurusan', 501, 0, 'Routing fixture: reviewed initially by Staff TU Jurusan JTK.', 1),
-    (9503, 'Fixture Persetujuan Dosen TK01', 'FIX-DOSEN-TK01', 'langsung_dosen', 'dosen', 5011, 0, 'Routing fixture: sent directly to a chosen Dosen.', 1)
+    (9501, 'Fixture Surat Keterangan Prodi TK01', 'FIX-PRODI-TK01', 'pejabat', 'prodi', 5011, 0, 'Routing fixture: reviewed initially by Staff TU Prodi TK01.', '["{{ttd_1}}","{{qr_verifikasi}}"]', 1),
+    (9502, 'Fixture Surat Keterangan Jurusan JTK', 'FIX-JURUSAN-JTK', 'pejabat', 'jurusan', 501, 0, 'Routing fixture: reviewed initially by Staff TU Jurusan JTK.', '["{{ttd_1}}","{{qr_verifikasi}}"]', 1),
+    (9503, 'Fixture Persetujuan Dosen TK01', 'FIX-DOSEN-TK01', 'langsung_dosen', 'dosen', 5011, 0, 'Routing fixture: sent directly to a chosen Dosen.', '["{{ttd}}","{{qr_verifikasi}}"]', 1)
 ON CONFLICT (id) DO UPDATE SET
     name = EXCLUDED.name,
     category = EXCLUDED.category,
@@ -114,22 +114,24 @@ ON CONFLICT (id) DO UPDATE SET
     academic_unit_id = EXCLUDED.academic_unit_id,
     requires_letter_number = EXCLUDED.requires_letter_number,
     description = EXCLUDED.description,
+    system_placeholders = EXCLUDED.system_placeholders,
     is_active = EXCLUDED.is_active;
 
 -- Pejabat fixtures keep a blueprint after the initial Staff TU review.
 INSERT INTO approval_routes
-    (id, document_type_id, step_order, role_type, role_label, action_type, assigned_user_id)
+    (id, document_type_id, step_order, role_type, role_label, action_type, signature_marker, assigned_user_id)
 VALUES
-    (9501, 9501, 1, 'staff_tu', 'Staff TU (Pemeriksaan Awal)', 'verify', NULL),
-    (9502, 9501, 2, 'verifikator', 'Ketua Program Studi', 'verify', 970),
-    (9503, 9501, 3, 'penandatangan', 'Ketua Jurusan', 'sign', 970),
-    (9504, 9502, 1, 'staff_tu', 'Staff TU (Pemeriksaan Awal)', 'verify', NULL),
-    (9505, 9502, 2, 'verifikator', 'Ketua Program Studi', 'verify', 970),
-    (9506, 9502, 3, 'penandatangan', 'Ketua Jurusan', 'sign', 970)
+    (9501, 9501, 1, 'staff_tu', 'Staff TU (Pemeriksaan Awal)', 'verify', NULL, NULL),
+    (9502, 9501, 2, 'verifikator', 'Ketua Program Studi', 'verify', NULL, 970),
+    (9503, 9501, 3, 'penandatangan', 'Ketua Jurusan', 'sign', '{{ttd_1}}', 970),
+    (9504, 9502, 1, 'staff_tu', 'Staff TU (Pemeriksaan Awal)', 'verify', NULL, NULL),
+    (9505, 9502, 2, 'verifikator', 'Ketua Program Studi', 'verify', NULL, 970),
+    (9506, 9502, 3, 'penandatangan', 'Ketua Jurusan', 'sign', '{{ttd_1}}', 970)
 ON CONFLICT (id) DO UPDATE SET
     role_type = EXCLUDED.role_type,
     role_label = EXCLUDED.role_label,
     action_type = EXCLUDED.action_type,
+    signature_marker = EXCLUDED.signature_marker,
     assigned_user_id = EXCLUDED.assigned_user_id;
 
 -- ----------------------------------------------------------------------------

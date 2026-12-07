@@ -226,8 +226,8 @@ class MahasiswaTemplateDetailRulesAndStepperTest {
         );
         $this->assertAllPresent($rulesCardHtml, $expected, 'REC-LOMBA (ID 7)');
 
-        if (!preg_match('/\{\{ttd_kajur\}\}<\/code>\s*<span[^>]*>\s*Kajur\s*<\/span>/i', $rulesCardHtml)) {
-            throw new RuntimeException('PENANDA SISTEM REC-LOMBA harus menampilkan label jabatan Kajur dari approval_routes di samping {{ttd_kajur}}.');
+        if (!preg_match('/\{\{ttd_1\}\}<\/code>\s*<span[^>]*>\s*Kajur\s*<\/span>/i', $rulesCardHtml)) {
+            throw new RuntimeException('PENANDA SISTEM REC-LOMBA harus menampilkan label jabatan Kajur dari approval_routes di samping {{ttd_1}}.');
         }
         if (str_contains($rulesCardHtml, '{{ttd_kaprodi}}')) {
             throw new RuntimeException('REC-LOMBA (ID 7) tidak boleh menampilkan penanda {{ttd_kaprodi}}.');
@@ -279,19 +279,19 @@ class MahasiswaTemplateDetailRulesAndStepperTest {
         if (str_contains(strtolower($magangRulesHtml), 'admin jurusan')) {
             throw new RuntimeException('SP-MAGANG-TI (review_scope=prodi) tidak boleh menyebut admin jurusan.');
         }
-        if (!preg_match('/\{\{ttd_kaprodi\}\}<\/code>\s*<span[^>]*>\s*Kaprodi\s*<\/span>/i', $magangRulesHtml)
-            || !preg_match('/\{\{ttd_kajur\}\}<\/code>\s*<span[^>]*>\s*Kajur\s*<\/span>/i', $magangRulesHtml)
+        if (!preg_match('/\{\{ttd_1\}\}<\/code>\s*<span[^>]*>\s*Kaprodi\s*<\/span>/i', $magangRulesHtml)
+            || !preg_match('/\{\{ttd_2\}\}<\/code>\s*<span[^>]*>\s*Kajur\s*<\/span>/i', $magangRulesHtml)
         ) {
             throw new RuntimeException('PENANDA SISTEM SP-MAGANG-TI harus menampilkan label jabatan Kaprodi dan Kajur dari approval_routes.');
         }
 
-        // 2. ACC-TA (ID 9): langsung_dosen -> kotak catatan kuning disembunyikan; penanda {{ttd_dosen}} tampil dengan label Dosen Pembimbing
+        // 2. ACC-TA (ID 9): langsung_dosen -> kotak catatan kuning disembunyikan; penanda {{ttd}} tampil dengan label Dosen
         $taHtml = $this->loadAndRenderTemplateFromDb(9);
         $taRulesHtml = $this->extractEditingRulesCardHtml($taHtml);
         $this->assertNoHardcodedInternshipTexts($taHtml, 'ACC-TA (ID 9)');
         $this->assertTuNoticeBoxHidden($taRulesHtml, 'ACC-TA (langsung_dosen)');
-        if (!preg_match('/\{\{ttd_dosen\}\}<\/code>\s*<span[^>]*>\s*Dosen Pembimbing\s*<\/span>/i', $taRulesHtml)) {
-            throw new RuntimeException('ACC-TA harus menampilkan token {{ttd_dosen}} beserta label jabatan Dosen Pembimbing dari approval_routes.');
+        if (!preg_match('/\{\{ttd\}\}<\/code>\s*<span[^>]*>\s*Dosen\s*<\/span>/i', $taRulesHtml)) {
+            throw new RuntimeException('ACC-TA harus menampilkan token {{ttd}} beserta label peran Dosen dari approval_routes.');
         }
 
         // 3. pejabat + review_scope = none -> kotak catatan kuning disembunyikan; langkah verify tidak mengikat token ttd

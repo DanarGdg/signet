@@ -61,7 +61,7 @@ CREATE INDEX IF NOT EXISTS idx_document_types_scope_unit
 -- ----------------------------------------------------------------------------
 INSERT INTO document_types (
     name, code, category, review_scope, academic_unit_id,
-    requires_letter_number, description, is_active
+    requires_letter_number, description, system_placeholders, is_active
 ) VALUES (
     'Pengajuan Lainnya ke Dosen',
     'SYS-LAINNYA-DOSEN',
@@ -70,6 +70,7 @@ INSERT INTO document_types (
     NULL,
     0,
     'Jenis sistem untuk pengajuan mahasiswa langsung kepada dosen tujuan.',
+    '["{{ttd}}"]',
     1
 )
 ON CONFLICT (code) DO UPDATE SET
@@ -79,4 +80,5 @@ ON CONFLICT (code) DO UPDATE SET
     academic_unit_id = NULL,
     requires_letter_number = 0,
     description = EXCLUDED.description,
+    system_placeholders = EXCLUDED.system_placeholders,
     is_active = 1;
