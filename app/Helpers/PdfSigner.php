@@ -87,6 +87,61 @@ class PdfSigner {
     }
 
     /**
+     * Memindai himpunan penanda tanda tangan aktual ({{ttd}}, {{ttd_1}}, {{ttd_2}}, dst.)
+     * yang benar-benar terdapat pada berkas PDF.
+     *
+     * @param string[] $extraCandidates Kandidat tambahan (mis. dari langkah alur saat ini)
+     * @return array{status: string, markers: string[], message?: string, code?: string}
+     */
+    public static function discoverSignatureMarkers(string $pdfPath, array $extraCandidates = []): array {
+        $candidates = ['{{ttd}}'];
+        for ($i = 1; $i <= 15; $i++) {
+            $candidates[] = '{{ttd_' . $i . '}}';
+        }
+        // Sertakan penanda warisan/non-bernomor agar slot yatim tetap terdeteksi dalam 1 panggilan Node
+        foreach (['{{ttd_kaprodi}}', '{{ttd_kajur}}', '{{ttd_dosen}}', '{{ttd_saya}}'] as $legacyToken) {
+            if (!in_array($legacyToken, $candidates, true)) {
+                $candidates[] = $legacyToken;
+            }
+        }
+        foreach ($extraCandidates as $extra) {
+            $token = trim((string) $extra);
+            if ($token !== '' && preg_match('/^\{\{ttd(?:_[a-zA-Z0-9_]+)?\}\}$/', $token) === 1 && !in_array($token, $candidates, true)) {
+                if (count($candidates) >= 30) {
+                    break;
+                }
+                $candidates[] = $token;
+            }
+        }
+
+        $scan = self::scanMarkers($pdfPath, $candidates);
+        if (($scan['status'] ?? '') !== 'success') {
+            return [
+                'status'  => 'error',
+                'code'    => (string) ($scan['code'] ?? 'scan_failed'),
+                'message' => (string) ($scan['message'] ?? 'Gagal memindai penanda tanda tangan pada PDF.'),
+                'markers' => [],
+            ];
+        }
+
+        $found = [];
+        foreach (($scan['markers'] ?? []) as $key => $info) {
+            if ($info === null) {
+                continue;
+            }
+            $keyStr = (string) $key;
+            if ($keyStr === 'ttd' || str_starts_with($keyStr, 'ttd_')) {
+                $found[] = '{{' . $keyStr . '}}';
+            }
+        }
+
+        return [
+            'status'  => 'success',
+            'markers' => $found,
+        ];
+    }
+
+    /**
      * Stempel tanda tangan dan QR code langsung ke file PDF.
      * Mendukung penempatan pada koordinat penanda variabel jika tersedia.
      *

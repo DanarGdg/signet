@@ -650,6 +650,52 @@ class DocumentWorkflow {
     }
 
     /**
+     * Memvalidasi kecocokan 1-ke-1 antara langkah Tanda Tangan dan penanda aktual pada PDF aktif.
+     *
+     * @param string[] $boundMarkers
+     */
+    public static function validatePdfSignatureMarkers(
+        string $filePath,
+        array $boundMarkers,
+        int $signCount,
+        bool $requireAllPdfMarkersBound = false
+    ): void {
+        $absPdfPath = self::resolveStoredFilePath($filePath);
+        if ($absPdfPath === null || !is_file($absPdfPath)) {
+            return;
+        }
+
+        $markerScan = \App\Helpers\PdfSigner::discoverSignatureMarkers($absPdfPath, $boundMarkers);
+        if (($markerScan['status'] ?? '') !== 'success') {
+            return;
+        }
+
+        $pdfMarkers = $markerScan['markers'] ?? [];
+        if ($requireAllPdfMarkersBound && $signCount < 1 && $pdfMarkers !== []) {
+            throw new \RuntimeException('Alur tidak valid: Harus terdapat minimal 1 penandatangan sebelum meneruskan dokumen.');
+        }
+        if ($signCount > count($pdfMarkers)) {
+            throw new \RuntimeException(
+                "Alur tidak valid: jumlah langkah Tanda Tangan ({$signCount}) melebihi slot penanda di berkas PDF aktif (" . count($pdfMarkers) . ').'
+            );
+        }
+        foreach ($boundMarkers as $boundMarker) {
+            if (!in_array($boundMarker, $pdfMarkers, true)) {
+                throw new \RuntimeException("Slot penanda {$boundMarker} tidak ditemukan pada berkas PDF aktif.");
+            }
+        }
+        if ($requireAllPdfMarkersBound) {
+            $orphanMarkers = array_values(array_diff($pdfMarkers, $boundMarkers));
+            if ($orphanMarkers !== []) {
+                $orphanList = implode(', ', $orphanMarkers);
+                throw new \RuntimeException(
+                    "Berkas PDF aktif masih menyisakan slot penanda yatim ({$orphanList}) yang belum terikat pada langkah Tanda Tangan mana pun. Unggah ulang berkas atau minta Revisi Dokumen agar penanda mentah tidak tercetak pada surat final."
+                );
+            }
+        }
+    }
+
+    /**
      * Staff TU memeriksa dan meneruskan draf ke verifikator/penandatangan.
      */
     public static function forwardByStaff(
@@ -728,18 +774,50 @@ class DocumentWorkflow {
 
             self::resolvePendingApprovalUsers($db, $doc);
 
-            // Cari langkah pertama untuk menentukan status (in_verification vs waiting_signature)
-            $stmtStep1 = $db->prepare("
-                SELECT * FROM document_approval_steps
-                WHERE document_id = :id AND step_order = 1
-                LIMIT 1
+            // Validasi ketat sebelum meneruskan: personil lengkap, minimal 1 penandatangan, dan kecocokan 1-ke-1 penanda PDF (ADR-0016)
+            $stmtSteps = $db->prepare("
+                SELECT id, step_order, approver_user_id, role_type, role_label, action_type, signature_marker, status
+                FROM document_approval_steps
+                WHERE document_id = :id AND step_order >= 1 AND role_type != 'staff_tu'
+                ORDER BY step_order ASC
             ");
-            $stmtStep1->execute(['id' => $documentId]);
-            $step1 = $stmtStep1->fetch(PDO::FETCH_ASSOC);
+            $stmtSteps->execute(['id' => $documentId]);
+            $approverSteps = $stmtSteps->fetchAll(PDO::FETCH_ASSOC) ?: [];
 
-            if (!$step1) {
+            if (empty($approverSteps)) {
                 throw new \RuntimeException('Tentukan minimal satu pejabat verifikator atau penandatangan melalui Ubah Alur sebelum meneruskan dokumen.');
             }
+
+            $signMarkers = [];
+            $signCount = 0;
+            foreach ($approverSteps as $st) {
+                $stLabel = trim((string) ($st['role_label'] ?? 'Pemeriksa'));
+                $stOrder = (int) ($st['step_order'] ?? 0);
+                if (empty($st['approver_user_id']) || (int) $st['approver_user_id'] <= 0) {
+                    throw new \RuntimeException("Tahap {$stLabel} (langkah {$stOrder}) belum memiliki personil Dosen/Pejabat konkret. Pilih personil melalui Ubah Alur sebelum meneruskan dokumen.");
+                }
+                if (($st['action_type'] ?? '') === 'sign') {
+                    $signCount++;
+                    $marker = trim((string) ($st['signature_marker'] ?? ''));
+                    if ($marker === '') {
+                        $marker = \App\Models\DocumentType::signatureMarkerForRole($stLabel);
+                    }
+                    if (in_array($marker, $signMarkers, true)) {
+                        throw new \RuntimeException("Slot penanda {$marker} tidak boleh digunakan oleh lebih dari satu langkah tanda tangan.");
+                    }
+                    $signMarkers[] = $marker;
+                }
+            }
+
+            self::validatePdfSignatureMarkers(
+                (string) ($doc['file_path'] ?? ''),
+                $signMarkers,
+                $signCount,
+                requireAllPdfMarkersBound: true
+            );
+
+            // Cari langkah pertama untuk menentukan status (in_verification vs waiting_signature)
+            $step1 = $approverSteps[0];
 
             $nextStatus = (($step1['action_type'] ?? '') === 'sign')
                 ? 'waiting_signature'

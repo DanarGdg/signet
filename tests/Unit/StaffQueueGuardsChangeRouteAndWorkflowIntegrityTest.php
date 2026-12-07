@@ -97,7 +97,7 @@ class StaffQueueGuardsChangeRouteAndWorkflowIntegrityTest {
             'route_type'        => $attrs['route_type'] ?? 'pejabat',
             'status'            => $attrs['status'] ?? 'checking_staff',
             'current_step'      => $attrs['current_step'] ?? 1,
-            'file_path'         => $attrs['file_path'] ?? 'storage/templates/template_pengantar_magang_prodi_TI.pdf',
+            'file_path'         => $attrs['file_path'] ?? 'storage/uploads/documents/dummy.pdf',
         ]);
         return (int) $stmt->fetchColumn();
     }
@@ -798,7 +798,7 @@ PHP, '.tmp_t03_nover_');
                 ],
                 [],
                 1001,
-                'storage/templates/template_pengantar_magang_prodi_TI.pdf',
+                'storage/uploads/documents/dummy.pdf',
                 12000
             );
             $docIds[] = $docBlueprint;
@@ -855,7 +855,7 @@ PHP, '.tmp_t03_nover_');
                     ],
                 ],
                 1001,
-                'storage/templates/template_pengantar_magang_prodi_TI.pdf',
+                'storage/uploads/documents/dummy.pdf',
                 12000
             );
             $docIds[] = $docId;

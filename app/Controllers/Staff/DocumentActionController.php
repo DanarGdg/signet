@@ -374,6 +374,19 @@ class DocumentActionController extends Controller {
             return;
         }
 
+        // Validasi ketat kecocokan 1-ke-1 terhadap slot penanda aktual pada berkas PDF aktif (ADR-0016)
+        try {
+            DocumentWorkflow::validatePdfSignatureMarkers(
+                (string) ($doc['file_path'] ?? ''),
+                array_keys($usedSignMarkers),
+                count($usedSignMarkers),
+                requireAllPdfMarkersBound: false
+            );
+        } catch (\RuntimeException $e) {
+            $this->respond($request, $response, false, $e->getMessage(), 422, [], 'danger', '/staff/queue/detail/' . $docId);
+            return;
+        }
+
         try {
             $cleanReason = $reason !== '' ? $reason : 'Penyesuaian oleh Staff TU';
             $this->documentModel->customizeApprovalRoute($docId, $userId, $normalizedSteps, $cleanReason);

@@ -868,6 +868,7 @@ $canStaffHandle = $isNeedsReview || $isRevisionFromApprover;
     const lecturersData = <?= json_encode($lecturersList ?? [], JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP) ?>;
     const positionsData = <?= json_encode($positionsList ?? [], JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP) ?>;
     const pdfSignatureMarkersData = <?= json_encode($pdfSignatureMarkers ?? [], JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP) ?>;
+    const hasScannedPdfFileData = <?= !empty($hasScannedPdfFile) ? 'true' : 'false' ?>;
     const canStaffHandleDocument = <?= $canStaffHandle ? 'true' : 'false' ?>;
     const documentAcademicUnitId = <?= (int) ($document['applicant_academic_unit_id'] ?? ($submitter['academic_unit_id'] ?? 0)) ?>;
     const staffUnitFallbackName = <?= json_encode(
@@ -887,6 +888,7 @@ $canStaffHandle = $isNeedsReview || $isRevisionFromApprover;
             this.defaultSteps = defaultStepsData && defaultStepsData.length > 0 ? JSON.parse(JSON.stringify(defaultStepsData)) : [];
             this.lecturers = lecturersData || [];
             this.pdfSignatureMarkers = Array.isArray(pdfSignatureMarkersData) ? pdfSignatureMarkersData : [];
+            this.hasScannedPdfFile = Boolean(hasScannedPdfFileData);
             this.container = document.getElementById('dynamicStepsContainer');
             this.serializedInput = document.getElementById('serializedStepsInput');
             this.statusBanner = document.getElementById('flowStatusBanner');
@@ -1025,9 +1027,11 @@ $canStaffHandle = $isNeedsReview || $isRevisionFromApprover;
                 }
             };
             this.pdfSignatureMarkers.forEach(pushUnique);
-            const signCount = Math.max(this.steps.filter(s => s && s.action_type === 'sign').length, 1);
-            for (let i = 1; i <= signCount; i++) {
-                pushUnique(`{{ttd_${i}}}`);
+            if (!this.hasScannedPdfFile) {
+                const signCount = Math.max(this.steps.filter(s => s && s.action_type === 'sign').length, 1);
+                for (let i = 1; i <= signCount; i++) {
+                    pushUnique(`{{ttd_${i}}}`);
+                }
             }
             this.steps.forEach(s => {
                 if (s && s.action_type === 'sign' && s.signature_marker) {
@@ -1064,9 +1068,10 @@ $canStaffHandle = $isNeedsReview || $isRevisionFromApprover;
             let nextIndex = 1;
             this.steps.forEach(s => {
                 if (!s || s.is_locked || s.action_type !== 'sign' || s.signature_marker) return;
-                if (this.pdfSignatureMarkers.length === 1 && this.pdfSignatureMarkers[0] === '{{ttd}}' && !used.has('{{ttd}}')) {
-                    s.signature_marker = '{{ttd}}';
-                    used.add('{{ttd}}');
+                const availablePdfSlot = this.pdfSignatureMarkers.find(m => !used.has(m));
+                if (availablePdfSlot) {
+                    s.signature_marker = availablePdfSlot;
+                    used.add(availablePdfSlot);
                     return;
                 }
                 while (used.has(`{{ttd_${nextIndex}}}`)) {
@@ -1203,7 +1208,9 @@ $canStaffHandle = $isNeedsReview || $isRevisionFromApprover;
                     let slotOptionsHtml = '';
                     availableSlots.forEach(slot => {
                         const isSlotSelected = (step.signature_marker || '') === slot;
-                        slotOptionsHtml += `<option value="${escapeHtml(slot)}" ${isSlotSelected ? 'selected' : ''}>${escapeHtml(slot)}</option>`;
+                        const isMissingInPdf = this.hasScannedPdfFile && !this.pdfSignatureMarkers.includes(slot);
+                        const slotLabel = isMissingInPdf ? `${slot} (tidak ada di PDF)` : slot;
+                        slotOptionsHtml += `<option value="${escapeHtml(slot)}" ${isSlotSelected ? 'selected' : ''}>${escapeHtml(slotLabel)}</option>`;
                     });
                     slotControlHtml = `
                         <div style="display: flex; flex-direction: column; gap: 4px; min-width: 108px;">
@@ -1467,18 +1474,87 @@ $canStaffHandle = $isNeedsReview || $isRevisionFromApprover;
 
         getValidationState() {
             const editableSteps = this.steps.filter(s => !s.is_locked);
-            const signCount = this.steps.filter(s => s.action_type === 'sign').length;
+            const signSteps = this.steps.filter(s => s && s.action_type === 'sign');
+            const signCount = signSteps.length;
             const hasMissingFunctionalVerifier = editableSteps.some(s => this.isFunctionalStep(s) && !s.verifier_id);
             const reasonFilled = this.reasonInput ? this.reasonInput.value.trim().length > 0 : true;
-            const isRouteValid = editableSteps.length >= 1 && signCount >= 1 && !hasMissingFunctionalVerifier;
+
+            const seenMarkers = new Set();
+            let hasDuplicateMarker = false;
+            let hasEmptyMarker = false;
+            const missingInPdfMarkers = [];
+            signSteps.forEach(s => {
+                const m = String(s.signature_marker || '').trim();
+                if (!m) {
+                    if (this.hasScannedPdfFile) {
+                        hasEmptyMarker = true;
+                    }
+                    return;
+                }
+                if (seenMarkers.has(m)) {
+                    hasDuplicateMarker = true;
+                }
+                seenMarkers.add(m);
+                if (this.hasScannedPdfFile && !this.pdfSignatureMarkers.includes(m)) {
+                    missingInPdfMarkers.push(m);
+                }
+            });
+
+            const exceedsPdfSlots = this.hasScannedPdfFile && signCount > this.pdfSignatureMarkers.length;
+            const orphanPdfMarkers = this.hasScannedPdfFile
+                ? this.pdfSignatureMarkers.filter(m => !seenMarkers.has(m))
+                : [];
+
+            const isRouteValid = editableSteps.length >= 1
+                && signCount >= 1
+                && !hasMissingFunctionalVerifier
+                && !hasDuplicateMarker
+                && !hasEmptyMarker
+                && !exceedsPdfSlots
+                && missingInPdfMarkers.length === 0;
+
             return {
                 editableSteps,
                 signCount,
                 hasMissingFunctionalVerifier,
+                hasDuplicateMarker,
+                hasEmptyMarker,
+                exceedsPdfSlots,
+                missingInPdfMarkers,
+                orphanPdfMarkers,
                 reasonFilled,
                 isRouteValid,
-                canSubmit: isRouteValid && reasonFilled
+                canSubmit: isRouteValid && reasonFilled,
+                canForward: isRouteValid && orphanPdfMarkers.length === 0
             };
+        }
+
+        getValidationErrorMessage(vState, forForward = false) {
+            if (!vState.isRouteValid) {
+                if (vState.signCount < 1) {
+                    return 'Alur tidak valid: harus ada minimal 1 penandatangan.';
+                }
+                if (vState.hasMissingFunctionalVerifier) {
+                    return 'Alur tidak valid: pilih dosen untuk semua peran fungsional.';
+                }
+                if (vState.hasDuplicateMarker) {
+                    return 'Alur tidak valid: satu slot penanda TTD tidak boleh dipakai oleh lebih dari satu langkah.';
+                }
+                if (vState.exceedsPdfSlots) {
+                    return `Alur tidak valid: jumlah penandatangan (${vState.signCount}) melebihi slot penanda di PDF aktif (${this.pdfSignatureMarkers.length}).`;
+                }
+                if (vState.hasEmptyMarker) {
+                    return 'Alur tidak valid: setiap langkah tanda tangan wajib memilih slot penanda PDF.';
+                }
+                if (vState.missingInPdfMarkers.length > 0) {
+                    return `Alur tidak valid: slot ${vState.missingInPdfMarkers.join(', ')} tidak ditemukan pada berkas PDF aktif.`;
+                }
+                return 'Alur belum valid.';
+            }
+            if (forForward && vState.orphanPdfMarkers.length > 0) {
+                return `Berkas PDF aktif masih menyisakan slot penanda yatim (${vState.orphanPdfMarkers.join(', ')}) yang belum terikat pada langkah Tanda Tangan mana pun. Unggah ulang berkas atau minta Revisi Dokumen agar penanda mentah tidak tercetak pada surat final.`;
+            }
+            return '';
         }
 
         isFormValid() {
@@ -1486,7 +1562,8 @@ $canStaffHandle = $isNeedsReview || $isRevisionFromApprover;
         }
 
         updateValidation() {
-            const { signCount, reasonFilled, isRouteValid, canSubmit } = this.getValidationState();
+            const vState = this.getValidationState();
+            const { signCount, orphanPdfMarkers, reasonFilled, isRouteValid, canSubmit } = vState;
 
             if (this.statusBanner) {
                 if (isRouteValid) {
@@ -1501,9 +1578,7 @@ $canStaffHandle = $isNeedsReview || $isRevisionFromApprover;
                 } else {
                     this.statusBanner.style.background = '#FEE2E2';
                     this.statusBanner.style.border = '1px solid #FCA5A5';
-                    this.statusText.textContent = signCount < 1
-                        ? 'Alur tidak valid: harus ada minimal 1 penandatangan.'
-                        : 'Alur tidak valid: pilih dosen untuk semua peran fungsional.';
+                    this.statusText.textContent = this.getValidationErrorMessage(vState, false);
                     this.statusIcon.innerHTML = `
                         <circle cx="12" cy="12" r="10"></circle>
                         <line x1="12" y1="8" x2="12" y2="12" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round"></line>
@@ -1526,12 +1601,6 @@ $canStaffHandle = $isNeedsReview || $isRevisionFromApprover;
 
             // Peringatan penanda tanda tangan yang ada pada PDF tetapi belum terikat ke langkah Tanda Tangan mana pun
             if (this.warningBanner) {
-                const activeSignMarkers = new Set(
-                    this.steps
-                        .filter(s => s && s.action_type === 'sign' && s.signature_marker)
-                        .map(s => String(s.signature_marker).trim())
-                );
-                const orphanPdfMarkers = this.pdfSignatureMarkers.filter(m => !activeSignMarkers.has(m));
                 const markerSpan = document.getElementById('flowAlertWarningMarkers');
                 if (markerSpan && orphanPdfMarkers.length > 0) {
                     markerSpan.textContent = orphanPdfMarkers.join(', ');
@@ -1871,6 +1940,28 @@ $canStaffHandle = $isNeedsReview || $isRevisionFromApprover;
         const currentSteps = window.signetFlowBuilder?.steps || [];
         if (currentSteps.length > 0) {
             renderForwardModalPreview(currentSteps, hasCustomizedRouteInSession);
+        }
+
+        const forwardAlert = document.getElementById('forwardModalValidationAlert');
+        const forwardAlertText = document.getElementById('forwardModalValidationText');
+        const forwardSubmitBtn = document.getElementById('btnSubmitForward');
+        if (window.signetFlowBuilder && forwardAlert && forwardAlertText && forwardSubmitBtn) {
+            const vState = window.signetFlowBuilder.getValidationState();
+            const blockReason = window.signetFlowBuilder.getValidationErrorMessage(vState, true);
+
+            if (blockReason !== '') {
+                forwardAlertText.textContent = blockReason;
+                forwardAlert.style.display = 'flex';
+                forwardSubmitBtn.disabled = true;
+                forwardSubmitBtn.style.opacity = '0.5';
+                forwardSubmitBtn.style.cursor = 'not-allowed';
+            } else {
+                forwardAlertText.textContent = '';
+                forwardAlert.style.display = 'none';
+                forwardSubmitBtn.disabled = false;
+                forwardSubmitBtn.style.opacity = '1';
+                forwardSubmitBtn.style.cursor = 'pointer';
+            }
         }
 
         openModal('modal-forward-doc');

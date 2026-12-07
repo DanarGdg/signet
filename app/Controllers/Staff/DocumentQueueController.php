@@ -336,20 +336,19 @@ class DocumentQueueController extends Controller {
 
         $pdfUrl = base_url('/documents/preview/' . $docId);
         $pdfSignatureMarkers = [];
-        $docRelPath = ltrim((string) ($doc['file_path'] ?? ''), '/');
-        if ($docRelPath !== '') {
-            $docAbsPath = BASE_PATH . '/public/' . $docRelPath;
-            if (is_file($docAbsPath)) {
-                $scan = \App\Helpers\PdfSigner::scanMarkers($docAbsPath);
-                foreach (($scan['markers'] ?? []) as $marker) {
-                    $token = trim((string) ($marker['token'] ?? ''));
-                    if ($token !== '' && ($token === '{{ttd}}' || str_starts_with($token, '{{ttd_'))) {
-                        $pdfSignatureMarkers[$token] = $token;
-                    }
-                }
+        $hasScannedPdfFile = false;
+        $docAbsPath = resolve_stored_file_path($doc['file_path'] ?? null);
+        if ($docAbsPath !== null && is_file($docAbsPath)) {
+            $stepMarkers = array_values(array_filter(array_map(
+                static fn(array $s): string => trim((string) ($s['signature_marker'] ?? '')),
+                $steps
+            )));
+            $scan = \App\Helpers\PdfSigner::discoverSignatureMarkers($docAbsPath, $stepMarkers);
+            if (($scan['status'] ?? '') === 'success') {
+                $hasScannedPdfFile = true;
+                $pdfSignatureMarkers = $scan['markers'] ?? [];
             }
         }
-        $pdfSignatureMarkers = array_values($pdfSignatureMarkers);
 
         $isRevisionFromApprover = $this->documentModel->isRevisionFromApprover($docId, $docStatus);
         $isReview = ($docStatus === 'checking_staff') || $isRevisionFromApprover;
@@ -373,6 +372,7 @@ class DocumentQueueController extends Controller {
             'lecturersList'          => $lecturersList,
             'positionsList'          => $positionsList,
             'pdfSignatureMarkers'    => $pdfSignatureMarkers,
+            'hasScannedPdfFile'      => $hasScannedPdfFile,
             'backTab'                => $backTab,
             'pdfUrl'                 => $pdfUrl,
             'versions'               => $versions,
