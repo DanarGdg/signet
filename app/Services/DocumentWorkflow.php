@@ -650,42 +650,62 @@ class DocumentWorkflow {
     }
 
     /**
-     * Memvalidasi kecocokan 1-ke-1 antara langkah Tanda Tangan dan penanda aktual pada PDF aktif.
+     * Memvalidasi kecocokan 1-ke-1 antara langkah Tanda Tangan pending dan penanda visible pada PDF aktif,
+     * dengan memisahkan langkah approved yang penandanya sudah tertutup sebagai hidden_markers.
      *
-     * @param string[] $boundMarkers
+     * @param string[] $pendingBoundMarkers
+     * @param string[] $approvedBoundMarkers
      */
     public static function validatePdfSignatureMarkers(
         string $filePath,
-        array $boundMarkers,
-        int $signCount,
-        bool $requireAllPdfMarkersBound = false
+        array $pendingBoundMarkers,
+        array $approvedBoundMarkers = [],
+        bool $requireAllPdfMarkersBound = false,
+        bool $failClosedOnMissingPdf = false
     ): void {
         $absPdfPath = self::resolveStoredFilePath($filePath);
         if ($absPdfPath === null || !is_file($absPdfPath)) {
+            if ($failClosedOnMissingPdf) {
+                throw new \RuntimeException(
+                    'Berkas PDF dokumen tidak ditemukan atau gagal diakses. Unggah ulang berkas atau minta Revisi Dokumen sebelum meneruskan dokumen.'
+                );
+            }
             return;
         }
 
-        $markerScan = \App\Helpers\PdfSigner::discoverSignatureMarkers($absPdfPath, $boundMarkers);
+        $markerScan = \App\Helpers\PdfSigner::discoverSignatureMarkers($absPdfPath);
         if (($markerScan['status'] ?? '') !== 'success') {
+            if ($failClosedOnMissingPdf) {
+                $detail = trim((string) ($markerScan['message'] ?? 'berkas tidak dapat dibaca'));
+                throw new \RuntimeException(
+                    "Gagal memindai penanda tanda tangan pada berkas PDF aktif ({$detail}). Pastikan berkas PDF valid atau minta Revisi Dokumen."
+                );
+            }
             return;
         }
 
-        $pdfMarkers = $markerScan['markers'] ?? [];
-        if ($requireAllPdfMarkersBound && $signCount < 1 && $pdfMarkers !== []) {
+        $visibleMarkers = $markerScan['markers'] ?? [];
+        $hiddenMarkers = $markerScan['hidden_markers'] ?? [];
+        $pendingCount = count($pendingBoundMarkers);
+
+        if ($requireAllPdfMarkersBound && $pendingCount === 0 && count($approvedBoundMarkers) === 0) {
             throw new \RuntimeException('Alur tidak valid: Harus terdapat minimal 1 penandatangan sebelum meneruskan dokumen.');
         }
-        if ($signCount > count($pdfMarkers)) {
+        if ($pendingCount > count($visibleMarkers)) {
             throw new \RuntimeException(
-                "Alur tidak valid: jumlah langkah Tanda Tangan ({$signCount}) melebihi slot penanda di berkas PDF aktif (" . count($pdfMarkers) . ').'
+                "Alur tidak valid: jumlah langkah Tanda Tangan aktif ({$pendingCount}) melebihi slot penanda yang tersedia di berkas PDF aktif (" . count($visibleMarkers) . ').'
             );
         }
-        foreach ($boundMarkers as $boundMarker) {
-            if (!in_array($boundMarker, $pdfMarkers, true)) {
+        foreach ($pendingBoundMarkers as $boundMarker) {
+            if (!in_array($boundMarker, $visibleMarkers, true)) {
+                if (in_array($boundMarker, $hiddenMarkers, true)) {
+                    throw new \RuntimeException("Slot penanda {$boundMarker} sudah terpakai pada berkas PDF aktif.");
+                }
                 throw new \RuntimeException("Slot penanda {$boundMarker} tidak ditemukan pada berkas PDF aktif.");
             }
         }
         if ($requireAllPdfMarkersBound) {
-            $orphanMarkers = array_values(array_diff($pdfMarkers, $boundMarkers));
+            $orphanMarkers = array_values(array_diff($visibleMarkers, $pendingBoundMarkers));
             if ($orphanMarkers !== []) {
                 $orphanList = implode(', ', $orphanMarkers);
                 throw new \RuntimeException(
@@ -788,8 +808,9 @@ class DocumentWorkflow {
                 throw new \RuntimeException('Tentukan minimal satu pejabat verifikator atau penandatangan melalui Ubah Alur sebelum meneruskan dokumen.');
             }
 
-            $signMarkers = [];
-            $signCount = 0;
+            $allSignMarkers = [];
+            $approvedSignMarkers = [];
+            $pendingSignMarkers = [];
             foreach ($approverSteps as $st) {
                 $stLabel = trim((string) ($st['role_label'] ?? 'Pemeriksa'));
                 $stOrder = (int) ($st['step_order'] ?? 0);
@@ -797,23 +818,28 @@ class DocumentWorkflow {
                     throw new \RuntimeException("Tahap {$stLabel} (langkah {$stOrder}) belum memiliki personil Dosen/Pejabat konkret. Pilih personil melalui Ubah Alur sebelum meneruskan dokumen.");
                 }
                 if (($st['action_type'] ?? '') === 'sign') {
-                    $signCount++;
                     $marker = trim((string) ($st['signature_marker'] ?? ''));
                     if ($marker === '') {
                         $marker = \App\Models\DocumentType::signatureMarkerForRole($stLabel);
                     }
-                    if (in_array($marker, $signMarkers, true)) {
+                    if (in_array($marker, $allSignMarkers, true)) {
                         throw new \RuntimeException("Slot penanda {$marker} tidak boleh digunakan oleh lebih dari satu langkah tanda tangan.");
                     }
-                    $signMarkers[] = $marker;
+                    $allSignMarkers[] = $marker;
+                    if (($st['status'] ?? '') === 'approved') {
+                        $approvedSignMarkers[] = $marker;
+                    } else {
+                        $pendingSignMarkers[] = $marker;
+                    }
                 }
             }
 
             self::validatePdfSignatureMarkers(
                 (string) ($doc['file_path'] ?? ''),
-                $signMarkers,
-                $signCount,
-                requireAllPdfMarkersBound: true
+                $pendingSignMarkers,
+                $approvedSignMarkers,
+                requireAllPdfMarkersBound: true,
+                failClosedOnMissingPdf: true
             );
 
             // Cari langkah pertama untuk menentukan status (in_verification vs waiting_signature)

@@ -336,6 +336,7 @@ class DocumentQueueController extends Controller {
 
         $pdfUrl = base_url('/documents/preview/' . $docId);
         $pdfSignatureMarkers = [];
+        $hiddenPdfSignatureMarkers = [];
         $hasScannedPdfFile = false;
         $docAbsPath = resolve_stored_file_path($doc['file_path'] ?? null);
         if ($docAbsPath !== null && is_file($docAbsPath)) {
@@ -347,6 +348,7 @@ class DocumentQueueController extends Controller {
             if (($scan['status'] ?? '') === 'success') {
                 $hasScannedPdfFile = true;
                 $pdfSignatureMarkers = $scan['markers'] ?? [];
+                $hiddenPdfSignatureMarkers = $scan['hidden_markers'] ?? [];
             }
         }
 
@@ -371,8 +373,9 @@ class DocumentQueueController extends Controller {
             'signatures'             => $signatures,
             'lecturersList'          => $lecturersList,
             'positionsList'          => $positionsList,
-            'pdfSignatureMarkers'    => $pdfSignatureMarkers,
-            'hasScannedPdfFile'      => $hasScannedPdfFile,
+            'pdfSignatureMarkers'       => $pdfSignatureMarkers,
+            'hiddenPdfSignatureMarkers' => $hiddenPdfSignatureMarkers,
+            'hasScannedPdfFile'         => $hasScannedPdfFile,
             'backTab'                => $backTab,
             'pdfUrl'                 => $pdfUrl,
             'versions'               => $versions,

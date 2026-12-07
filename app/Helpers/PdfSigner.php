@@ -87,45 +87,61 @@ class PdfSigner {
     }
 
     /**
-     * Memindai himpunan penanda tanda tangan aktual ({{ttd}}, {{ttd_1}}, {{ttd_2}}, dst.)
-     * yang benar-benar terdapat pada berkas PDF.
+     * Memindai himpunan penanda tanda tangan aktual ({{ttd}}, {{ttd_1}}, {{ttd_2}}, {{ttd_*}}, dst.)
+     * secara dinamis dari teks PDF, memisahkan penanda yang masih tampak (visible) dan yang sudah tertutup stempel (hidden_markers).
      *
-     * @param string[] $extraCandidates Kandidat tambahan (mis. dari langkah alur saat ini)
-     * @return array{status: string, markers: string[], message?: string, code?: string}
+     * @param string[] $extraCandidates Dipertahankan untuk kompatibilitas pemanggil lama (tidak membatasi hasil)
+     * @return array{status: string, markers: string[], hidden_markers: string[], message?: string, code?: string}
      */
     public static function discoverSignatureMarkers(string $pdfPath, array $extraCandidates = []): array {
-        $candidates = ['{{ttd}}'];
-        for ($i = 1; $i <= 15; $i++) {
-            $candidates[] = '{{ttd_' . $i . '}}';
-        }
-        // Sertakan penanda warisan/non-bernomor agar slot yatim tetap terdeteksi dalam 1 panggilan Node
-        foreach (['{{ttd_kaprodi}}', '{{ttd_kajur}}', '{{ttd_dosen}}', '{{ttd_saya}}'] as $legacyToken) {
-            if (!in_array($legacyToken, $candidates, true)) {
-                $candidates[] = $legacyToken;
-            }
-        }
-        foreach ($extraCandidates as $extra) {
-            $token = trim((string) $extra);
-            if ($token !== '' && preg_match('/^\{\{ttd(?:_[a-zA-Z0-9_]+)?\}\}$/', $token) === 1 && !in_array($token, $candidates, true)) {
-                if (count($candidates) >= 30) {
-                    break;
-                }
-                $candidates[] = $token;
-            }
+        if (!file_exists($pdfPath)) {
+            return [
+                'status'         => 'error',
+                'code'           => 'file_not_found',
+                'message'        => 'File dokumen PDF tidak ditemukan.',
+                'markers'        => [],
+                'hidden_markers' => [],
+            ];
         }
 
-        $scan = self::scanMarkers($pdfPath, $candidates);
-        if (($scan['status'] ?? '') !== 'success') {
+        $scriptPath = BASE_PATH . '/bin/scan_markers.js';
+        if (!file_exists($scriptPath)) {
             return [
-                'status'  => 'error',
-                'code'    => (string) ($scan['code'] ?? 'scan_failed'),
-                'message' => (string) ($scan['message'] ?? 'Gagal memindai penanda tanda tangan pada PDF.'),
-                'markers' => [],
+                'status'         => 'error',
+                'code'           => 'script_missing',
+                'message'        => 'Script scanner penanda tidak ditemukan (bin/scan_markers.js).',
+                'markers'        => [],
+                'hidden_markers' => [],
+            ];
+        }
+
+        $preflight = self::preflight();
+        if ($preflight !== null) {
+            return [
+                'status'         => 'error',
+                'code'           => (string) ($preflight['code'] ?? 'preflight_failed'),
+                'message'        => (string) ($preflight['message'] ?? 'Dependensi Node.js belum siap.'),
+                'markers'        => [],
+                'hidden_markers' => [],
+            ];
+        }
+
+        $result = self::runNode([$scriptPath, $pdfPath, '--discover-ttd']);
+        $payload = self::decodeJson($result['stdout']);
+
+        if ($payload === null || ($payload['status'] ?? '') === 'error') {
+            $detail = $payload['message'] ?? self::shortError($result['stderr']);
+            return [
+                'status'         => 'error',
+                'code'           => (string) ($payload['code'] ?? 'scan_failed'),
+                'message'        => $detail !== '' ? (string) $detail : 'Gagal memindai penanda tanda tangan pada PDF.',
+                'markers'        => [],
+                'hidden_markers' => [],
             ];
         }
 
         $found = [];
-        foreach (($scan['markers'] ?? []) as $key => $info) {
+        foreach (($payload['markers'] ?? []) as $key => $info) {
             if ($info === null) {
                 continue;
             }
@@ -135,9 +151,18 @@ class PdfSigner {
             }
         }
 
+        $hidden = [];
+        foreach (($payload['hidden_markers'] ?? []) as $token) {
+            $tokenStr = trim((string) $token);
+            if ($tokenStr !== '' && !in_array($tokenStr, $found, true)) {
+                $hidden[] = $tokenStr;
+            }
+        }
+
         return [
-            'status'  => 'success',
-            'markers' => $found,
+            'status'         => 'success',
+            'markers'        => $found,
+            'hidden_markers' => array_values(array_unique($hidden)),
         ];
     }
 

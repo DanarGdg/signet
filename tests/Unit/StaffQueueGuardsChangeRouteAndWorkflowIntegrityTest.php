@@ -821,6 +821,17 @@ PHP, '.tmp_t03_nover_');
      */
     public function testCreateSubmissionAndForwardPreserveExplicitApproverUserIds3And4(): void {
         $docIds = [];
+        $tempPdfRel = 'storage/uploads/documents/test_pres_uid_' . bin2hex(random_bytes(4)) . '.pdf';
+        $tempPdfAbs = BASE_PATH . '/public/' . $tempPdfRel;
+        if (!is_dir(dirname($tempPdfAbs))) {
+            mkdir(dirname($tempPdfAbs), 0755, true);
+        }
+        $pdfLibPath = str_replace('\\', '/', BASE_PATH . '/node_modules/pdf-lib');
+        $outEsc = str_replace('\\', '/', $tempPdfAbs);
+        exec('node -e ' . escapeshellarg("const fs=require('fs'),{PDFDocument,StandardFonts}=require('{$pdfLibPath}');(async()=>{const d=await PDFDocument.create(),p=d.addPage([595,842]),f=await d.embedFont(StandardFonts.Helvetica);p.drawText('Uji Preservasi {{ttd_1}}',{x:60,y:700,size:11,font:f});fs.writeFileSync('{$outEsc}',await d.save());})();") . ' 2>&1', $nOut, $nCode);
+        if ($nCode !== 0) {
+            throw new RuntimeException('Gagal membuat PDF uji: ' . implode("\n", $nOut));
+        }
 
         try {
             // Dokumen unit_internal pada Jurusan JTIK (applicant_academic_unit_id = 1 -> prodi_id = 0)
@@ -852,10 +863,11 @@ PHP, '.tmp_t03_nover_');
                         'role_type'        => 'penandatangan',
                         'role_label'       => 'Kajur',
                         'action_type'      => 'sign',
+                        'signature_marker' => '{{ttd_1}}',
                     ],
                 ],
                 1001,
-                'storage/uploads/documents/dummy.pdf',
+                $tempPdfRel,
                 12000
             );
             $docIds[] = $docId;
@@ -881,6 +893,9 @@ PHP, '.tmp_t03_nover_');
                 'forwardByStaff harus mempertahankan approver_user_id=3 dan 4. Got: ' . json_encode($stepsAfterForward)
             );
         } finally {
+            if (is_file($tempPdfAbs)) {
+                @unlink($tempPdfAbs);
+            }
             $this->cleanupDocuments($docIds);
         }
     }

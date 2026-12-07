@@ -38,6 +38,7 @@ const DEFAULT_TOKENS = [
     ['qr_verifikasi', '{{qr_verifikasi}}'],
 ];
 let TOKENS = DEFAULT_TOKENS;
+let DISCOVER_TTD_MODE = false;
 
 const round2 = (n) => Math.round(n * 100) / 100;
 
@@ -596,9 +597,27 @@ function scanPage(page, pageIndex) {
     const lines = buildLines(items).map((line) => ({ line, built: buildLineText(line.items) }));
     const pageBuilt = buildPageText(lines);
 
+    const tokensForPage = DISCOVER_TTD_MODE
+        ? (() => {
+            const foundMap = new Map();
+            const collectFromCompact = (compact) => {
+                const matches = compact.match(/\{\{ttd(?:_[a-zA-Z0-9_]+)?\}\}/g) || [];
+                for (const tok of matches) {
+                    const key = tok.slice(2, -2);
+                    if (!foundMap.has(key)) foundMap.set(key, tok);
+                }
+            };
+            for (const entry of lines) {
+                collectFromCompact(compactOf(entry.built.text).compact);
+            }
+            collectFromCompact(compactOf(pageBuilt.text).compact);
+            return [...foundMap.entries()];
+        })()
+        : TOKENS;
+
     const markers = {};
     const hiddenMarkers = [];
-    for (const [key, token] of TOKENS) {
+    for (const [key, token] of tokensForPage) {
         let match = null;
 
         // 1) cari dalam satu baris (kasus normal)
@@ -666,7 +685,10 @@ async function main() {
     if (!pdfPath) return emitError('Usage: node scan_markers.js <pdfPath>', 'usage');
     if (!fs.existsSync(pdfPath)) return emitError('File PDF tidak ditemukan: ' + pdfPath, 'file_not_found');
 
-    if (process.argv[3]) {
+    if (process.argv[3] === '--discover-ttd') {
+        DISCOVER_TTD_MODE = true;
+        TOKENS = [];
+    } else if (process.argv[3]) {
         try {
             const encoded = process.argv[3].replace(/^base64:/, '');
             const requested = JSON.parse(Buffer.from(encoded, 'base64').toString('utf8'));
@@ -708,12 +730,18 @@ async function main() {
         const result = scanPage(page, pageIndex);
         warnings.push(...result.warnings);
         for (const key of result.hiddenMarkers || []) hiddenMarkerKeys.add(key);
-        for (const key of Object.keys(markers)) {
+        for (const key of Object.keys(result.markers || {})) {
             if (!result.markers[key]) continue;
+            if (!DISCOVER_TTD_MODE && !Object.prototype.hasOwnProperty.call(markers, key)) continue;
             markers[key] = result.markers[key];
             hiddenMarkerKeys.delete(key);
         }
     });
+
+    if (DISCOVER_TTD_MODE) {
+        TOKENS = [...new Set([...Object.keys(markers), ...hiddenMarkerKeys])]
+            .map((key) => [key, `{{${key}}}`]);
+    }
 
     const missing = TOKENS
         .filter(([key]) => !markers[key])

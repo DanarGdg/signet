@@ -57,6 +57,12 @@ class StaffPdfMarkerValidationAndPengalihanBridgeTest {
 
             $this->testDetailControllerAndViewExposeScannedMarkersAndStrictUiContracts();
             echo "  [PASS] testDetailControllerAndViewExposeScannedMarkersAndStrictUiContracts\n";
+
+            $this->testDynamicOrphanTokensFailClosedAndPartiallySignedHiddenMarkers();
+            echo "  [PASS] testDynamicOrphanTokensFailClosedAndPartiallySignedHiddenMarkers\n";
+
+            $this->testUiForwardGuardReadsPersistedStepsForEmptyDosenAndUnsavedPengalihan();
+            echo "  [PASS] testUiForwardGuardReadsPersistedStepsForEmptyDosenAndUnsavedPengalihan\n";
         } finally {
             $this->cleanupAll();
         }
@@ -417,6 +423,207 @@ PHP);
             if (str_contains($html, $legacyMarker)) {
                 throw new RuntimeException("View detail antrean Staff TU tidak boleh lagi menyebut penanda lama '{$legacyMarker}'.");
             }
+        }
+    }
+
+    private function testDynamicOrphanTokensFailClosedAndPartiallySignedHiddenMarkers(): void {
+        $suffix = bin2hex(random_bytes(4));
+
+        // (a) Token dinamis di luar ttd_1..15: {{ttd_sekretaris_jurusan}} & {{ttd_16}}
+        $relDyn = 'storage/uploads/documents/test_dyn_orphan_' . $suffix . '.pdf';
+        $absDyn = BASE_PATH . '/public/' . $relDyn;
+        $this->tempFiles[] = $absDyn;
+        $this->createTestPdfWithMarkers($absDyn, [
+            ['text' => 'Surat Dinamis', 'x' => 60, 'y' => 760],
+            ['text' => '{{ttd_1}}', 'x' => 100, 'y' => 620],
+            ['text' => '{{ttd_sekretaris_jurusan}}', 'x' => 260, 'y' => 620],
+            ['text' => '{{ttd_16}}', 'x' => 420, 'y' => 620],
+        ]);
+
+        $dynScan = PdfSigner::discoverSignatureMarkers($absDyn);
+        if (($dynScan['status'] ?? '') !== 'success'
+            || !in_array('{{ttd_sekretaris_jurusan}}', $dynScan['markers'] ?? [], true)
+            || !in_array('{{ttd_16}}', $dynScan['markers'] ?? [], true)
+        ) {
+            throw new RuntimeException('discoverSignatureMarkers harus mendeteksi {{ttd_sekretaris_jurusan}} dan {{ttd_16}} secara dinamis. Got: ' . json_encode($dynScan));
+        }
+
+        $docDynId = $this->insertTempDocument([
+            'status'       => 'checking_staff',
+            'current_step' => 0,
+            'file_path'    => $relDyn,
+        ]);
+        $this->insertStep($docDynId, 0, null, 'staff_tu', 'Staff TU (Pemeriksaan Awal)', 'verify', 'pending');
+        $this->insertStep($docDynId, 1, 7, 'penandatangan', 'Dosen', 'sign', 'pending', '{{ttd_1}}');
+
+        $threwDynOrphan = false;
+        $dynErr = '';
+        try {
+            DocumentWorkflow::forwardByStaff($docDynId, 1002);
+        } catch (\Throwable $e) {
+            $threwDynOrphan = true;
+            $dynErr = $e->getMessage();
+        }
+        if (!$threwDynOrphan || !str_contains($dynErr, '{{ttd_sekretaris_jurusan}}') || !str_contains($dynErr, '{{ttd_16}}')) {
+            throw new RuntimeException('forwardByStaff harus memblokir slot yatim dinamis {{ttd_sekretaris_jurusan}} dan {{ttd_16}}. Got: ' . $dynErr);
+        }
+
+        // (b) Fail-closed saat berkas PDF hilang atau rusak/gagal dipindai
+        $docMissingPdfId = $this->insertTempDocument([
+            'status'       => 'checking_staff',
+            'current_step' => 0,
+            'file_path'    => 'storage/uploads/documents/nonexistent_' . $suffix . '.pdf',
+        ]);
+        $this->insertStep($docMissingPdfId, 0, null, 'staff_tu', 'Staff TU (Pemeriksaan Awal)', 'verify', 'pending');
+        $this->insertStep($docMissingPdfId, 1, 7, 'penandatangan', 'Dosen', 'sign', 'pending', '{{ttd_1}}');
+
+        $threwMissingPdf = false;
+        try {
+            DocumentWorkflow::forwardByStaff($docMissingPdfId, 1002);
+        } catch (\Throwable $e) {
+            $threwMissingPdf = true;
+        }
+        if (!$threwMissingPdf) {
+            throw new RuntimeException('forwardByStaff wajib fail-closed saat berkas PDF tidak ditemukan.');
+        }
+
+        $relCorrupt = 'storage/uploads/documents/test_corrupt_' . $suffix . '.pdf';
+        $absCorrupt = BASE_PATH . '/public/' . $relCorrupt;
+        $this->tempFiles[] = $absCorrupt;
+        file_put_contents($absCorrupt, 'NOT_A_VALID_PDF_BYTES');
+        $docCorruptId = $this->insertTempDocument([
+            'status'       => 'checking_staff',
+            'current_step' => 0,
+            'file_path'    => $relCorrupt,
+        ]);
+        $this->insertStep($docCorruptId, 0, null, 'staff_tu', 'Staff TU (Pemeriksaan Awal)', 'verify', 'pending');
+        $this->insertStep($docCorruptId, 1, 7, 'penandatangan', 'Dosen', 'sign', 'pending', '{{ttd_1}}');
+
+        $threwCorruptPdf = false;
+        try {
+            DocumentWorkflow::forwardByStaff($docCorruptId, 1002);
+        } catch (\Throwable $e) {
+            $threwCorruptPdf = true;
+        }
+        if (!$threwCorruptPdf) {
+            throw new RuntimeException('forwardByStaff wajib fail-closed saat berkas PDF rusak/gagal dipindai.');
+        }
+
+        // (c) Dokumen yang sebagian sudah ditandatangani: {{ttd_1}} tertutup (hidden_markers), {{ttd_2}} masih tampak (visible)
+        $relPartial = 'storage/uploads/documents/test_partial_src_' . $suffix . '.pdf';
+        $absPartial = BASE_PATH . '/public/' . $relPartial;
+        $this->tempFiles[] = $absPartial;
+        $this->createTestPdfWithMarkers($absPartial, [
+            ['text' => 'Surat Multi-TTD', 'x' => 60, 'y' => 760],
+            ['text' => '{{ttd_1}}', 'x' => 100, 'y' => 600],
+            ['text' => '{{ttd_2}}', 'x' => 320, 'y' => 600],
+            ['text' => '{{qr_verifikasi}}', 'x' => 420, 'y' => 500],
+        ]);
+        $sigRel = 'storage/uploads/signatures/test_sig_partial_' . $suffix . '.png';
+        $sigAbs = BASE_PATH . '/public/' . $sigRel;
+        $this->tempFiles[] = $sigAbs;
+        $this->createTestSignaturePng($sigAbs);
+        $this->ensureLecturerCredential(7, $sigRel);
+
+        $docPartialId = $this->insertTempDocument([
+            'status'       => 'waiting_signature',
+            'current_step' => 1,
+            'file_path'    => $relPartial,
+        ]);
+        $this->insertStep($docPartialId, 0, null, 'staff_tu', 'Staff TU (Pemeriksaan Awal)', 'verify', 'approved');
+        $this->insertStep($docPartialId, 1, 7, 'penandatangan', 'Dosen', 'sign', 'pending', '{{ttd_1}}');
+        $this->insertStep($docPartialId, 2, 8, 'penandatangan', 'Dosen', 'sign', 'pending', '{{ttd_2}}');
+
+        DocumentWorkflow::signStep($docPartialId, 1, 7, '123456', hash('sha256', 'partial-' . $docPartialId), ['decision_note' => 'TTD 1']);
+        $midDoc = $this->documentModel->find($docPartialId);
+        $midAbs = resolve_stored_file_path((string) ($midDoc['file_path'] ?? ''));
+        if (!$midAbs || !is_file($midAbs)) {
+            throw new RuntimeException('Berkas intermediate hasil TTD 1 tidak ditemukan.');
+        }
+        $this->tempFiles[] = $midAbs;
+
+        $midScan = PdfSigner::discoverSignatureMarkers($midAbs);
+        if (!in_array('{{ttd_2}}', $midScan['markers'] ?? [], true)
+            || !in_array('{{ttd_1}}', $midScan['hidden_markers'] ?? [], true)
+        ) {
+            throw new RuntimeException('discoverSignatureMarkers harus memisahkan {{ttd_2}} (visible) dan {{ttd_1}} (hidden_markers). Got: ' . json_encode($midScan));
+        }
+
+        // Ubah Alur pada dokumen berjalan yang sudah sebagian ditandatangani (ganti penandatangan ke-2 pada {{ttd_2}}) harus sukses!
+        $resRunningCr = $this->runChangeRoute($docPartialId, 1002, json_encode([
+            [
+                'step_order'       => 2,
+                'role_label'       => 'Dosen',
+                'verifier_id'      => 5,
+                'action_type'      => 'sign',
+                'signature_marker' => '{{ttd_2}}',
+            ],
+        ]), 'Ganti penandatangan kedua saat {{ttd_1}} sudah hidden');
+        if (($resRunningCr['json']['success'] ?? false) !== true || !str_contains($resRunningCr['stderr'], 'HTTP_CODE=200')) {
+            throw new RuntimeException('changeRoute harus mengizinkan Ubah Alur pada dokumen sebagian ditandatangani (hidden {{ttd_1}}, visible {{ttd_2}}). Out: ' . $resRunningCr['stdout']);
+        }
+    }
+
+    private function testUiForwardGuardReadsPersistedStepsForEmptyDosenAndUnsavedPengalihan(): void {
+        $suffix = bin2hex(random_bytes(4));
+        $relPdf = 'storage/uploads/documents/test_ui_guard_' . $suffix . '.pdf';
+        $absPdf = BASE_PATH . '/public/' . $relPdf;
+        $this->tempFiles[] = $absPdf;
+        $this->createTestPdfWithMarkers($absPdf, [
+            ['text' => 'Dokumen Guard UI', 'x' => 60, 'y' => 760],
+            ['text' => '{{ttd}}', 'x' => 110, 'y' => 610],
+        ]);
+
+        // 1. Dokumen Pengalihan ke Staff TU yang belum memiliki langkah tersimpan (steps = [staff_tu])
+        $docPengalihanId = $this->insertTempDocument([
+            'document_type_id'           => 3,
+            'route_type'                 => 'pejabat',
+            'status'                     => 'checking_staff',
+            'current_step'               => 0,
+            'file_path'                  => $relPdf,
+            'applicant_academic_unit_id' => 2,
+        ]);
+        $this->insertStep($docPengalihanId, 0, null, 'staff_tu', 'Staff TU (Pemeriksaan Awal)', 'verify', 'pending');
+
+        $resPengalihan = IsolatedPhpRunner::run(<<<PHP
+require_once BASE_PATH . '/app/Controllers/Staff/DocumentQueueController.php';
+\\App\\Helpers\\Session::set('user_id', 1002);
+\\App\\Helpers\\Session::set('role', 'staff_tu');
+\\App\\Helpers\\Session::set('user', ['id' => 1002, 'role' => 'staff_tu', 'academic_unit_id' => 2]);
+\$c = new \\App\\Controllers\\Staff\\DocumentQueueController();
+\$c->detail(new \\Core\\Request(), new \\Core\\Response(), '{$docPengalihanId}');
+PHP);
+        $htmlPengalihan = $resPengalihan['stdout'];
+        if (!str_contains($htmlPengalihan, 'persistedApproverSteps = filterNonStaffSteps(initialStepsData)')
+            || !str_contains($htmlPengalihan, 'validatePersistedStepsForForward(persistedApproverSteps)')
+            || !str_contains($htmlPengalihan, 'Belum ada langkah verifikasi ditetapkan.')
+        ) {
+            throw new RuntimeException('Guard UI modal penerusan wajib membaca persistedApproverSteps dan memblokir Pengalihan ke Staff TU yang belum disimpan.');
+        }
+
+        // 2. Dokumen dengan langkah Dosen yang approver_user_id masih NULL di server
+        $docNullDosenId = $this->insertTempDocument([
+            'document_type_id'           => 2,
+            'route_type'                 => 'pejabat',
+            'status'                     => 'checking_staff',
+            'current_step'               => 0,
+            'file_path'                  => $relPdf,
+            'applicant_academic_unit_id' => 2,
+        ]);
+        $this->insertStep($docNullDosenId, 0, null, 'staff_tu', 'Staff TU (Pemeriksaan Awal)', 'verify', 'pending');
+        $this->insertStep($docNullDosenId, 1, null, 'penandatangan', 'Dosen', 'sign', 'pending', '{{ttd}}');
+
+        $resNullDosen = IsolatedPhpRunner::run(<<<PHP
+require_once BASE_PATH . '/app/Controllers/Staff/DocumentQueueController.php';
+\\App\\Helpers\\Session::set('user_id', 1002);
+\\App\\Helpers\\Session::set('role', 'staff_tu');
+\\App\\Helpers\\Session::set('user', ['id' => 1002, 'role' => 'staff_tu', 'academic_unit_id' => 2]);
+\$c = new \\App\\Controllers\\Staff\\DocumentQueueController();
+\$c->detail(new \\Core\\Request(), new \\Core\\Response(), '{$docNullDosenId}');
+PHP);
+        $htmlNullDosen = $resNullDosen['stdout'];
+        if (preg_match('/const initialStepsData\s*=\s*(\[.*?\]);/s', $htmlNullDosen, $m) !== 1 || !str_contains($m[1], '"verifier_id":null')) {
+            throw new RuntimeException('initialStepsData harus mempertahankan verifier_id:null untuk langkah Dosen kosong agar validatePersistedStepsForForward memblokir penerusan.');
         }
     }
 
