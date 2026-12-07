@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace Tests\Unit;
 
 use App\Models\DocumentType;
+use App\Models\Submission;
 use App\Services\DocumentWorkflow;
 use Core\Database;
 use PDO;
@@ -32,6 +33,7 @@ class DirectDosenTtdCutoverTest {
             'testResolveRequiredMarkersUsesSingleTtdForLainnyaAndDosenScopeWithoutActiveTemplate',
             'testSubmissionCreateViewDisplaysTtdGuideAndOmitsTtdDosen',
             'testValidateUploadAndStoreSubmissionEnforceTtdAndPersistSignatureMarker',
+            'testSubmissionModelCreateSubmissionPersistsTtdMarkerForDirectDosen',
             'testDosenPreviewSingleSignAndBulkSignStampAtTtdCoordinatesWithAndWithoutQr',
         ];
 
@@ -245,6 +247,48 @@ class DirectDosenTtdCutoverTest {
         $stepRow = $stmtStep->fetch(PDO::FETCH_ASSOC);
         $this->assertTrue(is_array($stepRow), 'Baris document_approval_steps langkah 1 harus tersimpan.');
         $this->assertSame('{{ttd}}', $stepRow['signature_marker'] ?? null, 'signature_marker pada document_approval_steps harus {{ttd}}.');
+    }
+
+    public function testSubmissionModelCreateSubmissionPersistsTtdMarkerForDirectDosen(): void {
+        $student = $this->findActiveStudent();
+        $lecturer = $this->findActiveLecturerInStudentScope((int) $student['academic_unit_id']);
+        $sysLainnya = (new DocumentType())->findActiveFallbackDosenType();
+        $this->assertTrue($sysLainnya !== null, 'SYS-LAINNYA-DOSEN wajib tersedia.');
+
+        $pdfTtdOnly = $this->makeTempPdf('model_ttd_only', [['text' => '{{ttd}}', 'x' => 180, 'y' => 480]]);
+        $relPath = $this->copyTempPdfToUploads($pdfTtdOnly);
+
+        $submissionModel = new Submission();
+        $docId = $submissionModel->createSubmission(
+            [
+                'title'                      => 'Uji Model Submission Direct Dosen ' . bin2hex(random_bytes(3)),
+                'subject'                    => 'Uji Model Submission Direct Dosen',
+                'document_type_id'           => (int) $sysLainnya['id'],
+                'created_by'                 => (int) $student['user_id'],
+                'applicant_type'             => 'mahasiswa',
+                'applicant_user_id'          => (int) $student['user_id'],
+                'applicant_academic_unit_id' => (int) $student['academic_unit_id'],
+                'route_type'                 => 'langsung_dosen',
+                'target_signer_id'           => (int) $lecturer['user_id'],
+                'status'                     => 'waiting_signature',
+                'current_step'               => 1,
+            ],
+            $relPath,
+            (int) filesize($pdfTtdOnly)
+        );
+        $this->assertTrue($docId !== null && $docId > 0, 'Submission::createSubmission harus mengembalikan ID dokumen.');
+        $this->cleanupDocIds[] = (int) $docId;
+
+        $stmtStep = $this->db->prepare("
+            SELECT signature_marker, role_label, action_type, approver_user_id
+            FROM document_approval_steps
+            WHERE document_id = :doc_id AND step_order = 1
+            LIMIT 1
+        ");
+        $stmtStep->execute(['doc_id' => $docId]);
+        $stepRow = $stmtStep->fetch(PDO::FETCH_ASSOC);
+        $this->assertTrue(is_array($stepRow), 'Baris document_approval_steps langkah 1 harus tersimpan.');
+        $this->assertSame('{{ttd}}', $stepRow['signature_marker'] ?? null, 'Submission::createSubmission wajib menyimpan signature_marker = {{ttd}}.');
     }
 
     public function testDosenPreviewSingleSignAndBulkSignStampAtTtdCoordinatesWithAndWithoutQr(): void {

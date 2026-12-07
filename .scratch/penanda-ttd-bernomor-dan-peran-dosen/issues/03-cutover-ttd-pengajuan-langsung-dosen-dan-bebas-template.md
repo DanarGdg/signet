@@ -11,3 +11,7 @@
 - [x] Validasi unggah dan penyimpanan pengajuan **Mahasiswa** menolak PDF tanpa `{{ttd}}` (termasuk PDF yang masih memakai `{{ttd_dosen}}`), tetap menjadikan `{{qr_verifikasi}}` opsional pada **Pengajuan Bebas Template**, dan menyimpan `signature_marker = '{{ttd}}'` pada baris **Tahapan Persetujuan Dokumen** milik **Dosen** tujuan.
 - [x] **Dosen** tujuan dapat membuka pratinjau tanda tangan dan mengesahkan dokumen jalur **Pengajuan Langsung ke Dosen** / **Pengajuan Bebas Template** dengan spesimen tertempel presisi pada koordinat `{{ttd}}` (baik satuan maupun melalui **Tanda Tangan Massal**).
 - [x] Pengujian terisolasi terhadap PostgreSQL nyata dan engine PDF nyata memverifikasi penolakan PDF tanpa `{{ttd}}` atau ber-`{{ttd_dosen}}`, keberhasilan submit dengan `signature_marker = '{{ttd}}'`, serta keberhasilan pratinjau dan pengesahan **Dosen** pada berkas ber-`{{ttd}}` (dengan dan tanpa `{{qr_verifikasi}}`), ditambah pemeriksaan kontrak teks UI pengajuan **Mahasiswa**.
+
+## Revisi dari Code Review
+
+- [x] **Persistensi `signature_marker = '{{ttd}}'` pada model `Submission`**: Jalur pembuatan pengajuan langsung ke dosen pada model `Submission` (selain controller pengajuan **Mahasiswa**) wajib turut menetapkan `signature_marker = '{{ttd}}'` pada langkah **Tahapan Persetujuan Dokumen** agar tidak tersimpan `NULL` dan jatuh ke *fallback* lama `{{ttd_dosen}}`, disertai verifikasi pada pengujian terisolasi.
