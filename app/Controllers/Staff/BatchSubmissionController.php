@@ -350,6 +350,7 @@ class BatchSubmissionController extends Controller {
         }
 
         $routeSteps = [];
+        $usedSignatureMarkers = [];
         foreach (array_values($rawSteps) as $index => $rawStep) {
             if (!is_array($rawStep)) {
                 return $this->invalidBatchPayload('Format alur dokumen tidak valid.');
@@ -366,14 +367,18 @@ class BatchSubmissionController extends Controller {
 
             $position = $positions[(int) $positionId];
             $rawMarker = isset($rawStep['signature_marker']) ? strtolower(trim((string) $rawStep['signature_marker'])) : '';
-            if (
-                $actionType === 'sign'
-                && $rawMarker !== ''
-                && preg_match(DocumentType::NUMBERED_TTD_PATTERN, $rawMarker) !== 1
-            ) {
-                return $this->invalidBatchPayload(
-                    'Slot penanda ' . $rawMarker . ' tidak valid. Gunakan format bernomor seperti {{ttd_1}}, {{ttd_2}}, dst.'
-                );
+            if ($actionType === 'sign' && $rawMarker !== '') {
+                if (preg_match(DocumentType::NUMBERED_TTD_PATTERN, $rawMarker) !== 1) {
+                    return $this->invalidBatchPayload(
+                        'Slot penanda ' . $rawMarker . ' tidak valid. Gunakan format bernomor seperti {{ttd_1}}, {{ttd_2}}, dst.'
+                    );
+                }
+                if (isset($usedSignatureMarkers[$rawMarker])) {
+                    return $this->invalidBatchPayload(
+                        'Slot penanda ' . $rawMarker . ' dipilih oleh lebih dari satu langkah Tanda Tangan.'
+                    );
+                }
+                $usedSignatureMarkers[$rawMarker] = true;
             }
 
             $routeSteps[] = [

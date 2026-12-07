@@ -399,6 +399,25 @@ PHP);
             'Payload route_steps dengan signature_marker berbasis jabatan ({{ttd_kajur}}) harus ditolak.'
         );
 
+        // 4b. Uji penolakan signature_marker bernomor ganda pada dua langkah Tanda Tangan
+        $duplicateSlotResp = $this->invokeBatchValidate(1002, [
+            'document_type_id' => (string) $typeWithNumId,
+            'route_steps'      => json_encode([
+                ['position_id' => 1, 'action_type' => 'sign', 'signature_marker' => '{{ttd_1}}'],
+                ['position_id' => 2, 'action_type' => 'sign', 'signature_marker' => '{{ttd_1}}'],
+            ]),
+            'documents_data'   => json_encode([
+                ['nim' => '4332301001', 'manual' => true],
+            ]),
+        ], [
+            ['name' => '4332301001_Danar_Mahasiswa.pdf', 'tmp_name' => $pdfValid],
+        ]);
+        $this->assertSame(
+            false,
+            $duplicateSlotResp['success'] ?? null,
+            'Payload route_steps dengan signature_marker ganda ({{ttd_1}} dipakai dua langkah) harus ditolak.'
+        );
+
         // 5. Jenis dokumen tanpa nomor surat (requires_letter_number = 0): tidak mewajibkan {{nomor_surat}}, tetap wajib {{qr_verifikasi}} + {{ttd_1}}
         $stmtType->execute([
             'name'    => "Surat Uji Batch Non-Nomor {$suffix}",

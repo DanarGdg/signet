@@ -202,8 +202,26 @@ class DocumentWorkflow {
                 $stmtBlueprint->execute(['type_id' => $typeId]);
                 $routeSteps = $stmtBlueprint->fetchAll(PDO::FETCH_ASSOC);
                 if (!empty($routeSteps)) {
+                    $signRawMarkers = [];
+                    if ($routeType === 'pejabat') {
+                        foreach ($routeSteps as $rStep) {
+                            if (($rStep['action_type'] ?? '') === 'sign') {
+                                $signRawMarkers[] = $rStep['signature_marker'] ?? null;
+                            }
+                        }
+                    }
+                    $resolvedBlueprintMarkers = $routeType === 'pejabat'
+                        ? \App\Models\DocumentType::assignNumberedSignatureMarkers($signRawMarkers)
+                        : [];
+                    $blueprintSignIdx = 0;
+
                     foreach ($routeSteps as $idx => &$rStep) {
                         $rStep['step_order'] = $idx + 1;
+                        if ($routeType === 'pejabat') {
+                            $rStep['signature_marker'] = (($rStep['action_type'] ?? '') === 'sign')
+                                ? ($resolvedBlueprintMarkers[$blueprintSignIdx++] ?? null)
+                                : null;
+                        }
                     }
                     unset($rStep);
                 }

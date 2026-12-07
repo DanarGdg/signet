@@ -29,17 +29,26 @@ class Submission extends Model {
         $stmt->execute(['type_id' => $documentTypeId]);
         $rows = $stmt->fetchAll();
 
+        $signRawMarkers = [];
+        foreach ($rows as $r) {
+            if (($r['action_type'] ?? 'verify') === 'sign') {
+                $signRawMarkers[] = $r['signature_marker'] ?? null;
+            }
+        }
+        $resolvedSignMarkers = DocumentType::assignNumberedSignatureMarkers($signRawMarkers);
+        $signMarkerIdx = 0;
+
         $steps = [];
         $order = 1;
         foreach ($rows as $r) {
-            $rawMarker = isset($r['signature_marker']) ? trim((string) $r['signature_marker']) : '';
+            $actionType = (string) ($r['action_type'] ?? 'verify');
             $steps[] = [
                 'step_order'       => $order++,
                 'approver_user_id' => !empty($r['approver_user_id']) ? (int) $r['approver_user_id'] : null,
                 'role_type'        => $r['role_type'] ?? 'verifikator',
                 'role_label'       => $r['role_label'] ?? 'Pemeriksa',
-                'action_type'      => $r['action_type'] ?? 'verify',
-                'signature_marker' => $rawMarker !== '' ? $rawMarker : null,
+                'action_type'      => $actionType,
+                'signature_marker' => $actionType === 'sign' ? ($resolvedSignMarkers[$signMarkerIdx++] ?? null) : null,
             ];
         }
         return $steps;
