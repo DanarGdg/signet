@@ -19,9 +19,23 @@
     var MAX_STEPS = cfg.maxSteps || 8;
     var MAX_BYTES = (cfg.maxFileMb || 10) * 1024 * 1024;
 
+    var NUMBERED_TTD_RE = /^\{\{ttd_[1-9]\d*\}\}$/;
+
+    function normalizeStep(s) {
+        var action = s.action === 'approve' || s.action === 'verify' ? 'approve' : 'sign';
+        var rawMarker = typeof s.signature_marker === 'string' ? s.signature_marker.trim().toLowerCase() : '';
+        var rawRole = typeof s.role_label === 'string' ? s.role_label.trim() : '';
+        return {
+            position_id: String(s.position_id),
+            action: action,
+            role_label: rawRole || null,
+            signature_marker: (action === 'sign' && NUMBERED_TTD_RE.test(rawMarker)) ? rawMarker : null
+        };
+    }
+
     var state = {
         steps: (cfg.steps || []).filter(function (s) { return positionById[String(s.position_id)]; })
-            .map(function (s) { return { position_id: String(s.position_id), action: s.action === 'approve' ? 'approve' : 'sign' }; }),
+            .map(normalizeStep),
         subject: cfg.subject || 'mahasiswa',
         applicant: cfg.applicant || null
     };
@@ -40,6 +54,17 @@
         return '';
     }
 
+    function typeRequiresLetterNumber(typeId) {
+        for (var i = 0; i < documentTypes.length; i++) {
+            if (String(documentTypes[i].id) === String(typeId)) {
+                return documentTypes[i].requires_letter_number === undefined
+                    ? true
+                    : Number(documentTypes[i].requires_letter_number) === 1;
+            }
+        }
+        return true;
+    }
+
     function requiresSteps() {
         return typeCategory(selectedType) !== 'tanda_tangan_mandiri';
     }
@@ -47,8 +72,35 @@
     function stepsFromList(list) {
         return (list || []).filter(function (s) {
             return positionById[String(s.position_id)];
-        }).map(function (s) {
-            return { position_id: String(s.position_id), action: s.action === 'approve' ? 'approve' : 'sign' };
+        }).map(normalizeStep);
+    }
+
+    function syncStepSignatureMarkers() {
+        var signCount = state.steps.filter(function (s) { return s.action === 'sign'; }).length;
+        var used = {};
+        state.steps.forEach(function (s) {
+            if (s.action !== 'sign') {
+                s.signature_marker = null;
+                return;
+            }
+            var match = s.signature_marker ? s.signature_marker.match(/^\{\{ttd_([1-9]\d*)\}\}$/) : null;
+            var slotNum = match ? Number(match[1]) : 0;
+            if (slotNum >= 1 && slotNum <= signCount && !used[s.signature_marker]) {
+                used[s.signature_marker] = true;
+            } else {
+                s.signature_marker = null;
+            }
+        });
+        var nextSlot = 1;
+        state.steps.forEach(function (s) {
+            if (s.action === 'sign' && !s.signature_marker) {
+                while (used['{{ttd_' + nextSlot + '}}']) {
+                    nextSlot++;
+                }
+                s.signature_marker = '{{ttd_' + nextSlot + '}}';
+                used[s.signature_marker] = true;
+                nextSlot++;
+            }
         });
     }
 
@@ -137,7 +189,16 @@
             var left = el('div', 'ss-step-left');
             left.appendChild(el('div', 'ss-step-num', String(index + 2)));
             var info = el('div', 'ss-step-info');
-            info.appendChild(el('div', 'ss-step-role', pos.label));
+            var roleDisplay = step.role_label
+                ? (step.role_label + (pos.unit_name ? ' — ' + pos.unit_name : ''))
+                : pos.label;
+            var roleLine = el('div', 'ss-step-role', roleDisplay);
+            if (step.action === 'sign' && step.signature_marker) {
+                var slotBadge = el('code', 'ss-marker-tag', step.signature_marker);
+                slotBadge.style.marginLeft = '8px';
+                roleLine.appendChild(slotBadge);
+            }
+            info.appendChild(roleLine);
             var holder = el('div', 'ss-step-holder' + (pos.holder_name ? '' : ' is-missing'));
             holder.innerHTML = ICON.user;
             holder.appendChild(el('span', null, pos.holder_name || 'Belum ada pemegang jabatan'));
@@ -287,13 +348,15 @@
     var markerScanCtl = null;
 
     function expectedMarkersList() {
-        var markers = ['{{nomor_surat}}'];
+        syncStepSignatureMarkers();
+        var markers = [];
+        if (typeRequiresLetterNumber(selectedType)) {
+            markers.push('{{nomor_surat}}');
+        }
         state.steps.forEach(function (s) {
-            var pos = positionById[s.position_id];
-            if (s.action === 'sign' && pos && pos.marker) {
-                var tag = pos.marker.indexOf('{{') === 0 ? pos.marker : '{{' + pos.marker + '}}';
-                if (markers.indexOf(tag) === -1) {
-                    markers.push(tag);
+            if (s.action === 'sign' && s.signature_marker) {
+                if (markers.indexOf(s.signature_marker) === -1) {
+                    markers.push(s.signature_marker);
                 }
             }
         });
@@ -317,6 +380,10 @@
         var fd = new FormData();
         fd.append('document', file);
         fd.append('markers', JSON.stringify(expected));
+        fd.append('route_steps', $('routeStepsInput').value || '[]');
+        if (selectedType) {
+            fd.append('document_type_id', selectedType);
+        }
         var csrfInput = form ? form.querySelector('input[name="_csrf_token"]') : null;
         if (csrfInput && csrfInput.value) {
             fd.append('_csrf_token', csrfInput.value);
@@ -417,8 +484,19 @@
     }
 
     function refresh() {
+        syncStepSignatureMarkers();
         $('routeStepsInput').value = JSON.stringify(state.steps.map(function (s) {
-            return { position_id: Number(s.position_id), action: s.action };
+            var payload = {
+                position_id: Number(s.position_id),
+                action: s.action
+            };
+            if (s.role_label) {
+                payload.role_label = s.role_label;
+            }
+            if (s.action === 'sign' && s.signature_marker) {
+                payload.signature_marker = s.signature_marker;
+            }
+            return payload;
         }));
         renderSteps();
         renderTimeline();
@@ -468,7 +546,12 @@
     $('ssModalConfirm').addEventListener('click', function () {
         var id = $('ssModalPosition').value;
         if (!id || !positionById[id]) return;
-        state.steps.push({ position_id: id, action: $('ssModalAction').value });
+        var pos = positionById[id];
+        state.steps.push(normalizeStep({
+            position_id: id,
+            action: $('ssModalAction').value,
+            role_label: pos.is_structural ? null : 'Dosen'
+        }));
         refresh();
         closeModal($('ssAddStepModal'));
     });

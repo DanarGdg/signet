@@ -509,18 +509,60 @@ class DocumentType extends Model {
 
         if ($documentTypeId > 0) {
             $stmt = $this->db->prepare("
-                SELECT role_label
+                SELECT signature_marker
                 FROM approval_routes
-                WHERE document_type_id = :dt_id AND action_type = 'sign'
+                WHERE document_type_id = :dt_id
+                  AND action_type = 'sign'
+                  AND role_type != 'staff_tu'
                 ORDER BY step_order ASC
             ");
             $stmt->execute(['dt_id' => $documentTypeId]);
-            foreach ($stmt->fetchAll(PDO::FETCH_COLUMN) as $roleLabel) {
-                $markers[] = self::signatureMarkerForRole((string) ($roleLabel ?: 'Penandatangan'));
+            $assignedMarkers = self::assignNumberedSignatureMarkers($stmt->fetchAll(PDO::FETCH_COLUMN));
+            foreach ($assignedMarkers as $assignedMarker) {
+                $markers[] = $assignedMarker;
             }
         }
 
         return array_values(array_unique($markers));
+    }
+
+    /**
+     * Mempertahankan slot `signature_marker` eksplisit yang sudah ada dan mengisi slot kosong
+     * secara berurutan (`{{ttd_1}}`, `{{ttd_2}}`, dst.) tanpa tabrakan.
+     *
+     * @param array<int, mixed> $rawMarkers
+     * @return string[]
+     */
+    public static function assignNumberedSignatureMarkers(array $rawMarkers): array {
+        $usedMarkers = [];
+        $normalized = [];
+        foreach (array_values($rawMarkers) as $idx => $rawMarker) {
+            $explicit = strtolower(trim((string) ($rawMarker ?? '')));
+            if ($explicit !== '' && !isset($usedMarkers[$explicit])) {
+                $normalized[$idx] = $explicit;
+                $usedMarkers[$explicit] = true;
+            } else {
+                $normalized[$idx] = null;
+            }
+        }
+
+        $nextSlot = 1;
+        $result = [];
+        foreach ($normalized as $marker) {
+            if ($marker !== null) {
+                $result[] = $marker;
+                continue;
+            }
+            while (isset($usedMarkers['{{ttd_' . $nextSlot . '}}'])) {
+                $nextSlot++;
+            }
+            $assigned = '{{ttd_' . $nextSlot . '}}';
+            $usedMarkers[$assigned] = true;
+            $result[] = $assigned;
+            $nextSlot++;
+        }
+
+        return $result;
     }
 
     /**

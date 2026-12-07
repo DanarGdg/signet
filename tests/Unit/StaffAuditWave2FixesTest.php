@@ -88,14 +88,15 @@ class StaffAuditWave2FixesTest {
 
         foreach ($positions as $pos) {
             $role = strtolower((string) ($pos['short_role'] ?? ''));
-            $marker = (string) ($pos['marker'] ?? '');
+            $this->assertTrue(
+                !array_key_exists('marker', $pos),
+                'positionsFor() tidak boleh lagi bergantung pada atribut penanda berbasis nama jabatan (Issue 07).'
+            );
             if (str_contains($role, 'ketua jurusan')) {
                 $foundKajur = true;
-                $this->assertSame('ttd_kajur', $marker, 'Marker Ketua Jurusan harus baku ttd_kajur');
             }
             if (str_contains($role, 'kepala program studi')) {
                 $foundKaprodi = true;
-                $this->assertSame('ttd_kaprodi', $marker, 'Marker Kaprodi harus baku ttd_kaprodi');
             }
         }
 
@@ -208,7 +209,7 @@ class StaffAuditWave2FixesTest {
         }
         $this->assertTrue($signerPos !== null, 'Harus ada posisi dengan pemegang.');
 
-        $pdfPath = $this->createMinimalPdfWithText('Surat Internal {{nomor_surat}} {{qr_verifikasi}}');
+        $pdfPath = $this->createMinimalPdfWithText('Surat Internal {{nomor_surat}} {{ttd_1}} {{qr_verifikasi}}');
         $uniqueTitle = 'Uji Internal Jurusan ' . bin2hex(random_bytes(4));
         $createdDocId = 0;
 

@@ -192,7 +192,7 @@ class DocumentWorkflow {
 
             if (empty($routeSteps) && $routeType !== 'tanda_tangan_mandiri') {
                 $sqlBlueprint = "
-                    SELECT step_order, assigned_user_id AS approver_user_id, role_type, role_label, action_type
+                    SELECT step_order, assigned_user_id AS approver_user_id, role_type, role_label, action_type, signature_marker
                     FROM approval_routes
                     WHERE document_type_id = :type_id
                       AND role_type != 'staff_tu'
@@ -233,9 +233,9 @@ class DocumentWorkflow {
             if (!empty($routeSteps)) {
                 $stmtStep = $db->prepare("
                     INSERT INTO document_approval_steps (
-                        document_id, step_order, approver_user_id, role_type, role_label, action_type, status, created_at
+                        document_id, step_order, approver_user_id, role_type, role_label, action_type, signature_marker, status, created_at
                     ) VALUES (
-                        :doc_id, :order, :approver_uid, :role_type, :role_label, :action_type, 'pending', NOW()
+                        :doc_id, :order, :approver_uid, :role_type, :role_label, :action_type, :signature_marker, 'pending', NOW()
                     )
                 ");
 
@@ -243,14 +243,19 @@ class DocumentWorkflow {
                     $approverUid = self::resolveApprovalStepUserId($db, $step, $applicantUnits, false);
 
                     $step['approver_user_id'] = $approverUid;
+                    $actionType = (string) ($step['action_type'] ?? 'verify');
+                    $rawMarker = isset($step['signature_marker']) ? strtolower(trim((string) $step['signature_marker'])) : '';
+                    $signatureMarker = ($actionType === 'sign' && $rawMarker !== '') ? $rawMarker : null;
+                    $step['signature_marker'] = $signatureMarker;
 
                     $stmtStep->execute([
-                        'doc_id'       => $documentId,
-                        'order'        => (int) $step['step_order'],
-                        'approver_uid' => $approverUid,
-                        'role_type'    => $step['role_type'] ?? 'verifikator',
-                        'role_label'   => $step['role_label'] ?? 'Pemeriksa',
-                        'action_type'  => $step['action_type'] ?? 'verify',
+                        'doc_id'           => $documentId,
+                        'order'            => (int) $step['step_order'],
+                        'approver_uid'     => $approverUid,
+                        'role_type'        => $step['role_type'] ?? 'verifikator',
+                        'role_label'       => $step['role_label'] ?? 'Pemeriksa',
+                        'action_type'      => $actionType,
+                        'signature_marker' => $signatureMarker,
                     ]);
                 }
                 unset($step);
