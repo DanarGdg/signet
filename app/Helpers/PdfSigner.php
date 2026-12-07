@@ -21,7 +21,7 @@ class PdfSigner {
     private const REQUIRED_MODULES = ['pdf2json', 'pdf-lib', 'qrcode', 'pngjs'];
 
     /**
-     * Pindai file PDF untuk mencari penanda {{ttd_saya}} dan {{qr_verifikasi}}.
+     * Pindai file PDF untuk mencari penanda {{ttd}} dan {{qr_verifikasi}}.
      * Mengembalikan struktur array informasi penanda, koordinat, dan status kelengkapan.
      */
     public static function scanMarkers(string $pdfPath, array $expectedMarkers = []): array {
@@ -461,7 +461,7 @@ class PdfSigner {
             'has_ttd'     => false,
             'has_qr'      => false,
             'markers'     => [],
-            'missing'     => ['{{ttd_saya}}', '{{qr_verifikasi}}'],
+            'missing'     => ['{{ttd}}'],
             'total_pages' => 0,
             'message'     => $message,
         ], $extra);

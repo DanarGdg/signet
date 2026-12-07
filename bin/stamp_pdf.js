@@ -371,6 +371,10 @@ async function stampPdf() {
             });
         }
 
+        if (trackingCode && trackingCode.trim() !== '') {
+            pdfDoc.setKeywords([trackingCode.trim()]);
+        }
+
         const modifiedPdfBytes = await pdfDoc.save();
         fs.writeFileSync(outputPdfPath, modifiedPdfBytes);
         console.log('SUCCESS');

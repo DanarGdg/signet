@@ -1,7 +1,7 @@
 'use strict';
 
 /**
- * scan_markers.js — Deteksi penanda {{ttd_saya}} dan {{qr_verifikasi}} di dalam PDF.
+ * scan_markers.js — Deteksi penanda {{ttd}} dan {{qr_verifikasi}} di dalam PDF.
  *
  * Prinsip:
  *  - pdf2json memecah teks menjadi item/run dengan cara yang tidak bisa diprediksi
@@ -34,7 +34,7 @@ const GLYPH_DESCENT = -0.22;  // relatif terhadap font size
 const GLYPH_ASCENT = 0.78;
 
 const DEFAULT_TOKENS = [
-    ['ttd_saya', '{{ttd_saya}}'],
+    ['ttd', '{{ttd}}'],
     ['qr_verifikasi', '{{qr_verifikasi}}'],
 ];
 let TOKENS = DEFAULT_TOKENS;
@@ -69,8 +69,8 @@ function emitError(message, code = 'error') {
         has_markers: false,
         has_ttd: false,
         has_qr: false,
-        markers: { ttd_saya: null, qr_verifikasi: null },
-        missing: ['{{ttd_saya}}', '{{qr_verifikasi}}'],
+        markers: { ttd: null, qr_verifikasi: null },
+        missing: ['{{ttd}}'],
         total_pages: 0,
         coord_version: COORD_VERSION,
         message,

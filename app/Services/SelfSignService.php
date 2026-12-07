@@ -245,22 +245,48 @@ class SelfSignService {
             ];
         }
 
-        $bytes = @filesize($destPath) ?: 0;
+        return $this->scanAndPreparePreview(
+            $user,
+            $destPath,
+            (string) $file['name'],
+            '/storage/uploads/documents/' . $fileName,
+            $outputPrefix,
+            $defaultSignerLabel
+        );
+    }
+
+    /**
+     * Pindai penanda {{ttd}} (wajib) dan {{qr_verifikasi}} (opsional) pada berkas PDF,
+     * lalu buat pratinjau bertanda tangan.
+     *
+     * @return array<string, mixed>
+     */
+    public function scanAndPreparePreview(
+        array $user,
+        string $sourcePdfPath,
+        string $originalFileName,
+        string $relativeFileUrl,
+        string $outputPrefix = 'signed_',
+        string $defaultSignerLabel = 'Pengguna'
+    ): array {
+        $uploadDir = $this->ensureUploadDirectory();
+        $cleanName = preg_replace('/[^a-zA-Z0-9_\-\.]/', '_', $originalFileName);
+        $bytes = @filesize($sourcePdfPath) ?: 0;
         $sizeKb = max(1, (int) round($bytes / 1024));
 
-        $scanResult = PdfSigner::scanMarkers($destPath);
+        $scanResult = PdfSigner::scanMarkers($sourcePdfPath, ['{{ttd}}', '{{qr_verifikasi}}']);
         $hasTtd = !empty($scanResult['has_ttd']);
         $hasQr = !empty($scanResult['has_qr']);
         $missing = [];
         if (!$hasTtd) {
-            $missing[] = '{{ttd_saya}}';
+            $missing[] = '{{ttd}}';
         }
 
         $kodePengajuan = $this->generateKodePengajuan();
         $draft = [
-            'file_name'       => (string) $file['name'],
+            'file_name'       => $originalFileName,
             'file_size'       => $sizeKb . ' KB',
-            'file_url'        => '/storage/uploads/documents/' . $fileName,
+            'file_url'        => $relativeFileUrl,
             'signed_pdf_url'  => '',
             'final_pdf_url'   => '',
             'tracking_code'   => $kodePengajuan,
@@ -280,7 +306,7 @@ class SelfSignService {
                 'ok'          => false,
                 'http_status' => 422,
                 'error_code'  => 'invalid_markers',
-                'message'     => 'Dokumen tidak valid. Penanda {{ttd_saya}} tidak ditemukan.',
+                'message'     => 'Dokumen tidak valid. Penanda {{ttd}} tidak ditemukan.',
                 'missing'     => $missing,
                 'scan'        => $scanResult,
                 'draft'       => $draft,
@@ -293,7 +319,7 @@ class SelfSignService {
         $signedRelativeUrl = '/storage/uploads/documents/' . $signedFileName;
 
         $stampResult = $this->stampPdfWithCleanup(
-            $destPath,
+            $sourcePdfPath,
             $signedOutputPath,
             [
                 'signature_image' => $sigPath,
@@ -390,7 +416,7 @@ class SelfSignService {
         $sigPath = $this->resolveSignatureImagePath($user);
 
         if (empty($markers)) {
-            $scan = PdfSigner::scanMarkers($sourceFile);
+            $scan = PdfSigner::scanMarkers($sourceFile, ['{{ttd}}', '{{qr_verifikasi}}']);
             if (!empty($scan['markers'])) {
                 $markers = $scan['markers'];
             }

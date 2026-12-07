@@ -86,7 +86,7 @@ include __DIR__ . '/../../components/self-sign-credential-setup.php';
                             <h3 class="step-heading">Pilih Posisi</h3>
                             <p class="step-desc">
                                 Tandai dengan penanda
-                                <span class="code-marker-tag">{{ttd_saya}}</span> di dokumen
+                                <span class="code-marker-tag">{{ttd}}</span> di dokumen
                             </p>
                         </div>
                     </div>

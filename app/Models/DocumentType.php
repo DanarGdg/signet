@@ -458,8 +458,12 @@ class DocumentType extends Model {
             return array_values(array_unique($activeMarkers));
         }
 
+        if (($docType['category'] ?? '') === 'tanda_tangan_mandiri') {
+            return ['{{ttd}}'];
+        }
+
         if (($docType['code'] ?? '') === 'SYS-LAINNYA-DOSEN') {
-            return ['{{ttd_dosen}}'];
+            return ['{{ttd}}'];
         }
 
         $markers = [];
@@ -469,13 +473,7 @@ class DocumentType extends Model {
         $markers[] = '{{qr_verifikasi}}';
 
         if (($docType['review_scope'] ?? '') === 'dosen') {
-            $markers[] = '{{ttd_saya}}';
-            $markers[] = '{{ttd_dosen}}';
-            return array_values(array_unique($markers));
-        }
-
-        if (($docType['category'] ?? '') === 'tanda_tangan_mandiri') {
-            $markers[] = '{{ttd_saya}}';
+            $markers[] = '{{ttd}}';
             return array_values(array_unique($markers));
         }
 

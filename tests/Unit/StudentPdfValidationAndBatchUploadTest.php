@@ -191,8 +191,8 @@ class StudentPdfValidationAndBatchUploadTest {
             $noNumMarkers = $docTypeModel->resolveRequiredMarkers((array) $docTypeModel->find($noNumId), self::UNIT_TI_ID);
             $this->assertMarkerSet(
                 $noNumMarkers,
-                ['{{ttd_saya}}', '{{ttd_dosen}}', '{{qr_verifikasi}}'],
-                ['{{nomor_surat}}'],
+                ['{{ttd}}', '{{qr_verifikasi}}'],
+                ['{{nomor_surat}}', '{{ttd_saya}}', '{{ttd_dosen}}'],
                 'Fallback langsung_dosen (requires_letter_number=0)'
             );
 
@@ -210,8 +210,8 @@ class StudentPdfValidationAndBatchUploadTest {
             $mandiriMarkers = $docTypeModel->resolveRequiredMarkers((array) $docTypeModel->find($mandiriId), self::UNIT_TI_ID);
             $this->assertMarkerSet(
                 $mandiriMarkers,
-                ['{{ttd_saya}}', '{{qr_verifikasi}}'],
-                ['{{nomor_surat}}'],
+                ['{{ttd}}'],
+                ['{{nomor_surat}}', '{{qr_verifikasi}}'],
                 'Fallback tanda_tangan_mandiri (requires_letter_number=0)'
             );
 
