@@ -114,14 +114,22 @@ class MintaSuratController extends Controller {
         $activityDate = $request->input('activity_date');
         $neededBy = $request->input('needed_by');
         $directedTo = trim((string) $request->input('directed_to', ''));
+        $targetUnitRaw = $request->input('target_academic_unit_id');
+        if ($targetUnitRaw === null || $targetUnitRaw === '') {
+            $targetAcademicUnitId = null;
+        } elseif (ctype_digit((string) $targetUnitRaw) && (int) $targetUnitRaw > 0) {
+            $targetAcademicUnitId = (int) $targetUnitRaw;
+        } else {
+            $targetAcademicUnitId = 0; // Non-digit / non-positive ID will fail validation
+        }
         $signerRole = (string) $request->input('signer_role', 'Biar Staff TU yang menentukan');
         $requesterNote = trim((string) $request->input('requester_note', ''));
 
         // 1. Validasi Server
         $errors = [];
 
-        // Validasi Directed To & Usulan Penandatangan
-        $unitSignerErrors = $this->validateDirectedToAndSigner($userProfile, $directedTo, $signerRole);
+        // Validasi Directed To, Target Unit ID & Usulan Penandatangan
+        $unitSignerErrors = $this->validateDirectedToAndSigner($userProfile, $directedTo, $signerRole, $targetAcademicUnitId);
         if (!empty($unitSignerErrors)) {
             $errors = array_merge($errors, $unitSignerErrors);
         }
@@ -217,19 +225,22 @@ class MintaSuratController extends Controller {
             }
         }
 
+        $resolvedTargetUnitId = $this->resolveTargetAcademicUnitId($userProfile, $directedTo, $targetAcademicUnitId);
+
         // 2. Simpan ke database dengan status 'baru' dan nomor otomatis PMT-YYYY-XXXX
         $created = $this->requestModel->createRequest([
-            'user_id'                => $userId,
-            'title'                  => $title,
-            'document_type_id'       => $numericDocTypeId,
-            'document_type_category' => $category,
-            'target_recipient'       => $targetRecipient,
-            'purpose'                => $purpose,
-            'activity_date'          => $activityDate ?: null,
-            'needed_by'              => $neededBy ?: null,
-            'directed_to'            => $directedTo,
-            'signer_role'            => $signerRole,
-            'requester_note'         => $requesterNote ?: null,
+            'user_id'                 => $userId,
+            'title'                   => $title,
+            'document_type_id'        => $numericDocTypeId,
+            'document_type_category'  => $category,
+            'target_recipient'        => $targetRecipient,
+            'purpose'                 => $purpose,
+            'activity_date'           => $activityDate ?: null,
+            'needed_by'               => $neededBy ?: null,
+            'directed_to'             => $directedTo,
+            'target_academic_unit_id' => $resolvedTargetUnitId,
+            'signer_role'             => $signerRole,
+            'requester_note'          => $requesterNote ?: null,
         ]);
 
         $requestId = (int) ($created['id'] ?? 0);
@@ -512,40 +523,158 @@ class MintaSuratController extends Controller {
     }
 
     /**
-     * Resolves the available unit handlers for the lecturer based on their homebase academic unit.
+     * Resolves all available unit handlers for the lecturer based on their homebase
+     * and additional lecturer_affiliations (jurusan + child prodis per jurusan).
      */
     public function resolveAvailableDirectedToUnits(?array $userProfile): array {
-        $jurusan = null;
-        $prodis = [];
+        $homebaseJurusan = null;
+        $homebaseProdis = [];
+        $jurusanGroups = [];
+        $seenJurusanIds = [];
 
         $unitId = (int) ($userProfile['academic_unit_id'] ?? 0);
         $unit = $unitId > 0 ? $this->unitModel->find($unitId) : null;
 
         if ($unit) {
-            if ($unit['type'] === 'jurusan') {
-                $jurusan = $unit;
-                $prodis = $this->unitModel->getProdisByJurusan((int) $unit['id']);
-            } elseif ($unit['type'] === 'prodi') {
+            if (($unit['type'] ?? '') === 'jurusan') {
+                $homebaseJurusan = $unit;
+                $homebaseProdis = $this->unitModel->getProdisByJurusan((int) $unit['id']);
+            } elseif (($unit['type'] ?? '') === 'prodi') {
                 $parentId = (int) ($unit['parent_id'] ?? 0);
                 if ($parentId > 0) {
-                    $jurusan = $this->unitModel->find($parentId);
-                    $prodis = $this->unitModel->getProdisByJurusan($parentId);
+                    $homebaseJurusan = $this->unitModel->find($parentId);
+                    $homebaseProdis = $this->unitModel->getProdisByJurusan($parentId);
                 } else {
-                    $prodis = [$unit];
+                    $homebaseProdis = [$unit];
+                }
+            }
+        }
+
+        if ($homebaseJurusan && !empty($homebaseJurusan['id'])) {
+            $homebaseId = (int) $homebaseJurusan['id'];
+            $seenJurusanIds[$homebaseId] = true;
+            $jurusanGroups[] = [
+                'jurusan'    => $homebaseJurusan,
+                'prodis'     => $homebaseProdis,
+                'is_primary' => true,
+            ];
+        }
+
+        $lecturerId = (int) ($userProfile['lecturer_id'] ?? 0);
+        if ($lecturerId > 0) {
+            $affiliatedJurusans = $this->unitModel->getAffiliatedJurusansByLecturer($lecturerId);
+            foreach ($affiliatedJurusans as $affJurusan) {
+                $affId = (int) ($affJurusan['id'] ?? 0);
+                if ($affId <= 0 || isset($seenJurusanIds[$affId])) {
+                    continue;
+                }
+                $seenJurusanIds[$affId] = true;
+                $affProdis = $this->unitModel->getProdisByJurusan($affId);
+                $jurusanGroups[] = [
+                    'jurusan'    => $affJurusan,
+                    'prodis'     => $affProdis,
+                    'is_primary' => false,
+                ];
+                if ($homebaseJurusan === null) {
+                    $homebaseJurusan = $affJurusan;
+                    $homebaseProdis = $affProdis;
                 }
             }
         }
 
         return [
-            'jurusan' => $jurusan,
-            'prodis'  => $prodis,
+            'jurusan'  => $homebaseJurusan,
+            'prodis'   => $homebaseProdis,
+            'jurusans' => $jurusanGroups,
         ];
     }
 
     /**
-     * Validates directed_to unit and signer_role against domain boundaries.
+     * Collects all allowed target units (jurusan & prodi) keyed by unit ID,
+     * including orphan homebase prodi fallback when jurusans is empty.
+     *
+     * @return array<int, array{type: string, unit: array}>
      */
-    public function validateDirectedToAndSigner(?array $userProfile, string $directedTo, string $signerRole): array {
+    private function collectAllowedTargetUnits(array $available): array {
+        $allowedUnits = [];
+        foreach ($available['jurusans'] ?? [] as $group) {
+            if (!empty($group['jurusan']['id'])) {
+                $j = $group['jurusan'];
+                $allowedUnits[(int) $j['id']] = ['type' => 'jurusan', 'unit' => $j];
+            }
+            foreach ($group['prodis'] ?? [] as $p) {
+                if (!empty($p['id'])) {
+                    $allowedUnits[(int) $p['id']] = ['type' => 'prodi', 'unit' => $p];
+                }
+            }
+        }
+        if ($allowedUnits === [] && !empty($available['prodis'])) {
+            foreach ($available['prodis'] as $p) {
+                if (!empty($p['id'])) {
+                    $allowedUnits[(int) $p['id']] = ['type' => 'prodi', 'unit' => $p];
+                }
+            }
+        }
+        return $allowedUnits;
+    }
+
+    /**
+     * Checks whether a directed_to label matches a specific academic unit (exact or flexible).
+     */
+    private function matchesUnitTarget(string $trimDirected, string $type, array $unit): bool {
+        if ($trimDirected === '') {
+            return false;
+        }
+        $name = (string) ($unit['name'] ?? '');
+        $code = (string) ($unit['code'] ?? '');
+        $prefix = $type === 'jurusan' ? 'Admin Jurusan ' : 'Admin Prodi ';
+        $staffPrefix = $type === 'jurusan' ? 'Staff TU Jurusan ' : 'Staff TU Prodi ';
+
+        if (
+            strcasecmp($trimDirected, $prefix . $name) === 0
+            || strcasecmp($trimDirected, $staffPrefix . $name) === 0
+            || ($code !== '' && strcasecmp($trimDirected, $prefix . $code) === 0)
+            || ($type === 'jurusan' && strcasecmp($trimDirected, 'Admin Jurusan') === 0)
+        ) {
+            return true;
+        }
+
+        $matchesKind = $type === 'jurusan'
+            ? (str_contains($trimDirected, 'Jurusan') || str_contains($trimDirected, 'Staff TU'))
+            : (str_contains($trimDirected, 'Prodi') || str_contains($trimDirected, 'Staff TU'));
+
+        return $matchesKind && (($name !== '' && str_contains($trimDirected, $name)) || ($code !== '' && str_contains($trimDirected, $code)));
+    }
+
+    /**
+     * Resolves the canonical target_academic_unit_id (jurusan or prodi) for a lecturer request.
+     */
+    public function resolveTargetAcademicUnitId(?array $userProfile, string $directedTo, ?int $submittedUnitId = null): ?int {
+        $available = $this->resolveAvailableDirectedToUnits($userProfile);
+        $allowedUnits = $this->collectAllowedTargetUnits($available);
+
+        if ($submittedUnitId !== null && isset($allowedUnits[$submittedUnitId])) {
+            return $submittedUnitId;
+        }
+
+        $trimDirected = trim($directedTo);
+        foreach ($allowedUnits as $unitId => $meta) {
+            if ($this->matchesUnitTarget($trimDirected, $meta['type'], $meta['unit'])) {
+                return $unitId;
+            }
+        }
+
+        if (!empty($available['jurusan']['id'])) {
+            return (int) $available['jurusan']['id'];
+        }
+
+        return null;
+    }
+
+    /**
+     * Validates directed_to unit, optional target_academic_unit_id, and signer_role against domain boundaries.
+     */
+    public function validateDirectedToAndSigner(?array $userProfile, string $directedTo, string $signerRole, ?int $targetAcademicUnitId = null): array {
         $errors = [];
         $available = $this->resolveAvailableDirectedToUnits($userProfile);
 
@@ -563,65 +692,31 @@ class MintaSuratController extends Controller {
             $errors['signer_role'] = 'Peran penandatangan usulan tidak valid.';
         }
 
-        // Kumpulkan target yang diizinkan
-        $allowedTargets = [];
-        if (!empty($available['jurusan'])) {
-            $j = $available['jurusan'];
-            $allowedTargets[] = 'Admin Jurusan ' . $j['name'];
-            $allowedTargets[] = 'Staff TU Jurusan ' . $j['name'];
-            $allowedTargets[] = 'Admin Jurusan ' . ($j['code'] ?? '');
-            $allowedTargets[] = 'Admin Jurusan';
-            if (!empty($j['code'])) {
-                $allowedTargets[] = 'Admin Jurusan ' . $j['code'];
-            }
-        }
-
-        if (!empty($available['prodis'])) {
-            foreach ($available['prodis'] as $p) {
-                $allowedTargets[] = 'Admin Prodi ' . $p['name'];
-                $allowedTargets[] = 'Staff TU Prodi ' . $p['name'];
-                $allowedTargets[] = 'Admin Prodi ' . ($p['code'] ?? '');
-                if (!empty($p['code'])) {
-                    $allowedTargets[] = 'Admin Prodi ' . $p['code'];
-                }
-            }
-        }
-
-        // Cek apakah $directedTo cocok dengan salah satu target atau contains jurusan/prodi name
-        $isValidUnit = false;
+        $allowedUnits = $this->collectAllowedTargetUnits($available);
         $trimDirected = trim($directedTo);
 
-        foreach ($allowedTargets as $target) {
-            if (strcasecmp($trimDirected, $target) === 0) {
+        if ($targetAcademicUnitId !== null) {
+            if (!isset($allowedUnits[$targetAcademicUnitId])) {
+                $errors['directed_to'] = 'Unit tujuan surat harus berada di lingkup jurusan afiliasi atau prodi Anda.';
+                return $errors;
+            }
+            $targetMeta = $allowedUnits[$targetAcademicUnitId];
+            if ($trimDirected !== '' && !$this->matchesUnitTarget($trimDirected, $targetMeta['type'], $targetMeta['unit'])) {
+                $errors['directed_to'] = 'Unit tujuan surat tidak sesuai dengan ID unit akademik yang dipilih.';
+                return $errors;
+            }
+        }
+
+        $isValidUnit = false;
+        foreach ($allowedUnits as $meta) {
+            if ($this->matchesUnitTarget($trimDirected, $meta['type'], $meta['unit'])) {
                 $isValidUnit = true;
                 break;
             }
         }
 
         if (!$isValidUnit) {
-            // Evaluasi fleksibel: mengandung nama atau kode jurusan/prodi yang sah
-            if (!empty($available['jurusan'])) {
-                $jName = $available['jurusan']['name'];
-                $jCode = $available['jurusan']['code'] ?? '';
-                if ((str_contains($trimDirected, 'Jurusan') || str_contains($trimDirected, 'Staff TU'))
-                    && (str_contains($trimDirected, $jName) || (!empty($jCode) && str_contains($trimDirected, $jCode)))) {
-                    $isValidUnit = true;
-                }
-            }
-
-            if (!$isValidUnit && !empty($available['prodis'])) {
-                foreach ($available['prodis'] as $p) {
-                    if ((str_contains($trimDirected, 'Prodi') || str_contains($trimDirected, 'Staff TU'))
-                        && (str_contains($trimDirected, $p['name']) || (!empty($p['code']) && str_contains($trimDirected, $p['code'])))) {
-                        $isValidUnit = true;
-                        break;
-                    }
-                }
-            }
-        }
-
-        if (!$isValidUnit) {
-            $errors['directed_to'] = 'Unit penangan surat harus berada di lingkup homebase jurusan atau prodi Anda.';
+            $errors['directed_to'] = 'Unit penangan surat harus berada di lingkup jurusan afiliasi atau prodi Anda.';
         }
 
         return $errors;

@@ -657,12 +657,17 @@ class AuditLog extends Model {
     public static function formatRole(string $role, ?string $unitType = null, ?string $serviceCategory = null): string {
         $normalizedRole = strtolower(trim($role));
         if ($normalizedRole === 'staff_tu') {
-            $cat = strtolower(trim((string) ($serviceCategory ?? '')));
-            $uType = strtolower(trim((string) ($unitType ?? '')));
-            if (str_contains($cat, 'jurusan') || ($uType === 'jurusan' && !str_contains($cat, 'prodi'))) {
-                return 'Staff TU Jurusan';
+            $staffProfile = [
+                'role' => 'staff_tu',
+                'academic_unit_type' => $unitType,
+                'service_category' => $serviceCategory,
+            ];
+            if (User::isStaffKeuangan($staffProfile)) {
+                return 'Staff TU Keuangan';
             }
-            return 'Staff TU Program Studi';
+            return User::isStaffJurusanLevel($staffProfile)
+                ? 'Staff TU Jurusan'
+                : 'Staff TU Program Studi';
         }
 
         return match ($normalizedRole) {

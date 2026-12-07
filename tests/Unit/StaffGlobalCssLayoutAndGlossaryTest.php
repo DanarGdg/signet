@@ -205,13 +205,14 @@ class StaffGlobalCssLayoutAndGlossaryTest {
         $this->assert(str_contains($activityLogs, 'KODE PENGAJUAN'), 'activity-logs/index.php harus mengandung KODE PENGAJUAN');
 
         $queueDetail = file_get_contents(BASE_PATH . '/app/Views/staff/document-queue/detail.php') ?: '';
+        $forwardModal = file_get_contents(BASE_PATH . '/app/Views/staff/document-queue/modals/forward-modal.php') ?: '';
         $this->assert(
             !str_contains(strtolower($queueDetail), 'checklist verifikasi'),
             'document-queue/detail.php tidak boleh menggunakan istilah Checklist verifikasi'
         );
         $this->assert(
-            str_contains($queueDetail, 'Kriteria Kelayakan Berkas Awal'),
-            'document-queue/detail.php harus menggunakan istilah Kriteria Kelayakan Berkas Awal'
+            str_contains($queueDetail . "\n" . $forwardModal, 'Kriteria Kelayakan Berkas Awal'),
+            'document-queue/detail.php + forward-modal.php harus menggunakan istilah Kriteria Kelayakan Berkas Awal'
         );
         $this->assert(
             str_contains($queueDetail, "'NIP'") || str_contains($queueDetail, '"NIP"'),

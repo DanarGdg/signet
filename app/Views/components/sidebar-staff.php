@@ -2,8 +2,8 @@
 $currentPath = (new \Core\Request())->getPath();
 $currentUser = auth_user();
 
-// Tentukan apakah user adalah Staff TU Jurusan (predikat bersama dengan DocumentTypeController::checkAccess)
-$isJurusanAdmin = \App\Controllers\Staff\DocumentTypeController::isJurusanStaffCategory($currentUser);
+// Tentukan apakah user berwenang atas menu Jenis Dokumen melalui predikat terpusat User
+$canManageDocumentTypes = \App\Models\User::canManageDocumentTypes($currentUser);
 ?>
 <aside class="sidebar">
     <div class="sidebar-logo">
@@ -120,7 +120,7 @@ $isJurusanAdmin = \App\Controllers\Staff\DocumentTypeController::isJurusanStaffC
             </a>
         </li>
 
-        <?php if ($isJurusanAdmin): ?>
+        <?php if ($canManageDocumentTypes): ?>
         <!-- 9. Jenis Dokumen (Khusus Staff TU Jurusan non-Keuangan) -->
         <li class="sidebar-item <?= str_starts_with($currentPath, '/staff/document-types') ? 'active' : '' ?>">
             <a href="<?= base_url('/staff/document-types') ?>">

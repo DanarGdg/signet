@@ -399,7 +399,7 @@ PHP, '.tmp_t03_cr_');
 
             $stmtL = $this->db->prepare("
                 INSERT INTO lecturers (user_id, nip, name, position, academic_unit_id, created_at, updated_at)
-                VALUES (:uid, :nip, :name, 'Dosen Nonaktif Uji', 2, NOW(), NOW())
+                VALUES (:uid, :nip, :name, 'Dosen Nonaktif Uji', 1, NOW(), NOW())
             ");
             $stmtL->execute([
                 'uid'  => $inactiveDosenUid,
@@ -496,8 +496,8 @@ PHP, '.tmp_t03_kaprodi_tmd_');
                 'Langkah 1 harus memetakan ke Kaprodi TMD (user_id=2003), bukan Kaprodi TI (user_id=3)! Got: ' . json_encode($savedTmdSteps)
             );
 
-            // 3b. Staff TU Jurusan JTIK (1001) & Staff TU Prodi TI (1002) pada dokumen tingkat Prodi TI (unit 2)
-            //     juga dapat memilih Kaprodi prodi lain di bawah JTIK (TMD, position_id=3003) sesuai ADR-0013 §3
+            // 3b. Staff TU Prodi TI (1002) pada dokumen tingkat Prodi TI (unit 2) dapat memilih Kaprodi prodi lain
+            //     di bawah JTIK (TMD, position_id=3003) sesuai ADR-0013 §3, sedangkan Staff TU Jurusan (1001) ditolak (ADR-0018)
             $prodiDocId = $this->insertTempDocument([
                 'document_type_id'           => 2, // SP-MAGANG-TI (prodi, unit 2)
                 'created_by'                 => 1,
@@ -511,15 +511,14 @@ PHP, '.tmp_t03_kaprodi_tmd_');
             $this->insertStep($prodiDocId, 0, null, 'staff_tu', 'Staff TU (Pemeriksaan Awal)', 'verify', 'pending');
             $this->insertStep($prodiDocId, 1, 3, 'penandatangan', 'Kaprodi', 'sign', 'pending');
 
-            foreach ([1001, 1002] as $actorUid) {
-                $resProdiTmd = IsolatedPhpRunner::run(<<<PHP
+            $resProdiTmd = IsolatedPhpRunner::run(<<<PHP
 \$_SERVER['REQUEST_METHOD'] = 'POST';
 \$_SERVER['HTTP_X_REQUESTED_WITH'] = 'XMLHttpRequest';
 \$_POST = [
     'route_change_reason' => 'Pilih Kaprodi TMD pada dokumen prodi TI (ADR-0013)',
     'steps' => '{$stepsTmd}',
 ];
-\\App\\Helpers\\Session::set('user_id', {$actorUid});
+\\App\\Helpers\\Session::set('user_id', 1002);
 \\App\\Helpers\\Session::set('role', 'staff_tu');
 register_shutdown_function(static function (): void {
     fwrite(STDERR, 'HTTP_CODE=' . http_response_code() . "\\n");
@@ -527,12 +526,32 @@ register_shutdown_function(static function (): void {
 \$c = new \\App\\Controllers\\Staff\\DocumentActionController();
 \$c->changeRoute(new \\Core\\Request(), new \\Core\\Response(), '{$prodiDocId}');
 PHP, '.tmp_t03_prodi_tmd_');
-                $prodiTmdJson = json_decode(trim($resProdiTmd['stdout']), true);
-                $this->assertTrue(
-                    is_array($prodiTmdJson) && ($prodiTmdJson['success'] ?? false) === true && str_contains($resProdiTmd['stderr'], 'HTTP_CODE=200'),
-                    "Staff user {$actorUid} harus dapat memilih Kaprodi TMD pada dokumen prodi TI. Out: {$resProdiTmd['stdout']} Err: {$resProdiTmd['stderr']}"
-                );
-            }
+            $prodiTmdJson = json_decode(trim($resProdiTmd['stdout']), true);
+            $this->assertTrue(
+                is_array($prodiTmdJson) && ($prodiTmdJson['success'] ?? false) === true && str_contains($resProdiTmd['stderr'], 'HTTP_CODE=200'),
+                "Staff TU Prodi TI (1002) harus dapat memilih Kaprodi TMD pada dokumen prodi TI. Out: {$resProdiTmd['stdout']} Err: {$resProdiTmd['stderr']}"
+            );
+
+            $resJurOnProdi = IsolatedPhpRunner::run(<<<PHP
+\$_SERVER['REQUEST_METHOD'] = 'POST';
+\$_SERVER['HTTP_X_REQUESTED_WITH'] = 'XMLHttpRequest';
+\$_POST = [
+    'route_change_reason' => 'Coba ubah alur dokumen prodi oleh Staff TU Jurusan',
+    'steps' => '{$stepsTmd}',
+];
+\\App\\Helpers\\Session::set('user_id', 1001);
+\\App\\Helpers\\Session::set('role', 'staff_tu');
+register_shutdown_function(static function (): void {
+    fwrite(STDERR, 'HTTP_CODE=' . http_response_code() . "\\n");
+});
+\$c = new \\App\\Controllers\\Staff\\DocumentActionController();
+\$c->changeRoute(new \\Core\\Request(), new \\Core\\Response(), '{$prodiDocId}');
+PHP, '.tmp_t03_jur_on_prodi_');
+            $jurOnProdiJson = json_decode(trim($resJurOnProdi['stdout']), true);
+            $this->assertTrue(
+                is_array($jurOnProdiJson) && ($jurOnProdiJson['success'] ?? true) === false,
+                "Staff TU Jurusan (1001) harus ditolak saat mencoba changeRoute pada dokumen prodi TI (ADR-0018). Out: {$resJurOnProdi['stdout']} Err: {$resJurOnProdi['stderr']}"
+            );
 
             // 3c. Explicit out-of-scope position_id (Kaprodi TM JTM position_id=3201) harus ditolak 422, bukan jatuh ke nama 'Kaprodi' TI
             $stepsOutOfScopePos = json_encode([
@@ -704,10 +723,15 @@ PHP, '.tmp_t03_nover_');
             'Blok catch pada proceedFromChangeRouteToForward() harus menghentikan alur dengan return agar modal Teruskan tidak terbuka saat gagal.'
         );
 
-        // 3. Tidak memaksa membuka modal Teruskan saat status sudah in_verification / waiting_signature
+        // 3. Setelah Simpan Alur, modal Ubah Alur ditutup kembali ke halaman detail tanpa otomatis membuka modal Teruskan
+        $fnStart = strpos($html, 'async function proceedFromChangeRouteToForward()');
+        $fnEnd = $fnStart !== false ? strpos($html, 'function switchFromForwardToChangeRoute()', $fnStart) : false;
+        $proceedFnBody = ($fnStart !== false && $fnEnd !== false) ? substr($html, $fnStart, $fnEnd - $fnStart) : '';
         $this->assertTrue(
-            str_contains($html, 'canStaffHandleDocument') && preg_match('/if\s*\(\s*canStaffHandleDocument\s*\)\s*\{[^}]*openForwardModal\(/s', $html) === 1,
-            'proceedFromChangeRouteToForward() hanya boleh membuka modal Teruskan bila canStaffHandleDocument bernilai true (bukan saat in_verification/waiting_signature).'
+            $proceedFnBody !== ''
+                && str_contains($proceedFnBody, "closeModal('modal-change-route')")
+                && !str_contains($proceedFnBody, 'openForwardModal('),
+            'proceedFromChangeRouteToForward() harus menutup modal-change-route tanpa otomatis memaksa membuka modal Teruskan.'
         );
 
         // 4. updateDetailTimeline mempertahankan node Staff TU
@@ -1014,7 +1038,7 @@ PHP, '.tmp_t03_nover_');
             'applicant_user_id' => 3,
         ]);
         $this->assertTrue((int) ($dsn['user_id'] ?? 0) === 3, 'resolveSubmitter dosen user_id=3 harus mengembalikan user_id=3 (bukan l.id=3). Got: ' . json_encode($dsn));
-        $this->assertTrue(array_key_exists('academic_unit_id', $dsn) && (int) $dsn['academic_unit_id'] === 2, 'resolveSubmitter dosen harus menyertakan academic_unit_id=2.');
+        $this->assertTrue(array_key_exists('academic_unit_id', $dsn) && (int) $dsn['academic_unit_id'] === 1, 'resolveSubmitter dosen harus menyertakan academic_unit_id=1.');
 
         // 3. Tabrakan l.id = 1 (user_id = 3): ketika applicant_user_id = 1 (bukan dosen) dicari sebagai dosen,
         //    tidak boleh mengembalikan baris lecturers dengan l.id = 1 (user_id = 3)

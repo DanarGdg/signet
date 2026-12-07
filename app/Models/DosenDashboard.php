@@ -373,6 +373,7 @@ class DosenDashboard extends Model {
                 d.subject,
                 d.route_type,
                 d.status AS document_status,
+                d.status AS raw_status,
                 d.current_step,
                 d.file_path,
                 d.letter_number,
@@ -534,6 +535,7 @@ class DosenDashboard extends Model {
                 d.title,
                 d.route_type,
                 d.status AS document_status,
+                d.status AS raw_status,
                 d.current_step,
                 d.file_path,
                 das.id AS step_id,
@@ -593,10 +595,11 @@ class DosenDashboard extends Model {
 
         try {
             $docStmt = $this->db->prepare("
-                SELECT d.id, d.applicant_user_id, d.created_by, d.applicant_academic_unit_id,
-                       COALESCE(s.academic_unit_id, d.applicant_academic_unit_id) AS effective_unit_id
+                SELECT d.id, d.applicant_type, d.applicant_user_id, d.created_by, d.applicant_academic_unit_id,
+                       COALESCE(s.academic_unit_id, d.applicant_academic_unit_id, l.academic_unit_id) AS effective_unit_id
                 FROM documents d
-                LEFT JOIN students s ON s.user_id = d.applicant_user_id
+                LEFT JOIN students s ON s.user_id = d.applicant_user_id AND d.applicant_type = 'mahasiswa'
+                LEFT JOIN lecturers l ON l.user_id = d.applicant_user_id AND d.applicant_type = 'dosen'
                 WHERE d.id = :id
                 LIMIT 1
             ");
@@ -661,34 +664,35 @@ class DosenDashboard extends Model {
                 'desc'   => "Dosen mengalihkan dokumen ke Staff TU: {$note}",
             ]);
 
-            // Notifikasi ke Staff TU Prodi pemohon & Jurusan induknya
+            // Notifikasi eksklusif ke satu tingkat antrean sesuai ADR-0018:
+            // Mahasiswa -> hanya Staff TU Prodi asal; Dosen/Unit Kelembagaan -> hanya Staff TU Jurusan induk.
+            $applicantType = strtolower(trim((string) ($docRow['applicant_type'] ?? 'mahasiswa')));
             $unitId = (int) ($docRow['effective_unit_id'] ?? 0);
             $staffUserIds = [];
             if ($unitId > 0) {
-                $staffStmt = $this->db->prepare("
-                    SELECT st.user_id
-                    FROM staff st
-                    JOIN users u ON u.id = st.user_id
-                    WHERE u.role = 'staff_tu'
-                      AND u.is_active = 1
-                      AND (
-                          st.academic_unit_id = :unit_id
-                          OR st.academic_unit_id = (
-                              SELECT parent_id FROM academic_units WHERE id = :unit_parent_id AND type = 'prodi' LIMIT 1
-                          )
-                      )
-                ");
-                $staffStmt->execute([
-                    'unit_id'        => $unitId,
-                    'unit_parent_id' => $unitId,
-                ]);
-                $staffUserIds = array_map('intval', $staffStmt->fetchAll(PDO::FETCH_COLUMN));
-            }
-            if ($staffUserIds === []) {
-                $staffUserIds = array_map('intval', $this->db->query("
-                    SELECT st.user_id FROM staff st JOIN users u ON u.id = st.user_id
-                    WHERE u.role = 'staff_tu' AND u.is_active = 1 LIMIT 3
-                ")->fetchAll(PDO::FETCH_COLUMN));
+                $targetUnitId = $unitId;
+                if ($applicantType !== 'mahasiswa') {
+                    $jurStmt = $this->db->prepare("
+                        SELECT CASE WHEN au.type = 'prodi' THEN au.parent_id ELSE au.id END
+                        FROM academic_units au
+                        WHERE au.id = :unit_id
+                        LIMIT 1
+                    ");
+                    $jurStmt->execute(['unit_id' => $unitId]);
+                    $targetUnitId = (int) ($jurStmt->fetchColumn() ?: 0);
+                }
+                if ($targetUnitId > 0) {
+                    $staffStmt = $this->db->prepare("
+                        SELECT st.user_id
+                        FROM staff st
+                        JOIN users u ON u.id = st.user_id
+                        WHERE u.role = 'staff_tu'
+                          AND u.is_active = 1
+                          AND st.academic_unit_id = :unit_id
+                    ");
+                    $staffStmt->execute(['unit_id' => $targetUnitId]);
+                    $staffUserIds = array_map('intval', $staffStmt->fetchAll(PDO::FETCH_COLUMN));
+                }
             }
 
             $notif = $this->db->prepare("
@@ -772,16 +776,7 @@ class DosenDashboard extends Model {
             return '';
         };
 
-        $positionText = (string) ($user['lecturer_position'] ?? $user['position'] ?? '');
-        $unitCode = trim((string) ($user['academic_unit_code'] ?? $user['unit_code'] ?? ''));
-        $unitType = trim((string) ($user['academic_unit_type'] ?? ''));
-
-        $key = $detectKey($positionText);
-        if ($key !== '') {
-            return ['key' => $key, 'label' => $formatLabel($key, $unitCode, $unitType)];
-        }
-
-        // Cek tabel positions jika lecturers.position bukan Kaprodi/Kajur eksplisit
+        // 1. Prioritaskan tabel positions berdasarkan p.lecturer_id = l.id (lintas unit prodi/jurusan)
         if ($userId > 0) {
             $stmt = $this->db->prepare("
                 SELECT p.name, au.code AS unit_code, au.type AS unit_type
@@ -790,7 +785,6 @@ class DosenDashboard extends Model {
                 JOIN academic_units au ON p.academic_unit_id = au.id
                 WHERE l.user_id = :uid
                   AND p.status != 'kosong'
-                  AND p.academic_unit_id = l.academic_unit_id
                 ORDER BY p.id ASC
             ");
             $stmt->execute(['uid' => $userId]);
@@ -809,6 +803,16 @@ class DosenDashboard extends Model {
                     ];
                 }
             }
+        }
+
+        // 2. Fallback ke kolom teks lecturers.position jika belum tercatat di tabel positions
+        $positionText = (string) ($user['lecturer_position'] ?? $user['position'] ?? '');
+        $unitCode = trim((string) ($user['academic_unit_code'] ?? $user['unit_code'] ?? ''));
+        $unitType = trim((string) ($user['academic_unit_type'] ?? ''));
+
+        $key = $detectKey($positionText);
+        if ($key !== '') {
+            return ['key' => $key, 'label' => $formatLabel($key, $unitCode, $unitType)];
         }
 
         return ['key' => '', 'label' => ''];

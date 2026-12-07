@@ -117,27 +117,88 @@ if (!empty($submission['final'])) {
     <?php if ($hasBody): ?>
 
         <!-- Berkas yang diajukan -->
+        <?php
+            $spdDocId = (int) ($submission['id'] ?? 0);
+            $spdVersions = $versions ?? [];
+            $spdIsPartiallySigned = !empty($isPartiallySigned);
+            $spdDocData = [
+                'id'         => $spdDocId,
+                'raw_status' => $submission['raw_status'] ?? '',
+                'status'     => $submission['status'] ?? '',
+                'file_path'  => $submission['file']['path'] ?? '',
+            ];
+            $spdVersionOptions = \App\Models\DocumentVersion::buildVersionSelectorOptions($spdVersions, $spdIsPartiallySigned, $spdDocData);
+            $spdSelectedVal = $spdIsPartiallySigned
+                ? 'current'
+                : (string) ((int) ($spdVersions[0]['version_number'] ?? $spdVersions[0]['version_no'] ?? 1));
+            $spdVersionMap = \App\Models\DocumentVersion::buildVersionPreviewMap(
+                $spdVersionOptions,
+                $spdDocData,
+                static fn(bool $isPartial, int $vNo): string => ($isPartial
+                    ? base_url('/documents/preview/' . $spdDocId)
+                    : base_url('/documents/preview/' . $spdDocId . '?v=' . $vNo)) . '#toolbar=1&navpanes=0',
+                static fn(bool $isPartial, int $vNo): string => $isPartial
+                    ? base_url('/documents/download/' . $spdDocId)
+                    : base_url('/documents/download/' . $spdDocId . '?v=' . $vNo),
+                (string) ($submission['file']['name'] ?? 'dokumen.pdf'),
+                (string) ($submission['file']['size'] ?? '0 KB'),
+                static fn(array $opt, bool $isPartial, int $vNo): array => [
+                    'open_url' => $isPartial
+                        ? base_url('/documents/preview/' . $spdDocId)
+                        : base_url('/documents/preview/' . $spdDocId . '?v=' . $vNo),
+                ]
+            );
+        ?>
         <div class="spd-card">
-            <div class="spd-card-header">
+            <div class="spd-card-header" style="display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap;">
                 <h2 class="spd-card-title">Berkas yang diajukan</h2>
+                <?php if (count($spdVersionOptions) > 1): ?>
+                    <div class="spd-version-select-wrap" style="display: inline-flex; align-items: center; gap: 8px;">
+                        <select id="spdDocVersionSelect" class="staff-version-select" onchange="switchSpdDocVersion(this.value)" aria-label="Pilih versi dokumen" style="padding: 6px 10px; font-size: 13px; font-weight: 600; color: #1E293B; background: #FFFFFF; border: 1px solid #CBD5E1; border-radius: 6px; cursor: pointer;">
+                            <?php foreach ($spdVersionOptions as $opt): ?>
+                                <?php $optVal = (string) ($opt['value'] ?? $opt['version_number']); ?>
+                                <option value="<?= e($optVal) ?>" <?= $optVal === $spdSelectedVal ? 'selected' : '' ?>>
+                                    <?= e($opt['label']) ?>
+                                </option>
+                            <?php endforeach; ?>
+                        </select>
+                    </div>
+                <?php endif; ?>
             </div>
 
             <div class="spd-file-meta">
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
-                <span><?= e($submission['file']['name']) ?> · <?= e($submission['file']['size']) ?></span>
+                <span id="spdPreviewFileInfo"><?= e($submission['file']['name']) ?> · <?= e($submission['file']['size']) ?></span>
             </div>
 
             <div class="spd-preview" id="spdPreviewWrap">
-                <iframe id="spdPreviewFrame" class="spd-preview-frame" src="<?= base_url('/documents/preview/' . (int) ($submission['id'] ?? 0)) ?>#toolbar=1&navpanes=0" title="Pratinjau berkas"></iframe>
+                <iframe id="spdPreviewFrame" class="spd-preview-frame" src="<?= base_url('/documents/preview/' . $spdDocId) ?>#toolbar=1&navpanes=0" title="Pratinjau berkas"></iframe>
             </div>
             <div class="spd-preview-actions">
-                <a href="<?= base_url('/documents/preview/' . (int) ($submission['id'] ?? 0)) ?>" target="_blank" rel="noopener noreferrer" class="spd-btn spd-btn--outline spd-btn-sm">
+                <a id="spdOpenPdfBtn" href="<?= base_url('/documents/preview/' . $spdDocId) ?>" target="_blank" rel="noopener noreferrer" class="spd-btn spd-btn--outline spd-btn-sm">
                     Buka PDF
                 </a>
-                <a href="<?= base_url('/documents/download/' . (int) ($submission['id'] ?? 0)) ?>" class="spd-btn spd-btn--outline spd-btn-sm">
+                <a id="spdDownloadPdfBtn" href="<?= base_url('/documents/download/' . $spdDocId) ?>" class="spd-btn spd-btn--outline spd-btn-sm">
                     Unduh
                 </a>
             </div>
+            <?php if (count($spdVersionOptions) > 1): ?>
+            <script>
+            const spdDocVersionMap = <?= json_encode($spdVersionMap, JSON_UNESCAPED_SLASHES) ?>;
+            function switchSpdDocVersion(ver) {
+                const meta = spdDocVersionMap[String(ver)];
+                if (!meta) return;
+                const iframe = document.getElementById('spdPreviewFrame');
+                if (iframe && meta.url) iframe.src = meta.url;
+                const openBtn = document.getElementById('spdOpenPdfBtn');
+                if (openBtn && meta.open_url) openBtn.href = meta.open_url;
+                const downloadBtn = document.getElementById('spdDownloadPdfBtn');
+                if (downloadBtn && meta.download_url) downloadBtn.href = meta.download_url;
+                const infoEl = document.getElementById('spdPreviewFileInfo');
+                if (infoEl && meta.info) infoEl.textContent = meta.info;
+            }
+            </script>
+            <?php endif; ?>
 
             <div class="spd-toolbar">
                 <div class="spd-legend">

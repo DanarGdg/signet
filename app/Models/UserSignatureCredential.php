@@ -81,6 +81,27 @@ class UserSignatureCredential extends Model {
     }
 
     /**
+     * Mengosongkan PIN keamanan pengguna (pin_hash = NULL) tanpa mengubah spesimen tanda tangan.
+     */
+    public function resetPin(int $userId): bool {
+        if (!$this->db) {
+            return false;
+        }
+
+        $stmt = $this->db->prepare("
+            UPDATE {$this->table}
+            SET pin_hash = NULL, updated_at = NOW()
+            WHERE user_id = :uid
+        ");
+
+        if (!$stmt->execute(['uid' => $userId])) {
+            return false;
+        }
+
+        return $stmt->rowCount() > 0;
+    }
+
+    /**
      * Memverifikasi input PIN terhadap hash yang tersimpan di user_signature_credentials.
      * Termasuk kompatibilitas seed pengujian (PIN default 123456 terhadap hash bawaan).
      */

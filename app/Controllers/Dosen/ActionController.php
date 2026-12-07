@@ -139,7 +139,9 @@ class ActionController extends Controller {
             'dari_mahasiswa' => 'dari-mahasiswa'
         ];
 
-        $versions = (new \App\Models\DocumentVersion())->getByDocumentId((int) $id);
+        $versionModel = new \App\Models\DocumentVersion();
+        $versions = $versionModel->getByDocumentId((int) $id);
+        $isPartiallySigned = $versionModel->isPartiallySignedForDocument($doc, $versions);
 
         $this->render('dosen.perlu-tindakan.detail', [
             'title'       => $doc['title'],
@@ -148,8 +150,9 @@ class ActionController extends Controller {
             'modeLabel'   => $modeLabels[$mode] ?? 'Perlu Tindakan',
             'listUrl'     => $modePaths[$mode] ?? '/dosen/beranda',
             'fileUrl'     => '/dosen/perlu-tindakan/' . ($modeSlugs[$mode] ?? 'acc') . '/' . (int) $id . '/pdf',
-            'document'    => $doc,
-            'versions'    => $versions,
+            'document'          => $doc,
+            'versions'          => $versions,
+            'isPartiallySigned' => $isPartiallySigned,
             'breadcrumbs' => [
                 ['label' => 'Perlu Tindakan', 'url' => $modePaths[$mode] ?? '/dosen/beranda'],
                 ['label' => $modeLabels[$mode] ?? 'Detail', 'url' => $modePaths[$mode] ?? '/dosen/beranda'],
@@ -293,6 +296,9 @@ class ActionController extends Controller {
         try {
             switch ($action) {
                 case 'approve':
+                    if (!$this->guardPinConfiguredForAction($user, $response, $isAjax)) {
+                        return;
+                    }
                     if (!preg_match('/^\d{6}$/', $pin)) {
                         $errMsg = 'PIN keamanan harus terdiri dari 6 angka.';
                         if ($isAjax) {
@@ -303,7 +309,7 @@ class ActionController extends Controller {
                         $this->redirect($detailRedirect);
                         return;
                     }
-                    if (!empty($user['pin_hash']) && !$this->userModel->verifyPin($userId, $pin)) {
+                    if (!$this->userModel->verifyPin($userId, $pin)) {
                         $errMsg = 'PIN keamanan persetujuan tidak valid.';
                         if ($isAjax) {
                             $response->json(['ok' => false, 'error' => $errMsg], 422);
@@ -329,6 +335,9 @@ class ActionController extends Controller {
                     return;
 
                 case 'sign':
+                    if (!$this->guardPinConfiguredForAction($user, $response, $isAjax)) {
+                        return;
+                    }
                     if (!preg_match('/^\d{6}$/', $pin)) {
                         $errMsg = 'PIN keamanan harus terdiri dari 6 angka.';
                         if ($isAjax) {
@@ -449,11 +458,11 @@ class ActionController extends Controller {
 
         $user = $this->userModel->find($userId);
         $hasPin = !empty($user['pin_hash']);
-        if ($action === 'sign' && !$hasPin) {
-            $response->json(['ok' => false, 'pin_error' => 'PIN tanda tangan belum diatur. Atur PIN di menu Pengaturan > Keamanan PIN.'], 422);
+        if (!$hasPin) {
+            $response->json(['ok' => false, 'pin_error' => 'PIN keamanan belum diatur atau telah direset. Atur PIN di menu Pengaturan > Keamanan PIN.'], 422);
             return;
         }
-        if ($hasPin && !$this->userModel->verifyPin($userId, $pin)) {
+        if (!$this->userModel->verifyPin($userId, $pin)) {
             $response->json(['ok' => false, 'pin_error' => 'PIN yang Anda masukkan salah. Silakan coba lagi.'], 422);
             return;
         }
@@ -512,6 +521,28 @@ class ActionController extends Controller {
             'success_ids' => $successIds,
             'failed'      => $failed,
         ]);
+    }
+
+    private function guardPinConfiguredForAction(array $user, Response $response, bool $isAjax): bool {
+        if (!empty($user['pin_hash'])) {
+            return true;
+        }
+
+        $errMsg = 'PIN keamanan Anda belum diatur atau telah direset. Silakan buat PIN 6 digit baru terlebih dahulu di menu Pengaturan > Keamanan PIN.';
+        $pinSettingsUrl = base_url('/dosen/pengaturan/keamanan-pin');
+        if ($isAjax) {
+            $response->json([
+                'ok'                 => false,
+                'error'              => $errMsg,
+                'pin_not_configured' => true,
+                'redirect_pin'       => $pinSettingsUrl,
+            ], 422);
+            return false;
+        }
+
+        Flash::set('error', $errMsg);
+        $this->redirect('/dosen/pengaturan/keamanan-pin');
+        return false;
     }
 
     private function resolvePinForWorkflow(int $userId, string $pin, ?string $currentHash = null): string {

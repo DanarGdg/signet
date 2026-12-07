@@ -612,7 +612,7 @@ PHP, '.tmp_action_reject_404_');
                 'submission_code'            => $subCode,
                 'title'                      => 'Uji Keamanan Upload Revision',
                 'subject'                    => 'Uji Upload Revision',
-                'document_type_id'           => 2,
+                'document_type_id'           => 1,
                 'created_by'                 => 1,
                 'applicant_type'             => 'mahasiswa',
                 'applicant_user_id'          => 1,

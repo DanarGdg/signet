@@ -79,7 +79,7 @@ ON CONFLICT (id) DO UPDATE SET
 
 INSERT INTO lecturers (id, user_id, nip, nidn, name, academic_unit_id, position, phone)
 VALUES
-    (970, 970, '199001012020011970', '0020019001', 'Fixture Dosen TK01, M.T.', 5011, 'Dosen Pengajar', '081200000970')
+    (970, 970, '199001012020011970', '0020019001', 'Fixture Dosen TK01, M.T.', 501, 'Dosen Pengajar', '081200000970')
 ON CONFLICT (id) DO UPDATE SET
     name = EXCLUDED.name,
     nidn = EXCLUDED.nidn,
@@ -88,7 +88,7 @@ ON CONFLICT (id) DO UPDATE SET
     phone = EXCLUDED.phone;
 
 INSERT INTO lecturer_affiliations (lecturer_id, academic_unit_id, is_primary)
-VALUES (970, 5011, 1)
+VALUES (970, 501, 1)
 ON CONFLICT (lecturer_id, academic_unit_id) DO NOTHING;
 
 -- ----------------------------------------------------------------------------

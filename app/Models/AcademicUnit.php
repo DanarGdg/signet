@@ -53,61 +53,71 @@ class AcademicUnit extends Model {
     }
 
     /**
-     * Active homebase units with the current Kajur/Kaprodi occupancy state.
+     * Active academic units with current Kajur/Sekjur/Kaprodi occupancy from positions table (ADR 0017).
      */
     public function getActiveUnitsWithLecturerRoleStatus(): array {
+        $kajurMatch = Position::buildStructuralRoleSqlCondition('kajur', 'p.name');
+        $sekjurMatch = Position::buildStructuralRoleSqlCondition('sekjur', 'p.name');
+        $kaprodiMatch = Position::buildStructuralRoleSqlCondition('kaprodi', 'p.name');
+
         $stmt = $this->db->query("
-            SELECT au.id, au.name, au.type,
-                   CASE WHEN au.type = 'jurusan' AND EXISTS (
-                       SELECT 1
-                       FROM lecturers l
-                       WHERE l.academic_unit_id = au.id
-                         AND (
-                             LOWER(TRIM(l.position)) IN ('kajur', 'ketua jurusan', 'kepala jurusan')
-                             OR LOWER(TRIM(l.position)) LIKE 'kajur %'
-                             OR LOWER(TRIM(l.position)) LIKE 'ketua jurusan %'
-                             OR LOWER(TRIM(l.position)) LIKE 'kepala jurusan %'
-                         )
-                   ) THEN 1 ELSE 0 END AS has_kajur,
-                   CASE WHEN au.type = 'prodi' AND EXISTS (
-                       SELECT 1
-                       FROM lecturers l
-                       WHERE l.academic_unit_id = au.id
-                         AND (
-                             LOWER(TRIM(l.position)) IN ('kaprodi', 'ketua prodi', 'ketua program studi', 'kepala prodi', 'kepala program studi')
-                             OR LOWER(TRIM(l.position)) LIKE 'kaprodi %'
-                             OR LOWER(TRIM(l.position)) LIKE 'ketua prodi %'
-                             OR LOWER(TRIM(l.position)) LIKE 'ketua program studi %'
-                             OR LOWER(TRIM(l.position)) LIKE 'kepala prodi %'
-                             OR LOWER(TRIM(l.position)) LIKE 'kepala program studi %'
-                         )
-                   ) THEN 1 ELSE 0 END AS has_kaprodi
+            SELECT au.id, au.name, au.code, au.type, au.parent_id,
+                   COALESCE((
+                       SELECT p.lecturer_id
+                       FROM positions p
+                       WHERE p.academic_unit_id = au.id
+                         AND p.lecturer_id IS NOT NULL
+                         AND p.status IN ('definitif', 'plt')
+                         AND {$kajurMatch}
+                       LIMIT 1
+                   ), 0) AS kajur_lecturer_id,
+                   COALESCE((
+                       SELECT p.lecturer_id
+                       FROM positions p
+                       WHERE p.academic_unit_id = au.id
+                         AND p.lecturer_id IS NOT NULL
+                         AND p.status IN ('definitif', 'plt')
+                         AND {$sekjurMatch}
+                       LIMIT 1
+                   ), 0) AS sekjur_lecturer_id,
+                   COALESCE((
+                       SELECT p.lecturer_id
+                       FROM positions p
+                       WHERE p.academic_unit_id = au.id
+                         AND p.lecturer_id IS NOT NULL
+                         AND p.status IN ('definitif', 'plt')
+                         AND {$kaprodiMatch}
+                       LIMIT 1
+                   ), 0) AS kaprodi_lecturer_id
             FROM {$this->table} au
             WHERE au.is_active = 1
             ORDER BY au.type ASC, au.name ASC
         ");
-        return $stmt->fetchAll() ?: [];
+        $rows = $stmt->fetchAll() ?: [];
+        foreach ($rows as &$row) {
+            $row['has_kajur'] = ((int) ($row['kajur_lecturer_id'] ?? 0)) > 0 ? 1 : 0;
+            $row['has_sekjur'] = ((int) ($row['sekjur_lecturer_id'] ?? 0)) > 0 ? 1 : 0;
+            $row['has_kaprodi'] = ((int) ($row['kaprodi_lecturer_id'] ?? 0)) > 0 ? 1 : 0;
+        }
+        unset($row);
+        return $rows;
     }
 
     /**
-     * Active Jurusan cards with lecturer counts across the Jurusan and its Prodi.
+     * Active Jurusan cards with lecturer counts across homebase and multi-jurusan affiliations.
      */
     public function getActiveJurusanWithLecturerCount(): array {
         $stmt = $this->db->query("
             SELECT j.id, j.name, j.code,
                    COUNT(DISTINCT l.id) AS lecturer_count
             FROM {$this->table} j
-            LEFT JOIN {$this->table} child ON child.parent_id = j.id AND child.type = 'prodi' AND child.is_active = 1
             LEFT JOIN lecturers l ON
                 l.academic_unit_id = j.id
-                OR l.academic_unit_id = child.id
                 OR EXISTS (
                     SELECT 1
                     FROM lecturer_affiliations la
-                    JOIN {$this->table} affiliated_unit ON affiliated_unit.id = la.academic_unit_id
                     WHERE la.lecturer_id = l.id
-                      AND affiliated_unit.is_active = 1
-                      AND (affiliated_unit.id = j.id OR affiliated_unit.parent_id = j.id)
+                      AND la.academic_unit_id = j.id
                 )
             WHERE j.type = 'jurusan' AND j.is_active = 1
             GROUP BY j.id, j.name, j.code
@@ -254,6 +264,36 @@ class AcademicUnit extends Model {
             ORDER BY p.id ASC
         ");
         $stmt->execute(['jurusan_id' => $jurusanId]);
+        return $stmt->fetchAll() ?: [];
+    }
+
+    /**
+     * Mengambil seluruh unit Jurusan afiliasi dosen (homebase utama + afiliasi tambahan)
+     * yang berstatus aktif, diurutkan homebase utama terlebih dahulu.
+     */
+    public function getAffiliatedJurusansByLecturer(int $lecturerId): array {
+        if ($lecturerId <= 0) {
+            return [];
+        }
+
+        $stmt = $this->db->prepare("
+            SELECT DISTINCT
+                j.*,
+                MAX(la.is_primary) AS is_primary
+            FROM lecturer_affiliations la
+            JOIN {$this->table} au ON au.id = la.academic_unit_id
+            JOIN {$this->table} j ON j.id = CASE
+                WHEN au.type = 'jurusan' THEN au.id
+                ELSE au.parent_id
+            END
+            WHERE la.lecturer_id = :lecturer_id
+              AND au.is_active = 1
+              AND j.type = 'jurusan'
+              AND j.is_active = 1
+            GROUP BY j.id
+            ORDER BY MAX(la.is_primary) DESC, j.name ASC, j.id ASC
+        ");
+        $stmt->execute(['lecturer_id' => $lecturerId]);
         return $stmt->fetchAll() ?: [];
     }
 

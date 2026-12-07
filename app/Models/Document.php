@@ -876,8 +876,12 @@ class Document extends Model {
                    {$this->buildRevisionOriginSelectSql()},
                    COALESCE(ln.letter_number, d.letter_number) AS letter_number,
                    COALESCE(ln.letter_number, d.letter_number) AS document_number,
-                   COALESCE(latest_ver.file_path, d.file_path) AS file_path,
-                   latest_ver.file_size,
+                   COALESCE(NULLIF(d.file_path, ''), latest_ver.file_path) AS file_path,
+                   CASE
+                       WHEN NULLIF(d.file_path, '') IS NOT NULL AND d.file_path IS DISTINCT FROM latest_ver.file_path
+                           THEN NULL
+                       ELSE latest_ver.file_size
+                   END AS file_size,
                    latest_ver.version_number,
                    d.notes,
                    d.rejection_reason,
@@ -987,35 +991,35 @@ class Document extends Model {
     }
 
     /**
-     * Klausa cakupan jenis dokumen untuk Staff TU Jurusan:
-     * mencakup review_scope 'jurusan' dan 'prodi' milik Jurusan itu sendiri, global (NULL), atau Prodi di bawahnya.
+     * Klausa cakupan jenis dokumen untuk Staff TU Jurusan (ADR-0018):
+     * hanya mencakup review_scope 'jurusan' milik Jurusan itu sendiri atau global (NULL),
+     * serta dokumen Pengalihan ke Staff TU dengan Subjek Pemohon Dosen/Unit Kelembagaan.
      *
      * @param array<string, int> $params
      */
     private function jurusanReviewScopeClause(int $jurusanUnitId, array &$params): string {
-        $params['scope_owner_unit']     = $jurusanUnitId;
-        $params['scope_dt_parent_unit'] = $jurusanUnitId;
+        $params['scope_owner_unit'] = $jurusanUnitId;
 
         return "(
                     (
-                        dt.review_scope IN ('jurusan', 'prodi')
+                        dt.review_scope = 'jurusan'
                         AND (
                             dt.academic_unit_id = :scope_owner_unit
                             OR dt.academic_unit_id IS NULL
-                            OR dt.academic_unit_id IN (
-                                SELECT child_dt.id FROM academic_units child_dt
-                                WHERE child_dt.parent_id = :scope_dt_parent_unit
-                            )
                         )
                     )
-                    OR (d.route_type = 'pejabat' AND dt.review_scope = 'dosen')
+                    OR (
+                        d.route_type = 'pejabat'
+                        AND dt.review_scope = 'dosen'
+                        AND d.applicant_type IN ('dosen', 'unit_internal')
+                    )
                 )";
     }
 
     /**
-     * Klausa cakupan jenis dokumen untuk Staff TU Program Studi:
+     * Klausa cakupan jenis dokumen untuk Staff TU Program Studi (ADR-0018):
      * mencakup review_scope 'prodi' milik Prodi itu sendiri, global (NULL), Jurusan induknya,
-     * serta dokumen Pengajuan Langsung ke Dosen yang dialihkan ke Staff TU.
+     * serta dokumen Pengalihan ke Staff TU dengan Subjek Pemohon Mahasiswa.
      *
      * @param array<string, int> $params
      */
@@ -1035,7 +1039,11 @@ class Document extends Model {
                             )
                         )
                     )
-                    OR (d.route_type = 'pejabat' AND dt.review_scope = 'dosen')
+                    OR (
+                        d.route_type = 'pejabat'
+                        AND dt.review_scope = 'dosen'
+                        AND d.applicant_type = 'mahasiswa'
+                    )
                 )";
     }
 
@@ -1054,7 +1062,7 @@ class Document extends Model {
             return ' AND 1 = 0';
         }
 
-        $effectiveUnit = 'COALESCE(d.applicant_academic_unit_id, s.academic_unit_id)';
+        $effectiveUnit = 'COALESCE(d.applicant_academic_unit_id, s.academic_unit_id, l.academic_unit_id)';
 
         $params['scope_applicant_unit'] = $academicUnitId;
 
@@ -1131,6 +1139,7 @@ class Document extends Model {
 
         $params = ['doc_id' => $documentId];
         $archiveStatusesSql = "d.status IN ('signed', 'rejected', 'withdrawn', 'waiting_signature')";
+        $queueStatusesSql   = "d.status IN ('submitted', 'draft', 'checking_staff', 'revision_needed')";
 
         if ($unitType === 'jurusan') {
             if ($jurusanId <= 0) {
@@ -1140,16 +1149,13 @@ class Document extends Model {
             $params['scope_jurusan_id_2'] = $jurusanId;
 
             $jurusanReviewScope = $this->jurusanReviewScopeClause($jurusanId, $params);
-            $studentCondition = $enforceQueueScope
+            $scopeCondition = $enforceQueueScope
                 ? $jurusanReviewScope
-                : "({$archiveStatusesSql} OR ({$jurusanReviewScope}))";
+                : "(({$archiveStatusesSql} OR (d.applicant_type IN ('dosen', 'unit_internal') AND NOT ({$queueStatusesSql}) AND dt.review_scope != 'dosen')) OR ({$jurusanReviewScope}))";
 
             $accessPredicate = "
                 (au_scope.id = :scope_jurusan_id_1 OR au_scope.parent_id = :scope_jurusan_id_2)
-                AND (
-                    d.applicant_type IN ('dosen', 'unit_internal')
-                    OR (d.applicant_type = 'mahasiswa' AND ({$studentCondition}))
-                )
+                AND ({$scopeCondition})
             ";
         } else {
             if ($unitId <= 0 || $jurusanId <= 0) {
@@ -1160,60 +1166,49 @@ class Document extends Model {
             $prodiReviewScope = $this->prodiReviewScopeClause($unitId, $params);
 
             if ($enforceQueueScope) {
-                $params['scope_non_mhs_unit_id'] = $unitId;
-                $nonStudentCondition = "d.applicant_type IN ('dosen', 'unit_internal') AND au_scope.id = :scope_non_mhs_unit_id";
-                $studentCondition = $prodiReviewScope;
+                $accessPredicate = "
+                    au_scope.id = :scope_unit_id
+                    AND ({$prodiReviewScope})
+                ";
             } else {
                 $params['scope_non_mhs_unit_id'] = $unitId;
                 $params['scope_jurusan_id_1']    = $jurusanId;
                 $params['scope_jurusan_id_2']    = $jurusanId;
-                $nonStudentCondition = "
-                    d.applicant_type IN ('dosen', 'unit_internal')
-                    AND (
-                        au_scope.id = :scope_non_mhs_unit_id
-                        OR (
-                            {$archiveStatusesSql}
-                            AND (au_scope.id = :scope_jurusan_id_1 OR au_scope.parent_id = :scope_jurusan_id_2)
+                $accessPredicate = "
+                    (
+                        {$archiveStatusesSql}
+                        AND (
+                            (d.applicant_type = 'mahasiswa' AND au_scope.id = :scope_non_mhs_unit_id)
+                            OR (
+                                d.applicant_type IN ('dosen', 'unit_internal')
+                                AND (au_scope.id = :scope_jurusan_id_1 OR au_scope.parent_id = :scope_jurusan_id_2)
+                            )
                         )
                     )
+                    OR (
+                        d.applicant_type IN ('dosen', 'unit_internal')
+                        AND NOT ({$queueStatusesSql})
+                        AND dt.review_scope != 'dosen'
+                        AND au_scope.id = :scope_non_mhs_unit_id
+                    )
+                    OR (
+                        au_scope.id = :scope_unit_id
+                        AND ({$prodiReviewScope})
+                    )
                 ";
-                $studentCondition = "({$archiveStatusesSql} OR ({$prodiReviewScope}))";
             }
-
-            $accessPredicate = "
-                ({$nonStudentCondition})
-                OR (
-                    d.applicant_type = 'mahasiswa'
-                    AND au_scope.id = :scope_unit_id
-                    AND ({$studentCondition})
-                )
-            ";
         }
 
         // Rekan Staff TU dalam Jurusan induk yang sama dapat mengakses/pratinjau dokumen resmi
         // yang tertaut ke Tiket Permintaan Dosen (tidak berlaku untuk lingkup antrean pemeriksaan ketat).
         if (!$enforceQueueScope && $jurusanId > 0) {
-            $params['linked_req_jurusan_1'] = $jurusanId;
-            $params['linked_req_jurusan_2'] = $jurusanId;
-            $params['linked_req_jurusan_3'] = $jurusanId;
-            $params['linked_req_jurusan_4'] = $jurusanId;
+            $linkedPredicate = PermintaanDosen::buildTargetUnitScopePredicate([$jurusanId], $params, 'pd', 'req_l', 'linked_req_jurusan');
             $accessPredicate = "({$accessPredicate}) OR EXISTS (
                 SELECT 1
                 FROM permintaan_dosen pd
                 JOIN lecturers req_l ON req_l.user_id = pd.requester_id
-                LEFT JOIN academic_units req_au ON req_au.id = req_l.academic_unit_id
                 WHERE pd.related_document_id = d.id
-                  AND (
-                      req_au.id = :linked_req_jurusan_1
-                      OR req_au.parent_id = :linked_req_jurusan_2
-                      OR EXISTS (
-                          SELECT 1
-                          FROM lecturer_affiliations req_la
-                          JOIN academic_units req_lau ON req_lau.id = req_la.academic_unit_id
-                          WHERE req_la.lecturer_id = req_l.id
-                            AND (req_lau.id = :linked_req_jurusan_3 OR req_lau.parent_id = :linked_req_jurusan_4)
-                      )
-                  )
+                  AND {$linkedPredicate}
             )";
         }
 
@@ -1507,6 +1502,7 @@ class Document extends Model {
             FROM {$this->table} d
             LEFT JOIN document_types dt ON d.document_type_id = dt.id
             LEFT JOIN students s ON d.applicant_user_id = s.user_id AND d.applicant_type = 'mahasiswa'
+            LEFT JOIN lecturers l ON d.applicant_user_id = l.user_id AND d.applicant_type = 'dosen'
             WHERE 1=1
         ";
         $params = [];
@@ -1556,6 +1552,7 @@ class Document extends Model {
             SELECT COUNT(*) FROM {$this->table} d
             JOIN document_types dt ON dt.id = d.document_type_id
             LEFT JOIN students s ON d.applicant_user_id = s.user_id AND d.applicant_type = 'mahasiswa'
+            LEFT JOIN lecturers l ON d.applicant_user_id = l.user_id AND d.applicant_type = 'dosen'
             WHERE d.status = 'signed' AND DATE(d.updated_at) = CURRENT_DATE
         ";
         $paramsToday = [];
@@ -1620,27 +1617,13 @@ class Document extends Model {
         }
 
         if ($effectiveJurusanId > 0) {
-            $params['req_jurusan_id_1'] = $effectiveJurusanId;
-            $params['req_jurusan_id_2'] = $effectiveJurusanId;
-            $params['req_jurusan_id_3'] = $effectiveJurusanId;
-            $params['req_jurusan_id_4'] = $effectiveJurusanId;
+            $reqPredicate = PermintaanDosen::buildTargetUnitScopePredicate([$effectiveJurusanId], $params, 'pd', 'req_l', 'req_jurusan');
             $lecturerRequestsSql = "(
                 SELECT COUNT(*)
                 FROM permintaan_dosen pd
                 JOIN lecturers req_l ON req_l.user_id = pd.requester_id
-                LEFT JOIN academic_units req_au ON req_au.id = req_l.academic_unit_id
                 WHERE pd.status = 'baru'
-                  AND (
-                      req_au.id = :req_jurusan_id_1
-                      OR req_au.parent_id = :req_jurusan_id_2
-                      OR EXISTS (
-                          SELECT 1
-                          FROM lecturer_affiliations req_la
-                          JOIN academic_units req_lau ON req_lau.id = req_la.academic_unit_id
-                          WHERE req_la.lecturer_id = req_l.id
-                            AND (req_lau.id = :req_jurusan_id_3 OR req_lau.parent_id = :req_jurusan_id_4)
-                      )
-                  )
+                  AND {$reqPredicate}
             )";
         } else {
             $lecturerRequestsSql = '0';
@@ -1657,6 +1640,7 @@ class Document extends Model {
             FROM {$this->table} d
             JOIN document_types dt ON dt.id = d.document_type_id
             LEFT JOIN students s ON d.applicant_user_id = s.user_id AND d.applicant_type = 'mahasiswa'
+            LEFT JOIN lecturers l ON d.applicant_user_id = l.user_id AND d.applicant_type = 'dosen'
             WHERE 1=1
             {$excludeCreatedSql}
             {$scopeSql}

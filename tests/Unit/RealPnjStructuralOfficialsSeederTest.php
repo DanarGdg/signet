@@ -78,11 +78,11 @@ class RealPnjStructuralOfficialsSeederTest {
      */
     public function testLecturersTableHasRealPnjOfficialsProfiles(): void {
         $expectedOfficials = [
-            1 => [ // Kaprodi TI
+            1 => [ // Kaprodi TI (homebase Jurusan JTIK)
                 'user_id' => 3,
                 'name' => 'Bambang Warsuta, S.Kom., M.T.I.',
                 'nip' => '197300781002045008',
-                'academic_unit_id' => 2,
+                'academic_unit_id' => 1,
                 'position_substr' => 'Teknik Informatika',
             ],
             2 => [ // Kajur JTIK
@@ -92,32 +92,32 @@ class RealPnjStructuralOfficialsSeederTest {
                 'academic_unit_id' => 1,
                 'position_substr' => 'Ketua Jurusan',
             ],
-            2003 => [ // Kaprodi TMD
+            2003 => [ // Kaprodi TMD (homebase Jurusan JTIK)
                 'user_id' => 2003,
                 'name' => 'Mira Rosalina, S.Pd., M.T.',
                 'nip' => '198001012005012003',
-                'academic_unit_id' => 3,
+                'academic_unit_id' => 1,
                 'position_substr' => 'Teknik Multimedia Digital',
             ],
-            2004 => [ // Kaprodi TMJ
+            2004 => [ // Kaprodi TMJ (homebase Jurusan JTIK)
                 'user_id' => 2004,
                 'name' => 'Susana Dwi Yulianti, M.Kom.',
                 'nip' => '198102022006021004',
-                'academic_unit_id' => 4,
+                'academic_unit_id' => 1,
                 'position_substr' => 'Teknik Multimedia dan Jaringan',
             ],
-            2005 => [ // Kaprodi RKS
+            2005 => [ // Kaprodi RKS (homebase Jurusan JTIK)
                 'user_id' => 2005,
                 'name' => 'Iik Muhamad Malik Matin, S.Kom., M.T.',
                 'nip' => '199408202022031009',
-                'academic_unit_id' => 5,
+                'academic_unit_id' => 1,
                 'position_substr' => 'Rekayasa Keamanan Siber',
             ],
-            2006 => [ // Kaprodi TKJ
+            2006 => [ // Kaprodi TKJ (homebase Jurusan JTIK)
                 'user_id' => 2006,
                 'name' => 'Eko Prasetyo, S.T., M.Kom.',
                 'nip' => '198304042008041006',
-                'academic_unit_id' => 6,
+                'academic_unit_id' => 1,
                 'position_substr' => 'Teknik Komputer dan Jaringan',
             ],
         ];

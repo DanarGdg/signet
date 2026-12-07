@@ -210,6 +210,16 @@ $resetAction = isset($oldInput['id']) ? base_url('/admin/pengguna/' . (int) $old
                                         <button type="button" class="staff-icon-action admin-user-action" data-reset-user data-user-id="<?= (int) $student['id'] ?>" data-user-name="<?= e($student['name']) ?>" aria-label="Reset kata sandi mahasiswa <?= e($student['name']) ?>" title="Reset kata sandi">
                                             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M20 11a8.1 8.1 0 0 0-14.9-4L3 10"></path><path d="M3 4v6h6"></path><path d="M4 13a8.1 8.1 0 0 0 14.9 4L21 14"></path><path d="M21 20v-6h-6"></path></svg>
                                         </button>
+                                        <?php $hasPin = filter_var($student['has_pin'] ?? false, FILTER_VALIDATE_BOOLEAN); ?>
+                                        <?php if ($hasPin): ?>
+                                            <button type="button" class="staff-icon-action admin-user-action" data-reset-pin data-user-id="<?= (int) $student['id'] ?>" data-user-name="<?= e($student['name']) ?>" data-user-identifier="<?= e($student['nim_nip'] ?? '-') ?>" data-user-role="Mahasiswa" aria-label="Reset PIN mahasiswa <?= e($student['name']) ?>" title="Reset PIN">
+                                                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>
+                                            </button>
+                                        <?php else: ?>
+                                            <button type="button" class="staff-icon-action admin-user-action" disabled aria-disabled="true" aria-label="PIN belum diatur untuk <?= e($student['name']) ?>" title="PIN belum diatur">
+                                                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>
+                                            </button>
+                                        <?php endif; ?>
                                     </div>
                                 </td>
                             </tr>
@@ -403,6 +413,28 @@ $resetAction = isset($oldInput['id']) ? base_url('/admin/pengguna/' . (int) $old
             <footer class="modal-signet-footer">
                 <button type="button" class="admin-btn-outline" data-close-modal>Batal</button>
                 <button type="submit" class="admin-btn-primary">Lanjutkan reset</button>
+            </footer>
+        </form>
+    </section>
+</div>
+
+<div id="modalResetPin" class="admin-modal-backdrop modal-signet-overlay">
+    <section class="admin-modal-content modal-signet-dialog modal-signet-dialog--confirm" role="dialog" aria-modal="true" aria-labelledby="modalResetPinTitle">
+        <header class="modal-signet-header">
+            <h2 class="modal-signet-title" id="modalResetPinTitle">Reset PIN Kredensial Penandatanganan</h2>
+            <button type="button" class="modal-signet-close" data-close-modal aria-label="Tutup">&times;</button>
+        </header>
+        <form method="POST" action="" id="formResetPin">
+            <?= csrf_field() ?>
+            <input type="hidden" name="id" id="resetPinUserId" value="">
+            <input type="hidden" name="return_to" value="<?= e($returnTo) ?>">
+            <div class="admin-modal-body modal-signet-body">
+                <p>Anda akan mereset PIN kredensial penandatanganan untuk <strong id="resetPinUserName"></strong> <span id="resetPinUserMeta" class="admin-muted"></span>.</p>
+                <p class="admin-muted">PIN akun ini akan dikosongkan sehingga pengguna harus membuat PIN 6 digit baru saat mengakses pengaturan PIN. Gambar spesimen tanda tangan tetap aman dan tidak terhapus.</p>
+            </div>
+            <footer class="modal-signet-footer">
+                <button type="button" class="admin-btn-outline" data-close-modal>Batal</button>
+                <button type="submit" class="admin-btn-danger">Ya, Reset PIN</button>
             </footer>
         </form>
     </section>

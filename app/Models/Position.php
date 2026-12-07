@@ -9,6 +9,67 @@ class Position extends Model {
     protected string $table = 'positions';
 
     /**
+     * Daftar sinonim kanonik jabatan struktural tingkat Jurusan dan Prodi.
+     *
+     * @var array<string, string[]>
+     */
+    public const ROLE_SYNONYMS = [
+        'kajur'   => ['kajur', 'ketua jurusan', 'kepala jurusan'],
+        'sekjur'  => ['sekjur', 'sekretaris jurusan'],
+        'kaprodi' => ['kaprodi', 'ketua prodi', 'ketua program studi', 'kepala prodi', 'kepala program studi'],
+    ];
+
+    /**
+     * Memetakan label jabatan bebas/kanonik ke peran struktural kanonik ('kajur'|'sekjur'|'kaprodi'|null).
+     */
+    public static function parseCanonicalStructuralRole(?string $label): ?string {
+        $normalized = strtolower(trim((string) $label));
+        if ($normalized === '') {
+            return null;
+        }
+
+        foreach (self::ROLE_SYNONYMS as $role => $synonyms) {
+            foreach ($synonyms as $synonym) {
+                if ($normalized === $synonym || str_starts_with($normalized, $synonym . ' ')) {
+                    return $role;
+                }
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Membangun kondisi SQL pencocokan jabatan struktural berdasarkan ROLE_SYNONYMS.
+     */
+    public static function buildStructuralRoleSqlCondition(
+        string $role,
+        string $columnExpression,
+        bool $containsMatch = false
+    ): string {
+        $synonyms = self::ROLE_SYNONYMS[$role] ?? null;
+        if ($synonyms === null) {
+            return '1=0';
+        }
+
+        if ($containsMatch) {
+            $likes = array_map(
+                static fn(string $s): string => "LOWER({$columnExpression}) LIKE '%{$s}%'",
+                $synonyms
+            );
+            return '(' . implode(' OR ', $likes) . ')';
+        }
+
+        $inList = implode(', ', array_map(static fn(string $s): string => "'{$s}'", $synonyms));
+        $prefixLikes = array_map(
+            static fn(string $s): string => "LOWER(TRIM({$columnExpression})) LIKE '{$s} %'",
+            $synonyms
+        );
+
+        return "(LOWER(TRIM({$columnExpression})) IN ({$inList}) OR " . implode(' OR ', $prefixLikes) . ')';
+    }
+
+    /**
      * Mengambil semua pemegang jabatan beserta detail unit dan dosen
      */
     public function getAllWithDetails(?int $unitId = null, ?string $status = null, ?string $positionName = null): array {

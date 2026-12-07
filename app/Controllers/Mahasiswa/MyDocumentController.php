@@ -131,6 +131,7 @@ class MyDocumentController extends Controller {
         }
 
         $versions = $this->versionModel->getByDocumentId((int) $id);
+        $isPartiallySigned = $this->versionModel->isPartiallySignedForDocument($document, $versions);
 
         // Identifikasi versi mahasiswa dan versi admin / staf TU
         $adminVersion = null;
@@ -166,15 +167,21 @@ class MyDocumentController extends Controller {
             }
         }
 
-        if (!$activeVersion) {
-            $activeVersion = !empty($versions) ? $versions[0] : null;
-        }
-
-        // Sinkronisasi data file_path dan file_size dari versi aktif jika belum ada di $document
         if ($activeVersion) {
             $document['file_path'] = $activeVersion['file_path'];
             $document['file_size'] = $activeVersion['file_size'];
             $document['version_number'] = $activeVersion['version_number'];
+            $pdfUrl = base_url('/my-documents/' . $document['id'] . '/download?inline=1&version=' . $activeVersion['version_number']);
+        } else {
+            if (!$isPartiallySigned && !empty($versions)) {
+                $activeVersion = $versions[0];
+                if (empty($document['file_path'])) {
+                    $document['file_path'] = $activeVersion['file_path'];
+                    $document['file_size'] = $activeVersion['file_size'];
+                }
+                $document['version_number'] = $activeVersion['version_number'];
+            }
+            $pdfUrl = base_url('/my-documents/' . $document['id'] . '/download?inline=1');
         }
 
         // Ambil visual stepper tahapan persetujuan
@@ -183,8 +190,6 @@ class MyDocumentController extends Controller {
             (int) ($document['current_step'] ?? 1),
             (string) ($document['raw_status'] ?? $document['status'])
         );
-
-        $pdfUrl = base_url('/my-documents/' . $document['id'] . '/download?inline=1' . ($activeVersion ? '&version=' . $activeVersion['version_number'] : ''));
 
         $rawStatus = (string) ($document['raw_status'] ?? $document['status']);
         $breadcrumbs = ['Dokumen Saya' => '/my-documents/in-progress'];
@@ -198,16 +203,17 @@ class MyDocumentController extends Controller {
         $breadcrumbs[$document['title']] = null;
 
         $this->render('mahasiswa.my-documents.detail', [
-            'title'            => $document['title'],
-            'doc'              => $document,
-            'steps'            => $steps,
-            'versions'         => $versions,
-            'activeVersion'    => $activeVersion,
-            'adminVersion'     => $adminVersion,
-            'studentVersion'   => $studentVersion,
-            'hasAdminRevision' => $hasAdminRevision,
-            'pdfUrl'           => $pdfUrl,
-            'breadcrumbs'      => $breadcrumbs,
+            'title'             => $document['title'],
+            'doc'               => $document,
+            'steps'             => $steps,
+            'versions'          => $versions,
+            'activeVersion'     => $activeVersion,
+            'isPartiallySigned' => $isPartiallySigned,
+            'adminVersion'      => $adminVersion,
+            'studentVersion'    => $studentVersion,
+            'hasAdminRevision'  => $hasAdminRevision,
+            'pdfUrl'            => $pdfUrl,
+            'breadcrumbs'       => $breadcrumbs,
         ], 'app');
     }
 
@@ -224,18 +230,23 @@ class MyDocumentController extends Controller {
             return;
         }
 
-        // Ambil versi tertentu jika diminta, atau versi terbaru
+        // Ambil versi tertentu jika diminta, atau berkas aktif dokumen terkini
         $versionParam = $request->input('version');
-        $targetVersion = null;
-        if (!empty($versionParam) && is_numeric($versionParam)) {
-            $targetVersion = $this->versionModel->getByDocumentIdAndVersion((int)$id, (int)$versionParam);
+        if (!empty($versionParam) && is_numeric($versionParam) && (int) $versionParam > 0) {
+            $targetVersion = $this->versionModel->getByDocumentIdAndVersion((int) $id, (int) $versionParam);
+            if (!$targetVersion || empty($targetVersion['file_path'])) {
+                $response->setStatusCode(404);
+                $this->render('errors.404', [], 'none');
+                return;
+            }
+            $targetFilePath = resolve_stored_file_path($targetVersion['file_path']);
+        } else {
+            $targetFilePath = resolve_stored_file_path($document['file_path'] ?? null);
+            if ($targetFilePath === null) {
+                $latestVersion = $this->versionModel->getLatestByDocumentId((int) $id);
+                $targetFilePath = resolve_stored_file_path($latestVersion['file_path'] ?? null);
+            }
         }
-        if (!$targetVersion) {
-            $targetVersion = $this->versionModel->getLatestByDocumentId((int) $id);
-        }
-
-        $targetFilePath = resolve_stored_file_path($targetVersion['file_path'] ?? null)
-            ?? resolve_stored_file_path($document['file_path'] ?? null);
 
         if (!$targetFilePath) {
             $response->setStatusCode(404);
