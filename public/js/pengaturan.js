@@ -300,7 +300,6 @@
         const oldPinInput = document.getElementById('old_pin');
         const pinInput = document.getElementById('pin');
         const confirmInput = document.getElementById('pin_confirmation');
-        const forgotBtn = document.getElementById('btn-forgot-pin');
 
         function toggleCheckItem(id, isValid) {
             const el = document.getElementById(id);
@@ -390,13 +389,6 @@
         setupPinRow('pin-box-old', 'old_pin');
         setupPinRow('pin-box-new', 'pin');
         setupPinRow('pin-box-confirm', 'pin_confirmation');
-
-        if (forgotBtn) {
-            forgotBtn.addEventListener('click', () => {
-                const email = forgotBtn.getAttribute('data-email') || '';
-                alert('Kode verifikasi reset PIN telah dikirim ke email kampus Anda: ' + email);
-            });
-        }
 
         form.addEventListener('submit', (e) => {
             const pin = pinInput ? pinInput.value : '';

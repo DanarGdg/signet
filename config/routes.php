@@ -236,6 +236,7 @@ $router->get('/admin/pengguna/staff/{jurusanId}', [AdminController::class, 'peng
 $router->post('/admin/pengguna/store', [AdminController::class, 'storePengguna'], ['auth', 'role:master_admin', 'csrf']);
 $router->post('/admin/pengguna/{id}/update', [AdminController::class, 'updatePengguna'], ['auth', 'role:master_admin', 'csrf']);
 $router->post('/admin/pengguna/{id}/reset-password', [AdminController::class, 'resetPasswordPengguna'], ['auth', 'role:master_admin', 'csrf']);
+$router->post('/admin/pengguna/{id}/reset-pin', [AdminController::class, 'resetPinPengguna'], ['auth', 'role:master_admin', 'csrf']);
 $router->post('/admin/pengguna/{id}/toggle-status', [AdminController::class, 'toggleStatusPengguna'], ['auth', 'role:master_admin', 'csrf']);
 $router->post('/admin/pengguna/{id}/delete', [AdminController::class, 'deletePengguna'], ['auth', 'role:master_admin', 'csrf']);
 $router->post('/admin/pengguna/pemetaan', [AdminController::class, 'savePemetaan'], ['auth', 'role:master_admin', 'csrf']);

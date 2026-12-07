@@ -147,7 +147,24 @@ $checkIcon = '<svg width="18" height="18" viewBox="0 0 16 16" fill="none"><circl
                 </div>
             </div>
 
-            <!-- 2. SARAN PIN YANG AMAN -->
+            <!-- 2. LUPA PIN (hanya jika sudah punya PIN) -->
+            <?php if ($hasPin): ?>
+            <div class="pin-card pin-side-card">
+                <div class="pin-side-header pin-side-header--forgot">
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#0C7D9E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <circle cx="12" cy="12" r="10"/>
+                        <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/>
+                        <line x1="12" y1="17" x2="12.01" y2="17"/>
+                    </svg>
+                    <h3 class="pin-side-title">Lupa PIN?</h3>
+                </div>
+                <p class="pin-forgot-desc">
+                    Lupa PIN? Hubungi Master Admin untuk melakukan reset PIN Anda.
+                </p>
+            </div>
+            <?php endif; ?>
+
+            <!-- 3. SARAN PIN YANG AMAN -->
             <div class="pin-card pin-side-card pin-side-card--tips">
                 <div class="pin-side-header">
                     <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#0C7D9E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">

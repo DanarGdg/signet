@@ -141,6 +141,14 @@
     color: var(--admin-primary);
 }
 
+.admin-user-action.staff-icon-action:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+    background: #F8FAFC;
+    color: #94A3B8;
+    border-color: #E2E8F0;
+}
+
 .admin-user-action--danger {
     color: #B42318;
 }

@@ -12,7 +12,6 @@ use App\Models\UserProfileValidationException;
 use App\Models\LecturerAffiliation;
 use App\Models\Document;
 use App\Models\Notification;
-use App\Models\UserSignatureCredential;
 use App\Helpers\Session;
 use App\Helpers\Flash;
 use App\Helpers\AuditLog;
@@ -809,8 +808,7 @@ class AdminController extends Controller {
     public function resetPinPengguna(Request $request, Response $response, string $id = ''): void {
         if ((string) Session::get('role') !== 'master_admin') {
             $response->setStatusCode(403);
-            Flash::set('danger', 'Akses ditolak. Hanya Master Admin yang dapat mereset PIN.');
-            $this->redirect('/login');
+            echo 'Akses ditolak. Hanya Master Admin yang dapat mereset PIN.';
             return;
         }
 
@@ -837,8 +835,7 @@ class AdminController extends Controller {
             return;
         }
 
-        $credentialModel = new UserSignatureCredential();
-        if (!$credentialModel->resetPin($userId)) {
+        if (!$this->userModel->resetSignaturePin($userId)) {
             Flash::set('danger', 'Gagal mereset PIN pengguna.');
             $this->redirect($returnTo);
             return;

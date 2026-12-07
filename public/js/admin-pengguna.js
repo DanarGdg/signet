@@ -204,6 +204,36 @@
         window.openAdminModal('modalResetPassword');
     }
 
+    function openResetPinModal(button) {
+        var userId = button.getAttribute('data-user-id') || '';
+        var userName = button.getAttribute('data-user-name') || 'akun ini';
+        var userIdentifier = button.getAttribute('data-user-identifier') || '';
+        var userRole = button.getAttribute('data-user-role') || '';
+        var form = document.getElementById('formResetPin');
+        if (!form) {
+            return;
+        }
+
+        form.action = appUrl('/admin/pengguna/' + encodeURIComponent(userId) + '/reset-pin');
+        setValue('resetPinUserId', userId);
+        var nameEl = document.getElementById('resetPinUserName');
+        if (nameEl) {
+            nameEl.textContent = userName;
+        }
+        var metaEl = document.getElementById('resetPinUserMeta');
+        if (metaEl) {
+            var metaParts = [];
+            if (userRole) {
+                metaParts.push(userRole);
+            }
+            if (userIdentifier && userIdentifier !== '-') {
+                metaParts.push(userIdentifier);
+            }
+            metaEl.textContent = metaParts.length > 0 ? '(' + metaParts.join(' · ') + ')' : '';
+        }
+        window.openAdminModal('modalResetPin');
+    }
+
     function openConfirmation(title, message, form) {
         pendingForm = form;
         var titleElement = document.getElementById('confirmUserTitle');
@@ -499,6 +529,12 @@
         var resetButton = event.target.closest('[data-reset-user]');
         if (resetButton) {
             openResetModal(resetButton);
+            return;
+        }
+
+        var resetPinButton = event.target.closest('[data-reset-pin]');
+        if (resetPinButton && !resetPinButton.disabled) {
+            openResetPinModal(resetPinButton);
             return;
         }
 

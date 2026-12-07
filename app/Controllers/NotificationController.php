@@ -40,8 +40,13 @@ class NotificationController extends Controller {
         $docId = (int) ($notification['document_id'] ?? 0);
         if ($docId <= 0) {
             $notificationSummary = trim((string) (($notification['title'] ?? '') . ' ' . ($notification['message'] ?? '')));
-            if ($role === 'dosen' && $notificationSummary !== '' && preg_match('/\bpin\b/i', $notificationSummary) === 1) {
-                return base_url('/dosen/pengaturan/keamanan-pin');
+            if ($notificationSummary !== '' && preg_match('/\bpin\b/i', $notificationSummary) === 1) {
+                if ($role === 'dosen') {
+                    return base_url('/dosen/pengaturan/keamanan-pin');
+                }
+                if ($role === 'mahasiswa') {
+                    return base_url('/settings/pin');
+                }
             }
             return null;
         }

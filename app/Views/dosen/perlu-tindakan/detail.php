@@ -38,6 +38,7 @@ $signerName = is_array($user ?? null)
 $signerPosition = is_array($user ?? null)
     ? ($user['lecturer_position'] ?? $user['position'] ?? ($doc['role'] ?? ''))
     : (is_object($user ?? null) ? ($user->lecturer_position ?? $user->position ?? ($doc['role'] ?? '')) : ($doc['role'] ?? ''));
+$hasPin = is_array($user ?? null) ? !empty($user['pin_hash']) : !empty($user->pin_hash ?? null);
 ?>
 <div class="dptd-page" data-dptd-mode="<?= e($mode) ?>">
 
@@ -52,6 +53,13 @@ $signerPosition = is_array($user ?? null)
         <div class="dptd-flash is-error" role="alert">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
             <span><?= e($flashError) ?></span>
+        </div>
+    <?php endif; ?>
+
+    <?php if (!$hasPin): ?>
+        <div class="dptd-flash is-error" role="alert">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+            <span>PIN keamanan Anda belum diatur atau telah direset. Silakan buat PIN baru di <a href="<?= e(base_url('/dosen/pengaturan/keamanan-pin')) ?>">Pengaturan &gt; Keamanan PIN</a> sebelum menyetujui atau menandatangani dokumen.</span>
         </div>
     <?php endif; ?>
 
@@ -392,6 +400,16 @@ $signerPosition = is_array($user ?? null)
             Anda <?= $isAcc ? 'menyetujui' : 'menandatangani' ?> sebagai <strong><?= e($signerName) ?></strong><?= $signerPosition ? ', ' . e($signerPosition) : '' ?>.
         </p>
 
+        <?php if (!$hasPin): ?>
+            <div class="dptd-flash is-error" role="alert">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+                <span>PIN Anda belum diatur atau telah direset. Silakan buat PIN 6 digit baru terlebih dahulu di halaman Keamanan PIN.</span>
+            </div>
+            <div class="dptd-modal-actions">
+                <button type="button" class="dptd-btn dptd-btn--pin-cancel" data-close-modal>Batal</button>
+                <a href="<?= e(base_url('/dosen/pengaturan/keamanan-pin')) ?>" class="dptd-btn dptd-btn--primary">Atur PIN Baru</a>
+            </div>
+        <?php else: ?>
         <form class="dptd-pin-form" method="post" action="<?= e(base_url('/dosen/perlu-tindakan/' . str_replace('_', '-', $mode) . '/' . (int) $doc['id'] . '/tindakan')) ?>">
             <?= csrf_field() ?>
             <input type="hidden" name="action" value="<?= e($mainAction) ?>">
@@ -421,6 +439,7 @@ $signerPosition = is_array($user ?? null)
                 </button>
             </div>
         </form>
+        <?php endif; ?>
     </section>
 </div>
 
