@@ -11,6 +11,7 @@ use App\Services\SelfSignService;
 use Core\Database;
 use PDO;
 use RuntimeException;
+use Tests\Support\TestDbCleanup;
 
 /**
  * Pengujian Ticket 02:
@@ -232,6 +233,25 @@ class TandaTanganMandiriTtdCutoverTest {
 
         $this->assertEquals(['{{ttd}}'], $markers, 'resolveRequiredMarkers untuk tanda_tangan_mandiri wajib hanya memuat {{ttd}} (qr_verifikasi opsional).');
         $this->assertFalse(in_array('{{ttd_saya}}', $markers, true), 'resolveRequiredMarkers untuk tanda_tangan_mandiri tidak boleh memuat {{ttd_saya}}.');
+
+        $activeSelfSign = $this->documentTypeModel->findActiveSelfSignType();
+        if ($activeSelfSign) {
+            $activeResolved = $this->documentTypeModel->resolveRequiredMarkers($activeSelfSign);
+            $this->assertEquals(['{{ttd}}'], $activeResolved, 'resolveRequiredMarkers untuk tanda_tangan_mandiri aktif di DB tidak boleh terbajak metadata template lama.');
+        }
+
+        $viewFiles = [
+            BASE_PATH . '/app/Views/mahasiswa/self-sign/index.php',
+            BASE_PATH . '/app/Views/mahasiswa/self-sign/create.php',
+            BASE_PATH . '/app/Views/dosen/tanda-tangan-sendiri/index.php',
+            BASE_PATH . '/app/Views/dosen/tanda-tangan-sendiri/create.php',
+        ];
+        foreach ($viewFiles as $viewFile) {
+            $viewContent = (string) file_get_contents($viewFile);
+            $relView = str_replace(BASE_PATH . '/', '', $viewFile);
+            $this->assertFalse(str_contains(strtolower($viewContent), 'penanda variabel'), "{$relView} harus memakai istilah Glossary 'penanda sistem', bukan 'penanda variabel'.");
+            $this->assertFalse(str_contains(strtolower($viewContent), 'variabel {{ttd}}'), "{$relView} harus memakai istilah Glossary 'penanda sistem {{ttd}}', bukan 'variabel {{ttd}}'.");
+        }
 
         $contractFiles = [
             BASE_PATH . '/app/Views/mahasiswa/self-sign/index.php',
@@ -461,17 +481,7 @@ JS;
 
     private function cleanup(): void {
         if (!empty($this->createdDocIds)) {
-            $this->db->exec("SELECT set_config('signet.allow_maintenance', 'on', false)");
-            try {
-                foreach ($this->createdDocIds as $docId) {
-                    $this->db->prepare('DELETE FROM signatures WHERE document_id = :id')->execute(['id' => $docId]);
-                    $this->db->prepare('DELETE FROM audit_logs WHERE document_id = :id')->execute(['id' => $docId]);
-                    $this->db->prepare('DELETE FROM document_versions WHERE document_id = :id')->execute(['id' => $docId]);
-                    $this->db->prepare('DELETE FROM documents WHERE id = :id')->execute(['id' => $docId]);
-                }
-            } finally {
-                $this->db->exec("SELECT set_config('signet.allow_maintenance', '', false)");
-            }
+            TestDbCleanup::deleteDocuments($this->db, $this->createdDocIds);
             $this->createdDocIds = [];
         }
 

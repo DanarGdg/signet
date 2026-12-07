@@ -452,14 +452,14 @@ class DocumentType extends Model {
      * @return string[]
      */
     public function resolveRequiredMarkers(array $docType, ?int $academicUnitId = null): array {
+        if (($docType['category'] ?? '') === 'tanda_tangan_mandiri') {
+            return ['{{ttd}}'];
+        }
+
         $documentTypeId = (int) ($docType['id'] ?? 0);
         $activeMarkers = $this->getActiveTemplateMarkers($documentTypeId, $academicUnitId);
         if ($activeMarkers !== []) {
             return array_values(array_unique($activeMarkers));
-        }
-
-        if (($docType['category'] ?? '') === 'tanda_tangan_mandiri') {
-            return ['{{ttd}}'];
         }
 
         if (($docType['code'] ?? '') === 'SYS-LAINNYA-DOSEN') {

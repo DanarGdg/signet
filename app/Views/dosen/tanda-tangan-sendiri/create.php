@@ -158,7 +158,7 @@ $openPinModalOnLoad = (isset($_GET['modal']) && $_GET['modal'] === 'pin');
                             <h3 style="font-size: 16px; font-weight: 700; color: #064559; margin: 0;">Tips posisi tanda tangan</h3>
                         </div>
                         <p style="font-size: 14px; color: #5B6B82; line-height: 22.4px; margin: 0;">
-                            Tulis penanda variabel <span style="background: #F5F6FA; color: #0C7D9E; font-family: 'IBM Plex Mono', monospace; font-weight: 700; padding: 2px 6px; border-radius: 4px;">{{ttd}}</span> (wajib) dan <span style="background: #F5F6FA; color: #0C7D9E; font-family: 'IBM Plex Mono', monospace; font-weight: 700; padding: 2px 6px; border-radius: 4px;">{{qr_verifikasi}}</span> (opsional) langsung di dalam berkas dokumen Anda. Sistem akan menempatkan tanda tangan dan QR validasi tepat pada posisi variabel tersebut.
+                            Tulis penanda sistem <span style="background: #F5F6FA; color: #0C7D9E; font-family: 'IBM Plex Mono', monospace; font-weight: 700; padding: 2px 6px; border-radius: 4px;">{{ttd}}</span> (wajib) dan <span style="background: #F5F6FA; color: #0C7D9E; font-family: 'IBM Plex Mono', monospace; font-weight: 700; padding: 2px 6px; border-radius: 4px;">{{qr_verifikasi}}</span> (opsional) langsung di dalam berkas dokumen Anda. Sistem akan menempatkan tanda tangan dan QR validasi tepat pada posisi penanda tersebut.
                         </p>
                     </div>
 
@@ -721,7 +721,7 @@ async function processSelectedPdf(file) {
                 // belum terpasang, PDF rusak, dsb.) agar bisa langsung diperbaiki.
                 noteEl.textContent = data.message;
             } else {
-                noteEl.textContent = `Penanda ${missingVars} tidak ditemukan. Dokumen wajib memuat variabel {{ttd}}.`;
+                noteEl.textContent = `Penanda ${missingVars} tidak ditemukan. Dokumen wajib memuat penanda sistem {{ttd}}.`;
             }
 
             // Tetap kunci tombol Lanjut
