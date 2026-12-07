@@ -27,16 +27,6 @@ class DocumentTypeController extends Controller {
     ];
 
     /**
-     * Predikat tunggal apakah profil Staff TU berwenang atas menu Jenis Dokumen (Staff TU Jurusan non-Keuangan).
-     * Dipakai bersama oleh evaluasi otorisasi controller melalui User::canManageDocumentTypes().
-     *
-     * @param array<string, mixed>|null $user
-     */
-    public static function isJurusanStaffCategory(?array $user): bool {
-        return User::canManageDocumentTypes($user);
-    }
-
-    /**
      * Mengevaluasi hak akses Staff TU Jurusan untuk seluruh aksi Jenis Dokumen (HTML & AJAX).
      *
      * @return array{allowed: bool, status: int, message: string, user: array<string, mixed>|null}
@@ -61,7 +51,7 @@ class DocumentTypeController extends Controller {
             ];
         }
 
-        if (!self::isJurusanStaffCategory($user)) {
+        if (!User::canManageDocumentTypes($user)) {
             return [
                 'allowed' => false,
                 'status'  => 403,

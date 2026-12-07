@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace Tests\Unit;
 
 use App\Models\AcademicUnit;
+use App\Models\AuditLog;
 use App\Models\User;
 use App\Models\UserProfileValidationException;
 use Core\Database;
@@ -167,6 +168,27 @@ class StaffKeuanganConsolidationAndSeederTest {
             $this->assertTrue(!User::canManageDocumentTypes($other), "Role {$otherRole} tidak boleh mengelola Jenis Dokumen.");
         }
         $this->assertTrue(!User::canManageDocumentTypes(null), 'Null user tidak boleh mengelola Jenis Dokumen.');
+
+        $this->assertSame(
+            'Staff TU Keuangan',
+            AuditLog::formatRole('staff_tu', 'jurusan', 'Admin Keuangan'),
+            'AuditLog::formatRole() harus memetakan Admin Keuangan ke label Staff TU Keuangan.'
+        );
+        $this->assertSame(
+            'Staff TU Jurusan',
+            AuditLog::formatRole('staff_tu', 'jurusan', 'Admin Jurusan'),
+            'AuditLog::formatRole() harus memetakan Admin Jurusan ke label Staff TU Jurusan.'
+        );
+        $this->assertSame(
+            'Staff TU Program Studi',
+            AuditLog::formatRole('staff_tu', 'prodi', 'Admin Prodi'),
+            'AuditLog::formatRole() harus memetakan Admin Prodi ke label Staff TU Program Studi.'
+        );
+        $this->assertSame(
+            'Staff TU Program Studi',
+            AuditLog::formatRole('staff_tu', 'prodi', 'Layanan Akademik & Kemahasiswaan TI'),
+            'AuditLog::formatRole() harus memetakan layanan prodi legacy ke label Staff TU Program Studi.'
+        );
     }
 
     public function testMasterAdminStaffSlotRulesKeepAdminKeuanganSeparateFromAdminJurusan(): void {

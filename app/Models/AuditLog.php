@@ -662,6 +662,9 @@ class AuditLog extends Model {
                 'academic_unit_type' => $unitType,
                 'service_category' => $serviceCategory,
             ];
+            if (User::isStaffKeuangan($staffProfile)) {
+                return 'Staff TU Keuangan';
+            }
             return User::isStaffJurusanLevel($staffProfile)
                 ? 'Staff TU Jurusan'
                 : 'Staff TU Program Studi';
