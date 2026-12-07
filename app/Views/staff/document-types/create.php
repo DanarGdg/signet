@@ -133,7 +133,7 @@
                             Tarik berkas Word ke sini atau <span style="color: #0C7D9E; text-decoration: underline; font-weight: 400;">pilih dari komputer</span>
                         </div>
                         <div class="dropzone-sub-text">
-                            Format DOCX. Gunakan penanda sistem seperti {{nomor_surat}}<br>dan {{ttd_kajur}}.
+                            Format DOCX. Gunakan penanda sistem seperti {{nomor_surat}}, {{ttd_1}}, {{ttd_2}}<br>(atau {{ttd}} untuk alur langsung ke dosen).
                         </div>
                         <input type="file" id="input-doc-template" name="template_file" accept=".docx" style="display: none;" onchange="handleDocxDropzone(this)">
                     </div>
