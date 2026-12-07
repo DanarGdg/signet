@@ -335,6 +335,22 @@ class DocumentQueueController extends Controller {
         }
 
         $pdfUrl = base_url('/documents/preview/' . $docId);
+        $pdfSignatureMarkers = [];
+        $hiddenPdfSignatureMarkers = [];
+        $hasScannedPdfFile = false;
+        $docAbsPath = resolve_stored_file_path($doc['file_path'] ?? null);
+        if ($docAbsPath !== null && is_file($docAbsPath)) {
+            $stepMarkers = array_values(array_filter(array_map(
+                static fn(array $s): string => trim((string) ($s['signature_marker'] ?? '')),
+                $steps
+            )));
+            $scan = \App\Helpers\PdfSigner::discoverSignatureMarkers($docAbsPath, $stepMarkers);
+            if (($scan['status'] ?? '') === 'success') {
+                $hasScannedPdfFile = true;
+                $pdfSignatureMarkers = $scan['markers'] ?? [];
+                $hiddenPdfSignatureMarkers = $scan['hidden_markers'] ?? [];
+            }
+        }
 
         $isRevisionFromApprover = $this->documentModel->isRevisionFromApprover($docId, $docStatus);
         $isReview = ($docStatus === 'checking_staff') || $isRevisionFromApprover;
@@ -357,6 +373,9 @@ class DocumentQueueController extends Controller {
             'signatures'             => $signatures,
             'lecturersList'          => $lecturersList,
             'positionsList'          => $positionsList,
+            'pdfSignatureMarkers'       => $pdfSignatureMarkers,
+            'hiddenPdfSignatureMarkers' => $hiddenPdfSignatureMarkers,
+            'hasScannedPdfFile'         => $hasScannedPdfFile,
             'backTab'                => $backTab,
             'pdfUrl'                 => $pdfUrl,
             'versions'               => $versions,

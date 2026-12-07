@@ -316,6 +316,7 @@ class Submission extends Model {
                         'role_type'        => 'penandatangan',
                         'role_label'       => 'Dosen Tujuan',
                         'action_type'      => 'sign',
+                        'signature_marker' => '{{ttd}}',
                     ]
                 ];
             }

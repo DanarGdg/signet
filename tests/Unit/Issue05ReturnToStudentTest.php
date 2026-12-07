@@ -254,18 +254,43 @@ class Issue05ReturnToStudentTest {
         );
         $this->assertSame('revision_needed', $docModel->find($docId)['status'] ?? null, 'Status tetap revision_needed setelah dikembalikan ke Mahasiswa.');
 
+        $tempPdfRel = 'storage/uploads/documents/test_e2e_v2_' . bin2hex(random_bytes(4)) . '.pdf';
+        $tempPdfAbs = BASE_PATH . '/public/' . $tempPdfRel;
+        if (!is_dir(dirname($tempPdfAbs))) {
+            mkdir(dirname($tempPdfAbs), 0755, true);
+        }
+        $pdfLibPath = str_replace('\\', '/', BASE_PATH . '/node_modules/pdf-lib');
+        $outEsc = str_replace('\\', '/', $tempPdfAbs);
+        exec('node -e ' . escapeshellarg("const fs=require('fs'),{PDFDocument,StandardFonts}=require('{$pdfLibPath}');(async()=>{const d=await PDFDocument.create(),p=d.addPage([595,842]),f=await d.embedFont(StandardFonts.Helvetica);p.drawText('Uji E2E v2 {{ttd_1}}',{x:60,y:700,size:11,font:f});fs.writeFileSync('{$outEsc}',await d.save());})();") . ' 2>&1', $nOut, $nCode);
+        if ($nCode !== 0) {
+            throw new \RuntimeException('Gagal membuat PDF uji: ' . implode("\n", $nOut));
+        }
+
         // 3. Mahasiswa Unggah Ulang v2
         $this->assertTrue(
-            DocumentWorkflow::submitRevision($docId, $studentId, 'uploads/documents/test_e2e_v2.pdf', 2048, 'Sudah diperbaiki v2'),
+            DocumentWorkflow::submitRevision($docId, $studentId, $tempPdfRel, 2048, 'Sudah diperbaiki v2'),
             'Mahasiswa harus dapat mengunggah ulang v2.'
         );
         $this->assertSame('checking_staff', $docModel->find($docId)['status'] ?? null, 'Status harus kembali ke checking_staff setelah Mahasiswa unggah ulang v2.');
 
-        // 4. Staff TU Teruskan kembali ke Dosen
-        $this->assertTrue(
-            DocumentWorkflow::forwardByStaff($docId, $staffId, null, 'Berkas v2 sudah lengkap.'),
-            'Staff TU harus dapat meneruskan kembali v2 ke Dosen.'
-        );
+        // 4. Staff TU Teruskan kembali ke Dosen (dengan 1 penandatangan sesuai kontrak PDF {{ttd_1}})
+        try {
+            $this->assertTrue(
+                DocumentWorkflow::forwardByStaff($docId, $staffId, [[
+                    'step_order'       => 1,
+                    'approver_user_id' => $dosenId,
+                    'role_type'        => 'penandatangan',
+                    'role_label'       => 'Kaprodi',
+                    'action_type'      => 'sign',
+                    'signature_marker' => '{{ttd_1}}',
+                ]], 'Berkas v2 sudah lengkap.'),
+                'Staff TU harus dapat meneruskan kembali v2 ke Dosen.'
+            );
+        } finally {
+            if (is_file($tempPdfAbs)) {
+                @unlink($tempPdfAbs);
+            }
+        }
 
         // 5. Dosen Sahkan / Setujui
         $this->assertTrue(

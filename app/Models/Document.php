@@ -338,6 +338,7 @@ class Document extends Model {
                    das.role_type,
                    das.role_label,
                    das.action_type,
+                   das.signature_marker,
                    CASE 
                        WHEN das.status = 'pending' AND das.role_type = 'staff_tu' AND d.status = 'checking_staff' THEN 'active'
                        WHEN das.status = 'pending' AND das.step_order = d.current_step AND d.status IN ('in_verification', 'waiting_signature') THEN 'active'
@@ -1861,7 +1862,7 @@ class Document extends Model {
      */
     public function getDefaultApprovalSteps(int $documentTypeId): array {
         $stmt = $this->db->prepare("
-            SELECT ar.step_order, ar.role_label, ar.action_type, 'pending' AS status,
+            SELECT ar.step_order, ar.role_label, ar.action_type, ar.signature_marker, 'pending' AS status,
                    ar.assigned_user_id AS verifier_id,
                    l.name AS verifier_name, l.position AS verifier_position, au.name AS verifier_unit
             FROM approval_routes ar
@@ -1975,7 +1976,7 @@ class Document extends Model {
 
             // Ambil langkah alur sebelum diubah (terkunci) untuk menjaga langkah approved & jejak audit
             $oldStepsStmt = $db->prepare("
-                SELECT id, step_order, approver_user_id, role_type, role_label, action_type, status
+                SELECT id, step_order, approver_user_id, role_type, role_label, action_type, signature_marker, status
                 FROM document_approval_steps
                 WHERE document_id = :doc_id
                 ORDER BY step_order ASC
@@ -2051,6 +2052,9 @@ class Document extends Model {
                     'role_type'   => $nStep['role_type'] ?? ($actionType === 'sign' ? 'penandatangan' : 'verifikator'),
                     'role_label'  => trim((string) ($nStep['role_label'] ?? '')) !== '' ? trim((string) $nStep['role_label']) : 'Pemeriksa',
                     'action_type' => $actionType,
+                    'signature_marker' => ($actionType === 'sign' && trim((string) ($nStep['signature_marker'] ?? '')) !== '')
+                        ? trim((string) ($nStep['signature_marker'] ?? ''))
+                        : null,
                 ];
             }
 
@@ -2068,9 +2072,9 @@ class Document extends Model {
             // Masukkan langkah-langkah pending baru mulai setelah max step_order yang sudah approved
             $insStmt = $db->prepare("
                 INSERT INTO document_approval_steps (
-                    document_id, step_order, approver_user_id, role_type, role_label, action_type, status, created_at, updated_at
+                    document_id, step_order, approver_user_id, role_type, role_label, action_type, signature_marker, status, created_at, updated_at
                 ) VALUES (
-                    :doc_id, :step_order, :approver_uid, :role_type, :role_label, :action_type, 'pending', NOW(), NOW()
+                    :doc_id, :step_order, :approver_uid, :role_type, :role_label, :action_type, :signature_marker, 'pending', NOW(), NOW()
                 )
             ");
 
@@ -2086,12 +2090,13 @@ class Document extends Model {
             $firstPendingOrder = $nextOrder;
             foreach ($pendingSteps as $pStep) {
                 $insStmt->execute([
-                    'doc_id'       => $documentId,
-                    'step_order'   => $nextOrder++,
-                    'approver_uid' => $pStep['verifier_id'],
-                    'role_type'    => $pStep['role_type'],
-                    'role_label'   => $pStep['role_label'],
-                    'action_type'  => $pStep['action_type'],
+                    'doc_id'           => $documentId,
+                    'step_order'       => $nextOrder++,
+                    'approver_uid'     => $pStep['verifier_id'],
+                    'role_type'        => $pStep['role_type'],
+                    'role_label'       => $pStep['role_label'],
+                    'action_type'      => $pStep['action_type'],
+                    'signature_marker' => $pStep['signature_marker'],
                 ]);
 
                 $flowAfter[] = [

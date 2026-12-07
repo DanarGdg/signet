@@ -116,7 +116,7 @@
                         <line x1="12" y1="17" x2="12.01" y2="17"></line>
                     </svg>
                     <div style="font-size: 13px; color: #1E293B; line-height: 1.5;">
-                        Penanda <span id="flowAlertWarningMarkers" style="background: rgba(254, 243, 199, 0.8); padding: 1px 4px; border-radius: 4px; font-family: 'IBM Plex Mono', monospace; font-size: 12px; font-weight: 700; color: #1E293B;">{{ttd_kaprodi}}</span> di dokumen tidak akan terisi. Hapus penanda atau unggah perbaikan sebelum meneruskan.
+                        Penanda <span id="flowAlertWarningMarkers" style="background: rgba(254, 243, 199, 0.8); padding: 1px 4px; border-radius: 4px; font-family: 'IBM Plex Mono', monospace; font-size: 12px; font-weight: 700; color: #1E293B;">{{ttd_1}}</span> di dokumen tidak akan terisi. Hapus penanda atau unggah perbaikan sebelum meneruskan.
                     </div>
                 </div>
 

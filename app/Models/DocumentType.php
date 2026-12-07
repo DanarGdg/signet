@@ -480,6 +480,10 @@ class DocumentType extends Model {
      * @return string[]
      */
     public function resolveRequiredMarkers(array $docType, ?int $academicUnitId = null): array {
+        if (($docType['category'] ?? '') === 'tanda_tangan_mandiri') {
+            return ['{{ttd}}'];
+        }
+
         $documentTypeId = (int) ($docType['id'] ?? 0);
         $activeMarkers = $this->getActiveTemplateMarkers($documentTypeId, $academicUnitId);
         if ($activeMarkers !== []) {
@@ -487,7 +491,7 @@ class DocumentType extends Model {
         }
 
         if (($docType['code'] ?? '') === 'SYS-LAINNYA-DOSEN') {
-            return ['{{ttd_dosen}}'];
+            return ['{{ttd}}'];
         }
 
         $markers = [];
@@ -497,13 +501,7 @@ class DocumentType extends Model {
         $markers[] = '{{qr_verifikasi}}';
 
         if (($docType['review_scope'] ?? '') === 'dosen') {
-            $markers[] = '{{ttd_saya}}';
-            $markers[] = '{{ttd_dosen}}';
-            return array_values(array_unique($markers));
-        }
-
-        if (($docType['category'] ?? '') === 'tanda_tangan_mandiri') {
-            $markers[] = '{{ttd_saya}}';
+            $markers[] = '{{ttd}}';
             return array_values(array_unique($markers));
         }
 

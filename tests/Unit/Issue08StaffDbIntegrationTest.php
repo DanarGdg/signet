@@ -301,12 +301,12 @@ class Issue08StaffDbIntegrationTest {
             }
         }
 
-        // Pastikan peran fungsional 'Dosen Pembimbing' tetap dipertahankan pada layanan posisi kustomisasi rute
+        // Pastikan peran fungsional 'Dosen' generik menggantikan 'Dosen Pembimbing' pada layanan posisi kustomisasi rute
         $posModel = new Position();
         $positions = $posModel->getPositionsForDocumentUnit(2);
         $names = array_column($positions, 'name');
-        if (!in_array('Dosen Pembimbing', $names, true)) {
-            throw new RuntimeException("Peran fungsional 'Dosen Pembimbing' tidak ditemukan di Position::getPositionsForDocumentUnit().");
+        if (!in_array('Dosen', $names, true) || in_array('Dosen Pembimbing', $names, true)) {
+            throw new RuntimeException("Peran fungsional 'Dosen' harus menggantikan 'Dosen Pembimbing' di Position::getPositionsForDocumentUnit().");
         }
     }
 }

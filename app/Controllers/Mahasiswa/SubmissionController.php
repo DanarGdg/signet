@@ -298,6 +298,7 @@ class SubmissionController extends Controller {
                     'role_type'        => 'penandatangan',
                     'role_label'       => 'Dosen Tujuan',
                     'action_type'      => 'sign',
+                    'signature_marker' => '{{ttd}}',
                 ]
             ];
         } elseif ($legacyCategory === 'tanda_tangan_mandiri') {
