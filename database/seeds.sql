@@ -967,7 +967,7 @@ INSERT INTO document_templates (id, document_type_id, academic_unit_id, name, de
 (6, 1, 1, 'Surat Keterangan Mahasiswa Aktif JTIK', 'Bukti status mahasiswa aktif kuliah di Jurusan Teknik Informatika dan Komputer untuk keperluan beasiswa, tunjangan, atau instansi luar.', 'storage/templates/template_surat_aktif_jtik.pdf', 1, 2, 1),
 (7, 6, 1, 'Surat Rekomendasi Lomba JTIK', 'Surat rekomendasi dan delegasi resmi mahasiswa dari pimpinan Jurusan TIK untuk partisipasi kegiatan perlombaan atau kompetisi.', 'storage/templates/template_rekomendasi_lomba_jtik.pdf', 1, 2, 1),
 (8, 3, 1, 'Surat Persetujuan MBKM JTIK', 'Surat persetujuan resmi keikutsertaan program Merdeka Belajar Kampus Merdeka (MBKM / MSIB) di lingkungan Jurusan TIK.', 'storage/templates/template_persetujuan_mbkm_jtik.pdf', 1, 2, 1),
-(9, 4, 1, 'Persetujuan Pembimbing Tugas Akhir JTIK', 'Lembar pengesahan dan persetujuan naskah Tugas Akhir / Skripsi yang ditandatangani oleh mahasiswa dan dosen pembimbing.', 'storage/templates/template_persetujuan_ta_jtik.pdf', 1, 2, 1),
+(9, 4, 1, 'Persetujuan Pembimbing Tugas Akhir JTIK', 'Lembar pengesahan dan persetujuan naskah Tugas Akhir / Skripsi yang ditandatangani oleh dosen pembimbing.', 'storage/templates/template_persetujuan_ta_jtik.pdf', 1, 2, 1),
 (10, 5, 1, 'Surat Bebas Perpustakaan Mandiri', 'Dokumen pernyataan bebas pinjaman dan tanggungan perpustakaan mandiri oleh mahasiswa.', 'storage/templates/template_bebas_pustaka_mandiri.pdf', 1, 2, 1)
 ON CONFLICT (id) DO UPDATE SET 
     document_type_id = EXCLUDED.document_type_id,
