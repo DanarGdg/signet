@@ -36,14 +36,36 @@ class DocumentActionController extends Controller {
     }
 
     /**
+     * Memuat dokumen dan menegakkan isolasi cakupan antrean Staff TU (404 jika tidak ada, 403 jika lintas lingkup).
+     */
+    private function findAuthorizedDocumentOrFail(Request $request, Response $response, int $docId): ?array {
+        $doc = $this->documentModel->find($docId);
+        if (!$doc) {
+            $this->respond($request, $response, false, 'Dokumen tidak ditemukan.', 404);
+            return null;
+        }
+
+        if ($this->scopeDenied($docId)) {
+            $msg = 'Akses ditolak. Dokumen berada di luar lingkup antrean unit Anda.';
+            if ($request->isAjax()) {
+                $this->respond($request, $response, false, $msg, 403);
+            } else {
+                $response->setStatusCode(403);
+                $this->render('errors.403', [], 'none');
+            }
+            return null;
+        }
+
+        return $doc;
+    }
+
+    /**
      * Teruskan dokumen ke tahap verifikator / penandatangan berikutnya
      */
     public function forward(Request $request, Response $response, string $id): void {
         $docId = (int) $id;
-        $doc = $this->documentModel->find($docId);
-
-        if (!$doc || $this->scopeDenied($docId)) {
-            $this->respond($request, $response, false, 'Dokumen tidak ditemukan.', 404);
+        $doc = $this->findAuthorizedDocumentOrFail($request, $response, $docId);
+        if ($doc === null) {
             return;
         }
 
@@ -118,10 +140,8 @@ class DocumentActionController extends Controller {
      */
     public function reject(Request $request, Response $response, string $id): void {
         $docId = (int) $id;
-        $doc = $this->documentModel->find($docId);
-
-        if (!$doc || $this->scopeDenied($docId)) {
-            $this->respond($request, $response, false, 'Dokumen tidak ditemukan.', 404);
+        $doc = $this->findAuthorizedDocumentOrFail($request, $response, $docId);
+        if ($doc === null) {
             return;
         }
 
@@ -167,10 +187,8 @@ class DocumentActionController extends Controller {
      */
     public function changeRoute(Request $request, Response $response, string $id): void {
         $docId = (int) $id;
-        $doc = $this->documentModel->find($docId);
-
-        if (!$doc || $this->scopeDenied($docId)) {
-            $this->respond($request, $response, false, 'Dokumen tidak ditemukan.', 404);
+        $doc = $this->findAuthorizedDocumentOrFail($request, $response, $docId);
+        if ($doc === null) {
             return;
         }
 
@@ -510,10 +528,8 @@ class DocumentActionController extends Controller {
      */
     public function uploadRevision(Request $request, Response $response, string $id): void {
         $docId = (int) $id;
-        $doc = $this->documentModel->find($docId);
-
-        if (!$doc || $this->scopeDenied($docId)) {
-            $this->respond($request, $response, false, 'Dokumen tidak ditemukan.', 404);
+        $doc = $this->findAuthorizedDocumentOrFail($request, $response, $docId);
+        if ($doc === null) {
             return;
         }
 

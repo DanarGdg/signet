@@ -1139,6 +1139,7 @@ class Document extends Model {
 
         $params = ['doc_id' => $documentId];
         $archiveStatusesSql = "d.status IN ('signed', 'rejected', 'withdrawn', 'waiting_signature')";
+        $queueStatusesSql   = "d.status IN ('submitted', 'draft', 'checking_staff', 'revision_needed')";
 
         if ($unitType === 'jurusan') {
             if ($jurusanId <= 0) {
@@ -1148,16 +1149,13 @@ class Document extends Model {
             $params['scope_jurusan_id_2'] = $jurusanId;
 
             $jurusanReviewScope = $this->jurusanReviewScopeClause($jurusanId, $params);
-            $studentCondition = $enforceQueueScope
+            $scopeCondition = $enforceQueueScope
                 ? $jurusanReviewScope
-                : "({$archiveStatusesSql} OR ({$jurusanReviewScope}))";
+                : "(({$archiveStatusesSql} OR (d.applicant_type IN ('dosen', 'unit_internal') AND NOT ({$queueStatusesSql}) AND dt.review_scope != 'dosen')) OR ({$jurusanReviewScope}))";
 
             $accessPredicate = "
                 (au_scope.id = :scope_jurusan_id_1 OR au_scope.parent_id = :scope_jurusan_id_2)
-                AND (
-                    d.applicant_type IN ('dosen', 'unit_internal')
-                    OR (d.applicant_type = 'mahasiswa' AND ({$studentCondition}))
-                )
+                AND ({$scopeCondition})
             ";
         } else {
             if ($unitId <= 0 || $jurusanId <= 0) {
@@ -1168,34 +1166,37 @@ class Document extends Model {
             $prodiReviewScope = $this->prodiReviewScopeClause($unitId, $params);
 
             if ($enforceQueueScope) {
-                $params['scope_non_mhs_unit_id'] = $unitId;
-                $nonStudentCondition = "d.applicant_type IN ('dosen', 'unit_internal') AND au_scope.id = :scope_non_mhs_unit_id";
-                $studentCondition = $prodiReviewScope;
+                $accessPredicate = "
+                    au_scope.id = :scope_unit_id
+                    AND ({$prodiReviewScope})
+                ";
             } else {
                 $params['scope_non_mhs_unit_id'] = $unitId;
                 $params['scope_jurusan_id_1']    = $jurusanId;
                 $params['scope_jurusan_id_2']    = $jurusanId;
-                $nonStudentCondition = "
-                    d.applicant_type IN ('dosen', 'unit_internal')
-                    AND (
-                        au_scope.id = :scope_non_mhs_unit_id
-                        OR (
-                            {$archiveStatusesSql}
-                            AND (au_scope.id = :scope_jurusan_id_1 OR au_scope.parent_id = :scope_jurusan_id_2)
+                $accessPredicate = "
+                    (
+                        {$archiveStatusesSql}
+                        AND (
+                            (d.applicant_type = 'mahasiswa' AND au_scope.id = :scope_non_mhs_unit_id)
+                            OR (
+                                d.applicant_type IN ('dosen', 'unit_internal')
+                                AND (au_scope.id = :scope_jurusan_id_1 OR au_scope.parent_id = :scope_jurusan_id_2)
+                            )
                         )
                     )
+                    OR (
+                        d.applicant_type IN ('dosen', 'unit_internal')
+                        AND NOT ({$queueStatusesSql})
+                        AND dt.review_scope != 'dosen'
+                        AND au_scope.id = :scope_non_mhs_unit_id
+                    )
+                    OR (
+                        au_scope.id = :scope_unit_id
+                        AND ({$prodiReviewScope})
+                    )
                 ";
-                $studentCondition = "({$archiveStatusesSql} OR ({$prodiReviewScope}))";
             }
-
-            $accessPredicate = "
-                ({$nonStudentCondition})
-                OR (
-                    d.applicant_type = 'mahasiswa'
-                    AND au_scope.id = :scope_unit_id
-                    AND ({$studentCondition})
-                )
-            ";
         }
 
         // Rekan Staff TU dalam Jurusan induk yang sama dapat mengakses/pratinjau dokumen resmi

@@ -253,10 +253,18 @@ class DocumentQueueController extends Controller {
         $doc = $this->documentModel->find($docId);
         $user = Session::get('user') ?? $this->userModel->find((int) Session::get('user_id')) ?? [];
 
-        if (!$doc || $this->staffScopeDenied($docId, $user, enforceQueueScope: true)) {
+        if (!$doc) {
             $response->status(404)->json([
                 'success' => false,
                 'message' => 'Dokumen tidak ditemukan.',
+            ]);
+            return;
+        }
+
+        if ($this->staffScopeDenied($docId, $user, enforceQueueScope: true)) {
+            $response->status(403)->json([
+                'success' => false,
+                'message' => 'Akses ditolak. Dokumen berada di luar lingkup antrean unit Anda.',
             ]);
             return;
         }
@@ -292,9 +300,15 @@ class DocumentQueueController extends Controller {
         $docId = (int) $id;
         $doc = $this->documentModel->find($docId);
 
-        if (!$doc || $this->staffScopeDenied($docId, $user, enforceQueueScope: true)) {
+        if (!$doc) {
             $this->flash('danger', 'Dokumen tidak ditemukan.');
             $this->redirect('/staff/queue');
+            return;
+        }
+
+        if ($this->staffScopeDenied($docId, $user, enforceQueueScope: true)) {
+            $response->setStatusCode(403);
+            $this->render('errors.403', [], 'none');
             return;
         }
 

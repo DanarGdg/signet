@@ -400,8 +400,8 @@ register_shutdown_function(static function (): void {
 PHP, '.tmp_t02_mut_prodi_');
 
             $this->assertTrue(
-                str_contains($resProdiMutate['stderr'], 'HTTP_CODE=404'),
-                'Mutasi antrean oleh Staff TU Prodi TI atas dokumen Mahasiswa ber-review_scope=jurusan harus tetap ditolak (404). Stdout: ' . $resProdiMutate['stdout'] . ' Stderr: ' . $resProdiMutate['stderr']
+                str_contains($resProdiMutate['stderr'], 'HTTP_CODE=403'),
+                'Mutasi antrean oleh Staff TU Prodi TI atas dokumen Mahasiswa ber-review_scope=jurusan harus ditolak (403). Stdout: ' . $resProdiMutate['stdout'] . ' Stderr: ' . $resProdiMutate['stderr']
             );
 
             // Staff TU Prodi TI (1002) juga ditolak pada mutasi antrean atas dokumen unit_internal prodi saudara (TMD) & dosen tingkat Jurusan (JTIK)
