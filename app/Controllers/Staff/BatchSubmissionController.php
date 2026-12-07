@@ -263,8 +263,11 @@ class BatchSubmissionController extends Controller {
                 ], $studentRouteSteps, $userId, (string) $upload['path'], (int) $upload['size']);
 
                 $firstRouteStep = $studentRouteSteps[0];
+                $expectedFirstMarker = $firstRouteStep['action_type'] === 'sign'
+                    ? ($firstRouteStep['signature_marker'] ?? null)
+                    : null;
                 $persistedFirstStep = $db->prepare("
-                    SELECT d.status, d.current_step, das.approver_user_id, das.action_type
+                    SELECT d.status, d.current_step, das.approver_user_id, das.action_type, das.signature_marker
                     FROM documents d
                     JOIN document_approval_steps das
                       ON das.document_id = d.id AND das.step_order = 1
@@ -273,12 +276,16 @@ class BatchSubmissionController extends Controller {
                 ");
                 $persistedFirstStep->execute(['document_id' => $documentId]);
                 $persisted = $persistedFirstStep->fetch(PDO::FETCH_ASSOC);
+                $persistedMarker = isset($persisted['signature_marker']) && $persisted['signature_marker'] !== null
+                    ? (string) $persisted['signature_marker']
+                    : null;
                 if (
                     !$persisted
                     || (int) $persisted['current_step'] !== 1
                     || (int) $persisted['approver_user_id'] !== (int) $firstRouteStep['approver_user_id']
                     || (string) $persisted['action_type'] !== (string) $firstRouteStep['action_type']
                     || (string) $persisted['status'] !== $initialStatus
+                    || $persistedMarker !== $expectedFirstMarker
                 ) {
                     throw new \RuntimeException('Langkah pertama alur tidak tersimpan sesuai pejabat tujuan.');
                 }
@@ -358,6 +365,17 @@ class BatchSubmissionController extends Controller {
             }
 
             $position = $positions[(int) $positionId];
+            $rawMarker = isset($rawStep['signature_marker']) ? strtolower(trim((string) $rawStep['signature_marker'])) : '';
+            if (
+                $actionType === 'sign'
+                && $rawMarker !== ''
+                && preg_match(DocumentType::NUMBERED_TTD_PATTERN, $rawMarker) !== 1
+            ) {
+                return $this->invalidBatchPayload(
+                    'Slot penanda ' . $rawMarker . ' tidak valid. Gunakan format bernomor seperti {{ttd_1}}, {{ttd_2}}, dst.'
+                );
+            }
+
             $routeSteps[] = [
                 'step_order'       => $index + 1,
                 'position_id'      => (int) $position['id'],
@@ -365,12 +383,15 @@ class BatchSubmissionController extends Controller {
                 'role_type'        => $actionType === 'sign' ? 'penandatangan' : 'verifikator',
                 'role_label'       => (string) $position['short_role'],
                 'action_type'      => $actionType,
+                'signature_marker' => $actionType === 'sign' && $rawMarker !== '' ? $rawMarker : null,
             ];
         }
 
         if (!in_array('sign', array_column($routeSteps, 'action_type'), true)) {
             return $this->invalidBatchPayload('Alur harus memiliki minimal 1 langkah Tanda Tangan.');
         }
+
+        $routeSteps = $this->resolveRouteSignatureMarkers($routeSteps);
 
         $documentsPayload = json_decode((string) ($body['documents_data'] ?? ''), true);
         $uploadedFiles = $this->normalizeUploadedFiles($rawFiles);
@@ -387,7 +408,7 @@ class BatchSubmissionController extends Controller {
         }
 
         $defaultAcademicUnitId = (int) ($context['unit_id'] ?? 0);
-        $baseRequiredMarkers = $this->buildRequiredMarkersForDocument($docType, $defaultAcademicUnitId);
+        $baseRequiredMarkers = $this->buildRequiredMarkersForDocument($docType, $defaultAcademicUnitId, $routeSteps);
         $validatedDocuments = [];
         $fileResults = [];
         $errors = [];
@@ -555,11 +576,44 @@ class BatchSubmissionController extends Controller {
         return array_values($normalized);
     }
 
+    /**
+     * Menetapkan slot `signature_marker` bernomor (`{{ttd_1}}`, `{{ttd_2}}`, dst.)
+     * secara eksplisit pada seluruh langkah bertipe `sign` dan `null` pada langkah `verify`.
+     *
+     * @param array<int, array<string, mixed>> $routeSteps
+     * @return array<int, array<string, mixed>>
+     */
+    private function resolveRouteSignatureMarkers(array $routeSteps): array {
+        $signRawMarkers = [];
+        foreach ($routeSteps as $step) {
+            if (($step['action_type'] ?? '') === 'sign') {
+                $signRawMarkers[] = $step['signature_marker'] ?? null;
+            }
+        }
+        $assigned = DocumentType::assignNumberedSignatureMarkers($signRawMarkers);
+        $signIdx = 0;
+
+        foreach ($routeSteps as &$step) {
+            if (($step['action_type'] ?? '') === 'sign') {
+                $step['signature_marker'] = $assigned[$signIdx++] ?? null;
+            } else {
+                $step['signature_marker'] = null;
+            }
+        }
+        unset($step);
+
+        return $routeSteps;
+    }
+
+    /**
+     * @param array<int, array<string, mixed>> $routeSteps
+     * @return string[]
+     */
     private function signatureMarkersForRoute(array $routeSteps): array {
         $markers = [];
         foreach ($routeSteps as $step) {
-            if (($step['action_type'] ?? '') === 'sign') {
-                $markers[] = DocumentType::signatureMarkerForRole((string) $step['role_label']);
+            if (($step['action_type'] ?? '') === 'sign' && !empty($step['signature_marker'])) {
+                $markers[] = (string) $step['signature_marker'];
             }
         }
         return $markers;
@@ -568,7 +622,8 @@ class BatchSubmissionController extends Controller {
     /**
      * Menyusun daftar penanda wajib untuk satu berkas pengajuan massal dengan
      * meneruskan academicUnitId target ke getActiveTemplateMarkers() serta menghormati
-     * kolom requires_letter_number pada Jenis Dokumen.
+     * kolom requires_letter_number pada Jenis Dokumen. Penanda tanda tangan selalu
+     * diambil dari `signature_marker` bernomor pada rute yang dikonfigurasi.
      *
      * @param array<string, mixed> $docType
      * @param array<int, array<string, mixed>> $routeSteps
@@ -584,12 +639,16 @@ class BatchSubmissionController extends Controller {
             (int) ($docType['id'] ?? 0),
             $targetUnitId > 0 ? $targetUnitId : null
         );
-        if (!$requiresLetterNumber) {
-            $templateMarkers = array_values(array_filter(
-                $templateMarkers,
-                static fn(string $marker): bool => strtolower(trim($marker)) !== '{{nomor_surat}}'
-            ));
-        }
+        $templateMarkers = array_values(array_filter(
+            $templateMarkers,
+            static function (string $marker) use ($requiresLetterNumber): bool {
+                $normalized = strtolower(trim($marker));
+                if (!$requiresLetterNumber && $normalized === '{{nomor_surat}}') {
+                    return false;
+                }
+                return preg_match(DocumentType::ANY_TTD_PATTERN, $normalized) !== 1;
+            }
+        ));
 
         return array_values(array_unique(array_merge(
             $systemMarkers,

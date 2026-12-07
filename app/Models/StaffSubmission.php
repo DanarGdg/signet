@@ -1392,13 +1392,16 @@ class StaffSubmission extends Model {
                 throw new \RuntimeException('pejabat alur tidak tersedia dalam cakupan unit Anda.');
             }
 
+            $actionType = (string) $step['action_type'];
+            $rawMarker = isset($step['signature_marker']) ? strtolower(trim((string) $step['signature_marker'])) : '';
             $resolvedSteps[] = [
                 'step_order'       => (int) $step['step_order'],
                 'position_id'      => (int) $position['id'],
                 'approver_user_id' => (int) $position['holder_user_id'],
                 'role_type'        => (string) $step['role_type'],
                 'role_label'       => (string) $position['short_role'],
-                'action_type'      => (string) $step['action_type'],
+                'action_type'      => $actionType,
+                'signature_marker' => ($actionType === 'sign' && $rawMarker !== '') ? $rawMarker : null,
             ];
         }
 
