@@ -60,8 +60,9 @@ class BatchSubmissionResultViewTest {
         $this->assertStringContains('dokumen berhasil diajukan', $html, 'Judul jumlah dokumen harus memuat "dokumen berhasil diajukan"');
         $this->assertStringContains('5 dokumen berhasil diajukan', $html, 'Judul harus memuat jumlah dokumen 5');
 
-        // 2. Tombol aksi sesuai Figma
-        $this->assertStringContains('Lihat di Antrean', $html, 'Tombol Lihat di Antrean harus ada');
+        // 2. Tombol aksi mengarah ke Pengajuan Saya & Ajukan Massal Lagi
+        $this->assertStringContains('Lihat Pengajuan Saya', $html, 'Tombol Lihat Pengajuan Saya harus ada');
+        $this->assertStringContains('/staff/pengajuan-saya/dalam-proses', $html, 'Tombol CTA utama harus mengarah ke /staff/pengajuan-saya/dalam-proses');
         $this->assertStringContains('Ajukan Massal Lagi', $html, 'Tombol Ajukan Massal Lagi harus ada');
 
         // 3. Bilah judul ganda dan kartu metrik lama harus dihilangkan

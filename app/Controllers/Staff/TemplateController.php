@@ -9,6 +9,9 @@ use Core\Response;
 use App\Models\DocumentTemplate;
 use App\Models\DocumentTemplateVersion;
 use App\Models\DocumentType;
+use App\Models\Notification;
+use App\Models\StaffSubmission;
+use App\Helpers\FileUpload;
 use App\Helpers\Flash;
 
 /**
@@ -33,13 +36,11 @@ class TemplateController extends Controller {
         $page = max(1, (int) $request->input('page', 1));
         $perPage = 10;
 
-        $unitId = isset($user['academic_unit_id']) && (int) $user['academic_unit_id'] > 0
-            ? (int) $user['academic_unit_id']
-            : null;
+        $unitId = $this->resolveStaffUnitId($user);
 
         $templateModel = new DocumentTemplate();
         $unitName = trim((string) ($user['unit_name'] ?? $user['academic_unit_name'] ?? ''));
-        if ($unitName === '' && $unitId !== null) {
+        if ($unitName === '' && $unitId > 0) {
             $unitName = $templateModel->getAcademicUnitNameById($unitId) ?? '';
         }
 
@@ -71,18 +72,20 @@ class TemplateController extends Controller {
         }
         $templateId = $resolved['templateId'];
         $template = $resolved['template'];
-
-        $versions = (new DocumentTemplate())->getVersions($templateId);
+        $templateModel = new DocumentTemplate();
+        $versions = $templateModel->getVersions($templateId);
+        $canManageTemplate = $templateModel->staffCanManageTemplate($templateId, $resolved['staff_unit_id']);
 
         $this->render('staff.templates.versions', [
-            'title'       => 'Riwayat Versi',
-            'breadcrumbs' => [
+            'title'             => 'Riwayat Versi',
+            'breadcrumbs'       => [
                 ['label' => 'Template Surat', 'url' => '/staff/templates'],
                 ['label' => 'Riwayat Versi', 'url' => null],
             ],
-            'template'    => $template,
-            'versions'    => $versions,
-            'templateId'  => $templateId,
+            'template'          => $template,
+            'versions'          => $versions,
+            'templateId'        => $templateId,
+            'canManageTemplate' => $canManageTemplate,
         ], 'staff');
     }
 
@@ -96,8 +99,9 @@ class TemplateController extends Controller {
         }
 
         $name = trim((string) $request->input('name', ''));
-        $category = trim((string) $request->input('category', 'Undangan'));
+        $category = trim((string) $request->input('category', ''));
         $notes = trim((string) $request->input('notes', ''));
+        $categoryLabel = DocumentTemplate::resolveExplicitCategoryBadge($category);
 
         if (empty($name)) {
             Flash::set('danger', 'Nama template surat tidak boleh kosong.');
@@ -106,22 +110,31 @@ class TemplateController extends Controller {
         }
 
         $userId = (int) $user['id'];
-        $academicUnitId = isset($user['academic_unit_id']) ? (int) $user['academic_unit_id'] : 0;
+        $academicUnitId = $this->resolveStaffUnitId($user);
         if ($academicUnitId <= 0) {
             Flash::set('danger', 'Unit akademik akun Staff TU belum terkonfigurasi.');
             $this->redirect('/staff/templates');
             return;
         }
 
-        // Cari atau hubungkan ke document_type_id yang relevan
+        // Cari atau hubungkan ke document_type_id yang relevan dalam lingkup unit/jurusan Staff TU
         $docTypeModel = new DocumentType();
-        $allTypes = $docTypeModel->getActiveTypes();
-        $docTypeId = 1;
-        foreach ($allTypes as $dt) {
-            if (stripos($dt['name'], $name) !== false || stripos($name, $dt['name']) !== false) {
+        $scopedTypes = $docTypeModel->getActiveTypesForStaffUnit($academicUnitId);
+        if ($scopedTypes === []) {
+            Flash::set('danger', 'Belum ada jenis dokumen aktif pada unit akademik Anda untuk menautkan template ini.');
+            $this->redirect('/staff/templates');
+            return;
+        }
+
+        $docTypeId = 0;
+        foreach ($scopedTypes as $dt) {
+            if (stripos((string) $dt['name'], $name) !== false || stripos($name, (string) $dt['name']) !== false) {
                 $docTypeId = (int) $dt['id'];
                 break;
             }
+        }
+        if ($docTypeId <= 0) {
+            $docTypeId = (int) $scopedTypes[0]['id'];
         }
 
         $uploaded = $this->storeUploadedTemplateFile(
@@ -133,18 +146,39 @@ class TemplateController extends Controller {
             return;
         }
 
+        $systemPlaceholders = FileUpload::extractDocxPlaceholdersJson($uploaded['rel_path']);
         $templateModel = new DocumentTemplate();
-        $templateModel->createTemplate([
-            'document_type_id' => $docTypeId,
-            'academic_unit_id' => $academicUnitId,
-            'name'             => $name,
-            'description'      => $notes ?: 'Petunjuk pengisian untuk ' . $name,
-            'file_path'        => $uploaded['rel_path'],
-            'file_name'        => $uploaded['file_name'],
-            'file_size_kb'     => $uploaded['file_size_kb'],
-            'change_notes'     => $notes ?: 'Versi rilis perdana',
-            'uploaded_by'      => $userId,
-        ]);
+        try {
+            $templateModel->createTemplate([
+                'document_type_id'    => $docTypeId,
+                'academic_unit_id'    => $academicUnitId,
+                'name'                => $name,
+                'category_label'      => $categoryLabel,
+                'description'         => $notes ?: 'Petunjuk pengisian untuk ' . $name,
+                'file_path'           => $uploaded['rel_path'],
+                'file_name'           => $uploaded['file_name'],
+                'file_size_kb'        => $uploaded['file_size_kb'],
+                'change_notes'        => $notes ?: 'Versi rilis perdana',
+                'system_placeholders' => $systemPlaceholders,
+                'uploaded_by'         => $userId,
+            ]);
+        } catch (\Throwable $e) {
+            FileUpload::deleteStoredFile($uploaded['rel_path']);
+            error_log('[TemplateController::upload] ' . $e->getMessage());
+            Flash::set('danger', 'Gagal menyimpan metadata template surat.');
+            $this->redirect('/staff/templates');
+            return;
+        }
+
+        if ((string) $request->input('notify_staff', '') === '1') {
+            $this->notifyTemplateScopeStaff(
+                $templateModel,
+                $academicUnitId,
+                $userId,
+                'Template Surat Baru Ditambahkan',
+                'Template surat "' . $name . '" (v1.0) telah ditambahkan dan siap digunakan.'
+            );
+        }
 
         Flash::set('success', 'Template surat "' . $name . '" (v1.0) berhasil ditambahkan.');
         $this->redirect('/staff/templates');
@@ -154,7 +188,7 @@ class TemplateController extends Controller {
      * Unggah versi baru template surat (Modal Unggah Versi Baru - Figma #281:4669)
      */
     public function uploadVersion(Request $request, Response $response, string $id): void {
-        $resolved = $this->resolveAuthorizedTemplate($request, $response, $id);
+        $resolved = $this->resolveAuthorizedTemplate($request, $response, $id, false, true);
         if ($resolved === null) {
             return;
         }
@@ -163,19 +197,11 @@ class TemplateController extends Controller {
         $template = $resolved['template'];
 
         $notes = trim((string) $request->input('change_notes', ''));
-        $versionString = trim((string) $request->input('version_string', ''));
 
         if (empty($notes)) {
             Flash::set('danger', 'Catatan perubahan wajib diisi sebelum mengunggah versi baru.');
             $this->redirect('/staff/templates/' . $templateId . '/versions');
             return;
-        }
-
-        $templateModel = new DocumentTemplate();
-        $verModel = new DocumentTemplateVersion();
-        $nextNum = $verModel->getNextVersionNumber($templateId);
-        if (empty($versionString)) {
-            $versionString = 'v' . $nextNum . '.0';
         }
 
         $userId = (int) $user['id'];
@@ -189,23 +215,43 @@ class TemplateController extends Controller {
             return;
         }
 
-        // Simpan versi baru dan jadikan aktif
-        $newVersionId = $verModel->createVersion([
-            'template_id'    => $templateId,
-            'version_string' => $versionString,
-            'version_number' => $nextNum,
-            'file_path'      => $uploaded['rel_path'],
-            'file_name'      => $uploaded['file_name'],
-            'file_size_kb'   => $uploaded['file_size_kb'],
-            'change_notes'   => $notes,
-            'is_active'      => 1,
-            'uploaded_by'    => $userId,
-        ]);
+        $systemPlaceholders = FileUpload::extractDocxPlaceholdersJson($uploaded['rel_path']);
+        $templateModel = new DocumentTemplate();
 
-        // Aktifkan versi ini di master template
-        $templateModel->activateVersion($templateId, $newVersionId);
+        // Simpan versi baru dan aktifkan secara atomik dalam satu transaksi DB
+        try {
+            $created = $templateModel->addAndActivateVersion($templateId, [
+                'file_path'           => $uploaded['rel_path'],
+                'file_name'           => $uploaded['file_name'],
+                'file_size_kb'        => $uploaded['file_size_kb'],
+                'change_notes'        => $notes,
+                'system_placeholders' => $systemPlaceholders,
+                'uploaded_by'         => $userId,
+            ]);
+            $savedVersionString = $created['version_string'];
+        } catch (\Throwable $e) {
+            FileUpload::deleteStoredFile($uploaded['rel_path']);
+            error_log('[TemplateController::uploadVersion] ' . $e->getMessage());
+            Flash::set('danger', 'Gagal menyimpan versi template baru.');
+            $this->redirect('/staff/templates/' . $templateId . '/versions');
+            return;
+        }
 
-        Flash::set('success', 'Versi baru (' . $versionString . ') berhasil diunggah dan dijadikan versi aktif.');
+        if ((string) $request->input('notify_staff', '') === '1') {
+            $notifyUnitId = !empty($template['academic_unit_id'])
+                ? (int) $template['academic_unit_id']
+                : (int) $resolved['staff_unit_id'];
+            $tplDisplayName = trim((string) ($template['name'] ?? 'Template Surat'));
+            $this->notifyTemplateScopeStaff(
+                $templateModel,
+                $notifyUnitId,
+                $userId,
+                'Versi Baru Template Surat Tersedia',
+                'Template surat "' . $tplDisplayName . '" diperbarui ke ' . $savedVersionString . '. Catatan: ' . $notes
+            );
+        }
+
+        Flash::set('success', 'Versi baru (' . $savedVersionString . ') berhasil diunggah dan dijadikan versi aktif.');
         $this->redirect('/staff/templates/' . $templateId . '/versions');
     }
 
@@ -213,7 +259,7 @@ class TemplateController extends Controller {
      * Jadikan versi tertentu sebagai versi aktif (Figma #268:936)
      */
     public function activateVersion(Request $request, Response $response, string $id, string $versionId): void {
-        $resolved = $this->resolveAuthorizedTemplate($request, $response, $id);
+        $resolved = $this->resolveAuthorizedTemplate($request, $response, $id, false, true);
         if ($resolved === null) {
             return;
         }
@@ -248,8 +294,12 @@ class TemplateController extends Controller {
         }
         $template = $resolved['template'];
 
-        $fileName = $template['file_name'] ?? basename((string) ($template['file_path'] ?? '')) ?: 'template-surat.docx';
-        $this->streamDocxFile($response, $template['file_path'] ?? null, (string) $fileName);
+        $storedPath = isset($template['file_path']) ? (string) $template['file_path'] : null;
+        $fileName = trim((string) ($template['file_name'] ?? ''));
+        if ($fileName === '' && $storedPath !== null) {
+            $fileName = basename($storedPath);
+        }
+        $this->streamTemplateFile($response, $storedPath, $fileName, 'template-surat');
     }
 
     /**
@@ -277,22 +327,44 @@ class TemplateController extends Controller {
             return;
         }
 
-        $fileName = $ver['file_name'] ?? ('template-surat-v' . $versionId . '.docx');
-        $this->streamDocxFile($response, $ver['file_path'] ?? null, (string) $fileName);
+        $storedPath = isset($ver['file_path']) ? (string) $ver['file_path'] : null;
+        $fileName = trim((string) ($ver['file_name'] ?? ''));
+        $this->streamTemplateFile($response, $storedPath, $fileName, 'template-surat-v' . $versionId);
     }
 
     /**
-     * Memastikan ID template valid (INT32) dan pengguna berhak mengaksesnya dalam lingkup unit akademiknya (ADR-0010).
+     * Menyelesaikan ID Unit Akademik Staff TU (fail-closed: 0 jika belum terhubung).
      *
-     * @return array{user: array<string, mixed>, template: array<string, mixed>, templateId: int}|null
+     * @param array<string, mixed> $user
      */
-    private function resolveAuthorizedTemplate(Request $request, Response $response, string $rawId, bool $isDownload = false): ?array {
+    private function resolveStaffUnitId(array $user): int {
+        $unitId = isset($user['academic_unit_id']) ? (int) $user['academic_unit_id'] : 0;
+        if ($unitId > 0) {
+            return $unitId;
+        }
+        $ctx = (new StaffSubmission())->staffContext((int) ($user['id'] ?? 0));
+        return (int) ($ctx['unit_id'] ?? 0);
+    }
+
+    /**
+     * Memastikan ID template valid (INT32) dan pengguna berhak mengakses/mengelola template
+     * dalam lingkup unit akademiknya (ADR-0010 & ADR-0013).
+     *
+     * @return array{user: array<string, mixed>, template: array<string, mixed>, templateId: int, staff_unit_id: int}|null
+     */
+    private function resolveAuthorizedTemplate(
+        Request $request,
+        Response $response,
+        string|int $rawId,
+        bool $isDownload = false,
+        bool $requireManage = false
+    ): ?array {
         $user = $this->requireAuthenticatedRole($request, $response, 'staff_tu');
         if ($user === null) {
             return null;
         }
 
-        $templateId = $this->parsePositiveInt32Id($rawId);
+        $templateId = $this->parsePositiveInt32Id((string) $rawId);
         if ($templateId === null) {
             if ($isDownload) {
                 $response->setStatusCode(404);
@@ -317,22 +389,32 @@ class TemplateController extends Controller {
             return null;
         }
 
-        $staffUnitId = isset($user['academic_unit_id']) ? (int) $user['academic_unit_id'] : 0;
-        if (!$templateModel->staffCanAccessTemplate($templateId, $staffUnitId)) {
+        $staffUnitId = $this->resolveStaffUnitId($user);
+        $allowed = $requireManage
+            ? $templateModel->staffCanManageTemplate($templateId, $staffUnitId)
+            : $templateModel->staffCanAccessTemplate($templateId, $staffUnitId);
+
+        if (!$allowed) {
             $response->setStatusCode(403);
             if ($isDownload) {
                 $this->render('errors.403', [], 'none');
             } else {
-                Flash::set('danger', 'Akses ditolak: Template berada di luar lingkup unit akademik Anda.');
+                Flash::set(
+                    'danger',
+                    $requireManage
+                        ? 'Akses ditolak: Anda tidak berwenang memodifikasi atau mengaktifkan versi template ini.'
+                        : 'Akses ditolak: Template berada di luar lingkup unit akademik Anda.'
+                );
                 $this->redirect('/staff/templates');
             }
             return null;
         }
 
         return [
-            'user'       => $user,
-            'template'   => $template,
-            'templateId' => $templateId,
+            'user'          => $user,
+            'template'      => $template,
+            'templateId'    => $templateId,
+            'staff_unit_id' => $staffUnitId,
         ];
     }
 
@@ -349,45 +431,48 @@ class TemplateController extends Controller {
     }
 
     /**
-     * Memvalidasi dan menyimpan berkas template unggahan ke penyimpanan publik.
+     * Memvalidasi dan menyimpan berkas template unggahan (.docx / .pdf) ke penyimpanan non-publik
+     * dengan nama berkas unik yang aman.
      *
      * @return array{rel_path:string, file_name:string, file_size_kb:int}|null
      */
     private function storeUploadedTemplateFile(string $redirectUrl, string $emptyMsg, string $failMsg): ?array {
-        if (
-            empty($_FILES['template_file']['tmp_name'])
-            || ($_FILES['template_file']['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK
-            || !is_uploaded_file($_FILES['template_file']['tmp_name'])
-        ) {
+        $file = $_FILES['template_file'] ?? null;
+        if (!is_array($file) || (int) ($file['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_NO_FILE) {
             Flash::set('danger', $emptyMsg);
             $this->redirect($redirectUrl);
             return null;
         }
 
-        $uploadDir = __DIR__ . '/../../../public/storage/templates';
-        if (!is_dir($uploadDir)) {
-            @mkdir($uploadDir, 0777, true);
-        }
-
-        $fileName = basename((string) $_FILES['template_file']['name']);
-        $targetPath = $uploadDir . '/' . $fileName;
-        if (!move_uploaded_file($_FILES['template_file']['tmp_name'], $targetPath)) {
-            Flash::set('danger', $failMsg);
+        $uploaded = FileUpload::handleTemplateUpload(
+            $file,
+            ['docx', 'pdf'],
+            FileUpload::MAX_TEMPLATE_SIZE_BYTES,
+            PHP_SAPI !== 'cli'
+        );
+        if (!$uploaded['success']) {
+            Flash::set('danger', (string) ($uploaded['error'] ?? $failMsg));
             $this->redirect($redirectUrl);
             return null;
         }
 
         return [
-            'rel_path'     => 'storage/templates/' . $fileName,
-            'file_name'    => $fileName,
-            'file_size_kb' => max(1, (int) ceil((int) filesize($targetPath) / 1024)),
+            'rel_path'     => (string) $uploaded['rel_path'],
+            'file_name'    => (string) $uploaded['file_name'],
+            'file_size_kb' => (int) $uploaded['file_size_kb'],
         ];
     }
 
     /**
-     * Mengirimkan berkas template DOCX jika tersedia di penyimpanan, atau HTTP 404 jika hilang.
+     * Mengirimkan berkas template (PDF/DOCX) dengan MIME, ekstensi, dan header Content-Disposition yang akurat,
+     * atau HTTP 404 jika berkas fisik hilang.
      */
-    private function streamDocxFile(Response $response, ?string $storedPath, string $fileName): void {
+    private function streamTemplateFile(
+        Response $response,
+        ?string $storedPath,
+        string $fileName,
+        string $fallbackStem = 'template-surat'
+    ): void {
         $filePath = resolve_stored_file_path($storedPath);
         if (!$filePath) {
             $response->setStatusCode(404);
@@ -395,14 +480,80 @@ class TemplateController extends Controller {
             return;
         }
 
+        $actualExt = strtolower(pathinfo($filePath, PATHINFO_EXTENSION));
+        $descriptor = DocumentTemplate::describeFileExtension($actualExt);
+        $mimeType = $descriptor['mime_type'];
+
+        $sanitizedName = $this->sanitizeDownloadFileName($fileName, $actualExt, $fallbackStem);
+
+        $headers = [
+            'Content-Type: ' . $mimeType,
+            'Content-Disposition: attachment; filename="' . $sanitizedName . '"',
+            'Content-Length: ' . filesize($filePath),
+            'Pragma: no-cache',
+            'Expires: 0',
+        ];
+
+        $this->emitFileResponse($filePath, $headers);
+    }
+
+    /**
+     * Membersihkan nama berkas untuk header Content-Disposition dan menyelaraskan ekstensi aktual berkas.
+     */
+    private function sanitizeDownloadFileName(string $rawName, string $actualExt, string $fallbackStem): string {
+        $base = basename(str_replace('\\', '/', $rawName));
+        $clean = (string) preg_replace('/[\x00-\x1F\x7F"\\\\\/;]+/', '', $base);
+        $clean = trim($clean, ". \t\n\r\0\x0B");
+
+        if ($clean === '') {
+            $clean = $fallbackStem . ($actualExt !== '' ? '.' . $actualExt : '');
+        } elseif ($actualExt !== '') {
+            $nameExt = strtolower(pathinfo($clean, PATHINFO_EXTENSION));
+            if ($nameExt === '') {
+                $clean .= '.' . $actualExt;
+            } elseif (in_array($actualExt, ['pdf', 'docx'], true) && $nameExt !== $actualExt) {
+                $stem = pathinfo($clean, PATHINFO_FILENAME);
+                $clean = ($stem !== '' ? $stem : $fallbackStem) . '.' . $actualExt;
+            }
+        }
+
+        return $clean !== '' ? $clean : ($fallbackStem . ($actualExt !== '' ? '.' . $actualExt : ''));
+    }
+
+    /**
+     * Mengirim notifikasi in-app ke rekan Staff TU dalam lingkup akses template ketika checkbox notify_staff aktif.
+     */
+    private function notifyTemplateScopeStaff(
+        DocumentTemplate $templateModel,
+        int $academicUnitId,
+        int $actorUserId,
+        string $title,
+        string $message
+    ): void {
+        try {
+            $recipientIds = $templateModel->getStaffUserIdsInTemplateNotificationScope($academicUnitId, $actorUserId);
+            if ($recipientIds === []) {
+                return;
+            }
+            $notifModel = new Notification();
+            foreach ($recipientIds as $recipientId) {
+                $notifModel->createNotification($recipientId, $title, $message, null);
+            }
+        } catch (\Throwable $e) {
+            error_log('[TemplateController::notifyTemplateScopeStaff] ' . $e->getMessage());
+        }
+    }
+
+    /**
+     * @param string[] $headers
+     */
+    protected function emitFileResponse(string $filePath, array $headers): void {
         if (ob_get_level()) {
             ob_end_clean();
         }
-        header('Content-Type: application/vnd.openxmlformats-officedocument.wordprocessingml.document');
-        header('Content-Disposition: attachment; filename="' . basename($fileName) . '"');
-        header('Content-Length: ' . filesize($filePath));
-        header('Pragma: no-cache');
-        header('Expires: 0');
+        foreach ($headers as $header) {
+            header($header);
+        }
         readfile($filePath);
         exit;
     }

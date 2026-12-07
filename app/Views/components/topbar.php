@@ -3,8 +3,13 @@ $currentUser = auth_user();
 $topUserRole = 'Mahasiswa';
 if (!empty($currentUser['role'])) {
     if ($currentUser['role'] === 'staff_tu') {
-        $topUnitType = $currentUser['academic_unit_type'] ?? 'prodi';
-        $topUserRole = ($topUnitType === 'jurusan') ? 'Admin Jurusan JTIK' : 'Admin Prodi TI';
+        $topUnitType = (string) ($currentUser['academic_unit_type'] ?? 'prodi');
+        $topUnitName = trim((string) ($currentUser['academic_unit_name'] ?? $currentUser['unit_name'] ?? ''));
+        if ($topUnitName !== '') {
+            $topUserRole = 'Staff TU · ' . $topUnitName;
+        } else {
+            $topUserRole = ($topUnitType === 'jurusan') ? 'Staff TU Jurusan' : 'Staff TU Program Studi';
+        }
     } elseif ($currentUser['role'] === 'dosen') {
         $topUserRole = 'Dosen · ' . ($currentUser['unit_name'] ?? 'Kaprodi TI');
     } elseif ($currentUser['role'] === 'master_admin') {
@@ -70,10 +75,11 @@ if (!empty($currentUser['role'])) {
                 <div class="topbar-dropdown-header">
                     <div style="font-weight: 600; font-size: 14px; color: var(--text-primary);"><?= e($currentUser['name'] ?? 'Aulia Rahma') ?></div>
                     <div style="font-size: 12px; color: var(--text-secondary);"><?= e($currentUser['email'] ?? 'mahasiswa@politeknik.ac.id') ?></div>
-                    <div style="font-size: 11px; color: var(--text-muted); margin-top: 2px;"><?= ($currentUser['role'] ?? '') === 'master_admin' ? 'NIP' : 'NIM' ?>: <?= e($currentUser['nim_nip'] ?? '-') ?></div>
+                    <?php $topIdLabel = ($currentUser['role'] ?? '') === 'mahasiswa' ? 'NIM' : 'NIP'; ?>
+                    <div style="font-size: 11px; color: var(--text-muted); margin-top: 2px;"><?= $topIdLabel ?>: <?= e($currentUser['nim_nip'] ?? $currentUser['identifier'] ?? '-') ?></div>
                 </div>
                 <div class="topbar-dropdown-divider"></div>
-                <?php if (($currentUser['role'] ?? '') !== 'master_admin'): ?>
+                <?php if (!in_array(($currentUser['role'] ?? ''), ['master_admin', 'staff_tu'], true)): ?>
                     <a href="<?= base_url('/settings/signature') ?>" class="topbar-dropdown-item">
                         <img src="<?= asset('assets/icons/icon_pengaturan.svg') ?>" style="width: 16px; height: 16px; opacity: 0.7;" alt="">
                         <span>Pengaturan Akun</span>

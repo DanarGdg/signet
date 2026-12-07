@@ -45,15 +45,213 @@ class AuditLog extends Model {
     }
 
     /**
-     * Menghitung total rekam jejak audit nyata per tab dan per sub-filter kategori.
+     * Join standar untuk menautkan log audit ke aktor, dokumen, dan Unit Akademik efektif.
      */
-    public function getActivityLogCounts(string $periode = '30'): array {
-        $periodeWhere = '';
-        if ($periode !== 'semua') {
-            $days = ($periode === '7') ? 7 : (($periode === '90') ? 90 : 30);
-            $periodeWhere = "WHERE a.created_at >= NOW() - INTERVAL '{$days} days'";
+    private function buildStaffScopeJoins(): string {
+        return "
+            LEFT JOIN users u ON a.user_id = u.id
+            LEFT JOIN students st ON u.id = st.user_id
+            LEFT JOIN lecturers l ON u.id = l.user_id
+            LEFT JOIN staff s ON u.id = s.user_id
+            LEFT JOIN academic_units s_au ON s.academic_unit_id = s_au.id
+            LEFT JOIN admins adm ON u.id = adm.user_id
+            LEFT JOIN LATERAL (
+                SELECT au_adm.id
+                FROM academic_units au_adm
+                WHERE au_adm.admin_user_id = u.id
+                ORDER BY au_adm.id ASC
+                LIMIT 1
+            ) au_admin ON true
+            LEFT JOIN documents d ON a.document_id = d.id
+            LEFT JOIN students d_stu ON d.applicant_user_id = d_stu.user_id AND d.applicant_type = 'mahasiswa'
+            LEFT JOIN lecturers d_lect ON d.applicant_user_id = d_lect.user_id AND d.applicant_type = 'dosen'
+            LEFT JOIN academic_units au_doc ON au_doc.id = COALESCE(d.applicant_academic_unit_id, d_stu.academic_unit_id, d_lect.academic_unit_id)
+            LEFT JOIN academic_units au_log ON au_log.id = COALESCE(a.academic_unit_id, st.academic_unit_id, l.academic_unit_id, s.academic_unit_id, au_admin.id)
+        ";
+    }
+
+    /**
+     * Predikat isolasi Unit Akademik, peran, dan privasi untuk Riwayat & Log Staff TU:
+     * - Mengecualikan seluruh log Master Admin (role maupun prefix action master_admin.*).
+     * - Mengecualikan aktivitas privat PIN & spesimen TTD pengguna lain.
+     * - Staff TU Jurusan: seluruh unit dalam Jurusan induknya.
+     * - Staff TU Program Studi: unit prodi-nya + log alur dokumen/permintaan Dosen dalam Jurusan induknya.
+     * - Fail-closed bila unit tidak valid (0).
+     *
+     * @param array<string, mixed>|null $unitScope
+     * @param array<string, mixed> $bindings
+     */
+    private function buildStaffScopeWhere(?array $unitScope, array &$bindings): ?string {
+        if ($unitScope === null) {
+            return null;
         }
 
+        $unitType = strtolower(trim((string) ($unitScope['unit_type'] ?? 'prodi')));
+        $unitId = (int) ($unitScope['unit_id'] ?? 0);
+        $jurusanId = (int) ($unitScope['jurusan_id'] ?? ($unitType === 'jurusan' ? $unitId : 0));
+        $viewerUserId = (int) ($unitScope['viewer_user_id'] ?? $unitScope['user_id'] ?? 0);
+
+        if ($unitType === 'jurusan') {
+            if ($jurusanId <= 0) {
+                return '1 = 0';
+            }
+            $bindings['scope_j_doc_1']     = $jurusanId;
+            $bindings['scope_j_doc_2']     = $jurusanId;
+            $bindings['scope_j_doc_aff_1'] = $jurusanId;
+            $bindings['scope_j_doc_aff_2'] = $jurusanId;
+            $bindings['scope_j_log_1']     = $jurusanId;
+            $bindings['scope_j_log_2']     = $jurusanId;
+            $bindings['scope_j_log_aff_1'] = $jurusanId;
+            $bindings['scope_j_log_aff_2'] = $jurusanId;
+
+            $unitClause = "(
+                (
+                    a.document_id IS NOT NULL
+                    AND (
+                        au_doc.id = :scope_j_doc_1
+                        OR au_doc.parent_id = :scope_j_doc_2
+                        OR (
+                            d.applicant_type = 'dosen'
+                            AND d_lect.id IS NOT NULL
+                            AND EXISTS (
+                                SELECT 1
+                                FROM lecturer_affiliations la_doc
+                                JOIN academic_units lau_doc ON lau_doc.id = la_doc.academic_unit_id
+                                WHERE la_doc.lecturer_id = d_lect.id
+                                  AND (lau_doc.id = :scope_j_doc_aff_1 OR lau_doc.parent_id = :scope_j_doc_aff_2)
+                            )
+                        )
+                    )
+                )
+                OR (
+                    a.document_id IS NULL
+                    AND (
+                        au_log.id = :scope_j_log_1
+                        OR au_log.parent_id = :scope_j_log_2
+                        OR (
+                            l.id IS NOT NULL
+                            AND EXISTS (
+                                SELECT 1
+                                FROM lecturer_affiliations la_log
+                                JOIN academic_units lau_log ON lau_log.id = la_log.academic_unit_id
+                                WHERE la_log.lecturer_id = l.id
+                                  AND (lau_log.id = :scope_j_log_aff_1 OR lau_log.parent_id = :scope_j_log_aff_2)
+                            )
+                        )
+                    )
+                )
+            )";
+        } else {
+            if ($unitId <= 0 || $jurusanId <= 0) {
+                return '1 = 0';
+            }
+            $bindings['scope_p_doc_unit']  = $unitId;
+            $bindings['scope_p_doc_j1']    = $jurusanId;
+            $bindings['scope_p_doc_j2']    = $jurusanId;
+            $bindings['scope_p_doc_aff_1'] = $jurusanId;
+            $bindings['scope_p_doc_aff_2'] = $jurusanId;
+            $bindings['scope_p_log_unit']  = $unitId;
+            $bindings['scope_p_log_j1']    = $jurusanId;
+            $bindings['scope_p_log_j2']    = $jurusanId;
+            $bindings['scope_p_log_aff_1'] = $jurusanId;
+            $bindings['scope_p_log_aff_2'] = $jurusanId;
+
+            $unitClause = "(
+                (
+                    a.document_id IS NOT NULL
+                    AND (
+                        (d.applicant_type IN ('mahasiswa', 'unit_internal') AND au_doc.id = :scope_p_doc_unit)
+                        OR (
+                            d.applicant_type = 'dosen'
+                            AND (
+                                au_doc.id = :scope_p_doc_j1
+                                OR au_doc.parent_id = :scope_p_doc_j2
+                                OR (
+                                    d_lect.id IS NOT NULL
+                                    AND EXISTS (
+                                        SELECT 1
+                                        FROM lecturer_affiliations la_doc
+                                        JOIN academic_units lau_doc ON lau_doc.id = la_doc.academic_unit_id
+                                        WHERE la_doc.lecturer_id = d_lect.id
+                                          AND (lau_doc.id = :scope_p_doc_aff_1 OR lau_doc.parent_id = :scope_p_doc_aff_2)
+                                    )
+                                )
+                            )
+                        )
+                    )
+                )
+                OR (
+                    a.document_id IS NULL
+                    AND (
+                        au_log.id = :scope_p_log_unit
+                        OR (
+                            a.action IN ('SUBMIT_LECTURER_REQUEST', 'CANCEL_LECTURER_REQUEST', 'FULFILL_LECTURER_REQUEST', 'REJECT_LECTURER_REQUEST')
+                            AND (
+                                au_log.id = :scope_p_log_j1
+                                OR au_log.parent_id = :scope_p_log_j2
+                                OR (
+                                    l.id IS NOT NULL
+                                    AND EXISTS (
+                                        SELECT 1
+                                        FROM lecturer_affiliations la_log
+                                        JOIN academic_units lau_log ON lau_log.id = la_log.academic_unit_id
+                                        WHERE la_log.lecturer_id = l.id
+                                          AND (lau_log.id = :scope_p_log_aff_1 OR lau_log.parent_id = :scope_p_log_aff_2)
+                                    )
+                                )
+                            )
+                        )
+                    )
+                )
+            )";
+        }
+
+        $bindings['scope_viewer_uid_1'] = $viewerUserId;
+        $bindings['scope_viewer_uid_2'] = $viewerUserId;
+
+        $excludeMasterAdmin = "COALESCE(u.role, '') <> 'master_admin' AND LOWER(COALESCE(a.action, '')) NOT LIKE 'master_admin.%'";
+        $excludeOtherPrivateCredentials = "NOT (
+            (
+                LOWER(COALESCE(a.action, '')) IN (
+                    'settings.pin_updated',
+                    'settings.signature_updated',
+                    'dosen.settings.pin_updated',
+                    'dosen.settings.signature_updated'
+                )
+                OR LOWER(COALESCE(a.action, '')) LIKE 'settings.%pin%'
+                OR LOWER(COALESCE(a.action, '')) LIKE 'settings.%signature%'
+                OR LOWER(COALESCE(a.action, '')) LIKE 'dosen.settings.%pin%'
+                OR LOWER(COALESCE(a.action, '')) LIKE 'dosen.settings.%signature%'
+            )
+            AND (:scope_viewer_uid_1 <= 0 OR a.user_id IS NULL OR a.user_id <> :scope_viewer_uid_2)
+        )";
+
+        return "({$excludeMasterAdmin}) AND ({$excludeOtherPrivateCredentials}) AND ({$unitClause})";
+    }
+
+    /**
+     * Menghitung total rekam jejak audit nyata per tab dan per sub-filter kategori.
+     * Mendukung pemanggilan getActivityLogCounts($unitScope, $periode) maupun getActivityLogCounts($periode).
+     *
+     * @param array<string, mixed>|string|null $unitScope
+     */
+    public function getActivityLogCounts(array|string|null $unitScope = null, string $periode = '30'): array {
+        if (is_string($unitScope)) {
+            $periode = $unitScope;
+            $unitScope = null;
+        }
+
+        $bindings = [];
+        $where = [];
+        $scopeWhere = $this->buildStaffScopeWhere($unitScope, $bindings);
+        if ($scopeWhere !== null) {
+            $where[] = $scopeWhere;
+        }
+        if ($periode !== 'semua') {
+            $days = ($periode === '7') ? 7 : (($periode === '90') ? 90 : 30);
+            $where[] = "a.created_at >= NOW() - INTERVAL '{$days} days'";
+        }
+        $whereSql = $where !== [] ? ' WHERE ' . implode(' AND ', $where) : '';
         $flowActionsSql = self::FLOW_MUTATION_ACTIONS_SQL;
 
         $sql = "
@@ -68,7 +266,7 @@ class AuditLog extends Model {
 
                 COUNT(CASE WHEN (
                     d.route_type = 'langsung_dosen'
-                    OR a.action IN ('SUBMIT_LECTURER_REQUEST', 'CANCEL_LECTURER_REQUEST', 'FULFILL_LECTURER_REQUEST')
+                    OR a.action IN ('SUBMIT_LECTURER_REQUEST', 'CANCEL_LECTURER_REQUEST', 'FULFILL_LECTURER_REQUEST', 'REJECT_LECTURER_REQUEST')
                 ) THEN 1 END) AS count_dosen,
 
                 COUNT(CASE WHEN (
@@ -101,11 +299,16 @@ class AuditLog extends Model {
                 ) THEN 1 END) AS count_alur_default
 
             FROM {$this->table} a
-            LEFT JOIN documents d ON a.document_id = d.id
-            {$periodeWhere}
+            {$this->buildStaffScopeJoins()}
+            {$whereSql}
         ";
 
-        $res = $this->db->query($sql)->fetch(PDO::FETCH_ASSOC) ?: [];
+        $stmt = $this->db->prepare($sql);
+        foreach ($bindings as $key => $val) {
+            $stmt->bindValue(":{$key}", $val);
+        }
+        $stmt->execute();
+        $res = $stmt->fetch(PDO::FETCH_ASSOC) ?: [];
 
         $countAktivitas = (int)($res['count_aktivitas'] ?? 0);
         $countPengajuan = (int)($res['count_pengajuan'] ?? 0);
@@ -136,24 +339,29 @@ class AuditLog extends Model {
 
     /**
      * Mengambil daftar pelaku nyata yang tercatat dalam audit_logs untuk dropdown filter.
+     *
+     * @param array<string, mixed>|null $unitScope
      */
-    public function getDistinctActors(): array {
-        $stmt = $this->db->query("
+    public function getDistinctActors(?array $unitScope = null): array {
+        $bindings = [];
+        $scopeWhere = $this->buildStaffScopeWhere($unitScope, $bindings);
+        $whereSql = 'WHERE u.id IS NOT NULL' . ($scopeWhere !== null ? " AND ({$scopeWhere})" : '');
+
+        $stmt = $this->db->prepare("
             SELECT DISTINCT
                 COALESCE(st.name, l.name, s.name, adm.name, u.email, 'Sistem') AS name,
                 u.role,
                 s.service_category AS staff_service_category,
                 s_au.type AS staff_unit_type
             FROM {$this->table} a
-            LEFT JOIN users u ON a.user_id = u.id
-            LEFT JOIN students st ON u.id = st.user_id
-            LEFT JOIN lecturers l ON u.id = l.user_id
-            LEFT JOIN staff s ON u.id = s.user_id
-            LEFT JOIN academic_units s_au ON s.academic_unit_id = s_au.id
-            LEFT JOIN admins adm ON u.id = adm.user_id
-            WHERE u.id IS NOT NULL
+            {$this->buildStaffScopeJoins()}
+            {$whereSql}
             ORDER BY name ASC
         ");
+        foreach ($bindings as $key => $val) {
+            $stmt->bindValue(":{$key}", $val);
+        }
+        $stmt->execute();
 
         $actors = $stmt->fetchAll(PDO::FETCH_ASSOC) ?: [];
         $result = [];
@@ -188,6 +396,12 @@ class AuditLog extends Model {
 
         $where = [];
         $bindings = [];
+        $unitScope = isset($params['unitScope']) && is_array($params['unitScope']) ? $params['unitScope'] : null;
+
+        $scopeWhere = $this->buildStaffScopeWhere($unitScope, $bindings);
+        if ($scopeWhere !== null) {
+            $where[] = $scopeWhere;
+        }
 
         // 1. Klausa Tab & Subfilter
         if ($tab === 'aktivitas') {
@@ -211,7 +425,7 @@ class AuditLog extends Model {
                 $where[] = "(a.document_id IS NULL AND (a.changes_json IS NULL OR a.changes_json NOT LIKE '%per_dokumen%'))";
             }
         } elseif ($tab === 'dosen') {
-            $where[] = "(d.route_type = 'langsung_dosen' OR a.action IN ('SUBMIT_LECTURER_REQUEST', 'CANCEL_LECTURER_REQUEST', 'FULFILL_LECTURER_REQUEST'))";
+            $where[] = "(d.route_type = 'langsung_dosen' OR a.action IN ('SUBMIT_LECTURER_REQUEST', 'CANCEL_LECTURER_REQUEST', 'FULFILL_LECTURER_REQUEST', 'REJECT_LECTURER_REQUEST'))";
         } elseif ($tab === 'pengaturan') {
             $where[] = "(a.action LIKE 'settings.%' OR a.action LIKE 'dosen.settings.%' OR a.action LIKE '%config%' OR a.action LIKE '%setting%' OR a.action LIKE '%format%' OR a.action LIKE '%position%' OR a.action LIKE '%template%' OR a.action IN ('UPDATE_LETTER_FORMAT', 'UPDATE_SLA', 'POSITION_CHANGED', 'CHANGE_POSITION', 'UPDATE_POSITION', 'TEMPLATE_UPDATED'))";
         }
@@ -240,15 +454,11 @@ class AuditLog extends Model {
         $whereSql = !empty($where) ? 'WHERE ' . implode(' AND ', $where) : '';
 
         // Hitung total baris terfilter
+        $joinsSql = $this->buildStaffScopeJoins();
         $countSql = "
             SELECT COUNT(a.id)
             FROM {$this->table} a
-            LEFT JOIN users u ON a.user_id = u.id
-            LEFT JOIN students st ON u.id = st.user_id
-            LEFT JOIN lecturers l ON u.id = l.user_id
-            LEFT JOIN staff s ON u.id = s.user_id
-            LEFT JOIN admins adm ON u.id = adm.user_id
-            LEFT JOIN documents d ON a.document_id = d.id
+            {$joinsSql}
             {$whereSql}
         ";
         $stmtCount = $this->db->prepare($countSql);
@@ -284,13 +494,7 @@ class AuditLog extends Model {
                 d.status AS doc_status,
                 (SELECT l2.name FROM document_approval_steps das2 JOIN users u2 ON das2.approver_user_id = u2.id JOIN lecturers l2 ON u2.id = l2.user_id WHERE das2.document_id = d.id AND (das2.action_type = 'sign' OR das2.step_order = 1) ORDER BY (CASE WHEN das2.action_type = 'sign' THEN 0 ELSE 1 END) ASC, das2.step_order ASC, das2.id ASC LIMIT 1) AS dosen_tujuan
             FROM {$this->table} a
-            LEFT JOIN users u ON a.user_id = u.id
-            LEFT JOIN students st ON u.id = st.user_id
-            LEFT JOIN lecturers l ON u.id = l.user_id
-            LEFT JOIN staff s ON u.id = s.user_id
-            LEFT JOIN academic_units s_au ON s.academic_unit_id = s_au.id
-            LEFT JOIN admins adm ON u.id = adm.user_id
-            LEFT JOIN documents d ON a.document_id = d.id
+            {$joinsSql}
             {$whereSql}
             ORDER BY a.created_at DESC, a.id DESC
             LIMIT :limit OFFSET :offset

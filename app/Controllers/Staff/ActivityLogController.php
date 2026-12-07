@@ -7,6 +7,7 @@ use Core\Controller;
 use Core\Request;
 use Core\Response;
 use App\Models\AuditLog;
+use App\Models\StaffSubmission;
 
 /**
  * ActivityLogController
@@ -15,15 +16,31 @@ use App\Models\AuditLog;
  */
 class ActivityLogController extends Controller {
     private AuditLog $auditLogModel;
+    private StaffSubmission $staffSubmissionModel;
 
     public function __construct() {
         $this->auditLogModel = new AuditLog();
+        $this->staffSubmissionModel = new StaffSubmission();
     }
 
     /**
      * Halaman tabel riwayat dan log aktivitas
      */
     public function index(Request $request, Response $response): void {
+        $currentUser = $this->requireAuthenticatedRole($request, $response, 'staff_tu');
+        if ($currentUser === null) {
+            return;
+        }
+
+        $viewerUserId = (int) ($currentUser['id'] ?? 0);
+        $ctx = $this->staffSubmissionModel->staffContext($viewerUserId);
+        $unitScope = [
+            'unit_id'        => (int) ($ctx['unit_id'] ?? 0),
+            'unit_type'      => (string) ($ctx['unit_type'] ?? 'prodi'),
+            'jurusan_id'     => (int) ($ctx['jurusan_id'] ?? 0),
+            'viewer_user_id' => $viewerUserId,
+        ];
+
         $tab = (string)$request->get('tab', 'aktivitas');
         if (!in_array($tab, ['aktivitas', 'alur', 'dosen', 'pengaturan'], true)) {
             $tab = 'aktivitas';
@@ -43,24 +60,25 @@ class ActivityLogController extends Controller {
         $page = max(1, (int)$request->get('page', 1));
         $perPage = 7;
 
-        // Ambil data agregasi jumlah baris riil dari basis data sesuai filter periode
-        $counts = $this->auditLogModel->getActivityLogCounts($periode);
+        // Ambil data agregasi jumlah baris riil dari basis data sesuai cakupan unit, peran, dan filter periode
+        $counts = $this->auditLogModel->getActivityLogCounts($unitScope, $periode);
         $badgeCounts = $counts['badgeCounts'];
         $subfilterCountsAktivitas = $counts['subfilterCountsAktivitas'];
         $subfilterCountsAlur = $counts['subfilterCountsAlur'];
 
-        // Ambil daftar pelaku nyata untuk dropdown filter
-        $pelakuList = $this->auditLogModel->getDistinctActors();
+        // Ambil daftar pelaku nyata dalam cakupan untuk dropdown filter
+        $pelakuList = $this->auditLogModel->getDistinctActors($unitScope);
 
         // Ambil data log terfilter dan terpaginasi langsung via database
         $filtered = $this->auditLogModel->getFilteredLogs([
-            'tab'     => $tab,
-            'subtab'  => $subtab,
-            'search'  => $search,
-            'periode' => $periode,
-            'pelaku'  => $pelaku,
-            'page'    => $page,
-            'perPage' => $perPage,
+            'tab'       => $tab,
+            'subtab'    => $subtab,
+            'search'    => $search,
+            'periode'   => $periode,
+            'pelaku'    => $pelaku,
+            'page'      => $page,
+            'perPage'   => $perPage,
+            'unitScope' => $unitScope,
         ]);
 
         $totalFiltered = $filtered['totalFiltered'];
@@ -72,12 +90,11 @@ class ActivityLogController extends Controller {
         $startRow = $totalFiltered > 0 ? ($offset + 1) : 0;
         $endRow = min($offset + $perPage, $totalFiltered);
 
-        // Identitas peran dan unit dinamis staf login
-        $currentUser = auth_user();
-        $unitType = $currentUser['academic_unit_type'] ?? 'prodi';
-        $unitName = $currentUser['unit_name'] ?? (($unitType === 'jurusan') ? 'Teknik Informatika & Komputer' : 'Teknik Informatika');
+        // Identitas peran dan unit dinamis staf login (tanpa fallback unit hardcoded)
+        $unitType = (string) ($ctx['unit_type'] ?? ($currentUser['academic_unit_type'] ?? 'prodi'));
+        $unitName = trim((string) ($ctx['unit_name'] ?? ($currentUser['unit_name'] ?? '')));
         $roleTitle = ($unitType === 'jurusan') ? 'Admin Jurusan' : 'Admin Prodi';
-        $staffRoleBadge = "{$roleTitle} {$unitName}";
+        $staffRoleBadge = $unitName !== '' ? "{$roleTitle} {$unitName}" : $roleTitle;
 
         $this->render('staff.activity-logs.index', [
             'title'                    => 'Riwayat dan Log',

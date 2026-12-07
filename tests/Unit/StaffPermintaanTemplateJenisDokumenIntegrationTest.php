@@ -153,8 +153,8 @@ class StaffPermintaanTemplateJenisDokumenIntegrationTest {
             throw new RuntimeException("Metrik 'selesai_bulan_ini' harus minimal 1 berdasarkan seeder. Aktual: " . $metrics['selesai_bulan_ini']);
         }
 
-        // 3. Verifikasi filter tab status pada view
-        $expectedTabs = ['semua_aktif', 'baru', 'diproses', 'menunggu_info', 'selesai', 'dialihkan'];
+        // 3. Verifikasi filter tab status pada view (menunggu_info disembunyikan sesuai keputusan desain)
+        $expectedTabs = ['semua_aktif', 'baru', 'diproses', 'selesai', 'dialihkan'];
         foreach ($expectedTabs as $tab) {
             if (stripos($viewContent, "status={$tab}") === false && stripos($viewContent, "'{$tab}'") === false && stripos($viewContent, "\"{$tab}\"") === false) {
                 throw new RuntimeException("Tab filter '{$tab}' tidak ditemukan pada view index permintaan dosen.");
@@ -286,6 +286,9 @@ class StaffPermintaanTemplateJenisDokumenIntegrationTest {
         }
 
         $createContent = file_get_contents($createFile);
+        $routeBuilderFile = BASE_PATH . '/app/Views/staff/document-types/_route-builder.php';
+        $routeBuilderContent = file_exists($routeBuilderFile) ? (string) file_get_contents($routeBuilderFile) : '';
+        $combinedFormContent = $createContent . "\n" . $routeBuilderContent;
         if (stripos($createContent, 'doc-type-grid') === false) {
             throw new RuntimeException("Layout grid 2-kolom (.doc-type-grid) tidak ditemukan pada create jenis dokumen.");
         }
@@ -294,10 +297,10 @@ class StaffPermintaanTemplateJenisDokumenIntegrationTest {
         }
 
         // 4. Verifikasi komponen validasi Figma (route-mismatch-banner & invalid-route-card / route-invalid-banner)
-        if (stripos($createContent, 'route-mismatch-banner') === false && stripos($createContent, 'placeholder-mismatch-banner') === false) {
+        if (stripos($combinedFormContent, 'route-mismatch-banner') === false && stripos($combinedFormContent, 'placeholder-mismatch-banner') === false) {
             throw new RuntimeException("Banner ketidakcocokan penanda tidak ditemukan pada form jenis dokumen.");
         }
-        if (stripos($createContent, 'route-invalid-banner') === false && stripos($createContent, 'route-step-card-error') === false) {
+        if (stripos($combinedFormContent, 'route-invalid-banner') === false && stripos($combinedFormContent, 'route-step-card-error') === false) {
             throw new RuntimeException("Banner alur tidak valid tidak ditemukan pada form jenis dokumen.");
         }
 

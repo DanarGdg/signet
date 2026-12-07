@@ -419,6 +419,10 @@ CREATE TABLE document_templates (
     document_type_id INT NOT NULL,
     academic_unit_id INT NULL,
     name VARCHAR(150) NOT NULL,
+    category_label VARCHAR(50) NULL CHECK (
+        category_label IS NULL
+        OR category_label IN ('Magang', 'Undangan', 'Peminjaman', 'Kegiatan', 'Internal', 'Keterangan', 'Akademik', 'Umum')
+    ),
     description TEXT NULL,
     file_path VARCHAR(500) NOT NULL,
     version INT NOT NULL DEFAULT 1,
@@ -442,6 +446,7 @@ COMMENT ON TABLE document_templates IS 'Master berkas formulir dan template sura
 COMMENT ON COLUMN document_templates.document_type_id IS 'Relasi ke jenis dokumen';
 COMMENT ON COLUMN document_templates.academic_unit_id IS 'NULL/Jurusan = Global; Prodi = Lokal';
 COMMENT ON COLUMN document_templates.name IS 'Nama formulir template surat';
+COMMENT ON COLUMN document_templates.category_label IS 'Kategori fungsional katalog template (Magang, Undangan, Peminjaman, Kegiatan, Internal, Keterangan, Akademik, Umum)';
 COMMENT ON COLUMN document_templates.description IS 'Petunjuk pengisian template';
 COMMENT ON COLUMN document_templates.file_path IS 'Path berkas template aktif (DOCX/PDF)';
 COMMENT ON COLUMN document_templates.version IS 'Nomor versi aktif saat ini';

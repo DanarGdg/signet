@@ -7,6 +7,9 @@ use App\Models\AuditLog;
 use Core\Database;
 use PDO;
 use RuntimeException;
+use Tests\Support\TestDbCleanup;
+
+require_once dirname(__DIR__) . '/Support/TestDbCleanup.php';
 
 class StaffActivityLogTest {
     private AuditLog $auditLogModel;
@@ -549,12 +552,14 @@ class StaffActivityLogTest {
                             ]);
                         }
                     }
-                    $this->db->prepare("UPDATE documents SET status = :st, current_step = :cs, is_route_customized = :rc WHERE id = :id")->execute([
-                        'st' => $origDoc['status'],
-                        'cs' => $origDoc['current_step'],
-                        'rc' => $origDoc['is_route_customized'],
-                        'id' => $docId,
-                    ]);
+                    TestDbCleanup::runInMaintenance($this->db, static function (PDO $pdo) use ($origDoc, $docId): void {
+                        $pdo->prepare("UPDATE documents SET status = :st, current_step = :cs, is_route_customized = :rc WHERE id = :id")->execute([
+                            'st' => $origDoc['status'],
+                            'cs' => $origDoc['current_step'],
+                            'rc' => $origDoc['is_route_customized'],
+                            'id' => $docId,
+                        ]);
+                    });
                     $this->db->exec("DELETE FROM notifications WHERE document_id = {$docId} AND title = 'Dokumen Masuk' AND created_at >= NOW() - INTERVAL '1 minute'");
                 }
             }

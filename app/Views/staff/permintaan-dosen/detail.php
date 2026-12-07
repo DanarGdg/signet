@@ -11,7 +11,11 @@
  * @var array $user
  */
 
-$isSentDirectly = !empty($item['is_sent_without_official']) || ($item['status'] ?? '') === 'selesai';
+$currentStatus = strtolower((string) ($item['status'] ?? 'baru'));
+$isSentDirectly = !empty($item['is_sent_without_official']);
+$isCompleted = ($currentStatus === 'selesai');
+$isCompletedOfficial = $isCompleted && !$isSentDirectly;
+$isFinal = \App\Models\PermintaanDosen::isFinalStatus($currentStatus);
 $code = $item['request_code'] ?? '-';
 $title = $item['title'] ?? '-';
 $category = $item['document_type_category'] ?? ($item['document_type_name'] ?? 'Umum');
@@ -69,7 +73,6 @@ $attachments = $item['attachments'] ?? [];
                 <span>·</span>
                 <span>Diminta <?= e($createdAt) ?></span>
                 <?php
-                $currentStatus = $item['status'] ?? 'baru';
                 $statusConfig = [
                     'baru'          => ['label' => 'Baru',          'bg' => '#F1F5F9', 'color' => '#475569', 'border' => '#CBD5E1'],
                     'diproses'      => ['label' => 'Diproses',      'bg' => '#E6F4F8', 'color' => '#0C7D9E', 'border' => '#BAE6FD'],
@@ -254,9 +257,9 @@ $attachments = $item['attachments'] ?? [];
                             </div>
                             <div>
                                 <?php
-                                $attDownloadPath = base_url(ltrim($att['file_path'] ?? ('uploads/permintaan_dosen/' . $att['file_name']), '/\\'));
+                                $attDownloadPath = base_url('/staff/permintaan-dosen/' . (int) ($item['id'] ?? 0) . '/lampiran/' . (int) ($att['id'] ?? 0) . '/download');
                                 ?>
-                                <a href="<?= e($attDownloadPath) ?>" download="<?= e($att['file_name']) ?>" target="_blank" style="display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; color: #0C7D9E; text-decoration: none;">
+                                <a href="<?= e($attDownloadPath) ?>" style="display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; color: #0C7D9E; text-decoration: none;">
                                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                                         <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
                                         <polyline points="7 10 12 15 17 10"></polyline>
@@ -283,7 +286,7 @@ $attachments = $item['attachments'] ?? [];
                     <div style="position: absolute; left: 10px; top: 10px; bottom: 20px; width: 2px; background: #E2E8F0;"></div>
 
                     <?php if ($isSentDirectly): ?>
-                        <!-- 3 Steps: All checked (Foto 5) -->
+                        <!-- 3 Steps: All checked (Foto 5 — Kirim Langsung Tanpa Dokumen Resmi) -->
                         <!-- Step 1: Diminta -->
                         <div style="position: relative; margin-bottom: 24px;">
                             <div style="position: absolute; left: -28px; top: 0; width: 22px; height: 22px; border-radius: 50%; background: #0C7D9E; color: #FFFFFF; display: flex; align-items: center; justify-content: center; font-size: 11px;">
@@ -311,11 +314,48 @@ $attachments = $item['attachments'] ?? [];
                             </div>
                             <div style="font-size: 13px; font-weight: 700; color: #1E293B;">Terkirim ke dosen</div>
                             <div style="font-size: 12px; color: #64748B; margin-top: 2px;">Dikirim langsung, tanpa tanda tangan pejabat</div>
-                            <div style="font-size: 11px; color: #94A3B8; margin-top: 1px;"><?= e($sentDate) ?></div>
+                            <div style="font-size: 11px; color: #94A3B8; margin-top: 1px;"><?= e($sentDate ?? '-') ?></div>
+                        </div>
+
+                    <?php elseif ($isCompletedOfficial): ?>
+                        <!-- 4 Steps: All checked (Selesai melalui jalur Dokumen Resmi — ADR-0007) -->
+                        <?php $completedOfficialDate = !empty($item['updated_at']) ? date('j F Y', strtotime((string) $item['updated_at'])) : ($sentDate ?? '-'); ?>
+                        <div style="position: relative; margin-bottom: 24px;">
+                            <div style="position: absolute; left: -28px; top: 0; width: 22px; height: 22px; border-radius: 50%; background: #0C7D9E; color: #FFFFFF; display: flex; align-items: center; justify-content: center; font-size: 11px;">
+                                &#10003;
+                            </div>
+                            <div style="font-size: 13px; font-weight: 700; color: #1E293B;">Diminta</div>
+                            <div style="font-size: 12px; color: #64748B; margin-top: 2px;"><?= e($requesterName) ?></div>
+                            <div style="font-size: 11px; color: #94A3B8; margin-top: 1px;"><?= e($createdAt) ?></div>
+                        </div>
+
+                        <div style="position: relative; margin-bottom: 24px;">
+                            <div style="position: absolute; left: -28px; top: 0; width: 22px; height: 22px; border-radius: 50%; background: #0C7D9E; color: #FFFFFF; display: flex; align-items: center; justify-content: center; font-size: 11px;">
+                                &#10003;
+                            </div>
+                            <div style="font-size: 13px; font-weight: 700; color: #1E293B;">Diproses TU</div>
+                            <div style="font-size: 12px; color: #64748B; margin-top: 2px;"><?= e($staffName) ?></div>
+                        </div>
+
+                        <div style="position: relative; margin-bottom: 24px;">
+                            <div style="position: absolute; left: -28px; top: 0; width: 22px; height: 22px; border-radius: 50%; background: #0C7D9E; color: #FFFFFF; display: flex; align-items: center; justify-content: center; font-size: 11px;">
+                                &#10003;
+                            </div>
+                            <div style="font-size: 13px; font-weight: 700; color: #1E293B;">Surat diajukan</div>
+                            <div style="font-size: 12px; color: #64748B; margin-top: 2px;">Melalui jalur pengajuan dokumen resmi</div>
+                        </div>
+
+                        <div style="position: relative;">
+                            <div style="position: absolute; left: -28px; top: 0; width: 22px; height: 22px; border-radius: 50%; background: #059669; color: #FFFFFF; display: flex; align-items: center; justify-content: center; font-size: 11px;">
+                                &#10003;
+                            </div>
+                            <div style="font-size: 13px; font-weight: 700; color: #1E293B;">Selesai</div>
+                            <div style="font-size: 12px; color: #059669; margin-top: 2px;">Dokumen resmi telah disahkan</div>
+                            <div style="font-size: 11px; color: #94A3B8; margin-top: 1px;"><?= e($completedOfficialDate) ?></div>
                         </div>
 
                     <?php else: ?>
-                        <!-- 4 Steps: In progress (Foto 3) -->
+                        <!-- 4 Steps: In progress / Dialihkan -->
                         <!-- Step 1: Diminta (Done) -->
                         <div style="position: relative; margin-bottom: 24px;">
                             <div style="position: absolute; left: -28px; top: 0; width: 22px; height: 22px; border-radius: 50%; background: #0C7D9E; color: #FFFFFF; display: flex; align-items: center; justify-content: center; font-size: 11px;">
@@ -333,13 +373,20 @@ $attachments = $item['attachments'] ?? [];
                             </div>
                             <div style="font-size: 13px; font-weight: 700; color: #1E293B;">Diproses TU</div>
                             <div style="font-size: 12px; color: #64748B; margin-top: 2px;"><?= e($staffName) ?></div>
-                            <div style="font-size: 11px; color: #94A3B8; margin-top: 1px;">Menunggu</div>
+                            <div style="font-size: 11px; color: #94A3B8; margin-top: 1px;"><?= $currentStatus === 'dialihkan' ? 'Dialihkan / Ditolak' : 'Menunggu' ?></div>
                         </div>
 
-                        <!-- Step 3: Surat diajukan (Pending) -->
+                        <!-- Step 3: Surat diajukan -->
                         <div style="position: relative; margin-bottom: 24px;">
-                            <div style="position: absolute; left: -28px; top: 0; width: 22px; height: 22px; border-radius: 50%; background: #FFFFFF; border: 2px solid #CBD5E1;"></div>
-                            <div style="font-size: 13px; font-weight: 500; color: #64748B;">Surat diajukan</div>
+                            <?php if (!empty($item['related_document'])): ?>
+                                <div style="position: absolute; left: -28px; top: 0; width: 22px; height: 22px; border-radius: 50%; background: #0C7D9E; color: #FFFFFF; display: flex; align-items: center; justify-content: center; font-size: 11px;">
+                                    &#10003;
+                                </div>
+                                <div style="font-size: 13px; font-weight: 700; color: #1E293B;">Surat diajukan</div>
+                            <?php else: ?>
+                                <div style="position: absolute; left: -28px; top: 0; width: 22px; height: 22px; border-radius: 50%; background: #FFFFFF; border: 2px solid #CBD5E1;"></div>
+                                <div style="font-size: 13px; font-weight: 500; color: #64748B;">Surat diajukan</div>
+                            <?php endif; ?>
                         </div>
 
                         <!-- Step 4: Selesai (Pending) -->
@@ -351,9 +398,9 @@ $attachments = $item['attachments'] ?? [];
                 </div>
             </div>
 
-            <!-- Card 2: Tindakan OR Surat Terkirim -->
+            <!-- Card 2: Tindakan OR Surat Terkirim OR Surat Resmi Selesai -->
             <?php if ($isSentDirectly): ?>
-                <!-- Surat Terkirim (Foto 5) -->
+                <!-- Surat Terkirim (Foto 5 — Kirim Langsung Tanpa Dokumen Resmi) -->
                 <div style="background: #FFFFFF; border: 1px solid #DDE3EC; border-radius: 6px; padding: 24px; box-shadow: 0px 1px 2px rgba(0, 0, 0, 0.05);">
                     <h2 style="font-size: 16px; font-weight: 700; color: #1E293B; margin: 0 0 16px 0;">Surat terkirim</h2>
 
@@ -367,24 +414,26 @@ $attachments = $item['attachments'] ?? [];
                         </span>
                     </div>
 
+                    <?php
+                    $sentExtLabel = strtoupper(pathinfo((string) ($sentFileName ?? 'PDF'), PATHINFO_EXTENSION) ?: 'PDF');
+                    $sentDownloadPath = base_url('/staff/permintaan-dosen/' . (int) ($item['id'] ?? 0) . '/sent-file/download');
+                    ?>
                     <div style="display: flex; align-items: center; justify-content: space-between; padding: 12px 14px; border: 1px solid #E2E8F0; border-radius: 6px; background: #FFFFFF; margin-bottom: 12px;">
                         <div style="display: flex; align-items: center; gap: 10px; min-width: 0;">
-                            <?php $sentExtLabel = strtoupper(pathinfo((string) $sentFileName, PATHINFO_EXTENSION) ?: 'PDF'); ?>
-                            <div style="width: 28px; height: 28px; border-radius: 4px; background: #FEE2E2; color: #DC2626; display: flex; align-items: center; justify-content: center; font-size: 9px; font-weight: 700; flex-shrink: 0;">
+                            <div style="width: 32px; height: 28px; border-radius: 4px; background: #FEE2E2; color: #DC2626; display: flex; align-items: center; justify-content: center; font-size: 9px; font-weight: 700; flex-shrink: 0;">
                                 <?= e($sentExtLabel) ?>
                             </div>
                             <div style="min-width: 0;">
                                 <div style="font-size: 12px; font-weight: 600; color: #1E293B; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
-                                    <?= e($sentFileName) ?>
+                                    <?= e($sentFileName ?? 'Berkas terkirim') ?>
                                 </div>
-                                <div style="font-size: 11px; color: #64748B;"><?= e($sentFileSize) ?></div>
+                                <?php if ($sentFileSize !== null): ?>
+                                    <div style="font-size: 11px; color: #64748B;"><?= e($sentFileSize) ?></div>
+                                <?php endif; ?>
                             </div>
                         </div>
                         <div>
-                            <?php
-                            $sentDownloadPath = base_url(ltrim($item['sent_file_path'] ?? ('uploads/permintaan_dosen/selesai/' . $sentFileName), '/\\'));
-                            ?>
-                            <a href="<?= e($sentDownloadPath) ?>" download="<?= e($sentFileName) ?>" target="_blank" style="font-size: 12px; font-weight: 600; color: #0C7D9E; text-decoration: none;">
+                            <a href="<?= e($sentDownloadPath) ?>" style="font-size: 12px; font-weight: 600; color: #0C7D9E; text-decoration: none;">
                                 Unduh
                             </a>
                         </div>
@@ -392,6 +441,41 @@ $attachments = $item['attachments'] ?? [];
 
                     <p style="font-size: 12px; color: #64748B; margin: 0; line-height: 1.4;">
                         Tanpa nomor dokumen dan QR verifikasi. Tercatat di Riwayat dan Log.
+                    </p>
+                </div>
+            <?php elseif ($isCompletedOfficial): ?>
+                <!-- Selesai lewat jalur Dokumen Resmi (is_sent_without_official = 0) -->
+                <div style="background: #FFFFFF; border: 1px solid #A7F3D0; border-radius: 6px; padding: 24px; box-shadow: 0px 1px 2px rgba(0, 0, 0, 0.05);">
+                    <h2 style="font-size: 16px; font-weight: 700; color: #059669; margin: 0 0 12px 0;">Permintaan selesai</h2>
+
+                    <div style="margin-bottom: 12px;">
+                        <span style="display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 4px; font-size: 11px; font-weight: 600; background: #ECFDF5; color: #059669; border: 1px solid #A7F3D0;">
+                            <span>&#10003;</span>
+                            <span>Disahkan melalui Dokumen Resmi</span>
+                        </span>
+                    </div>
+
+                    <?php if (!empty($item['document_number'])): ?>
+                        <div style="background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 4px; padding: 10px 12px; font-size: 12px; color: #1E293B; margin-bottom: 12px;">
+                            <div style="color: #64748B; font-size: 11px; margin-bottom: 2px;">Nomor Surat Resmi</div>
+                            <div style="font-weight: 700; font-family: monospace;"><?= e((string) $item['document_number']) ?></div>
+                        </div>
+                    <?php endif; ?>
+
+                    <?php if (!empty($item['related_document']['id'])): ?>
+                        <a href="<?= e(base_url('/documents/download/' . (int) $item['related_document']['id'])) ?>"
+                           style="display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; padding: 10px 16px; background: #0C7D9E; color: #FFFFFF; font-size: 13px; font-weight: 600; border-radius: 4px; text-decoration: none; box-sizing: border-box; margin-bottom: 10px;">
+                            <span>Unduh Dokumen Sah</span>
+                        </a>
+                    <?php elseif (!empty($item['sent_file_path'])): ?>
+                        <a href="<?= e(base_url('/staff/permintaan-dosen/' . (int) ($item['id'] ?? 0) . '/sent-file/download')) ?>"
+                           style="display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; padding: 10px 16px; background: #0C7D9E; color: #FFFFFF; font-size: 13px; font-weight: 600; border-radius: 4px; text-decoration: none; box-sizing: border-box; margin-bottom: 10px;">
+                            <span>Unduh Surat Hasil</span>
+                        </a>
+                    <?php endif; ?>
+
+                    <p style="font-size: 12px; color: #64748B; margin: 0; line-height: 1.4;">
+                        Tiket ini telah selesai melalui pengesahan dokumen resmi sehingga tindakan pemrosesan ulang dinonaktifkan.
                     </p>
                 </div>
             <?php elseif ($currentStatus === 'dialihkan'): ?>
@@ -518,11 +602,8 @@ $attachments = $item['attachments'] ?? [];
     </div>
 </div>
 
+<?php if (!$isFinal): ?>
 <!-- Modal: Kirim Langsung ke Dosen (Foto 4 / Figma Frame #300:18378) -->
-<?php
-$cleanTitle = preg_replace('/[^a-zA-Z0-9_-]/', '_', (string)($title ?? 'Surat_Permintaan_Dosen'));
-$defaultFinalName = trim($cleanTitle, '_') . '_Final.pdf';
-?>
 <div id="sendModal" class="modal-overlay" style="display: none; position: fixed; inset: 0; background: rgba(15, 23, 42, 0.5); z-index: 1000; align-items: center; justify-content: center; padding: 16px;">
     <div class="modal-dialog" style="background: #FFFFFF; border-radius: 8px; width: 520px; max-width: 100%; box-shadow: 0 20px 25px -5px rgba(0,0,0,0.1), 0 10px 10px -5px rgba(0,0,0,0.04);">
         <!-- Modal Header -->
@@ -558,36 +639,34 @@ $defaultFinalName = trim($cleanTitle, '_') . '_Final.pdf';
 
                 <!-- Berkas Surat Section -->
                 <div>
-                    <label style="display: block; font-size: 12px; font-weight: 600; color: #475569; margin-bottom: 8px;">
-                        Berkas surat
+                    <label for="modalSentFileInput" style="display: block; font-size: 12px; font-weight: 600; color: #475569; margin-bottom: 8px;">
+                        Berkas surat <span style="color: #DC2626;">*</span>
                     </label>
-                    <input type="file" name="sent_file" id="modalSentFileInput" accept="application/pdf" style="display: none;" onchange="handleModalFileSelect(this)">
-                    <input type="hidden" name="file_name" id="modalFileNameHidden" value="<?= e($defaultFinalName) ?>">
+                    <input type="file" name="sent_file" id="modalSentFileInput" required accept=".pdf,.doc,.docx,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document" style="display: none;" onchange="handleModalFileSelect(this)">
+                    <input type="hidden" name="file_name" id="modalFileNameHidden" value="">
                     
-                    <div style="border: 1px solid #E2E8F0; border-radius: 6px; padding: 12px 14px; background: #FFFFFF; display: flex; align-items: center; justify-content: space-between;">
+                    <div style="border: 1px solid #E2E8F0; border-radius: 6px; padding: 12px 14px; background: #FFFFFF; display: flex; align-items: center; justify-content: space-between; gap: 10px;">
                         <div style="display: flex; align-items: center; gap: 10px; min-width: 0;">
-                            <?php $sentExtLabel = strtoupper(pathinfo((string) $sentFileName, PATHINFO_EXTENSION) ?: 'PDF'); ?>
-                            <div style="width: 28px; height: 28px; border-radius: 4px; background: #FEE2E2; color: #DC2626; display: flex; align-items: center; justify-content: center; font-size: 9px; font-weight: 700; flex-shrink: 0;">
-                                <?= e($sentExtLabel) ?>
+                            <div id="modalFileBadge" style="width: 32px; height: 28px; border-radius: 4px; background: #F1F5F9; color: #64748B; display: flex; align-items: center; justify-content: center; font-size: 9px; font-weight: 700; flex-shrink: 0;">
+                                FILE
                             </div>
                             <div style="min-width: 0;">
-                                <div id="modalFileNameText" style="font-size: 13px; font-weight: 600; color: #1E293B; font-family: monospace; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
-                                    <?= e($defaultFinalName) ?>
+                                <div id="modalFileNameText" style="font-size: 13px; font-weight: 600; color: #64748B; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
+                                    Belum ada berkas dipilih
                                 </div>
-                                <div id="modalFileStatusText" style="display: inline-flex; align-items: center; gap: 4px; font-size: 11px; color: #16A34A; font-weight: 500; margin-top: 2px;">
-                                    <span>&#10003;</span>
-                                    <span>Berkas siap dikirim</span>
+                                <div id="modalFileStatusText" style="display: inline-flex; align-items: center; gap: 4px; font-size: 11px; color: #D97706; font-weight: 500; margin-top: 2px;">
+                                    Pilih berkas surat terlebih dahulu (wajib)
                                 </div>
                             </div>
                         </div>
-                        <div>
-                            <button type="button" onclick="document.getElementById('modalSentFileInput').click()" style="background: none; border: none; font-size: 12px; font-weight: 600; color: #0C7D9E; cursor: pointer; text-decoration: none; font-family: inherit;">
-                                Ganti berkas
+                        <div style="flex-shrink: 0;">
+                            <button type="button" id="modalFilePickBtn" onclick="document.getElementById('modalSentFileInput').click()" style="background: none; border: none; font-size: 12px; font-weight: 600; color: #0C7D9E; cursor: pointer; text-decoration: none; font-family: inherit;">
+                                Pilih berkas
                             </button>
                         </div>
                     </div>
                     <div style="font-size: 11px; color: #94A3B8; margin-top: 6px;">
-                        Format PDF, maksimal 10 MB.
+                        Format PDF, DOC, atau DOCX, maksimal 10 MB.
                     </div>
                 </div>
 
@@ -621,7 +700,7 @@ $defaultFinalName = trim($cleanTitle, '_') . '_Final.pdf';
 
                 <!-- Agreement Checkbox -->
                 <div style="display: flex; align-items: flex-start; gap: 8px;">
-                    <input type="checkbox" id="agreeCheckbox" required onchange="toggleSubmitBtn(this.checked)"
+                    <input type="checkbox" id="agreeCheckbox" required onchange="updateSendSubmitState()"
                            style="margin-top: 3px; cursor: pointer; accent-color: #0C7D9E;">
                     <label for="agreeCheckbox" style="font-size: 12px; color: #1E293B; cursor: pointer; line-height: 1.4;">
                         Saya memahami surat ini dikirim tanpa tanda tangan pejabat.
@@ -691,75 +770,122 @@ $defaultFinalName = trim($cleanTitle, '_') . '_Final.pdf';
 </div>
 
 <script>
-function openSendModal() {
-    const modal = document.getElementById('sendModal');
-    if (modal) {
-        modal.style.display = 'flex';
+function togglePermintaanModal(modalId, shouldOpen) {
+    const modal = document.getElementById(modalId);
+    if (!modal) return;
+    if (shouldOpen) {
+        if (window.SignetModal && typeof window.SignetModal.open === 'function') {
+            window.SignetModal.open(modal);
+        } else {
+            modal.style.display = 'flex';
+            modal.classList.add('active');
+            document.body.classList.add('modal-open');
+        }
+    } else {
+        if (window.SignetModal && typeof window.SignetModal.close === 'function') {
+            window.SignetModal.close(modal);
+        } else {
+            modal.classList.remove('active');
+            modal.style.display = 'none';
+            document.body.classList.remove('modal-open');
+        }
     }
+}
+
+function openSendModal() {
+    togglePermintaanModal('sendModal', true);
+    updateSendSubmitState();
 }
 
 function closeSendModal() {
-    const modal = document.getElementById('sendModal');
-    if (modal) {
-        modal.style.display = 'none';
-    }
+    togglePermintaanModal('sendModal', false);
 }
 
 function openRejectModal() {
-    const modal = document.getElementById('rejectModal');
-    if (modal) {
-        modal.style.display = 'flex';
-    }
+    togglePermintaanModal('rejectModal', true);
 }
 
 function closeRejectModal() {
-    const modal = document.getElementById('rejectModal');
-    if (modal) {
-        modal.style.display = 'none';
-    }
+    togglePermintaanModal('rejectModal', false);
 }
 
-function toggleSubmitBtn(checked) {
+function updateSendSubmitState() {
     const btn = document.getElementById('btnSubmitSend');
-    if (btn) {
-        if (checked) {
-            btn.disabled = false;
-            btn.style.background = '#0C7D9E';
-            btn.style.cursor = 'pointer';
-        } else {
-            btn.disabled = true;
-            btn.style.background = '#94A3B8';
-            btn.style.cursor = 'not-allowed';
-        }
+    const checkbox = document.getElementById('agreeCheckbox');
+    const fileInput = document.getElementById('modalSentFileInput');
+    if (!btn) return;
+
+    const hasFile = Boolean(fileInput && fileInput.files && fileInput.files.length > 0);
+    const isChecked = Boolean(checkbox && checkbox.checked);
+    if (hasFile && isChecked) {
+        btn.disabled = false;
+        btn.style.background = '#0C7D9E';
+        btn.style.cursor = 'pointer';
+    } else {
+        btn.disabled = true;
+        btn.style.background = '#94A3B8';
+        btn.style.cursor = 'not-allowed';
     }
 }
 
 function handleModalFileSelect(input) {
-    if (input.files && input.files[0]) {
+    const nameEl = document.getElementById('modalFileNameText');
+    const statusEl = document.getElementById('modalFileStatusText');
+    const hiddenEl = document.getElementById('modalFileNameHidden');
+    const badgeEl = document.getElementById('modalFileBadge');
+    const pickBtn = document.getElementById('modalFilePickBtn');
+
+    if (input && input.files && input.files[0]) {
         const file = input.files[0];
-        const nameEl = document.getElementById('modalFileNameText');
-        const statusEl = document.getElementById('modalFileStatusText');
-        const hiddenEl = document.getElementById('modalFileNameHidden');
-        if (nameEl) nameEl.textContent = file.name;
-        if (hiddenEl) hiddenEl.value = file.name;
-        if (statusEl) {
-            const sizeKb = Math.round(file.size / 1024);
-            statusEl.innerHTML = '<span>&#10003;</span><span>' + sizeKb + ' KB (Dipilih)</span>';
+        const ext = (file.name.split('.').pop() || 'FILE').toUpperCase();
+        if (nameEl) {
+            nameEl.textContent = file.name;
+            nameEl.style.color = '#1E293B';
+            nameEl.style.fontFamily = 'monospace';
         }
+        if (hiddenEl) hiddenEl.value = file.name;
+        if (badgeEl) {
+            badgeEl.textContent = ext.slice(0, 4);
+            badgeEl.style.background = ext === 'PDF' ? '#FEE2E2' : '#E0F2FE';
+            badgeEl.style.color = ext === 'PDF' ? '#DC2626' : '#0369A1';
+        }
+        if (statusEl) {
+            const sizeLabel = file.size >= 1024 * 1024
+                ? (file.size / (1024 * 1024)).toFixed(1) + ' MB'
+                : Math.max(1, Math.round(file.size / 1024)) + ' KB';
+            statusEl.textContent = '\u2713 ' + sizeLabel + ' (Dipilih)';
+            statusEl.style.color = '#16A34A';
+        }
+        if (pickBtn) pickBtn.textContent = 'Ganti berkas';
+    } else {
+        if (nameEl) {
+            nameEl.textContent = 'Belum ada berkas dipilih';
+            nameEl.style.color = '#64748B';
+            nameEl.style.fontFamily = 'inherit';
+        }
+        if (hiddenEl) hiddenEl.value = '';
+        if (badgeEl) {
+            badgeEl.textContent = 'FILE';
+            badgeEl.style.background = '#F1F5F9';
+            badgeEl.style.color = '#64748B';
+        }
+        if (statusEl) {
+            statusEl.textContent = 'Pilih berkas surat terlebih dahulu (wajib)';
+            statusEl.style.color = '#D97706';
+        }
+        if (pickBtn) pickBtn.textContent = 'Pilih berkas';
     }
+    updateSendSubmitState();
 }
 
-// Close modals when clicking on backdrop
-window.addEventListener('click', function(e) {
-    const sendModal = document.getElementById('sendModal');
-    if (e.target === sendModal) {
+// Close modals on Escape if global modal.js is not loaded
+document.addEventListener('keydown', function(e) {
+    if (e.key === 'Escape' && !(window.SignetModal && typeof window.SignetModal.close === 'function')) {
         closeSendModal();
-    }
-    const rejectModal = document.getElementById('rejectModal');
-    if (e.target === rejectModal) {
         closeRejectModal();
     }
 });
 </script>
+<?php endif; ?>
 
 

@@ -11,6 +11,7 @@ use App\Models\LampiranPermintaanDosen;
 use App\Models\DocumentType;
 use App\Models\AcademicUnit;
 use App\Models\User;
+use App\Helpers\FileUpload;
 use App\Helpers\Session;
 use App\Helpers\Flash;
 
@@ -234,16 +235,12 @@ class MintaSuratController extends Controller {
         $requestId = (int) ($created['id'] ?? 0);
         $requestCode = (string) ($created['request_code'] ?? '');
 
-        // 3. Handling multi-attachment upload berkas
+        // 3. Handling multi-attachment upload berkas (disimpan di luar public/ agar wajib lewat endpoint terautentikasi)
         if (!empty($_FILES['attachments']['name']) && is_array($_FILES['attachments']['name'])) {
-            $publicUploadDir = BASE_PATH . '/public/uploads/permintaan_dosen';
             $storageUploadDir = BASE_PATH . '/storage/uploads/permintaan_dosen';
 
-            if (!is_dir($publicUploadDir)) {
-                @mkdir($publicUploadDir, 0777, true);
-            }
             if (!is_dir($storageUploadDir)) {
-                @mkdir($storageUploadDir, 0777, true);
+                @mkdir($storageUploadDir, 0755, true);
             }
 
             $count = count($_FILES['attachments']['name']);
@@ -254,17 +251,15 @@ class MintaSuratController extends Controller {
                     $ext = strtolower(pathinfo($originalName, PATHINFO_EXTENSION));
 
                     $allowedExts = ['pdf', 'docx', 'doc', 'xlsx', 'xls'];
-                    if (in_array($ext, $allowedExts) && $fileSize <= 10 * 1024 * 1024) {
-                        $safeFileName = time() . '_' . uniqid() . '_' . preg_replace('/[^a-zA-Z0-9_.-]/', '', $originalName);
-                        $targetPublic = $publicUploadDir . '/' . $safeFileName;
+                    if (in_array($ext, $allowedExts, true) && $fileSize > 0 && $fileSize <= 10 * 1024 * 1024) {
+                        $safeFileName = time() . '_' . bin2hex(random_bytes(6)) . '_' . preg_replace('/[^a-zA-Z0-9_.-]/', '', $originalName);
                         $targetStorage = $storageUploadDir . '/' . $safeFileName;
-                        $publicRelPath = 'uploads/permintaan_dosen/' . $safeFileName;
+                        $storageRelPath = 'storage/uploads/permintaan_dosen/' . $safeFileName;
 
-                        if (move_uploaded_file($_FILES['attachments']['tmp_name'][$i], $targetPublic)) {
-                            @copy($targetPublic, $targetStorage);
+                        if (move_uploaded_file($_FILES['attachments']['tmp_name'][$i], $targetStorage)) {
                             $this->lampiranModel->addAttachment($requestId, [
                                 'file_name' => $originalName,
-                                'file_path' => $publicRelPath,
+                                'file_path' => $storageRelPath,
                                 'file_size' => $fileSize,
                                 'file_type' => $ext,
                             ]);
@@ -380,6 +375,84 @@ class MintaSuratController extends Controller {
             \App\Helpers\Flash::set('danger', 'Gagal membatalkan permintaan surat.');
         }
         $response->redirect('/dosen/minta-surat');
+    }
+
+    /**
+     * Mengunduh Lampiran Permintaan Dosen milik dosen pemohon secara terautentikasi
+     * (/dosen/minta-surat/{id}/lampiran/{attachmentId}/download).
+     */
+    public function downloadAttachment(Request $request, Response $response, string $id, string $attachmentId): void {
+        $user = $this->requireAuthenticatedRole($request, $response, 'dosen');
+        if ($user === null) {
+            return;
+        }
+        $userId = (int) $user['id'];
+        $item = $this->requestModel->getDetail($id);
+
+        if (!$item) {
+            $response->setStatusCode(404);
+            $this->render('errors.404', [], 'none');
+            return;
+        }
+
+        if ((int) ($item['requester_id'] ?? 0) !== $userId) {
+            $response->setStatusCode(403);
+            $this->render('errors.403', [], 'none');
+            return;
+        }
+
+        if (!ctype_digit($attachmentId) || (int) $attachmentId <= 0) {
+            $response->setStatusCode(404);
+            $this->render('errors.404', [], 'none');
+            return;
+        }
+
+        $attachment = $this->lampiranModel->getById((int) $attachmentId);
+        if (!$attachment || (int) ($attachment['request_id'] ?? 0) !== (int) $item['id']) {
+            $response->setStatusCode(404);
+            $this->render('errors.404', [], 'none');
+            return;
+        }
+
+        $base = rtrim(BASE_PATH, '/\\');
+        $targetPath = FileUpload::resolveContainedFilePath($attachment['file_path'] ?? null, [
+            $base . '/storage/uploads/permintaan_dosen',
+            $base . '/public/uploads/permintaan_dosen',
+            $base . '/storage/uploads/lr',
+            $base . '/public/uploads/lr',
+        ]);
+        if ($targetPath === null) {
+            $response->setStatusCode(404);
+            $this->render('errors.404', [], 'none');
+            return;
+        }
+
+        $downloadName = trim((string) ($attachment['file_name'] ?? '')) ?: basename($targetPath);
+        $safeName = basename(str_replace(['\\', "\r", "\n", '"'], ['/', '', '', ''], $downloadName)) ?: basename($targetPath);
+        $ext = strtolower(pathinfo($targetPath, PATHINFO_EXTENSION));
+        $mime = match ($ext) {
+            'pdf'  => 'application/pdf',
+            'docx' => 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+            'doc'  => 'application/msword',
+            'xlsx' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            'xls'  => 'application/vnd.ms-excel',
+            'png'  => 'image/png',
+            'jpg', 'jpeg' => 'image/jpeg',
+            default => 'application/octet-stream',
+        };
+
+        $response->setStatusCode(200);
+        if (ob_get_level()) {
+            ob_end_clean();
+        }
+        header('Content-Type: ' . $mime);
+        header('X-Content-Type-Options: nosniff');
+        header('Content-Disposition: attachment; filename="' . $safeName . '"');
+        header('Content-Length: ' . (string) filesize($targetPath));
+        header('Cache-Control: private, max-age=0, must-revalidate');
+        header('Pragma: public');
+        readfile($targetPath);
+        exit;
     }
 
     /**

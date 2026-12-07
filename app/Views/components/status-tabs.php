@@ -41,7 +41,7 @@ $tabDefs = [
             if (!empty($typeId)) $query['type'] = $typeId;
             $linkUrl = $tabItem['url'] . (!empty($query) ? '?' . http_build_query($query) : '');
         ?>
-        <a href="<?= $linkUrl ?>" class="staff-tab-item <?= $isActive ? 'active' : '' ?>">
+        <a href="<?= $linkUrl ?>" class="staff-tab-item <?= $isActive ? 'active' : '' ?>" data-tab="<?= e($key) ?>">
             <span><?= e($tabItem['label']) ?></span>
             <span class="staff-tab-badge">
                 <?= (int) $tabItem['count'] ?>

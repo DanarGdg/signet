@@ -160,7 +160,7 @@ class StaffSubmission extends Model {
     public function documentTypes(array $unitIds): array {
         $units = $unitIds ?: [0];
         $rows  = $this->rows(
-            "SELECT id, name, code, category
+            "SELECT id, name, code, category, requires_letter_number
                FROM document_types
               WHERE is_active = 1
                 AND category = ?
@@ -171,10 +171,11 @@ class StaffSubmission extends Model {
         );
 
         return array_map(static fn(array $r): array => [
-            'id'       => (int) $r['id'],
-            'name'     => (string) $r['name'],
-            'code'     => (string) $r['code'],
-            'category' => (string) $r['category'],
+            'id'                     => (int) $r['id'],
+            'name'                   => (string) $r['name'],
+            'code'                   => (string) $r['code'],
+            'category'               => (string) $r['category'],
+            'requires_letter_number' => (int) ($r['requires_letter_number'] ?? 1),
         ], $rows);
     }
 
@@ -818,8 +819,48 @@ class StaffSubmission extends Model {
 
     /**
      * Ambil data lengkap satu pengajuan untuk halaman detail (/staff/pengajuan/{id}).
+     *
+     * Secara default hanya pembuat dokumen (`created_by`) yang diizinkan.
+     * Bila `$colleagueJurusanUnitIds` diberikan (mis. halaman detail read-only untuk rekan Staff TU),
+     * rekan Staff TU dalam cakupan Jurusan induk yang sama juga dapat membuka pengajuan resmi
+     * yang tertaut ke Tiket Permintaan Dosen (`permintaan_dosen.related_document_id`).
+     *
+     * @param int[]|null $colleagueJurusanUnitIds
      */
-    public function findSubmissionDetail(int $id, int $staffUserId): ?array {
+    public function findSubmissionDetail(
+        int $id,
+        int $staffUserId,
+        ?array $colleagueJurusanUnitIds = null
+    ): ?array {
+        $whereClause = 'd.id = ? AND d.created_by = ?';
+        $params = [$id, $staffUserId];
+
+        if ($colleagueJurusanUnitIds !== null) {
+            $units = self::normalizeUnitIds($colleagueJurusanUnitIds);
+            if ($units !== []) {
+                $marks = self::marks($units);
+                $whereClause = "d.id = ? AND (
+                    d.created_by = ?
+                    OR EXISTS (
+                        SELECT 1
+                          FROM permintaan_dosen pd
+                          JOIN lecturers req_l ON req_l.user_id = pd.requester_id
+                         WHERE pd.related_document_id = d.id
+                           AND (
+                               req_l.academic_unit_id IN ({$marks})
+                               OR EXISTS (
+                                   SELECT 1
+                                     FROM lecturer_affiliations la
+                                    WHERE la.lecturer_id = req_l.id
+                                      AND la.academic_unit_id IN ({$marks})
+                               )
+                           )
+                    )
+                )";
+                $params = array_merge([$id, $staffUserId], $units, $units);
+            }
+        }
+
         $d = $this->one(
             "SELECT 
                 d.id,
@@ -850,9 +891,9 @@ class StaffSubmission extends Model {
             LEFT JOIN students s ON s.user_id = d.applicant_user_id AND d.applicant_type = 'mahasiswa'
             LEFT JOIN lecturers l ON l.user_id = d.applicant_user_id AND d.applicant_type = 'dosen'
             LEFT JOIN staff stf ON stf.user_id = d.created_by
-            WHERE d.id = ? AND d.created_by = ?
+            WHERE {$whereClause}
             LIMIT 1",
-            [$id, $staffUserId]
+            $params
         );
 
         if (!$d) {
@@ -861,9 +902,10 @@ class StaffSubmission extends Model {
 
         // Ambil versi berkas terbaru
         $ver = $this->one(
-            "SELECT file_path, file_size FROM document_versions WHERE document_id = ? ORDER BY version_number DESC LIMIT 1",
+            "SELECT version_number, file_path, file_size FROM document_versions WHERE document_id = ? ORDER BY version_number DESC LIMIT 1",
             [$id]
         );
+        $currentVersion = (int) ($ver['version_number'] ?? 1);
         $filePath = $ver['file_path'] ?? ($d['file_path'] ?? '');
         $fileSize = (int) ($ver['file_size'] ?? 48000);
 
@@ -878,12 +920,13 @@ class StaffSubmission extends Model {
             [$id]
         );
 
-        // Petakan status view
+        // Petakan status view (pisahkan tegas revision_needed non-terminal vs rejected terminal — ADR-0006)
         $viewStatus = match ($d['status']) {
-            'revision_needed', 'rejected' => 'perlu_revisi',
-            'signed'                      => 'selesai',
-            'withdrawn'                   => 'ditarik',
-            default                       => 'dalam_proses',
+            'revision_needed' => 'perlu_revisi',
+            'rejected'        => 'ditolak',
+            'signed'          => 'selesai',
+            'withdrawn'       => 'ditarik',
+            default           => 'dalam_proses',
         };
 
         $ownerType = match ($d['applicant_type']) {
@@ -919,6 +962,10 @@ class StaffSubmission extends Model {
         $signedBy = null;
         $rejectedData = null;
 
+        $defaultRejectionFallback = $viewStatus === 'ditolak'
+            ? 'Pengajuan ditolak secara permanen.'
+            : 'Dokumen perlu direvisi.';
+
         foreach ($steps as $st) {
             $stOrder  = (int) $st['step_order'];
             $stStatus = (string) $st['status'];
@@ -945,7 +992,7 @@ class StaffSubmission extends Model {
                     'date'   => $this->formatIndoDate($st['action_at'] ?? null, 'short_datetime')
                         ?? $this->formatIndoDate($d['updated_at'] ?? null, 'short_date')
                         ?? '-',
-                    'reason' => $st['rejection_reason'] ?: ($d['rejection_reason'] ?: 'Berkas perlu diperbaiki.'),
+                    'reason' => $st['rejection_reason'] ?: ($d['rejection_reason'] ?: $defaultRejectionFallback),
                 ];
             } elseif ($isStepActive) {
                 $state = 'active';
@@ -967,11 +1014,27 @@ class StaffSubmission extends Model {
             ];
         }
 
-        if ($rejectedData === null && $viewStatus === 'perlu_revisi') {
+        if ($signedBy === null) {
+            $sigRow = $this->one(
+                "SELECT COALESCE(l.position, l.name, u.email, 'Penandatangan') AS signer_label
+                   FROM signatures sig
+                   LEFT JOIN lecturers l ON l.user_id = sig.user_id
+                   LEFT JOIN users u ON u.id = sig.user_id
+                  WHERE sig.document_id = ?
+                  ORDER BY sig.signed_at ASC, sig.id ASC
+                  LIMIT 1",
+                [$id]
+            );
+            if ($sigRow !== null && !empty($sigRow['signer_label'])) {
+                $signedBy = (string) $sigRow['signer_label'];
+            }
+        }
+
+        if ($rejectedData === null && in_array($viewStatus, ['perlu_revisi', 'ditolak'], true)) {
             $rejectedData = [
                 'by'     => 'Pemeriksa Dokumen',
                 'date'   => $this->formatIndoDate($d['updated_at'] ?? null, 'short_datetime') ?? '-',
-                'reason' => $d['rejection_reason'] ?: 'Berkas perlu diperbaiki.',
+                'reason' => $d['rejection_reason'] ?: $defaultRejectionFallback,
             ];
         }
 
@@ -987,45 +1050,61 @@ class StaffSubmission extends Model {
         $isMass = $this->isMassSubmission($d);
 
         $slug = match ($viewStatus) {
-            'perlu_revisi' => 'perlu-revisi',
-            'selesai'      => 'selesai',
-            'ditarik'      => 'ditarik',
-            default        => 'dalam-proses',
+            'perlu_revisi', 'ditolak' => 'perlu-revisi',
+            'selesai'                 => 'selesai',
+            'ditarik'                 => 'ditarik',
+            default                   => 'dalam-proses',
         };
 
+        $isCreator = ((int) $d['created_by'] === $staffUserId);
+        $linkedReqRow = $this->one(
+            "SELECT id FROM permintaan_dosen WHERE related_document_id = ? ORDER BY id DESC LIMIT 1",
+            [$id]
+        );
+        $linkedRequestId = $linkedReqRow !== null ? (int) $linkedReqRow['id'] : null;
+
+        $listUrl = (!$isCreator && $linkedRequestId !== null)
+            ? '/staff/permintaan-dosen/' . $linkedRequestId
+            : '/staff/pengajuan-saya/' . $slug;
+
         return [
-            'id'              => (int) $d['id'],
-            'status'          => $viewStatus,
-            'title'           => $d['title'],
-            'code'            => $d['code'],
-            'mass'            => $isMass,
-            'submitted_label' => $this->formatIndoDate($d['created_at'] ?? null, 'long_date') ?? '-',
-            'file'            => [
+            'id'                => (int) $d['id'],
+            'is_creator'        => $isCreator,
+            'linked_request_id' => $linkedRequestId,
+            'status'            => $viewStatus,
+            'raw_status'        => (string) $d['status'],
+            'version_number'    => $currentVersion,
+            'next_version'      => $currentVersion + 1,
+            'title'             => $d['title'],
+            'code'              => $d['code'],
+            'mass'              => $isMass,
+            'submitted_label'   => $this->formatIndoDate($d['created_at'] ?? null, 'long_date') ?? '-',
+            'file'              => [
                 'name' => basename($filePath),
                 'size' => round($fileSize / 1024) . ' KB',
                 'path' => $filePath,
             ],
-            'template'        => $d['document_type_name'],
-            'jenis'           => $jenis,
-            'atas_nama'       => $atasNama,
-            'diajukan_oleh'   => $staffName,
-            'nomor_sah'       => $d['official_no'],
-            'active'          => [
+            'template'          => $d['document_type_name'],
+            'jenis'             => $jenis,
+            'atas_nama'         => $atasNama,
+            'diajukan_oleh'     => $staffName,
+            'nomor_sah'         => $d['official_no'],
+            'active'            => [
                 'name'   => $activeApproverName,
                 'action' => $activeAction,
             ],
-            'steps'           => $timelineSteps,
-            'final'           => [
+            'steps'             => $timelineSteps,
+            'final'             => [
                 'label' => 'Selesai & Terbit',
                 'sub'   => 'Dokumen resmi siap untuk diunduh',
                 'state' => $viewStatus === 'selesai' ? 'done' : 'pending',
                 'date'  => $viewStatus === 'selesai' ? $this->formatIndoDate($d['updated_at'] ?? null, 'short_datetime') : null,
             ],
-            'signed_by'       => $signedBy,
-            'rejected'        => $rejectedData,
-            'withdrawn'       => $withdrawnData,
-            'sidebar'         => $slug,
-            'list_url'        => '/staff/pengajuan-saya/' . $slug,
+            'signed_by'         => $signedBy,
+            'rejected'          => $rejectedData,
+            'withdrawn'         => $withdrawnData,
+            'sidebar'           => $isCreator ? $slug : 'permintaan-dosen',
+            'list_url'          => $listUrl,
         ];
     }
 
@@ -1043,7 +1122,7 @@ class StaffSubmission extends Model {
         $doc = $this->one(
             "SELECT id, title, document_type_id, applicant_type, applicant_user_id, notes
                FROM documents
-              WHERE id = ? AND created_by = ? AND status IN ('revision_needed', 'rejected', 'withdrawn')
+              WHERE id = ? AND created_by = ? AND status IN ('revision_needed', 'withdrawn')
               LIMIT 1",
             [$documentId, $staffUserId]
         );
@@ -1277,6 +1356,77 @@ class StaffSubmission extends Model {
         }
 
         return $grouped;
+    }
+
+    /**
+     * Memastikan Tiket Permintaan Dosen ada dan berasal dari dosen dalam cakupan Jurusan Staff TU.
+     *
+     * @param int[] $jurusanUnitIds
+     */
+    public function isAuthorizedLecturerRequest(int $requestId, array $jurusanUnitIds): bool {
+        if ($requestId <= 0) {
+            return false;
+        }
+
+        $units = array_values(array_unique(array_filter(
+            array_map('intval', $jurusanUnitIds),
+            static fn(int $id): bool => $id > 0
+        )));
+        if ($units === []) {
+            return false;
+        }
+
+        $marks = self::marks($units);
+        $row = $this->one(
+            "SELECT pd.id
+               FROM permintaan_dosen pd
+               JOIN lecturers l ON l.user_id = pd.requester_id
+              WHERE pd.id = ?
+                AND (
+                    l.academic_unit_id IN ({$marks})
+                    OR EXISTS (
+                        SELECT 1
+                          FROM lecturer_affiliations la
+                         WHERE la.lecturer_id = l.id
+                           AND la.academic_unit_id IN ({$marks})
+                    )
+                )
+              LIMIT 1",
+            array_merge([$requestId], $units, $units)
+        );
+
+        return $row !== null;
+    }
+
+    /**
+     * Memverifikasi bahwa prefilled_file_path terdaftar sebagai Lampiran Permintaan Dosen
+     * milik tiket yang sah dalam cakupan Jurusan Staff TU, lalu mengembalikan path kanonik DB.
+     *
+     * @param int[] $jurusanUnitIds
+     */
+    public function findAuthorizedRequestAttachmentPath(
+        int $requestId,
+        string $requestedPath,
+        array $jurusanUnitIds
+    ): ?string {
+        $normalizedRequested = ltrim(str_replace('\\', '/', trim($requestedPath)), '/');
+        if ($normalizedRequested === '' || !$this->isAuthorizedLecturerRequest($requestId, $jurusanUnitIds)) {
+            return null;
+        }
+
+        $rows = $this->rows(
+            'SELECT file_path FROM lampiran_permintaan_dosen WHERE request_id = ?',
+            [$requestId]
+        );
+        foreach ($rows as $row) {
+            $storedPath = (string) ($row['file_path'] ?? '');
+            $normalizedStored = ltrim(str_replace('\\', '/', trim($storedPath)), '/');
+            if ($normalizedStored !== '' && hash_equals($normalizedStored, $normalizedRequested)) {
+                return $storedPath;
+            }
+        }
+
+        return null;
     }
 
     /**

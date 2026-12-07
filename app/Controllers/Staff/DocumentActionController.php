@@ -6,9 +6,9 @@ namespace App\Controllers\Staff;
 use Core\Controller;
 use Core\Request;
 use Core\Response;
+use App\Helpers\FileUpload;
 use App\Helpers\Session;
 use App\Helpers\Flash;
-use App\Helpers\FileUpload;
 use App\Models\Document;
 use App\Services\DocumentWorkflow;
 
@@ -32,7 +32,7 @@ class DocumentActionController extends Controller {
             return false;
         }
 
-        return !$this->documentModel->staffCanAccessDocument($documentId, (int) Session::get('user_id'));
+        return !$this->documentModel->staffCanAccessDocument($documentId, (int) Session::get('user_id'), enforceQueueScope: true);
     }
 
     /**
@@ -71,15 +71,14 @@ class DocumentActionController extends Controller {
 
             $updatedDoc = $this->documentModel->find($docId);
             $msg = "Dokumen #{$doc['submission_code']} berhasil diteruskan.";
-            Flash::set('success', $msg);
 
             $this->respond($request, $response, true, $msg, 200, [
                 'document_id'  => $docId,
                 'new_status'   => $updatedDoc['status'] ?? 'in_verification',
                 'current_step' => (int) ($updatedDoc['current_step'] ?? 1),
-            ]);
+            ], 'success');
         } catch (\Throwable $e) {
-            $this->respond($request, $response, false, 'Gagal meneruskan dokumen: ' . $e->getMessage(), 422);
+            $this->respond($request, $response, false, 'Gagal meneruskan dokumen: ' . $e->getMessage(), 422, [], 'danger', '/staff/queue/detail/' . $docId);
         }
     }
 
@@ -103,7 +102,7 @@ class DocumentActionController extends Controller {
         $rejectType = (string) $request->input('reject_type', 'revision_needed'); // 'revision_needed' or 'rejected'
 
         if ($reason === '') {
-            $this->respond($request, $response, false, 'Alasan penolakan / catatan revisi wajib diisi.', 422);
+            $this->respond($request, $response, false, 'Alasan penolakan / catatan revisi wajib diisi.', 422, [], 'danger', '/staff/queue/detail/' . $docId);
             return;
         }
 
@@ -122,15 +121,13 @@ class DocumentActionController extends Controller {
                 $msg = "Dokumen #{$doc['submission_code']} telah dikembalikan untuk revisi {$applicantLabel}.";
             }
 
-            Flash::set('warning', $msg);
-
             $this->respond($request, $response, true, $msg, 200, [
                 'document_id' => $docId,
                 'new_status'  => $rejectType === 'rejected' ? 'rejected' : 'revision_needed',
                 'reason'      => $reason,
-            ]);
+            ], 'warning');
         } catch (\Throwable $e) {
-            $this->respond($request, $response, false, 'Gagal memproses penolakan/revisi: ' . $e->getMessage(), 422);
+            $this->respond($request, $response, false, 'Gagal memproses penolakan/revisi: ' . $e->getMessage(), 422, [], 'danger', '/staff/queue/detail/' . $docId);
         }
     }
 
@@ -146,7 +143,7 @@ class DocumentActionController extends Controller {
             return;
         }
 
-        if (!$this->ensureStaffCanMutateDocument($request, $response, $doc)) {
+        if (!$this->ensureStaffCanMutateDocument($request, $response, $doc, allowInProgressRouteChange: true)) {
             return;
         }
 
@@ -169,31 +166,79 @@ class DocumentActionController extends Controller {
                     $stId = (int) $exStep['id'];
                     $act = $stepActions[$stId] ?? ($exStep['action_type'] ?? 'verify');
                     $rawSteps[] = [
+                        'id'          => $stId,
                         'step_order'  => (int) $exStep['step_order'],
+                        'role_type'   => (string) ($exStep['role_type'] ?? ''),
                         'role_label'  => (string) $exStep['role_label'],
                         'verifier_id' => !empty($exStep['verifier_id']) ? (int) $exStep['verifier_id'] : null,
                         'action_type' => in_array($act, ['verify', 'sign'], true) ? $act : 'verify',
+                        'status'      => (string) ($exStep['raw_status'] ?? $exStep['status'] ?? 'pending'),
                     ];
                 }
             }
         }
 
-        // Resolusi dosen/pejabat berbasis database
-        $lecturers = $this->documentModel->getAvailableLecturers();
-        $positionModel = new \App\Models\Position();
-        $docUnitId = (int) ($doc['applicant_academic_unit_id'] ?? 2);
-        $dbPositions = $positionModel->getPositionsForDocumentUnit($docUnitId);
+        // ADR-0013 §3: Resolusi dosen/pejabat aktif terbatas pada Jurusan induk yang sama (fail-closed, tanpa fallback unit 2 / user 3)
+        $userId = (int) Session::get('user_id');
+        $staffCtx = (new \App\Models\StaffSubmission())->staffContext($userId);
+        $submitter = $this->documentModel->resolveSubmitter($doc);
+        $docUnitId = (int) ($doc['applicant_academic_unit_id'] ?? ($submitter['academic_unit_id'] ?? ($staffCtx['unit_id'] ?? 0)));
+        $staffUnitId = (int) ($staffCtx['unit_id'] ?? 0);
+        $positionsScopeUnitId = $this->documentModel->resolveOfficialScopeJurusanId($doc, $staffUnitId, $submitter);
 
-        // Validasi: alur harus memiliki minimal 1 langkah penandatangan (sign)
-        $hasSigner = false;
+        $lecturers = $positionsScopeUnitId > 0 ? $this->documentModel->getAvailableLecturers($positionsScopeUnitId) : [];
+        $positionModel = new \App\Models\Position();
+        $dbPositions = $positionsScopeUnitId > 0 ? $positionModel->getPositionsForDocumentUnit($positionsScopeUnitId) : [];
+
+        $allowedLecturerIds = [];
+        foreach ($lecturers as $lec) {
+            if (!empty($lec['user_id'])) {
+                $allowedLecturerIds[(int) $lec['user_id']] = true;
+            }
+        }
+        foreach ($dbPositions as $pos) {
+            if (empty($pos['is_functional']) && !empty($pos['verifier_id'])) {
+                $allowedLecturerIds[(int) $pos['verifier_id']] = true;
+            }
+        }
+
+        // Cek apakah sudah terdapat langkah approved (tetap dipertahankan dan ikut dihitung untuk syarat penandatangan)
+        $existingSteps = $this->documentModel->getVerificationSteps($docId);
+        $hasApprovedSigner = false;
+        $approvedStepIds = [];
+        foreach ($existingSteps as $exStep) {
+            if (($exStep['role_type'] ?? '') === 'staff_tu' || (int) ($exStep['step_order'] ?? 0) === 0) {
+                continue;
+            }
+            if (($exStep['raw_status'] ?? $exStep['status'] ?? '') === 'approved') {
+                $approvedStepIds[(int) $exStep['id']] = true;
+                if (($exStep['action_type'] ?? '') === 'sign') {
+                    $hasApprovedSigner = true;
+                }
+            }
+        }
+
+        // Validasi: alur harus memiliki minimal 1 langkah aktif dan minimal 1 penandatangan (sign)
+        $hasSigner = $hasApprovedSigner;
         $normalizedSteps = [];
         $order = 1;
 
         if (is_array($rawSteps) && !empty($rawSteps)) {
             foreach ($rawSteps as $st) {
-                if (!is_array($st)) continue;
+                if (!is_array($st)) {
+                    continue;
+                }
+                if (($st['role_type'] ?? '') === 'staff_tu' || (array_key_exists('step_order', $st) && (int) $st['step_order'] === 0)) {
+                    continue;
+                }
+                if (($st['status'] ?? '') === 'approved' || !empty($st['is_locked']) || (!empty($st['id']) && isset($approvedStepIds[(int) $st['id']]))) {
+                    continue;
+                }
+
                 $roleLabel = trim((string) ($st['role_label'] ?? 'Verifikator'));
-                if ($roleLabel === '') $roleLabel = 'Verifikator';
+                if ($roleLabel === '') {
+                    $roleLabel = 'Verifikator';
+                }
 
                 $actionType = strtolower(trim((string) ($st['action_type'] ?? 'verify')));
                 if (!in_array($actionType, ['verify', 'sign'], true)) {
@@ -203,30 +248,45 @@ class DocumentActionController extends Controller {
                     $hasSigner = true;
                 }
 
-                $verifierId = !empty($st['verifier_id']) ? (int) $st['verifier_id'] : null;
-                if (!$verifierId && !empty($st['approver_user_id'])) {
-                    $verifierId = (int) $st['approver_user_id'];
+                $positionId = !empty($st['position_id']) ? (int) $st['position_id'] : 0;
+                $stepUnitId = !empty($st['academic_unit_id']) ? (int) $st['academic_unit_id'] : 0;
+                $explicitVerifierId = !empty($st['verifier_id'])
+                    ? (int) $st['verifier_id']
+                    : (!empty($st['approver_user_id']) ? (int) $st['approver_user_id'] : null);
+
+                $matchedPos = $positionModel->matchStructuralPosition($dbPositions, $positionId, $stepUnitId, $roleLabel, $docUnitId);
+                $verifierId = null;
+
+                // Bila position_id eksplisit diberikan tetapi tidak ditemukan di cakupan Jurusan -> tolak tegas (jangan fallback ke nama!)
+                if ($positionId > 0 && $matchedPos === null) {
+                    $this->respond($request, $response, false, "Posisi struktural yang dipilih berada di luar cakupan Jurusan ini.", 422, [], 'danger', '/staff/queue/detail/' . $docId);
+                    return;
                 }
 
-                if (!$verifierId) {
-                    $lowerRole = strtolower($roleLabel);
-                    foreach ($dbPositions as $pos) {
-                        if (strtolower($pos['name']) === $lowerRole && !empty($pos['verifier_id'])) {
-                            $verifierId = (int) $pos['verifier_id'];
-                            break;
-                        }
+                // Bila academic_unit_id eksplisit diberikan bersama peran non-fungsional tetapi tidak cocok dengan posisi unit tersebut -> tolak tegas
+                $isFunctionalRole = str_contains(strtolower($roleLabel), 'pembimbing') || str_contains(strtolower($roleLabel), 'penguji');
+                if ($stepUnitId > 0 && !$isFunctionalRole && $matchedPos === null) {
+                    $this->respond($request, $response, false, "Unit posisi struktural untuk {$roleLabel} tidak ditemukan dalam cakupan Jurusan ini.", 422, [], 'danger', '/staff/queue/detail/' . $docId);
+                    return;
+                }
+
+                if ($matchedPos !== null && empty($matchedPos['is_functional'])) {
+                    // Posisi struktural: prioritaskan pejabat definitif pada posisi/unit yang cocok
+                    if ($positionId > 0 || $stepUnitId > 0 || $explicitVerifierId === null) {
+                        $verifierId = !empty($matchedPos['verifier_id']) ? (int) $matchedPos['verifier_id'] : null;
+                    } else {
+                        $verifierId = $explicitVerifierId;
                     }
-                    if (!$verifierId) {
-                        foreach ($dbPositions as $pos) {
-                            if (!empty($pos['verifier_id']) && (str_contains(strtolower($pos['name']), $lowerRole) || str_contains($lowerRole, strtolower($pos['name'])))) {
-                                $verifierId = (int) $pos['verifier_id'];
-                                break;
-                            }
-                        }
+                    if ($verifierId === null || !isset($allowedLecturerIds[$verifierId])) {
+                        $this->respond($request, $response, false, "Pejabat aktif untuk posisi {$roleLabel} tidak tersedia dalam cakupan Jurusan ini.", 422, [], 'danger', '/staff/queue/detail/' . $docId);
+                        return;
                     }
-                    if (!$verifierId) {
-                        $verifierId = !empty($lecturers[0]['user_id']) ? (int) $lecturers[0]['user_id'] : 3;
+                } else {
+                    if ($explicitVerifierId === null || !isset($allowedLecturerIds[$explicitVerifierId])) {
+                        $this->respond($request, $response, false, "Pejabat/Dosen untuk tahap {$roleLabel} wajib dipilih dari daftar Dosen aktif dalam Jurusan yang sama.", 422, [], 'danger', '/staff/queue/detail/' . $docId);
+                        return;
                     }
+                    $verifierId = $explicitVerifierId;
                 }
 
                 $normalizedSteps[] = [
@@ -240,30 +300,37 @@ class DocumentActionController extends Controller {
             }
         }
 
-        if (!$hasSigner) {
-            $this->respond($request, $response, false, 'Alur tidak valid: Harus terdapat minimal 1 penandatangan.', 422);
+        if (empty($normalizedSteps)) {
+            $this->respond($request, $response, false, 'Alur tidak valid: Harus terdapat minimal 1 langkah persetujuan aktif.', 422, [], 'danger', '/staff/queue/detail/' . $docId);
             return;
         }
 
-        $userId = (int) Session::get('user_id');
+        if (!$hasSigner) {
+            $this->respond($request, $response, false, 'Alur tidak valid: Harus terdapat minimal 1 penandatangan.', 422, [], 'danger', '/staff/queue/detail/' . $docId);
+            return;
+        }
 
         try {
             $cleanReason = $reason !== '' ? $reason : 'Penyesuaian oleh Staff TU';
             $this->documentModel->customizeApprovalRoute($docId, $userId, $normalizedSteps, $cleanReason);
 
+            $updatedDoc = $this->documentModel->find($docId);
             $updatedSteps = $this->documentModel->getVerificationSteps($docId);
 
             $msg = "Alur verifikasi dokumen #{$doc['submission_code']} berhasil diperbarui.";
-            Flash::set('info', $msg);
 
             $this->respond($request, $response, true, $msg, 200, [
-                'document_id' => $docId,
-                'steps'       => $updatedSteps,
-                'is_custom'   => 1,
-                'reason'      => $cleanReason,
-            ]);
+                'document_id'  => $docId,
+                'steps'        => $updatedSteps,
+                'new_status'   => $updatedDoc['status'] ?? ($doc['status'] ?? null),
+                'current_step' => (int) ($updatedDoc['current_step'] ?? ($doc['current_step'] ?? 1)),
+                'is_custom'    => 1,
+                'reason'       => $cleanReason,
+            ], 'info', '/staff/queue/detail/' . $docId);
+        } catch (\InvalidArgumentException $e) {
+            $this->respond($request, $response, false, $e->getMessage(), 422, [], 'danger', '/staff/queue/detail/' . $docId);
         } catch (\Throwable $e) {
-            $this->respond($request, $response, false, 'Gagal menyimpan perubahan alur: ' . $e->getMessage(), 500);
+            $this->respond($request, $response, false, 'Gagal menyimpan perubahan alur: ' . $e->getMessage(), 500, [], 'danger', '/staff/queue/detail/' . $docId);
         }
     }
 
@@ -286,7 +353,7 @@ class DocumentActionController extends Controller {
         $file = $_FILES['revision_file'] ?? null;
         $note = trim((string) $request->input('revision_note', ''));
 
-        if (!$file || ($file['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK) {
+        if (!is_array($file) || (int) ($file['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_NO_FILE) {
             $msg = 'Wajib memilih berkas PDF perbaikan.';
             if ($request->isAjax()) {
                 $this->respond($request, $response, false, $msg, 422);
@@ -299,7 +366,7 @@ class DocumentActionController extends Controller {
 
         $validation = FileUpload::validatePdfUpload($file);
         if (!$validation['success']) {
-            $validationError = (string) ($validation['error'] ?? 'Berkas tidak valid.');
+            $validationError = (string) ($validation['error'] ?? 'Format berkas harus PDF dengan ukuran maksimal 10 MB.');
             if ($request->isAjax()) {
                 $this->respond($request, $response, false, $validationError, 422);
             } else {
@@ -363,19 +430,48 @@ class DocumentActionController extends Controller {
     }
 
     /**
-     * Memastikan dokumen tidak berstatus rejected permanen atau sedang menunggu revisi mahasiswa.
+     * Mengembalikan pesan penolakan bila status dokumen tidak mengizinkan mutasi Staff TU,
+     * atau null bila dokumen sah untuk diproses.
      */
-    private function ensureStaffCanMutateDocument(Request $request, Response $response, array $doc): bool {
+    private function resolveStaffMutationDenialReason(array $doc, bool $allowInProgressRouteChange = false): ?string {
         $docId = (int) ($doc['id'] ?? 0);
         $docStatus = (string) ($doc['status'] ?? '');
 
+        if ($docStatus === 'signed') {
+            return 'Dokumen yang sudah ditandatangani (sah) tidak dapat diubah.';
+        }
+        if ($docStatus === 'withdrawn') {
+            return 'Dokumen yang telah ditarik tidak dapat diproses.';
+        }
         if ($docStatus === 'rejected') {
-            $this->respond($request, $response, false, 'Dokumen yang sudah ditolak permanen tidak dapat diubah alurnya.', 422);
-            return false;
+            return 'Dokumen yang sudah ditolak permanen tidak dapat diubah alurnya.';
+        }
+        if ($docStatus === 'revision_needed') {
+            return $this->documentModel->isRevisionFromApprover($docId, $docStatus)
+                ? null
+                : 'Dokumen sedang menunggu revisi dari mahasiswa.';
+        }
+        if (in_array($docStatus, ['in_verification', 'waiting_signature'], true)) {
+            return $allowInProgressRouteChange
+                ? null
+                : 'Dokumen sudah berada pada tahap persetujuan pejabat dan tidak dapat dimutasi dari antrean Staff TU.';
+        }
+        if (!in_array($docStatus, ['checking_staff', 'submitted'], true)) {
+            return 'Status dokumen saat ini tidak mengizinkan aksi tersebut.';
         }
 
-        if ($docStatus === 'revision_needed' && !$this->documentModel->isRevisionFromApprover($docId, $docStatus)) {
-            $this->respond($request, $response, false, 'Dokumen sedang menunggu revisi dari mahasiswa.', 422);
+        return null;
+    }
+
+    /**
+     * Memastikan dokumen berada pada status yang sah untuk dimutasi oleh Staff TU.
+     */
+    private function ensureStaffCanMutateDocument(Request $request, Response $response, array $doc, bool $allowInProgressRouteChange = false): bool {
+        $denialReason = $this->resolveStaffMutationDenialReason($doc, $allowInProgressRouteChange);
+        if ($denialReason !== null) {
+            $docId = (int) ($doc['id'] ?? 0);
+            $redirectTo = $docId > 0 ? ('/staff/queue/detail/' . $docId) : '/staff/queue/needs-review';
+            $this->respond($request, $response, false, $denialReason, 422, [], 'danger', $redirectTo);
             return false;
         }
 
@@ -383,9 +479,19 @@ class DocumentActionController extends Controller {
     }
 
     /**
-     * Helper Respon: JSON jika AJAX / Fetch, Redirect jika form submit HTML biasa
+     * Helper Respon: JSON jika AJAX / Fetch (tanpa meninggalkan flash basi),
+     * Redirect + pesan Flash yang jelas (danger saat gagal) jika form submit HTML biasa.
      */
-    private function respond(Request $request, Response $response, bool $success, string $message, int $statusCode = 200, array $extra = []): void {
+    private function respond(
+        Request $request,
+        Response $response,
+        bool $success,
+        string $message,
+        int $statusCode = 200,
+        array $extra = [],
+        ?string $flashType = null,
+        ?string $redirectTo = null
+    ): void {
         $isAjax = $request->isAjax();
 
         if ($isAjax) {
@@ -396,7 +502,12 @@ class DocumentActionController extends Controller {
             return;
         }
 
-        $this->redirect('/staff/queue/needs-review');
+        $effectiveFlashType = $flashType ?? ($success ? 'success' : 'danger');
+        if ($message !== '') {
+            Flash::set($effectiveFlashType, $message);
+        }
+
+        $this->redirect($redirectTo ?? '/staff/queue/needs-review');
     }
 }
 

@@ -10,6 +10,7 @@ use App\Helpers\FileUpload;
 use App\Helpers\Flash;
 use App\Helpers\Session;
 use App\Helpers\SubmissionIdempotency;
+use App\Models\PermintaanDosen;
 use App\Models\StaffSubmission;
 
 /**
@@ -82,15 +83,21 @@ class SubmissionController extends Controller {
             }
         }
 
-        // Deteksi parameter from_request dari tiket permohonan dosen (Issue 03 / ADR 0007)
-        $fromRequestId = (int) ($request->input('from_request') ?? $request->query('from_request', 0));
+        // Deteksi parameter from_request dari Tiket Permintaan Dosen (ADR-0007, isolasi Jurusan induk & status aktif)
+        $rawFromRequest = $request->input('from_request') ?? $request->query('from_request', $old['from_request_id'] ?? 0);
+        $fromRequestId = is_numeric($rawFromRequest) ? (int) $rawFromRequest : 0;
         $requestTicket = null;
         $prefilledFile = null;
 
         if ($fromRequestId > 0) {
-            $reqModel = new \App\Models\PermintaanDosen();
-            $requestTicket = $reqModel->getDetail($fromRequestId);
-            if ($requestTicket) {
+            $reqModel = new PermintaanDosen();
+            $candidateTicket = $reqModel->getDetail($fromRequestId, (array) ($ctx['jurusan_unit_ids'] ?? []));
+            $isProcessable = $candidateTicket !== null
+                && PermintaanDosen::isActiveStatus((string) ($candidateTicket['status'] ?? ''))
+                && !PermintaanDosen::hasActiveLinkedDocument($candidateTicket);
+
+            if ($isProcessable) {
+                $requestTicket = $candidateTicket;
                 if (empty($old['title'])) {
                     $old['title'] = (string) ($requestTicket['title'] ?? '');
                 }
@@ -124,10 +131,21 @@ class SubmissionController extends Controller {
                             break;
                         }
                     }
-                    if (!$prefilledFile && !empty($requestTicket['attachments'][0])) {
-                        $prefilledFile = $requestTicket['attachments'][0];
+                }
+            } else {
+                // Tolak prefill untuk tiket jurusan lain, berstatus final, atau sudah tertaut dokumen resmi aktif
+                if (empty($errors)) {
+                    if ($candidateTicket !== null && !PermintaanDosen::isActiveStatus((string) ($candidateTicket['status'] ?? ''))) {
+                        Flash::set('danger', 'Tiket Permintaan Dosen sudah berstatus final (' . $candidateTicket['status'] . ') dan tidak dapat diproses ulang.');
+                    } elseif ($candidateTicket !== null && PermintaanDosen::hasActiveLinkedDocument($candidateTicket)) {
+                        Flash::set('danger', 'Tiket Permintaan Dosen ini sudah memiliki dokumen resmi yang sedang diproses.');
+                    } else {
+                        Flash::set('danger', 'Tiket Permintaan Dosen tidak ditemukan atau berada di luar cakupan jurusan Anda.');
                     }
                 }
+                $fromRequestId = 0;
+                $requestTicket = null;
+                $prefilledFile = null;
             }
         }
 
@@ -150,7 +168,7 @@ class SubmissionController extends Controller {
         $defaultStepsByType = [];
         foreach ($documentTypes as $type) {
             $typeId = (int) $type['id'];
-            $templatesByType[$typeId]    = $this->model->templatesFor($typeId, $ctx['unit_ids']);
+            $templatesByType[$typeId]    = $this->model->templatesFor($typeId, $ctx['doc_type_unit_ids']);
             $defaultStepsByType[$typeId] = $this->model->defaultStepsFor(
                 $typeId,
                 $ctx['jurusan_unit_ids'],
@@ -397,6 +415,28 @@ class SubmissionController extends Controller {
             $applicantId = 0;
         }
 
+        // --- 3b. Validasi keterkaitan Tiket Permintaan Dosen (jika diajukan dari from_request_id) ---
+        $fromRequestId = (int) ($body['from_request_id'] ?? 0);
+        $linkedTicket  = null;
+        if ($fromRequestId > 0) {
+            $reqModel = new PermintaanDosen();
+            $candidateTicket = $reqModel->getDetail($fromRequestId, (array) ($ctx['jurusan_unit_ids'] ?? []));
+            if ($candidateTicket === null) {
+                $errors['general'] = 'Tiket Permintaan Dosen tidak ditemukan atau berada di luar cakupan jurusan Anda.';
+            } elseif (!PermintaanDosen::isActiveStatus((string) ($candidateTicket['status'] ?? ''))) {
+                $errors['general'] = 'Tiket Permintaan Dosen sudah berstatus final (' . $candidateTicket['status'] . ') dan tidak dapat diproses ulang.';
+            } elseif (PermintaanDosen::hasActiveLinkedDocument($candidateTicket)) {
+                $errors['general'] = 'Tiket Permintaan Dosen ini sudah tertaut ke dokumen resmi yang sedang diproses.';
+            } else {
+                $linkedTicket = $candidateTicket;
+                $expectedRequesterId = (int) ($linkedTicket['requester_id'] ?? 0);
+                if ($subjectType !== 'dosen' || $applicant === null || (int) $applicant['user_id'] !== $expectedRequesterId) {
+                    $requesterLabel = (string) ($linkedTicket['requester_name'] ?? 'Dosen Pemohon');
+                    $errors['applicant_id'] = 'Pemohon dokumen resmi harus sesuai dengan dosen pemohon pada Tiket Permintaan Dosen (' . $requesterLabel . ').';
+                }
+            }
+        }
+
         // --- 4. Validasi alur (verification_steps) ---
         $positions = [];
         foreach ($this->model->positionsFor($ctx['jurusan_unit_ids']) as $position) {
@@ -419,11 +459,32 @@ class SubmissionController extends Controller {
 
         // --- 5. Validasi berkas ---
         $upload = ['success' => false, 'path' => null, 'size' => null, 'error' => 'Harap unggah dokumen terlebih dahulu.'];
-        if (!empty($_FILES['document']['tmp_name'])) {
-            $upload = FileUpload::handlePdfUpload($_FILES['document']);
+        $docFile = $_FILES['document'] ?? null;
+        $hasDocumentUploadAttempt = is_array($docFile)
+            && (int) ($docFile['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_NO_FILE;
+
+        if ($hasDocumentUploadAttempt) {
+            // Jika pengguna mencoba mengunggah berkas baru (termasuk bila melebihi batas PHP seperti UPLOAD_ERR_INI_SIZE),
+            // jangan pernah diam-diam mundur ke lampiran praisi lama.
+            $upload = FileUpload::handlePdfUpload($docFile);
         } elseif (!empty($body['prefilled_file_path'])) {
-            // Gunakan berkas lampiran yang sudah dilampirkan dari tiket permintaan dosen
-            $upload = FileUpload::copyExistingFileToDocumentStorage((string) $body['prefilled_file_path']);
+            $verifiedAttachmentPath = ($linkedTicket !== null)
+                ? $this->model->findAuthorizedRequestAttachmentPath(
+                    $fromRequestId,
+                    (string) $body['prefilled_file_path'],
+                    (array) ($ctx['jurusan_unit_ids'] ?? [])
+                )
+                : null;
+            if ($verifiedAttachmentPath === null) {
+                $upload = [
+                    'success' => false,
+                    'path'    => null,
+                    'size'    => null,
+                    'error'   => 'Berkas lampiran praisi tidak valid atau bukan milik tiket permintaan dosen yang sah.',
+                ];
+            } else {
+                $upload = FileUpload::copyExistingFileToDocumentStorage($verifiedAttachmentPath);
+            }
         }
         if (!$upload['success']) {
             $errors['document'] = $upload['error'] ?? 'Berkas tidak valid.';
@@ -433,7 +494,8 @@ class SubmissionController extends Controller {
             if (!empty($upload['path'])) {
                 FileUpload::deleteStoredFile((string) $upload['path'], true);
             }
-            $this->backWithErrors($errors, $body);
+            $preserveFromRequest = $linkedTicket !== null ? $fromRequestId : null;
+            $this->backWithErrors($errors, $body, $preserveFromRequest);
             return;
         }
 
@@ -483,7 +545,7 @@ class SubmissionController extends Controller {
             return;
         }
 
-        $result = $this->model->createDocument([
+        $docPayload = [
             'title'                      => $title,
             'subject'                    => null,
             'document_type_id'           => $typeId,
@@ -495,52 +557,71 @@ class SubmissionController extends Controller {
             'current_step'               => 1,
             'notes'                      => $notes !== '' ? $notes : null,
             'submitter_user_id'          => $userId,
-        ], $steps, [
+        ];
+        $versionPayload = [
             'file_path' => (string) $upload['path'],
             'file_size' => (int) $upload['size'],
             'note'      => 'Pengajuan Staff TU atas nama ' . ($subjectType === 'internal' ? 'Unit Internal' : ucfirst($subjectType)),
-        ]);
+        ];
+
+        $result = null;
+        if ($linkedTicket !== null && $fromRequestId > 0) {
+            // Bungkus pembuatan dokumen + penautan Tiket Permintaan Dosen dalam satu transaksi atomik
+            // agar perubahan status tiket bersamaan (TOCTOU) tidak meninggalkan dokumen yatim.
+            $db = \Core\Database::getInstance()->getConnection();
+            $reqModel = new PermintaanDosen();
+            if ($db !== null) {
+                $startedTx = !$db->inTransaction();
+                if ($startedTx) {
+                    $db->beginTransaction();
+                    $db->exec("SELECT set_config('signet.audit_logged', '1', true)");
+                }
+                try {
+                    $result = $this->model->createDocument($docPayload, $steps, $versionPayload);
+                    if ($result === null) {
+                        throw new \RuntimeException('Gagal membuat dokumen resmi.');
+                    }
+                    $linkedOk = $reqModel->linkOfficialDocument(
+                        $fromRequestId,
+                        (int) $result['id'],
+                        $title,
+                        (string) $result['code'],
+                        $userId,
+                        (array) ($ctx['jurusan_unit_ids'] ?? []),
+                        $status
+                    );
+                    if (!$linkedOk) {
+                        if ($startedTx && $db->inTransaction()) {
+                            $db->rollBack();
+                        }
+                        FileUpload::deleteStoredFile((string) $upload['path'], true);
+                        Flash::set('danger', 'Tiket Permintaan Dosen sudah berstatus final atau tertaut ke dokumen resmi lain sehingga pengajuan dibatalkan.');
+                        $this->redirect('/staff/permintaan-dosen/' . $fromRequestId);
+                        return;
+                    }
+                    if ($startedTx) {
+                        $db->commit();
+                    }
+                } catch (\Throwable $e) {
+                    if ($startedTx && $db->inTransaction()) {
+                        $db->rollBack();
+                    }
+                    $result = null;
+                }
+            }
+        } else {
+            $result = $this->model->createDocument($docPayload, $steps, $versionPayload);
+        }
 
         if ($result === null) {
             FileUpload::deleteStoredFile((string) ($upload['path'] ?? ''), true);
-            $this->backWithErrors([
-                'general' => 'Terjadi kesalahan saat menyimpan pengajuan. Silakan coba lagi.',
-            ], $body);
-            return;
-        }
-
-        // Tautkan dokumen resmi ke tiket permintaan dosen jika diajukan dari permohonan (ADR 0007)
-        $fromRequestId = (int) ($body['from_request_id'] ?? 0);
-        if ($fromRequestId > 0) {
-            $db = \Core\Database::getInstance()->getConnection();
-            if ($db) {
-                $updStmt = $db->prepare("
-                    UPDATE permintaan_dosen
-                    SET related_document_id = :doc_id,
-                        status = 'diproses',
-                        assigned_staff_id = :staff_id,
-                        updated_at = NOW()
-                    WHERE id = :id
-                ");
-                $updStmt->execute([
-                    'doc_id'   => $result['id'],
-                    'staff_id' => $userId,
-                    'id'       => $fromRequestId,
-                ]);
-
-                // Notifikasi ke dosen pemohon
-                $ticketStmt = $db->prepare("SELECT requester_id, request_code FROM permintaan_dosen WHERE id = :id");
-                $ticketStmt->execute(['id' => $fromRequestId]);
-                $ticketInfo = $ticketStmt->fetch(\PDO::FETCH_ASSOC);
-                if ($ticketInfo) {
-                    $db->prepare("INSERT INTO notifications (user_id, document_id, title, message) VALUES (:uid, :doc_id, 'Dokumen Resmi Dibuat', :msg)")
-                       ->execute([
-                           'uid'    => (int) $ticketInfo['requester_id'],
-                           'doc_id' => $result['id'],
-                           'msg'    => "Staff TU telah membuat draf dokumen resmi '{$title}' ({$result['code']}) untuk tiket permohonan {$ticketInfo['request_code']}.",
-                       ]);
-                }
+            Flash::set('error', 'Terjadi kesalahan saat menyimpan pengajuan. Silakan coba lagi.');
+            $retryUrl = '/staff/submissions/create';
+            if ($linkedTicket !== null && $fromRequestId > 0) {
+                $retryUrl .= '?from_request=' . $fromRequestId;
             }
+            $this->redirect($retryUrl);
+            return;
         }
 
         Flash::set('success', 'Pengajuan "' . $title . '" berhasil disimpan dengan nomor ' . $result['code'] . '.');
@@ -551,10 +632,14 @@ class SubmissionController extends Controller {
     // Pembantu
     // =========================================================================
 
-    private function backWithErrors(array $errors, array $body): void {
+    private function backWithErrors(array $errors, array $body, ?int $preserveFromRequestId = null): void {
         Session::set('form_errors', $errors);
         Session::set('old_input', $body);
-        $this->redirect('/staff/submissions/create');
+        $url = '/staff/submissions/create';
+        if ($preserveFromRequestId !== null && $preserveFromRequestId > 0) {
+            $url .= '?from_request=' . $preserveFromRequestId;
+        }
+        $this->redirect($url);
     }
 
     /** Membaca JSON langkah dari form; hanya menerima position_id dan action yang valid. */

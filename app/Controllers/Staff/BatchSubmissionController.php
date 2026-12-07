@@ -162,11 +162,75 @@ class BatchSubmissionController extends Controller {
             return;
         }
 
+        try {
+            $createdDocuments = $this->persistBatchDocuments(
+                $db,
+                $userId,
+                $docType,
+                $positions,
+                $validatedDocuments
+            );
+        } catch (\Throwable $e) {
+            error_log('[BatchSubmissionController::upload] ' . $e->getMessage());
+            if ($request->isAjax()) {
+                $response->status(500)->json([
+                    'success' => false,
+                    'message' => 'Pengajuan massal gagal disimpan. Tidak ada dokumen yang diajukan; periksa konfigurasi alur dan coba lagi.',
+                ]);
+                return;
+            }
+            Flash::set('danger', 'Pengajuan massal gagal disimpan. Tidak ada dokumen yang diajukan; periksa konfigurasi alur dan coba lagi.');
+            $this->redirect('/staff/batch');
+            return;
+        }
+
+        Session::set('batch_result', [
+            'batch_id'           => 'BATCH-' . date('Ymd-His'),
+            'document_type_id'   => (int) $typeId,
+            'doc_type_name'      => (string) $docType['name'],
+            'total_submitted'    => count($createdDocuments),
+            'submitted_at'       => date('d M Y, H:i') . ' WIB',
+            'documents'          => $createdDocuments,
+            'excluded_documents' => [],
+        ]);
+        Flash::set('success', count($createdDocuments) . ' dokumen berhasil diajukan secara massal.');
+        if ($request->isAjax()) {
+            $response->json([
+                'success' => true,
+                'redirect' => base_url('/staff/batch/result'),
+            ]);
+            return;
+        }
+        $this->redirect('/staff/batch/result');
+    }
+
+    /**
+     * Menyimpan seluruh dokumen massal tervalidasi dalam satu transaksi atomik
+     * dengan flag konfigurasi sesi audit agar trigger PL/pgSQL tidak menulis duplikat DB_INSERT_DOCUMENT.
+     *
+     * @param array<string, mixed> $docType
+     * @param array<int, array<string, mixed>> $positions
+     * @param array<int, array<string, mixed>> $validatedDocuments
+     * @param callable|null $filePersister Opsional pengganti FileUpload::handlePdfUpload untuk pengujian terisolasi
+     * @return array<int, array<string, mixed>>
+     */
+    public function persistBatchDocuments(
+        PDO $db,
+        int $userId,
+        array $docType,
+        array $positions,
+        array $validatedDocuments,
+        ?callable $filePersister = null
+    ): array {
+        $typeId = (int) ($docType['id'] ?? 0);
+        $storeFile = $filePersister ?? static fn(array $file): array => FileUpload::handlePdfUpload($file);
         $storedPaths = [];
         $createdDocuments = [];
 
         try {
             $db->beginTransaction();
+            $db->exec("SELECT set_config('signet.audit_logged', '1', true)");
+
             foreach ($validatedDocuments as $document) {
                 $file = $document['file'];
                 $student = $document['student'];
@@ -174,11 +238,13 @@ class BatchSubmissionController extends Controller {
                 $initialStatus = $studentRouteSteps[0]['action_type'] === 'sign'
                     ? 'waiting_signature'
                     : 'in_verification';
-                $upload = FileUpload::handlePdfUpload($file);
+                $upload = $storeFile($file);
                 if (!$upload['success'] || empty($upload['path']) || empty($upload['size'])) {
                     throw new \RuntimeException((string) ($upload['error'] ?? 'Gagal menyimpan salah satu berkas.'));
                 }
-                $storedPaths[] = (string) $upload['path'];
+                if ($filePersister === null) {
+                    $storedPaths[] = (string) $upload['path'];
+                }
 
                 $title = (string) $docType['name'] . ' — ' . (string) $student['name'];
                 $documentId = DocumentWorkflow::createSubmission([
@@ -236,42 +302,16 @@ class BatchSubmissionController extends Controller {
                     'createdAt'       => date('d M Y, H:i') . ' WIB',
                 ];
             }
+
             $db->commit();
+            return $createdDocuments;
         } catch (\Throwable $e) {
             if ($db->inTransaction()) {
                 $db->rollBack();
             }
             $this->removeStoredFiles($storedPaths);
-            error_log('[BatchSubmissionController::upload] ' . $e->getMessage());
-            if ($request->isAjax()) {
-                $response->status(500)->json([
-                    'success' => false,
-                    'message' => 'Pengajuan massal gagal disimpan. Tidak ada dokumen yang diajukan; periksa konfigurasi alur dan coba lagi.',
-                ]);
-                return;
-            }
-            Flash::set('danger', 'Pengajuan massal gagal disimpan. Tidak ada dokumen yang diajukan; periksa konfigurasi alur dan coba lagi.');
-            $this->redirect('/staff/batch');
-            return;
+            throw $e;
         }
-
-        Session::set('batch_result', [
-            'batch_id'           => 'BATCH-' . date('Ymd-His'),
-            'document_type_id'   => (int) $typeId,
-            'doc_type_name'      => (string) $docType['name'],
-            'total_submitted'    => count($createdDocuments),
-            'submitted_at'       => date('d M Y, H:i') . ' WIB',
-            'documents'          => $createdDocuments,
-        ]);
-        Flash::set('success', count($createdDocuments) . ' dokumen berhasil diajukan secara massal.');
-        if ($request->isAjax()) {
-            $response->json([
-                'success' => true,
-                'redirect' => base_url('/staff/batch/result'),
-            ]);
-            return;
-        }
-        $this->redirect('/staff/batch/result');
     }
 
     /**
@@ -346,10 +386,8 @@ class BatchSubmissionController extends Controller {
             );
         }
 
-        $baseRequiredMarkers = array_values(array_unique(array_merge(
-            ['{{nomor_surat}}', '{{qr_verifikasi}}'],
-            $this->documentTypeModel->getActiveTemplateMarkers((int) $typeId)
-        )));
+        $defaultAcademicUnitId = (int) ($context['unit_id'] ?? 0);
+        $baseRequiredMarkers = $this->buildRequiredMarkersForDocument($docType, $defaultAcademicUnitId);
         $validatedDocuments = [];
         $fileResults = [];
         $errors = [];
@@ -431,10 +469,8 @@ class BatchSubmissionController extends Controller {
                 continue;
             }
 
-            $requiredMarkers = array_values(array_unique(array_merge(
-                $baseRequiredMarkers,
-                $this->signatureMarkersForRoute($studentRouteSteps)
-            )));
+            $targetUnitId = (int) ($student['academic_unit_id'] ?? $defaultAcademicUnitId);
+            $requiredMarkers = $this->buildRequiredMarkersForDocument($docType, $targetUnitId, $studentRouteSteps);
             $fileResult['expected_markers'] = $requiredMarkers;
             $markerScan = FileUpload::scanPdfMarkers((string) $file['tmp_name'], $requiredMarkers);
             $fileResult['found_markers'] = (array) ($markerScan['markers'] ?? []);
@@ -527,6 +563,39 @@ class BatchSubmissionController extends Controller {
             }
         }
         return $markers;
+    }
+
+    /**
+     * Menyusun daftar penanda wajib untuk satu berkas pengajuan massal dengan
+     * meneruskan academicUnitId target ke getActiveTemplateMarkers() serta menghormati
+     * kolom requires_letter_number pada Jenis Dokumen.
+     *
+     * @param array<string, mixed> $docType
+     * @param array<int, array<string, mixed>> $routeSteps
+     * @return string[]
+     */
+    private function buildRequiredMarkersForDocument(array $docType, int $targetUnitId, array $routeSteps = []): array {
+        $requiresLetterNumber = !empty($docType['requires_letter_number']);
+        $systemMarkers = $requiresLetterNumber
+            ? ['{{nomor_surat}}', '{{qr_verifikasi}}']
+            : ['{{qr_verifikasi}}'];
+
+        $templateMarkers = $this->documentTypeModel->getActiveTemplateMarkers(
+            (int) ($docType['id'] ?? 0),
+            $targetUnitId > 0 ? $targetUnitId : null
+        );
+        if (!$requiresLetterNumber) {
+            $templateMarkers = array_values(array_filter(
+                $templateMarkers,
+                static fn(string $marker): bool => strtolower(trim($marker)) !== '{{nomor_surat}}'
+            ));
+        }
+
+        return array_values(array_unique(array_merge(
+            $systemMarkers,
+            $templateMarkers,
+            $this->signatureMarkersForRoute($routeSteps)
+        )));
     }
 
     private function filenameStudentIdentity(string $fileName): ?array {

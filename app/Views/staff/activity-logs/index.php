@@ -498,62 +498,118 @@
 </div>
 
 <script>
+function sanitizeLogCssToken(value, fallback) {
+    const token = String(value || '').replace(/[^a-zA-Z0-9_-]/g, '');
+    return token !== '' ? token : fallback;
+}
+
+function buildFlowRowElement(labelText, steps, isAfter) {
+    const row = document.createElement('div');
+    row.style.display = 'flex';
+    row.style.alignItems = 'center';
+    row.style.gap = '6px';
+    if (!isAfter) {
+        row.style.marginBottom = '8px';
+    }
+
+    const label = document.createElement('span');
+    label.style.fontSize = '12px';
+    label.style.fontWeight = '600';
+    label.style.width = '65px';
+    label.style.color = '#5B6B82';
+    label.textContent = labelText;
+    row.appendChild(label);
+
+    const chain = document.createElement('div');
+    chain.className = 'staff-flow-chain';
+
+    if (steps.length === 0) {
+        const emptyStep = document.createElement('span');
+        emptyStep.className = isAfter ? 'staff-flow-step normal' : 'staff-flow-step pending';
+        emptyStep.textContent = '-';
+        chain.appendChild(emptyStep);
+    } else {
+        steps.forEach((step, idx) => {
+            const stepSpan = document.createElement('span');
+            let cls = isAfter ? 'normal' : 'pending';
+            if (isAfter) {
+                if (step && step.status === 'modified') {
+                    cls = 'modified';
+                } else if (step && step.status === 'added') {
+                    cls = 'added';
+                } else if (step && step.status === 'removed') {
+                    cls = 'removed';
+                }
+            }
+            stepSpan.className = 'staff-flow-step ' + cls;
+
+            if (isAfter && cls === 'modified') {
+                const dot = document.createElement('span');
+                dot.className = 'flow-step-dot';
+                stepSpan.appendChild(dot);
+                stepSpan.appendChild(document.createTextNode(' '));
+            }
+            stepSpan.appendChild(document.createTextNode(step && step.name ? String(step.name) : ''));
+            chain.appendChild(stepSpan);
+
+            if (idx < steps.length - 1) {
+                const arrow = document.createElement('span');
+                arrow.style.color = 'var(--stroke)';
+                arrow.style.fontSize = '10px';
+                arrow.textContent = '→';
+                chain.appendChild(arrow);
+            }
+        });
+    }
+
+    row.appendChild(chain);
+    return row;
+}
+
 function openLogDetailModal(log) {
     if (!log) return;
 
-    document.getElementById('modalWaktu').innerText = (log.waktu_tanggal || '-') + ', ' + (log.waktu_jam || '-') + ' WIB';
-    document.getElementById('modalPelaku').innerText = (log.pelaku_name || '-') + ' (' + (log.pelaku_role || '-') + ')';
-    document.getElementById('modalAktivitas').innerHTML = '<span class="action-badge ' + (log.aktivitas_badge_class || 'badge-submit') + '">' + (log.aktivitas_label || log.komponen || '-') + '</span>';
-    document.getElementById('modalDokumen').innerText = log.dokumen_title || log.komponen || '-';
-    document.getElementById('modalKode').innerHTML = '<span class="staff-doc-code">' + (log.no_dokumen || '-') + '</span>';
-    document.getElementById('modalIp').innerText = log.ip_address || '-';
-    document.getElementById('modalCatatan').innerText = log.catatan || log.alasan || log.perubahan || '-';
+    document.getElementById('modalWaktu').textContent = (log.waktu_tanggal || '-') + ', ' + (log.waktu_jam || '-') + ' WIB';
+    document.getElementById('modalPelaku').textContent = (log.pelaku_name || '-') + ' (' + (log.pelaku_role || '-') + ')';
+
+    const modalAktivitas = document.getElementById('modalAktivitas');
+    modalAktivitas.textContent = '';
+    const activityBadge = document.createElement('span');
+    activityBadge.className = 'action-badge ' + sanitizeLogCssToken(log.aktivitas_badge_class, 'badge-submit');
+    activityBadge.textContent = log.aktivitas_label || log.komponen || '-';
+    modalAktivitas.appendChild(activityBadge);
+
+    document.getElementById('modalDokumen').textContent = log.dokumen_title || log.komponen || '-';
+
+    const modalKode = document.getElementById('modalKode');
+    modalKode.textContent = '';
+    const codeSpan = document.createElement('span');
+    codeSpan.className = 'staff-doc-code';
+    codeSpan.textContent = log.no_dokumen || '-';
+    modalKode.appendChild(codeSpan);
+
+    document.getElementById('modalIp').textContent = log.ip_address || '-';
+    document.getElementById('modalCatatan').textContent = log.catatan || log.alasan || log.perubahan || '-';
 
     // Bagian alur verifikasi
     const flowSec = document.getElementById('modalFlowSection');
     const flowContent = document.getElementById('modalFlowContent');
+    flowContent.textContent = '';
     if (log.flow_before || log.flow_after) {
         flowSec.style.display = 'block';
         const bList = Array.isArray(log.flow_before) ? log.flow_before : [];
         const aList = Array.isArray(log.flow_after) ? log.flow_after : [];
-        
-        let beforeHtml = '<div style="display: flex; align-items: center; gap: 6px; margin-bottom: 8px;"><span style="font-size: 12px; font-weight: 600; width: 65px; color: #5B6B82;">Sebelum:</span><div class="staff-flow-chain">';
-        if (bList.length === 0) {
-            beforeHtml += '<span class="staff-flow-step pending">-</span>';
-        } else {
-            bList.forEach((s, idx) => {
-                beforeHtml += '<span class="staff-flow-step pending">' + s.name + '</span>';
-                if (idx < bList.length - 1) beforeHtml += '<span style="color: var(--stroke); font-size: 10px;">→</span>';
-            });
-        }
-        beforeHtml += '</div></div>';
-
-        let afterHtml = '<div style="display: flex; align-items: center; gap: 6px;"><span style="font-size: 12px; font-weight: 600; width: 65px; color: #5B6B82;">Sesudah:</span><div class="staff-flow-chain">';
-        if (aList.length === 0) {
-            afterHtml += '<span class="staff-flow-step normal">-</span>';
-        } else {
-            aList.forEach((s, idx) => {
-                let cls = 'normal';
-                let dot = '';
-                if (s.status === 'modified') { cls = 'modified'; dot = '<span class="flow-step-dot"></span> '; }
-                else if (s.status === 'added') { cls = 'added'; }
-                else if (s.status === 'removed') { cls = 'removed'; }
-                afterHtml += '<span class="staff-flow-step ' + cls + '">' + dot + s.name + '</span>';
-                if (idx < aList.length - 1) afterHtml += '<span style="color: var(--stroke); font-size: 10px;">→</span>';
-            });
-        }
-        afterHtml += '</div></div>';
-
-        flowContent.innerHTML = beforeHtml + afterHtml;
+        flowContent.appendChild(buildFlowRowElement('Sebelum:', bList, false));
+        flowContent.appendChild(buildFlowRowElement('Sesudah:', aList, true));
     } else {
         flowSec.style.display = 'none';
-        flowContent.innerHTML = '';
     }
 
     // Link dokumen jika ada
     const docLink = document.getElementById('modalDocLink');
-    if (log.doc_id) {
-        docLink.href = '<?= base_url('/staff/queue/detail/') ?>' + log.doc_id;
+    const parsedDocId = parseInt(log.doc_id, 10);
+    if (!Number.isNaN(parsedDocId) && parsedDocId > 0) {
+        docLink.href = '<?= base_url('/staff/queue/detail/') ?>' + parsedDocId;
         docLink.style.display = 'inline-flex';
     } else {
         docLink.style.display = 'none';

@@ -88,28 +88,38 @@ document.addEventListener('DOMContentLoaded', function () {
         }, 5000);
     });
 
-    // 3. Modal Helpers
-    window.openModal = function (modalId) {
-        const modal = document.getElementById(modalId);
-        if (modal) {
-            modal.classList.add('active');
-        }
-    };
-
-    window.closeModal = function (modalId) {
-        const modal = document.getElementById(modalId);
-        if (modal) {
-            modal.classList.remove('active');
-        }
-    };
-
-    document.querySelectorAll('.modal-overlay').forEach(function (overlay) {
-        overlay.addEventListener('click', function (e) {
-            if (e.target === overlay) {
-                overlay.classList.remove('active');
+    // 3. Modal Helpers (delegasi ke SignetModal; jangan menimpa kontrak modal.js)
+    if (typeof window.openModal !== 'function') {
+        window.openModal = function (modalId) {
+            if (window.SignetModal && typeof window.SignetModal.open === 'function') {
+                window.SignetModal.open(modalId);
+                return;
             }
-        });
-    });
+            const modal = typeof modalId === 'string' ? document.getElementById(modalId) : modalId;
+            if (modal) {
+                modal.style.display = 'flex';
+                modal.classList.add('active');
+                document.body.classList.add('modal-open');
+            }
+        };
+    }
+
+    if (typeof window.closeModal !== 'function') {
+        window.closeModal = function (modalId) {
+            if (window.SignetModal && typeof window.SignetModal.close === 'function') {
+                window.SignetModal.close(modalId);
+                return;
+            }
+            const modal = typeof modalId === 'string' ? document.getElementById(modalId) : modalId;
+            if (modal) {
+                modal.style.display = 'none';
+                modal.classList.remove('active');
+                if (!document.querySelector('.modal-overlay.active, .staff-modal-backdrop.active')) {
+                    document.body.classList.remove('modal-open');
+                }
+            }
+        };
+    }
 
     // 4. Sidebar Accordion Toggle
     window.toggleSidebarSubmenu = function (submenuId) {
@@ -182,6 +192,21 @@ window.hideLoading = function() {
     }
 };
 
+// Helper base_url global
+function getAppBaseUrl() {
+    const meta = document.querySelector('meta[name="base-url"]');
+    const raw = meta ? (meta.getAttribute('content') || '') : (window.SIGNET_BASE_URL || '');
+    return raw.replace(/\/$/, '');
+}
+
+function buildAppUrl(path) {
+    if (/^https?:\/\//i.test(String(path || ''))) {
+        return String(path);
+    }
+    const normalized = String(path || '').startsWith('/') ? String(path) : `/${String(path || '')}`;
+    return `${getAppBaseUrl()}${normalized}`;
+}
+window.buildAppUrl = buildAppUrl;
 // Kontrol Dropdown Notifikasi Topbar
 window.toggleNotificationDropdown = function(event) {
     if (event) event.stopPropagation();
@@ -203,7 +228,7 @@ function updateNotificationBadge(unreadCount) {
     const count = Number(unreadCount) || 0;
     badge.textContent = '';
     badge.style.display = count > 0 ? 'block' : 'none';
-    const wrapper = badge.closest('.topbar-notification');
+    const wrapper = typeof badge.closest === 'function' ? badge.closest('.topbar-notification') : null;
     if (wrapper) {
         wrapper.setAttribute('title', count > 0 ? `${count} notifikasi belum dibaca` : 'Notifikasi');
     }
@@ -211,7 +236,12 @@ function updateNotificationBadge(unreadCount) {
 
 window.loadNotificationCount = async function() {
     try {
-        const res = await fetch('/api/notifications');
+        const res = await fetch(buildAppUrl('/api/notifications'), {
+            headers: {
+                'Accept': 'application/json',
+                'X-Requested-With': 'XMLHttpRequest'
+            }
+        });
         if (!res.ok) return;
         const data = await res.json();
         updateNotificationBadge(data.unread_count);
@@ -220,12 +250,73 @@ window.loadNotificationCount = async function() {
     }
 };
 
+window.markNotificationRead = async function(notificationId, event) {
+    if (event) {
+        event.preventDefault();
+        event.stopPropagation();
+    }
+    const id = Number(notificationId || 0);
+    if (!id) return false;
+
+    try {
+        const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
+        const res = await fetch(buildAppUrl(`/api/notifications/${encodeURIComponent(id)}/read`), {
+            method: 'POST',
+            headers: {
+                'X-CSRF-TOKEN': csrfToken,
+                'X-Requested-With': 'XMLHttpRequest',
+                'Accept': 'application/json',
+                'Content-Type': 'application/json'
+            }
+        });
+        if (res.ok) {
+            const data = await res.json().catch(() => ({}));
+            if (typeof data.unread_count !== 'undefined') {
+                updateNotificationBadge(data.unread_count);
+            }
+            if (event) {
+                fetchNotificationsList();
+            }
+            return true;
+        }
+    } catch (e) {
+        console.error(e);
+    }
+    return false;
+};
+
+window.handleNotificationItemClick = async function(event, notificationId, targetUrl, isRead) {
+    if (event && (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button === 1)) {
+        if (!isRead) {
+            window.markNotificationRead(notificationId);
+        }
+        return true;
+    }
+    if (event) {
+        event.preventDefault();
+    }
+    if (!isRead) {
+        await window.markNotificationRead(notificationId);
+    }
+    if (targetUrl) {
+        window.location.href = targetUrl;
+    } else {
+        fetchNotificationsList();
+    }
+    return false;
+};
+
 window.fetchNotificationsList = async function() {
     const container = document.getElementById('notifListContainer');
     if (!container) return;
 
     try {
-        const res = await fetch('/api/notifications');
+        const res = await fetch(buildAppUrl('/api/notifications'), {
+            headers: {
+                'Accept': 'application/json',
+                'X-Requested-With': 'XMLHttpRequest'
+            }
+        });
         if (!res.ok) throw new Error('Gagal memuat notifikasi');
         const data = await res.json();
 
@@ -240,16 +331,43 @@ window.fetchNotificationsList = async function() {
             return;
         }
 
-        container.innerHTML = data.notifications.map(n => `
-            <div style="padding: 12px 16px; border-bottom: 1px solid var(--stroke); background: ${n.is_read ? '#FFFFFF' : '#F0F9FC'}; transition: background 0.2s;">
+        container.innerHTML = data.notifications.map(n => {
+            const notifId = Number(n.id || 0);
+            const isRead = Number(n.is_read) === 1 || n.is_read === true;
+            const targetUrl = n.target_url ? String(n.target_url) : '';
+            const safeTargetUrl = escapeHtml(targetUrl);
+            const bgColor = isRead ? '#FFFFFF' : '#F0F9FC';
+            const titleWeight = isRead ? '500' : '700';
+
+            const headerHtml = `
                 <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 8px;">
-                    <span style="font-size: 13px; font-weight: ${n.is_read ? '500' : '700'}; color: var(--text-primary);">${escapeHtml(n.title || 'Notifikasi')}</span>
-                    ${!n.is_read ? '<span style="width: 8px; height: 8px; background: #0C7D9E; border-radius: 50%; flex-shrink: 0; margin-top: 4px;"></span>' : ''}
+                    <span style="font-size: 13px; font-weight: ${titleWeight}; color: var(--text-primary);">${escapeHtml(n.title || 'Notifikasi')}</span>
+                    ${!isRead ? '<span style="width: 8px; height: 8px; background: #0C7D9E; border-radius: 50%; flex-shrink: 0; margin-top: 4px;"></span>' : ''}
                 </div>
                 <p style="font-size: 12px; color: var(--text-secondary); margin: 4px 0 6px; line-height: 1.4;">${escapeHtml(n.message || '')}</p>
-                <span style="font-size: 11px; color: var(--text-muted);">${escapeHtml(n.created_at || '')}</span>
-            </div>
-        `).join('');
+            `;
+
+            const bodyLinkHtml = targetUrl
+                ? `<a href="${safeTargetUrl}" class="notif-item-link" onclick="return handleNotificationItemClick(event, ${notifId}, this.getAttribute('href'), ${isRead ? 'true' : 'false'})" style="display: block; text-decoration: none; color: inherit;">${headerHtml}</a>`
+                : `<div>${headerHtml}</div>`;
+
+            const actionRowHtml = `
+                <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 4px;">
+                    <span style="font-size: 11px; color: var(--text-muted);">${escapeHtml(n.created_at || '')}</span>
+                    <div style="display: inline-flex; align-items: center; gap: 10px;">
+                        ${targetUrl ? `<a href="${safeTargetUrl}" onclick="return handleNotificationItemClick(event, ${notifId}, this.getAttribute('href'), ${isRead ? 'true' : 'false'})" style="font-size: 11px; font-weight: 600; color: var(--primary); text-decoration: none;">Lihat Detail</a>` : ''}
+                        ${!isRead ? `<button type="button" onclick="markNotificationRead(${notifId}, event)" style="background: none; border: none; padding: 0; font-size: 11px; font-weight: 600; color: #5B6B82; cursor: pointer;">Tandai dibaca</button>` : ''}
+                    </div>
+                </div>
+            `;
+
+            return `
+                <div class="notif-item ${isRead ? 'is-read' : 'is-unread'}" data-notif-id="${notifId}" style="padding: 12px 16px; border-bottom: 1px solid var(--stroke); background: ${bgColor}; transition: background 0.2s;">
+                    ${bodyLinkHtml}
+                    ${actionRowHtml}
+                </div>
+            `;
+        }).join('');
     } catch (e) {
         container.innerHTML = `
             <div style="padding: 20px; text-align: center; color: var(--danger); font-size: 12px;">
@@ -262,16 +380,17 @@ window.fetchNotificationsList = async function() {
 window.markAllNotificationsRead = async function() {
     try {
         const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
-        const res = await fetch('/api/notifications/read-all', {
+        const res = await fetch(buildAppUrl('/api/notifications/read-all'), {
             method: 'POST',
             headers: {
                 'X-CSRF-TOKEN': csrfToken,
+                'X-Requested-With': 'XMLHttpRequest',
+                'Accept': 'application/json',
                 'Content-Type': 'application/json'
             }
         });
         if (res.ok) {
-            const badge = document.getElementById('notifBadge');
-            if (badge) badge.style.display = 'none';
+            updateNotificationBadge(0);
             fetchNotificationsList();
         }
     } catch (e) {
@@ -280,8 +399,8 @@ window.markAllNotificationsRead = async function() {
 };
 
 function escapeHtml(str) {
-    if (!str) return '';
-    return str.replace(/[&<>"']/g, function(m) {
+    if (str === null || str === undefined) return '';
+    return String(str).replace(/[&<>"']/g, function(m) {
         return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;' }[m];
     });
 }

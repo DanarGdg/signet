@@ -279,27 +279,30 @@ class Position extends Model {
                    au.name AS unit_name,
                    au.code AS unit_code,
                    au.type AS unit_type,
-                   l.id AS lecturer_id,
-                   l.user_id AS lecturer_user_id,
-                   l.name AS lecturer_name,
-                   l.nip AS lecturer_nip
+                   CASE WHEN u.id IS NOT NULL THEN l.id ELSE NULL END AS lecturer_id,
+                   CASE WHEN u.id IS NOT NULL THEN l.user_id ELSE NULL END AS lecturer_user_id,
+                   CASE WHEN u.id IS NOT NULL THEN l.name ELSE '' END AS lecturer_name,
+                   CASE WHEN u.id IS NOT NULL THEN l.nip ELSE '' END AS lecturer_nip
             FROM {$this->table} p
             JOIN academic_units au ON p.academic_unit_id = au.id
             LEFT JOIN lecturers l ON p.lecturer_id = l.id
+            LEFT JOIN users u ON u.id = l.user_id AND u.role = 'dosen' AND u.is_active = 1
         ";
 
+        $rows = [];
         if (!empty($targetUnitIds)) {
             $inPlaceholders = implode(',', array_fill(0, count($targetUnitIds), '?'));
             $sql .= " WHERE p.academic_unit_id IN ({$inPlaceholders})";
             $sql .= " ORDER BY (CASE WHEN au.type = 'prodi' THEN 1 ELSE 2 END) ASC, p.id ASC";
             $stmt = $this->db->prepare($sql);
             $stmt->execute($targetUnitIds);
-        } else {
+            $rows = $stmt->fetchAll() ?: [];
+        } elseif ($unitId === null) {
             $sql .= " ORDER BY (CASE WHEN au.type = 'prodi' THEN 1 ELSE 2 END) ASC, p.id ASC";
             $stmt = $this->db->query($sql);
+            $rows = $stmt ? ($stmt->fetchAll() ?: []) : [];
         }
 
-        $rows = $stmt->fetchAll() ?: [];
         $positions = [];
         foreach ($rows as $row) {
             $positions[] = $this->formatPositionRow($row);
@@ -325,6 +328,87 @@ class Position extends Model {
         ];
 
         return $positions;
+    }
+
+    /**
+     * Mencocokkan langkah Ubah Alur ke daftar posisi struktural berdasarkan
+     * position_id, academic_unit_id, kode unit pada label, atau nama posisi.
+     * Bila position_id atau academic_unit_id diberikan secara eksplisit tetapi tidak cocok,
+     * kembalikan null (fail-closed, tidak jatuh ke pencocokan nama unit lain).
+     *
+     * @param array<int, array<string, mixed>> $positions
+     * @return array<string, mixed>|null
+     */
+    public function matchStructuralPosition(
+        array $positions,
+        int $positionId,
+        int $stepUnitId,
+        string $roleLabel,
+        int $preferredUnitId
+    ): ?array {
+        $structural = array_values(array_filter(
+            $positions,
+            static fn(array $p): bool => empty($p['is_functional'])
+        ));
+
+        if ($positionId > 0) {
+            foreach ($structural as $pos) {
+                if ((int) ($pos['position_id'] ?? 0) === $positionId) {
+                    return $pos;
+                }
+            }
+            return null;
+        }
+
+        $baseLabel = $roleLabel;
+        $labelUnitCode = '';
+        if (preg_match('/^(.+?)\s*\(([^)]+)\)\s*$/', $roleLabel, $m)) {
+            $baseLabel = trim($m[1]);
+            $labelUnitCode = strtolower(trim($m[2]));
+        }
+        $lowerBase = strtolower($baseLabel);
+        $lowerFull = strtolower($roleLabel);
+
+        if ($stepUnitId > 0) {
+            foreach ($structural as $pos) {
+                $posName = strtolower((string) ($pos['name'] ?? ''));
+                if ((int) ($pos['academic_unit_id'] ?? 0) === $stepUnitId
+                    && ($posName === $lowerBase || $posName === $lowerFull || str_contains($posName, $lowerBase) || str_contains($lowerBase, $posName))) {
+                    return $pos;
+                }
+            }
+            return null;
+        }
+
+        if ($labelUnitCode !== '') {
+            foreach ($structural as $pos) {
+                $posName = strtolower((string) ($pos['name'] ?? ''));
+                $posCode = strtolower((string) ($pos['unit_code'] ?? ''));
+                if ($posCode === $labelUnitCode && ($posName === $lowerBase || str_contains($posName, $lowerBase) || str_contains($lowerBase, $posName))) {
+                    return $pos;
+                }
+            }
+        }
+
+        $exactMatches = [];
+        foreach ($structural as $pos) {
+            $posName = strtolower((string) ($pos['name'] ?? ''));
+            if ($posName === $lowerBase || $posName === $lowerFull) {
+                $exactMatches[] = $pos;
+            }
+        }
+        if (!empty($exactMatches)) {
+            if ($preferredUnitId > 0) {
+                foreach ($exactMatches as $pos) {
+                    if ((int) ($pos['academic_unit_id'] ?? 0) === $preferredUnitId) {
+                        return $pos;
+                    }
+                }
+            }
+            return $exactMatches[0];
+        }
+
+        return null;
     }
 
     /**

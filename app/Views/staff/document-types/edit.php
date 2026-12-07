@@ -1,9 +1,10 @@
 <?php
 $id = (int) ($type['id'] ?? 0);
+$isActive = (int) ($type['is_active'] ?? 1) === 1;
 $name = $type['name'] ?? 'Surat Pengantar Magang';
 $category = !empty($type['functional_category'])
     ? (string) $type['functional_category']
-    : (string) ($type['category_badge'] ?? 'Magang');
+    : (string) ($type['category_badge'] ?? ($type['category'] ?? 'Magang'));
 $description = $type['description'] ?? 'Dipakai untuk mengajukan permohonan magang ke perusahaan atau instansi tujuan. Ajukan setelah Anda memperoleh calon tempat magang dan sebelum kegiatan dimulai.';
 $reviewScope = (string) ($type['review_scope'] ?? 'prodi');
 $ownershipUnitId = (int) ($type['academic_unit_id'] ?? 0);
@@ -20,6 +21,9 @@ $detectedMarkersPreview = $storedMarkers;
 ?>
 
 <div class="staff-queue-container">
+    <form method="POST" action="<?= base_url('/staff/document-types/' . $id . '/toggle-status') ?>" id="form-toggle-status-doctype" style="display: none;">
+        <?= csrf_field() ?>
+    </form>
     <form method="POST" action="<?= base_url('/staff/document-types/' . $id . '/update') ?>" enctype="multipart/form-data" id="form-edit-doctype">
         <?= csrf_field() ?>
 
@@ -33,6 +37,9 @@ $detectedMarkersPreview = $storedMarkers;
                     <p class="staff-page-subtitle" style="margin-bottom: 0;">Jenis dokumen milik <?= e($ownershipUnitName) ?></p>
                 </div>
                 <div class="staff-header-actions" style="gap: 8px;">
+                    <button type="submit" form="form-toggle-status-doctype" class="btn-toggle-status-outline <?= $isActive ? 'is-deactivate' : 'is-activate' ?>" style="padding: 10px 16px; border-radius: 8px; font-size: 14px; font-weight: 600;">
+                        <?= $isActive ? 'Nonaktifkan' : 'Aktifkan' ?>
+                    </button>
                     <a href="<?= base_url('/staff/document-types') ?>" style="background: #FFFFFF; border: 1px solid #CBD5E1; border-radius: 8px; padding: 11px 21px; color: #334155; font-size: 16px; font-weight: 500; line-height: 20px; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; box-shadow: 0px 1px 1px rgba(0,0,0,0.05);">
                         Batal
                     </a>
@@ -240,113 +247,6 @@ $detectedMarkersPreview = $storedMarkers;
 </div>
 
 <script>
-function handleFlowChoiceChange(choice) {
-    const cardTu = document.getElementById('card-option-tu');
-    const cardDosen = document.getElementById('card-option-dosen');
-    const radioTu = document.getElementById('flow-choice-tu');
-    const radioDosen = document.getElementById('flow-choice-dosen');
-    const tuScopeWrapper = document.getElementById('tu-scope-wrapper');
-    const examinerWrapper = document.getElementById('examiner-field-wrapper');
-    const scopeInput = document.getElementById('input-review-scope');
-
-    if (choice === 'dosen') {
-        if (cardTu) cardTu.classList.remove('active');
-        if (cardDosen) cardDosen.classList.add('active');
-        if (radioDosen) radioDosen.checked = true;
-        if (tuScopeWrapper) tuScopeWrapper.style.display = 'none';
-        if (examinerWrapper) examinerWrapper.style.display = 'none';
-        if (scopeInput) {
-            scopeInput.value = 'dosen';
-        }
-    } else {
-        if (cardDosen) cardDosen.classList.remove('active');
-        if (cardTu) cardTu.classList.add('active');
-        if (radioTu) radioTu.checked = true;
-        if (tuScopeWrapper) tuScopeWrapper.style.display = '';
-        if (examinerWrapper) examinerWrapper.style.display = 'flex';
-        if (scopeInput && scopeInput.value === 'dosen') {
-            scopeInput.value = 'prodi';
-        }
-    }
-    syncReviewScope();
-}
-
-function syncReviewScope() {
-    const scopeInput = document.getElementById('input-review-scope');
-    const unitSelect = document.getElementById('input-academic-unit');
-    const examinerWrapper = document.getElementById('examiner-field-wrapper');
-    const examinerDisplay = document.getElementById('examiner-display');
-    const tuScopeWrapper = document.getElementById('tu-scope-wrapper');
-    const cardTu = document.getElementById('card-option-tu');
-    const cardDosen = document.getElementById('card-option-dosen');
-    const radioTu = document.getElementById('flow-choice-tu');
-    const radioDosen = document.getElementById('flow-choice-dosen');
-    if (!scopeInput || !unitSelect) return;
-
-    const scope = scopeInput.value;
-    const isDirectDosen = scope === 'dosen';
-
-    if (cardTu && cardDosen && radioTu && radioDosen) {
-        if (isDirectDosen) {
-            cardTu.classList.remove('active');
-            cardDosen.classList.add('active');
-            radioDosen.checked = true;
-            if (tuScopeWrapper) tuScopeWrapper.style.display = 'none';
-        } else {
-            cardDosen.classList.remove('active');
-            cardTu.classList.add('active');
-            radioTu.checked = true;
-            if (tuScopeWrapper) tuScopeWrapper.style.display = '';
-        }
-    }
-    const requiredUnitType = scope === 'jurusan' ? 'jurusan' : null;
-
-    let selectedOption = unitSelect.options[unitSelect.selectedIndex];
-    for (const option of unitSelect.options) {
-        option.disabled = requiredUnitType !== null && option.dataset.type !== requiredUnitType;
-    }
-
-    if (requiredUnitType !== null && (!selectedOption || selectedOption.disabled)) {
-        const firstAllowed = Array.from(unitSelect.options).find(option => !option.disabled);
-        if (firstAllowed) {
-            unitSelect.value = firstAllowed.value;
-            selectedOption = firstAllowed;
-        }
-    }
-
-    if (examinerWrapper) {
-        examinerWrapper.style.display = isDirectDosen ? 'none' : 'flex';
-    }
-    if (examinerDisplay) {
-        examinerDisplay.value = scope === 'none'
-            ? '-'
-            : (scope === 'jurusan' ? 'Admin Jurusan' : 'Admin Prodi sesuai Prodi mahasiswa');
-    }
-}
-
-document.addEventListener('DOMContentLoaded', function() {
-    syncReviewScope();
-    validateWorkflow();
-
-    const form = document.getElementById('form-edit-doctype');
-    if (form) {
-        form.addEventListener('submit', function(e) {
-            if (!validateWorkflow()) {
-                e.preventDefault();
-                const hasDuplicate = checkDuplicateRoles();
-                const hasMismatch = checkTemplateMismatch();
-                if (hasDuplicate) {
-                    alert('Tidak dapat menyimpan: Alur tidak valid (jabatan ganda).');
-                } else if (hasMismatch) {
-                    const markersLabel = (window.__mismatchedTtdMarkers && window.__mismatchedTtdMarkers.length > 0) ? window.__mismatchedTtdMarkers.join(', ') : 'penanda tanda tangan';
-                    alert('Tidak dapat menyimpan: Penanda template ' + markersLabel + ' tidak cocok dengan alur penandatangan.');
-                }
-                return false;
-            }
-        });
-    }
-});
-
 function handleEditDocxChange(input) {
     if (input.files && input.files[0]) {
         const nameEl = document.getElementById('edit-template-filename');
@@ -355,122 +255,5 @@ function handleEditDocxChange(input) {
             scanDocxTemplateMarkers(input.files[0]);
         }
     }
-}
-
-function addNewStepInEdit() {
-    const list = document.getElementById('route-steps-list');
-    if (!list) return;
-
-    const currentCount = list.querySelectorAll('.route-step-card').length;
-    const nextNum = currentCount + 1;
-    // Default next step role is Kaprodi or Kajur to allow simulating duplicates
-    const role = nextNum === 4 ? 'Kajur' : 'Kaprodi';
-
-    const connDiv = document.createElement('div');
-    connDiv.className = 'route-step-connector';
-    connDiv.id = 'edit-conn-step-' + nextNum;
-    connDiv.innerHTML = '<div class="route-step-connector-line"></div>';
-    list.appendChild(connDiv);
-
-    const stepDiv = document.createElement('div');
-    stepDiv.className = 'route-step-card';
-    stepDiv.id = 'edit-step-card-' + nextNum;
-    stepDiv.style.background = '#FFFFFF';
-    stepDiv.style.border = '1px solid #DDE3EC';
-    stepDiv.style.borderRadius = '12px';
-    stepDiv.style.padding = '13px 17px';
-    stepDiv.innerHTML = `
-        <input type="hidden" name="workflow_steps[]" value="${role}" class="step-role-input">
-        <div class="route-step-left">
-            <span class="route-step-badge-num">${nextNum}</span>
-            <span class="route-pill-item">${role}</span>
-            <span class="route-pill-item" style="display: inline-flex; align-items: center; gap: 6px;">
-                <span style="color: #1E293B; font-weight: 500;">Tanda Tangan</span>
-            </span>
-        </div>
-        <div style="display: flex; align-items: center; gap: 6px; padding-left: 4px;">
-            <button type="button" onclick="removeStepInEdit(${nextNum})" style="width: 28px; height: 28px; background: #FFFFFF; border: 1px solid #CBD5E1; border-radius: 4px; display: inline-flex; align-items: center; justify-content: center; cursor: pointer;">
-                <svg width="11" height="12" viewBox="0 0 11 12" fill="none" xmlns="http://www.w3.org/2000/svg">
-                    <path d="M1.5 3H9.5M3.8 3V2C3.8 1.45 4.25 1 4.8 1H6.2C6.75 1 7.2 1.45 7.2 2V3M2.6 3V9.5C2.6 10.05 3.05 10.5 3.6 10.5H7.4C7.95 10.5 8.4 10.05 8.4 9.5V3" stroke="#EF4444" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
-                </svg>
-            </button>
-        </div>
-        <div class="route-step-error-msg" id="edit-step-${nextNum}-error" style="display: none;">Jabatan sudah ada di alur ini.</div>
-    `;
-    list.appendChild(stepDiv);
-
-    validateWorkflow();
-}
-
-function removeStepInEdit(stepNum) {
-    const card = document.getElementById('edit-step-card-' + stepNum);
-    const conn = document.getElementById('edit-conn-step-' + stepNum);
-    if (card) card.remove();
-    if (conn) conn.remove();
-
-    validateWorkflow();
-}
-
-/**
- * Validasi Alur di Edit: Deteksi duplikasi jabatan dan penanda template
- */
-function checkDuplicateRoles() {
-    const stepInputs = document.querySelectorAll('#route-steps-list .step-role-input');
-    const roleCounts = {};
-
-    stepInputs.forEach(input => {
-        const role = input.value.trim();
-        roleCounts[role] = (roleCounts[role] || 0) + 1;
-    });
-
-    let hasDuplicate = false;
-    stepInputs.forEach(input => {
-        const card = input.closest('.route-step-card');
-        const errorMsg = card ? card.querySelector('.route-step-error-msg') : null;
-        const role = input.value.trim();
-
-        if (roleCounts[role] > 1) {
-            hasDuplicate = true;
-            if (card) card.classList.add('error');
-            if (errorMsg) errorMsg.style.display = 'flex';
-        } else {
-            if (card) card.classList.remove('error');
-            if (errorMsg) errorMsg.style.display = 'none';
-        }
-    });
-
-    const invalidBanner = document.getElementById('route-invalid-banner');
-    if (invalidBanner) {
-        invalidBanner.style.display = hasDuplicate ? 'flex' : 'none';
-    }
-
-    return hasDuplicate;
-}
-
-function checkTemplateMismatch() {
-    const stepInputs = document.querySelectorAll('#route-steps-list .step-role-input');
-    const roles = Array.from(stepInputs).map(i => i.value.trim().toLowerCase());
-    const hasKajur = roles.some(r => r.includes('kajur'));
-
-    const mismatchBox = document.getElementById('route-mismatch-box');
-    const hasMismatch = !hasKajur;
-
-    if (mismatchBox) {
-        mismatchBox.style.display = hasMismatch ? 'flex' : 'none';
-    }
-
-    return hasMismatch;
-}
-
-function validateWorkflow() {
-    const hasDuplicate = checkDuplicateRoles();
-    const hasMismatch = checkTemplateMismatch();
-    const validBanner = document.getElementById('edit-route-valid-banner');
-
-    if (validBanner) {
-        validBanner.style.display = (!hasDuplicate && !hasMismatch) ? 'flex' : 'none';
-    }
-
-    return !hasDuplicate && !hasMismatch;
 }
 </script>

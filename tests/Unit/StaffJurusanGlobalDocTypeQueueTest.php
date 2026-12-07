@@ -7,6 +7,9 @@ use App\Models\Document;
 use Core\Database;
 use PDO;
 use RuntimeException;
+use Tests\Support\TestDbCleanup;
+
+require_once dirname(__DIR__) . '/Support/TestDbCleanup.php';
 
 /**
  * Uji Kelayakan Predikat Scoping Antrean Staff TU Jurusan untuk Dokumen Global & Spesifik Unit
@@ -92,8 +95,7 @@ class StaffJurusanGlobalDocTypeQueueTest {
 
     private function cleanup(array $docIds, array $typeIds): void {
         if (!empty($docIds)) {
-            $in = implode(',', array_map('intval', $docIds));
-            $this->db->exec("DELETE FROM documents WHERE id IN ($in)");
+            TestDbCleanup::deleteDocuments($this->db, $docIds);
         }
         if (!empty($typeIds)) {
             $in = implode(',', array_map('intval', $typeIds));

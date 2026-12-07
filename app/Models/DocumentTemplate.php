@@ -88,13 +88,11 @@ class DocumentTemplate extends Model {
               AND dty.is_active = 1
               AND (
                   dt.academic_unit_id IS NULL
-                  OR dt.academic_unit_id = 1
                   OR dt.academic_unit_id = student_unit.id
                   OR (student_unit.type = 'prodi' AND dt.academic_unit_id = student_unit.parent_id)
               )
               AND (
                   dty.academic_unit_id IS NULL
-                  OR dty.academic_unit_id = 1
                   OR dty.academic_unit_id = student_unit.id
                   OR (student_unit.type = 'prodi' AND dty.academic_unit_id = student_unit.parent_id)
               )
@@ -122,7 +120,8 @@ class DocumentTemplate extends Model {
         foreach ($rows as $row) {
             $badge = self::resolveCategoryBadge(
                 (string) ($row['name'] ?? ''),
-                DocumentType::resolveCategory($row)
+                DocumentType::resolveCategory($row),
+                isset($row['category_label']) ? (string) $row['category_label'] : null
             );
             if ($filterByBadge && strtolower($badge) !== $normalizedBadgeFilter) {
                 continue;
@@ -161,7 +160,8 @@ class DocumentTemplate extends Model {
         if (empty($row['category_badge'])) {
             $row['category_badge'] = self::resolveCategoryBadge(
                 (string) ($row['name'] ?? ''),
-                DocumentType::resolveCategory($row)
+                DocumentType::resolveCategory($row),
+                isset($row['category_label']) ? (string) $row['category_label'] : null
             );
         }
         if (!isset($row['approval_flow_steps']) || !is_array($row['approval_flow_steps'])) {
@@ -171,9 +171,39 @@ class DocumentTemplate extends Model {
     }
 
     /**
+     * Menormalisasi label kategori eksplisit template terhadap daftar badge fungsional yang sah.
+     */
+    public static function resolveExplicitCategoryBadge(?string $raw): ?string {
+        $normalized = strtolower(trim((string) $raw));
+        if ($normalized === '') {
+            return null;
+        }
+        $map = [
+            'magang'     => self::BADGE_MAGANG,
+            'undangan'   => self::BADGE_UNDANGAN,
+            'peminjaman' => self::BADGE_PEMINJAMAN,
+            'kegiatan'   => self::BADGE_KEGIATAN,
+            'internal'   => self::BADGE_INTERNAL,
+            'keterangan' => self::BADGE_KETERANGAN,
+            'akademik'   => self::BADGE_AKADEMIK,
+            'umum'       => self::BADGE_UMUM,
+        ];
+        return $map[$normalized] ?? null;
+    }
+
+    /**
      * Memetakan nama/kategori template menjadi kategori badge fungsional untuk antarmuka.
      */
-    public static function resolveCategoryBadge(string $name, ?string $typeCategory = null): string {
+    public static function resolveCategoryBadge(
+        string $name,
+        ?string $typeCategory = null,
+        ?string $explicitCategory = null
+    ): string {
+        $explicit = self::resolveExplicitCategoryBadge($explicitCategory);
+        if ($explicit !== null) {
+            return $explicit;
+        }
+
         $n = strtolower($name);
         if (str_contains($n, 'magang')) {
             return self::BADGE_MAGANG;
@@ -193,13 +223,19 @@ class DocumentTemplate extends Model {
         if (str_contains($n, 'keterangan')) {
             return self::BADGE_KETERANGAN;
         }
-        if (str_contains($n, 'cuti') || str_contains($n, 'aktif') || str_contains($n, 'akademik') || str_contains($n, 'pkl') || str_contains($n, 'ta')) {
+        if (str_contains($n, 'cuti')
+            || str_contains($n, 'aktif')
+            || str_contains($n, 'akademik')
+            || str_contains($n, 'pkl')
+            || str_contains($n, 'tugas akhir')
+            || str_contains($n, 'skripsi')
+            || preg_match('/\bta\b/', $n) === 1
+        ) {
             return self::BADGE_AKADEMIK;
         }
         if (!empty($typeCategory)) {
             $tc = strtolower($typeCategory);
             if (in_array($tc, [
-                DocumentType::CATEGORY_PEJABAT,
                 DocumentType::CATEGORY_LANGSUNG_DOSEN,
                 DocumentType::CATEGORY_TANDA_TANGAN_MANDIRI,
             ], true)) {
@@ -280,10 +316,17 @@ class DocumentTemplate extends Model {
     /**
      * Memformat satu baris hasil query template Staff TU menjadi array terstruktur.
      */
-    private function formatStaffTemplateRow(array $row): array {
-        $catBadge = self::resolveCategoryBadge((string) $row['name'], (string) ($row['document_type_category'] ?? ''));
+    private function formatStaffTemplateRow(array $row, ?int $staffUnitId = null, ?string $staffUnitType = null): array {
+        $catBadge = self::resolveCategoryBadge(
+            (string) $row['name'],
+            (string) ($row['document_type_category'] ?? ''),
+            isset($row['category_label']) ? (string) $row['category_label'] : null
+        );
         $fileName = $row['version_file_name'] ?: basename((string) $row['file_path']);
-        $verString = $row['version_string'] ?: ('v' . ($row['version'] ?? 1) . '.0');
+        $verNum = (int) ($row['version'] ?? 1);
+        $maxVerNum = max($verNum, (int) ($row['max_version_number'] ?? $verNum));
+        $verString = $row['version_string'] ?: ('v' . $verNum . '.0');
+        $nextVerString = 'v' . ($maxVerNum + 1) . '.0';
         $updatedDate = DocumentTemplateVersion::formatIndonesianDate($row['version_created_at'] ?? $row['updated_at'] ?? $row['created_at']);
 
         $rawPlaceholders = !empty($row['version_system_placeholders'])
@@ -292,21 +335,78 @@ class DocumentTemplate extends Model {
         $decodedPlaceholders = $rawPlaceholders !== '' ? json_decode($rawPlaceholders, true) : null;
         $placeholdersCount = is_array($decodedPlaceholders) ? count($decodedPlaceholders) : 0;
 
-        return [
+        $templateUnitId = isset($row['academic_unit_id']) ? (int) $row['academic_unit_id'] : null;
+        $templateParentId = isset($row['academic_unit_parent_id']) ? (int) $row['academic_unit_parent_id'] : null;
+
+        $formatted = [
             'id'                   => (int) $row['id'],
             'document_type_id'     => (int) $row['document_type_id'],
+            'academic_unit_id'     => $templateUnitId,
             'name'                 => $row['name'],
             'category_badge'       => $catBadge,
             'file_name'            => $fileName,
             'file_path'            => $row['file_path'],
             'version'              => $verString,
-            'version_number'       => (int) ($row['version'] ?? 1),
+            'version_number'       => $verNum,
+            'next_version'         => $nextVerString,
             'current_version_id'   => !empty($row['current_version_id']) ? (int) $row['current_version_id'] : null,
             'placeholders_count'   => $placeholdersCount,
             'updated_at_formatted' => $updatedDate,
             'uploader_name'        => $row['uploader_name'],
             'is_active'            => (int) ($row['is_active'] ?? 1),
         ];
+
+        if ($staffUnitId !== null) {
+            $formatted['can_manage'] = self::evaluateCanManage(
+                $templateUnitId,
+                $templateParentId,
+                $staffUnitId,
+                $staffUnitType ?? ''
+            );
+        }
+
+        return $formatted;
+    }
+
+    /**
+     * Mengevaluasi hak mutasi template tanpa query tambahan.
+     */
+    private static function evaluateCanManage(
+        ?int $templateUnitId,
+        ?int $templateParentId,
+        int $staffUnitId,
+        string $staffUnitType
+    ): bool {
+        if ($staffUnitId <= 0) {
+            return false;
+        }
+        $tplUnitId = $templateUnitId ?? 0;
+        $normalizedType = strtolower(trim($staffUnitType));
+
+        if ($normalizedType === 'jurusan') {
+            return $tplUnitId === 0
+                || $tplUnitId === $staffUnitId
+                || ($templateParentId ?? 0) === $staffUnitId;
+        }
+
+        if ($normalizedType === 'prodi') {
+            return $tplUnitId > 0 && $tplUnitId === $staffUnitId;
+        }
+
+        return false;
+    }
+
+    /**
+     * Mengambil tipe Unit Akademik ('prodi'|'jurusan') sekali saja untuk penghitungan can_manage tanpa N+1.
+     */
+    private function resolveUnitTypeById(?int $unitId): ?string {
+        if ($unitId === null || $unitId <= 0) {
+            return null;
+        }
+        $stmt = $this->db->prepare("SELECT type FROM academic_units WHERE id = :id LIMIT 1");
+        $stmt->execute(['id' => $unitId]);
+        $type = $stmt->fetchColumn();
+        return $type !== false ? strtolower(trim((string) $type)) : null;
     }
 
     /**
@@ -317,9 +417,25 @@ class DocumentTemplate extends Model {
     private function buildStaffTemplateWhere(?string $search = null, ?int $unitId = null): array {
         $where = " WHERE dt.is_active = 1";
         $params = [];
-        if ($unitId !== null && $unitId > 0) {
-            $where .= " AND (dt.academic_unit_id IS NULL OR dt.academic_unit_id = :unit_id OR dt.academic_unit_id = 1)";
-            $params['unit_id'] = $unitId;
+        if ($unitId !== null) {
+            if ($unitId <= 0) {
+                $where .= " AND 1 = 0";
+            } else {
+                $where .= " AND EXISTS (
+                    SELECT 1 FROM academic_units sau
+                    WHERE sau.id = :scope_staff_unit_id
+                      AND (
+                          dt.academic_unit_id IS NULL
+                          OR dt.academic_unit_id = sau.id
+                          OR (LOWER(sau.type) = 'prodi' AND dt.academic_unit_id = sau.parent_id)
+                          OR (LOWER(sau.type) = 'jurusan' AND dt.academic_unit_id IN (
+                              SELECT child_au.id FROM academic_units child_au
+                              WHERE child_au.parent_id = sau.id
+                          ))
+                      )
+                )";
+                $params['scope_staff_unit_id'] = $unitId;
+            }
         }
         if (!empty($search)) {
             $where .= " AND (dt.name ILIKE :search_name OR dt.description ILIKE :search_desc OR dt.file_path ILIKE :search_file)";
@@ -341,12 +457,14 @@ class DocumentTemplate extends Model {
                    dty.system_placeholders AS type_system_placeholders,
                    COALESCE(st.name, lt.name, stu.name, u.email, 'Staff TU') AS uploader_name,
                    COALESCE(au.name, 'Semua Unit') AS unit_name,
+                   au.parent_id AS academic_unit_parent_id,
                    dtv.id AS current_version_id,
                    dtv.version_string,
                    dtv.file_name AS version_file_name,
                    dtv.file_size_kb,
                    dtv.system_placeholders AS version_system_placeholders,
-                   dtv.created_at AS version_created_at
+                   dtv.created_at AS version_created_at,
+                   COALESCE((SELECT MAX(v_max.version_number) FROM document_template_versions v_max WHERE v_max.template_id = dt.id), dt.version, 1) AS max_version_number
             FROM {$this->table} dt
             LEFT JOIN document_types dty ON dt.document_type_id = dty.id
             LEFT JOIN academic_units au ON dt.academic_unit_id = au.id
@@ -372,10 +490,11 @@ class DocumentTemplate extends Model {
     public function getStaffTemplates(?string $search = null, ?string $category = null, ?int $unitId = null): array {
         $filter = $this->buildStaffTemplateWhere($search, $unitId);
         $rows = $this->queryStaffTemplateRows($filter['where'], $filter['params']);
+        $staffUnitType = $this->resolveUnitTypeById($unitId);
 
         $items = [];
         foreach ($rows as $row) {
-            $item = $this->formatStaffTemplateRow($row);
+            $item = $this->formatStaffTemplateRow($row, $unitId, $staffUnitType);
             if (!empty($category) && $category !== 'semua' && $category !== 'Semua') {
                 if (strtolower($item['category_badge']) !== strtolower($category)) {
                     continue;
@@ -385,6 +504,60 @@ class DocumentTemplate extends Model {
         }
 
         return $items;
+    }
+
+    /**
+     * Mengambil daftar user_id rekan Staff TU aktif yang berhak melihat template pada unit target:
+     * - Template milik Prodi: rekan se-Prodi tersebut dan Staff TU Jurusan induknya (tidak bocor ke Prodi saudara).
+     * - Template milik Jurusan: Staff TU Jurusan tersebut dan seluruh Prodi anak di bawahnya.
+     *
+     * @return int[]
+     */
+    public function getStaffUserIdsInTemplateNotificationScope(int $academicUnitId, int $excludeUserId = 0): array {
+        if ($academicUnitId <= 0) {
+            return [];
+        }
+
+        $stmtUnit = $this->db->prepare("SELECT id, type, parent_id FROM academic_units WHERE id = :id LIMIT 1");
+        $stmtUnit->execute(['id' => $academicUnitId]);
+        $unit = $stmtUnit->fetch(\PDO::FETCH_ASSOC);
+        if (!$unit) {
+            return [];
+        }
+
+        $unitType = strtolower(trim((string) ($unit['type'] ?? '')));
+        $params = ['exclude_user_id' => $excludeUserId];
+
+        if ($unitType === 'prodi') {
+            $params['prodi_id'] = (int) $unit['id'];
+            $parentId = !empty($unit['parent_id']) ? (int) $unit['parent_id'] : 0;
+            if ($parentId > 0) {
+                $unitCondition = '(au.id = :prodi_id OR au.id = :parent_jurusan_id)';
+                $params['parent_jurusan_id'] = $parentId;
+            } else {
+                $unitCondition = 'au.id = :prodi_id';
+            }
+        } else {
+            $jurusanId = (int) $unit['id'];
+            $unitCondition = '(au.id = :jurusan_id OR au.parent_id = :jurusan_parent_id)';
+            $params['jurusan_id'] = $jurusanId;
+            $params['jurusan_parent_id'] = $jurusanId;
+        }
+
+        $stmt = $this->db->prepare("
+            SELECT DISTINCT st.user_id
+            FROM staff st
+            JOIN users u ON u.id = st.user_id
+            JOIN academic_units au ON au.id = st.academic_unit_id
+            WHERE u.role = 'staff_tu'
+              AND u.is_active = 1
+              AND st.user_id <> :exclude_user_id
+              AND {$unitCondition}
+            ORDER BY st.user_id ASC
+        ");
+        $stmt->execute($params);
+
+        return array_map('intval', $stmt->fetchAll(\PDO::FETCH_COLUMN) ?: []);
     }
 
     /**
@@ -437,7 +610,8 @@ class DocumentTemplate extends Model {
         $offset = ($page - 1) * $perPage;
 
         $rows = $this->queryStaffTemplateRows($filter['where'], $filter['params'], $perPage, $offset);
-        $items = array_map(fn($row) => $this->formatStaffTemplateRow($row), $rows);
+        $staffUnitType = $this->resolveUnitTypeById($unitId);
+        $items = array_map(fn($row) => $this->formatStaffTemplateRow($row, $unitId, $staffUnitType), $rows);
 
         return [
             'items'       => $items,
@@ -498,13 +672,11 @@ class DocumentTemplate extends Model {
                   AND dty.is_active = 1
                   AND (
                       dt.academic_unit_id IS NULL
-                      OR dt.academic_unit_id = 1
                       OR dt.academic_unit_id = student_unit.id
                       OR (student_unit.type = 'prodi' AND dt.academic_unit_id = student_unit.parent_id)
                   )
                   AND (
                       dty.academic_unit_id IS NULL
-                      OR dty.academic_unit_id = 1
                       OR dty.academic_unit_id = student_unit.id
                       OR (student_unit.type = 'prodi' AND dty.academic_unit_id = student_unit.parent_id)
                   )
@@ -531,7 +703,11 @@ class DocumentTemplate extends Model {
         $result = array_merge($result, self::resolveFileMetadata($result));
 
         $result['version'] = $result['version_string'] ?: ('v' . $result['version_number'] . '.0');
-        $result['category_badge'] = self::resolveCategoryBadge((string) $result['name'], DocumentType::resolveCategory($result));
+        $result['category_badge'] = self::resolveCategoryBadge(
+            (string) $result['name'],
+            DocumentType::resolveCategory($result),
+            isset($result['category_label']) ? (string) $result['category_label'] : null
+        );
 
         $result = array_merge(
             $result,
@@ -558,6 +734,11 @@ class DocumentTemplate extends Model {
             $name = (string) $data['name'];
             $docTypeId = (int) ($data['document_type_id'] ?? 1);
             $academicUnitId = isset($data['academic_unit_id']) ? (int) $data['academic_unit_id'] : null;
+            $categoryLabel = self::resolveExplicitCategoryBadge(
+                isset($data['category_label'])
+                    ? (string) $data['category_label']
+                    : (isset($data['category']) ? (string) $data['category'] : null)
+            );
             $description = (string) ($data['description'] ?? '');
             $filePath = (string) ($data['file_path'] ?? 'storage/templates/' . basename($name) . '.docx');
             $uploadedBy = (int) ($data['uploaded_by'] ?? (auth_user()['id'] ?? 1));
@@ -566,42 +747,48 @@ class DocumentTemplate extends Model {
 
             $stmt = $this->db->prepare("
                 INSERT INTO {$this->table} (
-                    document_type_id, academic_unit_id, name, description, file_path,
+                    document_type_id, academic_unit_id, name, category_label, description, file_path,
                     version, uploaded_by, is_active, created_at, updated_at
                 ) VALUES (
-                    :doc_type_id, :unit_id, :name, :description, :file_path,
+                    :doc_type_id, :unit_id, :name, :category_label, :description, :file_path,
                     1, :uploaded_by, 1, NOW(), NOW()
                 )
                 RETURNING id
             ");
             $stmt->execute([
-                'doc_type_id' => $docTypeId,
-                'unit_id'     => $academicUnitId,
-                'name'        => $name,
-                'description' => $description,
-                'file_path'   => $filePath,
-                'uploaded_by' => $uploadedBy,
+                'doc_type_id'    => $docTypeId,
+                'unit_id'        => $academicUnitId,
+                'name'           => $name,
+                'category_label' => $categoryLabel,
+                'description'    => $description,
+                'file_path'      => $filePath,
+                'uploaded_by'    => $uploadedBy,
             ]);
 
             $templateId = (int) $stmt->fetchColumn();
+
+            $systemPlaceholders = isset($data['system_placeholders']) && trim((string) $data['system_placeholders']) !== ''
+                ? (string) $data['system_placeholders']
+                : null;
 
             // Masukkan versi v1.0 aktif perdana
             $stmtVer = $this->db->prepare("
                 INSERT INTO document_template_versions (
                     template_id, version_string, version_number, file_path, file_name,
-                    file_size_kb, change_notes, is_active, uploaded_by, created_at
+                    file_size_kb, change_notes, system_placeholders, is_active, uploaded_by, created_at
                 ) VALUES (
                     :template_id, 'v1.0', 1, :file_path, :file_name,
-                    :file_size_kb, :notes, 1, :uploaded_by, NOW()
+                    :file_size_kb, :notes, :system_placeholders, 1, :uploaded_by, NOW()
                 )
             ");
             $stmtVer->execute([
-                'template_id'  => $templateId,
-                'file_path'    => $filePath,
-                'file_name'    => $fileName,
-                'file_size_kb' => $fileSizeKb,
-                'notes'        => $data['change_notes'] ?? 'Versi rilis perdana',
-                'uploaded_by'  => $uploadedBy,
+                'template_id'         => $templateId,
+                'file_path'           => $filePath,
+                'file_name'           => $fileName,
+                'file_size_kb'        => $fileSizeKb,
+                'notes'               => $data['change_notes'] ?? 'Versi rilis perdana',
+                'system_placeholders' => $systemPlaceholders,
+                'uploaded_by'         => $uploadedBy,
             ]);
 
             $this->db->commit();
@@ -613,11 +800,61 @@ class DocumentTemplate extends Model {
     }
 
     /**
-     * Memeriksa apakah template berada dalam lingkup unit akademik Staff TU (ADR-0010).
+     * Memeriksa apakah Staff TU berhak membaca/mengunduh template dalam lingkup unit akademiknya (ADR-0010 & ADR-0013).
+     * - Staff TU Jurusan: global (NULL), unit jurusannya, dan seluruh prodi anak di bawah jurusannya.
+     * - Staff TU Program Studi: global (NULL), unit prodi-nya sendiri, dan Jurusan induknya.
      */
     public function staffCanAccessTemplate(int $templateId, int $staffUnitId): bool {
-        if ($templateId <= 0 || $staffUnitId <= 0) {
+        $row = $this->fetchTemplateUnitRelation($templateId, $staffUnitId);
+        if ($row === null) {
             return false;
+        }
+
+        $tplUnitId = isset($row['academic_unit_id']) ? (int) $row['academic_unit_id'] : 0;
+        if ($tplUnitId === 0 || $tplUnitId === $staffUnitId) {
+            return true;
+        }
+
+        $staffUnitType = strtolower((string) ($row['staff_unit_type'] ?? ''));
+
+        // Staff TU Jurusan dapat mengakses template prodi di bawah jurusannya
+        if ($staffUnitType === 'jurusan' && (int) ($row['tpl_parent_id'] ?? 0) === $staffUnitId) {
+            return true;
+        }
+
+        // Staff TU Program Studi dapat membaca/mengunduh template Jurusan induknya
+        if ($staffUnitType === 'prodi' && $tplUnitId > 0 && $tplUnitId === (int) ($row['staff_parent_id'] ?? 0)) {
+            return true;
+        }
+
+        return false;
+    }
+
+    /**
+     * Memeriksa apakah Staff TU berhak memodifikasi/mengaktifkan versi template (mutasi).
+     * - Staff TU Jurusan: global (NULL), unit jurusannya, dan seluruh prodi anak di bawah jurusannya.
+     * - Staff TU Program Studi: hanya template milik unit prodi-nya sendiri (diblokir untuk global NULL maupun Jurusan induk).
+     */
+    public function staffCanManageTemplate(int $templateId, int $staffUnitId): bool {
+        $row = $this->fetchTemplateUnitRelation($templateId, $staffUnitId);
+        if ($row === null) {
+            return false;
+        }
+
+        return self::evaluateCanManage(
+            isset($row['academic_unit_id']) ? (int) $row['academic_unit_id'] : null,
+            isset($row['tpl_parent_id']) ? (int) $row['tpl_parent_id'] : null,
+            $staffUnitId,
+            (string) ($row['staff_unit_type'] ?? '')
+        );
+    }
+
+    /**
+     * @return array<string, mixed>|null
+     */
+    private function fetchTemplateUnitRelation(int $templateId, int $staffUnitId): ?array {
+        if ($templateId <= 0 || $staffUnitId <= 0) {
+            return null;
         }
 
         $stmt = $this->db->prepare("
@@ -631,21 +868,86 @@ class DocumentTemplate extends Model {
         ");
         $stmt->execute(['tid' => $templateId, 'staff_unit_id' => $staffUnitId]);
         $row = $stmt->fetch(\PDO::FETCH_ASSOC);
-        if (!$row) {
-            return false;
-        }
+        return $row ?: null;
+    }
 
-        $tplUnitId = isset($row['academic_unit_id']) ? (int) $row['academic_unit_id'] : 0;
-        if ($tplUnitId === 0 || $tplUnitId === $staffUnitId) {
-            return true;
-        }
+    /**
+     * Menambahkan versi baru dan mengaktifkannya secara atomik dalam satu transaksi DB,
+     * menjamin tepat satu versi berstatus is_active = 1 serta menyinkronkan metadata master template.
+     *
+     * @param array<string, mixed> $data
+     * @return array{version_id: int, version_number: int, version_string: string}
+     */
+    public function addAndActivateVersion(int $templateId, array $data): array {
+        $this->db->beginTransaction();
+        try {
+            $stmtLock = $this->db->prepare("SELECT id FROM {$this->table} WHERE id = :tid FOR UPDATE");
+            $stmtLock->execute(['tid' => $templateId]);
+            if ($stmtLock->fetchColumn() === false) {
+                throw new \RuntimeException('Template master tidak ditemukan.');
+            }
 
-        // Staff TU Jurusan dapat mengakses template prodi di bawah jurusannya
-        if (strtolower((string) ($row['staff_unit_type'] ?? '')) === 'jurusan' && (int) ($row['tpl_parent_id'] ?? 0) === $staffUnitId) {
-            return true;
-        }
+            $stmtNext = $this->db->prepare("
+                SELECT COALESCE(MAX(version_number), 0) + 1
+                FROM document_template_versions
+                WHERE template_id = :tid
+            ");
+            $stmtNext->execute(['tid' => $templateId]);
+            $nextNum = (int) $stmtNext->fetchColumn();
+            if ($nextNum <= 0) {
+                $nextNum = 1;
+            }
 
-        return false;
+            $versionString = 'v' . $nextNum . '.0';
+
+            $filePath = (string) ($data['file_path'] ?? '');
+            $fileName = (string) ($data['file_name'] ?? basename($filePath));
+            $fileSizeKb = (int) ($data['file_size_kb'] ?? 0);
+            $changeNotes = (string) ($data['change_notes'] ?? '');
+            $systemPlaceholders = isset($data['system_placeholders']) && trim((string) $data['system_placeholders']) !== ''
+                ? (string) $data['system_placeholders']
+                : null;
+            $uploadedBy = (int) ($data['uploaded_by'] ?? (auth_user()['id'] ?? 1));
+
+            $this->deactivateTemplateVersions($templateId);
+
+            $stmtInsert = $this->db->prepare("
+                INSERT INTO document_template_versions (
+                    template_id, version_string, version_number, file_path, file_name,
+                    file_size_kb, change_notes, system_placeholders, is_active, uploaded_by, created_at
+                ) VALUES (
+                    :template_id, :version_string, :version_number, :file_path, :file_name,
+                    :file_size_kb, :change_notes, :system_placeholders, 1, :uploaded_by, NOW()
+                )
+                RETURNING id
+            ");
+            $stmtInsert->execute([
+                'template_id'         => $templateId,
+                'version_string'      => $versionString,
+                'version_number'      => $nextNum,
+                'file_path'           => $filePath,
+                'file_name'           => $fileName,
+                'file_size_kb'        => $fileSizeKb,
+                'change_notes'        => $changeNotes,
+                'system_placeholders' => $systemPlaceholders,
+                'uploaded_by'         => $uploadedBy,
+            ]);
+            $versionId = (int) $stmtInsert->fetchColumn();
+
+            $this->syncMasterTemplatePointer($templateId, $filePath, $nextNum, $uploadedBy);
+
+            $this->db->commit();
+            return [
+                'version_id'     => $versionId,
+                'version_number' => $nextNum,
+                'version_string' => $versionString,
+            ];
+        } catch (\Throwable $e) {
+            if ($this->db->inTransaction()) {
+                $this->db->rollBack();
+            }
+            throw $e;
+        }
     }
 
     /**
@@ -668,12 +970,7 @@ class DocumentTemplate extends Model {
             }
 
             // 2. Nonaktifkan seluruh versi untuk template ini
-            $stmtDeactivate = $this->db->prepare("
-                UPDATE document_template_versions
-                SET is_active = 0
-                WHERE template_id = :tid
-            ");
-            $stmtDeactivate->execute(['tid' => $templateId]);
+            $this->deactivateTemplateVersions($templateId);
 
             // 3. Aktifkan versi yang dipilih
             $stmtActivate = $this->db->prepare("
@@ -683,19 +980,13 @@ class DocumentTemplate extends Model {
             ");
             $stmtActivate->execute(['vid' => $versionId, 'tid' => $templateId]);
 
-            // 4. Perbarui pointer versi aktif pada master document_templates
-            $stmtUpdateMaster = $this->db->prepare("
-                UPDATE {$this->table}
-                SET file_path = :file_path,
-                    version = :version_number,
-                    updated_at = NOW()
-                WHERE id = :tid
-            ");
-            $stmtUpdateMaster->execute([
-                'file_path'      => $ver['file_path'],
-                'version_number' => $ver['version_number'],
-                'tid'            => $templateId,
-            ]);
+            // 4. Perbarui pointer versi aktif dan pengunggah terbaru pada master document_templates
+            $this->syncMasterTemplatePointer(
+                $templateId,
+                (string) $ver['file_path'],
+                (int) $ver['version_number'],
+                (int) $ver['uploaded_by']
+            );
 
             $this->db->commit();
             return true;
@@ -703,5 +994,31 @@ class DocumentTemplate extends Model {
             $this->db->rollBack();
             throw $e;
         }
+    }
+
+    private function deactivateTemplateVersions(int $templateId): void {
+        $stmt = $this->db->prepare("
+            UPDATE document_template_versions
+            SET is_active = 0
+            WHERE template_id = :tid
+        ");
+        $stmt->execute(['tid' => $templateId]);
+    }
+
+    private function syncMasterTemplatePointer(int $templateId, string $filePath, int $versionNumber, int $uploadedBy): void {
+        $stmt = $this->db->prepare("
+            UPDATE {$this->table}
+            SET file_path = :file_path,
+                version = :version_number,
+                uploaded_by = :uploaded_by,
+                updated_at = NOW()
+            WHERE id = :tid
+        ");
+        $stmt->execute([
+            'file_path'      => $filePath,
+            'version_number' => $versionNumber,
+            'uploaded_by'    => $uploadedBy,
+            'tid'            => $templateId,
+        ]);
     }
 }
