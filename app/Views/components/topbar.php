@@ -28,31 +28,22 @@ if (!empty($currentUser['role'])) {
     </div>
 
     <div class="topbar-right">
-        <?php if (!empty($layoutDosenNotifications)): ?>
-            <div class="topbar-notification" title="Notifikasi">
-                <button id="dosenNotifTrigger" type="button" class="topbar-bell-wrapper" aria-label="Buka notifikasi" aria-controls="dosenNotifDrawer" aria-expanded="false" onclick="openDosenNotificationDrawer(event)">
-                    <img src="<?= asset('assets/icons/icon_bell.svg') ?>" class="topbar-bell-icon" alt="">
-                    <span id="notifBadge" class="topbar-bell-badge"></span>
-                </button>
+        <!-- Dropdown Notifikasi bersama semua peran -->
+        <div class="topbar-notification" style="position: relative;" title="Notifikasi">
+            <div class="topbar-bell-wrapper" onclick="toggleNotificationDropdown(event)" style="cursor: pointer;">
+                <img src="<?= asset('assets/icons/icon_bell.svg') ?>" class="topbar-bell-icon" alt="Notifikasi">
+                <span id="notifBadge" class="topbar-bell-badge"></span>
             </div>
-        <?php else: ?>
-            <!-- Dropdown Notifikasi bersama role lain -->
-            <div class="topbar-notification" style="position: relative;" title="Notifikasi">
-                <div class="topbar-bell-wrapper" onclick="toggleNotificationDropdown(event)" style="cursor: pointer;">
-                    <img src="<?= asset('assets/icons/icon_bell.svg') ?>" class="topbar-bell-icon" alt="Notifikasi">
-                    <span id="notifBadge" class="topbar-bell-badge"></span>
+            <div id="notifDropdown" class="notif-dropdown-menu" style="display: none; position: absolute; right: 0; top: 48px; width: 340px; background: #FFFFFF; border: 1px solid var(--stroke); border-radius: 8px; box-shadow: 0 10px 25px rgba(0,0,0,0.1); z-index: 1000; overflow: hidden;">
+                <div style="padding: 14px 16px; border-bottom: 1px solid var(--stroke); display: flex; justify-content: space-between; align-items: center;">
+                    <span style="font-size: 14px; font-weight: 700; color: var(--text-primary);">Notifikasi</span>
+                    <button type="button" onclick="markAllNotificationsRead()" style="background: none; border: none; font-size: 12px; color: var(--primary); font-weight: 600; cursor: pointer; padding: 0;">Tandai semua dibaca</button>
                 </div>
-                <div id="notifDropdown" class="notif-dropdown-menu" style="display: none; position: absolute; right: 0; top: 48px; width: 340px; background: #FFFFFF; border: 1px solid var(--stroke); border-radius: 8px; box-shadow: 0 10px 25px rgba(0,0,0,0.1); z-index: 1000; overflow: hidden;">
-                    <div style="padding: 14px 16px; border-bottom: 1px solid var(--stroke); display: flex; justify-content: space-between; align-items: center;">
-                        <span style="font-size: 14px; font-weight: 700; color: var(--text-primary);">Notifikasi</span>
-                        <button type="button" onclick="markAllNotificationsRead()" style="background: none; border: none; font-size: 12px; color: var(--primary); font-weight: 600; cursor: pointer; padding: 0;">Tandai semua dibaca</button>
-                    </div>
-                    <div id="notifListContainer" style="max-height: 320px; overflow-y: auto;">
-                        <div style="padding: 24px; text-align: center; color: var(--text-muted); font-size: 13px;">Memuat notifikasi...</div>
-                    </div>
+                <div id="notifListContainer" style="max-height: 320px; overflow-y: auto;">
+                    <div style="padding: 24px; text-align: center; color: var(--text-muted); font-size: 13px;">Memuat notifikasi...</div>
                 </div>
             </div>
-        <?php endif; ?>
+        </div>
 
         <!-- Vertical Divider (Figma Node #52:74) -->
         <div class="topbar-divider"></div>

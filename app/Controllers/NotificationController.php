@@ -39,6 +39,10 @@ class NotificationController extends Controller {
     private function resolveTargetUrl(array $notification, string $role, int $userId): ?string {
         $docId = (int) ($notification['document_id'] ?? 0);
         if ($docId <= 0) {
+            $notificationSummary = trim((string) (($notification['title'] ?? '') . ' ' . ($notification['message'] ?? '')));
+            if ($role === 'dosen' && $notificationSummary !== '' && preg_match('/\bpin\b/i', $notificationSummary) === 1) {
+                return base_url('/dosen/pengaturan/keamanan-pin');
+            }
             return null;
         }
 

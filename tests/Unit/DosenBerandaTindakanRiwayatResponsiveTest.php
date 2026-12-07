@@ -54,12 +54,6 @@ class DosenBerandaTindakanRiwayatResponsiveTest
         $check('riwayat_css_576', str_contains($dosenCss, '@media (max-width: 576px)'), 'dosen.css must have 576px responsive rules for Riwayat');
         $check('riwayat_css_min', str_contains($dosenCss, 'min(280px, 100%)'), 'dosen.css must use min(280px, 100%) for Riwayat search form');
 
-        // 5. Notifikasi Drawer (dosen-notification-drawer.css)
-        $notifCss = file_get_contents($baseDir . '/public/css/dosen-notification-drawer.css') ?: '';
-        $check('notif_576', str_contains($notifCss, '@media (max-width: 576px)'), 'dosen-notification-drawer.css must use 576px breakpoint');
-        $check('notif_no_520', !str_contains($notifCss, '@media (max-width: 520px)'), 'dosen-notification-drawer.css must not use legacy 520px breakpoint');
-        $check('notif_full_width', str_contains($notifCss, '.dosen-notif-drawer { width: 100vw; }'), 'dosen-notification-drawer.css must go full width at <=576px');
-
         return $results;
     }
 }

@@ -11,7 +11,6 @@
     <link rel="stylesheet" href="<?= asset('css/components.css') ?>">
     <link rel="stylesheet" href="<?= asset('css/dosen.css') ?>">
     <link rel="stylesheet" href="<?= asset('css/dosen-dashboard.css') ?>">
-    <link rel="stylesheet" href="<?= asset('css/dosen-notification-drawer.css') ?>">
     <?php foreach (($stylesheets ?? []) as $stylesheet): ?>
         <link rel="stylesheet" href="<?= asset($stylesheet) ?>">
     <?php endforeach; ?>
@@ -27,7 +26,6 @@
     <!-- Main Wrapper -->
     <div class="main-wrapper">
         <!-- Topbar -->
-        <?php $layoutDosenNotifications = true; ?>
         <?php include BASE_PATH . '/app/Views/components/topbar.php'; ?>
 
         <!-- Content Area -->
@@ -37,11 +35,8 @@
         </main>
     </div>
 
-    <?php include BASE_PATH . '/app/Views/components/dosen-notification-drawer.php'; ?>
-
     <script src="<?= asset('js/app.js') ?>"></script>
     <script src="<?= asset('js/modal.js') ?>"></script>
-    <script src="<?= asset('js/dosen-notification-drawer.js') ?>"></script>
     <?php foreach (($scripts ?? []) as $script): ?>
         <script src="<?= asset($script) ?>"></script>
     <?php endforeach; ?>
