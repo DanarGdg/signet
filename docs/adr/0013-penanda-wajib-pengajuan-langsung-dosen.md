@@ -4,6 +4,8 @@ status: accepted
 
 # Penanda Sistem Wajib pada Pengajuan Langsung ke Dosen dan Pengajuan Bebas Template
 
+> **Pembaruan (ADR-0016):** Token penanda tanda tangan `{{ttd_dosen}}` pada keputusan ini dibakukan menjadi `{{ttd}}` melalui [ADR-0016](./0016-penanda-tanda-tangan-bernomor-dan-peran-dosen-generik.md). Kewajiban keberadaan penanda tanda tangan, sifat opsional `{{qr_verifikasi}}`, dan penolakan *fallback* sudut tetap berlaku.
+
 Menetapkan bahwa **Pengajuan Bebas Template** (`Lainnya` / `SYS-LAINNYA-DOSEN`) tetap mewajibkan **Penanda Sistem** `{{ttd_dosen}}` pada berkas PDF unggahan, membakukan pemetaan peran dosen tujuan ke `{{ttd_dosen}}`, serta menjadikan `{{qr_verifikasi}}` opsional pada jalur bebas template.
 
 ## Context

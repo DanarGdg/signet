@@ -4,6 +4,8 @@ status: accepted
 
 # Isolasi Privasi Dokumen Tanda Tangan Mandiri dan Penanda Opsional QR Verifikasi
 
+> **Pembaruan (ADR-0016):** Token penanda tanda tangan `{{ttd_saya}}` pada keputusan ini dibakukan menjadi `{{ttd}}` melalui [ADR-0016](./0016-penanda-tanda-tangan-bernomor-dan-peran-dosen-generik.md). Isolasi privasi berkas, pengecualian dari **Buku Besar Arsip**, sifat opsional `{{qr_verifikasi}}`, dan penolakan *fallback* sudut tetap berlaku.
+
 Menetapkan bahwa dokumen **Tanda Tangan Mandiri** bersifat privat bagi penandatangannya—dikecualikan dari **Buku Besar Arsip**, disimpan di luar direktori publik web, dan hanya dapat diakses atau diunduh oleh pemiliknya—serta hanya mewajibkan **Penanda Sistem** `{{ttd_saya}}` sementara `{{qr_verifikasi}}` bersifat opsional tanpa mode *fallback* sudut halaman.
 
 ## Context

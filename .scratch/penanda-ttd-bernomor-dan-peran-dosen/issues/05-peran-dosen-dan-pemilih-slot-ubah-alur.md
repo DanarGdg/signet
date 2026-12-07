@@ -1,0 +1,14 @@
+# 05: Peran `Dosen` Generik (Boleh Ganda) & Pemilih Slot `signature_marker` pada Ubah Alur (UI, Backend, & Penandatanganan Multi-Dosen)
+
+**What to build:** Memampukan **Staff TU** memilih satu atau beberapa **Dosen** aktif dalam cakupan **Unit Akademik** jurusan induk pada modal **Ubah Alur** (menggantikan opsi tunggal `Dosen Pembimbing` menjadi `Dosen` generik untuk **Verifikator** maupun **Penandatangan**), memilih atau menukar slot `signature_marker` (`{{ttd_1}}`, `{{ttd_2}}`, dst.) pada tiap langkah `Tanda Tangan`, serta memastikan penandatanganan satuan dan **Tanda Tangan Massal** (*bulk sign*) pada dokumen multi-**Dosen** maupun urutan tertukar menempel presisi di slot masing-masing.
+
+**Blocked by:** 01: Ekspansi Skema `signature_marker`, Engine PDF (`{{ttd}}` & `{{ttd_*}}`), dan Penandatanganan Berbasis Slot
+
+**Status:** ready-for-agent
+
+- [ ] Daftar opsi posisi untuk dokumen pada **Ubah Alur** mengganti opsi fungsional `Dosen Pembimbing` menjadi `Dosen` (tanpa lagi mencantumkan `Dosen Pembimbing` sebagai opsi terpisah), sambil tetap menyediakan seluruh jabatan struktural aktif dalam cakupan jurusan induk.
+- [ ] Pada modal **Ubah Alur**, **Staff TU** dapat menambahkan lebih dari satu langkah `Dosen` dalam satu dokumen (sebagai **Verifikator** maupun **Penandatangan**), dan setiap langkah `Dosen` menampilkan dropdown pilihan seluruh **Dosen** aktif dalam jurusan induk (termasuk dosen lintas prodi dan afiliasi sekunder pada jurusan yang sama).
+- [ ] Validasi sisi server pada endpoint **Ubah Alur** mengizinkan beberapa langkah `Dosen` dengan personil masing-masing, tetap menolak **Dosen** yang berasal dari luar jurusan induk dokumen, dan tetap menolak duplikasi jabatan struktural yang tidak diizinkan.
+- [ ] Setiap langkah bertipe `Tanda Tangan` pada modal **Ubah Alur** menampilkan pemilih slot `signature_marker` yang terisi otomatis berurutan (`{{ttd_1}}`, `{{ttd_2}}`, dst.) dengan melewatkan langkah **Verifikator**, dapat ditukar antar langkah saat **Staff TU** mengubah urutan, dan tersimpan pada `document_approval_steps.signature_marker` (termasuk tetap mempertahankan langkah yang sudah `approved` tanpa bentrok).
+- [ ] Mengganti pejabat struktural pada suatu langkah menjadi `Dosen` sambil mempertahankan slot `{{ttd_1}}` tetap memungkinkan dokumen dipratinjau dan ditandatangani tanpa error penanda tidak ditemukan.
+- [ ] Pengujian terisolasi terhadap PostgreSQL nyata dan engine PDF nyata memverifikasi: (a) **Ubah Alur** dengan 2 **Dosen** penandatangan dalam satu dokumen (`{{ttd_1}}` dan `{{ttd_2}}`), (b) penolakan **Dosen** lintas jurusan di sisi server, (c) penukaran slot `{{ttd_1}}` ↔ `{{ttd_2}}` saat urutan ditukar, dan (d) eksekusi pratinjau, single sign, serta **Tanda Tangan Massal** (*bulk sign*) yang menempelkan kedua spesimen pada koordinat slot yang tepat.
