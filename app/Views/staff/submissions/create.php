@@ -45,7 +45,19 @@ foreach ($documentTypes as $type) {
 }
 
 $stepsForInput = array_map(
-    static fn (array $s): array => ['position_id' => (int) $s['position_id'], 'action' => $s['action']],
+    static function (array $s): array {
+        $row = [
+            'position_id' => (int) $s['position_id'],
+            'action'      => $s['action'],
+        ];
+        if (!empty($s['role_label'])) {
+            $row['role_label'] = (string) $s['role_label'];
+        }
+        if (($s['action'] ?? '') === 'sign' && !empty($s['signature_marker'])) {
+            $row['signature_marker'] = (string) $s['signature_marker'];
+        }
+        return $row;
+    },
     $initialSteps
 );
 

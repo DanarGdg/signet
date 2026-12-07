@@ -232,7 +232,7 @@ class StudentPdfValidationAndBatchUploadTest {
             $withNumMarkers = $docTypeModel->resolveRequiredMarkers((array) $docTypeModel->find($withNumId), self::UNIT_TI_ID);
             $this->assertMarkerSet(
                 $withNumMarkers,
-                ['{{nomor_surat}}', '{{qr_verifikasi}}', '{{ttd_kaprodi}}'],
+                ['{{nomor_surat}}', '{{qr_verifikasi}}', '{{ttd_1}}'],
                 [],
                 'Fallback pejabat (requires_letter_number=1)'
             );

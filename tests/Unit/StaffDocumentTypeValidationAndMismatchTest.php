@@ -158,11 +158,11 @@ class StaffDocumentTypeValidationAndMismatchTest {
             if (!str_contains($html, 'Penanda tidak cocok:')) {
                 throw new RuntimeException("View {$viewName} tidak memuat teks 'Penanda tidak cocok:'.");
             }
-            if (!str_contains($html, '{{ttd_kajur}}')) {
-                throw new RuntimeException("View {$viewName} tidak memuat penanda monospaced '{{ttd_kajur}}'.");
+            if (!str_contains($html, '{{ttd_1}}')) {
+                throw new RuntimeException("View {$viewName} tidak memuat penanda monospaced '{{ttd_1}}'.");
             }
-            if (!str_contains($html, 'tidak ada langkah Tanda Tangan untuk Kajur')) {
-                throw new RuntimeException("View {$viewName} tidak memuat pesan deskriptif langkah tanda tangan yang hilang.");
+            if (!str_contains($html, 'tidak sesuai dengan langkah Tanda Tangan')) {
+                throw new RuntimeException("View {$viewName} tidak memuat pesan deskriptif ketidakcocokan slot tanda tangan.");
             }
 
             // 2. Kartu error alur tidak valid & pesan jabatan ganda

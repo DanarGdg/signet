@@ -292,7 +292,7 @@ $unitLabel = !empty($unitName) ? $unitName : 'Unit Akademik Anda';
                             Penanda sistem
                         </div>
                         <div style="font-size: 13px; font-weight: 400; color: #64748B; line-height: 1.4;">
-                            Penanda sistem pada berkas DOCX (mis. <code>{{nomor_surat}}</code>, <code>{{ttd_kajur}}</code>, <code>{{qr_verifikasi}}</code>) akan dipindai otomatis saat template disimpan.
+                            Penanda sistem pada berkas DOCX (mis. <code>{{nomor_surat}}</code>, <code>{{ttd_1}}</code>, <code>{{ttd_2}}</code>, <code>{{ttd}}</code>, <code>{{qr_verifikasi}}</code>) akan dipindai otomatis saat template disimpan.
                         </div>
                     </div>
 

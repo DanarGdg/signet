@@ -384,8 +384,8 @@ PHP, '.tmp_t06_dt_toggle_on_');
         $docxV1 = $tmpDir . '/template_v1.docx';
         $docxV2 = $tmpDir . '/template_v2.docx';
         $phpFile = $tmpDir . '/evil.php';
-        $this->createMinimalDocx($docxV1, 'Nomor {{nomor_surat}} {{ttd_kajur}}');
-        $this->createMinimalDocx($docxV2, 'Nomor {{nomor_surat}} {{ttd_kajur}} {{qr_verifikasi}}');
+        $this->createMinimalDocx($docxV1, 'Nomor {{nomor_surat}} {{ttd_1}}');
+        $this->createMinimalDocx($docxV2, 'Nomor {{nomor_surat}} {{ttd_1}} {{qr_verifikasi}}');
         file_put_contents($phpFile, '<?php echo "pwn"; ?>');
 
         $storedPaths = [];

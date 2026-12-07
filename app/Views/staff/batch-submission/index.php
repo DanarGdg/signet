@@ -25,7 +25,7 @@ $unitTitle = (string) ($unitName ?? '');
             </svg>
         </div>
         <div class="batch-notice-text">
-            Semua berkas harus memiliki nomor surat, QR verifikasi, dan penanda tanda tangan sesuai alur sebelum dapat diajukan.
+            Semua berkas harus memiliki penanda sistem wajib (QR verifikasi, penanda tanda tangan bernomor sesuai alur seperti <code>{{ttd_1}}</code>, serta nomor surat bila diwajibkan jenis dokumen) sebelum dapat diajukan.
         </div>
     </div>
 
@@ -420,6 +420,39 @@ function triggerFilePicker() {
     document.getElementById('batchFileInput').click();
 }
 
+function syncStepSignatureMarkers() {
+    const signCount = currentWorkflowSteps.filter(step => step.action === 'sign').length;
+    const used = {};
+    currentWorkflowSteps.forEach(step => {
+        if (step.action !== 'sign') {
+            step.signatureMarker = null;
+            return;
+        }
+        const normalized = typeof step.signatureMarker === 'string'
+            ? step.signatureMarker.trim().toLowerCase()
+            : '';
+        const match = normalized.match(/^\{\{ttd_([1-9]\d*)\}\}$/);
+        const slotNum = match ? Number(match[1]) : 0;
+        if (slotNum >= 1 && slotNum <= signCount && !used[normalized]) {
+            step.signatureMarker = normalized;
+            used[normalized] = true;
+        } else {
+            step.signatureMarker = null;
+        }
+    });
+    let nextSlot = 1;
+    currentWorkflowSteps.forEach(step => {
+        if (step.action === 'sign' && !step.signatureMarker) {
+            while (used[`{{ttd_${nextSlot}}}`]) {
+                nextSlot++;
+            }
+            step.signatureMarker = `{{ttd_${nextSlot}}}`;
+            used[step.signatureMarker] = true;
+            nextSlot++;
+        }
+    });
+}
+
 function handleDocTypeChange(value) {
     selectedDocTypeId = String(value || '');
     document.getElementById('hiddenDocTypeId').value = selectedDocTypeId;
@@ -428,8 +461,12 @@ function handleDocTypeChange(value) {
         positionId: Number(step.position_id) || 0,
         role: String(step.role_label || step.short_role || 'Pejabat'),
         signer: String(step.holder_name || ''),
-        action: step.action_type === 'sign' ? 'sign' : 'verify'
+        action: step.action_type === 'sign' ? 'sign' : 'verify',
+        signatureMarker: step.action_type === 'sign' && step.signature_marker
+            ? String(step.signature_marker).trim().toLowerCase()
+            : null
     }));
+    syncStepSignatureMarkers();
     document.getElementById('step1PromptEmpty').style.display = 'none';
     document.getElementById('workflowStepsList').style.display = 'flex';
     revalidateAllFiles();
@@ -461,6 +498,7 @@ function candidatesForStep(step) {
 }
 
 function renderWorkflowSteps() {
+    syncStepSignatureMarkers();
     const container = document.getElementById('dynamicStepsContainer');
     container.innerHTML = '';
 
@@ -472,6 +510,9 @@ function renderWorkflowSteps() {
             const label = String(position.holder_name || '') + (position.unit_name ? ' (' + position.unit_name + ')' : '');
             return `<option value="${Number(position.id)}"${selected}>${escapeHtml(label)}</option>`;
         })).join('');
+        const markerBadge = step.action === 'sign' && step.signatureMarker
+            ? `<code class="batch-step-marker-tag">${escapeHtml(step.signatureMarker)}</code>`
+            : '';
         const stepDiv = document.createElement('div');
         stepDiv.className = 'batch-step-item';
         stepDiv.innerHTML = `
@@ -481,7 +522,7 @@ function renderWorkflowSteps() {
                 </div>
                 <div class="batch-step-num">${stepNum}</div>
                 <div class="batch-step-info">
-                    <div class="batch-step-role-title">${escapeHtml(step.role)}</div>
+                    <div class="batch-step-role-title"><span>${escapeHtml(step.role)}</span>${markerBadge}</div>
                     <div class="batch-step-user-row">
                         <svg class="batch-step-user-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>
                         <select class="batch-step-action-select batch-step-position-select" aria-label="Pejabat langkah ${stepNum}" onchange="updateStepPosition(${index}, this.value)">${options}</select>
@@ -530,6 +571,7 @@ function updateStepPosition(index, positionId) {
 function updateStepAction(index, action) {
     if (currentWorkflowSteps[index]) {
         currentWorkflowSteps[index].action = action;
+        syncStepSignatureMarkers();
         revalidateAllFiles();
     }
 }
@@ -538,12 +580,14 @@ function moveStepItem(index, direction) {
     const target = index + direction;
     if (target < 0 || target >= currentWorkflowSteps.length) return;
     [currentWorkflowSteps[index], currentWorkflowSteps[target]] = [currentWorkflowSteps[target], currentWorkflowSteps[index]];
+    syncStepSignatureMarkers();
     revalidateAllFiles();
 }
 
 function deleteStepItem(index) {
     if (!confirm('Hapus langkah ini dari alur pengajuan massal?')) return;
     currentWorkflowSteps.splice(index, 1);
+    syncStepSignatureMarkers();
     revalidateAllFiles();
 }
 
@@ -576,8 +620,10 @@ function confirmAddStep() {
         positionId: positionId,
         role: position.short_role,
         signer: position.holder_name,
-        action: document.getElementById('modalActionSelect').value
+        action: document.getElementById('modalActionSelect').value,
+        signatureMarker: null
     });
+    syncStepSignatureMarkers();
     closeAddStepModal();
     revalidateAllFiles();
 }
@@ -704,14 +750,21 @@ function revalidateAllFiles() {
 }
 
 function createBatchFormData(form, files) {
+    syncStepSignatureMarkers();
     document.getElementById('hiddenDocumentsData').value = JSON.stringify(files.map(file => ({
         nim: file.nim,
         manual: file.manualSelection === true
     })));
-    document.getElementById('hiddenRouteSteps').value = JSON.stringify(currentWorkflowSteps.map(step => ({
-        position_id: Number(step.positionId),
-        action_type: step.action
-    })));
+    document.getElementById('hiddenRouteSteps').value = JSON.stringify(currentWorkflowSteps.map(step => {
+        const payload = {
+            position_id: Number(step.positionId),
+            action_type: step.action
+        };
+        if (step.action === 'sign' && step.signatureMarker) {
+            payload.signature_marker = step.signatureMarker;
+        }
+        return payload;
+    }));
 
     const formData = new FormData(form);
     files.forEach(file => formData.append('documents[]', file.file, file.fileName));
@@ -825,7 +878,7 @@ function renderValidationBanner() {
             : 'Pemeriksaan menunggu alur dokumen yang valid.';
     } else if (readyCount === batchFiles.length) {
         banner.classList.add('success');
-        banner.textContent = `${readyCount} berkas lolos pemeriksaan. Setiap PDF memiliki nomor surat, QR verifikasi, dan penanda sesuai alur.`;
+        banner.textContent = `${readyCount} berkas lolos pemeriksaan. Setiap PDF memiliki penanda sistem sesuai jenis dokumen dan alur.`;
     } else {
         banner.classList.add('warning');
         banner.textContent = `${attentionCount} berkas perlu diperbaiki. Pengajuan akan terbuka setelah semua berkas lolos pemeriksaan.`;
@@ -962,7 +1015,10 @@ function renderTimelinePreview() {
         const node = document.createElement('div');
         node.className = 'batch-flow-node';
         const signerText = dynamicSigner ? 'Kaprodi sesuai unit mahasiswa' : (position ? position.holder_name : 'Pejabat belum dipilih');
-        node.innerHTML = `<div class="batch-flow-node-marker"><div class="batch-flow-circle">${index + 2}</div><div class="batch-flow-line"></div></div><div class="batch-flow-content"><div class="batch-flow-step-title">${escapeHtml(step.role)}</div><div class="batch-flow-step-sub">${escapeHtml(signerText)}</div><div class="batch-flow-action-badge"><span>${step.action === 'sign' ? 'Tanda Tangan' : 'ACC / Verifikasi'}</span></div></div>`;
+        const actionLabel = step.action === 'sign'
+            ? (step.signatureMarker ? `Tanda Tangan · ${step.signatureMarker}` : 'Tanda Tangan')
+            : 'ACC / Verifikasi';
+        node.innerHTML = `<div class="batch-flow-node-marker"><div class="batch-flow-circle">${index + 2}</div><div class="batch-flow-line"></div></div><div class="batch-flow-content"><div class="batch-flow-step-title">${escapeHtml(step.role)}</div><div class="batch-flow-step-sub">${escapeHtml(signerText)}</div><div class="batch-flow-action-badge"><span>${escapeHtml(actionLabel)}</span></div></div>`;
         container.appendChild(node);
     });
     const hasUnitBasedApprover = UNIT_TYPE === 'jurusan'

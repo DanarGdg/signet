@@ -255,7 +255,7 @@ class DocumentTypeRulesManagementTest {
             'editable_rules' => "Isi data diri\nTujuan surat",
             'restricted_rules' => 'Kop surat resmi',
             'format_rules' => 'PDF A4',
-            'template_markers' => '{{nomor_surat}},{{ttd_kajur}}',
+            'template_markers' => '{{nomor_surat}},{{ttd_1}}',
         ]);
         $this->assertTrue($createdId > 0, 'DocumentTypeController::store harus menyimpan jenis dokumen baru ke database.');
 
@@ -264,7 +264,7 @@ class DocumentTypeRulesManagementTest {
         $this->assertTrue($saved['editable_rules'] === ['Isi data diri', 'Tujuan surat'], 'store() harus menyimpan editable_rules.');
         $this->assertTrue($saved['restricted_rules'] === ['Kop surat resmi'], 'store() harus menyimpan restricted_rules.');
         $this->assertTrue($saved['format_rules'] === ['PDF A4'], 'store() harus menyimpan format_rules.');
-        $this->assertTrue($saved['system_placeholders'] === ['{{nomor_surat}}', '{{ttd_kajur}}'], 'store() harus menyimpan system_placeholders.');
+        $this->assertTrue($saved['system_placeholders'] === ['{{nomor_surat}}', '{{ttd_1}}'], 'store() harus menyimpan system_placeholders.');
 
         $runnerUpdate = sprintf(
             'define("BASE_PATH", %s); require BASE_PATH . "/app/Helpers/functions.php"; '
@@ -272,7 +272,7 @@ class DocumentTypeRulesManagementTest {
             . '$_SERVER["REQUEST_METHOD"] = "POST"; '
             . '$_POST = ["name" => %s, "description" => "Desc Updated", "review_scope" => "jurusan", "academic_unit_id" => 1, '
             . '"editable_rules" => "Data diri baru", "restricted_rules" => "Kop surat\nLogo PNJ", '
-            . '"format_rules" => "PDF max 2 MB", "template_markers" => "{{nomor_surat}},{{ttd_kajur}},{{qr_verifikasi}}", "workflow_steps" => ["Admin Jurusan", "Kajur"]]; '
+            . '"format_rules" => "PDF max 2 MB", "template_markers" => "{{nomor_surat}},{{ttd_1}},{{qr_verifikasi}}", "workflow_steps" => ["Admin Jurusan", "Kajur"]]; '
             . '(new \App\Controllers\Staff\DocumentTypeController())->update(new \Core\Request(), new \Core\Response(), %s);',
             var_export(BASE_PATH, true),
             var_export($uniqueName . ' Updated', true),
@@ -286,7 +286,7 @@ class DocumentTypeRulesManagementTest {
         $this->assertTrue($updated['editable_rules'] === ['Data diri baru'], 'update() harus memperbarui editable_rules.');
         $this->assertTrue($updated['restricted_rules'] === ['Kop surat', 'Logo PNJ'], 'update() harus memperbarui restricted_rules.');
         $this->assertTrue($updated['format_rules'] === ['PDF max 2 MB'], 'update() harus memperbarui format_rules.');
-        $this->assertTrue($updated['system_placeholders'] === ['{{nomor_surat}}', '{{ttd_kajur}}', '{{qr_verifikasi}}'], 'update() harus memperbarui system_placeholders.');
+        $this->assertTrue($updated['system_placeholders'] === ['{{nomor_surat}}', '{{ttd_1}}', '{{qr_verifikasi}}'], 'update() harus memperbarui system_placeholders.');
     }
 
     public function testMahasiswaSubmissionPageDisplaysRulesSavedByStaffTu(): void {
@@ -296,7 +296,7 @@ class DocumentTypeRulesManagementTest {
             'editable_rules' => "Isi biodata lengkap mahasiswa\nTanggal pengajuan",
             'restricted_rules' => 'Kop surat PNJ tidak boleh diubah',
             'format_rules' => 'PDF ukuran maksimal 3 MB',
-            'template_markers' => '{{nomor_surat}},{{ttd_kajur}}',
+            'template_markers' => '{{nomor_surat}},{{ttd_1}}',
         ]);
         $this->assertTrue($createdId > 0, 'Jenis dokumen untuk uji tampilan mahasiswa harus tersimpan.');
 
@@ -321,7 +321,7 @@ class DocumentTypeRulesManagementTest {
             $this->assertTrue(str_contains($html, 'Isi biodata lengkap mahasiswa'), 'Halaman pengajuan mahasiswa harus menampilkan editable_rules dari Staff TU.');
             $this->assertTrue(str_contains($html, 'Kop surat PNJ tidak boleh diubah'), 'Halaman pengajuan mahasiswa harus menampilkan restricted_rules dari Staff TU.');
             $this->assertTrue(str_contains($html, 'PDF ukuran maksimal 3 MB'), 'Halaman pengajuan mahasiswa harus menampilkan format_rules dari Staff TU.');
-            $this->assertTrue(str_contains($html, '{{ttd_kajur}}'), 'Halaman pengajuan mahasiswa harus menampilkan penanda sistem dari Staff TU.');
+            $this->assertTrue(str_contains($html, '{{ttd_1}}'), 'Halaman pengajuan mahasiswa harus menampilkan penanda sistem dari Staff TU.');
         } finally {
             $_GET = $prevGet;
             if ($prevUser === null) {

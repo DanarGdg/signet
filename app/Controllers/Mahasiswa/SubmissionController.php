@@ -70,7 +70,7 @@ class SubmissionController extends Controller {
                 ? $this->docTypeModel->findActiveTypeForStudent($selectedTypeId, $academicUnitId)
                 : null;
             if ($selectedType) {
-                $systemPlaceholders = $this->docTypeModel->getActiveTemplateMarkers($selectedTypeId, $academicUnitId);
+                $systemPlaceholders = $this->docTypeModel->resolveRequiredMarkers($selectedType, $academicUnitId);
                 $activeTemplateId   = $this->docTypeModel->findActiveTemplateId($selectedTypeId, $academicUnitId);
                 $reviewScope = (string) ($selectedType['review_scope'] ?? 'prodi');
                 $staffCategory = match ($reviewScope) {

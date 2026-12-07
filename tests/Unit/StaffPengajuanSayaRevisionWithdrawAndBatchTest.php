@@ -994,8 +994,8 @@ PHP, '.tmp_pengajuan_wdr_sig_');
                 'Validasi batch tidak boleh men-hardcode wajib {{nomor_surat}} saat requires_letter_number = 0. Dapat TI: ' . json_encode($tiMarkers)
             );
             $this->assertTrue(
-                in_array('{{qr_verifikasi}}', $tiMarkers, true) && in_array('{{ttd_kajur}}', $tiMarkers, true),
-                'Validasi batch tetap mewajibkan {{qr_verifikasi}} dan penanda tanda tangan rute ({{ttd_kajur}}). Dapat: ' . json_encode($tiMarkers)
+                in_array('{{qr_verifikasi}}', $tiMarkers, true) && in_array('{{ttd_1}}', $tiMarkers, true),
+                'Validasi batch tetap mewajibkan {{qr_verifikasi}} dan penanda tanda tangan bernomor rute ({{ttd_1}}). Dapat: ' . json_encode($tiMarkers)
             );
         } finally {
             $this->stopEphemeralServer($server);

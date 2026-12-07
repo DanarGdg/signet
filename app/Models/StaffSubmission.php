@@ -203,28 +203,39 @@ class StaffSubmission extends Model {
     }
 
     /**
-     * Pejabat (dosen) yang boleh dipilih pada alur, dalam cakupan unit.
+     * Pejabat (dosen) yang boleh dipilih pada alur, dalam cakupan unit jurusan induk
+     * (termasuk dosen dengan afiliasi sekunder pada lecturer_affiliations).
      */
     public function positionsFor(array $unitIds): array {
         $units = $unitIds ?: [0];
+        $in    = self::marks($units);
         $rows  = $this->rows(
             "SELECT l.id, l.user_id, l.name, l.position, l.academic_unit_id, au.name AS unit_name, u.role
                FROM lecturers l
                JOIN users u ON u.id = l.user_id
                JOIN academic_units au ON au.id = l.academic_unit_id
               WHERE u.is_active = 1
-                AND l.academic_unit_id IN (" . self::marks($units) . ")
+                AND (
+                    l.academic_unit_id IN ({$in})
+                    OR EXISTS (
+                        SELECT 1
+                          FROM lecturer_affiliations la
+                         WHERE la.lecturer_id = l.id
+                           AND la.academic_unit_id IN ({$in})
+                    )
+                )
               ORDER BY au.type DESC, l.name ASC",
-            $units
+            array_merge($units, $units)
         );
 
         return array_map(static function (array $r): array {
             $position = trim((string) ($r['position'] ?? ''));
             if ($position === '') {
-                $position = 'Dosen';
+                $position = DocumentType::ROLE_DOSEN;
             }
 
-            $isSigner = DocumentType::classifyStructuralRole($position) === 'kajur';
+            $structuralRole = DocumentType::classifyStructuralRole($position);
+            $isSigner = $structuralRole === 'kajur';
 
             return [
                 'id'               => (int) $r['id'],
@@ -235,7 +246,7 @@ class StaffSubmission extends Model {
                 'holder_name'      => (string) $r['name'],
                 'holder_user_id'   => (int) $r['user_id'],
                 'action_hint'      => $isSigner ? 'sign' : 'verify',
-                'marker'           => trim(DocumentType::signatureMarkerForRole($position), '{}'),
+                'is_structural'    => $structuralRole !== null,
             ];
         }, $rows);
     }
@@ -267,7 +278,7 @@ class StaffSubmission extends Model {
 
         $rows = $this->rows(
             "SELECT ar.step_order, ar.role_type, ar.role_label, ar.action_type,
-                    ar.assigned_user_id,
+                    ar.assigned_user_id, ar.signature_marker,
                     l.id AS lecturer_id, l.name AS lecturer_name, l.position AS lecturer_position,
                     l.academic_unit_id AS lecturer_unit_id,
                     au.name AS lecturer_unit,
@@ -281,6 +292,16 @@ class StaffSubmission extends Model {
             [$documentTypeId]
         );
 
+        $signRawMarkers = [];
+        foreach ($rows as $rowItem) {
+            if (($rowItem['action_type'] ?? '') === 'sign') {
+                $signRawMarkers[] = $rowItem['signature_marker'] ?? null;
+            }
+        }
+        $resolvedSignMarkers = DocumentType::assignNumberedSignatureMarkers($signRawMarkers);
+        $signMarkerIdx = 0;
+        $usedLecturerIds = [];
+
         $steps = [];
         foreach ($rows as $r) {
             $assignedUserId = $r['assigned_user_id'] !== null ? (int) $r['assigned_user_id'] : 0;
@@ -288,8 +309,10 @@ class StaffSubmission extends Model {
             $lecturerUnitId = $r['lecturer_unit_id'] !== null ? (int) $r['lecturer_unit_id'] : 0;
             $isActive       = (int) ($r['lecturer_active'] ?? 0) === 1;
             $inScope        = $scopedUnits === null || in_array($lecturerUnitId, $scopedUnits, true);
-            $roleLabelRaw   = (string) ($r['role_label'] ?? '');
-            $needsProdiMatch = $preferredUnitId !== null
+            $roleLabelRaw   = trim((string) ($r['role_label'] ?? ''));
+            $isGenericDosen = strcasecmp($roleLabelRaw, DocumentType::ROLE_DOSEN) === 0;
+            $needsProdiMatch = !$isGenericDosen
+                && $preferredUnitId !== null
                 && $preferredUnitId > 0
                 && $jurusanId !== null
                 && $preferredUnitId !== $jurusanId
@@ -297,13 +320,15 @@ class StaffSubmission extends Model {
                 && $lecturerUnitId !== $preferredUnitId;
 
             if ($lecturerId <= 0 || !$isActive || !$inScope || $needsProdiMatch) {
-                $fallback = $this->resolveFallbackStepLecturer(
-                    $roleLabelRaw,
-                    (string) ($r['role_type'] ?? ''),
-                    $scopedUnits,
-                    $preferredUnitId,
-                    $jurusanId
-                );
+                $fallback = $isGenericDosen
+                    ? $this->resolveFallbackDosenLecturer($scopedUnits, $usedLecturerIds, $preferredUnitId)
+                    : $this->resolveFallbackStepLecturer(
+                        $roleLabelRaw,
+                        (string) ($r['role_type'] ?? ''),
+                        $scopedUnits,
+                        $preferredUnitId,
+                        $jurusanId
+                    );
                 if ($fallback !== null) {
                     $lecturerId             = (int) $fallback['id'];
                     $assignedUserId         = (int) $fallback['user_id'];
@@ -312,14 +337,24 @@ class StaffSubmission extends Model {
                     $r['lecturer_position'] = $fallback['position'];
                     $r['lecturer_unit']     = $fallback['unit_name'];
                 } elseif ($lecturerId <= 0 || !$isActive || !$inScope) {
+                    if (($r['action_type'] ?? '') === 'sign') {
+                        $signMarkerIdx++;
+                    }
                     continue;
                 }
             }
 
-            $label = trim((string) ($r['role_label'] ?? ''));
+            if ($lecturerId > 0) {
+                $usedLecturerIds[] = $lecturerId;
+            }
+
+            $label = $roleLabelRaw;
             if ($label === '') {
                 $label = trim((string) ($r['lecturer_position'] ?? '')) ?: 'Verifikator';
             }
+
+            $isSign = ($r['action_type'] ?? '') === 'sign';
+            $signatureMarker = $isSign ? ($resolvedSignMarkers[$signMarkerIdx++] ?? null) : null;
 
             $steps[] = [
                 'position_id'      => $lecturerId,
@@ -330,14 +365,71 @@ class StaffSubmission extends Model {
                 'academic_unit_id' => $lecturerUnitId,
                 'holder_name'      => (string) ($r['lecturer_name'] ?? ''),
                 'holder_user_id'   => $assignedUserId,
-                'action'           => $r['action_type'] === 'sign' ? 'sign' : 'approve',
-                'action_type'      => $r['action_type'] === 'sign' ? 'sign' : 'verify',
+                'action'           => $isSign ? 'sign' : 'approve',
+                'action_type'      => $isSign ? 'sign' : 'verify',
                 'role_label'       => $label,
-                'marker'           => 'ttd_' . preg_replace('/[^a-z0-9]+/', '_', strtolower($label)),
+                'signature_marker' => $signatureMarker,
             ];
         }
 
         return $steps;
+    }
+
+    /**
+     * Resolusi fallback dosen aktif dalam cakupan jurusan induk untuk langkah berlabel `Dosen`
+     * pada Rute Persetujuan Default, menghindari duplikasi personil bila ada > 1 langkah `Dosen`.
+     *
+     * @param int[]|null $scopedUnits
+     * @param int[] $excludeLecturerIds
+     * @return array<string, mixed>|null
+     */
+    private function resolveFallbackDosenLecturer(
+        ?array $scopedUnits,
+        array $excludeLecturerIds = [],
+        ?int $preferredUnitId = null
+    ): ?array {
+        $sql = "SELECT l.id, l.user_id, l.name, l.position, l.academic_unit_id, au.name AS unit_name
+                  FROM lecturers l
+                  JOIN users u ON u.id = l.user_id
+                  LEFT JOIN academic_units au ON au.id = l.academic_unit_id
+                 WHERE u.is_active = 1";
+        $params = [];
+
+        if ($scopedUnits !== null) {
+            $in = self::marks($scopedUnits);
+            $sql .= " AND (
+                l.academic_unit_id IN ({$in})
+                OR EXISTS (
+                    SELECT 1 FROM lecturer_affiliations la
+                     WHERE la.lecturer_id = l.id
+                       AND la.academic_unit_id IN ({$in})
+                )
+            )";
+            $params = array_merge($params, $scopedUnits, $scopedUnits);
+        }
+
+        if ($excludeLecturerIds !== []) {
+            $sql .= " AND l.id NOT IN (" . self::marks($excludeLecturerIds) . ")";
+            $params = array_merge($params, $excludeLecturerIds);
+        }
+
+        // Prioritaskan dosen non-struktural terlebih dahulu, lalu unit prioritas bila ada
+        $sql .= " ORDER BY CASE
+                    WHEN LOWER(COALESCE(l.position, '')) LIKE '%kajur%'
+                      OR LOWER(COALESCE(l.position, '')) LIKE '%ketua jurusan%'
+                      OR LOWER(COALESCE(l.position, '')) LIKE '%kaprodi%'
+                      OR LOWER(COALESCE(l.position, '')) LIKE '%ketua prodi%'
+                      OR LOWER(COALESCE(l.position, '')) LIKE '%ketua program studi%'
+                      OR LOWER(COALESCE(l.position, '')) LIKE '%sekjur%'
+                      OR LOWER(COALESCE(l.position, '')) LIKE '%sekretaris jurusan%'
+                    THEN 1 ELSE 0 END ASC";
+        if ($preferredUnitId !== null && $preferredUnitId > 0) {
+            $sql .= ", CASE WHEN l.academic_unit_id = ? THEN 0 ELSE 1 END ASC";
+            $params[] = $preferredUnitId;
+        }
+        $sql .= ", l.id ASC LIMIT 1";
+
+        return $this->one($sql, $params);
     }
 
     /**
@@ -546,12 +638,14 @@ class StaffSubmission extends Model {
 
             $routeSteps = [];
             foreach (array_values($steps) as $i => $s) {
+                $rawMarker = isset($s['signature_marker']) ? trim((string) $s['signature_marker']) : '';
                 $routeSteps[] = [
                     'step_order'       => $i + 1,
                     'approver_user_id' => isset($s['approver_user_id']) ? (int) $s['approver_user_id'] : null,
                     'role_type'        => $s['role_type'] ?? ($s['action_type'] === 'sign' ? 'penandatangan' : 'verifikator'),
                     'role_label'       => $s['role_label'] ?? 'Pemeriksa',
                     'action_type'      => $s['action_type'] ?? 'verify',
+                    'signature_marker' => $rawMarker !== '' ? $rawMarker : null,
                 ];
             }
 
@@ -1298,13 +1392,16 @@ class StaffSubmission extends Model {
                 throw new \RuntimeException('pejabat alur tidak tersedia dalam cakupan unit Anda.');
             }
 
+            $actionType = (string) $step['action_type'];
+            $rawMarker = isset($step['signature_marker']) ? strtolower(trim((string) $step['signature_marker'])) : '';
             $resolvedSteps[] = [
                 'step_order'       => (int) $step['step_order'],
                 'position_id'      => (int) $position['id'],
                 'approver_user_id' => (int) $position['holder_user_id'],
                 'role_type'        => (string) $step['role_type'],
                 'role_label'       => (string) $position['short_role'],
-                'action_type'      => (string) $step['action_type'],
+                'action_type'      => $actionType,
+                'signature_marker' => ($actionType === 'sign' && $rawMarker !== '') ? $rawMarker : null,
             ];
         }
 
