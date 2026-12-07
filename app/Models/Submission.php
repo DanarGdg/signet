@@ -195,16 +195,13 @@ class Submission extends Model {
 
     private function resolveOfficialForDisplay(int $unitId, string $roleUnit, ?int $assignedUserId): ?array {
         if ($unitId > 0) {
-            if ($roleUnit === 'prodi') {
-                $lecturerCondition = "(LOWER(l.position) LIKE '%kaprodi%' OR LOWER(l.position) LIKE '%ketua prodi%' OR LOWER(l.position) LIKE '%ketua program studi%' OR LOWER(l.position) LIKE '%kepala prodi%' OR LOWER(l.position) LIKE '%kepala program studi%')";
-                $positionsCondition = "(LOWER(p.name) LIKE '%kaprodi%' OR LOWER(p.name) LIKE '%ketua prodi%' OR LOWER(p.name) LIKE '%ketua program studi%' OR LOWER(p.name) LIKE '%kepala prodi%' OR LOWER(p.name) LIKE '%kepala program studi%')";
-            } elseif ($roleUnit === 'sekjur') {
-                $lecturerCondition = "(LOWER(l.position) LIKE '%sekjur%' OR LOWER(l.position) LIKE '%sekretaris jurusan%')";
-                $positionsCondition = "(LOWER(p.name) LIKE '%sekjur%' OR LOWER(p.name) LIKE '%sekretaris jurusan%')";
-            } else {
-                $lecturerCondition = "(LOWER(l.position) LIKE '%kajur%' OR LOWER(l.position) LIKE '%ketua jurusan%' OR LOWER(l.position) LIKE '%kepala jurusan%')";
-                $positionsCondition = "(LOWER(p.name) LIKE '%kajur%' OR LOWER(p.name) LIKE '%ketua jurusan%' OR LOWER(p.name) LIKE '%kepala jurusan%')";
-            }
+            $canonicalRole = match ($roleUnit) {
+                'prodi'  => 'kaprodi',
+                'sekjur' => 'sekjur',
+                default  => 'kajur',
+            };
+            $lecturerCondition = Position::buildStructuralRoleSqlCondition($canonicalRole, 'l.position', true);
+            $positionsCondition = Position::buildStructuralRoleSqlCondition($canonicalRole, 'p.name', true);
 
             // 1. Prioritaskan tabel positions berdasarkan academic_unit_id target
             $posStmt = $this->db->prepare("

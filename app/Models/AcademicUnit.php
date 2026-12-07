@@ -56,6 +56,10 @@ class AcademicUnit extends Model {
      * Active academic units with current Kajur/Sekjur/Kaprodi occupancy from positions table (ADR 0017).
      */
     public function getActiveUnitsWithLecturerRoleStatus(): array {
+        $kajurMatch = Position::buildStructuralRoleSqlCondition('kajur', 'p.name');
+        $sekjurMatch = Position::buildStructuralRoleSqlCondition('sekjur', 'p.name');
+        $kaprodiMatch = Position::buildStructuralRoleSqlCondition('kaprodi', 'p.name');
+
         $stmt = $this->db->query("
             SELECT au.id, au.name, au.code, au.type, au.parent_id,
                    COALESCE((
@@ -64,11 +68,7 @@ class AcademicUnit extends Model {
                        WHERE p.academic_unit_id = au.id
                          AND p.lecturer_id IS NOT NULL
                          AND p.status IN ('definitif', 'plt')
-                         AND (
-                             LOWER(TRIM(p.name)) IN ('kajur', 'ketua jurusan', 'kepala jurusan')
-                             OR LOWER(TRIM(p.name)) LIKE 'kajur %'
-                             OR LOWER(TRIM(p.name)) LIKE 'ketua jurusan %'
-                         )
+                         AND {$kajurMatch}
                        LIMIT 1
                    ), 0) AS kajur_lecturer_id,
                    COALESCE((
@@ -77,11 +77,7 @@ class AcademicUnit extends Model {
                        WHERE p.academic_unit_id = au.id
                          AND p.lecturer_id IS NOT NULL
                          AND p.status IN ('definitif', 'plt')
-                         AND (
-                             LOWER(TRIM(p.name)) IN ('sekjur', 'sekretaris jurusan')
-                             OR LOWER(TRIM(p.name)) LIKE 'sekjur %'
-                             OR LOWER(TRIM(p.name)) LIKE 'sekretaris jurusan %'
-                         )
+                         AND {$sekjurMatch}
                        LIMIT 1
                    ), 0) AS sekjur_lecturer_id,
                    COALESCE((
@@ -90,14 +86,7 @@ class AcademicUnit extends Model {
                        WHERE p.academic_unit_id = au.id
                          AND p.lecturer_id IS NOT NULL
                          AND p.status IN ('definitif', 'plt')
-                         AND (
-                             LOWER(TRIM(p.name)) IN ('kaprodi', 'ketua prodi', 'ketua program studi', 'kepala prodi', 'kepala program studi')
-                             OR LOWER(TRIM(p.name)) LIKE 'kaprodi %'
-                             OR LOWER(TRIM(p.name)) LIKE 'ketua prodi %'
-                             OR LOWER(TRIM(p.name)) LIKE 'ketua program studi %'
-                             OR LOWER(TRIM(p.name)) LIKE 'kepala prodi %'
-                             OR LOWER(TRIM(p.name)) LIKE 'kepala program studi %'
-                         )
+                         AND {$kaprodiMatch}
                        LIMIT 1
                    ), 0) AS kaprodi_lecturer_id
             FROM {$this->table} au

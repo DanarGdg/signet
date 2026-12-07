@@ -652,27 +652,7 @@ class User extends Model {
      * Mengembalikan 'kajur' | 'sekjur' | 'kaprodi' | null.
      */
     private function parseCanonicalLecturerRole(string $position): ?string {
-        $normalized = strtolower(trim($position));
-        if (in_array($normalized, ['kajur', 'ketua jurusan', 'kepala jurusan'], true)
-            || str_starts_with($normalized, 'kajur ')
-            || str_starts_with($normalized, 'ketua jurusan ')
-            || str_starts_with($normalized, 'kepala jurusan ')) {
-            return 'kajur';
-        }
-        if (in_array($normalized, ['sekjur', 'sekretaris jurusan'], true)
-            || str_starts_with($normalized, 'sekjur ')
-            || str_starts_with($normalized, 'sekretaris jurusan ')) {
-            return 'sekjur';
-        }
-        if (in_array($normalized, ['kaprodi', 'ketua prodi', 'ketua program studi', 'kepala prodi', 'kepala program studi'], true)
-            || str_starts_with($normalized, 'kaprodi ')
-            || str_starts_with($normalized, 'ketua prodi ')
-            || str_starts_with($normalized, 'ketua program studi ')
-            || str_starts_with($normalized, 'kepala prodi ')
-            || str_starts_with($normalized, 'kepala program studi ')) {
-            return 'kaprodi';
-        }
-        return null;
+        return Position::parseCanonicalStructuralRole($position);
     }
 
     /**
@@ -694,6 +674,7 @@ class User extends Model {
             $prodiId = ($prodiId !== false && $prodiId !== null) ? (int) $prodiId : 0;
 
             if ($prodiId <= 0 && $exceptLecturerId !== null && !array_key_exists('position_prodi_id', $data)) {
+                $kaprodiMatchSql = Position::buildStructuralRoleSqlCondition('kaprodi', 'p.name');
                 $existingPosStmt = $this->db->prepare("
                     SELECT p.academic_unit_id
                     FROM positions p
@@ -701,10 +682,7 @@ class User extends Model {
                     WHERE p.lecturer_id = :lid
                       AND p.status IN ('definitif', 'plt')
                       AND au.type = 'prodi'
-                      AND (
-                          LOWER(TRIM(p.name)) IN ('kaprodi', 'ketua prodi', 'ketua program studi', 'kepala prodi', 'kepala program studi')
-                          OR LOWER(TRIM(p.name)) LIKE 'kaprodi %'
-                      )
+                      AND {$kaprodiMatchSql}
                     LIMIT 1
                 ");
                 $existingPosStmt->execute(['lid' => $exceptLecturerId]);
@@ -736,19 +714,19 @@ class User extends Model {
 
             $targetUnitId = $prodiId;
             $positionName = 'Kaprodi';
-            $matchSql = "(LOWER(TRIM(name)) IN ('kaprodi', 'ketua prodi', 'ketua program studi', 'kepala prodi', 'kepala program studi') OR LOWER(TRIM(name)) LIKE 'kaprodi %')";
+            $matchSql = Position::buildStructuralRoleSqlCondition('kaprodi', 'name');
             $errorField = 'position_prodi_id';
             $errorMsg = 'Program Studi tersebut sudah memiliki Kaprodi.';
         } elseif ($canonicalRole === 'kajur') {
             $targetUnitId = $homebaseJurusanId;
             $positionName = 'Kajur';
-            $matchSql = "(LOWER(TRIM(name)) IN ('kajur', 'ketua jurusan', 'kepala jurusan') OR LOWER(TRIM(name)) LIKE 'kajur %' OR LOWER(TRIM(name)) LIKE 'ketua jurusan %')";
+            $matchSql = Position::buildStructuralRoleSqlCondition('kajur', 'name');
             $errorField = 'position';
             $errorMsg = 'Jurusan tersebut sudah memiliki Ketua Jurusan.';
         } else {
             $targetUnitId = $homebaseJurusanId;
             $positionName = 'Sekretaris Jurusan';
-            $matchSql = "(LOWER(TRIM(name)) IN ('sekjur', 'sekretaris jurusan') OR LOWER(TRIM(name)) LIKE 'sekjur %' OR LOWER(TRIM(name)) LIKE 'sekretaris jurusan %')";
+            $matchSql = Position::buildStructuralRoleSqlCondition('sekjur', 'name');
             $errorField = 'position';
             $errorMsg = 'Jurusan tersebut sudah memiliki Sekretaris Jurusan.';
         }
@@ -809,11 +787,7 @@ class User extends Model {
             return;
         }
 
-        $matchSql = match ($role) {
-            'kajur' => "(LOWER(TRIM(name)) IN ('kajur', 'ketua jurusan', 'kepala jurusan') OR LOWER(TRIM(name)) LIKE 'kajur %' OR LOWER(TRIM(name)) LIKE 'ketua jurusan %')",
-            'sekjur' => "(LOWER(TRIM(name)) IN ('sekjur', 'sekretaris jurusan') OR LOWER(TRIM(name)) LIKE 'sekjur %' OR LOWER(TRIM(name)) LIKE 'sekretaris jurusan %')",
-            default => "(LOWER(TRIM(name)) IN ('kaprodi', 'ketua prodi', 'ketua program studi', 'kepala prodi', 'kepala program studi') OR LOWER(TRIM(name)) LIKE 'kaprodi %')",
-        };
+        $matchSql = Position::buildStructuralRoleSqlCondition($role, 'name');
 
         $vacateOtherStmt = $this->db->prepare("
             UPDATE positions
