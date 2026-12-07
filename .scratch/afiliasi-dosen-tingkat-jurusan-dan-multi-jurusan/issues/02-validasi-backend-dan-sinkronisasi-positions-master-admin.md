@@ -13,7 +13,7 @@
 - [x] `app/Models/User.php` (`getAllUsersWithProfiles`) ikut mengembalikan `structural_position_name`, `structural_position_unit_id`, dan `structural_position_unit_name` dari `positions` untuk kebutuhan tampilan dan prefill modal Ubah Dosen.
 - [x] **Revisi (Code Review):** `app/Models/User.php` (`validateProfileInput`) menegakkan allowlist jabatan terstruktur (`Ketua Jurusan`, `Sekretaris Jurusan`, `Kaprodi`, `Dosen Pengajar`) juga saat `update` dosen (`!$creating` ketika key `position` dikirim, dengan tetap kompatibel terhadap alias kanonik yang sah bila diperlukan), bukan hanya saat `$creating === true`, agar teks bebas tidak bisa masuk ke `lecturers.position` (ADR-0017 & GLOSSARY).
 - [x] **Revisi (Code Review):** `app/Models/User.php` (`assertLecturerPositionAvailable`) memperluas lookup fallback `prodiId` eksisting pada tabel `positions` agar mencocokkan seluruh sinonim Kaprodi (`kaprodi`, `ketua prodi`, `ketua program studi`, `kepala prodi`, `kepala program studi`), bukan hanya `LIKE '%kaprodi%'`.
-- [ ] **Revisi (Opsional / Refactor):** Sentralisasikan definisi sinonim & matcher peran struktural (`kajur`/`sekjur`/`kaprodi`) pada satu helper bersama untuk mengurangi duplikasi lintas `User`, `AcademicUnit`, `Submission`, dan `DocumentWorkflow`.
+- [x] **Revisi (Opsional / Refactor):** Sentralisasikan definisi sinonim & matcher peran struktural (`kajur`/`sekjur`/`kaprodi`) pada satu helper bersama untuk mengurangi duplikasi lintas `User`, `AcademicUnit`, `Submission`, dan `DocumentWorkflow`.
 
 ## Comments
 
