@@ -326,7 +326,7 @@ class DocumentTemplatesAndApprovalRoutesSeederTest {
      * - SK-AKTIF: Staff TU -> Kajur sign
      * - REC-LOMBA: Staff TU -> Kajur sign
      * - ACC-MBKM: Staff TU -> Kaprodi sign
-     * - ACC-TA: Dosen Pembimbing sign
+     * - ACC-TA: Dosen sign
      */
     public function testApprovalRoutesTableHasExpectedDefaultRoutes(): void {
         // 1. SP-MAGANG-TI (type 2)

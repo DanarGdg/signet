@@ -1109,7 +1109,7 @@ $canStaffHandle = $isNeedsReview || $isRevisionFromApprover;
                 return Boolean(matchedPos.is_functional);
             }
             const roleLabel = (step?.role_label || '').toLowerCase().trim();
-            return roleLabel === 'dosen' || roleLabel.includes('pembimbing') || roleLabel.includes('penguji');
+            return roleLabel === 'dosen';
         }
 
         render() {

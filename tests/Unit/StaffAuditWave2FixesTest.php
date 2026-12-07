@@ -106,7 +106,7 @@ class StaffAuditWave2FixesTest {
 
     public function testValidatePdfEndpointScansRealPdfMarkers(): void {
         $pdfIncomplete = $this->createMinimalPdfWithText('Dokumen {{nomor_surat}} {{qr_verifikasi}}');
-        $pdfComplete   = $this->createMinimalPdfWithText('Dokumen {{nomor_surat}} {{ttd_kajur}} {{qr_verifikasi}}');
+        $pdfComplete   = $this->createMinimalPdfWithText('Dokumen {{nomor_surat}} {{ttd_1}} {{qr_verifikasi}}');
 
         try {
             $pdfIncompleteLiteral = var_export($pdfIncomplete, true);
@@ -118,7 +118,7 @@ class StaffAuditWave2FixesTest {
                 \\App\\Helpers\\Session::set('user', ['id' => 1002, 'role' => 'staff_tu', 'name' => 'Staff TI']);
 
                 \$_POST = [
-                    'markers' => json_encode(['{{nomor_surat}}', '{{ttd_kajur}}', '{{qr_verifikasi}}']),
+                    'markers' => json_encode(['{{nomor_surat}}', '{{ttd_1}}', '{{qr_verifikasi}}']),
                 ];
                 \$_FILES = [
                     'document' => [
@@ -141,8 +141,8 @@ class StaffAuditWave2FixesTest {
 
             $data1 = json_decode($res1['stdout'], true);
             $this->assertTrue(is_array($data1), 'Response validatePdf harus berupa JSON valid: ' . $res1['stdout'] . ' ' . $res1['stderr']);
-            $this->assertSame(false, $data1['verified'] ?? null, 'PDF tanpa {{ttd_kajur}} tidak boleh verified.');
-            $this->assertTrue(in_array('{{ttd_kajur}}', $data1['missing'] ?? [], true), 'Missing markers harus memuat {{ttd_kajur}}.');
+            $this->assertSame(false, $data1['verified'] ?? null, 'PDF tanpa {{ttd_1}} tidak boleh verified.');
+            $this->assertTrue(in_array('{{ttd_1}}', $data1['missing'] ?? [], true), 'Missing markers harus memuat {{ttd_1}}.');
 
             $pdfCompleteLiteral = var_export($pdfComplete, true);
             $res2 = $this->runWithUploadMock(
@@ -153,7 +153,7 @@ class StaffAuditWave2FixesTest {
                 \\App\\Helpers\\Session::set('user', ['id' => 1002, 'role' => 'staff_tu', 'name' => 'Staff TI']);
 
                 \$_POST = [
-                    'markers' => json_encode(['{{nomor_surat}}', '{{ttd_kajur}}', '{{qr_verifikasi}}']),
+                    'markers' => json_encode(['{{nomor_surat}}', '{{ttd_1}}', '{{qr_verifikasi}}']),
                 ];
                 \$_FILES = [
                     'document' => [
@@ -476,7 +476,7 @@ class StaffAuditWave2FixesTest {
         $nim = (string) $studentRow['nim'];
         $nameSlug = str_replace(' ', '_', (string) $studentRow['name']);
 
-        $pdf = $this->createMinimalPdfWithText('Batch {{nomor_surat}} {{ttd_kajur}} {{ttd_kaprodi}} {{qr_verifikasi}}');
+        $pdf = $this->createMinimalPdfWithText('Batch {{nomor_surat}} {{ttd_1}} {{ttd_2}} {{qr_verifikasi}}');
         try {
             // 1. Alur tanpa langkah sign (hanya verify) harus ditolak
             $resNoSign = $this->runWithUploadMock(
@@ -585,7 +585,16 @@ class StaffAuditWave2FixesTest {
         $res = IsolatedPhpRunner::run(
             <<<'PHP'
             $_SERVER['REQUEST_METHOD'] = 'POST';
-            $_SERVER['CONTENT_LENGTH'] = (string) (512 * 1024 * 1024);
+            $rawLimit = trim((string) ini_get('post_max_size'));
+            $unit = strtolower(substr($rawLimit, -1));
+            $num = (int) $rawLimit;
+            $limitBytes = match ($unit) {
+                'g' => $num * 1024 * 1024 * 1024,
+                'm' => $num * 1024 * 1024,
+                'k' => $num * 1024,
+                default => $num,
+            };
+            $_SERVER['CONTENT_LENGTH'] = (string) max(512 * 1024 * 1024, $limitBytes + 1024);
             $_SERVER['HTTP_X_REQUESTED_WITH'] = 'XMLHttpRequest';
             $_POST = [];
             $_FILES = [];

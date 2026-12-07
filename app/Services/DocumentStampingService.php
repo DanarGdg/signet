@@ -32,7 +32,6 @@ class DocumentStampingService {
         self::stampToOutputPath(
             $db,
             $doc,
-            (string) ($step['role_label'] ?? 'Penandatangan'),
             $signerUserId,
             $sourcePdfPath,
             $outputAbsPath,
@@ -74,7 +73,6 @@ class DocumentStampingService {
         self::stampToOutputPath(
             $db,
             $doc,
-            (string) ($step['role_label'] ?? 'Penandatangan'),
             $signerUserId,
             $sourcePdfPath,
             $outputAbsPath,
@@ -102,16 +100,13 @@ class DocumentStampingService {
     public static function stampPreviewDocument(
         PDO $db,
         array $doc,
-        string $roleLabel,
         int $signerUserId,
         string $sourcePdfPath,
-        string $outputAbsPath,
-        string $previewLetterNumber = ''
+        string $outputAbsPath
     ): void {
         self::stampToOutputPath(
             $db,
             $doc,
-            $roleLabel,
             $signerUserId,
             $sourcePdfPath,
             $outputAbsPath,
@@ -130,19 +125,18 @@ class DocumentStampingService {
     private static function stampToOutputPath(
         PDO $db,
         array $doc,
-        string $roleLabel,
         int $signerUserId,
         string $sourcePdfPath,
         string $outputAbsPath,
         string $letterNumber,
         string $mode,
-        ?string $explicitSignatureMarker = null
+        ?string $explicitSignatureMarker
     ): void {
         $isPreview = ($mode === 'preview');
-        $trimmedExplicit = trim((string) ($explicitSignatureMarker ?? ''));
-        $signatureMarker = $trimmedExplicit !== ''
-            ? $trimmedExplicit
-            : DocumentType::signatureMarkerForRole($roleLabel);
+        $signatureMarker = DocumentType::assertValidSignatureMarker(
+            $explicitSignatureMarker,
+            'Langkah tanda tangan tidak memiliki slot penanda yang valid'
+        );
         $expectedMarkers = [$signatureMarker];
         if ($mode === 'final') {
             $expectedMarkers[] = '{{qr_verifikasi}}';

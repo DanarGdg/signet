@@ -641,6 +641,7 @@ PHP);
                     'role_type'        => 'penandatangan',
                     'role_label'       => 'Kajur',
                     'action_type'      => 'sign',
+                    'signature_marker' => '{{ttd_1}}',
                 ],
             ],
             $fx['jtik_staff_prodi'],

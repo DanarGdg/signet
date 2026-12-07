@@ -211,7 +211,7 @@ class StaffDocumentTypeValidationAndMismatchTest {
         }
 
         // Controller harus memiliki logika validasi penanda tidak cocok
-        if (!preg_match('/penanda tidak cocok|ttd_kajur|scanMarkers|scanPdfMarkers|templateMarkers/i', $code)) {
+        if (!preg_match('/penanda tidak cocok|ttd_1|scanMarkers|scanPdfMarkers|templateMarkers/i', $code)) {
             throw new RuntimeException("DocumentTypeController belum mengimplementasikan validasi konflik penanda template.");
         }
     }

@@ -65,7 +65,7 @@ class MahasiswaTemplateDetailPreviewCanvasTest {
             'file_name'           => 'template_pengantar_magang_prodi_TI.pdf',
             'file_size_kb'        => 4,
             'updated_at'          => '2026-08-12 10:00:00',
-            'system_placeholders' => ['{{nomor_surat}}', '{{ttd_kaprodi}}', '{{ttd_kajur}}', '{{qr_verifikasi}}'],
+            'system_placeholders' => ['{{nomor_surat}}', '{{ttd_1}}', '{{ttd_2}}', '{{qr_verifikasi}}'],
         ];
 
         $approvalRoutes = $data['approvalRoutes'] ?? [
@@ -240,7 +240,7 @@ class MahasiswaTemplateDetailPreviewCanvasTest {
             'file_name'           => 'template-surat-tugas-v1.2.docx',
             'file_size_kb'        => 42,
             'updated_at'          => '2026-11-24 08:00:00',
-            'system_placeholders' => ['{{nomor_surat}}', '{{ttd_kajur}}'],
+            'system_placeholders' => ['{{nomor_surat}}', '{{ttd_1}}'],
         ];
 
         $html = $this->renderDetailView(['template' => $docxTemplate]);

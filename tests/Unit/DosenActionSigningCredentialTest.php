@@ -312,13 +312,13 @@ class DosenActionSigningCredentialTest {
         // 2. Verifikasi scanMarkers mencakup awalan '$' pada template ${{...}} (cover_x bergeser ke kiri mencakup '$')
         $templatePdf = BASE_PATH . '/public/storage/templates/template_persetujuan_mbkm_jtik.pdf';
         if (is_file($templatePdf)) {
-            $scan = \App\Helpers\PdfSigner::scanMarkers($templatePdf, ['{{ttd_kaprodi}}', '{{nomor_surat}}', '{{qr_verifikasi}}']);
+            $scan = \App\Helpers\PdfSigner::scanMarkers($templatePdf, ['{{ttd_1}}', '{{nomor_surat}}', '{{qr_verifikasi}}']);
             $this->assertEquals('success', $scan['status'] ?? '', "scanMarkers pada template MBKM harus berhasil");
-            $ttdMarker = $scan['markers']['ttd_kaprodi'] ?? null;
+            $ttdMarker = $scan['markers']['ttd_1'] ?? null;
             $nomorMarker = $scan['markers']['nomor_surat'] ?? null;
             $qrMarker = $scan['markers']['qr_verifikasi'] ?? null;
-            $this->assertTrue(is_array($ttdMarker) && is_array($nomorMarker) && is_array($qrMarker), "Semua marker ttd_kaprodi, nomor_surat, qr_verifikasi harus terdeteksi");
-            $this->assertTrue(($ttdMarker['cover_x'] ?? 999) <= ($ttdMarker['x'] ?? 0), "cover_x ttd_kaprodi harus mencakup awal token termasuk '$'");
+            $this->assertTrue(is_array($ttdMarker) && is_array($nomorMarker) && is_array($qrMarker), "Semua marker ttd_1, nomor_surat, qr_verifikasi harus terdeteksi");
+            $this->assertTrue(($ttdMarker['cover_x'] ?? 999) <= ($ttdMarker['x'] ?? 0), "cover_x ttd_1 harus mencakup awal token termasuk '$'");
         }
 
         // 3. Verifikasi createSignaturePreviewPdf pada dokumen #105 bila tersedia & memiliki kredensial TTD

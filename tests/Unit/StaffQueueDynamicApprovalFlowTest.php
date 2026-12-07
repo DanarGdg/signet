@@ -28,7 +28,7 @@ class StaffQueueDynamicApprovalFlowTest {
         $results = [];
         $methods = [
             'testStaffQueueEagerLoadsApprovalStepsForDocuments',
-            'testCustomApprovalStepsContainDosenPembimbing',
+            'testCustomApprovalStepsContainDosen',
             'testDataTableComponentRendersDynamicFlowPillsForInProgressTab',
             'testDataTableComponentRendersDynamicFlowPillsForNeedsReviewTab',
             'testStaffQueueJsConsumesDocStepsAndEliminatesStaticPills',
@@ -73,10 +73,10 @@ class StaffQueueDynamicApprovalFlowTest {
     }
 
     /**
-     * Seam 1b: Dokumen kustom alur harus memiliki 3 steps: Kaprodi, Dosen Pembimbing, Kajur
+     * Seam 1b: Dokumen kustom alur harus memiliki 3 steps: Kaprodi, Dosen, Kajur
      */
-    public function testCustomApprovalStepsContainDosenPembimbing(): void {
-        $docId = TestDbCleanup::createQueueDocWithDosenPembimbing($this->db, 'T-FLOW');
+    public function testCustomApprovalStepsContainDosen(): void {
+        $docId = TestDbCleanup::createQueueDocWithDosen($this->db, 'T-FLOW');
 
         try {
             $docs = $this->documentModel->getStaffQueue(2, 'prodi', 'in_progress');
@@ -101,8 +101,8 @@ class StaffQueueDynamicApprovalFlowTest {
             if ($labels[0] !== 'Kaprodi') {
                 throw new RuntimeException("Langkah 1 dokumen uji harus Kaprodi, ditemukan: {$labels[0]}");
             }
-            if ($labels[1] !== 'Dosen Pembimbing') {
-                throw new RuntimeException("Langkah 2 dokumen uji harus Dosen Pembimbing, ditemukan: {$labels[1]}");
+            if ($labels[1] !== 'Dosen') {
+                throw new RuntimeException("Langkah 2 dokumen uji harus Dosen, ditemukan: {$labels[1]}");
             }
             if ($labels[2] !== 'Kajur') {
                 throw new RuntimeException("Langkah 3 dokumen uji harus Kajur, ditemukan: {$labels[2]}");
@@ -112,7 +112,7 @@ class StaffQueueDynamicApprovalFlowTest {
                 throw new RuntimeException("Langkah 1 (Kaprodi) harus berstatus 'active', ditemukan: " . ($steps[0]['status'] ?? 'null'));
             }
             if ($steps[1]['status'] !== 'pending') {
-                throw new RuntimeException("Langkah 2 (Dosen Pembimbing) harus berstatus 'pending', ditemukan: " . ($steps[1]['status'] ?? 'null'));
+                throw new RuntimeException("Langkah 2 (Dosen) harus berstatus 'pending', ditemukan: " . ($steps[1]['status'] ?? 'null'));
             }
         } finally {
             TestDbCleanup::deleteDocuments($this->db, [$docId]);
@@ -120,7 +120,7 @@ class StaffQueueDynamicApprovalFlowTest {
     }
 
     /**
-     * Seam 2: View Render - data-table.php harus merender Dosen Pembimbing untuk dokumen #263
+     * Seam 2: View Render - data-table.php harus merender Dosen untuk dokumen #263
      */
     public function testDataTableComponentRendersDynamicFlowPillsForInProgressTab(): void {
         $mockDoc263 = [
@@ -139,7 +139,7 @@ class StaffQueueDynamicApprovalFlowTest {
             'updated_at' => '2026-11-17 14:59:03',
             'steps' => [
                 ['role_label' => 'Kaprodi', 'status' => 'active'],
-                ['role_label' => 'Dosen Pembimbing', 'status' => 'pending'],
+                ['role_label' => 'Dosen', 'status' => 'pending'],
                 ['role_label' => 'Kajur', 'status' => 'pending'],
             ],
         ];
@@ -150,9 +150,9 @@ class StaffQueueDynamicApprovalFlowTest {
         include BASE_PATH . '/app/Views/components/data-table.php';
         $html = ob_get_clean();
 
-        // 1. Harus mengandung Dosen Pembimbing
-        if (!str_contains($html, 'Dosen Pembimbing')) {
-            throw new RuntimeException("HTML tabel in_progress harus memuat pill 'Dosen Pembimbing'");
+        // 1. Harus mengandung Dosen
+        if (!str_contains($html, 'Dosen')) {
+            throw new RuntimeException("HTML tabel in_progress harus memuat pill 'Dosen'");
         }
 
         // 2. Periksa harus berstatus done
@@ -165,19 +165,19 @@ class StaffQueueDynamicApprovalFlowTest {
             throw new RuntimeException("Tahap 'Kaprodi' yang aktif harus menggunakan class staff-flow-pill-active");
         }
 
-        // 4. Dosen Pembimbing harus pending
-        if (!preg_match('/class="[^"]*staff-flow-pill-pending[^"]*"[^>]*>.*?Dosen Pembimbing/s', $html)) {
-            throw new RuntimeException("Tahap 'Dosen Pembimbing' yang pending harus menggunakan class staff-flow-pill-pending");
+        // 4. Dosen harus pending
+        if (!preg_match('/class="[^"]*staff-flow-pill-pending[^"]*"[^>]*>.*?Dosen/s', $html)) {
+            throw new RuntimeException("Tahap 'Dosen' yang pending harus menggunakan class staff-flow-pill-pending");
         }
 
-        // 5. Urutan harus Periksa -> Kaprodi -> Dosen Pembimbing -> Kajur
+        // 5. Urutan harus Periksa -> Kaprodi -> Dosen -> Kajur
         $posPeriksa = strpos($html, 'Periksa');
         $posKaprodi = strpos($html, 'Kaprodi');
-        $posDospem  = strpos($html, 'Dosen Pembimbing');
+        $posDosen   = strpos($html, 'Dosen');
         $posKajur   = strpos($html, 'Kajur');
 
-        if (!($posPeriksa < $posKaprodi && $posKaprodi < $posDospem && $posDospem < $posKajur)) {
-            throw new RuntimeException("Urutan alur salah! Diharapkan Periksa < Kaprodi < Dosen Pembimbing < Kajur");
+        if (!($posPeriksa < $posKaprodi && $posKaprodi < $posDosen && $posDosen < $posKajur)) {
+            throw new RuntimeException("Urutan alur salah! Diharapkan Periksa < Kaprodi < Dosen < Kajur");
         }
     }
 

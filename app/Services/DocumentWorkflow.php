@@ -839,10 +839,10 @@ class DocumentWorkflow {
                     throw new \RuntimeException("Tahap {$stLabel} (langkah {$stOrder}) belum memiliki personil Dosen/Pejabat konkret. Pilih personil melalui Ubah Alur sebelum meneruskan dokumen.");
                 }
                 if (($st['action_type'] ?? '') === 'sign') {
-                    $marker = trim((string) ($st['signature_marker'] ?? ''));
-                    if ($marker === '') {
-                        $marker = \App\Models\DocumentType::signatureMarkerForRole($stLabel);
-                    }
+                    $marker = \App\Models\DocumentType::assertValidSignatureMarker(
+                        isset($st['signature_marker']) ? (string) $st['signature_marker'] : null,
+                        "Tahap {$stLabel} (langkah {$stOrder}) belum memiliki slot penanda yang valid"
+                    );
                     if (in_array($marker, $allSignMarkers, true)) {
                         throw new \RuntimeException("Slot penanda {$marker} tidak boleh digunakan oleh lebih dari satu langkah tanda tangan.");
                     }
@@ -1920,6 +1920,11 @@ class DocumentWorkflow {
                 throw new \InvalidArgumentException("Langkah persetujuan urutan {$stepOrder} tidak ditemukan.");
             }
 
+            \App\Models\DocumentType::assertValidSignatureMarker(
+                isset($step['signature_marker']) ? (string) $step['signature_marker'] : null,
+                "Langkah tanda tangan urutan {$stepOrder} tidak memiliki slot penanda yang valid"
+            );
+
             // 3. Mutasi status tahapan persetujuan menjadi approved
             $updStep = $db->prepare("
                 UPDATE document_approval_steps
@@ -2495,6 +2500,11 @@ class DocumentWorkflow {
             throw new \InvalidArgumentException('Dokumen tidak lagi menunggu tanda tangan Anda.');
         }
 
+        \App\Models\DocumentType::assertValidSignatureMarker(
+            isset($doc['signature_marker']) ? (string) $doc['signature_marker'] : null,
+            'Pratinjau tanda tangan ditolak'
+        );
+
         $sourcePdfPath = self::resolveStoredFilePath((string) $doc['file_path']);
         if ($sourcePdfPath === null) {
             throw new \RuntimeException('Berkas PDF dokumen tidak ditemukan untuk pratinjau tanda tangan.');
@@ -2509,7 +2519,6 @@ class DocumentWorkflow {
             DocumentStampingService::stampPreviewDocument(
                 $db,
                 $doc,
-                (string) $doc['role_label'],
                 $signerUserId,
                 $sourcePdfPath,
                 $previewPath

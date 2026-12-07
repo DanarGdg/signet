@@ -115,7 +115,7 @@ class StudentTemplateCatalogViewTest {
                 'version'             => '2.0',
                 'updated_at'          => date('Y-m-d H:i:s', time() - 86400 * 60),
                 'review_scope'        => 'dosen',
-                'approval_flow_steps' => ['Dosen Pembimbing'],
+                'approval_flow_steps' => ['Dosen'],
             ],
             [
                 'id'                  => 6,
@@ -235,13 +235,16 @@ class StudentTemplateCatalogViewTest {
     }
 
     /**
-     * Kriteria 3: Strip banner info toska dengan teks petunjuk pembaharuan template oleh admin prodi / jurusan.
+     * Kriteria 3: Petunjuk ringkas unduh/edit/unggah tampil pada header tanpa banner strip lama.
      */
     public function testInfoBannerStripDisplaysCorrectGuidanceMessage(): void {
         $html = $this->renderView();
 
-        if (!str_contains($html, 'Template diperbarui oleh Admin Jurusan atau Admin Prodi')) {
-            throw new RuntimeException("Banner info toska tidak menampilkan petunjuk pembaharuan template yang tepat.");
+        if (!str_contains($html, 'Unduh format surat resmi, sesuaikan isinya di Word, lalu unggah saat mengajukan dokumen.')) {
+            throw new RuntimeException("Header halaman template tidak menampilkan petunjuk unduh/edit/unggah yang tepat.");
+        }
+        if (str_contains($html, 'info-banner-strip')) {
+            throw new RuntimeException("Banner strip info lama (.info-banner-strip) tidak boleh lagi dirender.");
         }
     }
 

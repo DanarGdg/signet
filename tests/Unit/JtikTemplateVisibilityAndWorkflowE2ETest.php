@@ -389,9 +389,9 @@ PHP;
 
     /**
      * Kriteria 4:
-     * Pengujian modul penanda memverifikasi `ACC-TA` memuat 3 penanda
-     * (`{{ttd_saya}}`, `{{ttd_dosen}}`, `{{qr_verifikasi}}`) dan `SP-MAGANG` memuat 4 penanda
-     * (`{{nomor_surat}}`, `{{ttd_kaprodi}}`, `{{ttd_kajur}}`, `{{qr_verifikasi}}`).
+     * Pengujian modul penanda memverifikasi `ACC-TA` memuat 2 penanda
+     * (`{{ttd}}`, `{{qr_verifikasi}}`) dan `SP-MAGANG` memuat 4 penanda
+     * (`{{nomor_surat}}`, `{{ttd_1}}`, `{{ttd_2}}`, `{{qr_verifikasi}}`).
      */
     public function testMarkerExtractionVerificationForAccTaAndSpMagang(): void {
         // 1. Verifikasi ACC-TA (template_persetujuan_ta_jtik.pdf)

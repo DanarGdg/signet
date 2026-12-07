@@ -30,7 +30,7 @@ class SignatureMarkerSlotSigningTest {
             'testSignatureMarkerColumnsExistAndMigrationIsIdempotent',
             'testPdfScannerAndStamperSupportExactTtdMarkerWithoutCornerFallback',
             'testMultiPenandatanganSameRoleLabelAndSwappedSlotsPreviewIntermediateAndFinalWithLetterNumberAndQr',
-            'testBulkSignAndNullSignatureMarkerFallback',
+            'testBulkSignExplicitSlotsAndStrictRejectionWhenSignatureMarkerMissing',
         ];
 
         foreach ($methods as $method) {
@@ -302,8 +302,12 @@ class SignatureMarkerSlotSigningTest {
         }
     }
 
-    public function testBulkSignAndNullSignatureMarkerFallback(): void {
-        // Dokumen dengan slot eksplisit {{ttd}}
+    public function testBulkSignExplicitSlotsAndStrictRejectionWhenSignatureMarkerMissing(): void {
+        if (method_exists(\App\Models\DocumentType::class, 'signatureMarkerForRole')) {
+            throw new RuntimeException('DocumentType::signatureMarkerForRole harus sudah dihapus pada fase kontraksi ADR-0016.');
+        }
+
+        // Dokumen 1: slot eksplisit {{ttd}} dengan role_label generik 'Dosen'
         $subCodeExplicitTtd = 'TEST-BULK-TTD-' . bin2hex(random_bytes(4));
         $relExplicitTtd = 'storage/uploads/documents/test_bulk_ttd_' . $subCodeExplicitTtd . '.pdf';
         $absExplicitTtd = BASE_PATH . '/public/' . $relExplicitTtd;
@@ -317,14 +321,14 @@ class SignatureMarkerSlotSigningTest {
             ['text' => '{{qr_verifikasi}}', 'x' => 80, 'y' => 120],
         ]);
 
-        // Dokumen dengan signature_marker NULL -> fallback sementara ke role_label ('Kaprodi' -> {{ttd_kaprodi}})
-        $subCodeNullFallback = 'TEST-BULK-NULL-' . bin2hex(random_bytes(4));
-        $relNullFallback = 'storage/uploads/documents/test_bulk_null_' . $subCodeNullFallback . '.pdf';
-        $absNullFallback = BASE_PATH . '/public/' . $relNullFallback;
-        $this->cleanupFiles[] = $absNullFallback;
-        $this->createTestPdfWithMarkers($absNullFallback, [
+        // Dokumen 2: signature_marker NULL -> harus DITOLAK secara ketat pada forward, pratinjau, single sign, dan bulk sign
+        $subCodeMissingMarker = 'TEST-BULK-NULL-' . bin2hex(random_bytes(4));
+        $relMissingMarker = 'storage/uploads/documents/test_bulk_null_' . $subCodeMissingMarker . '.pdf';
+        $absMissingMarker = BASE_PATH . '/public/' . $relMissingMarker;
+        $this->cleanupFiles[] = $absMissingMarker;
+        $this->createTestPdfWithMarkers($absMissingMarker, [
             ['text' => 'Nomor: {{nomor_surat}}', 'x' => 100, 'y' => 700],
-            ['text' => '{{ttd_kaprodi}}', 'x' => 300, 'y' => 400],
+            ['text' => '{{ttd_1}}', 'x' => 300, 'y' => 400],
             ['text' => '{{qr_verifikasi}}', 'x' => 80, 'y' => 120],
         ]);
 
@@ -347,20 +351,19 @@ class SignatureMarkerSlotSigningTest {
                 'role_type'        => 'penandatangan',
                 'role_label'       => 'Dosen',
                 'action_type'      => 'sign',
+                'signature_marker' => '{{ttd}}',
             ]],
             1,
             $relExplicitTtd,
             (int) filesize($absExplicitTtd)
         );
         $this->cleanupDocIds[] = $docIdExplicitTtd;
-        $this->db->prepare("UPDATE document_approval_steps SET signature_marker = '{{ttd}}' WHERE document_id = :id AND step_order = 1")
-            ->execute(['id' => $docIdExplicitTtd]);
 
-        $docIdNullFallback = DocumentWorkflow::createSubmission(
+        $docIdMissingMarker = DocumentWorkflow::createSubmission(
             [
-                'submission_code'            => $subCodeNullFallback,
-                'title'                      => 'Uji Bulk Sign Fallback NULL',
-                'subject'                    => 'Bulk Null Fallback',
+                'submission_code'            => $subCodeMissingMarker,
+                'title'                      => 'Uji Penolakan Ketat Tanpa Signature Marker',
+                'subject'                    => 'Missing Signature Marker',
                 'document_type_id'           => 1,
                 'created_by'                 => 1,
                 'applicant_type'             => 'mahasiswa',
@@ -377,16 +380,60 @@ class SignatureMarkerSlotSigningTest {
                 'action_type'      => 'sign',
             ]],
             1,
-            $relNullFallback,
-            (int) filesize($absNullFallback)
+            $relMissingMarker,
+            (int) filesize($absMissingMarker)
         );
-        $this->cleanupDocIds[] = $docIdNullFallback;
+        $this->cleanupDocIds[] = $docIdMissingMarker;
 
         DocumentWorkflow::submitDraft($docIdExplicitTtd, 1);
         DocumentWorkflow::forwardByStaff($docIdExplicitTtd, 2, null, 'Forward Explicit TTD');
-        DocumentWorkflow::submitDraft($docIdNullFallback, 1);
-        DocumentWorkflow::forwardByStaff($docIdNullFallback, 2, null, 'Forward Null Fallback');
 
+        $assertRejectsInvalidMarker = static function (callable $action, string $label): void {
+            $rejected = false;
+            try {
+                $action();
+            } catch (Throwable $e) {
+                $rejected = str_contains(strtolower($e->getMessage()), 'signature_marker');
+            }
+            if (!$rejected) {
+                throw new RuntimeException("{$label} harus menolak signature_marker kosong/lama dengan error terukur.");
+            }
+        };
+
+        // 1. forwardByStaff harus menolak langkah sign tanpa signature_marker maupun yang memakai token jabatan lama
+        DocumentWorkflow::submitDraft($docIdMissingMarker, 1);
+        $assertRejectsInvalidMarker(
+            static fn() => DocumentWorkflow::forwardByStaff($docIdMissingMarker, 2, null, 'Forward Missing Marker'),
+            'forwardByStaff (NULL)'
+        );
+
+        // Token jabatan lama (mis. {{ttd_kaprodi}}) juga harus ditolak oleh guard cutover ADR-0016
+        $this->db->prepare("UPDATE document_approval_steps SET signature_marker = '{{ttd_kaprodi}}' WHERE document_id = :id AND step_order = 1")
+            ->execute(['id' => $docIdMissingMarker]);
+        $assertRejectsInvalidMarker(
+            static fn() => DocumentWorkflow::forwardByStaff($docIdMissingMarker, 2, null, 'Forward Legacy Marker'),
+            'forwardByStaff (legacy {{ttd_kaprodi}})'
+        );
+
+        // Kembalikan ke NULL lalu paksa status waiting_signature untuk menguji guard pratinjau, single sign, dan bulk sign
+        $this->db->prepare("UPDATE document_approval_steps SET signature_marker = NULL WHERE document_id = :id AND step_order = 1")
+            ->execute(['id' => $docIdMissingMarker]);
+        $this->db->prepare("UPDATE documents SET status = 'waiting_signature', current_step = 1 WHERE id = :id")
+            ->execute(['id' => $docIdMissingMarker]);
+
+        // 2. Pratinjau tanda tangan harus menolak langkah sign tanpa signature_marker
+        $assertRejectsInvalidMarker(
+            static fn() => DocumentWorkflow::createSignaturePreviewPdf($docIdMissingMarker, 3),
+            'createSignaturePreviewPdf'
+        );
+
+        // 3. Tanda tangan satuan (single sign) harus menolak langkah sign tanpa signature_marker
+        $assertRejectsInvalidMarker(
+            static fn() => DocumentWorkflow::signStep($docIdMissingMarker, 1, 3, 'password123', hash('sha256', 'missing-marker-single')),
+            'signStep'
+        );
+
+        // 4. Bulk sign harus menandatangani dokumen valid ({{ttd}}) dan menolak dokumen tanpa signature_marker ke daftar failed
         $phpBody = sprintf(
             <<<'PHP'
 \App\Helpers\Session::set('user_id', 3);
@@ -401,13 +448,31 @@ $controller = new \App\Controllers\Dosen\ActionController();
 $controller->submitMassAction(new \Core\Request(), new \Core\Response());
 PHP,
             $docIdExplicitTtd,
-            $docIdNullFallback
+            $docIdMissingMarker
         );
 
         $res = IsolatedPhpRunner::run($phpBody, '.tmp_bulk_slot_');
         $json = json_decode(trim($res['stdout']), true);
-        if (!is_array($json) || empty($json['ok']) || count($json['success_ids'] ?? []) !== 2) {
-            throw new RuntimeException('Bulk sign gagal: ' . $res['stdout'] . ' ' . $res['stderr']);
+        if (!is_array($json) || empty($json['ok'])) {
+            throw new RuntimeException('Bulk sign mengembalikan respons tidak valid: ' . $res['stdout'] . ' ' . $res['stderr']);
+        }
+
+        $successIds = array_map('intval', $json['success_ids'] ?? []);
+        $failed = is_array($json['failed'] ?? null) ? $json['failed'] : [];
+        if ($successIds !== [$docIdExplicitTtd]) {
+            throw new RuntimeException('Bulk sign harus hanya menyukseskan dokumen dengan signature_marker eksplisit. Got: ' . json_encode($json));
+        }
+
+        $foundMissingFailure = false;
+        foreach ($failed as $failItem) {
+            if ((int) ($failItem['id'] ?? 0) === $docIdMissingMarker
+                && str_contains(strtolower((string) ($failItem['error'] ?? '')), 'signature_marker')) {
+                $foundMissingFailure = true;
+                break;
+            }
+        }
+        if (!$foundMissingFailure) {
+            throw new RuntimeException('Bulk sign harus mencatat kegagalan terukur untuk dokumen tanpa signature_marker. Got: ' . json_encode($failed));
         }
 
         $stmt = $this->db->prepare('SELECT status, file_path FROM documents WHERE id = :id');
@@ -424,16 +489,10 @@ PHP,
             throw new RuntimeException('Bulk sign dokumen slot eksplisit gagal menempel presisi pada {{ttd}} (y=460).');
         }
 
-        $stmt->execute(['id' => $docIdNullFallback]);
-        $rowNullFallback = $stmt->fetch(PDO::FETCH_ASSOC);
-        $finalAbsNullFallback = BASE_PATH . '/public/' . ltrim((string) ($rowNullFallback['file_path'] ?? ''), '/');
-        $this->cleanupFiles[] = $finalAbsNullFallback;
-        if (($rowNullFallback['status'] ?? '') !== 'signed') {
-            throw new RuntimeException('Dokumen fallback NULL harus berstatus signed setelah bulk sign.');
-        }
-        $inspNullFallback = $this->inspectStampedPdf($finalAbsNullFallback, 400.0);
-        if (!empty($inspNullFallback['hasCornerBadge']) || empty($inspNullFallback['hasWhiteCoverNearY'])) {
-            throw new RuntimeException('Bulk sign dokumen fallback NULL gagal fallback ke {{ttd_kaprodi}} (y=400).');
+        $stmt->execute(['id' => $docIdMissingMarker]);
+        $rowMissing = $stmt->fetch(PDO::FETCH_ASSOC);
+        if (($rowMissing['status'] ?? '') !== 'waiting_signature') {
+            throw new RuntimeException('Dokumen tanpa signature_marker harus tetap berstatus waiting_signature setelah ditolak.');
         }
     }
 

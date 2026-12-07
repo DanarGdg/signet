@@ -321,11 +321,6 @@ class DocumentType extends Model {
                 }
             }
 
-            // Fallback sementara untuk template seed lama hingga kontrak Issue 09/10 selesai
-            $legacyMarker = self::signatureMarkerForRole($roleLabel);
-            if (!isset($roleByToken[$legacyMarker])) {
-                $roleByToken[$legacyMarker] = $roleLabel;
-            }
             if ($dosenRoleLabel === null && str_contains(strtolower($roleLabel), 'dosen')) {
                 $dosenRoleLabel = $roleLabel;
             }
@@ -339,9 +334,6 @@ class DocumentType extends Model {
         foreach ($rules['system_placeholders'] as $token) {
             $normalizedToken = strtolower($token);
             $roleLabel = $roleByToken[$normalizedToken] ?? null;
-            if ($roleLabel === null && $normalizedToken === '{{ttd_dosen}}' && $dosenRoleLabel !== null) {
-                $roleLabel = $dosenRoleLabel;
-            }
             $placeholderItems[] = [
                 'token'      => $token,
                 'role_label' => $roleLabel,
@@ -564,6 +556,22 @@ class DocumentType extends Model {
     }
 
     /**
+     * Memvalidasi bahwa slot `signature_marker` memenuhi standar cutover ADR-0016
+     * (`{{ttd}}` atau `{{ttd_1}}`, `{{ttd_2}}`, dst.), menolak nilai kosong maupun token jabatan lama.
+     */
+    public static function assertValidSignatureMarker(?string $marker, string $contextMessage = ''): string {
+        $normalized = strtolower(trim((string) ($marker ?? '')));
+        if ($normalized === '' || ($normalized !== '{{ttd}}' && preg_match(self::NUMBERED_TTD_PATTERN, $normalized) !== 1)) {
+            $prefix = $contextMessage !== '' ? rtrim($contextMessage, '. ') . '. ' : '';
+            throw new \RuntimeException(
+                $prefix . 'Slot penanda tanda tangan (signature_marker) wajib berupa {{ttd}} atau {{ttd_1}}, {{ttd_2}}, dst. '
+                . 'Tetapkan slot penanda yang valid melalui Ubah Alur.'
+            );
+        }
+        return $normalized;
+    }
+
+    /**
      * Mengklasifikasikan label jabatan struktural ke token kanonis ('kajur' | 'kaprodi' | 'sekjur' | null).
      */
     public static function classifyStructuralRole(string $role): ?string {
@@ -585,24 +593,6 @@ class DocumentType extends Model {
             return 'sekjur';
         }
         return null;
-    }
-
-    public static function signatureMarkerForRole(string $role): string {
-        $structuralRole = self::classifyStructuralRole($role);
-        if ($structuralRole === 'kajur') {
-            return '{{ttd_kajur}}';
-        }
-        if ($structuralRole === 'kaprodi') {
-            return '{{ttd_kaprodi}}';
-        }
-
-        $normalizedRole = strtolower(trim($role));
-        if ($normalizedRole === 'dosen' || str_contains($normalizedRole, 'dosen tujuan') || str_contains($normalizedRole, 'dosen pembimbing')) {
-            return '{{ttd_dosen}}';
-        }
-
-        $slug = strtolower((string) preg_replace('/[^a-zA-Z0-9]+/', '_', $normalizedRole));
-        return '{{ttd_' . trim($slug, '_') . '}}';
     }
 
     /**

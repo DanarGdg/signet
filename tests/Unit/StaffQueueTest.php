@@ -31,8 +31,8 @@ class StaffQueueTest {
     public function runAll(): array {
         $results = [];
         $methods = [
-            'testCustomApprovalFlowContainsDosenPembimbing',
-            'testStaffQueueTableRendersDosenPembimbingPill',
+            'testCustomApprovalFlowContainsDosen',
+            'testStaffQueueTableRendersDosenPill',
             'testVerificationDetailSeparatesMasterDocumentTypeFromSubject',
             'testVerificationDetailDisablesVersion2ButtonWhenVersionsLessThanTwo',
             'testVerificationDetailDynamicFileSizeCalculationNoHardcoded48KB',
@@ -53,10 +53,10 @@ class StaffQueueTest {
     }
 
     /**
-     * Checklist 2: Verifikasi kolom ALUR pada model & langkah verifikasi memuat Dosen Pembimbing
+     * Checklist 2: Verifikasi kolom ALUR pada model & langkah verifikasi memuat Dosen
      */
-    public function testCustomApprovalFlowContainsDosenPembimbing(): void {
-        $docId = TestDbCleanup::createQueueDocWithDosenPembimbing($this->db, 'T-SQ');
+    public function testCustomApprovalFlowContainsDosen(): void {
+        $docId = TestDbCleanup::createQueueDocWithDosen($this->db, 'T-SQ');
         try {
             $steps = $this->documentModel->getVerificationSteps($docId);
             if (empty($steps)) {
@@ -64,8 +64,8 @@ class StaffQueueTest {
             }
 
             $labels = array_map(fn($s) => $s['role_label'] ?? '', $steps);
-            if (!in_array('Dosen Pembimbing', $labels, true)) {
-                throw new RuntimeException("Tahapan verifikasi dokumen uji harus memuat 'Dosen Pembimbing', ditemukan: " . implode(', ', $labels));
+            if (!in_array('Dosen', $labels, true)) {
+                throw new RuntimeException("Tahapan verifikasi dokumen uji harus memuat 'Dosen', ditemukan: " . implode(', ', $labels));
             }
 
             $queueDocs = $this->documentModel->getStaffQueue(2, 'prodi', 'in_progress');
@@ -86,8 +86,8 @@ class StaffQueueTest {
             }
 
             $stepLabels = array_map(fn($s) => $s['role_label'] ?? '', $targetDoc['steps']);
-            if (!in_array('Dosen Pembimbing', $stepLabels, true)) {
-                throw new RuntimeException("Eager-loaded steps dokumen uji harus memuat 'Dosen Pembimbing', ditemukan: " . implode(', ', $stepLabels));
+            if (!in_array('Dosen', $stepLabels, true)) {
+                throw new RuntimeException("Eager-loaded steps dokumen uji harus memuat 'Dosen', ditemukan: " . implode(', ', $stepLabels));
             }
         } finally {
             TestDbCleanup::deleteDocuments($this->db, [$docId]);
@@ -95,15 +95,15 @@ class StaffQueueTest {
     }
 
     /**
-     * Checklist 2: Pengujian memverifikasi kolom ALUR pada tabel antrean merender tahapan "Dosen Pembimbing"
+     * Checklist 2: Pengujian memverifikasi kolom ALUR pada tabel antrean merender tahapan "Dosen"
      */
-    public function testStaffQueueTableRendersDosenPembimbingPill(): void {
+    public function testStaffQueueTableRendersDosenPill(): void {
         $viewPath = BASE_PATH . '/app/Views/components/data-table.php';
         if (!file_exists($viewPath)) {
             throw new RuntimeException("data-table.php tidak ditemukan di {$viewPath}");
         }
 
-        $docId = TestDbCleanup::createQueueDocWithDosenPembimbing($this->db, 'T-SQ');
+        $docId = TestDbCleanup::createQueueDocWithDosen($this->db, 'T-SQ');
         try {
             $steps = $this->documentModel->getVerificationSteps($docId);
             $stmt = $this->db->prepare("
@@ -131,8 +131,8 @@ class StaffQueueTest {
             include $viewPath;
             $html = ob_get_clean();
 
-            if (!str_contains($html, 'Dosen Pembimbing')) {
-                throw new RuntimeException("Tabel data-table.php tidak merender badge/pill 'Dosen Pembimbing'");
+            if (!str_contains($html, 'Dosen')) {
+                throw new RuntimeException("Tabel data-table.php tidak merender badge/pill 'Dosen'");
             }
 
             if (!str_contains($html, 'staff-flow-chain-figma') || (!str_contains($html, 'staff-flow-pill-pending') && !str_contains($html, 'staff-flow-pill-active'))) {
@@ -398,7 +398,7 @@ class StaffQueueTest {
         fclose($fp);
 
         $maxAuditId = (int) $this->db->query('SELECT COALESCE(MAX(id), 0) FROM audit_logs')->fetchColumn();
-        $docId = TestDbCleanup::createQueueDocWithDosenPembimbing($this->db, 'T-SQ');
+        $docId = TestDbCleanup::createQueueDocWithDosen($this->db, 'T-SQ');
         try {
             // Jalankan login untuk mendapatkan sesi staff TU
             $sessId = $this->httpLoginStaff($baseUrl, 'stafftu@politeknik.ac.id', 'password123');

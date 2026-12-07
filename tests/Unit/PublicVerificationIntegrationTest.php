@@ -253,9 +253,9 @@ class PublicVerificationIntegrationTest {
         } elseif ($routeType === 'langsung_dosen') {
             $this->db->prepare("
                 INSERT INTO document_approval_steps (
-                    document_id, step_order, approver_user_id, role_type, role_label, action_type, status, action_at, created_at
+                    document_id, step_order, approver_user_id, role_type, role_label, action_type, signature_marker, status, action_at, created_at
                 ) VALUES
-                    (:doc_id1, 1, :sig_uid, 'penandatangan', 'Dosen Pembimbing Uji', 'sign', 'approved', '2026-04-05 14:30:00', '2026-04-02 09:15:00')
+                    (:doc_id1, 1, :sig_uid, 'penandatangan', 'Dosen', 'sign', '{{ttd}}', 'approved', '2026-04-05 14:30:00', '2026-04-02 09:15:00')
             ")->execute([
                 'doc_id1' => $docId,
                 'sig_uid' => (int) $lecturers[1]['user_id'],

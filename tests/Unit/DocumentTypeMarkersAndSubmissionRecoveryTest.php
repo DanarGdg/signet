@@ -151,10 +151,10 @@ class DocumentTypeMarkersAndSubmissionRecoveryTest {
         $this->db->prepare("
             INSERT INTO document_template_versions (template_id, version_string, version_number, file_path, system_placeholders, is_active, uploaded_by)
             VALUES (?, 'v1.0', 1, 'storage/templates/test_ti.pdf', ?, 1, 2)
-        ")->execute([$tiTmplId, json_encode(['{{ti_exact_marker}}', '{{ttd_kaprodi}}'])]);
+        ")->execute([$tiTmplId, json_encode(['{{ti_exact_marker}}', '{{ttd_1}}'])]);
 
         $markersTi = $this->docTypeModel->getActiveTemplateMarkers($docTypeId, 2);
-        $this->assertEquals(['{{ti_exact_marker}}', '{{ttd_kaprodi}}'], $markersTi, 'Template unit tepat (TI) harus diprioritaskan.');
+        $this->assertEquals(['{{ti_exact_marker}}', '{{ttd_1}}'], $markersTi, 'Template unit tepat (TI) harus diprioritaskan.');
     }
 
     public function testStudentAndStaffReadsDecodeRulesAndPlaceholders(): void {

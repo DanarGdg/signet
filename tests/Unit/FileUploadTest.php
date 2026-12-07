@@ -104,14 +104,14 @@ class FileUploadTest {
 
     public function testExtractMarkers(): void {
         // 1. Konten dengan beberapa penanda unik dan duplikat
-        $content = "Dokumen No: {{nomor_surat}} disahkan oleh {{ttd_kajur}} dan {{ttd_kaprodi}}. Pengulangan: {{nomor_surat}}.";
+        $content = "Dokumen No: {{nomor_surat}} disahkan oleh {{ttd_1}} dan {{ttd_2}}. Pengulangan: {{nomor_surat}}.";
         $markers = FileUpload::extractMarkers($content);
 
         if (!is_array($markers)) {
             throw new RuntimeException("extractMarkers harus mengembalikan array.");
         }
 
-        $expected = ['{{nomor_surat}}', '{{ttd_kajur}}', '{{ttd_kaprodi}}'];
+        $expected = ['{{nomor_surat}}', '{{ttd_1}}', '{{ttd_2}}'];
         sort($expected);
         $actual = $markers;
         sort($actual);

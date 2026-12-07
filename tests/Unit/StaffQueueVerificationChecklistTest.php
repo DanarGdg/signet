@@ -159,10 +159,10 @@ class StaffQueueVerificationChecklistTest {
             INSERT INTO documents (
                 submission_code, title, subject, document_type_id, created_by,
                 applicant_type, applicant_user_id, applicant_academic_unit_id,
-                route_type, status, current_step, is_route_customized
+                route_type, status, current_step, is_route_customized, file_path
             ) VALUES (
                 :code, 'Uji Checklist Gateway & Decision Note', 'Pengujian Unit Checklist',
-                1, 2, 'mahasiswa', 1, 2, 'pejabat', 'checking_staff', 1, 0
+                1, 2, 'mahasiswa', 1, 2, 'pejabat', 'checking_staff', 1, 0, 'storage/templates/template_surat_aktif_jtik.pdf'
             )
             RETURNING id
         ");
@@ -173,10 +173,10 @@ class StaffQueueVerificationChecklistTest {
         // Siapkan tahapan persetujuan pejabat
         $stmtStep = $this->db->prepare("
             INSERT INTO document_approval_steps (
-                document_id, step_order, approver_user_id, role_type, role_label, action_type, status
+                document_id, step_order, approver_user_id, role_type, role_label, action_type, signature_marker, status
             ) VALUES 
-            (:doc_id1, 1, 3, 'verifikator', 'Kaprodi', 'verify', 'pending'),
-            (:doc_id2, 2, 4, 'penandatangan', 'Kajur', 'sign', 'pending')
+            (:doc_id1, 1, 3, 'verifikator', 'Kaprodi', 'verify', NULL, 'pending'),
+            (:doc_id2, 2, 4, 'penandatangan', 'Kajur', 'sign', '{{ttd_1}}', 'pending')
         ");
         $stmtStep->execute(['doc_id1' => $docId, 'doc_id2' => $docId]);
 

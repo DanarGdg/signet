@@ -77,7 +77,7 @@ class DocumentTypeRulesManagementTest {
     }
 
     public function testBuiltInDocumentTypesHaveInitialEditingRules(): void {
-        $expectedCodes = ['SK-AKTIF', 'SP-MAGANG', 'ACC-MBKM', 'ACC-TA', 'SBM-01', 'REC-LOMBA'];
+        $expectedCodes = ['SK-AKTIF', 'SP-MAGANG-TI', 'ACC-MBKM', 'ACC-TA', 'SBM-01', 'REC-LOMBA'];
         $types = $this->docTypeModel->getActiveTypesForStudent(2);
         $byCode = [];
         foreach ($types as $type) {
@@ -111,7 +111,7 @@ class DocumentTypeRulesManagementTest {
             'editable_rules' => "Nama dan NIM\nTanggal surat",
             'restricted_rules' => ['Kop surat', 'Blok tanda tangan'],
             'format_rules' => "Times New Roman 12\nPDF maksimal 5 MB",
-            'system_placeholders' => '{{nomor_surat}},{{ttd_kaprodi}},{{qr_verifikasi}}',
+            'system_placeholders' => '{{nomor_surat}},{{ttd_1}},{{qr_verifikasi}}',
         ]);
         $this->cleanupTypeIds[] = $typeId;
 
@@ -120,7 +120,7 @@ class DocumentTypeRulesManagementTest {
         $this->assertTrue($created['editable_rules'] === ['Nama dan NIM', 'Tanggal surat'], 'editable_rules hasil createType tidak sesuai.');
         $this->assertTrue($created['restricted_rules'] === ['Kop surat', 'Blok tanda tangan'], 'restricted_rules hasil createType tidak sesuai.');
         $this->assertTrue($created['format_rules'] === ['Times New Roman 12', 'PDF maksimal 5 MB'], 'format_rules hasil createType tidak sesuai.');
-        $this->assertTrue($created['system_placeholders'] === ['{{nomor_surat}}', '{{ttd_kaprodi}}', '{{qr_verifikasi}}'], 'system_placeholders hasil createType tidak sesuai.');
+        $this->assertTrue($created['system_placeholders'] === ['{{nomor_surat}}', '{{ttd_1}}', '{{qr_verifikasi}}'], 'system_placeholders hasil createType tidak sesuai.');
 
         $updated = $this->docTypeModel->updateType($typeId, [
             'name' => 'Uji Aturan Jenis Dokumen Diperbarui',
@@ -130,7 +130,7 @@ class DocumentTypeRulesManagementTest {
             'editable_rules' => "Nama dan NIM saja",
             'restricted_rules' => '',
             'format_rules' => ['Kertas A4'],
-            'system_placeholders' => "{{nomor_surat}}\n{{ttd_kajur}}",
+            'system_placeholders' => "{{nomor_surat}}\n{{ttd_2}}",
         ]);
         $this->assertTrue($updated === true, 'updateType harus mengembalikan true.');
 
@@ -139,7 +139,7 @@ class DocumentTypeRulesManagementTest {
         $this->assertTrue($afterUpdate['editable_rules'] === ['Nama dan NIM saja'], 'editable_rules hasil update tidak sesuai.');
         $this->assertTrue($afterUpdate['restricted_rules'] === [], 'restricted_rules kosong harus terurai menjadi [].');
         $this->assertTrue($afterUpdate['format_rules'] === ['Kertas A4'], 'format_rules hasil update tidak sesuai.');
-        $this->assertTrue($afterUpdate['system_placeholders'] === ['{{nomor_surat}}', '{{ttd_kajur}}'], 'system_placeholders hasil update tidak sesuai.');
+        $this->assertTrue($afterUpdate['system_placeholders'] === ['{{nomor_surat}}', '{{ttd_2}}'], 'system_placeholders hasil update tidak sesuai.');
 
         $rawStmt = $this->db->prepare('SELECT restricted_rules FROM document_types WHERE id = ?');
         $rawStmt->execute([$typeId]);
@@ -182,7 +182,7 @@ class DocumentTypeRulesManagementTest {
             'editable_rules' => ['Aturan boleh diubah khusus A', 'Aturan boleh diubah khusus B'],
             'restricted_rules' => ['Aturan jangan diubah khusus X'],
             'format_rules' => ['Format khusus PDF A4'],
-            'system_placeholders' => ['{{nomor_surat}}', '{{ttd_kajur}}', '{{qr_verifikasi}}'],
+            'system_placeholders' => ['{{nomor_surat}}', '{{ttd_1}}', '{{qr_verifikasi}}'],
         ];
 
         ob_start();
@@ -192,7 +192,7 @@ class DocumentTypeRulesManagementTest {
         $this->assertTrue(str_contains($editHtml, 'Aturan boleh diubah khusus A'), 'View edit.php harus menampilkan ulang editable_rules tersimpan.');
         $this->assertTrue(str_contains($editHtml, 'Aturan jangan diubah khusus X'), 'View edit.php harus menampilkan ulang restricted_rules tersimpan.');
         $this->assertTrue(str_contains($editHtml, 'Format khusus PDF A4'), 'View edit.php harus menampilkan ulang format_rules tersimpan.');
-        $this->assertTrue(str_contains($editHtml, '{{ttd_kajur}}'), 'View edit.php harus menampilkan ulang system_placeholders tersimpan.');
+        $this->assertTrue(str_contains($editHtml, '{{ttd_1}}'), 'View edit.php harus menampilkan ulang system_placeholders tersimpan.');
         $this->assertTrue(
             preg_match('/<textarea[^>]*name="template_markers"/i', $editHtml) === 1,
             'View edit.php harus menyediakan input template_markers yang dapat diedit.'
@@ -317,11 +317,18 @@ class DocumentTypeRulesManagementTest {
             (new SubmissionController())->create(new Request(), new Response());
             $html = ob_get_clean() ?: '';
 
-            $this->assertTrue(str_contains($html, 'Aturan template'), 'Halaman pengajuan mahasiswa harus menampilkan kartu Aturan template.');
-            $this->assertTrue(str_contains($html, 'Isi biodata lengkap mahasiswa'), 'Halaman pengajuan mahasiswa harus menampilkan editable_rules dari Staff TU.');
-            $this->assertTrue(str_contains($html, 'Kop surat PNJ tidak boleh diubah'), 'Halaman pengajuan mahasiswa harus menampilkan restricted_rules dari Staff TU.');
-            $this->assertTrue(str_contains($html, 'PDF ukuran maksimal 3 MB'), 'Halaman pengajuan mahasiswa harus menampilkan format_rules dari Staff TU.');
-            $this->assertTrue(str_contains($html, '{{ttd_1}}'), 'Halaman pengajuan mahasiswa harus menampilkan penanda sistem dari Staff TU.');
+            $this->assertTrue(str_contains($html, $uniqueName), 'Halaman pengajuan mahasiswa harus memuat jenis dokumen yang dibuat Staff TU.');
+            $this->assertTrue(str_contains($html, '{{ttd_1}}'), 'Halaman pengajuan mahasiswa harus memuat penanda sistem {{ttd_1}} dari Staff TU.');
+
+            // Kartu aturan pengeditan kini ditampilkan pada detail template mahasiswa (resolveEditingRules)
+            $savedType = $this->docTypeModel->getTypeWithRoute($createdId);
+            $this->assertTrue($savedType !== null, 'Jenis dokumen yang baru dibuat harus dapat dibaca kembali.');
+            $resolvedRules = \App\Models\DocumentType::resolveEditingRules($savedType, $savedType['approval_routes'] ?? []);
+            $this->assertTrue(in_array('Isi biodata lengkap mahasiswa', $resolvedRules['editable_rules'] ?? [], true), 'resolveEditingRules harus memuat editable_rules dari Staff TU.');
+            $this->assertTrue(in_array('Kop surat PNJ tidak boleh diubah', $resolvedRules['restricted_rules'] ?? [], true), 'resolveEditingRules harus memuat restricted_rules dari Staff TU.');
+            $this->assertTrue(in_array('PDF ukuran maksimal 3 MB', $resolvedRules['format_rules'] ?? [], true), 'resolveEditingRules harus memuat format_rules dari Staff TU.');
+            $placeholderTokens = array_column($resolvedRules['placeholder_items'] ?? [], 'token');
+            $this->assertTrue(in_array('{{ttd_1}}', $placeholderTokens, true), 'resolveEditingRules harus memuat penanda sistem {{ttd_1}} dari Staff TU.');
         } finally {
             $_GET = $prevGet;
             if ($prevUser === null) {

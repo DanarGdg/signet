@@ -518,10 +518,10 @@ PHP, $docId), '.tmp_staff_upload_rev_');
                 'status'                     => 'checking_staff',
             ],
             [
-                ['step_order' => 1, 'approver_user_id' => 4, 'role_type' => 'penandatangan', 'role_label' => 'Kajur', 'action_type' => 'sign'],
+                ['step_order' => 1, 'approver_user_id' => 4, 'role_type' => 'penandatangan', 'role_label' => 'Kajur', 'action_type' => 'sign', 'signature_marker' => '{{ttd_1}}'],
             ],
             1,
-            'storage/uploads/test_fwd_note.pdf',
+            'storage/templates/template_surat_aktif_jtik.pdf',
             1024
         );
         $this->cleanupDocIds[] = $docId;

@@ -93,7 +93,7 @@ class StudentPdfValidationAndBatchUploadTest {
         $dosenView = file_get_contents(BASE_PATH . '/app/Views/dosen/tanda-tangan-sendiri/create.php');
 
         foreach (['Mahasiswa' => $mhsView, 'Dosen' => $dosenView] as $role => $content) {
-            if ($content === false || !str_contains($content, 'scanFailed') || !str_contains($content, 'Pemindaian Gagal')) {
+            if ($content === false || !str_contains($content, 'scanFailed') || !str_contains($content, 'Gagal memindai berkas')) {
                 throw new RuntimeException("Form tanda tangan mandiri {$role} harus menangani status kegagalan pemindaian dengan banner deskriptif.");
             }
         }

@@ -91,7 +91,7 @@ class MahasiswaTemplateDetailRulesAndStepperTest {
             'editable_rules'      => ['Nama, NIM, dan program studi', 'Tanggal surat'],
             'restricted_rules'    => ['Kop surat resmi dan logo PNJ'],
             'format_rules'        => ['Times New Roman 12 • Kertas A4'],
-            'system_placeholders' => ['{{nomor_surat}}', '{{ttd_kaprodi}}', '{{ttd_kajur}}', '{{qr_verifikasi}}'],
+            'system_placeholders' => ['{{nomor_surat}}', '{{ttd_1}}', '{{ttd_2}}', '{{qr_verifikasi}}'],
         ];
 
         $approvalRoutes = $data['approvalRoutes'] ?? [
@@ -239,7 +239,7 @@ class MahasiswaTemplateDetailRulesAndStepperTest {
 
     /**
      * SBM-01 (ID 10) merender aturan bebas pustaka mandiri dari database, hanya menampilkan
-     * penanda {{ttd_saya}} dan {{qr_verifikasi}}, dan menyembunyikan kotak catatan kuning.
+     * penanda {{ttd}} dan {{qr_verifikasi}}, dan menyembunyikan kotak catatan kuning.
      */
     public function testRulesCardRendersDatabaseRulesForSbmTandaTanganMandiriTemplate(): void {
         $html = $this->loadAndRenderTemplateFromDb(10);
@@ -309,17 +309,17 @@ class MahasiswaTemplateDetailRulesAndStepperTest {
                 'editable_rules'      => ['Isi data pemohon'],
                 'restricted_rules'    => [],
                 'format_rules'        => [],
-                'system_placeholders' => ['{{ttd_dosen}}', '{{ttd_kajur}}'],
+                'system_placeholders' => ['{{ttd_1}}', '{{ttd_2}}'],
             ],
             'approvalRoutes' => [
-                ['step_order' => 1, 'role_type' => 'penandatangan', 'role_label' => 'Dosen Wali', 'action_type' => 'verify'],
-                ['step_order' => 2, 'role_type' => 'penandatangan', 'role_label' => 'Dosen Pembimbing', 'action_type' => 'sign'],
-                ['step_order' => 3, 'role_type' => 'penandatangan', 'role_label' => 'Kajur', 'action_type' => 'sign'],
+                ['step_order' => 1, 'role_type' => 'penandatangan', 'role_label' => 'Dosen Wali', 'action_type' => 'verify', 'signature_marker' => null],
+                ['step_order' => 2, 'role_type' => 'penandatangan', 'role_label' => 'Dosen', 'action_type' => 'sign', 'signature_marker' => '{{ttd_1}}'],
+                ['step_order' => 3, 'role_type' => 'penandatangan', 'role_label' => 'Kajur', 'action_type' => 'sign', 'signature_marker' => '{{ttd_2}}'],
             ],
         ]);
         $noneScopeRulesHtml = $this->extractEditingRulesCardHtml($noneScopeHtml);
         $this->assertTuNoticeBoxHidden($noneScopeRulesHtml, 'Template review_scope=none');
-        if (!preg_match('/\{\{ttd_dosen\}\}<\/code>\s*<span[^>]*>\s*Dosen Pembimbing\s*<\/span>/i', $noneScopeRulesHtml)
+        if (!preg_match('/\{\{ttd_1\}\}<\/code>\s*<span[^>]*>\s*Dosen\s*<\/span>/i', $noneScopeRulesHtml)
             || str_contains($noneScopeRulesHtml, 'Dosen Wali')
         ) {
             throw new RuntimeException('Penanda tanda tangan hanya boleh mencocokkan label jabatan dengan action_type=sign, bukan action_type=verify.');

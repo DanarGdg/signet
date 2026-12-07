@@ -468,10 +468,7 @@ class DocumentActionController extends Controller {
     }
 
     private function isFunctionalRoleLabel(string $roleLabel): bool {
-        $lower = strtolower(trim($roleLabel));
-        return $lower === 'dosen'
-            || str_contains($lower, 'pembimbing')
-            || str_contains($lower, 'penguji');
+        return strtolower(trim($roleLabel)) === 'dosen';
     }
 
     /**
