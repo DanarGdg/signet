@@ -704,10 +704,15 @@ PHP, '.tmp_t03_nover_');
             'Blok catch pada proceedFromChangeRouteToForward() harus menghentikan alur dengan return agar modal Teruskan tidak terbuka saat gagal.'
         );
 
-        // 3. Tidak memaksa membuka modal Teruskan saat status sudah in_verification / waiting_signature
+        // 3. Setelah Simpan Alur, modal Ubah Alur ditutup kembali ke halaman detail tanpa otomatis membuka modal Teruskan
+        $fnStart = strpos($html, 'async function proceedFromChangeRouteToForward()');
+        $fnEnd = $fnStart !== false ? strpos($html, 'function switchFromForwardToChangeRoute()', $fnStart) : false;
+        $proceedFnBody = ($fnStart !== false && $fnEnd !== false) ? substr($html, $fnStart, $fnEnd - $fnStart) : '';
         $this->assertTrue(
-            str_contains($html, 'canStaffHandleDocument') && preg_match('/if\s*\(\s*canStaffHandleDocument\s*\)\s*\{[^}]*openForwardModal\(/s', $html) === 1,
-            'proceedFromChangeRouteToForward() hanya boleh membuka modal Teruskan bila canStaffHandleDocument bernilai true (bukan saat in_verification/waiting_signature).'
+            $proceedFnBody !== ''
+                && str_contains($proceedFnBody, "closeModal('modal-change-route')")
+                && !str_contains($proceedFnBody, 'openForwardModal('),
+            'proceedFromChangeRouteToForward() harus menutup modal-change-route tanpa otomatis memaksa membuka modal Teruskan.'
         );
 
         // 4. updateDetailTimeline mempertahankan node Staff TU

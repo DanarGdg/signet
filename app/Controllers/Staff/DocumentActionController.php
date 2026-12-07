@@ -53,6 +53,36 @@ class DocumentActionController extends Controller {
 
         $userId = (int) Session::get('user_id');
         $note = trim((string) ($request->input('forward_note') ?? $request->input('decision_note') ?? ''));
+
+        $requiredCriteria = ['template_format', 'applicant_data', 'system_markers'];
+        $rawCriteria = $request->input('eligibility_criteria', []);
+        if (is_string($rawCriteria)) {
+            $decodedCriteria = json_decode($rawCriteria, true);
+            $rawCriteria = is_array($decodedCriteria) ? $decodedCriteria : [];
+        }
+        $confirmedCriteria = [];
+        if (is_array($rawCriteria)) {
+            foreach ($rawCriteria as $item) {
+                $key = trim((string) $item);
+                if (in_array($key, $requiredCriteria, true) && !in_array($key, $confirmedCriteria, true)) {
+                    $confirmedCriteria[] = $key;
+                }
+            }
+        }
+        if (count($confirmedCriteria) !== count($requiredCriteria)) {
+            $this->respond(
+                $request,
+                $response,
+                false,
+                'Harap centang seluruh Kriteria Kelayakan Berkas Awal (3/3) sebelum meneruskan dokumen.',
+                422,
+                [],
+                'danger',
+                '/staff/queue/detail/' . $docId
+            );
+            return;
+        }
+
         $rawSteps = $request->input('steps');
         if (is_string($rawSteps)) {
             $decoded = json_decode($rawSteps, true);
@@ -66,7 +96,8 @@ class DocumentActionController extends Controller {
                 $docId,
                 $userId,
                 is_array($rawSteps) && !empty($rawSteps) ? $rawSteps : null,
-                $note !== '' ? $note : null
+                $note !== '' ? $note : null,
+                $confirmedCriteria
             );
 
             $updatedDoc = $this->documentModel->find($docId);

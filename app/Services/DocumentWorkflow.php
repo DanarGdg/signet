@@ -738,7 +738,8 @@ class DocumentWorkflow {
         int $documentId,
         int $staffUserId,
         ?array $customizedSteps = null,
-        ?string $note = null
+        ?string $note = null,
+        ?array $eligibilityCriteria = null
     ): bool {
         $db = Database::getInstance()->getConnection();
         if ($db === null) {
@@ -938,7 +939,7 @@ class DocumentWorkflow {
                     'status' => $isCustomized ? 'modified' : 'normal',
                 ];
             }, $rawAfter);
-            $changesJson = json_encode([
+            $changesPayload = [
                 'flow_before' => $flowBefore,
                 'flow_after'  => $flowAfter,
                 'alasan'      => $evalNote,
@@ -950,7 +951,19 @@ class DocumentWorkflow {
                         'approver_user_id' => !empty($s['approver_user_id']) ? (int) $s['approver_user_id'] : null,
                     ];
                 }, $rawAfter),
-            ], JSON_UNESCAPED_UNICODE);
+            ];
+            $normalizedCriteria = is_array($eligibilityCriteria) ? array_values(array_unique(array_filter(array_map('strval', $eligibilityCriteria)))) : [];
+            if (!empty($normalizedCriteria)) {
+                $changesPayload['eligibility_criteria'] = $normalizedCriteria;
+            }
+            $changesJson = json_encode($changesPayload, JSON_UNESCAPED_UNICODE);
+
+            if (count($normalizedCriteria) >= 3) {
+                $baseDesc = 'Staff TU meneruskan dokumen (Kriteria Kelayakan Berkas Awal 3/3 terpenuhi)';
+                $auditDesc = $evalNote !== null ? "{$baseDesc}: {$evalNote}" : ($baseDesc . '.');
+            } else {
+                $auditDesc = $evalNote !== null ? "Staff TU meneruskan dokumen: {$evalNote}" : 'Staff TU meneruskan dokumen.';
+            }
 
             // Audit Log
             $stmtAudit = $db->prepare("
@@ -960,7 +973,7 @@ class DocumentWorkflow {
             $stmtAudit->execute([
                 'uid'          => $staffUserId,
                 'doc_id'       => $documentId,
-                'desc'         => $evalNote !== null ? "Staff TU meneruskan dokumen: {$evalNote}" : 'Staff TU meneruskan dokumen.',
+                'desc'         => $auditDesc,
                 'changes_json' => $changesJson,
             ]);
 

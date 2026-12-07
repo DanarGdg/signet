@@ -56,17 +56,17 @@ foreach ($versions as $v) {
 }
 $hasTuRevision = !empty($hasTuRevision) || ($tuRevisionVersion !== null);
 
-$activeVersion = !empty($versions) ? $versions[0] : null;
+$isPartiallySigned = !empty($isPartiallySigned);
+$activeVersion = (!$isPartiallySigned && !empty($versions)) ? $versions[0] : null;
 $activeVersionNumber = (int) ($activeVersion['version_number'] ?? $activeVersion['version_no'] ?? 1);
-$versionOptions = \App\Models\DocumentVersion::formatVersionOptions($versions);
+$selectedStaffVal = $isPartiallySigned ? 'current' : (string) $activeVersionNumber;
+$versionOptions = \App\Models\DocumentVersion::buildVersionSelectorOptions($versions, $isPartiallySigned, $document);
 $rawFilePath = !empty($activeVersion['file_path']) ? $activeVersion['file_path'] : ($document['file_path'] ?? '');
 $actualFileName = !empty($rawFilePath) ? basename($rawFilePath) : ($docTitle . '.pdf');
 $actualFileSize = resolve_document_file_size($document, $activeVersion);
 $actualFileSizeFormatted = format_file_size($actualFileSize);
 $displayDocFileInfo = $actualFileName . ' · ' . $actualFileSizeFormatted;
-$iframePreviewUrl = !empty($versions)
-    ? base_url('/documents/preview/' . $docId . '?v=' . $activeVersionNumber)
-    : ($pdfUrl ?? base_url('/documents/preview/' . $docId));
+$iframePreviewUrl = $pdfUrl ?? base_url('/documents/preview/' . $docId);
 
 $isNeedsReview = in_array($status, ['submitted', 'checking_staff']);
 $isCompleted   = in_array($status, ['completed', 'signed']);
@@ -168,9 +168,10 @@ $canStaffHandle = $isNeedsReview || $isRevisionFromApprover;
             </div>
             <?php if (count($versionOptions) > 1): ?>
             <div class="doc-preview-version-select-wrap">
-                <select id="docVersionSelect" class="staff-version-select" onchange="switchDocVersion(Number(this.value))" aria-label="Pilih versi dokumen">
+                <select id="docVersionSelect" class="staff-version-select" onchange="switchDocVersion(this.value)" aria-label="Pilih versi dokumen">
                     <?php foreach ($versionOptions as $opt): ?>
-                        <option value="<?= (int) $opt['version_number'] ?>" <?= (int) $opt['version_number'] === $activeVersionNumber ? 'selected' : '' ?>>
+                        <?php $optVal = (string) ($opt['value'] ?? $opt['version_number']); ?>
+                        <option value="<?= e($optVal) ?>" <?= $optVal === $selectedStaffVal ? 'selected' : '' ?>>
                             <?= e($opt['label']) ?>
                         </option>
                     <?php endforeach; ?>
@@ -182,9 +183,7 @@ $canStaffHandle = $isNeedsReview || $isRevisionFromApprover;
         <!-- Baris 2: Sub-actions Toolbar (Figma #230:931 - #230:942) -->
         <?php if (!in_array($status, ['signed', 'completed'], true)): ?>
         <?php
-            $initialDownloadUrl = !empty($versions)
-                ? base_url('/documents/download/' . $docId . '?v=' . $activeVersionNumber)
-                : base_url('/documents/download/' . $docId);
+            $initialDownloadUrl = base_url('/documents/download/' . $docId);
         ?>
         <div class="doc-preview-sub-actions">
             <div class="doc-preview-action-buttons">
@@ -239,73 +238,9 @@ $canStaffHandle = $isNeedsReview || $isRevisionFromApprover;
     <!-- ============================================================== -->
     <div class="staff-detail-meta-row">
         <!-- ========================================== -->
-        <!-- KOLOM KIRI: Checklist & Info Pengajuan     -->
+        <!-- KOLOM KIRI: Info Pengajuan                 -->
         <!-- ========================================== -->
         <div class="meta-col-left">
-            <?php if ($canStaffHandle): ?>
-            <!-- Card 1: Kriteria Kelayakan Berkas Awal (Figma #230:1063 - #230:1097) -->
-            <div class="detail-sidebar-card" id="checklistCard">
-                <div class="card-header-flex">
-                    <h3 class="card-title">Kriteria Kelayakan Berkas Awal</h3>
-                    <span class="checklist-badge-figma" id="checklistBadge" style="background: #FEF3C7; color: #D97706;">0/3 Terpenuhi</span>
-                </div>
-                <div id="checklistWarningAlert" role="alert" style="display: none; background: #FEF2F2; border: 1px solid #FECACA; border-left: 3px solid #DC2626; border-radius: 6px; padding: 10px 12px; margin-bottom: 12px; font-size: 13px; color: #991B1B; line-height: 1.45;">
-                    Harap centang seluruh kriteria kelayakan berkas awal (3/3) terlebih dahulu sebelum mengubah alur atau meneruskan dokumen.
-                </div>
-
-                <div class="checklist-clean-list">
-                    <label class="checklist-clean-item" for="chk1">
-                        <input type="checkbox" class="checklist-clean-checkbox" id="chk1" onchange="updateChecklistCount()">
-                        <div class="checklist-clean-box">
-                            <svg width="12" height="10" viewBox="0 0 12 10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                                <polyline points="1.5 5 4.5 8 10.5 2"></polyline>
-                            </svg>
-                        </div>
-                        <div class="checklist-clean-content">
-                            <div class="checklist-clean-title">Format & isi surat sesuai template institusi</div>
-                            <div class="checklist-clean-desc">Menggunakan kop resmi PNJ dan format baku prodi.</div>
-                        </div>
-                    </label>
-
-                    <label class="checklist-clean-item" for="chk2">
-                        <input type="checkbox" class="checklist-clean-checkbox" id="chk2" onchange="updateChecklistCount()">
-                        <div class="checklist-clean-box">
-                            <svg width="12" height="10" viewBox="0 0 12 10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                                <polyline points="1.5 5 4.5 8 10.5 2"></polyline>
-                            </svg>
-                        </div>
-                        <div class="checklist-clean-content">
-                            <div class="checklist-clean-title">Data pemohon & perihal surat valid</div>
-                            <div class="checklist-clean-desc">NIM Mahasiswa terdaftar aktif di PDDikti semester ini.</div>
-                        </div>
-                    </label>
-
-                    <label class="checklist-clean-item" for="chk3">
-                        <input type="checkbox" class="checklist-clean-checkbox" id="chk3" onchange="updateChecklistCount()">
-                        <div class="checklist-clean-box">
-                            <svg width="12" height="10" viewBox="0 0 12 10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                                <polyline points="1.5 5 4.5 8 10.5 2"></polyline>
-                            </svg>
-                        </div>
-                        <div class="checklist-clean-content">
-                            <div class="checklist-clean-title">Penanda sistem terdeteksi lengkap</div>
-                            <div class="checklist-clean-desc">Variable nomor, ttd kajur, kaprodi, dan qr terpetakan.</div>
-                        </div>
-                    </label>
-                </div>
-
-                <div class="inspector-notes-group">
-                    <label for="inspectorNotes" class="inspector-notes-label">Catatan pemeriksa (opsional)</label>
-                    <textarea 
-                        id="inspectorNotes" 
-                        class="inspector-notes-textarea" 
-                        rows="3" 
-                        oninput="syncInspectorNoteToForwardModal()"
-                        placeholder="Contoh: format tanggal sudah dirapikan."></textarea>
-                </div>
-            </div>
-            <?php endif; ?>
-
             <!-- Card 2: Informasi Pengajuan Dinamis (Figma #230:1098 - #230:1134) -->
             <div class="detail-sidebar-card">
                 <div class="card-header-flex" style="margin-bottom: 12px;">
@@ -624,7 +559,7 @@ $canStaffHandle = $isNeedsReview || $isRevisionFromApprover;
                 }
                 $forwardBtnLabel = $firstNextStepLabel !== '' ? ('Teruskan ke ' . $firstNextStepLabel) : 'Teruskan Dokumen';
             ?>
-            <button type="button" class="btn-decision-forward-figma" id="btnDecisionForward" disabled onclick="startForwardFlow(<?= $docId ?>, <?= e(json_encode((string) $trackingCode, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP)) ?>, <?= e(json_encode((string) $docTitle, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP)) ?>, 'forward')" title="Lengkapi seluruh kriteria kelayakan berkas awal sebelum meneruskan">
+            <button type="button" class="btn-decision-forward-figma" id="btnDecisionForward" onclick="startForwardFlow(<?= $docId ?>, <?= e(json_encode((string) $trackingCode, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP)) ?>, <?= e(json_encode((string) $docTitle, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP)) ?>, 'forward')" title="Teruskan dokumen ke verifikator berikutnya">
                 <span><?= e($forwardBtnLabel) ?></span>
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
                     <polyline points="9 18 15 12 9 6"></polyline>
@@ -645,13 +580,21 @@ $canStaffHandle = $isNeedsReview || $isRevisionFromApprover;
 <!-- Detail Page Script -->
 <?php
     $versionPreviewMap = [];
-    foreach ($versions as $vRow) {
-        $vNo = (int) ($vRow['version_number'] ?? $vRow['version_no'] ?? 1);
-        $vPath = (string) ($vRow['file_path'] ?? '');
-        $vSize = resolve_document_file_size($document, $vRow);
-        $versionPreviewMap[$vNo] = [
-            'url'          => base_url('/documents/preview/' . $docId . '?v=' . $vNo),
-            'download_url' => base_url('/documents/download/' . $docId . '?v=' . $vNo),
+    foreach ($versionOptions as $opt) {
+        $valKey = (string) ($opt['value'] ?? $opt['version_number']);
+        $isCurrentPartial = !empty($opt['is_partial_current']);
+        $vNo = (int) ($opt['version_number'] ?? 0);
+        $vPath = (string) ($opt['file_path'] ?? '');
+        $vSize = $isCurrentPartial
+            ? resolve_document_file_size($document, null)
+            : resolve_document_file_size($document, $opt);
+        $versionPreviewMap[$valKey] = [
+            'url'          => $isCurrentPartial
+                ? base_url('/documents/preview/' . $docId)
+                : base_url('/documents/preview/' . $docId . '?v=' . $vNo),
+            'download_url' => $isCurrentPartial
+                ? base_url('/documents/download/' . $docId)
+                : base_url('/documents/download/' . $docId . '?v=' . $vNo),
             'info'         => ($vPath !== '' ? basename($vPath) : $actualFileName) . ' · ' . format_file_size($vSize),
         ];
     }
@@ -661,11 +604,12 @@ $canStaffHandle = $isNeedsReview || $isRevisionFromApprover;
     const docVersionPreviewMap = <?= json_encode($versionPreviewMap, JSON_UNESCAPED_SLASHES) ?>;
 
     function switchDocVersion(ver) {
+        const key = String(ver);
         const selectEl = document.getElementById('docVersionSelect');
-        if (selectEl && String(selectEl.value) !== String(ver)) {
-            selectEl.value = String(ver);
+        if (selectEl && String(selectEl.value) !== key) {
+            selectEl.value = key;
         }
-        const meta = docVersionPreviewMap[ver];
+        const meta = docVersionPreviewMap[key];
         if (meta) {
             const iframe = document.getElementById('docPreviewIframe');
             if (iframe && meta.url) {
@@ -686,8 +630,11 @@ $canStaffHandle = $isNeedsReview || $isRevisionFromApprover;
         }
     }
 
+    let currentForwardValidationError = '';
+
     /**
      * Penyelarasan domain model GLOSSARY.md: Kriteria Kelayakan Berkas Awal
+     * Gateway kontrol tombol kirim di dalam Modal Teruskan (#btnSubmitForward)
      */
     function updateEligibilityCriteriaCount() {
         const c1 = document.getElementById('chk1')?.checked;
@@ -706,32 +653,30 @@ $canStaffHandle = $isNeedsReview || $isRevisionFromApprover;
             }
         }
 
-        // Gateway kontrol tombol Teruskan (Figma #230:1207 & Tiket #06)
-        const forwardBtn = document.getElementById('btnDecisionForward');
-        if (forwardBtn) {
-            if (count === 3) {
-                forwardBtn.disabled = false;
-                forwardBtn.removeAttribute('disabled');
-                forwardBtn.style.opacity = '1';
-                forwardBtn.style.cursor = 'pointer';
-                forwardBtn.style.pointerEvents = 'auto';
-                forwardBtn.title = 'Teruskan dokumen ke verifikator berikutnya';
+        const submitBtn = document.getElementById('btnSubmitForward');
+        if (submitBtn) {
+            const canSubmit = (count === 3) && (currentForwardValidationError === '');
+            if (canSubmit) {
+                submitBtn.disabled = false;
+                submitBtn.removeAttribute('disabled');
+                submitBtn.style.opacity = '1';
+                submitBtn.style.cursor = 'pointer';
+                submitBtn.style.pointerEvents = 'auto';
+                submitBtn.title = 'Teruskan dokumen ke verifikator berikutnya';
             } else {
-                forwardBtn.disabled = true;
-                forwardBtn.setAttribute('disabled', 'disabled');
-                forwardBtn.style.opacity = '0.45';
-                forwardBtn.style.cursor = 'not-allowed';
-                forwardBtn.style.pointerEvents = 'none';
-                forwardBtn.title = 'Lengkapi seluruh kriteria kelayakan berkas awal sebelum meneruskan';
+                submitBtn.disabled = true;
+                submitBtn.setAttribute('disabled', 'disabled');
+                submitBtn.style.opacity = '0.5';
+                submitBtn.style.cursor = 'not-allowed';
+                submitBtn.style.pointerEvents = 'none';
+                submitBtn.title = currentForwardValidationError !== ''
+                    ? currentForwardValidationError
+                    : 'Lengkapi seluruh kriteria kelayakan berkas awal (3/3) sebelum meneruskan';
             }
         }
 
         // Sinkronisasi catatan pemeriksa (opsional) ke hidden input modal teruskan
         syncInspectorNoteToForwardModal();
-        if (count === 3) {
-            const warnEl = document.getElementById('checklistWarningAlert');
-            if (warnEl) warnEl.style.display = 'none';
-        }
     }
 
     function syncInspectorNoteToForwardModal() {
@@ -1740,8 +1685,9 @@ $canStaffHandle = $isNeedsReview || $isRevisionFromApprover;
 
         // Update teks subtitle target teruskan & label tombol teruskan
         const subtitle = document.querySelector('#modal-forward-doc .staff-modal-subtitle');
-        if (subtitle && approverSteps.length > 0) {
-            subtitle.textContent = `Dokumen akan diteruskan ke ${approverSteps[0].role_label}.`;
+        const firstNext = approverSteps.find(s => (s.raw_status || s.status || 'pending') !== 'approved') || approverSteps[0];
+        if (subtitle && firstNext && firstNext.role_label) {
+            subtitle.textContent = `Dokumen akan diteruskan ke ${firstNext.role_label}.`;
         }
         updateForwardButtonLabel(approverSteps);
     }
@@ -1802,45 +1748,10 @@ $canStaffHandle = $isNeedsReview || $isRevisionFromApprover;
         container.innerHTML = html;
     }
 
-    function showChecklistRequiredWarning() {
-        const msg = 'Harap centang seluruh kriteria kelayakan berkas awal (3/3) terlebih dahulu sebelum mengubah alur atau meneruskan dokumen.';
-        const warnEl = document.getElementById('checklistWarningAlert');
-        if (warnEl) {
-            warnEl.textContent = msg;
-            warnEl.style.display = 'block';
-        }
-        const card = document.getElementById('checklistCard');
-        if (card) {
-            card.scrollIntoView({ behavior: 'smooth', block: 'center' });
-            const prevOutline = card.style.outline;
-            card.style.outline = '2px solid #DC2626';
-            setTimeout(() => { card.style.outline = prevOutline || ''; }, 2000);
-        }
-        if (window.showToastNotification) {
-            window.showToastNotification(msg, 'warning');
-        }
-    }
-
     // Alur Tombol Teruskan / Ubah Alur:
-    // - mode 'forward': langsung buka modal konfirmasi 'Teruskan dokumen' (tanpa memaksa ubah alur)
-    // - mode 'change-route': buka modal 'Ubah alur dokumen' terlebih dahulu
+    // - mode 'forward': langsung buka modal konfirmasi 'Teruskan dokumen' (checklist ada di dalam modal)
+    // - mode 'change-route': langsung buka modal 'Ubah alur dokumen' tanpa syarat checklist
     function startForwardFlow(docId, code, title, mode = 'forward') {
-        const chk1 = document.getElementById('chk1');
-        const chk2 = document.getElementById('chk2');
-        const chk3 = document.getElementById('chk3');
-        const hasChecklist = Boolean(chk1 && chk2 && chk3);
-        const isChecklistComplete = !hasChecklist || (chk1.checked && chk2.checked && chk3.checked);
-
-        if (!isChecklistComplete) {
-            showChecklistRequiredWarning();
-            return;
-        }
-
-        const btn = document.getElementById('btnDecisionForward');
-        if (btn && (btn.disabled || btn.hasAttribute('disabled'))) {
-            showChecklistRequiredWarning();
-            return;
-        }
         if (mode === 'change-route') {
             openChangeRouteModal(docId, code, title);
         } else {
@@ -1848,7 +1759,7 @@ $canStaffHandle = $isNeedsReview || $isRevisionFromApprover;
         }
     }
 
-    // 2. Klik 'Simpan Alur' pada Ubah Alur -> Simpan konfigurasi alur & buka modal 'Teruskan dokumen' hanya jika dokumen masih di tahap TU
+    // 2. Klik 'Simpan Alur' pada Ubah Alur -> Simpan konfigurasi alur, perbarui timeline & label tombol, lalu tutup modal Ubah Alur
     async function proceedFromChangeRouteToForward() {
         const form = document.getElementById('formChangeRoute');
         const submitBtn = document.getElementById('btnSubmitChangeRoute');
@@ -1921,12 +1832,6 @@ $canStaffHandle = $isNeedsReview || $isRevisionFromApprover;
         }
 
         closeModal('modal-change-route');
-        if (canStaffHandleDocument) {
-            const docId = document.getElementById('changeRouteDocId')?.value || '<?= $docId ?>';
-            const code = document.getElementById('changeRouteModalDocCode')?.textContent || <?= json_encode((string) $trackingCode, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP) ?>;
-            const title = document.getElementById('changeRouteModalDocTitle')?.textContent || <?= json_encode((string) $docTitle, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP) ?>;
-            openForwardModal(docId, code, title);
-        }
     }
 
     // 3. Pada modal 'Teruskan dokumen', klik 'Ubah alur' -> Kembali ke modal 'Ubah alur dokumen'
@@ -2028,26 +1933,28 @@ $canStaffHandle = $isNeedsReview || $isRevisionFromApprover;
 
         renderForwardModalPreview(persistedApproverSteps, hasCustomizedRouteInSession);
 
+        // Reset checklist kelayakan & catatan pemeriksa setiap kali modal Teruskan dibuka untuk sesi baru
+        ['chk1', 'chk2', 'chk3'].forEach((id) => {
+            const el = document.getElementById(id);
+            if (el) el.checked = false;
+        });
+        const inspectorEl = document.getElementById('inspectorNotes');
+        if (inspectorEl) inspectorEl.value = '';
+        syncInspectorNoteToForwardModal();
+
         const forwardAlert = document.getElementById('forwardModalValidationAlert');
         const forwardAlertText = document.getElementById('forwardModalValidationText');
-        const forwardSubmitBtn = document.getElementById('btnSubmitForward');
-        if (forwardAlert && forwardAlertText && forwardSubmitBtn) {
-            const blockReason = validatePersistedStepsForForward(persistedApproverSteps);
-
-            if (blockReason !== '') {
-                forwardAlertText.textContent = blockReason;
+        currentForwardValidationError = validatePersistedStepsForForward(persistedApproverSteps);
+        if (forwardAlert && forwardAlertText) {
+            if (currentForwardValidationError !== '') {
+                forwardAlertText.textContent = currentForwardValidationError;
                 forwardAlert.style.display = 'flex';
-                forwardSubmitBtn.disabled = true;
-                forwardSubmitBtn.style.opacity = '0.5';
-                forwardSubmitBtn.style.cursor = 'not-allowed';
             } else {
                 forwardAlertText.textContent = '';
                 forwardAlert.style.display = 'none';
-                forwardSubmitBtn.disabled = false;
-                forwardSubmitBtn.style.opacity = '1';
-                forwardSubmitBtn.style.cursor = 'pointer';
             }
         }
+        updateEligibilityCriteriaCount();
 
         openModal('modal-forward-doc');
     }
@@ -2067,27 +1974,9 @@ $canStaffHandle = $isNeedsReview || $isRevisionFromApprover;
         const form = document.getElementById('formRejectDoc');
         if (form) form.action = `<?= base_url('/staff/documents/') ?>` + dId + '/reject';
 
-        // Otomasi draf penolakan berdasarkan butir kriteria kelayakan yang belum terpenuhi (Tiket #06)
-        const failedCriteria = [];
-        if (!document.getElementById('chk1')?.checked) {
-            failedCriteria.push('Format & isi surat tidak sesuai template institusi.');
-        }
-        if (!document.getElementById('chk2')?.checked) {
-            failedCriteria.push('Data pemohon & perihal surat tidak valid.');
-        }
-        if (!document.getElementById('chk3')?.checked) {
-            failedCriteria.push('Penanda sistem tidak terdeteksi lengkap.');
-        }
-
         const reasonTextarea = document.getElementById('rejection_reason');
-        if (reasonTextarea && !isRevisionFromApprover) {
-            if (failedCriteria.length > 0) {
-                reasonTextarea.value = "Kriteria kelayakan berkas awal belum terpenuhi:\n" +
-                    failedCriteria.map(item => "- " + item).join("\n") +
-                    "\n\nHarap lengkapi dan perbaiki berkas pengajuan Anda.";
-            } else if (!reasonTextarea.value) {
-                reasonTextarea.value = '';
-            }
+        if (reasonTextarea && !isRevisionFromApprover && !reasonTextarea.value) {
+            reasonTextarea.value = '';
         }
 
         openModal('modal-reject-doc');
