@@ -991,35 +991,35 @@ class Document extends Model {
     }
 
     /**
-     * Klausa cakupan jenis dokumen untuk Staff TU Jurusan:
-     * mencakup review_scope 'jurusan' dan 'prodi' milik Jurusan itu sendiri, global (NULL), atau Prodi di bawahnya.
+     * Klausa cakupan jenis dokumen untuk Staff TU Jurusan (ADR-0018):
+     * hanya mencakup review_scope 'jurusan' milik Jurusan itu sendiri atau global (NULL),
+     * serta dokumen Pengalihan ke Staff TU dengan Subjek Pemohon Dosen/Unit Kelembagaan.
      *
      * @param array<string, int> $params
      */
     private function jurusanReviewScopeClause(int $jurusanUnitId, array &$params): string {
-        $params['scope_owner_unit']     = $jurusanUnitId;
-        $params['scope_dt_parent_unit'] = $jurusanUnitId;
+        $params['scope_owner_unit'] = $jurusanUnitId;
 
         return "(
                     (
-                        dt.review_scope IN ('jurusan', 'prodi')
+                        dt.review_scope = 'jurusan'
                         AND (
                             dt.academic_unit_id = :scope_owner_unit
                             OR dt.academic_unit_id IS NULL
-                            OR dt.academic_unit_id IN (
-                                SELECT child_dt.id FROM academic_units child_dt
-                                WHERE child_dt.parent_id = :scope_dt_parent_unit
-                            )
                         )
                     )
-                    OR (d.route_type = 'pejabat' AND dt.review_scope = 'dosen')
+                    OR (
+                        d.route_type = 'pejabat'
+                        AND dt.review_scope = 'dosen'
+                        AND d.applicant_type IN ('dosen', 'unit_internal')
+                    )
                 )";
     }
 
     /**
-     * Klausa cakupan jenis dokumen untuk Staff TU Program Studi:
+     * Klausa cakupan jenis dokumen untuk Staff TU Program Studi (ADR-0018):
      * mencakup review_scope 'prodi' milik Prodi itu sendiri, global (NULL), Jurusan induknya,
-     * serta dokumen Pengajuan Langsung ke Dosen yang dialihkan ke Staff TU.
+     * serta dokumen Pengalihan ke Staff TU dengan Subjek Pemohon Mahasiswa.
      *
      * @param array<string, int> $params
      */
@@ -1039,7 +1039,11 @@ class Document extends Model {
                             )
                         )
                     )
-                    OR (d.route_type = 'pejabat' AND dt.review_scope = 'dosen')
+                    OR (
+                        d.route_type = 'pejabat'
+                        AND dt.review_scope = 'dosen'
+                        AND d.applicant_type = 'mahasiswa'
+                    )
                 )";
     }
 
@@ -1058,7 +1062,7 @@ class Document extends Model {
             return ' AND 1 = 0';
         }
 
-        $effectiveUnit = 'COALESCE(d.applicant_academic_unit_id, s.academic_unit_id)';
+        $effectiveUnit = 'COALESCE(d.applicant_academic_unit_id, s.academic_unit_id, l.academic_unit_id)';
 
         $params['scope_applicant_unit'] = $academicUnitId;
 
@@ -1497,6 +1501,7 @@ class Document extends Model {
             FROM {$this->table} d
             LEFT JOIN document_types dt ON d.document_type_id = dt.id
             LEFT JOIN students s ON d.applicant_user_id = s.user_id AND d.applicant_type = 'mahasiswa'
+            LEFT JOIN lecturers l ON d.applicant_user_id = l.user_id AND d.applicant_type = 'dosen'
             WHERE 1=1
         ";
         $params = [];
@@ -1546,6 +1551,7 @@ class Document extends Model {
             SELECT COUNT(*) FROM {$this->table} d
             JOIN document_types dt ON dt.id = d.document_type_id
             LEFT JOIN students s ON d.applicant_user_id = s.user_id AND d.applicant_type = 'mahasiswa'
+            LEFT JOIN lecturers l ON d.applicant_user_id = l.user_id AND d.applicant_type = 'dosen'
             WHERE d.status = 'signed' AND DATE(d.updated_at) = CURRENT_DATE
         ";
         $paramsToday = [];
@@ -1633,6 +1639,7 @@ class Document extends Model {
             FROM {$this->table} d
             JOIN document_types dt ON dt.id = d.document_type_id
             LEFT JOIN students s ON d.applicant_user_id = s.user_id AND d.applicant_type = 'mahasiswa'
+            LEFT JOIN lecturers l ON d.applicant_user_id = l.user_id AND d.applicant_type = 'dosen'
             WHERE 1=1
             {$excludeCreatedSql}
             {$scopeSql}

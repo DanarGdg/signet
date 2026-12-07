@@ -634,11 +634,9 @@ class DocumentType extends Model {
         ];
 
         if ($normalizedUnitType === 'jurusan') {
-            $scopeClause = 'dt.review_scope IN (:scope_jurusan, :scope_prodi)';
+            $scopeClause = 'dt.review_scope = :scope_jurusan';
             $params['scope_jurusan'] = self::REVIEW_SCOPE_JURUSAN;
-            $params['scope_prodi'] = self::REVIEW_SCOPE_PRODI;
-            $unitPredicate = 'dt.academic_unit_id IS NULL OR dt.academic_unit_id = :unit_id OR dt.academic_unit_id IN (SELECT child.id FROM academic_units child WHERE child.parent_id = :parent_unit_id)';
-            $params['parent_unit_id'] = $academicUnitId;
+            $unitPredicate = 'dt.academic_unit_id IS NULL OR dt.academic_unit_id = :unit_id';
         } else {
             $parentJurusanId = $this->resolveParentJurusanId($academicUnitId);
             $scopeClause = 'dt.review_scope = :scope_prodi';
