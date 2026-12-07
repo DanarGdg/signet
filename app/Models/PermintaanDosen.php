@@ -188,54 +188,51 @@ class PermintaanDosen extends Model {
     }
 
     /**
-     * Membangun klausa filter cakupan Jurusan induk berbasis target_academic_unit_id
-     * (unit tujuan atau parent jurusannya), dengan fallback aman ke homebase dosen
-     * untuk baris lama yang target_academic_unit_id-nya NULL.
-     * Mengembalikan null jika $jurusanUnitIds === null (tidak difilter; kompatibilitas mundur/dosen),
-     * dan ' AND 1=0' (fail-closed) jika array cakupan kosong.
+     * Membangun predikat SQL (tanpa awalan AND) untuk memfilter tiket permintaan_dosen
+     * berdasarkan target_academic_unit_id (unit tujuan atau parent jurusannya),
+     * dengan fallback aman ke homebase dosen untuk baris lama yang target_academic_unit_id-nya NULL.
      *
-     * @param int[]|null $jurusanUnitIds
-     * @param array<string, mixed> $params
+     * @param int[] $unitIds
+     * @param array<int|string, mixed> $params
      */
-    private function buildJurusanScopeSql(?array $jurusanUnitIds, array &$params, string $lecturerAlias = 'l', string $ticketAlias = 'pd'): ?string {
-        if ($jurusanUnitIds === null) {
-            return null;
-        }
-
+    public static function buildTargetUnitScopePredicate(
+        array $unitIds,
+        array &$params,
+        string $ticketAlias = 'pd',
+        string $lecturerAlias = 'l',
+        ?string $namedPrefix = 'jur_scope'
+    ): string {
         $units = array_values(array_unique(array_filter(
-            array_map('intval', $jurusanUnitIds),
+            array_map('intval', $unitIds),
             static fn(int $id): bool => $id > 0
         )));
 
         if ($units === []) {
-            return ' AND 1=0';
+            return '1=0';
         }
 
-        $targetUnitPlaceholders = [];
-        $targetParentPlaceholders = [];
-        $homeUnitPlaceholders = [];
-        $homeParentPlaceholders = [];
-        foreach ($units as $idx => $unitId) {
-            $tuKey = 'jur_tunit_' . $idx;
-            $tpKey = 'jur_tparent_' . $idx;
-            $huKey = 'jur_hunit_' . $idx;
-            $hpKey = 'jur_hparent_' . $idx;
-            $targetUnitPlaceholders[] = ':' . $tuKey;
-            $targetParentPlaceholders[] = ':' . $tpKey;
-            $homeUnitPlaceholders[] = ':' . $huKey;
-            $homeParentPlaceholders[] = ':' . $hpKey;
-            $params[$tuKey] = $unitId;
-            $params[$tpKey] = $unitId;
-            $params[$huKey] = $unitId;
-            $params[$hpKey] = $unitId;
-        }
+        $buildIn = static function (string $slot) use ($units, &$params, $namedPrefix): string {
+            if ($namedPrefix === null) {
+                foreach ($units as $id) {
+                    $params[] = $id;
+                }
+                return implode(', ', array_fill(0, count($units), '?'));
+            }
+            $holders = [];
+            foreach ($units as $idx => $id) {
+                $key = "{$namedPrefix}_{$slot}_{$idx}";
+                $holders[] = ':' . $key;
+                $params[$key] = $id;
+            }
+            return implode(', ', $holders);
+        };
 
-        $tuIn = implode(', ', $targetUnitPlaceholders);
-        $tpIn = implode(', ', $targetParentPlaceholders);
-        $huIn = implode(', ', $homeUnitPlaceholders);
-        $hpIn = implode(', ', $homeParentPlaceholders);
+        $tuIn = $buildIn('tu');
+        $tpIn = $buildIn('tp');
+        $huIn = $buildIn('hu');
+        $hpIn = $buildIn('hp');
 
-        return " AND (
+        return "(
             (
                 {$ticketAlias}.target_academic_unit_id IS NOT NULL
                 AND (
@@ -259,6 +256,24 @@ class PermintaanDosen extends Model {
                 )
             )
         )";
+    }
+
+    /**
+     * Membangun klausa filter cakupan Jurusan induk berbasis target_academic_unit_id
+     * (unit tujuan atau parent jurusannya), dengan fallback aman ke homebase dosen
+     * untuk baris lama yang target_academic_unit_id-nya NULL.
+     * Mengembalikan null jika $jurusanUnitIds === null (tidak difilter; kompatibilitas mundur/dosen),
+     * dan ' AND 1=0' (fail-closed) jika array cakupan kosong.
+     *
+     * @param int[]|null $jurusanUnitIds
+     * @param array<string, mixed> $params
+     */
+    private function buildJurusanScopeSql(?array $jurusanUnitIds, array &$params, string $lecturerAlias = 'l', string $ticketAlias = 'pd'): ?string {
+        if ($jurusanUnitIds === null) {
+            return null;
+        }
+
+        return ' AND ' . self::buildTargetUnitScopePredicate($jurusanUnitIds, $params, $ticketAlias, $lecturerAlias, 'jur');
     }
 
     /**

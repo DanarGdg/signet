@@ -1193,27 +1193,13 @@ class Document extends Model {
         // Rekan Staff TU dalam Jurusan induk yang sama dapat mengakses/pratinjau dokumen resmi
         // yang tertaut ke Tiket Permintaan Dosen (tidak berlaku untuk lingkup antrean pemeriksaan ketat).
         if (!$enforceQueueScope && $jurusanId > 0) {
-            $params['linked_req_jurusan_1'] = $jurusanId;
-            $params['linked_req_jurusan_2'] = $jurusanId;
-            $params['linked_req_jurusan_3'] = $jurusanId;
-            $params['linked_req_jurusan_4'] = $jurusanId;
+            $linkedPredicate = PermintaanDosen::buildTargetUnitScopePredicate([$jurusanId], $params, 'pd', 'req_l', 'linked_req_jurusan');
             $accessPredicate = "({$accessPredicate}) OR EXISTS (
                 SELECT 1
                 FROM permintaan_dosen pd
                 JOIN lecturers req_l ON req_l.user_id = pd.requester_id
-                LEFT JOIN academic_units req_target_au ON req_target_au.id = pd.target_academic_unit_id
-                LEFT JOIN academic_units req_au ON req_au.id = req_l.academic_unit_id
                 WHERE pd.related_document_id = d.id
-                  AND (
-                      (
-                          pd.target_academic_unit_id IS NOT NULL
-                          AND (req_target_au.id = :linked_req_jurusan_1 OR req_target_au.parent_id = :linked_req_jurusan_2)
-                      )
-                      OR (
-                          pd.target_academic_unit_id IS NULL
-                          AND (req_au.id = :linked_req_jurusan_3 OR req_au.parent_id = :linked_req_jurusan_4)
-                      )
-                  )
+                  AND {$linkedPredicate}
             )";
         }
 
@@ -1620,27 +1606,13 @@ class Document extends Model {
         }
 
         if ($effectiveJurusanId > 0) {
-            $params['req_jurusan_id_1'] = $effectiveJurusanId;
-            $params['req_jurusan_id_2'] = $effectiveJurusanId;
-            $params['req_jurusan_id_3'] = $effectiveJurusanId;
-            $params['req_jurusan_id_4'] = $effectiveJurusanId;
+            $reqPredicate = PermintaanDosen::buildTargetUnitScopePredicate([$effectiveJurusanId], $params, 'pd', 'req_l', 'req_jurusan');
             $lecturerRequestsSql = "(
                 SELECT COUNT(*)
                 FROM permintaan_dosen pd
                 JOIN lecturers req_l ON req_l.user_id = pd.requester_id
-                LEFT JOIN academic_units req_target_au ON req_target_au.id = pd.target_academic_unit_id
-                LEFT JOIN academic_units req_au ON req_au.id = req_l.academic_unit_id
                 WHERE pd.status = 'baru'
-                  AND (
-                      (
-                          pd.target_academic_unit_id IS NOT NULL
-                          AND (req_target_au.id = :req_jurusan_id_1 OR req_target_au.parent_id = :req_jurusan_id_2)
-                      )
-                      OR (
-                          pd.target_academic_unit_id IS NULL
-                          AND (req_au.id = :req_jurusan_id_3 OR req_au.parent_id = :req_jurusan_id_4)
-                      )
-                  )
+                  AND {$reqPredicate}
             )";
         } else {
             $lecturerRequestsSql = '0';

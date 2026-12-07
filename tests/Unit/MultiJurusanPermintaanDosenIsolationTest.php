@@ -399,6 +399,29 @@ class MultiJurusanPermintaanDosenIsolationTest {
             ]);
             $this->assertFalse(str_contains($htmlSingle, 'id="select-jurusan-affiliation"'), 'View dosen 1 jurusan tidak perlu menampilkan selector multi-jurusan.');
             $this->assertTrue(str_contains($htmlSingle, 'name="target_academic_unit_id"'), 'View dosen 1 jurusan tetap harus mengirimkan target_academic_unit_id.');
+
+            // Reapply tiket lama (target_academic_unit_id = null) yang menunjuk Prodi ke-2 harus mengisi ID Prodi ke-2 (bukan Prodi ke-1)
+            $secondProdi = $multiHandlers['prodis'][1] ?? null;
+            if ($secondProdi !== null) {
+                $secondProdiId = (int) $secondProdi['id'];
+                $secondProdiDirected = 'Admin Prodi ' . $secondProdi['name'];
+                $htmlReapplySecond = $this->renderCreateView([
+                    'title'         => 'Buat Permintaan Surat',
+                    'user'          => $dosenProfile,
+                    'documentTypes' => [['id' => 1, 'name' => 'Surat Tugas', 'category' => 'Internal']],
+                    'unitHandlers'  => $multiHandlers,
+                    'oldInput'      => [],
+                    'reapply'       => [
+                        'document_type_id'        => 1,
+                        'directed_to'             => $secondProdiDirected,
+                        'target_academic_unit_id' => null,
+                    ],
+                ]);
+                $this->assertTrue(
+                    str_contains($htmlReapplySecond, 'id="input-target-academic-unit-id" value="' . $secondProdiId . '"'),
+                    'Reapply tiket lama tanpa target_academic_unit_id ke Prodi ke-2 harus mengisi input-target-academic-unit-id dengan ID Prodi ke-2.'
+                );
+            }
         } finally {
             $this->cleanupLecturerFixture($fixture);
         }

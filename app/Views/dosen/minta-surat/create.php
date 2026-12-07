@@ -85,7 +85,36 @@ $defaultTargetUnitId = $firstProdiId > 0 ? $firstProdiId : $jurusanId;
 $prefillDirectedTo = $prefillDirectedToInput !== '' ? $prefillDirectedToInput : $defaultDirected;
 $prefillUnitRadio = str_contains(strtolower($prefillDirectedTo), 'jurusan') ? 'jurusan' : ($firstProdi !== null ? 'prodi' : 'jurusan');
 if ($prefillTargetUnitId <= 0) {
-    $prefillTargetUnitId = $prefillUnitRadio === 'jurusan' ? $jurusanId : $defaultTargetUnitId;
+    if ($prefillUnitRadio === 'jurusan') {
+        $prefillTargetUnitId = $jurusanId;
+    } else {
+        $matchedProdiId = 0;
+        if ($prefillDirectedToInput !== '') {
+            foreach ($activeProdis as $p) {
+                $pName = (string) ($p['name'] ?? '');
+                $pCode = (string) ($p['code'] ?? '');
+                if (
+                    strcasecmp($prefillDirectedToInput, 'Admin Prodi ' . $pName) === 0
+                    || strcasecmp($prefillDirectedToInput, 'Staff TU Prodi ' . $pName) === 0
+                    || ($pCode !== '' && strcasecmp($prefillDirectedToInput, 'Admin Prodi ' . $pCode) === 0)
+                ) {
+                    $matchedProdiId = (int) ($p['id'] ?? 0);
+                    break;
+                }
+            }
+            if ($matchedProdiId <= 0) {
+                foreach ($activeProdis as $p) {
+                    $pName = (string) ($p['name'] ?? '');
+                    $pCode = (string) ($p['code'] ?? '');
+                    if (($pName !== '' && str_contains($prefillDirectedToInput, $pName)) || ($pCode !== '' && str_contains($prefillDirectedToInput, $pCode))) {
+                        $matchedProdiId = (int) ($p['id'] ?? 0);
+                        break;
+                    }
+                }
+            }
+        }
+        $prefillTargetUnitId = $matchedProdiId > 0 ? $matchedProdiId : $defaultTargetUnitId;
+    }
 }
 $prefillSignerRole = old('signer_role', is_array($reapply) ? (string) ($reapply['signer_role'] ?? 'Biar Staff TU yang menentukan') : 'Biar Staff TU yang menentukan');
 $prefillNote = old('requester_note', is_array($reapply) ? (string) ($reapply['requester_note'] ?? '') : '');

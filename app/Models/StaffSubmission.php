@@ -925,29 +925,18 @@ class StaffSubmission extends Model {
         if ($colleagueJurusanUnitIds !== null) {
             $units = self::normalizeUnitIds($colleagueJurusanUnitIds);
             if ($units !== []) {
-                $marks = self::marks($units);
+                $params = [$id, $staffUserId];
+                $reqPredicate = PermintaanDosen::buildTargetUnitScopePredicate($units, $params, 'pd', 'req_l', null);
                 $whereClause = "d.id = ? AND (
                     d.created_by = ?
                     OR EXISTS (
                         SELECT 1
                           FROM permintaan_dosen pd
                           JOIN lecturers req_l ON req_l.user_id = pd.requester_id
-                          LEFT JOIN academic_units target_au ON target_au.id = pd.target_academic_unit_id
-                          LEFT JOIN academic_units home_au ON home_au.id = req_l.academic_unit_id
                          WHERE pd.related_document_id = d.id
-                           AND (
-                               (
-                                   pd.target_academic_unit_id IS NOT NULL
-                                   AND (pd.target_academic_unit_id IN ({$marks}) OR target_au.parent_id IN ({$marks}))
-                               )
-                               OR (
-                                   pd.target_academic_unit_id IS NULL
-                                   AND (req_l.academic_unit_id IN ({$marks}) OR home_au.parent_id IN ({$marks}))
-                               )
-                           )
+                           AND {$reqPredicate}
                     )
                 )";
-                $params = array_merge([$id, $staffUserId], $units, $units, $units, $units);
             }
         }
 
@@ -1466,26 +1455,16 @@ class StaffSubmission extends Model {
             return false;
         }
 
-        $marks = self::marks($units);
+        $params = [$requestId];
+        $reqPredicate = PermintaanDosen::buildTargetUnitScopePredicate($units, $params, 'pd', 'l', null);
         $row = $this->one(
             "SELECT pd.id
                FROM permintaan_dosen pd
                JOIN lecturers l ON l.user_id = pd.requester_id
-               LEFT JOIN academic_units target_au ON target_au.id = pd.target_academic_unit_id
-               LEFT JOIN academic_units home_au ON home_au.id = l.academic_unit_id
               WHERE pd.id = ?
-                AND (
-                    (
-                        pd.target_academic_unit_id IS NOT NULL
-                        AND (pd.target_academic_unit_id IN ({$marks}) OR target_au.parent_id IN ({$marks}))
-                    )
-                    OR (
-                        pd.target_academic_unit_id IS NULL
-                        AND (l.academic_unit_id IN ({$marks}) OR home_au.parent_id IN ({$marks}))
-                    )
-                )
+                AND {$reqPredicate}
               LIMIT 1",
-            array_merge([$requestId], $units, $units, $units, $units)
+            $params
         );
 
         return $row !== null;
