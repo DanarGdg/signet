@@ -158,7 +158,7 @@ $openPinModalOnLoad = (isset($_GET['modal']) && $_GET['modal'] === 'pin');
                             <h3 style="font-size: 16px; font-weight: 700; color: #064559; margin: 0;">Tips posisi tanda tangan</h3>
                         </div>
                         <p style="font-size: 14px; color: #5B6B82; line-height: 22.4px; margin: 0;">
-                            Tulis penanda variabel <span style="background: #F5F6FA; color: #0C7D9E; font-family: 'IBM Plex Mono', monospace; font-weight: 700; padding: 2px 6px; border-radius: 4px;">{{ttd_saya}}</span> dan <span style="background: #F5F6FA; color: #0C7D9E; font-family: 'IBM Plex Mono', monospace; font-weight: 700; padding: 2px 6px; border-radius: 4px;">{{qr_verifikasi}}</span> langsung di dalam berkas dokumen Anda. Sistem akan menempatkan tanda tangan dan QR validasi tepat pada posisi variabel tersebut.
+                            Tulis penanda sistem <span style="background: #F5F6FA; color: #0C7D9E; font-family: 'IBM Plex Mono', monospace; font-weight: 700; padding: 2px 6px; border-radius: 4px;">{{ttd}}</span> (wajib) dan <span style="background: #F5F6FA; color: #0C7D9E; font-family: 'IBM Plex Mono', monospace; font-weight: 700; padding: 2px 6px; border-radius: 4px;">{{qr_verifikasi}}</span> (opsional) langsung di dalam berkas dokumen Anda. Sistem akan menempatkan tanda tangan dan QR validasi tepat pada posisi penanda tersebut.
                         </p>
                     </div>
 
@@ -640,7 +640,7 @@ async function processSelectedPdf(file) {
 
     applyPdfViewerUrl(wizardState.pdfBlobUrl);
 
-    // Upload & validasi penanda {{ttd_saya}} dan {{qr_verifikasi}}
+    // Upload & validasi penanda {{ttd}} (wajib) dan {{qr_verifikasi}} (opsional)
     try {
         const fd = new FormData();
         fd.append('_csrf_token', '<?= csrf_token() ?>');
@@ -673,8 +673,8 @@ async function processSelectedPdf(file) {
             noteEl.style.display = 'block';
             noteEl.style.color = '#047857';
             noteEl.textContent = (data.draft && data.draft.has_qr)
-                ? 'Penanda {{ttd_saya}} dan {{qr_verifikasi}} terdeteksi.'
-                : 'Penanda {{ttd_saya}} terdeteksi.';
+                ? 'Penanda {{ttd}} dan {{qr_verifikasi}} terdeteksi.'
+                : 'Penanda {{ttd}} terdeteksi.';
 
             if (data.warning) {
                 noteEl.style.color = '#B45309';
@@ -706,7 +706,7 @@ async function processSelectedPdf(file) {
             isDocumentValid = false;
             const missingVars = (data && data.missing && data.missing.length > 0)
                 ? data.missing.join(' dan ')
-                : '{{ttd_saya}}';
+                : '{{ttd}}';
             const scanFailed = !!(data && data.scan && data.scan.status === 'error');
 
             // Badge Tidak Valid
@@ -721,7 +721,7 @@ async function processSelectedPdf(file) {
                 // belum terpasang, PDF rusak, dsb.) agar bisa langsung diperbaiki.
                 noteEl.textContent = data.message;
             } else {
-                noteEl.textContent = `Penanda ${missingVars} tidak ditemukan. Dokumen wajib memuat variabel {{ttd_saya}}.`;
+                noteEl.textContent = `Penanda ${missingVars} tidak ditemukan. Dokumen wajib memuat penanda sistem {{ttd}}.`;
             }
 
             // Tetap kunci tombol Lanjut
@@ -760,7 +760,7 @@ function clearSelectedFile() {
 function handleStep1Submit(e) {
     e.preventDefault();
     if (!isDocumentValid) {
-        alert('Dokumen tidak valid. Harap unggah dokumen yang memuat penanda {{ttd_saya}}.');
+        alert('Dokumen tidak valid. Harap unggah dokumen yang memuat penanda {{ttd}}.');
         return false;
     }
     goToWizardStep(2);

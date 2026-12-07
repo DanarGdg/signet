@@ -166,13 +166,14 @@ class DocumentActionController extends Controller {
                     $stId = (int) $exStep['id'];
                     $act = $stepActions[$stId] ?? ($exStep['action_type'] ?? 'verify');
                     $rawSteps[] = [
-                        'id'          => $stId,
-                        'step_order'  => (int) $exStep['step_order'],
-                        'role_type'   => (string) ($exStep['role_type'] ?? ''),
-                        'role_label'  => (string) $exStep['role_label'],
-                        'verifier_id' => !empty($exStep['verifier_id']) ? (int) $exStep['verifier_id'] : null,
-                        'action_type' => in_array($act, ['verify', 'sign'], true) ? $act : 'verify',
-                        'status'      => (string) ($exStep['raw_status'] ?? $exStep['status'] ?? 'pending'),
+                        'id'               => $stId,
+                        'step_order'       => (int) $exStep['step_order'],
+                        'role_type'        => (string) ($exStep['role_type'] ?? ''),
+                        'role_label'       => (string) $exStep['role_label'],
+                        'verifier_id'      => !empty($exStep['verifier_id']) ? (int) $exStep['verifier_id'] : null,
+                        'action_type'      => in_array($act, ['verify', 'sign'], true) ? $act : 'verify',
+                        'signature_marker' => $exStep['signature_marker'] ?? null,
+                        'status'           => (string) ($exStep['raw_status'] ?? $exStep['status'] ?? 'pending'),
                     ];
                 }
             }
@@ -206,14 +207,53 @@ class DocumentActionController extends Controller {
         $existingSteps = $this->documentModel->getVerificationSteps($docId);
         $hasApprovedSigner = false;
         $approvedStepIds = [];
+        $existingMarkerById = [];
+        $usedSignMarkers = [];
+        $approvedSignMarkers = [];
+        $usedStructuralPositions = [];
         foreach ($existingSteps as $exStep) {
             if (($exStep['role_type'] ?? '') === 'staff_tu' || (int) ($exStep['step_order'] ?? 0) === 0) {
                 continue;
             }
+            $exId = (int) ($exStep['id'] ?? 0);
+            if ($exId > 0 && !empty($exStep['signature_marker'])) {
+                $existingMarkerById[$exId] = trim((string) $exStep['signature_marker']);
+            }
             if (($exStep['raw_status'] ?? $exStep['status'] ?? '') === 'approved') {
-                $approvedStepIds[(int) $exStep['id']] = true;
+                $approvedStepIds[$exId] = true;
                 if (($exStep['action_type'] ?? '') === 'sign') {
                     $hasApprovedSigner = true;
+                    $approvedMarker = trim((string) ($exStep['signature_marker'] ?? ''));
+                    if ($approvedMarker !== '') {
+                        $usedSignMarkers[$approvedMarker] = true;
+                        $approvedSignMarkers[] = $approvedMarker;
+                    }
+                }
+                $exRoleLabel = trim((string) ($exStep['role_label'] ?? ''));
+                if (!$this->isFunctionalRoleLabel($exRoleLabel)) {
+                    $exMatched = $positionModel->matchStructuralPosition($dbPositions, 0, 0, $exRoleLabel, $docUnitId);
+                    if ($exMatched !== null && empty($exMatched['is_functional']) && !empty($exMatched['position_id'])) {
+                        $usedStructuralPositions['pos:' . (int) $exMatched['position_id']] = true;
+                    }
+                }
+            }
+        }
+
+        // Pindai penanda pada berkas PDF aktif (bila tersedia di disk) untuk mengetahui slot visible & hidden
+        $visiblePdfSignMarkers = [];
+        $hiddenPdfSignMarkers = [];
+        $hasPdfSignMarkers = false;
+        $absPdfPath = \App\Services\DocumentWorkflow::resolveStoredFilePath((string) ($doc['file_path'] ?? ''));
+        if ($absPdfPath !== null && is_file($absPdfPath)) {
+            $scan = \App\Helpers\PdfSigner::discoverSignatureMarkers($absPdfPath);
+            if (($scan['status'] ?? '') === 'success') {
+                foreach (($scan['markers'] ?? []) as $token) {
+                    $visiblePdfSignMarkers[$token] = true;
+                    $hasPdfSignMarkers = true;
+                }
+                foreach (($scan['hidden_markers'] ?? []) as $token) {
+                    $hiddenPdfSignMarkers[$token] = true;
+                    $hasPdfSignMarkers = true;
                 }
             }
         }
@@ -222,6 +262,7 @@ class DocumentActionController extends Controller {
         $hasSigner = $hasApprovedSigner;
         $normalizedSteps = [];
         $order = 1;
+        $nextAutoMarkerIndex = 1;
 
         if (is_array($rawSteps) && !empty($rawSteps)) {
             foreach ($rawSteps as $st) {
@@ -254,7 +295,10 @@ class DocumentActionController extends Controller {
                     ? (int) $st['verifier_id']
                     : (!empty($st['approver_user_id']) ? (int) $st['approver_user_id'] : null);
 
-                $matchedPos = $positionModel->matchStructuralPosition($dbPositions, $positionId, $stepUnitId, $roleLabel, $docUnitId);
+                $isFunctionalRole = $this->isFunctionalRoleLabel($roleLabel);
+                $matchedPos = $isFunctionalRole
+                    ? null
+                    : $positionModel->matchStructuralPosition($dbPositions, $positionId, $stepUnitId, $roleLabel, $docUnitId);
                 $verifierId = null;
 
                 // Bila position_id eksplisit diberikan tetapi tidak ditemukan di cakupan Jurusan -> tolak tegas (jangan fallback ke nama!)
@@ -264,13 +308,22 @@ class DocumentActionController extends Controller {
                 }
 
                 // Bila academic_unit_id eksplisit diberikan bersama peran non-fungsional tetapi tidak cocok dengan posisi unit tersebut -> tolak tegas
-                $isFunctionalRole = str_contains(strtolower($roleLabel), 'pembimbing') || str_contains(strtolower($roleLabel), 'penguji');
                 if ($stepUnitId > 0 && !$isFunctionalRole && $matchedPos === null) {
                     $this->respond($request, $response, false, "Unit posisi struktural untuk {$roleLabel} tidak ditemukan dalam cakupan Jurusan ini.", 422, [], 'danger', '/staff/queue/detail/' . $docId);
                     return;
                 }
 
                 if ($matchedPos !== null && empty($matchedPos['is_functional'])) {
+                    // Tolak duplikasi jabatan struktural (kecuali peran fungsional Dosen yang boleh ganda)
+                    if (!empty($matchedPos['position_id'])) {
+                        $posKey = 'pos:' . (int) $matchedPos['position_id'];
+                        if (isset($usedStructuralPositions[$posKey])) {
+                            $this->respond($request, $response, false, "Jabatan struktural {$roleLabel} tidak boleh diduplikasi dalam satu alur dokumen.", 422, [], 'danger', '/staff/queue/detail/' . $docId);
+                            return;
+                        }
+                        $usedStructuralPositions[$posKey] = true;
+                    }
+
                     // Posisi struktural: prioritaskan pejabat definitif pada posisi/unit yang cocok
                     if ($positionId > 0 || $stepUnitId > 0 || $explicitVerifierId === null) {
                         $verifierId = !empty($matchedPos['verifier_id']) ? (int) $matchedPos['verifier_id'] : null;
@@ -289,13 +342,73 @@ class DocumentActionController extends Controller {
                     $verifierId = $explicitVerifierId;
                 }
 
+                $signatureMarker = null;
+                if ($actionType === 'sign') {
+                    $rawMarker = trim((string) ($st['signature_marker'] ?? ''));
+                    if ($rawMarker !== '') {
+                        if (preg_match('/^\{\{ttd(?:_[a-zA-Z0-9_]+)?\}\}$/', $rawMarker) !== 1) {
+                            $this->respond($request, $response, false, "Format slot penanda tanda tangan tidak valid: {$rawMarker}.", 422, [], 'danger', '/staff/queue/detail/' . $docId);
+                            return;
+                        }
+                        if (isset($usedSignMarkers[$rawMarker])) {
+                            $this->respond($request, $response, false, "Slot penanda {$rawMarker} tidak boleh digunakan oleh lebih dari satu langkah tanda tangan.", 422, [], 'danger', '/staff/queue/detail/' . $docId);
+                            return;
+                        }
+                        $signatureMarker = $rawMarker;
+                    } else {
+                        $stepId = !empty($st['id']) ? (int) $st['id'] : 0;
+                        $preserved = ($stepId > 0
+                            && isset($existingMarkerById[$stepId])
+                            && !isset($usedSignMarkers[$existingMarkerById[$stepId]])
+                            && !isset($hiddenPdfSignMarkers[$existingMarkerById[$stepId]]))
+                            ? $existingMarkerById[$stepId]
+                            : '';
+                        if ($preserved !== '') {
+                            $signatureMarker = $preserved;
+                        } else {
+                            $assignedFromVisible = '';
+                            if ($hasPdfSignMarkers && !empty($visiblePdfSignMarkers)) {
+                                foreach (array_keys($visiblePdfSignMarkers) as $visMarker) {
+                                    if (!isset($usedSignMarkers[$visMarker]) && !isset($hiddenPdfSignMarkers[$visMarker])) {
+                                        $assignedFromVisible = $visMarker;
+                                        break;
+                                    }
+                                }
+                            }
+                            if ($assignedFromVisible !== '') {
+                                $signatureMarker = $assignedFromVisible;
+                            } else {
+                                while (isset($usedSignMarkers['{{ttd_' . $nextAutoMarkerIndex . '}}'])
+                                    || isset($hiddenPdfSignMarkers['{{ttd_' . $nextAutoMarkerIndex . '}}'])) {
+                                    $nextAutoMarkerIndex++;
+                                }
+                                $signatureMarker = '{{ttd_' . $nextAutoMarkerIndex . '}}';
+                                $nextAutoMarkerIndex++;
+                            }
+                        }
+                    }
+
+                    // Validasi langkah pending terhadap slot PDF yang masih visible (langkah approved tidak divalidasi ulang)
+                    if ($hasPdfSignMarkers && !isset($visiblePdfSignMarkers[$signatureMarker])) {
+                        if (isset($hiddenPdfSignMarkers[$signatureMarker])) {
+                            $this->respond($request, $response, false, "Slot penanda {$signatureMarker} pada berkas PDF sudah terpakai/tertutup dan tidak dapat digunakan untuk langkah pending.", 422, [], 'danger', '/staff/queue/detail/' . $docId);
+                            return;
+                        }
+                        $this->respond($request, $response, false, "Slot penanda {$signatureMarker} tidak ditemukan atau tidak lagi terlihat pada berkas PDF aktif.", 422, [], 'danger', '/staff/queue/detail/' . $docId);
+                        return;
+                    }
+
+                    $usedSignMarkers[$signatureMarker] = true;
+                }
+
                 $normalizedSteps[] = [
-                    'step_order'   => $order++,
-                    'verifier_id'  => $verifierId,
-                    'role_type'    => ($actionType === 'sign') ? 'penandatangan' : 'verifikator',
-                    'role_label'   => $roleLabel,
-                    'action_type'  => $actionType,
-                    'status'       => 'pending',
+                    'step_order'       => $order++,
+                    'verifier_id'      => $verifierId,
+                    'role_type'        => ($actionType === 'sign') ? 'penandatangan' : 'verifikator',
+                    'role_label'       => $roleLabel,
+                    'action_type'      => $actionType,
+                    'signature_marker' => $signatureMarker,
+                    'status'           => 'pending',
                 ];
             }
         }
@@ -307,6 +420,26 @@ class DocumentActionController extends Controller {
 
         if (!$hasSigner) {
             $this->respond($request, $response, false, 'Alur tidak valid: Harus terdapat minimal 1 penandatangan.', 422, [], 'danger', '/staff/queue/detail/' . $docId);
+            return;
+        }
+
+        // Validasi ketat kecocokan 1-ke-1 terhadap slot penanda aktual pada berkas PDF aktif (ADR-0016)
+        $pendingSignMarkers = [];
+        foreach ($normalizedSteps as $nStep) {
+            if (($nStep['action_type'] ?? '') === 'sign' && !empty($nStep['signature_marker'])) {
+                $pendingSignMarkers[] = (string) $nStep['signature_marker'];
+            }
+        }
+        try {
+            DocumentWorkflow::validatePdfSignatureMarkers(
+                (string) ($doc['file_path'] ?? ''),
+                $pendingSignMarkers,
+                $approvedSignMarkers,
+                requireAllPdfMarkersBound: false,
+                failClosedOnMissingPdf: false
+            );
+        } catch (\RuntimeException $e) {
+            $this->respond($request, $response, false, $e->getMessage(), 422, [], 'danger', '/staff/queue/detail/' . $docId);
             return;
         }
 
@@ -332,6 +465,13 @@ class DocumentActionController extends Controller {
         } catch (\Throwable $e) {
             $this->respond($request, $response, false, 'Gagal menyimpan perubahan alur: ' . $e->getMessage(), 500, [], 'danger', '/staff/queue/detail/' . $docId);
         }
+    }
+
+    private function isFunctionalRoleLabel(string $roleLabel): bool {
+        $lower = strtolower(trim($roleLabel));
+        return $lower === 'dosen'
+            || str_contains($lower, 'pembimbing')
+            || str_contains($lower, 'penguji');
     }
 
     /**

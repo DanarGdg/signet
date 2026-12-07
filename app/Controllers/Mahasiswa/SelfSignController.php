@@ -137,7 +137,7 @@ class SelfSignController extends Controller {
                 'has_ttd'         => false,
                 'has_qr'          => false,
                 'markers'         => [],
-                'missing_markers' => ['{{ttd_saya}}', '{{qr_verifikasi}}'],
+                'missing_markers' => ['{{ttd}}'],
                 'uploaded'        => false,
             ];
             Session::set('self_sign_draft', $docDraft);
@@ -196,8 +196,8 @@ class SelfSignController extends Controller {
                 'status'         => 'success',
                 'valid'          => true,
                 'message'        => $hasQr
-                    ? 'Dokumen valid. Penanda {{ttd_saya}} dan {{qr_verifikasi}} berhasil ditemukan.'
-                    : 'Dokumen valid. Penanda {{ttd_saya}} berhasil ditemukan.',
+                    ? 'Dokumen valid. Penanda {{ttd}} dan {{qr_verifikasi}} berhasil ditemukan.'
+                    : 'Dokumen valid. Penanda {{ttd}} berhasil ditemukan.',
                 'draft'          => $result['draft'],
                 'scan'           => $result['scan'],
                 'signed_pdf_url' => $result['signed_pdf_url'],

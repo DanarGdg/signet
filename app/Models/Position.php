@@ -308,10 +308,10 @@ class Position extends Model {
             $positions[] = $this->formatPositionRow($row);
         }
 
-        // Tambahkan opsi peran fungsional institusi (Dosen Pembimbing sesuai spec)
+        // Tambahkan opsi peran fungsional institusi (Dosen generik sesuai ADR-0016)
         $positions[] = [
             'position_id'      => null,
-            'name'             => 'Dosen Pembimbing',
+            'name'             => 'Dosen',
             'academic_unit_id' => $unitId,
             'status'           => 'fungsional',
             'unit_name'        => 'Fungsional Akademik',

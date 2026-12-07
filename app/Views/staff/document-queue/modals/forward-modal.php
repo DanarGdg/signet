@@ -86,6 +86,16 @@
                     </div>
                 </div>
 
+                <!-- Alert Validasi Penanda / Personil (Issue 06) -->
+                <div id="forwardModalValidationAlert" style="display: none; background: #FEF2F2; border: 1px solid #FCA5A5; border-radius: 8px; padding: 12px 14px; margin-bottom: 14px; align-items: flex-start; gap: 10px; color: #991B1B; font-size: 13px; line-height: 1.45;">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#DC2626" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink: 0; margin-top: 1px;">
+                        <circle cx="12" cy="12" r="10"></circle>
+                        <line x1="12" y1="8" x2="12" y2="12"></line>
+                        <line x1="12" y1="16" x2="12.01" y2="16"></line>
+                    </svg>
+                    <span id="forwardModalValidationText"></span>
+                </div>
+
                 <!-- Info Alert Banner dengan Icon Lonceng (Frame 521 #236:440) -->
                 <div style="background: #E6F4F8; border: 1px solid rgba(12, 125, 158, 0.3); border-radius: 8px; padding: 12px 14px; display: flex; align-items: center; gap: 10px; color: #064559; font-size: 13px; line-height: 1.4;">
                     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#0C7D9E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink: 0;">

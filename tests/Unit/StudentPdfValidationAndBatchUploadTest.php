@@ -158,16 +158,14 @@ class StudentPdfValidationAndBatchUploadTest {
             throw new RuntimeException('Koneksi database tidak tersedia.');
         }
 
-        // 1. ACC-TA & SBM-01 memakai penanda template aktif tanpa {{nomor_surat}}
-        $activeCases = [
-            'ACC-TA' => ['{{ttd_saya}}', '{{ttd_dosen}}', '{{qr_verifikasi}}'],
-            'SBM-01' => ['{{ttd_saya}}', '{{qr_verifikasi}}'],
-        ];
-        foreach ($activeCases as $code => $expected) {
-            $docType = $this->findDocTypeByCode($db, $code);
-            $markers = $docTypeModel->resolveRequiredMarkers($docType, self::UNIT_TI_ID);
-            $this->assertMarkerSet($markers, $expected, ['{{nomor_surat}}'], $code);
-        }
+        // 1. ACC-TA memakai penanda template aktif tanpa {{nomor_surat}}, sedangkan SBM-01 (tanda_tangan_mandiri) wajib {{ttd}}
+        $accTa = $this->findDocTypeByCode($db, 'ACC-TA');
+        $accTaMarkers = $docTypeModel->resolveRequiredMarkers($accTa, self::UNIT_TI_ID);
+        $this->assertMarkerSet($accTaMarkers, ['{{ttd_saya}}', '{{ttd_dosen}}', '{{qr_verifikasi}}'], ['{{nomor_surat}}'], 'ACC-TA');
+
+        $sbm01 = $this->findDocTypeByCode($db, 'SBM-01');
+        $sbm01Markers = $docTypeModel->resolveRequiredMarkers($sbm01, self::UNIT_TI_ID);
+        $this->assertMarkerSet($sbm01Markers, ['{{ttd}}'], ['{{nomor_surat}}', '{{ttd_saya}}', '{{qr_verifikasi}}'], 'SBM-01');
 
         // 2. Fallback ketika tidak ada template aktif: hormati requires_letter_number & Rute Persetujuan Default
         $cleanupIds = [];
@@ -191,8 +189,8 @@ class StudentPdfValidationAndBatchUploadTest {
             $noNumMarkers = $docTypeModel->resolveRequiredMarkers((array) $docTypeModel->find($noNumId), self::UNIT_TI_ID);
             $this->assertMarkerSet(
                 $noNumMarkers,
-                ['{{ttd_saya}}', '{{ttd_dosen}}', '{{qr_verifikasi}}'],
-                ['{{nomor_surat}}'],
+                ['{{ttd}}', '{{qr_verifikasi}}'],
+                ['{{nomor_surat}}', '{{ttd_saya}}', '{{ttd_dosen}}'],
                 'Fallback langsung_dosen (requires_letter_number=0)'
             );
 
@@ -210,8 +208,8 @@ class StudentPdfValidationAndBatchUploadTest {
             $mandiriMarkers = $docTypeModel->resolveRequiredMarkers((array) $docTypeModel->find($mandiriId), self::UNIT_TI_ID);
             $this->assertMarkerSet(
                 $mandiriMarkers,
-                ['{{ttd_saya}}', '{{qr_verifikasi}}'],
-                ['{{nomor_surat}}'],
+                ['{{ttd}}'],
+                ['{{nomor_surat}}', '{{qr_verifikasi}}'],
                 'Fallback tanda_tangan_mandiri (requires_letter_number=0)'
             );
 
@@ -255,7 +253,6 @@ class StudentPdfValidationAndBatchUploadTest {
 
         $cases = [
             'ACC-TA' => BASE_PATH . '/storage/templates/template_persetujuan_ta_jtik.pdf',
-            'SBM-01' => BASE_PATH . '/storage/templates/template_bebas_pustaka_mandiri.pdf',
             'SK-AKTIF' => BASE_PATH . '/storage/templates/template_surat_aktif_jtik.pdf',
         ];
 
@@ -269,6 +266,17 @@ class StudentPdfValidationAndBatchUploadTest {
             if (empty($scan['success'])) {
                 throw new RuntimeException("PDF resmi {$code} seharusnya lulus validasi penanda. Error: " . ($scan['error'] ?? 'unknown'));
             }
+        }
+
+        // SBM-01 (tanda_tangan_mandiri) wajib {{ttd}}, sehingga template lama ber-{{ttd_saya}} ditolak sebelum regenerasi Ticket 09
+        $sbm01 = $this->findDocTypeByCode($db, 'SBM-01');
+        $sbmRequired = $docTypeModel->resolveRequiredMarkers($sbm01, self::UNIT_TI_ID);
+        $sbmLegacyScan = \App\Helpers\FileUpload::scanPdfMarkers(
+            BASE_PATH . '/storage/templates/template_bebas_pustaka_mandiri.pdf',
+            $sbmRequired
+        );
+        if (!empty($sbmLegacyScan['success']) || !in_array('{{ttd}}', $sbmLegacyScan['missing'] ?? [], true)) {
+            throw new RuntimeException('SBM-01 wajib menolak template lama {{ttd_saya}} karena penanda wajib sekarang {{ttd}}.');
         }
 
         // Uji penolakan PDF jenis pejabat (SK-AKTIF) jika diuji dengan berkas yang kehilangan penanda wajib ({{ttd_kajur}} & {{nomor_surat}})
