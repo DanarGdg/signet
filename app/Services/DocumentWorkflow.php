@@ -192,7 +192,7 @@ class DocumentWorkflow {
 
             if (empty($routeSteps) && $routeType !== 'tanda_tangan_mandiri') {
                 $sqlBlueprint = "
-                    SELECT step_order, assigned_user_id AS approver_user_id, role_type, role_label, action_type
+                    SELECT step_order, assigned_user_id AS approver_user_id, role_type, role_label, action_type, signature_marker
                     FROM approval_routes
                     WHERE document_type_id = :type_id
                       AND role_type != 'staff_tu'
@@ -233,9 +233,9 @@ class DocumentWorkflow {
             if (!empty($routeSteps)) {
                 $stmtStep = $db->prepare("
                     INSERT INTO document_approval_steps (
-                        document_id, step_order, approver_user_id, role_type, role_label, action_type, status, created_at
+                        document_id, step_order, approver_user_id, role_type, role_label, action_type, signature_marker, status, created_at
                     ) VALUES (
-                        :doc_id, :order, :approver_uid, :role_type, :role_label, :action_type, 'pending', NOW()
+                        :doc_id, :order, :approver_uid, :role_type, :role_label, :action_type, :signature_marker, 'pending', NOW()
                     )
                 ");
 
@@ -244,13 +244,15 @@ class DocumentWorkflow {
 
                     $step['approver_user_id'] = $approverUid;
 
+                    $actionType = $step['action_type'] ?? 'verify';
                     $stmtStep->execute([
-                        'doc_id'       => $documentId,
-                        'order'        => (int) $step['step_order'],
-                        'approver_uid' => $approverUid,
-                        'role_type'    => $step['role_type'] ?? 'verifikator',
-                        'role_label'   => $step['role_label'] ?? 'Pemeriksa',
-                        'action_type'  => $step['action_type'] ?? 'verify',
+                        'doc_id'           => $documentId,
+                        'order'            => (int) $step['step_order'],
+                        'approver_uid'     => $approverUid,
+                        'role_type'        => $step['role_type'] ?? 'verifikator',
+                        'role_label'       => $step['role_label'] ?? 'Pemeriksa',
+                        'action_type'      => $actionType,
+                        'signature_marker' => $actionType === 'sign' ? ($step['signature_marker'] ?? null) : null,
                     ]);
                 }
                 unset($step);
@@ -699,20 +701,23 @@ class DocumentWorkflow {
 
                 $ins = $db->prepare("
                     INSERT INTO document_approval_steps (
-                        document_id, step_order, approver_user_id, role_type, role_label, action_type, status, created_at
+                        document_id, step_order, approver_user_id, role_type, role_label, action_type, signature_marker, status, created_at
                     ) VALUES (
-                        :doc_id, :order, :approver_uid, :role_type, :role_label, :action_type, 'pending', NOW()
+                        :doc_id, :order, :approver_uid, :role_type, :role_label, :action_type, :signature_marker, 'pending', NOW()
                     )
                 ");
 
                 foreach ($customizedSteps as $st) {
+                    $stAction = $st['action_type'] ?? 'verify';
+                    $stMarker = ($stAction === 'sign' && !empty($st['signature_marker'])) ? (string) $st['signature_marker'] : null;
                     $ins->execute([
-                        'doc_id'       => $documentId,
-                        'order'        => (int) $st['step_order'],
-                        'approver_uid' => isset($st['approver_user_id']) ? (int) $st['approver_user_id'] : null,
-                        'role_type'    => $st['role_type'] ?? 'verifikator',
-                        'role_label'   => $st['role_label'] ?? 'Pemeriksa',
-                        'action_type'  => $st['action_type'] ?? 'verify',
+                        'doc_id'           => $documentId,
+                        'order'            => (int) $st['step_order'],
+                        'approver_uid'     => isset($st['approver_user_id']) ? (int) $st['approver_user_id'] : null,
+                        'role_type'        => $st['role_type'] ?? 'verifikator',
+                        'role_label'       => $st['role_label'] ?? 'Pemeriksa',
+                        'action_type'      => $stAction,
+                        'signature_marker' => $stMarker,
                     ]);
                 }
             }

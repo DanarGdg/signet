@@ -498,6 +498,30 @@ $placeholderSteps = [
                     <span class="sf-step-title">Unggah Dokumen</span>
                 </div>
 
+                <?php if ($selectedTypeId === 'lainnya' || $isDirectDosen): ?>
+                    <?php
+                    $isLainnyaType = ($selectedTypeId === 'lainnya');
+                    $guideState = $isLainnyaType ? 'error' : 'pending';
+                    $guideTitle = $isLainnyaType
+                        ? 'Peringatan Pengajuan Bebas Template (Lainnya):'
+                        : 'Panduan Pengajuan Langsung ke Dosen:';
+                    ?>
+                    <div class="sf-marker sf-marker-result" data-state="<?= $guideState ?>"<?= $isLainnyaType ? ' role="alert"' : '' ?> style="display: block; margin-bottom: 12px;">
+                        <strong><?= $guideTitle ?></strong>
+                        Berkas PDF wajib menyematkan penanda sistem <code>{{ttd}}</code> agar tanda tangan dosen dapat dipratinjau dan dibubuhkan.
+                        <?php if ($isLainnyaType): ?>
+                            Penanda <code>{{qr_verifikasi}}</code> bersifat opsional.
+                        <?php elseif (in_array('{{qr_verifikasi}}', $systemPlaceholders, true)): ?>
+                            Penanda <code>{{qr_verifikasi}}</code> juga digunakan untuk verifikasi dokumen.
+                        <?php endif; ?>
+                    </div>
+                <?php elseif ($isDocTypeSelected && $systemPlaceholders !== []): ?>
+                    <div class="sf-marker" style="display: block; margin-bottom: 12px;">
+                        <strong>Penanda sistem template:</strong>
+                        <?= e(implode(', ', $systemPlaceholders)) ?>
+                    </div>
+                <?php endif; ?>
+
                 <!-- Drop zone (state kosong), disembunyikan oleh JS saat ada file -->
                 <div id="dropZone"
                      class="sf-dropzone"
@@ -562,18 +586,6 @@ $placeholderSteps = [
                 </div>
 
                 <div id="markerBadge" class="sf-marker sf-marker-result" role="status" aria-live="polite" style="display: none; margin-top: 12px;"></div>
-
-                <?php if ($selectedTypeId === 'lainnya'): ?>
-                    <div class="sf-marker sf-marker-result" data-state="error" role="alert" style="display: block; margin-top: 12px;">
-                        <strong>Peringatan Pengajuan Bebas Template (Lainnya):</strong>
-                        Berkas PDF wajib menyematkan penanda sistem <code>{{ttd_dosen}}</code> agar tanda tangan dosen dapat dipratinjau dan dibubuhkan. Penanda <code>{{qr_verifikasi}}</code> bersifat opsional.
-                    </div>
-                <?php elseif ($isDocTypeSelected && $systemPlaceholders !== []): ?>
-                    <div class="sf-marker" style="display: block; margin-top: 12px;">
-                        <strong>Penanda sistem template:</strong>
-                        <?= e(implode(', ', $systemPlaceholders)) ?>
-                    </div>
-                <?php endif; ?>
 
                 <?php if (!empty($errors['document'])): ?>
                     <p class="sf-error" style="margin-top: 8px;"><?= e($errors['document']) ?></p>
