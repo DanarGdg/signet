@@ -94,21 +94,14 @@ $signerPosition = is_array($user ?? null)
         $dosenFileSizeText = $resolvedDosenSize > 0 ? format_file_size($resolvedDosenSize) : '48 KB';
         $dosenBaseFileUrl = base_url($fileUrl ?? '');
         $dosenDefaultPdfSrc = $dosenBaseFileUrl . '#toolbar=1&navpanes=0';
-        $dosenVersionMap = [];
-        foreach ($dosenVersionOptions as $opt) {
-            $valKey = (string) ($opt['value'] ?? $opt['version_number']);
-            $isCurrentPartial = !empty($opt['is_partial_current']);
-            $vNo = (int) ($opt['version_number'] ?? 0);
-            $vPath = (string) ($opt['file_path'] ?? '');
-            $vSize = (int) ($opt['file_size'] ?? 0);
-            $dosenVersionMap[$valKey] = [
-                'url'  => $isCurrentPartial
-                    ? $dosenBaseFileUrl . '#toolbar=1&navpanes=0'
-                    : $dosenBaseFileUrl . '?v=' . $vNo . '#toolbar=1&navpanes=0',
-                'name' => $vPath !== '' ? basename($vPath) : $dosenFileName,
-                'size' => '· ' . ($vSize > 0 ? format_file_size($vSize) : $dosenFileSizeText),
-            ];
-        }
+        $dosenVersionMap = \App\Models\DocumentVersion::buildVersionPreviewMap(
+            $dosenVersionOptions,
+            $doc,
+            static fn(bool $isPartial, int $vNo): string => ($isPartial ? $dosenBaseFileUrl : $dosenBaseFileUrl . '?v=' . $vNo) . '#toolbar=1&navpanes=0',
+            static fn(bool $isPartial, int $vNo): string => ($isPartial ? $dosenBaseFileUrl : $dosenBaseFileUrl . '?v=' . $vNo) . '#toolbar=1&navpanes=0',
+            $dosenFileName,
+            $dosenFileSizeText
+        );
     ?>
     <section class="dptd-file-card" aria-label="Pratinjau dokumen">
         <div class="dptd-file-header">

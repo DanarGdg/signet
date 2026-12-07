@@ -192,26 +192,24 @@ $docNumber = $doc['document_number'] ?? null;
             $activeFileName = $activeRawPath !== '' ? basename($activeRawPath) : (($doc['title'] ?? 'dokumen') . '.pdf');
             $activeFileSize = resolve_document_file_size($doc, $activeVersion ?? null);
             $displayStudentFileInfo = $activeFileName . ' · ' . format_file_size($activeFileSize);
-            $studentVersionMap = [];
-            foreach ($studentVersionOptions as $opt) {
-                $valKey = (string) ($opt['value'] ?? $opt['version_number']);
-                $isCurrentPartial = !empty($opt['is_partial_current']);
-                $vNo = (int) ($opt['version_number'] ?? 0);
-                $vPath = (string) ($opt['file_path'] ?? '');
-                $vFileName = $vPath !== '' ? basename($vPath) : $activeFileName;
-                $vSize = $isCurrentPartial ? resolve_document_file_size($doc, null) : resolve_document_file_size($doc, $opt);
-                $isTuRev = !$isCurrentPartial && in_array($opt['uploader_role'], ['staff_tu', 'admin', 'master_admin'], true) && empty($opt['is_final']);
-                $studentVersionMap[$valKey] = [
-                    'url'        => $isCurrentPartial
-                        ? base_url('/my-documents/' . $doc['id'] . '/download?inline=1') . '#toolbar=1&navpanes=0'
-                        : base_url('/my-documents/' . $doc['id'] . '/download?inline=1&version=' . $vNo) . '#toolbar=1&navpanes=0',
-                    'info'       => $vFileName . ' · ' . format_file_size($vSize),
-                    'is_tu_rev'  => $isTuRev,
-                    'banner'     => $isTuRev
-                        ? trim(($opt['uploader_name'] ?: 'Staff TU') . ' ' . ($opt['note'] ?: 'memperbaiki format dokumen') . (!empty($opt['created_at']) ? ' pada ' . formatTanggalDetail($opt['created_at']) : '') . '.')
-                        : '',
-                ];
-            }
+            $studentBaseDownloadUrl = base_url('/my-documents/' . $doc['id'] . '/download?inline=1');
+            $studentVersionMap = \App\Models\DocumentVersion::buildVersionPreviewMap(
+                $studentVersionOptions,
+                $doc,
+                static fn(bool $isPartial, int $vNo): string => ($isPartial ? $studentBaseDownloadUrl : $studentBaseDownloadUrl . '&version=' . $vNo) . '#toolbar=1&navpanes=0',
+                static fn(bool $isPartial, int $vNo): string => ($isPartial ? $studentBaseDownloadUrl : $studentBaseDownloadUrl . '&version=' . $vNo) . '#toolbar=1&navpanes=0',
+                $activeFileName,
+                format_file_size($activeFileSize),
+                static function (array $opt, bool $isCurrentPartial): array {
+                    $isTuRev = !$isCurrentPartial && in_array($opt['uploader_role'] ?? '', ['staff_tu', 'admin', 'master_admin'], true) && empty($opt['is_final']);
+                    return [
+                        'is_tu_rev' => $isTuRev,
+                        'banner'    => $isTuRev
+                            ? trim(($opt['uploader_name'] ?: 'Staff TU') . ' ' . ($opt['note'] ?: 'memperbaiki format dokumen') . (!empty($opt['created_at']) ? ' pada ' . formatTanggalDetail($opt['created_at']) : '') . '.')
+                            : '',
+                    ];
+                }
+            );
             $activeVerMeta = $studentVersionMap[$selectedStudentVal] ?? null;
         ?>
 

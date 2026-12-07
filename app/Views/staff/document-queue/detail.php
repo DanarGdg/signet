@@ -579,25 +579,18 @@ $canStaffHandle = $isNeedsReview || $isRevisionFromApprover;
 
 <!-- Detail Page Script -->
 <?php
-    $versionPreviewMap = [];
-    foreach ($versionOptions as $opt) {
-        $valKey = (string) ($opt['value'] ?? $opt['version_number']);
-        $isCurrentPartial = !empty($opt['is_partial_current']);
-        $vNo = (int) ($opt['version_number'] ?? 0);
-        $vPath = (string) ($opt['file_path'] ?? '');
-        $vSize = $isCurrentPartial
-            ? resolve_document_file_size($document, null)
-            : resolve_document_file_size($document, $opt);
-        $versionPreviewMap[$valKey] = [
-            'url'          => $isCurrentPartial
-                ? base_url('/documents/preview/' . $docId)
-                : base_url('/documents/preview/' . $docId . '?v=' . $vNo),
-            'download_url' => $isCurrentPartial
-                ? base_url('/documents/download/' . $docId)
-                : base_url('/documents/download/' . $docId . '?v=' . $vNo),
-            'info'         => ($vPath !== '' ? basename($vPath) : $actualFileName) . ' · ' . format_file_size($vSize),
-        ];
-    }
+    $versionPreviewMap = \App\Models\DocumentVersion::buildVersionPreviewMap(
+        $versionOptions,
+        $document,
+        static fn(bool $isPartial, int $vNo): string => $isPartial
+            ? base_url('/documents/preview/' . $docId)
+            : base_url('/documents/preview/' . $docId . '?v=' . $vNo),
+        static fn(bool $isPartial, int $vNo): string => $isPartial
+            ? base_url('/documents/download/' . $docId)
+            : base_url('/documents/download/' . $docId . '?v=' . $vNo),
+        $actualFileName,
+        $actualFileSizeFormatted
+    );
     $tuLatestVerNum = $tuRevisionVersion ? (int) ($tuRevisionVersion['version_number'] ?? $tuRevisionVersion['version_no'] ?? 2) : 2;
 ?>
 <script>

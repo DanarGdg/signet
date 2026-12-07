@@ -145,9 +145,15 @@ class DocumentVersion extends Model {
     }
 
     public static function isPartiallySigned(PDO $db, array $document, array $versions = []): bool {
+        $docStatus = strtolower(trim((string) ($document['document_status'] ?? '')));
         $rawStatus = strtolower(trim((string) ($document['raw_status'] ?? '')));
         $status = strtolower(trim((string) ($document['status'] ?? '')));
-        if (in_array($rawStatus, ['signed', 'completed'], true) || in_array($status, ['signed', 'completed'], true)) {
+        $finalStatuses = ['signed', 'completed', 'selesai', 'selesai & sah'];
+        if (
+            in_array($docStatus, $finalStatuses, true)
+            || in_array($rawStatus, $finalStatuses, true)
+            || in_array($status, $finalStatuses, true)
+        ) {
             return false;
         }
 
@@ -238,5 +244,55 @@ class DocumentVersion extends Model {
         ]);
 
         return $options;
+    }
+
+    /**
+     * Menyusun peta metadata pratinjau & unduh per opsi versi untuk JavaScript di halaman detail
+     * (Dosen, Mahasiswa, Staff TU Antrean, Staff TU Pengajuan Saya).
+     *
+     * @param array<int, array<string, mixed>> $versionOptions
+     * @param array<string, mixed> $document
+     * @param callable(bool, int):string $previewUrlBuilder
+     * @param callable(bool, int):string $downloadUrlBuilder
+     * @param callable(array<string, mixed>, bool, int):array<string, mixed>|null $extraBuilder
+     * @return array<string, array<string, mixed>>
+     */
+    public static function buildVersionPreviewMap(
+        array $versionOptions,
+        array $document,
+        callable $previewUrlBuilder,
+        callable $downloadUrlBuilder,
+        string $fallbackFileName = 'dokumen.pdf',
+        string $fallbackSizeText = '0 KB',
+        ?callable $extraBuilder = null
+    ): array {
+        $map = [];
+        foreach ($versionOptions as $opt) {
+            $valKey = (string) ($opt['value'] ?? $opt['version_number'] ?? '');
+            $isCurrentPartial = !empty($opt['is_partial_current']);
+            $vNo = (int) ($opt['version_number'] ?? 0);
+            $vPath = (string) ($opt['file_path'] ?? '');
+            $vName = $vPath !== '' ? basename($vPath) : $fallbackFileName;
+            $vSize = function_exists('resolve_document_file_size')
+                ? ($isCurrentPartial ? resolve_document_file_size($document, null) : resolve_document_file_size($document, $opt))
+                : (int) ($opt['file_size'] ?? 0);
+            $vSizeText = ($vSize > 0 && function_exists('format_file_size'))
+                ? format_file_size($vSize)
+                : $fallbackSizeText;
+
+            $entry = [
+                'url'          => $previewUrlBuilder($isCurrentPartial, $vNo),
+                'download_url' => $downloadUrlBuilder($isCurrentPartial, $vNo),
+                'name'         => $vName,
+                'size'         => '· ' . $vSizeText,
+                'info'         => $vName . ' · ' . $vSizeText,
+            ];
+            if ($extraBuilder !== null) {
+                $entry = array_merge($entry, $extraBuilder($opt, $isCurrentPartial, $vNo));
+            }
+            $map[$valKey] = $entry;
+        }
+
+        return $map;
     }
 }

@@ -38,6 +38,7 @@ class PartialSignaturePreviewAndDownloadTest {
         $methods = [
             'testPartialSignaturePreviewDownloadAndVersionSelectorAcrossAllPortals',
             'testStaffPengajuanSayaDetailShowsPartialSignaturePreviewAndVersionSelector',
+            'testSignedDocumentOnDosenDetailIsNotClassifiedAsPartiallySigned',
         ];
 
         foreach ($methods as $method) {
@@ -114,7 +115,7 @@ JS;
         }
     }
 
-    private function ensureSignerCredential(int $userId): void {
+    private function ensurePenandatanganCredential(int $userId): void {
         $stmt = $this->db->prepare("SELECT user_id, signature_image FROM user_signature_credentials WHERE user_id = :uid LIMIT 1");
         $stmt->execute(['uid' => $userId]);
         $row = $stmt->fetch(PDO::FETCH_ASSOC);
@@ -164,21 +165,21 @@ JS;
 
         $studentId = 1;
         $staffId = 2;
-        $signer1Id = 3;
-        $signer2Id = 4;
-        $this->ensureSignerCredential($signer1Id);
+        $penandatangan1Id = 3;
+        $penandatangan2Id = 4;
+        $this->ensurePenandatanganCredential($penandatangan1Id);
 
         $routeSteps = [
             [
                 'step_order'       => 1,
-                'approver_user_id' => $signer1Id,
+                'approver_user_id' => $penandatangan1Id,
                 'role_type'        => 'penandatangan',
                 'role_label'       => 'Dosen',
                 'action_type'      => 'sign',
             ],
             [
                 'step_order'       => 2,
-                'approver_user_id' => $signer2Id,
+                'approver_user_id' => $penandatangan2Id,
                 'role_type'        => 'penandatangan',
                 'role_label'       => 'Dosen',
                 'action_type'      => 'sign',
@@ -214,7 +215,7 @@ JS;
         DocumentWorkflow::forwardByStaff($docId, $staffId, null, 'Diteruskan ke penandatangan 1');
 
         // Penandatangan #1 menandatangani (tahap antara)
-        DocumentWorkflow::signStep($docId, 1, $signer1Id, 'password123', hash('sha256', $subCode . '-S1'), [
+        DocumentWorkflow::signStep($docId, 1, $penandatangan1Id, 'password123', hash('sha256', $subCode . '-S1'), [
             'decision_note' => 'TTD Tahap 1',
         ]);
 
@@ -280,7 +281,7 @@ JS;
 
         // 3. Portal Dosen (Penandatangan #2): ActionController::signatureDetail + detailPdf
         $dosenDetailRes = $this->runIsolatedEndpoint("
-            \$_SESSION = ['user_id' => {$signer2Id}, 'user_role' => 'dosen', 'role' => 'dosen', 'user' => ['id' => {$signer2Id}, 'role' => 'dosen']];
+            \$_SESSION = ['user_id' => {$penandatangan2Id}, 'user_role' => 'dosen', 'role' => 'dosen', 'user' => ['id' => {$penandatangan2Id}, 'role' => 'dosen']];
             \$_GET = []; \$_POST = [];
             \$req = new \\Core\\Request();
             \$res = new \\Core\\Response();
@@ -296,7 +297,7 @@ JS;
         );
 
         $dosenDefaultPdf = $this->runIsolatedEndpoint("
-            \$_SESSION = ['user_id' => {$signer2Id}, 'user_role' => 'dosen', 'role' => 'dosen', 'user' => ['id' => {$signer2Id}, 'role' => 'dosen']];
+            \$_SESSION = ['user_id' => {$penandatangan2Id}, 'user_role' => 'dosen', 'role' => 'dosen', 'user' => ['id' => {$penandatangan2Id}, 'role' => 'dosen']];
             \$_GET = []; \$_POST = [];
             \$req = new \\Core\\Request();
             \$res = new \\Core\\Response();
@@ -305,7 +306,7 @@ JS;
         $this->assert($dosenDefaultPdf['stdout'] === $partialBytes, 'detailPdf bawaan Dosen (tanpa ?v=) harus menyajikan berkas bertanda tangan parsial.');
 
         $dosenV1Pdf = $this->runIsolatedEndpoint("
-            \$_SESSION = ['user_id' => {$signer2Id}, 'user_role' => 'dosen', 'role' => 'dosen', 'user' => ['id' => {$signer2Id}, 'role' => 'dosen']];
+            \$_SESSION = ['user_id' => {$penandatangan2Id}, 'user_role' => 'dosen', 'role' => 'dosen', 'user' => ['id' => {$penandatangan2Id}, 'role' => 'dosen']];
             \$_GET = ['v' => '1']; \$_POST = [];
             \$req = new \\Core\\Request();
             \$res = new \\Core\\Response();
@@ -384,21 +385,21 @@ JS;
         ]);
 
         $staffId = 2;
-        $signer1Id = 3;
-        $signer2Id = 4;
-        $this->ensureSignerCredential($signer1Id);
+        $penandatangan1Id = 3;
+        $penandatangan2Id = 4;
+        $this->ensurePenandatanganCredential($penandatangan1Id);
 
         $routeSteps = [
             [
                 'step_order'       => 1,
-                'approver_user_id' => $signer1Id,
+                'approver_user_id' => $penandatangan1Id,
                 'role_type'        => 'penandatangan',
                 'role_label'       => 'Dosen',
                 'action_type'      => 'sign',
             ],
             [
                 'step_order'       => 2,
-                'approver_user_id' => $signer2Id,
+                'approver_user_id' => $penandatangan2Id,
                 'role_type'        => 'penandatangan',
                 'role_label'       => 'Dosen',
                 'action_type'      => 'sign',
@@ -430,7 +431,7 @@ JS;
         $this->db->prepare("UPDATE document_approval_steps SET signature_marker = '{{ttd_2}}' WHERE document_id = :id AND step_order = 2")
             ->execute(['id' => $docId]);
 
-        DocumentWorkflow::signStep($docId, 1, $signer1Id, 'password123', hash('sha256', $subCode . '-S1'), [
+        DocumentWorkflow::signStep($docId, 1, $penandatangan1Id, 'password123', hash('sha256', $subCode . '-S1'), [
             'decision_note' => 'TTD Tahap 1',
         ]);
 
@@ -454,5 +455,90 @@ JS;
         $this->assert(str_contains($spHtml, 'Dokumen Terkini (Tanda Tangan Parsial)'), 'Dropdown Pengajuan Saya harus memiliki opsi Dokumen Terkini (Tanda Tangan Parsial).');
         $this->assert(str_contains($spHtml, 'v1 — '), 'Dropdown Pengajuan Saya harus menyertakan versi historis v1.');
         $this->assert(str_contains($spHtml, basename($partialRelPath)), 'Metadata file Pengajuan Saya harus menampilkan nama file berkas parsial terkini.');
+    }
+
+    public function testSignedDocumentOnDosenDetailIsNotClassifiedAsPartiallySigned(): void {
+        $subCode = 'TEST-SIGNED-DOSEN-' . bin2hex(random_bytes(4));
+        $relDraftPath = 'uploads/documents/test_signed_dosen_draft_' . bin2hex(random_bytes(4)) . '.pdf';
+        $absDraftPath = BASE_PATH . '/public/' . $relDraftPath;
+        $this->cleanupFiles[] = $absDraftPath;
+
+        $this->createTestPdfWithMarkers($absDraftPath, [
+            ['text' => 'Dokumen Uji Final Dosen', 'x' => 80, 'y' => 700],
+            ['text' => '{{ttd_1}}', 'x' => 120, 'y' => 450],
+            ['text' => '{{ttd_2}}', 'x' => 360, 'y' => 450],
+        ]);
+
+        $studentId = 1;
+        $staffId = 2;
+        $penandatangan1Id = 3;
+        $penandatangan2Id = 4;
+        $this->ensurePenandatanganCredential($penandatangan1Id);
+
+        $routeSteps = [
+            [
+                'step_order'       => 1,
+                'approver_user_id' => $penandatangan1Id,
+                'role_type'        => 'penandatangan',
+                'role_label'       => 'Dosen',
+                'action_type'      => 'sign',
+            ],
+            [
+                'step_order'       => 2,
+                'approver_user_id' => $penandatangan2Id,
+                'role_type'        => 'penandatangan',
+                'role_label'       => 'Dosen',
+                'action_type'      => 'sign',
+            ],
+        ];
+
+        $docId = DocumentWorkflow::createSubmission(
+            [
+                'submission_code'            => $subCode,
+                'title'                      => 'Uji Dokumen Final pada Detail Dosen',
+                'subject'                    => 'Uji Final Dosen',
+                'document_type_id'           => 2,
+                'created_by'                 => $studentId,
+                'applicant_type'             => 'mahasiswa',
+                'applicant_user_id'          => $studentId,
+                'applicant_academic_unit_id' => 2,
+                'route_type'                 => 'pejabat',
+                'status'                     => 'draft',
+            ],
+            $routeSteps,
+            $studentId,
+            $relDraftPath,
+            (int) filesize($absDraftPath)
+        );
+        $this->cleanupDocIds[] = $docId;
+
+        $this->db->prepare("UPDATE document_approval_steps SET signature_marker = '{{ttd_1}}' WHERE document_id = :id AND step_order = 1")
+            ->execute(['id' => $docId]);
+        $this->db->prepare("UPDATE document_approval_steps SET signature_marker = '{{ttd_2}}' WHERE document_id = :id AND step_order = 2")
+            ->execute(['id' => $docId]);
+
+        DocumentWorkflow::submitDraft($docId, $studentId);
+        DocumentWorkflow::forwardByStaff($docId, $staffId, null, 'Diteruskan ke penandatangan 1');
+
+        // Penandatangan #1 menandatangani (tahap antara)
+        DocumentWorkflow::signStep($docId, 1, $penandatangan1Id, 'password123', hash('sha256', $subCode . '-S1'), [
+            'decision_note' => 'TTD Tahap 1',
+        ]);
+
+        // Simulasikan dokumen sudah berstatus final 'signed' meskipun file_path aktif berbeda dari draf v1
+        $this->db->prepare("UPDATE documents SET status = 'signed', updated_at = NOW() WHERE id = :id")
+            ->execute(['id' => $docId]);
+
+        $dosenDashboard = new \App\Models\DosenDashboard();
+        $dosenDoc = $dosenDashboard->findDetailForUser('tanda_tangan', $docId, $penandatangan1Id);
+        $this->assert($dosenDoc !== null, 'DosenDashboard::findDetailForUser harus menemukan dokumen.');
+        $this->assert(($dosenDoc['document_status'] ?? '') === 'signed', 'document_status harus bernilai signed.');
+        $this->assert(($dosenDoc['raw_status'] ?? '') === 'signed', 'DosenDashboard::findDetailForUser harus menyertakan raw_status = signed.');
+
+        $versions = (new DocumentVersion())->getByDocumentId($docId);
+        $this->assert(
+            !DocumentVersion::isPartiallySigned($this->db, $dosenDoc, $versions),
+            'Dokumen berstatus final signed pada DosenDashboard tidak boleh diklasifikasikan sebagai tanda tangan parsial.'
+        );
     }
 }

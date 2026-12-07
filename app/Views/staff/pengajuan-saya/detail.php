@@ -131,28 +131,23 @@ if (!empty($submission['final'])) {
             $spdSelectedVal = $spdIsPartiallySigned
                 ? 'current'
                 : (string) ((int) ($spdVersions[0]['version_number'] ?? $spdVersions[0]['version_no'] ?? 1));
-            $spdVersionMap = [];
-            foreach ($spdVersionOptions as $opt) {
-                $valKey = (string) ($opt['value'] ?? $opt['version_number']);
-                $isCurrentPartial = !empty($opt['is_partial_current']);
-                $vNo = (int) ($opt['version_number'] ?? 0);
-                $vPath = (string) ($opt['file_path'] ?? '');
-                $vFileName = $vPath !== '' ? basename($vPath) : (string) ($submission['file']['name'] ?? 'dokumen.pdf');
-                $vSize = (int) ($opt['file_size'] ?? 0);
-                $vSizeText = $vSize > 0 ? format_file_size($vSize) : (string) ($submission['file']['size'] ?? '0 KB');
-                $spdVersionMap[$valKey] = [
-                    'url'          => $isCurrentPartial
-                        ? base_url('/documents/preview/' . $spdDocId) . '#toolbar=1&navpanes=0'
-                        : base_url('/documents/preview/' . $spdDocId . '?v=' . $vNo) . '#toolbar=1&navpanes=0',
-                    'open_url'     => $isCurrentPartial
+            $spdVersionMap = \App\Models\DocumentVersion::buildVersionPreviewMap(
+                $spdVersionOptions,
+                $spdDocData,
+                static fn(bool $isPartial, int $vNo): string => ($isPartial
+                    ? base_url('/documents/preview/' . $spdDocId)
+                    : base_url('/documents/preview/' . $spdDocId . '?v=' . $vNo)) . '#toolbar=1&navpanes=0',
+                static fn(bool $isPartial, int $vNo): string => $isPartial
+                    ? base_url('/documents/download/' . $spdDocId)
+                    : base_url('/documents/download/' . $spdDocId . '?v=' . $vNo),
+                (string) ($submission['file']['name'] ?? 'dokumen.pdf'),
+                (string) ($submission['file']['size'] ?? '0 KB'),
+                static fn(array $opt, bool $isPartial, int $vNo): array => [
+                    'open_url' => $isPartial
                         ? base_url('/documents/preview/' . $spdDocId)
                         : base_url('/documents/preview/' . $spdDocId . '?v=' . $vNo),
-                    'download_url' => $isCurrentPartial
-                        ? base_url('/documents/download/' . $spdDocId)
-                        : base_url('/documents/download/' . $spdDocId . '?v=' . $vNo),
-                    'info'         => $vFileName . ' · ' . $vSizeText,
-                ];
-            }
+                ]
+            );
         ?>
         <div class="spd-card">
             <div class="spd-card-header" style="display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap;">
