@@ -1,6 +1,6 @@
 # Spec: Cutover Penanda Tanda Tangan Bernomor, Pemetaan Slot Eksplisit, dan Peran Fungsional Dosen Generik
 
-Status: ready-for-agent
+Status: done
 
 ## Problem Statement
 
