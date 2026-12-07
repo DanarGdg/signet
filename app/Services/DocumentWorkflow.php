@@ -545,10 +545,19 @@ class DocumentWorkflow {
             str_contains($label, 'kaprodi')
             || str_contains($label, 'ketua prodi')
             || str_contains($label, 'ketua program studi')
+            || str_contains($label, 'kepala prodi')
+            || str_contains($label, 'kepala program studi')
         ) {
             return 'prodi';
         }
-        if (str_contains($label, 'kajur') || str_contains($label, 'ketua jurusan')) {
+        if (str_contains($label, 'sekjur') || str_contains($label, 'sekretaris jurusan')) {
+            return 'sekjur';
+        }
+        if (
+            str_contains($label, 'kajur')
+            || str_contains($label, 'ketua jurusan')
+            || str_contains($label, 'kepala jurusan')
+        ) {
             return 'jurusan';
         }
         return null;
@@ -556,20 +565,50 @@ class DocumentWorkflow {
 
     private static function resolveApprovalStepUserId(PDO $db, array $step, array $applicantUnits, bool $required): ?int {
         $currentUserId = isset($step['approver_user_id']) ? (int) $step['approver_user_id'] : 0;
-        $roleUnit = self::approvalRoleUnit((string) ($step['role_label'] ?? ''));
-        if ($roleUnit === null) {
+        $roleKey = self::approvalRoleUnit((string) ($step['role_label'] ?? ''));
+        if ($roleKey === null) {
             return $currentUserId > 0 ? $currentUserId : null;
         }
         if ($currentUserId > 0) {
             return $currentUserId;
         }
 
-        $unitId = (int) ($applicantUnits[$roleUnit . '_id'] ?? 0);
-        $positionCondition = $roleUnit === 'prodi'
-            ? "(LOWER(l.position) LIKE '%kaprodi%' OR LOWER(l.position) LIKE '%ketua prodi%' OR LOWER(l.position) LIKE '%ketua program studi%')"
-            : "(LOWER(l.position) LIKE '%kajur%' OR LOWER(l.position) LIKE '%ketua jurusan%')";
+        $unitKey = $roleKey === 'prodi' ? 'prodi' : 'jurusan';
+        $unitId = (int) ($applicantUnits[$unitKey . '_id'] ?? 0);
+
+        if ($roleKey === 'prodi') {
+            $positionsCondition = "(LOWER(p.name) LIKE '%kaprodi%' OR LOWER(p.name) LIKE '%ketua prodi%' OR LOWER(p.name) LIKE '%ketua program studi%' OR LOWER(p.name) LIKE '%kepala prodi%' OR LOWER(p.name) LIKE '%kepala program studi%')";
+            $lecturerCondition = "(LOWER(l.position) LIKE '%kaprodi%' OR LOWER(l.position) LIKE '%ketua prodi%' OR LOWER(l.position) LIKE '%ketua program studi%' OR LOWER(l.position) LIKE '%kepala prodi%' OR LOWER(l.position) LIKE '%kepala program studi%')";
+        } elseif ($roleKey === 'sekjur') {
+            $positionsCondition = "(LOWER(p.name) LIKE '%sekjur%' OR LOWER(p.name) LIKE '%sekretaris jurusan%')";
+            $lecturerCondition = "(LOWER(l.position) LIKE '%sekjur%' OR LOWER(l.position) LIKE '%sekretaris jurusan%')";
+        } else {
+            $positionsCondition = "(LOWER(p.name) LIKE '%kajur%' OR LOWER(p.name) LIKE '%ketua jurusan%' OR LOWER(p.name) LIKE '%kepala jurusan%')";
+            $lecturerCondition = "(LOWER(l.position) LIKE '%kajur%' OR LOWER(l.position) LIKE '%ketua jurusan%' OR LOWER(l.position) LIKE '%kepala jurusan%')";
+        }
 
         if ($unitId > 0) {
+            // 1. Prioritaskan tabel positions berdasarkan academic_unit_id target
+            $posStmt = $db->prepare("
+                SELECT l.user_id
+                FROM positions p
+                JOIN lecturers l ON l.id = p.lecturer_id
+                JOIN users u ON u.id = l.user_id
+                WHERE p.academic_unit_id = :unit_id
+                  AND {$positionsCondition}
+                  AND p.status IN ('definitif', 'plt')
+                  AND u.role = 'dosen'
+                  AND u.is_active = 1
+                ORDER BY p.id DESC
+                LIMIT 1
+            ");
+            $posStmt->execute(['unit_id' => $unitId]);
+            $posUserId = $posStmt->fetchColumn();
+            if ($posUserId !== false) {
+                return (int) $posUserId;
+            }
+
+            // 2. Fallback ke kolom teks lecturers.position
             $stmt = $db->prepare("
                 SELECT l.user_id
                 FROM lecturers l
@@ -577,7 +616,7 @@ class DocumentWorkflow {
                 WHERE l.academic_unit_id = :unit_id
                   AND u.role = 'dosen'
                   AND u.is_active = 1
-                  AND {$positionCondition}
+                  AND {$lecturerCondition}
                 ORDER BY l.id DESC
                 LIMIT 1
             ");
@@ -586,36 +625,13 @@ class DocumentWorkflow {
             if ($userId !== false) {
                 return (int) $userId;
             }
-
-            // Preserve legacy assignments while units transition to profile-based roles.
-            $legacyPositionCondition = $roleUnit === 'prodi'
-                ? "(p.name LIKE '%Kaprodi%' OR p.name LIKE '%Ketua Program Studi%')"
-                : "(p.name LIKE '%Kajur%' OR p.name LIKE '%Ketua Jurusan%')";
-            $legacyStmt = $db->prepare("
-                SELECT l.user_id
-                FROM positions p
-                JOIN lecturers l ON l.id = p.lecturer_id
-                JOIN users u ON u.id = l.user_id
-                WHERE p.academic_unit_id = :unit_id
-                  AND {$legacyPositionCondition}
-                  AND p.status IN ('definitif', 'plt')
-                  AND u.role = 'dosen'
-                  AND u.is_active = 1
-                ORDER BY p.id DESC
-                LIMIT 1
-            ");
-            $legacyStmt->execute(['unit_id' => $unitId]);
-            $legacyUserId = $legacyStmt->fetchColumn();
-            if ($legacyUserId !== false) {
-                return (int) $legacyUserId;
-            }
         }
 
         if ($currentUserId > 0) {
             return $currentUserId;
         }
         if ($required) {
-            $unitName = $roleUnit === 'prodi' ? 'Prodi pemohon' : 'Jurusan pemohon';
+            $unitName = $unitKey === 'prodi' ? 'Prodi pemohon' : 'Jurusan pemohon';
             $roleLabel = (string) ($step['role_label'] ?? 'pejabat');
             throw new \RuntimeException("Tahap {$roleLabel} belum memiliki dosen aktif pada {$unitName}.");
         }

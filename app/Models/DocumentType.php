@@ -964,7 +964,8 @@ class DocumentType extends Model {
 
     /**
      * Mengambil daftar dosen tujuan yang valid untuk mahasiswa pada unit tertentu.
-     * Mencakup Prodi mahasiswa dan Jurusan induknya; tidak memakai unit hard-code.
+     * Mencakup Prodi mahasiswa, Jurusan induknya, serta afiliasi mengajar (lecturer_affiliations);
+     * tidak memakai unit hard-code.
      */
     public function getSignersByUnit(int $academicUnitId): array {
         $sql = "
@@ -987,14 +988,29 @@ class DocumentType extends Model {
                       WHERE child.parent_id = :unit_child_lookup
                         AND child.id = l.academic_unit_id
                   )
+                  OR EXISTS (
+                      SELECT 1
+                      FROM lecturer_affiliations la
+                      WHERE la.lecturer_id = l.id
+                        AND (
+                            la.academic_unit_id = :aff_unit_exact
+                            OR la.academic_unit_id = (
+                                SELECT parent_id FROM academic_units
+                                WHERE id = :aff_unit_parent_lookup AND type = 'prodi'
+                                LIMIT 1
+                            )
+                        )
+                  )
               )
             ORDER BY l.name ASC
         ";
         $stmt = $this->db->prepare($sql);
         $stmt->execute([
-            'unit_exact' => $academicUnitId,
-            'unit_parent_lookup' => $academicUnitId,
-            'unit_child_lookup' => $academicUnitId,
+            'unit_exact'             => $academicUnitId,
+            'unit_parent_lookup'     => $academicUnitId,
+            'unit_child_lookup'      => $academicUnitId,
+            'aff_unit_exact'         => $academicUnitId,
+            'aff_unit_parent_lookup' => $academicUnitId,
         ]);
         return $stmt->fetchAll();
     }

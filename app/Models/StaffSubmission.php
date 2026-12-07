@@ -204,25 +204,54 @@ class StaffSubmission extends Model {
 
     /**
      * Pejabat (dosen) yang boleh dipilih pada alur, dalam cakupan unit.
+     * Memprioritaskan jabatan struktural aktif di tabel `positions` dalam cakupan unit,
+     * serta menyertakan dosen lintas jurusan melalui `lecturer_affiliations`.
      */
     public function positionsFor(array $unitIds): array {
         $units = $unitIds ?: [0];
+        $marks = self::marks($units);
+        $params = array_merge($units, $units, $units);
         $rows  = $this->rows(
-            "SELECT l.id, l.user_id, l.name, l.position, l.academic_unit_id, au.name AS unit_name, u.role
+            "SELECT l.id, l.user_id, l.name, l.position,
+                    p.name AS structural_position_name,
+                    COALESCE(p.academic_unit_id, l.academic_unit_id) AS academic_unit_id,
+                    COALESCE(p_au.name, au.name) AS unit_name,
+                    COALESCE(p_au.type, au.type) AS unit_type,
+                    u.role
                FROM lecturers l
                JOIN users u ON u.id = l.user_id
                JOIN academic_units au ON au.id = l.academic_unit_id
+               LEFT JOIN LATERAL (
+                   SELECT pos.id, pos.name, pos.academic_unit_id
+                     FROM positions pos
+                    WHERE pos.lecturer_id = l.id
+                      AND pos.status IN ('definitif', 'plt')
+                      AND pos.academic_unit_id IN ({$marks})
+                    ORDER BY pos.id DESC
+                    LIMIT 1
+               ) p ON TRUE
+               LEFT JOIN academic_units p_au ON p_au.id = p.academic_unit_id
               WHERE u.is_active = 1
-                AND l.academic_unit_id IN (" . self::marks($units) . ")
-              ORDER BY au.type DESC, l.name ASC",
-            $units
+                AND (
+                    l.academic_unit_id IN ({$marks})
+                    OR p.id IS NOT NULL
+                    OR EXISTS (
+                        SELECT 1
+                          FROM lecturer_affiliations la
+                         WHERE la.lecturer_id = l.id
+                           AND la.academic_unit_id IN ({$marks})
+                    )
+                )
+              ORDER BY COALESCE(p_au.type, au.type) DESC, l.name ASC",
+            $params
         );
 
         return array_map(static function (array $r): array {
-            $position = trim((string) ($r['position'] ?? ''));
-            if ($position === '') {
-                $position = 'Dosen';
-            }
+            $position = self::resolveStructuralPositionLabel(
+                (string) ($r['position'] ?? ''),
+                (string) ($r['structural_position_name'] ?? ''),
+                'Dosen'
+            );
 
             $isSigner = DocumentType::classifyStructuralRole($position) === 'kajur';
 
@@ -363,6 +392,43 @@ class StaffSubmission extends Model {
         $patterns     = $patternsByRole[$roleKey];
         $priorityUnit = $roleKey === 'kaprodi' ? $preferredUnitId : ($jurusanId ?? $preferredUnitId);
 
+        // 1. Prioritaskan tabel positions berdasarkan academic_unit_id penugasan struktural
+        $posLikeClauses = implode(' OR ', array_fill(0, count($patterns), 'LOWER(p.name) LIKE ?'));
+        $posSql = "SELECT l.id, l.user_id, l.name, l.position,
+                          p.name AS structural_position_name,
+                          p.academic_unit_id, au.name AS unit_name
+                     FROM positions p
+                     JOIN lecturers l ON l.id = p.lecturer_id
+                     JOIN users u ON u.id = l.user_id
+                     LEFT JOIN academic_units au ON au.id = p.academic_unit_id
+                    WHERE u.is_active = 1
+                      AND p.status IN ('definitif', 'plt')
+                      AND ({$posLikeClauses})";
+        $posParams = $patterns;
+
+        if ($scopedUnits !== null) {
+            $posSql .= " AND p.academic_unit_id IN (" . self::marks($scopedUnits) . ")";
+            $posParams = array_merge($posParams, $scopedUnits);
+        }
+
+        if ($priorityUnit !== null && $priorityUnit > 0) {
+            $posSql .= " ORDER BY CASE WHEN p.academic_unit_id = ? THEN 0 ELSE 1 END, p.id ASC LIMIT 1";
+            $posParams[] = $priorityUnit;
+        } else {
+            $posSql .= " ORDER BY p.id ASC LIMIT 1";
+        }
+
+        $posHit = $this->one($posSql, $posParams);
+        if ($posHit !== null) {
+            $posHit['position'] = self::resolveStructuralPositionLabel(
+                (string) ($posHit['position'] ?? ''),
+                (string) ($posHit['structural_position_name'] ?? ''),
+                'Dosen'
+            );
+            return $posHit;
+        }
+
+        // 2. Fallback ke kolom teks lecturers.position (termasuk lecturer_affiliations)
         $likeClauses = implode(' OR ', array_fill(0, count($patterns), 'LOWER(l.position) LIKE ?'));
         $sql = "SELECT l.id, l.user_id, l.name, l.position, l.academic_unit_id, au.name AS unit_name
                   FROM lecturers l
@@ -373,8 +439,12 @@ class StaffSubmission extends Model {
         $params = $patterns;
 
         if ($scopedUnits !== null) {
-            $sql .= " AND l.academic_unit_id IN (" . self::marks($scopedUnits) . ")";
-            $params = array_merge($params, $scopedUnits);
+            $marks = self::marks($scopedUnits);
+            $sql .= " AND (l.academic_unit_id IN ({$marks}) OR EXISTS (
+                          SELECT 1 FROM lecturer_affiliations la
+                           WHERE la.lecturer_id = l.id AND la.academic_unit_id IN ({$marks})
+                      ))";
+            $params = array_merge($params, $scopedUnits, $scopedUnits);
         }
 
         if ($priorityUnit !== null && $priorityUnit > 0) {
@@ -385,6 +455,23 @@ class StaffSubmission extends Model {
         }
 
         return $this->one($sql, $params);
+    }
+
+    private static function resolveStructuralPositionLabel(
+        string $lecturerPosition,
+        string $structuralPositionName,
+        string $fallback = 'Dosen'
+    ): string {
+        $lecturerPos = trim($lecturerPosition);
+        $structPos   = trim($structuralPositionName);
+        if ($structPos !== '') {
+            $structRole = DocumentType::classifyStructuralRole($structPos);
+            $lecRole    = DocumentType::classifyStructuralRole($lecturerPos);
+            return ($lecturerPos !== '' && $structRole !== null && $lecRole === $structRole)
+                ? $lecturerPos
+                : $structPos;
+        }
+        return $lecturerPos !== '' ? $lecturerPos : $fallback;
     }
 
     /**
@@ -845,19 +932,22 @@ class StaffSubmission extends Model {
                         SELECT 1
                           FROM permintaan_dosen pd
                           JOIN lecturers req_l ON req_l.user_id = pd.requester_id
+                          LEFT JOIN academic_units target_au ON target_au.id = pd.target_academic_unit_id
+                          LEFT JOIN academic_units home_au ON home_au.id = req_l.academic_unit_id
                          WHERE pd.related_document_id = d.id
                            AND (
-                               req_l.academic_unit_id IN ({$marks})
-                               OR EXISTS (
-                                   SELECT 1
-                                     FROM lecturer_affiliations la
-                                    WHERE la.lecturer_id = req_l.id
-                                      AND la.academic_unit_id IN ({$marks})
+                               (
+                                   pd.target_academic_unit_id IS NOT NULL
+                                   AND (pd.target_academic_unit_id IN ({$marks}) OR target_au.parent_id IN ({$marks}))
+                               )
+                               OR (
+                                   pd.target_academic_unit_id IS NULL
+                                   AND (req_l.academic_unit_id IN ({$marks}) OR home_au.parent_id IN ({$marks}))
                                )
                            )
                     )
                 )";
-                $params = array_merge([$id, $staffUserId], $units, $units);
+                $params = array_merge([$id, $staffUserId], $units, $units, $units, $units);
             }
         }
 
@@ -1381,18 +1471,21 @@ class StaffSubmission extends Model {
             "SELECT pd.id
                FROM permintaan_dosen pd
                JOIN lecturers l ON l.user_id = pd.requester_id
+               LEFT JOIN academic_units target_au ON target_au.id = pd.target_academic_unit_id
+               LEFT JOIN academic_units home_au ON home_au.id = l.academic_unit_id
               WHERE pd.id = ?
                 AND (
-                    l.academic_unit_id IN ({$marks})
-                    OR EXISTS (
-                        SELECT 1
-                          FROM lecturer_affiliations la
-                         WHERE la.lecturer_id = l.id
-                           AND la.academic_unit_id IN ({$marks})
+                    (
+                        pd.target_academic_unit_id IS NOT NULL
+                        AND (pd.target_academic_unit_id IN ({$marks}) OR target_au.parent_id IN ({$marks}))
+                    )
+                    OR (
+                        pd.target_academic_unit_id IS NULL
+                        AND (l.academic_unit_id IN ({$marks}) OR home_au.parent_id IN ({$marks}))
                     )
                 )
               LIMIT 1",
-            array_merge([$requestId], $units, $units)
+            array_merge([$requestId], $units, $units, $units, $units)
         );
 
         return $row !== null;

@@ -772,16 +772,7 @@ class DosenDashboard extends Model {
             return '';
         };
 
-        $positionText = (string) ($user['lecturer_position'] ?? $user['position'] ?? '');
-        $unitCode = trim((string) ($user['academic_unit_code'] ?? $user['unit_code'] ?? ''));
-        $unitType = trim((string) ($user['academic_unit_type'] ?? ''));
-
-        $key = $detectKey($positionText);
-        if ($key !== '') {
-            return ['key' => $key, 'label' => $formatLabel($key, $unitCode, $unitType)];
-        }
-
-        // Cek tabel positions jika lecturers.position bukan Kaprodi/Kajur eksplisit
+        // 1. Prioritaskan tabel positions berdasarkan p.lecturer_id = l.id (lintas unit prodi/jurusan)
         if ($userId > 0) {
             $stmt = $this->db->prepare("
                 SELECT p.name, au.code AS unit_code, au.type AS unit_type
@@ -790,7 +781,6 @@ class DosenDashboard extends Model {
                 JOIN academic_units au ON p.academic_unit_id = au.id
                 WHERE l.user_id = :uid
                   AND p.status != 'kosong'
-                  AND p.academic_unit_id = l.academic_unit_id
                 ORDER BY p.id ASC
             ");
             $stmt->execute(['uid' => $userId]);
@@ -809,6 +799,16 @@ class DosenDashboard extends Model {
                     ];
                 }
             }
+        }
+
+        // 2. Fallback ke kolom teks lecturers.position jika belum tercatat di tabel positions
+        $positionText = (string) ($user['lecturer_position'] ?? $user['position'] ?? '');
+        $unitCode = trim((string) ($user['academic_unit_code'] ?? $user['unit_code'] ?? ''));
+        $unitType = trim((string) ($user['academic_unit_type'] ?? ''));
+
+        $key = $detectKey($positionText);
+        if ($key !== '') {
+            return ['key' => $key, 'label' => $formatLabel($key, $unitCode, $unitType)];
         }
 
         return ['key' => '', 'label' => ''];
