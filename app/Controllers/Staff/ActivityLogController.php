@@ -93,7 +93,12 @@ class ActivityLogController extends Controller {
         // Identitas peran dan unit dinamis staf login (tanpa fallback unit hardcoded)
         $unitType = (string) ($ctx['unit_type'] ?? ($currentUser['academic_unit_type'] ?? 'prodi'));
         $unitName = trim((string) ($ctx['unit_name'] ?? ($currentUser['unit_name'] ?? '')));
-        $roleTitle = ($unitType === 'jurusan') ? 'Admin Jurusan' : 'Admin Prodi';
+        $staffProfile = [
+            'role' => 'staff_tu',
+            'academic_unit_type' => $unitType,
+            'service_category' => $currentUser['service_category'] ?? $currentUser['staff_service_category'] ?? null,
+        ];
+        $roleTitle = \App\Models\User::resolveStaffCategory($staffProfile) ?? \App\Models\User::STAFF_CATEGORY_PRODI;
         $staffRoleBadge = $unitName !== '' ? "{$roleTitle} {$unitName}" : $roleTitle;
 
         $this->render('staff.activity-logs.index', [

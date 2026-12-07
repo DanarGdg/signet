@@ -8,7 +8,83 @@ use PDOException;
 use Throwable;
 
 class User extends Model {
+    public const STAFF_CATEGORY_PRODI = 'Admin Prodi';
+    public const STAFF_CATEGORY_JURUSAN = 'Admin Jurusan';
+    public const STAFF_CATEGORY_KEUANGAN = 'Admin Keuangan';
+
+    public const STAFF_SERVICE_CATEGORIES = [
+        self::STAFF_CATEGORY_PRODI,
+        self::STAFF_CATEGORY_JURUSAN,
+        self::STAFF_CATEGORY_KEUANGAN,
+    ];
+
     protected string $table = 'users';
+
+    /**
+     * Menyelesaikan kategori layanan kanonik Staff TU dari data profil pengguna.
+     *
+     * @param array<string, mixed>|null $user
+     */
+    public static function resolveStaffCategory(?array $user): ?string {
+        if (!is_array($user) || (($user['role'] ?? '') !== 'staff_tu')) {
+            return null;
+        }
+
+        $serviceCat = trim((string) ($user['service_category'] ?? $user['staff_service_category'] ?? ''));
+        $unitType = strtolower(trim((string) ($user['academic_unit_type'] ?? '')));
+
+        if ($serviceCat !== '' && stripos($serviceCat, 'Keuangan') !== false) {
+            return self::STAFF_CATEGORY_KEUANGAN;
+        }
+        if (($serviceCat !== '' && stripos($serviceCat, 'Prodi') !== false) || $unitType === 'prodi') {
+            return self::STAFF_CATEGORY_PRODI;
+        }
+        if (($serviceCat !== '' && stripos($serviceCat, 'Jurusan') !== false) || $unitType === 'jurusan') {
+            return self::STAFF_CATEGORY_JURUSAN;
+        }
+
+        return null;
+    }
+
+    /**
+     * Predikat apakah pengguna adalah Staff TU Keuangan (Admin Keuangan).
+     *
+     * @param array<string, mixed>|null $user
+     */
+    public static function isStaffKeuangan(?array $user): bool {
+        return self::resolveStaffCategory($user) === self::STAFF_CATEGORY_KEUANGAN;
+    }
+
+    /**
+     * Predikat apakah pengguna adalah Staff TU Program Studi (Admin Prodi).
+     *
+     * @param array<string, mixed>|null $user
+     */
+    public static function isStaffProdi(?array $user): bool {
+        return self::resolveStaffCategory($user) === self::STAFF_CATEGORY_PRODI;
+    }
+
+    /**
+     * Predikat apakah pengguna adalah Staff TU tingkat jurusan (Admin Jurusan maupun Admin Keuangan).
+     *
+     * @param array<string, mixed>|null $user
+     */
+    public static function isStaffJurusanLevel(?array $user): bool {
+        return in_array(
+            self::resolveStaffCategory($user),
+            [self::STAFF_CATEGORY_JURUSAN, self::STAFF_CATEGORY_KEUANGAN],
+            true
+        );
+    }
+
+    /**
+     * Predikat tunggal apakah Staff TU berwenang mengelola master Jenis Dokumen (khusus Admin Jurusan non-Keuangan).
+     *
+     * @param array<string, mixed>|null $user
+     */
+    public static function canManageDocumentTypes(?array $user): bool {
+        return self::resolveStaffCategory($user) === self::STAFF_CATEGORY_JURUSAN;
+    }
 
     /**
      * Kueri dasar profil pengguna v2 (ADR 0001 & ADR 0005)
@@ -157,6 +233,13 @@ class User extends Model {
     }
 
     /**
+     * Mengosongkan PIN keamanan pengguna (pin_hash = NULL) tanpa menghapus spesimen tanda tangan.
+     */
+    public function resetSignaturePin(int $userId): bool {
+        return (new UserSignatureCredential())->resetPin($userId);
+    }
+
+    /**
      * Verifikasi PIN keamanan terhadap hash pada user_signature_credentials
      */
     public function verifyPin(int $userId, string $pin): bool {
@@ -220,11 +303,13 @@ class User extends Model {
                    au.degree_level,
                    j.id AS jurusan_id,
                    j.name AS jurusan_name,
-                   j.code AS jurusan_code
+                   j.code AS jurusan_code,
+                   (usc.pin_hash IS NOT NULL AND usc.pin_hash != '') AS has_pin
             FROM users u
             JOIN students s ON u.id = s.user_id
             LEFT JOIN academic_units au ON s.academic_unit_id = au.id
             LEFT JOIN academic_units j ON au.parent_id = j.id
+            LEFT JOIN user_signature_credentials usc ON u.id = usc.user_id
             WHERE u.role = 'mahasiswa'
         ";
         $params = [];
@@ -322,8 +407,10 @@ class User extends Model {
                    ) AS lecturer_affiliation_ids,
                    au.type AS academic_unit_type,
                    au.parent_id AS parent_unit_id,
-                   parent_unit.name AS parent_unit_name
+                   parent_unit.name AS parent_unit_name,
+                   (usc.pin_hash IS NOT NULL AND usc.pin_hash != '') AS has_pin
             FROM users u
+            LEFT JOIN user_signature_credentials usc ON u.id = usc.user_id
             LEFT JOIN students s ON u.id = s.user_id
             LEFT JOIN lecturers l ON u.id = l.user_id
             LEFT JOIN LATERAL (
@@ -593,12 +680,12 @@ class User extends Model {
 
     private function assertStaffAssignmentAvailable(array $data, ?int $exceptUserId = null): void {
         $category = (string) ($data['service_category'] ?? '');
-        if (!in_array($category, ['Admin Prodi', 'Admin Jurusan', 'Admin Keuangan'], true)) {
+        if (!in_array($category, self::STAFF_SERVICE_CATEGORIES, true)) {
             return;
         }
 
         $unitId = (int) ($data['academic_unit_id'] ?? 0);
-        $expectedType = $category === 'Admin Prodi' ? 'prodi' : 'jurusan';
+        $expectedType = $category === self::STAFF_CATEGORY_PRODI ? 'prodi' : 'jurusan';
         $stmt = $this->db->prepare("
             SELECT type, admin_user_id
             FROM academic_units
@@ -609,13 +696,13 @@ class User extends Model {
         $unit = $stmt->fetch();
         if (!$unit || $unit['type'] !== $expectedType) {
             throw new UserProfileValidationException([
-                'academic_unit_id' => $category === 'Admin Prodi'
+                'academic_unit_id' => $category === self::STAFF_CATEGORY_PRODI
                     ? 'Pilih Program Studi aktif yang tersedia.'
                     : 'Pilih Jurusan aktif yang tersedia.',
             ]);
         }
 
-        if ($category !== 'Admin Keuangan'
+        if ($category !== self::STAFF_CATEGORY_KEUANGAN
             && $unit['admin_user_id'] !== null
             && (int) $unit['admin_user_id'] !== $exceptUserId) {
             throw new UserProfileValidationException([
@@ -623,7 +710,7 @@ class User extends Model {
             ]);
         }
 
-        $categoryCondition = $category === 'Admin Prodi'
+        $categoryCondition = $category === self::STAFF_CATEGORY_PRODI
             ? "(service_category = :category OR service_category IS NULL OR service_category = '')"
             : 'service_category = :category';
         $exceptUserSql = '';
@@ -1090,7 +1177,7 @@ class User extends Model {
             }
         }
         if ($role === 'staff_tu' && isset($data['service_category'])
-            && !in_array($data['service_category'], ['Admin Prodi', 'Admin Jurusan', 'Admin Keuangan'], true)) {
+            && !in_array($data['service_category'], self::STAFF_SERVICE_CATEGORIES, true)) {
             $errors['service_category'] = 'Kategori layanan Staff TU tidak valid.';
         }
         if ($role === 'dosen' && ($creating || array_key_exists('position', $data))

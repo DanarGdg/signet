@@ -11,6 +11,8 @@ use App\Models\User;
 use App\Models\UserProfileValidationException;
 use App\Models\LecturerAffiliation;
 use App\Models\Document;
+use App\Models\Notification;
+use App\Models\UserSignatureCredential;
 use App\Helpers\Session;
 use App\Helpers\Flash;
 use App\Helpers\AuditLog;
@@ -327,7 +329,7 @@ class AdminController extends Controller {
             $status = 'semua';
         }
         $serviceCategory = (string) $request->input('service_category', 'semua');
-        if (!in_array($serviceCategory, ['semua', 'Admin Prodi', 'Admin Jurusan', 'Admin Keuangan'], true)) {
+        if (!in_array($serviceCategory, array_merge(['semua'], User::STAFF_SERVICE_CATEGORIES), true)) {
             $serviceCategory = 'semua';
         }
         $search = trim((string) $request->input('search', ''));
@@ -639,9 +641,9 @@ class AdminController extends Controller {
         $role = trim((string) ($data['role'] ?? ''));
         $adminSubRole = trim((string) ($data['admin_sub_role'] ?? ''));
         $categoryBySubRole = [
-            'admin_prodi' => 'Admin Prodi',
-            'admin_jurusan' => 'Admin Jurusan',
-            'admin_keuangan' => 'Admin Keuangan',
+            'admin_prodi' => User::STAFF_CATEGORY_PRODI,
+            'admin_jurusan' => User::STAFF_CATEGORY_JURUSAN,
+            'admin_keuangan' => User::STAFF_CATEGORY_KEUANGAN,
         ];
 
         if ($role === 'admin') {
@@ -658,18 +660,18 @@ class AdminController extends Controller {
             if ($adminSubRole !== '' && isset($categoryBySubRole[$adminSubRole])) {
                 $data['service_category'] = $categoryBySubRole[$adminSubRole];
             }
-            if (isset($data['service_category']) && !in_array($data['service_category'], array_values($categoryBySubRole), true)) {
+            if (isset($data['service_category']) && !in_array($data['service_category'], User::STAFF_SERVICE_CATEGORIES, true)) {
                 $this->failPenggunaForm(['service_category' => 'Pilih kategori Staff TU yang valid.'], $data, $returnTo);
                 return;
             }
-            $data['service_category'] = $data['service_category'] ?? 'Admin Prodi';
+            $data['service_category'] = $data['service_category'] ?? User::STAFF_CATEGORY_PRODI;
         } elseif (!in_array($role, ['mahasiswa', 'dosen', 'master_admin'], true)) {
             $this->failPenggunaForm(['role' => 'Peran akun tidak didukung.'], $data, $returnTo);
             return;
         }
 
         if ($role === 'staff_tu'
-            && ($data['service_category'] ?? '') !== 'Admin Prodi'
+            && ($data['service_category'] ?? '') !== User::STAFF_CATEGORY_PRODI
             && !empty($data['jurusan_id'])) {
             $data['academic_unit_id'] = (int) $data['jurusan_id'];
         }
@@ -801,6 +803,69 @@ class AdminController extends Controller {
         AuditLog::log('master_admin.user_password_reset', "Kata sandi akun pengguna ID $userId direset.");
         $this->clearPenggunaFormState();
         Flash::set('success', 'Kata sandi akun berhasil direset.');
+        $this->redirect($returnTo);
+    }
+
+    public function resetPinPengguna(Request $request, Response $response, string $id = ''): void {
+        if ((string) Session::get('role') !== 'master_admin') {
+            $response->setStatusCode(403);
+            Flash::set('danger', 'Akses ditolak. Hanya Master Admin yang dapat mereset PIN.');
+            $this->redirect('/login');
+            return;
+        }
+
+        $data = $request->getBody();
+        $returnTo = $this->penggunaReturnTo($data['return_to'] ?? null, $request->server('HTTP_REFERER'));
+        $userId = (int) ($id !== '' ? $id : ($data['id'] ?? 0));
+
+        if ($userId <= 0) {
+            Flash::set('danger', 'Pengguna tidak valid.');
+            $this->redirect($returnTo);
+            return;
+        }
+
+        $user = $this->userModel->find($userId);
+        if (!$user || !in_array((string) ($user['role'] ?? ''), ['mahasiswa', 'dosen'], true)) {
+            Flash::set('danger', 'Reset PIN hanya berlaku untuk akun Mahasiswa atau Dosen.');
+            $this->redirect($returnTo);
+            return;
+        }
+
+        if (empty($user['pin_hash'])) {
+            Flash::set('warning', 'Pengguna belum mengatur PIN.');
+            $this->redirect($returnTo);
+            return;
+        }
+
+        $credentialModel = new UserSignatureCredential();
+        if (!$credentialModel->resetPin($userId)) {
+            Flash::set('danger', 'Gagal mereset PIN pengguna.');
+            $this->redirect($returnTo);
+            return;
+        }
+
+        $targetName = (string) ($user['name'] ?? ('ID ' . $userId));
+        AuditLog::log(
+            'master_admin.user_pin_reset',
+            "PIN kredensial penandatanganan akun {$targetName} ($userId) direset oleh Master Admin.",
+            null,
+            null,
+            null,
+            [
+                'target_user_id' => $userId,
+                'target_role'    => (string) $user['role'],
+                'aksi'           => 'pin_hash dikosongkan menjadi NULL tanpa mengubah spesimen tanda tangan',
+            ]
+        );
+
+        (new Notification())->createNotification(
+            $userId,
+            'PIN Keamanan Direset',
+            'PIN kredensial penandatanganan Anda telah direset oleh Master Admin. Silakan buat PIN baru melalui menu Keamanan PIN. Spesimen tanda tangan Anda tetap aman.'
+        );
+
+        $this->clearPenggunaFormState();
+        Flash::set('success', "PIN akun {$targetName} berhasil direset. Spesimen tanda tangan tetap aman.");
         $this->redirect($returnTo);
     }
 
@@ -1017,7 +1082,7 @@ class AdminController extends Controller {
                 'name'             => $s['name'],
                 'email'            => $s['email'],
                 'nim_nip'          => $s['nim_nip'] ?? '-',
-                'service_category' => $s['service_category'] ?? 'Admin Prodi',
+                'service_category' => $s['service_category'] ?? User::STAFF_CATEGORY_PRODI,
                 'unit_name'        => $s['unit_name'] ?? '',
             ];
         }, $staffUsers);

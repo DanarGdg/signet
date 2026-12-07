@@ -8,6 +8,7 @@ use Core\Request;
 use Core\Response;
 use App\Models\DocumentType;
 use App\Models\DocumentTemplate;
+use App\Models\User;
 use App\Helpers\Flash;
 use App\Helpers\FileUpload;
 use App\Helpers\AuditLog;
@@ -27,20 +28,12 @@ class DocumentTypeController extends Controller {
 
     /**
      * Predikat tunggal apakah profil Staff TU berwenang atas menu Jenis Dokumen (Staff TU Jurusan non-Keuangan).
-     * Dipakai bersama oleh evaluasi otorisasi controller dan visibilitas menu sidebar-staff.php.
+     * Dipakai bersama oleh evaluasi otorisasi controller melalui User::canManageDocumentTypes().
      *
      * @param array<string, mixed>|null $user
      */
     public static function isJurusanStaffCategory(?array $user): bool {
-        if (!is_array($user)) {
-            return false;
-        }
-        $serviceCat = (string) ($user['service_category'] ?? $user['staff_service_category'] ?? '');
-        $unitType = (string) ($user['academic_unit_type'] ?? '');
-        $isKeuangan = stripos($serviceCat, 'Keuangan') !== false;
-        $isProdi = stripos($serviceCat, 'Prodi') !== false;
-        return !$isKeuangan && !$isProdi
-            && ((stripos($serviceCat, 'Jurusan') !== false) || $unitType === 'jurusan');
+        return User::canManageDocumentTypes($user);
     }
 
     /**
@@ -102,8 +95,14 @@ class DocumentTypeController extends Controller {
     private function checkAccess(): array {
         $access = $this->evaluateJurusanStaffAccess();
         if (!$access['allowed'] || $access['user'] === null) {
-            Flash::set('danger', $access['message']);
-            $this->redirect('/staff/dashboard');
+            if ((int) ($access['status'] ?? 403) === 401) {
+                Flash::set('danger', $access['message']);
+                $this->redirect('/login');
+                exit;
+            }
+
+            (new Response())->setStatusCode(403);
+            $this->render('errors.403', ['message' => $access['message']], 'none');
             exit;
         }
 
