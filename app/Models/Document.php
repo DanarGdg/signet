@@ -876,8 +876,12 @@ class Document extends Model {
                    {$this->buildRevisionOriginSelectSql()},
                    COALESCE(ln.letter_number, d.letter_number) AS letter_number,
                    COALESCE(ln.letter_number, d.letter_number) AS document_number,
-                   COALESCE(latest_ver.file_path, d.file_path) AS file_path,
-                   latest_ver.file_size,
+                   COALESCE(NULLIF(d.file_path, ''), latest_ver.file_path) AS file_path,
+                   CASE
+                       WHEN NULLIF(d.file_path, '') IS NOT NULL AND d.file_path IS DISTINCT FROM latest_ver.file_path
+                           THEN NULL
+                       ELSE latest_ver.file_size
+                   END AS file_size,
                    latest_ver.version_number,
                    d.notes,
                    d.rejection_reason,

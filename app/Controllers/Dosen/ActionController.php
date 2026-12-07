@@ -139,7 +139,9 @@ class ActionController extends Controller {
             'dari_mahasiswa' => 'dari-mahasiswa'
         ];
 
-        $versions = (new \App\Models\DocumentVersion())->getByDocumentId((int) $id);
+        $versionModel = new \App\Models\DocumentVersion();
+        $versions = $versionModel->getByDocumentId((int) $id);
+        $isPartiallySigned = $versionModel->isPartiallySignedForDocument($doc, $versions);
 
         $this->render('dosen.perlu-tindakan.detail', [
             'title'       => $doc['title'],
@@ -148,8 +150,9 @@ class ActionController extends Controller {
             'modeLabel'   => $modeLabels[$mode] ?? 'Perlu Tindakan',
             'listUrl'     => $modePaths[$mode] ?? '/dosen/beranda',
             'fileUrl'     => '/dosen/perlu-tindakan/' . ($modeSlugs[$mode] ?? 'acc') . '/' . (int) $id . '/pdf',
-            'document'    => $doc,
-            'versions'    => $versions,
+            'document'          => $doc,
+            'versions'          => $versions,
+            'isPartiallySigned' => $isPartiallySigned,
             'breadcrumbs' => [
                 ['label' => 'Perlu Tindakan', 'url' => $modePaths[$mode] ?? '/dosen/beranda'],
                 ['label' => $modeLabels[$mode] ?? 'Detail', 'url' => $modePaths[$mode] ?? '/dosen/beranda'],

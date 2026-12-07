@@ -184,21 +184,27 @@ $docNumber = $doc['document_number'] ?? null;
 
         <?php
             $versions = $versions ?? [];
-            $studentVersionOptions = \App\Models\DocumentVersion::formatVersionOptions($versions);
+            $isPartiallySigned = !empty($isPartiallySigned);
+            $studentVersionOptions = \App\Models\DocumentVersion::buildVersionSelectorOptions($versions, $isPartiallySigned, $doc);
             $activeVerNum = (int) ($activeVersion['version_number'] ?? $activeVersion['version_no'] ?? 1);
+            $selectedStudentVal = ($isPartiallySigned && empty($activeVersion)) ? 'current' : (string) $activeVerNum;
             $activeRawPath = !empty($activeVersion['file_path']) ? (string) $activeVersion['file_path'] : (string) ($doc['file_path'] ?? '');
             $activeFileName = $activeRawPath !== '' ? basename($activeRawPath) : (($doc['title'] ?? 'dokumen') . '.pdf');
             $activeFileSize = resolve_document_file_size($doc, $activeVersion ?? null);
             $displayStudentFileInfo = $activeFileName . ' · ' . format_file_size($activeFileSize);
             $studentVersionMap = [];
             foreach ($studentVersionOptions as $opt) {
-                $vNo = (int) $opt['version_number'];
+                $valKey = (string) ($opt['value'] ?? $opt['version_number']);
+                $isCurrentPartial = !empty($opt['is_partial_current']);
+                $vNo = (int) ($opt['version_number'] ?? 0);
                 $vPath = (string) ($opt['file_path'] ?? '');
                 $vFileName = $vPath !== '' ? basename($vPath) : $activeFileName;
-                $vSize = resolve_document_file_size($doc, $opt);
-                $isTuRev = in_array($opt['uploader_role'], ['staff_tu', 'admin', 'master_admin'], true) && empty($opt['is_final']);
-                $studentVersionMap[$vNo] = [
-                    'url'        => base_url('/my-documents/' . $doc['id'] . '/download?inline=1&version=' . $vNo) . '#toolbar=1&navpanes=0',
+                $vSize = $isCurrentPartial ? resolve_document_file_size($doc, null) : resolve_document_file_size($doc, $opt);
+                $isTuRev = !$isCurrentPartial && in_array($opt['uploader_role'], ['staff_tu', 'admin', 'master_admin'], true) && empty($opt['is_final']);
+                $studentVersionMap[$valKey] = [
+                    'url'        => $isCurrentPartial
+                        ? base_url('/my-documents/' . $doc['id'] . '/download?inline=1') . '#toolbar=1&navpanes=0'
+                        : base_url('/my-documents/' . $doc['id'] . '/download?inline=1&version=' . $vNo) . '#toolbar=1&navpanes=0',
                     'info'       => $vFileName . ' · ' . format_file_size($vSize),
                     'is_tu_rev'  => $isTuRev,
                     'banner'     => $isTuRev
@@ -206,7 +212,7 @@ $docNumber = $doc['document_number'] ?? null;
                         : '',
                 ];
             }
-            $activeVerMeta = $studentVersionMap[$activeVerNum] ?? null;
+            $activeVerMeta = $studentVersionMap[$selectedStudentVal] ?? null;
         ?>
 
         <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 16px; margin-bottom: 16px; padding-bottom: 14px; border-bottom: 1px solid #E2E8F0;">
@@ -227,11 +233,12 @@ $docNumber = $doc['document_number'] ?? null;
                 <div class="student-doc-version-wrap" style="display: inline-flex; align-items: center; gap: 10px;">
                     <label for="studentDocVersionSelect" style="font-size: 14px; font-weight: 600; color: #475569;">Versi berkas:</label>
                     <select id="studentDocVersionSelect"
-                            onchange="switchStudentDocVersion(Number(this.value))"
+                            onchange="switchStudentDocVersion(this.value)"
                             aria-label="Pilih versi dokumen"
                             style="min-width: 240px; padding: 8px 12px; font-size: 14px; font-weight: 600; color: #1E293B; background: #FFFFFF; border: 1px solid #CBD5E1; border-radius: 6px; cursor: pointer; outline: none;">
                         <?php foreach ($studentVersionOptions as $opt): ?>
-                            <option value="<?= (int) $opt['version_number'] ?>" <?= (int) $opt['version_number'] === $activeVerNum ? 'selected' : '' ?>>
+                            <?php $optVal = (string) ($opt['value'] ?? $opt['version_number']); ?>
+                            <option value="<?= e($optVal) ?>" <?= $optVal === $selectedStudentVal ? 'selected' : '' ?>>
                                 <?= e($opt['label']) ?>
                             </option>
                         <?php endforeach; ?>
@@ -258,7 +265,8 @@ $docNumber = $doc['document_number'] ?? null;
             <script>
             const studentDocVersionMap = <?= json_encode($studentVersionMap, JSON_UNESCAPED_SLASHES) ?>;
             function switchStudentDocVersion(ver) {
-                const meta = studentDocVersionMap[ver];
+                const key = String(ver);
+                const meta = studentDocVersionMap[key];
                 if (!meta) return;
                 const iframe = document.getElementById('studentDocPreviewIframe');
                 if (iframe && meta.url) {
@@ -288,7 +296,11 @@ $docNumber = $doc['document_number'] ?? null;
                 }
                 if (window.history && typeof window.history.replaceState === 'function') {
                     const url = new URL(window.location.href);
-                    url.searchParams.set('v', String(ver));
+                    if (key === 'current') {
+                        url.searchParams.delete('v');
+                    } else {
+                        url.searchParams.set('v', key);
+                    }
                     window.history.replaceState({}, '', url.toString());
                 }
             }

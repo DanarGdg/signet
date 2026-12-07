@@ -175,13 +175,24 @@ class PengajuanSayaController extends Controller {
                 $submission['title'] => null,
             ];
 
+        $versionModel = new \App\Models\DocumentVersion();
+        $versions = $versionModel->getByDocumentId($docId);
+        $isPartiallySigned = $versionModel->isPartiallySignedForDocument([
+            'id'         => $docId,
+            'raw_status' => $submission['raw_status'] ?? '',
+            'status'     => $submission['status'] ?? '',
+            'file_path'  => $submission['file']['path'] ?? '',
+        ], $versions);
+
         $this->render('staff.pengajuan-saya.detail', [
-            'title'         => $submission['title'],
-            'user'          => $user,
-            'submission'    => $submission,
-            'sidebarActive' => $submission['sidebar'],
-            'breadcrumbs'   => $breadcrumbs,
-            'stylesheets'   => ['css/staff-pengajuan-detail.css'],
+            'title'             => $submission['title'],
+            'user'              => $user,
+            'submission'        => $submission,
+            'versions'          => $versions,
+            'isPartiallySigned' => $isPartiallySigned,
+            'sidebarActive'     => $submission['sidebar'],
+            'breadcrumbs'       => $breadcrumbs,
+            'stylesheets'       => ['css/staff-pengajuan-detail.css'],
         ], 'staff');
     }
 

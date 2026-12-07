@@ -323,6 +323,7 @@ class DocumentQueueController extends Controller {
 
         // Ambil riwayat versi berkas dokumen
         $versions = $this->documentVersionModel->getByDocumentId($docId);
+        $isPartiallySigned = $this->documentVersionModel->isPartiallySignedForDocument($doc, $versions);
         $hasTuRevision = false;
         foreach ($versions as $v) {
             if (
@@ -379,6 +380,7 @@ class DocumentQueueController extends Controller {
             'backTab'                => $backTab,
             'pdfUrl'                 => $pdfUrl,
             'versions'               => $versions,
+            'isPartiallySigned'      => $isPartiallySigned,
             'hasTuRevision'          => $hasTuRevision,
             'isRevisionFromApprover' => $isRevisionFromApprover,
         ], 'staff');

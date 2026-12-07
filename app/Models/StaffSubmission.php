@@ -985,8 +985,17 @@ class StaffSubmission extends Model {
             [$id]
         );
         $currentVersion = (int) ($ver['version_number'] ?? 1);
-        $filePath = $ver['file_path'] ?? ($d['file_path'] ?? '');
+        $filePath = !empty($d['file_path']) ? (string) $d['file_path'] : (string) ($ver['file_path'] ?? '');
         $fileSize = (int) ($ver['file_size'] ?? 48000);
+        if (!empty($d['file_path']) && $d['file_path'] !== ($ver['file_path'] ?? '') && function_exists('resolve_stored_file_path')) {
+            $abs = resolve_stored_file_path((string) $d['file_path']);
+            if ($abs !== null && is_file($abs)) {
+                $sz = @filesize($abs);
+                if ($sz !== false && $sz > 0) {
+                    $fileSize = (int) $sz;
+                }
+            }
+        }
 
         // Ambil langkah-langkah approval
         $steps = $this->rows(

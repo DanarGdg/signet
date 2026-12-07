@@ -83,22 +83,28 @@ $signerPosition = is_array($user ?? null)
     <!-- Kartu Berkas & Preview (Frame 168 / Frame 443 di Figma) -->
     <?php
         $versions = $versions ?? [];
-        $dosenVersionOptions = \App\Models\DocumentVersion::formatVersionOptions($versions);
-        $dosenActiveVer = !empty($versions) ? $versions[0] : null;
+        $isPartiallySigned = !empty($isPartiallySigned);
+        $dosenVersionOptions = \App\Models\DocumentVersion::buildVersionSelectorOptions($versions, $isPartiallySigned, $doc);
+        $dosenActiveVer = (!$isPartiallySigned && !empty($versions)) ? $versions[0] : null;
         $dosenActiveVerNum = (int) ($dosenActiveVer['version_number'] ?? $dosenActiveVer['version_no'] ?? 1);
-        $dosenFileName = !empty($dosenActiveVer['file_path']) ? basename((string) $dosenActiveVer['file_path']) : (($doc['title'] ?? 'dokumen') . '.pdf');
-        $dosenFileSizeText = $dosenActiveVer ? format_file_size((int) resolve_document_file_size($doc, $dosenActiveVer)) : '48 KB';
+        $dosenSelectedVal = $isPartiallySigned ? 'current' : (string) $dosenActiveVerNum;
+        $dosenActiveRawPath = !empty($dosenActiveVer['file_path']) ? (string) $dosenActiveVer['file_path'] : (string) ($doc['file_path'] ?? '');
+        $dosenFileName = $dosenActiveRawPath !== '' ? basename($dosenActiveRawPath) : (($doc['title'] ?? 'dokumen') . '.pdf');
+        $resolvedDosenSize = (int) resolve_document_file_size($doc, $dosenActiveVer);
+        $dosenFileSizeText = $resolvedDosenSize > 0 ? format_file_size($resolvedDosenSize) : '48 KB';
         $dosenBaseFileUrl = base_url($fileUrl ?? '');
-        $dosenDefaultPdfSrc = !empty($versions)
-            ? $dosenBaseFileUrl . '?v=' . $dosenActiveVerNum . '#toolbar=1&navpanes=0'
-            : $dosenBaseFileUrl . '#toolbar=1&navpanes=0';
+        $dosenDefaultPdfSrc = $dosenBaseFileUrl . '#toolbar=1&navpanes=0';
         $dosenVersionMap = [];
         foreach ($dosenVersionOptions as $opt) {
-            $vNo = (int) $opt['version_number'];
+            $valKey = (string) ($opt['value'] ?? $opt['version_number']);
+            $isCurrentPartial = !empty($opt['is_partial_current']);
+            $vNo = (int) ($opt['version_number'] ?? 0);
             $vPath = (string) ($opt['file_path'] ?? '');
             $vSize = (int) ($opt['file_size'] ?? 0);
-            $dosenVersionMap[$vNo] = [
-                'url'  => $dosenBaseFileUrl . '?v=' . $vNo . '#toolbar=1&navpanes=0',
+            $dosenVersionMap[$valKey] = [
+                'url'  => $isCurrentPartial
+                    ? $dosenBaseFileUrl . '#toolbar=1&navpanes=0'
+                    : $dosenBaseFileUrl . '?v=' . $vNo . '#toolbar=1&navpanes=0',
                 'name' => $vPath !== '' ? basename($vPath) : $dosenFileName,
                 'size' => '· ' . ($vSize > 0 ? format_file_size($vSize) : $dosenFileSizeText),
             ];
@@ -116,9 +122,10 @@ $signerPosition = is_array($user ?? null)
             </div>
             <?php if (count($dosenVersionOptions) > 1): ?>
                 <div class="dptd-version-select-wrap">
-                    <select id="dosenDocVersionSelect" class="dptd-version-select" onchange="switchDosenDocVersion(Number(this.value))" aria-label="Pilih versi dokumen">
+                    <select id="dosenDocVersionSelect" class="dptd-version-select" onchange="switchDosenDocVersion(this.value)" aria-label="Pilih versi dokumen">
                         <?php foreach ($dosenVersionOptions as $opt): ?>
-                            <option value="<?= (int) $opt['version_number'] ?>" <?= (int) $opt['version_number'] === $dosenActiveVerNum ? 'selected' : '' ?>>
+                            <?php $optVal = (string) ($opt['value'] ?? $opt['version_number']); ?>
+                            <option value="<?= e($optVal) ?>" <?= $optVal === $dosenSelectedVal ? 'selected' : '' ?>>
                                 <?= e($opt['label']) ?>
                             </option>
                         <?php endforeach; ?>
@@ -140,7 +147,7 @@ $signerPosition = is_array($user ?? null)
         <script>
         const dosenDocVersionMap = <?= json_encode($dosenVersionMap, JSON_UNESCAPED_SLASHES) ?>;
         function switchDosenDocVersion(ver) {
-            const meta = dosenDocVersionMap[ver];
+            const meta = dosenDocVersionMap[String(ver)];
             if (!meta) return;
             const iframe = document.getElementById('dosenDocPreviewIframe');
             if (iframe && meta.url) {
