@@ -335,6 +335,21 @@ class DocumentQueueController extends Controller {
         }
 
         $pdfUrl = base_url('/documents/preview/' . $docId);
+        $pdfSignatureMarkers = [];
+        $docRelPath = ltrim((string) ($doc['file_path'] ?? ''), '/');
+        if ($docRelPath !== '') {
+            $docAbsPath = BASE_PATH . '/public/' . $docRelPath;
+            if (is_file($docAbsPath)) {
+                $scan = \App\Helpers\PdfSigner::scanMarkers($docAbsPath);
+                foreach (($scan['markers'] ?? []) as $marker) {
+                    $token = trim((string) ($marker['token'] ?? ''));
+                    if ($token !== '' && ($token === '{{ttd}}' || str_starts_with($token, '{{ttd_'))) {
+                        $pdfSignatureMarkers[$token] = $token;
+                    }
+                }
+            }
+        }
+        $pdfSignatureMarkers = array_values($pdfSignatureMarkers);
 
         $isRevisionFromApprover = $this->documentModel->isRevisionFromApprover($docId, $docStatus);
         $isReview = ($docStatus === 'checking_staff') || $isRevisionFromApprover;
@@ -357,6 +372,7 @@ class DocumentQueueController extends Controller {
             'signatures'             => $signatures,
             'lecturersList'          => $lecturersList,
             'positionsList'          => $positionsList,
+            'pdfSignatureMarkers'    => $pdfSignatureMarkers,
             'backTab'                => $backTab,
             'pdfUrl'                 => $pdfUrl,
             'versions'               => $versions,

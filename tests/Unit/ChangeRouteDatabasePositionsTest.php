@@ -105,17 +105,17 @@ class ChangeRouteDatabasePositionsTest {
             throw new RuntimeException("Kaprodi harus ditandai sebagai posisi struktural (is_functional = false).");
         }
 
-        // Periksa opsi peran fungsional institusi (seperti Dosen Pembimbing)
+        // Periksa opsi peran fungsional institusi (Dosen generik sesuai ADR-0016)
         $hasFunctional = false;
         foreach ($positions as $pos) {
-            if (!empty($pos['is_functional']) && $pos['name'] === 'Dosen Pembimbing') {
+            if (!empty($pos['is_functional']) && $pos['name'] === 'Dosen') {
                 $hasFunctional = true;
                 break;
             }
         }
 
         if (!$hasFunctional) {
-            throw new RuntimeException("Opsi peran fungsional 'Dosen Pembimbing' tidak ditemukan dalam daftar posisi.");
+            throw new RuntimeException("Opsi peran fungsional 'Dosen' tidak ditemukan dalam daftar posisi.");
         }
     }
 

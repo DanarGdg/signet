@@ -867,6 +867,7 @@ $canStaffHandle = $isNeedsReview || $isRevisionFromApprover;
     const defaultStepsData = <?= json_encode($defaultSteps ?? [], JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP) ?>;
     const lecturersData = <?= json_encode($lecturersList ?? [], JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP) ?>;
     const positionsData = <?= json_encode($positionsList ?? [], JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP) ?>;
+    const pdfSignatureMarkersData = <?= json_encode($pdfSignatureMarkers ?? [], JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP) ?>;
     const canStaffHandleDocument = <?= $canStaffHandle ? 'true' : 'false' ?>;
     const documentAcademicUnitId = <?= (int) ($document['applicant_academic_unit_id'] ?? ($submitter['academic_unit_id'] ?? 0)) ?>;
     const staffUnitFallbackName = <?= json_encode(
@@ -885,6 +886,7 @@ $canStaffHandle = $isNeedsReview || $isRevisionFromApprover;
             this.positions = positionsData || [];
             this.defaultSteps = defaultStepsData && defaultStepsData.length > 0 ? JSON.parse(JSON.stringify(defaultStepsData)) : [];
             this.lecturers = lecturersData || [];
+            this.pdfSignatureMarkers = Array.isArray(pdfSignatureMarkersData) ? pdfSignatureMarkersData : [];
             this.container = document.getElementById('dynamicStepsContainer');
             this.serializedInput = document.getElementById('serializedStepsInput');
             this.statusBanner = document.getElementById('flowStatusBanner');
@@ -985,6 +987,7 @@ $canStaffHandle = $isNeedsReview || $isRevisionFromApprover;
                 position_id: matchedPos && matchedPos.position_id ? parseInt(matchedPos.position_id, 10) : (s.position_id ? parseInt(s.position_id, 10) : null),
                 academic_unit_id: matchedPos && matchedPos.academic_unit_id ? parseInt(matchedPos.academic_unit_id, 10) : (s.academic_unit_id ? parseInt(s.academic_unit_id, 10) : null),
                 action_type: s.action_type || (idx === 0 ? 'verify' : 'sign'),
+                signature_marker: (s.action_type || (idx === 0 ? 'verify' : 'sign')) === 'sign' ? (s.signature_marker || null) : null,
                 verifier_id: verifierId ? parseInt(verifierId, 10) : null,
                 verifier_name: verifierName,
                 status: rawStatus,
@@ -1006,10 +1009,73 @@ $canStaffHandle = $isNeedsReview || $isRevisionFromApprover;
                 const defaultPos1 = this.positions[0] || { name: 'Kaprodi', position_id: null, academic_unit_id: null, verifier_id: null, verifier_name: '' };
                 const defaultPos2 = this.positions[1] || { name: 'Kajur', position_id: null, academic_unit_id: null, verifier_id: null, verifier_name: '' };
                 this.steps = [
-                    { role_label: defaultPos1.name, position_id: defaultPos1.position_id || null, academic_unit_id: defaultPos1.academic_unit_id || null, action_type: 'verify', verifier_id: defaultPos1.verifier_id, verifier_name: defaultPos1.verifier_name, status: 'pending', is_locked: false, is_modified: false },
-                    { role_label: defaultPos2.name, position_id: defaultPos2.position_id || null, academic_unit_id: defaultPos2.academic_unit_id || null, action_type: 'sign', verifier_id: defaultPos2.verifier_id, verifier_name: defaultPos2.verifier_name, status: 'pending', is_locked: false, is_modified: false }
+                    { role_label: defaultPos1.name, position_id: defaultPos1.position_id || null, academic_unit_id: defaultPos1.academic_unit_id || null, action_type: 'verify', signature_marker: null, verifier_id: defaultPos1.verifier_id, verifier_name: defaultPos1.verifier_name, status: 'pending', is_locked: false, is_modified: false },
+                    { role_label: defaultPos2.name, position_id: defaultPos2.position_id || null, academic_unit_id: defaultPos2.academic_unit_id || null, action_type: 'sign', signature_marker: '{{ttd_1}}', verifier_id: defaultPos2.verifier_id, verifier_name: defaultPos2.verifier_name, status: 'pending', is_locked: false, is_modified: false }
                 ];
             }
+            this.syncSignatureMarkers();
+        }
+
+        getAvailableSignatureMarkers() {
+            const slots = [];
+            const pushUnique = (token) => {
+                const t = String(token || '').trim();
+                if (t && !slots.includes(t)) {
+                    slots.push(t);
+                }
+            };
+            this.pdfSignatureMarkers.forEach(pushUnique);
+            const signCount = Math.max(this.steps.filter(s => s && s.action_type === 'sign').length, 1);
+            for (let i = 1; i <= signCount; i++) {
+                pushUnique(`{{ttd_${i}}}`);
+            }
+            this.steps.forEach(s => {
+                if (s && s.action_type === 'sign' && s.signature_marker) {
+                    pushUnique(s.signature_marker);
+                }
+            });
+            return slots;
+        }
+
+        syncSignatureMarkers() {
+            const used = new Set();
+            this.steps.forEach(s => {
+                if (!s) return;
+                if (s.action_type !== 'sign') {
+                    s.signature_marker = null;
+                    return;
+                }
+                if (s.is_locked && s.signature_marker) {
+                    used.add(s.signature_marker);
+                }
+            });
+
+            this.steps.forEach(s => {
+                if (!s || s.is_locked || s.action_type !== 'sign') return;
+                const current = String(s.signature_marker || '').trim();
+                if (current && !used.has(current)) {
+                    s.signature_marker = current;
+                    used.add(current);
+                } else {
+                    s.signature_marker = null;
+                }
+            });
+
+            let nextIndex = 1;
+            this.steps.forEach(s => {
+                if (!s || s.is_locked || s.action_type !== 'sign' || s.signature_marker) return;
+                if (this.pdfSignatureMarkers.length === 1 && this.pdfSignatureMarkers[0] === '{{ttd}}' && !used.has('{{ttd}}')) {
+                    s.signature_marker = '{{ttd}}';
+                    used.add('{{ttd}}');
+                    return;
+                }
+                while (used.has(`{{ttd_${nextIndex}}}`)) {
+                    nextIndex++;
+                }
+                s.signature_marker = `{{ttd_${nextIndex}}}`;
+                used.add(s.signature_marker);
+                nextIndex++;
+            });
         }
 
         init() {
@@ -1027,8 +1093,8 @@ $canStaffHandle = $isNeedsReview || $isRevisionFromApprover;
             if (matchedPos) {
                 return Boolean(matchedPos.is_functional);
             }
-            const roleLabel = (step?.role_label || '').toLowerCase();
-            return roleLabel.includes('pembimbing') || roleLabel.includes('penguji');
+            const roleLabel = (step?.role_label || '').toLowerCase().trim();
+            return roleLabel === 'dosen' || roleLabel.includes('pembimbing') || roleLabel.includes('penguji');
         }
 
         render() {
@@ -1060,6 +1126,7 @@ $canStaffHandle = $isNeedsReview || $isRevisionFromApprover;
                 if (isLocked) {
                     const lockedActionLabel = isSign ? 'Tanda Tangan' : 'ACC';
                     const lockedActor = step.verifier_name ? ` — ${step.verifier_name}` : '';
+                    const lockedSlot = isSign && step.signature_marker ? ` · Slot ${step.signature_marker}` : '';
                     card.innerHTML = `
                         <div style="display: flex; align-items: center; gap: 12px; flex: 1;">
                             <div style="width: 28px; height: 28px; border-radius: 9999px; background: #10B981; color: #FFFFFF; font-weight: 700; font-size: 13px; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
@@ -1067,7 +1134,7 @@ $canStaffHandle = $isNeedsReview || $isRevisionFromApprover;
                             </div>
                             <div style="display: flex; flex-direction: column; gap: 2px; flex: 1;">
                                 <div style="font-size: 13px; font-weight: 600; color: #1E293B;">${escapeHtml(step.role_label)}${escapeHtml(lockedActor)}</div>
-                                <div style="font-size: 12px; color: #64748B;">${escapeHtml(lockedActionLabel)} · Sudah disetujui (terkunci)</div>
+                                <div style="font-size: 12px; color: #64748B;">${escapeHtml(lockedActionLabel)}${escapeHtml(lockedSlot)} · Sudah disetujui (terkunci)</div>
                             </div>
                         </div>
                         <div style="padding: 2px 8px; background: #DCFCE7; border: 1px solid #86EFAC; border-radius: 4px; font-size: 11px; color: #15803D; font-weight: 600; flex-shrink: 0;">
@@ -1115,7 +1182,7 @@ $canStaffHandle = $isNeedsReview || $isRevisionFromApprover;
                     verifierControlHtml = `
                         <div style="display: flex; flex-direction: column; gap: 4px; flex: 1.2; min-width: 170px;">
                             <label style="font-size: 12px; color: #64748B; margin: 0; display: flex; align-items: center; gap: 4px;">
-                                <span>Pilih Dosen Verifikator</span>
+                                <span>Pilih Dosen</span>
                                 <span style="font-size: 10px; background: #E0F2FE; color: #0369A1; padding: 1px 5px; border-radius: 4px; font-weight: 600;">Bebas</span>
                             </label>
                             <div style="position: relative;">
@@ -1130,6 +1197,26 @@ $canStaffHandle = $isNeedsReview || $isRevisionFromApprover;
 
                 const canMoveUp = index > firstEditableIndex;
                 const canMoveDown = index < this.steps.length - 1;
+                const availableSlots = isSign ? this.getAvailableSignatureMarkers() : [];
+                let slotControlHtml = '';
+                if (isSign) {
+                    let slotOptionsHtml = '';
+                    availableSlots.forEach(slot => {
+                        const isSlotSelected = (step.signature_marker || '') === slot;
+                        slotOptionsHtml += `<option value="${escapeHtml(slot)}" ${isSlotSelected ? 'selected' : ''}>${escapeHtml(slot)}</option>`;
+                    });
+                    slotControlHtml = `
+                        <div style="display: flex; flex-direction: column; gap: 4px; min-width: 108px;">
+                            <label style="font-size: 12px; color: #64748B; margin: 0;">Slot TTD</label>
+                            <div style="position: relative;">
+                                <select class="staff-flow-select flow-signature-marker-select" onchange="window.signetFlowBuilder.onSignatureMarkerChange(${index}, this.value)" style="width: 100%; box-sizing: border-box; padding: 6px 26px 6px 10px; background: #FFFFFF; border: 1px solid #CBD5E1; border-radius: 4px; font-family: 'IBM Plex Mono', monospace; font-size: 12px; font-weight: 600; color: #0C4A6E; outline: none; appearance: none; cursor: pointer;">
+                                    ${slotOptionsHtml}
+                                </select>
+                                <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#64748B" stroke-width="2" style="position: absolute; right: 8px; top: 50%; transform: translateY(-50%); pointer-events: none;"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                            </div>
+                        </div>
+                    `;
+                }
 
                 card.innerHTML = `
                     <div style="display: flex; align-items: center; gap: 12px; flex: 1; flex-wrap: wrap;">
@@ -1189,6 +1276,9 @@ $canStaffHandle = $isNeedsReview || $isRevisionFromApprover;
                                 </div>
                             </div>
 
+                            <!-- Slot signature_marker (hanya untuk Tanda Tangan) -->
+                            ${slotControlHtml}
+
                             <!-- Badge Diubah -->
                             <div style="padding: 2px 7px; background: #CCFBF1; border: 1px solid #99F6E4; border-radius: 4px; font-size: 11px; color: #0F766E; margin-top: 18px; flex-shrink: 0;">
                                 ${step.is_modified ? 'Diubah' : 'Aktif'}
@@ -1232,7 +1322,7 @@ $canStaffHandle = $isNeedsReview || $isRevisionFromApprover;
             let candidate = this.positions.find(p => !usedPositionKeys.has(this.getPositionKey(p)));
             if (!candidate) {
                 candidate = this.positions.find(p => p.is_functional) || this.positions[0] || {
-                    name: 'Dosen Pembimbing',
+                    name: 'Dosen',
                     position_id: null,
                     academic_unit_id: null,
                     is_functional: true,
@@ -1255,6 +1345,7 @@ $canStaffHandle = $isNeedsReview || $isRevisionFromApprover;
                 position_id: candidate.position_id ? parseInt(candidate.position_id, 10) : null,
                 academic_unit_id: candidate.academic_unit_id ? parseInt(candidate.academic_unit_id, 10) : null,
                 action_type: hasSigner ? 'verify' : 'sign',
+                signature_marker: null,
                 verifier_id: defaultVerifierId,
                 verifier_name: defaultVerifierName,
                 status: 'pending',
@@ -1262,6 +1353,7 @@ $canStaffHandle = $isNeedsReview || $isRevisionFromApprover;
                 is_modified: true
             });
 
+            this.syncSignatureMarkers();
             this.render();
             this.updateValidation();
         }
@@ -1276,6 +1368,7 @@ $canStaffHandle = $isNeedsReview || $isRevisionFromApprover;
                 return;
             }
             this.steps.splice(index, 1);
+            this.syncSignatureMarkers();
             this.render();
             this.updateValidation();
         }
@@ -1346,9 +1439,30 @@ $canStaffHandle = $isNeedsReview || $isRevisionFromApprover;
             if (this.steps[index] && !this.steps[index].is_locked) {
                 this.steps[index].action_type = newAction;
                 this.steps[index].is_modified = true;
+                this.syncSignatureMarkers();
                 this.render();
                 this.updateValidation();
             }
+        }
+
+        onSignatureMarkerChange(index, newMarker) {
+            if (!this.steps[index] || this.steps[index].is_locked || this.steps[index].action_type !== 'sign') {
+                return;
+            }
+            const targetMarker = String(newMarker || '').trim();
+            if (!targetMarker) return;
+            const previousMarker = this.steps[index].signature_marker || null;
+            const otherIdx = this.steps.findIndex((s, i) =>
+                i !== index && s && !s.is_locked && s.action_type === 'sign' && s.signature_marker === targetMarker
+            );
+            if (otherIdx !== -1 && previousMarker) {
+                this.steps[otherIdx].signature_marker = previousMarker;
+                this.steps[otherIdx].is_modified = true;
+            }
+            this.steps[index].signature_marker = targetMarker;
+            this.steps[index].is_modified = true;
+            this.render();
+            this.updateValidation();
         }
 
         getValidationState() {
@@ -1410,33 +1524,19 @@ $canStaffHandle = $isNeedsReview || $isRevisionFromApprover;
                 }
             }
 
-            // Peringatan penanda tanda tangan dinamis hanya jika penandatangan alur default dihapus atau diubah ke ACC
+            // Peringatan penanda tanda tangan yang ada pada PDF tetapi belum terikat ke langkah Tanda Tangan mana pun
             if (this.warningBanner) {
-                const markerForRole = (role) => {
-                    const r = (role || '').toLowerCase();
-                    if (r.includes('kajur') || r.includes('ketua jurusan')) return '{{ttd_kajur}}';
-                    if (r.includes('kaprodi') || r.includes('ketua prodi') || r.includes('ketua program studi')) return '{{ttd_kaprodi}}';
-                    const slug = r.replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '');
-                    return slug ? `{{ttd_${slug}}}` : '';
-                };
-                const defaultSignMarkers = [...new Set(
-                    (Array.isArray(this.defaultSteps) ? this.defaultSteps : [])
-                        .filter(s => s && s.action_type === 'sign')
-                        .map(s => markerForRole(s.role_label))
-                        .filter(Boolean)
-                )];
                 const activeSignMarkers = new Set(
                     this.steps
-                        .filter(s => s && s.action_type === 'sign')
-                        .map(s => markerForRole(s.role_label))
-                        .filter(Boolean)
+                        .filter(s => s && s.action_type === 'sign' && s.signature_marker)
+                        .map(s => String(s.signature_marker).trim())
                 );
-                const missingMarkers = defaultSignMarkers.filter(m => !activeSignMarkers.has(m));
+                const orphanPdfMarkers = this.pdfSignatureMarkers.filter(m => !activeSignMarkers.has(m));
                 const markerSpan = document.getElementById('flowAlertWarningMarkers');
-                if (markerSpan && missingMarkers.length > 0) {
-                    markerSpan.textContent = missingMarkers.join(', ');
+                if (markerSpan && orphanPdfMarkers.length > 0) {
+                    markerSpan.textContent = orphanPdfMarkers.join(', ');
                 }
-                this.warningBanner.style.display = missingMarkers.length > 0 ? 'flex' : 'none';
+                this.warningBanner.style.display = orphanPdfMarkers.length > 0 ? 'flex' : 'none';
             }
         }
 
@@ -1449,7 +1549,8 @@ $canStaffHandle = $isNeedsReview || $isRevisionFromApprover;
                     position_id: s.position_id || null,
                     academic_unit_id: s.academic_unit_id || null,
                     verifier_id: s.verifier_id || null,
-                    action_type: s.action_type
+                    action_type: s.action_type,
+                    signature_marker: s.action_type === 'sign' ? (s.signature_marker || null) : null
                 })));
             }
         }
@@ -1468,6 +1569,7 @@ $canStaffHandle = $isNeedsReview || $isRevisionFromApprover;
             });
 
             this.steps = [...lockedSteps, ...restored];
+            this.syncSignatureMarkers();
 
             const reasonInput = document.getElementById('route_change_reason');
             if (reasonInput) reasonInput.value = 'Kembali ke alur default standar jurusan.';
