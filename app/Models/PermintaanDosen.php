@@ -188,14 +188,16 @@ class PermintaanDosen extends Model {
     }
 
     /**
-     * Membangun klausa filter cakupan Jurusan induk (unit jurusan + seluruh prodi anak + afiliasi dosen).
+     * Membangun klausa filter cakupan Jurusan induk berbasis target_academic_unit_id
+     * (unit tujuan atau parent jurusannya), dengan fallback aman ke homebase dosen
+     * untuk baris lama yang target_academic_unit_id-nya NULL.
      * Mengembalikan null jika $jurusanUnitIds === null (tidak difilter; kompatibilitas mundur/dosen),
      * dan ' AND 1=0' (fail-closed) jika array cakupan kosong.
      *
      * @param int[]|null $jurusanUnitIds
      * @param array<string, mixed> $params
      */
-    private function buildJurusanScopeSql(?array $jurusanUnitIds, array &$params, string $lecturerAlias = 'l'): ?string {
+    private function buildJurusanScopeSql(?array $jurusanUnitIds, array &$params, string $lecturerAlias = 'l', string $ticketAlias = 'pd'): ?string {
         if ($jurusanUnitIds === null) {
             return null;
         }
@@ -209,24 +211,54 @@ class PermintaanDosen extends Model {
             return ' AND 1=0';
         }
 
-        $unitPlaceholders = [];
-        $affPlaceholders = [];
+        $targetUnitPlaceholders = [];
+        $targetParentPlaceholders = [];
+        $homeUnitPlaceholders = [];
+        $homeParentPlaceholders = [];
         foreach ($units as $idx => $unitId) {
-            $uKey = 'jur_unit_' . $idx;
-            $aKey = 'jur_aff_' . $idx;
-            $unitPlaceholders[] = ':' . $uKey;
-            $affPlaceholders[] = ':' . $aKey;
-            $params[$uKey] = $unitId;
-            $params[$aKey] = $unitId;
+            $tuKey = 'jur_tunit_' . $idx;
+            $tpKey = 'jur_tparent_' . $idx;
+            $huKey = 'jur_hunit_' . $idx;
+            $hpKey = 'jur_hparent_' . $idx;
+            $targetUnitPlaceholders[] = ':' . $tuKey;
+            $targetParentPlaceholders[] = ':' . $tpKey;
+            $homeUnitPlaceholders[] = ':' . $huKey;
+            $homeParentPlaceholders[] = ':' . $hpKey;
+            $params[$tuKey] = $unitId;
+            $params[$tpKey] = $unitId;
+            $params[$huKey] = $unitId;
+            $params[$hpKey] = $unitId;
         }
 
-        $uIn = implode(', ', $unitPlaceholders);
-        $aIn = implode(', ', $affPlaceholders);
+        $tuIn = implode(', ', $targetUnitPlaceholders);
+        $tpIn = implode(', ', $targetParentPlaceholders);
+        $huIn = implode(', ', $homeUnitPlaceholders);
+        $hpIn = implode(', ', $homeParentPlaceholders);
 
-        return " AND ({$lecturerAlias}.academic_unit_id IN ({$uIn}) OR EXISTS ("
-            . "SELECT 1 FROM lecturer_affiliations la "
-            . "WHERE la.lecturer_id = {$lecturerAlias}.id AND la.academic_unit_id IN ({$aIn})"
-            . "))";
+        return " AND (
+            (
+                {$ticketAlias}.target_academic_unit_id IS NOT NULL
+                AND (
+                    {$ticketAlias}.target_academic_unit_id IN ({$tuIn})
+                    OR EXISTS (
+                        SELECT 1 FROM academic_units target_au
+                        WHERE target_au.id = {$ticketAlias}.target_academic_unit_id
+                          AND target_au.parent_id IN ({$tpIn})
+                    )
+                )
+            )
+            OR (
+                {$ticketAlias}.target_academic_unit_id IS NULL
+                AND (
+                    {$lecturerAlias}.academic_unit_id IN ({$huIn})
+                    OR EXISTS (
+                        SELECT 1 FROM academic_units home_au
+                        WHERE home_au.id = {$lecturerAlias}.academic_unit_id
+                          AND home_au.parent_id IN ({$hpIn})
+                    )
+                )
+            )
+        )";
     }
 
     /**
@@ -541,16 +573,18 @@ class PermintaanDosen extends Model {
             $category = $dtStmt->fetchColumn() ?: 'Kegiatan';
         }
 
+        $targetAcademicUnitId = !empty($data['target_academic_unit_id']) ? (int) $data['target_academic_unit_id'] : null;
+
         $sql = "
             INSERT INTO {$this->table} (
                 request_code, title, document_type_id, document_type_category,
                 requester_id, assigned_staff_id, target_recipient, purpose,
-                activity_date, needed_by, directed_to, signer_role, requester_note,
+                activity_date, needed_by, directed_to, target_academic_unit_id, signer_role, requester_note,
                 status, created_at, updated_at
             ) VALUES (
                 :request_code, :title, :document_type_id, :document_type_category,
                 :requester_id, NULL, :target_recipient, :purpose,
-                :activity_date, :needed_by, :directed_to, :signer_role, :requester_note,
+                :activity_date, :needed_by, :directed_to, :target_academic_unit_id, :signer_role, :requester_note,
                 'baru', NOW(), NOW()
             )
             RETURNING id
@@ -559,18 +593,19 @@ class PermintaanDosen extends Model {
         $stmt = $this->db->prepare($sql);
         $title = $data['title'] ?? 'Surat Permintaan';
         $stmt->execute([
-            'request_code'           => $requestCode,
-            'title'                  => $title,
-            'document_type_id'       => $docTypeId,
-            'document_type_category' => $category,
-            'requester_id'           => $userId,
-            'target_recipient'       => $data['target_recipient'] ?? '',
-            'purpose'                => $data['purpose'] ?? '',
-            'activity_date'          => !empty($data['activity_date']) ? $data['activity_date'] : null,
-            'needed_by'              => !empty($data['needed_by']) ? $data['needed_by'] : date('Y-m-d', strtotime('+7 days')),
-            'directed_to'            => $data['directed_to'] ?? 'Admin Prodi Teknik Informatika',
-            'signer_role'            => $data['signer_role'] ?? 'Biar Staff TU yang menentukan',
-            'requester_note'         => $data['requester_note'] ?? null,
+            'request_code'            => $requestCode,
+            'title'                   => $title,
+            'document_type_id'        => $docTypeId,
+            'document_type_category'  => $category,
+            'requester_id'            => $userId,
+            'target_recipient'        => $data['target_recipient'] ?? '',
+            'purpose'                 => $data['purpose'] ?? '',
+            'activity_date'           => !empty($data['activity_date']) ? $data['activity_date'] : null,
+            'needed_by'               => !empty($data['needed_by']) ? $data['needed_by'] : date('Y-m-d', strtotime('+7 days')),
+            'directed_to'             => $data['directed_to'] ?? 'Admin Prodi Teknik Informatika',
+            'target_academic_unit_id' => $targetAcademicUnitId,
+            'signer_role'             => $data['signer_role'] ?? 'Biar Staff TU yang menentukan',
+            'requester_note'          => $data['requester_note'] ?? null,
         ]);
 
         $newId = (int) $stmt->fetchColumn();

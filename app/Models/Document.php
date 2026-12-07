@@ -1201,17 +1201,17 @@ class Document extends Model {
                 SELECT 1
                 FROM permintaan_dosen pd
                 JOIN lecturers req_l ON req_l.user_id = pd.requester_id
+                LEFT JOIN academic_units req_target_au ON req_target_au.id = pd.target_academic_unit_id
                 LEFT JOIN academic_units req_au ON req_au.id = req_l.academic_unit_id
                 WHERE pd.related_document_id = d.id
                   AND (
-                      req_au.id = :linked_req_jurusan_1
-                      OR req_au.parent_id = :linked_req_jurusan_2
-                      OR EXISTS (
-                          SELECT 1
-                          FROM lecturer_affiliations req_la
-                          JOIN academic_units req_lau ON req_lau.id = req_la.academic_unit_id
-                          WHERE req_la.lecturer_id = req_l.id
-                            AND (req_lau.id = :linked_req_jurusan_3 OR req_lau.parent_id = :linked_req_jurusan_4)
+                      (
+                          pd.target_academic_unit_id IS NOT NULL
+                          AND (req_target_au.id = :linked_req_jurusan_1 OR req_target_au.parent_id = :linked_req_jurusan_2)
+                      )
+                      OR (
+                          pd.target_academic_unit_id IS NULL
+                          AND (req_au.id = :linked_req_jurusan_3 OR req_au.parent_id = :linked_req_jurusan_4)
                       )
                   )
             )";
@@ -1628,17 +1628,17 @@ class Document extends Model {
                 SELECT COUNT(*)
                 FROM permintaan_dosen pd
                 JOIN lecturers req_l ON req_l.user_id = pd.requester_id
+                LEFT JOIN academic_units req_target_au ON req_target_au.id = pd.target_academic_unit_id
                 LEFT JOIN academic_units req_au ON req_au.id = req_l.academic_unit_id
                 WHERE pd.status = 'baru'
                   AND (
-                      req_au.id = :req_jurusan_id_1
-                      OR req_au.parent_id = :req_jurusan_id_2
-                      OR EXISTS (
-                          SELECT 1
-                          FROM lecturer_affiliations req_la
-                          JOIN academic_units req_lau ON req_lau.id = req_la.academic_unit_id
-                          WHERE req_la.lecturer_id = req_l.id
-                            AND (req_lau.id = :req_jurusan_id_3 OR req_lau.parent_id = :req_jurusan_id_4)
+                      (
+                          pd.target_academic_unit_id IS NOT NULL
+                          AND (req_target_au.id = :req_jurusan_id_1 OR req_target_au.parent_id = :req_jurusan_id_2)
+                      )
+                      OR (
+                          pd.target_academic_unit_id IS NULL
+                          AND (req_au.id = :req_jurusan_id_3 OR req_au.parent_id = :req_jurusan_id_4)
                       )
                   )
             )";

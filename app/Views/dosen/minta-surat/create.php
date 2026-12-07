@@ -10,15 +10,64 @@
  */
 $reapply = $reapply ?? null;
 $oldInput = $oldInput ?? [];
-$unitHandlers = $unitHandlers ?? ['jurusan' => null, 'prodis' => []];
+$unitHandlers = $unitHandlers ?? ['jurusan' => null, 'prodis' => [], 'jurusans' => []];
 $homebaseJurusan = $unitHandlers['jurusan'] ?? null;
 $homebaseProdis = $unitHandlers['prodis'] ?? [];
+$jurusanGroups = $unitHandlers['jurusans'] ?? [];
+if (empty($jurusanGroups) && ($homebaseJurusan !== null || !empty($homebaseProdis))) {
+    $jurusanGroups = [[
+        'jurusan'    => $homebaseJurusan,
+        'prodis'     => $homebaseProdis,
+        'is_primary' => true,
+    ]];
+}
 
-$jurusanName = $homebaseJurusan['name'] ?? 'Teknik Informatika dan Komputer';
-$jurusanCode = $homebaseJurusan['code'] ?? 'JTIK';
+$prefillTargetUnitIdRaw = old('target_academic_unit_id', is_array($reapply) ? (string) ($reapply['target_academic_unit_id'] ?? '') : '');
+$prefillTargetUnitId = ($prefillTargetUnitIdRaw !== '' && ctype_digit((string) $prefillTargetUnitIdRaw)) ? (int) $prefillTargetUnitIdRaw : 0;
+$prefillDirectedToInput = old('directed_to', is_array($reapply) ? (string) ($reapply['directed_to'] ?? '') : '');
+
+$activeGroupIndex = 0;
+if ($prefillTargetUnitId > 0) {
+    foreach ($jurusanGroups as $idx => $grp) {
+        if ((int) ($grp['jurusan']['id'] ?? 0) === $prefillTargetUnitId) {
+            $activeGroupIndex = $idx;
+            break;
+        }
+        foreach ($grp['prodis'] ?? [] as $p) {
+            if ((int) ($p['id'] ?? 0) === $prefillTargetUnitId) {
+                $activeGroupIndex = $idx;
+                break 2;
+            }
+        }
+    }
+} elseif ($prefillDirectedToInput !== '') {
+    foreach ($jurusanGroups as $idx => $grp) {
+        $gName = (string) ($grp['jurusan']['name'] ?? '');
+        if ($gName !== '' && str_contains($prefillDirectedToInput, $gName)) {
+            $activeGroupIndex = $idx;
+            break;
+        }
+        foreach ($grp['prodis'] ?? [] as $p) {
+            $pName = (string) ($p['name'] ?? '');
+            if ($pName !== '' && str_contains($prefillDirectedToInput, $pName)) {
+                $activeGroupIndex = $idx;
+                break 2;
+            }
+        }
+    }
+}
+
+$activeGroup = $jurusanGroups[$activeGroupIndex] ?? ['jurusan' => $homebaseJurusan, 'prodis' => $homebaseProdis, 'is_primary' => true];
+$activeJurusan = $activeGroup['jurusan'] ?? $homebaseJurusan;
+$activeProdis = $activeGroup['prodis'] ?? $homebaseProdis;
+
+$jurusanId = (int) ($activeJurusan['id'] ?? 0);
+$jurusanName = $activeJurusan['name'] ?? 'Teknik Informatika dan Komputer';
+$jurusanCode = $activeJurusan['code'] ?? 'JTIK';
 $jurusanDirectedTarget = 'Admin Jurusan ' . $jurusanName;
 
-$firstProdi = !empty($homebaseProdis) ? $homebaseProdis[0] : null;
+$firstProdi = !empty($activeProdis) ? $activeProdis[0] : null;
+$firstProdiId = (int) ($firstProdi['id'] ?? 0);
 $firstProdiName = $firstProdi['name'] ?? 'Teknik Informatika';
 $firstProdiDirectedTarget = 'Admin Prodi ' . $firstProdiName;
 
@@ -31,9 +80,13 @@ $prefillActivityDate = old('activity_date', is_array($reapply) && !empty($reappl
 $prefillNeededByRaw = old('needed_by', is_array($reapply) && !empty($reapply['needed_by']) ? date('Y-m-d', strtotime((string) $reapply['needed_by'])) : '');
 $prefillNeededBy = ($prefillNeededByRaw !== '' && strtotime($prefillNeededByRaw) >= strtotime(date('Y-m-d'))) ? $prefillNeededByRaw : '';
 
-$defaultDirected = $firstProdiDirectedTarget;
-$prefillDirectedTo = old('directed_to', is_array($reapply) ? (string) ($reapply['directed_to'] ?? $defaultDirected) : $defaultDirected);
-$prefillUnitRadio = str_contains(strtolower($prefillDirectedTo), 'jurusan') ? 'jurusan' : 'prodi';
+$defaultDirected = $firstProdi !== null ? $firstProdiDirectedTarget : $jurusanDirectedTarget;
+$defaultTargetUnitId = $firstProdiId > 0 ? $firstProdiId : $jurusanId;
+$prefillDirectedTo = $prefillDirectedToInput !== '' ? $prefillDirectedToInput : $defaultDirected;
+$prefillUnitRadio = str_contains(strtolower($prefillDirectedTo), 'jurusan') ? 'jurusan' : ($firstProdi !== null ? 'prodi' : 'jurusan');
+if ($prefillTargetUnitId <= 0) {
+    $prefillTargetUnitId = $prefillUnitRadio === 'jurusan' ? $jurusanId : $defaultTargetUnitId;
+}
 $prefillSignerRole = old('signer_role', is_array($reapply) ? (string) ($reapply['signer_role'] ?? 'Biar Staff TU yang menentukan') : 'Biar Staff TU yang menentukan');
 $prefillNote = old('requester_note', is_array($reapply) ? (string) ($reapply['requester_note'] ?? '') : '');
 ?>
@@ -69,6 +122,7 @@ $prefillNote = old('requester_note', is_array($reapply) ? (string) ($reapply['re
             <form action="<?= base_url('/dosen/minta-surat/store') ?>" method="POST" enctype="multipart/form-data" id="form-buat-permintaan" style="display: flex; flex-direction: column; gap: 24px; margin: 0;">
                 <?= csrf_field() ?>
                 <input type="hidden" name="directed_to" id="input-directed-to" value="<?= e($prefillDirectedTo) ?>">
+                <input type="hidden" name="target_academic_unit_id" id="input-target-academic-unit-id" value="<?= e((string) $prefillTargetUnitId) ?>">
 
                 <!-- BAGIAN 1: Surat yang Diminta (Figma #524:1480) -->
                 <div style="display: flex; flex-direction: column; gap: 16px;">
@@ -207,6 +261,40 @@ $prefillNote = old('requester_note', is_array($reapply) ? (string) ($reapply['re
                         </h2>
                     </div>
 
+                    <!-- Pilihan Jurusan Afiliasi (tampil jika dosen memiliki > 1 jurusan afiliasi) -->
+                    <?php if (count($jurusanGroups) > 1): ?>
+                    <div style="display: flex; flex-direction: column; gap: 8px;">
+                        <label for="select-jurusan-affiliation" style="font-family: 'Plus Jakarta Sans', sans-serif; font-size: 14px; font-weight: 600; color: #334155; line-height: 20px;">
+                            Jurusan Tujuan <span style="color: #F43F5E;">*</span>
+                        </label>
+                        <div style="position: relative;">
+                            <select id="select-jurusan-affiliation" onchange="onJurusanAffiliationChange(this.value)"
+                                    style="width: 100%; padding: 12px 36px 12px 16px; border: 1px solid #DDE3EC; border-radius: 4px; font-family: 'DM Sans', sans-serif; font-size: 15px; color: #0B1F3A; background: #FFFFFF; outline: none; appearance: none; -webkit-appearance: none; cursor: pointer;">
+                                <?php foreach ($jurusanGroups as $grp): ?>
+                                    <?php
+                                    $gJurusan = $grp['jurusan'] ?? null;
+                                    if (!$gJurusan) {
+                                        continue;
+                                    }
+                                    $gId = (int) ($gJurusan['id'] ?? 0);
+                                    $gLabel = (string) ($gJurusan['name'] ?? '') . (!empty($gJurusan['code']) ? ' (' . $gJurusan['code'] . ')' : '');
+                                    $gBadge = !empty($grp['is_primary']) ? ' — Homebase' : ' — Afiliasi';
+                                    ?>
+                                    <option value="<?= e((string) $gId) ?>" <?= $gId === $jurusanId ? 'selected' : '' ?>>
+                                        <?= e($gLabel . $gBadge) ?>
+                                    </option>
+                                <?php endforeach; ?>
+                            </select>
+                            <svg width="12" height="8" viewBox="0 0 12 8" fill="none" xmlns="http://www.w3.org/2000/svg" style="position: absolute; right: 16px; top: 50%; transform: translateY(-50%); pointer-events: none;">
+                                <path d="M1 1.5L6 6.5L11 1.5" stroke="#64748B" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+                            </svg>
+                        </div>
+                        <span style="font-family: 'DM Sans', sans-serif; font-size: 13px; font-weight: 400; color: #6F787E;">
+                            Pilih jurusan atau program studi di bawahnya yang menangani surat ini.
+                        </span>
+                    </div>
+                    <?php endif; ?>
+
                     <!-- 2 Radio Box Cards: Staff TU Program Studi vs Staff TU Jurusan (Figma #524:1541) -->
                     <div style="display: flex; gap: 12px; align-items: stretch; flex-wrap: wrap;">
                         <!-- Card 1: Staff TU Program Studi -->
@@ -226,28 +314,26 @@ $prefillNote = old('requester_note', is_array($reapply) ? (string) ($reapply['re
                                     Staff TU Program Studi
                                 </span>
                                 <span style="font-family: 'DM Sans', sans-serif; font-size: 14px; font-weight: 400; color: #64748B;">
-                                    Surat di lingkup Program Studi homebase Anda.
+                                    <?= count($jurusanGroups) > 1 ? 'Surat di lingkup Program Studi pada jurusan terpilih.' : 'Surat di lingkup Program Studi homebase Anda.' ?>
                                 </span>
                             </div>
-                            <?php if (!empty($homebaseProdis)): ?>
-                            <div style="margin-top: 4px;" onclick="event.stopPropagation();">
+                            <div id="container-select-prodi-target" style="margin-top: 4px; <?= empty($activeProdis) ? 'display:none;' : '' ?>" onclick="event.stopPropagation();">
                                 <label for="select-prodi-target" style="font-family: 'Plus Jakarta Sans', sans-serif; font-size: 12px; font-weight: 600; color: #475569; display: block; margin-bottom: 4px;">
                                     Pilih Program Studi:
                                 </label>
                                 <select id="select-prodi-target" onchange="onProdiUnitChange(this.value)" 
                                         style="width: 100%; padding: 8px 12px; border: 1px solid #CBD5E1; border-radius: 4px; font-family: 'DM Sans', sans-serif; font-size: 13px; color: #0F172A; background: #FFFFFF; outline: none; cursor: pointer;">
-                                    <?php foreach ($homebaseProdis as $p): ?>
+                                    <?php foreach ($activeProdis as $p): ?>
                                         <?php 
                                         $val = 'Admin Prodi ' . $p['name'];
-                                        $isSelected = ($prefillDirectedTo === $val) || (empty($prefillDirectedTo) && $p['id'] == ($user['academic_unit_id'] ?? 0));
+                                        $isSelected = ($prefillTargetUnitId > 0 && (int) $p['id'] === $prefillTargetUnitId) || ($prefillTargetUnitId === 0 && $prefillDirectedTo === $val);
                                         ?>
-                                        <option value="<?= e($val) ?>" data-name="<?= e($p['name']) ?>" <?= $isSelected ? 'selected' : '' ?>>
+                                        <option value="<?= e($val) ?>" data-unit-id="<?= e((string) $p['id']) ?>" data-name="<?= e($p['name']) ?>" <?= $isSelected ? 'selected' : '' ?>>
                                             <?= e($p['name']) ?> (<?= e($p['code'] ?? 'Prodi') ?>)
                                         </option>
                                     <?php endforeach; ?>
                                 </select>
                             </div>
-                            <?php endif; ?>
                         </div>
 
                         <!-- Card 2: Staff TU Jurusan -->
@@ -275,7 +361,7 @@ $prefillNote = old('requester_note', is_array($reapply) ? (string) ($reapply['re
                                 <span style="font-family: 'DM Sans', sans-serif; font-size: 16px; font-weight: 700; color: #0F172A;">
                                     Staff TU Jurusan
                                 </span>
-                                <span style="font-family: 'DM Sans', sans-serif; font-size: 14px; font-weight: 400; color: #64748B;">
+                                <span id="label-jurusan-subtitle" style="font-family: 'DM Sans', sans-serif; font-size: 14px; font-weight: 400; color: #64748B;">
                                     <?= e($jurusanName) ?> (<?= e($jurusanCode) ?>)
                                 </span>
                             </div>
@@ -666,66 +752,123 @@ document.addEventListener('DOMContentLoaded', function() {
     updateStickyFooterLeft();
 });
 
-// Handler Interaktif Pemilihan Unit Penanganan
-const targetJurusanFullName = <?= json_encode($jurusanDirectedTarget) ?>;
-const targetJurusanName = <?= json_encode($jurusanName) ?>;
+// Handler Interaktif Pemilihan Unit Penanganan & Multi-Jurusan
+const affiliatedJurusansData = <?= json_encode(array_values(array_map(static function (array $grp): array {
+    $j = $grp['jurusan'] ?? [];
+    return [
+        'id'         => (int) ($j['id'] ?? 0),
+        'name'       => (string) ($j['name'] ?? ''),
+        'code'       => (string) ($j['code'] ?? ''),
+        'is_primary' => !empty($grp['is_primary']),
+        'prodis'     => array_values(array_map(static function (array $p): array {
+            return [
+                'id'   => (int) ($p['id'] ?? 0),
+                'name' => (string) ($p['name'] ?? ''),
+                'code' => (string) ($p['code'] ?? 'Prodi'),
+            ];
+        }, $grp['prodis'] ?? [])),
+    ];
+}, $jurusanGroups))) ?>;
+let targetJurusanId = <?= json_encode($jurusanId) ?>;
+let targetJurusanFullName = <?= json_encode($jurusanDirectedTarget) ?>;
+let targetJurusanName = <?= json_encode($jurusanName) ?>;
 
-function onProdiUnitChange(prodiVal) {
+function onJurusanAffiliationChange(selectedJurusanId) {
+    const jid = parseInt(selectedJurusanId, 10);
+    const group = affiliatedJurusansData.find(g => g.id === jid);
+    if (!group) return;
+
+    targetJurusanId = group.id;
+    targetJurusanName = group.name;
+    targetJurusanFullName = 'Admin Jurusan ' + group.name;
+
+    const subtitleEl = document.getElementById('label-jurusan-subtitle');
+    if (subtitleEl) {
+        subtitleEl.textContent = group.name + (group.code ? ' (' + group.code + ')' : '');
+    }
+
+    const selectProdi = document.getElementById('select-prodi-target');
+    const prodiContainer = document.getElementById('container-select-prodi-target');
+    if (selectProdi) {
+        selectProdi.innerHTML = '';
+        group.prodis.forEach(p => {
+            const opt = document.createElement('option');
+            opt.value = 'Admin Prodi ' + p.name;
+            opt.dataset.unitId = String(p.id);
+            opt.dataset.name = p.name;
+            opt.textContent = p.name + ' (' + (p.code || 'Prodi') + ')';
+            selectProdi.appendChild(opt);
+        });
+    }
+    if (prodiContainer) {
+        prodiContainer.style.display = group.prodis.length > 0 ? '' : 'none';
+    }
+
+    if (group.prodis.length > 0) {
+        selectUnitHandler('prodi');
+    } else {
+        selectUnitHandler('jurusan');
+    }
+}
+
+function updateDirectedToDisplay(directedVal, targetUnitIdVal) {
     const inputDirectedTo = document.getElementById('input-directed-to');
+    const inputTargetUnitId = document.getElementById('input-target-academic-unit-id');
     const stickyInfoText = document.getElementById('sticky-info-text');
     const labelAlurAdmin = document.getElementById('label-alur-admin');
     const modalDescUnit = document.getElementById('modal-desc-unit');
 
-    inputDirectedTo.value = prodiVal;
-    stickyInfoText.textContent = 'Permintaan dikirim ke ' + prodiVal + '.';
-    if (labelAlurAdmin) labelAlurAdmin.textContent = prodiVal;
-    if (modalDescUnit) modalDescUnit.textContent = prodiVal + ' akan memproses permintaan Anda. Anda mendapat pemberitahuan saat surat selesai.';
+    inputDirectedTo.value = directedVal;
+    if (inputTargetUnitId) {
+        inputTargetUnitId.value = targetUnitIdVal ? String(targetUnitIdVal) : '';
+    }
+    stickyInfoText.textContent = 'Permintaan dikirim ke ' + directedVal + '.';
+    if (labelAlurAdmin) labelAlurAdmin.textContent = directedVal;
+    if (modalDescUnit) modalDescUnit.textContent = directedVal + ' akan memproses permintaan Anda. Anda mendapat pemberitahuan saat surat selesai.';
+}
+
+function onProdiUnitChange(prodiVal) {
+    const selectProdi = document.getElementById('select-prodi-target');
+    const selectedUnitId = (selectProdi && selectProdi.selectedOptions.length > 0)
+        ? (selectProdi.selectedOptions[0].dataset.unitId || '')
+        : '';
+    updateDirectedToDisplay(prodiVal, selectedUnitId);
 }
 
 function selectUnitHandler(unitType) {
-    const inputDirectedTo = document.getElementById('input-directed-to');
     const cardProdi = document.getElementById('card-admin-prodi');
     const cardJurusan = document.getElementById('card-admin-jurusan');
     const radioProdi = document.getElementById('radio-indicator-prodi');
     const radioJurusan = document.getElementById('radio-indicator-jurusan');
-    const stickyInfoText = document.getElementById('sticky-info-text');
-    const labelAlurAdmin = document.getElementById('label-alur-admin');
-    const modalDescUnit = document.getElementById('modal-desc-unit');
     const selectProdi = document.getElementById('select-prodi-target');
 
-    const isJurusan = (unitType === 'jurusan' || unitType === 'Admin Jurusan' || (typeof unitType === 'string' && unitType.toLowerCase().includes('jurusan')));
+    const hasProdiOptions = selectProdi && selectProdi.options.length > 0;
+    const isJurusan = !hasProdiOptions || (unitType === 'jurusan' || unitType === 'Admin Jurusan' || (typeof unitType === 'string' && unitType.toLowerCase().includes('jurusan')));
 
     if (!isJurusan) {
-        // Card Prodi Active
         cardProdi.style.border = '2px solid #0C7D9E';
         cardProdi.style.background = '#F0F9FB';
         radioProdi.style.border = '4px solid #0C7D9E';
 
-        // Card Jurusan Inactive
         cardJurusan.style.border = '1px solid #E2E8F0';
         cardJurusan.style.background = '#FFFFFF';
         radioJurusan.style.border = '1px solid #CBD5E1';
 
         const activeProdi = selectProdi ? selectProdi.value : (typeof unitType === 'string' && unitType.startsWith('Admin Prodi') ? unitType : <?= json_encode($firstProdiDirectedTarget) ?>);
-        inputDirectedTo.value = activeProdi;
-        stickyInfoText.textContent = 'Permintaan dikirim ke ' + activeProdi + '.';
-        if (labelAlurAdmin) labelAlurAdmin.textContent = activeProdi;
-        if (modalDescUnit) modalDescUnit.textContent = activeProdi + ' akan memproses permintaan Anda. Anda mendapat pemberitahuan saat surat selesai.';
+        const selectedUnitId = (selectProdi && selectProdi.selectedOptions.length > 0)
+            ? (selectProdi.selectedOptions[0].dataset.unitId || String(targetJurusanId || ''))
+            : String(targetJurusanId || '');
+        updateDirectedToDisplay(activeProdi, selectedUnitId);
     } else {
-        // Card Jurusan Active
         cardJurusan.style.border = '2px solid #0C7D9E';
         cardJurusan.style.background = '#F0F9FB';
         radioJurusan.style.border = '4px solid #0C7D9E';
 
-        // Card Prodi Inactive
         cardProdi.style.border = '1px solid #E2E8F0';
         cardProdi.style.background = '#FFFFFF';
         radioProdi.style.border = '1px solid #CBD5E1';
 
-        inputDirectedTo.value = targetJurusanFullName;
-        stickyInfoText.textContent = 'Permintaan dikirim ke ' + targetJurusanFullName + '.';
-        if (labelAlurAdmin) labelAlurAdmin.textContent = targetJurusanFullName;
-        if (modalDescUnit) modalDescUnit.textContent = targetJurusanFullName + ' akan memproses permintaan Anda. Anda mendapat pemberitahuan saat surat selesai.';
+        updateDirectedToDisplay(targetJurusanFullName, targetJurusanId);
     }
 }
 
