@@ -9,8 +9,16 @@ Pengguna sistem berstatus peserta didik aktif yang berhak mengajukan permohonan 
 _Avoid_: Siswa, pemohon mahasiswa
 
 **Dosen**:
-Tenaga pendidik yang dapat bertindak sebagai pemohon surat dinas, verifikator persetujuan (ACC), maupun pejabat penandatangan digital, baik melalui jabatan struktural maupun penugasan fungsional dinamis per dokumen.
-_Avoid_: Pengajar, guru, pejabat (sebagai role akun), Dosen Pembimbing (sebagai peran penugasan sistem terpisah)
+Tenaga pendidik yang bernaung pada satu **Unit Akademik** tingkat jurusan sebagai homebase utama dan dapat memiliki **Afiliasi Mengajar** lintas jurusan, serta bertindak sebagai pemohon surat dinas, verifikator persetujuan (ACC), maupun pejabat penandatangan digital melalui **Jabatan Struktural** atau penugasan fungsional dinamis per dokumen.
+_Avoid_: Pengajar, guru, pejabat (sebagai role akun), Dosen Pembimbing (sebagai peran penugasan sistem terpisah), dosen prodi
+
+**Jabatan Struktural**:
+Penugasan kepemimpinan akademik definitif atau pelaksana tugas (seperti Ketua Jurusan, Sekretaris Jurusan, atau Kepala Program Studi) yang diemban oleh seorang **Dosen** pada suatu **Unit Akademik** tingkat jurusan maupun program studi, terpisah dari unit homebase dosen.
+_Avoid_: Role pejabat, posisi akun, jabatan teks bebas
+
+**Afiliasi Mengajar**:
+Keterhubungan **Dosen** pada satu **Unit Akademik** tingkat jurusan sebagai homebase utama serta nol atau lebih jurusan tambahan tempat ia menjalankan tugas pengajaran lintas jurusan.
+_Avoid_: Homebase prodi, penugasan prodi dosen, multi-unit prodi
 
 **Staff TU**:
 Tenaga kependidikan pengelola tata usaha pada tingkat jurusan atau program studi yang memeriksa kelayakan berkas awal dan mengelola administrasi persuratan.

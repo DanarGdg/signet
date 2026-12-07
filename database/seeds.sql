@@ -653,7 +653,7 @@ ON CONFLICT (id) DO UPDATE SET
 -- 6. Profil Dosen
 -- ----------------------------------------------------------------------------
 INSERT INTO lecturers (id, user_id, nip, nidn, name, academic_unit_id, position, phone) VALUES
-(1, 3, '197300781002045008', '0005057501', 'Bambang Warsuta, S.Kom., M.T.I.', 2, 'Kepala Program Studi Teknik Informatika', '081234567892'),
+(1, 3, '197300781002045008', '0005057501', 'Bambang Warsuta, S.Kom., M.T.I.', 1, 'Kepala Program Studi Teknik Informatika', '081234567892'),
 (2, 4, '197905042006041002', '0002027001', 'Dr. Hata Maulana, S.Si., M.T.', 1, 'Ketua Jurusan Teknik Informatika dan Komputer', '081234567893'),
 (3, 5, '197203031997021001', '0003037201', 'Dr. Budi Santoso, M.T.', 1, 'Dosen Penguji / Pembimbing', '081234567895'),
 (4, 6, '196808121994031002', '0012086801', 'Ir. Hendra Wijaya, M.T.', 1, 'Sekretaris Jurusan', '081234567896'),
@@ -661,7 +661,7 @@ INSERT INTO lecturers (id, user_id, nip, nidn, name, academic_unit_id, position,
 (6, 8, '198607222010122002', '0022078601', 'Ratna Wulandari, M.T.', 1, 'Dosen Jurusan TIK', '081298765432'),
 (7, 9, '197911052005011003', '0005117901', 'Agus Prasetyo, M.Kom.', 1, 'Dosen Jurusan TIK', '081298765433'),
 (8, 10, '198403182008012004', '0018038401', 'Maya Anggraini, M.Kom.', 1, 'Dosen Jurusan TIK', '081298765434'),
-(920, 920, '198705052012012005', '0012058705', 'Dr. Rina Wijaya, S.Kom., M.T.', 2, 'Dosen Pengajar', '081200000920'),
+(920, 920, '198705052012012005', '0012058705', 'Dr. Rina Wijaya, S.Kom., M.T.', 1, 'Dosen Pengajar', '081200000920'),
 (921, 921, '198309092010011006', '0009098303', 'Yusuf Hakim, S.T., M.Eng.', 101, 'Dosen Pengajar', '081200000921'),
 (922, 922, '199101012016012007', '0001019102', 'Sari Dewanti, S.Ak., M.Ak.', 104, 'Dosen Pengajar', '081200000922'),
 
@@ -678,43 +678,43 @@ INSERT INTO lecturers (id, user_id, nip, nidn, name, academic_unit_id, position,
 (2154, 2154, '198104182006042004', '0018048101', 'Nurul Hidayati, S.E., M.Si.', 104, 'Sekretaris Jurusan Akuntansi', '081210402154'),
 (2155, 2155, '198205192007011005', '0019058201', 'Dedi Suryadi, S.Sos., M.AB.', 105, 'Sekretaris Jurusan Administrasi Niaga', '081210502155'),
 (2156, 2156, '198306202008121006', '0020068301', 'Ade Kurniawan, S.Sn., M.Ds.', 106, 'Sekretaris Jurusan Teknik Grafika dan Penerbitan', '081210602156'),
-(2003, 2003, '198001012005012003', '0001018003', 'Mira Rosalina, S.Pd., M.T.', 3, 'Kepala Program Studi Teknik Multimedia Digital', '081200002003'),
-(2004, 2004, '198102022006021004', '0002028104', 'Susana Dwi Yulianti, M.Kom.', 4, 'Kepala Program Studi Teknik Multimedia dan Jaringan', '081200002004'),
-(2005, 2005, '199408202022031009', '0003038205', 'Iik Muhamad Malik Matin, S.Kom., M.T.', 5, 'Kepala Program Studi Rekayasa Keamanan Siber', '081200002005'),
-(2006, 2006, '198304042008041006', '0004048306', 'Eko Prasetyo, S.T., M.Kom.', 6, 'Kepala Program Studi Teknik Komputer dan Jaringan', '081200002006'),
-(2201, 2201, '197701012002121201', '0001017701', 'Ir. Gatot Subroto, M.T.', 201, 'Kepala Program Studi D3 Teknik Mesin', '081200002201'),
-(2202, 2202, '197802022003121202', '0002027802', 'Hadi Siswanto, S.T., M.T.', 202, 'Kepala Program Studi D3 Teknik Konversi Energi', '081200002202'),
-(2203, 2203, '197903032004121203', '0003037903', 'Rahmat Hidayat, S.T., M.T.', 203, 'Kepala Program Studi D3 Alat Berat', '081200002203'),
-(2204, 2204, '198004042005011204', '0004048004', 'Dr. Arif Budiman, S.T., M.Eng.', 204, 'Kepala Program Studi D4 Teknologi Rekayasa Manufaktur', '081200002204'),
-(2205, 2205, '198105052006021205', '0005058105', 'Dr. Suhendra, S.T., M.T.', 205, 'Kepala Program Studi D4 Teknologi Rekayasa Pembangkit Energi', '081200002205'),
-(2206, 2206, '198206062007031206', '0006068206', 'Dwi Cahyono, S.T., M.T.', 206, 'Kepala Program Studi D4 Teknologi Rekayasa Konversi Energi', '081200002206'),
-(2207, 2207, '198307072008041207', '0007078307', 'Agus Riyanto, S.T., M.T.', 207, 'Kepala Program Studi D4 Teknologi Rekayasa Pemeliharaan Alat Berat', '081200002207'),
-(2208, 2208, '197808082003121208', '0008087808', 'Ir. Budi Darmawan, M.T.', 208, 'Kepala Program Studi D3 Konstruksi Sipil', '081200002208'),
-(2209, 2209, '197909092004121209', '0009097909', 'Ir. Siti Rahayu, M.T.', 209, 'Kepala Program Studi D3 Konstruksi Gedung', '081200002209'),
-(2210, 2210, '198010102005011210', '0010108010', 'Dr. Ir. Taufik Hidayat, M.T.', 210, 'Kepala Program Studi D4 Teknik Perancangan Jalan dan Jembatan', '081200002210'),
-(2211, 2211, '198111112006021211', '0011118111', 'Dr. Anita Indriani, S.T., M.T.', 211, 'Kepala Program Studi D4 Teknik Konstruksi Gedung', '081200002211'),
-(2212, 2212, '197812122003121212', '0012127812', 'Hendra Sasongko, S.T., M.T.', 212, 'Kepala Program Studi D3 Elektronika Industri', '081200002212'),
-(2213, 2213, '197901132004121213', '0013017913', 'Supriyadi, S.T., M.T.', 213, 'Kepala Program Studi D3 Teknik Listrik', '081200002213'),
-(2214, 2214, '198002142005011214', '0014028014', 'Wahyudi, S.T., M.T.', 214, 'Kepala Program Studi D3 Telekomunikasi', '081200002214'),
-(2215, 2215, '198103152006021215', '0015038115', 'Dr. Kurniawan, S.T., M.Eng.', 215, 'Kepala Program Studi D4 Instrumentasi Kontrol Industri', '081200002215'),
-(2216, 2216, '198204162007031216', '0016048216', 'Dr. Nugroho, S.T., M.T.', 216, 'Kepala Program Studi D4 Teknik Otomasi Listrik Industri', '081200002216'),
-(2217, 2217, '198305172008041217', '0017058317', 'Budi Hartono, S.T., M.T.', 217, 'Kepala Program Studi D4 Broadband Multimedia', '081200002217'),
-(2218, 2218, '197906182004122218', '0018067918', 'Ratna Kusuma, S.E., M.Ak.', 218, 'Kepala Program Studi D3 Akuntansi', '081200002218'),
-(2219, 2219, '198007192005012219', '0019078019', 'Endang Wahyuni, S.E., M.Si.', 219, 'Kepala Program Studi D3 Keuangan dan Perbankan', '081200002219'),
-(2220, 2220, '198108202006022220', '0020088120', 'Dr. Rini Handayani, S.E., M.Ak.', 220, 'Kepala Program Studi D4 Akuntansi Keuangan', '081200002220'),
-(2221, 2221, '198209212007032221', '0021098221', 'Farida Aryani, S.E., M.M.', 221, 'Kepala Program Studi D4 Keuangan dan Perbankan', '081200002221'),
-(2222, 2222, '198310222008042222', '0022108322', 'Ahmad Zaki, S.E., M.Sc.', 222, 'Kepala Program Studi D4 Keuangan dan Perbankan Syariah', '081200002222'),
-(2223, 2223, '198411232009052223', '0023118423', 'Diana Novita, S.E., M.Ak.', 223, 'Kepala Program Studi D4 Manajemen Keuangan', '081200002223'),
-(2224, 2224, '198512242010062224', '0024128524', 'Yuniar Tri, S.E., M.M.', 224, 'Kepala Program Studi D3 Manajemen Pemasaran (WNBK)', '081200002224'),
-(2225, 2225, '198001252005011225', '0025018025', 'Mulyadi, S.Sos., M.Si.', 225, 'Kepala Program Studi D3 Administrasi Bisnis', '081200002225'),
-(2226, 2226, '198102262006021226', '0026028126', 'Dr. Retno Widyaningsih, S.Sos., M.AB.', 226, 'Kepala Program Studi D4 Administrasi Bisnis Terapan', '081200002226'),
-(2227, 2227, '198203272007032227', '0027038227', 'Dra. Sri Utami, M.Par.', 227, 'Kepala Program Studi D4 Usaha Jasa Konvensi, Perjalanan Insentif dan Pameran / MICE', '081200002227'),
-(2228, 2228, '198304282008042228', '0028048328', 'Dr. Fitria Anggraini, S.Pd., M.Hum.', 228, 'Kepala Program Studi D4 Bahasa Inggris untuk Komunikasi Bisnis dan Profesional', '081200002228'),
-(2229, 2229, '198005292005011229', '0029058029', 'Wawan Gunawan, S.Sn., M.Ds.', 229, 'Kepala Program Studi D3 Penerbitan', '081200002229'),
-(2230, 2230, '198106302006021230', '0030068130', 'Asep Saefullah, S.T., M.T.', 230, 'Kepala Program Studi D3 Teknik Grafika', '081200002230'),
-(2231, 2231, '198207312007031231', '0031078231', 'Dr. Deden Rukman, S.Sn., M.Ds.', 231, 'Kepala Program Studi D4 Desain Grafis', '081200002231'),
-(2232, 2232, '198308012008041232', '0032088332', 'Dr. Ir. Rudi Hartono, M.T.', 232, 'Kepala Program Studi D4 Teknologi Industri Cetak Kemasan', '081200002232'),
-(2233, 2233, '198409022009051233', '0033098433', 'Bambang Haryanto, S.T., M.Ds.', 233, 'Kepala Program Studi D4 Teknologi Rekayasa Cetak Dan Grafis 3 Dimensi', '081200002233'),
+(2003, 2003, '198001012005012003', '0001018003', 'Mira Rosalina, S.Pd., M.T.', 1, 'Kepala Program Studi Teknik Multimedia Digital', '081200002003'),
+(2004, 2004, '198102022006021004', '0002028104', 'Susana Dwi Yulianti, M.Kom.', 1, 'Kepala Program Studi Teknik Multimedia dan Jaringan', '081200002004'),
+(2005, 2005, '199408202022031009', '0003038205', 'Iik Muhamad Malik Matin, S.Kom., M.T.', 1, 'Kepala Program Studi Rekayasa Keamanan Siber', '081200002005'),
+(2006, 2006, '198304042008041006', '0004048306', 'Eko Prasetyo, S.T., M.Kom.', 1, 'Kepala Program Studi Teknik Komputer dan Jaringan', '081200002006'),
+(2201, 2201, '197701012002121201', '0001017701', 'Ir. Gatot Subroto, M.T.', 101, 'Kepala Program Studi D3 Teknik Mesin', '081200002201'),
+(2202, 2202, '197802022003121202', '0002027802', 'Hadi Siswanto, S.T., M.T.', 101, 'Kepala Program Studi D3 Teknik Konversi Energi', '081200002202'),
+(2203, 2203, '197903032004121203', '0003037903', 'Rahmat Hidayat, S.T., M.T.', 101, 'Kepala Program Studi D3 Alat Berat', '081200002203'),
+(2204, 2204, '198004042005011204', '0004048004', 'Dr. Arif Budiman, S.T., M.Eng.', 101, 'Kepala Program Studi D4 Teknologi Rekayasa Manufaktur', '081200002204'),
+(2205, 2205, '198105052006021205', '0005058105', 'Dr. Suhendra, S.T., M.T.', 101, 'Kepala Program Studi D4 Teknologi Rekayasa Pembangkit Energi', '081200002205'),
+(2206, 2206, '198206062007031206', '0006068206', 'Dwi Cahyono, S.T., M.T.', 101, 'Kepala Program Studi D4 Teknologi Rekayasa Konversi Energi', '081200002206'),
+(2207, 2207, '198307072008041207', '0007078307', 'Agus Riyanto, S.T., M.T.', 101, 'Kepala Program Studi D4 Teknologi Rekayasa Pemeliharaan Alat Berat', '081200002207'),
+(2208, 2208, '197808082003121208', '0008087808', 'Ir. Budi Darmawan, M.T.', 102, 'Kepala Program Studi D3 Konstruksi Sipil', '081200002208'),
+(2209, 2209, '197909092004121209', '0009097909', 'Ir. Siti Rahayu, M.T.', 102, 'Kepala Program Studi D3 Konstruksi Gedung', '081200002209'),
+(2210, 2210, '198010102005011210', '0010108010', 'Dr. Ir. Taufik Hidayat, M.T.', 102, 'Kepala Program Studi D4 Teknik Perancangan Jalan dan Jembatan', '081200002210'),
+(2211, 2211, '198111112006021211', '0011118111', 'Dr. Anita Indriani, S.T., M.T.', 102, 'Kepala Program Studi D4 Teknik Konstruksi Gedung', '081200002211'),
+(2212, 2212, '197812122003121212', '0012127812', 'Hendra Sasongko, S.T., M.T.', 103, 'Kepala Program Studi D3 Elektronika Industri', '081200002212'),
+(2213, 2213, '197901132004121213', '0013017913', 'Supriyadi, S.T., M.T.', 103, 'Kepala Program Studi D3 Teknik Listrik', '081200002213'),
+(2214, 2214, '198002142005011214', '0014028014', 'Wahyudi, S.T., M.T.', 103, 'Kepala Program Studi D3 Telekomunikasi', '081200002214'),
+(2215, 2215, '198103152006021215', '0015038115', 'Dr. Kurniawan, S.T., M.Eng.', 103, 'Kepala Program Studi D4 Instrumentasi Kontrol Industri', '081200002215'),
+(2216, 2216, '198204162007031216', '0016048216', 'Dr. Nugroho, S.T., M.T.', 103, 'Kepala Program Studi D4 Teknik Otomasi Listrik Industri', '081200002216'),
+(2217, 2217, '198305172008041217', '0017058317', 'Budi Hartono, S.T., M.T.', 103, 'Kepala Program Studi D4 Broadband Multimedia', '081200002217'),
+(2218, 2218, '197906182004122218', '0018067918', 'Ratna Kusuma, S.E., M.Ak.', 104, 'Kepala Program Studi D3 Akuntansi', '081200002218'),
+(2219, 2219, '198007192005012219', '0019078019', 'Endang Wahyuni, S.E., M.Si.', 104, 'Kepala Program Studi D3 Keuangan dan Perbankan', '081200002219'),
+(2220, 2220, '198108202006022220', '0020088120', 'Dr. Rini Handayani, S.E., M.Ak.', 104, 'Kepala Program Studi D4 Akuntansi Keuangan', '081200002220'),
+(2221, 2221, '198209212007032221', '0021098221', 'Farida Aryani, S.E., M.M.', 104, 'Kepala Program Studi D4 Keuangan dan Perbankan', '081200002221'),
+(2222, 2222, '198310222008042222', '0022108322', 'Ahmad Zaki, S.E., M.Sc.', 104, 'Kepala Program Studi D4 Keuangan dan Perbankan Syariah', '081200002222'),
+(2223, 2223, '198411232009052223', '0023118423', 'Diana Novita, S.E., M.Ak.', 104, 'Kepala Program Studi D4 Manajemen Keuangan', '081200002223'),
+(2224, 2224, '198512242010062224', '0024128524', 'Yuniar Tri, S.E., M.M.', 104, 'Kepala Program Studi D3 Manajemen Pemasaran (WNBK)', '081200002224'),
+(2225, 2225, '198001252005011225', '0025018025', 'Mulyadi, S.Sos., M.Si.', 105, 'Kepala Program Studi D3 Administrasi Bisnis', '081200002225'),
+(2226, 2226, '198102262006021226', '0026028126', 'Dr. Retno Widyaningsih, S.Sos., M.AB.', 105, 'Kepala Program Studi D4 Administrasi Bisnis Terapan', '081200002226'),
+(2227, 2227, '198203272007032227', '0027038227', 'Dra. Sri Utami, M.Par.', 105, 'Kepala Program Studi D4 Usaha Jasa Konvensi, Perjalanan Insentif dan Pameran / MICE', '081200002227'),
+(2228, 2228, '198304282008042228', '0028048328', 'Dr. Fitria Anggraini, S.Pd., M.Hum.', 105, 'Kepala Program Studi D4 Bahasa Inggris untuk Komunikasi Bisnis dan Profesional', '081200002228'),
+(2229, 2229, '198005292005011229', '0029058029', 'Wawan Gunawan, S.Sn., M.Ds.', 106, 'Kepala Program Studi D3 Penerbitan', '081200002229'),
+(2230, 2230, '198106302006021230', '0030068130', 'Asep Saefullah, S.T., M.T.', 106, 'Kepala Program Studi D3 Teknik Grafika', '081200002230'),
+(2231, 2231, '198207312007031231', '0031078231', 'Dr. Deden Rukman, S.Sn., M.Ds.', 106, 'Kepala Program Studi D4 Desain Grafis', '081200002231'),
+(2232, 2232, '198308012008041232', '0032088332', 'Dr. Ir. Rudi Hartono, M.T.', 106, 'Kepala Program Studi D4 Teknologi Industri Cetak Kemasan', '081200002232'),
+(2233, 2233, '198409022009051233', '0033098433', 'Bambang Haryanto, S.T., M.Ds.', 106, 'Kepala Program Studi D4 Teknologi Rekayasa Cetak Dan Grafis 3 Dimensi', '081200002233'),
 (2601, 2601, '198501012010011601', '0001018561', 'Ir. Tri Mulyono, M.T.', 101, 'Dosen Pengajar Mesin', '081200002601'),
 (2602, 2602, '198602022011011602', '0002028662', 'Ir. Hendro Susanto, M.T.', 102, 'Dosen Pengajar Sipil', '081200002602'),
 (2603, 2603, '198703032012011603', '0003038763', 'Teguh Wibowo, S.T., M.T.', 103, 'Dosen Pengajar Elektro', '081200002603'),
@@ -761,16 +761,11 @@ FROM lecturers l
 WHERE l.academic_unit_id IS NOT NULL
 ON CONFLICT DO NOTHING;
 
+-- Contoh dosen multi-jurusan (ADR 0017): Dr. Budi Santoso (Homebase JTIK + mengajar di JTE)
 INSERT INTO lecturer_affiliations (lecturer_id, academic_unit_id, is_primary)
-SELECT 1, 3, 0
-WHERE EXISTS (SELECT 1 FROM lecturers WHERE id = 1)
-  AND EXISTS (SELECT 1 FROM academic_units WHERE id = 3)
-ON CONFLICT DO NOTHING;
-
-INSERT INTO lecturer_affiliations (lecturer_id, academic_unit_id, is_primary)
-SELECT 3, 5, 0
+SELECT 3, 103, 0
 WHERE EXISTS (SELECT 1 FROM lecturers WHERE id = 3)
-  AND EXISTS (SELECT 1 FROM academic_units WHERE id = 5)
+  AND EXISTS (SELECT 1 FROM academic_units WHERE id = 103 AND type = 'jurusan')
 ON CONFLICT DO NOTHING;
 
 -- ----------------------------------------------------------------------------

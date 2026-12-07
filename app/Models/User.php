@@ -301,45 +301,24 @@ class User extends Model {
                    l.position,
                    l.id AS lecturer_id,
                    st.id AS staff_id,
+                   pos_cur.name AS structural_position_name,
+                   pos_cur.academic_unit_id AS structural_position_unit_id,
+                   pos_unit.name AS structural_position_unit_name,
                    (
-                       SELECT STRING_AGG(unit_label, E'\n' ORDER BY max_primary DESC, unit_label ASC)
-                       FROM (
-                           SELECT
-                               CASE
-                                   WHEN la.is_primary = 1 OR au2.type = 'jurusan' THEN au2.name
-                                   ELSE parent_affiliation.name
-                               END AS unit_label,
-                               MAX(la.is_primary) AS max_primary
-                           FROM lecturer_affiliations la
-                           JOIN academic_units au2 ON la.academic_unit_id = au2.id
-                           LEFT JOIN academic_units parent_affiliation
-                               ON parent_affiliation.id = au2.parent_id
-                              AND parent_affiliation.type = 'jurusan'
-                           WHERE la.lecturer_id = l.id
-                             AND au2.is_active = 1
-                             AND (la.is_primary = 1 OR au2.type = 'jurusan' OR parent_affiliation.is_active = 1)
-                           GROUP BY 1
-                       ) sub_aff
+                       SELECT STRING_AGG(au2.name, E'\n' ORDER BY la.is_primary DESC, au2.name ASC)
+                       FROM lecturer_affiliations la
+                       JOIN academic_units au2 ON la.academic_unit_id = au2.id
+                       WHERE la.lecturer_id = l.id
+                         AND au2.is_active = 1
+                         AND au2.type = 'jurusan'
                    ) AS lecturer_affiliations_text,
                    (
-                       SELECT STRING_AGG(unit_id::text, ',' ORDER BY max_primary DESC, unit_id ASC)
-                       FROM (
-                           SELECT
-                               CASE
-                                   WHEN la.is_primary = 1 OR au2.type = 'jurusan' THEN au2.id
-                                   ELSE parent_affiliation.id
-                               END AS unit_id,
-                               MAX(la.is_primary) AS max_primary
-                           FROM lecturer_affiliations la
-                           JOIN academic_units au2 ON la.academic_unit_id = au2.id
-                           LEFT JOIN academic_units parent_affiliation
-                               ON parent_affiliation.id = au2.parent_id
-                              AND parent_affiliation.type = 'jurusan'
-                           WHERE la.lecturer_id = l.id
-                             AND au2.is_active = 1
-                             AND (la.is_primary = 1 OR au2.type = 'jurusan' OR parent_affiliation.is_active = 1)
-                           GROUP BY 1
-                       ) sub_aff_ids
+                       SELECT STRING_AGG(au2.id::text, ',' ORDER BY la.is_primary DESC, au2.id ASC)
+                       FROM lecturer_affiliations la
+                       JOIN academic_units au2 ON la.academic_unit_id = au2.id
+                       WHERE la.lecturer_id = l.id
+                         AND au2.is_active = 1
+                         AND au2.type = 'jurusan'
                    ) AS lecturer_affiliation_ids,
                    au.type AS academic_unit_type,
                    au.parent_id AS parent_unit_id,
@@ -347,6 +326,15 @@ class User extends Model {
             FROM users u
             LEFT JOIN students s ON u.id = s.user_id
             LEFT JOIN lecturers l ON u.id = l.user_id
+            LEFT JOIN LATERAL (
+                SELECT p.name, p.academic_unit_id
+                FROM positions p
+                WHERE p.lecturer_id = l.id
+                  AND p.status IN ('definitif', 'plt')
+                ORDER BY p.id ASC
+                LIMIT 1
+            ) pos_cur ON TRUE
+            LEFT JOIN academic_units pos_unit ON pos_unit.id = pos_cur.academic_unit_id
             LEFT JOIN staff st ON u.id = st.user_id
             LEFT JOIN admins adm ON u.id = adm.user_id
             LEFT JOIN academic_units au ON COALESCE(s.academic_unit_id, l.academic_unit_id, st.academic_unit_id) = au.id
@@ -501,15 +489,16 @@ class User extends Model {
         $this->validateProfileInput($data, $role, true);
 
         return $this->inTransaction(function () use ($data, $role): int {
+            $resolvedPositionMeta = null;
             if ($role === 'staff_tu') {
                 $this->assertStaffAssignmentAvailable($data);
             } elseif ($role === 'dosen') {
-                $this->assertLecturerPositionAvailable($data);
                 $affiliationUnitIds = $this->normalizeLecturerAffiliationUnitIds(
                     $data['affiliation_unit_ids'] ?? [],
                     (int) $data['academic_unit_id']
                 );
                 $this->assertActiveLecturerAffiliationUnits($affiliationUnitIds, (int) $data['academic_unit_id']);
+                $resolvedPositionMeta = $this->assertLecturerPositionAvailable($data);
             }
             $this->assertUniqueProfileValues($data, $role);
 
@@ -571,6 +560,7 @@ class User extends Model {
                     $affiliationUnitIds,
                     (int) $unitId
                 );
+                $this->syncLecturerStructuralPosition($lecturerId, $resolvedPositionMeta);
             } elseif ($role === 'staff_tu') {
                 $stmt = $this->db->prepare("
                     INSERT INTO staff (user_id, nip, name, academic_unit_id, service_category, phone)
@@ -657,63 +647,222 @@ class User extends Model {
         }
     }
 
-    private function assertLecturerPositionAvailable(array $data, ?int $exceptUserId = null): void {
+    /**
+     * Parsing peran jabatan struktural dosen dari teks jabatan.
+     * Mengembalikan 'kajur' | 'sekjur' | 'kaprodi' | null.
+     */
+    private function parseCanonicalLecturerRole(string $position): ?string {
+        $normalized = strtolower(trim($position));
+        if (in_array($normalized, ['kajur', 'ketua jurusan', 'kepala jurusan'], true)
+            || str_starts_with($normalized, 'kajur ')
+            || str_starts_with($normalized, 'ketua jurusan ')
+            || str_starts_with($normalized, 'kepala jurusan ')) {
+            return 'kajur';
+        }
+        if (in_array($normalized, ['sekjur', 'sekretaris jurusan'], true)
+            || str_starts_with($normalized, 'sekjur ')
+            || str_starts_with($normalized, 'sekretaris jurusan ')) {
+            return 'sekjur';
+        }
+        if (in_array($normalized, ['kaprodi', 'ketua prodi', 'ketua program studi', 'kepala prodi', 'kepala program studi'], true)
+            || str_starts_with($normalized, 'kaprodi ')
+            || str_starts_with($normalized, 'ketua prodi ')
+            || str_starts_with($normalized, 'ketua program studi ')
+            || str_starts_with($normalized, 'kepala prodi ')
+            || str_starts_with($normalized, 'kepala program studi ')) {
+            return 'kaprodi';
+        }
+        return null;
+    }
+
+    /**
+     * Validasi ketersediaan slot jabatan struktural pada tabel positions (ADR 0017).
+     * Homebase dosen wajib Jurusan; Kaprodi menautkan position_prodi_id (Prodi anak Jurusan homebase).
+     *
+     * @return array{role: string|null, position_name: string|null, unit_id: int|null}
+     */
+    private function assertLecturerPositionAvailable(array $data, ?int $exceptLecturerId = null): array {
         $position = (string) ($data['position'] ?? '');
-        $normalizedPosition = strtolower(trim($position));
-        $isKajur = in_array($normalizedPosition, ['kajur', 'ketua jurusan', 'kepala jurusan'], true)
-            || str_starts_with($normalizedPosition, 'kajur ')
-            || str_starts_with($normalizedPosition, 'ketua jurusan ')
-            || str_starts_with($normalizedPosition, 'kepala jurusan ');
-        $isKaprodi = in_array($normalizedPosition, ['kaprodi', 'ketua prodi', 'ketua program studi', 'kepala prodi', 'kepala program studi'], true)
-            || str_starts_with($normalizedPosition, 'kaprodi ')
-            || str_starts_with($normalizedPosition, 'ketua prodi ')
-            || str_starts_with($normalizedPosition, 'ketua program studi ')
-            || str_starts_with($normalizedPosition, 'kepala prodi ')
-            || str_starts_with($normalizedPosition, 'kepala program studi ');
-        if (!$isKajur && !$isKaprodi) {
-            return;
+        $canonicalRole = $this->parseCanonicalLecturerRole($position);
+        if ($canonicalRole === null) {
+            return ['role' => null, 'position_name' => null, 'unit_id' => null];
         }
 
-        $unitId = (int) ($data['academic_unit_id'] ?? 0);
-        $expectedType = $isKajur ? 'jurusan' : 'prodi';
-        $stmt = $this->db->prepare("
-            SELECT type
-            FROM academic_units
-            WHERE id = :unit_id AND is_active = 1
-            FOR UPDATE
-        ");
-        $stmt->execute(['unit_id' => $unitId]);
-        $unitType = $stmt->fetchColumn();
-        if ($unitType !== $expectedType) {
-            throw new UserProfileValidationException([
-                'position' => $isKajur
-                    ? 'Ketua Jurusan hanya dapat ditetapkan pada unit Jurusan.'
-                    : 'Kaprodi hanya dapat ditetapkan pada unit Program Studi.',
-            ]);
+        $homebaseJurusanId = (int) ($data['academic_unit_id'] ?? 0);
+        if ($canonicalRole === 'kaprodi') {
+            $prodiId = filter_var($data['position_prodi_id'] ?? null, FILTER_VALIDATE_INT);
+            $prodiId = ($prodiId !== false && $prodiId !== null) ? (int) $prodiId : 0;
+
+            if ($prodiId <= 0 && $exceptLecturerId !== null && !array_key_exists('position_prodi_id', $data)) {
+                $existingPosStmt = $this->db->prepare("
+                    SELECT p.academic_unit_id
+                    FROM positions p
+                    JOIN academic_units au ON au.id = p.academic_unit_id
+                    WHERE p.lecturer_id = :lid
+                      AND p.status IN ('definitif', 'plt')
+                      AND au.type = 'prodi'
+                      AND (
+                          LOWER(TRIM(p.name)) IN ('kaprodi', 'ketua prodi', 'ketua program studi', 'kepala prodi', 'kepala program studi')
+                          OR LOWER(TRIM(p.name)) LIKE 'kaprodi %'
+                      )
+                    LIMIT 1
+                ");
+                $existingPosStmt->execute(['lid' => $exceptLecturerId]);
+                $existingProdi = $existingPosStmt->fetchColumn();
+                if ($existingProdi !== false) {
+                    $prodiId = (int) $existingProdi;
+                }
+            }
+
+            if ($prodiId <= 0) {
+                throw new UserProfileValidationException([
+                    'position_prodi_id' => 'Program Studi yang dipimpin wajib dipilih untuk jabatan Kaprodi.',
+                ]);
+            }
+
+            $prodiStmt = $this->db->prepare("
+                SELECT id, type, parent_id
+                FROM academic_units
+                WHERE id = :prodi_id AND is_active = 1
+                FOR UPDATE
+            ");
+            $prodiStmt->execute(['prodi_id' => $prodiId]);
+            $prodi = $prodiStmt->fetch();
+            if (!$prodi || ($prodi['type'] ?? '') !== 'prodi' || (int) ($prodi['parent_id'] ?? 0) !== $homebaseJurusanId) {
+                throw new UserProfileValidationException([
+                    'position_prodi_id' => 'Program Studi untuk Kaprodi harus berupa Prodi aktif di bawah Jurusan homebase dosen.',
+                ]);
+            }
+
+            $targetUnitId = $prodiId;
+            $positionName = 'Kaprodi';
+            $matchSql = "(LOWER(TRIM(name)) IN ('kaprodi', 'ketua prodi', 'ketua program studi', 'kepala prodi', 'kepala program studi') OR LOWER(TRIM(name)) LIKE 'kaprodi %')";
+            $errorField = 'position_prodi_id';
+            $errorMsg = 'Program Studi tersebut sudah memiliki Kaprodi.';
+        } elseif ($canonicalRole === 'kajur') {
+            $targetUnitId = $homebaseJurusanId;
+            $positionName = 'Kajur';
+            $matchSql = "(LOWER(TRIM(name)) IN ('kajur', 'ketua jurusan', 'kepala jurusan') OR LOWER(TRIM(name)) LIKE 'kajur %' OR LOWER(TRIM(name)) LIKE 'ketua jurusan %')";
+            $errorField = 'position';
+            $errorMsg = 'Jurusan tersebut sudah memiliki Ketua Jurusan.';
+        } else {
+            $targetUnitId = $homebaseJurusanId;
+            $positionName = 'Sekretaris Jurusan';
+            $matchSql = "(LOWER(TRIM(name)) IN ('sekjur', 'sekretaris jurusan') OR LOWER(TRIM(name)) LIKE 'sekjur %' OR LOWER(TRIM(name)) LIKE 'sekretaris jurusan %')";
+            $errorField = 'position';
+            $errorMsg = 'Jurusan tersebut sudah memiliki Sekretaris Jurusan.';
         }
 
-        $positionCondition = $isKajur
-            ? "(LOWER(TRIM(position)) IN ('kajur', 'ketua jurusan', 'kepala jurusan') OR LOWER(TRIM(position)) LIKE 'kajur %' OR LOWER(TRIM(position)) LIKE 'ketua jurusan %' OR LOWER(TRIM(position)) LIKE 'kepala jurusan %')"
-            : "(LOWER(TRIM(position)) IN ('kaprodi', 'ketua prodi', 'ketua program studi', 'kepala prodi', 'kepala program studi') OR LOWER(TRIM(position)) LIKE 'kaprodi %' OR LOWER(TRIM(position)) LIKE 'ketua prodi %' OR LOWER(TRIM(position)) LIKE 'ketua program studi %' OR LOWER(TRIM(position)) LIKE 'kepala prodi %' OR LOWER(TRIM(position)) LIKE 'kepala program studi %')";
-        $params = ['unit_id' => $unitId];
-        $exceptUserSql = '';
-        if ($exceptUserId !== null) {
-            $exceptUserSql = ' AND user_id <> :except_user_id';
-            $params['except_user_id'] = $exceptUserId;
+        $params = ['unit_id' => $targetUnitId];
+        $exceptSql = '';
+        if ($exceptLecturerId !== null) {
+            $exceptSql = ' AND lecturer_id <> :except_lecturer_id';
+            $params['except_lecturer_id'] = $exceptLecturerId;
         }
-        $stmt = $this->db->prepare("
+
+        $occStmt = $this->db->prepare("
             SELECT id
-            FROM lecturers
-            WHERE academic_unit_id = :unit_id AND {$positionCondition}{$exceptUserSql}
+            FROM positions
+            WHERE academic_unit_id = :unit_id
+              AND lecturer_id IS NOT NULL
+              AND status IN ('definitif', 'plt')
+              AND {$matchSql}{$exceptSql}
             LIMIT 1
             FOR UPDATE
         ");
-        $stmt->execute($params);
-        if ($stmt->fetchColumn() !== false) {
-            throw new UserProfileValidationException([
-                'position' => $isKajur
-                    ? 'Unit tersebut sudah memiliki Ketua Jurusan.'
-                    : 'Unit tersebut sudah memiliki Kaprodi.',
+        $occStmt->execute($params);
+        if ($occStmt->fetchColumn() !== false) {
+            throw new UserProfileValidationException([$errorField => $errorMsg]);
+        }
+
+        return [
+            'role'          => $canonicalRole,
+            'position_name' => $positionName,
+            'unit_id'       => $targetUnitId,
+        ];
+    }
+
+    /**
+     * Sinkronisasi penugasan jabatan struktural dosen pada tabel positions (ADR 0017).
+     *
+     * @param array{role: string|null, position_name: string|null, unit_id: int|null}|null $positionMeta
+     */
+    private function syncLecturerStructuralPosition(int $lecturerId, ?array $positionMeta): void {
+        if ($lecturerId <= 0) {
+            return;
+        }
+
+        $role = $positionMeta['role'] ?? null;
+        $positionName = $positionMeta['position_name'] ?? null;
+        $targetUnitId = $positionMeta['unit_id'] ?? null;
+
+        // Kosongkan posisi struktural lama milik dosen ini yang tidak lagi sesuai
+        if ($role === null || $targetUnitId === null || $positionName === null) {
+            $vacateStmt = $this->db->prepare("
+                UPDATE positions
+                SET lecturer_id = NULL,
+                    status = 'kosong',
+                    updated_at = NOW()
+                WHERE lecturer_id = :lid
+            ");
+            $vacateStmt->execute(['lid' => $lecturerId]);
+            return;
+        }
+
+        $matchSql = match ($role) {
+            'kajur' => "(LOWER(TRIM(name)) IN ('kajur', 'ketua jurusan', 'kepala jurusan') OR LOWER(TRIM(name)) LIKE 'kajur %' OR LOWER(TRIM(name)) LIKE 'ketua jurusan %')",
+            'sekjur' => "(LOWER(TRIM(name)) IN ('sekjur', 'sekretaris jurusan') OR LOWER(TRIM(name)) LIKE 'sekjur %' OR LOWER(TRIM(name)) LIKE 'sekretaris jurusan %')",
+            default => "(LOWER(TRIM(name)) IN ('kaprodi', 'ketua prodi', 'ketua program studi', 'kepala prodi', 'kepala program studi') OR LOWER(TRIM(name)) LIKE 'kaprodi %')",
+        };
+
+        $vacateOtherStmt = $this->db->prepare("
+            UPDATE positions
+            SET lecturer_id = NULL,
+                status = 'kosong',
+                updated_at = NOW()
+            WHERE lecturer_id = :lid
+              AND NOT (academic_unit_id = :unit_id AND {$matchSql})
+        ");
+        $vacateOtherStmt->execute([
+            'lid'     => $lecturerId,
+            'unit_id' => $targetUnitId,
+        ]);
+
+        // Cek apakah baris posisi target sudah ada
+        $findStmt = $this->db->prepare("
+            SELECT id
+            FROM positions
+            WHERE academic_unit_id = :unit_id
+              AND {$matchSql}
+            ORDER BY id ASC
+            LIMIT 1
+            FOR UPDATE
+        ");
+        $findStmt->execute(['unit_id' => $targetUnitId]);
+        $existingPosId = $findStmt->fetchColumn();
+
+        if ($existingPosId !== false) {
+            $updStmt = $this->db->prepare("
+                UPDATE positions
+                SET lecturer_id = :lid,
+                    status = 'definitif',
+                    start_date = COALESCE(start_date, CURRENT_DATE),
+                    updated_at = NOW()
+                WHERE id = :pid
+            ");
+            $updStmt->execute([
+                'lid' => $lecturerId,
+                'pid' => (int) $existingPosId,
+            ]);
+        } else {
+            $insStmt = $this->db->prepare("
+                INSERT INTO positions (name, academic_unit_id, lecturer_id, status, start_date)
+                VALUES (:name, :unit_id, :lid, 'definitif', CURRENT_DATE)
+            ");
+            $insStmt->execute([
+                'name'    => $positionName,
+                'unit_id' => $targetUnitId,
+                'lid'     => $lecturerId,
             ]);
         }
     }
@@ -763,12 +912,9 @@ class User extends Model {
             $syncLecturerAffiliations = false;
             $lecturerAffiliationUnitIds = [];
             $primaryLecturerUnitId = (int) ($profile['academic_unit_id'] ?? 0);
+            $syncLecturerPosition = false;
+            $resolvedPositionMeta = null;
             if ($role === 'dosen') {
-                $positionData = array_merge([
-                    'academic_unit_id' => $profile['academic_unit_id'],
-                    'position' => $profile['position'],
-                ], $data);
-                $this->assertLecturerPositionAvailable($positionData, $userId);
                 $syncLecturerAffiliations = array_key_exists('academic_unit_id', $data)
                     || array_key_exists('affiliation_unit_ids', $data)
                     || !empty($data['affiliation_unit_ids_present']);
@@ -782,6 +928,16 @@ class User extends Model {
                         $primaryLecturerUnitId
                     );
                     $this->assertActiveLecturerAffiliationUnits($lecturerAffiliationUnitIds, $primaryLecturerUnitId);
+                }
+                $syncLecturerPosition = array_key_exists('position', $data)
+                    || array_key_exists('position_prodi_id', $data)
+                    || array_key_exists('academic_unit_id', $data);
+                if ($syncLecturerPosition) {
+                    $positionData = array_merge([
+                        'academic_unit_id' => $profile['academic_unit_id'],
+                        'position' => $profile['position'],
+                    ], $data);
+                    $resolvedPositionMeta = $this->assertLecturerPositionAvailable($positionData, $profileId);
                 }
             } elseif ($role === 'staff_tu') {
                 $assignmentData = array_merge([
@@ -845,6 +1001,9 @@ class User extends Model {
                     $lecturerAffiliationUnitIds,
                     $primaryLecturerUnitId
                 );
+            }
+            if ($role === 'dosen' && $syncLecturerPosition) {
+                $this->syncLecturerStructuralPosition($profileId, $resolvedPositionMeta);
             }
 
             return true;
@@ -960,8 +1119,8 @@ class User extends Model {
             && !in_array($data['service_category'], ['Admin Prodi', 'Admin Jurusan', 'Admin Keuangan'], true)) {
             $errors['service_category'] = 'Kategori layanan Staff TU tidak valid.';
         }
-        if ($role === 'dosen' && $creating
-            && !in_array($data['position'] ?? null, ['Ketua Jurusan', 'Kaprodi', 'Dosen Pengajar'], true)) {
+        if ($role === 'dosen' && ($creating || array_key_exists('position', $data))
+            && !in_array($data['position'] ?? null, ['Ketua Jurusan', 'Sekretaris Jurusan', 'Kaprodi', 'Dosen Pengajar'], true)) {
             $errors['position'] = 'Pilih jabatan dosen yang tersedia.';
         }
         if ($role === 'dosen' && isset($data['nidn']) && strlen((string) $data['nidn']) > 30) {
@@ -1103,6 +1262,12 @@ class User extends Model {
         if (count($activeUnitIds) !== count($unitIds) || !array_key_exists($primaryUnitId, $activeUnits)) {
             throw new UserProfileValidationException([
                 'affiliation_unit_ids' => 'Unit homebase dan afiliasi harus aktif.',
+            ]);
+        }
+
+        if (($activeUnits[$primaryUnitId] ?? null) !== 'jurusan') {
+            throw new UserProfileValidationException([
+                'academic_unit_id' => 'Unit homebase dosen wajib berupa Jurusan aktif.',
             ]);
         }
 

@@ -192,7 +192,7 @@ COMMENT ON COLUMN lecturers.user_id IS 'Relasi ke users.id';
 COMMENT ON COLUMN lecturers.nip IS 'Nomor Induk Pegawai';
 COMMENT ON COLUMN lecturers.nidn IS 'Nomor Induk Dosen Nasional';
 COMMENT ON COLUMN lecturers.name IS 'Nama lengkap beserta gelar akademik';
-COMMENT ON COLUMN lecturers.academic_unit_id IS 'Unit homebase (Jurusan/Prodi)';
+COMMENT ON COLUMN lecturers.academic_unit_id IS 'Unit homebase utama (wajib bertipe Jurusan, ADR 0017)';
 COMMENT ON COLUMN lecturers.position IS 'Jabatan struktural/fungsional';
 COMMENT ON COLUMN lecturers.phone IS 'Nomor kontak dosen';
 
@@ -269,7 +269,7 @@ CREATE INDEX idx_lecturer_affiliations_primary ON lecturer_affiliations (lecture
 
 COMMENT ON TABLE lecturer_affiliations IS 'Pemetaan penugasan dosen ke unit akademik';
 COMMENT ON COLUMN lecturer_affiliations.lecturer_id IS 'Relasi ke lecturers.id';
-COMMENT ON COLUMN lecturer_affiliations.academic_unit_id IS 'Relasi ke academic_units.id';
+COMMENT ON COLUMN lecturer_affiliations.academic_unit_id IS 'Relasi ke academic_units.id (wajib bertipe Jurusan, ADR 0017)';
 COMMENT ON COLUMN lecturer_affiliations.is_primary IS '1 = Unit Homebase Utama, 0 = Afiliasi Sekunder';
 
 -- ----------------------------------------------------------------------------
@@ -747,6 +747,7 @@ CREATE TABLE permintaan_dosen (
     activity_date DATE NULL,
     needed_by DATE NULL,
     directed_to VARCHAR(150) NULL,
+    target_academic_unit_id INT NULL,
     signer_role VARCHAR(100) NULL,
     requester_note TEXT NULL,
     status VARCHAR(20) NOT NULL DEFAULT 'baru' CHECK (status IN ('baru', 'diproses', 'menunggu_info', 'selesai', 'dialihkan')),
@@ -767,13 +768,16 @@ CREATE TABLE permintaan_dosen (
     CONSTRAINT fk_permintaan_dosen_staff FOREIGN KEY (assigned_staff_id)
         REFERENCES users(id) ON DELETE SET NULL ON UPDATE CASCADE,
     CONSTRAINT fk_permintaan_dosen_related_doc FOREIGN KEY (related_document_id)
-        REFERENCES documents(id) ON DELETE SET NULL ON UPDATE CASCADE
+        REFERENCES documents(id) ON DELETE SET NULL ON UPDATE CASCADE,
+    CONSTRAINT fk_permintaan_dosen_target_unit FOREIGN KEY (target_academic_unit_id)
+        REFERENCES academic_units(id) ON DELETE SET NULL ON UPDATE CASCADE
 );
 
 CREATE INDEX idx_permintaan_dosen_req ON permintaan_dosen (requester_id);
 CREATE INDEX idx_permintaan_dosen_staff ON permintaan_dosen (assigned_staff_id);
 CREATE INDEX idx_permintaan_dosen_status ON permintaan_dosen (status);
 CREATE INDEX idx_permintaan_dosen_related_doc ON permintaan_dosen (related_document_id);
+CREATE INDEX idx_permintaan_dosen_target_unit ON permintaan_dosen (target_academic_unit_id);
 
 COMMENT ON TABLE permintaan_dosen IS 'Tiket permohonan surat dinas dari dosen ke Staff TU (ADR 0007)';
 COMMENT ON COLUMN permintaan_dosen.request_code IS 'Kode tiket (PMT-YYYY-XXXX)';
@@ -787,6 +791,7 @@ COMMENT ON COLUMN permintaan_dosen.purpose IS 'Rincian keperluan lengkap surat';
 COMMENT ON COLUMN permintaan_dosen.activity_date IS 'Tanggal kegiatan dinas';
 COMMENT ON COLUMN permintaan_dosen.needed_by IS 'Batas waktu surat dibutuhkan';
 COMMENT ON COLUMN permintaan_dosen.directed_to IS 'Unit TU tujuan';
+COMMENT ON COLUMN permintaan_dosen.target_academic_unit_id IS 'Unit akademik tujuan penanganan Staff TU (Jurusan/Prodi, ADR 0017)';
 COMMENT ON COLUMN permintaan_dosen.signer_role IS 'Pejabat penandatangan yang diharapkan (Kajur/Kaprodi)';
 COMMENT ON COLUMN permintaan_dosen.requester_note IS 'Catatan tambahan dari dosen pemohon';
 COMMENT ON COLUMN permintaan_dosen.status IS 'Status tiket permintaan';

@@ -263,6 +263,28 @@ class Adr0017JurusanOnlyAndPositionSyncTest {
         $this->assertTrue((int) $affils[0]['academic_unit_id'] === $jurusanId && (int) $affils[0]['is_primary'] === 1, 'Unit utama harus menjadi is_primary=1.');
         $this->assertTrue((int) $affils[1]['academic_unit_id'] === $jurusan2Id && (int) $affils[1]['is_primary'] === 0, 'Jurusan tambahan harus tersimpan dengan is_primary=0.');
 
+        // 2b. Partial update dosen Kaprodi yang label positions.name-nya 'Ketua Program Studi' (tanpa kirim position_prodi_id)
+        $this->db->prepare("UPDATE positions SET name = 'Ketua Program Studi' WHERE academic_unit_id = ? AND lecturer_id = ?")
+            ->execute([$prodiId, $lecturerId]);
+        $partialUpdated = $this->userModel->updateUserWithProfile($userId, [
+            'academic_unit_id' => $jurusanId,
+            'position' => 'Kaprodi',
+            'nidn' => "NIDNPART{$suffix}",
+        ]);
+        $this->assertTrue($partialUpdated, 'Partial update Kaprodi dengan label positions.name Ketua Program Studi harus berhasil.');
+
+        // 2c. Tolak string jabatan bebas saat updateUserWithProfile() pada dosen
+        $rejectedFreeTextOnUpdate = false;
+        try {
+            $this->userModel->updateUserWithProfile($userId, [
+                'academic_unit_id' => $jurusanId,
+                'position' => 'Koordinator Lab Bebas',
+            ]);
+        } catch (UserProfileValidationException $e) {
+            $rejectedFreeTextOnUpdate = isset($e->errors()['position']);
+        }
+        $this->assertTrue($rejectedFreeTextOnUpdate, 'User::updateUserWithProfile harus menolak string jabatan bebas pada field position.');
+
         // 3. Ubah ke Ketua Jurusan & perbarui afiliasi multi-jurusan -> posisi Kaprodi lama dikosongkan, Kajur terisi
         $this->userModel->updateUserWithProfile($userId, [
             'academic_unit_id' => $jurusanId,
