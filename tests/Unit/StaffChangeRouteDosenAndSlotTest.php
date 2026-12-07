@@ -59,6 +59,9 @@ class StaffChangeRouteDosenAndSlotTest {
 
             $this->testChangeRouteSwapSlotsAndPreviewSingleSignAndBulkSignOnRealPdf();
             echo "  [PASS] testChangeRouteSwapSlotsAndPreviewSingleSignAndBulkSignOnRealPdf\n";
+
+            $this->testChangeRouteOnPartiallySignedDocumentPreservesApprovedSlotAndSignsFinal();
+            echo "  [PASS] testChangeRouteOnPartiallySignedDocumentPreservesApprovedSlotAndSignsFinal\n";
         } finally {
             $this->cleanupAll();
         }
@@ -375,6 +378,114 @@ PHP, '.tmp_bulk_multi_dosen_');
         }
         if (!empty($inspSlot1['hasCornerBadge']) || empty($inspSlot1['hasWhiteCoverNearY'])) {
             throw new RuntimeException('Spesimen user 8 (bulk sign) tidak menempel pada koordinat {{ttd_1}} (y=500). Insp: ' . json_encode($inspSlot1));
+        }
+    }
+
+    private function testChangeRouteOnPartiallySignedDocumentPreservesApprovedSlotAndSignsFinal(): void {
+        $specPathRel = 'storage/uploads/signatures/test_sig_partial_' . bin2hex(random_bytes(3)) . '.png';
+        $specPathAbs = BASE_PATH . '/public/' . $specPathRel;
+        $this->tempFiles[] = $specPathAbs;
+        $this->createTestSignaturePng($specPathAbs);
+
+        foreach ([7, 8] as $uid) {
+            $this->ensureLecturerCredential($uid, $specPathRel);
+        }
+
+        $relPdf = 'storage/uploads/documents/test_partial_ubah_alur_' . bin2hex(random_bytes(4)) . '.pdf';
+        $absPdf = BASE_PATH . '/public/' . $relPdf;
+        $this->tempFiles[] = $absPdf;
+        $this->createTestPdfWithMarkers($absPdf, [
+            ['text' => 'SURAT KEPUTUSAN 2 PENANDATANGAN', 'x' => 80, 'y' => 760],
+            ['text' => '{{ttd_1}}', 'x' => 100, 'y' => 500],
+            ['text' => '{{ttd_2}}', 'x' => 360, 'y' => 220],
+            ['text' => '{{qr_verifikasi}}', 'x' => 80, 'y' => 90],
+        ]);
+
+        // Dokumen 2 penandatangan: langkah 1 (Dosen user 7, {{ttd_1}}), langkah 2 (Kajur user 4, {{ttd_2}})
+        $docId = $this->insertTempDocument([
+            'document_type_id'           => 2,
+            'created_by'                 => 1,
+            'applicant_type'             => 'mahasiswa',
+            'applicant_user_id'          => 1,
+            'applicant_academic_unit_id' => 2,
+            'status'                     => 'waiting_signature',
+            'current_step'               => 1,
+            'file_path'                  => $relPdf,
+        ]);
+        $this->insertStep($docId, 0, 1002, 'staff_tu', 'Staff TU (Pemeriksaan Awal)', 'verify', 'approved');
+        $this->insertStep($docId, 1, 7, 'penandatangan', 'Dosen', 'sign', 'pending', '{{ttd_1}}');
+        $this->insertStep($docId, 2, 4, 'penandatangan', 'Kajur', 'sign', 'pending', '{{ttd_2}}');
+
+        // Langkah 1 menandatangani {{ttd_1}} (menutup {{ttd_1}} dengan kotak putih -> masuk hidden_markers)
+        DocumentWorkflow::signStep($docId, 1, 7, '123456', hash('sha256', 'partial-step1-' . $docId), ['decision_note' => 'TTD 1']);
+        $midDoc = $this->documentModel->find($docId);
+        $midPdfAbs = BASE_PATH . '/public/' . ltrim((string) ($midDoc['file_path'] ?? ''), '/');
+        $this->tempFiles[] = $midPdfAbs;
+
+        $discoverMid = PdfSigner::discoverSignatureMarkers($midPdfAbs);
+        if (($discoverMid['status'] ?? '') !== 'success'
+            || !in_array('{{ttd_2}}', $discoverMid['markers'] ?? [], true)
+            || !in_array('{{ttd_1}}', $discoverMid['hidden_markers'] ?? [], true)
+        ) {
+            throw new RuntimeException('Setelah TTD 1, {{ttd_2}} harus visible dan {{ttd_1}} harus masuk hidden_markers. Got: ' . json_encode($discoverMid));
+        }
+
+        // Coba pakai ulang slot {{ttd_1}} (milik langkah approved) pada langkah pending -> harus ditolak 422
+        $reuseApprovedSlotSteps = json_encode([
+            [
+                'step_order'       => 1,
+                'role_label'       => 'Dosen',
+                'verifier_id'      => 8,
+                'action_type'      => 'sign',
+                'signature_marker' => '{{ttd_1}}',
+            ],
+        ]);
+        $resReuse = $this->runChangeRoute($docId, 1002, $reuseApprovedSlotSteps, 'Coba pakai ulang slot approved');
+        if (($resReuse['json']['success'] ?? true) !== false || !str_contains($resReuse['stderr'], 'HTTP_CODE=422')) {
+            throw new RuntimeException('Ubah Alur harus menolak pemakaian ulang slot {{ttd_1}} milik langkah approved. Out: ' . $resReuse['stdout']);
+        }
+
+        // Staff TU mengubah langkah 2 (pending pada {{ttd_2}}) menjadi Dosen user 8 -> harus sukses 200
+        $validPartialUpdateSteps = json_encode([
+            [
+                'step_order'       => 1,
+                'role_label'       => 'Dosen',
+                'verifier_id'      => 8,
+                'action_type'      => 'sign',
+                'signature_marker' => '{{ttd_2}}',
+            ],
+        ]);
+        $resUpdate = $this->runChangeRoute($docId, 1002, $validPartialUpdateSteps, 'Ganti penandatangan ke-2 setelah langkah 1 approved');
+        if (($resUpdate['json']['success'] ?? false) !== true || !str_contains($resUpdate['stderr'], 'HTTP_CODE=200')) {
+            throw new RuntimeException('Ubah Alur pada dokumen sebagian approved harus berhasil. Out: ' . $resUpdate['stdout'] . ' Err: ' . $resUpdate['stderr']);
+        }
+
+        $savedSteps = $this->documentModel->getVerificationSteps($docId);
+        if (($savedSteps[1]['raw_status'] ?? '') !== 'approved'
+            || ($savedSteps[1]['signature_marker'] ?? null) !== '{{ttd_1}}'
+            || ($savedSteps[2]['raw_status'] ?? '') !== 'pending'
+            || (int) ($savedSteps[2]['verifier_id'] ?? 0) !== 8
+            || ($savedSteps[2]['signature_marker'] ?? null) !== '{{ttd_2}}'
+        ) {
+            throw new RuntimeException('Langkah approved {{ttd_1}} harus terkunci dan langkah pending ke-2 berpindah ke user 8 pada {{ttd_2}}. Got: ' . json_encode($savedSteps));
+        }
+
+        // Penandatangan ke-2 (user 8) menandatangani final pada {{ttd_2}}
+        DocumentWorkflow::signStep($docId, 2, 8, '123456', hash('sha256', 'partial-step2-' . $docId), ['decision_note' => 'TTD 2 Final']);
+        $finalDoc = $this->documentModel->find($docId);
+        if (($finalDoc['status'] ?? '') !== 'signed') {
+            throw new RuntimeException('Dokumen harus berstatus signed setelah penandatangan ke-2 menandatangani final.');
+        }
+
+        $finalPdfAbs = BASE_PATH . '/public/' . ltrim((string) ($finalDoc['file_path'] ?? ''), '/');
+        $this->tempFiles[] = $finalPdfAbs;
+        $insp1 = $this->inspectStampedPdf($finalPdfAbs, 500.0);
+        $insp2 = $this->inspectStampedPdf($finalPdfAbs, 220.0);
+        if (!empty($insp1['hasCornerBadge']) || empty($insp1['hasWhiteCoverNearY'])) {
+            throw new RuntimeException('Spesimen penandatangan 1 harus tetap menempel di {{ttd_1}} (y=500). Insp: ' . json_encode($insp1));
+        }
+        if (!empty($insp2['hasCornerBadge']) || empty($insp2['hasWhiteCoverNearY'])) {
+            throw new RuntimeException('Spesimen penandatangan 2 harus menempel di {{ttd_2}} (y=220). Insp: ' . json_encode($insp2));
         }
     }
 

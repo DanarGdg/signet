@@ -209,6 +209,7 @@ class DocumentActionController extends Controller {
         $approvedStepIds = [];
         $existingMarkerById = [];
         $usedSignMarkers = [];
+        $approvedSignMarkers = [];
         $usedStructuralPositions = [];
         foreach ($existingSteps as $exStep) {
             if (($exStep['role_type'] ?? '') === 'staff_tu' || (int) ($exStep['step_order'] ?? 0) === 0) {
@@ -225,6 +226,7 @@ class DocumentActionController extends Controller {
                     $approvedMarker = trim((string) ($exStep['signature_marker'] ?? ''));
                     if ($approvedMarker !== '') {
                         $usedSignMarkers[$approvedMarker] = true;
+                        $approvedSignMarkers[] = $approvedMarker;
                     }
                 }
                 $exRoleLabel = trim((string) ($exStep['role_label'] ?? ''));
@@ -233,6 +235,25 @@ class DocumentActionController extends Controller {
                     if ($exMatched !== null && empty($exMatched['is_functional']) && !empty($exMatched['position_id'])) {
                         $usedStructuralPositions['pos:' . (int) $exMatched['position_id']] = true;
                     }
+                }
+            }
+        }
+
+        // Pindai penanda pada berkas PDF aktif (bila tersedia di disk) untuk mengetahui slot visible & hidden
+        $visiblePdfSignMarkers = [];
+        $hiddenPdfSignMarkers = [];
+        $hasPdfSignMarkers = false;
+        $absPdfPath = \App\Services\DocumentWorkflow::resolveStoredFilePath((string) ($doc['file_path'] ?? ''));
+        if ($absPdfPath !== null && is_file($absPdfPath)) {
+            $scan = \App\Helpers\PdfSigner::discoverSignatureMarkers($absPdfPath);
+            if (($scan['status'] ?? '') === 'success') {
+                foreach (($scan['markers'] ?? []) as $token) {
+                    $visiblePdfSignMarkers[$token] = true;
+                    $hasPdfSignMarkers = true;
+                }
+                foreach (($scan['hidden_markers'] ?? []) as $token) {
+                    $hiddenPdfSignMarkers[$token] = true;
+                    $hasPdfSignMarkers = true;
                 }
             }
         }
@@ -336,19 +357,47 @@ class DocumentActionController extends Controller {
                         $signatureMarker = $rawMarker;
                     } else {
                         $stepId = !empty($st['id']) ? (int) $st['id'] : 0;
-                        $preserved = ($stepId > 0 && isset($existingMarkerById[$stepId]) && !isset($usedSignMarkers[$existingMarkerById[$stepId]]))
+                        $preserved = ($stepId > 0
+                            && isset($existingMarkerById[$stepId])
+                            && !isset($usedSignMarkers[$existingMarkerById[$stepId]])
+                            && !isset($hiddenPdfSignMarkers[$existingMarkerById[$stepId]]))
                             ? $existingMarkerById[$stepId]
                             : '';
                         if ($preserved !== '') {
                             $signatureMarker = $preserved;
                         } else {
-                            while (isset($usedSignMarkers['{{ttd_' . $nextAutoMarkerIndex . '}}'])) {
+                            $assignedFromVisible = '';
+                            if ($hasPdfSignMarkers && !empty($visiblePdfSignMarkers)) {
+                                foreach (array_keys($visiblePdfSignMarkers) as $visMarker) {
+                                    if (!isset($usedSignMarkers[$visMarker]) && !isset($hiddenPdfSignMarkers[$visMarker])) {
+                                        $assignedFromVisible = $visMarker;
+                                        break;
+                                    }
+                                }
+                            }
+                            if ($assignedFromVisible !== '') {
+                                $signatureMarker = $assignedFromVisible;
+                            } else {
+                                while (isset($usedSignMarkers['{{ttd_' . $nextAutoMarkerIndex . '}}'])
+                                    || isset($hiddenPdfSignMarkers['{{ttd_' . $nextAutoMarkerIndex . '}}'])) {
+                                    $nextAutoMarkerIndex++;
+                                }
+                                $signatureMarker = '{{ttd_' . $nextAutoMarkerIndex . '}}';
                                 $nextAutoMarkerIndex++;
                             }
-                            $signatureMarker = '{{ttd_' . $nextAutoMarkerIndex . '}}';
-                            $nextAutoMarkerIndex++;
                         }
                     }
+
+                    // Validasi langkah pending terhadap slot PDF yang masih visible (langkah approved tidak divalidasi ulang)
+                    if ($hasPdfSignMarkers && !isset($visiblePdfSignMarkers[$signatureMarker])) {
+                        if (isset($hiddenPdfSignMarkers[$signatureMarker])) {
+                            $this->respond($request, $response, false, "Slot penanda {$signatureMarker} pada berkas PDF sudah terpakai/tertutup dan tidak dapat digunakan untuk langkah pending.", 422, [], 'danger', '/staff/queue/detail/' . $docId);
+                            return;
+                        }
+                        $this->respond($request, $response, false, "Slot penanda {$signatureMarker} tidak ditemukan atau tidak lagi terlihat pada berkas PDF aktif.", 422, [], 'danger', '/staff/queue/detail/' . $docId);
+                        return;
+                    }
+
                     $usedSignMarkers[$signatureMarker] = true;
                 }
 
@@ -375,12 +424,19 @@ class DocumentActionController extends Controller {
         }
 
         // Validasi ketat kecocokan 1-ke-1 terhadap slot penanda aktual pada berkas PDF aktif (ADR-0016)
+        $pendingSignMarkers = [];
+        foreach ($normalizedSteps as $nStep) {
+            if (($nStep['action_type'] ?? '') === 'sign' && !empty($nStep['signature_marker'])) {
+                $pendingSignMarkers[] = (string) $nStep['signature_marker'];
+            }
+        }
         try {
             DocumentWorkflow::validatePdfSignatureMarkers(
                 (string) ($doc['file_path'] ?? ''),
-                array_keys($usedSignMarkers),
-                count($usedSignMarkers),
-                requireAllPdfMarkersBound: false
+                $pendingSignMarkers,
+                $approvedSignMarkers,
+                requireAllPdfMarkersBound: false,
+                failClosedOnMissingPdf: false
             );
         } catch (\RuntimeException $e) {
             $this->respond($request, $response, false, $e->getMessage(), 422, [], 'danger', '/staff/queue/detail/' . $docId);
