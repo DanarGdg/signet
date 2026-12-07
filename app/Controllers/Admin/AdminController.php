@@ -263,45 +263,33 @@ class AdminController extends Controller {
             return;
         }
 
-        $prodis = $jurusanId > 0
-            ? array_values(array_filter(
-                $this->unitModel->getProdisByJurusan($jurusanId),
-                static fn (array $unit): bool => (int) ($unit['is_active'] ?? 0) === 1
-            ))
-            : [];
-        $prodiId = max(0, (int) $request->input('prodi_id', 0));
-        if ($prodiId > 0 && !in_array($prodiId, array_map(static fn (array $unit): int => (int) $unit['id'], $prodis), true)) {
-            $prodiId = 0;
-        }
         $status = (string) $request->input('status', 'semua');
         if (!in_array($status, ['semua', 'aktif', 'nonaktif'], true)) {
             $status = 'semua';
         }
         $search = trim((string) $request->input('search', ''));
         $dosenList = $jurusanId > 0
-            ? $this->userModel->getAllUsersWithProfiles('dosen', $prodiId > 0 ? $prodiId : $jurusanId, $status, $search)
+            ? $this->userModel->getAllUsersWithProfiles('dosen', $jurusanId, $status, $search)
             : [];
         $pagination = $this->paginate($dosenList, (int) $request->input('page', 1), 20);
         $formState = $this->consumePenggunaFormState();
-        $returnTo = $this->penggunaReturnTo($request->getPath() . '?' . http_build_query($request->query()));
+        $queryWithoutProdi = array_diff_key($request->query(), ['prodi_id' => true]);
+        $returnTo = $this->penggunaReturnTo($request->getPath() . ($queryWithoutProdi !== [] ? '?' . http_build_query($queryWithoutProdi) : ''));
 
         $this->render('admin.pengguna-dosen', array_merge([
-            'title'         => 'Dosen',
-            'jurusans'      => $jurusans,
-            'selectedJurusan' => $selectedJurusan,
+            'title'            => 'Dosen',
+            'jurusans'         => $jurusans,
+            'selectedJurusan'  => $selectedJurusan,
             'currentJurusanId' => $jurusanId,
-            'prodis'        => $prodis,
-            'currentProdiId' => $prodiId,
-            'users'         => $pagination['items'],
-            'pagination'    => $pagination,
-            'units'         => $this->unitModel->getActiveUnitsWithLecturerRoleStatus(),
-            'currentUnitId' => $prodiId,
-            'currentStatus' => $status,
-            'currentSearch' => $search,
-            'totalDosen'    => count($dosenList),
-            'returnTo'      => $returnTo,
-            'stylesheets'   => ['css/admin-pengguna.css'],
-            'scripts'       => ['js/admin-pengguna.js'],
+            'users'            => $pagination['items'],
+            'pagination'       => $pagination,
+            'units'            => $this->unitModel->getActiveUnitsWithLecturerRoleStatus(),
+            'currentStatus'    => $status,
+            'currentSearch'    => $search,
+            'totalDosen'       => count($dosenList),
+            'returnTo'         => $returnTo,
+            'stylesheets'      => ['css/admin-pengguna.css'],
+            'scripts'          => ['js/admin-pengguna.js'],
         ], $formState), 'admin');
     }
 

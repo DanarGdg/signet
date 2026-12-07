@@ -136,16 +136,48 @@
                 collaborationSelect
             );
         } else if (page && page.dataset.userType === 'dosen') {
-            var affiliationSelect = document.getElementById('editDosenAffiliations');
+            var lecturerId = user.lecturer_id ? String(user.lecturer_id) : '';
+            form.dataset.lecturerId = lecturerId;
+
+            var positionSelect = document.getElementById('editUserPosition');
+            var unitSelect = document.getElementById('editUserUnit');
+            var prodiGroup = document.getElementById('editDosenPositionProdiGroup');
+            var prodiSelect = document.getElementById('editDosenPositionProdi');
+            var normalizedPosition = normalizeLecturerPosition(user.structural_position_name || user.position);
+
+            if (positionSelect) {
+                positionSelect.value = normalizedPosition;
+            }
+            if (unitSelect) {
+                unitSelect.value = user.academic_unit_id != null ? String(user.academic_unit_id) : '';
+            }
+            if (prodiSelect) {
+                prodiSelect.value = normalizedPosition === 'Kaprodi' && user.structural_position_unit_id
+                    ? String(user.structural_position_unit_id)
+                    : '';
+            }
+
+            syncLecturerPositionFields({
+                positionSelect: positionSelect,
+                unitSelect: unitSelect,
+                prodiGroup: prodiGroup,
+                prodiSelect: prodiSelect,
+                currentLecturerId: lecturerId,
+            });
+
+            var affiliationContainer = document.getElementById('editDosenAffiliations');
             var affiliationIds = String(user.lecturer_affiliation_ids || '')
                 .split(',')
                 .filter(function (id) { return id !== ''; });
-            if (affiliationSelect) {
-                Array.prototype.forEach.call(affiliationSelect.options, function (option) {
-                    option.selected = String(option.value) !== String(user.academic_unit_id)
-                        && affiliationIds.indexOf(String(option.value)) !== -1;
-                });
-                filterLecturerAffiliations(document.getElementById('editUserUnit'), affiliationSelect);
+            if (affiliationContainer) {
+                Array.prototype.forEach.call(
+                    affiliationContainer.querySelectorAll('input[type="checkbox"]'),
+                    function (checkbox) {
+                        checkbox.checked = String(checkbox.value) !== String(user.academic_unit_id)
+                            && affiliationIds.indexOf(String(checkbox.value)) !== -1;
+                    }
+                );
+                filterLecturerAffiliations(unitSelect, affiliationContainer);
             }
         }
 
@@ -279,87 +311,163 @@
         updateUnits();
     }
 
-    function setupLecturerPositionOptions() {
-        var unitSelect = document.getElementById('addDosenUnit');
-        var positionSelect = document.getElementById('addDosenPosition');
-        var unitLabel = document.getElementById('addDosenUnitLabel');
-        if (!unitSelect || !positionSelect) {
-            return;
-        }
-
-        function updateOptions() {
-            var position = positionSelect.value;
-            var unitType = position === 'Ketua Jurusan' ? 'jurusan' : (position === 'Kaprodi' ? 'prodi' : '');
-            var roleSlot = position === 'Ketua Jurusan' ? 'kajur' : (position === 'Kaprodi' ? 'kaprodi' : '');
-            var selectedUnit = unitSelect.value;
-            var selectedUnitAvailable = false;
-
-            Array.prototype.forEach.call(unitSelect.options, function (option) {
-                if (!option.value) {
-                    return;
-                }
-
-                var matches = !unitType || option.getAttribute('data-unit-type') === unitType;
-                if (matches && roleSlot) {
-                    matches = option.getAttribute('data-has-' + roleSlot) === '0';
-                }
-                option.hidden = !matches;
-                option.disabled = !matches;
-                if (matches && String(option.value) === String(selectedUnit)) {
-                    selectedUnitAvailable = true;
-                }
-            });
-
-            if (!selectedUnitAvailable) {
-                unitSelect.value = '';
-            }
-
-            if (unitLabel) {
-                unitLabel.textContent = position === 'Ketua Jurusan'
-                    ? 'Jurusan *'
-                    : (position === 'Kaprodi' ? 'Program Studi *' : 'Unit homebase *');
-            }
-        }
-
-        positionSelect.addEventListener('change', updateOptions);
-        unitSelect.addEventListener('change', updateOptions);
-        updateOptions();
-    }
-
-    function filterLecturerAffiliations(primaryUnitSelect, affiliationSelect) {
-        if (!primaryUnitSelect || !affiliationSelect) {
-            return;
-        }
-
-        Array.prototype.forEach.call(affiliationSelect.options, function (option) {
-            var isPrimary = String(option.value) === String(primaryUnitSelect.value);
-            option.hidden = isPrimary;
-            option.disabled = isPrimary;
-            if (isPrimary) {
-                option.selected = false;
-            }
+    function matchesRolePrefix(normalized, prefixes) {
+        return prefixes.some(function (prefix) {
+            return normalized === prefix || normalized.indexOf(prefix + ' ') === 0;
         });
     }
 
-    function setupLecturerAffiliations() {
-        var addPrimaryUnit = document.getElementById('addDosenUnit');
-        var addAffiliations = document.getElementById('addDosenAffiliations');
-        var editPrimaryUnit = document.getElementById('editUserUnit');
-        var editAffiliations = document.getElementById('editDosenAffiliations');
+    function normalizeLecturerPosition(rawPosition) {
+        var normalized = String(rawPosition || '').trim().toLowerCase();
+        if (matchesRolePrefix(normalized, ['kajur', 'ketua jurusan', 'kepala jurusan'])) {
+            return 'Ketua Jurusan';
+        }
+        if (matchesRolePrefix(normalized, ['sekjur', 'sekretaris jurusan'])) {
+            return 'Sekretaris Jurusan';
+        }
+        if (matchesRolePrefix(normalized, ['kaprodi', 'ketua prodi', 'ketua program studi', 'kepala prodi', 'kepala program studi'])) {
+            return 'Kaprodi';
+        }
+        return 'Dosen Pengajar';
+    }
 
-        if (addPrimaryUnit && addAffiliations) {
-            addPrimaryUnit.addEventListener('change', function () {
-                filterLecturerAffiliations(addPrimaryUnit, addAffiliations);
-            });
-            filterLecturerAffiliations(addPrimaryUnit, addAffiliations);
+    function filterSlotSelect(selectElement, isAllowed) {
+        var selectedValue = String(selectElement.value || '');
+        var selectedAvailable = false;
+
+        Array.prototype.forEach.call(selectElement.options, function (option) {
+            if (!option.value) {
+                return;
+            }
+            var allowed = isAllowed(option);
+            option.hidden = !allowed;
+            option.disabled = !allowed;
+            if (allowed && String(option.value) === selectedValue) {
+                selectedAvailable = true;
+            }
+        });
+
+        if (!selectedAvailable) {
+            selectElement.value = '';
+        }
+    }
+
+    function isSlotAvailableForLecturer(option, slotName, currentLecturerId) {
+        var isOccupied = option.getAttribute('data-has-' + slotName) === '1';
+        var ownerId = String(option.getAttribute('data-' + slotName + '-lecturer-id') || '');
+        return !isOccupied || (currentLecturerId !== '' && ownerId === currentLecturerId);
+    }
+
+    function syncLecturerPositionFields(config) {
+        var positionSelect = config.positionSelect;
+        var unitSelect = config.unitSelect;
+        var prodiGroup = config.prodiGroup;
+        var prodiSelect = config.prodiSelect;
+        var currentLecturerId = String(config.currentLecturerId || '');
+
+        if (!positionSelect || !unitSelect) {
+            return;
         }
 
-        if (editPrimaryUnit && editAffiliations) {
-            editPrimaryUnit.addEventListener('change', function () {
-                filterLecturerAffiliations(editPrimaryUnit, editAffiliations);
-            });
-            filterLecturerAffiliations(editPrimaryUnit, editAffiliations);
+        var position = positionSelect.value;
+        var roleSlot = position === 'Ketua Jurusan'
+            ? 'kajur'
+            : (position === 'Sekretaris Jurusan' ? 'sekjur' : '');
+
+        filterSlotSelect(unitSelect, function (option) {
+            return !roleSlot || isSlotAvailableForLecturer(option, roleSlot, currentLecturerId);
+        });
+
+        if (!prodiGroup || !prodiSelect) {
+            return;
         }
+
+        var isKaprodi = position === 'Kaprodi';
+        prodiGroup.hidden = !isKaprodi;
+        prodiSelect.disabled = !isKaprodi;
+        prodiSelect.required = isKaprodi;
+
+        if (!isKaprodi) {
+            prodiSelect.value = '';
+            return;
+        }
+
+        var selectedJurusanId = String(unitSelect.value || '');
+        filterSlotSelect(prodiSelect, function (option) {
+            var matchesParent = selectedJurusanId !== ''
+                && String(option.getAttribute('data-parent-id') || '') === selectedJurusanId;
+            return matchesParent && isSlotAvailableForLecturer(option, 'kaprodi', currentLecturerId);
+        });
+    }
+
+    function filterLecturerAffiliations(primaryUnitSelect, affiliationContainer) {
+        if (!primaryUnitSelect || !affiliationContainer) {
+            return;
+        }
+
+        var primaryId = String(primaryUnitSelect.value || '');
+        Array.prototype.forEach.call(
+            affiliationContainer.querySelectorAll('[data-affiliation-item]'),
+            function (item) {
+                var checkbox = item.querySelector('input[type="checkbox"]');
+                if (!checkbox) {
+                    return;
+                }
+                var isPrimary = primaryId !== '' && String(checkbox.value) === primaryId;
+                item.hidden = isPrimary;
+                checkbox.disabled = isPrimary;
+                if (isPrimary) {
+                    checkbox.checked = false;
+                }
+            }
+        );
+    }
+
+    function setupLecturerForm(config) {
+        var form = document.getElementById(config.formId);
+        var positionSelect = document.getElementById(config.positionId);
+        var unitSelect = document.getElementById(config.unitId);
+        var prodiGroup = document.getElementById(config.prodiGroupId);
+        var prodiSelect = document.getElementById(config.prodiId);
+        var affiliationContainer = document.getElementById(config.affiliationsId);
+
+        if (!positionSelect || !unitSelect) {
+            return;
+        }
+
+        function sync() {
+            syncLecturerPositionFields({
+                positionSelect: positionSelect,
+                unitSelect: unitSelect,
+                prodiGroup: prodiGroup,
+                prodiSelect: prodiSelect,
+                currentLecturerId: form ? (form.dataset.lecturerId || '') : '',
+            });
+            filterLecturerAffiliations(unitSelect, affiliationContainer);
+        }
+
+        positionSelect.addEventListener('change', sync);
+        unitSelect.addEventListener('change', sync);
+        sync();
+    }
+
+    function setupLecturerForms() {
+        setupLecturerForm({
+            formId: 'formAddUser',
+            positionId: 'addDosenPosition',
+            unitId: 'addDosenUnit',
+            prodiGroupId: 'addDosenPositionProdiGroup',
+            prodiId: 'addDosenPositionProdi',
+            affiliationsId: 'addDosenAffiliations',
+        });
+        setupLecturerForm({
+            formId: 'formEditUser',
+            positionId: 'editUserPosition',
+            unitId: 'editUserUnit',
+            prodiGroupId: 'editDosenPositionProdiGroup',
+            prodiId: 'editDosenPositionProdi',
+            affiliationsId: 'editDosenAffiliations',
+        });
     }
 
     document.addEventListener('click', function (event) {
@@ -446,8 +554,7 @@
         var editCollaboration = document.getElementById('editStudentCollaboration');
 
         setupStaffAssignmentFilter();
-        setupLecturerPositionOptions();
-        setupLecturerAffiliations();
+        setupLecturerForms();
 
         if (addSemester && addClass) {
             updateStudentClasses(addSemester, addClass, addClass.getAttribute('data-initial-class'), addProdi, addCollaboration);

@@ -10,24 +10,61 @@ $currentSearch = isset($currentSearch) ? (string) $currentSearch : '';
 $totalDosen = isset($totalDosen) ? (int) $totalDosen : 0;
 $units = isset($units) && is_array($units) ? $units : [];
 $jurusans = isset($jurusans) && is_array($jurusans) ? $jurusans : [];
-$prodis = isset($prodis) && is_array($prodis) ? $prodis : [];
 $selectedJurusan = isset($selectedJurusan) && is_array($selectedJurusan) ? $selectedJurusan : null;
 $currentJurusanId = isset($currentJurusanId) ? (int) $currentJurusanId : 0;
-$currentProdiId = isset($currentProdiId) ? (int) $currentProdiId : 0;
 $users = isset($users) && is_array($users) ? $users : [];
+$jurusanUnits = array_values(array_filter(
+    $units,
+    static fn (array $unit): bool => ($unit['type'] ?? '') === 'jurusan'
+));
+$prodiUnits = array_values(array_filter(
+    $units,
+    static fn (array $unit): bool => ($unit['type'] ?? '') === 'prodi'
+));
+$normalizePosition = static function (string $raw): string {
+    $lower = strtolower(trim($raw));
+    foreach (['kajur', 'ketua jurusan', 'kepala jurusan'] as $prefix) {
+        if ($lower === $prefix || str_starts_with($lower, $prefix . ' ')) {
+            return 'Ketua Jurusan';
+        }
+    }
+    foreach (['sekjur', 'sekretaris jurusan'] as $prefix) {
+        if ($lower === $prefix || str_starts_with($lower, $prefix . ' ')) {
+            return 'Sekretaris Jurusan';
+        }
+    }
+    foreach (['kaprodi', 'ketua prodi', 'ketua program studi', 'kepala prodi', 'kepala program studi'] as $prefix) {
+        if ($lower === $prefix || str_starts_with($lower, $prefix . ' ')) {
+            return 'Kaprodi';
+        }
+    }
+    return 'Dosen Pengajar';
+};
 $basePath = $currentJurusanId > 0 ? '/admin/pengguna/dosen/' . $currentJurusanId : '/admin/pengguna/dosen';
 $isDetail = $selectedJurusan !== null;
 $page = (int) ($pagination['page'] ?? 1);
 $pages = (int) ($pagination['pages'] ?? 1);
 $addInput = $formMode === 'add' ? $oldInput : [];
 $editInput = $formMode === 'edit' ? $oldInput : [];
+$editLecturerId = 0;
+if ($editInput !== [] && isset($editInput['id'])) {
+    $editUserId = (int) $editInput['id'];
+    foreach ($users as $candidateUser) {
+        if ((int) ($candidateUser['id'] ?? 0) === $editUserId) {
+            $editLecturerId = (int) ($candidateUser['lecturer_id'] ?? 0);
+            break;
+        }
+    }
+}
+$addPosition = $normalizePosition((string) ($addInput['position'] ?? 'Dosen Pengajar'));
+$editPosition = $normalizePosition((string) ($editInput['position'] ?? 'Dosen Pengajar'));
+$addAffiliationIds = array_map('strval', (array) ($addInput['affiliation_unit_ids'] ?? []));
 $editAffiliationIds = array_map('strval', (array) ($editInput['affiliation_unit_ids'] ?? []));
 $fieldError = static function (string $field) use ($formErrors): string {
     return isset($formErrors[$field]) ? '<span class="admin-user-field-error">' . e((string) $formErrors[$field]) . '</span>' : '';
 };
-$pageUrl = static function (int $number) use ($basePath, $currentStatus, $currentProdiId, $currentSearch): string {
+$pageUrl = static function (int $number) use ($basePath, $currentStatus, $currentSearch): string {
     $query = array_filter([
-        'prodi_id' => $currentProdiId > 0 ? $currentProdiId : null,
         'status' => $currentStatus !== 'semua' ? $currentStatus : null,
         'search' => $currentSearch !== '' ? $currentSearch : null,
         'page' => $number > 1 ? $number : null,
@@ -86,15 +123,6 @@ $resetAction = isset($oldInput['id']) ? base_url('/admin/pengguna/' . (int) $old
                 <input type="search" name="search" value="<?= e($currentSearch) ?>" placeholder="Cari nama, NIP, NIDN, atau email">
             </label>
             <label>
-                <span class="admin-user-sr-only">Program Studi</span>
-                <select class="admin-filter-select" name="prodi_id" aria-label="Filter Program Studi">
-                    <option value="0">Semua Program Studi</option>
-                    <?php foreach ($prodis as $prodi): ?>
-                        <option value="<?= (int) $prodi['id'] ?>" <?= $currentProdiId === (int) $prodi['id'] ? 'selected' : '' ?>><?= e($prodi['name']) ?></option>
-                    <?php endforeach; ?>
-                </select>
-            </label>
-            <label>
                 <span class="admin-user-sr-only">Status akun</span>
                 <select class="admin-filter-select" name="status" aria-label="Filter status">
                     <option value="semua" <?= $currentStatus === 'semua' ? 'selected' : '' ?>>Semua status</option>
@@ -108,7 +136,7 @@ $resetAction = isset($oldInput['id']) ? base_url('/admin/pengguna/' . (int) $old
         <div class="admin-table-responsive">
             <table class="admin-table">
                 <thead>
-                    <tr><th>NIP / NIDN</th><th>Nama dosen</th><th>Email</th><th>Homebase / Afiliasi</th><th>Jabatan</th><th>Status</th><th>Aksi</th></tr>
+                    <tr><th>NIP / NIDN</th><th>Nama dosen</th><th>Email</th><th>Homebase / Afiliasi</th><th>Jabatan Struktural</th><th>Status</th><th>Aksi</th></tr>
                 </thead>
                 <tbody>
                     <?php foreach ($users as $user): ?>
@@ -122,7 +150,20 @@ $resetAction = isset($oldInput['id']) ? base_url('/admin/pengguna/' . (int) $old
                                     <span class="admin-table-sub">Mengajar: <?= e(str_replace("\n", ', ', (string) $user['lecturer_affiliations_text'])) ?></span>
                                 <?php endif; ?>
                             </td>
-                            <td><?= e($user['position'] ?? '-') ?></td>
+                            <?php
+                            $rawPosition = trim((string) ($user['structural_position_name'] ?? ''));
+                            if ($rawPosition === '') {
+                                $rawPosition = trim((string) ($user['position'] ?? ''));
+                            }
+                            $displayPosition = $rawPosition !== '' ? $normalizePosition($rawPosition) : '-';
+                            $structuralUnitName = trim((string) ($user['structural_position_unit_name'] ?? ''));
+                            ?>
+                            <td>
+                                <?= e($displayPosition) ?>
+                                <?php if ($displayPosition === 'Kaprodi' && $structuralUnitName !== ''): ?>
+                                    <span class="admin-table-sub">Prodi: <?= e($structuralUnitName) ?></span>
+                                <?php endif; ?>
+                            </td>
                             <td><span class="admin-badge <?= (int) $user['is_active'] === 1 ? 'admin-badge--active' : 'admin-badge--inactive' ?>"><?= (int) $user['is_active'] === 1 ? 'Aktif' : 'Nonaktif' ?></span></td>
                             <td>
                                 <div class="admin-user-actions">
@@ -170,34 +211,62 @@ $resetAction = isset($oldInput['id']) ? base_url('/admin/pengguna/' . (int) $old
                 <div class="admin-form-grid">
                     <label class="admin-form-group"><span class="admin-form-label">Jabatan *</span>
                         <select class="admin-form-select" id="addDosenPosition" name="position" required>
-                            <option value="Ketua Jurusan" <?= ($addInput['position'] ?? '') === 'Ketua Jurusan' || ($addInput['position'] ?? '') === 'Kajur' ? 'selected' : '' ?>>Ketua Jurusan</option>
-                            <option value="Kaprodi" <?= ($addInput['position'] ?? '') === 'Kaprodi' ? 'selected' : '' ?>>Kaprodi</option>
-                            <option value="Dosen Pengajar" <?= ($addInput['position'] ?? 'Dosen Pengajar') === 'Dosen Pengajar' ? 'selected' : '' ?>>Dosen Pengajar</option>
+                            <option value="Dosen Pengajar" <?= $addPosition === 'Dosen Pengajar' ? 'selected' : '' ?>>Dosen Pengajar</option>
+                            <option value="Ketua Jurusan" <?= $addPosition === 'Ketua Jurusan' ? 'selected' : '' ?>>Ketua Jurusan</option>
+                            <option value="Sekretaris Jurusan" <?= $addPosition === 'Sekretaris Jurusan' ? 'selected' : '' ?>>Sekretaris Jurusan</option>
+                            <option value="Kaprodi" <?= $addPosition === 'Kaprodi' ? 'selected' : '' ?>>Kaprodi</option>
                         </select><?= $fieldError('position') ?>
-                        <span class="admin-form-help">Setiap Jurusan hanya memiliki satu Ketua Jurusan dan setiap Prodi satu Kaprodi.</span>
+                        <span class="admin-form-help">Setiap Jurusan hanya memiliki satu Ketua Jurusan &amp; Sekretaris Jurusan, dan setiap Prodi satu Kaprodi.</span>
                     </label>
                     <label class="admin-form-group"><span class="admin-form-label" id="addDosenUnitLabel">Unit homebase *</span>
                         <select class="admin-form-select" id="addDosenUnit" name="academic_unit_id" required>
-                            <option value="">Pilih unit</option>
-                            <?php foreach ($units as $unit): ?>
-                                <option value="<?= (int) $unit['id'] ?>" data-unit-type="<?= e($unit['type']) ?>" data-has-kajur="<?= (int) $unit['has_kajur'] ?>" data-has-kaprodi="<?= (int) $unit['has_kaprodi'] ?>" <?= (int) ($addInput['academic_unit_id'] ?? 0) === (int) $unit['id'] ? 'selected' : '' ?>><?= e($unit['name']) ?></option>
+                            <option value="">Pilih Jurusan</option>
+                            <?php foreach ($jurusanUnits as $unit): ?>
+                                <option value="<?= (int) $unit['id'] ?>"
+                                        data-unit-type="jurusan"
+                                        data-has-kajur="<?= (int) ($unit['has_kajur'] ?? 0) ?>"
+                                        data-kajur-lecturer-id="<?= (int) ($unit['kajur_lecturer_id'] ?? 0) ?>"
+                                        data-has-sekjur="<?= (int) ($unit['has_sekjur'] ?? 0) ?>"
+                                        data-sekjur-lecturer-id="<?= (int) ($unit['sekjur_lecturer_id'] ?? 0) ?>"
+                                        <?= (int) ($addInput['academic_unit_id'] ?? $currentJurusanId) === (int) $unit['id'] ? 'selected' : '' ?>><?= e($unit['name']) ?></option>
                             <?php endforeach; ?>
                         </select><?= $fieldError('academic_unit_id') ?>
+                    </label>
+                    <label class="admin-form-group admin-form-group--full" id="addDosenPositionProdiGroup" <?= $addPosition === 'Kaprodi' ? '' : 'hidden' ?>>
+                        <span class="admin-form-label">Program Studi yang Dipimpin *</span>
+                        <select class="admin-form-select" id="addDosenPositionProdi" name="position_prodi_id" <?= $addPosition === 'Kaprodi' ? 'required' : 'disabled' ?>>
+                            <option value="">Pilih Program Studi</option>
+                            <?php foreach ($prodiUnits as $unit): ?>
+                                <option value="<?= (int) $unit['id'] ?>"
+                                        data-parent-id="<?= (int) ($unit['parent_id'] ?? 0) ?>"
+                                        data-has-kaprodi="<?= (int) ($unit['has_kaprodi'] ?? 0) ?>"
+                                        data-kaprodi-lecturer-id="<?= (int) ($unit['kaprodi_lecturer_id'] ?? 0) ?>"
+                                        <?= (int) ($addInput['position_prodi_id'] ?? 0) === (int) $unit['id'] ? 'selected' : '' ?>><?= e($unit['name']) ?></option>
+                            <?php endforeach; ?>
+                        </select><?= $fieldError('position_prodi_id') ?>
+                        <span class="admin-form-help">Hanya menampilkan Program Studi aktif di bawah Jurusan homebase yang slot Kaprodi-nya masih tersedia.</span>
                     </label>
                     <label class="admin-form-group"><span class="admin-form-label">Nama lengkap *</span><input class="admin-form-input" name="name" required value="<?= e($addInput['name'] ?? '') ?>"><?= $fieldError('name') ?></label>
                     <label class="admin-form-group"><span class="admin-form-label">Email *</span><input class="admin-form-input" type="email" name="email" required value="<?= e($addInput['email'] ?? '') ?>"><?= $fieldError('email') ?></label>
                     <label class="admin-form-group"><span class="admin-form-label">NIP *</span><input class="admin-form-input" name="nim_nip" required value="<?= e($addInput['nim_nip'] ?? '') ?>"><?= $fieldError('nim_nip') ?></label>
                     <label class="admin-form-group"><span class="admin-form-label">NIDN</span><input class="admin-form-input" name="nidn" value="<?= e($addInput['nidn'] ?? '') ?>"><?= $fieldError('nidn') ?></label>
-                    <label class="admin-form-group"><span class="admin-form-label">Afiliasi mengajar tambahan</span>
-                        <select class="admin-form-select" id="addDosenAffiliations" name="affiliation_unit_ids[]" multiple size="4">
-                            <?php foreach ($units as $unit): ?>
-                                <?php if ($unit['type'] === 'jurusan'): ?>
-                                    <option value="<?= (int) $unit['id'] ?>" <?= in_array((string) $unit['id'], array_map('strval', (array) ($addInput['affiliation_unit_ids'] ?? [])), true) ? 'selected' : '' ?>><?= e($unit['name']) ?> (Jurusan)</option>
-                                <?php endif; ?>
+                    <div class="admin-form-group admin-form-group--full">
+                        <span class="admin-form-label">Afiliasi mengajar tambahan</span>
+                        <div class="admin-checkbox-list admin-affiliation-checkbox-list" id="addDosenAffiliations" role="group" aria-label="Afiliasi mengajar tambahan">
+                            <?php foreach ($jurusanUnits as $unit): ?>
+                                <?php $unitId = (int) $unit['id']; ?>
+                                <label class="admin-checkbox-item" data-affiliation-item="<?= $unitId ?>">
+                                    <input type="checkbox"
+                                           name="affiliation_unit_ids[]"
+                                           value="<?= $unitId ?>"
+                                           <?= $unitId !== (int) ($addInput['academic_unit_id'] ?? $currentJurusanId) && in_array((string) $unitId, $addAffiliationIds, true) ? 'checked' : '' ?>>
+                                    <span><?= e($unit['name']) ?></span>
+                                </label>
                             <?php endforeach; ?>
-                        </select><?= $fieldError('affiliation_unit_ids') ?>
+                        </div>
+                        <?= $fieldError('affiliation_unit_ids') ?>
                         <span class="admin-form-help">Pilih satu atau beberapa Jurusan tempat dosen juga mengajar. Homebase otomatis menjadi afiliasi utama.</span>
-                    </label>
+                    </div>
                     <label class="admin-form-group"><span class="admin-form-label">Nomor telepon</span><input class="admin-form-input" name="phone" value="<?= e($addInput['phone'] ?? '') ?>"><?= $fieldError('phone') ?></label>
                     <label class="admin-form-group"><span class="admin-form-label">Kata sandi</span><input class="admin-form-input" type="password" name="password" autocomplete="new-password"><span class="admin-form-help">Kosongkan untuk menggunakan kata sandi default.</span><?= $fieldError('password') ?></label>
                 </div>
@@ -210,33 +279,67 @@ $resetAction = isset($oldInput['id']) ? base_url('/admin/pengguna/' . (int) $old
 <div id="modalEditUser" class="admin-modal-backdrop modal-signet-overlay">
     <section class="admin-modal-content modal-signet-dialog" role="dialog" aria-modal="true" aria-labelledby="modalEditUserTitle">
         <header class="modal-signet-header"><h2 class="modal-signet-title" id="modalEditUserTitle">Ubah dosen</h2><button type="button" class="modal-signet-close" data-close-modal aria-label="Tutup">&times;</button></header>
-        <form method="POST" action="<?= e($editAction) ?>" id="formEditUser">
+        <form method="POST" action="<?= e($editAction) ?>" id="formEditUser" data-lecturer-id="<?= $editLecturerId > 0 ? $editLecturerId : '' ?>">
             <?= csrf_field() ?><input type="hidden" name="id" value="<?= e($editInput['id'] ?? '') ?>"><input type="hidden" name="return_to" value="<?= e($editInput['return_to'] ?? $returnTo) ?>"><input type="hidden" name="form_mode" value="edit">
             <div class="admin-modal-body modal-signet-body">
                 <div class="admin-form-grid">
+                    <label class="admin-form-group"><span class="admin-form-label">Jabatan *</span>
+                        <select class="admin-form-select" id="editUserPosition" name="position" required>
+                            <option value="Dosen Pengajar" <?= $editPosition === 'Dosen Pengajar' ? 'selected' : '' ?>>Dosen Pengajar</option>
+                            <option value="Ketua Jurusan" <?= $editPosition === 'Ketua Jurusan' ? 'selected' : '' ?>>Ketua Jurusan</option>
+                            <option value="Sekretaris Jurusan" <?= $editPosition === 'Sekretaris Jurusan' ? 'selected' : '' ?>>Sekretaris Jurusan</option>
+                            <option value="Kaprodi" <?= $editPosition === 'Kaprodi' ? 'selected' : '' ?>>Kaprodi</option>
+                        </select><?= $fieldError('position') ?>
+                    </label>
+                    <label class="admin-form-group"><span class="admin-form-label">Unit homebase *</span>
+                        <select class="admin-form-select" id="editUserUnit" name="academic_unit_id" required><option value="">Pilih Jurusan</option>
+                            <?php foreach ($jurusanUnits as $unit): ?>
+                                <option value="<?= (int) $unit['id'] ?>"
+                                        data-unit-type="jurusan"
+                                        data-has-kajur="<?= (int) ($unit['has_kajur'] ?? 0) ?>"
+                                        data-kajur-lecturer-id="<?= (int) ($unit['kajur_lecturer_id'] ?? 0) ?>"
+                                        data-has-sekjur="<?= (int) ($unit['has_sekjur'] ?? 0) ?>"
+                                        data-sekjur-lecturer-id="<?= (int) ($unit['sekjur_lecturer_id'] ?? 0) ?>"
+                                        <?= (int) ($editInput['academic_unit_id'] ?? 0) === (int) $unit['id'] ? 'selected' : '' ?>><?= e($unit['name']) ?></option>
+                            <?php endforeach; ?>
+                        </select><?= $fieldError('academic_unit_id') ?>
+                    </label>
+                    <label class="admin-form-group admin-form-group--full" id="editDosenPositionProdiGroup" <?= $editPosition === 'Kaprodi' ? '' : 'hidden' ?>>
+                        <span class="admin-form-label">Program Studi yang Dipimpin *</span>
+                        <select class="admin-form-select" id="editDosenPositionProdi" name="position_prodi_id" <?= $editPosition === 'Kaprodi' ? 'required' : 'disabled' ?>>
+                            <option value="">Pilih Program Studi</option>
+                            <?php foreach ($prodiUnits as $unit): ?>
+                                <option value="<?= (int) $unit['id'] ?>"
+                                        data-parent-id="<?= (int) ($unit['parent_id'] ?? 0) ?>"
+                                        data-has-kaprodi="<?= (int) ($unit['has_kaprodi'] ?? 0) ?>"
+                                        data-kaprodi-lecturer-id="<?= (int) ($unit['kaprodi_lecturer_id'] ?? 0) ?>"
+                                        <?= (int) ($editInput['position_prodi_id'] ?? 0) === (int) $unit['id'] ? 'selected' : '' ?>><?= e($unit['name']) ?></option>
+                            <?php endforeach; ?>
+                        </select><?= $fieldError('position_prodi_id') ?>
+                        <span class="admin-form-help">Hanya menampilkan Program Studi aktif di bawah Jurusan homebase yang slot Kaprodi-nya masih tersedia.</span>
+                    </label>
                     <label class="admin-form-group"><span class="admin-form-label">Nama lengkap *</span><input class="admin-form-input" id="editUserName" name="name" required value="<?= e($editInput['name'] ?? '') ?>"><?= $fieldError('name') ?></label>
                     <label class="admin-form-group"><span class="admin-form-label">Email *</span><input class="admin-form-input" id="editUserEmail" type="email" name="email" required value="<?= e($editInput['email'] ?? '') ?>"><?= $fieldError('email') ?></label>
                     <label class="admin-form-group"><span class="admin-form-label">NIP *</span><input class="admin-form-input" id="editUserIdentifier" name="nim_nip" required value="<?= e($editInput['nim_nip'] ?? '') ?>"><?= $fieldError('nim_nip') ?></label>
                     <label class="admin-form-group"><span class="admin-form-label">NIDN</span><input class="admin-form-input" id="editUserNidn" name="nidn" value="<?= e($editInput['nidn'] ?? '') ?>"><?= $fieldError('nidn') ?></label>
-                    <label class="admin-form-group"><span class="admin-form-label">Unit homebase *</span>
-                        <select class="admin-form-select" id="editUserUnit" name="academic_unit_id" required><option value="">Pilih unit</option>
-                            <?php foreach ($units as $unit): ?><option value="<?= (int) $unit['id'] ?>" <?= (int) ($editInput['academic_unit_id'] ?? 0) === (int) $unit['id'] ? 'selected' : '' ?>><?= e($unit['name']) ?></option><?php endforeach; ?>
-                        </select><?= $fieldError('academic_unit_id') ?>
-                    </label>
-                    <label class="admin-form-group"><span class="admin-form-label">Jabatan *</span><input class="admin-form-input" id="editUserPosition" name="position" required value="<?= e($editInput['position'] ?? '') ?>"><?= $fieldError('position') ?></label>
-                    <label class="admin-form-group"><span class="admin-form-label">Afiliasi mengajar tambahan</span>
+                    <div class="admin-form-group admin-form-group--full">
+                        <span class="admin-form-label">Afiliasi mengajar tambahan</span>
                         <input type="hidden" name="affiliation_unit_ids_present" value="1">
-                        <select class="admin-form-select" id="editDosenAffiliations" name="affiliation_unit_ids[]" multiple size="4">
-                            <?php foreach ($units as $unit): ?>
-                                <?php if ($unit['type'] === 'jurusan'): ?>
-                                    <?php $unitId = (int) $unit['id']; ?>
-                                    <option value="<?= $unitId ?>" <?= $unitId !== (int) ($editInput['academic_unit_id'] ?? 0) && in_array((string) $unitId, $editAffiliationIds, true) ? 'selected' : '' ?>><?= e($unit['name']) ?> (Jurusan)</option>
-                                <?php endif; ?>
+                        <div class="admin-checkbox-list admin-affiliation-checkbox-list" id="editDosenAffiliations" role="group" aria-label="Afiliasi mengajar tambahan">
+                            <?php foreach ($jurusanUnits as $unit): ?>
+                                <?php $unitId = (int) $unit['id']; ?>
+                                <label class="admin-checkbox-item" data-affiliation-item="<?= $unitId ?>">
+                                    <input type="checkbox"
+                                           name="affiliation_unit_ids[]"
+                                           value="<?= $unitId ?>"
+                                           <?= $unitId !== (int) ($editInput['academic_unit_id'] ?? 0) && in_array((string) $unitId, $editAffiliationIds, true) ? 'checked' : '' ?>>
+                                    <span><?= e($unit['name']) ?></span>
+                                </label>
                             <?php endforeach; ?>
-                        </select>
+                        </div>
                         <?= $fieldError('affiliation_unit_ids') ?>
                         <span class="admin-form-help">Pilih satu atau beberapa Jurusan tambahan. Homebase otomatis menjadi afiliasi utama.</span>
-                    </label>
+                    </div>
                     <label class="admin-form-group"><span class="admin-form-label">Nomor telepon</span><input class="admin-form-input" id="editUserPhone" name="phone" value="<?= e($editInput['phone'] ?? '') ?>"><?= $fieldError('phone') ?></label>
                 </div>
             </div>

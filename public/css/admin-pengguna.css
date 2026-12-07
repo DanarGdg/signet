@@ -265,6 +265,62 @@
     font-size: 12px;
 }
 
+.modal-signet-body .admin-form-group--full {
+    grid-column: 1 / -1;
+}
+
+.modal-signet-body .admin-form-group[hidden],
+.admin-affiliation-checkbox-list .admin-checkbox-item[hidden] {
+    display: none;
+}
+
+.admin-affiliation-checkbox-list {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    max-height: 200px;
+    overflow-y: auto;
+    padding: 10px;
+    border: 1px solid #CBD5E1;
+    border-radius: var(--admin-radius);
+    background: #F8FAFC;
+}
+
+.admin-affiliation-checkbox-list .admin-checkbox-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 40px;
+    padding: 8px 10px;
+    border: 1px solid #E2E8F0;
+    border-radius: var(--admin-radius);
+    background: #FFFFFF;
+    color: var(--admin-text-main);
+    font-size: 13.5px;
+    cursor: pointer;
+    transition: border-color 0.15s, background-color 0.15s;
+}
+
+.admin-affiliation-checkbox-list .admin-checkbox-item:hover {
+    border-color: var(--admin-primary);
+    background: #F0F9FF;
+}
+
+.admin-affiliation-checkbox-list .admin-checkbox-item input[type="checkbox"] {
+    width: 16px;
+    height: 16px;
+    flex: 0 0 auto;
+    accent-color: var(--admin-primary);
+    cursor: pointer;
+}
+
+.admin-affiliation-checkbox-list .admin-checkbox-item:has(input[type="checkbox"]:checked) {
+    border-color: var(--admin-primary);
+    background: #ECFEFF;
+    color: var(--admin-header);
+    font-weight: 600;
+}
+
 @media (max-width: 768px) {
     .admin-user-filter {
         align-items: stretch;
@@ -276,7 +332,8 @@
         min-width: 0;
     }
 
-    .modal-signet-body .admin-form-grid {
+    .modal-signet-body .admin-form-grid,
+    .admin-affiliation-checkbox-list {
         grid-template-columns: 1fr;
     }
 
