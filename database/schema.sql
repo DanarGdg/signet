@@ -542,7 +542,6 @@ CREATE TABLE documents (
         'waiting_signature',
         'signed',
         'rejected',
-        'revision_needed',
         'withdrawn'
     )),
     current_step INT NOT NULL DEFAULT 0,
