@@ -262,10 +262,6 @@ class VerificationController extends Controller {
             return 'in_progress';
         }
 
-        if ($status === 'revision_needed') {
-            return 'revision_needed';
-        }
-
         if ($status === 'rejected') {
             return 'rejected';
         }

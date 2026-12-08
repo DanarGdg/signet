@@ -24,7 +24,7 @@ $currentStatus = (string) ($status ?? 'checking_staff');
         <?php
             $isCompleted = ($stepNumber < $activeStep) || ($currentStatus === 'signed' && $stepNumber <= 5);
             $isCurrent = ($stepNumber === $activeStep) && ($currentStatus !== 'signed');
-            $isRevision = ($stepNumber === $activeStep) && ($currentStatus === 'revision_needed');
+            $isRevision = ($stepNumber === $activeStep) && ($currentStatus === 'rejected');
         ?>
         <div class="stepper-item" style="display: flex; gap: 14px; position: relative;">
             <?php if ($stepNumber < 5): ?>

@@ -52,9 +52,9 @@ class MyDocumentController extends Controller {
     }
 
     /**
-     * 2. Halaman Perlu Revisi (/my-documents/revision)
+     * 2. Halaman Ditolak (/my-documents/rejected, alias /my-documents/revision)
      */
-    public function revision(Request $request, Response $response): void {
+    public function rejected(Request $request, Response $response): void {
         $userId = (int) Session::get('user_id');
         $filter = (string) $request->input('filter', 'all');
         $search = trim((string) $request->input('search', ''));
@@ -63,12 +63,16 @@ class MyDocumentController extends Controller {
         $counts = $this->documentModel->getRevisionCounts($userId);
 
         $this->render('mahasiswa.my-documents.revision', [
-            'title'         => 'Perlu Revisi',
+            'title'         => 'Dokumen Saya — Ditolak',
             'documents'     => $documents,
             'counts'        => $counts,
             'currentFilter' => $filter,
             'currentSearch' => $search,
         ], 'app');
+    }
+
+    public function revision(Request $request, Response $response): void {
+        $this->rejected($request, $response);
     }
 
     /**
@@ -193,8 +197,8 @@ class MyDocumentController extends Controller {
 
         $rawStatus = (string) ($document['raw_status'] ?? $document['status']);
         $breadcrumbs = ['Dokumen Saya' => '/my-documents/in-progress'];
-        if ($rawStatus === 'revision_needed' || $document['status'] === 'rejected') {
-            $breadcrumbs['Perlu Revisi'] = '/my-documents/revision';
+        if ($rawStatus === 'rejected' || $document['status'] === 'rejected') {
+            $breadcrumbs['Ditolak'] = '/my-documents/rejected';
         } elseif ($rawStatus === 'signed' || $document['status'] === 'completed') {
             $breadcrumbs['Selesai'] = '/my-documents/completed';
         } else {
@@ -276,83 +280,5 @@ class MyDocumentController extends Controller {
 
         readfile($targetFilePath);
         exit;
-    }
-
-    /**
-     * 7. Re-upload Berkas Revisi (POST /my-documents/{id}/reupload)
-     */
-    public function reupload(Request $request, Response $response, string $id): void {
-        $userId = (int) Session::get('user_id');
-        $document = $this->documentModel->getDetailById((int) $id, $userId)
-            ?? $this->submissionModel->findDocumentForRevision((int) $id, $userId);
-
-        $docStatus = $document['raw_status'] ?? $document['status'] ?? '';
-        $isApproverRevision = ($document['revision_origin'] ?? '') === 'revision_from_approver'
-            || $this->documentModel->isRevisionFromApprover((int) $id, (string) $docStatus);
-
-        if (!$document || $docStatus !== 'revision_needed') {
-            Flash::set('danger', 'Dokumen tidak dapat direvisi atau bukan milik Anda.');
-            $this->redirect('/my-documents/revision');
-            return;
-        }
-
-        if ($isApproverRevision) {
-            Flash::set('danger', 'Revisi sedang ditinjau atau diperbaiki oleh Staff TU. Anda tidak dapat mengunggah ulang saat ini.');
-            $this->redirect('/my-documents/revision');
-            return;
-        }
-
-        $file = $_FILES['revised_file'] ?? null;
-        $notes = trim((string) $request->input('notes', ''));
-
-        if (!$file || $file['error'] !== UPLOAD_ERR_OK) {
-            Flash::set('danger', 'Wajib memilih berkas PDF perbaikan.');
-            $this->redirect('/my-documents/revision');
-            return;
-        }
-
-        $ext = strtolower(pathinfo($file['name'], PATHINFO_EXTENSION));
-        if ($ext !== 'pdf' || $file['size'] > 10 * 1024 * 1024) {
-            Flash::set('danger', 'Format berkas harus PDF dengan ukuran maksimal 10MB.');
-            $this->redirect('/my-documents/revision');
-            return;
-        }
-
-        $uploadDir = BASE_PATH . '/storage/uploads/documents/';
-        if (!is_dir($uploadDir)) {
-            mkdir($uploadDir, 0755, true);
-        }
-        $destName = 'doc_' . $document['id'] . '_rev_' . time() . '_' . bin2hex(random_bytes(4)) . '.pdf';
-        $destPath = $uploadDir . $destName;
-        $relPath  = 'storage/uploads/documents/' . $destName;
-
-        if (!move_uploaded_file($file['tmp_name'], $destPath)) {
-            Flash::set('danger', 'Gagal menyimpan berkas unggahan perbaikan.');
-            $this->redirect('/my-documents/revision');
-            return;
-        }
-
-        try {
-            $success = DocumentWorkflow::submitRevision(
-                (int) $id,
-                $userId,
-                $relPath,
-                (int) $file['size'],
-                $notes ?: null
-            );
-        } catch (\Throwable $e) {
-            error_log('[MyDocumentController::reupload] Error: ' . $e->getMessage());
-            Flash::set('danger', 'Gagal memproses perbaikan: ' . $e->getMessage());
-            $this->redirect('/my-documents/revision');
-            return;
-        }
-
-        if ($success) {
-            Flash::set('success', 'Dokumen perbaikan berhasil dikirim ke verifikator TU.');
-            $this->redirect('/my-documents/in-progress');
-        } else {
-            Flash::set('danger', 'Gagal memproses perbaikan dokumen.');
-            $this->redirect('/my-documents/revision');
-        }
     }
 }

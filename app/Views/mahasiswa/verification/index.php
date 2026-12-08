@@ -83,7 +83,6 @@ $isNotFound = ($searched && ($statusType === 'not_found' || !$document));
 $isTampered = ($statusType === 'tampered');
 $isUnverifiableIntegrity = ($statusType === 'unverifiable_integrity');
 $isInProgress = ($statusType === 'in_progress');
-$isRevisionNeeded = ($statusType === 'revision_needed');
 $isRejected = ($statusType === 'rejected');
 $isWithdrawn = ($statusType === 'withdrawn');
 $isSelfSign = (($document['route_type'] ?? '') === 'tanda_tangan_mandiri' || $statusType === 'valid_self_sign');
@@ -353,9 +352,9 @@ $timelineSteps = array_values(array_filter($verificationSteps, static function (
                     </div>
                 </div>
 
-                <?php elseif ($isInProgress || $isRevisionNeeded || $isRejected || $isWithdrawn): ?>
+                <?php elseif ($isInProgress || $isRejected || $isWithdrawn): ?>
                 <!-- =============================================================== -->
-                <!-- HEADER STATE: BELUM SELESAI / REVISI / DITOLAK / DITARIK        -->
+                <!-- HEADER STATE: BELUM SELESAI / DITOLAK / DITARIK                 -->
                 <!-- =============================================================== -->
                 <?php
                     $statusMeta = match (true) {
@@ -364,7 +363,7 @@ $timelineSteps = array_values(array_filter($verificationSteps, static function (
                             'color'     => '#DC2626',
                             'iconColor' => '#DC2626',
                             'heading'   => 'Dokumen ditolak',
-                            'desc'      => 'Pengajuan dokumen ini telah ditolak dan belum disahkan.',
+                            'desc'      => 'Pengajuan dokumen ini telah ditolak secara permanen dan tidak disahkan.',
                         ],
                         $isWithdrawn => [
                             'bg'        => '#F1F5F9',
@@ -372,13 +371,6 @@ $timelineSteps = array_values(array_filter($verificationSteps, static function (
                             'iconColor' => '#475569',
                             'heading'   => 'Dokumen ditarik',
                             'desc'      => 'Pengajuan dokumen ini telah ditarik oleh pembuat dokumen dan tidak lagi berlaku.',
-                        ],
-                        $isRevisionNeeded => [
-                            'bg'        => '#FEF3C7',
-                            'color'     => '#B45309',
-                            'iconColor' => '#D97706',
-                            'heading'   => 'Dokumen memerlukan revisi',
-                            'desc'      => 'Dokumen sedang dikembalikan kepada pembuat dokumen untuk diperbaiki.',
                         ],
                         default => [
                             'bg'        => '#FEF3C7',

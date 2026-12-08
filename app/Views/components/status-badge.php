@@ -11,7 +11,7 @@ $statusClasses = [
     'waiting_signature' => 'in-progress',
     'signed'            => 'completed',
     'rejected'          => 'rejected',
-    'revision_needed'   => 'rejected',
+    'withdrawn'         => 'rejected',
 ];
 
 $statusLabels = [
@@ -20,7 +20,7 @@ $statusLabels = [
     'waiting_signature' => 'Menunggu TTD',
     'signed'            => 'Selesai',
     'rejected'          => 'Ditolak',
-    'revision_needed'   => 'Perlu Revisi',
+    'withdrawn'         => 'Ditarik',
 ];
 
 $badgeClass = $statusClasses[$status] ?? 'in-progress';
