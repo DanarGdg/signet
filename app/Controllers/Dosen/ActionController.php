@@ -276,9 +276,9 @@ class ActionController extends Controller {
         $pin    = (string) $request->input('pin', '');
 
         $allowedActions = match ($normalizedMode) {
-            'tanda_tangan'   => ['sign', 'reject', 'revision'],
-            'acc'            => ['approve', 'reject', 'revision'],
-            'dari_mahasiswa' => ['sign', 'approve', 'reject', 'revision', 'forward'],
+            'tanda_tangan'   => ['sign', 'reject'],
+            'acc'            => ['approve', 'reject'],
+            'dari_mahasiswa' => ['sign', 'approve', 'reject', 'forward'],
             default          => [],
         };
 
@@ -383,23 +383,21 @@ class ActionController extends Controller {
 
                 case 'reject':
                     if ($reason === '') {
+                        if ($isAjax) {
+                            $response->json(['ok' => false, 'error' => 'Alasan penolakan wajib diisi.'], 422);
+                            return;
+                        }
                         Flash::set('error', 'Alasan penolakan wajib diisi.');
                         $this->redirect($detailRedirect);
                         return;
                     }
                     DocumentWorkflow::rejectDocument((int) $id, $userId, $reason, (int) $doc['step_order']);
-                    Flash::set('success', 'Pengajuan dokumen telah ditolak secara permanen.');
-                    $this->redirect($listRedirect);
-                    return;
-
-                case 'revision':
-                    if ($reason === '') {
-                        Flash::set('error', 'Instruksi perbaikan revisi wajib diisi.');
-                        $this->redirect($detailRedirect);
+                    $okMsg = 'Pengajuan dokumen telah ditolak secara permanen.';
+                    if ($isAjax) {
+                        $response->json(['ok' => true, 'message' => $okMsg, 'redirect' => base_url($listRedirect)]);
                         return;
                     }
-                    DocumentWorkflow::requestRevisionByApprover((int) $id, (int) $doc['step_order'], $userId, $reason);
-                    Flash::set('success', 'Dokumen dikembalikan ke Staff TU untuk revisi.');
+                    Flash::set('success', $okMsg);
                     $this->redirect($listRedirect);
                     return;
 

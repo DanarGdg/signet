@@ -552,7 +552,6 @@ $attachments = $item['attachments'] ?? [];
                         'waiting_signature' => ['label' => 'Menunggu TTD',    'bg' => '#FFF7ED', 'color' => '#C2410C', 'border' => '#FFEDD5'],
                         'signed'            => ['label' => 'Disetujui',       'bg' => '#ECFDF5', 'color' => '#059669', 'border' => '#A7F3D0'],
                         'rejected'          => ['label' => 'Ditolak',         'bg' => '#FEF2F2', 'color' => '#DC2626', 'border' => '#FECACA'],
-                        'revision_needed'   => ['label' => 'Perlu Revisi',    'bg' => '#FFFBEB', 'color' => '#D97706', 'border' => '#FDE68A'],
                         'withdrawn'         => ['label' => 'Ditarik',         'bg' => '#F8FAFC', 'color' => '#64748B', 'border' => '#E2E8F0'],
                     ];
                     $stBadge = $docStatusMap[$relDoc['status'] ?? 'draft'] ?? ['label' => ucfirst($relDoc['status'] ?? 'Draf'), 'bg' => '#F1F5F9', 'color' => '#475569', 'border' => '#CBD5E1'];

@@ -473,26 +473,15 @@ $hasPin = is_array($user ?? null) ? !empty($user['pin_hash']) : !empty($user->pi
 
         <form method="post" action="<?= e(base_url('/dosen/perlu-tindakan/' . str_replace('_', '-', $mode) . '/' . (int) $doc['id'] . '/tindakan')) ?>">
             <?= csrf_field() ?>
+            <input type="hidden" name="action" value="reject">
 
-            <?php $canRequestRevision = (bool) ($doc['can_request_revision'] ?? true); ?>
-            <div class="dptd-quick-header">PILIH KEPUTUSAN</div>
             <div class="dptd-decision-options" style="display:flex;gap:10px;margin-bottom:14px;">
-                <?php if ($canRequestRevision): ?>
-                <label class="dptd-decision-option" style="flex:1;display:flex;align-items:flex-start;gap:8px;padding:10px;border:1px solid #d1d5db;border-radius:8px;cursor:pointer;">
-                    <input type="radio" name="action" value="revision" checked style="margin-top:3px;">
+                <div class="dptd-decision-option" style="flex:1;display:flex;align-items:flex-start;gap:8px;padding:10px 12px;border:1px solid #fecaca;border-radius:8px;background:#fef2f2;">
                     <span>
-                        <strong style="display:block;font-size:13px;">Minta Revisi</strong>
-                        <small style="color:#6b7280;font-size:12px;">Kembalikan ke Staff TU untuk revisi dokumen.</small>
+                        <strong style="display:block;font-size:13px;color:#991b1b;">Tolak Permanen</strong>
+                        <small style="color:#b91c1c;font-size:12px;">Pengajuan akan dihentikan secara permanen dan final tanpa opsi unggah ulang.</small>
                     </span>
-                </label>
-                <?php endif; ?>
-                <label class="dptd-decision-option" style="flex:1;display:flex;align-items:flex-start;gap:8px;padding:10px;border:1px solid #d1d5db;border-radius:8px;cursor:pointer;">
-                    <input type="radio" name="action" value="reject" <?= !$canRequestRevision ? 'checked' : '' ?> style="margin-top:3px;">
-                    <span>
-                        <strong style="display:block;font-size:13px;">Tolak Permanen</strong>
-                        <small style="color:#6b7280;font-size:12px;">Hentikan pengajuan secara final (tidak dapat diajukan ulang).</small>
-                    </span>
-                </label>
+                </div>
             </div>
 
             <div class="dptd-quick-header">PILIH CEPAT</div>

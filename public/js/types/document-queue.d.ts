@@ -8,7 +8,6 @@ export type QueueStatus =
     | 'in_verification' 
     | 'waiting_signature' 
     | 'signed' 
-    | 'revision_needed' 
     | 'rejected';
 
 export type QueueTab = 'needs_review' | 'in_progress' | 'completed' | 'rejected';

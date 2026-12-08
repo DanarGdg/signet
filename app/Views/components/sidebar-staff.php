@@ -64,8 +64,8 @@ $canManageDocumentTypes = \App\Models\User::canManageDocumentTypes($currentUser)
                     <a href="<?= base_url('/staff/pengajuan-saya/dalam-proses') ?>" class="sidebar-subitem <?= $sidebarSub === 'dalam-proses' ? 'active' : '' ?>">
                         Dalam Proses
                     </a>
-                    <a href="<?= base_url('/staff/pengajuan-saya/perlu-revisi') ?>" class="sidebar-subitem <?= $sidebarSub === 'perlu-revisi' ? 'active' : '' ?>">
-                        Perlu Revisi
+                    <a href="<?= base_url('/staff/pengajuan-saya/ditolak') ?>" class="sidebar-subitem <?= in_array($sidebarSub, ['ditolak', 'perlu-revisi'], true) ? 'active' : '' ?>">
+                        Ditolak
                     </a>
                     <a href="<?= base_url('/staff/pengajuan-saya/selesai') ?>" class="sidebar-subitem <?= $sidebarSub === 'selesai' ? 'active' : '' ?>">
                         Selesai
