@@ -111,7 +111,6 @@ class StaffArchiveQueueAjaxAndGlobalUiFixTest {
             'versions' => [],
             'backTab' => 'needs-review',
             'pdfUrl' => base_url('/documents/preview/9991'),
-            'isRevisionFromApprover' => false,
         ]);
 
         $dom = new DOMDocument();
@@ -463,15 +462,15 @@ vm.runInThisContext(fs.readFileSync(process.argv[2], 'utf8'), { filename: 'staff
         throw new Error('updateMetricCounts gagal memperbarui .staff-tab-badge: ' + JSON.stringify(tabBadges.map(b => b.textContent)));
     }
 
-    // Step 2: Non-empty result after empty search must restore .staff-table-footer & render ADR-0011 badges + 40x40 icon actions + no fake defaults
+    // Step 2: Non-empty result after empty search must restore .staff-table-footer & render ADR-0020 Ditolak Permanen badge + 40x40 icon actions + no fake defaults
     nextResponse = {
         success: true,
         total: 3,
         counts: { needs_review: 2, in_progress: 3, waiting_signature: 1, completed: 5, completed_today: 1, rejected: 3 },
         data: [
-            { id: 101, title: 'Dok A', submission_code: 'SUB-101', status: 'revision_needed', has_rejected_step: true, student_name: 'Ani', student_nim: '111', student_prodi: null, student_class: null, student_semester: null, rejection_reason: 'Perbaiki kop' },
-            { id: 102, title: 'Dok B', submission_code: 'SUB-102', status: 'revision_needed', has_rejected_step: false, student_name: 'Budi', student_nim: '222', student_prodi: 'Teknik Elektro', student_class: '3A', student_semester: 3, rejection_reason: 'Lampiran kurang' },
-            { id: 103, title: 'Dok C', submission_code: 'SUB-103', status: 'rejected', has_rejected_step: false, student_name: 'Citra', student_nim: '333', student_prodi: 'Teknik Mesin', student_class: '1B', student_semester: 1, rejection_reason: 'Tidak memenuhi syarat' }
+            { id: 101, title: 'Dok A', submission_code: 'SUB-101', status: 'rejected', student_name: 'Ani', student_nim: '111', student_prodi: null, student_class: null, student_semester: null, rejection_reason: 'Format kop surat ditolak' },
+            { id: 102, title: 'Dok B', submission_code: 'SUB-102', status: 'rejected', student_name: 'Budi', student_nim: '222', student_prodi: 'Teknik Elektro', student_class: '3A', student_semester: 3, rejection_reason: 'Lampiran kurang' },
+            { id: 103, title: 'Dok C', submission_code: 'SUB-103', status: 'rejected', student_name: 'Citra', student_nim: '333', student_prodi: 'Teknik Mesin', student_class: '1B', student_semester: 1, rejection_reason: 'Tidak memenuhi syarat' }
         ]
     };
     listeners.type_change();
@@ -480,10 +479,11 @@ vm.runInThisContext(fs.readFileSync(process.argv[2], 'utf8'), { filename: 'staff
     if (!hasFooter || !paginationInfo || paginationInfo.textContent !== 'Menampilkan 3 dari 3 dokumen') {
         throw new Error('.staff-table-footer / #tablePaginationInfo hilang atau tidak terupdate setelah pencarian kosong.');
     }
-    for (const label of ['Revisi dari Pejabat', 'Menunggu Revisi Mahasiswa', 'Ditolak Permanen']) {
-        if (!tbodyHtml.includes(label)) {
-            throw new Error('Badge ADR-0011 tidak ditemukan di render AJAX tab Ditolak: ' + label);
-        }
+    if (!tbodyHtml.includes('Ditolak Permanen')) {
+        throw new Error('Badge Ditolak Permanen tidak ditemukan di render AJAX tab Ditolak.');
+    }
+    if (tbodyHtml.includes('Revisi dari Pejabat') || tbodyHtml.includes('Menunggu Revisi Mahasiswa')) {
+        throw new Error('Render AJAX tab Ditolak tidak boleh lagi menampilkan badge revisi ADR-0011.');
     }
     if (tbodyHtml.includes('Teknik Informatika') || tbodyHtml.includes('Semester 5') || tbodyHtml.includes('5C')) {
         throw new Error('Render AJAX masih memunculkan nilai palsu Teknik Informatika/Semester 5/5C.');
@@ -559,7 +559,7 @@ JS;
         $createdIds = [];
 
         try {
-            $nonArchiveStatuses = ['draft', 'checking_staff', 'in_verification', 'revision_needed'];
+            $nonArchiveStatuses = ['draft', 'checking_staff', 'in_verification'];
             $checkingId = 0;
             foreach ($nonArchiveStatuses as $st) {
                 $docId = $this->insertTempDocument(['status' => $st]);

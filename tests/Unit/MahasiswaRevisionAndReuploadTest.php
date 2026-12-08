@@ -124,11 +124,11 @@ class MahasiswaRevisionAndReuploadTest {
     }
 
     public function testRevisionLookupAndSubmitRevisionTransitionsToCheckingStaff(): void {
-        $subCode = 'TEST-REV-FLOW-' . bin2hex(random_bytes(4));
+        $subCode = 'TEST-REJ-PERM-' . bin2hex(random_bytes(4));
         $docId = DocumentWorkflow::createSubmission(
             [
                 'submission_code'            => $subCode,
-                'title'                      => 'Uji Reupload Revisi v2',
+                'title'                      => 'Uji Penolakan Permanen Staff TU',
                 'subject'                    => 'Surat Keterangan Aktif',
                 'document_type_id'           => 2,
                 'created_by'                 => 1,
@@ -145,24 +145,13 @@ class MahasiswaRevisionAndReuploadTest {
         );
         $this->cleanupDocIds[] = $docId;
 
-        DocumentWorkflow::returnForRevisionByStaff($docId, 2, 'Perlu perbaikan lampiran.');
-
-        $submissionModel = new Submission();
-        $doc = $submissionModel->findDocumentForRevision($docId, 1);
-        if (!$doc || $doc['status'] !== 'revision_needed') {
-            throw new RuntimeException('Dokumen harus berstatus revision_needed sebelum submitRevision.');
-        }
-
-        $ok = DocumentWorkflow::submitRevision($docId, 1, 'storage/uploads/test_reupload_v2.pdf', 2048, 'Sudah diperbaiki.');
-        if (!$ok) {
-            throw new RuntimeException('DocumentWorkflow::submitRevision harus mengembalikan true.');
-        }
+        DocumentWorkflow::rejectDocument($docId, 2, 'Lampiran tidak memenuhi syarat.', 0);
 
         $stmt = $this->db->prepare('SELECT status, rejection_reason FROM documents WHERE id = :id');
         $stmt->execute(['id' => $docId]);
         $updated = $stmt->fetch(PDO::FETCH_ASSOC);
-        if (!$updated || $updated['status'] !== 'checking_staff' || $updated['rejection_reason'] !== null) {
-            throw new RuntimeException('Status dokumen harus kembali ke checking_staff dan rejection_reason menjadi NULL.');
+        if (!$updated || $updated['status'] !== 'rejected' || $updated['rejection_reason'] !== 'Lampiran tidak memenuhi syarat.') {
+            throw new RuntimeException('Penolakan oleh Staff TU harus langsung menetapkan status rejected permanen.');
         }
     }
 
@@ -198,7 +187,7 @@ class MahasiswaRevisionAndReuploadTest {
                 'id'                 => 16,
                 'title'              => 'Case 2 - Uji Revisi SK Aktif',
                 'code'               => 'PGJ-2026-0016',
-                'raw_status'         => 'revision_needed',
+                'raw_status'         => 'rejected',
                 'document_type_name' => 'Surat Keterangan Mahasiswa Aktif',
                 'prodi_name'         => 'Teknik Informatika',
                 'reject_reason'      => 'Isi surat belum lengkap.',
@@ -240,8 +229,8 @@ class MahasiswaRevisionAndReuploadTest {
                 'id'               => 16,
                 'title'            => 'Case 2 - Uji Revisi SK Aktif',
                 'submission_code'  => 'PGJ-2026-0016',
-                'status'           => 'revision_needed',
-                'rejection_reason' => 'Semester dan keterangan keperluan pada isi surat belum lengkap, mohon unggah ulang.',
+                'status'           => 'rejected',
+                'rejection_reason' => 'Semester dan keterangan keperluan pada isi surat belum lengkap.',
                 'created_at'       => '2026-12-01 10:00:00',
             ],
             'documentType' => [
@@ -279,8 +268,8 @@ class MahasiswaRevisionAndReuploadTest {
         if (!str_contains($html, 'detail-alert-box danger')) {
             throw new RuntimeException('Banner detail-alert-box danger harus dirender pada halaman detail staff.');
         }
-        if (!str_contains($html, 'step-circle rejected') || !str_contains($html, 'timeline-step-badge rejected') || !str_contains($html, 'Perlu Revisi')) {
-            throw new RuntimeException('Step Staff TU yang ditolak harus merender step-circle rejected dan badge Perlu Revisi.');
+        if (!str_contains($html, 'step-circle rejected') || !str_contains($html, 'timeline-step-badge rejected') || !str_contains($html, 'Ditolak')) {
+            throw new RuntimeException('Step Staff TU yang ditolak harus merender step-circle rejected dan badge Ditolak.');
         }
         if (str_contains($html, '<div class="step-subtitle">-</div>')) {
             throw new RuntimeException('Step Staff TU tidak boleh menampilkan subjudul "-".');

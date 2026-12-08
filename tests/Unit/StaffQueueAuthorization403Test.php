@@ -222,8 +222,8 @@ PHP;
             $typeIds = [$prodiTypeId, $jurusanTypeId];
 
             $prodiQueueDocs = [];
-            // Catatan skema: status awal di documents_status_check adalah 'draft' (sebelum/setara 'submitted'), 'checking_staff', 'revision_needed'.
-            foreach (['draft', 'checking_staff', 'revision_needed'] as $status) {
+            // Catatan skema: status antrean di documents_status_check adalah 'draft' dan 'checking_staff' (ADR-0020).
+            foreach (['draft', 'checking_staff'] as $status) {
                 $id = $this->insertTempDocument([
                     'document_type_id'           => $prodiTypeId,
                     'created_by'                 => 1,

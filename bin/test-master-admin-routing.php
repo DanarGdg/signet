@@ -818,18 +818,17 @@ try {
     ]]);
     check($notifiedUserIds($pdo, $dosenWorkflowDoc) === [970], 'direct-Dosen submission notifies only the selected Dosen');
 
-    // Revision re-upload must use the same resolver, not a global staff query.
-    $pdo->prepare("UPDATE documents SET status = 'revision_needed' WHERE id = :id")->execute(['id' => $prodiWorkflowDoc]);
-    \App\Services\DocumentWorkflow::submitRevision($prodiWorkflowDoc, 960, 'tests/fixtures/fake-v2.pdf', 1024, 'Revisi fixture');
-    $revisionRecipients = [];
-    $stmtRevNotif = $pdo->prepare("
+    // Permanent rejection (ADR-0020) must lock document as rejected and notify applicant.
+    \App\Services\DocumentWorkflow::rejectDocument($prodiWorkflowDoc, 951, 'Ditolak permanen fixture', 0);
+    $rejectRecipients = [];
+    $stmtRejNotif = $pdo->prepare("
         SELECT DISTINCT user_id FROM notifications
-        WHERE document_id = :id AND title = 'Revisi Dokumen Masuk'
+        WHERE document_id = :id AND title = 'Pengajuan Dokumen Ditolak'
         ORDER BY user_id
     ");
-    $stmtRevNotif->execute(['id' => $prodiWorkflowDoc]);
-    $revisionRecipients = array_map('intval', $stmtRevNotif->fetchAll(PDO::FETCH_COLUMN));
-    check($revisionRecipients === [951], 'revision re-upload notifies only the scoped Prodi Staff TU', implode(',', $revisionRecipients));
+    $stmtRejNotif->execute(['id' => $prodiWorkflowDoc]);
+    $rejectRecipients = array_map('intval', $stmtRejNotif->fetchAll(PDO::FETCH_COLUMN));
+    check($rejectRecipients === [960], 'permanent rejection notifies the document applicant', implode(',', $rejectRecipients));
 
     $pdo->prepare("
         UPDATE document_approval_steps

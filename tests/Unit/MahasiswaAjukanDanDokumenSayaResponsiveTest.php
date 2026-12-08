@@ -63,15 +63,18 @@ class MahasiswaAjukanDanDokumenSayaResponsiveTest
 
     private function testModalRevisiDokumenResponsive(): array
     {
-        $modal = file_get_contents($this->baseDir . '/app/Views/mahasiswa/my-documents/partials/modal-reupload.php');
-        if ($modal === false) {
-            return ['passed' => false, 'message' => 'modal-reupload.php not found'];
+        $modalPath = $this->baseDir . '/app/Views/mahasiswa/my-documents/partials/modal-reupload.php';
+        $revisionView = file_get_contents($this->baseDir . '/app/Views/mahasiswa/my-documents/revision.php');
+        if ($revisionView === false) {
+            return ['passed' => false, 'message' => 'revision.php not found'];
         }
 
-        $passed = str_contains($modal, '100dvh')
-            && str_contains($modal, 'overflow-y: auto');
+        // ADR-0020: modal unggah ulang dihapus; halaman Ditolak tetap responsif tanpa modal reupload
+        $passed = !file_exists($modalPath)
+            && !str_contains($revisionView, 'modal-reupload.php')
+            && str_contains($revisionView, 'Ditolak Permanen');
 
-        return ['passed' => $passed, 'message' => $passed ? 'OK' : 'Modal Revisi Dokumen missing 100dvh or overflow-y: auto'];
+        return ['passed' => $passed, 'message' => $passed ? 'OK' : 'modal-reupload.php harus dihapus dan revision.php harus merender Ditolak Permanen'];
     }
 
     private function testDetailDokumenSayaResponsive(): array

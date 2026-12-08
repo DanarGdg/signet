@@ -93,7 +93,7 @@ class Issue04MahasiswaProgressAndFlowConsistencyTest {
                     'created_at'           => '2026-11-18 11:00:00',
                     'assigned_staff_name'  => 'Kaprodi',
                     'target_signer_name'   => 'Kajur',
-                    'status'               => 'revision_needed',
+                    'status'               => 'rejected',
                     'current_step'         => 2,
                     'current_step_display' => 2,
                     'total_steps'          => 3,

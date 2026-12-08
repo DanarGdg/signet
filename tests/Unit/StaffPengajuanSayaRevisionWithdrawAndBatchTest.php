@@ -336,20 +336,20 @@ PHP, '.tmp_pengajuan_revisi_tab_');
     }
 
     /**
-     * Slice 1: Revisi in-place pada detail Pengajuan Saya (/staff/pengajuan/{id})
-     * untuk dokumen buatan Staff TU berstatus revision_needed (termasuk yang tertaut ke permintaan_dosen).
+     * Slice 1 (ADR-0020): Penolakan permanen pada dokumen buatan Staff TU yang tertaut
+     * ke Tiket Permintaan Dosen mengunci dokumen sebagai `rejected`, mengembalikan tiket ke `baru`
+     * (`related_document_id = NULL`), dan mengirim notifikasi ke pemohon & Staff TU pembuat.
      */
     public function testInPlaceRevisionCyclePreservesSubmissionCodeAndLecturerRequestLink(): void {
         $staffUserId = 1002; // Staff TU Prodi TI
-        $otherStaffUserId = 1001; // Staff TU Jurusan JTIK (bukan pembuat)
         $kaprodiUserId = 3;
         $kajurUserId = 4;
 
-        $subCode = 'PGJ-T04-REV-' . strtoupper(bin2hex(random_bytes(4)));
+        $subCode = 'PGJ-T04-REJ-' . strtoupper(bin2hex(random_bytes(4)));
         $docId = DocumentWorkflow::createSubmission(
             [
                 'submission_code'            => $subCode,
-                'title'                      => 'Surat Tugas Dosen Uji Revisi In-Place',
+                'title'                      => 'Surat Tugas Dosen Uji Penolakan Permanen',
                 'document_type_id'           => 2,
                 'created_by'                 => $staffUserId,
                 'applicant_type'             => 'dosen',
@@ -381,157 +381,46 @@ PHP, '.tmp_pengajuan_revisi_tab_');
         );
         $this->createdDocIds[] = $docId;
 
-        // Tautkan dokumen resmi ke tiket permintaan dosen
+        // Tautkan dokumen resmi ke tiket permintaan dosen (diproses)
         $ticketId = $this->createLinkedLecturerRequest($docId, $kaprodiUserId, $staffUserId, 2);
 
-        // Pejabat awal (Kaprodi) meminta revisi berkas -> revision_needed
-        DocumentWorkflow::requestRevisionByApprover($docId, 1, $kaprodiUserId, 'Kop surat perlu disesuaikan tahun anggaran.');
+        // Pejabat (Kaprodi) menolak dokumen secara permanen
+        DocumentWorkflow::rejectDocument($docId, $kaprodiUserId, 'Kop surat tidak sesuai format.', 1);
 
-        // 1. Detail Pengajuan Saya menampilkan aksi Unggah Perbaikan & Teruskan Ulang in-place
+        $docRow = $this->db->query("SELECT status, rejection_reason FROM documents WHERE id = {$docId}")->fetch(PDO::FETCH_ASSOC);
+        $this->assertTrue(($docRow['status'] ?? '') === 'rejected', 'Status dokumen harus menjadi rejected permanen.');
+
+        // Langkah tersisa (step 2) tetap pending di DB
+        $step2Status = (string) $this->db->query("SELECT status FROM document_approval_steps WHERE document_id = {$docId} AND step_order = 2")->fetchColumn();
+        $this->assertTrue($step2Status === 'pending', 'Langkah tersisa step 2 harus tetap pending di DB.');
+
+        // Tiket Permintaan Dosen kembali ke baru & related_document_id = NULL
+        $ticketRow = $this->db->query("SELECT status, related_document_id FROM permintaan_dosen WHERE id = {$ticketId}")->fetch(PDO::FETCH_ASSOC);
+        $this->assertTrue(
+            ($ticketRow['status'] ?? '') === 'baru' && $ticketRow['related_document_id'] === null,
+            'Penolakan permanen harus mengembalikan Tiket Permintaan Dosen tertaut ke status baru dan melepas related_document_id.'
+        );
+
+        // Notifikasi terkirim ke Staff TU pembuat (created_by)
+        $staffNotif = (int) $this->db->query("SELECT COUNT(*) FROM notifications WHERE document_id = {$docId} AND user_id = {$staffUserId}")->fetchColumn();
+        $this->assertTrue($staffNotif >= 1, 'Staff TU pembuat dokumen harus menerima notifikasi saat dokumen ditolak permanen oleh pejabat.');
+
+        // Detail Pengajuan Saya menampilkan Ditolak Permanen + Ajukan Baru tanpa modal revisi in-place
         $detailHtml = $this->renderDetailHtml($docId, $staffUserId);
-        $this->assertTrue(
-            str_contains($detailHtml, 'Unggah Perbaikan &amp; Teruskan Ulang') || str_contains($detailHtml, 'Unggah Perbaikan & Teruskan Ulang'),
-            'Detail Pengajuan Saya untuk status revision_needed wajib menampilkan aksi "Unggah Perbaikan & Teruskan Ulang".'
-        );
-        $this->assertTrue(
-            str_contains($detailHtml, '/staff/pengajuan/' . $docId . '/revisi'),
-            'Form modal revisi in-place pada detail Pengajuan Saya harus mengarah ke POST /staff/pengajuan/{id}/revisi.'
-        );
-        $this->assertTrue(
-            !str_contains($detailHtml, '/staff/submissions/create?from=' . $docId),
-            'Detail Pengajuan Saya untuk revision_needed tidak boleh mengarahkan ke buat pengajuan baru (?from=) yang memutus Kode Pengajuan & tiket dosen.'
-        );
-
-        // 2. Non-owner Staff TU ditolak oleh service
-        $nonOwnerBlocked = false;
-        try {
-            DocumentWorkflow::resubmitByStaffCreator($docId, $otherStaffUserId, 'storage/templates/template_pengantar_magang_prodi_TI.pdf', 3146, 'Coba ambil alih');
-        } catch (RuntimeException $e) {
-            $nonOwnerBlocked = true;
-        }
-        $this->assertTrue($nonOwnerBlocked, 'DocumentWorkflow::resubmitByStaffCreator harus menolak Staff TU yang bukan pembuat dokumen.');
-
-        // 3. Unggah perbaikan nyata via HTTP POST /staff/pengajuan/{id}/revisi (menguji rute, CSRF, validasi PDF, versi v2, reset step, & preservasi tiket)
-        $staffEmail = (string) $this->db->query("SELECT email FROM users WHERE id = {$staffUserId}")->fetchColumn();
-        $server = $this->startEphemeralServer();
-        try {
-            $session = $this->httpLogin($server['base_url'], $staffEmail, 'password123');
-
-            // 3a. Tolak unggahan non-PDF (.php)
-            $fakePhp = tempnam(sys_get_temp_dir(), 'signet_fake_');
-            file_put_contents($fakePhp, '<?php echo "evil";');
-            $this->createdFiles[] = $fakePhp;
-
-            $chBad = curl_init($server['base_url'] . '/staff/pengajuan/' . $docId . '/revisi');
-            curl_setopt_array($chBad, [
-                CURLOPT_RETURNTRANSFER => true,
-                CURLOPT_POST           => true,
-                CURLOPT_POSTFIELDS     => [
-                    '_csrf_token'   => $session['csrf_token'],
-                    'revision_note' => 'Coba unggah PHP',
-                    'revision_file' => new \CURLFile($fakePhp, 'application/x-php', 'evil.php'),
-                ],
-                CURLOPT_COOKIE         => 'PHPSESSID=' . $session['session_id'],
-                CURLOPT_FOLLOWLOCATION => false,
-                CURLOPT_HEADER         => true,
-                CURLOPT_TIMEOUT        => 8,
-            ]);
-            curl_exec($chBad);
-            curl_close($chBad);
-
-            $statusAfterBad = (string) $this->db->query("SELECT status FROM documents WHERE id = {$docId}")->fetchColumn();
-            $verCountAfterBad = (int) $this->db->query("SELECT COUNT(*) FROM document_versions WHERE document_id = {$docId}")->fetchColumn();
-            $this->assertTrue($statusAfterBad === 'revision_needed', 'Unggahan non-PDF tidak boleh mengubah status dokumen.');
-            $this->assertTrue($verCountAfterBad === 1, 'Unggahan non-PDF tidak boleh menambah baris document_versions.');
-
-            // 3b. Unggah PDF valid -> versi 2, step 1 reset ke pending, status in_verification, Kode Pengajuan & relasi permintaan_dosen tetap utuh
-            $validPdf = BASE_PATH . '/storage/templates/template_pengantar_magang_prodi_TI.pdf';
-            $notifBefore = (int) $this->db->query("SELECT COUNT(*) FROM notifications WHERE document_id = {$docId} AND user_id = {$kaprodiUserId}")->fetchColumn();
-
-            $chOk = curl_init($server['base_url'] . '/staff/pengajuan/' . $docId . '/revisi');
-            curl_setopt_array($chOk, [
-                CURLOPT_RETURNTRANSFER => true,
-                CURLOPT_POST           => true,
-                CURLOPT_POSTFIELDS     => [
-                    '_csrf_token'   => $session['csrf_token'],
-                    'revision_note' => 'Kop surat dan tanggal sudah diperbaiki.',
-                    'revision_file' => new \CURLFile($validPdf, 'application/pdf', 'perbaikan_v2.pdf'),
-                ],
-                CURLOPT_COOKIE         => 'PHPSESSID=' . $session['session_id'],
-                CURLOPT_FOLLOWLOCATION => false,
-                CURLOPT_HEADER         => true,
-                CURLOPT_TIMEOUT        => 8,
-            ]);
-            $okResp = (string) curl_exec($chOk);
-            $okCode = (int) curl_getinfo($chOk, CURLINFO_HTTP_CODE);
-            curl_close($chOk);
-
-            $this->assertTrue($okCode === 302, "POST /staff/pengajuan/{$docId}/revisi dengan PDF valid harus redirect 302, didapat HTTP {$okCode}.");
-
-            $docRow = $this->db->query("SELECT submission_code, status, current_step, rejection_reason, file_path FROM documents WHERE id = {$docId}")->fetch(PDO::FETCH_ASSOC);
-            $this->assertTrue($docRow['submission_code'] === $subCode, 'Kode Pengajuan tidak boleh berubah setelah revisi in-place.');
-            $this->assertTrue($docRow['status'] === 'in_verification', "Status dokumen harus kembali menjadi 'in_verification', didapat '{$docRow['status']}'. Resp: " . substr($okResp, 0, 400));
-            $this->assertTrue((int) $docRow['current_step'] === 1, 'current_step harus berada pada langkah 1.');
-            $this->assertTrue($docRow['rejection_reason'] === null, 'rejection_reason harus dibersihkan setelah revisi in-place.');
-
-            $versions = $this->db->query("SELECT version_number, uploaded_by, change_notes, file_path FROM document_versions WHERE document_id = {$docId} ORDER BY version_number ASC")->fetchAll(PDO::FETCH_ASSOC);
-            $this->assertTrue(count($versions) === 2, 'Versi Berkas harus bertambah menjadi 2 secara append-only.');
-            $this->assertTrue((int) $versions[1]['version_number'] === 2 && (int) $versions[1]['uploaded_by'] === $staffUserId, 'Versi 2 harus tercatat oleh Staff TU pembuat.');
-            $this->assertTrue($versions[1]['file_path'] === $docRow['file_path'], 'documents.file_path harus menunjuk ke berkas versi 2.');
-
-            $step1 = $this->db->query("SELECT status, rejection_reason, action_at FROM document_approval_steps WHERE document_id = {$docId} AND step_order = 1")->fetch(PDO::FETCH_ASSOC);
-            $this->assertTrue($step1['status'] === 'pending' && $step1['rejection_reason'] === null && $step1['action_at'] === null, 'Tahapan yang sebelumnya ditolak harus direset menjadi pending bersih.');
-
-            $ticketRow = $this->db->query("SELECT status, related_document_id FROM permintaan_dosen WHERE id = {$ticketId}")->fetch(PDO::FETCH_ASSOC);
-            $this->assertTrue(
-                (int) $ticketRow['related_document_id'] === $docId && $ticketRow['status'] === 'diproses',
-                'Relasi permintaan_dosen.related_document_id dan status diproses harus tetap terjaga setelah revisi in-place.'
-            );
-
-            $notifAfter = (int) $this->db->query("SELECT COUNT(*) FROM notifications WHERE document_id = {$docId} AND user_id = {$kaprodiUserId}")->fetchColumn();
-            $this->assertTrue($notifAfter > $notifBefore, 'Pejabat aktif (Kaprodi) harus menerima notifikasi in-app setelah revisi in-place diteruskan ulang.');
-        } finally {
-            $this->stopEphemeralServer($server);
-        }
+        $this->assertTrue(str_contains($detailHtml, 'Ditolak Permanen'), 'Detail Pengajuan Saya harus menampilkan badge Ditolak Permanen.');
+        $this->assertTrue(str_contains($detailHtml, 'Ajukan Baru'), 'Detail Pengajuan Saya harus menyediakan tombol Ajukan Baru.');
+        $this->assertTrue(!str_contains($detailHtml, 'modal-revisi-pengajuan'), 'Detail Pengajuan Saya tidak boleh lagi merender modal revisi in-place.');
     }
 
     /**
-     * Slice 2: Pemisahan tegas revision_needed vs rejected (terminal) pada model, controller, dan view Pengajuan Saya.
+     * Slice 2 (ADR-0020): Tab Ditolak pada Pengajuan Saya hanya merender dokumen rejected permanen
+     * tanpa tombol/endpoint unggah ulang in-place.
      */
     public function testPengajuanSayaSeparatesRevisionNeededFromTerminalRejectedStatus(): void {
         $staffUserId = 1002;
-        $kaprodiUserId = 3;
         $kajurUserId = 4;
         $prefix = 'T04SEP_' . strtoupper(bin2hex(random_bytes(3))) . '_';
 
-        // Dokumen A: revision_needed (non-terminal)
-        $revDocId = DocumentWorkflow::createSubmission(
-            [
-                'submission_code'            => 'PGJ-T04-A-' . strtoupper(bin2hex(random_bytes(3))),
-                'title'                      => $prefix . 'Dokumen_Revisi',
-                'document_type_id'           => 2,
-                'created_by'                 => $staffUserId,
-                'applicant_type'             => 'unit_internal',
-                'applicant_academic_unit_id' => 2,
-                'route_type'                 => 'pejabat',
-                'status'                     => 'in_verification',
-                'current_step'               => 1,
-            ],
-            [[
-                'step_order'       => 1,
-                'approver_user_id' => $kaprodiUserId,
-                'role_type'        => 'verifikator',
-                'role_label'       => 'Kaprodi',
-                'action_type'      => 'verify',
-            ]],
-            $staffUserId,
-            'storage/templates/template_pengantar_magang_prodi_TI.pdf',
-            3146
-        );
-        $this->createdDocIds[] = $revDocId;
-        DocumentWorkflow::requestRevisionByApprover($revDocId, 1, $kaprodiUserId, 'Perlu perbaikan redaksi paragraf 2.');
-
-        // Dokumen B: rejected (terminal)
         $rejDocId = DocumentWorkflow::createSubmission(
             [
                 'submission_code'            => 'PGJ-T04-B-' . strtoupper(bin2hex(random_bytes(3))),
@@ -558,15 +447,12 @@ PHP, '.tmp_pengajuan_revisi_tab_');
         $this->createdDocIds[] = $rejDocId;
         DocumentWorkflow::rejectDocument($rejDocId, $kajurUserId, 'Kegiatan tidak memenuhi syarat pengesahan.', 1);
 
-        // 1. Model StaffSubmission memisahkan status view dan melarang ?from= untuk rejected
         $model = new \App\Models\StaffSubmission();
-        $revDetail = $model->findSubmissionDetail($revDocId, $staffUserId);
         $rejDetail = $model->findSubmissionDetail($rejDocId, $staffUserId);
-        $this->assertTrue($revDetail !== null && $revDetail['status'] === 'perlu_revisi' && $revDetail['raw_status'] === 'revision_needed', 'Dokumen revision_needed harus dipetakan ke view status perlu_revisi.');
-        $this->assertTrue($rejDetail !== null && $rejDetail['status'] === 'ditolak' && $rejDetail['raw_status'] === 'rejected', 'Dokumen rejected harus dipetakan ke view status ditolak (terpisah dari perlu_revisi).');
-        $this->assertTrue($model->findResubmissionSource($rejDocId, $staffUserId) === null, 'findResubmissionSource harus menolak dokumen berstatus rejected (terminal).');
+        $this->assertTrue($rejDetail !== null && $rejDetail['status'] === 'ditolak' && $rejDetail['raw_status'] === 'rejected', 'Dokumen rejected harus dipetakan ke view status ditolak.');
+        $this->assertTrue($model->findResubmissionSource($rejDocId, $staffUserId) !== null, 'findResubmissionSource harus mendukung prefill Ajukan Baru (?from=) dari dokumen rejected.');
 
-        // Pastikan fallback alasan pada dokumen rejected terminal dengan step alasan kosong tidak berbunyi "Berkas perlu diperbaiki."
+        // Fallback alasan saat NULL
         $this->db->prepare("UPDATE documents SET rejection_reason = NULL WHERE id = ?")->execute([$rejDocId]);
         $this->db->prepare("UPDATE document_approval_steps SET rejection_reason = NULL WHERE document_id = ? AND step_order = 1")->execute([$rejDocId]);
         $rejEmptyDetail = $model->findSubmissionDetail($rejDocId, $staffUserId);
@@ -577,7 +463,7 @@ PHP, '.tmp_pengajuan_revisi_tab_');
         $this->db->prepare("UPDATE documents SET rejection_reason = 'Kegiatan tidak memenuhi syarat pengesahan.' WHERE id = ?")->execute([$rejDocId]);
         $this->db->prepare("UPDATE document_approval_steps SET rejection_reason = 'Kegiatan tidak memenuhi syarat pengesahan.' WHERE document_id = ? AND step_order = 1")->execute([$rejDocId]);
 
-        // 2. Detail view dokumen rejected (konten utama .spd-page) tidak boleh menampilkan tombol unggah ulang maupun label "Perlu revisi"
+        // Detail view dokumen rejected
         $rejHtml = $this->renderDetailHtml($rejDocId, $staffUserId);
         $rejPagePos = strpos($rejHtml, '<div class="spd-page">');
         $this->assertTrue($rejPagePos !== false, 'Kontainer utama .spd-page harus terender pada detail Pengajuan Saya.');
@@ -585,56 +471,19 @@ PHP, '.tmp_pengajuan_revisi_tab_');
         $this->assertTrue(str_contains($rejPageHtml, 'Ditolak Permanen'), 'Detail dokumen rejected harus menampilkan status Ditolak Permanen.');
         $this->assertTrue(stripos($rejPageHtml, 'perlu revisi') === false, 'Detail dokumen rejected tidak boleh mengandung label "Perlu revisi".');
         $this->assertTrue(!str_contains($rejPageHtml, 'Unggah Ulang'), 'Detail dokumen rejected tidak boleh menampilkan tombol Unggah Ulang.');
-        $this->assertTrue(!str_contains($rejPageHtml, 'Ajukan Ulang'), 'Detail dokumen rejected tidak boleh menampilkan tombol Ajukan Ulang.');
         $this->assertTrue(!str_contains($rejPageHtml, 'Unggah Perbaikan'), 'Detail dokumen rejected tidak boleh menampilkan tombol Unggah Perbaikan.');
         $this->assertTrue(!str_contains($rejPageHtml, 'modal-revisi-pengajuan'), 'Detail dokumen rejected tidak boleh merender modal revisi.');
 
-        // 3. Detail view dokumen revision_needed menampilkan badge Perlu Revisi & aksi in-place
-        $revHtml = $this->renderDetailHtml($revDocId, $staffUserId);
-        $this->assertTrue(str_contains($revHtml, 'Perlu Revisi'), 'Detail dokumen revision_needed harus menampilkan badge Perlu Revisi.');
-        $this->assertTrue(!str_contains($revHtml, 'Ditolak Permanen'), 'Detail dokumen revision_needed tidak boleh berlabel Ditolak Permanen.');
-        $this->assertTrue(str_contains($revHtml, 'modal-revisi-pengajuan'), 'Detail dokumen revision_needed harus merender modal revisi in-place.');
-
-        // 4. Halaman daftar tab perlu-revisi membedakan kartu revision_needed vs rejected
+        // Halaman daftar tab ditolak
         $listHtmlRej = $this->renderPerluRevisiTabHtml($staffUserId, $prefix . 'Dokumen_Ditolak_Permanen');
+        $this->assertTrue(str_contains($listHtmlRej, 'Pengajuan Saya Ditolak'), 'Judul halaman harus "Pengajuan Saya Ditolak".');
         $this->assertTrue(str_contains($listHtmlRej, 'Ditolak Permanen'), 'Kartu daftar untuk dokumen rejected harus berbadge Ditolak Permanen.');
-        $this->assertTrue(!str_contains($listHtmlRej, 'Perbaiki dan Ajukan Ulang'), 'Kartu daftar untuk dokumen rejected tidak boleh menampilkan tombol Perbaiki dan Ajukan Ulang.');
-        $this->assertTrue(!str_contains($listHtmlRej, '/staff/submissions/create?from=' . $rejDocId), 'Kartu daftar untuk dokumen rejected tidak boleh menautkan ?from=.');
+        $this->assertTrue(str_contains($listHtmlRej, 'Ajukan Baru'), 'Kartu daftar untuk dokumen rejected harus menyediakan tautan Ajukan Baru.');
+        $this->assertTrue(!str_contains($listHtmlRej, 'Unggah Perbaikan'), 'Kartu daftar tidak boleh lagi menampilkan tombol Unggah Perbaikan.');
 
-        $listHtmlRev = $this->renderPerluRevisiTabHtml($staffUserId, $prefix . 'Dokumen_Revisi');
-        $this->assertTrue(str_contains($listHtmlRev, 'Perlu Revisi'), 'Kartu daftar untuk dokumen revision_needed harus berbadge Perlu Revisi.');
-        $this->assertTrue(str_contains($listHtmlRev, '/staff/pengajuan/' . $revDocId), 'Kartu daftar untuk dokumen revision_needed harus menautkan ke halaman detail revisi in-place.');
-        $this->assertTrue(!str_contains($listHtmlRev, '/staff/submissions/create?from=' . $revDocId), 'Kartu daftar untuk dokumen revision_needed tidak boleh menautkan buat pengajuan baru (?from=).');
-
-        // 5. Service & Controller menolak unggah ulang pada dokumen berstatus rejected
-        $serviceBlocked = false;
-        try {
-            DocumentWorkflow::resubmitByStaffCreator($rejDocId, $staffUserId, 'storage/templates/template_pengantar_magang_prodi_TI.pdf', 3146, 'Coba unggah ulang rejected');
-        } catch (RuntimeException $e) {
-            $serviceBlocked = true;
-        }
-        $this->assertTrue($serviceBlocked, 'DocumentWorkflow::resubmitByStaffCreator harus menolak dokumen berstatus rejected.');
-
-        $resAjaxRej = IsolatedPhpRunner::run(<<<PHP
-\$_SERVER['REQUEST_METHOD'] = 'POST';
-\$_SERVER['HTTP_X_REQUESTED_WITH'] = 'XMLHttpRequest';
-\$_FILES = [];
-\\App\\Helpers\\Session::set('user_id', {$staffUserId});
-\\App\\Helpers\\Session::set('role', 'staff_tu');
-ob_start();
-register_shutdown_function(static function (): void {
-    \$body = ob_get_clean();
-    echo json_encode(['code' => http_response_code(), 'body' => json_decode((string) \$body, true)], JSON_UNESCAPED_UNICODE);
-});
-\$controller = new \\App\\Controllers\\Staff\\PengajuanSayaController();
-\$controller->submitRevision(new \\Core\\Request(), new \\Core\\Response(), '{$rejDocId}');
-PHP, '.tmp_pengajuan_rej_422_');
-
-        $ajaxDecoded = json_decode(trim($resAjaxRej['stdout']), true);
-        $this->assertTrue(
-            is_array($ajaxDecoded) && (int) ($ajaxDecoded['code'] ?? 0) === 422 && (($ajaxDecoded['body']['success'] ?? true) === false),
-            'PengajuanSayaController::submitRevision pada dokumen rejected harus mengembalikan HTTP 422 JSON gagal. Dapat: ' . $resAjaxRej['stdout']
-        );
+        // Endpoint/metode revisi in-place telah dihapus
+        $this->assertTrue(!method_exists(DocumentWorkflow::class, 'resubmitByStaffCreator'), 'DocumentWorkflow::resubmitByStaffCreator harus dihapus sesuai ADR-0020.');
+        $this->assertTrue(!method_exists(PengajuanSayaController::class, 'submitRevision'), 'PengajuanSayaController::submitRevision harus dihapus sesuai ADR-0020.');
     }
 
     /**

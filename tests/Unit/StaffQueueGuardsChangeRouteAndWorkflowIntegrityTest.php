@@ -142,18 +142,7 @@ class StaffQueueGuardsChangeRouteAndWorkflowIntegrityTest {
                 $this->insertStep($docId, 0, 1002, 'staff_tu', 'Staff TU (Pemeriksaan Awal)', 'verify', 'approved');
                 $this->insertStep($docId, 1, 3, 'verifikator', 'Kaprodi', 'verify', $st === 'signed' ? 'approved' : 'pending');
 
-                // 1. returnForRevisionByStaff harus melempar exception & tidak mengubah status
-                $revBlocked = false;
-                try {
-                    DocumentWorkflow::returnForRevisionByStaff($docId, 1002, 'Coba timpa revisi');
-                } catch (RuntimeException $e) {
-                    $revBlocked = true;
-                }
-                $this->assertTrue($revBlocked, "returnForRevisionByStaff harus menolak dokumen berstatus '{$st}'.");
-                $actualStatus = (string) $this->db->query("SELECT status FROM documents WHERE id = {$docId}")->fetchColumn();
-                $this->assertTrue($actualStatus === $st, "Status dokumen '{$st}' tidak boleh berubah setelah returnForRevisionByStaff ditolak (got '{$actualStatus}').");
-
-                // 2. rejectDocument oleh Staff TU harus ditolak pada semua status terlindungi
+                // 1. rejectDocument oleh Staff TU harus ditolak pada semua status terlindungi
                 $rejBlocked = false;
                 try {
                     DocumentWorkflow::rejectDocument($docId, 1002, 'Coba tolak oleh Staff TU', $st === 'in_verification' || $st === 'waiting_signature' ? 1 : 0);
@@ -206,7 +195,7 @@ class StaffQueueGuardsChangeRouteAndWorkflowIntegrityTest {
                 $res = IsolatedPhpRunner::run(<<<PHP
 \$_SERVER['REQUEST_METHOD'] = 'POST';
 \$_SERVER['HTTP_X_REQUESTED_WITH'] = 'XMLHttpRequest';
-\$_POST = ['rejection_reason' => 'Alasan uji', 'reject_type' => 'revision_needed'];
+\$_POST = ['rejection_reason' => 'Alasan uji', 'reject_type' => 'rejected'];
 \\App\\Helpers\\Session::set('user_id', 1002);
 \\App\\Helpers\\Session::set('role', 'staff_tu');
 register_shutdown_function(static function (): void {
@@ -1118,7 +1107,7 @@ PHP, '.tmp_t03_flash_fwd_');
             $resNonAjaxReject = IsolatedPhpRunner::run(<<<PHP
 \$_SERVER['REQUEST_METHOD'] = 'POST';
 unset(\$_SERVER['HTTP_X_REQUESTED_WITH'], \$_SERVER['HTTP_ACCEPT']);
-\$_POST = ['rejection_reason' => '', 'reject_type' => 'revision_needed'];
+\$_POST = ['rejection_reason' => '', 'reject_type' => 'rejected'];
 \\App\\Helpers\\Session::set('user_id', 1002);
 \\App\\Helpers\\Session::set('role', 'staff_tu');
 register_shutdown_function(static function (): void {
@@ -1176,7 +1165,7 @@ PHP, '.tmp_t03_ajax_cr_');
             $resAjaxRej = IsolatedPhpRunner::run(<<<PHP
 \$_SERVER['REQUEST_METHOD'] = 'POST';
 \$_SERVER['HTTP_X_REQUESTED_WITH'] = 'XMLHttpRequest';
-\$_POST = ['rejection_reason' => 'Revisi via AJAX', 'reject_type' => 'revision_needed'];
+\$_POST = ['rejection_reason' => 'Ditolak permanen via AJAX', 'reject_type' => 'rejected'];
 \\App\\Helpers\\Session::set('user_id', 1002);
 \\App\\Helpers\\Session::set('role', 'staff_tu');
 register_shutdown_function(static function (): void {
