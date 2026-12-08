@@ -16,7 +16,6 @@ class Document extends Model {
             SELECT 
                 COUNT(CASE WHEN d.status IN ('checking_staff', 'in_verification', 'waiting_signature') THEN 1 END) AS count_in_progress,
                 COUNT(CASE WHEN d.status = 'signed' THEN 1 END) AS count_completed,
-                COUNT(CASE WHEN d.status = 'revision_needed' THEN 1 END) AS count_revision_needed,
                 COUNT(CASE WHEN d.status = 'rejected' THEN 1 END) AS count_rejected
             FROM {$this->table} d
             WHERE d.applicant_user_id = :user_id
@@ -25,17 +24,19 @@ class Document extends Model {
         $stmt->execute(['user_id' => $userId]);
         $row = $stmt->fetch() ?: [];
 
+        $rejectedCount = (int) ($row['count_rejected'] ?? 0);
+
         return [
             'count_in_progress'     => (int) ($row['count_in_progress'] ?? 0),
             'count_completed'       => (int) ($row['count_completed'] ?? 0),
-            'count_revision_needed' => (int) ($row['count_revision_needed'] ?? 0),
-            'count_rejected'        => (int) ($row['count_rejected'] ?? 0),
+            'count_revision_needed' => 0,
+            'count_rejected'        => $rejectedCount,
             'in_progress'           => (int) ($row['count_in_progress'] ?? 0),
             'completed'             => (int) ($row['count_completed'] ?? 0),
-            'revision'              => (int) ($row['count_revision_needed'] ?? 0),
-            'revision_needed'       => (int) ($row['count_revision_needed'] ?? 0),
-            'action_needed'         => (int) ($row['count_revision_needed'] ?? 0),
-            'rejected'              => (int) ($row['count_rejected'] ?? 0),
+            'revision'              => $rejectedCount,
+            'revision_needed'       => 0,
+            'action_needed'         => 0,
+            'rejected'              => $rejectedCount,
         ];
     }
 
@@ -71,7 +72,7 @@ class Document extends Model {
         return "
             CASE
                 WHEN d.status = 'checking_staff' THEN {$tuRoleLabelExpr}
-                WHEN d.status IN ('revision_needed', 'rejected') THEN
+                WHEN d.status = 'rejected' THEN
                     CASE
                         WHEN step_rej.role_type = 'staff_tu' AND lect_rej.user_id IS NULL AND staff_rej.user_id IS NULL THEN {$tuRoleLabelExpr}
                         ELSE COALESCE(lect_rej.name, staff_rej.name, step_rej.role_label, lect_step.name, staff_step.name, step_cur.role_label, '-')
@@ -432,7 +433,7 @@ class Document extends Model {
         $rawSteps = $stmt->fetchAll();
 
         $steps = [];
-        $terminalOrHalted = ['signed', 'rejected', 'revision_needed', 'withdrawn'];
+        $terminalOrHalted = ['signed', 'rejected', 'withdrawn'];
         foreach ($rawSteps as $st) {
             $stepOrder = (int) $st['step_order'];
             $isStaffTu = ($st['role_type'] === 'staff_tu' || $stepOrder === 0);
@@ -494,7 +495,7 @@ class Document extends Model {
                 WHEN d.route_type = 'tanda_tangan_mandiri' THEN 1
                 WHEN d.status = 'checking_staff' THEN 1
                 WHEN d.status = 'signed' THEN (SELECT COUNT(*) FROM document_approval_steps das_cnt WHERE das_cnt.document_id = d.id)
-                WHEN d.status IN ('revision_needed', 'rejected', 'withdrawn') THEN (
+                WHEN d.status IN ('rejected', 'withdrawn') THEN (
                     SELECT COUNT(*) FROM document_approval_steps das_pos
                     WHERE das_pos.document_id = d.id
                       AND das_pos.step_order <= COALESCE(
@@ -511,54 +512,28 @@ class Document extends Model {
     }
 
     /**
-     * Kolom SQL turunan untuk membedakan asal revisi (dari pejabat awal vs Staff TU).
+     * Ekspresi SQL untuk menentukan apakah dokumen ditolak oleh pejabat non-Staff TU
+     * (Verifikator/Penandatangan) atau oleh pemeriksa awal Staff TU (ADR-0020).
      */
-    private function buildRevisionOriginSelectSql(bool $includeOriginColumn = true): string {
-        $hasRejectedApproverExpr = "(
-            NOT EXISTS(
+    private function buildRejectedByPejabatConditionSql(): string {
+        return "(
+            EXISTS(
                 SELECT 1
-                FROM document_approval_steps das_tu
-                WHERE das_tu.document_id = d.id
-                  AND das_tu.role_type = 'staff_tu'
-                  AND das_tu.status = 'rejected'
+                FROM document_approval_steps das_pej
+                WHERE das_pej.document_id = d.id
+                  AND das_pej.status = 'rejected'
+                  AND das_pej.role_type != 'staff_tu'
             )
-            AND (
-                EXISTS(
+            OR (
+                NOT EXISTS(
                     SELECT 1
-                    FROM document_approval_steps das_rev
-                    WHERE das_rev.document_id = d.id
-                      AND das_rev.role_type != 'staff_tu'
-                      AND das_rev.status = 'rejected'
+                    FROM document_approval_steps das_any_rej
+                    WHERE das_any_rej.document_id = d.id
+                      AND das_any_rej.status = 'rejected'
                 )
-                OR EXISTS(
-                    SELECT 1
-                    FROM document_approval_steps das_tu_app
-                    WHERE das_tu_app.document_id = d.id
-                      AND das_tu_app.role_type = 'staff_tu'
-                      AND das_tu_app.status = 'approved'
-                )
+                AND (d.current_step > 1 OR d.route_type = 'langsung_dosen')
             )
         )";
-
-        $sql = "{$hasRejectedApproverExpr} AS has_rejected_step";
-        if ($includeOriginColumn) {
-            $sql .= ",
-                   CASE
-                       WHEN d.status = 'rejected' THEN 'rejected'
-                       WHEN d.status = 'revision_needed' AND {$hasRejectedApproverExpr} THEN 'revision_from_approver'
-                       WHEN d.status = 'revision_needed' THEN 'revision_from_staff'
-                       ELSE NULL
-                   END AS revision_origin";
-        }
-
-        return $sql;
-    }
-
-    /**
-     * Mengecek apakah dokumen revision_needed berasal dari permintaan revisi pejabat dosen.
-     */
-    public function isRevisionFromApprover(int $documentId, string $docStatus): bool {
-        return \App\Services\DocumentWorkflow::isRevisionFromApprover($this->db, $documentId, $docStatus);
     }
 
     /**
@@ -566,7 +541,6 @@ class Document extends Model {
      */
     public function getInProgress(int $userId, string $status = 'all', ?string $search = null, ?int $typeId = null): array {
         $progressSql = $this->buildProgressSelectSql();
-        $revisionOriginSql = $this->buildRevisionOriginSelectSql();
         $assignedStaffSql = $this->buildAssignedStaffNameSql(false);
         $signerInfoSql = $this->buildSignerInfoJoinSql();
         $sql = "
@@ -578,7 +552,6 @@ class Document extends Model {
                    dt.category AS document_category,
                    d.status,
                    d.current_step,
-                   {$revisionOriginSql},
                    {$progressSql},
                    (d.route_type = 'langsung_dosen') AS is_direct_to_lecturer,
                    {$assignedStaffSql},
@@ -670,11 +643,11 @@ class Document extends Model {
     }
 
     /**
-     * Mengambil dokumen berstatus perlu revisi (Layar 3 & 4).
+     * Mengambil dokumen berstatus ditolak permanen (Layar 3 & 4 — ADR-0020).
      */
     public function getRevisions(int $userId, ?string $filterRole = 'all', ?string $search = null): array {
         $progressSql = $this->buildProgressSelectSql();
-        $revisionOriginSql = $this->buildRevisionOriginSelectSql();
+        $isPejabatSql = $this->buildRejectedByPejabatConditionSql();
         $sql = "
             SELECT d.id, 
                    d.submission_code,
@@ -683,7 +656,6 @@ class Document extends Model {
                    dt.name AS document_type_name,
                    d.status,
                    d.current_step,
-                   {$revisionOriginSql},
                    {$progressSql},
                    COALESCE(lect_rej.name, staff_rej.name, das_rej.role_label, 'Admin Prodi') AS rejected_by_name,
                    COALESCE(lect_rej.name, staff_rej.name, das_rej.role_label, 'Admin Prodi') AS assigned_staff_name,
@@ -702,14 +674,14 @@ class Document extends Model {
             LEFT JOIN lecturers lect_rej ON lect_rej.user_id = das_rej.approver_user_id
             LEFT JOIN staff staff_rej ON staff_rej.user_id = das_rej.approver_user_id
             WHERE d.applicant_user_id = :user_id
-              AND d.status IN ('revision_needed', 'rejected')
+              AND d.status = 'rejected'
         ";
         $params = ['user_id' => $userId];
 
         if ($filterRole === 'pemeriksa') {
-            $sql .= " AND d.current_step <= 1";
+            $sql .= " AND NOT {$isPejabatSql}";
         } elseif ($filterRole === 'pejabat') {
-            $sql .= " AND d.current_step > 1";
+            $sql .= " AND {$isPejabatSql}";
         }
 
         if (!empty($search)) {
@@ -725,17 +697,18 @@ class Document extends Model {
     }
 
     /**
-     * Menghitung total dokumen revisi per filter tab
+     * Menghitung total dokumen ditolak per filter tab (Oleh Pemeriksa vs Oleh Pejabat).
      */
     public function getRevisionCounts(int $userId): array {
+        $isPejabatSql = $this->buildRejectedByPejabatConditionSql();
         $sql = "
             SELECT 
                 COUNT(*) AS total_all,
-                SUM(CASE WHEN d.current_step <= 1 THEN 1 ELSE 0 END) AS total_pemeriksa,
-                SUM(CASE WHEN d.current_step > 1 THEN 1 ELSE 0 END) AS total_pejabat
+                SUM(CASE WHEN NOT {$isPejabatSql} THEN 1 ELSE 0 END) AS total_pemeriksa,
+                SUM(CASE WHEN {$isPejabatSql} THEN 1 ELSE 0 END) AS total_pejabat
             FROM {$this->table} d
             WHERE d.applicant_user_id = :user_id
-              AND d.status IN ('revision_needed', 'rejected')
+              AND d.status = 'rejected'
         ";
         $stmt = $this->db->prepare($sql);
         $stmt->execute(['user_id' => $userId]);
@@ -873,7 +846,6 @@ class Document extends Model {
                    dt.requires_letter_number,
                    d.status AS raw_status,
                    d.current_step,
-                   {$this->buildRevisionOriginSelectSql()},
                    COALESCE(ln.letter_number, d.letter_number) AS letter_number,
                    COALESCE(ln.letter_number, d.letter_number) AS document_number,
                    COALESCE(NULLIF(d.file_path, ''), latest_ver.file_path) AS file_path,
@@ -943,7 +915,6 @@ class Document extends Model {
             'in_verification'   => 'awaiting_approval',
             'waiting_signature' => 'awaiting_signature',
             'signed'            => 'completed',
-            'revision_needed'   => 'rejected',
             'rejected'          => 'rejected',
             'withdrawn'         => 'withdrawn',
         ];
@@ -981,13 +952,6 @@ class Document extends Model {
         }
 
         return $doc;
-    }
-
-    /**
-     * Menyimpan berkas perbaikan revisi dari mahasiswa lewat DocumentWorkflow terpusat.
-     */
-    public function submitRevision(int $documentId, int $userId, string $filePath, int $fileSize, ?string $notes = null): bool {
-        return \App\Services\DocumentWorkflow::submitRevision($documentId, $userId, $filePath, $fileSize, $notes);
     }
 
     /**
@@ -1139,7 +1103,7 @@ class Document extends Model {
 
         $params = ['doc_id' => $documentId];
         $archiveStatusesSql = "d.status IN ('signed', 'rejected', 'withdrawn', 'waiting_signature')";
-        $queueStatusesSql   = "d.status IN ('submitted', 'draft', 'checking_staff', 'revision_needed')";
+        $queueStatusesSql   = "d.status IN ('submitted', 'draft', 'checking_staff')";
 
         if ($unitType === 'jurusan') {
             if ($jurusanId <= 0) {
@@ -1321,7 +1285,7 @@ class Document extends Model {
         } elseif ($normalizedTab === 'completed') {
             $sql .= " AND d.status = 'signed'";
         } elseif ($normalizedTab === 'rejected') {
-            $sql .= " AND d.status IN ('rejected', 'revision_needed')";
+            $sql .= " AND d.status = 'rejected'";
         }
 
         if ($search !== null && trim($search) !== '') {
@@ -1392,7 +1356,6 @@ class Document extends Model {
                 COALESCE(au.name, '-') AS academic_unit_name,
                 COALESCE(ln.letter_number, d.letter_number, '-') AS letter_number,
                 d.rejection_reason,
-                {$this->buildRevisionOriginSelectSql(false)},
                 d.file_path,
                 d.created_at,
                 d.updated_at
@@ -1542,7 +1505,7 @@ class Document extends Model {
                 }
             } elseif ($st === 'signed') {
                 $counts['completed'] += $cnt;
-            } elseif (in_array($st, ['rejected', 'revision_needed'], true)) {
+            } elseif ($st === 'rejected') {
                 $counts['rejected'] += $cnt;
             }
         }
@@ -1952,8 +1915,7 @@ class Document extends Model {
             $docStatus = (string) ($doc['status'] ?? '');
             $isRunning = in_array($docStatus, ['in_verification', 'waiting_signature'], true);
             $isAllowed = in_array($docStatus, ['checking_staff', 'submitted'], true)
-                || $isRunning
-                || ($docStatus === 'revision_needed' && \App\Services\DocumentWorkflow::isRevisionFromApprover($db, $documentId, $docStatus));
+                || $isRunning;
             if (!$isAllowed) {
                 throw new \RuntimeException("Dokumen berstatus '{$docStatus}' tidak dapat diubah alurnya.");
             }

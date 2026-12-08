@@ -59,8 +59,8 @@ $isPengaturanActive = str_starts_with($currentPath, '/settings');
                     <a href="<?= base_url('/my-documents/in-progress') ?>" class="sidebar-subitem <?= $currentPath === '/my-documents/in-progress' ? 'active' : '' ?>">
                         Dalam Proses
                     </a>
-                    <a href="<?= base_url('/my-documents/revision') ?>" class="sidebar-subitem <?= $currentPath === '/my-documents/revision' ? 'active' : '' ?>">
-                        Perlu Revisi
+                    <a href="<?= base_url('/my-documents/rejected') ?>" class="sidebar-subitem <?= in_array($currentPath, ['/my-documents/rejected', '/my-documents/revision'], true) ? 'active' : '' ?>">
+                        Ditolak
                     </a>
                     <a href="<?= base_url('/my-documents/completed') ?>" class="sidebar-subitem <?= $currentPath === '/my-documents/completed' ? 'active' : '' ?>">
                         Selesai

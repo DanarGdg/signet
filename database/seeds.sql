@@ -1067,19 +1067,19 @@ INSERT INTO documents (
  1, 'mahasiswa', 1, 2, 'pejabat', 'waiting_signature', 2, 0,
  'storage/templates/template_surat_aktif_jtik.pdf', NULL, NULL, 'Untuk lampiran pendaftaran beasiswa semester genap', '2026-10-22 14:15:00', '2026-10-22 14:15:00'),
 
--- 3. Perlu Revisi (dari Dosen)
+-- 3. Ditolak Permanen (dari Dosen)
 (3, 'PGJ-2026-0117', 'Surat Pengantar Magang', 'Permohonan magang di PT Solusi Cloud', 2,
- 1, 'mahasiswa', 1, 2, 'pejabat', 'revision_needed', 2, 0,
- 'storage/templates/template_pengantar_magang_prodi_TI.pdf', NULL, 'Nama kompetisi dan tanggal pelaksanaan belum sesuai dengan surat undangan penyelenggara. Mohon sesuaikan lalu unggah ulang.', 'Format mohon disesuaikan dengan ketentuan terbaru', '2026-10-20 10:00:00', '2026-10-27 15:30:00'),
+ 1, 'mahasiswa', 1, 2, 'pejabat', 'rejected', 2, 0,
+ 'storage/templates/template_pengantar_magang_prodi_TI.pdf', NULL, 'Nama kompetisi dan tanggal pelaksanaan belum sesuai dengan surat undangan penyelenggara.', 'Format mohon disesuaikan dengan ketentuan terbaru', '2026-10-20 10:00:00', '2026-10-27 15:30:00'),
 
 -- 4. Ditolak Permanen (dari TU/Pejabat)
 (4, 'PGJ-2026-0098', 'Surat Keterangan Mahasiswa Aktif', 'Pengajuan kartu mahasiswa internasional', 1,
  1, 'mahasiswa', 1, 2, 'pejabat', 'rejected', 1, 0,
  'storage/templates/template_surat_aktif_jtik.pdf', NULL, 'Berkas yang diunggah berupa foto dan sulit dibaca. Unggah ulang dalam format PDF yang jelas sesuai template.', 'Diperlukan untuk program exchange', '2026-10-22 08:30:00', '2026-10-22 11:20:00'),
 
--- 5. Perlu Revisi
+-- 5. Ditolak Permanen
 (5, 'PGJ-2026-0084', 'Surat Persetujuan MBKM', 'Persetujuan magang riset laboratorium', 3,
- 1, 'mahasiswa', 1, 2, 'pejabat', 'revision_needed', 2, 0,
+ 1, 'mahasiswa', 1, 2, 'pejabat', 'rejected', 2, 0,
  'storage/templates/template_persetujuan_mbkm_jtik.pdf', NULL, 'Nama mitra kegiatan belum tercantum lengkap pada bagian perihal.', 'Riset semester ganjil', '2026-10-21 13:00:00', '2026-10-25 16:40:00'),
 
 -- 6. Diperiksa TU

@@ -136,7 +136,7 @@ class DocumentActionController extends Controller {
     }
 
     /**
-     * Tolak atau kembalikan dokumen untuk revisi dengan alasan penolakan
+     * Tolak dokumen secara permanen dengan alasan penolakan (ADR-0020)
      */
     public function reject(Request $request, Response $response, string $id): void {
         $docId = (int) $id;
@@ -150,35 +150,43 @@ class DocumentActionController extends Controller {
         }
 
         $reason = trim((string) $request->input('rejection_reason', ''));
-        $rejectType = (string) $request->input('reject_type', 'revision_needed'); // 'revision_needed' or 'rejected'
+        $rejectType = trim((string) $request->input('reject_type', 'rejected'));
+
+        if ($rejectType !== '' && $rejectType !== 'rejected') {
+            $this->respond(
+                $request,
+                $response,
+                false,
+                'Opsi Minta Revisi sudah tidak tersedia. Setiap penolakan dokumen bersifat permanen.',
+                422,
+                [],
+                'danger',
+                '/staff/queue/detail/' . $docId
+            );
+            return;
+        }
 
         if ($reason === '') {
-            $this->respond($request, $response, false, 'Alasan penolakan / catatan revisi wajib diisi.', 422, [], 'danger', '/staff/queue/detail/' . $docId);
+            $this->respond($request, $response, false, 'Alasan penolakan wajib diisi.', 422, [], 'danger', '/staff/queue/detail/' . $docId);
             return;
         }
 
         $userId = (int) Session::get('user_id');
 
         try {
-            if ($rejectType === 'rejected') {
-                $activeStep = in_array(($doc['status'] ?? ''), ['checking_staff', 'revision_needed'], true)
-                    ? 0
-                    : (int) ($doc['current_step'] ?? 1);
-                DocumentWorkflow::rejectDocument($docId, $userId, $reason, $activeStep);
-                $msg = "Dokumen #{$doc['submission_code']} telah ditolak.";
-            } else {
-                DocumentWorkflow::returnForRevisionByStaff($docId, $userId, $reason);
-                $applicantLabel = strtolower(Document::applicantRoleLabel((string) ($doc['applicant_type'] ?? 'mahasiswa')));
-                $msg = "Dokumen #{$doc['submission_code']} telah dikembalikan untuk revisi {$applicantLabel}.";
-            }
+            $activeStep = ($doc['status'] ?? '') === 'checking_staff'
+                ? 0
+                : (int) ($doc['current_step'] ?? 1);
+            DocumentWorkflow::rejectDocument($docId, $userId, $reason, $activeStep);
+            $msg = "Dokumen #{$doc['submission_code']} telah ditolak secara permanen.";
 
             $this->respond($request, $response, true, $msg, 200, [
                 'document_id' => $docId,
-                'new_status'  => $rejectType === 'rejected' ? 'rejected' : 'revision_needed',
+                'new_status'  => 'rejected',
                 'reason'      => $reason,
             ], 'warning');
         } catch (\Throwable $e) {
-            $this->respond($request, $response, false, 'Gagal memproses penolakan/revisi: ' . $e->getMessage(), 422, [], 'danger', '/staff/queue/detail/' . $docId);
+            $this->respond($request, $response, false, 'Gagal memproses penolakan dokumen: ' . $e->getMessage(), 422, [], 'danger', '/staff/queue/detail/' . $docId);
         }
     }
 
@@ -629,11 +637,6 @@ class DocumentActionController extends Controller {
         }
         if ($docStatus === 'rejected') {
             return 'Dokumen yang sudah ditolak permanen tidak dapat diubah alurnya.';
-        }
-        if ($docStatus === 'revision_needed') {
-            return $this->documentModel->isRevisionFromApprover($docId, $docStatus)
-                ? null
-                : 'Dokumen sedang menunggu revisi dari mahasiswa.';
         }
         if (in_array($docStatus, ['in_verification', 'waiting_signature'], true)) {
             return $allowInProgressRouteChange

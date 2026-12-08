@@ -415,10 +415,6 @@ class DosenDashboard extends Model {
         $doc['waiting_days'] = (int) $doc['waiting_days'];
         $doc['waiting_hours'] = (int) $doc['waiting_hours'];
 
-        $hasApprovedDosenStep = \App\Services\DocumentWorkflow::hasApprovedNonStaffStep($this->db, $documentId);
-        $doc['can_request_revision'] = in_array((string) ($doc['document_status'] ?? ''), ['in_verification', 'waiting_signature'], true)
-            && !$hasApprovedDosenStep;
-
         // Format tanggal Indonesia
         $doc['submitted_date'] = $this->formatIndoDate($doc['created_at']);
 

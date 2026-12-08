@@ -288,12 +288,12 @@ class Issue05TemplateDocTypeLogVerificationTest {
             ]);
             $this->assertSame(0, count($pinInAlur['logs']), 'Log settings.pin tidak boleh masuk ke tab Log Alur.');
 
-            // Uji pemetaan status rejected, revision_needed, withdrawn pada tab dosen
+            // Uji pemetaan status rejected & withdrawn pada tab dosen (ADR-0020)
             $unitId = (int) $this->db->query("SELECT id FROM academic_units LIMIT 1")->fetchColumn();
             $docTypeId = (int) $this->db->query("SELECT id FROM document_types LIMIT 1")->fetchColumn();
             $userId = (int) $this->db->query("SELECT id FROM users LIMIT 1")->fetchColumn();
 
-            foreach (['rejected' => 'Ditolak', 'revision_needed' => 'Perlu Revisi', 'withdrawn' => 'Ditarik'] as $st => $expectedLabel) {
+            foreach (['rejected' => 'Ditolak', 'withdrawn' => 'Ditarik'] as $st => $expectedLabel) {
                 $code = 'UJI05-' . strtoupper($st) . '-' . random_int(100, 999);
                 $dStmt = $this->db->prepare("
                     INSERT INTO documents (created_by, applicant_academic_unit_id, document_type_id, title, submission_code, route_type, status, file_path, created_at, updated_at)

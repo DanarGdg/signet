@@ -43,7 +43,7 @@
 --   6. Mahasiswa & Verifikasi Publik (/verification):
 --      - signed + letter_number + signature hash (TEST-PGJ-5034 / PNJ/TI/2026/0143)
 --      - tanda_tangan_mandiri signed (TEST-MND-5035)
---      - revision_needed (TEST-PGJ-5036 -> uji upload revisi mahasiswa)
+--      - rejected oleh Staff TU (TEST-PGJ-5036)
 --      - rejected (TEST-PGJ-5037)
 --      - draft (TEST-PGJ-5038 -> uji kirim draf mahasiswa)
 --   7. Minta Surat Dosen (permintaan_dosen IDs 5001..5004):
@@ -318,10 +318,10 @@ INSERT INTO documents (
  'storage/templates/template_bebas_pustaka_mandiri.pdf', 'TEST-MND-5035', NULL, 'Ditandatangani mandiri oleh mahasiswa',
  (NOW() - INTERVAL '4 DAY'), (NOW() - INTERVAL '2 DAY')),
 
--- 5036: Perlu Revisi (uji upload ulang revisi di akun demo3@politeknik.ac.id)
+-- 5036: Ditolak Permanen oleh Staff TU (akun demo3@politeknik.ac.id)
 (5036, 'TEST-PGJ-5036', 'Surat Keterangan Mahasiswa Aktif', 'Permohonan Keterangan Aktif Beasiswa Daerah', 1,
- 103, 'mahasiswa', 103, 2, 'pejabat', 'revision_needed', 1, 0,
- 'storage/templates/template_surat_aktif_jtik.pdf', NULL, 'Lampiran KRS semester berjalan belum terbaca jelas. Silakan unggah ulang berkas PDF dengan resolusi lebih tajam.', 'Mohon cek ulang lampiran',
+ 103, 'mahasiswa', 103, 2, 'pejabat', 'rejected', 1, 0,
+ 'storage/templates/template_surat_aktif_jtik.pdf', NULL, 'Lampiran KRS semester berjalan belum terbaca jelas. Silakan ajukan permohonan baru dengan berkas PDF resolusi lebih tajam.', 'Mohon cek ulang lampiran',
  (NOW() - INTERVAL '5 DAY'), (NOW() - INTERVAL '4 DAY')),
 
 -- 5037: Ditolak Permanen (uji status rejected di Mahasiswa, Arsip, dan Riwayat Kajur)

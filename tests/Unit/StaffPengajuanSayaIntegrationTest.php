@@ -202,7 +202,7 @@ class StaffPengajuanSayaIntegrationTest {
 
         // Uji juga tab perlu_revisi, selesai, ditarik dengan >10 item pada salah satu atau verifikasi paginasi aktif
         foreach ([
-            ['revision', 'revision_needed', 'Revisi'],
+            ['rejected', 'rejected', 'Ditolak'],
             ['completed', 'signed', 'Selesai'],
             ['withdrawn', 'withdrawn', 'Ditarik'],
         ] as [$method, $dbStatus, $label]) {
@@ -287,14 +287,14 @@ class StaffPengajuanSayaIntegrationTest {
         $docTypes = $staffModel->documentTypes($ctx['unit_ids']);
         $targetDocTypeId = (int) ($docTypes[count($docTypes) - 1]['id'] ?? $fx['doc_type_id']);
 
-        $revTitle = 'T07_Revisi_' . bin2hex(random_bytes(3));
-        $revNotes = 'Catatan revisi T07 unik';
+        $revTitle = 'T07_Ditolak_' . bin2hex(random_bytes(3));
+        $revNotes = 'Catatan pengajuan ulang T07 unik';
         $revDocId = $this->insertTestDocument(
             $fx['user_id'],
             $fx['unit_id'],
             $targetDocTypeId,
             $revTitle,
-            'revision_needed',
+            'rejected',
             'mahasiswa',
             $studentUserId,
             $revNotes
@@ -349,7 +349,7 @@ class StaffPengajuanSayaIntegrationTest {
             $fx['unit_id'],
             $targetDocTypeId,
             $foreignTitle,
-            'revision_needed',
+            'rejected',
             'unit_internal'
         );
 

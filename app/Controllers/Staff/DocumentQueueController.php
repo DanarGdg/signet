@@ -331,7 +331,7 @@ class DocumentQueueController extends Controller {
         $backTab = match (true) {
             in_array($docStatus, ['in_verification', 'waiting_signature'], true) => 'in-progress',
             $docStatus === 'signed'                                          => 'completed',
-            in_array($docStatus, ['rejected', 'revision_needed'], true)      => 'rejected',
+            $docStatus === 'rejected'                                        => 'rejected',
             default                                                          => 'needs-review',
         };
 
@@ -367,8 +367,7 @@ class DocumentQueueController extends Controller {
             }
         }
 
-        $isRevisionFromApprover = $this->documentModel->isRevisionFromApprover($docId, $docStatus);
-        $isReview = ($docStatus === 'checking_staff') || $isRevisionFromApprover;
+        $isReview = ($docStatus === 'checking_staff');
         $pageTitle = $isReview ? 'Periksa Dokumen' : 'Detail Dokumen';
 
         $this->render('staff.document-queue.detail', [
@@ -396,7 +395,6 @@ class DocumentQueueController extends Controller {
             'versions'               => $versions,
             'isPartiallySigned'      => $isPartiallySigned,
             'hasTuRevision'          => $hasTuRevision,
-            'isRevisionFromApprover' => $isRevisionFromApprover,
         ], 'staff');
     }
 

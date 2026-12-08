@@ -37,12 +37,12 @@ $router->get('/templates/{id}/download', [TemplateController::class, 'download']
 
 // === Dokumen Saya — Role Mahasiswa (Fase 4 Modular) ===
 $router->get('/my-documents/in-progress', [MyDocumentController::class, 'inProgress'], ['auth', 'role:mahasiswa']);
-$router->get('/my-documents/revision', [MyDocumentController::class, 'revision'], ['auth', 'role:mahasiswa']);
+$router->get('/my-documents/rejected', [MyDocumentController::class, 'rejected'], ['auth', 'role:mahasiswa']);
+$router->get('/my-documents/revision', [MyDocumentController::class, 'rejected'], ['auth', 'role:mahasiswa']);
 $router->get('/my-documents/completed', [MyDocumentController::class, 'completed'], ['auth', 'role:mahasiswa']);
 $router->get('/my-documents/self-signed', [MyDocumentController::class, 'selfSigned'], ['auth', 'role:mahasiswa']);
 $router->get('/my-documents/{id}', [MyDocumentController::class, 'detail'], ['auth', 'role:mahasiswa']);
 $router->get('/my-documents/{id}/download', [MyDocumentController::class, 'download'], ['auth', 'role:mahasiswa']);
-$router->post('/my-documents/{id}/reupload', [MyDocumentController::class, 'reupload'], ['auth', 'role:mahasiswa', 'csrf']);
 
 // === Pengajuan Dokumen — Role Mahasiswa (Fase 3) ===
 $router->get('/submissions/create', [SubmissionController::class, 'create'], ['auth', 'role:mahasiswa']);
@@ -96,11 +96,11 @@ $router->get('/document/preview/{id}', [\App\Controllers\Staff\DocumentQueueCont
 
 // Modul Pengajuan Saya (Staff TU)
 $router->get('/staff/pengajuan-saya/dalam-proses', [\App\Controllers\Staff\PengajuanSayaController::class, 'inProgress'], ['auth', 'role:staff_tu']);
-$router->get('/staff/pengajuan-saya/perlu-revisi', [\App\Controllers\Staff\PengajuanSayaController::class, 'revision'], ['auth', 'role:staff_tu']);
+$router->get('/staff/pengajuan-saya/ditolak', [\App\Controllers\Staff\PengajuanSayaController::class, 'rejected'], ['auth', 'role:staff_tu']);
+$router->get('/staff/pengajuan-saya/perlu-revisi', [\App\Controllers\Staff\PengajuanSayaController::class, 'rejected'], ['auth', 'role:staff_tu']);
 $router->get('/staff/pengajuan-saya/selesai', [\App\Controllers\Staff\PengajuanSayaController::class, 'completed'], ['auth', 'role:staff_tu']);
 $router->get('/staff/pengajuan-saya/ditarik', [\App\Controllers\Staff\PengajuanSayaController::class, 'withdrawn'], ['auth', 'role:staff_tu']);
 $router->get('/staff/pengajuan/{id}', [\App\Controllers\Staff\PengajuanSayaController::class, 'detail'], ['auth', 'role:staff_tu']);
-$router->post('/staff/pengajuan/{id}/revisi', [\App\Controllers\Staff\PengajuanSayaController::class, 'submitRevision'], ['auth', 'role:staff_tu', 'csrf']);
 $router->post('/staff/pengajuan/{id}/tarik', [\App\Controllers\Staff\PengajuanSayaController::class, 'withdraw'], ['auth', 'role:staff_tu', 'csrf']);
 
 // API Endpoints for interactive staff queue

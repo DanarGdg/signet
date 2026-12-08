@@ -252,14 +252,13 @@
             const createdAt = formatDate(doc.created_at);
             const updatedAt = formatDate(doc.updated_at || doc.created_at);
             const letterNumber = escapeHtml(doc.letter_number && doc.letter_number !== '-' ? doc.letter_number : '-');
-            const rejectionReason = escapeHtml(doc.rejection_reason || 'Dokumen perlu diperbaiki.');
+            const rejectionReason = escapeHtml(doc.rejection_reason || 'Pengajuan ditolak secara permanen.');
             const detailUrl = appUrl(`/staff/queue/detail/${docId}`);
             const downloadUrl = appUrl(`/documents/download/${docId}`);
             const verifyUrl = appUrl(`/verification?code=${encodeURIComponent(rawDocCode)}`);
 
             const steps = Array.isArray(doc.steps) ? doc.steps : (Array.isArray(doc.approval_steps) ? doc.approval_steps : []);
             const hasStaffTuStep = doc.has_staff_tu_step === undefined ? true : Boolean(doc.has_staff_tu_step);
-            const hasRejectedStep = Boolean(doc.has_rejected_step) && doc.has_rejected_step !== 'f' && doc.has_rejected_step !== '0' && doc.has_rejected_step !== 0;
 
             let tabCols = '';
             if (currentTab === 'needs_review') {
@@ -342,30 +341,12 @@
                     </td>
                 `;
             } else if (currentTab === 'rejected') {
-                const rowStatus = String(doc.status || '');
-                let rejectedBadgeHtml = '';
-                if (rowStatus === 'revision_needed' && hasRejectedStep) {
-                    rejectedBadgeHtml = `
-                        <div class="badge-status-pill" style="background: #FEF3C7; color: #B45309; border: 1px solid #FDE68A;">
-                            <span style="width: 6px; height: 6px; border-radius: 9999px; background: #D97706; display: inline-block;"></span>
-                            <span>Revisi dari Pejabat</span>
-                        </div>
-                    `;
-                } else if (rowStatus === 'revision_needed') {
-                    rejectedBadgeHtml = `
-                        <div class="badge-status-pill" style="background: #F1F5F9; color: #475569; border: 1px solid #CBD5E1;">
-                            <span style="width: 6px; height: 6px; border-radius: 9999px; background: #64748B; display: inline-block;"></span>
-                            <span>Menunggu Revisi Mahasiswa</span>
-                        </div>
-                    `;
-                } else {
-                    rejectedBadgeHtml = `
-                        <div class="badge-status-pill badge-rejected-pill">
-                            <span class="badge-dot-red"></span>
-                            <span>Ditolak Permanen</span>
-                        </div>
-                    `;
-                }
+                const rejectedBadgeHtml = `
+                    <div class="badge-status-pill badge-rejected-pill">
+                        <span class="badge-dot-red"></span>
+                        <span>Ditolak Permanen</span>
+                    </div>
+                `;
 
                 tabCols = `
                     <td>
