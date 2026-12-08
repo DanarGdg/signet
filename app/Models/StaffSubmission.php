@@ -779,7 +779,8 @@ class StaffSubmission extends Model {
                 $where .= " AND d.status IN ('in_verification', 'waiting_signature', 'checking_staff', 'draft')";
                 break;
             case 'perlu_revisi':
-                $where .= " AND d.status IN ('revision_needed', 'rejected')";
+            case 'ditolak':
+                $where .= " AND d.status = 'rejected'";
                 break;
             case 'selesai':
                 $where .= " AND d.status = 'signed'";
@@ -1092,13 +1093,12 @@ class StaffSubmission extends Model {
             [$id]
         );
 
-        // Petakan status view (pisahkan tegas revision_needed non-terminal vs rejected terminal — ADR-0006)
+        // Petakan status view (ADR-0020: penolakan selalu permanen)
         $viewStatus = match ($d['status']) {
-            'revision_needed' => 'perlu_revisi',
-            'rejected'        => 'ditolak',
-            'signed'          => 'selesai',
-            'withdrawn'       => 'ditarik',
-            default           => 'dalam_proses',
+            'rejected'  => 'ditolak',
+            'signed'    => 'selesai',
+            'withdrawn' => 'ditarik',
+            default     => 'dalam_proses',
         };
 
         $ownerType = match ($d['applicant_type']) {
@@ -1134,9 +1134,7 @@ class StaffSubmission extends Model {
         $signedBy = null;
         $rejectedData = null;
 
-        $defaultRejectionFallback = $viewStatus === 'ditolak'
-            ? 'Pengajuan ditolak secara permanen.'
-            : 'Dokumen perlu direvisi.';
+        $defaultRejectionFallback = 'Pengajuan ditolak secara permanen.';
 
         foreach ($steps as $st) {
             $stOrder  = (int) $st['step_order'];
@@ -1174,6 +1172,8 @@ class StaffSubmission extends Model {
 
             if ($viewStatus === 'ditarik' && $stStatus !== 'approved') {
                 $state = 'stopped';
+            } elseif ($viewStatus === 'ditolak' && $stStatus === 'pending') {
+                $state = 'stopped';
             }
 
             $timelineSteps[] = [
@@ -1202,7 +1202,7 @@ class StaffSubmission extends Model {
             }
         }
 
-        if ($rejectedData === null && in_array($viewStatus, ['perlu_revisi', 'ditolak'], true)) {
+        if ($rejectedData === null && $viewStatus === 'ditolak') {
             $rejectedData = [
                 'by'     => 'Pemeriksa Dokumen',
                 'date'   => $this->formatIndoDate($d['updated_at'] ?? null, 'short_datetime') ?? '-',
@@ -1222,10 +1222,10 @@ class StaffSubmission extends Model {
         $isMass = $this->isMassSubmission($d);
 
         $slug = match ($viewStatus) {
-            'perlu_revisi', 'ditolak' => 'perlu-revisi',
-            'selesai'                 => 'selesai',
-            'ditarik'                 => 'ditarik',
-            default                   => 'dalam-proses',
+            'ditolak'   => 'ditolak',
+            'selesai'   => 'selesai',
+            'ditarik'   => 'ditarik',
+            default     => 'dalam-proses',
         };
 
         $isCreator = ((int) $d['created_by'] === $staffUserId);
@@ -1294,7 +1294,7 @@ class StaffSubmission extends Model {
         $doc = $this->one(
             "SELECT id, title, document_type_id, applicant_type, applicant_user_id, notes
                FROM documents
-              WHERE id = ? AND created_by = ? AND status IN ('revision_needed', 'withdrawn')
+              WHERE id = ? AND created_by = ? AND status IN ('rejected', 'withdrawn')
               LIMIT 1",
             [$documentId, $staffUserId]
         );

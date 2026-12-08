@@ -704,7 +704,7 @@ class DocumentWorkflow {
         if ($absPdfPath === null || !is_file($absPdfPath)) {
             if ($failClosedOnMissingPdf) {
                 throw new \RuntimeException(
-                    'Berkas PDF dokumen tidak ditemukan atau gagal diakses. Unggah ulang berkas atau minta Revisi Dokumen sebelum meneruskan dokumen.'
+                    'Berkas PDF dokumen tidak ditemukan atau gagal diakses. Unggah perbaikan berkas atau tolak pengajuan sebelum meneruskan dokumen.'
                 );
             }
             return;
@@ -715,7 +715,7 @@ class DocumentWorkflow {
             if ($failClosedOnMissingPdf) {
                 $detail = trim((string) ($markerScan['message'] ?? 'berkas tidak dapat dibaca'));
                 throw new \RuntimeException(
-                    "Gagal memindai penanda tanda tangan pada berkas PDF aktif ({$detail}). Pastikan berkas PDF valid atau minta Revisi Dokumen."
+                    "Gagal memindai penanda tanda tangan pada berkas PDF aktif ({$detail}). Pastikan berkas PDF valid atau tolak pengajuan."
                 );
             }
             return;
@@ -746,7 +746,7 @@ class DocumentWorkflow {
             if ($orphanMarkers !== []) {
                 $orphanList = implode(', ', $orphanMarkers);
                 throw new \RuntimeException(
-                    "Berkas PDF aktif masih menyisakan slot penanda yatim ({$orphanList}) yang belum terikat pada langkah Tanda Tangan mana pun. Unggah ulang berkas atau minta Revisi Dokumen agar penanda mentah tidak tercetak pada surat final."
+                    "Berkas PDF aktif masih menyisakan slot penanda yatim ({$orphanList}) yang belum terikat pada langkah Tanda Tangan mana pun. Unggah perbaikan berkas atau tolak pengajuan agar penanda mentah tidak tercetak pada surat final."
                 );
             }
         }
@@ -781,8 +781,7 @@ class DocumentWorkflow {
             if (!$doc) {
                 throw new \InvalidArgumentException("Dokumen ID {$documentId} tidak ditemukan.");
             }
-            $isRevisionFromApprover = self::isRevisionFromApprover($db, $documentId, (string) ($doc['status'] ?? ''));
-            if (!in_array($doc['status'], ['checking_staff', 'draft'], true) && !$isRevisionFromApprover) {
+            if (!in_array($doc['status'], ['checking_staff', 'draft'], true)) {
                 throw new \RuntimeException("Dokumen tidak dalam status checking_staff (status saat ini: {$doc['status']}).");
             }
 
@@ -824,10 +823,6 @@ class DocumentWorkflow {
                         'signature_marker' => $stMarker,
                     ]);
                 }
-            }
-
-            if ($isRevisionFromApprover) {
-                self::resetRejectedApproverSteps($db, $documentId);
             }
 
             self::resolvePendingApprovalUsers($db, $doc);
@@ -1012,271 +1007,8 @@ class DocumentWorkflow {
     }
 
     /**
-     * Staff TU mengembalikan draf ke mahasiswa untuk perbaikan berkas.
-     */
-    public static function returnForRevisionByStaff(
-        int $documentId,
-        int $staffUserId,
-        string $reason
-    ): bool {
-        $db = Database::getInstance()->getConnection();
-        if ($db === null) {
-            throw new \RuntimeException("Koneksi database tidak tersedia.");
-        }
-
-        $isNested = $db->inTransaction();
-        if (!$isNested) {
-            $db->beginTransaction();
-            $db->exec("SELECT set_config('signet.audit_logged', '1', true)");
-        }
-
-        try {
-            $stmt = $db->prepare("SELECT * FROM documents WHERE id = :id FOR UPDATE");
-            $stmt->execute(['id' => $documentId]);
-            $doc = $stmt->fetch(PDO::FETCH_ASSOC);
-
-            if (!$doc) {
-                throw new \InvalidArgumentException("Dokumen ID {$documentId} tidak ditemukan.");
-            }
-
-            $docStatus = (string) ($doc['status'] ?? '');
-            $isFromApprover = self::isRevisionFromApprover($db, $documentId, $docStatus);
-            if (!in_array($docStatus, ['checking_staff', 'submitted'], true) && !$isFromApprover) {
-                throw new \RuntimeException("Dokumen tidak dapat dikembalikan untuk revisi oleh Staff TU (status saat ini: {$docStatus}).");
-            }
-
-            $updDoc = $db->prepare("
-                UPDATE documents
-                SET status = 'revision_needed', rejection_reason = :reason, updated_at = NOW()
-                WHERE id = :id
-            ");
-            $updDoc->execute([
-                'reason' => $reason,
-                'id'     => $documentId,
-            ]);
-
-            if ($isFromApprover) {
-                // Kembalikan langkah non-staff_tu yang sebelumnya rejected menjadi pending
-                self::resetRejectedApproverSteps($db, $documentId);
-
-                // Tandai langkah staff_tu sebagai rejected dengan alasan baru
-                $updStep = $db->prepare("
-                    UPDATE document_approval_steps
-                    SET status = 'rejected', rejection_reason = :reason, action_at = NOW()
-                    WHERE document_id = :id AND role_type = 'staff_tu'
-                ");
-            } else {
-                $updStep = $db->prepare("
-                    UPDATE document_approval_steps
-                    SET status = 'rejected', rejection_reason = :reason, action_at = NOW()
-                    WHERE document_id = :id AND role_type = 'staff_tu'
-                ");
-            }
-            $updStep->execute([
-                'reason' => $reason,
-                'id'     => $documentId,
-            ]);
-
-            // Notifikasi ke pembuat dokumen
-            $targetUserId = (int) ($doc['applicant_user_id'] ?: $doc['created_by']);
-            $stmtNotif = $db->prepare("
-                INSERT INTO notifications (user_id, document_id, title, message, created_at)
-                VALUES (:uid, :doc_id, 'Permintaan Revisi Dokumen', :msg, NOW())
-            ");
-            $stmtNotif->execute([
-                'uid'    => $targetUserId,
-                'doc_id' => $documentId,
-                'msg'    => "Dokumen Anda memerlukan perbaikan: {$reason}",
-            ]);
-
-            // Audit Log
-            $stmtAudit = $db->prepare("
-                INSERT INTO audit_logs (user_id, document_id, action, description, created_at)
-                VALUES (:uid, :doc_id, 'REQUEST_REVISION', :desc, NOW())
-            ");
-            $stmtAudit->execute([
-                'uid'    => $staffUserId,
-                'doc_id' => $documentId,
-                'desc'   => "Staff TU meminta revisi: {$reason}",
-            ]);
-
-            if (!$isNested) {
-                $db->commit();
-            }
-
-            return true;
-        } catch (\Throwable $e) {
-            if (!$isNested && $db->inTransaction()) {
-                $db->rollBack();
-            }
-            throw $e;
-        }
-    }
-
-    /**
-     * Mahasiswa mengunggah versi perbaikan draf (append-only ke document_versions).
-     */
-    public static function submitRevision(
-        int $documentId,
-        int $studentUserId,
-        string $filePath,
-        int $fileSize,
-        ?string $notes = null
-    ): bool {
-        $db = Database::getInstance()->getConnection();
-        if ($db === null) {
-            throw new \RuntimeException("Koneksi database tidak tersedia.");
-        }
-
-        $isNested = $db->inTransaction();
-        if (!$isNested) {
-            $db->beginTransaction();
-            $db->exec("SELECT set_config('signet.audit_logged', '1', true)");
-        }
-
-        try {
-            $stmt = $db->prepare("SELECT * FROM documents WHERE id = :id FOR UPDATE");
-            $stmt->execute(['id' => $documentId]);
-            $doc = $stmt->fetch(PDO::FETCH_ASSOC);
-
-            if (!$doc) {
-                throw new \InvalidArgumentException("Dokumen ID {$documentId} tidak ditemukan.");
-            }
-            if ($doc['status'] !== 'revision_needed') {
-                throw new \RuntimeException("Dokumen tidak dalam status revisi (status saat ini: {$doc['status']}).");
-            }
-
-            if (self::isRevisionFromApprover($db, $documentId, (string) $doc['status'])) {
-                throw new \RuntimeException("Dokumen sedang ditinjau atau direvisi oleh Staff TU berdasarkan permintaan revisi pejabat.");
-            }
-
-            // Hitung nomor versi berkas berikutnya (append-only)
-            $stmtVer = $db->prepare("
-                SELECT COALESCE(MAX(version_number), 0) + 1
-                FROM document_versions
-                WHERE document_id = :id
-            ");
-            $stmtVer->execute(['id' => $documentId]);
-            $nextVersion = (int) $stmtVer->fetchColumn();
-
-            // Insert versi berkas baru
-            $stmtInsVer = $db->prepare("
-                INSERT INTO document_versions (
-                    document_id, version_number, file_path, file_size, uploaded_by, change_notes, is_final, created_at
-                ) VALUES (
-                    :doc_id, :ver, :path, :size, :uploader, :notes, 0, NOW()
-                )
-            ");
-            $stmtInsVer->execute([
-                'doc_id'   => $documentId,
-                'ver'      => $nextVersion,
-                'path'     => $filePath,
-                'size'     => $fileSize,
-                'uploader' => $studentUserId,
-                'notes'    => $notes ?? "Unggah revisi versi {$nextVersion}",
-            ]);
-
-            // Tentukan status & langkah aktif berikutnya setelah revisi diunggah ulang
-            $stmtTuCheck = $db->prepare("
-                SELECT COUNT(*) FROM document_approval_steps
-                WHERE document_id = :id AND role_type = 'staff_tu'
-            ");
-            $stmtTuCheck->execute(['id' => $documentId]);
-            $hasStaffTu = ((int) $stmtTuCheck->fetchColumn()) > 0;
-
-            $nextStatus = 'checking_staff';
-            $nextStep = 1;
-            if (!$hasStaffTu) {
-                $stmtFirstStep = $db->prepare("
-                    SELECT step_order, action_type FROM document_approval_steps
-                    WHERE document_id = :id AND step_order >= 1
-                    ORDER BY step_order ASC
-                    LIMIT 1
-                ");
-                $stmtFirstStep->execute(['id' => $documentId]);
-                $firstStep = $stmtFirstStep->fetch(PDO::FETCH_ASSOC);
-                if ($firstStep) {
-                    $nextStep = (int) $firstStep['step_order'];
-                    $nextStatus = ($firstStep['action_type'] ?? '') === 'sign'
-                        ? 'waiting_signature'
-                        : 'in_verification';
-                } else {
-                    $nextStatus = 'in_verification';
-                }
-            }
-
-            // Kembalikan status dokumen ke checking_staff (atau langkah aktif pertama), dan reset rejection_reason ke NULL
-            $updDoc = $db->prepare("
-                UPDATE documents
-                SET status = :status, current_step = :step, file_path = :path, rejection_reason = NULL, updated_at = NOW()
-                WHERE id = :id
-            ");
-            $updDoc->execute([
-                'status' => $nextStatus,
-                'step'   => $nextStep,
-                'path'   => $filePath,
-                'id'     => $documentId,
-            ]);
-
-            // Reset approval steps menjadi pending kembali
-            $updStep = $db->prepare("
-                UPDATE document_approval_steps
-                SET status = 'pending', rejection_reason = NULL, action_at = NULL, decision_note = NULL
-                WHERE document_id = :id
-            ");
-            $updStep->execute(['id' => $documentId]);
-
-            // Notifikasi ke Staff TU yang berwenang atas jenis & unit pemohon
-            $revisionUnitId = (int) ($doc['applicant_academic_unit_id'] ?? 0);
-            if ($revisionUnitId <= 0) {
-                $stmtUnitPemohon = $db->prepare("SELECT academic_unit_id FROM students WHERE user_id = :uid LIMIT 1");
-                $stmtUnitPemohon->execute(['uid' => (int) $doc['applicant_user_id']]);
-                $revisionUnitId = (int) $stmtUnitPemohon->fetchColumn();
-            }
-            $staffUserIds = self::resolveStaffRecipientsFromDb(
-                $db,
-                (int) $doc['document_type_id'],
-                $revisionUnitId
-            );
-
-            $stmtNotif = $db->prepare("
-                INSERT INTO notifications (user_id, document_id, title, message, created_at)
-                VALUES (:uid, :doc_id, 'Revisi Dokumen Masuk', 'Pemohon telah mengunggah versi perbaikan berkas', NOW())
-            ");
-            foreach (array_unique($staffUserIds) as $uid) {
-                $stmtNotif->execute([
-                    'uid'    => (int) $uid,
-                    'doc_id' => $documentId,
-                ]);
-            }
-
-            // Audit Log
-            $stmtAudit = $db->prepare("
-                INSERT INTO audit_logs (user_id, document_id, action, description, created_at)
-                VALUES (:uid, :doc_id, 'REUPLOAD_REVISION', :desc, NOW())
-            ");
-            $stmtAudit->execute([
-                'uid'    => $studentUserId,
-                'doc_id' => $documentId,
-                'desc'   => "Mahasiswa mengunggah versi berkas {$nextVersion} perbaikan",
-            ]);
-
-            if (!$isNested) {
-                $db->commit();
-            }
-
-            return true;
-        } catch (\Throwable $e) {
-            if (!$isNested && $db->inTransaction()) {
-                $db->rollBack();
-            }
-            throw $e;
-        }
-    }
-
-    /**
-     * Staff TU mengunggah versi perbaikan berkas (append-only ke document_versions)
-     * sebelum meneruskan dokumen ke tahap verifikasi/penandatanganan berikutnya.
+     * Staff TU mengunggah versi perbaikan berkas internal (append-only ke document_versions)
+     * selama dokumen masih aktif di tahap pemeriksaan awal (checking_staff) sebelum diteruskan (ADR-0020).
      */
     public static function uploadStaffRevision(
         int $documentId,
@@ -1304,7 +1036,7 @@ class DocumentWorkflow {
             if (!$doc) {
                 throw new \InvalidArgumentException("Dokumen ID {$documentId} tidak ditemukan.");
             }
-            if (!in_array((string) $doc['status'], ['submitted', 'checking_staff'], true) && !self::isRevisionFromApprover($db, $documentId, (string) $doc['status'])) {
+            if (!in_array((string) $doc['status'], ['submitted', 'checking_staff'], true)) {
                 throw new \RuntimeException("Dokumen tidak dalam tahap pemeriksaan Staff TU (status saat ini: {$doc['status']}).");
             }
 
@@ -1336,155 +1068,6 @@ class DocumentWorkflow {
                 'uid'    => $staffUserId,
                 'doc_id' => $documentId,
                 'desc'   => "Staff TU mengunggah versi revisi {$nextVersion}",
-            ]);
-
-            if (!$isNested) {
-                $db->commit();
-            }
-
-            return $nextVersion;
-        } catch (\Throwable $e) {
-            if (!$isNested && $db->inTransaction()) {
-                $db->rollBack();
-            }
-            throw $e;
-        }
-    }
-
-    /**
-     * Staff TU pembuat dokumen mengunggah revisi dokumen PDF secara in-place pada Pengajuan Saya
-     * (khusus status revision_needed), mereset tahapan yang ditolak menjadi pending, dan meneruskan
-     * ulang dokumen tanpa mengubah Kode Pengajuan maupun memutus relasi permintaan_dosen.
-     */
-    public static function resubmitByStaffCreator(
-        int $documentId,
-        int $staffUserId,
-        string $filePath,
-        int $fileSize,
-        ?string $notes = null
-    ): int {
-        $db = Database::getInstance()->getConnection();
-        if ($db === null) {
-            throw new \RuntimeException("Koneksi database tidak tersedia.");
-        }
-
-        $isNested = $db->inTransaction();
-        if (!$isNested) {
-            $db->beginTransaction();
-            $db->exec("SELECT set_config('signet.audit_logged', '1', true)");
-        }
-
-        try {
-            $stmt = $db->prepare("SELECT * FROM documents WHERE id = :id FOR UPDATE");
-            $stmt->execute(['id' => $documentId]);
-            $doc = $stmt->fetch(PDO::FETCH_ASSOC);
-
-            if (!$doc) {
-                throw new \InvalidArgumentException("Dokumen ID {$documentId} tidak ditemukan.");
-            }
-            if ((int) ($doc['created_by'] ?? 0) !== $staffUserId) {
-                throw new \RuntimeException("Hanya Staff TU pembuat dokumen yang dapat mengunggah perbaikan pada Pengajuan Saya.");
-            }
-            $docStatus = (string) ($doc['status'] ?? '');
-            if ($docStatus !== 'revision_needed') {
-                if ($docStatus === 'rejected') {
-                    throw new \RuntimeException("Dokumen berstatus ditolak permanen (rejected) tidak dapat diunggah ulang.");
-                }
-                throw new \RuntimeException("Dokumen tidak dalam status perlu revisi (status saat ini: {$docStatus}).");
-            }
-
-            $cleanNotes = $notes !== null ? trim($notes) : '';
-            $nextVersion = self::appendDocumentVersion(
-                $db,
-                $documentId,
-                $staffUserId,
-                $filePath,
-                $fileSize,
-                $cleanNotes !== '' ? $cleanNotes : 'Revisi dokumen in-place oleh Staff TU'
-            );
-
-            // Reset tahapan yang ditolak menjadi pending agar pejabat terkait dapat memeriksa ulang
-            $stmtReset = $db->prepare("
-                UPDATE document_approval_steps
-                SET status = 'pending', rejection_reason = NULL, decision_note = NULL, action_at = NULL, updated_at = NOW()
-                WHERE document_id = :id AND status = 'rejected'
-            ");
-            $stmtReset->execute(['id' => $documentId]);
-
-            self::resolvePendingApprovalUsers($db, $doc);
-
-            // Tentukan langkah aktif berikutnya (utamakan tahapan pejabat step_order >= 1)
-            $stmtNext = $db->prepare("
-                SELECT step_order, approver_user_id, role_type, action_type
-                FROM document_approval_steps
-                WHERE document_id = :id AND step_order >= 1 AND status = 'pending'
-                ORDER BY step_order ASC
-                LIMIT 1
-            ");
-            $stmtNext->execute(['id' => $documentId]);
-            $nextStep = $stmtNext->fetch(PDO::FETCH_ASSOC);
-
-            if ($nextStep) {
-                $nextStepOrder = (int) $nextStep['step_order'];
-                $nextStatus = ($nextStep['action_type'] ?? '') === 'sign'
-                    ? 'waiting_signature'
-                    : 'in_verification';
-            } else {
-                $stmtStaffStep = $db->prepare("
-                    SELECT step_order
-                    FROM document_approval_steps
-                    WHERE document_id = :id AND role_type = 'staff_tu' AND status = 'pending'
-                    LIMIT 1
-                ");
-                $stmtStaffStep->execute(['id' => $documentId]);
-                $staffStepOrder = $stmtStaffStep->fetchColumn();
-                if ($staffStepOrder !== false) {
-                    $nextStepOrder = (int) $staffStepOrder;
-                    $nextStatus = 'checking_staff';
-                } else {
-                    throw new \RuntimeException("Tidak ditemukan tahapan persetujuan aktif untuk meneruskan ulang dokumen.");
-                }
-            }
-
-            // Perbarui dokumen tanpa mengubah submission_code maupun memutus relasi permintaan_dosen
-            $updDoc = $db->prepare("
-                UPDATE documents
-                SET status = :status, current_step = :step, file_path = :path, rejection_reason = NULL, updated_at = NOW()
-                WHERE id = :id
-            ");
-            $updDoc->execute([
-                'status' => $nextStatus,
-                'step'   => $nextStepOrder,
-                'path'   => $filePath,
-                'id'     => $documentId,
-            ]);
-
-            if ($nextStep && !empty($nextStep['approver_user_id']) && (int) $nextStep['approver_user_id'] !== $staffUserId) {
-                $subCode = (string) ($doc['submission_code'] ?? ('#' . $documentId));
-                $notifTitle = $nextStatus === 'waiting_signature'
-                    ? 'Revisi Dokumen Menunggu Tanda Tangan'
-                    : 'Revisi Dokumen Perlu Tindakan';
-                $notifMsg = "Staff TU telah mengunggah revisi dokumen (v{$nextVersion}) untuk dokumen {$subCode} dan meneruskannya ulang ke antrean Anda.";
-                $stmtNotif = $db->prepare("
-                    INSERT INTO notifications (user_id, document_id, title, message, created_at)
-                    VALUES (:uid, :doc_id, :title, :msg, NOW())
-                ");
-                $stmtNotif->execute([
-                    'uid'    => (int) $nextStep['approver_user_id'],
-                    'doc_id' => $documentId,
-                    'title'  => $notifTitle,
-                    'msg'    => $notifMsg,
-                ]);
-            }
-
-            $stmtAudit = $db->prepare("
-                INSERT INTO audit_logs (user_id, document_id, action, description, created_at)
-                VALUES (:uid, :doc_id, 'REUPLOAD_REVISION', :desc, NOW())
-            ");
-            $stmtAudit->execute([
-                'uid'    => $staffUserId,
-                'doc_id' => $documentId,
-                'desc'   => "Staff TU mengunggah revisi dokumen in-place (v{$nextVersion}) dan meneruskan ulang dokumen",
             ]);
 
             if (!$isNested) {
@@ -1629,139 +1212,11 @@ class DocumentWorkflow {
     }
 
     /**
-     * Verifikator / Penandatangan mengembalikan dokumen untuk revisi.
-     */
-    public static function requestRevisionByApprover(
-        int $documentId,
-        int $stepOrder,
-        int $approverUserId,
-        string $reason
-    ): bool {
-        $db = Database::getInstance()->getConnection();
-        if ($db === null) {
-            throw new \RuntimeException("Koneksi database tidak tersedia.");
-        }
-
-        $isNested = $db->inTransaction();
-        if (!$isNested) {
-            $db->beginTransaction();
-            $db->exec("SELECT set_config('signet.audit_logged', '1', true)");
-        }
-
-        try {
-            $stmt = $db->prepare("SELECT * FROM documents WHERE id = :id FOR UPDATE");
-            $stmt->execute(['id' => $documentId]);
-            $doc = $stmt->fetch(PDO::FETCH_ASSOC);
-
-            if (!$doc) {
-                throw new \InvalidArgumentException("Dokumen ID {$documentId} tidak ditemukan.");
-            }
-
-            if (!in_array((string) ($doc['status'] ?? ''), ['in_verification', 'waiting_signature'], true)) {
-                throw new \InvalidArgumentException("Dokumen tidak dalam status aktif untuk diminta revisi.");
-            }
-
-            $stepStmt = $db->prepare("
-                SELECT id, status
-                FROM document_approval_steps
-                WHERE document_id = :id AND step_order = :order
-                FOR UPDATE
-            ");
-            $stepStmt->execute([
-                'id'    => $documentId,
-                'order' => $stepOrder,
-            ]);
-            $targetStep = $stepStmt->fetch(PDO::FETCH_ASSOC);
-            if (!$targetStep || ($targetStep['status'] ?? '') !== 'pending') {
-                throw new \InvalidArgumentException("Langkah persetujuan target sudah diproses dan tidak lagi berstatus pending.");
-            }
-
-            if (self::hasApprovedNonStaffStep($db, $documentId)) {
-                throw new \InvalidArgumentException("Permintaan revisi hanya dapat dilakukan oleh pejabat awal sebelum ada persetujuan dosen.");
-            }
-
-            $updStep = $db->prepare("
-                UPDATE document_approval_steps
-                SET status = 'rejected', rejection_reason = :reason, action_at = NOW()
-                WHERE document_id = :id AND step_order = :order
-            ");
-            $updStep->execute([
-                'reason' => $reason,
-                'id'     => $documentId,
-                'order'  => $stepOrder,
-            ]);
-
-            $updDoc = $db->prepare("
-                UPDATE documents
-                SET status = 'revision_needed', rejection_reason = :reason, updated_at = NOW()
-                WHERE id = :id
-            ");
-            $updDoc->execute([
-                'reason' => $reason,
-                'id'     => $documentId,
-            ]);
-
-            // Notifikasi ke seluruh Staff TU yang berwenang sesuai Jenis Dokumen dan unit pemohon
-            $applicantUnitId = (int) ($doc['applicant_academic_unit_id'] ?? 0);
-            if ($applicantUnitId > 0) {
-                $staffUserIds = self::resolveStaffRecipientsFromDb(
-                    $db,
-                    (int) $doc['document_type_id'],
-                    $applicantUnitId
-                );
-                if (!empty($staffUserIds)) {
-                    $stmtStaffNotif = $db->prepare("
-                        INSERT INTO notifications (user_id, document_id, title, message, created_at)
-                        VALUES (:uid, :doc_id, 'Dokumen Perlu Revisi', :msg, NOW())
-                    ");
-                    foreach (array_unique($staffUserIds) as $staffUid) {
-                        $stmtStaffNotif->execute([
-                            'uid'    => (int) $staffUid,
-                            'doc_id' => $documentId,
-                            'msg'    => "Pejabat/Dosen meminta revisi berkas: {$reason}",
-                        ]);
-                    }
-                }
-            }
-
-            // Notifikasi informatif ke pembuat dokumen bahwa berkas dikembalikan ke Staff TU
-            $targetUserId = (int) ($doc['applicant_user_id'] ?: $doc['created_by']);
-            $stmtNotif = $db->prepare("
-                INSERT INTO notifications (user_id, document_id, title, message, created_at)
-                VALUES (:uid, :doc_id, 'Permintaan Revisi Dokumen', :msg, NOW())
-            ");
-            $stmtNotif->execute([
-                'uid'    => $targetUserId,
-                'doc_id' => $documentId,
-                'msg'    => "Dokumen dikembalikan ke Staff TU untuk revisi. Catatan pemeriksa: {$reason}",
-            ]);
-
-            // Audit Log
-            $stmtAudit = $db->prepare("
-                INSERT INTO audit_logs (user_id, document_id, action, description, created_at)
-                VALUES (:uid, :doc_id, 'REQUEST_REVISION', :desc, NOW())
-            ");
-            $stmtAudit->execute([
-                'uid'    => $approverUserId,
-                'doc_id' => $documentId,
-                'desc'   => "Pemeriksa meminta revisi: {$reason}",
-            ]);
-
-            if (!$isNested) {
-                $db->commit();
-            }
-
-            return true;
-        } catch (\Throwable $e) {
-            if (!$isNested && $db->inTransaction()) {
-                $db->rollBack();
-            }
-            throw $e;
-        }
-    }
-
-    /**
-     * Penolakan mutlak dokumen oleh Verifikator / Penandatangan / Staff TU (terminal).
+     * Penolakan mutlak dokumen oleh Staff TU / Verifikator / Penandatangan (terminal — ADR-0020).
+     * Mengunci status dokumen menjadi `rejected`, menandai hanya langkah penolak sebagai `rejected`
+     * (langkah tersisa tetap `pending` di DB agar Riwayat Dosen akurat), mengirim notifikasi ke
+     * Subjek Pemohon sekaligus Pembuat Dokumen bila berbeda, serta mengembalikan Tiket Permintaan
+     * Dosen tertaut (status `diproses`) menjadi `baru`.
      */
     public static function rejectDocument(
         int $documentId,
@@ -1794,9 +1249,8 @@ class DocumentWorkflow {
                 throw new \RuntimeException("Dokumen berstatus '{$docStatus}' tidak dapat ditolak.");
             }
 
-            $isFromApprover = self::isRevisionFromApprover($db, $documentId, $docStatus);
-            if ($docStatus === 'revision_needed' && !$isFromApprover) {
-                throw new \RuntimeException("Dokumen sedang menunggu revisi pemohon dan tidak dapat ditolak.");
+            if ($docStatus === 'checking_staff' && $stepOrder === null) {
+                $stepOrder = 0;
             }
 
             if (in_array($docStatus, ['in_verification', 'waiting_signature'], true)) {
@@ -1825,16 +1279,33 @@ class DocumentWorkflow {
             }
 
             if ($stepOrder !== null) {
-                $updStep = $db->prepare("
-                    UPDATE document_approval_steps
-                    SET status = 'rejected', rejection_reason = :reason, action_at = NOW()
-                    WHERE document_id = :id AND step_order = :order
-                ");
-                $updStep->execute([
-                    'reason' => $reason,
-                    'id'     => $documentId,
-                    'order'  => $stepOrder,
-                ]);
+                if ($stepOrder === 0) {
+                    $updStep = $db->prepare("
+                        UPDATE document_approval_steps
+                        SET status = 'rejected',
+                            approver_user_id = COALESCE(approver_user_id, :actor_uid),
+                            rejection_reason = :reason,
+                            action_at = NOW()
+                        WHERE document_id = :id AND step_order = :order
+                    ");
+                    $updStep->execute([
+                        'actor_uid' => $actorUserId,
+                        'reason'    => $reason,
+                        'id'        => $documentId,
+                        'order'     => $stepOrder,
+                    ]);
+                } else {
+                    $updStep = $db->prepare("
+                        UPDATE document_approval_steps
+                        SET status = 'rejected', rejection_reason = :reason, action_at = NOW()
+                        WHERE document_id = :id AND step_order = :order
+                    ");
+                    $updStep->execute([
+                        'reason' => $reason,
+                        'id'     => $documentId,
+                        'order'  => $stepOrder,
+                    ]);
+                }
             }
 
             $updDoc = $db->prepare("
@@ -1847,17 +1318,57 @@ class DocumentWorkflow {
                 'id'     => $documentId,
             ]);
 
-            // Notifikasi ke pembuat dokumen
-            $targetUserId = (int) ($doc['applicant_user_id'] ?: $doc['created_by']);
-            $stmtNotif = $db->prepare("
-                INSERT INTO notifications (user_id, document_id, title, message, created_at)
-                VALUES (:uid, :doc_id, 'Pengajuan Dokumen Ditolak', :msg, NOW())
+            // Notifikasi ke Subjek Pemohon sekaligus Pembuat Dokumen bila berbeda (ADR-0020)
+            $notifyRecipients = [];
+            $applicantUid = (int) ($doc['applicant_user_id'] ?? 0);
+            $creatorUid = (int) ($doc['created_by'] ?? 0);
+            if ($applicantUid > 0) {
+                $notifyRecipients[] = $applicantUid;
+            } elseif ($creatorUid > 0) {
+                $notifyRecipients[] = $creatorUid;
+            }
+            if ($creatorUid > 0 && $creatorUid !== $applicantUid && $creatorUid !== $actorUserId) {
+                $notifyRecipients[] = $creatorUid;
+            }
+            $notifyRecipients = array_values(array_unique($notifyRecipients));
+
+            if ($notifyRecipients !== []) {
+                $stmtNotif = $db->prepare("
+                    INSERT INTO notifications (user_id, document_id, title, message, created_at)
+                    VALUES (:uid, :doc_id, 'Pengajuan Dokumen Ditolak', :msg, NOW())
+                ");
+                foreach ($notifyRecipients as $recipientUid) {
+                    $stmtNotif->execute([
+                        'uid'    => $recipientUid,
+                        'doc_id' => $documentId,
+                        'msg'    => "Pengajuan dokumen ditolak secara permanen: {$reason}",
+                    ]);
+                }
+            }
+
+            // Kembalikan Tiket Permintaan Dosen tertaut (status diproses) ke status baru agar tidak menggantung (ADR-0020)
+            $stmtTickets = $db->prepare("
+                SELECT id, status
+                FROM permintaan_dosen
+                WHERE related_document_id = :doc_id
+                FOR UPDATE
             ");
-            $stmtNotif->execute([
-                'uid'    => $targetUserId,
-                'doc_id' => $documentId,
-                'msg'    => "Pengajuan dokumen Anda ditolak secara permanen: {$reason}",
-            ]);
+            $stmtTickets->execute(['doc_id' => $documentId]);
+            $linkedTickets = $stmtTickets->fetchAll(PDO::FETCH_ASSOC) ?: [];
+            if ($linkedTickets !== []) {
+                $stmtResetTicket = $db->prepare("
+                    UPDATE permintaan_dosen
+                    SET status = 'baru',
+                        related_document_id = NULL,
+                        updated_at = NOW()
+                    WHERE id = :ticket_id
+                ");
+                foreach ($linkedTickets as $ticket) {
+                    if (($ticket['status'] ?? '') === 'diproses') {
+                        $stmtResetTicket->execute(['ticket_id' => (int) $ticket['id']]);
+                    }
+                }
+            }
 
             // Audit Log
             $stmtAudit = $db->prepare("
@@ -2588,70 +2099,6 @@ class DocumentWorkflow {
         }
 
         throw new \RuntimeException('Unit akademik penerbit nomor surat tidak ditemukan pada dokumen atau profil pemohon.');
-    }
-
-    /**
-     * Menentukan apakah status revision_needed berasal dari permintaan revisi pejabat dosen
-     * (terdapat langkah non-staff_tu berstatus rejected dan langkah staff_tu tidak rejected).
-     */
-    public static function isRevisionFromApprover(PDO $db, int $documentId, string $docStatus): bool {
-        if ($docStatus !== 'revision_needed') {
-            return false;
-        }
-
-        $tuRejectedStmt = $db->prepare("
-            SELECT COUNT(*)
-            FROM document_approval_steps
-            WHERE document_id = :id
-              AND role_type = 'staff_tu'
-              AND status = 'rejected'
-        ");
-        $tuRejectedStmt->execute(['id' => $documentId]);
-        if ((int) $tuRejectedStmt->fetchColumn() > 0) {
-            return false;
-        }
-
-        $stmt = $db->prepare("
-            SELECT COUNT(*)
-            FROM document_approval_steps
-            WHERE document_id = :id
-              AND (
-                  (role_type != 'staff_tu' AND status = 'rejected')
-                  OR (role_type = 'staff_tu' AND status = 'approved')
-              )
-        ");
-        $stmt->execute(['id' => $documentId]);
-        return (int) $stmt->fetchColumn() > 0;
-    }
-
-    /**
-     * Mengecek apakah sudah terdapat langkah persetujuan non-Staff TU yang berstatus approved.
-     */
-    public static function hasApprovedNonStaffStep(PDO $db, int $documentId): bool {
-        $stmt = $db->prepare("
-            SELECT COUNT(*)
-            FROM document_approval_steps das
-            LEFT JOIN users u ON u.id = das.approver_user_id
-            WHERE das.document_id = :id
-              AND das.status = 'approved'
-              AND das.role_type <> 'staff_tu'
-              AND COALESCE(u.role, '') <> 'staff_tu'
-              AND LOWER(COALESCE(das.role_label, '')) <> 'staff tu'
-        ");
-        $stmt->execute(['id' => $documentId]);
-        return (int) $stmt->fetchColumn() > 0;
-    }
-
-    /**
-     * Mengembalikan langkah persetujuan non-Staff TU yang sebelumnya rejected menjadi pending.
-     */
-    private static function resetRejectedApproverSteps(PDO $db, int $documentId): void {
-        $stmt = $db->prepare("
-            UPDATE document_approval_steps
-            SET status = 'pending', rejection_reason = NULL, action_at = NULL, updated_at = NOW()
-            WHERE document_id = :id AND role_type != 'staff_tu' AND status = 'rejected'
-        ");
-        $stmt->execute(['id' => $documentId]);
     }
 
     /**
