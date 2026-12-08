@@ -126,20 +126,16 @@ Tindakan Dosen memindahkan pengajuan dari jalur Pengajuan Langsung ke Dosen ke a
 _Avoid_: Forward ke TU, oper ke TU, eskalasi TU
 
 
-**Revisi Dokumen**:
-Pengembalian berkas dari pemeriksa atau pejabat awal untuk perbaikan isi, lampiran, atau alur persetujuan tanpa menghentikan pengajuan, yang ditindaklanjuti oleh Staff TU atau diteruskan kepada Pembuat Dokumen untuk unggah ulang versi baru.
-_Avoid_: Perbaikan berkas, reupload, re-submit
-
 **Penolakan Dokumen**:
-Keputusan pemeriksa atau pejabat penandatangan untuk menghentikan siklus pengajuan secara permanen dan final disertai alasan penolakan, tanpa opsi unggah ulang.
-_Avoid_: Batal sementara, minta revisi
+Keputusan **Staff TU**, **Verifikator**, atau **Penandatangan** pada setiap tahapan alur persetujuan (termasuk **Pengajuan Langsung ke Dosen**) untuk menghentikan pengajuan secara permanen dan final disertai alasan penolakan, tanpa opsi unggah ulang.
+_Avoid_: Batal sementara, minta revisi, revisi dokumen
 
 **Penarikan Dokumen**:
 Tindakan pembatalan inisiatif pengajuan secara sepihak oleh Pembuat Dokumen sebelum seluruh tahapan persetujuan selesai, yang menghentikan alur proses berikutnya dan memindahkan berkas ke riwayat pengajuan ditarik.
 _Avoid_: Cancel pengajuan, drop dokumen, void pengajuan
 
 **Versi Berkas**:
-Rekaman berkas fisik digital dari draf dokumen yang disimpan secara berurutan dan append-only pada setiap tahapan perbaikan.
+Rekaman berkas fisik digital dari draf dokumen yang disimpan secara berurutan dan append-only pada setiap unggahan awal, perbaikan internal oleh **Staff TU** saat pemeriksaan awal, hingga berkas final bertanda tangan.
 _Avoid_: File draft, riwayat file
 
 **Tiket Permintaan Dosen**:
