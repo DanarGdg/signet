@@ -278,12 +278,7 @@ if (!empty($submission['final'])) {
                         </div>
                         <div class="spd-info-row">
                             <span class="spd-info-label">Posisi saat ini</span>
-                            <?php if ($isPerluRevisi): ?>
-                                <span class="spd-badge spd-badge--warn">
-                                    <span class="spd-dot spd-dot--warn"></span>
-                                    <span><?= e('Perlu revisi dari ' . $submission['rejected']['by']) ?></span>
-                                </span>
-                            <?php elseif ($isDitolak): ?>
+                            <?php if ($isDitolak): ?>
                                 <span class="spd-badge spd-badge--danger">
                                     <span class="spd-dot spd-dot--danger"></span>
                                     <span><?= e('Ditolak permanen oleh ' . $submission['rejected']['by']) ?></span>
@@ -314,15 +309,6 @@ if (!empty($submission['final'])) {
                             <?php endif; ?>
                         </div>
                     </div>
-
-                    <?php if ($isPerluRevisi && $isCreator): ?>
-                        <div class="spd-card-footer">
-                            <button type="button" class="spd-btn spd-btn--primary" onclick="openModal('modal-revisi-pengajuan')">
-                                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 17.929H6c-1.105 0-2-.895-2-2V7c0-1.105.895-2 2-2h12c1.105 0 2 .895 2 2v8.929c0 1.105-.895 2-2 2h-2"/><path d="M12 15V3M8 7l4-4 4 4"/></svg>
-                                <span>Unggah Perbaikan &amp; Teruskan Ulang</span>
-                            </button>
-                        </div>
-                    <?php endif; ?>
                 </div>
             </div>
 
@@ -376,7 +362,7 @@ if (!empty($submission['final'])) {
                                             <?php if ($state === 'active' && !empty($step['chip'])): ?>
                                                 <span class="spd-chip spd-chip--active"><?= e($step['chip']) ?></span>
                                             <?php elseif ($isRejected && !$isDitarik): ?>
-                                                <span class="spd-chip <?= $isPerluRevisi ? 'spd-chip--active' : 'spd-chip--danger' ?>"><?= $isPerluRevisi ? 'Perlu Revisi' : 'Ditolak' ?></span>
+                                                <span class="spd-chip spd-chip--danger">Ditolak</span>
                                             <?php elseif ($isStopped): ?>
                                                 <span class="spd-chip spd-chip--stopped">Dihentikan</span>
                                             <?php elseif ($state === 'done' && !empty($step['signed'])): ?>
@@ -387,7 +373,7 @@ if (!empty($submission['final'])) {
                                         <?php if ($state === 'active'): ?>
                                             <div class="spd-step-status"><?= ($step['chip'] ?? '') === 'Verifikasi' ? 'Sedang menunggu verifikasi' : 'Sedang menunggu tanda tangan digital' ?></div>
                                         <?php elseif ($isRejected && !$isDitarik): ?>
-                                            <div class="spd-step-status <?= $isPerluRevisi ? '' : 'spd-step-status--danger' ?>"><?= $isPerluRevisi ? 'Dikembalikan untuk revisi dokumen' : 'Ditolak secara permanen' ?></div>
+                                            <div class="spd-step-status spd-step-status--danger">Ditolak secara permanen</div>
                                         <?php endif; ?>
                                     </div>
                                 </div>

@@ -3,7 +3,6 @@ declare(strict_types=1);
 
 namespace Tests\Unit;
 
-use App\Models\Submission;
 use App\Services\DocumentWorkflow;
 use Core\Database;
 use PDO;
@@ -31,7 +30,6 @@ class MahasiswaRevisionAndReuploadTest {
     public function runAll(): array {
         $results = [];
         $methods = [
-            'testFindDocumentForRevisionWorksWithNativePdoEmulateFalse',
             'testRevisionLookupAndSubmitRevisionTransitionsToCheckingStaff',
             'testRevisionViewOmitsDownloadLatestTemplateLink',
             'testDetailFlowComponentOmitsRejectedHelperText',
@@ -87,40 +85,6 @@ class MahasiswaRevisionAndReuploadTest {
             $out = (string) ob_get_clean();
         }
         return $out;
-    }
-
-    public function testFindDocumentForRevisionWorksWithNativePdoEmulateFalse(): void {
-        $subCode = 'TEST-REV-PDO-' . bin2hex(random_bytes(4));
-        $docId = DocumentWorkflow::createSubmission(
-            [
-                'submission_code'            => $subCode,
-                'title'                      => 'Uji PDO HY093 Revision Lookup',
-                'subject'                    => 'Surat Keterangan Aktif',
-                'document_type_id'           => 2,
-                'created_by'                 => 1,
-                'applicant_type'             => 'mahasiswa',
-                'applicant_user_id'          => 1,
-                'applicant_academic_unit_id' => 2,
-                'route_type'                 => 'pejabat',
-                'status'                     => 'checking_staff',
-            ],
-            [],
-            1,
-            'storage/uploads/test_pdo_v1.pdf',
-            1024
-        );
-        $this->cleanupDocIds[] = $docId;
-
-        $submissionModel = new Submission();
-        $found = $submissionModel->findDocumentForRevision($docId, 1);
-        if (!$found || (int) $found['id'] !== $docId) {
-            throw new RuntimeException('findDocumentForRevision harus mengembalikan dokumen milik pemohon.');
-        }
-
-        $notOwner = $submissionModel->findDocumentForRevision($docId, 999999);
-        if ($notOwner !== null) {
-            throw new RuntimeException('findDocumentForRevision harus mengembalikan null untuk user lain.');
-        }
     }
 
     public function testRevisionLookupAndSubmitRevisionTransitionsToCheckingStaff(): void {

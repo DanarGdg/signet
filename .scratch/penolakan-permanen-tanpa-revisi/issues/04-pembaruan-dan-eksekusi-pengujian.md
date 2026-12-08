@@ -1,4 +1,4 @@
-Status: done
+Status: resolved
 
 # 04 — Pembaruan & Eksekusi Pengujian Otomatis
 

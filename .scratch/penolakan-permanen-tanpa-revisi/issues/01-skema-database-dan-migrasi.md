@@ -1,4 +1,4 @@
-Status: done
+Status: resolved
 
 # 01 — Pembersihan Status `revision_needed` pada Skema Database, Seed, dan Migrasi
 

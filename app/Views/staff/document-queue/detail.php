@@ -1487,7 +1487,7 @@ $canStaffHandle = $isNeedsReview;
                 return 'Alur belum valid.';
             }
             if (forForward && vState.orphanPdfMarkers.length > 0) {
-                return `Berkas PDF aktif masih menyisakan slot penanda yatim (${vState.orphanPdfMarkers.join(', ')}) yang belum terikat pada langkah Tanda Tangan mana pun. Unggah ulang berkas atau minta Revisi Dokumen agar penanda mentah tidak tercetak pada surat final.`;
+                return `Berkas PDF aktif masih menyisakan slot penanda yatim (${vState.orphanPdfMarkers.join(', ')}) yang belum terikat pada langkah Tanda Tangan mana pun. Unggah ulang berkas atau tolak pengajuan agar penanda mentah tidak tercetak pada surat final.`;
             }
             return '';
         }
@@ -1833,7 +1833,7 @@ $canStaffHandle = $isNeedsReview;
         }
 
         if (!hasScannedPdfFileData) {
-            return 'Berkas PDF dokumen tidak ditemukan atau gagal dipindai. Pastikan berkas PDF valid atau minta Revisi Dokumen sebelum meneruskan dokumen.';
+            return 'Berkas PDF dokumen tidak ditemukan atau gagal dipindai. Pastikan berkas PDF valid atau tolak pengajuan sebelum meneruskan dokumen.';
         }
 
         const allSignSteps = approverSteps.filter(s => s && s.action_type === 'sign');
@@ -1880,7 +1880,7 @@ $canStaffHandle = $isNeedsReview;
 
         const orphanPdfMarkers = visiblePdfMarkers.filter(m => !seenPendingMarkers.has(m));
         if (orphanPdfMarkers.length > 0) {
-            return `Berkas PDF aktif masih menyisakan slot penanda yatim (${orphanPdfMarkers.join(', ')}) yang belum terikat pada langkah Tanda Tangan mana pun. Unggah ulang berkas atau minta Revisi Dokumen agar penanda mentah tidak tercetak pada surat final.`;
+            return `Berkas PDF aktif masih menyisakan slot penanda yatim (${orphanPdfMarkers.join(', ')}) yang belum terikat pada langkah Tanda Tangan mana pun. Unggah ulang berkas atau tolak pengajuan agar penanda mentah tidak tercetak pada surat final.`;
         }
 
         return '';

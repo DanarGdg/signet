@@ -24,7 +24,7 @@ $currentStatus = (string) ($status ?? 'checking_staff');
         <?php
             $isCompleted = ($stepNumber < $activeStep) || ($currentStatus === 'signed' && $stepNumber <= 5);
             $isCurrent = ($stepNumber === $activeStep) && ($currentStatus !== 'signed');
-            $isRevision = ($stepNumber === $activeStep) && ($currentStatus === 'rejected');
+            $isRejected = ($stepNumber === $activeStep) && ($currentStatus === 'rejected');
         ?>
         <div class="stepper-item" style="display: flex; gap: 14px; position: relative;">
             <?php if ($stepNumber < 5): ?>
@@ -42,7 +42,7 @@ $currentStatus = (string) ($status ?? 'checking_staff');
                 z-index: 2;
                 font-size: 13px;
                 font-weight: 600;
-                <?php if ($isRevision): ?>
+                <?php if ($isRejected): ?>
                     background: #FEE2E2; color: #DC2626; border: 2px solid #EF4444;
                 <?php elseif ($isCompleted): ?>
                     background: var(--primary); color: #FFFFFF;
@@ -52,7 +52,7 @@ $currentStatus = (string) ($status ?? 'checking_staff');
                     background: #F8FAFC; color: #94A3B8; border: 2px solid #E2E8F0;
                 <?php endif; ?>
             ">
-                <?php if ($isRevision): ?>
+                <?php if ($isRejected): ?>
                     ✕
                 <?php elseif ($isCompleted): ?>
                     ✓
@@ -66,8 +66,8 @@ $currentStatus = (string) ($status ?? 'checking_staff');
                     <div style="font-size: 14px; font-weight: 600; color: <?= ($isCompleted || $isCurrent) ? 'var(--text-primary)' : 'var(--text-secondary)' ?>;">
                         <?= e($stepInfo['title']) ?>
                     </div>
-                    <?php if ($isRevision): ?>
-                        <span class="badge" style="background: #FEE2E2; color: #DC2626; font-size: 11px; padding: 2px 8px; border-radius: 4px;">Perlu Revisi</span>
+                    <?php if ($isRejected): ?>
+                        <span class="badge" style="background: #FEE2E2; color: #DC2626; font-size: 11px; padding: 2px 8px; border-radius: 4px;">Ditolak</span>
                     <?php elseif ($isCompleted): ?>
                         <span class="badge" style="background: #DCFCE7; color: #15803D; font-size: 11px; padding: 2px 8px; border-radius: 4px;">Disetujui</span>
                     <?php elseif ($isCurrent): ?>

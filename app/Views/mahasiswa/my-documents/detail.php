@@ -160,10 +160,10 @@ $docNumber = $doc['document_number'] ?? null;
         <!-- Tombol aksi -->
         <div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap;">
             <?php
-                // Ditarik ikut daftar "Perlu Revisi" agar bisa diajukan ulang
+                // Ditarik ikut daftar "Ditolak" agar dapat diajukan baru
                 $backUrl = match ($status) {
                     'completed'            => base_url('/my-documents/completed'),
-                    'rejected', 'withdrawn' => base_url('/my-documents/revision'),
+                    'rejected', 'withdrawn' => base_url('/my-documents/rejected'),
                     default                => base_url('/my-documents/in-progress'),
                 };
             ?>

@@ -603,7 +603,6 @@ class AuditLog extends Model {
                         'waiting_signature' => ['status' => 'Menunggu TTD', 'class' => 'badge-flow-change'],
                         'in_verification'   => ['status' => 'Terkirim', 'class' => 'badge-forward'],
                         'rejected'          => ['status' => 'Ditolak', 'class' => 'badge-reject'],
-                        'revision_needed'   => ['status' => 'Perlu Revisi', 'class' => 'badge-revision'],
                         'withdrawn'         => ['status' => 'Ditarik', 'class' => 'badge-submit'],
                         default             => ['status' => 'Diproses', 'class' => 'badge-submit'],
                     };

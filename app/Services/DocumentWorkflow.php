@@ -1347,28 +1347,7 @@ class DocumentWorkflow {
             }
 
             // Kembalikan Tiket Permintaan Dosen tertaut (status diproses) ke status baru agar tidak menggantung (ADR-0020)
-            $stmtTickets = $db->prepare("
-                SELECT id, status
-                FROM permintaan_dosen
-                WHERE related_document_id = :doc_id
-                FOR UPDATE
-            ");
-            $stmtTickets->execute(['doc_id' => $documentId]);
-            $linkedTickets = $stmtTickets->fetchAll(PDO::FETCH_ASSOC) ?: [];
-            if ($linkedTickets !== []) {
-                $stmtResetTicket = $db->prepare("
-                    UPDATE permintaan_dosen
-                    SET status = 'baru',
-                        related_document_id = NULL,
-                        updated_at = NOW()
-                    WHERE id = :ticket_id
-                ");
-                foreach ($linkedTickets as $ticket) {
-                    if (($ticket['status'] ?? '') === 'diproses') {
-                        $stmtResetTicket->execute(['ticket_id' => (int) $ticket['id']]);
-                    }
-                }
-            }
+            self::resetLinkedLecturerRequests($db, $documentId);
 
             // Audit Log
             $stmtAudit = $db->prepare("
@@ -1944,28 +1923,7 @@ class DocumentWorkflow {
             }
 
             // Sinkronkan / kembalikan status Tiket Permintaan Dosen terkait yang sedang diproses agar tidak menggantung
-            $stmtTickets = $db->prepare("
-                SELECT id, status
-                FROM permintaan_dosen
-                WHERE related_document_id = :doc_id
-                FOR UPDATE
-            ");
-            $stmtTickets->execute(['doc_id' => $documentId]);
-            $linkedTickets = $stmtTickets->fetchAll(PDO::FETCH_ASSOC) ?: [];
-            if ($linkedTickets !== []) {
-                $stmtResetTicket = $db->prepare("
-                    UPDATE permintaan_dosen
-                    SET status = 'baru',
-                        related_document_id = NULL,
-                        updated_at = NOW()
-                    WHERE id = :ticket_id
-                ");
-                foreach ($linkedTickets as $ticket) {
-                    if (($ticket['status'] ?? '') === 'diproses') {
-                        $stmtResetTicket->execute(['ticket_id' => (int) $ticket['id']]);
-                    }
-                }
-            }
+            self::resetLinkedLecturerRequests($db, $documentId);
 
             // Audit Log
             $stmtAudit = $db->prepare("
@@ -2197,6 +2155,37 @@ class DocumentWorkflow {
                         'msg'    => "Tiket Permintaan Dosen {$ticket['request_code']} ('{$docTitle}') telah selesai disahkan{$numberLabel} dan siap diunduh.",
                     ]);
                 }
+            }
+        }
+    }
+
+    /**
+     * Kembalikan Tiket Permintaan Dosen tertaut (status diproses) ke status baru
+     * dan putus relasi dokumennya saat dokumen ditolak permanen atau ditarik (ADR-0007, ADR-0020).
+     */
+    private static function resetLinkedLecturerRequests(PDO $db, int $documentId): void {
+        $stmtTickets = $db->prepare("
+            SELECT id, status
+            FROM permintaan_dosen
+            WHERE related_document_id = :doc_id
+            FOR UPDATE
+        ");
+        $stmtTickets->execute(['doc_id' => $documentId]);
+        $linkedTickets = $stmtTickets->fetchAll(PDO::FETCH_ASSOC) ?: [];
+        if ($linkedTickets === []) {
+            return;
+        }
+
+        $stmtResetTicket = $db->prepare("
+            UPDATE permintaan_dosen
+            SET status = 'baru',
+                related_document_id = NULL,
+                updated_at = NOW()
+            WHERE id = :ticket_id
+        ");
+        foreach ($linkedTickets as $ticket) {
+            if (($ticket['status'] ?? '') === 'diproses') {
+                $stmtResetTicket->execute(['ticket_id' => (int) $ticket['id']]);
             }
         }
     }

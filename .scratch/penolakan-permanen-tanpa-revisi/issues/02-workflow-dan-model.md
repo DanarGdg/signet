@@ -1,4 +1,4 @@
-Status: done
+Status: resolved
 
 # 02 — Pembaruan State Machine `DocumentWorkflow` dan Layer Model
 

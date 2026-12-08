@@ -276,27 +276,6 @@ class Submission extends Model {
     }
 
     /**
-     * Mengambil data dokumen pengajuan untuk validasi hak revisi mahasiswa.
-     */
-    public function findDocumentForRevision(int $documentId, int $userId): ?array {
-        $sql = "
-            SELECT d.*, dt.name AS document_type_name
-            FROM {$this->table} d
-            JOIN document_types dt ON d.document_type_id = dt.id
-            WHERE d.id = :id AND (d.applicant_user_id = :applicant_user_id OR d.created_by = :created_by)
-            LIMIT 1
-        ";
-        $stmt = $this->db->prepare($sql);
-        $stmt->execute([
-            'id'                => $documentId,
-            'applicant_user_id' => $userId,
-            'created_by'        => $userId,
-        ]);
-        $row = $stmt->fetch();
-        return $row ?: null;
-    }
-
-    /**
      * Membuat dokumen baru (pengajuan) dengan mendelegasikan ke DocumentWorkflow::createSubmission.
      */
     public function createSubmission(array $data, string $filePath, int $fileSize): ?int {
