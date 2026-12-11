@@ -19,7 +19,9 @@ class AuthController extends Controller {
         }
 
         $this->render('auth.login', [
-            'title' => 'Masuk Akun'
+            'title'               => 'Masuk Akun',
+            'authTopbarBackUrl'   => base_url('/'),
+            'authTopbarBackLabel' => 'Kembali ke Beranda',
         ], 'auth');
     }
 
@@ -149,6 +151,43 @@ class AuthController extends Controller {
 
         Flash::set('success', 'Pendaftaran berhasil! Silakan masuk dengan akun baru Anda.');
         $this->redirect('/login');
+    }
+
+    /**
+     * Halaman permintaan pemulihan kata sandi.
+     */
+    public function forgotPasswordForm(Request $request, Response $response): void {
+        if (Session::has('user')) {
+            $this->redirect(home_url_for_role((string) Session::get('role')));
+        }
+
+        $this->render('auth.forgot-password', [
+            'title'               => 'Lupa Kata Sandi',
+            'submitted'           => false,
+            'authWideCard'        => true,
+            'authTopbarBackUrl'   => base_url('/login'),
+            'authTopbarBackLabel' => 'Kembali ke Masuk',
+        ], 'auth');
+    }
+
+    /**
+     * Memproses pengajuan pemulihan kata sandi.
+     */
+    public function forgotPasswordSubmit(Request $request, Response $response): void {
+        $identifier = trim((string) $request->input('identifier', ''));
+        if ($identifier === '') {
+            Flash::set('danger', 'Harap masukkan Email, NIM, atau NIP Anda.');
+            $this->redirect('/forgot-password');
+            return;
+        }
+
+        $this->render('auth.forgot-password', [
+            'title'               => 'Permintaan Reset Kata Sandi',
+            'submitted'           => true,
+            'authWideCard'        => true,
+            'authTopbarBackUrl'   => base_url('/login'),
+            'authTopbarBackLabel' => 'Kembali ke Masuk',
+        ], 'auth');
     }
 
     public function logout(Request $request, Response $response): void {

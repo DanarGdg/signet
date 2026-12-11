@@ -5,6 +5,7 @@ declare(strict_types=1);
 
 use App\Controllers\AuthController;
 use App\Controllers\DashboardController;
+use App\Controllers\LandingController;
 use App\Controllers\SettingsController;
 use App\Controllers\VerificationController;
 use App\Controllers\Mahasiswa\MyDocumentController;
@@ -19,9 +20,16 @@ use App\Controllers\Dosen\MintaSuratController;
 use App\Controllers\Dosen\RiwayatController;
 
 // === Halaman Publik & Auth ===
-$router->get('/', [AuthController::class, 'loginForm']);
+$router->get('/', [LandingController::class, 'index']);
+$router->get('/beranda', [LandingController::class, 'index']);
+$router->get('/layanan', [LandingController::class, 'layanan']);
+$router->get('/panduan', [LandingController::class, 'panduan']);
+$router->get('/tentang', [LandingController::class, 'tentang']);
+$router->get('/bantuan', [LandingController::class, 'bantuan']);
 $router->get('/login', [AuthController::class, 'loginForm'], ['guest']);
 $router->post('/login', [AuthController::class, 'login'], ['guest', 'csrf']);
+$router->get('/forgot-password', [AuthController::class, 'forgotPasswordForm'], ['guest']);
+$router->post('/forgot-password', [AuthController::class, 'forgotPasswordSubmit'], ['guest', 'csrf']);
 $router->get('/register', [AuthController::class, 'registerForm'], ['guest']);
 $router->post('/register', [AuthController::class, 'register'], ['guest', 'csrf']);
 $router->post('/logout', [AuthController::class, 'logout'], ['auth', 'csrf']);
