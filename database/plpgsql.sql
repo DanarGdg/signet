@@ -947,3 +947,41 @@ LEFT JOIN (
 ) sig ON sig.document_id = d.id
 WHERE d.status IN ('signed', 'rejected', 'withdrawn', 'waiting_signature')
   AND COALESCE(d.route_type, '') NOT IN ('tanda_tangan_mandiri', 'langsung_dosen');
+
+-- ============================================================================
+-- 14. Penegakan Invariant Dosen Wajib Tingkat Jurusan (ADR 0017)
+-- ============================================================================
+CREATE OR REPLACE FUNCTION fn_enforce_lecturer_jurusan_only()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+AS $$
+DECLARE
+    v_unit_type VARCHAR(20);
+BEGIN
+    IF NEW.academic_unit_id IS NULL THEN
+        RETURN NEW;
+    END IF;
+
+    SELECT type INTO v_unit_type
+    FROM academic_units
+    WHERE id = NEW.academic_unit_id;
+
+    IF v_unit_type IS DISTINCT FROM 'jurusan' THEN
+        RAISE EXCEPTION 'Unit akademik dosen wajib bertipe jurusan (unit_id=%, type=%).',
+            NEW.academic_unit_id, COALESCE(v_unit_type, 'NULL')
+            USING ERRCODE = '23514';
+    END IF;
+
+    RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS trg_lecturers_jurusan_only ON lecturers;
+CREATE TRIGGER trg_lecturers_jurusan_only
+    BEFORE INSERT OR UPDATE OF academic_unit_id ON lecturers
+    FOR EACH ROW EXECUTE FUNCTION fn_enforce_lecturer_jurusan_only();
+
+DROP TRIGGER IF EXISTS trg_lecturer_affiliations_jurusan_only ON lecturer_affiliations;
+CREATE TRIGGER trg_lecturer_affiliations_jurusan_only
+    BEFORE INSERT OR UPDATE OF academic_unit_id ON lecturer_affiliations
+    FOR EACH ROW EXECUTE FUNCTION fn_enforce_lecturer_jurusan_only();

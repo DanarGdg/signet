@@ -53,7 +53,7 @@ Dokumen ini adalah panduan **klik-per-klik berurutan** khusus untuk menguji **Mo
 
 > **Tujuan:** Memastikan akun Mahasiswa yang sudah memiliki TTD & PIN dapat mengunggah PDF berpenanda, memeriksa pratinjau penempatan otomatis `{{ttd_saya}}` & `{{qr_verifikasi}}`, mengonfirmasi PIN, mengunduh dokumen ber-kode `MND-YYYY-XXXX`, melihatnya di arsip, serta memverifikasinya secara publik lewat kode maupun unggah berkas PDF.
 
-- [ ] **Langkah 1.1 — Buka Beranda *Tanda Tangan Sendiri* (`Configured State`)**
+- [x] **Langkah 1.1 — Buka Beranda *Tanda Tangan Sendiri* (`Configured State`)**
   - **Window & Akun:** Window A1 — `mahasiswa@politeknik.ac.id` / `password123`
   - **URL:** `http://localhost:8000/self-sign`
   - **Aksi:**
@@ -65,7 +65,7 @@ Dokumen ini adalah panduan **klik-per-klik berurutan** khusus untuk menguji **Mo
     - Kartu kanan `Tanda Tangan Saya` menampilkan spesimen gambar tanda tangan aktif serta tombol **Ubah Tanda Tangan** dan **Ubah PIN**.
   > **Catatan Langkah 1.1:** `[ ] Sesuai` / `[ ] Tidak Sesuai` — `...`
 
-- [ ] **Langkah 1.2 — Tahap 1 Wizard (`Unggah PDF` Berpenanda Valid)**
+- [x] **Langkah 1.2 — Tahap 1 Wizard (`Unggah PDF` Berpenanda Valid)**
   - **Window & Akun:** Window A1 — `mahasiswa@politeknik.ac.id`
   - **URL:** `http://localhost:8000/self-sign/create`
   - **Aksi:**
@@ -78,7 +78,7 @@ Dokumen ini adalah panduan **klik-per-klik berurutan** khusus untuk menguji **Mo
     - Tombol **Lanjut ke Konfirmasi PIN** berubah aktif berwarna biru-teal (`#0C7D9E`).
   > **Catatan Langkah 1.2:** `[ ] Sesuai` / `[ ] Tidak Sesuai` — `...`
 
-- [ ] **Langkah 1.3 — Tahap 2 Wizard (`Pratinjau dokumen` & `Konfirmasi PIN`)**
+- [x] **Langkah 1.3 — Tahap 2 Wizard (`Pratinjau dokumen` & `Konfirmasi PIN`)**
   - **Window & Akun:** Window A1 — `mahasiswa@politeknik.ac.id` (PIN: `123456`)
   - **URL:** `http://localhost:8000/self-sign/create?step=2`
   - **Aksi:**
@@ -92,7 +92,7 @@ Dokumen ini adalah panduan **klik-per-klik berurutan** khusus untuk menguji **Mo
     - Setelah klik **Proses Tanda Tangan**, muncul indikator loading singkat, modal tertutup, dan halaman berpindah ke Tahap 3 (**Selesai**).
   > **Catatan Langkah 1.3:** `[ ] Sesuai` / `[ ] Tidak Sesuai` — `...`
 
-- [ ] **Langkah 1.4 — Tahap 3 (`Selesai`), Salin Kode/Tautan, & Unduh Hasil**
+- [x] **Langkah 1.4 — Tahap 3 (`Selesai`), Salin Kode/Tautan, & Unduh Hasil**
   - **Window & Akun:** Window A1 — `mahasiswa@politeknik.ac.id`
   - **URL:** `http://localhost:8000/self-sign/create?step=3&code=MND-...`
   - **Aksi:**
@@ -104,7 +104,7 @@ Dokumen ini adalah panduan **klik-per-klik berurutan** khusus untuk menguji **Mo
     - File PDF terunduh utuh (tidak 0 KB/corrupt), spesimen tanda tangan Mahasiswa dan QR code verifikasi menempel rapi menggantikan posisi `{{ttd_saya}}` & `{{qr_verifikasi}}` tanpa teks mentah `{{...}}` yang masih tertinggal.
   > **Catatan Langkah 1.4:** `[ ] Sesuai` / `[ ] Tidak Sesuai` — `...`
 
-- [ ] **Langkah 1.5 — Cek `Riwayat Terbaru`, Arsip `/my-documents/self-signed`, & Verifikasi Publik (Kode + Upload PDF)**
+- [x] **Langkah 1.5 — Cek `Riwayat Terbaru`, Arsip `/my-documents/self-signed`, & Verifikasi Publik (Kode + Upload PDF)**
   - **Window & Akun:** Window A1 (`mahasiswa@`) & Window D (Publik tanpa login)
   - **URL:** `/self-sign` · `/my-documents/self-signed` · `http://localhost:8000/verification`
   - **Aksi & Ekspektasi:**
@@ -120,7 +120,7 @@ Dokumen ini adalah panduan **klik-per-klik berurutan** khusus untuk menguji **Mo
 
 > **Tujuan:** Menguji guard sistem saat pengguna belum memiliki TTD dan/atau PIN, alur setup parsial (sudah punya TTD tapi belum punya PIN), serta pembuatan TTD lewat **Kanvas** lalu diperbarui via **Unggah Gambar** pada akun baru non-seeded.
 
-- [ ] **Langkah 2.1 — Daftar Akun Mahasiswa Baru di `/register` & Login**
+- [x] **Langkah 2.1 — Daftar Akun Mahasiswa Baru di `/register` & Login**
   - **Window & Akun:** Window A2 — Incognito / Profil Browser ke-2 (Guest → Akun Baru)
   - **URL:** `http://localhost:8000/register`
   - **Aksi:**
@@ -134,7 +134,7 @@ Dokumen ini adalah panduan **klik-per-klik berurutan** khusus untuk menguji **Mo
   - **Ekspektasi:** Akun berhasil terdaftar dan masuk ke `/dashboard` Mahasiswa sebagai pengguna baru tanpa riwayat dokumen & tanpa TTD/PIN.
   > **Catatan Langkah 2.1:** `[ ] Sesuai` / `[ ] Tidak Sesuai` — `...`
 
-- [ ] **Langkah 2.2 — Cek State *Unconfigured* Total (`Belum Ada TTD & Belum Ada PIN`)**
+- [x] **Langkah 2.2 — Cek State *Unconfigured* Total (`Belum Ada TTD & Belum Ada PIN`)**
   - **Window & Akun:** Window A2 — `ujimandiri.01@politeknik.ac.id`
   - **URL:** `http://localhost:8000/self-sign` dan uji tembak `http://localhost:8000/self-sign/create`
   - **Aksi & Ekspektasi:**
@@ -144,7 +144,7 @@ Dokumen ini adalah panduan **klik-per-klik berurutan** khusus untuk menguji **Mo
     4. Coba klik tombol **Ajukan Dokumen** atau ketik langsung di address bar `http://localhost:8000/self-sign/create` → harus **ditolak/dialihkan kembali ke `/self-sign`** dengan pesan flash warning *"Anda belum mengatur Tanda Tangan atau PIN keamanan. Silakan atur terlebih dahulu."*
   > **Catatan Langkah 2.2:** `[ ] Sesuai` / `[ ] Tidak Sesuai` — `...`
 
-- [ ] **Langkah 2.3 — Atur Tanda Tangan via Kanvas (`Gambar langsung`) → Cek State Parsial (`TTD Ada, PIN Belum`)**
+- [x] **Langkah 2.3 — Atur Tanda Tangan via Kanvas (`Gambar langsung`) → Cek State Parsial (`TTD Ada, PIN Belum`)**
   - **Window & Akun:** Window A2 — `ujimandiri.01@politeknik.ac.id`
   - **URL:** `http://localhost:8000/settings/signature` → `http://localhost:8000/self-sign`
   - **Aksi:**
@@ -158,7 +158,7 @@ Dokumen ini adalah panduan **klik-per-klik berurutan** khusus untuk menguji **Mo
     - Akses ke `/self-sign/create` masih terblokir karena PIN belum dibuat!
   > **Catatan Langkah 2.3:** `[ ] Sesuai` / `[ ] Tidak Sesuai` — `...`
 
-- [ ] **Langkah 2.4 — Ganti TTD via `Unggah gambar` (PNG/JPG), Buat PIN Pertama, & Lakukan Self-Sign Pertama**
+- [x] **Langkah 2.4 — Ganti TTD via `Unggah gambar` (PNG/JPG), Buat PIN Pertama, & Lakukan Self-Sign Pertama**
   - **Window & Akun:** Window A2 — `ujimandiri.01@politeknik.ac.id`
   - **URL:** `/settings/signature` → `/settings/pin` → `/self-sign` → `/self-sign/create`
   - **Aksi:**
@@ -177,7 +177,7 @@ Dokumen ini adalah panduan **klik-per-klik berurutan** khusus untuk menguji **Mo
 
 > **Tujuan:** Memastikan peran **Dosen** memiliki modul Tanda Tangan Sendiri terpisah lengkap dari wizard 3 tahap, pagination/tabel di `/dosen/tanda-tangan-sendiri`, pencatatan di audit `/dosen/riwayat`, hingga verifikasi publik atas nama Dosen.
 
-- [ ] **Langkah 3.1 — Buka `/dosen/tanda-tangan-sendiri` & Jalankan Wizard 3 Tahap Dosen**
+- [x] **Langkah 3.1 — Buka `/dosen/tanda-tangan-sendiri` & Jalankan Wizard 3 Tahap Dosen**
   - **Window & Akun:** Window C1 — `budi.santoso@politeknik.ac.id` / `password123` (PIN: `123456`)
   - **URL:** `http://localhost:8000/dosen/tanda-tangan-sendiri` → `http://localhost:8000/dosen/tanda-tangan-sendiri/create`
   - **Aksi:**
@@ -190,7 +190,7 @@ Dokumen ini adalah panduan **klik-per-klik berurutan** khusus untuk menguji **Mo
     - Klik **Unduh Dokumen** dan pastikan file PDF terunduh valid dengan spesimen TTD & identitas Dr. Budi Santoso.
   > **Catatan Langkah 3.1:** `[ ] Sesuai` / `[ ] Tidak Sesuai` — `...`
 
-- [ ] **Langkah 3.2 — Cek `Riwayat Terbaru` Dosen, `/dosen/riwayat` (Pencarian & Periode), & Verifikasi Publik**
+- [x] **Langkah 3.2 — Cek `Riwayat Terbaru` Dosen, `/dosen/riwayat` (Pencarian & Periode), & Verifikasi Publik**
   - **Window & Akun:** Window C1 (`budi.santoso@`) & Window D (Publik `/verification`)
   - **URL:** `/dosen/tanda-tangan-sendiri` · `/dosen/riwayat` · `/verification`
   - **Aksi & Ekspektasi:**
@@ -205,7 +205,7 @@ Dokumen ini adalah panduan **klik-per-klik berurutan** khusus untuk menguji **Mo
 
 > **Tujuan:** Menguji batas paginasi 4 item per halaman di `/self-sign` serta fungsi filter pencarian, jenis dokumen, dan periode di `/my-documents/self-signed`.
 
-- [ ] **Langkah 4.1 — Buat Total ≥ 5 Dokumen Mandiri di Akun `mahasiswa@`**
+- [x] **Langkah 4.1 — Buat Total ≥ 5 Dokumen Mandiri di Akun `mahasiswa@`**
   - **Window & Akun:** Window A1 — `mahasiswa@politeknik.ac.id` (PIN: `123456`)
   - **URL:** `http://localhost:8000/self-sign/create`
   - **Aksi:**
@@ -214,7 +214,7 @@ Dokumen ini adalah panduan **klik-per-klik berurutan** khusus untuk menguji **Mo
   - **Ekspektasi:** Setiap pengajuan menghasilkan nomor `MND-2026-xxxx` unik yang berbeda satu sama lain; klik `Tandatangani Dokumen Lain` selalu mereset form ke Step 1 kosong tanpa membawa draft lama.
   > **Catatan Langkah 4.1:** `[ ] Sesuai` / `[ ] Tidak Sesuai` — `...`
 
-- [ ] **Langkah 4.2 — Uji Pagination 4 Baris/Halaman di `/self-sign` & Filter di `/my-documents/self-signed`**
+- [x] **Langkah 4.2 — Uji Pagination 4 Baris/Halaman di `/self-sign` & Filter di `/my-documents/self-signed`**
   - **Window & Akun:** Window A1 — `mahasiswa@politeknik.ac.id`
   - **URL:** `/self-sign` → `/my-documents/self-signed`
   - **Aksi & Ekspektasi:**
@@ -230,7 +230,7 @@ Dokumen ini adalah panduan **klik-per-klik berurutan** khusus untuk menguji **Mo
 
 > **Tujuan:** Menguji semua aturan validasi pengubahan spesimen tanda tangan (format file & batas 2 MB) dan pengubahan PIN 6 digit (PIN lama salah, PIN lemah/berulang, konfirmasi beda, PIN baru sama dengan PIN lama) serta memverifikasi PIN baru langsung dipakai saat *signing*.
 
-- [ ] **Langkah 5.1 — Uji Validasi Negatif Upload Gambar TTD di `/settings/signature`**
+- [x] **Langkah 5.1 — Uji Validasi Negatif Upload Gambar TTD di `/settings/signature`**
   - **Window & Akun:** Window A1 — `mahasiswa@politeknik.ac.id`
   - **URL:** `http://localhost:8000/settings/signature`
   - **Aksi & Ekspektasi:**
@@ -249,7 +249,7 @@ Dokumen ini adalah panduan **klik-per-klik berurutan** khusus untuk menguji **Mo
     4. **PIN baru sama dengan PIN lama:** Isi `PIN saat ini` = `123456`, `PIN baru` = `123456`, `Konfirmasi PIN` = `123456` → Simpan. Harus ditolak dengan **`PIN baru tidak boleh sama dengan PIN saat ini.`**
   > **Catatan Langkah 5.2:** `[ ] Sesuai` / `[ ] Tidak Sesuai` — `...`
 
-- [ ] **Langkah 5.3 — Ubah PIN Sukses (`123456` → `258025`) & Uji Pakai PIN Baru, Lalu Kembalikan ke `123456`**
+- [x] **Langkah 5.3 — Ubah PIN Sukses (`123456` → `258025`) & Uji Pakai PIN Baru, Lalu Kembalikan ke `123456`**
   - **Window & Akun:** Window A1 — `mahasiswa@politeknik.ac.id` (dan opsional ulangi cek cepat `/dosen/pengaturan/keamanan-pin` di Window C1 untuk memastikan tampilan Dosen konsisten)
   - **URL:** `/settings/pin` → `/self-sign/create` → `/settings/pin`
   - **Aksi:**
@@ -265,7 +265,7 @@ Dokumen ini adalah panduan **klik-per-klik berurutan** khusus untuk menguji **Mo
 
 > **Tujuan:** Memastikan seluruh jenis berkas bermasalah tertolak di Tahap 1 wizard (`/self-sign/create` dan `/dosen/tanda-tangan-sendiri/create`) tanpa bisa meloloskan pengguna ke Tahap 2.
 
-- [ ] **Langkah 6.1 — Uji File Non-PDF & File PDF > 10 MB**
+- [x] **Langkah 6.1 — Uji File Non-PDF & File PDF > 10 MB**
   - **Window & Akun:** Window A1 — `mahasiswa@politeknik.ac.id`
   - **URL:** `http://localhost:8000/self-sign/create`
   - **Aksi & Ekspektasi:**
@@ -273,7 +273,7 @@ Dokumen ini adalah panduan **klik-per-klik berurutan** khusus untuk menguji **Mo
     2. **PDF > 10 MB:** Pilih file PDF berukuran > 10 MB (bila ada). Harus ditolak dengan alert **`Ukuran berkas melebihi batas maksimal 10 MB.`** dan tombol **Lanjut ke Konfirmasi PIN** tetap nonaktif.
   > **Catatan Langkah 6.1:** `[ ] Sesuai` / `[ ] Tidak Sesuai` — `...`
 
-- [ ] **Langkah 6.2 — Uji PDF Tanpa Penanda, PDF Hanya 1 Penanda, & PDF Rusak/Terproteksi Password**
+- [x] **Langkah 6.2 — Uji PDF Tanpa Penanda, PDF Hanya 1 Penanda, & PDF Rusak/Terproteksi Password**
   - **Window & Akun:** Window A1 — `mahasiswa@politeknik.ac.id`
   - **URL:** `http://localhost:8000/self-sign/create`
   - **Aksi & Ekspektasi:** *(Untuk setiap berkas, tunggu respons server `/self-sign/upload`)*
@@ -289,7 +289,7 @@ Dokumen ini adalah panduan **klik-per-klik berurutan** khusus untuk menguji **Mo
 
 > **Tujuan:** Menguji seluruh guard klien & server pada Modal Konfirmasi PIN serta mencegah akses paksa ke Step 2 atau endpoint `/self-sign/sign` tanpa draft PDF yang terunggah.
 
-- [ ] **Langkah 7.1 — Uji Validasi Modal PIN (< 6 Digit, Checkbox Unchecked, & PIN Salah)**
+- [x] **Langkah 7.1 — Uji Validasi Modal PIN (< 6 Digit, Checkbox Unchecked, & PIN Salah)**
   - **Window & Akun:** Window A1 — `mahasiswa@politeknik.ac.id` (PIN aktif: `123456`)
   - **URL:** `http://localhost:8000/self-sign/create` (lanjutkan upload PDF valid ke Step 2)
   - **Aksi & Ekspektasi:**
@@ -300,7 +300,7 @@ Dokumen ini adalah panduan **klik-per-klik berurutan** khusus untuk menguji **Mo
     5. Klik **Lupa PIN?** di dalam modal → pastikan mengarah ke `/settings/pin` (dan untuk Dosen di `/dosen/tanda-tangan-sendiri/create` mengarah ke `/dosen/pengaturan/keamanan-pin`).
   > **Catatan Langkah 7.1:** `[ ] Sesuai` / `[ ] Tidak Sesuai` — `...`
 
-- [ ] **Langkah 7.2 — Uji Bypass Step 2 Tanpa Draft Aktif (`new=1` & Akses URL Langsung)**
+- [x] **Langkah 7.2 — Uji Bypass Step 2 Tanpa Draft Aktif (`new=1` & Akses URL Langsung)**
   - **Window & Akun:** Window A1 — `mahasiswa@politeknik.ac.id`
   - **URL:** `/self-sign/create?step=1&new=1` → lalu tembak `http://localhost:8000/self-sign/create?step=2`
   - **Aksi & Ekspektasi:**
@@ -316,7 +316,7 @@ Dokumen ini adalah panduan **klik-per-klik berurutan** khusus untuk menguji **Mo
 
 > **Tujuan:** Memastikan `/verification` mampu mendeteksi kode fiktif, PDF yang belum pernah disahkan, dan PDF bertanda tangan yang isinya sudah dimanipulasi meski hanya 1 byte/baris.
 
-- [ ] **Langkah 8.1 — Kode Fiktif & Kode Pengajuan Non-Mandiri yang Salah Format**
+- [x] **Langkah 8.1 — Kode Fiktif & Kode Pengajuan Non-Mandiri yang Salah Format**
   - **Window & Akun:** Window D — Guest / Incognito (Tanpa Login)
   - **URL:** `http://localhost:8000/verification`
   - **Aksi & Ekspektasi:**

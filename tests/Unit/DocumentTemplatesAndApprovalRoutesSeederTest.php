@@ -45,7 +45,9 @@ class DocumentTemplatesAndApprovalRoutesSeederTest {
             'testDocumentTypesHaveJtikUnitAndAccurateOperationalDescriptions',
             'testDocumentTemplatesTableHasTenActiveTemplatesWithPreciseUnits',
             'testDocumentTemplateVersionsHasActiveV1AndValidSystemPlaceholders',
+            'testSeededTemplatesMatchPhysicalPdfMarkersViaRealPdfEngine',
             'testApprovalRoutesTableHasExpectedDefaultRoutes',
+            'testAllSeededSignStepsHaveExplicitSignatureMarkerAndNoLegacyDosenLabel',
             'testSeedsSqlHasCleanSeederDefinitions',
         ];
 
@@ -78,10 +80,10 @@ class DocumentTemplatesAndApprovalRoutesSeederTest {
                 'requires_letter_number' => 1,
             ],
             2 => [
-                'code' => 'SP-MAGANG',
+                'code' => 'SP-MAGANG-TI',
                 'category' => 'pejabat',
-                'review_scope' => 'jurusan',
-                'academic_unit_id' => 1,
+                'review_scope' => 'prodi',
+                'academic_unit_id' => 2,
                 'requires_letter_number' => 1,
             ],
             3 => [
@@ -177,22 +179,22 @@ class DocumentTemplatesAndApprovalRoutesSeederTest {
                 'file_name'        => 'template_pengantar_magang_prodi_TI.pdf',
             ],
             2 => [
-                'document_type_id' => 2,
+                'document_type_id' => 7,
                 'academic_unit_id' => 3, // Prodi TMD
                 'file_name'        => 'template_pengantar_magang_prodi_TMD.pdf',
             ],
             3 => [
-                'document_type_id' => 2,
+                'document_type_id' => 8,
                 'academic_unit_id' => 4, // Prodi TMJ
                 'file_name'        => 'template_pengantar_magang_prodi_TMJ.pdf',
             ],
             4 => [
-                'document_type_id' => 2,
+                'document_type_id' => 9,
                 'academic_unit_id' => 5, // Prodi RKS
                 'file_name'        => 'template_pengantar_magang_prodi_RKS.pdf',
             ],
             5 => [
-                'document_type_id' => 2,
+                'document_type_id' => 10,
                 'academic_unit_id' => 6, // Prodi TKJ
                 'file_name'        => 'template_pengantar_magang_prodi_TKJ.pdf',
             ],
@@ -261,16 +263,16 @@ class DocumentTemplatesAndApprovalRoutesSeederTest {
      */
     public function testDocumentTemplateVersionsHasActiveV1AndValidSystemPlaceholders(): void {
         $expectedPlaceholdersByTemplateId = [
-            1 => ['{{nomor_surat}}', '{{ttd_kaprodi}}', '{{ttd_kajur}}', '{{qr_verifikasi}}'],
-            2 => ['{{nomor_surat}}', '{{ttd_kaprodi}}', '{{ttd_kajur}}', '{{qr_verifikasi}}'],
-            3 => ['{{nomor_surat}}', '{{ttd_kaprodi}}', '{{ttd_kajur}}', '{{qr_verifikasi}}'],
-            4 => ['{{nomor_surat}}', '{{ttd_kaprodi}}', '{{ttd_kajur}}', '{{qr_verifikasi}}'],
-            5 => ['{{nomor_surat}}', '{{ttd_kaprodi}}', '{{ttd_kajur}}', '{{qr_verifikasi}}'],
-            6 => ['{{nomor_surat}}', '{{ttd_kajur}}', '{{qr_verifikasi}}'],
-            7 => ['{{nomor_surat}}', '{{ttd_kajur}}', '{{qr_verifikasi}}'],
-            8 => ['{{nomor_surat}}', '{{ttd_kaprodi}}', '{{qr_verifikasi}}'],
-            9 => ['{{ttd_saya}}', '{{ttd_dosen}}', '{{qr_verifikasi}}'],
-            10 => ['{{ttd_saya}}', '{{qr_verifikasi}}'],
+            1 => ['{{nomor_surat}}', '{{ttd_1}}', '{{ttd_2}}', '{{qr_verifikasi}}'],
+            2 => ['{{nomor_surat}}', '{{ttd_1}}', '{{ttd_2}}', '{{qr_verifikasi}}'],
+            3 => ['{{nomor_surat}}', '{{ttd_1}}', '{{ttd_2}}', '{{qr_verifikasi}}'],
+            4 => ['{{nomor_surat}}', '{{ttd_1}}', '{{ttd_2}}', '{{qr_verifikasi}}'],
+            5 => ['{{nomor_surat}}', '{{ttd_1}}', '{{ttd_2}}', '{{qr_verifikasi}}'],
+            6 => ['{{nomor_surat}}', '{{ttd_1}}', '{{qr_verifikasi}}'],
+            7 => ['{{nomor_surat}}', '{{ttd_1}}', '{{qr_verifikasi}}'],
+            8 => ['{{nomor_surat}}', '{{ttd_1}}', '{{qr_verifikasi}}'],
+            9 => ['{{ttd}}', '{{qr_verifikasi}}'],
+            10 => ['{{ttd}}', '{{qr_verifikasi}}'],
         ];
 
         for ($templateId = 1; $templateId <= 10; $templateId++) {
@@ -324,85 +326,162 @@ class DocumentTemplatesAndApprovalRoutesSeederTest {
      * - SK-AKTIF: Staff TU -> Kajur sign
      * - REC-LOMBA: Staff TU -> Kajur sign
      * - ACC-MBKM: Staff TU -> Kaprodi sign
-     * - ACC-TA: Dosen Pembimbing sign
+     * - ACC-TA: Dosen sign
      */
     public function testApprovalRoutesTableHasExpectedDefaultRoutes(): void {
-        // 1. SP-MAGANG (type 2)
-        $stmt = $this->db->prepare("SELECT step_order, role_type, role_label, action_type, assigned_user_id FROM approval_routes WHERE document_type_id = 2 ORDER BY step_order ASC");
+        // 1. SP-MAGANG-TI (type 2)
+        $stmt = $this->db->prepare("SELECT step_order, role_type, role_label, action_type, signature_marker, assigned_user_id FROM approval_routes WHERE document_type_id = 2 ORDER BY step_order ASC");
         $stmt->execute();
         $magangSteps = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
         if (count($magangSteps) !== 3) {
             throw new RuntimeException("Rute SP-MAGANG harus memiliki 3 langkah, ditemukan: " . count($magangSteps));
         }
-        if ($magangSteps[0]['role_type'] !== 'staff_tu' || $magangSteps[0]['action_type'] !== 'verify') {
-            throw new RuntimeException("Langkah 1 SP-MAGANG harus staff_tu verify");
+        if ($magangSteps[0]['role_type'] !== 'staff_tu' || $magangSteps[0]['action_type'] !== 'verify' || $magangSteps[0]['signature_marker'] !== null) {
+            throw new RuntimeException("Langkah 1 SP-MAGANG harus staff_tu verify dengan signature_marker NULL");
         }
-        if ($magangSteps[1]['role_type'] !== 'penandatangan' || $magangSteps[1]['action_type'] !== 'sign' || (int)$magangSteps[1]['assigned_user_id'] !== 3) {
-            throw new RuntimeException("Langkah 2 SP-MAGANG harus Kaprodi (user 3) sign, didapat role: {$magangSteps[1]['role_type']}, action: {$magangSteps[1]['action_type']}");
+        if ($magangSteps[1]['role_type'] !== 'penandatangan' || $magangSteps[1]['action_type'] !== 'sign' || (int)$magangSteps[1]['assigned_user_id'] !== 3 || $magangSteps[1]['signature_marker'] !== '{{ttd_1}}') {
+            throw new RuntimeException("Langkah 2 SP-MAGANG harus Kaprodi (user 3) sign dengan {{ttd_1}}, didapat role: {$magangSteps[1]['role_type']}, marker: " . var_export($magangSteps[1]['signature_marker'], true));
         }
-        if ($magangSteps[2]['role_type'] !== 'penandatangan' || $magangSteps[2]['action_type'] !== 'sign' || (int)$magangSteps[2]['assigned_user_id'] !== 4) {
-            throw new RuntimeException("Langkah 3 SP-MAGANG harus Kajur (user 4) sign");
+        if ($magangSteps[2]['role_type'] !== 'penandatangan' || $magangSteps[2]['action_type'] !== 'sign' || (int)$magangSteps[2]['assigned_user_id'] !== 4 || $magangSteps[2]['signature_marker'] !== '{{ttd_2}}') {
+            throw new RuntimeException("Langkah 3 SP-MAGANG harus Kajur (user 4) sign dengan {{ttd_2}}");
         }
 
         // 2. SK-AKTIF (type 1)
-        $stmt = $this->db->prepare("SELECT step_order, role_type, role_label, action_type, assigned_user_id FROM approval_routes WHERE document_type_id = 1 ORDER BY step_order ASC");
+        $stmt = $this->db->prepare("SELECT step_order, role_type, role_label, action_type, signature_marker, assigned_user_id FROM approval_routes WHERE document_type_id = 1 ORDER BY step_order ASC");
         $stmt->execute();
         $skSteps = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
         if (count($skSteps) !== 2) {
             throw new RuntimeException("Rute SK-AKTIF harus memiliki 2 langkah, ditemukan: " . count($skSteps));
         }
-        if ($skSteps[0]['role_type'] !== 'staff_tu' || $skSteps[0]['action_type'] !== 'verify') {
+        if ($skSteps[0]['role_type'] !== 'staff_tu' || $skSteps[0]['action_type'] !== 'verify' || $skSteps[0]['signature_marker'] !== null) {
             throw new RuntimeException("Langkah 1 SK-AKTIF harus staff_tu verify");
         }
-        if ($skSteps[1]['role_type'] !== 'penandatangan' || $skSteps[1]['action_type'] !== 'sign' || (int)$skSteps[1]['assigned_user_id'] !== 4) {
-            throw new RuntimeException("Langkah 2 SK-AKTIF harus Kajur (user 4) sign");
+        if ($skSteps[1]['role_type'] !== 'penandatangan' || $skSteps[1]['action_type'] !== 'sign' || (int)$skSteps[1]['assigned_user_id'] !== 4 || $skSteps[1]['signature_marker'] !== '{{ttd_1}}') {
+            throw new RuntimeException("Langkah 2 SK-AKTIF harus Kajur (user 4) sign dengan {{ttd_1}}");
         }
 
         // 3. REC-LOMBA (type 6)
-        $stmt = $this->db->prepare("SELECT step_order, role_type, role_label, action_type, assigned_user_id FROM approval_routes WHERE document_type_id = 6 ORDER BY step_order ASC");
+        $stmt = $this->db->prepare("SELECT step_order, role_type, role_label, action_type, signature_marker, assigned_user_id FROM approval_routes WHERE document_type_id = 6 ORDER BY step_order ASC");
         $stmt->execute();
         $lombaSteps = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
         if (count($lombaSteps) !== 2) {
             throw new RuntimeException("Rute REC-LOMBA harus memiliki 2 langkah, ditemukan: " . count($lombaSteps));
         }
-        if ($lombaSteps[0]['role_type'] !== 'staff_tu' || $lombaSteps[0]['action_type'] !== 'verify') {
+        if ($lombaSteps[0]['role_type'] !== 'staff_tu' || $lombaSteps[0]['action_type'] !== 'verify' || $lombaSteps[0]['signature_marker'] !== null) {
             throw new RuntimeException("Langkah 1 REC-LOMBA harus staff_tu verify");
         }
-        if ($lombaSteps[1]['role_type'] !== 'penandatangan' || $lombaSteps[1]['action_type'] !== 'sign' || (int)$lombaSteps[1]['assigned_user_id'] !== 4) {
-            throw new RuntimeException("Langkah 2 REC-LOMBA harus Kajur (user 4) sign");
+        if ($lombaSteps[1]['role_type'] !== 'penandatangan' || $lombaSteps[1]['action_type'] !== 'sign' || (int)$lombaSteps[1]['assigned_user_id'] !== 4 || $lombaSteps[1]['signature_marker'] !== '{{ttd_1}}') {
+            throw new RuntimeException("Langkah 2 REC-LOMBA harus Kajur (user 4) sign dengan {{ttd_1}}");
         }
 
         // 4. ACC-MBKM (type 3)
-        $stmt = $this->db->prepare("SELECT step_order, role_type, role_label, action_type, assigned_user_id FROM approval_routes WHERE document_type_id = 3 ORDER BY step_order ASC");
+        $stmt = $this->db->prepare("SELECT step_order, role_type, role_label, action_type, signature_marker, assigned_user_id FROM approval_routes WHERE document_type_id = 3 ORDER BY step_order ASC");
         $stmt->execute();
         $mbkmSteps = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
         if (count($mbkmSteps) !== 2) {
             throw new RuntimeException("Rute ACC-MBKM harus memiliki 2 langkah, ditemukan: " . count($mbkmSteps));
         }
-        if ($mbkmSteps[0]['role_type'] !== 'staff_tu' || $mbkmSteps[0]['action_type'] !== 'verify') {
+        if ($mbkmSteps[0]['role_type'] !== 'staff_tu' || $mbkmSteps[0]['action_type'] !== 'verify' || $mbkmSteps[0]['signature_marker'] !== null) {
             throw new RuntimeException("Langkah 1 ACC-MBKM harus staff_tu verify");
         }
-        if ($mbkmSteps[1]['role_type'] !== 'penandatangan' || $mbkmSteps[1]['action_type'] !== 'sign' || (int)$mbkmSteps[1]['assigned_user_id'] !== 3) {
-            throw new RuntimeException("Langkah 2 ACC-MBKM harus Kaprodi (user 3) sign");
+        if ($mbkmSteps[1]['role_type'] !== 'penandatangan' || $mbkmSteps[1]['action_type'] !== 'sign' || (int)$mbkmSteps[1]['assigned_user_id'] !== 3 || $mbkmSteps[1]['signature_marker'] !== '{{ttd_1}}') {
+            throw new RuntimeException("Langkah 2 ACC-MBKM harus Kaprodi (user 3) sign dengan {{ttd_1}}");
         }
 
         // 5. ACC-TA (type 4)
-        $stmt = $this->db->prepare("SELECT step_order, role_type, role_label, action_type, assigned_user_id FROM approval_routes WHERE document_type_id = 4 ORDER BY step_order ASC");
+        $stmt = $this->db->prepare("SELECT step_order, role_type, role_label, action_type, signature_marker, assigned_user_id FROM approval_routes WHERE document_type_id = 4 ORDER BY step_order ASC");
         $stmt->execute();
         $taSteps = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
         if (count($taSteps) !== 1) {
             throw new RuntimeException("Rute ACC-TA harus memiliki 1 langkah, ditemukan: " . count($taSteps));
         }
-        if ($taSteps[0]['role_type'] !== 'penandatangan' || $taSteps[0]['action_type'] !== 'sign') {
-            throw new RuntimeException("Langkah 1 ACC-TA harus penandatangan sign");
+        if ($taSteps[0]['role_type'] !== 'penandatangan' || $taSteps[0]['action_type'] !== 'sign' || $taSteps[0]['signature_marker'] !== '{{ttd}}') {
+            throw new RuntimeException("Langkah 1 ACC-TA harus penandatangan sign dengan {{ttd}}");
         }
-        if (!str_contains($taSteps[0]['role_label'], 'Dosen Pembimbing')) {
-            throw new RuntimeException("Label langkah 1 ACC-TA harus memuat 'Dosen Pembimbing'");
+        if ($taSteps[0]['role_label'] !== 'Dosen') {
+            throw new RuntimeException("Label langkah 1 ACC-TA harus 'Dosen', didapat: '{$taSteps[0]['role_label']}'");
+        }
+    }
+
+    /**
+     * Memastikan setiap versi template aktif di database memiliki berkas PDF fisik
+     * yang seluruh penandanya cocok 100% dengan metadata system_placeholders di DB.
+     */
+    public function testSeededTemplatesMatchPhysicalPdfMarkersViaRealPdfEngine(): void {
+        $stmt = $this->db->query("
+            SELECT tv.template_id, tv.file_path, tv.system_placeholders, dt.system_placeholders AS dt_placeholders
+            FROM document_template_versions tv
+            JOIN document_templates t ON t.id = tv.template_id
+            JOIN document_types dt ON dt.id = t.document_type_id
+            WHERE tv.is_active = 1 AND t.id BETWEEN 1 AND 10
+            ORDER BY tv.template_id ASC
+        ");
+        $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
+        if (count($rows) !== 10) {
+            throw new RuntimeException("Harus ada 10 template aktif, ditemukan: " . count($rows));
+        }
+
+        foreach ($rows as $row) {
+            $expected = json_decode((string) $row['system_placeholders'], true);
+            $dtExpected = json_decode((string) $row['dt_placeholders'], true);
+            if (!is_array($expected) || !is_array($dtExpected)) {
+                throw new RuntimeException("Metadata system_placeholders template ID {$row['template_id']} tidak valid.");
+            }
+            sort($expected);
+            sort($dtExpected);
+            if ($expected !== $dtExpected) {
+                throw new RuntimeException(
+                    "system_placeholders document_types dan document_template_versions template ID {$row['template_id']} tidak sinkron."
+                );
+            }
+
+            $absPath = $this->basePath . '/' . ltrim((string) $row['file_path'], '/');
+            $scan = \App\Helpers\PdfSigner::scanMarkers($absPath, $expected);
+            if (($scan['status'] ?? '') !== 'success' || empty($scan['has_markers'])) {
+                throw new RuntimeException(
+                    "PDF fisik template ID {$row['template_id']} tidak memuat seluruh metadata system_placeholders: " .
+                    json_encode($scan['missing'] ?? $scan)
+                );
+            }
+        }
+    }
+
+    /**
+     * Memastikan seluruh baris sign pada approval_routes dan document_approval_steps memiliki
+     * signature_marker terisi, dan tidak ada lagi role_label 'Dosen Pembimbing'.
+     */
+    public function testAllSeededSignStepsHaveExplicitSignatureMarkerAndNoLegacyDosenLabel(): void {
+        $nullRouteCount = (int) $this->db->query("
+            SELECT COUNT(*) FROM approval_routes
+            WHERE action_type = 'sign' AND (signature_marker IS NULL OR signature_marker = '')
+        ")->fetchColumn();
+        if ($nullRouteCount !== 0) {
+            throw new RuntimeException("Ditemukan {$nullRouteCount} baris approval_routes bertipe sign tanpa signature_marker.");
+        }
+
+        $nullStepCount = (int) $this->db->query("
+            SELECT COUNT(*) FROM document_approval_steps
+            WHERE action_type = 'sign' AND (signature_marker IS NULL OR signature_marker = '')
+        ")->fetchColumn();
+        if ($nullStepCount !== 0) {
+            throw new RuntimeException("Ditemukan {$nullStepCount} baris document_approval_steps bertipe sign tanpa signature_marker.");
+        }
+
+        $legacyRouteLabel = (int) $this->db->query("
+            SELECT COUNT(*) FROM approval_routes WHERE role_label = 'Dosen Pembimbing'
+        ")->fetchColumn();
+        $legacyStepLabel = (int) $this->db->query("
+            SELECT COUNT(*) FROM document_approval_steps WHERE role_label = 'Dosen Pembimbing'
+        ")->fetchColumn();
+        if ($legacyRouteLabel !== 0 || $legacyStepLabel !== 0) {
+            throw new RuntimeException(
+                "Masih ditemukan role_label 'Dosen Pembimbing' (routes={$legacyRouteLabel}, steps={$legacyStepLabel})."
+            );
         }
     }
 
@@ -443,8 +522,11 @@ class DocumentTemplatesAndApprovalRoutesSeederTest {
         if (!preg_match('/INSERT\s+INTO\s+approval_routes\b([^;]+);/i', $this->seedsSqlContent, $mRoutes)) {
             throw new RuntimeException("Statement INSERT INTO approval_routes tidak ditemukan di seeds.sql.");
         }
-        if (!str_contains($mRoutes[1], "'Kaprodi'") || !str_contains($mRoutes[1], "'Kajur'") || !str_contains($mRoutes[1], "'Dosen Pembimbing'")) {
-            throw new RuntimeException("approval_routes harus memuat Kaprodi, Kajur, dan Dosen Pembimbing.");
+        if (!str_contains($mRoutes[1], "'Kaprodi'") || !str_contains($mRoutes[1], "'Kajur'") || !str_contains($mRoutes[1], "'Dosen'")) {
+            throw new RuntimeException("approval_routes harus memuat Kaprodi, Kajur, dan Dosen.");
+        }
+        if (str_contains($mRoutes[1], "'Dosen Pembimbing'")) {
+            throw new RuntimeException("approval_routes tidak boleh lagi memuat role_label 'Dosen Pembimbing'.");
         }
     }
 }

@@ -137,17 +137,25 @@ $unitLabel = !empty($unitName) ? $unitName : 'Unit Akademik Anda';
                                             <span>Unduh</span>
                                         </a>
 
+                                        <?php
+                                        $canManageRow = !array_key_exists('can_manage', $t) || !empty($t['can_manage']);
+                                        $nextVerAttr = (string) ($t['next_version'] ?? ('v' . (((int) ($t['version_number'] ?? 1)) + 1) . '.0'));
+                                        ?>
+                                        <?php if ($canManageRow): ?>
                                         <!-- Unggah Versi Baru -->
                                         <button type="button" class="btn-unggah-outline btn-open-upload-modal"
                                                 data-id="<?= $tplId ?>"
                                                 data-name="<?= e($tplName) ?>"
                                                 data-version="<?= e($version) ?>"
+                                                data-next-version="<?= e($nextVerAttr) ?>"
+                                                data-placeholders-count="<?= $placeholdersCount ?>"
                                                 data-filename="<?= e($fileName) ?>">
                                             <svg width="11" height="11" viewBox="0 0 12 12" fill="none" xmlns="http://www.w3.org/2000/svg">
                                                 <path d="M6 8.25V1.5M6 1.5L3.375 4.125M6 1.5L8.625 4.125M1.5 10.5H10.5" stroke="#0C7D9E" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
                                             </svg>
                                             <span>Unggah Versi Baru</span>
                                         </button>
+                                        <?php endif; ?>
 
                                         <!-- Riwayat Versi Icon Button -->
                                         <a href="<?= base_url('/staff/templates/' . $tplId . '/versions') ?>" class="btn-icon-square" title="Riwayat Versi Update">
@@ -230,7 +238,7 @@ $unitLabel = !empty($unitName) ? $unitName : 'Unit Akademik Anda';
                     <label style="display: block; font-size: 12px; font-weight: 600; color: #5B6B82; text-transform: uppercase; line-height: 20px;">
                         BERKAS TEMPLATE
                     </label>
-                    <input type="file" id="input-file-add-template" name="template_file" accept=".docx" style="display: none;" onchange="handleFileSelectAdd(this)">
+                    <input type="file" id="input-file-add-template" name="template_file" accept=".docx,.pdf" style="display: none;" onchange="handleFileSelectAdd(this)">
 
                     <!-- Empty Dropzone State (Figma #279:3051) -->
                     <div id="add-file-empty-state" onclick="document.getElementById('input-file-add-template').click()" style="background: #F5FAFC; border: 2px dashed #9DD3E3; border-radius: 8px; padding: 16px 18px; min-height: 106px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; cursor: pointer; text-align: center;">
@@ -238,10 +246,10 @@ $unitLabel = !empty($unitName) ? $unitName : 'Unit Akademik Anda';
                             <path d="M12 16.5V9.75M12 9.75L9 12.75M12 9.75L15 12.75M6.75 19.5C4.67893 19.5 3 17.8211 3 15.75C3 13.9355 4.28862 12.4222 6.00051 12.0751C6.00017 11.9669 6 11.8585 6 11.75C6 8.29822 8.79822 5.5 12.25 5.5C15.2225 5.5 17.7107 7.57505 18.3422 10.3547C19.8655 10.9037 20.9531 12.3638 20.9531 14.0781C20.9531 16.5203 18.9734 18.5 16.5312 18.5" stroke="#0C7D9E" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
                         </svg>
                         <div style="font-size: 14px; font-weight: 600; color: #1E293B; line-height: 1.3;">
-                            Tarik berkas Word ke sini atau <span style="font-weight: 400; color: #0C7D9E; text-decoration: underline;">pilih dari komputer</span>
+                            Tarik berkas template ke sini atau <span style="font-weight: 400; color: #0C7D9E; text-decoration: underline;">pilih dari komputer</span>
                         </div>
                         <div style="font-size: 12px; font-weight: 400; color: #94A3B8; line-height: 1.3;">
-                            Format DOCX, maksimal 5 MB.
+                            Format DOCX atau PDF, maksimal 5 MB.
                         </div>
                     </div>
 
@@ -256,8 +264,8 @@ $unitLabel = !empty($unitName) ? $unitName : 'Unit Akademik Anda';
                                     </svg>
                                 </div>
                                 <div>
-                                    <div id="add-file-selected-name" style="font-size: 14px; font-weight: 600; color: #1E293B;">template-surat-undangan-seminar-v1.0.docx</div>
-                                    <div id="add-file-selected-size" style="font-size: 12px; color: #94A3B8; margin-top: 2px;">44 KB · Word (.docx)</div>
+                                    <div id="add-file-selected-name" style="font-size: 14px; font-weight: 600; color: #1E293B;">Belum ada berkas dipilih</div>
+                                    <div id="add-file-selected-size" style="font-size: 12px; color: #94A3B8; margin-top: 2px;">-</div>
                                 </div>
                             </div>
                             <div style="display: flex; align-items: center; gap: 18px;">
@@ -266,56 +274,39 @@ $unitLabel = !empty($unitName) ? $unitName : 'Unit Akademik Anda';
                                         <circle cx="7" cy="7" r="6" stroke="#10B981" stroke-width="1.3"/>
                                         <path d="M4.5 7L6.2 8.7L9.5 5.3" stroke="#10B981" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>
                                     </svg>
-                                    <span>Berkas sesuai</span>
+                                    <span>Berkas dipilih</span>
                                 </span>
                                 <button type="button" onclick="document.getElementById('input-file-add-template').click()" style="background: none; border: none; color: #0C7D9E; font-size: 12px; font-weight: 600; cursor: pointer; padding: 0;">
                                     Ganti berkas
                                 </button>
                             </div>
                         </div>
-                        <div style="font-size: 12px; color: #94A3B8; line-height: 16px;">Format DOCX, maksimal 5 MB.</div>
+                        <div style="font-size: 12px; color: #94A3B8; line-height: 16px;">Format DOCX atau PDF, maksimal 5 MB.</div>
                     </div>
                 </div>
 
-                <!-- PENANDA SISTEM TERDETEKSI -->
+                <!-- PENANDA SISTEM -->
                 <div style="display: flex; flex-direction: column; gap: 6px;">
-                    <!-- Empty State Penanda (Figma #279:3057) -->
                     <div id="add-penanda-empty-state" style="display: flex; flex-direction: column; gap: 6px;">
                         <div style="font-size: 12px; font-weight: 600; color: #5B6B82; line-height: 20px;">
-                            Penanda sistem terdeteksi
+                            Penanda sistem
                         </div>
-                        <div style="font-size: 14px; font-weight: 600; color: #94A3B8; line-height: 1.3;">
-                            Akan tampil setelah berkas dipilih.
+                        <div style="font-size: 13px; font-weight: 400; color: #64748B; line-height: 1.4;">
+                            Penanda sistem pada berkas DOCX (mis. <code>{{nomor_surat}}</code>, <code>{{ttd_1}}</code>, <code>{{ttd_2}}</code>, <code>{{ttd}}</code>, <code>{{qr_verifikasi}}</code>) akan dipindai otomatis saat template disimpan.
                         </div>
                     </div>
 
-                    <!-- Filled State Penanda (Figma #278:2423) -->
                     <div id="add-penanda-filled-state" style="display: none; flex-direction: column; gap: 6px;">
                         <label style="display: block; font-size: 12px; font-weight: 600; color: #5B6B82; text-transform: uppercase; line-height: 20px;">
                             PENANDA SISTEM
                         </label>
-                        <div style="display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 4px;">
-                            <?php foreach (['{{nomor_surat}}', '{{ttd_kajur}}', '{{qr_verifikasi}}'] as $tag): ?>
-                                <span style="display: inline-flex; align-items: center; gap: 6px; padding: 5px 11px; background: #F1F5F9; border: 1px solid #E2E8F0; border-radius: 6px; font-family: 'IBM Plex Mono', monospace; font-size: 12px; font-weight: 500; color: #334155;">
-                                    <svg width="11" height="11" viewBox="0 0 12 12" fill="none" xmlns="http://www.w3.org/2000/svg">
-                                        <rect x="2" y="5" width="8" height="6" rx="1" stroke="#64748B" stroke-width="1.2"/>
-                                        <path d="M4 5V3.5C4 2.4 4.9 1.5 6 1.5C7.1 1.5 8 2.4 8 3.5V5" stroke="#64748B" stroke-width="1.2"/>
-                                    </svg>
-                                    <span><?= $tag ?></span>
-                                    <svg width="12" height="12" viewBox="0 0 12 12" fill="none" xmlns="http://www.w3.org/2000/svg">
-                                        <circle cx="6" cy="6" r="5" stroke="#10B981" stroke-width="1.2"/>
-                                        <path d="M3.8 6L5.3 7.5L8.2 4.5" stroke="#10B981" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
-                                    </svg>
-                                </span>
-                            <?php endforeach; ?>
-                        </div>
-                        <div style="background: #ECFDF5; border: 1px solid #A7F3D0; border-radius: 6px; padding: 10px 14px; display: flex; align-items: flex-start; gap: 8px; font-size: 12px; color: #065F46; line-height: 1.45;">
+                        <div style="background: #F0F9FC; border: 1px solid #BAE6FD; border-radius: 6px; padding: 10px 14px; display: flex; align-items: flex-start; gap: 8px; font-size: 12px; color: #0C5068; line-height: 1.45;">
                             <svg width="15" height="15" viewBox="0 0 15 15" fill="none" xmlns="http://www.w3.org/2000/svg" style="flex-shrink: 0; margin-top: 1px;">
-                                <circle cx="7.5" cy="7.5" r="6.5" stroke="#10B981" stroke-width="1.3"/>
-                                <path d="M4.8 7.5L6.6 9.3L10.2 5.7" stroke="#10B981" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>
+                                <circle cx="7.5" cy="7.5" r="6.5" stroke="#0C7D9E" stroke-width="1.3"/>
+                                <path d="M7.5 6.8V10.5M7.5 4.8H7.508" stroke="#0C7D9E" stroke-width="1.3" stroke-linecap="round"/>
                             </svg>
                             <div>
-                                <strong>3 penanda sistem dikenali.</strong> Nomor dan tanda tangan akan terisi otomatis saat dokumen diajukan.
+                                Berkas siap diunggah. Penanda sistem di dalam dokumen <code>.docx</code> akan dipindai dan disimpan otomatis oleh server.
                             </div>
                         </div>
                     </div>
@@ -324,7 +315,7 @@ $unitLabel = !empty($unitName) ? $unitName : 'Unit Akademik Anda';
                 <!-- NOMOR VERSI AWAL -->
                 <div style="display: flex; flex-direction: column; gap: 6px;">
                     <label style="display: block; font-size: 12px; font-weight: 600; color: #5B6B82; text-transform: uppercase; line-height: 20px;">
-                        BERKAS TEMPLATE
+                        NOMOR VERSI AWAL
                     </label>
                     <input type="text" value="v1.0" readonly style="width: 100%; padding: 12px 17px; background: #F1F5F9; border: 1px solid #E2E8F0; border-radius: 8px; font-size: 16px; color: #0F172A; font-family: inherit;">
                     <div style="font-size: 12px; color: #94A3B8; line-height: 16px;">Dibuat otomatis</div>
@@ -343,7 +334,7 @@ $unitLabel = !empty($unitName) ? $unitName : 'Unit Akademik Anda';
                             <circle cx="8" cy="8" r="6.8" fill="#0C7D9E"/>
                             <path d="M8 7.2V11.2M8 5H8.008" stroke="white" stroke-width="1.5" stroke-linecap="round"/>
                         </svg>
-                        <span>Semua Staff TU di jurusan ini, termasuk admin prodi, dapat melihat, mengunduh, dan memperbarui template ini.</span>
+                        <span>Semua Staff TU dalam cakupan jurusan dapat melihat dan mengunduh template ini; pembaruan versi hanya dapat dilakukan oleh Staff TU unit pemilik atau Staff TU Jurusan.</span>
                     </div>
                 </div>
             </div>
@@ -363,71 +354,57 @@ $unitLabel = !empty($unitName) ? $unitName : 'Unit Akademik Anda';
     </div>
 </div>
 
-<!-- Modal 2: Unggah versi baru (Figma #281:4669 — Screenshot 106) -->
+<!-- Modal 2: Unggah versi baru (Figma #281:4669) -->
 <div id="modal-upload-version" class="modal-signet-overlay" style="display: none;">
     <div class="modal-signet-dialog" style="max-width: 560px; padding: 28px 32px; border-radius: 8px;">
         <div class="modal-signet-header" style="margin-bottom: 18px;">
             <div>
                 <h3 class="modal-signet-title" style="font-size: 20px; font-weight: 700; color: #0B1C30;">Unggah versi baru</h3>
                 <p class="modal-signet-subtitle" id="modal-version-subtitle" style="font-size: 13px; color: #6F787E; margin-top: 4px;">
-                    Surat Pengantar Magang · versi aktif saat ini v2.1
+                    -
                 </p>
             </div>
             <button type="button" class="modal-signet-close" data-close-modal aria-label="Tutup">&times;</button>
         </div>
 
-        <form id="form-upload-version" method="POST" action="<?= base_url('/staff/templates/1/versions/upload') ?>" enctype="multipart/form-data">
+        <form id="form-upload-version" method="POST" action="" enctype="multipart/form-data">
             <?= csrf_field() ?>
             <div style="display: flex; flex-direction: column; gap: 16px;">
                 <!-- File Box -->
                 <div style="border: 1px solid #E2E8F0; border-radius: 8px; padding: 12px 16px; display: flex; align-items: center; justify-content: space-between; gap: 12px; background: #FFFFFF;">
-                    <div style="display: flex; align-items: center; gap: 12px;">
-                        <div class="staff-doc-icon-box" style="width: 36px; height: 36px; background: #E6F4F8; border-radius: 8px;">
+                    <div style="display: flex; align-items: center; gap: 12px; min-width: 0;">
+                        <div class="staff-doc-icon-box" style="width: 36px; height: 36px; min-width: 36px; background: #E6F4F8; border-radius: 8px;">
                             <svg width="14" height="17" viewBox="0 0 14 17" fill="none" xmlns="http://www.w3.org/2000/svg">
                                 <path d="M8.5 1H2.5C1.4 1 0.5 1.9 0.5 3V14.3333C0.5 15.4333 1.4 16.3333 2.5 16.3333H11.1667C12.2667 16.3333 13.1667 15.4333 13.1667 14.3333V5.66667L8.5 1Z" stroke="#00637E" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>
                                 <path d="M8.5 1V5.66667H13.1667" stroke="#00637E" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>
                             </svg>
                         </div>
-                        <div>
-                            <div id="version-file-selected-name" style="font-size: 13px; font-weight: 600; color: #0F172A;">template-surat-pengantar-magang-v2.2.docx</div>
-                            <div style="font-size: 11px; color: #94A3B8; margin-top: 2px;">51 KB</div>
+                        <div style="min-width: 0;">
+                            <div id="version-file-selected-name" style="font-size: 13px; font-weight: 600; color: #0F172A; word-break: break-word;">Belum ada berkas dipilih</div>
+                            <div id="version-file-selected-size" style="font-size: 11px; color: #94A3B8; margin-top: 2px;">Format DOCX atau PDF, maksimal 5 MB</div>
                         </div>
                     </div>
-                    <div>
+                    <div style="flex-shrink: 0;">
                         <button type="button" onclick="document.getElementById('input-file-version').click()" style="background: none; border: none; color: #0C7D9E; font-size: 12px; font-weight: 600; cursor: pointer; padding: 0;">
-                            Ganti berkas
+                            Pilih berkas
                         </button>
-                        <input type="file" id="input-file-version" name="template_file" accept=".docx" style="display: none;" onchange="handleFileVersionSelect(this)">
+                        <input type="file" id="input-file-version" name="template_file" accept=".docx,.pdf" style="display: none;" onchange="handleFileVersionSelect(this)">
                     </div>
                 </div>
 
-                <!-- Penanda sistem terdeteksi -->
-                <div>
-                    <div style="font-size: 12px; font-weight: 600; color: #334155; margin-bottom: 8px;">Penanda sistem terdeteksi</div>
-                    <div style="display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px;">
-                        <?php foreach (['{{nomor_surat}}', '{{ttd_kaprodi}}', '{{ttd_kajur}}', '{{qr_verifikasi}}'] as $tag): ?>
-                            <span style="display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; background: #F1F5FA; border-radius: 4px; font-family: 'IBM Plex Mono', monospace; font-size: 12px; color: #334155;">
-                                <svg width="10" height="12" viewBox="0 0 10 12" fill="none" xmlns="http://www.w3.org/2000/svg">
-                                    <rect x="1" y="5" width="8" height="6" rx="1" stroke="#475569" stroke-width="1.2"/>
-                                    <path d="M2.8 5V3.4C2.8 2.18 3.78 1.2 5 1.2C6.22 1.2 7.2 2.18 7.2 3.4V5" stroke="#475569" stroke-width="1.2"/>
-                                </svg>
-                                <span><?= $tag ?></span>
-                            </span>
-                        <?php endforeach; ?>
-                    </div>
-                    <div style="background: #ECFDF5; border: 1px solid #A7F3D0; border-radius: 6px; padding: 9px 12px; display: flex; align-items: center; gap: 8px; font-size: 12px; color: #15803D;">
-                        <svg width="14" height="14" viewBox="0 0 14 14" fill="none" xmlns="http://www.w3.org/2000/svg">
-                            <circle cx="7" cy="7" r="6" stroke="#15803D" stroke-width="1.2"/>
-                            <path d="M4.5 7L6.2 8.7L9.5 5.3" stroke="#15803D" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
-                        </svg>
-                        <span>Penanda sama dengan versi sebelumnya (3 dari 3).</span>
-                    </div>
+                <!-- Informasi Penanda Sistem -->
+                <div style="background: #F0F9FC; border: 1px solid #BAE6FD; border-radius: 6px; padding: 10px 12px; display: flex; align-items: flex-start; gap: 8px; font-size: 12px; color: #0C5068; line-height: 1.45;">
+                    <svg width="14" height="14" viewBox="0 0 14 14" fill="none" xmlns="http://www.w3.org/2000/svg" style="flex-shrink: 0; margin-top: 1px;">
+                        <circle cx="7" cy="7" r="6" stroke="#0C7D9E" stroke-width="1.2"/>
+                        <path d="M7 6.3V9.8M7 4.4H7.007" stroke="#0C7D9E" stroke-width="1.2" stroke-linecap="round"/>
+                    </svg>
+                    <span id="version-penanda-summary">Penanda sistem pada berkas DOCX versi baru akan dipindai otomatis saat diunggah.</span>
                 </div>
 
                 <!-- Nomor versi -->
                 <div>
                     <label style="display: block; font-size: 12px; font-weight: 600; color: #334155; margin-bottom: 6px;">Nomor versi</label>
-                    <input type="text" name="version_string" id="target-next-version" value="v2.2" readonly style="width: 100%; padding: 10px 14px; background: #F1F5F9; border: 1px solid #E2E8F0; border-radius: 6px; font-size: 14px; color: #0F172A; font-family: inherit;">
+                    <input type="text" name="version_string" id="target-next-version" value="" readonly style="width: 100%; padding: 10px 14px; background: #F1F5F9; border: 1px solid #E2E8F0; border-radius: 6px; font-size: 14px; color: #0F172A; font-family: inherit;">
                     <div style="font-size: 11px; color: #94A3B8; margin-top: 4px;">Dibuat otomatis.</div>
                 </div>
 
@@ -436,8 +413,8 @@ $unitLabel = !empty($unitName) ? $unitName : 'Unit Akademik Anda';
                     <label style="display: block; font-size: 12px; font-weight: 600; color: #334155; margin-bottom: 6px;">
                         Catatan perubahan <span style="color: #DC2626;">*</span>
                     </label>
-                    <textarea name="change_notes" rows="3" required style="width: 100%; padding: 10px 14px; border: 1px solid #DDE3EC; border-radius: 6px; font-size: 13px; color: #0F172A; font-family: inherit; outline: none; resize: vertical;">Format tanggal surat diubah menjadi 'Depok, 5 November 2026'.</textarea>
-                    <div style="font-size: 11px; color: #94A3B8; margin-top: 4px;">Catatan ditampilkan di riwayat dan dikirim ke Staff TU lain.</div>
+                    <textarea name="change_notes" id="input-version-change-notes" rows="3" required placeholder="Jelaskan perubahan template pada versi ini..." style="width: 100%; padding: 10px 14px; border: 1px solid #DDE3EC; border-radius: 6px; font-size: 13px; color: #0F172A; font-family: inherit; outline: none; resize: vertical;"></textarea>
+                    <div style="font-size: 11px; color: #94A3B8; margin-top: 4px;">Catatan ditampilkan di riwayat dan dikirim ke Staff TU lain bila opsi pemberitahuan dicentang.</div>
                 </div>
 
                 <!-- Checkbox Beri Tahu -->
@@ -472,6 +449,8 @@ document.addEventListener('DOMContentLoaded', function() {
     const subtitleEl = document.getElementById('modal-version-subtitle');
     const targetVersionInput = document.getElementById('target-next-version');
     const filenameEl = document.getElementById('version-file-selected-name');
+    const filesizeEl = document.getElementById('version-file-selected-size');
+    const penandaSummaryEl = document.getElementById('version-penanda-summary');
 
     if (btnOpenAdd && modalAdd) {
         btnOpenAdd.addEventListener('click', function() {
@@ -482,18 +461,20 @@ document.addEventListener('DOMContentLoaded', function() {
 
     document.querySelectorAll('.btn-open-upload-modal').forEach(function(btn) {
         btn.addEventListener('click', function() {
-            const id = this.getAttribute('data-id') || '1';
-            const name = this.getAttribute('data-name') || 'Surat Pengantar Magang';
-            const currentVer = this.getAttribute('data-version') || 'v2.1';
-            const baseFile = this.getAttribute('data-filename') || 'template-surat-pengantar-magang-v2.1.docx';
+            const id = this.getAttribute('data-id') || '';
+            const name = this.getAttribute('data-name') || 'Template Surat';
+            const currentVer = this.getAttribute('data-version') || 'v1.0';
+            const dataNextVer = this.getAttribute('data-next-version') || '';
+            const placeholdersCount = parseInt(this.getAttribute('data-placeholders-count') || '0', 10);
 
-            let nextVer = 'v2.2';
-            const verMatch = currentVer.match(/v?(\d+)\.(\d+)/i);
-            if (verMatch) {
-                nextVer = 'v' + verMatch[1] + '.' + (parseInt(verMatch[2], 10) + 1);
+            let nextVer = dataNextVer;
+            if (!nextVer) {
+                const verMatch = currentVer.match(/v?(\d+)/i);
+                nextVer = verMatch ? ('v' + (parseInt(verMatch[1], 10) + 1) + '.0') : 'v2.0';
             }
 
             if (formUploadVersion) {
+                formUploadVersion.reset();
                 formUploadVersion.action = '<?= base_url('/staff/templates/') ?>' + id + '/versions/upload';
             }
             if (subtitleEl) {
@@ -503,7 +484,15 @@ document.addEventListener('DOMContentLoaded', function() {
                 targetVersionInput.value = nextVer;
             }
             if (filenameEl) {
-                filenameEl.textContent = baseFile.replace(/v\d+\.\d+/i, nextVer);
+                filenameEl.textContent = 'Belum ada berkas dipilih';
+            }
+            if (filesizeEl) {
+                filesizeEl.textContent = 'Format DOCX atau PDF, maksimal 5 MB';
+            }
+            if (penandaSummaryEl) {
+                penandaSummaryEl.textContent = placeholdersCount > 0
+                    ? ('Versi aktif saat ini memiliki ' + placeholdersCount + ' penanda sistem. Penanda berkas baru (.docx) akan dipindai otomatis saat diunggah.')
+                    : 'Penanda sistem pada berkas DOCX versi baru akan dipindai otomatis saat diunggah.';
             }
             if (modalVersion) {
                 modalVersion.style.display = 'flex';
@@ -589,10 +578,11 @@ function handleFileSelectAdd(input) {
         const emptyPenanda = document.getElementById('add-penanda-empty-state');
         const filledPenanda = document.getElementById('add-penanda-filled-state');
 
+        const isPdf = /\.pdf$/i.test(file.name);
         if (nameEl) nameEl.textContent = file.name;
         if (sizeEl) {
             const kb = Math.max(1, Math.round(file.size / 1024));
-            sizeEl.textContent = kb + ' KB · Word (.docx)';
+            sizeEl.textContent = kb + ' KB · ' + (isPdf ? 'PDF (.pdf)' : 'Word (.docx)');
         }
         if (emptyFile) emptyFile.style.display = 'none';
         if (filledFile) filledFile.style.display = 'flex';
@@ -604,8 +594,14 @@ function handleFileSelectAdd(input) {
 
 function handleFileVersionSelect(input) {
     if (input.files && input.files[0]) {
+        const file = input.files[0];
         const nameEl = document.getElementById('version-file-selected-name');
-        if (nameEl) nameEl.textContent = input.files[0].name;
+        const sizeEl = document.getElementById('version-file-selected-size');
+        if (nameEl) nameEl.textContent = file.name;
+        if (sizeEl) {
+            const kb = Math.max(1, Math.round(file.size / 1024));
+            sizeEl.textContent = kb + ' KB';
+        }
     }
 }
 </script>

@@ -93,7 +93,7 @@ class StudentPdfValidationAndBatchUploadTest {
         $dosenView = file_get_contents(BASE_PATH . '/app/Views/dosen/tanda-tangan-sendiri/create.php');
 
         foreach (['Mahasiswa' => $mhsView, 'Dosen' => $dosenView] as $role => $content) {
-            if ($content === false || !str_contains($content, 'scanFailed') || !str_contains($content, 'Pemindaian Gagal')) {
+            if ($content === false || !str_contains($content, 'scanFailed') || !str_contains($content, 'Gagal memindai berkas')) {
                 throw new RuntimeException("Form tanda tangan mandiri {$role} harus menangani status kegagalan pemindaian dengan banner deskriptif.");
             }
         }
@@ -158,16 +158,14 @@ class StudentPdfValidationAndBatchUploadTest {
             throw new RuntimeException('Koneksi database tidak tersedia.');
         }
 
-        // 1. ACC-TA & SBM-01 memakai penanda template aktif tanpa {{nomor_surat}}
-        $activeCases = [
-            'ACC-TA' => ['{{ttd_saya}}', '{{ttd_dosen}}', '{{qr_verifikasi}}'],
-            'SBM-01' => ['{{ttd_saya}}', '{{qr_verifikasi}}'],
-        ];
-        foreach ($activeCases as $code => $expected) {
-            $docType = $this->findDocTypeByCode($db, $code);
-            $markers = $docTypeModel->resolveRequiredMarkers($docType, self::UNIT_TI_ID);
-            $this->assertMarkerSet($markers, $expected, ['{{nomor_surat}}'], $code);
-        }
+        // 1. ACC-TA memakai penanda template aktif ({{ttd}}, {{qr_verifikasi}}) tanpa {{nomor_surat}}, sedangkan SBM-01 wajib {{ttd}}
+        $accTa = $this->findDocTypeByCode($db, 'ACC-TA');
+        $accTaMarkers = $docTypeModel->resolveRequiredMarkers($accTa, self::UNIT_TI_ID);
+        $this->assertMarkerSet($accTaMarkers, ['{{ttd}}', '{{qr_verifikasi}}'], ['{{nomor_surat}}', '{{ttd_saya}}', '{{ttd_dosen}}'], 'ACC-TA');
+
+        $sbm01 = $this->findDocTypeByCode($db, 'SBM-01');
+        $sbm01Markers = $docTypeModel->resolveRequiredMarkers($sbm01, self::UNIT_TI_ID);
+        $this->assertMarkerSet($sbm01Markers, ['{{ttd}}'], ['{{nomor_surat}}', '{{ttd_saya}}', '{{qr_verifikasi}}'], 'SBM-01');
 
         // 2. Fallback ketika tidak ada template aktif: hormati requires_letter_number & Rute Persetujuan Default
         $cleanupIds = [];
@@ -191,8 +189,8 @@ class StudentPdfValidationAndBatchUploadTest {
             $noNumMarkers = $docTypeModel->resolveRequiredMarkers((array) $docTypeModel->find($noNumId), self::UNIT_TI_ID);
             $this->assertMarkerSet(
                 $noNumMarkers,
-                ['{{ttd_saya}}', '{{ttd_dosen}}', '{{qr_verifikasi}}'],
-                ['{{nomor_surat}}'],
+                ['{{ttd}}', '{{qr_verifikasi}}'],
+                ['{{nomor_surat}}', '{{ttd_saya}}', '{{ttd_dosen}}'],
                 'Fallback langsung_dosen (requires_letter_number=0)'
             );
 
@@ -210,8 +208,8 @@ class StudentPdfValidationAndBatchUploadTest {
             $mandiriMarkers = $docTypeModel->resolveRequiredMarkers((array) $docTypeModel->find($mandiriId), self::UNIT_TI_ID);
             $this->assertMarkerSet(
                 $mandiriMarkers,
-                ['{{ttd_saya}}', '{{qr_verifikasi}}'],
-                ['{{nomor_surat}}'],
+                ['{{ttd}}'],
+                ['{{nomor_surat}}', '{{qr_verifikasi}}'],
                 'Fallback tanda_tangan_mandiri (requires_letter_number=0)'
             );
 
@@ -234,7 +232,7 @@ class StudentPdfValidationAndBatchUploadTest {
             $withNumMarkers = $docTypeModel->resolveRequiredMarkers((array) $docTypeModel->find($withNumId), self::UNIT_TI_ID);
             $this->assertMarkerSet(
                 $withNumMarkers,
-                ['{{nomor_surat}}', '{{qr_verifikasi}}', '{{ttd_kaprodi}}'],
+                ['{{nomor_surat}}', '{{qr_verifikasi}}', '{{ttd_1}}'],
                 [],
                 'Fallback pejabat (requires_letter_number=1)'
             );
@@ -255,7 +253,6 @@ class StudentPdfValidationAndBatchUploadTest {
 
         $cases = [
             'ACC-TA' => BASE_PATH . '/storage/templates/template_persetujuan_ta_jtik.pdf',
-            'SBM-01' => BASE_PATH . '/storage/templates/template_bebas_pustaka_mandiri.pdf',
             'SK-AKTIF' => BASE_PATH . '/storage/templates/template_surat_aktif_jtik.pdf',
         ];
 
@@ -271,7 +268,18 @@ class StudentPdfValidationAndBatchUploadTest {
             }
         }
 
-        // Uji penolakan PDF jenis pejabat (SK-AKTIF) jika diuji dengan berkas yang kehilangan penanda wajib ({{ttd_kajur}} & {{nomor_surat}})
+        // SBM-01 (tanda_tangan_mandiri) wajib {{ttd}}, dan template hasil regenerasi Issue 09 lulus validasi
+        $sbm01 = $this->findDocTypeByCode($db, 'SBM-01');
+        $sbmRequired = $docTypeModel->resolveRequiredMarkers($sbm01, self::UNIT_TI_ID);
+        $sbmScan = \App\Helpers\FileUpload::scanPdfMarkers(
+            BASE_PATH . '/storage/templates/template_bebas_pustaka_mandiri.pdf',
+            $sbmRequired
+        );
+        if (empty($sbmScan['success'])) {
+            throw new RuntimeException('SBM-01 harus lulus validasi pada template_bebas_pustaka_mandiri.pdf ber-{{ttd}}.');
+        }
+
+        // Uji penolakan PDF jenis pejabat (SK-AKTIF) jika diuji dengan berkas yang kehilangan penanda wajib ({{ttd_1}} & {{nomor_surat}})
         $skAktif = $this->findDocTypeByCode($db, 'SK-AKTIF');
         $skRequired = $docTypeModel->resolveRequiredMarkers($skAktif, self::UNIT_TI_ID);
         $incompleteScan = \App\Helpers\FileUpload::scanPdfMarkers(
@@ -281,7 +289,7 @@ class StudentPdfValidationAndBatchUploadTest {
         if (!empty($incompleteScan['success'])) {
             throw new RuntimeException('PDF yang kehilangan penanda wajib SK-AKTIF harus ditolak.');
         }
-        if (!in_array('{{nomor_surat}}', $incompleteScan['missing'] ?? [], true) || !in_array('{{ttd_kajur}}', $incompleteScan['missing'] ?? [], true)) {
+        if (!in_array('{{nomor_surat}}', $incompleteScan['missing'] ?? [], true) || !in_array('{{ttd_1}}', $incompleteScan['missing'] ?? [], true)) {
             throw new RuntimeException('Daftar missing_markers harus melaporkan penanda wajib yang hilang: ' . json_encode($incompleteScan['missing'] ?? []));
         }
     }

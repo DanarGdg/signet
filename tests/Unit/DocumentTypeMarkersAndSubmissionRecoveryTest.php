@@ -151,10 +151,10 @@ class DocumentTypeMarkersAndSubmissionRecoveryTest {
         $this->db->prepare("
             INSERT INTO document_template_versions (template_id, version_string, version_number, file_path, system_placeholders, is_active, uploaded_by)
             VALUES (?, 'v1.0', 1, 'storage/templates/test_ti.pdf', ?, 1, 2)
-        ")->execute([$tiTmplId, json_encode(['{{ti_exact_marker}}', '{{ttd_kaprodi}}'])]);
+        ")->execute([$tiTmplId, json_encode(['{{ti_exact_marker}}', '{{ttd_1}}'])]);
 
         $markersTi = $this->docTypeModel->getActiveTemplateMarkers($docTypeId, 2);
-        $this->assertEquals(['{{ti_exact_marker}}', '{{ttd_kaprodi}}'], $markersTi, 'Template unit tepat (TI) harus diprioritaskan.');
+        $this->assertEquals(['{{ti_exact_marker}}', '{{ttd_1}}'], $markersTi, 'Template unit tepat (TI) harus diprioritaskan.');
     }
 
     public function testStudentAndStaffReadsDecodeRulesAndPlaceholders(): void {
@@ -365,7 +365,7 @@ class DocumentTypeMarkersAndSubmissionRecoveryTest {
         $stmtType->execute([
             'name' => 'Test Preview Placeholder ' . uniqid(),
             'code' => 'TMP-PRV-' . uniqid(),
-            'placeholders' => json_encode(['{{nomor_surat}}', '{{ttd_kajur}}', '{{qr_verifikasi}}']),
+            'placeholders' => json_encode(['{{nomor_surat}}', '{{ttd_1}}', '{{qr_verifikasi}}']),
         ]);
         $typeId = (int) $stmtType->fetchColumn();
         $this->cleanupTypeIds[] = $typeId;
@@ -393,8 +393,8 @@ class DocumentTypeMarkersAndSubmissionRecoveryTest {
         // User ID 4 = Dr. Hata Maulana (Kajur JTIK, memiliki spesimen TTD)
         $this->db->prepare("
             INSERT INTO document_approval_steps (
-                document_id, step_order, approver_user_id, role_type, role_label, action_type, status
-            ) VALUES (?, 1, 4, 'penandatangan', 'Kajur', 'sign', 'pending')
+                document_id, step_order, approver_user_id, role_type, role_label, action_type, signature_marker, status
+            ) VALUES (?, 1, 4, 'penandatangan', 'Kajur', 'sign', '{{ttd_1}}', 'pending')
         ")->execute([$docId]);
 
         $pdfBytes = DocumentWorkflow::createSignaturePreviewPdf($docId, 4);
@@ -441,8 +441,8 @@ class DocumentTypeMarkersAndSubmissionRecoveryTest {
 
         $this->db->prepare("
             INSERT INTO document_approval_steps (
-                document_id, step_order, approver_user_id, role_type, role_label, action_type, status
-            ) VALUES (?, 1, 4, 'penandatangan', 'Kajur', 'sign', 'pending')
+                document_id, step_order, approver_user_id, role_type, role_label, action_type, signature_marker, status
+            ) VALUES (?, 1, 4, 'penandatangan', 'Kajur', 'sign', '{{ttd_1}}', 'pending')
         ")->execute([$docId]);
 
         $pdfBytes = DocumentWorkflow::createSignaturePreviewPdf($docId, 4);

@@ -14,9 +14,21 @@ $formId = $formId ?? 'form-create-doctype';
 $structuralRoles = !empty($structuralRoles) && is_array($structuralRoles)
     ? array_values($structuralRoles)
     : ['Kaprodi', 'Kajur', 'Sekretaris Jurusan'];
+$hasDosenRole = false;
+foreach ($structuralRoles as $roleOpt) {
+    if (strcasecmp(trim((string) $roleOpt), 'Dosen') === 0) {
+        $hasDosenRole = true;
+        break;
+    }
+}
+if (!$hasDosenRole) {
+    $structuralRoles[] = 'Dosen';
+}
 $examinerStepLabel = $initialReviewScope === 'jurusan' ? 'Admin Jurusan' : ($initialReviewScope === 'none' ? 'Tanpa Pemeriksaan TU' : 'Admin Prodi');
 
 $nonTuSteps = [];
+$initialSignCount = 0;
+$usedInitialMarkers = [];
 foreach ($initialRouteSteps as $step) {
     $roleType = (string) ($step['role_type'] ?? '');
     $roleLabel = trim((string) ($step['role_label'] ?? ''));
@@ -33,10 +45,43 @@ foreach ($initialRouteSteps as $step) {
     if ($actionType !== 'verify' && $actionType !== 'sign') {
         $actionType = $roleLabel === 'Kaprodi' ? 'verify' : 'sign';
     }
+    $explicitMarker = strtolower(trim((string) ($step['signature_marker'] ?? '')));
+    if ($actionType === 'sign') {
+        $initialSignCount++;
+        if ($explicitMarker !== '' && preg_match('/^\{\{ttd_[1-9]\d*\}\}$/', $explicitMarker) === 1 && !isset($usedInitialMarkers[$explicitMarker])) {
+            $usedInitialMarkers[$explicitMarker] = true;
+        } else {
+            $explicitMarker = '';
+        }
+    } else {
+        $explicitMarker = '';
+    }
     $nonTuSteps[] = [
-        'role_label'  => $roleLabel,
-        'action_type' => $actionType,
+        'role_label'       => $roleLabel,
+        'action_type'      => $actionType,
+        'signature_marker' => $explicitMarker,
     ];
+}
+$nextInitialSlot = 1;
+foreach ($nonTuSteps as &$stepItem) {
+    if ($stepItem['action_type'] === 'sign' && $stepItem['signature_marker'] === '') {
+        while (isset($usedInitialMarkers['{{ttd_' . $nextInitialSlot . '}}'])) {
+            $nextInitialSlot++;
+        }
+        $stepItem['signature_marker'] = '{{ttd_' . $nextInitialSlot . '}}';
+        $usedInitialMarkers[$stepItem['signature_marker']] = true;
+        $nextInitialSlot++;
+    }
+}
+unset($stepItem);
+$initialSlotOptions = [];
+for ($slotIdx = 1; $slotIdx <= max(1, $initialSignCount); $slotIdx++) {
+    $initialSlotOptions[] = '{{ttd_' . $slotIdx . '}}';
+}
+foreach ($nonTuSteps as $stepItem) {
+    if ($stepItem['signature_marker'] !== '' && !in_array($stepItem['signature_marker'], $initialSlotOptions, true)) {
+        $initialSlotOptions[] = $stepItem['signature_marker'];
+    }
 }
 ?>
 <!-- Card 1: Alur default -->
@@ -46,10 +91,11 @@ foreach ($initialRouteSteps as $step) {
     <!-- Locked state when Langsung ke dosen is selected -->
     <div id="direct-lecturer-locked-box" style="display: <?= $initialReviewScope === 'dosen' ? 'block' : 'none' ?>; margin-bottom: 16px;">
         <div class="route-step-card" style="background: #F1F5F9; border: 1px solid #CBD5E1; padding: 13px 25px;">
-            <div class="route-step-left">
+            <div class="route-step-left" style="flex-wrap: wrap; gap: 8px;">
                 <span class="route-step-badge-num">1</span>
                 <span class="route-pill-item">Dosen Tujuan (dipilih mahasiswa)</span>
                 <span class="route-pill-item" style="font-weight: 500;">Tanda Tangan</span>
+                <span class="route-pill-item" style="font-family: 'IBM Plex Mono', monospace; font-size: 12px; color: #0C7D9E; background: #E6F4F8; border-color: #BAE6FD;"><code>{{ttd}}</code></span>
                 <svg width="12" height="16" viewBox="0 0 12 16" fill="none" xmlns="http://www.w3.org/2000/svg">
                     <rect x="1.5" y="6.5" width="9" height="7.5" rx="1.2" stroke="#64748B" stroke-width="1.3"/>
                     <path d="M3.5 6.5V4.5C3.5 3.12 4.62 2 6 2C7.38 2 8.5 3.12 8.5 4.5V6.5" stroke="#64748B" stroke-width="1.3"/>
@@ -63,6 +109,7 @@ foreach ($initialRouteSteps as $step) {
         <div class="route-step-card" id="step-card-1" style="background: #F1F5F9; border: 1px solid #CBD5E1; padding: 13px 25px;">
             <input type="hidden" name="workflow_steps[]" value="<?= e($examinerStepLabel) ?>" class="step-role-input" id="step-1-role-input">
             <input type="hidden" name="workflow_actions[]" value="verify" class="step-action-input">
+            <input type="hidden" name="workflow_markers[]" value="" class="step-marker-hidden">
             <div class="route-step-left">
                 <svg width="8" height="14" viewBox="0 0 8 14" fill="none" xmlns="http://www.w3.org/2000/svg">
                     <circle cx="2" cy="2.5" r="1.2" fill="#64748B"/>
@@ -109,6 +156,12 @@ foreach ($initialRouteSteps as $step) {
                         <option value="verify" <?= $step['action_type'] === 'verify' ? 'selected' : '' ?>>Verifikasi (ACC)</option>
                         <option value="sign" <?= $step['action_type'] === 'sign' ? 'selected' : '' ?>>Tanda Tangan</option>
                     </select>
+                    <select name="workflow_markers[]" class="step-marker-select route-pill-select" data-prev-value="<?= e($step['signature_marker']) ?>" onchange="onSlotMarkerChange(this)" style="<?= $isSign ? '' : 'display: none;' ?> border: 1px solid #BAE6FD; border-radius: 6px; padding: 4px 10px; font-size: 12px; font-weight: 600; font-family: 'IBM Plex Mono', monospace; color: #0C7D9E; background: #F0F9FC;" <?= $isSign ? '' : 'disabled' ?> title="Slot Penanda Tanda Tangan">
+                        <?php foreach ($initialSlotOptions as $slotOpt): ?>
+                            <option value="<?= e($slotOpt) ?>" <?= $step['signature_marker'] === $slotOpt ? 'selected' : '' ?>><?= e($slotOpt) ?></option>
+                        <?php endforeach; ?>
+                    </select>
+                    <input type="hidden" name="workflow_markers[]" value="" class="step-marker-hidden" <?= $isSign ? 'disabled' : '' ?>>
                 </div>
                 <div style="display: flex; align-items: center; gap: 6px; padding-left: 4px;">
                     <button type="button" onclick="removeRouteStep(this)" style="width: 28px; height: 28px; background: #FFFFFF; border: 1px solid #CBD5E1; border-radius: 4px; display: inline-flex; align-items: center; justify-content: center; cursor: pointer;" title="Hapus langkah">
@@ -153,7 +206,7 @@ foreach ($initialRouteSteps as $step) {
             <path d="M9 7V10M9 12.5H9.008" stroke="white" stroke-width="1.6" stroke-linecap="round"/>
         </svg>
         <div>
-            <strong>Penanda tidak cocok:</strong> <code>{{ttd_kajur}}</code> ada di template tetapi tidak ada langkah Tanda Tangan untuk Kajur.
+            <strong>Penanda tidak cocok:</strong> <code>{{ttd_1}}</code> tidak sesuai dengan langkah Tanda Tangan pada alur.
         </div>
     </div>
 
@@ -173,18 +226,64 @@ foreach ($initialRouteSteps as $step) {
 <script>
 const STRUCTURAL_ROLES = <?= json_encode(array_values($structuralRoles), JSON_UNESCAPED_UNICODE) ?>;
 
+function handleFlowChoiceChange(choice) {
+    const scopeInput = document.getElementById('input-review-scope');
+    if (scopeInput) {
+        if (choice === 'dosen') {
+            scopeInput.value = 'dosen';
+        } else if (scopeInput.value === 'dosen') {
+            scopeInput.value = 'prodi';
+        }
+    }
+    syncReviewScope();
+}
+
 function getSelectedReviewScope() {
     const checked = document.querySelector('input[name="review_scope"]:checked');
     if (checked) return checked.value;
-    const select = document.querySelector('select[name="review_scope"]');
+    const select = document.getElementById('input-review-scope') || document.querySelector('select[name="review_scope"]');
     return select ? select.value : 'prodi';
 }
 
 function syncReviewScope() {
     const scope = getSelectedReviewScope();
     const isDirectDosen = scope === 'dosen';
-    const examinerWrapper = document.getElementById('examiner-input-wrapper');
-    const examinerDisplay = document.getElementById('examiner-display-input');
+    const unitSelect = document.getElementById('input-academic-unit');
+    const tuScopeWrapper = document.getElementById('tu-scope-wrapper');
+    const cardTu = document.getElementById('card-option-tu');
+    const cardDosen = document.getElementById('card-option-dosen');
+    const radioTu = document.getElementById('flow-choice-tu');
+    const radioDosen = document.getElementById('flow-choice-dosen');
+    const examinerWrapper = document.getElementById('examiner-field-wrapper') || document.getElementById('examiner-input-wrapper');
+    const examinerDisplay = document.getElementById('examiner-display') || document.getElementById('examiner-display-input');
+
+    if (cardTu && cardDosen && radioTu && radioDosen) {
+        if (isDirectDosen) {
+            cardTu.classList.remove('active');
+            cardDosen.classList.add('active');
+            radioDosen.checked = true;
+            if (tuScopeWrapper) tuScopeWrapper.style.display = 'none';
+        } else {
+            cardDosen.classList.remove('active');
+            cardTu.classList.add('active');
+            radioTu.checked = true;
+            if (tuScopeWrapper) tuScopeWrapper.style.display = '';
+        }
+    }
+
+    if (unitSelect) {
+        const requiredUnitType = scope === 'jurusan' ? 'jurusan' : null;
+        let selectedOption = unitSelect.options[unitSelect.selectedIndex];
+        for (const option of unitSelect.options) {
+            option.disabled = requiredUnitType !== null && option.dataset.type !== requiredUnitType;
+        }
+        if (requiredUnitType !== null && (!selectedOption || selectedOption.disabled)) {
+            const firstAllowed = Array.from(unitSelect.options).find(option => !option.disabled);
+            if (firstAllowed) {
+                unitSelect.value = firstAllowed.value;
+            }
+        }
+    }
 
     if (examinerWrapper) {
         examinerWrapper.style.display = isDirectDosen ? 'none' : 'flex';
@@ -222,6 +321,9 @@ function syncReviewScope() {
         });
     }
 
+    if (!isDirectDosen) {
+        syncSignatureSlotSelectors();
+    }
     validateWorkflow();
     renderPreviewTimeline();
 }
@@ -242,7 +344,7 @@ function addRouteStep(defaultRole, defaultAction) {
     const existingRoles = Array.from(list.querySelectorAll('.step-role-input')).map(el => el.value.trim());
     let chosenRole = defaultRole;
     if (!chosenRole) {
-        chosenRole = STRUCTURAL_ROLES.find(r => !existingRoles.includes(r)) || 'Kaprodi';
+        chosenRole = STRUCTURAL_ROLES.find(r => r.toLowerCase() === 'dosen' || !existingRoles.includes(r)) || 'Dosen';
     }
     const chosenAction = defaultAction || (chosenRole === 'Kaprodi' ? 'verify' : 'sign');
 
@@ -274,6 +376,8 @@ function addRouteStep(defaultRole, defaultAction) {
                 <option value="verify" ${chosenAction === 'verify' ? 'selected' : ''}>Verifikasi (ACC)</option>
                 <option value="sign" ${chosenAction === 'sign' ? 'selected' : ''}>Tanda Tangan</option>
             </select>
+            <select name="workflow_markers[]" class="step-marker-select route-pill-select" onchange="onSlotMarkerChange(this)" style="${isSign ? '' : 'display: none;'} border: 1px solid #BAE6FD; border-radius: 6px; padding: 4px 10px; font-size: 12px; font-weight: 600; font-family: 'IBM Plex Mono', monospace; color: #0C7D9E; background: #F0F9FC;" ${isSign ? '' : 'disabled'} title="Slot Penanda Tanda Tangan"></select>
+            <input type="hidden" name="workflow_markers[]" value="" class="step-marker-hidden" ${isSign ? 'disabled' : ''}>
         </div>
         <div style="display: flex; align-items: center; gap: 6px; padding-left: 4px;">
             <button type="button" onclick="removeRouteStep(this)" style="width: 28px; height: 28px; background: #FFFFFF; border: 1px solid #CBD5E1; border-radius: 4px; display: inline-flex; align-items: center; justify-content: center; cursor: pointer;" title="Hapus langkah">
@@ -310,6 +414,95 @@ function resequenceStepNumbers() {
     });
 }
 
+function syncSignatureSlotSelectors(changedSelect) {
+    const scope = getSelectedReviewScope();
+    if (scope === 'dosen') {
+        return;
+    }
+
+    const dynamicCards = Array.from(document.querySelectorAll('#route-steps-list .dynamic-route-step'));
+    const signSelects = [];
+
+    dynamicCards.forEach(card => {
+        const actionEl = card.querySelector('.step-action-input');
+        const markerSel = card.querySelector('.step-marker-select');
+        const markerHidden = card.querySelector('.step-marker-hidden');
+        const isSign = actionEl && actionEl.value === 'sign';
+
+        if (isSign) {
+            if (markerSel) {
+                markerSel.style.display = '';
+                markerSel.disabled = false;
+                signSelects.push(markerSel);
+            }
+            if (markerHidden) {
+                markerHidden.disabled = true;
+            }
+        } else {
+            if (markerSel) {
+                markerSel.style.display = 'none';
+                markerSel.disabled = true;
+                markerSel.dataset.prevValue = '';
+            }
+            if (markerHidden) {
+                markerHidden.disabled = false;
+                markerHidden.value = '';
+            }
+        }
+    });
+
+    const totalSigners = signSelects.length;
+    const validSlots = [];
+    for (let i = 1; i <= totalSigners; i++) {
+        validSlots.push(`{{ttd_${i}}}`);
+    }
+
+    // Jika user menukar slot secara manual pada salah satu langkah, tukar otomatis dengan pemegang slot sebelumnya
+    if (changedSelect && validSlots.includes(changedSelect.value)) {
+        const newVal = changedSelect.value;
+        const oldVal = changedSelect.dataset.prevValue || '';
+        if (oldVal && oldVal !== newVal && validSlots.includes(oldVal)) {
+            const partner = signSelects.find(sel => sel !== changedSelect && sel.value === newVal);
+            if (partner) {
+                partner.value = oldVal;
+                partner.dataset.prevValue = oldVal;
+            }
+        }
+    }
+
+    const assigned = new Set();
+    const pendingSelects = [];
+    signSelects.forEach(sel => {
+        const current = (sel.value || sel.dataset.prevValue || '').trim().toLowerCase();
+        if (validSlots.includes(current) && !assigned.has(current)) {
+            assigned.add(current);
+            sel.dataset.targetSlot = current;
+        } else {
+            pendingSelects.push(sel);
+        }
+    });
+
+    const remainingSlots = validSlots.filter(slot => !assigned.has(slot));
+    pendingSelects.forEach((sel, idx) => {
+        sel.dataset.targetSlot = remainingSlots[idx] || validSlots[0] || '';
+    });
+
+    signSelects.forEach(sel => {
+        const target = sel.dataset.targetSlot || '';
+        sel.innerHTML = validSlots.map(slot =>
+            `<option value="${slot}" ${slot === target ? 'selected' : ''}>${slot}</option>`
+        ).join('');
+        sel.value = target;
+        sel.dataset.prevValue = target;
+    });
+}
+
+function onSlotMarkerChange(selectEl) {
+    syncSignatureSlotSelectors(selectEl);
+    validateWorkflow();
+    renderPreviewTimeline();
+}
+
 function onRouteStepChange() {
     document.querySelectorAll('#route-steps-list .dynamic-route-step').forEach(card => {
         const actionSel = card.querySelector('.step-action-input');
@@ -318,6 +511,7 @@ function onRouteStepChange() {
         card.style.borderLeft = isSign ? '4px solid #FFCC00' : '1px solid #DDE3EC';
         card.style.padding = isSign ? '13px 17px 13px 20px' : '13px 17px';
     });
+    syncSignatureSlotSelectors();
     validateWorkflow();
     renderPreviewTimeline();
 }
@@ -335,7 +529,7 @@ function checkDuplicateRoles() {
 
     stepInputs.forEach(input => {
         const role = input.value.trim().toLowerCase();
-        if (role !== '') {
+        if (role !== '' && role !== 'dosen') {
             roleCounts[role] = (roleCounts[role] || 0) + 1;
         }
     });
@@ -346,7 +540,7 @@ function checkDuplicateRoles() {
         const errorMsg = card ? card.querySelector('.route-step-error-msg') : null;
         const role = input.value.trim().toLowerCase();
 
-        if (role !== '' && roleCounts[role] > 1) {
+        if (role !== '' && role !== 'dosen' && roleCounts[role] > 1) {
             hasDuplicate = true;
             if (card) card.classList.add('error');
             if (errorMsg) errorMsg.style.display = 'flex';
@@ -367,62 +561,52 @@ function checkDuplicateRoles() {
 function checkTemplateMismatch() {
     const scope = getSelectedReviewScope();
     const mismatchBox = document.getElementById('route-mismatch-box');
-    if (scope === 'dosen') {
-        if (mismatchBox) mismatchBox.style.display = 'none';
-        return false;
-    }
 
     const markersInput = document.querySelector('textarea[name="template_markers"], input[name="template_markers"]');
     const markersText = markersInput ? markersInput.value.trim() : '';
-    if (!markersText) {
+    const hasScannedDocx = Boolean(window.__hasScannedDocx);
+    if (!markersText && !hasScannedDocx) {
+        window.__mismatchedTtdMarkers = [];
         if (mismatchBox) mismatchBox.style.display = 'none';
         return false;
     }
 
-    const ttdMatches = [];
-    const regex = /\{\{(ttd_[a-zA-Z0-9_]+)\}\}/gi;
+    const actualSigMarkers = [];
+    const regex = /\{\{(ttd|ttd_[a-zA-Z0-9_]+)\}\}/gi;
     let m;
     while ((m = regex.exec(markersText)) !== null) {
         const tag = '{{' + m[1].toLowerCase() + '}}';
-        if (!ttdMatches.includes(tag)) {
-            ttdMatches.push(tag);
+        if (!actualSigMarkers.includes(tag)) {
+            actualSigMarkers.push(tag);
         }
     }
 
-    if (ttdMatches.length === 0) {
-        if (mismatchBox) mismatchBox.style.display = 'none';
-        return false;
-    }
-
-    const stepCards = document.querySelectorAll('#route-steps-list .route-step-card');
-    const signerRoles = [];
-    stepCards.forEach(card => {
-        const actionEl = card.querySelector('.step-action-input');
-        const roleEl = card.querySelector('.step-role-input');
-        const action = actionEl ? actionEl.value.trim().toLowerCase() : 'sign';
-        if (action === 'sign' && roleEl) {
-            signerRoles.push(roleEl.value.trim().toLowerCase());
-        }
-    });
-
-    const roleMap = <?= json_encode(\App\Controllers\Staff\DocumentTypeController::TTD_MARKER_ROLE_MAP, JSON_UNESCAPED_UNICODE) ?>;
-
-    const missingMarkers = [];
-    let missingRoleLabel = null;
-    for (const tag of ttdMatches) {
-        const slug = tag.slice(6, -2); // strip {{ttd_ and }}
-        const roleLabel = roleMap[slug] || slug.replace(/_/g, ' ');
-        const hasSigner = signerRoles.some(r => r.includes(roleLabel.toLowerCase()));
-        if (!hasSigner) {
-            missingMarkers.push(tag);
-            if (!missingRoleLabel) {
-                missingRoleLabel = roleLabel;
+    let expectedSlots = [];
+    if (scope === 'dosen') {
+        expectedSlots = ['{{ttd}}'];
+    } else {
+        const stepCards = document.querySelectorAll('#route-steps-list .dynamic-route-step');
+        let fallbackIdx = 1;
+        stepCards.forEach(card => {
+            const actionEl = card.querySelector('.step-action-input');
+            const markerEl = card.querySelector('.step-marker-select');
+            const action = actionEl ? actionEl.value.trim().toLowerCase() : 'sign';
+            if (action === 'sign') {
+                const slot = markerEl && markerEl.value ? markerEl.value.trim().toLowerCase() : `{{ttd_${fallbackIdx}}}`;
+                fallbackIdx++;
+                if (!expectedSlots.includes(slot)) {
+                    expectedSlots.push(slot);
+                }
             }
-        }
+        });
     }
 
-    window.__mismatchedTtdMarkers = missingMarkers;
-    const hasMismatch = missingMarkers.length > 0;
+    const unexpectedMarkers = actualSigMarkers.filter(tag => !expectedSlots.includes(tag));
+    const missingMarkers = expectedSlots.filter(slot => !actualSigMarkers.includes(slot));
+    const allMismatches = [...unexpectedMarkers, ...missingMarkers];
+
+    window.__mismatchedTtdMarkers = allMismatches;
+    const hasMismatch = allMismatches.length > 0;
     if (mismatchBox) {
         if (hasMismatch) {
             const textDiv = mismatchBox.querySelector('div');
@@ -430,13 +614,24 @@ function checkTemplateMismatch() {
                 const strongEl = document.createElement('strong');
                 strongEl.textContent = 'Penanda tidak cocok:';
                 const codeEl = document.createElement('code');
-                codeEl.textContent = missingMarkers[0];
-                textDiv.replaceChildren(
-                    strongEl,
-                    document.createTextNode(' '),
-                    codeEl,
-                    document.createTextNode(' ada di template tetapi tidak ada langkah Tanda Tangan untuk ' + missingRoleLabel + '.')
-                );
+                if (unexpectedMarkers.length > 0) {
+                    codeEl.textContent = unexpectedMarkers.join(', ');
+                    const expectedText = expectedSlots.length > 0 ? expectedSlots.join(', ') : 'tidak ada langkah Tanda Tangan';
+                    textDiv.replaceChildren(
+                        strongEl,
+                        document.createTextNode(' '),
+                        codeEl,
+                        document.createTextNode(' ada di template tetapi tidak sesuai dengan slot langkah Tanda Tangan pada alur (' + expectedText + ').')
+                    );
+                } else {
+                    codeEl.textContent = missingMarkers.join(', ');
+                    textDiv.replaceChildren(
+                        strongEl,
+                        document.createTextNode(' slot '),
+                        codeEl,
+                        document.createTextNode(' wajib ada di template sesuai langkah Tanda Tangan pada alur.')
+                    );
+                }
             }
             mismatchBox.style.display = 'flex';
         } else {
@@ -463,6 +658,7 @@ function scanDocxTemplateMarkers(file) {
         .then(res => res.json())
         .then(data => {
             if (data && data.success && Array.isArray(data.markers)) {
+                window.__hasScannedDocx = true;
                 const markersInput = document.querySelector('textarea[name="template_markers"], input[name="template_markers"]');
                 if (markersInput) {
                     markersInput.value = data.markers.join(', ');
@@ -483,13 +679,14 @@ function validateWorkflow() {
 
     if (scope === 'dosen') {
         checkDuplicateRoles();
-        checkTemplateMismatch();
+        const hasMismatch = checkTemplateMismatch();
         if (warningBox) warningBox.style.display = 'none';
         if (validBanner) {
-            validBanner.style.display = 'flex';
-            if (validText) validText.textContent = 'Alur valid: langsung ke Dosen Tujuan (dipilih mahasiswa).';
+            validBanner.style.display = hasMismatch ? 'none' : 'flex';
+            if (validText && !hasMismatch) validText.textContent = 'Alur valid: langsung ke Dosen Tujuan (slot {{ttd}}).';
         }
-        return true;
+        if (typeof syncSubmitButtonState === 'function') syncSubmitButtonState();
+        return !hasMismatch;
     }
 
     const hasDuplicate = checkDuplicateRoles();
@@ -508,6 +705,7 @@ function validateWorkflow() {
         }
     }
 
+    if (typeof syncSubmitButtonState === 'function') syncSubmitButtonState();
     return !hasDuplicate && !hasMismatch;
 }
 
@@ -590,6 +788,13 @@ document.addEventListener('DOMContentLoaded', function () {
     resequenceStepNumbers();
     validateWorkflow();
     renderPreviewTimeline();
+
+    const markersField = document.querySelector('textarea[name="template_markers"], input[name="template_markers"]');
+    if (markersField) {
+        markersField.addEventListener('input', function () {
+            validateWorkflow();
+        });
+    }
 
     const form = document.getElementById('<?= e($formId) ?>');
     if (form) {

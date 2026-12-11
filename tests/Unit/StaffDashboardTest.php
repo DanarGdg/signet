@@ -145,12 +145,17 @@ class StaffDashboardTest {
     }
 
     public function testStaffDashboardStatsJurusanScoping(): void {
-        $prodiStats = $this->documentModel->getStaffDashboardStats(2, 'prodi');
+        $prodiStats   = $this->documentModel->getStaffDashboardStats(2, 'prodi');
         $jurusanStats = $this->documentModel->getStaffDashboardStats(1, 'jurusan');
+        $prodiQueue   = $this->documentModel->getStaffQueueCounts(2, 'prodi');
+        $jurusanQueue = $this->documentModel->getStaffQueueCounts(1, 'jurusan');
 
-        // Unit jurusan mencakup seluruh prodi di bawahnya, sehingga total checking_staff jurusan >= prodi
-        if ($jurusanStats['count_checking_staff'] < $prodiStats['count_checking_staff']) {
-            throw new RuntimeException("Hitungan checking_staff jurusan ({$jurusanStats['count_checking_staff']}) harus >= prodi ({$prodiStats['count_checking_staff']})");
+        // ADR-0018: Dashboard jurusan dan prodi terisolasi per lingkup pemeriksaan dan sinkron dengan antrean masing-masing
+        if ($prodiStats['count_checking_staff'] !== $prodiQueue['needs_review']) {
+            throw new RuntimeException("Hitungan checking_staff prodi ({$prodiStats['count_checking_staff']}) harus sama dengan needs_review prodi ({$prodiQueue['needs_review']})");
+        }
+        if ($jurusanStats['count_checking_staff'] !== $jurusanQueue['needs_review']) {
+            throw new RuntimeException("Hitungan checking_staff jurusan ({$jurusanStats['count_checking_staff']}) harus sama dengan needs_review jurusan ({$jurusanQueue['needs_review']})");
         }
     }
 

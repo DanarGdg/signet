@@ -11,6 +11,9 @@ use PDO;
 class Archive extends Model {
     protected string $table = 'v_buku_besar_arsip';
 
+    /** @var list<string> Status dokumen yang sah tampil pada Buku Besar Arsip (ADR-0008). */
+    public const ARCHIVE_STATUSES = ['signed', 'rejected', 'withdrawn', 'waiting_signature'];
+
     /**
      * Join standar untuk menautkan proyeksi Buku Besar Arsip ke dokumen dan Unit Akademik efektif.
      */
@@ -450,7 +453,7 @@ class Archive extends Model {
                 FROM {$this->table} a"
             . $this->archiveScopeJoins()
             . $filter['where']
-            . " ORDER BY a.letter_year DESC, a.sequence_number DESC, a.finalized_at DESC, a.document_id DESC";
+            . " ORDER BY a.letter_year DESC NULLS LAST, a.sequence_number DESC NULLS LAST, a.finalized_at DESC NULLS LAST, a.document_id DESC";
 
         if ($limit !== null && $limit > 0) {
             $sql .= " LIMIT " . (int) $limit . " OFFSET " . max(0, (int) $offset);
@@ -550,10 +553,11 @@ class Archive extends Model {
         $stmt->execute($primaryParams);
         $row = $stmt->fetch(PDO::FETCH_ASSOC);
 
-        // Jika dokumen belum masuk status final atau query view tidak menemukan, fallback ke tabel documents langsung
+        // Jika proyeksi view tidak menemukan baris namun dokumen berstatus arsip, fallback ke tabel documents dengan guard status ketat
         if (!$row) {
             $fallbackParams = ['id' => $docId];
             $fallbackScopeClause = $this->buildUnitScopeClause($unitScope, $fallbackParams);
+            $archiveStatusSql = "'" . implode("', '", self::ARCHIVE_STATUSES) . "'";
             $stmtFallback = $this->db->prepare("
                 SELECT 
                     d.id AS document_id,
@@ -587,7 +591,7 @@ class Archive extends Model {
                     d.file_path,
                     signer_u.name AS final_signer_name,
                     signer_u.nip AS final_signer_nip,
-                    sig.signed_at AS finalized_at,
+                    COALESCE(sig.signed_at, signer_u.signed_at) AS finalized_at,
                     ln.allocated_at,
                     d.rejection_reason,
                     d.created_at AS submitted_at,
@@ -601,17 +605,28 @@ class Archive extends Model {
                 LEFT JOIN academic_units au_scope ON au_scope.id = COALESCE(d.applicant_academic_unit_id, stu.academic_unit_id, lect.academic_unit_id)
                 LEFT JOIN letter_numbers ln ON ln.document_id = d.id
                 LEFT JOIN (
-                    SELECT s1.document_id, s1.user_id, s1.signed_at, l.name, l.nip
+                    SELECT DISTINCT ON (s1.document_id)
+                        s1.document_id,
+                        s1.user_id,
+                        s1.signed_at,
+                        COALESCE(l.name, stu_s.name, stf_s.name) AS name,
+                        COALESCE(l.nip, stu_s.nim, stf_s.nip) AS nip
                     FROM signatures s1
-                    JOIN lecturers l ON s1.user_id = l.user_id
-                    WHERE s1.id = (
-                        SELECT MAX(s2.id) 
-                        FROM signatures s2 
-                        WHERE s2.document_id = s1.document_id
-                    )
+                    LEFT JOIN lecturers l ON s1.user_id = l.user_id
+                    LEFT JOIN students stu_s ON s1.user_id = stu_s.user_id
+                    LEFT JOIN staff stf_s ON s1.user_id = stf_s.user_id
+                    ORDER BY s1.document_id, s1.signed_at DESC NULLS LAST, s1.id DESC
                 ) signer_u ON signer_u.document_id = d.id
-                LEFT JOIN signatures sig ON sig.document_id = d.id AND sig.signature_type = 'digital'
+                LEFT JOIN (
+                    SELECT DISTINCT ON (s2.document_id)
+                        s2.document_id,
+                        s2.signed_at
+                    FROM signatures s2
+                    WHERE s2.signature_type = 'digital'
+                    ORDER BY s2.document_id, s2.signed_at DESC NULLS LAST, s2.id DESC
+                ) sig ON sig.document_id = d.id
                 WHERE d.id = :id
+                  AND d.status IN ({$archiveStatusSql})
                   AND COALESCE(d.route_type, '') NOT IN ('tanda_tangan_mandiri', 'langsung_dosen'){$fallbackScopeClause}
                 LIMIT 1
             ");
@@ -619,7 +634,7 @@ class Archive extends Model {
             $row = $stmtFallback->fetch(PDO::FETCH_ASSOC);
         }
 
-        if (!$row) {
+        if (!$row || !in_array((string) ($row['document_status'] ?? ''), self::ARCHIVE_STATUSES, true)) {
             return null;
         }
 
@@ -943,9 +958,15 @@ class Archive extends Model {
             default         => 'Mahasiswa - ' . ($row['academic_unit_code'] ?? 'TI'),
         };
 
+        $rawLetterNumber = trim((string) ($row['letter_number'] ?? ''));
+        $submissionCode = trim((string) ($row['submission_code'] ?? ''));
+        $verificationCode = ($rawLetterNumber !== '' && $rawLetterNumber !== '-') ? $rawLetterNumber : $submissionCode;
+
         return [
             'id'                => (int)$row['document_id'],
             'letter_number'     => $row['letter_number'],
+            'submission_code'   => $submissionCode,
+            'verification_code' => $verificationCode,
             'year'              => (string)($row['letter_year'] ?? ''),
             'title'             => $row['document_title'],
             'category'          => ucwords(str_replace('_', ' ', $row['document_type_category'] ?? $row['document_type_name'] ?? 'Surat')),
@@ -968,6 +989,8 @@ class Archive extends Model {
             'file_size'         => $fileSize,
             'file_path'         => $row['file_path'],
             'download_url'      => base_url('/documents/download/' . $row['document_id']),
+            'preview_url'       => base_url('/documents/preview/' . $row['document_id']),
+            'has_action_btn'    => false,
         ];
     }
 }

@@ -37,12 +37,12 @@ $router->get('/templates/{id}/download', [TemplateController::class, 'download']
 
 // === Dokumen Saya — Role Mahasiswa (Fase 4 Modular) ===
 $router->get('/my-documents/in-progress', [MyDocumentController::class, 'inProgress'], ['auth', 'role:mahasiswa']);
-$router->get('/my-documents/revision', [MyDocumentController::class, 'revision'], ['auth', 'role:mahasiswa']);
+$router->get('/my-documents/rejected', [MyDocumentController::class, 'rejected'], ['auth', 'role:mahasiswa']);
+$router->get('/my-documents/revision', [MyDocumentController::class, 'rejected'], ['auth', 'role:mahasiswa']);
 $router->get('/my-documents/completed', [MyDocumentController::class, 'completed'], ['auth', 'role:mahasiswa']);
 $router->get('/my-documents/self-signed', [MyDocumentController::class, 'selfSigned'], ['auth', 'role:mahasiswa']);
 $router->get('/my-documents/{id}', [MyDocumentController::class, 'detail'], ['auth', 'role:mahasiswa']);
 $router->get('/my-documents/{id}/download', [MyDocumentController::class, 'download'], ['auth', 'role:mahasiswa']);
-$router->post('/my-documents/{id}/reupload', [MyDocumentController::class, 'reupload'], ['auth', 'role:mahasiswa', 'csrf']);
 
 // === Pengajuan Dokumen — Role Mahasiswa (Fase 3) ===
 $router->get('/submissions/create', [SubmissionController::class, 'create'], ['auth', 'role:mahasiswa']);
@@ -72,6 +72,7 @@ $router->post('/settings/pin/save', [SettingsController::class, 'savePin'], ['au
 // === API Notifikasi Topbar (Phase C) ===
 $router->get('/api/notifications', [\App\Controllers\NotificationController::class, 'index'], ['auth']);
 $router->post('/api/notifications/read-all', [\App\Controllers\NotificationController::class, 'markAllRead'], ['auth', 'csrf']);
+$router->post('/api/notifications/{id}/read', [\App\Controllers\NotificationController::class, 'markRead'], ['auth', 'csrf']);
 
 // === Modul Staff TU (Rute Terdaftar untuk 4 Developer) ===
 $router->get('/staff/queue', [\App\Controllers\Staff\DocumentQueueController::class, 'index'], ['auth', 'role:staff_tu']);
@@ -95,7 +96,8 @@ $router->get('/document/preview/{id}', [\App\Controllers\Staff\DocumentQueueCont
 
 // Modul Pengajuan Saya (Staff TU)
 $router->get('/staff/pengajuan-saya/dalam-proses', [\App\Controllers\Staff\PengajuanSayaController::class, 'inProgress'], ['auth', 'role:staff_tu']);
-$router->get('/staff/pengajuan-saya/perlu-revisi', [\App\Controllers\Staff\PengajuanSayaController::class, 'revision'], ['auth', 'role:staff_tu']);
+$router->get('/staff/pengajuan-saya/ditolak', [\App\Controllers\Staff\PengajuanSayaController::class, 'rejected'], ['auth', 'role:staff_tu']);
+$router->get('/staff/pengajuan-saya/perlu-revisi', [\App\Controllers\Staff\PengajuanSayaController::class, 'rejected'], ['auth', 'role:staff_tu']);
 $router->get('/staff/pengajuan-saya/selesai', [\App\Controllers\Staff\PengajuanSayaController::class, 'completed'], ['auth', 'role:staff_tu']);
 $router->get('/staff/pengajuan-saya/ditarik', [\App\Controllers\Staff\PengajuanSayaController::class, 'withdrawn'], ['auth', 'role:staff_tu']);
 $router->get('/staff/pengajuan/{id}', [\App\Controllers\Staff\PengajuanSayaController::class, 'detail'], ['auth', 'role:staff_tu']);
@@ -140,10 +142,14 @@ $router->get('/staff/arsip-surat', [\App\Controllers\Staff\ArchiveController::cl
 $router->get('/staff/arsip-surat/{id}/drawer', [\App\Controllers\Staff\ArchiveController::class, 'drawer'], ['auth', 'role:staff_tu']);
 // 9. Permintaan Dosen
 $router->get('/staff/permintaan-dosen', [\App\Controllers\Staff\PermintaanDosenController::class, 'index'], ['auth', 'role:staff_tu']);
+$router->get('/staff/permintaan-dosen/{id}/lampiran/{attachmentId}/download', [\App\Controllers\Staff\PermintaanDosenController::class, 'downloadAttachment'], ['auth', 'role:staff_tu']);
+$router->get('/staff/permintaan-dosen/{id}/sent-file/download', [\App\Controllers\Staff\PermintaanDosenController::class, 'downloadSentFile'], ['auth', 'role:staff_tu']);
 $router->get('/staff/permintaan-dosen/{id}', [\App\Controllers\Staff\PermintaanDosenController::class, 'detail'], ['auth', 'role:staff_tu']);
 $router->post('/staff/permintaan-dosen/{id}/send', [\App\Controllers\Staff\PermintaanDosenController::class, 'send'], ['auth', 'role:staff_tu', 'csrf']);
 $router->post('/staff/permintaan-dosen/{id}/reject', [\App\Controllers\Staff\PermintaanDosenController::class, 'reject'], ['auth', 'role:staff_tu', 'csrf']);
 $router->get('/staff/lecturer-requests', [\App\Controllers\Staff\PermintaanDosenController::class, 'index'], ['auth', 'role:staff_tu']);
+$router->get('/staff/lecturer-requests/{id}/lampiran/{attachmentId}/download', [\App\Controllers\Staff\PermintaanDosenController::class, 'downloadAttachment'], ['auth', 'role:staff_tu']);
+$router->get('/staff/lecturer-requests/{id}/sent-file/download', [\App\Controllers\Staff\PermintaanDosenController::class, 'downloadSentFile'], ['auth', 'role:staff_tu']);
 $router->get('/staff/lecturer-requests/{id}', [\App\Controllers\Staff\PermintaanDosenController::class, 'detail'], ['auth', 'role:staff_tu']);
 $router->post('/staff/lecturer-requests/{id}/send', [\App\Controllers\Staff\PermintaanDosenController::class, 'send'], ['auth', 'role:staff_tu', 'csrf']);
 $router->post('/staff/lecturer-requests/{id}/reject', [\App\Controllers\Staff\PermintaanDosenController::class, 'reject'], ['auth', 'role:staff_tu', 'csrf']);
@@ -172,6 +178,7 @@ $router->post('/dosen/perlu-tindakan/massal', [DosenActionController::class, 'su
 // 3. Minta Surat (Tiket 01 - 06)
 $router->get('/dosen/minta-surat', [MintaSuratController::class, 'index'], ['auth', 'role:dosen']);
 $router->get('/dosen/minta-surat/create', [MintaSuratController::class, 'create'], ['auth', 'role:dosen']);
+$router->get('/dosen/minta-surat/{id}/lampiran/{attachmentId}/download', [MintaSuratController::class, 'downloadAttachment'], ['auth', 'role:dosen']);
 $router->get('/dosen/minta-surat/{id}/download', [MintaSuratController::class, 'download'], ['auth', 'role:dosen']);
 $router->get('/dosen/minta-surat/{id}', [MintaSuratController::class, 'detail'], ['auth', 'role:dosen']);
 $router->post('/dosen/minta-surat', [MintaSuratController::class, 'store'], ['auth', 'role:dosen', 'csrf']);
@@ -229,6 +236,7 @@ $router->get('/admin/pengguna/staff/{jurusanId}', [AdminController::class, 'peng
 $router->post('/admin/pengguna/store', [AdminController::class, 'storePengguna'], ['auth', 'role:master_admin', 'csrf']);
 $router->post('/admin/pengguna/{id}/update', [AdminController::class, 'updatePengguna'], ['auth', 'role:master_admin', 'csrf']);
 $router->post('/admin/pengguna/{id}/reset-password', [AdminController::class, 'resetPasswordPengguna'], ['auth', 'role:master_admin', 'csrf']);
+$router->post('/admin/pengguna/{id}/reset-pin', [AdminController::class, 'resetPinPengguna'], ['auth', 'role:master_admin', 'csrf']);
 $router->post('/admin/pengguna/{id}/toggle-status', [AdminController::class, 'toggleStatusPengguna'], ['auth', 'role:master_admin', 'csrf']);
 $router->post('/admin/pengguna/{id}/delete', [AdminController::class, 'deletePengguna'], ['auth', 'role:master_admin', 'csrf']);
 $router->post('/admin/pengguna/pemetaan', [AdminController::class, 'savePemetaan'], ['auth', 'role:master_admin', 'csrf']);

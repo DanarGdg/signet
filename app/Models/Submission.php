@@ -20,7 +20,7 @@ class Submission extends Model {
      */
     public function getDefaultApprovalRoutes(int $documentTypeId): array {
         $sql = "
-            SELECT step_order, assigned_user_id AS approver_user_id, role_type, role_label, action_type
+            SELECT step_order, assigned_user_id AS approver_user_id, role_type, role_label, action_type, signature_marker
             FROM approval_routes
             WHERE document_type_id = :type_id AND role_type != 'staff_tu'
             ORDER BY step_order ASC
@@ -29,15 +29,26 @@ class Submission extends Model {
         $stmt->execute(['type_id' => $documentTypeId]);
         $rows = $stmt->fetchAll();
 
+        $signRawMarkers = [];
+        foreach ($rows as $r) {
+            if (($r['action_type'] ?? 'verify') === 'sign') {
+                $signRawMarkers[] = $r['signature_marker'] ?? null;
+            }
+        }
+        $resolvedSignMarkers = DocumentType::assignNumberedSignatureMarkers($signRawMarkers);
+        $signMarkerIdx = 0;
+
         $steps = [];
         $order = 1;
         foreach ($rows as $r) {
+            $actionType = (string) ($r['action_type'] ?? 'verify');
             $steps[] = [
                 'step_order'       => $order++,
                 'approver_user_id' => !empty($r['approver_user_id']) ? (int) $r['approver_user_id'] : null,
                 'role_type'        => $r['role_type'] ?? 'verifikator',
                 'role_label'       => $r['role_label'] ?? 'Pemeriksa',
-                'action_type'      => $r['action_type'] ?? 'verify',
+                'action_type'      => $actionType,
+                'signature_marker' => $actionType === 'sign' ? ($resolvedSignMarkers[$signMarkerIdx++] ?? null) : null,
             ];
         }
         return $steps;
@@ -195,17 +206,36 @@ class Submission extends Model {
 
     private function resolveOfficialForDisplay(int $unitId, string $roleUnit, ?int $assignedUserId): ?array {
         if ($unitId > 0) {
-            if ($roleUnit === 'prodi') {
-                $positionCondition = "(LOWER(l.position) LIKE '%kaprodi%' OR LOWER(l.position) LIKE '%ketua prodi%' OR LOWER(l.position) LIKE '%ketua program studi%')";
-                $legacyPositionCondition = "(p.name LIKE '%Kaprodi%' OR p.name LIKE '%Ketua Program Studi%')";
-            } elseif ($roleUnit === 'sekjur') {
-                $positionCondition = "(LOWER(l.position) LIKE '%sekjur%' OR LOWER(l.position) LIKE '%sekretaris jurusan%')";
-                $legacyPositionCondition = "(p.name LIKE '%Sekjur%' OR p.name LIKE '%Sekretaris Jurusan%')";
-            } else {
-                $positionCondition = "(LOWER(l.position) LIKE '%kajur%' OR LOWER(l.position) LIKE '%ketua jurusan%')";
-                $legacyPositionCondition = "(p.name LIKE '%Kajur%' OR p.name LIKE '%Ketua Jurusan%')";
+            $canonicalRole = match ($roleUnit) {
+                'prodi'  => 'kaprodi',
+                'sekjur' => 'sekjur',
+                default  => 'kajur',
+            };
+            $lecturerCondition = Position::buildStructuralRoleSqlCondition($canonicalRole, 'l.position', true);
+            $positionsCondition = Position::buildStructuralRoleSqlCondition($canonicalRole, 'p.name', true);
+
+            // 1. Prioritaskan tabel positions berdasarkan academic_unit_id target
+            $posStmt = $this->db->prepare("
+                SELECT l.name, au.name AS unit_name
+                FROM positions p
+                JOIN lecturers l ON l.id = p.lecturer_id
+                JOIN users u ON u.id = l.user_id
+                LEFT JOIN academic_units au ON au.id = p.academic_unit_id
+                WHERE p.academic_unit_id = :unit_id
+                  AND {$positionsCondition}
+                  AND p.status IN ('definitif', 'plt')
+                  AND u.role = 'dosen'
+                  AND u.is_active = 1
+                ORDER BY p.id DESC
+                LIMIT 1
+            ");
+            $posStmt->execute(['unit_id' => $unitId]);
+            $posRow = $posStmt->fetch();
+            if ($posRow && !empty($posRow['name'])) {
+                return ['name' => (string) $posRow['name'], 'unit_name' => (string) ($posRow['unit_name'] ?? '')];
             }
 
+            // 2. Fallback ke kolom teks lecturers.position
             $stmt = $this->db->prepare("
                 SELECT l.name, au.name AS unit_name
                 FROM lecturers l
@@ -214,7 +244,7 @@ class Submission extends Model {
                 WHERE l.academic_unit_id = :unit_id
                   AND u.role = 'dosen'
                   AND u.is_active = 1
-                  AND {$positionCondition}
+                  AND {$lecturerCondition}
                 ORDER BY l.id DESC
                 LIMIT 1
             ");
@@ -222,26 +252,6 @@ class Submission extends Model {
             $row = $stmt->fetch();
             if ($row && !empty($row['name'])) {
                 return ['name' => (string) $row['name'], 'unit_name' => (string) ($row['unit_name'] ?? '')];
-            }
-
-            $legacyStmt = $this->db->prepare("
-                SELECT l.name, au.name AS unit_name
-                FROM positions p
-                JOIN lecturers l ON l.id = p.lecturer_id
-                JOIN users u ON u.id = l.user_id
-                LEFT JOIN academic_units au ON au.id = p.academic_unit_id
-                WHERE p.academic_unit_id = :unit_id
-                  AND {$legacyPositionCondition}
-                  AND p.status IN ('definitif', 'plt')
-                  AND u.role = 'dosen'
-                  AND u.is_active = 1
-                ORDER BY p.id DESC
-                LIMIT 1
-            ");
-            $legacyStmt->execute(['unit_id' => $unitId]);
-            $legacyRow = $legacyStmt->fetch();
-            if ($legacyRow && !empty($legacyRow['name'])) {
-                return ['name' => (string) $legacyRow['name'], 'unit_name' => (string) ($legacyRow['unit_name'] ?? '')];
             }
         }
 
@@ -266,27 +276,6 @@ class Submission extends Model {
     }
 
     /**
-     * Mengambil data dokumen pengajuan untuk validasi hak revisi mahasiswa.
-     */
-    public function findDocumentForRevision(int $documentId, int $userId): ?array {
-        $sql = "
-            SELECT d.*, dt.name AS document_type_name
-            FROM {$this->table} d
-            JOIN document_types dt ON d.document_type_id = dt.id
-            WHERE d.id = :id AND (d.applicant_user_id = :applicant_user_id OR d.created_by = :created_by)
-            LIMIT 1
-        ";
-        $stmt = $this->db->prepare($sql);
-        $stmt->execute([
-            'id'                => $documentId,
-            'applicant_user_id' => $userId,
-            'created_by'        => $userId,
-        ]);
-        $row = $stmt->fetch();
-        return $row ?: null;
-    }
-
-    /**
      * Membuat dokumen baru (pengajuan) dengan mendelegasikan ke DocumentWorkflow::createSubmission.
      */
     public function createSubmission(array $data, string $filePath, int $fileSize): ?int {
@@ -305,6 +294,7 @@ class Submission extends Model {
                         'role_type'        => 'penandatangan',
                         'role_label'       => 'Dosen Tujuan',
                         'action_type'      => 'sign',
+                        'signature_marker' => '{{ttd}}',
                     ]
                 ];
             }

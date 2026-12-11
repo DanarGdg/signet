@@ -8,7 +8,10 @@ use App\Services\DocumentWorkflow;
 use Core\Database;
 use PDO;
 use RuntimeException;
+use Tests\Support\TestDbCleanup;
 use Throwable;
+
+require_once dirname(__DIR__) . '/Support/TestDbCleanup.php';
 
 if (!defined('BASE_PATH')) {
     define('BASE_PATH', realpath(__DIR__ . '/../..'));
@@ -47,10 +50,10 @@ class StaffRevisionFromApproverTest {
     public function runAll(): array {
         $results = [];
         $methods = [
-            'testFullCycleRevisionFromApproverUploadV2ChangeRouteForwardAndSign',
-            'testRejectedAndRevisionFromStaffDocumentsAreBlockedFromUploadAndForward',
-            'testDocumentActionControllerBlocksRejectedAndRevisionFromStaffMutations',
-            'testStaffQueueAndDetailViewContracts',
+            'testStaffInternalUploadRevisionStillWorksDuringCheckingStaffBeforeForward',
+            'testStaffRejectIsAlwaysPermanentAndBlocksRevisionType',
+            'testRejectedDocumentsAreBlockedFromUploadForwardAndControllerMutations',
+            'testStaffQueueAndDetailViewContractsForPermanentRejectOnly',
         ];
 
         foreach ($methods as $method) {
@@ -79,15 +82,15 @@ class StaffRevisionFromApproverTest {
         if ($docTypeId <= 0) {
             throw new RuntimeException('Tidak ada document_types aktif untuk pengujian.');
         }
-        $code = 'TEST-REV-' . time() . '-' . random_int(1000, 9999);
+        $code = 'TEST-STAFF-PERM-' . time() . '-' . random_int(1000, 9999);
 
         $stmt = $this->db->prepare("
             INSERT INTO documents (
                 submission_code, document_type_id, title, route_type, applicant_type, applicant_user_id,
                 applicant_academic_unit_id, created_by, status, current_step, file_path, created_at, updated_at
             ) VALUES (
-                :code, :dt_id, 'Dokumen Uji Revisi Pejabat Awal', 'pejabat', 'mahasiswa', :app_uid,
-                :unit_id, :created_by, 'checking_staff', 0, 'storage/uploads/documents/test_v1.pdf', NOW(), NOW()
+                :code, :dt_id, 'Dokumen Uji Staff TU ADR-0020', 'pejabat', 'mahasiswa', :app_uid,
+                :unit_id, :created_by, 'checking_staff', 0, 'storage/templates/template_surat_aktif_jtik.pdf', NOW(), NOW()
             )
             RETURNING id
         ");
@@ -103,17 +106,17 @@ class StaffRevisionFromApproverTest {
 
         $this->db->prepare("
             INSERT INTO document_versions (document_id, version_number, file_path, file_size, uploaded_by, change_notes, is_final, created_at)
-            VALUES (:doc_id, 1, 'storage/uploads/documents/test_v1.pdf', 1024, :uid, 'Versi awal', 0, NOW())
+            VALUES (:doc_id, 1, 'storage/templates/template_surat_aktif_jtik.pdf', 1024, :uid, 'Versi awal', 0, NOW())
         ")->execute(['doc_id' => $docId, 'uid' => $studentUserId]);
 
         $this->db->prepare("
-            INSERT INTO document_approval_steps (document_id, step_order, approver_user_id, role_type, role_label, action_type, status, created_at, updated_at)
-            VALUES (:doc_id, 0, :staff_uid, 'staff_tu', 'Staff TU', 'verify', 'pending', NOW(), NOW())
-        ")->execute(['doc_id' => $docId, 'staff_uid' => $staffUserId]);
+            INSERT INTO document_approval_steps (document_id, step_order, approver_user_id, role_type, role_label, action_type, signature_marker, status, created_at, updated_at)
+            VALUES (:doc_id, 0, NULL, 'staff_tu', 'Staff TU (Pemeriksaan Awal)', 'verify', NULL, 'pending', NOW(), NOW())
+        ")->execute(['doc_id' => $docId]);
 
         $this->db->prepare("
-            INSERT INTO document_approval_steps (document_id, step_order, approver_user_id, role_type, role_label, action_type, status, created_at, updated_at)
-            VALUES (:doc_id, 1, :app_uid, 'penandatangan', 'Kaprodi', 'sign', 'pending', NOW(), NOW())
+            INSERT INTO document_approval_steps (document_id, step_order, approver_user_id, role_type, role_label, action_type, signature_marker, status, created_at, updated_at)
+            VALUES (:doc_id, 1, :app_uid, 'penandatangan', 'Kaprodi', 'sign', '{{ttd_1}}', 'pending', NOW(), NOW())
         ")->execute(['doc_id' => $docId, 'app_uid' => $approverUserId]);
 
         return $docId;
@@ -131,77 +134,86 @@ class StaffRevisionFromApproverTest {
         return [$studentId, $staffId, $dosenId];
     }
 
-    public function testFullCycleRevisionFromApproverUploadV2ChangeRouteForwardAndSign(): void {
+    public function testStaffInternalUploadRevisionStillWorksDuringCheckingStaffBeforeForward(): void {
         [$studentId, $staffId, $dosenId] = $this->resolveActors();
         $docId = $this->createTestDocument($studentId, $staffId, $dosenId);
 
-        // 1. Staff TU meneruskan ke Pejabat Awal
+        // Staff TU tetap dapat mengunggah perbaikan berkas internal saat checking_staff (ADR-0020)
+        $v2 = DocumentWorkflow::uploadStaffRevision(
+            $docId,
+            $staffId,
+            'storage/templates/template_surat_aktif_jtik.pdf',
+            2048,
+            'Perapian format oleh Staff TU sebelum diteruskan'
+        );
+        $this->assert($v2 === 2, 'Versi perbaikan internal Staff TU harus menjadi v2.');
+
         DocumentWorkflow::forwardByStaff($docId, $staffId);
-
-        // 2. Dosen (Pejabat Awal) meminta revisi
-        DocumentWorkflow::requestRevisionByApprover($docId, 1, $dosenId, 'Perbaiki format kop surat');
-
-        // 3. Cek antrean tab Ditolak Staff TU menandai has_rejected_step = 1
-        $docModel = new Document();
-        $docRow = $docModel->find($docId);
-        $unitId = (int) ($docRow['applicant_academic_unit_id'] ?? 1);
-        $unitTypeStmt = $this->db->prepare("SELECT type FROM academic_units WHERE id = :id LIMIT 1");
-        $unitTypeStmt->execute(['id' => $unitId]);
-        $unitType = (string) ($unitTypeStmt->fetchColumn() ?: 'prodi');
-        $queue = $docModel->getStaffQueue($unitId, $unitType, 'rejected', $docRow['submission_code']);
-        if (empty($queue)) {
-            $allUnits = $this->db->query("SELECT id, type FROM academic_units")->fetchAll(PDO::FETCH_ASSOC);
-            foreach ($allUnits as $u) {
-                $queue = $docModel->getStaffQueue((int) $u['id'], (string) $u['type'], 'rejected', $docRow['submission_code']);
-                if (!empty($queue)) {
-                    break;
-                }
-            }
-        }
-        $this->assert(count($queue) === 1, 'Dokumen revision_from_approver harus tampil di tab Ditolak Staff TU.');
-        $this->assert(!empty($queue[0]['has_rejected_step']), 'has_rejected_step harus bernilai truthy untuk revision_from_approver.');
-
-        // 4. Staff TU mengunggah perbaikan v2 (append-only)
-        $v2 = DocumentWorkflow::uploadStaffRevision($docId, $staffId, 'storage/uploads/documents/test_v2.pdf', 2048, 'Perbaikan kop surat oleh Staff TU');
-        $this->assert($v2 === 2, 'Versi perbaikan Staff TU harus menjadi v2.');
-
-        // 5. Staff TU mengubah alur (membersihkan langkah rejected sebelumnya)
-        $docModel->customizeApprovalRoute($docId, $staffId, [[
-            'step_order'  => 1,
-            'verifier_id' => $dosenId,
-            'role_type'   => 'penandatangan',
-            'role_label'  => 'Kaprodi',
-            'action_type' => 'sign',
-            'status'      => 'pending',
-        ]], 'Penyesuaian alur setelah revisi');
-
-        $stepsAfterRoute = array_values(array_filter(
-            $docModel->getVerificationSteps($docId),
-            static fn(array $s): bool => ($s['role_type'] ?? '') !== 'staff_tu'
-        ));
-        $this->assert(count($stepsAfterRoute) === 1, 'Langkah lama yang rejected harus dibersihkan saat ubah alur.');
-        $this->assert(($stepsAfterRoute[0]['status'] ?? '') === 'pending', 'Langkah baru harus berstatus pending.');
-
-        // Pastikan dokumen tetap berada di tab Ditolak sebagai revision_from_approver sebelum diteruskan
-        $afterRouteDoc = $docModel->find($docId);
-        $this->assert(($afterRouteDoc['status'] ?? '') === 'revision_needed', 'Ubah alur sebelum Teruskan harus tetap mempertahankan status revision_needed.');
-        $this->assert($docModel->isRevisionFromApprover($docId, (string) ($afterRouteDoc['status'] ?? '')), 'Dokumen harus tetap terdeteksi sebagai revision_from_approver setelah Ubah Alur sebelum Teruskan.');
-
-        // 6. Staff TU meneruskan kembali ke Dosen
-        DocumentWorkflow::forwardByStaff($docId, $staffId);
-        $afterForward = $docModel->find($docId);
-        $this->assert(($afterForward['status'] ?? '') === 'waiting_signature', 'Status dokumen harus kembali ke waiting_signature.');
-        $this->assert((int) ($afterForward['current_step'] ?? 0) === 1, 'current_step harus kembali ke 1.');
-        $this->assert(($afterForward['rejection_reason'] ?? null) === null, 'rejection_reason harus dibersihkan saat diteruskan kembali.');
+        $afterForward = (new Document())->find($docId);
+        $this->assert(($afterForward['status'] ?? '') === 'waiting_signature', 'Status dokumen harus berpindah ke waiting_signature setelah diteruskan.');
+        $this->assert((int) ($afterForward['current_step'] ?? 0) === 1, 'current_step harus berpindah ke 1.');
     }
 
-    public function testRejectedAndRevisionFromStaffDocumentsAreBlockedFromUploadAndForward(): void {
+    public function testStaffRejectIsAlwaysPermanentAndBlocksRevisionType(): void {
         [$studentId, $staffId, $dosenId] = $this->resolveActors();
+        require_once __DIR__ . '/../Support/IsolatedPhpRunner.php';
 
-        // Kasus A: rejected permanen
+        // 1. reject_type=revision_needed harus ditolak tegas (422 / success=false)
+        $docRevAttempt = $this->createTestDocument($studentId, $staffId, $dosenId);
+        $resRev = \Tests\Support\IsolatedPhpRunner::run(
+            sprintf(
+                <<<'PHP'
+require_once BASE_PATH . '/config/app.php';
+$_SESSION['user_id'] = %d;
+$_SESSION['role'] = 'master_admin';
+$_SERVER['REQUEST_METHOD'] = 'POST';
+$_SERVER['HTTP_X_REQUESTED_WITH'] = 'XMLHttpRequest';
+$_POST = ['reject_type' => 'revision_needed', 'rejection_reason' => 'Coba minta revisi'];
+$ctrl = new \App\Controllers\Staff\DocumentActionController();
+$ctrl->reject(new \Core\Request(), new \Core\Response(), '%d');
+PHP,
+                $staffId,
+                $docRevAttempt
+            )
+        );
+        $jsonRev = json_decode($resRev['stdout'], true);
+        $this->assert(is_array($jsonRev) && ($jsonRev['success'] ?? true) === false, 'DocumentActionController::reject harus menolak reject_type=revision_needed.');
+        $afterAttempt = (new Document())->find($docRevAttempt);
+        $this->assert(($afterAttempt['status'] ?? '') === 'checking_staff', 'Status dokumen tidak boleh berubah saat reject_type=revision_needed ditolak.');
+
+        // 2. Penolakan normal tanpa reject_type langsung permanen (rejected)
+        $resPerm = \Tests\Support\IsolatedPhpRunner::run(
+            sprintf(
+                <<<'PHP'
+require_once BASE_PATH . '/config/app.php';
+$_SESSION['user_id'] = %d;
+$_SESSION['role'] = 'master_admin';
+$_SERVER['REQUEST_METHOD'] = 'POST';
+$_SERVER['HTTP_X_REQUESTED_WITH'] = 'XMLHttpRequest';
+$_POST = ['rejection_reason' => 'Berkas tidak memenuhi ketentuan format'];
+$ctrl = new \App\Controllers\Staff\DocumentActionController();
+$ctrl->reject(new \Core\Request(), new \Core\Response(), '%d');
+PHP,
+                $staffId,
+                $docRevAttempt
+            )
+        );
+        $jsonPerm = json_decode($resPerm['stdout'], true);
+        $this->assert(is_array($jsonPerm) && ($jsonPerm['success'] ?? false) === true, 'DocumentActionController::reject harus berhasil saat menolak permanen.');
+        $this->assert(($jsonPerm['new_status'] ?? '') === 'rejected', 'Response new_status harus selalu rejected.');
+
+        $afterPerm = (new Document())->find($docRevAttempt);
+        $this->assert(($afterPerm['status'] ?? '') === 'rejected', 'Status dokumen di DB harus rejected permanen.');
+
+        $step0 = $this->db->query("SELECT status, approver_user_id FROM document_approval_steps WHERE document_id = {$docRevAttempt} AND step_order = 0")->fetch(PDO::FETCH_ASSOC);
+        $this->assert(($step0['status'] ?? '') === 'rejected', 'Step staff_tu harus bertanda rejected.');
+        $this->assert((int) ($step0['approver_user_id'] ?? 0) === $staffId, 'Step staff_tu harus mencatat approver_user_id penolak.');
+    }
+
+    public function testRejectedDocumentsAreBlockedFromUploadForwardAndControllerMutations(): void {
+        [$studentId, $staffId, $dosenId] = $this->resolveActors();
         $docRejected = $this->createTestDocument($studentId, $staffId, $dosenId);
-        $this->db->prepare("UPDATE documents SET status = 'rejected', rejection_reason = 'Ditolak permanen' WHERE id = :id")
-            ->execute(['id' => $docRejected]);
+        DocumentWorkflow::rejectDocument($docRejected, $staffId, 'Ditolak permanen', 0);
 
         $uploadBlocked = false;
         try {
@@ -219,42 +231,11 @@ class StaffRevisionFromApproverTest {
         }
         $this->assert($forwardBlocked, 'forwardByStaff harus menolak dokumen berstatus rejected.');
 
-        // Kasus B: revision_from_staff (dikembalikan ke mahasiswa, tidak ada step rejected)
-        $docRevStaff = $this->createTestDocument($studentId, $staffId, $dosenId);
-        DocumentWorkflow::returnForRevisionByStaff($docRevStaff, $staffId, 'Mohon lengkapi lampiran');
-
-        $uploadStaffRevBlocked = false;
-        try {
-            DocumentWorkflow::uploadStaffRevision($docRevStaff, $staffId, 'storage/uploads/documents/y.pdf', 100);
-        } catch (RuntimeException $e) {
-            $uploadStaffRevBlocked = true;
-        }
-        $this->assert($uploadStaffRevBlocked, 'uploadStaffRevision harus menolak dokumen revision_from_staff.');
-
-        $forwardStaffRevBlocked = false;
-        try {
-            DocumentWorkflow::forwardByStaff($docRevStaff, $staffId);
-        } catch (RuntimeException $e) {
-            $forwardStaffRevBlocked = true;
-        }
-        $this->assert($forwardStaffRevBlocked, 'forwardByStaff harus menolak dokumen revision_from_staff.');
-    }
-
-    public function testDocumentActionControllerBlocksRejectedAndRevisionFromStaffMutations(): void {
-        [$studentId, $staffId, $dosenId] = $this->resolveActors();
-        $docRejected = $this->createTestDocument($studentId, $staffId, $dosenId);
-        $this->db->prepare("UPDATE documents SET status = 'rejected', rejection_reason = 'Permanen' WHERE id = :id")
-            ->execute(['id' => $docRejected]);
-
-        $docRevStaff = $this->createTestDocument($studentId, $staffId, $dosenId);
-        DocumentWorkflow::returnForRevisionByStaff($docRevStaff, $staffId, 'Revisi oleh mahasiswa');
-
         require_once __DIR__ . '/../Support/IsolatedPhpRunner.php';
-        foreach ([$docRejected, $docRevStaff] as $targetDocId) {
-            foreach (['forward', 'reject', 'changeRoute', 'uploadRevision'] as $method) {
-                $res = \Tests\Support\IsolatedPhpRunner::run(
-                    sprintf(
-                        <<<'PHP'
+        foreach (['forward', 'reject', 'changeRoute', 'uploadRevision'] as $method) {
+            $res = \Tests\Support\IsolatedPhpRunner::run(
+                sprintf(
+                    <<<'PHP'
 require_once BASE_PATH . '/config/app.php';
 $_SESSION['user_id'] = %d;
 $_SESSION['role'] = 'master_admin';
@@ -263,31 +244,34 @@ $_SERVER['HTTP_X_REQUESTED_WITH'] = 'XMLHttpRequest';
 $ctrl = new \App\Controllers\Staff\DocumentActionController();
 $ctrl->%s(new \Core\Request(), new \Core\Response(), '%d');
 PHP,
-                        $staffId,
-                        $method,
-                        $targetDocId
-                    )
-                );
-                $json = json_decode($res['stdout'], true);
-                $this->assert(
-                    is_array($json) && ($json['success'] ?? true) === false,
-                    "DocumentActionController::{$method} harus mengembalikan success=false untuk dokumen ID {$targetDocId}."
-                );
-            }
+                    $staffId,
+                    $method,
+                    $docRejected
+                )
+            );
+            $json = json_decode($res['stdout'], true);
+            $this->assert(
+                is_array($json) && ($json['success'] ?? true) === false,
+                "DocumentActionController::{$method} harus mengembalikan success=false untuk dokumen rejected ID {$docRejected}."
+            );
         }
     }
 
-    public function testStaffQueueAndDetailViewContracts(): void {
+    public function testStaffQueueAndDetailViewContractsForPermanentRejectOnly(): void {
         $dataTable = file_get_contents(__DIR__ . '/../../app/Views/components/data-table.php');
         $detailView = file_get_contents(__DIR__ . '/../../app/Views/staff/document-queue/detail.php');
+        $rejectModal = file_get_contents(__DIR__ . '/../../app/Views/staff/document-queue/modals/reject-modal.php');
 
-        $this->assert(is_string($dataTable) && str_contains($dataTable, 'Revisi dari Pejabat'), 'data-table.php harus menampilkan label Revisi dari Pejabat.');
-        $this->assert(is_string($dataTable) && str_contains($dataTable, 'Menunggu Revisi Mahasiswa'), 'data-table.php harus menampilkan label Menunggu Revisi Mahasiswa.');
         $this->assert(is_string($dataTable) && str_contains($dataTable, 'Ditolak Permanen'), 'data-table.php harus menampilkan label Ditolak Permanen.');
+        $this->assert(!str_contains((string) $dataTable, 'Revisi dari Pejabat'), 'data-table.php tidak boleh lagi merender label Revisi dari Pejabat.');
+        $this->assert(!str_contains((string) $dataTable, 'Menunggu Revisi Mahasiswa'), 'data-table.php tidak boleh lagi merender label Menunggu Revisi Mahasiswa.');
 
-        $this->assert(is_string($detailView) && str_contains($detailView, '$isRevisionFromApprover'), 'detail.php harus mendefinisikan $isRevisionFromApprover.');
-        $this->assert(is_string($detailView) && str_contains($detailView, '$canStaffHandle'), 'detail.php harus menggunakan $canStaffHandle untuk membuka kontrol perbaikan & penerusan.');
-        $this->assert(is_string($detailView) && str_contains($detailView, 'Catatan Revisi dari Dosen / Pejabat:'), 'detail.php harus menampilkan banner Catatan Revisi dari Dosen / Pejabat.');
+        $this->assert(is_string($detailView) && !str_contains($detailView, '$isRevisionFromApprover'), 'detail.php tidak boleh lagi menggunakan $isRevisionFromApprover.');
+        $this->assert(str_contains((string) $detailView, 'Alasan Penolakan Permanen:'), 'detail.php harus menampilkan banner Alasan Penolakan Permanen.');
+
+        $this->assert(is_string($rejectModal) && str_contains($rejectModal, 'name="reject_type" value="rejected"'), 'reject-modal.php harus langsung mengirim reject_type=rejected.');
+        $this->assert(!str_contains((string) $rejectModal, 'value="revision_needed"'), 'reject-modal.php tidak boleh lagi memiliki opsi revision_needed.');
+        $this->assert(stripos((string) $rejectModal, 'Minta Revisi') === false, 'reject-modal.php tidak boleh lagi menampilkan opsi Minta Revisi.');
     }
 
     private function assert(bool $condition, string $message): void {
@@ -300,17 +284,7 @@ PHP,
         if (empty($this->cleanupDocIds)) {
             return;
         }
-        $placeholders = implode(',', array_fill(0, count($this->cleanupDocIds), '?'));
-        $this->db->exec("SELECT set_config('signet.allow_maintenance', 'on', false)");
-        try {
-            $this->db->prepare("DELETE FROM notifications WHERE document_id IN ($placeholders)")->execute($this->cleanupDocIds);
-            $this->db->prepare("DELETE FROM audit_logs WHERE document_id IN ($placeholders)")->execute($this->cleanupDocIds);
-            $this->db->prepare("DELETE FROM document_versions WHERE document_id IN ($placeholders)")->execute($this->cleanupDocIds);
-            $this->db->prepare("DELETE FROM document_approval_steps WHERE document_id IN ($placeholders)")->execute($this->cleanupDocIds);
-            $this->db->prepare("DELETE FROM documents WHERE id IN ($placeholders)")->execute($this->cleanupDocIds);
-        } finally {
-            $this->db->exec("SELECT set_config('signet.allow_maintenance', '', false)");
-        }
+        TestDbCleanup::deleteDocuments($this->db, $this->cleanupDocIds);
         $this->cleanupDocIds = [];
     }
 }

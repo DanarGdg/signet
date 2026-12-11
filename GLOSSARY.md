@@ -9,19 +9,31 @@ Pengguna sistem berstatus peserta didik aktif yang berhak mengajukan permohonan 
 _Avoid_: Siswa, pemohon mahasiswa
 
 **Dosen**:
-Tenaga pendidik yang dapat bertindak sebagai pemohon surat dinas, verifikator persetujuan (ACC), maupun pejabat penandatangan digital.
-_Avoid_: Pengajar, guru, pejabat (sebagai role akun)
+Tenaga pendidik yang bernaung pada satu **Unit Akademik** tingkat jurusan sebagai homebase utama dan dapat memiliki **Afiliasi Mengajar** lintas jurusan, serta bertindak sebagai pemohon surat dinas, verifikator persetujuan (ACC), maupun pejabat penandatangan digital melalui **Jabatan Struktural** atau penugasan fungsional dinamis per dokumen.
+_Avoid_: Pengajar, guru, pejabat (sebagai role akun), Dosen Pembimbing (sebagai peran penugasan sistem terpisah), dosen prodi
+
+**Jabatan Struktural**:
+Penugasan kepemimpinan akademik definitif atau pelaksana tugas (seperti Ketua Jurusan, Sekretaris Jurusan, atau Kepala Program Studi) yang diemban oleh seorang **Dosen** pada suatu **Unit Akademik** tingkat jurusan maupun program studi, terpisah dari unit homebase dosen.
+_Avoid_: Role pejabat, posisi akun, jabatan teks bebas
+
+**Afiliasi Mengajar**:
+Keterhubungan **Dosen** pada satu **Unit Akademik** tingkat jurusan sebagai homebase utama serta nol atau lebih jurusan tambahan tempat ia menjalankan tugas pengajaran lintas jurusan.
+_Avoid_: Homebase prodi, penugasan prodi dosen, multi-unit prodi
 
 **Staff TU**:
-Tenaga kependidikan pengelola tata usaha pada tingkat jurusan atau program studi yang memeriksa kelayakan berkas awal dan mengelola administrasi persuratan.
+Tenaga kependidikan pengelola tata usaha pada tingkat jurusan (termasuk bidang keuangan) atau program studi yang memeriksa kelayakan berkas awal dan mengelola administrasi persuratan.
 _Avoid_: Admin, operator, staf administrasi
 
 **Staff TU Jurusan**:
-Tenaga kependidikan pengelola tata usaha pada tingkat jurusan yang berwenang memeriksa berkas dokumen tingkat jurusan dan mengelola persuratan lintas program studi di bawah jurusan terkait. Dalam percakapan operasional sering diistilahkan sebagai "Admin Jurusan".
+Tenaga kependidikan pengelola tata usaha pada tingkat jurusan yang berwenang memeriksa antrean berkas khusus dokumen tingkat jurusan, mengelola master **Jenis Dokumen** jurusan, serta mengawasi **Buku Besar Arsip** dan layanan persuratan di bawah jurusan terkait. Dalam percakapan operasional sering diistilahkan sebagai "Admin Jurusan".
 _Avoid_: Operator jurusan, admin jurusan (sebagai peran sistem)
 
+**Staff TU Keuangan**:
+Tenaga kependidikan pengelola tata usaha bidang keuangan pada tingkat jurusan yang bernaung pada **Unit Akademik** jurusan dengan lingkup pemeriksaan antrean dokumen tingkat jurusan tanpa kewenangan pengelolaan master **Jenis Dokumen**. Dalam kategori layanan operasional diistilahkan sebagai `Admin Keuangan`.
+_Avoid_: Role keuangan (sebagai peran akun terpisah), operator keuangan
+
 **Staff TU Program Studi**:
-Tenaga kependidikan pengelola tata usaha pada tingkat program studi yang berwenang memeriksa berkas dokumen spesifik program studi mahasiswa. Dalam percakapan operasional sering diistilahkan sebagai "Admin Prodi".
+Tenaga kependidikan pengelola tata usaha pada tingkat program studi yang berwenang memeriksa antrean berkas khusus dokumen program studi miliknya. Dalam percakapan operasional sering diistilahkan sebagai "Admin Prodi".
 _Catatan Kompatibilitas_: Label `Admin Prodi` dan `Admin Jurusan` dipertahankan pada `approval_routes.role_label` (**Rute Persetujuan Default**) untuk kompatibilitas tampilan alur dan pengujian.
 _Avoid_: Operator prodi, admin prodi (sebagai peran sistem)
 
@@ -37,10 +49,6 @@ _Avoid_: Pemeriksa berkas (khusus untuk Staff TU)
 **Penandatangan**:
 Peran penugasan pada tahapan akhir persetujuan dokumen yang diemban oleh Dosen atau Pejabat Struktural untuk mengesahkan surat dengan tanda tangan digital resmi.
 _Avoid_: Signer, eksekutor tanda tangan
-
-**Dosen Pembimbing**:
-Peran penugasan fungsional pada Tahapan Persetujuan Dokumen yang diemban oleh Dosen terpilih secara dinamis per dokumen, tanpa terikat jabatan struktural unit akademik.
-_Avoid_: Pembimbing luar alur, dosen bebas, verifikator fungsional
 
 **Subjek Pemohon**:
 Pihak berkepentingan yang namanya diwakili oleh dokumen resmi, mencakup Mahasiswa, Dosen, atau Unit Kelembagaan.
@@ -118,20 +126,16 @@ Tindakan Dosen memindahkan pengajuan dari jalur Pengajuan Langsung ke Dosen ke a
 _Avoid_: Forward ke TU, oper ke TU, eskalasi TU
 
 
-**Revisi Dokumen**:
-Pengembalian berkas dari pemeriksa atau pejabat awal untuk perbaikan isi, lampiran, atau alur persetujuan tanpa menghentikan pengajuan, yang ditindaklanjuti oleh Staff TU atau diteruskan kepada Pembuat Dokumen untuk unggah ulang versi baru.
-_Avoid_: Perbaikan berkas, reupload, re-submit
-
 **Penolakan Dokumen**:
-Keputusan pemeriksa atau pejabat penandatangan untuk menghentikan siklus pengajuan secara permanen dan final disertai alasan penolakan, tanpa opsi unggah ulang.
-_Avoid_: Batal sementara, minta revisi
+Keputusan **Staff TU**, **Verifikator**, atau **Penandatangan** pada setiap tahapan alur persetujuan (termasuk **Pengajuan Langsung ke Dosen**) untuk menghentikan pengajuan secara permanen dan final disertai alasan penolakan, tanpa opsi unggah ulang.
+_Avoid_: Batal sementara, minta revisi, revisi dokumen
 
 **Penarikan Dokumen**:
 Tindakan pembatalan inisiatif pengajuan secara sepihak oleh Pembuat Dokumen sebelum seluruh tahapan persetujuan selesai, yang menghentikan alur proses berikutnya dan memindahkan berkas ke riwayat pengajuan ditarik.
 _Avoid_: Cancel pengajuan, drop dokumen, void pengajuan
 
 **Versi Berkas**:
-Rekaman berkas fisik digital dari draf dokumen yang disimpan secara berurutan dan append-only pada setiap tahapan perbaikan.
+Rekaman berkas fisik digital dari draf dokumen yang disimpan secara berurutan dan append-only pada setiap unggahan awal, perbaikan internal oleh **Staff TU** saat pemeriksaan awal, hingga berkas final bertanda tangan.
 _Avoid_: File draft, riwayat file
 
 **Tiket Permintaan Dosen**:

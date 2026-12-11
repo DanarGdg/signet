@@ -61,8 +61,8 @@ class LecturerAffiliation extends Model {
             throw new \InvalidArgumentException('Pilih hanya unit afiliasi yang masih aktif.');
         }
         foreach ($normalizedUnitIds as $unitId) {
-            if ($primaryUnitId !== $unitId && ($activeUnits[$unitId] ?? null) !== 'jurusan') {
-                throw new \InvalidArgumentException('Afiliasi mengajar tambahan hanya dapat berupa Jurusan aktif.');
+            if (($activeUnits[$unitId] ?? null) !== 'jurusan') {
+                throw new \InvalidArgumentException('Unit homebase dan afiliasi dosen wajib berupa Jurusan aktif.');
             }
         }
 

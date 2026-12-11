@@ -111,7 +111,7 @@ class Issue04DocxMarkerValidationTest
             @unlink($docxPath);
         }
 
-        // 4. Guard JS di _route-builder.php tidak fallback ke {{ttd_kajur}} dan memeriksa aksi sign
+        // 4. Guard JS di _route-builder.php tidak fallback ke {{ttd_kajur}} dan memakai slot bernomor
         $routeBuilder = file_get_contents(BASE_PATH . '/app/Views/staff/document-types/_route-builder.php');
         $this->assertTrue(is_string($routeBuilder), '_route-builder.php harus dapat dibaca.');
         $this->assertTrue(
@@ -119,8 +119,8 @@ class Issue04DocxMarkerValidationTest
             'checkTemplateMismatch() tidak boleh fallback ke {{ttd_kajur}}.'
         );
         $this->assertTrue(
-            str_contains($routeBuilder, 'TTD_MARKER_ROLE_MAP'),
-            '_route-builder.php harus menggunakan DocumentTypeController::TTD_MARKER_ROLE_MAP.'
+            str_contains($routeBuilder, 'syncSignatureSlotSelectors') && str_contains($routeBuilder, 'checkTemplateMismatch'),
+            '_route-builder.php harus memiliki sinkronisasi slot bernomor dan validasi 1-ke-1.'
         );
 
         $editView = file_get_contents(BASE_PATH . '/app/Views/staff/document-types/edit.php');
@@ -134,27 +134,39 @@ class Issue04DocxMarkerValidationTest
             'edit.php tidak boleh menggunakan fallback marker hardcoded.'
         );
 
-        // 5. Validasi sisi server menolak {{ttd_*}} tanpa langkah Tanda Tangan jabatan terkait
+        // 5. Validasi sisi server menegakkan kecocokan ketat 1-ke-1 slot {{ttd_1}} dan menolak token jabatan lama
         $controller = new DocumentTypeController();
         $_SERVER['REQUEST_METHOD'] = 'POST';
         $_POST = [
-            'template_markers' => '{{nomor_surat}}, {{ttd_kaprodi}}',
+            'template_markers' => '{{nomor_surat}}, {{ttd_1}}',
             'workflow_steps' => ['Kaprodi'],
-            'workflow_actions' => ['review'], // hanya Periksa, bukan Tanda Tangan
+            'workflow_actions' => ['verify'], // hanya Verifikasi, bukan Tanda Tangan
         ];
         $err = $controller->validateWorkflowStepsAndMarkers(new Request());
         $this->assertTrue(
-            is_string($err) && str_contains($err, 'Penanda tidak cocok:') && str_contains($err, '{{ttd_kaprodi}}'),
-            'Harus menolak {{ttd_kaprodi}} jika Kaprodi hanya memiliki langkah Periksa.'
+            is_string($err) && str_contains($err, 'Penanda tidak cocok:') && str_contains($err, '{{ttd_1}}'),
+            'Harus menolak {{ttd_1}} jika tidak ada langkah Tanda Tangan.'
         );
 
         $_POST = [
             'template_markers' => '{{nomor_surat}}, {{ttd_kaprodi}}',
             'workflow_steps' => ['Admin Prodi', 'Kaprodi'],
-            'workflow_actions' => ['review', 'sign'],
+            'workflow_actions' => ['verify', 'sign'],
+        ];
+        $errLegacy = $controller->validateWorkflowStepsAndMarkers(new Request());
+        $this->assertTrue(
+            is_string($errLegacy) && str_contains($errLegacy, 'Penanda tidak cocok:') && str_contains($errLegacy, '{{ttd_kaprodi}}'),
+            'Harus menolak penanda berbasis jabatan lama {{ttd_kaprodi}}.'
+        );
+
+        $_POST = [
+            'template_markers' => '{{nomor_surat}}, {{ttd_1}}',
+            'workflow_steps' => ['Admin Prodi', 'Kaprodi'],
+            'workflow_actions' => ['verify', 'sign'],
+            'workflow_markers' => ['', '{{ttd_1}}'],
         ];
         $ok = $controller->validateWorkflowStepsAndMarkers(new Request());
-        $this->assertTrue($ok === null, 'Harus lolos jika Kaprodi memiliki langkah Tanda Tangan (sign).');
+        $this->assertTrue($ok === null, 'Harus lolos jika slot {{ttd_1}} cocok 1-ke-1 dengan langkah Tanda Tangan.');
         $_POST = [];
     }
 }

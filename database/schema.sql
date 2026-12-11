@@ -192,7 +192,7 @@ COMMENT ON COLUMN lecturers.user_id IS 'Relasi ke users.id';
 COMMENT ON COLUMN lecturers.nip IS 'Nomor Induk Pegawai';
 COMMENT ON COLUMN lecturers.nidn IS 'Nomor Induk Dosen Nasional';
 COMMENT ON COLUMN lecturers.name IS 'Nama lengkap beserta gelar akademik';
-COMMENT ON COLUMN lecturers.academic_unit_id IS 'Unit homebase (Jurusan/Prodi)';
+COMMENT ON COLUMN lecturers.academic_unit_id IS 'Unit homebase utama (wajib bertipe Jurusan, ADR 0017)';
 COMMENT ON COLUMN lecturers.position IS 'Jabatan struktural/fungsional';
 COMMENT ON COLUMN lecturers.phone IS 'Nomor kontak dosen';
 
@@ -269,7 +269,7 @@ CREATE INDEX idx_lecturer_affiliations_primary ON lecturer_affiliations (lecture
 
 COMMENT ON TABLE lecturer_affiliations IS 'Pemetaan penugasan dosen ke unit akademik';
 COMMENT ON COLUMN lecturer_affiliations.lecturer_id IS 'Relasi ke lecturers.id';
-COMMENT ON COLUMN lecturer_affiliations.academic_unit_id IS 'Relasi ke academic_units.id';
+COMMENT ON COLUMN lecturer_affiliations.academic_unit_id IS 'Relasi ke academic_units.id (wajib bertipe Jurusan, ADR 0017)';
 COMMENT ON COLUMN lecturer_affiliations.is_primary IS '1 = Unit Homebase Utama, 0 = Afiliasi Sekunder';
 
 -- ----------------------------------------------------------------------------
@@ -419,6 +419,10 @@ CREATE TABLE document_templates (
     document_type_id INT NOT NULL,
     academic_unit_id INT NULL,
     name VARCHAR(150) NOT NULL,
+    category_label VARCHAR(50) NULL CHECK (
+        category_label IS NULL
+        OR category_label IN ('Magang', 'Undangan', 'Peminjaman', 'Kegiatan', 'Internal', 'Keterangan', 'Akademik', 'Umum')
+    ),
     description TEXT NULL,
     file_path VARCHAR(500) NOT NULL,
     version INT NOT NULL DEFAULT 1,
@@ -442,6 +446,7 @@ COMMENT ON TABLE document_templates IS 'Master berkas formulir dan template sura
 COMMENT ON COLUMN document_templates.document_type_id IS 'Relasi ke jenis dokumen';
 COMMENT ON COLUMN document_templates.academic_unit_id IS 'NULL/Jurusan = Global; Prodi = Lokal';
 COMMENT ON COLUMN document_templates.name IS 'Nama formulir template surat';
+COMMENT ON COLUMN document_templates.category_label IS 'Kategori fungsional katalog template (Magang, Undangan, Peminjaman, Kegiatan, Internal, Keterangan, Akademik, Umum)';
 COMMENT ON COLUMN document_templates.description IS 'Petunjuk pengisian template';
 COMMENT ON COLUMN document_templates.file_path IS 'Path berkas template aktif (DOCX/PDF)';
 COMMENT ON COLUMN document_templates.version IS 'Nomor versi aktif saat ini';
@@ -496,6 +501,7 @@ CREATE TABLE approval_routes (
     role_label VARCHAR(100) NOT NULL,
     action_type VARCHAR(20) NOT NULL DEFAULT 'verify' CHECK (action_type IN ('verify', 'sign')),
     assigned_user_id INT NULL,
+    signature_marker VARCHAR(50) NULL,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT fk_approval_routes_type FOREIGN KEY (document_type_id)
         REFERENCES document_types(id) ON DELETE CASCADE ON UPDATE CASCADE,
@@ -513,6 +519,7 @@ COMMENT ON COLUMN approval_routes.role_type IS 'Peran fungsional alur';
 COMMENT ON COLUMN approval_routes.role_label IS 'Label sebutan (Staff TU, Kaprodi, Kajur)';
 COMMENT ON COLUMN approval_routes.action_type IS 'Aksi: ACC atau Tanda Tangan';
 COMMENT ON COLUMN approval_routes.assigned_user_id IS 'Akun dosen/pejabat default (users.id)';
+COMMENT ON COLUMN approval_routes.signature_marker IS 'Slot penanda tanda tangan eksplisit untuk langkah sign (mis. {{ttd_1}}, {{ttd_2}}, {{ttd}})';
 
 -- ----------------------------------------------------------------------------
 -- 16. Dokumen Transaksi Utama
@@ -535,7 +542,6 @@ CREATE TABLE documents (
         'waiting_signature',
         'signed',
         'rejected',
-        'revision_needed',
         'withdrawn'
     )),
     current_step INT NOT NULL DEFAULT 0,
@@ -625,6 +631,7 @@ CREATE TABLE document_approval_steps (
     role_type VARCHAR(20) NOT NULL DEFAULT 'verifikator' CHECK (role_type IN ('staff_tu', 'verifikator', 'penandatangan')),
     role_label VARCHAR(100) NOT NULL,
     action_type VARCHAR(20) NOT NULL DEFAULT 'verify' CHECK (action_type IN ('verify', 'sign')),
+    signature_marker VARCHAR(50) NULL,
     status VARCHAR(20) NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'approved', 'rejected')),
     rejection_reason TEXT NULL,
     decision_note TEXT NULL,
@@ -648,6 +655,7 @@ COMMENT ON COLUMN document_approval_steps.approver_user_id IS 'Akun dosen/pejaba
 COMMENT ON COLUMN document_approval_steps.role_type IS 'Peran alur';
 COMMENT ON COLUMN document_approval_steps.role_label IS 'Label jabatan pejabat (Staff TU, Kaprodi, Kajur)';
 COMMENT ON COLUMN document_approval_steps.action_type IS 'Aksi: ACC atau Tanda Tangan';
+COMMENT ON COLUMN document_approval_steps.signature_marker IS 'Slot penanda tanda tangan eksplisit untuk langkah sign (mis. {{ttd_1}}, {{ttd_2}}, {{ttd}})';
 COMMENT ON COLUMN document_approval_steps.status IS 'Status tahapan ini';
 COMMENT ON COLUMN document_approval_steps.rejection_reason IS 'Alasan penolakan / koreksi revisi jika ditolak';
 COMMENT ON COLUMN document_approval_steps.decision_note IS 'Catatan persetujuan opsional dari verifikator';
@@ -738,6 +746,7 @@ CREATE TABLE permintaan_dosen (
     activity_date DATE NULL,
     needed_by DATE NULL,
     directed_to VARCHAR(150) NULL,
+    target_academic_unit_id INT NULL,
     signer_role VARCHAR(100) NULL,
     requester_note TEXT NULL,
     status VARCHAR(20) NOT NULL DEFAULT 'baru' CHECK (status IN ('baru', 'diproses', 'menunggu_info', 'selesai', 'dialihkan')),
@@ -758,13 +767,16 @@ CREATE TABLE permintaan_dosen (
     CONSTRAINT fk_permintaan_dosen_staff FOREIGN KEY (assigned_staff_id)
         REFERENCES users(id) ON DELETE SET NULL ON UPDATE CASCADE,
     CONSTRAINT fk_permintaan_dosen_related_doc FOREIGN KEY (related_document_id)
-        REFERENCES documents(id) ON DELETE SET NULL ON UPDATE CASCADE
+        REFERENCES documents(id) ON DELETE SET NULL ON UPDATE CASCADE,
+    CONSTRAINT fk_permintaan_dosen_target_unit FOREIGN KEY (target_academic_unit_id)
+        REFERENCES academic_units(id) ON DELETE SET NULL ON UPDATE CASCADE
 );
 
 CREATE INDEX idx_permintaan_dosen_req ON permintaan_dosen (requester_id);
 CREATE INDEX idx_permintaan_dosen_staff ON permintaan_dosen (assigned_staff_id);
 CREATE INDEX idx_permintaan_dosen_status ON permintaan_dosen (status);
 CREATE INDEX idx_permintaan_dosen_related_doc ON permintaan_dosen (related_document_id);
+CREATE INDEX idx_permintaan_dosen_target_unit ON permintaan_dosen (target_academic_unit_id);
 
 COMMENT ON TABLE permintaan_dosen IS 'Tiket permohonan surat dinas dari dosen ke Staff TU (ADR 0007)';
 COMMENT ON COLUMN permintaan_dosen.request_code IS 'Kode tiket (PMT-YYYY-XXXX)';
@@ -778,6 +790,7 @@ COMMENT ON COLUMN permintaan_dosen.purpose IS 'Rincian keperluan lengkap surat';
 COMMENT ON COLUMN permintaan_dosen.activity_date IS 'Tanggal kegiatan dinas';
 COMMENT ON COLUMN permintaan_dosen.needed_by IS 'Batas waktu surat dibutuhkan';
 COMMENT ON COLUMN permintaan_dosen.directed_to IS 'Unit TU tujuan';
+COMMENT ON COLUMN permintaan_dosen.target_academic_unit_id IS 'Unit akademik tujuan penanganan Staff TU (Jurusan/Prodi, ADR 0017)';
 COMMENT ON COLUMN permintaan_dosen.signer_role IS 'Pejabat penandatangan yang diharapkan (Kajur/Kaprodi)';
 COMMENT ON COLUMN permintaan_dosen.requester_note IS 'Catatan tambahan dari dosen pemohon';
 COMMENT ON COLUMN permintaan_dosen.status IS 'Status tiket permintaan';

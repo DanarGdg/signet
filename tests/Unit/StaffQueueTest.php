@@ -7,6 +7,9 @@ use App\Models\Document;
 use Core\Database;
 use PDO;
 use RuntimeException;
+use Tests\Support\TestDbCleanup;
+
+require_once dirname(__DIR__) . '/Support/TestDbCleanup.php';
 
 /**
  * Uji Integrasi Menyeluruh & Verifikasi Bebas Hardcode Antrean Staff TU
@@ -28,8 +31,8 @@ class StaffQueueTest {
     public function runAll(): array {
         $results = [];
         $methods = [
-            'testDocument263ApprovalFlowContainsDosenPembimbing',
-            'testStaffQueueTableRendersDosenPembimbingPillForDoc263',
+            'testCustomApprovalFlowContainsDosen',
+            'testStaffQueueTableRendersDosenPill',
             'testVerificationDetailSeparatesMasterDocumentTypeFromSubject',
             'testVerificationDetailDisablesVersion2ButtonWhenVersionsLessThanTwo',
             'testVerificationDetailDynamicFileSizeCalculationNoHardcoded48KB',
@@ -50,91 +53,93 @@ class StaffQueueTest {
     }
 
     /**
-     * Checklist 2: Verifikasi kolom ALUR pada model & langkah verifikasi memuat Dosen Pembimbing untuk doc #263
+     * Checklist 2: Verifikasi kolom ALUR pada model & langkah verifikasi memuat Dosen
      */
-    public function testDocument263ApprovalFlowContainsDosenPembimbing(): void {
-        // 1. Verifikasi dari getVerificationSteps(263)
-        $steps = $this->documentModel->getVerificationSteps(263);
-        if (empty($steps)) {
-            throw new RuntimeException("Dokumen #263 tidak memiliki tahapan verifikasi pada basis data");
-        }
-
-        $labels = array_map(fn($s) => $s['role_label'] ?? '', $steps);
-        if (!in_array('Dosen Pembimbing', $labels, true)) {
-            throw new RuntimeException("Tahapan verifikasi dokumen #263 harus memuat 'Dosen Pembimbing', ditemukan: " . implode(', ', $labels));
-        }
-
-        // 2. Verifikasi dari eager-loaded getStaffQueue
-        $queueDocs = $this->documentModel->getStaffQueue(2, 'prodi', 'in_progress');
-        if (empty($queueDocs)) {
-            $queueDocs = $this->documentModel->getStaffQueue(1, 'jurusan', 'in_progress');
-        }
-
-        $doc263 = null;
-        foreach ($queueDocs as $doc) {
-            if ((int)$doc['id'] === 263) {
-                $doc263 = $doc;
-                break;
+    public function testCustomApprovalFlowContainsDosen(): void {
+        $docId = TestDbCleanup::createQueueDocWithDosen($this->db, 'T-SQ');
+        try {
+            $steps = $this->documentModel->getVerificationSteps($docId);
+            if (empty($steps)) {
+                throw new RuntimeException("Dokumen uji #{$docId} tidak memiliki tahapan verifikasi pada basis data");
             }
-        }
 
-        if (!$doc263) {
-            throw new RuntimeException("Dokumen #263 tidak ditemukan di antrean in_progress");
-        }
+            $labels = array_map(fn($s) => $s['role_label'] ?? '', $steps);
+            if (!in_array('Dosen', $labels, true)) {
+                throw new RuntimeException("Tahapan verifikasi dokumen uji harus memuat 'Dosen', ditemukan: " . implode(', ', $labels));
+            }
 
-        if (empty($doc263['steps'])) {
-            throw new RuntimeException("Dokumen #263 pada antrean staf tidak memuat array eager-loaded 'steps'");
-        }
+            $queueDocs = $this->documentModel->getStaffQueue(2, 'prodi', 'in_progress');
+            $targetDoc = null;
+            foreach ($queueDocs as $doc) {
+                if ((int) $doc['id'] === $docId) {
+                    $targetDoc = $doc;
+                    break;
+                }
+            }
 
-        $stepLabels = array_map(fn($s) => $s['role_label'] ?? '', $doc263['steps']);
-        if (!in_array('Dosen Pembimbing', $stepLabels, true)) {
-            throw new RuntimeException("Eager-loaded steps dokumen #263 harus memuat 'Dosen Pembimbing', ditemukan: " . implode(', ', $stepLabels));
+            if (!$targetDoc) {
+                throw new RuntimeException("Dokumen uji #{$docId} tidak ditemukan di antrean in_progress");
+            }
+
+            if (empty($targetDoc['steps'])) {
+                throw new RuntimeException("Dokumen uji pada antrean staf tidak memuat array eager-loaded 'steps'");
+            }
+
+            $stepLabels = array_map(fn($s) => $s['role_label'] ?? '', $targetDoc['steps']);
+            if (!in_array('Dosen', $stepLabels, true)) {
+                throw new RuntimeException("Eager-loaded steps dokumen uji harus memuat 'Dosen', ditemukan: " . implode(', ', $stepLabels));
+            }
+        } finally {
+            TestDbCleanup::deleteDocuments($this->db, [$docId]);
         }
     }
 
     /**
-     * Checklist 2: Pengujian memverifikasi kolom ALUR pada tabel antrean merender tahapan "Dosen Pembimbing" untuk dokumen transaksi #263
+     * Checklist 2: Pengujian memverifikasi kolom ALUR pada tabel antrean merender tahapan "Dosen"
      */
-    public function testStaffQueueTableRendersDosenPembimbingPillForDoc263(): void {
+    public function testStaffQueueTableRendersDosenPill(): void {
         $viewPath = BASE_PATH . '/app/Views/components/data-table.php';
         if (!file_exists($viewPath)) {
             throw new RuntimeException("data-table.php tidak ditemukan di {$viewPath}");
         }
 
-        // Ambil data asli doc 263
-        $steps = $this->documentModel->getVerificationSteps(263);
-        $stmt = $this->db->prepare("
-            SELECT d.*, dt.name as document_type_name, m.name as student_name, m.nim as student_nim
-            FROM documents d
-            LEFT JOIN document_types dt ON d.document_type_id = dt.id
-            LEFT JOIN students m ON d.applicant_user_id = m.user_id
-            WHERE d.id = 263
-        ");
-        $stmt->execute();
-        $doc263 = $stmt->fetch(PDO::FETCH_ASSOC);
+        $docId = TestDbCleanup::createQueueDocWithDosen($this->db, 'T-SQ');
+        try {
+            $steps = $this->documentModel->getVerificationSteps($docId);
+            $stmt = $this->db->prepare("
+                SELECT d.*, dt.name as document_type_name, m.name as student_name, m.nim as student_nim
+                FROM documents d
+                LEFT JOIN document_types dt ON d.document_type_id = dt.id
+                LEFT JOIN students m ON d.applicant_user_id = m.user_id
+                WHERE d.id = ?
+            ");
+            $stmt->execute([$docId]);
+            $targetDoc = $stmt->fetch(PDO::FETCH_ASSOC);
 
-        if (!$doc263) {
-            throw new RuntimeException("Dokumen #263 tidak ditemukan di basis data");
-        }
+            if (!$targetDoc) {
+                throw new RuntimeException("Dokumen uji #{$docId} tidak ditemukan di basis data");
+            }
 
-        $doc263['steps'] = $steps;
+            $targetDoc['steps'] = $steps;
 
-        $documents = [$doc263];
-        $currentTab = 'in_progress';
-        $activeTab = 'in_progress';
-        $title = 'Antrean Dokumen';
+            $documents = [$targetDoc];
+            $currentTab = 'in_progress';
+            $activeTab = 'in_progress';
+            $title = 'Antrean Dokumen';
 
-        ob_start();
-        include $viewPath;
-        $html = ob_get_clean();
+            ob_start();
+            include $viewPath;
+            $html = ob_get_clean();
 
-        if (!str_contains($html, 'Dosen Pembimbing')) {
-            throw new RuntimeException("Tabel data-table.php tidak merender badge/pill 'Dosen Pembimbing' untuk dokumen #263");
-        }
+            if (!str_contains($html, 'Dosen')) {
+                throw new RuntimeException("Tabel data-table.php tidak merender badge/pill 'Dosen'");
+            }
 
-        // Verifikasi container alur figma dan status pill (active atau pending)
-        if (!str_contains($html, 'staff-flow-chain-figma') || (!str_contains($html, 'staff-flow-pill-pending') && !str_contains($html, 'staff-flow-pill-active'))) {
-            throw new RuntimeException("Tabel data-table.php tidak memuat komponen pill alur dinamis .staff-flow-chain-figma");
+            if (!str_contains($html, 'staff-flow-chain-figma') || (!str_contains($html, 'staff-flow-pill-pending') && !str_contains($html, 'staff-flow-pill-active'))) {
+                throw new RuntimeException("Tabel data-table.php tidak memuat komponen pill alur dinamis .staff-flow-chain-figma");
+            }
+        } finally {
+            TestDbCleanup::deleteDocuments($this->db, [$docId]);
         }
     }
 
@@ -262,7 +267,7 @@ class StaffQueueTest {
             throw new RuntimeException("Toolbar footer zoom/halaman harus sudah dihapus dari detail.php");
         }
 
-        // Kasus 2: Revisi TU tersedia (v2 non-final oleh staff_tu) -> tab versi dirender aktif
+        // Kasus 2: Revisi TU tersedia (v2 non-final oleh staff_tu) -> selector versi dirender aktif
         $versions[] = [
             'id' => 2,
             'document_id' => 263,
@@ -278,8 +283,8 @@ class StaffQueueTest {
         include $viewPath;
         $html2 = ob_get_clean();
 
-        if (!str_contains($html2, 'tabVersion2') || preg_match('/<button[^>]*id="tabVersion2"[^>]*disabled/i', $html2)) {
-            throw new RuntimeException("Tombol tabVersion2 harus dirender aktif saat revisi TU tersedia");
+        if (!preg_match('/<select[^>]*id="docVersionSelect"[^>]*>.*?<option[^>]*value="2"[^>]*>.*?<\/select>/si', $html2)) {
+            throw new RuntimeException("Selector versi #docVersionSelect harus memuat opsi <option value=\"2\"> saat revisi TU tersedia");
         }
 
         // Kasus 3: Dokumen selesai (signed) -> sub-actions & Ubah Alur tidak dirender
@@ -392,35 +397,42 @@ class StaffQueueTest {
         }
         fclose($fp);
 
-        // Jalankan login untuk mendapatkan sesi staff TU
-        $sessId = $this->httpLoginStaff($baseUrl, 'stafftu@politeknik.ac.id', 'password123');
-        if (empty($sessId)) {
-            throw new RuntimeException("Gagal login sebagai staff TU pada server {$baseUrl}");
-        }
-
-        $targetRoutes = [
-            '/staff/queue',
-            '/staff/queue/needs-review',
-            '/staff/queue/in-progress',
-            '/staff/queue/completed',
-            '/staff/queue/rejected',
-            '/staff/queue/verify/263',
-            '/staff/queue/detail/263',
-        ];
-
-        foreach ($targetRoutes as $route) {
-            $ch = curl_init($baseUrl . $route);
-            curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
-            curl_setopt($ch, CURLOPT_HEADER, true);
-            curl_setopt($ch, CURLOPT_TIMEOUT, 6);
-            curl_setopt($ch, CURLOPT_COOKIE, "PHPSESSID={$sessId}");
-            $response = curl_exec($ch);
-            $statusCode = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
-            curl_close($ch);
-
-            if ($statusCode !== 200) {
-                throw new RuntimeException("Rute {$route} mengembalikan status HTTP {$statusCode}, diharapkan 200 OK");
+        $maxAuditId = (int) $this->db->query('SELECT COALESCE(MAX(id), 0) FROM audit_logs')->fetchColumn();
+        $docId = TestDbCleanup::createQueueDocWithDosen($this->db, 'T-SQ');
+        try {
+            // Jalankan login untuk mendapatkan sesi staff TU
+            $sessId = $this->httpLoginStaff($baseUrl, 'stafftu@politeknik.ac.id', 'password123');
+            if (empty($sessId)) {
+                throw new RuntimeException("Gagal login sebagai staff TU pada server {$baseUrl}");
             }
+
+            $targetRoutes = [
+                '/staff/queue',
+                '/staff/queue/needs-review',
+                '/staff/queue/in-progress',
+                '/staff/queue/completed',
+                '/staff/queue/rejected',
+                '/staff/queue/verify/' . $docId,
+                '/staff/queue/detail/' . $docId,
+            ];
+
+            foreach ($targetRoutes as $route) {
+                $ch = curl_init($baseUrl . $route);
+                curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+                curl_setopt($ch, CURLOPT_HEADER, true);
+                curl_setopt($ch, CURLOPT_TIMEOUT, 6);
+                curl_setopt($ch, CURLOPT_COOKIE, "PHPSESSID={$sessId}");
+                $response = curl_exec($ch);
+                $statusCode = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
+                curl_close($ch);
+
+                if ($statusCode !== 200) {
+                    throw new RuntimeException("Rute {$route} mengembalikan status HTTP {$statusCode}, diharapkan 200 OK");
+                }
+            }
+        } finally {
+            TestDbCleanup::deleteDocuments($this->db, [$docId]);
+            TestDbCleanup::deleteAuditLogsAfter($this->db, $maxAuditId);
         }
     }
 

@@ -26,19 +26,19 @@ INSERT INTO documents (
  1, 'mahasiswa', 1, 2, 'pejabat', 'waiting_signature', 2, 0,
  'storage/templates/template_surat_aktif_jtik.pdf', NULL, NULL, 'Untuk lampiran pendaftaran beasiswa semester genap', '2026-10-22 14:15:00', '2026-10-22 14:15:00'),
 
--- 3. Perlu Revisi (dari Dosen)
+-- 3. Ditolak Permanen (dari Dosen)
 (3, 'PGJ-2026-0117', 'Surat Pengantar Magang', 'Permohonan magang di PT Solusi Cloud', 2,
- 1, 'mahasiswa', 1, 2, 'pejabat', 'revision_needed', 2, 0,
- 'storage/templates/template_pengantar_magang_prodi_TI.pdf', NULL, 'Nama kompetisi dan tanggal pelaksanaan belum sesuai dengan surat undangan penyelenggara. Mohon sesuaikan lalu unggah ulang.', 'Format mohon disesuaikan dengan ketentuan terbaru', '2026-10-20 10:00:00', '2026-10-27 15:30:00'),
+ 1, 'mahasiswa', 1, 2, 'pejabat', 'rejected', 2, 0,
+ 'storage/templates/template_pengantar_magang_prodi_TI.pdf', NULL, 'Nama kompetisi dan tanggal pelaksanaan belum sesuai dengan surat undangan penyelenggara.', 'Format mohon disesuaikan dengan ketentuan terbaru', '2026-10-20 10:00:00', '2026-10-27 15:30:00'),
 
 -- 4. Ditolak Permanen (dari TU/Pejabat)
 (4, 'PGJ-2026-0098', 'Surat Keterangan Mahasiswa Aktif', 'Pengajuan kartu mahasiswa internasional', 1,
  1, 'mahasiswa', 1, 2, 'pejabat', 'rejected', 1, 0,
  'storage/templates/template_surat_aktif_jtik.pdf', NULL, 'Berkas yang diunggah berupa foto dan sulit dibaca. Unggah ulang dalam format PDF yang jelas sesuai template.', 'Diperlukan untuk program exchange', '2026-10-22 08:30:00', '2026-10-22 11:20:00'),
 
--- 5. Perlu Revisi
+-- 5. Ditolak Permanen
 (5, 'PGJ-2026-0084', 'Surat Persetujuan MBKM', 'Persetujuan magang riset laboratorium', 3,
- 1, 'mahasiswa', 1, 2, 'pejabat', 'revision_needed', 2, 0,
+ 1, 'mahasiswa', 1, 2, 'pejabat', 'rejected', 2, 0,
  'storage/templates/template_persetujuan_mbkm_jtik.pdf', NULL, 'Nama mitra kegiatan belum tercantum lengkap pada bagian perihal.', 'Riset semester ganjil', '2026-10-21 13:00:00', '2026-10-25 16:40:00'),
 
 -- 6. Diperiksa TU
@@ -159,96 +159,97 @@ ON CONFLICT (id) DO UPDATE SET file_path = EXCLUDED.file_path;
 
 -- ----------------------------------------------------------------------------
 -- 12. Tahapan Persetujuan Dokumen (Instansiasi Alur Konkret)
--- Approver: user 3 (Kaprodi), user 4 (Kajur), user 5 (Dosen Pembimbing)
+-- Approver: user 3 (Kaprodi), user 4 (Kajur), user 5 (Dosen)
 -- ----------------------------------------------------------------------------
-INSERT INTO document_approval_steps (id, document_id, step_order, approver_user_id, role_type, role_label, action_type, status, rejection_reason, decision_note, action_at) VALUES
+INSERT INTO document_approval_steps (id, document_id, step_order, approver_user_id, role_type, role_label, action_type, signature_marker, status, rejection_reason, decision_note, action_at) VALUES
 -- Dokumen 1 (PGJ-2026-0142: Sedang Diperiksa TU)
-(13, 1, 0, 2, 'staff_tu', 'Staff TU (Pemeriksaan Awal)', 'verify', 'pending', NULL, NULL, NULL),
-(1, 1, 1, 3, 'verifikator', 'Kaprodi', 'verify', 'pending', NULL, NULL, NULL),
-(2, 1, 2, 4, 'penandatangan', 'Kajur', 'sign', 'pending', NULL, NULL, NULL),
+(13, 1, 0, 2, 'staff_tu', 'Staff TU (Pemeriksaan Awal)', 'verify', NULL, 'pending', NULL, NULL, NULL),
+(1, 1, 1, 3, 'verifikator', 'Kaprodi', 'verify', NULL, 'pending', NULL, NULL, NULL),
+(2, 1, 2, 4, 'penandatangan', 'Kajur', 'sign', '{{ttd_1}}', 'pending', NULL, NULL, NULL),
 
 -- Dokumen 2 (PGJ-2026-0153: Menunggu TTD Kajur)
-(14, 2, 0, 2, 'staff_tu', 'Staff TU (Pemeriksaan Awal)', 'verify', 'approved', NULL, 'Berkas lengkap, diteruskan ke Kaprodi', '2026-10-22 15:00:00'),
-(3, 2, 1, 3, 'verifikator', 'Kaprodi', 'verify', 'approved', NULL, 'Dokumen lengkap dan memenuhi syarat beasiswa', '2026-10-23 09:00:00'),
-(4, 2, 2, 4, 'penandatangan', 'Kajur', 'sign', 'pending', NULL, NULL, NULL),
+(14, 2, 0, 2, 'staff_tu', 'Staff TU (Pemeriksaan Awal)', 'verify', NULL, 'approved', NULL, 'Berkas lengkap, diteruskan ke Kaprodi', '2026-10-22 15:00:00'),
+(3, 2, 1, 3, 'verifikator', 'Kaprodi', 'verify', NULL, 'approved', NULL, 'Dokumen lengkap dan memenuhi syarat beasiswa', '2026-10-23 09:00:00'),
+(4, 2, 2, 4, 'penandatangan', 'Kajur', 'sign', '{{ttd_1}}', 'pending', NULL, NULL, NULL),
 
 -- Dokumen 3 (PGJ-2026-0117: Perlu Revisi dari Kaprodi)
-(15, 3, 0, 2, 'staff_tu', 'Staff TU (Pemeriksaan Awal)', 'verify', 'approved', NULL, 'Diteruskan ke Kaprodi', '2026-10-20 11:00:00'),
-(16, 3, 1, 3, 'verifikator', 'Kaprodi', 'verify', 'rejected', 'Nama kompetisi dan tanggal pelaksanaan belum sesuai dengan surat undangan penyelenggara. Mohon sesuaikan lalu unggah ulang.', NULL, '2026-10-27 15:30:00'),
-(17, 3, 2, 4, 'penandatangan', 'Kajur', 'sign', 'pending', NULL, NULL, NULL),
+(15, 3, 0, 2, 'staff_tu', 'Staff TU (Pemeriksaan Awal)', 'verify', NULL, 'approved', NULL, 'Diteruskan ke Kaprodi', '2026-10-20 11:00:00'),
+(16, 3, 1, 3, 'verifikator', 'Kaprodi', 'verify', NULL, 'rejected', 'Nama kompetisi dan tanggal pelaksanaan belum sesuai dengan surat undangan penyelenggara. Mohon sesuaikan lalu unggah ulang.', NULL, '2026-10-27 15:30:00'),
+(17, 3, 2, 4, 'penandatangan', 'Kajur', 'sign', '{{ttd_1}}', 'pending', NULL, NULL, NULL),
 
 -- Dokumen 4 (PGJ-2026-0098: Ditolak di Staff TU)
-(18, 4, 0, 2, 'staff_tu', 'Staff TU (Pemeriksaan Awal)', 'verify', 'rejected', 'Berkas yang diunggah berupa foto dan sulit dibaca. Unggah ulang dalam format PDF yang jelas sesuai template.', NULL, '2026-10-22 11:20:00'),
-(19, 4, 1, 3, 'verifikator', 'Kaprodi', 'verify', 'pending', NULL, NULL, NULL),
-(20, 4, 2, 4, 'penandatangan', 'Kajur', 'sign', 'pending', NULL, NULL, NULL),
+(18, 4, 0, 2, 'staff_tu', 'Staff TU (Pemeriksaan Awal)', 'verify', NULL, 'rejected', 'Berkas yang diunggah berupa foto dan sulit dibaca. Unggah ulang dalam format PDF yang jelas sesuai template.', NULL, '2026-10-22 11:20:00'),
+(19, 4, 1, 3, 'verifikator', 'Kaprodi', 'verify', NULL, 'pending', NULL, NULL, NULL),
+(20, 4, 2, 4, 'penandatangan', 'Kajur', 'sign', '{{ttd_1}}', 'pending', NULL, NULL, NULL),
 
 -- Dokumen 5 (PGJ-2026-0084: Perlu Revisi dari Kaprodi)
-(21, 5, 0, 2, 'staff_tu', 'Staff TU (Pemeriksaan Awal)', 'verify', 'approved', NULL, 'Diteruskan ke Kaprodi', '2026-10-21 14:00:00'),
-(22, 5, 1, 3, 'verifikator', 'Kaprodi', 'verify', 'rejected', 'Nama mitra kegiatan belum tercantum lengkap pada bagian perihal.', NULL, '2026-10-25 16:40:00'),
-(23, 5, 2, 4, 'penandatangan', 'Kajur', 'sign', 'pending', NULL, NULL, NULL),
+(21, 5, 0, 2, 'staff_tu', 'Staff TU (Pemeriksaan Awal)', 'verify', NULL, 'approved', NULL, 'Diteruskan ke Kaprodi', '2026-10-21 14:00:00'),
+(22, 5, 1, 3, 'verifikator', 'Kaprodi', 'verify', NULL, 'rejected', 'Nama mitra kegiatan belum tercantum lengkap pada bagian perihal.', NULL, '2026-10-25 16:40:00'),
+(23, 5, 2, 4, 'penandatangan', 'Kajur', 'sign', '{{ttd_1}}', 'pending', NULL, NULL, NULL),
 
 -- Dokumen 6 (PGJ-2026-0232: Diperiksa TU - Rute Default REC-LOMBA: Staff TU -> Kajur, tanpa Kaprodi)
-(5, 6, 0, 2, 'staff_tu', 'Staff TU (Pemeriksaan Awal)', 'verify', 'pending', NULL, NULL, NULL),
-(6, 6, 1, 4, 'penandatangan', 'Kajur', 'sign', 'pending', NULL, NULL, NULL),
+(5, 6, 0, 2, 'staff_tu', 'Staff TU (Pemeriksaan Awal)', 'verify', NULL, 'pending', NULL, NULL, NULL),
+(6, 6, 1, 4, 'penandatangan', 'Kajur', 'sign', '{{ttd_1}}', 'pending', NULL, NULL, NULL),
 
 -- Dokumen 7 (PGJ-2026-0188: Sedang di Meja Kaprodi)
-(24, 7, 0, 2, 'staff_tu', 'Staff TU (Pemeriksaan Awal)', 'verify', 'approved', NULL, 'Diteruskan ke Kaprodi', '2026-10-21 12:00:00'),
-(7, 7, 1, 3, 'verifikator', 'Kaprodi', 'verify', 'pending', NULL, NULL, NULL),
-(8, 7, 2, 4, 'penandatangan', 'Kajur', 'sign', 'pending', NULL, NULL, NULL),
+(24, 7, 0, 2, 'staff_tu', 'Staff TU (Pemeriksaan Awal)', 'verify', NULL, 'approved', NULL, 'Diteruskan ke Kaprodi', '2026-10-21 12:00:00'),
+(7, 7, 1, 3, 'verifikator', 'Kaprodi', 'verify', NULL, 'pending', NULL, NULL, NULL),
+(8, 7, 2, 4, 'penandatangan', 'Kajur', 'sign', '{{ttd_1}}', 'pending', NULL, NULL, NULL),
 
 -- Dokumen 8 (PGJ-2026-0112: Selesai & Disahkan)
-(25, 8, 0, 2, 'staff_tu', 'Staff TU (Pemeriksaan Awal)', 'verify', 'approved', NULL, 'Berkas lengkap', '2026-10-18 10:00:00'),
-(26, 8, 1, 3, 'verifikator', 'Kaprodi', 'verify', 'approved', NULL, 'Disetujui Kaprodi', '2026-10-19 11:00:00'),
-(27, 8, 2, 4, 'penandatangan', 'Kajur', 'sign', 'approved', NULL, 'Disahkan Kajur', '2026-10-22 16:30:00'),
+(25, 8, 0, 2, 'staff_tu', 'Staff TU (Pemeriksaan Awal)', 'verify', NULL, 'approved', NULL, 'Berkas lengkap', '2026-10-18 10:00:00'),
+(26, 8, 1, 3, 'verifikator', 'Kaprodi', 'verify', NULL, 'approved', NULL, 'Disetujui Kaprodi', '2026-10-19 11:00:00'),
+(27, 8, 2, 4, 'penandatangan', 'Kajur', 'sign', '{{ttd_1}}', 'approved', NULL, 'Disahkan Kajur', '2026-10-22 16:30:00'),
 
 -- Dokumen 9 (PGJ-2026-0095: Selesai & Disahkan)
-(28, 9, 0, 2, 'staff_tu', 'Staff TU (Pemeriksaan Awal)', 'verify', 'approved', NULL, 'Berkas lengkap', '2026-10-15 11:00:00'),
-(29, 9, 1, 3, 'verifikator', 'Kaprodi', 'verify', 'approved', NULL, 'Disetujui Kaprodi', '2026-10-16 10:00:00'),
-(30, 9, 2, 4, 'penandatangan', 'Kajur', 'sign', 'approved', NULL, 'Disahkan Kajur', '2026-10-19 14:00:00'),
+(28, 9, 0, 2, 'staff_tu', 'Staff TU (Pemeriksaan Awal)', 'verify', NULL, 'approved', NULL, 'Berkas lengkap', '2026-10-15 11:00:00'),
+(29, 9, 1, 3, 'verifikator', 'Kaprodi', 'verify', NULL, 'approved', NULL, 'Disetujui Kaprodi', '2026-10-16 10:00:00'),
+(30, 9, 2, 4, 'penandatangan', 'Kajur', 'sign', '{{ttd_1}}', 'approved', NULL, 'Disahkan Kajur', '2026-10-19 14:00:00'),
 
 -- Dokumen 10 (PGJ-2026-0081: Selesai & Disahkan)
-(31, 10, 0, 2, 'staff_tu', 'Staff TU (Pemeriksaan Awal)', 'verify', 'approved', NULL, 'Berkas lengkap', '2026-10-12 12:00:00'),
-(32, 10, 1, 3, 'verifikator', 'Kaprodi', 'verify', 'approved', NULL, 'Disetujui Kaprodi', '2026-10-13 09:00:00'),
-(33, 10, 2, 4, 'penandatangan', 'Kajur', 'sign', 'approved', NULL, 'Disahkan Kajur', '2026-10-16 15:45:00'),
+(31, 10, 0, 2, 'staff_tu', 'Staff TU (Pemeriksaan Awal)', 'verify', NULL, 'approved', NULL, 'Berkas lengkap', '2026-10-12 12:00:00'),
+(32, 10, 1, 3, 'verifikator', 'Kaprodi', 'verify', NULL, 'approved', NULL, 'Disetujui Kaprodi', '2026-10-13 09:00:00'),
+(33, 10, 2, 4, 'penandatangan', 'Kajur', 'sign', '{{ttd_1}}', 'approved', NULL, 'Disahkan Kajur', '2026-10-16 15:45:00'),
 
 -- Dokumen 14 (PGJ-2026-0117-MBKM: Selesai & Disahkan)
-(34, 14, 0, 2, 'staff_tu', 'Staff TU (Pemeriksaan Awal)', 'verify', 'approved', NULL, 'Berkas lengkap', '2026-10-12 09:30:00'),
-(9, 14, 1, 3, 'verifikator', 'Kaprodi', 'verify', 'approved', NULL, 'ACC Prodi', '2026-10-15 10:05:00'),
-(10, 14, 2, 4, 'penandatangan', 'Kajur', 'sign', 'approved', NULL, 'Disahkan', '2026-10-15 14:00:00'),
+(34, 14, 0, 2, 'staff_tu', 'Staff TU (Pemeriksaan Awal)', 'verify', NULL, 'approved', NULL, 'Berkas lengkap', '2026-10-12 09:30:00'),
+(9, 14, 1, 3, 'verifikator', 'Kaprodi', 'verify', NULL, 'approved', NULL, 'ACC Prodi', '2026-10-15 10:05:00'),
+(10, 14, 2, 4, 'penandatangan', 'Kajur', 'sign', '{{ttd_1}}', 'approved', NULL, 'Disahkan', '2026-10-15 14:00:00'),
 
 -- Dokumen 16 (PNJ-TI-2026-0118-DOSEN: Jalur Langsung Dosen)
-(35, 16, 1, 5, 'penandatangan', 'Dosen Pembimbing', 'sign', 'approved', NULL, 'Disetujui dosen pembimbing akademik', '2026-10-12 14:00:00'),
+(35, 16, 1, 5, 'penandatangan', 'Dosen', 'sign', '{{ttd}}', 'approved', NULL, 'Disetujui dosen pembimbing akademik', '2026-10-12 14:00:00'),
 
 -- Dokumen 17 (PGJ-2026-0101: Selesai & Disahkan)
-(36, 17, 0, 2, 'staff_tu', 'Staff TU (Pemeriksaan Awal)', 'verify', 'approved', NULL, 'Berkas lengkap', '2026-10-15 09:00:00'),
-(11, 17, 1, 3, 'verifikator', 'Kaprodi', 'verify', 'approved', NULL, 'Disetujui', '2026-10-15 11:00:00'),
-(12, 17, 2, 4, 'penandatangan', 'Kajur', 'sign', 'approved', NULL, 'Ditandatangani secara digital', '2026-10-16 09:15:00'),
+(36, 17, 0, 2, 'staff_tu', 'Staff TU (Pemeriksaan Awal)', 'verify', NULL, 'approved', NULL, 'Berkas lengkap', '2026-10-15 09:00:00'),
+(11, 17, 1, 3, 'verifikator', 'Kaprodi', 'verify', NULL, 'approved', NULL, 'Disetujui', '2026-10-15 11:00:00'),
+(12, 17, 2, 4, 'penandatangan', 'Kajur', 'sign', '{{ttd_1}}', 'approved', NULL, 'Ditandatangani secara digital', '2026-10-16 09:15:00'),
 
 -- Dokumen 101 (PGJ-2026-0301: Sedang Diperiksa TU Mesin)
-(109, 101, 0, NULL, 'staff_tu', 'Staff TU (Pemeriksaan Awal)', 'verify', 'pending', NULL, NULL, NULL),
-(101, 101, 1, 2201, 'verifikator', 'Kaprodi', 'verify', 'pending', NULL, NULL, NULL),
-(102, 101, 2, 2101, 'penandatangan', 'Kajur', 'sign', 'pending', NULL, NULL, NULL),
+(109, 101, 0, NULL, 'staff_tu', 'Staff TU (Pemeriksaan Awal)', 'verify', NULL, 'pending', NULL, NULL, NULL),
+(101, 101, 1, 2201, 'verifikator', 'Kaprodi', 'verify', NULL, 'pending', NULL, NULL, NULL),
+(102, 101, 2, 2101, 'penandatangan', 'Kajur', 'sign', '{{ttd_1}}', 'pending', NULL, NULL, NULL),
 
 -- Dokumen 102 (PGJ-2026-0302: Sedang di Meja Kaprodi Mesin)
-(110, 102, 0, 1201, 'staff_tu', 'Staff TU (Pemeriksaan Awal)', 'verify', 'approved', NULL, 'Diteruskan ke Kaprodi Mesin', '2026-11-19 11:00:00'),
-(103, 102, 1, 2201, 'verifikator', 'Kaprodi', 'verify', 'pending', NULL, NULL, NULL),
-(104, 102, 2, 2101, 'penandatangan', 'Kajur', 'sign', 'pending', NULL, NULL, NULL),
+(110, 102, 0, 1201, 'staff_tu', 'Staff TU (Pemeriksaan Awal)', 'verify', NULL, 'approved', NULL, 'Diteruskan ke Kaprodi Mesin', '2026-11-19 11:00:00'),
+(103, 102, 1, 2201, 'verifikator', 'Kaprodi', 'verify', NULL, 'pending', NULL, NULL, NULL),
+(104, 102, 2, 2101, 'penandatangan', 'Kajur', 'sign', '{{ttd_1}}', 'pending', NULL, NULL, NULL),
 
 -- Dokumen 103 (PGJ-2026-0303: Menunggu TTD Kajur Elektro)
-(111, 103, 0, 1212, 'staff_tu', 'Staff TU (Pemeriksaan Awal)', 'verify', 'approved', NULL, 'Diteruskan ke Kaprodi Elektro', '2026-11-18 12:00:00'),
-(105, 103, 1, 2212, 'verifikator', 'Kaprodi', 'verify', 'approved', NULL, 'Berkas lengkap dan rekomendasi lomba valid', '2026-11-21 13:45:00'),
-(106, 103, 2, 2103, 'penandatangan', 'Kajur', 'sign', 'pending', NULL, NULL, NULL),
+(111, 103, 0, 1212, 'staff_tu', 'Staff TU (Pemeriksaan Awal)', 'verify', NULL, 'approved', NULL, 'Diteruskan ke Kaprodi Elektro', '2026-11-18 12:00:00'),
+(105, 103, 1, 2212, 'verifikator', 'Kaprodi', 'verify', NULL, 'approved', NULL, 'Berkas lengkap dan rekomendasi lomba valid', '2026-11-21 13:45:00'),
+(106, 103, 2, 2103, 'penandatangan', 'Kajur', 'sign', '{{ttd_1}}', 'pending', NULL, NULL, NULL),
 
 -- Dokumen 104 (PGJ-2026-0304: Selesai Disahkan Kajur Akuntansi)
-(112, 104, 0, 1218, 'staff_tu', 'Staff TU (Pemeriksaan Awal)', 'verify', 'approved', NULL, 'Berkas lengkap', '2026-11-15 10:00:00'),
-(107, 104, 1, 2218, 'verifikator', 'Kaprodi', 'verify', 'approved', NULL, 'Disetujui untuk penempatan magang KAP', '2026-11-17 10:15:00'),
-(108, 104, 2, 2104, 'penandatangan', 'Kajur', 'sign', 'approved', NULL, 'Ditandatangani secara digital oleh Kajur Akuntansi', '2026-11-18 16:30:00')
+(112, 104, 0, 1218, 'staff_tu', 'Staff TU (Pemeriksaan Awal)', 'verify', NULL, 'approved', NULL, 'Berkas lengkap', '2026-11-15 10:00:00'),
+(107, 104, 1, 2218, 'verifikator', 'Kaprodi', 'verify', NULL, 'approved', NULL, 'Disetujui untuk penempatan magang KAP', '2026-11-17 10:15:00'),
+(108, 104, 2, 2104, 'penandatangan', 'Kajur', 'sign', '{{ttd_1}}', 'approved', NULL, 'Ditandatangani secara digital oleh Kajur Akuntansi', '2026-11-18 16:30:00')
 ON CONFLICT (id) DO UPDATE SET
     step_order = EXCLUDED.step_order,
     approver_user_id = EXCLUDED.approver_user_id,
     role_type = EXCLUDED.role_type,
     role_label = EXCLUDED.role_label,
     action_type = EXCLUDED.action_type,
+    signature_marker = EXCLUDED.signature_marker,
     status = EXCLUDED.status,
     rejection_reason = EXCLUDED.rejection_reason,
     decision_note = EXCLUDED.decision_note,

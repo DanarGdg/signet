@@ -12,11 +12,11 @@ use App\Models\StaffSubmission;
 use App\Services\DocumentWorkflow;
 
 /**
- * PengajuanSayaController - Pemantauan dan penarikan pengajuan milik Staff TU sendiri (ADR 0002).
+ * PengajuanSayaController - Pemantauan dan penarikan pengajuan milik Staff TU sendiri (ADR 0002, ADR 0020).
  *
  * Routes:
  *   GET  /staff/pengajuan-saya/dalam-proses → inProgress()
- *   GET  /staff/pengajuan-saya/perlu-revisi → revision()
+ *   GET  /staff/pengajuan-saya/ditolak      → rejected() (alias: /perlu-revisi)
  *   GET  /staff/pengajuan-saya/selesai      → completed()
  *   GET  /staff/pengajuan-saya/ditarik      → withdrawn()
  *   GET  /staff/pengajuan/{id}              → detail()
@@ -44,17 +44,21 @@ class PengajuanSayaController extends Controller {
         ]);
     }
 
-    public function revision(Request $request, Response $response): void {
-        $this->renderPaginatedTab($request, $response, 'perlu_revisi', 'staff.pengajuan-saya.perlu-revisi', [
-            'title'      => 'Pengajuan Saya Perlu Revisi',
-            'breadcrumb' => 'Perlu Revisi',
-            'basePath'   => '/staff/pengajuan-saya/perlu-revisi',
+    public function rejected(Request $request, Response $response): void {
+        $this->renderPaginatedTab($request, $response, 'ditolak', 'staff.pengajuan-saya.perlu-revisi', [
+            'title'      => 'Pengajuan Saya Ditolak',
+            'breadcrumb' => 'Ditolak',
+            'basePath'   => '/staff/pengajuan-saya/ditolak',
             'mapper'     => function (array $doc): array {
                 $doc['date_label']        = $this->formatTanggalIndoPendek($doc['date'] ?? null);
                 $doc['rejected_at_label'] = $this->formatTanggalIndoPanjang($doc['rejected_at'] ?? null);
                 return $doc;
             },
         ]);
+    }
+
+    public function revision(Request $request, Response $response): void {
+        $this->rejected($request, $response);
     }
 
     public function completed(Request $request, Response $response): void {
@@ -150,8 +154,10 @@ class PengajuanSayaController extends Controller {
         }
         $userId = (int) $user['id'];
         $docId  = (int) $id;
+        $ctx    = $this->submissionModel->staffContext($userId);
+        $jurusanUnitIds = $ctx !== null ? (array) ($ctx['jurusan_unit_ids'] ?? []) : [];
 
-        $submission = $this->submissionModel->findSubmissionDetail($docId, $userId);
+        $submission = $this->submissionModel->findSubmissionDetail($docId, $userId, $jurusanUnitIds);
 
         if (!$submission) {
             Flash::set('danger', 'Pengajuan tidak ditemukan.');
@@ -159,16 +165,36 @@ class PengajuanSayaController extends Controller {
             return;
         }
 
+        $isCreator = (bool) ($submission['is_creator'] ?? true);
+        $breadcrumbs = (!$isCreator && !empty($submission['linked_request_id']))
+            ? [
+                'Permintaan Dosen'   => '/staff/permintaan-dosen',
+                'Detail Permintaan'  => '/staff/permintaan-dosen/' . (int) $submission['linked_request_id'],
+                $submission['title'] => null,
+            ]
+            : [
+                'Pengajuan Saya'     => $submission['list_url'],
+                $submission['title'] => null,
+            ];
+
+        $versionModel = new \App\Models\DocumentVersion();
+        $versions = $versionModel->getByDocumentId($docId);
+        $isPartiallySigned = $versionModel->isPartiallySignedForDocument([
+            'id'         => $docId,
+            'raw_status' => $submission['raw_status'] ?? '',
+            'status'     => $submission['status'] ?? '',
+            'file_path'  => $submission['file']['path'] ?? '',
+        ], $versions);
+
         $this->render('staff.pengajuan-saya.detail', [
-            'title'         => $submission['title'],
-            'user'          => $user,
-            'submission'    => $submission,
-            'sidebarActive' => $submission['sidebar'],
-            'breadcrumbs'   => [
-                'Pengajuan Saya'       => $submission['list_url'],
-                $submission['title']   => null,
-            ],
-            'stylesheets'   => ['css/staff-pengajuan-detail.css'],
+            'title'             => $submission['title'],
+            'user'              => $user,
+            'submission'        => $submission,
+            'versions'          => $versions,
+            'isPartiallySigned' => $isPartiallySigned,
+            'sidebarActive'     => $submission['sidebar'],
+            'breadcrumbs'       => $breadcrumbs,
+            'stylesheets'       => ['css/staff-pengajuan-detail.css'],
         ], 'staff');
     }
 

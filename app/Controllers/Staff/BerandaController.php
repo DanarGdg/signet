@@ -23,13 +23,18 @@ class BerandaController extends Controller {
     }
 
     public function index(Request $request, Response $response): void {
-        $userId = (int) Session::get('user_id');
-        $user = $this->userModel->find($userId) ?? Session::get('user') ?? [];
+        $user = $this->requireAuthenticatedRole($request, $response, 'staff_tu');
+        if ($user === null) {
+            return;
+        }
 
+        $userId = (int) ($user['id'] ?? 0);
         $ctx = $this->staffSubmissionModel->staffContext($userId);
-        $unitId = (int) ($ctx['unit_id'] ?? ($user['academic_unit_id'] ?? 2));
+
+        $unitId = (int) ($ctx['unit_id'] ?? ($user['academic_unit_id'] ?? 0));
         $unitType = (string) ($ctx['unit_type'] ?? ($user['academic_unit_type'] ?? 'prodi'));
-        $unitName = (string) ($ctx['unit_name'] ?? ($user['unit_name'] ?? 'Teknik Informatika'));
+        $unitName = trim((string) ($ctx['unit_name'] ?? ($user['unit_name'] ?? '')));
+        $jurusanId = (int) ($ctx['jurusan_id'] ?? (strtolower(trim($unitType)) === 'jurusan' ? $unitId : 0));
         $staffName = (string) ($ctx['name'] ?? ($user['name'] ?? ''));
 
         if ($staffName !== '') {
@@ -39,8 +44,18 @@ class BerandaController extends Controller {
         $user['unit_name'] = $unitName;
         $user['academic_unit_type'] = $unitType;
 
-        $dashboardStats = $this->documentModel->getStaffDashboardStats($unitId, $unitType);
-        $oldestDocuments = $this->documentModel->getOldestStaffQueueDocuments($unitId, $unitType, 5);
+        $dashboardStats = $this->documentModel->getStaffDashboardStats(
+            $unitId,
+            $unitType,
+            $userId,
+            $jurusanId > 0 ? $jurusanId : null
+        );
+        $oldestDocuments = $this->documentModel->getOldestStaffQueueDocuments(
+            $unitId,
+            $unitType,
+            5,
+            $userId
+        );
 
         $stats = [
             ['label' => 'Perlu Diperiksa', 'value' => $dashboardStats['count_checking_staff'], 'icon' => 'icon_clipboard_info.svg'],

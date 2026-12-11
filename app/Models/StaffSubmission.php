@@ -160,7 +160,7 @@ class StaffSubmission extends Model {
     public function documentTypes(array $unitIds): array {
         $units = $unitIds ?: [0];
         $rows  = $this->rows(
-            "SELECT id, name, code, category
+            "SELECT id, name, code, category, requires_letter_number
                FROM document_types
               WHERE is_active = 1
                 AND category = ?
@@ -171,10 +171,11 @@ class StaffSubmission extends Model {
         );
 
         return array_map(static fn(array $r): array => [
-            'id'       => (int) $r['id'],
-            'name'     => (string) $r['name'],
-            'code'     => (string) $r['code'],
-            'category' => (string) $r['category'],
+            'id'                     => (int) $r['id'],
+            'name'                   => (string) $r['name'],
+            'code'                   => (string) $r['code'],
+            'category'               => (string) $r['category'],
+            'requires_letter_number' => (int) ($r['requires_letter_number'] ?? 1),
         ], $rows);
     }
 
@@ -202,28 +203,58 @@ class StaffSubmission extends Model {
     }
 
     /**
-     * Pejabat (dosen) yang boleh dipilih pada alur, dalam cakupan unit.
+     * Pejabat (dosen) yang boleh dipilih pada alur, dalam cakupan unit jurusan induk.
+     * Memprioritaskan jabatan struktural aktif di tabel `positions` dalam cakupan unit,
+     * serta menyertakan dosen lintas jurusan melalui `lecturer_affiliations`.
      */
     public function positionsFor(array $unitIds): array {
         $units = $unitIds ?: [0];
+        $marks = self::marks($units);
+        $params = array_merge($units, $units, $units);
         $rows  = $this->rows(
-            "SELECT l.id, l.user_id, l.name, l.position, l.academic_unit_id, au.name AS unit_name, u.role
+            "SELECT l.id, l.user_id, l.name, l.position,
+                    p.name AS structural_position_name,
+                    COALESCE(p.academic_unit_id, l.academic_unit_id) AS academic_unit_id,
+                    COALESCE(p_au.name, au.name) AS unit_name,
+                    COALESCE(p_au.type, au.type) AS unit_type,
+                    u.role
                FROM lecturers l
                JOIN users u ON u.id = l.user_id
                JOIN academic_units au ON au.id = l.academic_unit_id
+               LEFT JOIN LATERAL (
+                   SELECT pos.id, pos.name, pos.academic_unit_id
+                     FROM positions pos
+                    WHERE pos.lecturer_id = l.id
+                      AND pos.status IN ('definitif', 'plt')
+                      AND pos.academic_unit_id IN ({$marks})
+                    ORDER BY pos.id DESC
+                    LIMIT 1
+               ) p ON TRUE
+               LEFT JOIN academic_units p_au ON p_au.id = p.academic_unit_id
               WHERE u.is_active = 1
-                AND l.academic_unit_id IN (" . self::marks($units) . ")
-              ORDER BY au.type DESC, l.name ASC",
-            $units
+                AND (
+                    l.academic_unit_id IN ({$marks})
+                    OR p.id IS NOT NULL
+                    OR EXISTS (
+                        SELECT 1
+                          FROM lecturer_affiliations la
+                         WHERE la.lecturer_id = l.id
+                           AND la.academic_unit_id IN ({$marks})
+                    )
+                )
+              ORDER BY COALESCE(p_au.type, au.type) DESC, l.name ASC",
+            $params
         );
 
         return array_map(static function (array $r): array {
-            $position = trim((string) ($r['position'] ?? ''));
-            if ($position === '') {
-                $position = 'Dosen';
-            }
+            $position = self::resolveStructuralPositionLabel(
+                (string) ($r['position'] ?? ''),
+                (string) ($r['structural_position_name'] ?? ''),
+                DocumentType::ROLE_DOSEN
+            );
 
-            $isSigner = DocumentType::classifyStructuralRole($position) === 'kajur';
+            $structuralRole = DocumentType::classifyStructuralRole($position);
+            $isSigner = $structuralRole === 'kajur';
 
             return [
                 'id'               => (int) $r['id'],
@@ -234,7 +265,7 @@ class StaffSubmission extends Model {
                 'holder_name'      => (string) $r['name'],
                 'holder_user_id'   => (int) $r['user_id'],
                 'action_hint'      => $isSigner ? 'sign' : 'verify',
-                'marker'           => trim(DocumentType::signatureMarkerForRole($position), '{}'),
+                'is_structural'    => $structuralRole !== null,
             ];
         }, $rows);
     }
@@ -266,7 +297,7 @@ class StaffSubmission extends Model {
 
         $rows = $this->rows(
             "SELECT ar.step_order, ar.role_type, ar.role_label, ar.action_type,
-                    ar.assigned_user_id,
+                    ar.assigned_user_id, ar.signature_marker,
                     l.id AS lecturer_id, l.name AS lecturer_name, l.position AS lecturer_position,
                     l.academic_unit_id AS lecturer_unit_id,
                     au.name AS lecturer_unit,
@@ -280,6 +311,16 @@ class StaffSubmission extends Model {
             [$documentTypeId]
         );
 
+        $signRawMarkers = [];
+        foreach ($rows as $rowItem) {
+            if (($rowItem['action_type'] ?? '') === 'sign') {
+                $signRawMarkers[] = $rowItem['signature_marker'] ?? null;
+            }
+        }
+        $resolvedSignMarkers = DocumentType::assignNumberedSignatureMarkers($signRawMarkers);
+        $signMarkerIdx = 0;
+        $usedLecturerIds = [];
+
         $steps = [];
         foreach ($rows as $r) {
             $assignedUserId = $r['assigned_user_id'] !== null ? (int) $r['assigned_user_id'] : 0;
@@ -287,8 +328,10 @@ class StaffSubmission extends Model {
             $lecturerUnitId = $r['lecturer_unit_id'] !== null ? (int) $r['lecturer_unit_id'] : 0;
             $isActive       = (int) ($r['lecturer_active'] ?? 0) === 1;
             $inScope        = $scopedUnits === null || in_array($lecturerUnitId, $scopedUnits, true);
-            $roleLabelRaw   = (string) ($r['role_label'] ?? '');
-            $needsProdiMatch = $preferredUnitId !== null
+            $roleLabelRaw   = trim((string) ($r['role_label'] ?? ''));
+            $isGenericDosen = strcasecmp($roleLabelRaw, DocumentType::ROLE_DOSEN) === 0;
+            $needsProdiMatch = !$isGenericDosen
+                && $preferredUnitId !== null
                 && $preferredUnitId > 0
                 && $jurusanId !== null
                 && $preferredUnitId !== $jurusanId
@@ -296,13 +339,15 @@ class StaffSubmission extends Model {
                 && $lecturerUnitId !== $preferredUnitId;
 
             if ($lecturerId <= 0 || !$isActive || !$inScope || $needsProdiMatch) {
-                $fallback = $this->resolveFallbackStepLecturer(
-                    $roleLabelRaw,
-                    (string) ($r['role_type'] ?? ''),
-                    $scopedUnits,
-                    $preferredUnitId,
-                    $jurusanId
-                );
+                $fallback = $isGenericDosen
+                    ? $this->resolveFallbackDosenLecturer($scopedUnits, $usedLecturerIds, $preferredUnitId)
+                    : $this->resolveFallbackStepLecturer(
+                        $roleLabelRaw,
+                        (string) ($r['role_type'] ?? ''),
+                        $scopedUnits,
+                        $preferredUnitId,
+                        $jurusanId
+                    );
                 if ($fallback !== null) {
                     $lecturerId             = (int) $fallback['id'];
                     $assignedUserId         = (int) $fallback['user_id'];
@@ -311,14 +356,24 @@ class StaffSubmission extends Model {
                     $r['lecturer_position'] = $fallback['position'];
                     $r['lecturer_unit']     = $fallback['unit_name'];
                 } elseif ($lecturerId <= 0 || !$isActive || !$inScope) {
+                    if (($r['action_type'] ?? '') === 'sign') {
+                        $signMarkerIdx++;
+                    }
                     continue;
                 }
             }
 
-            $label = trim((string) ($r['role_label'] ?? ''));
+            if ($lecturerId > 0) {
+                $usedLecturerIds[] = $lecturerId;
+            }
+
+            $label = $roleLabelRaw;
             if ($label === '') {
                 $label = trim((string) ($r['lecturer_position'] ?? '')) ?: 'Verifikator';
             }
+
+            $isSign = ($r['action_type'] ?? '') === 'sign';
+            $signatureMarker = $isSign ? ($resolvedSignMarkers[$signMarkerIdx++] ?? null) : null;
 
             $steps[] = [
                 'position_id'      => $lecturerId,
@@ -329,14 +384,71 @@ class StaffSubmission extends Model {
                 'academic_unit_id' => $lecturerUnitId,
                 'holder_name'      => (string) ($r['lecturer_name'] ?? ''),
                 'holder_user_id'   => $assignedUserId,
-                'action'           => $r['action_type'] === 'sign' ? 'sign' : 'approve',
-                'action_type'      => $r['action_type'] === 'sign' ? 'sign' : 'verify',
+                'action'           => $isSign ? 'sign' : 'approve',
+                'action_type'      => $isSign ? 'sign' : 'verify',
                 'role_label'       => $label,
-                'marker'           => 'ttd_' . preg_replace('/[^a-z0-9]+/', '_', strtolower($label)),
+                'signature_marker' => $signatureMarker,
             ];
         }
 
         return $steps;
+    }
+
+    /**
+     * Resolusi fallback dosen aktif dalam cakupan jurusan induk untuk langkah berlabel `Dosen`
+     * pada Rute Persetujuan Default, menghindari duplikasi personil bila ada > 1 langkah `Dosen`.
+     *
+     * @param int[]|null $scopedUnits
+     * @param int[] $excludeLecturerIds
+     * @return array<string, mixed>|null
+     */
+    private function resolveFallbackDosenLecturer(
+        ?array $scopedUnits,
+        array $excludeLecturerIds = [],
+        ?int $preferredUnitId = null
+    ): ?array {
+        $sql = "SELECT l.id, l.user_id, l.name, l.position, l.academic_unit_id, au.name AS unit_name
+                  FROM lecturers l
+                  JOIN users u ON u.id = l.user_id
+                  LEFT JOIN academic_units au ON au.id = l.academic_unit_id
+                 WHERE u.is_active = 1";
+        $params = [];
+
+        if ($scopedUnits !== null) {
+            $in = self::marks($scopedUnits);
+            $sql .= " AND (
+                l.academic_unit_id IN ({$in})
+                OR EXISTS (
+                    SELECT 1 FROM lecturer_affiliations la
+                     WHERE la.lecturer_id = l.id
+                       AND la.academic_unit_id IN ({$in})
+                )
+            )";
+            $params = array_merge($params, $scopedUnits, $scopedUnits);
+        }
+
+        if ($excludeLecturerIds !== []) {
+            $sql .= " AND l.id NOT IN (" . self::marks($excludeLecturerIds) . ")";
+            $params = array_merge($params, $excludeLecturerIds);
+        }
+
+        // Prioritaskan dosen non-struktural terlebih dahulu, lalu unit prioritas bila ada
+        $sql .= " ORDER BY CASE
+                    WHEN LOWER(COALESCE(l.position, '')) LIKE '%kajur%'
+                      OR LOWER(COALESCE(l.position, '')) LIKE '%ketua jurusan%'
+                      OR LOWER(COALESCE(l.position, '')) LIKE '%kaprodi%'
+                      OR LOWER(COALESCE(l.position, '')) LIKE '%ketua prodi%'
+                      OR LOWER(COALESCE(l.position, '')) LIKE '%ketua program studi%'
+                      OR LOWER(COALESCE(l.position, '')) LIKE '%sekjur%'
+                      OR LOWER(COALESCE(l.position, '')) LIKE '%sekretaris jurusan%'
+                    THEN 1 ELSE 0 END ASC";
+        if ($preferredUnitId !== null && $preferredUnitId > 0) {
+            $sql .= ", CASE WHEN l.academic_unit_id = ? THEN 0 ELSE 1 END ASC";
+            $params[] = $preferredUnitId;
+        }
+        $sql .= ", l.id ASC LIMIT 1";
+
+        return $this->one($sql, $params);
     }
 
     /**
@@ -362,6 +474,43 @@ class StaffSubmission extends Model {
         $patterns     = $patternsByRole[$roleKey];
         $priorityUnit = $roleKey === 'kaprodi' ? $preferredUnitId : ($jurusanId ?? $preferredUnitId);
 
+        // 1. Prioritaskan tabel positions berdasarkan academic_unit_id penugasan struktural
+        $posLikeClauses = implode(' OR ', array_fill(0, count($patterns), 'LOWER(p.name) LIKE ?'));
+        $posSql = "SELECT l.id, l.user_id, l.name, l.position,
+                          p.name AS structural_position_name,
+                          p.academic_unit_id, au.name AS unit_name
+                     FROM positions p
+                     JOIN lecturers l ON l.id = p.lecturer_id
+                     JOIN users u ON u.id = l.user_id
+                     LEFT JOIN academic_units au ON au.id = p.academic_unit_id
+                    WHERE u.is_active = 1
+                      AND p.status IN ('definitif', 'plt')
+                      AND ({$posLikeClauses})";
+        $posParams = $patterns;
+
+        if ($scopedUnits !== null) {
+            $posSql .= " AND p.academic_unit_id IN (" . self::marks($scopedUnits) . ")";
+            $posParams = array_merge($posParams, $scopedUnits);
+        }
+
+        if ($priorityUnit !== null && $priorityUnit > 0) {
+            $posSql .= " ORDER BY CASE WHEN p.academic_unit_id = ? THEN 0 ELSE 1 END, p.id ASC LIMIT 1";
+            $posParams[] = $priorityUnit;
+        } else {
+            $posSql .= " ORDER BY p.id ASC LIMIT 1";
+        }
+
+        $posHit = $this->one($posSql, $posParams);
+        if ($posHit !== null) {
+            $posHit['position'] = self::resolveStructuralPositionLabel(
+                (string) ($posHit['position'] ?? ''),
+                (string) ($posHit['structural_position_name'] ?? ''),
+                'Dosen'
+            );
+            return $posHit;
+        }
+
+        // 2. Fallback ke kolom teks lecturers.position (termasuk lecturer_affiliations)
         $likeClauses = implode(' OR ', array_fill(0, count($patterns), 'LOWER(l.position) LIKE ?'));
         $sql = "SELECT l.id, l.user_id, l.name, l.position, l.academic_unit_id, au.name AS unit_name
                   FROM lecturers l
@@ -372,8 +521,12 @@ class StaffSubmission extends Model {
         $params = $patterns;
 
         if ($scopedUnits !== null) {
-            $sql .= " AND l.academic_unit_id IN (" . self::marks($scopedUnits) . ")";
-            $params = array_merge($params, $scopedUnits);
+            $marks = self::marks($scopedUnits);
+            $sql .= " AND (l.academic_unit_id IN ({$marks}) OR EXISTS (
+                          SELECT 1 FROM lecturer_affiliations la
+                           WHERE la.lecturer_id = l.id AND la.academic_unit_id IN ({$marks})
+                      ))";
+            $params = array_merge($params, $scopedUnits, $scopedUnits);
         }
 
         if ($priorityUnit !== null && $priorityUnit > 0) {
@@ -384,6 +537,23 @@ class StaffSubmission extends Model {
         }
 
         return $this->one($sql, $params);
+    }
+
+    private static function resolveStructuralPositionLabel(
+        string $lecturerPosition,
+        string $structuralPositionName,
+        string $fallback = 'Dosen'
+    ): string {
+        $lecturerPos = trim($lecturerPosition);
+        $structPos   = trim($structuralPositionName);
+        if ($structPos !== '') {
+            $structRole = DocumentType::classifyStructuralRole($structPos);
+            $lecRole    = DocumentType::classifyStructuralRole($lecturerPos);
+            return ($lecturerPos !== '' && $structRole !== null && $lecRole === $structRole)
+                ? $lecturerPos
+                : $structPos;
+        }
+        return $lecturerPos !== '' ? $lecturerPos : $fallback;
     }
 
     /**
@@ -545,12 +715,14 @@ class StaffSubmission extends Model {
 
             $routeSteps = [];
             foreach (array_values($steps) as $i => $s) {
+                $rawMarker = isset($s['signature_marker']) ? trim((string) $s['signature_marker']) : '';
                 $routeSteps[] = [
                     'step_order'       => $i + 1,
                     'approver_user_id' => isset($s['approver_user_id']) ? (int) $s['approver_user_id'] : null,
                     'role_type'        => $s['role_type'] ?? ($s['action_type'] === 'sign' ? 'penandatangan' : 'verifikator'),
                     'role_label'       => $s['role_label'] ?? 'Pemeriksa',
                     'action_type'      => $s['action_type'] ?? 'verify',
+                    'signature_marker' => $rawMarker !== '' ? $rawMarker : null,
                 ];
             }
 
@@ -607,7 +779,8 @@ class StaffSubmission extends Model {
                 $where .= " AND d.status IN ('in_verification', 'waiting_signature', 'checking_staff', 'draft')";
                 break;
             case 'perlu_revisi':
-                $where .= " AND d.status IN ('revision_needed', 'rejected')";
+            case 'ditolak':
+                $where .= " AND d.status = 'rejected'";
                 break;
             case 'selesai':
                 $where .= " AND d.status = 'signed'";
@@ -818,8 +991,40 @@ class StaffSubmission extends Model {
 
     /**
      * Ambil data lengkap satu pengajuan untuk halaman detail (/staff/pengajuan/{id}).
+     *
+     * Secara default hanya pembuat dokumen (`created_by`) yang diizinkan.
+     * Bila `$colleagueJurusanUnitIds` diberikan (mis. halaman detail read-only untuk rekan Staff TU),
+     * rekan Staff TU dalam cakupan Jurusan induk yang sama juga dapat membuka pengajuan resmi
+     * yang tertaut ke Tiket Permintaan Dosen (`permintaan_dosen.related_document_id`).
+     *
+     * @param int[]|null $colleagueJurusanUnitIds
      */
-    public function findSubmissionDetail(int $id, int $staffUserId): ?array {
+    public function findSubmissionDetail(
+        int $id,
+        int $staffUserId,
+        ?array $colleagueJurusanUnitIds = null
+    ): ?array {
+        $whereClause = 'd.id = ? AND d.created_by = ?';
+        $params = [$id, $staffUserId];
+
+        if ($colleagueJurusanUnitIds !== null) {
+            $units = self::normalizeUnitIds($colleagueJurusanUnitIds);
+            if ($units !== []) {
+                $params = [$id, $staffUserId];
+                $reqPredicate = PermintaanDosen::buildTargetUnitScopePredicate($units, $params, 'pd', 'req_l', null);
+                $whereClause = "d.id = ? AND (
+                    d.created_by = ?
+                    OR EXISTS (
+                        SELECT 1
+                          FROM permintaan_dosen pd
+                          JOIN lecturers req_l ON req_l.user_id = pd.requester_id
+                         WHERE pd.related_document_id = d.id
+                           AND {$reqPredicate}
+                    )
+                )";
+            }
+        }
+
         $d = $this->one(
             "SELECT 
                 d.id,
@@ -850,9 +1055,9 @@ class StaffSubmission extends Model {
             LEFT JOIN students s ON s.user_id = d.applicant_user_id AND d.applicant_type = 'mahasiswa'
             LEFT JOIN lecturers l ON l.user_id = d.applicant_user_id AND d.applicant_type = 'dosen'
             LEFT JOIN staff stf ON stf.user_id = d.created_by
-            WHERE d.id = ? AND d.created_by = ?
+            WHERE {$whereClause}
             LIMIT 1",
-            [$id, $staffUserId]
+            $params
         );
 
         if (!$d) {
@@ -861,11 +1066,21 @@ class StaffSubmission extends Model {
 
         // Ambil versi berkas terbaru
         $ver = $this->one(
-            "SELECT file_path, file_size FROM document_versions WHERE document_id = ? ORDER BY version_number DESC LIMIT 1",
+            "SELECT version_number, file_path, file_size FROM document_versions WHERE document_id = ? ORDER BY version_number DESC LIMIT 1",
             [$id]
         );
-        $filePath = $ver['file_path'] ?? ($d['file_path'] ?? '');
+        $currentVersion = (int) ($ver['version_number'] ?? 1);
+        $filePath = !empty($d['file_path']) ? (string) $d['file_path'] : (string) ($ver['file_path'] ?? '');
         $fileSize = (int) ($ver['file_size'] ?? 48000);
+        if (!empty($d['file_path']) && $d['file_path'] !== ($ver['file_path'] ?? '') && function_exists('resolve_stored_file_path')) {
+            $abs = resolve_stored_file_path((string) $d['file_path']);
+            if ($abs !== null && is_file($abs)) {
+                $sz = @filesize($abs);
+                if ($sz !== false && $sz > 0) {
+                    $fileSize = (int) $sz;
+                }
+            }
+        }
 
         // Ambil langkah-langkah approval
         $steps = $this->rows(
@@ -878,12 +1093,12 @@ class StaffSubmission extends Model {
             [$id]
         );
 
-        // Petakan status view
+        // Petakan status view (ADR-0020: penolakan selalu permanen)
         $viewStatus = match ($d['status']) {
-            'revision_needed', 'rejected' => 'perlu_revisi',
-            'signed'                      => 'selesai',
-            'withdrawn'                   => 'ditarik',
-            default                       => 'dalam_proses',
+            'rejected'  => 'ditolak',
+            'signed'    => 'selesai',
+            'withdrawn' => 'ditarik',
+            default     => 'dalam_proses',
         };
 
         $ownerType = match ($d['applicant_type']) {
@@ -919,6 +1134,8 @@ class StaffSubmission extends Model {
         $signedBy = null;
         $rejectedData = null;
 
+        $defaultRejectionFallback = 'Pengajuan ditolak secara permanen.';
+
         foreach ($steps as $st) {
             $stOrder  = (int) $st['step_order'];
             $stStatus = (string) $st['status'];
@@ -945,7 +1162,7 @@ class StaffSubmission extends Model {
                     'date'   => $this->formatIndoDate($st['action_at'] ?? null, 'short_datetime')
                         ?? $this->formatIndoDate($d['updated_at'] ?? null, 'short_date')
                         ?? '-',
-                    'reason' => $st['rejection_reason'] ?: ($d['rejection_reason'] ?: 'Berkas perlu diperbaiki.'),
+                    'reason' => $st['rejection_reason'] ?: ($d['rejection_reason'] ?: $defaultRejectionFallback),
                 ];
             } elseif ($isStepActive) {
                 $state = 'active';
@@ -954,6 +1171,8 @@ class StaffSubmission extends Model {
             }
 
             if ($viewStatus === 'ditarik' && $stStatus !== 'approved') {
+                $state = 'stopped';
+            } elseif ($viewStatus === 'ditolak' && $stStatus === 'pending') {
                 $state = 'stopped';
             }
 
@@ -967,11 +1186,27 @@ class StaffSubmission extends Model {
             ];
         }
 
-        if ($rejectedData === null && $viewStatus === 'perlu_revisi') {
+        if ($signedBy === null) {
+            $sigRow = $this->one(
+                "SELECT COALESCE(l.position, l.name, u.email, 'Penandatangan') AS signer_label
+                   FROM signatures sig
+                   LEFT JOIN lecturers l ON l.user_id = sig.user_id
+                   LEFT JOIN users u ON u.id = sig.user_id
+                  WHERE sig.document_id = ?
+                  ORDER BY sig.signed_at ASC, sig.id ASC
+                  LIMIT 1",
+                [$id]
+            );
+            if ($sigRow !== null && !empty($sigRow['signer_label'])) {
+                $signedBy = (string) $sigRow['signer_label'];
+            }
+        }
+
+        if ($rejectedData === null && $viewStatus === 'ditolak') {
             $rejectedData = [
                 'by'     => 'Pemeriksa Dokumen',
                 'date'   => $this->formatIndoDate($d['updated_at'] ?? null, 'short_datetime') ?? '-',
-                'reason' => $d['rejection_reason'] ?: 'Berkas perlu diperbaiki.',
+                'reason' => $d['rejection_reason'] ?: $defaultRejectionFallback,
             ];
         }
 
@@ -987,45 +1222,61 @@ class StaffSubmission extends Model {
         $isMass = $this->isMassSubmission($d);
 
         $slug = match ($viewStatus) {
-            'perlu_revisi' => 'perlu-revisi',
-            'selesai'      => 'selesai',
-            'ditarik'      => 'ditarik',
-            default        => 'dalam-proses',
+            'ditolak'   => 'ditolak',
+            'selesai'   => 'selesai',
+            'ditarik'   => 'ditarik',
+            default     => 'dalam-proses',
         };
 
+        $isCreator = ((int) $d['created_by'] === $staffUserId);
+        $linkedReqRow = $this->one(
+            "SELECT id FROM permintaan_dosen WHERE related_document_id = ? ORDER BY id DESC LIMIT 1",
+            [$id]
+        );
+        $linkedRequestId = $linkedReqRow !== null ? (int) $linkedReqRow['id'] : null;
+
+        $listUrl = (!$isCreator && $linkedRequestId !== null)
+            ? '/staff/permintaan-dosen/' . $linkedRequestId
+            : '/staff/pengajuan-saya/' . $slug;
+
         return [
-            'id'              => (int) $d['id'],
-            'status'          => $viewStatus,
-            'title'           => $d['title'],
-            'code'            => $d['code'],
-            'mass'            => $isMass,
-            'submitted_label' => $this->formatIndoDate($d['created_at'] ?? null, 'long_date') ?? '-',
-            'file'            => [
+            'id'                => (int) $d['id'],
+            'is_creator'        => $isCreator,
+            'linked_request_id' => $linkedRequestId,
+            'status'            => $viewStatus,
+            'raw_status'        => (string) $d['status'],
+            'version_number'    => $currentVersion,
+            'next_version'      => $currentVersion + 1,
+            'title'             => $d['title'],
+            'code'              => $d['code'],
+            'mass'              => $isMass,
+            'submitted_label'   => $this->formatIndoDate($d['created_at'] ?? null, 'long_date') ?? '-',
+            'file'              => [
                 'name' => basename($filePath),
                 'size' => round($fileSize / 1024) . ' KB',
                 'path' => $filePath,
             ],
-            'template'        => $d['document_type_name'],
-            'jenis'           => $jenis,
-            'atas_nama'       => $atasNama,
-            'diajukan_oleh'   => $staffName,
-            'nomor_sah'       => $d['official_no'],
-            'active'          => [
+            'template'          => $d['document_type_name'],
+            'jenis'             => $jenis,
+            'atas_nama'         => $atasNama,
+            'diajukan_oleh'     => $staffName,
+            'nomor_sah'         => $d['official_no'],
+            'active'            => [
                 'name'   => $activeApproverName,
                 'action' => $activeAction,
             ],
-            'steps'           => $timelineSteps,
-            'final'           => [
+            'steps'             => $timelineSteps,
+            'final'             => [
                 'label' => 'Selesai & Terbit',
                 'sub'   => 'Dokumen resmi siap untuk diunduh',
                 'state' => $viewStatus === 'selesai' ? 'done' : 'pending',
                 'date'  => $viewStatus === 'selesai' ? $this->formatIndoDate($d['updated_at'] ?? null, 'short_datetime') : null,
             ],
-            'signed_by'       => $signedBy,
-            'rejected'        => $rejectedData,
-            'withdrawn'       => $withdrawnData,
-            'sidebar'         => $slug,
-            'list_url'        => '/staff/pengajuan-saya/' . $slug,
+            'signed_by'         => $signedBy,
+            'rejected'          => $rejectedData,
+            'withdrawn'         => $withdrawnData,
+            'sidebar'           => $isCreator ? $slug : 'permintaan-dosen',
+            'list_url'          => $listUrl,
         ];
     }
 
@@ -1043,7 +1294,7 @@ class StaffSubmission extends Model {
         $doc = $this->one(
             "SELECT id, title, document_type_id, applicant_type, applicant_user_id, notes
                FROM documents
-              WHERE id = ? AND created_by = ? AND status IN ('revision_needed', 'rejected', 'withdrawn')
+              WHERE id = ? AND created_by = ? AND status IN ('rejected', 'withdrawn')
               LIMIT 1",
             [$documentId, $staffUserId]
         );
@@ -1219,13 +1470,16 @@ class StaffSubmission extends Model {
                 throw new \RuntimeException('pejabat alur tidak tersedia dalam cakupan unit Anda.');
             }
 
+            $actionType = (string) $step['action_type'];
+            $rawMarker = isset($step['signature_marker']) ? strtolower(trim((string) $step['signature_marker'])) : '';
             $resolvedSteps[] = [
                 'step_order'       => (int) $step['step_order'],
                 'position_id'      => (int) $position['id'],
                 'approver_user_id' => (int) $position['holder_user_id'],
                 'role_type'        => (string) $step['role_type'],
                 'role_label'       => (string) $position['short_role'],
-                'action_type'      => (string) $step['action_type'],
+                'action_type'      => $actionType,
+                'signature_marker' => ($actionType === 'sign' && $rawMarker !== '') ? $rawMarker : null,
             ];
         }
 
@@ -1277,6 +1531,70 @@ class StaffSubmission extends Model {
         }
 
         return $grouped;
+    }
+
+    /**
+     * Memastikan Tiket Permintaan Dosen ada dan berasal dari dosen dalam cakupan Jurusan Staff TU.
+     *
+     * @param int[] $jurusanUnitIds
+     */
+    public function isAuthorizedLecturerRequest(int $requestId, array $jurusanUnitIds): bool {
+        if ($requestId <= 0) {
+            return false;
+        }
+
+        $units = array_values(array_unique(array_filter(
+            array_map('intval', $jurusanUnitIds),
+            static fn(int $id): bool => $id > 0
+        )));
+        if ($units === []) {
+            return false;
+        }
+
+        $params = [$requestId];
+        $reqPredicate = PermintaanDosen::buildTargetUnitScopePredicate($units, $params, 'pd', 'l', null);
+        $row = $this->one(
+            "SELECT pd.id
+               FROM permintaan_dosen pd
+               JOIN lecturers l ON l.user_id = pd.requester_id
+              WHERE pd.id = ?
+                AND {$reqPredicate}
+              LIMIT 1",
+            $params
+        );
+
+        return $row !== null;
+    }
+
+    /**
+     * Memverifikasi bahwa prefilled_file_path terdaftar sebagai Lampiran Permintaan Dosen
+     * milik tiket yang sah dalam cakupan Jurusan Staff TU, lalu mengembalikan path kanonik DB.
+     *
+     * @param int[] $jurusanUnitIds
+     */
+    public function findAuthorizedRequestAttachmentPath(
+        int $requestId,
+        string $requestedPath,
+        array $jurusanUnitIds
+    ): ?string {
+        $normalizedRequested = ltrim(str_replace('\\', '/', trim($requestedPath)), '/');
+        if ($normalizedRequested === '' || !$this->isAuthorizedLecturerRequest($requestId, $jurusanUnitIds)) {
+            return null;
+        }
+
+        $rows = $this->rows(
+            'SELECT file_path FROM lampiran_permintaan_dosen WHERE request_id = ?',
+            [$requestId]
+        );
+        foreach ($rows as $row) {
+            $storedPath = (string) ($row['file_path'] ?? '');
+            $normalizedStored = ltrim(str_replace('\\', '/', trim($storedPath)), '/');
+            if ($normalizedStored !== '' && hash_equals($normalizedStored, $normalizedRequested)) {
+                return $storedPath;
+            }
+        }
+
+        return null;
     }
 
     /**

@@ -38,6 +38,7 @@ $signerName = is_array($user ?? null)
 $signerPosition = is_array($user ?? null)
     ? ($user['lecturer_position'] ?? $user['position'] ?? ($doc['role'] ?? ''))
     : (is_object($user ?? null) ? ($user->lecturer_position ?? $user->position ?? ($doc['role'] ?? '')) : ($doc['role'] ?? ''));
+$hasPin = is_array($user ?? null) ? !empty($user['pin_hash']) : !empty($user->pin_hash ?? null);
 ?>
 <div class="dptd-page" data-dptd-mode="<?= e($mode) ?>">
 
@@ -52,6 +53,13 @@ $signerPosition = is_array($user ?? null)
         <div class="dptd-flash is-error" role="alert">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
             <span><?= e($flashError) ?></span>
+        </div>
+    <?php endif; ?>
+
+    <?php if (!$hasPin): ?>
+        <div class="dptd-flash is-error" role="alert">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+            <span>PIN keamanan Anda belum diatur atau telah direset. Silakan buat PIN baru di <a href="<?= e(base_url('/dosen/pengaturan/keamanan-pin')) ?>">Pengaturan &gt; Keamanan PIN</a> sebelum menyetujui atau menandatangani dokumen.</span>
         </div>
     <?php endif; ?>
 
@@ -83,26 +91,25 @@ $signerPosition = is_array($user ?? null)
     <!-- Kartu Berkas & Preview (Frame 168 / Frame 443 di Figma) -->
     <?php
         $versions = $versions ?? [];
-        $dosenVersionOptions = \App\Models\DocumentVersion::formatVersionOptions($versions);
-        $dosenActiveVer = !empty($versions) ? $versions[0] : null;
+        $isPartiallySigned = !empty($isPartiallySigned);
+        $dosenVersionOptions = \App\Models\DocumentVersion::buildVersionSelectorOptions($versions, $isPartiallySigned, $doc);
+        $dosenActiveVer = (!$isPartiallySigned && !empty($versions)) ? $versions[0] : null;
         $dosenActiveVerNum = (int) ($dosenActiveVer['version_number'] ?? $dosenActiveVer['version_no'] ?? 1);
-        $dosenFileName = !empty($dosenActiveVer['file_path']) ? basename((string) $dosenActiveVer['file_path']) : (($doc['title'] ?? 'dokumen') . '.pdf');
-        $dosenFileSizeText = $dosenActiveVer ? format_file_size((int) resolve_document_file_size($doc, $dosenActiveVer)) : '48 KB';
+        $dosenSelectedVal = $isPartiallySigned ? 'current' : (string) $dosenActiveVerNum;
+        $dosenActiveRawPath = !empty($dosenActiveVer['file_path']) ? (string) $dosenActiveVer['file_path'] : (string) ($doc['file_path'] ?? '');
+        $dosenFileName = $dosenActiveRawPath !== '' ? basename($dosenActiveRawPath) : (($doc['title'] ?? 'dokumen') . '.pdf');
+        $resolvedDosenSize = (int) resolve_document_file_size($doc, $dosenActiveVer);
+        $dosenFileSizeText = $resolvedDosenSize > 0 ? format_file_size($resolvedDosenSize) : '48 KB';
         $dosenBaseFileUrl = base_url($fileUrl ?? '');
-        $dosenDefaultPdfSrc = !empty($versions)
-            ? $dosenBaseFileUrl . '?v=' . $dosenActiveVerNum . '#toolbar=1&navpanes=0'
-            : $dosenBaseFileUrl . '#toolbar=1&navpanes=0';
-        $dosenVersionMap = [];
-        foreach ($dosenVersionOptions as $opt) {
-            $vNo = (int) $opt['version_number'];
-            $vPath = (string) ($opt['file_path'] ?? '');
-            $vSize = (int) ($opt['file_size'] ?? 0);
-            $dosenVersionMap[$vNo] = [
-                'url'  => $dosenBaseFileUrl . '?v=' . $vNo . '#toolbar=1&navpanes=0',
-                'name' => $vPath !== '' ? basename($vPath) : $dosenFileName,
-                'size' => '· ' . ($vSize > 0 ? format_file_size($vSize) : $dosenFileSizeText),
-            ];
-        }
+        $dosenDefaultPdfSrc = $dosenBaseFileUrl . '#toolbar=1&navpanes=0';
+        $dosenVersionMap = \App\Models\DocumentVersion::buildVersionPreviewMap(
+            $dosenVersionOptions,
+            $doc,
+            static fn(bool $isPartial, int $vNo): string => ($isPartial ? $dosenBaseFileUrl : $dosenBaseFileUrl . '?v=' . $vNo) . '#toolbar=1&navpanes=0',
+            static fn(bool $isPartial, int $vNo): string => ($isPartial ? $dosenBaseFileUrl : $dosenBaseFileUrl . '?v=' . $vNo) . '#toolbar=1&navpanes=0',
+            $dosenFileName,
+            $dosenFileSizeText
+        );
     ?>
     <section class="dptd-file-card" aria-label="Pratinjau dokumen">
         <div class="dptd-file-header">
@@ -116,9 +123,10 @@ $signerPosition = is_array($user ?? null)
             </div>
             <?php if (count($dosenVersionOptions) > 1): ?>
                 <div class="dptd-version-select-wrap">
-                    <select id="dosenDocVersionSelect" class="dptd-version-select" onchange="switchDosenDocVersion(Number(this.value))" aria-label="Pilih versi dokumen">
+                    <select id="dosenDocVersionSelect" class="dptd-version-select" onchange="switchDosenDocVersion(this.value)" aria-label="Pilih versi dokumen">
                         <?php foreach ($dosenVersionOptions as $opt): ?>
-                            <option value="<?= (int) $opt['version_number'] ?>" <?= (int) $opt['version_number'] === $dosenActiveVerNum ? 'selected' : '' ?>>
+                            <?php $optVal = (string) ($opt['value'] ?? $opt['version_number']); ?>
+                            <option value="<?= e($optVal) ?>" <?= $optVal === $dosenSelectedVal ? 'selected' : '' ?>>
                                 <?= e($opt['label']) ?>
                             </option>
                         <?php endforeach; ?>
@@ -140,7 +148,7 @@ $signerPosition = is_array($user ?? null)
         <script>
         const dosenDocVersionMap = <?= json_encode($dosenVersionMap, JSON_UNESCAPED_SLASHES) ?>;
         function switchDosenDocVersion(ver) {
-            const meta = dosenDocVersionMap[ver];
+            const meta = dosenDocVersionMap[String(ver)];
             if (!meta) return;
             const iframe = document.getElementById('dosenDocPreviewIframe');
             if (iframe && meta.url) {
@@ -392,6 +400,16 @@ $signerPosition = is_array($user ?? null)
             Anda <?= $isAcc ? 'menyetujui' : 'menandatangani' ?> sebagai <strong><?= e($signerName) ?></strong><?= $signerPosition ? ', ' . e($signerPosition) : '' ?>.
         </p>
 
+        <?php if (!$hasPin): ?>
+            <div class="dptd-flash is-error" role="alert">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+                <span>PIN Anda belum diatur atau telah direset. Silakan buat PIN 6 digit baru terlebih dahulu di halaman Keamanan PIN.</span>
+            </div>
+            <div class="dptd-modal-actions">
+                <button type="button" class="dptd-btn dptd-btn--pin-cancel" data-close-modal>Batal</button>
+                <a href="<?= e(base_url('/dosen/pengaturan/keamanan-pin')) ?>" class="dptd-btn dptd-btn--primary">Atur PIN Baru</a>
+            </div>
+        <?php else: ?>
         <form class="dptd-pin-form" method="post" action="<?= e(base_url('/dosen/perlu-tindakan/' . str_replace('_', '-', $mode) . '/' . (int) $doc['id'] . '/tindakan')) ?>">
             <?= csrf_field() ?>
             <input type="hidden" name="action" value="<?= e($mainAction) ?>">
@@ -421,6 +439,7 @@ $signerPosition = is_array($user ?? null)
                 </button>
             </div>
         </form>
+        <?php endif; ?>
     </section>
 </div>
 
@@ -454,26 +473,15 @@ $signerPosition = is_array($user ?? null)
 
         <form method="post" action="<?= e(base_url('/dosen/perlu-tindakan/' . str_replace('_', '-', $mode) . '/' . (int) $doc['id'] . '/tindakan')) ?>">
             <?= csrf_field() ?>
+            <input type="hidden" name="action" value="reject">
 
-            <?php $canRequestRevision = (bool) ($doc['can_request_revision'] ?? true); ?>
-            <div class="dptd-quick-header">PILIH KEPUTUSAN</div>
             <div class="dptd-decision-options" style="display:flex;gap:10px;margin-bottom:14px;">
-                <?php if ($canRequestRevision): ?>
-                <label class="dptd-decision-option" style="flex:1;display:flex;align-items:flex-start;gap:8px;padding:10px;border:1px solid #d1d5db;border-radius:8px;cursor:pointer;">
-                    <input type="radio" name="action" value="revision" checked style="margin-top:3px;">
+                <div class="dptd-decision-option" style="flex:1;display:flex;align-items:flex-start;gap:8px;padding:10px 12px;border:1px solid #fecaca;border-radius:8px;background:#fef2f2;">
                     <span>
-                        <strong style="display:block;font-size:13px;">Minta Revisi</strong>
-                        <small style="color:#6b7280;font-size:12px;">Kembalikan ke Staff TU untuk revisi dokumen.</small>
+                        <strong style="display:block;font-size:13px;color:#991b1b;">Tolak Permanen</strong>
+                        <small style="color:#b91c1c;font-size:12px;">Pengajuan akan dihentikan secara permanen dan final tanpa opsi unggah ulang.</small>
                     </span>
-                </label>
-                <?php endif; ?>
-                <label class="dptd-decision-option" style="flex:1;display:flex;align-items:flex-start;gap:8px;padding:10px;border:1px solid #d1d5db;border-radius:8px;cursor:pointer;">
-                    <input type="radio" name="action" value="reject" <?= !$canRequestRevision ? 'checked' : '' ?> style="margin-top:3px;">
-                    <span>
-                        <strong style="display:block;font-size:13px;">Tolak Permanen</strong>
-                        <small style="color:#6b7280;font-size:12px;">Hentikan pengajuan secara final (tidak dapat diajukan ulang).</small>
-                    </span>
-                </label>
+                </div>
             </div>
 
             <div class="dptd-quick-header">PILIH CEPAT</div>

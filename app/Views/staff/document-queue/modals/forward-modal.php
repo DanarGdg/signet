@@ -86,6 +86,75 @@
                     </div>
                 </div>
 
+                <!-- Kriteria Kelayakan Berkas Awal (Dipindahkan dari halaman detail ke Modal Teruskan) -->
+                <div id="forwardModalChecklistSection" style="background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 8px; padding: 14px 16px; margin-bottom: 16px;">
+                    <div class="card-header-flex" style="margin-bottom: 12px;">
+                        <h4 style="font-size: 14px; font-weight: 600; color: #064559; margin: 0;">Kriteria Kelayakan Berkas Awal <span style="color: #DC2626;">*</span></h4>
+                        <span class="checklist-badge-figma" id="checklistBadge" style="background: #FEF3C7; color: #D97706;">0/3 Terpenuhi</span>
+                    </div>
+
+                    <div class="checklist-clean-list">
+                        <label class="checklist-clean-item" for="chk1">
+                            <input type="checkbox" class="checklist-clean-checkbox" id="chk1" name="eligibility_criteria[]" value="template_format" onchange="updateChecklistCount()">
+                            <div class="checklist-clean-box">
+                                <svg width="12" height="10" viewBox="0 0 12 10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                    <polyline points="1.5 5 4.5 8 10.5 2"></polyline>
+                                </svg>
+                            </div>
+                            <div class="checklist-clean-content">
+                                <div class="checklist-clean-title">Format &amp; isi surat sesuai template institusi</div>
+                                <div class="checklist-clean-desc">Menggunakan kop resmi PNJ dan format baku program studi.</div>
+                            </div>
+                        </label>
+
+                        <label class="checklist-clean-item" for="chk2">
+                            <input type="checkbox" class="checklist-clean-checkbox" id="chk2" name="eligibility_criteria[]" value="applicant_data" onchange="updateChecklistCount()">
+                            <div class="checklist-clean-box">
+                                <svg width="12" height="10" viewBox="0 0 12 10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                    <polyline points="1.5 5 4.5 8 10.5 2"></polyline>
+                                </svg>
+                            </div>
+                            <div class="checklist-clean-content">
+                                <div class="checklist-clean-title">Data pemohon &amp; perihal surat valid</div>
+                                <div class="checklist-clean-desc">NIM Mahasiswa terdaftar aktif di PDDikti semester ini.</div>
+                            </div>
+                        </label>
+
+                        <label class="checklist-clean-item" for="chk3">
+                            <input type="checkbox" class="checklist-clean-checkbox" id="chk3" name="eligibility_criteria[]" value="system_markers" onchange="updateChecklistCount()">
+                            <div class="checklist-clean-box">
+                                <svg width="12" height="10" viewBox="0 0 12 10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                    <polyline points="1.5 5 4.5 8 10.5 2"></polyline>
+                                </svg>
+                            </div>
+                            <div class="checklist-clean-content">
+                                <div class="checklist-clean-title">Penanda sistem terdeteksi lengkap</div>
+                                <div class="checklist-clean-desc">Penanda sistem nomor, tanda tangan, dan QR terpetakan.</div>
+                            </div>
+                        </label>
+                    </div>
+
+                    <div class="inspector-notes-group" style="margin-top: 12px;">
+                        <label for="inspectorNotes" class="inspector-notes-label">Catatan pemeriksa (opsional)</label>
+                        <textarea
+                            id="inspectorNotes"
+                            class="inspector-notes-textarea"
+                            rows="2"
+                            oninput="syncInspectorNoteToForwardModal()"
+                            placeholder="Contoh: format tanggal sudah dirapikan."></textarea>
+                    </div>
+                </div>
+
+                <!-- Alert Validasi Penanda / Personil (Issue 06) -->
+                <div id="forwardModalValidationAlert" style="display: none; background: #FEF2F2; border: 1px solid #FCA5A5; border-radius: 8px; padding: 12px 14px; margin-bottom: 14px; align-items: flex-start; gap: 10px; color: #991B1B; font-size: 13px; line-height: 1.45;">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#DC2626" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink: 0; margin-top: 1px;">
+                        <circle cx="12" cy="12" r="10"></circle>
+                        <line x1="12" y1="8" x2="12" y2="12"></line>
+                        <line x1="12" y1="16" x2="12.01" y2="16"></line>
+                    </svg>
+                    <span id="forwardModalValidationText"></span>
+                </div>
+
                 <!-- Info Alert Banner dengan Icon Lonceng (Frame 521 #236:440) -->
                 <div style="background: #E6F4F8; border: 1px solid rgba(12, 125, 158, 0.3); border-radius: 8px; padding: 12px 14px; display: flex; align-items: center; gap: 10px; color: #064559; font-size: 13px; line-height: 1.4;">
                     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#0C7D9E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink: 0;">
@@ -99,7 +168,7 @@
             <!-- Footer Actions (Frame 521 #236:445) -->
             <div class="staff-modal-footer" style="background: transparent; border-top: 1px solid #E6EBF2; padding: 16px 24px; gap: 14px;">
                 <button type="button" class="btn-staff-text-cancel" onclick="closeModal('modal-forward-doc')" style="background: none; border: none; font-size: 15px; color: #5B6B82; cursor: pointer; padding: 8px 12px; font-weight: 500;">Batal</button>
-                <button type="submit" class="btn-staff-submit-primary" id="btnSubmitForward" style="background: #0C7D9E; border: none; border-radius: 8px; padding: 10px 22px; font-size: 15px; font-weight: 600; color: #FFFFFF; display: inline-flex; align-items: center; gap: 8px; cursor: pointer; box-shadow: 0px 1px 2px rgba(0, 0, 0, 0.05);">
+                <button type="submit" class="btn-staff-submit-primary" id="btnSubmitForward" disabled style="background: #0C7D9E; border: none; border-radius: 8px; padding: 10px 22px; font-size: 15px; font-weight: 600; color: #FFFFFF; display: inline-flex; align-items: center; gap: 8px; box-shadow: 0px 1px 2px rgba(0, 0, 0, 0.05);">
                     <span>Teruskan</span>
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
                         <line x1="5" y1="12" x2="19" y2="12"></line>

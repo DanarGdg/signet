@@ -10,6 +10,8 @@ use App\Helpers\FileUpload;
 use App\Helpers\Flash;
 use App\Helpers\Session;
 use App\Helpers\SubmissionIdempotency;
+use App\Models\DocumentType;
+use App\Models\PermintaanDosen;
 use App\Models\StaffSubmission;
 
 /**
@@ -82,15 +84,21 @@ class SubmissionController extends Controller {
             }
         }
 
-        // Deteksi parameter from_request dari tiket permohonan dosen (Issue 03 / ADR 0007)
-        $fromRequestId = (int) ($request->input('from_request') ?? $request->query('from_request', 0));
+        // Deteksi parameter from_request dari Tiket Permintaan Dosen (ADR-0007, isolasi Jurusan induk & status aktif)
+        $rawFromRequest = $request->input('from_request') ?? $request->query('from_request', $old['from_request_id'] ?? 0);
+        $fromRequestId = is_numeric($rawFromRequest) ? (int) $rawFromRequest : 0;
         $requestTicket = null;
         $prefilledFile = null;
 
         if ($fromRequestId > 0) {
-            $reqModel = new \App\Models\PermintaanDosen();
-            $requestTicket = $reqModel->getDetail($fromRequestId);
-            if ($requestTicket) {
+            $reqModel = new PermintaanDosen();
+            $candidateTicket = $reqModel->getDetail($fromRequestId, (array) ($ctx['jurusan_unit_ids'] ?? []));
+            $isProcessable = $candidateTicket !== null
+                && PermintaanDosen::isActiveStatus((string) ($candidateTicket['status'] ?? ''))
+                && !PermintaanDosen::hasActiveLinkedDocument($candidateTicket);
+
+            if ($isProcessable) {
+                $requestTicket = $candidateTicket;
                 if (empty($old['title'])) {
                     $old['title'] = (string) ($requestTicket['title'] ?? '');
                 }
@@ -124,10 +132,21 @@ class SubmissionController extends Controller {
                             break;
                         }
                     }
-                    if (!$prefilledFile && !empty($requestTicket['attachments'][0])) {
-                        $prefilledFile = $requestTicket['attachments'][0];
+                }
+            } else {
+                // Tolak prefill untuk tiket jurusan lain, berstatus final, atau sudah tertaut dokumen resmi aktif
+                if (empty($errors)) {
+                    if ($candidateTicket !== null && !PermintaanDosen::isActiveStatus((string) ($candidateTicket['status'] ?? ''))) {
+                        Flash::set('danger', 'Tiket Permintaan Dosen sudah berstatus final (' . $candidateTicket['status'] . ') dan tidak dapat diproses ulang.');
+                    } elseif ($candidateTicket !== null && PermintaanDosen::hasActiveLinkedDocument($candidateTicket)) {
+                        Flash::set('danger', 'Tiket Permintaan Dosen ini sudah memiliki dokumen resmi yang sedang diproses.');
+                    } else {
+                        Flash::set('danger', 'Tiket Permintaan Dosen tidak ditemukan atau berada di luar cakupan jurusan Anda.');
                     }
                 }
+                $fromRequestId = 0;
+                $requestTicket = null;
+                $prefilledFile = null;
             }
         }
 
@@ -150,7 +169,7 @@ class SubmissionController extends Controller {
         $defaultStepsByType = [];
         foreach ($documentTypes as $type) {
             $typeId = (int) $type['id'];
-            $templatesByType[$typeId]    = $this->model->templatesFor($typeId, $ctx['unit_ids']);
+            $templatesByType[$typeId]    = $this->model->templatesFor($typeId, $ctx['doc_type_unit_ids']);
             $defaultStepsByType[$typeId] = $this->model->defaultStepsFor(
                 $typeId,
                 $ctx['jurusan_unit_ids'],
@@ -284,14 +303,47 @@ class SubmissionController extends Controller {
             return;
         }
 
-        $rawMarkers = $request->input('markers', '');
-        $decodedMarkers = is_string($rawMarkers) ? json_decode($rawMarkers, true) : $rawMarkers;
         $expectedMarkers = [];
-        if (is_array($decodedMarkers)) {
-            foreach ($decodedMarkers as $marker) {
-                $m = trim((string) $marker);
-                if ($m !== '') {
-                    $expectedMarkers[] = $m;
+        $rawRouteSteps = (string) $request->input('route_steps', '');
+        if ($rawRouteSteps !== '') {
+            $decodedSteps = $this->decodeSteps($rawRouteSteps);
+            if ($decodedSteps !== []) {
+                foreach ($decodedSteps as $decodedStep) {
+                    if ($decodedStep['action'] === 'sign'
+                        && !empty($decodedStep['signature_marker'])
+                        && preg_match(DocumentType::NUMBERED_TTD_PATTERN, (string) $decodedStep['signature_marker']) !== 1) {
+                        $response->status(422)->json([
+                            'success'  => false,
+                            'verified' => false,
+                            'error'    => 'Slot penanda ' . $decodedStep['signature_marker'] . ' tidak valid. Gunakan format bernomor seperti {{ttd_1}}, {{ttd_2}}, dst.',
+                        ]);
+                        return;
+                    }
+                }
+                $resolvedSteps = $this->resolveStepSignatureMarkers($decodedSteps);
+                $requiresLetterNumber = true;
+                $typeId = (int) $request->input('document_type_id', 0);
+                if ($typeId > 0) {
+                    foreach ($this->model->documentTypes($ctx['doc_type_unit_ids']) as $docType) {
+                        if ((int) $docType['id'] === $typeId) {
+                            $requiresLetterNumber = (int) ($docType['requires_letter_number'] ?? 1) === 1;
+                            break;
+                        }
+                    }
+                }
+                $expectedMarkers = $this->buildExpectedPdfMarkers($resolvedSteps, $requiresLetterNumber);
+            }
+        }
+
+        if ($expectedMarkers === []) {
+            $rawMarkers = $request->input('markers', '');
+            $decodedMarkers = is_string($rawMarkers) ? json_decode($rawMarkers, true) : $rawMarkers;
+            if (is_array($decodedMarkers)) {
+                foreach ($decodedMarkers as $marker) {
+                    $m = trim((string) $marker);
+                    if ($m !== '') {
+                        $expectedMarkers[] = $m;
+                    }
                 }
             }
         }
@@ -397,6 +449,28 @@ class SubmissionController extends Controller {
             $applicantId = 0;
         }
 
+        // --- 3b. Validasi keterkaitan Tiket Permintaan Dosen (jika diajukan dari from_request_id) ---
+        $fromRequestId = (int) ($body['from_request_id'] ?? 0);
+        $linkedTicket  = null;
+        if ($fromRequestId > 0) {
+            $reqModel = new PermintaanDosen();
+            $candidateTicket = $reqModel->getDetail($fromRequestId, (array) ($ctx['jurusan_unit_ids'] ?? []));
+            if ($candidateTicket === null) {
+                $errors['general'] = 'Tiket Permintaan Dosen tidak ditemukan atau berada di luar cakupan jurusan Anda.';
+            } elseif (!PermintaanDosen::isActiveStatus((string) ($candidateTicket['status'] ?? ''))) {
+                $errors['general'] = 'Tiket Permintaan Dosen sudah berstatus final (' . $candidateTicket['status'] . ') dan tidak dapat diproses ulang.';
+            } elseif (PermintaanDosen::hasActiveLinkedDocument($candidateTicket)) {
+                $errors['general'] = 'Tiket Permintaan Dosen ini sudah tertaut ke dokumen resmi yang sedang diproses.';
+            } else {
+                $linkedTicket = $candidateTicket;
+                $expectedRequesterId = (int) ($linkedTicket['requester_id'] ?? 0);
+                if ($subjectType !== 'dosen' || $applicant === null || (int) $applicant['user_id'] !== $expectedRequesterId) {
+                    $requesterLabel = (string) ($linkedTicket['requester_name'] ?? 'Dosen Pemohon');
+                    $errors['applicant_id'] = 'Pemohon dokumen resmi harus sesuai dengan dosen pemohon pada Tiket Permintaan Dosen (' . $requesterLabel . ').';
+                }
+            }
+        }
+
         // --- 4. Validasi alur (verification_steps) ---
         $positions = [];
         foreach ($this->model->positionsFor($ctx['jurusan_unit_ids']) as $position) {
@@ -419,21 +493,54 @@ class SubmissionController extends Controller {
 
         // --- 5. Validasi berkas ---
         $upload = ['success' => false, 'path' => null, 'size' => null, 'error' => 'Harap unggah dokumen terlebih dahulu.'];
-        if (!empty($_FILES['document']['tmp_name'])) {
-            $upload = FileUpload::handlePdfUpload($_FILES['document']);
+        $docFile = $_FILES['document'] ?? null;
+        $hasDocumentUploadAttempt = is_array($docFile)
+            && (int) ($docFile['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_NO_FILE;
+
+        if ($hasDocumentUploadAttempt) {
+            // Jika pengguna mencoba mengunggah berkas baru (termasuk bila melebihi batas PHP seperti UPLOAD_ERR_INI_SIZE),
+            // jangan pernah diam-diam mundur ke lampiran praisi lama.
+            $upload = FileUpload::handlePdfUpload($docFile);
         } elseif (!empty($body['prefilled_file_path'])) {
-            // Gunakan berkas lampiran yang sudah dilampirkan dari tiket permintaan dosen
-            $upload = FileUpload::copyExistingFileToDocumentStorage((string) $body['prefilled_file_path']);
+            $verifiedAttachmentPath = ($linkedTicket !== null)
+                ? $this->model->findAuthorizedRequestAttachmentPath(
+                    $fromRequestId,
+                    (string) $body['prefilled_file_path'],
+                    (array) ($ctx['jurusan_unit_ids'] ?? [])
+                )
+                : null;
+            if ($verifiedAttachmentPath === null) {
+                $upload = [
+                    'success' => false,
+                    'path'    => null,
+                    'size'    => null,
+                    'error'   => 'Berkas lampiran praisi tidak valid atau bukan milik tiket permintaan dosen yang sah.',
+                ];
+            } else {
+                $upload = FileUpload::copyExistingFileToDocumentStorage($verifiedAttachmentPath);
+            }
         }
         if (!$upload['success']) {
             $errors['document'] = $upload['error'] ?? 'Berkas tidak valid.';
+        }
+
+        if ($requireSteps && empty($errors)) {
+            $rawSteps = $this->resolveStepSignatureMarkers($rawSteps);
+            $requiresLetterNumber = (int) ($typeById[$typeId]['requires_letter_number'] ?? 1) === 1;
+            $expectedMarkers = $this->buildExpectedPdfMarkers($rawSteps, $requiresLetterNumber);
+            $storedPdfAbs = BASE_PATH . '/' . ltrim((string) $upload['path'], '/');
+            $markerScan = FileUpload::scanPdfMarkers($storedPdfAbs, $expectedMarkers);
+            if (!$markerScan['success']) {
+                $errors['document'] = $markerScan['error'] ?? 'Penanda sistem wajib belum lengkap pada PDF.';
+            }
         }
 
         if (!empty($errors)) {
             if (!empty($upload['path'])) {
                 FileUpload::deleteStoredFile((string) $upload['path'], true);
             }
-            $this->backWithErrors($errors, $body);
+            $preserveFromRequest = $linkedTicket !== null ? $fromRequestId : null;
+            $this->backWithErrors($errors, $body, $preserveFromRequest);
             return;
         }
 
@@ -456,17 +563,21 @@ class SubmissionController extends Controller {
                 : (int) ($applicant['academic_unit_id'] ?? $ctx['unit_id']);
         }
 
-        // Bangun langkah persetujuan
+        // Bangun langkah persetujuan dengan signature_marker eksplisit
         $steps = [];
         foreach ($rawSteps as $step) {
             $position = $positions[$step['position_id']];
             $action   = $step['action'] === 'sign' ? 'sign' : 'verify';
+            $roleLabel = !empty($step['role_label'])
+                ? (string) $step['role_label']
+                : (string) ($position['short_role'] ?? ($position['label'] ?? 'Verifikator'));
 
             $steps[] = [
                 'approver_user_id' => (int) $position['holder_user_id'],
-                'role_label'       => (string) ($position['short_role'] ?? ($position['label'] ?? 'Verifikator')),
+                'role_label'       => $roleLabel,
                 'role_type'        => $action === 'sign' ? 'penandatangan' : 'verifikator',
                 'action_type'      => $action,
+                'signature_marker' => $action === 'sign' ? ($step['signature_marker'] ?? null) : null,
             ];
         }
 
@@ -483,7 +594,7 @@ class SubmissionController extends Controller {
             return;
         }
 
-        $result = $this->model->createDocument([
+        $docPayload = [
             'title'                      => $title,
             'subject'                    => null,
             'document_type_id'           => $typeId,
@@ -495,52 +606,71 @@ class SubmissionController extends Controller {
             'current_step'               => 1,
             'notes'                      => $notes !== '' ? $notes : null,
             'submitter_user_id'          => $userId,
-        ], $steps, [
+        ];
+        $versionPayload = [
             'file_path' => (string) $upload['path'],
             'file_size' => (int) $upload['size'],
             'note'      => 'Pengajuan Staff TU atas nama ' . ($subjectType === 'internal' ? 'Unit Internal' : ucfirst($subjectType)),
-        ]);
+        ];
+
+        $result = null;
+        if ($linkedTicket !== null && $fromRequestId > 0) {
+            // Bungkus pembuatan dokumen + penautan Tiket Permintaan Dosen dalam satu transaksi atomik
+            // agar perubahan status tiket bersamaan (TOCTOU) tidak meninggalkan dokumen yatim.
+            $db = \Core\Database::getInstance()->getConnection();
+            $reqModel = new PermintaanDosen();
+            if ($db !== null) {
+                $startedTx = !$db->inTransaction();
+                if ($startedTx) {
+                    $db->beginTransaction();
+                    $db->exec("SELECT set_config('signet.audit_logged', '1', true)");
+                }
+                try {
+                    $result = $this->model->createDocument($docPayload, $steps, $versionPayload);
+                    if ($result === null) {
+                        throw new \RuntimeException('Gagal membuat dokumen resmi.');
+                    }
+                    $linkedOk = $reqModel->linkOfficialDocument(
+                        $fromRequestId,
+                        (int) $result['id'],
+                        $title,
+                        (string) $result['code'],
+                        $userId,
+                        (array) ($ctx['jurusan_unit_ids'] ?? []),
+                        $status
+                    );
+                    if (!$linkedOk) {
+                        if ($startedTx && $db->inTransaction()) {
+                            $db->rollBack();
+                        }
+                        FileUpload::deleteStoredFile((string) $upload['path'], true);
+                        Flash::set('danger', 'Tiket Permintaan Dosen sudah berstatus final atau tertaut ke dokumen resmi lain sehingga pengajuan dibatalkan.');
+                        $this->redirect('/staff/permintaan-dosen/' . $fromRequestId);
+                        return;
+                    }
+                    if ($startedTx) {
+                        $db->commit();
+                    }
+                } catch (\Throwable $e) {
+                    if ($startedTx && $db->inTransaction()) {
+                        $db->rollBack();
+                    }
+                    $result = null;
+                }
+            }
+        } else {
+            $result = $this->model->createDocument($docPayload, $steps, $versionPayload);
+        }
 
         if ($result === null) {
             FileUpload::deleteStoredFile((string) ($upload['path'] ?? ''), true);
-            $this->backWithErrors([
-                'general' => 'Terjadi kesalahan saat menyimpan pengajuan. Silakan coba lagi.',
-            ], $body);
-            return;
-        }
-
-        // Tautkan dokumen resmi ke tiket permintaan dosen jika diajukan dari permohonan (ADR 0007)
-        $fromRequestId = (int) ($body['from_request_id'] ?? 0);
-        if ($fromRequestId > 0) {
-            $db = \Core\Database::getInstance()->getConnection();
-            if ($db) {
-                $updStmt = $db->prepare("
-                    UPDATE permintaan_dosen
-                    SET related_document_id = :doc_id,
-                        status = 'diproses',
-                        assigned_staff_id = :staff_id,
-                        updated_at = NOW()
-                    WHERE id = :id
-                ");
-                $updStmt->execute([
-                    'doc_id'   => $result['id'],
-                    'staff_id' => $userId,
-                    'id'       => $fromRequestId,
-                ]);
-
-                // Notifikasi ke dosen pemohon
-                $ticketStmt = $db->prepare("SELECT requester_id, request_code FROM permintaan_dosen WHERE id = :id");
-                $ticketStmt->execute(['id' => $fromRequestId]);
-                $ticketInfo = $ticketStmt->fetch(\PDO::FETCH_ASSOC);
-                if ($ticketInfo) {
-                    $db->prepare("INSERT INTO notifications (user_id, document_id, title, message) VALUES (:uid, :doc_id, 'Dokumen Resmi Dibuat', :msg)")
-                       ->execute([
-                           'uid'    => (int) $ticketInfo['requester_id'],
-                           'doc_id' => $result['id'],
-                           'msg'    => "Staff TU telah membuat draf dokumen resmi '{$title}' ({$result['code']}) untuk tiket permohonan {$ticketInfo['request_code']}.",
-                       ]);
-                }
+            Flash::set('error', 'Terjadi kesalahan saat menyimpan pengajuan. Silakan coba lagi.');
+            $retryUrl = '/staff/submissions/create';
+            if ($linkedTicket !== null && $fromRequestId > 0) {
+                $retryUrl .= '?from_request=' . $fromRequestId;
             }
+            $this->redirect($retryUrl);
+            return;
         }
 
         Flash::set('success', 'Pengajuan "' . $title . '" berhasil disimpan dengan nomor ' . $result['code'] . '.');
@@ -551,13 +681,21 @@ class SubmissionController extends Controller {
     // Pembantu
     // =========================================================================
 
-    private function backWithErrors(array $errors, array $body): void {
+    private function backWithErrors(array $errors, array $body, ?int $preserveFromRequestId = null): void {
         Session::set('form_errors', $errors);
         Session::set('old_input', $body);
-        $this->redirect('/staff/submissions/create');
+        $url = '/staff/submissions/create';
+        if ($preserveFromRequestId !== null && $preserveFromRequestId > 0) {
+            $url .= '?from_request=' . $preserveFromRequestId;
+        }
+        $this->redirect($url);
     }
 
-    /** Membaca JSON langkah dari form; hanya menerima position_id dan action yang valid. */
+    /**
+     * Membaca JSON langkah dari form; menerima position_id, action, serta opsional role_label & signature_marker.
+     *
+     * @return array<int, array{position_id:int, action:string, role_label:?string, signature_marker:?string}>
+     */
     private function decodeSteps(string $json): array {
         $data = json_decode($json, true);
         if (!is_array($data)) {
@@ -569,13 +707,19 @@ class SubmissionController extends Controller {
             if (!is_array($row)
                 || !isset($row['position_id'], $row['action'])
                 || !is_numeric($row['position_id'])
-                || !in_array($row['action'], ['sign', 'approve'], true)) {
+                || !in_array($row['action'], ['sign', 'approve', 'verify'], true)) {
                 return [];
             }
 
+            $action = $row['action'] === 'sign' ? 'sign' : 'approve';
+            $rawRoleLabel = isset($row['role_label']) ? trim((string) $row['role_label']) : '';
+            $rawMarker = isset($row['signature_marker']) ? strtolower(trim((string) $row['signature_marker'])) : '';
+
             $steps[] = [
-                'position_id' => (int) $row['position_id'],
-                'action'      => (string) $row['action'],
+                'position_id'      => (int) $row['position_id'],
+                'action'           => $action,
+                'role_label'       => $rawRoleLabel !== '' ? $rawRoleLabel : null,
+                'signature_marker' => ($action === 'sign' && $rawMarker !== '') ? $rawMarker : null,
             ];
         }
 
@@ -597,6 +741,7 @@ class SubmissionController extends Controller {
             return 'Satu jabatan hanya boleh muncul sekali dalam alur.';
         }
 
+        $usedMarkers = [];
         foreach ($steps as $step) {
             if (!isset($positions[$step['position_id']])) {
                 return 'Ada jabatan yang tidak valid untuk jurusan ini.';
@@ -606,8 +751,68 @@ class SubmissionController extends Controller {
             if (empty($position['holder_name'])) {
                 return 'Jabatan ' . ($position['label'] ?? '') . ' belum memiliki pemegang.';
             }
+
+            if ($step['action'] === 'sign' && !empty($step['signature_marker'])) {
+                $marker = (string) $step['signature_marker'];
+                if (preg_match(DocumentType::NUMBERED_TTD_PATTERN, $marker) !== 1) {
+                    return 'Slot penanda ' . $marker . ' tidak valid. Gunakan format bernomor seperti {{ttd_1}}, {{ttd_2}}, dst.';
+                }
+                if (isset($usedMarkers[$marker])) {
+                    return 'Slot penanda ' . $marker . ' dipilih oleh lebih dari satu langkah Tanda Tangan.';
+                }
+                $usedMarkers[$marker] = true;
+            }
         }
 
         return null;
+    }
+
+    /**
+     * Mengisi otomatis slot `{{ttd_1}}`, `{{ttd_2}}`, dst. pada langkah `sign`
+     * yang belum memiliki `signature_marker` eksplisit.
+     *
+     * @param array<int, array{position_id:int, action:string, role_label:?string, signature_marker:?string}> $steps
+     * @return array<int, array{position_id:int, action:string, role_label:?string, signature_marker:?string}>
+     */
+    private function resolveStepSignatureMarkers(array $steps): array {
+        $signRawMarkers = [];
+        foreach ($steps as $step) {
+            if ($step['action'] === 'sign') {
+                $signRawMarkers[] = $step['signature_marker'] ?? null;
+            }
+        }
+        $assigned = DocumentType::assignNumberedSignatureMarkers($signRawMarkers);
+        $signIdx = 0;
+
+        foreach ($steps as &$step) {
+            if ($step['action'] === 'sign') {
+                $step['signature_marker'] = $assigned[$signIdx++] ?? null;
+            } else {
+                $step['signature_marker'] = null;
+            }
+        }
+        unset($step);
+
+        return $steps;
+    }
+
+    /**
+     * Menghitung daftar penanda PDF wajib dari konfigurasi nomor surat dan slot `signature_marker` langkah `sign`.
+     *
+     * @param array<int, array{position_id:int, action:string, role_label:?string, signature_marker:?string}> $steps
+     * @return string[]
+     */
+    private function buildExpectedPdfMarkers(array $steps, bool $requiresLetterNumber = true): array {
+        $markers = [];
+        if ($requiresLetterNumber) {
+            $markers[] = '{{nomor_surat}}';
+        }
+        foreach ($steps as $step) {
+            if ($step['action'] === 'sign' && !empty($step['signature_marker'])) {
+                $markers[] = (string) $step['signature_marker'];
+            }
+        }
+        $markers[] = '{{qr_verifikasi}}';
+        return array_values(array_unique($markers));
     }
 }

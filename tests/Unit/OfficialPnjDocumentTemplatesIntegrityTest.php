@@ -19,12 +19,13 @@ class OfficialPnjDocumentTemplatesIntegrityTest {
     public function runAll(): array {
         $results = [];
         $methods = [
-            'testAllTenTemplatePdfFilesExistAndAreValidPdfs',
+            'testAllFourteenTemplatePdfFilesExistAndAreValidPdfs',
             'testProdiTkjTemplateHasPnjOfficialsAndRequiredMarkers',
             'testDepartmentTemplatesHaveExactMarkerSpecifications',
-            'testThesisApprovalHasThreeSignoffMarkers',
-            'testSelfClearanceHasSelfSignatureAndQrMarkers',
+            'testThesisApprovalHasSingleTtdAndQrMarkers',
+            'testSelfClearanceHasSingleTtdAndQrMarkers',
             'testAllFiveProdiInternshipTemplatesHaveUniqueKaprodiAndSharedKajur',
+            'testAllFourteenTemplatesPassRealPdfEngineScanWithoutLegacyTokens',
             'testInternshipTemplatesKeepAllMarkersOnPageOneWithSafeQrMargin',
         ];
 
@@ -44,9 +45,9 @@ class OfficialPnjDocumentTemplatesIntegrityTest {
     }
 
     /**
-     * Memastikan seluruh 10 berkas fisik template PDF tersedia di storage/templates/ dan valid.
+     * Memastikan seluruh 14 berkas fisik template PDF (10 utama + 4 alias) tersedia di storage/templates/ dan valid.
      */
-    public function testAllTenTemplatePdfFilesExistAndAreValidPdfs(): void {
+    public function testAllFourteenTemplatePdfFilesExistAndAreValidPdfs(): void {
         $expectedFiles = [
             'template_pengantar_magang_prodi_TI.pdf',
             'template_pengantar_magang_prodi_TMD.pdf',
@@ -58,6 +59,10 @@ class OfficialPnjDocumentTemplatesIntegrityTest {
             'template_persetujuan_mbkm_jtik.pdf',
             'template_persetujuan_ta_jtik.pdf',
             'template_bebas_pustaka_mandiri.pdf',
+            'template_pengantar_magang.pdf',
+            'template_surat_aktif.pdf',
+            'template_rekomendasi_lomba.pdf',
+            'template_rekomendasi_magang.pdf',
         ];
 
         foreach ($expectedFiles as $file) {
@@ -83,7 +88,7 @@ class OfficialPnjDocumentTemplatesIntegrityTest {
 
     /**
      * Memastikan berkas template_pengantar_magang_prodi_TKJ.pdf diterbitkan dengan kop PNJ,
-     * Kaprodi Eko Prasetyo, Kajur Dr. Hata Maulana, dan penanda 4 variabel.
+     * Kaprodi Eko Prasetyo, Kajur Dr. Hata Maulana, dan 4 penanda sistem ADR-0016.
      */
     public function testProdiTkjTemplateHasPnjOfficialsAndRequiredMarkers(): void {
         $path = $this->templatesDir . '/template_pengantar_magang_prodi_TKJ.pdf';
@@ -94,7 +99,7 @@ class OfficialPnjDocumentTemplatesIntegrityTest {
         $content = file_get_contents($path);
         $markers = FileUpload::extractMarkers($content);
 
-        $expectedMarkers = ['{{nomor_surat}}', '{{ttd_kaprodi}}', '{{ttd_kajur}}', '{{qr_verifikasi}}'];
+        $expectedMarkers = ['{{nomor_surat}}', '{{ttd_1}}', '{{ttd_2}}', '{{qr_verifikasi}}'];
         sort($expectedMarkers);
         $actualMarkers = $markers;
         sort($actualMarkers);
@@ -117,12 +122,15 @@ class OfficialPnjDocumentTemplatesIntegrityTest {
     }
 
     /**
-     * Memastikan berkas tingkat jurusan memiliki penanda sesuai ketentuan spesifikasi:
-     * - SK-AKTIF: {{nomor_surat}}, {{ttd_kajur}}, {{qr_verifikasi}} (tanpa kaprodi)
-     * - REC-LOMBA: {{nomor_surat}}, {{ttd_kajur}}, {{qr_verifikasi}} (tanpa kaprodi)
-     * - ACC-MBKM: {{nomor_surat}}, {{ttd_kaprodi}}, {{qr_verifikasi}} (tanpa kajur)
+     * Memastikan berkas tingkat jurusan memiliki penanda sesuai ketentuan ADR-0016:
+     * - SK-AKTIF: {{nomor_surat}}, {{ttd_1}}, {{qr_verifikasi}}
+     * - REC-LOMBA: {{nomor_surat}}, {{ttd_1}}, {{qr_verifikasi}}
+     * - ACC-MBKM: {{nomor_surat}}, {{ttd_1}}, {{qr_verifikasi}}
      */
     public function testDepartmentTemplatesHaveExactMarkerSpecifications(): void {
+        $expectedSingleOfficial = ['{{nomor_surat}}', '{{qr_verifikasi}}', '{{ttd_1}}'];
+        sort($expectedSingleOfficial);
+
         // 1. SK Aktif
         $skAktifPath = $this->templatesDir . '/template_surat_aktif_jtik.pdf';
         if (!file_exists($skAktifPath)) {
@@ -130,9 +138,7 @@ class OfficialPnjDocumentTemplatesIntegrityTest {
         }
         $skMarkers = FileUpload::extractMarkers(file_get_contents($skAktifPath));
         sort($skMarkers);
-        $expectedSk = ['{{nomor_surat}}', '{{qr_verifikasi}}', '{{ttd_kajur}}'];
-        sort($expectedSk);
-        if ($skMarkers !== $expectedSk) {
+        if ($skMarkers !== $expectedSingleOfficial) {
             throw new RuntimeException("Penanda SK Aktif salah: " . json_encode($skMarkers));
         }
 
@@ -143,9 +149,7 @@ class OfficialPnjDocumentTemplatesIntegrityTest {
         }
         $lombaMarkers = FileUpload::extractMarkers(file_get_contents($lombaPath));
         sort($lombaMarkers);
-        $expectedLomba = ['{{nomor_surat}}', '{{qr_verifikasi}}', '{{ttd_kajur}}'];
-        sort($expectedLomba);
-        if ($lombaMarkers !== $expectedLomba) {
+        if ($lombaMarkers !== $expectedSingleOfficial) {
             throw new RuntimeException("Penanda Rekomendasi Lomba salah: " . json_encode($lombaMarkers));
         }
 
@@ -156,18 +160,16 @@ class OfficialPnjDocumentTemplatesIntegrityTest {
         }
         $mbkmMarkers = FileUpload::extractMarkers(file_get_contents($mbkmPath));
         sort($mbkmMarkers);
-        $expectedMbkm = ['{{nomor_surat}}', '{{qr_verifikasi}}', '{{ttd_kaprodi}}'];
-        sort($expectedMbkm);
-        if ($mbkmMarkers !== $expectedMbkm) {
+        if ($mbkmMarkers !== $expectedSingleOfficial) {
             throw new RuntimeException("Penanda Persetujuan MBKM salah: " . json_encode($mbkmMarkers));
         }
     }
 
     /**
-     * Memastikan berkas template_persetujuan_ta_jtik.pdf memuat 3 penanda:
-     * {{ttd_saya}}, {{ttd_dosen}}, dan {{qr_verifikasi}}.
+     * Memastikan berkas template_persetujuan_ta_jtik.pdf (ACC-TA) memuat 2 penanda ADR-0016:
+     * {{ttd}} dan {{qr_verifikasi}} (tanpa {{ttd_saya}} dan {{ttd_dosen}}).
      */
-    public function testThesisApprovalHasThreeSignoffMarkers(): void {
+    public function testThesisApprovalHasSingleTtdAndQrMarkers(): void {
         $path = $this->templatesDir . '/template_persetujuan_ta_jtik.pdf';
         if (!file_exists($path)) {
             throw new RuntimeException("Berkas template_persetujuan_ta_jtik.pdf belum diterbitkan.");
@@ -175,19 +177,19 @@ class OfficialPnjDocumentTemplatesIntegrityTest {
 
         $markers = FileUpload::extractMarkers(file_get_contents($path));
         sort($markers);
-        $expected = ['{{qr_verifikasi}}', '{{ttd_dosen}}', '{{ttd_saya}}'];
+        $expected = ['{{qr_verifikasi}}', '{{ttd}}'];
         sort($expected);
 
         if ($markers !== $expected) {
-            throw new RuntimeException("Penanda Lembar Pengesahan TA harus 3 penanda: " . json_encode($markers));
+            throw new RuntimeException("Penanda Lembar Pengesahan TA harus {{ttd}} & {{qr_verifikasi}}: " . json_encode($markers));
         }
     }
 
     /**
-     * Memastikan berkas template_bebas_pustaka_mandiri.pdf memuat 2 penanda:
-     * {{ttd_saya}} dan {{qr_verifikasi}}.
+     * Memastikan berkas template_bebas_pustaka_mandiri.pdf (SBM-01) memuat 2 penanda ADR-0016:
+     * {{ttd}} dan {{qr_verifikasi}} (tanpa {{ttd_saya}}).
      */
-    public function testSelfClearanceHasSelfSignatureAndQrMarkers(): void {
+    public function testSelfClearanceHasSingleTtdAndQrMarkers(): void {
         $path = $this->templatesDir . '/template_bebas_pustaka_mandiri.pdf';
         if (!file_exists($path)) {
             throw new RuntimeException("Berkas template_bebas_pustaka_mandiri.pdf belum diterbitkan.");
@@ -195,17 +197,17 @@ class OfficialPnjDocumentTemplatesIntegrityTest {
 
         $markers = FileUpload::extractMarkers(file_get_contents($path));
         sort($markers);
-        $expected = ['{{qr_verifikasi}}', '{{ttd_saya}}'];
+        $expected = ['{{qr_verifikasi}}', '{{ttd}}'];
         sort($expected);
 
         if ($markers !== $expected) {
-            throw new RuntimeException("Penanda Bebas Pustaka Mandiri harus {{ttd_saya}} & {{qr_verifikasi}}: " . json_encode($markers));
+            throw new RuntimeException("Penanda Bebas Pustaka Mandiri harus {{ttd}} & {{qr_verifikasi}}: " . json_encode($markers));
         }
     }
 
     /**
      * Memastikan ke-5 template magang prodi (TI, TMD, TMJ, RKS, TKJ) masing-masing memuat
-     * Kaprodi spesifiknya dan Kajur bersama Dr. Hata Maulana beserta 4 penanda lengkap.
+     * Kaprodi spesifiknya dan Kajur bersama Dr. Hata Maulana beserta 4 penanda ADR-0016.
      */
     public function testAllFiveProdiInternshipTemplatesHaveUniqueKaprodiAndSharedKajur(): void {
         $prodis = [
@@ -228,7 +230,7 @@ class OfficialPnjDocumentTemplatesIntegrityTest {
             $markers = FileUpload::extractMarkers($content);
             sort($markers);
 
-            $expectedMarkers = ['{{nomor_surat}}', '{{qr_verifikasi}}', '{{ttd_kajur}}', '{{ttd_kaprodi}}'];
+            $expectedMarkers = ['{{nomor_surat}}', '{{qr_verifikasi}}', '{{ttd_1}}', '{{ttd_2}}'];
             sort($expectedMarkers);
 
             if ($markers !== $expectedMarkers) {
@@ -246,15 +248,75 @@ class OfficialPnjDocumentTemplatesIntegrityTest {
     }
 
     /**
+     * Memastikan pemindaian engine PDF nyata (PdfSigner::scanMarkers & discoverSignatureMarkers)
+     * pada seluruh 14 berkas template PDF fisik menemukan tepat penanda ADR-0016 tanpa sisa token legacy.
+     */
+    public function testAllFourteenTemplatesPassRealPdfEngineScanWithoutLegacyTokens(): void {
+        $matrix = [
+            'template_pengantar_magang_prodi_TI.pdf'  => ['all' => ['{{nomor_surat}}', '{{ttd_1}}', '{{ttd_2}}', '{{qr_verifikasi}}'], 'ttd' => ['{{ttd_1}}', '{{ttd_2}}']],
+            'template_pengantar_magang_prodi_TMD.pdf' => ['all' => ['{{nomor_surat}}', '{{ttd_1}}', '{{ttd_2}}', '{{qr_verifikasi}}'], 'ttd' => ['{{ttd_1}}', '{{ttd_2}}']],
+            'template_pengantar_magang_prodi_TMJ.pdf' => ['all' => ['{{nomor_surat}}', '{{ttd_1}}', '{{ttd_2}}', '{{qr_verifikasi}}'], 'ttd' => ['{{ttd_1}}', '{{ttd_2}}']],
+            'template_pengantar_magang_prodi_RKS.pdf' => ['all' => ['{{nomor_surat}}', '{{ttd_1}}', '{{ttd_2}}', '{{qr_verifikasi}}'], 'ttd' => ['{{ttd_1}}', '{{ttd_2}}']],
+            'template_pengantar_magang_prodi_TKJ.pdf' => ['all' => ['{{nomor_surat}}', '{{ttd_1}}', '{{ttd_2}}', '{{qr_verifikasi}}'], 'ttd' => ['{{ttd_1}}', '{{ttd_2}}']],
+            'template_pengantar_magang.pdf'           => ['all' => ['{{nomor_surat}}', '{{ttd_1}}', '{{ttd_2}}', '{{qr_verifikasi}}'], 'ttd' => ['{{ttd_1}}', '{{ttd_2}}']],
+            'template_surat_aktif_jtik.pdf'           => ['all' => ['{{nomor_surat}}', '{{ttd_1}}', '{{qr_verifikasi}}'], 'ttd' => ['{{ttd_1}}']],
+            'template_surat_aktif.pdf'                => ['all' => ['{{nomor_surat}}', '{{ttd_1}}', '{{qr_verifikasi}}'], 'ttd' => ['{{ttd_1}}']],
+            'template_rekomendasi_lomba_jtik.pdf'     => ['all' => ['{{nomor_surat}}', '{{ttd_1}}', '{{qr_verifikasi}}'], 'ttd' => ['{{ttd_1}}']],
+            'template_rekomendasi_lomba.pdf'          => ['all' => ['{{nomor_surat}}', '{{ttd_1}}', '{{qr_verifikasi}}'], 'ttd' => ['{{ttd_1}}']],
+            'template_persetujuan_mbkm_jtik.pdf'      => ['all' => ['{{nomor_surat}}', '{{ttd_1}}', '{{qr_verifikasi}}'], 'ttd' => ['{{ttd_1}}']],
+            'template_rekomendasi_magang.pdf'         => ['all' => ['{{nomor_surat}}', '{{ttd_1}}', '{{qr_verifikasi}}'], 'ttd' => ['{{ttd_1}}']],
+            'template_persetujuan_ta_jtik.pdf'        => ['all' => ['{{ttd}}', '{{qr_verifikasi}}'], 'ttd' => ['{{ttd}}']],
+            'template_bebas_pustaka_mandiri.pdf'      => ['all' => ['{{ttd}}', '{{qr_verifikasi}}'], 'ttd' => ['{{ttd}}']],
+        ];
+
+        $legacyTokens = ['{{ttd_kaprodi}}', '{{ttd_kajur}}', '{{ttd_saya}}', '{{ttd_dosen}}'];
+
+        foreach ($matrix as $fileName => $spec) {
+            $path = $this->templatesDir . '/' . $fileName;
+            $raw = file_get_contents($path);
+            if ($raw === false) {
+                throw new RuntimeException("Gagal membaca berkas {$fileName}.");
+            }
+            foreach ($legacyTokens as $legacy) {
+                if (str_contains($raw, $legacy)) {
+                    throw new RuntimeException("Berkas {$fileName} masih mengandung token legacy {$legacy}.");
+                }
+            }
+
+            $scan = \App\Helpers\PdfSigner::scanMarkers($path, $spec['all']);
+            if (($scan['status'] ?? '') !== 'success' || empty($scan['has_markers'])) {
+                throw new RuntimeException(
+                    "Pemindaian PdfSigner::scanMarkers gagal pada {$fileName}: " . json_encode($scan['missing'] ?? $scan)
+                );
+            }
+
+            $discovered = \App\Helpers\PdfSigner::discoverSignatureMarkers($path);
+            if (($discovered['status'] ?? '') !== 'success') {
+                throw new RuntimeException("PdfSigner::discoverSignatureMarkers gagal pada {$fileName}.");
+            }
+            $foundTtd = $discovered['markers'] ?? [];
+            $expectedTtd = $spec['ttd'];
+            sort($foundTtd);
+            sort($expectedTtd);
+            if ($foundTtd !== $expectedTtd) {
+                throw new RuntimeException(
+                    "Penanda TTD hasil discover pada {$fileName} tidak cocok. Diharapkan: " .
+                    json_encode($expectedTtd) . ", Didapat: " . json_encode($foundTtd)
+                );
+            }
+        }
+    }
+
+    /**
      * Memastikan seluruh penanda pada template magang berada di halaman 1
      * dan {{qr_verifikasi}} memiliki margin bawah yang aman (y >= 180).
      */
     public function testInternshipTemplatesKeepAllMarkersOnPageOneWithSafeQrMargin(): void {
         $path = $this->templatesDir . '/template_pengantar_magang_prodi_TI.pdf';
-        $scan = \App\Helpers\PdfSigner::scanMarkers($path, ['{{nomor_surat}}', '{{ttd_kaprodi}}', '{{ttd_kajur}}', '{{qr_verifikasi}}']);
+        $scan = \App\Helpers\PdfSigner::scanMarkers($path, ['{{nomor_surat}}', '{{ttd_1}}', '{{ttd_2}}', '{{qr_verifikasi}}']);
         $markers = $scan['markers'] ?? [];
 
-        foreach (['nomor_surat', 'ttd_kaprodi', 'ttd_kajur', 'qr_verifikasi'] as $key) {
+        foreach (['nomor_surat', 'ttd_1', 'ttd_2', 'qr_verifikasi'] as $key) {
             if (empty($markers[$key])) {
                 throw new RuntimeException("Marker {$key} tidak terdeteksi oleh PdfSigner::scanMarkers.");
             }

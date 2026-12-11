@@ -32,6 +32,11 @@ spl_autoload_register(static function (string $class): void {
     }
 });
 
+/**
+ * Verifikasi E2E Penolakan Permanen (ADR-0020) di seluruh tahapan:
+ * Diperiksa TU, ACC, Tanda Tangan, dan Pengajuan Langsung ke Dosen,
+ * serta penguncian terminal oleh trigger trg_documents_terminal_status_immutable.
+ */
 class Issue05ReturnToStudentTest {
     private PDO $db;
     private array $cleanupDocIds = [];
@@ -47,8 +52,8 @@ class Issue05ReturnToStudentTest {
     public function runAll(): array {
         $results = [];
         $methods = [
-            'testReturnForRevisionByStaffEscalatesRevisionFromApproverToStudent',
-            'testEndToEndEscalationDosenToStaffToMahasiswaV2ToStaffToDosenApprove',
+            'testPermanentRejectAcrossAllFourStagesIsTerminalAndImmutable',
+            'testLegacyRevisionMethodsAreRemovedFromWorkflow',
         ];
 
         foreach ($methods as $method) {
@@ -96,186 +101,81 @@ class Issue05ReturnToStudentTest {
         }
     }
 
-    private function createRevisionFromApproverFixture(): array {
+    public function testPermanentRejectAcrossAllFourStagesIsTerminalAndImmutable(): void {
         $studentId = (int) $this->db->query("SELECT id FROM users WHERE role = 'mahasiswa' LIMIT 1")->fetchColumn();
-        $staffId   = (int) $this->db->query("SELECT id FROM users WHERE role IN ('staff_tu', 'staff', 'admin') LIMIT 1")->fetchColumn();
+        $staffId   = (int) $this->db->query("SELECT id FROM users WHERE role = 'staff_tu' LIMIT 1")->fetchColumn();
         $dosenId   = (int) $this->db->query("SELECT id FROM users WHERE role = 'dosen' LIMIT 1")->fetchColumn();
         $docTypeId = (int) $this->db->query("SELECT id FROM document_types LIMIT 1")->fetchColumn();
-        $unitId    = (int) $this->db->query("SELECT id FROM academic_units LIMIT 1")->fetchColumn();
 
-        if (!$studentId || !$staffId || !$dosenId || !$docTypeId || !$unitId) {
-            throw new RuntimeException('Data fixture dasar tidak lengkap.');
-        }
-
-        $code = 'TEST-ISS05-' . bin2hex(random_bytes(4));
-        $stmt = $this->db->prepare("
-            INSERT INTO documents (
-                submission_code, title, route_type, document_type_id,
-                applicant_user_id, created_by, status, current_step,
-                rejection_reason, created_at, updated_at
-            ) VALUES (
-                :code, 'Test Eskalasi Kembalikan ke Mahasiswa', 'pejabat', :dt,
-                :stu, :stu2, 'revision_needed', 1,
-                'Lampiran belum sesuai format prodi.', NOW(), NOW()
-            )
-            RETURNING id
-        ");
-        $stmt->execute([
-            'code' => $code,
-            'dt'   => $docTypeId,
-            'stu'  => $studentId,
-            'stu2' => $studentId,
-        ]);
-        $docId = (int) $stmt->fetchColumn();
-        $this->cleanupDocIds[] = $docId;
-
-        $this->db->prepare("
-            INSERT INTO document_versions (document_id, version_number, file_path, file_size, uploaded_by, created_at)
-            VALUES (:doc_id, 1, 'uploads/documents/test_v1.pdf', 1024, :stu, NOW())
-        ")->execute(['doc_id' => $docId, 'stu' => $studentId]);
-
-        $this->db->prepare("
-            INSERT INTO document_approval_steps (document_id, step_order, role_type, role_label, approver_user_id, status, action_at)
-            VALUES (:doc_id, 0, 'staff_tu', 'Staff TU', :staff_id, 'approved', NOW())
-        ")->execute(['doc_id' => $docId, 'staff_id' => $staffId]);
-
-        $this->db->prepare("
-            INSERT INTO document_approval_steps (document_id, step_order, role_type, role_label, approver_user_id, status, rejection_reason, action_at)
-            VALUES (:doc_id, 1, 'verifikator', 'Kaprodi', :dosen_id, 'rejected', 'Lampiran belum sesuai format prodi.', NOW())
-        ")->execute(['doc_id' => $docId, 'dosen_id' => $dosenId]);
-
-        return [
-            'doc_id'     => $docId,
-            'student_id' => $studentId,
-            'staff_id'   => $staffId,
-            'dosen_id'   => $dosenId,
+        $scenarios = [
+            ['label' => 'Diperiksa TU',   'route' => 'pejabat',        'status' => 'checking_staff',    'actor' => $staffId, 'step' => 0, 'role' => 'staff_tu',      'action' => 'verify'],
+            ['label' => 'ACC',            'route' => 'pejabat',        'status' => 'in_verification',   'actor' => $dosenId, 'step' => 1, 'role' => 'verifikator',   'action' => 'verify'],
+            ['label' => 'Tanda Tangan',   'route' => 'pejabat',        'status' => 'waiting_signature', 'actor' => $dosenId, 'step' => 1, 'role' => 'penandatangan', 'action' => 'sign'],
+            ['label' => 'Langsung Dosen', 'route' => 'langsung_dosen', 'status' => 'waiting_signature', 'actor' => $dosenId, 'step' => 1, 'role' => 'penandatangan', 'action' => 'sign'],
         ];
-    }
-
-    public function testReturnForRevisionByStaffEscalatesRevisionFromApproverToStudent(): void {
-        $fx = $this->createRevisionFromApproverFixture();
-        $docId = $fx['doc_id'];
-        $staffId = $fx['staff_id'];
-        $studentId = $fx['student_id'];
 
         $docModel = new Document();
-        $before = $docModel->find($docId);
-        $this->assertSame('revision_needed', $before['status'] ?? null, 'Awalnya dokumen harus berstatus revision_needed.');
+        foreach ($scenarios as $sc) {
+            $code = 'TEST-PERM-' . bin2hex(random_bytes(4));
+            $stmt = $this->db->prepare("
+                INSERT INTO documents (
+                    submission_code, title, route_type, document_type_id,
+                    applicant_user_id, created_by, status, current_step, created_at, updated_at
+                ) VALUES (
+                    :code, :title, :route, :dt, :stu, :stu2, :st, :cur, NOW(), NOW()
+                )
+                RETURNING id
+            ");
+            $stmt->execute([
+                'code'  => $code,
+                'title' => 'Uji Permanen ' . $sc['label'],
+                'route' => $sc['route'],
+                'dt'    => $docTypeId,
+                'stu'   => $studentId,
+                'stu2'  => $studentId,
+                'st'    => $sc['status'],
+                'cur'   => max(1, $sc['step']),
+            ]);
+            $docId = (int) $stmt->fetchColumn();
+            $this->cleanupDocIds[] = $docId;
 
-        $reason = 'Mohon unggah ulang lampiran KRS terbaru yang sudah ditandatangani.';
-        $ok = DocumentWorkflow::returnForRevisionByStaff($docId, $staffId, $reason);
-        $this->assertTrue($ok, 'returnForRevisionByStaff harus mengembalikan true.');
+            $this->db->prepare("
+                INSERT INTO document_approval_steps (document_id, step_order, role_type, role_label, approver_user_id, action_type, status)
+                VALUES (:doc_id, :ord, :role, :label, :uid, :act, 'pending')
+            ")->execute([
+                'doc_id' => $docId,
+                'ord'    => $sc['step'],
+                'role'   => $sc['role'],
+                'label'  => $sc['label'],
+                'uid'    => $sc['actor'],
+                'act'    => $sc['action'],
+            ]);
 
-        $after = $docModel->find($docId);
-        $this->assertSame('revision_needed', $after['status'] ?? null, 'Status dokumen tetap revision_needed.');
-        $this->assertSame($reason, $after['rejection_reason'] ?? null, 'Alasan revisi dokumen harus diperbarui.');
+            $ok = DocumentWorkflow::rejectDocument($docId, $sc['actor'], 'Ditolak pada ' . $sc['label'], $sc['step']);
+            $this->assertTrue($ok, "Penolakan pada {$sc['label']} harus berhasil.");
+            $this->assertSame('rejected', $docModel->find($docId)['status'] ?? null, "Status setelah penolakan {$sc['label']} harus rejected.");
 
-        $steps = $docModel->getVerificationSteps($docId);
-        $staffStep = null;
-        $dosenStep = null;
-        foreach ($steps as $s) {
-            if (($s['role_type'] ?? '') === 'staff_tu') {
-                $staffStep = $s;
-            } else {
-                $dosenStep = $s;
+            // Trigger DB harus menolak pembukaan kembali status terminal rejected
+            $reopenBlocked = false;
+            try {
+                $this->db->prepare("UPDATE documents SET status = 'checking_staff' WHERE id = :id")->execute(['id' => $docId]);
+            } catch (\PDOException $e) {
+                $reopenBlocked = true;
             }
+            $this->assertTrue($reopenBlocked, "Trigger DB harus mengunci dokumen rejected dari {$sc['label']} agar tidak bisa dibuka kembali.");
         }
-        $this->assertSame('rejected', $staffStep['status'] ?? null, 'Langkah staff_tu harus ditandai rejected.');
-        $this->assertSame($reason, $staffStep['rejection_reason'] ?? null, 'Alasan pada langkah staff_tu harus sesuai.');
-        $this->assertSame('pending', $dosenStep['status'] ?? null, 'Langkah non-staff_tu yang sebelumnya rejected harus kembali menjadi pending.');
-
-        $notifStmt = $this->db->prepare("SELECT title, message FROM notifications WHERE document_id = :id AND user_id = :uid ORDER BY id DESC LIMIT 1");
-        $notifStmt->execute(['id' => $docId, 'uid' => $studentId]);
-        $notif = $notifStmt->fetch(PDO::FETCH_ASSOC);
-        $this->assertTrue(is_array($notif) && ($notif['title'] ?? '') === 'Permintaan Revisi Dokumen', 'Notifikasi Permintaan Revisi Dokumen harus terkirim ke Mahasiswa.');
-
-        $auditStmt = $this->db->prepare("SELECT action, description FROM audit_logs WHERE document_id = :id AND user_id = :uid ORDER BY id DESC LIMIT 1");
-        $auditStmt->execute(['id' => $docId, 'uid' => $staffId]);
-        $audit = $auditStmt->fetch(PDO::FETCH_ASSOC);
-        $this->assertTrue(is_array($audit) && ($audit['action'] ?? '') === 'REQUEST_REVISION', 'Log audit REQUEST_REVISION harus tercatat.');
     }
 
-    public function testEndToEndEscalationDosenToStaffToMahasiswaV2ToStaffToDosenApprove(): void {
-        $studentId = (int) $this->db->query("SELECT id FROM users WHERE role = 'mahasiswa' LIMIT 1")->fetchColumn();
-        $staffId   = (int) $this->db->query("SELECT id FROM users WHERE role IN ('staff_tu', 'staff', 'admin') LIMIT 1")->fetchColumn();
-        $dosenId   = (int) $this->db->query("SELECT id FROM users WHERE role = 'dosen' LIMIT 1")->fetchColumn();
-        $docTypeId = (int) $this->db->query("SELECT id FROM document_types LIMIT 1")->fetchColumn();
-
-        $code = 'TEST-E2E-05-' . bin2hex(random_bytes(4));
-        $stmtDoc2 = $this->db->prepare("
-            INSERT INTO documents (
-                submission_code, title, route_type, document_type_id,
-                applicant_user_id, created_by, status, current_step,
-                created_at, updated_at
-            ) VALUES (
-                :code, 'Test E2E Eskalasi Kembalikan ke Mahasiswa', 'pejabat', :dt,
-                :stu, :stu2, 'in_verification', 1,
-                NOW(), NOW()
-            )
-            RETURNING id
-        ");
-        $stmtDoc2->execute([
-            'code' => $code,
-            'dt'   => $docTypeId,
-            'stu'  => $studentId,
-            'stu2' => $studentId,
-        ]);
-        $docId = (int) $stmtDoc2->fetchColumn();
-        $this->cleanupDocIds[] = $docId;
-
-        $this->db->prepare("
-            INSERT INTO document_versions (document_id, version_number, file_path, file_size, uploaded_by, created_at)
-            VALUES (:doc_id, 1, 'uploads/documents/test_e2e_v1.pdf', 1024, :stu, NOW())
-        ")->execute(['doc_id' => $docId, 'stu' => $studentId]);
-
-        $this->db->prepare("
-            INSERT INTO document_approval_steps (document_id, step_order, role_type, role_label, approver_user_id, status, action_at)
-            VALUES (:doc_id, 0, 'staff_tu', 'Staff TU', :staff_id, 'approved', NOW())
-        ")->execute(['doc_id' => $docId, 'staff_id' => $staffId]);
-
-        $this->db->prepare("
-            INSERT INTO document_approval_steps (document_id, step_order, role_type, role_label, approver_user_id, status)
-            VALUES (:doc_id, 1, 'verifikator', 'Kaprodi', :dosen_id, 'pending')
-        ")->execute(['doc_id' => $docId, 'dosen_id' => $dosenId]);
-
-        $docModel = new Document();
-
-        // 1. Dosen Minta Revisi
+    public function testLegacyRevisionMethodsAreRemovedFromWorkflow(): void {
+        foreach (['returnForRevisionByStaff', 'requestRevisionByApprover', 'submitRevision', 'resubmitByStaffCreator', 'isRevisionFromApprover'] as $removedMethod) {
+            $this->assertTrue(
+                !method_exists(DocumentWorkflow::class, $removedMethod),
+                "Metode usang DocumentWorkflow::{$removedMethod}() harus dihapus sesuai ADR-0020."
+            );
+        }
         $this->assertTrue(
-            DocumentWorkflow::requestRevisionByApprover($docId, 1, $dosenId, 'Format surat belum sesuai.'),
-            'Dosen harus dapat meminta revisi.'
-        );
-        $this->assertSame('revision_needed', $docModel->find($docId)['status'] ?? null, 'Status harus revision_needed setelah Dosen minta revisi.');
-
-        // 2. Staff TU Kembalikan ke Mahasiswa
-        $this->assertTrue(
-            DocumentWorkflow::returnForRevisionByStaff($docId, $staffId, 'Mohon unggah ulang PDF sesuai template.'),
-            'Staff TU harus dapat mengembalikan ke Mahasiswa.'
-        );
-        $this->assertSame('revision_needed', $docModel->find($docId)['status'] ?? null, 'Status tetap revision_needed setelah dikembalikan ke Mahasiswa.');
-
-        // 3. Mahasiswa Unggah Ulang v2
-        $this->assertTrue(
-            DocumentWorkflow::submitRevision($docId, $studentId, 'uploads/documents/test_e2e_v2.pdf', 2048, 'Sudah diperbaiki v2'),
-            'Mahasiswa harus dapat mengunggah ulang v2.'
-        );
-        $this->assertSame('checking_staff', $docModel->find($docId)['status'] ?? null, 'Status harus kembali ke checking_staff setelah Mahasiswa unggah ulang v2.');
-
-        // 4. Staff TU Teruskan kembali ke Dosen
-        $this->assertTrue(
-            DocumentWorkflow::forwardByStaff($docId, $staffId, null, 'Berkas v2 sudah lengkap.'),
-            'Staff TU harus dapat meneruskan kembali v2 ke Dosen.'
-        );
-
-        // 5. Dosen Sahkan / Setujui
-        $this->assertTrue(
-            DocumentWorkflow::approveStep($docId, 1, $dosenId, 'Disetujui.'),
-            'Dosen harus dapat menyetujui dokumen v2.'
-        );
-        $finalDoc = $docModel->find($docId);
-        $this->assertTrue(
-            in_array($finalDoc['status'] ?? '', ['signed', 'completed'], true),
-            'Status akhir dokumen harus signed/completed.'
+            method_exists(DocumentWorkflow::class, 'uploadStaffRevision'),
+            'DocumentWorkflow::uploadStaffRevision() harus tetap tersedia untuk perbaikan internal saat checking_staff.'
         );
     }
 }

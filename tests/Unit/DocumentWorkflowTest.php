@@ -104,6 +104,7 @@ class DocumentWorkflowTest {
                 'role_type'         => 'penandatangan',
                 'role_label'        => 'Kajur',
                 'action_type'       => 'sign',
+                'signature_marker'  => '{{ttd_1}}',
             ]
         ];
 
@@ -123,7 +124,7 @@ class DocumentWorkflowTest {
             ],
             $routeSteps,
             1,
-            'uploads/test_draft.pdf',
+            'storage/templates/template_surat_aktif_jtik.pdf',
             120000
         );
         $this->cleanupDocIds[] = $docId;
@@ -184,13 +185,18 @@ class DocumentWorkflowTest {
         // Verifikasi versi berkas ditandai is_final = 1
         $ver = $this->getLatestVersion($docId);
         $this->assertEquals(1, (int)$ver['is_final'], "Versi berkas dokumen final wajib memiliki is_final = 1");
+        $finalAbsPath = BASE_PATH . '/public/' . ltrim((string) ($ver['file_path'] ?? ''), '/');
+        if (is_file($finalAbsPath) && str_contains($finalAbsPath, 'signed_')) {
+            $this->cleanupFiles[] = $finalAbsPath;
+        }
 
-        // Verifikasi rekaman tabel signatures
+        // Verifikasi rekaman tabel signatures (hash SHA-256 aktual berkas PDF final hasil stempel)
         $sig = $this->getSignature($docId);
         $this->assertNotNull($sig, "Rekaman pada tabel signatures wajib ada");
         $this->assertEquals('digital', $sig['signature_type'], "signature_type harus 'digital'");
         $this->assertEquals(4, (int)$sig['user_id'], "user_id penandatangan harus 4");
-        $this->assertEquals($sigHash, $sig['signature_hash'], "signature_hash harus sesuai");
+        $expectedHash = is_file($finalAbsPath) ? (string) hash_file('sha256', $finalAbsPath) : $sigHash;
+        $this->assertEquals($expectedHash, $sig['signature_hash'], "signature_hash harus sesuai dengan SHA-256 berkas PDF final");
     }
 
     /**
@@ -206,7 +212,7 @@ class DocumentWorkflowTest {
         }
         $this->cleanupFiles[] = $absDraftPath;
 
-        // Buat PDF uji dengan penanda {{nomor_surat}}, {{ttd_kajur}}, dan {{qr_verifikasi}}
+        // Buat PDF uji dengan penanda {{nomor_surat}}, {{ttd_1}}, dan {{qr_verifikasi}}
         $pdfLibPath = str_replace('\\', '/', BASE_PATH . '/node_modules/pdf-lib');
         $nodeScript = <<<JS
 const fs = require('fs');
@@ -216,7 +222,7 @@ const { PDFDocument, StandardFonts } = require('{$pdfLibPath}');
     const page = doc.addPage([595, 842]);
     const font = await doc.embedFont(StandardFonts.Helvetica);
     page.drawText('Nomor: {{nomor_surat}}', { x: 100, y: 700, size: 11, font });
-    page.drawText('{{ttd_kajur}}', { x: 360, y: 200, size: 10, font });
+    page.drawText('{{ttd_1}}', { x: 360, y: 200, size: 10, font });
     page.drawText('{{qr_verifikasi}}', { x: 80, y: 120, size: 10, font });
     fs.writeFileSync(process.argv[2], await doc.save());
 })();
@@ -237,6 +243,7 @@ JS;
                 'role_type'        => 'penandatangan',
                 'role_label'       => 'Kajur',
                 'action_type'      => 'sign',
+                'signature_marker' => '{{ttd_1}}',
             ],
         ];
 
@@ -312,6 +319,7 @@ JS;
                 'role_type'        => 'penandatangan',
                 'role_label'       => 'Kajur',
                 'action_type'      => 'sign',
+                'signature_marker' => '{{ttd_1}}',
             ],
         ];
 
@@ -330,7 +338,7 @@ JS;
             ],
             $routeSteps,
             4,
-            'uploads/missing_unit_test.pdf',
+            'storage/templates/template_surat_aktif_jtik.pdf',
             1024
         );
         $this->cleanupDocIds[] = $docId;
@@ -361,9 +369,9 @@ JS;
     }
 
     /**
-     * Skenario B & Kriteria Selesai:
-     * Siklus Revisi: checking_staff -> revision_needed (dengan alasan)
-     * -> submitRevision (append-only v2) -> checking_staff (rejection_reason = NULL).
+     * Skenario B (ADR-0020):
+     * Perbaikan internal Staff TU saat checking_staff tetap append-only (v1 -> v2)
+     * sebelum diteruskan, tanpa siklus revision_needed.
      */
     public function testRevisionCycle(): void {
         $subCode = 'TEST-WF-B-' . bin2hex(random_bytes(4));
@@ -371,7 +379,7 @@ JS;
         $docId = DocumentWorkflow::createSubmission(
             [
                 'submission_code'            => $subCode,
-                'title'                      => 'Uji Siklus Revisi Dokumen',
+                'title'                      => 'Uji Perbaikan Internal Staff TU',
                 'subject'                    => 'Surat Keterangan Aktif',
                 'document_type_id'           => 2,
                 'created_by'                 => 1,
@@ -396,24 +404,15 @@ JS;
         );
         $this->cleanupDocIds[] = $docId;
 
-        // Staff TU mengembalikan berkas untuk perbaikan
-        $alasan = 'Lampiran slip pembayaran SPP belum ada. Mohon sertakan dan unggah ulang.';
-        $revRes = DocumentWorkflow::returnForRevisionByStaff($docId, 2, $alasan);
-        $this->assertTrue($revRes, "returnForRevisionByStaff harus mengembalikan true");
-
-        $doc = $this->getDocument($docId);
-        $this->assertEquals('revision_needed', $doc['status'], "Status dokumen harus 'revision_needed'");
-        $this->assertEquals($alasan, $doc['rejection_reason'], "Alasan revisi harus tercatat");
-
-        // Mahasiswa mengunggah versi berkas 2
-        $subRevRes = DocumentWorkflow::submitRevision(
+        // Staff TU mengunggah versi berkas 2 secara internal saat checking_staff
+        $v2 = DocumentWorkflow::uploadStaffRevision(
             $docId,
-            1,
-            'uploads/v2_revised.pdf',
+            2,
+            'uploads/v2_staff_fixed.pdf',
             150000,
-            'Telah melampirkan slip pembayaran SPP semester berjalan.'
+            'Perapian format oleh Staff TU.'
         );
-        $this->assertTrue($subRevRes, "submitRevision harus mengembalikan true");
+        $this->assertEquals(2, $v2, "uploadStaffRevision harus mengembalikan nomor versi 2");
 
         // Verifikasi histori versi bersifat append-only (ada 2 baris)
         $versions = $this->getAllVersions($docId);
@@ -421,16 +420,10 @@ JS;
         $this->assertEquals(1, (int)$versions[0]['version_number'], "Versi 1 harus tetap ada");
         $this->assertEquals(2, (int)$versions[1]['version_number'], "Versi 2 harus tersimpan sebagai rekaman baru");
 
-        // Verifikasi dokumen kembali ke checking_staff dan rejection_reason di-reset ke NULL
+        // Verifikasi dokumen tetap checking_staff dengan file_path terbaru
         $doc = $this->getDocument($docId);
-        $this->assertEquals('checking_staff', $doc['status'], "Status harus kembali ke 'checking_staff'");
-        $this->assertNull($doc['rejection_reason'], "rejection_reason harus di-reset menjadi NULL");
-        $this->assertEquals('uploads/v2_revised.pdf', $doc['file_path'], "file_path harus mengacu ke versi berkas terbaru");
-
-        // Verifikasi approval steps di-reset ke pending
-        $step = $this->getStep($docId, 1);
-        $this->assertEquals('pending', $step['status'], "Tahapan persetujuan harus di-reset menjadi 'pending'");
-        $this->assertNull($step['rejection_reason'], "Alasan penolakan pada langkah harus di-reset menjadi NULL");
+        $this->assertEquals('checking_staff', $doc['status'], "Status harus tetap 'checking_staff'");
+        $this->assertEquals('uploads/v2_staff_fixed.pdf', $doc['file_path'], "file_path harus mengacu ke versi berkas terbaru");
     }
 
     /**
@@ -508,6 +501,7 @@ JS;
                     'role_type'         => 'penandatangan',
                     'role_label'        => 'Kajur',
                     'action_type'       => 'sign',
+                    'signature_marker'  => '{{ttd_1}}',
                 ]
             ],
             1,
@@ -580,6 +574,7 @@ JS;
                     'role_type'         => 'penandatangan',
                     'role_label'        => 'Kajur',
                     'action_type'       => 'sign',
+                    'signature_marker'  => '{{ttd_1}}',
                 ]
             ],
             1,

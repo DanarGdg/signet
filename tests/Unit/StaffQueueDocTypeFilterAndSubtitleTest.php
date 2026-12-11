@@ -241,22 +241,22 @@ PHP, '.tmp_queue_scope_');
         $createdIds = $this->insertTempDocumentTypes($fixtures);
 
         try {
-            // 1. Staff TU Jurusan JTIK (user 1001, unit 1)
+            // 1. Staff TU Jurusan JTIK (user 1001, unit 1) — hanya berlingkup jurusan (ADR-0018)
             $jtikLabels = array_values($this->extractQueueTypeOptions($this->renderQueueHtml(1001)));
             $this->assertOptionsPresent($jtikLabels, [
                 'Surat Keterangan Mahasiswa Aktif',
                 'Surat Rekomendasi Lomba',
+                $fixtures['global_jurusan']['name'],
+            ], 'Staff TU Jurusan JTIK');
+
+            $this->assertOptionsAbsent($jtikLabels, [
                 'Surat Persetujuan MBKM',
                 'Surat Pengantar Magang — TI',
                 'Surat Pengantar Magang — TMD',
                 'Surat Pengantar Magang — TMJ',
                 'Surat Pengantar Magang — RKS',
                 'Surat Pengantar Magang — TKJ',
-                $fixtures['global_jurusan']['name'],
                 $fixtures['global_prodi']['name'],
-            ], 'Staff TU Jurusan JTIK');
-
-            $this->assertOptionsAbsent($jtikLabels, [
                 $fixtures['jtm_jurusan']['name'],
                 $fixtures['jtm_prodi']['name'],
                 $fixtures['jtik_inactive']['name'],
@@ -265,16 +265,32 @@ PHP, '.tmp_queue_scope_');
                 'Pengajuan Lainnya ke Dosen',
             ], 'Staff TU Jurusan JTIK');
 
-            // 2. Staff TU Jurusan JTM (user 1101, unit 101)
+            // 1b. Staff TU Keuangan JTIK (user 912, unit 1) — selaras dengan Staff TU Jurusan (ADR-0018)
+            $keuanganLabels = array_values($this->extractQueueTypeOptions($this->renderQueueHtml(912)));
+            $this->assertOptionsPresent($keuanganLabels, [
+                'Surat Keterangan Mahasiswa Aktif',
+                'Surat Rekomendasi Lomba',
+                $fixtures['global_jurusan']['name'],
+            ], 'Staff TU Keuangan JTIK');
+
+            $this->assertOptionsAbsent($keuanganLabels, [
+                'Surat Persetujuan MBKM',
+                'Surat Pengantar Magang — TI',
+                $fixtures['global_prodi']['name'],
+                $fixtures['jtm_jurusan']['name'],
+                $fixtures['jtm_prodi']['name'],
+            ], 'Staff TU Keuangan JTIK');
+
+            // 2. Staff TU Jurusan JTM (user 1101, unit 101) — hanya berlingkup jurusan (ADR-0018)
             $jtmLabels = array_values($this->extractQueueTypeOptions($this->renderQueueHtml(1101)));
             $this->assertOptionsPresent($jtmLabels, [
                 $fixtures['jtm_jurusan']['name'],
-                $fixtures['jtm_prodi']['name'],
                 $fixtures['global_jurusan']['name'],
-                $fixtures['global_prodi']['name'],
             ], 'Staff TU Jurusan JTM');
 
             $this->assertOptionsAbsent($jtmLabels, [
+                $fixtures['jtm_prodi']['name'],
+                $fixtures['global_prodi']['name'],
                 'Surat Keterangan Mahasiswa Aktif',
                 'Surat Rekomendasi Lomba',
                 'Surat Persetujuan MBKM',
@@ -355,6 +371,7 @@ PHP, '.tmp_queue_scope_');
         $suffix = uniqid();
         $codeMagang = "TEST-QFLT-MAGANG-{$suffix}";
         $codeMbkm   = "TEST-QFLT-MBKM-{$suffix}";
+        $codeAktif  = "TEST-QFLT-AKTIF-{$suffix}";
 
         $insert = $this->db->prepare("
             INSERT INTO documents (
@@ -378,6 +395,9 @@ PHP, '.tmp_queue_scope_');
 
             $insert->execute(['code' => $codeMbkm, 'title' => "Uji Filter MBKM {$suffix}", 'type_id' => 3]);
             $docMbkmId = (int) $insert->fetchColumn();
+
+            $insert->execute(['code' => $codeAktif, 'title' => "Uji Filter SK Aktif {$suffix}", 'type_id' => 1]);
+            $docAktifId = (int) $insert->fetchColumn();
             $this->db->commit();
         } catch (\Throwable $e) {
             if ($this->db->inTransaction()) {
@@ -412,17 +432,23 @@ PHP, '.tmp_queue_scope_');
                 throw new RuntimeException("apiQueue dengan type=3 TIDAK BOLEH memuat dokumen jenis lain ({$codeMagang}).");
             }
 
-            // 3. Pembaruan AJAX dengan type=2 untuk Staff TU Jurusan JTIK (user 1001) & isolasi JTM (user 1101)
-            $ajaxJtik = $this->fetchApiQueueJson(1001, ['tab' => 'needs_review', 'type' => '2']);
-            $jtikCodes = array_column($ajaxJtik['data'] ?? [], 'submission_code');
-            if (!in_array($codeMagang, $jtikCodes, true) || in_array($codeMbkm, $jtikCodes, true)) {
-                throw new RuntimeException('apiQueue Staff TU Jurusan JTIK dengan type=2 harus menyaring akurat ke dokumen Magang TI saja.');
+            // 3. Pembaruan AJAX dengan type=1 (jurusan) & type=2 (prodi) untuk Staff TU Jurusan JTIK (user 1001) & isolasi JTM (user 1101)
+            $ajaxJtikJur = $this->fetchApiQueueJson(1001, ['tab' => 'needs_review', 'type' => '1']);
+            $jtikJurCodes = array_column($ajaxJtikJur['data'] ?? [], 'submission_code');
+            if (!in_array($codeAktif, $jtikJurCodes, true) || in_array($codeMagang, $jtikJurCodes, true) || in_array($codeMbkm, $jtikJurCodes, true)) {
+                throw new RuntimeException('apiQueue Staff TU Jurusan JTIK dengan type=1 harus menyaring akurat ke dokumen berlingkup jurusan saja.');
             }
 
-            $ajaxJtm = $this->fetchApiQueueJson(1101, ['tab' => 'needs_review', 'type' => '2']);
+            $ajaxJtikProdi = $this->fetchApiQueueJson(1001, ['tab' => 'needs_review', 'type' => '2']);
+            $jtikProdiCodes = array_column($ajaxJtikProdi['data'] ?? [], 'submission_code');
+            if (in_array($codeMagang, $jtikProdiCodes, true) || in_array($codeMbkm, $jtikProdiCodes, true)) {
+                throw new RuntimeException('apiQueue Staff TU Jurusan JTIK TIDAK BOLEH membocorkan dokumen prodi meski parameter type=2 dikirim.');
+            }
+
+            $ajaxJtm = $this->fetchApiQueueJson(1101, ['tab' => 'needs_review', 'type' => '1']);
             $jtmCodes = array_column($ajaxJtm['data'] ?? [], 'submission_code');
-            if (in_array($codeMagang, $jtmCodes, true) || in_array($codeMbkm, $jtmCodes, true)) {
-                throw new RuntimeException('apiQueue Staff TU Jurusan JTM TIDAK BOLEH membocorkan dokumen JTIK meski parameter type=2 dikirim.');
+            if (in_array($codeAktif, $jtmCodes, true) || in_array($codeMagang, $jtmCodes, true) || in_array($codeMbkm, $jtmCodes, true)) {
+                throw new RuntimeException('apiQueue Staff TU Jurusan JTM TIDAK BOLEH membocorkan dokumen JTIK meski parameter type=1 dikirim.');
             }
         } finally {
             $this->db->beginTransaction();
@@ -430,11 +456,11 @@ PHP, '.tmp_queue_scope_');
                 $this->db->exec("SELECT set_config('signet.allow_maintenance', 'on', true)");
                 $this->db->exec("SELECT set_config('signet.audit_logged', '1', true)");
 
-                $auditStmt = $this->db->prepare('DELETE FROM audit_logs WHERE document_id IN (:id1, :id2)');
-                $auditStmt->execute(['id1' => $docMagangId, 'id2' => $docMbkmId]);
+                $auditStmt = $this->db->prepare('DELETE FROM audit_logs WHERE document_id IN (:id1, :id2, :id3)');
+                $auditStmt->execute(['id1' => $docMagangId, 'id2' => $docMbkmId, 'id3' => $docAktifId]);
 
-                $stmt = $this->db->prepare('DELETE FROM documents WHERE id IN (:id1, :id2)');
-                $stmt->execute(['id1' => $docMagangId, 'id2' => $docMbkmId]);
+                $stmt = $this->db->prepare('DELETE FROM documents WHERE id IN (:id1, :id2, :id3)');
+                $stmt->execute(['id1' => $docMagangId, 'id2' => $docMbkmId, 'id3' => $docAktifId]);
                 $this->db->commit();
             } catch (\Throwable $e) {
                 if ($this->db->inTransaction()) {

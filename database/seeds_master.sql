@@ -644,7 +644,7 @@ ON CONFLICT (id) DO UPDATE SET
 -- 6. Profil Dosen
 -- ----------------------------------------------------------------------------
 INSERT INTO lecturers (id, user_id, nip, nidn, name, academic_unit_id, position, phone) VALUES
-(1, 3, '197300781002045008', '0005057501', 'Bambang Warsuta, S.Kom., M.T.I.', 2, 'Kepala Program Studi Teknik Informatika', '081234567892'),
+(1, 3, '197300781002045008', '0005057501', 'Bambang Warsuta, S.Kom., M.T.I.', 1, 'Kepala Program Studi Teknik Informatika', '081234567892'),
 (2, 4, '197905042006041002', '0002027001', 'Dr. Hata Maulana, S.Si., M.T.', 1, 'Ketua Jurusan Teknik Informatika dan Komputer', '081234567893'),
 (3, 5, '197203031997021001', '0003037201', 'Dr. Budi Santoso, M.T.', 1, 'Dosen Penguji / Pembimbing', '081234567895'),
 (4, 6, '196808121994031002', '0012086801', 'Ir. Hendra Wijaya, M.T.', 1, 'Sekretaris Jurusan', '081234567896'),
@@ -652,7 +652,7 @@ INSERT INTO lecturers (id, user_id, nip, nidn, name, academic_unit_id, position,
 (6, 8, '198607222010122002', '0022078601', 'Ratna Wulandari, M.T.', 1, 'Dosen Jurusan TIK', '081298765432'),
 (7, 9, '197911052005011003', '0005117901', 'Agus Prasetyo, M.Kom.', 1, 'Dosen Jurusan TIK', '081298765433'),
 (8, 10, '198403182008012004', '0018038401', 'Maya Anggraini, M.Kom.', 1, 'Dosen Jurusan TIK', '081298765434'),
-(920, 920, '198705052012012005', '0012058705', 'Dr. Rina Wijaya, S.Kom., M.T.', 2, 'Dosen Pengajar', '081200000920'),
+(920, 920, '198705052012012005', '0012058705', 'Dr. Rina Wijaya, S.Kom., M.T.', 1, 'Dosen Pengajar', '081200000920'),
 (921, 921, '198309092010011006', '0009098303', 'Yusuf Hakim, S.T., M.Eng.', 101, 'Dosen Pengajar', '081200000921'),
 (922, 922, '199101012016012007', '0001019102', 'Sari Dewanti, S.Ak., M.Ak.', 104, 'Dosen Pengajar', '081200000922'),
 
@@ -669,43 +669,43 @@ INSERT INTO lecturers (id, user_id, nip, nidn, name, academic_unit_id, position,
 (2154, 2154, '198104182006042004', '0018048101', 'Nurul Hidayati, S.E., M.Si.', 104, 'Sekretaris Jurusan Akuntansi', '081210402154'),
 (2155, 2155, '198205192007011005', '0019058201', 'Dedi Suryadi, S.Sos., M.AB.', 105, 'Sekretaris Jurusan Administrasi Niaga', '081210502155'),
 (2156, 2156, '198306202008121006', '0020068301', 'Ade Kurniawan, S.Sn., M.Ds.', 106, 'Sekretaris Jurusan Teknik Grafika dan Penerbitan', '081210602156'),
-(2003, 2003, '198001012005012003', '0001018003', 'Mira Rosalina, S.Pd., M.T.', 3, 'Kepala Program Studi Teknik Multimedia Digital', '081200002003'),
-(2004, 2004, '198102022006021004', '0002028104', 'Susana Dwi Yulianti, M.Kom.', 4, 'Kepala Program Studi Teknik Multimedia dan Jaringan', '081200002004'),
-(2005, 2005, '199408202022031009', '0003038205', 'Iik Muhamad Malik Matin, S.Kom., M.T.', 5, 'Kepala Program Studi Rekayasa Keamanan Siber', '081200002005'),
-(2006, 2006, '198304042008041006', '0004048306', 'Eko Prasetyo, S.T., M.Kom.', 6, 'Kepala Program Studi Teknik Komputer dan Jaringan', '081200002006'),
-(2201, 2201, '197701012002121201', '0001017701', 'Ir. Gatot Subroto, M.T.', 201, 'Kepala Program Studi D3 Teknik Mesin', '081200002201'),
-(2202, 2202, '197802022003121202', '0002027802', 'Hadi Siswanto, S.T., M.T.', 202, 'Kepala Program Studi D3 Teknik Konversi Energi', '081200002202'),
-(2203, 2203, '197903032004121203', '0003037903', 'Rahmat Hidayat, S.T., M.T.', 203, 'Kepala Program Studi D3 Alat Berat', '081200002203'),
-(2204, 2204, '198004042005011204', '0004048004', 'Dr. Arif Budiman, S.T., M.Eng.', 204, 'Kepala Program Studi D4 Teknologi Rekayasa Manufaktur', '081200002204'),
-(2205, 2205, '198105052006021205', '0005058105', 'Dr. Suhendra, S.T., M.T.', 205, 'Kepala Program Studi D4 Teknologi Rekayasa Pembangkit Energi', '081200002205'),
-(2206, 2206, '198206062007031206', '0006068206', 'Dwi Cahyono, S.T., M.T.', 206, 'Kepala Program Studi D4 Teknologi Rekayasa Konversi Energi', '081200002206'),
-(2207, 2207, '198307072008041207', '0007078307', 'Agus Riyanto, S.T., M.T.', 207, 'Kepala Program Studi D4 Teknologi Rekayasa Pemeliharaan Alat Berat', '081200002207'),
-(2208, 2208, '197808082003121208', '0008087808', 'Ir. Budi Darmawan, M.T.', 208, 'Kepala Program Studi D3 Konstruksi Sipil', '081200002208'),
-(2209, 2209, '197909092004121209', '0009097909', 'Ir. Siti Rahayu, M.T.', 209, 'Kepala Program Studi D3 Konstruksi Gedung', '081200002209'),
-(2210, 2210, '198010102005011210', '0010108010', 'Dr. Ir. Taufik Hidayat, M.T.', 210, 'Kepala Program Studi D4 Teknik Perancangan Jalan dan Jembatan', '081200002210'),
-(2211, 2211, '198111112006021211', '0011118111', 'Dr. Anita Indriani, S.T., M.T.', 211, 'Kepala Program Studi D4 Teknik Konstruksi Gedung', '081200002211'),
-(2212, 2212, '197812122003121212', '0012127812', 'Hendra Sasongko, S.T., M.T.', 212, 'Kepala Program Studi D3 Elektronika Industri', '081200002212'),
-(2213, 2213, '197901132004121213', '0013017913', 'Supriyadi, S.T., M.T.', 213, 'Kepala Program Studi D3 Teknik Listrik', '081200002213'),
-(2214, 2214, '198002142005011214', '0014028014', 'Wahyudi, S.T., M.T.', 214, 'Kepala Program Studi D3 Telekomunikasi', '081200002214'),
-(2215, 2215, '198103152006021215', '0015038115', 'Dr. Kurniawan, S.T., M.Eng.', 215, 'Kepala Program Studi D4 Instrumentasi Kontrol Industri', '081200002215'),
-(2216, 2216, '198204162007031216', '0016048216', 'Dr. Nugroho, S.T., M.T.', 216, 'Kepala Program Studi D4 Teknik Otomasi Listrik Industri', '081200002216'),
-(2217, 2217, '198305172008041217', '0017058317', 'Budi Hartono, S.T., M.T.', 217, 'Kepala Program Studi D4 Broadband Multimedia', '081200002217'),
-(2218, 2218, '197906182004122218', '0018067918', 'Ratna Kusuma, S.E., M.Ak.', 218, 'Kepala Program Studi D3 Akuntansi', '081200002218'),
-(2219, 2219, '198007192005012219', '0019078019', 'Endang Wahyuni, S.E., M.Si.', 219, 'Kepala Program Studi D3 Keuangan dan Perbankan', '081200002219'),
-(2220, 2220, '198108202006022220', '0020088120', 'Dr. Rini Handayani, S.E., M.Ak.', 220, 'Kepala Program Studi D4 Akuntansi Keuangan', '081200002220'),
-(2221, 2221, '198209212007032221', '0021098221', 'Farida Aryani, S.E., M.M.', 221, 'Kepala Program Studi D4 Keuangan dan Perbankan', '081200002221'),
-(2222, 2222, '198310222008042222', '0022108322', 'Ahmad Zaki, S.E., M.Sc.', 222, 'Kepala Program Studi D4 Keuangan dan Perbankan Syariah', '081200002222'),
-(2223, 2223, '198411232009052223', '0023118423', 'Diana Novita, S.E., M.Ak.', 223, 'Kepala Program Studi D4 Manajemen Keuangan', '081200002223'),
-(2224, 2224, '198512242010062224', '0024128524', 'Yuniar Tri, S.E., M.M.', 224, 'Kepala Program Studi D3 Manajemen Pemasaran (WNBK)', '081200002224'),
-(2225, 2225, '198001252005011225', '0025018025', 'Mulyadi, S.Sos., M.Si.', 225, 'Kepala Program Studi D3 Administrasi Bisnis', '081200002225'),
-(2226, 2226, '198102262006021226', '0026028126', 'Dr. Retno Widyaningsih, S.Sos., M.AB.', 226, 'Kepala Program Studi D4 Administrasi Bisnis Terapan', '081200002226'),
-(2227, 2227, '198203272007032227', '0027038227', 'Dra. Sri Utami, M.Par.', 227, 'Kepala Program Studi D4 Usaha Jasa Konvensi, Perjalanan Insentif dan Pameran / MICE', '081200002227'),
-(2228, 2228, '198304282008042228', '0028048328', 'Dr. Fitria Anggraini, S.Pd., M.Hum.', 228, 'Kepala Program Studi D4 Bahasa Inggris untuk Komunikasi Bisnis dan Profesional', '081200002228'),
-(2229, 2229, '198005292005011229', '0029058029', 'Wawan Gunawan, S.Sn., M.Ds.', 229, 'Kepala Program Studi D3 Penerbitan', '081200002229'),
-(2230, 2230, '198106302006021230', '0030068130', 'Asep Saefullah, S.T., M.T.', 230, 'Kepala Program Studi D3 Teknik Grafika', '081200002230'),
-(2231, 2231, '198207312007031231', '0031078231', 'Dr. Deden Rukman, S.Sn., M.Ds.', 231, 'Kepala Program Studi D4 Desain Grafis', '081200002231'),
-(2232, 2232, '198308012008041232', '0032088332', 'Dr. Ir. Rudi Hartono, M.T.', 232, 'Kepala Program Studi D4 Teknologi Industri Cetak Kemasan', '081200002232'),
-(2233, 2233, '198409022009051233', '0033098433', 'Bambang Haryanto, S.T., M.Ds.', 233, 'Kepala Program Studi D4 Teknologi Rekayasa Cetak Dan Grafis 3 Dimensi', '081200002233'),
+(2003, 2003, '198001012005012003', '0001018003', 'Mira Rosalina, S.Pd., M.T.', 1, 'Kepala Program Studi Teknik Multimedia Digital', '081200002003'),
+(2004, 2004, '198102022006021004', '0002028104', 'Susana Dwi Yulianti, M.Kom.', 1, 'Kepala Program Studi Teknik Multimedia dan Jaringan', '081200002004'),
+(2005, 2005, '199408202022031009', '0003038205', 'Iik Muhamad Malik Matin, S.Kom., M.T.', 1, 'Kepala Program Studi Rekayasa Keamanan Siber', '081200002005'),
+(2006, 2006, '198304042008041006', '0004048306', 'Eko Prasetyo, S.T., M.Kom.', 1, 'Kepala Program Studi Teknik Komputer dan Jaringan', '081200002006'),
+(2201, 2201, '197701012002121201', '0001017701', 'Ir. Gatot Subroto, M.T.', 101, 'Kepala Program Studi D3 Teknik Mesin', '081200002201'),
+(2202, 2202, '197802022003121202', '0002027802', 'Hadi Siswanto, S.T., M.T.', 101, 'Kepala Program Studi D3 Teknik Konversi Energi', '081200002202'),
+(2203, 2203, '197903032004121203', '0003037903', 'Rahmat Hidayat, S.T., M.T.', 101, 'Kepala Program Studi D3 Alat Berat', '081200002203'),
+(2204, 2204, '198004042005011204', '0004048004', 'Dr. Arif Budiman, S.T., M.Eng.', 101, 'Kepala Program Studi D4 Teknologi Rekayasa Manufaktur', '081200002204'),
+(2205, 2205, '198105052006021205', '0005058105', 'Dr. Suhendra, S.T., M.T.', 101, 'Kepala Program Studi D4 Teknologi Rekayasa Pembangkit Energi', '081200002205'),
+(2206, 2206, '198206062007031206', '0006068206', 'Dwi Cahyono, S.T., M.T.', 101, 'Kepala Program Studi D4 Teknologi Rekayasa Konversi Energi', '081200002206'),
+(2207, 2207, '198307072008041207', '0007078307', 'Agus Riyanto, S.T., M.T.', 101, 'Kepala Program Studi D4 Teknologi Rekayasa Pemeliharaan Alat Berat', '081200002207'),
+(2208, 2208, '197808082003121208', '0008087808', 'Ir. Budi Darmawan, M.T.', 102, 'Kepala Program Studi D3 Konstruksi Sipil', '081200002208'),
+(2209, 2209, '197909092004121209', '0009097909', 'Ir. Siti Rahayu, M.T.', 102, 'Kepala Program Studi D3 Konstruksi Gedung', '081200002209'),
+(2210, 2210, '198010102005011210', '0010108010', 'Dr. Ir. Taufik Hidayat, M.T.', 102, 'Kepala Program Studi D4 Teknik Perancangan Jalan dan Jembatan', '081200002210'),
+(2211, 2211, '198111112006021211', '0011118111', 'Dr. Anita Indriani, S.T., M.T.', 102, 'Kepala Program Studi D4 Teknik Konstruksi Gedung', '081200002211'),
+(2212, 2212, '197812122003121212', '0012127812', 'Hendra Sasongko, S.T., M.T.', 103, 'Kepala Program Studi D3 Elektronika Industri', '081200002212'),
+(2213, 2213, '197901132004121213', '0013017913', 'Supriyadi, S.T., M.T.', 103, 'Kepala Program Studi D3 Teknik Listrik', '081200002213'),
+(2214, 2214, '198002142005011214', '0014028014', 'Wahyudi, S.T., M.T.', 103, 'Kepala Program Studi D3 Telekomunikasi', '081200002214'),
+(2215, 2215, '198103152006021215', '0015038115', 'Dr. Kurniawan, S.T., M.Eng.', 103, 'Kepala Program Studi D4 Instrumentasi Kontrol Industri', '081200002215'),
+(2216, 2216, '198204162007031216', '0016048216', 'Dr. Nugroho, S.T., M.T.', 103, 'Kepala Program Studi D4 Teknik Otomasi Listrik Industri', '081200002216'),
+(2217, 2217, '198305172008041217', '0017058317', 'Budi Hartono, S.T., M.T.', 103, 'Kepala Program Studi D4 Broadband Multimedia', '081200002217'),
+(2218, 2218, '197906182004122218', '0018067918', 'Ratna Kusuma, S.E., M.Ak.', 104, 'Kepala Program Studi D3 Akuntansi', '081200002218'),
+(2219, 2219, '198007192005012219', '0019078019', 'Endang Wahyuni, S.E., M.Si.', 104, 'Kepala Program Studi D3 Keuangan dan Perbankan', '081200002219'),
+(2220, 2220, '198108202006022220', '0020088120', 'Dr. Rini Handayani, S.E., M.Ak.', 104, 'Kepala Program Studi D4 Akuntansi Keuangan', '081200002220'),
+(2221, 2221, '198209212007032221', '0021098221', 'Farida Aryani, S.E., M.M.', 104, 'Kepala Program Studi D4 Keuangan dan Perbankan', '081200002221'),
+(2222, 2222, '198310222008042222', '0022108322', 'Ahmad Zaki, S.E., M.Sc.', 104, 'Kepala Program Studi D4 Keuangan dan Perbankan Syariah', '081200002222'),
+(2223, 2223, '198411232009052223', '0023118423', 'Diana Novita, S.E., M.Ak.', 104, 'Kepala Program Studi D4 Manajemen Keuangan', '081200002223'),
+(2224, 2224, '198512242010062224', '0024128524', 'Yuniar Tri, S.E., M.M.', 104, 'Kepala Program Studi D3 Manajemen Pemasaran (WNBK)', '081200002224'),
+(2225, 2225, '198001252005011225', '0025018025', 'Mulyadi, S.Sos., M.Si.', 105, 'Kepala Program Studi D3 Administrasi Bisnis', '081200002225'),
+(2226, 2226, '198102262006021226', '0026028126', 'Dr. Retno Widyaningsih, S.Sos., M.AB.', 105, 'Kepala Program Studi D4 Administrasi Bisnis Terapan', '081200002226'),
+(2227, 2227, '198203272007032227', '0027038227', 'Dra. Sri Utami, M.Par.', 105, 'Kepala Program Studi D4 Usaha Jasa Konvensi, Perjalanan Insentif dan Pameran / MICE', '081200002227'),
+(2228, 2228, '198304282008042228', '0028048328', 'Dr. Fitria Anggraini, S.Pd., M.Hum.', 105, 'Kepala Program Studi D4 Bahasa Inggris untuk Komunikasi Bisnis dan Profesional', '081200002228'),
+(2229, 2229, '198005292005011229', '0029058029', 'Wawan Gunawan, S.Sn., M.Ds.', 106, 'Kepala Program Studi D3 Penerbitan', '081200002229'),
+(2230, 2230, '198106302006021230', '0030068130', 'Asep Saefullah, S.T., M.T.', 106, 'Kepala Program Studi D3 Teknik Grafika', '081200002230'),
+(2231, 2231, '198207312007031231', '0031078231', 'Dr. Deden Rukman, S.Sn., M.Ds.', 106, 'Kepala Program Studi D4 Desain Grafis', '081200002231'),
+(2232, 2232, '198308012008041232', '0032088332', 'Dr. Ir. Rudi Hartono, M.T.', 106, 'Kepala Program Studi D4 Teknologi Industri Cetak Kemasan', '081200002232'),
+(2233, 2233, '198409022009051233', '0033098433', 'Bambang Haryanto, S.T., M.Ds.', 106, 'Kepala Program Studi D4 Teknologi Rekayasa Cetak Dan Grafis 3 Dimensi', '081200002233'),
 (2601, 2601, '198501012010011601', '0001018561', 'Ir. Tri Mulyono, M.T.', 101, 'Dosen Pengajar Mesin', '081200002601'),
 (2602, 2602, '198602022011011602', '0002028662', 'Ir. Hendro Susanto, M.T.', 102, 'Dosen Pengajar Sipil', '081200002602'),
 (2603, 2603, '198703032012011603', '0003038763', 'Teguh Wibowo, S.T., M.T.', 103, 'Dosen Pengajar Elektro', '081200002603'),
@@ -752,16 +752,11 @@ FROM lecturers l
 WHERE l.academic_unit_id IS NOT NULL
 ON CONFLICT DO NOTHING;
 
+-- Contoh dosen multi-jurusan (ADR 0017): Dr. Budi Santoso (Homebase JTIK + mengajar di JTE)
 INSERT INTO lecturer_affiliations (lecturer_id, academic_unit_id, is_primary)
-SELECT 1, 3, 0
-WHERE EXISTS (SELECT 1 FROM lecturers WHERE id = 1)
-  AND EXISTS (SELECT 1 FROM academic_units WHERE id = 3)
-ON CONFLICT DO NOTHING;
-
-INSERT INTO lecturer_affiliations (lecturer_id, academic_unit_id, is_primary)
-SELECT 3, 5, 0
+SELECT 3, 103, 0
 WHERE EXISTS (SELECT 1 FROM lecturers WHERE id = 3)
-  AND EXISTS (SELECT 1 FROM academic_units WHERE id = 5)
+  AND EXISTS (SELECT 1 FROM academic_units WHERE id = 103 AND type = 'jurusan')
 ON CONFLICT DO NOTHING;
 
 -- ----------------------------------------------------------------------------
@@ -890,17 +885,17 @@ WHERE NOT EXISTS (SELECT 1 FROM admin_import_batches WHERE id = 1);
 -- ----------------------------------------------------------------------------
 -- 7. Master Jenis Dokumen
 -- ----------------------------------------------------------------------------
-INSERT INTO document_types (id, name, code, category, review_scope, academic_unit_id, requires_letter_number, description, editable_rules, restricted_rules, format_rules, is_active) VALUES
-(1, 'Surat Keterangan Mahasiswa Aktif', 'SK-AKTIF', 'pejabat', 'jurusan', 1, 1, 'Surat keterangan resmi status keaktifan mahasiswa di lingkungan Jurusan Teknik Informatika dan Komputer.', '["Nama lengkap, NIM, dan program studi","Semester dan tahun akademik berjalan","Keperluan pengajuan surat"]', '["Kop surat resmi dan logo PNJ","Susunan paragraf pernyataan aktif","Blok tanda tangan pejabat dan penanda sistem"]', '["Times New Roman 12 • Kertas A4","Simpan dan unggah dalam format PDF maksimal 5 MB"]', 1),
-(2, 'Surat Pengantar Magang — TI', 'SP-MAGANG-TI', 'pejabat', 'prodi', 2, 1, 'Surat pengantar resmi permohonan pelaksanaan Praktik Kerja Lapangan / Magang Industri Program Studi D4 Teknik Informatika.', '["Nama, NIM, dan program studi","Nama instansi/perusahaan dan alamat tujuan","Periode pelaksanaan magang","Tanggal surat"]', '["Kop surat resmi dan logo PNJ","Susunan paragraf dan kalimat penutup","Blok tanda tangan pejabat dan penanda sistem"]', '["Times New Roman 12 • Kertas A4","Simpan dan unggah dalam format PDF maksimal 5 MB"]', 1),
-(3, 'Surat Persetujuan MBKM', 'ACC-MBKM', 'pejabat', 'prodi', 1, 1, 'Surat persetujuan resmi partisipasi program Merdeka Belajar Kampus Merdeka dari Program Studi.', '["Nama, NIM, dan program studi","Nama program dan mitra MBKM","Periode dan konversi SKS yang diajukan"]', '["Kop surat resmi dan logo PNJ","Klausul persetujuan program studi","Blok tanda tangan Kaprodi dan penanda sistem"]', '["Times New Roman 12 • Kertas A4","Simpan dan unggah dalam format PDF maksimal 5 MB"]', 1),
-(4, 'Persetujuan Pembimbing Tugas Akhir', 'ACC-TA', 'langsung_dosen', 'dosen', 1, 0, 'Lembar pengesahan dan persetujuan naskah Tugas Akhir / Skripsi oleh dosen pembimbing.', '["Nama, NIM, dan program studi","Judul Tugas Akhir / Skripsi","Nama dosen pembimbing dan tanggal persetujuan"]', '["Header lembar pengesahan resmi","Teks pernyataan persetujuan naskah","Penanda tanda tangan mahasiswa, dosen, dan QR verifikasi"]', '["Times New Roman 12 • Kertas A4","Simpan dan unggah dalam format PDF maksimal 5 MB"]', 1),
-(5, 'Surat Bebas Perpustakaan / Mandiri', 'SBM-01', 'tanda_tangan_mandiri', 'none', 1, 0, 'Dokumen pernyataan bebas pinjaman dan tanggungan perpustakaan yang ditandatangani mandiri oleh mahasiswa.', '["Nama lengkap, NIM, dan program studi","Tanggal pernyataan bebas pustaka"]', '["Kop dan judul surat pernyataan","Isi pernyataan bebas pinjaman perpustakaan","Penanda tanda tangan mandiri dan QR verifikasi"]', '["Times New Roman 12 • Kertas A4","Simpan dan unggah dalam format PDF maksimal 5 MB"]', 1),
-(6, 'Surat Rekomendasi Lomba', 'REC-LOMBA', 'pejabat', 'jurusan', 1, 1, 'Surat rekomendasi resmi dari pimpinan jurusan untuk delegasi dan partisipasi kompetisi mahasiswa.', '["Nama, NIM, dan program studi peserta","Nama kompetisi, penyelenggara, dan tanggal pelaksanaan","Judul karya atau kategori lomba"]', '["Kop surat resmi dan logo PNJ","Susunan paragraf rekomendasi pimpinan","Blok tanda tangan Kajur dan penanda sistem"]', '["Times New Roman 12 • Kertas A4","Simpan dan unggah dalam format PDF maksimal 5 MB"]', 1),
-(7, 'Surat Pengantar Magang — TMD', 'SP-MAGANG-TMD', 'pejabat', 'prodi', 3, 1, 'Surat pengantar resmi permohonan pelaksanaan Praktik Kerja Lapangan / Magang Industri Program Studi D4 Teknik Multimedia Digital.', '["Nama, NIM, dan program studi","Nama instansi/perusahaan dan alamat tujuan","Periode pelaksanaan magang","Tanggal surat"]', '["Kop surat resmi dan logo PNJ","Susunan paragraf dan kalimat penutup","Blok tanda tangan pejabat dan penanda sistem"]', '["Times New Roman 12 • Kertas A4","Simpan dan unggah dalam format PDF maksimal 5 MB"]', 1),
-(8, 'Surat Pengantar Magang — TMJ', 'SP-MAGANG-TMJ', 'pejabat', 'prodi', 4, 1, 'Surat pengantar resmi permohonan pelaksanaan Praktik Kerja Lapangan / Magang Industri Program Studi D4 Teknik Multimedia dan Jaringan.', '["Nama, NIM, dan program studi","Nama instansi/perusahaan dan alamat tujuan","Periode pelaksanaan magang","Tanggal surat"]', '["Kop surat resmi dan logo PNJ","Susunan paragraf dan kalimat penutup","Blok tanda tangan pejabat dan penanda sistem"]', '["Times New Roman 12 • Kertas A4","Simpan dan unggah dalam format PDF maksimal 5 MB"]', 1),
-(9, 'Surat Pengantar Magang — RKS', 'SP-MAGANG-RKS', 'pejabat', 'prodi', 5, 1, 'Surat pengantar resmi permohonan pelaksanaan Praktik Kerja Lapangan / Magang Industri Program Studi D4 Rekayasa Keamanan Siber.', '["Nama, NIM, dan program studi","Nama instansi/perusahaan dan alamat tujuan","Periode pelaksanaan magang","Tanggal surat"]', '["Kop surat resmi dan logo PNJ","Susunan paragraf dan kalimat penutup","Blok tanda tangan pejabat dan penanda sistem"]', '["Times New Roman 12 • Kertas A4","Simpan dan unggah dalam format PDF maksimal 5 MB"]', 1),
-(10, 'Surat Pengantar Magang — TKJ', 'SP-MAGANG-TKJ', 'pejabat', 'prodi', 6, 1, 'Surat pengantar resmi permohonan pelaksanaan Praktik Kerja Lapangan / Magang Industri Program Studi D1 Teknik Komputer dan Jaringan.', '["Nama, NIM, dan program studi","Nama instansi/perusahaan dan alamat tujuan","Periode pelaksanaan magang","Tanggal surat"]', '["Kop surat resmi dan logo PNJ","Susunan paragraf dan kalimat penutup","Blok tanda tangan pejabat dan penanda sistem"]', '["Times New Roman 12 • Kertas A4","Simpan dan unggah dalam format PDF maksimal 5 MB"]', 1)
+INSERT INTO document_types (id, name, code, category, review_scope, academic_unit_id, requires_letter_number, description, editable_rules, restricted_rules, format_rules, system_placeholders, is_active) VALUES
+(1, 'Surat Keterangan Mahasiswa Aktif', 'SK-AKTIF', 'pejabat', 'jurusan', 1, 1, 'Surat keterangan resmi status keaktifan mahasiswa di lingkungan Jurusan Teknik Informatika dan Komputer.', '["Nama lengkap, NIM, dan program studi","Semester dan tahun akademik berjalan","Keperluan pengajuan surat"]', '["Kop surat resmi dan logo PNJ","Susunan paragraf pernyataan aktif","Blok tanda tangan pejabat dan penanda sistem"]', '["Times New Roman 12 • Kertas A4","Simpan dan unggah dalam format PDF maksimal 5 MB"]', '["{{nomor_surat}}","{{ttd_1}}","{{qr_verifikasi}}"]', 1),
+(2, 'Surat Pengantar Magang — TI', 'SP-MAGANG-TI', 'pejabat', 'prodi', 2, 1, 'Surat pengantar resmi permohonan pelaksanaan Praktik Kerja Lapangan / Magang Industri Program Studi D4 Teknik Informatika.', '["Nama, NIM, dan program studi","Nama instansi/perusahaan dan alamat tujuan","Periode pelaksanaan magang","Tanggal surat"]', '["Kop surat resmi dan logo PNJ","Susunan paragraf dan kalimat penutup","Blok tanda tangan pejabat dan penanda sistem"]', '["Times New Roman 12 • Kertas A4","Simpan dan unggah dalam format PDF maksimal 5 MB"]', '["{{nomor_surat}}","{{ttd_1}}","{{ttd_2}}","{{qr_verifikasi}}"]', 1),
+(3, 'Surat Persetujuan MBKM', 'ACC-MBKM', 'pejabat', 'prodi', 1, 1, 'Surat persetujuan resmi partisipasi program Merdeka Belajar Kampus Merdeka dari Program Studi.', '["Nama, NIM, dan program studi","Nama program dan mitra MBKM","Periode dan konversi SKS yang diajukan"]', '["Kop surat resmi dan logo PNJ","Klausul persetujuan program studi","Blok tanda tangan Kaprodi dan penanda sistem"]', '["Times New Roman 12 • Kertas A4","Simpan dan unggah dalam format PDF maksimal 5 MB"]', '["{{nomor_surat}}","{{ttd_1}}","{{qr_verifikasi}}"]', 1),
+(4, 'Persetujuan Pembimbing Tugas Akhir', 'ACC-TA', 'langsung_dosen', 'dosen', 1, 0, 'Lembar pengesahan dan persetujuan naskah Tugas Akhir / Skripsi oleh dosen pembimbing.', '["Nama, NIM, dan program studi","Judul Tugas Akhir / Skripsi","Nama dosen pembimbing dan tanggal persetujuan"]', '["Header lembar pengesahan resmi","Teks pernyataan persetujuan naskah","Penanda tanda tangan dosen dan QR verifikasi"]', '["Times New Roman 12 • Kertas A4","Simpan dan unggah dalam format PDF maksimal 5 MB"]', '["{{ttd}}","{{qr_verifikasi}}"]', 1),
+(5, 'Surat Bebas Perpustakaan / Mandiri', 'SBM-01', 'tanda_tangan_mandiri', 'none', 1, 0, 'Dokumen pernyataan bebas pinjaman dan tanggungan perpustakaan yang ditandatangani mandiri oleh mahasiswa.', '["Nama lengkap, NIM, dan program studi","Tanggal pernyataan bebas pustaka"]', '["Kop dan judul surat pernyataan","Isi pernyataan bebas pinjaman perpustakaan","Penanda tanda tangan mandiri dan QR verifikasi"]', '["Times New Roman 12 • Kertas A4","Simpan dan unggah dalam format PDF maksimal 5 MB"]', '["{{ttd}}","{{qr_verifikasi}}"]', 1),
+(6, 'Surat Rekomendasi Lomba', 'REC-LOMBA', 'pejabat', 'jurusan', 1, 1, 'Surat rekomendasi resmi dari pimpinan jurusan untuk delegasi dan partisipasi kompetisi mahasiswa.', '["Nama, NIM, dan program studi peserta","Nama kompetisi, penyelenggara, dan tanggal pelaksanaan","Judul karya atau kategori lomba"]', '["Kop surat resmi dan logo PNJ","Susunan paragraf rekomendasi pimpinan","Blok tanda tangan Kajur dan penanda sistem"]', '["Times New Roman 12 • Kertas A4","Simpan dan unggah dalam format PDF maksimal 5 MB"]', '["{{nomor_surat}}","{{ttd_1}}","{{qr_verifikasi}}"]', 1),
+(7, 'Surat Pengantar Magang — TMD', 'SP-MAGANG-TMD', 'pejabat', 'prodi', 3, 1, 'Surat pengantar resmi permohonan pelaksanaan Praktik Kerja Lapangan / Magang Industri Program Studi D4 Teknik Multimedia Digital.', '["Nama, NIM, dan program studi","Nama instansi/perusahaan dan alamat tujuan","Periode pelaksanaan magang","Tanggal surat"]', '["Kop surat resmi dan logo PNJ","Susunan paragraf dan kalimat penutup","Blok tanda tangan pejabat dan penanda sistem"]', '["Times New Roman 12 • Kertas A4","Simpan dan unggah dalam format PDF maksimal 5 MB"]', '["{{nomor_surat}}","{{ttd_1}}","{{ttd_2}}","{{qr_verifikasi}}"]', 1),
+(8, 'Surat Pengantar Magang — TMJ', 'SP-MAGANG-TMJ', 'pejabat', 'prodi', 4, 1, 'Surat pengantar resmi permohonan pelaksanaan Praktik Kerja Lapangan / Magang Industri Program Studi D4 Teknik Multimedia dan Jaringan.', '["Nama, NIM, dan program studi","Nama instansi/perusahaan dan alamat tujuan","Periode pelaksanaan magang","Tanggal surat"]', '["Kop surat resmi dan logo PNJ","Susunan paragraf dan kalimat penutup","Blok tanda tangan pejabat dan penanda sistem"]', '["Times New Roman 12 • Kertas A4","Simpan dan unggah dalam format PDF maksimal 5 MB"]', '["{{nomor_surat}}","{{ttd_1}}","{{ttd_2}}","{{qr_verifikasi}}"]', 1),
+(9, 'Surat Pengantar Magang — RKS', 'SP-MAGANG-RKS', 'pejabat', 'prodi', 5, 1, 'Surat pengantar resmi permohonan pelaksanaan Praktik Kerja Lapangan / Magang Industri Program Studi D4 Rekayasa Keamanan Siber.', '["Nama, NIM, dan program studi","Nama instansi/perusahaan dan alamat tujuan","Periode pelaksanaan magang","Tanggal surat"]', '["Kop surat resmi dan logo PNJ","Susunan paragraf dan kalimat penutup","Blok tanda tangan pejabat dan penanda sistem"]', '["Times New Roman 12 • Kertas A4","Simpan dan unggah dalam format PDF maksimal 5 MB"]', '["{{nomor_surat}}","{{ttd_1}}","{{ttd_2}}","{{qr_verifikasi}}"]', 1),
+(10, 'Surat Pengantar Magang — TKJ', 'SP-MAGANG-TKJ', 'pejabat', 'prodi', 6, 1, 'Surat pengantar resmi permohonan pelaksanaan Praktik Kerja Lapangan / Magang Industri Program Studi D1 Teknik Komputer dan Jaringan.', '["Nama, NIM, dan program studi","Nama instansi/perusahaan dan alamat tujuan","Periode pelaksanaan magang","Tanggal surat"]', '["Kop surat resmi dan logo PNJ","Susunan paragraf dan kalimat penutup","Blok tanda tangan pejabat dan penanda sistem"]', '["Times New Roman 12 • Kertas A4","Simpan dan unggah dalam format PDF maksimal 5 MB"]', '["{{nomor_surat}}","{{ttd_1}}","{{ttd_2}}","{{qr_verifikasi}}"]', 1)
 ON CONFLICT (id) DO UPDATE SET 
     name = EXCLUDED.name, 
     category = EXCLUDED.category, 
@@ -910,14 +905,15 @@ ON CONFLICT (id) DO UPDATE SET
     description = EXCLUDED.description,
     editable_rules = EXCLUDED.editable_rules,
     restricted_rules = EXCLUDED.restricted_rules,
-    format_rules = EXCLUDED.format_rules;
+    format_rules = EXCLUDED.format_rules,
+    system_placeholders = EXCLUDED.system_placeholders;
 
 -- Jenis sistem tersembunyi untuk pengajuan "Lainnya" langsung ke dosen
 SELECT setval(pg_get_serial_sequence('document_types', 'id'), COALESCE((SELECT MAX(id) FROM document_types), 1), (SELECT MAX(id) IS NOT NULL FROM document_types));
 
 INSERT INTO document_types (
     name, code, category, review_scope, academic_unit_id,
-    requires_letter_number, description, is_active
+    requires_letter_number, description, system_placeholders, is_active
 ) VALUES (
     'Pengajuan Lainnya ke Dosen',
     'SYS-LAINNYA-DOSEN',
@@ -926,6 +922,7 @@ INSERT INTO document_types (
     NULL,
     0,
     'Jenis sistem untuk pengajuan mahasiswa langsung kepada dosen tujuan.',
+    '["{{ttd}}"]',
     1
 )
 ON CONFLICT (code) DO UPDATE SET
@@ -935,6 +932,7 @@ ON CONFLICT (code) DO UPDATE SET
     academic_unit_id = NULL,
     requires_letter_number = 0,
     description = EXCLUDED.description,
+    system_placeholders = EXCLUDED.system_placeholders,
     is_active = 1;
 
 -- ----------------------------------------------------------------------------
@@ -955,7 +953,7 @@ INSERT INTO document_templates (id, document_type_id, academic_unit_id, name, de
 (6, 1, 1, 'Surat Keterangan Mahasiswa Aktif JTIK', 'Bukti status mahasiswa aktif kuliah di Jurusan Teknik Informatika dan Komputer untuk keperluan beasiswa, tunjangan, atau instansi luar.', 'storage/templates/template_surat_aktif_jtik.pdf', 1, 2, 1),
 (7, 6, 1, 'Surat Rekomendasi Lomba JTIK', 'Surat rekomendasi dan delegasi resmi mahasiswa dari pimpinan Jurusan TIK untuk partisipasi kegiatan perlombaan atau kompetisi.', 'storage/templates/template_rekomendasi_lomba_jtik.pdf', 1, 2, 1),
 (8, 3, 1, 'Surat Persetujuan MBKM JTIK', 'Surat persetujuan resmi keikutsertaan program Merdeka Belajar Kampus Merdeka (MBKM / MSIB) di lingkungan Jurusan TIK.', 'storage/templates/template_persetujuan_mbkm_jtik.pdf', 1, 2, 1),
-(9, 4, 1, 'Persetujuan Pembimbing Tugas Akhir JTIK', 'Lembar pengesahan dan persetujuan naskah Tugas Akhir / Skripsi yang ditandatangani oleh mahasiswa dan dosen pembimbing.', 'storage/templates/template_persetujuan_ta_jtik.pdf', 1, 2, 1),
+(9, 4, 1, 'Persetujuan Pembimbing Tugas Akhir JTIK', 'Lembar pengesahan dan persetujuan naskah Tugas Akhir / Skripsi yang ditandatangani oleh dosen pembimbing.', 'storage/templates/template_persetujuan_ta_jtik.pdf', 1, 2, 1),
 (10, 5, 1, 'Surat Bebas Perpustakaan Mandiri', 'Dokumen pernyataan bebas pinjaman dan tanggungan perpustakaan mandiri oleh mahasiswa.', 'storage/templates/template_bebas_pustaka_mandiri.pdf', 1, 2, 1)
 ON CONFLICT (id) DO UPDATE SET 
     document_type_id = EXCLUDED.document_type_id,
@@ -968,16 +966,16 @@ ON CONFLICT (id) DO UPDATE SET
     is_active = EXCLUDED.is_active;
 
 INSERT INTO document_template_versions (id, template_id, version_string, version_number, file_path, file_name, file_size_kb, change_notes, system_placeholders, is_active, uploaded_by, created_at) VALUES
-(1, 1, 'v1.0', 1, 'storage/templates/template_pengantar_magang_prodi_TI.pdf', 'template_pengantar_magang_prodi_TI.pdf', 4, 'Versi rilis perdana template resmi PNJ', '["{{nomor_surat}}","{{ttd_kaprodi}}","{{ttd_kajur}}","{{qr_verifikasi}}"]', 1, 2, '2026-11-24 08:00:00'),
-(2, 2, 'v1.0', 1, 'storage/templates/template_pengantar_magang_prodi_TMD.pdf', 'template_pengantar_magang_prodi_TMD.pdf', 4, 'Versi rilis perdana template resmi PNJ', '["{{nomor_surat}}","{{ttd_kaprodi}}","{{ttd_kajur}}","{{qr_verifikasi}}"]', 1, 2, '2026-11-24 08:00:00'),
-(3, 3, 'v1.0', 1, 'storage/templates/template_pengantar_magang_prodi_TMJ.pdf', 'template_pengantar_magang_prodi_TMJ.pdf', 4, 'Versi rilis perdana template resmi PNJ', '["{{nomor_surat}}","{{ttd_kaprodi}}","{{ttd_kajur}}","{{qr_verifikasi}}"]', 1, 2, '2026-11-24 08:00:00'),
-(4, 4, 'v1.0', 1, 'storage/templates/template_pengantar_magang_prodi_RKS.pdf', 'template_pengantar_magang_prodi_RKS.pdf', 4, 'Versi rilis perdana template resmi PNJ', '["{{nomor_surat}}","{{ttd_kaprodi}}","{{ttd_kajur}}","{{qr_verifikasi}}"]', 1, 2, '2026-11-24 08:00:00'),
-(5, 5, 'v1.0', 1, 'storage/templates/template_pengantar_magang_prodi_TKJ.pdf', 'template_pengantar_magang_prodi_TKJ.pdf', 4, 'Versi rilis perdana template resmi PNJ', '["{{nomor_surat}}","{{ttd_kaprodi}}","{{ttd_kajur}}","{{qr_verifikasi}}"]', 1, 2, '2026-11-24 08:00:00'),
-(6, 6, 'v1.0', 1, 'storage/templates/template_surat_aktif_jtik.pdf', 'template_surat_aktif_jtik.pdf', 3, 'Versi rilis perdana template resmi PNJ', '["{{nomor_surat}}","{{ttd_kajur}}","{{qr_verifikasi}}"]', 1, 2, '2026-11-24 08:00:00'),
-(7, 7, 'v1.0', 1, 'storage/templates/template_rekomendasi_lomba_jtik.pdf', 'template_rekomendasi_lomba_jtik.pdf', 3, 'Versi rilis perdana template resmi PNJ', '["{{nomor_surat}}","{{ttd_kajur}}","{{qr_verifikasi}}"]', 1, 2, '2026-11-24 08:00:00'),
-(8, 8, 'v1.0', 1, 'storage/templates/template_persetujuan_mbkm_jtik.pdf', 'template_persetujuan_mbkm_jtik.pdf', 3, 'Versi rilis perdana template resmi PNJ', '["{{nomor_surat}}","{{ttd_kaprodi}}","{{qr_verifikasi}}"]', 1, 2, '2026-11-24 08:00:00'),
-(9, 9, 'v1.0', 1, 'storage/templates/template_persetujuan_ta_jtik.pdf', 'template_persetujuan_ta_jtik.pdf', 3, 'Versi rilis perdana template resmi PNJ', '["{{ttd_saya}}","{{ttd_dosen}}","{{qr_verifikasi}}"]', 1, 2, '2026-11-24 08:00:00'),
-(10, 10, 'v1.0', 1, 'storage/templates/template_bebas_pustaka_mandiri.pdf', 'template_bebas_pustaka_mandiri.pdf', 3, 'Versi rilis perdana template resmi PNJ', '["{{ttd_saya}}","{{qr_verifikasi}}"]', 1, 2, '2026-11-24 08:00:00')
+(1, 1, 'v1.0', 1, 'storage/templates/template_pengantar_magang_prodi_TI.pdf', 'template_pengantar_magang_prodi_TI.pdf', 4, 'Versi rilis perdana template resmi PNJ', '["{{nomor_surat}}","{{ttd_1}}","{{ttd_2}}","{{qr_verifikasi}}"]', 1, 2, '2026-11-24 08:00:00'),
+(2, 2, 'v1.0', 1, 'storage/templates/template_pengantar_magang_prodi_TMD.pdf', 'template_pengantar_magang_prodi_TMD.pdf', 4, 'Versi rilis perdana template resmi PNJ', '["{{nomor_surat}}","{{ttd_1}}","{{ttd_2}}","{{qr_verifikasi}}"]', 1, 2, '2026-11-24 08:00:00'),
+(3, 3, 'v1.0', 1, 'storage/templates/template_pengantar_magang_prodi_TMJ.pdf', 'template_pengantar_magang_prodi_TMJ.pdf', 4, 'Versi rilis perdana template resmi PNJ', '["{{nomor_surat}}","{{ttd_1}}","{{ttd_2}}","{{qr_verifikasi}}"]', 1, 2, '2026-11-24 08:00:00'),
+(4, 4, 'v1.0', 1, 'storage/templates/template_pengantar_magang_prodi_RKS.pdf', 'template_pengantar_magang_prodi_RKS.pdf', 4, 'Versi rilis perdana template resmi PNJ', '["{{nomor_surat}}","{{ttd_1}}","{{ttd_2}}","{{qr_verifikasi}}"]', 1, 2, '2026-11-24 08:00:00'),
+(5, 5, 'v1.0', 1, 'storage/templates/template_pengantar_magang_prodi_TKJ.pdf', 'template_pengantar_magang_prodi_TKJ.pdf', 4, 'Versi rilis perdana template resmi PNJ', '["{{nomor_surat}}","{{ttd_1}}","{{ttd_2}}","{{qr_verifikasi}}"]', 1, 2, '2026-11-24 08:00:00'),
+(6, 6, 'v1.0', 1, 'storage/templates/template_surat_aktif_jtik.pdf', 'template_surat_aktif_jtik.pdf', 3, 'Versi rilis perdana template resmi PNJ', '["{{nomor_surat}}","{{ttd_1}}","{{qr_verifikasi}}"]', 1, 2, '2026-11-24 08:00:00'),
+(7, 7, 'v1.0', 1, 'storage/templates/template_rekomendasi_lomba_jtik.pdf', 'template_rekomendasi_lomba_jtik.pdf', 3, 'Versi rilis perdana template resmi PNJ', '["{{nomor_surat}}","{{ttd_1}}","{{qr_verifikasi}}"]', 1, 2, '2026-11-24 08:00:00'),
+(8, 8, 'v1.0', 1, 'storage/templates/template_persetujuan_mbkm_jtik.pdf', 'template_persetujuan_mbkm_jtik.pdf', 3, 'Versi rilis perdana template resmi PNJ', '["{{nomor_surat}}","{{ttd_1}}","{{qr_verifikasi}}"]', 1, 2, '2026-11-24 08:00:00'),
+(9, 9, 'v1.0', 1, 'storage/templates/template_persetujuan_ta_jtik.pdf', 'template_persetujuan_ta_jtik.pdf', 3, 'Versi rilis perdana template resmi PNJ', '["{{ttd}}","{{qr_verifikasi}}"]', 1, 2, '2026-11-24 08:00:00'),
+(10, 10, 'v1.0', 1, 'storage/templates/template_bebas_pustaka_mandiri.pdf', 'template_bebas_pustaka_mandiri.pdf', 3, 'Versi rilis perdana template resmi PNJ', '["{{ttd}}","{{qr_verifikasi}}"]', 1, 2, '2026-11-24 08:00:00')
 ON CONFLICT (id) DO UPDATE SET 
     template_id = EXCLUDED.template_id,
     version_string = EXCLUDED.version_string,
@@ -995,50 +993,51 @@ ON CONFLICT (id) DO UPDATE SET
 -- ----------------------------------------------------------------------------
 DELETE FROM approval_routes WHERE document_type_id IN (1, 2, 3, 4, 5, 6, 7, 8, 9, 10);
 
-INSERT INTO approval_routes (id, document_type_id, step_order, role_type, role_label, action_type, assigned_user_id) VALUES
+INSERT INTO approval_routes (id, document_type_id, step_order, role_type, role_label, action_type, signature_marker, assigned_user_id) VALUES
 -- SP-MAGANG-TI (type 2): Staff TU (verify) -> Kaprodi TI (sign, user 3) -> Kajur JTIK (sign, user 4)
-(1, 2, 1, 'staff_tu', 'Staff TU (Pemeriksaan Awal)', 'verify', NULL),
-(2, 2, 2, 'penandatangan', 'Kaprodi', 'sign', 3),
-(3, 2, 3, 'penandatangan', 'Kajur', 'sign', 4),
+(1, 2, 1, 'staff_tu', 'Staff TU (Pemeriksaan Awal)', 'verify', NULL, NULL),
+(2, 2, 2, 'penandatangan', 'Kaprodi', 'sign', '{{ttd_1}}', 3),
+(3, 2, 3, 'penandatangan', 'Kajur', 'sign', '{{ttd_2}}', 4),
 
 -- SK-AKTIF (type 1): Staff TU (verify) -> Kajur (sign, user 4)
-(4, 1, 1, 'staff_tu', 'Staff TU (Pemeriksaan Awal)', 'verify', NULL),
-(5, 1, 2, 'penandatangan', 'Kajur', 'sign', 4),
+(4, 1, 1, 'staff_tu', 'Staff TU (Pemeriksaan Awal)', 'verify', NULL, NULL),
+(5, 1, 2, 'penandatangan', 'Kajur', 'sign', '{{ttd_1}}', 4),
 
 -- ACC-MBKM (type 3): Staff TU (verify) -> Kaprodi (sign, user 3)
-(6, 3, 1, 'staff_tu', 'Staff TU (Pemeriksaan Awal)', 'verify', NULL),
-(7, 3, 2, 'penandatangan', 'Kaprodi', 'sign', 3),
+(6, 3, 1, 'staff_tu', 'Staff TU (Pemeriksaan Awal)', 'verify', NULL, NULL),
+(7, 3, 2, 'penandatangan', 'Kaprodi', 'sign', '{{ttd_1}}', 3),
 
--- ACC-TA (type 4): Dosen Pembimbing (sign, dinamis)
-(8, 4, 1, 'penandatangan', 'Dosen Pembimbing', 'sign', NULL),
+-- ACC-TA (type 4): Dosen (sign, dinamis, jalur tunggal {{ttd}})
+(8, 4, 1, 'penandatangan', 'Dosen', 'sign', '{{ttd}}', NULL),
 
 -- REC-LOMBA (type 6): Staff TU (verify) -> Kajur (sign, user 4)
-(9, 6, 1, 'staff_tu', 'Staff TU (Pemeriksaan Awal)', 'verify', NULL),
-(10, 6, 2, 'penandatangan', 'Kajur', 'sign', 4),
+(9, 6, 1, 'staff_tu', 'Staff TU (Pemeriksaan Awal)', 'verify', NULL, NULL),
+(10, 6, 2, 'penandatangan', 'Kajur', 'sign', '{{ttd_1}}', 4),
 
 -- SP-MAGANG-TMD (type 7): Staff TU (verify) -> Kaprodi TMD (sign, user 2003) -> Kajur JTIK (sign, user 4)
-(11, 7, 1, 'staff_tu', 'Staff TU (Pemeriksaan Awal)', 'verify', NULL),
-(12, 7, 2, 'penandatangan', 'Kaprodi', 'sign', 2003),
-(13, 7, 3, 'penandatangan', 'Kajur', 'sign', 4),
+(11, 7, 1, 'staff_tu', 'Staff TU (Pemeriksaan Awal)', 'verify', NULL, NULL),
+(12, 7, 2, 'penandatangan', 'Kaprodi', 'sign', '{{ttd_1}}', 2003),
+(13, 7, 3, 'penandatangan', 'Kajur', 'sign', '{{ttd_2}}', 4),
 
 -- SP-MAGANG-TMJ (type 8): Staff TU (verify) -> Kaprodi TMJ (sign, user 2004) -> Kajur JTIK (sign, user 4)
-(14, 8, 1, 'staff_tu', 'Staff TU (Pemeriksaan Awal)', 'verify', NULL),
-(15, 8, 2, 'penandatangan', 'Kaprodi', 'sign', 2004),
-(16, 8, 3, 'penandatangan', 'Kajur', 'sign', 4),
+(14, 8, 1, 'staff_tu', 'Staff TU (Pemeriksaan Awal)', 'verify', NULL, NULL),
+(15, 8, 2, 'penandatangan', 'Kaprodi', 'sign', '{{ttd_1}}', 2004),
+(16, 8, 3, 'penandatangan', 'Kajur', 'sign', '{{ttd_2}}', 4),
 
 -- SP-MAGANG-RKS (type 9): Staff TU (verify) -> Kaprodi RKS (sign, user 2005) -> Kajur JTIK (sign, user 4)
-(17, 9, 1, 'staff_tu', 'Staff TU (Pemeriksaan Awal)', 'verify', NULL),
-(18, 9, 2, 'penandatangan', 'Kaprodi', 'sign', 2005),
-(19, 9, 3, 'penandatangan', 'Kajur', 'sign', 4),
+(17, 9, 1, 'staff_tu', 'Staff TU (Pemeriksaan Awal)', 'verify', NULL, NULL),
+(18, 9, 2, 'penandatangan', 'Kaprodi', 'sign', '{{ttd_1}}', 2005),
+(19, 9, 3, 'penandatangan', 'Kajur', 'sign', '{{ttd_2}}', 4),
 
 -- SP-MAGANG-TKJ (type 10): Staff TU (verify) -> Kaprodi TKJ (sign, user 2006) -> Kajur JTIK (sign, user 4)
-(20, 10, 1, 'staff_tu', 'Staff TU (Pemeriksaan Awal)', 'verify', NULL),
-(21, 10, 2, 'penandatangan', 'Kaprodi', 'sign', 2006),
-(22, 10, 3, 'penandatangan', 'Kajur', 'sign', 4)
+(20, 10, 1, 'staff_tu', 'Staff TU (Pemeriksaan Awal)', 'verify', NULL, NULL),
+(21, 10, 2, 'penandatangan', 'Kaprodi', 'sign', '{{ttd_1}}', 2006),
+(22, 10, 3, 'penandatangan', 'Kajur', 'sign', '{{ttd_2}}', 4)
 ON CONFLICT (id) DO UPDATE SET 
     role_type = EXCLUDED.role_type,
     role_label = EXCLUDED.role_label, 
     action_type = EXCLUDED.action_type,
+    signature_marker = EXCLUDED.signature_marker,
     assigned_user_id = EXCLUDED.assigned_user_id;
 
 

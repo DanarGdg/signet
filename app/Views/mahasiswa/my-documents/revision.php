@@ -86,10 +86,10 @@ $thStyle = 'padding: 12px 24px; font-size: 12px; font-weight: 700; color: #64748
     <div style="display: flex; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; gap: 20px; margin-bottom: 24px;">
         <div style="min-width: 0; flex: 1 1 420px;">
             <h1 style="font-size: 32px; font-weight: 700; color: var(--text-primary); margin: 0 0 8px 0; letter-spacing: -0.01em; line-height: 1.2;">
-                Perlu Revisi
+                Ditolak
             </h1>
             <p style="font-size: 17px; color: var(--text-secondary); margin: 0 0 14px 0; line-height: 1.5; max-width: 640px;">
-                Perbaiki dokumen sesuai alasan penolakan, lalu unggah ulang agar proses dilanjutkan.
+                Daftar pengajuan yang ditolak secara permanen. Buat pengajuan baru bila ingin mengajukan kembali dengan berkas yang telah diperbaiki.
             </p>
             <!-- Accent Line Horizontal -->
             <div style="width: 100px; height: 3px; background: #FFCC00; border-radius: 2px; margin-top: 4px;"></div>
@@ -108,7 +108,7 @@ $thStyle = 'padding: 12px 24px; font-size: 12px; font-weight: 700; color: #64748
     <!-- Filter & Search Section (sama seperti Dalam Proses) -->
     <div style="display: flex; flex-direction: column; gap: 16px; margin-bottom: 24px;">
         <!-- Search -->
-        <form action="<?= base_url('/my-documents/revision') ?>" method="GET" style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin: 0;">
+        <form action="<?= base_url('/my-documents/rejected') ?>" method="GET" style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin: 0;">
             <?php if (!empty($currentFilter) && $currentFilter !== 'all'): ?>
                 <input type="hidden" name="filter" value="<?= e($currentFilter) ?>">
             <?php endif; ?>
@@ -135,7 +135,7 @@ $thStyle = 'padding: 12px 24px; font-size: 12px; font-weight: 700; color: #64748
                     $queryArr = [];
                     if ($rKey !== 'all') $queryArr['filter'] = $rKey;
                     if (!empty($currentSearch)) $queryArr['search'] = $currentSearch;
-                    $rUrl = base_url('/my-documents/revision' . (!empty($queryArr) ? '?' . http_build_query($queryArr) : ''));
+                    $rUrl = base_url('/my-documents/rejected' . (!empty($queryArr) ? '?' . http_build_query($queryArr) : ''));
                 ?>
                 <a href="<?= $rUrl ?>" class="cat-pill<?= $isRActive ? ' is-active' : '' ?>">
                     <span><?= e($rTab['label']) ?></span>
@@ -148,8 +148,8 @@ $thStyle = 'padding: 12px 24px; font-size: 12px; font-weight: 700; color: #64748
     <!-- Table or Empty State (Figma Node #24:2408) -->
     <?php if (empty($documents)): ?>
         <?php
-            $title = 'Tidak ada dokumen yang perlu revisi.';
-            $message = 'Seluruh dokumen Anda yang diajukan berjalan lancar tanpa kendala koreksi.';
+            $title = 'Tidak ada dokumen yang ditolak.';
+            $message = 'Belum ada pengajuan Anda yang berstatus ditolak permanen.';
             $actionUrl = base_url('/my-documents/in-progress');
             $actionText = 'Lihat Dokumen Dalam Proses';
             include BASE_PATH . '/app/Views/components/empty-state.php';
@@ -165,7 +165,7 @@ $thStyle = 'padding: 12px 24px; font-size: 12px; font-weight: 700; color: #64748
                             <th style="<?= $thStyle ?> min-width: 170px;">No. Pengajuan</th>
                             <th style="<?= $thStyle ?> min-width: 230px;">Tanggal Ajuan</th>
                             <th style="<?= $thStyle ?> min-width: 220px;">Ditolak Oleh</th>
-                            <th style="<?= $thStyle ?> min-width: 360px;">Catatan Revisi / Alasan</th>
+                            <th style="<?= $thStyle ?> min-width: 360px;">Alasan Penolakan</th>
                             <th style="<?= $thStyle ?> min-width: 240px;">Progres</th>
                             <th style="<?= $thStyle ?> min-width: 136px; text-align: center;">Aksi</th>
                         </tr>
@@ -202,8 +202,8 @@ $thStyle = 'padding: 12px 24px; font-size: 12px; font-weight: 700; color: #64748
                                     </div>
                                 </td>
 
-                                <!-- Catatan Revisi / Alasan -->
-                                <?php $reason = $doc['rejection_reason'] ?? 'Terdapat bagian yang belum lengkap, mohon sesuaikan lalu unggah ulang.'; ?>
+                                <!-- Alasan Penolakan -->
+                                <?php $reason = $doc['rejection_reason'] ?? 'Pengajuan ditolak secara permanen.'; ?>
                                 <td style="padding: 18px 24px; width: 360px; min-width: 360px; max-width: 360px;">
                                     <div style="background: #FFF1F2; border: 1px solid #FECDD3; border-left: 3px solid #EF4444; border-radius: 0 4px 4px 0; padding: 12px 16px; color: #9F1239; font-size: 16px; line-height: 1.6; font-weight: 500; width: 100%; box-sizing: border-box;">
                                         <!-- Satu baris saja; kelebihan jadi "..." (lengkapnya di halaman Lihat Detail) -->
@@ -218,32 +218,12 @@ $thStyle = 'padding: 12px 24px; font-size: 12px; font-weight: 700; color: #64748
                                     Berhenti di langkah <?= $curr ?> dari <?= $tot ?>
                                 </td>
 
-                                <!-- Aksi (Unggah Ulang & Lihat Detail) -->
-                                <?php
-                                    $isPermanentRejected = ($doc['status'] ?? '') === 'rejected'
-                                        || ($doc['revision_origin'] ?? '') === 'rejected';
-                                    $isApproverRevision = !$isPermanentRejected && (
-                                        ($doc['revision_origin'] ?? '') === 'revision_from_approver'
-                                        || !empty($doc['has_rejected_step'])
-                                    );
-                                ?>
+                                <!-- Aksi (Status Ditolak Permanen & Lihat Detail) -->
                                 <td style="padding: 18px 24px; min-width: 136px; white-space: nowrap; text-align: center;">
-                                    <!-- Tombol ikon saja, tersusun menyamping -->
                                     <div style="display: inline-flex; align-items: center; flex-direction: row; gap: 8px;">
-                                        <?php if ($isPermanentRejected): ?>
-                                            <span title="Ditolak Permanen" style="display: inline-flex; align-items: center; padding: 6px 10px; border-radius: 4px; background: #FEE2E2; color: #991B1B; font-size: 12px; font-weight: 600;">
-                                                Ditolak Permanen
-                                            </span>
-                                        <?php elseif ($isApproverRevision): ?>
-                                            <span title="Revisi sedang ditinjau atau diperbaiki oleh Staff TU" style="display: inline-flex; align-items: center; padding: 6px 10px; border-radius: 4px; background: #FEF3C7; color: #92400E; font-size: 12px; font-weight: 600;">
-                                                Ditinjau Staff TU
-                                            </span>
-                                        <?php else: ?>
-                                            <button type="button" title="Unggah Ulang" aria-label="Unggah Ulang" onclick="openRevisionModal(<?= $doc['id'] ?>, '<?= e(addslashes($doc['title'])) ?>', '<?= e(addslashes($doc['tracking_number'] ?? $doc['submission_code'] ?? '')) ?>', '<?= e(addslashes($doc['rejection_reason'] ?? '')) ?>', '<?= e(addslashes($doc['rejected_by_name'] ?? 'Kaprodi Teknik Informatika')) ?>')"
-                                                    class="btn btn-primary" style="display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; padding: 0; border-radius: 4px; cursor: pointer; background: #F59E0B; border: 1px solid #F59E0B; transition: background 0.2s, border-color 0.2s;" onmouseover="this.style.background='#D97706'; this.style.borderColor='#D97706'" onmouseout="this.style.background='#F59E0B'; this.style.borderColor='#F59E0B'">
-                                                <img src="<?= asset('assets/icons/icon_upload_cloud.svg') ?>" alt="" style="width: 20px; height: 20px; filter: brightness(0) invert(1);">
-                                            </button>
-                                        <?php endif; ?>
+                                        <span title="Ditolak Permanen" style="display: inline-flex; align-items: center; padding: 6px 10px; border-radius: 4px; background: #FEE2E2; color: #991B1B; font-size: 12px; font-weight: 600;">
+                                            Ditolak Permanen
+                                        </span>
                                         <a href="<?= base_url('/my-documents/' . $doc['id']) ?>" title="Lihat Detail" aria-label="Lihat Detail"
                                            style="display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; background: #0C7D9E; border: 1px solid #0C7D9E; color: #FFFFFF; text-decoration: none; border-radius: 4px; transition: all 0.2s;" onmouseover="this.style.background='#096580'; this.style.borderColor='#096580'" onmouseout="this.style.background='#0C7D9E'; this.style.borderColor='#0C7D9E'">
                                             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -271,6 +251,3 @@ $thStyle = 'padding: 12px 24px; font-size: 12px; font-weight: 700; color: #64748
         </div>
     <?php endif; ?>
 </div>
-
-<!-- Modal Unggah Ulang Berkas Presisi Figma Node #24:2700 -->
-<?php include BASE_PATH . '/app/Views/mahasiswa/my-documents/partials/modal-reupload.php'; ?>

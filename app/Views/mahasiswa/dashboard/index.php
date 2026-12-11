@@ -3,14 +3,16 @@ $user = $user ?? auth_user();
 $isConfigured = $isConfigured ?? false;
 $recentDocuments = $recentDocuments ?? [];
 
-function formatTanggalIndo($date) {
-    $bulan = [
-        1 => 'Januari', 2 => 'Februari', 3 => 'Maret', 4 => 'April',
-        5 => 'Mei', 6 => 'Juni', 7 => 'Juli', 8 => 'Agustus',
-        9 => 'September', 10 => 'Oktober', 11 => 'November', 12 => 'Desember'
-    ];
-    $timestamp = strtotime($date);
-    return date('d', $timestamp) . ' ' . $bulan[(int)date('n', $timestamp)] . ' ' . date('Y', $timestamp);
+if (!function_exists('formatTanggalIndo')) {
+    function formatTanggalIndo($date) {
+        $bulan = [
+            1 => 'Januari', 2 => 'Februari', 3 => 'Maret', 4 => 'April',
+            5 => 'Mei', 6 => 'Juni', 7 => 'Juli', 8 => 'Agustus',
+            9 => 'September', 10 => 'Oktober', 11 => 'November', 12 => 'Desember'
+        ];
+        $timestamp = strtotime($date);
+        return date('d', $timestamp) . ' ' . $bulan[(int)date('n', $timestamp)] . ' ' . date('Y', $timestamp);
+    }
 }
 ?>
 
@@ -134,7 +136,7 @@ function formatTanggalIndo($date) {
                             $tot  = max(1, (int) ($doc['total_steps'] ?? 1));
                             $progressText = match (true) {
                                 $docStatus === 'signed' => "Selesai ($tot dari $tot)",
-                                in_array($docStatus, ['revision_needed', 'rejected', 'withdrawn'], true) => "Berhenti di langkah $curr dari $tot",
+                                in_array($docStatus, ['rejected', 'withdrawn'], true) => "Berhenti di langkah $curr dari $tot",
                                 default => "Langkah $curr dari $tot",
                             };
                         ?>
@@ -146,7 +148,8 @@ function formatTanggalIndo($date) {
                                     'checking_staff'   => 'background: #E0F2FE; color: #0369A1;',
                                     'in_verification'  => 'background: #FEF3C7; color: #B45309;',
                                     'waiting_signature'=> 'background: #FEF3C7; color: #B45309;',
-                                    'revision_needed'  => 'background: #FEE2E2; color: #B91C1C;',
+                                    'rejected'         => 'background: #FEE2E2; color: #B91C1C;',
+                                    'withdrawn'        => 'background: #F1F5F9; color: #475569;',
                                     'signed'           => 'background: #DCFCE7; color: #15803D;',
                                     default            => 'background: #F1F5F9; color: #475569;',
                                 };
@@ -154,7 +157,8 @@ function formatTanggalIndo($date) {
                                     'checking_staff'   => 'Diperiksa TU',
                                     'in_verification'  => 'Menunggu Verifikasi',
                                     'waiting_signature'=> 'Menunggu TTD',
-                                    'revision_needed'  => 'Perlu Revisi',
+                                    'rejected'         => 'Ditolak',
+                                    'withdrawn'        => 'Ditarik',
                                     'signed'           => 'Selesai',
                                     default            => 'Diperiksa TU',
                                 };

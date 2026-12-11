@@ -37,31 +37,35 @@ window.SignetModal = {
     }
 };
 
-window.openModal = window.SignetModal.open;
-window.closeModal = window.SignetModal.close;
+window.openModal = function (modalId) {
+    window.SignetModal.open(modalId);
+};
+window.closeModal = function (modalId) {
+    window.SignetModal.close(modalId);
+};
 
 document.addEventListener('DOMContentLoaded', function () {
-    // Backdrop click
+    // Backdrop click & [data-dismiss="modal"] delegation
     document.addEventListener('click', function (e) {
-        if (e.target.classList.contains('modal-overlay') || e.target.classList.contains('staff-modal-backdrop')) {
+        if (e.target.classList && (e.target.classList.contains('modal-overlay') || e.target.classList.contains('staff-modal-backdrop'))) {
             if (!e.target.hasAttribute('data-backdrop-static')) {
                 window.SignetModal.close(e.target);
             }
+            return;
+        }
+
+        const dismissBtn = e.target.closest ? e.target.closest('[data-dismiss="modal"]') : null;
+        if (dismissBtn) {
+            const modal = dismissBtn.closest('.modal-overlay, .staff-modal-backdrop');
+            if (modal) window.SignetModal.close(modal);
         }
     });
 
-    // Close buttons
-    document.querySelectorAll('[data-dismiss="modal"]').forEach(btn => {
-        btn.addEventListener('click', function () {
-            const modal = this.closest('.modal-overlay');
-            if (modal) window.SignetModal.close(modal);
-        });
-    });
-
-    // Escape key
+    // Escape key: tutup modal aktif teratas (.modal-overlay atau .staff-modal-backdrop)
     document.addEventListener('keydown', function (e) {
         if (e.key === 'Escape') {
-            const activeModal = document.querySelector('.modal-overlay.active');
+            const activeModals = document.querySelectorAll('.modal-overlay.active, .staff-modal-backdrop.active');
+            const activeModal = activeModals.length > 0 ? activeModals[activeModals.length - 1] : null;
             if (activeModal && !activeModal.hasAttribute('data-backdrop-static')) {
                 window.SignetModal.close(activeModal);
             }

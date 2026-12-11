@@ -9,6 +9,8 @@ Branch `main` memperkenalkan peran Master Admin, perombakan struktur unit kelemb
 1. **Peran Master Admin dan Hirarki Unit Akademik**:
    Menetapkan Master Admin sebagai pengelola tunggal tingkat sistem untuk struktur kelembagaan kampus (`academic_units`), penugasan afiliasi dosen, dan manajemen akun pengguna lintas peran.
 2. **Isolasi Antrean Melalui Lingkup Pemeriksaan (*Review Scope*)**:
+   > _Diperbarui sebagian oleh [ADR-0018](0018-isolasi-ketat-antrean-staff-tu-dan-status-staff-tu-keuangan.md)_: Aturan kewenangan **Staff TU Jurusan** atas antrean berlingkup `prodi` telah digantikan dengan isolasi antrean ketat (`jurusan` hanya `review_scope = 'jurusan'`, `prodi` hanya `review_scope = 'prodi'`).
+
    Membatasi antrean dan detail pemeriksaan Staff TU berdasarkan unit akademik pemohon atau tujuan dokumen. Staff TU tingkat program studi hanya berhak memeriksa dan memproses pengajuan mahasiswa di bawah unit program studinya. Staff TU tingkat jurusan menangani dokumen yang berlingkup jurusan (`review_scope = 'jurusan'`) serta memiliki kewenangan melihat dan memproses (`Teruskan`, `Tolak/Revisi`, `Ubah Alur`) pengajuan berlingkup program studi (`review_scope = 'prodi'`) dari seluruh program studi di bawah naungan jurusannya, sementara notifikasi awal pengajuan `prodi` tetap ditujukan kepada Staff TU Program Studi terkait. Akses terhadap dokumen di luar lingkup unit akademik ditolak secara otomatis oleh sistem.
 3. **Validasi Formulir Pengajuan Mahasiswa Berbasis Unit**:
    Formulir pengajuan surat mahasiswa secara otomatis memfilter jenis dokumen yang aktif dan relevan bagi unit akademik mahasiswa bersangkutan. Mahasiswa tanpa afiliasi program studi yang valid dicegah dari membuat draf pengajuan baru.

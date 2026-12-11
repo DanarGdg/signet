@@ -24,7 +24,7 @@ $page = (int) ($pagination['page'] ?? 1);
 $pages = (int) ($pagination['pages'] ?? 1);
 $addInput = $formMode === 'add' ? $oldInput : [];
 $editInput = $formMode === 'edit' ? $oldInput : [];
-$serviceCategories = ['Admin Prodi', 'Admin Jurusan', 'Admin Keuangan'];
+$serviceCategories = \App\Models\User::STAFF_SERVICE_CATEGORIES;
 $availableJurusanIds = [];
 $availableProdiIds = [];
 $availableKeuanganIds = [];
@@ -46,10 +46,7 @@ foreach ($staffAssignmentUnits as $assignmentUnit) {
 $staffByUnit = [];
 foreach ($staffOverview as $staffMember) {
     $unitId = (int) ($staffMember['academic_unit_id'] ?? 0);
-    $category = (string) ($staffMember['service_category'] ?? '');
-    if ($category === '' && ($staffMember['academic_unit_type'] ?? '') === 'prodi') {
-        $category = 'Admin Prodi';
-    }
+    $category = (string) (\App\Models\User::resolveStaffCategory($staffMember) ?? '');
     if ($unitId > 0 && $category !== '' && !isset($staffByUnit[$unitId][$category])) {
         $staffByUnit[$unitId][$category] = $staffMember;
     }
@@ -134,7 +131,7 @@ $resetAction = isset($oldInput['id']) ? base_url('/admin/pengguna/' . (int) $old
         </div>
 
         <div class="admin-user-unit-grid">
-            <?php foreach (['Admin Jurusan', 'Admin Keuangan'] as $category): ?>
+            <?php foreach ([\App\Models\User::STAFF_CATEGORY_JURUSAN, \App\Models\User::STAFF_CATEGORY_KEUANGAN] as $category): ?>
                 <?php $assigned = $staffByUnit[$currentJurusanId][$category] ?? null; ?>
                 <div class="admin-user-unit-card">
                     <span class="admin-user-unit-card__eyebrow"><?= e(strtoupper($category)) ?></span>
@@ -143,7 +140,7 @@ $resetAction = isset($oldInput['id']) ? base_url('/admin/pengguna/' . (int) $old
                 </div>
             <?php endforeach; ?>
             <?php foreach ($prodis as $prodi): ?>
-                <?php $assigned = $staffByUnit[(int) $prodi['id']]['Admin Prodi'] ?? null; ?>
+                <?php $assigned = $staffByUnit[(int) $prodi['id']][\App\Models\User::STAFF_CATEGORY_PRODI] ?? null; ?>
                 <div class="admin-user-unit-card">
                     <span class="admin-user-unit-card__eyebrow">ADMIN PRODI</span>
                     <strong><?= e($prodi['name']) ?></strong>
@@ -273,11 +270,11 @@ $resetAction = isset($oldInput['id']) ? base_url('/admin/pengguna/' . (int) $old
                                 <?php
                                 $unitId = (int) $unit['id'];
                                 $unitType = (string) ($unit['type'] ?? '');
-                                $selectedForCategory = ($addInput['service_category'] ?? '') === 'Admin Jurusan'
+                                $selectedForCategory = ($addInput['service_category'] ?? '') === \App\Models\User::STAFF_CATEGORY_JURUSAN
                                     ? in_array($unitId, $availableJurusanIds, true)
-                                    : (($addInput['service_category'] ?? '') === 'Admin Prodi'
+                                    : (($addInput['service_category'] ?? '') === \App\Models\User::STAFF_CATEGORY_PRODI
                                         ? in_array($unitId, $availableProdiIds, true)
-                                        : (($addInput['service_category'] ?? '') === 'Admin Keuangan'
+                                        : (($addInput['service_category'] ?? '') === \App\Models\User::STAFF_CATEGORY_KEUANGAN
                                             && in_array($unitId, $availableKeuanganIds, true)));
                                 ?>
                                 <option value="<?= $unitId ?>"

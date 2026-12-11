@@ -36,7 +36,7 @@ final class SeededTemplateFixtures {
             'Blok tanda tangan Kajur dan penanda sistem',
         ],
         'format_rules'        => self::STANDARD_FORMAT_RULES,
-        'system_placeholders' => ['{{nomor_surat}}', '{{ttd_kajur}}', '{{qr_verifikasi}}'],
+        'system_placeholders' => ['{{nomor_surat}}', '{{ttd_1}}', '{{qr_verifikasi}}'],
     ];
 
     public const SBM_01 = [
@@ -50,7 +50,7 @@ final class SeededTemplateFixtures {
             'Penanda tanda tangan mandiri dan QR verifikasi',
         ],
         'format_rules'        => self::STANDARD_FORMAT_RULES,
-        'system_placeholders' => ['{{ttd_saya}}', '{{qr_verifikasi}}'],
+        'system_placeholders' => ['{{ttd}}', '{{qr_verifikasi}}'],
     ];
 
     /**
@@ -81,7 +81,7 @@ final class SeededTemplateFixtures {
         9 => [
             'title' => 'Persetujuan Pembimbing Tugas Akhir JTIK',
             'badge' => 'Akademik',
-            'steps' => ['Dosen Pembimbing'],
+            'steps' => ['Dosen'],
         ],
         10 => [
             'title' => 'Surat Bebas Perpustakaan Mandiri',

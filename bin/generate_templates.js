@@ -18,7 +18,7 @@ const templates = [
         kaprodiNip: '197300781002045008',
         kajurName: 'Dr. Hata Maulana, S.Si., M.T.',
         kajurNip: '197905042006041002',
-        markers: ['{{nomor_surat}}', '{{ttd_kaprodi}}', '{{ttd_kajur}}', '{{qr_verifikasi}}']
+        markers: ['{{nomor_surat}}', '{{ttd_1}}', '{{ttd_2}}', '{{qr_verifikasi}}']
     },
     {
         fileName: 'template_pengantar_magang_prodi_TMD.pdf',
@@ -29,7 +29,7 @@ const templates = [
         kaprodiNip: '198001012005012003',
         kajurName: 'Dr. Hata Maulana, S.Si., M.T.',
         kajurNip: '197905042006041002',
-        markers: ['{{nomor_surat}}', '{{ttd_kaprodi}}', '{{ttd_kajur}}', '{{qr_verifikasi}}']
+        markers: ['{{nomor_surat}}', '{{ttd_1}}', '{{ttd_2}}', '{{qr_verifikasi}}']
     },
     {
         fileName: 'template_pengantar_magang_prodi_TMJ.pdf',
@@ -40,7 +40,7 @@ const templates = [
         kaprodiNip: '198102022006021004',
         kajurName: 'Dr. Hata Maulana, S.Si., M.T.',
         kajurNip: '197905042006041002',
-        markers: ['{{nomor_surat}}', '{{ttd_kaprodi}}', '{{ttd_kajur}}', '{{qr_verifikasi}}']
+        markers: ['{{nomor_surat}}', '{{ttd_1}}', '{{ttd_2}}', '{{qr_verifikasi}}']
     },
     {
         fileName: 'template_pengantar_magang_prodi_RKS.pdf',
@@ -51,7 +51,7 @@ const templates = [
         kaprodiNip: '199408202022031009',
         kajurName: 'Dr. Hata Maulana, S.Si., M.T.',
         kajurNip: '197905042006041002',
-        markers: ['{{nomor_surat}}', '{{ttd_kaprodi}}', '{{ttd_kajur}}', '{{qr_verifikasi}}']
+        markers: ['{{nomor_surat}}', '{{ttd_1}}', '{{ttd_2}}', '{{qr_verifikasi}}']
     },
     {
         fileName: 'template_pengantar_magang_prodi_TKJ.pdf',
@@ -62,7 +62,7 @@ const templates = [
         kaprodiNip: '198304042008041006',
         kajurName: 'Dr. Hata Maulana, S.Si., M.T.',
         kajurNip: '197905042006041002',
-        markers: ['{{nomor_surat}}', '{{ttd_kaprodi}}', '{{ttd_kajur}}', '{{qr_verifikasi}}']
+        markers: ['{{nomor_surat}}', '{{ttd_1}}', '{{ttd_2}}', '{{qr_verifikasi}}']
     },
 
     // 6. Surat Keterangan Mahasiswa Aktif (JTIK Bersama)
@@ -73,7 +73,7 @@ const templates = [
         kajurName: 'Dr. Hata Maulana, S.Si., M.T.',
         kajurNip: '197905042006041002',
         desc: 'Ketua Jurusan Teknik Informatika dan Komputer Politeknik Negeri Jakarta menerangkan dengan sebenarnya bahwa mahasiswa yang tercantum di bawah ini adalah benar mahasiswa aktif pada semester berjalan tahun akademik 2026/2027.',
-        markers: ['{{nomor_surat}}', '{{ttd_kajur}}', '{{qr_verifikasi}}']
+        markers: ['{{nomor_surat}}', '{{ttd_1}}', '{{qr_verifikasi}}']
     },
 
     // 7. Surat Rekomendasi Delegasi Kompetisi / Lomba (JTIK Bersama)
@@ -84,7 +84,7 @@ const templates = [
         kajurName: 'Dr. Hata Maulana, S.Si., M.T.',
         kajurNip: '197905042006041002',
         desc: 'Pimpinan Jurusan Teknik Informatika dan Komputer Politeknik Negeri Jakarta memberikan izin, penugasan resmi, dan rekomendasi penuh kepada mahasiswa berikut untuk mewakili kampus pada kompetisi akademik tingkat nasional.',
-        markers: ['{{nomor_surat}}', '{{ttd_kajur}}', '{{qr_verifikasi}}']
+        markers: ['{{nomor_surat}}', '{{ttd_1}}', '{{qr_verifikasi}}']
     },
 
     // 8. Surat Persetujuan Program MBKM (JTIK Bersama)
@@ -95,25 +95,25 @@ const templates = [
         kaprodiName: 'Bambang Warsuta, S.Kom., M.T.I.',
         kaprodiNip: '197300781002045008',
         desc: 'Kepala Program Studi di lingkungan Jurusan Teknik Informatika dan Komputer menyetujui keikutsertaan mahasiswa berikut pada program Merdeka Belajar Kampus Merdeka (MBKM) sesuai konversi mata kuliah kurikulum yang berlaku.',
-        markers: ['{{nomor_surat}}', '{{ttd_kaprodi}}', '{{qr_verifikasi}}']
+        markers: ['{{nomor_surat}}', '{{ttd_1}}', '{{qr_verifikasi}}']
     },
 
-    // 9. Lembar Persetujuan Tugas Akhir / Skripsi (3 Penanda)
+    // 9. Lembar Persetujuan Tugas Akhir / Skripsi (2 Penanda: ttd, qr_verifikasi)
     {
         fileName: 'template_persetujuan_ta_jtik.pdf',
         type: 'thesis_approval',
         title: 'LEMBAR PENGESAHAN TUGAS AKHIR',
         desc: 'Telah diperiksa dan disetujui Laporan Tugas Akhir / Skripsi mahasiswa di bawah ini untuk diajukan dalam sidang evaluasi Tugas Akhir Jurusan Teknik Informatika dan Komputer Politeknik Negeri Jakarta.',
-        markers: ['{{ttd_saya}}', '{{ttd_dosen}}', '{{qr_verifikasi}}']
+        markers: ['{{ttd}}', '{{qr_verifikasi}}']
     },
 
-    // 10. Surat Bebas Perpustakaan Mandiri (2 Penanda)
+    // 10. Surat Bebas Perpustakaan Mandiri (2 Penanda: ttd, qr_verifikasi)
     {
         fileName: 'template_bebas_pustaka_mandiri.pdf',
         type: 'self_clearance',
         title: 'SURAT PERNYATAAN BEBAS PERPUSTAKAAN MANDIRI',
         desc: 'Yang bertanda tangan di bawah ini menyatakan dengan sesungguhnya bahwa saya tidak memiliki tanggungan atau tunggakan peminjaman buku perpustakaan maupun tanggungan administrasi terkait lainnya.',
-        markers: ['{{ttd_saya}}', '{{qr_verifikasi}}']
+        markers: ['{{ttd}}', '{{qr_verifikasi}}']
     }
 ];
 
@@ -271,13 +271,13 @@ async function generateSingleTemplate(t) {
         // Kaprodi (Kiri)
         page.drawText('Mengetahui,', { x: 60, y: 430, size: 9.5, font: helvetica, color: rgb(0.1, 0.1, 0.1) });
         page.drawText(`Kepala Program Studi ${t.prodiName}`, { x: 60, y: 415, size: 9, font: helveticaBold, color: rgb(0.1, 0.1, 0.1), maxWidth: 220, lineHeight: 12 });
-        page.drawText('${{ttd_kaprodi}}', { x: 60, y: 355, size: 10, font: courierBold, color: rgb(0.08, 0.5, 0.24) });
+        page.drawText('${{ttd_1}}', { x: 60, y: 355, size: 10, font: courierBold, color: rgb(0.08, 0.5, 0.24) });
         page.drawText(t.kaprodiName, { x: 60, y: 300, size: 9.5, font: helveticaBold, color: rgb(0.1, 0.1, 0.1) });
         page.drawText(`NIP ${t.kaprodiNip}`, { x: 60, y: 287, size: 8.5, font: helvetica, color: rgb(0.3, 0.3, 0.3) });
 
         // Kajur (Kanan)
         page.drawText('Ketua Jurusan Teknik Informatika dan Komputer', { x: width - 230, y: 415, size: 9, font: helveticaBold, color: rgb(0.1, 0.1, 0.1), maxWidth: 200, lineHeight: 12 });
-        page.drawText('${{ttd_kajur}}', { x: width - 230, y: 355, size: 10, font: courierBold, color: rgb(0.08, 0.5, 0.24) });
+        page.drawText('${{ttd_2}}', { x: width - 230, y: 355, size: 10, font: courierBold, color: rgb(0.08, 0.5, 0.24) });
         page.drawText(t.kajurName, { x: width - 230, y: 300, size: 9.5, font: helveticaBold, color: rgb(0.1, 0.1, 0.1) });
         page.drawText(`NIP ${t.kajurNip}`, { x: width - 230, y: 287, size: 8.5, font: helvetica, color: rgb(0.3, 0.3, 0.3) });
 
@@ -333,7 +333,7 @@ async function generateSingleTemplate(t) {
         // Tanda Tangan Kajur (Kanan)
         page.drawText('Depok, 12 Agustus 2026', { x: width - 230, y: 285, size: 9.5, font: helvetica, color: rgb(0.1, 0.1, 0.1) });
         page.drawText('Ketua Jurusan Teknik Informatika dan Komputer', { x: width - 230, y: 265, size: 9, font: helveticaBold, color: rgb(0.1, 0.1, 0.1), maxWidth: 190, lineHeight: 12 });
-        page.drawText('${{ttd_kajur}}', { x: width - 230, y: 200, size: 10, font: courierBold, color: rgb(0.08, 0.5, 0.24) });
+        page.drawText('${{ttd_1}}', { x: width - 230, y: 200, size: 10, font: courierBold, color: rgb(0.08, 0.5, 0.24) });
         page.drawText(t.kajurName, { x: width - 230, y: 145, size: 9.5, font: helveticaBold, color: rgb(0.1, 0.1, 0.1) });
         page.drawText(`NIP ${t.kajurNip}`, { x: width - 230, y: 132, size: 8.5, font: helvetica, color: rgb(0.3, 0.3, 0.3) });
 
@@ -384,7 +384,7 @@ async function generateSingleTemplate(t) {
         // Tanda Tangan Kaprodi (Kanan)
         page.drawText('Depok, 12 Agustus 2026', { x: width - 230, y: 285, size: 9.5, font: helvetica, color: rgb(0.1, 0.1, 0.1) });
         page.drawText('Kepala Program Studi,', { x: width - 230, y: 265, size: 9, font: helveticaBold, color: rgb(0.1, 0.1, 0.1), maxWidth: 190, lineHeight: 12 });
-        page.drawText('${{ttd_kaprodi}}', { x: width - 230, y: 200, size: 10, font: courierBold, color: rgb(0.08, 0.5, 0.24) });
+        page.drawText('${{ttd_1}}', { x: width - 230, y: 200, size: 10, font: courierBold, color: rgb(0.08, 0.5, 0.24) });
         page.drawText(t.kaprodiName, { x: width - 230, y: 145, size: 9.5, font: helveticaBold, color: rgb(0.1, 0.1, 0.1) });
         page.drawText(`NIP ${t.kaprodiNip}`, { x: width - 230, y: 132, size: 8.5, font: helvetica, color: rgb(0.3, 0.3, 0.3) });
 
@@ -393,7 +393,7 @@ async function generateSingleTemplate(t) {
         page.drawText('${{qr_verifikasi}}', { x: 60, y: 155, size: 10, font: courierBold, color: rgb(0.05, 0.49, 0.62) });
 
     } else if (t.type === 'thesis_approval') {
-        // Lembar Pengesahan Tugas Akhir (3 Penanda: ttd_saya, ttd_dosen, qr_verifikasi)
+        // Lembar Pengesahan Tugas Akhir (2 Penanda ADR-0016: ttd, qr_verifikasi)
         page.drawText(t.desc, {
             x: 60,
             y: height - 195,
@@ -434,14 +434,13 @@ async function generateSingleTemplate(t) {
 
         // Mahasiswa (Kiri)
         page.drawText('Pemohon / Mahasiswa,', { x: 60, y: 275, size: 9.5, font: helveticaBold, color: rgb(0.1, 0.1, 0.1) });
-        page.drawText('${{ttd_saya}}', { x: 60, y: 210, size: 10, font: courierBold, color: rgb(0.08, 0.5, 0.24) });
         page.drawText('[Nama Mahasiswa]', { x: 60, y: 150, size: 9.5, font: helveticaBold, color: rgb(0.1, 0.1, 0.1) });
         page.drawText('NIM. [Nomor Induk Mahasiswa]', { x: 60, y: 137, size: 8.5, font: helvetica, color: rgb(0.3, 0.3, 0.3) });
 
-        // Dosen Pembimbing (Kanan)
+        // Dosen (Kanan)
         page.drawText('Depok, 12 Agustus 2026', { x: width - 230, y: 290, size: 9.5, font: helvetica, color: rgb(0.1, 0.1, 0.1) });
         page.drawText('Dosen Pembimbing Tugas Akhir,', { x: width - 230, y: 275, size: 9.5, font: helveticaBold, color: rgb(0.1, 0.1, 0.1) });
-        page.drawText('${{ttd_dosen}}', { x: width - 230, y: 210, size: 10, font: courierBold, color: rgb(0.08, 0.5, 0.24) });
+        page.drawText('${{ttd}}', { x: width - 230, y: 210, size: 10, font: courierBold, color: rgb(0.08, 0.5, 0.24) });
         page.drawText('[Nama Dosen Pembimbing]', { x: width - 230, y: 150, size: 9.5, font: helveticaBold, color: rgb(0.1, 0.1, 0.1) });
         page.drawText('NIP. [NIP Dosen Pembimbing]', { x: width - 230, y: 137, size: 8.5, font: helvetica, color: rgb(0.3, 0.3, 0.3) });
 
@@ -455,7 +454,7 @@ async function generateSingleTemplate(t) {
         page.drawText(qrText, { x: (width - qrWidth) / 2, y: 64, size: 10, font: courierBold, color: rgb(0.05, 0.49, 0.62) });
 
     } else if (t.type === 'self_clearance') {
-        // Bebas Perpustakaan Mandiri (2 Penanda: ttd_saya, qr_verifikasi)
+        // Bebas Perpustakaan Mandiri (2 Penanda ADR-0016: ttd, qr_verifikasi)
         page.drawText(t.desc, {
             x: 60,
             y: height - 195,
@@ -497,7 +496,7 @@ async function generateSingleTemplate(t) {
         // Mahasiswa Pemohon (Kanan)
         page.drawText('Depok, 12 Agustus 2026', { x: width - 230, y: 285, size: 9.5, font: helvetica, color: rgb(0.1, 0.1, 0.1) });
         page.drawText('Yang Membuat Pernyataan,', { x: width - 230, y: 265, size: 9, font: helveticaBold, color: rgb(0.1, 0.1, 0.1) });
-        page.drawText('${{ttd_saya}}', { x: width - 230, y: 200, size: 10, font: courierBold, color: rgb(0.08, 0.5, 0.24) });
+        page.drawText('${{ttd}}', { x: width - 230, y: 200, size: 10, font: courierBold, color: rgb(0.08, 0.5, 0.24) });
         page.drawText('[Nama Mahasiswa]', { x: width - 230, y: 145, size: 9.5, font: helveticaBold, color: rgb(0.1, 0.1, 0.1) });
         page.drawText('NIM. [Nomor Induk Mahasiswa]', { x: width - 230, y: 132, size: 8.5, font: helvetica, color: rgb(0.3, 0.3, 0.3) });
 

@@ -1,6 +1,8 @@
 ---
-status: accepted
+status: superseded by ADR-0020
 ---
+
+> **Superseded:** Keputusan pada ADR ini telah digantikan sepenuhnya oleh [ADR-0020](0020-penolakan-dokumen-permanen-tanpa-siklus-revisi.md). Siklus `Minta Revisi` (`revision_needed`) telah dihapus sehingga setiap penolakan pada seluruh tahapan bersifat permanen (`rejected`).
 
 # Revisi Berkas dari Pejabat Awal Melalui Staff TU
 

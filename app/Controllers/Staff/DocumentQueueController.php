@@ -44,8 +44,8 @@ class DocumentQueueController extends Controller {
         $user   = Session::get('user') ?? $this->userModel->find($userId) ?? [];
         $ctx    = $this->staffSubmissionModel->staffContext($userId);
 
-        $unitId = (int) ($ctx['unit_id'] ?? ($user['academic_unit_id'] ?? 1));
-        $academicUnit = $this->academicUnitModel->find($unitId);
+        $unitId = (int) ($ctx['unit_id'] ?? ($user['academic_unit_id'] ?? 0));
+        $academicUnit = $unitId > 0 ? $this->academicUnitModel->find($unitId) : null;
         if (!$academicUnit && $ctx !== null) {
             $academicUnit = [
                 'id'   => $unitId,
@@ -83,14 +83,14 @@ class DocumentQueueController extends Controller {
     /**
      * Menolak akses lintas unit untuk Staff TU.
      */
-    private function staffScopeDenied(int $documentId, array $user): bool {
+    private function staffScopeDenied(int $documentId, array $user, bool $enforceQueueScope = false): bool {
         $role = (string) ($user['role'] ?? Session::get('role') ?? '');
         if ($role !== 'staff_tu') {
             return false;
         }
 
         $userId = (int) ($user['id'] ?? Session::get('user_id') ?? 0);
-        return !$this->documentModel->staffCanAccessDocument($documentId, $userId);
+        return !$this->documentModel->staffCanAccessDocument($documentId, $userId, $enforceQueueScope);
     }
 
     /**
@@ -253,10 +253,18 @@ class DocumentQueueController extends Controller {
         $doc = $this->documentModel->find($docId);
         $user = Session::get('user') ?? $this->userModel->find((int) Session::get('user_id')) ?? [];
 
-        if (!$doc || $this->staffScopeDenied($docId, $user)) {
+        if (!$doc) {
             $response->status(404)->json([
                 'success' => false,
                 'message' => 'Dokumen tidak ditemukan.',
+            ]);
+            return;
+        }
+
+        if ($this->staffScopeDenied($docId, $user, enforceQueueScope: true)) {
+            $response->status(403)->json([
+                'success' => false,
+                'message' => 'Akses ditolak. Dokumen berada di luar lingkup antrean unit Anda.',
             ]);
             return;
         }
@@ -292,9 +300,15 @@ class DocumentQueueController extends Controller {
         $docId = (int) $id;
         $doc = $this->documentModel->find($docId);
 
-        if (!$doc || $this->staffScopeDenied($docId, $user)) {
+        if (!$doc) {
             $this->flash('danger', 'Dokumen tidak ditemukan.');
             $this->redirect('/staff/queue');
+            return;
+        }
+
+        if ($this->staffScopeDenied($docId, $user, enforceQueueScope: true)) {
+            $response->setStatusCode(403);
+            $this->render('errors.403', [], 'none');
             return;
         }
 
@@ -307,24 +321,23 @@ class DocumentQueueController extends Controller {
         // Ambil rute default berdasarkan document_type_id untuk keperluan reset di modal
         $defaultSteps = $this->documentModel->getDefaultApprovalSteps((int) ($doc['document_type_id'] ?? 2));
 
-        // Ambil daftar verifikator / dosen yang tersedia untuk modal ubah alur
-        $lecturersList = $this->documentModel->getAvailableLecturers();
-
-        // Ambil master posisi struktural & fungsional untuk modal ubah alur
-        $docUnitId = (int) ($doc['applicant_academic_unit_id'] ?? ($submitter['academic_unit_id'] ?? $unitId));
-        $positionsList = $this->positionModel->getPositionsForDocumentUnit($docUnitId);
+        // ADR-0013 §3: Staff TU Prodi & Staff TU Jurusan berbagi cakupan pilihan pejabat Jurusan induk (fail-closed)
+        $positionsScopeUnitId = $this->documentModel->resolveOfficialScopeJurusanId($doc, $unitId, $submitter);
+        $lecturersList = $positionsScopeUnitId > 0 ? $this->documentModel->getAvailableLecturers($positionsScopeUnitId) : [];
+        $positionsList = $positionsScopeUnitId > 0 ? $this->positionModel->getPositionsForDocumentUnit($positionsScopeUnitId) : [];
 
         // Tentukan tab asal untuk tombol kembali
         $docStatus = (string) ($doc['status'] ?? 'checking_staff');
         $backTab = match (true) {
             in_array($docStatus, ['in_verification', 'waiting_signature'], true) => 'in-progress',
             $docStatus === 'signed'                                          => 'completed',
-            in_array($docStatus, ['rejected', 'revision_needed'], true)      => 'rejected',
+            $docStatus === 'rejected'                                        => 'rejected',
             default                                                          => 'needs-review',
         };
 
         // Ambil riwayat versi berkas dokumen
         $versions = $this->documentVersionModel->getByDocumentId($docId);
+        $isPartiallySigned = $this->documentVersionModel->isPartiallySignedForDocument($doc, $versions);
         $hasTuRevision = false;
         foreach ($versions as $v) {
             if (
@@ -337,9 +350,24 @@ class DocumentQueueController extends Controller {
         }
 
         $pdfUrl = base_url('/documents/preview/' . $docId);
+        $pdfSignatureMarkers = [];
+        $hiddenPdfSignatureMarkers = [];
+        $hasScannedPdfFile = false;
+        $docAbsPath = resolve_stored_file_path($doc['file_path'] ?? null);
+        if ($docAbsPath !== null && is_file($docAbsPath)) {
+            $stepMarkers = array_values(array_filter(array_map(
+                static fn(array $s): string => trim((string) ($s['signature_marker'] ?? '')),
+                $steps
+            )));
+            $scan = \App\Helpers\PdfSigner::discoverSignatureMarkers($docAbsPath, $stepMarkers);
+            if (($scan['status'] ?? '') === 'success') {
+                $hasScannedPdfFile = true;
+                $pdfSignatureMarkers = $scan['markers'] ?? [];
+                $hiddenPdfSignatureMarkers = $scan['hidden_markers'] ?? [];
+            }
+        }
 
-        $isRevisionFromApprover = $this->documentModel->isRevisionFromApprover($docId, $docStatus);
-        $isReview = ($docStatus === 'checking_staff') || $isRevisionFromApprover;
+        $isReview = ($docStatus === 'checking_staff');
         $pageTitle = $isReview ? 'Periksa Dokumen' : 'Detail Dokumen';
 
         $this->render('staff.document-queue.detail', [
@@ -359,11 +387,14 @@ class DocumentQueueController extends Controller {
             'signatures'             => $signatures,
             'lecturersList'          => $lecturersList,
             'positionsList'          => $positionsList,
+            'pdfSignatureMarkers'       => $pdfSignatureMarkers,
+            'hiddenPdfSignatureMarkers' => $hiddenPdfSignatureMarkers,
+            'hasScannedPdfFile'         => $hasScannedPdfFile,
             'backTab'                => $backTab,
             'pdfUrl'                 => $pdfUrl,
             'versions'               => $versions,
+            'isPartiallySigned'      => $isPartiallySigned,
             'hasTuRevision'          => $hasTuRevision,
-            'isRevisionFromApprover' => $isRevisionFromApprover,
         ], 'staff');
     }
 

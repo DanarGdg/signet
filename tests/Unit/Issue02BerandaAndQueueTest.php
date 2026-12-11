@@ -477,22 +477,22 @@ PHP, '.tmp_up_fake_');
         $modalHtml = ob_get_clean() ?: '';
 
         $this->assert(
-            str_contains($modalHtml, 'name="reject_type"') && str_contains($modalHtml, 'value="revision_needed"') && str_contains($modalHtml, 'value="rejected"'),
-            'reject-modal.php harus menyediakan pilihan reject_type revision_needed dan rejected'
+            str_contains($modalHtml, 'name="reject_type"') && str_contains($modalHtml, 'value="rejected"') && !str_contains($modalHtml, 'value="revision_needed"'),
+            'reject-modal.php harus hanya mengirim reject_type=rejected tanpa revision_needed'
         );
         $this->assert(
-            str_contains($modalHtml, 'Minta Revisi') && str_contains($modalHtml, 'Tolak Permanen'),
-            'reject-modal.php harus menampilkan label Minta Revisi dan Tolak Permanen'
+            !str_contains($modalHtml, 'Minta Revisi') && str_contains($modalHtml, 'Tolak Permanen'),
+            'reject-modal.php harus menampilkan Tolak Permanen tanpa Minta Revisi'
         );
 
-        // 2. openRejectModal() di detail.php tidak boleh menimpa textarea saat isRevisionFromApprover = true
+        // 2. openRejectModal() di detail.php tetap bersih tanpa cabang isRevisionFromApprover
         $detailSrc = file_get_contents(BASE_PATH . '/app/Views/staff/document-queue/detail.php') ?: '';
         $this->assert(
-            str_contains($detailSrc, 'isRevisionFromApprover') && str_contains($detailSrc, '!isRevisionFromApprover'),
-            'openRejectModal() harus menjaga isi textarea agar tidak ditimpa saat isRevisionFromApprover aktif'
+            !str_contains($detailSrc, 'isRevisionFromApprover'),
+            'detail.php tidak boleh lagi mengandung cabang isRevisionFromApprover'
         );
 
-        // 3. DocumentActionController::reject() untuk pemohon dosen tidak boleh hardcoded "mahasiswa"
+        // 3. DocumentActionController::reject() untuk pemohon dosen langsung menolak permanen (rejected)
         $staffRow = $this->db->query("
             SELECT u.id, s.academic_unit_id
             FROM users u
@@ -517,7 +517,7 @@ PHP, '.tmp_up_fake_');
             ");
             $ins->execute([
                 'code' => 'TEST-DOSEN-REJ-' . bin2hex(random_bytes(3)),
-                'title' => 'Surat Dosen Uji Revisi',
+                'title' => 'Surat Dosen Uji Tolak Permanen',
                 'dt_id' => (int) $docTypeRow['id'],
                 'app_id' => (int) $dosenRow['user_id'],
                 'unit_id' => $unitId,
@@ -528,7 +528,7 @@ PHP, '.tmp_up_fake_');
             $rejRes = \Tests\Support\IsolatedPhpRunner::run(<<<PHP
 \$_SERVER['REQUEST_METHOD'] = 'POST';
 \$_SERVER['HTTP_X_REQUESTED_WITH'] = 'XMLHttpRequest';
-\$_POST = ['rejection_reason' => 'Perlu perbaikan format', 'reject_type' => 'revision_needed'];
+\$_POST = ['rejection_reason' => 'Berkas tidak memenuhi syarat', 'reject_type' => 'rejected'];
 \$_REQUEST = \$_POST;
 \\App\\Helpers\\Session::set('user_id', {$staffUserId});
 \\App\\Helpers\\Session::set('role', 'staff_tu');
@@ -539,13 +539,13 @@ echo ob_get_clean();
 PHP, '.tmp_rej_dosen_');
             $json = json_decode($rejRes['stdout'], true);
             $this->assert(
-                is_array($json) && !empty($json['success']),
-                'reject() harus berhasil memproses revisi dokumen dosen, output: ' . $rejRes['stdout'] . ' stderr: ' . $rejRes['stderr']
+                is_array($json) && !empty($json['success']) && ($json['new_status'] ?? '') === 'rejected',
+                'reject() harus langsung menolak permanen dokumen dosen, output: ' . $rejRes['stdout'] . ' stderr: ' . $rejRes['stderr']
             );
             $msg = (string) ($json['message'] ?? '');
             $this->assert(
-                !str_contains(strtolower($msg), 'mahasiswa') && str_contains(strtolower($msg), 'dosen'),
-                "Pesan sukses revisi dokumen dosen harus menyebut dosen (bukan mahasiswa), didapat: {$msg}"
+                str_contains(strtolower($msg), 'permanen'),
+                "Pesan sukses penolakan harus menegaskan penolakan permanen, didapat: {$msg}"
             );
         } finally {
             $this->cleanupTestDocument($dosenDocId);
@@ -585,11 +585,11 @@ PHP, '.tmp_rej_dosen_');
             'staff-queue.js tidak boleh memanggil encodeURIComponent(docCode) pada docCode yang sudah di-escapeHtml'
         );
 
-        // 4. DocumentQueueController::detail() judul halaman "Periksa Dokumen" untuk revisi dari pejabat
+        // 4. DocumentQueueController::detail() judul halaman "Periksa Dokumen" khusus checking_staff (ADR-0020)
         $ctrlSrc = file_get_contents(BASE_PATH . '/app/Controllers/Staff/DocumentQueueController.php') ?: '';
         $this->assert(
-            str_contains($ctrlSrc, '$isRevisionFromApprover') && (bool) preg_match('/\$isReview\s*=.*\$isRevisionFromApprover/', $ctrlSrc),
-            'DocumentQueueController::detail() harus menampilkan judul "Periksa Dokumen" saat $isRevisionFromApprover true'
+            !str_contains($ctrlSrc, '$isRevisionFromApprover') && str_contains($ctrlSrc, "\$isReview = (\$docStatus === 'checking_staff');"),
+            'DocumentQueueController::detail() harus menampilkan judul "Periksa Dokumen" hanya saat checking_staff'
         );
 
         // 5. Render detail.php dengan staff_tu step pada checking_staff:
@@ -657,9 +657,8 @@ PHP, '.tmp_rej_dosen_');
             'ensureQueueTableElements() di staff-queue.js harus membangun ulang .staff-table-footer beserta #tablePaginationInfo dan #staffPaginationControls'
         );
 
-        // 2. reject-modal.php & detail.php: label $isRevisionFromApprover harus dinamis sesuai jenis pemohon
+        // 2. reject-modal.php selalu menampilkan Tolak Dokumen permanen tanpa label Kembalikan ke ...
         $docId = 456;
-        $isRevisionFromApprover = true;
         $docTitle = 'Surat Dosen';
         $trackingCode = 'DOSEN-456';
         $document = ['id' => $docId, 'applicant_type' => 'dosen'];
@@ -667,11 +666,11 @@ PHP, '.tmp_rej_dosen_');
         include BASE_PATH . '/app/Views/staff/document-queue/modals/reject-modal.php';
         $modalDosenHtml = ob_get_clean() ?: '';
         $this->assert(
-            str_contains($modalDosenHtml, 'Kembalikan ke Dosen') && !str_contains($modalDosenHtml, 'Kembalikan ke Mahasiswa'),
-            'reject-modal.php tidak boleh hardcoded "Kembalikan ke Mahasiswa" jika applicant_type adalah dosen'
+            str_contains($modalDosenHtml, 'Tolak Dokumen') && str_contains($modalDosenHtml, 'Tolak Permanen'),
+            'reject-modal.php harus menampilkan dialog Tolak Dokumen permanen'
         );
 
-        // 3. DocumentActionController::reject() saat status revision_needed & reject_type=rejected -> step 0, bukan current_step pejabat
+        // 3. DocumentActionController::reject() saat status checking_staff -> step 0 (staff_tu), tidak menimpa step pejabat
         //    dan Document::buildStaffQueueWhere() meng-escape wildcard ILIKE (% dan _)
         $staffRow = $this->db->query("
             SELECT u.id, s.academic_unit_id
@@ -699,16 +698,16 @@ PHP, '.tmp_rej_dosen_');
                 RETURNING id
             ");
 
-            // 3a. Dokumen revision_needed dengan current_step = 1 (langkah pejabat)
+            // 3a. Dokumen checking_staff dengan langkah staff_tu (0) dan pejabat (1)
             $ins->execute([
                 'code' => 'TEST-REVPERM-' . bin2hex(random_bytes(3)),
-                'title' => 'Dokumen Uji Tolak Permanen Dari Revisi',
+                'title' => 'Dokumen Uji Tolak Permanen Staff TU',
                 'dt_id' => (int) $docTypeRow['id'],
                 'app_id' => (int) $dosenRow['user_id'],
                 'app_type' => 'dosen',
                 'unit_id' => $unitId,
                 'created_by' => (int) $dosenRow['user_id'],
-                'status' => 'revision_needed',
+                'status' => 'checking_staff',
                 'cur_step' => 1,
             ]);
             $revDocId = (int) $ins->fetchColumn();
@@ -717,8 +716,8 @@ PHP, '.tmp_rej_dosen_');
                 INSERT INTO document_approval_steps (document_id, step_order, approver_user_id, role_type, role_label, action_type, status, rejection_reason)
                 VALUES (?, ?, ?, ?, ?, ?, ?, ?)
             ");
-            $stepIns->execute([$revDocId, 0, $staffUserId, 'staff_tu', 'Staff TU', 'verify', 'approved', null]);
-            $stepIns->execute([$revDocId, 1, (int) $dosenRow['user_id'], 'verifikator', 'Kaprodi', 'verify', 'rejected', 'Catatan asli Kaprodi']);
+            $stepIns->execute([$revDocId, 0, $staffUserId, 'staff_tu', 'Staff TU', 'verify', 'pending', null]);
+            $stepIns->execute([$revDocId, 1, (int) $dosenRow['user_id'], 'verifikator', 'Kaprodi', 'verify', 'pending', null]);
 
             $rejRes = \Tests\Support\IsolatedPhpRunner::run(<<<PHP
 \$_SERVER['REQUEST_METHOD'] = 'POST';
@@ -733,18 +732,18 @@ ob_start();
 echo ob_get_clean();
 PHP, '.tmp_rev_perm_');
             $json = json_decode($rejRes['stdout'], true);
-            $this->assert(is_array($json) && !empty($json['success']), 'Tolak permanen atas revision_needed harus berhasil: ' . $rejRes['stdout']);
+            $this->assert(is_array($json) && !empty($json['success']), 'Tolak permanen saat checking_staff harus berhasil: ' . $rejRes['stdout']);
 
             $stepRows = $this->db->prepare("SELECT step_order, status, rejection_reason FROM document_approval_steps WHERE document_id = ? ORDER BY step_order ASC");
             $stepRows->execute([$revDocId]);
             $stepsAfter = $stepRows->fetchAll(PDO::FETCH_ASSOC);
             $this->assert(
                 ($stepsAfter[0]['status'] ?? '') === 'rejected' && ($stepsAfter[0]['rejection_reason'] ?? '') === 'Ditolak permanen oleh TU',
-                'Tolak permanen oleh TU atas revision_needed harus mencatat penolakan pada step 0 (staff_tu)'
+                'Tolak permanen oleh TU harus mencatat penolakan pada step 0 (staff_tu)'
             );
             $this->assert(
-                ($stepsAfter[1]['rejection_reason'] ?? '') === 'Catatan asli Kaprodi',
-                'Tolak permanen oleh TU tidak boleh menimpa rejection_reason pada langkah pejabat (step 1)'
+                ($stepsAfter[1]['status'] ?? '') === 'pending',
+                'Tolak permanen oleh TU harus membiarkan langkah pejabat (step 1) tetap pending di DB'
             );
 
             // 3b. ILIKE wildcard escaping di Document::buildStaffQueueWhere()

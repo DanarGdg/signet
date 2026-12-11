@@ -38,14 +38,14 @@ $documents = $batch['documents'] ?? [];
                 </svg>
                 <span>Ajukan Massal Lagi</span>
             </a>
-            <a href="<?= base_url('/staff/queue/in-progress') ?>" class="btn-batch-queue">
+            <a href="<?= base_url('/staff/pengajuan-saya/dalam-proses') ?>" class="btn-batch-queue">
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                     <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
                     <polyline points="14 2 14 8 20 8"></polyline>
                     <line x1="16" y1="13" x2="8" y2="13"></line>
                     <line x1="16" y1="17" x2="8" y2="17"></line>
                 </svg>
-                <span>Lihat di Antrean</span>
+                <span>Lihat Pengajuan Saya</span>
             </a>
         </div>
     </div>
@@ -77,9 +77,16 @@ $documents = $batch['documents'] ?? [];
                         <?php foreach ($documents as $doc): ?>
                             <tr>
                                 <td>
-                                    <span class="staff-doc-code" style="color: #0C7D9E; background: #E6F4F8; padding: 4px 8px; border-radius: 4px; font-family: monospace; font-weight: 600; font-size: 12px;">
-                                        <?= e($doc['submission_code'] ?? '-') ?>
-                                    </span>
+                                    <?php $codeBadgeStyle = 'color: #0C7D9E; background: #E6F4F8; padding: 4px 8px; border-radius: 4px; font-family: monospace; font-weight: 600; font-size: 12px;'; ?>
+                                    <?php if (!empty($doc['id'])): ?>
+                                        <a href="<?= base_url('/staff/pengajuan/' . (int) $doc['id']) ?>" class="staff-doc-code" style="<?= $codeBadgeStyle ?> text-decoration: none; display: inline-block;">
+                                            <?= e($doc['submission_code'] ?? '-') ?>
+                                        </a>
+                                    <?php else: ?>
+                                        <span class="staff-doc-code" style="<?= $codeBadgeStyle ?>">
+                                            <?= e($doc['submission_code'] ?? '-') ?>
+                                        </span>
+                                    <?php endif; ?>
                                 </td>
                                 <td>
                                     <div class="staff-user-name" style="font-size: 13px; font-weight: 600; color: #1E293B;">
@@ -140,8 +147,8 @@ $documents = $batch['documents'] ?? [];
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="19" y1="12" x2="5" y2="12"></line><polyline points="12 19 5 12 12 5"></polyline></svg>
             <span>Kembali ke Halaman Pengajuan Massal</span>
         </a>
-        <a href="<?= base_url('/staff/queue/in-progress') ?>" class="btn-staff-primary">
-            <span>Buka Antrean Sedang Berjalan</span>
+        <a href="<?= base_url('/staff/pengajuan-saya/dalam-proses') ?>" class="btn-staff-primary">
+            <span>Buka Pengajuan Saya</span>
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="5" y1="12" x2="19" y2="12"></line><polyline points="12 5 19 12 12 19"></polyline></svg>
         </a>
     </div>

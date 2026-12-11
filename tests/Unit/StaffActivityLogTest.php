@@ -7,6 +7,9 @@ use App\Models\AuditLog;
 use Core\Database;
 use PDO;
 use RuntimeException;
+use Tests\Support\TestDbCleanup;
+
+require_once dirname(__DIR__) . '/Support/TestDbCleanup.php';
 
 class StaffActivityLogTest {
     private AuditLog $auditLogModel;
@@ -506,17 +509,35 @@ class StaffActivityLogTest {
             $docRow = $this->db->query("SELECT id FROM documents WHERE status = 'checking_staff' LIMIT 1")->fetch(PDO::FETCH_ASSOC);
             if ($staffId > 0 && $docRow) {
                 $docId = (int)$docRow['id'];
-                $origDoc = $this->db->query("SELECT status, current_step, is_route_customized FROM documents WHERE id = {$docId}")->fetch(PDO::FETCH_ASSOC);
+                $origDoc = $this->db->query("SELECT status, current_step, is_route_customized, file_path FROM documents WHERE id = {$docId}")->fetch(PDO::FETCH_ASSOC);
                 $origSteps = $this->db->query("SELECT * FROM document_approval_steps WHERE document_id = {$docId}")->fetchAll(PDO::FETCH_ASSOC);
+                $tempPdfRel = 'storage/uploads/documents/test_actlog_' . $marker . '.pdf';
+                $tempPdfAbs = BASE_PATH . '/public/' . $tempPdfRel;
+                if (!is_dir(dirname($tempPdfAbs))) {
+                    mkdir(dirname($tempPdfAbs), 0755, true);
+                }
+                $pdfLibPath = str_replace('\\', '/', BASE_PATH . '/node_modules/pdf-lib');
+                $outEsc = str_replace('\\', '/', $tempPdfAbs);
+                $nodeCmd = 'node -e ' . escapeshellarg("const fs=require('fs'),{PDFDocument,StandardFonts}=require('{$pdfLibPath}');(async()=>{const d=await PDFDocument.create(),p=d.addPage([595,842]),f=await d.embedFont(StandardFonts.Helvetica);p.drawText('Uji Log Aktivitas {{ttd_1}}',{x:60,y:700,size:11,font:f});fs.writeFileSync('{$outEsc}',await d.save());})();");
+                exec($nodeCmd . ' 2>&1', $nodeOut, $nodeCode);
+                if ($nodeCode !== 0) {
+                    throw new RuntimeException('Gagal membuat PDF uji: ' . implode("\n", $nodeOut));
+                }
+
+                TestDbCleanup::runInMaintenance($this->db, static function (PDO $pdo) use ($tempPdfRel, $docId): void {
+                    $pdo->prepare("UPDATE documents SET file_path = :fp WHERE id = :id")->execute(['fp' => $tempPdfRel, 'id' => $docId]);
+                });
+
                 try {
                     \App\Services\DocumentWorkflow::forwardByStaff(
                         $docId,
                         $staffId,
                         [[
-                            'step_order'  => 1,
-                            'role_type'   => 'verifikator',
-                            'role_label'  => 'Kaprodi Uji',
-                            'action_type' => 'verify',
+                            'step_order'       => 1,
+                            'role_type'        => 'penandatangan',
+                            'role_label'       => 'Kaprodi',
+                            'action_type'      => 'sign',
+                            'signature_marker' => '{{ttd_1}}',
                         ]],
                         'Teruskan uji ' . $marker
                     );
@@ -530,11 +551,14 @@ class StaffActivityLogTest {
                         throw new RuntimeException("changes_json pada FORWARD_DOCUMENT harus memuat flow_after dan assignments");
                     }
                 } finally {
+                    if (is_file($tempPdfAbs)) {
+                        @unlink($tempPdfAbs);
+                    }
                     $this->db->exec("DELETE FROM document_approval_steps WHERE document_id = {$docId}");
                     if (!empty($origSteps)) {
                         $insStep = $this->db->prepare("
-                            INSERT INTO document_approval_steps (document_id, step_order, approver_user_id, role_type, role_label, action_type, status, created_at)
-                            VALUES (:document_id, :step_order, :approver_user_id, :role_type, :role_label, :action_type, :status, :created_at)
+                            INSERT INTO document_approval_steps (document_id, step_order, approver_user_id, role_type, role_label, action_type, signature_marker, status, created_at)
+                            VALUES (:document_id, :step_order, :approver_user_id, :role_type, :role_label, :action_type, :signature_marker, :status, :created_at)
                         ");
                         foreach ($origSteps as $os) {
                             $insStep->execute([
@@ -544,17 +568,21 @@ class StaffActivityLogTest {
                                 'role_type'        => $os['role_type'],
                                 'role_label'       => $os['role_label'],
                                 'action_type'      => $os['action_type'],
+                                'signature_marker' => $os['signature_marker'] ?? null,
                                 'status'           => $os['status'],
                                 'created_at'       => $os['created_at'],
                             ]);
                         }
                     }
-                    $this->db->prepare("UPDATE documents SET status = :st, current_step = :cs, is_route_customized = :rc WHERE id = :id")->execute([
-                        'st' => $origDoc['status'],
-                        'cs' => $origDoc['current_step'],
-                        'rc' => $origDoc['is_route_customized'],
-                        'id' => $docId,
-                    ]);
+                    TestDbCleanup::runInMaintenance($this->db, static function (PDO $pdo) use ($origDoc, $docId): void {
+                        $pdo->prepare("UPDATE documents SET status = :st, current_step = :cs, is_route_customized = :rc, file_path = :fp WHERE id = :id")->execute([
+                            'st' => $origDoc['status'],
+                            'cs' => $origDoc['current_step'],
+                            'rc' => $origDoc['is_route_customized'],
+                            'fp' => $origDoc['file_path'],
+                            'id' => $docId,
+                        ]);
+                    });
                     $this->db->exec("DELETE FROM notifications WHERE document_id = {$docId} AND title = 'Dokumen Masuk' AND created_at >= NOW() - INTERVAL '1 minute'");
                 }
             }

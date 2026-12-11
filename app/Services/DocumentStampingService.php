@@ -32,12 +32,12 @@ class DocumentStampingService {
         self::stampToOutputPath(
             $db,
             $doc,
-            (string) ($step['role_label'] ?? 'Penandatangan'),
             $signerUserId,
             $sourcePdfPath,
             $outputAbsPath,
             $allocatedLetterNumber,
-            'final'
+            'final',
+            isset($step['signature_marker']) ? (string) $step['signature_marker'] : null
         );
 
         $finalSha256 = hash_file('sha256', $outputAbsPath);
@@ -73,12 +73,12 @@ class DocumentStampingService {
         self::stampToOutputPath(
             $db,
             $doc,
-            (string) ($step['role_label'] ?? 'Penandatangan'),
             $signerUserId,
             $sourcePdfPath,
             $outputAbsPath,
             '',
-            'intermediate'
+            'intermediate',
+            isset($step['signature_marker']) ? (string) $step['signature_marker'] : null
         );
 
         $sha256 = hash_file('sha256', $outputAbsPath);
@@ -100,26 +100,24 @@ class DocumentStampingService {
     public static function stampPreviewDocument(
         PDO $db,
         array $doc,
-        string $roleLabel,
         int $signerUserId,
         string $sourcePdfPath,
-        string $outputAbsPath,
-        string $previewLetterNumber = ''
+        string $outputAbsPath
     ): void {
         self::stampToOutputPath(
             $db,
             $doc,
-            $roleLabel,
             $signerUserId,
             $sourcePdfPath,
             $outputAbsPath,
             '',
-            'preview'
+            'preview',
+            isset($doc['signature_marker']) ? (string) $doc['signature_marker'] : null
         );
     }
 
     /**
-     * Helper bersama untuk pemindaian marker ({{ttd_*}}, {{qr_verifikasi}}, {{nomor_surat}})
+     * Helper bersama untuk pemindaian marker ({{ttd}}, {{ttd_*}}, {{qr_verifikasi}}, {{nomor_surat}})
      * dan penempelan stempel PDF melalui PdfSigner::stamp().
      *
      * @param 'preview'|'intermediate'|'final' $mode
@@ -127,15 +125,18 @@ class DocumentStampingService {
     private static function stampToOutputPath(
         PDO $db,
         array $doc,
-        string $roleLabel,
         int $signerUserId,
         string $sourcePdfPath,
         string $outputAbsPath,
         string $letterNumber,
-        string $mode
+        string $mode,
+        ?string $explicitSignatureMarker
     ): void {
         $isPreview = ($mode === 'preview');
-        $signatureMarker = DocumentType::signatureMarkerForRole($roleLabel);
+        $signatureMarker = DocumentType::assertValidSignatureMarker(
+            $explicitSignatureMarker,
+            'Langkah tanda tangan tidak memiliki slot penanda yang valid'
+        );
         $expectedMarkers = [$signatureMarker];
         if ($mode === 'final') {
             $expectedMarkers[] = '{{qr_verifikasi}}';

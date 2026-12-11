@@ -52,9 +52,9 @@ class MyDocumentController extends Controller {
     }
 
     /**
-     * 2. Halaman Perlu Revisi (/my-documents/revision)
+     * 2. Halaman Ditolak (/my-documents/rejected, alias /my-documents/revision)
      */
-    public function revision(Request $request, Response $response): void {
+    public function rejected(Request $request, Response $response): void {
         $userId = (int) Session::get('user_id');
         $filter = (string) $request->input('filter', 'all');
         $search = trim((string) $request->input('search', ''));
@@ -63,12 +63,16 @@ class MyDocumentController extends Controller {
         $counts = $this->documentModel->getRevisionCounts($userId);
 
         $this->render('mahasiswa.my-documents.revision', [
-            'title'         => 'Perlu Revisi',
+            'title'         => 'Dokumen Saya — Ditolak',
             'documents'     => $documents,
             'counts'        => $counts,
             'currentFilter' => $filter,
             'currentSearch' => $search,
         ], 'app');
+    }
+
+    public function revision(Request $request, Response $response): void {
+        $this->rejected($request, $response);
     }
 
     /**
@@ -131,6 +135,7 @@ class MyDocumentController extends Controller {
         }
 
         $versions = $this->versionModel->getByDocumentId((int) $id);
+        $isPartiallySigned = $this->versionModel->isPartiallySignedForDocument($document, $versions);
 
         // Identifikasi versi mahasiswa dan versi admin / staf TU
         $adminVersion = null;
@@ -166,15 +171,21 @@ class MyDocumentController extends Controller {
             }
         }
 
-        if (!$activeVersion) {
-            $activeVersion = !empty($versions) ? $versions[0] : null;
-        }
-
-        // Sinkronisasi data file_path dan file_size dari versi aktif jika belum ada di $document
         if ($activeVersion) {
             $document['file_path'] = $activeVersion['file_path'];
             $document['file_size'] = $activeVersion['file_size'];
             $document['version_number'] = $activeVersion['version_number'];
+            $pdfUrl = base_url('/my-documents/' . $document['id'] . '/download?inline=1&version=' . $activeVersion['version_number']);
+        } else {
+            if (!$isPartiallySigned && !empty($versions)) {
+                $activeVersion = $versions[0];
+                if (empty($document['file_path'])) {
+                    $document['file_path'] = $activeVersion['file_path'];
+                    $document['file_size'] = $activeVersion['file_size'];
+                }
+                $document['version_number'] = $activeVersion['version_number'];
+            }
+            $pdfUrl = base_url('/my-documents/' . $document['id'] . '/download?inline=1');
         }
 
         // Ambil visual stepper tahapan persetujuan
@@ -184,12 +195,10 @@ class MyDocumentController extends Controller {
             (string) ($document['raw_status'] ?? $document['status'])
         );
 
-        $pdfUrl = base_url('/my-documents/' . $document['id'] . '/download?inline=1' . ($activeVersion ? '&version=' . $activeVersion['version_number'] : ''));
-
         $rawStatus = (string) ($document['raw_status'] ?? $document['status']);
         $breadcrumbs = ['Dokumen Saya' => '/my-documents/in-progress'];
-        if ($rawStatus === 'revision_needed' || $document['status'] === 'rejected') {
-            $breadcrumbs['Perlu Revisi'] = '/my-documents/revision';
+        if ($rawStatus === 'rejected' || $document['status'] === 'rejected') {
+            $breadcrumbs['Ditolak'] = '/my-documents/rejected';
         } elseif ($rawStatus === 'signed' || $document['status'] === 'completed') {
             $breadcrumbs['Selesai'] = '/my-documents/completed';
         } else {
@@ -198,16 +207,17 @@ class MyDocumentController extends Controller {
         $breadcrumbs[$document['title']] = null;
 
         $this->render('mahasiswa.my-documents.detail', [
-            'title'            => $document['title'],
-            'doc'              => $document,
-            'steps'            => $steps,
-            'versions'         => $versions,
-            'activeVersion'    => $activeVersion,
-            'adminVersion'     => $adminVersion,
-            'studentVersion'   => $studentVersion,
-            'hasAdminRevision' => $hasAdminRevision,
-            'pdfUrl'           => $pdfUrl,
-            'breadcrumbs'      => $breadcrumbs,
+            'title'             => $document['title'],
+            'doc'               => $document,
+            'steps'             => $steps,
+            'versions'          => $versions,
+            'activeVersion'     => $activeVersion,
+            'isPartiallySigned' => $isPartiallySigned,
+            'adminVersion'      => $adminVersion,
+            'studentVersion'    => $studentVersion,
+            'hasAdminRevision'  => $hasAdminRevision,
+            'pdfUrl'            => $pdfUrl,
+            'breadcrumbs'       => $breadcrumbs,
         ], 'app');
     }
 
@@ -224,18 +234,23 @@ class MyDocumentController extends Controller {
             return;
         }
 
-        // Ambil versi tertentu jika diminta, atau versi terbaru
+        // Ambil versi tertentu jika diminta, atau berkas aktif dokumen terkini
         $versionParam = $request->input('version');
-        $targetVersion = null;
-        if (!empty($versionParam) && is_numeric($versionParam)) {
-            $targetVersion = $this->versionModel->getByDocumentIdAndVersion((int)$id, (int)$versionParam);
+        if (!empty($versionParam) && is_numeric($versionParam) && (int) $versionParam > 0) {
+            $targetVersion = $this->versionModel->getByDocumentIdAndVersion((int) $id, (int) $versionParam);
+            if (!$targetVersion || empty($targetVersion['file_path'])) {
+                $response->setStatusCode(404);
+                $this->render('errors.404', [], 'none');
+                return;
+            }
+            $targetFilePath = resolve_stored_file_path($targetVersion['file_path']);
+        } else {
+            $targetFilePath = resolve_stored_file_path($document['file_path'] ?? null);
+            if ($targetFilePath === null) {
+                $latestVersion = $this->versionModel->getLatestByDocumentId((int) $id);
+                $targetFilePath = resolve_stored_file_path($latestVersion['file_path'] ?? null);
+            }
         }
-        if (!$targetVersion) {
-            $targetVersion = $this->versionModel->getLatestByDocumentId((int) $id);
-        }
-
-        $targetFilePath = resolve_stored_file_path($targetVersion['file_path'] ?? null)
-            ?? resolve_stored_file_path($document['file_path'] ?? null);
 
         if (!$targetFilePath) {
             $response->setStatusCode(404);
@@ -265,83 +280,5 @@ class MyDocumentController extends Controller {
 
         readfile($targetFilePath);
         exit;
-    }
-
-    /**
-     * 7. Re-upload Berkas Revisi (POST /my-documents/{id}/reupload)
-     */
-    public function reupload(Request $request, Response $response, string $id): void {
-        $userId = (int) Session::get('user_id');
-        $document = $this->documentModel->getDetailById((int) $id, $userId)
-            ?? $this->submissionModel->findDocumentForRevision((int) $id, $userId);
-
-        $docStatus = $document['raw_status'] ?? $document['status'] ?? '';
-        $isApproverRevision = ($document['revision_origin'] ?? '') === 'revision_from_approver'
-            || $this->documentModel->isRevisionFromApprover((int) $id, (string) $docStatus);
-
-        if (!$document || $docStatus !== 'revision_needed') {
-            Flash::set('danger', 'Dokumen tidak dapat direvisi atau bukan milik Anda.');
-            $this->redirect('/my-documents/revision');
-            return;
-        }
-
-        if ($isApproverRevision) {
-            Flash::set('danger', 'Revisi sedang ditinjau atau diperbaiki oleh Staff TU. Anda tidak dapat mengunggah ulang saat ini.');
-            $this->redirect('/my-documents/revision');
-            return;
-        }
-
-        $file = $_FILES['revised_file'] ?? null;
-        $notes = trim((string) $request->input('notes', ''));
-
-        if (!$file || $file['error'] !== UPLOAD_ERR_OK) {
-            Flash::set('danger', 'Wajib memilih berkas PDF perbaikan.');
-            $this->redirect('/my-documents/revision');
-            return;
-        }
-
-        $ext = strtolower(pathinfo($file['name'], PATHINFO_EXTENSION));
-        if ($ext !== 'pdf' || $file['size'] > 10 * 1024 * 1024) {
-            Flash::set('danger', 'Format berkas harus PDF dengan ukuran maksimal 10MB.');
-            $this->redirect('/my-documents/revision');
-            return;
-        }
-
-        $uploadDir = BASE_PATH . '/storage/uploads/documents/';
-        if (!is_dir($uploadDir)) {
-            mkdir($uploadDir, 0755, true);
-        }
-        $destName = 'doc_' . $document['id'] . '_rev_' . time() . '_' . bin2hex(random_bytes(4)) . '.pdf';
-        $destPath = $uploadDir . $destName;
-        $relPath  = 'storage/uploads/documents/' . $destName;
-
-        if (!move_uploaded_file($file['tmp_name'], $destPath)) {
-            Flash::set('danger', 'Gagal menyimpan berkas unggahan perbaikan.');
-            $this->redirect('/my-documents/revision');
-            return;
-        }
-
-        try {
-            $success = DocumentWorkflow::submitRevision(
-                (int) $id,
-                $userId,
-                $relPath,
-                (int) $file['size'],
-                $notes ?: null
-            );
-        } catch (\Throwable $e) {
-            error_log('[MyDocumentController::reupload] Error: ' . $e->getMessage());
-            Flash::set('danger', 'Gagal memproses perbaikan: ' . $e->getMessage());
-            $this->redirect('/my-documents/revision');
-            return;
-        }
-
-        if ($success) {
-            Flash::set('success', 'Dokumen perbaikan berhasil dikirim ke verifikator TU.');
-            $this->redirect('/my-documents/in-progress');
-        } else {
-            Flash::set('danger', 'Gagal memproses perbaikan dokumen.');
-            $this->redirect('/my-documents/revision');
-        }
     }
 }

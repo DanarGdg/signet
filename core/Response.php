@@ -4,10 +4,21 @@ declare(strict_types=1);
 namespace Core;
 
 class Response {
+    private ?int $statusCode = null;
+
     public function setStatusCode(int $code): void {
+        $this->statusCode = $code;
         if (!headers_sent()) {
             http_response_code($code);
         }
+    }
+
+    public function getStatusCode(): int {
+        if ($this->statusCode !== null) {
+            return $this->statusCode;
+        }
+        $current = http_response_code();
+        return is_int($current) && $current >= 100 ? $current : 200;
     }
 
     /**
@@ -33,8 +44,9 @@ class Response {
         exit;
     }
 
-    public function json(array $data, int $code = 200): void {
-        $this->setStatusCode($code);
+    public function json(array $data, ?int $code = null): void {
+        $effectiveCode = $code ?? $this->getStatusCode();
+        $this->setStatusCode($effectiveCode);
         if (!headers_sent()) {
             header('Content-Type: application/json; charset=utf-8');
         }

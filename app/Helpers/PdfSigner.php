@@ -21,7 +21,7 @@ class PdfSigner {
     private const REQUIRED_MODULES = ['pdf2json', 'pdf-lib', 'qrcode', 'pngjs'];
 
     /**
-     * Pindai file PDF untuk mencari penanda {{ttd_saya}} dan {{qr_verifikasi}}.
+     * Pindai file PDF untuk mencari penanda {{ttd}} dan {{qr_verifikasi}}.
      * Mengembalikan struktur array informasi penanda, koordinat, dan status kelengkapan.
      */
     public static function scanMarkers(string $pdfPath, array $expectedMarkers = []): array {
@@ -84,6 +84,86 @@ class PdfSigner {
         $payload['has_markers'] = !empty($payload['has_markers']);
 
         return $payload;
+    }
+
+    /**
+     * Memindai himpunan penanda tanda tangan aktual ({{ttd}}, {{ttd_1}}, {{ttd_2}}, {{ttd_*}}, dst.)
+     * secara dinamis dari teks PDF, memisahkan penanda yang masih tampak (visible) dan yang sudah tertutup stempel (hidden_markers).
+     *
+     * @param string[] $extraCandidates Dipertahankan untuk kompatibilitas pemanggil lama (tidak membatasi hasil)
+     * @return array{status: string, markers: string[], hidden_markers: string[], message?: string, code?: string}
+     */
+    public static function discoverSignatureMarkers(string $pdfPath, array $extraCandidates = []): array {
+        if (!file_exists($pdfPath)) {
+            return [
+                'status'         => 'error',
+                'code'           => 'file_not_found',
+                'message'        => 'File dokumen PDF tidak ditemukan.',
+                'markers'        => [],
+                'hidden_markers' => [],
+            ];
+        }
+
+        $scriptPath = BASE_PATH . '/bin/scan_markers.js';
+        if (!file_exists($scriptPath)) {
+            return [
+                'status'         => 'error',
+                'code'           => 'script_missing',
+                'message'        => 'Script scanner penanda tidak ditemukan (bin/scan_markers.js).',
+                'markers'        => [],
+                'hidden_markers' => [],
+            ];
+        }
+
+        $preflight = self::preflight();
+        if ($preflight !== null) {
+            return [
+                'status'         => 'error',
+                'code'           => (string) ($preflight['code'] ?? 'preflight_failed'),
+                'message'        => (string) ($preflight['message'] ?? 'Dependensi Node.js belum siap.'),
+                'markers'        => [],
+                'hidden_markers' => [],
+            ];
+        }
+
+        $result = self::runNode([$scriptPath, $pdfPath, '--discover-ttd']);
+        $payload = self::decodeJson($result['stdout']);
+
+        if ($payload === null || ($payload['status'] ?? '') === 'error') {
+            $detail = $payload['message'] ?? self::shortError($result['stderr']);
+            return [
+                'status'         => 'error',
+                'code'           => (string) ($payload['code'] ?? 'scan_failed'),
+                'message'        => $detail !== '' ? (string) $detail : 'Gagal memindai penanda tanda tangan pada PDF.',
+                'markers'        => [],
+                'hidden_markers' => [],
+            ];
+        }
+
+        $found = [];
+        foreach (($payload['markers'] ?? []) as $key => $info) {
+            if ($info === null) {
+                continue;
+            }
+            $keyStr = (string) $key;
+            if ($keyStr === 'ttd' || str_starts_with($keyStr, 'ttd_')) {
+                $found[] = '{{' . $keyStr . '}}';
+            }
+        }
+
+        $hidden = [];
+        foreach (($payload['hidden_markers'] ?? []) as $token) {
+            $tokenStr = trim((string) $token);
+            if ($tokenStr !== '' && !in_array($tokenStr, $found, true)) {
+                $hidden[] = $tokenStr;
+            }
+        }
+
+        return [
+            'status'         => 'success',
+            'markers'        => $found,
+            'hidden_markers' => array_values(array_unique($hidden)),
+        ];
     }
 
     /**
@@ -461,7 +541,7 @@ class PdfSigner {
             'has_ttd'     => false,
             'has_qr'      => false,
             'markers'     => [],
-            'missing'     => ['{{ttd_saya}}', '{{qr_verifikasi}}'],
+            'missing'     => ['{{ttd}}'],
             'total_pages' => 0,
             'message'     => $message,
         ], $extra);

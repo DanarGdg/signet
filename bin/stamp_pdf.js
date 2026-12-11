@@ -127,7 +127,7 @@ async function stampPdf() {
         }
 
         const ttdMarkerKeys = markers
-            ? Object.keys(markers).filter((k) => k.startsWith('ttd_') && markers[k] && typeof markers[k].x === 'number')
+            ? Object.keys(markers).filter((k) => (k === 'ttd' || k.startsWith('ttd_')) && markers[k] && typeof markers[k].x === 'number')
             : [];
         const hasMarkerTtd = ttdMarkerKeys.length > 0;
         const hasMarkerNomor = Boolean(letterNumber && letterNumber.trim() !== '' && markers && markers.nomor_surat && typeof markers.nomor_surat.x === 'number');
@@ -369,6 +369,10 @@ async function stampPdf() {
                 font: helvetica,
                 color: rgb(0.39, 0.45, 0.55),
             });
+        }
+
+        if (trackingCode && trackingCode.trim() !== '') {
+            pdfDoc.setKeywords([trackingCode.trim()]);
         }
 
         const modifiedPdfBytes = await pdfDoc.save();

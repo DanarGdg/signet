@@ -142,12 +142,5 @@ $descText = ($unitType === 'jurusan')
     </div>
 </div>
 
-<!-- Modals Components (Digunakan jika ada aksi modal) -->
-<?php
-    include __DIR__ . '/modals/forward-modal.php';
-    include __DIR__ . '/modals/reject-modal.php';
-    include __DIR__ . '/modals/change-route-modal.php';
-?>
-
 <!-- Client-side Interactive Logic -->
 <script src="<?= asset('js/staff-queue.js') ?>"></script>

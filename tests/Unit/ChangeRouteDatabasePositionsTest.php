@@ -8,6 +8,9 @@ use App\Models\Document;
 use Core\Database;
 use PDO;
 use RuntimeException;
+use Tests\Support\TestDbCleanup;
+
+require_once dirname(__DIR__) . '/Support/TestDbCleanup.php';
 
 class ChangeRouteDatabasePositionsTest {
     private PDO $db;
@@ -54,9 +57,7 @@ class ChangeRouteDatabasePositionsTest {
 
     private function tearDown(): void {
         if (!empty($this->cleanupDocumentIds)) {
-            $inClause = implode(',', array_map('intval', $this->cleanupDocumentIds));
-            $this->db->exec("DELETE FROM document_approval_steps WHERE document_id IN ({$inClause})");
-            $this->db->exec("DELETE FROM documents WHERE id IN ({$inClause})");
+            TestDbCleanup::deleteDocuments($this->db, $this->cleanupDocumentIds);
         }
     }
 
@@ -104,17 +105,17 @@ class ChangeRouteDatabasePositionsTest {
             throw new RuntimeException("Kaprodi harus ditandai sebagai posisi struktural (is_functional = false).");
         }
 
-        // Periksa opsi peran fungsional institusi (seperti Dosen Pembimbing)
+        // Periksa opsi peran fungsional institusi (Dosen generik sesuai ADR-0016)
         $hasFunctional = false;
         foreach ($positions as $pos) {
-            if (!empty($pos['is_functional']) && $pos['name'] === 'Dosen Pembimbing') {
+            if (!empty($pos['is_functional']) && $pos['name'] === 'Dosen') {
                 $hasFunctional = true;
                 break;
             }
         }
 
         if (!$hasFunctional) {
-            throw new RuntimeException("Opsi peran fungsional 'Dosen Pembimbing' tidak ditemukan dalam daftar posisi.");
+            throw new RuntimeException("Opsi peran fungsional 'Dosen' tidak ditemukan dalam daftar posisi.");
         }
     }
 
@@ -166,20 +167,21 @@ class ChangeRouteDatabasePositionsTest {
         $this->cleanupDocumentIds[] = $docId;
 
         // Siapkan langkah dinamis:
-        // Langkah 1: Dosen Pembimbing (Fungsional, user_id = 7) -> ACC (verify)
+        // Langkah 1: Dosen (Fungsional, user_id = 7) -> ACC (verify)
         // Langkah 2: Kaprodi (Struktural, user_id = 3) -> Tanda Tangan (sign)
         $newSteps = [
             [
                 'step_order'  => 1,
-                'role_label'  => 'Dosen Pembimbing',
+                'role_label'  => 'Dosen',
                 'verifier_id' => 7,
                 'action_type' => 'verify',
             ],
             [
-                'step_order'  => 2,
-                'role_label'  => 'Kaprodi',
-                'verifier_id' => 3,
-                'action_type' => 'sign',
+                'step_order'       => 2,
+                'role_label'       => 'Kaprodi',
+                'verifier_id'      => 3,
+                'action_type'      => 'sign',
+                'signature_marker' => '{{ttd_1}}',
             ],
         ];
 
@@ -191,7 +193,7 @@ class ChangeRouteDatabasePositionsTest {
         }
 
         if ((int) $savedSteps[0]['verifier_id'] !== 7) {
-            throw new RuntimeException("Langkah 1 verifier_id diharapkan 7 (Dosen Pembimbing), ditemukan " . var_export($savedSteps[0]['verifier_id'], true));
+            throw new RuntimeException("Langkah 1 verifier_id diharapkan 7 (Dosen), ditemukan " . var_export($savedSteps[0]['verifier_id'], true));
         }
 
         if ((int) $savedSteps[1]['verifier_id'] !== 3) {

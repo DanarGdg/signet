@@ -93,7 +93,7 @@ class Issue04MahasiswaProgressAndFlowConsistencyTest {
                     'created_at'           => '2026-11-18 11:00:00',
                     'assigned_staff_name'  => 'Kaprodi',
                     'target_signer_name'   => 'Kajur',
-                    'status'               => 'revision_needed',
+                    'status'               => 'rejected',
                     'current_step'         => 2,
                     'current_step_display' => 2,
                     'total_steps'          => 3,
@@ -111,7 +111,7 @@ class Issue04MahasiswaProgressAndFlowConsistencyTest {
             throw new RuntimeException('Expected "Selesai (1 dari 1)" for MND-2026-0038.');
         }
         if (!str_contains($html, 'Berhenti di langkah 2 dari 3')) {
-            throw new RuntimeException('Expected "Berhenti di langkah 2 dari 3" for revision_needed.');
+            throw new RuntimeException('Expected "Berhenti di langkah 2 dari 3" for rejected.');
         }
     }
 
@@ -149,7 +149,7 @@ class Issue04MahasiswaProgressAndFlowConsistencyTest {
                 'rejected_by_name'     => 'Staff TU',
                 'rejected_at'          => '2026-11-19 08:00:00',
                 'rejection_reason'     => 'Berkas kurang lengkap',
-                'status'               => 'revision_needed',
+                'status'               => 'rejected',
                 'current_step'         => 1,
                 'current_step_display' => 1,
                 'total_steps'          => 2,
