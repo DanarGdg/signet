@@ -29,7 +29,7 @@ Tenaga kependidikan pengelola tata usaha pada tingkat jurusan yang berwenang mem
 _Avoid_: Operator jurusan, admin jurusan (sebagai peran sistem)
 
 **Staff TU Keuangan**:
-Tenaga kependidikan pengelola tata usaha bidang keuangan pada tingkat jurusan yang bernaung pada **Unit Akademik** jurusan dengan lingkup pemeriksaan antrean dokumen tingkat jurusan tanpa kewenangan pengelolaan master **Jenis Dokumen**. Dalam kategori layanan operasional diistilahkan sebagai `Admin Keuangan`.
+Tenaga kependidikan pengelola tata usaha bidang keuangan pada tingkat jurusan yang bernaung pada **Unit Akademik** jurusan dengan lingkup pemeriksaan antrean dokumen tingkat jurusan tanpa kewenangan pengelolaan master **Jenis Dokumen** maupun mutasi template surat. Dalam kategori layanan operasional diistilahkan sebagai `Admin Keuangan`.
 _Avoid_: Role keuangan (sebagai peran akun terpisah), operator keuangan
 
 **Staff TU Program Studi**:
@@ -131,7 +131,7 @@ Keputusan **Staff TU**, **Verifikator**, atau **Penandatangan** pada setiap taha
 _Avoid_: Batal sementara, minta revisi, revisi dokumen
 
 **Penarikan Dokumen**:
-Tindakan pembatalan inisiatif pengajuan secara sepihak oleh Pembuat Dokumen sebelum seluruh tahapan persetujuan selesai, yang menghentikan alur proses berikutnya dan memindahkan berkas ke riwayat pengajuan ditarik.
+Tindakan pembatalan inisiatif pengajuan secara sepihak oleh **Staff TU** selaku **Pembuat Dokumen** sebelum seluruh tahapan persetujuan selesai, yang menghentikan alur proses berikutnya dan memindahkan berkas ke riwayat pengajuan ditarik.
 _Avoid_: Cancel pengajuan, drop dokumen, void pengajuan
 
 **Versi Berkas**:
@@ -147,7 +147,7 @@ Berkas bukti pendukung (seperti Term of Reference/TOR, surat undangan, atau daft
 _Avoid_: Attachment dosen, berkas tambahan
 
 **Buku Besar Arsip**:
-Tampilan terintegrasi dari seluruh dokumen resmi institusi—mencakup dokumen yang telah disahkan (`signed`), dokumen yang sedang dalam antrean penandatanganan pejabat (`waiting_signature`), serta dokumen yang dibatalkan (`rejected`, `withdrawn`), tidak termasuk dokumen **Tanda Tangan Mandiri**—beserta nomor surat, jejak persetujuan, dan kredensial penandatangannya.
+Tampilan terintegrasi dari seluruh dokumen resmi institusi—mencakup dokumen yang telah disahkan (`signed`), dokumen yang sedang dalam antrean penandatanganan pejabat (`waiting_signature`), serta dokumen yang dibatalkan (`rejected`, `withdrawn`), tidak termasuk dokumen **Tanda Tangan Mandiri** maupun **Pengajuan Langsung ke Dosen** yang belum dialihkan ke **Staff TU**—beserta nomor surat, jejak persetujuan, dan kredensial penandatangannya.
 _Avoid_: Tabel arsip fisik, tabel duplikat arsip, database arsip terpisah
 
 **Log Audit**:

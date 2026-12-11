@@ -1,0 +1,14 @@
+# 09: Portal Master Admin & Suksesi Jabatan Struktural (PL/pgSQL)
+
+**What to build:** Memperbaiki seluruh bug kritis dan fungsional pada portal **Master Admin** serta prosedur PL/pgSQL suksesi **Jabatan Struktural**: filter Jurusan **Log Audit** pada PostgreSQL, perlindungan akun **Dosen** lintas jurusan saat hapus Jurusan permanen (**ADR-0017**), penyambungan suksesi jabatan via `sp_update_position_with_history`, sinkronisasi `admin_user_id` & **Staff TU Keuangan**, penanganan galat PostgreSQL, tautan *"Akun nonaktif →"*, serta penghapusan rute mati. *(Batas kepemilikan paralel: khusus portal Master Admin, manajemen Unit/Pengguna, helper Log Audit Admin, dan prosedur `sp_update_position_with_history`.)*
+
+**Blocked by:** None (can start immediately)
+
+**Status:** ready-for-agent
+
+- [ ] Filter **Unit Akademik** (Jurusan) pada `/admin/log-audit` mengeksekusi kueri PostgreSQL tanpa galat duplikat parameter PDO dan menampilkan data akurat; *pagination* mencakup seluruh riwayat di luar batas 100 baris; dan filter peran hanya memuat peran kanonik **ADR-0001** (tanpa `verifikator`/`penandatangan`).
+- [ ] Penghapusan permanen **Unit Akademik** tingkat jurusan hanya menghapus **Dosen** yang memiliki homebase utama (`is_primary = 1`) di jurusan tersebut dan tidak pernah menghapus akun maupun dokumen **Dosen** jurusan lain yang hanya memiliki **Afiliasi Mengajar** sekunder (**ADR-0017**).
+- [ ] Pengangkatan, pergantian, atau pengosongan **Jabatan Struktural** (Kajur, Sekjur, Kaprodi) melalui Edit Dosen mengeksekusi prosedur `sp_update_position_with_history`, yang diperbaiki agar: (a) hanya memutasi langkah `pending` pada dokumen aktif non-terminal (`NOT IN ('signed', 'rejected', 'withdrawn')`), (b) mengosongkan `approver_user_id = NULL` bila jabatan dikosongkan, dan (c) mengenali label `'Kepala Program Studi'`, `'Kepala Prodi'`, dan `'Kepala Jurusan'`.
+- [ ] Penambahan, pengubahan, pemindahan unit, atau penggantian kategori **Staff TU** selalu menyinkronkan `academic_units.admin_user_id` dan normalisasi `admin_sub_role`; modal Edit Staff TU memfilter daftar unit sesuai kategori layanan yang dipilih; kartu ringkasan Staff TU menghitung **Staff TU Keuangan** dengan akurat dan filter `'admin_jurusan'` tidak mencampurkan `Admin Keuangan`; serta daftar Dosen memprioritaskan **Sekretaris Jurusan** dan data tabel `positions`.
+- [ ] CRUD Jurusan/Prodi memvalidasi keunikan kode & jenjang secara ramah (tanpa HTTP 500 dan tanpa *fallback* hardcoded `$jurusanId = 1`); pemetaan galat constraint pengguna memakai SQLSTATE PostgreSQL (`23505`/`23503`); penambahan pengguna memvalidasi panjang kata sandi ≥ 8 karakter; tautan *"Akun nonaktif →"* di Beranda Admin langsung membuka daftar akun nonaktif yang berfungsi; *body overflow* modal bertumpuk terjaga; dan rute/handler mati `/admin/pengguna/import` serta `/admin/pengguna/pemetaan` dihapus.
+- [ ] Pengujian unit/integrasi **Master Admin** dan kontrak PL/pgSQL lulus.
