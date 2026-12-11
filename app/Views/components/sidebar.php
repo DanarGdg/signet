@@ -7,8 +7,10 @@ $isPengaturanActive = str_starts_with($currentPath, '/settings');
 ?>
 <aside class="sidebar">
     <div class="sidebar-logo">
-        <a href="<?= base_url('/dashboard') ?>" style="display: flex; align-items: center; justify-content: center; width: 100%;">
-            <img src="<?= asset('assets/images/logo_signet_sidebar.png') ?>" alt="SIGNET" style="max-height: 46px; width: auto; object-fit: contain;">
+        <a href="<?= base_url('/dashboard') ?>" class="sidebar-brand-link">
+            <img src="<?= asset('assets/images/logo_signet_sidebar.png') ?>" alt="SIGNET" class="sidebar-brand-logo">
+            <span class="sidebar-brand-divider" aria-hidden="true"></span>
+            <span class="sidebar-brand-inst">Politeknik Negeri<br>Jakarta</span>
         </a>
     </div>
 

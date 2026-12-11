@@ -34,6 +34,8 @@ class VerificationController extends Controller {
         $signatures = [];
         $statusType = null;
         $searched = false;
+        $isPrototypeValid = false;
+        $emptyError = (string) ($body['empty'] ?? ($_GET['empty'] ?? '')) === '1';
 
         if ($code !== '') {
             $searched = true;
@@ -44,6 +46,9 @@ class VerificationController extends Controller {
                 $verificationSteps = $documentModel->getVerificationSteps((int) $document['id']);
                 $signatures = $documentModel->getSignatures((int) $document['id']);
                 $statusType = $this->determineStatusType($document);
+            } elseif ($code === '012/PNJ/AKD/2026') {
+                $isPrototypeValid = true;
+                $statusType = 'valid_prototype';
             } else {
                 $statusType = 'not_found';
             }
@@ -59,6 +64,8 @@ class VerificationController extends Controller {
             'verificationSteps' => $verificationSteps,
             'signatures'        => $signatures,
             'statusType'        => $statusType,
+            'emptyError'        => $emptyError,
+            'isPrototypeValid'  => $isPrototypeValid,
         ]);
     }
 
@@ -104,6 +111,10 @@ class VerificationController extends Controller {
         }
 
         if ($code === '' && !$hasUpload) {
+            if ((string) Session::get('role', 'guest') === 'guest') {
+                $this->redirect($tab === 'upload' ? '/verifikasi?empty=1&tab=upload' : '/verifikasi?empty=1');
+                return;
+            }
             Flash::set('warning', 'Harap masukkan Kode Pengajuan, kode QR, Nomor Surat Resmi, atau unggah berkas dokumen PDF.');
             $this->redirect($tab === 'upload' ? '/verification?tab=upload' : '/verification');
             return;
@@ -147,6 +158,7 @@ class VerificationController extends Controller {
         $verificationSteps = [];
         $signatures = [];
         $statusType = 'not_found';
+        $isPrototypeValid = false;
 
         if ($document !== null) {
             $verificationSteps = $documentModel->getVerificationSteps((int) $document['id']);
@@ -165,6 +177,9 @@ class VerificationController extends Controller {
                     $statusType = 'tampered';
                 }
             }
+        } elseif ($code === '012/PNJ/AKD/2026' && !$hasUpload) {
+            $isPrototypeValid = true;
+            $statusType = 'valid_prototype';
         }
 
         $this->renderVerificationView([
@@ -177,6 +192,8 @@ class VerificationController extends Controller {
             'verificationSteps' => $verificationSteps,
             'signatures'        => $signatures,
             'statusType'        => $statusType,
+            'emptyError'        => false,
+            'isPrototypeValid'  => $isPrototypeValid,
         ]);
     }
 
@@ -232,9 +249,13 @@ class VerificationController extends Controller {
             default        => 'public',
         };
 
-        $this->render('mahasiswa.verification.index', array_merge([
-            'title'       => 'Verifikasi Dokumen',
-            'breadcrumbs' => [
+        $viewName = $layout === 'public' ? 'landing.verifikasi' : 'mahasiswa.verification.index';
+
+        $this->render($viewName, array_merge([
+            'title'         => 'Verifikasi Dokumen',
+            'activeMenu'    => 'verifikasi',
+            'isLandingView' => $layout === 'public',
+            'breadcrumbs'   => [
                 ['label' => 'Verifikasi Dokumen']
             ],
         ], $data), $layout);

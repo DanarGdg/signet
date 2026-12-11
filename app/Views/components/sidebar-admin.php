@@ -4,8 +4,10 @@ $isPenggunaActive = str_starts_with($currentPath, '/admin/pengguna');
 ?>
 <aside class="sidebar">
     <div class="sidebar-logo">
-        <a href="<?= base_url('/admin/beranda') ?>" style="display: flex; align-items: center; justify-content: center; width: 100%;">
-            <img src="<?= asset('assets/images/logo_signet_sidebar.png') ?>" alt="SIGNET" style="max-height: 46px; width: auto; object-fit: contain;">
+        <a href="<?= base_url('/admin/beranda') ?>" class="sidebar-brand-link">
+            <img src="<?= asset('assets/images/logo_signet_sidebar.png') ?>" alt="SIGNET" class="sidebar-brand-logo">
+            <span class="sidebar-brand-divider" aria-hidden="true"></span>
+            <span class="sidebar-brand-inst">Politeknik Negeri<br>Jakarta</span>
         </a>
     </div>
 
