@@ -132,15 +132,6 @@ $prefillNote = old('requester_note', is_array($reapply) ? (string) ($reapply['re
             </p>
             <div style="width: 60px; height: 2px; background-color: #FFCC00; margin-top: 8px;"></div>
         </div>
-
-        <!-- Tombol Pengajuan Massal (Figma #525:2026) -->
-        <a href="#" style="display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 0 16px; border: 1px solid #0C7D9E; border-radius: 6px; color: #0C7D9E; background: #FFFFFF; font-family: 'DM Sans', sans-serif; font-size: 14px; font-weight: 600; text-decoration: none; transition: all 0.2s ease; box-shadow: 0 1px 2px rgba(0,0,0,0.03);">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#0C7D9E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <rect x="2" y="7" width="20" height="14" rx="2" ry="2"></rect>
-                <path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"></path>
-            </svg>
-            <span>Pengajuan Massal</span>
-        </a>
     </div>
 
     <!-- 2. Form Grid: Kolom Kiri (Form) + Kolom Kanan (Informasi Bantuan) (Figma #524:1477) -->
@@ -580,71 +571,6 @@ $prefillNote = old('requester_note', is_array($reapply) ? (string) ($reapply['re
                         </div>
                     </div>
 
-                </div>
-            </div>
-
-            <!-- CARD B: Tips Administrasi (Figma #524:1660) -->
-            <div style="background: #FFFFFF; border: 1px solid #DDE3EC; border-radius: 4px; padding: 24px; box-shadow: 0px 1px 2px 0px rgba(0, 0, 0, 0.05); display: flex; flex-direction: column; gap: 16px;">
-                <div style="display: flex; align-items: center; gap: 8px;">
-                    <svg width="18" height="20" viewBox="0 0 24 24" fill="none" stroke="#0C7D9E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                        <line x1="9" y1="18" x2="15" y2="18"></line>
-                        <line x1="10" y1="22" x2="14" y2="22"></line>
-                        <path d="M15.09 14c.18-.98.65-1.74 1.41-2.5A4.65 4.65 0 0 0 18 8 6 6 0 0 0 6 8c0 1 .23 2.23 1.5 3.5A4.61 4.61 0 0 1 8.91 14"></path>
-                    </svg>
-                    <h3 style="font-family: 'DM Sans', sans-serif; font-size: 20px; font-weight: 600; color: #064559; margin: 0;">
-                        Tips
-                    </h3>
-                </div>
-
-                <div style="display: flex; flex-direction: column; gap: 14px;">
-                    <!-- Point 1 -->
-                    <div style="display: flex; gap: 10px; align-items: flex-start;">
-                        <div style="width: 18px; height: 18px; border-radius: 9999px; background: #16A34A; display: flex; align-items: center; justify-content: center; flex-shrink: 0; margin-top: 1px;">
-                            <svg width="10" height="8" viewBox="0 0 10 8" fill="none" xmlns="http://www.w3.org/2000/svg">
-                                <path d="M1 4L3.8 6.8L9 1.2" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-                            </svg>
-                        </div>
-                        <span style="font-family: 'DM Sans', sans-serif; font-size: 14px; color: #334155; line-height: 1.4;">
-                            Lampirkan undangan atau surat dari pihak tujuan untuk mempercepat verifikasi.
-                        </span>
-                    </div>
-
-                    <!-- Point 2 -->
-                    <div style="display: flex; gap: 10px; align-items: flex-start;">
-                        <div style="width: 18px; height: 18px; border-radius: 9999px; background: #16A34A; display: flex; align-items: center; justify-content: center; flex-shrink: 0; margin-top: 1px;">
-                            <svg width="10" height="8" viewBox="0 0 10 8" fill="none" xmlns="http://www.w3.org/2000/svg">
-                                <path d="M1 4L3.8 6.8L9 1.2" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-                            </svg>
-                        </div>
-                        <span style="font-family: 'DM Sans', sans-serif; font-size: 14px; color: #334155; line-height: 1.4;">
-                            Cantumkan tanggal kegiatan dan tujuan surat dengan jelas agar draft penomoran akurat.
-                        </span>
-                    </div>
-
-                    <!-- Point 3 -->
-                    <div style="display: flex; gap: 10px; align-items: flex-start;">
-                        <div style="width: 18px; height: 18px; border-radius: 9999px; background: #16A34A; display: flex; align-items: center; justify-content: center; flex-shrink: 0; margin-top: 1px;">
-                            <svg width="10" height="8" viewBox="0 0 10 8" fill="none" xmlns="http://www.w3.org/2000/svg">
-                                <path d="M1 4L3.8 6.8L9 1.2" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-                            </svg>
-                        </div>
-                        <span style="font-family: 'DM Sans', sans-serif; font-size: 14px; color: #334155; line-height: 1.4;">
-                            Surat yang membutuhkan tanda tangan Direktur atau Wadir diproses melalui aplikasi Srikandi.
-                        </span>
-                    </div>
-                </div>
-
-                <div style="border-top: 1px solid #DDE3EC; padding-top: 16px; display: flex; justify-content: space-between; align-items: center; margin-top: 4px;">
-                    <span style="font-family: 'DM Sans', sans-serif; font-size: 14px; color: #6F787E;">
-                        Butuh panduan teknis?
-                    </span>
-                    <a href="#" style="font-family: 'DM Sans', sans-serif; font-size: 14px; font-weight: 500; color: #00637E; text-decoration: none; display: inline-flex; align-items: center; gap: 4px;">
-                        <span>Buku Pedoman</span>
-                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-                            <line x1="7" y1="17" x2="17" y2="7"></line>
-                            <polyline points="7 7 17 7 17 17"></polyline>
-                        </svg>
-                    </a>
                 </div>
             </div>
 
