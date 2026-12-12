@@ -312,6 +312,7 @@
 /* Table Style for Configured Recent Self-Signed (Figma Node 7:1533) */
 .selfsign-table {
     width: 100%;
+    min-width: 540px;
     table-layout: fixed;
     border-collapse: collapse;
     margin-top: 0;
@@ -1229,6 +1230,14 @@
     flex-wrap: wrap;
 }
 
+.wizard-file-card-actions {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-shrink: 0;
+    margin-left: 16px;
+}
+
 .wizard-pdf-mobile-btn {
     flex: 1;
     min-width: 140px;
@@ -1314,8 +1323,8 @@
     }
 
     .pdf-viewer-frame {
-        height: 460px !important;
-        min-height: 420px !important;
+        height: 60dvh !important;
+        min-height: 400px !important;
     }
 
     .wizard-pdf-mobile-bar {
@@ -1363,6 +1372,38 @@
         padding: 16px !important;
     }
 
+    .wizard-file-card-actions {
+        margin-left: 0;
+        width: 100%;
+        justify-content: space-between;
+    }
+
+    .wizard-step1-actions {
+        flex-direction: column-reverse !important;
+        align-items: stretch !important;
+    }
+
+    .wizard-step1-actions > a,
+    .wizard-step1-actions > button {
+        width: 100%;
+        justify-content: center;
+        box-sizing: border-box;
+    }
+
+    .pdf-viewer-frame {
+        height: 55dvh !important;
+        min-height: 360px !important;
+    }
+
+    .wizard-detail-row {
+        flex-wrap: wrap;
+        gap: 6px;
+    }
+
+    .recent-empty-state {
+        padding: 36px 16px;
+    }
+
     #pinConfirmModal {
         padding: 12px !important;
     }
@@ -1379,12 +1420,13 @@
 
     .modal-pin-digit,
     .pin-digit-box {
-        width: 38px !important;
+        width: auto !important;
         height: 46px !important;
         font-size: 18px !important;
-        flex: 1;
+        flex: 1 1 0;
         min-width: 0;
         max-width: 44px;
+        padding: 0 !important;
     }
 
     .wizard-legal-attestation {

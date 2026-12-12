@@ -36,8 +36,8 @@ $windowStart = max(1, $pgPage - 2);
 $windowEnd   = min($pgTotalPages, $windowStart + 4);
 $windowStart = max(1, $windowEnd - 4);
 ?>
-<div style="margin-top: 16px; padding-top: 16px; border-top: 1px solid #F1F5F9; display: flex; justify-content: space-between; align-items: center; font-size: 16px; color: var(--text-secondary); flex-wrap: wrap; gap: 12px;">
-    <div>
+<div class="mydocs-pagination">
+    <div class="mydocs-pagination-info">
         <?php if ($pgTotal === 0): ?>
             Menampilkan 0 dari 0 dokumen
         <?php elseif ($pgTotalPages <= 1): ?>
@@ -46,7 +46,7 @@ $windowStart = max(1, $windowEnd - 4);
             Menampilkan <?= $pgStart ?>–<?= $pgEnd ?> dari <?= $pgTotal ?> dokumen
         <?php endif; ?>
     </div>
-    <div style="display: flex; gap: 4px; align-items: center;">
+    <div class="mydocs-pagination-controls">
         <?php if ($pgPage > 1): ?>
             <a href="<?= e($buildPageUrl($pgPage - 1)) ?>" class="btn" aria-label="Halaman sebelumnya"
                style="padding: 6px 12px; font-size: 14px; background: var(--white); border: 1px solid var(--stroke); color: #0B1F3A; text-decoration: none;">&larr;</a>

@@ -44,6 +44,17 @@ select.filter-control {
 select.filter-control:hover { border-color: #0C7D9E; }
 .filter-label { font-size: 15px; color: #5B6B82; white-space: nowrap; }
 
+.pengajuan-owner-filter {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+}
+
+.pengajuan-owner-select {
+    width: 220px;
+}
+
 /* Banner info antrean: teks di kiri, tautan di kanan */
 .queue-banner {
     display: flex;
@@ -234,6 +245,15 @@ select.filter-control:hover { border-color: #0C7D9E; }
 }
 
 @media (max-width: 576px) {
+    .pengajuan-owner-filter {
+        width: 100%;
+        flex-wrap: wrap;
+    }
+    .pengajuan-owner-select {
+        width: 100%;
+        min-width: 0;
+        flex: 1 1 180px;
+    }
     .queue-banner__text {
         font-size: 14px;
     }

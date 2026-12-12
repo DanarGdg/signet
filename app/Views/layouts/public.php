@@ -14,8 +14,8 @@ $isLandingView = !empty($isLandingView);
     <title><?= e($title ?? 'SIGNET') ?> — SIGNET</title>
     <link rel="stylesheet" href="<?= asset('css/style.css') ?>">
     <link rel="stylesheet" href="<?= asset('css/components.css') ?>">
-    <link rel="stylesheet" href="<?= asset('css/responsive.css') ?>">
     <link rel="stylesheet" href="<?= asset('css/landing.css') ?>">
+    <link rel="stylesheet" href="<?= asset('css/responsive.css') ?>">
 </head>
 <body class="public-layout">
     <header class="public-navbar">
@@ -104,6 +104,13 @@ $isLandingView = !empty($isLandingView);
                 toggle.addEventListener('click', function () {
                     var isOpen = nav.classList.toggle('is-open');
                     toggle.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+                });
+                document.addEventListener('keydown', function (e) {
+                    if (e.key === 'Escape' && nav.classList.contains('is-open')) {
+                        nav.classList.remove('is-open');
+                        toggle.setAttribute('aria-expanded', 'false');
+                        toggle.focus();
+                    }
                 });
             }
         })();

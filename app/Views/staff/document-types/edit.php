@@ -149,8 +149,8 @@ $detectedMarkersPreview = $storedMarkers;
                     <h2 class="form-section-title">Template</h2>
 
                     <!-- Connected DOCX File Box -->
-                    <div style="border: 1px solid #DDE3EC; border-radius: 4px; padding: 12px; display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 16px; background: #FFFFFF;">
-                        <div style="display: flex; align-items: center; gap: 12px;">
+                    <div style="border: 1px solid #DDE3EC; border-radius: 4px; padding: 12px; display: flex; align-items: center; justify-content: space-between; gap: 12px 16px; flex-wrap: wrap; margin-bottom: 16px; background: #FFFFFF;">
+                        <div style="display: flex; align-items: center; gap: 12px; min-width: 0; flex: 1 1 180px;">
                             <div style="width: 40px; height: 40px; background: #0C7D9E; border-radius: 8px; display: flex; flex-direction: column; align-items: center; justify-content: center; flex-shrink: 0; color: #FFFFFF;">
                                 <span style="font-size: 9px; font-weight: 900; letter-spacing: -0.45px; line-height: 1; text-transform: uppercase;">DOCX</span>
                                 <svg width="12" height="13" viewBox="0 0 12 13" fill="none" xmlns="http://www.w3.org/2000/svg" style="margin-top: 2px;">
@@ -166,13 +166,13 @@ $detectedMarkersPreview = $storedMarkers;
                                 ? ((int) $activeTemplate['file_size_kb']) . ' KB'
                                 : '-';
                             ?>
-                            <div>
-                                <div id="edit-template-filename" style="font-size: 14px; font-weight: 700; color: #1E293B; letter-spacing: -0.3px;"><?= e($tplFileName) ?></div>
+                            <div style="min-width: 0;">
+                                <div id="edit-template-filename" style="font-size: 14px; font-weight: 700; color: #1E293B; letter-spacing: -0.3px; overflow-wrap: anywhere;"><?= e($tplFileName) ?></div>
                                 <div style="font-size: 12px; color: #64748B; margin-top: 2px;"><?= e($tplFileSize) ?></div>
                             </div>
                         </div>
 
-                        <div>
+                        <div style="flex-shrink: 0;">
                             <button type="button" onclick="document.getElementById('input-edit-docx').click()" style="background: #FFFFFF; border: 1px solid #0C7D9E; border-radius: 4px; padding: 8px 14px; font-size: 14px; font-weight: 500; color: #0C7D9E; cursor: pointer; display: inline-flex; align-items: center; gap: 8px;">
                                 <svg width="11" height="11" viewBox="0 0 12 12" fill="none" xmlns="http://www.w3.org/2000/svg">
                                     <path d="M6 8.25V1.5M6 1.5L3.375 4.125M6 1.5L8.625 4.125M1.5 10.5H10.5" stroke="#0C7D9E" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>

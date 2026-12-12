@@ -107,7 +107,7 @@ if ($unitType === 'jurusan' && $academicUnitName !== '') {
 }
 ?>
 
-<div class="staff-queue-container" style="max-width: 1200px; margin: 0 auto; padding: 24px 20px;">
+<div class="staff-queue-container staff-padded-page">
     <!-- Header Section -->
     <div class="staff-page-header" style="margin-bottom: 24px;">
         <div>

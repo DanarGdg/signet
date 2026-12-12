@@ -1392,6 +1392,25 @@
 }
 
 @media (max-width: 576px) {
+    .batch-step-card {
+        padding: 16px;
+    }
+    .batch-select-wrapper {
+        width: 100%;
+    }
+    .batch-step-item {
+        flex-direction: column;
+        align-items: stretch;
+    }
+    .batch-step-right {
+        width: 100%;
+        justify-content: flex-end;
+        flex-wrap: wrap;
+    }
+    .batch-pagination-bar {
+        flex-wrap: wrap;
+        gap: 8px;
+    }
     .batch-modal-footer,
     .batch-success-actions {
         flex-direction: column-reverse;

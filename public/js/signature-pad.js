@@ -17,6 +17,7 @@ class SignetSignaturePad {
         this.isDrawing = false;
         this.hasDrawn = false;
         this.points = [];
+        this._lastCanvasWidth = 0;
 
         this.wrapper = this.canvas.closest('.signature-pad-component') || this.canvas.parentElement;
         this.hiddenInput = this.wrapper ? this.wrapper.querySelector('input[type="hidden"]') : null;
@@ -87,21 +88,34 @@ class SignetSignaturePad {
     resizeCanvas() {
         if (!this.canvas) return;
         const rect = this.canvas.getBoundingClientRect();
-        if (rect.width === 0 || rect.height === 0) return;
+        const cssWidth = Math.round(rect.width);
+        const cssHeight = Math.round(rect.height);
+        if (cssWidth === 0 || cssHeight === 0) return;
+
+        // Abaikan event resize vertikal (mis. bilah alamat browser mobile) saat lebar kontainer tidak berubah
+        if (this._lastCanvasWidth > 0 && cssWidth === this._lastCanvasWidth) {
+            return;
+        }
 
         const dpr = window.devicePixelRatio || 1;
-        const tempCanvas = document.createElement('canvas');
-        tempCanvas.width = this.canvas.width;
-        tempCanvas.height = this.canvas.height;
-        const tempCtx = tempCanvas.getContext('2d');
-        tempCtx.drawImage(this.canvas, 0, 0);
+        let tempCanvas = null;
+        if (this.hasDrawn && this.canvas.width > 0 && this.canvas.height > 0) {
+            tempCanvas = document.createElement('canvas');
+            tempCanvas.width = this.canvas.width;
+            tempCanvas.height = this.canvas.height;
+            const tempCtx = tempCanvas.getContext('2d');
+            if (tempCtx) {
+                tempCtx.drawImage(this.canvas, 0, 0);
+            }
+        }
 
-        this.canvas.width = rect.width * dpr;
-        this.canvas.height = rect.height * dpr;
-        this.ctx.scale(dpr, dpr);
+        this._lastCanvasWidth = cssWidth;
+        this.canvas.width = Math.round(cssWidth * dpr);
+        this.canvas.height = Math.round(cssHeight * dpr);
+        this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-        if (this.hasDrawn) {
-            this.ctx.drawImage(tempCanvas, 0, 0, rect.width, rect.height);
+        if (tempCanvas) {
+            this.ctx.drawImage(tempCanvas, 0, 0, cssWidth, cssHeight);
         }
     }
 

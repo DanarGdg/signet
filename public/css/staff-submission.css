@@ -505,8 +505,9 @@ body.ss-modal-open { overflow: hidden; }
 
 /* ===== Responsif (breakpoint sama dengan responsive.css) ===== */
 @media (max-width: 1200px) {
-    .ss-layout { flex-direction: column; }
-    .ss-side { width: 100%; }
+    .ss-layout { flex-direction: column; align-items: stretch; }
+    .ss-form { width: 100%; max-width: 100%; flex: none; }
+    .ss-side { width: 100%; max-width: 100%; }
 }
 @media (max-width: 768px) {
     .ss-form { padding: 20px; }
@@ -517,6 +518,8 @@ body.ss-modal-open { overflow: hidden; }
     .ss-ticket-grid { grid-template-columns: 1fr; }
 }
 @media (max-width: 576px) {
+    .ss-form { padding: 16px; gap: 20px; }
+    .ss-input { min-width: 0; max-width: 100%; }
     .ss-step { flex-direction: column; align-items: stretch; }
     .ss-step-right { flex-wrap: wrap; }
     .ss-action-wrap { flex: 1 1 100%; }

@@ -617,7 +617,7 @@ $prefillNote = (string) $resolveOld('requester_note', is_array($reapply) ? (stri
 <div id="sticky-footer-bar" class="minta-surat-sticky-bar">
     
     <!-- Sisi Kiri: Pesan Info Pengiriman (Figma #524:1690) -->
-    <div style="display: flex; align-items: center; gap: 10px;">
+    <div class="minta-surat-sticky-info">
         <div style="width: 28px; height: 28px; border-radius: 9999px; background: #E6F4F8; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#0C7D9E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                 <circle cx="12" cy="12" r="10"></circle>
@@ -631,7 +631,7 @@ $prefillNote = (string) $resolveOld('requester_note', is_array($reapply) ? (stri
     </div>
 
     <!-- Sisi Kanan: Tombol Batal & Kirim Permintaan (Figma #524:1696) -->
-    <div style="display: flex; align-items: center; gap: 12px;">
+    <div class="minta-surat-sticky-actions">
         <!-- Tombol Batal -->
         <a href="<?= base_url('/dosen/minta-surat') ?>" 
            style="display: inline-flex; align-items: center; justify-content: center; height: 44px; padding: 0 24px; border: 1px solid #0C7D9E; border-radius: 8px; color: #0C7D9E; font-family: 'DM Sans', sans-serif; font-size: 16px; font-weight: 500; text-decoration: none; background: transparent; transition: all 0.2s ease;">
@@ -650,12 +650,6 @@ $prefillNote = (string) $resolveOld('requester_note', is_array($reapply) ? (stri
 </div>
 
 <style>
-@media (max-width: 1024px) {
-    #sticky-footer-bar {
-        left: 0 !important;
-        padding: 14px 20px !important;
-    }
-}
 .drag-over {
     border-color: #0C7D9E !important;
     border-style: solid !important;
@@ -1287,11 +1281,9 @@ document.addEventListener('DOMContentLoaded', function() {
 </script>
 
 <!-- 5. MODAL KONFIRMASI BERHASIL (Figma #527:2830, #527:3179, #527:3180) -->
-<div id="modal-konfirmasi-berhasil" 
-     style="display: none; position: fixed; inset: 0; background: rgba(4, 48, 62, 0.55); backdrop-filter: blur(2px); -webkit-backdrop-filter: blur(2px); z-index: 1050; align-items: center; justify-content: center; padding: 16px;">
+<div id="modal-konfirmasi-berhasil" class="minta-surat-success-modal" style="display: none;">
     
-    <div id="modal-card" 
-         style="width: 480px; max-width: 100%; background: #FFFFFF; border: 1px solid #DDE3EC; border-radius: 4px; box-shadow: 0px 8px 16px -4px rgba(4, 48, 62, 0.15), 0px 20px 40px -8px rgba(4, 48, 62, 0.35); padding: 24px; display: flex; flex-direction: column; align-items: center; text-align: center; box-sizing: border-box; animation: modalFadeIn 0.25s ease-out; position: relative;">
+    <div id="modal-card" class="minta-surat-success-card">
         
         <!-- Ikon Sukses Figma #527:3183 & #527:3185 -->
         <div style="width: 64px; height: 64px; border-radius: 9999px; background: #DCFCE7; display: flex; align-items: center; justify-content: center; margin-bottom: 16px; flex-shrink: 0;">

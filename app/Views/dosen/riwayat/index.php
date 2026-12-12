@@ -98,7 +98,7 @@ $formatIndoDateTime = function (?string $dateStr): array {
     <!-- 3. Tabel Riwayat / Empty State -->
     <?php if (empty($items)): ?>
         <!-- Empty State Display (Figma Frame #537:6428 & #537:6005) -->
-        <div class="dosen-riwayat-empty" style="background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 8px; padding: 80px 24px; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; min-height: 420px; box-sizing: border-box;">
+        <div class="dosen-riwayat-empty">
             <!-- Circle Container 80x80 #E6F4F8 -->
             <div style="width: 80px; height: 80px; border-radius: 50%; background: #E6F4F8; display: flex; align-items: center; justify-content: center; margin-bottom: 24px;">
                 <svg width="40" height="40" viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg">

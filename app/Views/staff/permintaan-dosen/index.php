@@ -29,7 +29,7 @@ if ($targetUnitLabel === '') {
 $tzJakarta = new DateTimeZone('Asia/Jakarta');
 ?>
 
-<div class="staff-queue-container" style="max-width: 1200px; margin: 0 auto; padding: 24px 20px;">
+<div class="staff-queue-container staff-padded-page">
     <!-- Header Section (Figma Frame #296:15534) -->
     <div class="staff-page-header" style="margin-bottom: 24px;">
         <div>
@@ -130,23 +130,23 @@ $tzJakarta = new DateTimeZone('Asia/Jakarta');
 
     <!-- Filter Bar (Search + Dropdown Jenis Dokumen + Filter Unit Tujuan) -->
     <div class="staff-filter-bar" style="display: flex; gap: 12px; align-items: center; margin-bottom: 20px; flex-wrap: wrap;">
-        <form class="permintaan-filter-form" action="<?= base_url('/staff/permintaan-dosen') ?>" method="GET" style="display: flex; gap: 12px; width: 100%; margin: 0; flex-wrap: wrap; align-items: center;">
+        <form class="permintaan-filter-form" action="<?= base_url('/staff/permintaan-dosen') ?>" method="GET">
             <input type="hidden" name="tab" value="<?= e($tab) ?>">
             <input type="hidden" name="scope" value="<?= e($scope) ?>">
 
             <!-- Search input -->
-            <div class="permintaan-filter-search" style="flex: 1 1 260px; min-width: 0; position: relative;">
+            <div class="permintaan-filter-search">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#94A3B8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="position: absolute; left: 14px; top: 50%; transform: translateY(-50%);">
                     <circle cx="11" cy="11" r="8"></circle>
                     <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
                 </svg>
                 <input type="text" name="search" value="<?= e($search) ?>" placeholder="Cari perihal atau nama dosen"
-                       style="width: 100%; padding: 10px 16px 10px 40px; border: 1px solid #DDE3EC; border-radius: 4px; font-size: 13px; background: #FFFFFF; color: #1E293B; outline: none; font-family: inherit;">
+                       style="width: 100%; box-sizing: border-box; padding: 10px 16px 10px 40px; border: 1px solid #DDE3EC; border-radius: 4px; font-size: 13px; background: #FFFFFF; color: #1E293B; outline: none; font-family: inherit;">
             </div>
 
             <!-- Dropdown Jenis Surat (Dinamis) -->
-            <div class="permintaan-filter-select" style="min-width: 170px;">
-                <select name="doc_type" onchange="this.form.submit()" style="width: 100%; padding: 10px 14px; border: 1px solid #DDE3EC; border-radius: 4px; font-size: 13px; background: #FFFFFF; color: #475569; font-family: inherit; cursor: pointer;">
+            <div class="permintaan-filter-select">
+                <select name="doc_type" onchange="this.form.submit()" style="width: 100%; box-sizing: border-box; padding: 10px 14px; border: 1px solid #DDE3EC; border-radius: 4px; font-size: 13px; background: #FFFFFF; color: #475569; font-family: inherit; cursor: pointer;">
                     <option value="semua" <?= (string) $docType === 'semua' ? 'selected' : '' ?>>Jenis surat: Semua</option>
                     <?php foreach ($documentTypes as $dtOpt): ?>
                         <?php $dtId = (string) ($dtOpt['id'] ?? ''); ?>
@@ -167,18 +167,18 @@ $tzJakarta = new DateTimeZone('Asia/Jakarta');
                 $mineHref = base_url('/staff/permintaan-dosen?' . http_build_query(array_merge($scopeLinkQuery, ['scope' => 'mine'])));
                 $jurusanHref = base_url('/staff/permintaan-dosen?' . http_build_query(array_merge($scopeLinkQuery, ['scope' => 'jurusan'])));
             ?>
-            <div class="permintaan-filter-target" role="group" aria-label="Filter unit tujuan" title="<?= e($targetUnitLabel) ?>" style="display: inline-flex; align-items: center; padding: 3px; border: 1px solid #DDE3EC; border-radius: 6px; background: #F8FAFC; gap: 4px;">
+            <div class="permintaan-filter-target" role="group" aria-label="Filter unit tujuan" title="<?= e($targetUnitLabel) ?>">
                 <a href="<?= e($mineHref) ?>"
-                   style="display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 4px; font-size: 13px; font-weight: 600; text-decoration: none; white-space: nowrap; <?= $scope === 'mine' ? 'background: #0C7D9E; color: #FFFFFF;' : 'color: #475569; background: transparent;' ?>">
+                   class="permintaan-scope-btn<?= $scope === 'mine' ? ' is-active' : '' ?>">
                     <span>Unit Saya</span>
-                    <span style="font-size: 11px; font-weight: 600; padding: 1px 6px; border-radius: 10px; <?= $scope === 'mine' ? 'background: rgba(255,255,255,0.25); color: #FFFFFF;' : 'background: #E2E8F0; color: #475569;' ?>">
+                    <span class="permintaan-scope-count">
                         <?= (int) ($scopeCounts['mine'] ?? 0) ?>
                     </span>
                 </a>
                 <a href="<?= e($jurusanHref) ?>"
-                   style="display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 4px; font-size: 13px; font-weight: 600; text-decoration: none; white-space: nowrap; <?= $scope === 'jurusan' ? 'background: #0C7D9E; color: #FFFFFF;' : 'color: #475569; background: transparent;' ?>">
+                   class="permintaan-scope-btn<?= $scope === 'jurusan' ? ' is-active' : '' ?>">
                     <span>Semua di Jurusan</span>
-                    <span style="font-size: 11px; font-weight: 600; padding: 1px 6px; border-radius: 10px; <?= $scope === 'jurusan' ? 'background: rgba(255,255,255,0.25); color: #FFFFFF;' : 'background: #E2E8F0; color: #475569;' ?>">
+                    <span class="permintaan-scope-count">
                         <?= (int) ($scopeCounts['jurusan'] ?? 0) ?>
                     </span>
                 </a>

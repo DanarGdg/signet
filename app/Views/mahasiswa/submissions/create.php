@@ -398,6 +398,15 @@ $placeholderSteps = [
         .sf-footer { flex-direction: column-reverse; align-items: stretch; }
         .sf-btn-cancel,
         .sf-btn-submit { width: 100%; justify-content: center; }
+        .sf-flow-builder-row { flex-wrap: wrap; gap: 8px; padding: 10px; }
+        .sf-flow-row-badge { order: 1; flex: 1 1 auto; min-width: 0; }
+        .sf-flow-row-actions { order: 2; margin-left: auto; gap: 6px; }
+        .sf-flow-icon-btn { width: 36px; height: 36px; font-size: 14px; }
+        .sf-flow-select { order: 3; flex: 1 1 100%; width: 100%; max-width: 100%; }
+        .sf-btn-add-signer { width: 100%; justify-content: center; }
+        .sf-card--flow { padding: 18px 16px; }
+        .sf-flow-body--split { flex-wrap: wrap; gap: 6px; }
+        .sf-flow-badge { margin-left: 0; }
     }
 </style>
 

@@ -8,9 +8,9 @@ $ownerOptions = [
 ];
 $currentOwner = $currentOwner ?? 'all';
 ?>
-<div style="display: flex; align-items: center; gap: 8px;">
+<div class="pengajuan-owner-filter">
     <span class="filter-label">Atas nama</span>
-    <select name="atas_nama" onchange="this.form.submit()" class="filter-control" style="width: 220px;">
+    <select name="atas_nama" onchange="this.form.submit()" class="filter-control pengajuan-owner-select">
         <?php foreach ($ownerOptions as $value => $label): ?>
             <option value="<?= e($value) ?>" <?= $currentOwner === $value ? 'selected' : '' ?>><?= e($label) ?></option>
         <?php endforeach; ?>
