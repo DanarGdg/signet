@@ -667,6 +667,11 @@
     line-height: 12px;
 }
 
+.batch-detected-tag.warning {
+    color: #B45309;
+    font-weight: 500;
+}
+
 .btn-select-student {
     height: 34px;
     padding: 0 10px;
