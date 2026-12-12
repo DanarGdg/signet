@@ -4,6 +4,7 @@
 
 .auth-wrapper {
     min-height: 100vh;
+    min-height: 100dvh;
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -637,7 +638,25 @@
 
 @media (max-width: 576px) {
     .auth-wrapper {
-        padding: 20px 14px;
+        padding: 16px 12px;
+    }
+
+    .auth-topbar {
+        margin-bottom: 16px;
+        gap: 8px;
+        flex-wrap: wrap;
+    }
+
+    .auth-topbar-back {
+        padding: 8px 12px;
+        font-size: 13.5px;
+        gap: 6px;
+        max-width: 100%;
+    }
+
+    .auth-topbar-help {
+        padding: 8px 12px;
+        font-size: 13.5px;
     }
 
     .auth-container,
@@ -646,15 +665,100 @@
     }
 
     .auth-logo-header {
-        padding: 24px 20px 18px;
+        padding: 20px 16px 16px;
+    }
+
+    .auth-brand-row {
+        gap: 10px;
+    }
+
+    .auth-logo-img {
+        height: 46px;
+    }
+
+    .auth-logo-header-compact .auth-logo-img {
+        height: 42px;
+    }
+
+    .auth-brand-divider {
+        height: 28px;
+    }
+
+    .auth-brand-inst {
+        font-size: 14px;
+    }
+
+    .auth-instruction-strip {
+        padding: 12px 16px;
+        font-size: 13px;
     }
 
     .auth-header {
-        padding: 22px 20px 16px;
+        padding: 20px 18px 14px;
     }
 
     .auth-body {
-        padding: 20px 20px 24px;
+        padding: 18px 16px 22px;
+    }
+
+    .auth-step-body {
+        padding: 18px 16px;
+        gap: 16px;
+    }
+
+    .auth-step-title {
+        font-size: 22px;
+        line-height: 30px;
+    }
+
+    .auth-step-desc {
+        font-size: 14px;
+        line-height: 20px;
+    }
+
+    .auth-captcha-box {
+        padding: 10px 12px;
+        gap: 10px;
+    }
+
+    .auth-captcha-title {
+        font-size: 14.5px;
+        line-height: 20px;
+    }
+
+    .auth-captcha-modal {
+        max-width: calc(100vw - 24px);
+        max-height: 90vh;
+        max-height: 90dvh;
+        overflow-y: auto;
+        padding: 20px 16px;
+        gap: 14px;
+    }
+
+    .auth-captcha-modal-title {
+        font-size: 21px;
+        line-height: 28px;
+    }
+
+    .auth-captcha-code-box {
+        font-size: 24px;
+        line-height: 34px;
+        letter-spacing: 4px;
+    }
+
+    .auth-captcha-options {
+        gap: 8px;
+    }
+
+    .auth-captcha-option-btn {
+        padding: 11px 8px;
+        font-size: 14px;
+    }
+
+    .auth-btn-sso {
+        padding: 11px 12px;
+        font-size: 13.5px;
+        text-align: center;
     }
 
     .auth-actions-row {

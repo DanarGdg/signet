@@ -161,7 +161,8 @@
 }
 
 @media (pointer: coarse) {
-    .sidebar-toggle-btn {
+    .sidebar-toggle-btn,
+    .public-nav-toggle {
         min-width: 44px;
         min-height: 44px;
     }
@@ -607,10 +608,20 @@
    Tata Letak Publik, Halaman Galat, dan Verifikasi Dokumen Responsif
    ========================================================================== */
 .public-layout {
-    background-color: var(--bg-content);
     min-height: 100vh;
+    min-height: 100dvh;
     display: flex;
     flex-direction: column;
+}
+
+.error-page-body {
+    min-height: 100vh;
+    min-height: 100dvh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background-color: var(--bg-content);
+    padding: 16px;
 }
 
 .public-header {
@@ -688,10 +699,25 @@
     overflow-wrap: anywhere;
 }
 
+.verif-timeline-meta {
+    text-align: right;
+    flex-shrink: 0;
+}
+
 @media (max-width: 992px) {
     .verif-result-grid {
         grid-template-columns: 1fr;
         gap: 20px;
+    }
+}
+
+@media (max-width: 768px) {
+    .verif-search-row--upload {
+        flex-wrap: wrap;
+    }
+
+    .verif-search-row--upload > div {
+        flex: 1 1 240px !important;
     }
 }
 
@@ -709,16 +735,35 @@
     }
 
     .error-card {
-        padding: 32px 20px;
+        padding: 28px 18px;
     }
 
     .error-code {
         font-size: 48px;
     }
 
+    .error-card .btn {
+        width: 100%;
+        justify-content: center;
+    }
+
+    .verification-page-container .page-header h1 {
+        font-size: 24px !important;
+    }
+
+    .verification-page-container .page-header p {
+        font-size: 14px !important;
+    }
+
+    .verification-page-container .card {
+        padding: 18px 16px !important;
+    }
+
     .verif-tabs .btn,
     .verif-tabs button {
         flex: 1 1 auto;
+        justify-content: center;
+        text-align: center;
     }
 
     .verif-search-row {
@@ -730,6 +775,7 @@
     .verif-search-row > button,
     .verif-search-row > .btn {
         width: 100%;
+        justify-content: center;
     }
 
     .verif-pdf-filename-input,
@@ -748,6 +794,20 @@
     .verif-meta-grid {
         grid-template-columns: 1fr;
         gap: 14px;
+    }
+
+    .verif-timeline-row {
+        flex-wrap: wrap;
+        gap: 8px;
+    }
+
+    .verif-timeline-meta {
+        width: 100%;
+        text-align: left;
+        padding-left: 38px;
+        display: flex;
+        align-items: center;
+        gap: 6px;
     }
 }
 

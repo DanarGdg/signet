@@ -7,7 +7,7 @@
     <link rel="stylesheet" href="<?= asset('css/style.css') ?>">
     <link rel="stylesheet" href="<?= asset('css/responsive.css') ?>">
 </head>
-<body style="min-height: 100vh; display: flex; align-items: center; justify-content: center; background-color: var(--bg-content); padding: 16px;">
+<body class="error-page-body">
     <div class="card error-card" style="max-width: 480px; width: 100%; text-align: center;">
         <div class="error-code" style="font-weight: 800; color: var(--danger); line-height: 1;">403</div>
         <h2 style="font-size: 20px; font-weight: 700; color: var(--text-primary); margin-top: 16px;">Akses Ditolak</h2>

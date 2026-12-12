@@ -942,6 +942,7 @@
 
 .verif-input {
     width: 100%;
+    min-width: 0;
     border: none;
     outline: none;
     background: transparent;
@@ -1001,6 +1002,8 @@
     display: flex;
     flex-direction: column;
     gap: 10px;
+    min-width: 0;
+    overflow: hidden;
 }
 
 .verif-upload-panel input[type="file"] {
@@ -1036,6 +1039,11 @@
     display: flex;
     align-items: center;
     gap: 12px;
+}
+
+.verif-result-head > div {
+    min-width: 0;
+    overflow-wrap: anywhere;
 }
 
 .verif-result-icon {
@@ -1222,7 +1230,7 @@
     line-height: 19px;
 }
 
-@media (max-width: 768px) {
+@media (max-width: 992px) {
     .public-nav-toggle {
         display: inline-flex;
     }
@@ -1239,6 +1247,9 @@
         flex-direction: column;
         align-items: stretch;
         gap: 6px;
+        max-height: calc(100vh - 76px);
+        max-height: calc(100dvh - 76px);
+        overflow-y: auto;
         box-shadow: 0 8px 20px rgba(11, 31, 58, 0.08);
     }
 
@@ -1250,7 +1261,9 @@
         margin-left: 0;
         margin-top: 4px;
     }
+}
 
+@media (max-width: 768px) {
     .landing-hero {
         min-height: auto;
         padding: 40px 0;
@@ -1321,6 +1334,233 @@
     .verif-meta-item {
         min-width: 0;
         flex: 1 1 100%;
+    }
+}
+
+@media (max-width: 576px) {
+    .public-container {
+        padding-left: 16px;
+        padding-right: 16px;
+    }
+
+    .public-navbar-inner {
+        padding-top: 12px;
+        padding-bottom: 12px;
+        gap: 10px;
+    }
+
+    .public-brand-link {
+        gap: 8px;
+        min-width: 0;
+    }
+
+    .public-brand-logo {
+        height: 36px;
+    }
+
+    .public-brand-divider {
+        height: 22px;
+    }
+
+    .public-brand-inst {
+        font-size: 11px;
+    }
+
+    .public-nav {
+        padding: 12px 16px 16px;
+    }
+
+    .landing-hero {
+        padding: 32px 0;
+    }
+
+    .landing-hero-content {
+        gap: 14px;
+    }
+
+    .landing-hero-kicker {
+        font-size: 11px;
+        letter-spacing: 0.6px;
+    }
+
+    .landing-hero-title {
+        font-size: 26px;
+        line-height: 34px;
+    }
+
+    .landing-hero-subtitle {
+        font-size: 15px;
+        line-height: 22px;
+    }
+
+    .landing-hero-actions {
+        width: 100%;
+        flex-direction: column;
+    }
+
+    .landing-hero-actions .btn-signet {
+        width: 100%;
+    }
+
+    .landing-page-header {
+        padding: 28px 0;
+    }
+
+    .landing-page-title {
+        font-size: 28px;
+        line-height: 36px;
+    }
+
+    .landing-page-subtitle {
+        font-size: 15px;
+        line-height: 22px;
+    }
+
+    .landing-section {
+        padding: 32px 0;
+    }
+
+    .landing-section-title {
+        font-size: 22px;
+        line-height: 30px;
+    }
+
+    .landing-section-desc {
+        font-size: 14px;
+        line-height: 22px;
+    }
+
+    .landing-service-card {
+        padding: 18px 16px;
+        min-height: auto;
+    }
+
+    .landing-service-card::before {
+        left: 16px;
+        right: 16px;
+    }
+
+    .landing-service-title {
+        font-size: 18px;
+        line-height: 24px;
+    }
+
+    .landing-info-card {
+        padding: 14px;
+    }
+
+    .landing-step-item {
+        align-items: flex-start;
+        gap: 12px;
+        padding: 12px;
+    }
+
+    .landing-cta-section {
+        padding: 20px 0;
+    }
+
+    .landing-cta-banner {
+        padding: 20px 16px;
+        gap: 16px;
+    }
+
+    .landing-cta-title {
+        font-size: 20px;
+        line-height: 28px;
+    }
+
+    .landing-cta-banner .btn-signet,
+    .landing-contact-card .btn-signet {
+        width: 100%;
+    }
+
+    .landing-contact-card {
+        padding: 18px 16px;
+        gap: 16px;
+    }
+
+    .landing-contact-title {
+        font-size: 20px;
+        line-height: 28px;
+    }
+
+    .landing-contact-email {
+        font-size: 14px;
+        overflow-wrap: anywhere;
+    }
+
+    .landing-quick-actions {
+        flex-direction: column;
+    }
+
+    .landing-quick-actions .btn-signet {
+        width: 100%;
+    }
+
+    .landing-faq-trigger {
+        padding: 14px;
+        gap: 12px;
+    }
+
+    .landing-faq-question {
+        font-size: 15px;
+        line-height: 22px;
+    }
+
+    .landing-faq-answer {
+        padding: 0 14px 14px;
+        font-size: 14px;
+    }
+
+    .public-footer-grid {
+        gap: 24px;
+    }
+
+    .public-footer-logo {
+        height: 42px;
+    }
+
+    .public-footer-col {
+        min-width: 120px;
+    }
+
+    .verif-page-header .landing-page-title {
+        font-size: 28px;
+        line-height: 36px;
+    }
+
+    .verif-card,
+    .verif-sim-card,
+    .verif-result-card {
+        padding: 16px;
+    }
+
+    .verif-card-title {
+        font-size: 20px;
+        line-height: 26px;
+    }
+
+    .verif-sim-title {
+        font-size: 19px;
+        line-height: 25px;
+    }
+
+    .verif-result-head {
+        align-items: flex-start;
+    }
+
+    .verif-result-title {
+        font-size: 18px;
+        line-height: 24px;
+    }
+
+    .verif-input {
+        font-size: 15px;
+    }
+
+    .verif-result-card .btn-signet {
+        width: 100%;
+        align-self: stretch !important;
     }
 }
 

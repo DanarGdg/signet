@@ -136,7 +136,7 @@ $timelineSteps = array_values(array_filter($verificationSteps, static function (
                 <input type="hidden" name="tab" value="code">
                 <div class="verif-search-row">
                     <!-- Input dengan Ikon QR di Kiri dan Indikator Error di Kanan jika Tidak Valid -->
-                    <div style="position: relative; flex: 1;">
+                    <div style="position: relative; flex: 1; min-width: 0;">
                         <!-- Ikon QR Code (Merah di State Tidak Valid, Abu-abu di Lainnya) -->
                         <div style="position: absolute; left: 14px; top: 50%; transform: translateY(-50%); pointer-events: none; display: flex; align-items: center;">
                             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="<?= $isNotFound ? '#EF4444' : '#64748B' ?>" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
@@ -198,7 +198,7 @@ $timelineSteps = array_values(array_filter($verificationSteps, static function (
 
                 <div class="verif-search-row verif-search-row--upload">
                     <!-- Kolom Input Tampilan Nama File PDF -->
-                    <div style="position: relative; flex: 1;">
+                    <div style="position: relative; flex: 1; min-width: 0;">
                         <input
                             type="text"
                             id="pdf-filename-display"
@@ -411,7 +411,7 @@ $timelineSteps = array_values(array_filter($verificationSteps, static function (
                         </svg>
                     </div>
                     <div>
-                        <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 2px;">
+                        <div style="display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 2px;">
                             <h2 style="font-size: 18px; font-weight: 700; color: #15803D; margin: 0;">
                                 Dokumen asli
                             </h2>
@@ -493,7 +493,7 @@ $timelineSteps = array_values(array_filter($verificationSteps, static function (
                         <div style="font-size: 11px; font-weight: 700; color: #64748B; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 4px;">
                             PEMOHON
                         </div>
-                        <div style="color: #0B1F3A; display: flex; align-items: center; gap: 6px;">
+                        <div style="color: #0B1F3A; display: flex; align-items: center; flex-wrap: wrap; gap: 6px;">
                             <?php if (($document['applicant_type'] ?? '') === 'unit_internal'): ?>
                                 <span style="font-weight: 600;"><?= e((string) ($document['submitter_name'] ?? ($document['submitter_unit'] ?? '-'))) ?></span>
                             <?php else: ?>
@@ -593,13 +593,13 @@ $timelineSteps = array_values(array_filter($verificationSteps, static function (
                                 ],
                             };
                         ?>
-                        <div style="display: flex; align-items: flex-start; justify-content: space-between; position: relative;">
-                            <div style="display: flex; align-items: center; gap: 12px;">
+                        <div class="verif-timeline-row" style="display: flex; align-items: flex-start; justify-content: space-between; position: relative;">
+                            <div style="display: flex; align-items: center; gap: 12px; min-width: 0;">
                                 <div style="width: 26px; height: 26px; border-radius: 50%; border: 2px solid <?= $stepMeta['circleColor'] ?>; background: #FFFFFF; color: <?= $stepMeta['textColor'] ?>; font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center; flex-shrink: 0; z-index: 2;">
                                     <?= $stepNum ?>
                                 </div>
-                                <div>
-                                    <div style="font-size: 13px; font-weight: 700; color: #0B1F3A;">
+                                <div style="min-width: 0;">
+                                    <div style="font-size: 13px; font-weight: 700; color: #0B1F3A; overflow-wrap: anywhere;">
                                         <?= e($stepName) ?>
                                     </div>
                                     <span style="font-size: 11px; font-weight: 600; color: #0369A1; background: #E0F2FE; padding: 2px 8px; border-radius: 4px; display: inline-block; margin-top: 2px;">
@@ -607,7 +607,7 @@ $timelineSteps = array_values(array_filter($verificationSteps, static function (
                                     </span>
                                 </div>
                             </div>
-                            <div style="text-align: right;">
+                            <div class="verif-timeline-meta">
                                 <?php if ($isSignStep): ?>
                                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="<?= $stepMeta['iconColor'] ?>" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="margin-bottom: 2px;">
                                     <path d="M12 20h9"/>
@@ -641,13 +641,13 @@ $timelineSteps = array_values(array_filter($verificationSteps, static function (
                             $initials = getPersonInitials($rawSignerName);
                             $sigTime = formatIndoDate($sig['signed_at'] ?? null, true);
                         ?>
-                        <div style="display: flex; align-items: center; justify-content: space-between; <?= $sigIdx > 0 ? 'margin-top: 12px; padding-top: 12px; border-top: 1px solid #EDF2F7;' : '' ?>">
-                            <div style="display: flex; align-items: center; gap: 10px;">
+                        <div class="verif-timeline-row" style="display: flex; align-items: center; justify-content: space-between; <?= $sigIdx > 0 ? 'margin-top: 12px; padding-top: 12px; border-top: 1px solid #EDF2F7;' : '' ?>">
+                            <div style="display: flex; align-items: center; gap: 10px; min-width: 0;">
                                 <div style="width: 36px; height: 36px; border-radius: 50%; background: #0C7D9E; color: #FFFFFF; font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
                                     <?= e($initials) ?>
                                 </div>
-                                <div>
-                                    <div style="font-size: 13px; font-weight: 700; color: #0B1F3A;">
+                                <div style="min-width: 0;">
+                                    <div style="font-size: 13px; font-weight: 700; color: #0B1F3A; overflow-wrap: anywhere;">
                                         <?= e($displaySignerName) ?>
                                     </div>
                                     <span style="font-size: 11px; font-weight: 600; color: #0369A1; background: #E0F2FE; padding: 2px 8px; border-radius: 4px; display: inline-block; margin-top: 2px;">
@@ -655,7 +655,7 @@ $timelineSteps = array_values(array_filter($verificationSteps, static function (
                                     </span>
                                 </div>
                             </div>
-                            <div style="text-align: right;">
+                            <div class="verif-timeline-meta">
                                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#0C7D9E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="margin-bottom: 2px;">
                                     <path d="M12 20h9"/>
                                     <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/>
