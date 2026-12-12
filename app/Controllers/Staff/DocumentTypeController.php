@@ -268,7 +268,7 @@ class DocumentTypeController extends Controller {
         if ($uploadedTemplate !== null) {
             try {
                 $tmplModel = new DocumentTemplate();
-                $tmplModel->createTemplate([
+                $newTemplateId = $tmplModel->createTemplate([
                     'document_type_id'    => $newId,
                     'academic_unit_id'    => $academicUnitId,
                     'name'                => $name,
@@ -280,6 +280,21 @@ class DocumentTypeController extends Controller {
                     'system_placeholders' => $scannedPlaceholdersJson,
                     'uploaded_by'         => (int) ($user['user_id'] ?? $user['id'] ?? 1),
                 ]);
+                AuditLog::log(
+                    'CREATE_TEMPLATE',
+                    "Menambahkan template surat baru melalui Jenis Dokumen: {$name} (v1.0)",
+                    null,
+                    (int) ($user['user_id'] ?? $user['id'] ?? 0) ?: null,
+                    $academicUnitId,
+                    [
+                        'subtab'           => 'template',
+                        'template_id'      => $newTemplateId,
+                        'document_type_id' => $newId,
+                        'name'             => $name,
+                        'version'          => 'v1.0',
+                        'file_name'        => (string) $uploadedTemplate['file_name'],
+                    ]
+                );
             } catch (\Throwable $e) {
                 $this->cleanupStoredTemplate($uploadedTemplate);
                 error_log('[DocumentTypeController::store:createTemplate] ' . $e->getMessage());
@@ -364,9 +379,23 @@ class DocumentTypeController extends Controller {
         }
 
         $beforeUnitId = !empty($beforeType['academic_unit_id']) ? (int) $beforeType['academic_unit_id'] : $academicUnitId;
-        $existingActiveMarkers = !empty($beforeType['active_template'])
-            ? $typeModel->getActiveTemplateMarkers($typeId, $beforeUnitId)
-            : null;
+        $existingActiveMarkers = null;
+        if (!empty($beforeType['active_template'])) {
+            $existingActiveMarkers = $typeModel->getActiveTemplateMarkers($typeId, $beforeUnitId);
+            if ($existingActiveMarkers === []) {
+                $storedActivePath = (string) ($beforeType['active_template']['file_path'] ?? '');
+                if ($storedActivePath !== '' && strtolower(pathinfo($storedActivePath, PATHINFO_EXTENSION)) === 'docx') {
+                    $absActivePath = rtrim(BASE_PATH, '/\\') . '/' . ltrim(str_replace('\\', '/', $storedActivePath), '/');
+                    if (is_file($absActivePath)) {
+                        try {
+                            $existingActiveMarkers = FileUpload::extractDocxMarkers($absActivePath);
+                        } catch (\Throwable $e) {
+                            $existingActiveMarkers = [];
+                        }
+                    }
+                }
+            }
+        }
         $workflowValidationError = $this->validateWorkflowStepsAndMarkers($request, $existingActiveMarkers);
         if ($workflowValidationError !== null) {
             Flash::set('danger', $workflowValidationError);
@@ -440,7 +469,7 @@ class DocumentTypeController extends Controller {
                 $uploaderId = (int) ($user['user_id'] ?? $user['id'] ?? 1);
                 $existingTemplateId = isset($beforeType['active_template']['id']) ? (int) $beforeType['active_template']['id'] : 0;
                 if ($existingTemplateId > 0) {
-                    $tmplModel->addAndActivateVersion($existingTemplateId, [
+                    $createdVer = $tmplModel->addAndActivateVersion($existingTemplateId, [
                         'file_path'           => (string) $uploadedTemplate['rel_path'],
                         'file_name'           => (string) $uploadedTemplate['file_name'],
                         'file_size_kb'        => (int) $uploadedTemplate['file_size_kb'],
@@ -448,8 +477,22 @@ class DocumentTypeController extends Controller {
                         'system_placeholders' => $extractedPlaceholders,
                         'uploaded_by'         => $uploaderId,
                     ]);
+                    AuditLog::log(
+                        'UPLOAD_TEMPLATE_VERSION',
+                        "Mengunggah versi baru template surat \"{$name}\" ({$createdVer['version_string']}) melalui edit Jenis Dokumen",
+                        null,
+                        $uploaderId ?: null,
+                        $academicUnitId,
+                        [
+                            'subtab'         => 'template',
+                            'template_id'    => $existingTemplateId,
+                            'version_id'     => (int) $createdVer['version_id'],
+                            'version_string' => (string) $createdVer['version_string'],
+                            'file_name'      => (string) $uploadedTemplate['file_name'],
+                        ]
+                    );
                 } else {
-                    $tmplModel->createTemplate([
+                    $createdTplId = $tmplModel->createTemplate([
                         'document_type_id'    => $typeId,
                         'academic_unit_id'    => $academicUnitId,
                         'name'                => $name,
@@ -462,6 +505,21 @@ class DocumentTypeController extends Controller {
                         'system_placeholders' => $extractedPlaceholders,
                         'uploaded_by'         => $uploaderId,
                     ]);
+                    AuditLog::log(
+                        'CREATE_TEMPLATE',
+                        "Menambahkan template surat baru melalui edit Jenis Dokumen: {$name} (v1.0)",
+                        null,
+                        $uploaderId ?: null,
+                        $academicUnitId,
+                        [
+                            'subtab'           => 'template',
+                            'template_id'      => $createdTplId,
+                            'document_type_id' => $typeId,
+                            'name'             => $name,
+                            'version'          => 'v1.0',
+                            'file_name'        => (string) $uploadedTemplate['file_name'],
+                        ]
+                    );
                 }
             } catch (\Throwable $e) {
                 $this->cleanupStoredTemplate($uploadedTemplate);

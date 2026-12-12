@@ -1610,17 +1610,19 @@ class DocumentType extends Model {
                 'id'                     => $id,
             ], $ruleColumns));
 
-            if ((int) ($current['academic_unit_id'] ?? 0) !== $academicUnitId) {
+            $oldAcademicUnitId = (int) ($current['academic_unit_id'] ?? 0);
+            if ($oldAcademicUnitId !== $academicUnitId && $oldAcademicUnitId > 0) {
                 $updTemplates = $this->db->prepare("
                     UPDATE document_templates
                     SET academic_unit_id = :academic_unit_id,
                         updated_at = NOW()
                     WHERE document_type_id = :dt_id
-                      AND academic_unit_id IS NOT NULL
+                      AND academic_unit_id = :old_academic_unit_id
                 ");
                 $updTemplates->execute([
-                    'academic_unit_id' => $academicUnitId,
-                    'dt_id'            => $id,
+                    'academic_unit_id'     => $academicUnitId,
+                    'dt_id'                => $id,
+                    'old_academic_unit_id' => $oldAcademicUnitId,
                 ]);
             }
 

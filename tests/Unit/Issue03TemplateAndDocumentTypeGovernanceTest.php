@@ -633,6 +633,7 @@ PHP, '.tmp_i03_editdb_');
             'workflow_markers'    => ['', '{{ttd_1}}'],
         ]);
         $tpl = $this->insertTempTemplateWithVersions($typeId, 1, "TplSync_{$suffix}");
+        $otherProdiTpl = $this->insertTempTemplateWithVersions($typeId, 3, "TplSyncOtherProdi_{$suffix}");
 
         try {
             // 1. Cek langkah staff_tu saat create dengan review_scope = prodi -> harus Admin Prodi
@@ -669,6 +670,11 @@ PHP, '.tmp_i03_editdb_');
             $this->assertTrue(
                 $syncedUnitId === 2,
                 'Pembaruan academic_unit_id pada Jenis Dokumen harus ikut menyinkronkan document_templates terkait. Didapat: ' . $syncedUnitId
+            );
+            $otherProdiUnitId = (int) $this->db->query("SELECT academic_unit_id FROM document_templates WHERE id = {$otherProdiTpl['id']}")->fetchColumn();
+            $this->assertTrue(
+                $otherProdiUnitId === 3,
+                'Template milik Prodi lain (unit 3) tidak boleh ikut dipindahkan saat Jenis Dokumen berubah unit dari 1 ke 2. Didapat: ' . $otherProdiUnitId
             );
         } finally {
             $this->db->exec("DELETE FROM document_types WHERE id = {$typeId}");
