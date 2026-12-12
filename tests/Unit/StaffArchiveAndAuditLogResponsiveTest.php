@@ -16,6 +16,7 @@ class StaffArchiveAndAuditLogResponsiveTest
             'testArchiveAndPermintaanDosenAvoidInlineDoublePadding',
             'testPermintaanDosenAndPengajuanSayaFiltersWrapSafelyAt320px',
             'testPengajuanSayaDetailMobilePreviewAndTimelineResponsive',
+            'testPermintaanDosenDetailModalsUseSharedResponsiveCloseAndFooter',
         ];
 
         foreach ($methods as $method) {
@@ -220,6 +221,30 @@ class StaffArchiveAndAuditLogResponsiveTest
         }
         if (!str_contains($mobileCss, '.spd-step-date') || !str_contains($mobileCss, 'white-space: normal')) {
             throw new \RuntimeException('staff-pengajuan-detail.css harus membiarkan .spd-step-date membungkus rapi pada layar sempit');
+        }
+    }
+
+    public function testPermintaanDosenDetailModalsUseSharedResponsiveCloseAndFooter(): void
+    {
+        $baseDir = dirname(__DIR__, 2);
+        $detailView = file_get_contents($baseDir . '/app/Views/staff/permintaan-dosen/detail.php');
+        if ($detailView === false) {
+            throw new \RuntimeException('app/Views/staff/permintaan-dosen/detail.php must exist');
+        }
+
+        if (preg_match('/class="[^"]*\bmodal-footer\b[^"]*"[^>]*style="/', $detailView) === 1) {
+            throw new \RuntimeException('Modal footer pada staff/permintaan-dosen/detail.php tidak boleh memakai inline style yang menimpa responsive.css <= 576px');
+        }
+        if (substr_count($detailView, 'class="modal-close permintaan-modal-close"') < 2) {
+            throw new \RuntimeException('Tombol tutup #sendModal dan #rejectModal wajib memakai kelas .modal-close agar target sentuh 44x44px coarse pointer berlaku');
+        }
+        if (substr_count($detailView, 'class="modal-footer permintaan-modal-footer"') < 2) {
+            throw new \RuntimeException('Footer #sendModal dan #rejectModal wajib memakai kelas .modal-footer.permintaan-modal-footer');
+        }
+
+        $staffCss = file_get_contents($baseDir . '/public/css/staff.css');
+        if ($staffCss === false || !str_contains($staffCss, '.permintaan-modal-footer') || !str_contains($staffCss, '.permintaan-modal-close')) {
+            throw new \RuntimeException('public/css/staff.css harus mendefinisikan .permintaan-modal-footer dan .permintaan-modal-close');
         }
     }
 }

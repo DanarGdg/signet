@@ -4229,6 +4229,26 @@ body.modal-open #docIframeContainer {
     grid-template-columns: repeat(3, 1fr);
 }
 
+.permintaan-modal-close {
+    background: none;
+    border: none;
+    font-size: 20px;
+    color: #94A3B8;
+    cursor: pointer;
+    padding: 0;
+    line-height: 1;
+}
+
+.permintaan-modal-footer {
+    display: flex;
+    justify-content: flex-end;
+    align-items: center;
+    gap: 12px;
+    padding: 16px 24px;
+    border-top: 1px solid #E2E8F0;
+    background: #F8FAFC;
+}
+
 @media (max-width: 992px) {
     /* ==========================================================================
    Buku Besar Arsip & Permintaan Dosen Container + Filter Controls

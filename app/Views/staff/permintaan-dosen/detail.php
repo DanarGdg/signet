@@ -691,7 +691,7 @@ $attachments = $item['attachments'] ?? [];
         <!-- Modal Header -->
         <div class="modal-header" style="display: flex; justify-content: space-between; align-items: center; padding: 18px 24px; border-bottom: 1px solid #E2E8F0;">
             <h3 style="font-size: 16px; font-weight: 700; color: #1E293B; margin: 0;">Kirim langsung ke dosen</h3>
-            <button type="button" onclick="closeSendModal()" style="background: none; border: none; font-size: 20px; color: #94A3B8; cursor: pointer; padding: 0; line-height: 1;">&times;</button>
+            <button type="button" class="modal-close permintaan-modal-close" onclick="closeSendModal()">&times;</button>
         </div>
 
         <form action="<?= base_url('/staff/permintaan-dosen/' . ($item['id'] ?? 1) . '/send') ?>" method="POST" enctype="multipart/form-data" style="margin: 0; display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0;">
@@ -791,7 +791,7 @@ $attachments = $item['attachments'] ?? [];
             </div>
 
             <!-- Modal Footer -->
-            <div class="modal-footer" style="display: flex; justify-content: flex-end; align-items: center; gap: 12px; padding: 16px 24px; border-top: 1px solid #E2E8F0; background: #F8FAFC;">
+            <div class="modal-footer permintaan-modal-footer">
                 <button type="button" onclick="closeSendModal()"
                         style="padding: 9px 16px; background: transparent; border: none; font-size: 13px; font-weight: 500; color: #64748B; cursor: pointer; font-family: inherit;">
                     Batal
@@ -821,7 +821,7 @@ $attachments = $item['attachments'] ?? [];
                 </svg>
                 <span>Tolak Permintaan Surat</span>
             </h3>
-            <button type="button" onclick="closeRejectModal()" style="background: none; border: none; font-size: 20px; color: #94A3B8; cursor: pointer; padding: 0; line-height: 1;">&times;</button>
+            <button type="button" class="modal-close permintaan-modal-close" onclick="closeRejectModal()">&times;</button>
         </div>
         <form action="<?= base_url('/staff/permintaan-dosen/' . ($item['id'] ?? 1) . '/reject') ?>" method="POST" style="margin: 0; display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0;">
             <?= csrf_field() ?>
@@ -837,7 +837,7 @@ $attachments = $item['attachments'] ?? [];
                               style="width: 100%; padding: 10px 14px; border: 1px solid #DDE3EC; border-radius: 4px; font-size: 13px; background: #FFFFFF; color: #1E293B; outline: none; font-family: inherit; resize: vertical; box-sizing: border-box;"></textarea>
                 </div>
             </div>
-            <div class="modal-footer" style="display: flex; justify-content: flex-end; align-items: center; gap: 12px; padding: 16px 24px; border-top: 1px solid #E2E8F0; background: #F8FAFC;">
+            <div class="modal-footer permintaan-modal-footer">
                 <button type="button" onclick="closeRejectModal()"
                         style="padding: 9px 16px; background: transparent; border: none; font-size: 13px; font-weight: 500; color: #64748B; cursor: pointer; font-family: inherit;">
                     Batal
