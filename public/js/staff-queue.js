@@ -100,6 +100,38 @@
         });
     }
 
+    function syncQueueUrlAndTabLinks(search, typeId, page, sort) {
+        const urlParams = new URLSearchParams();
+        if (search) urlParams.set('search', search);
+        if (typeId) urlParams.set('type', typeId);
+        if (sort === 'oldest') urlParams.set('sort', 'oldest');
+        if (page > 1) urlParams.set('page', String(page));
+
+        const nextQuery = urlParams.toString();
+        const nextUrl = window.location.pathname + (nextQuery ? `?${nextQuery}` : '');
+        if (window.history && typeof window.history.replaceState === 'function') {
+            window.history.replaceState(null, '', nextUrl);
+        }
+
+        const tabQuery = new URLSearchParams();
+        if (search) tabQuery.set('search', search);
+        if (typeId) tabQuery.set('type', typeId);
+        const tabQueryStr = tabQuery.toString();
+
+        document.querySelectorAll('.staff-tab-item').forEach(tabLink => {
+            if (!tabLink || typeof tabLink.getAttribute !== 'function' || typeof tabLink.setAttribute !== 'function') return;
+            const rawHref = tabLink.getAttribute('href');
+            if (!rawHref) return;
+            try {
+                const parsed = new URL(rawHref, window.location.origin);
+                tabLink.setAttribute('href', parsed.pathname + (tabQueryStr ? `?${tabQueryStr}` : ''));
+            } catch (e) {
+                const baseHref = rawHref.split('?')[0];
+                tabLink.setAttribute('href', baseHref + (tabQueryStr ? `?${tabQueryStr}` : ''));
+            }
+        });
+    }
+
     async function fetchQueueData() {
         const searchInput = document.getElementById('queueSearchInput');
         const typeSelect = document.getElementById('queueTypeSelect');
@@ -135,6 +167,7 @@
 
             if (data.success) {
                 currentPage = data.page || 1;
+                syncQueueUrlAndTabLinks(search, typeId, currentPage, currentSort);
                 renderQueueTable(data.data, data.total, currentPage, data.total_pages || 1);
                 updateMetricCounts(data.counts);
             }
@@ -247,7 +280,14 @@
             const studentName = escapeHtml(doc.student_name || 'Mahasiswa');
             const studentNim = escapeHtml(doc.student_nim || '-');
             const studentProdi = escapeHtml(doc.student_prodi || '-');
-            const studentClass = escapeHtml(doc.student_class || '-');
+            const rawSem = doc.student_semester !== undefined && doc.student_semester !== null && String(doc.student_semester).trim() !== ''
+                ? parseInt(doc.student_semester, 10)
+                : 0;
+            const rawClass = String(doc.student_class || '').trim() || '-';
+            const semesterClassText = (rawSem > 0 && rawClass !== '-')
+                ? `Sem ${rawSem} · ${rawClass}`
+                : (rawSem > 0 ? `Semester ${rawSem}` : rawClass);
+            const studentClass = escapeHtml(semesterClassText);
             const docCat = escapeHtml(doc.document_type_name || '');
             const createdAt = formatDate(doc.created_at);
             const updatedAt = formatDate(doc.updated_at || doc.created_at);

@@ -141,9 +141,14 @@ if (!empty($submission['final'])) {
                 (string) ($submission['file']['name'] ?? 'dokumen.pdf'),
                 (string) ($submission['file']['size'] ?? '0 KB'),
                 static fn(array $opt, bool $isPartial, int $vNo): array => [
-                    'open_url' => $isPartial
+                    'open_url'   => $isPartial
                         ? base_url('/documents/preview/' . $spdDocId)
                         : base_url('/documents/preview/' . $spdDocId . '?v=' . $vNo),
+                    'page_count' => \App\Models\StaffSubmission::countPdfPages(
+                        $isPartial
+                            ? (string) ($submission['file']['path'] ?? '')
+                            : (string) ($opt['file_path'] ?? ($submission['file']['path'] ?? ''))
+                    ),
                 ]
             );
         ?>
@@ -194,6 +199,10 @@ if (!empty($submission['final'])) {
                 if (downloadBtn && meta.download_url) downloadBtn.href = meta.download_url;
                 const infoEl = document.getElementById('spdPreviewFileInfo');
                 if (infoEl && meta.info) infoEl.textContent = meta.info;
+                const pagerEl = document.getElementById('spdPageCounter');
+                if (pagerEl && meta.page_count) {
+                    pagerEl.textContent = 'Halaman 1 dari ' + meta.page_count;
+                }
             }
             </script>
             <?php endif; ?>
@@ -208,7 +217,7 @@ if (!empty($submission['final'])) {
                     <span>Diisi Sistem</span>
                 </div>
                 <div class="spd-pager">
-                    <span>Halaman 1 dari 1</span>
+                    <span id="spdPageCounter">Halaman 1 dari <?= max(1, (int) ($submission['file']['page_count'] ?? 1)) ?></span>
                     <div class="spd-zoom" aria-label="Kontrol zoom pratinjau PDF">
                         <button type="button" id="spdZoomOut" class="spd-zoom-btn" aria-label="Perkecil zoom">−</button>
                         <span id="spdZoomLabel">100%</span>

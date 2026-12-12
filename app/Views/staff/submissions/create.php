@@ -129,7 +129,7 @@ foreach (preg_split('/\s+/', trim((string) $staff['name'])) as $part) {
 
         <?php if ($fromRequestId > 0): ?>
             <input type="hidden" name="from_request_id" value="<?= e((string)$fromRequestId) ?>">
-            <?php if (!empty($prefilledFile)): ?>
+            <?php if (!empty($prefilledFile) && empty($errors['document'])): ?>
                 <input type="hidden" name="prefilled_file_path" id="ssPrefilledFilePath" value="<?= e($prefilledFile['file_path']) ?>">
                 <input type="hidden" name="prefilled_file_name" id="ssPrefilledFileName" value="<?= e($prefilledFile['file_name']) ?>">
             <?php endif; ?>
@@ -412,7 +412,7 @@ foreach (preg_split('/\s+/', trim((string) $staff['name'])) as $part) {
                     <dt>Atas nama</dt>
                     <dd id="ssConfirmApplicant">-</dd>
                 </dl>
-                <p class="ss-modal-warning">Setelah diajukan, dokumen akan dikirim ke langkah pertama dan tidak dapat diubah.</p>
+                <p class="ss-modal-warning">Setelah diajukan, dokumen akan langsung dikirim ke langkah pertama. Anda tetap dapat menyesuaikan alur atau menarik pengajuan selama dokumen belum selesai.</p>
             </div>
             <div class="ss-modal-foot">
                 <button type="button" class="ss-btn-cancel" data-ss-close>Periksa Lagi</button>

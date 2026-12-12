@@ -29,6 +29,7 @@ $statusLabels = [
     'signed'             => 'Selesai & Sah',
     'completed'          => 'Selesai & Sah',
     'rejected'           => 'Ditolak',
+    'withdrawn'          => 'Ditarik',
 ];
 $currentStatusLabel = $statusLabels[$status] ?? 'Diperiksa TU';
 
@@ -70,6 +71,7 @@ $iframePreviewUrl = $pdfUrl ?? base_url('/documents/preview/' . $docId);
 $isNeedsReview = in_array($status, ['submitted', 'checking_staff']);
 $isCompleted   = in_array($status, ['completed', 'signed']);
 $isRejected    = ($status === 'rejected');
+$isWithdrawn   = ($status === 'withdrawn');
 $isInProgress  = in_array($status, ['in_verification', 'waiting_signature', 'signed_by_kaprodi', 'in_progress', 'verified_by_staff']);
 $canStaffHandle = $isNeedsReview;
 ?>
@@ -296,7 +298,7 @@ $canStaffHandle = $isNeedsReview;
                         <h3 class="card-title">Alur dokumen</h3>
                         <p class="card-subtitle">Alur verifikasi <?= e($documentTypeName) ?></p>
                     </div>
-                    <?php if (!$isCompleted && !$isRejected): ?>
+                    <?php if (!$isCompleted && !$isRejected && !$isWithdrawn): ?>
                     <button type="button" class="btn-ubah-alur-figma" onclick="startForwardFlow(<?= $docId ?>, <?= e(json_encode((string) $trackingCode, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP)) ?>, <?= e(json_encode((string) $docTitle, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP)) ?>, 'change-route')">
                         <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                             <polyline points="16 3 21 3 21 8"></polyline>
@@ -828,12 +830,9 @@ $canStaffHandle = $isNeedsReview;
             return `func:${(pos.name || '').toLowerCase()}`;
         }
 
-        findPositionForStep(step) {
+        findPositionForStep(step, options = {}) {
             if (!step) return null;
-            if (step.position_id) {
-                const byId = this.positions.find(p => Number(p.position_id) === Number(step.position_id));
-                if (byId) return byId;
-            }
+            const preferDocumentUnit = Boolean(options && options.preferDocumentUnit);
             const rawLabel = String(step.role_label || '').trim();
             const labelMatch = rawLabel.match(/^(.+?)\s*\(([^)]+)\)\s*$/);
             const baseLabel = (labelMatch ? labelMatch[1] : rawLabel).trim().toLowerCase();
@@ -841,13 +840,23 @@ $canStaffHandle = $isNeedsReview;
             const verifierId = step.verifier_id ? parseInt(step.verifier_id, 10) : null;
             const stepUnitId = step.academic_unit_id ? parseInt(step.academic_unit_id, 10) : 0;
 
-            if (verifierId) {
-                const byVerifierAndName = this.positions.find(p =>
+            if (baseLabel === 'dosen' || baseLabel.startsWith('dosen ')) {
+                const funcPos = this.positions.find(p => Boolean(p.is_functional));
+                if (funcPos) return funcPos;
+            }
+
+            if (preferDocumentUnit && documentAcademicUnitId > 0) {
+                const byDocUnit = this.positions.find(p =>
                     !p.is_functional
-                    && Number(p.verifier_id) === verifierId
+                    && Number(p.academic_unit_id) === documentAcademicUnitId
                     && (p.name || '').toLowerCase() === baseLabel
                 );
-                if (byVerifierAndName) return byVerifierAndName;
+                if (byDocUnit) return byDocUnit;
+            }
+
+            if (step.position_id) {
+                const byId = this.positions.find(p => Number(p.position_id) === Number(step.position_id));
+                if (byId) return byId;
             }
             if (stepUnitId > 0) {
                 const byUnitAndName = this.positions.find(p =>
@@ -864,6 +873,14 @@ $canStaffHandle = $isNeedsReview;
                     && (p.name || '').toLowerCase() === baseLabel
                 );
                 if (byCodeAndName) return byCodeAndName;
+            }
+            if (verifierId) {
+                const byVerifierAndName = this.positions.find(p =>
+                    !p.is_functional
+                    && Number(p.verifier_id) === verifierId
+                    && (p.name || '').toLowerCase() === baseLabel
+                );
+                if (byVerifierAndName) return byVerifierAndName;
             }
             const nameMatches = this.positions.filter(p => (p.name || '').toLowerCase() === baseLabel);
             if (nameMatches.length > 0) {
@@ -927,12 +944,31 @@ $canStaffHandle = $isNeedsReview;
             } else if (this.defaultSteps.length > 0) {
                 this.steps = JSON.parse(JSON.stringify(this.defaultSteps)).map((s, idx) => this.resolveStepData(s, idx));
             } else {
-                const defaultPos1 = this.positions[0] || { name: 'Kaprodi', position_id: null, academic_unit_id: null, verifier_id: null, verifier_name: '' };
-                const defaultPos2 = this.positions[1] || { name: 'Kajur', position_id: null, academic_unit_id: null, verifier_id: null, verifier_name: '' };
-                this.steps = [
-                    { role_label: defaultPos1.name, position_id: defaultPos1.position_id || null, academic_unit_id: defaultPos1.academic_unit_id || null, action_type: 'verify', signature_marker: null, verifier_id: defaultPos1.verifier_id, verifier_name: defaultPos1.verifier_name, status: 'pending', is_locked: false, is_modified: false },
-                    { role_label: defaultPos2.name, position_id: defaultPos2.position_id || null, academic_unit_id: defaultPos2.academic_unit_id || null, action_type: 'sign', signature_marker: '{{ttd_1}}', verifier_id: defaultPos2.verifier_id, verifier_name: defaultPos2.verifier_name, status: 'pending', is_locked: false, is_modified: false }
-                ];
+                const fallbackMarker = (this.hasScannedPdfFile && this.pdfSignatureMarkers.length > 0)
+                    ? this.pdfSignatureMarkers[0]
+                    : '{{ttd_1}}';
+                const structuralPositions = this.positions.filter(p => !p.is_functional && p.verifier_id);
+                const preferredDocPos = structuralPositions.find(p => Number(p.academic_unit_id) === documentAcademicUnitId);
+                const otherStructural = structuralPositions.find(p => p !== preferredDocPos);
+                const defaultPos1 = preferredDocPos || structuralPositions[0] || this.positions[0] || { name: 'Kaprodi', position_id: null, academic_unit_id: null, verifier_id: null, verifier_name: '' };
+                const defaultPos2 = otherStructural || (structuralPositions[1] && structuralPositions[1] !== defaultPos1 ? structuralPositions[1] : null);
+                if (defaultPos2) {
+                    this.steps = [
+                        { role_label: this.formatPositionRoleLabel(defaultPos1), position_id: defaultPos1.position_id || null, academic_unit_id: defaultPos1.academic_unit_id || null, action_type: 'verify', signature_marker: null, verifier_id: defaultPos1.verifier_id, verifier_name: defaultPos1.verifier_name, status: 'pending', is_locked: false, is_modified: false },
+                        { role_label: this.formatPositionRoleLabel(defaultPos2), position_id: defaultPos2.position_id || null, academic_unit_id: defaultPos2.academic_unit_id || null, action_type: 'sign', signature_marker: fallbackMarker, verifier_id: defaultPos2.verifier_id, verifier_name: defaultPos2.verifier_name, status: 'pending', is_locked: false, is_modified: false }
+                    ];
+                } else {
+                    const singlePos = defaultPos1;
+                    const singleVerifierId = singlePos.is_functional
+                        ? (this.lecturers[0] ? parseInt(this.lecturers[0].user_id, 10) : null)
+                        : (singlePos.verifier_id || null);
+                    const singleVerifierName = singlePos.is_functional
+                        ? (this.lecturers[0] ? this.lecturers[0].name : '')
+                        : (singlePos.verifier_name || '');
+                    this.steps = [
+                        { role_label: this.formatPositionRoleLabel(singlePos), position_id: singlePos.position_id || null, academic_unit_id: singlePos.academic_unit_id || null, action_type: 'sign', signature_marker: fallbackMarker, verifier_id: singleVerifierId, verifier_name: singleVerifierName, status: 'pending', is_locked: false, is_modified: false }
+                    ];
+                }
             }
             this.syncSignatureMarkers();
         }
@@ -984,7 +1020,10 @@ $canStaffHandle = $isNeedsReview;
             this.steps.forEach(s => {
                 if (!s || s.is_locked || s.action_type !== 'sign') return;
                 const current = String(s.signature_marker || '').trim();
-                if (current && !used.has(current)) {
+                const existsInScannedPdf = !this.hasScannedPdfFile
+                    || this.pdfSignatureMarkers.length === 0
+                    || this.pdfSignatureMarkers.includes(current);
+                if (current && !used.has(current) && existsInScannedPdf) {
                     s.signature_marker = current;
                     used.add(current);
                 } else {
@@ -1026,7 +1065,7 @@ $canStaffHandle = $isNeedsReview;
                 return Boolean(matchedPos.is_functional);
             }
             const roleLabel = (step?.role_label || '').toLowerCase().trim();
-            return roleLabel === 'dosen';
+            return roleLabel === 'dosen' || roleLabel.startsWith('dosen ');
         }
 
         render() {
@@ -1434,24 +1473,45 @@ $canStaffHandle = $isNeedsReview;
                 }
             });
 
+            const seenStructuralPositions = new Set();
+            let hasDuplicateStructuralPosition = false;
+            let duplicateStructuralLabel = '';
+            this.steps.forEach(s => {
+                if (!s) return;
+                const matchedPos = this.findPositionForStep(s);
+                if (matchedPos && !matchedPos.is_functional && matchedPos.position_id) {
+                    const posKey = `pos:${matchedPos.position_id}`;
+                    if (seenStructuralPositions.has(posKey)) {
+                        hasDuplicateStructuralPosition = true;
+                        duplicateStructuralLabel = s.role_label || matchedPos.name || 'Jabatan struktural';
+                    }
+                    seenStructuralPositions.add(posKey);
+                }
+            });
+
             const exceedsPdfSlots = this.hasScannedPdfFile && pendingSignCount > this.pdfSignatureMarkers.length;
             const orphanPdfMarkers = this.hasScannedPdfFile
                 ? this.pdfSignatureMarkers.filter(m => !seenPendingMarkers.has(m))
                 : [];
+            const mustRejectOrphanOnSave = !canStaffHandleDocument;
 
             const isRouteValid = editableSteps.length >= 1
                 && signCount >= 1
                 && !hasMissingFunctionalVerifier
+                && !hasDuplicateStructuralPosition
                 && !hasDuplicateMarker
                 && !hasEmptyMarker
                 && !exceedsPdfSlots
-                && missingInPdfMarkers.length === 0;
+                && missingInPdfMarkers.length === 0
+                && (!mustRejectOrphanOnSave || orphanPdfMarkers.length === 0);
 
             return {
                 editableSteps,
                 signCount,
                 pendingSignCount,
                 hasMissingFunctionalVerifier,
+                hasDuplicateStructuralPosition,
+                duplicateStructuralLabel,
                 hasDuplicateMarker,
                 hasEmptyMarker,
                 exceedsPdfSlots,
@@ -1472,6 +1532,9 @@ $canStaffHandle = $isNeedsReview;
                 if (vState.hasMissingFunctionalVerifier) {
                     return 'Alur tidak valid: pilih dosen untuk semua peran fungsional.';
                 }
+                if (vState.hasDuplicateStructuralPosition) {
+                    return `Alur tidak valid: jabatan struktural ${vState.duplicateStructuralLabel || ''} tidak boleh diduplikasi dalam satu alur dokumen.`.replace(/\s+/g, ' ');
+                }
                 if (vState.hasDuplicateMarker) {
                     return 'Alur tidak valid: satu slot penanda TTD tidak boleh dipakai oleh lebih dari satu langkah.';
                 }
@@ -1483,6 +1546,9 @@ $canStaffHandle = $isNeedsReview;
                 }
                 if (vState.missingInPdfMarkers.length > 0) {
                     return `Alur tidak valid: slot ${vState.missingInPdfMarkers.join(', ')} tidak ditemukan pada berkas PDF aktif.`;
+                }
+                if (vState.orphanPdfMarkers.length > 0) {
+                    return `Berkas PDF aktif masih menyisakan slot penanda yatim (${vState.orphanPdfMarkers.join(', ')}) yang belum terikat pada langkah Tanda Tangan mana pun.`;
                 }
                 return 'Alur belum valid.';
             }
@@ -1561,15 +1627,47 @@ $canStaffHandle = $isNeedsReview;
 
         resetToDefault() {
             const lockedSteps = this.steps.filter(s => s.is_locked);
+            const lockedPositionKeys = new Set();
+            const lockedRoleActionKeys = new Set();
+            lockedSteps.forEach(ls => {
+                const pos = this.findPositionForStep(ls);
+                if (pos && !pos.is_functional && pos.position_id) {
+                    lockedPositionKeys.add(`pos:${pos.position_id}`);
+                }
+                const normRole = String(ls.role_label || '').trim().toLowerCase();
+                if (normRole) {
+                    lockedRoleActionKeys.add(`${normRole}|${ls.action_type || 'verify'}`);
+                }
+            });
+
             const base = Array.isArray(this.defaultSteps)
                 ? JSON.parse(JSON.stringify(this.defaultSteps))
                 : [];
 
-            const restored = base.map((s, idx) => {
-                const resolved = this.resolveStepData(s, idx);
+            const restored = [];
+            base.forEach((s, idx) => {
+                const candidate = { ...s };
+                const matched = this.findPositionForStep(candidate, { preferDocumentUnit: true });
+                if (matched && !matched.is_functional) {
+                    candidate.position_id = matched.position_id ? parseInt(matched.position_id, 10) : null;
+                    candidate.academic_unit_id = matched.academic_unit_id ? parseInt(matched.academic_unit_id, 10) : null;
+                    candidate.verifier_id = matched.verifier_id ? parseInt(matched.verifier_id, 10) : null;
+                    candidate.verifier_name = matched.verifier_name || '';
+                    if (matched.position_id && lockedPositionKeys.has(`pos:${matched.position_id}`)) {
+                        return;
+                    }
+                }
+                const resolved = this.resolveStepData(candidate, idx);
+                const resolvedNormRole = String(resolved.role_label || '').trim().toLowerCase();
+                if (resolved.position_id && lockedPositionKeys.has(`pos:${resolved.position_id}`)) {
+                    return;
+                }
+                if (!resolved.position_id && resolvedNormRole && lockedRoleActionKeys.has(`${resolvedNormRole}|${resolved.action_type || 'verify'}`)) {
+                    return;
+                }
                 resolved.is_locked = false;
                 resolved.status = 'pending';
-                return resolved;
+                restored.push(resolved);
             });
 
             this.steps = [...lockedSteps, ...restored];
@@ -1616,7 +1714,8 @@ $canStaffHandle = $isNeedsReview;
             in_verification: 'Menunggu Verifikator',
             waiting_signature: 'Menunggu Penandatangan',
             signed: 'Selesai & Sah',
-            rejected: 'Ditolak'
+            rejected: 'Ditolak',
+            withdrawn: 'Ditarik'
         };
         if (labels[newStatus]) {
             badge.className = 'badge-status-detail ' + String(newStatus).replace(/_/g, '-');

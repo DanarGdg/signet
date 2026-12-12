@@ -1363,7 +1363,7 @@ class Document extends Model {
             JOIN document_types dt ON d.document_type_id = dt.id
             LEFT JOIN students s ON d.applicant_user_id = s.user_id AND d.applicant_type = 'mahasiswa'
             LEFT JOIN lecturers l ON d.applicant_user_id = l.user_id AND d.applicant_type = 'dosen'
-            LEFT JOIN academic_units au ON d.applicant_academic_unit_id = au.id
+            LEFT JOIN academic_units au ON au.id = COALESCE(d.applicant_academic_unit_id, s.academic_unit_id, l.academic_unit_id)
             LEFT JOIN letter_numbers ln ON d.id = ln.document_id
             WHERE 1=1
             {$where['sql']}
@@ -1661,7 +1661,7 @@ class Document extends Model {
             JOIN document_types dt ON d.document_type_id = dt.id
             LEFT JOIN students s ON d.applicant_user_id = s.user_id AND d.applicant_type = 'mahasiswa'
             LEFT JOIN lecturers l ON d.applicant_user_id = l.user_id AND d.applicant_type = 'dosen'
-            LEFT JOIN academic_units au ON d.applicant_academic_unit_id = au.id
+            LEFT JOIN academic_units au ON au.id = COALESCE(d.applicant_academic_unit_id, s.academic_unit_id, l.academic_unit_id)
             WHERE d.status = 'checking_staff'
             {$excludeCreatedSql}
             {$scopeSql}

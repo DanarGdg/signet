@@ -319,7 +319,10 @@ class DocumentQueueController extends Controller {
         $submitter = $this->resolveSubmitter($doc);
 
         // Ambil rute default berdasarkan document_type_id untuk keperluan reset di modal
-        $defaultSteps = $this->documentModel->getDefaultApprovalSteps((int) ($doc['document_type_id'] ?? 2));
+        $docTypeIdForDefault = (int) ($doc['document_type_id'] ?? 0);
+        $defaultSteps = $docTypeIdForDefault > 0
+            ? $this->documentModel->getDefaultApprovalSteps($docTypeIdForDefault)
+            : [];
 
         // ADR-0013 §3: Staff TU Prodi & Staff TU Jurusan berbagi cakupan pilihan pejabat Jurusan induk (fail-closed)
         $positionsScopeUnitId = $this->documentModel->resolveOfficialScopeJurusanId($doc, $unitId, $submitter);
