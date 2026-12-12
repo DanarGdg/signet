@@ -1052,14 +1052,26 @@ class DocumentWorkflow {
                 $cleanNotes !== '' ? $cleanNotes : 'Revisi dokumen oleh Staff TU'
             );
 
+            $hasLetterNumberMarker = (int) ($doc['has_letter_number_marker'] ?? 0);
+            $absPath = self::resolveStoredFilePath($filePath);
+            if ($absPath !== null && is_file($absPath)) {
+                $scan = \App\Helpers\PdfSigner::scanMarkers($absPath, ['{{nomor_surat}}']);
+                if (($scan['status'] ?? '') === 'success') {
+                    $hasLetterNumberMarker = !empty($scan['has_nomor_surat']) ? 1 : 0;
+                }
+            }
+
             $updDoc = $db->prepare("
                 UPDATE documents
-                SET file_path = :path, updated_at = NOW()
+                SET file_path = :path,
+                    has_letter_number_marker = :has_letter_number_marker,
+                    updated_at = NOW()
                 WHERE id = :id
             ");
             $updDoc->execute([
-                'path' => $filePath,
-                'id'   => $documentId,
+                'path'                     => $filePath,
+                'has_letter_number_marker' => $hasLetterNumberMarker,
+                'id'                       => $documentId,
             ]);
 
             $stmtAudit = $db->prepare("

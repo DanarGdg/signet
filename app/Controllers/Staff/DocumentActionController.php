@@ -598,12 +598,14 @@ class DocumentActionController extends Controller {
                 $note !== '' ? $note : null
             );
 
+            $updatedDoc = $this->documentModel->find($docId);
             $msg = "Perbaikan berkas (v{$newVersion}) berhasil disimpan dan siap diteruskan.";
             if ($request->isAjax()) {
                 $this->respond($request, $response, true, $msg, 200, [
-                    'document_id' => $docId,
-                    'version'     => $newVersion,
-                    'file_path'   => $relPath,
+                    'document_id'              => $docId,
+                    'version'                  => $newVersion,
+                    'file_path'                => $relPath,
+                    'has_letter_number_marker' => (int) ($updatedDoc['has_letter_number_marker'] ?? 0),
                 ]);
             } else {
                 Flash::set('success', $msg);

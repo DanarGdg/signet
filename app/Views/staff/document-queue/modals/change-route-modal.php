@@ -136,7 +136,8 @@
             </div>
 
             <!-- Footer Actions (Frame 517 #233:2713) -->
-            <div class="staff-modal-footer space-between" style="background: transparent; border-top: 1px solid #E6EBF2; padding: 16px 24px;">
+            <div class="staff-modal-footer space-between" style="background: transparent; border-top: 1px solid #E6EBF2; padding: 16px 24px; <?= !empty($isSysLainnya) ? 'justify-content: flex-end;' : '' ?>">
+                <?php if (empty($isSysLainnya)): ?>
                 <button type="button" class="btn-staff-link-reset" onclick="window.signetFlowBuilder.resetToDefault()" style="background: none; border: none; font-size: 14px; font-weight: 400; color: #0C7D9E; display: inline-flex; align-items: center; gap: 6px; cursor: pointer; padding: 0;">
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                         <polyline points="1 4 1 10 7 10"></polyline>
@@ -144,6 +145,7 @@
                     </svg>
                     <span>Kembalikan ke alur default</span>
                 </button>
+                <?php endif; ?>
                 <div style="display: flex; align-items: center; gap: 12px;">
                     <button type="button" onclick="closeModal('modal-change-route')" style="background: #FFFFFF; border: 1px solid #CBD5E1; border-radius: 8px; padding: 8px 18px; font-size: 15px; color: #1E293B; cursor: pointer; font-weight: 400;">Batal</button>
                     <button type="submit" id="btnSubmitChangeRoute" class="btn-change-route-submit" disabled>Simpan Alur</button>

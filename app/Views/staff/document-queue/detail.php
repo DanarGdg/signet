@@ -72,6 +72,8 @@ $isCompleted   = in_array($status, ['completed', 'signed']);
 $isRejected    = ($status === 'rejected');
 $isInProgress  = in_array($status, ['in_verification', 'waiting_signature', 'signed_by_kaprodi', 'in_progress', 'verified_by_staff']);
 $canStaffHandle = $isNeedsReview;
+$isSysLainnya = (($documentType['code'] ?? '') === \App\Models\DocumentType::CODE_LAINNYA);
+$hasNomorSuratMarker = !empty($document['has_letter_number_marker']);
 ?>
 
 <div class="staff-detail-page-container <?= $canStaffHandle ? 'has-sticky-bar' : '' ?>">
@@ -268,7 +270,29 @@ $canStaffHandle = $isNeedsReview;
                         <span class="info-row-label">Perihal</span>
                         <span class="info-row-value"><?= e($studentSubject) ?></span>
                     </div>
+                    <?php if ($isSysLainnya): ?>
+                    <div class="detail-info-row-figma" id="sysLainnyaLetterNumberRow">
+                        <span class="info-row-label">Nomor Surat Resmi</span>
+                        <span class="info-row-value">
+                            <?php if ($hasNomorSuratMarker): ?>
+                                <span style="display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 9999px; background: #DCFCE7; color: #15803D; font-size: 12px; font-weight: 600;">Aktif</span>
+                            <?php else: ?>
+                                <span style="display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 9999px; background: #F1F5F9; color: #475569; font-size: 12px; font-weight: 600;">Tidak Bernomor Surat</span>
+                            <?php endif; ?>
+                        </span>
+                    </div>
+                    <?php endif; ?>
                 </div>
+
+                <?php if ($isSysLainnya): ?>
+                <div id="sysLainnyaLetterNumberStatus" style="margin-top: 12px; padding: 10px 12px; border-radius: 8px; border: 1px solid <?= $hasNomorSuratMarker ? '#86EFAC' : '#CBD5E1' ?>; background: <?= $hasNomorSuratMarker ? '#F0FDF4' : '#F8FAFC' ?>; font-size: 12px; line-height: 1.45; color: #334155;">
+                    <?php if ($hasNomorSuratMarker): ?>
+                        Penanda <code style="font-family: 'IBM Plex Mono', monospace; font-weight: 600;">{{nomor_surat}}</code> terdeteksi pada berkas PDF aktif. <strong>Nomor Surat Resmi</strong> akan diterbitkan otomatis atas nama <strong>Program Studi</strong> saat dokumen disahkan.
+                    <?php else: ?>
+                        Penanda <code style="font-family: 'IBM Plex Mono', monospace; font-weight: 600;">{{nomor_surat}}</code> tidak ditemukan pada berkas PDF aktif. Dokumen ini <strong>Tidak Bernomor Surat</strong> resmi saat disahkan.
+                    <?php endif; ?>
+                </div>
+                <?php endif; ?>
 
                 <!-- Box Catatan dari Pemohon (Figma #230:1129 - #230:1134) -->
                 <div class="student-note-callout-figma">
@@ -307,6 +331,26 @@ $canStaffHandle = $isNeedsReview;
                     </button>
                     <?php endif; ?>
                 </div>
+
+                <?php if ($isSysLainnya): ?>
+                <div id="sysLainnyaProposedFlowBanner" style="margin: 12px 0 4px 0; padding: 10px 12px; border-radius: 8px; background: #E0F2FE; border: 1px solid #BAE6FD; display: flex; align-items: flex-start; gap: 10px;">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#0369A1" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink: 0; margin-top: 2px;">
+                        <circle cx="12" cy="12" r="10"></circle>
+                        <line x1="12" y1="16" x2="12" y2="12"></line>
+                        <line x1="12" y1="8" x2="12.01" y2="8"></line>
+                    </svg>
+                    <div style="font-size: 12.5px; line-height: 1.45; color: #0C4A6E;">
+                        <strong style="display: block; margin-bottom: 2px;">Usulan Alur Mahasiswa</strong>
+                        <span id="sysLainnyaProposedFlowBannerText">
+                        <?php if (empty($document['is_route_customized'])): ?>
+                            Rangkaian tahapan awal ini merupakan <strong>Usulan Alur</strong> dari <strong>Mahasiswa</strong> yang perlu diperiksa dan diverifikasi sebelum diteruskan.
+                        <?php else: ?>
+                            Dokumen berasal dari <strong>Usulan Alur</strong> Mahasiswa dan telah disesuaikan oleh Staff TU.
+                        <?php endif; ?>
+                        </span>
+                    </div>
+                </div>
+                <?php endif; ?>
 
                 <!-- Timeline Vertikal Dinamis -->
                 <div class="detail-route-timeline-figma">
@@ -496,7 +540,7 @@ $canStaffHandle = $isNeedsReview;
                         </div>
                         <div class="timeline-step-info">
                             <div class="step-title">Selesai</div>
-                            <div class="step-subtitle">Nomor dokumen dibuat otomatis & QR tersemat</div>
+                            <div class="step-subtitle"><?= ($isSysLainnya && !$hasNomorSuratMarker) ? 'Dokumen disahkan & QR verifikasi tersemat (tanpa nomor surat resmi)' : 'Nomor dokumen dibuat otomatis & QR tersemat' ?></div>
                         </div>
                     </div>
                 </div>
@@ -802,6 +846,7 @@ $canStaffHandle = $isNeedsReview;
     class FlowBuilder {
         constructor() {
             this.steps = [];
+            this.isSysLainnya = <?= $isSysLainnya ? 'true' : 'false' ?>;
             this.positions = positionsData || [];
             this.defaultSteps = defaultStepsData && defaultStepsData.length > 0 ? JSON.parse(JSON.stringify(defaultStepsData)) : [];
             this.lecturers = lecturersData || [];
@@ -1560,6 +1605,9 @@ $canStaffHandle = $isNeedsReview;
         }
 
         resetToDefault() {
+            if (this.isSysLainnya) {
+                return;
+            }
             const lockedSteps = this.steps.filter(s => s.is_locked);
             const base = Array.isArray(this.defaultSteps)
                 ? JSON.parse(JSON.stringify(this.defaultSteps))
@@ -1788,6 +1836,10 @@ $canStaffHandle = $isNeedsReview;
 
         // Sinkronisasi data ke FlowBuilder, langkah tersimpan, modal teruskan, label tombol teruskan, status header, dan timeline detail
         hasCustomizedRouteInSession = true;
+        const proposedBannerText = document.getElementById('sysLainnyaProposedFlowBannerText');
+        if (proposedBannerText) {
+            proposedBannerText.innerHTML = 'Dokumen berasal dari <strong>Usulan Alur</strong> Mahasiswa dan telah disesuaikan oleh Staff TU.';
+        }
         const currentSteps = savedSteps || window.signetFlowBuilder?.steps || [];
         persistedApproverSteps = filterNonStaffSteps(currentSteps);
         if (window.signetFlowBuilder && Array.isArray(savedSteps) && savedSteps.length > 0) {
