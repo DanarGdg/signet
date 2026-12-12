@@ -74,15 +74,22 @@ class PermintaanDosen extends Model {
      * @return array<int, array{id:int, name:string}>
      */
     public function getAvailableDocumentTypes(): array {
+        $hiddenCodes = DocumentType::HIDDEN_SYSTEM_CODES;
+        $placeholders = implode(', ', array_fill(0, count($hiddenCodes), '?'));
         $sql = "
             SELECT DISTINCT dt.id, dt.name
             FROM document_types dt
-            WHERE (dt.is_active = 1 AND COALESCE(dt.category, '') NOT IN ('tanda_tangan_mandiri', 'langsung_dosen'))
+            WHERE (
+                dt.is_active = 1
+                AND COALESCE(dt.category, '') NOT IN ('tanda_tangan_mandiri', 'langsung_dosen')
+                AND COALESCE(dt.code, '') NOT IN ({$placeholders})
+            )
                OR EXISTS (SELECT 1 FROM {$this->table} pd WHERE pd.document_type_id = dt.id)
             ORDER BY dt.name ASC
         ";
-        $stmt = $this->db->query($sql);
-        $rows = $stmt ? ($stmt->fetchAll(PDO::FETCH_ASSOC) ?: []) : [];
+        $stmt = $this->db->prepare($sql);
+        $stmt->execute($hiddenCodes);
+        $rows = $stmt->fetchAll(PDO::FETCH_ASSOC) ?: [];
         return array_map(static fn(array $r): array => [
             'id'   => (int) $r['id'],
             'name' => (string) $r['name'],

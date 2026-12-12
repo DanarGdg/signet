@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace Tests\Unit;
 
 use App\Models\DocumentType;
+use App\Models\PermintaanDosen;
 use App\Models\StaffSubmission;
 use App\Services\DocumentWorkflow;
 use Core\Database;
@@ -164,6 +165,17 @@ class SysLainnyaFoundationAndLetterNumberFlagTest {
         $this->assertTrue(
             !in_array('SYS-LAINNYA', $extractCodes($staffSub->documentTypes([$prodiId, $jurusanId])), true),
             'SYS-LAINNYA tidak boleh muncul di dropdown StaffSubmission::documentTypes().'
+        );
+
+        // 5. Dropdown filter Tiket Permintaan Dosen
+        $permintaanDosen = new PermintaanDosen();
+        $permintaanTypeIds = array_map(
+            static fn(array $r): int => (int) ($r['id'] ?? 0),
+            $permintaanDosen->getAvailableDocumentTypes()
+        );
+        $this->assertTrue(
+            !in_array($lainnyaId, $permintaanTypeIds, true),
+            'SYS-LAINNYA tidak boleh muncul di dropdown PermintaanDosen::getAvailableDocumentTypes().'
         );
     }
 
