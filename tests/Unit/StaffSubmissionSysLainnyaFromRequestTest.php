@@ -47,6 +47,7 @@ class StaffSubmissionSysLainnyaFromRequestTest {
             'testCreateShowsAndAutoSelectsLainnyaOnlyForActiveLainnyaTicket',
             'testStoreRejectsSysLainnyaOutsideLainnyaTicketContext',
             'testStoreAndValidatePdfAcceptSysLainnyaWithOptionalQrAndNomorSuratMarkers',
+            'testHistoricalCategoryLainnyaTicketWithNonSysDocTypeIdSupportsCreateValidateAndStore',
             'testFinalizationSignedUpdatesTicketToSelesaiWithAndWithoutNomorSurat',
             'testRejectAndWithdrawResetLainnyaTicketToBaruWithNullDocument',
         ];
@@ -165,23 +166,24 @@ class StaffSubmissionSysLainnyaFromRequestTest {
         ];
     }
 
-    private function insertTempTicket(int $docTypeId, int $requesterId, string $purpose, string $status = 'baru'): array {
+    private function insertTempTicket(int $docTypeId, int $requesterId, string $purpose, string $status = 'baru', ?string $docTypeCategory = null): array {
         $code = 'PMT-TEST-' . strtoupper(bin2hex(random_bytes(4)));
         $stmt = $this->db->prepare("
             INSERT INTO permintaan_dosen
-                (request_code, title, document_type_id, requester_id, purpose, needed_by, status)
+                (request_code, title, document_type_id, document_type_category, requester_id, purpose, needed_by, status)
             VALUES
-                (:request_code, :title, :document_type_id, :requester_id, :purpose, :needed_by, :status)
+                (:request_code, :title, :document_type_id, :document_type_category, :requester_id, :purpose, :needed_by, :status)
             RETURNING id
         ");
         $stmt->execute([
-            'request_code'     => $code,
-            'title'            => 'Permintaan Test',
-            'document_type_id' => $docTypeId,
-            'requester_id'     => $requesterId,
-            'purpose'          => $purpose,
-            'needed_by'        => '2026-12-28',
-            'status'           => $status,
+            'request_code'           => $code,
+            'title'                  => 'Permintaan Test',
+            'document_type_id'       => $docTypeId,
+            'document_type_category' => $docTypeCategory,
+            'requester_id'           => $requesterId,
+            'purpose'                => $purpose,
+            'needed_by'              => '2026-12-28',
+            'status'                 => $status,
         ]);
         $id = (int) $stmt->fetchColumn();
         $this->createdRequestIds[] = $id;
@@ -528,6 +530,65 @@ PHP);
         $this->assertSame('pejabat', (string) ($docRow['route_type'] ?? ''), 'route_type harus pejabat.');
         $this->assertSame($fx['jtik_jurusan_id'], (int) ($docRow['applicant_academic_unit_id'] ?? 0), 'applicant_academic_unit_id harus jurusan induk.');
         $this->assertSame(0, (int) ($docRow['has_letter_number_marker'] ?? -1), 'has_letter_number_marker harus 0 bila PDF tidak memuat {{nomor_surat}}.');
+    }
+
+    public function testHistoricalCategoryLainnyaTicketWithNonSysDocTypeIdSupportsCreateValidateAndStore(): void {
+        $fx = $this->resolveFixtures();
+        // Simulasi tiket historis/seeder (seperti PMT-2026-0833): document_type_id non-SYS-LAINNYA, document_type_category = 'Lainnya'
+        $histTicket = $this->insertTempTicket(
+            $fx['regular_doc_type_id'],
+            $fx['jtik_lecturer_uid'],
+            'Surat Pengantar Historis Kategori Lainnya',
+            'baru',
+            'Lainnya'
+        );
+
+        // 1. create(?from_request=...) harus menyertakan & memilih otomatis Lainnya (Bebas Template)
+        $html = $this->renderCreate($fx['jtik_staff_uid'], $histTicket['id']);
+        $expectedOption = '<option value="' . $fx['sys_lainnya_id'] . '" data-category="pejabat" selected>Lainnya (Bebas Template)</option>';
+        $this->assertTrue(
+            str_contains($html, $expectedOption),
+            'Tiket historis dengan document_type_category=Lainnya harus menyertakan dan memilih otomatis Lainnya (Bebas Template).'
+        );
+
+        // 2. validatePdf() harus lolos hanya dengan {{ttd_1}} untuk tiket kategori Lainnya
+        $pdf = sys_get_temp_dir() . '/signet_sys_lainnya_hist_' . bin2hex(random_bytes(4)) . '.pdf';
+        $this->cleanupFiles[] = $pdf;
+        $this->createTestPdfWithMarkers($pdf, [
+            ['text' => 'Surat Pengantar Historis', 'x' => 72, 'y' => 750],
+            ['text' => '{{ttd_1}}', 'x' => 100, 'y' => 580],
+        ]);
+        $stepsJson = json_encode([
+            ['position_id' => $fx['signer_position_id'], 'action' => 'sign', 'signature_marker' => '{{ttd_1}}'],
+        ]);
+        $scan = $this->callValidatePdf($fx['jtik_staff_uid'], $fx['sys_lainnya_id'], $stepsJson, $pdf, $histTicket['id']);
+        $this->assertTrue(
+            !empty($scan['success']) && !empty($scan['verified']),
+            'validatePdf() harus menerima SYS-LAINNYA untuk tiket document_type_category=Lainnya. Response: ' . json_encode($scan)
+        );
+
+        // 3. store() harus menerima SYS-LAINNYA, menautkan dokumen ke tiket, dan mengubah status ke diproses
+        $resStore = $this->callStore($fx['jtik_staff_uid'], [
+            'from_request_id'  => (string) $histTicket['id'],
+            'title'            => 'Surat Pengantar Historis Kategori Lainnya',
+            'subject_type'     => 'dosen',
+            'applicant_id'     => (string) $fx['jtik_lecturer_uid'],
+            'document_type_id' => (string) $fx['sys_lainnya_id'],
+            'route_steps'      => $stepsJson,
+            'declaration'      => '1',
+        ], $pdf, 'historis_lainnya.pdf');
+        $this->assertTrue(
+            empty($resStore['errors']) && str_contains($resStore['redirect'], '/staff/pengajuan-saya/dalam-proses'),
+            'store() harus menerima SYS-LAINNYA untuk tiket document_type_category=Lainnya. Output: ' . $resStore['stdout']
+        );
+
+        $ticketRow = $this->db->query("SELECT status, related_document_id FROM permintaan_dosen WHERE id = " . (int) $histTicket['id'])->fetch(PDO::FETCH_ASSOC);
+        $docId = (int) ($ticketRow['related_document_id'] ?? 0);
+        if ($docId > 0) {
+            $this->createdDocIds[] = $docId;
+        }
+        $this->assertSame('diproses', (string) ($ticketRow['status'] ?? ''), 'Status tiket historis harus berpindah ke diproses.');
+        $this->assertTrue($docId > 0, 'related_document_id pada tiket historis harus tertaut.');
     }
 
     public function testFinalizationSignedUpdatesTicketToSelesaiWithAndWithoutNomorSurat(): void {
