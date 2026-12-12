@@ -110,6 +110,27 @@ class SubmissionController extends Controller {
 
         $submissionToken = SubmissionIdempotency::issue('mahasiswa');
 
+        $oldInput = Session::get('old_input', []);
+        $initialProposedFlow = [];
+        if ($selectedTypeId === 'lainnya') {
+            foreach ($this->parseProposedFlowInput($oldInput['proposed_flow'] ?? null) as $entry) {
+                if (!is_array($entry)) {
+                    continue;
+                }
+                $entryType = strtolower(trim((string) ($entry['type'] ?? '')));
+                if ($entryType === 'structural' && !empty($entry['position_id'])) {
+                    $initialProposedFlow[] = ['type' => 'structural', 'position_id' => (int) $entry['position_id']];
+                } elseif ($entryType === 'dosen' && !empty($entry['user_id'])) {
+                    $initialProposedFlow[] = ['type' => 'dosen', 'user_id' => (int) $entry['user_id']];
+                } else {
+                    $initialProposedFlow[] = ['type' => ''];
+                }
+            }
+            if ($initialProposedFlow === []) {
+                $initialProposedFlow = [['type' => '']];
+            }
+        }
+
         $this->render('mahasiswa.submissions.create', [
             'title'          => 'Ajukan Dokumen',
             'documentTypes'  => $documentTypes,
@@ -121,10 +142,11 @@ class SubmissionController extends Controller {
             'allSigners'     => $allSigners,
             'assignedStaff'  => $assignedStaff,
             'proposedFlowOptions' => $proposedFlowOptions,
+            'initialProposedFlow' => $initialProposedFlow,
             'submissionToken' => $submissionToken,
             'user'           => $user,
             'errors'         => Session::get('form_errors', []),
-            'oldInput'       => Session::get('old_input', []),
+            'oldInput'       => $oldInput,
         ], 'app');
 
         // Hapus flash setelah dirender

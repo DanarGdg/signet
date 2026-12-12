@@ -31,6 +31,7 @@ class LainnyaProposedFlowViewAndRecoveryTest {
             'testCreateViewRendersLainnyaProposedFlowBuilderAndStaffTuStep',
             'testCreateViewRestoresOldInputProposedFlowAndError',
             'testDirectToDosenAccTaViewAndStoreHaveNoRegression',
+            'testRegularOfficialDocTypeSkAktifViewAndStoreHaveNoRegression',
             'testFileUploadJsSupportsProposedFlowAndNomorSuratNotice',
         ];
 
@@ -232,11 +233,11 @@ class LainnyaProposedFlowViewAndRecoveryTest {
         $this->assertContains('<code>{{ttd}}</code>', $html, 'ACC-TA guide must still require {{ttd}}');
 
         // Verify store() for ACC-TA still creates waiting_signature + langsung_dosen + {{ttd}}
-        $pdfPath = $this->createMinimalPdfWithTtd();
+        $pdfPath = $this->createMinimalPdfWithMarkers(['{{ttd}}', '{{qr_verifikasi}}']);
         $title = 'ACC TA Regression ' . uniqid('', true);
         $createdDocId = 0;
         try {
-            $this->runAccTaStoreSubmission($seed, $accTaId, $pdfPath, $title);
+            $this->runStoreSubmission($seed, (string) $accTaId, $pdfPath, $title, ['target_signer_id' => (string) $seed['dosen2_uid']]);
 
             $docStmt = $this->db->prepare("SELECT id, status, route_type, document_type_id FROM documents WHERE title = :title ORDER BY id DESC LIMIT 1");
             $docStmt->execute(['title' => $title]);
@@ -263,9 +264,16 @@ class LainnyaProposedFlowViewAndRecoveryTest {
         }
     }
 
-    private function createMinimalPdfWithTtd(): string {
-        $tmpPdf = tempnam(sys_get_temp_dir(), 'accta_') . '.pdf';
-        $stream = "BT /F1 12 Tf 100 600 Td ({{ttd}}) Tj 0 -100 Td ({{qr_verifikasi}}) Tj ET";
+    private function createMinimalPdfWithMarkers(array $markers): string {
+        $tmpPdf = tempnam(sys_get_temp_dir(), 'reg_') . '.pdf';
+        $y = 700;
+        $textOps = [];
+        foreach ($markers as $m) {
+            $escaped = str_replace(['\\', '(', ')'], ['\\\\', '\\(', '\\)'], (string) $m);
+            $textOps[] = "1 0 0 1 100 {$y} Tm ({$escaped}) Tj";
+            $y -= 60;
+        }
+        $stream = "BT /F1 12 Tf " . implode(' ', $textOps) . " ET";
         $objs = [
             "1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj\n",
             "2 0 obj << /Type /Pages /Kids [3 0 R] /Count 1 >> endobj\n",
@@ -289,14 +297,17 @@ class LainnyaProposedFlowViewAndRecoveryTest {
         return $tmpPdf;
     }
 
-    private function runAccTaStoreSubmission(array $seed, int $accTaId, string $pdfPath, string $title): void {
+    private function runStoreSubmission(array $seed, string $docTypeId, string $pdfPath, string $title, array $extraPost = []): void {
         $basePath = var_export(BASE_PATH, true);
         $uid = (int) $seed['student_id'];
         $unitId = (int) $seed['prodi_id'];
-        $dosenId = (int) $seed['dosen2_uid'];
         $pdfExport = var_export($pdfPath, true);
         $size = (int) filesize($pdfPath);
-        $titleExport = var_export($title, true);
+        $postExport = var_export(array_merge([
+            'document_type_id' => $docTypeId,
+            'title'            => $title,
+            'declaration'      => '1',
+        ], $extraPost), true);
 
         $script = <<<PHP
 <?php
@@ -331,13 +342,7 @@ namespace {
     \\App\\Helpers\\Session::set('user', ['id' => {$uid}, 'academic_unit_id' => {$unitId}, 'role' => 'mahasiswa']);
     \$token = \\App\\Helpers\\SubmissionIdempotency::issue('mahasiswa');
     \$_SERVER['REQUEST_METHOD'] = 'POST';
-    \$_POST = [
-        'submission_token' => \$token,
-        'document_type_id' => '{$accTaId}',
-        'target_signer_id' => '{$dosenId}',
-        'title'            => {$titleExport},
-        'declaration'      => '1',
-    ];
+    \$_POST = array_merge(['submission_token' => \$token], {$postExport});
     \$_FILES = [
         'document' => [
             'name'     => 'acc-ta.pdf',
@@ -374,6 +379,52 @@ PHP;
         }
     }
 
+    public function testRegularOfficialDocTypeSkAktifViewAndStoreHaveNoRegression(): void {
+        $seed = $this->seedUnitWithStudentAndRecipients();
+
+        // Gunakan SK-AKTIF yang aktif di unit prodi mahasiswa, atau buat jenis pejabat prodi sementara
+        $skAktif = $this->db->query("
+            SELECT id, code, name
+            FROM document_types
+            WHERE code = 'SK-AKTIF' AND is_active = 1
+            LIMIT 1
+        ")->fetch();
+        $this->assertTrue(is_array($skAktif), 'SK-AKTIF aktif harus tersedia di database.');
+        $skAktifId = (int) $skAktif['id'];
+
+        $html = $this->renderCreateViewFor($seed, (string) $skAktifId);
+        $this->assertNotContains('id="proposedFlowSection"', $html, 'SK-AKTIF must not show Usulan Alur builder');
+        $this->assertNotContains('id="lainnyaMarkerGuide"', $html, 'SK-AKTIF must not show Lainnya marker guide');
+        $this->assertContains('Penanda sistem template:', $html, 'SK-AKTIF must show template system markers');
+
+        $requiredMarkers = (new DocumentType())->resolveRequiredMarkers(
+            (new DocumentType())->findActiveTypeForStudent($skAktifId, $seed['prodi_id']) ?? [],
+            $seed['prodi_id']
+        );
+        $pdfPath = $this->createMinimalPdfWithMarkers($requiredMarkers);
+        $title = 'SK Aktif Regression ' . uniqid('', true);
+        $createdDocId = 0;
+        try {
+            $this->runStoreSubmission($seed, (string) $skAktifId, $pdfPath, $title);
+
+            $docStmt = $this->db->prepare("SELECT id, status, route_type, has_letter_number_marker FROM documents WHERE title = :title ORDER BY id DESC LIMIT 1");
+            $docStmt->execute(['title' => $title]);
+            $doc = $docStmt->fetch();
+            $this->assertTrue(is_array($doc), 'Created SK-AKTIF document must exist');
+            $createdDocId = (int) $doc['id'];
+            $this->assertTrue(($doc['status'] ?? '') === 'checking_staff', 'SK-AKTIF status must be checking_staff');
+            $this->assertTrue(($doc['route_type'] ?? '') === 'pejabat', 'SK-AKTIF route_type must be pejabat');
+            $this->assertTrue((int) ($doc['has_letter_number_marker'] ?? 0) === 0, 'SK-AKTIF must not set Lainnya conditional has_letter_number_marker flag');
+        } finally {
+            if ($createdDocId > 0) {
+                \Tests\Support\TestDbCleanup::deleteDocuments($this->db, [$createdDocId]);
+            }
+            if (is_file($pdfPath)) {
+                @unlink($pdfPath);
+            }
+        }
+    }
+
     public function testFileUploadJsSupportsProposedFlowAndNomorSuratNotice(): void {
         $jsPath = __DIR__ . '/../../public/js/file-upload.js';
         $js = file_get_contents($jsPath);
@@ -381,7 +432,9 @@ PHP;
 
         $this->assertContains("data.append('proposed_flow'", $js, 'file-upload.js must send proposed_flow for Lainnya');
         $this->assertContains('revalidateSelectedPdfIfAny', $js, 'file-upload.js must expose revalidateSelectedPdfIfAny');
-        $this->assertContains('has_nomor_surat', $js, 'file-upload.js must handle has_nomor_surat detection');
-        $this->assertContains('{{nomor_surat}}', $js, 'file-upload.js must display {{nomor_surat}} detection notice');
+        $this->assertContains('orphan_markers', $js, 'file-upload.js must render orphan_markers on error');
+        $this->assertContains("isLainnya && state === 'success' && payload.has_nomor_surat", $js, 'file-upload.js must scope {{nomor_surat}} notice to Lainnya + success');
+        $this->assertContains('otomatis menerima Nomor Surat Resmi Program Studi setelah disahkan', $js, 'file-upload.js must use accurate ADR-0021 wording');
+        $this->assertNotContains('Staff TU dapat mengisikan nomor surat resmi', $js, 'file-upload.js must not claim Staff TU fills letter number manually');
     }
 }

@@ -88,8 +88,15 @@ function renderMarkerResult(payload, state) {
     message.textContent = payload.message || payload.error || 'Pemeriksaan penanda selesai.';
     markerBadge.appendChild(message);
 
-    const markers = state === 'error' ? payload.missing : payload.markers;
-    if (Array.isArray(markers) && markers.length > 0) {
+    const missing = Array.isArray(payload.missing) ? payload.missing : [];
+    const orphans = Array.isArray(payload.orphan_markers)
+        ? payload.orphan_markers
+        : (Array.isArray(payload.orphans) ? payload.orphans : []);
+    const markers = state === 'error'
+        ? Array.from(new Set([...missing, ...orphans]))
+        : (Array.isArray(payload.markers) ? payload.markers : []);
+
+    if (markers.length > 0) {
         const markerList = document.createElement('div');
         markerList.style.cssText = 'display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;';
         markers.forEach(marker => {
@@ -101,10 +108,12 @@ function renderMarkerResult(payload, state) {
         markerBadge.appendChild(markerList);
     }
 
-    if (payload.has_nomor_surat) {
+    const typeSelect = document.getElementById('documentTypeSelect');
+    const isLainnya = Boolean(typeSelect && typeSelect.value === 'lainnya');
+    if (isLainnya && state === 'success' && payload.has_nomor_surat) {
         const nomorNotice = document.createElement('p');
         nomorNotice.style.cssText = 'margin:8px 0 0;font-size:13px;font-weight:600;color:#0C7D9E;';
-        nomorNotice.textContent = 'Penanda {{nomor_surat}} terdeteksi — Staff TU dapat mengisikan nomor surat resmi pada dokumen ini.';
+        nomorNotice.textContent = 'Penanda {{nomor_surat}} terdeteksi — dokumen akan otomatis menerima Nomor Surat Resmi Program Studi setelah disahkan.';
         markerBadge.appendChild(nomorNotice);
     }
 }

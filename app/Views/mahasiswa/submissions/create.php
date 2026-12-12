@@ -16,26 +16,7 @@ $isLainnya         = $isDocTypeSelected && ((string) $selectedTypeId === 'lainny
 $isDirectDosen     = $isDocTypeSelected && !$isLainnya && ($selectedType['category'] ?? '') === 'langsung_dosen';
 $isPejabat         = $isDocTypeSelected && !$isLainnya && ($selectedType['category'] ?? '') === 'pejabat';
 
-$initialProposedFlow = [];
-if ($isLainnya && !empty($oldInput['proposed_flow'])) {
-    $rawFlow = $oldInput['proposed_flow'];
-    $decodedFlow = is_string($rawFlow) ? json_decode($rawFlow, true) : (is_array($rawFlow) ? $rawFlow : []);
-    if (is_array($decodedFlow)) {
-        foreach ($decodedFlow as $entry) {
-            if (!is_array($entry)) {
-                continue;
-            }
-            $entryType = strtolower(trim((string) ($entry['type'] ?? '')));
-            if ($entryType === 'structural' && !empty($entry['position_id'])) {
-                $initialProposedFlow[] = ['type' => 'structural', 'position_id' => (int) $entry['position_id']];
-            } elseif ($entryType === 'dosen' && !empty($entry['user_id'])) {
-                $initialProposedFlow[] = ['type' => 'dosen', 'user_id' => (int) $entry['user_id']];
-            } else {
-                $initialProposedFlow[] = ['type' => ''];
-            }
-        }
-    }
-}
+$initialProposedFlow = $initialProposedFlow ?? [];
 if ($isLainnya && empty($initialProposedFlow)) {
     $initialProposedFlow = [['type' => '']];
 }
