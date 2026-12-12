@@ -1,13 +1,28 @@
 <?php
 $user = $user ?? auth_user();
 $fullName = trim((string) ($user['name'] ?? ''));
-$firstName = $fullName !== '' ? explode(' ', $fullName)[0] : 'Aulia';
+$firstName = $fullName !== '' ? explode(' ', $fullName)[0] : 'Dosen';
 $stats = $stats ?? ['signature' => 0, 'approval' => 0, 'students' => 0, 'completed' => 0];
 $documents = $documents ?? [];
 $olderCount = (int) ($olderCount ?? 0);
+$signatureCount = (int) ($stats['signature'] ?? 0);
+$approvalCount = (int) ($stats['approval'] ?? 0);
+$studentCount = (int) ($stats['students'] ?? 0);
+$primaryActionCount = $signatureCount + $approvalCount;
+$primaryActionUrl = ($signatureCount === 0 && $approvalCount > 0)
+    ? '/dosen/perlu-tindakan/acc'
+    : '/dosen/perlu-tindakan/tanda-tangan';
+$defaultQueueUrl = $signatureCount > 0
+    ? '/dosen/perlu-tindakan/tanda-tangan'
+    : ($approvalCount > 0
+        ? '/dosen/perlu-tindakan/acc'
+        : ($studentCount > 0 ? '/dosen/perlu-tindakan/dari-mahasiswa' : '/dosen/perlu-tindakan/tanda-tangan'));
+$oldestDocumentUrl = (!empty($documents) && !empty($documents[0]['action_url']))
+    ? (string) $documents[0]['action_url']
+    : $defaultQueueUrl;
 $quickActions = [
-    ['url' => '/dosen/perlu-tindakan/tanda-tangan', 'label' => 'Saya ingin menandatangani atau menyetujui dokumen', 'count' => (int) $stats['signature'], 'icon' => 'pen'],
-    ['url' => '/dosen/perlu-tindakan/dari-mahasiswa', 'label' => 'Saya ingin meninjau dokumen dari mahasiswa', 'count' => (int) $stats['students'], 'icon' => 'cap'],
+    ['url' => $primaryActionUrl, 'label' => 'Saya ingin menandatangani atau menyetujui dokumen', 'count' => $primaryActionCount, 'icon' => 'pen'],
+    ['url' => '/dosen/perlu-tindakan/dari-mahasiswa', 'label' => 'Saya ingin meninjau dokumen dari mahasiswa', 'count' => $studentCount, 'icon' => 'cap'],
     ['url' => '/dosen/minta-surat', 'label' => 'Saya ingin meminta dibuatkan surat', 'count' => null, 'icon' => 'file'],
 ];
 $statCards = [
@@ -51,7 +66,7 @@ $statCards = [
         <div class="dosen-dashboard-warning" role="status">
             <span aria-hidden="true">!</span>
             <span><?= $olderCount ?> dokumen sudah menunggu lebih dari 2 hari.</span>
-            <a href="<?= e(base_url('/dosen/perlu-tindakan/tanda-tangan')) ?>">Lihat dokumen terlama <span aria-hidden="true">→</span></a>
+            <a href="<?= e(base_url($oldestDocumentUrl)) ?>">Lihat dokumen terlama <span aria-hidden="true">→</span></a>
         </div>
     <?php endif; ?>
 
@@ -80,7 +95,7 @@ $statCards = [
     <section class="dosen-waiting-card">
         <div class="dosen-waiting-header">
             <h2>Menunggu Anda <span class="dosen-waiting-dot" aria-hidden="true"></span></h2>
-            <a href="<?= e(base_url('/dosen/perlu-tindakan/tanda-tangan')) ?>">Lihat semua</a>
+            <a href="<?= e(base_url($defaultQueueUrl)) ?>">Lihat semua</a>
         </div>
 
         <?php if ($documents === []): ?>

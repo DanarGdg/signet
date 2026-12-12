@@ -260,6 +260,9 @@
             var pendingAction = pinForm.querySelector('[name="action"]');
             if (pendingAction && pendingAction.value === 'sign') modalParam = 'signature-preview';
         }
+        if (modalParam === 'signature-preview' && !document.getElementById('dptd-signature-preview') && document.getElementById('dptd-confirm')) {
+            modalParam = 'confirm';
+        }
         if (modalParam && document.getElementById('dptd-' + modalParam)) {
             openModal(modalParam);
             if (window.history && window.history.replaceState) {

@@ -10,10 +10,11 @@ $documentNumber = $request['document_number'] ?? ($request['related_submission_c
 $signedDateRaw = $request['sent_at'] ?? ($request['updated_at'] ?? ($request['created_at'] ?? null));
 $signedDateLabel = !empty($signedDateRaw) ? date('j M Y', strtotime($signedDateRaw)) : '-';
 $signedByInfo = $request['signed_by_info'] ?? ((!empty($request['signer_role']) ? $request['signer_role'] : 'Pejabat') . ' · ' . $signedDateLabel);
-$staffName = $request['assigned_staff_name'] ?? 'Nadia Putri';
+$staffName = !empty($request['assigned_staff_name']) ? (string) $request['assigned_staff_name'] : 'Staff TU';
 $signerRole = $request['signer_role'] ?? 'Biar Staff TU yang menentukan';
 $attachments = $request['attachments'] ?? [];
 $requesterName = $request['requester_name'] ?? ($user['name'] ?? 'Dosen');
+[$step1State, $step2State, $step3State, $step4State] = \App\Models\PermintaanDosen::resolveStepperStates($status);
 ?>
 
 <div style="display: flex; flex-direction: column; gap: 20px; font-family: 'DM Sans', sans-serif;">
@@ -156,7 +157,7 @@ $requesterName = $request['requester_name'] ?? ($user['name'] ?? 'Dosen');
                     <div class="minta-surat-kv-row">
                         <span class="minta-surat-kv-label">Ditujukan ke</span>
                         <span style="font-size: 16px; font-weight: 500; color: #0B1F3A; text-align: right;">
-                            <?= e($request['directed_to'] ?? 'Admin Prodi Teknik Informatika') ?>
+                            <?= e(!empty($request['directed_to']) ? $request['directed_to'] : 'Staff TU') ?>
                         </span>
                     </div>
 
@@ -270,23 +271,16 @@ $requesterName = $request['requester_name'] ?? ($user['name'] ?? 'Dosen');
                 <div style="display: flex; flex-direction: column;">
 
                     <!-- STEP 1: Diminta -->
-                    <div style="display: flex; gap: 15px;">
+                    <div data-step="1" data-state="<?= e($step1State) ?>" style="display: flex; gap: 15px;">
                         <div style="display: flex; flex-direction: column; align-items: center; width: 28px;">
-                            <?php if ($status === 'baru'): ?>
-                                <!-- Active Stepper Indicator: Teal Fill + Gold Border + White Dot (Figma #531:3883) -->
-                                <div style="width: 28px; height: 28px; border-radius: 9999px; background: #0C7D9E; border: 3px solid #FFCC00; display: flex; align-items: center; justify-content: center; box-shadow: 0 1px 2px rgba(0,0,0,0.05); flex-shrink: 0; z-index: 2;">
-                                    <div style="width: 6px; height: 6px; border-radius: 9999px; background: #FFFFFF;"></div>
-                                </div>
-                            <?php else: ?>
-                                <!-- Completed: Teal Fill + White Checkmark (icon_stepper_check_533_4267.svg) -->
-                                <div style="width: 28px; height: 28px; border-radius: 9999px; background: #0C7D9E; border: 3px solid #0C7D9E; display: flex; align-items: center; justify-content: center; flex-shrink: 0; z-index: 2;">
-                                    <svg width="14" height="10" viewBox="0 0 14 10" fill="none" xmlns="http://www.w3.org/2000/svg">
-                                        <path d="M4.89571 10L0 5.25988L1.22393 4.07484L4.89571 7.62994L12.7761 0L14 1.18503L4.89571 10Z" fill="white"/>
-                                    </svg>
-                                </div>
-                            <?php endif; ?>
+                            <!-- Completed: Teal Fill + White Checkmark -->
+                            <div style="width: 28px; height: 28px; border-radius: 9999px; background: #0C7D9E; border: 3px solid #0C7D9E; display: flex; align-items: center; justify-content: center; flex-shrink: 0; z-index: 2;">
+                                <svg width="14" height="10" viewBox="0 0 14 10" fill="none" xmlns="http://www.w3.org/2000/svg">
+                                    <path d="M4.89571 10L0 5.25988L1.22393 4.07484L4.89571 7.62994L12.7761 0L14 1.18503L4.89571 10Z" fill="white"/>
+                                </svg>
+                            </div>
                             <!-- Vertical Line to Step 2 -->
-                            <div style="width: 2px; height: 54px; background: <?= in_array($status, ['diproses', 'menunggu_info', 'selesai', 'dialihkan', 'ditolak']) ? '#0C7D9E' : '#E2E8F0' ?>;"></div>
+                            <div style="width: 2px; height: 54px; background: <?= ($step2State === 'completed') ? '#0C7D9E' : (($step2State === 'rejected') ? '#FFDAD6' : '#E2E8F0') ?>;"></div>
                         </div>
 
                         <div style="display: flex; flex-direction: column; gap: 4px; padding-top: 2px; padding-bottom: 24px;">
@@ -300,47 +294,47 @@ $requesterName = $request['requester_name'] ?? ($user['name'] ?? 'Dosen');
                     </div>
 
                     <!-- STEP 2: Diperiksa TU -->
-                    <div style="display: flex; gap: 15px;">
+                    <div data-step="2" data-state="<?= e($step2State) ?>" style="display: flex; gap: 15px;">
                         <div style="display: flex; flex-direction: column; align-items: center; width: 28px;">
-                            <?php if ($status === 'baru'): ?>
-                                <!-- Pending: Number 2, gray border -->
-                                <div style="width: 28px; height: 28px; border-radius: 9999px; background: #FFFFFF; border: 2px solid #CBD5E1; display: flex; align-items: center; justify-content: center; flex-shrink: 0; z-index: 2; font-family: 'DM Sans', sans-serif; font-size: 14px; font-weight: 500; color: #64748B;">
-                                    2
-                                </div>
-                            <?php elseif ($status === 'diproses'): ?>
+                            <?php if ($step2State === 'active'): ?>
                                 <!-- Active: Teal Fill + Gold Border + White Dot -->
                                 <div style="width: 28px; height: 28px; border-radius: 9999px; background: #0C7D9E; border: 3px solid #FFCC00; display: flex; align-items: center; justify-content: center; box-shadow: 0 1px 2px rgba(0,0,0,0.05); flex-shrink: 0; z-index: 2;">
                                     <div style="width: 6px; height: 6px; border-radius: 9999px; background: #FFFFFF;"></div>
                                 </div>
-                            <?php elseif ($status === 'menunggu_info'): ?>
+                            <?php elseif ($step2State === 'warning'): ?>
                                 <!-- Warning: Orange Fill + Yellow Border -->
                                 <div style="width: 28px; height: 28px; border-radius: 9999px; background: #EA580C; border: 3px solid #FED7AA; display: flex; align-items: center; justify-content: center; box-shadow: 0 1px 2px rgba(0,0,0,0.05); flex-shrink: 0; z-index: 2;">
                                     <div style="width: 6px; height: 6px; border-radius: 9999px; background: #FFFFFF;"></div>
                                 </div>
-                            <?php elseif ($status === 'selesai'): ?>
+                            <?php elseif ($step2State === 'completed'): ?>
                                 <!-- Completed: Teal Check -->
                                 <div style="width: 28px; height: 28px; border-radius: 9999px; background: #0C7D9E; border: 3px solid #0C7D9E; display: flex; align-items: center; justify-content: center; flex-shrink: 0; z-index: 2;">
                                     <svg width="14" height="10" viewBox="0 0 14 10" fill="none" xmlns="http://www.w3.org/2000/svg">
                                         <path d="M4.89571 10L0 5.25988L1.22393 4.07484L4.89571 7.62994L12.7761 0L14 1.18503L4.89571 10Z" fill="white"/>
                                     </svg>
                                 </div>
-                            <?php elseif ($status === 'dialihkan' || $status === 'ditolak'): ?>
-                                <!-- Rejected: Red Circle + X (icon_reject_step_x_535_5043.svg) -->
+                            <?php elseif ($step2State === 'rejected'): ?>
+                                <!-- Rejected: Red Circle + X -->
                                 <div style="width: 28px; height: 28px; border-radius: 9999px; background: #DC2626; border: 3px solid #DC2626; display: flex; align-items: center; justify-content: center; flex-shrink: 0; z-index: 2;">
                                     <svg width="10" height="10" viewBox="0 0 14 14" fill="none" xmlns="http://www.w3.org/2000/svg">
                                         <path d="M1 1L13 13M13 1L1 13" stroke="white" stroke-width="2.2" stroke-linecap="round"/>
                                     </svg>
                                 </div>
+                            <?php else: ?>
+                                <!-- Pending: Number 2, gray border -->
+                                <div style="width: 28px; height: 28px; border-radius: 9999px; background: #FFFFFF; border: 2px solid #CBD5E1; display: flex; align-items: center; justify-content: center; flex-shrink: 0; z-index: 2; font-family: 'DM Sans', sans-serif; font-size: 14px; font-weight: 500; color: #64748B;">
+                                    2
+                                </div>
                             <?php endif; ?>
                             <!-- Vertical Line to Step 3 -->
-                            <div style="width: 2px; height: 54px; background: <?= ($status === 'selesai') ? '#0C7D9E' : '#E2E8F0' ?>;"></div>
+                            <div style="width: 2px; height: 54px; background: <?= ($step3State === 'completed') ? '#0C7D9E' : '#E2E8F0' ?>;"></div>
                         </div>
 
                         <div style="display: flex; flex-direction: column; gap: 4px; padding-top: 2px; padding-bottom: 24px;">
-                            <span style="font-family: 'DM Sans', sans-serif; font-size: 16px; font-weight: 700; color: <?= ($status === 'dialihkan' || $status === 'ditolak') ? '#DC2626' : '#0B1F3A' ?>; line-height: 20px;">
-                                Diperiksa TU
+                            <span style="font-family: 'DM Sans', sans-serif; font-size: 16px; font-weight: 700; color: <?= ($step2State === 'rejected') ? '#DC2626' : '#0B1F3A' ?>; line-height: 20px;">
+                                Diproses TU
                             </span>
-                            <span style="font-family: 'DM Sans', sans-serif; font-size: 14px; color: <?= ($status === 'dialihkan' || $status === 'ditolak') ? '#DC2626' : '#5B6B82' ?>; line-height: 18px;">
+                            <span style="font-family: 'DM Sans', sans-serif; font-size: 14px; color: <?= ($step2State === 'rejected') ? '#DC2626' : '#5B6B82' ?>; line-height: 18px;">
                                 <?php if ($status === 'baru'): ?>
                                     Menunggu Penugasan Staff TU
                                 <?php elseif ($status === 'diproses'): ?>
@@ -357,14 +351,19 @@ $requesterName = $request['requester_name'] ?? ($user['name'] ?? 'Dosen');
                     </div>
 
                     <!-- STEP 3: Surat Diajukan -->
-                    <div style="display: flex; gap: 15px;">
+                    <div data-step="3" data-state="<?= e($step3State) ?>" style="display: flex; gap: 15px;">
                         <div style="display: flex; flex-direction: column; align-items: center; width: 28px;">
-                            <?php if ($status === 'selesai'): ?>
+                            <?php if ($step3State === 'completed'): ?>
                                 <!-- Completed: Teal Check -->
                                 <div style="width: 28px; height: 28px; border-radius: 9999px; background: #0C7D9E; border: 3px solid #0C7D9E; display: flex; align-items: center; justify-content: center; flex-shrink: 0; z-index: 2;">
                                     <svg width="14" height="10" viewBox="0 0 14 10" fill="none" xmlns="http://www.w3.org/2000/svg">
                                         <path d="M4.89571 10L0 5.25988L1.22393 4.07484L4.89571 7.62994L12.7761 0L14 1.18503L4.89571 10Z" fill="white"/>
                                     </svg>
+                                </div>
+                            <?php elseif ($step3State === 'active'): ?>
+                                <!-- Active: Teal Fill + Gold Border + White Dot -->
+                                <div style="width: 28px; height: 28px; border-radius: 9999px; background: #0C7D9E; border: 3px solid #FFCC00; display: flex; align-items: center; justify-content: center; box-shadow: 0 1px 2px rgba(0,0,0,0.05); flex-shrink: 0; z-index: 2;">
+                                    <div style="width: 6px; height: 6px; border-radius: 9999px; background: #FFFFFF;"></div>
                                 </div>
                             <?php else: ?>
                                 <!-- Pending: Number 3, gray border -->
@@ -373,7 +372,7 @@ $requesterName = $request['requester_name'] ?? ($user['name'] ?? 'Dosen');
                                 </div>
                             <?php endif; ?>
                             <!-- Vertical Line to Step 4 -->
-                            <div style="width: 2px; height: 54px; background: <?= ($status === 'selesai') ? '#0C7D9E' : '#E2E8F0' ?>;"></div>
+                            <div style="width: 2px; height: 54px; background: <?= ($step4State === 'completed') ? '#0C7D9E' : '#E2E8F0' ?>;"></div>
                         </div>
 
                         <div style="display: flex; flex-direction: column; gap: 4px; padding-top: 2px; padding-bottom: 24px;">
@@ -383,8 +382,10 @@ $requesterName = $request['requester_name'] ?? ($user['name'] ?? 'Dosen');
                             <span style="font-family: 'DM Sans', sans-serif; font-size: 14px; color: #5B6B82; line-height: 18px;">
                                 <?php if ($status === 'selesai'): ?>
                                     Ditandatangani <?= e($signedByInfo) ?>
+                                <?php elseif ($status === 'diproses'): ?>
+                                    Sedang dalam alur persetujuan &amp; penandatanganan pejabat
                                 <?php elseif ($status === 'dialihkan' || $status === 'ditolak'): ?>
-                                    Menunggu
+                                    Dihentikan
                                 <?php else: ?>
                                     Ditandatangani pejabat bila diperlukan
                                 <?php endif; ?>
@@ -393,9 +394,9 @@ $requesterName = $request['requester_name'] ?? ($user['name'] ?? 'Dosen');
                     </div>
 
                     <!-- STEP 4: Terkirim ke Anda -->
-                    <div style="display: flex; gap: 15px;">
+                    <div data-step="4" data-state="<?= e($step4State) ?>" style="display: flex; gap: 15px;">
                         <div style="display: flex; flex-direction: column; align-items: center; width: 28px;">
-                            <?php if ($status === 'selesai'): ?>
+                            <?php if ($step4State === 'completed'): ?>
                                 <!-- Completed: Teal Check -->
                                 <div style="width: 28px; height: 28px; border-radius: 9999px; background: #0C7D9E; border: 3px solid #0C7D9E; display: flex; align-items: center; justify-content: center; flex-shrink: 0; z-index: 2;">
                                     <svg width="14" height="10" viewBox="0 0 14 10" fill="none" xmlns="http://www.w3.org/2000/svg">

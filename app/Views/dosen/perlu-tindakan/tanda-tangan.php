@@ -65,8 +65,8 @@ foreach ($groups as $group) {
     <?php
         $modalContext = 'signature';
         $userRoleName = is_array($user ?? null)
-            ? ($user['lecturer_position'] ?? $user['role_title'] ?? $user['role_name'] ?? 'Ketua Program Studi Teknik Informatika')
-            : (is_object($user ?? null) ? ($user->lecturer_position ?? $user->role_title ?? $user->role_name ?? 'Ketua Program Studi Teknik Informatika') : 'Ketua Program Studi Teknik Informatika');
+            ? ($user['lecturer_position'] ?? $user['role_title'] ?? $user['role_name'] ?? 'Dosen')
+            : (is_object($user ?? null) ? ($user->lecturer_position ?? $user->role_title ?? $user->role_name ?? 'Dosen') : 'Dosen');
         include BASE_PATH . '/app/Views/components/modal-tanda-tangan-massal.php';
     ?>
 <?php endif; ?>

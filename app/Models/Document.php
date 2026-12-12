@@ -2255,7 +2255,10 @@ class Document extends Model {
                 sig.document_id,
                 'signed' AS action_type,
                 'Ditandatangani' AS action_label,
-                COALESCE(das.role_label, 'Pejabat') AS role_name,
+                CASE
+                    WHEN sig.signature_type = 'self_sign' THEN 'Tanda Tangan Mandiri'
+                    ELSE COALESCE(das.role_label, 'Pejabat')
+                END AS role_name,
                 sig.signed_at AS action_time,
                 sig.signed_at AS sort_time
             FROM signatures sig
@@ -2324,12 +2327,16 @@ class Document extends Model {
                 OR d.letter_number ILIKE :kw3 
                 OR s.name ILIKE :kw4 
                 OR s.nim ILIKE :kw5
+                OR l.name ILIKE :kw6
+                OR l.nip ILIKE :kw7
             )";
             $params['kw1'] = $kw;
             $params['kw2'] = $kw;
             $params['kw3'] = $kw;
             $params['kw4'] = $kw;
             $params['kw5'] = $kw;
+            $params['kw6'] = $kw;
+            $params['kw7'] = $kw;
         }
 
         $whereSql = !empty($whereConditions) ? 'WHERE ' . implode(' AND ', $whereConditions) : '';
@@ -2365,17 +2372,22 @@ class Document extends Model {
                 d.title AS document_title,
                 d.letter_number,
                 d.file_path,
+                d.route_type,
                 d.status AS document_status,
                 COALESCE(s.name, l.name, u_app.email, 'Pemohon') AS requester_name,
                 COALESCE(s.nim, l.nip, '-') AS requester_nim,
-                COALESCE(au.name, 'Teknik Informatika') AS prodi_name,
+                COALESCE(au.name, au_s.name, au_l.name, '-') AS prodi_name,
                 CASE 
-                    WHEN s.class_name IS NOT NULL THEN CONCAT('TI - ', s.class_name)
-                    ELSE 'TI - Umum'
+                    WHEN s.class_name IS NOT NULL AND TRIM(s.class_name) != '' AND s.semester IS NOT NULL THEN CONCAT('Smt ', s.semester, ' · ', TRIM(s.class_name))
+                    WHEN s.class_name IS NOT NULL AND TRIM(s.class_name) != '' THEN TRIM(s.class_name)
+                    ELSE '-'
                 END AS semester_class,
                 t.action_type,
                 t.action_label,
-                t.role_name,
+                CASE
+                    WHEN d.route_type = 'tanda_tangan_mandiri' THEN 'Tanda Tangan Mandiri'
+                    ELSE t.role_name
+                END AS role_name,
                 t.action_time,
                 t.sort_time
             FROM ({$subquery}) t
@@ -2384,6 +2396,8 @@ class Document extends Model {
             LEFT JOIN students s ON d.applicant_user_id = s.user_id
             LEFT JOIN lecturers l ON d.applicant_user_id = l.user_id
             LEFT JOIN academic_units au ON d.applicant_academic_unit_id = au.id
+            LEFT JOIN academic_units au_s ON s.academic_unit_id = au_s.id
+            LEFT JOIN academic_units au_l ON l.academic_unit_id = au_l.id
             {$whereSql}
             ORDER BY t.sort_time DESC
             LIMIT :per_page OFFSET :offset

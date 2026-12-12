@@ -162,6 +162,24 @@ class PermintaanDosen extends Model {
     }
 
     /**
+     * Memetakan status Tiket Permintaan Dosen ke status 4 tahap stepper
+     * (1: Diminta, 2: Diproses TU, 3: Surat Diajukan, 4: Terkirim ke Anda)
+     * secara konsisten antara halaman daftar dan detail.
+     *
+     * @return array{0: string, 1: string, 2: string, 3: string}
+     */
+    public static function resolveStepperStates(?string $status): array {
+        $normalized = strtolower(trim((string) ($status ?? 'baru')));
+        return match ($normalized) {
+            'selesai'                => ['completed', 'completed', 'completed', 'completed'],
+            'diproses'               => ['completed', 'completed', 'active', 'pending'],
+            'menunggu_info'          => ['completed', 'warning', 'pending', 'pending'],
+            'dialihkan', 'ditolak'   => ['completed', 'rejected', 'pending', 'pending'],
+            default                  => ['completed', 'active', 'pending', 'pending'],
+        };
+    }
+
+    /**
      * Memeriksa apakah tiket sudah tertaut ke dokumen resmi yang masih berjalan atau telah disahkan
      * (bukan withdrawn/rejected), sehingga tidak boleh ditimpa dengan dokumen resmi baru.
      *

@@ -89,6 +89,15 @@
 
     if (!search || !roleSelect || !sortSelect) return;
 
+    var baseUrlMeta = document.querySelector('meta[name="base-url"]');
+    var appBaseUrl = baseUrlMeta ? String(baseUrlMeta.getAttribute('content') || '').replace(/\/+$/, '') : '';
+
+    function withBaseUrl(path) {
+        var cleanPath = String(path || '');
+        if (!cleanPath.startsWith('/')) cleanPath = '/' + cleanPath;
+        return appBaseUrl + cleanPath;
+    }
+
     function escapeHtml(str) {
         if (!str) return '';
         return String(str)
@@ -213,6 +222,12 @@
             || v.indexOf('kepala prodi') !== -1
         ) {
             return 'kaprodi';
+        }
+        if (
+            v.indexOf('sekjur') !== -1
+            || v.indexOf('sekretaris jurusan') !== -1
+        ) {
+            return 'sekjur';
         }
         if (
             v.indexOf('kajur') !== -1
@@ -403,7 +418,7 @@
                     '<div class="dpt-modal-doc-right">' +
                         '<span class="dpt-modal-doc-meta">' + escapeHtml(applicantMetaShort) + '</span>' +
                         '<span class="dpt-modal-doc-code">' + escapeHtml(doc.code) + '</span>' +
-                        '<a href="/dosen/perlu-tindakan/dokumen/' + escapeHtml(doc.id) + '" target="_blank" class="dpt-modal-doc-view" title="Lihat detail dokumen">' +
+                        '<a href="' + escapeHtml(withBaseUrl('/dosen/perlu-tindakan/dokumen/' + doc.id)) + '" target="_blank" class="dpt-modal-doc-view" title="Lihat detail dokumen">' +
                             '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>' +
                             '<span>Lihat</span>' +
                         '</a>' +
@@ -462,7 +477,7 @@
     function submitMassToServer(documentIds, pin) {
         var csrfMeta = document.querySelector('meta[name="csrf-token"]');
         var csrfToken = csrfMeta ? csrfMeta.getAttribute('content') : '';
-        return fetch('/dosen/perlu-tindakan/massal', {
+        return fetch(withBaseUrl('/dosen/perlu-tindakan/massal'), {
             method: 'POST',
             headers: {
                 'Content-Type': 'application/json',
@@ -642,11 +657,13 @@
                     }
                 });
 
+                var summaryMessage = result.data.summary_message || '';
+
                 if (procProgressFill) procProgressFill.style.width = '100%';
                 processingTimer = setTimeout(function () {
                     modalOverlay.removeAttribute('data-backdrop-static');
                     if (lastFailedDocs.length === 0) {
-                        showSuccessState(lastSuccessfulDocs);
+                        showSuccessState(lastSuccessfulDocs, summaryMessage);
                     } else {
                         showFailureState(lastSuccessfulDocs, lastFailedDocs);
                     }
@@ -667,7 +684,7 @@
     /**
      * Tampilkan State 3: Berhasil (Frame 5).
      */
-    function showSuccessState(successfulDocs) {
+    function showSuccessState(successfulDocs, summaryMessage) {
         activeModalState = 'success';
 
         if (stateConfirm) stateConfirm.hidden = true;
@@ -679,8 +696,11 @@
 
         var count = successfulDocs.length;
         var titleText = (count === 1) ? '1 Dokumen berhasil ' + actionDone : count + ' Dokumen berhasil ' + actionDone;
+        var defaultSubtitle = isAccContext
+            ? 'Dokumen diteruskan ke tahap berikutnya.'
+            : 'Dokumen telah selesai ditandatangani dan siap diunduh.';
         if (successTitle) successTitle.textContent = titleText;
-        if (successSubtitle) successSubtitle.textContent = 'Dokumen diteruskan ke tahap berikutnya';
+        if (successSubtitle) successSubtitle.textContent = summaryMessage || defaultSubtitle;
         if (successTimestamp) successTimestamp.textContent = actionDoneLabel + ' ' + getFormattedCurrentDate();
 
         if (successDoneBtn) successDoneBtn.focus();
