@@ -212,6 +212,7 @@
 
 .activity-search-input {
     width: 100%;
+    box-sizing: border-box;
     padding: 10px 16px 10px 40px;
     border: 1px solid var(--stroke, #DDE3EC);
     border-radius: 4px;

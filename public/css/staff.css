@@ -882,6 +882,7 @@
     left: 0;
     width: 100vw;
     height: 100vh;
+    height: 100dvh;
     background: rgba(15, 23, 42, 0.65);
     z-index: 2000;
     display: none;
@@ -2631,7 +2632,6 @@ body.modal-open #docIframeContainer {
     }
 
     .staff-decision-bar-sticky {
-        left: 0;
         padding: 14px 20px;
     }
 
@@ -4142,12 +4142,115 @@ body.modal-open #docIframeContainer {
 /* ============================================================================
    Issue 11: Staff TU Beranda & Antrean Dokumen Responsive (<=992px, <=768px, <=576px)
    ============================================================================ */
+/* ==========================================================================
+   Buku Besar Arsip & Permintaan Dosen Container + Filter Controls
+   ========================================================================== */
+.staff-padded-page {
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 24px 20px;
+    box-sizing: border-box;
+}
+
+.permintaan-filter-form {
+    display: flex;
+    gap: 12px;
+    width: 100%;
+    margin: 0;
+    flex-wrap: wrap;
+    align-items: center;
+}
+
+.permintaan-filter-search {
+    flex: 1 1 260px;
+    min-width: 0;
+    position: relative;
+}
+
+.permintaan-filter-select {
+    min-width: 170px;
+}
+
+.permintaan-filter-target {
+    display: inline-flex;
+    align-items: center;
+    padding: 3px;
+    border: 1px solid #DDE3EC;
+    border-radius: 6px;
+    background: #F8FAFC;
+    gap: 4px;
+    max-width: 100%;
+    box-sizing: border-box;
+}
+
+.permintaan-scope-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 12px;
+    border-radius: 4px;
+    font-size: 13px;
+    font-weight: 600;
+    text-decoration: none;
+    white-space: nowrap;
+    color: #475569;
+    background: transparent;
+}
+
+.permintaan-scope-btn.is-active {
+    background: #0C7D9E;
+    color: #FFFFFF;
+}
+
+.permintaan-scope-count {
+    font-size: 11px;
+    font-weight: 600;
+    padding: 1px 6px;
+    border-radius: 10px;
+    background: #E2E8F0;
+    color: #475569;
+}
+
+.permintaan-scope-btn.is-active .permintaan-scope-count {
+    background: rgba(255, 255, 255, 0.25);
+    color: #FFFFFF;
+}
+
 .staff-quick-action-grid {
     display: grid;
     grid-template-columns: repeat(3, 1fr);
 }
 
 @media (max-width: 992px) {
+    /* ==========================================================================
+   Buku Besar Arsip & Permintaan Dosen Container + Filter Controls
+   ========================================================================== */
+.staff-padded-page {
+        padding: 0;
+    }
+
+    .staff-decision-bar-sticky {
+        left: 0;
+    }
+
+    .permintaan-filter-search,
+    .permintaan-filter-select,
+    .permintaan-filter-target {
+        width: 100%;
+        flex: 1 1 100%;
+        min-width: 0;
+    }
+
+    .permintaan-filter-target {
+        display: flex;
+        flex-wrap: wrap;
+    }
+
+    .permintaan-scope-btn {
+        flex: 1 1 auto;
+        justify-content: center;
+    }
+
     .staff-quick-action-grid {
         grid-template-columns: repeat(2, 1fr);
     }
@@ -4228,9 +4331,9 @@ body.modal-open #docIframeContainer {
 
     .doc-iframe-container-full,
     .doc-preview-iframe-full {
-        height: 460px;
-        min-height: 420px;
-        max-height: 500px;
+        height: clamp(320px, 55dvh, 460px);
+        min-height: 320px;
+        max-height: 460px;
     }
 
     .staff-decision-bar-sticky {
@@ -4299,6 +4402,24 @@ body.modal-open #docIframeContainer {
 }
 
 @media (max-width: 576px) {
+    .staff-modal-backdrop {
+        padding: 12px;
+    }
+
+    .doc-iframe-container-full,
+    .doc-preview-iframe-full {
+        height: clamp(280px, 50dvh, 400px);
+        min-height: 280px;
+        max-height: 420px;
+    }
+
+    .permintaan-scope-btn {
+        white-space: normal;
+        text-align: center;
+        padding: 6px 10px;
+        font-size: 12.5px;
+    }
+
     .staff-quick-action-grid {
         grid-template-columns: 1fr;
     }

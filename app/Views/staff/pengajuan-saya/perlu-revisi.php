@@ -55,7 +55,7 @@ $currentOwner  = $currentOwner ?? 'all';
             <?php foreach ($documents as $doc): ?>
                 <div class="revision-card">
                     <!-- Judul, badge, dan meta -->
-                    <div style="display: flex; align-items: flex-start; justify-content: space-between; gap: 16px;">
+                    <div style="display: flex; align-items: flex-start; justify-content: space-between; gap: 12px 16px; flex-wrap: wrap;">
                         <div style="min-width: 0;">
                             <?php if (!empty($doc['mass'])): ?>
                                 <span style="display: inline-block; margin-bottom: 6px; padding: 2px 8px; border-radius: 4px; font-size: 12px; font-weight: 600; background: #0C7D9E; color: #fff; white-space: nowrap;">Pengajuan Massal</span><br>

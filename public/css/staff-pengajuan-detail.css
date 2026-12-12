@@ -234,15 +234,78 @@
 }
 
 @media (max-width: 768px) {
+    .spd-preview {
+        height: clamp(320px, 55dvh, 460px);
+    }
     .spd-preview-actions {
         display: flex;
     }
     .spd-preview-frame {
-        min-height: 360px;
+        min-height: 0;
+        height: 100%;
     }
 }
 
 @media (max-width: 576px) {
+    .spd-header {
+        gap: 14px;
+    }
+    .spd-header-main {
+        flex: 1 1 100%;
+    }
+    .spd-title {
+        font-size: 22px;
+        line-height: 1.25;
+        margin-bottom: 10px;
+    }
+    .spd-meta {
+        gap: 6px 8px;
+    }
+    .spd-meta-text {
+        font-size: 14px;
+    }
+    .spd-code {
+        font-size: 13px;
+        padding: 3px 8px;
+    }
+    .spd-actions {
+        width: 100%;
+        gap: 8px;
+    }
+    .spd-actions .spd-btn {
+        flex: 1 1 auto;
+        height: 42px;
+        padding: 0 14px;
+        font-size: 14px;
+    }
+    .spd-card {
+        padding: 16px;
+    }
+    .spd-card-title {
+        font-size: 18px;
+        line-height: 24px;
+    }
+    .spd-card-title--sm {
+        font-size: 17px;
+        line-height: 22px;
+    }
+    .spd-file-meta {
+        flex-wrap: wrap;
+        word-break: break-word;
+        font-size: 13px;
+    }
+    .spd-preview {
+        height: clamp(260px, 48dvh, 380px);
+    }
+    .spd-toolbar {
+        gap: 10px;
+    }
+    .spd-pager {
+        width: 100%;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 8px;
+    }
     .spd-info-row {
         flex-direction: column;
         align-items: flex-start;
@@ -253,8 +316,29 @@
     .spd-info-placeholder {
         text-align: left;
     }
-    .spd-preview-frame {
-        min-height: 280px;
+    .spd-info-chip {
+        white-space: normal;
+        word-break: break-word;
+    }
+    .spd-badge {
+        white-space: normal;
+        font-size: 13px;
+    }
+    .spd-step {
+        flex-wrap: wrap;
+        gap: 6px 12px;
+    }
+    .spd-step-main {
+        flex: 1 1 100%;
+    }
+    .spd-step-date,
+    .spd-step-wait {
+        white-space: normal;
+        padding-left: 46px;
+        font-size: 13px;
+    }
+    .spd-withdrawn-date {
+        white-space: normal;
     }
     .spd-preview-actions > a {
         flex: 1 1 0;

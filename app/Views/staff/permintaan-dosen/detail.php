@@ -90,7 +90,7 @@ $targetUnitDisplay = $targetUnitNameRaw !== ''
 $attachments = $item['attachments'] ?? [];
 ?>
 
-<div class="staff-queue-container" style="max-width: 1200px; margin: 0 auto; padding: 24px 20px;">
+<div class="staff-queue-container staff-padded-page">
     <!-- Header Section with Back Button -->
     <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 24px; flex-wrap: wrap; gap: 16px;">
         <div>

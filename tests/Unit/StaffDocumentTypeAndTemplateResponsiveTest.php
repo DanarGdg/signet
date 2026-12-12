@@ -14,6 +14,7 @@ class StaffDocumentTypeAndTemplateResponsiveTest
             'testTemplateSuratListUsesTableResponsive',
             'testStaffCssHasResponsiveRulesForJenisDokumenAndRouteBuilder',
             'testStaffCssHasResponsiveRulesForTemplateSuratAndVersions',
+            'testTemplateStackedCardsAndBottomSheetModalsPreserved',
         ];
 
         foreach ($methods as $method) {
@@ -74,6 +75,27 @@ class StaffDocumentTypeAndTemplateResponsiveTest
             if (!str_contains($responsiveTail, $selector)) {
                 throw new \RuntimeException("staff.css responsive breakpoints must handle {$selector}");
             }
+        }
+    }
+
+    public function testTemplateStackedCardsAndBottomSheetModalsPreserved(): void
+    {
+        $baseDir = dirname(__DIR__, 2);
+
+        $templateIndex = file_get_contents($baseDir . '/app/Views/staff/templates/index.php');
+        if ($templateIndex === false) {
+            throw new \RuntimeException('staff/templates/index.php must exist');
+        }
+        if (!str_contains($templateIndex, '.staff-templates-table tbody tr') || !str_contains($templateIndex, 'align-items: flex-end !important')) {
+            throw new \RuntimeException('templates/index.php harus mempertahankan tampilan kartu bertumpuk dan modal bottom-sheet');
+        }
+
+        $changeRouteModal = file_get_contents($baseDir . '/app/Views/staff/document-queue/modals/change-route-modal.php');
+        if ($changeRouteModal === false) {
+            throw new \RuntimeException('change-route-modal.php must exist');
+        }
+        if (!str_contains($changeRouteModal, 'align-items: flex-end !important') || !str_contains($changeRouteModal, 'max-height: 92dvh !important')) {
+            throw new \RuntimeException('change-route-modal.php harus mempertahankan gaya modal bottom-sheet di layar sempit');
         }
     }
 
