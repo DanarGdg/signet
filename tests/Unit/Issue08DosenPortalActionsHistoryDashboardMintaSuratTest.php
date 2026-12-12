@@ -487,6 +487,10 @@ class Issue08DosenPortalActionsHistoryDashboardMintaSuratTest {
                 str_contains($htmlInactive, '<footer class="dptd-actionbar">'),
                 'Bilah aksi harus disembunyikan saat langkah dosen belum aktif'
             );
+            $this->assertFalse(
+                str_contains($htmlInactive, 'Spesimen tanda tangan Anda belum diatur.'),
+                'Banner peringatan spesimen tidak boleh tampil saat langkah dosen belum aktif atau dokumen terminal'
+            );
             // Badge "Anda" hanya boleh menempel di langkah Ketua Jurusan (milik Dosen 2), bukan di Sekretaris Jurusan (Dosen 1)
             $this->assertFalse(
                 (bool) preg_match('/Sekretaris Jurusan<\/strong>\s*<span class="dptd-badge-you">Anda<\/span>/s', $htmlInactive),

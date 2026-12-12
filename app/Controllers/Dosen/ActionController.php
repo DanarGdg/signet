@@ -15,6 +15,8 @@ use App\Models\Document;
 use App\Services\DocumentWorkflow;
 
 class ActionController extends Controller {
+    private const MISSING_SIGNATURE_ERROR = 'Spesimen gambar tanda tangan Anda belum diatur atau berkas spesimen tidak ditemukan. Silakan atur terlebih dahulu di menu Pengaturan > Tanda Tangan Saya.';
+
     private DosenDashboard $dashboardModel;
     private Document $documentModel;
     private User $userModel;
@@ -153,6 +155,7 @@ class ActionController extends Controller {
             'listUrl'     => $modePaths[$mode] ?? '/dosen/beranda',
             'fileUrl'     => '/dosen/perlu-tindakan/' . ($modeSlugs[$mode] ?? 'acc') . '/' . (int) $id . '/pdf',
             'document'          => $doc,
+            'hasSignature'      => self::hasActiveSignatureSpecimen($userArr),
             'versions'          => $versions,
             'isPartiallySigned' => $isPartiallySigned,
             'breadcrumbs' => [
@@ -470,15 +473,8 @@ class ActionController extends Controller {
         }
 
         $user = $this->userModel->find($userId);
-        if ($action === 'sign' && !$this->hasActiveSignatureSpecimen(is_array($user) ? $user : null)) {
-            $sigErrMsg = 'Spesimen gambar tanda tangan Anda belum diatur atau berkas spesimen tidak ditemukan. Silakan atur terlebih dahulu di menu Pengaturan > Tanda Tangan Saya.';
-            $response->json([
-                'ok'                       => false,
-                'error'                    => $sigErrMsg,
-                'pin_error'                => $sigErrMsg,
-                'signature_not_configured' => true,
-                'redirect_signature'       => base_url('/dosen/pengaturan/tanda-tangan'),
-            ], 422);
+        if ($action === 'sign' && !self::hasActiveSignatureSpecimen(is_array($user) ? $user : null)) {
+            $response->json($this->buildMissingSignaturePayload(true), 422);
             return;
         }
         $hasPin = !empty($user['pin_hash']);
@@ -571,7 +567,7 @@ class ActionController extends Controller {
         ]);
     }
 
-    private function hasActiveSignatureSpecimen(?array $user): bool {
+    public static function hasActiveSignatureSpecimen(?array $user): bool {
         if (!is_array($user) || empty($user['signature_image'])) {
             return false;
         }
@@ -582,24 +578,33 @@ class ActionController extends Controller {
         return resolve_stored_file_path($sigVal) !== null;
     }
 
+    /**
+     * @return array<string, mixed>
+     */
+    private function buildMissingSignaturePayload(bool $includePinError = false): array {
+        $payload = [
+            'ok'                       => false,
+            'error'                    => self::MISSING_SIGNATURE_ERROR,
+            'signature_not_configured' => true,
+            'redirect_signature'       => base_url('/dosen/pengaturan/tanda-tangan'),
+        ];
+        if ($includePinError) {
+            $payload['pin_error'] = self::MISSING_SIGNATURE_ERROR;
+        }
+        return $payload;
+    }
+
     private function guardSignatureSpecimenConfiguredForAction(array $user, Response $response, bool $isAjax): bool {
-        if ($this->hasActiveSignatureSpecimen($user)) {
+        if (self::hasActiveSignatureSpecimen($user)) {
             return true;
         }
 
-        $errMsg = 'Spesimen gambar tanda tangan Anda belum diatur atau berkas spesimen tidak ditemukan. Silakan atur terlebih dahulu di menu Pengaturan > Tanda Tangan Saya.';
-        $sigSettingsUrl = base_url('/dosen/pengaturan/tanda-tangan');
         if ($isAjax) {
-            $response->json([
-                'ok'                       => false,
-                'error'                    => $errMsg,
-                'signature_not_configured' => true,
-                'redirect_signature'       => $sigSettingsUrl,
-            ], 422);
+            $response->json($this->buildMissingSignaturePayload(), 422);
             return false;
         }
 
-        Flash::set('error', $errMsg);
+        Flash::set('error', self::MISSING_SIGNATURE_ERROR);
         $this->redirect('/dosen/pengaturan/tanda-tangan');
         return false;
     }

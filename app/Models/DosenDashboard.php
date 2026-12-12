@@ -791,8 +791,6 @@ class DosenDashboard extends Model {
      * @return array{key: string, label: string}
      */
     public function resolveStructuralRoleForUser(int $userId, ?array $user = null): array {
-        $detectKey = static fn(string $text): string => self::detectStructuralRoleKey($text);
-
         $formatLabel = static function (string $key, string $unitCode = '', string $unitType = ''): string {
             if ($key === 'kaprodi') {
                 return ($unitCode !== '' && ($unitType === '' || $unitType === 'prodi'))
@@ -827,7 +825,7 @@ class DosenDashboard extends Model {
             $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
             foreach ($rows as $row) {
-                $rowKey = $detectKey((string) ($row['name'] ?? ''));
+                $rowKey = self::detectStructuralRoleKey((string) ($row['name'] ?? ''));
                 if ($rowKey !== '') {
                     return [
                         'key'   => $rowKey,
@@ -846,7 +844,7 @@ class DosenDashboard extends Model {
         $unitCode = trim((string) ($user['academic_unit_code'] ?? $user['unit_code'] ?? ''));
         $unitType = trim((string) ($user['academic_unit_type'] ?? ''));
 
-        $key = $detectKey($positionText);
+        $key = self::detectStructuralRoleKey($positionText);
         if ($key !== '') {
             return ['key' => $key, 'label' => $formatLabel($key, $unitCode, $unitType)];
         }

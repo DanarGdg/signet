@@ -39,10 +39,10 @@ $signerPosition = is_array($user ?? null)
     ? ($user['lecturer_position'] ?? $user['position'] ?? ($doc['role'] ?? ''))
     : (is_object($user ?? null) ? ($user->lecturer_position ?? $user->position ?? ($doc['role'] ?? '')) : ($doc['role'] ?? ''));
 $hasPin = is_array($user ?? null) ? !empty($user['pin_hash']) : !empty($user->pin_hash ?? null);
-$rawSigVal = is_array($user ?? null) ? trim((string) ($user['signature_image'] ?? '')) : trim((string) ($user->signature_image ?? ''));
-$hasSignature = $rawSigVal !== ''
-    && $rawSigVal !== 'storage/uploads/signatures/sample-preview.png'
-    && resolve_stored_file_path($rawSigVal) !== null;
+$userForSigCheck = is_array($user ?? null) ? $user : (is_object($user ?? null) ? (array) $user : null);
+$hasSignature = isset($hasSignature)
+    ? (bool) $hasSignature
+    : \App\Controllers\Dosen\ActionController::hasActiveSignatureSpecimen($userForSigCheck);
 $canTakeAction = array_key_exists('can_take_action', $doc)
     ? !empty($doc['can_take_action'])
     : (($doc['step_status'] ?? 'pending') === 'pending'
@@ -64,14 +64,14 @@ $canTakeAction = array_key_exists('can_take_action', $doc)
         </div>
     <?php endif; ?>
 
-    <?php if (!$hasPin): ?>
+    <?php if ($canTakeAction && !$hasPin): ?>
         <div class="dptd-flash is-error" role="alert">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
             <span>PIN keamanan Anda belum diatur atau telah direset. Silakan buat PIN baru di <a href="<?= e(base_url('/dosen/pengaturan/keamanan-pin')) ?>">Pengaturan &gt; Keamanan PIN</a> sebelum menyetujui atau menandatangani dokumen.</span>
         </div>
     <?php endif; ?>
 
-    <?php if (!$isAcc && !$hasSignature): ?>
+    <?php if ($canTakeAction && !$isAcc && !$hasSignature): ?>
         <div class="dptd-flash is-error" role="alert">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
             <span>Spesimen tanda tangan Anda belum diatur. Silakan unggah atau gambar spesimen di <a href="<?= e(base_url('/dosen/pengaturan/tanda-tangan')) ?>">Pengaturan &gt; Tanda Tangan Saya</a> sebelum menandatangani dokumen.</span>
