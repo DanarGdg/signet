@@ -24,6 +24,15 @@ class FileUpload {
     /** Direktori penyimpanan berkas surat terkirim langsung pada Tiket Permintaan Dosen (di luar public/) */
     const LECTURER_SENT_UPLOAD_DIR = 'storage/uploads/permintaan_dosen/selesai';
 
+    /** Direktori penyimpanan berkas lampiran Tiket Permintaan Dosen (di luar public/) */
+    const LECTURER_ATTACHMENT_UPLOAD_DIR = 'storage/uploads/permintaan_dosen';
+
+    /** Batas maksimum jumlah berkas lampiran per Tiket Permintaan Dosen */
+    const MAX_LECTURER_ATTACHMENTS = 5;
+
+    /** Ekstensi yang diizinkan untuk Lampiran Permintaan Dosen */
+    private const ALLOWED_LECTURER_ATTACHMENT_EXTENSIONS = ['pdf', 'doc', 'docx', 'xls', 'xlsx'];
+
     /** MIME type yang diterima untuk dokumen Word (.docx) sebelum verifikasi struktur arsip */
     private const ALLOWED_DOCX_MIMES = [
         'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
@@ -41,7 +50,24 @@ class FileUpload {
         'application/x-ole-storage',
     ];
 
-    /** Magic bytes 8-byte OLE2 Compound File Binary Format (.doc) */
+    /** MIME type yang diterima untuk dokumen Excel (.xlsx) sebelum verifikasi struktur arsip */
+    private const ALLOWED_XLSX_MIMES = [
+        'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        'application/zip',
+        'application/x-zip-compressed',
+        'application/octet-stream',
+    ];
+
+    /** MIME type yang diterima untuk dokumen Excel legacy (.xls) sebelum verifikasi header OLE2 */
+    private const ALLOWED_XLS_MIMES = [
+        'application/vnd.ms-excel',
+        'application/vnd.ms-office',
+        'application/octet-stream',
+        'application/cdfv2',
+        'application/x-ole-storage',
+    ];
+
+    /** Magic bytes 8-byte OLE2 Compound File Binary Format (.doc / .xls) */
     private const OLE2_MAGIC_HEADER = "\xD0\xCF\x11\xE0\xA1\xB1\x1A\xE1";
 
     /**
@@ -599,6 +625,387 @@ class FileUpload {
             'file_size' => (int) (filesize($targetPath) ?: $size),
             'error'     => null,
         ];
+    }
+
+    /**
+     * Memvalidasi seluruh unggahan Lampiran Permintaan Dosen (maksimal 5 berkas, <= 10 MB,
+     * ekstensi pdf/doc/docx/xls/xlsx, MIME nyata, dan tanda tangan/struktur berkas)
+     * sebelum tiket dibuat di basis data.
+     *
+     * @param array<string, mixed> $filesInput Struktur $_FILES['attachments']
+     * @return array{
+     *     success: bool,
+     *     files: list<array{orig_name: string, tmp_name: string, size: int, extension: string}>,
+     *     error: ?string
+     * }
+     */
+    public static function validateLecturerAttachments(
+        array $filesInput,
+        int $maxFiles = self::MAX_LECTURER_ATTACHMENTS,
+        int $maxSizeBytes = self::MAX_SIZE_BYTES,
+        ?bool $requireUploadedFile = null
+    ): array {
+        $entries = self::normalizeUploadedFilesList($filesInput);
+        if ($entries === []) {
+            return ['success' => true, 'files' => [], 'error' => null];
+        }
+
+        if (count($entries) > $maxFiles) {
+            return [
+                'success' => false,
+                'files'   => [],
+                'error'   => "Maksimal {$maxFiles} berkas lampiran yang diperbolehkan.",
+            ];
+        }
+
+        $mustBeUploaded = $requireUploadedFile ?? (PHP_SAPI !== 'cli');
+        $maxMbLabel = self::formatMaxMbLabel($maxSizeBytes);
+        $maxMbHint = $maxMbLabel . ' MB';
+        $validated = [];
+
+        foreach ($entries as $entry) {
+            $uploadError = (int) ($entry['error'] ?? UPLOAD_ERR_NO_FILE);
+            $rawName = (string) ($entry['name'] ?? '');
+            $origName = basename(str_replace('\\', '/', $rawName));
+
+            if ($uploadError !== UPLOAD_ERR_OK) {
+                return [
+                    'success' => false,
+                    'files'   => [],
+                    'error'   => self::mapUploadError($uploadError, 'lampiran', $maxMbHint),
+                ];
+            }
+
+            $extension = strtolower(pathinfo($origName, PATHINFO_EXTENSION));
+            if ($origName === '' || !in_array($extension, self::ALLOWED_LECTURER_ATTACHMENT_EXTENSIONS, true)) {
+                $label = $origName !== '' ? "\"{$origName}\" " : '';
+                return [
+                    'success' => false,
+                    'files'   => [],
+                    'error'   => "Format lampiran {$label}tidak didukung. Hanya PDF, DOC, DOCX, XLS, atau XLSX yang diperbolehkan.",
+                ];
+            }
+
+            $tmpName = (string) ($entry['tmp_name'] ?? '');
+            $isReadable = $tmpName !== '' && is_file($tmpName) && is_readable($tmpName)
+                && ($mustBeUploaded ? is_uploaded_file($tmpName) : true);
+            if (!$isReadable) {
+                return [
+                    'success' => false,
+                    'files'   => [],
+                    'error'   => "Berkas lampiran \"{$origName}\" tidak ditemukan atau tidak dapat dibaca. Silakan pilih ulang berkas.",
+                ];
+            }
+
+            $probe = @fopen($tmpName, 'rb');
+            if ($probe === false) {
+                return [
+                    'success' => false,
+                    'files'   => [],
+                    'error'   => "Berkas lampiran \"{$origName}\" tidak dapat dibaca.",
+                ];
+            }
+            fclose($probe);
+
+            $actualSize = @filesize($tmpName);
+            $size = ($actualSize !== false) ? (int) $actualSize : (int) ($entry['size'] ?? 0);
+            if ($size <= 0) {
+                return [
+                    'success' => false,
+                    'files'   => [],
+                    'error'   => "Berkas lampiran \"{$origName}\" kosong atau tidak dapat dibaca.",
+                ];
+            }
+            if ($size > $maxSizeBytes) {
+                $sizeMb = round($size / 1024 / 1024, 1);
+                return [
+                    'success' => false,
+                    'files'   => [],
+                    'error'   => "Ukuran lampiran \"{$origName}\" ({$sizeMb} MB) melebihi batas maksimal {$maxMbLabel} MB.",
+                ];
+            }
+
+            if ($extension === 'pdf') {
+                $pdfCheck = self::validatePdfFile($tmpName, $origName, $size, $maxSizeBytes);
+                if (!$pdfCheck['success']) {
+                    return [
+                        'success' => false,
+                        'files'   => [],
+                        'error'   => $pdfCheck['error'] ?? "Lampiran \"{$origName}\" bukan dokumen PDF yang valid.",
+                    ];
+                }
+            } else {
+                $formatError = self::validateNonPdfAttachmentFormat($tmpName, $origName, $extension);
+                if ($formatError !== null) {
+                    return ['success' => false, 'files' => [], 'error' => $formatError];
+                }
+            }
+
+            $validated[] = [
+                'orig_name' => $origName,
+                'tmp_name'  => $tmpName,
+                'size'      => $size,
+                'extension' => $extension,
+            ];
+        }
+
+        return [
+            'success' => true,
+            'files'   => $validated,
+            'error'   => null,
+        ];
+    }
+
+    /**
+     * Memvalidasi kecocokan MIME nyata dan tanda tangan/struktur arsip untuk lampiran non-PDF.
+     */
+    private static function validateNonPdfAttachmentFormat(string $tmpName, string $origName, string $extension): ?string {
+        $mimeType = self::detectFileMimeType($tmpName);
+        if ($mimeType === null) {
+            return 'Pemeriksaan format berkas tidak tersedia pada server.';
+        }
+        $normalizedMime = strtolower($mimeType);
+
+        $ooxmlRules = [
+            'docx' => [
+                'mimes' => self::ALLOWED_DOCX_MIMES,
+                'entry' => 'word/document.xml',
+                'label' => 'Word (.docx)',
+            ],
+            'xlsx' => [
+                'mimes' => self::ALLOWED_XLSX_MIMES,
+                'entry' => 'xl/workbook.xml',
+                'label' => 'Excel (.xlsx)',
+            ],
+        ];
+        if (isset($ooxmlRules[$extension])) {
+            $rule = $ooxmlRules[$extension];
+            if (!in_array($normalizedMime, $rule['mimes'], true) || !self::validateZipContainsEntry($tmpName, [$rule['entry']])) {
+                return "Lampiran \"{$origName}\" bukan dokumen {$rule['label']} yang valid (MIME/struktur arsip tidak sesuai).";
+            }
+            return null;
+        }
+
+        $ole2Rules = [
+            'doc' => ['mimes' => self::ALLOWED_DOC_MIMES, 'label' => 'Word (.doc)'],
+            'xls' => ['mimes' => self::ALLOWED_XLS_MIMES, 'label' => 'Excel (.xls)'],
+        ];
+        if (isset($ole2Rules[$extension])) {
+            $rule = $ole2Rules[$extension];
+            $header = (string) @file_get_contents($tmpName, false, null, 0, 8);
+            if (!in_array($normalizedMime, $rule['mimes'], true) || $header !== self::OLE2_MAGIC_HEADER) {
+                return "Lampiran \"{$origName}\" bukan dokumen {$rule['label']} yang valid (MIME/header OLE2 tidak sesuai).";
+            }
+            return null;
+        }
+
+        return "Format lampiran \"{$origName}\" tidak didukung.";
+    }
+
+    /**
+     * Menyimpan daftar Lampiran Permintaan Dosen yang sudah tervalidasi ke
+     * storage/uploads/permintaan_dosen (di luar public/). Jika terjadi kegagalan
+     * di tengah batch, seluruh berkas yang sempat ditulis dalam batch ini dihapus.
+     *
+     * @param list<array{orig_name: string, tmp_name: string, size: int, extension: string}> $validatedFiles
+     * @return array{
+     *     success: bool,
+     *     stored: list<array{file_name: string, file_path: string, file_size: int, file_type: string}>,
+     *     error: ?string
+     * }
+     */
+    public static function storeLecturerAttachments(array $validatedFiles, ?bool $requireUploadedFile = null): array {
+        if ($validatedFiles === []) {
+            return ['success' => true, 'stored' => [], 'error' => null];
+        }
+
+        $uploadDir = rtrim(BASE_PATH, '/\\') . '/' . self::LECTURER_ATTACHMENT_UPLOAD_DIR;
+        if (!is_dir($uploadDir) && !mkdir($uploadDir, 0755, true) && !is_dir($uploadDir)) {
+            return [
+                'success' => false,
+                'stored'  => [],
+                'error'   => 'Direktori penyimpanan lampiran tidak dapat dibuat.',
+            ];
+        }
+
+        $mustBeUploaded = $requireUploadedFile ?? (PHP_SAPI !== 'cli');
+        $stored = [];
+
+        foreach ($validatedFiles as $item) {
+            $origName = (string) ($item['orig_name'] ?? 'lampiran');
+            $ext = strtolower((string) ($item['extension'] ?? pathinfo($origName, PATHINFO_EXTENSION)));
+            $tmpName = (string) ($item['tmp_name'] ?? '');
+            $size = (int) ($item['size'] ?? 0);
+
+            $safeBase = self::safeFileName($origName);
+            if (strtolower(pathinfo($safeBase, PATHINFO_EXTENSION)) !== $ext) {
+                $safeBase = pathinfo($safeBase, PATHINFO_FILENAME) . '.' . $ext;
+            }
+            $slugName = preg_replace('/[^a-zA-Z0-9_.-]/', '_', $safeBase) ?? $safeBase;
+            $storedFileName = time() . '_' . bin2hex(random_bytes(6)) . '_' . $slugName;
+            $targetPath = $uploadDir . '/' . $storedFileName;
+            $relPath = self::LECTURER_ATTACHMENT_UPLOAD_DIR . '/' . $storedFileName;
+
+            if (is_uploaded_file($tmpName)) {
+                $ok = @move_uploaded_file($tmpName, $targetPath);
+            } elseif (!$mustBeUploaded) {
+                $ok = @copy($tmpName, $targetPath);
+            } else {
+                $ok = false;
+            }
+
+            if (!$ok) {
+                foreach ($stored as $prev) {
+                    self::deleteStoredFile($prev['file_path']);
+                }
+                return [
+                    'success' => false,
+                    'stored'  => [],
+                    'error'   => "Gagal menyimpan berkas lampiran \"{$origName}\" ke penyimpanan.",
+                ];
+            }
+
+            $stored[] = [
+                'file_name' => $origName,
+                'file_path' => $relPath,
+                'file_size' => (int) (@filesize($targetPath) ?: $size),
+                'file_type' => $ext,
+            ];
+        }
+
+        return [
+            'success' => true,
+            'stored'  => $stored,
+            'error'   => null,
+        ];
+    }
+
+    /**
+     * Menormalisasi input $_FILES multi-file maupun single-file.
+     * Hanya mengabaikan entri kosong (error === UPLOAD_ERR_NO_FILE dan name === '').
+     *
+     * @param array<string, mixed> $filesInput
+     * @return list<array{name: string, tmp_name: string, error: int, size: int}>
+     */
+    private static function normalizeUploadedFilesList(array $filesInput): array {
+        if ($filesInput === [] || !array_key_exists('name', $filesInput)) {
+            return [];
+        }
+
+        $entries = [];
+        if (is_array($filesInput['name'])) {
+            foreach ($filesInput['name'] as $idx => $rawName) {
+                $name = (string) $rawName;
+                $error = (int) ($filesInput['error'][$idx] ?? UPLOAD_ERR_NO_FILE);
+                $tmpName = (string) ($filesInput['tmp_name'][$idx] ?? '');
+                $size = (int) ($filesInput['size'][$idx] ?? 0);
+
+                if ($error === UPLOAD_ERR_NO_FILE && trim($name) === '') {
+                    continue;
+                }
+
+                $entries[] = [
+                    'name'     => $name,
+                    'tmp_name' => $tmpName,
+                    'error'    => $error,
+                    'size'     => $size,
+                ];
+            }
+        } else {
+            $name = (string) ($filesInput['name'] ?? '');
+            $error = (int) ($filesInput['error'] ?? UPLOAD_ERR_NO_FILE);
+            $tmpName = (string) ($filesInput['tmp_name'] ?? '');
+            $size = (int) ($filesInput['size'] ?? 0);
+
+            if (!($error === UPLOAD_ERR_NO_FILE && trim($name) === '')) {
+                $entries[] = [
+                    'name'     => $name,
+                    'tmp_name' => $tmpName,
+                    'error'    => $error,
+                    'size'     => $size,
+                ];
+            }
+        }
+
+        return $entries;
+    }
+
+    /**
+     * Memeriksa apakah berkas adalah arsip ZIP valid yang memuat minimal satu
+     * dari daftar jalur entri yang diharapkan (misal word/document.xml atau xl/workbook.xml).
+     *
+     * @param string[] $expectedAnyPaths
+     */
+    private static function validateZipContainsEntry(string $filePath, array $expectedAnyPaths): bool {
+        $normalizedTargets = array_map(
+            static fn(string $p): string => strtolower(ltrim(str_replace('\\', '/', $p), '/')),
+            $expectedAnyPaths
+        );
+
+        if (class_exists(\ZipArchive::class)) {
+            $archive = new \ZipArchive();
+            if ($archive->open($filePath) !== true) {
+                return false;
+            }
+            $found = false;
+            for ($i = 0; $i < $archive->numFiles; $i++) {
+                $entryName = strtolower(ltrim(str_replace('\\', '/', (string) $archive->getNameIndex($i)), '/'));
+                if (in_array($entryName, $normalizedTargets, true)) {
+                    $found = true;
+                    break;
+                }
+            }
+            $archive->close();
+            return $found;
+        }
+
+        if (class_exists(\PharData::class)) {
+            $pharPath = $filePath;
+            $tempZipCopy = null;
+            $ext = strtolower(pathinfo($filePath, PATHINFO_EXTENSION));
+            if ($ext !== 'zip') {
+                $tempDir = dirname($filePath);
+                if (!is_dir($tempDir) || !is_writable($tempDir)) {
+                    $tempDir = sys_get_temp_dir();
+                }
+                if (!is_dir($tempDir) || !is_writable($tempDir)) {
+                    $tempDir = rtrim(BASE_PATH, '/') . '/storage';
+                }
+                $tempZipCopy = rtrim($tempDir, '/\\') . '/.zip_check_' . bin2hex(random_bytes(6)) . '.zip';
+                if (!@copy($filePath, $tempZipCopy)) {
+                    return false;
+                }
+                $pharPath = $tempZipCopy;
+            }
+
+            $archive = null;
+            $iterator = null;
+            try {
+                $archive = new \PharData($pharPath);
+                $prefix = 'phar://' . str_replace('\\', '/', $pharPath) . '/';
+                $iterator = new \RecursiveIteratorIterator($archive);
+                foreach ($iterator as $entry) {
+                    $fullPath = str_replace('\\', '/', (string) $entry->getPathname());
+                    $relPath = str_starts_with(strtolower($fullPath), strtolower($prefix))
+                        ? substr($fullPath, strlen($prefix))
+                        : $fullPath;
+                    $relNormalized = strtolower(ltrim($relPath, '/'));
+                    if (in_array($relNormalized, $normalizedTargets, true)) {
+                        return true;
+                    }
+                }
+                return false;
+            } catch (\Throwable $e) {
+                return false;
+            } finally {
+                unset($iterator, $archive);
+                if ($tempZipCopy !== null && is_file($tempZipCopy)) {
+                    @unlink($tempZipCopy);
+                }
+            }
+        }
+
+        return false;
     }
 
     /**

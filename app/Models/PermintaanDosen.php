@@ -9,7 +9,27 @@ use PDO;
 class PermintaanDosen extends Model {
     protected string $table = 'permintaan_dosen';
     private const MAX_INT32 = 2147483647;
-    public const ALLOWED_TABS = ['semua_aktif', 'baru', 'diproses', 'menunggu_info', 'selesai', 'dialihkan', 'semua'];
+    public const STATUS_BARU = 'baru';
+    public const STATUS_DIPROSES = 'diproses';
+    public const STATUS_SELESAI = 'selesai';
+    public const STATUS_DITOLAK = 'ditolak';
+    public const STATUS_DIBATALKAN = 'dibatalkan';
+
+    /** Konstanta status sementara fase expand untuk kompatibilitas mundur. */
+    public const STATUS_DIALIHKAN = 'dialihkan';
+    public const STATUS_MENUNGGU_INFO = 'menunggu_info';
+
+    public const ALLOWED_TABS = [
+        'semua_aktif',
+        self::STATUS_BARU,
+        self::STATUS_DIPROSES,
+        self::STATUS_MENUNGGU_INFO,
+        self::STATUS_SELESAI,
+        self::STATUS_DITOLAK,
+        self::STATUS_DIBATALKAN,
+        self::STATUS_DIALIHKAN,
+        'semua',
+    ];
 
     public static function normalizeTab(?string $tab): string {
         $normalized = strtolower(trim((string) ($tab ?? '')));
@@ -38,7 +58,8 @@ class PermintaanDosen extends Model {
         }
 
         if ($tab === 'semua_aktif') {
-            $where .= " AND pd.status IN ('baru', 'diproses', 'menunggu_info')";
+            $activeSql = self::activeStatusesSql();
+            $where .= " AND pd.status IN ({$activeSql})";
         } elseif ($tab !== 'semua') {
             $where .= ' AND pd.status = :tab';
             $params['tab'] = $tab;
@@ -120,11 +141,20 @@ class PermintaanDosen extends Model {
         return (int) $stmt->fetchColumn();
     }
 
-    /** Status tiket yang masih aktif dan dapat diproses oleh Staff TU. */
-    public const ACTIVE_STATUSES = ['baru', 'diproses', 'menunggu_info'];
+    /** Status tiket yang masih aktif dan dapat diproses oleh Staff TU (menunggu_info sementara untuk fase expand). */
+    public const ACTIVE_STATUSES = [
+        self::STATUS_BARU,
+        self::STATUS_DIPROSES,
+        self::STATUS_MENUNGGU_INFO,
+    ];
 
-    /** Status tiket final yang tidak boleh ditimpa lagi oleh aksi mutasi. */
-    public const FINAL_STATUSES = ['selesai', 'dialihkan'];
+    /** Status tiket final yang tidak boleh ditimpa lagi oleh aksi mutasi (dialihkan sementara untuk fase expand). */
+    public const FINAL_STATUSES = [
+        self::STATUS_SELESAI,
+        self::STATUS_DITOLAK,
+        self::STATUS_DIBATALKAN,
+        self::STATUS_DIALIHKAN,
+    ];
 
     public static function isFinalStatus(?string $status): bool {
         return in_array(strtolower(trim((string) $status)), self::FINAL_STATUSES, true);
@@ -132,6 +162,60 @@ class PermintaanDosen extends Model {
 
     public static function isActiveStatus(?string $status): bool {
         return in_array(strtolower(trim((string) $status)), self::ACTIVE_STATUSES, true);
+    }
+
+    /**
+     * Daftar literal SQL untuk klausa IN status aktif (dibangun dari ACTIVE_STATUSES).
+     */
+    public static function activeStatusesSql(): string {
+        return implode(', ', array_map(
+            static fn(string $status): string => "'" . str_replace("'", "''", $status) . "'",
+            self::ACTIVE_STATUSES
+        ));
+    }
+
+    /**
+     * Daftar literal SQL untuk klausa IN/NOT IN status final (dibangun dari FINAL_STATUSES).
+     */
+    public static function finalStatusesSql(): string {
+        return implode(', ', array_map(
+            static fn(string $status): string => "'" . str_replace("'", "''", $status) . "'",
+            self::FINAL_STATUSES
+        ));
+    }
+
+    /**
+     * Memeriksa apakah tiket ditolak oleh Staff TU.
+     * Selama fase expand, baris legacy berstatus 'dialihkan' dengan assigned_staff_id terisi juga dianggap penolakan Staff TU.
+     *
+     * @param array<string, mixed>|string $ticketOrStatus
+     */
+    public static function isRejectedByStaff(array|string $ticketOrStatus): bool {
+        if (is_string($ticketOrStatus)) {
+            return strtolower(trim($ticketOrStatus)) === self::STATUS_DITOLAK;
+        }
+        $status = strtolower(trim((string) ($ticketOrStatus['status'] ?? '')));
+        if ($status === self::STATUS_DITOLAK) {
+            return true;
+        }
+        return $status === self::STATUS_DIALIHKAN && !empty($ticketOrStatus['assigned_staff_id']);
+    }
+
+    /**
+     * Memeriksa apakah tiket dibatalkan oleh Dosen pemohon.
+     * Selama fase expand, baris legacy berstatus 'dialihkan' tanpa assigned_staff_id juga dianggap pembatalan Dosen.
+     *
+     * @param array<string, mixed>|string $ticketOrStatus
+     */
+    public static function isCancelledByDosen(array|string $ticketOrStatus): bool {
+        if (is_string($ticketOrStatus)) {
+            return strtolower(trim($ticketOrStatus)) === self::STATUS_DIBATALKAN;
+        }
+        $status = strtolower(trim((string) ($ticketOrStatus['status'] ?? '')));
+        if ($status === self::STATUS_DIBATALKAN) {
+            return true;
+        }
+        return $status === self::STATUS_DIALIHKAN && empty($ticketOrStatus['assigned_staff_id']);
     }
 
     /**
@@ -342,7 +426,16 @@ class PermintaanDosen extends Model {
             LEFT JOIN academic_units au ON l.academic_unit_id = au.id
             LEFT JOIN staff st ON pd.assigned_staff_id = st.user_id
             {$filter['where']}
-            ORDER BY CASE pd.status WHEN 'baru' THEN 1 WHEN 'diproses' THEN 2 WHEN 'menunggu_info' THEN 3 WHEN 'selesai' THEN 4 WHEN 'dialihkan' THEN 5 ELSE 6 END, pd.created_at ASC
+            ORDER BY CASE pd.status
+                WHEN 'baru' THEN 1
+                WHEN 'diproses' THEN 2
+                WHEN 'menunggu_info' THEN 3
+                WHEN 'selesai' THEN 4
+                WHEN 'ditolak' THEN 5
+                WHEN 'dibatalkan' THEN 6
+                WHEN 'dialihkan' THEN 7
+                ELSE 8
+            END, pd.created_at ASC
         ";
 
         if ($limit !== null && $limit > 0) {
@@ -362,6 +455,7 @@ class PermintaanDosen extends Model {
     public function getCounts(?array $jurusanUnitIds = null): array {
         $params = [];
         $scopeSql = $this->buildJurusanScopeSql($jurusanUnitIds, $params, 'l') ?? '';
+        $activeSql = self::activeStatusesSql();
 
         $sql = "
             SELECT 
@@ -369,8 +463,10 @@ class PermintaanDosen extends Model {
                 COUNT(CASE WHEN pd.status = 'diproses' THEN 1 END) AS diproses,
                 COUNT(CASE WHEN pd.status = 'menunggu_info' THEN 1 END) AS menunggu_info,
                 COUNT(CASE WHEN pd.status = 'selesai' THEN 1 END) AS selesai,
+                COUNT(CASE WHEN pd.status = 'ditolak' THEN 1 END) AS ditolak,
+                COUNT(CASE WHEN pd.status = 'dibatalkan' THEN 1 END) AS dibatalkan,
                 COUNT(CASE WHEN pd.status = 'dialihkan' THEN 1 END) AS dialihkan,
-                COUNT(CASE WHEN pd.status IN ('baru', 'diproses', 'menunggu_info') THEN 1 END) AS semua_aktif,
+                COUNT(CASE WHEN pd.status IN ({$activeSql}) THEN 1 END) AS semua_aktif,
                 COUNT(CASE WHEN pd.status = 'selesai' AND (
                     (pd.sent_at IS NOT NULL AND EXTRACT(MONTH FROM pd.sent_at) = EXTRACT(MONTH FROM CURRENT_DATE) AND EXTRACT(YEAR FROM pd.sent_at) = EXTRACT(YEAR FROM CURRENT_DATE))
                     OR (pd.sent_at IS NULL AND EXTRACT(MONTH FROM pd.updated_at) = EXTRACT(MONTH FROM CURRENT_DATE) AND EXTRACT(YEAR FROM pd.updated_at) = EXTRACT(YEAR FROM CURRENT_DATE))
@@ -389,6 +485,8 @@ class PermintaanDosen extends Model {
             'diproses'          => (int) ($res['diproses'] ?? 0),
             'menunggu_info'     => (int) ($res['menunggu_info'] ?? 0),
             'selesai'           => (int) ($res['selesai'] ?? 0),
+            'ditolak'           => (int) ($res['ditolak'] ?? 0),
+            'dibatalkan'        => (int) ($res['dibatalkan'] ?? 0),
             'dialihkan'         => (int) ($res['dialihkan'] ?? 0),
             'semua_aktif'       => (int) ($res['semua_aktif'] ?? 0),
             'selesai_bulan_ini' => (int) ($res['selesai_bulan_ini'] ?? 0),
@@ -426,6 +524,7 @@ class PermintaanDosen extends Model {
             SELECT 
                 pd.*,
                 dt.name AS document_type_name,
+                dt.code AS document_type_code,
                 l.name AS requester_name,
                 l.nip AS requester_nip,
                 au.name AS requester_unit,
@@ -495,6 +594,7 @@ class PermintaanDosen extends Model {
             SELECT 
                 pd.*,
                 dt.name AS document_type_name,
+                dt.code AS document_type_code,
                 l.name AS requester_name,
                 l.nip AS requester_nip,
                 au.name AS requester_unit,
@@ -513,12 +613,16 @@ class PermintaanDosen extends Model {
         ";
         $params = ['requester_id' => $requesterId];
 
-        if ($tab === 'aktif') {
-            $sql .= " AND pd.status IN ('baru', 'diproses', 'menunggu_info')";
-        } elseif ($tab === 'selesai') {
+        $normalizedTab = strtolower(trim($tab));
+        $activeSql = self::activeStatusesSql();
+        if ($normalizedTab === 'aktif') {
+            $sql .= " AND pd.status IN ({$activeSql})";
+        } elseif ($normalizedTab === 'selesai') {
             $sql .= " AND pd.status = 'selesai'";
-        } elseif ($tab === 'ditolak') {
-            $sql .= " AND pd.status IN ('dialihkan', 'ditolak')";
+        } elseif ($normalizedTab === 'ditolak') {
+            $sql .= " AND (pd.status = 'ditolak' OR (pd.status = 'dialihkan' AND pd.assigned_staff_id IS NOT NULL))";
+        } elseif ($normalizedTab === 'dibatalkan') {
+            $sql .= " AND (pd.status = 'dibatalkan' OR (pd.status = 'dialihkan' AND pd.assigned_staff_id IS NULL))";
         }
 
         if (!empty($search)) {
@@ -539,11 +643,13 @@ class PermintaanDosen extends Model {
      * Hitung total per status khusus dosen yang sedang login
      */
     public function getCountsByRequester(int $requesterId): array {
+        $activeSql = self::activeStatusesSql();
         $sql = "
             SELECT 
-                COUNT(CASE WHEN status IN ('baru', 'diproses', 'menunggu_info') THEN 1 END) AS aktif,
+                COUNT(CASE WHEN status IN ({$activeSql}) THEN 1 END) AS aktif,
                 COUNT(CASE WHEN status = 'selesai' THEN 1 END) AS selesai,
-                COUNT(CASE WHEN status IN ('dialihkan', 'ditolak') THEN 1 END) AS ditolak
+                COUNT(CASE WHEN status = 'ditolak' OR (status = 'dialihkan' AND assigned_staff_id IS NOT NULL) THEN 1 END) AS ditolak,
+                COUNT(CASE WHEN status = 'dibatalkan' OR (status = 'dialihkan' AND assigned_staff_id IS NULL) THEN 1 END) AS dibatalkan
             FROM {$this->table}
             WHERE requester_id = :requester_id
         ";
@@ -552,9 +658,10 @@ class PermintaanDosen extends Model {
         $res = $stmt->fetch(PDO::FETCH_ASSOC);
 
         return [
-            'aktif'   => (int) ($res['aktif'] ?? 0),
-            'selesai' => (int) ($res['selesai'] ?? 0),
-            'ditolak' => (int) ($res['ditolak'] ?? 0),
+            'aktif'      => (int) ($res['aktif'] ?? 0),
+            'selesai'    => (int) ($res['selesai'] ?? 0),
+            'ditolak'    => (int) ($res['ditolak'] ?? 0),
+            'dibatalkan' => (int) ($res['dibatalkan'] ?? 0),
         ];
     }
 
@@ -614,36 +721,41 @@ class PermintaanDosen extends Model {
 
         $stmt = $this->db->prepare($sql);
         $title = $data['title'] ?? 'Surat Permintaan';
+        $targetRecipientRaw = trim((string) ($data['target_recipient'] ?? ''));
+        $activityDateRaw = trim((string) ($data['activity_date'] ?? ''));
+        $signerRoleRaw = trim((string) ($data['signer_role'] ?? ''));
+        $requesterNoteRaw = trim((string) ($data['requester_note'] ?? ''));
         $stmt->execute([
             'request_code'            => $requestCode,
             'title'                   => $title,
             'document_type_id'        => $docTypeId,
             'document_type_category'  => $category,
             'requester_id'            => $userId,
-            'target_recipient'        => $data['target_recipient'] ?? '',
+            'target_recipient'        => $targetRecipientRaw !== '' ? $targetRecipientRaw : null,
             'purpose'                 => $data['purpose'] ?? '',
-            'activity_date'           => !empty($data['activity_date']) ? $data['activity_date'] : null,
+            'activity_date'           => $activityDateRaw !== '' ? $activityDateRaw : null,
             'needed_by'               => !empty($data['needed_by']) ? $data['needed_by'] : date('Y-m-d', strtotime('+7 days')),
             'directed_to'             => $data['directed_to'] ?? 'Admin Prodi Teknik Informatika',
             'target_academic_unit_id' => $targetAcademicUnitId,
-            'signer_role'             => $data['signer_role'] ?? 'Biar Staff TU yang menentukan',
-            'requester_note'          => $data['requester_note'] ?? null,
+            'signer_role'             => $signerRoleRaw !== '' ? $signerRoleRaw : null,
+            'requester_note'          => $requesterNoteRaw !== '' ? $requesterNoteRaw : null,
         ]);
 
         $newId = (int) $stmt->fetchColumn();
 
-        // Cari staff TU penerima notifikasi default (users.id = 2)
-        $staffStmt = $this->db->query("SELECT user_id FROM staff LIMIT 1");
-        $staffUserId = (int) ($staffStmt ? $staffStmt->fetchColumn() : 2) ?: 2;
-
-        // Notifikasi ke Staff TU
-        $notifSql = "INSERT INTO notifications (user_id, document_id, title, message) VALUES (:uid, NULL, :title, :msg)";
-        $notifStmt = $this->db->prepare($notifSql);
-        $notifStmt->execute([
-            'uid'   => $staffUserId,
-            'title' => 'Permintaan Surat Baru dari Dosen',
-            'msg'   => "Dosen mengajukan permohonan surat dinas {$title} ({$requestCode})",
-        ]);
+        // Notifikasi ke seluruh Staff TU aktif pada unit tujuan (atau induk Jurusan jika prodi belum punya Staff TU aktif)
+        $staffUserIds = $this->resolveNotificationStaffUserIds($targetAcademicUnitId, $userId);
+        if ($staffUserIds !== []) {
+            $notifSql = "INSERT INTO notifications (user_id, document_id, title, message) VALUES (:uid, NULL, :title, :msg)";
+            $notifStmt = $this->db->prepare($notifSql);
+            foreach ($staffUserIds as $staffUserId) {
+                $notifStmt->execute([
+                    'uid'   => $staffUserId,
+                    'title' => 'Permintaan Surat Baru dari Dosen',
+                    'msg'   => "Dosen mengajukan permohonan surat dinas {$title} ({$requestCode})",
+                ]);
+            }
+        }
 
         // Audit Log Dosen
         $auditSql = "INSERT INTO audit_logs (user_id, document_id, action, description) VALUES (:uid, NULL, 'SUBMIT_LECTURER_REQUEST', :desc)";
@@ -657,6 +769,75 @@ class PermintaanDosen extends Model {
             'id'           => $newId,
             'request_code' => $requestCode,
         ];
+    }
+
+    /**
+     * Menyelesaikan daftar ID user Staff TU aktif pada unit akademik tujuan
+     * (melalui keanggotaan staff.academic_unit_id maupun penugasan academic_units.admin_user_id).
+     * Jika target_academic_unit_id null/<=0, fallback ke unit homebase dosen pemohon.
+     * Jika unit tujuan bertipe 'prodi' dan tidak memiliki Staff TU aktif, fallback ke Jurusan induknya.
+     *
+     * @return int[]
+     */
+    public function resolveNotificationStaffUserIds(?int $targetAcademicUnitId, int $requesterUserId): array {
+        $unitId = ($targetAcademicUnitId !== null && $targetAcademicUnitId > 0) ? $targetAcademicUnitId : 0;
+        if ($unitId <= 0 && $requesterUserId > 0) {
+            $homeStmt = $this->db->prepare("SELECT academic_unit_id FROM lecturers WHERE user_id = :uid LIMIT 1");
+            $homeStmt->execute(['uid' => $requesterUserId]);
+            $unitId = (int) ($homeStmt->fetchColumn() ?: 0);
+        }
+        if ($unitId <= 0) {
+            return [];
+        }
+
+        $fetchActiveStaffForUnit = function (int $academicUnitId): array {
+            $stmt = $this->db->prepare("
+                SELECT DISTINCT u.id
+                FROM users u
+                WHERE u.is_active = 1
+                  AND u.role = 'staff_tu'
+                  AND (
+                      EXISTS (
+                          SELECT 1 FROM staff s
+                          WHERE s.user_id = u.id AND s.academic_unit_id = :unit_id_staff
+                      )
+                      OR EXISTS (
+                          SELECT 1 FROM academic_units au
+                          WHERE au.id = :unit_id_admin AND au.admin_user_id = u.id
+                      )
+                  )
+                ORDER BY u.id ASC
+            ");
+            $stmt->execute([
+                'unit_id_staff' => $academicUnitId,
+                'unit_id_admin' => $academicUnitId,
+            ]);
+            return array_values(array_unique(array_filter(
+                array_map('intval', $stmt->fetchAll(PDO::FETCH_COLUMN)),
+                static fn(int $id): bool => $id > 0
+            )));
+        };
+
+        $staffUserIds = $fetchActiveStaffForUnit($unitId);
+        if ($staffUserIds !== []) {
+            return $staffUserIds;
+        }
+
+        $unitStmt = $this->db->prepare("SELECT type, parent_id FROM academic_units WHERE id = :id LIMIT 1");
+        $unitStmt->execute(['id' => $unitId]);
+        $unit = $unitStmt->fetch(PDO::FETCH_ASSOC);
+        if (
+            is_array($unit)
+            && strtolower((string) ($unit['type'] ?? '')) === 'prodi'
+            && !empty($unit['parent_id'])
+        ) {
+            $parentId = (int) $unit['parent_id'];
+            if ($parentId > 0) {
+                return $fetchActiveStaffForUnit($parentId);
+            }
+        }
+
+        return [];
     }
 
     /**
@@ -726,6 +907,7 @@ class PermintaanDosen extends Model {
             }
 
             $nextTicketStatus = $documentStatus === 'signed' ? 'selesai' : 'diproses';
+            $finalSql = self::finalStatusesSql();
 
             $updStmt = $this->db->prepare("
                 UPDATE {$this->table}
@@ -735,7 +917,7 @@ class PermintaanDosen extends Model {
                     assigned_staff_id = :staff_id,
                     updated_at = NOW()
                 WHERE id = :id
-                  AND status NOT IN ('selesai', 'dialihkan')
+                  AND status NOT IN ({$finalSql})
             ");
             $ok = $updStmt->execute([
                 'doc_id'      => $documentId,
@@ -796,6 +978,7 @@ class PermintaanDosen extends Model {
 
             $staffId = $staffUserId ?: (int) ($ticket['assigned_staff_id'] ?? 2) ?: 2;
             $requesterId = (int) $ticket['requester_id'];
+            $finalSql = self::finalStatusesSql();
 
             $sql = "
                 UPDATE {$this->table}
@@ -809,7 +992,7 @@ class PermintaanDosen extends Model {
                     sent_at = NOW(),
                     updated_at = NOW()
                 WHERE id = :id
-                  AND status NOT IN ('selesai', 'dialihkan')
+                  AND status NOT IN ({$finalSql})
             ";
 
             $stmt = $this->db->prepare($sql);
@@ -880,6 +1063,7 @@ class PermintaanDosen extends Model {
 
             $staffId = $staffUserId ?: (int) ($ticket['assigned_staff_id'] ?? 2) ?: 2;
             $requesterId = (int) $ticket['requester_id'];
+            $finalSql = self::finalStatusesSql();
 
             $sql = "
                 UPDATE {$this->table}
@@ -888,7 +1072,7 @@ class PermintaanDosen extends Model {
                     cancel_reason = :reason,
                     updated_at = NOW()
                 WHERE id = :id
-                  AND status NOT IN ('selesai', 'dialihkan')
+                  AND status NOT IN ({$finalSql})
             ";
 
             $stmt = $this->db->prepare($sql);

@@ -67,7 +67,6 @@ class MintaSuratController extends Controller {
         }
         $userId = (int) $user['id'];
         $userProfile = $this->userModel->findProfile($userId) ?? $user;
-        $documentTypes = $this->docTypeModel->getActiveTypes();
         $unitHandlers = $this->resolveAvailableDirectedToUnits($userProfile);
 
         $reapplyItem = null;
@@ -80,20 +79,45 @@ class MintaSuratController extends Controller {
         }
 
         $oldInput = Session::get('old_input', Session::get('old', []));
-        Session::remove('old_input');
+        $oldInputArr = is_array($oldInput) ? $oldInput : [];
+        $validationErrors = Session::get('validation_errors', []);
+        $validationErrorsArr = is_array($validationErrors) ? $validationErrors : [];
+
+        $documentTypesByJurusan = [];
+        foreach ($unitHandlers['jurusans'] ?? [] as $group) {
+            $gJurusanId = (int) ($group['jurusan']['id'] ?? 0);
+            if ($gJurusanId > 0 && !isset($documentTypesByJurusan[$gJurusanId])) {
+                $documentTypesByJurusan[$gJurusanId] = $this->docTypeModel->getActivePejabatTypesForJurusan($gJurusanId);
+            }
+        }
+
+        $activeJurusanId = $this->resolveActiveJurusanId($unitHandlers, $oldInputArr, $reapplyItem);
+        if ($activeJurusanId > 0) {
+            $documentTypes = $documentTypesByJurusan[$activeJurusanId] ?? $this->docTypeModel->getActivePejabatTypesForJurusan($activeJurusanId);
+        } elseif (!empty($unitHandlers['prodis'][0]['id'])) {
+            $fallbackProdiId = (int) $unitHandlers['prodis'][0]['id'];
+            $documentTypes = $this->docTypeModel->getActivePejabatTypesForJurusan($fallbackProdiId);
+        } else {
+            $documentTypes = [];
+        }
 
         $this->render('dosen.minta-surat.create', [
-            'title'         => 'Buat Permintaan Surat',
-            'breadcrumbs'   => [
+            'title'                  => 'Buat Permintaan Surat',
+            'breadcrumbs'            => [
                 ['label' => 'Minta Surat', 'url' => '/dosen/minta-surat'],
                 ['label' => 'Buat Permintaan'],
             ],
-            'user'          => $userProfile,
-            'documentTypes' => $documentTypes,
-            'unitHandlers'  => $unitHandlers,
-            'oldInput'      => $oldInput,
-            'reapply'       => $reapplyItem,
+            'user'                   => $userProfile,
+            'documentTypes'          => $documentTypes,
+            'documentTypesByJurusan' => $documentTypesByJurusan,
+            'activeJurusanId'        => $activeJurusanId,
+            'unitHandlers'           => $unitHandlers,
+            'oldInput'               => $oldInputArr,
+            'validationErrors'       => $validationErrorsArr,
+            'reapply'                => $reapplyItem,
         ], 'dosen');
+        Session::remove('old_input');
+        Session::remove('validation_errors');
     }
 
     /**
@@ -107,12 +131,11 @@ class MintaSuratController extends Controller {
         $userId = (int) $user['id'];
         $userProfile = $this->userModel->findProfile($userId) ?? $user;
 
-        $docTypeId = $request->input('document_type_id');
+        $docTypeRaw = trim((string) ($request->input('document_type_id') ?? ''));
         $customDocName = trim((string) $request->input('nama_surat_kustom', ''));
         $targetRecipient = trim((string) $request->input('target_recipient', ''));
         $purpose = trim((string) $request->input('purpose', ''));
-        $activityDate = $request->input('activity_date');
-        $neededBy = $request->input('needed_by');
+        $neededBy = trim((string) ($request->input('needed_by') ?? ''));
         $directedTo = trim((string) $request->input('directed_to', ''));
         $targetUnitRaw = $request->input('target_academic_unit_id');
         if ($targetUnitRaw === null || $targetUnitRaw === '') {
@@ -122,54 +145,84 @@ class MintaSuratController extends Controller {
         } else {
             $targetAcademicUnitId = 0; // Non-digit / non-positive ID will fail validation
         }
-        $signerRole = (string) $request->input('signer_role', 'Biar Staff TU yang menentukan');
         $requesterNote = trim((string) $request->input('requester_note', ''));
 
         // 1. Validasi Server
         $errors = [];
 
-        // Validasi Directed To, Target Unit ID & Usulan Penandatangan
-        $unitSignerErrors = $this->validateDirectedToAndSigner($userProfile, $directedTo, $signerRole, $targetAcademicUnitId);
+        // Validasi Directed To & Target Unit ID
+        $unitSignerErrors = $this->validateDirectedToAndSigner($userProfile, $directedTo, null, $targetAcademicUnitId);
         if (!empty($unitSignerErrors)) {
             $errors = array_merge($errors, $unitSignerErrors);
         }
 
+        $resolvedTargetUnitId = empty($unitSignerErrors)
+            ? $this->resolveTargetAcademicUnitId($userProfile, $directedTo, $targetAcademicUnitId)
+            : null;
+
         // Validasi Jenis Surat / Judul
-        if (empty($docTypeId)) {
+        $selectedDocType = null;
+        $lainnyaType = null;
+        if ($docTypeRaw === '') {
             $errors['document_type_id'] = 'Jenis surat wajib dipilih.';
-        } elseif ($docTypeId === 'lainnya') {
-            if (empty($customDocName)) {
+        } elseif ($docTypeRaw === 'lainnya') {
+            if ($customDocName === '') {
                 $errors['nama_surat_kustom'] = 'Nama surat kustom wajib diisi jika memilih opsi Lainnya.';
             } elseif (mb_strlen($customDocName) > 255) {
                 $errors['nama_surat_kustom'] = 'Nama surat kustom maksimal 255 karakter.';
+            } else {
+                $lainnyaType = $this->docTypeModel->findActiveLainnyaType();
+                if (!$lainnyaType || empty($lainnyaType['id'])) {
+                    $errors['document_type_id'] = 'Jenis dokumen sistem untuk pengajuan lainnya tidak tersedia.';
+                }
+            }
+        } elseif (!ctype_digit($docTypeRaw) || (int) $docTypeRaw <= 0) {
+            $errors['document_type_id'] = 'Jenis surat yang dipilih tidak valid.';
+        } elseif ($resolvedTargetUnitId !== null && $resolvedTargetUnitId > 0) {
+            $selectedDocType = $this->docTypeModel->findActivePejabatTypeForUnit((int) $docTypeRaw, $resolvedTargetUnitId);
+            if ($selectedDocType === null) {
+                $errors['document_type_id'] = 'Jenis surat tidak tersedia atau berada di luar cakupan unit tujuan.';
             }
         }
 
-        // Validasi Tujuan Surat
-        if (empty($targetRecipient)) {
-            $errors['target_recipient'] = 'Tujuan surat wajib diisi.';
-        } elseif (mb_strlen($targetRecipient) > 255) {
-            $errors['target_recipient'] = 'Tujuan surat maksimal 255 karakter.';
+        // Validasi Ditujukan Kepada (Opsional)
+        if ($targetRecipient !== '' && mb_strlen($targetRecipient) > 255) {
+            $errors['target_recipient'] = 'Ditujukan kepada maksimal 255 karakter.';
         }
 
         // Validasi Keperluan Surat
-        if (empty($purpose)) {
+        if ($purpose === '') {
             $errors['purpose'] = 'Keperluan surat wajib diisi secara ringkas dan jelas.';
         }
 
-        // Validasi Batas Waktu Dibutuhkan (needed_by)
-        if (empty($neededBy)) {
+        // Validasi Batas Waktu Dibutuhkan (needed_by) dengan tanggal kalender Y-m-d ketat
+        $validatedNeededBy = null;
+        if ($neededBy === '') {
             $errors['needed_by'] = 'Batas waktu dibutuhkan surat wajib diisi.';
         } else {
+            $neededDate = \DateTimeImmutable::createFromFormat('Y-m-d', $neededBy);
+            $dateErrors = \DateTimeImmutable::getLastErrors();
+            $hasDateIssues = is_array($dateErrors)
+                && (($dateErrors['warning_count'] ?? 0) > 0 || ($dateErrors['error_count'] ?? 0) > 0);
             $today = date('Y-m-d');
-            if (strtotime($neededBy) < strtotime($today)) {
+            if ($neededDate === false || $hasDateIssues || $neededDate->format('Y-m-d') !== $neededBy) {
+                $errors['needed_by'] = 'Format tanggal batas waktu tidak valid.';
+            } elseif ($neededDate->format('Y-m-d') < $today) {
                 $errors['needed_by'] = 'Batas waktu tidak boleh sebelum hari ini (' . date('d/m/Y') . ').';
+            } else {
+                $validatedNeededBy = $neededDate->format('Y-m-d');
             }
         }
 
-        // Validasi Tanggal Kegiatan (jika diisi)
-        if (!empty($activityDate) && !strtotime($activityDate)) {
-            $errors['activity_date'] = 'Format tanggal kegiatan tidak valid.';
+        // Validasi eksplisit seluruh Lampiran Permintaan Dosen sebelum membuat tiket
+        $validatedAttachments = [];
+        if (!empty($_FILES['attachments']) && is_array($_FILES['attachments'])) {
+            $attValidation = FileUpload::validateLecturerAttachments($_FILES['attachments']);
+            if (!$attValidation['success']) {
+                $errors['attachments'] = $attValidation['error'] ?? 'Berkas lampiran tidak valid.';
+            } else {
+                $validatedAttachments = $attValidation['files'];
+            }
         }
 
         $isAjax = $request->isAjax()
@@ -187,97 +240,90 @@ class MintaSuratController extends Controller {
             }
 
             Flash::set('danger', 'Mohon periksa kembali formulir Anda. Beberapa isian wajib belum terisi atau tidak valid.');
-            Flash::set('validation_errors', $errors);
-            Flash::set('old', $_POST);
+            Session::set('validation_errors', $errors);
             Session::set('old_input', $_POST);
             $response->redirect('/dosen/minta-surat/create');
             return;
         }
 
         // Menentukan judul surat dan foreign key document_type_id
-        $title = 'Surat Permintaan';
-        $category = 'Kegiatan';
-        if ($docTypeId === 'lainnya') {
-            $title = !empty($customDocName) ? $customDocName : 'Surat Lainnya';
+        if ($docTypeRaw === 'lainnya') {
+            $title = $customDocName;
             $category = 'Lainnya';
-            $fallbackType = $this->docTypeModel->findActiveLainnyaType();
-            if (!$fallbackType) {
-                $activeTypes = $this->docTypeModel->getActiveTypes();
-                $fallbackType = $activeTypes[0] ?? null;
-            }
-            if (!$fallbackType || empty($fallbackType['id'])) {
-                $msg = 'Jenis dokumen sistem untuk pengajuan lainnya tidak tersedia.';
-                if ($isAjax) {
-                    $response->json(['success' => false, 'message' => $msg, 'errors' => ['document_type_id' => $msg]], 422);
-                    return;
-                }
-                Flash::set('danger', $msg);
-                $response->redirect('/dosen/minta-surat/create');
-                return;
-            }
-            $numericDocTypeId = (int) $fallbackType['id'];
+            $numericDocTypeId = (int) $lainnyaType['id'];
         } else {
-            $numericDocTypeId = (int) $docTypeId;
-            $dt = $this->docTypeModel->find($numericDocTypeId);
-            if ($dt) {
-                $title = $dt['name'];
-                $category = $dt['category'] ?? 'Kegiatan';
-            }
+            $numericDocTypeId = (int) $selectedDocType['id'];
+            $title = (string) $selectedDocType['name'];
+            $category = (string) ($selectedDocType['category'] ?? DocumentType::CATEGORY_PEJABAT);
         }
 
-        $resolvedTargetUnitId = $this->resolveTargetAcademicUnitId($userProfile, $directedTo, $targetAcademicUnitId);
+        // 2 & 3. Simpan tiket dan lampiran secara atomik agar tidak ada state parsial saat gagal simpan
+        $db = \Core\Database::getInstance()->getConnection();
+        $startedTx = $db !== null && !$db->inTransaction();
+        if ($startedTx) {
+            $db->beginTransaction();
+        }
 
-        // 2. Simpan ke database dengan status 'baru' dan nomor otomatis PMT-YYYY-XXXX
-        $created = $this->requestModel->createRequest([
-            'user_id'                 => $userId,
-            'title'                   => $title,
-            'document_type_id'        => $numericDocTypeId,
-            'document_type_category'  => $category,
-            'target_recipient'        => $targetRecipient,
-            'purpose'                 => $purpose,
-            'activity_date'           => $activityDate ?: null,
-            'needed_by'               => $neededBy ?: null,
-            'directed_to'             => $directedTo,
-            'target_academic_unit_id' => $resolvedTargetUnitId,
-            'signer_role'             => $signerRole,
-            'requester_note'          => $requesterNote ?: null,
-        ]);
+        $storedAttachments = [];
+        try {
+            $created = $this->requestModel->createRequest([
+                'user_id'                 => $userId,
+                'title'                   => $title,
+                'document_type_id'        => $numericDocTypeId,
+                'document_type_category'  => $category,
+                'target_recipient'        => $targetRecipient !== '' ? $targetRecipient : null,
+                'purpose'                 => $purpose,
+                'activity_date'           => null,
+                'needed_by'               => $validatedNeededBy,
+                'directed_to'             => $directedTo,
+                'target_academic_unit_id' => $resolvedTargetUnitId,
+                'signer_role'             => null,
+                'requester_note'          => $requesterNote !== '' ? $requesterNote : null,
+            ]);
 
-        $requestId = (int) ($created['id'] ?? 0);
-        $requestCode = (string) ($created['request_code'] ?? '');
+            $requestId = (int) ($created['id'] ?? 0);
+            $requestCode = (string) ($created['request_code'] ?? '');
 
-        // 3. Handling multi-attachment upload berkas (disimpan di luar public/ agar wajib lewat endpoint terautentikasi)
-        if (!empty($_FILES['attachments']['name']) && is_array($_FILES['attachments']['name'])) {
-            $storageUploadDir = BASE_PATH . '/storage/uploads/permintaan_dosen';
-
-            if (!is_dir($storageUploadDir)) {
-                @mkdir($storageUploadDir, 0755, true);
-            }
-
-            $count = count($_FILES['attachments']['name']);
-            for ($i = 0; $i < $count; $i++) {
-                if ($_FILES['attachments']['error'][$i] === UPLOAD_ERR_OK) {
-                    $originalName = basename($_FILES['attachments']['name'][$i]);
-                    $fileSize = (int) $_FILES['attachments']['size'][$i];
-                    $ext = strtolower(pathinfo($originalName, PATHINFO_EXTENSION));
-
-                    $allowedExts = ['pdf', 'docx', 'doc', 'xlsx', 'xls'];
-                    if (in_array($ext, $allowedExts, true) && $fileSize > 0 && $fileSize <= 10 * 1024 * 1024) {
-                        $safeFileName = time() . '_' . bin2hex(random_bytes(6)) . '_' . preg_replace('/[^a-zA-Z0-9_.-]/', '', $originalName);
-                        $targetStorage = $storageUploadDir . '/' . $safeFileName;
-                        $storageRelPath = 'storage/uploads/permintaan_dosen/' . $safeFileName;
-
-                        if (move_uploaded_file($_FILES['attachments']['tmp_name'][$i], $targetStorage)) {
-                            $this->lampiranModel->addAttachment($requestId, [
-                                'file_name' => $originalName,
-                                'file_path' => $storageRelPath,
-                                'file_size' => $fileSize,
-                                'file_type' => $ext,
-                            ]);
-                        }
-                    }
+            if ($validatedAttachments !== []) {
+                $storeResult = FileUpload::storeLecturerAttachments($validatedAttachments);
+                if (!$storeResult['success']) {
+                    throw new \RuntimeException((string) ($storeResult['error'] ?? 'Gagal menyimpan berkas lampiran.'));
+                }
+                $storedAttachments = $storeResult['stored'];
+                foreach ($storedAttachments as $storedItem) {
+                    $this->lampiranModel->addAttachment($requestId, $storedItem);
                 }
             }
+
+            if ($startedTx && $db->inTransaction()) {
+                $db->commit();
+            }
+        } catch (\Throwable $e) {
+            if ($startedTx && $db !== null && $db->inTransaction()) {
+                $db->rollBack();
+            }
+            foreach ($storedAttachments as $storedItem) {
+                FileUpload::deleteStoredFile((string) ($storedItem['file_path'] ?? ''));
+            }
+            $storageErrors = [
+                'attachments' => $e->getMessage() !== ''
+                    ? $e->getMessage()
+                    : 'Gagal menyimpan lampiran permintaan surat. Silakan coba lagi.',
+            ];
+            if ($isAjax) {
+                $response->json([
+                    'success' => false,
+                    'errors'  => $storageErrors,
+                    'message' => $storageErrors['attachments'],
+                ], 422);
+                return;
+            }
+
+            Flash::set('danger', $storageErrors['attachments']);
+            Session::set('validation_errors', $storageErrors);
+            Session::set('old_input', $_POST);
+            $response->redirect('/dosen/minta-surat/create');
+            return;
         }
 
         // 4. Respon sukses
@@ -590,6 +636,57 @@ class MintaSuratController extends Controller {
     }
 
     /**
+     * Resolves the initially active Jurusan ID for create() based on old_input, reapply target unit,
+     * or primary/first affiliated Jurusan.
+     */
+    private function resolveActiveJurusanId(array $unitHandlers, array $oldInput, ?array $reapplyItem): int {
+        $jurusanGroups = $unitHandlers['jurusans'] ?? [];
+        $targetUnitRaw = (string) ($oldInput['target_academic_unit_id'] ?? (is_array($reapplyItem) ? ($reapplyItem['target_academic_unit_id'] ?? '') : ''));
+        $targetUnitId = ($targetUnitRaw !== '' && ctype_digit($targetUnitRaw)) ? (int) $targetUnitRaw : 0;
+
+        if ($targetUnitId > 0) {
+            foreach ($jurusanGroups as $grp) {
+                $gId = (int) ($grp['jurusan']['id'] ?? 0);
+                if ($gId === $targetUnitId) {
+                    return $gId;
+                }
+                foreach ($grp['prodis'] ?? [] as $p) {
+                    if ((int) ($p['id'] ?? 0) === $targetUnitId) {
+                        return $gId;
+                    }
+                }
+            }
+        }
+
+        $directedTo = trim((string) ($oldInput['directed_to'] ?? (is_array($reapplyItem) ? ($reapplyItem['directed_to'] ?? '') : '')));
+        if ($directedTo !== '') {
+            foreach ($jurusanGroups as $grp) {
+                $gJurusan = $grp['jurusan'] ?? null;
+                if (is_array($gJurusan) && $this->matchesUnitTarget($directedTo, 'jurusan', $gJurusan)) {
+                    return (int) ($gJurusan['id'] ?? 0);
+                }
+                foreach ($grp['prodis'] ?? [] as $p) {
+                    if ($this->matchesUnitTarget($directedTo, 'prodi', $p)) {
+                        return (int) ($gJurusan['id'] ?? 0);
+                    }
+                }
+            }
+        }
+
+        foreach ($jurusanGroups as $grp) {
+            if (!empty($grp['is_primary']) && !empty($grp['jurusan']['id'])) {
+                return (int) $grp['jurusan']['id'];
+            }
+        }
+
+        if (!empty($jurusanGroups[0]['jurusan']['id'])) {
+            return (int) $jurusanGroups[0]['jurusan']['id'];
+        }
+
+        return (int) ($unitHandlers['jurusan']['id'] ?? 0);
+    }
+
+    /**
      * Collects all allowed target units (jurusan & prodi) keyed by unit ID,
      * including orphan homebase prodi fallback when jurusans is empty.
      *
@@ -672,24 +769,26 @@ class MintaSuratController extends Controller {
     }
 
     /**
-     * Validates directed_to unit, optional target_academic_unit_id, and signer_role against domain boundaries.
+     * Validates directed_to unit, optional target_academic_unit_id, and optional signer_role against domain boundaries.
      */
-    public function validateDirectedToAndSigner(?array $userProfile, string $directedTo, string $signerRole, ?int $targetAcademicUnitId = null): array {
+    public function validateDirectedToAndSigner(?array $userProfile, string $directedTo, ?string $signerRole = null, ?int $targetAcademicUnitId = null): array {
         $errors = [];
         $available = $this->resolveAvailableDirectedToUnits($userProfile);
 
-        // Validasi signer_role
-        $allowedSignerRoles = [
-            'Biar Staff TU yang menentukan',
-            'Kajur',
-            'Sekjur',
-            'Kaprodi',
-            'Ketua Jurusan',
-            'Sekretaris Jurusan',
-            'Ketua Program Studi',
-        ];
-        if (!in_array($signerRole, $allowedSignerRoles, true)) {
-            $errors['signer_role'] = 'Peran penandatangan usulan tidak valid.';
+        // Validasi signer_role hanya jika disediakan (kompatibilitas mundur)
+        if ($signerRole !== null) {
+            $allowedSignerRoles = [
+                'Biar Staff TU yang menentukan',
+                'Kajur',
+                'Sekjur',
+                'Kaprodi',
+                'Ketua Jurusan',
+                'Sekretaris Jurusan',
+                'Ketua Program Studi',
+            ];
+            if (!in_array($signerRole, $allowedSignerRoles, true)) {
+                $errors['signer_role'] = 'Peran penandatangan usulan tidak valid.';
+            }
         }
 
         $allowedUnits = $this->collectAllowedTargetUnits($available);

@@ -9,7 +9,17 @@
  * - $reapply: array|null data permintaan lama saat mengajukan ulang
  */
 $reapply = $reapply ?? null;
-$oldInput = $oldInput ?? [];
+$oldInput = is_array($oldInput ?? null) ? $oldInput : [];
+$validationErrors = is_array($validationErrors ?? null) ? $validationErrors : [];
+$fieldError = static fn(string $key): ?string => (isset($validationErrors[$key]) && is_string($validationErrors[$key]) && trim($validationErrors[$key]) !== '')
+    ? trim($validationErrors[$key])
+    : null;
+$resolveOld = static function (string $key, mixed $default = '') use ($oldInput): mixed {
+    return array_key_exists($key, $oldInput) ? $oldInput[$key] : old($key, $default);
+};
+$documentTypes = $documentTypes ?? [];
+$documentTypesByJurusan = $documentTypesByJurusan ?? [];
+$activeJurusanId = isset($activeJurusanId) ? (int) $activeJurusanId : 0;
 $unitHandlers = $unitHandlers ?? ['jurusan' => null, 'prodis' => [], 'jurusans' => []];
 $homebaseJurusan = $unitHandlers['jurusan'] ?? null;
 $homebaseProdis = $unitHandlers['prodis'] ?? [];
@@ -22,11 +32,19 @@ if (empty($jurusanGroups) && ($homebaseJurusan !== null || !empty($homebaseProdi
     ]];
 }
 
-$prefillTargetUnitIdRaw = old('target_academic_unit_id', is_array($reapply) ? (string) ($reapply['target_academic_unit_id'] ?? '') : '');
-$prefillTargetUnitId = ($prefillTargetUnitIdRaw !== '' && ctype_digit((string) $prefillTargetUnitIdRaw)) ? (int) $prefillTargetUnitIdRaw : 0;
-$prefillDirectedToInput = old('directed_to', is_array($reapply) ? (string) ($reapply['directed_to'] ?? '') : '');
+$prefillTargetUnitIdRaw = (string) $resolveOld('target_academic_unit_id', is_array($reapply) ? (string) ($reapply['target_academic_unit_id'] ?? '') : '');
+$prefillTargetUnitId = ($prefillTargetUnitIdRaw !== '' && ctype_digit($prefillTargetUnitIdRaw)) ? (int) $prefillTargetUnitIdRaw : 0;
+$prefillDirectedToInput = (string) $resolveOld('directed_to', is_array($reapply) ? (string) ($reapply['directed_to'] ?? '') : '');
 
 $activeGroupIndex = 0;
+if ($activeJurusanId > 0) {
+    foreach ($jurusanGroups as $idx => $grp) {
+        if ((int) ($grp['jurusan']['id'] ?? 0) === $activeJurusanId) {
+            $activeGroupIndex = $idx;
+            break;
+        }
+    }
+}
 if ($prefillTargetUnitId > 0) {
     foreach ($jurusanGroups as $idx => $grp) {
         if ((int) ($grp['jurusan']['id'] ?? 0) === $prefillTargetUnitId) {
@@ -71,13 +89,25 @@ $firstProdiId = (int) ($firstProdi['id'] ?? 0);
 $firstProdiName = $firstProdi['name'] ?? 'Teknik Informatika';
 $firstProdiDirectedTarget = 'Admin Prodi ' . $firstProdiName;
 
-$prefillIsCustom = old('document_type_id', is_array($reapply) && (($reapply['document_type_category'] ?? '') === 'Lainnya') ? 'lainnya' : '') === 'lainnya';
-$prefillDocTypeId = old('document_type_id', $prefillIsCustom ? 'lainnya' : (is_array($reapply) ? (string) ($reapply['document_type_id'] ?? '') : ''));
-$prefillCustomName = old('nama_surat_kustom', $prefillIsCustom ? (string) ($reapply['title'] ?? '') : '');
-$prefillRecipient = old('target_recipient', is_array($reapply) ? (string) ($reapply['target_recipient'] ?? '') : '');
-$prefillPurpose = old('purpose', is_array($reapply) ? (string) ($reapply['purpose'] ?? '') : '');
-$prefillActivityDate = old('activity_date', is_array($reapply) && !empty($reapply['activity_date']) ? date('Y-m-d', strtotime((string) $reapply['activity_date'])) : '');
-$prefillNeededByRaw = old('needed_by', is_array($reapply) && !empty($reapply['needed_by']) ? date('Y-m-d', strtotime((string) $reapply['needed_by'])) : '');
+$reapplyIsLainnya = is_array($reapply) && (
+    strcasecmp((string) ($reapply['document_type_category'] ?? ''), 'Lainnya') === 0
+    || (string) ($reapply['document_type_code'] ?? '') === \App\Models\DocumentType::CODE_LAINNYA
+);
+$prefillDocTypeId = (string) $resolveOld('document_type_id', $reapplyIsLainnya ? 'lainnya' : (is_array($reapply) ? (string) ($reapply['document_type_id'] ?? '') : ''));
+if ($prefillDocTypeId !== '' && $prefillDocTypeId !== 'lainnya') {
+    $availableDocTypeIds = array_map(
+        static fn(array $dt): string => (string) ($dt['id'] ?? ''),
+        $documentTypes
+    );
+    if (!in_array($prefillDocTypeId, $availableDocTypeIds, true)) {
+        $prefillDocTypeId = '';
+    }
+}
+$prefillIsCustom = $prefillDocTypeId === 'lainnya';
+$prefillCustomName = (string) $resolveOld('nama_surat_kustom', $reapplyIsLainnya ? (string) ($reapply['title'] ?? '') : '');
+$prefillRecipient = (string) $resolveOld('target_recipient', is_array($reapply) ? (string) ($reapply['target_recipient'] ?? '') : '');
+$prefillPurpose = (string) $resolveOld('purpose', is_array($reapply) ? (string) ($reapply['purpose'] ?? '') : '');
+$prefillNeededByRaw = (string) $resolveOld('needed_by', is_array($reapply) && !empty($reapply['needed_by']) ? date('Y-m-d', strtotime((string) $reapply['needed_by'])) : '');
 $prefillNeededBy = ($prefillNeededByRaw !== '' && strtotime($prefillNeededByRaw) >= strtotime(date('Y-m-d'))) ? $prefillNeededByRaw : '';
 
 $defaultDirected = $firstProdi !== null ? $firstProdiDirectedTarget : $jurusanDirectedTarget;
@@ -116,8 +146,7 @@ if ($prefillTargetUnitId <= 0) {
         $prefillTargetUnitId = $matchedProdiId > 0 ? $matchedProdiId : $defaultTargetUnitId;
     }
 }
-$prefillSignerRole = old('signer_role', is_array($reapply) ? (string) ($reapply['signer_role'] ?? 'Biar Staff TU yang menentukan') : 'Biar Staff TU yang menentukan');
-$prefillNote = old('requester_note', is_array($reapply) ? (string) ($reapply['requester_note'] ?? '') : '');
+$prefillNote = (string) $resolveOld('requester_note', is_array($reapply) ? (string) ($reapply['requester_note'] ?? '') : '');
 ?>
 <div class="buat-permintaan-container">
 
@@ -144,6 +173,19 @@ $prefillNote = old('requester_note', is_array($reapply) ? (string) ($reapply['re
                 <input type="hidden" name="directed_to" id="input-directed-to" value="<?= e($prefillDirectedTo) ?>">
                 <input type="hidden" name="target_academic_unit_id" id="input-target-academic-unit-id" value="<?= e((string) $prefillTargetUnitId) ?>">
 
+                <?php if ($validationErrors !== []): ?>
+                    <div id="top-error-banner" role="alert" style="background: #FEF2F2; border: 1px solid #F87171; border-radius: 8px; padding: 12px 16px; color: #991B1B; font-family: 'DM Sans', sans-serif; font-size: 14px; display: flex; flex-direction: column; gap: 6px;">
+                        <strong>Mohon periksa kembali isian formulir Anda:</strong>
+                        <ul style="margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 2px;">
+                            <?php foreach ($validationErrors as $errMsg): ?>
+                                <?php if (is_string($errMsg) && trim($errMsg) !== ''): ?>
+                                    <li><?= e($errMsg) ?></li>
+                                <?php endif; ?>
+                            <?php endforeach; ?>
+                        </ul>
+                    </div>
+                <?php endif; ?>
+
                 <!-- BAGIAN 1: Surat yang Diminta (Figma #524:1480) -->
                 <div style="display: flex; flex-direction: column; gap: 16px;">
                     <!-- Section Header -->
@@ -157,44 +199,45 @@ $prefillNote = old('requester_note', is_array($reapply) ? (string) ($reapply['re
                     </div>
 
                     <!-- Dropdown Jenis Surat (Figma #524:1485) -->
+                    <?php $docTypeErr = $fieldError('document_type_id'); ?>
                     <div style="display: flex; flex-direction: column; gap: 8px;">
                         <label for="select-jenis-surat" style="font-family: 'Plus Jakarta Sans', sans-serif; font-size: 14px; font-weight: 600; color: #334155; line-height: 20px;">
                             Jenis Surat <span style="color: #F43F5E;">*</span>
                         </label>
                         <div style="position: relative;">
-                            <select name="document_type_id" id="select-jenis-surat" required 
-                                    style="width: 100%; padding: 12px 36px 12px 16px; border: 1px solid #DDE3EC; border-radius: 4px; font-family: 'DM Sans', sans-serif; font-size: 15px; color: #0B1F3A; background: #FFFFFF; outline: none; appearance: none; -webkit-appearance: none; cursor: pointer; transition: border-color 0.2s ease;">
+                            <select name="document_type_id" id="select-jenis-surat" required class="<?= $docTypeErr !== null ? 'is-invalid-input' : '' ?>"
+                                    style="width: 100%; padding: 12px 36px 12px 16px; border: 1px solid <?= $docTypeErr !== null ? '#DC2626' : '#DDE3EC' ?>; border-radius: 4px; font-family: 'DM Sans', sans-serif; font-size: 15px; color: #0B1F3A; background: #FFFFFF; outline: none; appearance: none; -webkit-appearance: none; cursor: pointer; transition: border-color 0.2s ease;">
                                 <option value="" disabled <?= $prefillDocTypeId === '' ? 'selected' : '' ?>>Pilih jenis surat...</option>
-                                <?php if (!empty($documentTypes)): ?>
-                                    <?php foreach ($documentTypes as $dt): ?>
-                                        <option value="<?= e($dt['id']) ?>" data-name="<?= e($dt['name']) ?>" data-category="<?= e($dt['category'] ?? 'Internal') ?>"<?= ($prefillDocTypeId === (string) $dt['id']) ? ' selected' : '' ?>>
-                                            <?= e($dt['name']) ?> (<?= ucfirst(e($dt['category'] ?? 'Internal')) ?>)
-                                        </option>
-                                    <?php endforeach; ?>
-                                <?php else: ?>
-                                    <option value="1"<?= $prefillDocTypeId === '1' ? ' selected' : '' ?>>Surat Pengantar Penelitian (Internal)</option>
-                                    <option value="2"<?= $prefillDocTypeId === '2' ? ' selected' : '' ?>>Surat Tugas Kegiatan (Internal)</option>
-                                    <option value="3"<?= $prefillDocTypeId === '3' ? ' selected' : '' ?>>Surat Izin Observasi / Kunjungan (Eksternal)</option>
-                                    <option value="4"<?= $prefillDocTypeId === '4' ? ' selected' : '' ?>>Surat Rekomendasi Mahasiswa (Internal)</option>
-                                <?php endif; ?>
+                                <?php foreach ($documentTypes as $dt): ?>
+                                    <option value="<?= e((string) $dt['id']) ?>" data-name="<?= e($dt['name']) ?>"<?= ($prefillDocTypeId === (string) $dt['id']) ? ' selected' : '' ?>>
+                                        <?= e($dt['name']) ?>
+                                    </option>
+                                <?php endforeach; ?>
                                 <option value="lainnya"<?= $prefillDocTypeId === 'lainnya' ? ' selected' : '' ?>>Lainnya (Tulis Sendiri)</option>
                             </select>
                             <svg width="12" height="8" viewBox="0 0 12 8" fill="none" xmlns="http://www.w3.org/2000/svg" style="position: absolute; right: 16px; top: 50%; transform: translateY(-50%); pointer-events: none;">
                                 <path d="M1 1.5L6 6.5L11 1.5" stroke="#64748B" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
                             </svg>
                         </div>
+                        <?php if ($docTypeErr !== null): ?>
+                            <span class="server-error-feedback" style="color: #DC2626; font-size: 12px; font-family: 'DM Sans', sans-serif; display: block;"><?= e($docTypeErr) ?></span>
+                        <?php endif; ?>
                         <span style="font-family: 'DM Sans', sans-serif; font-size: 14px; font-weight: 400; color: #6F787E;">
                             Pilih dari daftar atau Lainnya untuk menulis sendiri.
                         </span>
                     </div>
 
                     <!-- Input Dinamis Nama Surat Kustom (Muncul Saat Opsi 'Lainnya' Dipilih, Figma #525:2057) -->
-                    <div id="container-nama-surat-kustom" style="display: none; flex-direction: column; gap: 8px; margin-top: 4px;">
+                    <?php $customNameErr = $fieldError('nama_surat_kustom'); ?>
+                    <div id="container-nama-surat-kustom" style="display: <?= ($prefillIsCustom || $customNameErr !== null) ? 'flex' : 'none' ?>; flex-direction: column; gap: 8px; margin-top: 4px;">
                         <label for="input-nama-surat-kustom" style="font-family: 'Plus Jakarta Sans', sans-serif; font-size: 14px; font-weight: 600; color: #334155; line-height: 20px;">
                             Nama Surat <span style="color: #F43F5E;">*</span>
                         </label>
-                        <input type="text" name="nama_surat_kustom" id="input-nama-surat-kustom" value="<?= e($prefillCustomName) ?>" placeholder="Contoh: Surat Pengantar Magang" 
-                               style="width: 100%; box-sizing: border-box; padding: 12px 16px; border: 1px solid #DDE3EC; border-radius: 4px; font-family: 'DM Sans', sans-serif; font-size: 15px; color: #0B1F3A; background: #FFFFFF; outline: none;">
+                        <input type="text" name="nama_surat_kustom" id="input-nama-surat-kustom" value="<?= e($prefillCustomName) ?>" placeholder="Contoh: Surat Pengantar Magang" class="<?= $customNameErr !== null ? 'is-invalid-input' : '' ?>"
+                               style="width: 100%; box-sizing: border-box; padding: 12px 16px; border: 1px solid <?= $customNameErr !== null ? '#DC2626' : '#DDE3EC' ?>; border-radius: 4px; font-family: 'DM Sans', sans-serif; font-size: 15px; color: #0B1F3A; background: #FFFFFF; outline: none;">
+                        <?php if ($customNameErr !== null): ?>
+                            <span class="server-error-feedback" style="color: #DC2626; font-size: 12px; font-family: 'DM Sans', sans-serif; display: block;"><?= e($customNameErr) ?></span>
+                        <?php endif; ?>
                         
                         <!-- Info Alert Box (Figma #525:2064) -->
                         <div style="background: #E6F4F8; border: 1px solid #BAE6FD; border-radius: 8px; padding: 12px 16px; display: flex; align-items: center; gap: 10px; margin-top: 4px;">
@@ -209,22 +252,30 @@ $prefillNote = old('requester_note', is_array($reapply) ? (string) ($reapply['re
                         </div>
                     </div>
 
-                    <!-- Input Tujuan Surat (Figma #524:1497) -->
+                    <!-- Input Ditujukan Kepada (Opsional) -->
+                    <?php $recipientErr = $fieldError('target_recipient'); ?>
                     <div style="display: flex; flex-direction: column; gap: 8px;">
                         <label for="input-target-recipient" style="font-family: 'Plus Jakarta Sans', sans-serif; font-size: 14px; font-weight: 600; color: #334155; line-height: 20px;">
-                            Tujuan Surat <span style="color: #F43F5E;">*</span>
+                            Ditujukan Kepada <span style="font-weight: 400; color: #64748B;">(Opsional)</span>
                         </label>
-                        <input type="text" name="target_recipient" id="input-target-recipient" value="<?= e($prefillRecipient) ?>" required placeholder="Contoh: PT Telekomunikasi Indonesia / Panitia ICETAS 2026" 
-                               style="width: 100%; box-sizing: border-box; padding: 12px 16px; border: 1px solid #DDE3EC; border-radius: 4px; font-family: 'DM Sans', sans-serif; font-size: 15px; color: #0B1F3A; background: #FFFFFF; outline: none; transition: border-color 0.2s ease;">
+                        <input type="text" name="target_recipient" id="input-target-recipient" value="<?= e($prefillRecipient) ?>" placeholder="Contoh: PT Telekomunikasi Indonesia / Panitia ICETAS 2026" class="<?= $recipientErr !== null ? 'is-invalid-input' : '' ?>"
+                               style="width: 100%; box-sizing: border-box; padding: 12px 16px; border: 1px solid <?= $recipientErr !== null ? '#DC2626' : '#DDE3EC' ?>; border-radius: 4px; font-family: 'DM Sans', sans-serif; font-size: 15px; color: #0B1F3A; background: #FFFFFF; outline: none; transition: border-color 0.2s ease;">
+                        <?php if ($recipientErr !== null): ?>
+                            <span class="server-error-feedback" style="color: #DC2626; font-size: 12px; font-family: 'DM Sans', sans-serif; display: block;"><?= e($recipientErr) ?></span>
+                        <?php endif; ?>
                     </div>
 
                     <!-- Input Perihal / Keperluan (Figma #524:1503) -->
+                    <?php $purposeErr = $fieldError('purpose'); ?>
                     <div style="display: flex; flex-direction: column; gap: 8px;">
                         <label for="textarea-purpose" style="font-family: 'Plus Jakarta Sans', sans-serif; font-size: 14px; font-weight: 600; color: #334155; line-height: 20px;">
                             Perihal / Keperluan <span style="color: #F43F5E;">*</span>
                         </label>
-                        <textarea name="purpose" id="textarea-purpose" required rows="3" placeholder="Contoh: Pengantar observasi penelitian dosen untuk 20 SMK mitra." 
-                                  style="width: 100%; box-sizing: border-box; padding: 12px 16px; border: 1px solid #DDE3EC; border-radius: 4px; font-family: 'DM Sans', sans-serif; font-size: 15px; color: #0B1F3A; background: #FFFFFF; outline: none; resize: vertical; line-height: 1.4; transition: border-color 0.2s ease;"><?= e($prefillPurpose) ?></textarea>
+                        <textarea name="purpose" id="textarea-purpose" required rows="3" placeholder="Contoh: Pengantar observasi penelitian dosen untuk 20 SMK mitra." class="<?= $purposeErr !== null ? 'is-invalid-input' : '' ?>"
+                                  style="width: 100%; box-sizing: border-box; padding: 12px 16px; border: 1px solid <?= $purposeErr !== null ? '#DC2626' : '#DDE3EC' ?>; border-radius: 4px; font-family: 'DM Sans', sans-serif; font-size: 15px; color: #0B1F3A; background: #FFFFFF; outline: none; resize: vertical; line-height: 1.4; transition: border-color 0.2s ease;"><?= e($prefillPurpose) ?></textarea>
+                        <?php if ($purposeErr !== null): ?>
+                            <span class="server-error-feedback" style="color: #DC2626; font-size: 12px; font-family: 'DM Sans', sans-serif; display: block;"><?= e($purposeErr) ?></span>
+                        <?php endif; ?>
                     </div>
                 </div>
 
@@ -242,25 +293,17 @@ $prefillNote = old('requester_note', is_array($reapply) ? (string) ($reapply['re
                         </h2>
                     </div>
 
-                    <!-- 2 Kolom Tanggal (Figma #524:1516) -->
-                    <div style="display: flex; gap: 18px; align-items: flex-start; flex-wrap: wrap;">
-                        <!-- Tanggal Kegiatan -->
-                        <div style="flex: 1 1 240px; display: flex; flex-direction: column; gap: 8px;">
-                            <label for="input-activity-date" style="font-family: 'Plus Jakarta Sans', sans-serif; font-size: 14px; font-weight: 600; color: #334155; line-height: 20px;">
-                                Tanggal Kegiatan <span style="color: #F43F5E;">*</span>
-                            </label>
-                            <input type="date" name="activity_date" id="input-activity-date" value="<?= e($prefillActivityDate) ?>" required 
-                                   style="width: 100%; box-sizing: border-box; padding: 12px 16px; border: 1px solid #DDE3EC; border-radius: 4px; font-family: 'DM Sans', sans-serif; font-size: 15px; color: #0B1F3A; background: #FFFFFF; outline: none;">
-                        </div>
-
-                        <!-- Dibutuhkan Paling Lambat -->
-                        <div style="flex: 1 1 240px; display: flex; flex-direction: column; gap: 8px;">
-                            <label for="input-needed-by" style="font-family: 'Plus Jakarta Sans', sans-serif; font-size: 14px; font-weight: 600; color: #334155; line-height: 20px;">
-                                Dibutuhkan Paling Lambat <span style="color: #F43F5E;">*</span>
-                            </label>
-                            <input type="date" name="needed_by" id="input-needed-by" value="<?= e($prefillNeededBy) ?>" required 
-                                   style="width: 100%; box-sizing: border-box; padding: 12px 16px; border: 1px solid #DDE3EC; border-radius: 4px; font-family: 'DM Sans', sans-serif; font-size: 15px; color: #0B1F3A; background: #FFFFFF; outline: none;">
-                        </div>
+                    <!-- Batas Waktu Dibutuhkan -->
+                    <?php $neededByErr = $fieldError('needed_by'); ?>
+                    <div style="display: flex; flex-direction: column; gap: 8px;">
+                        <label for="input-needed-by" style="font-family: 'Plus Jakarta Sans', sans-serif; font-size: 14px; font-weight: 600; color: #334155; line-height: 20px;">
+                            Dibutuhkan Paling Lambat <span style="color: #F43F5E;">*</span>
+                        </label>
+                        <input type="date" name="needed_by" id="input-needed-by" value="<?= e($prefillNeededBy) ?>" min="<?= date('Y-m-d') ?>" required class="<?= $neededByErr !== null ? 'is-invalid-input' : '' ?>"
+                               style="width: 100%; box-sizing: border-box; padding: 12px 16px; border: 1px solid <?= $neededByErr !== null ? '#DC2626' : '#DDE3EC' ?>; border-radius: 4px; font-family: 'DM Sans', sans-serif; font-size: 15px; color: #0B1F3A; background: #FFFFFF; outline: none;">
+                        <?php if ($neededByErr !== null): ?>
+                            <span class="server-error-feedback" style="color: #DC2626; font-size: 12px; font-family: 'DM Sans', sans-serif; display: block;"><?= e($neededByErr) ?></span>
+                        <?php endif; ?>
                     </div>
                     <span style="font-family: 'DM Sans', sans-serif; font-size: 14px; font-weight: 400; color: #6F787E;">
                         Surat memerlukan waktu pemeriksaan dan tanda tangan.
@@ -387,27 +430,16 @@ $prefillNote = old('requester_note', is_array($reapply) ? (string) ($reapply['re
                             </div>
                         </div>
                     </div>
-
-                    <!-- Usulan Penandatangan (Figma #524:1565) -->
-                    <div style="display: flex; flex-direction: column; gap: 8px;">
-                        <label for="select-signer-role" style="font-family: 'Plus Jakarta Sans', sans-serif; font-size: 14px; font-weight: 600; color: #334155; line-height: 20px;">
-                            Usulan Penandatangan <span style="color: #F43F5E;">*</span>
-                        </label>
-                        <div style="position: relative;">
-                            <select name="signer_role" id="select-signer-role" 
-                                    style="width: 100%; padding: 12px 36px 12px 16px; border: 1px solid #DDE3EC; border-radius: 4px; font-family: 'DM Sans', sans-serif; font-size: 15px; color: #0B1F3A; background: #FFFFFF; outline: none; appearance: none; -webkit-appearance: none; cursor: pointer;">
-                                <option value="Biar Staff TU yang menentukan"<?= $prefillSignerRole === 'Biar Staff TU yang menentukan' ? ' selected' : '' ?>>Biar Staff TU yang menentukan</option>
-                                <option value="Kajur"<?= $prefillSignerRole === 'Kajur' ? ' selected' : '' ?>>Ketua Jurusan (Kajur)</option>
-                                <option value="Sekjur"<?= $prefillSignerRole === 'Sekjur' ? ' selected' : '' ?>>Sekretaris Jurusan (Sekjur)</option>
-                                <option value="Kaprodi"<?= $prefillSignerRole === 'Kaprodi' ? ' selected' : '' ?>>Ketua Program Studi (Kaprodi)</option>
-                            </select>
-                            <svg width="12" height="8" viewBox="0 0 12 8" fill="none" xmlns="http://www.w3.org/2000/svg" style="position: absolute; right: 16px; top: 50%; transform: translateY(-50%); pointer-events: none;">
-                                <path d="M1 1.5L6 6.5L11 1.5" stroke="#64748B" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
-                            </svg>
-                        </div>
-                        <span style="font-family: 'DM Sans', sans-serif; font-size: 14px; font-weight: 400; color: #6F787E;">
-                            Staff TU menentukan alur sesuai jenis surat.
-                        </span>
+                    <?php
+                    $unitTargetErrors = array_values(array_filter([
+                        $fieldError('directed_to'),
+                        $fieldError('target_academic_unit_id'),
+                    ]));
+                    ?>
+                    <div id="unit-target-error" style="display: <?= $unitTargetErrors !== [] ? 'flex' : 'none' ?>; flex-direction: column; gap: 4px; padding: 10px 14px; background: #FEF2F2; border: 1px solid #FECACA; border-radius: 6px; color: #DC2626; font-family: 'DM Sans', sans-serif; font-size: 13px;">
+                        <?php foreach ($unitTargetErrors as $uErr): ?>
+                            <span><?= e($uErr) ?></span>
+                        <?php endforeach; ?>
                     </div>
                 </div>
 
@@ -426,8 +458,9 @@ $prefillNote = old('requester_note', is_array($reapply) ? (string) ($reapply['re
                     </div>
 
                     <!-- Dropzone (Figma #524:1582) -->
-                    <div id="dropzone-box" onclick="document.getElementById('file-input-attachments').click()" 
-                         style="background: #F5FAFC; border: 2px dashed #9DD3E3; border-radius: 12px; padding: 32px 20px; min-height: 189px; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 20px; cursor: pointer; transition: all 0.2s ease;">
+                    <?php $attachmentsErr = $fieldError('attachments'); ?>
+                    <div id="dropzone-box" onclick="document.getElementById('file-input-attachments').click()" class="<?= $attachmentsErr !== null ? 'is-invalid-input' : '' ?>"
+                         style="background: #F5FAFC; border: 2px dashed <?= $attachmentsErr !== null ? '#DC2626' : '#9DD3E3' ?>; border-radius: 12px; padding: 32px 20px; min-height: 189px; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 20px; cursor: pointer; transition: all 0.2s ease;">
                         
                         <!-- Authentic Cloud Upload Icon (Figma #524:1585) -->
                         <div style="display: flex; align-items: center; justify-content: center;">
@@ -452,14 +485,14 @@ $prefillNote = old('requester_note', is_array($reapply) ? (string) ($reapply['re
                         <input type="file" name="attachments[]" id="file-input-attachments" multiple accept=".pdf,.doc,.docx,.xls,.xlsx" style="display: none;" onchange="handleFileSelect(this)">
                     </div>
 
-                    <!-- Notifikasi Peringatan Validasi Klien (Maks 10MB, Format, Maks 5 Berkas) -->
-                    <div id="dropzone-error-container" style="display: none; padding: 12px 16px; background: #FEF2F2; border: 1px solid #FECACA; border-radius: 6px; color: #DC2626; font-family: 'DM Sans', sans-serif; font-size: 13px; align-items: center; gap: 10px;">
+                    <!-- Notifikasi Peringatan Validasi Klien & Server (Maks 10MB, Format, Maks 5 Berkas, MIME) -->
+                    <div id="dropzone-error-container" style="display: <?= $attachmentsErr !== null ? 'flex' : 'none' ?>; padding: 12px 16px; background: #FEF2F2; border: 1px solid #FECACA; border-radius: 6px; color: #DC2626; font-family: 'DM Sans', sans-serif; font-size: 13px; align-items: center; gap: 10px;">
                         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#DC2626" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink: 0;">
                             <circle cx="12" cy="12" r="10"></circle>
                             <line x1="12" y1="8" x2="12" y2="12"></line>
                             <line x1="12" y1="16" x2="12.01" y2="16"></line>
                         </svg>
-                        <span id="dropzone-error-message" style="flex: 1;"></span>
+                        <span id="dropzone-error-message" style="flex: 1;"><?= $attachmentsErr !== null ? e($attachmentsErr) : '' ?></span>
                         <button type="button" onclick="this.parentElement.style.display='none'" style="background: none; border: none; font-size: 18px; color: #DC2626; cursor: pointer; padding: 0 4px;">&times;</button>
                     </div>
 
@@ -641,27 +674,36 @@ $prefillNote = old('requester_note', is_array($reapply) ? (string) ($reapply['re
 // State penyimpan berkas lampiran
 let stagedFiles = [];
 
-document.addEventListener('DOMContentLoaded', function() {
+function syncCustomTypeVisibility(shouldFocus) {
     const selectJenisSurat = document.getElementById('select-jenis-surat');
     const containerNamaKustom = document.getElementById('container-nama-surat-kustom');
     const inputNamaKustom = document.getElementById('input-nama-surat-kustom');
+    if (!selectJenisSurat || !containerNamaKustom || !inputNamaKustom) return;
+
+    if (selectJenisSurat.value === 'lainnya') {
+        containerNamaKustom.style.display = 'flex';
+        inputNamaKustom.setAttribute('required', 'required');
+        if (shouldFocus) inputNamaKustom.focus();
+    } else if (!shouldFocus && containerNamaKustom.querySelector('.server-error-feedback')) {
+        containerNamaKustom.style.display = 'flex';
+        inputNamaKustom.removeAttribute('required');
+    } else {
+        containerNamaKustom.style.display = 'none';
+        inputNamaKustom.removeAttribute('required');
+    }
+}
+
+document.addEventListener('DOMContentLoaded', function() {
+    const selectJenisSurat = document.getElementById('select-jenis-surat');
     const dropzone = document.getElementById('dropzone-box');
     const fileInput = document.getElementById('file-input-attachments');
 
     // Handler Opsi "Lainnya (Tulis Sendiri)"
-    function syncCustomTypeVisibility(shouldFocus) {
-        if (selectJenisSurat.value === 'lainnya') {
-            containerNamaKustom.style.display = 'flex';
-            inputNamaKustom.setAttribute('required', 'required');
-            if (shouldFocus) inputNamaKustom.focus();
-        } else {
-            containerNamaKustom.style.display = 'none';
-            inputNamaKustom.removeAttribute('required');
-        }
+    if (selectJenisSurat) {
+        selectJenisSurat.addEventListener('change', function() {
+            syncCustomTypeVisibility(true);
+        });
     }
-    selectJenisSurat.addEventListener('change', function() {
-        syncCustomTypeVisibility(true);
-    });
     syncCustomTypeVisibility(false);
     <?php if (is_array($reapply) || !empty($prefillDirectedTo)): ?>
     selectUnitHandler(<?= json_encode($prefillUnitRadio) ?>);
@@ -727,6 +769,14 @@ const affiliatedJurusansData = <?= json_encode(array_values(array_map(static fun
 let targetJurusanId = <?= json_encode($jurusanId) ?>;
 let targetJurusanFullName = <?= json_encode($jurusanDirectedTarget) ?>;
 let targetJurusanName = <?= json_encode($jurusanName) ?>;
+const docTypesByJurusan = <?= json_encode((object) array_map(static function (array $items): array {
+    return array_values(array_map(static function (array $dt): array {
+        return [
+            'id'   => (int) ($dt['id'] ?? 0),
+            'name' => (string) ($dt['name'] ?? ''),
+        ];
+    }, $items));
+}, $documentTypesByJurusan), JSON_UNESCAPED_UNICODE) ?>;
 
 function onJurusanAffiliationChange(selectedJurusanId) {
     const jid = parseInt(selectedJurusanId, 10);
@@ -740,6 +790,43 @@ function onJurusanAffiliationChange(selectedJurusanId) {
     const subtitleEl = document.getElementById('label-jurusan-subtitle');
     if (subtitleEl) {
         subtitleEl.textContent = group.name + (group.code ? ' (' + group.code + ')' : '');
+    }
+
+    const selectJenis = document.getElementById('select-jenis-surat');
+    const typesForJurusan = docTypesByJurusan && Array.isArray(docTypesByJurusan[String(jid)])
+        ? docTypesByJurusan[String(jid)]
+        : null;
+    if (selectJenis && typesForJurusan !== null) {
+        const prevVal = selectJenis.value;
+        selectJenis.innerHTML = '';
+
+        const placeholderOpt = document.createElement('option');
+        placeholderOpt.value = '';
+        placeholderOpt.disabled = true;
+        placeholderOpt.textContent = 'Pilih jenis surat...';
+        selectJenis.appendChild(placeholderOpt);
+
+        typesForJurusan.forEach(dt => {
+            const opt = document.createElement('option');
+            opt.value = String(dt.id);
+            opt.dataset.name = dt.name || '';
+            opt.textContent = dt.name || '';
+            selectJenis.appendChild(opt);
+        });
+
+        const lainnyaOpt = document.createElement('option');
+        lainnyaOpt.value = 'lainnya';
+        lainnyaOpt.textContent = 'Lainnya (Tulis Sendiri)';
+        selectJenis.appendChild(lainnyaOpt);
+
+        const stillExists = prevVal === 'lainnya' || typesForJurusan.some(dt => String(dt.id) === prevVal);
+        if (stillExists && prevVal !== '') {
+            selectJenis.value = prevVal;
+        } else {
+            selectJenis.value = '';
+            placeholderOpt.selected = true;
+        }
+        syncCustomTypeVisibility(false);
     }
 
     const selectProdi = document.getElementById('select-prodi-target');
@@ -1074,24 +1161,63 @@ document.addEventListener('DOMContentLoaded', function() {
     function clearFieldErrors() {
         document.querySelectorAll('.is-invalid-input').forEach(el => {
             el.classList.remove('is-invalid-input');
-            el.style.borderColor = '#DDE3EC';
+            el.style.borderColor = el.id === 'dropzone-box' ? '#9DD3E3' : '#DDE3EC';
         });
-        document.querySelectorAll('.client-error-feedback').forEach(el => el.remove());
+        document.querySelectorAll('.client-error-feedback, .server-error-feedback').forEach(el => el.remove());
+        const unitErrEl = document.getElementById('unit-target-error');
+        if (unitErrEl) {
+            unitErrEl.innerHTML = '';
+            unitErrEl.style.display = 'none';
+        }
+        const dzErrBox = document.getElementById('dropzone-error-container');
+        if (dzErrBox) {
+            dzErrBox.style.display = 'none';
+        }
         const banner = document.getElementById('top-error-banner');
         if (banner) banner.remove();
     }
 
     function showFieldErrors(errors) {
         let firstInvalid = null;
+        const unitErrorMessages = [];
+        const bannerMessages = [];
 
         for (const [field, message] of Object.entries(errors)) {
+            if (field === 'attachments') {
+                const dzErrBox = document.getElementById('dropzone-error-container');
+                const dzErrMsg = document.getElementById('dropzone-error-message');
+                const dzBox = document.getElementById('dropzone-box');
+                if (dzErrBox && dzErrMsg) {
+                    dzErrMsg.textContent = message;
+                    dzErrBox.style.display = 'flex';
+                    if (!firstInvalid) firstInvalid = dzErrBox;
+                }
+                if (dzBox) {
+                    dzBox.classList.add('is-invalid-input');
+                    dzBox.style.borderColor = '#DC2626';
+                }
+                continue;
+            }
+
+            if (field === 'directed_to' || field === 'target_academic_unit_id') {
+                unitErrorMessages.push(message);
+                const unitErrEl = document.getElementById('unit-target-error');
+                if (unitErrEl && !firstInvalid) {
+                    firstInvalid = unitErrEl;
+                }
+                continue;
+            }
+
             let input = null;
             if (field === 'document_type_id') input = document.getElementById('select-jenis-surat');
-            else if (field === 'nama_surat_kustom') input = document.getElementById('input-nama-surat-kustom');
+            else if (field === 'nama_surat_kustom') {
+                input = document.getElementById('input-nama-surat-kustom');
+                const customContainer = document.getElementById('container-nama-surat-kustom');
+                if (customContainer) customContainer.style.display = 'flex';
+            }
             else if (field === 'target_recipient') input = document.getElementById('input-target-recipient');
             else if (field === 'purpose') input = document.getElementById('textarea-purpose');
             else if (field === 'needed_by') input = document.getElementById('input-needed-by');
-            else if (field === 'activity_date') input = document.getElementById('input-activity-date');
 
             if (input) {
                 input.classList.add('is-invalid-input');
@@ -1102,15 +1228,41 @@ document.addEventListener('DOMContentLoaded', function() {
                 errorMsg.style.cssText = 'color: #DC2626; font-size: 12px; font-family: "DM Sans", sans-serif; margin-top: 4px; display: block;';
                 errorMsg.textContent = message;
 
-                input.parentElement.appendChild(errorMsg);
+                const fieldWrap = input.parentElement && input.parentElement.style.position === 'relative'
+                    ? input.parentElement.parentElement
+                    : input.parentElement;
+                if (fieldWrap) {
+                    fieldWrap.appendChild(errorMsg);
+                }
 
                 if (!firstInvalid) firstInvalid = input;
+            } else {
+                bannerMessages.push(message);
             }
+        }
+
+        if (unitErrorMessages.length > 0) {
+            const unitErrEl = document.getElementById('unit-target-error');
+            if (unitErrEl) {
+                unitErrEl.innerHTML = '';
+                unitErrorMessages.forEach(msg => {
+                    const span = document.createElement('span');
+                    span.textContent = msg;
+                    unitErrEl.appendChild(span);
+                });
+                unitErrEl.style.display = 'flex';
+            }
+        }
+
+        if (bannerMessages.length > 0) {
+            showValidationBanner(bannerMessages.join(' | '));
         }
 
         if (firstInvalid) {
             firstInvalid.scrollIntoView({ behavior: 'smooth', block: 'center' });
-            firstInvalid.focus();
+            if (typeof firstInvalid.focus === 'function') {
+                firstInvalid.focus();
+            }
         }
     }
 
