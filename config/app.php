@@ -7,7 +7,9 @@ $envUrl = trim((string) ($_ENV['APP_URL'] ?? getenv('APP_URL') ?: ''));
 if ($envUrl !== '') {
     $detectedBaseUrl = rtrim($envUrl, '/');
 } elseif (!empty($_SERVER['HTTP_HOST'])) {
-    $protocol = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https://' : 'http://';
+    $isHttps = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
+        || strtolower((string) ($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '')) === 'https';
+    $protocol = $isHttps ? 'https://' : 'http://';
     $host = $_SERVER['HTTP_HOST'];
     $scriptDir = dirname($_SERVER['SCRIPT_NAME'] ?? '');
     $baseFolder = trim(str_replace(['\\', '/public'], ['/', ''], $scriptDir), '/');

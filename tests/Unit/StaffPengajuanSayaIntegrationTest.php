@@ -372,7 +372,6 @@ class StaffPengajuanSayaIntegrationTest {
 
         // 1. Prefill dari status revision_needed
         $htmlRev = $renderCreate($revDocId);
-        $expectedStepsJson = htmlspecialchars(json_encode([['position_id' => (int) $signerPos['id'], 'action' => 'sign']]), ENT_QUOTES, 'UTF-8');
         if (!str_contains($htmlRev, 'value="' . $revTitle . '"')) {
             throw new RuntimeException('Form ?from= untuk status revision_needed harus mengisi ulang judul.');
         }
@@ -385,7 +384,16 @@ class StaffPengajuanSayaIntegrationTest {
         if (!str_contains($htmlRev, 'value="' . $targetDocTypeId . '"') || !preg_match('/<option value="' . $targetDocTypeId . '"[^>]*selected/', $htmlRev)) {
             throw new RuntimeException('Form ?from= untuk status revision_needed harus memilih jenis dokumen asal.');
         }
-        if (!str_contains($htmlRev, $expectedStepsJson)) {
+        if (!preg_match('/id="routeStepsInput"\s+value="([^"]*)"/', $htmlRev, $routeMatch)) {
+            throw new RuntimeException('Form ?from= untuk status revision_needed harus merender input routeStepsInput.');
+        }
+        $decodedRevSteps = json_decode(htmlspecialchars_decode($routeMatch[1], ENT_QUOTES), true);
+        if (
+            !is_array($decodedRevSteps)
+            || count($decodedRevSteps) !== 1
+            || (int) ($decodedRevSteps[0]['position_id'] ?? 0) !== (int) $signerPos['id']
+            || ($decodedRevSteps[0]['action'] ?? '') !== 'sign'
+        ) {
             throw new RuntimeException('Form ?from= untuk status revision_needed harus mengisi ulang rute persetujuan asal.');
         }
 

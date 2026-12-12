@@ -20,15 +20,8 @@ class SettingsController extends Controller {
         $userModel = new User();
         $user = $userModel->find($userId) ?? Session::get('user');
 
-        // Format tanggal terakhir diubah dalam bahasa Indonesia (misal: 3 September 2026)
-        $months = [
-            1 => 'Januari', 2 => 'Februari', 3 => 'Maret', 4 => 'April',
-            5 => 'Mei', 6 => 'Juni', 7 => 'Juli', 8 => 'Agustus',
-            9 => 'September', 10 => 'Oktober', 11 => 'November', 12 => 'Desember'
-        ];
-        $updatedAt = $user['updated_at'] ?? 'now';
-        $time = strtotime($updatedAt);
-        $lastChangedDate = date('j', $time) . ' ' . ($months[(int)date('n', $time)] ?? date('F', $time)) . ' ' . date('Y', $time);
+        $updatedAt = $user['credential_updated_at'] ?? null;
+        $lastChangedDate = !empty($updatedAt) ? format_indo_date((string) $updatedAt) : '-';
 
         $this->render('mahasiswa.settings.signature', [
             'title'           => 'Tanda Tangan Saya',
@@ -75,32 +68,56 @@ class SettingsController extends Controller {
         $signaturePath = null;
         $method = $body['signature_method'] ?? 'canvas';
 
-        // 1. Opsi Gambar Langsung via Canvas
-        if ($method === 'canvas' && !empty($body['signature_data'])) {
-            $dataUrl = $body['signature_data'];
-            if (preg_match('/^data:image\/(\w+);base64,/', $dataUrl, $type)) {
-                $imageData = substr($dataUrl, strpos($dataUrl, ',') + 1);
-                $imageData = base64_decode($imageData);
+        // 1. Opsi Gambar Langsung via Canvas (khusus PNG / JPG, maks 2 MB)
+        $maxBytes = 2 * 1024 * 1024;
+        $mimeToExt = [
+            'image/png'  => 'png',
+            'image/jpeg' => 'jpg',
+        ];
+        $imageTypeToExt = [
+            IMAGETYPE_PNG  => 'png',
+            IMAGETYPE_JPEG => 'jpg',
+        ];
 
-                if ($imageData === false) {
+        if ($method === 'canvas' && !empty($body['signature_data'])) {
+            $dataUrl = (string) $body['signature_data'];
+            if (preg_match('/^data:image\/(png|jpeg|jpg);base64,/i', $dataUrl)) {
+                $encoded = substr($dataUrl, strpos($dataUrl, ',') + 1);
+                $imageData = base64_decode($encoded, true);
+
+                if ($imageData === false || $imageData === '') {
                     Flash::set('danger', 'Gagal memproses data gambar tanda tangan kanvas.');
                     $this->redirect('/settings/signature');
                     return;
                 }
 
-                $fileName = 'sig_' . $userId . '_' . time() . '.png';
+                if (strlen($imageData) > $maxBytes) {
+                    Flash::set('danger', 'Ukuran gambar tanda tangan kanvas melebihi batas maksimal 2MB.');
+                    $this->redirect('/settings/signature');
+                    return;
+                }
+
+                $imgInfo = @getimagesizefromstring($imageData);
+                if ($imgInfo === false || !isset($imageTypeToExt[$imgInfo[2] ?? 0])) {
+                    Flash::set('danger', 'Data gambar tanda tangan kanvas tidak valid atau rusak. Gunakan format PNG atau JPG.');
+                    $this->redirect('/settings/signature');
+                    return;
+                }
+
+                $ext = $imageTypeToExt[$imgInfo[2]];
+                $fileName = 'sig_' . $userId . '_' . time() . '.' . $ext;
                 $destFile = $uploadDir . '/' . $fileName;
 
                 if (file_put_contents($destFile, $imageData)) {
                     $signaturePath = 'uploads/signatures/' . $fileName;
                 }
             } else {
-                Flash::set('danger', 'Format data tanda tangan kanvas tidak valid.');
+                Flash::set('danger', 'Format data tanda tangan kanvas tidak valid. Hanya PNG atau JPG/JPEG yang diizinkan.');
                 $this->redirect('/settings/signature');
                 return;
             }
         }
-        // 2. Opsi Unggah Berkas Gambar (PNG / JPG / WEBP)
+        // 2. Opsi Unggah Berkas Gambar (khusus PNG / JPG)
         elseif ($method === 'upload' && isset($_FILES['signature_file'])) {
             $uploadError = (int) ($_FILES['signature_file']['error'] ?? UPLOAD_ERR_NO_FILE);
             if ($uploadError === UPLOAD_ERR_INI_SIZE || $uploadError === UPLOAD_ERR_FORM_SIZE) {
@@ -115,30 +132,29 @@ class SettingsController extends Controller {
             }
 
             $file = $_FILES['signature_file'];
-            $allowedTypes = ['image/png', 'image/jpeg', 'image/jpg', 'image/webp'];
-            $fileMime = mime_content_type($file['tmp_name']);
-
-            if (!in_array($fileMime, $allowedTypes, true) || @getimagesize($file['tmp_name']) === false) {
-                Flash::set('danger', 'Format berkas tidak didukung atau gambar rusak. Harap unggah gambar PNG, JPG/JPEG, atau WEBP.');
+            $fileSize = (int) ($file['size'] ?? 0);
+            if ($fileSize <= 0 || $fileSize > $maxBytes) {
+                Flash::set('danger', 'Ukuran berkas tidak valid atau melebihi batas maksimal 2MB.');
                 $this->redirect('/settings/signature');
                 return;
             }
 
-            // Maksimal 2MB
-            if ($file['size'] > 2 * 1024 * 1024) {
-                Flash::set('danger', 'Ukuran berkas melebihi batas maksimal 2MB.');
+            $finfo = new \finfo(FILEINFO_MIME_TYPE);
+            $fileMime = (string) ($finfo->file((string) $file['tmp_name']) ?: '');
+            $imgInfo = @getimagesize((string) $file['tmp_name']);
+            $imgType = is_array($imgInfo) ? ($imgInfo[2] ?? 0) : 0;
+
+            if (!isset($mimeToExt[$fileMime]) || !isset($imageTypeToExt[$imgType])) {
+                Flash::set('danger', 'Format berkas tidak didukung atau gambar rusak. Harap unggah gambar PNG atau JPG/JPEG.');
                 $this->redirect('/settings/signature');
                 return;
             }
 
-            $extension = pathinfo($file['name'], PATHINFO_EXTENSION);
-            if (!$extension) {
-                $extension = 'png';
-            }
-            $fileName = 'sig_' . $userId . '_' . time() . '.' . strtolower($extension);
+            $extension = $mimeToExt[$fileMime];
+            $fileName = 'sig_' . $userId . '_' . time() . '.' . $extension;
             $destFile = $uploadDir . '/' . $fileName;
 
-            if (move_uploaded_file($file['tmp_name'], $destFile)) {
+            if (move_uploaded_file((string) $file['tmp_name'], $destFile)) {
                 $signaturePath = 'uploads/signatures/' . $fileName;
             } else {
                 Flash::set('danger', 'Gagal mengunggah berkas tanda tangan ke server.');
@@ -164,12 +180,15 @@ class SettingsController extends Controller {
         // Perbarui data pengguna di database
         $userModel->updateSignature($userId, $signaturePath);
 
-        // Perbarui data sesi pengguna
+        // Perbarui data sesi pengguna tanpa menyimpan hash kata sandi
         $sessionUser = Session::get('user');
-        if ($sessionUser) {
+        if (is_array($sessionUser)) {
+            unset($sessionUser['password']);
             $sessionUser['signature_image'] = $signaturePath;
+            $sessionUser['has_signature'] = true;
             Session::set('user', $sessionUser);
         }
+        Session::set('has_signature', true);
 
         \App\Helpers\AuditLog::log(
             'settings.signature_updated',
@@ -220,12 +239,27 @@ class SettingsController extends Controller {
         // Reset kolom di database
         $userModel->deleteSignature($userId);
 
-        // Reset di sesi
+        // Reset di sesi tanpa menyimpan hash kata sandi
         $sessionUser = Session::get('user');
-        if ($sessionUser) {
+        if (is_array($sessionUser)) {
+            unset($sessionUser['password']);
             $sessionUser['signature_image'] = null;
+            $sessionUser['has_signature'] = false;
             Session::set('user', $sessionUser);
         }
+        Session::set('has_signature', false);
+
+        \App\Helpers\AuditLog::log(
+            'settings.signature_deleted',
+            "Menghapus spesimen tanda tangan digital",
+            null,
+            $userId,
+            null,
+            [
+                'komponen'  => 'Spesimen Tanda Tangan Digital',
+                'perubahan' => 'Spesimen tanda tangan digital dihapus',
+            ]
+        );
 
         Flash::set('success', 'Spesimen tanda tangan berhasil dihapus.');
         $this->redirect('/settings/signature');
@@ -241,15 +275,8 @@ class SettingsController extends Controller {
 
         $oldPinError = Flash::get('old_pin_error');
 
-        // Format tanggal terakhir diubah dalam bahasa Indonesia (misal: 3 September 2026)
-        $months = [
-            1 => 'Januari', 2 => 'Februari', 3 => 'Maret', 4 => 'April',
-            5 => 'Mei', 6 => 'Juni', 7 => 'Juli', 8 => 'Agustus',
-            9 => 'September', 10 => 'Oktober', 11 => 'November', 12 => 'Desember'
-        ];
-        $updatedAt = $user['updated_at'] ?? 'now';
-        $time = strtotime($updatedAt);
-        $lastChangedDate = date('j', $time) . ' ' . ($months[(int)date('n', $time)] ?? date('F', $time)) . ' ' . date('Y', $time);
+        $updatedAt = $user['credential_updated_at'] ?? null;
+        $lastChangedDate = !empty($updatedAt) ? format_indo_date((string) $updatedAt) : '-';
 
         $this->render('mahasiswa.settings.pin', [
             'title'           => 'Keamanan PIN',
@@ -335,9 +362,13 @@ class SettingsController extends Controller {
         // Update PIN di database
         $userModel->updatePin($userId, $pin);
 
-        // Update data sesi
+        // Update data sesi tanpa pernah menyimpan hash kata sandi
         $freshUser = $userModel->find($userId);
-        Session::set('user', $freshUser);
+        if (is_array($freshUser)) {
+            unset($freshUser['password']);
+            Session::set('user', $freshUser);
+        }
+        Session::set('has_pin', true);
 
         $actionText = $hasPin ? 'diperbarui' : 'dibuat';
         \App\Helpers\AuditLog::log(

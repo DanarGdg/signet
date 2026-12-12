@@ -11,7 +11,8 @@ if (!empty($currentUser['role'])) {
             $topUserRole = ($topUnitType === 'jurusan') ? 'Staff TU Jurusan' : 'Staff TU Program Studi';
         }
     } elseif ($currentUser['role'] === 'dosen') {
-        $topUserRole = 'Dosen · ' . ($currentUser['unit_name'] ?? 'Kaprodi TI');
+        $dosenUnitLabel = trim((string) ($currentUser['unit_name'] ?? $currentUser['academic_unit_name'] ?? ''));
+        $topUserRole = $dosenUnitLabel !== '' ? 'Dosen · ' . $dosenUnitLabel : 'Dosen';
     } elseif ($currentUser['role'] === 'master_admin') {
         $topUserRole = 'Master Admin';
     } else {
@@ -55,7 +56,7 @@ if (!empty($currentUser['role'])) {
                     <img src="<?= asset('assets/icons/icon_navbar_user.svg') ?>" alt="" style="width: 14px; height: 14px; filter: brightness(0) invert(1);">
                 </div>
                 <div class="topbar-user-details">
-                    <div class="topbar-user-name"><?= e($currentUser['name'] ?? 'Aulia Rahma') ?></div>
+                    <div class="topbar-user-name"><?= e($currentUser['name'] ?? 'Pengguna') ?></div>
                     <div class="topbar-user-role"><?= e($topUserRole) ?></div>
                 </div>
                 <img src="<?= asset('assets/icons/icon_navbar_chevron.svg') ?>" class="topbar-chevron-icon" alt="">
@@ -64,14 +65,15 @@ if (!empty($currentUser['role'])) {
             <!-- Dropdown Menu Keluar -->
             <div id="user-dropdown-menu" class="topbar-dropdown-menu">
                 <div class="topbar-dropdown-header">
-                    <div style="font-weight: 600; font-size: 14px; color: var(--text-primary);"><?= e($currentUser['name'] ?? 'Aulia Rahma') ?></div>
-                    <div style="font-size: 12px; color: var(--text-secondary);"><?= e($currentUser['email'] ?? 'mahasiswa@politeknik.ac.id') ?></div>
+                    <div style="font-weight: 600; font-size: 14px; color: var(--text-primary);"><?= e($currentUser['name'] ?? 'Pengguna') ?></div>
+                    <div style="font-size: 12px; color: var(--text-secondary);"><?= e($currentUser['email'] ?? '-') ?></div>
                     <?php $topIdLabel = ($currentUser['role'] ?? '') === 'mahasiswa' ? 'NIM' : 'NIP'; ?>
                     <div style="font-size: 11px; color: var(--text-muted); margin-top: 2px;"><?= $topIdLabel ?>: <?= e($currentUser['nim_nip'] ?? $currentUser['identifier'] ?? '-') ?></div>
                 </div>
                 <div class="topbar-dropdown-divider"></div>
                 <?php if (!in_array(($currentUser['role'] ?? ''), ['master_admin', 'staff_tu'], true)): ?>
-                    <a href="<?= base_url('/settings/signature') ?>" class="topbar-dropdown-item">
+                    <?php $settingsHref = (($currentUser['role'] ?? '') === 'dosen') ? '/dosen/pengaturan/tanda-tangan' : '/settings/signature'; ?>
+                    <a href="<?= base_url($settingsHref) ?>" class="topbar-dropdown-item">
                         <img src="<?= asset('assets/icons/icon_pengaturan.svg') ?>" style="width: 16px; height: 16px; opacity: 0.7;" alt="">
                         <span>Pengaturan Akun</span>
                     </a>

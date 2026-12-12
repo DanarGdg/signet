@@ -1084,11 +1084,26 @@ class StaffSubmission extends Model {
             }
         }
 
-        // Ambil langkah-langkah approval
+        // Ambil langkah-langkah approval beserta unit jabatan struktural (hanya bila role_label cocok dengan jabatan aktif, bukan langkah fungsional 'Dosen')
         $steps = $this->rows(
-            "SELECT das.*, l.name AS approver_name, au.name AS unit_name, au.type AS unit_type
+            "SELECT das.*,
+                    l.name AS approver_name,
+                    COALESCE(pos_au.name, au.name) AS unit_name,
+                    COALESCE(pos_au.type, au.type) AS unit_type
                FROM document_approval_steps das
                LEFT JOIN lecturers l ON l.user_id = das.approver_user_id
+               LEFT JOIN LATERAL (
+                   SELECT p.academic_unit_id
+                     FROM positions p
+                    WHERE p.lecturer_id = l.id
+                      AND p.status = 'active'
+                      AND LOWER(TRIM(das.role_label)) != 'dosen'
+                      AND LOWER(TRIM(das.role_label)) NOT LIKE 'dosen %'
+                      AND LOWER(TRIM(das.role_label)) LIKE '%' || LOWER(TRIM(p.name)) || '%'
+                    ORDER BY p.id ASC
+                    LIMIT 1
+               ) pos_match ON true
+               LEFT JOIN academic_units pos_au ON pos_au.id = pos_match.academic_unit_id
                LEFT JOIN academic_units au ON au.id = l.academic_unit_id
               WHERE das.document_id = ?
               ORDER BY das.step_order ASC",
@@ -1178,10 +1193,24 @@ class StaffSubmission extends Model {
                 $state = 'stopped';
             }
 
+            $approverName = trim((string) ($st['approver_name'] ?? ''));
+            $unitFormatted = !empty($st['unit_name'])
+                ? format_unit_label((string) $st['unit_name'], ($st['unit_type'] ?? '') === 'jurusan' ? 'Jurusan' : 'Prodi')
+                : '';
+            if ($approverName !== '' && $unitFormatted !== '') {
+                $stepSub = $approverName . ' — ' . $unitFormatted;
+            } elseif ($approverName !== '') {
+                $stepSub = $approverName;
+            } elseif ($unitFormatted !== '') {
+                $stepSub = $unitFormatted;
+            } else {
+                $stepSub = (string) ($st['role_label'] ?? '-');
+            }
+
             $timelineSteps[] = [
                 'label'  => $st['role_label'],
                 'state'  => $state,
-                'sub'    => !empty($st['unit_name']) ? format_unit_label((string) $st['unit_name'], ($st['unit_type'] ?? '') === 'jurusan' ? 'Jurusan' : 'Prodi') : $st['role_label'],
+                'sub'    => $stepSub,
                 'chip'   => $isSign ? 'Tanda Tangan' : 'Verifikasi',
                 'signed' => $isSign && $stStatus === 'approved',
                 'date'   => $this->formatIndoDate($st['action_at'] ?? null, 'long_date'),
@@ -1254,9 +1283,10 @@ class StaffSubmission extends Model {
             'mass'              => $isMass,
             'submitted_label'   => $this->formatIndoDate($d['created_at'] ?? null, 'long_date') ?? '-',
             'file'              => [
-                'name' => basename($filePath),
-                'size' => round($fileSize / 1024) . ' KB',
-                'path' => $filePath,
+                'name'       => basename($filePath),
+                'size'       => round($fileSize / 1024) . ' KB',
+                'path'       => $filePath,
+                'page_count' => \App\Helpers\FileUpload::countPdfPages($filePath),
             ],
             'template'          => $d['document_type_name'],
             'jenis'             => $jenis,
@@ -1306,10 +1336,12 @@ class StaffSubmission extends Model {
         }
 
         $stepRows = $this->rows(
-            "SELECT das.action_type, l.id AS lecturer_id
+            "SELECT das.action_type, das.role_label, das.signature_marker, l.id AS lecturer_id
                FROM document_approval_steps das
                JOIN lecturers l ON l.user_id = das.approver_user_id
               WHERE das.document_id = ?
+                AND das.role_type != 'staff_tu'
+                AND das.step_order > 0
               ORDER BY das.step_order ASC",
             [$documentId]
         );
@@ -1320,10 +1352,20 @@ class StaffSubmission extends Model {
             if ($lecturerId <= 0) {
                 continue;
             }
-            $routeSteps[] = [
+            $action = ($row['action_type'] ?? '') === 'sign' ? 'sign' : 'approve';
+            $stepItem = [
                 'position_id' => $lecturerId,
-                'action'      => ($row['action_type'] ?? '') === 'sign' ? 'sign' : 'approve',
+                'action'      => $action,
             ];
+            $roleLabel = trim((string) ($row['role_label'] ?? ''));
+            if ($roleLabel !== '') {
+                $stepItem['role_label'] = $roleLabel;
+            }
+            $sigMarker = trim((string) ($row['signature_marker'] ?? ''));
+            if ($action === 'sign' && $sigMarker !== '') {
+                $stepItem['signature_marker'] = $sigMarker;
+            }
+            $routeSteps[] = $stepItem;
         }
 
         $subjectType = match ((string) ($doc['applicant_type'] ?? '')) {

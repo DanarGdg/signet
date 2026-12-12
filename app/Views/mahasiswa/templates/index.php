@@ -8,6 +8,81 @@ $totalTemplatesCount = count($templates);
 ?>
 
 <style>
+    .tmpl-info-banner {
+        width: 100%;
+        padding: 12px 16px;
+        background: #E6F4F8;
+        border-radius: 4px;
+        outline: 1px #CDE9F1 solid;
+        outline-offset: -1px;
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        margin-bottom: 24px;
+        box-sizing: border-box;
+    }
+    .tmpl-info-icon {
+        width: 18px;
+        height: 18px;
+        flex-shrink: 0;
+        color: #0C7D9E;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+    .tmpl-info-text {
+        color: #064559;
+        font-size: 14px;
+        font-weight: 500;
+        line-height: 1.4;
+    }
+
+    .pill-item {
+        padding: 10px 18px;
+        border-radius: 4px;
+        font-size: 14px;
+        text-decoration: none;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+        transition: all 0.2s ease;
+        box-sizing: border-box;
+        background: #FFFFFF;
+        border: 1px solid #DDE3EC;
+        color: #5B6B82;
+        font-weight: 500;
+    }
+    .pill-item:hover {
+        border-color: #0C7D9E;
+        color: #0C7D9E;
+        background: #F8FAFC;
+    }
+    .pill-item.active {
+        background: #0C7D9E;
+        border-color: #0C7D9E;
+        color: #FFFFFF;
+        font-weight: 700;
+        box-shadow: 0px 1px 2px rgba(0, 0, 0, 0.05);
+    }
+
+    .template-grid {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 20px;
+        width: 100%;
+    }
+    @media (max-width: 1024px) {
+        .template-grid {
+            grid-template-columns: repeat(2, 1fr);
+        }
+    }
+    @media (max-width: 680px) {
+        .template-grid {
+            grid-template-columns: 1fr;
+        }
+    }
+
     .template-card .btn {
         transition: all 0.3s ease !important;
     }
@@ -25,9 +100,9 @@ $totalTemplatesCount = count($templates);
         box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
     }
     .template-card .btn-primary:hover span,
-    .template-card .btn-primary:hover img {
+    .template-card .btn-primary:hover svg {
         color: #FFFFFF !important;
-        filter: brightness(0) invert(1) !important;
+        stroke: #FFFFFF !important;
     }
     .btn-load-more:hover {
         background-color: #F8FAFC !important;
@@ -47,12 +122,26 @@ $totalTemplatesCount = count($templates);
     <div style="width: 100px; height: 3px; background: #FFCC00; border-radius: 2px; margin-top: 4px;"></div>
 </div>
 
+<!-- Info Banner Notice -->
+<div class="tmpl-info-banner">
+    <div class="tmpl-info-icon">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="10"></circle>
+            <line x1="12" y1="16" x2="12" y2="12"></line>
+            <line x1="12" y1="8" x2="12.01" y2="8"></line>
+        </svg>
+    </div>
+    <div class="tmpl-info-text">
+        Template diperbarui oleh Admin Jurusan atau Admin Prodi. Unduh ulang jika Anda menyimpan versi lama.
+    </div>
+</div>
+
 <!-- Search & Filter Bar -->
 <div class="filter-wrapper" style="display: flex; flex-direction: column; gap: 16px; margin-bottom: 28px;">
     <div style="display: flex; gap: 12px; width: 100%;">
         <div class="search-input-box" style="position: relative; width: 100%;">
             <img src="<?= asset('assets/icons/icon_search.svg') ?>" style="position: absolute; left: 16px; top: 50%; transform: translateY(-50%); width: 16px; height: 16px; opacity: 0.5;" alt="">
-            <input type="text" id="searchInput" name="search" value="<?= e($currentSearch) ?>" placeholder="Cari template, misalnya magang" style="width: 100%; padding: 14px 16px 14px 44px; border-radius: 4px; border: 1px solid #DDE3EC; font-size: 15px; font-family: inherit;">
+            <input type="text" id="searchInput" name="search" value="<?= e($currentSearch) ?>" placeholder="Cari template, misalnya magang" autocomplete="off" style="width: 100%; padding: 14px 16px 14px 44px; border-radius: 4px; border: 1px solid #DDE3EC; font-size: 15px; font-family: inherit; box-sizing: border-box;">
         </div>
     </div>
 
@@ -60,12 +149,13 @@ $totalTemplatesCount = count($templates);
     <div class="category-pills" style="display: flex; gap: 8px; font-size: 15px; flex-wrap: wrap;">
         <?php
         $categories = \App\Models\DocumentTemplate::getStudentCatalogFilterOptions();
-        foreach ($categories as $key => $label):
-            $isActive = (strtolower($currentCategory) === $key);
+        foreach ($categories as $catKey => $catLabel):
+            $isActive = (strtolower($currentCategory) === $catKey);
         ?>
-            <a href="<?= base_url('/templates?category=' . $key . (!empty($currentSearch) ? '&search=' . urlencode($currentSearch) : '')) ?>"
-               class="pill-item <?= $isActive ? 'active' : '' ?>">
-                <?= $label ?>
+            <a href="<?= base_url('/templates?category=' . $catKey . (!empty($currentSearch) ? '&search=' . urlencode($currentSearch) : '')) ?>"
+               class="pill-item <?= $isActive ? 'active' : '' ?>"
+               data-category="<?= $catKey ?>">
+                <?= e($catLabel) ?>
             </a>
         <?php endforeach; ?>
     </div>
@@ -73,12 +163,18 @@ $totalTemplatesCount = count($templates);
 
 <!-- Template Cards Grid (3 Kolom Presisi, Figma #1:3518) -->
 <?php if (empty($templates)): ?>
-    <div style="padding: 32px; text-align: center; background: #FFFFFF; border-radius: 4px; border: 1px solid #E2E8F0;">
-        <img src="<?= asset('assets/icons/icon_doc_card.svg') ?>" style="width: 48px; height: 48px; opacity: 0.3; margin-bottom: 12px;" alt="">
-        <p style="color: #64748B; font-size: 15px; margin: 0;">Tidak ada template dokumen yang sesuai dengan pencarian Anda.</p>
+    <div id="noResultsState" style="padding: 48px; text-align: center; background: #FFFFFF; border-radius: 4px; border: 1px solid #DDE3EC;">
+        <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="#5B6B82" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="opacity: 0.4; margin-bottom: 12px;">
+            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+            <polyline points="14 2 14 8 20 8"></polyline>
+            <line x1="16" y1="13" x2="8" y2="13"></line>
+            <line x1="16" y1="17" x2="8" y2="17"></line>
+            <polyline points="10 9 9 9 8 9"></polyline>
+        </svg>
+        <p style="color: #5B6B82; font-size: 15px; margin: 0;">Tidak ada template dokumen yang sesuai dengan pencarian Anda.</p>
     </div>
 <?php else: ?>
-    <div class="template-grid" style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px;">
+    <div class="template-grid">
         <?php foreach ($templates as $index => $tmpl): ?>
         <?php
             $card = \App\Models\DocumentTemplate::enrichCatalogRow($tmpl);
@@ -132,7 +228,10 @@ $totalTemplatesCount = count($templates);
                     </a>
                     <a href="<?= base_url('/templates/' . $tmpl['id']) ?>" class="btn btn-primary" style="flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 10px 12px; font-size: 15px; font-weight: 700; color: #064559; background: #E6F4F8; border: 1px solid transparent; border-radius: 4px; text-decoration: none;">
                         <span>Lihat Detail</span>
-                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
+                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#064559" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                            <line x1="5" y1="12" x2="19" y2="12"></line>
+                            <polyline points="12 5 19 12 12 19"></polyline>
+                        </svg>
                     </a>
                 </div>
             </div>
@@ -175,9 +274,9 @@ $totalTemplatesCount = count($templates);
             const description = card.querySelector('p')?.textContent.toLowerCase() || '';
             const category = card.querySelector('[data-category-badge]')?.textContent.toLowerCase() || '';
 
-            const isMatch = searchTerm === '' || 
-                            title.includes(searchTerm) || 
-                            description.includes(searchTerm) || 
+            const isMatch = searchTerm === '' ||
+                            title.includes(searchTerm) ||
+                            description.includes(searchTerm) ||
                             category.includes(searchTerm);
 
             if (isMatch) {
@@ -249,17 +348,68 @@ $totalTemplatesCount = count($templates);
         });
     }
 
+    const categoryPills = document.querySelectorAll('.category-pills a.pill-item');
+
+    function syncCategoryPillLinks() {
+        const rawSearch = searchInput ? searchInput.value.trim() : '';
+        categoryPills.forEach(pill => {
+            const cat = pill.getAttribute('data-category') || 'semua';
+            const url = new URL(pill.getAttribute('href'), window.location.origin);
+            url.searchParams.set('category', cat);
+            if (rawSearch !== '') {
+                url.searchParams.set('search', rawSearch);
+            } else {
+                url.searchParams.delete('search');
+            }
+            pill.setAttribute('href', url.pathname + '?' + url.searchParams.toString());
+        });
+    }
+
+    const serverSearch = <?= json_encode($currentSearch) ?>;
+    const serverCategory = <?= json_encode($currentCategory) ?>;
+
+    function navigateWithCurrentSearch() {
+        const rawSearch = searchInput ? searchInput.value.trim() : '';
+        const url = new URL(window.location.href);
+        if (serverCategory && serverCategory !== 'semua') {
+            url.searchParams.set('category', serverCategory);
+        }
+        if (rawSearch !== '') {
+            url.searchParams.set('search', rawSearch);
+        } else {
+            url.searchParams.delete('search');
+        }
+        window.location.href = url.pathname + (url.searchParams.toString() ? '?' + url.searchParams.toString() : '');
+    }
+
     if (searchInput) {
+        searchInput.addEventListener('keydown', function(e) {
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                navigateWithCurrentSearch();
+            }
+        });
         searchInput.addEventListener('input', function() {
+            syncCategoryPillLinks();
             clearTimeout(debounceTimer);
+            if (serverSearch !== '') {
+                const nextTerm = searchInput.value.trim();
+                if (nextTerm !== serverSearch) {
+                    debounceTimer = setTimeout(function() {
+                        navigateWithCurrentSearch();
+                    }, nextTerm === '' ? 150 : 400);
+                }
+                return;
+            }
             debounceTimer = setTimeout(function() {
-                currentLimit = PAGE_SIZE; // reset limit saat kata kunci diubah
+                currentLimit = PAGE_SIZE;
                 updateCardVisibility();
             }, 300);
         });
     }
 
     // Inisialisasi awal saat halaman dimuat
+    syncCategoryPillLinks();
     updateCardVisibility();
 })();
 </script>

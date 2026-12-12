@@ -19,6 +19,7 @@ $isRejectedByStaff = \App\Models\PermintaanDosen::isRejectedByStaff($item);
 $isCancelledByDosen = \App\Models\PermintaanDosen::isCancelledByDosen($item);
 $hasActiveLinkedDoc = \App\Models\PermintaanDosen::hasActiveLinkedDocument($item);
 $isFinal = \App\Models\PermintaanDosen::isFinalStatus($currentStatus);
+$hasActiveLinkedDoc = \App\Models\PermintaanDosen::hasActiveLinkedDocument($item);
 $code = $item['request_code'] ?? '-';
 $title = $item['title'] ?? '-';
 $category = \App\Models\PermintaanDosen::categoryLabel((string) ($item['document_type_category'] ?? ($item['document_type_name'] ?? '')));
@@ -435,16 +436,20 @@ $attachments = $item['attachments'] ?? [];
                                     &#10003;
                                 </div>
                                 <div style="font-size: 13px; font-weight: 700; color: #1E293B;">Surat diajukan</div>
+                                <div style="font-size: 11px; color: #0C7D9E; margin-top: 1px;">Sedang dalam alur persetujuan resmi</div>
                             <?php else: ?>
                                 <div style="position: absolute; left: -28px; top: 0; width: 22px; height: 22px; border-radius: 50%; background: #FFFFFF; border: 2px solid #CBD5E1;"></div>
                                 <div style="font-size: 13px; font-weight: 500; color: #64748B;">Surat diajukan</div>
                             <?php endif; ?>
                         </div>
 
-                        <!-- Step 4: Selesai (Pending) -->
+                        <!-- Step 4: Selesai (Pending / Dihentikan) -->
                         <div style="position: relative;">
-                            <div style="position: absolute; left: -28px; top: 0; width: 22px; height: 22px; border-radius: 50%; background: #FFFFFF; border: 2px solid #CBD5E1;"></div>
-                            <div style="font-size: 13px; font-weight: 500; color: #64748B;">Selesai</div>
+                            <div style="position: absolute; left: -28px; top: 0; width: 22px; height: 22px; border-radius: 50%; background: <?= $currentStatus === 'dialihkan' ? '#F1F5F9' : '#FFFFFF' ?>; border: 2px solid #CBD5E1;"></div>
+                            <div style="font-size: 13px; font-weight: 500; color: <?= $currentStatus === 'dialihkan' ? '#94A3B8' : '#64748B' ?>;">Selesai</div>
+                            <?php if ($currentStatus === 'dialihkan'): ?>
+                                <div style="font-size: 11px; color: #94A3B8; margin-top: 1px;">Dihentikan</div>
+                            <?php endif; ?>
                         </div>
                     <?php endif; ?>
                 </div>

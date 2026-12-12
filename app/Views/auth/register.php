@@ -1,6 +1,10 @@
 <?php
 use App\Helpers\Session;
-$formErrors = Session::get('form_errors', []);
+$formErrors = $formErrors ?? Session::get('form_errors', []);
+$oldInput   = $oldInput ?? Session::get('old_input', []);
+$oldVal = static function (string $key, mixed $default = '') use ($oldInput): mixed {
+    return $oldInput[$key] ?? old($key, $default);
+};
 ?>
 <div class="auth-card" style="max-width: 520px;">
     <div class="auth-header">
@@ -22,7 +26,7 @@ $formErrors = Session::get('form_errors', []);
                 name="name" 
                 class="form-control" 
                 placeholder="Contoh: Danar Pradipta" 
-                value="<?= e(old('name')) ?>" 
+                value="<?= e((string) $oldVal('name')) ?>" 
                 required
             >
             <?php if (!empty($formErrors['name'])): ?>
@@ -39,7 +43,7 @@ $formErrors = Session::get('form_errors', []);
                     name="nim" 
                     class="form-control" 
                     placeholder="4332301001" 
-                    value="<?= e(old('nim')) ?>" 
+                    value="<?= e((string) $oldVal('nim')) ?>" 
                     required
                 >
                 <?php if (!empty($formErrors['nim'])): ?>
@@ -48,7 +52,7 @@ $formErrors = Session::get('form_errors', []);
             </div>
 
             <?php
-                $selectedUnitId = (string) old('academic_unit_id');
+                $selectedUnitId = (string) $oldVal('academic_unit_id');
                 $selectedUnitLabel = '';
                 foreach ($units ?? [] as $unit) {
                     if ((string) $unit['id'] === $selectedUnitId) {
@@ -113,7 +117,7 @@ $formErrors = Session::get('form_errors', []);
                 name="email" 
                 class="form-control" 
                 placeholder="nama@politeknik.ac.id" 
-                value="<?= e(old('email')) ?>" 
+                value="<?= e((string) $oldVal('email')) ?>" 
                 required
             >
             <?php if (!empty($formErrors['email'])): ?>
@@ -129,7 +133,7 @@ $formErrors = Session::get('form_errors', []);
                 name="phone" 
                 class="form-control" 
                 placeholder="081234567890" 
-                value="<?= e(old('phone')) ?>"
+                value="<?= e((string) $oldVal('phone')) ?>"
             >
         </div>
 

@@ -13,7 +13,7 @@ $oldInput       = $oldInput       ?? [];
 
 $isDocTypeSelected = !empty($selectedType);
 $isLainnya         = $isDocTypeSelected && ((string) $selectedTypeId === 'lainnya');
-$isDirectDosen     = $isDocTypeSelected && !$isLainnya && ($selectedType['category'] ?? '') === 'langsung_dosen';
+$isDirectDosen     = $isDocTypeSelected && !$isLainnya && \App\Models\DocumentType::isDirectToDosen($selectedType);
 $isPejabat         = $isDocTypeSelected && !$isLainnya && ($selectedType['category'] ?? '') === 'pejabat';
 
 $initialProposedFlow = $initialProposedFlow ?? [];

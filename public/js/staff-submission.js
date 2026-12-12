@@ -341,7 +341,9 @@
         node({ num: 1, label: 'Diajukan', sub: 'Anda' });
         state.steps.forEach(function (step, i) {
             var pos = positionById[step.position_id];
-            node({ num: i + 2, label: pos.short_role, sub: pos.unit_name, action: step.action });
+            var roleLabel = step.role_label || pos.short_role || pos.label;
+            var subLabel = pos.unit_name || pos.holder_name || '';
+            node({ num: i + 2, label: roleLabel, sub: subLabel, action: step.action });
         });
         node({ num: total, label: 'Selesai', sub: 'Dokumen dapat diunduh.', muted: true, last: true });
     }
@@ -911,9 +913,18 @@
 
         var prefilledInput = $('ssPrefilledFilePath');
         var hasPrefilled = prefilledInput && prefilledInput.value.trim() !== '';
-        if ((!fileInput.files || !fileInput.files[0]) && !hasPrefilled) {
+        var hasUploadedFile = Boolean(fileInput.files && fileInput.files[0]);
+        if (!hasUploadedFile && !hasPrefilled) {
             setFileError('Harap unggah dokumen terlebih dahulu.');
             fail(dropzone);
+        } else if (hasUploadedFile && requiresSteps()) {
+            if (markerScanState.status === 'pending') {
+                setFileError('Pemindaian penanda sistem pada PDF masih berjalan. Harap tunggu hingga selesai.');
+                fail(dropzone);
+            } else if (markerScanState.status !== 'done') {
+                setFileError(markerScanState.error || 'Penanda sistem pada PDF belum lolos verifikasi.');
+                fail(dropzone);
+            }
         }
 
         var decInput = $('ssDeclaration');
@@ -974,8 +985,12 @@
 
         flow.appendChild(pill('Staff TU (Anda)'));
         state.steps.forEach(function (s) {
+            var pos = positionById[s.position_id];
+            var pillLabel = s.role_label
+                ? (s.role_label + (pos.unit_name ? ' — ' + pos.unit_name : ''))
+                : pos.label;
             flow.appendChild(arrow());
-            flow.appendChild(pill(positionById[s.position_id].label, ACTION_LABEL[s.action]));
+            flow.appendChild(pill(pillLabel, ACTION_LABEL[s.action]));
         });
 
         $('ssConfirmTitleText').textContent = $('ssTitle').value.trim() || '-';

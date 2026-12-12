@@ -42,12 +42,9 @@ $currentStatus = $status ?? 'all';
                 <div class="staff-filter-dropdown-wrapper" style="width: 264px;">
                     <span class="staff-filter-label" style="font-size: 14px; color: #5B6B82;">Kategori</span>
                     <select name="category" onchange="this.form.submit()" class="staff-filter-select" style="font-size: 14px; font-weight: 400; color: #0B1F3A;">
-                        <option value="Semua" <?= $currentCategory === 'Semua' ? 'selected' : '' ?>>Semua</option>
-                        <option value="Magang" <?= $currentCategory === 'Magang' ? 'selected' : '' ?>>Magang</option>
-                        <option value="Keterangan" <?= $currentCategory === 'Keterangan' ? 'selected' : '' ?>>Keterangan</option>
-                        <option value="Kegiatan" <?= $currentCategory === 'Kegiatan' ? 'selected' : '' ?>>Kegiatan</option>
-                        <option value="Akademik" <?= $currentCategory === 'Akademik' ? 'selected' : '' ?>>Akademik</option>
-                        <option value="Undangan" <?= $currentCategory === 'Undangan' ? 'selected' : '' ?>>Undangan</option>
+                        <?php foreach (\App\Models\DocumentTemplate::getStaffCatalogFilterOptions() as $catOption): ?>
+                            <option value="<?= e($catOption) ?>" <?= $currentCategory === $catOption ? 'selected' : '' ?>><?= e($catOption) ?></option>
+                        <?php endforeach; ?>
                     </select>
                 </div>
             </form>

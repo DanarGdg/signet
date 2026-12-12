@@ -38,11 +38,12 @@ foreach ($groups as $group) {
     </div>
 <?php else: ?>
     <?php
-        $actionLabel   = 'Setujui';
-        $massLabel     = 'Setujui Massal';
-        $actionIcon    = 'check';
-        $reviewPath    = '/dosen/perlu-tindakan/acc/';
-        $detailPath    = '/dosen/perlu-tindakan/acc/';
+        $actionLabel      = 'Setujui';
+        $massLabel        = 'Setujui Massal';
+        $actionIcon       = 'check';
+        $quickActionModal = 'confirm';
+        $reviewPath       = '/dosen/perlu-tindakan/acc/';
+        $detailPath       = '/dosen/perlu-tindakan/acc/';
         $waitAlertDays = 3;
         $urgentDays    = 5;
         include BASE_PATH . '/app/Views/dosen/perlu-tindakan/partials/daftar-dokumen.php';
@@ -68,8 +69,8 @@ foreach ($groups as $group) {
     <?php
         $modalContext = 'acc';
         $userRoleName = is_array($user ?? null)
-            ? ($user['lecturer_position'] ?? $user['role_title'] ?? $user['role_name'] ?? 'Ketua Program Studi Teknik Informatika')
-            : (is_object($user ?? null) ? ($user->lecturer_position ?? $user->role_title ?? $user->role_name ?? 'Ketua Program Studi Teknik Informatika') : 'Ketua Program Studi Teknik Informatika');
+            ? ($user['lecturer_position'] ?? $user['role_title'] ?? $user['role_name'] ?? 'Dosen')
+            : (is_object($user ?? null) ? ($user->lecturer_position ?? $user->role_title ?? $user->role_name ?? 'Dosen') : 'Dosen');
         include BASE_PATH . '/app/Views/components/modal-tanda-tangan-massal.php';
     ?>
 

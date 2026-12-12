@@ -135,6 +135,7 @@ $suggestedNextVersion = 'v' . ($maxVerNum > 0 ? ($maxVerNum + 1) . '.0' : '1.0')
     </div>
 </div>
 
+<?php if ($canManage): ?>
 <!-- Modal Unggah versi baru (Figma #281:4669 — Screenshot 106) -->
 <div id="modal-upload-version-page" class="modal-signet-overlay" style="display: none;">
     <div class="modal-signet-dialog" style="max-width: 560px; padding: 28px 32px; border-radius: 8px;">
@@ -148,7 +149,7 @@ $suggestedNextVersion = 'v' . ($maxVerNum > 0 ? ($maxVerNum + 1) . '.0' : '1.0')
             <button type="button" class="modal-signet-close" data-close-modal aria-label="Tutup">&times;</button>
         </div>
 
-        <form method="POST" action="<?= base_url('/staff/templates/' . $tplId . '/versions/upload') ?>" enctype="multipart/form-data">
+        <form method="POST" action="<?= base_url('/staff/templates/' . $tplId . '/versions/upload') ?>" enctype="multipart/form-data" onsubmit="return validateUploadVersionPageForm(event)">
             <?= csrf_field() ?>
             <div style="display: flex; flex-direction: column; gap: 16px;">
                 <!-- File Box -->
@@ -218,7 +219,7 @@ $suggestedNextVersion = 'v' . ($maxVerNum > 0 ? ($maxVerNum + 1) . '.0' : '1.0')
                 <!-- Checkbox Beri Tahu -->
                 <label style="display: flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 500; color: #334155; cursor: pointer;">
                     <input type="checkbox" name="notify_staff" value="1" checked style="width: 15px; height: 15px; accent-color: #0C7D9E;">
-                    <span>Beri tahu semua Staff TU di jurusan ini.</span>
+                    <span>Beri tahu rekan Staff TU dalam cakupan template ini.</span>
                 </label>
             </div>
 
@@ -237,6 +238,7 @@ $suggestedNextVersion = 'v' . ($maxVerNum > 0 ? ($maxVerNum + 1) . '.0' : '1.0')
         </form>
     </div>
 </div>
+<?php endif; ?>
 
 <script>
 document.addEventListener('DOMContentLoaded', function() {
@@ -265,6 +267,16 @@ document.addEventListener('DOMContentLoaded', function() {
         }
     });
 });
+
+function validateUploadVersionPageForm(event) {
+    const fileInput = document.getElementById('input-file-version-page');
+    if (!fileInput || !fileInput.files || fileInput.files.length === 0) {
+        if (event) event.preventDefault();
+        alert('Berkas template versi baru wajib dipilih terlebih dahulu.');
+        return false;
+    }
+    return true;
+}
 
 function handleFileVersionSelectPage(input) {
     if (input.files && input.files[0]) {

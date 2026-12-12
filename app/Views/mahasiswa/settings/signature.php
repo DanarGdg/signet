@@ -4,8 +4,8 @@ $user = $user ?? auth_user();
 $signatureImage  = $user['signature_image_path'] ?? $user['signature_image'] ?? null;
 $hasSignature    = $hasSignature ?? !empty($signatureImage);
 $hasPin          = $hasPin ?? !empty($user['pin_hash']);
-$lastChangedDate = $lastChangedDate ?? '3 September 2026';
-$identityNumber  = $user['identity_number'] ?? $user['nim_nip'] ?? '2507411110';
+$lastChangedDate = $lastChangedDate ?? '-';
+$identityNumber  = $user['identity_number'] ?? $user['nim_nip'] ?? $user['identifier'] ?? '-';
 ?>
 
 <div class="signature-settings-container sig-container">
@@ -88,8 +88,8 @@ $identityNumber  = $user['identity_number'] ?? $user['nim_nip'] ?? '2507411110';
                         <div class="sig-dropzone-title">
                             Tarik gambar tanda tangan kesini atau <span class="sig-dropzone-link">Pilih Berkas</span>
                         </div>
-                        <div class="sig-dropzone-hint">PNG, JPG, atau WEBP, maksimal 2 MB. Latar putih atau transparan</div>
-                        <input type="file" name="signature_file" id="signature_file" class="sig-file-input" accept="image/png, image/jpeg, image/jpg, image/webp">
+                        <div class="sig-dropzone-hint">PNG atau JPG/JPEG, maksimal 2 MB. Latar putih atau transparan</div>
+                        <input type="file" name="signature_file" id="signature_file" class="sig-file-input" accept="image/png, image/jpeg, image/jpg">
                     </div>
 
                     <div id="upload-error-message" class="sig-upload-error" role="alert" hidden></div>
@@ -164,7 +164,7 @@ $identityNumber  = $user['identity_number'] ?? $user['nim_nip'] ?? '2507411110';
 
                     <div class="sig-doc-signer">
                         <img src="<?= asset($signatureImage) ?>" class="sig-doc-signer-img" alt="">
-                        <div class="sig-doc-signer-name"><?= e($user['name'] ?? 'Aulia Rahma') ?></div>
+                        <div class="sig-doc-signer-name"><?= e($user['name'] ?? 'Mahasiswa') ?></div>
                         <div class="sig-doc-signer-id"><?= e($identityNumber) ?></div>
                     </div>
                 </div>

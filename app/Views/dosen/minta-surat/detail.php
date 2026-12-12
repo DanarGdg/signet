@@ -20,6 +20,7 @@ $staffName = !empty($request['assigned_staff_name']) ? (string) $request['assign
 $signerRole = $request['signer_role'] ?? 'Biar Staff TU yang menentukan';
 $attachments = $request['attachments'] ?? [];
 $requesterName = $request['requester_name'] ?? ($user['name'] ?? 'Dosen');
+[$step1State, $step2State, $step3State, $step4State] = \App\Models\PermintaanDosen::resolveStepperStates($status);
 ?>
 
 <div style="display: flex; flex-direction: column; gap: 20px; font-family: 'DM Sans', sans-serif;">
@@ -166,7 +167,7 @@ $requesterName = $request['requester_name'] ?? ($user['name'] ?? 'Dosen');
                     <div class="minta-surat-kv-row">
                         <span class="minta-surat-kv-label">Ditujukan ke</span>
                         <span style="font-size: 16px; font-weight: 500; color: #0B1F3A; text-align: right;">
-                            <?= e($request['directed_to'] ?? 'Admin Prodi Teknik Informatika') ?>
+                            <?= e(!empty($request['directed_to']) ? $request['directed_to'] : 'Staff TU') ?>
                         </span>
                     </div>
 
@@ -280,7 +281,7 @@ $requesterName = $request['requester_name'] ?? ($user['name'] ?? 'Dosen');
                 <div style="display: flex; flex-direction: column;">
 
                     <!-- STEP 1: Diminta -->
-                    <div style="display: flex; gap: 15px;">
+                    <div data-step="1" data-state="<?= e($step1State) ?>" style="display: flex; gap: 15px;">
                         <div style="display: flex; flex-direction: column; align-items: center; width: 28px;">
                             <!-- Completed: Teal Fill + White Checkmark (icon_stepper_check_533_4267.svg) -->
                             <div style="width: 28px; height: 28px; border-radius: 9999px; background: #0C7D9E; border: 3px solid #0C7D9E; display: flex; align-items: center; justify-content: center; flex-shrink: 0; z-index: 2;">
@@ -303,7 +304,7 @@ $requesterName = $request['requester_name'] ?? ($user['name'] ?? 'Dosen');
                     </div>
 
                     <!-- STEP 2: Diperiksa TU -->
-                    <div style="display: flex; gap: 15px;">
+                    <div data-step="2" data-state="<?= e($step2State) ?>" style="display: flex; gap: 15px;">
                         <div style="display: flex; flex-direction: column; align-items: center; width: 28px;">
                             <?php if ($status === 'baru'): ?>
                                 <!-- Active: Teal Fill + Gold Border + White Dot -->
@@ -357,9 +358,9 @@ $requesterName = $request['requester_name'] ?? ($user['name'] ?? 'Dosen');
                     </div>
 
                     <!-- STEP 3: Surat Diajukan -->
-                    <div style="display: flex; gap: 15px;">
+                    <div data-step="3" data-state="<?= e($step3State) ?>" style="display: flex; gap: 15px;">
                         <div style="display: flex; flex-direction: column; align-items: center; width: 28px;">
-                            <?php if ($status === 'selesai'): ?>
+                            <?php if ($step3State === 'completed'): ?>
                                 <!-- Completed: Teal Check -->
                                 <div style="width: 28px; height: 28px; border-radius: 9999px; background: #0C7D9E; border: 3px solid #0C7D9E; display: flex; align-items: center; justify-content: center; flex-shrink: 0; z-index: 2;">
                                     <svg width="14" height="10" viewBox="0 0 14 10" fill="none" xmlns="http://www.w3.org/2000/svg">
@@ -378,7 +379,7 @@ $requesterName = $request['requester_name'] ?? ($user['name'] ?? 'Dosen');
                                 </div>
                             <?php endif; ?>
                             <!-- Vertical Line to Step 4 -->
-                            <div style="width: 2px; height: 54px; background: <?= ($status === 'selesai') ? '#0C7D9E' : '#E2E8F0' ?>;"></div>
+                            <div style="width: 2px; height: 54px; background: <?= ($step4State === 'completed') ? '#0C7D9E' : '#E2E8F0' ?>;"></div>
                         </div>
 
                         <div style="display: flex; flex-direction: column; gap: 4px; padding-top: 2px; padding-bottom: 24px;">
@@ -404,9 +405,9 @@ $requesterName = $request['requester_name'] ?? ($user['name'] ?? 'Dosen');
                     </div>
 
                     <!-- STEP 4: Terkirim ke Anda -->
-                    <div style="display: flex; gap: 15px;">
+                    <div data-step="4" data-state="<?= e($step4State) ?>" style="display: flex; gap: 15px;">
                         <div style="display: flex; flex-direction: column; align-items: center; width: 28px;">
-                            <?php if ($status === 'selesai'): ?>
+                            <?php if ($step4State === 'completed'): ?>
                                 <!-- Completed: Teal Check -->
                                 <div style="width: 28px; height: 28px; border-radius: 9999px; background: #0C7D9E; border: 3px solid #0C7D9E; display: flex; align-items: center; justify-content: center; flex-shrink: 0; z-index: 2;">
                                     <svg width="14" height="10" viewBox="0 0 14 10" fill="none" xmlns="http://www.w3.org/2000/svg">

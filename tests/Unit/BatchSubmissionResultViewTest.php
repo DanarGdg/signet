@@ -193,9 +193,9 @@ class BatchSubmissionResultViewTest {
         $this->assertStringContains('normalizeUploadedFiles($rawFiles)', $controller, 'File unggahan harus dinormalisasi sebelum divalidasi.');
         $this->assertStringContains('FileUpload::scanPdfMarkers', $controller, 'Penanda harus divalidasi dari isi PDF server-side.');
         $this->assertStringContains('findStudentByNim($nim, $context[\'student_unit_ids\'])', $controller, 'Mahasiswa harus dicari di cakupan unit staff.');
-        $this->assertStringContains('filenameStudentIdentity', $controller, 'Format nama file NIM_Nama harus diverifikasi pada server.');
-        $this->assertStringContains('normalizeStudentName($fileIdentity[\'name\'])', $controller, 'Nama pada file harus cocok dengan nama mahasiswa di database.');
-        $this->assertStringContains('normalizeStudentName(match[2])', $view, 'UI harus mengecek NIM dan nama file sebelum autofill pemohon.');
+        $this->assertStringContains('matchFilenameToStudent', $controller, 'Format nama file NIM_Nama/Nama_NIM harus diverifikasi pada server.');
+        $this->assertStringContains('parseFilenameStudentCandidates', $controller, 'Kandidat NIM dan nama pada file harus diekstrak pada server.');
+        $this->assertStringContains('matchStudentFromFilename', $view, 'UI harus mencocokkan NIM dan nama file secara fleksibel sebelum autofill pemohon.');
         $this->assertStringContains('manual: file.manualSelection === true', $view, 'Pemilihan manual harus diteruskan ke validasi server.');
         $this->assertStringNotContains('DEFAULT_ROUTES_MAP', $view, 'UI tidak boleh memakai alur contoh yang di-hardcode.');
         $this->assertStringNotContains('FIGMA_PRESET_FILES', $view, 'UI tidak boleh menampilkan berkas demo.');

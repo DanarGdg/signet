@@ -147,26 +147,23 @@ class DocumentStampingService {
 
         $scan = PdfSigner::scanMarkers($sourcePdfPath, $expectedMarkers);
         $markers = is_array($scan['markers'] ?? null) ? $scan['markers'] : [];
+        $missing = is_array($scan['missing'] ?? null) ? $scan['missing'] : [];
 
-        if ($isPreview) {
-            $missing = is_array($scan['missing'] ?? null) ? $scan['missing'] : [];
-            if (($scan['status'] ?? '') !== 'success' && empty($markers)) {
-                throw new \RuntimeException('Penanda PDF untuk pratinjau tidak ditemukan: ' . $signatureMarker . '.');
-            }
-            if (in_array($signatureMarker, $missing, true)) {
-                throw new \RuntimeException('Penanda PDF untuk pratinjau tidak ditemukan: ' . $signatureMarker . '.');
-            }
+        $modeLabel = $isPreview ? 'pratinjau' : ($mode === 'intermediate' ? 'penandatanganan tahap antara' : 'penandatanganan final');
+        if (($scan['status'] ?? '') !== 'success' && empty($markers)) {
+            throw new \RuntimeException("Penanda Sistem wajib untuk {$modeLabel} tidak ditemukan: {$signatureMarker}.");
+        }
+        if (in_array($signatureMarker, $missing, true)) {
+            throw new \RuntimeException("Penanda Sistem wajib untuk {$modeLabel} tidak ditemukan: {$signatureMarker}.");
         }
 
         $credential = self::fetchSignerCredential($db, $signerUserId);
-        if ($isPreview && empty($credential['signature_image'])) {
+        if (empty($credential['signature_image'])) {
             throw new \RuntimeException('Spesimen tanda tangan belum diatur oleh penandatangan.');
         }
 
-        $signatureImagePath = !empty($credential['signature_image'])
-            ? (DocumentWorkflow::resolveStoredFilePath((string) $credential['signature_image']) ?? '')
-            : '';
-        if ($isPreview && $signatureImagePath === '') {
+        $signatureImagePath = DocumentWorkflow::resolveStoredFilePath((string) $credential['signature_image']) ?? '';
+        if ($signatureImagePath === '') {
             throw new \RuntimeException('Berkas spesimen tanda tangan penandatangan tidak ditemukan.');
         }
 

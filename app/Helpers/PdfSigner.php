@@ -349,8 +349,8 @@ class PdfSigner {
             return [];
         }
 
-        // 1. Prioritas tertinggi: tautan QR/URI /verification?code=...
-        if (preg_match_all('/verification\?code=([^\s&"\'\)\]>\\\\]+)/i', $combinedText, $urlMatches)) {
+        // 1. Prioritas tertinggi: tautan QR/URI /verification?code=... atau /verifikasi?code=...
+        if (preg_match_all('/(?:verification|verifikasi)\?code=([^\s&"\'\)\]>\\\\]+)/i', $combinedText, $urlMatches)) {
             foreach ($urlMatches[1] as $rawCode) {
                 $decoded = trim(urldecode($rawCode));
                 if ($decoded !== '') {
@@ -366,12 +366,17 @@ class PdfSigner {
             }
         }
 
-        // 3. Nomor Surat Resmi berformat garis miring (mengandung huruf, minimal 3 segmen)
-        if (preg_match_all('/\b(?=[A-Z0-9.\-]*[A-Z])[A-Z0-9.\-]+\/[A-Z0-9.\-]+\/[A-Z0-9.\-]+(?:\/[A-Z0-9.\-]+)*\b/i', $combinedText, $letterMatches)) {
+        // 3. Nomor Surat Resmi berformat garis miring (boleh diawali angka seperti 0001/..., mengandung huruf di salah satu segmen, minimal 3 segmen)
+        if (preg_match_all('/\b(?=[A-Z0-9.\-\/]*[A-Z])[A-Z0-9.\-]+\/[A-Z0-9.\-]+\/[A-Z0-9.\-]+(?:\/[A-Z0-9.\-]+)*\b/i', $combinedText, $letterMatches)) {
             foreach ($letterMatches[1] ?? $letterMatches[0] as $match) {
                 $clean = trim($match);
                 // Abaikan MIME type atau path umum
-                if (stripos($clean, 'application/') === 0 || stripos($clean, 'storage/') === 0) {
+                if (
+                    stripos($clean, 'application/') === 0
+                    || stripos($clean, 'storage/') === 0
+                    || stripos($clean, 'text/') === 0
+                    || stripos($clean, 'image/') === 0
+                ) {
                     continue;
                 }
                 $candidates[] = $clean;

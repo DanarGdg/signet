@@ -142,7 +142,13 @@ $thStyle = 'padding: 12px 24px; font-size: 12px; font-weight: 700; color: #64748
     <!-- Statistik -->
     <div class="stat-card-grid" style="gap: 16px; margin-bottom: 24px;">
         <?php foreach ($stats as $stat): ?>
-            <div class="stat-card" style="gap: 14px; padding: 20px;">
+            <?php
+                $statHref = trim((string) ($stat['href'] ?? ''));
+                $statTag = $statHref !== '' ? 'a' : 'div';
+                $statLinkAttrs = $statHref !== '' ? ' href="' . e($statHref) . '"' : '';
+                $statExtraStyle = $statHref !== '' ? ' text-decoration: none; color: inherit;' : '';
+            ?>
+            <<?= $statTag . $statLinkAttrs ?> class="stat-card" style="gap: 14px; padding: 20px;<?= $statExtraStyle ?>">
                 <div class="stat-icon" style="width: 48px; height: 48px; border-radius: 4px; background: #D3EBF3; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
                     <span class="mask-icon" aria-hidden="true"
                           style="width: 26px; height: 26px; color: #00637E; -webkit-mask-image: url('<?= e(asset('assets/icons/' . $stat['icon'])) ?>'); mask-image: url('<?= e(asset('assets/icons/' . $stat['icon'])) ?>');"></span>
@@ -151,7 +157,7 @@ $thStyle = 'padding: 12px 24px; font-size: 12px; font-weight: 700; color: #64748
                     <span style="font-size: 12px; font-weight: 700; letter-spacing: 0.5px; text-transform: uppercase; color: #34445C; line-height: 1.3;"><?= e($stat['label']) ?></span>
                     <span style="font-size: 32px; font-weight: 700; line-height: 38px; color: #00637E;"><?= (int) $stat['value'] ?></span>
                 </div>
-            </div>
+            </<?= $statTag ?>>
         <?php endforeach; ?>
     </div>
 
@@ -205,9 +211,6 @@ $thStyle = 'padding: 12px 24px; font-size: 12px; font-weight: 700; color: #64748
 
                                 <!-- Nama Dokumen -->
                                 <td style="padding: 18px 24px; min-width: 300px; font-weight: 600; color: #1E293B; font-size: 16px;">
-                                    <?php if ($doc['direct']): ?>
-                                        <span style="display: inline-block; margin-bottom: 6px; padding: 2px 8px; border-radius: 4px; font-size: 12px; font-weight: 600; background: #0C7D9E; color: #FFFFFF; white-space: nowrap;">Langsung ke dosen</span><br>
-                                    <?php endif; ?>
                                     <div style="max-width: 300px; line-height: 1.4;"><?= e($doc['title']) ?></div>
                                 </td>
 

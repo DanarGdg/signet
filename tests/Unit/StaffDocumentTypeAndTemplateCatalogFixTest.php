@@ -838,9 +838,10 @@ PHP, '.tmp_t06_dt_destroy_');
             $res = IsolatedPhpRunner::run(<<<PHP
 \$_SERVER['REQUEST_METHOD'] = 'POST';
 \$_POST = [
-    'name'     => {$tplNameExport},
-    'category' => 'Undangan',
-    'notes'    => 'Template kunjungan tamu untuk JTM',
+    'name'             => {$tplNameExport},
+    'document_type_id' => '{$jtmTypeId}',
+    'category'         => 'Undangan',
+    'notes'            => 'Template kunjungan tamu untuk JTM',
 ];
 \$_FILES = [
     'template_file' => [
@@ -939,7 +940,10 @@ PHP, '.tmp_t06_tpl_cat_');
         $uploaderV2 = (int) ($this->db->query("
             SELECT st.user_id FROM staff st
             JOIN users u ON u.id = st.user_id
-            WHERE st.academic_unit_id = 1 AND st.user_id <> 911 AND u.is_active = 1
+            WHERE st.academic_unit_id = 1
+              AND st.user_id <> 911
+              AND u.is_active = 1
+              AND COALESCE(st.service_category, '') NOT ILIKE '%Keuangan%'
             ORDER BY st.user_id ASC LIMIT 1
         ")->fetchColumn() ?: 1001);
 

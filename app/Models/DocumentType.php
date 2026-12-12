@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use App\Helpers\FileUpload;
 use Core\Model;
 use PDO;
 
@@ -115,6 +116,22 @@ class DocumentType extends Model {
             }
         }
         return $default;
+    }
+
+    /**
+     * Predikat tunggal untuk menentukan apakah Jenis Dokumen menggunakan jalur Pengajuan Langsung ke Dosen.
+     *
+     * @param array<string, mixed>|null $docType
+     */
+    public static function isDirectToDosen(?array $docType): bool {
+        if ($docType === null) {
+            return false;
+        }
+        $category = self::resolveCategory($docType);
+        $reviewScope = strtolower(trim((string) ($docType['review_scope'] ?? '')));
+
+        return $category === self::CATEGORY_LANGSUNG_DOSEN
+            || $reviewScope === self::REVIEW_SCOPE_DOSEN;
     }
 
     /**
@@ -518,6 +535,95 @@ class DocumentType extends Model {
     }
 
     /**
+     * Mengembalikan daftar slot penanda tanda tangan yang diharapkan untuk sebuah Jenis Dokumen
+     * berdasarkan kategori/review_scope dan approval_routes (ADR-0016).
+     *
+     * @param array<string, mixed> $docType
+     * @return string[]
+     */
+    public function getExpectedSignatureMarkers(array $docType): array {
+        $category = self::resolveCategory($docType);
+        $reviewScope = strtolower(trim((string) ($docType['review_scope'] ?? '')));
+        if ($category === self::CATEGORY_TANDA_TANGAN_MANDIRI
+            || $category === self::CATEGORY_LANGSUNG_DOSEN
+            || $reviewScope === self::REVIEW_SCOPE_DOSEN
+        ) {
+            return [self::MARKER_SINGLE_TTD];
+        }
+
+        $documentTypeId = (int) ($docType['id'] ?? 0);
+        if ($documentTypeId <= 0) {
+            return [];
+        }
+
+        $stmt = $this->db->prepare("
+            SELECT signature_marker
+            FROM approval_routes
+            WHERE document_type_id = :dt_id
+              AND action_type = 'sign'
+              AND role_type != 'staff_tu'
+            ORDER BY step_order ASC, id ASC
+        ");
+        $stmt->execute(['dt_id' => $documentTypeId]);
+        return self::assignNumberedSignatureMarkers($stmt->fetchAll(PDO::FETCH_COLUMN) ?: []);
+    }
+
+    /**
+     * Memvalidasi daftar penanda dari berkas .docx terhadap slot tanda tangan yang diharapkan
+     * (kecocokan 1-ke-1 per ADR-0016) serta kewajiban {{nomor_surat}} untuk jalur pejabat.
+     *
+     * @param string[] $sourceMarkers
+     * @param string[] $expectedSigMarkers
+     * @return string|null Pesan galat jika tidak valid, null jika valid.
+     */
+    public static function validateDocxMarkersAgainstRoute(
+        array $sourceMarkers,
+        array $expectedSigMarkers,
+        bool $requireLetterNumber
+    ): ?string {
+        $normalizedAll = [];
+        $actualSigMarkers = [];
+        foreach ($sourceMarkers as $marker) {
+            $normalizedMarker = strtolower(trim((string) $marker));
+            if ($normalizedMarker === '') {
+                continue;
+            }
+            if (!in_array($normalizedMarker, $normalizedAll, true)) {
+                $normalizedAll[] = $normalizedMarker;
+            }
+            if (preg_match(self::ANY_TTD_PATTERN, $normalizedMarker) === 1) {
+                if (!in_array($normalizedMarker, $actualSigMarkers, true)) {
+                    $actualSigMarkers[] = $normalizedMarker;
+                }
+            }
+        }
+
+        if ($requireLetterNumber && !in_array('{{nomor_surat}}', $normalizedAll, true)) {
+            return 'Penanda tidak cocok: {{nomor_surat}} wajib ada pada berkas template .docx untuk jalur pejabat.';
+        }
+
+        $normalizedExpected = array_values(array_unique(array_map(
+            static fn (string $m): string => strtolower(trim($m)),
+            $expectedSigMarkers
+        )));
+
+        $unexpectedMarkers = array_values(array_diff($actualSigMarkers, $normalizedExpected));
+        if (!empty($unexpectedMarkers)) {
+            return 'Penanda tidak cocok: ' . implode(', ', $unexpectedMarkers)
+                . ' ada di template tetapi tidak sesuai dengan slot langkah Tanda Tangan pada alur ('
+                . (empty($normalizedExpected) ? 'tidak ada langkah Tanda Tangan' : implode(', ', $normalizedExpected)) . ').';
+        }
+
+        $missingMarkers = array_values(array_diff($normalizedExpected, $actualSigMarkers));
+        if (!empty($missingMarkers)) {
+            return 'Penanda tidak cocok: slot ' . implode(', ', $missingMarkers)
+                . ' wajib ada di template sesuai langkah Tanda Tangan pada alur.';
+        }
+
+        return null;
+    }
+
+    /**
      * Mempertahankan slot `signature_marker` eksplisit yang sudah ada dan mengisi slot kosong
      * secara berurutan (`{{ttd_1}}`, `{{ttd_2}}`, dst.) tanpa tabrakan.
      *
@@ -739,8 +845,8 @@ class DocumentType extends Model {
      * - tipe milik Jurusan: terlihat oleh seluruh Prodi anak, termasuk jika pemeriksaan awalnya di Prodi
      * - tipe global (NULL): terlihat oleh semua
      */
-    public function getActiveTypesForStudent(int $prodiId): array {
-        $visibility = $this->studentVisibilitySql($prodiId);
+    public function getActiveTypesForStudent(int $prodiId, bool $includeSelfSign = false): array {
+        $visibility = $this->studentVisibilitySql($prodiId, $includeSelfSign);
 
         $stmt = $this->db->prepare($visibility['sql'] . " ORDER BY dt.name ASC");
         $stmt->execute($visibility['params']);
@@ -872,10 +978,11 @@ class DocumentType extends Model {
      *
      * @return array{sql: string, params: array<string, int>}
      */
-    private function studentVisibilitySql(int $prodiId): array {
+    private function studentVisibilitySql(int $prodiId, bool $includeSelfSign = false): array {
         $parentId = $this->resolveParentJurusanId($prodiId);
         $params = ['prodi_id' => $prodiId];
         $hiddenExclusion = $this->hiddenSystemCodesExclusionSql('dt', $params, 'student_hidden');
+        $selfSignClause = $includeSelfSign ? '' : "AND dt.category <> 'tanda_tangan_mandiri'";
 
         $sql = "
             SELECT dt.*,
@@ -885,6 +992,7 @@ class DocumentType extends Model {
             LEFT JOIN academic_units au ON au.id = dt.academic_unit_id
             WHERE dt.is_active = 1
               AND {$hiddenExclusion}
+              {$selfSignClause}
               AND (
                   dt.academic_unit_id IS NULL
                   OR dt.academic_unit_id = :prodi_id
@@ -1429,9 +1537,7 @@ class DocumentType extends Model {
         // Buat kode alfanumerik unik jika tidak disediakan
         $code = trim((string) ($data['code'] ?? ''));
         if (empty($code)) {
-            $prefix = strtoupper((string) preg_replace('/[^A-Za-z0-9]/', '', $name));
-            $prefix = substr($prefix, 0, 8) ?: 'DOC';
-            $code = $prefix . '-' . rand(100, 999);
+            $code = $this->generateUniqueCode($name);
         }
 
         $ruleColumns = $this->encodeRuleColumns($data);
@@ -1558,6 +1664,22 @@ class DocumentType extends Model {
                 'id'                     => $id,
             ], $ruleColumns));
 
+            $oldAcademicUnitId = (int) ($current['academic_unit_id'] ?? 0);
+            if ($oldAcademicUnitId !== $academicUnitId && $oldAcademicUnitId > 0) {
+                $updTemplates = $this->db->prepare("
+                    UPDATE document_templates
+                    SET academic_unit_id = :academic_unit_id,
+                        updated_at = NOW()
+                    WHERE document_type_id = :dt_id
+                      AND academic_unit_id = :old_academic_unit_id
+                ");
+                $updTemplates->execute([
+                    'academic_unit_id'     => $academicUnitId,
+                    'dt_id'                => $id,
+                    'old_academic_unit_id' => $oldAcademicUnitId,
+                ]);
+            }
+
             // Sesuaikan approval_routes
             $workflowSteps = is_array($data['workflow_steps'] ?? null) ? array_values(array_filter(array_map('trim', $data['workflow_steps']))) : [];
             if ($categoryEnum === self::CATEGORY_TANDA_TANGAN_MANDIRI) {
@@ -1679,6 +1801,8 @@ class DocumentType extends Model {
             return false;
         }
 
+        $pathsToClean = $this->collectLinkedTemplateFilePaths($id);
+
         $this->db->beginTransaction();
         try {
             $delRoutes = $this->db->prepare("DELETE FROM approval_routes WHERE document_type_id = :id");
@@ -1688,11 +1812,76 @@ class DocumentType extends Model {
             $delType->execute(['id' => $id]);
 
             $this->db->commit();
-            return true;
         } catch (\Throwable $e) {
             $this->db->rollBack();
             throw $e;
         }
+
+        foreach ($pathsToClean as $relPath) {
+            if (!$this->isTemplateFilePathReferenced($relPath)) {
+                FileUpload::deleteStoredFile($relPath);
+            }
+        }
+
+        return true;
+    }
+
+    /**
+     * Menghasilkan kode Jenis Dokumen alfanumerik yang terjamin unik terhadap tabel document_types.
+     */
+    private function generateUniqueCode(string $name): string {
+        $prefix = strtoupper((string) preg_replace('/[^A-Za-z0-9]/', '', $name));
+        $prefix = substr($prefix, 0, 8) ?: 'DOC';
+
+        $stmtCheck = $this->db->prepare("SELECT 1 FROM {$this->table} WHERE code = :code LIMIT 1");
+        for ($attempt = 0; $attempt < 20; $attempt++) {
+            $candidate = $prefix . '-' . random_int(100, 999);
+            $stmtCheck->execute(['code' => $candidate]);
+            if ($stmtCheck->fetchColumn() === false) {
+                return $candidate;
+            }
+        }
+
+        return $prefix . '-' . strtoupper(bin2hex(random_bytes(3)));
+    }
+
+    /**
+     * Mengumpulkan seluruh path berkas fisik template & versinya yang tertaut pada sebuah Jenis Dokumen.
+     *
+     * @return string[]
+     */
+    private function collectLinkedTemplateFilePaths(int $documentTypeId): array {
+        $stmt = $this->db->prepare("
+            SELECT dt.file_path AS tpl_path, dtv.file_path AS ver_path
+            FROM document_templates dt
+            LEFT JOIN document_template_versions dtv ON dtv.template_id = dt.id
+            WHERE dt.document_type_id = :dt_id
+        ");
+        $stmt->execute(['dt_id' => $documentTypeId]);
+        $paths = [];
+        foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $row) {
+            foreach (['tpl_path', 'ver_path'] as $col) {
+                $p = trim((string) ($row[$col] ?? ''));
+                if ($p !== '' && !in_array($p, $paths, true)) {
+                    $paths[] = $p;
+                }
+            }
+        }
+        return $paths;
+    }
+
+    /**
+     * Memeriksa apakah path berkas template masih dirujuk oleh template atau versi lain di DB.
+     */
+    private function isTemplateFilePathReferenced(string $relPath): bool {
+        $stmt1 = $this->db->prepare("SELECT 1 FROM document_templates WHERE file_path = :p LIMIT 1");
+        $stmt1->execute(['p' => $relPath]);
+        if ($stmt1->fetchColumn() !== false) {
+            return true;
+        }
+        $stmt2 = $this->db->prepare("SELECT 1 FROM document_template_versions WHERE file_path = :p LIMIT 1");
+        $stmt2->execute(['p' => $relPath]);
+        return $stmt2->fetchColumn() !== false;
     }
 
     private function isDirectFlow(array $row): bool {
@@ -1898,12 +2087,26 @@ class DocumentType extends Model {
         }
 
         $normalized = self::normalizeWorkflowRouteSteps($workflowSteps, $workflowActions, $workflowMarkers);
-        $cleanSteps = $normalized['steps'];
+        $nonStaffSteps = array_values(array_filter(
+            $normalized['steps'],
+            static fn (array $step): bool => !$step['is_staff_tu']
+        ));
 
-        if (empty($cleanSteps)) {
+        if (empty($nonStaffSteps)) {
             $this->insertDefaultRoutes($typeId, $reviewScope);
             return;
         }
+
+        $cleanSteps = [];
+        if (in_array($reviewScope, [self::REVIEW_SCOPE_PRODI, self::REVIEW_SCOPE_JURUSAN], true)) {
+            $cleanSteps[] = [
+                'label'            => $reviewScope === self::REVIEW_SCOPE_JURUSAN ? 'Admin Jurusan' : 'Admin Prodi',
+                'action'           => 'verify',
+                'is_staff_tu'      => true,
+                'signature_marker' => null,
+            ];
+        }
+        $cleanSteps = array_merge($cleanSteps, $nonStaffSteps);
 
         $routeStmt = $this->db->prepare("
             INSERT INTO approval_routes (

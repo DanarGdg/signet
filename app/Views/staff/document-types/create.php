@@ -41,11 +41,9 @@
                         <label class="form-field-label">KATEGORI</label>
                         <select name="category" class="form-control-signet">
                             <option value="" disabled selected>Pilih kategori dokumen</option>
-                            <option value="Magang">Magang</option>
-                            <option value="Keterangan">Keterangan</option>
-                            <option value="Kegiatan">Kegiatan</option>
-                            <option value="Akademik">Akademik</option>
-                            <option value="Undangan">Undangan</option>
+                            <?php foreach (\App\Models\DocumentTemplate::getStaffCategoryOptions() as $catOption): ?>
+                                <option value="<?= e($catOption) ?>"><?= e($catOption) ?></option>
+                            <?php endforeach; ?>
                         </select>
                     </div>
 
@@ -203,8 +201,11 @@ function syncSubmitButtonState() {
 
     const hasDuplicate = typeof checkDuplicateRoles === 'function' ? checkDuplicateRoles() : false;
     const hasMismatch = typeof checkTemplateMismatch === 'function' ? checkTemplateMismatch() : false;
+    const scope = typeof getSelectedReviewScope === 'function' ? getSelectedReviewScope() : 'prodi';
+    const signerCount = Array.from(document.querySelectorAll('#route-steps-list .step-action-input')).filter(a => a.value === 'sign').length;
+    const hasRequiredSigner = scope === 'dosen' || signerCount > 0;
     const isNameFilled = nameInput && nameInput.value.trim().length > 0;
-    const isReady = isNameFilled && !hasDuplicate && !hasMismatch;
+    const isReady = isNameFilled && !hasDuplicate && !hasMismatch && hasRequiredSigner;
 
     const activeColor = '#0C7D9E';
     const disabledColor = '#94A3B8';

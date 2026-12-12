@@ -127,10 +127,19 @@ class SubmissionController extends Controller {
                 }
             }
         }
+        $activeDocTypeIds = array_map(static fn(array $t): int => (int) $t['id'], $documentTypes);
 
         $selectedTypeId = $selectedTypeId ?? (int) ($old['document_type_id'] ?? $request->query('type', 0));
         if ($selectedTypeId <= 0 && $requestTicket && !empty($requestTicket['document_type_id'])) {
-            $selectedTypeId = (int) $requestTicket['document_type_id'];
+            $ticketDocTypeId = (int) $requestTicket['document_type_id'];
+            if (in_array($ticketDocTypeId, $activeDocTypeIds, true)) {
+                $selectedTypeId = $ticketDocTypeId;
+            } elseif (empty($errors)) {
+                Flash::set('warning', 'Jenis dokumen pada Tiket Permintaan Dosen tidak aktif atau berada di luar cakupan unit Anda. Silakan pilih jenis dokumen yang sesuai.');
+            }
+        }
+        if ($selectedTypeId > 0 && !in_array($selectedTypeId, $activeDocTypeIds, true)) {
+            $selectedTypeId = 0;
         }
         if ($selectedTypeId <= 0 && !empty($documentTypes)) {
             $selectedTypeId = (int) $documentTypes[0]['id'];
@@ -192,6 +201,7 @@ class SubmissionController extends Controller {
             'name'       => (string) ($ctx['name'] ?? ($user['name'] ?? 'Staff TU')),
             'role_label' => 'Staff TU',
             'unit_name'  => (string) ($ctx['unit_name'] ?? ''),
+            'unit_type'  => (string) ($ctx['unit_type'] ?? 'prodi'),
             'prodi_name' => (string) ($ctx['unit_name'] ?? 'Teknik Informatika'),
         ];
 
@@ -352,14 +362,42 @@ class SubmissionController extends Controller {
             return;
         }
 
+        // ADR-0016: tolak berkas dengan penanda {{ttd_*}} / {{ttd}} yatim yang tidak terikat langkah Tanda Tangan
+        $boundSignMarkers = array_values(array_filter(
+            $expectedMarkers,
+            static fn(string $m): bool => $m === '{{ttd}}' || str_starts_with($m, '{{ttd_')
+        ));
+        $discovery = \App\Helpers\PdfSigner::discoverSignatureMarkers((string) $file['tmp_name']);
+        $discoveryOk = ($discovery['status'] ?? '') === 'success';
+        $visibleSignMarkers = $discoveryOk ? array_values((array) ($discovery['markers'] ?? [])) : [];
+        $orphanMarkers = $discoveryOk ? array_values(array_diff($visibleSignMarkers, $boundSignMarkers)) : [];
+        if (!$discoveryOk || $orphanMarkers !== []) {
+            $orphanList = implode(', ', $orphanMarkers);
+            $errMsg = !$discoveryOk
+                ? (string) ($discovery['message'] ?? 'Gagal memindai penanda tanda tangan pada PDF.')
+                : "Berkas PDF masih menyisakan penanda tanda tangan yatim ({$orphanList}) yang tidak terikat ke langkah Tanda Tangan mana pun (ADR-0016).";
+            $response->status(422)->json([
+                'success'        => false,
+                'verified'       => false,
+                'required'       => $expectedMarkers,
+                'markers'        => $scan['markers'],
+                'missing'        => [],
+                'hidden'         => $scan['hidden'],
+                'orphan_markers' => $orphanMarkers,
+                'error'          => $errMsg,
+            ]);
+            return;
+        }
+
         $response->json([
-            'success'  => true,
-            'verified' => true,
-            'required' => $expectedMarkers,
-            'markers'  => $scan['markers'],
-            'missing'  => [],
-            'hidden'   => [],
-            'message'  => 'Semua penanda wajib ditemukan pada PDF.',
+            'success'        => true,
+            'verified'       => true,
+            'required'       => $expectedMarkers,
+            'markers'        => $scan['markers'],
+            'missing'        => [],
+            'hidden'         => [],
+            'orphan_markers' => [],
+            'message'        => 'Semua penanda wajib ditemukan pada PDF.',
         ]);
     }
 
@@ -526,6 +564,24 @@ class SubmissionController extends Controller {
                 $errors['document'] = $markerScan['error'] ?? 'Penanda sistem wajib belum lengkap pada PDF.';
             } else {
                 $hasLetterNumberMarker = ($requiresLetterNumber || !empty($markerScan['has_nomor_surat'])) ? 1 : 0;
+                $boundSignMarkers = array_values(array_filter(
+                    array_map(
+                        static fn(array $s): string => ($s['action'] === 'sign' && !empty($s['signature_marker'])) ? (string) $s['signature_marker'] : '',
+                        $rawSteps
+                    ),
+                    static fn(string $m): bool => $m !== ''
+                ));
+                try {
+                    \App\Services\DocumentWorkflow::validatePdfSignatureMarkers(
+                        (string) $upload['path'],
+                        $boundSignMarkers,
+                        [],
+                        requireAllPdfMarkersBound: true,
+                        failClosedOnMissingPdf: true
+                    );
+                } catch (\RuntimeException $e) {
+                    $errors['document'] = $e->getMessage();
+                }
             }
         }
 
@@ -584,6 +640,9 @@ class SubmissionController extends Controller {
         }
 
         if (SubmissionIdempotency::consume('staff', $submissionToken) === 'duplicate') {
+            if (!empty($upload['path'])) {
+                FileUpload::deleteStoredFile((string) $upload['path'], true);
+            }
             $this->redirect(self::REDIRECT_AFTER_STORE);
             return;
         }
@@ -659,6 +718,7 @@ class SubmissionController extends Controller {
 
         if ($result === null) {
             FileUpload::deleteStoredFile((string) ($upload['path'] ?? ''), true);
+            Session::set('old_input', $body);
             Flash::set('error', 'Terjadi kesalahan saat menyimpan pengajuan. Silakan coba lagi.');
             $retryUrl = '/staff/submissions/create';
             if ($linkedTicket !== null && $fromRequestId > 0) {
@@ -677,6 +737,9 @@ class SubmissionController extends Controller {
     // =========================================================================
 
     private function backWithErrors(array $errors, array $body, ?int $preserveFromRequestId = null): void {
+        if (!empty($errors['document'])) {
+            unset($body['prefilled_file_path'], $body['prefilled_file_name']);
+        }
         Session::set('form_errors', $errors);
         Session::set('old_input', $body);
         $url = '/staff/submissions/create';

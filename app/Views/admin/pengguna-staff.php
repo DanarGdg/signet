@@ -75,6 +75,18 @@ $pageUrl = static function (int $number) use ($basePath, $currentStatus, $curren
     return base_url($basePath . ($query !== [] ? '?' . http_build_query($query) : ''));
 };
 $editAction = isset($editInput['id']) ? base_url('/admin/pengguna/' . (int) $editInput['id'] . '/update') : '';
+$editCurrentUnitId = '';
+$editCurrentCategory = '';
+if ($editInput !== [] && isset($editInput['id'])) {
+    $editUserId = (int) $editInput['id'];
+    foreach ($users as $candidateUser) {
+        if ((int) ($candidateUser['id'] ?? 0) === $editUserId) {
+            $editCurrentUnitId = (string) ($candidateUser['academic_unit_id'] ?? '');
+            $editCurrentCategory = (string) ($candidateUser['service_category'] ?? '');
+            break;
+        }
+    }
+}
 $resetAction = isset($oldInput['id']) ? base_url('/admin/pengguna/' . (int) $oldInput['id'] . '/reset-password') : '';
 ?>
 
@@ -105,7 +117,6 @@ $resetAction = isset($oldInput['id']) ? base_url('/admin/pengguna/' . (int) $old
                             if ((int) ($profile['academic_unit_id'] ?? 0) === $jurusanId
                                 || (int) ($profile['parent_unit_id'] ?? 0) === $jurusanId) {
                                 $staffCount++;
-                                break;
                             }
                         }
                     }
@@ -301,7 +312,7 @@ $resetAction = isset($oldInput['id']) ? base_url('/admin/pengguna/' . (int) $old
 <div id="modalEditUser" class="admin-modal-backdrop modal-signet-overlay">
     <section class="admin-modal-content modal-signet-dialog" role="dialog" aria-modal="true" aria-labelledby="modalEditUserTitle">
         <header class="modal-signet-header"><h2 class="modal-signet-title" id="modalEditUserTitle">Ubah Staff TU</h2><button type="button" class="modal-signet-close" data-close-modal aria-label="Tutup">&times;</button></header>
-        <form method="POST" action="<?= e($editAction) ?>" id="formEditUser">
+        <form method="POST" action="<?= e($editAction) ?>" id="formEditUser" data-current-unit-id="<?= e($editCurrentUnitId) ?>" data-current-category="<?= e($editCurrentCategory) ?>">
             <?= csrf_field() ?><input type="hidden" name="id" value="<?= e($editInput['id'] ?? '') ?>"><input type="hidden" name="return_to" value="<?= e($editInput['return_to'] ?? $returnTo) ?>"><input type="hidden" name="form_mode" value="edit">
             <div class="admin-modal-body modal-signet-body">
                 <div class="admin-form-grid">
@@ -310,7 +321,18 @@ $resetAction = isset($oldInput['id']) ? base_url('/admin/pengguna/' . (int) $old
                     <label class="admin-form-group"><span class="admin-form-label">NIP *</span><input class="admin-form-input" id="editUserIdentifier" name="nim_nip" required value="<?= e($editInput['nim_nip'] ?? '') ?>"><?= $fieldError('nim_nip') ?></label>
                     <label class="admin-form-group"><span class="admin-form-label">Unit kerja *</span>
                         <select class="admin-form-select" id="editUserUnit" name="academic_unit_id" required><option value="">Pilih unit</option>
-                            <?php foreach ($units as $unit): ?><option value="<?= (int) $unit['id'] ?>" <?= (int) ($editInput['academic_unit_id'] ?? 0) === (int) $unit['id'] ? 'selected' : '' ?>><?= e($unit['name']) ?></option><?php endforeach; ?>
+                            <?php foreach ($units as $unit): ?>
+                                <?php $editOptUnitId = (int) $unit['id']; ?>
+                                <option value="<?= $editOptUnitId ?>"
+                                    data-unit-type="<?= e((string) ($unit['type'] ?? '')) ?>"
+                                    data-parent-id="<?= (int) ($unit['parent_id'] ?? 0) ?>"
+                                    data-available-admin-jurusan="<?= in_array($editOptUnitId, $availableJurusanIds, true) ? '1' : '0' ?>"
+                                    data-available-admin-prodi="<?= in_array($editOptUnitId, $availableProdiIds, true) ? '1' : '0' ?>"
+                                    data-available-admin-keuangan="<?= in_array($editOptUnitId, $availableKeuanganIds, true) ? '1' : '0' ?>"
+                                    <?= (int) ($editInput['academic_unit_id'] ?? 0) === $editOptUnitId ? 'selected' : '' ?>>
+                                    <?= e($unit['name']) ?>
+                                </option>
+                            <?php endforeach; ?>
                         </select><?= $fieldError('academic_unit_id') ?>
                     </label>
                     <label class="admin-form-group"><span class="admin-form-label">Kategori layanan *</span>

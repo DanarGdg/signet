@@ -96,57 +96,104 @@ class PermintaanDosen extends Model {
     }
 
     /**
-     * Mengambil daftar jenis dokumen relevan untuk dropdown filter Permintaan Dosen.
+     * Mengambil daftar jenis dokumen relevan untuk dropdown filter Permintaan Dosen,
+     * terbatasi pada cakupan Unit Akademik Staff TU bila diberikan.
      *
+     * @param int[]|null $docTypeUnitIds
+     * @param int[]|null $jurusanUnitIds
      * @return array<int, array{id:int, name:string}>
      */
-    public function getAvailableDocumentTypes(?int $jurusanId = null, bool $includeLainnya = false): array {
-        if ($jurusanId !== null && $jurusanId > 0) {
-            $docTypeModel = new DocumentType();
-            $rows = $docTypeModel->getActivePejabatTypesForJurusan($jurusanId);
-            $result = array_map(static fn(array $r): array => [
-                'id'   => (int) $r['id'],
-                'name' => (string) $r['name'],
-            ], $rows);
+    public function getAvailableDocumentTypes(int|array|null $jurusanIdOrDocTypeUnitIds = null, bool|array|null $includeLainnyaOrJurusanUnitIds = null): array {
+        // Mode 1 (cakupan Jurusan induk): getAvailableDocumentTypes(?int $jurusanId, bool $includeLainnya)
+        if (!is_array($jurusanIdOrDocTypeUnitIds) && !is_array($includeLainnyaOrJurusanUnitIds)) {
+            $jurusanId = $jurusanIdOrDocTypeUnitIds;
+            $includeLainnya = (bool) $includeLainnyaOrJurusanUnitIds;
+            if ($jurusanId !== null && $jurusanId > 0) {
+                $docTypeModel = new DocumentType();
+                $rows = $docTypeModel->getActivePejabatTypesForJurusan($jurusanId);
+                $result = array_map(static fn(array $r): array => [
+                    'id'   => (int) $r['id'],
+                    'name' => (string) $r['name'],
+                ], $rows);
 
-            if ($includeLainnya) {
-                $lainnya = $docTypeModel->findActiveLainnyaType();
-                if ($lainnya !== null) {
-                    $lainnyaId = (int) $lainnya['id'];
-                    $exists = false;
-                    foreach ($result as $item) {
-                        if ($item['id'] === $lainnyaId) {
-                            $exists = true;
-                            break;
+                if ($includeLainnya) {
+                    $lainnya = $docTypeModel->findActiveLainnyaType();
+                    if ($lainnya !== null) {
+                        $lainnyaId = (int) $lainnya['id'];
+                        $exists = false;
+                        foreach ($result as $item) {
+                            if ($item['id'] === $lainnyaId) {
+                                $exists = true;
+                                break;
+                            }
+                        }
+                        if (!$exists) {
+                            $result[] = [
+                                'id'   => $lainnyaId,
+                                'name' => 'Lainnya',
+                            ];
                         }
                     }
-                    if (!$exists) {
-                        $result[] = [
-                            'id'   => $lainnyaId,
-                            'name' => 'Lainnya',
-                        ];
-                    }
                 }
-            }
 
-            return $result;
+                return $result;
+            }
         }
 
+        // Mode 2 (cakupan Unit Akademik): getAvailableDocumentTypes(?array $docTypeUnitIds, ?array $jurusanUnitIds)
+        $docTypeUnitIds = is_array($jurusanIdOrDocTypeUnitIds) ? $jurusanIdOrDocTypeUnitIds : null;
+        $jurusanUnitIds = is_array($includeLainnyaOrJurusanUnitIds) ? $includeLainnyaOrJurusanUnitIds : null;
+
+        $params = [];
+        $activeClause = "dt.is_active = 1 AND COALESCE(dt.category, '') NOT IN ('tanda_tangan_mandiri', 'langsung_dosen')";
+
         $hiddenCodes = DocumentType::HIDDEN_SYSTEM_CODES;
-        $placeholders = implode(', ', array_fill(0, count($hiddenCodes), '?'));
+        $hiddenHolders = [];
+        foreach (array_values($hiddenCodes) as $idx => $hiddenCode) {
+            $key = "hidden_code_{$idx}";
+            $hiddenHolders[] = ':' . $key;
+            $params[$key] = $hiddenCode;
+        }
+        if ($hiddenHolders !== []) {
+            $activeClause .= " AND COALESCE(dt.code, '') NOT IN (" . implode(', ', $hiddenHolders) . ')';
+        }
+
+        if ($docTypeUnitIds !== null) {
+            $cleanDocUnits = array_values(array_unique(array_filter(
+                array_map('intval', $docTypeUnitIds),
+                static fn(int $id): bool => $id > 0
+            )));
+            if ($cleanDocUnits !== []) {
+                $holders = [];
+                foreach ($cleanDocUnits as $idx => $uid) {
+                    $key = "dt_unit_{$idx}";
+                    $holders[] = ':' . $key;
+                    $params[$key] = $uid;
+                }
+                $activeClause .= ' AND (dt.academic_unit_id IS NULL OR dt.academic_unit_id IN (' . implode(', ', $holders) . '))';
+            } else {
+                $activeClause .= ' AND dt.academic_unit_id IS NULL';
+            }
+        }
+
+        $ticketScopeSql = $this->buildJurusanScopeSql($jurusanUnitIds, $params, 'l', 'pd') ?? '';
+        $existsClause = "EXISTS (
+            SELECT 1
+            FROM {$this->table} pd
+            JOIN lecturers l ON pd.requester_id = l.user_id
+            WHERE pd.document_type_id = dt.id
+            {$ticketScopeSql}
+        )";
+
         $sql = "
             SELECT DISTINCT dt.id, dt.name
             FROM document_types dt
-            WHERE (
-                dt.is_active = 1
-                AND COALESCE(dt.category, '') NOT IN ('tanda_tangan_mandiri', 'langsung_dosen')
-                AND COALESCE(dt.code, '') NOT IN ({$placeholders})
-            )
-               OR EXISTS (SELECT 1 FROM {$this->table} pd WHERE pd.document_type_id = dt.id)
+            WHERE ({$activeClause})
+               OR {$existsClause}
             ORDER BY dt.name ASC
         ";
         $stmt = $this->db->prepare($sql);
-        $stmt->execute($hiddenCodes);
+        $stmt->execute($params);
         $rows = $stmt->fetchAll(PDO::FETCH_ASSOC) ?: [];
         return array_map(static fn(array $r): array => [
             'id'   => (int) $r['id'],
@@ -261,6 +308,23 @@ class PermintaanDosen extends Model {
     }
 
     /**
+     * Memetakan status Tiket Permintaan Dosen ke status 4 tahap stepper
+     * (1: Diminta, 2: Diproses TU, 3: Surat Diajukan, 4: Terkirim ke Anda)
+     * secara konsisten antara halaman daftar dan detail.
+     *
+     * @return array{0: string, 1: string, 2: string, 3: string}
+     */
+    public static function resolveStepperStates(?string $status): array {
+        $normalized = strtolower(trim((string) ($status ?? 'baru')));
+        return match ($normalized) {
+            'selesai'                => ['completed', 'completed', 'completed', 'completed'],
+            'diproses'               => ['completed', 'completed', 'active', 'pending'],
+            'ditolak', 'dibatalkan' => ['completed', 'rejected', 'pending', 'pending'],
+            default                  => ['completed', 'active', 'pending', 'pending'],
+        };
+    }
+
+    /**
      * Memeriksa apakah tiket sudah tertaut ke dokumen resmi yang masih berjalan atau telah disahkan
      * (bukan withdrawn/rejected), sehingga tidak boleh ditimpa dengan dokumen resmi baru.
      *
@@ -290,7 +354,9 @@ class PermintaanDosen extends Model {
 
         $detailStmt = $this->db->prepare("
             SELECT pd.id, pd.request_code, pd.title, pd.requester_id, pd.assigned_staff_id, pd.status,
-                   pd.related_document_id, rd.status AS related_document_status
+                   pd.related_document_id, pd.target_academic_unit_id,
+                   l.academic_unit_id AS requester_unit_id,
+                   rd.status AS related_document_status
             FROM {$this->table} pd
             JOIN lecturers l ON pd.requester_id = l.user_id
             LEFT JOIN documents rd ON pd.related_document_id = rd.id
@@ -312,12 +378,120 @@ class PermintaanDosen extends Model {
      * Memeriksa keberadaan tiket berdasarkan ID tanpa filter cakupan unit (untuk membedakan 403 vs 404).
      */
     public function existsById(int $id): bool {
-        if ($id <= 0) {
+        if ($id <= 0 || $id > self::MAX_INT32) {
             return false;
         }
         $stmt = $this->db->prepare("SELECT 1 FROM {$this->table} WHERE id = :id LIMIT 1");
         $stmt->execute(['id' => $id]);
         return $stmt->fetchColumn() !== false;
+    }
+
+    /**
+     * Mengambil alamat IP klien secara aman dengan prioritas REMOTE_ADDR.
+     */
+    private function resolveClientIp(): ?string {
+        $ip = trim((string) ($_SERVER['REMOTE_ADDR'] ?? ''));
+        return $ip !== '' ? substr($ip, 0, 45) : null;
+    }
+
+    /**
+     * Menyelesaikan daftar user_id Staff TU aktif penerima notifikasi berdasarkan unit tujuan tiket.
+     *
+     * @return int[]
+     */
+    private function resolveTargetStaffUserIds(?int $targetAcademicUnitId, int $requesterUserId): array {
+        $findActiveStaffByUnit = function (int $unitId): array {
+            if ($unitId <= 0) {
+                return [];
+            }
+            $stmt = $this->db->prepare("
+                SELECT DISTINCT u.id
+                FROM users u
+                LEFT JOIN staff s ON s.user_id = u.id
+                LEFT JOIN academic_units au ON au.admin_user_id = u.id
+                WHERE u.role = 'staff_tu'
+                  AND u.is_active = 1
+                  AND (s.academic_unit_id = :u1 OR au.id = :u2)
+                ORDER BY u.id ASC
+            ");
+            $stmt->execute(['u1' => $unitId, 'u2' => $unitId]);
+            return array_values(array_unique(array_filter(
+                array_map('intval', $stmt->fetchAll(PDO::FETCH_COLUMN) ?: []),
+                static fn(int $id): bool => $id > 0
+            )));
+        };
+
+        $findParentUnitId = function (int $unitId): int {
+            if ($unitId <= 0) {
+                return 0;
+            }
+            $stmt = $this->db->prepare("SELECT parent_id FROM academic_units WHERE id = :id LIMIT 1");
+            $stmt->execute(['id' => $unitId]);
+            return (int) ($stmt->fetchColumn() ?: 0);
+        };
+
+        // 1. Prioritas utama: Staff TU aktif pada target_academic_unit_id (atau jurusan induknya bila kosong)
+        if ($targetAcademicUnitId !== null && $targetAcademicUnitId > 0) {
+            $recipients = $findActiveStaffByUnit($targetAcademicUnitId);
+            if ($recipients !== []) {
+                return $recipients;
+            }
+            $parentId = $findParentUnitId($targetAcademicUnitId);
+            if ($parentId > 0) {
+                $recipients = $findActiveStaffByUnit($parentId);
+                if ($recipients !== []) {
+                    return $recipients;
+                }
+            }
+        }
+
+        // 2. Fallback: Staff TU aktif pada unit homebase dosen pemohon (atau jurusan induknya)
+        if ($requesterUserId > 0) {
+            $homeStmt = $this->db->prepare("SELECT academic_unit_id FROM lecturers WHERE user_id = :uid LIMIT 1");
+            $homeStmt->execute(['uid' => $requesterUserId]);
+            $homeUnitId = (int) ($homeStmt->fetchColumn() ?: 0);
+            if ($homeUnitId > 0) {
+                $recipients = $findActiveStaffByUnit($homeUnitId);
+                if ($recipients !== []) {
+                    return $recipients;
+                }
+                $parentId = $findParentUnitId($homeUnitId);
+                if ($parentId > 0) {
+                    $recipients = $findActiveStaffByUnit($parentId);
+                    if ($recipients !== []) {
+                        return $recipients;
+                    }
+                }
+            }
+        }
+
+        return [];
+    }
+
+    /**
+     * Menyelesaikan academic_unit_id yang sah untuk pencatatan audit_logs tiket.
+     */
+    private function resolveAuditUnitId(?int $targetAcademicUnitId, ?int $requesterUserId = null, ?int $staffUserId = null): ?int {
+        if ($targetAcademicUnitId !== null && $targetAcademicUnitId > 0) {
+            return $targetAcademicUnitId;
+        }
+        if ($staffUserId !== null && $staffUserId > 0) {
+            $stStmt = $this->db->prepare("SELECT academic_unit_id FROM staff WHERE user_id = :uid LIMIT 1");
+            $stStmt->execute(['uid' => $staffUserId]);
+            $stUnit = (int) ($stStmt->fetchColumn() ?: 0);
+            if ($stUnit > 0) {
+                return $stUnit;
+            }
+        }
+        if ($requesterUserId !== null && $requesterUserId > 0) {
+            $lStmt = $this->db->prepare("SELECT academic_unit_id FROM lecturers WHERE user_id = :uid LIMIT 1");
+            $lStmt->execute(['uid' => $requesterUserId]);
+            $lUnit = (int) ($lStmt->fetchColumn() ?: 0);
+            if ($lUnit > 0) {
+                return $lUnit;
+            }
+        }
+        return null;
     }
 
     /**
@@ -804,12 +978,15 @@ class PermintaanDosen extends Model {
             }
         }
 
-        // Audit Log Dosen
-        $auditSql = "INSERT INTO audit_logs (user_id, document_id, action, description) VALUES (:uid, NULL, 'SUBMIT_LECTURER_REQUEST', :desc)";
+        // Audit Log Dosen (mencatat IP & academic_unit_id)
+        $auditUnitId = $this->resolveAuditUnitId($targetAcademicUnitId, $userId, null);
+        $auditSql = "INSERT INTO audit_logs (user_id, document_id, action, description, ip_address, academic_unit_id) VALUES (:uid, NULL, 'SUBMIT_LECTURER_REQUEST', :desc, :ip, :unit_id)";
         $auditStmt = $this->db->prepare($auditSql);
         $auditStmt->execute([
-            'uid'  => $userId,
-            'desc' => "Dosen mengajukan permohonan surat dinas {$requestCode}",
+            'uid'     => $userId,
+            'desc'    => "Dosen mengajukan permohonan surat dinas {$requestCode}",
+            'ip'      => $this->resolveClientIp(),
+            'unit_id' => $auditUnitId,
         ]);
 
         return [
@@ -890,8 +1067,8 @@ class PermintaanDosen extends Model {
     /**
      * Membatalkan permohonan dinas dosen (hanya jika berstatus 'baru')
      */
-    public function cancelRequest(int $id, int $userId, string $reason = ''): bool {
-        $checkStmt = $this->db->prepare("SELECT id, request_code, status FROM {$this->table} WHERE id = :id AND requester_id = :uid LIMIT 1");
+    public function cancelRequest(int $id, int $userId, string $reason = 'Dibatalkan oleh dosen pemohon'): bool {
+        $checkStmt = $this->db->prepare("SELECT id, request_code, status, target_academic_unit_id FROM {$this->table} WHERE id = :id AND requester_id = :uid LIMIT 1");
         $checkStmt->execute(['id' => $id, 'uid' => $userId]);
         $row = $checkStmt->fetch(PDO::FETCH_ASSOC);
 
@@ -924,10 +1101,17 @@ class PermintaanDosen extends Model {
             return false;
         }
 
-        $auditSql = "INSERT INTO audit_logs (user_id, document_id, action, description) VALUES (:uid, NULL, 'CANCEL_LECTURER_REQUEST', :desc)";
+        $auditUnitId = $this->resolveAuditUnitId(
+            !empty($row['target_academic_unit_id']) ? (int) $row['target_academic_unit_id'] : null,
+            $userId,
+            null
+        );
+        $auditSql = "INSERT INTO audit_logs (user_id, document_id, action, description, ip_address, academic_unit_id) VALUES (:uid, NULL, 'CANCEL_LECTURER_REQUEST', :desc, :ip, :unit_id)";
         $this->db->prepare($auditSql)->execute([
-            'uid'  => $userId,
-            'desc' => "Dosen membatalkan tiket permohonan surat " . ($row['request_code'] ?? (string) $id),
+            'uid'     => $userId,
+            'desc'    => "Dosen membatalkan tiket permohonan surat " . ($row['request_code'] ?? (string) $id),
+            'ip'      => $this->resolveClientIp(),
+            'unit_id' => $auditUnitId,
         ]);
 
         return true;
@@ -1077,11 +1261,18 @@ class PermintaanDosen extends Model {
                 'msg'   => "Permintaan surat '{$ticket['title']}' ({$ticket['request_code']}) telah selesai diproses oleh Staff TU.",
             ]);
 
-            // Audit Log Staff TU
-            $auditSql = "INSERT INTO audit_logs (user_id, document_id, action, description) VALUES (:uid, NULL, 'FULFILL_LECTURER_REQUEST', :desc)";
+            // Audit Log Staff TU (mencatat IP & academic_unit_id)
+            $auditUnitId = $this->resolveAuditUnitId(
+                !empty($ticket['target_academic_unit_id']) ? (int) $ticket['target_academic_unit_id'] : (!empty($ticket['requester_unit_id']) ? (int) $ticket['requester_unit_id'] : null),
+                $requesterId,
+                $staffId
+            );
+            $auditSql = "INSERT INTO audit_logs (user_id, document_id, action, description, ip_address, academic_unit_id) VALUES (:uid, NULL, 'FULFILL_LECTURER_REQUEST', :desc, :ip, :unit_id)";
             $this->db->prepare($auditSql)->execute([
-                'uid'  => $staffId,
-                'desc' => "Staff TU menyelesaikan tiket {$ticket['request_code']} dan mengirim berkas jadi ke dosen",
+                'uid'     => $staffId,
+                'desc'    => "Staff TU menyelesaikan tiket {$ticket['request_code']} dan mengirim berkas jadi ke dosen",
+                'ip'      => $this->resolveClientIp(),
+                'unit_id' => $auditUnitId,
             ]);
 
             if (!$isNested) {
@@ -1153,11 +1344,18 @@ class PermintaanDosen extends Model {
                 'msg'   => "Tiket Permintaan Dosen '{$ticket['title']}' ({$ticket['request_code']}) ditolak oleh Staff TU dengan alasan: {$reason}",
             ]);
 
-            // Audit log Staff TU
-            $auditSql = "INSERT INTO audit_logs (user_id, document_id, action, description) VALUES (:uid, NULL, 'REJECT_LECTURER_REQUEST', :desc)";
+            // Audit log Staff TU (mencatat IP & academic_unit_id)
+            $auditUnitId = $this->resolveAuditUnitId(
+                !empty($ticket['target_academic_unit_id']) ? (int) $ticket['target_academic_unit_id'] : (!empty($ticket['requester_unit_id']) ? (int) $ticket['requester_unit_id'] : null),
+                $requesterId,
+                $staffId
+            );
+            $auditSql = "INSERT INTO audit_logs (user_id, document_id, action, description, ip_address, academic_unit_id) VALUES (:uid, NULL, 'REJECT_LECTURER_REQUEST', :desc, :ip, :unit_id)";
             $this->db->prepare($auditSql)->execute([
-                'uid'  => $staffId,
-                'desc' => "Staff TU menolak tiket {$ticket['request_code']}: {$reason}",
+                'uid'     => $staffId,
+                'desc'    => "Staff TU menolak tiket {$ticket['request_code']}: {$reason}",
+                'ip'      => $this->resolveClientIp(),
+                'unit_id' => $auditUnitId,
             ]);
 
             if (!$isNested) {

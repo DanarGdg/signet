@@ -177,6 +177,14 @@ class PublicVerificationIntegrationTest {
         $signedAbsPath = BASE_PATH . '/public/' . $signedRelPath;
         $this->cleanupFiles[] = $signedAbsPath;
 
+        $stampMarkers = [
+            'ttd'           => ['page' => 1, 'x' => 100, 'y' => 160],
+            'qr_verifikasi' => ['page' => 1, 'x' => 420, 'y' => 160],
+        ];
+        if (!empty($letterNumber)) {
+            $stampMarkers['nomor_surat'] = ['page' => 1, 'x' => 100, 'y' => 700];
+        }
+
         $stampError = null;
         $stamped = PdfSigner::stamp(
             $sourcePdf,
@@ -188,6 +196,7 @@ class PublicVerificationIntegrationTest {
                 'tracking_code'   => $submissionCode,
                 'position'        => 'bottom_left',
                 'target_page'     => 'last',
+                'markers'         => $stampMarkers,
                 'letter_number'   => (string) ($letterNumber ?? ''),
             ],
             $stampError

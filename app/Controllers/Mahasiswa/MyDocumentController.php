@@ -27,22 +27,71 @@ class MyDocumentController extends Controller {
         $this->submissionModel = new Submission();
     }
 
+    private const PER_PAGE = 10;
+
+    private function resolveStudentAcademicUnitId(): int {
+        $raw = Session::get('academic_unit_id');
+        if ($raw === null || $raw === '') {
+            $user = Session::get('user') ?? [];
+            $raw = $user['academic_unit_id'] ?? 0;
+        }
+        return max(0, (int) $raw);
+    }
+
+    /**
+     * @param array<int, array<string, mixed>> $items
+     * @return array{
+     *     items: array<int, array<string, mixed>>,
+     *     pagination: array{page: int, per_page: int, total: int, total_pages: int, start: int, end: int}
+     * }
+     */
+    private function paginateItems(array $items, int $page, int $perPage = self::PER_PAGE): array {
+        $total = count($items);
+        $perPage = max(1, $perPage);
+        $totalPages = max(1, (int) ceil($total / $perPage));
+        $page = max(1, min($page, $totalPages));
+        $offset = ($page - 1) * $perPage;
+        $sliced = array_slice($items, $offset, $perPage);
+        $shown = count($sliced);
+
+        return [
+            'items'      => $sliced,
+            'pagination' => [
+                'page'        => $page,
+                'per_page'    => $perPage,
+                'total'       => $total,
+                'total_pages' => $totalPages,
+                'start'       => $shown > 0 ? ($offset + 1) : 0,
+                'end'         => $shown > 0 ? ($offset + $shown) : 0,
+            ],
+        ];
+    }
+
     /**
      * 1. Halaman Dalam Proses (/my-documents/in-progress)
      */
     public function inProgress(Request $request, Response $response): void {
         $userId = (int) Session::get('user_id');
+        $academicUnitId = $this->resolveStudentAcademicUnitId();
         $status = (string) $request->input('status', 'all');
+        if ($status === 'submitted') {
+            $status = 'checking_staff';
+        }
         $search = trim((string) $request->input('search', ''));
         $typeId = $request->input('type') ? (int) $request->input('type') : null;
+        $page   = max(1, (int) $request->input('page', 1));
 
-        $documents = $this->documentModel->getInProgress($userId, $status, $search, $typeId);
+        $allDocuments = $this->documentModel->getInProgress($userId, $status, $search, $typeId);
+        $paged = $this->paginateItems($allDocuments, $page);
         $counts = $this->documentModel->getStatusCounts($userId);
-        $documentTypes = $this->documentTypeModel->getActiveTypes();
+        $documentTypes = $academicUnitId > 0
+            ? $this->documentTypeModel->getActiveTypesForStudent($academicUnitId)
+            : [];
 
         $this->render('mahasiswa.my-documents.in-progress', [
             'title'         => 'Dokumen Saya — Dalam Proses',
-            'documents'     => $documents,
+            'documents'     => $paged['items'],
+            'pagination'    => $paged['pagination'],
             'counts'        => $counts,
             'documentTypes' => $documentTypes,
             'currentStatus' => $status,
@@ -58,13 +107,16 @@ class MyDocumentController extends Controller {
         $userId = (int) Session::get('user_id');
         $filter = (string) $request->input('filter', 'all');
         $search = trim((string) $request->input('search', ''));
+        $page   = max(1, (int) $request->input('page', 1));
 
-        $documents = $this->documentModel->getRevisions($userId, $filter, $search);
+        $allDocuments = $this->documentModel->getRevisions($userId, $filter, $search);
+        $paged = $this->paginateItems($allDocuments, $page);
         $counts = $this->documentModel->getRevisionCounts($userId);
 
         $this->render('mahasiswa.my-documents.revision', [
             'title'         => 'Dokumen Saya — Ditolak',
-            'documents'     => $documents,
+            'documents'     => $paged['items'],
+            'pagination'    => $paged['pagination'],
             'counts'        => $counts,
             'currentFilter' => $filter,
             'currentSearch' => $search,
@@ -80,22 +132,32 @@ class MyDocumentController extends Controller {
      */
     public function completed(Request $request, Response $response): void {
         $userId = (int) Session::get('user_id');
+        $academicUnitId = $this->resolveStudentAcademicUnitId();
         $category = (string) $request->input('category', 'semua');
         $search = trim((string) $request->input('search', ''));
         $period = (string) $request->input('period', 'all');
         $typeId = $request->input('type') ? (int) $request->input('type') : null;
+        $page   = max(1, (int) $request->input('page', 1));
 
-        $documents = $this->documentModel->getCompleted($userId, $category, $search, $period, $typeId);
-        $documentTypes = $this->documentTypeModel->getActiveTypes();
+        $allDocuments = $this->documentModel->getCompleted($userId, $category, $search, $period, $typeId);
+        $totalAllCompleted = ($category === 'semua' && $search === '' && $period === 'all' && $typeId === null)
+            ? count($allDocuments)
+            : count($this->documentModel->getCompleted($userId, 'semua', null, 'all', null));
+        $paged = $this->paginateItems($allDocuments, $page);
+        $documentTypes = $academicUnitId > 0
+            ? $this->documentTypeModel->getActiveTypesForStudent($academicUnitId)
+            : [];
 
         $this->render('mahasiswa.my-documents.completed', [
-            'title'           => 'Dokumen Saya — Selesai',
-            'documents'       => $documents,
-            'documentTypes'   => $documentTypes,
-            'currentCategory' => $category,
-            'currentSearch'   => $search,
-            'currentPeriod'   => $period,
-            'currentType'     => $typeId,
+            'title'             => 'Dokumen Saya — Selesai',
+            'documents'         => $paged['items'],
+            'pagination'        => $paged['pagination'],
+            'totalAllCount'     => $totalAllCompleted,
+            'documentTypes'     => $documentTypes,
+            'currentCategory'   => $category,
+            'currentSearch'     => $search,
+            'currentPeriod'     => $period,
+            'currentType'       => $typeId,
         ], 'app');
     }
 
@@ -104,16 +166,26 @@ class MyDocumentController extends Controller {
      */
     public function selfSigned(Request $request, Response $response): void {
         $userId = (int) Session::get('user_id');
+        $academicUnitId = $this->resolveStudentAcademicUnitId();
         $period = (string) $request->input('period', 'all');
         $search = trim((string) $request->input('search', ''));
         $typeId = $request->input('type') ? (int) $request->input('type') : null;
+        $page   = max(1, (int) $request->input('page', 1));
 
-        $documents = $this->documentModel->getSelfSigned($userId, $period, $search);
-        $documentTypes = $this->documentTypeModel->getActiveTypes();
+        $allDocuments = $this->documentModel->getSelfSigned($userId, $period, $search, $typeId);
+        $totalAllSelfSigned = ($period === 'all' && $search === '' && $typeId === null)
+            ? count($allDocuments)
+            : count($this->documentModel->getSelfSigned($userId, 'all', null, null));
+        $paged = $this->paginateItems($allDocuments, $page);
+        $documentTypes = $academicUnitId > 0
+            ? $this->documentTypeModel->getActiveTypesForStudent($academicUnitId, true)
+            : [];
 
         $this->render('mahasiswa.my-documents.self-signed', [
             'title'         => 'Dokumen Saya — Ditandatangani Sendiri',
-            'documents'     => $documents,
+            'documents'     => $paged['items'],
+            'pagination'    => $paged['pagination'],
+            'totalAllCount' => $totalAllSelfSigned,
             'documentTypes' => $documentTypes,
             'currentPeriod' => $period,
             'currentSearch' => $search,
@@ -176,6 +248,7 @@ class MyDocumentController extends Controller {
             $document['file_size'] = $activeVersion['file_size'];
             $document['version_number'] = $activeVersion['version_number'];
             $pdfUrl = base_url('/my-documents/' . $document['id'] . '/download?inline=1&version=' . $activeVersion['version_number']);
+            $downloadUrl = base_url('/my-documents/' . $document['id'] . '/download?version=' . $activeVersion['version_number']);
         } else {
             if (!$isPartiallySigned && !empty($versions)) {
                 $activeVersion = $versions[0];
@@ -186,6 +259,7 @@ class MyDocumentController extends Controller {
                 $document['version_number'] = $activeVersion['version_number'];
             }
             $pdfUrl = base_url('/my-documents/' . $document['id'] . '/download?inline=1');
+            $downloadUrl = base_url('/my-documents/' . $document['id'] . '/download');
         }
 
         // Ambil visual stepper tahapan persetujuan
@@ -197,7 +271,9 @@ class MyDocumentController extends Controller {
 
         $rawStatus = (string) ($document['raw_status'] ?? $document['status']);
         $breadcrumbs = ['Dokumen Saya' => '/my-documents/in-progress'];
-        if ($rawStatus === 'rejected' || $document['status'] === 'rejected') {
+        if (($document['route_type'] ?? '') === 'tanda_tangan_mandiri') {
+            $breadcrumbs['Ditandatangani Sendiri'] = '/my-documents/self-signed';
+        } elseif ($rawStatus === 'rejected' || $document['status'] === 'rejected') {
             $breadcrumbs['Ditolak'] = '/my-documents/rejected';
         } elseif ($rawStatus === 'signed' || $document['status'] === 'completed') {
             $breadcrumbs['Selesai'] = '/my-documents/completed';
@@ -217,6 +293,7 @@ class MyDocumentController extends Controller {
             'studentVersion'    => $studentVersion,
             'hasAdminRevision'  => $hasAdminRevision,
             'pdfUrl'            => $pdfUrl,
+            'downloadUrl'       => $downloadUrl,
             'breadcrumbs'       => $breadcrumbs,
         ], 'app');
     }
@@ -276,7 +353,9 @@ class MyDocumentController extends Controller {
         header('Cache-Control: private, max-age=0, must-revalidate');
         header('Pragma: public');
 
-        \App\Helpers\AuditLog::log('document.downloaded', "Mengunduh berkas dokumen: '{$document['title']}'", (int)$id, $userId);
+        if (!$isInline) {
+            \App\Helpers\AuditLog::log('document.downloaded', "Mengunduh berkas dokumen: '{$document['title']}'", (int)$id, $userId);
+        }
 
         readfile($targetFilePath);
         exit;

@@ -15,6 +15,8 @@ use App\Models\Document;
 use App\Services\DocumentWorkflow;
 
 class ActionController extends Controller {
+    private const MISSING_SIGNATURE_ERROR = 'Spesimen gambar tanda tangan Anda belum diatur atau berkas spesimen tidak ditemukan. Silakan atur terlebih dahulu di menu Pengaturan > Tanda Tangan Saya.';
+
     private DosenDashboard $dashboardModel;
     private Document $documentModel;
     private User $userModel;
@@ -117,10 +119,12 @@ class ActionController extends Controller {
         }
 
         $user = $this->userModel->find($userId) ?? Session::get('user');
-        $roleTitle = is_array($user)
-            ? ($user['role_title'] ?? $user['role_name'] ?? 'Dosen')
-            : (is_object($user) ? ($user->role_title ?? $user->role_name ?? 'Dosen') : 'Dosen');
-        $doc['reviewer'] = $roleTitle === 'Dosen' ? 'Dosen' : $roleTitle;
+        $userArr = is_array($user) ? $user : (is_object($user) ? (array) $user : []);
+        $structuralRole = $this->dashboardModel->resolveStructuralRoleForUser($userId, $userArr);
+        $stepRole = trim((string) ($doc['role'] ?? ''));
+        $fallbackRole = trim((string) ($structuralRole['label'] ?? ''))
+            ?: trim((string) ($userArr['lecturer_position'] ?? $userArr['position'] ?? $userArr['role_title'] ?? $userArr['role_name'] ?? ''));
+        $doc['reviewer'] = $stepRole !== '' ? $stepRole : ($fallbackRole !== '' ? $fallbackRole : 'Dosen');
         $doc['owner_id'] = $userId;
 
         $modeLabels = [
@@ -151,6 +155,7 @@ class ActionController extends Controller {
             'listUrl'     => $modePaths[$mode] ?? '/dosen/beranda',
             'fileUrl'     => '/dosen/perlu-tindakan/' . ($modeSlugs[$mode] ?? 'acc') . '/' . (int) $id . '/pdf',
             'document'          => $doc,
+            'hasSignature'      => self::hasActiveSignatureSpecimen($userArr),
             'versions'          => $versions,
             'isPartiallySigned' => $isPartiallySigned,
             'breadcrumbs' => [
@@ -335,6 +340,9 @@ class ActionController extends Controller {
                     return;
 
                 case 'sign':
+                    if (!$this->guardSignatureSpecimenConfiguredForAction(is_array($user) ? $user : [], $response, $isAjax)) {
+                        return;
+                    }
                     if (!$this->guardPinConfiguredForAction($user, $response, $isAjax)) {
                         return;
                     }
@@ -403,12 +411,22 @@ class ActionController extends Controller {
 
                 case 'forward':
                     if ($note === '') {
-                        Flash::set('error', 'Catatan pengalihan ke TU wajib diisi.');
+                        $errMsg = 'Catatan pengalihan ke TU wajib diisi.';
+                        if ($isAjax) {
+                            $response->json(['ok' => false, 'error' => $errMsg], 422);
+                            return;
+                        }
+                        Flash::set('error', $errMsg);
                         $this->redirect($detailRedirect);
                         return;
                     }
                     $this->dashboardModel->forwardToStaffTu((int) $id, $userId, $note);
-                    Flash::set('success', 'Dokumen berhasil dialihkan ke loket pemeriksaan Staff TU.');
+                    $okMsg = 'Dokumen berhasil dialihkan ke loket pemeriksaan Staff TU.';
+                    if ($isAjax) {
+                        $response->json(['ok' => true, 'message' => $okMsg, 'redirect' => base_url($listRedirect)]);
+                        return;
+                    }
+                    Flash::set('success', $okMsg);
                     $this->redirect($listRedirect);
                     return;
             }
@@ -455,6 +473,10 @@ class ActionController extends Controller {
         }
 
         $user = $this->userModel->find($userId);
+        if ($action === 'sign' && !self::hasActiveSignatureSpecimen(is_array($user) ? $user : null)) {
+            $response->json($this->buildMissingSignaturePayload(true), 422);
+            return;
+        }
         $hasPin = !empty($user['pin_hash']);
         if (!$hasPin) {
             $response->json(['ok' => false, 'pin_error' => 'PIN keamanan belum diatur atau telah direset. Atur PIN di menu Pengaturan > Keamanan PIN.'], 422);
@@ -467,6 +489,7 @@ class ActionController extends Controller {
 
         $pinToPass = $this->resolvePinForWorkflow($userId, $pin, $user['pin_hash'] ?? null);
         $successIds = [];
+        $completedIds = [];
         $failed = [];
 
         foreach ($docIds as $docId) {
@@ -494,7 +517,7 @@ class ActionController extends Controller {
                         continue;
                     }
                     $signatureHash = hash('sha256', ($pending['code'] ?? 'DOC') . '-' . $userId . '-' . hrtime(true));
-                    DocumentWorkflow::signStep(
+                    $allocatedLetterNumber = DocumentWorkflow::signStep(
                         $docId,
                         (int) $pending['step_order'],
                         $userId,
@@ -506,6 +529,14 @@ class ActionController extends Controller {
                             'decision_note' => 'Disahkan massal secara digital oleh ' . ($user['name'] ?? 'Pejabat'),
                         ]
                     );
+                    if ($allocatedLetterNumber !== '') {
+                        $completedIds[] = $docId;
+                    } else {
+                        $updatedDoc = $this->documentModel->find($docId);
+                        if (($updatedDoc['status'] ?? '') === 'signed') {
+                            $completedIds[] = $docId;
+                        }
+                    }
                 }
 
                 $successIds[] = $docId;
@@ -514,11 +545,68 @@ class ActionController extends Controller {
             }
         }
 
+        $totalSuccess = count($successIds);
+        $completedCount = count($completedIds);
+        $forwardedCount = max(0, $totalSuccess - $completedCount);
+        if ($action === 'approve') {
+            $summaryMessage = 'Dokumen diteruskan ke tahap berikutnya.';
+        } elseif ($completedCount === $totalSuccess && $totalSuccess > 0) {
+            $summaryMessage = 'Dokumen telah selesai ditandatangani dan siap diunduh.';
+        } elseif ($completedCount === 0) {
+            $summaryMessage = 'Dokumen diteruskan ke penandatangan berikutnya.';
+        } else {
+            $summaryMessage = $completedCount . ' dokumen selesai ditandatangani, ' . $forwardedCount . ' dokumen diteruskan ke tahap berikutnya.';
+        }
+
         $response->json([
-            'ok'          => true,
-            'success_ids' => $successIds,
-            'failed'      => $failed,
+            'ok'              => true,
+            'success_ids'     => $successIds,
+            'completed_ids'   => $completedIds,
+            'summary_message' => $summaryMessage,
+            'failed'          => $failed,
         ]);
+    }
+
+    public static function hasActiveSignatureSpecimen(?array $user): bool {
+        if (!is_array($user) || empty($user['signature_image'])) {
+            return false;
+        }
+        $sigVal = trim((string) $user['signature_image']);
+        if ($sigVal === '' || $sigVal === 'storage/uploads/signatures/sample-preview.png') {
+            return false;
+        }
+        return resolve_stored_file_path($sigVal) !== null;
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function buildMissingSignaturePayload(bool $includePinError = false): array {
+        $payload = [
+            'ok'                       => false,
+            'error'                    => self::MISSING_SIGNATURE_ERROR,
+            'signature_not_configured' => true,
+            'redirect_signature'       => base_url('/dosen/pengaturan/tanda-tangan'),
+        ];
+        if ($includePinError) {
+            $payload['pin_error'] = self::MISSING_SIGNATURE_ERROR;
+        }
+        return $payload;
+    }
+
+    private function guardSignatureSpecimenConfiguredForAction(array $user, Response $response, bool $isAjax): bool {
+        if (self::hasActiveSignatureSpecimen($user)) {
+            return true;
+        }
+
+        if ($isAjax) {
+            $response->json($this->buildMissingSignaturePayload(), 422);
+            return false;
+        }
+
+        Flash::set('error', self::MISSING_SIGNATURE_ERROR);
+        $this->redirect('/dosen/pengaturan/tanda-tangan');
+        return false;
     }
 
     private function guardPinConfiguredForAction(array $user, Response $response, bool $isAjax): bool {
@@ -603,14 +691,8 @@ class ActionController extends Controller {
         $allMatchStructural = $structural['key'] !== '' && !empty($rowRoles);
         foreach ($rowRoles as $rLabel) {
             $lower = mb_strtolower(trim($rLabel));
-            $canonKey = '';
-            if (str_contains($lower, 'kaprodi') || str_contains($lower, 'program studi') || str_contains($lower, 'kepala prodi') || str_contains($lower, 'ketua prodi')) {
-                $canonKey = 'kaprodi';
-            } elseif (str_contains($lower, 'kajur') || str_contains($lower, 'jurusan')) {
-                $canonKey = 'kajur';
-            } else {
-                $canonKey = $lower;
-            }
+            $detected = DosenDashboard::detectStructuralRoleKey($rLabel);
+            $canonKey = $detected !== '' ? $detected : $lower;
 
             if ($structural['key'] !== '' && $canonKey === $structural['key']) {
                 $hasStructuralMatch = true;
@@ -618,7 +700,7 @@ class ActionController extends Controller {
                 $allMatchStructural = false;
                 if (!isset($optionsByKey[$canonKey])) {
                     $optionsByKey[$canonKey] = [
-                        'value' => ($canonKey === 'kaprodi' || $canonKey === 'kajur') ? $canonKey : $rLabel,
+                        'value' => in_array($canonKey, ['kaprodi', 'kajur', 'sekjur'], true) ? $canonKey : $rLabel,
                         'label' => $rLabel,
                     ];
                 }

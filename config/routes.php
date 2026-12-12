@@ -5,6 +5,7 @@ declare(strict_types=1);
 
 use App\Controllers\AuthController;
 use App\Controllers\DashboardController;
+use App\Controllers\LandingController;
 use App\Controllers\SettingsController;
 use App\Controllers\VerificationController;
 use App\Controllers\Mahasiswa\MyDocumentController;
@@ -19,9 +20,16 @@ use App\Controllers\Dosen\MintaSuratController;
 use App\Controllers\Dosen\RiwayatController;
 
 // === Halaman Publik & Auth ===
-$router->get('/', [AuthController::class, 'loginForm']);
+$router->get('/', [LandingController::class, 'index']);
+$router->get('/beranda', [LandingController::class, 'index']);
+$router->get('/layanan', [LandingController::class, 'layanan']);
+$router->get('/panduan', [LandingController::class, 'panduan']);
+$router->get('/tentang', [LandingController::class, 'tentang']);
+$router->get('/bantuan', [LandingController::class, 'bantuan']);
 $router->get('/login', [AuthController::class, 'loginForm'], ['guest']);
 $router->post('/login', [AuthController::class, 'login'], ['guest', 'csrf']);
+$router->get('/forgot-password', [AuthController::class, 'forgotPasswordForm'], ['guest']);
+$router->post('/forgot-password', [AuthController::class, 'forgotPasswordSubmit'], ['guest', 'csrf']);
 $router->get('/register', [AuthController::class, 'registerForm'], ['guest']);
 $router->post('/register', [AuthController::class, 'register'], ['guest', 'csrf']);
 $router->post('/logout', [AuthController::class, 'logout'], ['auth', 'csrf']);
@@ -52,6 +60,7 @@ $router->post('/submissions/store', [SubmissionController::class, 'store'], ['au
 // === Tanda Tangan Sendiri / Mandiri (Fase 5) ===
 $router->get('/self-sign', [SelfSignController::class, 'index'], ['auth', 'role:mahasiswa']);
 $router->get('/self-sign/create', [SelfSignController::class, 'create'], ['auth', 'role:mahasiswa']);
+$router->get('/self-sign/draft-preview', [SelfSignController::class, 'previewDraft'], ['auth', 'role:mahasiswa']);
 $router->post('/self-sign/upload', [SelfSignController::class, 'uploadDocument'], ['auth', 'role:mahasiswa', 'csrf']);
 $router->post('/self-sign/verify-pin', [SelfSignController::class, 'verifyPin'], ['auth', 'role:mahasiswa', 'csrf']);
 $router->post('/self-sign/sign', [SelfSignController::class, 'signDocument'], ['auth', 'role:mahasiswa', 'csrf']);
@@ -63,11 +72,11 @@ $router->get('/verifikasi', [VerificationController::class, 'index']);
 $router->post('/verifikasi/check', [VerificationController::class, 'check'], ['csrf']);
 
 // === Pengaturan Tanda Tangan & PIN (Fase 6) ===
-$router->get('/settings/signature', [SettingsController::class, 'signature'], ['auth']);
-$router->post('/settings/signature/save', [SettingsController::class, 'saveSignature'], ['auth', 'csrf']);
-$router->post('/settings/signature/delete', [SettingsController::class, 'deleteSignature'], ['auth', 'csrf']);
-$router->get('/settings/pin', [SettingsController::class, 'pin'], ['auth']);
-$router->post('/settings/pin/save', [SettingsController::class, 'savePin'], ['auth', 'csrf']);
+$router->get('/settings/signature', [SettingsController::class, 'signature'], ['auth', 'role:mahasiswa']);
+$router->post('/settings/signature/save', [SettingsController::class, 'saveSignature'], ['auth', 'role:mahasiswa', 'csrf']);
+$router->post('/settings/signature/delete', [SettingsController::class, 'deleteSignature'], ['auth', 'role:mahasiswa', 'csrf']);
+$router->get('/settings/pin', [SettingsController::class, 'pin'], ['auth', 'role:mahasiswa']);
+$router->post('/settings/pin/save', [SettingsController::class, 'savePin'], ['auth', 'role:mahasiswa', 'csrf']);
 
 // === API Notifikasi Topbar (Phase C) ===
 $router->get('/api/notifications', [\App\Controllers\NotificationController::class, 'index'], ['auth']);
@@ -191,6 +200,7 @@ $router->get('/dosen/riwayat', [RiwayatController::class, 'index'], ['auth', 'ro
 // 5. Tanda Tangan Sendiri
 $router->get('/dosen/tanda-tangan-sendiri', [DosenSelfSignController::class, 'index'], ['auth', 'role:dosen']);
 $router->get('/dosen/tanda-tangan-sendiri/create', [DosenSelfSignController::class, 'create'], ['auth', 'role:dosen']);
+$router->get('/dosen/tanda-tangan-sendiri/draft-preview', [DosenSelfSignController::class, 'previewDraft'], ['auth', 'role:dosen']);
 $router->post('/dosen/tanda-tangan-sendiri/upload', [DosenSelfSignController::class, 'uploadDocument'], ['auth', 'role:dosen', 'csrf']);
 $router->post('/dosen/tanda-tangan-sendiri/verify-pin', [DosenSelfSignController::class, 'verifyPin'], ['auth', 'role:dosen', 'csrf']);
 $router->post('/dosen/tanda-tangan-sendiri/sign', [DosenSelfSignController::class, 'signDocument'], ['auth', 'role:dosen', 'csrf']);
@@ -239,8 +249,6 @@ $router->post('/admin/pengguna/{id}/reset-password', [AdminController::class, 'r
 $router->post('/admin/pengguna/{id}/reset-pin', [AdminController::class, 'resetPinPengguna'], ['auth', 'role:master_admin', 'csrf']);
 $router->post('/admin/pengguna/{id}/toggle-status', [AdminController::class, 'toggleStatusPengguna'], ['auth', 'role:master_admin', 'csrf']);
 $router->post('/admin/pengguna/{id}/delete', [AdminController::class, 'deletePengguna'], ['auth', 'role:master_admin', 'csrf']);
-$router->post('/admin/pengguna/pemetaan', [AdminController::class, 'savePemetaan'], ['auth', 'role:master_admin', 'csrf']);
-$router->post('/admin/pengguna/import', [AdminController::class, 'importPengguna'], ['auth', 'role:master_admin', 'csrf']);
 
 // API Pendukung Form Master Admin
 $router->get('/admin/api/prodi-by-jurusan/{id}', [AdminController::class, 'apiProdiByJurusan'], ['auth', 'role:master_admin']);

@@ -154,11 +154,8 @@
                 $createdAtFormatted = format_indo_date($item['created_at'] ?? null);
                 $neededByFormatted = format_indo_date($item['needed_by'] ?? null);
 
-                // Konfigurasi 4 Tahap Stepper
-                $step1 = 'completed'; // Tahap 1: Diminta
-                $step2 = 'pending';   // Tahap 2: Diproses TU
-                $step3 = 'pending';   // Tahap 3: Surat Diajukan
-                $step4 = 'pending';   // Tahap 4: Terkirim ke Anda
+                // Konfigurasi 4 Tahap Stepper (seragam dengan halaman detail)
+                [$step1, $step2, $step3, $step4] = \App\Models\PermintaanDosen::resolveStepperStates($statusKey);
 
                 $line1_2 = '#DDE3EC';
                 $line2_3 = '#DDE3EC';
@@ -234,7 +231,7 @@
                                 <path d="M15 11V9.8C14.9984 8.97407 14.4754 8.23945 13.7 7.95" stroke="#64748B" stroke-width="1.5" stroke-linecap="round"/>
                                 <path d="M10.5 1.2C11.2359 1.48834 11.7589 2.22292 11.7605 3.04886C11.7621 3.8748 11.242 4.61114 10.5 4.90325" stroke="#64748B" stroke-width="1.5" stroke-linecap="round"/>
                             </svg>
-                            <span>Ditujukan ke <strong style="font-weight: 600; color: #1E293B;"><?= e($item['directed_to'] ?? 'Admin Prodi Teknik Informatika') ?></strong></span>
+                            <span>Ditujukan ke <strong style="font-weight: 600; color: #1E293B;"><?= e(!empty($item['directed_to']) ? $item['directed_to'] : 'Staff TU') ?></strong></span>
                         </div>
 
                         <!-- Dibutuhkan Deadline -->
@@ -254,7 +251,7 @@
                     <div class="minta-surat-stepper" style="width: 100%; margin-top: 4px;">
                         
                         <!-- Step 1: Diminta -->
-                        <div style="display: flex; flex-direction: column; align-items: flex-start; gap: 7px; flex: 1;">
+                        <div data-step="1" data-state="<?= e($step1) ?>" style="display: flex; flex-direction: column; align-items: flex-start; gap: 7px; flex: 1;">
                             <div style="display: flex; align-items: center; width: 100%;">
                                 <!-- Circle 1 -->
                                 <div style="width: 32px; height: 32px; border-radius: 9999px; background: #0C7D9E; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
@@ -273,7 +270,7 @@
                         </div>
 
                         <!-- Step 2: Diproses TU -->
-                        <div style="display: flex; flex-direction: column; align-items: flex-start; gap: 7px; flex: 1;">
+                        <div data-step="2" data-state="<?= e($step2) ?>" style="display: flex; flex-direction: column; align-items: flex-start; gap: 7px; flex: 1;">
                             <div style="display: flex; align-items: center; width: 100%;">
                                 <!-- Circle 2 -->
                                 <?php if ($step2 === 'completed'): ?>
@@ -288,6 +285,12 @@
                                     <!-- Ring Kuning PBL #FFCC00 (Figma #518:154) -->
                                     <div style="width: 32px; height: 32px; border-radius: 9999px; background: #FFCC00; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
                                         <div style="width: 28px; height: 28px; border-radius: 9999px; background: #0C7D9E; border: 1px solid #FFFFFF; display: flex; align-items: center; justify-content: center;">
+                                            <span style="font-family: 'DM Sans', sans-serif; font-weight: 700; font-size: 14px; line-height: 22px; color: #FFFFFF;">2</span>
+                                        </div>
+                                    </div>
+                                <?php elseif ($step2 === 'warning'): ?>
+                                    <div style="width: 32px; height: 32px; border-radius: 9999px; background: #FED7AA; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
+                                        <div style="width: 28px; height: 28px; border-radius: 9999px; background: #EA580C; border: 1px solid #FFFFFF; display: flex; align-items: center; justify-content: center;">
                                             <span style="font-family: 'DM Sans', sans-serif; font-weight: 700; font-size: 14px; line-height: 22px; color: #FFFFFF;">2</span>
                                         </div>
                                     </div>
@@ -315,7 +318,7 @@
                         </div>
 
                         <!-- Step 3: Surat Diajukan -->
-                        <div style="display: flex; flex-direction: column; align-items: flex-start; gap: 7px; flex: 1;">
+                        <div data-step="3" data-state="<?= e($step3) ?>" style="display: flex; flex-direction: column; align-items: flex-start; gap: 7px; flex: 1;">
                             <div style="display: flex; align-items: center; width: 100%;">
                                 <!-- Circle 3 -->
                                 <?php if ($step3 === 'completed'): ?>
@@ -348,7 +351,7 @@
                         </div>
 
                         <!-- Step 4: Terkirim ke Anda -->
-                        <div class="minta-surat-status-col">
+                        <div class="minta-surat-status-col" data-step="4" data-state="<?= e($step4) ?>">
                             <div style="display: flex; align-items: center; justify-content: flex-end; width: 100%;">
                                 <!-- Circle 4 -->
                                 <?php if ($step4 === 'completed'): ?>

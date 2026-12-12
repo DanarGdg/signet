@@ -251,9 +251,10 @@ class DosenDashboard extends Model {
                 ];
             }
 
+            $unitSuffix = trim((string) ($row['academic_unit_name'] ?? ''));
             $applicantMeta = !empty($row['class_name'])
                 ? ($row['applicant_identifier'] . ' · ' . $row['class_name'])
-                : ($row['applicant_identifier'] . ' · ' . ($row['academic_unit_name'] ?? 'Teknik Informatika'));
+                : ($unitSuffix !== '' ? ($row['applicant_identifier'] . ' · ' . $unitSuffix) : (string) $row['applicant_identifier']);
 
             $steps = $this->getApprovalStepsForDocument((int) $row['id'], (int) $row['current_step']);
 
@@ -319,7 +320,7 @@ class DosenDashboard extends Model {
                 d.title,
                 COALESCE(s.name, u.email, 'Mahasiswa') AS applicant,
                 COALESCE(s.nim, '-') AS nim,
-                COALESCE(s.class_name, 'TI') AS class,
+                COALESCE(s.class_name, '-') AS class,
                 'Langsung ke dosen' AS route_label,
                 d.created_at,
                 FLOOR(EXTRACT(EPOCH FROM (NOW() - d.created_at)) / 3600)::int AS waiting_hours,
@@ -379,6 +380,7 @@ class DosenDashboard extends Model {
                 d.letter_number,
                 d.created_at,
                 dt.name AS document_type,
+                dt.review_scope,
                 COALESCE(s.name, l.name, u.email, 'Pemohon') AS applicant,
                 COALESCE(s.nim, l.nip, '') AS nim,
                 COALESCE(s.class_name, '') AS class,
@@ -430,12 +432,29 @@ class DosenDashboard extends Model {
         }
         $doc['applicant_meta'] = implode(' · ', $metaParts);
 
-        // Status badge UI
-        $doc['status'] = match ($mode) {
-            'acc'            => 'Menunggu Verifikasi',
-            'tanda_tangan'   => 'Menunggu TTD',
-            'dari_mahasiswa' => 'Menunggu Tindakan Dosen',
-            default          => 'Menunggu Tindakan',
+        // Status badge UI & kelayakan aksi
+        $rawDocStatus = (string) ($doc['document_status'] ?? '');
+        $isTerminalDoc = in_array($rawDocStatus, ['signed', 'rejected', 'withdrawn'], true);
+        $isStepCurrent = !$isTerminalDoc
+            && ($doc['step_status'] ?? '') === 'pending'
+            && (int) ($doc['step_order'] ?? 0) === (int) ($doc['current_step'] ?? -1);
+        $doc['can_take_action'] = $isStepCurrent && match ($mode) {
+            'acc'            => $rawDocStatus === 'in_verification' && ($doc['action_type'] ?? '') === 'verify',
+            'tanda_tangan'   => $rawDocStatus === 'waiting_signature' && ($doc['action_type'] ?? '') === 'sign',
+            'dari_mahasiswa' => ($doc['route_type'] ?? '') === 'langsung_dosen' && in_array($rawDocStatus, ['in_verification', 'waiting_signature'], true),
+            default          => false,
+        };
+
+        $doc['status'] = match ($rawDocStatus) {
+            'signed'    => 'Selesai',
+            'rejected'  => 'Ditolak',
+            'withdrawn' => 'Ditarik',
+            default     => match ($mode) {
+                'acc'            => 'Menunggu Verifikasi',
+                'tanda_tangan'   => 'Menunggu TTD',
+                'dari_mahasiswa' => 'Menunggu Tindakan Dosen',
+                default          => 'Menunggu Tindakan',
+            },
         };
 
         // Pemeriksaan TU dari audit_logs jika ada
@@ -468,6 +487,7 @@ class DosenDashboard extends Model {
         $allStepsStmt = $this->db->prepare("
             SELECT 
                 das.step_order,
+                das.approver_user_id,
                 das.role_label,
                 das.action_type,
                 das.status,
@@ -484,10 +504,11 @@ class DosenDashboard extends Model {
 
         $timeline = [];
         $timeline[] = [
-            'label'       => 'Diajukan',
-            'name'        => $doc['applicant'],
-            'state'       => 'done',
-            'action_type' => 'submit',
+            'label'           => 'Diajukan',
+            'name'            => $doc['applicant'],
+            'state'           => 'done',
+            'action_type'     => 'submit',
+            'is_current_user' => false,
         ];
 
         foreach ($allSteps as $st) {
@@ -495,24 +516,27 @@ class DosenDashboard extends Model {
             if ($st['status'] === 'approved') {
                 $state = 'done';
             } elseif ($st['status'] === 'pending') {
-                $state = ((int) $st['step_order'] === (int) $doc['current_step']) ? 'active' : 'pending';
+                $state = (!$isTerminalDoc && (int) $st['step_order'] === (int) $doc['current_step']) ? 'active' : 'pending';
             } elseif ($st['status'] === 'rejected') {
                 $state = 'rejected';
             }
 
             $timeline[] = [
-                'label'       => $st['role_label'],
-                'name'        => $st['approver_name'],
-                'state'       => $state,
-                'action_type' => $st['action_type'],
+                'label'            => $st['role_label'],
+                'name'             => $st['approver_name'],
+                'state'            => $state,
+                'action_type'      => $st['action_type'],
+                'approver_user_id' => (int) ($st['approver_user_id'] ?? 0),
+                'is_current_user'  => ((int) ($st['approver_user_id'] ?? 0) === $userId),
             ];
         }
 
         $timeline[] = [
-            'label'       => 'Selesai',
-            'name'        => 'Dokumen dapat diunduh',
-            'state'       => ($doc['document_status'] === 'signed' ? 'done' : 'pending'),
-            'action_type' => 'done',
+            'label'           => 'Selesai',
+            'name'            => 'Dokumen dapat diunduh',
+            'state'           => ($doc['document_status'] === 'signed' ? 'done' : 'pending'),
+            'action_type'     => 'done',
+            'is_current_user' => false,
         ];
 
         $doc['timeline'] = $timeline;
@@ -729,40 +753,54 @@ class DosenDashboard extends Model {
     }
 
     /**
-     * Mengenali jabatan struktural dosen saat ini (kaprodi / kajur) untuk default filter.
+     * Mengenali kunci jabatan struktural kanonik ('kaprodi' | 'sekjur' | 'kajur') dari label jabatan.
+     */
+    public static function detectStructuralRoleKey(string $text): string {
+        $t = mb_strtolower(trim($text));
+        if ($t === '') {
+            return '';
+        }
+        if (
+            str_contains($t, 'kaprodi')
+            || str_contains($t, 'kepala program studi')
+            || str_contains($t, 'ketua program studi')
+            || str_contains($t, 'ketua prodi')
+            || str_contains($t, 'kepala prodi')
+        ) {
+            return 'kaprodi';
+        }
+        if (
+            str_contains($t, 'sekjur')
+            || str_contains($t, 'sekretaris jurusan')
+        ) {
+            return 'sekjur';
+        }
+        if (
+            str_contains($t, 'kajur')
+            || str_contains($t, 'kepala jurusan')
+            || str_contains($t, 'ketua jurusan')
+        ) {
+            return 'kajur';
+        }
+        return '';
+    }
+
+    /**
+     * Mengenali jabatan struktural dosen saat ini (kaprodi / sekjur / kajur) untuk default filter.
      *
      * @return array{key: string, label: string}
      */
     public function resolveStructuralRoleForUser(int $userId, ?array $user = null): array {
-        $detectKey = static function (string $text): string {
-            $t = mb_strtolower(trim($text));
-            if ($t === '') {
-                return '';
-            }
-            if (
-                str_contains($t, 'kaprodi')
-                || str_contains($t, 'kepala program studi')
-                || str_contains($t, 'ketua program studi')
-                || str_contains($t, 'ketua prodi')
-                || str_contains($t, 'kepala prodi')
-            ) {
-                return 'kaprodi';
-            }
-            if (
-                str_contains($t, 'kajur')
-                || str_contains($t, 'kepala jurusan')
-                || str_contains($t, 'ketua jurusan')
-            ) {
-                return 'kajur';
-            }
-            return '';
-        };
-
         $formatLabel = static function (string $key, string $unitCode = '', string $unitType = ''): string {
             if ($key === 'kaprodi') {
                 return ($unitCode !== '' && ($unitType === '' || $unitType === 'prodi'))
                     ? 'Kaprodi ' . $unitCode
                     : 'Kaprodi';
+            }
+            if ($key === 'sekjur') {
+                return ($unitCode !== '' && ($unitType === '' || $unitType === 'jurusan'))
+                    ? 'Sekjur ' . $unitCode
+                    : 'Sekjur';
             }
             if ($key === 'kajur') {
                 return ($unitCode !== '' && ($unitType === '' || $unitType === 'jurusan'))
@@ -787,7 +825,7 @@ class DosenDashboard extends Model {
             $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
             foreach ($rows as $row) {
-                $rowKey = $detectKey((string) ($row['name'] ?? ''));
+                $rowKey = self::detectStructuralRoleKey((string) ($row['name'] ?? ''));
                 if ($rowKey !== '') {
                     return [
                         'key'   => $rowKey,
@@ -806,7 +844,7 @@ class DosenDashboard extends Model {
         $unitCode = trim((string) ($user['academic_unit_code'] ?? $user['unit_code'] ?? ''));
         $unitType = trim((string) ($user['academic_unit_type'] ?? ''));
 
-        $key = $detectKey($positionText);
+        $key = self::detectStructuralRoleKey($positionText);
         if ($key !== '') {
             return ['key' => $key, 'label' => $formatLabel($key, $unitCode, $unitType)];
         }

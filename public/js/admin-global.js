@@ -12,11 +12,16 @@
         return csrfMeta ? (csrfMeta.getAttribute('content') || '') : '';
     })();
 
+    function syncAdminModalBodyOverflow() {
+        var openModals = document.querySelectorAll('.admin-modal-backdrop.show');
+        document.body.style.overflow = openModals.length === 0 ? '' : 'hidden';
+    }
+
     window.openAdminModal = function (modalId) {
         const modal = document.getElementById(modalId);
         if (modal) {
             modal.classList.add('show');
-            document.body.style.overflow = 'hidden';
+            syncAdminModalBodyOverflow();
         }
     };
 
@@ -24,7 +29,7 @@
         const modal = document.getElementById(modalId);
         if (modal) {
             modal.classList.remove('show');
-            document.body.style.overflow = '';
+            syncAdminModalBodyOverflow();
         }
     };
 
@@ -32,7 +37,7 @@
     document.addEventListener('click', function (e) {
         if (e.target && e.target.classList.contains('admin-modal-backdrop')) {
             e.target.classList.remove('show');
-            document.body.style.overflow = '';
+            syncAdminModalBodyOverflow();
         }
     });
 
@@ -42,7 +47,7 @@
             document.querySelectorAll('.admin-modal-backdrop.show').forEach(function (modal) {
                 modal.classList.remove('show');
             });
-            document.body.style.overflow = '';
+            syncAdminModalBodyOverflow();
         }
     });
 })();

@@ -86,8 +86,8 @@ $jurusanDirectedTarget = 'Admin Jurusan ' . strip_unit_prefix($jurusanName);
 
 $firstProdi = !empty($activeProdis) ? $activeProdis[0] : null;
 $firstProdiId = (int) ($firstProdi['id'] ?? 0);
-$firstProdiName = $firstProdi['name'] ?? 'Teknik Informatika';
-$firstProdiDirectedTarget = 'Admin Prodi ' . $firstProdiName;
+$firstProdiName = (string) ($firstProdi['name'] ?? '');
+$firstProdiDirectedTarget = $firstProdiName !== '' ? ('Admin Prodi ' . $firstProdiName) : 'Admin Prodi';
 
 $reapplyIsLainnya = is_array($reapply) && (
     strcasecmp((string) ($reapply['document_type_category'] ?? ''), 'Lainnya') === 0
@@ -359,7 +359,7 @@ $prefillNote = (string) $resolveOld('requester_note', is_array($reapply) ? (stri
                     <?php endif; ?>
 
                     <!-- 2 Radio Box Cards: Staff TU Program Studi vs Staff TU Jurusan (Figma #524:1541) -->
-                    <div style="display: flex; gap: 12px; align-items: stretch; flex-wrap: wrap;">
+                    <div id="unit-handler-cards" style="display: flex; gap: 12px; align-items: stretch; flex-wrap: wrap;">
                         <!-- Card 1: Staff TU Program Studi -->
                         <div id="card-admin-prodi" onclick="selectUnitHandler('prodi')" 
                              style="flex: 1 1 240px; padding: 16px; border: <?= $prefillUnitRadio === 'prodi' ? '2px solid #0C7D9E' : '1px solid #E2E8F0' ?>; background: <?= $prefillUnitRadio === 'prodi' ? '#F0F9FB' : '#FFFFFF' ?>; border-radius: 4px; cursor: pointer; display: flex; flex-direction: column; gap: 12px; transition: all 0.2s ease;">
@@ -425,7 +425,7 @@ $prefillNote = (string) $resolveOld('requester_note', is_array($reapply) ? (stri
                                     Staff TU Jurusan
                                 </span>
                                 <span id="label-jurusan-subtitle" style="font-family: 'DM Sans', sans-serif; font-size: 14px; font-weight: 400; color: #64748B;">
-                                    <?= e($jurusanName) ?> (<?= e($jurusanCode) ?>)
+                                    <?= e($jurusanName !== '' ? ($jurusanName . ($jurusanCode !== '' ? ' (' . $jurusanCode . ')' : '')) : 'Unit Jurusan') ?>
                                 </span>
                             </div>
                         </div>
@@ -546,7 +546,7 @@ $prefillNote = (string) $resolveOld('requester_note', is_array($reapply) ? (stri
                                 Diajukan
                             </span>
                             <span style="font-family: 'DM Sans', sans-serif; font-size: 14px; font-weight: 400; color: #5B6B82;">
-                                <?= e($user['name'] ?? 'Ir. Hendra Wijaya, M.T.') ?> - (Anda)
+                                <?= e(($user['name'] ?? '') !== '' ? $user['name'] : 'Dosen') ?> - (Anda)
                             </span>
                         </div>
                     </div>
@@ -564,7 +564,7 @@ $prefillNote = (string) $resolveOld('requester_note', is_array($reapply) ? (stri
                                 Diperiksa TU
                             </span>
                             <span id="label-alur-admin" style="font-family: 'DM Sans', sans-serif; font-size: 14px; font-weight: 400; color: #5B6B82;">
-                                Admin Prodi Teknik Informatika
+                                <?= e($prefillDirectedTo ?: 'Staff TU') ?>
                             </span>
                         </div>
                     </div>
@@ -626,7 +626,7 @@ $prefillNote = (string) $resolveOld('requester_note', is_array($reapply) ? (stri
             </svg>
         </div>
         <span id="sticky-info-text" style="font-family: 'DM Sans', sans-serif; font-size: 14px; font-weight: 400; color: #064559;">
-            Permintaan dikirim ke Admin Prodi Teknik Informatika.
+            Permintaan dikirim ke <?= e($prefillDirectedTo ?: 'Staff TU') ?>.
         </span>
     </div>
 
@@ -1130,7 +1130,7 @@ document.addEventListener('DOMContentLoaded', function() {
             if (response.ok && data.success) {
                 // Tampilkan data berhasil di Modal Figma #527:3179
                 document.getElementById('modal-request-code').textContent = data.request_code || 'PMT-2026-0001';
-                const unitName = data.directed_to || 'Admin Prodi Teknik Informatika';
+                const unitName = data.directed_to || 'Staff TU';
                 document.getElementById('modal-desc-unit').textContent = `${unitName} akan memproses permintaan Anda. Anda mendapat pemberitahuan saat surat selesai.`;
                 document.getElementById('modal-btn-lihat').href = '<?= base_url('/dosen/minta-surat/') ?>' + (data.request_id || '');
 
@@ -1225,7 +1225,9 @@ document.addEventListener('DOMContentLoaded', function() {
 
             if (input) {
                 input.classList.add('is-invalid-input');
-                input.style.borderColor = '#DC2626';
+                if (input.matches('input, select, textarea')) {
+                    input.style.borderColor = '#DC2626';
+                }
 
                 const errorMsg = document.createElement('span');
                 errorMsg.className = 'client-error-feedback';
@@ -1312,7 +1314,7 @@ document.addEventListener('DOMContentLoaded', function() {
 
         <!-- Penjelasan Tujuan Unit & Status Figma #527:3193 -->
         <p id="modal-desc-unit" style="font-family: 'DM Sans', sans-serif; font-size: 14px; font-weight: 400; color: #64748B; margin: 0 0 24px 0; text-align: center; line-height: 1.5; max-width: 380px;">
-            Admin Prodi Teknik Informatika akan memproses permintaan Anda. Anda mendapat pemberitahuan saat surat selesai.
+            <?= e($prefillDirectedTo ?: 'Staff TU') ?> akan memproses permintaan Anda. Anda mendapat pemberitahuan saat surat selesai.
         </p>
 
         <!-- Container Tombol Aksi Figma #527:3194 -->
@@ -1361,7 +1363,7 @@ if ($sessionModal):
 <script>
 document.addEventListener('DOMContentLoaded', function() {
     const code = '<?= htmlspecialchars($sessionModal['request_code'] ?? 'PMT-2026-0001') ?>';
-    const unit = '<?= htmlspecialchars($sessionModal['directed_to'] ?? 'Admin Prodi Teknik Informatika') ?>';
+    const unit = '<?= htmlspecialchars($sessionModal['directed_to'] ?? 'Staff TU') ?>';
     const reqId = '<?= htmlspecialchars((string)($sessionModal['id'] ?? '')) ?>';
     
     document.getElementById('modal-request-code').textContent = code;

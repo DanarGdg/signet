@@ -504,7 +504,8 @@ class AuthenticationAndUserTest {
         ], 'position');
 
         // 3. Create Staff TU and Master Admin with their role profiles
-        $staffAssignmentUnits = (new AcademicUnit())->getAvailableStaffAssignmentUnits();
+        $unitModelForCrud = new AcademicUnit();
+        $staffAssignmentUnits = $unitModelForCrud->getAvailableStaffAssignmentUnits();
         $availableJurusanId = 0;
         $availableProdiId = 0;
         $availableFinanceJurusanId = 0;
@@ -523,6 +524,30 @@ class AuthenticationAndUserTest {
                 && (int) ($assignmentUnit['available_admin_prodi'] ?? 0) === 1
                 && $availableProdiId === 0) {
                 $availableProdiId = (int) $assignmentUnit['id'];
+            }
+        }
+        if ($availableJurusanId === 0 || $availableProdiId === 0 || $availableFinanceJurusanId === 0) {
+            $tmpSuffix = strtoupper(bin2hex(random_bytes(2)));
+            $tmpJurId = $unitModelForCrud->createJurusan([
+                'name' => 'Jurusan Uji Slot ' . $tmpSuffix,
+                'code' => 'JUS' . $tmpSuffix,
+            ]);
+            $this->cleanupUnitIds[] = $tmpJurId;
+            $tmpProdiId = $unitModelForCrud->createProdi([
+                'parent_id' => $tmpJurId,
+                'name' => 'Prodi Uji Slot ' . $tmpSuffix,
+                'code' => 'PUS' . $tmpSuffix,
+                'jenjang' => 'D4',
+            ]);
+            $this->cleanupUnitIds[] = $tmpProdiId;
+            if ($availableJurusanId === 0) {
+                $availableJurusanId = $tmpJurId;
+            }
+            if ($availableFinanceJurusanId === 0) {
+                $availableFinanceJurusanId = $tmpJurId;
+            }
+            if ($availableProdiId === 0) {
+                $availableProdiId = $tmpProdiId;
             }
         }
         $this->assertTrue($availableJurusanId > 0, 'Setidaknya ada satu Jurusan tanpa Admin Jurusan.');

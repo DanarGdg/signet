@@ -70,7 +70,7 @@ class ResponsiveFoundationAndMobileShellTest
         $publicLayout = file_get_contents($this->root . '/app/Views/layouts/public.php');
         $this->assertTrue($publicLayout !== false, 'public.php harus dapat dibaca');
         $this->assertTrue(strpos($publicLayout, 'public-layout') !== false, 'public.php harus memiliki class public-layout');
-        $this->assertTrue(strpos($publicLayout, 'public-header') !== false, 'public.php harus memiliki class public-header');
+        $this->assertTrue(strpos($publicLayout, 'public-navbar') !== false, 'public.php harus memiliki class public-navbar');
         $this->assertTrue(strpos($publicLayout, 'public-main') !== false, 'public.php harus memiliki class public-main');
         $this->assertTrue(strpos($publicLayout, 'public-footer') !== false, 'public.php harus memiliki class public-footer');
     }
@@ -101,7 +101,8 @@ class ResponsiveFoundationAndMobileShellTest
         $this->assertTrue(strpos($responsiveCss, '.breadcrumb-current') !== false, 'responsive.css harus mengatur elipsis pada .breadcrumb-current');
         $this->assertTrue(strpos($responsiveCss, '.public-header') !== false, 'responsive.css harus mengatur .public-header');
         $this->assertTrue(strpos($responsiveCss, '.public-main') !== false, 'responsive.css harus mengatur .public-main');
-        $this->assertTrue(strpos($responsiveCss, '.public-footer') !== false, 'responsive.css harus mengatur .public-footer');
+        $landingCss = file_get_contents($this->root . '/public/css/landing.css') ?: '';
+        $this->assertTrue(strpos($landingCss, '.public-footer') !== false, 'landing.css harus mengatur .public-footer');
         $this->assertTrue(strpos($responsiveCss, '.auth-card {') === false, 'responsive.css tidak boleh menimpa padding .auth-card');
     }
 }

@@ -484,7 +484,7 @@ foreach (preg_split('/\s+/', trim((string) $staff['name'])) as $part) {
                     <dt>Atas nama</dt>
                     <dd id="ssConfirmApplicant">-</dd>
                 </dl>
-                <p class="ss-modal-warning">Setelah diajukan, dokumen akan dikirim ke langkah pertama dan tidak dapat diubah.</p>
+                <p class="ss-modal-warning">Setelah diajukan, dokumen akan langsung dikirim ke langkah pertama. Anda tetap dapat menyesuaikan alur atau menarik pengajuan selama dokumen belum selesai.</p>
             </div>
             <div class="ss-modal-foot">
                 <button type="button" class="ss-btn-cancel" data-ss-close>Periksa Lagi</button>

@@ -56,7 +56,17 @@ $tab = $currentTab ?? 'needs_review';
                         $studentName = $doc['student_name'] ?? 'Mahasiswa';
                         $studentNim = $doc['student_nim'] ?? '-';
                         $studentProdi = !empty($doc['student_prodi']) ? $doc['student_prodi'] : '-';
-                        $studentClass = !empty($doc['student_class']) ? $doc['student_class'] : '-';
+                        $studentSemester = isset($doc['student_semester']) && $doc['student_semester'] !== '' && $doc['student_semester'] !== null
+                            ? (int) $doc['student_semester']
+                            : 0;
+                        $studentClass = !empty($doc['student_class']) ? trim((string) $doc['student_class']) : '-';
+                        if ($studentSemester > 0 && $studentClass !== '-') {
+                            $semesterClassDisplay = 'Sem ' . $studentSemester . ' · ' . $studentClass;
+                        } elseif ($studentSemester > 0) {
+                            $semesterClassDisplay = 'Semester ' . $studentSemester;
+                        } else {
+                            $semesterClassDisplay = $studentClass;
+                        }
                         $status = $doc['status'] ?? 'checking_staff';
                         $docId = (int) $doc['id'];
                         $letterNumber = $doc['letter_number'] ?? '-';
@@ -100,7 +110,7 @@ $tab = $currentTab ?? 'needs_review';
 
                         <!-- 5. Semester & Kelas (Figma Frame 151:3) -->
                         <td style="text-align: center;">
-                            <div><?= e($studentClass) ?></div>
+                            <div><?= e($semesterClassDisplay) ?></div>
                         </td>
 
                         <!-- 6. TAB-SPECIFIC COLUMNS -->

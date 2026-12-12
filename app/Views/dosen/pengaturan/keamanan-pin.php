@@ -2,7 +2,7 @@
 $user = $user ?? auth_user();
 $hasPin = $hasPin ?? !empty($user['pin_hash']);
 $oldPinError = $oldPinError ?? null;
-$lastChangedDate = $lastChangedDate ?? '3 September 2026';
+$lastChangedDate = $lastChangedDate ?? '-';
 
 // Ikon centang kecil dipakai berulang pada checklist
 $checkIcon = '<svg width="18" height="18" viewBox="0 0 16 16" fill="none"><circle cx="8" cy="8" r="7.5" fill="#16A34A"/><path d="M5 8.2L7 10.2L11 5.8" stroke="white" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';

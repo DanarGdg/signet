@@ -208,7 +208,7 @@ $thStyle = 'padding: 12px 24px; font-size: 12px; font-weight: 700; color: #64748
                 <a href="<?= $catUrl ?>" class="cat-pill<?= $isCatActive ? ' is-active' : '' ?>">
                     <span><?= e($cLabel) ?></span>
                     <?php if ($cKey === 'semua'): ?>
-                        <span class="cat-pill__count"><?= count($documents) ?></span>
+                        <span class="cat-pill__count"><?= (int) ($totalAllCount ?? $pagination['total'] ?? count($documents)) ?></span>
                     <?php endif; ?>
                 </a>
             <?php endforeach; ?>
@@ -256,7 +256,7 @@ $thStyle = 'padding: 12px 24px; font-size: 12px; font-weight: 700; color: #64748
 
                                 <!-- No. Dokumen Sah -->
                                 <td style="padding: 18px 24px; min-width: 230px; color: #0B1F3A; font-family: 'IBM Plex Mono', monospace; font-size: 16px; font-weight: 600; white-space: nowrap;">
-                                    <?= e($doc['letter_number'] ?? 'PNJ/TI/' . date('Y') . '/' . str_pad($doc['id'], 4, '0', STR_PAD_LEFT)) ?>
+                                    <?= e($doc['letter_number'] ?? '-') ?>
                                 </td>
 
                                 <!-- Tanggal Pengajuan -->
@@ -267,14 +267,14 @@ $thStyle = 'padding: 12px 24px; font-size: 12px; font-weight: 700; color: #64748
                                 <!-- Di ACC Oleh -->
                                 <td style="padding: 18px 24px; min-width: 200px; white-space: nowrap;">
                                     <span style="display: inline-block; padding: 6px 12px; border-radius: 4px; font-size: 14px; font-weight: 500; background: #F1F5F9; color: #334155; border: 1px solid #E2E8F0;">
-                                        <?= e($doc['assigned_staff_name'] ?? 'Admin Jurusan') ?>
+                                        <?= e($doc['assigned_staff_name'] ?? '-') ?>
                                     </span>
                                 </td>
 
                                 <!-- Ditandatangani Oleh -->
                                 <td style="padding: 18px 24px; min-width: 220px; white-space: nowrap;">
                                     <span style="display: inline-block; padding: 6px 12px; border-radius: 4px; font-size: 14px; font-weight: 600; background: #DCFCE7; color: #15803D; border: 1px solid #BBF7D0;">
-                                        <?= e($doc['target_signer_name'] ?? 'Ketua Jurusan') ?>
+                                        <?= e($doc['target_signer_name'] ?? '-') ?>
                                     </span>
                                 </td>
 
@@ -286,7 +286,7 @@ $thStyle = 'padding: 12px 24px; font-size: 12px; font-weight: 700; color: #64748
                                 <!-- Aksi: tombol ikon, menyamping (Unduh, Verifikasi, Detail) -->
                                 <td style="padding: 18px 24px; min-width: 190px; white-space: nowrap; text-align: center;">
                                     <div style="display: inline-flex; align-items: center; flex-direction: row; gap: 8px;">
-                                        <a href="<?= base_url('/documents/download/' . $doc['id']) ?>" title="Unduh" aria-label="Unduh"
+                                        <a href="<?= base_url('/my-documents/' . $doc['id'] . '/download') ?>" title="Unduh" aria-label="Unduh"
                                            class="action-btn action-btn--primary">
                                             <img src="<?= asset('assets/icons/icon_unduh_btn.svg') ?>" alt="" style="width: 18px; height: 18px;">
                                         </a>
@@ -309,15 +309,17 @@ $thStyle = 'padding: 12px 24px; font-size: 12px; font-weight: 700; color: #64748
                 </table>
             </div>
 
-            <!-- Pagination Bar (Figma #30:2064) -->
-            <div style="margin-top: 16px; padding-top: 16px; border-top: 1px solid #F1F5F9; display: flex; justify-content: space-between; align-items: center; font-size: 16px; color: var(--text-secondary); flex-wrap: wrap; gap: 12px;">
-                <div>Menampilkan <?= count($documents) ?> dari <?= count($documents) ?> dokumen</div>
-                <div style="display: flex; gap: 4px;">
-                    <button type="button" class="btn" style="padding: 6px 12px; font-size: 14px; background: var(--white); border: 1px solid var(--stroke);" disabled>&larr;</button>
-                    <button type="button" class="btn btn-primary" style="padding: 6px 12px; font-size: 14px;">1</button>
-                    <button type="button" class="btn" style="padding: 6px 12px; font-size: 14px; background: var(--white); border: 1px solid var(--stroke);" disabled>&rarr;</button>
-                </div>
-            </div>
+            <!-- Pagination Bar -->
+            <?php
+                $paginationBasePath = '/my-documents/completed';
+                $paginationQuery = [
+                    'category' => ($currentCategory !== 'semua') ? $currentCategory : null,
+                    'search'   => $currentSearch !== '' ? $currentSearch : null,
+                    'period'   => (!empty($currentPeriod) && $currentPeriod !== 'all') ? $currentPeriod : null,
+                    'type'     => !empty($currentType) ? $currentType : null,
+                ];
+                include BASE_PATH . '/app/Views/mahasiswa/my-documents/_pagination.php';
+            ?>
         </div>
     <?php endif; ?>
 </div>

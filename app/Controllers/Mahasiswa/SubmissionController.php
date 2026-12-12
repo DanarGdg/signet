@@ -52,6 +52,10 @@ class SubmissionController extends Controller {
         $activeTemplateId  = null;
         $proposedFlowOptions = ['structural_positions' => [], 'lecturers' => []];
 
+        if ($academicUnitId <= 0) {
+            $selectedTypeParam = null;
+        }
+
         if ($selectedTypeParam === 'lainnya') {
             $selectedTypeId = 'lainnya';
             $studentUnitName = $this->docTypeModel->getAcademicUnitName($academicUnitId)
@@ -131,6 +135,11 @@ class SubmissionController extends Controller {
             }
         }
 
+        $formErrors = Session::get('form_errors', []);
+        if ($academicUnitId <= 0 && empty($formErrors['general']) && empty($formErrors['document_type_id'])) {
+            $formErrors['general'] = 'Program studi akun Anda belum terhubung. Hubungi Master Admin.';
+        }
+
         $this->render('mahasiswa.submissions.create', [
             'title'          => 'Ajukan Dokumen',
             'documentTypes'  => $documentTypes,
@@ -145,7 +154,7 @@ class SubmissionController extends Controller {
             'initialProposedFlow' => $initialProposedFlow,
             'submissionToken' => $submissionToken,
             'user'           => $user,
-            'errors'         => Session::get('form_errors', []),
+            'errors'         => $formErrors,
             'oldInput'       => $oldInput,
         ], 'app');
 
@@ -156,6 +165,11 @@ class SubmissionController extends Controller {
 
     public function validateUpload(Request $request, Response $response): void {
         $academicUnitId = (int) (Session::get('academic_unit_id') ?? (Session::get('user')['academic_unit_id'] ?? 0));
+        if ($academicUnitId <= 0) {
+            $this->json(['success' => false, 'error' => 'Program studi akun Anda belum terhubung. Hubungi Master Admin.'], 422);
+            return;
+        }
+
         $rawTypeId = trim((string) $request->input('document_type_id', ''));
         $isLainnya = ($rawTypeId === 'lainnya');
         $docType = null;
@@ -172,14 +186,14 @@ class SubmissionController extends Controller {
             $documentTypeId = (int) $docType['id'];
             $proposedSteps = $resolved['steps'];
         } else {
-            if ($academicUnitId <= 0 || !ctype_digit($rawTypeId)) {
+            if (!ctype_digit($rawTypeId)) {
                 $this->json(['success' => false, 'error' => 'Pilih jenis dokumen sebelum memeriksa penanda PDF.'], 422);
                 return;
             }
             $documentTypeId = (int) $rawTypeId;
             $docType = $this->docTypeModel->findActiveTypeForStudent($documentTypeId, $academicUnitId);
-            if ($docType === null) {
-                $this->json(['success' => false, 'error' => 'Jenis dokumen tidak tersedia untuk program studi Anda.'], 422);
+            if ($docType === null || DocumentType::resolveCategory($docType) === DocumentType::CATEGORY_TANDA_TANGAN_MANDIRI) {
+                $this->json(['success' => false, 'error' => 'Jenis dokumen tidak tersedia untuk pengajuan resmi program studi Anda.'], 422);
                 return;
             }
         }
@@ -255,7 +269,7 @@ class SubmissionController extends Controller {
         $proposedRouteSteps = [];
 
         if ($academicUnitId <= 0) {
-            $errors['document_type_id'] = 'Program studi akun Anda belum terhubung. Hubungi administrator.';
+            $errors['document_type_id'] = 'Program studi akun Anda belum terhubung. Hubungi Master Admin.';
         } elseif ($isLainnya) {
             $resolved = $this->resolveLainnyaFlow($academicUnitId, $body['proposed_flow'] ?? null);
             if (!$resolved['success']) {
@@ -270,13 +284,14 @@ class SubmissionController extends Controller {
         } else {
             $documentTypeId = (int) $rawTypeId;
             $docType = $this->docTypeModel->findActiveTypeForStudent($documentTypeId, $academicUnitId);
-            if ($docType === null) {
-                $errors['document_type_id'] = 'Jenis dokumen tidak tersedia untuk program studi Anda.';
+            if ($docType === null || DocumentType::resolveCategory($docType) === DocumentType::CATEGORY_TANDA_TANGAN_MANDIRI) {
+                $errors['document_type_id'] = 'Jenis dokumen tidak tersedia untuk pengajuan resmi program studi Anda.';
+                $docType = null;
             }
         }
 
         $reviewScope = $docType !== null ? (string) ($docType['review_scope'] ?? 'prodi') : null;
-        $isDirectToDosen = !$isLainnya && $reviewScope === 'dosen';
+        $isDirectToDosen = !$isLainnya && $docType !== null && DocumentType::isDirectToDosen($docType);
 
         if ($docType !== null && $isDirectToDosen) {
             if (!$targetSignerId) {
@@ -362,10 +377,6 @@ class SubmissionController extends Controller {
                     'signature_marker' => '{{ttd}}',
                 ]
             ];
-        } elseif ($legacyCategory === 'tanda_tangan_mandiri') {
-            $routeType  = 'tanda_tangan_mandiri';
-            $status     = 'draft';
-            $routeSteps = [];
         } else {
             $routeType  = 'pejabat';
             $routeSteps = $this->submissionModel->getDefaultApprovalRoutes($documentTypeId);

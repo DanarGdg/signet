@@ -1153,6 +1153,43 @@ class FileUpload {
     }
 
     /**
+     * Menghitung jumlah halaman berkas PDF secara dinamis (minimal 1 jika berkas tidak tersedia).
+     */
+    public static function countPdfPages(?string $relativeOrAbsPath): int {
+        $raw = trim((string) ($relativeOrAbsPath ?? ''));
+        if ($raw === '') {
+            return 1;
+        }
+        $absPath = is_file($raw)
+            ? $raw
+            : (function_exists('resolve_stored_file_path') ? resolve_stored_file_path($raw) : null);
+        if ($absPath === null || !is_file($absPath)) {
+            return 1;
+        }
+
+        if (class_exists(\setasign\Fpdi\Fpdi::class)) {
+            try {
+                $fpdi = new \setasign\Fpdi\Fpdi();
+                $count = $fpdi->setSourceFile($absPath);
+                if ($count > 0) {
+                    return (int) $count;
+                }
+            } catch (\Throwable $e) {
+                // Fallback ke inspeksi konten PDF
+            }
+        }
+
+        $content = @file_get_contents($absPath);
+        if (is_string($content) && $content !== '') {
+            if (preg_match_all('/\/Type\s*\/Page\b(?!s)/', $content, $matches) && !empty($matches[0])) {
+                return max(1, count($matches[0]));
+            }
+        }
+
+        return 1;
+    }
+
+    /**
      * Salin berkas fisik PDF yang sudah ada (misal dari lampiran permintaan dosen)
      * ke dalam penyimpanan dokumen resmi (storage/uploads/documents) dengan pemeriksaan
      * realpath() containment pada direktori penyimpanan yang diizinkan dan validasi format PDF nyata.

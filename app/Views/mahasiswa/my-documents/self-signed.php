@@ -199,7 +199,7 @@ $thStyle = 'padding: 12px 24px; font-size: 12px; font-weight: 700; color: #64748
                 <a href="<?= $pUrl ?>" class="cat-pill<?= $isPActive ? ' is-active' : '' ?>">
                     <span><?= e($pLabel) ?></span>
                     <?php if ($pKey === 'all'): ?>
-                        <span class="cat-pill__count"><?= count($documents) ?></span>
+                        <span class="cat-pill__count"><?= (int) ($totalAllCount ?? $pagination['total'] ?? count($documents)) ?></span>
                     <?php endif; ?>
                 </a>
             <?php endforeach; ?>
@@ -250,8 +250,12 @@ $thStyle = 'padding: 12px 24px; font-size: 12px; font-weight: 700; color: #64748
                                         </div>
                                         <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap; max-width: 340px;">
                                             <span style="font-weight: 600; color: #1E293B; font-size: 16px; line-height: 1.4; word-break: break-word;"><?= e($displayFile) ?></span>
+                                            <?php
+                                                $actualSizeBytes = resolve_document_file_size($doc);
+                                                $actualSizeLabel = $actualSizeBytes > 0 ? format_file_size($actualSizeBytes) : '-';
+                                            ?>
                                             <span style="font-size: 12px; font-weight: 600; padding: 2px 8px; border-radius: 4px; background: #F1F5F9; color: #475569; border: 1px solid #E2E8F0; white-space: nowrap;">
-                                                340 KB
+                                                <?= e($actualSizeLabel) ?>
                                             </span>
                                         </div>
                                     </div>
@@ -270,7 +274,7 @@ $thStyle = 'padding: 12px 24px; font-size: 12px; font-weight: 700; color: #64748
                                 <!-- Aksi: tombol ikon, menyamping (Unduh, Detail) -->
                                 <td style="padding: 18px 24px; min-width: 150px; white-space: nowrap; text-align: center;">
                                     <div style="display: inline-flex; align-items: center; flex-direction: row; gap: 8px;">
-                                        <a href="<?= base_url('/documents/download/' . $doc['id']) ?>" title="Unduh" aria-label="Unduh"
+                                        <a href="<?= base_url('/my-documents/' . $doc['id'] . '/download') ?>" title="Unduh" aria-label="Unduh"
                                            class="action-btn action-btn--primary">
                                             <img src="<?= asset('assets/icons/icon_unduh_btn.svg') ?>" alt="" style="width: 18px; height: 18px;">
                                         </a>
@@ -289,15 +293,16 @@ $thStyle = 'padding: 12px 24px; font-size: 12px; font-weight: 700; color: #64748
                 </table>
             </div>
 
-            <!-- Pagination Bar (Figma #35:3489) -->
-            <div style="margin-top: 16px; padding-top: 16px; border-top: 1px solid #F1F5F9; display: flex; justify-content: space-between; align-items: center; font-size: 16px; color: var(--text-secondary); flex-wrap: wrap; gap: 12px;">
-                <div>Menampilkan <?= count($documents) ?> dari <?= count($documents) ?> dokumen</div>
-                <div style="display: flex; gap: 4px;">
-                    <button type="button" class="btn" style="padding: 6px 12px; font-size: 14px; background: var(--white); border: 1px solid var(--stroke);" disabled>&larr;</button>
-                    <button type="button" class="btn btn-primary" style="padding: 6px 12px; font-size: 14px;">1</button>
-                    <button type="button" class="btn" style="padding: 6px 12px; font-size: 14px; background: var(--white); border: 1px solid var(--stroke);" disabled>&rarr;</button>
-                </div>
-            </div>
+            <!-- Pagination Bar -->
+            <?php
+                $paginationBasePath = '/my-documents/self-signed';
+                $paginationQuery = [
+                    'period' => ($currentPeriod !== 'all') ? $currentPeriod : null,
+                    'search' => $currentSearch !== '' ? $currentSearch : null,
+                    'type'   => !empty($currentType) ? $currentType : null,
+                ];
+                include BASE_PATH . '/app/Views/mahasiswa/my-documents/_pagination.php';
+            ?>
         </div>
     <?php endif; ?>
 </div>

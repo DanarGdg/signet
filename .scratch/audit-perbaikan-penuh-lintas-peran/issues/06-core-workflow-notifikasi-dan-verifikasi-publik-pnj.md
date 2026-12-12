@@ -1,0 +1,14 @@
+# 06: Integritas Core Workflow, Anti-Replay, Penarikan Dokumen, Notifikasi & Verifikasi Publik
+
+**What to build:** Memperkokoh mesin alur dokumen inti (anti-replay persetujuan/tanda tangan, larangan *fallback* stempel sudut pada pembubuhan PDF, resolusi unit **Nomor Surat Resmi**, perbaikan **Penarikan Dokumen** agar tidak mengotori riwayat Dosen), melengkapi seluruh pengiriman **Notifikasi** lintas peran (termasuk tautan tujuan **Dosen** bebas 404), memperbaiki **Verifikasi Dokumen** publik, serta menyeragamkan seluruh branding ke **Politeknik Negeri Jakarta (PNJ)**. *(Batas kepemilikan paralel: khusus Core Workflow, layanan stamping PDF, controller Notifikasi, layanan & halaman Verifikasi Publik, serta branding PNJ.)*
+
+**Blocked by:** None (can start immediately)
+
+**Status:** done
+
+- [x] `approveStep()` dan `signStep()` memvalidasi di dalam kunci baris (`FOR UPDATE`) bahwa status dokumen aktif/non-terminal, langkah berstatus `pending`, `step_order = current_step`, `approver_user_id` cocok dengan aktor, dan `action_type` sesuai; `approveStep()` tidak memfinalisasi ke `signed` tanpa tahap tanda tangan; dan pembubuhan tanda tangan aktual menolak dokumen yang kehilangan **Penanda Sistem** wajib atau spesimen tanpa pernah jatuh ke stempel sudut *fallback* (Mode B).
+- [x] Resolusi unit penerbit **Nomor Surat Resmi** berfungsi akurat saat `applicant_academic_unit_id` kosong dengan *fallback* mencakup profil **Mahasiswa**, **Dosen**, dan **Staff TU**.
+- [x] **Penarikan Dokumen** oleh **Staff TU** membiarkan langkah persetujuan yang belum tercapai tetap berstatus `pending` (tidak mengubahnya menjadi `rejected`), sehingga tidak lagi memunculkan entri `"Ditolak"` palsu pada `/dosen/riwayat`.
+- [x] Distribusi **Notifikasi** mencakup: (a) **Staff TU Keuangan** dan Admin Prodi legacy pada antrean sesuai lingkup, (b) **Staff TU Jurusan** saat pengajuan **Dosen**/`unit_internal` masuk `checking_staff`, (c) pemohon saat `forwardByStaff()`, (d) approver berikutnya saat intermediate `signStep()`, (e) **Subjek Pemohon** dan **Staff TU** pembuat (terdeduplikasi) saat final `signStep()`, serta (f) resolusi `target_url` **Notifikasi** **Dosen** dan tiket **Staff TU** agar selalu menuju halaman valid (bebas HTTP `404`).
+- [x] Pada **Verifikasi Dokumen** publik (`/verification` & `/verifikasi`): layout publik merender pesan galat *flash*; ekstraksi nomor surat dari PDF mengenali format berawalan angka (`0001/...`); URL `/verifikasi?code=...` dikenali; langkah belum tercapai pada dokumen ditolak/ditarik menampilkan `"Dihentikan"` (**ADR-0020**); `unit_internal` menampilkan nama unit; pemeriksa awal tidak keliru jatuh ke pembuat dokumen; dan seluruh sisa teks *"Politeknik Negeri Batam"* / *"Batam"* serta salinan kontak login diseragamkan ke **Politeknik Negeri Jakarta (PNJ)** dan **Master Admin**.
+- [x] Pengujian alur inti, anti-replay, penarikan dokumen, notifikasi lintas peran, dan verifikasi publik lulus.

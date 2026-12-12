@@ -706,7 +706,7 @@ function validateWorkflow() {
     }
 
     if (typeof syncSubmitButtonState === 'function') syncSubmitButtonState();
-    return !hasDuplicate && !hasMismatch;
+    return !hasDuplicate && !hasMismatch && signerCount > 0;
 }
 
 function renderPreviewTimeline() {
@@ -806,6 +806,8 @@ document.addEventListener('DOMContentLoaded', function () {
                 } else if (checkTemplateMismatch()) {
                     const markersLabel = (window.__mismatchedTtdMarkers && window.__mismatchedTtdMarkers.length > 0) ? window.__mismatchedTtdMarkers.join(', ') : 'penanda tanda tangan';
                     alert('Tidak dapat menyimpan: Penanda template ' + markersLabel + ' tidak cocok dengan alur penandatangan.');
+                } else if (getSelectedReviewScope() !== 'dosen') {
+                    alert('Tidak dapat menyimpan: Alur pejabat wajib memiliki minimal 1 langkah Tanda Tangan.');
                 }
                 return false;
             }
