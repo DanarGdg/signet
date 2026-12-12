@@ -751,7 +751,7 @@ CREATE TABLE permintaan_dosen (
     target_academic_unit_id INT NULL,
     signer_role VARCHAR(100) NULL,
     requester_note TEXT NULL,
-    status VARCHAR(20) NOT NULL DEFAULT 'baru' CHECK (status IN ('baru', 'diproses', 'menunggu_info', 'selesai', 'dialihkan')),
+    status VARCHAR(20) NOT NULL DEFAULT 'baru' CHECK (status IN ('baru', 'diproses', 'selesai', 'ditolak', 'dibatalkan')),
     sent_file_path VARCHAR(500) NULL,
     sent_file_name VARCHAR(255) NULL,
     sent_file_size INT NULL,

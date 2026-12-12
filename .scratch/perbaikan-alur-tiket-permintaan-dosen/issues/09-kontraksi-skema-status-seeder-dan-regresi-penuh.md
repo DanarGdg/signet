@@ -1,0 +1,13 @@
+# 09: Kontraksi Skema Status Final, Pembersihan Seeder & Verifikasi Regresi Penuh
+
+**What to build:** Menuntaskan fase *contract* untuk migrasi siklus status **Tiket Permintaan Dosen** dengan memetakan seluruh data historis lama ke status baru, memperketat constraint basis data dan skema menjadi murni `('baru', 'diproses', 'selesai', 'ditolak', 'dibatalkan')`, membersihkan seeder dan sisa referensi `dialihkan`/`menunggu_info`, serta menyelaraskan dan menjalankan seluruh suite regresi & smoke test agar 100% hijau.
+
+**Blocked by:** 03: Validasi Lampiran Eksplisit & Pengiriman Notifikasi ke Staff TU Unit Tujuan, 04: Pembaruan Pembatalan (`dibatalkan`), Detail Alasan, Pencarian & Polish UI Sisi Dosen, 05: Filter Interaktif Unit (`Unit Saya` / `Semua di Jurusan`) & Perbaikan Tabel Daftar Tiket Staff TU, 06: Proteksi Aksi `Diproses`, Penolakan `ditolak`, Banner Lintas-Unit & Polish Detail Staff TU, 08: Dukungan Eksklusif `Lainnya (Bebas Template)` (`SYS-LAINNYA`) pada Buat Surat dari Tiket `Lainnya`
+
+**Status:** done
+
+- [x] Skrip migrasi basis data fase *contract* yang idempoten memetakan seluruh baris `permintaan_dosen` lama: status `dialihkan` dengan `assigned_staff_id IS NOT NULL` menjadi `ditolak`, status `dialihkan` dengan `assigned_staff_id IS NULL` menjadi `dibatalkan`, dan status `menunggu_info` menjadi `baru`, lalu memperketat `CHECK` constraint `permintaan_dosen.status` menjadi murni `('baru', 'diproses', 'selesai', 'ditolak', 'dibatalkan')`.
+- [x] Definisi skema utama, seeder master, dan seeder pengujian diperbarui agar konsisten dengan constraint status baru (tidak ada lagi data seed berstatus `dialihkan` atau `menunggu_info`, dan data pengujian mencakup contoh `ditolak` serta `dibatalkan` yang bersih), serta dapat dijalankan ulang dengan bersih lewat proses seeder segar.
+- [x] Seluruh cabang kompatibilitas sementara untuk `dialihkan` dan `menunggu_info` pada model, controller, dan tampilan **Dosen** maupun **Staff TU** dihapus sehingga status aktif murni `('baru', 'diproses')` dan status final murni `('selesai', 'ditolak', 'dibatalkan')`.
+- [x] Seluruh suite pengujian prior art yang terdampak (termasuk pengujian isolasi & aksi **Tiket Permintaan Dosen**, pengujian multi-jurusan, pengujian formulir dinamis **Dosen**, dan pengujian seeder) diperbarui ekspektasinya sesuai kontrak baru dan lolos seluruhnya.
+- [x] Pengujian migrasi memverifikasi pemetaan data lama (`dialihkan` ber-staff → `ditolak`, `dialihkan` tanpa staff → `dibatalkan`, `menunggu_info` → `baru`) dan penolakan DB terhadap penyisipan status `dialihkan`/`menunggu_info` pasca-kontraksi, diikuti keberhasilan penuh runner pengujian unit proyek serta smoke test rute dan tampilan dinamis tanpa regresi.

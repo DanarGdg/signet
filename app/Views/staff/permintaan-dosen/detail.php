@@ -98,15 +98,11 @@ $attachments = $item['attachments'] ?? [];
                 <span>Diminta <?= e($createdAt) ?></span>
                 <?php
                 $statusConfig = [
-                    'baru'          => ['label' => 'Baru',          'bg' => '#F1F5F9', 'color' => '#475569', 'border' => '#CBD5E1'],
-                    'diproses'      => ['label' => 'Diproses',      'bg' => '#E6F4F8', 'color' => '#0C7D9E', 'border' => '#BAE6FD'],
-                    'menunggu_info' => ['label' => 'Menunggu Info', 'bg' => '#FFF7ED', 'color' => '#C2410C', 'border' => '#FFEDD5'],
-                    'selesai'       => ['label' => 'Selesai',       'bg' => '#ECFDF5', 'color' => '#059669', 'border' => '#A7F3D0'],
-                    'ditolak'       => ['label' => 'Ditolak',       'bg' => '#FEF2F2', 'color' => '#DC2626', 'border' => '#FECACA'],
-                    'dibatalkan'    => ['label' => 'Dibatalkan',    'bg' => '#F1F5F9', 'color' => '#475569', 'border' => '#CBD5E1'],
-                    'dialihkan'     => $isRejectedByStaff
-                        ? ['label' => 'Ditolak',    'bg' => '#FEF2F2', 'color' => '#DC2626', 'border' => '#FECACA']
-                        : ['label' => 'Dibatalkan', 'bg' => '#F1F5F9', 'color' => '#475569', 'border' => '#CBD5E1'],
+                    'baru'       => ['label' => 'Baru',       'bg' => '#F1F5F9', 'color' => '#475569', 'border' => '#CBD5E1'],
+                    'diproses'   => ['label' => 'Diproses',   'bg' => '#E6F4F8', 'color' => '#0C7D9E', 'border' => '#BAE6FD'],
+                    'selesai'    => ['label' => 'Selesai',    'bg' => '#ECFDF5', 'color' => '#059669', 'border' => '#A7F3D0'],
+                    'ditolak'    => ['label' => 'Ditolak',    'bg' => '#FEF2F2', 'color' => '#DC2626', 'border' => '#FECACA'],
+                    'dibatalkan' => ['label' => 'Dibatalkan', 'bg' => '#F1F5F9', 'color' => '#475569', 'border' => '#CBD5E1'],
                 ];
                 $badge = $statusConfig[$currentStatus] ?? ['label' => ucfirst($currentStatus), 'bg' => '#F1F5F9', 'color' => '#475569', 'border' => '#CBD5E1'];
                 ?>
@@ -226,23 +222,6 @@ $attachments = $item['attachments'] ?? [];
                             </div>
                             <div style="color: #475569; font-size: 13px; line-height: 1.5;">
                                 <?= e($requesterNote) ?>
-                            </div>
-                        </div>
-                    <?php endif; ?>
-
-                    <!-- Catatan Staf TU untuk Menunggu Info -->
-                    <?php if (!empty($item['sent_note']) && ($item['status'] ?? '') === 'menunggu_info'): ?>
-                        <div style="background: #FFF7ED; border: 1px solid #FED7AA; border-radius: 6px; padding: 14px 16px; margin-top: 6px;">
-                            <div style="display: flex; align-items: center; gap: 8px; color: #C2410C; font-size: 13px; font-weight: 600; margin-bottom: 6px;">
-                                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                                    <circle cx="12" cy="12" r="10"></circle>
-                                    <line x1="12" y1="8" x2="12" y2="12"></line>
-                                    <line x1="12" y1="16" x2="12.01" y2="16"></line>
-                                </svg>
-                                <span>Catatan Staf (Menunggu Kelengkapan Info)</span>
-                            </div>
-                            <div style="color: #9A3412; font-size: 13px; line-height: 1.5;">
-                                <?= e($item['sent_note']) ?>
                             </div>
                         </div>
                     <?php endif; ?>

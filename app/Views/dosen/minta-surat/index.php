@@ -148,11 +148,6 @@ $formatIndoDate = function (?string $dateStr): string {
                     $statusBadgeColor = '#92400E';
                     $statusBadgeBorder = '#FDE68A';
                     $statusLabel = 'Diproses TU';
-                } elseif ($statusKey === 'menunggu_info') {
-                    $statusBadgeBg = '#FFF7ED';
-                    $statusBadgeColor = '#C2410C';
-                    $statusBadgeBorder = '#FFEDD5';
-                    $statusLabel = 'Menunggu Info';
                 } elseif ($statusKey === 'selesai') {
                     $statusBadgeBg = '#ECFDF5';
                     $statusBadgeColor = '#065F46';
@@ -200,7 +195,7 @@ $formatIndoDate = function (?string $dateStr): string {
                     $line1_2 = '#DDE3EC';
                     $line2_3 = '#DDE3EC';
                     $line3_4 = '#DDE3EC';
-                } elseif ($statusKey === 'diproses' || $statusKey === 'menunggu_info') {
+                } elseif ($statusKey === 'diproses') {
                     $step1 = 'completed';
                     $step2 = 'completed';
                     $step3 = 'active'; // Surat sedang diajukan ke pejabat

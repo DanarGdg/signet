@@ -81,9 +81,9 @@ class StaffPermintaanTemplateJenisDokumenIntegrationTest {
             'PMT-2026-0834' => 'baru',
             'PMT-2026-0833' => 'baru',
             'PMT-2026-0830' => 'diproses',
-            'PMT-2026-0828' => 'menunggu_info',
+            'PMT-2026-0828' => 'ditolak',
             'PMT-2026-0831' => 'selesai',
-            'PMT-2026-0820' => 'dialihkan',
+            'PMT-2026-0820' => 'dibatalkan',
         ];
 
         foreach ($expectedTickets as $expectedNum => $expectedStatus) {
@@ -136,10 +136,10 @@ class StaffPermintaanTemplateJenisDokumenIntegrationTest {
             throw new RuntimeException("View index permintaan dosen masih memuat markup breadcrumb.");
         }
 
-        // 2. Verifikasi 4 kartu metrik (Baru, Diproses, Menunggu Info, Selesai Bulan Ini)
+        // 2. Verifikasi kartu metrik kanonik
         $metrics = $this->permintaanModel->getCounts();
-        if (!isset($metrics['baru'], $metrics['diproses'], $metrics['menunggu_info'], $metrics['selesai_bulan_ini'])) {
-            throw new RuntimeException("Metrik permintaan dosen tidak memuat kunci lengkap (baru, diproses, menunggu_info, selesai_bulan_ini).");
+        if (!isset($metrics['baru'], $metrics['diproses'], $metrics['selesai'], $metrics['ditolak'], $metrics['dibatalkan'], $metrics['selesai_bulan_ini'])) {
+            throw new RuntimeException("Metrik permintaan dosen tidak memuat kunci lengkap (baru, diproses, selesai, ditolak, dibatalkan, selesai_bulan_ini).");
         }
 
         // Pastikan angka metrik mencerminkan data aktual seeder
@@ -153,8 +153,8 @@ class StaffPermintaanTemplateJenisDokumenIntegrationTest {
             throw new RuntimeException("Metrik 'selesai_bulan_ini' harus minimal 1 berdasarkan seeder. Aktual: " . $metrics['selesai_bulan_ini']);
         }
 
-        // 3. Verifikasi filter tab status pada view (menunggu_info disembunyikan sesuai keputusan desain)
-        $expectedTabs = ['semua_aktif', 'baru', 'diproses', 'selesai', 'dialihkan'];
+        // 3. Verifikasi filter tab status pada view (menunggu_info dan dialihkan dihapus sesuai keputusan desain)
+        $expectedTabs = ['semua_aktif', 'baru', 'diproses', 'selesai', 'ditolak', 'dibatalkan'];
         foreach ($expectedTabs as $tab) {
             if (stripos($viewContent, "status={$tab}") === false && stripos($viewContent, "'{$tab}'") === false && stripos($viewContent, "\"{$tab}\"") === false) {
                 throw new RuntimeException("Tab filter '{$tab}' tidak ditemukan pada view index permintaan dosen.");

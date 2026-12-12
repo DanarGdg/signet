@@ -323,8 +323,8 @@ PHP);
                 'attachments_count' => 1, 'first_attachment_name' => 'tor.pdf', 'status' => 'baru',
             ]],
             'counts' => [
-                'baru' => 1, 'diproses' => 0, 'menunggu_info' => 0,
-                'selesai' => 0, 'dialihkan' => 0, 'semua_aktif' => 1, 'selesai_bulan_ini' => 0,
+                'baru' => 1, 'diproses' => 0, 'selesai' => 0,
+                'ditolak' => 0, 'dibatalkan' => 0, 'semua_aktif' => 1, 'selesai_bulan_ini' => 0,
             ],
             'documentTypes' => [['id' => 7, 'name' => 'Surat Tugas Uji']],
             'targetUnitLabel' => 'Staff TU Jurusan TIK',
@@ -365,7 +365,7 @@ PHP);
         $htmlRejectedByTu = $render([
             'item' => [
                 'id' => 55, 'request_code' => 'PMT-2026-0055', 'title' => 'Surat Tugas',
-                'status' => 'dialihkan', 'assigned_staff_id' => 2, 'cancel_reason' => 'Berkas kurang',
+                'status' => 'ditolak', 'assigned_staff_id' => 2, 'cancel_reason' => 'Berkas kurang',
                 'created_at' => '2026-03-10 10:20:00', 'needed_by' => $neededByDate,
                 'requester_name' => 'Dr. Rina', 'requester_unit' => 'TI',
                 'attachments' => [
@@ -412,7 +412,7 @@ PHP);
         $htmlCancelledByDosen = $render([
             'item' => [
                 'id' => 56, 'request_code' => 'PMT-2026-0056', 'title' => 'Surat Tugas',
-                'status' => 'dialihkan', 'assigned_staff_id' => null, 'cancel_reason' => 'Batal acara',
+                'status' => 'dibatalkan', 'assigned_staff_id' => null, 'cancel_reason' => 'Batal acara',
                 'created_at' => '2026-03-10 10:20:00', 'needed_by' => $neededByDate,
                 'requester_name' => 'Dr. Rina', 'requester_unit' => 'TI',
                 'attachments' => [],

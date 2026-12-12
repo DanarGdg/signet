@@ -46,8 +46,8 @@
 --      - rejected oleh Staff TU (TEST-PGJ-5036)
 --      - rejected (TEST-PGJ-5037)
 --      - draft (TEST-PGJ-5038 -> uji kirim draf mahasiswa)
---   7. Minta Surat Dosen (permintaan_dosen IDs 5001..5004):
---      - Status baru, diproses, selesai (berkas siap unduh), menunggu_info.
+--   7. Minta Surat Dosen (permintaan_dosen IDs 5001..5005):
+--      - Status baru, diproses, selesai (berkas siap unduh), dibatalkan, ditolak.
 --   8. Notifikasi & Audit Logs (Riwayat Dosen 30 hari & Log Aktivitas Staff).
 -- ============================================================================
 
@@ -499,14 +499,14 @@ INSERT INTO letter_numbers (
 (5001, 5034, 2, 'PNJ/TI/2026/0143', 143, 2026, 4, (NOW() - INTERVAL '3 DAY'));
 
 -- ----------------------------------------------------------------------------
--- 6. Tiket Permintaan Surat Dosen (permintaan_dosen ID 5001 .. 5004)
+-- 6. Tiket Permintaan Surat Dosen (permintaan_dosen ID 5001 .. 5005)
 -- ----------------------------------------------------------------------------
 INSERT INTO permintaan_dosen (
     id, request_code, title, document_type_id, document_type_category,
     requester_id, assigned_staff_id, target_recipient, purpose,
     activity_date, needed_by, directed_to, signer_role, requester_note,
     status, sent_file_path, sent_file_name, sent_file_size, sent_at, sent_note,
-    is_sent_without_official, related_document_id, created_at, updated_at
+    is_sent_without_official, related_document_id, cancel_reason, created_at, updated_at
 ) VALUES
 (5001, 'TEST-PMT-5001', 'Surat Tugas Pendampingan Lomba Gemastik', 6, 'Kegiatan',
  3, 2, 'Panitia Gemastik Kemendikbudristek',
@@ -514,7 +514,7 @@ INSERT INTO permintaan_dosen (
  (CURRENT_DATE + INTERVAL '10 days')::DATE, (CURRENT_DATE + INTERVAL '4 days')::DATE,
  'Admin Prodi Teknik Informatika', 'Kajur',
  'Mohon diproses untuk keberangkatan tim mahasiswa.',
- 'baru', NULL, NULL, NULL, NULL, NULL, 0, NULL,
+ 'baru', NULL, NULL, NULL, NULL, NULL, 0, NULL, NULL,
  (NOW() - INTERVAL '1 DAY'), (NOW() - INTERVAL '1 DAY')),
 
 (5002, 'TEST-PMT-5002', 'Surat Pengantar Kerja Sama Riset Industri', 2, 'Penelitian',
@@ -523,7 +523,7 @@ INSERT INTO permintaan_dosen (
  (CURRENT_DATE + INTERVAL '14 days')::DATE, (CURRENT_DATE + INTERVAL '5 days')::DATE,
  'Admin Jurusan TIK', 'Kajur',
  'Mohon cantumkan daftar tim peneliti terlampir.',
- 'diproses', NULL, NULL, NULL, NULL, NULL, 0, NULL,
+ 'diproses', NULL, NULL, NULL, NULL, NULL, 0, NULL, NULL,
  (NOW() - INTERVAL '3 DAY'), (NOW() - INTERVAL '12 HOUR')),
 
 (5003, 'TEST-PMT-5003', 'Surat Tugas Narasumber Workshop AI', 1, 'Kegiatan',
@@ -534,16 +534,17 @@ INSERT INTO permintaan_dosen (
  'Untuk kelengkapan laporan BKD semester ganjil.',
  'selesai', 'uploads/permintaan_dosen/selesai/Surat_Tugas_Pengabdian_Masyarakat_Final.pdf', 'surat_tugas_workshop_ai_budi.pdf', 124500,
  (NOW() - INTERVAL '1 DAY'), 'Surat tugas telah disahkan dan siap diunduh.',
- 0, NULL,
+ 0, NULL, NULL,
  (NOW() - INTERVAL '5 DAY'), (NOW() - INTERVAL '1 DAY')),
 
 (5004, 'TEST-PMT-5004', 'Surat Keterangan Mengajar Kelas Internasional', 1, 'Administrasi',
- 3, 2, 'Bagian Kepegawaian PNJ',
+ 3, NULL, 'Bagian Kepegawaian PNJ',
  'Permohonan surat keterangan pengampu mata kuliah berbahasa Inggris',
  NULL, (CURRENT_DATE + INTERVAL '7 days')::DATE,
  'Admin Prodi Teknik Informatika', 'Kajur',
  'Harap konfirmasi daftar mata kuliah yang dicantumkan.',
- 'menunggu_info', NULL, NULL, NULL, NULL, NULL, 0, NULL,
+ 'dibatalkan', NULL, NULL, NULL, NULL, NULL,
+ 0, NULL, 'Dibatalkan oleh dosen pemohon: Jadwal pengajaran kelas internasional disesuaikan ke semester berikutnya.',
  (NOW() - INTERVAL '4 DAY'), (NOW() - INTERVAL '2 DAY')),
 
 (5005, 'TEST-PMT-5005', 'Surat Tugas Perjalanan Dinas Konferensi Internasional', 6, 'Kegiatan',
@@ -552,9 +553,8 @@ INSERT INTO permintaan_dosen (
  (CURRENT_DATE + INTERVAL '18 days')::DATE, (CURRENT_DATE + INTERVAL '10 days')::DATE,
  'Admin Prodi Teknik Informatika', 'Kajur',
  'Mohon diproses segera, jika wewenang Direktur siap diajukan ulang.',
- 'dialihkan', NULL, NULL, NULL, NULL,
- 'Surat dinas luar kota dengan tanda tangan Direktur diproses melalui sistem persuratan Srikandi pusat.',
- 0, NULL,
+ 'ditolak', NULL, NULL, NULL, NULL, NULL,
+ 0, NULL, 'Surat dinas luar kota dengan tanda tangan Direktur diproses melalui sistem persuratan Srikandi pusat.',
  (NOW() - INTERVAL '5 DAY'), (NOW() - INTERVAL '1 DAY'));
 
 INSERT INTO lampiran_permintaan_dosen (

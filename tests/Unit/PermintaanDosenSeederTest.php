@@ -31,9 +31,9 @@ class PermintaanDosenSeederTest {
             'testScenario1BaruKunjunganIndustriWithTwoAttachments',
             'testScenario2BaruCustomLainnyaKaprodi',
             'testScenario3DiprosesKuliahTamuWithAssignedStaff',
-            'testScenario4MenungguInfoObservasiRisetWithStaffNote',
+            'testScenario4DitolakObservasiRisetWithCancelReason',
             'testScenario5SelesaiKirimLangsungWithCurrentMonthMetric',
-            'testScenario6DialihkanStudiBandingWithCancelReason',
+            'testScenario6DibatalkanStudiBandingWithCancelReason',
             'testPhysicalMockFilesExistOnDiskWithout404',
         ];
 
@@ -165,31 +165,31 @@ class PermintaanDosenSeederTest {
     }
 
     /**
-     * Skenario 4 (Status 'menunggu_info'): Surat Pengantar Observasi Riset oleh Maya Indah/Anggraini,
-     * dengan catatan staf meminta kelengkapan proposal revisi
+     * Skenario 4 (Status 'ditolak'): Surat Pengantar Observasi Riset oleh Maya Indah/Anggraini,
+     * yang ditolak Staff TU dengan alasan kelengkapan proposal revisi
      */
-    public function testScenario4MenungguInfoObservasiRisetWithStaffNote(): void {
+    public function testScenario4DitolakObservasiRisetWithCancelReason(): void {
         $stmt = $this->db->prepare("
             SELECT pd.*, l.name as requester_name 
             FROM permintaan_dosen pd
             JOIN lecturers l ON pd.requester_id = l.user_id
-            WHERE pd.title LIKE '%Observasi%' AND pd.status = 'menunggu_info'
+            WHERE pd.title LIKE '%Observasi%' AND pd.status = 'ditolak'
             LIMIT 1
         ");
         $stmt->execute();
         $row = $stmt->fetch(PDO::FETCH_ASSOC);
 
         if (!$row) {
-            throw new RuntimeException("Skenario 4 (Surat Pengantar Observasi Riset status 'menunggu_info') tidak ditemukan.");
+            throw new RuntimeException("Skenario 4 (Surat Pengantar Observasi Riset status 'ditolak') tidak ditemukan.");
         }
 
         if ((int)$row['requester_id'] !== 10) {
             throw new RuntimeException("Skenario 4 harus diajukan oleh Maya (requester_id 10), ditemukan: " . $row['requester_id']);
         }
 
-        $note = $row['sent_note'] ?? '';
-        if (empty($note) || (stripos($note, 'proposal') === false && stripos($note, 'revisi') === false)) {
-            throw new RuntimeException("Skenario 4 harus memiliki catatan staf meminta kelengkapan proposal revisi.");
+        $reason = $row['cancel_reason'] ?? '';
+        if (empty($reason) || (stripos($reason, 'proposal') === false && stripos($reason, 'revisi') === false)) {
+            throw new RuntimeException("Skenario 4 harus memiliki alasan penolakan terkait kelengkapan proposal revisi.");
         }
     }
 
@@ -236,22 +236,22 @@ class PermintaanDosenSeederTest {
     }
 
     /**
-     * Skenario 6 (Status 'dialihkan' / Dibatalkan): Surat Izin Studi Banding oleh Dr. Rina Kartika yang dibatalkan
+     * Skenario 6 (Status 'dibatalkan'): Surat Izin Studi Banding oleh Dr. Rina Kartika yang dibatalkan
      * oleh dosen pemohon saat masih berstatus 'baru', lengkap dengan alasan pembatalan.
      */
-    public function testScenario6DialihkanStudiBandingWithCancelReason(): void {
+    public function testScenario6DibatalkanStudiBandingWithCancelReason(): void {
         $stmt = $this->db->prepare("
             SELECT pd.*, l.name as requester_name 
             FROM permintaan_dosen pd
             JOIN lecturers l ON pd.requester_id = l.user_id
-            WHERE pd.title LIKE '%Studi Banding%' AND pd.status = 'dialihkan'
+            WHERE pd.title LIKE '%Studi Banding%' AND pd.status = 'dibatalkan'
             LIMIT 1
         ");
         $stmt->execute();
         $row = $stmt->fetch(PDO::FETCH_ASSOC);
 
         if (!$row) {
-            throw new RuntimeException("Skenario 6 (Surat Izin Studi Banding status 'dialihkan') tidak ditemukan.");
+            throw new RuntimeException("Skenario 6 (Surat Izin Studi Banding status 'dibatalkan') tidak ditemukan.");
         }
 
         if ((int)$row['requester_id'] !== 7) {

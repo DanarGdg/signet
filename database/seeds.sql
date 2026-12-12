@@ -1331,9 +1331,9 @@ ON CONFLICT (id) DO UPDATE SET letter_number = EXCLUDED.letter_number;
 -- Skenario 1 (baru): Surat Permohonan Kunjungan Industri (Dr. Rina, ID 7)
 -- Skenario 2 (baru - Lainnya): Surat Rekomendasi Hibah Lomba Inovasi (Ir. Hendra, ID 6, Kaprodi)
 -- Skenario 3 (diproses): Surat Permohonan Narasumber Kuliah Tamu (Agus, ID 9, Assigned Staff 2)
--- Skenario 4 (menunggu_info): Surat Pengantar Observasi Riset (Maya, ID 10, Catatan Staf Proposal Revisi)
+-- Skenario 4 (ditolak): Surat Pengantar Observasi Riset (Maya, ID 10, Ditolak Staff TU)
 -- Skenario 5 (selesai): Surat Tugas Pengabdian Masyarakat (Ratna, ID 8, Kirim Langsung & Bulan Berjalan)
--- Skenario 6 (dialihkan): Surat Izin Studi Banding (Dr. Rina, ID 7, Alasan Dosen Batalkan)
+-- Skenario 6 (dibatalkan): Surat Izin Studi Banding (Dr. Rina, ID 7, Alasan Dosen Batalkan)
 -- ----------------------------------------------------------------------------
 INSERT INTO permintaan_dosen (
     id, request_code, title, document_type_id, document_type_category, 
@@ -1373,14 +1373,14 @@ INSERT INTO permintaan_dosen (
  'Observasi dan pengumpulan data untuk penelitian dosen tentang implementasi AI di BUMN',
  '2026-12-01', '2026-11-20', 'Admin Prodi Teknik Informatika', 'Kajur',
  'Membutuhkan surat resmi bermaterai untuk lampiran proposal penelitian.',
- 'menunggu_info', NULL, NULL, NULL, NULL, 'Mohon lengkapi lampiran proposal revisi dan rincian jadwal observasi lapangan sesuai format jurusan.', 0, NULL, NULL, '2026-10-31 11:00:00', '2026-11-06 14:30:00'),
+ 'ditolak', NULL, NULL, NULL, NULL, NULL, 0, NULL, 'Mohon lengkapi lampiran proposal revisi dan rincian jadwal observasi lapangan sesuai format jurusan.', '2026-10-31 11:00:00', '2026-11-06 14:30:00'),
 
 (6, 'PMT-2026-0820', 'Surat Izin Studi Banding', 2, 'Kegiatan',
  7, NULL, 'Politeknik Elektronika Negeri Surabaya',
  'Studi banding kurikulum vokasi program studi D4 Teknik Informatika',
  '2026-12-10', '2026-11-30', 'Admin Prodi Teknik Informatika', 'Kajur',
  'Rencana studi banding laboratorium bersama dosen prodi.',
- 'dialihkan', NULL, NULL, NULL, NULL, NULL, 0, NULL, 'Dibatalkan oleh dosen pemohon: Agenda studi banding ditunda ke semester depan karena bentrok dengan jadwal akreditasi program studi.', '2026-10-25 09:00:00', '2026-10-26 14:00:00'),
+ 'dibatalkan', NULL, NULL, NULL, NULL, NULL, 0, NULL, 'Dibatalkan oleh dosen pemohon: Agenda studi banding ditunda ke semester depan karena bentrok dengan jadwal akreditasi program studi.', '2026-10-25 09:00:00', '2026-10-26 14:00:00'),
 
 -- Skenario 7 (diproses - Teknik Mesin): Surat Tugas Kunjungan Industri Pabrik Manufaktur (Ir. Tri Mulyono, ID 2601)
 (7, 'PMT-2026-0901', 'Surat Tugas Kunjungan Industri Pabrik Manufaktur', 2, 'Kegiatan',

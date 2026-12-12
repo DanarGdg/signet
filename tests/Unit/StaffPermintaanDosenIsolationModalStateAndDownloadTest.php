@@ -319,7 +319,7 @@ class StaffPermintaanDosenIsolationModalStateAndDownloadTest {
         $jtikStaffId = $fx['jtik_staff_prodi'];
         $resIndex = IsolatedPhpRunner::run(<<<PHP
 \$_SERVER['REQUEST_METHOD'] = 'GET';
-\$_GET = ['tab' => 'semua_aktif'];
+\$_GET = ['tab' => 'semua_aktif', 'scope' => 'jurusan'];
 \\App\\Helpers\\Session::set('user_id', {$jtikStaffId});
 \\App\\Helpers\\Session::set('role', 'staff_tu');
 \\App\\Helpers\\Session::set('user', ['id' => {$jtikStaffId}, 'role' => 'staff_tu', 'name' => 'Staff TI']);
@@ -560,17 +560,17 @@ PHP);
             'sent_file_size'           => 10240,
         ]);
 
-        $dialihkanId = $this->insertTempTicket([
-            'title'            => 'Tiket Sudah Dialihkan',
+        $ditolakId = $this->insertTempTicket([
+            'title'            => 'Tiket Sudah Ditolak',
             'document_type_id' => $fx['doc_type_id'],
             'requester_id'     => $fx['jtik_lecturer_uid'],
-            'status'           => 'dialihkan',
+            'status'           => 'ditolak',
         ]);
-        $this->db->prepare("UPDATE permintaan_dosen SET cancel_reason = 'Alasan awal' WHERE id = :id")->execute(['id' => $dialihkanId]);
+        $this->db->prepare("UPDATE permintaan_dosen SET cancel_reason = 'Alasan awal' WHERE id = :id")->execute(['id' => $ditolakId]);
 
         $model = new PermintaanDosen();
 
-        // 1. Model menolak sendDirectly & rejectRequest pada tiket selesai & dialihkan
+        // 1. Model menolak sendDirectly & rejectRequest pada tiket selesai & ditolak
         $this->assertTrue(
             $model->sendDirectly($selesaiId, ['file_name' => 'Timpa.pdf', 'file_path' => 'uploads/x.pdf', 'file_size' => 100], $fx['jtik_staff_prodi'], $jtikCtx['jurusan_unit_ids']) === false,
             'sendDirectly() harus menolak tiket yang sudah berstatus selesai.'
@@ -580,20 +580,20 @@ PHP);
             'rejectRequest() harus menolak tiket yang sudah berstatus selesai.'
         );
         $this->assertTrue(
-            $model->sendDirectly($dialihkanId, ['file_name' => 'Timpa2.pdf', 'file_path' => 'uploads/y.pdf', 'file_size' => 100], $fx['jtik_staff_prodi'], $jtikCtx['jurusan_unit_ids']) === false,
-            'sendDirectly() harus menolak tiket yang sudah berstatus dialihkan.'
+            $model->sendDirectly($ditolakId, ['file_name' => 'Timpa2.pdf', 'file_path' => 'uploads/y.pdf', 'file_size' => 100], $fx['jtik_staff_prodi'], $jtikCtx['jurusan_unit_ids']) === false,
+            'sendDirectly() harus menolak tiket yang sudah berstatus ditolak.'
         );
         $this->assertTrue(
-            $model->rejectRequest($dialihkanId, 'Alasan baru', $fx['jtik_staff_prodi'], $jtikCtx['jurusan_unit_ids']) === false,
-            'rejectRequest() harus menolak tiket yang sudah berstatus dialihkan.'
+            $model->rejectRequest($ditolakId, 'Alasan baru', $fx['jtik_staff_prodi'], $jtikCtx['jurusan_unit_ids']) === false,
+            'rejectRequest() harus menolak tiket yang sudah berstatus ditolak.'
         );
 
         // Pastikan kolom DB tetap utuh
         $selesaiRow = $this->db->query("SELECT status, sent_file_name, cancel_reason FROM permintaan_dosen WHERE id = {$selesaiId}")->fetch(PDO::FETCH_ASSOC);
         $this->assertTrue($selesaiRow['status'] === 'selesai' && $selesaiRow['sent_file_name'] === 'Asli_Final.pdf' && empty($selesaiRow['cancel_reason']), 'Data tiket selesai tidak boleh tertimpa.');
 
-        $dialihkanRow = $this->db->query("SELECT status, cancel_reason FROM permintaan_dosen WHERE id = {$dialihkanId}")->fetch(PDO::FETCH_ASSOC);
-        $this->assertTrue($dialihkanRow['status'] === 'dialihkan' && $dialihkanRow['cancel_reason'] === 'Alasan awal', 'Data tiket dialihkan tidak boleh tertimpa.');
+        $ditolakRow = $this->db->query("SELECT status, cancel_reason FROM permintaan_dosen WHERE id = {$ditolakId}")->fetch(PDO::FETCH_ASSOC);
+        $this->assertTrue($ditolakRow['status'] === 'ditolak' && $ditolakRow['cancel_reason'] === 'Alasan awal', 'Data tiket ditolak tidak boleh tertimpa.');
 
         // 2. Controller::reject pada tiket selesai harus gagal dan mempertahankan status selesai
         $jtikStaffId = $fx['jtik_staff_prodi'];
@@ -1197,10 +1197,10 @@ PHP);
             'counts'   => [
                 'baru'              => 2,
                 'diproses'          => 1,
-                'menunggu_info'     => 1,
                 'selesai'           => 3,
-                'dialihkan'         => 1,
-                'semua_aktif'       => 4,
+                'ditolak'           => 1,
+                'dibatalkan'        => 1,
+                'semua_aktif'       => 3,
                 'selesai_bulan_ini' => 2,
             ],
             'tab'      => 'semua_aktif',
@@ -1218,12 +1218,17 @@ PHP);
             'Tab filter tab=menunggu_info harus disembunyikan dari daftar Permintaan Dosen.'
         );
         $this->assertTrue(
+            !str_contains($html, 'tab=dialihkan'),
+            'Tab filter tab=dialihkan harus dihapus dari daftar Permintaan Dosen.'
+        );
+        $this->assertTrue(
             str_contains($html, 'tab=semua_aktif')
             && str_contains($html, 'tab=baru')
             && str_contains($html, 'tab=diproses')
             && str_contains($html, 'tab=selesai')
-            && str_contains($html, 'tab=dialihkan'),
-            'Tab aktif lainnya (semua_aktif, baru, diproses, selesai, dialihkan) harus tetap tersedia.'
+            && str_contains($html, 'tab=ditolak')
+            && str_contains($html, 'tab=dibatalkan'),
+            'Tab aktif (semua_aktif, baru, diproses, selesai, ditolak, dibatalkan) harus tetap tersedia.'
         );
     }
 }

@@ -59,10 +59,6 @@ $requesterName = $request['requester_name'] ?? ($user['name'] ?? 'Dosen');
                     <div style="display: inline-flex; align-items: center; padding: 2px 10px; border-radius: 9999px; font-size: 12px; font-weight: 500; background: #FEF3C7; color: #D97706; border: 1px solid #FDE68A;">
                         • Diproses
                     </div>
-                <?php elseif ($status === 'menunggu_info'): ?>
-                    <div style="display: inline-flex; align-items: center; padding: 2px 10px; border-radius: 9999px; font-size: 12px; font-weight: 500; background: #FFEDD5; color: #EA580C; border: 1px solid #FED7AA;">
-                        • Menunggu Info
-                    </div>
                 <?php elseif ($status === 'selesai'): ?>
                     <div style="display: inline-flex; align-items: center; gap: 6px; padding: 2px 10px; border-radius: 9999px; font-size: 12px; font-weight: 500; background: #ECFDF5; color: #059669; border: 1px solid #A7F3D0;">
                         <svg width="12" height="12" viewBox="0 0 12 12" fill="none" xmlns="http://www.w3.org/2000/svg">
@@ -314,11 +310,6 @@ $requesterName = $request['requester_name'] ?? ($user['name'] ?? 'Dosen');
                                 <div style="width: 28px; height: 28px; border-radius: 9999px; background: #0C7D9E; border: 3px solid #FFCC00; display: flex; align-items: center; justify-content: center; box-shadow: 0 1px 2px rgba(0,0,0,0.05); flex-shrink: 0; z-index: 2;">
                                     <div style="width: 6px; height: 6px; border-radius: 9999px; background: #FFFFFF;"></div>
                                 </div>
-                            <?php elseif ($status === 'menunggu_info'): ?>
-                                <!-- Warning: Orange Fill + Yellow Border -->
-                                <div style="width: 28px; height: 28px; border-radius: 9999px; background: #EA580C; border: 3px solid #FED7AA; display: flex; align-items: center; justify-content: center; box-shadow: 0 1px 2px rgba(0,0,0,0.05); flex-shrink: 0; z-index: 2;">
-                                    <div style="width: 6px; height: 6px; border-radius: 9999px; background: #FFFFFF;"></div>
-                                </div>
                             <?php elseif ($status === 'diproses' || $status === 'selesai'): ?>
                                 <!-- Completed: Teal Check -->
                                 <div style="width: 28px; height: 28px; border-radius: 9999px; background: #0C7D9E; border: 3px solid #0C7D9E; display: flex; align-items: center; justify-content: center; flex-shrink: 0; z-index: 2;">
@@ -354,8 +345,6 @@ $requesterName = $request['requester_name'] ?? ($user['name'] ?? 'Dosen');
                                     Menunggu Penugasan Staff TU
                                 <?php elseif ($status === 'diproses'): ?>
                                     <?= e($staffName) ?> • <?= date('j F Y', strtotime($request['updated_at'] ?? 'now')) ?>
-                                <?php elseif ($status === 'menunggu_info'): ?>
-                                    Memerlukan Konfirmasi / Tambahan Informasi
                                 <?php elseif ($status === 'selesai'): ?>
                                     <?= e($staffName) ?> • <?= date('j F Y', strtotime($request['sent_at'] ?? $request['updated_at'] ?? 'now')) ?>
                                 <?php elseif ($isRejectedByStaff): ?>

@@ -15,19 +15,13 @@ class PermintaanDosen extends Model {
     public const STATUS_DITOLAK = 'ditolak';
     public const STATUS_DIBATALKAN = 'dibatalkan';
 
-    /** Konstanta status sementara fase expand untuk kompatibilitas mundur. */
-    public const STATUS_DIALIHKAN = 'dialihkan';
-    public const STATUS_MENUNGGU_INFO = 'menunggu_info';
-
     public const ALLOWED_TABS = [
         'semua_aktif',
         self::STATUS_BARU,
         self::STATUS_DIPROSES,
-        self::STATUS_MENUNGGU_INFO,
         self::STATUS_SELESAI,
         self::STATUS_DITOLAK,
         self::STATUS_DIBATALKAN,
-        self::STATUS_DIALIHKAN,
         'semua',
     ];
 
@@ -185,19 +179,17 @@ class PermintaanDosen extends Model {
         return (int) $stmt->fetchColumn();
     }
 
-    /** Status tiket yang masih aktif dan dapat diproses oleh Staff TU (menunggu_info sementara untuk fase expand). */
+    /** Status tiket yang masih aktif dan dapat diproses oleh Staff TU. */
     public const ACTIVE_STATUSES = [
         self::STATUS_BARU,
         self::STATUS_DIPROSES,
-        self::STATUS_MENUNGGU_INFO,
     ];
 
-    /** Status tiket final yang tidak boleh ditimpa lagi oleh aksi mutasi (dialihkan sementara untuk fase expand). */
+    /** Status tiket final yang tidak boleh ditimpa lagi oleh aksi mutasi. */
     public const FINAL_STATUSES = [
         self::STATUS_SELESAI,
         self::STATUS_DITOLAK,
         self::STATUS_DIBATALKAN,
-        self::STATUS_DIALIHKAN,
     ];
 
     public static function isFinalStatus(?string $status): bool {
@@ -230,36 +222,26 @@ class PermintaanDosen extends Model {
 
     /**
      * Memeriksa apakah tiket ditolak oleh Staff TU.
-     * Selama fase expand, baris legacy berstatus 'dialihkan' dengan assigned_staff_id terisi juga dianggap penolakan Staff TU.
      *
      * @param array<string, mixed>|string $ticketOrStatus
      */
     public static function isRejectedByStaff(array|string $ticketOrStatus): bool {
-        if (is_string($ticketOrStatus)) {
-            return strtolower(trim($ticketOrStatus)) === self::STATUS_DITOLAK;
-        }
-        $status = strtolower(trim((string) ($ticketOrStatus['status'] ?? '')));
-        if ($status === self::STATUS_DITOLAK) {
-            return true;
-        }
-        return $status === self::STATUS_DIALIHKAN && !empty($ticketOrStatus['assigned_staff_id']);
+        $status = is_string($ticketOrStatus)
+            ? $ticketOrStatus
+            : (string) ($ticketOrStatus['status'] ?? '');
+        return strtolower(trim($status)) === self::STATUS_DITOLAK;
     }
 
     /**
      * Memeriksa apakah tiket dibatalkan oleh Dosen pemohon.
-     * Selama fase expand, baris legacy berstatus 'dialihkan' tanpa assigned_staff_id juga dianggap pembatalan Dosen.
      *
      * @param array<string, mixed>|string $ticketOrStatus
      */
     public static function isCancelledByDosen(array|string $ticketOrStatus): bool {
-        if (is_string($ticketOrStatus)) {
-            return strtolower(trim($ticketOrStatus)) === self::STATUS_DIBATALKAN;
-        }
-        $status = strtolower(trim((string) ($ticketOrStatus['status'] ?? '')));
-        if ($status === self::STATUS_DIBATALKAN) {
-            return true;
-        }
-        return $status === self::STATUS_DIALIHKAN && empty($ticketOrStatus['assigned_staff_id']);
+        $status = is_string($ticketOrStatus)
+            ? $ticketOrStatus
+            : (string) ($ticketOrStatus['status'] ?? '');
+        return strtolower(trim($status)) === self::STATUS_DIBATALKAN;
     }
 
     /**
@@ -509,11 +491,9 @@ class PermintaanDosen extends Model {
             SELECT 
                 COUNT(CASE WHEN pd.status = 'baru' THEN 1 END) AS baru,
                 COUNT(CASE WHEN pd.status = 'diproses' THEN 1 END) AS diproses,
-                COUNT(CASE WHEN pd.status = 'menunggu_info' THEN 1 END) AS menunggu_info,
                 COUNT(CASE WHEN pd.status = 'selesai' THEN 1 END) AS selesai,
                 COUNT(CASE WHEN pd.status = 'ditolak' THEN 1 END) AS ditolak,
                 COUNT(CASE WHEN pd.status = 'dibatalkan' THEN 1 END) AS dibatalkan,
-                COUNT(CASE WHEN pd.status = 'dialihkan' THEN 1 END) AS dialihkan,
                 COUNT(CASE WHEN pd.status IN ({$activeSql}) THEN 1 END) AS semua_aktif,
                 COUNT(CASE WHEN pd.status = 'selesai' AND (
                     (pd.sent_at IS NOT NULL AND EXTRACT(MONTH FROM pd.sent_at) = EXTRACT(MONTH FROM CURRENT_DATE) AND EXTRACT(YEAR FROM pd.sent_at) = EXTRACT(YEAR FROM CURRENT_DATE))
@@ -531,11 +511,9 @@ class PermintaanDosen extends Model {
         return [
             'baru'              => (int) ($res['baru'] ?? 0),
             'diproses'          => (int) ($res['diproses'] ?? 0),
-            'menunggu_info'     => (int) ($res['menunggu_info'] ?? 0),
             'selesai'           => (int) ($res['selesai'] ?? 0),
             'ditolak'           => (int) ($res['ditolak'] ?? 0),
             'dibatalkan'        => (int) ($res['dibatalkan'] ?? 0),
-            'dialihkan'         => (int) ($res['dialihkan'] ?? 0),
             'semua_aktif'       => (int) ($res['semua_aktif'] ?? 0),
             'selesai_bulan_ini' => (int) ($res['selesai_bulan_ini'] ?? 0),
         ];
@@ -671,9 +649,9 @@ class PermintaanDosen extends Model {
         } elseif ($normalizedTab === 'selesai') {
             $sql .= " AND pd.status = 'selesai'";
         } elseif ($normalizedTab === 'ditolak') {
-            $sql .= " AND (pd.status = 'ditolak' OR (pd.status = 'dialihkan' AND pd.assigned_staff_id IS NOT NULL))";
+            $sql .= " AND pd.status = 'ditolak'";
         } elseif ($normalizedTab === 'dibatalkan') {
-            $sql .= " AND (pd.status = 'dibatalkan' OR (pd.status = 'dialihkan' AND pd.assigned_staff_id IS NULL))";
+            $sql .= " AND pd.status = 'dibatalkan'";
         }
 
         if ($search !== null && trim($search) !== '') {
@@ -699,8 +677,8 @@ class PermintaanDosen extends Model {
             SELECT 
                 COUNT(CASE WHEN status IN ({$activeSql}) THEN 1 END) AS aktif,
                 COUNT(CASE WHEN status = 'selesai' THEN 1 END) AS selesai,
-                COUNT(CASE WHEN status = 'ditolak' OR (status = 'dialihkan' AND assigned_staff_id IS NOT NULL) THEN 1 END) AS ditolak,
-                COUNT(CASE WHEN status = 'dibatalkan' OR (status = 'dialihkan' AND assigned_staff_id IS NULL) THEN 1 END) AS dibatalkan
+                COUNT(CASE WHEN status = 'ditolak' THEN 1 END) AS ditolak,
+                COUNT(CASE WHEN status = 'dibatalkan' THEN 1 END) AS dibatalkan
             FROM {$this->table}
             WHERE requester_id = :requester_id
         ";

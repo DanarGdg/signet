@@ -56,9 +56,9 @@ class StaffPermintaanDosenViewAndDeMockTest {
             'counts'   => [
                 'baru'              => 0,
                 'diproses'          => 0,
-                'menunggu_info'     => 0,
                 'selesai'           => 0,
-                'dialihkan'         => 0,
+                'ditolak'           => 0,
+                'dibatalkan'        => 0,
                 'semua_aktif'       => 0,
                 'selesai_bulan_ini' => 0,
             ],
