@@ -128,23 +128,74 @@ class SelfSignService {
     }
 
     /**
-     * Hasilkan Kode Pengajuan mandiri dinamis (MND-YYYY-XXXX).
+     * Hasilkan Kode Pengajuan mandiri dinamis (MND-YYYY-XXXX) dengan retry anti-tabrakan terhadap basis data.
      */
     public function generateKodePengajuan(): string {
-        return 'MND-' . date('Y') . '-' . str_pad((string) random_int(1000, 9999), 4, '0', STR_PAD_LEFT);
+        $year = date('Y');
+        $db = Database::getInstance()->getConnection();
+
+        for ($attempt = 0; $attempt < 12; $attempt++) {
+            $suffix = $attempt < 8
+                ? str_pad((string) random_int(1000, 9999), 4, '0', STR_PAD_LEFT)
+                : str_pad((string) random_int(100000, 999999), 6, '0', STR_PAD_LEFT);
+            $candidate = 'MND-' . $year . '-' . $suffix;
+
+            if ($db === null) {
+                return $candidate;
+            }
+
+            try {
+                $stmt = $db->prepare('SELECT 1 FROM documents WHERE submission_code = :code LIMIT 1');
+                $stmt->execute(['code' => $candidate]);
+                if ($stmt->fetchColumn() === false) {
+                    return $candidate;
+                }
+            } catch (\Throwable $e) {
+                return $candidate;
+            }
+        }
+
+        return 'MND-' . $year . '-' . strtoupper(bin2hex(random_bytes(3)));
     }
 
     /**
-     * Validasi berkas PDF yang diunggah pada wizard Tanda Tangan Mandiri.
+     * Validasi berkas PDF yang diunggah pada wizard Tanda Tangan Mandiri:
+     * batas ukuran maksimal 10 MB, ekstensi .pdf, MIME PDF valid, dan header biner %PDF-.
      *
      * @return array{http_status: int, error_code: string, message: string}|null
      */
     public function validateUploadedPdf(?array $file): ?array {
-        if (!$file || empty($file['tmp_name']) || ($file['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK) {
+        $uploadError = (int) ($file['error'] ?? UPLOAD_ERR_NO_FILE);
+        if ($uploadError === UPLOAD_ERR_INI_SIZE || $uploadError === UPLOAD_ERR_FORM_SIZE) {
+            return [
+                'http_status' => 413,
+                'error_code'  => 'file_too_large',
+                'message'     => 'Ukuran berkas PDF melebihi batas maksimal 10 MB.',
+            ];
+        }
+
+        if (!$file || empty($file['tmp_name']) || $uploadError !== UPLOAD_ERR_OK) {
             return [
                 'http_status' => 400,
                 'error_code'  => 'upload_failed',
                 'message'     => 'Berkas PDF tidak terunggah atau terjadi kesalahan saat upload.',
+            ];
+        }
+
+        $maxBytes = 10 * 1024 * 1024;
+        $size = (int) ($file['size'] ?? @filesize((string) $file['tmp_name']) ?: 0);
+        if ($size <= 0) {
+            return [
+                'http_status' => 400,
+                'error_code'  => 'empty_file',
+                'message'     => 'Berkas PDF kosong atau tidak dapat dibaca.',
+            ];
+        }
+        if ($size > $maxBytes) {
+            return [
+                'http_status' => 413,
+                'error_code'  => 'file_too_large',
+                'message'     => 'Ukuran berkas PDF melebihi batas maksimal 10 MB.',
             ];
         }
 
@@ -154,6 +205,26 @@ class SelfSignService {
                 'http_status' => 400,
                 'error_code'  => 'invalid_type',
                 'message'     => 'Format berkas tidak didukung. Harap pilih berkas PDF.',
+            ];
+        }
+
+        $tmpPath = (string) $file['tmp_name'];
+        $header = @file_get_contents($tmpPath, false, null, 0, 5);
+        if (!is_string($header) || !str_starts_with($header, '%PDF-')) {
+            return [
+                'http_status' => 400,
+                'error_code'  => 'invalid_type',
+                'message'     => 'Isi berkas bukan dokumen PDF yang valid (header %PDF- tidak ditemukan).',
+            ];
+        }
+
+        $finfo = new \finfo(FILEINFO_MIME_TYPE);
+        $mime = strtolower((string) ($finfo->file($tmpPath) ?: ''));
+        if (!in_array($mime, ['application/pdf', 'application/x-pdf'], true)) {
+            return [
+                'http_status' => 400,
+                'error_code'  => 'invalid_type',
+                'message'     => 'Tipe MIME berkas tidak valid. Harap unggah dokumen PDF yang sah.',
             ];
         }
 
@@ -178,14 +249,43 @@ class SelfSignService {
     }
 
     /**
-     * Pastikan direktori unggahan dokumen tersedia dan kembalikan path absolutnya.
+     * Pastikan direktori unggahan dokumen privat di luar webroot (ADR-0015) tersedia.
      */
     private function ensureUploadDirectory(): string {
-        $uploadDir = BASE_PATH . '/public/storage/uploads/documents';
+        $uploadDir = BASE_PATH . '/storage/uploads/documents';
         if (!is_dir($uploadDir)) {
-            mkdir($uploadDir, 0777, true);
+            mkdir($uploadDir, 0755, true);
         }
         return $uploadDir;
+    }
+
+    /**
+     * Hapus berkas draf sementara di direktori privat storage/uploads/documents secara aman.
+     *
+     * @param string[] $paths
+     */
+    public function cleanupTempFiles(array $paths, string $excludeAbsPath = ''): void {
+        $baseDir = realpath(BASE_PATH . '/storage/uploads/documents');
+        $excludeReal = $excludeAbsPath !== '' ? (realpath($excludeAbsPath) ?: $excludeAbsPath) : '';
+        foreach ($paths as $path) {
+            if (!is_string($path) || trim($path) === '') {
+                continue;
+            }
+            $resolved = $this->resolveSourcePdfPath($path);
+            if ($resolved === '' || !is_file($resolved)) {
+                continue;
+            }
+            $real = realpath($resolved);
+            if ($real === false) {
+                continue;
+            }
+            if ($excludeReal !== '' && $real === $excludeReal) {
+                continue;
+            }
+            if ($baseDir !== false && str_starts_with($real, $baseDir)) {
+                @unlink($real);
+            }
+        }
     }
 
     /**
@@ -220,7 +320,13 @@ class SelfSignService {
      *
      * @return array<string, mixed>
      */
-    public function processUploadedPdf(array $user, ?array $file, string $outputPrefix = 'signed_', string $defaultSignerLabel = 'Pengguna'): array {
+    public function processUploadedPdf(
+        array $user,
+        ?array $file,
+        string $outputPrefix = 'signed_',
+        string $defaultSignerLabel = 'Pengguna',
+        string $draftPreviewEndpoint = '/self-sign/draft-preview'
+    ): array {
         $fileError = $this->validateUploadedPdf($file);
         if ($fileError !== null) {
             return [
@@ -234,7 +340,7 @@ class SelfSignService {
         $uploadDir = $this->ensureUploadDirectory();
 
         $cleanName = preg_replace('/[^a-zA-Z0-9_\-\.]/', '_', (string) $file['name']);
-        $fileName = time() . '_' . $cleanName;
+        $fileName = 'draft_' . time() . '_' . bin2hex(random_bytes(4)) . '_' . $cleanName;
         $destPath = $uploadDir . '/' . $fileName;
         if (!move_uploaded_file((string) $file['tmp_name'], $destPath)) {
             return [
@@ -245,19 +351,26 @@ class SelfSignService {
             ];
         }
 
-        return $this->scanAndPreparePreview(
+        $result = $this->scanAndPreparePreview(
             $user,
             $destPath,
             (string) $file['name'],
-            '/storage/uploads/documents/' . $fileName,
+            'storage/uploads/documents/' . $fileName,
             $outputPrefix,
-            $defaultSignerLabel
+            $defaultSignerLabel,
+            $draftPreviewEndpoint
         );
+
+        if (empty($result['ok']) && is_file($destPath)) {
+            @unlink($destPath);
+        }
+
+        return $result;
     }
 
     /**
      * Pindai penanda {{ttd}} (wajib) dan {{qr_verifikasi}} (opsional) pada berkas PDF,
-     * lalu buat pratinjau bertanda tangan.
+     * lalu buat pratinjau bertanda tangan di penyimpanan privat (ADR-0015).
      *
      * @return array<string, mixed>
      */
@@ -267,7 +380,8 @@ class SelfSignService {
         string $originalFileName,
         string $relativeFileUrl,
         string $outputPrefix = 'signed_',
-        string $defaultSignerLabel = 'Pengguna'
+        string $defaultSignerLabel = 'Pengguna',
+        string $draftPreviewEndpoint = '/self-sign/draft-preview'
     ): array {
         $uploadDir = $this->ensureUploadDirectory();
         $cleanName = preg_replace('/[^a-zA-Z0-9_\-\.]/', '_', $originalFileName);
@@ -314,9 +428,9 @@ class SelfSignService {
         }
 
         $sigPath = $this->resolveSignatureImagePath($user);
-        $signedFileName = $outputPrefix . time() . '_' . $cleanName;
+        $signedFileName = $outputPrefix . 'preview_' . time() . '_' . bin2hex(random_bytes(4)) . '_' . $cleanName;
         $signedOutputPath = $uploadDir . '/' . $signedFileName;
-        $signedRelativeUrl = '/storage/uploads/documents/' . $signedFileName;
+        $signedRelativePath = 'storage/uploads/documents/' . $signedFileName;
 
         $stampResult = $this->stampPdfWithCleanup(
             $sourcePdfPath,
@@ -342,15 +456,15 @@ class SelfSignService {
             ];
         }
 
-        $finalFullUrl = base_url($signedRelativeUrl);
-        $draft['signed_pdf_url'] = $signedRelativeUrl;
-        $draft['final_pdf_url'] = $finalFullUrl;
+        $streamPreviewUrl = base_url($draftPreviewEndpoint) . '?t=' . time();
+        $draft['signed_pdf_url'] = $signedRelativePath;
+        $draft['final_pdf_url'] = $streamPreviewUrl;
 
         return [
             'ok'             => true,
             'draft'          => $draft,
             'scan'           => $scanResult,
-            'signed_pdf_url' => $finalFullUrl,
+            'signed_pdf_url' => $streamPreviewUrl,
             'tracking_code'  => $kodePengajuan,
         ];
     }
@@ -409,16 +523,28 @@ class SelfSignService {
         $uploadDir = $this->ensureUploadDirectory();
 
         $cleanTitle = preg_replace('/[^a-zA-Z0-9_\-\.]/', '_', $title);
-        $signedFileName = $outputPrefix . time() . '_' . $cleanTitle;
+        $signedFileName = $outputPrefix . time() . '_' . bin2hex(random_bytes(4)) . '_' . $cleanTitle;
         $outputFile = $uploadDir . '/' . $signedFileName;
-        $savedFileRelPath = '/storage/uploads/documents/' . $signedFileName;
+        $savedFileRelPath = 'storage/uploads/documents/' . $signedFileName;
 
         $sigPath = $this->resolveSignatureImagePath($user);
 
-        if (empty($markers)) {
+        if (empty($markers) || !is_array($markers) || empty($markers['ttd'])) {
             $scan = PdfSigner::scanMarkers($sourceFile, ['{{ttd}}', '{{qr_verifikasi}}']);
-            if (!empty($scan['markers'])) {
+            if (!empty($scan['has_ttd']) && !empty($scan['markers'])) {
                 $markers = $scan['markers'];
+            } elseif (($scan['status'] ?? '') === 'error') {
+                return [
+                    'ok'          => false,
+                    'http_status' => 500,
+                    'message'     => (string) ($scan['message'] ?? 'Gagal memindai atau memproses berkas PDF.'),
+                ];
+            } else {
+                return [
+                    'ok'          => false,
+                    'http_status' => 422,
+                    'message'     => 'Penanda {{ttd}} tidak ditemukan pada dokumen PDF. Proses penandatanganan dibatalkan.',
+                ];
             }
         }
 
@@ -426,60 +552,8 @@ class SelfSignService {
             $trackingCode = $this->generateKodePengajuan();
         }
 
-        $stampResult = $this->stampPdfWithCleanup(
-            $sourceFile,
-            $outputFile,
-            [
-                'signature_image' => $sigPath,
-                'signer_name'     => (string) ($user['name'] ?? ucfirst($applicantType)),
-                'signer_nim'      => (string) ($user['nim_nip'] ?? ($user['identifier'] ?? '')),
-                'tracking_code'   => $trackingCode,
-                'position'        => $position,
-                'target_page'     => $page,
-                'markers'         => $markers,
-            ],
-            'Gagal membubuhkan tanda tangan pada berkas PDF. Proses penandatanganan dibatalkan.'
-        );
-
-        if (!$stampResult['ok']) {
-            return [
-                'ok'          => false,
-                'http_status' => 500,
-                'message'     => $stampResult['error'],
-            ];
-        }
-
-        $signatureHash = (string) hash_file('sha256', $outputFile);
-        $fileSize = (int) filesize($outputFile);
-
-        $documentData = [
-            'submission_code'   => $trackingCode,
-            'title'             => $title,
-            'document_type_id'  => $documentTypeId,
-            'created_by'        => $userId,
-            'applicant_type'    => $applicantType,
-            'applicant_user_id' => $userId,
-            'route_type'        => 'tanda_tangan_mandiri',
-            'status'            => 'draft',
-            'notes'             => json_encode([
-                'page'      => $page,
-                'position'  => $position,
-                'file_path' => $savedFileRelPath,
-            ]),
-            'ip_address'        => $_SERVER['REMOTE_ADDR'] ?? '127.0.0.1',
-        ];
-
-        $requestMeta = [
-            'file_path'  => $savedFileRelPath,
-            'ip_address' => $_SERVER['REMOTE_ADDR'] ?? '127.0.0.1',
-            'user_agent' => $_SERVER['HTTP_USER_AGENT'] ?? 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)',
-        ];
-
         $db = Database::getInstance()->getConnection();
         if ($db === null) {
-            if (is_file($outputFile)) {
-                @unlink($outputFile);
-            }
             return [
                 'ok'          => false,
                 'http_status' => 500,
@@ -487,43 +561,111 @@ class SelfSignService {
             ];
         }
 
-        $startedTx = !$db->inTransaction();
-        if ($startedTx) {
-            $db->beginTransaction();
+        $docId = 0;
+        $maxRetries = 3;
+        for ($attempt = 0; $attempt < $maxRetries; $attempt++) {
+            if ($attempt > 0) {
+                $trackingCode = $this->generateKodePengajuan();
+            }
+
+            $stampResult = $this->stampPdfWithCleanup(
+                $sourceFile,
+                $outputFile,
+                [
+                    'signature_image' => $sigPath,
+                    'signer_name'     => (string) ($user['name'] ?? ucfirst($applicantType)),
+                    'signer_nim'      => (string) ($user['nim_nip'] ?? ($user['identifier'] ?? '')),
+                    'tracking_code'   => $trackingCode,
+                    'position'        => $position,
+                    'target_page'     => $page,
+                    'markers'         => $markers,
+                ],
+                'Gagal membubuhkan tanda tangan pada berkas PDF. Proses penandatanganan dibatalkan.'
+            );
+
+            if (!$stampResult['ok']) {
+                return [
+                    'ok'          => false,
+                    'http_status' => 500,
+                    'message'     => $stampResult['error'],
+                ];
+            }
+
+            $signatureHash = (string) hash_file('sha256', $outputFile);
+            $fileSize = (int) filesize($outputFile);
+
+            $documentData = [
+                'submission_code'   => $trackingCode,
+                'title'             => $title,
+                'document_type_id'  => $documentTypeId,
+                'created_by'        => $userId,
+                'applicant_type'    => $applicantType,
+                'applicant_user_id' => $userId,
+                'route_type'        => 'tanda_tangan_mandiri',
+                'status'            => 'draft',
+                'notes'             => json_encode([
+                    'page'      => $page,
+                    'position'  => $position,
+                    'file_path' => $savedFileRelPath,
+                ]),
+                'ip_address'        => $_SERVER['REMOTE_ADDR'] ?? '127.0.0.1',
+            ];
+
+            $requestMeta = [
+                'file_path'  => $savedFileRelPath,
+                'ip_address' => $_SERVER['REMOTE_ADDR'] ?? '127.0.0.1',
+                'user_agent' => $_SERVER['HTTP_USER_AGENT'] ?? 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)',
+            ];
+
+            $startedTx = !$db->inTransaction();
+            if ($startedTx) {
+                $db->beginTransaction();
+            }
+            $db->exec("SELECT set_config('signet.audit_logged', '1', true)");
+
+            try {
+                $docId = DocumentWorkflow::createSubmission(
+                    $documentData,
+                    [],
+                    $userId,
+                    $savedFileRelPath,
+                    $fileSize
+                );
+
+                DocumentWorkflow::executeSelfSign(
+                    $docId,
+                    $userId,
+                    $pinToPass,
+                    $signatureHash,
+                    $requestMeta
+                );
+
+                if ($startedTx && $db->inTransaction()) {
+                    $db->commit();
+                }
+                break;
+            } catch (\Throwable $e) {
+                if ($startedTx && $db->inTransaction()) {
+                    $db->rollBack();
+                }
+                if (is_file($outputFile)) {
+                    @unlink($outputFile);
+                }
+                $isUniqueCollision = ($e instanceof \PDOException && (string) $e->getCode() === '23505');
+                if ($isUniqueCollision && $attempt < $maxRetries - 1) {
+                    continue;
+                }
+                return [
+                    'ok'          => false,
+                    'http_status' => ($e instanceof \InvalidArgumentException) ? 422 : 500,
+                    'message'     => $e->getMessage() ?: 'Gagal menyimpan pengesahan tanda tangan mandiri.',
+                ];
+            }
         }
 
-        try {
-            $docId = DocumentWorkflow::createSubmission(
-                $documentData,
-                [],
-                $userId,
-                $savedFileRelPath,
-                $fileSize
-            );
-
-            DocumentWorkflow::executeSelfSign(
-                $docId,
-                $userId,
-                $pinToPass,
-                $signatureHash,
-                $requestMeta
-            );
-
-            if ($startedTx && $db->inTransaction()) {
-                $db->commit();
-            }
-        } catch (\Throwable $e) {
-            if ($startedTx && $db->inTransaction()) {
-                $db->rollBack();
-            }
-            if (is_file($outputFile)) {
-                @unlink($outputFile);
-            }
-            return [
-                'ok'          => false,
-                'http_status' => ($e instanceof \InvalidArgumentException) ? 422 : 500,
-                'message'     => $e->getMessage() ?: 'Gagal menyimpan pengesahan tanda tangan mandiri.',
-            ];
+        // Bersihkan berkas draf sementara setelah berkas final tersimpan permanen
+        if (!empty($params['cleanup_files']) && is_array($params['cleanup_files'])) {
+            $this->cleanupTempFiles($params['cleanup_files'], $outputFile);
         }
 
         $docModel = new Document();
@@ -535,7 +677,8 @@ class SelfSignService {
             'document_id'      => $docId,
             'tracking_code'    => $finalTrackingCode,
             'saved_rel_path'   => $savedFileRelPath,
-            'final_pdf_url'    => base_url($savedFileRelPath),
+            'final_pdf_url'    => base_url('/documents/preview/' . $docId),
+            'download_url'     => base_url('/documents/download/' . $docId),
         ];
     }
 }

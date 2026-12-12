@@ -126,6 +126,7 @@ class User extends Model {
                 st.service_category AS staff_service_category,
                 usc.signature_image,
                 usc.pin_hash,
+                usc.updated_at AS credential_updated_at,
                 (usc.signature_image IS NOT NULL AND usc.signature_image != '') AS has_signature,
                 (usc.pin_hash IS NOT NULL AND usc.pin_hash != '') AS has_pin
             FROM {$this->table} u
@@ -156,11 +157,11 @@ class User extends Model {
     }
 
     /**
-     * Cari profil pengguna berdasarkan alamat email
+     * Cari profil pengguna berdasarkan alamat email (case-insensitive)
      */
     public function findByEmail(string $email): ?array {
-        $stmt = $this->db->prepare($this->getProfileBaseSql() . " WHERE u.email = :email LIMIT 1");
-        $stmt->execute(['email' => $email]);
+        $stmt = $this->db->prepare($this->getProfileBaseSql() . " WHERE LOWER(u.email) = LOWER(:email) LIMIT 1");
+        $stmt->execute(['email' => trim($email)]);
         $row = $stmt->fetch();
         return $row ?: null;
     }
@@ -169,15 +170,16 @@ class User extends Model {
      * Cari profil pengguna berdasarkan NIM, NIP, atau Email
      */
     public function findByNimOrNip(string $identifier): ?array {
+        $clean = trim($identifier);
         $stmt = $this->db->prepare(
-            $this->getProfileBaseSql() . " WHERE u.email = :id1 OR s.nim = :id2 OR l.nip = :id3 OR st.nip = :id4 OR adm.nip = :id5 LIMIT 1"
+            $this->getProfileBaseSql() . " WHERE LOWER(u.email) = LOWER(:id1) OR s.nim = :id2 OR l.nip = :id3 OR st.nip = :id4 OR adm.nip = :id5 LIMIT 1"
         );
         $stmt->execute([
-            'id1' => $identifier,
-            'id2' => $identifier,
-            'id3' => $identifier,
-            'id4' => $identifier,
-            'id5' => $identifier,
+            'id1' => $clean,
+            'id2' => $clean,
+            'id3' => $clean,
+            'id4' => $clean,
+            'id5' => $clean,
         ]);
         $row = $stmt->fetch();
         return $row ?: null;
@@ -198,31 +200,48 @@ class User extends Model {
     }
 
     /**
-     * Registrasi mahasiswa baru pada skema v2
+     * Registrasi mahasiswa baru pada skema v2 dalam transaksi atomik.
      */
     public function registerStudent(array $data): int|string {
-        $userId = $this->create([
-            'email'     => $data['email'],
-            'password'  => password_hash($data['password'], PASSWORD_BCRYPT),
-            'role'      => 'mahasiswa',
-            'is_active' => 1,
-        ]);
+        $startedTx = !$this->db->inTransaction();
+        if ($startedTx) {
+            $this->db->beginTransaction();
+        }
 
-        $stmt = $this->db->prepare("
-            INSERT INTO students (user_id, nim, name, academic_unit_id, semester, class_name, phone)
-            VALUES (:user_id, :nim, :name, :unit_id, :semester, :class_name, :phone)
-        ");
-        $stmt->execute([
-            'user_id'    => (int) $userId,
-            'nim'        => $data['nim'],
-            'name'       => $data['name'],
-            'unit_id'    => (int) $data['academic_unit_id'],
-            'semester'   => (int) ($data['semester'] ?? 1),
-            'class_name' => $data['class_name'] ?? '1A',
-            'phone'      => !empty($data['phone']) ? $data['phone'] : null,
-        ]);
+        try {
+            $normalizedEmail = strtolower(trim((string) ($data['email'] ?? '')));
+            $userId = $this->create([
+                'email'     => $normalizedEmail,
+                'password'  => password_hash((string) $data['password'], PASSWORD_BCRYPT),
+                'role'      => 'mahasiswa',
+                'is_active' => 1,
+            ]);
 
-        return $userId;
+            $stmt = $this->db->prepare("
+                INSERT INTO students (user_id, nim, name, academic_unit_id, semester, class_name, phone)
+                VALUES (:user_id, :nim, :name, :unit_id, :semester, :class_name, :phone)
+            ");
+            $stmt->execute([
+                'user_id'    => (int) $userId,
+                'nim'        => trim((string) $data['nim']),
+                'name'       => trim((string) $data['name']),
+                'unit_id'    => (int) $data['academic_unit_id'],
+                'semester'   => (int) ($data['semester'] ?? 1),
+                'class_name' => $data['class_name'] ?? '1A',
+                'phone'      => !empty($data['phone']) ? trim((string) $data['phone']) : null,
+            ]);
+
+            if ($startedTx && $this->db->inTransaction()) {
+                $this->db->commit();
+            }
+
+            return $userId;
+        } catch (Throwable $e) {
+            if ($startedTx && $this->db->inTransaction()) {
+                $this->db->rollBack();
+            }
+            throw $e;
+        }
     }
 
     /**

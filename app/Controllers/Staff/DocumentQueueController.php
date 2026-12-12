@@ -95,10 +95,11 @@ class DocumentQueueController extends Controller {
 
     /**
      * Memvalidasi hak akses pratinjau/unduhan dokumen untuk seluruh peran:
-     * - staff_tu: sesuai lingkup unit akademik atau pembuat dokumen
+     * - tanda_tangan_mandiri (ADR-0015): eksklusif pemilik (created_by), menolak Staff TU & Master Admin (403)
+     * - staff_tu: menolak langsung_dosen yang belum dialihkan; sesuai lingkup unit akademik atau pembuat dokumen
      * - mahasiswa: hanya dokumen miliknya (created_by / applicant_user_id)
-     * - dosen: dokumen yang diajukan olehnya atau menugaskannya pada tahapan persetujuan
-     * - master_admin: diizinkan
+     * - dosen: dokumen miliknya, ditugaskan pada tahapan persetujuan, atau pernah dialihkan ke Staff TU (ADR-0014)
+     * - master_admin: diizinkan selain tanda_tangan_mandiri
      */
     private function documentAccessDenied(int $documentId, array $doc, array $user): bool {
         $userId = (int) ($user['id'] ?? Session::get('user_id') ?? 0);
@@ -107,7 +108,17 @@ class DocumentQueueController extends Controller {
             return true;
         }
 
+        $routeType = (string) ($doc['route_type'] ?? '');
+
+        // ADR-0015: Dokumen Tanda Tangan Mandiri bersifat privat eksklusif pemilik (menolak Staff TU & Master Admin)
+        if ($routeType === 'tanda_tangan_mandiri') {
+            return (int) ($doc['created_by'] ?? 0) !== $userId;
+        }
+
         if ($role === 'staff_tu') {
+            if ($routeType === 'langsung_dosen') {
+                return true;
+            }
             return $this->staffScopeDenied($documentId, $user);
         }
 
@@ -120,7 +131,10 @@ class DocumentQueueController extends Controller {
         }
 
         if ($role === 'dosen') {
-            return !$this->documentModel->userIsAssignedApprover($documentId, $userId);
+            if ($this->documentModel->userIsAssignedApprover($documentId, $userId)) {
+                return false;
+            }
+            return !$this->documentModel->userForwardedDocumentToStaff($documentId, $userId);
         }
 
         return true;

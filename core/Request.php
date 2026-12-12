@@ -116,20 +116,16 @@ class Request {
     }
 
     /**
-     * Ambil IP Address client
+     * Ambil IP Address client (memprioritaskan REMOTE_ADDR agar tidak mudah dipalsukan)
      */
     public function getIp(): string {
-        $ip = $_SERVER['HTTP_CLIENT_IP']
-            ?? $_SERVER['HTTP_X_FORWARDED_FOR']
-            ?? $_SERVER['REMOTE_ADDR']
-            ?? '127.0.0.1';
+        $ip = trim((string) ($_SERVER['REMOTE_ADDR'] ?? ''));
 
-        // Jika terdapat multiple IP pada X-Forwarded-For, ambil IP pertama
-        if (str_contains($ip, ',')) {
-            $ip = trim(explode(',', $ip)[0]);
+        if ($ip !== '' && filter_var($ip, FILTER_VALIDATE_IP)) {
+            return $ip;
         }
 
-        return filter_var($ip, FILTER_VALIDATE_IP) ? $ip : '127.0.0.1';
+        return '127.0.0.1';
     }
 
     /**

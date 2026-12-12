@@ -96,27 +96,57 @@ class SelfSignController extends Controller {
 
         $isFreshStep1 = ($step === 1 && $request->input('step') === null && $request->input('resume') !== '1');
         if ($isFreshStep1 || $request->input('new') === '1' || $request->input('reset') === '1') {
+            $oldDraft = Session::get('dosen_self_sign_draft', []);
+            if (is_array($oldDraft) && empty($oldDraft['document_id'])) {
+                $this->service->cleanupTempFiles([
+                    (string) ($oldDraft['file_url'] ?? ''),
+                    (string) ($oldDraft['signed_pdf_url'] ?? ''),
+                ]);
+            }
             Session::remove('dosen_self_sign_draft');
         }
 
         $docDraft = Session::get('dosen_self_sign_draft');
+        $currentUserId = (int) ($user['id'] ?? 0);
 
-        $trackingCodeParam = $request->input('code');
-        if ($step === 3 && $trackingCodeParam) {
-            try {
-                $docModel = new Document();
-                $dbDoc = $docModel->findBySubmissionCode($trackingCodeParam);
-                if ($dbDoc) {
-                    $notes = !empty($dbDoc['notes']) ? json_decode($dbDoc['notes'], true) : [];
-                    $filePath = !empty($dbDoc['file_path']) ? $dbDoc['file_path'] : ($notes['file_path'] ?? '');
-                    if (!empty($filePath)) {
-                        $docDraft['final_pdf_url'] = base_url($filePath);
-                        $docDraft['file_url'] = $filePath;
-                        $docDraft['file_name'] = $dbDoc['title'] ?? ($docDraft['file_name'] ?? 'Dokumen_Bertanda_Tangan.pdf');
-                        $docDraft['uploaded'] = true;
-                    }
-                }
-            } catch (\Throwable $e) {
+        $trackingCodeParam = trim((string) ($request->input('code') ?? ''));
+        if ($step === 3 && $trackingCodeParam !== '') {
+            $docModel = new Document();
+            $dbDoc = $docModel->findBySubmissionCode($trackingCodeParam);
+            if (!$dbDoc) {
+                Flash::set('warning', 'Dokumen tanda tangan mandiri tidak ditemukan. Silakan unggah dokumen baru.');
+                $this->redirect('/dosen/tanda-tangan-sendiri/create?step=1');
+                return;
+            }
+            if ((int) ($dbDoc['created_by'] ?? 0) !== $currentUserId || (string) ($dbDoc['route_type'] ?? '') !== 'tanda_tangan_mandiri') {
+                $response->setStatusCode(403);
+                $this->render('errors.403', [], 'none');
+                return;
+            }
+            $docId = (int) $dbDoc['id'];
+            $docDraft = is_array($docDraft) ? $docDraft : [];
+            $docDraft['document_id'] = $docId;
+            $docDraft['tracking_code'] = (string) ($dbDoc['submission_code'] ?? $trackingCodeParam);
+            $docDraft['final_pdf_url'] = base_url('/documents/preview/' . $docId);
+            $docDraft['download_pdf_url'] = base_url('/documents/download/' . $docId);
+            $docDraft['file_url'] = (string) ($dbDoc['file_path'] ?? '');
+            $docDraft['file_name'] = (string) ($dbDoc['title'] ?? ($docDraft['file_name'] ?? 'Dokumen_Bertanda_Tangan.pdf'));
+            $docDraft['uploaded'] = true;
+            Session::set('dosen_self_sign_draft', $docDraft);
+        } elseif ($step === 2) {
+            $hasValidDraft = is_array($docDraft)
+                && !empty($docDraft['uploaded'])
+                && $this->service->resolveSourcePdfPath((string) ($docDraft['file_url'] ?? '')) !== '';
+            if (!$hasValidDraft) {
+                $this->redirect('/dosen/tanda-tangan-sendiri/create?step=1');
+                return;
+            }
+            $docDraft['final_pdf_url'] = base_url('/dosen/tanda-tangan-sendiri/draft-preview');
+            $docDraft['download_pdf_url'] = base_url('/dosen/tanda-tangan-sendiri/draft-preview?download=1');
+        } elseif ($step === 3) {
+            if (!is_array($docDraft) || empty($docDraft['document_id'])) {
+                $this->redirect('/dosen/tanda-tangan-sendiri/create?step=1');
+                return;
             }
         }
 
@@ -151,6 +181,48 @@ class SelfSignController extends Controller {
     }
 
     /**
+     * Streaming terautentikasi khusus pemilik untuk pratinjau draf Tahap 2 Dosen (ADR-0015).
+     */
+    public function previewDraft(Request $request, Response $response): void {
+        $user = $this->service->getAuthenticatedUser();
+        if (!$user) {
+            $response->setStatusCode(401);
+            echo 'Sesi tidak valid.';
+            return;
+        }
+
+        $draft = Session::get('dosen_self_sign_draft', []);
+        $relPath = (string) ($draft['signed_pdf_url'] ?? ($draft['file_url'] ?? ''));
+        $targetPath = $this->service->resolveSourcePdfPath($relPath);
+        $baseDir = realpath(BASE_PATH . '/storage/uploads/documents');
+        $realTarget = $targetPath !== '' ? realpath($targetPath) : false;
+        $basePrefix = $baseDir !== false ? (rtrim($baseDir, DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR) : '';
+
+        if ($baseDir === false || $realTarget === false || !is_file($realTarget) || !str_starts_with($realTarget, $basePrefix)) {
+            $response->setStatusCode(404);
+            echo 'Pratinjau draf tidak ditemukan.';
+            return;
+        }
+
+        $isDownload = (string) $request->input('download', '0') === '1';
+        $disposition = $isDownload ? 'attachment' : 'inline';
+        $safeTitle = preg_replace('/[^a-zA-Z0-9_\-\.]/', '_', (string) ($draft['file_name'] ?? 'Pratinjau_Dokumen.pdf'));
+        if (!str_ends_with(strtolower($safeTitle), '.pdf')) {
+            $safeTitle .= '.pdf';
+        }
+
+        if (ob_get_level()) {
+            ob_end_clean();
+        }
+        header('Content-Type: application/pdf');
+        header('Content-Disposition: ' . $disposition . '; filename="' . $safeTitle . '"');
+        header('Content-Length: ' . filesize($realTarget));
+        header('Cache-Control: private, no-store, max-age=0');
+        readfile($realTarget);
+        exit;
+    }
+
+    /**
      * Handler Upload PDF Dokumen untuk Wizard Dosen
      */
     public function uploadDocument(Request $request, Response $response): void {
@@ -167,7 +239,21 @@ class SelfSignController extends Controller {
             return;
         }
 
-        $result = $this->service->processUploadedPdf($user, $_FILES['document_file'] ?? null, 'signed_dosen_', 'Dosen');
+        $oldDraft = Session::get('dosen_self_sign_draft', []);
+        if (is_array($oldDraft) && empty($oldDraft['document_id'])) {
+            $this->service->cleanupTempFiles([
+                (string) ($oldDraft['file_url'] ?? ''),
+                (string) ($oldDraft['signed_pdf_url'] ?? ''),
+            ]);
+        }
+
+        $result = $this->service->processUploadedPdf(
+            $user,
+            $_FILES['document_file'] ?? null,
+            'signed_dosen_',
+            'Dosen',
+            '/dosen/tanda-tangan-sendiri/draft-preview'
+        );
         if (!$result['ok']) {
             if ($isAjax) {
                 $payload = [
@@ -268,6 +354,10 @@ class SelfSignController extends Controller {
             'markers'          => $draft['markers'] ?? null,
             'tracking_code'    => (string) ($draft['tracking_code'] ?? ''),
             'output_prefix'    => 'signed_dosen_',
+            'cleanup_files'    => [
+                (string) ($draft['file_url'] ?? ''),
+                (string) ($draft['signed_pdf_url'] ?? ''),
+            ],
         ]);
 
         if (!$result['ok']) {
@@ -276,7 +366,9 @@ class SelfSignController extends Controller {
         }
 
         $trackingCode = $result['tracking_code'];
+        $draft['document_id'] = (int) $result['document_id'];
         $draft['final_pdf_url'] = $result['final_pdf_url'];
+        $draft['download_pdf_url'] = $result['download_url'];
         $draft['signed_pdf_url'] = $result['saved_rel_path'];
         $draft['file_url'] = $result['saved_rel_path'];
         $draft['tracking_code'] = $trackingCode;
@@ -290,7 +382,8 @@ class SelfSignController extends Controller {
             'document_id'     => $result['document_id'],
             'tracking_number' => $trackingCode,
             'submission_code' => $trackingCode,
-            'download_url'    => $result['final_pdf_url'],
+            'preview_url'     => $result['final_pdf_url'],
+            'download_url'    => $result['download_url'],
             'signed_at'       => date('d M Y, H.i') . ' WIB',
             'redirect'        => base_url('/dosen/tanda-tangan-sendiri/create?step=3&code=' . urlencode($trackingCode)),
         ]);

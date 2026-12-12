@@ -1675,8 +1675,8 @@ class DocumentWorkflow {
         $isNested = $db->inTransaction();
         if (!$isNested) {
             $db->beginTransaction();
-            $db->exec("SELECT set_config('signet.audit_logged', '1', true)");
         }
+        $db->exec("SELECT set_config('signet.audit_logged', '1', true)");
 
         try {
             // Verifikasi PIN keamanan (ADR 0005)

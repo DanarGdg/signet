@@ -51,7 +51,11 @@ class Validator {
                     [$table, $column] = explode(',', substr($rule, 7));
                     try {
                         $db = Database::getInstance()->getConnection();
-                        $stmt = $db->prepare("SELECT COUNT(*) FROM {$table} WHERE {$column} = :val");
+                        if (strtolower(trim($column)) === 'email') {
+                            $stmt = $db->prepare("SELECT COUNT(*) FROM {$table} WHERE LOWER({$column}) = LOWER(:val)");
+                        } else {
+                            $stmt = $db->prepare("SELECT COUNT(*) FROM {$table} WHERE {$column} = :val");
+                        }
                         $stmt->execute(['val' => $value]);
                         if ((int) $stmt->fetchColumn() > 0) {
                             $this->addError($field, self::formatFieldName($field) . " sudah terdaftar di sistem.");

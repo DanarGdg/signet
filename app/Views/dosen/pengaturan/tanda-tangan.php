@@ -4,8 +4,8 @@ $user = $user ?? auth_user();
 $signatureImage  = $user['signature_image_path'] ?? $user['signature_image'] ?? null;
 $hasSignature    = $hasSignature ?? !empty($signatureImage);
 $hasPin          = $hasPin ?? !empty($user['pin_hash']);
-$lastChangedDate = $lastChangedDate ?? '3 September 2026';
-$identityNumber  = $user['identity_number'] ?? $user['nim_nip'] ?? $user['nip'] ?? '198503152010121002';
+$lastChangedDate = $lastChangedDate ?? '-';
+$identityNumber  = $user['identity_number'] ?? $user['nim_nip'] ?? $user['identifier'] ?? $user['nip'] ?? '-';
 ?>
 
 <div class="signature-settings-container sig-container">
@@ -14,7 +14,7 @@ $identityNumber  = $user['identity_number'] ?? $user['nim_nip'] ?? $user['nip'] 
     <div class="page-header pengaturan-header">
         <h1 class="pengaturan-title">Tanda Tangan Saya</h1>
         <p class="pengaturan-subtitle">
-            Atur tanda tangan yang dipakai saat Anda menandatangani dokumen sendiri.
+            Atur tanda tangan yang dipakai saat Anda menandatangani dokumen resmi maupun dokumen mandiri.
         </p>
         <!-- Accent Line Horizontal -->
         <div class="pengaturan-accent-line"></div>
@@ -88,8 +88,8 @@ $identityNumber  = $user['identity_number'] ?? $user['nim_nip'] ?? $user['nip'] 
                         <div class="sig-dropzone-title">
                             Tarik gambar tanda tangan kesini atau <span class="sig-dropzone-link">Pilih Berkas</span>
                         </div>
-                        <div class="sig-dropzone-hint">PNG, JPG, atau WEBP, maksimal 2 MB. Latar putih atau transparan</div>
-                        <input type="file" name="signature_file" id="signature_file" class="sig-file-input" accept="image/png, image/jpeg, image/jpg, image/webp">
+                        <div class="sig-dropzone-hint">PNG atau JPG/JPEG, maksimal 2 MB. Latar putih atau transparan</div>
+                        <input type="file" name="signature_file" id="signature_file" class="sig-file-input" accept="image/png, image/jpeg, image/jpg">
                     </div>
 
                     <div id="upload-error-message" class="sig-upload-error" role="alert" hidden></div>

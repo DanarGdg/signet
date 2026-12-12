@@ -24,12 +24,8 @@ class AuditLog {
         try {
             $db = Database::getInstance()->getConnection();
             $effectiveUserId = $userId ?? ((int) Session::get('user_id') ?: null);
-            $ipAddress = $_SERVER['HTTP_X_FORWARDED_FOR'] ?? $_SERVER['REMOTE_ADDR'] ?? '127.0.0.1';
-            
-            // Ambil IP pertama jika melalui proxy
-            if (str_contains($ipAddress, ',')) {
-                $ipAddress = trim(explode(',', $ipAddress)[0]);
-            }
+            $rawIp = trim((string) ($_SERVER['REMOTE_ADDR'] ?? ''));
+            $ipAddress = ($rawIp !== '' && filter_var($rawIp, FILTER_VALIDATE_IP)) ? $rawIp : '127.0.0.1';
 
             $changesJson = $changes !== null
                 ? json_encode($changes, JSON_UNESCAPED_UNICODE)

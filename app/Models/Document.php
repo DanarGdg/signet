@@ -1051,6 +1051,20 @@ class Document extends Model {
     /**
      * Memeriksa apakah pengguna ditugaskan sebagai verifikator/penandatangan pada tahapan persetujuan dokumen.
      */
+    /**
+     * Cari dokumen berdasarkan Kode Pengajuan (submission_code).
+     */
+    public function findBySubmissionCode(string $submissionCode): ?array {
+        $code = trim($submissionCode);
+        if ($code === '') {
+            return null;
+        }
+        $stmt = $this->db->prepare("SELECT * FROM {$this->table} WHERE submission_code = :code LIMIT 1");
+        $stmt->execute(['code' => $code]);
+        $row = $stmt->fetch(\PDO::FETCH_ASSOC);
+        return $row ?: null;
+    }
+
     public function userIsAssignedApprover(int $documentId, int $userId): bool {
         if ($documentId <= 0 || $userId <= 0) {
             return false;
@@ -1058,6 +1072,24 @@ class Document extends Model {
         $stmt = $this->db->prepare("
             SELECT 1 FROM document_approval_steps
             WHERE document_id = :doc_id AND approver_user_id = :uid
+            LIMIT 1
+        ");
+        $stmt->execute(['doc_id' => $documentId, 'uid' => $userId]);
+        return $stmt->fetchColumn() !== false;
+    }
+
+    /**
+     * Memeriksa apakah Dosen pernah mengalihkan dokumen ini ke Staff TU (Pengalihan ke Staff TU, ADR-0014).
+     */
+    public function userForwardedDocumentToStaff(int $documentId, int $userId): bool {
+        if ($documentId <= 0 || $userId <= 0) {
+            return false;
+        }
+        $stmt = $this->db->prepare("
+            SELECT 1 FROM audit_logs
+            WHERE document_id = :doc_id
+              AND user_id = :uid
+              AND action = 'FORWARD_DOCUMENT'
             LIMIT 1
         ");
         $stmt->execute(['doc_id' => $documentId, 'uid' => $userId]);
@@ -1184,6 +1216,7 @@ class Document extends Model {
             LEFT JOIN lecturers l ON l.user_id = d.applicant_user_id AND d.applicant_type = 'dosen'
             LEFT JOIN academic_units au_scope ON au_scope.id = COALESCE(d.applicant_academic_unit_id, s.academic_unit_id, l.academic_unit_id)
             WHERE d.id = :doc_id
+              AND d.route_type NOT IN ('tanda_tangan_mandiri', 'langsung_dosen')
               AND ({$accessPredicate})
             LIMIT 1
         ";

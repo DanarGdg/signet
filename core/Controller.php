@@ -53,12 +53,14 @@ class Controller {
             || str_contains($_SERVER['HTTP_ACCEPT'] ?? '', 'application/json')
             || str_contains($_SERVER['HTTP_X_REQUESTED_WITH'] ?? '', 'XMLHttpRequest');
 
-        if ($userId <= 0 || !$user) {
+        if ($userId <= 0 || !$user || (int) ($user['is_active'] ?? 0) !== 1) {
+            \App\Helpers\Session::destroy();
             if ($isAjax) {
-                $response->json(['success' => false, 'message' => 'Sesi Anda telah berakhir. Silakan masuk kembali.'], 401);
+                $response->json(['success' => false, 'message' => 'Sesi Anda telah berakhir atau akun tidak aktif. Silakan masuk kembali.'], 401);
                 return null;
             }
-            \App\Helpers\Flash::set('danger', 'Sesi Anda telah berakhir. Silakan masuk kembali.');
+            \App\Helpers\Session::start();
+            \App\Helpers\Flash::set('danger', 'Sesi Anda telah berakhir atau akun tidak aktif. Silakan masuk kembali.');
             $response->redirect('/login');
             return null;
         }
