@@ -18,7 +18,6 @@ $subjectType        = $subjectType ?? 'mahasiswa';
 $selectedApplicant  = $selectedApplicant ?? null;
 $staff              = $staff ?? ['name' => 'Staff TU', 'role_label' => 'Staff TU', 'prodi_name' => 'Teknik Informatika'];
 $fromRequestId      = (int) ($fromRequestId ?? 0);
-$prefilledFile      = $prefilledFile ?? null;
 $requestTicket      = $requestTicket ?? null;
 
 $isInternal           = $subjectType === 'internal';
@@ -129,10 +128,6 @@ foreach (preg_split('/\s+/', trim((string) $staff['name'])) as $part) {
 
         <?php if ($fromRequestId > 0): ?>
             <input type="hidden" name="from_request_id" value="<?= e((string)$fromRequestId) ?>">
-            <?php if (!empty($prefilledFile)): ?>
-                <input type="hidden" name="prefilled_file_path" id="ssPrefilledFilePath" value="<?= e($prefilledFile['file_path']) ?>">
-                <input type="hidden" name="prefilled_file_name" id="ssPrefilledFileName" value="<?= e($prefilledFile['file_name']) ?>">
-            <?php endif; ?>
         <?php endif; ?>
 
         <?php if ($fromRequestId > 0 && !empty($requestTicket)): ?>
@@ -374,20 +369,20 @@ foreach (preg_split('/\s+/', trim((string) $staff['name'])) as $part) {
 
                     <div class="ss-field">
                         <label class="ss-label">Berkas PDF <span class="ss-required">*</span></label>
-                        <div class="ss-dropzone<?= empty($errors['document']) ? '' : ' is-invalid' ?>" id="ssDropzone" role="button" tabindex="0" aria-label="Pilih berkas PDF"<?= (!empty($prefilledFile) && empty($errors['document'])) ? ' hidden' : '' ?>>
+                        <div class="ss-dropzone<?= empty($errors['document']) ? '' : ' is-invalid' ?>" id="ssDropzone" role="button" tabindex="0" aria-label="Pilih berkas PDF">
                             <div class="ss-dropzone-text">
                                 <p class="ss-dropzone-title">Seret berkas PDF ke sini atau <span>pilih berkas</span></p>
                             </div>
                         </div>
                         <input type="file" name="document" id="ssFileInput" class="ss-file-input" accept="application/pdf,.pdf">
-                        <div class="ss-file-card" id="ssFileCard"<?= (!empty($prefilledFile) && empty($errors['document'])) ? '' : ' hidden' ?>>
+                        <div class="ss-file-card" id="ssFileCard" hidden>
                             <div class="ss-file-icon"><?= $iconPdf ?></div>
                             <div class="ss-file-info">
-                                <p class="ss-file-name" id="ssFileName"><?= e($prefilledFile['file_name'] ?? '') ?></p>
-                                <p class="ss-file-size" id="ssFileSize"><?= !empty($prefilledFile['file_size']) ? round($prefilledFile['file_size'] / 1024) . ' KB' : '—' ?></p>
+                                <p class="ss-file-name" id="ssFileName"></p>
+                                <p class="ss-file-size" id="ssFileSize">—</p>
                             </div>
                             <div class="ss-file-side">
-                                <span class="ss-file-ok" id="ssFileBadge"><?= !empty($prefilledFile) ? 'Lampiran dari Permintaan' : 'Berkas sesuai' ?></span>
+                                <span class="ss-file-ok" id="ssFileBadge">Berkas sesuai</span>
                                 <button type="button" class="ss-file-replace" id="ssFileReplace">Ganti berkas</button>
                                 <button type="button" class="ss-file-remove" id="ssFileRemove" aria-label="Hapus berkas"><?= $iconClose ?></button>
                             </div>

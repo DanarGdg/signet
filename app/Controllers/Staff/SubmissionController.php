@@ -88,17 +88,11 @@ class SubmissionController extends Controller {
         $rawFromRequest = $request->input('from_request') ?? $request->query('from_request', $old['from_request_id'] ?? 0);
         $fromRequestId = is_numeric($rawFromRequest) ? (int) $rawFromRequest : 0;
         $requestTicket = null;
-        $prefilledFile = null;
 
         if ($fromRequestId > 0) {
-            $reqModel = new PermintaanDosen();
-            $candidateTicket = $reqModel->getDetail($fromRequestId, (array) ($ctx['jurusan_unit_ids'] ?? []));
-            $isProcessable = $candidateTicket !== null
-                && PermintaanDosen::isActiveStatus((string) ($candidateTicket['status'] ?? ''))
-                && !PermintaanDosen::hasActiveLinkedDocument($candidateTicket);
-
-            if ($isProcessable) {
-                $requestTicket = $candidateTicket;
+            $resolvedTicket = $this->resolveProcessableRequestTicket($fromRequestId, (array) ($ctx['jurusan_unit_ids'] ?? []));
+            if ($resolvedTicket['ticket'] !== null) {
+                $requestTicket = $resolvedTicket['ticket'];
                 if (empty($old['title'])) {
                     $purposeTitle = trim((string) ($requestTicket['purpose'] ?? ''));
                     $old['title'] = $purposeTitle !== '' ? $purposeTitle : (string) ($requestTicket['title'] ?? '');
@@ -111,18 +105,11 @@ class SubmissionController extends Controller {
                 }
             } else {
                 // Tolak prefill untuk tiket jurusan lain, berstatus final, atau sudah tertaut dokumen resmi aktif
-                if (empty($errors)) {
-                    if ($candidateTicket !== null && !PermintaanDosen::isActiveStatus((string) ($candidateTicket['status'] ?? ''))) {
-                        Flash::set('danger', 'Tiket Permintaan Dosen sudah berstatus final (' . $candidateTicket['status'] . ') dan tidak dapat diproses ulang.');
-                    } elseif ($candidateTicket !== null && PermintaanDosen::hasActiveLinkedDocument($candidateTicket)) {
-                        Flash::set('danger', 'Tiket Permintaan Dosen ini sudah memiliki dokumen resmi yang sedang diproses.');
-                    } else {
-                        Flash::set('danger', 'Tiket Permintaan Dosen tidak ditemukan atau berada di luar cakupan jurusan Anda.');
-                    }
+                if (empty($errors) && $resolvedTicket['error'] !== null) {
+                    Flash::set('danger', $resolvedTicket['error']);
                 }
                 $fromRequestId = 0;
                 $requestTicket = null;
-                $prefilledFile = null;
             }
         }
 
@@ -131,24 +118,12 @@ class SubmissionController extends Controller {
             : 'mahasiswa';
 
         $documentTypes = $this->model->documentTypes($ctx['doc_type_unit_ids']);
-        $isLainnyaTicket = $requestTicket !== null
-            && (string) ($requestTicket['document_type_code'] ?? '') === DocumentType::CODE_LAINNYA;
-        if ($isLainnyaTicket) {
+        if ($this->isLainnyaRequestTicket($requestTicket)) {
             $lainnyaEntry = $this->findSystemLainnyaEntry();
             if ($lainnyaEntry !== null) {
-                $lainnyaId = (int) $lainnyaEntry['id'];
-                $alreadyListed = false;
-                foreach ($documentTypes as $existingType) {
-                    if ((int) $existingType['id'] === $lainnyaId) {
-                        $alreadyListed = true;
-                        break;
-                    }
-                }
-                if (!$alreadyListed) {
-                    array_unshift($documentTypes, $lainnyaEntry);
-                }
+                $documentTypes = $this->prependSystemLainnyaType($documentTypes, $lainnyaEntry);
                 if (empty($old['document_type_id']) && !$request->query('type')) {
-                    $selectedTypeId = $lainnyaId;
+                    $selectedTypeId = (int) $lainnyaEntry['id'];
                 }
             }
         }
@@ -237,7 +212,6 @@ class SubmissionController extends Controller {
             'subjectType'        => $subjectType,
             'selectedApplicant'  => $selectedApplicant,
             'fromRequestId'      => $fromRequestId,
-            'prefilledFile'      => $prefilledFile,
             'requestTicket'      => $requestTicket,
             'submissionToken'    => $submissionToken,
             'old'                => $old,
@@ -335,13 +309,8 @@ class SubmissionController extends Controller {
                         $lainnyaEntry = $this->findSystemLainnyaEntry();
                         $fromRequestId = (int) $request->input('from_request_id', 0);
                         if ($lainnyaEntry !== null && (int) $lainnyaEntry['id'] === $typeId && $fromRequestId > 0) {
-                            $reqModel = new PermintaanDosen();
-                            $ticket = $reqModel->getDetail($fromRequestId, (array) ($ctx['jurusan_unit_ids'] ?? []));
-                            $isActiveLainnya = $ticket !== null
-                                && PermintaanDosen::isActiveStatus((string) ($ticket['status'] ?? ''))
-                                && !PermintaanDosen::hasActiveLinkedDocument($ticket)
-                                && (string) ($ticket['document_type_code'] ?? '') === DocumentType::CODE_LAINNYA;
-                            if ($isActiveLainnya) {
+                            $resolvedTicket = $this->resolveProcessableRequestTicket($fromRequestId, (array) ($ctx['jurusan_unit_ids'] ?? []));
+                            if ($this->isLainnyaRequestTicket($resolvedTicket['ticket'])) {
                                 $requiresLetterNumber = false;
                                 $isSysLainnya = true;
                             }
@@ -440,31 +409,24 @@ class SubmissionController extends Controller {
         $fromRequestId = (int) ($body['from_request_id'] ?? 0);
         $linkedTicket  = null;
         if ($fromRequestId > 0) {
-            $reqModel = new PermintaanDosen();
-            $candidateTicket = $reqModel->getDetail($fromRequestId, (array) ($ctx['jurusan_unit_ids'] ?? []));
-            if ($candidateTicket === null) {
-                $errors['general'] = 'Tiket Permintaan Dosen tidak ditemukan atau berada di luar cakupan jurusan Anda.';
-            } elseif (!PermintaanDosen::isActiveStatus((string) ($candidateTicket['status'] ?? ''))) {
-                $errors['general'] = 'Tiket Permintaan Dosen sudah berstatus final (' . $candidateTicket['status'] . ') dan tidak dapat diproses ulang.';
-            } elseif (PermintaanDosen::hasActiveLinkedDocument($candidateTicket)) {
-                $errors['general'] = 'Tiket Permintaan Dosen ini sudah tertaut ke dokumen resmi yang sedang diproses.';
+            $resolvedTicket = $this->resolveProcessableRequestTicket($fromRequestId, (array) ($ctx['jurusan_unit_ids'] ?? []));
+            if ($resolvedTicket['ticket'] !== null) {
+                $linkedTicket = $resolvedTicket['ticket'];
             } else {
-                $linkedTicket = $candidateTicket;
+                $errors['general'] = $resolvedTicket['error'] ?? 'Tiket Permintaan Dosen tidak valid.';
             }
         }
 
         $documentTypes = $this->model->documentTypes($ctx['doc_type_unit_ids']);
-        $typeById      = [];
-        foreach ($documentTypes as $type) {
-            $typeById[(int) $type['id']] = $type;
-        }
-        $isLainnyaTicket = $linkedTicket !== null
-            && (string) ($linkedTicket['document_type_code'] ?? '') === DocumentType::CODE_LAINNYA;
-        if ($isLainnyaTicket) {
+        if ($this->isLainnyaRequestTicket($linkedTicket)) {
             $lainnyaEntry = $this->findSystemLainnyaEntry();
             if ($lainnyaEntry !== null) {
-                $typeById[(int) $lainnyaEntry['id']] = $lainnyaEntry;
+                $documentTypes = $this->prependSystemLainnyaType($documentTypes, $lainnyaEntry);
             }
+        }
+        $typeById = [];
+        foreach ($documentTypes as $type) {
+            $typeById[(int) $type['id']] = $type;
         }
         if ($typeId <= 0) {
             $errors['document_type_id'] = 'Jenis dokumen wajib dipilih.';
@@ -850,6 +812,71 @@ class SubmissionController extends Controller {
             $markers[] = '{{qr_verifikasi}}';
         }
         return array_values(array_unique($markers));
+    }
+
+    /**
+     * Memeriksa kelayakan Tiket Permintaan Dosen (dalam cakupan jurusan, berstatus aktif,
+     * dan belum tertaut ke dokumen resmi aktif).
+     *
+     * @param int[] $jurusanUnitIds
+     * @return array{ticket:?array<string,mixed>, error:?string}
+     */
+    private function resolveProcessableRequestTicket(int $fromRequestId, array $jurusanUnitIds): array {
+        if ($fromRequestId <= 0) {
+            return ['ticket' => null, 'error' => null];
+        }
+        $candidateTicket = (new PermintaanDosen())->getDetail($fromRequestId, $jurusanUnitIds);
+        if ($candidateTicket === null) {
+            return [
+                'ticket' => null,
+                'error'  => 'Tiket Permintaan Dosen tidak ditemukan atau berada di luar cakupan jurusan Anda.',
+            ];
+        }
+        if (!PermintaanDosen::isActiveStatus((string) ($candidateTicket['status'] ?? ''))) {
+            return [
+                'ticket' => null,
+                'error'  => 'Tiket Permintaan Dosen sudah berstatus final (' . $candidateTicket['status'] . ') dan tidak dapat diproses ulang.',
+            ];
+        }
+        if (PermintaanDosen::hasActiveLinkedDocument($candidateTicket)) {
+            return [
+                'ticket' => null,
+                'error'  => 'Tiket Permintaan Dosen ini sudah tertaut ke dokumen resmi yang sedang diproses.',
+            ];
+        }
+        return ['ticket' => $candidateTicket, 'error' => null];
+    }
+
+    /**
+     * Menentukan apakah Tiket Permintaan Dosen bertipe `Lainnya` (baik melalui
+     * kode sistem `SYS-LAINNYA` maupun `document_type_category = 'Lainnya'`).
+     *
+     * @param array<string,mixed>|null $ticket
+     */
+    private function isLainnyaRequestTicket(?array $ticket): bool {
+        if ($ticket === null) {
+            return false;
+        }
+        if ((string) ($ticket['document_type_code'] ?? '') === DocumentType::CODE_LAINNYA) {
+            return true;
+        }
+        return strcasecmp(trim((string) ($ticket['document_type_category'] ?? '')), 'Lainnya') === 0;
+    }
+
+    /**
+     * @param array<int, array<string,mixed>> $documentTypes
+     * @param array<string,mixed> $lainnyaEntry
+     * @return array<int, array<string,mixed>>
+     */
+    private function prependSystemLainnyaType(array $documentTypes, array $lainnyaEntry): array {
+        $lainnyaId = (int) $lainnyaEntry['id'];
+        foreach ($documentTypes as $existingType) {
+            if ((int) $existingType['id'] === $lainnyaId) {
+                return $documentTypes;
+            }
+        }
+        array_unshift($documentTypes, $lainnyaEntry);
+        return $documentTypes;
     }
 
     /**
