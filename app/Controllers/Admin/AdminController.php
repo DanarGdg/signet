@@ -175,7 +175,7 @@ class AdminController extends Controller {
         }
 
         if (!in_array($status, ['semua', 'aktif', 'nonaktif'], true)) {
-            $status = 'nonaktif';
+            $status = 'semua';
         }
         if (!in_array($role, ['semua', 'mahasiswa', 'dosen', 'staff_tu', 'master_admin'], true)) {
             $role = 'semua';
