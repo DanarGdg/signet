@@ -15,19 +15,32 @@ $currentStatus = strtolower((string) ($item['status'] ?? 'baru'));
 $isSentDirectly = !empty($item['is_sent_without_official']);
 $isCompleted = ($currentStatus === 'selesai');
 $isCompletedOfficial = $isCompleted && !$isSentDirectly;
+$isRejectedByStaff = \App\Models\PermintaanDosen::isRejectedByStaff($item);
+$isCancelledByDosen = \App\Models\PermintaanDosen::isCancelledByDosen($item);
+$hasActiveLinkedDoc = \App\Models\PermintaanDosen::hasActiveLinkedDocument($item);
 $isFinal = \App\Models\PermintaanDosen::isFinalStatus($currentStatus);
 $code = $item['request_code'] ?? '-';
 $title = $item['title'] ?? '-';
-$category = $item['document_type_category'] ?? ($item['document_type_name'] ?? 'Umum');
+$rawCategory = trim((string) ($item['document_type_category'] ?? ($item['document_type_name'] ?? 'Umum')));
+$categoryLabelMap = [
+    'langsung_dosen'       => 'Langsung ke Dosen',
+    'tanda_tangan_mandiri' => 'Tanda Tangan Mandiri',
+    'pejabat'              => 'Penandatanganan Pejabat',
+];
+$category = $categoryLabelMap[strtolower($rawCategory)] ?? $rawCategory;
+$dedupUnitPhrase = static function (string $value): string {
+    $cleaned = preg_replace('/\b(Jurusan|Program\s+Studi|Prodi)\s+\1\b/i', '$1', trim($value));
+    return $cleaned !== null ? $cleaned : trim($value);
+};
 $requesterName = $item['requester_name'] ?? '-';
-$requesterUnit = $item['requester_unit'] ?? '-';
+$requesterUnit = $dedupUnitPhrase((string) ($item['requester_unit'] ?? '-'));
 $staffName = $item['assigned_staff_name'] ?? '-';
 $recipient = $item['target_recipient'] ?? '-';
 $purpose = $item['purpose'] ?? '-';
 $activityDate = !empty($item['activity_date']) ? format_indo_date((string) $item['activity_date'], false, true) : '-';
 $neededBy = !empty($item['needed_by']) ? format_indo_date((string) $item['needed_by'], false, true) : '-';
 $neededByRemainingText = '';
-if (!empty($item['needed_by'])) {
+if (!$isFinal && !empty($item['needed_by'])) {
     $tzJakarta = new DateTimeZone('Asia/Jakarta');
     $targetDt = (new DateTimeImmutable((string) $item['needed_by'], $tzJakarta))->setTime(0, 0);
     $todayDt = new DateTimeImmutable('today', $tzJakarta);
@@ -40,7 +53,7 @@ if (!empty($item['needed_by'])) {
         $neededByRemainingText = $daysLeft . ' hari lagi';
     }
 }
-$directedTo = $item['directed_to'] ?? '-';
+$directedTo = $dedupUnitPhrase((string) ($item['directed_to'] ?? '-'));
 $signerRole = $item['signer_role'] ?? '-';
 $requesterNote = $item['requester_note'] ?? null;
 $createdAt = !empty($item['created_at']) ? format_indo_date((string) $item['created_at'], true, true) . ' WIB' : '-';
@@ -60,6 +73,17 @@ if (!empty($cleanParts[0])) $initials .= strtoupper($cleanParts[0][0]);
 if (!empty($cleanParts[1])) $initials .= strtoupper($cleanParts[1][0]);
 if (empty($initials)) $initials = 'D';
 
+$staffUnitId = (int) ($staffUnitId ?? 0);
+$targetUnitId = (int) ($item['target_academic_unit_id'] ?? 0);
+$isCrossUnitTicket = ($staffUnitId > 0 && $targetUnitId > 0 && $targetUnitId !== $staffUnitId);
+$targetUnitNameRaw = trim((string) ($item['target_unit_name'] ?? ''));
+$targetUnitTypeRaw = trim((string) ($item['target_unit_type'] ?? 'prodi'));
+$targetUnitDisplay = $dedupUnitPhrase(
+    $targetUnitNameRaw !== ''
+        ? format_unit_label($targetUnitNameRaw, $targetUnitTypeRaw === 'jurusan' ? 'Jurusan' : 'Program Studi')
+        : trim((string) ($item['directed_to'] ?? 'unit lain'))
+);
+
 $attachments = $item['attachments'] ?? [];
 ?>
 
@@ -78,7 +102,11 @@ $attachments = $item['attachments'] ?? [];
                     'diproses'      => ['label' => 'Diproses',      'bg' => '#E6F4F8', 'color' => '#0C7D9E', 'border' => '#BAE6FD'],
                     'menunggu_info' => ['label' => 'Menunggu Info', 'bg' => '#FFF7ED', 'color' => '#C2410C', 'border' => '#FFEDD5'],
                     'selesai'       => ['label' => 'Selesai',       'bg' => '#ECFDF5', 'color' => '#059669', 'border' => '#A7F3D0'],
-                    'dialihkan'     => ['label' => 'Dialihkan',     'bg' => '#FEF2F2', 'color' => '#DC2626', 'border' => '#FECACA'],
+                    'ditolak'       => ['label' => 'Ditolak',       'bg' => '#FEF2F2', 'color' => '#DC2626', 'border' => '#FECACA'],
+                    'dibatalkan'    => ['label' => 'Dibatalkan',    'bg' => '#F1F5F9', 'color' => '#475569', 'border' => '#CBD5E1'],
+                    'dialihkan'     => $isRejectedByStaff
+                        ? ['label' => 'Ditolak',    'bg' => '#FEF2F2', 'color' => '#DC2626', 'border' => '#FECACA']
+                        : ['label' => 'Dibatalkan', 'bg' => '#F1F5F9', 'color' => '#475569', 'border' => '#CBD5E1'],
                 ];
                 $badge = $statusConfig[$currentStatus] ?? ['label' => ucfirst($currentStatus), 'bg' => '#F1F5F9', 'color' => '#475569', 'border' => '#CBD5E1'];
                 ?>
@@ -95,6 +123,23 @@ $attachments = $item['attachments'] ?? [];
             </a>
         </div>
     </div>
+
+    <!-- Banner Penanda Tiket Lintas-Unit (ADR-0013 & ADR-0018) -->
+    <?php if ($isCrossUnitTicket): ?>
+        <div data-cross-unit-banner="1" style="background: #EFF6FF; border: 1px solid #BFDBFE; border-radius: 6px; padding: 14px 18px; margin-bottom: 20px; display: flex; align-items: flex-start; gap: 12px;">
+            <div style="color: #1D4ED8; flex-shrink: 0; margin-top: 1px;">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <circle cx="12" cy="12" r="10"></circle>
+                    <line x1="12" y1="16" x2="12" y2="12"></line>
+                    <line x1="12" y1="8" x2="12.01" y2="8"></line>
+                </svg>
+            </div>
+            <div style="font-size: 13px; color: #1E3A8A; line-height: 1.5;">
+                <strong style="font-weight: 700;">Tiket Lintas Unit dalam Satu Jurusan:</strong>
+                Permintaan ini ditujukan ke <strong><?= e($targetUnitDisplay) ?></strong>. Anda tetap dapat menindaklanjuti atau membantu pemrosesan tiket ini karena masih berada dalam cakupan jurusan induk yang sama.
+            </div>
+        </div>
+    <?php endif; ?>
 
     <!-- Main 2-Column Grid Layout -->
     <div class="layout-two-col">
@@ -202,9 +247,8 @@ $attachments = $item['attachments'] ?? [];
                         </div>
                     <?php endif; ?>
 
-                    <!-- Alasan Pembatalan / Pengalihan -->
-                    <?php if (!empty($item['cancel_reason']) || ($item['status'] ?? '') === 'dialihkan'): ?>
-                        <?php $isRejectedByStaff = !empty($item['assigned_staff_id']); ?>
+                    <!-- Alasan Penolakan / Pembatalan -->
+                    <?php if (!empty($item['cancel_reason']) || $isRejectedByStaff || $isCancelledByDosen): ?>
                         <div style="background: #FEF2F2; border: 1px solid #FECACA; border-radius: 6px; padding: 14px 16px; margin-top: 6px;">
                             <div style="display: flex; align-items: center; gap: 8px; color: #DC2626; font-size: 13px; font-weight: 600; margin-bottom: 6px;">
                                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -313,13 +357,13 @@ $attachments = $item['attachments'] ?? [];
                                 &#10003;
                             </div>
                             <div style="font-size: 13px; font-weight: 700; color: #1E293B;">Terkirim ke dosen</div>
-                            <div style="font-size: 12px; color: #64748B; margin-top: 2px;">Dikirim langsung, tanpa tanda tangan pejabat</div>
+                            <div style="font-size: 12px; color: #64748B; margin-top: 2px;">Berkas diserahkan ke dosen</div>
                             <div style="font-size: 11px; color: #94A3B8; margin-top: 1px;"><?= e($sentDate ?? '-') ?></div>
                         </div>
 
                     <?php elseif ($isCompletedOfficial): ?>
                         <!-- 4 Steps: All checked (Selesai melalui jalur Dokumen Resmi — ADR-0007) -->
-                        <?php $completedOfficialDate = !empty($item['updated_at']) ? date('j F Y', strtotime((string) $item['updated_at'])) : ($sentDate ?? '-'); ?>
+                        <?php $completedOfficialDate = !empty($item['updated_at']) ? format_indo_date((string) $item['updated_at'], false, false) : ($sentDate ?? '-'); ?>
                         <div style="position: relative; margin-bottom: 24px;">
                             <div style="position: absolute; left: -28px; top: 0; width: 22px; height: 22px; border-radius: 50%; background: #0C7D9E; color: #FFFFFF; display: flex; align-items: center; justify-content: center; font-size: 11px;">
                                 &#10003;
@@ -355,7 +399,7 @@ $attachments = $item['attachments'] ?? [];
                         </div>
 
                     <?php else: ?>
-                        <!-- 4 Steps: In progress / Dialihkan -->
+                        <!-- 4 Steps: Baru / Diproses / Ditolak / Dibatalkan -->
                         <!-- Step 1: Diminta (Done) -->
                         <div style="position: relative; margin-bottom: 24px;">
                             <div style="position: absolute; left: -28px; top: 0; width: 22px; height: 22px; border-radius: 50%; background: #0C7D9E; color: #FFFFFF; display: flex; align-items: center; justify-content: center; font-size: 11px;">
@@ -366,19 +410,46 @@ $attachments = $item['attachments'] ?? [];
                             <div style="font-size: 11px; color: #94A3B8; margin-top: 1px;"><?= e($createdAtStep) ?></div>
                         </div>
 
-                        <!-- Step 2: Diproses TU (Current) -->
+                        <!-- Step 2: Diproses TU -->
                         <div style="position: relative; margin-bottom: 24px;">
-                            <div style="position: absolute; left: -28px; top: 0; width: 22px; height: 22px; border-radius: 50%; background: #FFFFFF; border: 4px solid #0C7D9E; display: flex; align-items: center; justify-content: center; box-sizing: border-box;">
-                                <div style="width: 6px; height: 6px; border-radius: 50%; background: #F59E0B;"></div>
-                            </div>
-                            <div style="font-size: 13px; font-weight: 700; color: #1E293B;">Diproses TU</div>
-                            <div style="font-size: 12px; color: #64748B; margin-top: 2px;"><?= e($staffName) ?></div>
-                            <div style="font-size: 11px; color: #94A3B8; margin-top: 1px;"><?= $currentStatus === 'dialihkan' ? 'Dialihkan / Ditolak' : 'Menunggu' ?></div>
+                            <?php if ($currentStatus === 'diproses' && !$hasActiveLinkedDoc): ?>
+                                <div data-step-diproses-active="1" style="position: absolute; left: -28px; top: 0; width: 22px; height: 22px; border-radius: 50%; background: #FFFFFF; border: 4px solid #0C7D9E; display: flex; align-items: center; justify-content: center; box-sizing: border-box;">
+                                    <div style="width: 6px; height: 6px; border-radius: 50%; background: #F59E0B;"></div>
+                                </div>
+                                <div style="font-size: 13px; font-weight: 700; color: #1E293B;">Diproses TU</div>
+                                <div style="font-size: 12px; color: #64748B; margin-top: 2px;"><?= e($staffName) ?></div>
+                                <div style="font-size: 11px; color: #94A3B8; margin-top: 1px;">Sedang diproses</div>
+                            <?php elseif ($currentStatus === 'diproses' && $hasActiveLinkedDoc): ?>
+                                <div style="position: absolute; left: -28px; top: 0; width: 22px; height: 22px; border-radius: 50%; background: #0C7D9E; color: #FFFFFF; display: flex; align-items: center; justify-content: center; font-size: 11px;">
+                                    &#10003;
+                                </div>
+                                <div style="font-size: 13px; font-weight: 700; color: #1E293B;">Diproses TU</div>
+                                <div style="font-size: 12px; color: #64748B; margin-top: 2px;"><?= e($staffName) ?></div>
+                            <?php elseif ($isRejectedByStaff || $isCancelledByDosen): ?>
+                                <div style="position: absolute; left: -28px; top: 0; width: 22px; height: 22px; border-radius: 50%; background: #FEE2E2; border: 2px solid #DC2626; color: #DC2626; display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 700; box-sizing: border-box;">
+                                    &times;
+                                </div>
+                                <div style="font-size: 13px; font-weight: 700; color: #1E293B;">Diproses TU</div>
+                                <div style="font-size: 12px; color: #64748B; margin-top: 2px;"><?= e($staffName) ?></div>
+                                <div style="font-size: 11px; color: #DC2626; margin-top: 1px;"><?= $isRejectedByStaff ? 'Ditolak oleh Staff TU' : 'Dibatalkan oleh Dosen' ?></div>
+                            <?php else: ?>
+                                <div style="position: absolute; left: -28px; top: 0; width: 22px; height: 22px; border-radius: 50%; background: #FFFFFF; border: 2px solid #CBD5E1; box-sizing: border-box;"></div>
+                                <div style="font-size: 13px; font-weight: 500; color: #64748B;">Diproses TU</div>
+                                <?php if ($staffName !== '-'): ?>
+                                    <div style="font-size: 12px; color: #64748B; margin-top: 2px;"><?= e($staffName) ?></div>
+                                <?php endif; ?>
+                                <div style="font-size: 11px; color: #94A3B8; margin-top: 1px;">Menunggu penanganan</div>
+                            <?php endif; ?>
                         </div>
 
                         <!-- Step 3: Surat diajukan -->
                         <div style="position: relative; margin-bottom: 24px;">
-                            <?php if (!empty($item['related_document'])): ?>
+                            <?php if (!empty($item['related_document']) && $hasActiveLinkedDoc): ?>
+                                <div style="position: absolute; left: -28px; top: 0; width: 22px; height: 22px; border-radius: 50%; background: #FFFFFF; border: 4px solid #0C7D9E; display: flex; align-items: center; justify-content: center; box-sizing: border-box;">
+                                    <div style="width: 6px; height: 6px; border-radius: 50%; background: #F59E0B;"></div>
+                                </div>
+                                <div style="font-size: 13px; font-weight: 700; color: #1E293B;">Surat diajukan</div>
+                            <?php elseif (!empty($item['related_document'])): ?>
                                 <div style="position: absolute; left: -28px; top: 0; width: 22px; height: 22px; border-radius: 50%; background: #0C7D9E; color: #FFFFFF; display: flex; align-items: center; justify-content: center; font-size: 11px;">
                                     &#10003;
                                 </div>
@@ -478,17 +549,45 @@ $attachments = $item['attachments'] ?? [];
                         Tiket ini telah selesai melalui pengesahan dokumen resmi sehingga tindakan pemrosesan ulang dinonaktifkan.
                     </p>
                 </div>
-            <?php elseif ($currentStatus === 'dialihkan'): ?>
-                <!-- Status Dialihkan / Ditolak -->
+            <?php elseif ($isRejectedByStaff || $isCancelledByDosen): ?>
+                <!-- Status Ditolak / Dibatalkan -->
                 <div style="background: #FFFFFF; border: 1px solid #FECACA; border-radius: 6px; padding: 24px; box-shadow: 0px 1px 2px rgba(0, 0, 0, 0.05);">
-                    <h2 style="font-size: 16px; font-weight: 700; color: #DC2626; margin: 0 0 12px 0;">Permintaan Dialihkan / Ditolak</h2>
+                    <h2 style="font-size: 16px; font-weight: 700; color: #DC2626; margin: 0 0 12px 0;">
+                        <?= $isRejectedByStaff ? 'Permintaan Ditolak' : 'Permintaan Dibatalkan' ?>
+                    </h2>
                     <p style="font-size: 13px; color: #7F1D1D; margin: 0 0 12px 0; line-height: 1.5;">
-                        Tiket ini telah dialihkan atau dibatalkan sehingga tindakan pemrosesan dinonaktifkan.
+                        <?= $isRejectedByStaff
+                            ? 'Tiket ini telah ditolak oleh Staff TU sehingga tindakan pemrosesan dinonaktifkan.'
+                            : 'Tiket ini telah dibatalkan oleh dosen pemohon sehingga tindakan pemrosesan dinonaktifkan.' ?>
                     </p>
                     <?php if (!empty($item['cancel_reason'])): ?>
                         <div style="background: #FEF2F2; border: 1px solid #FECACA; border-radius: 4px; padding: 10px 12px; font-size: 12px; color: #991B1B; line-height: 1.4;">
                             <strong>Alasan:</strong> <?= e($item['cancel_reason']) ?>
                         </div>
+                    <?php endif; ?>
+                </div>
+            <?php elseif ($currentStatus === 'diproses' && $hasActiveLinkedDoc): ?>
+                <!-- Ringkasan Status Sedang Diproses (Terkunci selama Dokumen Resmi aktif) -->
+                <?php
+                $linkedDocId = (int) ($item['related_document']['id'] ?? ($item['related_document_id'] ?? 0));
+                $linkedDocCode = trim((string) ($item['related_document']['submission_code'] ?? ($item['related_submission_code'] ?? '')));
+                ?>
+                <div style="background: #FFFFFF; border: 1px solid #BAE6FD; border-radius: 6px; padding: 24px; box-shadow: 0px 1px 2px rgba(0, 0, 0, 0.05);">
+                    <h2 style="font-size: 16px; font-weight: 700; color: #0C7D9E; margin: 0 0 12px 0;">Sedang Diproses</h2>
+                    <div style="margin-bottom: 12px;">
+                        <span style="display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 4px; font-size: 11px; font-weight: 600; background: #E6F4F8; color: #0C7D9E; border: 1px solid #BAE6FD;">
+                            <span>Dokumen Resmi Aktif<?= $linkedDocCode !== '' ? ' · ' . e($linkedDocCode) : '' ?></span>
+                        </span>
+                    </div>
+                    <p style="font-size: 13px; color: #475569; margin: 0 0 16px 0; line-height: 1.5;">
+                        Tiket ini sedang diproses melalui pengajuan dokumen resmi. Seluruh tombol tindakan dikunci hingga dokumen resmi selesai disahkan atau dibatalkan/ditarik.
+                    </p>
+                    <?php if ($linkedDocId > 0): ?>
+                        <a href="<?= e(base_url('/staff/pengajuan/' . $linkedDocId)) ?>"
+                           style="display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; padding: 10px 16px; background: #0C7D9E; color: #FFFFFF; font-size: 13px; font-weight: 600; border-radius: 4px; text-decoration: none; box-sizing: border-box;">
+                            <span>Lihat Detail Dokumen Resmi</span>
+                            <span>&rarr;</span>
+                        </a>
                     <?php endif; ?>
                 </div>
             <?php else: ?>
@@ -538,6 +637,7 @@ $attachments = $item['attachments'] ?? [];
                 </div>
             <?php endif; ?>
 
+            <?php if (!$isSentDirectly): ?>
             <!-- Card 3: Surat Terkait (Figma Frame #300:18308) -->
             <div style="background: #FFFFFF; border: 1px solid #DDE3EC; border-radius: 6px; padding: 24px; box-shadow: 0px 1px 2px rgba(0, 0, 0, 0.05);">
                 <h2 style="font-size: 16px; font-weight: 700; color: #1E293B; margin: 0 0 16px 0;">Surat terkait</h2>
@@ -581,10 +681,6 @@ $attachments = $item['attachments'] ?? [];
                             </a>
                         </div>
                     </div>
-                <?php elseif ($isSentDirectly): ?>
-                    <p style="font-size: 13px; color: #64748B; margin: 0; line-height: 1.5;">
-                        Tidak ada pengajuan resmi terkait. Surat telah dikirim langsung ke dosen tanpa proses tanda tangan pejabat.
-                    </p>
                 <?php else: ?>
                     <div style="display: flex; flex-direction: column; align-items: center; text-align: center; padding: 12px 0;">
                         <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#94A3B8" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="margin-bottom: 8px;">
@@ -597,11 +693,12 @@ $attachments = $item['attachments'] ?? [];
                     </div>
                 <?php endif; ?>
             </div>
+            <?php endif; ?>
         </div>
     </div>
 </div>
 
-<?php if (!$isFinal): ?>
+<?php if (!$isFinal && !($currentStatus === 'diproses' && $hasActiveLinkedDoc)): ?>
 <!-- Modal: Kirim Langsung ke Dosen (Foto 4 / Figma Frame #300:18378) -->
 <div id="sendModal" class="modal-overlay" style="display: none; position: fixed; inset: 0; background: rgba(15, 23, 42, 0.5); z-index: 1000; align-items: center; justify-content: center; padding: 16px;">
     <div class="modal-dialog" style="background: #FFFFFF; border-radius: 8px; width: 520px; max-width: 100%; box-shadow: 0 20px 25px -5px rgba(0,0,0,0.1), 0 10px 10px -5px rgba(0,0,0,0.04);">
@@ -744,7 +841,7 @@ $attachments = $item['attachments'] ?? [];
             <?= csrf_field() ?>
             <div class="modal-body" style="padding: 24px; display: flex; flex-direction: column; gap: 16px;">
                 <p style="font-size: 13px; color: #475569; margin: 0; line-height: 1.5;">
-                    Permintaan tiket <strong><?= e($code) ?></strong> akan dialihkan statusnya menjadi ditolak. Dosen pemohon akan menerima notifikasi in-app mengenai alasan penolakan ini.
+                    Permintaan tiket <strong><?= e($code) ?></strong> akan ditandai sebagai ditolak. Dosen pemohon akan menerima notifikasi di sistem mengenai alasan penolakan ini.
                 </p>
                 <div>
                     <label for="rejectReason" style="display: block; font-size: 12px; font-weight: 600; color: #475569; margin-bottom: 8px;">
@@ -761,7 +858,7 @@ $attachments = $item['attachments'] ?? [];
                 </button>
                 <button type="submit"
                         style="display: inline-flex; align-items: center; gap: 8px; padding: 9px 18px; background: #DC2626; color: #FFFFFF; border: none; font-size: 13px; font-weight: 600; border-radius: 4px; cursor: pointer; font-family: inherit; transition: background 0.15s;">
-                    <span>Tolak & Alihkan</span>
+                    <span>Tolak Permintaan</span>
                 </button>
             </div>
         </form>

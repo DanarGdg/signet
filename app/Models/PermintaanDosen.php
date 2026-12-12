@@ -46,7 +46,8 @@ class PermintaanDosen extends Model {
         string $tab = 'semua_aktif',
         ?string $search = null,
         ?string $docType = null,
-        ?array $jurusanUnitIds = null
+        ?array $jurusanUnitIds = null,
+        ?int $targetUnitId = null
     ): array {
         $tab = self::normalizeTab($tab);
         $where = ' WHERE 1=1';
@@ -55,6 +56,15 @@ class PermintaanDosen extends Model {
         $scopeSql = $this->buildJurusanScopeSql($jurusanUnitIds, $params, 'l');
         if ($scopeSql !== null) {
             $where .= $scopeSql;
+        }
+
+        if ($targetUnitId !== null) {
+            if ($targetUnitId > 0) {
+                $where .= ' AND COALESCE(pd.target_academic_unit_id, l.academic_unit_id) = :target_unit_id';
+                $params['target_unit_id'] = $targetUnitId;
+            } else {
+                $where .= ' AND 1=0';
+            }
         }
 
         if ($tab === 'semua_aktif') {
@@ -67,10 +77,12 @@ class PermintaanDosen extends Model {
 
         if ($search !== null && trim($search) !== '') {
             $escaped = '%' . addcslashes(trim($search), '%_\\') . '%';
-            $where .= ' AND (pd.title ILIKE :search1 OR pd.request_code ILIKE :search2 OR l.name ILIKE :search3)';
+            $where .= ' AND (pd.title ILIKE :search1 OR pd.request_code ILIKE :search2 OR l.name ILIKE :search3 OR pd.target_recipient ILIKE :search4 OR pd.purpose ILIKE :search5)';
             $params['search1'] = $escaped;
             $params['search2'] = $escaped;
             $params['search3'] = $escaped;
+            $params['search4'] = $escaped;
+            $params['search5'] = $escaped;
         }
 
         if ($docType !== null && trim($docType) !== '' && strtolower(trim($docType)) !== 'semua') {
@@ -94,7 +106,38 @@ class PermintaanDosen extends Model {
      *
      * @return array<int, array{id:int, name:string}>
      */
-    public function getAvailableDocumentTypes(): array {
+    public function getAvailableDocumentTypes(?int $jurusanId = null, bool $includeLainnya = false): array {
+        if ($jurusanId !== null && $jurusanId > 0) {
+            $docTypeModel = new DocumentType();
+            $rows = $docTypeModel->getActivePejabatTypesForJurusan($jurusanId);
+            $result = array_map(static fn(array $r): array => [
+                'id'   => (int) $r['id'],
+                'name' => (string) $r['name'],
+            ], $rows);
+
+            if ($includeLainnya) {
+                $lainnya = $docTypeModel->findActiveLainnyaType();
+                if ($lainnya !== null) {
+                    $lainnyaId = (int) $lainnya['id'];
+                    $exists = false;
+                    foreach ($result as $item) {
+                        if ($item['id'] === $lainnyaId) {
+                            $exists = true;
+                            break;
+                        }
+                    }
+                    if (!$exists) {
+                        $result[] = [
+                            'id'   => $lainnyaId,
+                            'name' => 'Lainnya',
+                        ];
+                    }
+                }
+            }
+
+            return $result;
+        }
+
         $hiddenCodes = DocumentType::HIDDEN_SYSTEM_CODES;
         $placeholders = implode(', ', array_fill(0, count($hiddenCodes), '?'));
         $sql = "
@@ -126,9 +169,10 @@ class PermintaanDosen extends Model {
         string $tab = 'semua_aktif',
         ?string $search = null,
         ?string $docType = null,
-        ?array $jurusanUnitIds = null
+        ?array $jurusanUnitIds = null,
+        ?int $targetUnitId = null
     ): int {
-        $filter = $this->buildListWhere($tab, $search, $docType, $jurusanUnitIds);
+        $filter = $this->buildListWhere($tab, $search, $docType, $jurusanUnitIds, $targetUnitId);
         $sql = "
             SELECT COUNT(*)
             FROM {$this->table} pd
@@ -379,7 +423,8 @@ class PermintaanDosen extends Model {
         ?string $docType = null,
         array|int|null $jurusanUnitIdsOrLimit = null,
         ?int $limitOrOffset = null,
-        int $offset = 0
+        int $offset = 0,
+        ?int $targetUnitId = null
     ): array {
         if (is_int($jurusanUnitIdsOrLimit)) {
             $jurusanUnitIds = null;
@@ -389,7 +434,7 @@ class PermintaanDosen extends Model {
             $jurusanUnitIds = $jurusanUnitIdsOrLimit;
             $limit = $limitOrOffset;
         }
-        $filter = $this->buildListWhere($tab, $search, $docType, $jurusanUnitIds);
+        $filter = $this->buildListWhere($tab, $search, $docType, $jurusanUnitIds, $targetUnitId);
         $sql = "
             SELECT 
                 pd.id,
@@ -400,6 +445,9 @@ class PermintaanDosen extends Model {
                 l.name AS requester_name,
                 l.nip AS requester_nip,
                 au.name AS requester_unit,
+                pd.target_academic_unit_id,
+                COALESCE(target_au.name, au.name) AS target_unit_name,
+                COALESCE(target_au.type, au.type) AS target_unit_type,
                 pd.target_recipient,
                 pd.purpose,
                 pd.activity_date,
@@ -424,18 +472,10 @@ class PermintaanDosen extends Model {
             JOIN document_types dt ON pd.document_type_id = dt.id
             JOIN lecturers l ON pd.requester_id = l.user_id
             LEFT JOIN academic_units au ON l.academic_unit_id = au.id
+            LEFT JOIN academic_units target_au ON pd.target_academic_unit_id = target_au.id
             LEFT JOIN staff st ON pd.assigned_staff_id = st.user_id
             {$filter['where']}
-            ORDER BY CASE pd.status
-                WHEN 'baru' THEN 1
-                WHEN 'diproses' THEN 2
-                WHEN 'menunggu_info' THEN 3
-                WHEN 'selesai' THEN 4
-                WHEN 'ditolak' THEN 5
-                WHEN 'dibatalkan' THEN 6
-                WHEN 'dialihkan' THEN 7
-                ELSE 8
-            END, pd.created_at ASC
+            ORDER BY pd.needed_by ASC NULLS LAST, pd.created_at ASC
         ";
 
         if ($limit !== null && $limit > 0) {
@@ -452,9 +492,17 @@ class PermintaanDosen extends Model {
      *
      * @param int[]|null $jurusanUnitIds Cakupan unit Jurusan induk Staff TU (null = tanpa filter unit)
      */
-    public function getCounts(?array $jurusanUnitIds = null): array {
+    public function getCounts(?array $jurusanUnitIds = null, ?int $targetUnitId = null): array {
         $params = [];
         $scopeSql = $this->buildJurusanScopeSql($jurusanUnitIds, $params, 'l') ?? '';
+        if ($targetUnitId !== null) {
+            if ($targetUnitId > 0) {
+                $scopeSql .= ' AND COALESCE(pd.target_academic_unit_id, l.academic_unit_id) = :target_unit_id';
+                $params['target_unit_id'] = $targetUnitId;
+            } else {
+                $scopeSql .= ' AND 1=0';
+            }
+        }
         $activeSql = self::activeStatusesSql();
 
         $sql = "
@@ -528,6 +576,8 @@ class PermintaanDosen extends Model {
                 l.name AS requester_name,
                 l.nip AS requester_nip,
                 au.name AS requester_unit,
+                target_au.name AS target_unit_name,
+                target_au.type AS target_unit_type,
                 st.name AS assigned_staff_name,
                 NULLIF(rd.letter_number, '') AS document_number,
                 NULLIF(rd.submission_code, '') AS related_submission_code
@@ -535,6 +585,7 @@ class PermintaanDosen extends Model {
             JOIN document_types dt ON pd.document_type_id = dt.id
             JOIN lecturers l ON pd.requester_id = l.user_id
             LEFT JOIN academic_units au ON l.academic_unit_id = au.id
+            LEFT JOIN academic_units target_au ON pd.target_academic_unit_id = target_au.id
             LEFT JOIN staff st ON pd.assigned_staff_id = st.user_id
             LEFT JOIN documents rd ON pd.related_document_id = rd.id
             WHERE {$whereClause}
@@ -625,7 +676,7 @@ class PermintaanDosen extends Model {
             $sql .= " AND (pd.status = 'dibatalkan' OR (pd.status = 'dialihkan' AND pd.assigned_staff_id IS NULL))";
         }
 
-        if (!empty($search)) {
+        if ($search !== null && trim($search) !== '') {
             $escaped = '%' . addcslashes(trim($search), '%_\\') . '%';
             $sql .= " AND (pd.title ILIKE :search1 OR pd.request_code ILIKE :search2)";
             $params['search1'] = $escaped;
@@ -843,38 +894,47 @@ class PermintaanDosen extends Model {
     /**
      * Membatalkan permohonan dinas dosen (hanya jika berstatus 'baru')
      */
-    public function cancelRequest(int $id, int $userId, string $reason = 'Dibatalkan oleh dosen pemohon'): bool {
+    public function cancelRequest(int $id, int $userId, string $reason = ''): bool {
         $checkStmt = $this->db->prepare("SELECT id, request_code, status FROM {$this->table} WHERE id = :id AND requester_id = :uid LIMIT 1");
         $checkStmt->execute(['id' => $id, 'uid' => $userId]);
         $row = $checkStmt->fetch(PDO::FETCH_ASSOC);
 
-        if (!$row || ($row['status'] ?? '') !== 'baru') {
+        if (!$row || ($row['status'] ?? '') !== self::STATUS_BARU) {
             return false;
+        }
+
+        $cleanReason = trim($reason);
+        if ($cleanReason === '') {
+            $cleanReason = 'Dibatalkan oleh dosen pemohon';
         }
 
         $sql = "
             UPDATE {$this->table}
-            SET status = 'dialihkan',
+            SET status = :status,
                 cancel_reason = :reason,
                 updated_at = NOW()
-            WHERE id = :id AND requester_id = :uid AND status = 'baru'
+            WHERE id = :id AND requester_id = :uid AND status = :baru
         ";
         $stmt = $this->db->prepare($sql);
         $ok = $stmt->execute([
-            'reason' => $reason,
+            'status' => self::STATUS_DIBATALKAN,
+            'reason' => $cleanReason,
             'id'     => $id,
             'uid'    => $userId,
+            'baru'   => self::STATUS_BARU,
         ]);
 
-        if ($ok) {
-            $auditSql = "INSERT INTO audit_logs (user_id, document_id, action, description) VALUES (:uid, NULL, 'CANCEL_LECTURER_REQUEST', :desc)";
-            $this->db->prepare($auditSql)->execute([
-                'uid'  => $userId,
-                'desc' => "Dosen membatalkan tiket permohonan surat " . ($row['request_code'] ?? (string)$id),
-            ]);
+        if (!$ok || $stmt->rowCount() <= 0) {
+            return false;
         }
 
-        return $ok;
+        $auditSql = "INSERT INTO audit_logs (user_id, document_id, action, description) VALUES (:uid, NULL, 'CANCEL_LECTURER_REQUEST', :desc)";
+        $this->db->prepare($auditSql)->execute([
+            'uid'  => $userId,
+            'desc' => "Dosen membatalkan tiket permohonan surat " . ($row['request_code'] ?? (string) $id),
+        ]);
+
+        return true;
     }
 
     /**
@@ -969,7 +1029,7 @@ class PermintaanDosen extends Model {
 
         try {
             $ticket = $this->lockAuthorizedActiveTicket($id, $jurusanUnitIds);
-            if ($ticket === null) {
+            if ($ticket === null || self::hasActiveLinkedDocument($ticket)) {
                 if (!$isNested && $this->db->inTransaction()) {
                     $this->db->rollBack();
                 }
@@ -1054,7 +1114,7 @@ class PermintaanDosen extends Model {
 
         try {
             $ticket = $this->lockAuthorizedActiveTicket($id, $jurusanUnitIds);
-            if ($ticket === null) {
+            if ($ticket === null || self::hasActiveLinkedDocument($ticket)) {
                 if (!$isNested && $this->db->inTransaction()) {
                     $this->db->rollBack();
                 }
@@ -1067,7 +1127,7 @@ class PermintaanDosen extends Model {
 
             $sql = "
                 UPDATE {$this->table}
-                SET status = 'dialihkan',
+                SET status = 'ditolak',
                     assigned_staff_id = :staff_id,
                     cancel_reason = :reason,
                     updated_at = NOW()
@@ -1089,12 +1149,12 @@ class PermintaanDosen extends Model {
                 return false;
             }
 
-            // Notifikasi in-app ke dosen pemohon
+            // Notifikasi ke dosen pemohon
             $notifSql = "INSERT INTO notifications (user_id, document_id, title, message) VALUES (:uid, NULL, :title, :msg)";
             $this->db->prepare($notifSql)->execute([
                 'uid'   => $requesterId,
-                'title' => 'Permintaan Surat Dialihkan / Ditolak',
-                'msg'   => "Permintaan surat '{$ticket['title']}' ({$ticket['request_code']}) ditolak oleh Staff TU dengan alasan: {$reason}",
+                'title' => 'Tiket Permintaan Dosen Ditolak',
+                'msg'   => "Tiket Permintaan Dosen '{$ticket['title']}' ({$ticket['request_code']}) ditolak oleh Staff TU dengan alasan: {$reason}",
             ]);
 
             // Audit log Staff TU

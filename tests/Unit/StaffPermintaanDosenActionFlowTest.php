@@ -156,7 +156,7 @@ class StaffPermintaanDosenActionFlowTest {
     }
 
     /**
-     * 4. Memastikan aksi penolakan tiket memutasi status menjadi dialihkan dan menerbitkan notifikasi
+     * 4. Memastikan aksi penolakan tiket memutasi status menjadi ditolak dan menerbitkan notifikasi
      */
     public function testRejectPermintaanDosenUpdatesStatusAndCreatesNotification(): void {
         // Buat tiket uji sementara
@@ -183,8 +183,8 @@ class StaffPermintaanDosenActionFlowTest {
         $stmt->execute(['id' => $ticketId]);
         $row = $stmt->fetch(PDO::FETCH_ASSOC);
 
-        if ($row['status'] !== 'dialihkan') {
-            throw new RuntimeException("Status tiket tidak berubah menjadi 'dialihkan'. Ditemukan: " . ($row['status'] ?? 'null'));
+        if ($row['status'] !== 'ditolak') {
+            throw new RuntimeException("Status tiket tidak berubah menjadi 'ditolak'. Ditemukan: " . ($row['status'] ?? 'null'));
         }
 
         if (!str_contains((string)$row['cancel_reason'], $reason)) {

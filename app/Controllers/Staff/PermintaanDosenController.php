@@ -76,7 +76,15 @@ class PermintaanDosenController extends Controller {
         if ($user === null) {
             return;
         }
-        $jurusanUnitIds = $this->resolveStaffJurusanUnitIds((int) $user['id']);
+        $staffCtx = $this->staffSubmissionModel->staffContext((int) ($user['id'] ?? 0));
+        $jurusanUnitIds = $staffCtx !== null
+            ? array_values(array_unique(array_filter(
+                array_map('intval', (array) ($staffCtx['jurusan_unit_ids'] ?? [])),
+                static fn(int $id): bool => $id > 0
+            )))
+            : [];
+        $staffUnitId = (int) ($staffCtx['unit_id'] ?? 0);
+        $jurusanId = (int) ($staffCtx['jurusan_id'] ?? 0);
 
         $tab = PermintaanDosen::normalizeTab((string) $request->input('tab', 'semua_aktif'));
         $search = trim((string) $request->input('search', ''));
@@ -84,20 +92,28 @@ class PermintaanDosenController extends Controller {
         if ($docType === '') {
             $docType = 'semua';
         }
+        $scopeParam = strtolower(trim((string) $request->input('scope', 'mine')));
+        $scope = $scopeParam === 'jurusan' ? 'jurusan' : 'mine';
+        $targetUnitId = $scope === 'mine' ? $staffUnitId : null;
 
         $page = max(1, (int) $request->input('page', 1));
         $perPage = 10;
 
-        $totalItems = $this->requestModel->countList($tab, $search, $docType, $jurusanUnitIds);
+        $totalItems = $this->requestModel->countList($tab, $search, $docType, $jurusanUnitIds, $targetUnitId);
         $totalPages = max(1, (int) ceil($totalItems / $perPage));
         $page = min($page, $totalPages);
         $offset = ($page - 1) * $perPage;
 
-        $requests = $this->requestModel->getList($tab, $search, $docType, $jurusanUnitIds, $perPage, $offset);
-        $counts = $this->requestModel->getCounts($jurusanUnitIds);
-        $documentTypes = $this->requestModel->getAvailableDocumentTypes();
+        $requests = $this->requestModel->getList($tab, $search, $docType, $jurusanUnitIds, $perPage, $offset, $targetUnitId);
+        $counts = $this->requestModel->getCounts($jurusanUnitIds, $targetUnitId);
+        $scopeCounts = [
+            'mine'    => $this->requestModel->countList($tab, $search, $docType, $jurusanUnitIds, $staffUnitId),
+            'jurusan' => $this->requestModel->countList($tab, $search, $docType, $jurusanUnitIds, null),
+        ];
+        $documentTypes = $jurusanId > 0
+            ? $this->requestModel->getAvailableDocumentTypes($jurusanId, true)
+            : [];
 
-        $staffCtx = $this->staffSubmissionModel->staffContext((int) ($user['id'] ?? 0));
         $unitName = trim((string) ($staffCtx['unit_name'] ?? ''));
         $unitType = trim((string) ($staffCtx['unit_type'] ?? 'prodi'));
         $targetUnitLabel = $unitName !== ''
@@ -108,8 +124,10 @@ class PermintaanDosenController extends Controller {
             'title'           => 'Permintaan Dosen',
             'requests'        => $requests,
             'counts'          => $counts,
+            'scopeCounts'     => $scopeCounts,
             'documentTypes'   => $documentTypes,
             'targetUnitLabel' => $targetUnitLabel,
+            'scope'           => $scope,
             'tab'             => $tab,
             'search'          => $search,
             'docType'         => $docType,
@@ -138,16 +156,38 @@ class PermintaanDosenController extends Controller {
             return;
         }
 
+        $staffCtx = $this->staffSubmissionModel->staffContext((int) $user['id']);
+        $staffUnitId = (int) ($staffCtx['unit_id'] ?? 0);
+
         $this->render('staff.permintaan-dosen.detail', [
             'title'       => 'Detail Permintaan Dosen',
             'item'        => $item,
             'requestId'   => (string) $item['id'],
+            'staffUnitId' => $staffUnitId,
             'user'        => $user,
             'breadcrumbs' => [
                 ['label' => 'Permintaan Dosen', 'url' => '/staff/permintaan-dosen'],
                 ['label' => 'Detail Permintaan'],
             ],
         ], 'staff');
+    }
+
+    /**
+     * Memastikan tiket masih dapat dimutasi (belum final dan tidak memiliki dokumen resmi aktif).
+     */
+    private function guardMutableTicket(array $ticket, string $verb): bool {
+        $numericId = (int) $ticket['id'];
+        if (PermintaanDosen::isFinalStatus((string) ($ticket['status'] ?? ''))) {
+            Flash::set('danger', 'Tiket Permintaan Dosen sudah berstatus final (' . $ticket['status'] . ') sehingga tidak dapat ' . $verb . '.');
+            $this->redirect('/staff/permintaan-dosen/' . $numericId);
+            return false;
+        }
+        if (PermintaanDosen::hasActiveLinkedDocument($ticket)) {
+            Flash::set('danger', 'Tiket Permintaan Dosen sedang memiliki dokumen resmi aktif sehingga tidak dapat ' . $verb . '.');
+            $this->redirect('/staff/permintaan-dosen/' . $numericId);
+            return false;
+        }
+        return true;
     }
 
     /**
@@ -167,10 +207,7 @@ class PermintaanDosenController extends Controller {
             return;
         }
         $numericId = (int) $ticket['id'];
-
-        if (PermintaanDosen::isFinalStatus((string) ($ticket['status'] ?? ''))) {
-            Flash::set('danger', 'Tiket Permintaan Dosen sudah berstatus final (' . $ticket['status'] . ') sehingga tidak dapat dikirim ulang.');
-            $this->redirect('/staff/permintaan-dosen/' . $numericId);
+        if (!$this->guardMutableTicket($ticket, 'dikirim langsung')) {
             return;
         }
 
@@ -194,7 +231,7 @@ class PermintaanDosenController extends Controller {
 
         if (!$ok) {
             FileUpload::deleteStoredFile((string) $upload['rel_path']);
-            Flash::set('danger', 'Tiket Permintaan Dosen tidak dapat diproses karena sudah berstatus final atau berada di luar cakupan jurusan Anda.');
+            Flash::set('danger', 'Tiket Permintaan Dosen tidak dapat diproses karena sudah berstatus final, memiliki dokumen resmi aktif, atau berada di luar cakupan jurusan Anda.');
             $this->redirect('/staff/permintaan-dosen/' . $numericId);
             return;
         }
@@ -349,7 +386,7 @@ class PermintaanDosenController extends Controller {
     }
 
     /**
-     * Menolak/mengalihkan tiket permintaan dosen
+     * Menolak tiket permintaan dosen
      */
     public function reject(Request $request, Response $response, string $id): void {
         $user = $this->requireAuthenticatedRole($request, $response, 'staff_tu');
@@ -364,10 +401,7 @@ class PermintaanDosenController extends Controller {
             return;
         }
         $numericId = (int) $ticket['id'];
-
-        if (PermintaanDosen::isFinalStatus((string) ($ticket['status'] ?? ''))) {
-            Flash::set('danger', 'Tiket Permintaan Dosen sudah berstatus final (' . $ticket['status'] . ') sehingga tidak dapat ditolak lagi.');
-            $this->redirect('/staff/permintaan-dosen/' . $numericId);
+        if (!$this->guardMutableTicket($ticket, 'ditolak')) {
             return;
         }
 
@@ -380,12 +414,12 @@ class PermintaanDosenController extends Controller {
 
         $ok = $this->requestModel->rejectRequest($numericId, $reason, $userId, $jurusanUnitIds);
         if (!$ok) {
-            Flash::set('danger', 'Tiket Permintaan Dosen tidak dapat ditolak karena sudah berstatus final atau berada di luar cakupan jurusan Anda.');
+            Flash::set('danger', 'Tiket Permintaan Dosen tidak dapat ditolak karena sudah berstatus final, memiliki dokumen resmi aktif, atau berada di luar cakupan jurusan Anda.');
             $this->redirect('/staff/permintaan-dosen/' . $numericId);
             return;
         }
 
-        Flash::set('success', 'Permintaan surat berhasil ditolak dan dialihkan.');
+        Flash::set('success', 'Tiket Permintaan Dosen berhasil ditolak.');
         $this->redirect('/staff/permintaan-dosen/' . $numericId);
     }
 }

@@ -343,10 +343,10 @@ PHP);
         if (str_contains($html, 'Ditujukan ke: Admin Prodi')) {
             throw new RuntimeException('Label "Ditujukan ke" masih hardcoded "Admin Prodi".');
         }
-        if (!str_contains($html, 'Ditujukan ke: Staff TU Jurusan TIK')) {
-            throw new RuntimeException('Label "Ditujukan ke" harus menampilkan unit aktual.');
+        if (!str_contains($html, 'Unit Saya') || !str_contains($html, 'Semua di Jurusan') || !str_contains($html, 'Staff TU Jurusan TIK')) {
+            throw new RuntimeException('Filter interaktif unit tujuan harus menampilkan "Unit Saya", "Semua di Jurusan", dan label unit aktual.');
         }
-        if (!str_contains($html, 'dari 15 dokumen') || !str_contains($html, 'page=1')) {
+        if (!str_contains($html, 'dari 15 permintaan') || !str_contains($html, 'page=1')) {
             throw new RuntimeException('Paginasi nyata tidak ter-render pada view index Permintaan Dosen.');
         }
     }
@@ -382,8 +382,21 @@ PHP);
         if (str_contains($htmlRejectedByTu, '7 hari lagi')) {
             throw new RuntimeException('detail.php masih menampilkan hardcoded "7 hari lagi".');
         }
-        if (!str_contains($htmlRejectedByTu, '3 hari lagi')) {
-            throw new RuntimeException('detail.php harus menghitung sisa hari needed_by secara dinamis (3 hari lagi).');
+        if (str_contains($htmlRejectedByTu, '3 hari lagi')) {
+            throw new RuntimeException('detail.php harus menyembunyikan hitung mundur (3 hari lagi) pada tiket berstatus final.');
+        }
+
+        $htmlActive = $render([
+            'item' => [
+                'id' => 57, 'request_code' => 'PMT-2026-0057', 'title' => 'Surat Tugas Aktif',
+                'status' => 'baru', 'created_at' => '2026-03-10 10:20:00', 'needed_by' => $neededByDate,
+                'requester_name' => 'Dr. Rina', 'requester_unit' => 'TI', 'attachments' => [],
+            ],
+            'requestId' => '57',
+            'user' => ['name' => 'Staff TU'],
+        ]);
+        if (!str_contains($htmlActive, '3 hari lagi')) {
+            throw new RuntimeException('detail.php harus menghitung sisa hari needed_by secara dinamis (3 hari lagi) pada tiket aktif.');
         }
         if (str_contains($htmlRejectedByTu, '5 Nov 2026, 08.40') || str_contains($htmlRejectedByTu, '8 Nov 2026, 09.15')) {
             throw new RuntimeException('detail.php masih menampilkan timestamp stepper hardcoded.');
