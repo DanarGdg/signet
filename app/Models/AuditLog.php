@@ -10,6 +10,7 @@ use PDO;
 
 class AuditLog extends Model {
     protected string $table = 'audit_logs';
+    private const MAX_INT32 = 2147483647;
     private const FLOW_MUTATION_ACTIONS_SQL = "('CUSTOMIZE_APPROVAL_ROUTE', 'customize_approval_route', 'UPDATE_FLOW', 'update_flow', 'WORKFLOW_CHANGE', 'workflow_change', 'FORWARD_DOCUMENT', 'forward_document')";
     private const SETTINGS_ACTION_CONDITION = "(a.action ILIKE 'settings.%' OR a.action ILIKE 'dosen.settings.%' OR a.action ILIKE '%config%' OR a.action ILIKE '%setting%' OR a.action ILIKE '%format%' OR a.action ILIKE '%position%' OR a.action ILIKE '%template%' OR a.action ILIKE '%document_type%' OR UPPER(COALESCE(a.action, '')) IN ('UPDATE_LETTER_FORMAT', 'UPDATE_SLA', 'POSITION_CHANGED', 'CHANGE_POSITION', 'UPDATE_POSITION', 'TEMPLATE_UPDATED'))";
 
@@ -457,11 +458,16 @@ class AuditLog extends Model {
             }
         }
 
-        // 3. Filter Pelaku (utama menggunakan user_id; fallback nama untuk kompatibilitas mundur)
+        // 3. Filter Pelaku (utama menggunakan user_id dengan batas INT32; fallback nama untuk kompatibilitas mundur)
         if ($pelaku !== 'all' && $pelaku !== '') {
-            if (ctype_digit($pelaku) && (int) $pelaku > 0) {
-                $where[] = "a.user_id = :pelaku_uid";
-                $bindings['pelaku_uid'] = (int) $pelaku;
+            if (ctype_digit($pelaku)) {
+                $pelakuUid = (int) $pelaku;
+                if ($pelakuUid > 0 && $pelakuUid <= self::MAX_INT32) {
+                    $where[] = "a.user_id = :pelaku_uid";
+                    $bindings['pelaku_uid'] = $pelakuUid;
+                } else {
+                    $where[] = "1 = 0";
+                }
             } else {
                 $where[] = "COALESCE(st.name, l.name, s.name, adm.name, u.email) = :pelaku";
                 $bindings['pelaku'] = $pelaku;
@@ -840,8 +846,8 @@ class AuditLog extends Model {
             return base_url('/staff/pengajuan/' . $docId);
         }
 
-        // 2. Dokumen pada status Arsip -> /staff/archive?search={code}
-        if (in_array($docStatus, ['signed', 'rejected', 'withdrawn', 'waiting_signature'], true)) {
+        // 2. Dokumen pada status Arsip -> /staff/archive?year=semua&search={code}
+        if (in_array($docStatus, Archive::ARCHIVE_STATUSES, true)) {
             $searchKey = trim((string) ($row['submission_code'] ?? ''));
             if ($searchKey === '') {
                 $searchKey = trim((string) ($row['letter_number'] ?? ''));

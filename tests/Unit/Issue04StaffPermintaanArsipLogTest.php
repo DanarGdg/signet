@@ -949,6 +949,22 @@ PHP);
             $hasUserIdField,
             'getDistinctActors() harus menyertakan user_id untuk setiap pelaku.'
         );
+
+        // 4. Filter pelaku numerik > INT32 tidak boleh memicu SQLSTATE[22003] (harus aman mengembalikan 0 baris)
+        $resOverflow = $auditModel->getFilteredLogs([
+            'tab'       => 'aktivitas',
+            'subtab'    => 'semua',
+            'search'    => '',
+            'periode'   => '30',
+            'pelaku'    => '9999999999999',
+            'page'      => 1,
+            'perPage'   => 10,
+            'unitScope' => $unitScope,
+        ]);
+        $this->assertTrue(
+            (int) $resOverflow['totalFiltered'] === 0,
+            'Filter pelaku numerik > INT32 harus aman mengembalikan 0 baris tanpa galat integer out-of-range.'
+        );
     }
 
     /**

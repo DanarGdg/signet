@@ -985,10 +985,13 @@ class Archive extends Model {
                     $noteText = !empty($noteSource) ? ' · "' . $noteSource . '"' : '';
                     $tuStatus = match ($step['status'] ?? '') {
                         'rejected'    => 'rejected',
-                        'in_progress' => 'current',
+                        'in_progress' => $currentAssigned ? 'pending' : 'current',
                         'pending'     => 'pending',
                         default       => 'done',
                     };
+                    if ($tuStatus === 'current') {
+                        $currentAssigned = true;
+                    }
                     $timeline[] = [
                         'title'  => 'Diperiksa TU',
                         'desc'   => ($step['approver_name'] ?? $formatted['checked_by']) . ' · Pemeriksaan berkas' . $timeText . $noteText,
@@ -1005,7 +1008,7 @@ class Archive extends Model {
                 $stepStatus = match ($step['status']) {
                     'approved'    => 'done',
                     'rejected'    => 'rejected',
-                    'in_progress' => 'current',
+                    'in_progress' => $currentAssigned ? 'pending' : 'current',
                     default       => 'pending',
                 };
 
@@ -1234,7 +1237,7 @@ class Archive extends Model {
                     : ($checkedBy !== '-' ? $checkedBy : 'Staff TU');
                 $cancelledAt = !empty($row['updated_at']) ? self::formatIndoDate((string) $row['updated_at'], false, true) : self::formatIndoDate('now', false, true);
                 if (empty($cancelReason)) {
-                    $cancelReason = 'Ditarik kembali oleh Staff TU.';
+                    $cancelReason = 'Ditarik kembali oleh ' . $cancelledBy . '.';
                 }
             } else {
                 $rej = $preloaded['rejectors'][$docId] ?? null;
