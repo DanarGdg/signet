@@ -112,8 +112,8 @@ $requesterName = $request['requester_name'] ?? ($user['name'] ?? 'Dosen');
                     <!-- Row 1: Jenis Surat -->
                     <div class="minta-surat-kv-row">
                         <span class="minta-surat-kv-label">Jenis surat</span>
-                        <div style="display: flex; align-items: center; gap: 10px; justify-content: flex-end; flex-wrap: wrap;">
-                            <span style="font-size: 16px; font-weight: 500; color: #0B1F3A; text-align: right;">
+                        <div class="minta-surat-kv-value minta-surat-kv-value--inline">
+                            <span class="minta-surat-kv-text">
                                 <?= e($request['document_type_name'] ?? $request['title']) ?>
                             </span>
                             <?php if (!empty($request['document_type_category'])): ?>
@@ -127,7 +127,7 @@ $requesterName = $request['requester_name'] ?? ($user['name'] ?? 'Dosen');
                     <!-- Row 2: Tujuan Surat -->
                     <div class="minta-surat-kv-row">
                         <span class="minta-surat-kv-label">Tujuan surat</span>
-                        <span style="font-size: 16px; font-weight: 500; color: #0B1F3A; text-align: right;">
+                        <span class="minta-surat-kv-value minta-surat-kv-text">
                             <?= e($request['target_recipient'] ?? '-') ?>
                         </span>
                     </div>
@@ -135,7 +135,7 @@ $requesterName = $request['requester_name'] ?? ($user['name'] ?? 'Dosen');
                     <!-- Row 3: Keperluan -->
                     <div class="minta-surat-kv-row minta-surat-kv-row--top">
                         <span class="minta-surat-kv-label" style="padding-top: 2px;">Keperluan</span>
-                        <span style="font-size: 16px; color: #0B1F3A; text-align: right; max-width: 440px; line-height: 1.4;">
+                        <span class="minta-surat-kv-value minta-surat-kv-value--purpose">
                             <?= e($request['purpose'] ?? '-') ?>
                         </span>
                     </div>
@@ -143,7 +143,7 @@ $requesterName = $request['requester_name'] ?? ($user['name'] ?? 'Dosen');
                     <!-- Row 4: Tanggal Kegiatan -->
                     <div class="minta-surat-kv-row">
                         <span class="minta-surat-kv-label">Tanggal kegiatan</span>
-                        <span style="font-size: 16px; font-weight: 500; color: #0B1F3A; text-align: right;">
+                        <span class="minta-surat-kv-value minta-surat-kv-text">
                             <?= !empty($request['activity_date']) ? format_indo_date($request['activity_date'], false, true) : '-' ?>
                         </span>
                     </div>
@@ -151,8 +151,8 @@ $requesterName = $request['requester_name'] ?? ($user['name'] ?? 'Dosen');
                     <!-- Row 5: Dibutuhkan Paling Lambat -->
                     <div class="minta-surat-kv-row">
                         <span class="minta-surat-kv-label">Dibutuhkan paling lambat</span>
-                        <div style="display: flex; flex-direction: column; align-items: flex-end; gap: 2px;">
-                            <span style="font-size: 16px; font-weight: 500; color: #0B1F3A;">
+                        <div class="minta-surat-kv-value minta-surat-kv-value--stack">
+                            <span class="minta-surat-kv-text">
                                 <?= !empty($request['needed_by']) ? format_indo_date($request['needed_by'], false, true) : '-' ?>
                             </span>
                             <?php if (!empty($relativeDaysText)): ?>
@@ -166,7 +166,7 @@ $requesterName = $request['requester_name'] ?? ($user['name'] ?? 'Dosen');
                     <!-- Row 6: Ditujukan Ke -->
                     <div class="minta-surat-kv-row">
                         <span class="minta-surat-kv-label">Ditujukan ke</span>
-                        <span style="font-size: 16px; font-weight: 500; color: #0B1F3A; text-align: right;">
+                        <span class="minta-surat-kv-value minta-surat-kv-text">
                             <?= e(!empty($request['directed_to']) ? $request['directed_to'] : 'Staff TU') ?>
                         </span>
                     </div>
@@ -174,7 +174,7 @@ $requesterName = $request['requester_name'] ?? ($user['name'] ?? 'Dosen');
                     <!-- Row 7: Usulan Penandatangan -->
                     <div class="minta-surat-kv-row minta-surat-kv-row--last">
                         <span class="minta-surat-kv-label">Usulan Penandatangan</span>
-                        <span style="font-size: 16px; color: #334155; text-align: right; <?= str_contains(strtolower($signerRole), 'biar') ? 'font-style: italic; color: #5B6B82;' : 'font-weight: 500;' ?>">
+                        <span class="minta-surat-kv-value<?= str_contains(strtolower($signerRole), 'biar') ? ' minta-surat-kv-value--muted' : ' minta-surat-kv-value--signer' ?>">
                             <?= e($signerRole) ?>
                         </span>
                     </div>
@@ -474,10 +474,10 @@ $requesterName = $request['requester_name'] ?? ($user['name'] ?? 'Dosen');
 
                     <div style="display: flex; flex-direction: column; padding: 16px 0; border-bottom: 1px solid #E6EBF2; gap: 14px;">
                         <!-- Nomor Dokumen + Copy Button (Figma #533:4317) -->
-                        <div style="display: flex; justify-content: space-between; align-items: center;">
+                        <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;">
                             <span style="font-size: 14px; color: #5B6B82;">Nomor dokumen</span>
                             <div style="display: flex; align-items: center; gap: 8px;">
-                                <span id="docNumberText" style="font-family: 'DM Sans', sans-serif; font-size: 16px; font-weight: 500; color: #064559;">
+                                <span id="docNumberText" style="font-family: 'DM Sans', sans-serif; font-size: 16px; font-weight: 500; color: #064559; overflow-wrap: anywhere;">
                                     <?= e($documentNumber) ?>
                                 </span>
                                 <button type="button" onclick="copyDocNumber()" title="Salin nomor dokumen" style="background: none; border: none; padding: 2px 4px; cursor: pointer; color: #5B6B82; display: flex; align-items: center; border-radius: 4px;">
@@ -489,7 +489,7 @@ $requesterName = $request['requester_name'] ?? ($user['name'] ?? 'Dosen');
                         </div>
 
                         <!-- Ditandatangani -->
-                        <div style="display: flex; justify-content: space-between; align-items: center; border-top: 1px solid #E6EBF2; padding-top: 14px;">
+                        <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; border-top: 1px solid #E6EBF2; padding-top: 14px;">
                             <span style="font-size: 14px; color: #5B6B82;">Ditandatangani</span>
                             <span style="font-family: 'DM Sans', sans-serif; font-size: 16px; font-weight: 500; color: #334155;">
                                 <?= e($signedByInfo) ?>
@@ -503,14 +503,14 @@ $requesterName = $request['requester_name'] ?? ($user['name'] ?? 'Dosen');
                         $sentDownloadUrl = base_url('/dosen/minta-surat/' . urlencode((string) $request['id']) . '/download');
                         $sentFileName = $request['sent_file_name'] ?? ('Surat_Sah_' . ($request['request_code'] ?? 'PMT') . '.pdf');
                         ?>
-                        <a href="<?= e($sentDownloadUrl) ?>" download="<?= e($sentFileName) ?>" style="display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; padding: 12px 20px; border-radius: 8px; background: #0C7D9E; color: #FFFFFF; font-family: 'DM Sans', sans-serif; font-size: 16px; font-weight: 600; text-decoration: none; box-shadow: 0 1px 2px rgba(0,0,0,0.05); transition: background-color 0.2s ease;">
+                        <a href="<?= e($sentDownloadUrl) ?>" download="<?= e($sentFileName) ?>" style="display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; box-sizing: border-box; padding: 12px 20px; border-radius: 8px; background: #0C7D9E; color: #FFFFFF; font-family: 'DM Sans', sans-serif; font-size: 16px; font-weight: 600; text-decoration: none; box-shadow: 0 1px 2px rgba(0,0,0,0.05); transition: background-color 0.2s ease;">
                             <svg width="12" height="12" viewBox="0 0 12 12" fill="none" xmlns="http://www.w3.org/2000/svg">
                                 <path d="M6 9L2.25 5.25L3.3 4.1625L5.25 6.1125V0H6.75V6.1125L8.7 4.1625L9.75 5.25L6 9M1.5 12C1.0875 12 0.734375 11.8531 0.440625 11.5594C0.146875 11.2656 0 10.9125 0 10.5V8.25H1.5V10.5H10.5V8.25H12V10.5C12 10.9125 11.8531 11.2656 11.5594 11.5594C11.2656 11.8531 10.9125 12 10.5 12H1.5V12" fill="white"/>
                             </svg>
                             <span>Unduh Surat Sah</span>
                         </a>
 
-                        <a href="<?= base_url('/verification?code=' . urlencode((string) $documentNumber)) ?>" style="display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; padding: 12px 20px; border-radius: 8px; border: 1px solid #0C7D9E; background: #FFFFFF; color: #0C7D9E; font-family: 'DM Sans', sans-serif; font-size: 16px; font-weight: 500; text-decoration: none; transition: background-color 0.2s ease;">
+                        <a href="<?= base_url('/verification?code=' . urlencode((string) $documentNumber)) ?>" style="display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; box-sizing: border-box; padding: 12px 20px; border-radius: 8px; border: 1px solid #0C7D9E; background: #FFFFFF; color: #0C7D9E; font-family: 'DM Sans', sans-serif; font-size: 16px; font-weight: 500; text-decoration: none; transition: background-color 0.2s ease;">
                             <svg width="12" height="15" viewBox="0 0 12 15" fill="none" xmlns="http://www.w3.org/2000/svg">
                                 <path d="M5.2125 10.1625L9.45 5.925L8.38125 4.85625L5.2125 8.025L3.6375 6.45L2.56875 7.51875L5.2125 10.1625M6 15C4.2625 14.5625 2.82812 13.5656 1.69687 12.0094C0.565625 10.4531 0 8.725 0 6.825V2.25L6 0L12 2.25V6.825C12 8.725 11.4344 10.4531 10.3031 12.0094C9.17188 13.5656 7.7375 14.5625 6 15M6 13.425C7.3 13.0125 8.375 12.1875 9.225 10.95C10.075 9.7125 10.5 8.3375 10.5 6.825V3.28125L6 1.59375L1.5 3.28125V6.825C1.5 8.3375 1.925 9.7125 2.775 10.95C3.625 12.1875 4.7 13.0125 6 13.425Z" fill="#0C7D9E"/>
                             </svg>
@@ -609,7 +609,7 @@ $requesterName = $request['requester_name'] ?? ($user['name'] ?? 'Dosen');
                     </div>
 
                     <div style="margin-top: 20px; padding-top: 16px; border-top: 1px solid <?= $terminationCard['divider'] ?>; display: flex; flex-direction: column; align-items: center; gap: 8px;">
-                        <a href="<?= base_url('/dosen/minta-surat/create?reapply=' . urlencode($request['id'])) ?>" style="display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; padding: 12px 16px; border-radius: 4px; background: #0C7D9E; color: #FFFFFF; font-family: 'DM Sans', sans-serif; font-size: 16px; font-weight: 600; text-decoration: none; box-shadow: 0 1px 2px rgba(0,0,0,0.05); transition: background-color 0.2s ease;">
+                        <a href="<?= base_url('/dosen/minta-surat/create?reapply=' . urlencode($request['id'])) ?>" style="display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; box-sizing: border-box; padding: 12px 16px; border-radius: 4px; background: #0C7D9E; color: #FFFFFF; font-family: 'DM Sans', sans-serif; font-size: 16px; font-weight: 600; text-decoration: none; box-shadow: 0 1px 2px rgba(0,0,0,0.05); transition: background-color 0.2s ease;">
                             <svg width="14" height="14" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
                                 <path d="M14 8C14 11.3137 11.3137 14 8 14C4.68629 14 2 11.3137 2 8C2 4.68629 4.68629 2 8 2C10.1508 2 12.0463 3.13113 13.1111 4.84615M13.1111 4.84615V1.5M13.1111 4.84615H9.77778" stroke="white" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
                             </svg>

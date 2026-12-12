@@ -125,7 +125,7 @@ $openPinModalOnLoad = (isset($_GET['modal']) && $_GET['modal'] === 'pin');
                                 </div>
                             </div>
 
-                            <div style="display: flex; align-items: center; gap: 12px; flex-shrink: 0; margin-left: 16px;">
+                            <div class="wizard-file-card-actions">
                                 <button type="button" onclick="document.getElementById('inputPdfFile').click()" style="font-size: 14px; font-weight: 700; color: #0C7D9E; text-decoration: underline; background: none; border: none; cursor: pointer; padding: 0;">
                                     Ganti berkas
                                 </button>
@@ -317,7 +317,7 @@ $openPinModalOnLoad = (isset($_GET['modal']) && $_GET['modal'] === 'pin');
                     <h3 style="font-size: 16px; font-weight: 700; color: #064559; margin: 0;">Detail dokumen</h3>
 
                     <div style="display: flex; flex-direction: column; gap: 12px;">
-                        <div style="border-bottom: 1px solid #F0F3F8; padding-bottom: 11px; display: flex; align-items: center; justify-content: space-between;">
+                        <div class="wizard-detail-row" style="border-bottom: 1px solid #F0F3F8; padding-bottom: 11px; display: flex; align-items: center; justify-content: space-between;">
                             <span style="font-size: 14px; color: #5B6B82;">Nomor dokumen</span>
                             <div style="display: flex; align-items: center; gap: 8px;">
                                 <span id="step4TrackingCode" style="font-size: 14px; font-weight: 700; color: #0B1F3A;"><?= e($trackingCode) ?></span>
@@ -327,12 +327,12 @@ $openPinModalOnLoad = (isset($_GET['modal']) && $_GET['modal'] === 'pin');
                             </div>
                         </div>
 
-                        <div style="border-bottom: 1px solid #F0F3F8; padding-bottom: 11px; display: flex; align-items: center; justify-content: space-between;">
+                        <div class="wizard-detail-row" style="border-bottom: 1px solid #F0F3F8; padding-bottom: 11px; display: flex; align-items: center; justify-content: space-between;">
                             <span style="font-size: 14px; color: #5B6B82;">Ditandatangani</span>
                             <span id="step4SignedAt" style="font-size: 14px; font-weight: 600; color: #0B1F3A;"><?= date('d M Y, H.i') ?> WIB</span>
                         </div>
 
-                        <div style="border-bottom: 1px solid #F0F3F8; padding-bottom: 11px; display: flex; align-items: center; justify-content: space-between;">
+                        <div class="wizard-detail-row" style="border-bottom: 1px solid #F0F3F8; padding-bottom: 11px; display: flex; align-items: center; justify-content: space-between;">
                             <span style="font-size: 14px; color: #5B6B82;">Penandatangan</span>
                             <span style="display: inline-flex; align-items: center; gap: 6px;">
                                 <span style="width: 8px; height: 8px; border-radius: 50%; background: #0C7D9E;"></span>
@@ -340,7 +340,7 @@ $openPinModalOnLoad = (isset($_GET['modal']) && $_GET['modal'] === 'pin');
                             </span>
                         </div>
 
-                        <div style="display: flex; align-items: center; justify-content: space-between;">
+                        <div class="wizard-detail-row" style="display: flex; align-items: center; justify-content: space-between;">
                             <span style="font-size: 14px; color: #5B6B82;">Status</span>
                             <span style="background: #DCFCE7; padding: 4px 12px; border-radius: 9999px; display: inline-flex; align-items: center; gap: 6px;">
                                 <img src="<?= asset('assets/icons/figma_step4_status_check.svg?v=2') ?>" alt="" style="width: 12px; height: 12px; display: block;">

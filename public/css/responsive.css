@@ -147,7 +147,7 @@
         margin-right: auto;
     }
 
-    .content-area:has(.table-responsive, .dosen-dashboard, .staff-table-card, .admin-table, .staff-table, .table-docs, .table-signet, .dpt-table-wrap) {
+    .content-area:has(.table-responsive, .dosen-dashboard, .staff-table-card, .admin-table, .staff-table, .table-docs, .table-signet, .dpt-table-wrap, .dpt-table-scroll) {
         max-width: 1600px;
     }
 }

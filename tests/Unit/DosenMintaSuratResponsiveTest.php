@@ -37,6 +37,8 @@ class DosenMintaSuratResponsiveTest
         assert(str_contains($css, '.minta-surat-sticky-bar'), 'dosen.css must style .minta-surat-sticky-bar');
         assert(str_contains($css, '.minta-surat-detail-tracker'), 'dosen.css must style .minta-surat-detail-tracker');
         assert(str_contains($css, '.minta-surat-kv-row'), 'dosen.css must style .minta-surat-kv-row');
+        assert(str_contains($css, '.minta-surat-kv-value'), 'dosen.css must style .minta-surat-kv-value');
+        assert(str_contains($css, '.minta-surat-search-form'), 'dosen.css must style .minta-surat-search-form');
         assert(!str_contains($css, '!important'), 'dosen.css must not rely on !important');
     }
 
@@ -48,6 +50,10 @@ class DosenMintaSuratResponsiveTest
         assert(str_contains($indexView, 'minta-surat-stepper'), 'index.php must use .minta-surat-stepper');
         assert(str_contains($indexView, 'minta-surat-status-col'), 'index.php must use .minta-surat-status-col');
         assert(str_contains($indexView, 'minta-surat-tabs'), 'index.php must use .minta-surat-tabs');
+        assert(str_contains($indexView, 'minta-surat-tab'), 'index.php must use .minta-surat-tab for status tabs');
+        assert(!str_contains($indexView, 'padding: 12px 20px;'), 'index.php tabs must not hardcode inline padding that overrides responsive CSS');
+        assert(str_contains($indexView, 'minta-surat-search-form'), 'index.php must use .minta-surat-search-form');
+        assert(!str_contains($indexView, 'min-width: 240px;'), 'index.php search input must not hardcode inline min-width: 240px');
     }
 
     public function testCreateViewUsesResponsiveLayoutClasses(): void
@@ -55,6 +61,7 @@ class DosenMintaSuratResponsiveTest
         $createView = file_get_contents(dirname(__DIR__, 2) . '/app/Views/dosen/minta-surat/create.php');
         assert($createView !== false, 'dosen/minta-surat/create.php must exist');
         assert(!str_contains($createView, '@media (max-width: 992px)'), 'create.php must not contain inline responsive @media blocks');
+        assert(!str_contains($createView, '@media (max-width: 1024px)'), 'create.php must not override sticky bar at 1024px (collides with desktop sidebar on 993px-1024px)');
         assert(str_contains($createView, 'minta-surat-sticky-bar'), 'create.php must use .minta-surat-sticky-bar');
         assert(str_contains($createView, 'minta-surat-form-col'), 'create.php must use .minta-surat-form-col');
         assert(str_contains($createView, 'minta-surat-help-col'), 'create.php must use .minta-surat-help-col');
@@ -68,5 +75,7 @@ class DosenMintaSuratResponsiveTest
         assert(str_contains($detailView, 'minta-surat-detail-main'), 'detail.php must use .minta-surat-detail-main');
         assert(str_contains($detailView, 'minta-surat-detail-tracker'), 'detail.php must use .minta-surat-detail-tracker');
         assert(str_contains($detailView, 'minta-surat-kv-row'), 'detail.php must use .minta-surat-kv-row');
+        assert(str_contains($detailView, 'minta-surat-kv-value'), 'detail.php must use .minta-surat-kv-value');
+        assert(!str_contains($detailView, 'text-align: right;'), 'detail.php key-value rows must not inline text-align: right (overrides mobile left alignment)');
     }
 }

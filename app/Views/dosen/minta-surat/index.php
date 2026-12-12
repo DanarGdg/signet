@@ -44,14 +44,14 @@
             ['key' => 'dibatalkan', 'label' => 'Dibatalkan', 'badgeBg' => '#E2E8F0', 'badgeColor' => '#475569'],
         ];
     ?>
-    <div style="display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; flex-wrap: wrap; border-bottom: 1px solid #DDE3EC; padding-bottom: 0;">
-        <div class="minta-surat-tabs" style="border-bottom: none;">
+    <div class="minta-surat-toolbar">
+        <div class="minta-surat-tabs">
             <?php foreach ($tabs as $tabItem): ?>
                 <?php $isActiveTab = ($tab === $tabItem['key']); ?>
                 <a href="<?= base_url('/dosen/minta-surat?tab=' . $tabItem['key'] . $searchQuery) ?>"
-                   style="display: inline-flex; align-items: center; gap: 6px; padding: 12px 20px; font-family: 'DM Sans', sans-serif; font-size: 16px; font-weight: 700; text-decoration: none; border-radius: 4px 4px 0 0; transition: all 0.2s ease; <?= $isActiveTab ? 'background-color: #0C7D9E; color: #FFFFFF;' : 'background-color: transparent; color: #3F484D;' ?>">
+                   class="minta-surat-tab<?= $isActiveTab ? ' is-active' : '' ?>">
                     <span><?= e($tabItem['label']) ?></span>
-                    <span style="font-family: 'DM Sans', sans-serif; font-size: 12px; line-height: 12px; padding: 2px 8px; border-radius: 4px; <?= $isActiveTab ? 'background: rgba(255, 255, 255, 0.2); color: #FFFFFF; font-weight: 600;' : 'background: ' . $tabItem['badgeBg'] . '; color: ' . $tabItem['badgeColor'] . '; font-weight: 400;' ?>">
+                    <span class="minta-surat-tab-badge" style="<?= $isActiveTab ? 'background: rgba(255, 255, 255, 0.2); color: #FFFFFF; font-weight: 600;' : 'background: ' . $tabItem['badgeBg'] . '; color: ' . $tabItem['badgeColor'] . '; font-weight: 400;' ?>">
                         <?= (int) ($counts[$tabItem['key']] ?? 0) ?>
                     </span>
                 </a>
@@ -59,14 +59,14 @@
         </div>
 
         <!-- Form Pencarian -->
-        <form method="GET" action="<?= base_url('/dosen/minta-surat') ?>" style="display: flex; align-items: center; gap: 8px; padding-bottom: 8px;">
+        <form method="GET" action="<?= base_url('/dosen/minta-surat') ?>" class="minta-surat-search-form">
             <input type="hidden" name="tab" value="<?= e($tab) ?>">
-            <input type="search" name="search" value="<?= e($search ?? '') ?>" placeholder="Cari judul, keperluan, penerima, atau kode..." aria-label="Cari tiket permintaan dosen" style="height: 38px; min-width: 240px; padding: 0 12px; border: 1px solid #CBD5E1; border-radius: 4px; font-family: 'DM Sans', sans-serif; font-size: 14px; color: #0B1F3A; background: #FFFFFF;">
-            <button type="submit" style="height: 38px; padding: 0 14px; border: none; border-radius: 4px; background: #0C7D9E; color: #FFFFFF; font-family: 'DM Sans', sans-serif; font-size: 14px; font-weight: 600; cursor: pointer;">
+            <input type="search" name="search" value="<?= e($search ?? '') ?>" placeholder="Cari judul, keperluan, penerima, atau kode..." aria-label="Cari tiket permintaan dosen" class="minta-surat-search-input">
+            <button type="submit" class="minta-surat-search-btn">
                 Cari
             </button>
             <?php if ($hasSearch): ?>
-                <a href="<?= base_url('/dosen/minta-surat?tab=' . urlencode((string) $tab)) ?>" style="height: 38px; display: inline-flex; align-items: center; padding: 0 12px; border: 1px solid #CBD5E1; border-radius: 4px; background: #FFFFFF; color: #475569; font-family: 'DM Sans', sans-serif; font-size: 14px; text-decoration: none;">
+                <a href="<?= base_url('/dosen/minta-surat?tab=' . urlencode((string) $tab)) ?>" class="minta-surat-search-reset">
                     Reset
                 </a>
             <?php endif; ?>

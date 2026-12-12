@@ -118,7 +118,7 @@ include __DIR__ . '/../../components/self-sign-credential-setup.php';
                 </div>
 
                 <!-- Empty State Container -->
-                <div id="unconfiguredRecentState" class="recent-empty-state" style="<?= empty($recentSelfSigned) ? 'display: flex;' : 'display: none;' ?> padding: 64px 32px; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 24px;">
+                <div id="unconfiguredRecentState" class="recent-empty-state" style="<?= empty($recentSelfSigned) ? 'display: flex;' : 'display: none;' ?> flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 24px;">
                     <img src="<?= asset('assets/icons/figma_empty_doc.svg?v=2') ?>" alt="" style="width: 75px; height: 96px; display: block;">
                     <div style="display: flex; flex-direction: column; gap: 8px; align-items: center;">
                         <h3 class="empty-state-title" style="font-size: 20px; font-weight: 600; color: #0B1F3A; margin: 0;">Belum ada dokumen yang ditandatangani.</h3>

@@ -274,7 +274,13 @@
 @media (max-width: 576px) {
     .dpt-page-head { flex-direction: column; align-items: stretch; }
     .dpt-btn-mass-all { width: 100%; }
-    .dpt-select { flex: 1 1 100%; min-width: 0; }
+    .dpt-search { min-width: 0; }
+    .dpt-filter-group { width: 100%; }
+    .dpt-select { flex: 1 1 100%; min-width: 0; width: 100%; }
+    .dpt-sort-box { width: 100%; max-width: 100%; }
+    .dpt-sort-select { flex: 1 1 auto; min-width: 0; width: 100%; }
+    .dpt-group-head { padding: 16px; gap: 12px; }
+    .dpt-btn-mass-group { width: 100%; }
 }
 
 /* ===== Bar Seleksi Massal (Sticky Bottom - Sesuai Figma Frame 485:4570 / Frame 729) ===== */
@@ -1049,6 +1055,9 @@ body.has-selection-bar .content-area {
 }
 
 @media (max-width: 576px) {
+    .dpt-selection-text {
+        white-space: normal;
+    }
     .dpt-modal-pin-boxes {
         gap: 6px;
     }
