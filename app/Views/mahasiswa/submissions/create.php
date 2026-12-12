@@ -7,12 +7,44 @@ $routeSteps     = $routeSteps     ?? [];
 $systemPlaceholders = $systemPlaceholders ?? [];
 $allSigners     = $allSigners     ?? [];
 $assignedStaff  = $assignedStaff  ?? null;
+$proposedFlowOptions = $proposedFlowOptions ?? ['structural_positions' => [], 'lecturers' => []];
 $errors         = $errors         ?? [];
 $oldInput       = $oldInput       ?? [];
 
 $isDocTypeSelected = !empty($selectedType);
-$isDirectDosen     = $isDocTypeSelected && ($selectedType['category'] ?? '') === 'langsung_dosen';
-$isPejabat         = $isDocTypeSelected && ($selectedType['category'] ?? '') === 'pejabat';
+$isLainnya         = $isDocTypeSelected && ((string) $selectedTypeId === 'lainnya');
+$isDirectDosen     = $isDocTypeSelected && !$isLainnya && ($selectedType['category'] ?? '') === 'langsung_dosen';
+$isPejabat         = $isDocTypeSelected && !$isLainnya && ($selectedType['category'] ?? '') === 'pejabat';
+
+$initialProposedFlow = [];
+if ($isLainnya && !empty($oldInput['proposed_flow'])) {
+    $rawFlow = $oldInput['proposed_flow'];
+    $decodedFlow = is_string($rawFlow) ? json_decode($rawFlow, true) : (is_array($rawFlow) ? $rawFlow : []);
+    if (is_array($decodedFlow)) {
+        foreach ($decodedFlow as $entry) {
+            if (!is_array($entry)) {
+                continue;
+            }
+            $entryType = strtolower(trim((string) ($entry['type'] ?? '')));
+            if ($entryType === 'structural' && !empty($entry['position_id'])) {
+                $initialProposedFlow[] = ['type' => 'structural', 'position_id' => (int) $entry['position_id']];
+            } elseif ($entryType === 'dosen' && !empty($entry['user_id'])) {
+                $initialProposedFlow[] = ['type' => 'dosen', 'user_id' => (int) $entry['user_id']];
+            } else {
+                $initialProposedFlow[] = ['type' => ''];
+            }
+        }
+    }
+}
+if ($isLainnya && empty($initialProposedFlow)) {
+    $initialProposedFlow = [['type' => '']];
+}
+
+$staffTuFlowSub = 'Staff TU Program Studi';
+if (!empty($assignedStaff['name'])) {
+    $staffTuFlowSub = (string) $assignedStaff['name'] . "\n"
+        . (!empty($assignedStaff['unit_name']) ? (string) $assignedStaff['unit_name'] : 'Staff TU Program Studi');
+}
 $reviewScope       = (string) ($selectedType['review_scope'] ?? ($isDirectDosen ? 'dosen' : 'prodi'));
 $ownerUnitName     = (string) ($selectedType['academic_unit_name'] ?? '');
 $routeDescription  = match ($reviewScope) {
@@ -317,6 +349,53 @@ $placeholderSteps = [
     .sf-flow-badge--sign { background: #FFEDD5; color: #9A3412; }
     .sf-flow-badge--pending { opacity: 0.5; }
 
+    /* ===== Penyusun Usulan Alur (Lainnya) ===== */
+    .sf-flow-builder { margin-top: 20px; display: flex; flex-direction: column; gap: 12px; }
+    .sf-flow-builder-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+    .sf-flow-builder-note { font-size: 13px; color: var(--text-secondary); margin: 0; line-height: 1.45; }
+    .sf-flow-builder-list { display: flex; flex-direction: column; gap: 10px; }
+    .sf-flow-builder-row {
+        display: flex; align-items: center; gap: 10px; padding: 10px 12px;
+        background: #F8FAFC; border: 1px solid var(--stroke); border-radius: 6px;
+    }
+    .sf-flow-row-badge {
+        display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0;
+    }
+    .sf-flow-row-num {
+        width: 24px; height: 24px; border-radius: 9999px;
+        display: inline-flex; align-items: center; justify-content: center;
+        background: var(--primary); color: #fff; font-size: 12px; font-weight: 700;
+    }
+    .sf-flow-row-marker {
+        padding: 2px 6px; border-radius: 4px; background: #E6F4F8; color: #0C7D9E;
+        font-family: 'IBM Plex Mono', monospace; font-size: 12px; font-weight: 600;
+    }
+    .sf-flow-select {
+        flex: 1; min-width: 0; padding: 9px 12px;
+        border: 1px solid var(--stroke); border-radius: 4px; background: var(--white);
+        font-size: 14px; font-family: var(--font-family); color: var(--text-primary);
+    }
+    .sf-flow-select:focus { border-color: var(--primary); outline: none; }
+    .sf-flow-row-actions { display: flex; align-items: center; gap: 4px; flex-shrink: 0; }
+    .sf-flow-icon-btn {
+        width: 30px; height: 30px; display: inline-flex; align-items: center; justify-content: center;
+        border: 1px solid var(--stroke); border-radius: 4px; background: var(--white);
+        color: var(--text-secondary); cursor: pointer; font-size: 13px; font-weight: 700;
+    }
+    .sf-flow-icon-btn:hover:not(:disabled) { border-color: var(--primary); color: var(--primary); background: #F0F9FC; }
+    .sf-flow-icon-btn--danger:hover:not(:disabled) { border-color: var(--danger); color: var(--danger); background: #FEF2F2; }
+    .sf-flow-icon-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+    .sf-flow-builder-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+    .sf-btn-add-signer {
+        display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px;
+        border: 1px dashed var(--primary); border-radius: 4px; background: #F5FAFC;
+        color: var(--primary); font-size: 14px; font-weight: 600; cursor: pointer; font-family: var(--font-family);
+    }
+    .sf-btn-add-signer:hover:not(:disabled) { background: #E6F4F8; }
+    .sf-btn-add-signer:disabled { opacity: 0.5; cursor: not-allowed; }
+    .sf-flow-count { font-size: 13px; color: var(--text-secondary); font-weight: 600; }
+    .sf-marker-map-list { margin: 8px 0 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
+
     /* ===== Responsif ===== */
     @media (max-width: 992px) {
         .sf-layout { flex-direction: column; align-items: stretch; }
@@ -450,43 +529,139 @@ $placeholderSteps = [
                     <?php endif; ?>
                 </div>
 
-                <!-- Dosen tujuan: tampil hanya untuk kategori langsung_dosen / "Lainnya" -->
-                <div id="dosenTujuanSection"
-                     class="sf-dosen-section"
-                     style="display: <?= $isDirectDosen ? 'block' : 'none' ?>;">
-                    <input type="hidden" name="is_direct_to_signer" id="isDirectSignerInput" value="<?= $isDirectDosen ? '1' : '0' ?>">
-                    <label for="targetSignerInput" class="sf-label">DOSEN TUJUAN</label>
-                    <div class="sf-combo<?= !empty($errors['target_signer_id']) ? ' sf-combo--error' : '' ?>" data-combo>
-                        <svg class="sf-combo-search-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-                        <input type="text"
-                               id="targetSignerInput"
-                               class="sf-combo-input"
-                               autocomplete="off"
-                               role="combobox"
-                               aria-expanded="false"
-                               aria-controls="targetSignerList"
-                               placeholder="Cari atau pilih dosen tujuan...">
-                        <ul class="sf-combo-list" id="targetSignerList" role="listbox" hidden></ul>
-                        <select name="target_signer_id" class="sf-combo-native" tabindex="-1" aria-hidden="true">
-                            <option value="">Pilih dosen tujuan...</option>
-                            <?php foreach ($allSigners as $signer): ?>
-                                <option value="<?= e((string) $signer['id']) ?>"
-                                        data-unit="<?= e((string) ($signer['unit_name'] ?? '')) ?>"
-                                        <?= (isset($oldInput['target_signer_id']) && $oldInput['target_signer_id'] == $signer['id']) ? 'selected' : '' ?>>
-                                    <?= e($signer['name']) ?>
-                                </option>
+                <?php if ($isLainnya): ?>
+                    <!-- Penyusun Usulan Alur: tampil khusus untuk jenis "Lainnya" (1–5 Penandatangan, tanpa Verifikator/ACC) -->
+                    <?php
+                    $structuralPositions = $proposedFlowOptions['structural_positions'] ?? [];
+                    $lecturers = $proposedFlowOptions['lecturers'] ?? [];
+                    ?>
+                    <div id="proposedFlowSection"
+                         class="sf-flow-builder"
+                         data-max-signers="5"
+                         data-staff-sub="<?= e($staffTuFlowSub) ?>">
+                        <input type="hidden" name="proposed_flow" id="proposedFlowInput" value="<?= e(json_encode($initialProposedFlow, JSON_UNESCAPED_UNICODE)) ?>">
+
+                        <div class="sf-flow-builder-head">
+                            <label class="sf-label" style="margin-bottom: 0;">USULAN ALUR PENANDATANGAN</label>
+                            <span class="sf-flow-count" id="proposedFlowCount"><?= count($initialProposedFlow) ?> / 5 penandatangan</span>
+                        </div>
+                        <p class="sf-flow-builder-note">
+                            Diawali pemeriksaan <strong>Staff TU Program Studi</strong>. Susun 1 hingga 5 <strong>Penandatangan</strong> sesuai urutan penandatanganan pada PDF (tanpa langkah Verifikator/ACC).
+                        </p>
+
+                        <div id="proposedFlowList" class="sf-flow-builder-list">
+                            <?php foreach ($initialProposedFlow as $rowIndex => $rowItem):
+                                $selectedVal = '';
+                                if (($rowItem['type'] ?? '') === 'structural' && !empty($rowItem['position_id'])) {
+                                    $selectedVal = 'structural:' . (int) $rowItem['position_id'];
+                                } elseif (($rowItem['type'] ?? '') === 'dosen' && !empty($rowItem['user_id'])) {
+                                    $selectedVal = 'dosen:' . (int) $rowItem['user_id'];
+                                }
+                            ?>
+                                <div class="sf-flow-builder-row" data-flow-row>
+                                    <div class="sf-flow-row-badge">
+                                        <span class="sf-flow-row-num" data-row-num><?= $rowIndex + 1 ?></span>
+                                        <code class="sf-flow-row-marker" data-row-marker>{{ttd_<?= $rowIndex + 1 ?>}}</code>
+                                    </div>
+                                    <select class="sf-flow-select" data-flow-select aria-label="Pilih penandatangan <?= $rowIndex + 1 ?>">
+                                        <option value="">Pilih Jabatan Struktural atau Dosen...</option>
+                                        <?php if (!empty($structuralPositions)): ?>
+                                            <optgroup label="Jabatan Struktural">
+                                                <?php foreach ($structuralPositions as $pos):
+                                                    $optVal = 'structural:' . (int) $pos['position_id'];
+                                                    $pltSuffix = (($pos['status'] ?? '') === 'plt') ? ' (Plt)' : '';
+                                                    $optText = $pos['name'] . $pltSuffix . ' — ' . $pos['holder_name'] . ' (' . $pos['unit_name'] . ')';
+                                                ?>
+                                                    <option value="<?= e($optVal) ?>"
+                                                            data-type="structural"
+                                                            data-position-id="<?= (int) $pos['position_id'] ?>"
+                                                            data-user-id="<?= (int) $pos['approver_user_id'] ?>"
+                                                            data-role-label="<?= e($pos['name']) ?>"
+                                                            data-person-name="<?= e($pos['holder_name']) ?>"
+                                                            <?= $selectedVal === $optVal ? 'selected' : '' ?>>
+                                                        <?= e($optText) ?>
+                                                    </option>
+                                                <?php endforeach; ?>
+                                            </optgroup>
+                                        <?php endif; ?>
+                                        <?php if (!empty($lecturers)): ?>
+                                            <optgroup label="Dosen">
+                                                <?php foreach ($lecturers as $lect):
+                                                    $lectUid = (int) ($lect['user_id'] ?? $lect['id'] ?? 0);
+                                                    $optVal = 'dosen:' . $lectUid;
+                                                    $lectUnit = !empty($lect['unit_name']) ? ' (' . $lect['unit_name'] . ')' : '';
+                                                ?>
+                                                    <option value="<?= e($optVal) ?>"
+                                                            data-type="dosen"
+                                                            data-user-id="<?= $lectUid ?>"
+                                                            data-role-label="Dosen"
+                                                            data-person-name="<?= e($lect['name']) ?>"
+                                                            <?= $selectedVal === $optVal ? 'selected' : '' ?>>
+                                                        <?= e($lect['name'] . $lectUnit) ?>
+                                                    </option>
+                                                <?php endforeach; ?>
+                                            </optgroup>
+                                        <?php endif; ?>
+                                    </select>
+                                    <div class="sf-flow-row-actions">
+                                        <button type="button" class="sf-flow-icon-btn" data-flow-up title="Naikkan urutan" aria-label="Naikkan urutan" <?= $rowIndex === 0 ? 'disabled' : '' ?>>↑</button>
+                                        <button type="button" class="sf-flow-icon-btn" data-flow-down title="Turunkan urutan" aria-label="Turunkan urutan" <?= $rowIndex === count($initialProposedFlow) - 1 ? 'disabled' : '' ?>>↓</button>
+                                        <button type="button" class="sf-flow-icon-btn sf-flow-icon-btn--danger" data-flow-remove title="Hapus penandatangan" aria-label="Hapus penandatangan" <?= count($initialProposedFlow) <= 1 ? 'disabled' : '' ?>>×</button>
+                                    </div>
+                                </div>
                             <?php endforeach; ?>
-                        </select>
-                        <span class="sf-combo-chevron">
-                            <svg width="10" height="6" viewBox="0 0 10 6" fill="none">
-                                <path d="M1 1L5 5L9 1" stroke="#5B6B82" stroke-width="1.5" stroke-linecap="round"/>
-                            </svg>
-                        </span>
+                        </div>
+
+                        <p id="proposedFlowDuplicateAlert" class="sf-error" style="display: none; margin-top: 0;"></p>
+                        <?php if (!empty($errors['proposed_flow'])): ?>
+                            <p class="sf-error" id="proposedFlowError"><?= e($errors['proposed_flow']) ?></p>
+                        <?php endif; ?>
+
+                        <div class="sf-flow-builder-foot">
+                            <button type="button" id="addProposedSignerBtn" class="sf-btn-add-signer" <?= count($initialProposedFlow) >= 5 ? 'disabled' : '' ?>>
+                                + Tambah Penandatangan
+                            </button>
+                        </div>
                     </div>
-                    <?php if (!empty($errors['target_signer_id'])): ?>
-                        <p class="sf-error"><?= e($errors['target_signer_id']) ?></p>
-                    <?php endif; ?>
-                </div>
+                <?php else: ?>
+                    <!-- Dosen tujuan: tampil hanya untuk kategori langsung_dosen bertemplate (mis. ACC-TA) -->
+                    <div id="dosenTujuanSection"
+                         class="sf-dosen-section"
+                         style="display: <?= $isDirectDosen ? 'block' : 'none' ?>;">
+                        <input type="hidden" name="is_direct_to_signer" id="isDirectSignerInput" value="<?= $isDirectDosen ? '1' : '0' ?>">
+                        <label for="targetSignerInput" class="sf-label">DOSEN TUJUAN</label>
+                        <div class="sf-combo<?= !empty($errors['target_signer_id']) ? ' sf-combo--error' : '' ?>" data-combo>
+                            <svg class="sf-combo-search-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                            <input type="text"
+                                   id="targetSignerInput"
+                                   class="sf-combo-input"
+                                   autocomplete="off"
+                                   role="combobox"
+                                   aria-expanded="false"
+                                   aria-controls="targetSignerList"
+                                   placeholder="Cari atau pilih dosen tujuan...">
+                            <ul class="sf-combo-list" id="targetSignerList" role="listbox" hidden></ul>
+                            <select name="target_signer_id" class="sf-combo-native" tabindex="-1" aria-hidden="true">
+                                <option value="">Pilih dosen tujuan...</option>
+                                <?php foreach ($allSigners as $signer): ?>
+                                    <option value="<?= e((string) $signer['id']) ?>"
+                                            data-unit="<?= e((string) ($signer['unit_name'] ?? '')) ?>"
+                                            <?= (isset($oldInput['target_signer_id']) && $oldInput['target_signer_id'] == $signer['id']) ? 'selected' : '' ?>>
+                                        <?= e($signer['name']) ?>
+                                    </option>
+                                <?php endforeach; ?>
+                            </select>
+                            <span class="sf-combo-chevron">
+                                <svg width="10" height="6" viewBox="0 0 10 6" fill="none">
+                                    <path d="M1 1L5 5L9 1" stroke="#5B6B82" stroke-width="1.5" stroke-linecap="round"/>
+                                </svg>
+                            </span>
+                        </div>
+                        <?php if (!empty($errors['target_signer_id'])): ?>
+                            <p class="sf-error"><?= e($errors['target_signer_id']) ?></p>
+                        <?php endif; ?>
+                    </div>
+                <?php endif; ?>
             </section>
 
             <div class="sf-divider"></div>
@@ -498,20 +673,24 @@ $placeholderSteps = [
                     <span class="sf-step-title">Unggah Dokumen</span>
                 </div>
 
-                <?php if ($selectedTypeId === 'lainnya' || $isDirectDosen): ?>
-                    <?php
-                    $isLainnyaType = ($selectedTypeId === 'lainnya');
-                    $guideState = $isLainnyaType ? 'error' : 'pending';
-                    $guideTitle = $isLainnyaType
-                        ? 'Peringatan Pengajuan Bebas Template (Lainnya):'
-                        : 'Panduan Pengajuan Langsung ke Dosen:';
-                    ?>
-                    <div class="sf-marker sf-marker-result" data-state="<?= $guideState ?>"<?= $isLainnyaType ? ' role="alert"' : '' ?> style="display: block; margin-bottom: 12px;">
-                        <strong><?= $guideTitle ?></strong>
+                <?php if ($isLainnya): ?>
+                    <div id="lainnyaMarkerGuide" class="sf-marker sf-marker-result" data-state="pending" style="display: block; margin-bottom: 12px;">
+                        <strong>Panduan Penanda Sistem (Usulan Alur):</strong>
+                        Berkas PDF wajib menyematkan penanda tanda tangan bernomor sesuai urutan <strong>Usulan Alur</strong> di atas:
+                        <ul id="lainnyaMarkerMappingList" class="sf-marker-map-list">
+                            <?php foreach ($initialProposedFlow as $rowIndex => $rowItem): ?>
+                                <li><code>{{ttd_<?= $rowIndex + 1 ?>}}</code> &rarr; Penerima <?= $rowIndex + 1 ?></li>
+                            <?php endforeach; ?>
+                        </ul>
+                        <p style="margin: 8px 0 0; font-size: 13px;">
+                            Penanda <code>{{nomor_surat}}</code> dan <code>{{qr_verifikasi}}</code> bersifat opsional.
+                        </p>
+                    </div>
+                <?php elseif ($isDirectDosen): ?>
+                    <div class="sf-marker sf-marker-result" data-state="pending" style="display: block; margin-bottom: 12px;">
+                        <strong>Panduan Pengajuan Langsung ke Dosen:</strong>
                         Berkas PDF wajib menyematkan penanda sistem <code>{{ttd}}</code> agar tanda tangan dosen dapat dipratinjau dan dibubuhkan.
-                        <?php if ($isLainnyaType): ?>
-                            Penanda <code>{{qr_verifikasi}}</code> bersifat opsional.
-                        <?php elseif (in_array('{{qr_verifikasi}}', $systemPlaceholders, true)): ?>
+                        <?php if (in_array('{{qr_verifikasi}}', $systemPlaceholders, true)): ?>
                             Penanda <code>{{qr_verifikasi}}</code> juga digunakan untuk verifikasi dokumen.
                         <?php endif; ?>
                     </div>
@@ -683,7 +862,7 @@ $placeholderSteps = [
                     <?php endif; ?>
                 </div>
 
-                <div class="sf-flow-steps">
+                <div class="sf-flow-steps"<?= $isLainnya ? ' id="lainnyaFlowSteps"' : '' ?>>
                     <?php if (!$isDocTypeSelected): ?>
                         <!-- State kosong: langkah placeholder -->
                         <?php foreach ($placeholderSteps as $i => $step):
@@ -712,6 +891,48 @@ $placeholderSteps = [
                                 </div>
                             </div>
                         <?php endforeach; ?>
+
+                    <?php elseif ($isLainnya): ?>
+                        <!-- State Lainnya: Diawali Staff TU Program Studi, diikuti Penandatangan usulan, diakhiri Selesai -->
+                        <div class="sf-flow-step">
+                            <div class="sf-flow-axis">
+                                <div class="sf-flow-dot sf-flow-dot--current">
+                                    <div class="sf-flow-dot-core"></div>
+                                </div>
+                                <div class="sf-flow-line"></div>
+                            </div>
+                            <div class="sf-flow-body sf-flow-body--split">
+                                <div>
+                                    <p class="sf-flow-label">Diperiksa TU</p>
+                                    <p class="sf-flow-sub"><?= nl2br(e($staffTuFlowSub)) ?></p>
+                                </div>
+                                <span class="sf-flow-badge">Periksa</span>
+                            </div>
+                        </div>
+                        <?php foreach ($initialProposedFlow as $rowIndex => $rowItem): ?>
+                            <div class="sf-flow-step">
+                                <div class="sf-flow-axis">
+                                    <div class="sf-flow-dot"></div>
+                                    <div class="sf-flow-line"></div>
+                                </div>
+                                <div class="sf-flow-body sf-flow-body--split">
+                                    <div>
+                                        <p class="sf-flow-label sf-flow-label--pending">Penandatangan <?= $rowIndex + 1 ?></p>
+                                        <p class="sf-flow-sub sf-flow-sub--pending">Menunggu pemilihan penerima ({{ttd_<?= $rowIndex + 1 ?>}})</p>
+                                    </div>
+                                    <span class="sf-flow-badge sf-flow-badge--sign sf-flow-badge--pending">Tanda Tangan</span>
+                                </div>
+                            </div>
+                        <?php endforeach; ?>
+                        <div class="sf-flow-step">
+                            <div class="sf-flow-axis">
+                                <div class="sf-flow-dot"></div>
+                            </div>
+                            <div class="sf-flow-body">
+                                <p class="sf-flow-label sf-flow-label--pending">Selesai</p>
+                                <p class="sf-flow-sub sf-flow-sub--pending">Dokumen dapat diunduh resmi</p>
+                            </div>
+                        </div>
 
                     <?php else: ?>
                         <!-- State terisi: langkah sesuai jenis dokumen -->
@@ -934,6 +1155,276 @@ function handleDocTypeChange(select) {
         };
         targetSignerSelect.addEventListener('change', syncDosenFlowSub);
         syncDosenFlowSub();
+    }
+
+    // Penyusun Usulan Alur untuk jenis dokumen "Lainnya"
+    var flowSection = document.getElementById('proposedFlowSection');
+    if (flowSection) {
+        var flowList = document.getElementById('proposedFlowList');
+        var flowInput = document.getElementById('proposedFlowInput');
+        var flowCountEl = document.getElementById('proposedFlowCount');
+        var addSignerBtn = document.getElementById('addProposedSignerBtn');
+        var dupAlert = document.getElementById('proposedFlowDuplicateAlert');
+        var mappingList = document.getElementById('lainnyaMarkerMappingList');
+        var flowStepsContainer = document.getElementById('lainnyaFlowSteps');
+        var maxSigners = parseInt(flowSection.dataset.maxSigners || '5', 10);
+        var staffSub = flowSection.dataset.staffSub || 'Staff TU Program Studi';
+
+        function getRows() {
+            return Array.prototype.slice.call(flowList.querySelectorAll('[data-flow-row]'));
+        }
+
+        function parseSelection(selectEl) {
+            var val = selectEl.value || '';
+            if (!val) {
+                return { value: '', type: '', positionId: 0, userId: 0, roleLabel: '', personName: '', displayText: '' };
+            }
+            var opt = selectEl.options[selectEl.selectedIndex];
+            var type = opt ? (opt.dataset.type || '') : '';
+            var positionId = opt && opt.dataset.positionId ? parseInt(opt.dataset.positionId, 10) : 0;
+            var userId = opt && opt.dataset.userId ? parseInt(opt.dataset.userId, 10) : 0;
+            var roleLabel = opt ? (opt.dataset.roleLabel || '') : '';
+            var personName = opt ? (opt.dataset.personName || '') : '';
+            var displayText = opt ? opt.textContent.trim() : '';
+            return { value: val, type: type, positionId: positionId, userId: userId, roleLabel: roleLabel, personName: personName, displayText: displayText };
+        }
+
+        function syncDuplicateGuards(rows) {
+            var usedPositions = {};
+            var usedUsers = {};
+            var hasDuplicate = false;
+
+            rows.forEach(function (row, idx) {
+                var sel = parseSelection(row.querySelector('[data-flow-select]'));
+                if (sel.type === 'structural' && sel.positionId > 0) {
+                    if (usedPositions[sel.positionId] !== undefined) hasDuplicate = true;
+                    else usedPositions[sel.positionId] = idx;
+                }
+                if (sel.userId > 0) {
+                    if (usedUsers[sel.userId] !== undefined) hasDuplicate = true;
+                    else usedUsers[sel.userId] = idx;
+                }
+            });
+
+            rows.forEach(function (row, idx) {
+                var selectEl = row.querySelector('[data-flow-select]');
+                Array.prototype.slice.call(selectEl.options).forEach(function (opt) {
+                    if (!opt.value) return;
+                    var posId = opt.dataset.positionId ? parseInt(opt.dataset.positionId, 10) : 0;
+                    var usrId = opt.dataset.userId ? parseInt(opt.dataset.userId, 10) : 0;
+                    var takenByOtherPos = posId > 0 && usedPositions[posId] !== undefined && usedPositions[posId] !== idx;
+                    var takenByOtherUser = usrId > 0 && usedUsers[usrId] !== undefined && usedUsers[usrId] !== idx;
+                    opt.disabled = takenByOtherPos || takenByOtherUser;
+                });
+            });
+
+            if (dupAlert) {
+                if (hasDuplicate) {
+                    dupAlert.textContent = 'Jabatan atau personil penandatangan yang sama tidak boleh dipilih lebih dari satu kali.';
+                    dupAlert.style.display = 'block';
+                } else {
+                    dupAlert.textContent = '';
+                    dupAlert.style.display = 'none';
+                }
+            }
+        }
+
+        function renderMarkerGuide(selections) {
+            if (!mappingList) return;
+            mappingList.replaceChildren();
+            selections.forEach(function (sel, idx) {
+                var li = document.createElement('li');
+                var code = document.createElement('code');
+                code.textContent = '{{ttd_' + (idx + 1) + '}}';
+                li.appendChild(code);
+                var label = sel.displayText ? sel.displayText : 'Pilih penerima ' + (idx + 1);
+                li.appendChild(document.createTextNode(' \u2192 ' + label));
+                mappingList.appendChild(li);
+            });
+        }
+
+        function buildFlowStepEl(opts) {
+            var step = document.createElement('div');
+            step.className = 'sf-flow-step';
+
+            var axis = document.createElement('div');
+            axis.className = 'sf-flow-axis';
+            var dot = document.createElement('div');
+            dot.className = 'sf-flow-dot' + (opts.current ? ' sf-flow-dot--current' : '');
+            if (opts.current) {
+                var core = document.createElement('div');
+                core.className = 'sf-flow-dot-core';
+                dot.appendChild(core);
+            }
+            axis.appendChild(dot);
+            if (!opts.isLast) {
+                var line = document.createElement('div');
+                line.className = 'sf-flow-line';
+                axis.appendChild(line);
+            }
+            step.appendChild(axis);
+
+            var body = document.createElement('div');
+            body.className = 'sf-flow-body' + (opts.badge ? ' sf-flow-body--split' : '');
+            var textWrap = document.createElement('div');
+
+            var title = document.createElement('p');
+            title.className = 'sf-flow-label' + (opts.current ? '' : ' sf-flow-label--pending');
+            title.textContent = opts.label;
+            textWrap.appendChild(title);
+
+            var sub = document.createElement('p');
+            sub.className = 'sf-flow-sub' + (opts.current ? '' : ' sf-flow-sub--pending');
+            var subLines = String(opts.sub || '').split('\n');
+            subLines.forEach(function (lineText, lineIdx) {
+                if (lineIdx > 0) sub.appendChild(document.createElement('br'));
+                sub.appendChild(document.createTextNode(lineText));
+            });
+            textWrap.appendChild(sub);
+            body.appendChild(textWrap);
+
+            if (opts.badge) {
+                var badge = document.createElement('span');
+                badge.className = 'sf-flow-badge'
+                    + (opts.badgeSign ? ' sf-flow-badge--sign' : '')
+                    + (opts.current ? '' : ' sf-flow-badge--pending');
+                badge.textContent = opts.badge;
+                body.appendChild(badge);
+            }
+
+            step.appendChild(body);
+            return step;
+        }
+
+        function renderSideFlow(selections) {
+            if (!flowStepsContainer) return;
+            flowStepsContainer.replaceChildren();
+            flowStepsContainer.appendChild(buildFlowStepEl({
+                label: 'Diperiksa TU',
+                sub: staffSub,
+                badge: 'Periksa',
+                current: true,
+                isLast: false
+            }));
+
+            selections.forEach(function (sel, idx) {
+                var order = idx + 1;
+                var marker = '{{ttd_' + order + '}}';
+                var stepLabel = sel.roleLabel
+                    ? 'Penandatangan ' + order + ' (' + sel.roleLabel + ')'
+                    : 'Penandatangan ' + order;
+                var stepSub = sel.personName
+                    ? sel.personName + ' (' + marker + ')'
+                    : 'Menunggu pemilihan penerima (' + marker + ')';
+
+                flowStepsContainer.appendChild(buildFlowStepEl({
+                    label: stepLabel,
+                    sub: stepSub,
+                    badge: 'Tanda Tangan',
+                    badgeSign: true,
+                    current: false,
+                    isLast: false
+                }));
+            });
+
+            flowStepsContainer.appendChild(buildFlowStepEl({
+                label: 'Selesai',
+                sub: 'Dokumen dapat diunduh resmi',
+                current: false,
+                isLast: true
+            }));
+        }
+
+        function syncProposedFlowUI(triggerRevalidate) {
+            var rows = getRows();
+            var selections = [];
+            var payload = [];
+
+            rows.forEach(function (row, idx) {
+                var order = idx + 1;
+                var numEl = row.querySelector('[data-row-num]');
+                var markerEl = row.querySelector('[data-row-marker]');
+                var selectEl = row.querySelector('[data-flow-select]');
+                var upBtn = row.querySelector('[data-flow-up]');
+                var downBtn = row.querySelector('[data-flow-down]');
+                var removeBtn = row.querySelector('[data-flow-remove]');
+
+                if (numEl) numEl.textContent = String(order);
+                if (markerEl) markerEl.textContent = '{{ttd_' + order + '}}';
+                if (selectEl) selectEl.setAttribute('aria-label', 'Pilih penandatangan ' + order);
+                if (upBtn) upBtn.disabled = idx === 0;
+                if (downBtn) downBtn.disabled = idx === rows.length - 1;
+                if (removeBtn) removeBtn.disabled = rows.length <= 1;
+
+                var sel = parseSelection(selectEl);
+                selections.push(sel);
+                if (sel.type === 'structural' && sel.positionId > 0) {
+                    payload.push({ type: 'structural', position_id: sel.positionId });
+                } else if (sel.type === 'dosen' && sel.userId > 0) {
+                    payload.push({ type: 'dosen', user_id: sel.userId });
+                } else {
+                    payload.push({ type: '' });
+                }
+            });
+
+            if (flowInput) {
+                flowInput.value = JSON.stringify(payload);
+            }
+            if (flowCountEl) {
+                flowCountEl.textContent = rows.length + ' / ' + maxSigners + ' penandatangan';
+            }
+            if (addSignerBtn) {
+                addSignerBtn.disabled = rows.length >= maxSigners;
+            }
+
+            syncDuplicateGuards(rows);
+            renderMarkerGuide(selections);
+            renderSideFlow(selections);
+
+            if (triggerRevalidate && typeof window.revalidateSelectedPdfIfAny === 'function') {
+                window.revalidateSelectedPdfIfAny();
+            }
+        }
+
+        flowList.addEventListener('change', function (e) {
+            if (e.target.matches('[data-flow-select]')) {
+                syncProposedFlowUI(true);
+            }
+        });
+
+        flowList.addEventListener('click', function (e) {
+            var row = e.target.closest('[data-flow-row]');
+            if (!row) return;
+            var rows = getRows();
+            var idx = rows.indexOf(row);
+
+            if (e.target.closest('[data-flow-up]') && idx > 0) {
+                flowList.insertBefore(row, rows[idx - 1]);
+                syncProposedFlowUI(true);
+            } else if (e.target.closest('[data-flow-down]') && idx < rows.length - 1) {
+                flowList.insertBefore(rows[idx + 1], row);
+                syncProposedFlowUI(true);
+            } else if (e.target.closest('[data-flow-remove]') && rows.length > 1) {
+                row.remove();
+                syncProposedFlowUI(true);
+            }
+        });
+
+        if (addSignerBtn) {
+            addSignerBtn.addEventListener('click', function () {
+                var rows = getRows();
+                if (rows.length >= maxSigners || rows.length === 0) return;
+                var clone = rows[0].cloneNode(true);
+                var cloneSelect = clone.querySelector('[data-flow-select]');
+                if (cloneSelect) {
+                    cloneSelect.value = '';
+                }
+                flowList.appendChild(clone);
+                syncProposedFlowUI(true);
+            });
+        }
+
+        syncProposedFlowUI(false);
     }
 
     var submissionForm = document.getElementById('submissionForm');

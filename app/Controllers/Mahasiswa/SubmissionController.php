@@ -48,23 +48,29 @@ class SubmissionController extends Controller {
         $assignedStaff     = null;
         $systemPlaceholders = [];
         $activeTemplateId  = null;
+        $proposedFlowOptions = ['structural_positions' => [], 'lecturers' => []];
 
         if ($selectedTypeParam === 'lainnya') {
             $selectedTypeId = 'lainnya';
             $studentUnitName = $this->docTypeModel->getAcademicUnitName($academicUnitId)
                 ?? (string) ($user['academic_unit_name'] ?? 'Unit Akademik Anda');
+            $lainnyaDocType = $this->docTypeModel->findActiveLainnyaType();
             $selectedType = [
                 'id'                 => 'lainnya',
+                'code'               => $lainnyaDocType['code'] ?? DocumentType::CODE_SYS_LAINNYA,
                 'name'               => 'Lainnya',
-                'category'           => 'langsung_dosen',
+                'category'           => $lainnyaDocType['category'] ?? DocumentType::CATEGORY_PEJABAT,
+                'review_scope'       => $lainnyaDocType['review_scope'] ?? DocumentType::REVIEW_SCOPE_PRODI,
                 'academic_unit_name' => $studentUnitName,
             ];
-            $routeSteps = $this->submissionModel->getDefaultRouteStepsForDisplay(0, $selectedType, $academicUnitId);
-            $assignedStaff = null;
-            $systemPlaceholders = $this->docTypeModel->resolveRequiredMarkers([
-                'code' => 'SYS-LAINNYA-DOSEN',
-                'review_scope' => 'dosen',
-            ], $academicUnitId);
+            $assignedStaff = $academicUnitId > 0
+                ? $this->docTypeModel->getStaffByUnit($academicUnitId, 'Admin Prodi')
+                : null;
+            $proposedFlowOptions = $academicUnitId > 0
+                ? (new StudentProposedFlowService())->getRecipientOptions($academicUnitId)
+                : ['structural_positions' => [], 'lecturers' => []];
+            $routeSteps = $this->submissionModel->getDefaultRouteStepsForDisplay(0, $selectedType, $academicUnitId, $assignedStaff);
+            $systemPlaceholders = [];
         } elseif (!empty($selectedTypeParam) && is_numeric($selectedTypeParam)) {
             $selectedTypeId = (int) $selectedTypeParam;
             $selectedType   = $academicUnitId > 0
@@ -112,6 +118,7 @@ class SubmissionController extends Controller {
             'activeTemplateId'   => $activeTemplateId,
             'allSigners'     => $allSigners,
             'assignedStaff'  => $assignedStaff,
+            'proposedFlowOptions' => $proposedFlowOptions,
             'submissionToken' => $submissionToken,
             'user'           => $user,
             'errors'         => Session::get('form_errors', []),

@@ -100,6 +100,13 @@ function renderMarkerResult(payload, state) {
         });
         markerBadge.appendChild(markerList);
     }
+
+    if (payload.has_nomor_surat) {
+        const nomorNotice = document.createElement('p');
+        nomorNotice.style.cssText = 'margin:8px 0 0;font-size:13px;font-weight:600;color:#0C7D9E;';
+        nomorNotice.textContent = 'Penanda {{nomor_surat}} terdeteksi — Staff TU dapat mengisikan nomor surat resmi pada dokumen ini.';
+        markerBadge.appendChild(nomorNotice);
+    }
 }
 
 async function validatePdfMarkers(file, requestId) {
@@ -113,6 +120,10 @@ async function validatePdfMarkers(file, requestId) {
     const data = new FormData();
     data.append('document', file);
     data.append('document_type_id', typeSelect.value);
+    if (typeSelect.value === 'lainnya') {
+        const proposedFlowInput = document.getElementById('proposedFlowInput');
+        data.append('proposed_flow', proposedFlowInput ? proposedFlowInput.value : '[]');
+    }
     const csrfInput = form.querySelector('input[name="_csrf_token"]');
     if (csrfInput) data.append('_csrf_token', csrfInput.value);
 
@@ -208,3 +219,13 @@ function clearFile() {
     if (dropZone) dropZone.style.display = 'flex';
     if (submitBtn) submitBtn.disabled = false;
 }
+
+function revalidateSelectedPdfIfAny() {
+    const fileInput = document.getElementById('fileInput');
+    if (!fileInput || !fileInput.files || fileInput.files.length === 0) return;
+    const file = fileInput.files[0];
+    const requestId = ++uploadValidationRequest;
+    validatePdfMarkers(file, requestId);
+}
+
+window.revalidateSelectedPdfIfAny = revalidateSelectedPdfIfAny;
