@@ -23,12 +23,14 @@ use App\Helpers\SubmissionIdempotency;
  *   POST /submissions/store   → store()
  */
 class SubmissionController extends Controller {
-    private DocumentType $docTypeModel;
-    private Submission   $submissionModel;
+    private DocumentType               $docTypeModel;
+    private Submission                 $submissionModel;
+    private StudentProposedFlowService $proposedFlowService;
 
     public function __construct() {
-        $this->docTypeModel    = new DocumentType();
-        $this->submissionModel = new Submission();
+        $this->docTypeModel        = new DocumentType();
+        $this->submissionModel     = new Submission();
+        $this->proposedFlowService = new StudentProposedFlowService();
     }
 
     // =========================================================================
@@ -57,7 +59,7 @@ class SubmissionController extends Controller {
             $lainnyaDocType = $this->docTypeModel->findActiveLainnyaType();
             $selectedType = [
                 'id'                 => 'lainnya',
-                'code'               => $lainnyaDocType['code'] ?? DocumentType::CODE_SYS_LAINNYA,
+                'code'               => $lainnyaDocType['code'] ?? DocumentType::CODE_LAINNYA,
                 'name'               => 'Lainnya',
                 'category'           => $lainnyaDocType['category'] ?? DocumentType::CATEGORY_PEJABAT,
                 'review_scope'       => $lainnyaDocType['review_scope'] ?? DocumentType::REVIEW_SCOPE_PRODI,
@@ -67,7 +69,7 @@ class SubmissionController extends Controller {
                 ? $this->docTypeModel->getStaffByUnit($academicUnitId, 'Admin Prodi')
                 : null;
             $proposedFlowOptions = $academicUnitId > 0
-                ? (new StudentProposedFlowService())->getRecipientOptions($academicUnitId)
+                ? $this->proposedFlowService->getRecipientOptions($academicUnitId)
                 : ['structural_positions' => [], 'lecturers' => []];
             $routeSteps = $this->submissionModel->getDefaultRouteStepsForDisplay(0, $selectedType, $academicUnitId, $assignedStaff);
             $systemPlaceholders = [];
@@ -428,7 +430,7 @@ class SubmissionController extends Controller {
         }
 
         $proposedEntries = $this->parseProposedFlowInput($rawProposedFlow);
-        $flowResult = (new StudentProposedFlowService())->validateAndBuildRouteSteps($academicUnitId, $proposedEntries);
+        $flowResult = $this->proposedFlowService->validateAndBuildRouteSteps($academicUnitId, $proposedEntries);
         if (!$flowResult['success']) {
             return [
                 'success'   => false,
