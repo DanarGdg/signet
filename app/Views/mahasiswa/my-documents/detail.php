@@ -101,6 +101,9 @@ $rejectedByName = $rejectedStep['actor_name'] ?? ($rejectedStep['holder_name'] ?
 $rejectedAt     = $rejectedStep['acted_at'] ?? $doc['updated_at'] ?? null;
 
 $docNumber = $doc['document_number'] ?? null;
+if ((empty($docNumber) || $docNumber === '-') && $isCompleted) {
+    $docNumber = $doc['code'] ?? $doc['submission_code'] ?? $doc['tracking_number'] ?? null;
+}
 $downloadUrl = $downloadUrl ?? base_url('/my-documents/' . $doc['id'] . '/download');
 ?>
 

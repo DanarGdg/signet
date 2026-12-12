@@ -253,8 +253,13 @@ $thStyle = 'padding: 12px 24px; font-size: 12px; font-weight: 700; color: #64748
                                 </td>
 
                                 <!-- No. Dokumen Sah -->
+                                <?php
+                                    $completedDocNum = (!empty($doc['letter_number']) && $doc['letter_number'] !== '-')
+                                        ? (string) $doc['letter_number']
+                                        : (string) ($doc['tracking_number'] ?? $doc['submission_code'] ?? '-');
+                                ?>
                                 <td style="padding: 18px 24px; min-width: 230px; color: #0B1F3A; font-family: 'IBM Plex Mono', monospace; font-size: 16px; font-weight: 600; white-space: nowrap;">
-                                    <?= e($doc['letter_number'] ?? '-') ?>
+                                    <?= e($completedDocNum) ?>
                                 </td>
 
                                 <!-- Tanggal Pengajuan -->

@@ -125,7 +125,14 @@ if (!function_exists('formatTanggalIndo')) {
                     <tr style="border-bottom: 1px solid #F1F5F9;">
                         <td style="padding: 18px 24px; font-weight: 600; color: #1E293B; font-size: 16px; min-width: 200px;"><?= e($doc['title'] ?? 'Dokumen') ?></td>
                         <td style="padding: 18px 24px; color: #64748B; font-family: monospace; font-size: 16px; white-space: nowrap; min-width: 150px;"><?= e($doc['tracking_number'] ?? '-') ?></td>
-                        <td style="padding: 18px 24px; color: #0B1F3A; font-family: monospace; font-size: 16px; font-weight: 600; white-space: nowrap; min-width: 180px;"><?= !empty($doc['letter_number']) ? e($doc['letter_number']) : '-' ?></td>
+                        <?php
+                            $trackingNum = (string) ($doc['tracking_number'] ?? '-');
+                            $docStatusForNum = (string) ($doc['status'] ?? '');
+                            $validDocNumber = (!empty($doc['letter_number']) && $doc['letter_number'] !== '-')
+                                ? (string) $doc['letter_number']
+                                : (($docStatusForNum === 'signed' && $trackingNum !== '-' && $trackingNum !== '') ? $trackingNum : '-');
+                        ?>
+                        <td style="padding: 18px 24px; color: #0B1F3A; font-family: monospace; font-size: 16px; font-weight: 600; white-space: nowrap; min-width: 180px;"><?= e($validDocNumber) ?></td>
                         <td style="padding: 18px 24px; color: #475569; font-size: 16px; white-space: nowrap; min-width: 150px;"><?= formatTanggalIndo($doc['created_at']) ?></td>
                         <td style="padding: 18px 24px; color: #475569; font-size: 16px; min-width: 150px;"><?= e($doc['assigned_staff_name'] ?? 'Admin Prodi') ?></td>
                         <td style="padding: 18px 24px; color: #475569; font-size: 16px; min-width: 150px;"><?= e($doc['target_signer_name'] ?? 'Kaprodi') ?></td>
