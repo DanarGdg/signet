@@ -47,12 +47,12 @@ class Issue07CrossRoleTemplateCatalogAndStudentPortalTest {
             'testStudentSubmissionValidatesUnitPositiveIncludingLainnyaAndRejectsTandaTanganMandiri',
             'testStudentSubmissionDirectToDosenPredicateMatchesBetweenViewAndStore',
             'testDefaultRouteStepsResolvesGenericDosenAssignedUserAndKetuaJurusanAccurately',
-            'testSelfSignedFiltersOnlySignedAppliesTypeFilterAndShowsActualFileSize',
+            'testTandaTanganMandiriListFiltersOnlySignedAppliesTypeFilterAndShowsActualFileSize',
             'testCompletedCategoryPillsVerifierColumnAndOfficialLetterNumberSearch',
             'testMyDocumentsDropdownScopedToStudentUnitNoDuplicateInProgressTabsAndRealPagination',
             'testStudentDetailDownloadUrlNoInlineNoPreviewAuditLogAndNoDeadWithdrawCode',
-            'testStudentDetailStoppedStepsJurusanLabelWithdrawalInfoDeterministicCompletedAtAndSelfSignBreadcrumb',
-            'testDashboardCompletedMetricExcludesSelfSignedDocuments',
+            'testStudentDetailStoppedStepsJurusanLabelWithdrawalInfoDeterministicCompletedAtAndTandaTanganMandiriBreadcrumb',
+            'testDashboardCompletedMetricExcludesTandaTanganMandiriDocuments',
         ];
 
         foreach ($methods as $method) {
@@ -82,6 +82,20 @@ class Issue07CrossRoleTemplateCatalogAndStudentPortalTest {
             }
             public function redirect(string $url): void {
                 $this->cap = ['redirect' => $url];
+            }
+        };
+    }
+
+    private function createCapturingMyDocumentController(?array &$captured): MyDocumentController {
+        $captured = null;
+        return new class($captured) extends MyDocumentController {
+            private $cap;
+            public function __construct(&$cap) {
+                parent::__construct();
+                $this->cap = &$cap;
+            }
+            public function render(string $view, array $data = [], string $layout = 'app'): void {
+                $this->cap = ['view' => $view, 'data' => $data, 'layout' => $layout];
             }
         };
     }
@@ -449,7 +463,7 @@ class Issue07CrossRoleTemplateCatalogAndStudentPortalTest {
         }
     }
 
-    public function testSelfSignedFiltersOnlySignedAppliesTypeFilterAndShowsActualFileSize(): void {
+    public function testTandaTanganMandiriListFiltersOnlySignedAppliesTypeFilterAndShowsActualFileSize(): void {
         $docModel = new Document();
         $selfSignType = (new DocumentType())->findActiveSelfSignType();
         if ($selfSignType === null) {
@@ -611,16 +625,7 @@ class Issue07CrossRoleTemplateCatalogAndStudentPortalTest {
             Session::set('user', ['id' => 1, 'role' => 'mahasiswa', 'academic_unit_id' => 2]);
 
             $captured = null;
-            $ctrl = new class($captured) extends MyDocumentController {
-                private $cap;
-                public function __construct(&$cap) {
-                    parent::__construct();
-                    $this->cap = &$cap;
-                }
-                public function render(string $view, array $data = [], string $layout = 'app'): void {
-                    $this->cap = ['view' => $view, 'data' => $data, 'layout' => $layout];
-                }
-            };
+            $ctrl = $this->createCapturingMyDocumentController($captured);
 
             foreach (['inProgress', 'completed', 'selfSigned'] as $method) {
                 $captured = null;
@@ -689,16 +694,7 @@ class Issue07CrossRoleTemplateCatalogAndStudentPortalTest {
             Session::set('user', ['id' => 1, 'role' => 'mahasiswa', 'academic_unit_id' => 2]);
 
             $captured = null;
-            $ctrl = new class($captured) extends MyDocumentController {
-                private $cap;
-                public function __construct(&$cap) {
-                    parent::__construct();
-                    $this->cap = &$cap;
-                }
-                public function render(string $view, array $data = [], string $layout = 'app'): void {
-                    $this->cap = ['view' => $view, 'data' => $data, 'layout' => $layout];
-                }
-            };
+            $ctrl = $this->createCapturingMyDocumentController($captured);
 
             $_GET = [];
             $ctrl->detail(new Request(), new Response(), (string) $docId);
@@ -730,7 +726,7 @@ class Issue07CrossRoleTemplateCatalogAndStudentPortalTest {
         }
     }
 
-    public function testStudentDetailStoppedStepsJurusanLabelWithdrawalInfoDeterministicCompletedAtAndSelfSignBreadcrumb(): void {
+    public function testStudentDetailStoppedStepsJurusanLabelWithdrawalInfoDeterministicCompletedAtAndTandaTanganMandiriBreadcrumb(): void {
         if (session_status() === PHP_SESSION_NONE) {
             @session_start();
         }
@@ -854,16 +850,7 @@ class Issue07CrossRoleTemplateCatalogAndStudentPortalTest {
                 Session::set('user', ['id' => 1, 'role' => 'mahasiswa', 'academic_unit_id' => 2]);
 
                 $captured = null;
-                $ctrl = new class($captured) extends MyDocumentController {
-                    private $cap;
-                    public function __construct(&$cap) {
-                        parent::__construct();
-                        $this->cap = &$cap;
-                    }
-                    public function render(string $view, array $data = [], string $layout = 'app'): void {
-                        $this->cap = ['view' => $view, 'data' => $data, 'layout' => $layout];
-                    }
-                };
+                $ctrl = $this->createCapturingMyDocumentController($captured);
                 $_GET = [];
                 $ctrl->detail(new Request(), new Response(), (string) $mndId);
                 $crumbs = $captured['data']['breadcrumbs'] ?? [];
@@ -880,7 +867,7 @@ class Issue07CrossRoleTemplateCatalogAndStudentPortalTest {
         }
     }
 
-    public function testDashboardCompletedMetricExcludesSelfSignedDocuments(): void {
+    public function testDashboardCompletedMetricExcludesTandaTanganMandiriDocuments(): void {
         $docModel = new Document();
         $selfSignType = (new DocumentType())->findActiveSelfSignType();
         if ($selfSignType === null) {

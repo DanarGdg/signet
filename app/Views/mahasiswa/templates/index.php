@@ -391,11 +391,16 @@ $totalTemplatesCount = count($templates);
         });
         searchInput.addEventListener('input', function() {
             syncCategoryPillLinks();
-            if (serverSearch !== '' && searchInput.value.trim() === '') {
-                navigateWithCurrentSearch();
+            clearTimeout(debounceTimer);
+            if (serverSearch !== '') {
+                const nextTerm = searchInput.value.trim();
+                if (nextTerm !== serverSearch) {
+                    debounceTimer = setTimeout(function() {
+                        navigateWithCurrentSearch();
+                    }, nextTerm === '' ? 150 : 400);
+                }
                 return;
             }
-            clearTimeout(debounceTimer);
             debounceTimer = setTimeout(function() {
                 currentLimit = PAGE_SIZE;
                 updateCardVisibility();

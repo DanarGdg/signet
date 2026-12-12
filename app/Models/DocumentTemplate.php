@@ -60,20 +60,28 @@ class DocumentTemplate extends Model {
     }
 
     /**
-     * Mengambil template dokumen yang aktif sesuai cakupan unit pengguna.
-     * - $academicUnitId === null: Master Admin (seluruh unit).
-     * - $academicUnitId === 0: pengguna tanpa unit (hanya template global NULL).
-     * - $academicUnitId > 0: unit sendiri + jurusan induk (bila prodi) / prodi anak (bila jurusan) + global.
+     * Membangun JOIN dan klausa WHERE cakupan Unit Akademik untuk katalog/detail template pengguna.
+     *
+     * @param array<string, mixed> $params
+     * @return array{join: string, where: string}
      */
-    public function getTemplatesForUser(?int $academicUnitId, ?string $search = null, ?string $categoryBadge = null): array {
-        $params = [];
-        $unitJoin = '';
-        $unitWhere = '';
+    private function buildUserUnitScopeClause(?int $academicUnitId, array &$params): array {
+        if ($academicUnitId === null) {
+            return ['join' => '', 'where' => ''];
+        }
+        if ($academicUnitId <= 0) {
+            return [
+                'join'  => '',
+                'where' => "
+              AND dt.academic_unit_id IS NULL
+              AND dty.academic_unit_id IS NULL",
+            ];
+        }
 
-        if ($academicUnitId !== null) {
-            if ($academicUnitId > 0) {
-                $unitJoin = "LEFT JOIN academic_units student_unit ON student_unit.id = :student_unit_id";
-                $unitWhere = "
+        $params['student_unit_id'] = $academicUnitId;
+        return [
+            'join'  => 'LEFT JOIN academic_units student_unit ON student_unit.id = :student_unit_id',
+            'where' => "
               AND (
                   dt.academic_unit_id IS NULL
                   OR dt.academic_unit_id = student_unit.id
@@ -89,14 +97,21 @@ class DocumentTemplate extends Model {
                   OR (LOWER(student_unit.type) = 'jurusan' AND dty.academic_unit_id IN (
                       SELECT child_au2.id FROM academic_units child_au2 WHERE child_au2.parent_id = student_unit.id
                   ))
-              )";
-                $params['student_unit_id'] = $academicUnitId;
-            } else {
-                $unitWhere = "
-              AND dt.academic_unit_id IS NULL
-              AND dty.academic_unit_id IS NULL";
-            }
-        }
+              )",
+        ];
+    }
+
+    /**
+     * Mengambil template dokumen yang aktif sesuai cakupan unit pengguna.
+     * - $academicUnitId === null: Master Admin (seluruh unit).
+     * - $academicUnitId === 0: pengguna tanpa unit (hanya template global NULL).
+     * - $academicUnitId > 0: unit sendiri + jurusan induk (bila prodi) / prodi anak (bila jurusan) + global.
+     */
+    public function getTemplatesForUser(?int $academicUnitId, ?string $search = null, ?string $categoryBadge = null): array {
+        $params = [];
+        $unitScope = $this->buildUserUnitScopeClause($academicUnitId, $params);
+        $unitJoin = $unitScope['join'];
+        $unitWhere = $unitScope['where'];
 
         $sql = "
             SELECT dt.*, 
@@ -706,37 +721,14 @@ class DocumentTemplate extends Model {
             LEFT JOIN document_template_versions dtv ON dtv.template_id = dt.id AND dtv.is_active = 1
         ";
         $params = ['id' => $id];
-        if ($academicUnitId !== null && $academicUnitId > 0) {
+        if ($academicUnitId !== null) {
+            $unitScope = $this->buildUserUnitScopeClause($academicUnitId, $params);
             $sql .= "
-                LEFT JOIN academic_units student_unit ON student_unit.id = :student_unit_id
+                {$unitScope['join']}
                 WHERE dt.id = :id
                   AND dt.is_active = 1
                   AND dty.is_active = 1
-                  AND (
-                      dt.academic_unit_id IS NULL
-                      OR dt.academic_unit_id = student_unit.id
-                      OR (LOWER(student_unit.type) = 'prodi' AND dt.academic_unit_id = student_unit.parent_id)
-                      OR (LOWER(student_unit.type) = 'jurusan' AND dt.academic_unit_id IN (
-                          SELECT child_au.id FROM academic_units child_au WHERE child_au.parent_id = student_unit.id
-                      ))
-                  )
-                  AND (
-                      dty.academic_unit_id IS NULL
-                      OR dty.academic_unit_id = student_unit.id
-                      OR (LOWER(student_unit.type) = 'prodi' AND dty.academic_unit_id = student_unit.parent_id)
-                      OR (LOWER(student_unit.type) = 'jurusan' AND dty.academic_unit_id IN (
-                          SELECT child_au2.id FROM academic_units child_au2 WHERE child_au2.parent_id = student_unit.id
-                      ))
-                  )
-            ";
-            $params['student_unit_id'] = $academicUnitId;
-        } elseif ($academicUnitId === 0) {
-            $sql .= "
-                WHERE dt.id = :id
-                  AND dt.is_active = 1
-                  AND dty.is_active = 1
-                  AND dt.academic_unit_id IS NULL
-                  AND dty.academic_unit_id IS NULL
+                  {$unitScope['where']}
             ";
         } else {
             $sql .= " WHERE dt.id = :id";
