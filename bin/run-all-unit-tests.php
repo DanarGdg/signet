@@ -8,7 +8,11 @@ $failed = 0;
 $failedFiles = [];
 
 foreach ($files as $file) {
-    $relFile = 'tests/Unit/' . basename($file);
+    $base = basename($file);
+    if (str_starts_with($base, '.tmp_')) {
+        continue;
+    }
+    $relFile = 'tests/Unit/' . $base;
     echo "Running {$relFile}...\n";
     $cmd = 'php ' . escapeshellarg(__DIR__ . '/run-single-test.php') . ' ' . escapeshellarg($relFile);
     exec($cmd, $output, $returnCode);
@@ -23,6 +27,10 @@ foreach ($files as $file) {
         echo implode("\n", array_slice($output, -10)) . "\n";
     }
     unset($output);
+}
+
+foreach (glob(__DIR__ . '/../tests/Unit/.tmp_*.php') ?: [] as $tmpFile) {
+    @unlink($tmpFile);
 }
 
 echo "\n========================================\n";
