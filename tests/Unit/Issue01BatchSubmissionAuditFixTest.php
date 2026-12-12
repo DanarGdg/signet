@@ -75,6 +75,15 @@ class Issue01BatchSubmissionAuditFixTest {
     }
 
     private function tearDown(): void {
+        if ($this->cleanupTypeIds !== []) {
+            $marks = implode(',', array_fill(0, count($this->cleanupTypeIds), '?'));
+            $stmtDocs = $this->db->prepare("SELECT id FROM documents WHERE document_type_id IN ({$marks})");
+            $stmtDocs->execute($this->cleanupTypeIds);
+            foreach ($stmtDocs->fetchAll(PDO::FETCH_COLUMN) as $docId) {
+                $this->cleanupDocIds[] = (int) $docId;
+            }
+        }
+        $this->cleanupDocIds = array_values(array_unique($this->cleanupDocIds));
         if ($this->cleanupDocIds !== []) {
             TestDbCleanup::deleteDocuments($this->db, $this->cleanupDocIds);
             $this->cleanupDocIds = [];
@@ -165,9 +174,10 @@ class Issue01BatchSubmissionAuditFixTest {
      * @param array<int, array{name:string, tmp_name:string}> $files
      * @return array<string, mixed>
      */
-    private function invokeBatchEndpoint(string $method, int $staffUserId, array $post, array $files): array {
+    private function invokeBatchEndpoint(string $method, int $staffUserId, array $post, array $files, ?string $sessionId = null): array {
         $basePath = var_export(BASE_PATH, true);
         $postJson = var_export(json_encode($post, JSON_UNESCAPED_UNICODE), true);
+        $sidLine = $sessionId !== null ? 'session_id(' . var_export($sessionId, true) . ');' : '';
         $filesPhp = ['name' => [], 'type' => [], 'tmp_name' => [], 'error' => [], 'size' => []];
         foreach ($files as $f) {
             $filesPhp['name'][] = $f['name'];
@@ -197,6 +207,7 @@ namespace {
             }
         }
     });
+    {$sidLine}
     if (session_status() === PHP_SESSION_NONE) { @session_start(); }
     \$_SERVER['REQUEST_METHOD'] = 'POST';
     \$_SERVER['HTTP_X_REQUESTED_WITH'] = 'XMLHttpRequest';
@@ -249,7 +260,8 @@ PHP;
             ['name' => 'Danar Mahasiswa_4332301001.pdf', 'tmp_name' => $pdf],
         ]);
         $this->assertSame(true, $respExact['success'] ?? null, 'Nama_NIM.pdf harus lolos validate(). Response: ' . json_encode($respExact));
-        $this->assertSame(null, $respExact['files'][0]['warning'] ?? 'NON_NULL', 'Nama_NIM.pdf identik tidak boleh punya warning.');
+        $this->assertTrue(array_key_exists('warning', $respExact['files'][0]), 'Response harus memuat field warning.');
+        $this->assertSame(null, $respExact['files'][0]['warning'], 'Nama_NIM.pdf identik tidak boleh punya warning.');
 
         // 2. Nama parsial + akhiran OS (1) tetap lolos (non-pemblokir) dengan warning ringan
         $respPartial = $this->invokeBatchEndpoint('validate', 1002, [
@@ -351,98 +363,34 @@ PHP;
         $this->assertTrue($dosenPositionId > 0, 'Dosen fungsional (user_id=5) harus tersedia di seed.');
 
         $idempotencyKey = 'batch_test_' . bin2hex(random_bytes(8));
-        $basePath = var_export(BASE_PATH, true);
-        $pdfPathExport = var_export($pdf, true);
-        $routeJson = var_export(json_encode([
-            ['position_id' => $dosenPositionId, 'action_type' => 'sign', 'signature_marker' => '{{ttd_1}}'],
-        ]), true);
-        $docsJson = var_export(json_encode([['nim' => '4332301001', 'manual' => true]]), true);
-        $keyExport = var_export($idempotencyKey, true);
+        $sharedSid = 'signetissue01' . bin2hex(random_bytes(6));
+        $uploadPost = [
+            'document_type_id' => (string) $typeId,
+            'route_steps'      => json_encode([
+                ['position_id' => $dosenPositionId, 'action_type' => 'sign', 'signature_marker' => '{{ttd_1}}'],
+            ]),
+            'documents_data'   => json_encode([['nim' => '4332301001', 'manual' => true]]),
+            'idempotency_key'  => $idempotencyKey,
+        ];
+        $uploadFiles = [['name' => '4332301001_DosenStep.pdf', 'tmp_name' => $pdf]];
 
-        $script = <<<PHP
-<?php
-namespace App\\Helpers {
-    function is_uploaded_file(string \$filename): bool { return is_file(\$filename); }
-    function move_uploaded_file(string \$from, string \$to): bool { return copy(\$from, \$to); }
-}
-namespace {
-    define('BASE_PATH', {$basePath});
-    require_once BASE_PATH . '/app/Helpers/functions.php';
-    spl_autoload_register(static function (string \$class): void {
-        \$prefixes = ['Core\\\\' => BASE_PATH . '/core/', 'App\\\\' => BASE_PATH . '/app/'];
-        foreach (\$prefixes as \$prefix => \$dir) {
-            \$len = strlen(\$prefix);
-            if (strncmp(\$prefix, \$class, \$len) === 0) {
-                \$file = \$dir . str_replace('\\\\', '/', substr(\$class, \$len)) . '.php';
-                if (file_exists(\$file)) { require_once \$file; return; }
-            }
-        }
-    });
-    if (session_status() === PHP_SESSION_NONE) { @session_start(); }
-    \$_SERVER['REQUEST_METHOD'] = 'POST';
-    \$_SERVER['HTTP_X_REQUESTED_WITH'] = 'XMLHttpRequest';
-    \$_POST = [
-        'document_type_id' => '{$typeId}',
-        'route_steps'      => {$routeJson},
-        'documents_data'   => {$docsJson},
-        'idempotency_key'  => {$keyExport},
-    ];
-    \$_FILES = ['documents' => [
-        'name' => ['4332301001_DosenStep.pdf'],
-        'type' => ['application/pdf'],
-        'tmp_name' => [{$pdfPathExport}],
-        'error' => [UPLOAD_ERR_OK],
-        'size' => [filesize({$pdfPathExport})],
-    ]];
-    \\App\\Helpers\\Session::set('user_id', 1002);
-    \\App\\Helpers\\Session::set('role', 'staff_tu');
-    \$controller = new \\App\\Controllers\\Staff\\BatchSubmissionController();
+        $firstResp = $this->invokeBatchEndpoint('upload', 1002, $uploadPost, $uploadFiles, $sharedSid);
+        $secondResp = $this->invokeBatchEndpoint('upload', 1002, $uploadPost, $uploadFiles, $sharedSid);
 
-    ob_start();
-    \$controller->upload(new \\Core\\Request(), new \\Core\\Response());
-    \$firstOut = ob_get_clean();
+        $this->assertSame(true, $firstResp['success'] ?? null, 'Upload pertama harus sukses. Response: ' . json_encode($firstResp));
+        $this->assertSame(true, $secondResp['success'] ?? null, 'Upload kedua dengan idempotency_key sama harus mengembalikan sukses deduplikasi. Response: ' . json_encode($secondResp));
+        $this->assertSame(true, $secondResp['deduplicated'] ?? null, 'Upload kedua harus ditandai deduplicated=true. Response: ' . json_encode($secondResp));
 
-    ob_start();
-    \$controller->upload(new \\Core\\Request(), new \\Core\\Response());
-    \$secondOut = ob_get_clean();
+        $stmtDocs = $this->db->prepare('SELECT id FROM documents WHERE document_type_id = ?');
+        $stmtDocs->execute([$typeId]);
+        $docIds = array_map('intval', $stmtDocs->fetchAll(PDO::FETCH_COLUMN));
+        $this->cleanupDocIds = array_merge($this->cleanupDocIds, $docIds);
 
-    echo json_encode([
-        'first'  => json_decode(trim((string) \$firstOut), true),
-        'second' => json_decode(trim((string) \$secondOut), true),
-    ]);
-}
-PHP;
-        $tmpFile = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'signet_i01_idem_' . bin2hex(random_bytes(6)) . '.php';
-        file_put_contents($tmpFile, $script);
-        try {
-            $descriptors = [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']];
-            $proc = proc_open('php ' . escapeshellarg($tmpFile), $descriptors, $pipes, BASE_PATH);
-            fclose($pipes[0]);
-            $stdout = (string) stream_get_contents($pipes[1]);
-            $stderr = (string) stream_get_contents($pipes[2]);
-            fclose($pipes[1]);
-            fclose($pipes[2]);
-            proc_close($proc);
+        $this->assertSame(1, count($docIds), 'Hanya boleh ada 1 dokumen tercipta meski upload() dipanggil 2x dengan token idempotensi sama.');
 
-            $decoded = json_decode(trim($stdout), true);
-            $this->assertTrue(is_array($decoded), "Output idempotensi bukan JSON valid: {$stdout} {$stderr}");
-            $this->assertSame(true, $decoded['first']['success'] ?? null, 'Upload pertama harus sukses.');
-            $this->assertSame(true, $decoded['second']['success'] ?? null, 'Upload kedua dengan idempotency_key sama harus mengembalikan sukses deduplikasi.');
-            $this->assertSame(true, $decoded['second']['deduplicated'] ?? null, 'Upload kedua harus ditandai deduplicated=true.');
-
-            $stmtDocs = $this->db->prepare('SELECT id FROM documents WHERE document_type_id = ?');
-            $stmtDocs->execute([$typeId]);
-            $docIds = array_map('intval', $stmtDocs->fetchAll(PDO::FETCH_COLUMN));
-            $this->cleanupDocIds = array_merge($this->cleanupDocIds, $docIds);
-
-            $this->assertSame(1, count($docIds), 'Hanya boleh ada 1 dokumen tercipta meski upload() dipanggil 2x dengan token idempotensi sama.');
-
-            $stmtStep = $this->db->prepare('SELECT role_label FROM document_approval_steps WHERE document_id = ? AND step_order = 1');
-            $stmtStep->execute([$docIds[0]]);
-            $this->assertSame('Dosen', (string) $stmtStep->fetchColumn(), 'Langkah dosen fungsional harus tersimpan dengan role_label kanonik Dosen.');
-        } finally {
-            @unlink($tmpFile);
-        }
+        $stmtStep = $this->db->prepare('SELECT role_label FROM document_approval_steps WHERE document_id = ? AND step_order = 1');
+        $stmtStep->execute([$docIds[0]]);
+        $this->assertSame('Dosen', (string) $stmtStep->fetchColumn(), 'Langkah dosen fungsional harus tersimpan dengan role_label kanonik Dosen.');
     }
 
     public function testStaffJurusanAndStaffKeuanganCanSelectStudentsAcrossProdisInSameJurusan(): void {
