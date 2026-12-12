@@ -9,6 +9,7 @@ use Core\Response;
 use App\Models\DocumentType;
 use App\Models\Submission;
 use App\Services\DocumentWorkflow;
+use App\Services\StudentProposedFlowService;
 use App\Helpers\Session;
 use App\Helpers\Flash;
 use App\Helpers\FileUpload;
@@ -125,16 +126,20 @@ class SubmissionController extends Controller {
     public function validateUpload(Request $request, Response $response): void {
         $academicUnitId = (int) (Session::get('academic_unit_id') ?? (Session::get('user')['academic_unit_id'] ?? 0));
         $rawTypeId = trim((string) $request->input('document_type_id', ''));
+        $isLainnya = ($rawTypeId === 'lainnya');
         $docType = null;
         $documentTypeId = 0;
+        $proposedSteps = [];
 
-        if ($rawTypeId === 'lainnya') {
-            $docType = $this->docTypeModel->findActiveFallbackDosenType();
-            if ($docType === null) {
-                $this->json(['success' => false, 'error' => 'Jenis sistem "Lainnya" belum tersedia. Hubungi administrator.'], 422);
+        if ($isLainnya) {
+            $resolved = $this->resolveLainnyaFlow($academicUnitId, $request->input('proposed_flow'));
+            if (!$resolved['success']) {
+                $this->json(['success' => false, 'error' => $resolved['error']], 422);
                 return;
             }
+            $docType = $resolved['doc_type'];
             $documentTypeId = (int) $docType['id'];
+            $proposedSteps = $resolved['steps'];
         } else {
             if ($academicUnitId <= 0 || !ctype_digit($rawTypeId)) {
                 $this->json(['success' => false, 'error' => 'Pilih jenis dokumen sebelum memeriksa penanda PDF.'], 422);
@@ -155,8 +160,14 @@ class SubmissionController extends Controller {
             return;
         }
 
-        $requiredMarkers = $this->docTypeModel->resolveRequiredMarkers($docType, $academicUnitId);
-        $scan = FileUpload::scanPdfMarkers((string) $file['tmp_name'], $requiredMarkers);
+        ['required_markers' => $requiredMarkers, 'scan' => $scan] = $this->scanUploadedPdfForSubmission(
+            (string) $file['tmp_name'],
+            $isLainnya,
+            $docType,
+            $academicUnitId,
+            $proposedSteps
+        );
+
         if (!$scan['success']) {
             $this->json([
                 'success' => false,
@@ -165,6 +176,8 @@ class SubmissionController extends Controller {
                 'markers' => $scan['markers'],
                 'missing' => $scan['missing'],
                 'hidden' => $scan['hidden'],
+                'orphan_markers' => $scan['orphan_markers'] ?? [],
+                'has_nomor_surat' => (bool) ($scan['has_nomor_surat'] ?? false),
                 'error' => $scan['error'],
             ], 422);
             return;
@@ -176,6 +189,8 @@ class SubmissionController extends Controller {
             'required' => $requiredMarkers,
             'markers' => $scan['markers'],
             'missing' => [],
+            'orphan_markers' => [],
+            'has_nomor_surat' => (bool) ($scan['has_nomor_surat'] ?? false),
             'message' => 'Semua penanda wajib ditemukan pada PDF.',
         ]);
     }
@@ -203,18 +218,21 @@ class SubmissionController extends Controller {
         $declaration    = !empty($body['declaration']);
 
         // --- 2. Muat dan otorisasi jenis dokumen SEBELUM berkas/workflow dibuat ---
-        $errors         = [];
-        $docType        = null;
-        $documentTypeId = 0;
+        $errors             = [];
+        $docType            = null;
+        $documentTypeId     = 0;
+        $proposedRouteSteps = [];
 
         if ($academicUnitId <= 0) {
             $errors['document_type_id'] = 'Program studi akun Anda belum terhubung. Hubungi administrator.';
         } elseif ($isLainnya) {
-            $docType = $this->docTypeModel->findActiveFallbackDosenType();
-            if ($docType === null) {
-                $errors['document_type_id'] = 'Jenis sistem "Lainnya" belum tersedia. Hubungi administrator.';
+            $resolved = $this->resolveLainnyaFlow($academicUnitId, $body['proposed_flow'] ?? null);
+            if (!$resolved['success']) {
+                $errors[(string) $resolved['error_key']] = (string) $resolved['error'];
             } else {
-                $documentTypeId = (int) $docType['id'];
+                $docType            = $resolved['doc_type'];
+                $documentTypeId     = (int) $docType['id'];
+                $proposedRouteSteps = $resolved['steps'];
             }
         } elseif ($rawTypeId === '' || !ctype_digit($rawTypeId)) {
             $errors['document_type_id'] = 'Jenis dokumen wajib dipilih.';
@@ -227,7 +245,7 @@ class SubmissionController extends Controller {
         }
 
         $reviewScope = $docType !== null ? (string) ($docType['review_scope'] ?? 'prodi') : null;
-        $isDirectToDosen = $reviewScope === 'dosen';
+        $isDirectToDosen = !$isLainnya && $reviewScope === 'dosen';
 
         if ($docType !== null && $isDirectToDosen) {
             if (!$targetSignerId) {
@@ -260,6 +278,7 @@ class SubmissionController extends Controller {
 
         // --- 3. Validasi file dan penanda template sebelum menyimpan ---
         $uploadResult = ['success' => false, 'error' => 'Berkas PDF wajib diunggah.'];
+        $hasLetterNumberMarker = 0;
         if (!empty($_FILES['document']['tmp_name'])) {
             $uploadValidation = FileUpload::validatePdfUpload($_FILES['document']);
             if (!$uploadValidation['success']) {
@@ -268,8 +287,15 @@ class SubmissionController extends Controller {
                 return;
             }
 
-            $requiredMarkers = $this->docTypeModel->resolveRequiredMarkers($docType, $academicUnitId);
-            $markerScan = FileUpload::scanPdfMarkers((string) $_FILES['document']['tmp_name'], $requiredMarkers);
+            ['scan' => $markerScan] = $this->scanUploadedPdfForSubmission(
+                (string) $_FILES['document']['tmp_name'],
+                $isLainnya,
+                $docType,
+                $academicUnitId,
+                $proposedRouteSteps
+            );
+            $hasLetterNumberMarker = $isLainnya && !empty($markerScan['has_nomor_surat']) ? 1 : 0;
+
             if (!$markerScan['success']) {
                 $errors['document'] = $markerScan['error'];
                 $this->returnWithSubmissionErrors($errors, $body, $rawTypeId);
@@ -287,7 +313,11 @@ class SubmissionController extends Controller {
         // --- 4. Tentukan routing berdasarkan review_scope yang tersimpan ---
         $legacyCategory = (string) ($docType['category'] ?? 'pejabat');
 
-        if ($isDirectToDosen) {
+        if ($isLainnya) {
+            $routeType  = 'pejabat';
+            $status     = 'checking_staff';
+            $routeSteps = $proposedRouteSteps;
+        } elseif ($isDirectToDosen) {
             // Dosen Langsung: tidak ada langkah Staff TU dan tidak ada notifikasi Staff TU.
             $routeType  = 'langsung_dosen';
             $status     = 'waiting_signature';
@@ -326,6 +356,7 @@ class SubmissionController extends Controller {
             'route_type'                 => $routeType,
             'status'                     => $status,
             'current_step'               => 1,
+            'has_letter_number_marker'   => $hasLetterNumberMarker,
             'notes'                      => $notes ?: null,
             'ip_address'                 => $request->getIp() ?? '127.0.0.1',
         ];
@@ -353,6 +384,114 @@ class SubmissionController extends Controller {
         // --- 6. Redirect ke halaman daftar dokumen dengan flash success ---
         Flash::set('submission_success', (string) $documentId);
         $this->redirect('/my-documents/in-progress');
+    }
+
+    /**
+     * Memvalidasi jenis sistem SYS-LAINNYA dan Usulan Alur mahasiswa secara seragam
+     * untuk endpoint validateUpload() dan store().
+     *
+     * @return array{
+     *   success: bool,
+     *   doc_type: ?array<string, mixed>,
+     *   steps: array<int, array<string, mixed>>,
+     *   error_key: string,
+     *   error: ?string
+     * }
+     */
+    private function resolveLainnyaFlow(int $academicUnitId, mixed $rawProposedFlow): array {
+        if ($academicUnitId <= 0) {
+            return [
+                'success'   => false,
+                'doc_type'  => null,
+                'steps'     => [],
+                'error_key' => 'document_type_id',
+                'error'     => 'Program studi akun Anda belum terhubung. Hubungi Master Admin.',
+            ];
+        }
+
+        $docType = $this->docTypeModel->findActiveLainnyaType();
+        if ($docType === null) {
+            return [
+                'success'   => false,
+                'doc_type'  => null,
+                'steps'     => [],
+                'error_key' => 'document_type_id',
+                'error'     => 'Jenis sistem "Lainnya" belum tersedia. Hubungi Master Admin.',
+            ];
+        }
+
+        $proposedEntries = $this->parseProposedFlowInput($rawProposedFlow);
+        $flowResult = (new StudentProposedFlowService())->validateAndBuildRouteSteps($academicUnitId, $proposedEntries);
+        if (!$flowResult['success']) {
+            return [
+                'success'   => false,
+                'doc_type'  => $docType,
+                'steps'     => [],
+                'error_key' => 'proposed_flow',
+                'error'     => $flowResult['error'],
+            ];
+        }
+
+        return [
+            'success'   => true,
+            'doc_type'  => $docType,
+            'steps'     => $flowResult['steps'],
+            'error_key' => '',
+            'error'     => null,
+        ];
+    }
+
+    /**
+     * Memindai penanda PDF untuk validateUpload() dan store() dengan mode ketat 1-ke-1
+     * khusus Pengajuan Bebas Template (SYS-LAINNYA).
+     *
+     * @param array<string, mixed> $docType
+     * @param array<int, array<string, mixed>> $proposedSteps
+     * @return array{required_markers: string[], scan: array<string, mixed>}
+     */
+    private function scanUploadedPdfForSubmission(
+        string $tmpPath,
+        bool $isLainnya,
+        array $docType,
+        int $academicUnitId,
+        array $proposedSteps
+    ): array {
+        if ($isLainnya) {
+            $requiredMarkers = array_values(array_map(
+                static fn (array $step): string => (string) $step['signature_marker'],
+                $proposedSteps
+            ));
+            return [
+                'required_markers' => $requiredMarkers,
+                'scan'             => FileUpload::scanPdfMarkers($tmpPath, $requiredMarkers, ['strict_ttd' => true]),
+            ];
+        }
+
+        $requiredMarkers = $this->docTypeModel->resolveRequiredMarkers($docType, $academicUnitId);
+        return [
+            'required_markers' => $requiredMarkers,
+            'scan'             => FileUpload::scanPdfMarkers($tmpPath, $requiredMarkers),
+        ];
+    }
+
+    /**
+     * Mem-parsing input `proposed_flow` dari JSON string maupun array POST.
+     *
+     * @return array<int, mixed>
+     */
+    private function parseProposedFlowInput(mixed $raw): array {
+        if (is_string($raw)) {
+            $trimmed = trim($raw);
+            if ($trimmed === '') {
+                return [];
+            }
+            $decoded = json_decode($trimmed, true);
+            return is_array($decoded) ? array_values($decoded) : [];
+        }
+        if (is_array($raw)) {
+            return array_values($raw);
+        }
+        return [];
     }
 
     /**
