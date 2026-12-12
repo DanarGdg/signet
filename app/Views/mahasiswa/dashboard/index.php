@@ -16,32 +16,32 @@ if (!function_exists('formatTanggalIndo')) {
 }
 ?>
 
-<div class="dashboard-header" style="margin-bottom: 24px;">
-    <h1 style="font-size: 32px; font-weight: 700; color: #0B1F3A; margin: 0 0 8px 0; letter-spacing: -0.01em; line-height: 1.2;">
+<div class="dashboard-header">
+    <h1 class="dashboard-title">
         Selamat datang, <?= e(explode(' ', $user['name'] ?? 'Mahasiswa')[0]) ?>
     </h1>
-    <p style="color: #5B6B82; font-size: 17px; margin: 0 0 14px 0; line-height: 1.5; max-width: 640px;">
+    <p class="dashboard-subtitle">
         Pantau status dokumen dan ajukan tanda tangan dari satu tempat.
     </p>
     <!-- Accent Line Horizontal -->
-    <div style="width: 100px; height: 3px; background: #FFCC00; border-radius: 2px; margin-top: 4px;"></div>
+    <div class="dashboard-accent-line"></div>
 </div>
 
 <?php if (!$isConfigured): ?>
 <!-- State Belum Atur PIN & TTD (Figma Node #52:484 & #52:574) -->
-<div class="unconfigured-alert-banner" style="background: #F0F9FC; border: 1px solid #0C7D9E; border-left: 4px solid #0C7D9E; border-radius: 4px; padding: 12px 16px; display: flex; align-items: center; justify-content: space-between; margin-bottom: 24px; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05); gap: 16px; flex-wrap: wrap;">
-    <div style="display: flex; align-items: center; gap: 11px;">
-        <div style="width: 20px; height: 20px; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
+<div class="unconfigured-alert-banner">
+    <div class="unconfigured-alert-content">
+        <div class="unconfigured-alert-icon">
             <svg width="18" height="18" viewBox="0 0 18 18" fill="none">
                 <circle cx="9" cy="9" r="8" stroke="#0C7D9E" stroke-width="1.5"/>
                 <path d="M9 5V9.5M9 12.5V13" stroke="#0C7D9E" stroke-width="1.8" stroke-linecap="round"/>
             </svg>
         </div>
-        <span style="font-size: 16px; line-height: 22px; color: #064559; font-weight: 400; font-family: var(--font-family);">
+        <span class="unconfigured-alert-text">
             Atur tanda tangan dan PIN Anda agar dapat menandatangani dokumen sendiri.
         </span>
     </div>
-    <a href="<?= base_url('/settings/signature') ?>" style="background: #0C7D9E; color: #FFFFFF; font-size: 16px; font-weight: 600; line-height: 22px; padding: 10px 20px; border-radius: 4px; text-decoration: none; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05); transition: background 0.2s;" onmouseover="this.style.background='#096580'" onmouseout="this.style.background='#0C7D9E'">
+    <a href="<?= base_url('/settings/signature') ?>" class="unconfigured-alert-cta">
         Atur Sekarang
         <svg width="14" height="14" viewBox="0 0 14 14" fill="none" style="margin-left: 2px;">
             <path d="M2.5 7H11.5M11.5 7L7.5 3M11.5 7L7.5 11" stroke="white" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
@@ -51,7 +51,7 @@ if (!function_exists('formatTanggalIndo')) {
 <?php endif; ?>
 
 <!-- 3 Quick Action Cards (Figma #52:92 - #52:106) -->
-<div class="quick-action-grid" style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-bottom: 32px;">
+<div class="quick-action-grid">
     <!-- Card 1: Ajukan Dokumen (Node #52:93) -->
     <a href="<?= base_url('/submissions/create') ?>" class="quick-action-card active-card">
         <div class="action-icon-box">
@@ -90,13 +90,12 @@ if (!function_exists('formatTanggalIndo')) {
 </div>
 
 <!-- Dokumen Terbaru Table Section (Figma #52:2) -->
-<div class="card recent-docs-card" style="padding: 24px; border-radius: 4px; background: #FFFFFF; border: 1px solid #E2E8F0; box-shadow: 0 1px 3px rgba(0,0,0,0.02);">
-    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
-        <h2 style="font-size: 20px; font-weight: 700; color: #191C1F; margin: 0;">Dokumen Terbaru</h2>
-        <a href="<?= base_url('/my-documents/in-progress') ?>" style="font-size: 16px; font-weight: 600; color: #0C7D9E; text-decoration: none; transition: color 0.2s;" onmouseover="this.style.color='#096580'" onmouseout="this.style.color='#0C7D9E'">
+<div class="card recent-docs-card">
+    <div class="recent-docs-header">
+        <h2 class="recent-docs-title">Dokumen Terbaru</h2>
+        <a href="<?= base_url('/my-documents/in-progress') ?>" class="recent-docs-link">
             Lihat semua
         </a>
-
     </div>
 
     <div class="table-responsive" style="overflow-x: auto;">

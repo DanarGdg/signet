@@ -119,21 +119,19 @@ $thStyle = 'padding: 12px 24px; font-size: 12px; font-weight: 700; color: #64748
 <div class="my-documents-container" style="display: flex; flex-direction: column; gap: 24px; width: 100%; box-sizing: border-box;">
 
     <!-- Header Section -->
-    <div style="display: flex; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; gap: 20px;">
-        <div style="min-width: 0; flex: 1 1 420px;">
-            <h1 style="font-size: 32px; font-weight: 700; color: #0B1F3A; margin: 0 0 8px 0; letter-spacing: -0.01em; line-height: 1.2;">
+    <div class="mydocs-header">
+        <div class="mydocs-header-copy">
+            <h1 class="mydocs-title">
                 Ditandatangani Sendiri
             </h1>
-            <p style="font-size: 17px; color: #5B6B82; margin: 0 0 14px 0; line-height: 1.5; max-width: 640px;">
+            <p class="mydocs-subtitle">
                 Dokumen yang Anda tandatangani sendiri tanpa melalui pemeriksaan admin.
             </p>
             <!-- Accent Line Horizontal -->
-            <div style="width: 100px; height: 3px; background: #FFCC00; border-radius: 2px; margin-top: 4px;"></div>
+            <div class="mydocs-accent-line"></div>
         </div>
 
-        <a href="<?= base_url('/self-sign') ?>" class="btn btn-primary"
-           style="display: inline-flex; align-items: center; justify-content: center; gap: 10px; height: 50px; box-sizing: border-box; padding: 0 28px; font-weight: 600; font-size: 16px; border-radius: 8px; white-space: nowrap; background: #0C7D9E; color: #FFFFFF; border: none; text-decoration: none; box-shadow: 0 2px 4px -2px rgba(0, 99, 126, 0.25), 0 4px 8px -2px rgba(0, 99, 126, 0.2); transition: background 0.2s;"
-           onmouseover="this.style.background='#096A86'" onmouseout="this.style.background='#0C7D9E'">
+        <a href="<?= base_url('/self-sign') ?>" class="btn btn-primary mydocs-cta">
             <img src="<?= asset('assets/icons/icon_ttd_dokumen.svg') ?>" alt="" style="width: 20px; height: 20px;">
             <span>Tandatangani Dokumen</span>
         </a>
@@ -143,19 +141,19 @@ $thStyle = 'padding: 12px 24px; font-size: 12px; font-weight: 700; color: #64748
     <div style="display: flex; flex-direction: column; gap: 16px;">
         <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px;">
             <!-- Search & Dropdowns -->
-            <form action="<?= base_url('/my-documents/self-signed') ?>" method="GET" style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap; flex: 1;">
+            <form action="<?= base_url('/my-documents/self-signed') ?>" method="GET" class="mydocs-filter-form">
 
                 <!-- Search Input -->
-                <div style="position: relative; min-width: min(280px, 100%); flex: 1 1 280px;">
+                <div class="mydocs-filter-search" style="position: relative; min-width: min(280px, 100%); flex: 1 1 280px;">
                     <img src="<?= asset('assets/icons/icon_search.svg') ?>" alt="" style="position: absolute; left: 14px; top: 50%; transform: translateY(-50%); width: 18px; height: 18px; opacity: 0.5;">
                     <input type="text" name="search" value="<?= e($currentSearch) ?>" placeholder="Cari nama dokumen atau kode pengajuan"
                            class="filter-control" style="width: 100%; padding: 0 14px 0 44px;">
                 </div>
 
                 <!-- Dropdown Jenis Dokumen -->
-                <div style="display: flex; align-items: center; gap: 8px;">
+                <div class="mydocs-filter-group">
                     <span class="filter-label">Jenis dokumen</span>
-                    <select name="type" onchange="this.form.submit()" class="filter-control" style="width: 220px;">
+                    <select name="type" onchange="this.form.submit()" class="filter-control mydocs-filter-select">
                         <option value="">Semua</option>
                         <?php if (!empty($documentTypes)): ?>
                             <?php foreach ($documentTypes as $dt): ?>
@@ -168,9 +166,9 @@ $thStyle = 'padding: 12px 24px; font-size: 12px; font-weight: 700; color: #64748
                 </div>
 
                 <!-- Dropdown Periode (Figma #35:3597) -->
-                <div style="display: flex; align-items: center; gap: 8px;">
+                <div class="mydocs-filter-group">
                     <span class="filter-label">Periode</span>
-                    <select name="period" onchange="this.form.submit()" class="filter-control" style="width: 180px;">
+                    <select name="period" onchange="this.form.submit()" class="filter-control mydocs-filter-select mydocs-filter-select--period">
                         <option value="all" <?= $currentPeriod === 'all' ? 'selected' : '' ?>>Semua waktu</option>
                         <option value="30_days" <?= $currentPeriod === '30_days' ? 'selected' : '' ?>>30 hari terakhir</option>
                         <option value="older" <?= $currentPeriod === 'older' ? 'selected' : '' ?>>Lebih lama</option>
@@ -216,7 +214,7 @@ $thStyle = 'padding: 12px 24px; font-size: 12px; font-weight: 700; color: #64748
             include BASE_PATH . '/app/Views/components/empty-state.php';
         ?>
     <?php else: ?>
-        <div class="card" style="padding: 24px; border-radius: 4px; background: #FFFFFF; border: 1px solid #E2E8F0; box-shadow: 0 1px 3px rgba(0,0,0,0.02);">
+        <div class="card mydocs-table-card">
             <!-- Scroll horizontal, sama seperti halaman Selesai -->
             <div class="table-responsive" style="overflow-x: auto; -webkit-overflow-scrolling: touch;">
                 <table class="table-signet table-docs" style="width: max-content; min-width: 100%; border-collapse: collapse; text-align: left;">

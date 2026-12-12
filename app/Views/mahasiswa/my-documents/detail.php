@@ -125,12 +125,12 @@ $downloadUrl = $downloadUrl ?? base_url('/my-documents/' . $doc['id'] . '/downlo
     .tag-flag { display: inline-flex; align-items: center; padding: 3px 10px; border-radius: 4px; font-size: 13px; font-weight: 600; background: #EEF2F6; color: #3F484D; }
 </style>
 
-<div class="my-documents-container" style="display: flex; flex-direction: column; gap: 24px; width: 100%; box-sizing: border-box;">
+<div class="my-documents-container student-doc-detail" style="display: flex; flex-direction: column; gap: 24px; width: 100%; box-sizing: border-box;">
 
     <!-- Header -->
     <div style="display: flex; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; gap: 20px;">
         <div style="min-width: 0; flex: 1 1 420px;">
-            <h1 style="font-size: 32px; font-weight: 700; color: #0B1F3A; margin: 0 0 8px 0; letter-spacing: -0.01em; line-height: 1.2;">
+            <h1 class="mydocs-title">
                 <?= e($doc['title']) ?>
             </h1>
             <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 14px;">
@@ -174,7 +174,7 @@ $downloadUrl = $downloadUrl ?? base_url('/my-documents/' . $doc['id'] . '/downlo
     </div>
 
     <!-- PDF Viewer -->
-    <div style="background: var(--white); border: 1px solid var(--stroke); border-radius: 4px; padding: 24px; box-shadow: 0px 1px 2px rgba(0, 0, 0, 0.25);">
+    <div class="student-doc-card">
 
         <?php
             $versions = $versions ?? [];
@@ -363,7 +363,7 @@ $downloadUrl = $downloadUrl ?? base_url('/my-documents/' . $doc['id'] . '/downlo
             <?php endif; ?>
 
             <!-- Informasi Pengajuan -->
-            <div style="background: var(--white); border: 1px solid var(--stroke); border-radius: 4px; padding: 24px; box-shadow: 0px 1px 2px rgba(0, 0, 0, 0.25); display: flex; flex-direction: column; gap: 16px;">
+            <div class="student-doc-card" style="display: flex; flex-direction: column; gap: 16px;">
                 <div style="display: flex; justify-content: space-between; align-items: center;">
                     <h3 style="font-size: 22px; font-weight: 700; color: #064559; margin: 0; line-height: 28px;">Informasi pengajuan</h3>
                     <img src="<?= asset('assets/icons/icon_clipboard_info.svg') ?>" alt="" style="width: 22px; height: 24px;">
@@ -380,7 +380,7 @@ $downloadUrl = $downloadUrl ?? base_url('/my-documents/' . $doc['id'] . '/downlo
                     </div>
                     <div class="info-row">
                         <span class="info-label">Perihal</span>
-                        <span class="info-value" style="max-width: 60%;"><?= e($doc['title']) ?></span>
+                        <span class="info-value info-value--title"><?= e($doc['title']) ?></span>
                     </div>
                     <div class="info-row">
                         <span class="info-label">Program studi</span>
@@ -419,7 +419,7 @@ $downloadUrl = $downloadUrl ?? base_url('/my-documents/' . $doc['id'] . '/downlo
                         <?php if ($docNumber): ?>
                             <span class="info-value" style="font-family: 'IBM Plex Mono', monospace; font-size: 16px; font-weight: 600;"><?= e($docNumber) ?></span>
                         <?php else: ?>
-                            <span style="font-family: 'IBM Plex Mono', monospace; font-style: italic; font-size: 14px; color: #8A95A5; text-align: right; background: #F1F5F9; padding: 6px 10px; border-radius: 4px;">
+                            <span class="info-value-unissued">
                                 Belum diterbitkan (Dibuat otomatis oleh sistem)
                             </span>
                         <?php endif; ?>
@@ -442,7 +442,7 @@ $downloadUrl = $downloadUrl ?? base_url('/my-documents/' . $doc['id'] . '/downlo
 
         <!-- KOLOM KANAN: Alur Dokumen (dari document_steps) -->
         <div style="display: flex; flex-direction: column; gap: 20px;">
-            <div style="background: var(--white); border: 1px solid var(--stroke); border-radius: 4px; padding: 24px; box-shadow: 0px 1px 2px rgba(0, 0, 0, 0.25);">
+            <div class="student-doc-card">
                 <?php
                     $circleBase = 'width: 32px; height: 32px; border-radius: 50%; display: flex; align-items: center; justify-content: center; flex-shrink: 0; box-sizing: border-box;';
                     $chipStyle  = 'padding: 4px 10px; border-radius: 4px; font-size: 13px; font-weight: 600; white-space: nowrap;';
@@ -498,7 +498,7 @@ $downloadUrl = $downloadUrl ?? base_url('/my-documents/' . $doc['id'] . '/downlo
                     <?php foreach ($rows as $i => $r): $n = $i + 1; ?>
                         <?php if ($r['state'] === 'final' || $r['state'] === 'final_pending'): ?>
                             <?php $isFinalDone = ($r['state'] === 'final'); ?>
-                            <div style="position: relative; z-index: 1; display: flex; align-items: center; justify-content: space-between; gap: 12px;">
+                            <div class="student-doc-step-row" style="position: relative; z-index: 1; display: flex; align-items: center; justify-content: space-between; gap: 12px;">
                                 <div style="display: flex; align-items: center; gap: 14px;">
                                     <?php if ($isFinalDone): ?>
                                         <div style="<?= $circleBase ?> background: #15803D; color: #fff; font-size: 15px; font-weight: 700;">✓</div>
@@ -520,7 +520,7 @@ $downloadUrl = $downloadUrl ?? base_url('/my-documents/' . $doc['id'] . '/downlo
                             </div>
 
                         <?php elseif ($r['state'] === 'rejected'): ?>
-                            <div style="position: relative; z-index: 1; display: flex; align-items: flex-start; justify-content: space-between; gap: 12px;">
+                            <div class="student-doc-step-row" style="position: relative; z-index: 1; display: flex; align-items: flex-start; justify-content: space-between; gap: 12px;">
                                 <div style="display: flex; align-items: flex-start; gap: 14px;">
                                     <div style="<?= $circleBase ?> background: #DC2626;">
                                         <img src="<?= asset('assets/icons/icon_step_cross.svg') ?>" alt="Ditolak" style="width: 14px; height: 14px;">
@@ -537,7 +537,7 @@ $downloadUrl = $downloadUrl ?? base_url('/my-documents/' . $doc['id'] . '/downlo
                             </div>
 
                         <?php elseif ($r['state'] === 'done'): ?>
-                            <div style="position: relative; z-index: 1; display: flex; align-items: center; justify-content: space-between; gap: 12px;">
+                            <div class="student-doc-step-row" style="position: relative; z-index: 1; display: flex; align-items: center; justify-content: space-between; gap: 12px;">
                                 <div style="display: flex; align-items: center; gap: 14px;">
                                     <div style="<?= $circleBase ?> background: var(--primary); color: #fff; font-size: 15px; font-weight: 700;">✓</div>
                                     <div>
@@ -549,7 +549,7 @@ $downloadUrl = $downloadUrl ?? base_url('/my-documents/' . $doc['id'] . '/downlo
                             </div>
 
                         <?php elseif ($r['state'] === 'active'): ?>
-                            <div style="position: relative; z-index: 1; display: flex; align-items: center; justify-content: space-between; gap: 12px;">
+                            <div class="student-doc-step-row" style="position: relative; z-index: 1; display: flex; align-items: center; justify-content: space-between; gap: 12px;">
                                 <div style="display: flex; align-items: center; gap: 14px;">
                                     <div style="<?= $circleBase ?> background: #FEF3C7; color: #B45309; border: 2px solid #F59E0B; font-size: 14px; font-weight: 700;"><?= $n ?></div>
                                     <div>
@@ -562,7 +562,7 @@ $downloadUrl = $downloadUrl ?? base_url('/my-documents/' . $doc['id'] . '/downlo
 
                         <?php else: /* pending / stopped */ ?>
                             <?php $isStepStopped = ($r['state'] === 'stopped') || $isRejected || $isWithdrawn; ?>
-                            <div style="position: relative; z-index: 1; display: flex; align-items: center; justify-content: space-between; gap: 12px;">
+                            <div class="student-doc-step-row" style="position: relative; z-index: 1; display: flex; align-items: center; justify-content: space-between; gap: 12px;">
                                 <div style="display: flex; align-items: center; gap: 14px;">
                                     <div style="<?= $circleBase ?> background: #F1F5F9; color: #94A3B8; border: 1px solid #CBD5E1; font-size: 14px;"><?= $n ?></div>
                                     <div>

@@ -267,11 +267,19 @@ $hasUpperRuleSections = $editableRules !== [] || $restrictedRules !== [] || $pla
         .detail-bottom-grid .card {
             padding: 16px !important;
         }
+        .template-preview-iframe {
+            height: 60dvh !important;
+            min-height: 400px !important;
+        }
     }
 
     @media (max-width: 576px) {
         .template-detail-header h1 {
             font-size: 21px !important;
+        }
+        .template-preview-iframe {
+            height: 55dvh !important;
+            min-height: 360px !important;
         }
         .pdf-preview-actions > a {
             flex: 1 1 100% !important;
@@ -283,7 +291,7 @@ $hasUpperRuleSections = $editableRules !== [] || $restrictedRules !== [] || $pla
 </style>
 
 <!-- Breadcrumb Navigasi Sesuai Figma -->
-<nav style="display: flex; align-items: center; gap: 8px; font-size: 14px; margin-bottom: 16px; color: #64748B;">
+<nav style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 14px; margin-bottom: 16px; color: #64748B;">
     <a href="<?= base_url('/dashboard') ?>" style="color: #64748B; text-decoration: none;">Home</a>
     <span>/</span>
     <a href="<?= base_url('/templates') ?>" style="color: #64748B; text-decoration: none;">Template Dokumen</a>
@@ -492,7 +500,7 @@ $hasUpperRuleSections = $editableRules !== [] || $restrictedRules !== [] || $pla
                             <div class="figma-stepper-line"></div>
                         <?php endif; ?>
                     </div>
-                    <div class="figma-stepper-content" style="display: flex; justify-content: space-between; align-items: center;">
+                    <div class="figma-stepper-content" style="display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;">
                         <div>
                             <div style="font-size: 16px; font-weight: 600; color: #191C1F;"><?= e($step['label']) ?></div>
                             <div style="font-size: 14px; color: #64748B; white-space: pre-line;"><?= e($step['sub']) ?></div>

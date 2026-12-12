@@ -83,21 +83,19 @@ $thStyle = 'padding: 12px 24px; font-size: 12px; font-weight: 700; color: #64748
 
 <div class="my-documents-container">
     <!-- Header Row (Figma Node #24:2291) -->
-    <div style="display: flex; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; gap: 20px; margin-bottom: 24px;">
-        <div style="min-width: 0; flex: 1 1 420px;">
-            <h1 style="font-size: 32px; font-weight: 700; color: var(--text-primary); margin: 0 0 8px 0; letter-spacing: -0.01em; line-height: 1.2;">
+    <div class="mydocs-header mydocs-header--spaced">
+        <div class="mydocs-header-copy">
+            <h1 class="mydocs-title">
                 Ditolak
             </h1>
-            <p style="font-size: 17px; color: var(--text-secondary); margin: 0 0 14px 0; line-height: 1.5; max-width: 640px;">
+            <p class="mydocs-subtitle">
                 Daftar pengajuan yang ditolak secara permanen. Buat pengajuan baru bila ingin mengajukan kembali dengan berkas yang telah diperbaiki.
             </p>
             <!-- Accent Line Horizontal -->
-            <div style="width: 100px; height: 3px; background: #FFCC00; border-radius: 2px; margin-top: 4px;"></div>
+            <div class="mydocs-accent-line"></div>
         </div>
 
-        <a href="<?= base_url('/submissions/create') ?>" class="btn btn-primary"
-           style="display: inline-flex; align-items: center; justify-content: center; gap: 10px; height: 50px; box-sizing: border-box; padding: 0 28px; font-weight: 600; font-size: 16px; border-radius: 8px; white-space: nowrap; background: #0C7D9E; color: #FFFFFF; border: none; text-decoration: none; box-shadow: 0 2px 4px -2px rgba(0, 99, 126, 0.25), 0 4px 8px -2px rgba(0, 99, 126, 0.2); transition: background 0.2s;"
-           onmouseover="this.style.background='#096A86'" onmouseout="this.style.background='#0C7D9E'">
+        <a href="<?= base_url('/submissions/create') ?>" class="btn btn-primary mydocs-cta">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true">
                 <path d="M12 5v14M5 12h14"/>
             </svg>
@@ -108,12 +106,12 @@ $thStyle = 'padding: 12px 24px; font-size: 12px; font-weight: 700; color: #64748
     <!-- Filter & Search Section (sama seperti Dalam Proses) -->
     <div style="display: flex; flex-direction: column; gap: 16px; margin-bottom: 24px;">
         <!-- Search -->
-        <form action="<?= base_url('/my-documents/rejected') ?>" method="GET" style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin: 0;">
+        <form action="<?= base_url('/my-documents/rejected') ?>" method="GET" class="mydocs-filter-form">
             <?php if (!empty($currentFilter) && $currentFilter !== 'all'): ?>
                 <input type="hidden" name="filter" value="<?= e($currentFilter) ?>">
             <?php endif; ?>
 
-            <div style="position: relative; min-width: min(280px, 100%); flex: 1 1 280px;">
+            <div class="mydocs-filter-search" style="position: relative; min-width: min(280px, 100%); flex: 1 1 280px;">
                 <img src="<?= asset('assets/icons/icon_search.svg') ?>" alt="" style="position: absolute; left: 14px; top: 50%; transform: translateY(-50%); width: 18px; height: 18px; opacity: 0.5;">
                 <input type="text" name="search" value="<?= e($currentSearch) ?>" placeholder="Cari nama dokumen atau kode pengajuan"
                        class="filter-control" style="width: 100%; padding: 0 14px 0 44px;">
@@ -155,7 +153,7 @@ $thStyle = 'padding: 12px 24px; font-size: 12px; font-weight: 700; color: #64748
             include BASE_PATH . '/app/Views/components/empty-state.php';
         ?>
     <?php else: ?>
-        <div class="card" style="padding: 24px; border-radius: 4px; background: #FFFFFF; border: 1px solid #E2E8F0; box-shadow: 0 1px 3px rgba(0,0,0,0.02);">
+        <div class="card mydocs-table-card">
             <!-- Scroll horizontal, sama seperti Beranda -->
             <div class="table-responsive" style="overflow-x: auto; -webkit-overflow-scrolling: touch;">
                 <table class="table-signet" style="width: max-content; min-width: 100%; border-collapse: collapse; text-align: left;">
