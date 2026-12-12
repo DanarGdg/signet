@@ -271,21 +271,22 @@ class Issue04StaffPermintaanArsipLogTest {
                 'first_attachment_name' => '',
                 'needed_by' => '2026-08-20',
                 'created_at' => '2026-08-10 09:00:00',
-                'status' => 'dialihkan',
+                'status' => 'ditolak',
+                'assigned_staff_id' => 2,
             ]],
-            'counts' => ['baru' => 0, 'diproses' => 0, 'selesai_bulan_ini' => 0, 'semua_aktif' => 0, 'dialihkan' => 1],
+            'counts' => ['baru' => 0, 'diproses' => 0, 'selesai' => 0, 'semua_aktif' => 0, 'ditolak' => 1, 'dibatalkan' => 0],
             'documentTypes' => [],
             'targetUnitLabel' => 'Staff TU Jurusan TIK',
-            'tab' => 'dialihkan',
+            'tab' => 'ditolak',
             'search' => '',
             'docType' => 'semua',
             'pagination' => ['page' => 1, 'per_page' => 10, 'total' => 1, 'total_pages' => 1],
         ]);
 
-        // Status dialihkan tidak boleh memakai warna hijau (#DCFCE7 / #16A34A)
+        // Status ditolak tidak boleh memakai warna hijau (#DCFCE7 / #16A34A)
         $this->assertTrue(
             !str_contains($indexHtml, 'background: #DCFCE7') && str_contains($indexHtml, '#DC2626'),
-            'Badge status dialihkan di index.php harus menggunakan warna non-hijau (merah #DC2626) yang tepat.'
+            'Badge status ditolak di index.php harus menggunakan warna non-hijau (merah #DC2626) yang tepat.'
         );
 
         $renderDetail = static function (array $vars): string {
@@ -319,13 +320,13 @@ class Issue04StaffPermintaanArsipLogTest {
             'Tanggal selesai dokumen resmi pada detail.php harus berformat Indonesia (Agustus, bukan August).'
         );
 
-        // 2. Detail dialihkan harus menampilkan ikon penolakan/merah di stepper, bukan lingkaran biru-oranye menunggu
-        $dialihkanHtml = $renderDetail([
+        // 2. Detail ditolak harus menampilkan ikon penolakan/merah di stepper, bukan lingkaran biru-oranye menunggu
+        $ditolakHtml = $renderDetail([
             'item' => [
                 'id' => 997,
                 'request_code' => 'PMT-2026-9997',
-                'title' => 'Surat Tugas Dialihkan',
-                'status' => 'dialihkan',
+                'title' => 'Surat Tugas Ditolak',
+                'status' => 'ditolak',
                 'assigned_staff_id' => 2,
                 'assigned_staff_name' => 'Staff TU',
                 'cancel_reason' => 'Berkas tidak lengkap',
@@ -340,8 +341,8 @@ class Issue04StaffPermintaanArsipLogTest {
             'user' => ['id' => 2, 'role' => 'staff_tu'],
         ]);
         $this->assertTrue(
-            str_contains($dialihkanHtml, 'background: #DC2626') && !str_contains($dialihkanHtml, 'border: 4px solid #0C7D9E'),
-            'Stepper status dialihkan pada detail.php harus menampilkan status penolakan/pengalihan merah, bukan status aktif menunggu.'
+            str_contains($ditolakHtml, 'background: #FEE2E2') && str_contains($ditolakHtml, '#DC2626') && !str_contains($ditolakHtml, 'border: 4px solid #0C7D9E'),
+            'Stepper status ditolak pada detail.php harus menampilkan status penolakan merah, bukan status aktif menunggu.'
         );
     }
 

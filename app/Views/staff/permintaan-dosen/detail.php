@@ -445,9 +445,9 @@ $attachments = $item['attachments'] ?? [];
 
                         <!-- Step 4: Selesai (Pending / Dihentikan) -->
                         <div style="position: relative;">
-                            <div style="position: absolute; left: -28px; top: 0; width: 22px; height: 22px; border-radius: 50%; background: <?= $currentStatus === 'dialihkan' ? '#F1F5F9' : '#FFFFFF' ?>; border: 2px solid #CBD5E1;"></div>
-                            <div style="font-size: 13px; font-weight: 500; color: <?= $currentStatus === 'dialihkan' ? '#94A3B8' : '#64748B' ?>;">Selesai</div>
-                            <?php if ($currentStatus === 'dialihkan'): ?>
+                            <div style="position: absolute; left: -28px; top: 0; width: 22px; height: 22px; border-radius: 50%; background: <?= ($isRejectedByStaff || $isCancelledByDosen) ? '#F1F5F9' : '#FFFFFF' ?>; border: 2px solid #CBD5E1;"></div>
+                            <div style="font-size: 13px; font-weight: 500; color: <?= ($isRejectedByStaff || $isCancelledByDosen) ? '#94A3B8' : '#64748B' ?>;">Selesai</div>
+                            <?php if ($isRejectedByStaff || $isCancelledByDosen): ?>
                                 <div style="font-size: 11px; color: #94A3B8; margin-top: 1px;">Dihentikan</div>
                             <?php endif; ?>
                         </div>

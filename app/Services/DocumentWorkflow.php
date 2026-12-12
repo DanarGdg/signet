@@ -2288,13 +2288,14 @@ class DocumentWorkflow {
             return;
         }
 
+        $finalStatusesSql = \App\Models\PermintaanDosen::finalStatusesSql();
         $stmtUpdate = $db->prepare("
             UPDATE permintaan_dosen
             SET status = 'selesai',
                 is_sent_without_official = 0,
                 updated_at = NOW()
             WHERE id = :ticket_id
-              AND status NOT IN ('selesai', 'dialihkan')
+              AND status NOT IN ({$finalStatusesSql})
         ");
 
         $docTitle = (string) ($doc['title'] ?? 'Dokumen Resmi');

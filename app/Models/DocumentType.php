@@ -874,6 +874,149 @@ class DocumentType extends Model {
     }
 
     /**
+     * Membangun predikat SQL dan parameter cakupan unit akademik untuk jenis dokumen 'pejabat'
+     * (Jurusan induk, seluruh Prodi anak di bawah Jurusan tersebut, atau global NULL;
+     * mendukung fallback Prodi yatim tanpa parent_id).
+     *
+     * @return array{where: string, params: array<string, int>, jurusan_id: ?int}|null
+     */
+    private function pejabatUnitScopeSql(int $unitId, string $paramPrefix = 'pejabat_scope'): ?array {
+        if ($unitId <= 0) {
+            return null;
+        }
+
+        $unit = $this->findAcademicUnit($unitId);
+        if ($unit === null) {
+            return null;
+        }
+
+        $unitType = strtolower(trim((string) ($unit['type'] ?? '')));
+        if ($unitType === 'jurusan') {
+            $jurusanId = $unitId;
+        } elseif ($unitType === 'prodi') {
+            $jurusanId = isset($unit['parent_id']) && $unit['parent_id'] !== null ? (int) $unit['parent_id'] : 0;
+        } else {
+            return null;
+        }
+
+        if ($jurusanId > 0) {
+            $jurParam = $paramPrefix . '_jurusan_id';
+            $parentParam = $paramPrefix . '_parent_id';
+            return [
+                'where' => "(
+                    dt.academic_unit_id = :{$jurParam}
+                    OR dt.academic_unit_id IN (
+                        SELECT child.id
+                        FROM academic_units child
+                        WHERE child.parent_id = :{$parentParam}
+                    )
+                    OR dt.academic_unit_id IS NULL
+                )",
+                'params' => [
+                    $jurParam    => $jurusanId,
+                    $parentParam => $jurusanId,
+                ],
+                'jurusan_id' => $jurusanId,
+            ];
+        }
+
+        $unitParam = $paramPrefix . '_unit_id';
+        return [
+            'where' => "(dt.academic_unit_id = :{$unitParam} OR dt.academic_unit_id IS NULL)",
+            'params' => [
+                $unitParam => $unitId,
+            ],
+            'jurusan_id' => null,
+        ];
+    }
+
+    /**
+     * Mengambil daftar Jenis Dokumen aktif berkategori 'pejabat' dalam cakupan satu Jurusan
+     * (milik Jurusan itu sendiri, Prodi anak di bawah Jurusan tersebut, atau global NULL;
+     * mendukung fallback Prodi tanpa parent_id), tidak termasuk kode sistem tersembunyi (SYS-LAINNYA).
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    public function getActivePejabatTypesForJurusan(int $jurusanId): array {
+        $scope = $this->pejabatUnitScopeSql($jurusanId, 'jur_pejabat');
+        if ($scope === null) {
+            return [];
+        }
+
+        $orderUnitId = $scope['jurusan_id'] ?? $jurusanId;
+        $params = array_merge($scope['params'], [
+            'category'      => self::CATEGORY_PEJABAT,
+            'order_unit_id' => $orderUnitId,
+        ]);
+        $hiddenExclusion = $this->hiddenSystemCodesExclusionSql('dt', $params, 'jur_pejabat_hidden');
+
+        $sql = "
+            SELECT dt.*,
+                   au.name AS academic_unit_name,
+                   au.type AS academic_unit_type
+            FROM {$this->table} dt
+            LEFT JOIN academic_units au ON au.id = dt.academic_unit_id
+            WHERE dt.is_active = 1
+              AND dt.category = :category
+              AND {$hiddenExclusion}
+              AND {$scope['where']}
+            ORDER BY
+                CASE
+                    WHEN dt.academic_unit_id = :order_unit_id THEN 0
+                    WHEN dt.academic_unit_id IS NOT NULL THEN 1
+                    ELSE 2
+                END ASC,
+                dt.name ASC,
+                dt.id ASC
+        ";
+
+        $stmt = $this->db->prepare($sql);
+        $stmt->execute($params);
+        return array_map([$this, 'hydrateRuleFields'], $stmt->fetchAll(PDO::FETCH_ASSOC));
+    }
+
+    /**
+     * Memverifikasi dan mengambil satu Jenis Dokumen aktif berkategori 'pejabat'
+     * yang sah untuk unit tujuan (Jurusan atau Prodi di bawah Jurusan induknya),
+     * tidak termasuk kode sistem tersembunyi (SYS-LAINNYA).
+     */
+    public function findActivePejabatTypeForUnit(int $typeId, int $targetUnitId): ?array {
+        if ($typeId <= 0 || $targetUnitId <= 0) {
+            return null;
+        }
+
+        $scope = $this->pejabatUnitScopeSql($targetUnitId, 'find_pejabat');
+        if ($scope === null) {
+            return null;
+        }
+
+        $params = array_merge($scope['params'], [
+            'type_id'  => $typeId,
+            'category' => self::CATEGORY_PEJABAT,
+        ]);
+        $hiddenExclusion = $this->hiddenSystemCodesExclusionSql('dt', $params, 'find_pejabat_hidden');
+
+        $sql = "
+            SELECT dt.*,
+                   au.name AS academic_unit_name,
+                   au.type AS academic_unit_type
+            FROM {$this->table} dt
+            LEFT JOIN academic_units au ON au.id = dt.academic_unit_id
+            WHERE dt.id = :type_id
+              AND dt.is_active = 1
+              AND dt.category = :category
+              AND {$hiddenExclusion}
+              AND {$scope['where']}
+            LIMIT 1
+        ";
+
+        $stmt = $this->db->prepare($sql);
+        $stmt->execute($params);
+        $row = $stmt->fetch(PDO::FETCH_ASSOC);
+        return $row ? $this->hydrateRuleFields($row) : null;
+    }
+
+    /**
      * Mengambil satu jenis dokumen aktif berkategori tanda_tangan_mandiri.
      */
     public function findActiveSelfSignType(): ?array {

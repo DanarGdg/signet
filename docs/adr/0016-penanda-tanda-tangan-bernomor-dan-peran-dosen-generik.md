@@ -4,6 +4,8 @@ status: accepted
 
 # Penanda Tanda Tangan Bernomor, Pemetaan Slot Eksplisit, dan Peran Fungsional Dosen Generik
 
+> **Pembaruan (ADR-0021):** **Pengajuan Bebas Template** (`Lainnya`) tidak lagi masuk kategori jalur penandatangan tunggal `{{ttd}}`, melainkan dialihkan ke jalur persetujuan resmi melalui **Staff TU** (`SYS-LAINNYA`) sehingga mengikuti standar penanda bernomor `{{ttd_1}}`, `{{ttd_2}}`, dst. sesuai [ADR-0021](./0021-pengajuan-bebas-template-berbasis-usulan-alur-dan-pemeriksaan-staff-tu.md).
+
 Menetapkan standar *cutover* **Penanda Sistem** tanda tangan menjadi `{{ttd_1}}`, `{{ttd_2}}`, dst. pada jalur persetujuan resmi bertahap dan `{{ttd}}` pada jalur penandatangan tunggal (**Tanda Tangan Mandiri** serta **Pengajuan Langsung ke Dosen** / **Pengajuan Bebas Template**), menyimpan pemetaan slot penanda secara eksplisit pada setiap langkah **Penandatangan** (`signature_marker`), menerapkan validasi kecocokan 1-ke-1, serta menyederhanakan peran fungsional di **Rute Persetujuan Default** dan **Ubah Alur** menjadi `Dosen` generik dalam lingkup jurusan induk.
 
 ## Context

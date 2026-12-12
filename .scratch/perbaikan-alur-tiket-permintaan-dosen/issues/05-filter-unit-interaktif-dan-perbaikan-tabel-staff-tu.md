@@ -1,0 +1,15 @@
+# 05: Filter Interaktif Unit (`Unit Saya` / `Semua di Jurusan`) & Perbaikan Tabel Daftar Tiket Staff TU
+
+**What to build:** Meningkatkan kegunaan harian halaman daftar **Tiket Permintaan Dosen** untuk **Staff TU** (**Staff TU Program Studi** dan **Staff TU Jurusan**) dengan mengganti pill statis yang menyesatkan menjadi filter interaktif unit tujuan ber-default **"Unit Saya"** (plus satu klik **"Semua di Jurusan"** sesuai **ADR-0013 & ADR-0018**), mengurutkan berdasarkan tenggat terdekat, menampilkan konteks perihal dan badge unit tujuan per baris, serta merapikan tab status dan label tabel.
+
+**Blocked by:** 01: Fondasi Ekspansi Status `permintaan_dosen` (`ditolak` & `dibatalkan`)
+
+**Status:** done
+
+- [x] Cakupan data daftar **Tiket Permintaan Dosen** bagi **Staff TU** tetap mempertahankan isolasi per jurusan induk dan keterlihatan lintas-prodi dalam satu jurusan induk sesuai **ADR-0013**, **ADR-0017**, dan **ADR-0018** (tiket jurusan lain tetap tidak pernah muncul).
+- [x] Pill statis `Ditujukan ke` diganti dengan filter interaktif unit tujuan yang mendukung mode **`"Unit Saya"`** (`scope=mine`, menyaring ke `target_academic_unit_id` milik **Staff TU** yang login) sebagai **default awal** saat halaman dibuka tanpa parameter `scope`, serta opsi satu klik **`"Semua di Jurusan"`** (`scope=jurusan`) yang masing-masing menampilkan angka jumlah tiketnya secara akurat.
+- [x] Urutan default baris tabel menggunakan tenggat **Dibutuhkan Paling Lambat** terdekat (`needed_by ASC NULLS LAST`, diikuti `created_at ASC`) sehingga permintaan paling mendesak selalu berada di urutan teratas.
+- [x] Setiap baris pada tabel menampilkan **badge unit tujuan** (Prodi / Jurusan asal `target_academic_unit_id`, tanpa typo *"Jurusan Jurusan"*) dan kolom permintaan menampilkan cuplikan **Ditujukan Kepada / Perihal** dari tiket (selaras dengan placeholder pencarian), bukan sekadar nama jenis surat.
+- [x] Dropdown filter **Jenis Dokumen** pada daftar **Staff TU** disaring hanya ke jenis berkategori `pejabat` dalam cakupan jurusan terkait plus opsi `Lainnya` (tidak menampilkan jalur non-TU maupun jenis jurusan lain).
+- [x] Tab status pada daftar **Staff TU** menghapus tab `Dialihkan` dan referensi `menunggu_info`, menyediakan tampilan status **Ditolak** dan **Dibatalkan** secara jelas, menampilkan badge angka jumlah pada tab **Selesai**, memakai teks footer *"Menampilkan X dari Y permintaan"* (bukan *"dokumen"*), menampilkan pesan empty-state kontekstual sesuai tab aktif, dan menyembunyikan hitung mundur (`X hari lagi`) pada baris tiket berstatus final (`selesai`, `ditolak`, `dibatalkan`).
+- [x] Pengujian integrasi melalui boundary controller **Staff TU** memverifikasi default filter `"Unit Saya"` vs `"Semua di Jurusan"` (baik untuk **Staff TU Program Studi** maupun **Staff TU Jurusan**), isolasi lintas jurusan, urutan berdasarkan tenggat terdekat, tampilan badge unit tujuan dan cuplikan perihal, badge angka tab `Selesai`, serta ketiadaan tab `Dialihkan` dan countdown pada baris `selesai`.

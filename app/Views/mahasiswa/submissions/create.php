@@ -523,12 +523,9 @@ $placeholderSteps = [
                         <input type="hidden" name="proposed_flow" id="proposedFlowInput" value="<?= e(json_encode($initialProposedFlow, JSON_UNESCAPED_UNICODE)) ?>">
 
                         <div class="sf-flow-builder-head">
-                            <label class="sf-label" style="margin-bottom: 0;">USULAN ALUR PENANDATANGAN</label>
-                            <span class="sf-flow-count" id="proposedFlowCount"><?= count($initialProposedFlow) ?> / 5 penandatangan</span>
+                            <label class="sf-label" style="margin-bottom: 0;">ALUR PENANDATANGAN</label>
+                            <!-- <span class="sf-flow-count" id="proposedFlowCount"><?= count($initialProposedFlow) ?> / 5 penandatangan</span> -->
                         </div>
-                        <p class="sf-flow-builder-note">
-                            Diawali pemeriksaan <strong>Staff TU Program Studi</strong>. Susun 1 hingga 5 <strong>Penandatangan</strong> sesuai urutan penandatanganan pada PDF (tanpa langkah Verifikator/ACC).
-                        </p>
 
                         <div id="proposedFlowList" class="sf-flow-builder-list">
                             <?php foreach ($initialProposedFlow as $rowIndex => $rowItem):
@@ -551,7 +548,7 @@ $placeholderSteps = [
                                                 <?php foreach ($structuralPositions as $pos):
                                                     $optVal = 'structural:' . (int) $pos['position_id'];
                                                     $pltSuffix = (($pos['status'] ?? '') === 'plt') ? ' (Plt)' : '';
-                                                    $optText = $pos['name'] . $pltSuffix . ' — ' . $pos['holder_name'] . ' (' . $pos['unit_name'] . ')';
+                                                    $optText = $pos['name'] . $pltSuffix . ' — ' . $pos['holder_name'];
                                                 ?>
                                                     <option value="<?= e($optVal) ?>"
                                                             data-type="structural"
@@ -570,7 +567,6 @@ $placeholderSteps = [
                                                 <?php foreach ($lecturers as $lect):
                                                     $lectUid = (int) ($lect['user_id'] ?? $lect['id'] ?? 0);
                                                     $optVal = 'dosen:' . $lectUid;
-                                                    $lectUnit = !empty($lect['unit_name']) ? ' (' . $lect['unit_name'] . ')' : '';
                                                 ?>
                                                     <option value="<?= e($optVal) ?>"
                                                             data-type="dosen"
@@ -578,7 +574,7 @@ $placeholderSteps = [
                                                             data-role-label="Dosen"
                                                             data-person-name="<?= e($lect['name']) ?>"
                                                             <?= $selectedVal === $optVal ? 'selected' : '' ?>>
-                                                        <?= e($lect['name'] . $lectUnit) ?>
+                                                        <?= e($lect['name']) ?>
                                                     </option>
                                                 <?php endforeach; ?>
                                             </optgroup>
@@ -656,8 +652,8 @@ $placeholderSteps = [
 
                 <?php if ($isLainnya): ?>
                     <div id="lainnyaMarkerGuide" class="sf-marker sf-marker-result" data-state="pending" style="display: block; margin-bottom: 12px;">
-                        <strong>Panduan Penanda Sistem (Usulan Alur):</strong>
-                        Berkas PDF wajib menyematkan penanda tanda tangan bernomor sesuai urutan <strong>Usulan Alur</strong> di atas:
+                        <strong>Panduan Penanda Sistem:</strong>
+                        Berkas PDF wajib menyematkan penanda tanda tangan bernomor sesuai urutan <strong>Alur</strong> di atas:
                         <ul id="lainnyaMarkerMappingList" class="sf-marker-map-list">
                             <?php foreach ($initialProposedFlow as $rowIndex => $rowItem): ?>
                                 <li><code>{{ttd_<?= $rowIndex + 1 ?>}}</code> &rarr; Penerima <?= $rowIndex + 1 ?></li>

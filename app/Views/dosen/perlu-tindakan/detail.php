@@ -407,14 +407,9 @@ $canTakeAction = array_key_exists('can_take_action', $doc)
                 <strong><?= e($doc['title']) ?></strong>
                 <div class="dptd-modal-doc-meta-row">
                     <span class="dptd-modal-doc-code"><?= e($doc['code']) ?></span>
-                    <span class="dptd-modal-doc-role">Sebagai <?= e($roleLabel) ?></span>
                 </div>
             </div>
         </div>
-
-        <p class="dptd-signer-note">
-            Anda <?= $isAcc ? 'menyetujui' : 'menandatangani' ?> sebagai <strong><?= e($signerName) ?></strong><?= $signerPosition ? ', ' . e($signerPosition) : '' ?>.
-        </p>
 
         <?php if (!$hasPin): ?>
             <div class="dptd-flash is-error" role="alert">

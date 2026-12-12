@@ -744,19 +744,17 @@ class Issue08DosenPortalActionsHistoryDashboardMintaSuratTest {
             'reapply'  => null,
         ]);
 
-        // activity_date tidak boleh memiliki atribut required
-        $this->assertTrue(
-            (bool) preg_match('/<input\b[^>]*id="input-activity-date"[^>]*>/i', $html, $m)
-            && !preg_match('/\brequired\b/i', $m[0]),
-            'Input #input-activity-date pada form Minta Surat harus bersifat opsional (tanpa atribut required)'
+        // Sesuai spec perbaikan-alur-tiket-permintaan-dosen, input activity_date dan signer_role dihapus dari form Minta Surat
+        $this->assertFalse(
+            str_contains($html, 'id="input-activity-date"') || str_contains($html, 'id="select-signer-role"'),
+            'Form Minta Surat tidak boleh lagi menampilkan input #input-activity-date maupun #select-signer-role'
         );
         $this->assertFalse(str_contains($html, 'Ir. Hendra Wijaya'), 'Form Minta Surat tidak boleh memuat nama fallback hardcoded Ir. Hendra Wijaya');
         $this->assertFalse(str_contains($html, 'Admin Prodi Teknik Informatika'), 'Form Minta Surat tidak boleh memuat fallback hardcoded Admin Prodi Teknik Informatika');
         $this->assertFalse(str_contains($html, 'href="#"'), 'Form Minta Surat tidak boleh memiliki tautan mati href="#"');
         $this->assertTrue(
-            str_contains($html, "directed_to: { id: 'unit-handler-cards'")
-            && str_contains($html, "signer_role: { id: 'select-signer-role'"),
-            'showFieldErrors pada form Minta Surat harus menangani error validasi directed_to dan signer_role'
+            str_contains($html, "field === 'directed_to'") && str_contains($html, "unit-target-error"),
+            'showFieldErrors pada form Minta Surat harus menangani error validasi directed_to melalui #unit-target-error'
         );
 
         // Pastikan fallback kosong juga bebas dari hardcode JTIK / Teknik Informatika
@@ -816,14 +814,14 @@ class Issue08DosenPortalActionsHistoryDashboardMintaSuratTest {
         $diprosesStates = PermintaanDosen::resolveStepperStates('diproses');
         $this->assertEquals(['completed', 'completed', 'active', 'pending'], $diprosesStates, 'Status diproses harus [completed, completed, active, pending]');
 
-        $menungguInfoStates = PermintaanDosen::resolveStepperStates('menunggu_info');
-        $this->assertEquals(['completed', 'warning', 'pending', 'pending'], $menungguInfoStates, 'Status menunggu_info harus [completed, warning, pending, pending]');
+        $ditolakStates = PermintaanDosen::resolveStepperStates('ditolak');
+        $this->assertEquals(['completed', 'rejected', 'pending', 'pending'], $ditolakStates, 'Status ditolak harus [completed, rejected, pending, pending]');
+
+        $dibatalkanStates = PermintaanDosen::resolveStepperStates('dibatalkan');
+        $this->assertEquals(['completed', 'rejected', 'pending', 'pending'], $dibatalkanStates, 'Status dibatalkan harus [completed, rejected, pending, pending]');
 
         $selesaiStates = PermintaanDosen::resolveStepperStates('selesai');
         $this->assertEquals(['completed', 'completed', 'completed', 'completed'], $selesaiStates, 'Status selesai harus seluruhnya completed');
-
-        $ditolakStates = PermintaanDosen::resolveStepperStates('dialihkan');
-        $this->assertEquals(['completed', 'rejected', 'pending', 'pending'], $ditolakStates, 'Status dialihkan/ditolak harus [completed, rejected, pending, pending]');
 
         // Render detail untuk status 'baru' dan 'diproses' tanpa assigned_staff_name
         $detailBaru = $this->renderPhpView(BASE_PATH . '/app/Views/dosen/minta-surat/detail.php', [

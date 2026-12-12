@@ -582,16 +582,6 @@ $downloadUrl = $downloadUrl ?? base_url('/my-documents/' . $doc['id'] . '/downlo
                     <?php endforeach; ?>
                 </div>
             </div>
-
-            <div style="background: #E6F4F8; border-radius: 4px; padding: 16px 18px; display: flex; gap: 14px; align-items: flex-start;">
-                <img src="<?= asset('assets/icons/icon_info.svg') ?>" alt="" style="width: 22px; height: 22px; margin-top: 2px; flex-shrink: 0; filter: invert(34%) sepia(90%) saturate(1000%) hue-rotate(160deg);">
-                <div style="display: flex; flex-direction: column; gap: 4px;">
-                    <div style="font-size: 16px; font-weight: 700; color: #064559;">Notifikasi Pemantauan</div>
-                    <div style="font-size: 15px; color: #064559; line-height: 1.5;">
-                        Anda akan mendapat pemberitahuan melalui sistem saat dokumen berpindah langkah, disahkan, atau ditolak.
-                    </div>
-                </div>
-            </div>
         </div>
 
     </div>

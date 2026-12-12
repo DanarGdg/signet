@@ -689,10 +689,14 @@ class ActionController extends Controller {
 
         $hasStructuralMatch = false;
         $allMatchStructural = $structural['key'] !== '' && !empty($rowRoles);
+        $hasNonStructuralRole = false;
         foreach ($rowRoles as $rLabel) {
             $lower = mb_strtolower(trim($rLabel));
             $detected = DosenDashboard::detectStructuralRoleKey($rLabel);
             $canonKey = $detected !== '' ? $detected : $lower;
+            if ($detected === '') {
+                $hasNonStructuralRole = true;
+            }
 
             if ($structural['key'] !== '' && $canonKey === $structural['key']) {
                 $hasStructuralMatch = true;
@@ -708,10 +712,7 @@ class ActionController extends Controller {
         }
 
         $defaultRole = $structural['key'];
-        if (!empty($rowRoles) && $defaultRole !== '' && !$hasStructuralMatch) {
-            $defaultRole = '';
-        }
-        if ($isCardList && !$allMatchStructural) {
+        if (!empty($rowRoles) && $defaultRole !== '' && (!$hasStructuralMatch || $hasNonStructuralRole || ($isCardList && !$allMatchStructural))) {
             $defaultRole = '';
         }
 

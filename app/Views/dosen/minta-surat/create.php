@@ -80,9 +80,9 @@ $activeJurusan = $activeGroup['jurusan'] ?? $homebaseJurusan;
 $activeProdis = $activeGroup['prodis'] ?? $homebaseProdis;
 
 $jurusanId = (int) ($activeJurusan['id'] ?? 0);
-$jurusanName = $activeJurusan['name'] ?? 'Teknik Informatika dan Komputer';
-$jurusanCode = $activeJurusan['code'] ?? 'JTIK';
-$jurusanDirectedTarget = 'Admin Jurusan ' . strip_unit_prefix($jurusanName);
+$jurusanName = (string) ($activeJurusan['name'] ?? '');
+$jurusanCode = (string) ($activeJurusan['code'] ?? '');
+$jurusanDirectedTarget = $jurusanName !== '' ? ('Admin Jurusan ' . strip_unit_prefix($jurusanName)) : 'Admin Jurusan';
 
 $firstProdi = !empty($activeProdis) ? $activeProdis[0] : null;
 $firstProdiId = (int) ($firstProdi['id'] ?? 0);
