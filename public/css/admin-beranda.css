@@ -154,6 +154,14 @@
 }
 
 @media (max-width: 576px) {
+    .admin-stat-card {
+        padding: 18px 16px;
+    }
+
+    .admin-stat-number {
+        font-size: 32px;
+    }
+
     .admin-attention-item {
         flex-direction: column;
         align-items: flex-start;
