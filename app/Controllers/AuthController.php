@@ -63,7 +63,7 @@ class AuthController extends Controller {
         }
 
         if ((int) $user['is_active'] !== 1) {
-            Flash::set('danger', 'Akun Anda sedang dinonaktifkan. Hubungi bagian Tata Usaha.');
+            Flash::set('danger', 'Akun Anda sedang dinonaktifkan. Hubungi Master Admin.');
             $this->redirect('/login');
         }
 

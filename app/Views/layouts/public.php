@@ -48,9 +48,15 @@ $isLandingView = !empty($isLandingView);
 
     <main class="<?= $isLandingView ? 'public-main-landing' : 'public-main-inner' ?>">
         <?php if ($isLandingView): ?>
+            <?php if (!empty($_SESSION['flash']) && is_array($_SESSION['flash'])): ?>
+                <div class="public-container" style="padding-top: 16px;">
+                    <?php include BASE_PATH . '/app/Views/components/alert.php'; ?>
+                </div>
+            <?php endif; ?>
             <?= $content ?? '' ?>
         <?php else: ?>
             <div class="public-container public-inner-pad">
+                <?php include BASE_PATH . '/app/Views/components/alert.php'; ?>
                 <?= $content ?? '' ?>
             </div>
         <?php endif; ?>

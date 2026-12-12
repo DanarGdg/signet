@@ -184,8 +184,8 @@ class Document extends Model {
             return null;
         }
 
-        // Jika input berupa URL verifikasi penuh, ekstrak parameter code
-        if (str_contains($cleanCode, 'verification?code=')) {
+        // Jika input berupa URL verifikasi penuh (/verification?code=... atau /verifikasi?code=...), ekstrak parameter code
+        if (stripos($cleanCode, 'verification?code=') !== false || stripos($cleanCode, 'verifikasi?code=') !== false) {
             $parsedUrl = parse_url($cleanCode);
             if (!empty($parsedUrl['query'])) {
                 parse_str($parsedUrl['query'], $queryParams);
@@ -221,7 +221,10 @@ class Document extends Model {
                    dt.name AS document_type_name,
                    dt.category AS document_type_category,
                    COALESCE(ln.letter_number, d.letter_number, '-') AS letter_number,
-                   COALESCE(s.name, l.name, sf.name, '-') AS submitter_name,
+                   CASE
+                       WHEN d.applicant_type = 'unit_internal' THEN COALESCE(au_sub.name, sf.name, '-')
+                       ELSE COALESCE(s.name, l.name, sf.name, '-')
+                   END AS submitter_name,
                    COALESCE(s.nim, l.nip, sf.nip, '-') AS submitter_nim,
                    COALESCE(su.email, '-') AS submitter_email,
                    COALESCE(au_sub.name, '-') AS submitter_unit,
@@ -233,7 +236,7 @@ class Document extends Model {
                    COALESCE(usc_signer.signature_image, usc_sig.signature_image) AS signer_signature,
                    COALESCE(signer_au.name, au_sub.name) AS signer_unit,
                    COALESCE(st.name, '-') AS staff_name,
-                   COALESCE(das_tu_staff.name, das_tu_user.email, st.name, '-') AS verifier_staff_name,
+                   COALESCE(das_tu_staff.name, das_tu_user.email, '-') AS verifier_staff_name,
                    dv_final.file_path AS final_file_path,
                    COALESCE(sig_final.signature_hash, sig.signature_hash) AS signature_hash,
                    COALESCE(sig_final.signed_at, sig.signed_at, d.updated_at) AS signed_at,

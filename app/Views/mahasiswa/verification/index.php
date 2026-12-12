@@ -494,15 +494,19 @@ $timelineSteps = array_values(array_filter($verificationSteps, static function (
                             PEMOHON
                         </div>
                         <div style="color: #0B1F3A; display: flex; align-items: center; gap: 6px;">
-                            <span style="font-weight: 600;"><?= e(maskStudentName($document['submitter_name'] ?? '')) ?></span>
-                            <span style="font-size: 11px; color: #8A95A5; display: inline-flex; align-items: center; gap: 3px;">
-                                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                                    <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/>
-                                    <path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/>
-                                    <line x1="1" y1="1" x2="23" y2="23"/>
-                                </svg>
-                                <i>Nama disamarkan</i>
-                            </span>
+                            <?php if (($document['applicant_type'] ?? '') === 'unit_internal'): ?>
+                                <span style="font-weight: 600;"><?= e((string) ($document['submitter_name'] ?? ($document['submitter_unit'] ?? '-'))) ?></span>
+                            <?php else: ?>
+                                <span style="font-weight: 600;"><?= e(maskStudentName($document['submitter_name'] ?? '')) ?></span>
+                                <span style="font-size: 11px; color: #8A95A5; display: inline-flex; align-items: center; gap: 3px;">
+                                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                        <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/>
+                                        <path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/>
+                                        <line x1="1" y1="1" x2="23" y2="23"/>
+                                    </svg>
+                                    <i>Nama disamarkan</i>
+                                </span>
+                            <?php endif; ?>
                         </div>
                     </div>
                     <div>
@@ -529,9 +533,9 @@ $timelineSteps = array_values(array_filter($verificationSteps, static function (
                         </div>
                         <div style="color: #0B1F3A;">
                             <?php
-                            $staffChecker = !empty($document['verifier_staff_name']) && $document['verifier_staff_name'] !== '-'
+                            $staffChecker = (!empty($document['verifier_staff_name']) && $document['verifier_staff_name'] !== '-')
                                 ? $document['verifier_staff_name']
-                                : ((!empty($document['staff_name']) && $document['staff_name'] !== '-') ? $document['staff_name'] : '—');
+                                : '—';
                             echo $isSelfSign ? '—' : e($staffChecker);
                             ?>
                         </div>
@@ -580,7 +584,7 @@ $timelineSteps = array_values(array_filter($verificationSteps, static function (
                                     'timeWeight'  => '600',
                                 ],
                                 default => [
-                                    'time'        => 'Menunggu',
+                                    'time'        => ($isRejected || $isWithdrawn) ? 'Dihentikan' : 'Menunggu',
                                     'circleColor' => '#CBD5E1',
                                     'textColor'   => '#64748B',
                                     'iconColor'   => '#94A3B8',

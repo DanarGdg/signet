@@ -549,9 +549,11 @@ PHP, '.tmp_pengajuan_revisi_tab_');
         $docStatus = (string) $this->db->query("SELECT status FROM documents WHERE id = {$docId}")->fetchColumn();
         $this->assertTrue($docStatus === 'withdrawn', "Status dokumen setelah penarikan harus 'withdrawn', didapat '{$docStatus}'.");
 
-        // Seluruh tahapan pending (termasuk langkah dosen) harus dibatalkan (0 pending tersisa)
+        // Tahapan yang belum tercapai tetap berstatus 'pending' (tidak diubah ke 'rejected') agar tidak mengotori riwayat Dosen
+        $rejectedSteps = (int) $this->db->query("SELECT COUNT(*) FROM document_approval_steps WHERE document_id = {$docId} AND status = 'rejected'")->fetchColumn();
+        $this->assertTrue($rejectedSteps === 0, "Penarikan dokumen tidak boleh mengubah langkah persetujuan menjadi 'rejected' (ditemukan: {$rejectedSteps}).");
         $pendingSteps = (int) $this->db->query("SELECT COUNT(*) FROM document_approval_steps WHERE document_id = {$docId} AND status = 'pending'")->fetchColumn();
-        $this->assertTrue($pendingSteps === 0, "Tidak boleh ada tahapan persetujuan yang masih 'pending' setelah penarikan (tersisa: {$pendingSteps}).");
+        $this->assertTrue($pendingSteps > 0, "Langkah persetujuan yang belum tercapai harus tetap 'pending' setelah penarikan.");
 
         // Pejabat aktif (Kaprodi) menerima notifikasi in-app penarikan
         $notifAfter = (int) $this->db->query("SELECT COUNT(*) FROM notifications WHERE document_id = {$docId} AND user_id = {$kaprodiUserId}")->fetchColumn();
