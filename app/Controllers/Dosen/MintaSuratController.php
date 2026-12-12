@@ -154,12 +154,12 @@ class MintaSuratController extends Controller {
         $errors = [];
 
         // Validasi Directed To & Target Unit ID
-        $unitSignerErrors = $this->validateDirectedToAndSigner($userProfile, $directedTo, null, $targetAcademicUnitId);
-        if (!empty($unitSignerErrors)) {
-            $errors = array_merge($errors, $unitSignerErrors);
+        $unitErrors = $this->validateDirectedToUnit($userProfile, $directedTo, $targetAcademicUnitId);
+        if (!empty($unitErrors)) {
+            $errors = array_merge($errors, $unitErrors);
         }
 
-        $resolvedTargetUnitId = empty($unitSignerErrors)
+        $resolvedTargetUnitId = empty($unitErrors)
             ? $this->resolveTargetAcademicUnitId($userProfile, $directedTo, $targetAcademicUnitId)
             : null;
 
@@ -311,7 +311,7 @@ class MintaSuratController extends Controller {
             $storageErrors = [
                 'attachments' => $e->getMessage() !== ''
                     ? $e->getMessage()
-                    : 'Gagal menyimpan lampiran permintaan surat. Silakan coba lagi.',
+                    : 'Gagal menyimpan lampiran Tiket Permintaan Dosen. Silakan coba lagi.',
             ];
             if ($isAjax) {
                 $response->json([
@@ -377,9 +377,9 @@ class MintaSuratController extends Controller {
             return;
         }
 
-        // Hitung selisih hari untuk badge relative days pada needed_by
+        // Hitung selisih hari untuk badge relative days pada needed_by (hanya untuk tiket aktif/non-final)
         $relativeDaysText = null;
-        if (!empty($item['needed_by'])) {
+        if (!empty($item['needed_by']) && !PermintaanDosen::isFinalStatus($item['status'] ?? null)) {
             $diff = (int) ceil((strtotime($item['needed_by']) - time()) / 86400);
             if ($diff < 0) {
                 $relativeDaysText = abs($diff) . ' hari lalu';
@@ -727,13 +727,16 @@ class MintaSuratController extends Controller {
             return false;
         }
         $name = (string) ($unit['name'] ?? '');
+        $strippedName = strip_unit_prefix($name);
         $code = (string) ($unit['code'] ?? '');
         $prefix = $type === 'jurusan' ? 'Admin Jurusan ' : 'Admin Prodi ';
         $staffPrefix = $type === 'jurusan' ? 'Staff TU Jurusan ' : 'Staff TU Prodi ';
 
         if (
             strcasecmp($trimDirected, $prefix . $name) === 0
+            || ($strippedName !== '' && strcasecmp($trimDirected, $prefix . $strippedName) === 0)
             || strcasecmp($trimDirected, $staffPrefix . $name) === 0
+            || ($strippedName !== '' && strcasecmp($trimDirected, $staffPrefix . $strippedName) === 0)
             || ($code !== '' && strcasecmp($trimDirected, $prefix . $code) === 0)
             || ($type === 'jurusan' && strcasecmp($trimDirected, 'Admin Jurusan') === 0)
         ) {
@@ -744,7 +747,11 @@ class MintaSuratController extends Controller {
             ? (str_contains($trimDirected, 'Jurusan') || str_contains($trimDirected, 'Staff TU'))
             : (str_contains($trimDirected, 'Prodi') || str_contains($trimDirected, 'Staff TU'));
 
-        return $matchesKind && (($name !== '' && str_contains($trimDirected, $name)) || ($code !== '' && str_contains($trimDirected, $code)));
+        return $matchesKind && (
+            ($name !== '' && str_contains($trimDirected, $name))
+            || ($strippedName !== '' && str_contains($trimDirected, $strippedName))
+            || ($code !== '' && str_contains($trimDirected, $code))
+        );
     }
 
     /**
@@ -773,27 +780,11 @@ class MintaSuratController extends Controller {
     }
 
     /**
-     * Validates directed_to unit, optional target_academic_unit_id, and optional signer_role against domain boundaries.
+     * Validates directed_to unit and optional target_academic_unit_id against domain boundaries.
      */
-    public function validateDirectedToAndSigner(?array $userProfile, string $directedTo, ?string $signerRole = null, ?int $targetAcademicUnitId = null): array {
+    public function validateDirectedToUnit(?array $userProfile, string $directedTo, ?int $targetAcademicUnitId = null): array {
         $errors = [];
         $available = $this->resolveAvailableDirectedToUnits($userProfile);
-
-        // Validasi signer_role hanya jika disediakan (kompatibilitas mundur)
-        if ($signerRole !== null) {
-            $allowedSignerRoles = [
-                'Biar Staff TU yang menentukan',
-                'Kajur',
-                'Sekjur',
-                'Kaprodi',
-                'Ketua Jurusan',
-                'Sekretaris Jurusan',
-                'Ketua Program Studi',
-            ];
-            if (!in_array($signerRole, $allowedSignerRoles, true)) {
-                $errors['signer_role'] = 'Peran penandatangan usulan tidak valid.';
-            }
-        }
 
         $allowedUnits = $this->collectAllowedTargetUnits($available);
         $trimDirected = trim($directedTo);

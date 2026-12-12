@@ -82,7 +82,7 @@ $activeProdis = $activeGroup['prodis'] ?? $homebaseProdis;
 $jurusanId = (int) ($activeJurusan['id'] ?? 0);
 $jurusanName = $activeJurusan['name'] ?? 'Teknik Informatika dan Komputer';
 $jurusanCode = $activeJurusan['code'] ?? 'JTIK';
-$jurusanDirectedTarget = 'Admin Jurusan ' . $jurusanName;
+$jurusanDirectedTarget = 'Admin Jurusan ' . strip_unit_prefix($jurusanName);
 
 $firstProdi = !empty($activeProdis) ? $activeProdis[0] : null;
 $firstProdiId = (int) ($firstProdi['id'] ?? 0);
@@ -778,6 +778,10 @@ const docTypesByJurusan = <?= json_encode((object) array_map(static function (ar
     }, $items));
 }, $documentTypesByJurusan), JSON_UNESCAPED_UNICODE) ?>;
 
+function stripUnitPrefix(unitName) {
+    return String(unitName || '').trim().replace(/^(?:staff\s+tu\s+)?(?:jurusan|program\s+studi|prodi)\s+/i, '').trim();
+}
+
 function onJurusanAffiliationChange(selectedJurusanId) {
     const jid = parseInt(selectedJurusanId, 10);
     const group = affiliatedJurusansData.find(g => g.id === jid);
@@ -785,7 +789,7 @@ function onJurusanAffiliationChange(selectedJurusanId) {
 
     targetJurusanId = group.id;
     targetJurusanName = group.name;
-    targetJurusanFullName = 'Admin Jurusan ' + group.name;
+    targetJurusanFullName = 'Admin Jurusan ' + stripUnitPrefix(group.name);
 
     const subtitleEl = document.getElementById('label-jurusan-subtitle');
     if (subtitleEl) {

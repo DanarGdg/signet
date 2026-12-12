@@ -130,31 +130,25 @@ class DosenMintaSuratDynamicUnitHandlerTest {
 
     /**
      * Kriteria 3:
-     * Controller permintaan dosen memvalidasi unit penangan dan format peran penandatangan tanpa memicu error.
+     * Controller permintaan dosen memvalidasi unit penangan tanpa memicu error.
      */
     public function testControllerValidatesAllowedUnitsAndSignerRoles(): void {
         $controller = new MintaSuratController();
         $reflection = new \ReflectionClass($controller);
-        $validateMethod = $reflection->getMethod('validateDirectedToAndSigner');
+        $validateMethod = $reflection->getMethod('validateDirectedToUnit');
         $validateMethod->setAccessible(true);
 
-        // Valid unit dan valid signer
+        // Valid unit
         $dosen = $this->userModel->findProfile(7);
         $validUnit = 'Admin Jurusan Teknik Informatika dan Komputer';
-        $validSigner = 'Kajur';
 
-        $errors = $validateMethod->invoke($controller, $dosen, $validUnit, $validSigner);
-        $this->assertEmpty($errors, "Kombinasi unit jurusan dan Kajur yang sah tidak boleh menghasilkan error.");
+        $errors = $validateMethod->invoke($controller, $dosen, $validUnit);
+        $this->assertEmpty($errors, "Unit jurusan yang sah tidak boleh menghasilkan error.");
 
         // Invalid unit di luar homebase
         $invalidUnit = 'Admin Jurusan Teknik Mesin';
-        $errorsUnit = $validateMethod->invoke($controller, $dosen, $invalidUnit, $validSigner);
+        $errorsUnit = $validateMethod->invoke($controller, $dosen, $invalidUnit);
         $this->assertTrue(isset($errorsUnit['directed_to']), "Unit di luar jurusan/prodi homebase dosen harus ditolak.");
-
-        // Invalid signer role fiktif
-        $invalidSigner = 'Direktur Utama';
-        $errorsSigner = $validateMethod->invoke($controller, $dosen, $validUnit, $invalidSigner);
-        $this->assertTrue(isset($errorsSigner['signer_role']), "Peran penandatangan di luar domain harus ditolak.");
     }
 
     /**

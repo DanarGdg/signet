@@ -90,18 +90,16 @@ class MultiJurusanPermintaanDosenIsolationTest {
             $this->assertTrue(!empty($secondGroup['prodis']), 'Grup jurusan kedua harus memuat daftar prodi di bawah JTM.');
 
             $jtmProdi = $secondGroup['prodis'][0];
-            $errorsValidJtm = $controller->validateDirectedToAndSigner(
+            $errorsValidJtm = $controller->validateDirectedToUnit(
                 $dosenProfile,
                 'Admin Prodi ' . $jtmProdi['name'],
-                'Kaprodi',
                 (int) $jtmProdi['id']
             );
             $this->assertEmpty($errorsValidJtm, 'Target prodi di jurusan afiliasi tambahan (JTM) harus lolos validasi.');
 
-            $errorsValidJtmJurusan = $controller->validateDirectedToAndSigner(
+            $errorsValidJtmJurusan = $controller->validateDirectedToUnit(
                 $dosenProfile,
-                'Admin Jurusan ' . $secondGroup['jurusan']['name'],
-                'Kajur',
+                'Admin Jurusan ' . strip_unit_prefix((string) $secondGroup['jurusan']['name']),
                 101
             );
             $this->assertEmpty($errorsValidJtmJurusan, 'Target jurusan afiliasi tambahan (JTM) harus lolos validasi.');
@@ -109,10 +107,9 @@ class MultiJurusanPermintaanDosenIsolationTest {
             // Unit luar afiliasi (mis. Jurusan Akuntansi / unit lain yang bukan 1 atau 101)
             $otherJurusan = $this->db->query("SELECT id, name FROM academic_units WHERE type = 'jurusan' AND id NOT IN (1, 101) AND is_active = 1 LIMIT 1")->fetch(PDO::FETCH_ASSOC);
             if ($otherJurusan) {
-                $errorsOutside = $controller->validateDirectedToAndSigner(
+                $errorsOutside = $controller->validateDirectedToUnit(
                     $dosenProfile,
-                    'Admin Jurusan ' . $otherJurusan['name'],
-                    'Kajur',
+                    'Admin Jurusan ' . strip_unit_prefix((string) $otherJurusan['name']),
                     (int) $otherJurusan['id']
                 );
                 $this->assertTrue(isset($errorsOutside['directed_to']), 'Target jurusan di luar daftar afiliasi dosen harus ditolak.');
