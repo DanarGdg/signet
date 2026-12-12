@@ -844,10 +844,6 @@
     .landing-info-grid-3 {
         grid-template-columns: repeat(2, minmax(0, 1fr));
     }
-
-    .verif-page-grid {
-        grid-template-columns: 1fr;
-    }
 }
 
 /* ===================================================
@@ -879,6 +875,7 @@
     display: flex;
     flex-direction: column;
     gap: 16px;
+    min-width: 0;
 }
 
 .verif-card {
@@ -1006,6 +1003,11 @@
     gap: 10px;
 }
 
+.verif-upload-panel input[type="file"] {
+    width: 100%;
+    max-width: 100%;
+}
+
 /* Result Cards */
 .verif-result-card {
     padding: 20px 22px;
@@ -1122,6 +1124,7 @@
     font-size: 15px;
     font-weight: 700;
     line-height: 22px;
+    overflow-wrap: anywhere;
 }
 
 .verif-badge-pill {
@@ -1146,6 +1149,7 @@
     display: flex;
     flex-direction: column;
     gap: 12px;
+    min-width: 0;
 }
 
 .verif-sim-title {
@@ -1185,6 +1189,10 @@
     border-color: #0C7D9E;
 }
 
+.verif-example-btn > span:first-child {
+    min-width: 0;
+}
+
 .verif-example-title {
     color: #0B1F3A;
     font-size: 14px;
@@ -1196,6 +1204,7 @@
     color: #5B6B82;
     font-size: 13px;
     line-height: 19px;
+    overflow-wrap: anywhere;
 }
 
 .verif-example-arrow {
@@ -1272,5 +1281,51 @@
     .landing-contact-card {
         flex-direction: column;
         align-items: flex-start;
+    }
+
+    .verif-page-header {
+        padding: 28px 0;
+    }
+
+    .verif-page-header .landing-page-title {
+        font-size: 32px;
+        line-height: 40px;
+    }
+
+    .verif-page-section {
+        min-height: auto;
+        padding: 24px 0 36px;
+    }
+
+    .verif-card,
+    .verif-sim-card,
+    .verif-result-card {
+        padding: 18px;
+    }
+
+    .verif-actions-row {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .verif-actions-row .btn-signet {
+        width: 100%;
+        justify-content: center;
+    }
+
+    .verif-upload-toggle {
+        margin-left: 0;
+        align-self: flex-start;
+    }
+
+    .verif-meta-item {
+        min-width: 0;
+        flex: 1 1 100%;
+    }
+}
+
+@media (max-width: 1024px) {
+    .verif-page-grid {
+        grid-template-columns: 1fr;
     }
 }
