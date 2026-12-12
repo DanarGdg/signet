@@ -43,7 +43,9 @@
 .admin-modal-backdrop,
 .log-modal-overlay,
 .modal-signet-overlay,
-.batch-modal-overlay {
+.batch-modal-overlay,
+.ss-modal,
+.dpt-mass-modal-overlay {
     max-width: 100vw;
     max-height: 100dvh;
     box-sizing: border-box;
@@ -59,11 +61,36 @@
 .modal-signet-dialog,
 .admin-modal-content,
 .log-modal-box,
-.batch-modal-card {
+.batch-modal-card,
+.ss-modal-card,
+.dpt-mass-card {
     max-height: 90dvh;
     display: flex;
     flex-direction: column;
     overflow: hidden;
+}
+
+.admin-modal-content > form,
+.modal-signet-dialog > form {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow: hidden;
+}
+
+/* Pertahankan scroll langsung untuk dialog yang membungkus form tanpa kontainer *-body khusus */
+.modal-signet-dialog:not(:has(.modal-signet-body)),
+.admin-modal-content:not(:has(.admin-modal-body)) {
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior: contain;
+}
+
+.modal-signet-dialog:not(:has(.modal-signet-body)) > form,
+.admin-modal-content:not(:has(.admin-modal-body)) > form {
+    overflow: visible;
+    flex: 0 0 auto;
 }
 
 .staff-modal-dialog {
@@ -79,7 +106,11 @@
 .modal-signet-header,
 .modal-signet-footer,
 .batch-modal-header,
-.batch-modal-footer {
+.batch-modal-footer,
+.ss-modal-head,
+.ss-modal-foot,
+.dpt-modal-header,
+.dpt-modal-footer {
     flex-shrink: 0;
 }
 
@@ -87,7 +118,9 @@
 .admin-modal-body,
 .log-modal-body,
 .modal-signet-body,
-.batch-modal-body {
+.batch-modal-body,
+.ss-modal-body,
+.dpt-modal-body {
     overflow-y: auto;
     flex: 1 1 auto;
     min-height: 0;
@@ -114,7 +147,6 @@
         margin-right: auto;
     }
 
-    .content-area--wide,
     .content-area:has(.table-responsive, .dosen-dashboard, .staff-table-card, .admin-table, .staff-table, .table-docs, .table-signet, .dpt-table-wrap) {
         max-width: 1600px;
     }
@@ -150,6 +182,7 @@
     .admin-modal-close,
     .log-modal-close,
     .batch-modal-close,
+    .ss-modal-close,
     .dpt-modal-close {
         min-width: 44px;
         min-height: 44px;
@@ -443,7 +476,9 @@
     .admin-modal-backdrop,
     .log-modal-overlay,
     .modal-signet-overlay,
-    .batch-modal-overlay {
+    .batch-modal-overlay,
+    .ss-modal,
+    .dpt-mass-modal-overlay {
         padding: 12px;
     }
 
@@ -453,7 +488,9 @@
     .modal-signet-dialog,
     .admin-modal-content,
     .log-modal-box,
-    .batch-modal-card {
+    .batch-modal-card,
+    .ss-modal-card,
+    .dpt-mass-card {
         width: 100% !important;
         max-width: calc(100vw - 24px) !important;
         max-height: 90dvh !important;
@@ -464,7 +501,8 @@
     .admin-modal-header,
     .log-modal-header,
     .modal-signet-header,
-    .batch-modal-header {
+    .batch-modal-header,
+    .ss-modal-head {
         padding: 14px 16px;
     }
 
@@ -472,7 +510,8 @@
     .admin-modal-body,
     .log-modal-body,
     .modal-signet-body,
-    .batch-modal-body {
+    .batch-modal-body,
+    .ss-modal-body {
         padding: 16px;
     }
 
@@ -481,7 +520,9 @@
     .log-modal-footer,
     .modal-signet-footer,
     .staff-modal-footer,
-    .batch-modal-footer {
+    .batch-modal-footer,
+    .ss-modal-foot,
+    .dpt-modal-footer {
         flex-direction: column-reverse;
         align-items: stretch;
         gap: 8px;
@@ -499,7 +540,11 @@
     .staff-modal-footer > button,
     .staff-modal-footer > a,
     .batch-modal-footer > button,
-    .batch-modal-footer > a {
+    .batch-modal-footer > a,
+    .ss-modal-foot > button,
+    .ss-modal-foot > a,
+    .dpt-modal-footer > button,
+    .dpt-modal-footer > a {
         width: 100%;
         justify-content: center;
     }
