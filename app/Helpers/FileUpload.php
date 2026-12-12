@@ -670,16 +670,18 @@ class FileUpload {
 
     /**
      * Scan isi PDF apakah mengandung penanda template sistem ({{nomor_surat}}, {{ttd_*}}, dsb.)
-     * Catatan: tanpa library PDF, kita cek raw bytes PDF untuk string placeholder.
      *
      * @param string $filePath Path lengkap ke file
-     * @return array ['found' => int, 'total' => int, 'markers' => array]
+     * @param string[] $requiredMarkers Daftar penanda wajib
+     * @param array{strict_ttd?: bool} $options Opsi pemindaian (misal strict_ttd untuk mode ketat 1-ke-1)
+     * @return array<string, mixed>
      */
-    public static function scanPdfMarkers(string $filePath, array $requiredMarkers = []): array {
+    public static function scanPdfMarkers(string $filePath, array $requiredMarkers = [], array $options = []): array {
+        $strictTtd = !empty($options['strict_ttd']);
         $requiredMarkers = $requiredMarkers !== []
             ? array_values(array_unique($requiredMarkers))
             : ['{{nomor_surat}}', '{{qr_verifikasi}}'];
-        $scan = PdfSigner::scanMarkers($filePath, $requiredMarkers);
+        $scan = PdfSigner::scanMarkers($filePath, $requiredMarkers, ['strict_ttd' => $strictTtd]);
         if (($scan['status'] ?? '') !== 'success') {
             return [
                 'success' => false,
@@ -688,6 +690,8 @@ class FileUpload {
                 'markers' => [],
                 'missing' => $requiredMarkers,
                 'hidden' => [],
+                'orphan_markers' => [],
+                'has_nomor_surat' => false,
                 'verified' => false,
                 'error' => (string) ($scan['message'] ?? 'Pemeriksaan penanda PDF gagal.'),
             ];
@@ -704,18 +708,30 @@ class FileUpload {
             }
         }
         $missing = array_values(array_diff($requiredMarkers, $found));
+        $orphanMarkers = $strictTtd && is_array($scan['orphan_markers'] ?? null)
+            ? array_values($scan['orphan_markers'])
+            : [];
+        $hasNomorSurat = !empty($scan['has_nomor_surat']);
+
+        $errorParts = [];
+        if ($missing !== []) {
+            $errorParts[] = 'Penanda sistem berikut tidak ditemukan secara terlihat atau tertutup pada PDF: ' . implode(', ', $missing) . '.';
+        }
+        if ($orphanMarkers !== []) {
+            $errorParts[] = 'Ditemukan penanda tanda tangan yatim yang tidak sesuai daftar penandatangan: ' . implode(', ', $orphanMarkers) . '.';
+        }
 
         return [
-            'success' => $missing === [],
+            'success' => $missing === [] && $orphanMarkers === [],
             'found' => count($found),
             'total' => count($requiredMarkers),
             'markers' => $found,
             'missing' => $missing,
             'hidden' => $hidden,
+            'orphan_markers' => $orphanMarkers,
+            'has_nomor_surat' => $hasNomorSurat,
             'verified' => true,
-            'error' => $missing === []
-                ? null
-                : 'Penanda sistem berikut tidak ditemukan secara terlihat atau tertutup pada PDF: ' . implode(', ', $missing) . '.',
+            'error' => $errorParts === [] ? null : implode(' ', $errorParts),
         ];
     }
 

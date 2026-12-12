@@ -39,6 +39,7 @@ const DEFAULT_TOKENS = [
 ];
 let TOKENS = DEFAULT_TOKENS;
 let DISCOVER_TTD_MODE = false;
+let STRICT_TTD_MODE = false;
 
 const round2 = (n) => Math.round(n * 100) / 100;
 
@@ -587,6 +588,22 @@ function hasWhiteStampCover(page, marker, pageHeightPt) {
 // Pemindaian per halaman
 // ---------------------------------------------------------------------------
 
+function collectTtdTokens(lines, pageBuilt) {
+    const foundMap = new Map();
+    const collectFromCompact = (compact) => {
+        const matches = compact.match(/\{\{ttd(?:_[a-zA-Z0-9_]+)?\}\}/g) || [];
+        for (const tok of matches) {
+            const key = tok.slice(2, -2);
+            if (!foundMap.has(key)) foundMap.set(key, tok);
+        }
+    };
+    for (const entry of lines) {
+        collectFromCompact(compactOf(entry.built.text).compact);
+    }
+    collectFromCompact(compactOf(pageBuilt.text).compact);
+    return [...foundMap.entries()];
+}
+
 function scanPage(page, pageIndex) {
     const pageWidthPt = round2((Number(page.Width) || 0) * GRID);
     const pageHeightPt = round2((Number(page.Height) || 0) * GRID);
@@ -597,27 +614,28 @@ function scanPage(page, pageIndex) {
     const lines = buildLines(items).map((line) => ({ line, built: buildLineText(line.items) }));
     const pageBuilt = buildPageText(lines);
 
-    const tokensForPage = DISCOVER_TTD_MODE
-        ? (() => {
-            const foundMap = new Map();
-            const collectFromCompact = (compact) => {
-                const matches = compact.match(/\{\{ttd(?:_[a-zA-Z0-9_]+)?\}\}/g) || [];
-                for (const tok of matches) {
-                    const key = tok.slice(2, -2);
-                    if (!foundMap.has(key)) foundMap.set(key, tok);
-                }
-            };
-            for (const entry of lines) {
-                collectFromCompact(compactOf(entry.built.text).compact);
-            }
-            collectFromCompact(compactOf(pageBuilt.text).compact);
-            return [...foundMap.entries()];
-        })()
-        : TOKENS;
+    let tokensForPage;
+    if (DISCOVER_TTD_MODE) {
+        tokensForPage = collectTtdTokens(lines, pageBuilt);
+    } else if (STRICT_TTD_MODE) {
+        const merged = new Map(TOKENS);
+        for (const [key, tok] of collectTtdTokens(lines, pageBuilt)) {
+            if (!merged.has(key)) merged.set(key, tok);
+        }
+        tokensForPage = [...merged.entries()];
+    } else {
+        tokensForPage = TOKENS;
+    }
+
+    const hasNomorInTokens = tokensForPage.some(([key]) => key === 'nomor_surat');
+    const tokensToScan = hasNomorInTokens
+        ? tokensForPage
+        : [...tokensForPage, ['nomor_surat', '{{nomor_surat}}']];
 
     const markers = {};
     const hiddenMarkers = [];
-    for (const [key, token] of tokensForPage) {
+    let detectedNomorSurat = false;
+    for (const [key, token] of tokensToScan) {
         let match = null;
 
         // 1) cari dalam satu baris (kasus normal)
@@ -634,15 +652,18 @@ function scanPage(page, pageIndex) {
 
         if (match) {
             const marker = buildMarkerRecord(match, pageIndex, pageWidthPt, pageHeightPt);
+            const isImplicitNomorProbe = key === 'nomor_surat' && !hasNomorInTokens;
             if (hasWhiteStampCover(page, marker, pageHeightPt)) {
-                hiddenMarkers.push(key);
+                if (!isImplicitNomorProbe) hiddenMarkers.push(key);
+            } else if (isImplicitNomorProbe) {
+                detectedNomorSurat = true;
             } else {
                 markers[key] = marker;
             }
         }
     }
 
-    return { markers, hiddenMarkers, warnings };
+    return { markers, hiddenMarkers, detectedNomorSurat, warnings };
 }
 
 // ---------------------------------------------------------------------------
@@ -685,28 +706,32 @@ async function main() {
     if (!pdfPath) return emitError('Usage: node scan_markers.js <pdfPath>', 'usage');
     if (!fs.existsSync(pdfPath)) return emitError('File PDF tidak ditemukan: ' + pdfPath, 'file_not_found');
 
-    if (process.argv[3] === '--discover-ttd') {
-        DISCOVER_TTD_MODE = true;
-        TOKENS = [];
-    } else if (process.argv[3]) {
-        try {
-            const encoded = process.argv[3].replace(/^base64:/, '');
-            const requested = JSON.parse(Buffer.from(encoded, 'base64').toString('utf8'));
-            if (!Array.isArray(requested) || requested.length === 0 || requested.length > 30) {
-                return emitError('Daftar penanda PDF tidak valid.', 'invalid_markers');
-            }
-            const names = new Set();
-            TOKENS = requested.map((marker) => {
-                if (typeof marker !== 'string' || !/^\{\{[a-zA-Z0-9_]+\}\}$/.test(marker)) {
-                    throw new Error('Format penanda PDF tidak valid.');
+    for (const arg of process.argv.slice(3)) {
+        if (arg === '--discover-ttd') {
+            DISCOVER_TTD_MODE = true;
+            TOKENS = [];
+        } else if (arg === '--strict-ttd') {
+            STRICT_TTD_MODE = true;
+        } else if (arg) {
+            try {
+                const encoded = arg.replace(/^base64:/, '');
+                const requested = JSON.parse(Buffer.from(encoded, 'base64').toString('utf8'));
+                if (!Array.isArray(requested) || requested.length === 0 || requested.length > 30) {
+                    return emitError('Daftar penanda PDF tidak valid.', 'invalid_markers');
                 }
-                const key = marker.slice(2, -2);
-                if (names.has(key)) throw new Error('Daftar penanda PDF berisi duplikat.');
-                names.add(key);
-                return [key, marker];
-            });
-        } catch (err) {
-            return emitError('Daftar penanda PDF tidak valid: ' + describeError(err), 'invalid_markers');
+                const names = new Set();
+                TOKENS = requested.map((marker) => {
+                    if (typeof marker !== 'string' || !/^\{\{[a-zA-Z0-9_]+\}\}$/.test(marker)) {
+                        throw new Error('Format penanda PDF tidak valid.');
+                    }
+                    const key = marker.slice(2, -2);
+                    if (names.has(key)) throw new Error('Daftar penanda PDF berisi duplikat.');
+                    names.add(key);
+                    return [key, marker];
+                });
+            } catch (err) {
+                return emitError('Daftar penanda PDF tidak valid: ' + describeError(err), 'invalid_markers');
+            }
         }
     }
 
@@ -724,17 +749,23 @@ async function main() {
     const pages = Array.isArray(data.Pages) ? data.Pages : [];
     const markers = Object.fromEntries(TOKENS.map(([key]) => [key, null]));
     const hiddenMarkerKeys = new Set();
+    const orphanKeys = new Set();
+    let detectedNomorSurat = false;
     const warnings = [];
 
     pages.forEach((page, pageIndex) => {
         const result = scanPage(page, pageIndex);
         warnings.push(...result.warnings);
+        if (result.detectedNomorSurat) detectedNomorSurat = true;
         for (const key of result.hiddenMarkers || []) hiddenMarkerKeys.add(key);
         for (const key of Object.keys(result.markers || {})) {
             if (!result.markers[key]) continue;
-            if (!DISCOVER_TTD_MODE && !Object.prototype.hasOwnProperty.call(markers, key)) continue;
-            markers[key] = result.markers[key];
-            hiddenMarkerKeys.delete(key);
+            if (DISCOVER_TTD_MODE || Object.prototype.hasOwnProperty.call(markers, key)) {
+                markers[key] = result.markers[key];
+                hiddenMarkerKeys.delete(key);
+            } else if (STRICT_TTD_MODE && (key === 'ttd' || key.startsWith('ttd_'))) {
+                orphanKeys.add(key);
+            }
         }
     });
 
@@ -746,23 +777,31 @@ async function main() {
     const missing = TOKENS
         .filter(([key]) => !markers[key])
         .map(([, token]) => token);
+    const orphanMarkers = STRICT_TTD_MODE
+        ? [...orphanKeys].sort().map((key) => `{{${key}}}`)
+        : [];
     const hiddenMarkers = TOKENS
         .filter(([key]) => !markers[key] && hiddenMarkerKeys.has(key))
         .map(([, token]) => token);
 
     const payload = {
         status: 'success',
-        has_markers: missing.length === 0,
+        has_markers: missing.length === 0 && orphanMarkers.length === 0,
         has_ttd: TOKENS.some(([key]) => (key === 'ttd' || key.startsWith('ttd_')) && !!markers[key]),
         has_qr: !!markers.qr_verifikasi,
+        has_nomor_surat: Boolean(markers.nomor_surat || detectedNomorSurat),
         markers,
         missing,
+        orphan_markers: orphanMarkers,
         hidden_markers: hiddenMarkers,
         total_pages: pages.length || 1,
         coord_version: COORD_VERSION,
     };
 
-    if (missing.length) payload.message = 'Penanda tidak ditemukan: ' + missing.join(', ');
+    const messageParts = [];
+    if (missing.length) messageParts.push('Penanda tidak ditemukan: ' + missing.join(', '));
+    if (orphanMarkers.length) messageParts.push('Penanda tanda tangan yatim ditemukan: ' + orphanMarkers.join(', '));
+    if (messageParts.length) payload.message = messageParts.join('. ');
     if (warnings.length) payload.warnings = [...new Set(warnings)];
 
     emit(payload);

@@ -21,10 +21,13 @@ class PdfSigner {
     private const REQUIRED_MODULES = ['pdf2json', 'pdf-lib', 'qrcode', 'pngjs'];
 
     /**
-     * Pindai file PDF untuk mencari penanda {{ttd}} dan {{qr_verifikasi}}.
+     * Pindai file PDF untuk mencari penanda {{ttd}}, {{ttd_*}}, {{qr_verifikasi}}, dan {{nomor_surat}}.
      * Mengembalikan struktur array informasi penanda, koordinat, dan status kelengkapan.
+     *
+     * @param string[] $expectedMarkers
+     * @param array{strict_ttd?: bool} $options
      */
-    public static function scanMarkers(string $pdfPath, array $expectedMarkers = []): array {
+    public static function scanMarkers(string $pdfPath, array $expectedMarkers = [], array $options = []): array {
         if (!file_exists($pdfPath)) {
             return self::failure('File dokumen PDF tidak ditemukan.', 'file_not_found');
         }
@@ -59,6 +62,9 @@ class PdfSigner {
             }
             $args[] = 'base64:' . base64_encode($encodedMarkers);
         }
+        if (!empty($options['strict_ttd'])) {
+            $args[] = '--strict-ttd';
+        }
         $result = self::runNode($args);
         $payload = self::decodeJson($result['stdout']);
 
@@ -79,8 +85,10 @@ class PdfSigner {
 
         $payload['markers'] = is_array($payload['markers'] ?? null) ? $payload['markers'] : [];
         $payload['missing'] = is_array($payload['missing'] ?? null) ? $payload['missing'] : [];
+        $payload['orphan_markers'] = is_array($payload['orphan_markers'] ?? null) ? $payload['orphan_markers'] : [];
         $payload['has_ttd'] = !empty($payload['has_ttd']);
         $payload['has_qr'] = !empty($payload['has_qr']);
+        $payload['has_nomor_surat'] = !empty($payload['has_nomor_surat']);
         $payload['has_markers'] = !empty($payload['has_markers']);
 
         return $payload;
