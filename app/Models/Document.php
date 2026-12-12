@@ -1049,9 +1049,6 @@ class Document extends Model {
     }
 
     /**
-     * Memeriksa apakah pengguna ditugaskan sebagai verifikator/penandatangan pada tahapan persetujuan dokumen.
-     */
-    /**
      * Cari dokumen berdasarkan Kode Pengajuan (submission_code).
      */
     public function findBySubmissionCode(string $submissionCode): ?array {
@@ -1065,6 +1062,9 @@ class Document extends Model {
         return $row ?: null;
     }
 
+    /**
+     * Memeriksa apakah pengguna ditugaskan sebagai verifikator/penandatangan pada tahapan persetujuan dokumen.
+     */
     public function userIsAssignedApprover(int $documentId, int $userId): bool {
         if ($documentId <= 0 || $userId <= 0) {
             return false;

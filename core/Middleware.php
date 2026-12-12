@@ -160,8 +160,13 @@ class Middleware {
             return $fallback;
         }
 
-        // Izinkan path relatif internal (dimulai '/' tunggal, bukan '//' protocol-relative)
-        if (str_starts_with($raw, '/') && !str_starts_with($raw, '//')) {
+        // Izinkan path relatif internal (dimulai '/' tunggal, bukan '//' atau '/\' yang dinormalisasi browser)
+        if (
+            str_starts_with($raw, '/')
+            && !str_starts_with($raw, '//')
+            && !str_starts_with($raw, '/\\')
+            && !preg_match('/[\r\n]/', $raw)
+        ) {
             return $raw;
         }
 

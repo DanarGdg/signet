@@ -266,6 +266,10 @@ class SelfSignService {
      */
     public function cleanupTempFiles(array $paths, string $excludeAbsPath = ''): void {
         $baseDir = realpath(BASE_PATH . '/storage/uploads/documents');
+        if ($baseDir === false) {
+            return;
+        }
+        $basePrefix = rtrim($baseDir, DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR;
         $excludeReal = $excludeAbsPath !== '' ? (realpath($excludeAbsPath) ?: $excludeAbsPath) : '';
         foreach ($paths as $path) {
             if (!is_string($path) || trim($path) === '') {
@@ -282,7 +286,7 @@ class SelfSignService {
             if ($excludeReal !== '' && $real === $excludeReal) {
                 continue;
             }
-            if ($baseDir !== false && str_starts_with($real, $baseDir)) {
+            if (str_starts_with($real, $basePrefix)) {
                 @unlink($real);
             }
         }

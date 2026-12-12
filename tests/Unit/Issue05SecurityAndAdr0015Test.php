@@ -247,6 +247,10 @@ PHP;
             'Referer protocol-relative eksternal harus ditolak.'
         );
         $this->assertTrue(
+            \Core\Middleware::resolveSafeRedirectTarget('/\\evil.example/phishing', '/dashboard') === '/dashboard',
+            'Referer backslash open-redirect (/\\evil.example) harus ditolak.'
+        );
+        $this->assertTrue(
             \Core\Middleware::resolveSafeRedirectTarget('http://localhost:9999/phishing', '/dashboard') === '/dashboard',
             'Referer beda port (cross-origin) harus ditolak dan jatuh ke fallback /dashboard.'
         );
