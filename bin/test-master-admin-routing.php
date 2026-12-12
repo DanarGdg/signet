@@ -22,6 +22,7 @@ declare(strict_types=1);
  */
 
 define('BASE_PATH', dirname(__DIR__));
+require_once BASE_PATH . '/app/Helpers/functions.php';
 
 spl_autoload_register(function (string $class): void {
     $prefixes = [
@@ -227,7 +228,7 @@ try {
     check((int) $classColumn >= 50, 'student class_name can store the formatted Prodi and collaboration path');
 
     check(
-        (int) scalar($pdo, "SELECT COUNT(*) FROM document_types WHERE review_scope IS NULL OR review_scope NOT IN ('prodi','jurusan','dosen')") === 0,
+        (int) scalar($pdo, "SELECT COUNT(*) FROM document_types WHERE review_scope IS NULL OR review_scope NOT IN ('prodi','jurusan','none','dosen')") === 0,
         'every document type has a valid review scope'
     );
 
@@ -698,7 +699,7 @@ try {
             'route_type' => $routeType,
             'status' => $status,
             'current_step' => 1,
-        ], $routeSteps, $applicantUserId, 'tests/fixtures/fake.pdf', 1024);
+        ], $routeSteps, $applicantUserId, 'storage/templates/template_surat_aktif.pdf', 1024);
     };
 
     $notifiedUserIds = static function (PDO $pdo, int $documentId): array {
@@ -742,14 +743,20 @@ try {
             (972, 'fixture.kajur.jtk@politeknik.ac.id', 'test-hash', 'dosen', 1)
     ");
     $pdo->exec("
-        INSERT INTO lecturers (user_id, nip, name, academic_unit_id, position)
+        INSERT INTO lecturers (id, user_id, nip, name, academic_unit_id, position)
         VALUES
-            (971, 'TEST-KAPRODI-971', 'Fixture Kaprodi TK01', 5011, 'Kaprodi'),
-            (972, 'TEST-KAJUR-972', 'Fixture Kajur JTK', 501, 'Ketua Jurusan')
+            (971, 971, 'TEST-KAPRODI-971', 'Fixture Kaprodi TK01', 501, 'Kaprodi'),
+            (972, 972, 'TEST-KAJUR-972', 'Fixture Kajur JTK', 501, 'Ketua Jurusan')
+    ");
+    $pdo->exec("
+        INSERT INTO positions (name, academic_unit_id, lecturer_id, status)
+        VALUES
+            ('Kepala Program Studi', 5011, 971, 'definitif'),
+            ('Ketua Jurusan', 501, 972, 'definitif')
     ");
     $roleRoutedDoc = $createWorkflowDoc(9501, 960, 5011, 'pejabat', 'checking_staff', [
         ['step_order' => 1, 'approver_user_id' => null, 'role_type' => 'verifikator', 'role_label' => 'Ketua Program Studi', 'action_type' => 'verify'],
-        ['step_order' => 2, 'approver_user_id' => null, 'role_type' => 'penandatangan', 'role_label' => 'Ketua Jurusan', 'action_type' => 'sign'],
+        ['step_order' => 2, 'approver_user_id' => null, 'role_type' => 'penandatangan', 'role_label' => 'Ketua Jurusan', 'action_type' => 'sign', 'signature_marker' => '{{ttd_1}}'],
     ]);
     $pdo->prepare("
         UPDATE document_approval_steps
@@ -819,14 +826,15 @@ try {
     check($notifiedUserIds($pdo, $dosenWorkflowDoc) === [970], 'direct-Dosen submission notifies only the selected Dosen');
 
     // Permanent rejection (ADR-0020) must lock document as rejected and notify applicant.
-    \App\Services\DocumentWorkflow::rejectDocument($prodiWorkflowDoc, 951, 'Ditolak permanen fixture', 0);
+    $rejectWorkflowDoc = $createWorkflowDoc(9501, 960, 5011, 'pejabat', 'checking_staff', $submissionModel->getDefaultApprovalRoutes(9501));
+    \App\Services\DocumentWorkflow::rejectDocument($rejectWorkflowDoc, 951, 'Ditolak permanen fixture', 0);
     $rejectRecipients = [];
     $stmtRejNotif = $pdo->prepare("
         SELECT DISTINCT user_id FROM notifications
         WHERE document_id = :id AND title = 'Pengajuan Dokumen Ditolak'
         ORDER BY user_id
     ");
-    $stmtRejNotif->execute(['id' => $prodiWorkflowDoc]);
+    $stmtRejNotif->execute(['id' => $rejectWorkflowDoc]);
     $rejectRecipients = array_map('intval', $stmtRejNotif->fetchAll(PDO::FETCH_COLUMN));
     check($rejectRecipients === [960], 'permanent rejection notifies the document applicant', implode(',', $rejectRecipients));
 
@@ -835,10 +843,13 @@ try {
         SET approver_user_id = 970
         WHERE approver_user_id IN (971, 972)
     ")->execute();
+    $pdo->exec("SELECT set_config('signet.allow_maintenance', 'on', false)");
     $pdo->exec("DELETE FROM notifications WHERE user_id IN (971, 972)");
     $pdo->exec("UPDATE audit_logs SET user_id = 970 WHERE user_id IN (971, 972)");
+    $pdo->exec("DELETE FROM positions WHERE lecturer_id IN (971, 972)");
     $pdo->exec("DELETE FROM lecturers WHERE user_id IN (971, 972)");
     $pdo->exec("DELETE FROM users WHERE id IN (971, 972)");
+    $pdo->exec("SELECT set_config('signet.allow_maintenance', 'off', false)");
 
     $userTests = new \Tests\Unit\AuthenticationAndUserTest();
     $userTestSetup = new ReflectionMethod($userTests, 'setUp');
