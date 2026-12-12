@@ -21,7 +21,7 @@ class MahasiswaAjukanDanDokumenSayaResponsiveTest
             'dokumen_saya_tabs_responsive' => $this->testDokumenSayaTabsResponsive(),
             'modal_revisi_dokumen_responsive' => $this->testModalRevisiDokumenResponsive(),
             'detail_dokumen_saya_responsive' => $this->testDetailDokumenSayaResponsive(),
-            'template_dan_self_sign_responsive' => $this->testTemplateDanSelfSignResponsive(),
+            'template_dan_tanda_tangan_mandiri_responsive' => $this->testTemplateDanTandaTanganMandiriResponsive(),
         ];
     }
 
@@ -159,13 +159,15 @@ class MahasiswaAjukanDanDokumenSayaResponsiveTest
         return ['passed' => $passed, 'message' => $passed ? 'OK' : 'Missing PDF action bar, <=768px dvh preview, or <=576px stacked metadata in detail.php / responsive.css'];
     }
 
-    private function testTemplateDanSelfSignResponsive(): array
+    private function testTemplateDanTandaTanganMandiriResponsive(): array
     {
         $wizard = file_get_contents($this->baseDir . '/app/Views/mahasiswa/self-sign/create.php');
         $selfSignCss = file_get_contents($this->baseDir . '/public/css/self-sign.css');
         $templateDetail = file_get_contents($this->baseDir . '/app/Views/mahasiswa/templates/detail.php');
-        if ($wizard === false || $selfSignCss === false || $templateDetail === false) {
-            return ['passed' => false, 'message' => 'Required self-sign or template detail files not found'];
+        $responsiveCss = file_get_contents($this->baseDir . '/public/css/responsive.css');
+        $pengaturanCss = file_get_contents($this->baseDir . '/public/css/pengaturan.css');
+        if ($wizard === false || $selfSignCss === false || $templateDetail === false || $responsiveCss === false || $pengaturanCss === false) {
+            return ['passed' => false, 'message' => 'Required Tanda Tangan Mandiri, template detail, or Kredensial Penandatanganan files not found'];
         }
 
         $wizardOk = !str_contains($wizard, 'margin-left: 16px;')
@@ -176,9 +178,13 @@ class MahasiswaAjukanDanDokumenSayaResponsiveTest
             && preg_match('/\.pdf-viewer-frame\s*\{[^}]*dvh/s', $selfSignCss) === 1;
 
         $templateOk = preg_match('/<nav[^>]*flex-wrap:\s*wrap/i', $templateDetail) === 1
-            && str_contains($templateDetail, 'dvh');
+            && preg_match('/\.template-preview-iframe\s*\{[^}]*60dvh/s', $responsiveCss) === 1
+            && preg_match('/\.template-preview-iframe\s*\{[^}]*55dvh/s', $responsiveCss) === 1;
 
-        $passed = $wizardOk && $templateOk;
-        return ['passed' => $passed, 'message' => $passed ? 'OK' : 'Missing responsive polish on self-sign wizard/table or template detail'];
+        $kredensialOk = str_contains($pengaturanCss, 'grid-template-columns: repeat(6, minmax(0, 1fr))')
+            && str_contains($pengaturanCss, 'touch-action: none');
+
+        $passed = $wizardOk && $templateOk && $kredensialOk;
+        return ['passed' => $passed, 'message' => $passed ? 'OK' : 'Missing responsive polish on Tanda Tangan Mandiri, template detail, or Kredensial Penandatanganan'];
     }
 }

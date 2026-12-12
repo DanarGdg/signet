@@ -417,7 +417,7 @@ $downloadUrl = $downloadUrl ?? base_url('/my-documents/' . $doc['id'] . '/downlo
                     <div class="info-row">
                         <span class="info-label">Nomor dokumen sah</span>
                         <?php if ($docNumber): ?>
-                            <span class="info-value" style="font-family: 'IBM Plex Mono', monospace; font-size: 16px; font-weight: 600;"><?= e($docNumber) ?></span>
+                            <span class="info-value info-value--code"><?= e($docNumber) ?></span>
                         <?php else: ?>
                             <span class="info-value-unissued">
                                 Belum diterbitkan (Dibuat otomatis oleh sistem)
@@ -498,7 +498,7 @@ $downloadUrl = $downloadUrl ?? base_url('/my-documents/' . $doc['id'] . '/downlo
                     <?php foreach ($rows as $i => $r): $n = $i + 1; ?>
                         <?php if ($r['state'] === 'final' || $r['state'] === 'final_pending'): ?>
                             <?php $isFinalDone = ($r['state'] === 'final'); ?>
-                            <div class="student-doc-step-row" style="position: relative; z-index: 1; display: flex; align-items: center; justify-content: space-between; gap: 12px;">
+                            <div class="student-doc-step-row">
                                 <div style="display: flex; align-items: center; gap: 14px;">
                                     <?php if ($isFinalDone): ?>
                                         <div style="<?= $circleBase ?> background: #15803D; color: #fff; font-size: 15px; font-weight: 700;">✓</div>
@@ -520,7 +520,7 @@ $downloadUrl = $downloadUrl ?? base_url('/my-documents/' . $doc['id'] . '/downlo
                             </div>
 
                         <?php elseif ($r['state'] === 'rejected'): ?>
-                            <div class="student-doc-step-row" style="position: relative; z-index: 1; display: flex; align-items: flex-start; justify-content: space-between; gap: 12px;">
+                            <div class="student-doc-step-row student-doc-step-row--top">
                                 <div style="display: flex; align-items: flex-start; gap: 14px;">
                                     <div style="<?= $circleBase ?> background: #DC2626;">
                                         <img src="<?= asset('assets/icons/icon_step_cross.svg') ?>" alt="Ditolak" style="width: 14px; height: 14px;">
@@ -537,7 +537,7 @@ $downloadUrl = $downloadUrl ?? base_url('/my-documents/' . $doc['id'] . '/downlo
                             </div>
 
                         <?php elseif ($r['state'] === 'done'): ?>
-                            <div class="student-doc-step-row" style="position: relative; z-index: 1; display: flex; align-items: center; justify-content: space-between; gap: 12px;">
+                            <div class="student-doc-step-row">
                                 <div style="display: flex; align-items: center; gap: 14px;">
                                     <div style="<?= $circleBase ?> background: var(--primary); color: #fff; font-size: 15px; font-weight: 700;">✓</div>
                                     <div>
@@ -549,7 +549,7 @@ $downloadUrl = $downloadUrl ?? base_url('/my-documents/' . $doc['id'] . '/downlo
                             </div>
 
                         <?php elseif ($r['state'] === 'active'): ?>
-                            <div class="student-doc-step-row" style="position: relative; z-index: 1; display: flex; align-items: center; justify-content: space-between; gap: 12px;">
+                            <div class="student-doc-step-row">
                                 <div style="display: flex; align-items: center; gap: 14px;">
                                     <div style="<?= $circleBase ?> background: #FEF3C7; color: #B45309; border: 2px solid #F59E0B; font-size: 14px; font-weight: 700;"><?= $n ?></div>
                                     <div>
@@ -562,7 +562,7 @@ $downloadUrl = $downloadUrl ?? base_url('/my-documents/' . $doc['id'] . '/downlo
 
                         <?php else: /* pending / stopped */ ?>
                             <?php $isStepStopped = ($r['state'] === 'stopped') || $isRejected || $isWithdrawn; ?>
-                            <div class="student-doc-step-row" style="position: relative; z-index: 1; display: flex; align-items: center; justify-content: space-between; gap: 12px;">
+                            <div class="student-doc-step-row">
                                 <div style="display: flex; align-items: center; gap: 14px;">
                                     <div style="<?= $circleBase ?> background: #F1F5F9; color: #94A3B8; border: 1px solid #CBD5E1; font-size: 14px;"><?= $n ?></div>
                                     <div>

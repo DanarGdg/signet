@@ -267,19 +267,11 @@ $hasUpperRuleSections = $editableRules !== [] || $restrictedRules !== [] || $pla
         .detail-bottom-grid .card {
             padding: 16px !important;
         }
-        .template-preview-iframe {
-            height: 60dvh !important;
-            min-height: 400px !important;
-        }
     }
 
     @media (max-width: 576px) {
         .template-detail-header h1 {
             font-size: 21px !important;
-        }
-        .template-preview-iframe {
-            height: 55dvh !important;
-            min-height: 360px !important;
         }
         .pdf-preview-actions > a {
             flex: 1 1 100% !important;

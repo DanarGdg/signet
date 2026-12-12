@@ -321,6 +321,10 @@
         min-height: 400px !important;
     }
 
+    .dashboard-header h1:not(.dashboard-title) {
+        font-size: 22px !important;
+    }
+
     .unconfigured-alert-banner {
         flex-direction: column !important;
         align-items: flex-start !important;
@@ -578,6 +582,11 @@
     .template-detail-header .btn-detail-download {
         width: 100%;
         justify-content: center;
+    }
+
+    .template-preview-iframe {
+        height: 55dvh !important;
+        min-height: 360px !important;
     }
 }
 
@@ -1207,6 +1216,25 @@
 
 .student-doc-detail .info-value--title {
     max-width: 60%;
+}
+
+.student-doc-detail .info-value--code {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 16px;
+    font-weight: 600;
+}
+
+.student-doc-step-row {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.student-doc-step-row--top {
+    align-items: flex-start;
 }
 
 .student-doc-detail .info-value-unissued {
