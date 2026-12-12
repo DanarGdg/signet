@@ -632,6 +632,11 @@
     gap: 16px;
 }
 
+.auth-card--wide {
+    max-width: 520px;
+}
+
+.auth-container:has(.auth-card--wide),
 .auth-container:has(.auth-card[style*="520px"]) {
     max-width: 520px;
 }
@@ -660,14 +665,16 @@
     }
 
     .auth-container,
+    .auth-container:has(.auth-card--wide),
     .auth-container:has(.auth-card[style*="520px"]) {
         max-width: 100%;
         min-width: 0;
     }
 
-    .auth-card {
+    .auth-card,
+    .auth-card--wide {
         width: 100%;
-        max-width: 100% !important;
+        max-width: 100%;
         min-width: 0;
         box-sizing: border-box;
     }

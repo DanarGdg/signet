@@ -6,7 +6,7 @@ $oldVal = static function (string $key, mixed $default = '') use ($oldInput): mi
     return $oldInput[$key] ?? old($key, $default);
 };
 ?>
-<div class="auth-card" style="max-width: 520px;">
+<div class="auth-card auth-card--wide">
     <div class="auth-header">
         <h1 class="auth-brand">Daftar Mahasiswa</h1>
         <p class="auth-subtitle">Buat akun untuk mengajukan tanda tangan dan verifikasi dokumen</p>
