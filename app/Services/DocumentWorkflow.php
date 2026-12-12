@@ -96,6 +96,7 @@ class DocumentWorkflow {
                 : (in_array($status, ['checking_staff', 'in_verification', 'waiting_signature'], true) ? 1 : 0);
 
             $explicitSubmissionCode = !empty($documentData['submission_code']) ? (string) $documentData['submission_code'] : null;
+            $hasLetterNumberMarker = !empty($documentData['has_letter_number_marker']) ? 1 : 0;
             $prefix = ($routeType === 'tanda_tangan_mandiri') ? 'MND' : 'PGJ';
 
             // 1. Simpan dokumen transaksi utama (dengan retry SAVEPOINT aman bila Kode Pengajuan otomatis bertabrakan)
@@ -103,11 +104,11 @@ class DocumentWorkflow {
                 INSERT INTO documents (
                     submission_code, title, subject, document_type_id, created_by,
                     applicant_type, applicant_user_id, applicant_academic_unit_id,
-                    route_type, status, current_step, file_path, notes, created_at, updated_at
+                    route_type, status, current_step, has_letter_number_marker, file_path, notes, created_at, updated_at
                 ) VALUES (
                     :sub_code, :title, :subject, :type_id, :created_by,
                     :app_type, :app_uid, :unit_id,
-                    :route_type, :status, :cur_step, :file_path, :notes, NOW(), NOW()
+                    :route_type, :status, :cur_step, :has_letter_number_marker, :file_path, :notes, NOW(), NOW()
                 )
                 RETURNING id
             ");
@@ -140,10 +141,11 @@ class DocumentWorkflow {
                         'app_type'   => $applicantType,
                         'app_uid'    => $applicantUserId,
                         'unit_id'    => $academicUnitId,
-                        'route_type' => $routeType,
-                        'status'     => $status,
-                        'cur_step'   => $currentStep,
-                        'file_path'  => $filePath,
+                        'route_type'    => $routeType,
+                        'status'        => $status,
+                        'cur_step'      => $currentStep,
+                        'has_letter_number_marker' => $hasLetterNumberMarker,
+                        'file_path'     => $filePath,
                         'notes'      => $documentData['notes'] ?? null,
                     ]);
                     $documentId = (int) $stmtDoc->fetchColumn();

@@ -82,3 +82,55 @@ ON CONFLICT (code) DO UPDATE SET
     description = EXCLUDED.description,
     system_placeholders = EXCLUDED.system_placeholders,
     is_active = 1;
+
+-- ----------------------------------------------------------------------------
+-- 4. Shared system type for the student "Lainnya" flow via Staff TU review.
+--    It is intentionally hidden from the normal document-type catalogue.
+-- ----------------------------------------------------------------------------
+SELECT setval(pg_get_serial_sequence('document_types', 'id'), COALESCE((SELECT MAX(id) FROM document_types), 1), (SELECT MAX(id) IS NOT NULL FROM document_types));
+
+INSERT INTO document_types (
+    name, code, category, review_scope, academic_unit_id,
+    requires_letter_number, description, system_placeholders, is_active
+) VALUES (
+    'Pengajuan Bebas Template (Lainnya)',
+    'SYS-LAINNYA',
+    'pejabat',
+    'prodi',
+    NULL,
+    0,
+    'Jenis sistem untuk pengajuan bebas template (Lainnya) melalui pemeriksaan Staff TU.',
+    '["{{ttd_1}}"]',
+    1
+)
+ON CONFLICT (code) DO UPDATE SET
+    name = EXCLUDED.name,
+    category = EXCLUDED.category,
+    review_scope = EXCLUDED.review_scope,
+    academic_unit_id = NULL,
+    requires_letter_number = 0,
+    description = EXCLUDED.description,
+    system_placeholders = EXCLUDED.system_placeholders,
+    is_active = 1;
+
+-- ----------------------------------------------------------------------------
+-- 5. documents.has_letter_number_marker
+--    1 = active PDF contains {{nomor_surat}} marker (for conditional numbering)
+-- ----------------------------------------------------------------------------
+DO $$
+BEGIN
+    IF NOT EXISTS (
+        SELECT 1
+        FROM information_schema.columns
+        WHERE table_schema = 'public'
+          AND table_name = 'documents'
+          AND column_name = 'has_letter_number_marker'
+    ) THEN
+        ALTER TABLE documents
+            ADD COLUMN has_letter_number_marker SMALLINT NOT NULL DEFAULT 0
+            CHECK (has_letter_number_marker IN (0, 1));
+
+        COMMENT ON COLUMN documents.has_letter_number_marker
+            IS '1 jika berkas PDF aktif memuat penanda {{nomor_surat}}';
+    END IF;
+END $$;

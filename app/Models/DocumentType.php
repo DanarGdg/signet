@@ -18,7 +18,14 @@ class DocumentType extends Model {
     public const REVIEW_SCOPE_NONE = 'none';
     public const REVIEW_SCOPE_DOSEN = 'dosen';
 
+    public const CODE_LAINNYA = 'SYS-LAINNYA';
     public const CODE_LAINNYA_DOSEN = 'SYS-LAINNYA-DOSEN';
+
+    /** @var string[] */
+    public const HIDDEN_SYSTEM_CODES = [
+        self::CODE_LAINNYA,
+        self::CODE_LAINNYA_DOSEN,
+    ];
 
     public const FLOW_STEP_DIPERIKSA_TU = 'Diperiksa TU';
     public const FLOW_STEP_DOSEN_TUJUAN = 'Dosen Tujuan';
@@ -614,9 +621,9 @@ class DocumentType extends Model {
 
         $unitType = strtolower(trim((string) ($unit['type'] ?? '')));
         $params = [
-            'excluded_code' => self::CODE_LAINNYA_DOSEN,
-            'own_unit_id'   => $staffUnitId,
+            'own_unit_id' => $staffUnitId,
         ];
+        $hiddenExclusion = $this->hiddenSystemCodesExclusionSql('dt', $params, 'staff_unit_hidden');
 
         if ($unitType === 'jurusan') {
             $scopeWhere = "(
@@ -653,7 +660,7 @@ class DocumentType extends Model {
             FROM {$this->table} dt
             LEFT JOIN academic_units au ON au.id = dt.academic_unit_id
             WHERE dt.is_active = 1
-              AND dt.code <> :excluded_code
+              AND {$hiddenExclusion}
               AND {$scopeWhere}
             ORDER BY {$orderExpr}, dt.id ASC
         ";
@@ -671,7 +678,10 @@ class DocumentType extends Model {
         if ($academicUnitId !== null && $academicUnitId > 0) {
             return $this->getActiveTypesForStudent($academicUnitId);
         }
-        $stmt = $this->db->query("SELECT * FROM {$this->table} WHERE is_active = 1 AND code <> 'SYS-LAINNYA-DOSEN' ORDER BY name ASC");
+        $params = [];
+        $hiddenExclusion = $this->hiddenSystemCodesExclusionSql($this->table, $params, 'active_hidden');
+        $stmt = $this->db->prepare("SELECT * FROM {$this->table} WHERE is_active = 1 AND {$hiddenExclusion} ORDER BY name ASC");
+        $stmt->execute($params);
         return array_map([$this, 'hydrateRuleFields'], $stmt->fetchAll());
     }
 
@@ -688,10 +698,10 @@ class DocumentType extends Model {
 
         $normalizedUnitType = strtolower(trim($unitType));
         $params = [
-            'category'      => self::CATEGORY_PEJABAT,
-            'excluded_code' => self::CODE_LAINNYA_DOSEN,
-            'unit_id'       => $academicUnitId,
+            'category' => self::CATEGORY_PEJABAT,
+            'unit_id'  => $academicUnitId,
         ];
+        $hiddenExclusion = $this->hiddenSystemCodesExclusionSql('dt', $params, 'queue_hidden');
 
         if ($normalizedUnitType === 'jurusan') {
             $scopeClause = 'dt.review_scope = :scope_jurusan';
@@ -716,7 +726,7 @@ class DocumentType extends Model {
             LEFT JOIN academic_units au ON au.id = dt.academic_unit_id
             WHERE dt.is_active = 1
               AND dt.category = :category
-              AND dt.code <> :excluded_code
+              AND {$hiddenExclusion}
               AND {$scopeClause}
               AND ({$unitPredicate})
             ORDER BY dt.name ASC
@@ -782,40 +792,74 @@ class DocumentType extends Model {
     }
 
     /**
+     * Jenis sistem tersembunyi untuk pengajuan "Lainnya" berbasis usulan alur dan pemeriksaan Staff TU.
+     * Bila belum tersedia pada database, otomatis dibuatkan secara idempoten.
+     */
+    public function findActiveLainnyaType(): ?array {
+        return $this->findOrProvisionSystemType(
+            self::CODE_LAINNYA,
+            'Pengajuan Bebas Template (Lainnya)',
+            self::CATEGORY_PEJABAT,
+            self::REVIEW_SCOPE_PRODI,
+            'Jenis sistem untuk pengajuan bebas template (Lainnya) melalui pemeriksaan Staff TU.',
+            '["{{ttd_1}}"]'
+        );
+    }
+
+    /**
      * Jenis sistem tersembunyi untuk pengajuan "Lainnya" langsung ke dosen.
      * Bila belum tersedia pada database, otomatis dibuatkan secara idempoten.
      */
     public function findActiveFallbackDosenType(): ?array {
+        return $this->findOrProvisionSystemType(
+            self::CODE_LAINNYA_DOSEN,
+            'Pengajuan Lainnya ke Dosen',
+            self::CATEGORY_LANGSUNG_DOSEN,
+            self::REVIEW_SCOPE_DOSEN,
+            'Jenis sistem untuk pengajuan mahasiswa langsung kepada dosen tujuan.',
+            '["{{ttd}}"]'
+        );
+    }
+
+    private function findOrProvisionSystemType(
+        string $code,
+        string $name,
+        string $category,
+        string $reviewScope,
+        string $description,
+        string $systemPlaceholders
+    ): ?array {
         $selectSql = "
             SELECT dt.*, au.name AS academic_unit_name, au.type AS academic_unit_type
             FROM {$this->table} dt
             LEFT JOIN academic_units au ON au.id = dt.academic_unit_id
-            WHERE dt.code = 'SYS-LAINNYA-DOSEN'
+            WHERE dt.code = :code
               AND dt.is_active = 1
-              AND dt.review_scope = 'dosen'
+              AND dt.review_scope = :review_scope
             LIMIT 1
         ";
 
         $stmt = $this->db->prepare($selectSql);
-        $stmt->execute();
+        $stmt->execute([
+            'code'         => $code,
+            'review_scope' => $reviewScope,
+        ]);
         $row = $stmt->fetch(PDO::FETCH_ASSOC);
         if ($row) {
             return $this->hydrateRuleFields($row);
         }
 
+        $this->db->exec(
+            "SELECT setval(pg_get_serial_sequence('document_types', 'id'), COALESCE((SELECT MAX(id) FROM document_types), 1), (SELECT MAX(id) IS NOT NULL FROM document_types))"
+        );
+
         $provision = $this->db->prepare("
             INSERT INTO {$this->table} (
                 name, code, category, review_scope, academic_unit_id,
-                requires_letter_number, description, is_active
+                requires_letter_number, description, system_placeholders, is_active
             ) VALUES (
-                'Pengajuan Lainnya ke Dosen',
-                'SYS-LAINNYA-DOSEN',
-                'langsung_dosen',
-                'dosen',
-                NULL,
-                0,
-                'Jenis sistem untuk pengajuan mahasiswa langsung kepada dosen tujuan.',
-                1
+                :name, :code, :category, :review_scope, NULL,
+                0, :description, :system_placeholders, 1
             )
             ON CONFLICT (code) DO UPDATE SET
                 name = EXCLUDED.name,
@@ -824,11 +868,22 @@ class DocumentType extends Model {
                 academic_unit_id = NULL,
                 requires_letter_number = 0,
                 description = EXCLUDED.description,
+                system_placeholders = EXCLUDED.system_placeholders,
                 is_active = 1
         ");
-        $provision->execute();
+        $provision->execute([
+            'name'                => $name,
+            'code'                => $code,
+            'category'            => $category,
+            'review_scope'        => $reviewScope,
+            'description'         => $description,
+            'system_placeholders' => $systemPlaceholders,
+        ]);
 
-        $stmt->execute();
+        $stmt->execute([
+            'code'         => $code,
+            'review_scope' => $reviewScope,
+        ]);
         $row = $stmt->fetch(PDO::FETCH_ASSOC);
         return $row ? $this->hydrateRuleFields($row) : null;
     }
@@ -840,6 +895,8 @@ class DocumentType extends Model {
      */
     private function studentVisibilitySql(int $prodiId): array {
         $parentId = $this->resolveParentJurusanId($prodiId);
+        $params = ['prodi_id' => $prodiId];
+        $hiddenExclusion = $this->hiddenSystemCodesExclusionSql('dt', $params, 'student_hidden');
 
         $sql = "
             SELECT dt.*,
@@ -848,12 +905,11 @@ class DocumentType extends Model {
             FROM {$this->table} dt
             LEFT JOIN academic_units au ON au.id = dt.academic_unit_id
             WHERE dt.is_active = 1
-              AND dt.code <> 'SYS-LAINNYA-DOSEN'
+              AND {$hiddenExclusion}
               AND (
                   dt.academic_unit_id IS NULL
                   OR dt.academic_unit_id = :prodi_id
         ";
-        $params = ['prodi_id' => $prodiId];
 
         if ($parentId !== null) {
             $sql .= " OR (au.type = 'jurusan' AND dt.academic_unit_id = :parent_jurusan_id)";
@@ -1205,6 +1261,8 @@ class DocumentType extends Model {
         ";
 
         $params = [];
+        $hiddenExclusion = $this->hiddenSystemCodesExclusionSql('dt', $params, 'staff_master_hidden');
+        $sql .= " AND {$hiddenExclusion}";
         if (!empty($search)) {
             $sql .= " AND (dt.name ILIKE :search_name OR dt.code ILIKE :search_code OR dt.description ILIKE :search_desc)";
             $params['search_name'] = "%{$search}%";
@@ -1937,6 +1995,22 @@ class DocumentType extends Model {
         }
 
         return ' AND dt.academic_unit_id IN (' . implode(', ', $placeholders) . ')';
+    }
+
+    /**
+     * Predikat SQL untuk menyembunyikan jenis sistem internal (SYS-LAINNYA, SYS-LAINNYA-DOSEN).
+     *
+     * @param array<string, mixed> $params
+     */
+    private function hiddenSystemCodesExclusionSql(string $alias, array &$params, string $prefix = 'hidden_sys'): string {
+        $placeholders = [];
+        foreach (self::HIDDEN_SYSTEM_CODES as $index => $code) {
+            $key = $prefix . '_' . $index;
+            $placeholders[] = ':' . $key;
+            $params[$key] = $code;
+        }
+
+        return "COALESCE({$alias}.code, '') NOT IN (" . implode(', ', $placeholders) . ')';
     }
 
     private function isManagedBy(int $typeId, ?array $managedUnitIds): bool {

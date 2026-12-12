@@ -159,15 +159,16 @@ class StaffSubmission extends Model {
     /** Jenis dokumen aktif berkategori pejabat dalam cakupan unit Staff TU (ADR-0013). */
     public function documentTypes(array $unitIds): array {
         $units = $unitIds ?: [0];
+        $hiddenCodes = DocumentType::HIDDEN_SYSTEM_CODES;
         $rows  = $this->rows(
             "SELECT id, name, code, category, requires_letter_number
                FROM document_types
               WHERE is_active = 1
                 AND category = ?
-                AND COALESCE(code, '') <> ?
+                AND COALESCE(code, '') NOT IN (" . self::marks($hiddenCodes) . ")
                 AND (academic_unit_id IS NULL OR academic_unit_id IN (" . self::marks($units) . "))
               ORDER BY name ASC",
-            array_merge([DocumentType::CATEGORY_PEJABAT, DocumentType::CODE_LAINNYA_DOSEN], $units)
+            array_merge([DocumentType::CATEGORY_PEJABAT], $hiddenCodes, $units)
         );
 
         return array_map(static fn(array $r): array => [

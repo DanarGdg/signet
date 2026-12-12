@@ -546,6 +546,7 @@ CREATE TABLE documents (
     )),
     current_step INT NOT NULL DEFAULT 0,
     is_route_customized SMALLINT NOT NULL DEFAULT 0 CHECK (is_route_customized IN (0, 1)),
+    has_letter_number_marker SMALLINT NOT NULL DEFAULT 0 CHECK (has_letter_number_marker IN (0, 1)),
     file_path VARCHAR(500) NULL,
     letter_number VARCHAR(100) NULL,
     rejection_reason TEXT NULL,
@@ -583,6 +584,7 @@ COMMENT ON COLUMN documents.route_type IS 'Jalur pengesahan surat';
 COMMENT ON COLUMN documents.status IS 'Satu sumber kebenaran status siklus hidup dokumen';
 COMMENT ON COLUMN documents.current_step IS 'Indeks tahapan aktif pada document_approval_steps';
 COMMENT ON COLUMN documents.is_route_customized IS '1 jika rute tahapan diubah oleh Staff TU';
+COMMENT ON COLUMN documents.has_letter_number_marker IS '1 jika berkas PDF aktif memuat penanda {{nomor_surat}}';
 COMMENT ON COLUMN documents.file_path IS 'Lokasi berkas PDF draf/terbit terkini';
 COMMENT ON COLUMN documents.letter_number IS 'Denormalisasi string nomor surat resmi saat status signed';
 COMMENT ON COLUMN documents.rejection_reason IS 'Alasan penolakan mutlak / instruksi revisi berkas';

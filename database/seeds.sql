@@ -944,6 +944,31 @@ ON CONFLICT (code) DO UPDATE SET
     system_placeholders = EXCLUDED.system_placeholders,
     is_active = 1;
 
+-- Jenis sistem tersembunyi untuk pengajuan "Lainnya" berbasis usulan alur & pemeriksaan Staff TU
+INSERT INTO document_types (
+    name, code, category, review_scope, academic_unit_id,
+    requires_letter_number, description, system_placeholders, is_active
+) VALUES (
+    'Pengajuan Bebas Template (Lainnya)',
+    'SYS-LAINNYA',
+    'pejabat',
+    'prodi',
+    NULL,
+    0,
+    'Jenis sistem untuk pengajuan bebas template (Lainnya) melalui pemeriksaan Staff TU.',
+    '["{{ttd_1}}"]',
+    1
+)
+ON CONFLICT (code) DO UPDATE SET
+    name = EXCLUDED.name,
+    category = EXCLUDED.category,
+    review_scope = EXCLUDED.review_scope,
+    academic_unit_id = NULL,
+    requires_letter_number = 0,
+    description = EXCLUDED.description,
+    system_placeholders = EXCLUDED.system_placeholders,
+    is_active = 1;
+
 -- ----------------------------------------------------------------------------
 -- 8. Master Template Dokumen & Riwayat Versi Resmi
 -- ----------------------------------------------------------------------------
