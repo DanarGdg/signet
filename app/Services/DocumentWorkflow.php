@@ -1053,12 +1053,9 @@ class DocumentWorkflow {
             );
 
             $hasLetterNumberMarker = (int) ($doc['has_letter_number_marker'] ?? 0);
-            $absPath = self::resolveStoredFilePath($filePath);
-            if ($absPath !== null && is_file($absPath)) {
-                $scan = \App\Helpers\PdfSigner::scanMarkers($absPath, ['{{nomor_surat}}']);
-                if (($scan['status'] ?? '') === 'success') {
-                    $hasLetterNumberMarker = !empty($scan['has_nomor_surat']) ? 1 : 0;
-                }
+            $detectedNomorSurat = self::detectNomorSuratMarkerInPdf(self::resolveStoredFilePath($filePath));
+            if ($detectedNomorSurat !== null) {
+                $hasLetterNumberMarker = $detectedNomorSurat ? 1 : 0;
             }
 
             $updDoc = $db->prepare("
@@ -1544,8 +1541,12 @@ class DocumentWorkflow {
                     'id'        => $documentId,
                 ]);
             } else {
+                $signedFilePath = $requestMeta['file_path'] ?? $doc['file_path'];
+                $sourcePdfPath = self::resolveStoredFilePath((string) ($doc['file_path'] ?? ''));
+
                 // TAHAPAN FINAL: Alokasi nomor surat jika jenis dokumen mewajibkannya (ADR 0004)
-                if ((int)$doc['requires_letter_number'] === 1) {
+                // atau jika dokumen SYS-LAINNYA memuat penanda {{nomor_surat}} pada berkas PDF aktif (ADR-0021).
+                if (self::shouldAllocateLetterNumberOnFinalization($doc, $sourcePdfPath)) {
                     $academicUnitId = self::resolveIssuingAcademicUnitId($db, $doc);
                     $allocatedLetterNumber = LetterNumberService::allocate(
                         $documentId,
@@ -1553,9 +1554,6 @@ class DocumentWorkflow {
                         $signerUserId
                     );
                 }
-
-                $signedFilePath = $requestMeta['file_path'] ?? $doc['file_path'];
-                $sourcePdfPath = self::resolveStoredFilePath((string) ($doc['file_path'] ?? ''));
 
                 if ($sourcePdfPath !== null) {
                     $stampedResult = DocumentStampingService::stampFinalDocument(
@@ -2047,6 +2045,43 @@ class DocumentWorkflow {
                 throw new \RuntimeException('Berkas sementara pratinjau tanda tangan gagal dihapus.');
             }
         }
+    }
+
+    /**
+     * Memindai keberadaan penanda {{nomor_surat}} pada berkas PDF di disk.
+     * Mengembalikan null jika berkas tidak tersedia atau pemindaian gagal.
+     */
+    private static function detectNomorSuratMarkerInPdf(?string $absPdfPath): ?bool {
+        if ($absPdfPath === null || !is_file($absPdfPath)) {
+            return null;
+        }
+        $scan = \App\Helpers\PdfSigner::scanMarkers($absPdfPath, ['{{nomor_surat}}']);
+        if (($scan['status'] ?? '') !== 'success') {
+            return null;
+        }
+        return !empty($scan['has_nomor_surat']);
+    }
+
+    /**
+     * Menentukan apakah dokumen wajib memperoleh alokasi Nomor Surat Resmi saat finalisasi.
+     * Jenis dokumen reguler mengikuti flag requires_letter_number, sedangkan SYS-LAINNYA
+     * bersifat kondisional berdasarkan keberadaan {{nomor_surat}} pada berkas PDF aktif.
+     */
+    private static function shouldAllocateLetterNumberOnFinalization(array $doc, ?string $sourcePdfPath): bool {
+        if ((int) ($doc['requires_letter_number'] ?? 0) === 1) {
+            return true;
+        }
+
+        if (($doc['type_code'] ?? '') !== \App\Models\DocumentType::CODE_LAINNYA) {
+            return false;
+        }
+
+        $detected = self::detectNomorSuratMarkerInPdf($sourcePdfPath);
+        if ($detected !== null) {
+            return $detected;
+        }
+
+        return (int) ($doc['has_letter_number_marker'] ?? 0) === 1;
     }
 
     /**
