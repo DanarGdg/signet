@@ -319,7 +319,8 @@ class PermintaanDosen extends Model {
         return match ($normalized) {
             'selesai'                => ['completed', 'completed', 'completed', 'completed'],
             'diproses'               => ['completed', 'completed', 'active', 'pending'],
-            'ditolak', 'dibatalkan' => ['completed', 'rejected', 'pending', 'pending'],
+            'menunggu_info'          => ['completed', 'warning', 'pending', 'pending'],
+            'dialihkan', 'ditolak', 'dibatalkan' => ['completed', 'rejected', 'pending', 'pending'],
             default                  => ['completed', 'active', 'pending', 'pending'],
         };
     }
