@@ -75,6 +75,10 @@ _Avoid_: Template alur, workflow master
 Rangkaian langkah verifikasi dan penandatanganan konkret pada suatu dokumen transaksi tertentu yang dapat disesuaikan per dokumen oleh Staff TU.
 _Avoid_: Verification steps, antrean pejabat
 
+**Usulan Alur**:
+Rancangan urutan **Penandatangan** yang diajukan oleh **Mahasiswa** pada **Pengajuan Bebas Template** sebagai draf awal **Tahapan Persetujuan Dokumen** sebelum diperiksa dan ditetapkan oleh **Staff TU**.
+_Avoid_: Custom route mahasiswa, draft alur, request alur
+
 **Lingkup Pemeriksaan**:
 Batasan kewenangan verifikasi draf dokumen oleh Staff TU yang ditentukan berdasarkan keterikatan unit akademik pemohon atau tujuan persuratan.
 _Avoid_: Review scope, filter TU, batasan verifikasi, antrean lokal
@@ -118,7 +122,7 @@ Jalur pengajuan dokumen dari Mahasiswa yang ditujukan langsung kepada Dosen pili
 _Avoid_: Direct lecturer, jalur dosen langsung
 
 **Pengajuan Bebas Template**:
-Pengajuan Langsung ke Dosen untuk berkas di luar daftar Jenis Dokumen bertemplate resmi, yang tetap mewajibkan penyematan Penanda Sistem tanda tangan dosen.
+Pengajuan berkas di luar daftar **Jenis Dokumen** bertemplate resmi (`SYS-LAINNYA`)—baik oleh **Mahasiswa** dengan **Usulan Alur** **Penandatangan** yang selalu melalui pemeriksaan awal **Staff TU**, maupun secara eksklusif oleh **Staff TU** saat memproses **Tiket Permintaan Dosen** bertipe `Lainnya`—yang mewajibkan penyematan **Penanda Sistem** tanda tangan bernomor.
 _Avoid_: Dokumen lainnya, custom upload, bebas penanda
 
 **Pengalihan ke Staff TU**:
@@ -139,7 +143,7 @@ Rekaman berkas fisik digital dari draf dokumen yang disimpan secara berurutan da
 _Avoid_: File draft, riwayat file
 
 **Tiket Permintaan Dosen**:
-Permohonan pembuatan surat dinas atau kegiatan yang diajukan oleh Dosen kepada Staff TU sebelum draf dokumen resmi diterbitkan ke antrean alur persetujuan.
+Permohonan pembuatan surat dinas atau kegiatan yang diajukan oleh **Dosen** kepada **Staff TU** sebelum draf dokumen resmi diterbitkan ke antrean alur persetujuan, dengan siklus status aktif (`baru`, `diproses`) dan final (`selesai`, `ditolak` oleh **Staff TU**, `dibatalkan` oleh **Dosen**).
 _Avoid_: Permintaan surat, request tiket, pesan dosen
 
 **Lampiran Permintaan Dosen**:

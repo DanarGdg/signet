@@ -17,7 +17,7 @@ Sebelumnya ([ADR-0006](0006-siklus-revisi-penolakan-dan-versi-berkas.md) dan [AD
 2. **Perbaikan Internal Staff TU Selama `checking_staff` Tetap Dipertahankan**:
    **Staff TU** tetap dapat mengunggah perbaikan berkas secara *in-place* (`uploadStaffRevision`) dan menyesuaikan **Tahapan Persetujuan Dokumen** selama dokumen masih aktif pada status `checking_staff` sebelum menekan **Teruskan**. Riwayat **Versi Berkas** tetap tersimpan secara *append-only* pada `document_versions`.
 3. **Sinkronisasi Tiket Permintaan Dosen Saat Dokumen Ditolak Permanen**:
-   Apabila dokumen resmi yang tertaut pada **Tiket Permintaan Dosen** (`permintaan_dosen`) berstatus `diproses` mengalami **Penolakan Dokumen** (`rejected`), status tiket otomatis dikembalikan ke `baru` dengan `related_document_id = NULL` (konsisten dengan **Penarikan Dokumen**). Dengan demikian **Staff TU** dapat langsung menerbitkan pengajuan pengganti bila penolakan disebabkan kesalahan administratif draf, atau menutup tiket (`dialihkan`) bila substansi permohonan tidak disetujui pejabat.
+   Apabila dokumen resmi yang tertaut pada **Tiket Permintaan Dosen** (`permintaan_dosen`) berstatus `diproses` mengalami **Penolakan Dokumen** (`rejected`), status tiket otomatis dikembalikan ke `baru` dengan `related_document_id = NULL` (konsisten dengan **Penarikan Dokumen**). Dengan demikian **Staff TU** dapat langsung menerbitkan pengajuan pengganti bila penolakan disebabkan kesalahan administratif draf, atau menutup tiket (`ditolak`) bila substansi permohonan tidak disetujui pejabat.
 4. **Notifikasi Ganda & Integritas Tahapan Persetujuan dan Audit**:
    - `DocumentWorkflow::rejectDocument()` mengirim **Notifikasi** ke **Subjek Pemohon** (`applicant_user_id`) sekaligus **Pembuat Dokumen** (`created_by`) apabila berbeda (misalnya **Staff TU** yang mengajukan atas nama **Mahasiswa**/**Dosen**), tanpa menduplikasi penerima.
    - Hanya tahapan yang melakukan penolakan (`step_order`) yang ditandai `rejected` pada `document_approval_steps`; tahapan tersisa yang belum tersentuh tetap berstatus `pending` di basis data (dan ditampilkan sebagai `Dihentikan` pada antarmuka) agar **Riwayat Dosen** tidak keliru mencatat pejabat lanjutan sebagai pihak penolak.
@@ -29,7 +29,7 @@ Sebelumnya ([ADR-0006](0006-siklus-revisi-penolakan-dan-versi-berkas.md) dan [AD
 ## Considered Options
 
 - **Mempertahankan opsi `Minta Revisi` secara terpisah dan hanya mengubah default tombol Tolak**: Ditolak karena tetap mempertahankan kompleksitas status `revision_needed`, dua asal revisi, serta jalur unggah ulang pada dokumen ditolak.
-- **Menutup otomatis Tiket Permintaan Dosen menjadi `dialihkan` saat dokumen resminya ditolak**: Ditolak karena memaksa **Dosen** mengulang pembuatan tiket beserta lampirannya apabila penolakan pejabat hanya disebabkan kesalahan format/ketik oleh **Staff TU**, dan menyamakan penolakan pejabat dengan label penolakan oleh Staff TU.
+- **Menutup otomatis Tiket Permintaan Dosen menjadi `ditolak` saat dokumen resminya ditolak**: Ditolak karena memaksa **Dosen** mengulang pembuatan tiket beserta lampirannya apabila penolakan pejabat hanya disebabkan kesalahan format/ketik oleh **Staff TU**, dan menyamakan penolakan pejabat dengan penolakan oleh Staff TU atas substansi tiket.
 
 ## Consequences
 
