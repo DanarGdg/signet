@@ -41,6 +41,7 @@ class DosenMintaSuratCancelDetailSearchPolishTest {
             'testDetailViewDistinguishesDitolakVsDibatalkanAndOmitsNadiaPutri',
             'testDetailStepperMatchesDiprosesActiveStepAndDirectSendText',
             'testIndexSearchPreservesTabAndReloadValueAndSeparatesDitolakDibatalkanWithoutGearOrDialihkan',
+            'testRevisionSearchPurposeRecipientIndoDatesCategoryLabelsAndFinalCountdownHidden',
         ];
 
         $results = [];
@@ -171,8 +172,10 @@ class DosenMintaSuratCancelDetailSearchPolishTest {
             'request_code'             => "PMT-2026-{$tag}",
             'requester_id'             => $overrides['requester_id'] ?? 1,
             'document_type_id'         => $overrides['document_type_id'] ?? 1,
+            'document_type_category'   => $overrides['document_type_category'] ?? 'pejabat',
             'title'                    => "Tiket Uji T04 {$tag}",
             'purpose'                  => 'Keperluan pengujian otomatis Ticket 04',
+            'target_recipient'         => $overrides['target_recipient'] ?? 'Penerima Default T04',
             'directed_to'              => 'Admin Jurusan JTIK',
             'target_academic_unit_id'  => 1,
             'status'                   => 'baru',
@@ -184,20 +187,22 @@ class DosenMintaSuratCancelDetailSearchPolishTest {
             'sent_file_size'           => null,
             'sent_note'                => null,
             'sent_at'                  => null,
+            'activity_date'            => $overrides['activity_date'] ?? null,
+            'needed_by'                => $overrides['needed_by'] ?? null,
         ];
         $data = array_merge($defaults, $overrides);
 
         $stmt = $this->db->prepare("
             INSERT INTO permintaan_dosen (
-                request_code, requester_id, document_type_id, title, purpose,
-                directed_to, target_academic_unit_id, status, assigned_staff_id,
+                request_code, requester_id, document_type_id, document_type_category, title, purpose,
+                target_recipient, directed_to, target_academic_unit_id, status, assigned_staff_id,
                 cancel_reason, is_sent_without_official, sent_file_name, sent_file_path,
-                sent_file_size, sent_note, sent_at
+                sent_file_size, sent_note, sent_at, activity_date, needed_by
             ) VALUES (
-                :request_code, :requester_id, :document_type_id, :title, :purpose,
-                :directed_to, :target_academic_unit_id, :status, :assigned_staff_id,
+                :request_code, :requester_id, :document_type_id, :document_type_category, :title, :purpose,
+                :target_recipient, :directed_to, :target_academic_unit_id, :status, :assigned_staff_id,
                 :cancel_reason, :is_sent_without_official, :sent_file_name, :sent_file_path,
-                :sent_file_size, :sent_note, :sent_at
+                :sent_file_size, :sent_note, :sent_at, :activity_date, :needed_by
             )
         ");
         $stmt->execute($data);
@@ -447,5 +452,107 @@ PHP, '.tmp_t04_index_');
         $htmlSelesai = $renderIndex('selesai');
         $this->assertTrue(str_contains($htmlSelesai, 'Surat Selesai Gamma'), 'Tab selesai harus menampilkan tiket selesai.');
         $this->assertFalse(str_contains($htmlSelesai, 'Pengaturan Dokumen'), 'Kartu tiket selesai tidak boleh memiliki tombol gerigi Pengaturan Dokumen duplikat.');
+    }
+
+    public function testRevisionSearchPurposeRecipientIndoDatesCategoryLabelsAndFinalCountdownHidden(): void {
+        $dosen = $this->createLecturerFixture(1);
+        $docTypeId = $this->createDocTypeFixture(1);
+        $futureDate = date('Y-m-d', strtotime('+5 days'));
+
+        $activeId = $this->createTicket([
+            'requester_id'           => $dosen['user_id'],
+            'document_type_id'       => $docTypeId,
+            'document_type_category' => 'pejabat',
+            'status'                 => 'baru',
+            'title'                  => 'Surat Pengantar Riset',
+            'purpose'                => 'Validasi keperluan unik RisetKriptografi99',
+            'target_recipient'       => 'Dekan FTI Unik77',
+            'activity_date'          => '2026-08-17',
+            'needed_by'              => $futureDate,
+        ]);
+
+        $finalSelesaiId = $this->createTicket([
+            'requester_id'           => $dosen['user_id'],
+            'document_type_id'       => $docTypeId,
+            'document_type_category' => 'langsung_dosen',
+            'status'                 => 'selesai',
+            'title'                  => 'Surat Selesai Final',
+            'needed_by'              => $futureDate,
+            'sent_at'                => '2026-05-10 09:00:00',
+        ]);
+
+        $finalDitolakId = $this->createTicket([
+            'requester_id'           => $dosen['user_id'],
+            'document_type_id'       => $docTypeId,
+            'document_type_category' => 'tanda_tangan_mandiri',
+            'status'                 => 'ditolak',
+            'title'                  => 'Surat Ditolak Final',
+            'needed_by'              => $futureDate,
+            'cancel_reason'          => 'Alasan penolakan uji.',
+        ]);
+
+        $finalDibatalkanId = $this->createTicket([
+            'requester_id'           => $dosen['user_id'],
+            'document_type_id'       => $docTypeId,
+            'document_type_category' => 'pejabat',
+            'status'                 => 'dibatalkan',
+            'title'                  => 'Surat Dibatalkan Final',
+            'needed_by'              => $futureDate,
+            'cancel_reason'          => 'Alasan pembatalan uji.',
+        ]);
+
+        $uid = $dosen['user_id'];
+        $renderIndex = static function (string $tab, string $search = '') use ($uid): string {
+            $tabEsc = addslashes($tab);
+            $searchEsc = addslashes($search);
+            $res = IsolatedPhpRunner::run(<<<PHP
+\$_SERVER['REQUEST_METHOD'] = 'GET';
+\$_GET['tab'] = '{$tabEsc}';
+\$_GET['search'] = '{$searchEsc}';
+\\App\\Helpers\\Session::set('user_id', {$uid});
+\\App\\Helpers\\Session::set('role', 'dosen');
+ob_start();
+(new \\App\\Controllers\\Dosen\\MintaSuratController())->index(new \\Core\\Request(), new \\Core\\Response());
+echo ob_get_clean();
+PHP, '.tmp_t04_rev_idx_');
+            if ($res['code'] !== 0) {
+                throw new RuntimeException('Index controller gagal: ' . $res['stderr']);
+            }
+            return $res['stdout'];
+        };
+
+        // 1. Pencarian berdasarkan purpose dan target_recipient + placeholder diperbarui + kategori manusiawi
+        $htmlPurpose = $renderIndex('aktif', 'RisetKriptografi99');
+        $this->assertTrue(str_contains($htmlPurpose, 'Surat Pengantar Riset'), 'Pencarian berdasarkan purpose harus menemukan tiket yang cocok.');
+        $this->assertTrue(str_contains($htmlPurpose, 'Cari judul, keperluan, penerima, atau kode...'), 'Placeholder pencarian harus diperbarui.');
+        $this->assertTrue(str_contains($htmlPurpose, 'Penandatanganan Pejabat'), 'Index harus memetakan kategori pejabat menjadi label manusiawi.');
+        $this->assertFalse(str_contains($htmlPurpose, '>pejabat<'), 'Index tidak boleh merender slug mentah pejabat.');
+
+        $htmlRecipient = $renderIndex('aktif', 'Dekan FTI Unik77');
+        $this->assertTrue(str_contains($htmlRecipient, 'Surat Pengantar Riset'), 'Pencarian berdasarkan target_recipient harus menemukan tiket yang cocok.');
+
+        // 2. Detail aktif: format tanggal Indonesia, label kategori manusiawi, dan countdown tampil
+        $htmlActiveDetail = $this->renderDetail($uid, $activeId);
+        $this->assertTrue(str_contains($htmlActiveDetail, '17 Agu 2026') || str_contains($htmlActiveDetail, '17 Agustus 2026'), 'Tanggal kegiatan harus diformat Bahasa Indonesia (Agu/Agustus).');
+        $this->assertFalse(str_contains($htmlActiveDetail, '17 Aug 2026'), 'Tanggal detail tidak boleh menggunakan bulan bahasa Inggris (Aug).');
+        $this->assertTrue(str_contains($htmlActiveDetail, 'Penandatanganan Pejabat'), 'Detail harus memetakan kategori pejabat menjadi label manusiawi.');
+        $this->assertFalse(str_contains($htmlActiveDetail, '>pejabat<'), 'Detail tidak boleh merender slug mentah pejabat.');
+        $this->assertTrue(str_contains($htmlActiveDetail, 'hari lagi'), 'Tiket aktif harus tetap menampilkan countdown tenggat.');
+
+        // 3. Detail final (selesai, ditolak, dibatalkan): countdown disembunyikan, tanggal Indonesia, tanpa slug mentah
+        $htmlSelesaiDetail = $this->renderDetail($uid, $finalSelesaiId);
+        $this->assertFalse(str_contains($htmlSelesaiDetail, 'hari lagi') || str_contains($htmlSelesaiDetail, 'hari lalu'), 'Tiket selesai tidak boleh menampilkan countdown tenggat.');
+        $this->assertTrue(str_contains($htmlSelesaiDetail, '10 Mei 2026'), 'Tanggal selesai harus memakai format Indonesia (Mei).');
+        $this->assertFalse(str_contains($htmlSelesaiDetail, '10 May 2026'), 'Tanggal selesai tidak boleh memakai bulan Inggris (May).');
+        $this->assertTrue(str_contains($htmlSelesaiDetail, 'Langsung ke Dosen'), 'Detail harus memetakan kategori langsung_dosen menjadi Langsung ke Dosen.');
+        $this->assertFalse(str_contains($htmlSelesaiDetail, 'langsung_dosen'), 'Detail tidak boleh merender slug mentah langsung_dosen.');
+
+        $htmlDitolakDetail = $this->renderDetail($uid, $finalDitolakId);
+        $this->assertFalse(str_contains($htmlDitolakDetail, 'hari lagi') || str_contains($htmlDitolakDetail, 'hari lalu'), 'Tiket ditolak tidak boleh menampilkan countdown tenggat.');
+        $this->assertTrue(str_contains($htmlDitolakDetail, 'Tanda Tangan Mandiri'), 'Detail harus memetakan kategori tanda_tangan_mandiri menjadi Tanda Tangan Mandiri.');
+        $this->assertFalse(str_contains($htmlDitolakDetail, 'tanda_tangan_mandiri'), 'Detail tidak boleh merender slug mentah tanda_tangan_mandiri.');
+
+        $htmlDibatalkanDetail = $this->renderDetail($uid, $finalDibatalkanId);
+        $this->assertFalse(str_contains($htmlDibatalkanDetail, 'hari lagi') || str_contains($htmlDibatalkanDetail, 'hari lalu'), 'Tiket dibatalkan tidak boleh menampilkan countdown tenggat.');
     }
 }

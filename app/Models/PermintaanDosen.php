@@ -201,6 +201,22 @@ class PermintaanDosen extends Model {
     }
 
     /**
+     * Memetakan slug kategori jenis dokumen ke label domain yang mudah dibaca.
+     */
+    public static function categoryLabel(?string $category): string {
+        $raw = trim((string) ($category ?? ''));
+        if ($raw === '') {
+            return 'Umum';
+        }
+        $map = [
+            'pejabat'              => 'Penandatanganan Pejabat',
+            'langsung_dosen'       => 'Langsung ke Dosen',
+            'tanda_tangan_mandiri' => 'Tanda Tangan Mandiri',
+        ];
+        return $map[strtolower($raw)] ?? $raw;
+    }
+
+    /**
      * Daftar literal SQL untuk klausa IN status aktif (dibangun dari ACTIVE_STATUSES).
      */
     public static function activeStatusesSql(): string {
@@ -656,9 +672,11 @@ class PermintaanDosen extends Model {
 
         if ($search !== null && trim($search) !== '') {
             $escaped = '%' . addcslashes(trim($search), '%_\\') . '%';
-            $sql .= " AND (pd.title ILIKE :search1 OR pd.request_code ILIKE :search2)";
+            $sql .= " AND (pd.title ILIKE :search1 OR pd.request_code ILIKE :search2 OR pd.purpose ILIKE :search3 OR pd.target_recipient ILIKE :search4)";
             $params['search1'] = $escaped;
             $params['search2'] = $escaped;
+            $params['search3'] = $escaped;
+            $params['search4'] = $escaped;
         }
 
         $sql .= " ORDER BY pd.created_at DESC";

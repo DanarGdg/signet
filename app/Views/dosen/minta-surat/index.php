@@ -8,21 +8,6 @@
  * - $tab: string active tab ('aktif', 'selesai', 'ditolak')
  * - $user: array user data
  */
-
-$formatIndoDate = function (?string $dateStr): string {
-    if (empty($dateStr)) return '-';
-    $time = strtotime($dateStr);
-    if (!$time) return '-';
-    $bulanIndo = [
-        1 => 'Januari', 2 => 'Februari', 3 => 'Maret', 4 => 'April',
-        5 => 'Mei', 6 => 'Juni', 7 => 'Juli', 8 => 'Agustus',
-        9 => 'September', 10 => 'Oktober', 11 => 'November', 12 => 'Desember'
-    ];
-    $day = date('j', $time);
-    $month = $bulanIndo[(int)date('n', $time)] ?? date('F', $time);
-    $year = date('Y', $time);
-    return "{$day} {$month} {$year}";
-};
 ?>
 <div class="minta-surat-container" style="display: flex; flex-direction: column; gap: 24px;">
 
@@ -76,7 +61,7 @@ $formatIndoDate = function (?string $dateStr): string {
         <!-- Form Pencarian -->
         <form method="GET" action="<?= base_url('/dosen/minta-surat') ?>" style="display: flex; align-items: center; gap: 8px; padding-bottom: 8px;">
             <input type="hidden" name="tab" value="<?= e($tab) ?>">
-            <input type="search" name="search" value="<?= e($search ?? '') ?>" placeholder="Cari judul atau kode..." aria-label="Cari tiket permintaan dosen" style="height: 38px; min-width: 240px; padding: 0 12px; border: 1px solid #CBD5E1; border-radius: 4px; font-family: 'DM Sans', sans-serif; font-size: 14px; color: #0B1F3A; background: #FFFFFF;">
+            <input type="search" name="search" value="<?= e($search ?? '') ?>" placeholder="Cari judul, keperluan, penerima, atau kode..." aria-label="Cari tiket permintaan dosen" style="height: 38px; min-width: 240px; padding: 0 12px; border: 1px solid #CBD5E1; border-radius: 4px; font-family: 'DM Sans', sans-serif; font-size: 14px; color: #0B1F3A; background: #FFFFFF;">
             <button type="submit" style="height: 38px; padding: 0 14px; border: none; border-radius: 4px; background: #0C7D9E; color: #FFFFFF; font-family: 'DM Sans', sans-serif; font-size: 14px; font-weight: 600; cursor: pointer;">
                 Cari
             </button>
@@ -165,9 +150,9 @@ $formatIndoDate = function (?string $dateStr): string {
                     $statusLabel = 'Dibatalkan';
                 }
 
-                $category = $item['document_type_category'] ?? 'Kegiatan';
-                $createdAtFormatted = $formatIndoDate($item['created_at'] ?? null);
-                $neededByFormatted = $formatIndoDate($item['needed_by'] ?? null);
+                $category = \App\Models\PermintaanDosen::categoryLabel($item['document_type_category'] ?? null);
+                $createdAtFormatted = format_indo_date($item['created_at'] ?? null);
+                $neededByFormatted = format_indo_date($item['needed_by'] ?? null);
 
                 // Konfigurasi 4 Tahap Stepper
                 $step1 = 'completed'; // Tahap 1: Diminta
@@ -422,7 +407,7 @@ $formatIndoDate = function (?string $dateStr): string {
                                         <div style="display: flex; flex-direction: column; gap: 4px;">
                                             <span style="font-family: 'DM Sans', sans-serif; font-size: 14px; font-weight: 400; color: #94A3B8; line-height: 16px;">Ditandatangani:</span>
                                             <?php
-                                                $sentDateFormatted = $formatIndoDate($item['sent_at'] ?? ($item['updated_at'] ?? ($item['created_at'] ?? null)));
+                                                $sentDateFormatted = format_indo_date($item['sent_at'] ?? ($item['updated_at'] ?? ($item['created_at'] ?? null)));
                                                 $signedByText = $item['signed_by_info'] ?? ((!empty($item['signer_role']) ? $item['signer_role'] : 'Pejabat') . ' · ' . $sentDateFormatted);
                                             ?>
                                             <span style="font-family: 'DM Sans', sans-serif; font-size: 16px; font-weight: 600; color: #334155;">

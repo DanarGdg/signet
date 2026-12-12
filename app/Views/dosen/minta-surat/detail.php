@@ -11,7 +11,7 @@ $isCancelledByDosen = \App\Models\PermintaanDosen::isCancelledByDosen($request);
 $isTerminated = $isRejectedByStaff || $isCancelledByDosen;
 $documentNumber = $request['document_number'] ?? ($request['related_submission_code'] ?? ($request['request_code'] ?? '-'));
 $signedDateRaw = $request['sent_at'] ?? ($request['updated_at'] ?? ($request['created_at'] ?? null));
-$signedDateLabel = !empty($signedDateRaw) ? date('j M Y', strtotime($signedDateRaw)) : '-';
+$signedDateLabel = !empty($signedDateRaw) ? format_indo_date($signedDateRaw, false, true) : '-';
 $signedByInfo = $request['signed_by_info'] ?? ((!empty($request['signer_role']) ? $request['signer_role'] : 'Pejabat') . ' · ' . $signedDateLabel);
 $unitFallback = !empty($request['directed_to'])
     ? (string) $request['directed_to']
@@ -47,7 +47,7 @@ $requesterName = $request['requester_name'] ?? ($user['name'] ?? 'Dosen');
 
                 <!-- Timestamp -->
                 <span style="font-size: 14px; color: #5B6B82;">
-                    Diminta <?= date('j M Y, H.i', strtotime($request['created_at'] ?? 'now')) ?> WIB
+                    Diminta <?= format_indo_date($request['created_at'] ?? 'now', true, true) ?> WIB
                 </span>
 
                 <!-- Status Badge -->
@@ -117,7 +117,7 @@ $requesterName = $request['requester_name'] ?? ($user['name'] ?? 'Dosen');
                             </span>
                             <?php if (!empty($request['document_type_category'])): ?>
                                 <span style="background: #E0F2FE; color: #0284C7; font-size: 12px; font-weight: 500; padding: 2px 8px; border-radius: 4px;">
-                                    <?= e($request['document_type_category']) ?>
+                                    <?= e(\App\Models\PermintaanDosen::categoryLabel($request['document_type_category'])) ?>
                                 </span>
                             <?php endif; ?>
                         </div>
@@ -143,7 +143,7 @@ $requesterName = $request['requester_name'] ?? ($user['name'] ?? 'Dosen');
                     <div class="minta-surat-kv-row">
                         <span class="minta-surat-kv-label">Tanggal kegiatan</span>
                         <span style="font-size: 16px; font-weight: 500; color: #0B1F3A; text-align: right;">
-                            <?= !empty($request['activity_date']) ? date('j M Y', strtotime($request['activity_date'])) : '-' ?>
+                            <?= !empty($request['activity_date']) ? format_indo_date($request['activity_date'], false, true) : '-' ?>
                         </span>
                     </div>
 
@@ -152,7 +152,7 @@ $requesterName = $request['requester_name'] ?? ($user['name'] ?? 'Dosen');
                         <span class="minta-surat-kv-label">Dibutuhkan paling lambat</span>
                         <div style="display: flex; flex-direction: column; align-items: flex-end; gap: 2px;">
                             <span style="font-size: 16px; font-weight: 500; color: #0B1F3A;">
-                                <?= !empty($request['needed_by']) ? date('j M Y', strtotime($request['needed_by'])) : '-' ?>
+                                <?= !empty($request['needed_by']) ? format_indo_date($request['needed_by'], false, true) : '-' ?>
                             </span>
                             <?php if (!empty($relativeDaysText)): ?>
                                 <span style="font-size: 14px; color: #5B6B82;">
@@ -297,7 +297,7 @@ $requesterName = $request['requester_name'] ?? ($user['name'] ?? 'Dosen');
                                 Diminta
                             </span>
                             <span style="font-family: 'DM Sans', sans-serif; font-size: 14px; font-weight: 400; color: #5B6B82; line-height: 18px;">
-                                <?= e($requesterName) ?> – (Anda) • <?= date('j F Y', strtotime($request['created_at'] ?? 'now')) ?>
+                                <?= e($requesterName) ?> – (Anda) • <?= format_indo_date($request['created_at'] ?? 'now') ?>
                             </span>
                         </div>
                     </div>
@@ -344,13 +344,13 @@ $requesterName = $request['requester_name'] ?? ($user['name'] ?? 'Dosen');
                                 <?php if ($status === 'baru'): ?>
                                     Menunggu Penugasan Staff TU
                                 <?php elseif ($status === 'diproses'): ?>
-                                    <?= e($staffName) ?> • <?= date('j F Y', strtotime($request['updated_at'] ?? 'now')) ?>
+                                    <?= e($staffName) ?> • <?= format_indo_date($request['updated_at'] ?? 'now') ?>
                                 <?php elseif ($status === 'selesai'): ?>
-                                    <?= e($staffName) ?> • <?= date('j F Y', strtotime($request['sent_at'] ?? $request['updated_at'] ?? 'now')) ?>
+                                    <?= e($staffName) ?> • <?= format_indo_date($request['sent_at'] ?? $request['updated_at'] ?? 'now') ?>
                                 <?php elseif ($isRejectedByStaff): ?>
-                                    Ditolak • <?= date('j F Y', strtotime($request['updated_at'] ?? 'now')) ?>
+                                    Ditolak • <?= format_indo_date($request['updated_at'] ?? 'now') ?>
                                 <?php elseif ($isCancelledByDosen): ?>
-                                    Dibatalkan • <?= date('j F Y', strtotime($request['updated_at'] ?? 'now')) ?>
+                                    Dibatalkan • <?= format_indo_date($request['updated_at'] ?? 'now') ?>
                                 <?php endif; ?>
                             </span>
                         </div>
@@ -575,7 +575,7 @@ $requesterName = $request['requester_name'] ?? ($user['name'] ?? 'Dosen');
                         'titleColor' => '#7F1D1D',
                         'title'      => 'Alasan Penolakan',
                         'text'       => $request['cancel_reason'] ?? $request['sent_note'] ?? $request['rejection_note'] ?? 'Tiket ditolak oleh Staff TU.',
-                        'meta'       => e($staffName) . ' · ' . date('j M Y, H.i', strtotime($request['updated_at'] ?? 'now')),
+                        'meta'       => e($staffName) . ' · ' . format_indo_date($request['updated_at'] ?? 'now', true, true),
                     ] : [
                         'bg'         => '#F8FAFC',
                         'border'     => '#CBD5E1',
@@ -584,7 +584,7 @@ $requesterName = $request['requester_name'] ?? ($user['name'] ?? 'Dosen');
                         'titleColor' => '#1E293B',
                         'title'      => 'Alasan Pembatalan',
                         'text'       => $request['cancel_reason'] ?? 'Dibatalkan oleh dosen pemohon.',
-                        'meta'       => e($requesterName) . ' · Dibatalkan oleh dosen · ' . date('j M Y, H.i', strtotime($request['updated_at'] ?? 'now')),
+                        'meta'       => e($requesterName) . ' · Dibatalkan oleh dosen · ' . format_indo_date($request['updated_at'] ?? 'now', true, true),
                     ];
                 ?>
                 <div style="background: <?= $terminationCard['bg'] ?>; border: 1px solid <?= $terminationCard['border'] ?>; border-left: 4px solid <?= $terminationCard['accent'] ?>; border-radius: 4px; padding: 24px; box-shadow: 0px 1px 2px 0px rgba(0, 0, 0, 0.05); display: flex; flex-direction: column;">
