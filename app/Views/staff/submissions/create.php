@@ -136,19 +136,91 @@ foreach (preg_split('/\s+/', trim((string) $staff['name'])) as $part) {
         <?php endif; ?>
 
         <?php if ($fromRequestId > 0 && !empty($requestTicket)): ?>
-            <div style="background: #E6F4F8; border: 1px solid #BAE6FD; border-radius: 6px; padding: 12px 16px; margin-bottom: 20px; display: flex; align-items: center; justify-content: space-between; gap: 12px;">
-                <div style="display: flex; align-items: center; gap: 10px; font-size: 13px; color: #0C7D9E;">
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                        <circle cx="12" cy="12" r="10"></circle>
-                        <line x1="12" y1="16" x2="12" y2="12"></line>
-                        <line x1="12" y1="8" x2="12.01" y2="8"></line>
-                    </svg>
-                    <div>
-                        Membuat dokumen resmi dari tiket <strong><?= e($requestTicket['request_code']) ?></strong> (<?= e($requestTicket['title']) ?>). Data pemohon dan perihal telah diisi otomatis.
+            <?php
+            $ticketPurpose = trim((string) ($requestTicket['purpose'] ?? ''));
+            $ticketPurposeDisplay = $ticketPurpose !== '' ? $ticketPurpose : (string) ($requestTicket['title'] ?? '-');
+            $ticketNeededBy = !empty($requestTicket['needed_by'])
+                ? format_indo_date((string) $requestTicket['needed_by'], false, false)
+                : '-';
+            $ticketRecipient = trim((string) ($requestTicket['target_recipient'] ?? ''));
+            $ticketNote = trim((string) ($requestTicket['requester_note'] ?? ''));
+            $ticketAttachments = $requestTicket['attachments'] ?? [];
+            $ticketUnit = trim((string) ($requestTicket['requester_unit'] ?? ''));
+            ?>
+            <section class="ss-ticket-card" aria-labelledby="ssTicketSummaryTitle">
+                <div class="ss-ticket-head">
+                    <div class="ss-ticket-head-left">
+                        <span class="ss-ticket-code"><?= e($requestTicket['request_code'] ?? '-') ?></span>
+                        <h2 class="ss-ticket-title" id="ssTicketSummaryTitle">Ringkasan Tiket Permintaan Dosen</h2>
                     </div>
+                    <a class="ss-ticket-detail-link" href="<?= e(base_url('/staff/permintaan-dosen/' . $fromRequestId)) ?>" target="_blank" rel="noopener">Lihat Detail Tiket</a>
                 </div>
-                <a href="<?= e(base_url('/staff/permintaan-dosen/' . $fromRequestId)) ?>" style="font-size: 12px; font-weight: 600; color: #0C7D9E; text-decoration: underline; white-space: nowrap;">Lihat Tiket</a>
-            </div>
+
+                <dl class="ss-ticket-grid">
+                    <div class="ss-ticket-item">
+                        <dt>Dosen Pemohon</dt>
+                        <dd>
+                            <strong><?= e($requestTicket['requester_name'] ?? '-') ?></strong>
+                            <?php if ($ticketUnit !== ''): ?>
+                                <span class="ss-ticket-sub"><?= e($ticketUnit) ?></span>
+                            <?php endif; ?>
+                        </dd>
+                    </div>
+
+                    <div class="ss-ticket-item">
+                        <dt>Dibutuhkan Paling Lambat</dt>
+                        <dd><?= e($ticketNeededBy) ?></dd>
+                    </div>
+
+                    <?php if ($ticketRecipient !== ''): ?>
+                        <div class="ss-ticket-item ss-ticket-item--full">
+                            <dt>Ditujukan Kepada</dt>
+                            <dd><?= e($ticketRecipient) ?></dd>
+                        </div>
+                    <?php endif; ?>
+
+                    <div class="ss-ticket-item ss-ticket-item--full">
+                        <dt>Perihal / Keperluan</dt>
+                        <dd><?= e($ticketPurposeDisplay) ?></dd>
+                    </div>
+                </dl>
+
+                <?php if ($ticketNote !== ''): ?>
+                    <div class="ss-ticket-note">
+                        <div class="ss-ticket-note-label">Catatan Pemohon</div>
+                        <div class="ss-ticket-note-text"><?= e($ticketNote) ?></div>
+                    </div>
+                <?php endif; ?>
+
+                <div class="ss-ticket-attachments">
+                    <h3 class="ss-ticket-att-title">Lampiran Referensi dari Dosen</h3>
+                    <?php if (empty($ticketAttachments)): ?>
+                        <p class="ss-ticket-att-empty">Tidak ada lampiran referensi dari dosen.</p>
+                    <?php else: ?>
+                        <ul class="ss-ticket-att-list">
+                            <?php foreach ($ticketAttachments as $att): ?>
+                                <?php
+                                $attId = (int) ($att['id'] ?? 0);
+                                $attName = (string) ($att['file_name'] ?? 'Lampiran');
+                                $attSizeKb = !empty($att['file_size']) ? round((int) $att['file_size'] / 1024) . ' KB' : '';
+                                $attUrl = base_url('/staff/permintaan-dosen/' . $fromRequestId . '/lampiran/' . $attId . '/download');
+                                ?>
+                                <li class="ss-ticket-att-item">
+                                    <div class="ss-ticket-att-info">
+                                        <span class="ss-ticket-att-name"><?= e($attName) ?></span>
+                                        <?php if ($attSizeKb !== ''): ?>
+                                            <span class="ss-ticket-att-size"><?= e($attSizeKb) ?></span>
+                                        <?php endif; ?>
+                                    </div>
+                                    <a class="ss-ticket-att-download" href="<?= e($attUrl) ?>" target="_blank" rel="noopener">
+                                        <?= $iconDownload ?><span>Unduh</span>
+                                    </a>
+                                </li>
+                            <?php endforeach; ?>
+                        </ul>
+                    <?php endif; ?>
+                </div>
+            </section>
         <?php endif; ?>
 
         <div class="ss-layout">
@@ -335,8 +407,13 @@ foreach (preg_split('/\s+/', trim((string) $staff['name'])) as $part) {
                     <p class="ss-error" id="ssDeclarationError"<?= empty($errors['declaration']) ? ' hidden' : '' ?>><?= e($errors['declaration'] ?? '') ?></p>
                 </div>
 
+                <?php
+                $cancelUrl = ($fromRequestId > 0 && !empty($requestTicket))
+                    ? base_url('/staff/permintaan-dosen/' . $fromRequestId)
+                    : base_url('/staff/pengajuan-saya/dalam-proses');
+                ?>
                 <div class="ss-footer">
-                    <a class="ss-btn-cancel" href="<?= e(base_url('/staff/pengajuan-saya/dalam-proses')) ?>">Batal</a>
+                    <a class="ss-btn-cancel" href="<?= e($cancelUrl) ?>">Batal</a>
                     <button type="submit" class="ss-btn-submit" id="ssSubmitBtn">
                         <?= $iconSend ?><span>Ajukan Dokumen</span>
                     </button>

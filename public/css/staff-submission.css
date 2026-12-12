@@ -415,6 +415,92 @@
 .ss-detail dd { margin: 0; color: var(--ss-ink); font-weight: 600; line-height: 1.4; word-break: break-word; }
 .ss-modal-hint { margin: 8px 0 0; color: var(--ss-muted); font-size: 13px; }
 
+/* ===== Ringkasan Tiket Permintaan Dosen ===== */
+.ss-ticket-card {
+    margin-bottom: 20px;
+    padding: 20px 24px;
+    border: 1px solid #BAE6FD;
+    border-radius: 6px;
+    background: #F4FAFC;
+    box-shadow: var(--ss-shadow);
+}
+.ss-ticket-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin-bottom: 16px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid #DCEEF5;
+}
+.ss-ticket-head-left { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.ss-ticket-code {
+    display: inline-block;
+    padding: 3px 9px;
+    border-radius: 4px;
+    background: var(--ss-primary);
+    color: var(--white);
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.03em;
+}
+.ss-ticket-title { margin: 0; color: var(--ss-primary-dark); font-size: 16px; font-weight: 700; }
+.ss-ticket-detail-link { color: var(--ss-primary); font-size: 13px; font-weight: 600; text-decoration: none; white-space: nowrap; }
+.ss-ticket-detail-link:hover { text-decoration: underline; }
+.ss-ticket-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px 20px;
+    margin: 0;
+}
+.ss-ticket-item { display: flex; flex-direction: column; gap: 3px; }
+.ss-ticket-item--full { grid-column: 1 / -1; }
+.ss-ticket-item dt { margin: 0; color: var(--ss-muted); font-size: 12px; font-weight: 600; }
+.ss-ticket-item dd { margin: 0; color: var(--ss-ink); font-size: 14px; line-height: 1.45; word-break: break-word; }
+.ss-ticket-sub { display: block; margin-top: 2px; color: var(--ss-muted); font-size: 12px; }
+.ss-ticket-note {
+    margin-top: 14px;
+    padding: 12px 14px;
+    border: 1px solid #E2E8F0;
+    border-radius: 6px;
+    background: var(--white);
+}
+.ss-ticket-note-label { margin-bottom: 4px; color: var(--ss-primary); font-size: 12px; font-weight: 700; }
+.ss-ticket-note-text { color: var(--ss-ink); font-size: 13px; line-height: 1.5; white-space: pre-line; }
+.ss-ticket-attachments {
+    margin-top: 16px;
+    padding-top: 14px;
+    border-top: 1px solid #DCEEF5;
+}
+.ss-ticket-att-title { margin: 0 0 10px; color: var(--ss-ink); font-size: 13px; font-weight: 700; }
+.ss-ticket-att-empty { margin: 0; color: var(--ss-muted); font-size: 13px; }
+.ss-ticket-att-list { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.ss-ticket-att-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 10px 12px;
+    border: 1px solid #E2E8F0;
+    border-radius: 6px;
+    background: var(--white);
+}
+.ss-ticket-att-info { display: flex; align-items: center; gap: 8px; min-width: 0; flex-wrap: wrap; }
+.ss-ticket-att-name { color: var(--ss-ink); font-size: 13px; font-weight: 600; word-break: break-word; }
+.ss-ticket-att-size { color: var(--ss-muted); font-size: 12px; }
+.ss-ticket-att-download {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--ss-primary);
+    font-size: 12px;
+    font-weight: 600;
+    text-decoration: none;
+    white-space: nowrap;
+}
+.ss-ticket-att-download:hover { text-decoration: underline; }
+
 body.ss-modal-open { overflow: hidden; }
 
 /* ===== Responsif (breakpoint sama dengan responsive.css) ===== */
@@ -427,6 +513,8 @@ body.ss-modal-open { overflow: hidden; }
     .ss-radio-grid { grid-template-columns: 1fr; }
     .ss-radio-card { min-height: 0; }
     .ss-hint-row { align-items: flex-start; flex-direction: column; }
+    .ss-ticket-card { padding: 16px; }
+    .ss-ticket-grid { grid-template-columns: 1fr; }
 }
 @media (max-width: 576px) {
     .ss-step { flex-direction: column; align-items: stretch; }

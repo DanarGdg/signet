@@ -100,38 +100,14 @@ class SubmissionController extends Controller {
             if ($isProcessable) {
                 $requestTicket = $candidateTicket;
                 if (empty($old['title'])) {
-                    $old['title'] = (string) ($requestTicket['title'] ?? '');
+                    $purposeTitle = trim((string) ($requestTicket['purpose'] ?? ''));
+                    $old['title'] = $purposeTitle !== '' ? $purposeTitle : (string) ($requestTicket['title'] ?? '');
                 }
                 if (empty($old['subject_type'])) {
                     $old['subject_type'] = 'dosen';
                 }
                 if (empty($old['applicant_id'])) {
                     $old['applicant_id'] = (int) ($requestTicket['requester_id'] ?? 0);
-                }
-                if (empty($old['notes'])) {
-                    $notesLines = [];
-                    if (!empty($requestTicket['target_recipient'])) {
-                        $notesLines[] = "Tujuan: " . $requestTicket['target_recipient'];
-                    }
-                    if (!empty($requestTicket['activity_date'])) {
-                        $notesLines[] = "Tanggal Kegiatan: " . date('d F Y', strtotime($requestTicket['activity_date']));
-                    }
-                    if (!empty($requestTicket['purpose'])) {
-                        $notesLines[] = "Keperluan: " . $requestTicket['purpose'];
-                    }
-                    if (!empty($requestTicket['requester_note'])) {
-                        $notesLines[] = "Catatan Pemohon: " . $requestTicket['requester_note'];
-                    }
-                    $old['notes'] = implode("\n", $notesLines);
-                }
-                if (!empty($requestTicket['attachments'])) {
-                    foreach ($requestTicket['attachments'] as $att) {
-                        $ext = strtolower(pathinfo((string) ($att['file_name'] ?? ''), PATHINFO_EXTENSION));
-                        if ($ext === 'pdf') {
-                            $prefilledFile = $att;
-                            break;
-                        }
-                    }
                 }
             } else {
                 // Tolak prefill untuk tiket jurusan lain, berstatus final, atau sudah tertaut dokumen resmi aktif
