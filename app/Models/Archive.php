@@ -10,6 +10,7 @@ use PDO;
 
 class Archive extends Model {
     protected string $table = 'v_buku_besar_arsip';
+    private const MAX_INT32 = 2147483647;
 
     /** @var list<string> Status dokumen yang sah tampil pada Buku Besar Arsip (ADR-0008). */
     public const ARCHIVE_STATUSES = ['signed', 'rejected', 'withdrawn', 'waiting_signature'];
@@ -19,6 +20,7 @@ class Archive extends Model {
      */
     private function archiveScopeJoins(): string {
         return " JOIN documents d ON d.id = a.document_id
+                 LEFT JOIN document_types dt_meta ON dt_meta.id = d.document_type_id
                  LEFT JOIN students stu ON a.applicant_user_id = stu.user_id AND a.applicant_type = 'mahasiswa'
                  LEFT JOIN lecturers lect_scope ON d.applicant_user_id = lect_scope.user_id AND d.applicant_type = 'dosen'
                  LEFT JOIN academic_units au_scope ON au_scope.id = COALESCE(d.applicant_academic_unit_id, stu.academic_unit_id, lect_scope.academic_unit_id)";
@@ -432,6 +434,286 @@ class Archive extends Model {
     }
 
     /**
+     * Mengambil daftar jenis dokumen untuk dropdown filter Arsip Surat,
+     * mencakup jenis aktif berlingkup unit serta jenis nonaktif yang masih memiliki dokumen pada arsip.
+     *
+     * @param int[] $docTypeUnitIds
+     * @param array<string, mixed>|null $unitScope
+     * @return array<int, array{id:int, name:string, is_active:int}>
+     */
+    public function getFilterDocumentTypes(array $docTypeUnitIds, ?array $unitScope = null): array {
+        $params = [];
+        $cleanUnits = array_values(array_unique(array_filter(
+            array_map('intval', $docTypeUnitIds),
+            static fn(int $id): bool => $id > 0
+        )));
+
+        if ($cleanUnits !== []) {
+            $holders = [];
+            foreach ($cleanUnits as $idx => $uid) {
+                $key = "fdt_unit_{$idx}";
+                $holders[] = ':' . $key;
+                $params[$key] = $uid;
+            }
+            $activeUnitClause = '(dt.academic_unit_id IS NULL OR dt.academic_unit_id IN (' . implode(', ', $holders) . '))';
+        } else {
+            $activeUnitClause = '1 = 0';
+        }
+
+        $archiveScopeSql = $this->buildUnitScopeClause($unitScope, $params);
+        $sql = "
+            SELECT DISTINCT dt.id, dt.name, dt.is_active
+            FROM document_types dt
+            WHERE (
+                dt.is_active = 1
+                AND dt.category = 'pejabat'
+                AND {$activeUnitClause}
+            )
+            OR EXISTS (
+                SELECT 1
+                FROM {$this->table} a
+                {$this->archiveScopeJoins()}
+                WHERE d.document_type_id = dt.id
+                  AND COALESCE(a.route_type, '') NOT IN ('tanda_tangan_mandiri', 'langsung_dosen')
+                  {$archiveScopeSql}
+            )
+            ORDER BY dt.name ASC
+        ";
+
+        $stmt = $this->db->prepare($sql);
+        $stmt->execute($params);
+        $rows = $stmt->fetchAll(PDO::FETCH_ASSOC) ?: [];
+
+        return array_map(static fn(array $r): array => [
+            'id'        => (int) $r['id'],
+            'name'      => (string) $r['name'],
+            'is_active' => (int) ($r['is_active'] ?? 1),
+        ], $rows);
+    }
+
+    /**
+     * Batch-loading metadata tambahan (versi berkas, seluruh penandatangan, pemeriksa TU, penolak, dan aktor penarikan)
+     * dalam O(1) kueri untuk menghilangkan N+1 pada daftar dan detail arsip.
+     *
+     * @param array<int, array<string, mixed>> $rows
+     * @return array<string, array<int, mixed>>
+     */
+    private function preloadBatchMetadata(array $rows): array {
+        $docIds = array_values(array_unique(array_filter(
+            array_map(static fn(array $r): int => (int) ($r['document_id'] ?? 0), $rows),
+            static fn(int $id): bool => $id > 0
+        )));
+
+        $result = [
+            'versions'         => [],
+            'signers'          => [],
+            'checked_by'       => [],
+            'rejectors'        => [],
+            'withdraw_actors'  => [],
+            'template_cats'    => [],
+        ];
+
+        if ($docIds === []) {
+            return $result;
+        }
+
+        $placeholders = [];
+        $params = [];
+        foreach ($docIds as $i => $id) {
+            $k = "d{$i}";
+            $placeholders[] = ':' . $k;
+            $params[$k] = $id;
+        }
+        $inSql = implode(', ', $placeholders);
+
+        // 1. Versi berkas terakhir per dokumen
+        $stmtVer = $this->db->prepare("
+            SELECT DISTINCT ON (document_id) document_id, file_size, file_path
+            FROM document_versions
+            WHERE document_id IN ({$inSql})
+            ORDER BY document_id, version_number DESC, id DESC
+        ");
+        $stmtVer->execute($params);
+        foreach ($stmtVer->fetchAll(PDO::FETCH_ASSOC) ?: [] as $v) {
+            $result['versions'][(int) $v['document_id']] = $v;
+        }
+
+        // 2. Seluruh tahapan persetujuan (untuk penandatangan, pemeriksa TU, dan penolak)
+        $stmtSteps = $this->db->prepare("
+            SELECT das.document_id, das.step_order, das.role_type, das.role_label,
+                   das.action_type, das.status, das.action_at, das.rejection_reason,
+                   COALESCE(l.name, s.name, u.email, das.role_label) AS actor_name
+            FROM document_approval_steps das
+            LEFT JOIN users u ON das.approver_user_id = u.id
+            LEFT JOIN lecturers l ON das.approver_user_id = l.user_id
+            LEFT JOIN staff s ON das.approver_user_id = s.user_id
+            WHERE das.document_id IN ({$inSql})
+            ORDER BY das.document_id ASC, das.step_order ASC, das.id ASC
+        ");
+        $stmtSteps->execute($params);
+        $stepSignersByDoc = [];
+        foreach ($stmtSteps->fetchAll(PDO::FETCH_ASSOC) ?: [] as $st) {
+            $did = (int) $st['document_id'];
+            $actorName = trim((string) ($st['actor_name'] ?? ''));
+
+            if (($st['role_type'] === 'staff_tu' || (int) $st['step_order'] === 0) && !isset($result['checked_by'][$did]) && $actorName !== '') {
+                $result['checked_by'][$did] = $actorName;
+            }
+            if (($st['action_type'] ?? '') === 'sign' && $actorName !== '') {
+                $stepSignersByDoc[$did][] = $actorName;
+            }
+            if (($st['status'] ?? '') === 'rejected') {
+                $result['rejectors'][$did] = [
+                    'rejector_name'    => $actorName !== '' ? $actorName : null,
+                    'action_at'        => $st['action_at'] ?? null,
+                    'rejection_reason' => $st['rejection_reason'] ?? null,
+                ];
+            }
+        }
+
+        // 3. Seluruh tanda tangan digital dari tabel signatures
+        $stmtSigs = $this->db->prepare("
+            SELECT sig.document_id,
+                   COALESCE(l.name, s.name, stu.name, u.email) AS signer_name
+            FROM signatures sig
+            LEFT JOIN users u ON sig.user_id = u.id
+            LEFT JOIN lecturers l ON sig.user_id = l.user_id
+            LEFT JOIN staff s ON sig.user_id = s.user_id
+            LEFT JOIN students stu ON sig.user_id = stu.user_id
+            WHERE sig.document_id IN ({$inSql})
+              AND COALESCE(sig.signature_type, 'digital') = 'digital'
+            ORDER BY sig.document_id ASC, sig.signed_at ASC NULLS LAST, sig.id ASC
+        ");
+        $stmtSigs->execute($params);
+        $actualSignersByDoc = [];
+        foreach ($stmtSigs->fetchAll(PDO::FETCH_ASSOC) ?: [] as $sg) {
+            $did = (int) $sg['document_id'];
+            $sName = trim((string) ($sg['signer_name'] ?? ''));
+            if ($sName !== '') {
+                $actualSignersByDoc[$did][] = $sName;
+            }
+        }
+
+        // Gabungkan semua penandatangan (pertahankan urutan step, lengkapi dengan signatures aktual tanpa duplikasi)
+        foreach ($docIds as $did) {
+            $merged = [];
+            foreach ($stepSignersByDoc[$did] ?? [] as $nm) {
+                if (!in_array($nm, $merged, true)) {
+                    $merged[] = $nm;
+                }
+            }
+            foreach ($actualSignersByDoc[$did] ?? [] as $nm) {
+                if (!in_array($nm, $merged, true)) {
+                    $merged[] = $nm;
+                }
+            }
+            $result['signers'][$did] = $merged;
+        }
+
+        // 4. Aktor penarikan sebenarnya untuk dokumen berstatus withdrawn (audit_logs WITHDRAW_DOCUMENT -> fallback created_by)
+        $withdrawnDocIds = [];
+        foreach ($rows as $r) {
+            if (($r['document_status'] ?? '') === 'withdrawn' && !empty($r['document_id'])) {
+                $withdrawnDocIds[] = (int) $r['document_id'];
+            }
+        }
+        $withdrawnDocIds = array_values(array_unique($withdrawnDocIds));
+        if ($withdrawnDocIds !== []) {
+            $wHolders = [];
+            $wParams = [];
+            foreach ($withdrawnDocIds as $i => $wid) {
+                $k = "w{$i}";
+                $wHolders[] = ':' . $k;
+                $wParams[$k] = $wid;
+            }
+            $wInSql = implode(', ', $wHolders);
+
+            $stmtAuditW = $this->db->prepare("
+                SELECT DISTINCT ON (al.document_id)
+                       al.document_id,
+                       COALESCE(s.name, l.name, st.name, adm.name, u.email) AS actor_name
+                FROM audit_logs al
+                LEFT JOIN users u ON al.user_id = u.id
+                LEFT JOIN staff s ON u.id = s.user_id
+                LEFT JOIN lecturers l ON u.id = l.user_id
+                LEFT JOIN students st ON u.id = st.user_id
+                LEFT JOIN admins adm ON u.id = adm.user_id
+                WHERE al.document_id IN ({$wInSql})
+                  AND LOWER(al.action) = 'withdraw_document'
+                ORDER BY al.document_id, al.created_at DESC, al.id DESC
+            ");
+            $stmtAuditW->execute($wParams);
+            foreach ($stmtAuditW->fetchAll(PDO::FETCH_ASSOC) ?: [] as $wa) {
+                $nm = trim((string) ($wa['actor_name'] ?? ''));
+                if ($nm !== '') {
+                    $result['withdraw_actors'][(int) $wa['document_id']] = $nm;
+                }
+            }
+
+            // Fallback ke pembuat dokumen (Staff TU created_by) bila tidak ada entri audit_logs
+            $missingW = array_values(array_diff($withdrawnDocIds, array_keys($result['withdraw_actors'])));
+            if ($missingW !== []) {
+                $cHolders = [];
+                $cParams = [];
+                foreach ($missingW as $i => $wid) {
+                    $k = "c{$i}";
+                    $cHolders[] = ':' . $k;
+                    $cParams[$k] = $wid;
+                }
+                $cInSql = implode(', ', $cHolders);
+                $stmtCreator = $this->db->prepare("
+                    SELECT d.id AS document_id,
+                           COALESCE(s.name, l.name, st.name, adm.name, u.email) AS creator_name
+                    FROM documents d
+                    LEFT JOIN users u ON d.created_by = u.id
+                    LEFT JOIN staff s ON u.id = s.user_id
+                    LEFT JOIN lecturers l ON u.id = l.user_id
+                    LEFT JOIN students st ON u.id = st.user_id
+                    LEFT JOIN admins adm ON u.id = adm.user_id
+                    WHERE d.id IN ({$cInSql})
+                ");
+                $stmtCreator->execute($cParams);
+                foreach ($stmtCreator->fetchAll(PDO::FETCH_ASSOC) ?: [] as $cr) {
+                    $nm = trim((string) ($cr['creator_name'] ?? ''));
+                    if ($nm !== '') {
+                        $result['withdraw_actors'][(int) $cr['document_id']] = $nm;
+                    }
+                }
+            }
+        }
+
+        // 5. Fallback category_label dari document_templates bila functional_category kosong
+        $docTypeIds = array_values(array_unique(array_filter(
+            array_map(static fn(array $r): int => (int) ($r['document_type_id'] ?? 0), $rows),
+            static fn(int $id): bool => $id > 0
+        )));
+        if ($docTypeIds !== []) {
+            $tHolders = [];
+            $tParams = [];
+            foreach ($docTypeIds as $i => $tid) {
+                $k = "t{$i}";
+                $tHolders[] = ':' . $k;
+                $tParams[$k] = $tid;
+            }
+            $tInSql = implode(', ', $tHolders);
+            $stmtTpl = $this->db->prepare("
+                SELECT DISTINCT ON (document_type_id) document_type_id, category_label
+                FROM document_templates
+                WHERE document_type_id IN ({$tInSql})
+                  AND category_label IS NOT NULL
+                  AND TRIM(category_label) <> ''
+                ORDER BY document_type_id, is_active DESC, id DESC
+            ");
+            $stmtTpl->execute($tParams);
+            foreach ($stmtTpl->fetchAll(PDO::FETCH_ASSOC) ?: [] as $tp) {
+                $result['template_cats'][(int) $tp['document_type_id']] = trim((string) $tp['category_label']);
+            }
+        }
+
+        return $result;
+    }
+
+    /**
      * Mengambil daftar arsip surat berdasarkan filter yang aktif dari database view v_buku_besar_arsip
      *
      * @param array<string, mixed>|null $unitScope
@@ -449,7 +731,7 @@ class Archive extends Model {
         ?array $dateFilter = null
     ): array {
         $filter = $this->buildFilterWhere($tab, $search, $year, $docType, $prodi, $unitScope, $dateFilter);
-        $sql = "SELECT a.*, stu.class_name, stu.semester
+        $sql = "SELECT a.*, d.document_type_id, d.current_step, dt_meta.functional_category, stu.class_name, stu.semester
                 FROM {$this->table} a"
             . $this->archiveScopeJoins()
             . $filter['where']
@@ -463,7 +745,8 @@ class Archive extends Model {
         $stmt->execute($filter['params']);
         $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
-        return array_map(fn($row) => $this->formatArchiveRow($row), $rows);
+        $preloaded = $this->preloadBatchMetadata($rows);
+        return array_map(fn($row) => $this->formatArchiveRow($row, $preloaded), $rows);
     }
 
     /**
@@ -538,13 +821,17 @@ class Archive extends Model {
      * @param array<string, mixed>|null $unitScope
      */
     public function getDetail(int|string $id, ?array $unitScope = null): ?array {
-        $docId = (int) $id;
+        $idStr = trim((string) $id);
+        if (!ctype_digit($idStr) || (int) $idStr <= 0 || (int) $idStr > self::MAX_INT32) {
+            return null;
+        }
+        $docId = (int) $idStr;
 
         // 1. Ambil proyeksi utama dari v_buku_besar_arsip digabung dengan data mahasiswa & cakupan unit
         $primaryParams = ['id' => $docId];
         $primaryScopeClause = $this->buildUnitScopeClause($unitScope, $primaryParams);
         $stmt = $this->db->prepare("
-            SELECT a.*, stu.class_name, stu.semester
+            SELECT a.*, d.document_type_id, d.current_step, dt_meta.functional_category, stu.class_name, stu.semester
             FROM {$this->table} a
             {$this->archiveScopeJoins()}
             WHERE a.document_id = :id{$primaryScopeClause}
@@ -561,6 +848,8 @@ class Archive extends Model {
             $stmtFallback = $this->db->prepare("
                 SELECT 
                     d.id AS document_id,
+                    d.document_type_id,
+                    d.current_step,
                     d.submission_code,
                     COALESCE(ln.letter_number, d.letter_number, '-') AS letter_number,
                     ln.sequence_number,
@@ -569,6 +858,7 @@ class Archive extends Model {
                     d.subject AS document_subject,
                     dt.name AS document_type_name,
                     dt.category AS document_type_category,
+                    dt.functional_category,
                     d.applicant_type,
                     d.applicant_user_id,
                     stu.class_name,
@@ -591,7 +881,7 @@ class Archive extends Model {
                     d.file_path,
                     signer_u.name AS final_signer_name,
                     signer_u.nip AS final_signer_nip,
-                    COALESCE(sig.signed_at, signer_u.signed_at) AS finalized_at,
+                    CASE WHEN d.status = 'signed' THEN COALESCE(sig.signed_at, signer_u.signed_at) ELSE NULL END AS finalized_at,
                     ln.allocated_at,
                     d.rejection_reason,
                     d.created_at AS submitted_at,
@@ -638,7 +928,8 @@ class Archive extends Model {
             return null;
         }
 
-        $formatted = $this->formatArchiveRow($row);
+        $preloaded = $this->preloadBatchMetadata([$row]);
+        $formatted = $this->formatArchiveRow($row, $preloaded);
 
         // 2. Ambil riwayat kronologis tahapan verifikasi / tanda tangan
         $stmtSteps = $this->db->prepare("
@@ -683,22 +974,33 @@ class Archive extends Model {
                 ];
             }
 
+            $currentStepOrder = (int) ($row['current_step'] ?? 0);
+            $currentAssigned = false;
+
             foreach ($steps as $step) {
-                // Tampilkan langkah staff_tu
-                if (($step['role_type'] === 'staff_tu' || (int)$step['step_order'] === 0) && $hasStaffTuStep) {
+                // Tampilkan langkah staff_tu dengan status aktual (termasuk penolakan)
+                if (($step['role_type'] === 'staff_tu' || (int) $step['step_order'] === 0) && $hasStaffTuStep) {
                     $timeText = !empty($step['action_at']) ? ' · ' . self::formatIndoDate((string) $step['action_at'], true, true) : '';
-                    $noteText = !empty($step['decision_note']) ? ' · "' . $step['decision_note'] . '"' : '';
+                    $noteSource = !empty($step['rejection_reason']) ? $step['rejection_reason'] : ($step['decision_note'] ?? '');
+                    $noteText = !empty($noteSource) ? ' · "' . $noteSource . '"' : '';
+                    $tuStatus = match ($step['status'] ?? '') {
+                        'rejected'    => 'rejected',
+                        'in_progress' => 'current',
+                        'pending'     => 'pending',
+                        default       => 'done',
+                    };
                     $timeline[] = [
                         'title'  => 'Diperiksa TU',
                         'desc'   => ($step['approver_name'] ?? $formatted['checked_by']) . ' · Pemeriksaan berkas' . $timeText . $noteText,
-                        'status' => 'done',
+                        'status' => $tuStatus,
                     ];
                     continue;
                 }
 
                 $actLabel = ($step['action_type'] === 'sign') ? 'Tanda Tangan' : 'Verifikasi/ACC';
                 $timeText = !empty($step['action_at']) ? ' · ' . self::formatIndoDate((string) $step['action_at'], true, true) : '';
-                $noteText = !empty($step['decision_note']) ? ' · "' . $step['decision_note'] . '"' : '';
+                $noteSource = !empty($step['rejection_reason']) ? $step['rejection_reason'] : ($step['decision_note'] ?? '');
+                $noteText = !empty($noteSource) ? ' · "' . $noteSource . '"' : '';
 
                 $stepStatus = match ($step['status']) {
                     'approved'    => 'done',
@@ -707,9 +1009,15 @@ class Archive extends Model {
                     default       => 'pending',
                 };
 
-                // Jika dokumen menunggu ttd dan langkah ini sign pending, set sebagai status aktif 'current'
-                if ($row['document_status'] === 'waiting_signature' && $step['action_type'] === 'sign' && $step['status'] === 'pending') {
-                    $stepStatus = 'current';
+                // Hanya satu langkah aktif (current_step) yang ditandai 'current' saat waiting_signature
+                if ($row['document_status'] === 'waiting_signature' && $step['status'] === 'pending' && !$currentAssigned) {
+                    $stepOrd = (int) ($step['step_order'] ?? 0);
+                    if (($currentStepOrder > 0 && $stepOrd === $currentStepOrder) || ($currentStepOrder <= 0 && $step['action_type'] === 'sign')) {
+                        $stepStatus = 'current';
+                        $currentAssigned = true;
+                    }
+                } elseif ($stepStatus === 'current') {
+                    $currentAssigned = true;
                 }
 
                 $timeline[] = [
@@ -717,6 +1025,17 @@ class Archive extends Model {
                     'desc'   => ($step['approver_name'] ?? 'Pemeriksa') . ' · ' . $actLabel . $timeText . $noteText,
                     'status' => $stepStatus,
                 ];
+            }
+
+            // Fallback bila waiting_signature tapi current_step tidak cocok dengan step_order mana pun: tandai langkah sign pending pertama saja
+            if ($row['document_status'] === 'waiting_signature' && !$currentAssigned) {
+                foreach ($timeline as &$tlItem) {
+                    if (($tlItem['status'] ?? '') === 'pending') {
+                        $tlItem['status'] = 'current';
+                        break;
+                    }
+                }
+                unset($tlItem);
             }
         } else {
             // Dokumen riwayat lama tanpa document_approval_steps: Reconstruct from signatures table & staff TU!
@@ -798,9 +1117,16 @@ class Archive extends Model {
 
     /**
      * Memetakan baris v_buku_besar_arsip ke bentuk data yang presisi untuk tampilan index & drawer
+     * tanpa kueri N+1 ketika $preloaded disediakan.
+     *
+     * @param array<string, mixed> $row
+     * @param array<string, array<int, mixed>> $preloaded
      */
-    private function formatArchiveRow(array $row): array {
-        $status = match ($row['document_status']) {
+    private function formatArchiveRow(array $row, array $preloaded = []): array {
+        $docId = (int) ($row['document_id'] ?? 0);
+        $docStatus = (string) ($row['document_status'] ?? '');
+
+        $status = match ($docStatus) {
             'signed'            => 'selesai',
             'waiting_signature' => 'menunggu_ttd',
             'rejected',
@@ -808,48 +1134,50 @@ class Archive extends Model {
             default             => 'selesai',
         };
 
-        $statusLabel = match ($row['document_status']) {
+        $statusLabel = match ($docStatus) {
             'signed'            => 'Selesai',
             'waiting_signature' => 'Menunggu TTD',
             'rejected'          => 'Dibatalkan',
             'withdrawn'         => 'Ditarik',
-            default             => ucfirst($row['document_status'] ?? ''),
+            default             => ucfirst($docStatus),
         };
 
+        // Tanggal Terbit hanya diisi ketika dokumen telah disahkan (status = 'signed')
         $formattedPublishedAt = null;
-        if (!empty($row['finalized_at'])) {
-            $formattedPublishedAt = self::formatIndoDate((string) $row['finalized_at'], false, false);
-        } elseif (!empty($row['allocated_at'])) {
-            $formattedPublishedAt = self::formatIndoDate((string) $row['allocated_at'], false, false);
+        if ($docStatus === 'signed') {
+            if (!empty($row['finalized_at'])) {
+                $formattedPublishedAt = self::formatIndoDate((string) $row['finalized_at'], false, false);
+            } elseif (!empty($row['allocated_at'])) {
+                $formattedPublishedAt = self::formatIndoDate((string) $row['allocated_at'], false, false);
+            }
         }
 
-        $signers = [];
-        if (!empty($row['final_signer_name'])) {
-            $signers[] = $row['final_signer_name'];
+        // Seluruh Penandatangan pada dokumen multi-penandatangan
+        $signers = $preloaded['signers'][$docId] ?? [];
+        if ($signers === [] && !empty($row['final_signer_name'])) {
+            $signers[] = (string) $row['final_signer_name'];
         }
 
-        $fileName = !empty($row['file_path']) ? basename($row['file_path']) : 'dokumen.pdf';
+        $fileName = !empty($row['file_path']) ? basename((string) $row['file_path']) : 'dokumen.pdf';
         $fileSize = '0 KB';
         if (!empty($row['file_path'])) {
-            $fullPath = BASE_PATH . '/public/' . ltrim($row['file_path'], '/');
+            $fullPath = BASE_PATH . '/public/' . ltrim((string) $row['file_path'], '/');
             if (!file_exists($fullPath)) {
-                $fullPath = BASE_PATH . '/' . ltrim($row['file_path'], '/');
+                $fullPath = BASE_PATH . '/' . ltrim((string) $row['file_path'], '/');
             }
             if (file_exists($fullPath)) {
                 $bytes = filesize($fullPath);
                 $fileSize = round($bytes / 1024) . ' KB';
             }
         }
-        if ($fileSize === '0 KB' && !empty($row['document_id'])) {
-            $stmtVer = $this->db->prepare("SELECT file_size, file_path FROM document_versions WHERE document_id = :doc_id ORDER BY version_number DESC LIMIT 1");
-            $stmtVer->execute(['doc_id' => (int)$row['document_id']]);
-            $ver = $stmtVer->fetch(PDO::FETCH_ASSOC);
-            if ($ver) {
+        if ($fileSize === '0 KB' && $docId > 0) {
+            $ver = $preloaded['versions'][$docId] ?? null;
+            if (is_array($ver)) {
                 if (!empty($ver['file_size'])) {
-                    $fileSize = round($ver['file_size'] / 1024) . ' KB';
+                    $fileSize = round(((int) $ver['file_size']) / 1024) . ' KB';
                 }
                 if (!empty($ver['file_path']) && $fileName === 'dokumen.pdf') {
-                    $fileName = basename($ver['file_path']);
+                    $fileName = basename((string) $ver['file_path']);
                 }
             }
         }
@@ -857,9 +1185,9 @@ class Archive extends Model {
         $numberTakenInfo = '-';
         if (!empty($row['allocated_at'])) {
             $numberTakenInfo = self::formatIndoDate((string) $row['allocated_at'], false, false) . ' oleh sistem';
-        } elseif ($row['document_status'] === 'waiting_signature') {
+        } elseif ($docStatus === 'waiting_signature') {
             $numberTakenInfo = 'Menunggu penyelesaian tanda tangan';
-        } elseif (in_array($row['document_status'], ['rejected', 'withdrawn'], true)) {
+        } elseif (in_array($docStatus, ['rejected', 'withdrawn'], true)) {
             $numberTakenInfo = 'Tidak dialokasikan (Dokumen dibatalkan)';
         } elseif (!empty($row['letter_number']) && $row['letter_number'] !== '-') {
             $numberTakenInfo = 'Tercatat di sistem';
@@ -885,58 +1213,34 @@ class Archive extends Model {
             $classSmt = 'Unit Internal';
         }
 
-        // Resolusi Nama Staff TU Pemeriksa Awal (hanya dari jejak pemeriksaan TU autentik)
+        // Resolusi Nama Staff TU Pemeriksa Awal (tanpa kueri N+1)
         $checkedBy = !empty($row['initial_checked_by']) ? (string) $row['initial_checked_by'] : null;
-        if (empty($checkedBy) && !empty($row['document_id'])) {
-            $stmtCheckTu = $this->db->prepare("
-                SELECT COALESCE(s.name, u.email, das.role_label) AS staff_name
-                FROM document_approval_steps das
-                LEFT JOIN users u ON das.approver_user_id = u.id
-                LEFT JOIN staff s ON das.approver_user_id = s.user_id
-                WHERE das.document_id = :doc_id 
-                  AND (das.role_type = 'staff_tu' OR das.step_order = 0)
-                LIMIT 1
-            ");
-            $stmtCheckTu->execute(['doc_id' => (int)$row['document_id']]);
-            $tuStep = $stmtCheckTu->fetch(PDO::FETCH_ASSOC);
-            if (!empty($tuStep['staff_name'])) {
-                $checkedBy = (string) $tuStep['staff_name'];
-            }
+        if (empty($checkedBy) && $docId > 0 && !empty($preloaded['checked_by'][$docId])) {
+            $checkedBy = (string) $preloaded['checked_by'][$docId];
         }
         if (empty($checkedBy)) {
             $checkedBy = '-';
         }
 
-        // Resolusi Data Pembatalan / Penolakan
+        // Resolusi Data Pembatalan / Penolakan / Penarikan
         $cancelledBy = null;
         $cancelledAt = null;
         $cancelReason = $row['rejection_reason'] ?? null;
 
-        if (in_array($row['document_status'], ['rejected', 'withdrawn'], true)) {
-            if ($row['document_status'] === 'withdrawn') {
-                $cancelledBy = $row['applicant_name'] ?? 'Pemohon';
+        if (in_array($docStatus, ['rejected', 'withdrawn'], true)) {
+            if ($docStatus === 'withdrawn') {
+                $cancelledBy = !empty($preloaded['withdraw_actors'][$docId])
+                    ? (string) $preloaded['withdraw_actors'][$docId]
+                    : ($checkedBy !== '-' ? $checkedBy : 'Staff TU');
                 $cancelledAt = !empty($row['updated_at']) ? self::formatIndoDate((string) $row['updated_at'], false, true) : self::formatIndoDate('now', false, true);
                 if (empty($cancelReason)) {
-                    $cancelReason = 'Ditarik kembali oleh pemohon.';
+                    $cancelReason = 'Ditarik kembali oleh Staff TU.';
                 }
             } else {
-                if (!empty($row['document_id'])) {
-                    $stmtRejector = $this->db->prepare("
-                        SELECT COALESCE(l.name, s.name, u.email, das.role_label) AS rejector_name, 
-                               das.action_at, das.rejection_reason
-                        FROM document_approval_steps das
-                        LEFT JOIN users u ON das.approver_user_id = u.id
-                        LEFT JOIN lecturers l ON das.approver_user_id = l.user_id
-                        LEFT JOIN staff s ON das.approver_user_id = s.user_id
-                        WHERE das.document_id = :doc_id AND das.status = 'rejected'
-                        ORDER BY das.step_order DESC
-                        LIMIT 1
-                    ");
-                    $stmtRejector->execute(['doc_id' => (int)$row['document_id']]);
-                    $rej = $stmtRejector->fetch(PDO::FETCH_ASSOC);
-                    
+                $rej = $preloaded['rejectors'][$docId] ?? null;
+                if (is_array($rej)) {
                     $cancelledBy = $rej['rejector_name'] ?? ($checkedBy !== '-' ? $checkedBy : null);
-                    $cancelledAt = !empty($rej['action_at']) 
+                    $cancelledAt = !empty($rej['action_at'])
                         ? self::formatIndoDate((string) $rej['action_at'], false, true)
                         : (!empty($row['updated_at']) ? self::formatIndoDate((string) $row['updated_at'], false, true) : self::formatIndoDate('now', false, true));
                     if (!empty($rej['rejection_reason'])) {
@@ -952,24 +1256,44 @@ class Archive extends Model {
             }
         }
 
-        $creatorRole = match ($row['applicant_type'] ?? '') {
-            'dosen'         => 'Dosen - ' . ($row['academic_unit_code'] ?? 'JTIK'),
-            'unit_internal' => 'Unit Internal - ' . ($row['academic_unit_code'] ?? 'JTIK'),
-            default         => 'Mahasiswa - ' . ($row['academic_unit_code'] ?? 'TI'),
+        // Peran pembuat tanpa fallback unit hardcoded ('JTIK'/'TI')
+        $unitCode = trim((string) ($row['academic_unit_code'] ?? ''));
+        $creatorRoleBase = match ($row['applicant_type'] ?? '') {
+            'dosen'         => 'Dosen',
+            'unit_internal' => 'Unit Internal',
+            default         => 'Mahasiswa',
         };
+        $creatorRole = $unitCode !== '' ? ($creatorRoleBase . ' - ' . $unitCode) : $creatorRoleBase;
+
+        // Kategori fungsional (bukan kategori jalur 'Pejabat')
+        $docTypeId = (int) ($row['document_type_id'] ?? 0);
+        $funcCat = trim((string) ($row['functional_category'] ?? ''));
+        if ($funcCat === '' && $docTypeId > 0 && !empty($preloaded['template_cats'][$docTypeId])) {
+            $funcCat = (string) $preloaded['template_cats'][$docTypeId];
+        }
+        $rawCat = strtolower(trim((string) ($row['document_type_category'] ?? '')));
+        if ($funcCat !== '') {
+            $categoryLabel = $funcCat;
+        } elseif ($rawCat !== '' && !in_array($rawCat, ['pejabat', 'langsung_dosen', 'tanda_tangan_mandiri'], true)) {
+            $categoryLabel = ucwords(str_replace('_', ' ', $rawCat));
+        } elseif (!empty($row['document_type_name'])) {
+            $categoryLabel = (string) $row['document_type_name'];
+        } else {
+            $categoryLabel = 'Umum';
+        }
 
         $rawLetterNumber = trim((string) ($row['letter_number'] ?? ''));
         $submissionCode = trim((string) ($row['submission_code'] ?? ''));
         $verificationCode = ($rawLetterNumber !== '' && $rawLetterNumber !== '-') ? $rawLetterNumber : $submissionCode;
 
         return [
-            'id'                => (int)$row['document_id'],
+            'id'                => $docId,
             'letter_number'     => $row['letter_number'],
             'submission_code'   => $submissionCode,
             'verification_code' => $verificationCode,
             'year'              => (string)($row['letter_year'] ?? ''),
             'title'             => $row['document_title'],
-            'category'          => ucwords(str_replace('_', ' ', $row['document_type_category'] ?? $row['document_type_name'] ?? 'Surat')),
+            'category'          => $categoryLabel,
             'subject'           => $row['document_subject'] ?? $row['document_title'],
             'creator_name'      => $row['applicant_name'] ?? 'Pemohon',
             'creator_role'      => $creatorRole,
@@ -988,8 +1312,8 @@ class Archive extends Model {
             'file_name'         => $fileName,
             'file_size'         => $fileSize,
             'file_path'         => $row['file_path'],
-            'download_url'      => base_url('/documents/download/' . $row['document_id']),
-            'preview_url'       => base_url('/documents/preview/' . $row['document_id']),
+            'download_url'      => base_url('/documents/download/' . $docId),
+            'preview_url'       => base_url('/documents/preview/' . $docId),
             'has_action_btn'    => false,
         ];
     }

@@ -16,6 +16,7 @@ $isSentDirectly = !empty($item['is_sent_without_official']);
 $isCompleted = ($currentStatus === 'selesai');
 $isCompletedOfficial = $isCompleted && !$isSentDirectly;
 $isFinal = \App\Models\PermintaanDosen::isFinalStatus($currentStatus);
+$hasActiveLinkedDoc = \App\Models\PermintaanDosen::hasActiveLinkedDocument($item);
 $code = $item['request_code'] ?? '-';
 $title = $item['title'] ?? '-';
 $category = $item['document_type_category'] ?? ($item['document_type_name'] ?? 'Umum');
@@ -319,7 +320,7 @@ $attachments = $item['attachments'] ?? [];
 
                     <?php elseif ($isCompletedOfficial): ?>
                         <!-- 4 Steps: All checked (Selesai melalui jalur Dokumen Resmi — ADR-0007) -->
-                        <?php $completedOfficialDate = !empty($item['updated_at']) ? date('j F Y', strtotime((string) $item['updated_at'])) : ($sentDate ?? '-'); ?>
+                        <?php $completedOfficialDate = !empty($item['updated_at']) ? format_indo_date((string) $item['updated_at'], false, false) : ($sentDate ?? '-'); ?>
                         <div style="position: relative; margin-bottom: 24px;">
                             <div style="position: absolute; left: -28px; top: 0; width: 22px; height: 22px; border-radius: 50%; background: #0C7D9E; color: #FFFFFF; display: flex; align-items: center; justify-content: center; font-size: 11px;">
                                 &#10003;
@@ -366,33 +367,58 @@ $attachments = $item['attachments'] ?? [];
                             <div style="font-size: 11px; color: #94A3B8; margin-top: 1px;"><?= e($createdAtStep) ?></div>
                         </div>
 
-                        <!-- Step 2: Diproses TU (Current) -->
+                        <!-- Step 2: Diproses TU -->
                         <div style="position: relative; margin-bottom: 24px;">
-                            <div style="position: absolute; left: -28px; top: 0; width: 22px; height: 22px; border-radius: 50%; background: #FFFFFF; border: 4px solid #0C7D9E; display: flex; align-items: center; justify-content: center; box-sizing: border-box;">
-                                <div style="width: 6px; height: 6px; border-radius: 50%; background: #F59E0B;"></div>
-                            </div>
-                            <div style="font-size: 13px; font-weight: 700; color: #1E293B;">Diproses TU</div>
-                            <div style="font-size: 12px; color: #64748B; margin-top: 2px;"><?= e($staffName) ?></div>
-                            <div style="font-size: 11px; color: #94A3B8; margin-top: 1px;"><?= $currentStatus === 'dialihkan' ? 'Dialihkan / Ditolak' : 'Menunggu' ?></div>
+                            <?php if ($currentStatus === 'dialihkan'): ?>
+                                <?php $isRejectedByStaffStep = !empty($item['assigned_staff_id']); ?>
+                                <div style="position: absolute; left: -28px; top: 0; width: 22px; height: 22px; border-radius: 50%; background: #DC2626; color: #FFFFFF; display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 700;">
+                                    &#10005;
+                                </div>
+                                <div style="font-size: 13px; font-weight: 700; color: #DC2626;"><?= $isRejectedByStaffStep ? 'Ditolak / Dialihkan' : 'Dibatalkan' ?></div>
+                                <div style="font-size: 12px; color: #64748B; margin-top: 2px;"><?= e($isRejectedByStaffStep ? $staffName : $requesterName) ?></div>
+                                <div style="font-size: 11px; color: #94A3B8; margin-top: 1px;"><?= e($processedStepTime) ?></div>
+                            <?php elseif ($hasActiveLinkedDoc): ?>
+                                <div style="position: absolute; left: -28px; top: 0; width: 22px; height: 22px; border-radius: 50%; background: #0C7D9E; color: #FFFFFF; display: flex; align-items: center; justify-content: center; font-size: 11px;">
+                                    &#10003;
+                                </div>
+                                <div style="font-size: 13px; font-weight: 700; color: #1E293B;">Diproses TU</div>
+                                <div style="font-size: 12px; color: #64748B; margin-top: 2px;"><?= e($staffName) ?></div>
+                                <div style="font-size: 11px; color: #94A3B8; margin-top: 1px;"><?= e($processedStepTime) ?></div>
+                            <?php else: ?>
+                                <div style="position: absolute; left: -28px; top: 0; width: 22px; height: 22px; border-radius: 50%; background: #FFFFFF; border: 4px solid #0C7D9E; display: flex; align-items: center; justify-content: center; box-sizing: border-box;">
+                                    <div style="width: 6px; height: 6px; border-radius: 50%; background: #F59E0B;"></div>
+                                </div>
+                                <div style="font-size: 13px; font-weight: 700; color: #1E293B;">Diproses TU</div>
+                                <div style="font-size: 12px; color: #64748B; margin-top: 2px;"><?= e($staffName) ?></div>
+                                <div style="font-size: 11px; color: #94A3B8; margin-top: 1px;">Menunggu</div>
+                            <?php endif; ?>
                         </div>
 
                         <!-- Step 3: Surat diajukan -->
                         <div style="position: relative; margin-bottom: 24px;">
-                            <?php if (!empty($item['related_document'])): ?>
-                                <div style="position: absolute; left: -28px; top: 0; width: 22px; height: 22px; border-radius: 50%; background: #0C7D9E; color: #FFFFFF; display: flex; align-items: center; justify-content: center; font-size: 11px;">
-                                    &#10003;
+                            <?php if ($currentStatus === 'dialihkan'): ?>
+                                <div style="position: absolute; left: -28px; top: 0; width: 22px; height: 22px; border-radius: 50%; background: #F1F5F9; border: 2px solid #CBD5E1;"></div>
+                                <div style="font-size: 13px; font-weight: 500; color: #94A3B8;">Surat diajukan</div>
+                                <div style="font-size: 11px; color: #94A3B8; margin-top: 1px;">Dihentikan</div>
+                            <?php elseif ($hasActiveLinkedDoc): ?>
+                                <div style="position: absolute; left: -28px; top: 0; width: 22px; height: 22px; border-radius: 50%; background: #FFFFFF; border: 4px solid #0C7D9E; display: flex; align-items: center; justify-content: center; box-sizing: border-box;">
+                                    <div style="width: 6px; height: 6px; border-radius: 50%; background: #F59E0B;"></div>
                                 </div>
                                 <div style="font-size: 13px; font-weight: 700; color: #1E293B;">Surat diajukan</div>
+                                <div style="font-size: 11px; color: #0C7D9E; margin-top: 1px;">Sedang dalam alur persetujuan resmi</div>
                             <?php else: ?>
                                 <div style="position: absolute; left: -28px; top: 0; width: 22px; height: 22px; border-radius: 50%; background: #FFFFFF; border: 2px solid #CBD5E1;"></div>
                                 <div style="font-size: 13px; font-weight: 500; color: #64748B;">Surat diajukan</div>
                             <?php endif; ?>
                         </div>
 
-                        <!-- Step 4: Selesai (Pending) -->
+                        <!-- Step 4: Selesai (Pending / Dihentikan) -->
                         <div style="position: relative;">
-                            <div style="position: absolute; left: -28px; top: 0; width: 22px; height: 22px; border-radius: 50%; background: #FFFFFF; border: 2px solid #CBD5E1;"></div>
-                            <div style="font-size: 13px; font-weight: 500; color: #64748B;">Selesai</div>
+                            <div style="position: absolute; left: -28px; top: 0; width: 22px; height: 22px; border-radius: 50%; background: <?= $currentStatus === 'dialihkan' ? '#F1F5F9' : '#FFFFFF' ?>; border: 2px solid #CBD5E1;"></div>
+                            <div style="font-size: 13px; font-weight: 500; color: <?= $currentStatus === 'dialihkan' ? '#94A3B8' : '#64748B' ?>;">Selesai</div>
+                            <?php if ($currentStatus === 'dialihkan'): ?>
+                                <div style="font-size: 11px; color: #94A3B8; margin-top: 1px;">Dihentikan</div>
+                            <?php endif; ?>
                         </div>
                     <?php endif; ?>
                 </div>
@@ -489,6 +515,21 @@ $attachments = $item['attachments'] ?? [];
                         <div style="background: #FEF2F2; border: 1px solid #FECACA; border-radius: 4px; padding: 10px 12px; font-size: 12px; color: #991B1B; line-height: 1.4;">
                             <strong>Alasan:</strong> <?= e($item['cancel_reason']) ?>
                         </div>
+                    <?php endif; ?>
+                </div>
+            <?php elseif ($hasActiveLinkedDoc): ?>
+                <!-- Dokumen Resmi Aktif: aksi Kirim Langsung / Tolak / Buat Surat dinonaktifkan -->
+                <div style="background: #FFFFFF; border: 1px solid #BAE6FD; border-radius: 6px; padding: 24px; box-shadow: 0px 1px 2px rgba(0, 0, 0, 0.05);">
+                    <h2 style="font-size: 16px; font-weight: 700; color: #0C7D9E; margin: 0 0 12px 0;">Sedang Diproses Resmi</h2>
+                    <p style="font-size: 13px; color: #475569; margin: 0 0 14px 0; line-height: 1.5;">
+                        Tiket ini sudah tertaut pada pengajuan dokumen resmi aktif. Aksi <strong>Kirim Langsung</strong> dan <strong>Tolak Permintaan</strong> dinonaktifkan selama dokumen resmi masih berjalan.
+                    </p>
+                    <?php if (!empty($item['related_document']['id'])): ?>
+                        <a href="<?= e(base_url('/staff/pengajuan/' . (int) $item['related_document']['id'])) ?>"
+                           style="display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; padding: 10px 16px; background: #0C7D9E; color: #FFFFFF; font-size: 13px; font-weight: 600; border-radius: 4px; text-decoration: none; box-sizing: border-box;">
+                            <span>Buka Pengajuan Resmi</span>
+                            <span>&rarr;</span>
+                        </a>
                     <?php endif; ?>
                 </div>
             <?php else: ?>
@@ -601,7 +642,7 @@ $attachments = $item['attachments'] ?? [];
     </div>
 </div>
 
-<?php if (!$isFinal): ?>
+<?php if (!$isFinal && !$hasActiveLinkedDoc): ?>
 <!-- Modal: Kirim Langsung ke Dosen (Foto 4 / Figma Frame #300:18378) -->
 <div id="sendModal" class="modal-overlay" style="display: none; position: fixed; inset: 0; background: rgba(15, 23, 42, 0.5); z-index: 1000; align-items: center; justify-content: center; padding: 16px;">
     <div class="modal-dialog" style="background: #FFFFFF; border-radius: 8px; width: 520px; max-width: 100%; box-shadow: 0 20px 25px -5px rgba(0,0,0,0.1), 0 10px 10px -5px rgba(0,0,0,0.04);">

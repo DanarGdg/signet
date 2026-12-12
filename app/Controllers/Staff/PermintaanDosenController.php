@@ -93,11 +93,14 @@ class PermintaanDosenController extends Controller {
         $page = min($page, $totalPages);
         $offset = ($page - 1) * $perPage;
 
+        $staffCtx = $this->staffSubmissionModel->staffContext((int) ($user['id'] ?? 0));
+        $docTypeUnitIds = is_array($staffCtx['doc_type_unit_ids'] ?? null)
+            ? array_values(array_unique(array_filter(array_map('intval', $staffCtx['doc_type_unit_ids']), static fn(int $id): bool => $id > 0)))
+            : [];
+
         $requests = $this->requestModel->getList($tab, $search, $docType, $jurusanUnitIds, $perPage, $offset);
         $counts = $this->requestModel->getCounts($jurusanUnitIds);
-        $documentTypes = $this->requestModel->getAvailableDocumentTypes();
-
-        $staffCtx = $this->staffSubmissionModel->staffContext((int) ($user['id'] ?? 0));
+        $documentTypes = $this->requestModel->getAvailableDocumentTypes($docTypeUnitIds, $jurusanUnitIds);
         $unitName = trim((string) ($staffCtx['unit_name'] ?? ''));
         $unitType = trim((string) ($staffCtx['unit_type'] ?? 'prodi'));
         $targetUnitLabel = $unitName !== ''
@@ -174,6 +177,12 @@ class PermintaanDosenController extends Controller {
             return;
         }
 
+        if (PermintaanDosen::hasActiveLinkedDocument($ticket)) {
+            Flash::set('danger', 'Tiket Permintaan Dosen ini sudah memiliki dokumen resmi aktif sehingga tidak dapat dikirim langsung.');
+            $this->redirect('/staff/permintaan-dosen/' . $numericId);
+            return;
+        }
+
         $note = trim((string) $request->input('note', ''));
 
         // Validasi ketat berkas surat hasil (MIME nyata, kesesuaian ekstensi PDF/DOC/DOCX, maks 10 MB, izin direktori aman 0755)
@@ -212,7 +221,7 @@ class PermintaanDosenController extends Controller {
             return;
         }
 
-        if (!ctype_digit($attachmentId) || (int) $attachmentId <= 0) {
+        if (!ctype_digit($attachmentId) || (int) $attachmentId <= 0 || (int) $attachmentId > self::MAX_INT32) {
             $response->setStatusCode(404);
             $this->render('errors.404', [], 'none');
             return;
@@ -289,7 +298,7 @@ class PermintaanDosenController extends Controller {
             return null;
         }
 
-        if (!ctype_digit($id) || (int) $id <= 0) {
+        if (!ctype_digit($id) || (int) $id <= 0 || (int) $id > self::MAX_INT32) {
             $response->setStatusCode(404);
             $this->render('errors.404', [], 'none');
             return null;
@@ -367,6 +376,12 @@ class PermintaanDosenController extends Controller {
 
         if (PermintaanDosen::isFinalStatus((string) ($ticket['status'] ?? ''))) {
             Flash::set('danger', 'Tiket Permintaan Dosen sudah berstatus final (' . $ticket['status'] . ') sehingga tidak dapat ditolak lagi.');
+            $this->redirect('/staff/permintaan-dosen/' . $numericId);
+            return;
+        }
+
+        if (PermintaanDosen::hasActiveLinkedDocument($ticket)) {
+            Flash::set('danger', 'Tiket Permintaan Dosen ini sudah memiliki dokumen resmi aktif sehingga tidak dapat ditolak.');
             $this->redirect('/staff/permintaan-dosen/' . $numericId);
             return;
         }

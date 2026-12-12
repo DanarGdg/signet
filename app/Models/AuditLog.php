@@ -4,11 +4,14 @@ declare(strict_types=1);
 namespace App\Models;
 
 use Core\Model;
+use DateTimeImmutable;
+use DateTimeZone;
 use PDO;
 
 class AuditLog extends Model {
     protected string $table = 'audit_logs';
     private const FLOW_MUTATION_ACTIONS_SQL = "('CUSTOMIZE_APPROVAL_ROUTE', 'customize_approval_route', 'UPDATE_FLOW', 'update_flow', 'WORKFLOW_CHANGE', 'workflow_change', 'FORWARD_DOCUMENT', 'forward_document')";
+    private const SETTINGS_ACTION_CONDITION = "(a.action ILIKE 'settings.%' OR a.action ILIKE 'dosen.settings.%' OR a.action ILIKE '%config%' OR a.action ILIKE '%setting%' OR a.action ILIKE '%format%' OR a.action ILIKE '%position%' OR a.action ILIKE '%template%' OR a.action ILIKE '%document_type%' OR UPPER(COALESCE(a.action, '')) IN ('UPDATE_LETTER_FORMAT', 'UPDATE_SLA', 'POSITION_CHANGED', 'CHANGE_POSITION', 'UPDATE_POSITION', 'TEMPLATE_UPDATED'))";
 
     /**
      * Membaca rekam jejak aktivitas audit sistem dari tabel audit_logs dengan relasi lengkap
@@ -63,6 +66,7 @@ class AuditLog extends Model {
                 LIMIT 1
             ) au_admin ON true
             LEFT JOIN documents d ON a.document_id = d.id
+            LEFT JOIN document_types dt_doc ON d.document_type_id = dt_doc.id
             LEFT JOIN students d_stu ON d.applicant_user_id = d_stu.user_id AND d.applicant_type = 'mahasiswa'
             LEFT JOIN lecturers d_lect ON d.applicant_user_id = d_lect.user_id AND d.applicant_type = 'dosen'
             LEFT JOIN academic_units au_doc ON au_doc.id = COALESCE(d.applicant_academic_unit_id, d_stu.academic_unit_id, d_lect.academic_unit_id)
@@ -145,22 +149,33 @@ class AuditLog extends Model {
             if ($unitId <= 0 || $jurusanId <= 0) {
                 return '1 = 0';
             }
-            $bindings['scope_p_doc_unit']  = $unitId;
-            $bindings['scope_p_doc_j1']    = $jurusanId;
-            $bindings['scope_p_doc_j2']    = $jurusanId;
-            $bindings['scope_p_doc_aff_1'] = $jurusanId;
-            $bindings['scope_p_doc_aff_2'] = $jurusanId;
-            $bindings['scope_p_log_unit']  = $unitId;
-            $bindings['scope_p_log_j1']    = $jurusanId;
-            $bindings['scope_p_log_j2']    = $jurusanId;
-            $bindings['scope_p_log_aff_1'] = $jurusanId;
-            $bindings['scope_p_log_aff_2'] = $jurusanId;
+            $bindings['scope_p_doc_unit']    = $unitId;
+            $bindings['scope_p_doc_j1']      = $jurusanId;
+            $bindings['scope_p_doc_j2']      = $jurusanId;
+            $bindings['scope_p_doc_ui_u']    = $unitId;
+            $bindings['scope_p_doc_ui_j1']   = $jurusanId;
+            $bindings['scope_p_doc_ui_uid']  = $viewerUserId;
+            $bindings['scope_p_doc_aff_1']   = $jurusanId;
+            $bindings['scope_p_doc_aff_2']   = $jurusanId;
+            $bindings['scope_p_log_unit']    = $unitId;
+            $bindings['scope_p_log_j1']      = $jurusanId;
+            $bindings['scope_p_log_j2']      = $jurusanId;
+            $bindings['scope_p_log_aff_1']   = $jurusanId;
+            $bindings['scope_p_log_aff_2']   = $jurusanId;
 
             $unitClause = "(
                 (
                     a.document_id IS NOT NULL
                     AND (
-                        (d.applicant_type IN ('mahasiswa', 'unit_internal') AND au_doc.id = :scope_p_doc_unit)
+                        (d.applicant_type = 'mahasiswa' AND au_doc.id = :scope_p_doc_unit)
+                        OR (
+                            d.applicant_type = 'unit_internal'
+                            AND (
+                                au_doc.id = :scope_p_doc_ui_u
+                                OR au_doc.id = :scope_p_doc_ui_j1
+                                OR (:scope_p_doc_ui_uid > 0 AND d.created_by = :scope_p_doc_ui_uid)
+                            )
+                        )
                         OR (
                             d.applicant_type = 'dosen'
                             AND (
@@ -210,6 +225,7 @@ class AuditLog extends Model {
         $bindings['scope_viewer_uid_2'] = $viewerUserId;
 
         $excludeMasterAdmin = "COALESCE(u.role, '') <> 'master_admin' AND LOWER(COALESCE(a.action, '')) NOT LIKE 'master_admin.%'";
+        $excludeSelfSign = "COALESCE(d.route_type, '') <> 'tanda_tangan_mandiri' AND LOWER(COALESCE(a.action, '')) NOT IN ('self_sign', 'self_sign.signed') AND LOWER(COALESCE(a.action, '')) NOT LIKE 'self_sign.%'";
         $excludeOtherPrivateCredentials = "NOT (
             (
                 LOWER(COALESCE(a.action, '')) IN (
@@ -226,7 +242,7 @@ class AuditLog extends Model {
             AND (:scope_viewer_uid_1 <= 0 OR a.user_id IS NULL OR a.user_id <> :scope_viewer_uid_2)
         )";
 
-        return "({$excludeMasterAdmin}) AND ({$excludeOtherPrivateCredentials}) AND ({$unitClause})";
+        return "({$excludeMasterAdmin}) AND ({$excludeSelfSign}) AND ({$excludeOtherPrivateCredentials}) AND ({$unitClause})";
     }
 
     /**
@@ -253,12 +269,11 @@ class AuditLog extends Model {
         }
         $whereSql = $where !== [] ? ' WHERE ' . implode(' AND ', $where) : '';
         $flowActionsSql = self::FLOW_MUTATION_ACTIONS_SQL;
+        $settingsCond = self::SETTINGS_ACTION_CONDITION;
 
         $sql = "
             SELECT 
-                COUNT(CASE WHEN (
-                    a.action LIKE 'settings.%' OR a.action LIKE 'dosen.settings.%' OR a.action LIKE '%config%' OR a.action LIKE '%setting%' OR a.action LIKE '%format%' OR a.action LIKE '%position%' OR a.action LIKE '%template%' OR a.action IN ('UPDATE_LETTER_FORMAT', 'UPDATE_SLA', 'POSITION_CHANGED', 'CHANGE_POSITION', 'UPDATE_POSITION', 'TEMPLATE_UPDATED')
-                ) THEN 1 END) AS count_pengaturan,
+                COUNT(CASE WHEN {$settingsCond} THEN 1 END) AS count_pengaturan,
 
                 COUNT(CASE WHEN (
                     a.action IN {$flowActionsSql}
@@ -270,21 +285,21 @@ class AuditLog extends Model {
                 ) THEN 1 END) AS count_dosen,
 
                 COUNT(CASE WHEN (
-                    NOT (a.action LIKE 'settings.%' OR a.action LIKE 'dosen.settings.%' OR a.action LIKE '%config%' OR a.action LIKE '%setting%' OR a.action LIKE '%format%' OR a.action LIKE '%position%' OR a.action LIKE '%template%' OR a.action IN ('UPDATE_LETTER_FORMAT', 'UPDATE_SLA', 'POSITION_CHANGED', 'CHANGE_POSITION', 'UPDATE_POSITION', 'TEMPLATE_UPDATED'))
+                    NOT {$settingsCond}
                 ) THEN 1 END) AS count_aktivitas,
 
                 COUNT(CASE WHEN (
-                    NOT (a.action LIKE 'settings.%' OR a.action LIKE 'dosen.settings.%' OR a.action LIKE '%config%' OR a.action LIKE '%setting%' OR a.action LIKE '%format%' OR a.action LIKE '%position%' OR a.action LIKE '%template%' OR a.action IN ('UPDATE_LETTER_FORMAT', 'UPDATE_SLA', 'POSITION_CHANGED', 'CHANGE_POSITION', 'UPDATE_POSITION', 'TEMPLATE_UPDATED'))
-                    AND LOWER(a.action) IN ('batch_submit_document', 'submit_document', 'batch_submission', 'create_submission_on_behalf', 'self_sign', 'self_sign.signed', 'withdraw_document', 'cancel_lecturer_request', 'submit_lecturer_request')
+                    NOT {$settingsCond}
+                    AND LOWER(a.action) IN ('batch_submit_document', 'submit_document', 'batch_submission', 'create_submission_on_behalf', 'withdraw_document', 'cancel_lecturer_request', 'submit_lecturer_request')
                 ) THEN 1 END) AS count_pengajuan,
 
                 COUNT(CASE WHEN (
-                    NOT (a.action LIKE 'settings.%' OR a.action LIKE 'dosen.settings.%' OR a.action LIKE '%config%' OR a.action LIKE '%setting%' OR a.action LIKE '%format%' OR a.action LIKE '%position%' OR a.action LIKE '%template%' OR a.action IN ('UPDATE_LETTER_FORMAT', 'UPDATE_SLA', 'POSITION_CHANGED', 'CHANGE_POSITION', 'UPDATE_POSITION', 'TEMPLATE_UPDATED'))
+                    NOT {$settingsCond}
                     AND LOWER(a.action) IN ('sign_digital', 'allocate_number')
                 ) THEN 1 END) AS count_nomor,
 
                 COUNT(CASE WHEN (
-                    NOT (a.action LIKE 'settings.%' OR a.action LIKE 'dosen.settings.%' OR a.action LIKE '%config%' OR a.action LIKE '%setting%' OR a.action LIKE '%format%' OR a.action LIKE '%position%' OR a.action LIKE '%template%' OR a.action IN ('UPDATE_LETTER_FORMAT', 'UPDATE_SLA', 'POSITION_CHANGED', 'CHANGE_POSITION', 'UPDATE_POSITION', 'TEMPLATE_UPDATED'))
+                    NOT {$settingsCond}
                     AND LOWER(a.action) IN ('update_flow', 'workflow_change', 'customize_approval_route', 'forward_document')
                 ) THEN 1 END) AS count_sub_alur,
 
@@ -349,6 +364,7 @@ class AuditLog extends Model {
 
         $stmt = $this->db->prepare("
             SELECT DISTINCT
+                u.id AS user_id,
                 COALESCE(st.name, l.name, s.name, adm.name, u.email, 'Sistem') AS name,
                 u.role,
                 s.service_category AS staff_service_category,
@@ -356,7 +372,7 @@ class AuditLog extends Model {
             FROM {$this->table} a
             {$this->buildStaffScopeJoins()}
             {$whereSql}
-            ORDER BY name ASC
+            ORDER BY name ASC, u.id ASC
         ");
         foreach ($bindings as $key => $val) {
             $stmt->bindValue(":{$key}", $val);
@@ -371,6 +387,7 @@ class AuditLog extends Model {
                 continue;
             }
             $result[] = [
+                'user_id'    => (int) ($act['user_id'] ?? 0),
                 'name'       => $name,
                 'role_label' => self::formatRole(
                     $act['role'] ?? 'staff_tu',
@@ -404,17 +421,18 @@ class AuditLog extends Model {
         }
 
         // 1. Klausa Tab & Subfilter
+        $settingsCond = self::SETTINGS_ACTION_CONDITION;
         if ($tab === 'aktivitas') {
-            $where[] = "NOT (a.action LIKE 'settings.%' OR a.action LIKE 'dosen.settings.%' OR a.action LIKE '%config%' OR a.action LIKE '%setting%' OR a.action LIKE '%format%' OR a.action LIKE '%position%' OR a.action LIKE '%template%' OR a.action IN ('UPDATE_LETTER_FORMAT', 'UPDATE_SLA', 'POSITION_CHANGED', 'CHANGE_POSITION', 'UPDATE_POSITION', 'TEMPLATE_UPDATED'))";
+            $where[] = "NOT {$settingsCond}";
             
             if ($subtab === 'pengajuan') {
-                $where[] = "LOWER(a.action) IN ('batch_submit_document', 'submit_document', 'batch_submission', 'create_submission_on_behalf', 'self_sign', 'self_sign.signed', 'withdraw_document', 'cancel_lecturer_request', 'submit_lecturer_request')";
+                $where[] = "LOWER(a.action) IN ('batch_submit_document', 'submit_document', 'batch_submission', 'create_submission_on_behalf', 'withdraw_document', 'cancel_lecturer_request', 'submit_lecturer_request')";
             } elseif ($subtab === 'nomor') {
                 $where[] = "LOWER(a.action) IN ('sign_digital', 'allocate_number')";
             } elseif ($subtab === 'alur') {
                 $where[] = "LOWER(a.action) IN ('update_flow', 'workflow_change', 'customize_approval_route', 'forward_document')";
             } elseif ($subtab === 'pemeriksaan') {
-                $where[] = "LOWER(a.action) NOT IN ('batch_submit_document', 'submit_document', 'batch_submission', 'create_submission_on_behalf', 'self_sign', 'self_sign.signed', 'withdraw_document', 'cancel_lecturer_request', 'submit_lecturer_request', 'sign_digital', 'allocate_number', 'update_flow', 'workflow_change', 'customize_approval_route', 'forward_document')";
+                $where[] = "LOWER(a.action) NOT IN ('batch_submit_document', 'submit_document', 'batch_submission', 'create_submission_on_behalf', 'withdraw_document', 'cancel_lecturer_request', 'submit_lecturer_request', 'sign_digital', 'allocate_number', 'update_flow', 'workflow_change', 'customize_approval_route', 'forward_document')";
             }
         } elseif ($tab === 'alur') {
             $where[] = "a.action IN " . self::FLOW_MUTATION_ACTIONS_SQL;
@@ -427,7 +445,7 @@ class AuditLog extends Model {
         } elseif ($tab === 'dosen') {
             $where[] = "(d.route_type = 'langsung_dosen' OR a.action IN ('SUBMIT_LECTURER_REQUEST', 'CANCEL_LECTURER_REQUEST', 'FULFILL_LECTURER_REQUEST', 'REJECT_LECTURER_REQUEST'))";
         } elseif ($tab === 'pengaturan') {
-            $where[] = "(a.action LIKE 'settings.%' OR a.action LIKE 'dosen.settings.%' OR a.action LIKE '%config%' OR a.action LIKE '%setting%' OR a.action LIKE '%format%' OR a.action LIKE '%position%' OR a.action LIKE '%template%' OR a.action IN ('UPDATE_LETTER_FORMAT', 'UPDATE_SLA', 'POSITION_CHANGED', 'CHANGE_POSITION', 'UPDATE_POSITION', 'TEMPLATE_UPDATED'))";
+            $where[] = $settingsCond;
         }
 
         // 2. Filter Pencarian Bebas
@@ -439,10 +457,15 @@ class AuditLog extends Model {
             }
         }
 
-        // 3. Filter Pelaku
+        // 3. Filter Pelaku (utama menggunakan user_id; fallback nama untuk kompatibilitas mundur)
         if ($pelaku !== 'all' && $pelaku !== '') {
-            $where[] = "COALESCE(st.name, l.name, s.name, adm.name, u.email) = :pelaku";
-            $bindings['pelaku'] = $pelaku;
+            if (ctype_digit($pelaku) && (int) $pelaku > 0) {
+                $where[] = "a.user_id = :pelaku_uid";
+                $bindings['pelaku_uid'] = (int) $pelaku;
+            } else {
+                $where[] = "COALESCE(st.name, l.name, s.name, adm.name, u.email) = :pelaku";
+                $bindings['pelaku'] = $pelaku;
+            }
         }
 
         // 4. Filter Periode Waktu
@@ -492,6 +515,11 @@ class AuditLog extends Model {
                 d.letter_number,
                 d.route_type,
                 d.status AS doc_status,
+                d.created_by AS doc_created_by,
+                d.applicant_type AS doc_applicant_type,
+                dt_doc.review_scope AS doc_review_scope,
+                au_doc.id AS doc_unit_id,
+                au_doc.parent_id AS doc_unit_parent_id,
                 (SELECT l2.name FROM document_approval_steps das2 JOIN users u2 ON das2.approver_user_id = u2.id JOIN lecturers l2 ON u2.id = l2.user_id WHERE das2.document_id = d.id AND (das2.action_type = 'sign' OR das2.step_order = 1) ORDER BY (CASE WHEN das2.action_type = 'sign' THEN 0 ELSE 1 END) ASC, das2.step_order ASC, das2.id ASC LIMIT 1) AS dosen_tujuan
             FROM {$this->table} a
             {$joinsSql}
@@ -540,6 +568,7 @@ class AuditLog extends Model {
                 'catatan'               => !empty($row['description']) ? $row['description'] : '-',
                 'ip_address'            => !empty($row['ip_address']) ? $row['ip_address'] : '-',
                 'doc_id'                => $row['document_id'] ? (int)$row['document_id'] : null,
+                'doc_url'               => self::resolveAuthorizedDocUrl($row, $unitScope),
             ];
 
             // Tab Alur: bedah changes_json atau parse deskripsi
@@ -703,8 +732,14 @@ class AuditLog extends Model {
                 'category' => 'pemeriksaan',
                 'title'    => 'Pemeriksaan Berkas'
             ],
-            'update_flow', 'workflow_change', 'customize_approval_route', 'forward_document' => [
-                'label'    => ($act === 'customize_approval_route') ? 'Mengubah alur' : 'Meneruskan',
+            'update_flow', 'workflow_change', 'customize_approval_route' => [
+                'label'    => 'Mengubah Alur',
+                'class'    => 'badge-flow-change',
+                'category' => 'alur',
+                'title'    => 'Penyesuaian Alur'
+            ],
+            'forward_document' => [
+                'label'    => 'Meneruskan',
                 'class'    => 'badge-flow-change',
                 'category' => 'alur',
                 'title'    => 'Penyesuaian Alur'
@@ -745,6 +780,12 @@ class AuditLog extends Model {
                 'category' => 'pemeriksaan',
                 'title'    => 'Surat Dinas Dosen'
             ],
+            'reject_lecturer_request' => [
+                'label'    => 'Menolak Permintaan',
+                'class'    => 'badge-reject',
+                'category' => 'pemeriksaan',
+                'title'    => 'Tiket Permintaan Dosen'
+            ],
             'document.downloaded' => [
                 'label'    => 'Mengunduh',
                 'class'    => 'badge-forward',
@@ -773,21 +814,103 @@ class AuditLog extends Model {
     }
 
     /**
-     * Memformat tanggal ke sebutan Indonesia (contoh: 17 November 2026).
+     * Menentukan URL sah untuk tombol "Buka Dokumen" pada modal detail log sesuai lingkup ADR-0018.
+     * Mengembalikan null jika dokumen berada di luar lingkup antrean/arsip Staff TU agar tidak memicu HTTP 403.
+     *
+     * @param array<string, mixed> $row
+     * @param array<string, mixed>|null $unitScope
+     */
+    private static function resolveAuthorizedDocUrl(array $row, ?array $unitScope): ?string {
+        $docId = (int) ($row['document_id'] ?? 0);
+        if ($docId <= 0) {
+            return null;
+        }
+
+        $routeType = strtolower(trim((string) ($row['route_type'] ?? '')));
+        if ($routeType === 'tanda_tangan_mandiri' || $routeType === 'langsung_dosen') {
+            return null;
+        }
+
+        $docStatus = strtolower(trim((string) ($row['doc_status'] ?? '')));
+        $docCreatedBy = (int) ($row['doc_created_by'] ?? 0);
+        $viewerUserId = (int) ($unitScope['viewer_user_id'] ?? $unitScope['user_id'] ?? 0);
+
+        // 1. Dokumen yang dibuat sendiri oleh Staff TU login -> /staff/pengajuan/{id}
+        if ($viewerUserId > 0 && $docCreatedBy === $viewerUserId) {
+            return base_url('/staff/pengajuan/' . $docId);
+        }
+
+        // 2. Dokumen pada status Arsip -> /staff/archive?search={code}
+        if (in_array($docStatus, ['signed', 'rejected', 'withdrawn', 'waiting_signature'], true)) {
+            $searchKey = trim((string) ($row['submission_code'] ?? ''));
+            if ($searchKey === '') {
+                $searchKey = trim((string) ($row['letter_number'] ?? ''));
+            }
+            if ($searchKey !== '' && $searchKey !== '-') {
+                return base_url('/staff/archive?year=semua&search=' . rawurlencode($searchKey));
+            }
+            return base_url('/staff/archive?year=semua');
+        }
+
+        // 3. Dokumen antrean aktif -> hanya izinkan /staff/queue/detail/{id} jika sesuai lingkup ketat ADR-0018
+        if ($unitScope === null) {
+            return base_url('/staff/queue/detail/' . $docId);
+        }
+
+        $unitType = strtolower(trim((string) ($unitScope['unit_type'] ?? 'prodi')));
+        $unitId = (int) ($unitScope['unit_id'] ?? 0);
+        $jurusanId = (int) ($unitScope['jurusan_id'] ?? ($unitType === 'jurusan' ? $unitId : 0));
+        $reviewScope = strtolower(trim((string) ($row['doc_review_scope'] ?? '')));
+        $docApplicantType = strtolower(trim((string) ($row['doc_applicant_type'] ?? '')));
+        $docUnitId = (int) ($row['doc_unit_id'] ?? 0);
+        $docUnitParentId = (int) ($row['doc_unit_parent_id'] ?? 0);
+
+        if ($unitType === 'jurusan') {
+            $inJurusan = ($jurusanId > 0) && ($docUnitId === $jurusanId || $docUnitParentId === $jurusanId);
+            $matchesJurusanQueue = ($reviewScope === 'jurusan')
+                || ($reviewScope === 'dosen' && in_array($docApplicantType, ['dosen', 'unit_internal'], true));
+            if ($inJurusan && $matchesJurusanQueue) {
+                return base_url('/staff/queue/detail/' . $docId);
+            }
+            return null;
+        }
+
+        $inProdi = ($unitId > 0) && ($docUnitId === $unitId);
+        $matchesProdiQueue = ($reviewScope === 'prodi')
+            || ($reviewScope === 'dosen' && $docApplicantType === 'mahasiswa');
+        if ($inProdi && $matchesProdiQueue) {
+            return base_url('/staff/queue/detail/' . $docId);
+        }
+
+        return null;
+    }
+
+    /**
+     * Memformat tanggal ke sebutan Indonesia secara akurat dalam WIB (Asia/Jakarta).
      */
     public static function formatIndonesianDate(string $timestamp): array {
-        $dt = !empty($timestamp) ? strtotime($timestamp) : time();
-        $day = date('j', $dt);
-        $monthNum = (int)date('n', $dt);
-        $year = date('Y', $dt);
-        $time = date('H.i', $dt);
+        $tz = new DateTimeZone('Asia/Jakarta');
+        $trimmed = trim($timestamp);
+        if ($trimmed !== '') {
+            $ts = strtotime($trimmed);
+            $dt = $ts !== false
+                ? (new DateTimeImmutable('@' . $ts))->setTimezone($tz)
+                : new DateTimeImmutable('now', $tz);
+        } else {
+            $dt = new DateTimeImmutable('now', $tz);
+        }
+
+        $day = $dt->format('j');
+        $monthNum = (int) $dt->format('n');
+        $year = $dt->format('Y');
+        $time = $dt->format('H.i');
 
         $months = [
             1 => 'Januari', 2 => 'Februari', 3 => 'Maret', 4 => 'April',
             5 => 'Mei', 6 => 'Juni', 7 => 'Juli', 8 => 'Agustus',
             9 => 'September', 10 => 'Oktober', 11 => 'November', 12 => 'Desember'
         ];
-        $monthName = $months[$monthNum] ?? date('F', $dt);
+        $monthName = $months[$monthNum] ?? $dt->format('F');
 
         return [
             'date' => "{$day} {$monthName} {$year}",

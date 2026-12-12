@@ -185,7 +185,7 @@ SELECT
             LIMIT 1
         )
     ) AS final_signer_nip,
-    sig.signed_at AS finalized_at,
+    CASE WHEN d.status = 'signed' THEN sig.signed_at ELSE NULL END AS finalized_at,
     ln.allocated_at,
     d.rejection_reason,
     d.created_at AS submitted_at,
@@ -848,105 +848,7 @@ GRANT SELECT ON v_signet_plpgsql_routines TO PUBLIC;
 GRANT SELECT ON v_signet_plpgsql_triggers TO PUBLIC;
 
 
--- ----------------------------------------------------------------------------
--- 7. v_buku_besar_arsip: Proyeksi Kueri Transaksional Buku Besar Arsip
--- ----------------------------------------------------------------------------
-CREATE OR REPLACE VIEW v_buku_besar_arsip AS
-SELECT
-    d.id AS document_id,
-    d.submission_code,
-    COALESCE(ln.letter_number, d.letter_number, '-') AS letter_number,
-    ln.sequence_number,
-    COALESCE(ln.year, EXTRACT(YEAR FROM d.created_at)::INT) AS letter_year,
-    d.title AS document_title,
-    d.subject AS document_subject,
-    dt.name AS document_type_name,
-    dt.category AS document_type_category,
-    d.applicant_type,
-    d.applicant_user_id,
-    stu.class_name,
-    stu.semester,
-    fn_applicant_display(
-        d.applicant_type,
-        stu.name,
-        lect.name,
-        au_doc.name,
-        creator.email
-    ) AS applicant_name,
-    fn_applicant_identifier(
-        d.applicant_type,
-        stu.nim,
-        lect.nip
-    ) AS applicant_identifier,
-    au_doc.name AS academic_unit_name,
-    au_doc.code AS academic_unit_code,
-    d.route_type,
-    d.status AS document_status,
-    d.file_path,
-    (
-        SELECT COALESCE(stf.name, u.email, das.role_label)
-        FROM document_approval_steps das
-        LEFT JOIN users u ON das.approver_user_id = u.id
-        LEFT JOIN staff stf ON das.approver_user_id = stf.user_id
-        WHERE das.document_id = d.id AND (das.role_type = 'staff_tu' OR das.step_order = 0)
-        LIMIT 1
-    ) AS initial_checked_by,
-    COALESCE(
-        signer_u.name,
-        (
-            SELECT COALESCE(l2.name, das.role_label)
-            FROM document_approval_steps das
-            LEFT JOIN lecturers l2 ON das.approver_user_id = l2.user_id
-            WHERE das.document_id = d.id AND das.action_type = 'sign'
-            ORDER BY das.step_order DESC
-            LIMIT 1
-        )
-    ) AS final_signer_name,
-    COALESCE(
-        signer_u.nip,
-        (
-            SELECT l2.nip
-            FROM document_approval_steps das
-            LEFT JOIN lecturers l2 ON das.approver_user_id = l2.user_id
-            WHERE das.document_id = d.id AND das.action_type = 'sign'
-            ORDER BY das.step_order DESC
-            LIMIT 1
-        )
-    ) AS final_signer_nip,
-    sig.signed_at AS finalized_at,
-    ln.allocated_at,
-    d.rejection_reason,
-    d.created_at AS submitted_at,
-    d.updated_at
-FROM documents d
-JOIN document_types dt ON d.document_type_id = dt.id
-LEFT JOIN academic_units au_doc ON d.applicant_academic_unit_id = au_doc.id
-LEFT JOIN users creator ON d.created_by = creator.id
-LEFT JOIN students stu ON d.applicant_user_id = stu.user_id
-LEFT JOIN lecturers lect ON d.applicant_user_id = lect.user_id
-LEFT JOIN letter_numbers ln ON ln.document_id = d.id
-LEFT JOIN (
-    SELECT s1.document_id, s1.user_id, s1.signed_at, l.name, l.nip
-    FROM signatures s1
-    JOIN lecturers l ON s1.user_id = l.user_id
-    WHERE s1.id = (
-        SELECT MAX(s2.id)
-        FROM signatures s2
-        WHERE s2.document_id = s1.document_id
-    )
-) signer_u ON signer_u.document_id = d.id
-LEFT JOIN (
-    SELECT s3.document_id, s3.signed_at
-    FROM signatures s3
-    WHERE s3.id = (
-        SELECT MAX(s4.id)
-        FROM signatures s4
-        WHERE s4.document_id = s3.document_id
-          AND s4.signature_type = 'digital'
-    )
-) sig ON sig.document_id = d.id
-WHERE d.status IN ('signed', 'rejected', 'withdrawn', 'waiting_signature')
-  AND COALESCE(d.route_type, '') NOT IN ('tanda_tangan_mandiri', 'langsung_dosen');
+-- (Definisi v_buku_besar_arsip dikonsolidasikan di bagian 4b di atas)
 
 -- ============================================================================
 -- 14. Penegakan Invariant Dosen Wajib Tingkat Jurusan (ADR 0017)

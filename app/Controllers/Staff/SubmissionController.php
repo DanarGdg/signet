@@ -114,7 +114,7 @@ class SubmissionController extends Controller {
                         $notesLines[] = "Tujuan: " . $requestTicket['target_recipient'];
                     }
                     if (!empty($requestTicket['activity_date'])) {
-                        $notesLines[] = "Tanggal Kegiatan: " . date('d F Y', strtotime($requestTicket['activity_date']));
+                        $notesLines[] = "Tanggal Kegiatan: " . format_indo_date((string) $requestTicket['activity_date'], false, false);
                     }
                     if (!empty($requestTicket['purpose'])) {
                         $notesLines[] = "Keperluan: " . $requestTicket['purpose'];
@@ -159,7 +159,12 @@ class SubmissionController extends Controller {
 
         $selectedTypeId = (int) ($old['document_type_id'] ?? $request->query('type', 0));
         if ($selectedTypeId <= 0 && $requestTicket && !empty($requestTicket['document_type_id'])) {
-            $selectedTypeId = (int) $requestTicket['document_type_id'];
+            $ticketDocTypeId = (int) $requestTicket['document_type_id'];
+            if (in_array($ticketDocTypeId, $activeDocTypeIds, true)) {
+                $selectedTypeId = $ticketDocTypeId;
+            } elseif (empty($errors)) {
+                Flash::set('warning', 'Jenis dokumen pada Tiket Permintaan Dosen tidak aktif atau berada di luar cakupan unit Anda. Silakan pilih jenis dokumen yang sesuai.');
+            }
         }
         if ($selectedTypeId > 0 && !in_array($selectedTypeId, $activeDocTypeIds, true)) {
             $selectedTypeId = 0;
