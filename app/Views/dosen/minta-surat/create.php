@@ -62,14 +62,14 @@ $activeJurusan = $activeGroup['jurusan'] ?? $homebaseJurusan;
 $activeProdis = $activeGroup['prodis'] ?? $homebaseProdis;
 
 $jurusanId = (int) ($activeJurusan['id'] ?? 0);
-$jurusanName = $activeJurusan['name'] ?? 'Teknik Informatika dan Komputer';
-$jurusanCode = $activeJurusan['code'] ?? 'JTIK';
-$jurusanDirectedTarget = 'Admin Jurusan ' . $jurusanName;
+$jurusanName = (string) ($activeJurusan['name'] ?? '');
+$jurusanCode = (string) ($activeJurusan['code'] ?? '');
+$jurusanDirectedTarget = $jurusanName !== '' ? ('Admin Jurusan ' . $jurusanName) : 'Admin Jurusan';
 
 $firstProdi = !empty($activeProdis) ? $activeProdis[0] : null;
 $firstProdiId = (int) ($firstProdi['id'] ?? 0);
-$firstProdiName = $firstProdi['name'] ?? 'Teknik Informatika';
-$firstProdiDirectedTarget = 'Admin Prodi ' . $firstProdiName;
+$firstProdiName = (string) ($firstProdi['name'] ?? '');
+$firstProdiDirectedTarget = $firstProdiName !== '' ? ('Admin Prodi ' . $firstProdiName) : 'Admin Prodi';
 
 $prefillIsCustom = old('document_type_id', is_array($reapply) && (($reapply['document_type_category'] ?? '') === 'Lainnya') ? 'lainnya' : '') === 'lainnya';
 $prefillDocTypeId = old('document_type_id', $prefillIsCustom ? 'lainnya' : (is_array($reapply) ? (string) ($reapply['document_type_id'] ?? '') : ''));
@@ -247,9 +247,9 @@ $prefillNote = old('requester_note', is_array($reapply) ? (string) ($reapply['re
                         <!-- Tanggal Kegiatan -->
                         <div style="flex: 1 1 240px; display: flex; flex-direction: column; gap: 8px;">
                             <label for="input-activity-date" style="font-family: 'Plus Jakarta Sans', sans-serif; font-size: 14px; font-weight: 600; color: #334155; line-height: 20px;">
-                                Tanggal Kegiatan <span style="color: #F43F5E;">*</span>
+                                Tanggal Kegiatan <span style="font-weight: 400; color: #64748B;">(Opsional)</span>
                             </label>
-                            <input type="date" name="activity_date" id="input-activity-date" value="<?= e($prefillActivityDate) ?>" required 
+                            <input type="date" name="activity_date" id="input-activity-date" value="<?= e($prefillActivityDate) ?>" 
                                    style="width: 100%; box-sizing: border-box; padding: 12px 16px; border: 1px solid #DDE3EC; border-radius: 4px; font-family: 'DM Sans', sans-serif; font-size: 15px; color: #0B1F3A; background: #FFFFFF; outline: none;">
                         </div>
 
@@ -316,7 +316,7 @@ $prefillNote = old('requester_note', is_array($reapply) ? (string) ($reapply['re
                     <?php endif; ?>
 
                     <!-- 2 Radio Box Cards: Staff TU Program Studi vs Staff TU Jurusan (Figma #524:1541) -->
-                    <div style="display: flex; gap: 12px; align-items: stretch; flex-wrap: wrap;">
+                    <div id="unit-handler-cards" style="display: flex; gap: 12px; align-items: stretch; flex-wrap: wrap;">
                         <!-- Card 1: Staff TU Program Studi -->
                         <div id="card-admin-prodi" onclick="selectUnitHandler('prodi')" 
                              style="flex: 1 1 240px; padding: 16px; border: <?= $prefillUnitRadio === 'prodi' ? '2px solid #0C7D9E' : '1px solid #E2E8F0' ?>; background: <?= $prefillUnitRadio === 'prodi' ? '#F0F9FB' : '#FFFFFF' ?>; border-radius: 4px; cursor: pointer; display: flex; flex-direction: column; gap: 12px; transition: all 0.2s ease;">
@@ -382,7 +382,7 @@ $prefillNote = old('requester_note', is_array($reapply) ? (string) ($reapply['re
                                     Staff TU Jurusan
                                 </span>
                                 <span id="label-jurusan-subtitle" style="font-family: 'DM Sans', sans-serif; font-size: 14px; font-weight: 400; color: #64748B;">
-                                    <?= e($jurusanName) ?> (<?= e($jurusanCode) ?>)
+                                    <?= e($jurusanName !== '' ? ($jurusanName . ($jurusanCode !== '' ? ' (' . $jurusanCode . ')' : '')) : 'Unit Jurusan') ?>
                                 </span>
                             </div>
                         </div>
@@ -513,7 +513,7 @@ $prefillNote = old('requester_note', is_array($reapply) ? (string) ($reapply['re
                                 Diajukan
                             </span>
                             <span style="font-family: 'DM Sans', sans-serif; font-size: 14px; font-weight: 400; color: #5B6B82;">
-                                <?= e($user['name'] ?? 'Ir. Hendra Wijaya, M.T.') ?> - (Anda)
+                                <?= e(($user['name'] ?? '') !== '' ? $user['name'] : 'Dosen') ?> - (Anda)
                             </span>
                         </div>
                     </div>
@@ -531,7 +531,7 @@ $prefillNote = old('requester_note', is_array($reapply) ? (string) ($reapply['re
                                 Diperiksa TU
                             </span>
                             <span id="label-alur-admin" style="font-family: 'DM Sans', sans-serif; font-size: 14px; font-weight: 400; color: #5B6B82;">
-                                Admin Prodi Teknik Informatika
+                                <?= e($prefillDirectedTo ?: 'Staff TU') ?>
                             </span>
                         </div>
                     </div>
@@ -593,7 +593,7 @@ $prefillNote = old('requester_note', is_array($reapply) ? (string) ($reapply['re
             </svg>
         </div>
         <span id="sticky-info-text" style="font-family: 'DM Sans', sans-serif; font-size: 14px; font-weight: 400; color: #064559;">
-            Permintaan dikirim ke Admin Prodi Teknik Informatika.
+            Permintaan dikirim ke <?= e($prefillDirectedTo ?: 'Staff TU') ?>.
         </span>
     </div>
 
@@ -1039,7 +1039,7 @@ document.addEventListener('DOMContentLoaded', function() {
             if (response.ok && data.success) {
                 // Tampilkan data berhasil di Modal Figma #527:3179
                 document.getElementById('modal-request-code').textContent = data.request_code || 'PMT-2026-0001';
-                const unitName = data.directed_to || 'Admin Prodi Teknik Informatika';
+                const unitName = data.directed_to || 'Staff TU';
                 document.getElementById('modal-desc-unit').textContent = `${unitName} akan memproses permintaan Anda. Anda mendapat pemberitahuan saat surat selesai.`;
                 document.getElementById('modal-btn-lihat').href = '<?= base_url('/dosen/minta-surat/') ?>' + (data.request_id || '');
 
@@ -1074,7 +1074,9 @@ document.addEventListener('DOMContentLoaded', function() {
     function clearFieldErrors() {
         document.querySelectorAll('.is-invalid-input').forEach(el => {
             el.classList.remove('is-invalid-input');
-            el.style.borderColor = '#DDE3EC';
+            if (el.matches('input, select, textarea')) {
+                el.style.borderColor = '#DDE3EC';
+            }
         });
         document.querySelectorAll('.client-error-feedback').forEach(el => el.remove());
         const banner = document.getElementById('top-error-banner');
@@ -1083,34 +1085,53 @@ document.addEventListener('DOMContentLoaded', function() {
 
     function showFieldErrors(errors) {
         let firstInvalid = null;
+        const unmappedMessages = [];
+        const fieldMap = {
+            document_type_id: { id: 'select-jenis-surat', grandparent: true },
+            nama_surat_kustom: { id: 'input-nama-surat-kustom' },
+            target_recipient: { id: 'input-target-recipient' },
+            purpose: { id: 'textarea-purpose' },
+            needed_by: { id: 'input-needed-by' },
+            activity_date: { id: 'input-activity-date' },
+            directed_to: { id: 'unit-handler-cards', afterTarget: true },
+            signer_role: { id: 'select-signer-role', grandparent: true }
+        };
 
         for (const [field, message] of Object.entries(errors)) {
-            let input = null;
-            if (field === 'document_type_id') input = document.getElementById('select-jenis-surat');
-            else if (field === 'nama_surat_kustom') input = document.getElementById('input-nama-surat-kustom');
-            else if (field === 'target_recipient') input = document.getElementById('input-target-recipient');
-            else if (field === 'purpose') input = document.getElementById('textarea-purpose');
-            else if (field === 'needed_by') input = document.getElementById('input-needed-by');
-            else if (field === 'activity_date') input = document.getElementById('input-activity-date');
+            const cfg = fieldMap[field] || null;
+            const input = cfg ? document.getElementById(cfg.id) : null;
+            const container = input ? (cfg.grandparent ? input.parentElement.parentElement : input.parentElement) : null;
 
-            if (input) {
+            if (input && container) {
                 input.classList.add('is-invalid-input');
-                input.style.borderColor = '#DC2626';
+                if (input.matches('input, select, textarea')) {
+                    input.style.borderColor = '#DC2626';
+                }
 
                 const errorMsg = document.createElement('span');
                 errorMsg.className = 'client-error-feedback';
                 errorMsg.style.cssText = 'color: #DC2626; font-size: 12px; font-family: "DM Sans", sans-serif; margin-top: 4px; display: block;';
                 errorMsg.textContent = message;
 
-                input.parentElement.appendChild(errorMsg);
+                if (cfg.afterTarget) {
+                    input.insertAdjacentElement('afterend', errorMsg);
+                } else {
+                    container.appendChild(errorMsg);
+                }
 
                 if (!firstInvalid) firstInvalid = input;
+            } else {
+                unmappedMessages.push(message);
             }
+        }
+
+        if (unmappedMessages.length > 0) {
+            showValidationBanner(unmappedMessages.join(' '));
         }
 
         if (firstInvalid) {
             firstInvalid.scrollIntoView({ behavior: 'smooth', block: 'center' });
-            firstInvalid.focus();
+            if (typeof firstInvalid.focus === 'function') firstInvalid.focus();
         }
     }
 
@@ -1156,7 +1177,7 @@ document.addEventListener('DOMContentLoaded', function() {
 
         <!-- Penjelasan Tujuan Unit & Status Figma #527:3193 -->
         <p id="modal-desc-unit" style="font-family: 'DM Sans', sans-serif; font-size: 14px; font-weight: 400; color: #64748B; margin: 0 0 24px 0; text-align: center; line-height: 1.5; max-width: 380px;">
-            Admin Prodi Teknik Informatika akan memproses permintaan Anda. Anda mendapat pemberitahuan saat surat selesai.
+            <?= e($prefillDirectedTo ?: 'Staff TU') ?> akan memproses permintaan Anda. Anda mendapat pemberitahuan saat surat selesai.
         </p>
 
         <!-- Container Tombol Aksi Figma #527:3194 -->
@@ -1205,7 +1226,7 @@ if ($sessionModal):
 <script>
 document.addEventListener('DOMContentLoaded', function() {
     const code = '<?= htmlspecialchars($sessionModal['request_code'] ?? 'PMT-2026-0001') ?>';
-    const unit = '<?= htmlspecialchars($sessionModal['directed_to'] ?? 'Admin Prodi Teknik Informatika') ?>';
+    const unit = '<?= htmlspecialchars($sessionModal['directed_to'] ?? 'Staff TU') ?>';
     const reqId = '<?= htmlspecialchars((string)($sessionModal['id'] ?? '')) ?>';
     
     document.getElementById('modal-request-code').textContent = code;

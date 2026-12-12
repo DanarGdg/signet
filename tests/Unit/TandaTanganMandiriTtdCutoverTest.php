@@ -164,7 +164,7 @@ class TandaTanganMandiriTtdCutoverTest {
             $this->assertTrue($persistOnly['ok'] ?? false, "{$actor['role']} stampAndPersist ttd-only harus berhasil: " . ($persistOnly['message'] ?? ''));
             $docIdOnly = (int) ($persistOnly['document_id'] ?? 0);
             $this->createdDocIds[] = $docIdOnly;
-            $savedPathOnly = BASE_PATH . '/public' . (string) ($persistOnly['saved_rel_path'] ?? '');
+            $savedPathOnly = resolve_stored_file_path((string) ($persistOnly['saved_rel_path'] ?? '')) ?: (BASE_PATH . '/' . ltrim((string) ($persistOnly['saved_rel_path'] ?? ''), '/'));
             $this->tempFiles[] = $savedPathOnly;
 
             $this->assertTrue(str_starts_with((string) ($persistOnly['tracking_code'] ?? ''), 'MND-'), 'Kode pengajuan harus diawali MND-.');
@@ -212,7 +212,7 @@ class TandaTanganMandiriTtdCutoverTest {
             ]);
             $this->assertTrue($persistBoth['ok'] ?? false, "{$actor['role']} stampAndPersist ttd+qr harus berhasil.");
             $this->createdDocIds[] = (int) ($persistBoth['document_id'] ?? 0);
-            $savedPathBoth = BASE_PATH . '/public' . (string) ($persistBoth['saved_rel_path'] ?? '');
+            $savedPathBoth = resolve_stored_file_path((string) ($persistBoth['saved_rel_path'] ?? '')) ?: (BASE_PATH . '/' . ltrim((string) ($persistBoth['saved_rel_path'] ?? ''), '/'));
             $this->tempFiles[] = $savedPathBoth;
 
             $inspectBoth = $this->inspectStampedPdf($savedPathBoth, 480.0);
@@ -458,7 +458,8 @@ JS;
     private function registerGeneratedUploadFiles(array $previewResult): void {
         $signedUrl = (string) ($previewResult['draft']['signed_pdf_url'] ?? '');
         if ($signedUrl !== '') {
-            $this->tempFiles[] = BASE_PATH . '/public' . $signedUrl;
+            $resolved = resolve_stored_file_path($signedUrl);
+            $this->tempFiles[] = $resolved ?: (BASE_PATH . '/' . ltrim($signedUrl, '/'));
         }
     }
 

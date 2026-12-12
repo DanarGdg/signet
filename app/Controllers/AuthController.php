@@ -63,7 +63,7 @@ class AuthController extends Controller {
         }
 
         if ((int) $user['is_active'] !== 1) {
-            Flash::set('danger', 'Akun Anda sedang dinonaktifkan. Hubungi bagian Tata Usaha.');
+            Flash::set('danger', 'Akun Anda sedang dinonaktifkan. Hubungi Master Admin.');
             $this->redirect('/login');
         }
 
@@ -105,17 +105,36 @@ class AuthController extends Controller {
             $this->redirect(home_url_for_role((string) Session::get('role')));
         }
 
+        $formErrors = Session::get('form_errors', []);
+        $oldInput   = Session::get('old_input', []);
+        Session::remove('form_errors');
+        Session::remove('old_input');
+
         $unitModel = new AcademicUnit();
         $units = $unitModel->getActiveProdis();
 
         $this->render('auth.register', [
-            'title' => 'Pendaftaran Akun Mahasiswa',
-            'units' => $units,
+            'title'      => 'Pendaftaran Akun Mahasiswa',
+            'units'      => $units,
+            'formErrors' => is_array($formErrors) ? $formErrors : [],
+            'oldInput'   => is_array($oldInput) ? $oldInput : [],
         ], 'auth');
     }
 
     public function register(Request $request, Response $response): void {
         $data = $request->getBody();
+        if (isset($data['email'])) {
+            $data['email'] = strtolower(trim((string) $data['email']));
+        }
+        if (isset($data['nim'])) {
+            $data['nim'] = trim((string) $data['nim']);
+        }
+        if (isset($data['name'])) {
+            $data['name'] = trim((string) $data['name']);
+        }
+
+        $safeOldInput = $data;
+        unset($safeOldInput['password'], $safeOldInput['password_confirm'], $safeOldInput['_csrf_token']);
 
         $validator = new Validator();
         $rules = [
@@ -128,23 +147,33 @@ class AuthController extends Controller {
         ];
 
         if (!$validator->validate($data, $rules)) {
-            Session::set('old_input', $data);
+            Session::set('old_input', $safeOldInput);
             Session::set('form_errors', $validator->getErrors());
             Flash::set('danger', 'Mohon lengkapi formulir dengan benar.');
             $this->redirect('/register');
+            return;
         }
 
         $unitModel = new AcademicUnit();
         $selectedUnit = $unitModel->find((int) ($data['academic_unit_id'] ?? 0));
         if (!$selectedUnit || ($selectedUnit['type'] ?? '') !== 'prodi' || (int) ($selectedUnit['is_active'] ?? 0) !== 1) {
-            Session::set('old_input', $data);
+            Session::set('old_input', $safeOldInput);
             Session::set('form_errors', ['academic_unit_id' => 'Program studi yang dipilih tidak valid atau tidak aktif.']);
             Flash::set('danger', 'Mohon lengkapi formulir dengan benar.');
             $this->redirect('/register');
+            return;
         }
 
         $userModel = new User();
-        $userModel->registerStudent($data);
+        try {
+            $userModel->registerStudent($data);
+        } catch (\Throwable $e) {
+            Session::set('old_input', $safeOldInput);
+            Session::set('form_errors', ['email' => 'Pendaftaran gagal diproses. Pastikan email dan NIM belum terdaftar.']);
+            Flash::set('danger', 'Gagal memproses pendaftaran. Silakan periksa kembali data Anda.');
+            $this->redirect('/register');
+            return;
+        }
 
         Session::remove('old_input');
         Session::remove('form_errors');

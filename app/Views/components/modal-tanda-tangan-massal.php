@@ -15,7 +15,7 @@
  * @var string $userRoleName Jabatan user dosen, misal 'Ketua Program Studi Teknik Informatika'
  */
 $modalContext = $modalContext ?? 'signature';
-$userRoleName = $userRoleName ?? 'Ketua Program Studi Teknik Informatika';
+$userRoleName = $userRoleName ?? 'Dosen';
 
 $isAcc = ($modalContext === 'acc');
 $defaultTitle = $isAcc ? 'Setujui Massal' : 'Tanda tangan massal';
@@ -200,7 +200,7 @@ $calloutMsg   = $isAcc
                 </div>
 
                 <h3 class="dpt-result-title" id="dptSuccessTitle">3 Dokumen berhasil ditandatangani</h3>
-                <p class="dpt-result-subtitle" id="dptSuccessSubtitle">Dokumen diteruskan ke kajur</p>
+                <p class="dpt-result-subtitle" id="dptSuccessSubtitle">Dokumen telah diproses.</p>
 
                 <!-- Info Date Pill -->
                 <div class="dpt-result-pill">

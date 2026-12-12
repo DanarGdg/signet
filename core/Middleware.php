@@ -27,6 +27,39 @@ class Middleware {
                 Flash::set('warning', 'Silakan masuk terlebih dahulu untuk mengakses halaman tersebut.');
                 (new Response())->redirect('/login');
             }
+
+            // Verifikasi akun masih ada dan aktif (is_active = 1) di basis data
+            $sessionUser = Session::get('user');
+            $userId = (int) (Session::get('user_id') ?? (is_array($sessionUser) ? ($sessionUser['id'] ?? $sessionUser['user_id'] ?? 0) : 0));
+            $accountActive = false;
+            if ($userId > 0) {
+                try {
+                    $db = Database::getInstance()->getConnection();
+                    if ($db !== null) {
+                        $stmt = $db->prepare('SELECT id, role, is_active FROM users WHERE id = :id LIMIT 1');
+                        $stmt->execute(['id' => $userId]);
+                        $row = $stmt->fetch(\PDO::FETCH_ASSOC);
+                        $accountActive = is_array($row) && (int) ($row['is_active'] ?? 0) === 1;
+                    }
+                } catch (\Throwable $e) {
+                    $accountActive = false;
+                }
+            }
+
+            if (!$accountActive) {
+                Session::destroy();
+                if (self::isAjaxRequest()) {
+                    self::jsonError(401, [
+                        'ok'      => false,
+                        'status'  => 'error',
+                        'error'   => 'Akun Anda tidak aktif atau telah dihapus. Silakan masuk kembali.',
+                        'message' => 'Akun Anda tidak aktif atau telah dihapus. Silakan masuk kembali.',
+                    ]);
+                }
+                Session::start();
+                Flash::set('danger', 'Akun Anda telah dinonaktifkan atau dihapus. Hubungi bagian Tata Usaha.');
+                (new Response())->redirect('/login');
+            }
         }
 
         if ($middlewareName === 'guest') {
@@ -76,8 +109,9 @@ class Middleware {
                         ]);
                     }
                     Flash::set('danger', $sizeMsg);
-                    $referer = $_SERVER['HTTP_REFERER'] ?? '/dashboard';
-                    (new Response())->redirect($referer);
+                    $fallback = Session::has('user') ? home_url_for_role((string) Session::get('role')) : '/login';
+                    $target = self::resolveSafeRedirectTarget($_SERVER['HTTP_REFERER'] ?? null, $fallback);
+                    (new Response())->redirect($target);
                     exit;
                 }
             }
@@ -109,11 +143,76 @@ class Middleware {
                 }
 
                 Flash::set('danger', 'Validasi keamanan formulir gagal (CSRF mismatch). Silakan coba kembali.');
-                $referer = $_SERVER['HTTP_REFERER'] ?? '/dashboard';
-                (new Response())->redirect($referer);
+                $fallback = Session::has('user') ? home_url_for_role((string) Session::get('role')) : '/login';
+                $target = self::resolveSafeRedirectTarget($_SERVER['HTTP_REFERER'] ?? null, $fallback);
+                (new Response())->redirect($target);
                 exit;
             }
         }
+    }
+
+    /**
+     * Memastikan target redirect berasal dari origin yang sama (mencegah open redirect via HTTP_REFERER).
+     */
+    public static function resolveSafeRedirectTarget(?string $referer, string $fallback = '/dashboard'): string {
+        $raw = trim((string) ($referer ?? ''));
+        if ($raw === '') {
+            return $fallback;
+        }
+
+        // Izinkan path relatif internal (dimulai '/' tunggal, bukan '//' atau '/\' yang dinormalisasi browser)
+        if (
+            str_starts_with($raw, '/')
+            && !str_starts_with($raw, '//')
+            && !str_starts_with($raw, '/\\')
+            && !preg_match('/[\r\n]/', $raw)
+        ) {
+            return $raw;
+        }
+
+        $parsed = @parse_url($raw);
+        if (!is_array($parsed) || empty($parsed['host'])) {
+            return $fallback;
+        }
+
+        $scheme = strtolower((string) ($parsed['scheme'] ?? ''));
+        if (!in_array($scheme, ['http', 'https'], true)) {
+            return $fallback;
+        }
+
+        $allowedOrigins = [];
+        $httpHost = strtolower(trim((string) ($_SERVER['HTTP_HOST'] ?? '')));
+        if ($httpHost !== '') {
+            $reqScheme = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https' : 'http';
+            $parsedReq = @parse_url($reqScheme . '://' . $httpHost);
+            if (is_array($parsedReq) && !empty($parsedReq['host'])) {
+                $rPort = $parsedReq['port'] ?? ($reqScheme === 'https' ? 443 : 80);
+                $allowedOrigins[] = $reqScheme . '://' . strtolower((string) $parsedReq['host']) . ':' . $rPort;
+            }
+        }
+
+        if (function_exists('base_url')) {
+            $baseParsed = @parse_url(base_url('/'));
+            if (is_array($baseParsed) && !empty($baseParsed['host'])) {
+                $bScheme = strtolower((string) ($baseParsed['scheme'] ?? 'http'));
+                $bPort   = $baseParsed['port'] ?? ($bScheme === 'https' ? 443 : 80);
+                $allowedOrigins[] = $bScheme . '://' . strtolower((string) $baseParsed['host']) . ':' . $bPort;
+            }
+        }
+
+        $refPort   = $parsed['port'] ?? ($scheme === 'https' ? 443 : 80);
+        $refOrigin = $scheme . '://' . strtolower((string) $parsed['host']) . ':' . $refPort;
+
+        if (!in_array($refOrigin, $allowedOrigins, true)) {
+            return $fallback;
+        }
+
+        $path = (string) ($parsed['path'] ?? '/');
+        if ($path === '' || !str_starts_with($path, '/')) {
+            $path = '/' . ltrim($path, '/');
+        }
+        $query = isset($parsed['query']) && $parsed['query'] !== '' ? ('?' . $parsed['query']) : '';
+        return $path . $query;
     }
 
     /** @param array<string, mixed> $payload */

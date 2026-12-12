@@ -145,7 +145,7 @@ include __DIR__ . '/../../components/self-sign-credential-setup.php';
                                     $docId = (int) ($item['id'] ?? 1);
                                     $docTitle = (string) ($item['title'] ?? 'Dokumen.pdf');
                                     $docCode = (string) ($item['tracking_number'] ?? ($item['submission_code'] ?? '-'));
-                                    $downloadHref = !empty($item['file_path']) ? base_url($item['file_path']) : base_url('/documents/download/' . $docId);
+                                    $downloadHref = $docId > 0 ? base_url('/documents/download/' . $docId) : '#';
                                 ?>
                                 <tr>
                                     <td>

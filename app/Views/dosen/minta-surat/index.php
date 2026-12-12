@@ -157,47 +157,12 @@ $formatIndoDate = function (?string $dateStr): string {
                 $createdAtFormatted = $formatIndoDate($item['created_at'] ?? null);
                 $neededByFormatted = $formatIndoDate($item['needed_by'] ?? null);
 
-                // Konfigurasi 4 Tahap Stepper
-                $step1 = 'completed'; // Tahap 1: Diminta
-                $step2 = 'pending';   // Tahap 2: Diproses TU
-                $step3 = 'pending';   // Tahap 3: Surat Diajukan
-                $step4 = 'pending';   // Tahap 4: Terkirim ke Anda
+                // Konfigurasi 4 Tahap Stepper (seragam dengan halaman detail)
+                [$step1, $step2, $step3, $step4] = \App\Models\PermintaanDosen::resolveStepperStates($statusKey);
 
-                $line1_2 = '#DDE3EC';
-                $line2_3 = '#DDE3EC';
-                $line3_4 = '#DDE3EC';
-
-                if ($isSelesai) {
-                    $step1 = 'completed';
-                    $step2 = 'completed';
-                    $step3 = 'completed';
-                    $step4 = 'completed';
-                    $line1_2 = '#0C7D9E';
-                    $line2_3 = '#0C7D9E';
-                    $line3_4 = '#0C7D9E';
-                } elseif ($statusKey === 'baru') {
-                    $step1 = 'completed';
-                    $step2 = 'active'; // Ring kuning aksen menandakan sedang di proses TU
-                    $step3 = 'pending';
-                    $step4 = 'pending';
-                    $line1_2 = '#DDE3EC';
-                    $line2_3 = '#DDE3EC';
-                    $line3_4 = '#DDE3EC';
-                } elseif ($statusKey === 'diproses' || $statusKey === 'menunggu_info') {
-                    $step1 = 'completed';
-                    $step2 = 'completed';
-                    $step3 = 'active'; // Surat sedang diajukan ke pejabat
-                    $step4 = 'pending';
-                    $line1_2 = '#0C7D9E';
-                    $line2_3 = '#DDE3EC';
-                    $line3_4 = '#DDE3EC';
-                } elseif ($isDitolak) {
-                    $step1 = 'completed';
-                    $step2 = 'rejected';
-                    $step3 = 'pending';
-                    $step4 = 'pending';
-                    $line1_2 = '#FFDAD6';
-                }
+                $line1_2 = ($step2 === 'completed') ? '#0C7D9E' : (($step2 === 'rejected') ? '#FFDAD6' : '#DDE3EC');
+                $line2_3 = ($step3 === 'completed') ? '#0C7D9E' : '#DDE3EC';
+                $line3_4 = ($step4 === 'completed') ? '#0C7D9E' : '#DDE3EC';
                 ?>
                 <div style="background: #FFFFFF; border: 1px solid #DDE3EC; border-radius: 4px; padding: 20px 24px; display: flex; flex-direction: column; gap: 20px; transition: border-color 0.2s ease;">
                     
@@ -237,7 +202,7 @@ $formatIndoDate = function (?string $dateStr): string {
                                 <path d="M15 11V9.8C14.9984 8.97407 14.4754 8.23945 13.7 7.95" stroke="#64748B" stroke-width="1.5" stroke-linecap="round"/>
                                 <path d="M10.5 1.2C11.2359 1.48834 11.7589 2.22292 11.7605 3.04886C11.7621 3.8748 11.242 4.61114 10.5 4.90325" stroke="#64748B" stroke-width="1.5" stroke-linecap="round"/>
                             </svg>
-                            <span>Ditujukan ke <strong style="font-weight: 600; color: #1E293B;"><?= e($item['directed_to'] ?? 'Admin Prodi Teknik Informatika') ?></strong></span>
+                            <span>Ditujukan ke <strong style="font-weight: 600; color: #1E293B;"><?= e(!empty($item['directed_to']) ? $item['directed_to'] : 'Staff TU') ?></strong></span>
                         </div>
 
                         <!-- Dibutuhkan Deadline -->
@@ -257,7 +222,7 @@ $formatIndoDate = function (?string $dateStr): string {
                     <div class="minta-surat-stepper" style="width: 100%; margin-top: 4px;">
                         
                         <!-- Step 1: Diminta -->
-                        <div style="display: flex; flex-direction: column; align-items: flex-start; gap: 7px; flex: 1;">
+                        <div data-step="1" data-state="<?= e($step1) ?>" style="display: flex; flex-direction: column; align-items: flex-start; gap: 7px; flex: 1;">
                             <div style="display: flex; align-items: center; width: 100%;">
                                 <!-- Circle 1 -->
                                 <div style="width: 32px; height: 32px; border-radius: 9999px; background: #0C7D9E; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
@@ -276,7 +241,7 @@ $formatIndoDate = function (?string $dateStr): string {
                         </div>
 
                         <!-- Step 2: Diproses TU -->
-                        <div style="display: flex; flex-direction: column; align-items: flex-start; gap: 7px; flex: 1;">
+                        <div data-step="2" data-state="<?= e($step2) ?>" style="display: flex; flex-direction: column; align-items: flex-start; gap: 7px; flex: 1;">
                             <div style="display: flex; align-items: center; width: 100%;">
                                 <!-- Circle 2 -->
                                 <?php if ($step2 === 'completed'): ?>
@@ -291,6 +256,12 @@ $formatIndoDate = function (?string $dateStr): string {
                                     <!-- Ring Kuning PBL #FFCC00 (Figma #518:154) -->
                                     <div style="width: 32px; height: 32px; border-radius: 9999px; background: #FFCC00; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
                                         <div style="width: 28px; height: 28px; border-radius: 9999px; background: #0C7D9E; border: 1px solid #FFFFFF; display: flex; align-items: center; justify-content: center;">
+                                            <span style="font-family: 'DM Sans', sans-serif; font-weight: 700; font-size: 14px; line-height: 22px; color: #FFFFFF;">2</span>
+                                        </div>
+                                    </div>
+                                <?php elseif ($step2 === 'warning'): ?>
+                                    <div style="width: 32px; height: 32px; border-radius: 9999px; background: #FED7AA; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
+                                        <div style="width: 28px; height: 28px; border-radius: 9999px; background: #EA580C; border: 1px solid #FFFFFF; display: flex; align-items: center; justify-content: center;">
                                             <span style="font-family: 'DM Sans', sans-serif; font-weight: 700; font-size: 14px; line-height: 22px; color: #FFFFFF;">2</span>
                                         </div>
                                     </div>
@@ -318,7 +289,7 @@ $formatIndoDate = function (?string $dateStr): string {
                         </div>
 
                         <!-- Step 3: Surat Diajukan -->
-                        <div style="display: flex; flex-direction: column; align-items: flex-start; gap: 7px; flex: 1;">
+                        <div data-step="3" data-state="<?= e($step3) ?>" style="display: flex; flex-direction: column; align-items: flex-start; gap: 7px; flex: 1;">
                             <div style="display: flex; align-items: center; width: 100%;">
                                 <!-- Circle 3 -->
                                 <?php if ($step3 === 'completed'): ?>
@@ -351,7 +322,7 @@ $formatIndoDate = function (?string $dateStr): string {
                         </div>
 
                         <!-- Step 4: Terkirim ke Anda -->
-                        <div class="minta-surat-status-col">
+                        <div class="minta-surat-status-col" data-step="4" data-state="<?= e($step4) ?>">
                             <div style="display: flex; align-items: center; justify-content: flex-end; width: 100%;">
                                 <!-- Circle 4 -->
                                 <?php if ($step4 === 'completed'): ?>
@@ -420,19 +391,13 @@ $formatIndoDate = function (?string $dateStr): string {
                                     </div>
                                 <?php endif; ?>
 
-                                <!-- Sisi Kanan Tombol Aksi: Unduh Surat, Gear, Detail (Figma #520:557) -->
+                                <!-- Sisi Kanan Tombol Aksi: Unduh Surat, Detail -->
                                 <div style="display: flex; align-items: center; gap: 6px;">
                                     <a href="<?= base_url('/dosen/minta-surat/' . e($item['id']) . '/download') ?>" style="display: inline-flex; align-items: center; gap: 6px; background-color: #0C7D9E; color: #FFFFFF; font-family: 'DM Sans', sans-serif; font-size: 16px; font-weight: 600; padding: 10px 16px; border-radius: 4px; text-decoration: none; transition: opacity 0.2s ease;">
                                         <svg width="14" height="14" viewBox="0 0 14 14" fill="none" xmlns="http://www.w3.org/2000/svg">
                                             <path d="M7 1.5V9.5M7 9.5L4 6.5M7 9.5L10 6.5M2 11.5H12" stroke="white" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
                                         </svg>
                                         <span>Unduh Surat</span>
-                                    </a>
-                                    <a href="<?= base_url('/dosen/minta-surat/' . e($item['id'])) ?>" title="Pengaturan Dokumen" style="display: inline-flex; align-items: center; justify-content: center; width: 37px; height: 42px; border: 1px solid #DDE3EC; border-radius: 4px; background: #FFFFFF; text-decoration: none; color: #0C7D9E;">
-                                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                                            <circle cx="12" cy="12" r="3"></circle>
-                                            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
-                                        </svg>
                                     </a>
                                     <a href="<?= base_url('/dosen/minta-surat/' . e($item['id'])) ?>" style="font-family: 'DM Sans', sans-serif; font-size: 16px; font-weight: 600; color: #0C7D9E; text-decoration: none; padding: 10px 16px;">
                                         Detail

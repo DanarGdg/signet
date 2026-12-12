@@ -21,6 +21,10 @@ if ($document !== null) {
 
 $displayDocType = $document['document_type_name'] ?? $document['title'] ?? 'Surat akademik';
 $isValidStatus = in_array($statusType, ['valid_official', 'valid_lecturer', 'valid_self_sign'], true);
+$resolveStepActorName = static function (array $step): string {
+    $name = trim((string) ($step['verifier_name'] ?? $step['approver_name'] ?? ''));
+    return $name === '-' ? '' : $name;
+};
 ?>
 
 <section class="landing-page-header verif-page-header">
@@ -157,10 +161,11 @@ $isValidStatus = in_array($statusType, ['valid_official', 'valid_lecturer', 'val
                                     <span class="verif-meta-value"><?= e($displayDocType) ?></span>
                                 </div>
                                 <?php foreach ($verificationSteps as $step): ?>
-                                    <?php if (!empty($step['approver_name'])): ?>
+                                    <?php $stepActorName = $resolveStepActorName($step); ?>
+                                    <?php if ($stepActorName !== ''): ?>
                                         <div class="verif-meta-item">
                                             <span class="verif-meta-label"><?= e($step['role_label'] ?? 'Pemeriksa / Penanda Tangan') ?></span>
-                                            <span class="verif-meta-value"><?= e($step['approver_name']) ?></span>
+                                            <span class="verif-meta-value"><?= e($stepActorName) ?></span>
                                         </div>
                                     <?php endif; ?>
                                 <?php endforeach; ?>
@@ -194,10 +199,11 @@ $isValidStatus = in_array($statusType, ['valid_official', 'valid_lecturer', 'val
                             <?php if (!empty($verificationSteps) || !empty($signatures)): ?>
                                 <div class="verif-result-meta" style="border-color: #991B1B;">
                                     <?php foreach ($verificationSteps as $step): ?>
-                                        <?php if (!empty($step['approver_name'])): ?>
+                                        <?php $stepActorName = $resolveStepActorName($step); ?>
+                                        <?php if ($stepActorName !== ''): ?>
                                             <div class="verif-meta-item">
                                                 <span class="verif-meta-label"><?= e($step['role_label'] ?? 'Penanda Tangan Asli') ?></span>
-                                                <span class="verif-meta-value"><?= e($step['approver_name']) ?></span>
+                                                <span class="verif-meta-value"><?= e($stepActorName) ?></span>
                                             </div>
                                         <?php endif; ?>
                                     <?php endforeach; ?>

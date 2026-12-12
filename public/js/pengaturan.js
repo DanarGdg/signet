@@ -16,8 +16,8 @@
         let hasDrawn = false;
         let isUploadValid = false;
 
-        const ALLOWED_SIG_TYPES = ['image/png', 'image/jpeg', 'image/jpg', 'image/webp'];
-        const ALLOWED_SIG_EXTS = ['png', 'jpg', 'jpeg', 'webp'];
+        const ALLOWED_SIG_TYPES = ['image/png', 'image/jpeg', 'image/jpg'];
+        const ALLOWED_SIG_EXTS = ['png', 'jpg', 'jpeg'];
         const MAX_SIG_SIZE_BYTES = 2 * 1024 * 1024;
 
         const methodInput = document.getElementById('signature_method');
@@ -160,7 +160,7 @@
             const mime = (file.type || '').toLowerCase();
             const typeValid = mime ? ALLOWED_SIG_TYPES.includes(mime) : ALLOWED_SIG_EXTS.includes(ext);
             if (!typeValid || !ALLOWED_SIG_EXTS.includes(ext)) {
-                return 'Format berkas tidak didukung. Harap unggah gambar PNG, JPG/JPEG, atau WEBP.';
+                return 'Format berkas tidak didukung. Harap unggah gambar PNG atau JPG/JPEG.';
             }
             if (file.size <= 0) {
                 return 'Berkas gambar kosong atau rusak.';

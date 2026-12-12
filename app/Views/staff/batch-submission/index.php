@@ -35,6 +35,7 @@ $unitTitle = (string) ($unitName ?? '');
         <input type="hidden" name="document_type_id" id="hiddenDocTypeId" value="">
         <input type="hidden" name="documents_data" id="hiddenDocumentsData" value="">
         <input type="hidden" name="route_steps" id="hiddenRouteSteps" value="">
+        <input type="hidden" name="idempotency_key" id="hiddenIdempotencyKey" value="<?= e($batchIdempotencyToken ?? '') ?>">
 
         <!-- Two-Column Layout (Figma #289:10650) -->
         <div class="batch-main-grid">
@@ -149,7 +150,7 @@ $unitTitle = (string) ($unitName ?? '');
                     <!-- Hint / Tips Penamaan Berkas -->
                     <div class="batch-hint-banner">
                         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#0C7D9E" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg>
-                        <span>Nama <strong>NIM_Nama.pdf</strong> membantu deteksi pemohon. Variabel PDF tetap diperiksa langsung dari isi setiap berkas.</span>
+                        <span>Nama <strong>NIM_Nama.pdf</strong> atau <strong>Nama_NIM.pdf</strong> (pemisah <code>_</code>, <code>-</code>, atau spasi) membantu deteksi pemohon otomatis. Penanda Sistem PDF tetap diperiksa langsung dari isi setiap berkas.</span>
                     </div>
                 </div>
 
@@ -405,6 +406,17 @@ let activeStudentFileIndex = null;
 let validationRequest = null;
 let validationSequence = 0;
 let isValidatingFiles = false;
+let isSubmittingBatch = false;
+
+function rotateIdempotencyKey() {
+    const input = document.getElementById('hiddenIdempotencyKey');
+    if (!input) return;
+    if (window.crypto && typeof window.crypto.randomUUID === 'function') {
+        input.value = 'batch_' + window.crypto.randomUUID().replace(/-/g, '');
+    } else {
+        input.value = 'batch_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 12);
+    }
+}
 
  document.addEventListener('DOMContentLoaded', function() {
     setupDragAndDrop();
@@ -456,16 +468,20 @@ function syncStepSignatureMarkers() {
 function handleDocTypeChange(value) {
     selectedDocTypeId = String(value || '');
     document.getElementById('hiddenDocTypeId').value = selectedDocTypeId;
+    rotateIdempotencyKey();
     const route = DEFAULT_ROUTES_BY_TYPE[selectedDocTypeId] || [];
-    currentWorkflowSteps = route.map(step => ({
-        positionId: Number(step.position_id) || 0,
-        role: String(step.role_label || step.short_role || 'Pejabat'),
-        signer: String(step.holder_name || ''),
-        action: step.action_type === 'sign' ? 'sign' : 'verify',
-        signatureMarker: step.action_type === 'sign' && step.signature_marker
-            ? String(step.signature_marker).trim().toLowerCase()
-            : null
-    }));
+    currentWorkflowSteps = route.map(step => {
+        const rawRole = String(step.role_label || step.short_role || 'Dosen');
+        return {
+            positionId: Number(step.position_id) || 0,
+            role: canonicalStepRole(rawRole),
+            signer: String(step.holder_name || ''),
+            action: step.action_type === 'sign' ? 'sign' : 'verify',
+            signatureMarker: step.action_type === 'sign' && step.signature_marker
+                ? String(step.signature_marker).trim().toLowerCase()
+                : null
+        };
+    });
     syncStepSignatureMarkers();
     document.getElementById('step1PromptEmpty').style.display = 'none';
     document.getElementById('workflowStepsList').style.display = 'flex';
@@ -480,16 +496,40 @@ function isKajurRole(role) {
     return /kajur|ketua jurusan|kepala jurusan/.test(String(role || '').toLowerCase());
 }
 
+function isSekjurRole(role) {
+    return /sekjur|sekretaris jurusan/.test(String(role || '').toLowerCase());
+}
+
+function classifyStructuralRole(role) {
+    if (isKajurRole(role)) return 'kajur';
+    if (isKaprodiRole(role)) return 'kaprodi';
+    if (isSekjurRole(role)) return 'sekjur';
+    return null;
+}
+
+function canonicalStepRole(role) {
+    return classifyStructuralRole(role) !== null ? String(role || '').trim() : 'Dosen';
+}
+
+function hasDuplicateStructuralRole(steps) {
+    const seen = new Set();
+    for (const step of steps) {
+        const key = classifyStructuralRole(step.role);
+        if (key !== null) {
+            if (seen.has(key)) return true;
+            seen.add(key);
+        }
+    }
+    return false;
+}
+
 function roleMatchesPosition(role, position) {
-    const normalizedRole = String(role || '').toLowerCase();
-    const normalizedPosition = String(position || '').toLowerCase();
-    if (isKaprodiRole(normalizedRole)) {
-        return isKaprodiRole(normalizedPosition);
+    const roleKey = classifyStructuralRole(role);
+    const posKey = classifyStructuralRole(position);
+    if (roleKey !== null) {
+        return roleKey === posKey;
     }
-    if (isKajurRole(normalizedRole)) {
-        return isKajurRole(normalizedPosition);
-    }
-    return normalizedRole === normalizedPosition;
+    return posKey === null;
 }
 
 function candidatesForStep(step) {
@@ -543,11 +583,14 @@ function renderWorkflowSteps() {
 
     const valid = isWorkflowValid();
     const hasSignStep = currentWorkflowSteps.some(step => step.action === 'sign');
+    const duplicateStructural = hasDuplicateStructuralRole(currentWorkflowSteps);
     document.getElementById('stepValidationText').textContent = valid
         ? `Alur berisi ${currentWorkflowSteps.length} langkah dari pejabat unit yang tersedia.`
-        : (!hasSignStep && currentWorkflowSteps.length > 0
-            ? 'Tambahkan minimal 1 langkah Tanda Tangan pada alur pengajuan.'
-            : 'Lengkapi pejabat aktif untuk setiap langkah alur.');
+        : (duplicateStructural
+            ? 'Jabatan struktural tidak boleh duplikat dalam satu alur.'
+            : (!hasSignStep && currentWorkflowSteps.length > 0
+                ? 'Tambahkan minimal 1 langkah Tanda Tangan pada alur pengajuan.'
+                : 'Lengkapi pejabat aktif untuk setiap langkah alur.'));
     document.getElementById('stepValidationBanner').classList.toggle('invalid', !valid);
 }
 
@@ -555,16 +598,30 @@ function isWorkflowValid() {
     return currentWorkflowSteps.length > 0
         && currentWorkflowSteps.length <= 8
         && currentWorkflowSteps.every(step => Number(step.positionId) > 0 && ['sign', 'verify'].includes(step.action))
-        && currentWorkflowSteps.some(step => step.action === 'sign');
+        && currentWorkflowSteps.some(step => step.action === 'sign')
+        && !hasDuplicateStructuralRole(currentWorkflowSteps);
 }
 
 function updateStepPosition(index, positionId) {
     const step = currentWorkflowSteps[index];
     const position = MASTER_POSITIONS.find(item => Number(item.id) === Number(positionId));
     if (!step) return;
-    step.positionId = position ? Number(position.id) : 0;
-    if (position) step.role = position.short_role;
-    step.signer = position ? position.holder_name : '';
+    if (position) {
+        const nextRole = canonicalStepRole(position.short_role);
+        const nextStructural = classifyStructuralRole(nextRole);
+        if (nextStructural !== null && currentWorkflowSteps.some((other, idx) => idx !== index && classifyStructuralRole(other.role) === nextStructural)) {
+            alert(`Jabatan struktural ${nextRole} tidak boleh duplikat dalam satu alur.`);
+            renderWorkflowSteps();
+            return;
+        }
+        step.positionId = Number(position.id);
+        step.role = nextRole;
+        step.signer = position.holder_name;
+    } else {
+        step.positionId = 0;
+        step.signer = '';
+    }
+    rotateIdempotencyKey();
     revalidateAllFiles();
 }
 
@@ -572,6 +629,7 @@ function updateStepAction(index, action) {
     if (currentWorkflowSteps[index]) {
         currentWorkflowSteps[index].action = action;
         syncStepSignatureMarkers();
+        rotateIdempotencyKey();
         revalidateAllFiles();
     }
 }
@@ -581,6 +639,7 @@ function moveStepItem(index, direction) {
     if (target < 0 || target >= currentWorkflowSteps.length) return;
     [currentWorkflowSteps[index], currentWorkflowSteps[target]] = [currentWorkflowSteps[target], currentWorkflowSteps[index]];
     syncStepSignatureMarkers();
+    rotateIdempotencyKey();
     revalidateAllFiles();
 }
 
@@ -588,6 +647,7 @@ function deleteStepItem(index) {
     if (!confirm('Hapus langkah ini dari alur pengajuan massal?')) return;
     currentWorkflowSteps.splice(index, 1);
     syncStepSignatureMarkers();
+    rotateIdempotencyKey();
     revalidateAllFiles();
 }
 
@@ -616,14 +676,21 @@ function confirmAddStep() {
         alert('Maksimal 8 langkah alur.');
         return;
     }
+    const nextRole = canonicalStepRole(position.short_role);
+    const nextStructural = classifyStructuralRole(nextRole);
+    if (nextStructural !== null && currentWorkflowSteps.some(step => classifyStructuralRole(step.role) === nextStructural)) {
+        alert(`Jabatan struktural ${nextRole} tidak boleh duplikat dalam satu alur.`);
+        return;
+    }
     currentWorkflowSteps.push({
         positionId: positionId,
-        role: position.short_role,
+        role: nextRole,
         signer: position.holder_name,
         action: document.getElementById('modalActionSelect').value,
         signatureMarker: null
     });
     syncStepSignatureMarkers();
+    rotateIdempotencyKey();
     closeAddStepModal();
     revalidateAllFiles();
 }
@@ -632,6 +699,7 @@ function clearAllFiles() {
     cancelValidationRequest();
     batchFiles = [];
     currentPage = 1;
+    rotateIdempotencyKey();
     document.getElementById('batchFileInput').value = '';
     renderAll();
 }
@@ -682,7 +750,10 @@ function handleFiles(files) {
             expectedMarkers: [],
             foundMarkers: [],
             missingMarkers: [],
+            orphanMarkers: [],
+            conflictType: null,
             clientInvalid: false,
+            warningMsg: '',
             errorMsg: ''
         };
         if (!file.name.toLowerCase().endsWith('.pdf')) {
@@ -692,25 +763,21 @@ function handleFiles(files) {
             item.clientInvalid = true;
             item.errorMsg = 'Ukuran berkas harus lebih dari 0 dan maksimal 10 MB.';
         } else {
-            const match = file.name.match(/^(\d{8,12})_(.+)\.pdf$/i);
-            const student = match ? MASTER_STUDENTS.find(entry =>
-                String(entry.nim_nip) === match[1]
-                && normalizeStudentName(entry.name) === normalizeStudentName(match[2])
-            ) : null;
-            if (student) {
-                item.nim = String(student.nim_nip);
-                item.studentName = String(student.name);
-                item.unit = String(student.unit_name || '');
+            const detected = matchStudentFromFilename(file.name);
+            if (detected) {
+                item.nim = String(detected.student.nim_nip);
+                item.studentName = String(detected.student.name);
+                item.unit = String(detected.student.unit_name || '');
+                item.warningMsg = detected.warning || '';
                 item.status = 'pending';
             } else {
-                item.errorMsg = match
-                    ? 'NIM dan nama file tidak cocok dengan data unit; pilih pemohon secara manual.'
-                    : 'Format file harus NIM_Nama.pdf; pilih pemohon secara manual.';
+                item.errorMsg = 'NIM pada nama berkas tidak cocok dengan mahasiswa aktif dalam cakupan unit; pilih pemohon secara manual.';
             }
         }
         batchFiles.push(item);
     });
     currentPage = 1;
+    rotateIdempotencyKey();
     renderAll();
     validatePendingFiles();
 }
@@ -740,6 +807,8 @@ function revalidateAllFiles() {
         file.expectedMarkers = [];
         file.foundMarkers = [];
         file.missingMarkers = [];
+        file.orphanMarkers = [];
+        file.conflictType = null;
         if (file.studentName && file.nim && file.file) {
             file.status = 'pending';
             file.errorMsg = '';
@@ -749,7 +818,7 @@ function revalidateAllFiles() {
     validatePendingFiles();
 }
 
-function createBatchFormData(form, files) {
+function createBatchFormData(form, files, existingQueue = null) {
     syncStepSignatureMarkers();
     document.getElementById('hiddenDocumentsData').value = JSON.stringify(files.map(file => ({
         nim: file.nim,
@@ -767,6 +836,9 @@ function createBatchFormData(form, files) {
     }));
 
     const formData = new FormData(form);
+    if (Array.isArray(existingQueue)) {
+        formData.append('existing_queue', JSON.stringify(existingQueue));
+    }
     files.forEach(file => formData.append('documents[]', file.file, file.fileName));
     return formData;
 }
@@ -789,7 +861,18 @@ function validatePendingFiles() {
     cancelValidationRequest();
     const sequence = ++validationSequence;
     const requestFiles = [...pendingFiles];
-    const formData = createBatchFormData(document.getElementById('batchSubmissionForm'), requestFiles);
+    const requestSet = new Set(requestFiles);
+    const existingQueue = [];
+    batchFiles.forEach((file, idx) => {
+        if (!requestSet.has(file) && !file.clientInvalid) {
+            existingQueue.push({
+                index: idx,
+                file_name: String(file.fileName || ''),
+                nim: String(file.nim || '')
+            });
+        }
+    });
+    const formData = createBatchFormData(document.getElementById('batchSubmissionForm'), requestFiles, existingQueue);
     const xhr = new XMLHttpRequest();
     validationRequest = xhr;
     isValidatingFiles = true;
@@ -850,9 +933,16 @@ function updateValidationResults(results, requestFiles) {
         file.expectedMarkers = Array.isArray(result.expected_markers) ? result.expected_markers : [];
         file.foundMarkers = Array.isArray(result.found_markers) ? result.found_markers : [];
         file.missingMarkers = Array.isArray(result.missing_markers) ? result.missing_markers : [];
+        file.orphanMarkers = Array.isArray(result.orphan_markers) ? result.orphan_markers : [];
+        file.conflictType = result.conflict_type || null;
         file.markerValid = result.success === true;
         file.status = result.success === true ? 'ready' : 'attention';
         file.errorMsg = result.error || '';
+        if (typeof result.warning === 'string' && result.warning.trim() !== '') {
+            file.warningMsg = result.warning.trim();
+        } else if (result.warning === null && file.manualSelection) {
+            file.warningMsg = '';
+        }
         if (result.nim) file.nim = String(result.nim);
         if (result.student_name) file.studentName = String(result.student_name);
     });
@@ -918,15 +1008,19 @@ function renderTable() {
         const markerClass = file.markerValid ? 'success' : (file.status === 'pending' ? 'pending' : 'warning');
         const markerLabel = file.markerValid
             ? 'Lengkap'
-            : (file.status === 'pending' ? 'Memeriksa' : (file.expectedMarkers.length ? 'Tidak lengkap' : 'Belum dicek'));
+            : (file.status === 'pending'
+                ? 'Memeriksa'
+                : (Array.isArray(file.orphanMarkers) && file.orphanMarkers.length
+                    ? 'Penanda yatim'
+                    : (file.expectedMarkers.length ? 'Tidak lengkap' : 'Belum dicek')));
         const markerTitle = file.expectedMarkers.length
-            ? `Wajib: ${file.expectedMarkers.join(', ')}${file.missingMarkers.length ? `; belum ada: ${file.missingMarkers.join(', ')}` : ''}`
+            ? `Wajib: ${file.expectedMarkers.join(', ')}${file.missingMarkers.length ? `; belum ada: ${file.missingMarkers.join(', ')}` : ''}${Array.isArray(file.orphanMarkers) && file.orphanMarkers.length ? `; yatim: ${file.orphanMarkers.join(', ')}` : ''}`
             : 'Penanda akan diperiksa dari isi PDF oleh server.';
         const tr = document.createElement('tr');
         const studentContent = file.clientInvalid
             ? `<div class="batch-student-cell"><span class="batch-client-invalid-hint">Perbaiki berkas terlebih dahulu</span></div>`
             : (file.studentName && file.nim
-                ? `<div class="batch-student-cell"><div class="batch-student-name">${escapeHtml(file.studentName)}</div><div class="batch-student-nim">${escapeHtml(file.nim)}</div><div class="batch-student-unit-tag">${escapeHtml(file.unit)}</div><div class="batch-detected-tag">${file.manualSelection ? 'Pemohon dipilih manual' : 'NIM dan nama cocok dengan database'}</div>${file.manualSelection ? `<button type="button" class="btn-select-student" data-student-index="${index}">Ubah pemohon</button>` : ''}</div>`
+                ? `<div class="batch-student-cell"><div class="batch-student-name">${escapeHtml(file.studentName)}</div><div class="batch-student-nim">${escapeHtml(file.nim)}</div><div class="batch-student-unit-tag">${escapeHtml(file.unit)}</div><div class="batch-detected-tag${file.warningMsg ? ' warning' : ''}">${file.manualSelection ? 'Pemohon dipilih manual' : (file.warningMsg ? escapeHtml(file.warningMsg) : 'NIM dan nama cocok dengan database')}</div><button type="button" class="btn-select-student" data-student-index="${index}">Ubah pemohon</button></div>`
                 : `<div class="batch-student-cell"><button type="button" class="btn-select-student" data-student-index="${index}"><span>Pilih pemohon</span><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"></polyline></svg></button></div>`);
         tr.innerHTML = `
             <td><div class="batch-file-cell"><div class="batch-pdf-tag"><span>PDF</span></div><div class="batch-file-info"><div class="batch-file-name" title="${escapeHtml(file.fileName)}">${escapeHtml(file.fileName)}</div><div class="batch-file-size">${escapeHtml(file.fileSize)}</div></div></div></td>
@@ -970,9 +1064,28 @@ function renderPagination(total, start, end, totalPages) {
     controls.appendChild(next);
 }
 
+function requeueDuplicateConflictFiles() {
+    batchFiles.forEach(file => {
+        if (
+            file.status === 'attention'
+            && !file.clientInvalid
+            && file.studentName
+            && file.nim
+            && (file.conflictType === 'duplicate_file' || file.conflictType === 'duplicate_nim')
+        ) {
+            file.status = 'pending';
+            file.markerValid = false;
+            file.conflictType = null;
+            file.errorMsg = '';
+        }
+    });
+}
+
 function deleteFile(index) {
     cancelValidationRequest();
     batchFiles.splice(index, 1);
+    rotateIdempotencyKey();
+    requeueDuplicateConflictFiles();
     renderAll();
     validatePendingFiles();
 }
@@ -1097,12 +1210,17 @@ function selectStudentForFile(student) {
     file.studentName = String(student.name);
     file.unit = String(student.unit_name || '');
     file.manualSelection = true;
+    file.warningMsg = '';
     file.status = 'pending';
     file.markerValid = false;
     file.expectedMarkers = [];
     file.foundMarkers = [];
     file.missingMarkers = [];
+    file.orphanMarkers = [];
+    file.conflictType = null;
     file.errorMsg = '';
+    rotateIdempotencyKey();
+    requeueDuplicateConflictFiles();
     closeSelectStudentModal();
     renderAll();
     validatePendingFiles();
@@ -1110,6 +1228,9 @@ function selectStudentForFile(student) {
 
 function handleFormSubmit(event) {
     event.preventDefault();
+    if (isSubmittingBatch) {
+        return false;
+    }
     if (!selectedDocTypeId || !isWorkflowValid()) {
         alert('Pilih jenis dokumen dan lengkapi alur dengan pejabat aktif dari unit Anda.');
         return false;
@@ -1120,6 +1241,7 @@ function handleFormSubmit(event) {
         return false;
     }
 
+    isSubmittingBatch = true;
     const form = document.getElementById('batchSubmissionForm');
     const formData = createBatchFormData(form, readyFiles);
     const modal = document.getElementById('uploadProgressModal');
@@ -1137,6 +1259,10 @@ function handleFormSubmit(event) {
     xhr.open('POST', form.action, true);
     xhr.setRequestHeader('X-Requested-With', 'XMLHttpRequest');
     xhr.setRequestHeader('Accept', 'application/json');
+    const idempotencyKey = (document.getElementById('hiddenIdempotencyKey') || {}).value || '';
+    if (idempotencyKey) {
+        xhr.setRequestHeader('X-Idempotency-Key', idempotencyKey);
+    }
     xhr.upload.onprogress = event => {
         if (!event.lengthComputable) return;
         const percent = Math.min(95, Math.round((event.loaded / event.total) * 100));
@@ -1151,6 +1277,7 @@ function handleFormSubmit(event) {
             window.location.href = result.redirect || '/staff/batch/result';
             return;
         }
+        isSubmittingBatch = false;
         modal.style.display = 'none';
         submitButton.disabled = false;
         updateValidationResults(result && Array.isArray(result.files) ? result.files : [], readyFiles);
@@ -1158,6 +1285,7 @@ function handleFormSubmit(event) {
         alert((result && result.message) || 'Pengajuan gagal diproses. Silakan periksa kembali alur dan variabel PDF.');
     };
     xhr.onerror = () => {
+        isSubmittingBatch = false;
         modal.style.display = 'none';
         submitButton.disabled = false;
         readyFiles.forEach(file => {
@@ -1176,8 +1304,102 @@ function formatSize(bytes) {
     return `${Math.round(bytes / 1024)} KB`;
 }
 
+function parseFilenameStudentCandidates(fileName) {
+    const baseName = String(fileName || '').replace(/^.*[\\/]/, '').trim();
+    const extMatch = baseName.match(/^(.+)\.pdf$/i);
+    if (!extMatch) return [];
+
+    let stem = extMatch[1].trim();
+    let hasDuplicateSuffix = false;
+    const dupMatch = stem.match(/^(.*?)\s*\(\d+\)\s*$/);
+    if (dupMatch) {
+        stem = dupMatch[1].trim();
+        hasDuplicateSuffix = true;
+    }
+    if (!stem) return [];
+
+    const candidates = [];
+    const leadingMatch = stem.match(/^(\d{4,25})[\s_\-]+(.+)$/);
+    if (leadingMatch) {
+        candidates.push({ nim: leadingMatch[1], name: leadingMatch[2].trim(), hasDuplicateSuffix });
+    }
+    const trailingMatch = stem.match(/^(.+?)[\s_\-]+(\d{4,25})$/);
+    if (trailingMatch && !candidates.some(c => c.nim === trailingMatch[2])) {
+        candidates.push({ nim: trailingMatch[2], name: trailingMatch[1].trim(), hasDuplicateSuffix });
+    }
+    if (candidates.length === 0) {
+        const nimOnlyMatch = stem.match(/^(\d{4,25})$/);
+        if (nimOnlyMatch) {
+            candidates.push({ nim: nimOnlyMatch[1], name: '', hasDuplicateSuffix });
+        }
+    }
+    return candidates;
+}
+
+function matchStudentFromFilename(fileName) {
+    const candidates = parseFilenameStudentCandidates(fileName);
+    for (const candidate of candidates) {
+        const student = MASTER_STUDENTS.find(entry => String(entry.nim_nip) === candidate.nim);
+        if (!student) continue;
+        const normalizedCandidate = normalizeStudentName(candidate.name);
+        const normalizedStudent = normalizeStudentName(student.name);
+        const isExact = !candidate.hasDuplicateSuffix
+            && normalizedCandidate !== ''
+            && normalizedCandidate === normalizedStudent;
+        return {
+            student,
+            exact: isExact,
+            warning: isExact
+                ? ''
+                : 'NIM cocok, tetapi nama pada berkas tidak identik 100% dengan data terdaftar. Periksa atau ubah pemohon jika perlu.'
+        };
+    }
+
+    // Fallback berbasis NIM aktif aktual dari MASTER_STUDENTS (mendukung panjang NIM apa pun atau alfanumerik)
+    const baseName = String(fileName || '').replace(/^.*[\\/]/, '').trim();
+    const extMatch = baseName.match(/^(.+)\.pdf$/i);
+    if (!extMatch) return null;
+    let stem = extMatch[1].trim();
+    let hasDuplicateSuffix = false;
+    const dupMatch = stem.match(/^(.*?)\s*\(\d+\)\s*$/);
+    if (dupMatch) {
+        stem = dupMatch[1].trim();
+        hasDuplicateSuffix = true;
+    }
+    for (const student of MASTER_STUDENTS) {
+        const targetNim = String(student.nim_nip || '').trim();
+        if (!targetNim) continue;
+        const escaped = targetNim.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        let matchedName = null;
+        const lead = stem.match(new RegExp(`^${escaped}[\\s_\\-]+(.+)$`, 'i'));
+        const trail = !lead ? stem.match(new RegExp(`^(.+?)[\\s_\\-]+${escaped}$`, 'i')) : null;
+        if (lead) {
+            matchedName = lead[1].trim();
+        } else if (trail) {
+            matchedName = trail[1].trim();
+        } else if (stem.toLowerCase() === targetNim.toLowerCase()) {
+            matchedName = '';
+        }
+        if (matchedName !== null) {
+            const normalizedCandidate = normalizeStudentName(matchedName);
+            const normalizedStudent = normalizeStudentName(student.name);
+            const isExact = !hasDuplicateSuffix
+                && normalizedCandidate !== ''
+                && normalizedCandidate === normalizedStudent;
+            return {
+                student,
+                exact: isExact,
+                warning: isExact
+                    ? ''
+                    : 'NIM cocok, tetapi nama pada berkas tidak identik 100% dengan data terdaftar. Periksa atau ubah pemohon jika perlu.'
+            };
+        }
+    }
+    return null;
+}
+
 function normalizeStudentName(name) {
-    return String(name || '').replace(/_/g, ' ').trim().replace(/\s+/g, ' ').toLowerCase();
+    return String(name || '').replace(/[_\-]+/g, ' ').trim().replace(/\s+/g, ' ').toLowerCase();
 }
 
 function escapeHtml(value) {

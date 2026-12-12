@@ -38,14 +38,40 @@ class NotificationController extends Controller {
 
     private function resolveTargetUrl(array $notification, string $role, int $userId): ?string {
         $docId = (int) ($notification['document_id'] ?? 0);
+        $title = trim((string) ($notification['title'] ?? ''));
+        $message = trim((string) ($notification['message'] ?? ''));
+        $notificationSummary = trim($title . ' ' . $message);
+        $linkedTicketId = (int) ($notification['linked_ticket_id'] ?? 0);
+
+        if ($linkedTicketId <= 0 && $message !== '' && preg_match('/\b((?:REQ|PRM)-[A-Z0-9-]+)\b/i', $message, $m) === 1) {
+            $linkedTicketId = $this->model->findTicketIdByCode(
+                (string) $m[1],
+                $role === 'dosen' ? $userId : null
+            );
+        }
+
+        $isTicketNotification = $linkedTicketId > 0
+            || ($notificationSummary !== '' && preg_match('/permintaan surat|tiket permintaan|permohonan surat dinas/i', $notificationSummary) === 1);
+
         if ($docId <= 0) {
-            $notificationSummary = trim((string) (($notification['title'] ?? '') . ' ' . ($notification['message'] ?? '')));
             if ($notificationSummary !== '' && preg_match('/\bpin\b/i', $notificationSummary) === 1) {
                 if ($role === 'dosen') {
                     return base_url('/dosen/pengaturan/keamanan-pin');
                 }
                 if ($role === 'mahasiswa') {
                     return base_url('/settings/pin');
+                }
+            }
+            if ($isTicketNotification) {
+                if ($role === 'dosen') {
+                    return $linkedTicketId > 0
+                        ? base_url('/dosen/minta-surat/' . $linkedTicketId)
+                        : base_url('/dosen/minta-surat');
+                }
+                if ($role === 'staff_tu') {
+                    return $linkedTicketId > 0
+                        ? base_url('/staff/permintaan-dosen/' . $linkedTicketId)
+                        : base_url('/staff/permintaan-dosen');
                 }
             }
             return null;
@@ -64,7 +90,18 @@ class NotificationController extends Controller {
         }
 
         if ($role === 'dosen') {
-            return base_url('/dosen/perlu-tindakan/dokumen/' . $docId);
+            $docStatus = (string) ($notification['document_status'] ?? '');
+            $hasPendingStep = !empty($notification['has_pending_step']);
+
+            if ($hasPendingStep && in_array($docStatus, ['in_verification', 'waiting_signature'], true)) {
+                return base_url('/dosen/perlu-tindakan/dokumen/' . $docId);
+            }
+            if ($isTicketNotification) {
+                return $linkedTicketId > 0
+                    ? base_url('/dosen/minta-surat/' . $linkedTicketId)
+                    : base_url('/dosen/minta-surat');
+            }
+            return base_url('/dosen/riwayat');
         }
 
         return null;
@@ -85,7 +122,12 @@ class NotificationController extends Controller {
         $rawNotifications = $this->model->getRecentByUser($userId, $limit);
         $notifications = array_map(function (array $item) use ($role, $userId): array {
             $item['target_url'] = $this->resolveTargetUrl($item, $role, $userId);
-            unset($item['document_created_by']);
+            unset(
+                $item['document_created_by'],
+                $item['document_status'],
+                $item['has_pending_step'],
+                $item['linked_ticket_id']
+            );
             return $item;
         }, $rawNotifications);
         $unreadCount = $this->model->getUnreadCount($userId);

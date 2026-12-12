@@ -11,8 +11,8 @@ $errors         = $errors         ?? [];
 $oldInput       = $oldInput       ?? [];
 
 $isDocTypeSelected = !empty($selectedType);
-$isDirectDosen     = $isDocTypeSelected && ($selectedType['category'] ?? '') === 'langsung_dosen';
-$isPejabat         = $isDocTypeSelected && ($selectedType['category'] ?? '') === 'pejabat';
+$isDirectDosen     = $isDocTypeSelected && \App\Models\DocumentType::isDirectToDosen($selectedType);
+$isPejabat         = $isDocTypeSelected && !$isDirectDosen && ($selectedType['category'] ?? '') === 'pejabat';
 $reviewScope       = (string) ($selectedType['review_scope'] ?? ($isDirectDosen ? 'dosen' : 'prodi'));
 $ownerUnitName     = (string) ($selectedType['academic_unit_name'] ?? '');
 $routeDescription  = match ($reviewScope) {

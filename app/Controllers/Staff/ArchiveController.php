@@ -21,6 +21,7 @@ use DateTimeZone;
  * - POV: ARSIP SURAT - EMPTY
  */
 class ArchiveController extends Controller {
+    private const MAX_INT32 = 2147483647;
     private Archive $archiveModel;
     private StaffSubmission $staffSubmissionModel;
 
@@ -97,9 +98,7 @@ class ArchiveController extends Controller {
         $perPage = 10;
 
         $docTypeUnitIds = (array) ($unitScope['doc_type_unit_ids'] ?? []);
-        $documentTypes = $docTypeUnitIds !== []
-            ? $this->staffSubmissionModel->documentTypes($docTypeUnitIds)
-            : [];
+        $documentTypes = $this->archiveModel->getFilterDocumentTypes($docTypeUnitIds, $unitScope);
         $prodiOptions = $isJurusan
             ? $this->archiveModel->getActiveProdiByJurusan((int) ($unitScope['jurusan_id'] ?? 0))
             : [];
@@ -157,6 +156,15 @@ class ArchiveController extends Controller {
     public function drawer(Request $request, Response $response, string $id): void {
         $user = $this->requireAuthenticatedRole($request, $response, 'staff_tu');
         if ($user === null) {
+            return;
+        }
+
+        if (!ctype_digit($id) || (int) $id <= 0 || (int) $id > self::MAX_INT32) {
+            $response->json([
+                'success' => false,
+                'message' => 'Dokumen arsip tidak ditemukan.',
+                'data'    => null,
+            ], 404);
             return;
         }
 

@@ -166,8 +166,8 @@ PHP, '.tmp_t06_dosen_layout_');
             $this->assertTrue($docTypeId > 0, 'Tabel document_types kosong.');
 
             $stmtDoc = $this->db->prepare("
-                INSERT INTO documents (submission_code, title, document_type_id, created_by, applicant_user_id, status, file_path, created_at, updated_at)
-                VALUES (:code, :title, :doc_type_id, 1, 1, 'waiting_signature', 'uploads/documents/test_notif_dosen.pdf', NOW(), NOW())
+                INSERT INTO documents (submission_code, title, document_type_id, created_by, applicant_user_id, status, current_step, file_path, created_at, updated_at)
+                VALUES (:code, :title, :doc_type_id, 1, 1, 'waiting_signature', 1, 'uploads/documents/test_notif_dosen.pdf', NOW(), NOW())
                 RETURNING id
             ");
             $stmtDoc->execute([
@@ -176,6 +176,14 @@ PHP, '.tmp_t06_dosen_layout_');
                 'doc_type_id' => $docTypeId,
             ]);
             $createdDocId = (int) $stmtDoc->fetchColumn();
+
+            $this->db->prepare("
+                INSERT INTO document_approval_steps (document_id, step_order, approver_user_id, role_type, role_label, action_type, status, created_at)
+                VALUES (:doc_id, 1, :uid, 'penandatangan', 'Kaprodi', 'sign', 'pending', NOW())
+            ")->execute([
+                'doc_id' => $createdDocId,
+                'uid'    => $dosenUserId,
+            ]);
 
             $docNotifId = $notifModel->createNotification(
                 $dosenUserId,

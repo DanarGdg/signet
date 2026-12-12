@@ -74,6 +74,10 @@ if (!empty($submission['final'])) {
 
             <?php if ($isDalamProses): ?>
                 <?php if ($isCreator): ?>
+                    <a href="<?= base_url('/staff/queue/detail/' . (int) ($submission['id'] ?? 0)) ?>" class="spd-btn spd-btn--outline-teal">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="16 3 21 3 21 8"/><line x1="4" y1="20" x2="21" y2="3"/><polyline points="21 16 21 21 16 21"/></svg>
+                        <span>Ubah Alur</span>
+                    </a>
                     <!-- Membuka modal "Tarik pengajuan" (lihat di bawah). Form-nya ada di dalam modal. -->
                     <button type="button" class="spd-btn spd-btn--danger" onclick="openModal('modal-tarik-pengajuan')">
                         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M15 9l-6 6M9 9l6 6"/></svg>
@@ -141,9 +145,10 @@ if (!empty($submission['final'])) {
                 (string) ($submission['file']['name'] ?? 'dokumen.pdf'),
                 (string) ($submission['file']['size'] ?? '0 KB'),
                 static fn(array $opt, bool $isPartial, int $vNo): array => [
-                    'open_url' => $isPartial
+                    'open_url'   => $isPartial
                         ? base_url('/documents/preview/' . $spdDocId)
                         : base_url('/documents/preview/' . $spdDocId . '?v=' . $vNo),
+                    'page_count' => (int) ($opt['page_count'] ?? ($submission['file']['page_count'] ?? 1)),
                 ]
             );
         ?>
@@ -194,6 +199,10 @@ if (!empty($submission['final'])) {
                 if (downloadBtn && meta.download_url) downloadBtn.href = meta.download_url;
                 const infoEl = document.getElementById('spdPreviewFileInfo');
                 if (infoEl && meta.info) infoEl.textContent = meta.info;
+                const pagerEl = document.getElementById('spdPageCounter');
+                if (pagerEl && meta.page_count) {
+                    pagerEl.textContent = 'Halaman 1 dari ' + meta.page_count;
+                }
             }
             </script>
             <?php endif; ?>
@@ -208,7 +217,7 @@ if (!empty($submission['final'])) {
                     <span>Diisi Sistem</span>
                 </div>
                 <div class="spd-pager">
-                    <span>Halaman 1 dari 1</span>
+                    <span id="spdPageCounter">Halaman 1 dari <?= max(1, (int) ($submission['file']['page_count'] ?? 1)) ?></span>
                     <div class="spd-zoom" aria-label="Kontrol zoom pratinjau PDF">
                         <button type="button" id="spdZoomOut" class="spd-zoom-btn" aria-label="Perkecil zoom">−</button>
                         <span id="spdZoomLabel">100%</span>

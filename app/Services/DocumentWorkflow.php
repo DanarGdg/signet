@@ -233,8 +233,16 @@ class DocumentWorkflow {
             }
 
             // Identifikasi unit Prodi dan Jurusan pemohon untuk resolusi rute & notifikasi akurat
-            $applicantUnits = self::resolveApplicantAcademicUnits($db, $documentData);
+            $applicantUnits = self::resolveApplicantAcademicUnits($db, array_merge($documentData, [
+                'applicant_type'             => $applicantType,
+                'applicant_user_id'          => $applicantUserId,
+                'created_by'                 => $createdBy,
+                'applicant_academic_unit_id' => $academicUnitId,
+            ]));
             $prodiId = $applicantUnits['prodi_id'];
+            $targetStaffUnitId = $prodiId > 0
+                ? $prodiId
+                : ($applicantUnits['jurusan_id'] > 0 ? $applicantUnits['jurusan_id'] : (int) ($academicUnitId ?? 0));
 
             // Persistensi langkah Staff TU (step_order = 0) sejak pengajuan untuk jalur pejabat (prodi/jurusan)
             if ($hasStaffTuStep) {
@@ -281,7 +289,7 @@ class DocumentWorkflow {
 
             // 4. Notifikasi
             if ($status === 'checking_staff') {
-                $staffUserIds = self::resolveStaffRecipientsFromDb($db, $typeId, $prodiId);
+                $staffUserIds = self::resolveStaffRecipientsFromDb($db, $typeId, $targetStaffUnitId);
 
                 // Kirim notifikasi ke penerima yang relevan tanpa duplikasi
                 $stmtNotif = $db->prepare("
@@ -436,7 +444,12 @@ class DocumentWorkflow {
             WHERE st.academic_unit_id = :unit_id
               AND (
                   st.service_category = :service_category
-                  OR (:allow_legacy_prodi = 1 AND (st.service_category IS NULL OR st.service_category = ''))
+                  OR (:allow_keuangan = 1 AND st.service_category = 'Admin Keuangan')
+                  OR (:allow_legacy_prodi = 1 AND (
+                      st.service_category IS NULL
+                      OR st.service_category = ''
+                      OR LOWER(st.service_category) LIKE 'layanan akademik%'
+                  ))
               )
               AND u.role = 'staff_tu'
               AND u.is_active = 1
@@ -451,19 +464,27 @@ class DocumentWorkflow {
                   st.user_id IS NULL
                   OR (st.academic_unit_id = au.id AND (
                       st.service_category = :admin_service_category
-                      OR (:allow_legacy_admin_prodi = 1 AND (st.service_category IS NULL OR st.service_category = ''))
+                      OR (:allow_keuangan_admin = 1 AND st.service_category = 'Admin Keuangan')
+                      OR (:allow_legacy_admin_prodi = 1 AND (
+                          st.service_category IS NULL
+                          OR st.service_category = ''
+                          OR LOWER(st.service_category) LIKE 'layanan akademik%'
+                      ))
                   ))
               )
               AND u.role = 'staff_tu'
               AND u.is_active = 1
         ");
         $allowLegacyProdi = $serviceCategory === 'Admin Prodi' ? 1 : 0;
+        $allowKeuangan = $serviceCategory === 'Admin Jurusan' ? 1 : 0;
         $stmt->execute([
-            'unit_id' => $academicUnitId,
-            'service_category' => $serviceCategory,
-            'allow_legacy_prodi' => $allowLegacyProdi,
-            'unit_id_admin' => $academicUnitId,
-            'admin_service_category' => $serviceCategory,
+            'unit_id'                  => $academicUnitId,
+            'service_category'         => $serviceCategory,
+            'allow_keuangan'           => $allowKeuangan,
+            'allow_legacy_prodi'       => $allowLegacyProdi,
+            'unit_id_admin'            => $academicUnitId,
+            'admin_service_category'   => $serviceCategory,
+            'allow_keuangan_admin'     => $allowKeuangan,
             'allow_legacy_admin_prodi' => $allowLegacyProdi,
         ]);
         return array_map('intval', $stmt->fetchAll(PDO::FETCH_COLUMN));
@@ -533,10 +554,38 @@ class DocumentWorkflow {
      */
     private static function resolveApplicantAcademicUnits(PDO $db, array $document): array {
         $unitId = (int) ($document['applicant_academic_unit_id'] ?? 0);
-        if ($unitId <= 0 && !empty($document['applicant_user_id'])) {
-            $stmt = $db->prepare("SELECT academic_unit_id FROM students WHERE user_id = :uid LIMIT 1");
-            $stmt->execute(['uid' => (int) $document['applicant_user_id']]);
-            $unitId = (int) $stmt->fetchColumn();
+        if ($unitId <= 0) {
+            $applicantType = strtolower(trim((string) ($document['applicant_type'] ?? '')));
+            $applicantUid = (int) ($document['applicant_user_id'] ?? 0);
+            $createdBy = (int) ($document['created_by'] ?? 0);
+
+            $lookupUnit = static function (string $table, int $uid) use ($db): int {
+                if ($uid <= 0) {
+                    return 0;
+                }
+                $stmt = $db->prepare("SELECT academic_unit_id FROM {$table} WHERE user_id = :uid LIMIT 1");
+                $stmt->execute(['uid' => $uid]);
+                return (int) $stmt->fetchColumn();
+            };
+
+            if ($applicantType === 'mahasiswa') {
+                $unitId = $lookupUnit('students', $applicantUid);
+            } elseif ($applicantType === 'dosen') {
+                $unitId = $lookupUnit('lecturers', $applicantUid);
+            } elseif ($applicantType === 'unit_internal') {
+                $unitId = $lookupUnit('staff', $applicantUid > 0 ? $applicantUid : $createdBy);
+                if ($unitId <= 0 && $createdBy > 0 && $createdBy !== $applicantUid) {
+                    $unitId = $lookupUnit('staff', $createdBy);
+                }
+            } else {
+                $unitId = $lookupUnit('students', $applicantUid);
+                if ($unitId <= 0) {
+                    $unitId = $lookupUnit('lecturers', $applicantUid);
+                }
+                if ($unitId <= 0) {
+                    $unitId = $lookupUnit('staff', $applicantUid > 0 ? $applicantUid : $createdBy);
+                }
+            }
         }
 
         if ($unitId <= 0) {
@@ -894,14 +943,30 @@ class DocumentWorkflow {
             ]);
 
             // Notifikasi ke verifikator / penandatangan langkah 1
-            if ($step1 && !empty($step1['approver_user_id'])) {
+            $step1ApproverUid = ($step1 && !empty($step1['approver_user_id'])) ? (int) $step1['approver_user_id'] : 0;
+            if ($step1ApproverUid > 0) {
                 $stmtNotif = $db->prepare("
                     INSERT INTO notifications (user_id, document_id, title, message, created_at)
                     VALUES (:uid, :doc_id, 'Dokumen Masuk', 'Dokumen diteruskan oleh Staff TU ke antrean Anda', NOW())
                 ");
                 $stmtNotif->execute([
-                    'uid'    => (int) $step1['approver_user_id'],
+                    'uid'    => $step1ApproverUid,
                     'doc_id' => $documentId,
+                ]);
+            }
+
+            // Notifikasi ke Subjek Pemohon bahwa pengajuan telah diteruskan oleh Staff TU
+            $applicantUid = (int) ($doc['applicant_user_id'] ?? 0);
+            if ($applicantUid > 0 && $applicantUid !== $staffUserId && $applicantUid !== $step1ApproverUid) {
+                $docCode = (string) ($doc['submission_code'] ?? ('#' . $documentId));
+                $stmtNotifApp = $db->prepare("
+                    INSERT INTO notifications (user_id, document_id, title, message, created_at)
+                    VALUES (:uid, :doc_id, 'Dokumen Diteruskan ke Pejabat', :msg, NOW())
+                ");
+                $stmtNotifApp->execute([
+                    'uid'    => $applicantUid,
+                    'doc_id' => $documentId,
+                    'msg'    => "Pengajuan dokumen {$docCode} telah diperiksa Staff TU dan diteruskan ke tahap persetujuan pejabat.",
                 ]);
             }
 
@@ -1111,6 +1176,10 @@ class DocumentWorkflow {
             if (!$doc) {
                 throw new \InvalidArgumentException("Dokumen ID {$documentId} tidak ditemukan.");
             }
+            $docStatus = (string) ($doc['status'] ?? '');
+            if (!in_array($docStatus, ['in_verification', 'waiting_signature'], true)) {
+                throw new \RuntimeException("Dokumen berstatus '{$docStatus}' tidak dapat disetujui pada tahap verifikasi.");
+            }
 
             self::resolvePendingApprovalUsers($db, $doc);
 
@@ -1125,6 +1194,18 @@ class DocumentWorkflow {
 
             if (!$step) {
                 throw new \InvalidArgumentException("Langkah persetujuan urutan {$stepOrder} tidak ditemukan.");
+            }
+            if (($step['status'] ?? '') !== 'pending') {
+                throw new \RuntimeException("Langkah persetujuan urutan {$stepOrder} sudah diproses (status: {$step['status']}).");
+            }
+            if ((int) ($step['step_order'] ?? 0) !== (int) ($doc['current_step'] ?? 0)) {
+                throw new \RuntimeException("Langkah persetujuan urutan {$stepOrder} tidak sesuai dengan langkah aktif dokumen ({$doc['current_step']}).");
+            }
+            if ((int) ($step['approver_user_id'] ?? 0) !== $approverUserId) {
+                throw new \RuntimeException("Anda tidak berwenang menyetujui langkah persetujuan urutan {$stepOrder}.");
+            }
+            if (($step['action_type'] ?? '') !== 'verify') {
+                throw new \RuntimeException("Langkah urutan {$stepOrder} bukan tahap verifikasi/ACC (tipe: {$step['action_type']}).");
             }
 
             // Mutasi status tahapan
@@ -1176,15 +1257,8 @@ class DocumentWorkflow {
                     ]);
                 }
             } else {
-                // Tidak ada langkah berikutnya
-                $updDoc = $db->prepare("
-                    UPDATE documents
-                    SET status = 'signed', updated_at = NOW()
-                    WHERE id = :id
-                ");
-                $updDoc->execute(['id' => $documentId]);
-
-                self::completeLinkedLecturerRequests($db, $documentId, $doc, null, null);
+                // Tidak boleh memfinalisasi dokumen ke 'signed' tanpa tahap tanda tangan digital
+                throw new \RuntimeException('Dokumen tidak dapat difinalisasi ke status signed tanpa tahap tanda tangan digital.');
             }
 
             // Audit Log
@@ -1424,6 +1498,10 @@ class DocumentWorkflow {
             if (!$doc) {
                 throw new \InvalidArgumentException("Dokumen ID {$documentId} tidak ditemukan.");
             }
+            $docStatus = (string) ($doc['status'] ?? '');
+            if (!in_array($docStatus, ['waiting_signature', 'in_verification'], true)) {
+                throw new \RuntimeException("Dokumen berstatus '{$docStatus}' tidak dapat ditandatangani.");
+            }
 
             self::resolvePendingApprovalUsers($db, $doc);
 
@@ -1437,6 +1515,18 @@ class DocumentWorkflow {
 
             if (!$step) {
                 throw new \InvalidArgumentException("Langkah persetujuan urutan {$stepOrder} tidak ditemukan.");
+            }
+            if (($step['status'] ?? '') !== 'pending') {
+                throw new \RuntimeException("Langkah tanda tangan urutan {$stepOrder} sudah diproses (status: {$step['status']}).");
+            }
+            if ((int) ($step['step_order'] ?? 0) !== (int) ($doc['current_step'] ?? 0)) {
+                throw new \RuntimeException("Langkah tanda tangan urutan {$stepOrder} tidak sesuai dengan langkah aktif dokumen ({$doc['current_step']}).");
+            }
+            if ((int) ($step['approver_user_id'] ?? 0) !== $signerUserId) {
+                throw new \RuntimeException("Anda tidak berwenang menandatangani langkah urutan {$stepOrder}.");
+            }
+            if (($step['action_type'] ?? '') !== 'sign') {
+                throw new \RuntimeException("Langkah urutan {$stepOrder} bukan tahap tanda tangan (tipe: {$step['action_type']}).");
             }
 
             \App\Models\DocumentType::assertValidSignatureMarker(
@@ -1529,6 +1619,23 @@ class DocumentWorkflow {
                     'fpath'     => $workingFilePath,
                     'id'        => $documentId,
                 ]);
+
+                // Notifikasi ke approver / penandatangan langkah berikutnya setelah tanda tangan tahap antara
+                if (!empty($nextStep['approver_user_id'])) {
+                    $isNextSign = (($nextStep['action_type'] ?? '') === 'sign');
+                    $stmtNextNotif = $db->prepare("
+                        INSERT INTO notifications (user_id, document_id, title, message, created_at)
+                        VALUES (:uid, :doc_id, :title, :msg, NOW())
+                    ");
+                    $stmtNextNotif->execute([
+                        'uid'    => (int) $nextStep['approver_user_id'],
+                        'doc_id' => $documentId,
+                        'title'  => $isNextSign ? 'Dokumen Perlu Ditandatangani' : 'Dokumen Perlu Tindakan',
+                        'msg'    => $isNextSign
+                            ? 'Dokumen telah ditandatangani tahap sebelumnya dan menunggu tanda tangan Anda.'
+                            : 'Dokumen melangkah ke antrean verifikasi Anda.',
+                    ]);
+                }
             } else {
                 // TAHAPAN FINAL: Alokasi nomor surat jika jenis dokumen mewajibkannya (ADR 0004)
                 if ((int)$doc['requires_letter_number'] === 1) {
@@ -1616,19 +1723,31 @@ class DocumentWorkflow {
                     'id'      => $documentId,
                 ]);
 
-                // Notifikasi ke pemohon bahwa dokumen selesai disahkan
-                $targetUserId = (int) ($doc['applicant_user_id'] ?: $doc['created_by']);
+                // Notifikasi terdeduplikasi ke Subjek Pemohon dan Staff TU pembuat dokumen bahwa surat selesai disahkan
+                $applicantUid = (int) ($doc['applicant_user_id'] ?? 0);
+                $creatorUid = (int) ($doc['created_by'] ?? 0);
+                $finalRecipients = array_values(array_unique(array_filter(
+                    [$applicantUid, $creatorUid],
+                    static fn(int $uid): bool => $uid > 0
+                )));
+
                 $stmtNotif = $db->prepare("
                     INSERT INTO notifications (user_id, document_id, title, message, created_at)
-                    VALUES (:uid, :doc_id, 'Dokumen Telah Ditandatangani', 'Surat Anda telah selesai disahkan dan siap diunduh.', NOW())
+                    VALUES (:uid, :doc_id, 'Dokumen Telah Ditandatangani', :msg, NOW())
                 ");
-                $stmtNotif->execute([
-                    'uid'    => $targetUserId,
-                    'doc_id' => $documentId,
-                ]);
+                foreach ($finalRecipients as $recipientUid) {
+                    $msg = ($recipientUid === $creatorUid && $creatorUid !== $applicantUid)
+                        ? 'Surat yang Anda ajukan telah selesai disahkan dan siap diunduh.'
+                        : 'Surat Anda telah selesai disahkan dan siap diunduh.';
+                    $stmtNotif->execute([
+                        'uid'    => $recipientUid,
+                        'doc_id' => $documentId,
+                        'msg'    => $msg,
+                    ]);
+                }
 
                 // Sinkronisasi proaktif status Tiket Permintaan Dosen tertaut ke 'selesai' (ADR-0007)
-                self::completeLinkedLecturerRequests($db, $documentId, $doc, $allocatedLetterNumber, $targetUserId);
+                self::completeLinkedLecturerRequests($db, $documentId, $doc, $allocatedLetterNumber, $finalRecipients);
             }
 
             // Audit Log
@@ -1675,8 +1794,8 @@ class DocumentWorkflow {
         $isNested = $db->inTransaction();
         if (!$isNested) {
             $db->beginTransaction();
-            $db->exec("SELECT set_config('signet.audit_logged', '1', true)");
         }
+        $db->exec("SELECT set_config('signet.audit_logged', '1', true)");
 
         try {
             // Verifikasi PIN keamanan (ADR 0005)
@@ -1890,16 +2009,8 @@ class DocumentWorkflow {
                 'id'     => $documentId,
             ]);
 
-            // Batalkan seluruh tahapan persetujuan yang masih pending (termasuk langkah dosen)
-            $updStep = $db->prepare("
-                UPDATE document_approval_steps
-                SET status = 'rejected', rejection_reason = :reason, action_at = NOW(), updated_at = NOW()
-                WHERE document_id = :id AND status = 'pending'
-            ");
-            $updStep->execute([
-                'reason' => $reason,
-                'id'     => $documentId,
-            ]);
+            // Langkah persetujuan yang belum tercapai dibiarkan berstatus 'pending' (tidak diubah ke 'rejected')
+            // agar /dosen/riwayat tidak mencatat penolakan palsu; status dokumen 'withdrawn' menghentikan alur.
 
             // Kirim notifikasi in-app ke pejabat aktif yang sedang memproses dokumen
             $uniqueRecipients = array_values(array_filter(
@@ -2046,13 +2157,16 @@ class DocumentWorkflow {
         }
 
         $applicantUserId = (int) ($doc['applicant_user_id'] ?? 0);
-        if ($applicantUserId > 0) {
+        $createdBy = (int) ($doc['created_by'] ?? 0);
+        if ($applicantUserId > 0 || $createdBy > 0) {
             $units = self::resolveApplicantAcademicUnits($db, [
                 'applicant_type'    => (string) ($doc['applicant_type'] ?? ''),
                 'applicant_user_id' => $applicantUserId,
+                'created_by'        => $createdBy,
             ]);
-            if (!empty($units[0])) {
-                return (int) $units[0];
+            $resolvedUnitId = (int) (($units['prodi_id'] ?? 0) ?: ($units['jurusan_id'] ?? 0));
+            if ($resolvedUnitId > 0) {
+                return $resolvedUnitId;
             }
         }
 
@@ -2108,8 +2222,11 @@ class DocumentWorkflow {
         int $documentId,
         array $doc,
         ?string $letterNumber = null,
-        ?int $alreadyNotifiedUserId = null
+        int|array|null $alreadyNotifiedUserIds = null
     ): void {
+        $notifiedList = is_array($alreadyNotifiedUserIds)
+            ? array_map('intval', $alreadyNotifiedUserIds)
+            : ($alreadyNotifiedUserIds !== null ? [(int) $alreadyNotifiedUserIds] : []);
         $stmtTickets = $db->prepare("
             SELECT id, request_code, title, requester_id, status
             FROM permintaan_dosen
@@ -2148,7 +2265,7 @@ class DocumentWorkflow {
             $stmtUpdate->execute(['ticket_id' => (int) $ticket['id']]);
             if ($stmtUpdate->rowCount() > 0) {
                 $requesterId = (int) ($ticket['requester_id'] ?? 0);
-                if ($requesterId > 0 && $requesterId !== $alreadyNotifiedUserId) {
+                if ($requesterId > 0 && !in_array($requesterId, $notifiedList, true)) {
                     $stmtNotif->execute([
                         'uid'    => $requesterId,
                         'doc_id' => $documentId,

@@ -11,6 +11,8 @@ use App\Models\DocumentTemplateVersion;
 use App\Models\DocumentType;
 use App\Models\Notification;
 use App\Models\StaffSubmission;
+use App\Models\User;
+use App\Helpers\AuditLog;
 use App\Helpers\FileUpload;
 use App\Helpers\Flash;
 
@@ -37,6 +39,7 @@ class TemplateController extends Controller {
         $perPage = 10;
 
         $unitId = $this->resolveStaffUnitId($user);
+        $isStaffKeuangan = User::isStaffKeuangan($user);
 
         $templateModel = new DocumentTemplate();
         $unitName = trim((string) ($user['unit_name'] ?? $user['academic_unit_name'] ?? ''));
@@ -44,16 +47,23 @@ class TemplateController extends Controller {
             $unitName = $templateModel->getAcademicUnitNameById($unitId) ?? '';
         }
 
-        $paginated = $templateModel->getStaffTemplatesPaginated($search, $category, $unitId, $page, $perPage);
+        $paginated = $templateModel->getStaffTemplatesPaginated($search, $category, $unitId, $page, $perPage, $isStaffKeuangan);
+
+        $eligibleDocTypes = [];
+        if (!$isStaffKeuangan && $unitId > 0) {
+            $eligibleDocTypes = $this->getEligiblePejabatDocTypes($unitId);
+        }
 
         $this->render('staff.templates.index', [
-            'title'       => 'Template Surat',
-            'breadcrumbs' => ['Template Surat' => null],
-            'templates'   => $paginated['items'],
-            'search'      => $search,
-            'category'    => $category ?? 'Semua',
-            'unitName'    => $unitName,
-            'pagination'  => [
+            'title'             => 'Template Surat',
+            'breadcrumbs'       => ['Template Surat' => null],
+            'templates'         => $paginated['items'],
+            'search'            => $search,
+            'category'          => $category ?? 'Semua',
+            'unitName'          => $unitName,
+            'canCreateTemplate' => !$isStaffKeuangan,
+            'eligibleDocTypes'  => $eligibleDocTypes,
+            'pagination'        => [
                 'page'        => $paginated['page'],
                 'per_page'    => $paginated['per_page'],
                 'total'       => $paginated['total'],
@@ -74,7 +84,8 @@ class TemplateController extends Controller {
         $template = $resolved['template'];
         $templateModel = new DocumentTemplate();
         $versions = $templateModel->getVersions($templateId);
-        $canManageTemplate = $templateModel->staffCanManageTemplate($templateId, $resolved['staff_unit_id']);
+        $isStaffKeuangan = User::isStaffKeuangan($resolved['user']);
+        $canManageTemplate = $templateModel->staffCanManageTemplate($templateId, $resolved['staff_unit_id'], $isStaffKeuangan);
 
         $this->render('staff.templates.versions', [
             'title'             => 'Riwayat Versi',
@@ -97,6 +108,10 @@ class TemplateController extends Controller {
         if ($user === null) {
             return;
         }
+        if (User::isStaffKeuangan($user)) {
+            $this->renderKeuanganReadOnlyForbidden($response);
+            return;
+        }
 
         $name = trim((string) $request->input('name', ''));
         $category = trim((string) $request->input('category', ''));
@@ -117,25 +132,28 @@ class TemplateController extends Controller {
             return;
         }
 
-        // Cari atau hubungkan ke document_type_id yang relevan dalam lingkup unit/jurusan Staff TU
-        $docTypeModel = new DocumentType();
-        $scopedTypes = $docTypeModel->getActiveTypesForStaffUnit($academicUnitId);
-        if ($scopedTypes === []) {
-            Flash::set('danger', 'Belum ada jenis dokumen aktif pada unit akademik Anda untuk menautkan template ini.');
+        // Wajib pilih Jenis Dokumen (jalur pejabat) secara eksplisit dalam cakupan unit Staff TU
+        $requestedDocTypeId = (int) $request->input('document_type_id', 0);
+        if ($requestedDocTypeId <= 0) {
+            Flash::set('danger', 'Jenis dokumen wajib dipilih sebelum menyimpan template surat.');
             $this->redirect('/staff/templates');
             return;
         }
 
-        $docTypeId = 0;
-        foreach ($scopedTypes as $dt) {
-            if (stripos((string) $dt['name'], $name) !== false || stripos($name, (string) $dt['name']) !== false) {
-                $docTypeId = (int) $dt['id'];
+        $eligibleTypes = $this->getEligiblePejabatDocTypes($academicUnitId);
+        $selectedDocType = null;
+        foreach ($eligibleTypes as $dt) {
+            if ((int) ($dt['id'] ?? 0) === $requestedDocTypeId) {
+                $selectedDocType = $dt;
                 break;
             }
         }
-        if ($docTypeId <= 0) {
-            $docTypeId = (int) $scopedTypes[0]['id'];
+        if ($selectedDocType === null) {
+            Flash::set('danger', 'Jenis dokumen tidak valid atau berada di luar cakupan unit akademik Anda.');
+            $this->redirect('/staff/templates');
+            return;
         }
+        $docTypeId = (int) $selectedDocType['id'];
 
         $uploaded = $this->storeUploadedTemplateFile(
             '/staff/templates',
@@ -146,10 +164,22 @@ class TemplateController extends Controller {
             return;
         }
 
+        $markerError = $this->validateUploadedTemplateDocxMarkers($uploaded['rel_path'], $selectedDocType);
+        if ($markerError !== null) {
+            FileUpload::deleteStoredFile($uploaded['rel_path']);
+            Flash::set('danger', $markerError);
+            $this->redirect('/staff/templates');
+            return;
+        }
+
+        if ($categoryLabel === null && !empty($selectedDocType['category_badge'])) {
+            $categoryLabel = DocumentTemplate::resolveExplicitCategoryBadge((string) $selectedDocType['category_badge']);
+        }
+
         $systemPlaceholders = FileUpload::extractDocxPlaceholdersJson($uploaded['rel_path']);
         $templateModel = new DocumentTemplate();
         try {
-            $templateModel->createTemplate([
+            $newTemplateId = $templateModel->createTemplate([
                 'document_type_id'    => $docTypeId,
                 'academic_unit_id'    => $academicUnitId,
                 'name'                => $name,
@@ -169,6 +199,22 @@ class TemplateController extends Controller {
             $this->redirect('/staff/templates');
             return;
         }
+
+        AuditLog::log(
+            'CREATE_TEMPLATE',
+            "Menambahkan template surat baru: {$name} (v1.0)",
+            null,
+            $userId,
+            $academicUnitId,
+            [
+                'subtab'           => 'template',
+                'template_id'      => $newTemplateId,
+                'document_type_id' => $docTypeId,
+                'name'             => $name,
+                'version'          => 'v1.0',
+                'file_name'        => $uploaded['file_name'],
+            ]
+        );
 
         if ((string) $request->input('notify_staff', '') === '1') {
             $this->notifyTemplateScopeStaff(
@@ -215,6 +261,20 @@ class TemplateController extends Controller {
             return;
         }
 
+        $docTypeId = (int) ($template['document_type_id'] ?? 0);
+        if ($docTypeId > 0) {
+            $docType = (new DocumentType())->find($docTypeId);
+            if (is_array($docType)) {
+                $markerError = $this->validateUploadedTemplateDocxMarkers($uploaded['rel_path'], $docType);
+                if ($markerError !== null) {
+                    FileUpload::deleteStoredFile($uploaded['rel_path']);
+                    Flash::set('danger', $markerError);
+                    $this->redirect('/staff/templates/' . $templateId . '/versions');
+                    return;
+                }
+            }
+        }
+
         $systemPlaceholders = FileUpload::extractDocxPlaceholdersJson($uploaded['rel_path']);
         $templateModel = new DocumentTemplate();
 
@@ -229,6 +289,7 @@ class TemplateController extends Controller {
                 'uploaded_by'         => $userId,
             ]);
             $savedVersionString = $created['version_string'];
+            $savedVersionId = (int) $created['version_id'];
         } catch (\Throwable $e) {
             FileUpload::deleteStoredFile($uploaded['rel_path']);
             error_log('[TemplateController::uploadVersion] ' . $e->getMessage());
@@ -236,6 +297,26 @@ class TemplateController extends Controller {
             $this->redirect('/staff/templates/' . $templateId . '/versions');
             return;
         }
+
+        $auditUnitId = !empty($template['academic_unit_id'])
+            ? (int) $template['academic_unit_id']
+            : (int) $resolved['staff_unit_id'];
+        $tplDisplayName = trim((string) ($template['name'] ?? 'Template Surat'));
+        AuditLog::log(
+            'UPLOAD_TEMPLATE_VERSION',
+            "Mengunggah versi baru template surat \"{$tplDisplayName}\" ({$savedVersionString})",
+            null,
+            $userId,
+            $auditUnitId ?: null,
+            [
+                'subtab'         => 'template',
+                'template_id'    => $templateId,
+                'version_id'     => $savedVersionId,
+                'version_string' => $savedVersionString,
+                'file_name'      => $uploaded['file_name'],
+                'change_notes'   => $notes,
+            ]
+        );
 
         if ((string) $request->input('notify_staff', '') === '1') {
             $notifyUnitId = !empty($template['academic_unit_id'])
@@ -276,6 +357,25 @@ class TemplateController extends Controller {
         $success = $templateModel->activateVersion($templateId, $verId);
 
         if ($success) {
+            $verRow = (new DocumentTemplateVersion())->findById($verId);
+            $verLabel = (string) ($verRow['version_string'] ?? ('#' . $verId));
+            $tplName = trim((string) ($resolved['template']['name'] ?? 'Template Surat'));
+            $auditUnitId = !empty($resolved['template']['academic_unit_id'])
+                ? (int) $resolved['template']['academic_unit_id']
+                : (int) $resolved['staff_unit_id'];
+            AuditLog::log(
+                'ACTIVATE_TEMPLATE_VERSION',
+                "Mengaktifkan versi {$verLabel} pada template surat \"{$tplName}\"",
+                null,
+                (int) ($resolved['user']['id'] ?? 0) ?: null,
+                $auditUnitId ?: null,
+                [
+                    'subtab'         => 'template',
+                    'template_id'    => $templateId,
+                    'version_id'     => $verId,
+                    'version_string' => $verLabel,
+                ]
+            );
             Flash::set('success', 'Versi berhasil diaktifkan sebagai acuan template resmi.');
         } else {
             Flash::set('danger', 'Gagal mengaktifkan versi template.');
@@ -330,6 +430,67 @@ class TemplateController extends Controller {
         $storedPath = isset($ver['file_path']) ? (string) $ver['file_path'] : null;
         $fileName = trim((string) ($ver['file_name'] ?? ''));
         $this->streamTemplateFile($response, $storedPath, $fileName, 'template-surat-v' . $versionId);
+    }
+
+    private function renderKeuanganReadOnlyForbidden(Response $response): void {
+        $response->setStatusCode(403);
+        $this->render('errors.403', [
+            'message' => 'Akses ditolak: Staff TU Keuangan hanya memiliki akses lihat dan unduh pada Template Surat.',
+        ], 'none');
+    }
+
+    /**
+     * Daftar Jenis Dokumen aktif bertipe pejabat dalam cakupan unit Staff TU untuk dropdown Tambah Template.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    private function getEligiblePejabatDocTypes(int $academicUnitId): array {
+        $docTypeModel = new DocumentType();
+        $scoped = $docTypeModel->getActiveTypesForStaffUnit($academicUnitId);
+        $eligible = [];
+        foreach ($scoped as $dt) {
+            if (DocumentType::resolveCategory($dt) !== DocumentType::CATEGORY_PEJABAT) {
+                continue;
+            }
+            $dt['category_badge'] = !empty($dt['functional_category'])
+                ? (string) $dt['functional_category']
+                : DocumentTemplate::resolveCategoryBadge((string) ($dt['name'] ?? ''), (string) ($dt['category'] ?? ''));
+            $eligible[] = $dt;
+        }
+        return $eligible;
+    }
+
+    /**
+     * Memvalidasi penanda sistem berkas .docx yang diunggah terhadap rute Jenis Dokumen terkait
+     * (kecocokan 1-ke-1 penanda {{ttd_*}} per ADR-0016 & kewajiban {{nomor_surat}} untuk jalur pejabat).
+     *
+     * @param array<string, mixed> $docType
+     */
+    private function validateUploadedTemplateDocxMarkers(string $relativePath, array $docType): ?string {
+        if (strtolower(pathinfo($relativePath, PATHINFO_EXTENSION)) !== 'docx') {
+            return null;
+        }
+        $absPath = rtrim(BASE_PATH, '/\\') . '/' . ltrim(str_replace('\\', '/', $relativePath), '/');
+        if (!is_file($absPath)) {
+            return 'Berkas template .docx tidak ditemukan untuk pemindaian penanda.';
+        }
+
+        try {
+            $sourceMarkers = FileUpload::extractDocxMarkers($absPath);
+        } catch (\InvalidArgumentException | \RuntimeException $e) {
+            return $e->getMessage();
+        }
+
+        $docTypeModel = new DocumentType();
+        $expectedSigMarkers = $docTypeModel->getExpectedSignatureMarkers($docType);
+        $isPejabat = DocumentType::resolveCategory($docType) === DocumentType::CATEGORY_PEJABAT;
+        $requireLetterNumber = $isPejabat || !empty($docType['requires_letter_number']);
+
+        return DocumentType::validateDocxMarkersAgainstRoute(
+            $sourceMarkers,
+            $expectedSigMarkers,
+            $requireLetterNumber
+        );
     }
 
     /**
@@ -390,8 +551,14 @@ class TemplateController extends Controller {
         }
 
         $staffUnitId = $this->resolveStaffUnitId($user);
+        $isStaffKeuangan = User::isStaffKeuangan($user);
+        if ($requireManage && $isStaffKeuangan) {
+            $this->renderKeuanganReadOnlyForbidden($response);
+            return null;
+        }
+
         $allowed = $requireManage
-            ? $templateModel->staffCanManageTemplate($templateId, $staffUnitId)
+            ? $templateModel->staffCanManageTemplate($templateId, $staffUnitId, $isStaffKeuangan)
             : $templateModel->staffCanAccessTemplate($templateId, $staffUnitId);
 
         if (!$allowed) {

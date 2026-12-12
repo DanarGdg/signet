@@ -31,7 +31,7 @@ $flashSuccess = \App\Helpers\Flash::get('success');
 $flashError = \App\Helpers\Flash::get('error');
 
 $statusTone = $isAcc ? 'acc' : ($isStudent ? 'mhs' : 'ttd');
-$roleLabel = $doc['role'] ?? ($isStudent ? 'Dosen' : 'Kaprodi TI');
+$roleLabel = !empty($doc['role']) ? (string) $doc['role'] : (!empty($doc['reviewer']) ? (string) $doc['reviewer'] : 'Dosen');
 $signerName = is_array($user ?? null)
     ? ($user['name'] ?? 'Dosen')
     : (is_object($user ?? null) ? ($user->name ?? 'Dosen') : 'Dosen');
@@ -39,6 +39,14 @@ $signerPosition = is_array($user ?? null)
     ? ($user['lecturer_position'] ?? $user['position'] ?? ($doc['role'] ?? ''))
     : (is_object($user ?? null) ? ($user->lecturer_position ?? $user->position ?? ($doc['role'] ?? '')) : ($doc['role'] ?? ''));
 $hasPin = is_array($user ?? null) ? !empty($user['pin_hash']) : !empty($user->pin_hash ?? null);
+$userForSigCheck = is_array($user ?? null) ? $user : (is_object($user ?? null) ? (array) $user : null);
+$hasSignature = isset($hasSignature)
+    ? (bool) $hasSignature
+    : \App\Controllers\Dosen\ActionController::hasActiveSignatureSpecimen($userForSigCheck);
+$canTakeAction = array_key_exists('can_take_action', $doc)
+    ? !empty($doc['can_take_action'])
+    : (($doc['step_status'] ?? 'pending') === 'pending'
+        && !in_array((string) ($doc['raw_status'] ?? $doc['document_status'] ?? ''), ['signed', 'rejected', 'withdrawn'], true));
 ?>
 <div class="dptd-page" data-dptd-mode="<?= e($mode) ?>">
 
@@ -56,10 +64,17 @@ $hasPin = is_array($user ?? null) ? !empty($user['pin_hash']) : !empty($user->pi
         </div>
     <?php endif; ?>
 
-    <?php if (!$hasPin): ?>
+    <?php if ($canTakeAction && !$hasPin): ?>
         <div class="dptd-flash is-error" role="alert">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
             <span>PIN keamanan Anda belum diatur atau telah direset. Silakan buat PIN baru di <a href="<?= e(base_url('/dosen/pengaturan/keamanan-pin')) ?>">Pengaturan &gt; Keamanan PIN</a> sebelum menyetujui atau menandatangani dokumen.</span>
+        </div>
+    <?php endif; ?>
+
+    <?php if ($canTakeAction && !$isAcc && !$hasSignature): ?>
+        <div class="dptd-flash is-error" role="alert">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+            <span>Spesimen tanda tangan Anda belum diatur. Silakan unggah atau gambar spesimen di <a href="<?= e(base_url('/dosen/pengaturan/tanda-tangan')) ?>">Pengaturan &gt; Tanda Tangan Saya</a> sebelum menandatangani dokumen.</span>
         </div>
     <?php endif; ?>
 
@@ -267,7 +282,8 @@ $hasPin = is_array($user ?? null) ? !empty($user['pin_hash']) : !empty($user->pi
                         <div class="dptd-timeline-body">
                             <div class="dptd-timeline-header">
                                 <strong><?= e($step['label']) ?></strong>
-                                <?php if ($isActiveState): ?>
+                                <?php $isOwnStep = array_key_exists('is_current_user', $step) ? !empty($step['is_current_user']) : $isActiveState; ?>
+                                <?php if ($isOwnStep): ?>
                                     <span class="dptd-badge-you">Anda</span>
                                 <?php endif; ?>
                             </div>
@@ -299,7 +315,7 @@ $hasPin = is_array($user ?? null) ? !empty($user['pin_hash']) : !empty($user->pi
     </div>
 
     <!-- Fixed Sticky Bottom Action Bar (Frame Aside di Figma) -->
-    <?php if (($doc['step_status'] ?? 'pending') === 'pending'): ?>
+    <?php if ($canTakeAction): ?>
         <footer class="dptd-actionbar">
             <div class="dptd-actionbar-left">
                 <?php if ($isStudent): ?>
@@ -531,7 +547,7 @@ $hasPin = is_array($user ?? null) ? !empty($user['pin_hash']) : !empty($user->pi
 
             <div class="dptd-modal-info dptd-modal-info--info">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
-                <span>Dokumen dikirim ke Admin Prodi <?= e(($doc['prodi_name'] ?? '') ?: 'Teknik Informatika') ?> dan diproses sesuai alur surat resmi. Mahasiswa diberi tahu.</span>
+                <span>Dokumen dikirim ke <?= e(!empty($doc['prodi_name']) ? 'Staff TU Program Studi ' . $doc['prodi_name'] : 'Staff TU') ?> dan diproses sesuai alur surat resmi. Mahasiswa diberi tahu.</span>
             </div>
 
             <div class="dptd-modal-actions dptd-modal-actions--bordered">
@@ -576,7 +592,8 @@ $hasPin = is_array($user ?? null) ? !empty($user['pin_hash']) : !empty($user->pi
                     <div class="dptd-timeline-body">
                         <div class="dptd-timeline-header">
                             <strong><?= e($step['label']) ?></strong>
-                            <?php if ($step['state'] === 'active'): ?>
+                            <?php $isOwnModalStep = array_key_exists('is_current_user', $step) ? !empty($step['is_current_user']) : ($step['state'] === 'active'); ?>
+                            <?php if ($isOwnModalStep): ?>
                                 <span class="dptd-badge-you">Anda</span>
                             <?php endif; ?>
                         </div>

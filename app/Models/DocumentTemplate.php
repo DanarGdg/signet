@@ -46,6 +46,7 @@ class DocumentTemplate extends Model {
             self::BADGE_AKADEMIK,
             self::BADGE_KETERANGAN,
             self::BADGE_MAGANG,
+            self::BADGE_UMUM,
         ];
     }
 
@@ -59,10 +60,59 @@ class DocumentTemplate extends Model {
     }
 
     /**
-     * Mengambil template dokumen yang aktif untuk unit akademik mahasiswa.
-     * Mengisolasi data berdasarkan unit akademik (Boxing Jurusan).
+     * Membangun JOIN dan klausa WHERE cakupan Unit Akademik untuk katalog/detail template pengguna.
+     *
+     * @param array<string, mixed> $params
+     * @return array{join: string, where: string}
      */
-    public function getTemplatesForUser(int $academicUnitId, ?string $search = null, ?string $categoryBadge = null): array {
+    private function buildUserUnitScopeClause(?int $academicUnitId, array &$params): array {
+        if ($academicUnitId === null) {
+            return ['join' => '', 'where' => ''];
+        }
+        if ($academicUnitId <= 0) {
+            return [
+                'join'  => '',
+                'where' => "
+              AND dt.academic_unit_id IS NULL
+              AND dty.academic_unit_id IS NULL",
+            ];
+        }
+
+        $params['student_unit_id'] = $academicUnitId;
+        return [
+            'join'  => 'LEFT JOIN academic_units student_unit ON student_unit.id = :student_unit_id',
+            'where' => "
+              AND (
+                  dt.academic_unit_id IS NULL
+                  OR dt.academic_unit_id = student_unit.id
+                  OR (LOWER(student_unit.type) = 'prodi' AND dt.academic_unit_id = student_unit.parent_id)
+                  OR (LOWER(student_unit.type) = 'jurusan' AND dt.academic_unit_id IN (
+                      SELECT child_au.id FROM academic_units child_au WHERE child_au.parent_id = student_unit.id
+                  ))
+              )
+              AND (
+                  dty.academic_unit_id IS NULL
+                  OR dty.academic_unit_id = student_unit.id
+                  OR (LOWER(student_unit.type) = 'prodi' AND dty.academic_unit_id = student_unit.parent_id)
+                  OR (LOWER(student_unit.type) = 'jurusan' AND dty.academic_unit_id IN (
+                      SELECT child_au2.id FROM academic_units child_au2 WHERE child_au2.parent_id = student_unit.id
+                  ))
+              )",
+        ];
+    }
+
+    /**
+     * Mengambil template dokumen yang aktif sesuai cakupan unit pengguna.
+     * - $academicUnitId === null: Master Admin (seluruh unit).
+     * - $academicUnitId === 0: pengguna tanpa unit (hanya template global NULL).
+     * - $academicUnitId > 0: unit sendiri + jurusan induk (bila prodi) / prodi anak (bila jurusan) + global.
+     */
+    public function getTemplatesForUser(?int $academicUnitId, ?string $search = null, ?string $categoryBadge = null): array {
+        $params = [];
+        $unitScope = $this->buildUserUnitScopeClause($academicUnitId, $params);
+        $unitJoin = $unitScope['join'];
+        $unitWhere = $unitScope['where'];
+
         $sql = "
             SELECT dt.*, 
                    dty.name AS type_name, 
@@ -83,27 +133,17 @@ class DocumentTemplate extends Model {
             LEFT JOIN students su ON su.user_id = u.id
             LEFT JOIN lecturers lu ON lu.user_id = u.id
             LEFT JOIN staff stu ON stu.user_id = u.id
-            LEFT JOIN academic_units student_unit ON student_unit.id = :student_unit_id
+            {$unitJoin}
             WHERE dt.is_active = 1
               AND dty.is_active = 1
-              AND (
-                  dt.academic_unit_id IS NULL
-                  OR dt.academic_unit_id = student_unit.id
-                  OR (student_unit.type = 'prodi' AND dt.academic_unit_id = student_unit.parent_id)
-              )
-              AND (
-                  dty.academic_unit_id IS NULL
-                  OR dty.academic_unit_id = student_unit.id
-                  OR (student_unit.type = 'prodi' AND dty.academic_unit_id = student_unit.parent_id)
-              )
+              {$unitWhere}
         ";
 
-        $params = ['student_unit_id' => $academicUnitId];
-
         if (!empty($search)) {
-            $sql .= " AND (dt.name ILIKE :search_name OR dt.description ILIKE :search_desc)";
+            $sql .= " AND (dt.name ILIKE :search_name OR dt.description ILIKE :search_desc OR COALESCE(dt.category_label, '') ILIKE :search_cat)";
             $params['search_name'] = "%{$search}%";
             $params['search_desc'] = "%{$search}%";
+            $params['search_cat']  = "%{$search}%";
         }
 
         $sql .= " ORDER BY dt.id ASC";
@@ -316,7 +356,12 @@ class DocumentTemplate extends Model {
     /**
      * Memformat satu baris hasil query template Staff TU menjadi array terstruktur.
      */
-    private function formatStaffTemplateRow(array $row, ?int $staffUnitId = null, ?string $staffUnitType = null): array {
+    private function formatStaffTemplateRow(
+        array $row,
+        ?int $staffUnitId = null,
+        ?string $staffUnitType = null,
+        bool $isStaffKeuangan = false
+    ): array {
         $catBadge = self::resolveCategoryBadge(
             (string) $row['name'],
             (string) ($row['document_type_category'] ?? ''),
@@ -361,7 +406,8 @@ class DocumentTemplate extends Model {
                 $templateUnitId,
                 $templateParentId,
                 $staffUnitId,
-                $staffUnitType ?? ''
+                $staffUnitType ?? '',
+                $isStaffKeuangan
             );
         }
 
@@ -370,27 +416,32 @@ class DocumentTemplate extends Model {
 
     /**
      * Mengevaluasi hak mutasi template tanpa query tambahan.
+     * - Staff TU Keuangan selalu read-only (ADR-0018).
+     * - Template global (academic_unit_id IS NULL) selalu read-only bagi seluruh Staff TU.
      */
     private static function evaluateCanManage(
         ?int $templateUnitId,
         ?int $templateParentId,
         int $staffUnitId,
-        string $staffUnitType
+        string $staffUnitType,
+        bool $isStaffKeuangan = false
     ): bool {
-        if ($staffUnitId <= 0) {
+        if ($isStaffKeuangan || $staffUnitId <= 0) {
             return false;
         }
         $tplUnitId = $templateUnitId ?? 0;
+        if ($tplUnitId <= 0) {
+            return false;
+        }
         $normalizedType = strtolower(trim($staffUnitType));
 
         if ($normalizedType === 'jurusan') {
-            return $tplUnitId === 0
-                || $tplUnitId === $staffUnitId
+            return $tplUnitId === $staffUnitId
                 || ($templateParentId ?? 0) === $staffUnitId;
         }
 
         if ($normalizedType === 'prodi') {
-            return $tplUnitId > 0 && $tplUnitId === $staffUnitId;
+            return $tplUnitId === $staffUnitId;
         }
 
         return false;
@@ -487,14 +538,19 @@ class DocumentTemplate extends Model {
     /**
      * Mengambil daftar master template surat untuk Staff TU dari database permanen.
      */
-    public function getStaffTemplates(?string $search = null, ?string $category = null, ?int $unitId = null): array {
+    public function getStaffTemplates(
+        ?string $search = null,
+        ?string $category = null,
+        ?int $unitId = null,
+        bool $isStaffKeuangan = false
+    ): array {
         $filter = $this->buildStaffTemplateWhere($search, $unitId);
         $rows = $this->queryStaffTemplateRows($filter['where'], $filter['params']);
         $staffUnitType = $this->resolveUnitTypeById($unitId);
 
         $items = [];
         foreach ($rows as $row) {
-            $item = $this->formatStaffTemplateRow($row, $unitId, $staffUnitType);
+            $item = $this->formatStaffTemplateRow($row, $unitId, $staffUnitType, $isStaffKeuangan);
             if (!empty($category) && $category !== 'semua' && $category !== 'Semua') {
                 if (strtolower($item['category_badge']) !== strtolower($category)) {
                     continue;
@@ -580,14 +636,15 @@ class DocumentTemplate extends Model {
         ?string $category = null,
         ?int $unitId = null,
         int $page = 1,
-        int $perPage = 10
+        int $perPage = 10,
+        bool $isStaffKeuangan = false
     ): array {
         $page = max(1, $page);
         $perPage = max(1, $perPage);
         $hasCategoryFilter = !empty($category) && $category !== 'semua' && $category !== 'Semua';
 
         if ($hasCategoryFilter) {
-            $all = $this->getStaffTemplates($search, $category, $unitId);
+            $all = $this->getStaffTemplates($search, $category, $unitId, $isStaffKeuangan);
             $total = count($all);
             $totalPages = max(1, (int) ceil($total / $perPage));
             $page = min($page, $totalPages);
@@ -611,7 +668,7 @@ class DocumentTemplate extends Model {
 
         $rows = $this->queryStaffTemplateRows($filter['where'], $filter['params'], $perPage, $offset);
         $staffUnitType = $this->resolveUnitTypeById($unitId);
-        $items = array_map(fn($row) => $this->formatStaffTemplateRow($row, $unitId, $staffUnitType), $rows);
+        $items = array_map(fn($row) => $this->formatStaffTemplateRow($row, $unitId, $staffUnitType, $isStaffKeuangan), $rows);
 
         return [
             'items'       => $items,
@@ -664,28 +721,19 @@ class DocumentTemplate extends Model {
             LEFT JOIN document_template_versions dtv ON dtv.template_id = dt.id AND dtv.is_active = 1
         ";
         $params = ['id' => $id];
-        if ($academicUnitId !== null && $academicUnitId > 0) {
+        if ($academicUnitId !== null) {
+            $unitScope = $this->buildUserUnitScopeClause($academicUnitId, $params);
             $sql .= "
-                LEFT JOIN academic_units student_unit ON student_unit.id = :student_unit_id
+                {$unitScope['join']}
                 WHERE dt.id = :id
                   AND dt.is_active = 1
                   AND dty.is_active = 1
-                  AND (
-                      dt.academic_unit_id IS NULL
-                      OR dt.academic_unit_id = student_unit.id
-                      OR (student_unit.type = 'prodi' AND dt.academic_unit_id = student_unit.parent_id)
-                  )
-                  AND (
-                      dty.academic_unit_id IS NULL
-                      OR dty.academic_unit_id = student_unit.id
-                      OR (student_unit.type = 'prodi' AND dty.academic_unit_id = student_unit.parent_id)
-                  )
+                  {$unitScope['where']}
             ";
-            $params['student_unit_id'] = $academicUnitId;
         } else {
             $sql .= " WHERE dt.id = :id";
             if ($onlyActive) {
-                $sql .= " AND dt.is_active = 1";
+                $sql .= " AND dt.is_active = 1 AND dty.is_active = 1";
             }
         }
         $sql .= " LIMIT 1";
@@ -832,10 +880,15 @@ class DocumentTemplate extends Model {
 
     /**
      * Memeriksa apakah Staff TU berhak memodifikasi/mengaktifkan versi template (mutasi).
-     * - Staff TU Jurusan: global (NULL), unit jurusannya, dan seluruh prodi anak di bawah jurusannya.
-     * - Staff TU Program Studi: hanya template milik unit prodi-nya sendiri (diblokir untuk global NULL maupun Jurusan induk).
+     * - Staff TU Keuangan: selalu false (read-only per ADR-0018).
+     * - Template global (NULL): selalu false (read-only bagi seluruh Staff TU).
+     * - Staff TU Jurusan: unit jurusannya dan seluruh prodi anak di bawah jurusannya.
+     * - Staff TU Program Studi: hanya template milik unit prodi-nya sendiri.
      */
-    public function staffCanManageTemplate(int $templateId, int $staffUnitId): bool {
+    public function staffCanManageTemplate(int $templateId, int $staffUnitId, bool $isStaffKeuangan = false): bool {
+        if ($isStaffKeuangan) {
+            return false;
+        }
         $row = $this->fetchTemplateUnitRelation($templateId, $staffUnitId);
         if ($row === null) {
             return false;
@@ -845,7 +898,8 @@ class DocumentTemplate extends Model {
             isset($row['academic_unit_id']) ? (int) $row['academic_unit_id'] : null,
             isset($row['tpl_parent_id']) ? (int) $row['tpl_parent_id'] : null,
             $staffUnitId,
-            (string) ($row['staff_unit_type'] ?? '')
+            (string) ($row['staff_unit_type'] ?? ''),
+            false
         );
     }
 
@@ -956,6 +1010,14 @@ class DocumentTemplate extends Model {
     public function activateVersion(int $templateId, int $versionId): bool {
         $this->db->beginTransaction();
         try {
+            // 0. Kunci baris master template untuk mencegah race condition aktivasi versi bersamaan
+            $stmtLock = $this->db->prepare("SELECT id FROM {$this->table} WHERE id = :tid FOR UPDATE");
+            $stmtLock->execute(['tid' => $templateId]);
+            if ($stmtLock->fetchColumn() === false) {
+                $this->db->rollBack();
+                return false;
+            }
+
             // 1. Ambil detail versi target
             $stmtFind = $this->db->prepare("
                 SELECT * FROM document_template_versions

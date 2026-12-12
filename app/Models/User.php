@@ -126,6 +126,7 @@ class User extends Model {
                 st.service_category AS staff_service_category,
                 usc.signature_image,
                 usc.pin_hash,
+                usc.updated_at AS credential_updated_at,
                 (usc.signature_image IS NOT NULL AND usc.signature_image != '') AS has_signature,
                 (usc.pin_hash IS NOT NULL AND usc.pin_hash != '') AS has_pin
             FROM {$this->table} u
@@ -156,11 +157,11 @@ class User extends Model {
     }
 
     /**
-     * Cari profil pengguna berdasarkan alamat email
+     * Cari profil pengguna berdasarkan alamat email (case-insensitive)
      */
     public function findByEmail(string $email): ?array {
-        $stmt = $this->db->prepare($this->getProfileBaseSql() . " WHERE u.email = :email LIMIT 1");
-        $stmt->execute(['email' => $email]);
+        $stmt = $this->db->prepare($this->getProfileBaseSql() . " WHERE LOWER(u.email) = LOWER(:email) LIMIT 1");
+        $stmt->execute(['email' => trim($email)]);
         $row = $stmt->fetch();
         return $row ?: null;
     }
@@ -169,15 +170,16 @@ class User extends Model {
      * Cari profil pengguna berdasarkan NIM, NIP, atau Email
      */
     public function findByNimOrNip(string $identifier): ?array {
+        $clean = trim($identifier);
         $stmt = $this->db->prepare(
-            $this->getProfileBaseSql() . " WHERE u.email = :id1 OR s.nim = :id2 OR l.nip = :id3 OR st.nip = :id4 OR adm.nip = :id5 LIMIT 1"
+            $this->getProfileBaseSql() . " WHERE LOWER(u.email) = LOWER(:id1) OR s.nim = :id2 OR l.nip = :id3 OR st.nip = :id4 OR adm.nip = :id5 LIMIT 1"
         );
         $stmt->execute([
-            'id1' => $identifier,
-            'id2' => $identifier,
-            'id3' => $identifier,
-            'id4' => $identifier,
-            'id5' => $identifier,
+            'id1' => $clean,
+            'id2' => $clean,
+            'id3' => $clean,
+            'id4' => $clean,
+            'id5' => $clean,
         ]);
         $row = $stmt->fetch();
         return $row ?: null;
@@ -198,31 +200,48 @@ class User extends Model {
     }
 
     /**
-     * Registrasi mahasiswa baru pada skema v2
+     * Registrasi mahasiswa baru pada skema v2 dalam transaksi atomik.
      */
     public function registerStudent(array $data): int|string {
-        $userId = $this->create([
-            'email'     => $data['email'],
-            'password'  => password_hash($data['password'], PASSWORD_BCRYPT),
-            'role'      => 'mahasiswa',
-            'is_active' => 1,
-        ]);
+        $startedTx = !$this->db->inTransaction();
+        if ($startedTx) {
+            $this->db->beginTransaction();
+        }
 
-        $stmt = $this->db->prepare("
-            INSERT INTO students (user_id, nim, name, academic_unit_id, semester, class_name, phone)
-            VALUES (:user_id, :nim, :name, :unit_id, :semester, :class_name, :phone)
-        ");
-        $stmt->execute([
-            'user_id'    => (int) $userId,
-            'nim'        => $data['nim'],
-            'name'       => $data['name'],
-            'unit_id'    => (int) $data['academic_unit_id'],
-            'semester'   => (int) ($data['semester'] ?? 1),
-            'class_name' => $data['class_name'] ?? '1A',
-            'phone'      => !empty($data['phone']) ? $data['phone'] : null,
-        ]);
+        try {
+            $normalizedEmail = strtolower(trim((string) ($data['email'] ?? '')));
+            $userId = $this->create([
+                'email'     => $normalizedEmail,
+                'password'  => password_hash((string) $data['password'], PASSWORD_BCRYPT),
+                'role'      => 'mahasiswa',
+                'is_active' => 1,
+            ]);
 
-        return $userId;
+            $stmt = $this->db->prepare("
+                INSERT INTO students (user_id, nim, name, academic_unit_id, semester, class_name, phone)
+                VALUES (:user_id, :nim, :name, :unit_id, :semester, :class_name, :phone)
+            ");
+            $stmt->execute([
+                'user_id'    => (int) $userId,
+                'nim'        => trim((string) $data['nim']),
+                'name'       => trim((string) $data['name']),
+                'unit_id'    => (int) $data['academic_unit_id'],
+                'semester'   => (int) ($data['semester'] ?? 1),
+                'class_name' => $data['class_name'] ?? '1A',
+                'phone'      => !empty($data['phone']) ? trim((string) $data['phone']) : null,
+            ]);
+
+            if ($startedTx && $this->db->inTransaction()) {
+                $this->db->commit();
+            }
+
+            return $userId;
+        } catch (Throwable $e) {
+            if ($startedTx && $this->db->inTransaction()) {
+                $this->db->rollBack();
+            }
+            throw $e;
+        }
     }
 
     /**
@@ -438,11 +457,11 @@ class User extends Model {
             } elseif ($category === 'staff_tu') {
                 $sql .= " AND u.role = 'staff_tu'";
             } elseif ($category === 'admin_prodi') {
-                $sql .= " AND u.role = 'staff_tu' AND (st.service_category LIKE '%Prodi%' OR au.type = 'prodi')";
+                $sql .= " AND u.role = 'staff_tu' AND (st.service_category ILIKE '%Prodi%' OR au.type = 'prodi')";
             } elseif ($category === 'admin_jurusan') {
-                $sql .= " AND u.role = 'staff_tu' AND (st.service_category LIKE '%Jurusan%' OR au.type = 'jurusan')";
+                $sql .= " AND u.role = 'staff_tu' AND (st.service_category ILIKE '%Jurusan%' OR (au.type = 'jurusan' AND (st.service_category IS NULL OR st.service_category = '' OR st.service_category NOT ILIKE '%Keuangan%')))";
             } elseif ($category === 'admin_keuangan') {
-                $sql .= " AND u.role = 'staff_tu' AND st.service_category LIKE '%Keuangan%'";
+                $sql .= " AND u.role = 'staff_tu' AND st.service_category ILIKE '%Keuangan%'";
             } elseif ($category === 'master_admin') {
                 $sql .= " AND u.role = 'master_admin'";
             }
@@ -491,11 +510,16 @@ class User extends Model {
         }
 
         if ($category === 'dosen') {
+            $posExpr = "COALESCE(NULLIF(TRIM(pos_cur.name), ''), l.position)";
+            $kajurCond = Position::buildStructuralRoleSqlCondition('kajur', $posExpr);
+            $sekjurCond = Position::buildStructuralRoleSqlCondition('sekjur', $posExpr);
+            $kaprodiCond = Position::buildStructuralRoleSqlCondition('kaprodi', $posExpr);
             $sql .= " ORDER BY
                 CASE
-                    WHEN LOWER(TRIM(l.position)) IN ('kajur', 'ketua jurusan') OR LOWER(TRIM(l.position)) LIKE 'kajur %' OR LOWER(TRIM(l.position)) LIKE 'ketua jurusan %' THEN 0
-                    WHEN LOWER(TRIM(l.position)) IN ('kaprodi', 'ketua prodi', 'ketua program studi') OR LOWER(TRIM(l.position)) LIKE 'kaprodi %' OR LOWER(TRIM(l.position)) LIKE 'ketua prodi %' OR LOWER(TRIM(l.position)) LIKE 'ketua program studi %' THEN 1
-                    ELSE 2
+                    WHEN {$kajurCond} THEN 0
+                    WHEN {$sekjurCond} THEN 1
+                    WHEN {$kaprodiCond} THEN 2
+                    ELSE 3
                 END,
                 parent_unit.name ASC, au.name ASC, l.name ASC";
         } else {
@@ -649,6 +673,7 @@ class User extends Model {
                 );
                 $this->syncLecturerStructuralPosition($lecturerId, $resolvedPositionMeta);
             } elseif ($role === 'staff_tu') {
+                $effectiveCategory = (string) ($data['service_category'] ?? self::STAFF_CATEGORY_PRODI);
                 $stmt = $this->db->prepare("
                     INSERT INTO staff (user_id, nip, name, academic_unit_id, service_category, phone)
                     VALUES (:uid, :identifier, :name, :unit, :category, :phone)
@@ -658,9 +683,10 @@ class User extends Model {
                     'identifier' => $identifier,
                     'name' => $name,
                     'unit' => $unitId,
-                    'category' => $data['service_category'] ?? 'Admin Prodi',
+                    'category' => $effectiveCategory,
                     'phone' => $phone,
                 ]);
+                $this->syncStaffUnitAdmin($userId, $effectiveCategory, $unitId);
             } else {
                 $stmt = $this->db->prepare("
                     INSERT INTO admins (user_id, nip, name, phone)
@@ -730,6 +756,28 @@ class User extends Model {
         if ($stmt->fetchColumn() !== false) {
             throw new UserProfileValidationException([
                 'academic_unit_id' => 'Unit kerja tersebut sudah memiliki admin untuk kategori ini.',
+            ]);
+        }
+    }
+
+    /**
+     * Menjaga sinkronisasi kolom academic_units.admin_user_id saat Staff TU dibuat,
+     * diubah unitnya, atau diganti kategori layanannya (Admin Keuangan tidak mengisi admin_user_id).
+     */
+    private function syncStaffUnitAdmin(int $userId, string $serviceCategory, ?int $unitId): void {
+        if ($userId <= 0) {
+            return;
+        }
+
+        $clearStmt = $this->db->prepare('UPDATE academic_units SET admin_user_id = NULL WHERE admin_user_id = :uid');
+        $clearStmt->execute(['uid' => $userId]);
+
+        if ($unitId !== null && $unitId > 0
+            && in_array($serviceCategory, [self::STAFF_CATEGORY_PRODI, self::STAFF_CATEGORY_JURUSAN], true)) {
+            $assignStmt = $this->db->prepare('UPDATE academic_units SET admin_user_id = :uid WHERE id = :unit_id');
+            $assignStmt->execute([
+                'uid'     => $userId,
+                'unit_id' => $unitId,
             ]);
         }
     }
@@ -848,50 +896,118 @@ class User extends Model {
     }
 
     /**
-     * Sinkronisasi penugasan jabatan struktural dosen pada tabel positions (ADR 0017).
+     * Sinkronisasi penugasan jabatan struktural dosen pada tabel positions melalui
+     * prosedur PL/pgSQL sp_update_position_with_history agar position_history tercatat
+     * dan langkah persetujuan aktif ikut berpindah/dikosongkan secara atomik (ADR 0017).
      *
      * @param array{role: string|null, position_name: string|null, unit_id: int|null}|null $positionMeta
      */
-    private function syncLecturerStructuralPosition(int $lecturerId, ?array $positionMeta): void {
+    private function syncLecturerStructuralPosition(int $lecturerId, ?array $positionMeta, ?int $changedBy = null): void {
         if ($lecturerId <= 0) {
             return;
         }
+
+        if ($changedBy === null && class_exists(\App\Helpers\Session::class)) {
+            $sessionUid = (int) \App\Helpers\Session::get('user_id');
+            $changedBy = $sessionUid > 0 ? $sessionUid : null;
+        }
+
+        $callSuccession = function (
+            int $positionId,
+            string $name,
+            int $unitId,
+            ?int $newLecturerId,
+            string $status,
+            ?string $startDate,
+            ?string $endDate,
+            string $notes
+        ) use ($changedBy): void {
+            $stmt = $this->db->prepare("
+                CALL sp_update_position_with_history(
+                    :position_id,
+                    :name,
+                    :academic_unit_id,
+                    :lecturer_id,
+                    :status,
+                    :start_date,
+                    :end_date,
+                    :notes,
+                    :changed_by,
+                    NULL
+                )
+            ");
+            $stmt->execute([
+                'position_id'      => $positionId,
+                'name'             => $name,
+                'academic_unit_id' => $unitId,
+                'lecturer_id'      => $newLecturerId,
+                'status'           => $status,
+                'start_date'       => $startDate,
+                'end_date'         => $endDate,
+                'notes'            => $notes,
+                'changed_by'       => $changedBy,
+            ]);
+        };
 
         $role = $positionMeta['role'] ?? null;
         $positionName = $positionMeta['position_name'] ?? null;
         $targetUnitId = $positionMeta['unit_id'] ?? null;
 
-        // Kosongkan posisi struktural lama milik dosen ini yang tidak lagi sesuai
+        // Kosongkan posisi struktural lama milik dosen ini yang tidak lagi sesuai melalui sp_update_position_with_history
         if ($role === null || $targetUnitId === null || $positionName === null) {
-            $vacateStmt = $this->db->prepare("
-                UPDATE positions
-                SET lecturer_id = NULL,
-                    status = 'kosong',
-                    updated_at = NOW()
+            $heldStmt = $this->db->prepare("
+                SELECT id, name, academic_unit_id, start_date
+                FROM positions
                 WHERE lecturer_id = :lid
+                ORDER BY id ASC
+                FOR UPDATE
             ");
-            $vacateStmt->execute(['lid' => $lecturerId]);
+            $heldStmt->execute(['lid' => $lecturerId]);
+            foreach ($heldStmt->fetchAll() ?: [] as $heldPos) {
+                $callSuccession(
+                    (int) $heldPos['id'],
+                    (string) $heldPos['name'],
+                    (int) $heldPos['academic_unit_id'],
+                    null,
+                    'kosong',
+                    $heldPos['start_date'] ?: null,
+                    date('Y-m-d'),
+                    'Pengosongan jabatan struktural melalui Edit Dosen oleh Master Admin.'
+                );
+            }
             return;
         }
 
         $matchSql = Position::buildStructuralRoleSqlCondition($role, 'name');
 
-        $vacateOtherStmt = $this->db->prepare("
-            UPDATE positions
-            SET lecturer_id = NULL,
-                status = 'kosong',
-                updated_at = NOW()
+        $otherHeldStmt = $this->db->prepare("
+            SELECT id, name, academic_unit_id, start_date
+            FROM positions
             WHERE lecturer_id = :lid
               AND NOT (academic_unit_id = :unit_id AND {$matchSql})
+            ORDER BY id ASC
+            FOR UPDATE
         ");
-        $vacateOtherStmt->execute([
+        $otherHeldStmt->execute([
             'lid'     => $lecturerId,
             'unit_id' => $targetUnitId,
         ]);
+        foreach ($otherHeldStmt->fetchAll() ?: [] as $otherPos) {
+            $callSuccession(
+                (int) $otherPos['id'],
+                (string) $otherPos['name'],
+                (int) $otherPos['academic_unit_id'],
+                null,
+                'kosong',
+                $otherPos['start_date'] ?: null,
+                date('Y-m-d'),
+                'Peralihan jabatan struktural melalui Edit Dosen oleh Master Admin.'
+            );
+        }
 
         // Cek apakah baris posisi target sudah ada
         $findStmt = $this->db->prepare("
-            SELECT id
+            SELECT id, name, academic_unit_id, lecturer_id, status, start_date, end_date
             FROM positions
             WHERE academic_unit_id = :unit_id
               AND {$matchSql}
@@ -900,31 +1016,44 @@ class User extends Model {
             FOR UPDATE
         ");
         $findStmt->execute(['unit_id' => $targetUnitId]);
-        $existingPosId = $findStmt->fetchColumn();
+        $existingPos = $findStmt->fetch();
 
-        if ($existingPosId !== false) {
-            $updStmt = $this->db->prepare("
-                UPDATE positions
-                SET lecturer_id = :lid,
-                    status = 'definitif',
-                    start_date = COALESCE(start_date, CURRENT_DATE),
-                    updated_at = NOW()
-                WHERE id = :pid
-            ");
-            $updStmt->execute([
-                'lid' => $lecturerId,
-                'pid' => (int) $existingPosId,
-            ]);
+        if ($existingPos) {
+            $sameLecturer = (int) ($existingPos['lecturer_id'] ?? 0) === $lecturerId;
+            $alreadyAssigned = $sameLecturer && (string) ($existingPos['status'] ?? '') === 'definitif';
+            if (!$alreadyAssigned) {
+                $callSuccession(
+                    (int) $existingPos['id'],
+                    (string) $existingPos['name'],
+                    (int) $existingPos['academic_unit_id'],
+                    $lecturerId,
+                    'definitif',
+                    $sameLecturer ? ($existingPos['start_date'] ?: date('Y-m-d')) : date('Y-m-d'),
+                    null,
+                    'Penugasan/suksesi jabatan struktural melalui Edit Dosen oleh Master Admin.'
+                );
+            }
         } else {
             $insStmt = $this->db->prepare("
                 INSERT INTO positions (name, academic_unit_id, lecturer_id, status, start_date)
-                VALUES (:name, :unit_id, :lid, 'definitif', CURRENT_DATE)
+                VALUES (:name, :unit_id, NULL, 'kosong', CURRENT_DATE)
+                RETURNING id
             ");
             $insStmt->execute([
                 'name'    => $positionName,
                 'unit_id' => $targetUnitId,
-                'lid'     => $lecturerId,
             ]);
+            $newPosId = (int) $insStmt->fetchColumn();
+            $callSuccession(
+                $newPosId,
+                $positionName,
+                (int) $targetUnitId,
+                $lecturerId,
+                'definitif',
+                date('Y-m-d'),
+                null,
+                'Pengangkatan jabatan struktural baru melalui Master Admin.'
+            );
         }
     }
 
@@ -1066,6 +1195,15 @@ class User extends Model {
             if ($role === 'dosen' && $syncLecturerPosition) {
                 $this->syncLecturerStructuralPosition($profileId, $resolvedPositionMeta);
             }
+            if ($role === 'staff_tu') {
+                $effectiveUnitId = array_key_exists('academic_unit_id', $data)
+                    ? (int) $data['academic_unit_id']
+                    : (int) ($profile['academic_unit_id'] ?? 0);
+                $effectiveCategory = array_key_exists('service_category', $data)
+                    ? (string) $data['service_category']
+                    : (string) ($profile['service_category'] ?? self::STAFF_CATEGORY_PRODI);
+                $this->syncStaffUnitAdmin($userId, $effectiveCategory, $effectiveUnitId > 0 ? $effectiveUnitId : null);
+            }
 
             return true;
         });
@@ -1186,6 +1324,9 @@ class User extends Model {
         }
         if ($role === 'dosen' && isset($data['nidn']) && strlen((string) $data['nidn']) > 30) {
             $errors['nidn'] = 'NIDN maksimal 30 karakter.';
+        }
+        if ($creating && isset($data['password']) && (string) $data['password'] !== '' && strlen((string) $data['password']) < 8) {
+            $errors['password'] = 'Kata sandi minimal 8 karakter.';
         }
         if (array_key_exists('is_active', $data) && !in_array((string) $data['is_active'], ['0', '1'], true)) {
             $errors['is_active'] = 'Status akun tidak valid.';
@@ -1398,25 +1539,41 @@ class User extends Model {
     }
 
     private function validationExceptionForConstraint(PDOException $exception): ?UserProfileValidationException {
-        $driverCode = (int) ($exception->errorInfo[1] ?? 0);
-        if ($driverCode === 1062) {
+        $sqlState = (string) ($exception->errorInfo[0] ?? $exception->getCode());
+        if ($sqlState === '23505') {
             $message = strtolower((string) ($exception->errorInfo[2] ?? $exception->getMessage()));
-            if (preg_match("/for key ['`](?:[^.'`]+\\.)?([^'`]+)['`]/", $message, $matches) === 1) {
-                $index = $matches[1];
-                $duplicateFields = [
-                    'email' => ['email', 'Email sudah digunakan oleh akun lain.'],
-                    'nim' => ['nim_nip', 'NIM sudah digunakan oleh akun lain.'],
-                    'nip' => ['nim_nip', 'NIP sudah digunakan oleh akun lain.'],
-                    'nidn' => ['nidn', 'NIDN sudah digunakan oleh dosen lain.'],
-                    'uq_lecturers_nidn' => ['nidn', 'NIDN sudah digunakan oleh dosen lain.'],
-                ];
-                if (isset($duplicateFields[$index])) {
-                    [$field, $fieldMessage] = $duplicateFields[$index];
+            $constraintName = '';
+            if (preg_match('/unique constraint ["\']([^"\']+)["\']/', $message, $matches) === 1) {
+                $constraintName = $matches[1];
+            }
+
+            $duplicateFields = [
+                'users_email_key'    => ['email', 'Email sudah digunakan oleh akun lain.'],
+                'email'              => ['email', 'Email sudah digunakan oleh akun lain.'],
+                'students_nim_key'   => ['nim_nip', 'NIM sudah digunakan oleh akun lain.'],
+                'nim'                => ['nim_nip', 'NIM sudah digunakan oleh akun lain.'],
+                'lecturers_nip_key'  => ['nim_nip', 'NIP sudah digunakan oleh akun lain.'],
+                'staff_nip_key'      => ['nim_nip', 'NIP sudah digunakan oleh akun lain.'],
+                'admins_nip_key'     => ['nim_nip', 'NIP sudah digunakan oleh akun lain.'],
+                'nip'                => ['nim_nip', 'NIP sudah digunakan oleh akun lain.'],
+                'lecturers_nidn_key' => ['nidn', 'NIDN sudah digunakan oleh dosen lain.'],
+                'uq_lecturers_nidn'  => ['nidn', 'NIDN sudah digunakan oleh dosen lain.'],
+                'nidn'               => ['nidn', 'NIDN sudah digunakan oleh dosen lain.'],
+            ];
+
+            if ($constraintName !== '' && isset($duplicateFields[$constraintName])) {
+                [$field, $fieldMessage] = $duplicateFields[$constraintName];
+                return new UserProfileValidationException([$field => $fieldMessage], $exception);
+            }
+
+            foreach (['email', 'nidn', 'nim', 'nip'] as $token) {
+                if (str_contains($constraintName, $token) || str_contains($message, "({$token})")) {
+                    [$field, $fieldMessage] = $duplicateFields[$token];
                     return new UserProfileValidationException([$field => $fieldMessage], $exception);
                 }
             }
         }
-        if ($driverCode === 1452) {
+        if ($sqlState === '23503') {
             return new UserProfileValidationException([
                 'academic_unit_id' => 'Unit akademik tidak ditemukan.',
             ], $exception);

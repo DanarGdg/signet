@@ -6,7 +6,28 @@ namespace App\Models;
 use Core\Model;
 
 class AcademicUnit extends Model {
+    public const ALLOWED_DEGREE_LEVELS = ['D3', 'D4', 'S1', 'S2'];
+
     protected string $table = 'academic_units';
+
+    /**
+     * Memeriksa apakah kode unit akademik sudah digunakan (case-insensitive).
+     */
+    public function codeExists(string $code, ?int $exceptId = null): bool {
+        $normalized = strtoupper(trim($code));
+        if ($normalized === '') {
+            return false;
+        }
+        $sql = "SELECT 1 FROM {$this->table} WHERE LOWER(code) = LOWER(:code)";
+        $params = ['code' => $normalized];
+        if ($exceptId !== null && $exceptId > 0) {
+            $sql .= ' AND id <> :except_id';
+            $params['except_id'] = $exceptId;
+        }
+        $stmt = $this->db->prepare($sql . ' LIMIT 1');
+        $stmt->execute($params);
+        return $stmt->fetchColumn() !== false;
+    }
 
     /**
      * Memformat nama Unit Akademik dengan prefiks 'Jurusan '/'Prodi ' tanpa duplikasi
@@ -415,6 +436,7 @@ class AcademicUnit extends Model {
                 FROM lecturers l
                 JOIN lecturer_affiliations la ON la.lecturer_id = l.id
                 WHERE la.academic_unit_id IN ({$unitMarks})
+                  AND la.is_primary = 1
                 UNION
                 SELECT user_id FROM staff WHERE academic_unit_id IN ({$unitMarks})
                 UNION
@@ -539,6 +561,7 @@ class AcademicUnit extends Model {
             $this->deleteRows('admin_import_batches', 'created_by', $userIds);
             $this->deleteRows('user_signature_credentials', 'user_id', $userIds);
             $this->deleteRows('students', 'user_id', $userIds);
+            $this->deleteRows('lecturer_affiliations', 'academic_unit_id', $unitIds);
             $this->deleteRows('lecturers', 'user_id', $userIds);
             $this->deleteRows('staff', 'user_id', $userIds);
             $this->deleteRows('users', 'id', $userIds);
@@ -690,7 +713,7 @@ class AcademicUnit extends Model {
         
         return $this->create([
             'name'          => $data['name'],
-            'code'          => trim($data['code']),
+            'code'          => strtoupper(trim($data['code'])),
             'type'          => 'prodi',
             'parent_id'     => (int) $data['parent_id'],
             'degree_level'  => $data['degree_level'] ?? 'D4',
@@ -706,7 +729,7 @@ class AcademicUnit extends Model {
     public function updateProdi(int $id, array $data): bool {
         $updateData = [
             'name'          => $data['name'],
-            'code'          => trim($data['code']),
+            'code'          => strtoupper(trim($data['code'])),
             'parent_id'     => (int) $data['parent_id'],
             'degree_level'  => $data['degree_level'] ?? 'D4',
         ];

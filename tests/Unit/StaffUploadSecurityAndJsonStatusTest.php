@@ -237,16 +237,9 @@ PHP, '.tmp_verif_fake_pdf_');
                     'academic_unit_type' => 'prodi',
                 ],
                 'staff_keuangan' => [
-                    'id'                 => 1009,
+                    'id'                 => 912,
                     'role'               => 'staff_tu',
-                    'service_category'   => 'Keuangan',
-                    'academic_unit_id'   => 1,
-                    'academic_unit_type' => 'jurusan',
-                ],
-                'staff_keuangan_jurusan' => [
-                    'id'                 => 1010,
-                    'role'               => 'staff_tu',
-                    'service_category'   => 'Keuangan Jurusan',
+                    'service_category'   => 'Admin Keuangan',
                     'academic_unit_id'   => 1,
                     'academic_unit_type' => 'jurusan',
                 ],
@@ -676,7 +669,7 @@ PHP, '.tmp_action_rev_422_');
             // 1a. TemplateController::upload() menolak payload .php dengan pesan format tidak diizinkan
             $resTplPhp = IsolatedPhpRunner::run(<<<PHP
 \$_SERVER['REQUEST_METHOD'] = 'POST';
-\$_POST = ['name' => {$tplNameExport}, 'category' => 'Undangan', 'notes' => 'Uji keamanan PHP'];
+\$_POST = ['name' => {$tplNameExport}, 'document_type_id' => '1', 'category' => 'Undangan', 'notes' => 'Uji keamanan PHP'];
 \$_FILES = [
     'template_file' => [
         'name'     => 'shell_test.php',
@@ -703,7 +696,7 @@ PHP, '.tmp_tpl_php_');
             // 1b. TemplateController::upload() menolak UPLOAD_ERR_INI_SIZE dengan pesan batas ukuran
             $resTplOversize = IsolatedPhpRunner::run(<<<PHP
 \$_SERVER['REQUEST_METHOD'] = 'POST';
-\$_POST = ['name' => {$tplNameExport}, 'category' => 'Undangan', 'notes' => 'Uji keamanan'];
+\$_POST = ['name' => {$tplNameExport}, 'document_type_id' => '1', 'category' => 'Undangan', 'notes' => 'Uji keamanan'];
 \$_FILES = [
     'template_file' => [
         'name'     => 'oversize.docx',

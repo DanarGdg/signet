@@ -295,8 +295,16 @@ $tzJakarta = new DateTimeZone('Asia/Jakarta');
                                             Menunggu jawaban dosen
                                         </div>
                                     </div>
+                                <?php elseif ($st === 'selesai'): ?>
+                                    <span style="display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 4px; font-size: 12px; font-weight: 500; background: #DCFCE7; color: #16A34A; border: 1px solid #BBF7D0;">
+                                        <span>Selesai</span>
+                                    </span>
+                                <?php elseif ($st === 'dialihkan'): ?>
+                                    <span style="display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 4px; font-size: 12px; font-weight: 500; background: #FEF2F2; color: #DC2626; border: 1px solid #FECACA;">
+                                        <span>Dialihkan</span>
+                                    </span>
                                 <?php else: ?>
-                                    <span style="display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 4px; font-size: 12px; font-weight: 500; background: #DCFCE7; color: #16A34A;">
+                                    <span style="display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 4px; font-size: 12px; font-weight: 500; background: #F1F5F9; color: #475569; border: 1px solid #CBD5E1;">
                                         <span><?= e(ucfirst($st)) ?></span>
                                     </span>
                                 <?php endif; ?>

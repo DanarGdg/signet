@@ -19,20 +19,21 @@
     </div>
 
     <!-- Main Navigation Tabs (Log Aktivitas, Log Alur, Dokumen Langsung ke Dosen, Pengaturan) -->
+    <?php $tabPeriodeQuery = ($periode !== '' ? '&periode=' . urlencode($periode) : ''); ?>
     <div class="activity-main-tabs">
-        <a href="<?= base_url('/staff/logs?tab=aktivitas') ?>" class="activity-main-tab-item <?= $tab === 'aktivitas' ? 'active' : '' ?>">
+        <a href="<?= base_url('/staff/logs?tab=aktivitas' . $tabPeriodeQuery) ?>" class="activity-main-tab-item <?= $tab === 'aktivitas' ? 'active' : '' ?>">
             <span>Log Aktivitas</span>
             <span class="activity-main-tab-badge"><?= $badgeCounts['aktivitas'] ?></span>
         </a>
-        <a href="<?= base_url('/staff/logs?tab=alur') ?>" class="activity-main-tab-item <?= $tab === 'alur' ? 'active' : '' ?>">
+        <a href="<?= base_url('/staff/logs?tab=alur' . $tabPeriodeQuery) ?>" class="activity-main-tab-item <?= $tab === 'alur' ? 'active' : '' ?>">
             <span>Log Alur</span>
             <span class="activity-main-tab-badge"><?= $badgeCounts['alur'] ?></span>
         </a>
-        <a href="<?= base_url('/staff/logs?tab=dosen') ?>" class="activity-main-tab-item <?= $tab === 'dosen' ? 'active' : '' ?>">
+        <a href="<?= base_url('/staff/logs?tab=dosen' . $tabPeriodeQuery) ?>" class="activity-main-tab-item <?= $tab === 'dosen' ? 'active' : '' ?>">
             <span>Dokumen Langsung ke Dosen</span>
             <span class="activity-main-tab-badge"><?= $badgeCounts['dosen'] ?></span>
         </a>
-        <a href="<?= base_url('/staff/logs?tab=pengaturan') ?>" class="activity-main-tab-item <?= $tab === 'pengaturan' ? 'active' : '' ?>">
+        <a href="<?= base_url('/staff/logs?tab=pengaturan' . $tabPeriodeQuery) ?>" class="activity-main-tab-item <?= $tab === 'pengaturan' ? 'active' : '' ?>">
             <span>Pengaturan</span>
             <span class="activity-main-tab-badge badge-alert"><?= $badgeCounts['pengaturan'] ?></span>
         </a>
@@ -111,7 +112,8 @@
                 <option value="all" <?= $pelaku === 'all' ? 'selected' : '' ?>>Semua Staff TU</option>
                 <?php if (!empty($pelakuList)): ?>
                     <?php foreach ($pelakuList as $p): ?>
-                        <option value="<?= e($p['name']) ?>" <?= $pelaku === $p['name'] ? 'selected' : '' ?>>
+                        <?php $actorVal = !empty($p['user_id']) ? (string) ((int) $p['user_id']) : (string) ($p['name'] ?? ''); ?>
+                        <option value="<?= e($actorVal) ?>" <?= (string) $pelaku === $actorVal ? 'selected' : '' ?>>
                             <?= e($p['name']) ?> (<?= e($p['role_label'] ?? 'Staff') ?>)
                         </option>
                     <?php endforeach; ?>
@@ -605,13 +607,14 @@ function openLogDetailModal(log) {
         flowSec.style.display = 'none';
     }
 
-    // Link dokumen jika ada
+    // Link dokumen hanya ditampilkan bila URL sah dalam lingkup ADR-0018
     const docLink = document.getElementById('modalDocLink');
-    const parsedDocId = parseInt(log.doc_id, 10);
-    if (!Number.isNaN(parsedDocId) && parsedDocId > 0) {
-        docLink.href = '<?= base_url('/staff/queue/detail/') ?>' + parsedDocId;
+    const safeDocUrl = (typeof log.doc_url === 'string' && log.doc_url.trim() !== '') ? log.doc_url.trim() : '';
+    if (safeDocUrl !== '') {
+        docLink.href = safeDocUrl;
         docLink.style.display = 'inline-flex';
     } else {
+        docLink.removeAttribute('href');
         docLink.style.display = 'none';
     }
 

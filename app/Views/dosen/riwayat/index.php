@@ -68,7 +68,7 @@ $formatIndoDateTime = function (?string $dateStr): array {
             <input type="text" 
                    name="q" 
                    value="<?= e($search) ?>" 
-                   placeholder="Cari nama dokumen atau kode pengajuan" 
+                   placeholder="Cari nama dokumen, pemohon, NIM/NIP, atau kode pengajuan" 
                    style="width: 100%; height: 44px; padding: 10px 16px 10px 42px; background: #FFFFFF; border: 1px solid #DDE3EC; border-radius: 4px; font-family: 'DM Sans', sans-serif; font-size: 14px; color: #0B1F3A; outline: none; transition: border-color 0.2s ease;">
         </form>
 
@@ -323,35 +323,41 @@ $formatIndoDateTime = function (?string $dateStr): array {
                     </span>
                 <?php endif; ?>
 
-                <!-- Page Number 1 -->
-                <a href="<?= $buildPageUrl(1) ?>" 
-                   style="display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 4px; text-decoration: none; font-family: 'DM Sans', sans-serif; font-size: 14px; font-weight: 600; <?= $page === 1 ? 'background-color: #0C7D9E; color: #FFFFFF;' : 'background-color: #FFFFFF; border: 1px solid #E2E8F0; color: #5B6B82;' ?>">
-                    1
-                </a>
+                <?php
+                $paginationItems = [];
+                if ($totalPages <= 7) {
+                    for ($p = 1; $p <= $totalPages; $p++) {
+                        $paginationItems[] = $p;
+                    }
+                } else {
+                    $paginationItems[] = 1;
+                    $windowStart = max(2, $page - 1);
+                    $windowEnd = min($totalPages - 1, $page + 1);
+                    if ($windowStart > 2) {
+                        $paginationItems[] = '...';
+                    }
+                    for ($p = $windowStart; $p <= $windowEnd; $p++) {
+                        $paginationItems[] = $p;
+                    }
+                    if ($windowEnd < $totalPages - 1) {
+                        $paginationItems[] = '...';
+                    }
+                    $paginationItems[] = $totalPages;
+                }
+                ?>
 
-                <?php if ($totalPages >= 2): ?>
-                    <a href="<?= $buildPageUrl(2) ?>" 
-                       style="display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 4px; text-decoration: none; font-family: 'DM Sans', sans-serif; font-size: 14px; font-weight: 600; <?= $page === 2 ? 'background-color: #0C7D9E; color: #FFFFFF;' : 'background-color: #FFFFFF; border: 1px solid #E2E8F0; color: #5B6B82;' ?>">
-                        2
-                    </a>
-                <?php endif; ?>
-
-                <?php if ($totalPages >= 3): ?>
-                    <a href="<?= $buildPageUrl(3) ?>" 
-                       style="display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 4px; text-decoration: none; font-family: 'DM Sans', sans-serif; font-size: 14px; font-weight: 600; <?= $page === 3 ? 'background-color: #0C7D9E; color: #FFFFFF;' : 'background-color: #FFFFFF; border: 1px solid #E2E8F0; color: #5B6B82;' ?>">
-                        3
-                    </a>
-                <?php endif; ?>
-
-                <?php if ($totalPages > 4): ?>
-                    <span style="display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 32px; color: #5B6B82; font-size: 14px;">
-                        ...
-                    </span>
-                    <a href="<?= $buildPageUrl($totalPages) ?>" 
-                       style="display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 4px; text-decoration: none; font-family: 'DM Sans', sans-serif; font-size: 14px; font-weight: 600; <?= $page === $totalPages ? 'background-color: #0C7D9E; color: #FFFFFF;' : 'background-color: #FFFFFF; border: 1px solid #E2E8F0; color: #5B6B82;' ?>">
-                        <?= $totalPages ?>
-                    </a>
-                <?php endif; ?>
+                <?php foreach ($paginationItems as $pItem): ?>
+                    <?php if ($pItem === '...'): ?>
+                        <span style="display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 32px; color: #5B6B82; font-size: 14px;">
+                            ...
+                        </span>
+                    <?php else: ?>
+                        <a href="<?= $buildPageUrl((int) $pItem) ?>" 
+                           style="display: inline-flex; align-items: center; justify-content: center; min-width: 32px; height: 32px; padding: 0 6px; border-radius: 4px; text-decoration: none; font-family: 'DM Sans', sans-serif; font-size: 14px; font-weight: 600; <?= $page === (int) $pItem ? 'background-color: #0C7D9E; color: #FFFFFF;' : 'background-color: #FFFFFF; border: 1px solid #E2E8F0; color: #5B6B82;' ?>">
+                            <?= (int) $pItem ?>
+                        </a>
+                    <?php endif; ?>
+                <?php endforeach; ?>
 
                 <!-- Next Button -->
                 <?php if ($page < $totalPages): ?>

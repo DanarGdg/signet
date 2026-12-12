@@ -1,6 +1,10 @@
 <?php
 $template = $template ?? [];
 $user = auth_user();
+$detectedRole = strtolower(trim((string) (\App\Helpers\Session::get('role') ?: ($user['role'] ?? ''))));
+$canSubmitDocument = isset($canSubmitDocument)
+    ? (bool) $canSubmitDocument
+    : ($detectedRole === '' || $detectedRole === 'mahasiswa');
 
 // Resolusi properti template untuk header, info berkas aktual, dan pratinjau
 $templateId = (int) ($template['id'] ?? 1);
@@ -278,11 +282,13 @@ $hasUpperRuleSections = $editableRules !== [] || $restrictedRules !== [] || $pla
             <span>Kembali</span>
         </a>
 
-        <!-- 2. Tombol Aksi Utama -->
+        <?php if ($canSubmitDocument): ?>
+        <!-- 2. Tombol Aksi Utama (khusus Mahasiswa) -->
         <a href="<?= e($primaryActionUrl) ?>" class="btn-detail-submit">
             <span><?= e($primaryActionLabel) ?></span>
             <img src="<?= asset('assets/icons/icon_arrow_right.svg') ?>" style="width: 13px; height: 13px;" alt="">
         </a>
+        <?php endif; ?>
 
         <!-- 3. Tombol Solid Primer Toska "Unduh Template" -->
         <a href="<?= e($downloadUrl) ?>" class="btn-detail-download">

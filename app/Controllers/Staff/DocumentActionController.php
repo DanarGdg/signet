@@ -106,18 +106,34 @@ class DocumentActionController extends Controller {
         }
 
         $rawSteps = $request->input('steps');
+        $hasInjectedSteps = false;
         if (is_string($rawSteps)) {
-            $decoded = json_decode($rawSteps, true);
-            if (is_array($decoded)) {
-                $rawSteps = $decoded;
+            $trimmedSteps = trim($rawSteps);
+            if ($trimmedSteps !== '' && $trimmedSteps !== '[]') {
+                $hasInjectedSteps = true;
             }
+        } elseif (is_array($rawSteps) && !empty($rawSteps)) {
+            $hasInjectedSteps = true;
+        }
+        if ($hasInjectedSteps) {
+            $this->respond(
+                $request,
+                $response,
+                false,
+                'Perubahan alur tidak dapat dikirim melalui aksi Teruskan. Simpan perubahan melalui Ubah Alur terlebih dahulu.',
+                422,
+                [],
+                'danger',
+                '/staff/queue/detail/' . $docId
+            );
+            return;
         }
 
         try {
             DocumentWorkflow::forwardByStaff(
                 $docId,
                 $userId,
-                is_array($rawSteps) && !empty($rawSteps) ? $rawSteps : null,
+                null,
                 $note !== '' ? $note : null,
                 $confirmedCriteria
             );
@@ -353,6 +369,10 @@ class DocumentActionController extends Controller {
                     : (!empty($st['approver_user_id']) ? (int) $st['approver_user_id'] : null);
 
                 $isFunctionalRole = $this->isFunctionalRoleLabel($roleLabel);
+                if ($isFunctionalRole) {
+                    // ADR-0016 §4 & GLOSSARY.md: peran fungsional dosen dinormalisasi ke 'Dosen'
+                    $roleLabel = 'Dosen';
+                }
                 $matchedPos = $isFunctionalRole
                     ? null
                     : $positionModel->matchStructuralPosition($dbPositions, $positionId, $stepUnitId, $roleLabel, $docUnitId);
@@ -487,12 +507,13 @@ class DocumentActionController extends Controller {
                 $pendingSignMarkers[] = (string) $nStep['signature_marker'];
             }
         }
+        $isRunningDocument = in_array((string) ($doc['status'] ?? ''), ['in_verification', 'waiting_signature'], true);
         try {
             DocumentWorkflow::validatePdfSignatureMarkers(
                 (string) ($doc['file_path'] ?? ''),
                 $pendingSignMarkers,
                 $approvedSignMarkers,
-                requireAllPdfMarkersBound: false,
+                requireAllPdfMarkersBound: $isRunningDocument,
                 failClosedOnMissingPdf: false
             );
         } catch (\RuntimeException $e) {
@@ -525,7 +546,8 @@ class DocumentActionController extends Controller {
     }
 
     private function isFunctionalRoleLabel(string $roleLabel): bool {
-        return strtolower(trim($roleLabel)) === 'dosen';
+        $normalized = strtolower(trim($roleLabel));
+        return $normalized === 'dosen' || str_starts_with($normalized, 'dosen ');
     }
 
     /**

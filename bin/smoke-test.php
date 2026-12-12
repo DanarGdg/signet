@@ -124,10 +124,11 @@ function smokeLogin(string $baseUrl, string $identifier, string $password): ?str
 echo ">> Menyiapkan sesi otentikasi akun seed...\n";
 
 $seedCredentials = [
-    'mahasiswa'    => ['identifier' => 'mahasiswa@politeknik.ac.id', 'password' => 'password123'],
-    'staff_tu'     => ['identifier' => 'stafftu@politeknik.ac.id',   'password' => 'password123'],
-    'dosen'        => ['identifier' => 'dosen@politeknik.ac.id',       'password' => 'password123'],
-    'master_admin' => ['identifier' => 'admin@politeknik.ac.id',     'password' => 'password123'],
+    'mahasiswa'        => ['identifier' => 'mahasiswa@politeknik.ac.id',     'password' => 'password123'],
+    'staff_tu'         => ['identifier' => 'stafftu@politeknik.ac.id',       'password' => 'password123'],
+    'staff_tu_jurusan' => ['identifier' => 'agus.setiawan@politeknik.ac.id', 'password' => 'password123'],
+    'dosen'            => ['identifier' => 'dosen@politeknik.ac.id',         'password' => 'password123'],
+    'master_admin'     => ['identifier' => 'admin@politeknik.ac.id',         'password' => 'password123'],
 ];
 
 $sessions = [
@@ -195,11 +196,18 @@ if ($firstJurusanPath !== null) {
         $firstProdiPath = $match[1];
     }
 }
+if (!class_exists(\Core\Database::class)) {
+    require_once BASE_PATH . '/core/Database.php';
+}
 if (!function_exists('resolve_stored_file_path')) {
     require_once BASE_PATH . '/app/Helpers/functions.php';
 }
 
 $finishedMintaSuratId = null;
+$archivedDocId = null;
+$sentFileRequestId = null;
+$dosenLampiranTicketId = null;
+$dosenLampiranId = null;
 try {
     $smokeDb = \Core\Database::getInstance()->getConnection();
     if ($smokeDb !== null) {
@@ -222,6 +230,42 @@ try {
                 break;
             }
         }
+
+        // Resolve archived document in Staff TU Prodi TI (unit 2) scope
+        $archivedDocId = (int) ($smokeDb->query("
+            SELECT document_id FROM v_buku_besar_arsip
+            WHERE academic_unit_code = 'TI'
+            ORDER BY document_id ASC LIMIT 1
+        ")->fetchColumn() ?: 0) ?: null;
+
+        // Resolve permintaan_dosen with existing sent_file_path in JTIK/TI scope
+        foreach ($smokeDb->query("
+            SELECT id, sent_file_path FROM permintaan_dosen
+            WHERE sent_file_path IS NOT NULL AND sent_file_path <> ''
+            ORDER BY id ASC
+        ")->fetchAll(\PDO::FETCH_ASSOC) as $sentRow) {
+            if (resolve_stored_file_path($sentRow['sent_file_path']) !== null) {
+                $sentFileRequestId = (int) $sentRow['id'];
+                break;
+            }
+        }
+
+        // Resolve lampiran_permintaan_dosen owned by dosen@politeknik.ac.id
+        $stmtLamp = $smokeDb->prepare("
+            SELECT l.id, l.request_id, l.file_path
+            FROM lampiran_permintaan_dosen l
+            JOIN permintaan_dosen pd ON pd.id = l.request_id
+            WHERE pd.requester_id = :uid
+            ORDER BY l.id ASC
+        ");
+        $stmtLamp->execute(['uid' => $dosenId]);
+        foreach ($stmtLamp->fetchAll(\PDO::FETCH_ASSOC) as $lampRow) {
+            if (resolve_stored_file_path($lampRow['file_path'] ?? null) !== null) {
+                $dosenLampiranTicketId = (int) $lampRow['request_id'];
+                $dosenLampiranId = (int) $lampRow['id'];
+                break;
+            }
+        }
     }
 } catch (\Throwable $e) {
     $finishedMintaSuratId = null;
@@ -231,6 +275,11 @@ $userRoutePaths = [
     '/admin/pengguna/mahasiswa/{jurusanId}' => $firstJurusanPath ?? '/admin/pengguna/mahasiswa/1',
     '/admin/pengguna/mahasiswa/{jurusanId}/{prodiId}' => $firstProdiPath ?? '/admin/pengguna/mahasiswa/1/1',
     '/dosen/minta-surat/{id}/download' => '/dosen/minta-surat/' . ($finishedMintaSuratId ?? 1) . '/download',
+    '/staff/archive/{id}/drawer' => '/staff/archive/' . ($archivedDocId ?? 1) . '/drawer',
+    '/staff/arsip-surat/{id}/drawer' => '/staff/arsip-surat/' . ($archivedDocId ?? 1) . '/drawer',
+    '/staff/permintaan-dosen/{id}/sent-file/download' => '/staff/permintaan-dosen/' . ($sentFileRequestId ?? 1) . '/sent-file/download',
+    '/staff/lecturer-requests/{id}/sent-file/download' => '/staff/lecturer-requests/' . ($sentFileRequestId ?? 1) . '/sent-file/download',
+    '/dosen/minta-surat/{id}/lampiran/{attachmentId}/download' => '/dosen/minta-surat/' . ($dosenLampiranTicketId ?? 1) . '/lampiran/' . ($dosenLampiranId ?? 1) . '/download',
 ];
 
 // Eksekusi pengujian seluruh rute GET
@@ -280,6 +329,11 @@ foreach ($allRoutes as $routePattern => $routeInfo) {
                 $role = 'mahasiswa';
             }
         }
+    }
+
+    // ADR-0018: Master Jenis Dokumen hanya dikelola oleh Staff TU Jurusan
+    if ($role === 'staff_tu' && str_starts_with($routePattern, '/staff/document-types')) {
+        $role = 'staff_tu_jurusan';
     }
 
     // Resolusi placeholder parameter
@@ -351,7 +405,12 @@ foreach ($allRoutes as $routePattern => $routeInfo) {
     } elseif ($code === 403) {
         $reason = 'HTTP 403 Forbidden';
     } elseif ($code === 404) {
-        $reason = 'HTTP 404 Not Found';
+        if (str_ends_with($routePattern, '/draft-preview')) {
+            $passed = true;
+            $reason = 'Guard 404 sah (tanpa draf sesi)';
+        } else {
+            $reason = 'HTTP 404 Not Found';
+        }
     } elseif ($code >= 500) {
         preg_match('/(?:SQLSTATE\[[^\]]+\]|PDOException:[^<]+|Fatal error:[^<]+)/i', $res['body'], $em);
         $reason = 'Server Error 500' . (!empty($em[0]) ? ': ' . trim(strip_tags($em[0])) : '');

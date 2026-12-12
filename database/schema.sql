@@ -960,7 +960,7 @@ SELECT
             LIMIT 1
         )
     ) AS final_signer_nip,
-    sig.signed_at AS finalized_at,
+    CASE WHEN d.status = 'signed' THEN sig.signed_at ELSE NULL END AS finalized_at,
     ln.allocated_at,
     d.rejection_reason,
     d.created_at AS submitted_at,

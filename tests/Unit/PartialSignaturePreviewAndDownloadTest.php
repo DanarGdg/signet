@@ -257,8 +257,8 @@ JS;
             'Iframe bawaan Mahasiswa harus memuat endpoint tanpa parameter version=.'
         );
         $this->assert(
-            str_contains($mhsHtml, 'id="studentDocDownloadPdfBtn" href="' . base_url('/my-documents/' . $docId . '/download?inline=1') . '"'),
-            'Tombol unduh bawaan Mahasiswa tidak boleh memaksa parameter version=.'
+            str_contains($mhsHtml, 'id="studentDocDownloadPdfBtn" href="' . base_url('/my-documents/' . $docId . '/download') . '"'),
+            'Tombol unduh bawaan Mahasiswa tidak boleh memaksa parameter version= maupun inline=1.'
         );
 
         $mhsDefaultDownload = $this->runIsolatedEndpoint("

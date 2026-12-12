@@ -57,10 +57,12 @@ class BerandaController extends Controller {
             $userId
         );
 
+        $myInProcessCount = $this->staffSubmissionModel->countSubmissionsByStaff($userId, 'dalam_proses');
+
         $stats = [
             ['label' => 'Perlu Diperiksa', 'value' => $dashboardStats['count_checking_staff'], 'icon' => 'icon_clipboard_info.svg'],
             ['label' => 'Menunggu Pejabat', 'value' => $dashboardStats['count_waiting_signature'], 'icon' => 'icon_sign_badge.svg'],
-            ['label' => 'Pengajuan dalam Proses', 'value' => $dashboardStats['count_in_process'], 'icon' => 'icon_flow_route.svg'],
+            ['label' => 'Pengajuan dalam Proses', 'value' => $myInProcessCount, 'icon' => 'icon_flow_route.svg', 'href' => base_url('/staff/pengajuan-saya/dalam-proses')],
             ['label' => 'Permintaan Dosen', 'value' => $dashboardStats['count_new_lecturer_requests'], 'icon' => 'icon_user.svg'],
         ];
 

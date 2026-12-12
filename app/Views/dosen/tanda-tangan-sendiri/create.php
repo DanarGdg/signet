@@ -8,10 +8,12 @@ $docDraft = $docDraft ?? [
     'uploaded'   => false,
 ];
 
-$pdfUrl = !empty($docDraft['file_url']) ? base_url($docDraft['file_url']) : '';
-$finalPdfUrl = !empty($docDraft['final_pdf_url']) ? $docDraft['final_pdf_url'] : (!empty($docDraft['signed_pdf_url']) ? base_url($docDraft['signed_pdf_url']) : $pdfUrl);
-$step2PdfUrl = !empty($docDraft['final_pdf_url']) ? $docDraft['final_pdf_url'] : (!empty($docDraft['signed_pdf_url']) ? base_url($docDraft['signed_pdf_url']) : $pdfUrl);
-$trackingCode = $_GET['code'] ?? ($docDraft['tracking_code'] ?? '');
+$step2PdfUrl = !empty($docDraft['final_pdf_url']) ? $docDraft['final_pdf_url'] : base_url('/dosen/tanda-tangan-sendiri/draft-preview');
+$step2DownloadUrl = !empty($docDraft['download_pdf_url']) ? $docDraft['download_pdf_url'] : base_url('/dosen/tanda-tangan-sendiri/draft-preview?download=1');
+$finalPdfUrl = !empty($docDraft['final_pdf_url']) ? $docDraft['final_pdf_url'] : '';
+$finalDownloadUrl = !empty($docDraft['download_pdf_url']) ? $docDraft['download_pdf_url'] : $finalPdfUrl;
+$trackingCode = trim((string) ($_GET['code'] ?? ($docDraft['tracking_code'] ?? '')));
+$verifyHref = base_url('/verification' . ($trackingCode !== '' ? '?code=' . urlencode($trackingCode) : ''));
 $isUploaded = !empty($docDraft['uploaded']);
 $openPinModalOnLoad = (isset($_GET['modal']) && $_GET['modal'] === 'pin');
 ?>
@@ -214,8 +216,8 @@ $openPinModalOnLoad = (isset($_GET['modal']) && $_GET['modal'] === 'pin');
 
             <!-- PDF Viewer Frame Besar Bersih Tanpa Background Abu-Abu -->
             <div class="wizard-pdf-mobile-bar">
-                <a href="<?= e($step2PdfUrl) ?>" target="_blank" rel="noopener noreferrer" class="wizard-pdf-mobile-btn wizard-pdf-mobile-btn--secondary">Buka PDF</a>
-                <a href="<?= e($step2PdfUrl) ?>" download class="wizard-pdf-mobile-btn wizard-pdf-mobile-btn--primary">Unduh PDF</a>
+                <a id="step2MobileOpenPdf" href="<?= e($step2PdfUrl) ?>" target="_blank" rel="noopener noreferrer" class="wizard-pdf-mobile-btn wizard-pdf-mobile-btn--secondary">Buka PDF</a>
+                <a id="step2MobileDownloadPdf" href="<?= e($step2DownloadUrl) ?>" download class="wizard-pdf-mobile-btn wizard-pdf-mobile-btn--primary">Unduh PDF</a>
             </div>
             <div style="width: 100%; background: #FFFFFF; border: 1px solid #DDE3EC; border-radius: 8px; overflow: hidden; box-shadow: 0px 1px 3px rgba(0, 0, 0, 0.08); box-sizing: border-box;">
                 <iframe id="pdfFrameStep2" src="<?= e($step2PdfUrl) ?>" type="application/pdf" class="pdf-viewer-frame" style="width: 100%; height: 850px; min-height: 750px; border: none; display: block;"></iframe>
@@ -300,8 +302,8 @@ $openPinModalOnLoad = (isset($_GET['modal']) && $_GET['modal'] === 'pin');
 
                 <!-- PDF Viewer Besar Tanpa Background Abu-Abu -->
                 <div class="wizard-pdf-mobile-bar">
-                    <a href="<?= e($finalPdfUrl) ?>" target="_blank" rel="noopener noreferrer" class="wizard-pdf-mobile-btn wizard-pdf-mobile-btn--secondary">Buka PDF</a>
-                    <a href="<?= e($finalPdfUrl) ?>" download class="wizard-pdf-mobile-btn wizard-pdf-mobile-btn--primary">Unduh PDF</a>
+                    <a id="step3MobileOpenPdf" href="<?= e($finalPdfUrl) ?>" target="_blank" rel="noopener noreferrer" class="wizard-pdf-mobile-btn wizard-pdf-mobile-btn--secondary">Buka PDF</a>
+                    <a id="step3MobileDownloadPdf" href="<?= e($finalDownloadUrl) ?>" download class="wizard-pdf-mobile-btn wizard-pdf-mobile-btn--primary">Unduh PDF</a>
                 </div>
                 <div style="width: 100%; background: #FFFFFF; border: 1px solid #DDE3EC; border-radius: 8px; overflow: hidden; box-shadow: 0px 1px 3px rgba(0, 0, 0, 0.08); box-sizing: border-box;">
                     <iframe id="pdfFrameStep3" src="<?= e($finalPdfUrl) ?>" type="application/pdf" class="pdf-viewer-frame" style="width: 100%; height: 850px; min-height: 750px; border: none; display: block;"></iframe>
@@ -350,7 +352,7 @@ $openPinModalOnLoad = (isset($_GET['modal']) && $_GET['modal'] === 'pin');
 
                 <!-- Card 2: Action Buttons Stack -->
                 <div style="background: #FFFFFF; border-radius: 12px; box-shadow: 0px 1px 1px 0px rgba(0, 0, 0, 0.25); padding: 24px; display: flex; flex-direction: column; gap: 10px; box-sizing: border-box;">
-                    <a id="btnStep4Download" href="<?= e($finalPdfUrl) ?>" download="<?= e($docDraft['file_name'] ?? 'Dokumen_Bertanda_Tangan.pdf') ?>" style="background: #0C7D9E; color: #FFFFFF; height: 44px; border-radius: 8px; display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 14px; font-weight: 700; text-decoration: none; width: 100%; box-sizing: border-box;">
+                    <a id="btnStep4Download" href="<?= e($finalDownloadUrl) ?>" download="<?= e($docDraft['file_name'] ?? 'Dokumen_Bertanda_Tangan.pdf') ?>" style="background: #0C7D9E; color: #FFFFFF; height: 44px; border-radius: 8px; display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 14px; font-weight: 700; text-decoration: none; width: 100%; box-sizing: border-box;">
                         <img src="<?= asset('assets/icons/figma_step4_download.svg?v=2') ?>" alt="" style="width: 12px; height: 12px; display: block;">
                         <span>Unduh Dokumen</span>
                     </a>
@@ -360,7 +362,7 @@ $openPinModalOnLoad = (isset($_GET['modal']) && $_GET['modal'] === 'pin');
                         <span id="labelCopyVerifyLink">Salin Tautan Verifikasi</span>
                     </button>
 
-                    <a href="<?= base_url('/verification') ?>" style="background: transparent; color: #0C7D9E; height: 40px; border-radius: 8px; display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 14px; font-weight: 700; text-decoration: none; width: 100%;">
+                    <a id="btnStep4Verify" href="<?= e($verifyHref) ?>" style="background: transparent; color: #0C7D9E; height: 40px; border-radius: 8px; display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 14px; font-weight: 700; text-decoration: none; width: 100%;">
                         <img src="<?= asset('assets/icons/figma_step4_verify_shield.svg?v=2') ?>" alt="" style="width: 12px; height: 15px; display: block;">
                         <span>Verifikasi Dokumen</span>
                     </a>
@@ -690,17 +692,25 @@ async function processSelectedPdf(file) {
 
             // Tampilkan berkas yang sudah dibubuhi tanda tangan di pratinjau Tahap 2 & 3
             if (data.signed_pdf_url) {
+                const previewUrl = data.signed_pdf_url;
+                const draftDownloadUrl = previewUrl + (previewUrl.includes('?') ? '&download=1' : '?download=1');
                 const frame2 = document.getElementById('pdfFrameStep2');
-                if (frame2) frame2.setAttribute('src', data.signed_pdf_url);
+                if (frame2) frame2.setAttribute('src', previewUrl);
+                const mob2Open = document.getElementById('step2MobileOpenPdf');
+                if (mob2Open) mob2Open.setAttribute('href', previewUrl);
+                const mob2Dl = document.getElementById('step2MobileDownloadPdf');
+                if (mob2Dl) mob2Dl.setAttribute('href', draftDownloadUrl);
                 const frame3 = document.getElementById('pdfFrameStep3');
-                if (frame3) frame3.setAttribute('src', data.signed_pdf_url);
+                if (frame3) frame3.setAttribute('src', previewUrl);
                 const dlBtn = document.getElementById('btnStep4Download');
-                if (dlBtn) dlBtn.setAttribute('href', data.signed_pdf_url);
+                if (dlBtn) dlBtn.setAttribute('href', draftDownloadUrl);
             }
 
             if (data.tracking_code) {
                 const codeEl = document.getElementById('step4TrackingCode');
                 if (codeEl) codeEl.textContent = data.tracking_code;
+                const verifyBtn = document.getElementById('btnStep4Verify');
+                if (verifyBtn) verifyBtn.setAttribute('href', '<?= base_url('/verification') ?>?code=' + encodeURIComponent(data.tracking_code));
             }
         } else {
             isDocumentValid = false;
@@ -860,17 +870,27 @@ async function handleFinalSign() {
         if (json.tracking_number) {
             const codeEl = document.getElementById('step4TrackingCode');
             if (codeEl) codeEl.textContent = json.tracking_number;
+            const verifyBtn = document.getElementById('btnStep4Verify');
+            if (verifyBtn) verifyBtn.setAttribute('href', '<?= base_url('/verification') ?>?code=' + encodeURIComponent(json.tracking_number));
         }
         if (json.signed_at) {
             const dateEl = document.getElementById('step4SignedAt');
             if (dateEl) dateEl.textContent = json.signed_at;
         }
 
-        if (json.download_url) {
+        const previewUrl = json.preview_url || json.download_url || '';
+        const downloadUrl = json.download_url || previewUrl;
+        if (downloadUrl) {
             const dlBtn = document.getElementById('btnStep4Download');
-            if (dlBtn) dlBtn.setAttribute('href', json.download_url);
+            if (dlBtn) dlBtn.setAttribute('href', downloadUrl);
+            const mob3Dl = document.getElementById('step3MobileDownloadPdf');
+            if (mob3Dl) mob3Dl.setAttribute('href', downloadUrl);
+        }
+        if (previewUrl) {
             const frame3 = document.getElementById('pdfFrameStep3');
-            if (frame3) frame3.setAttribute('src', json.download_url);
+            if (frame3) frame3.setAttribute('src', previewUrl);
+            const mob3Open = document.getElementById('step3MobileOpenPdf');
+            if (mob3Open) mob3Open.setAttribute('href', previewUrl);
             wizardState.pdfBlobUrl = null;
         }
 

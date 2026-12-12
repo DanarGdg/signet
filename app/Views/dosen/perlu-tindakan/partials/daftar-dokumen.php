@@ -21,8 +21,10 @@ $roleOptions   = $roleOptions ?? [];
 $defaultRole   = $defaultRole ?? '';
 $actionLabel   = $actionLabel ?? 'Tanda Tangani';
 $massLabel     = $massLabel ?? 'Tanda Tangani Massal';
-$actionIcon    = $actionIcon ?? 'pen';
-$reviewPath    = $reviewPath ?? null;
+$actionIcon       = $actionIcon ?? 'pen';
+$quickActionModal = $quickActionModal ?? ($actionIcon === 'check' ? 'confirm' : 'signature-preview');
+$quickActionQuery = $quickActionModal === 'confirm' ? '?modal=confirm' : '?modal=signature-preview';
+$reviewPath       = $reviewPath ?? null;
 $detailPath    = $detailPath ?? ($reviewPath ?? '/dosen/perlu-tindakan/tanda-tangan/');
 $waitAlertDays = $waitAlertDays ?? 0;
 $urgentDays    = $urgentDays ?? 5;
@@ -127,7 +129,7 @@ $actionIconSvg = $actionIcon === 'check' ? $iconCheck : $iconPen;
                                         <a href="<?= e(base_url($detailPath . (int) $doc['id'])) ?>" class="dpt-btn dpt-btn-review">
                                             Tinjau
                                         </a>
-                                        <a href="<?= e(base_url($detailPath . (int) $doc['id'] . '?modal=signature-preview')) ?>" class="btn btn-primary dpt-btn dpt-btn-sign dpt-detail-action" data-id="<?= (int) $doc['id'] ?>">
+                                        <a href="<?= e(base_url($detailPath . (int) $doc['id'] . $quickActionQuery)) ?>" class="btn btn-primary dpt-btn dpt-btn-sign dpt-detail-action" data-id="<?= (int) $doc['id'] ?>">
                                             <?= $actionIconSvg ?>
                                             <span><?= e($actionLabel) ?></span>
                                         </a>
