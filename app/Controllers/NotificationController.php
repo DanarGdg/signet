@@ -44,7 +44,10 @@ class NotificationController extends Controller {
         $linkedTicketId = (int) ($notification['linked_ticket_id'] ?? 0);
 
         if ($linkedTicketId <= 0 && $message !== '' && preg_match('/\b((?:REQ|PRM)-[A-Z0-9-]+)\b/i', $message, $m) === 1) {
-            $linkedTicketId = $this->model->findTicketIdByCode((string) $m[1]);
+            $linkedTicketId = $this->model->findTicketIdByCode(
+                (string) $m[1],
+                $role === 'dosen' ? $userId : null
+            );
         }
 
         $isTicketNotification = $linkedTicketId > 0

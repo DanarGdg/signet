@@ -697,6 +697,92 @@ JS;
             'message'            => 'Dosen mengajukan permohonan surat dinas (REQ-2026-5001)',
         ], 'staff_tu', 2);
         $this->assertTrue(str_contains($ticketStaffUrl, '/staff/permintaan-dosen/5001'), "Notifikasi tiket baru untuk Staff TU harus menuju /staff/permintaan-dosen/5001, didapat: {$ticketStaffUrl}");
+
+        // 5. Regresi: Approver Dosen B (user 3) pada dokumen yang tertaut tiket milik Dosen A (user 7)
+        //    TIDAK boleh diarahkan ke /dosen/minta-surat/{ticketId} milik Dosen A, harus ke /dosen/riwayat.
+        $subCode = 'TEST-I06-TICKET-OWN-' . strtoupper(bin2hex(random_bytes(4)));
+        $docId = DocumentWorkflow::createSubmission(
+            [
+                'submission_code'            => $subCode,
+                'title'                      => 'Uji Kepemilikan Tiket Notifikasi Dosen',
+                'document_type_id'           => 1,
+                'created_by'                 => 911,
+                'applicant_type'             => 'dosen',
+                'applicant_user_id'          => 7, // Dosen A (pemohon tiket)
+                'applicant_academic_unit_id' => 1,
+                'route_type'                 => 'pejabat',
+                'status'                     => 'signed',
+                'current_step'               => 1,
+            ],
+            [
+                [
+                    'step_order'       => 1,
+                    'approver_user_id' => 3, // Dosen B (approver)
+                    'role_type'        => 'penandatangan',
+                    'role_label'       => 'Kaprodi',
+                    'action_type'      => 'sign',
+                    'signature_marker' => '{{ttd_1}}',
+                ],
+            ],
+            911,
+            'uploads/nonexistent_dummy.pdf',
+            1024
+        );
+        $this->cleanupDocIds[] = $docId;
+
+        $reqCode = 'REQ-I06-' . strtoupper(bin2hex(random_bytes(3)));
+        $stmtTicket = $this->db->prepare("
+            INSERT INTO permintaan_dosen (
+                request_code, requester_id, document_type_id, title, purpose, directed_to, target_academic_unit_id,
+                status, related_document_id, created_at, updated_at
+            ) VALUES (
+                :code, 7, 1, 'Surat Tugas Uji', 'Uji kepemilikan notifikasi', 'Staff TU Jurusan', 1,
+                'selesai', :doc_id, NOW(), NOW()
+            ) RETURNING id
+        ");
+        $stmtTicket->execute(['code' => $reqCode, 'doc_id' => $docId]);
+        $ticketId = (int) $stmtTicket->fetchColumn();
+
+        $notifModel = new \App\Models\Notification();
+        $notifApproverId = $notifModel->createNotification(3, 'Dokumen Masuk', 'Dokumen telah Anda tanda tangani.', $docId);
+        $notifRequesterId = $notifModel->createNotification(7, 'Tiket Permintaan Dosen Selesai', "Tiket {$reqCode} selesai.", $docId);
+
+        try {
+            $approverNotifs = $notifModel->getRecentByUser(3, 5);
+            $approverRow = null;
+            foreach ($approverNotifs as $row) {
+                if ((int) ($row['id'] ?? 0) === $notifApproverId) {
+                    $approverRow = $row;
+                    break;
+                }
+            }
+            $this->assertTrue($approverRow !== null, 'Notifikasi approver Dosen B harus ditemukan.');
+            $approverUrl = (string) $ref->invoke($controller, $approverRow, 'dosen', 3);
+            $this->assertTrue(
+                str_contains($approverUrl, '/dosen/riwayat'),
+                "Approver Dosen B pada dokumen bertiket milik Dosen A harus diarahkan ke /dosen/riwayat (bukan tiket Dosen A), didapat: {$approverUrl}"
+            );
+
+            $requesterNotifs = $notifModel->getRecentByUser(7, 5);
+            $requesterRow = null;
+            foreach ($requesterNotifs as $row) {
+                if ((int) ($row['id'] ?? 0) === $notifRequesterId) {
+                    $requesterRow = $row;
+                    break;
+                }
+            }
+            $this->assertTrue($requesterRow !== null, 'Notifikasi pemohon Dosen A harus ditemukan.');
+            $requesterUrl = (string) $ref->invoke($controller, $requesterRow, 'dosen', 7);
+            $this->assertTrue(
+                str_contains($requesterUrl, '/dosen/minta-surat/' . $ticketId),
+                "Pemohon Dosen A harus diarahkan ke /dosen/minta-surat/{$ticketId}, didapat: {$requesterUrl}"
+            );
+        } finally {
+            $this->db->prepare("DELETE FROM notifications WHERE id IN (:id1, :id2)")
+                ->execute(['id1' => $notifApproverId, 'id2' => $notifRequesterId]);
+            $this->db->prepare("DELETE FROM permintaan_dosen WHERE id = :tid")
+                ->execute(['tid' => $ticketId]);
+        }
     }
 
     /**

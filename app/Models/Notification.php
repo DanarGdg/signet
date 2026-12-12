@@ -35,6 +35,7 @@ class Notification extends Model {
                        SELECT pd.id
                        FROM permintaan_dosen pd
                        WHERE pd.related_document_id = n.document_id
+                         AND pd.requester_id = n.user_id
                        ORDER BY pd.id DESC
                        LIMIT 1
                    ) AS linked_ticket_id
@@ -54,13 +55,18 @@ class Notification extends Model {
     /**
      * Mencari ID Tiket Permintaan Dosen berdasarkan request_code (untuk tautan notifikasi tanpa document_id).
      */
-    public function findTicketIdByCode(string $requestCode): int {
+    public function findTicketIdByCode(string $requestCode, ?int $requesterUserId = null): int {
         $code = trim($requestCode);
         if ($code === '') {
             return 0;
         }
-        $stmt = $this->db->prepare("SELECT id FROM permintaan_dosen WHERE request_code = :code LIMIT 1");
-        $stmt->execute(['code' => $code]);
+        if ($requesterUserId !== null && $requesterUserId > 0) {
+            $stmt = $this->db->prepare("SELECT id FROM permintaan_dosen WHERE request_code = :code AND requester_id = :uid LIMIT 1");
+            $stmt->execute(['code' => $code, 'uid' => $requesterUserId]);
+        } else {
+            $stmt = $this->db->prepare("SELECT id FROM permintaan_dosen WHERE request_code = :code LIMIT 1");
+            $stmt->execute(['code' => $code]);
+        }
         return (int) ($stmt->fetchColumn() ?: 0);
     }
 
