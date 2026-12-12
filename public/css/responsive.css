@@ -778,6 +778,10 @@
         justify-content: center;
     }
 
+    .verif-search-row--upload > div {
+        flex: 0 0 auto !important;
+    }
+
     .verif-pdf-filename-input,
     #pdf-filename-display {
         padding: 12px 16px !important;
