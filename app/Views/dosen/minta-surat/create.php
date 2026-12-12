@@ -1281,11 +1281,9 @@ document.addEventListener('DOMContentLoaded', function() {
 </script>
 
 <!-- 5. MODAL KONFIRMASI BERHASIL (Figma #527:2830, #527:3179, #527:3180) -->
-<div id="modal-konfirmasi-berhasil" 
-     style="display: none; position: fixed; inset: 0; background: rgba(4, 48, 62, 0.55); backdrop-filter: blur(2px); -webkit-backdrop-filter: blur(2px); z-index: 1050; align-items: center; justify-content: center; padding: 16px;">
+<div id="modal-konfirmasi-berhasil" class="minta-surat-success-modal" style="display: none;">
     
-    <div id="modal-card" 
-         style="width: 480px; max-width: 100%; background: #FFFFFF; border: 1px solid #DDE3EC; border-radius: 4px; box-shadow: 0px 8px 16px -4px rgba(4, 48, 62, 0.15), 0px 20px 40px -8px rgba(4, 48, 62, 0.35); padding: 24px; display: flex; flex-direction: column; align-items: center; text-align: center; box-sizing: border-box; animation: modalFadeIn 0.25s ease-out; position: relative;">
+    <div id="modal-card" class="minta-surat-success-card">
         
         <!-- Ikon Sukses Figma #527:3183 & #527:3185 -->
         <div style="width: 64px; height: 64px; border-radius: 9999px; background: #DCFCE7; display: flex; align-items: center; justify-content: center; margin-bottom: 16px; flex-shrink: 0;">

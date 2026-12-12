@@ -39,6 +39,7 @@ class DosenMintaSuratResponsiveTest
         assert(str_contains($css, '.minta-surat-kv-row'), 'dosen.css must style .minta-surat-kv-row');
         assert(str_contains($css, '.minta-surat-kv-value'), 'dosen.css must style .minta-surat-kv-value');
         assert(str_contains($css, '.minta-surat-search-form'), 'dosen.css must style .minta-surat-search-form');
+        assert(str_contains($css, '.minta-surat-success-card') && str_contains($css, 'max-height: 90dvh;'), 'dosen.css must bound .minta-surat-success-card to 90dvh');
         assert(!str_contains($css, '!important'), 'dosen.css must not rely on !important');
     }
 
@@ -65,6 +66,7 @@ class DosenMintaSuratResponsiveTest
         assert(str_contains($createView, 'minta-surat-sticky-bar'), 'create.php must use .minta-surat-sticky-bar');
         assert(str_contains($createView, 'minta-surat-form-col'), 'create.php must use .minta-surat-form-col');
         assert(str_contains($createView, 'minta-surat-help-col'), 'create.php must use .minta-surat-help-col');
+        assert(str_contains($createView, 'minta-surat-success-card'), 'create.php must use .minta-surat-success-card for bounded success modal');
     }
 
     public function testDetailViewUsesTrackerAndKeyValueClasses(): void
