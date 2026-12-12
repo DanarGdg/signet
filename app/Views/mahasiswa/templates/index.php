@@ -81,6 +81,27 @@ $totalTemplatesCount = count($templates);
         .template-grid {
             grid-template-columns: 1fr;
         }
+        .page-header h1 {
+            font-size: 24px !important;
+        }
+        .page-header p {
+            font-size: 14px !important;
+        }
+        .category-pills {
+            overflow-x: auto;
+            flex-wrap: nowrap !important;
+            padding-bottom: 4px;
+            -webkit-overflow-scrolling: touch;
+        }
+        .category-pills .pill-item {
+            white-space: nowrap;
+            flex-shrink: 0;
+            padding: 8px 14px;
+            font-size: 13px;
+        }
+        .template-card {
+            padding: 16px !important;
+        }
     }
 
     .template-card .btn {

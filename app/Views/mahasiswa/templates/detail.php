@@ -21,10 +21,14 @@ $fileMeta = $hasResolvedMeta
 $fileName = (string) ($fileMeta['file_name'] ?? '');
 $fileFormatLabel = (string) ($fileMeta['file_format_label'] ?? 'Tidak diketahui');
 $canPreviewInline = (bool) ($fileMeta['can_preview_inline'] ?? false);
+$hasSeparatePreviewPdf = (bool) ($fileMeta['has_separate_preview_pdf'] ?? false);
 $fileSizeLabel = (string) ($fileMeta['file_size_formatted'] ?? '');
 
 $previewUrl = base_url('/templates/' . $templateId . '/preview');
 $downloadUrl = base_url('/templates/' . $templateId . '/download');
+$downloadPdfUrl = $hasSeparatePreviewPdf
+    ? base_url('/templates/' . $templateId . '/download?format=pdf')
+    : $downloadUrl;
 
 // Resolusi data alur, CTA utama, dan aturan pengeditan murni dari model/controller
 $approvalRoutes = $approvalRoutes ?? [];
@@ -241,6 +245,41 @@ $hasUpperRuleSections = $editableRules !== [] || $restrictedRules !== [] || $pla
             width: 100% !important;
         }
     }
+
+    @media (max-width: 768px) {
+        .template-detail-header > div:first-child {
+            flex: 1 1 100% !important;
+        }
+        .template-detail-header h1 {
+            font-size: 24px !important;
+        }
+        .template-detail-header > div:last-child {
+            width: 100%;
+        }
+        .document-file-banner {
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+        .document-file-banner > div > div:last-child {
+            min-width: 0;
+            word-break: break-word;
+        }
+        .detail-bottom-grid .card {
+            padding: 16px !important;
+        }
+    }
+
+    @media (max-width: 576px) {
+        .template-detail-header h1 {
+            font-size: 21px !important;
+        }
+        .pdf-preview-actions > a {
+            flex: 1 1 100% !important;
+        }
+        .rule-desc {
+            font-size: 14px !important;
+        }
+    }
 </style>
 
 <!-- Breadcrumb Navigasi Sesuai Figma -->
@@ -293,7 +332,7 @@ $hasUpperRuleSections = $editableRules !== [] || $restrictedRules !== [] || $pla
         <!-- 3. Tombol Solid Primer Toska "Unduh Template" -->
         <a href="<?= e($downloadUrl) ?>" class="btn-detail-download">
             <img src="<?= asset('assets/icons/icon_unduh_btn.svg') ?>" style="width: 13px; height: 13px;" alt="">
-            <span>Unduh Template</span>
+            <span>Unduh Template<?= $fileFormatLabel !== 'Tidak diketahui' ? ' (' . e($fileFormatLabel) . ')' : '' ?></span>
         </a>
     </div>
 </div>
@@ -309,7 +348,7 @@ $hasUpperRuleSections = $editableRules !== [] || $restrictedRules !== [] || $pla
             <div>
                 <div style="font-weight: 600; color: #0F172A;"><?= e($fileName) ?></div>
                 <div style="font-size: 12px; color: #64748B;">
-                    Format <?= e($fileFormatLabel) ?><?= $fileSizeLabel !== '' ? ' &bull; ' . e($fileSizeLabel) : '' ?>
+                    Format <?= e($fileFormatLabel) ?><?= $fileSizeLabel !== '' ? ' &bull; ' . e($fileSizeLabel) : '' ?><?= $hasSeparatePreviewPdf ? ' &bull; Pratinjau PDF tersedia' : '' ?>
                 </div>
             </div>
         </div>
@@ -326,10 +365,15 @@ $hasUpperRuleSections = $editableRules !== [] || $restrictedRules !== [] || $pla
             <a href="<?= e($previewUrl) ?>" target="_blank" rel="noopener noreferrer" class="btn-detail-back" style="flex: 1 1 160px;">
                 <span>Buka PDF</span>
             </a>
-            <a href="<?= e($downloadUrl) ?>" class="btn-detail-download" style="flex: 1 1 160px;">
-                <img src="<?= asset('assets/icons/icon_unduh_btn.svg') ?>" style="width: 13px; height: 13px;" alt="">
+            <a href="<?= e($downloadPdfUrl) ?>" class="btn-detail-back" style="flex: 1 1 160px;">
                 <span>Unduh PDF</span>
             </a>
+            <?php if ($hasSeparatePreviewPdf): ?>
+            <a href="<?= e($downloadUrl) ?>" class="btn-detail-download" style="flex: 1 1 160px;">
+                <img src="<?= asset('assets/icons/icon_unduh_btn.svg') ?>" style="width: 13px; height: 13px;" alt="">
+                <span>Unduh <?= e($fileFormatLabel) ?></span>
+            </a>
+            <?php endif; ?>
         </div>
     <?php else: ?>
         <div style="background: #FFFFFF; border: 1px solid #DDE3EC; border-radius: 6px; padding: 32px 24px; text-align: center;">

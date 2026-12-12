@@ -5,6 +5,95 @@ $unitLabel = !empty($unitName) ? $unitName : 'Unit Akademik Anda';
 $canCreateTemplate = isset($canCreateTemplate) ? (bool) $canCreateTemplate : true;
 ?>
 
+<style>
+@media (max-width: 768px) {
+    .staff-templates-table-wrap {
+        border: none !important;
+        background: transparent !important;
+        overflow-x: visible !important;
+    }
+    .staff-templates-table {
+        min-width: 0 !important;
+        width: 100% !important;
+        display: block;
+    }
+    .staff-templates-table thead {
+        display: none;
+    }
+    .staff-templates-table tbody {
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+    }
+    .staff-templates-table tbody tr {
+        display: block;
+        background: #FFFFFF;
+        border: 1px solid #DDE3EC !important;
+        border-radius: 8px;
+        padding: 14px;
+    }
+    .staff-templates-table tbody td {
+        display: block;
+        width: 100%;
+        padding: 6px 0 !important;
+        text-align: left !important;
+        border: none !important;
+    }
+    .staff-templates-table tbody td:first-child {
+        padding-top: 0 !important;
+        padding-bottom: 10px !important;
+        border-bottom: 1px solid #EEF2F6 !important;
+        margin-bottom: 6px;
+    }
+    .staff-templates-table .staff-template-sub-row {
+        flex-wrap: wrap;
+        gap: 6px;
+    }
+    .staff-templates-table .staff-template-filename {
+        word-break: break-all;
+    }
+    .staff-templates-table .staff-actions-group {
+        display: flex !important;
+        flex-wrap: wrap !important;
+        justify-content: flex-start !important;
+        gap: 8px !important;
+        width: 100%;
+        padding-top: 8px;
+        border-top: 1px solid #EEF2F6;
+        margin-top: 4px;
+    }
+    .staff-templates-table .btn-unduh-teal,
+    .staff-templates-table .btn-unggah-outline {
+        flex: 1 1 auto;
+        justify-content: center;
+    }
+}
+
+@media (max-width: 576px) {
+    .modal-signet-overlay {
+        padding: 10px !important;
+        align-items: flex-end !important;
+    }
+    .modal-signet-dialog {
+        padding: 16px !important;
+        max-height: 92dvh !important;
+        border-radius: 10px 10px 6px 6px !important;
+    }
+    .modal-signet-footer {
+        flex-direction: column-reverse !important;
+        align-items: stretch !important;
+    }
+    .modal-signet-footer > button,
+    .modal-signet-footer > a {
+        width: 100% !important;
+        justify-content: center !important;
+    }
+    #add-file-filled-state > div {
+        flex-wrap: wrap !important;
+    }
+}
+</style>
+
 <div class="staff-queue-container" style="padding-bottom: 48px;">
     <!-- Page Header (Figma #276:414) -->
     <div style="display: flex; flex-direction: column; gap: 8px; margin-bottom: 24px;">
@@ -50,8 +139,8 @@ $canCreateTemplate = isset($canCreateTemplate) ? (bool) $canCreateTemplate : tru
         </form>
 
         <!-- Table Rounded Container (Figma #276:519) -->
-        <div class="table-responsive" style="border: 1px solid #DDE3EC; border-radius: 4px; overflow-x: auto; background: #FFFFFF;">
-            <table class="staff-table" style="min-width: 100%; width: 100%;">
+        <div class="table-responsive staff-templates-table-wrap" style="border: 1px solid #DDE3EC; border-radius: 4px; overflow-x: auto; background: #FFFFFF;">
+            <table class="staff-table staff-templates-table" style="min-width: 100%; width: 100%;">
                 <thead>
                     <tr style="background: #F1F5FA; border-bottom: 1px solid #DDE3EC;">
                         <th style="padding: 12px 16px 12px 24px; font-size: 12px; font-weight: 700; color: #737780; letter-spacing: 0.6px; text-transform: uppercase;">TEMPLATE</th>
@@ -102,6 +191,12 @@ $canCreateTemplate = isset($canCreateTemplate) ? (bool) $canCreateTemplate : tru
                                             <div class="staff-template-sub-row">
                                                 <span class="badge-cat-pill"><?= e($categoryBadge) ?></span>
                                                 <span class="staff-template-filename"><?= e($fileName) ?></span>
+                                                <?php if (!empty($t['can_preview_inline'])): ?>
+                                                    <span style="display: inline-block; padding: 2px 7px; border-radius: 4px; background: #DCFCE7; color: #166534; font-size: 11px; font-weight: 600;">Preview PDF</span>
+                                                <?php endif; ?>
+                                                <?php if ((int) ($t['is_active'] ?? 1) === 0): ?>
+                                                    <span style="display: inline-block; padding: 2px 7px; border-radius: 4px; background: #FEE2E2; color: #991B1B; font-size: 11px; font-weight: 600;">Nonaktif</span>
+                                                <?php endif; ?>
                                             </div>
                                         </div>
                                     </div>
@@ -132,6 +227,17 @@ $canCreateTemplate = isset($canCreateTemplate) ? (bool) $canCreateTemplate : tru
                                 <!-- Column 5: AKSI -->
                                 <td style="padding: 18px 24px; vertical-align: middle; text-align: right;">
                                     <div class="staff-actions-group">
+                                        <?php if (!empty($t['can_preview_inline'])): ?>
+                                        <!-- Preview PDF -->
+                                        <a href="<?= base_url('/staff/templates/' . $tplId . '/preview') ?>" target="_blank" rel="noopener noreferrer" class="btn-icon-square" title="Pratinjau PDF" style="width: auto; padding: 0 10px; gap: 5px; font-size: 12px; font-weight: 600; color: #0C7D9E; text-decoration: none;">
+                                            <svg width="13" height="13" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
+                                                <path d="M1.333 8C1.333 8 3.667 3.333 8 3.333C12.333 3.333 14.667 8 14.667 8C14.667 8 12.333 12.667 8 12.667C3.667 12.667 1.333 8 1.333 8Z" stroke="#0C7D9E" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>
+                                                <circle cx="8" cy="8" r="2" stroke="#0C7D9E" stroke-width="1.3"/>
+                                            </svg>
+                                            <span>Preview</span>
+                                        </a>
+                                        <?php endif; ?>
+
                                         <!-- Unduh -->
                                         <a href="<?= base_url('/staff/templates/' . $tplId . '/download') ?>" class="btn-unduh-teal">
                                             <svg width="11" height="11" viewBox="0 0 12 12" fill="none" xmlns="http://www.w3.org/2000/svg">
@@ -145,6 +251,21 @@ $canCreateTemplate = isset($canCreateTemplate) ? (bool) $canCreateTemplate : tru
                                         $nextVerAttr = (string) ($t['next_version'] ?? ('v' . (((int) ($t['version_number'] ?? 1)) + 1) . '.0'));
                                         ?>
                                         <?php if ($canManageRow): ?>
+                                        <!-- Edit Template -->
+                                        <button type="button" class="btn-icon-square btn-open-edit-modal" title="Edit Template"
+                                                data-id="<?= $tplId ?>"
+                                                data-name="<?= e($tplName) ?>"
+                                                data-doc-type-id="<?= (int) ($t['document_type_id'] ?? 0) ?>"
+                                                data-category="<?= e($categoryBadge) ?>"
+                                                data-description="<?= e((string) ($t['description'] ?? '')) ?>"
+                                                data-is-active="<?= (int) ($t['is_active'] ?? 1) ?>"
+                                                data-has-preview="<?= !empty($t['can_preview_inline']) ? '1' : '0' ?>"
+                                                style="cursor: pointer;">
+                                            <svg width="13" height="13" viewBox="0 0 14 14" fill="none" xmlns="http://www.w3.org/2000/svg">
+                                                <path d="M8.5 2.5L11.5 5.5M1.75 12.25H4.75L11.875 5.125C12.275 4.725 12.5 4.182 12.5 3.616C12.5 3.05 12.275 2.507 11.875 2.107C11.475 1.707 10.932 1.482 10.366 1.482C9.8 1.482 9.257 1.707 8.857 2.107L1.75 9.25V12.25Z" stroke="#5B6B82" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>
+                                            </svg>
+                                        </button>
+
                                         <!-- Unggah Versi Baru -->
                                         <button type="button" class="btn-unggah-outline btn-open-upload-modal"
                                                 data-id="<?= $tplId ?>"
@@ -167,6 +288,18 @@ $canCreateTemplate = isset($canCreateTemplate) ? (bool) $canCreateTemplate : tru
                                                 <path d="M7 4.375V7L8.75 8.75" stroke="#5B6B82" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>
                                             </svg>
                                         </a>
+
+                                        <?php if ($canManageRow): ?>
+                                        <!-- Hapus Template -->
+                                        <form method="POST" action="<?= base_url('/staff/templates/' . $tplId . '/delete') ?>" style="margin: 0; display: inline-flex;" onsubmit="return confirm('Hapus template surat &quot;<?= e($tplName) ?>&quot; beserta seluruh riwayat versinya?');">
+                                            <?= csrf_field() ?>
+                                            <button type="submit" class="btn-icon-square" title="Hapus Template" style="cursor: pointer; border-color: #FECACA; background: #FEF2F2;">
+                                                <svg width="13" height="13" viewBox="0 0 14 14" fill="none" xmlns="http://www.w3.org/2000/svg">
+                                                    <path d="M2.333 3.5H11.667M5.25 3.5V2.333C5.25 1.98 5.39 1.64 5.64 1.39C5.89 1.14 6.23 1 6.583 1H7.417C7.77 1 8.11 1.14 8.36 1.39C8.61 1.64 8.75 1.98 8.75 2.333V3.5M10.5 3.5V11.667C10.5 12.02 10.36 12.36 10.11 12.61C9.86 12.86 9.52 13 9.167 13H4.833C4.48 13 4.14 12.86 3.89 12.61C3.64 12.36 3.5 12.02 3.5 11.667V3.5H10.5Z" stroke="#DC2626" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
+                                                </svg>
+                                            </button>
+                                        </form>
+                                        <?php endif; ?>
                                     </div>
                                 </td>
                             </tr>
@@ -304,8 +437,17 @@ $canCreateTemplate = isset($canCreateTemplate) ? (bool) $canCreateTemplate : tru
                                 </button>
                             </div>
                         </div>
-                        <div style="font-size: 12px; color: #94A3B8; line-height: 16px;">Format DOCX atau PDF, maksimal 5 MB.</div>
+                        <div style="font-size: 12px; color: #94A3B8; line-height: 16px;">Format DOCX (untuk diunduh &amp; diedit) atau PDF, maksimal 5 MB.</div>
                     </div>
+                </div>
+
+                <!-- BERKAS PRATINJAU PDF (OPSIONAL) -->
+                <div style="display: flex; flex-direction: column; gap: 6px;">
+                    <label style="display: block; font-size: 12px; font-weight: 600; color: #5B6B82; text-transform: uppercase; line-height: 20px;">
+                        BERKAS PRATINJAU PDF (OPSIONAL)
+                    </label>
+                    <input type="file" id="input-file-add-preview-pdf" name="preview_pdf_file" accept=".pdf" style="width: 100%; padding: 10px 14px; border: 1px solid #CBD5E1; border-radius: 8px; font-size: 14px; color: #0F172A; background: #FFFFFF;">
+                    <div style="font-size: 12px; color: #94A3B8; line-height: 16px;">Unggah versi PDF dari template DOCX di atas agar pengguna dapat melihat pratinjau langsung di browser sebelum mengunduh DOCX (maks. 5 MB).</div>
                 </div>
 
                 <!-- PENANDA SISTEM -->
@@ -417,6 +559,15 @@ $canCreateTemplate = isset($canCreateTemplate) ? (bool) $canCreateTemplate : tru
                     </div>
                 </div>
 
+                <!-- Pratinjau PDF Opsional -->
+                <div>
+                    <label style="display: block; font-size: 12px; font-weight: 600; color: #334155; margin-bottom: 6px;">
+                        Berkas Pratinjau PDF (Opsional)
+                    </label>
+                    <input type="file" id="input-file-version-preview-pdf" name="preview_pdf_file" accept=".pdf" style="width: 100%; padding: 9px 12px; border: 1px solid #DDE3EC; border-radius: 6px; font-size: 13px; color: #0F172A; background: #FFFFFF;">
+                    <div style="font-size: 11px; color: #94A3B8; margin-top: 4px;">Jika template berformat DOCX, unggah file PDF-nya agar pratinjau langsung tetap tersedia.</div>
+                </div>
+
                 <!-- Informasi Penanda Sistem -->
                 <div style="background: #F0F9FC; border: 1px solid #BAE6FD; border-radius: 6px; padding: 10px 12px; display: flex; align-items: flex-start; gap: 8px; font-size: 12px; color: #0C5068; line-height: 1.45;">
                     <svg width="14" height="14" viewBox="0 0 14 14" fill="none" xmlns="http://www.w3.org/2000/svg" style="flex-shrink: 0; margin-top: 1px;">
@@ -464,12 +615,80 @@ $canCreateTemplate = isset($canCreateTemplate) ? (bool) $canCreateTemplate : tru
         </form>
     </div>
 </div>
+<!-- Modal 3: Edit Template Surat -->
+<div id="modal-edit-template" class="modal-signet-overlay" style="display: none;">
+    <div class="modal-signet-dialog" style="max-width: 620px; width: 100%; padding: 24px; border-radius: 8px; border: 1px solid #DDE3EC;">
+        <div class="modal-signet-header" style="margin-bottom: 20px;">
+            <div>
+                <h3 class="modal-signet-title" style="font-size: 20px; font-weight: 700; color: #0F172A;">Edit Template Surat</h3>
+                <p class="modal-signet-subtitle" style="font-size: 13px; color: #64748B; margin-top: 4px;">Perbarui informasi template atau unggah/ganti berkas pratinjau PDF.</p>
+            </div>
+            <button type="button" class="modal-signet-close" data-close-modal aria-label="Tutup">&times;</button>
+        </div>
+
+        <form id="form-edit-template" method="POST" action="" enctype="multipart/form-data">
+            <?= csrf_field() ?>
+            <div style="display: flex; flex-direction: column; gap: 16px;">
+                <div>
+                    <label style="display: block; font-size: 12px; font-weight: 600; color: #5B6B82; text-transform: uppercase; margin-bottom: 6px;">NAMA TEMPLATE</label>
+                    <input type="text" id="input-edit-name" name="name" required style="width: 100%; padding: 11px 14px; border: 1px solid #CBD5E1; border-radius: 8px; font-size: 15px; color: #0F172A; font-family: inherit;">
+                </div>
+
+                <div>
+                    <label style="display: block; font-size: 12px; font-weight: 600; color: #5B6B82; text-transform: uppercase; margin-bottom: 6px;">JENIS DOKUMEN</label>
+                    <select id="input-edit-doc-type" name="document_type_id" required style="width: 100%; padding: 11px 14px; border: 1px solid #CBD5E1; border-radius: 8px; font-size: 15px; color: #0F172A; background: #FFFFFF; font-family: inherit;">
+                        <?php foreach (($eligibleDocTypes ?? []) as $dtOpt): ?>
+                            <?php $dtUnitLabel = !empty($dtOpt['academic_unit_name']) ? (' · ' . $dtOpt['academic_unit_name']) : ' · Global'; ?>
+                            <option value="<?= (int) $dtOpt['id'] ?>"><?= e((string) ($dtOpt['name'] ?? '')) ?><?= e($dtUnitLabel) ?></option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
+
+                <div>
+                    <label style="display: block; font-size: 12px; font-weight: 600; color: #5B6B82; text-transform: uppercase; margin-bottom: 6px;">KATEGORI</label>
+                    <select id="input-edit-category" name="category" required style="width: 100%; padding: 11px 14px; border: 1px solid #CBD5E1; border-radius: 8px; font-size: 15px; color: #0F172A; background: #FFFFFF; font-family: inherit;">
+                        <?php foreach (\App\Models\DocumentTemplate::getStaffCategoryOptions() as $categoryOption): ?>
+                            <option value="<?= e($categoryOption) ?>"><?= e($categoryOption) ?></option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
+
+                <div>
+                    <label style="display: block; font-size: 12px; font-weight: 600; color: #5B6B82; text-transform: uppercase; margin-bottom: 6px;">KETERANGAN PENGGUNAAN</label>
+                    <textarea id="input-edit-description" name="description" rows="3" style="width: 100%; padding: 11px 14px; border: 1px solid #CBD5E1; border-radius: 8px; font-size: 14px; color: #0F172A; font-family: inherit; resize: vertical;"></textarea>
+                </div>
+
+                <div>
+                    <label style="display: block; font-size: 12px; font-weight: 600; color: #5B6B82; text-transform: uppercase; margin-bottom: 6px;">UNGGAH / GANTI PRATINJAU PDF (OPSIONAL)</label>
+                    <input type="file" id="input-edit-preview-pdf" name="preview_pdf_file" accept=".pdf" style="width: 100%; padding: 9px 12px; border: 1px solid #CBD5E1; border-radius: 8px; font-size: 14px; color: #0F172A; background: #FFFFFF;">
+                    <div id="edit-preview-status-hint" style="font-size: 12px; color: #64748B; margin-top: 4px;">Biarkan kosong jika tidak ingin mengubah file pratinjau PDF.</div>
+                </div>
+
+                <label style="display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; color: #1E293B; cursor: pointer;">
+                    <input type="checkbox" id="input-edit-is-active" name="is_active" value="1" checked style="width: 16px; height: 16px; accent-color: #0C7D9E;">
+                    <span>Aktif (tampilkan di katalog template pengguna)</span>
+                </label>
+            </div>
+
+            <div class="modal-signet-footer" style="border-top: 1px solid #DDE3EC; padding-top: 16px; margin-top: 20px; gap: 12px;">
+                <button type="button" data-close-modal style="padding: 10px 18px; background: #FFFFFF; border: 1px solid #CBD5E1; border-radius: 6px; font-size: 14px; font-weight: 500; color: #334155; cursor: pointer;">
+                    Batal
+                </button>
+                <button type="submit" style="padding: 10px 18px; background: #0C7D9E; border: none; border-radius: 6px; font-size: 14px; font-weight: 600; color: #FFFFFF; cursor: pointer;">
+                    Simpan Perubahan
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
 <?php endif; ?>
 
 <script>
 document.addEventListener('DOMContentLoaded', function() {
     const btnOpenAdd = document.getElementById('btn-open-add-template');
     const modalAdd = document.getElementById('modal-add-template');
+    const modalEdit = document.getElementById('modal-edit-template');
+    const formEditTemplate = document.getElementById('form-edit-template');
     const modalVersion = document.getElementById('modal-upload-version');
     const formUploadVersion = document.getElementById('form-upload-version');
     const subtitleEl = document.getElementById('modal-version-subtitle');
@@ -526,21 +745,61 @@ document.addEventListener('DOMContentLoaded', function() {
         });
     });
 
+    document.querySelectorAll('.btn-open-edit-modal').forEach(function(btn) {
+        btn.addEventListener('click', function() {
+            const id = this.getAttribute('data-id');
+            const name = this.getAttribute('data-name') || '';
+            const docTypeId = this.getAttribute('data-doc-type-id') || '';
+            const category = this.getAttribute('data-category') || '';
+            const description = this.getAttribute('data-description') || '';
+            const isActive = this.getAttribute('data-is-active') === '1';
+            const hasPreview = this.getAttribute('data-has-preview') === '1';
+
+            if (formEditTemplate) {
+                formEditTemplate.reset();
+                formEditTemplate.action = '<?= base_url('/staff/templates/') ?>' + id + '/update';
+            }
+            const nameEl = document.getElementById('input-edit-name');
+            const docTypeEl = document.getElementById('input-edit-doc-type');
+            const catEl = document.getElementById('input-edit-category');
+            const descEl = document.getElementById('input-edit-description');
+            const activeEl = document.getElementById('input-edit-is-active');
+            const hintEl = document.getElementById('edit-preview-status-hint');
+
+            if (nameEl) nameEl.value = name;
+            if (docTypeEl && docTypeId) docTypeEl.value = docTypeId;
+            if (catEl && category) catEl.value = category;
+            if (descEl) descEl.value = description;
+            if (activeEl) activeEl.checked = isActive;
+            if (hintEl) {
+                hintEl.textContent = hasPreview
+                    ? 'Template saat ini sudah memiliki pratinjau PDF. Unggah file baru hanya jika ingin menggantinya.'
+                    : 'Template belum memiliki pratinjau PDF. Unggah file PDF agar pengguna bisa melihat pratinjau di browser.';
+            }
+            if (modalEdit) {
+                modalEdit.style.display = 'flex';
+            }
+        });
+    });
+
     document.querySelectorAll('[data-close-modal]').forEach(function(btn) {
         btn.addEventListener('click', function() {
             if (modalAdd) modalAdd.style.display = 'none';
+            if (modalEdit) modalEdit.style.display = 'none';
             if (modalVersion) modalVersion.style.display = 'none';
         });
     });
 
     window.addEventListener('click', function(e) {
         if (e.target === modalAdd) modalAdd.style.display = 'none';
+        if (e.target === modalEdit) modalEdit.style.display = 'none';
         if (e.target === modalVersion) modalVersion.style.display = 'none';
     });
 
     document.addEventListener('keydown', function(e) {
         if (e.key === 'Escape' || e.key === 'Esc') {
             if (modalAdd) modalAdd.style.display = 'none';
+            if (modalEdit) modalEdit.style.display = 'none';
             if (modalVersion) modalVersion.style.display = 'none';
         }
     });

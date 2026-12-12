@@ -338,18 +338,30 @@ class DocumentTemplate extends Model {
         $fileExt = strtolower(pathinfo((string) $extSource, PATHINFO_EXTENSION));
         $descriptor = self::describeFileExtension($fileExt);
 
+        $previewPdfPath = trim((string) ($template['preview_pdf_path'] ?? ($template['version_preview_pdf_path'] ?? '')));
+        $resolvedPreviewPdf = $previewPdfPath !== '' ? resolve_stored_file_path($previewPdfPath) : null;
+        $hasSeparatePreviewPdf = $resolvedPreviewPdf !== null
+            && strtolower(pathinfo($resolvedPreviewPdf, PATHINFO_EXTENSION)) === 'pdf';
+
         $diskBytes = ($resolvedFilePath !== null) ? @filesize($resolvedFilePath) : false;
         $fallbackKb = (int) ($template['file_size_kb'] ?? 0);
         $sizeBytes = ($diskBytes !== false && $diskBytes > 0)
             ? (int) $diskBytes
             : ($fallbackKb > 0 ? $fallbackKb * 1024 : 0);
 
+        $previewDiskBytes = $hasSeparatePreviewPdf ? @filesize($resolvedPreviewPdf) : false;
+
         return [
-            'file_name'           => $fileName,
-            'file_format_label'   => $descriptor['format_label'],
-            'can_preview_inline'  => $descriptor['inline_preview'],
-            'file_size_kb'        => $sizeBytes > 0 ? max(1, (int) round($sizeBytes / 1024)) : 0,
-            'file_size_formatted' => $sizeBytes > 0 ? format_file_size($sizeBytes) : '',
+            'file_name'                  => $fileName,
+            'file_ext'                   => $fileExt,
+            'file_format_label'          => $descriptor['format_label'],
+            'can_preview_inline'         => $descriptor['inline_preview'] || $hasSeparatePreviewPdf,
+            'has_preview_pdf'            => $hasSeparatePreviewPdf || ($fileExt === 'pdf' && $resolvedFilePath !== null),
+            'has_separate_preview_pdf'   => $hasSeparatePreviewPdf,
+            'preview_pdf_name'           => $hasSeparatePreviewPdf ? basename($resolvedPreviewPdf) : ($fileExt === 'pdf' ? $fileName : ''),
+            'preview_pdf_size_formatted' => ($previewDiskBytes !== false && $previewDiskBytes > 0) ? format_file_size((int) $previewDiskBytes) : '',
+            'file_size_kb'               => $sizeBytes > 0 ? max(1, (int) round($sizeBytes / 1024)) : 0,
+            'file_size_formatted'        => $sizeBytes > 0 ? format_file_size($sizeBytes) : '',
         ];
     }
 
@@ -382,23 +394,30 @@ class DocumentTemplate extends Model {
 
         $templateUnitId = isset($row['academic_unit_id']) ? (int) $row['academic_unit_id'] : null;
         $templateParentId = isset($row['academic_unit_parent_id']) ? (int) $row['academic_unit_parent_id'] : null;
+        $fileMeta = self::resolveFileMetadata($row);
 
         $formatted = [
-            'id'                   => (int) $row['id'],
-            'document_type_id'     => (int) $row['document_type_id'],
-            'academic_unit_id'     => $templateUnitId,
-            'name'                 => $row['name'],
-            'category_badge'       => $catBadge,
-            'file_name'            => $fileName,
-            'file_path'            => $row['file_path'],
-            'version'              => $verString,
-            'version_number'       => $verNum,
-            'next_version'         => $nextVerString,
-            'current_version_id'   => !empty($row['current_version_id']) ? (int) $row['current_version_id'] : null,
-            'placeholders_count'   => $placeholdersCount,
-            'updated_at_formatted' => $updatedDate,
-            'uploader_name'        => $row['uploader_name'],
-            'is_active'            => (int) ($row['is_active'] ?? 1),
+            'id'                     => (int) $row['id'],
+            'document_type_id'       => (int) $row['document_type_id'],
+            'academic_unit_id'       => $templateUnitId,
+            'name'                   => $row['name'],
+            'description'            => (string) ($row['description'] ?? ''),
+            'category_badge'         => $catBadge,
+            'file_name'              => $fileName,
+            'file_path'              => $row['file_path'],
+            'file_ext'               => $fileMeta['file_ext'],
+            'file_format_label'      => $fileMeta['file_format_label'],
+            'preview_pdf_path'       => $row['preview_pdf_path'] ?? ($row['version_preview_pdf_path'] ?? null),
+            'has_preview_pdf'        => $fileMeta['has_preview_pdf'],
+            'can_preview_inline'     => $fileMeta['can_preview_inline'],
+            'version'                => $verString,
+            'version_number'         => $verNum,
+            'next_version'           => $nextVerString,
+            'current_version_id'     => !empty($row['current_version_id']) ? (int) $row['current_version_id'] : null,
+            'placeholders_count'     => $placeholdersCount,
+            'updated_at_formatted'   => $updatedDate,
+            'uploader_name'          => $row['uploader_name'],
+            'is_active'              => (int) ($row['is_active'] ?? 1),
         ];
 
         if ($staffUnitId !== null) {
@@ -512,6 +531,7 @@ class DocumentTemplate extends Model {
                    dtv.id AS current_version_id,
                    dtv.version_string,
                    dtv.file_name AS version_file_name,
+                   dtv.preview_pdf_path AS version_preview_pdf_path,
                    dtv.file_size_kb,
                    dtv.system_placeholders AS version_system_placeholders,
                    dtv.created_at AS version_created_at,
@@ -709,6 +729,7 @@ class DocumentTemplate extends Model {
                    dtv.id AS current_version_id,
                    dtv.version_string,
                    dtv.file_name AS version_file_name,
+                   dtv.preview_pdf_path AS version_preview_pdf_path,
                    dtv.file_size_kb,
                    dtv.system_placeholders AS version_system_placeholders
             FROM {$this->table} dt
@@ -789,28 +810,32 @@ class DocumentTemplate extends Model {
             );
             $description = (string) ($data['description'] ?? '');
             $filePath = (string) ($data['file_path'] ?? 'storage/templates/' . basename($name) . '.docx');
+            $previewPdfPath = isset($data['preview_pdf_path']) && trim((string) $data['preview_pdf_path']) !== ''
+                ? trim((string) $data['preview_pdf_path'])
+                : null;
             $uploadedBy = (int) ($data['uploaded_by'] ?? (auth_user()['id'] ?? 1));
             $fileName = (string) ($data['file_name'] ?? basename($filePath));
             $fileSizeKb = (int) ($data['file_size_kb'] ?? 45);
 
             $stmt = $this->db->prepare("
                 INSERT INTO {$this->table} (
-                    document_type_id, academic_unit_id, name, category_label, description, file_path,
+                    document_type_id, academic_unit_id, name, category_label, description, file_path, preview_pdf_path,
                     version, uploaded_by, is_active, created_at, updated_at
                 ) VALUES (
-                    :doc_type_id, :unit_id, :name, :category_label, :description, :file_path,
+                    :doc_type_id, :unit_id, :name, :category_label, :description, :file_path, :preview_pdf_path,
                     1, :uploaded_by, 1, NOW(), NOW()
                 )
                 RETURNING id
             ");
             $stmt->execute([
-                'doc_type_id'    => $docTypeId,
-                'unit_id'        => $academicUnitId,
-                'name'           => $name,
-                'category_label' => $categoryLabel,
-                'description'    => $description,
-                'file_path'      => $filePath,
-                'uploaded_by'    => $uploadedBy,
+                'doc_type_id'      => $docTypeId,
+                'unit_id'          => $academicUnitId,
+                'name'             => $name,
+                'category_label'   => $categoryLabel,
+                'description'      => $description,
+                'file_path'        => $filePath,
+                'preview_pdf_path' => $previewPdfPath,
+                'uploaded_by'      => $uploadedBy,
             ]);
 
             $templateId = (int) $stmt->fetchColumn();
@@ -822,16 +847,17 @@ class DocumentTemplate extends Model {
             // Masukkan versi v1.0 aktif perdana
             $stmtVer = $this->db->prepare("
                 INSERT INTO document_template_versions (
-                    template_id, version_string, version_number, file_path, file_name,
+                    template_id, version_string, version_number, file_path, preview_pdf_path, file_name,
                     file_size_kb, change_notes, system_placeholders, is_active, uploaded_by, created_at
                 ) VALUES (
-                    :template_id, 'v1.0', 1, :file_path, :file_name,
+                    :template_id, 'v1.0', 1, :file_path, :preview_pdf_path, :file_name,
                     :file_size_kb, :notes, :system_placeholders, 1, :uploaded_by, NOW()
                 )
             ");
             $stmtVer->execute([
                 'template_id'         => $templateId,
                 'file_path'           => $filePath,
+                'preview_pdf_path'    => $previewPdfPath,
                 'file_name'           => $fileName,
                 'file_size_kb'        => $fileSizeKb,
                 'notes'               => $data['change_notes'] ?? 'Versi rilis perdana',
@@ -955,6 +981,9 @@ class DocumentTemplate extends Model {
             $versionString = 'v' . $nextNum . '.0';
 
             $filePath = (string) ($data['file_path'] ?? '');
+            $previewPdfPath = isset($data['preview_pdf_path']) && trim((string) $data['preview_pdf_path']) !== ''
+                ? trim((string) $data['preview_pdf_path'])
+                : null;
             $fileName = (string) ($data['file_name'] ?? basename($filePath));
             $fileSizeKb = (int) ($data['file_size_kb'] ?? 0);
             $changeNotes = (string) ($data['change_notes'] ?? '');
@@ -967,10 +996,10 @@ class DocumentTemplate extends Model {
 
             $stmtInsert = $this->db->prepare("
                 INSERT INTO document_template_versions (
-                    template_id, version_string, version_number, file_path, file_name,
+                    template_id, version_string, version_number, file_path, preview_pdf_path, file_name,
                     file_size_kb, change_notes, system_placeholders, is_active, uploaded_by, created_at
                 ) VALUES (
-                    :template_id, :version_string, :version_number, :file_path, :file_name,
+                    :template_id, :version_string, :version_number, :file_path, :preview_pdf_path, :file_name,
                     :file_size_kb, :change_notes, :system_placeholders, 1, :uploaded_by, NOW()
                 )
                 RETURNING id
@@ -980,6 +1009,7 @@ class DocumentTemplate extends Model {
                 'version_string'      => $versionString,
                 'version_number'      => $nextNum,
                 'file_path'           => $filePath,
+                'preview_pdf_path'    => $previewPdfPath,
                 'file_name'           => $fileName,
                 'file_size_kb'        => $fileSizeKb,
                 'change_notes'        => $changeNotes,
@@ -988,7 +1018,7 @@ class DocumentTemplate extends Model {
             ]);
             $versionId = (int) $stmtInsert->fetchColumn();
 
-            $this->syncMasterTemplatePointer($templateId, $filePath, $nextNum, $uploadedBy);
+            $this->syncMasterTemplatePointer($templateId, $filePath, $nextNum, $uploadedBy, $previewPdfPath);
 
             $this->db->commit();
             return [
@@ -1047,7 +1077,8 @@ class DocumentTemplate extends Model {
                 $templateId,
                 (string) $ver['file_path'],
                 (int) $ver['version_number'],
-                (int) $ver['uploaded_by']
+                (int) $ver['uploaded_by'],
+                isset($ver['preview_pdf_path']) ? (string) $ver['preview_pdf_path'] : null
             );
 
             $this->db->commit();
@@ -1067,20 +1098,179 @@ class DocumentTemplate extends Model {
         $stmt->execute(['tid' => $templateId]);
     }
 
-    private function syncMasterTemplatePointer(int $templateId, string $filePath, int $versionNumber, int $uploadedBy): void {
+    private function syncMasterTemplatePointer(
+        int $templateId,
+        string $filePath,
+        int $versionNumber,
+        int $uploadedBy,
+        ?string $previewPdfPath = null
+    ): void {
         $stmt = $this->db->prepare("
             UPDATE {$this->table}
             SET file_path = :file_path,
+                preview_pdf_path = :preview_pdf_path,
                 version = :version_number,
                 uploaded_by = :uploaded_by,
                 updated_at = NOW()
             WHERE id = :tid
         ");
         $stmt->execute([
-            'file_path'      => $filePath,
-            'version_number' => $versionNumber,
-            'uploaded_by'    => $uploadedBy,
-            'tid'            => $templateId,
+            'file_path'        => $filePath,
+            'preview_pdf_path' => ($previewPdfPath !== null && trim($previewPdfPath) !== '') ? trim($previewPdfPath) : null,
+            'version_number'   => $versionNumber,
+            'uploaded_by'      => $uploadedBy,
+            'tid'              => $templateId,
         ]);
+    }
+
+    /**
+     * Memperbarui metadata template master (dan opsional berkas pratinjau PDF pada versi aktif).
+     *
+     * @param array<string, mixed> $data
+     */
+    public function updateTemplateMetadata(int $templateId, array $data): bool {
+        $this->db->beginTransaction();
+        try {
+            $stmtLock = $this->db->prepare("SELECT id FROM {$this->table} WHERE id = :tid FOR UPDATE");
+            $stmtLock->execute(['tid' => $templateId]);
+            if ($stmtLock->fetchColumn() === false) {
+                $this->db->rollBack();
+                return false;
+            }
+
+            $fields = [
+                'name = :name',
+                'document_type_id = :doc_type_id',
+                'category_label = :category_label',
+                'description = :description',
+                'is_active = :is_active',
+                'updated_at = NOW()',
+            ];
+            $params = [
+                'name'           => (string) $data['name'],
+                'doc_type_id'    => (int) $data['document_type_id'],
+                'category_label' => isset($data['category_label']) ? self::resolveExplicitCategoryBadge((string) $data['category_label']) : null,
+                'description'    => (string) ($data['description'] ?? ''),
+                'is_active'      => !empty($data['is_active']) ? 1 : 0,
+                'tid'            => $templateId,
+            ];
+
+            if (!empty($data['uploaded_by'])) {
+                $fields[] = 'uploaded_by = :uploaded_by';
+                $params['uploaded_by'] = (int) $data['uploaded_by'];
+            }
+
+            $hasPreviewUpdate = array_key_exists('preview_pdf_path', $data);
+            if ($hasPreviewUpdate) {
+                $fields[] = 'preview_pdf_path = :preview_pdf_path';
+                $previewVal = $data['preview_pdf_path'] !== null && trim((string) $data['preview_pdf_path']) !== ''
+                    ? trim((string) $data['preview_pdf_path'])
+                    : null;
+                $params['preview_pdf_path'] = $previewVal;
+            }
+
+            $sql = "UPDATE {$this->table} SET " . implode(', ', $fields) . " WHERE id = :tid";
+            $stmt = $this->db->prepare($sql);
+            $stmt->execute($params);
+
+            if ($hasPreviewUpdate) {
+                $stmtVer = $this->db->prepare("
+                    UPDATE document_template_versions
+                    SET preview_pdf_path = :preview_pdf_path
+                    WHERE template_id = :tid AND is_active = 1
+                ");
+                $stmtVer->execute([
+                    'preview_pdf_path' => $params['preview_pdf_path'],
+                    'tid'              => $templateId,
+                ]);
+            }
+
+            $this->db->commit();
+            return true;
+        } catch (\Throwable $e) {
+            if ($this->db->inTransaction()) {
+                $this->db->rollBack();
+            }
+            throw $e;
+        }
+    }
+
+    /**
+     * Menghapus template master beserta seluruh riwayat versinya (ON DELETE CASCADE),
+     * dan mengembalikan daftar path berkas fisik yang sebelumnya terhubung untuk pembersihan disk.
+     *
+     * @return array{name: string, paths: string[]}|null
+     */
+    public function deleteTemplate(int $templateId): ?array {
+        $this->db->beginTransaction();
+        try {
+            $stmtMaster = $this->db->prepare("
+                SELECT name, file_path, preview_pdf_path
+                FROM {$this->table}
+                WHERE id = :tid
+                FOR UPDATE
+            ");
+            $stmtMaster->execute(['tid' => $templateId]);
+            $master = $stmtMaster->fetch(\PDO::FETCH_ASSOC);
+            if (!$master) {
+                $this->db->rollBack();
+                return null;
+            }
+
+            $stmtVers = $this->db->prepare("
+                SELECT file_path, preview_pdf_path
+                FROM document_template_versions
+                WHERE template_id = :tid
+            ");
+            $stmtVers->execute(['tid' => $templateId]);
+            $versions = $stmtVers->fetchAll(\PDO::FETCH_ASSOC);
+
+            $candidatePaths = [];
+            foreach ([$master['file_path'] ?? '', $master['preview_pdf_path'] ?? ''] as $p) {
+                $p = trim((string) $p);
+                if ($p !== '') {
+                    $candidatePaths[$p] = $p;
+                }
+            }
+            foreach ($versions as $v) {
+                foreach ([$v['file_path'] ?? '', $v['preview_pdf_path'] ?? ''] as $p) {
+                    $p = trim((string) $p);
+                    if ($p !== '') {
+                        $candidatePaths[$p] = $p;
+                    }
+                }
+            }
+
+            $stmtDel = $this->db->prepare("DELETE FROM {$this->table} WHERE id = :tid");
+            $stmtDel->execute(['tid' => $templateId]);
+
+            // Filter path agar tidak menghapus file yang masih dirujuk template lain (mis. file seed bersama)
+            $deletablePaths = [];
+            if ($candidatePaths !== []) {
+                $stmtCheck = $this->db->prepare("
+                    SELECT 1 FROM {$this->table} WHERE file_path = :p OR preview_pdf_path = :p2
+                    UNION ALL
+                    SELECT 1 FROM document_template_versions WHERE file_path = :p3 OR preview_pdf_path = :p4
+                    LIMIT 1
+                ");
+                foreach ($candidatePaths as $path) {
+                    $stmtCheck->execute(['p' => $path, 'p2' => $path, 'p3' => $path, 'p4' => $path]);
+                    if ($stmtCheck->fetchColumn() === false) {
+                        $deletablePaths[] = $path;
+                    }
+                }
+            }
+
+            $this->db->commit();
+            return [
+                'name'  => (string) ($master['name'] ?? ''),
+                'paths' => $deletablePaths,
+            ];
+        } catch (\Throwable $e) {
+            if ($this->db->inTransaction()) {
+                $this->db->rollBack();
+            }
+            throw $e;
+        }
     }
 }

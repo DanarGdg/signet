@@ -18,6 +18,63 @@ $activeVerString = $activeVersion ? ($activeVersion['version_string'] ?? ('v' . 
 $suggestedNextVersion = 'v' . ($maxVerNum > 0 ? ($maxVerNum + 1) . '.0' : '1.0');
 ?>
 
+<style>
+@media (max-width: 768px) {
+    .staff-page-header {
+        flex-direction: column !important;
+        align-items: flex-start !important;
+        gap: 12px !important;
+    }
+    .staff-page-header .staff-header-actions {
+        width: 100%;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px !important;
+    }
+    .staff-page-header .staff-header-actions > a,
+    .staff-page-header .staff-header-actions > button {
+        flex: 1 1 auto;
+        justify-content: center;
+    }
+    .version-file-info {
+        flex-wrap: wrap;
+        min-width: 0;
+        width: 100%;
+    }
+    .version-filename {
+        word-break: break-all;
+    }
+    .version-actions-row > form,
+    .version-actions-row > a {
+        flex: 1 1 auto;
+    }
+    .version-actions-row .btn-activate-version,
+    .version-actions-row .btn-download-version {
+        width: 100%;
+        justify-content: center;
+    }
+}
+
+@media (max-width: 576px) {
+    .modal-signet-overlay {
+        padding: 10px !important;
+        align-items: flex-end !important;
+    }
+    .modal-signet-dialog {
+        padding: 16px !important;
+        max-height: 92dvh !important;
+    }
+    .modal-signet-footer {
+        flex-direction: column-reverse !important;
+        align-items: stretch !important;
+    }
+    .modal-signet-footer > button {
+        width: 100% !important;
+        justify-content: center !important;
+    }
+}
+</style>
+
 <div class="staff-queue-container" style="padding-bottom: 48px;">
     <!-- Page Header (Figma #268:794 — Screenshot 78) -->
     <div class="staff-page-header" style="align-items: center; margin-bottom: 24px;">
@@ -105,6 +162,9 @@ $suggestedNextVersion = 'v' . ($maxVerNum > 0 ? ($maxVerNum + 1) . '.0' : '1.0')
                         <?php endif; ?>
                         <span class="version-filename"><?= e($fileName) ?></span>
                         <span class="version-filesize">· <?= $fileSize ?> KB</span>
+                        <?php if (!empty($v['preview_pdf_path'])): ?>
+                            <span style="display: inline-block; padding: 2px 7px; border-radius: 4px; background: #DCFCE7; color: #166534; font-size: 11px; font-weight: 600;">+ Preview PDF</span>
+                        <?php endif; ?>
                     </div>
 
                     <div class="version-actions-row">
@@ -172,6 +232,13 @@ $suggestedNextVersion = 'v' . ($maxVerNum > 0 ? ($maxVerNum + 1) . '.0' : '1.0')
                         </button>
                         <input type="file" id="input-file-version-page" name="template_file" accept=".docx,.pdf" style="display: none;" onchange="handleFileVersionSelectPage(this)">
                     </div>
+                </div>
+
+                <!-- Berkas Pratinjau PDF Opsional -->
+                <div>
+                    <label style="display: block; font-size: 12px; font-weight: 600; color: #334155; margin-bottom: 6px;">Berkas Pratinjau PDF (Opsional)</label>
+                    <input type="file" name="preview_pdf_file" accept=".pdf" style="width: 100%; padding: 9px 12px; border: 1px solid #DDE3EC; border-radius: 6px; font-size: 13px; color: #0F172A; background: #FFFFFF;">
+                    <div style="font-size: 11px; color: #94A3B8; margin-top: 4px;">Jika versi baru berformat DOCX, unggah file PDF-nya agar pratinjau langsung tetap tersedia.</div>
                 </div>
 
                 <!-- Penanda sistem versi aktif -->

@@ -1140,6 +1140,9 @@ $hasNomorSuratMarker = !empty($document['has_letter_number_marker']);
                     align-items: center; 
                     justify-content: space-between; 
                     gap: 12px;
+                    flex-wrap: wrap;
+                    box-sizing: border-box;
+                    width: 100%;
                     box-shadow: 0px 1px 2px rgba(0, 0, 0, 0.03);
                 `;
 
@@ -1164,6 +1167,7 @@ $hasNomorSuratMarker = !empty($document['has_letter_number_marker']);
                     this.container.appendChild(card);
                     if (index < this.steps.length - 1) {
                         const conn = document.createElement('div');
+                        conn.className = 'flow-step-connector-517';
                         conn.style.cssText = 'padding-left: 60px; height: 16px; display: flex; align-items: center;';
                         conn.innerHTML = '<div style="width: 1px; height: 100%; background: #CBD5E1;"></div>';
                         this.container.appendChild(conn);
@@ -1241,7 +1245,7 @@ $hasNomorSuratMarker = !empty($document['has_letter_number_marker']);
                 }
 
                 card.innerHTML = `
-                    <div style="display: flex; align-items: center; gap: 12px; flex: 1; flex-wrap: wrap;">
+                    <div class="flow-step-left-517" style="display: flex; align-items: center; gap: 12px; flex: 1; min-width: 0; flex-wrap: wrap;">
                         <!-- Drag Handle -->
                         <div style="color: #94A3B8; line-height: 1; display: flex; align-items: center; flex-shrink: 0;">
                             <svg width="10" height="15" viewBox="0 0 10 16" fill="currentColor">
@@ -1260,7 +1264,7 @@ $hasNomorSuratMarker = !empty($document['has_letter_number_marker']);
                         </div>
 
                         <!-- Inputs: Posisi, Verifikator, & Aksi -->
-                        <div style="display: flex; align-items: center; gap: 10px; flex: 1; flex-wrap: wrap;">
+                        <div class="flow-step-inputs-517" style="display: flex; align-items: center; gap: 10px; flex: 1; min-width: 0; flex-wrap: wrap;">
                             <!-- Posisi -->
                             <div style="display: flex; flex-direction: column; gap: 4px; min-width: 130px;">
                                 <label style="font-size: 12px; color: #64748B; margin: 0;">Posisi</label>
@@ -1302,14 +1306,14 @@ $hasNomorSuratMarker = !empty($document['has_letter_number_marker']);
                             ${slotControlHtml}
 
                             <!-- Badge Diubah -->
-                            <div style="padding: 2px 7px; background: #CCFBF1; border: 1px solid #99F6E4; border-radius: 4px; font-size: 11px; color: #0F766E; margin-top: 18px; flex-shrink: 0;">
+                            <div class="flow-step-badge-517" style="padding: 2px 7px; background: #CCFBF1; border: 1px solid #99F6E4; border-radius: 4px; font-size: 11px; color: #0F766E; margin-top: 18px; flex-shrink: 0;">
                                 ${step.is_modified ? 'Diubah' : 'Aktif'}
                             </div>
                         </div>
                     </div>
 
                     <!-- Right: Action Buttons (Up, Down, Delete) -->
-                    <div style="display: flex; align-items: center; gap: 4px; flex-shrink: 0; margin-top: 18px;">
+                    <div class="flow-step-actions-517" style="display: flex; align-items: center; gap: 4px; flex-shrink: 0; margin-top: 18px;">
                         <button type="button" title="Pindah ke Atas" onclick="window.signetFlowBuilder.moveUp(${index})" ${!canMoveUp ? 'disabled' : ''} class="btn-step-move-up" style="width: 28px; height: 28px; background: #FFFFFF; border: 1px solid #CBD5E1; border-radius: 4px; display: inline-flex; align-items: center; justify-content: center; color: #64748B; padding: 0; ${!canMoveUp ? 'opacity: 0.35; cursor: not-allowed;' : 'cursor: pointer;'}">
                             <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="18 15 12 9 6 15"></polyline></svg>
                         </button>
@@ -1327,6 +1331,7 @@ $hasNomorSuratMarker = !empty($document['has_letter_number_marker']);
                 // Connector line jika ada langkah berikutnya
                 if (index < this.steps.length - 1) {
                     const conn = document.createElement('div');
+                    conn.className = 'flow-step-connector-517';
                     conn.style.cssText = 'padding-left: 60px; height: 16px; display: flex; align-items: center;';
                     conn.innerHTML = '<div style="width: 1px; height: 100%; background: #CBD5E1;"></div>';
                     this.container.appendChild(conn);

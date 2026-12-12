@@ -155,10 +155,11 @@ class TemplateController extends Controller {
     }
 
     public function download(Request $request, Response $response, string $id): void {
-        $this->streamTemplateFile($response, $id, false);
+        $requestedFormat = strtolower(trim((string) $request->input('format', '')));
+        $this->streamTemplateFile($response, $id, false, $requestedFormat);
     }
 
-    private function streamTemplateFile(Response $response, string $id, bool $inline): void {
+    private function streamTemplateFile(Response $response, string $id, bool $inline, string $requestedFormat = ''): void {
         $templateModel = new DocumentTemplate();
         $user = Session::get('user') ?? [];
         $role = $this->resolveCurrentRole($user);
@@ -182,7 +183,22 @@ class TemplateController extends Controller {
             return;
         }
 
-        $targetFilePath = resolve_stored_file_path($template['file_path'] ?? null);
+        $previewPdfPath = trim((string) ($template['preview_pdf_path'] ?? ''));
+        $primaryPath = trim((string) ($template['file_path'] ?? ''));
+        $targetFilePath = null;
+
+        if ($inline || $requestedFormat === 'pdf') {
+            if ($previewPdfPath !== '') {
+                $resolvedPreview = resolve_stored_file_path($previewPdfPath);
+                if ($resolvedPreview !== null && strtolower(pathinfo($resolvedPreview, PATHINFO_EXTENSION)) === 'pdf') {
+                    $targetFilePath = $resolvedPreview;
+                }
+            }
+        }
+
+        if ($targetFilePath === null) {
+            $targetFilePath = resolve_stored_file_path($primaryPath !== '' ? $primaryPath : null);
+        }
 
         if (!$targetFilePath) {
             $response->setStatusCode(404);

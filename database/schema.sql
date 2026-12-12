@@ -425,6 +425,7 @@ CREATE TABLE document_templates (
     ),
     description TEXT NULL,
     file_path VARCHAR(500) NOT NULL,
+    preview_pdf_path VARCHAR(500) NULL,
     version INT NOT NULL DEFAULT 1,
     uploaded_by INT NOT NULL,
     is_active SMALLINT NOT NULL DEFAULT 1 CHECK (is_active IN (0, 1)),
@@ -449,6 +450,7 @@ COMMENT ON COLUMN document_templates.name IS 'Nama formulir template surat';
 COMMENT ON COLUMN document_templates.category_label IS 'Kategori fungsional katalog template (Magang, Undangan, Peminjaman, Kegiatan, Internal, Keterangan, Akademik, Umum)';
 COMMENT ON COLUMN document_templates.description IS 'Petunjuk pengisian template';
 COMMENT ON COLUMN document_templates.file_path IS 'Path berkas template aktif (DOCX/PDF)';
+COMMENT ON COLUMN document_templates.preview_pdf_path IS 'Path berkas pratinjau PDF aktif (opsional, untuk preview saat file_path berformat DOCX)';
 COMMENT ON COLUMN document_templates.version IS 'Nomor versi aktif saat ini';
 COMMENT ON COLUMN document_templates.uploaded_by IS 'Akun staf/admin pengunggah template aktif';
 COMMENT ON COLUMN document_templates.is_active IS 'Status publikasi template';
@@ -462,6 +464,7 @@ CREATE TABLE document_template_versions (
     version_string VARCHAR(20) NOT NULL,
     version_number INT NOT NULL DEFAULT 1,
     file_path VARCHAR(500) NOT NULL,
+    preview_pdf_path VARCHAR(500) NULL,
     file_name VARCHAR(255) NULL,
     file_size_kb INT NULL DEFAULT 0,
     change_notes TEXT NULL,
@@ -483,6 +486,7 @@ COMMENT ON COLUMN document_template_versions.template_id IS 'Relasi ke master te
 COMMENT ON COLUMN document_template_versions.version_string IS 'Label versi UI (v1.0, v2.1, dll)';
 COMMENT ON COLUMN document_template_versions.version_number IS 'Angka versi urut integer';
 COMMENT ON COLUMN document_template_versions.file_path IS 'Path berkas fisik versi ini';
+COMMENT ON COLUMN document_template_versions.preview_pdf_path IS 'Path berkas pratinjau PDF versi ini (opsional)';
 COMMENT ON COLUMN document_template_versions.file_name IS 'Nama asli berkas yang diunggah';
 COMMENT ON COLUMN document_template_versions.file_size_kb IS 'Ukuran berkas dalam KB';
 COMMENT ON COLUMN document_template_versions.change_notes IS 'Catatan rilis revisi template';

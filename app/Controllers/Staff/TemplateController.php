@@ -172,6 +172,13 @@ class TemplateController extends Controller {
             return;
         }
 
+        $previewPdf = $this->storeOptionalPreviewPdfFile('/staff/templates');
+        if ($previewPdf === false) {
+            FileUpload::deleteStoredFile($uploaded['rel_path']);
+            return;
+        }
+        $previewPdfPath = is_array($previewPdf) ? $previewPdf['rel_path'] : null;
+
         if ($categoryLabel === null && !empty($selectedDocType['category_badge'])) {
             $categoryLabel = DocumentTemplate::resolveExplicitCategoryBadge((string) $selectedDocType['category_badge']);
         }
@@ -186,6 +193,7 @@ class TemplateController extends Controller {
                 'category_label'      => $categoryLabel,
                 'description'         => $notes ?: 'Petunjuk pengisian untuk ' . $name,
                 'file_path'           => $uploaded['rel_path'],
+                'preview_pdf_path'    => $previewPdfPath,
                 'file_name'           => $uploaded['file_name'],
                 'file_size_kb'        => $uploaded['file_size_kb'],
                 'change_notes'        => $notes ?: 'Versi rilis perdana',
@@ -194,6 +202,9 @@ class TemplateController extends Controller {
             ]);
         } catch (\Throwable $e) {
             FileUpload::deleteStoredFile($uploaded['rel_path']);
+            if ($previewPdfPath !== null) {
+                FileUpload::deleteStoredFile($previewPdfPath);
+            }
             error_log('[TemplateController::upload] ' . $e->getMessage());
             Flash::set('danger', 'Gagal menyimpan metadata template surat.');
             $this->redirect('/staff/templates');
@@ -275,6 +286,13 @@ class TemplateController extends Controller {
             }
         }
 
+        $previewPdf = $this->storeOptionalPreviewPdfFile('/staff/templates/' . $templateId . '/versions');
+        if ($previewPdf === false) {
+            FileUpload::deleteStoredFile($uploaded['rel_path']);
+            return;
+        }
+        $previewPdfPath = is_array($previewPdf) ? $previewPdf['rel_path'] : null;
+
         $systemPlaceholders = FileUpload::extractDocxPlaceholdersJson($uploaded['rel_path']);
         $templateModel = new DocumentTemplate();
 
@@ -282,6 +300,7 @@ class TemplateController extends Controller {
         try {
             $created = $templateModel->addAndActivateVersion($templateId, [
                 'file_path'           => $uploaded['rel_path'],
+                'preview_pdf_path'    => $previewPdfPath,
                 'file_name'           => $uploaded['file_name'],
                 'file_size_kb'        => $uploaded['file_size_kb'],
                 'change_notes'        => $notes,
@@ -292,6 +311,9 @@ class TemplateController extends Controller {
             $savedVersionId = (int) $created['version_id'];
         } catch (\Throwable $e) {
             FileUpload::deleteStoredFile($uploaded['rel_path']);
+            if ($previewPdfPath !== null) {
+                FileUpload::deleteStoredFile($previewPdfPath);
+            }
             error_log('[TemplateController::uploadVersion] ' . $e->getMessage());
             Flash::set('danger', 'Gagal menyimpan versi template baru.');
             $this->redirect('/staff/templates/' . $templateId . '/versions');
@@ -385,7 +407,197 @@ class TemplateController extends Controller {
     }
 
     /**
-     * Download template berkas aktif
+     * Memperbarui metadata template surat (Nama, Jenis Dokumen, Kategori, Petunjuk, Status, dan PDF Pratinjau opsional).
+     */
+    public function update(Request $request, Response $response, string $id): void {
+        $resolved = $this->resolveAuthorizedTemplate($request, $response, $id, false, true);
+        if ($resolved === null) {
+            return;
+        }
+        $templateId = $resolved['templateId'];
+        $user = $resolved['user'];
+        $template = $resolved['template'];
+        $staffUnitId = (int) $resolved['staff_unit_id'];
+
+        $name = trim((string) $request->input('name', ''));
+        if ($name === '') {
+            Flash::set('danger', 'Nama template surat tidak boleh kosong.');
+            $this->redirect('/staff/templates');
+            return;
+        }
+
+        $requestedDocTypeId = (int) $request->input('document_type_id', (int) ($template['document_type_id'] ?? 0));
+        $scopeUnitId = !empty($template['academic_unit_id']) ? (int) $template['academic_unit_id'] : $staffUnitId;
+        $eligibleTypes = $this->getEligiblePejabatDocTypes($scopeUnitId);
+        $selectedDocType = null;
+        foreach ($eligibleTypes as $dt) {
+            if ((int) ($dt['id'] ?? 0) === $requestedDocTypeId) {
+                $selectedDocType = $dt;
+                break;
+            }
+        }
+        if ($selectedDocType === null && $requestedDocTypeId === (int) ($template['document_type_id'] ?? 0)) {
+            $selectedDocType = (new DocumentType())->find($requestedDocTypeId) ?: null;
+        }
+        if ($selectedDocType === null) {
+            Flash::set('danger', 'Jenis dokumen tidak valid atau berada di luar cakupan unit akademik Anda.');
+            $this->redirect('/staff/templates');
+            return;
+        }
+
+        $category = trim((string) $request->input('category', ''));
+        $categoryLabel = DocumentTemplate::resolveExplicitCategoryBadge($category);
+        if ($categoryLabel === null && !empty($selectedDocType['category_badge'])) {
+            $categoryLabel = DocumentTemplate::resolveExplicitCategoryBadge((string) $selectedDocType['category_badge']);
+        }
+        $description = trim((string) $request->input('description', ''));
+        $isActive = (string) $request->input('is_active', '1') === '1' ? 1 : 0;
+
+        $previewPdf = $this->storeOptionalPreviewPdfFile('/staff/templates');
+        if ($previewPdf === false) {
+            return;
+        }
+
+        $updateData = [
+            'name'             => $name,
+            'document_type_id' => (int) $selectedDocType['id'],
+            'category_label'   => $categoryLabel,
+            'description'      => $description !== '' ? $description : ('Petunjuk pengisian untuk ' . $name),
+            'is_active'        => $isActive,
+            'uploaded_by'      => (int) $user['id'],
+        ];
+
+        $oldPreviewPath = trim((string) ($template['preview_pdf_path'] ?? ''));
+        $newPreviewPath = is_array($previewPdf) ? $previewPdf['rel_path'] : null;
+        if ($newPreviewPath !== null) {
+            $updateData['preview_pdf_path'] = $newPreviewPath;
+        }
+
+        $templateModel = new DocumentTemplate();
+        try {
+            $templateModel->updateTemplateMetadata($templateId, $updateData);
+        } catch (\Throwable $e) {
+            if ($newPreviewPath !== null) {
+                FileUpload::deleteStoredFile($newPreviewPath);
+            }
+            error_log('[TemplateController::update] ' . $e->getMessage());
+            Flash::set('danger', 'Gagal memperbarui template surat.');
+            $this->redirect('/staff/templates');
+            return;
+        }
+
+        if ($newPreviewPath !== null && $oldPreviewPath !== '' && $oldPreviewPath !== $newPreviewPath) {
+            FileUpload::deleteStoredFile($oldPreviewPath);
+        }
+
+        $auditUnitId = !empty($template['academic_unit_id']) ? (int) $template['academic_unit_id'] : $staffUnitId;
+        AuditLog::log(
+            'UPDATE_TEMPLATE',
+            "Memperbarui template surat: {$name}",
+            null,
+            (int) $user['id'],
+            $auditUnitId ?: null,
+            [
+                'subtab'           => 'template',
+                'template_id'      => $templateId,
+                'document_type_id' => (int) $selectedDocType['id'],
+                'name'             => $name,
+                'is_active'        => $isActive,
+                'preview_updated'  => $newPreviewPath !== null,
+            ]
+        );
+
+        Flash::set('success', 'Template surat "' . $name . '" berhasil diperbarui.');
+        $this->redirect('/staff/templates');
+    }
+
+    /**
+     * Menghapus template surat beserta riwayat versi dan berkas fisiknya yang tidak dirujuk template lain.
+     */
+    public function delete(Request $request, Response $response, string $id): void {
+        $resolved = $this->resolveAuthorizedTemplate($request, $response, $id, false, true);
+        if ($resolved === null) {
+            return;
+        }
+        $templateId = $resolved['templateId'];
+        $user = $resolved['user'];
+        $template = $resolved['template'];
+        $staffUnitId = (int) $resolved['staff_unit_id'];
+
+        $templateModel = new DocumentTemplate();
+        try {
+            $deleted = $templateModel->deleteTemplate($templateId);
+        } catch (\Throwable $e) {
+            error_log('[TemplateController::delete] ' . $e->getMessage());
+            Flash::set('danger', 'Gagal menghapus template surat karena masih terkait dengan data lain.');
+            $this->redirect('/staff/templates');
+            return;
+        }
+
+        if ($deleted === null) {
+            Flash::set('danger', 'Template surat tidak ditemukan.');
+            $this->redirect('/staff/templates');
+            return;
+        }
+
+        foreach ($deleted['paths'] as $path) {
+            FileUpload::deleteStoredFile($path);
+        }
+
+        $tplName = $deleted['name'] !== '' ? $deleted['name'] : (string) ($template['name'] ?? 'Template Surat');
+        $auditUnitId = !empty($template['academic_unit_id']) ? (int) $template['academic_unit_id'] : $staffUnitId;
+        AuditLog::log(
+            'DELETE_TEMPLATE',
+            "Menghapus template surat: {$tplName}",
+            null,
+            (int) $user['id'],
+            $auditUnitId ?: null,
+            [
+                'subtab'      => 'template',
+                'template_id' => $templateId,
+                'name'        => $tplName,
+            ]
+        );
+
+        Flash::set('success', 'Template surat "' . $tplName . '" berhasil dihapus.');
+        $this->redirect('/staff/templates');
+    }
+
+    /**
+     * Pratinjau PDF template berkas aktif (inline)
+     */
+    public function preview(Request $request, Response $response, string $id): void {
+        $resolved = $this->resolveAuthorizedTemplate($request, $response, $id, true);
+        if ($resolved === null) {
+            return;
+        }
+        $template = $resolved['template'];
+
+        $previewPath = trim((string) ($template['preview_pdf_path'] ?? ''));
+        $primaryPath = trim((string) ($template['file_path'] ?? ''));
+
+        $targetPath = null;
+        if ($previewPath !== '' && resolve_stored_file_path($previewPath) !== null) {
+            $targetPath = $previewPath;
+        } elseif ($primaryPath !== '' && strtolower(pathinfo($primaryPath, PATHINFO_EXTENSION)) === 'pdf') {
+            $targetPath = $primaryPath;
+        }
+
+        if ($targetPath === null) {
+            $response->setStatusCode(404);
+            $this->render('errors.404', [], 'none');
+            return;
+        }
+
+        $fileName = trim((string) ($template['preview_pdf_name'] ?? ''));
+        if ($fileName === '') {
+            $fileName = basename($targetPath);
+        }
+        $this->streamTemplateFile($response, $targetPath, $fileName, 'preview-template', true);
+    }
+
+    /**
+     * Download template berkas aktif (default DOCX/file utama, atau PDF jika ?format=pdf)
      */
     public function download(Request $request, Response $response, string $id): void {
         $resolved = $this->resolveAuthorizedTemplate($request, $response, $id, true);
@@ -393,6 +605,18 @@ class TemplateController extends Controller {
             return;
         }
         $template = $resolved['template'];
+        $requestedFormat = strtolower(trim((string) $request->input('format', '')));
+
+        if ($requestedFormat === 'pdf') {
+            $previewPath = trim((string) ($template['preview_pdf_path'] ?? ''));
+            $primaryPath = trim((string) ($template['file_path'] ?? ''));
+            $targetPath = ($previewPath !== '' && resolve_stored_file_path($previewPath) !== null)
+                ? $previewPath
+                : (strtolower(pathinfo($primaryPath, PATHINFO_EXTENSION)) === 'pdf' ? $primaryPath : '');
+            $fileName = $targetPath !== '' ? basename($targetPath) : 'template-surat.pdf';
+            $this->streamTemplateFile($response, $targetPath !== '' ? $targetPath : null, $fileName, 'template-surat');
+            return;
+        }
 
         $storedPath = isset($template['file_path']) ? (string) $template['file_path'] : null;
         $fileName = trim((string) ($template['file_name'] ?? ''));
@@ -631,6 +855,38 @@ class TemplateController extends Controller {
     }
 
     /**
+     * Memvalidasi dan menyimpan berkas pratinjau PDF opsional ($_FILES['preview_pdf_file']).
+     * Mengembalikan null jika tidak ada berkas yang diunggah, array hasil jika berhasil,
+     * atau false jika unggahan gagal validasi (flash & redirect sudah diset).
+     *
+     * @return array{rel_path:string, file_name:string, file_size_kb:int}|null|false
+     */
+    private function storeOptionalPreviewPdfFile(string $redirectUrl): array|null|false {
+        $file = $_FILES['preview_pdf_file'] ?? null;
+        if (!is_array($file) || (int) ($file['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_NO_FILE) {
+            return null;
+        }
+
+        $uploaded = FileUpload::handleTemplateUpload(
+            $file,
+            ['pdf'],
+            FileUpload::MAX_TEMPLATE_SIZE_BYTES,
+            PHP_SAPI !== 'cli'
+        );
+        if (!$uploaded['success']) {
+            Flash::set('danger', 'Pratinjau PDF tidak valid: ' . (string) ($uploaded['error'] ?? 'Gagal mengunggah berkas PDF.'));
+            $this->redirect($redirectUrl);
+            return false;
+        }
+
+        return [
+            'rel_path'     => (string) $uploaded['rel_path'],
+            'file_name'    => (string) $uploaded['file_name'],
+            'file_size_kb' => (int) $uploaded['file_size_kb'],
+        ];
+    }
+
+    /**
      * Mengirimkan berkas template (PDF/DOCX) dengan MIME, ekstensi, dan header Content-Disposition yang akurat,
      * atau HTTP 404 jika berkas fisik hilang.
      */
@@ -638,7 +894,8 @@ class TemplateController extends Controller {
         Response $response,
         ?string $storedPath,
         string $fileName,
-        string $fallbackStem = 'template-surat'
+        string $fallbackStem = 'template-surat',
+        bool $inline = false
     ): void {
         $filePath = resolve_stored_file_path($storedPath);
         if (!$filePath) {
@@ -650,14 +907,15 @@ class TemplateController extends Controller {
         $actualExt = strtolower(pathinfo($filePath, PATHINFO_EXTENSION));
         $descriptor = DocumentTemplate::describeFileExtension($actualExt);
         $mimeType = $descriptor['mime_type'];
+        $disposition = ($inline && $descriptor['inline_preview']) ? 'inline' : 'attachment';
 
         $sanitizedName = $this->sanitizeDownloadFileName($fileName, $actualExt, $fallbackStem);
 
         $headers = [
             'Content-Type: ' . $mimeType,
-            'Content-Disposition: attachment; filename="' . $sanitizedName . '"',
+            'Content-Disposition: ' . $disposition . '; filename="' . $sanitizedName . '"',
             'Content-Length: ' . filesize($filePath),
-            'Pragma: no-cache',
+            'Pragma: ' . ($disposition === 'inline' ? 'public' : 'no-cache'),
             'Expires: 0',
         ];
 

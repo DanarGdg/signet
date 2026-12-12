@@ -1,4 +1,119 @@
 <!-- Modal Ubah Alur Dokumen (Slicing Presisi Figma Frame 517 / Node #233:2577 - #233:2723) -->
+<style>
+#modal-change-route * {
+    box-sizing: border-box;
+}
+#modal-change-route .staff-flow-select {
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+    text-overflow: ellipsis;
+}
+#modal-change-route .flow-step-1-card,
+#modal-change-route .flow-step-card-517 {
+    width: 100%;
+    max-width: 100%;
+    flex-wrap: wrap;
+}
+@media (max-width: 640px) {
+    #modal-change-route {
+        padding: 8px !important;
+        align-items: flex-end !important;
+    }
+    #modal-change-route .staff-modal-dialog {
+        width: 100% !important;
+        max-width: 100% !important;
+        min-width: 0 !important;
+        margin: 0 !important;
+        max-height: 92dvh !important;
+        overflow: hidden !important;
+    }
+    #modal-change-route .staff-modal-header {
+        padding: 14px 14px 10px !important;
+        flex-shrink: 0;
+    }
+    #modal-change-route .staff-modal-title {
+        font-size: 18px !important;
+    }
+    #modal-change-route .staff-modal-body {
+        padding: 10px 14px 14px !important;
+        overflow-y: auto !important;
+        overflow-x: hidden !important;
+        min-width: 0 !important;
+    }
+    #modal-change-route .flow-step-1-card,
+    #modal-change-route .flow-step-card-517 {
+        padding: 12px !important;
+        gap: 10px !important;
+        align-items: flex-start !important;
+    }
+    #modal-change-route .flow-step-1-left,
+    #modal-change-route .flow-step-left-517 {
+        width: 100% !important;
+        flex: 1 1 100% !important;
+        min-width: 0 !important;
+        align-items: flex-start !important;
+        gap: 10px !important;
+    }
+    #modal-change-route .flow-step-1-inputs,
+    #modal-change-route .flow-step-inputs-517 {
+        width: 100% !important;
+        flex: 1 1 calc(100% - 56px) !important;
+        min-width: 0 !important;
+        flex-wrap: wrap !important;
+        gap: 8px !important;
+    }
+    #modal-change-route .flow-step-1-inputs > div,
+    #modal-change-route .flow-step-inputs-517 > div {
+        flex: 1 1 100% !important;
+        min-width: 0 !important;
+        width: 100% !important;
+    }
+    #modal-change-route .flow-step-1-lock {
+        width: 100% !important;
+        flex-direction: row !important;
+        justify-content: flex-start !important;
+        padding-left: 0 !important;
+        padding-top: 6px;
+        border-top: 1px solid #E2E8F0;
+    }
+    #modal-change-route .flow-step-badge-517 {
+        flex: 0 0 auto !important;
+        width: auto !important;
+        margin-top: 2px !important;
+        align-self: flex-start !important;
+    }
+    #modal-change-route .flow-step-actions-517 {
+        width: 100% !important;
+        justify-content: flex-end !important;
+        margin-top: 0 !important;
+        padding-top: 8px;
+        border-top: 1px solid #EEF2F6;
+    }
+    #modal-change-route #connectorLineStep1,
+    #modal-change-route .flow-step-connector-517 {
+        padding-left: 28px !important;
+    }
+    #modal-change-route .staff-modal-footer {
+        padding: 12px 16px !important;
+        flex-direction: column-reverse !important;
+        align-items: stretch !important;
+        gap: 10px !important;
+    }
+    #modal-change-route .staff-modal-footer > div {
+        width: 100% !important;
+        display: flex !important;
+        gap: 8px !important;
+    }
+    #modal-change-route .staff-modal-footer > div > button {
+        flex: 1 1 0 !important;
+    }
+    #modal-change-route .btn-staff-link-reset {
+        justify-content: center !important;
+        padding: 6px 0 !important;
+    }
+}
+</style>
 <div id="modal-change-route" class="staff-modal-backdrop">
     <div class="staff-modal-dialog modal-lg" style="max-width: 660px;">
         <!-- Header -->
@@ -21,8 +136,8 @@
                 <!-- Workflow Sequence Cards (Figma Frame 517 #233:2586 - #233:2690) -->
                 <div class="staff-flow-builder-517" style="display: flex; flex-direction: column; gap: 0; margin-bottom: 16px;">
                     <!-- Step 1: Staff TU (Fixed - Langkah Berjalan) -->
-                    <div style="background: #F1F5F9; border: 1px solid #CBD5E1; border-radius: 4px; padding: 12px 16px; display: flex; align-items: center; justify-content: space-between; gap: 12px;">
-                        <div style="display: flex; align-items: center; gap: 14px; flex: 1;">
+                    <div class="flow-step-1-card" style="background: #F1F5F9; border: 1px solid #CBD5E1; border-radius: 4px; padding: 12px 16px; display: flex; align-items: center; justify-content: space-between; gap: 12px;">
+                        <div class="flow-step-1-left" style="display: flex; align-items: center; gap: 14px; flex: 1; min-width: 0;">
                             <!-- Drag Handle (6 dots) -->
                             <div style="color: #94A3B8; cursor: default; line-height: 1; display: flex; align-items: center;">
                                 <svg width="10" height="15" viewBox="0 0 10 16" fill="currentColor">
@@ -41,9 +156,9 @@
                             </div>
 
                             <!-- Inputs: Posisi & Aksi -->
-                            <div style="display: flex; align-items: center; gap: 12px; flex: 1;">
+                            <div class="flow-step-1-inputs" style="display: flex; align-items: center; gap: 12px; flex: 1; min-width: 0; flex-wrap: wrap;">
                                 <!-- Posisi -->
-                                <div style="display: flex; flex-direction: column; gap: 4px; flex: 1;">
+                                <div style="display: flex; flex-direction: column; gap: 4px; flex: 1; min-width: 140px;">
                                     <label style="font-size: 12px; color: #64748B; margin: 0;">Posisi</label>
                                     <div style="position: relative;">
                                         <select class="staff-flow-select" disabled style="width: 100%; padding: 6px 30px 6px 12px; background: #FFFFFF; border: 1px solid #CBD5E1; border-radius: 4px; font-size: 14px; color: #1E293B; outline: none; appearance: none; cursor: default;">
@@ -62,8 +177,8 @@
                                 <!-- Aksi -->
                                 <div style="display: flex; flex-direction: column; gap: 4px;">
                                     <label style="font-size: 12px; color: #64748B; margin: 0;">Aksi</label>
-                                    <div style="position: relative;">
-                                        <select class="staff-flow-select" disabled style="padding: 6px 30px 6px 12px; background: #FFFFFF; border: 1px solid #CBD5E1; border-radius: 4px; font-size: 14px; color: #1E293B; outline: none; appearance: none; cursor: default;">
+                                    <div style="position: relative; width: 100%; min-width: 0;">
+                                        <select class="staff-flow-select" disabled style="width: 100%; padding: 6px 30px 6px 12px; background: #FFFFFF; border: 1px solid #CBD5E1; border-radius: 4px; font-size: 14px; color: #1E293B; outline: none; appearance: none; cursor: default;">
                                             <option selected>Periksa</option>
                                         </select>
                                         <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#64748B" stroke-width="2" style="position: absolute; right: 10px; top: 50%; transform: translateY(-50%); pointer-events: none;"><polyline points="6 9 12 15 18 9"></polyline></svg>
@@ -73,7 +188,7 @@
                         </div>
 
                         <!-- Right: Lock Icon & Langkah berjalan -->
-                        <div style="display: flex; flex-direction: column; align-items: center; gap: 4px; flex-shrink: 0; padding-left: 8px;">
+                        <div class="flow-step-1-lock" style="display: flex; flex-direction: column; align-items: center; gap: 4px; flex-shrink: 0; padding-left: 8px;">
                             <svg width="12" height="15" viewBox="0 0 24 24" fill="none" stroke="#64748B" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                                 <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
                                 <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
