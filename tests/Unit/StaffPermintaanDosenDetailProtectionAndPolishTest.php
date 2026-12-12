@@ -258,6 +258,8 @@ PHP;
         $this->assertTrue(!str_contains($htmlBefore, 'Tolak &amp; Alihkan'), 'Modal tidak boleh menampilkan tombol "Tolak & Alihkan".');
         $this->assertTrue(!str_contains($htmlBefore, 'dialihkan statusnya menjadi ditolak'), 'Modal tidak boleh memuat frasa "dialihkan statusnya menjadi ditolak".');
         $this->assertTrue(!str_contains($htmlBefore, 'in-app'), 'Modal tidak boleh memuat jargon "in-app".');
+        $this->assertTrue(!str_contains($htmlBefore, 'Permintaan tiket'), 'Modal tidak boleh memuat istilah non-glossary "Permintaan tiket".');
+        $this->assertTrue(str_contains($htmlBefore, 'Tiket Permintaan Dosen <strong>'), 'Modal harus menggunakan istilah baku "Tiket Permintaan Dosen".');
         $this->assertTrue(str_contains($htmlBefore, 'Tolak Permintaan'), 'Modal harus menampilkan tombol "Tolak Permintaan".');
         $this->assertTrue(str_contains($htmlBefore, 'notifikasi di sistem'), 'Modal harus menggunakan frasa "notifikasi di sistem".');
 

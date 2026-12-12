@@ -28,12 +28,11 @@ $categoryLabelMap = [
     'pejabat'              => 'Penandatanganan Pejabat',
 ];
 $category = $categoryLabelMap[strtolower($rawCategory)] ?? $rawCategory;
-$dedupUnitPhrase = static function (string $value): string {
-    $cleaned = preg_replace('/\b(Jurusan|Program\s+Studi|Prodi)\s+\1\b/i', '$1', trim($value));
-    return $cleaned !== null ? $cleaned : trim($value);
-};
 $requesterName = $item['requester_name'] ?? '-';
-$requesterUnit = $dedupUnitPhrase((string) ($item['requester_unit'] ?? '-'));
+$requesterUnitRaw = trim((string) ($item['requester_unit'] ?? '-'));
+$requesterUnit = $requesterUnitRaw !== '' && $requesterUnitRaw !== '-'
+    ? format_unit_label(strip_unit_prefix($requesterUnitRaw))
+    : '-';
 $staffName = $item['assigned_staff_name'] ?? '-';
 $recipient = $item['target_recipient'] ?? '-';
 $purpose = $item['purpose'] ?? '-';
@@ -53,7 +52,15 @@ if (!$isFinal && !empty($item['needed_by'])) {
         $neededByRemainingText = $daysLeft . ' hari lagi';
     }
 }
-$directedTo = $dedupUnitPhrase((string) ($item['directed_to'] ?? '-'));
+$directedToRaw = trim((string) ($item['directed_to'] ?? '-'));
+if (preg_match('/^staff\s+tu\s+(jurusan|program\s+studi|prodi)\s+/i', $directedToRaw, $unitMatch)) {
+    $directedScope = strtolower($unitMatch[1]) === 'jurusan' ? 'jurusan' : 'prodi';
+    $directedTo = format_staff_tu_unit_label(strip_unit_prefix($directedToRaw), $directedScope);
+} else {
+    $directedTo = $directedToRaw !== '' && $directedToRaw !== '-'
+        ? format_unit_label(strip_unit_prefix($directedToRaw))
+        : '-';
+}
 $signerRole = $item['signer_role'] ?? '-';
 $requesterNote = $item['requester_note'] ?? null;
 $createdAt = !empty($item['created_at']) ? format_indo_date((string) $item['created_at'], true, true) . ' WIB' : '-';
@@ -78,11 +85,9 @@ $targetUnitId = (int) ($item['target_academic_unit_id'] ?? 0);
 $isCrossUnitTicket = ($staffUnitId > 0 && $targetUnitId > 0 && $targetUnitId !== $staffUnitId);
 $targetUnitNameRaw = trim((string) ($item['target_unit_name'] ?? ''));
 $targetUnitTypeRaw = trim((string) ($item['target_unit_type'] ?? 'prodi'));
-$targetUnitDisplay = $dedupUnitPhrase(
-    $targetUnitNameRaw !== ''
-        ? format_unit_label($targetUnitNameRaw, $targetUnitTypeRaw === 'jurusan' ? 'Jurusan' : 'Program Studi')
-        : trim((string) ($item['directed_to'] ?? 'unit lain'))
-);
+$targetUnitDisplay = $targetUnitNameRaw !== ''
+    ? format_unit_label($targetUnitNameRaw, $targetUnitTypeRaw === 'jurusan' ? 'Jurusan' : 'Program Studi')
+    : $directedTo;
 
 $attachments = $item['attachments'] ?? [];
 ?>
@@ -820,7 +825,7 @@ $attachments = $item['attachments'] ?? [];
             <?= csrf_field() ?>
             <div class="modal-body" style="padding: 24px; display: flex; flex-direction: column; gap: 16px;">
                 <p style="font-size: 13px; color: #475569; margin: 0; line-height: 1.5;">
-                    Permintaan tiket <strong><?= e($code) ?></strong> akan ditandai sebagai ditolak. Dosen pemohon akan menerima notifikasi di sistem mengenai alasan penolakan ini.
+                    Tiket Permintaan Dosen <strong><?= e($code) ?></strong> akan ditandai sebagai ditolak. Dosen pemohon akan menerima notifikasi di sistem mengenai alasan penolakan ini.
                 </p>
                 <div>
                     <label for="rejectReason" style="display: block; font-size: 12px; font-weight: 600; color: #475569; margin-bottom: 8px;">
