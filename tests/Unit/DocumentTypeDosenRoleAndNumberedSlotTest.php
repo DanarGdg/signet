@@ -404,10 +404,10 @@ class DocumentTypeDosenRoleAndNumberedSlotTest {
 
     public function testIsolatedControllerStoreSavesMultiDosenSwappedSlotsAndRejectsMismatchedDocx(): void {
         $staffSession = <<<'PHP'
-\App\Helpers\Session::set('user_id', 2);
+\App\Helpers\Session::set('user_id', 911);
 \App\Helpers\Session::set('user', [
-    'id'                 => 2,
-    'user_id'            => 2,
+    'id'                 => 911,
+    'user_id'            => 911,
     'role'               => 'staff_tu',
     'academic_unit_id'   => 1,
     'academic_unit_type' => 'jurusan',

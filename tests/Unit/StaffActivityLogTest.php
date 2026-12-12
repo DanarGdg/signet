@@ -606,8 +606,8 @@ class StaffActivityLogTest {
         try {
             $storeSnippet = sprintf(
                 'define("BASE_PATH", %s); require BASE_PATH . "/app/Helpers/functions.php"; '
-                . '$_SESSION["user"] = ["id" => 2, "user_id" => 2, "role" => "staff_tu", "academic_unit_id" => 1, "academic_unit_type" => "jurusan", "service_category" => "Admin Jurusan"]; '
-                . '$_SESSION["user_id"] = 2; $_SESSION["role"] = "staff_tu"; '
+                . '$_SESSION["user"] = ["id" => 911, "user_id" => 911, "role" => "staff_tu", "academic_unit_id" => 1, "academic_unit_type" => "jurusan", "service_category" => "Admin Jurusan"]; '
+                . '$_SESSION["user_id"] = 911; $_SESSION["role"] = "staff_tu"; '
                 . '$_SERVER["REQUEST_METHOD"] = "POST"; '
                 . '$_POST = ["name" => %s, "description" => "Uji audit", "review_scope" => "jurusan", "academic_unit_id" => 1]; '
                 . '(new \App\Controllers\Staff\DocumentTypeController())->store(new \Core\Request(), new \Core\Response());',
@@ -626,8 +626,8 @@ class StaffActivityLogTest {
             // Update review_scope dari jurusan -> none agar approval_routes berubah dan tercatat di flow_before & flow_after
             $updateSnippet = sprintf(
                 'define("BASE_PATH", %s); require BASE_PATH . "/app/Helpers/functions.php"; '
-                . '$_SESSION["user"] = ["id" => 2, "user_id" => 2, "role" => "staff_tu", "academic_unit_id" => 1, "academic_unit_type" => "jurusan", "service_category" => "Admin Jurusan"]; '
-                . '$_SESSION["user_id"] = 2; $_SESSION["role"] = "staff_tu"; '
+                . '$_SESSION["user"] = ["id" => 911, "user_id" => 911, "role" => "staff_tu", "academic_unit_id" => 1, "academic_unit_type" => "jurusan", "service_category" => "Admin Jurusan"]; '
+                . '$_SESSION["user_id"] = 911; $_SESSION["role"] = "staff_tu"; '
                 . '$_SERVER["REQUEST_METHOD"] = "POST"; '
                 . '$_POST = ["name" => %s, "description" => "Uji audit updated", "review_scope" => "none", "academic_unit_id" => 1]; '
                 . '(new \App\Controllers\Staff\DocumentTypeController())->update(new \Core\Request(), new \Core\Response(), %s);',

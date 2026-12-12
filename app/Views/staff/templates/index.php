@@ -2,6 +2,7 @@
 $currentCategory = $category ?? 'Semua';
 $searchQuery = $search ?? '';
 $unitLabel = !empty($unitName) ? $unitName : 'Unit Akademik Anda';
+$canCreateTemplate = isset($canCreateTemplate) ? (bool) $canCreateTemplate : true;
 ?>
 
 <div class="staff-queue-container" style="padding-bottom: 48px;">
@@ -12,6 +13,7 @@ $unitLabel = !empty($unitName) ? $unitName : 'Unit Akademik Anda';
                 <h1 class="staff-page-title">Template Surat</h1>
                 <p class="staff-page-subtitle" style="margin-bottom: 0;">Format surat yang dipakai Staff TU saat pengajuan dokumen. Dibagikan ke semua Staff TU <?= e($unitLabel) ?>.</p>
             </div>
+            <?php if ($canCreateTemplate): ?>
             <div class="staff-header-actions">
                 <button type="button" class="btn-staff-primary" id="btn-open-add-template">
                     <svg width="12" height="12" viewBox="0 0 12 12" fill="none" xmlns="http://www.w3.org/2000/svg">
@@ -20,6 +22,7 @@ $unitLabel = !empty($unitName) ? $unitName : 'Unit Akademik Anda';
                     <span>Tambah Template</span>
                 </button>
             </div>
+            <?php endif; ?>
         </div>
         <div class="staff-accent-line"></div>
     </div>
@@ -190,6 +193,7 @@ $unitLabel = !empty($unitName) ? $unitName : 'Unit Akademik Anda';
     </div>
 </div>
 
+<?php if ($canCreateTemplate): ?>
 <!-- Modal 1: Tambah template (Figma #279:3026 State Kosong -> #278:2380 State Terisi) -->
 <div id="modal-add-template" class="modal-signet-overlay" style="display: none;">
     <div class="modal-signet-dialog" style="max-width: 686px; width: 100%; padding: 24px; border-radius: 4px; border: 1px solid #DDE3EC; box-shadow: 0px 1px 1px rgba(0, 0, 0, 0.25);">
@@ -210,6 +214,25 @@ $unitLabel = !empty($unitName) ? $unitName : 'Unit Akademik Anda';
                         NAMA TEMPLATE
                     </label>
                     <input type="text" id="input-add-name" name="name" required value="" placeholder="Contoh: Surat Peminjaman Ruang" oninput="updateAddModalSubmitState()" style="width: 100%; padding: 12px 17px; border: 1px solid #CBD5E1; border-radius: 8px; font-size: 16px; color: #0F172A; font-family: inherit; outline: none;">
+                </div>
+
+                <!-- JENIS DOKUMEN -->
+                <div style="display: flex; flex-direction: column; gap: 6px;">
+                    <label style="display: block; font-size: 12px; font-weight: 600; color: #5B6B82; text-transform: uppercase; line-height: 20px;">
+                        JENIS DOKUMEN <span style="color: #DC2626;">*</span>
+                    </label>
+                    <select id="input-add-doc-type" name="document_type_id" required onchange="handleAddDocTypeChange(this)" style="width: 100%; padding: 12px 17px; border: 1px solid #CBD5E1; border-radius: 8px; font-size: 16px; color: #94A3B8; background: #FFFFFF; font-family: inherit; outline: none;">
+                        <option value="" disabled selected style="color: #94A3B8;">Pilih jenis dokumen (jalur pejabat)</option>
+                        <?php foreach (($eligibleDocTypes ?? []) as $dtOpt): ?>
+                            <?php
+                            $dtCat = (string) ($dtOpt['category_badge'] ?? \App\Models\DocumentTemplate::BADGE_UMUM);
+                            $dtUnitLabel = !empty($dtOpt['academic_unit_name']) ? (' · ' . $dtOpt['academic_unit_name']) : ' · Global';
+                            ?>
+                            <option value="<?= (int) $dtOpt['id'] ?>" data-category="<?= e($dtCat) ?>" style="color: #0F172A;">
+                                <?= e((string) ($dtOpt['name'] ?? '')) ?><?= e($dtUnitLabel) ?>
+                            </option>
+                        <?php endforeach; ?>
+                    </select>
                 </div>
 
                 <!-- KATEGORI -->
@@ -325,7 +348,7 @@ $unitLabel = !empty($unitName) ? $unitName : 'Unit Akademik Anda';
                 <div style="display: flex; flex-direction: column; gap: 12px;">
                     <label style="display: flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 600; color: #1E293B; cursor: pointer;">
                         <input type="checkbox" name="notify_staff" value="1" checked style="width: 18px; height: 18px; accent-color: #0C7D9E; border-radius: 4px;">
-                        <span>Beri tahu semua Staff TU di jurusan ini.</span>
+                        <span>Beri tahu rekan Staff TU dalam cakupan template ini.</span>
                     </label>
 
                     <!-- Info Banner (Figma #279:3071) -->
@@ -353,7 +376,9 @@ $unitLabel = !empty($unitName) ? $unitName : 'Unit Akademik Anda';
         </form>
     </div>
 </div>
+<?php endif; ?>
 
+<?php if ($canCreateTemplate): ?>
 <!-- Modal 2: Unggah versi baru (Figma #281:4669) -->
 <div id="modal-upload-version" class="modal-signet-overlay" style="display: none;">
     <div class="modal-signet-dialog" style="max-width: 560px; padding: 28px 32px; border-radius: 8px;">
@@ -367,7 +392,7 @@ $unitLabel = !empty($unitName) ? $unitName : 'Unit Akademik Anda';
             <button type="button" class="modal-signet-close" data-close-modal aria-label="Tutup">&times;</button>
         </div>
 
-        <form id="form-upload-version" method="POST" action="" enctype="multipart/form-data">
+        <form id="form-upload-version" method="POST" action="" enctype="multipart/form-data" onsubmit="return validateUploadVersionForm(event)">
             <?= csrf_field() ?>
             <div style="display: flex; flex-direction: column; gap: 16px;">
                 <!-- File Box -->
@@ -420,7 +445,7 @@ $unitLabel = !empty($unitName) ? $unitName : 'Unit Akademik Anda';
                 <!-- Checkbox Beri Tahu -->
                 <label style="display: flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 500; color: #334155; cursor: pointer;">
                     <input type="checkbox" name="notify_staff" value="1" checked style="width: 15px; height: 15px; accent-color: #0C7D9E;">
-                    <span>Beri tahu semua Staff TU di jurusan ini.</span>
+                    <span>Beri tahu rekan Staff TU dalam cakupan template ini.</span>
                 </label>
             </div>
 
@@ -439,6 +464,7 @@ $unitLabel = !empty($unitName) ? $unitName : 'Unit Akademik Anda';
         </form>
     </div>
 </div>
+<?php endif; ?>
 
 <script>
 document.addEventListener('DOMContentLoaded', function() {
@@ -524,6 +550,12 @@ function resetAddTemplateModal() {
     const form = document.getElementById('form-add-template');
     if (form) form.reset();
 
+    const docTypeSelect = document.getElementById('input-add-doc-type');
+    if (docTypeSelect) {
+        docTypeSelect.value = '';
+        docTypeSelect.style.color = '#94A3B8';
+    }
+
     const catSelect = document.getElementById('input-add-category');
     if (catSelect) {
         catSelect.value = '';
@@ -543,8 +575,25 @@ function resetAddTemplateModal() {
     updateAddModalSubmitState();
 }
 
+function handleAddDocTypeChange(selectEl) {
+    if (!selectEl) return;
+    selectEl.style.color = selectEl.value ? '#0F172A' : '#94A3B8';
+    const selectedOpt = selectEl.options[selectEl.selectedIndex];
+    const autoCat = selectedOpt ? (selectedOpt.getAttribute('data-category') || '') : '';
+    const catSelect = document.getElementById('input-add-category');
+    if (catSelect && autoCat) {
+        const matched = Array.from(catSelect.options).find(opt => opt.value.toLowerCase() === autoCat.toLowerCase());
+        if (matched) {
+            catSelect.value = matched.value;
+            catSelect.style.color = '#0F172A';
+        }
+    }
+    updateAddModalSubmitState();
+}
+
 function updateAddModalSubmitState() {
     const nameInput = document.getElementById('input-add-name');
+    const docTypeSelect = document.getElementById('input-add-doc-type');
     const catSelect = document.getElementById('input-add-category');
     const fileInput = document.getElementById('input-file-add-template');
     const submitBtn = document.getElementById('btn-submit-add-template');
@@ -552,10 +601,11 @@ function updateAddModalSubmitState() {
     if (!submitBtn) return;
 
     const hasName = nameInput && nameInput.value.trim().length > 0;
+    const hasDocType = !docTypeSelect || docTypeSelect.value !== '';
     const hasCat = catSelect && catSelect.value !== '';
     const hasFile = fileInput && fileInput.files && fileInput.files.length > 0;
 
-    if (hasName && hasCat && hasFile) {
+    if (hasName && hasDocType && hasCat && hasFile) {
         submitBtn.disabled = false;
         submitBtn.style.background = '#0C7D9E';
         submitBtn.style.color = '#FFFFFF';
@@ -566,6 +616,16 @@ function updateAddModalSubmitState() {
         submitBtn.style.color = '#8A97AB';
         submitBtn.style.cursor = 'not-allowed';
     }
+}
+
+function validateUploadVersionForm(event) {
+    const fileInput = document.getElementById('input-file-version');
+    if (!fileInput || !fileInput.files || fileInput.files.length === 0) {
+        if (event) event.preventDefault();
+        alert('Berkas template versi baru wajib dipilih terlebih dahulu.');
+        return false;
+    }
+    return true;
 }
 
 function handleFileSelectAdd(input) {

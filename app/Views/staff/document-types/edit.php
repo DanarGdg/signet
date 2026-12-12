@@ -70,11 +70,9 @@ $detectedMarkersPreview = $storedMarkers;
                     <div class="form-field-group">
                         <label class="form-field-label">KATEGORI</label>
                         <select name="category" class="form-control-signet">
-                            <option value="Magang" <?= $category === 'Magang' ? 'selected' : '' ?>>Magang</option>
-                            <option value="Keterangan" <?= $category === 'Keterangan' ? 'selected' : '' ?>>Keterangan</option>
-                            <option value="Kegiatan" <?= $category === 'Kegiatan' ? 'selected' : '' ?>>Kegiatan</option>
-                            <option value="Akademik" <?= $category === 'Akademik' ? 'selected' : '' ?>>Akademik</option>
-                            <option value="Undangan" <?= $category === 'Undangan' ? 'selected' : '' ?>>Undangan</option>
+                            <?php foreach (\App\Models\DocumentTemplate::getStaffCategoryOptions() as $catOption): ?>
+                                <option value="<?= e($catOption) ?>" <?= $category === $catOption ? 'selected' : '' ?>><?= e($catOption) ?></option>
+                            <?php endforeach; ?>
                         </select>
                     </div>
 

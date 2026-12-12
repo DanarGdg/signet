@@ -77,11 +77,16 @@ class DocumentTypeRulesManagementTest {
     }
 
     public function testBuiltInDocumentTypesHaveInitialEditingRules(): void {
-        $expectedCodes = ['SK-AKTIF', 'SP-MAGANG-TI', 'ACC-MBKM', 'ACC-TA', 'SBM-01', 'REC-LOMBA'];
+        $expectedCodes = ['SK-AKTIF', 'SP-MAGANG-TI', 'ACC-MBKM', 'ACC-TA', 'REC-LOMBA'];
         $types = $this->docTypeModel->getActiveTypesForStudent(2);
         $byCode = [];
         foreach ($types as $type) {
             $byCode[(string) ($type['code'] ?? '')] = $type;
+        }
+        $sbm = $this->docTypeModel->findActiveSelfSignType();
+        if ($sbm !== null && !empty($sbm['code'])) {
+            $byCode[(string) $sbm['code']] = $sbm;
+            $expectedCodes[] = (string) $sbm['code'];
         }
 
         foreach ($expectedCodes as $code) {
@@ -268,7 +273,7 @@ class DocumentTypeRulesManagementTest {
 
         $runnerUpdate = sprintf(
             'define("BASE_PATH", %s); require BASE_PATH . "/app/Helpers/functions.php"; '
-            . '\App\Helpers\Session::set("user", ["id" => 2, "user_id" => 2, "role" => "staff_tu", "academic_unit_id" => 1, "academic_unit_type" => "jurusan", "service_category" => "Admin Jurusan"]); '
+            . '\App\Helpers\Session::set("user_id", 911); \App\Helpers\Session::set("user", ["id" => 911, "user_id" => 911, "role" => "staff_tu", "academic_unit_id" => 1, "academic_unit_type" => "jurusan", "service_category" => "Admin Jurusan"]); '
             . '$_SERVER["REQUEST_METHOD"] = "POST"; '
             . '$_POST = ["name" => %s, "description" => "Desc Updated", "review_scope" => "jurusan", "academic_unit_id" => 1, '
             . '"editable_rules" => "Data diri baru", "restricted_rules" => "Kop surat\nLogo PNJ", '
@@ -350,7 +355,7 @@ class DocumentTypeRulesManagementTest {
 
         $runnerStore = sprintf(
             'define("BASE_PATH", %s); require BASE_PATH . "/app/Helpers/functions.php"; '
-            . '\App\Helpers\Session::set("user", ["id" => 2, "user_id" => 2, "role" => "staff_tu", "academic_unit_id" => 1, "academic_unit_type" => "jurusan", "service_category" => "Admin Jurusan"]); '
+            . '\App\Helpers\Session::set("user_id", 911); \App\Helpers\Session::set("user", ["id" => 911, "user_id" => 911, "role" => "staff_tu", "academic_unit_id" => 1, "academic_unit_type" => "jurusan", "service_category" => "Admin Jurusan"]); '
             . '$_SERVER["REQUEST_METHOD"] = "POST"; $_POST = %s; '
             . '(new \App\Controllers\Staff\DocumentTypeController())->store(new \Core\Request(), new \Core\Response());',
             var_export(BASE_PATH, true),

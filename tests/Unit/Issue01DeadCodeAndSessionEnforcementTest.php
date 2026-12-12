@@ -108,8 +108,8 @@ class Issue01DeadCodeAndSessionEnforcementTest {
         if ($activeTypeCount > 0) {
             $snippet = sprintf(
                 'define("BASE_PATH", %s); require BASE_PATH . "/app/Helpers/functions.php"; '
-                . '$_SESSION["user"] = ["id" => 2, "user_id" => 2, "role" => "staff_tu", "academic_unit_id" => 1, "academic_unit_type" => "jurusan", "service_category" => "Admin Jurusan"]; '
-                . '$_SESSION["user_id"] = 2; $_SESSION["role"] = "staff_tu"; '
+                . '$_SESSION["user"] = ["id" => 911, "user_id" => 911, "role" => "staff_tu", "academic_unit_id" => 1, "academic_unit_type" => "jurusan", "service_category" => "Admin Jurusan"]; '
+                . '$_SESSION["user_id"] = 911; $_SESSION["role"] = "staff_tu"; '
                 . '$_GET["empty"] = "1"; $_REQUEST["empty"] = "1"; '
                 . 'ob_start(); (new \App\Controllers\Staff\DocumentTypeController())->index(new \Core\Request(), new \Core\Response()); $html = ob_get_clean(); '
                 . 'echo str_contains($html, "Belum ada jenis dokumen.") ? "EMPTY_SHORTCUT_ACTIVE" : "REAL_DB_DATA";',

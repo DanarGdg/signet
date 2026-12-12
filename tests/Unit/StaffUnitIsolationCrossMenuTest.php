@@ -613,8 +613,8 @@ PHP, '.tmp_t02_mut_prodi_');
                 'staffCanManageTemplate harus menolak Staff TU Prodi TI memodifikasi template Jurusan induk.'
             );
             $this->assertTrue(
-                $tplModel->staffCanManageTemplate($tGlobal['id'], 1) && $tplModel->staffCanManageTemplate($tTmd['id'], 1),
-                'staffCanManageTemplate harus mengizinkan Staff TU Jurusan JTIK mengelola template global dan prodi anak.'
+                !$tplModel->staffCanManageTemplate($tGlobal['id'], 1) && $tplModel->staffCanManageTemplate($tTmd['id'], 1),
+                'staffCanManageTemplate harus menolak Staff TU Jurusan JTIK memodifikasi template global (NULL) dan tetap mengizinkan pengelolaan template prodi anak.'
             );
 
             // 1. Staff TU Prodi TI (1002) mengunduh template JTIK (Jurusan induk) -> PDF (tanpa 403)
