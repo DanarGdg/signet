@@ -190,10 +190,11 @@ class Position extends Model {
             $patterns[] = '%' . $trimmed . '%';
         }
 
-        if (str_contains($lower, 'kaprodi') || str_contains($lower, 'ketua prodi') || str_contains($lower, 'ketua program studi')) {
-            $patterns = array_merge($patterns, ['%Kaprodi%', '%Ketua Prodi%', '%Ketua Program Studi%']);
-        } elseif (str_contains($lower, 'kajur') || str_contains($lower, 'ketua jurusan')) {
-            $patterns = array_merge($patterns, ['%Kajur%', '%Ketua Jurusan%']);
+        if (str_contains($lower, 'kaprodi') || str_contains($lower, 'ketua prodi') || str_contains($lower, 'ketua program studi')
+            || str_contains($lower, 'kepala prodi') || str_contains($lower, 'kepala program studi')) {
+            $patterns = array_merge($patterns, ['%Kaprodi%', '%Ketua Prodi%', '%Ketua Program Studi%', '%Kepala Prodi%', '%Kepala Program Studi%']);
+        } elseif (str_contains($lower, 'kajur') || str_contains($lower, 'ketua jurusan') || str_contains($lower, 'kepala jurusan')) {
+            $patterns = array_merge($patterns, ['%Kajur%', '%Ketua Jurusan%', '%Kepala Jurusan%']);
         } elseif (str_contains($lower, 'sekjur') || str_contains($lower, 'sekretaris jurusan')) {
             $patterns = array_merge($patterns, ['%Sekjur%', '%Sekretaris Jurusan%']);
         }
@@ -229,6 +230,7 @@ class Position extends Model {
             JOIN documents d ON das.document_id = d.id
             LEFT JOIN students s ON d.applicant_user_id = s.user_id AND d.applicant_type = 'mahasiswa'
             WHERE das.status = 'pending'
+              AND d.status NOT IN ('signed', 'rejected', 'withdrawn')
         ";
         $params = [];
 

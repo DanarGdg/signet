@@ -418,10 +418,11 @@ BEGIN
         v_role_patterns := array_append(v_role_patterns, '%' || v_target_pos_name || '%');
     END IF;
 
-    IF v_lower_name LIKE '%kaprodi%' OR v_lower_name LIKE '%ketua prodi%' OR v_lower_name LIKE '%ketua program studi%' THEN
-        v_role_patterns := v_role_patterns || ARRAY['%Kaprodi%', '%Ketua Prodi%', '%Ketua Program Studi%'];
-    ELSIF v_lower_name LIKE '%kajur%' OR v_lower_name LIKE '%ketua jurusan%' THEN
-        v_role_patterns := v_role_patterns || ARRAY['%Kajur%', '%Ketua Jurusan%'];
+    IF v_lower_name LIKE '%kaprodi%' OR v_lower_name LIKE '%ketua prodi%' OR v_lower_name LIKE '%ketua program studi%'
+       OR v_lower_name LIKE '%kepala prodi%' OR v_lower_name LIKE '%kepala program studi%' THEN
+        v_role_patterns := v_role_patterns || ARRAY['%Kaprodi%', '%Ketua Prodi%', '%Ketua Program Studi%', '%Kepala Prodi%', '%Kepala Program Studi%'];
+    ELSIF v_lower_name LIKE '%kajur%' OR v_lower_name LIKE '%ketua jurusan%' OR v_lower_name LIKE '%kepala jurusan%' THEN
+        v_role_patterns := v_role_patterns || ARRAY['%Kajur%', '%Ketua Jurusan%', '%Kepala Jurusan%'];
     ELSIF v_lower_name LIKE '%sekjur%' OR v_lower_name LIKE '%sekretaris jurusan%' THEN
         v_role_patterns := v_role_patterns || ARRAY['%Sekjur%', '%Sekretaris Jurusan%'];
     END IF;
@@ -443,6 +444,7 @@ BEGIN
         SET approver_user_id = v_new_user_id
         FROM documents d
         WHERE d.id = das.document_id
+          AND d.status NOT IN ('signed', 'rejected', 'withdrawn')
           AND das.approver_user_id = v_old_user_id
           AND das.status = 'pending'
           AND (COALESCE(array_length(v_unit_ids, 1), 0) = 0 OR d.applicant_academic_unit_id = ANY(v_unit_ids))
@@ -454,7 +456,20 @@ BEGIN
         SET approver_user_id = v_new_user_id
         FROM documents d
         WHERE d.id = das.document_id
+          AND d.status NOT IN ('signed', 'rejected', 'withdrawn')
           AND das.approver_user_id IS NULL
+          AND das.status = 'pending'
+          AND (COALESCE(array_length(v_unit_ids, 1), 0) = 0 OR d.applicant_academic_unit_id = ANY(v_unit_ids))
+          AND (COALESCE(array_length(v_role_patterns, 1), 0) = 0 OR das.role_label ILIKE ANY(v_role_patterns));
+
+        GET DIAGNOSTICS p_affected_count = ROW_COUNT;
+    ELSIF v_new_user_id IS NULL AND v_old_user_id IS NOT NULL THEN
+        UPDATE document_approval_steps das
+        SET approver_user_id = NULL
+        FROM documents d
+        WHERE d.id = das.document_id
+          AND d.status NOT IN ('signed', 'rejected', 'withdrawn')
+          AND das.approver_user_id = v_old_user_id
           AND das.status = 'pending'
           AND (COALESCE(array_length(v_unit_ids, 1), 0) = 0 OR d.applicant_academic_unit_id = ANY(v_unit_ids))
           AND (COALESCE(array_length(v_role_patterns, 1), 0) = 0 OR das.role_label ILIKE ANY(v_role_patterns));

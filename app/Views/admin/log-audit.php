@@ -31,13 +31,11 @@ $formatDateTime = static function (?string $date) use ($bulanIndo): string {
 };
 
 $roleLabels = [
-    'mahasiswa'     => 'Mahasiswa',
-    'staff_tu'      => 'Staff TU',
-    'dosen'         => 'Dosen',
-    'verifikator'   => 'Verifikator',
-    'penandatangan' => 'Penandatangan',
-    'master_admin'  => 'Master Admin',
-    'sistem'        => 'Sistem',
+    'mahasiswa'    => 'Mahasiswa',
+    'staff_tu'     => 'Staff TU',
+    'dosen'        => 'Dosen',
+    'master_admin' => 'Master Admin',
+    'sistem'       => 'Sistem',
 ];
 
 $roleBadgeClass = static function (string $roleKey): string {
@@ -47,7 +45,7 @@ $roleBadgeClass = static function (string $roleKey): string {
     if ($roleKey === 'staff_tu') {
         return 'admin-role-badge admin-role-badge--primary';
     }
-    if (in_array($roleKey, ['dosen', 'verifikator', 'penandatangan'], true)) {
+    if ($roleKey === 'dosen') {
         return 'admin-role-badge admin-role-badge--green';
     }
     return 'admin-role-badge';
