@@ -48,34 +48,44 @@ $formatIndoDate = function (?string $dateStr): string {
         </div>
     </div>
 
-    <!-- 2. Navigasi Tab Status (Figma #521:1109 & #518:102 & #520:348) -->
-    <div class="minta-surat-tabs">
-        <!-- Tab Aktif -->
-        <a href="<?= base_url('/dosen/minta-surat?tab=aktif') ?>" 
-           style="display: inline-flex; align-items: center; gap: 6px; padding: 12px 20px; font-family: 'DM Sans', sans-serif; font-size: 16px; font-weight: 700; text-decoration: none; border-radius: 4px 4px 0 0; transition: all 0.2s ease; <?= ($tab === 'aktif') ? 'background-color: #0C7D9E; color: #FFFFFF;' : 'background-color: transparent; color: #3F484D;' ?>">
-            <span>Aktif</span>
-            <span style="font-family: 'DM Sans', sans-serif; font-size: 12px; line-height: 12px; padding: 2px 8px; border-radius: 4px; <?= ($tab === 'aktif') ? 'background: rgba(255, 255, 255, 0.2); color: #FFFFFF; font-weight: 600;' : 'background: #0C7D9E; color: #FFFFFF; font-weight: 400;' ?>">
-                <?= (int) ($counts['aktif'] ?? 0) ?>
-            </span>
-        </a>
+    <!-- 2. Navigasi Tab Status & Pencarian -->
+    <?php
+        $hasSearch = ($search ?? '') !== '';
+        $searchQuery = $hasSearch ? '&search=' . urlencode((string) $search) : '';
+        $tabs = [
+            ['key' => 'aktif',      'label' => 'Aktif',      'badgeBg' => '#0C7D9E', 'badgeColor' => '#FFFFFF'],
+            ['key' => 'selesai',    'label' => 'Selesai',    'badgeBg' => '#0C7D9E', 'badgeColor' => '#FFFFFF'],
+            ['key' => 'ditolak',    'label' => 'Ditolak',    'badgeBg' => '#FFDAD6', 'badgeColor' => '#93000A'],
+            ['key' => 'dibatalkan', 'label' => 'Dibatalkan', 'badgeBg' => '#E2E8F0', 'badgeColor' => '#475569'],
+        ];
+    ?>
+    <div style="display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; flex-wrap: wrap; border-bottom: 1px solid #DDE3EC; padding-bottom: 0;">
+        <div class="minta-surat-tabs" style="border-bottom: none;">
+            <?php foreach ($tabs as $tabItem): ?>
+                <?php $isActiveTab = ($tab === $tabItem['key']); ?>
+                <a href="<?= base_url('/dosen/minta-surat?tab=' . $tabItem['key'] . $searchQuery) ?>"
+                   style="display: inline-flex; align-items: center; gap: 6px; padding: 12px 20px; font-family: 'DM Sans', sans-serif; font-size: 16px; font-weight: 700; text-decoration: none; border-radius: 4px 4px 0 0; transition: all 0.2s ease; <?= $isActiveTab ? 'background-color: #0C7D9E; color: #FFFFFF;' : 'background-color: transparent; color: #3F484D;' ?>">
+                    <span><?= e($tabItem['label']) ?></span>
+                    <span style="font-family: 'DM Sans', sans-serif; font-size: 12px; line-height: 12px; padding: 2px 8px; border-radius: 4px; <?= $isActiveTab ? 'background: rgba(255, 255, 255, 0.2); color: #FFFFFF; font-weight: 600;' : 'background: ' . $tabItem['badgeBg'] . '; color: ' . $tabItem['badgeColor'] . '; font-weight: 400;' ?>">
+                        <?= (int) ($counts[$tabItem['key']] ?? 0) ?>
+                    </span>
+                </a>
+            <?php endforeach; ?>
+        </div>
 
-        <!-- Tab Selesai -->
-        <a href="<?= base_url('/dosen/minta-surat?tab=selesai') ?>" 
-           style="display: inline-flex; align-items: center; gap: 6px; padding: 12px 20px; font-family: 'DM Sans', sans-serif; font-size: 16px; font-weight: 700; text-decoration: none; border-radius: 4px 4px 0 0; transition: all 0.2s ease; <?= ($tab === 'selesai') ? 'background-color: #0C7D9E; color: #FFFFFF;' : 'background-color: transparent; color: #3F484D;' ?>">
-            <span>Selesai</span>
-            <span style="font-family: 'DM Sans', sans-serif; font-size: 12px; line-height: 12px; padding: 2px 8px; border-radius: 4px; <?= ($tab === 'selesai') ? 'background: rgba(255, 255, 255, 0.2); color: #FFFFFF; font-weight: 600;' : 'background: #0C7D9E; color: #FFFFFF; font-weight: 400;' ?>">
-                <?= (int) ($counts['selesai'] ?? 0) ?>
-            </span>
-        </a>
-
-        <!-- Tab Ditolak -->
-        <a href="<?= base_url('/dosen/minta-surat?tab=ditolak') ?>" 
-           style="display: inline-flex; align-items: center; gap: 6px; padding: 12px 20px; font-family: 'DM Sans', sans-serif; font-size: 16px; font-weight: 700; text-decoration: none; border-radius: 4px 4px 0 0; transition: all 0.2s ease; <?= ($tab === 'ditolak') ? 'background-color: #0C7D9E; color: #FFFFFF;' : 'background-color: transparent; color: #3F484D;' ?>">
-            <span>Ditolak</span>
-            <span style="font-family: 'DM Sans', sans-serif; font-size: 12px; line-height: 12px; padding: 2px 8px; border-radius: 4px; <?= ($tab === 'ditolak') ? 'background: rgba(255, 255, 255, 0.2); color: #FFFFFF; font-weight: 600;' : 'background: #FFDAD6; color: #93000A; font-weight: 400;' ?>">
-                <?= (int) ($counts['ditolak'] ?? 0) ?>
-            </span>
-        </a>
+        <!-- Form Pencarian -->
+        <form method="GET" action="<?= base_url('/dosen/minta-surat') ?>" style="display: flex; align-items: center; gap: 8px; padding-bottom: 8px;">
+            <input type="hidden" name="tab" value="<?= e($tab) ?>">
+            <input type="search" name="search" value="<?= e($search ?? '') ?>" placeholder="Cari judul atau kode..." aria-label="Cari tiket permintaan dosen" style="height: 38px; min-width: 240px; padding: 0 12px; border: 1px solid #CBD5E1; border-radius: 4px; font-family: 'DM Sans', sans-serif; font-size: 14px; color: #0B1F3A; background: #FFFFFF;">
+            <button type="submit" style="height: 38px; padding: 0 14px; border: none; border-radius: 4px; background: #0C7D9E; color: #FFFFFF; font-family: 'DM Sans', sans-serif; font-size: 14px; font-weight: 600; cursor: pointer;">
+                Cari
+            </button>
+            <?php if ($hasSearch): ?>
+                <a href="<?= base_url('/dosen/minta-surat?tab=' . urlencode((string) $tab)) ?>" style="height: 38px; display: inline-flex; align-items: center; padding: 0 12px; border: 1px solid #CBD5E1; border-radius: 4px; background: #FFFFFF; color: #475569; font-family: 'DM Sans', sans-serif; font-size: 14px; text-decoration: none;">
+                    Reset
+                </a>
+            <?php endif; ?>
+        </form>
     </div>
 
     <!-- 3. Daftar Kartu / Empty State -->
@@ -118,7 +128,9 @@ $formatIndoDate = function (?string $dateStr): string {
                 <?php
                 $statusKey = $item['status'] ?? 'baru';
                 $isSelesai = ($statusKey === 'selesai');
-                $isDitolak = ($statusKey === 'dialihkan' || $statusKey === 'ditolak');
+                $isRejectedByStaff = \App\Models\PermintaanDosen::isRejectedByStaff($item);
+                $isCancelledByDosen = \App\Models\PermintaanDosen::isCancelledByDosen($item);
+                $isTerminated = $isRejectedByStaff || $isCancelledByDosen;
 
                 // Mapping Badge Status sesuai token Figma
                 $statusBadgeBg = '#F1F5F9';
@@ -146,11 +158,16 @@ $formatIndoDate = function (?string $dateStr): string {
                     $statusBadgeColor = '#065F46';
                     $statusBadgeBorder = '#A7F3D0';
                     $statusLabel = 'Selesai';
-                } elseif ($isDitolak) {
+                } elseif ($isRejectedByStaff) {
                     $statusBadgeBg = '#FFDAD6';
                     $statusBadgeColor = '#93000A';
                     $statusBadgeBorder = '#FFCDD2';
-                    $statusLabel = ($statusKey === 'dialihkan') ? 'Dialihkan' : 'Ditolak';
+                    $statusLabel = 'Ditolak';
+                } elseif ($isCancelledByDosen) {
+                    $statusBadgeBg = '#F1F5F9';
+                    $statusBadgeColor = '#475569';
+                    $statusBadgeBorder = '#CBD5E1';
+                    $statusLabel = 'Dibatalkan';
                 }
 
                 $category = $item['document_type_category'] ?? 'Kegiatan';
@@ -191,7 +208,7 @@ $formatIndoDate = function (?string $dateStr): string {
                     $line1_2 = '#0C7D9E';
                     $line2_3 = '#DDE3EC';
                     $line3_4 = '#DDE3EC';
-                } elseif ($isDitolak) {
+                } elseif ($isTerminated) {
                     $step1 = 'completed';
                     $step2 = 'rejected';
                     $step3 = 'pending';
@@ -420,19 +437,13 @@ $formatIndoDate = function (?string $dateStr): string {
                                     </div>
                                 <?php endif; ?>
 
-                                <!-- Sisi Kanan Tombol Aksi: Unduh Surat, Gear, Detail (Figma #520:557) -->
+                                <!-- Sisi Kanan Tombol Aksi: Unduh Surat & Detail -->
                                 <div style="display: flex; align-items: center; gap: 6px;">
                                     <a href="<?= base_url('/dosen/minta-surat/' . e($item['id']) . '/download') ?>" style="display: inline-flex; align-items: center; gap: 6px; background-color: #0C7D9E; color: #FFFFFF; font-family: 'DM Sans', sans-serif; font-size: 16px; font-weight: 600; padding: 10px 16px; border-radius: 4px; text-decoration: none; transition: opacity 0.2s ease;">
                                         <svg width="14" height="14" viewBox="0 0 14 14" fill="none" xmlns="http://www.w3.org/2000/svg">
                                             <path d="M7 1.5V9.5M7 9.5L4 6.5M7 9.5L10 6.5M2 11.5H12" stroke="white" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
                                         </svg>
                                         <span>Unduh Surat</span>
-                                    </a>
-                                    <a href="<?= base_url('/dosen/minta-surat/' . e($item['id'])) ?>" title="Pengaturan Dokumen" style="display: inline-flex; align-items: center; justify-content: center; width: 37px; height: 42px; border: 1px solid #DDE3EC; border-radius: 4px; background: #FFFFFF; text-decoration: none; color: #0C7D9E;">
-                                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                                            <circle cx="12" cy="12" r="3"></circle>
-                                            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
-                                        </svg>
                                     </a>
                                     <a href="<?= base_url('/dosen/minta-surat/' . e($item['id'])) ?>" style="font-family: 'DM Sans', sans-serif; font-size: 16px; font-weight: 600; color: #0C7D9E; text-decoration: none; padding: 10px 16px;">
                                         Detail

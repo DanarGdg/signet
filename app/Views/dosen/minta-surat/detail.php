@@ -6,11 +6,17 @@
 
 $status = $request['status'] ?? 'baru';
 $isSentWithoutOfficial = !empty($request['is_sent_without_official']);
+$isRejectedByStaff = \App\Models\PermintaanDosen::isRejectedByStaff($request);
+$isCancelledByDosen = \App\Models\PermintaanDosen::isCancelledByDosen($request);
+$isTerminated = $isRejectedByStaff || $isCancelledByDosen;
 $documentNumber = $request['document_number'] ?? ($request['related_submission_code'] ?? ($request['request_code'] ?? '-'));
 $signedDateRaw = $request['sent_at'] ?? ($request['updated_at'] ?? ($request['created_at'] ?? null));
 $signedDateLabel = !empty($signedDateRaw) ? date('j M Y', strtotime($signedDateRaw)) : '-';
 $signedByInfo = $request['signed_by_info'] ?? ((!empty($request['signer_role']) ? $request['signer_role'] : 'Pejabat') . ' · ' . $signedDateLabel);
-$staffName = $request['assigned_staff_name'] ?? 'Nadia Putri';
+$unitFallback = !empty($request['directed_to'])
+    ? (string) $request['directed_to']
+    : (!empty($request['requester_unit']) ? 'Staff TU ' . (string) $request['requester_unit'] : 'Staff TU');
+$staffName = !empty($request['assigned_staff_name']) ? (string) $request['assigned_staff_name'] : $unitFallback;
 $signerRole = $request['signer_role'] ?? 'Biar Staff TU yang menentukan';
 $attachments = $request['attachments'] ?? [];
 $requesterName = $request['requester_name'] ?? ($user['name'] ?? 'Dosen');
@@ -64,13 +70,21 @@ $requesterName = $request['requester_name'] ?? ($user['name'] ?? 'Dosen');
                         </svg>
                         <span>Selesai</span>
                     </div>
-                <?php elseif ($status === 'dialihkan' || $status === 'ditolak'): ?>
+                <?php elseif ($isRejectedByStaff): ?>
                     <div style="display: inline-flex; align-items: center; gap: 6px; padding: 2px 10px; border-radius: 9999px; font-size: 12px; font-weight: 500; background: #FEF2F2; color: #DC2626; border: 1px solid #FECACA;">
                         <svg width="12" height="12" viewBox="0 0 12 12" fill="none" xmlns="http://www.w3.org/2000/svg">
                             <circle cx="6" cy="6" r="5" stroke="#DC2626" stroke-width="1.2"/>
                             <path d="M4 4L8 8M8 4L4 8" stroke="#DC2626" stroke-width="1.2" stroke-linecap="round"/>
                         </svg>
                         <span>Ditolak</span>
+                    </div>
+                <?php elseif ($isCancelledByDosen): ?>
+                    <div style="display: inline-flex; align-items: center; gap: 6px; padding: 2px 10px; border-radius: 9999px; font-size: 12px; font-weight: 500; background: #F1F5F9; color: #475569; border: 1px solid #CBD5E1;">
+                        <svg width="12" height="12" viewBox="0 0 12 12" fill="none" xmlns="http://www.w3.org/2000/svg">
+                            <circle cx="6" cy="6" r="5" stroke="#475569" stroke-width="1.2"/>
+                            <path d="M4 4L8 8M8 4L4 8" stroke="#475569" stroke-width="1.2" stroke-linecap="round"/>
+                        </svg>
+                        <span>Dibatalkan</span>
                     </div>
                 <?php endif; ?>
             </div>
@@ -272,21 +286,14 @@ $requesterName = $request['requester_name'] ?? ($user['name'] ?? 'Dosen');
                     <!-- STEP 1: Diminta -->
                     <div style="display: flex; gap: 15px;">
                         <div style="display: flex; flex-direction: column; align-items: center; width: 28px;">
-                            <?php if ($status === 'baru'): ?>
-                                <!-- Active Stepper Indicator: Teal Fill + Gold Border + White Dot (Figma #531:3883) -->
-                                <div style="width: 28px; height: 28px; border-radius: 9999px; background: #0C7D9E; border: 3px solid #FFCC00; display: flex; align-items: center; justify-content: center; box-shadow: 0 1px 2px rgba(0,0,0,0.05); flex-shrink: 0; z-index: 2;">
-                                    <div style="width: 6px; height: 6px; border-radius: 9999px; background: #FFFFFF;"></div>
-                                </div>
-                            <?php else: ?>
-                                <!-- Completed: Teal Fill + White Checkmark (icon_stepper_check_533_4267.svg) -->
-                                <div style="width: 28px; height: 28px; border-radius: 9999px; background: #0C7D9E; border: 3px solid #0C7D9E; display: flex; align-items: center; justify-content: center; flex-shrink: 0; z-index: 2;">
-                                    <svg width="14" height="10" viewBox="0 0 14 10" fill="none" xmlns="http://www.w3.org/2000/svg">
-                                        <path d="M4.89571 10L0 5.25988L1.22393 4.07484L4.89571 7.62994L12.7761 0L14 1.18503L4.89571 10Z" fill="white"/>
-                                    </svg>
-                                </div>
-                            <?php endif; ?>
+                            <!-- Completed: Teal Fill + White Checkmark (icon_stepper_check_533_4267.svg) -->
+                            <div style="width: 28px; height: 28px; border-radius: 9999px; background: #0C7D9E; border: 3px solid #0C7D9E; display: flex; align-items: center; justify-content: center; flex-shrink: 0; z-index: 2;">
+                                <svg width="14" height="10" viewBox="0 0 14 10" fill="none" xmlns="http://www.w3.org/2000/svg">
+                                    <path d="M4.89571 10L0 5.25988L1.22393 4.07484L4.89571 7.62994L12.7761 0L14 1.18503L4.89571 10Z" fill="white"/>
+                                </svg>
+                            </div>
                             <!-- Vertical Line to Step 2 -->
-                            <div style="width: 2px; height: 54px; background: <?= in_array($status, ['diproses', 'menunggu_info', 'selesai', 'dialihkan', 'ditolak']) ? '#0C7D9E' : '#E2E8F0' ?>;"></div>
+                            <div style="width: 2px; height: 54px; background: <?= ($status !== 'baru') ? '#0C7D9E' : '#E2E8F0' ?>;"></div>
                         </div>
 
                         <div style="display: flex; flex-direction: column; gap: 4px; padding-top: 2px; padding-bottom: 24px;">
@@ -303,11 +310,6 @@ $requesterName = $request['requester_name'] ?? ($user['name'] ?? 'Dosen');
                     <div style="display: flex; gap: 15px;">
                         <div style="display: flex; flex-direction: column; align-items: center; width: 28px;">
                             <?php if ($status === 'baru'): ?>
-                                <!-- Pending: Number 2, gray border -->
-                                <div style="width: 28px; height: 28px; border-radius: 9999px; background: #FFFFFF; border: 2px solid #CBD5E1; display: flex; align-items: center; justify-content: center; flex-shrink: 0; z-index: 2; font-family: 'DM Sans', sans-serif; font-size: 14px; font-weight: 500; color: #64748B;">
-                                    2
-                                </div>
-                            <?php elseif ($status === 'diproses'): ?>
                                 <!-- Active: Teal Fill + Gold Border + White Dot -->
                                 <div style="width: 28px; height: 28px; border-radius: 9999px; background: #0C7D9E; border: 3px solid #FFCC00; display: flex; align-items: center; justify-content: center; box-shadow: 0 1px 2px rgba(0,0,0,0.05); flex-shrink: 0; z-index: 2;">
                                     <div style="width: 6px; height: 6px; border-radius: 9999px; background: #FFFFFF;"></div>
@@ -317,30 +319,37 @@ $requesterName = $request['requester_name'] ?? ($user['name'] ?? 'Dosen');
                                 <div style="width: 28px; height: 28px; border-radius: 9999px; background: #EA580C; border: 3px solid #FED7AA; display: flex; align-items: center; justify-content: center; box-shadow: 0 1px 2px rgba(0,0,0,0.05); flex-shrink: 0; z-index: 2;">
                                     <div style="width: 6px; height: 6px; border-radius: 9999px; background: #FFFFFF;"></div>
                                 </div>
-                            <?php elseif ($status === 'selesai'): ?>
+                            <?php elseif ($status === 'diproses' || $status === 'selesai'): ?>
                                 <!-- Completed: Teal Check -->
                                 <div style="width: 28px; height: 28px; border-radius: 9999px; background: #0C7D9E; border: 3px solid #0C7D9E; display: flex; align-items: center; justify-content: center; flex-shrink: 0; z-index: 2;">
                                     <svg width="14" height="10" viewBox="0 0 14 10" fill="none" xmlns="http://www.w3.org/2000/svg">
                                         <path d="M4.89571 10L0 5.25988L1.22393 4.07484L4.89571 7.62994L12.7761 0L14 1.18503L4.89571 10Z" fill="white"/>
                                     </svg>
                                 </div>
-                            <?php elseif ($status === 'dialihkan' || $status === 'ditolak'): ?>
+                            <?php elseif ($isRejectedByStaff): ?>
                                 <!-- Rejected: Red Circle + X (icon_reject_step_x_535_5043.svg) -->
                                 <div style="width: 28px; height: 28px; border-radius: 9999px; background: #DC2626; border: 3px solid #DC2626; display: flex; align-items: center; justify-content: center; flex-shrink: 0; z-index: 2;">
                                     <svg width="10" height="10" viewBox="0 0 14 14" fill="none" xmlns="http://www.w3.org/2000/svg">
                                         <path d="M1 1L13 13M13 1L1 13" stroke="white" stroke-width="2.2" stroke-linecap="round"/>
                                     </svg>
                                 </div>
+                            <?php elseif ($isCancelledByDosen): ?>
+                                <!-- Cancelled: Slate Circle + X -->
+                                <div style="width: 28px; height: 28px; border-radius: 9999px; background: #64748B; border: 3px solid #64748B; display: flex; align-items: center; justify-content: center; flex-shrink: 0; z-index: 2;">
+                                    <svg width="10" height="10" viewBox="0 0 14 14" fill="none" xmlns="http://www.w3.org/2000/svg">
+                                        <path d="M1 1L13 13M13 1L1 13" stroke="white" stroke-width="2.2" stroke-linecap="round"/>
+                                    </svg>
+                                </div>
                             <?php endif; ?>
                             <!-- Vertical Line to Step 3 -->
-                            <div style="width: 2px; height: 54px; background: <?= ($status === 'selesai') ? '#0C7D9E' : '#E2E8F0' ?>;"></div>
+                            <div style="width: 2px; height: 54px; background: <?= in_array($status, ['diproses', 'selesai'], true) ? '#0C7D9E' : '#E2E8F0' ?>;"></div>
                         </div>
 
                         <div style="display: flex; flex-direction: column; gap: 4px; padding-top: 2px; padding-bottom: 24px;">
-                            <span style="font-family: 'DM Sans', sans-serif; font-size: 16px; font-weight: 700; color: <?= ($status === 'dialihkan' || $status === 'ditolak') ? '#DC2626' : '#0B1F3A' ?>; line-height: 20px;">
+                            <span style="font-family: 'DM Sans', sans-serif; font-size: 16px; font-weight: 700; color: <?= $isRejectedByStaff ? '#DC2626' : ($isCancelledByDosen ? '#475569' : '#0B1F3A') ?>; line-height: 20px;">
                                 Diperiksa TU
                             </span>
-                            <span style="font-family: 'DM Sans', sans-serif; font-size: 14px; color: <?= ($status === 'dialihkan' || $status === 'ditolak') ? '#DC2626' : '#5B6B82' ?>; line-height: 18px;">
+                            <span style="font-family: 'DM Sans', sans-serif; font-size: 14px; color: <?= $isRejectedByStaff ? '#DC2626' : ($isCancelledByDosen ? '#475569' : '#5B6B82') ?>; line-height: 18px;">
                                 <?php if ($status === 'baru'): ?>
                                     Menunggu Penugasan Staff TU
                                 <?php elseif ($status === 'diproses'): ?>
@@ -349,8 +358,10 @@ $requesterName = $request['requester_name'] ?? ($user['name'] ?? 'Dosen');
                                     Memerlukan Konfirmasi / Tambahan Informasi
                                 <?php elseif ($status === 'selesai'): ?>
                                     <?= e($staffName) ?> • <?= date('j F Y', strtotime($request['sent_at'] ?? $request['updated_at'] ?? 'now')) ?>
-                                <?php elseif ($status === 'dialihkan' || $status === 'ditolak'): ?>
+                                <?php elseif ($isRejectedByStaff): ?>
                                     Ditolak • <?= date('j F Y', strtotime($request['updated_at'] ?? 'now')) ?>
+                                <?php elseif ($isCancelledByDosen): ?>
+                                    Dibatalkan • <?= date('j F Y', strtotime($request['updated_at'] ?? 'now')) ?>
                                 <?php endif; ?>
                             </span>
                         </div>
@@ -365,6 +376,11 @@ $requesterName = $request['requester_name'] ?? ($user['name'] ?? 'Dosen');
                                     <svg width="14" height="10" viewBox="0 0 14 10" fill="none" xmlns="http://www.w3.org/2000/svg">
                                         <path d="M4.89571 10L0 5.25988L1.22393 4.07484L4.89571 7.62994L12.7761 0L14 1.18503L4.89571 10Z" fill="white"/>
                                     </svg>
+                                </div>
+                            <?php elseif ($status === 'diproses'): ?>
+                                <!-- Active: Teal Fill + Gold Border + White Dot -->
+                                <div style="width: 28px; height: 28px; border-radius: 9999px; background: #0C7D9E; border: 3px solid #FFCC00; display: flex; align-items: center; justify-content: center; box-shadow: 0 1px 2px rgba(0,0,0,0.05); flex-shrink: 0; z-index: 2;">
+                                    <div style="width: 6px; height: 6px; border-radius: 9999px; background: #FFFFFF;"></div>
                                 </div>
                             <?php else: ?>
                                 <!-- Pending: Number 3, gray border -->
@@ -382,9 +398,15 @@ $requesterName = $request['requester_name'] ?? ($user['name'] ?? 'Dosen');
                             </span>
                             <span style="font-family: 'DM Sans', sans-serif; font-size: 14px; color: #5B6B82; line-height: 18px;">
                                 <?php if ($status === 'selesai'): ?>
-                                    Ditandatangani <?= e($signedByInfo) ?>
-                                <?php elseif ($status === 'dialihkan' || $status === 'ditolak'): ?>
-                                    Menunggu
+                                    <?php if ($isSentWithoutOfficial): ?>
+                                        Berkas dikirim langsung oleh Staff TU
+                                    <?php else: ?>
+                                        Ditandatangani <?= e($signedByInfo) ?>
+                                    <?php endif; ?>
+                                <?php elseif ($status === 'diproses'): ?>
+                                    Sedang diproses untuk penandatanganan pejabat
+                                <?php elseif ($isTerminated): ?>
+                                    Tidak dilanjutkan
                                 <?php else: ?>
                                     Ditandatangani pejabat bila diperlukan
                                 <?php endif; ?>
@@ -424,9 +446,10 @@ $requesterName = $request['requester_name'] ?? ($user['name'] ?? 'Dosen');
 
                 <!-- Tombol Batalkan Permintaan (Hanya tampil saat status == 'baru', Figma #531:3920) -->
                 <?php if ($status === 'baru'): ?>
-                    <div style="border-top: 1px solid #E6EBF2; margin-top: 24px; padding-top: 20px; display: flex; flex-direction: column; align-items: center; gap: 4px;">
-                        <form method="POST" action="<?= base_url('/dosen/minta-surat/' . e($request['id']) . '/cancel') ?>" onsubmit="return confirm('Apakah Anda yakin ingin membatalkan permintaan surat ini?');" style="margin: 0; width: 100%;">
+                    <div style="border-top: 1px solid #E6EBF2; margin-top: 24px; padding-top: 20px; display: flex; flex-direction: column; align-items: center; gap: 8px;">
+                        <form method="POST" action="<?= base_url('/dosen/minta-surat/' . e($request['id']) . '/cancel') ?>" onsubmit="return confirm('Apakah Anda yakin ingin membatalkan tiket ini?');" style="margin: 0; width: 100%; display: flex; flex-direction: column; gap: 8px;">
                             <?= csrf_field() ?>
+                            <input type="text" name="cancel_reason" placeholder="Alasan pembatalan (opsional)" maxlength="255" style="width: 100%; height: 36px; padding: 0 10px; border: 1px solid #CBD5E1; border-radius: 4px; font-family: 'DM Sans', sans-serif; font-size: 13px; color: #0B1F3A; box-sizing: border-box;">
                             <button type="submit" style="display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; background: none; border: none; cursor: pointer; padding: 6px 0; color: #DC2626; font-family: 'DM Sans', sans-serif; font-size: 16px; font-weight: 600; transition: opacity 0.2s ease;">
                                 <svg width="15" height="15" viewBox="0 0 15 15" fill="none" xmlns="http://www.w3.org/2000/svg">
                                     <path d="M4.8 11.25L7.5 8.55L10.2 11.25L11.25 10.2L8.55 7.5L11.25 4.8L10.2 3.75L7.5 6.45L4.8 3.75L3.75 4.8L6.45 7.5L3.75 10.2L4.8 11.25V11.25M7.5 15C6.4625 15 5.4875 14.8031 4.575 14.4094C3.6625 14.0156 2.86875 13.4812 2.19375 12.8062C1.51875 12.1312 0.984375 11.3375 0.590625 10.425C0.196875 9.5125 0 8.5375 0 7.5C0 6.4625 0.196875 5.4875 0.590625 4.575C0.984375 3.6625 1.51875 2.86875 2.19375 2.19375C2.86875 1.51875 3.6625 0.984375 4.575 0.590625C5.4875 0.196875 6.4625 0 7.5 0C8.5375 0 9.5125 0.196875 10.425 0.590625C11.3375 0.984375 12.1312 1.51875 12.8062 2.19375C13.4812 2.86875 14.0156 3.6625 14.4094 4.575C14.8031 5.4875 15 6.4625 15 7.5C15 8.5375 14.8031 9.5125 14.4094 10.425C14.0156 11.3375 13.4812 12.1312 12.8062 12.8062C12.1312 13.4812 11.3375 14.0156 10.425 14.4094C9.5125 14.8031 8.5375 15 7.5 15V15M7.5 13.5C9.175 13.5 10.5938 12.9188 11.7563 11.7563C12.9188 10.5938 13.5 9.175 13.5 7.5C13.5 5.825 12.9188 4.40625 11.7563 3.24375C10.5938 2.08125 9.175 1.5 7.5 1.5C5.825 1.5 4.40625 2.08125 3.24375 3.24375C2.08125 4.40625 1.5 5.825 1.5 7.5C1.5 9.175 2.08125 10.5938 3.24375 11.7563C4.40625 12.9188 5.825 13.5 7.5 13.5V13.5Z" fill="#DC2626"/>
@@ -552,29 +575,50 @@ $requesterName = $request['requester_name'] ?? ($user['name'] ?? 'Dosen');
                     </div>
                 </div>
 
-            <?php elseif ($status === 'dialihkan' || $status === 'ditolak'): ?>
-                <!-- KASUS 3: Alasan Penolakan (Figma #535:4851) -->
-                <div style="background: rgba(254, 242, 242, 0.6); border: 1px solid #FCA5A5; border-left: 4px solid #DC2626; border-radius: 4px; padding: 24px; box-shadow: 0px 1px 2px 0px rgba(0, 0, 0, 0.05); display: flex; flex-direction: column;">
-                    <div style="display: flex; align-items: center; gap: 8px; padding-bottom: 12px; border-bottom: 1px solid rgba(254, 202, 202, 0.6);">
+            <?php elseif ($isTerminated): ?>
+                <!-- KASUS 3: Kartu Alasan Terminasi Tiket -->
+                <?php
+                    $terminationCard = $isRejectedByStaff ? [
+                        'bg'         => 'rgba(254, 242, 242, 0.6)',
+                        'border'     => '#FCA5A5',
+                        'accent'     => '#DC2626',
+                        'divider'    => 'rgba(254, 202, 202, 0.6)',
+                        'titleColor' => '#7F1D1D',
+                        'title'      => 'Alasan Penolakan',
+                        'text'       => $request['cancel_reason'] ?? $request['sent_note'] ?? $request['rejection_note'] ?? 'Tiket ditolak oleh Staff TU.',
+                        'meta'       => e($staffName) . ' · ' . date('j M Y, H.i', strtotime($request['updated_at'] ?? 'now')),
+                    ] : [
+                        'bg'         => '#F8FAFC',
+                        'border'     => '#CBD5E1',
+                        'accent'     => '#64748B',
+                        'divider'    => '#E2E8F0',
+                        'titleColor' => '#1E293B',
+                        'title'      => 'Alasan Pembatalan',
+                        'text'       => $request['cancel_reason'] ?? 'Dibatalkan oleh dosen pemohon.',
+                        'meta'       => e($requesterName) . ' · Dibatalkan oleh dosen · ' . date('j M Y, H.i', strtotime($request['updated_at'] ?? 'now')),
+                    ];
+                ?>
+                <div style="background: <?= $terminationCard['bg'] ?>; border: 1px solid <?= $terminationCard['border'] ?>; border-left: 4px solid <?= $terminationCard['accent'] ?>; border-radius: 4px; padding: 24px; box-shadow: 0px 1px 2px 0px rgba(0, 0, 0, 0.05); display: flex; flex-direction: column;">
+                    <div style="display: flex; align-items: center; gap: 8px; padding-bottom: 12px; border-bottom: 1px solid <?= $terminationCard['divider'] ?>;">
                         <svg width="19" height="19" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg">
-                            <path d="M10 18.3333C14.6 18.3333 18.3333 14.6 18.3333 10C18.3333 5.4 14.6 1.66667 10 1.66667C5.4 1.66667 1.66667 5.4 1.66667 10C1.66667 14.6 5.4 18.3333 10 18.3333Z" stroke="#DC2626" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
-                            <path d="M10 6.66667V10" stroke="#DC2626" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
-                            <circle cx="10" cy="13.3333" r="1" fill="#DC2626"/>
+                            <path d="M10 18.3333C14.6 18.3333 18.3333 14.6 18.3333 10C18.3333 5.4 14.6 1.66667 10 1.66667C5.4 1.66667 1.66667 5.4 1.66667 10C1.66667 14.6 5.4 18.3333 10 18.3333Z" stroke="<?= $terminationCard['accent'] ?>" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+                            <path d="M10 6.66667V10" stroke="<?= $terminationCard['accent'] ?>" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+                            <circle cx="10" cy="13.3333" r="1" fill="<?= $terminationCard['accent'] ?>"/>
                         </svg>
-                        <h2 style="font-family: 'DM Sans', sans-serif; font-size: 20px; font-weight: 600; color: #7F1D1D; margin: 0;">
-                            <?= !empty($request['cancel_reason']) ? 'Alasan pembatalan' : 'Alasan penolakan' ?>
+                        <h2 style="font-family: 'DM Sans', sans-serif; font-size: 20px; font-weight: 600; color: <?= $terminationCard['titleColor'] ?>; margin: 0;">
+                            <?= e($terminationCard['title']) ?>
                         </h2>
                     </div>
 
                     <div style="padding-top: 12px; font-family: 'DM Sans', sans-serif; font-size: 15px; color: #334155; line-height: 1.5;">
-                        <?= e($request['cancel_reason'] ?? $request['sent_note'] ?? $request['rejection_note'] ?? 'Surat ini membutuhkan tanda tangan Direktur sehingga perlu dibuat melalui Srikandi.') ?>
+                        <?= e($terminationCard['text']) ?>
                     </div>
 
                     <div style="margin-top: 12px; font-family: 'DM Sans', sans-serif; font-size: 14px; font-weight: 600; color: #5B6B82;">
-                        <?= !empty($request['cancel_reason']) ? (e($requesterName) . ' · Dibatalkan dosen') : (e($staffName) . ' · ' . date('j M Y, H.i', strtotime($request['updated_at'] ?? 'now'))) ?>
+                        <?= $terminationCard['meta'] ?>
                     </div>
 
-                    <div style="margin-top: 20px; padding-top: 16px; border-top: 1px solid rgba(254, 202, 202, 0.6); display: flex; flex-direction: column; align-items: center; gap: 8px;">
+                    <div style="margin-top: 20px; padding-top: 16px; border-top: 1px solid <?= $terminationCard['divider'] ?>; display: flex; flex-direction: column; align-items: center; gap: 8px;">
                         <a href="<?= base_url('/dosen/minta-surat/create?reapply=' . urlencode($request['id'])) ?>" style="display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; padding: 12px 16px; border-radius: 4px; background: #0C7D9E; color: #FFFFFF; font-family: 'DM Sans', sans-serif; font-size: 16px; font-weight: 600; text-decoration: none; box-shadow: 0 1px 2px rgba(0,0,0,0.05); transition: background-color 0.2s ease;">
                             <svg width="14" height="14" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
                                 <path d="M14 8C14 11.3137 11.3137 14 8 14C4.68629 14 2 11.3137 2 8C2 4.68629 4.68629 2 8 2C10.1508 2 12.0463 3.13113 13.1111 4.84615M13.1111 4.84615V1.5M13.1111 4.84615H9.77778" stroke="white" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>

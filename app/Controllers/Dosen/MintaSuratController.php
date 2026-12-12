@@ -40,7 +40,10 @@ class MintaSuratController extends Controller {
         }
         $userId = (int) $user['id'];
 
-        $tab = (string) $request->input('tab', 'aktif');
+        $tab = strtolower(trim((string) $request->input('tab', 'aktif')));
+        if (!in_array($tab, ['aktif', 'selesai', 'ditolak', 'dibatalkan'], true)) {
+            $tab = 'aktif';
+        }
         $search = trim((string) $request->input('search', ''));
 
         // Ambil data spesifik dosen pengaju
@@ -425,7 +428,8 @@ class MintaSuratController extends Controller {
             return;
         }
 
-        $ok = $this->requestModel->cancelRequest((int) $item['id'], $userId);
+        $reason = trim((string) $request->input('cancel_reason', $request->input('reason', '')));
+        $ok = $this->requestModel->cancelRequest((int) $item['id'], $userId, $reason);
         if ($ok) {
             \App\Helpers\Flash::set('success', 'Permintaan surat ' . htmlspecialchars($item['request_code']) . ' berhasil dibatalkan.');
         } else {
