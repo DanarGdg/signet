@@ -738,6 +738,7 @@ class StaffSubmission extends Model {
                 'route_type'                 => $doc['route_type'] ?? 'pejabat',
                 'status'                     => $doc['status'] ?? 'in_verification',
                 'current_step'               => (int) ($doc['current_step'] ?? 1),
+                'has_letter_number_marker'   => !empty($doc['has_letter_number_marker']) ? 1 : 0,
                 'notes'                      => $doc['notes'] ?? null,
                 'change_notes'               => $version['note'] ?? 'Pengajuan Staff TU',
             ];

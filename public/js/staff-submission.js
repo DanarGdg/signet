@@ -65,6 +65,13 @@
         return true;
     }
 
+    function typeCode(typeId) {
+        for (var i = 0; i < documentTypes.length; i++) {
+            if (String(documentTypes[i].id) === String(typeId)) return documentTypes[i].code || '';
+        }
+        return '';
+    }
+
     function requiresSteps() {
         return typeCategory(selectedType) !== 'tanda_tangan_mandiri';
     }
@@ -360,7 +367,9 @@
                 }
             }
         });
-        markers.push('{{qr_verifikasi}}');
+        if (typeCode(selectedType) !== 'SYS-LAINNYA') {
+            markers.push('{{qr_verifikasi}}');
+        }
         return markers;
     }
 
@@ -383,6 +392,10 @@
         fd.append('route_steps', $('routeStepsInput').value || '[]');
         if (selectedType) {
             fd.append('document_type_id', selectedType);
+        }
+        var fromReqInput = form ? form.querySelector('input[name="from_request_id"]') : null;
+        if (fromReqInput && fromReqInput.value) {
+            fd.append('from_request_id', fromReqInput.value);
         }
         var csrfInput = form ? form.querySelector('input[name="_csrf_token"]') : null;
         if (csrfInput && csrfInput.value) {
