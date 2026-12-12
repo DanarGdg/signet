@@ -4,7 +4,7 @@
 
 **Blocked by:** None (can start immediately)
 
-**Status:** resolved
+**Status:** done
 
 - [x] Katalog `/templates/*` dapat dibuka oleh **Mahasiswa**, **Dosen**, **Staff TU**, dan **Master Admin** dengan layout sesuai peran pengguna; *fallback* hardcoded unit ID `2` dihapus (**Master Admin** melihat seluruh unit, peran lain sesuai cakupan unit/jurusannya); tombol *"Ajukan Dokumen"* hanya tampil bagi **Mahasiswa**; dan pencarian sinkron dengan filter kategori.
 - [x] Formulir pengajuan resmi **Mahasiswa** (`/submissions/create`) memvalidasi unit mahasiswa > 0 (termasuk **Pengajuan Bebas Template** `Lainnya`), menolak jenis `tanda_tangan_mandiri`, menyelaraskan predikat jalur langsung ke dosen antara tampilan dan simpan, serta menampilkan **Rute Persetujuan Default** secara akurat untuk peran generik **Dosen** dan `'Ketua Jurusan'`.

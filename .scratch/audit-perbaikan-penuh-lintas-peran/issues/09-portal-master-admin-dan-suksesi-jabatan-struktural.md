@@ -4,7 +4,7 @@
 
 **Blocked by:** None (can start immediately)
 
-**Status:** resolved
+**Status:** done
 
 - [x] Filter **Unit Akademik** (Jurusan) pada `/admin/log-audit` mengeksekusi kueri PostgreSQL tanpa galat duplikat parameter PDO dan menampilkan data akurat; *pagination* mencakup seluruh riwayat di luar batas 100 baris; dan filter peran hanya memuat peran kanonik **ADR-0001** (tanpa `verifikator`/`penandatangan`).
 - [x] Penghapusan permanen **Unit Akademik** tingkat jurusan hanya menghapus **Dosen** yang memiliki homebase utama (`is_primary = 1`) di jurusan tersebut dan tidak pernah menghapus akun maupun dokumen **Dosen** jurusan lain yang hanya memiliki **Afiliasi Mengajar** sekunder (**ADR-0017**).

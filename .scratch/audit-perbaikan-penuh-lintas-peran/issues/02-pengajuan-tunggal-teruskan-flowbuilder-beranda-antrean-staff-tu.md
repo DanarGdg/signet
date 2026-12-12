@@ -4,7 +4,7 @@
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** done
 
 - [ ] Endpoint `Teruskan` menolak atau mengabaikan payload `steps` yang disuntikkan klien tanpa melalui validasi penuh (unit cakupan, dosen aktif, struktur langkah, anti-duplikasi jabatan struktural), sehingga tidak ada approver tidak sah yang dapat disisipkan.
 - [ ] Penyimpanan **Pengajuan Tunggal Staff TU** dan **Ubah Alur** pada dokumen yang sudah berjalan (`in_verification`, `waiting_signature`) menolak berkas dengan **Penanda Sistem** `{{ttd_*}}` / `{{ttd}}` yatim (**ADR-0016**).

@@ -4,7 +4,7 @@
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** done
 
 - [ ] Unggahan berkas bernama `NIM_Nama.pdf` maupun `Nama_NIM.pdf` (mis. `Danar Mahasiswa_4332301001.pdf`) dengan pemisah `_`, `-`, atau spasi serta panjang NIM aktif valid dalam cakupan unit otomatis memilih **Mahasiswa** yang tepat sebagai **Subjek Pemohon**.
 - [ ] Ketika NIM pada nama berkas cocok dengan **Mahasiswa** aktif dalam cakupan unit tetapi segmen nama tidak identik 100% (mis. nama panggilan, akhiran duplikat OS `(1)`, atau perbedaan kecil), pemohon tetap terdeteksi otomatis disertai catatan peringatan ringan non-pemblokir.

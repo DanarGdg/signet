@@ -4,7 +4,7 @@
 
 **Blocked by:** None (can start immediately)
 
-**Status:** resolved
+**Status:** done
 
 - [x] Tombol aksi cepat **"Setujui"** pada daftar `/dosen/perlu-tindakan/acc` membuka modal konfirmasi ACC (`#dptd-confirm`) secara langsung tanpa gagal mencari modal pratinjau TTD.
 - [x] Penandatanganan tunggal maupun massal oleh **Dosen** memverifikasi bahwa spesimen gambar tanda tangan aktif tersedia sebelum menandatangani.
