@@ -348,7 +348,7 @@ class StaffQueueSysLainnyaReviewAndChangeRouteTest {
             SELECT id FROM document_types
             WHERE category = 'pejabat'
               AND review_scope = 'prodi'
-              AND code NOT IN ('SYS-LAINNYA', 'SYS-LAINNYA-DOSEN')
+              AND code != 'SYS-LAINNYA'
               AND is_active = 1
             ORDER BY id ASC
             LIMIT 1

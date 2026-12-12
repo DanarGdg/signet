@@ -88,22 +88,32 @@ class DirectDosenTtdCutoverTest {
         }
     }
 
+    private function findOrCreateDirectDosenTypeId(int $studentUnitId): int {
+        $docTypeModel = new DocumentType();
+        foreach ($docTypeModel->getActiveTypesForStudent($studentUnitId) as $row) {
+            if (($row['category'] ?? '') === 'langsung_dosen' && ($row['review_scope'] ?? '') === 'dosen') {
+                return (int) $row['id'];
+            }
+        }
+        $code = 'TST-DOSEN-' . substr(bin2hex(random_bytes(4)), 0, 6);
+        $stmt = $this->db->prepare("
+            INSERT INTO document_types (name, code, category, review_scope, academic_unit_id, requires_letter_number, system_placeholders, is_active)
+            VALUES (:name, :code, 'langsung_dosen', 'dosen', NULL, 0, '[\"{{ttd}}\"]', 1)
+            RETURNING id
+        ");
+        $stmt->execute([
+            'name' => 'Persetujuan Dosen Uji',
+            'code' => $code,
+        ]);
+        $dtId = (int) $stmt->fetchColumn();
+        $this->cleanupDocTypeIds[] = $dtId;
+        return $dtId;
+    }
+
     public function testResolveRequiredMarkersUsesSingleTtdForLainnyaAndDosenScopeWithoutActiveTemplate(): void {
         $docTypeModel = new DocumentType();
 
-        // 1. SYS-LAINNYA-DOSEN (baik via row DB maupun array fallback controller) wajib hanya ['{{ttd}}']
-        $sysLainnya = $docTypeModel->findActiveFallbackDosenType();
-        $this->assertTrue($sysLainnya !== null, 'SYS-LAINNYA-DOSEN harus tersedia di database.');
-        $lainnyaMarkers = $docTypeModel->resolveRequiredMarkers($sysLainnya, 1);
-        $this->assertSame(['{{ttd}}'], $lainnyaMarkers, 'SYS-LAINNYA-DOSEN harus mewajibkan {{ttd}} saja ({{qr_verifikasi}} opsional).');
-
-        $inlineLainnyaMarkers = $docTypeModel->resolveRequiredMarkers([
-            'code'         => 'SYS-LAINNYA-DOSEN',
-            'review_scope' => 'dosen',
-        ], 1);
-        $this->assertSame(['{{ttd}}'], $inlineLainnyaMarkers, 'Inline SYS-LAINNYA-DOSEN harus mewajibkan {{ttd}} saja.');
-
-        // 2. Jenis dokumen berlingkup 'dosen' tanpa metadata template aktif wajib {{ttd}} (tanpa {{ttd_dosen}} & {{ttd_saya}})
+        // Jenis dokumen berlingkup 'dosen' tanpa metadata template aktif wajib {{ttd}} (tanpa {{ttd_dosen}} & {{ttd_saya}})
         $code = 'TST-DOSEN-' . substr(bin2hex(random_bytes(4)), 0, 6);
         $stmt = $this->db->prepare("
             INSERT INTO document_types (name, code, category, review_scope, academic_unit_id, requires_letter_number, is_active)
@@ -137,19 +147,20 @@ class DirectDosenTtdCutoverTest {
             return (string) ob_get_clean();
         };
 
-        // 1. Jalur Pengajuan Bebas Template (Lainnya)
+        // 1. Jalur Pengajuan Bebas Template (Lainnya -> SYS-LAINNYA)
         $lainnyaHtml = $renderCreate([
             'documentTypes'      => [],
             'selectedTypeId'     => 'lainnya',
             'selectedType'       => [
                 'id'                 => 'lainnya',
+                'code'               => 'SYS-LAINNYA',
                 'name'               => 'Lainnya',
-                'category'           => 'langsung_dosen',
-                'review_scope'       => 'dosen',
+                'category'           => 'pejabat',
+                'review_scope'       => 'prodi',
                 'academic_unit_name' => 'Teknik Informatika',
             ],
             'routeSteps'         => [],
-            'systemPlaceholders' => ['{{ttd}}'],
+            'systemPlaceholders' => ['{{ttd_1}}'],
             'activeTemplateId'   => null,
             'allSigners'         => [],
             'assignedStaff'      => null,
@@ -159,7 +170,7 @@ class DirectDosenTtdCutoverTest {
             'oldInput'           => [],
         ]);
 
-        $this->assertTrue(str_contains($lainnyaHtml, '{{ttd}}'), 'Form Lainnya wajib menampilkan panduan penanda {{ttd}}.');
+        $this->assertTrue(str_contains($lainnyaHtml, '{{ttd_1}}'), 'Form Lainnya wajib menampilkan panduan penanda bernomor {{ttd_1}}.');
         $this->assertTrue(!str_contains($lainnyaHtml, '{{ttd_dosen}}'), 'Form Lainnya tidak boleh lagi menyebut {{ttd_dosen}}.');
         $this->assertTrue(str_contains($lainnyaHtml, 'opsional'), 'Form Lainnya tetap menjelaskan {{qr_verifikasi}} opsional.');
 
@@ -193,8 +204,7 @@ class DirectDosenTtdCutoverTest {
     public function testValidateUploadAndStoreSubmissionEnforceTtdAndPersistSignatureMarker(): void {
         $student = $this->findActiveStudent();
         $lecturer = $this->findActiveLecturerInStudentScope((int) $student['academic_unit_id']);
-        $sysLainnya = (new DocumentType())->findActiveFallbackDosenType();
-        $this->assertTrue($sysLainnya !== null, 'SYS-LAINNYA-DOSEN wajib tersedia.');
+        $directDosenTypeId = $this->findOrCreateDirectDosenTypeId((int) $student['academic_unit_id']);
 
         $pdfWithoutMarker = $this->makeTempPdf('no_marker', [['text' => 'Dokumen tanpa penanda', 'x' => 120, 'y' => 500]]);
         $pdfOldTtdDosen = $this->makeTempPdf('old_ttd_dosen', [['text' => '{{ttd_dosen}}', 'x' => 180, 'y' => 480]]);
@@ -204,22 +214,19 @@ class DirectDosenTtdCutoverTest {
             ['text' => '{{qr_verifikasi}}', 'x' => 420, 'y' => 480],
         ]);
 
-        // 1. validateUpload untuk 'lainnya': tolak tanpa {{ttd}} dan tolak {{ttd_dosen}}, terima {{ttd}} (tanpa & dengan QR)
-        $resNoMarker = $this->runMahasiswaValidateUpload($student, 'lainnya', $pdfWithoutMarker);
-        $this->assertSame(false, $resNoMarker['success'] ?? null, 'validateUpload harus menolak PDF tanpa penanda pada Lainnya.');
+        // 1. validateUpload untuk jenis bertemplate langsung_dosen: tolak tanpa {{ttd}} dan tolak {{ttd_dosen}}, terima {{ttd}} + {{qr_verifikasi}}
+        $resNoMarker = $this->runMahasiswaValidateUpload($student, (string) $directDosenTypeId, $pdfWithoutMarker);
+        $this->assertSame(false, $resNoMarker['success'] ?? null, 'validateUpload harus menolak PDF tanpa penanda pada jalur langsung_dosen.');
 
-        $resOldDosen = $this->runMahasiswaValidateUpload($student, 'lainnya', $pdfOldTtdDosen);
-        $this->assertSame(false, $resOldDosen['success'] ?? null, 'validateUpload harus menolak PDF ber-{{ttd_dosen}} pada Lainnya.');
+        $resOldDosen = $this->runMahasiswaValidateUpload($student, (string) $directDosenTypeId, $pdfOldTtdDosen);
+        $this->assertSame(false, $resOldDosen['success'] ?? null, 'validateUpload harus menolak PDF ber-{{ttd_dosen}} pada jalur langsung_dosen.');
         $this->assertTrue(in_array('{{ttd}}', $resOldDosen['missing'] ?? [], true), 'Missing markers harus menyebut {{ttd}}.');
 
-        $resTtdOnly = $this->runMahasiswaValidateUpload($student, 'lainnya', $pdfTtdOnly);
-        $this->assertSame(true, $resTtdOnly['success'] ?? null, 'validateUpload harus menerima PDF ber-{{ttd}} tanpa {{qr_verifikasi}} pada Lainnya.');
+        $resTtdAndQr = $this->runMahasiswaValidateUpload($student, (string) $directDosenTypeId, $pdfTtdAndQr);
+        $this->assertSame(true, $resTtdAndQr['success'] ?? null, 'validateUpload harus menerima PDF ber-{{ttd}} dan {{qr_verifikasi}} pada jalur langsung_dosen.');
 
-        $resTtdAndQr = $this->runMahasiswaValidateUpload($student, 'lainnya', $pdfTtdAndQr);
-        $this->assertSame(true, $resTtdAndQr['success'] ?? null, 'validateUpload harus menerima PDF ber-{{ttd}} dan {{qr_verifikasi}} pada Lainnya.');
-
-        // 2. SubmissionController::store harus menolak PDF ber-{{ttd_dosen}} pada Lainnya
-        $storeErrors = $this->runMahasiswaStoreExpectErrors($student, (int) $lecturer['user_id'], 'lainnya', $pdfOldTtdDosen);
+        // 2. SubmissionController::store harus menolak PDF ber-{{ttd_dosen}} pada jalur langsung_dosen
+        $storeErrors = $this->runMahasiswaStoreExpectErrors($student, (int) $lecturer['user_id'], (string) $directDosenTypeId, $pdfOldTtdDosen);
         $this->assertTrue(!empty($storeErrors['document']), 'SubmissionController::store harus menolak PDF ber-{{ttd_dosen}} dengan error document.');
 
         // 3. SubmissionController::store harus menyematkan signature_marker = '{{ttd}}' pada routeSteps & DocumentWorkflow::createSubmission menyimpannya ke DB
@@ -231,7 +238,7 @@ class DirectDosenTtdCutoverTest {
 
         $docId = $this->createDirectDosenSubmission(
             'Uji Direct Dosen Cutover ' . bin2hex(random_bytes(3)),
-            (int) $sysLainnya['id'],
+            $directDosenTypeId,
             $student,
             (int) $lecturer['user_id'],
             $pdfTtdOnly
@@ -252,8 +259,7 @@ class DirectDosenTtdCutoverTest {
     public function testSubmissionModelCreateSubmissionPersistsTtdMarkerForDirectDosen(): void {
         $student = $this->findActiveStudent();
         $lecturer = $this->findActiveLecturerInStudentScope((int) $student['academic_unit_id']);
-        $sysLainnya = (new DocumentType())->findActiveFallbackDosenType();
-        $this->assertTrue($sysLainnya !== null, 'SYS-LAINNYA-DOSEN wajib tersedia.');
+        $directDosenTypeId = $this->findOrCreateDirectDosenTypeId((int) $student['academic_unit_id']);
 
         $pdfTtdOnly = $this->makeTempPdf('model_ttd_only', [['text' => '{{ttd}}', 'x' => 180, 'y' => 480]]);
         $relPath = $this->copyTempPdfToUploads($pdfTtdOnly);
@@ -263,7 +269,7 @@ class DirectDosenTtdCutoverTest {
             [
                 'title'                      => 'Uji Model Submission Direct Dosen ' . bin2hex(random_bytes(3)),
                 'subject'                    => 'Uji Model Submission Direct Dosen',
-                'document_type_id'           => (int) $sysLainnya['id'],
+                'document_type_id'           => $directDosenTypeId,
                 'created_by'                 => (int) $student['user_id'],
                 'applicant_type'             => 'mahasiswa',
                 'applicant_user_id'          => (int) $student['user_id'],
@@ -293,8 +299,7 @@ class DirectDosenTtdCutoverTest {
 
     public function testDosenPreviewSingleSignAndBulkSignStampAtTtdCoordinatesWithAndWithoutQr(): void {
         $student = $this->findActiveStudent();
-        $sysLainnya = (new DocumentType())->findActiveFallbackDosenType();
-        $this->assertTrue($sysLainnya !== null, 'SYS-LAINNYA-DOSEN wajib tersedia.');
+        $directDosenTypeId = $this->findOrCreateDirectDosenTypeId((int) $student['academic_unit_id']);
 
         // Cari dosen dengan spesimen tanda tangan dan PIN aktif
         $dosen = $this->findDosenWithSignatureAndPin(['123456', 'password123']);
@@ -313,7 +318,7 @@ class DirectDosenTtdCutoverTest {
         // Buat 2 pengajuan langsung_dosen ber-signature_marker = '{{ttd}}'
         $doc1Id = $this->createDirectDosenSubmission(
             'Uji Single Sign Tanpa QR ' . bin2hex(random_bytes(3)),
-            (int) $sysLainnya['id'],
+            $directDosenTypeId,
             $student,
             $dosenId,
             $pdfNoQr
@@ -321,7 +326,7 @@ class DirectDosenTtdCutoverTest {
 
         $doc2Id = $this->createDirectDosenSubmission(
             'Uji Bulk Sign Dengan QR ' . bin2hex(random_bytes(3)),
-            (int) $sysLainnya['id'],
+            $directDosenTypeId,
             $student,
             $dosenId,
             $pdfWithQr

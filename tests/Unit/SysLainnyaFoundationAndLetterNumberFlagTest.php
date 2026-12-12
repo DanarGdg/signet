@@ -102,11 +102,11 @@ class SysLainnyaFoundationAndLetterNumberFlagTest {
         $count = (int) $this->db->query("SELECT COUNT(*) FROM document_types WHERE code = 'SYS-LAINNYA'")->fetchColumn();
         $this->assertSame(1, $count, 'Hanya boleh ada tepat 1 baris SYS-LAINNYA.');
 
-        // Pastikan SYS-LAINNYA-DOSEN tetap utuh
+        // Pastikan SYS-LAINNYA-DOSEN sudah dibersihkan
         $oldCount = (int) $this->db->query(
-            "SELECT COUNT(*) FROM document_types WHERE code = 'SYS-LAINNYA-DOSEN' AND is_active = 1"
+            "SELECT COUNT(*) FROM document_types WHERE code = 'SYS-LAINNYA-DOSEN'"
         )->fetchColumn();
-        $this->assertSame(1, $oldCount, 'SYS-LAINNYA-DOSEN harus tetap utuh pada tiket ini.');
+        $this->assertSame(0, $oldCount, 'SYS-LAINNYA-DOSEN tidak boleh lagi ada di database.');
     }
 
     public function testSysLainnyaIsHiddenFromStudentStaffCatalogueAndDropdowns(): void {
@@ -254,7 +254,7 @@ class SysLainnyaFoundationAndLetterNumberFlagTest {
 
         // 3. Dokumen jenis lain (bukan SYS-LAINNYA) tetap tersimpan normal dengan default 0
         $regularTypeId = (int) $this->db->query(
-            "SELECT id FROM document_types WHERE is_active = 1 AND category = 'pejabat' AND code NOT IN ('SYS-LAINNYA', 'SYS-LAINNYA-DOSEN') ORDER BY id ASC LIMIT 1"
+            "SELECT id FROM document_types WHERE is_active = 1 AND category = 'pejabat' AND code != 'SYS-LAINNYA' ORDER BY id ASC LIMIT 1"
         )->fetchColumn();
         $this->assertTrue($regularTypeId > 0, 'Jenis dokumen reguler aktif harus tersedia.');
 

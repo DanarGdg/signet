@@ -908,34 +908,9 @@ ON CONFLICT (id) DO UPDATE SET
     format_rules = EXCLUDED.format_rules,
     system_placeholders = EXCLUDED.system_placeholders;
 
--- Jenis sistem tersembunyi untuk pengajuan "Lainnya" langsung ke dosen
+-- Jenis sistem tersembunyi untuk pengajuan "Lainnya" berbasis usulan alur & pemeriksaan Staff TU
 SELECT setval(pg_get_serial_sequence('document_types', 'id'), COALESCE((SELECT MAX(id) FROM document_types), 1), (SELECT MAX(id) IS NOT NULL FROM document_types));
 
-INSERT INTO document_types (
-    name, code, category, review_scope, academic_unit_id,
-    requires_letter_number, description, system_placeholders, is_active
-) VALUES (
-    'Pengajuan Lainnya ke Dosen',
-    'SYS-LAINNYA-DOSEN',
-    'langsung_dosen',
-    'dosen',
-    NULL,
-    0,
-    'Jenis sistem untuk pengajuan mahasiswa langsung kepada dosen tujuan.',
-    '["{{ttd}}"]',
-    1
-)
-ON CONFLICT (code) DO UPDATE SET
-    name = EXCLUDED.name,
-    category = EXCLUDED.category,
-    review_scope = EXCLUDED.review_scope,
-    academic_unit_id = NULL,
-    requires_letter_number = 0,
-    description = EXCLUDED.description,
-    system_placeholders = EXCLUDED.system_placeholders,
-    is_active = 1;
-
--- Jenis sistem tersembunyi untuk pengajuan "Lainnya" berbasis usulan alur & pemeriksaan Staff TU
 INSERT INTO document_types (
     name, code, category, review_scope, academic_unit_id,
     requires_letter_number, description, system_placeholders, is_active

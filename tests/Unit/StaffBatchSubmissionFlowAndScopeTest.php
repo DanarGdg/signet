@@ -228,7 +228,7 @@ PHP, '.tmp_staff_batch_index_');
                 'Surat Pengantar Magang — TKJ',
                 'Surat Pengantar Magang — TMD',
                 'Surat Pengantar Magang — TMJ',
-                'Pengajuan Lainnya ke Dosen',
+                'Pengajuan Bebas Template (Lainnya)',
                 'Persetujuan Pembimbing Tugas Akhir',
                 'Surat Bebas Perpustakaan / Mandiri',
                 $fixtures['ti_inactive']['name'],
@@ -247,7 +247,7 @@ PHP, '.tmp_staff_batch_index_');
                 $fixtures['jtm_jurusan']['name'],
                 $fixtures['d3tm_prodi']['name'],
                 $fixtures['jtm_mandiri']['name'],
-                'Pengajuan Lainnya ke Dosen',
+                'Pengajuan Bebas Template (Lainnya)',
                 'Persetujuan Pembimbing Tugas Akhir',
                 'Surat Bebas Perpustakaan / Mandiri',
             ], 'Pengajuan Massal Staff TU Jurusan JTIK');
@@ -263,7 +263,7 @@ PHP, '.tmp_staff_batch_index_');
                 $fixtures['jtm_mandiri']['name'],
                 'Surat Pengantar Magang — TI',
                 'Surat Keterangan Mahasiswa Aktif',
-                'Pengajuan Lainnya ke Dosen',
+                'Pengajuan Bebas Template (Lainnya)',
             ], 'Pengajuan Massal Staff TU Program Studi Teknik Mesin');
 
             // 2. Kesetaraan daftar pejabat MASTER_POSITIONS antara Staff TU Prodi & Staff TU Jurusan + keberadaan academic_unit_id
@@ -407,7 +407,7 @@ PHP, '.tmp_staff_batch_val_');
     }
 
     public function testValidateEnforcesDocumentTypeAndOfficialParityOnServer(): void {
-        $sysLainnyaId    = $this->findDocumentTypeIdByCode('SYS-LAINNYA-DOSEN');
+        $sysLainnyaId    = $this->findDocumentTypeIdByCode('SYS-LAINNYA');
         $langsungDosenId = $this->findDocumentTypeIdByCode('ACC-TA');
         $mandiriId       = $this->findDocumentTypeIdByCode('SBM-01');
         $magangTiId      = $this->findDocumentTypeIdByCode('SP-MAGANG-TI');
@@ -435,7 +435,7 @@ PHP, '.tmp_staff_batch_val_');
             $forbiddenForTi = [
                 'prodi saudara (RKS)'  => $magangRksId,
                 'jurusan lain (JTM)'   => $createdIds['jtm_jurusan'],
-                'SYS-LAINNYA-DOSEN'    => $sysLainnyaId,
+                'SYS-LAINNYA'          => $sysLainnyaId,
                 'langsung_dosen'       => $langsungDosenId,
                 'tanda_tangan_mandiri' => $mandiriId,
             ];
@@ -443,8 +443,8 @@ PHP, '.tmp_staff_batch_val_');
                 $this->assertValidateRejectsDocumentType(1002, $docTypeId, $jtikValidSteps, "Staff TU Program Studi TI -> {$label}");
             }
 
-            // 2. Staff TU Jurusan JTIK (1001): tolak JTM & SYS-LAINNYA-DOSEN, terima SP-MAGANG-RKS (lanjut ke tahap berkas)
-            foreach (['JTM' => $createdIds['jtm_jurusan'], 'SYS-LAINNYA-DOSEN' => $sysLainnyaId] as $label => $docTypeId) {
+            // 2. Staff TU Jurusan JTIK (1001): tolak JTM & SYS-LAINNYA, terima SP-MAGANG-RKS (lanjut ke tahap berkas)
+            foreach (['JTM' => $createdIds['jtm_jurusan'], 'SYS-LAINNYA' => $sysLainnyaId] as $label => $docTypeId) {
                 $this->assertValidateRejectsDocumentType(1001, $docTypeId, $jtikValidSteps, "Staff TU Jurusan JTIK -> {$label}");
             }
             $jtikRksResp = $this->runBatchValidate(1001, [

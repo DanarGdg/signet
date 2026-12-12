@@ -200,7 +200,7 @@ class MintaSuratController extends Controller {
         if ($docTypeId === 'lainnya') {
             $title = !empty($customDocName) ? $customDocName : 'Surat Lainnya';
             $category = 'Lainnya';
-            $fallbackType = $this->docTypeModel->findActiveFallbackDosenType();
+            $fallbackType = $this->docTypeModel->findActiveLainnyaType();
             if (!$fallbackType) {
                 $activeTypes = $this->docTypeModel->getActiveTypes();
                 $fallbackType = $activeTypes[0] ?? null;

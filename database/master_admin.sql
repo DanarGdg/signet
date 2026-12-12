@@ -56,37 +56,14 @@ CREATE INDEX IF NOT EXISTS idx_document_types_scope_unit
     ON document_types (academic_unit_id, review_scope, is_active);
 
 -- ----------------------------------------------------------------------------
--- 3. Shared system type for the student "Lainnya" direct-to-lecturer flow.
+-- 3. Remove legacy SYS-LAINNYA-DOSEN system type if unreferenced, and ensure
+--    the single shared system type SYS-LAINNYA exists for Staff TU review.
 --    It is intentionally hidden from the normal document-type catalogue.
 -- ----------------------------------------------------------------------------
-INSERT INTO document_types (
-    name, code, category, review_scope, academic_unit_id,
-    requires_letter_number, description, system_placeholders, is_active
-) VALUES (
-    'Pengajuan Lainnya ke Dosen',
-    'SYS-LAINNYA-DOSEN',
-    'langsung_dosen',
-    'dosen',
-    NULL,
-    0,
-    'Jenis sistem untuk pengajuan mahasiswa langsung kepada dosen tujuan.',
-    '["{{ttd}}"]',
-    1
-)
-ON CONFLICT (code) DO UPDATE SET
-    name = EXCLUDED.name,
-    category = EXCLUDED.category,
-    review_scope = EXCLUDED.review_scope,
-    academic_unit_id = NULL,
-    requires_letter_number = 0,
-    description = EXCLUDED.description,
-    system_placeholders = EXCLUDED.system_placeholders,
-    is_active = 1;
-
--- ----------------------------------------------------------------------------
--- 4. Shared system type for the student "Lainnya" flow via Staff TU review.
---    It is intentionally hidden from the normal document-type catalogue.
--- ----------------------------------------------------------------------------
+DELETE FROM document_types
+WHERE code = 'SYS-LAINNYA-DOSEN'
+  AND NOT EXISTS (SELECT 1 FROM documents WHERE document_type_id = document_types.id)
+  AND NOT EXISTS (SELECT 1 FROM permintaan_dosen WHERE document_type_id = document_types.id);
 SELECT setval(pg_get_serial_sequence('document_types', 'id'), COALESCE((SELECT MAX(id) FROM document_types), 1), (SELECT MAX(id) IS NOT NULL FROM document_types));
 
 INSERT INTO document_types (
@@ -114,7 +91,7 @@ ON CONFLICT (code) DO UPDATE SET
     is_active = 1;
 
 -- ----------------------------------------------------------------------------
--- 5. documents.has_letter_number_marker
+-- 4. documents.has_letter_number_marker
 --    1 = active PDF contains {{nomor_surat}} marker (for conditional numbering)
 -- ----------------------------------------------------------------------------
 DO $$

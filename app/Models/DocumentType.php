@@ -19,12 +19,10 @@ class DocumentType extends Model {
     public const REVIEW_SCOPE_DOSEN = 'dosen';
 
     public const CODE_LAINNYA = 'SYS-LAINNYA';
-    public const CODE_LAINNYA_DOSEN = 'SYS-LAINNYA-DOSEN';
 
     /** @var string[] */
     public const HIDDEN_SYSTEM_CODES = [
         self::CODE_LAINNYA,
-        self::CODE_LAINNYA_DOSEN,
     ];
 
     public const FLOW_STEP_DIPERIKSA_TU = 'Diperiksa TU';
@@ -489,10 +487,6 @@ class DocumentType extends Model {
             return array_values(array_unique($activeMarkers));
         }
 
-        if (($docType['code'] ?? '') === 'SYS-LAINNYA-DOSEN') {
-            return ['{{ttd}}'];
-        }
-
         $markers = [];
         if (!empty($docType['requires_letter_number'])) {
             $markers[] = '{{nomor_surat}}';
@@ -803,21 +797,6 @@ class DocumentType extends Model {
             self::REVIEW_SCOPE_PRODI,
             'Jenis sistem untuk pengajuan bebas template (Lainnya) melalui pemeriksaan Staff TU.',
             '["{{ttd_1}}"]'
-        );
-    }
-
-    /**
-     * Jenis sistem tersembunyi untuk pengajuan "Lainnya" langsung ke dosen.
-     * Bila belum tersedia pada database, otomatis dibuatkan secara idempoten.
-     */
-    public function findActiveFallbackDosenType(): ?array {
-        return $this->findOrProvisionSystemType(
-            self::CODE_LAINNYA_DOSEN,
-            'Pengajuan Lainnya ke Dosen',
-            self::CATEGORY_LANGSUNG_DOSEN,
-            self::REVIEW_SCOPE_DOSEN,
-            'Jenis sistem untuk pengajuan mahasiswa langsung kepada dosen tujuan.',
-            '["{{ttd}}"]'
         );
     }
 
@@ -1998,7 +1977,7 @@ class DocumentType extends Model {
     }
 
     /**
-     * Predikat SQL untuk menyembunyikan jenis sistem internal (SYS-LAINNYA, SYS-LAINNYA-DOSEN).
+     * Predikat SQL untuk menyembunyikan jenis sistem internal (SYS-LAINNYA).
      *
      * @param array<string, mixed> $params
      */

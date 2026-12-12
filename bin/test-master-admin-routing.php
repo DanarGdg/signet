@@ -243,7 +243,7 @@ try {
         'Jurusan-owned pejabat type SK-AKTIF is backfilled to jurusan scope'
     );
     check(
-        (int) $scope("SELECT COUNT(*) FROM document_types WHERE code = 'SYS-LAINNYA-DOSEN' AND review_scope = 'dosen' AND academic_unit_id IS NULL AND is_active = 1") === 1,
+        (int) $scope("SELECT COUNT(*) FROM document_types WHERE code = 'SYS-LAINNYA' AND category = 'pejabat' AND review_scope = 'prodi' AND academic_unit_id IS NULL AND is_active = 1") === 1,
         'shared system type for student Lainnya exists exactly once'
     );
 
@@ -418,11 +418,11 @@ try {
         check(!in_array('FIX-DOSEN-TK01', $tk02Codes, true), 'TK02 student does not see the TK01-owned direct-Dosen type');
         check(in_array('FIX-JURUSAN-JTK', $tk02Codes, true), 'TK02 student sees the shared parent Jurusan-scoped type');
     }
-    if (method_exists($typeModel, 'findActiveFallbackDosenType')) {
-        $fallbackType = $typeModel->findActiveFallbackDosenType();
-        check(($fallbackType['code'] ?? null) === 'SYS-LAINNYA-DOSEN', 'Lainnya resolves to its dedicated system type');
-        check(!in_array('SYS-LAINNYA-DOSEN', codes($typeModel->getActiveTypesForStudent(5011)), true), 'system Lainnya type is hidden from the normal document catalogue');
-        check(!in_array('SYS-LAINNYA-DOSEN', codes($typeModel->getActiveTypes()), true), 'system Lainnya type is hidden from global type lists');
+    if (method_exists($typeModel, 'findActiveLainnyaType')) {
+        $fallbackType = $typeModel->findActiveLainnyaType();
+        check(($fallbackType['code'] ?? null) === 'SYS-LAINNYA', 'Lainnya resolves to its dedicated system type');
+        check(!in_array('SYS-LAINNYA', codes($typeModel->getActiveTypesForStudent(5011)), true), 'system Lainnya type is hidden from the normal document catalogue');
+        check(!in_array('SYS-LAINNYA', codes($typeModel->getActiveTypes()), true), 'system Lainnya type is hidden from global type lists');
     }
 
     if (method_exists($typeModel, 'findActiveTypeForStudent')) {

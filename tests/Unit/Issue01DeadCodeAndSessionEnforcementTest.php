@@ -104,7 +104,7 @@ class Issue01DeadCodeAndSessionEnforcementTest {
         }
 
         // 3. Verifikasi perilaku runtime: Staff DocumentTypeController::index dengan ?empty=1 tetap menampilkan data DB nyata
-        $activeTypeCount = (int) $this->db->query("SELECT COUNT(*) FROM document_types WHERE code <> 'SYS-LAINNYA-DOSEN'")->fetchColumn();
+        $activeTypeCount = (int) $this->db->query("SELECT COUNT(*) FROM document_types WHERE code <> 'SYS-LAINNYA'")->fetchColumn();
         if ($activeTypeCount > 0) {
             $snippet = sprintf(
                 'define("BASE_PATH", %s); require BASE_PATH . "/app/Helpers/functions.php"; '

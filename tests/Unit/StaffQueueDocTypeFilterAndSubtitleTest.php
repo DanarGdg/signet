@@ -221,7 +221,7 @@ PHP, '.tmp_queue_scope_');
                 'Surat Rekomendasi Lomba',
                 'Persetujuan Pembimbing Tugas Akhir',
                 'Surat Bebas Perpustakaan / Mandiri',
-                'Pengajuan Lainnya ke Dosen',
+                'Pengajuan Bebas Template (Lainnya)',
                 $fixtures['inactive']['name'],
             ], 'Staff TU Program Studi TI');
         } finally {
@@ -262,7 +262,7 @@ PHP, '.tmp_queue_scope_');
                 $fixtures['jtik_inactive']['name'],
                 'Persetujuan Pembimbing Tugas Akhir',
                 'Surat Bebas Perpustakaan / Mandiri',
-                'Pengajuan Lainnya ke Dosen',
+                'Pengajuan Bebas Template (Lainnya)',
             ], 'Staff TU Jurusan JTIK');
 
             // 1b. Staff TU Keuangan JTIK (user 912, unit 1) — selaras dengan Staff TU Jurusan (ADR-0018)
@@ -297,7 +297,7 @@ PHP, '.tmp_queue_scope_');
                 'Surat Pengantar Magang — TI',
                 'Persetujuan Pembimbing Tugas Akhir',
                 'Surat Bebas Perpustakaan / Mandiri',
-                'Pengajuan Lainnya ke Dosen',
+                'Pengajuan Bebas Template (Lainnya)',
             ], 'Staff TU Jurusan JTM');
 
             // 3. Staff TU Program Studi Teknik Mesin di bawah JTM (user 1201, unit 201)

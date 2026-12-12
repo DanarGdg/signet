@@ -726,7 +726,7 @@ PHP, '.tmp_archive_drw_');
                 }
             }
 
-            // 2. Staff TU Jurusan JTIK (1001): dropdown Jenis Dokumen mencakup JTIK + 5 prodi anaknya, tanpa non-pejabat/SYS-LAINNYA-DOSEN
+            // 2. Staff TU Jurusan JTIK (1001): dropdown Jenis Dokumen mencakup JTIK + 5 prodi anaknya, tanpa non-pejabat/SYS-LAINNYA
             $jtikHtml = $this->renderArchiveIndexHtml(1001, ['year' => '2025', 'search' => $tag]);
             $jtikDocTypes = $this->extractSelectOptions($jtikHtml, 'doc_type');
             if ($jtikDocTypes === null) {

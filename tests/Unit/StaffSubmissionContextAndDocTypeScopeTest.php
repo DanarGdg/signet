@@ -264,7 +264,7 @@ PHP, '.tmp_staff_sub_create_');
                 'Surat Pengantar Magang — TKJ',
                 'Surat Pengantar Magang — TMD',
                 'Surat Pengantar Magang — TMJ',
-                'Pengajuan Lainnya ke Dosen',
+                'Pengajuan Bebas Template (Lainnya)',
                 'Persetujuan Pembimbing Tugas Akhir',
                 'Surat Bebas Perpustakaan / Mandiri',
                 $fixtures['ti_inactive']['name'],
@@ -308,7 +308,7 @@ PHP, '.tmp_staff_sub_create_');
                 $fixtures['d3tke_prodi']['name'],
                 $fixtures['jtik_inactive']['name'],
                 $fixtures['jtm_mandiri']['name'],
-                'Pengajuan Lainnya ke Dosen',
+                'Pengajuan Bebas Template (Lainnya)',
                 'Persetujuan Pembimbing Tugas Akhir',
                 'Surat Bebas Perpustakaan / Mandiri',
             ], 'Ajukan Dokumen Staff TU Jurusan JTIK');
@@ -328,7 +328,7 @@ PHP, '.tmp_staff_sub_create_');
                 'Surat Persetujuan MBKM',
                 'Surat Pengantar Magang — TI',
                 $fixtures['jtm_mandiri']['name'],
-                'Pengajuan Lainnya ke Dosen',
+                'Pengajuan Bebas Template (Lainnya)',
                 'Persetujuan Pembimbing Tugas Akhir',
                 'Surat Bebas Perpustakaan / Mandiri',
             ], 'Ajukan Dokumen Staff TU Jurusan JTM');
@@ -346,7 +346,7 @@ PHP, '.tmp_staff_sub_create_');
                 $fixtures['jtm_mandiri']['name'],
                 'Surat Pengantar Magang — TI',
                 'Surat Keterangan Mahasiswa Aktif',
-                'Pengajuan Lainnya ke Dosen',
+                'Pengajuan Bebas Template (Lainnya)',
                 'Persetujuan Pembimbing Tugas Akhir',
                 'Surat Bebas Perpustakaan / Mandiri',
             ], 'Ajukan Dokumen Staff TU Program Studi Teknik Mesin');
@@ -443,7 +443,7 @@ PHP, '.tmp_staff_sub_store_');
     }
 
     public function testStoreRejectsOutOfScopeAndExcludedDocumentTypesOnServer(): void {
-        $sysLainnyaId   = $this->findDocumentTypeIdByCode('SYS-LAINNYA-DOSEN');
+        $sysLainnyaId   = $this->findDocumentTypeIdByCode('SYS-LAINNYA');
         $langsungDosenId = $this->findDocumentTypeIdByCode('ACC-TA');
         $mandiriId       = $this->findDocumentTypeIdByCode('SBM-01');
         $magangTiId      = $this->findDocumentTypeIdByCode('SP-MAGANG-TI');
@@ -464,7 +464,7 @@ PHP, '.tmp_staff_sub_store_');
             // 1. Staff TU Program Studi TI (user 1002): tolak prodi saudara, jurusan lain, sistem tersembunyi, non-pejabat, nonaktif
             $this->assertStoreDocumentTypeDecision(1002, $magangRksId, true, 'Staff TU Program Studi TI -> prodi saudara (RKS)');
             $this->assertStoreDocumentTypeDecision(1002, $createdIds['jtm_jurusan'], true, 'Staff TU Program Studi TI -> jurusan lain (JTM)');
-            $this->assertStoreDocumentTypeDecision(1002, $sysLainnyaId, true, 'Staff TU Program Studi TI -> SYS-LAINNYA-DOSEN');
+            $this->assertStoreDocumentTypeDecision(1002, $sysLainnyaId, true, 'Staff TU Program Studi TI -> SYS-LAINNYA');
             $this->assertStoreDocumentTypeDecision(1002, $langsungDosenId, true, 'Staff TU Program Studi TI -> langsung_dosen');
             $this->assertStoreDocumentTypeDecision(1002, $mandiriId, true, 'Staff TU Program Studi TI -> tanda_tangan_mandiri');
             $this->assertStoreDocumentTypeDecision(1002, $createdIds['ti_inactive'], true, 'Staff TU Program Studi TI -> jenis nonaktif');
@@ -476,7 +476,7 @@ PHP, '.tmp_staff_sub_store_');
             // 2. Staff TU Jurusan JTIK (user 1001): tolak jurusan lain & non-pejabat/sistem; terima prodi anak & jurusan & global
             $this->assertStoreDocumentTypeDecision(1001, $createdIds['jtm_jurusan'], true, 'Staff TU Jurusan JTIK -> jurusan lain (JTM)');
             $this->assertStoreDocumentTypeDecision(1001, $createdIds['d3tm_prodi'], true, 'Staff TU Jurusan JTIK -> prodi jurusan lain (D3TM)');
-            $this->assertStoreDocumentTypeDecision(1001, $sysLainnyaId, true, 'Staff TU Jurusan JTIK -> SYS-LAINNYA-DOSEN');
+            $this->assertStoreDocumentTypeDecision(1001, $sysLainnyaId, true, 'Staff TU Jurusan JTIK -> SYS-LAINNYA');
             $this->assertStoreDocumentTypeDecision(1001, $langsungDosenId, true, 'Staff TU Jurusan JTIK -> langsung_dosen');
             $this->assertStoreDocumentTypeDecision(1001, $mandiriId, true, 'Staff TU Jurusan JTIK -> tanda_tangan_mandiri');
             $this->assertStoreDocumentTypeDecision(1001, $magangRksId, false, 'Staff TU Jurusan JTIK -> prodi anak (RKS)');
@@ -486,7 +486,7 @@ PHP, '.tmp_staff_sub_store_');
             // 3. Staff TU jurusan berbeda: JTM (1101) & Program Studi Teknik Mesin (1201)
             $this->assertStoreDocumentTypeDecision(1101, $skAktifId, true, 'Staff TU Jurusan JTM -> jurusan lain (JTIK)');
             $this->assertStoreDocumentTypeDecision(1101, $magangTiId, true, 'Staff TU Jurusan JTM -> prodi jurusan lain (TI)');
-            $this->assertStoreDocumentTypeDecision(1101, $sysLainnyaId, true, 'Staff TU Jurusan JTM -> SYS-LAINNYA-DOSEN');
+            $this->assertStoreDocumentTypeDecision(1101, $sysLainnyaId, true, 'Staff TU Jurusan JTM -> SYS-LAINNYA');
             $this->assertStoreDocumentTypeDecision(1101, $createdIds['jtm_jurusan'], false, 'Staff TU Jurusan JTM -> jurusan sendiri (JTM)');
             $this->assertStoreDocumentTypeDecision(1101, $createdIds['d3tke_prodi'], false, 'Staff TU Jurusan JTM -> prodi anak (D3TKE)');
 
